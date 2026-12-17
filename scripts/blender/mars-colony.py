@@ -14,7 +14,8 @@ parts for the groups the game moves (a solar row that tilts, the drill's bit, th
 the digger and its arms). What glows on a timer (the smelter's door, the reactor's core, the lander's lamp, the
 smoke) stays the code's.
 
-Ids: hq, solar, drill, smelter, depot, digger, reactor.
+Ids: hq, solar, drill, smelter, depot, digger, reactor, and chapter 2's habitat, electrolyser,
+greenhouse.
 """
 import math
 import os
@@ -564,6 +565,144 @@ def reactor():
     return [body]
 
 
-MAKERS = {"hq": hq, "solar": solar, "drill": drill, "smelter": smelter, "depot": depot, "digger": digger, "reactor": reactor}
+BLUE = mat("blue", 0x2f7fd8, 0.4, 0.35)
+REGOLITH = mat("regolith", 0x9a5c3a, 1.0)
+GLASSFRAME = mat("glassframe", 0xdfe3e8, 0.35, 0.6)
+SOIL = mat("soil", 0x3a2a20, 1.0)
+
+
+def habitat():
+    """Chapter 2's habitat: a ribbed white dome bedded in a regolith berm, lit windows round it,
+    an airlock tunnel to the south (-z), a mast. The beacon on the mast stays the code's."""
+    acc = Acc("habitat_pad")
+    pad(acc)
+    # Ribs over the dome (8 meridians) and a base ring with bolts.
+    for k in range(8):
+        a = k / 8 * math.pi * 2
+        pts = []
+        for i in range(9):
+            e = i / 8 * math.pi / 2 * 0.97
+            pts.append((math.cos(a) * 5.04 * math.cos(e), 0.3 + 4.04 * math.sin(e), math.sin(a) * 5.04 * math.cos(e)))
+        for i in range(8):
+            acc.rod(pts[i], pts[i + 1], 0.07, GLASSFRAME, 6)
+    for k in range(16):
+        a = k / 16 * math.pi * 2
+        acc.box((0.22, 0.22, 0.22), (math.cos(a) * 5.08, 1.35, math.sin(a) * 5.08), STEEL)
+    # Lit windows, set on the dome's skin, leaning back with it.
+    e = 0.5
+    for k in range(10):
+        a = (k + 0.5) / 10 * math.pi * 2
+        r = 5.0 * math.cos(e) + 0.03
+        acc.box((1.1, 0.6, 0.06), (math.cos(a) * r, 0.3 + 4.0 * math.sin(e), math.sin(a) * r), LIT, (e * 0.9, math.pi / 2 - a, 0))
+        acc.box((1.25, 0.08, 0.08), (math.cos(a) * (r + 0.02), 0.3 + 4.0 * math.sin(e) + 0.34, math.sin(a) * (r + 0.02)), STEEL, (e * 0.9, math.pi / 2 - a, 0))
+    # The airlock: a tunnel, its door, hazard frame, a step.
+    acc.box((1.8, 2.2, 0.25), (0, 1.4, -7.25), DARK)
+    acc.box((1.2, 1.7, 0.06), (0, 1.25, -7.39), mat("door", 0x5a6270, 0.5, 0.4))
+    acc.box((2.0, 0.18, 0.3), (0, 2.6, -7.3), HAZARD)
+    acc.box((2.4, 0.3, 1.0), (0, 0.4, -7.9), PAD)
+    for z in (-4.6, -5.6, -6.6):
+        acc.cyl(1.38, 0.18, (0, 1.5, z), STEEL, 16, rot=(math.pi / 2, 0, 0))
+    # A mast with a dish.
+    acc.rod((2, 3.6, 1), (2, 6.3, 1), 0.08, STEEL)
+    acc.cyl(0.5, 0.08, (2, 5.6, 1.4), WHITE, 14, rot=(1.2, 0, 0))
+    parts = [acc.obj()]
+    dome = lathe([(5.0 * math.cos(i / 16 * math.pi / 2), 0.3 + 4.0 * math.sin(i / 16 * math.pi / 2)) for i in range(16)] + [(0.001, 4.3)], WHITE, 40, "dome", axis="Y")
+    parts.append(dome)
+    parts.append(cyl_y(5.05, 1.2, (0, 0.9, 0), PANEL, 40))
+    berm = lathe([(6.2, 0.25), (5.7, 0.9), (5.2, 1.35), (5.02, 1.4)], REGOLITH, 40, "berm", axis="Y")
+    parts.append(berm)
+    parts.append(cyl_z(1.3, 3.2, (0, 1.5, -5.6), WHITE, 20))
+    body = node("habitat", parts, angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+def electrolyser():
+    """Chapter 2's oxygen plant: two tall oxygen tanks with blue bands and ladders, an electrolysis
+    unit with louvres and a blue roof, pipes, a vent stack. The puff and the glowing panels on the
+    unit's front stay the code's."""
+    acc = Acc("electrolyser_pad")
+    pad(acc)
+    for x in (-3.2, 0):
+        acc.cyl(1.55, 0.3, (x, 0.45, 2.4), DARK, 20)
+        for y in (1.6, 3.2, 4.8):
+            acc.cyl(1.44, 0.06, (x, y + 0.25, 2.4), STEEL, 20)
+        # A ladder up each tank's side.
+        for dx in (-0.25, 0.25):
+            acc.rod((x + dx, 0.5, 2.4 - 1.5), (x + dx, 7.0, 2.4 - 1.5), 0.03, STEEL, 6)
+        for k in range(12):
+            acc.rod((x - 0.25, 0.8 + k * 0.5, 0.9), (x + 0.25, 0.8 + k * 0.5, 0.9), 0.025, STEEL, 6)
+        acc.box((0.4, 0.6, 0.06), (x, 3.0, 0.95), BLUE)
+    # Pipes from the tanks into the unit, with flanges.
+    for x in (-3.2, 0):
+        acc.rod((x, 1.4, 1.0), (x, 1.4, 0.2), 0.16, STEEL)
+        acc.rod((x, 1.4, 0.2), (1.0, 1.4, 0.2), 0.16, STEEL)
+        acc.cyl(0.26, 0.12, (x, 1.4, 0.6), DARK, 12, rot=(math.pi / 2, 0, 0))
+    acc.rod((1.0, 1.4, 0.2), (1.0, 1.4, -0.4), 0.16, STEEL)
+    # Louvres on the unit's sides and a railing on its roof.
+    for k in range(6):
+        acc.box((0.05, 0.12, 2.6), (5.02, 1.0 + k * 0.3, -2.2), DARK)
+        acc.box((0.05, 0.12, 2.6), (-0.22, 1.0 + k * 0.3, -2.2), DARK)
+    for x in (0.0, 1.6, 3.2, 4.8):
+        acc.rod((x, 3.55, -4.0), (x, 4.4, -4.0), 0.035, YELLOW, 6)
+        acc.rod((x, 3.55, -0.4), (x, 4.4, -0.4), 0.035, YELLOW, 6)
+    acc.rod((0.0, 4.4, -4.0), (4.8, 4.4, -4.0), 0.035, YELLOW, 6)
+    acc.rod((0.0, 4.4, -0.4), (4.8, 4.4, -0.4), 0.035, YELLOW, 6)
+    # The vent stack.
+    acc.cyl(0.32, 2.9, (4.4, 4.9, -1.0), DARK, 14)
+    acc.cyl(0.42, 0.25, (4.4, 6.3, -1.0), STEEL, 14)
+    # A water feed from the ground with a valve wheel.
+    acc.rod((-4.8, 0.5, -3.5), (-0.4, 0.5, -3.5), 0.14, mat("pipeblue", 0x4a8ab0, 0.4, 0.5))
+    acc.cyl(0.35, 0.06, (-2.2, 0.95, -3.5), YELLOW, 14)
+    acc.rod((-2.2, 0.5, -3.5), (-2.2, 0.95, -3.5), 0.05, STEEL, 6)
+    parts = [acc.obj()]
+    for x in (-3.2, 0):
+        parts.append(capsule(1.4, 7.6, (x, 3.85, 2.4), WHITE))
+        parts.append(cyl_y(1.43, 0.5, (x, 5.0, 2.4), BLUE, 28))
+    parts.append(box((5.2, 3.0, 3.6), (2.4, 1.8, -2.2), PANEL, name="unit"))
+    parts.append(box((5.3, 0.3, 3.7), (2.4, 3.4, -2.2), BLUE, name="roof"))
+    body = node("electrolyser", parts, angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+def greenhouse():
+    """Chapter 2's greenhouse: two arched tunnels' frames (the glass, the plants and the grow lights
+    stay the code's), planter beds, airlock doors at the south ends, a pump and pipes."""
+    acc = Acc("greenhouse")
+    pad(acc)
+    for x in (-3, 3):
+        # Arch ribs along the tunnel, a ridge and sills.
+        for k in range(11):
+            z = -5.5 + k * 1.1
+            prev = None
+            for i in range(13):
+                a = i / 12 * math.pi
+                pt = (x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, z)
+                if prev:
+                    acc.rod(prev, pt, 0.06, GLASSFRAME, 6)
+                prev = pt
+        for a in (0.0, math.pi / 4, math.pi / 2, 3 * math.pi / 4, math.pi):
+            acc.rod((x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, -5.5), (x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, 5.5), 0.05, GLASSFRAME, 6)
+        acc.box((5.6, 0.3, 11.2), (x, 0.4, 0), DARK)
+        # Planter beds the code's leaves sit in.
+        for dx in (-1.2, 0, 1.2):
+            acc.box((0.95, 0.45, 10.2), (x + dx, 0.5, 0), SOIL)
+            acc.box((1.0, 0.08, 10.3), (x + dx, 0.75, 0), STEEL)
+        # The airlock door at the south end.
+        acc.box((1.6, 2.1, 0.5), (x, 1.35, -5.8), WHITE)
+        acc.box((1.0, 1.7, 0.06), (x, 1.2, -6.07), mat("door", 0x5a6270, 0.5, 0.4))
+        acc.box((1.7, 0.15, 0.55), (x, 2.45, -5.8), HAZARD)
+    # A pump between the tunnels, and pipes along them.
+    acc.box((1.1, 1.0, 1.4), (0, 0.8, -4.6), mat("pump", 0x3a9a5a, 0.5, 0.3))
+    acc.cyl(0.35, 0.8, (0, 1.4, -4.6), STEEL, 12)
+    for x in (-0.55, 0.55):
+        acc.rod((x * 1.0, 0.5, -4.6), (x * 1.0, 0.5, 5.4), 0.08, mat("pipeblue", 0x4a8ab0, 0.4, 0.5))
+    body = node("greenhouse", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+MAKERS = {"hq": hq, "solar": solar, "drill": drill, "smelter": smelter, "depot": depot, "digger": digger, "reactor": reactor, "habitat": habitat, "electrolyser": electrolyser, "greenhouse": greenhouse}
 nodes = MAKERS[ID]()
 export(os.path.join(OUT, f"colony-{ID}.glb"), nodes)

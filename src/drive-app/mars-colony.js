@@ -106,7 +106,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		model.add( edge );
 		if ( kind ) {
 
-			const makers = { solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor };
+			const makers = { solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
 			const ghost = ( makers[ kind ] ?? makeDepot )( { art: false } ).model;
 			ghost.traverse( child => {
 
@@ -262,7 +262,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor };
+		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -835,8 +835,8 @@ function makeMeter() {
 	function show( colony, share ) {
 
 		const f = n => Math.floor( n );
-		const { steel, ore, water } = colony.stock;
-		const line = `🔩 ${ f( steel ) }   🪨 ${ f( ore ) }   💧 ${ f( water ) }`;
+		const { steel, ore, water, oxygen = 0, food = 0 } = colony.stock;
+		const line = `🔩 ${ f( steel ) }   🪨 ${ f( ore ) }   💧 ${ f( water ) }${ oxygen >= 1 || food >= 1 ? `   🫧 ${ f( oxygen ) }   🥬 ${ f( food ) }` : '' }`;
 		const power = share >= 1 ? '⚡ Power OK' : `⚡ Low power: everything at ${ Math.round( share * 100 ) }%`;
 		const key = `${ line }|${ power }`;
 		if ( key === last ) return;
@@ -1254,6 +1254,128 @@ function puffTexture() {
 }
 
 // The ore on the car's roof: `size` lumps (1 to 4) in a little heap.
+// A habitat (chapter 2): a white dome bedded in regolith berms, ringed with lit windows, its airlock
+// tunnel to the south.
+export function makeHabitat( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-habitat';
+	model.add( pad() );
+	const shell = white();
+	const dome = new Mesh( new SphereGeometry( 5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2 ), shell );
+	dome.position.y = 0.3;
+	dome.scale.y = 0.8;
+	model.add( dome );
+	model.add( cylinder( 5.05, 5.05, 1.2, shell, 28 ).translateY( 0.9 ) );
+	// Berms of regolith round its foot.
+	const berm = new Mesh( new SphereGeometry( 5.9, 28, 8, 0, Math.PI * 2, Math.PI * 0.32, Math.PI * 0.18 ), new MeshStandardMaterial( { color: 0x9a5c3a, roughness: 1 } ) );
+	berm.position.y = - 1.2;
+	model.add( berm );
+	const lit = new MeshBasicMaterial( { color: 0xffd98a } );
+	for ( let i = 0; i < 10; i ++ ) {
+
+		const a = i / 10 * Math.PI * 2;
+		const pane = box( 1.1, 0.6, 0.1, lit, Math.cos( a ) * 4.6, 2.5, Math.sin( a ) * 4.6 );
+		pane.rotation.y = Math.PI / 2 - a;
+		pane.rotation.x = 0.35;
+		model.add( pane );
+
+	}
+
+	const tunnel = cylinder( 1.3, 1.3, 3.2, white(), 14 );
+	tunnel.rotation.x = Math.PI / 2;
+	tunnel.position.set( 0, 1.5, - 5.6 );
+	model.add( tunnel );
+	model.add( box( 1.6, 2, 0.2, dark(), 0, 1.4, - 7.25 ) );
+	model.add( strut( [ 2, 3.8, 1 ], [ 2, 6.4, 1 ], 0.08, metal() ) );
+	const beacon = new Mesh( new SphereGeometry( 0.22, 10, 8 ), new MeshBasicMaterial( { color: GREEN } ) );
+	beacon.position.set( 2, 6.5, 1 );
+	model.add( beacon );
+	const animate = ( dt, t ) => {
+
+		beacon.visible = Math.sin( t * 2.2 ) > - 0.2;
+
+	};
+	if ( art ) dress( model, 'habitat', { body: [ 'habitat' ], keep: [ beacon ] } );
+	return { model, walls: wallsOf( 10, 4.5, 12 ), animate };
+
+}
+
+// An oxygen plant (chapter 2): an electrolysis unit splitting water, two tall oxygen tanks with blue
+// bands, pipes between, and a vent puffing.
+export function makeOxygenPlant( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-electrolyser';
+	model.add( pad() );
+	const blue = new MeshStandardMaterial( { color: 0x2f7fd8, roughness: 0.4, metalness: 0.4 } );
+	for ( const x of [ - 3.2, 0 ] ) {
+
+		model.add( cylinder( 1.4, 1.4, 6.5, white(), 18 ).translateX( x ).translateY( 3.55 ).translateZ( 2.4 ) );
+		model.add( new Mesh( new SphereGeometry( 1.4, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), white() ).translateX( x ).translateY( 6.8 ).translateZ( 2.4 ) );
+		model.add( cylinder( 1.43, 1.43, 0.5, blue, 18 ).translateX( x ).translateY( 5 ).translateZ( 2.4 ) );
+
+	}
+
+	const unit = box( 5.2, 3, 3.6, metal(), 2.4, 1.8, - 2.2 );
+	model.add( unit );
+	model.add( box( 5.3, 0.3, 3.7, blue, 2.4, 3.4, - 2.2 ) );
+	const glow = new MeshBasicMaterial( { color: 0x7fd0ff } );
+	for ( const x of [ 0.6, 1.8, 3, 4.2 ] ) model.add( box( 0.7, 0.5, 0.08, glow, x, 2.2, - 4.05 ) );
+	for ( const x of [ - 3.2, 0 ] ) model.add( strut( [ x, 1.4, 1.1 ], [ 1.2, 1.4, - 0.4 ], 0.18, metal() ) );
+	model.add( strut( [ 4.4, 3.4, - 1 ], [ 4.4, 6.2, - 1 ], 0.3, dark() ) );
+	const puff = new Mesh( new SphereGeometry( 0.6, 12, 8 ), new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false } ) );
+	puff.position.set( 4.4, 6.6, - 1 );
+	model.add( puff );
+	const animate = ( dt, t ) => {
+
+		const k = ( t * 0.5 ) % 1;
+		puff.position.y = 6.6 + k * 3;
+		puff.scale.setScalar( 0.6 + k * 1.6 );
+		puff.material.opacity = 0.35 * ( 1 - k );
+
+	};
+	if ( art ) dress( model, 'electrolyser', { body: [ 'electrolyser' ], keep: [ puff, ...model.children.filter( child => child.material === glow ) ] } );
+	return { model, walls: wallsOf( 11, 7, 10 ), animate };
+
+}
+
+// A greenhouse (chapter 2): two long arched tunnels of glass, green and lit inside, on a pad.
+export function makeGreenhouse( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-greenhouse';
+	model.add( pad() );
+	const glass = new MeshStandardMaterial( { color: 0xcfe8ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.38, side: DoubleSide, depthWrite: false } );
+	const leaves = new MeshStandardMaterial( { color: 0x3fae4a, emissive: 0x2a8a30, emissiveIntensity: 0.55, roughness: 0.8 } );
+	const lamps = new MeshBasicMaterial( { color: 0xff7ad8 } );
+	for ( const x of [ - 3, 3 ] ) {
+
+		const arch = new Mesh( new CylinderGeometry( 2.6, 2.6, 11, 20, 1, true, - Math.PI / 2, Math.PI ), glass );
+		arch.rotation.x = Math.PI / 2;
+		arch.rotation.z = 0;
+		arch.position.set( x, 0.3, 0 );
+		model.add( arch );
+		for ( const z of [ - 5.5, 5.5 ] ) {
+
+			const end = new Mesh( new CylinderGeometry( 2.6, 2.6, 0.1, 20, 1, false, - Math.PI / 2, Math.PI ), glass );
+			end.rotation.x = Math.PI / 2;
+			end.position.set( x, 0.3, z );
+			model.add( end );
+
+		}
+
+		for ( const dx of [ - 1.2, 0, 1.2 ] ) model.add( box( 0.8, 0.7, 10, leaves, x + dx, 0.7, 0 ) );
+		model.add( box( 0.12, 0.08, 10.4, lamps, x, 2.6, 0 ) );
+		for ( const z of [ - 4, 0, 4 ] ) model.add( strut( [ x - 2.6, 0.3, z ], [ x + 2.6, 0.3, z ], 0.06, metal() ) );
+
+	}
+
+	if ( art ) dress( model, 'greenhouse', { body: [ 'greenhouse' ], keep: model.children.filter( child => child.material === leaves || child.material === lamps || child.material === glass ) } );
+	return { model, walls: wallsOf( 12, 3, 11.5 ) };
+
+}
+
 export function makeOrePile( size ) {
 
 	const model = new Group();

@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { buildColony, postColony, removeColony, sellColony, unloadColony } from '../worker/drive/colony.js';
+import { buildColony, fillColony, postColony, removeColony, sellColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -212,6 +212,97 @@ describe( 'the colony at work', () => {
 
 } );
 
+describe( 'chapter 2: colonists, oxygen, food, orders', () => {
+
+	// A level 2 colony with power to spare, rich enough to build anything.
+	const outpost = () => {
+
+		let c = R.newColony( calm );
+		c = { ...c, spent: 300, stock: { ...c.stock, cash: 5000, steel: 500, water: 100 } };
+		for ( const [ k, x, y ] of [ [ 'reactor', 0, 0 ], [ 'drill', 1, 7 ], [ 'drill', 2, 7 ], [ 'depot', 0, 1 ] ] ) {
+
+			const r = R.build( c, k, x, y, calm );
+			assert.ok( r.ok, `${ k } ${ r.reason }` );
+			c = r.colony;
+
+		}
+
+		return c;
+
+	};
+
+	test( 'the chapter 2 buildings wait for level 2', () => {
+
+		const c = R.newColony( calm );
+		assert.equal( R.build( { ...c, stock: { ...c.stock, cash: 900, steel: 200 } }, 'habitat', 0, 0, calm ).reason, 'level' );
+		assert.ok( R.build( outpost(), 'habitat', 3, 3, calm ).ok );
+
+	} );
+
+	test( 'ships bring colonists to free homes; they pay, breathe and eat; short of air they leave', () => {
+
+		let c = R.build( outpost(), 'habitat', 3, 3, calm ).colony;
+		assert.equal( c.people, 0 );
+		const ship = R.nextShip( calm );
+		c = R.runColony( c, ship + 1000 );
+		assert.equal( c.people, R.ARRIVE );
+		assert.ok( c.stock.oxygen > 0 && c.stock.food > 0 );
+		const cash = c.stock.cash;
+		const later = R.runColony( c, ship + H );
+		assert.ok( Math.abs( later.stock.cash - cash - R.ARRIVE * R.TAX ) < 0.5, `cash ${ later.stock.cash - cash }` );
+		// Two ships fill the habitat's 6 homes, and no more come.
+		const full = R.runColony( c, ship + 2 * R.SHIP_EVERY + 1000 );
+		assert.ok( full.people <= 6 );
+		// With no oxygen plant or greenhouse, their kits run out and they go.
+		const gone = R.runColony( full, ship + 15 * H );
+		assert.ok( gone.people < full.people, `people ${ gone.people }` );
+		assert.equal( gone.stock.oxygen, 0 );
+
+	} );
+
+	test( 'oxygen plants and greenhouses need crew and water, and keep colonists', () => {
+
+		let c = outpost();
+		for ( const [ k, x, y ] of [ [ 'habitat', 3, 3 ], [ 'electrolyser', 3, 2 ], [ 'greenhouse', 2, 2 ] ] ) c = R.build( c, k, x, y, calm ).colony;
+		// No crew yet: nothing made.
+		assert.equal( R.crewShare( c ), 0 );
+		assert.ok( R.ratesOf( c, calm ).oxygen <= 0 );
+		const ship = R.nextShip( calm );
+		c = R.runColony( c, ship + 1000 );
+		assert.equal( R.crewShare( c ), R.ARRIVE / 4 );
+		const rates = R.ratesOf( c, ship + 1000 );
+		assert.ok( rates.oxygen > 0, `oxygen ${ rates.oxygen }` );
+		assert.ok( rates.food > 0, `food ${ rates.food }` );
+		// A day on, they're all still there (and more came).
+		const day = R.runColony( c, ship + 24 * H );
+		assert.equal( Math.round( day.people ), 6 );
+
+	} );
+
+	test( 'Earth\'s orders: the same for everyone, paid above the market, once each', () => {
+
+		const orders = R.ordersAt( calm, 2 );
+		assert.equal( orders.length, R.ORDERS );
+		assert.deepEqual( R.ordersAt( calm + 1000, 2 ), orders );
+		for ( const order of orders ) assert.ok( order.pay > order.n * R.PRICES[ order.res ] );
+		let c = outpost();
+		c = { ...c, stock: { ...c.stock, steel: 400, water: 400, ore: 400, oxygen: 400, food: 400 } };
+		const cash = c.stock.cash;
+		const r = R.fill( c, orders[ 0 ].id, calm );
+		assert.ok( r.ok, r.reason );
+		assert.equal( r.colony.stock.cash, cash + orders[ 0 ].pay );
+		assert.equal( R.fill( r.colony, orders[ 0 ].id, calm ).reason, 'done' );
+		assert.equal( R.fill( r.colony, orders[ 0 ].id, calm + R.ORDER_EVERY ).reason, 'gone' );
+		assert.equal( R.fill( R.newColony( calm ), orders[ 0 ].id, calm ).reason, 'level' );
+		assert.equal( R.fill( { ...outpost(), stock: { ...c.stock, [ orders[ 1 ].res ]: 0 } }, orders[ 1 ].id, calm ).reason, 'short' );
+		const back = R.readColony( JSON.parse( JSON.stringify( R.tidy( r.colony, calm ) ) ) );
+		assert.deepEqual( back.filled, [ orders[ 0 ].id ] );
+		assert.equal( back.orders, 1 );
+
+	} );
+
+} );
+
 describe( 'hauls', () => {
 
 	const near = [ ...R.ROCKS ].sort( ( a, b ) => Math.hypot( a.east, a.north ) - Math.hypot( b.east, b.north ) );
@@ -362,6 +453,27 @@ describe( 'the Worker: /api/colony', () => {
 		res = await call( postColony, base, { id: me.id, secret: 'f'.repeat( 32 ) }, calm );
 		assert.equal( res.status, 403 );
 		res = await call( unloadColony, base, { ...me, rocks: [ 'nope' ] }, calm + H );
+		assert.equal( res.status, 400 );
+
+	} );
+
+	test( 'an order filled through the Worker, once', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		const order = R.ordersAt( calm, 2 )[ 0 ];
+		let res = await call( fillColony, base, { ...me, order: order.id }, calm + 1000 );
+		assert.equal( res.status, 409 );
+		assert.equal( res.body.reason, 'level' );
+		const state = { ...R.newColony( calm ), spent: 300, stock: { ...R.START, [ order.res ]: 500 } };
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( state, calm ) ) );
+		res = await call( fillColony, base, { ...me, order: order.id }, calm + 2000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.got, order.pay );
+		res = await call( fillColony, base, { ...me, order: order.id }, calm + 3000 );
+		assert.equal( res.body.reason, 'done' );
+		res = await call( fillColony, base, { ...me, order: 7 }, calm + 3000 );
 		assert.equal( res.status, 400 );
 
 	} );

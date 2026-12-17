@@ -15,11 +15,12 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 const now = Date.now();
 const colony = {
 	at: now, trip: now - 3600000, spent: 600, rocks: {},
-	stock: { cash: 420, steel: 148, ore: 72, water: 96 },
+	stock: { cash: 420, steel: 148, ore: 72, water: 96, oxygen: 64, food: 52 }, people: 5, filled: [], orders: 0,
 	places: [
 		{ k: 'solar', x: 2, y: 4 }, { k: 'solar', x: 2, y: 5 }, { k: 'solar', x: 3, y: 6 }, { k: 'solar', x: 2, y: 3 },
 		{ k: 'drill', x: 1, y: 7 }, { k: 'drill', x: 2, y: 7 }, { k: 'smelter', x: 6, y: 4 }, { k: 'smelter', x: 6, y: 5 },
 		{ k: 'depot', x: 4, y: 3 }, { k: 'digger', x: 6, y: 3 }, { k: 'reactor', x: 7, y: 6 },
+		{ k: 'habitat', x: 3, y: 3 }, { k: 'habitat', x: 5, y: 6 }, { k: 'electrolyser', x: 7, y: 4 }, { k: 'greenhouse', x: 7, y: 3 },
 	],
 };
 const shot = async ( page, name ) => {
@@ -101,6 +102,11 @@ try {
 	console.log( 'cash', before, '->', await page.evaluate( () => window.drive.colonyNow().stock.cash ) );
 	await shot( page, '6c-sold.png' );
 	await page.locator( '#colony-view .cv-sell' ).click();
+	// Earth's orders.
+	await page.locator( '#colony-view .cv-orders' ).click();
+	await page.waitForTimeout( 800 );
+	await shot( page, '6d-orders.png' );
+	await page.locator( '#colony-view .cv-orders' ).click();
 	// Over to the quarry.
 	await page.locator( '#colony-view .cv-quarry' ).click();
 	await page.waitForTimeout( 5000 );

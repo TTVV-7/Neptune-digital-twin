@@ -7340,6 +7340,23 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   ore pays (60 ore + 15 water, $90 raw, make $180 of steel). No store caps dollars. Levels count
   steel and water spent plus a fifth of the dollars. A colony saved before dollars gets the $300.
   `/api/colony/sell { res, n }`.
+- **Chapter 2, colonists** (Tom, 2026-12-17: "make the game longer... a full long running thing";
+  the plan is chapters 2 colonists, 3 research and land, 4 outposts across Mars, 5 spaceport and
+  terraforming). From level 2 (⛺ Outpost, 250 spent) three buildings open: 🏠 Habitat ($150 + 30
+  steel, 1 power, homes for 6), 🫧 Oxygen plant (`electrolyser`, $180 + 35, 4 power, 2 crew, 10
+  water → 20 oxygen an hour), 🥬 Greenhouse ($140 + 25 + 20 water, 3 power, 2 crew, 6 water → 16
+  food an hour). Stores 🫧 oxygen and 🥬 food show from level 2. Supply ships land every 4 hours
+  (on the clock, the same for everyone) with up to 3 colonists for free homes, each with 10 oxygen
+  and 10 food, while the colony has air and food (or has nobody). Each colonist breathes 1 oxygen,
+  eats 1 food and pays $4 an hour; short of either, they leave at 1 an hour. Crewed buildings run
+  at colonists / crew wanted. Converters get water in the order greenhouse, oxygen plant, smelter.
+- **Earth's orders** (📋 Orders in the view, the planner's list): from level 2, 3 orders every 8
+  hours, the same for every colony (`ordersAt`), each so much of steel, water, ore, oxygen or food
+  for 1.8× the market; each filled once (`filled`). `/api/colony/order { order }`. Oxygen sells for
+  $4, food $5.
+- **Chapter 2 buildings in Blender** too (`habitat`, `electrolyser`, `greenhouse` in
+  `mars-colony.py`); the greenhouse's glass, plants and lights, the habitat's beacon and the oxygen
+  plant's puff and panels stay the code's.
 - **Power**: if what's built uses more than is made, everything runs at the same share. Storms are
   `mars-weather-rules.js`'s real-season storms at the colony.
 - **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
@@ -7374,13 +7391,14 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
   if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
   than since the last unload; each rock once per regrowth; at most a truck. Stage 1 pays no coins.
-  `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`; 40 asks a minute (`COLONY_ASKS`).
+  `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`, `/order`; 40 asks a minute (`COLONY_ASKS`).
 - **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
   alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
   `scripts/shots-colony-view.mjs <folder>` the overhead view's.
 - **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
-  sell, go_colony, go_quarry, panel_go, panel_plan).
-- **Next stages**: 2 colonists, oxygen and orders from Earth; 3 a spaceport and coin exports.
+  sell, order, go_colony, go_quarry, panel_go, panel_plan).
+- **Next chapters**: 3 a lab, research and more land; 4 outposts at other real sites; 5 a spaceport,
+  coin exports and a shared terraforming meter.
 
 ## Forgotten passwords
 

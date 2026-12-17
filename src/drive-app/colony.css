@@ -514,7 +514,7 @@ body.colony-viewing #pause {
 #colony-view .cv-help {
 	position: absolute;
 	left: 12px;
-	bottom: 128px;
+	bottom: 162px;
 	margin: 0;
 	opacity: 0.7;
 	text-shadow: 0 1px 3px #000;
@@ -617,4 +617,32 @@ body.colony-viewing .lens {
 
 #colony-view .cv-go .cv-sell.on {
 	outline: 2px solid #9dff8a;
+}
+
+/* Chapter 2: colonists and buildings not open yet. */
+.colony-stores .store.people b,
+#colony-view .cv-store.people b {
+	color: #ffd98a;
+}
+
+#colony-view .cv-kind.locked,
+.colony-kinds .kind.locked {
+	opacity: 0.4;
+	filter: grayscale( 0.8 );
+}
+
+#colony-view .cv-kind {
+	width: 76px;
+}
+
+#colony-view .cv-go .cv-orders.on {
+	outline: 2px solid #9dff8a;
+}
+
+.market-row[hidden] {
+	display: none;
+}
+
+.orders p {
+	margin: 6px 0 0;
 }

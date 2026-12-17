@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { build as buildHere, fits, loadOf, newColony, readColony, remove as removeHere, rockDown, runColony, sell as sellHere, tidy, unload as unloadHere } from './colony-rules.js';
+import { build as buildHere, fits, loadOf, newColony, readColony, fill as fillHere, remove as removeHere, rockDown, runColony, sell as sellHere, tidy, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -70,6 +70,13 @@ export function remove( player, x, y ) {
 export function sell( player, res, n ) {
 
 	return act( player, '/api/colony/sell', { res, n }, colony => sellHere( colony, res, n, nowMs() ) );
+
+}
+
+// Fills Earth's order `order` (its id): { ok, got, order, reason }.
+export function fill( player, order ) {
+
+	return act( player, '/api/colony/order', { order }, colony => fillHere( colony, order, nowMs() ) );
 
 }
 
