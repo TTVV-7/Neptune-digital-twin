@@ -73,6 +73,11 @@ def material(name, rgb, tile=1, pattern='', rough=.8):
 
 
 brick = [material('Warehouse', col, 2, 'brick') for col in ('994b36','713f33','ba7049','9e8163')]
+# Bricks matched to the heritage register's photos: red, iron-spot brown, buff, pale grey-buff, cream terracotta.
+BRICK = {name: material('Brick '+name, col, 2, 'brick') for name,col in (
+	('red','8e3f2c'),('brown','6b4632'),('buff','b8936a'),('pale','b5a48c'),('cream','d9d0bd'))}
+TRIM = {name: material('Trim '+name, col, 1, 'wood') for name,col in (
+	('green','2c4a3c'),('black','1e2224'),('red','6e2a22'),('cream','cfc4a8'),('grey','5d6266'))}
 pave = material('Clinker', '995347', 1.8, 'brick')
 stone = material('Sandstone', 'd1b99a', 2, 'grain')
 walk = material('Flags', 'ada59a', 2, 'slab')
@@ -168,13 +173,126 @@ def window(x, width, bottom, top, m, rise):
 		face(m,point(a,0,u+.19),point(b,0,v+.19),point(b,0,top+rise+.24),point(a,0,top+rise+.24))
 
 
+# Each modelled front, by its order in `fronts`, as the Canadian Register of Historic Places photographs
+# and describes it (historicplaces.ca; the photos are only looked at, never used as textures). Fronts
+# with no register entry keep the generic look (style None).
+STYLES = {
+	# 220 Cambie, the Leckie Building (1908): six storeys of red brick, paired sash windows between piers.
+	6: dict(brick='red', trim='black', floors=6, window='flat', bay=3.4, piers=True, cornice='simple'),
+	# 102 Water, Hotel Winters (1907): four storeys of brown brick, plain rows of single windows.
+	11: dict(brick='brown', trim='red', floors=4, window='flat', bay=2.6, cornice='simple'),
+	# 110 Water, the Thompson rooming house: seven storeys of cream terracotta, wide three-part windows.
+	12: dict(brick='cream', trim='grey', floors=7, window='chicago', bay=4.6, cornice='metal'),
+	# 171 Water, Brown and Company (1903): three storeys of buff brick, big multi-pane warehouse windows.
+	0: dict(brick='buff', trim='green', floors=3, window='chicago', bay=4.8, cornice='metal'),
+	# 165 Water, Pither and Leiser (1903): pale brick, paired windows under a red corbelled cornice.
+	7: dict(brick='pale', trim='red', floors=3, window='paired', bay=4.4, piers=True, cornice='corbel'),
+	# 151 Water, the Harper Warehouse: two storeys of buff brick over wide green shopfronts.
+	14: dict(brick='buff', trim='green', floors=2, window='paired', bay=4.8, cornice='simple'),
+	# 131 Water, the Lovell Block (1886): Victorian red brick, tall paired windows, bracketed metal cornice.
+	10: dict(brick='red', trim='black', floors=2, window='arch', bay=3.6, cornice='metal'),
+	# 134 Abbott, Leeson Dickie Gross (1909): iron-spot brown brick, ribbon windows, granite at the base.
+	1: dict(brick='brown', trim='black', floors=6, window='ribbon', bay=5.2, piers=True, cornice='simple'),
+}
+
+
+def opening(kind, x, width, bottom, top, m, trim):
+	"""One window of a given kind, set 25 cm into the wall with a stone sill and head."""
+	l,r = x-width/2,x+width/2
+	panel(glass,l,r,bottom,top,.25)
+	panel(stone,l-.12,r+.12,bottom-.14,bottom,-.12,.26)
+	if kind == 'flat':
+		panel(stone,l-.1,r+.1,top,top+.28,-.06,.26)
+		panel(trim,x-.035,x+.035,bottom,top,.19,.25)
+		panel(trim,l,r,(bottom+top)/2-.035,(bottom+top)/2+.035,.19,.25)
+	elif kind == 'chicago':
+		panel(trim,l,r,top,top+.12,.12,.26)
+		for q in (l+width/3,l+2*width/3):
+			panel(trim,q-.06,q+.06,bottom,top,.17,.25)
+		panel(trim,l,r,top-(top-bottom)*.28,top-(top-bottom)*.28+.06,.18,.25)
+	# Reveals: the wall's own depth round the glass.
+	panel(m,l-.02,l,bottom,top,0,.25)
+	panel(m,r,r+.02,bottom,top,0,.25)
+
+
+def styled(length, height, k, look):
+	"""The upper floors of a front modelled after its register photo."""
+	m, trim = BRICK[look['brick']], TRIM[look['trim']]
+	count = max(1,round(length/look['bay']))
+	w = length/count
+	floors = look['floors']
+	top = max(height, 4.1+floors*3.3+.9)
+	step = (top-.9-4.1)/floors
+	panel(m,0,length,4.1,top,.31)
+	for i in range(count):
+		a,b,x = i*w,(i+1)*w,(i+.5)*w
+		pier = .5 if look.get('piers') else .22
+		if look.get('piers'):
+			panel(m,a,a+pier,4.1,top-.9,-.14,0)
+		for j in range(floors):
+			z = 4.1+j*step
+			if look['window'] == 'ribbon':
+				panel(glass,a+pier,b,z+.95,z+step-.35,.25)
+				panel(stone,a+pier,b,z+.85,z+.95,-.1,.26)
+				for q in range(1,4):
+					u = a+pier+(w-pier)*q/4
+					panel(trim,u-.04,u+.04,z+.95,z+step-.35,.19,.25)
+				panel(m,a,a+pier,z,z+step,0,.25)
+				panel(m,a+pier,b,z,z+.95,0,.25)
+				panel(m,a+pier,b,z+step-.35,z+step,0,.25)
+			elif look['window'] == 'paired':
+				width = (w-pier-.9)/2
+				for q in (a+pier+.3+width/2,b-.3-width/2):
+					opening('flat',q,width,z+.75,z+step-.45,m,trim)
+				panel(m,a,b,z,z+.75,0,.25)
+				panel(m,a,b,z+step-.45,z+step,0,.25)
+				for l2,r2 in ((a,a+pier+.3),(a+pier+.3+width,b-.3-width),(b-.3,b)):
+					panel(m,l2,r2,z+.75,z+step-.45,0,.25)
+			elif look['window'] == 'arch':
+				width = w*.42
+				rise = .3
+				window(x,width,z+.7,z+step-rise-.3,m,rise)
+				panel(m,a,x-width/2,z,z+step,0,.3)
+				panel(m,x+width/2,b,z,z+step,0,.3)
+				panel(m,x-width/2,x+width/2,z,z+.7,0)
+			else:
+				width = w*(.62 if look['window'] == 'chicago' else .46)
+				opening(look['window'],x,width,z+.8,z+step-.42,m,trim)
+				panel(m,a,x-width/2,z,z+step,0,.25)
+				panel(m,x+width/2,b,z,z+step,0,.25)
+				panel(m,x-width/2,x+width/2,z,z+.8,0,.25)
+				panel(m,x-width/2,x+width/2,z+step-.42,z+step,0,.25)
+	# Cornices: a deep bracketed sheet-metal one, a corbelled brick one, or a plain stone band.
+	z = top-.9
+	if look['cornice'] == 'metal':
+		panel(trim,0,length,z+.35,z+.9,-.75,.3)
+		panel(trim,0,length,z+.2,z+.35,-.45,.3)
+		for j in range(int(length/1.2)+1):
+			q = min(length-.2,j*1.2+.1)
+			panel(trim,q,q+.18,z-.25,z+.35,-.7,0)
+		panel(m,0,length,z,z+.35,0,.3)
+	elif look['cornice'] == 'corbel':
+		panel(trim,0,length,z+.6,z+.9,-.45,.3)
+		for j in range(int(length/.5)):
+			panel(trim,j*.5,j*.5+.26,z+.25,z+.6,-.3,0)
+		panel(m,0,length,z,z+.6,0,.3)
+	else:
+		panel(stone,0,length,z+.6,z+.9,-.25,.3)
+		panel(m,0,length,z,z+.6,0,.3)
+	# The storefront band's cap and the band between shops and upper floors.
+	panel(stone,0,length,4.05,4.24,-.31,.4)
+	return top
+
+
 def facade(length, height, k, shops):
-	m, trim = brick[k%4], wood[k%3]
+	look = STYLES.get(k)
+	m, trim = (BRICK[look['brick']], TRIM[look['trim']]) if look else (brick[k%4], wood[k%3])
 	count = max(2,round(length/(2.65+.31*(k%3))))
 	w = length/count
 	floors = min(5,max(2,round((height-4.8)/3.65)))
 	step = (height-4.75)/floors
-	panel(m,0,length,4.1,height,.31)
+	if not look:
+		panel(m,0,length,4.1,height,.31)
 	panel(trim,0,length,-1,4.1,.72)
 	for i in range(count):
 		a,b,x = i*w,(i+1)*w,(i+.5)*w
@@ -187,6 +305,8 @@ def facade(length, height, k, shops):
 			panel(trim,q-.04,q+.04,.38 if door or q==x else 2.89,3.68,depth-.08,depth)
 		panel(trim,a,a+.24,-1,4,-.12,.72)
 		panel(stone,a,a+.3,-1,.63,-.16,.74)
+		if look:
+			continue
 		width = w*(.53+.055*(k%3))
 		l,r = x-width/2,x+width/2
 		panel(m,a,l,4.1,height,0,.3)
@@ -199,18 +319,21 @@ def facade(length, height, k, shops):
 			rise = min(.22+.12*(k%3),step*.13)
 			panel(m,l,r,z,z+.56,0)
 			window(x,width,z+.56,z+step-rise-.24,m,rise)
-		if k%3 != 1 and i%3 == 0:
+		if (look is None and k%3 != 1 or look and look['trim'] in ('green','red')) and i%3 == 0:
 			face(canvas, point(a,-1.6,2.88),point(b,-1.6,2.88),point(b,0,3.52),point(a,0,3.52))
 			panel(canvas,a,b,2.65,2.88,-1.6)
 			panel(gold,a,b,2.66,2.7,-1.61)
 	panel(trim,length-.18,length,-1,4,-.12,.72)
 	panel(trim,0,length,3.6,4.1,-.15,.72)
-	panel(stone,0,length,4.05,4.24,-.31,.4)
-	panel(m,0,length,height-.65,height+.28,-.015,.42)
-	for j in range(int(length/.56)):
-		panel(m,j*.56,j*.56+.27,height-.51,height-.2,-.34,0)
-	for z,d in [(-.22,.4),(-.1,.55+.1*(k%3)),(.25,.21)]:
-		panel(stone if k%2 else trim,0,length,height+z,height+z+.13,-d,.46)
+	if look:
+		height = styled(length,height,k,look)
+	else:
+		panel(stone,0,length,4.05,4.24,-.31,.4)
+		panel(m,0,length,height-.65,height+.28,-.015,.42)
+		for j in range(int(length/.56)):
+			panel(m,j*.56,j*.56+.27,height-.51,height-.2,-.34,0)
+		for z,d in [(-.22,.4),(-.1,.55+.1*(k%3)),(.25,.21)]:
+			panel(stone if k%2 else trim,0,length,height+z,height+z+.13,-d,.46)
 	available = list(range(count))
 	for distance,name in sorted(shops):
 		i = min(available,key=lambda j: abs((j+.5)*w-distance))
@@ -223,7 +346,7 @@ def facade(length, height, k, shops):
 			sign(i*w+.12,name.replace(' ','\n',1) if len(name)>10 else name)
 	panel(iron,length-.55,length-.47,3.25,3.34,-.94,0)
 	panel(gold,length-.62,length-.4,2.94,3.25,-.94,-.72)
-	if k in (0,6):
+	if k in (0,6) and not look or k == 6:
 		for j in range(1,floors):
 			z = 4.42+j*step
 			panel(iron,.4,4.4,z,z+.1,-1.4,0)
@@ -235,6 +358,7 @@ def facade(length, height, k, shops):
 				panel(iron,x,x+.06,z-step,z,-1.25,-1.19)
 			for t in range(12):
 				panel(iron,.6,1.3,z-step*t/12,z-step*t/12+.04,-1.25)
+	return height
 
 
 # Only edges on the two building lines, parallel to the block and inside the intersections.
@@ -283,7 +407,7 @@ for k,(p,(height,a,b)) in enumerate(fronts.items()):
 	if (b-a).real*a.imag < 0:
 		a,b = b,a
 	origin, axis = a,(b-a)/abs(b-a)
-	facade(abs(b-a),height,k,[(((q-a)/axis).real,name) for q,name in shops[p]])
+	height = facade(abs(b-a),height,k,[(((q-a)/axis).real,name) for q,name in shops[p]])
 	for u,v in zip(p,p[1:]+p[:1]):
 		if {u,v} != {a,b}:
 			face(brick[k%4], *[(q.real,q.imag,level+z) for q,z in [(u,-2),(v,-2),(v,height),(u,height)]])
@@ -345,7 +469,7 @@ if len(sys.argv)>1:
 	bpy.ops.object.camera_add()
 	camera = scene.camera = bpy.context.object
 	camera.data.lens = 22
-	for i,(eye,target) in enumerate([((7,-1,7.8),(43,3,11)),((53,1,8.3),(40,11,9.6))],1):
+	for i,(eye,target) in enumerate([((7,-1,7.8),(43,3,11)),((53,1,8.3),(40,11,9.6)),((170,1,7.8),(132,-2,12))],1):
 		camera.location = eye
 		camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
 		scene.render.filepath = str(Path(sys.argv[1])/f'hero-names-{i}.png')
