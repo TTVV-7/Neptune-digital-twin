@@ -3,6 +3,7 @@ import { now } from './daylight.js';
 import { sunDirection } from './sun-rules.js';
 import { swarmCount, swarmElements, swarmBase } from './swarm-rules.js';
 import { gmst } from './swarm-gmst.js';
+import { drawRatio } from './pixels.js';
 
 // Every working satellite on the globe (docs/world-drive.md, "The night sky: satellites and the
 // aurora"): the ~17,000 CelesTrak follows (two thirds of them Starlink), from the Worker's GET
@@ -186,7 +187,7 @@ export function createSatelliteSwarm( { scene, earth, camera, legend = null } ) 
 			u.camEcf.value.copy( _cam ).applyMatrix4( _inverse ).divideScalar( 1000 );
 			u.sun.value.fromArray( sunDirection( ms ) );
 			u.reach.value = camera.far * 0.85;
-			u.ratio.value = window.devicePixelRatio || 1;
+			u.ratio.value = drawRatio();
 			// (A phone's globe is small: its lights a little smaller.)
 			u.size.value = window.innerWidth < 760 ? 0.8 : 1;
 

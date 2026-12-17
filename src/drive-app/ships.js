@@ -7,6 +7,7 @@ import { labelTexture } from './planes.js';
 import { loadShipArt, shipArt } from './ship-art.js';
 import { inShipsBox, shipBearing, shipDetail, shipKind, shipName, shipNow, shipWords } from './ships-rules.js';
 import { seaLevelNow } from './sea.js';
+import { drawRatio } from './pixels.js';
 
 // Real ships on the Earth (docs/world-drive.md, "Real ships"), for everyone: the ships really out on
 // the water near the car now, from AIS (Finland's Digitraffic, through the Worker's GET /api/ships,
@@ -496,7 +497,7 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 			const light = timeOfDay ? day : 1;
 			earth.updateMatrixWorld();
 			camera.getWorldPosition( _cam );
-			const ratio = window.devicePixelRatio || 1;
+			const ratio = drawRatio();
 			lightMaterial.uniforms.scale.value = window.innerHeight / 2 / Math.tan( camera.fov * RAD / 2 ) * ratio;
 			lightMaterial.uniforms.least.value = MathUtils.lerp( LIGHT_PX[ 1 ], LIGHT_PX[ 0 ], light ) * ratio;
 			let n = 0;

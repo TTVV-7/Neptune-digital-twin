@@ -98,6 +98,7 @@ import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
 import { createLook } from './look.js';
+import { setDrawRatio } from './pixels.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): pick anywhere on Earth from a globe, drop in
 // and drive it on Google's photorealistic 3D tiles. The globe a place is picked on is our own
@@ -622,6 +623,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// multisampled canvas was 4 times the screen's pixels drawn and resolved every frame, quality.js).
 	const renderer = new WebGLRenderer( { antialias: multisample( topRatio ), alpha: true, logarithmicDepthBuffer: true } );
 	renderer.setPixelRatio( topRatio );
+	setDrawRatio( () => renderer.getPixelRatio() );
 	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
 	renderer.domElement.addEventListener( 'webglcontextlost', event => {
 
