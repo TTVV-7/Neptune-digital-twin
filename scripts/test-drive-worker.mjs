@@ -5862,7 +5862,7 @@ describe( 'Play stats\' counts', () => {
 			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ],
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
-			meteor: [ 'fireball' ],
+			meteor: [ 'fireball' ], ball: [ 'hit', 'kick' ],
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
