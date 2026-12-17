@@ -133,6 +133,7 @@
     "test:build-legal": "node --test scripts/test-build-legal.mjs",
     "test:build-account": "node --test scripts/test-build-account.mjs",
     "test:drive-worker": "node --test scripts/test-drive-worker.mjs",
+    "test:drive-quality": "node --test scripts/test-drive-quality.mjs",
     "test:drive-find-bonus": "node --test scripts/test-drive-find-bonus.mjs",
     "test:drive-coins": "node --test scripts/test-drive-coins.mjs",
     "test:drive-used-up-coins": "node --test scripts/test-drive-used-up-coins.mjs",

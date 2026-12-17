@@ -54,6 +54,7 @@ import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
 import { createBoostPads, EARTH_RULES, MOON_RULES } from './pads.js';
 import { createScreenFx } from './screen-fx.js';
+import { createQuality, multisample } from './quality.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
@@ -594,11 +595,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const vehicles = await loadVehicles();
 	screens.hideSplash();
 
-	const renderer = new WebGLRenderer( { antialias: true, alpha: true, logarithmicDepthBuffer: true } );
 	// A phone draws at 1.5 pixels a point at most (a 3x iPhone's full 3 is 4 times the pixels, and
 	// what runs Safari out of graphics memory).
 	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
-	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
+	const topRatio = Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 );
+	// No antialiasing on a screen fine enough not to need it (a Retina one's 2 pixels a point: its
+	// multisampled canvas was 4 times the screen's pixels drawn and resolved every frame, quality.js).
+	const renderer = new WebGLRenderer( { antialias: multisample( topRatio ), alpha: true, logarithmicDepthBuffer: true } );
+	renderer.setPixelRatio( topRatio );
 	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
 	renderer.domElement.addEventListener( 'webglcontextlost', event => {
 
@@ -747,6 +751,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (ReorientationPlugin puts them there as their root arrives, and frameOn keeps them there, so
 	// nothing moves under the camera as it comes), what a tap or the globe's height checks hit from
 	// now on, our own Earth sunk under them till they're up.
+	// Google's tiles are as sharp as the screen at its top step, whatever step quality.js has the view
+	// drawn at (fewer pixels a point is a cheaper frame, not coarser buildings).
+	function tileResolution() {
+
+		tiles?.setResolution( camera, window.innerWidth * topRatio, window.innerHeight * topRatio );
+
+	}
+
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
@@ -759,6 +771,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			tiles.errorTarget = PHONE_TILE_ERROR;
 
 		}
+		tileResolution();
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
@@ -832,6 +845,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// The rush at full boost, overdrive's flashing edges and the camera's jolts and shakes, with their
 	// switch in the pause menu (screen-fx.js), which draws the world through the rush.
 	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
+	// How much the view costs to draw, kept to what this computer draws smoothly (quality.js): fewer
+	// pixels a point, then no contact shading, then no glow, as a slow frame rate asks.
+	const quality = createQuality( { renderer, top: topRatio, apply: step => screenFx.setQuality( step ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -4470,7 +4486,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		camera.aspect = window.innerWidth / window.innerHeight;
 		camera.updateProjectionMatrix();
 		renderer.setSize( window.innerWidth, window.innerHeight );
-		tiles?.setResolutionFromRenderer( camera, renderer );
+		tileResolution();
 
 	} );
 
@@ -4515,7 +4531,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	renderer.setAnimationLoop( time => {
 
 		timer.update( time );
-		const dt = Math.min( timer.getDelta(), 0.1 );
+		const frameDt = timer.getDelta();
+		const dt = Math.min( frameDt, 0.1 );
 		// A car taking off for a rocket's flight (startLiftoff): its climb, and the camera after it.
 		if ( liftoff ) stepLiftoff( dt );
 		// On a small world, the scene's frame to the car first, if it's driven far enough from its
@@ -4765,8 +4782,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			if ( ! garage.isOpen ) {
 
+				quality.begin();
 				sunShadow.draw();
 				screenFx.render( scene, camera );
+				quality.end();
 
 			}
 
@@ -4774,6 +4793,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		// (Watched only as you play: not on the globe, nor with the Garage, a rocket or the orrery up.)
+		quality.frame( frameDt, inScene() && ! garage.isOpen && ! rocket && ! orrery?.isOpen );
 		slow -= dt;
 		if ( slow <= 0 ) {
 
@@ -5011,7 +5032,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return earthAsked;
 
 		},
-		models, driver, ground, panel, leaderboard: board,
+		models, driver, ground, panel, leaderboard: board, quality,
 		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
