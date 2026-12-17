@@ -841,7 +841,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		if ( kind?.lift ) {
 
 			const patch = kind.lift.bottom( start.params, levels, levels.bottom + metres );
-			return patch ? { ...at, params: kindParams( kind, { ...start.params, ...patch } ) } : null;
+			return patch ? { ...at, params: kindParams( kind, { ...start.params, ...patch } ), ...byLevel( kind, levels, metres ) } : null;
 
 		}
 
@@ -970,7 +970,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const near = Math.max( 0.02, Math.min( 0.1, tall * 0.1 ) );
 		const endOn = measureAlong( point, UP ).endOn;
 		if ( kind?.lift && ! endOn && point.y >= levels.top - near ) picked3d = { entry, kind: 'top' };
-		else if ( kind?.lift && ! endOn && point.y <= levels.bottom + near && kind.lift.bottom( entry.params, levels, levels.bottom ) ) picked3d = { entry, kind: 'bottom' };
+		else if ( kind?.lift && ! endOn && point.y <= levels.bottom + near && kind.lift.bottom( entry.params, levels, levels.bottom ) && kind.lift.top( entry.params, levels, levels.top ) ) picked3d = { entry, kind: 'bottom' };
 		else {
 
 			const faces = facesOf( entry );
@@ -991,6 +991,14 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 
 	}
 
+	// A kind whose level is its own rather than a param (lift.byLevel: a solid): its bottom moved by
+	// `metres` as where it stands, from its level when the drag began (levels.base).
+	function byLevel( kind, levels, metres ) {
+
+		return kind?.lift?.byLevel && Number.isFinite( levels.base ) ? { up: round3( levels.base + metres ), snap: false } : {};
+
+	}
+
 	// The params (and where it stands) with the picked face pushed out `metres`.
 	function facePlacement( d, at, metres ) {
 
@@ -1005,7 +1013,7 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 			const height = kept ? Object.values( kept )[ 0 ] : NaN;
 			if ( Number.isFinite( height ) ) bottom = round3( levels.top - height );
 			const lowered = kind?.lift?.bottom( start.params, levels, bottom );
-			return lowered && kept ? { ...at, metres: round3( levels.bottom - bottom ), params: kindParams( kind, { ...start.params, ...lowered, ...kept } ) } : null;
+			return lowered && kept ? { ...at, metres: round3( levels.bottom - bottom ), params: kindParams( kind, { ...start.params, ...lowered, ...kept } ), ...byLevel( kind, levels, bottom - levels.bottom ) } : null;
 
 		}
 

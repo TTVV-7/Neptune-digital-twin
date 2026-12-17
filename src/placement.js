@@ -5,6 +5,7 @@ import { MIN_POINTS } from './polygon.js';
 import { ERRORS, edgeLength, insertPoint, interiorAngle, movePoint, ownToSite, recentre, removePoint, setEdgeLength, setInteriorAngle, siteToOwn } from './polygon-edit.js';
 import { savePlacement } from './placements.js';
 import { removeShared, saveShared } from './shared-items.js';
+import { BUILD_APP } from './product.js';
 
 // Common model units, as the scale that converts them to metres.
 const UNITS = { metres: 1, centimetres: 0.01, millimetres: 0.001, feet: 0.3048, inches: 0.0254 };
@@ -13,7 +14,7 @@ const LOCK_KEY = /Mac|iPhone|iPad/.test( navigator.platform ?? '' ) ? '⌘L' : '
 
 // Panel (toggle with P) for fine-tuning placed models by the numbers and lining your own models
 // up with the Google tiles. "Copy config" gives you an entry to paste into MODELS in src/config.js.
-export function createPlacementPanel( models, { getPlayerPosition } ) {
+export function createPlacementPanel( models ) {
 
 	const gui = new GUI( { title: 'Model placement  (P)' } );
 	let removeEntry = entry => models.remove( entry );
@@ -95,10 +96,10 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 			},
 		} : state;
-		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name() : 'up (m)' ).onChange( apply );
+		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name( entry ) : 'up (m)' ).onChange( apply );
 		if ( level ) onDisplay( up, () => {
 
-			if ( up._name !== level.name() ) up.name( level.name() ).step( level.step?.() ?? 0.05 );
+			if ( up._name !== level.name( entry ) ) up.name( level.name( entry ) ).step( level.step?.() ?? 0.05 );
 
 		} );
 		position.push( up, folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
@@ -146,11 +147,6 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 		if ( kind ) fitKind( folder, kind, entry, paramViews.get( entry ) );
 
 		const actions = {
-			moveHere() {
-
-				models.moveTo( entry, getPlayerPosition() );
-
-			},
 			copyConfig() {
 
 				copyText( JSON.stringify( models.toConfig( entry ), null, '\t' ) + ',', entry.library && ! entry.inConfig );
@@ -169,7 +165,7 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 			async saveShared() {
 
 				toast( await saveShared( entry, models ) );
-				removeButton.show( !! entry.sharedId );
+				removeButton?.show( !! entry.sharedId );
 
 			},
 			async removeShared() {
@@ -178,20 +174,29 @@ export function createPlacementPanel( models, { getPlayerPosition } ) {
 
 			},
 		};
-		const item = [ folder.add( actions, 'moveHere' ).name( 'Move to where I am' ) ];
-		// On the live site, for everyone: a model from config.js, where it stands; anything else,
-		// the item itself (the admin's passcode is asked for).
-		const fromModels = entry.inConfig && ! entry.sharedId;
-		if ( fromModels && entry.url ) item.push( folder.add( actions, 'saveForEveryone' ).name( 'Save position for everyone' ) );
-		if ( ! fromModels ) item.push( folder.add( actions, 'saveShared' ).name( 'Save for everyone (admin)' ) );
-		const removeButton = folder.add( actions, 'removeShared' ).name( 'Remove for everyone (admin)' ).show( !! entry.sharedId );
-		const copy = folder.add( actions, 'copyConfig' ).name( 'Copy config' );
-		item.push( removeButton, copy, folder.add( actions, 'remove' ).name( 'Remove' ) );
+		const item = [];
+		// On the twin's live site, for everyone: a model from config.js, where it stands; anything
+		// else, the item itself (the admin's passcode is asked for); and its config for config.js.
+		// Not in World Drive Build, where a project is its own and there's no config.js to paste into.
+		let copy = null;
+		let removeButton = null;
+		if ( ! BUILD_APP ) {
+
+			const fromModels = entry.inConfig && ! entry.sharedId;
+			if ( fromModels && entry.url ) item.push( folder.add( actions, 'saveForEveryone' ).name( 'Save position for everyone' ) );
+			if ( ! fromModels ) item.push( folder.add( actions, 'saveShared' ).name( 'Save for everyone (admin)' ) );
+			removeButton = folder.add( actions, 'removeShared' ).name( 'Remove for everyone (admin)' ).show( !! entry.sharedId );
+			copy = folder.add( actions, 'copyConfig' ).name( 'Copy config' );
+			item.push( removeButton, copy );
+
+		}
+
+		item.push( folder.add( actions, 'remove' ).name( 'Remove' ) );
 		for ( const controller of item ) inSection( controller, 'Item' );
 		sectionViews.set( entry, sectionHeadings( folder, kind ? 'kind' : 'model' ) );
 
 		folders.set( entry, folder );
-		lockViews.set( entry, { view: lockView, controller: lockController, keep: [ lockController, copy ] } );
+		lockViews.set( entry, { view: lockView, controller: lockController, keep: [ lockController, copy ].filter( Boolean ) } );
 		showLayer( entry );
 		showLocked( entry );
 

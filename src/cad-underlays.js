@@ -103,6 +103,9 @@ function buildUnderlay( params ) {
 	const piece = Math.max( 2, size / DRAPE_PIECES );
 	const layers = [];
 	const words = [];
+	// Laid at its own elevations: each point at its Z (m above the item's up, its Z 0's level).
+	const useZ = !! params.useZ;
+	let zLow = Infinity, zHigh = - Infinity;
 
 	for ( const [ index, layer ] of params.layers.entries() ) {
 
@@ -112,32 +115,53 @@ function buildUnderlay( params ) {
 		for ( const c of g.circles ) {
 
 			const n = Math.max( 24, Math.min( 120, Math.ceil( c.radius * 8 ) ) );
-			polylines.push( { points: Array.from( { length: n }, ( _, i ) => [ c.centre[ 0 ] + c.radius * Math.cos( i / n * 2 * Math.PI ), c.centre[ 1 ] + c.radius * Math.sin( i / n * 2 * Math.PI ) ] ), closed: true, smooth: Array.from( { length: n }, ( _, i ) => i ) } );
+			polylines.push( { points: Array.from( { length: n }, ( _, i ) => [ c.centre[ 0 ] + c.radius * Math.cos( i / n * 2 * Math.PI ), c.centre[ 1 ] + c.radius * Math.sin( i / n * 2 * Math.PI ) ] ), closed: true, smooth: Array.from( { length: n }, ( _, i ) => i ), ...c.z !== undefined ? { z: Array( n ).fill( c.z ) } : {} } );
 
 		}
 
-		const crosses = g.points.flatMap( ( [ u, v ] ) => [ { points: [ [ u - POINT_SIZE, v ], [ u + POINT_SIZE, v ] ] }, { points: [ [ u, v - POINT_SIZE ], [ u, v + POINT_SIZE ] ] } ] );
+		const crosses = g.points.flatMap( ( [ u, v ], i ) => {
+
+			const z = g.pointZ?.[ i ];
+			const zs = z === undefined ? {} : { z: [ z, z ] };
+			return [ { points: [ [ u - POINT_SIZE, v ], [ u + POINT_SIZE, v ] ], ...zs }, { points: [ [ u, v - POINT_SIZE ], [ u, v + POINT_SIZE ] ], ...zs } ];
+
+		} );
 		const positions = [];
 		const flat = [];
+		// Each vertex's elevation (m), when the layer has any.
+		const heights = [];
+		let hasZ = false;
 		for ( const line of [ ...polylines, ...crosses ] ) {
 
 			const list = line.points;
 			const n = list.length;
+			const zs = line.z;
+			if ( zs ) hasZ = true;
 			for ( let i = 0; i < ( line.closed ? n : n - 1 ); i ++ ) {
 
 				const a = list[ i ], b = list[ ( i + 1 ) % n ];
+				const za = zs?.[ i ] ?? 0, zb = zs?.[ ( i + 1 ) % n ] ?? 0;
 				const pieces = Math.max( 1, Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) / piece ) );
 				for ( let s = 0; s < pieces; s ++ ) {
 
 					const t0 = s / pieces, t1 = ( s + 1 ) / pieces;
 					const u0 = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t0, v0 = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t0;
 					const u1 = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t1, v1 = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t1;
-					positions.push( u0, 0, - v0, u1, 0, - v1 );
+					const z0 = za + ( zb - za ) * t0, z1 = za + ( zb - za ) * t1;
+					positions.push( u0, useZ ? z0 : 0, - v0, u1, useZ ? z1 : 0, - v1 );
 					flat.push( u0, v0, u1, v1 );
+					heights.push( z0, z1 );
 
 				}
 
 			}
+
+		}
+
+		if ( hasZ ) for ( const z of heights ) {
+
+			if ( z < zLow ) zLow = z;
+			if ( z > zHigh ) zHigh = z;
 
 		}
 
@@ -151,6 +175,7 @@ function buildUnderlay( params ) {
 			lines.renderOrder = UNDERLAY_ORDER;
 			lines.userData.noCollide = true;
 			lines.userData.flat = new Float32Array( flat );
+			if ( hasZ ) lines.userData.z = new Float32Array( heights );
 			lines.name = layer.name;
 			group.add( lines );
 
@@ -160,11 +185,11 @@ function buildUnderlay( params ) {
 		textGroup.name = `${ layer.name } text`;
 		group.add( textGroup );
 		for ( const text of g.texts ) words.push( { layer: index, text } );
-		layers.push( { index, name: layer.name, lines, texts: textGroup, polylines, circles: g.circles, points: g.points, material, textMaterials: [], visible: true, locked: false } );
+		layers.push( { index, name: layer.name, lines, texts: textGroup, polylines, circles: g.circles, points: g.points, pointZ: g.pointZ ?? null, material, textMaterials: [], visible: true, locked: false } );
 
 	}
 
-	addWords( group, layers, words );
+	addWords( group, layers, words, useZ );
 
 	// The invisible mesh that's picked: over the drawing's extents, flat.
 	const [ u0, v0 ] = [ ( min[ 0 ] - params.base[ 0 ] ) * k, ( min[ 1 ] - params.base[ 1 ] ) * k ];
@@ -178,7 +203,9 @@ function buildUnderlay( params ) {
 	Object.defineProperty( pick, 'raycast', { get: () => pickRaycast, set: () => {} } );
 	group.add( pick );
 
-	group.userData.underlay = { layers, pick, heightAt: () => 0, index: null };
+	// Where picking first looks for it (m above its up): the middle of its elevations, laid at them.
+	const startY = useZ && Number.isFinite( zLow ) ? ( zLow + zHigh ) / 2 : 0;
+	group.userData.underlay = { layers, pick, heightAt: () => 0, index: null, useZ, zOn: useZ, startY };
 	return group;
 
 }
@@ -247,7 +274,7 @@ function metresPerUnitOf( params ) {
 
 // The words, on atlas pages (a canvas each, white on clear, tinted by their layer's colour): a quad
 // a line, flat in the drawing's plane, at their height and turn.
-function addWords( group, layers, words ) {
+function addWords( group, layers, words, useZ = false ) {
 
 	if ( ! words.length || typeof document === 'undefined' ) return;
 	const canvas = document.createElement( 'canvas' );
@@ -327,10 +354,16 @@ function addWords( group, layers, words ) {
 			const at = ( a, b ) => [ text.at[ 0 ] + dir[ 0 ] * a + up[ 0 ] * b, text.at[ 1 ] + dir[ 1 ] * a + up[ 1 ] * b ];
 			const corners = [ at( along, bottom ), at( along + w, bottom ), at( along + w, top ), at( along, top ) ];
 			const key = `${ layer }:${ rect.page }`;
-			if ( ! quads.has( key ) ) quads.set( key, { layer, page: rect.page, positions: [], uvs: [], index: [] } );
+			if ( ! quads.has( key ) ) quads.set( key, { layer, page: rect.page, positions: [], uvs: [], index: [], z: [] } );
 			const q = quads.get( key );
 			const n = q.positions.length / 3;
-			for ( const [ u, v ] of corners ) q.positions.push( u, 0, - v );
+			const z = text.z ?? 0;
+			for ( const [ u, v ] of corners ) {
+
+				q.positions.push( u, useZ ? z : 0, - v );
+				q.z.push( z );
+
+			}
 			const s0 = rect.x / PAGE_PX, s1 = ( rect.x + rect.width ) / PAGE_PX;
 			const t0 = 1 - ( rect.y + LINE_PX ) / PAGE_PX, t1 = 1 - rect.y / PAGE_PX;
 			q.uvs.push( s0, t0, s1, t0, s1, t1, s0, t1 );
@@ -351,6 +384,7 @@ function addWords( group, layers, words ) {
 		const mesh = new Mesh( geometry, material );
 		mesh.renderOrder = UNDERLAY_ORDER;
 		mesh.userData.noCollide = true;
+		if ( q.z.some( z => z !== 0 ) ) mesh.userData.z = new Float32Array( q.z );
 		// Words aren't clicked: only lines pick the drawing.
 		Object.defineProperty( mesh, 'raycast', { get: () => () => {}, set: () => {} } );
 		layer.texts.add( mesh );
@@ -373,10 +407,11 @@ function pickRaycast( raycaster, intersects ) {
 	_inverse.copy( this.matrixWorld ).invert();
 	_ray.copy( raycaster.ray ).applyMatrix4( _inverse );
 	if ( Math.abs( _ray.direction.y ) < 1e-6 ) return;
-	let y = 0;
+	// Laid at its elevations: first at their middle, then at the line found's own height.
+	let y = data.zOn ? data.startY : 0;
 	let found = null;
-	// Twice: the second time at the height of the ground where the first found the ray.
-	for ( let pass = 0; pass < 2; pass ++ ) {
+	// Twice (three times at its elevations): again at the height of the line (or ground) found.
+	for ( let pass = 0; pass < ( data.zOn ? 3 : 2 ); pass ++ ) {
 
 		const t = ( y - _ray.origin.y ) / _ray.direction.y;
 		if ( t < 0 ) return;
@@ -385,14 +420,14 @@ function pickRaycast( raycaster, intersects ) {
 		const camera = raycaster.camera ?? view.camera;
 		const reach = PICK_PX * ( camera ? worldPerPixel( camera, _w, view.canvas?.clientHeight ?? 800 ) : 0.1 );
 		found = nearestLine( index, data.layers, u, v, reach );
-		const next = found ? data.heightAt( found.u, found.v ) : data.heightAt( u, v );
+		const next = found ? found.y : data.zOn ? y : data.heightAt( u, v );
 		if ( Math.abs( next - y ) < 0.05 ) break;
 		y = next;
 
 	}
 
 	if ( ! found ) return;
-	_v.set( found.u, data.heightAt( found.u, found.v ), - found.v ).applyMatrix4( this.matrixWorld );
+	_v.set( found.u, found.y, - found.v ).applyMatrix4( this.matrixWorld );
 	const distance = raycaster.ray.origin.distanceTo( _v );
 	if ( distance < raycaster.near || distance > raycaster.far ) return;
 	intersects.push( { distance, point: _v.clone(), object: this } );
@@ -471,7 +506,14 @@ function nearestLine( index, layers, u, v, reach ) {
 			const t = l2 > 0 ? Math.max( 0, Math.min( 1, ( ( u - ax ) * dx + ( v - ay ) * dy ) / l2 ) ) : 0;
 			const px = ax + dx * t, py = ay + dy * t;
 			const d = Math.hypot( px - u, py - v );
-			if ( d <= reach && ( ! best || d < best.d ) ) best = { u: px, v: py, d };
+			if ( d <= reach && ( ! best || d < best.d ) ) {
+
+				// Its height as drawn now (draped, flat or at its elevations): the segment's ends'.
+				const position = layer.lines.geometry.getAttribute( 'position' ), s = i / 2;
+				const ya = position.getY( s ), yb = position.getY( s + 1 );
+				best = { u: px, v: py, d, y: ya + ( yb - ya ) * t };
+
+			}
 
 		}
 
@@ -485,7 +527,7 @@ function nearestLine( index, layers, u, v, reach ) {
 
 // The editor's: camera, canvas, models, layout, sidebar, panel, layers (the Show panel), getGround,
 // getPlayer, getPlanView, onUpdate, toast, showBanner.
-export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, panel, layers, snaps = null, getGround, getPlayer, getPlanView, onUpdate, toast, showBanner, getDatum = () => null } ) {
+export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, panel, layers, snaps = null, getGround, getPlayer, getPlanView, onUpdate, toast, showBanner, getDatum = () => null, setDatum = null } ) {
 
 	// The project's datum (datum.js: the site point's EL), or null: levels shown and typed as EL.
 	const datumEl = () => getDatum() ?? null;
@@ -523,7 +565,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		paper: ( entry, sheet ) => onPaper( entry, sheet ),
 		// Its level in the P panel: as an EL to the millimetre with the datum set, as the concrete's.
 		level: {
-			name: () => datumEl() === null ? 'up (m)' : 'level EL (m)',
+			name: entry => entry?.params?.useZ ? ( datumEl() === null ? 'its Z 0 at (m)' : 'its Z 0 at EL (m)' ) : datumEl() === null ? 'up (m)' : 'level EL (m)',
 			step: () => datumEl() === null ? 0.05 : 0.001,
 			toShown: up => up === null || up === undefined ? up : round( toElevation( up, datumEl() ), 3 ),
 			fromShown: value => fromElevation( value, datumEl() ),
@@ -538,11 +580,13 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 			{ label: 'file', get: entry => entry.params.file },
 			{ label: 'layers', get: entry => `${ entry.params.layers.length } (Show panel)` },
 			{ label: 'size', get: entry => sizeText( entry ) },
+			{ label: 'elevations', get: entry => zText( entry ) },
 			{ label: 'note', note: true, get: entry => entry.params.dropped?.length || entry.params.tolerance ? `Left out to keep the project small enough to save: ${ [ ...( entry.params.dropped ?? [] ).map( d => d === 'hatch' ? 'hatch outlines' : 'text' ), ...entry.params.tolerance ? [ `detail under ${ Math.round( entry.params.tolerance * 1000 ) } mm` ] : [] ].join( ', ' ) }` : '' },
 		],
 		actionsSection: 'Drawing',
 		actions: [
-			{ label: 'Pick base point on the drawing', run: entry => startPick( entry ) },
+			{ label: 'Lay at its own elevations (Z)', run: entry => layAtZ( entry, true ), when: ( params, entry ) => !! params.zRange && ( ! params.useZ || entry.state.snap ) },
+			{ label: 'Drape on the ground (Z left out)', run: entry => layAtZ( entry, false ), when: ( params, entry ) => !! params.useZ && ! entry.state.snap },
 			{ label: 'Base point to the site point', run: entry => place( entry, { east: 0, north: 0 }, 'move the base point to the site point' ) },
 			{ label: 'Zoom to the drawing', run: entry => zoomTo( entry ) },
 			{ label: 'Replace drawing…', run: entry => chooseFile( entry ) },
@@ -688,7 +732,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 			reconcile();
 			paint( entry );
 			const job = drapes.get( entry );
-			if ( job?.grid ) drape( entry, job );
+			if ( job?.grid && entry.state.snap ) drape( entry, job );
 
 		}
 
@@ -812,18 +856,22 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 	}
 
+	// Its lines and words at heightAt( u, v ) (m above its up), and draped or not, each point at its
+	// own elevation too while it's laid at them (useZ, not snapped to the ground).
 	function lift( entry, heightAt ) {
 
 		const data = dataOf( entry );
 		if ( ! data ) return;
 		data.heightAt = heightAt;
+		data.zOn = data.useZ && ! entry.state.snap;
 		for ( const layer of data.layers ) {
 
 			const objects = [ layer.lines, ...layer.texts.children ].filter( Boolean );
 			for ( const object of objects ) {
 
 				const position = object.geometry.getAttribute( 'position' );
-				for ( let i = 0; i < position.count; i ++ ) position.setY( i, heightAt( position.getX( i ), - position.getZ( i ) ) );
+				const zs = data.zOn ? object.userData.z : null;
+				for ( let i = 0; i < position.count; i ++ ) position.setY( i, heightAt( position.getX( i ), - position.getZ( i ) ) + ( zs ? zs[ i ] : 0 ) );
 				position.needsUpdate = true;
 				object.geometry.computeBoundingSphere();
 				object.geometry.computeBoundingBox();
@@ -863,21 +911,23 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		if ( ! data ) return { polylines, circles };
 		const spots = [];
 		const { up } = entry.state;
-		const site = ( [ u, v ] ) => [ ...ownToSite( entry.state, [ u, v ] ), up + data.heightAt( u, v ) ];
+		// At its elevations: each point's own Z on top.
+		const zOf = z => data.zOn ? z ?? 0 : 0;
+		const site = ( [ u, v ], z ) => [ ...ownToSite( entry.state, [ u, v ] ), up + data.heightAt( u, v ) + zOf( z ) ];
 		for ( const layer of data.layers ) {
 
 			if ( ! layer.visible ) continue;
 			const name = `${ entry.state.name } · ${ layer.name }`;
 			for ( const line of layer.polylines ) {
 
-				polylines.push( { name, ref: entry, points: line.points.map( site ), closed: line.closed, smooth: line.smooth ?? null } );
+				polylines.push( { name, ref: entry, points: line.points.map( ( p, i ) => site( p, line.z?.[ i ] ) ), closed: line.closed, smooth: line.smooth ?? null } );
 				// Its arcs' middles and centres, as AutoCAD snaps to them.
-				for ( const arc of arcsOf( line ) ) for ( const [ kind, at ] of [ [ 'mid', arc.mid ], [ 'centre', arc.centre ] ] ) spots.push( { name, ref: entry, kind, at: ownToSite( entry.state, at ), up: up + data.heightAt( ...at ) } );
+				for ( const arc of arcsOf( line ) ) for ( const [ kind, at ] of [ [ 'mid', arc.mid ], [ 'centre', arc.centre ] ] ) spots.push( { name, ref: entry, kind, at: ownToSite( entry.state, at ), up: up + data.heightAt( ...at ) + zOf( line.z?.[ 0 ] ) } );
 
 			}
 
-			for ( const c of layer.circles ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, c.centre ), up: up + data.heightAt( ...c.centre ) } );
-			for ( const p of layer.points ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, p ), up: up + data.heightAt( ...p ) } );
+			for ( const c of layer.circles ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, c.centre ), up: up + data.heightAt( ...c.centre ) + zOf( c.z ) } );
+			for ( const [ i, p ] of layer.points.entries() ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, p ), up: up + data.heightAt( ...p ) + zOf( layer.pointZ?.[ i ] ) } );
 
 		}
 
@@ -940,6 +990,49 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		};
 		history.push( { label, refs: [ entry ], undo: () => put( before ), redo: () => put( after ) } );
 		put( after );
+
+	}
+
+	// Its elevations in words, for the P panel.
+	function zText( entry ) {
+
+		const p = entry.params;
+		if ( ! p.zRange ) return 'none (a 2D drawing)';
+		const k = UNITS[ p.units ]?.metres ?? 1;
+		const range = `Z ${ fmt( p.zRange.min * k ) } to ${ fmt( p.zRange.max * k ) } m`;
+		if ( ! p.useZ || entry.state.snap ) return `${ range } (not used: ${ entry.state.snap ? 'draped on the ground' : 'flat at a level' })`;
+		return datumEl() === null ? `${ range }, as levels above its Z 0` : `${ range }, read as EL against the datum`;
+
+	}
+
+	// The level its Z 0 goes at, laid at its elevations: EL 0 with the project's datum (so its Zs
+	// are ELs), else its lowest Z on the site point's level (level 0: the ground there on the map).
+	function zeroLevel( params ) {
+
+		const el = datumEl();
+		if ( el !== null ) return fromElevation( 0, el );
+		return - ( params.zRange?.min ?? 0 ) * ( UNITS[ params.units ]?.metres ?? 1 );
+
+	}
+
+	// Laid at its own elevations (Z), or draped on the ground: one step to undo.
+	function layAtZ( entry, on ) {
+
+		// (useZ given either way: setParams keeps what isn't given.)
+		const before = { up: entry.state.up, snap: entry.state.snap, params: { ...entry.params, useZ: !! entry.params.useZ } };
+		const after = on ? { up: zeroLevel( entry.params ), snap: false, params: { ...entry.params, useZ: true } } : { up: null, snap: true, params: { ...entry.params, useZ: false } };
+		const put = value => {
+
+			const target = history.resolve( entry );
+			if ( ! target ) return;
+			Object.assign( target.state, { up: value.up ?? target.state.up, snap: value.snap } );
+			models.setParams( target, value.params );
+			panel.refresh?.( target );
+
+		};
+		history.push( { label: on ? `lay ${ entry.state.name } at its elevations` : `drape ${ entry.state.name } on the ground`, refs: [ entry ], undo: () => put( before ), redo: () => put( after ) } );
+		put( after );
+		if ( on && datumEl() === null ) toast( 'No datum set: its lowest Z is on the site point\'s ground. Set the site point\'s EL (the datum, in the Show panel) to put its Zs at their true elevations' );
 
 	}
 
@@ -1228,9 +1321,14 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 			</fieldset>
 			<div class="grid">
 				<label>Turn (° clockwise) <input class="turn" type="number" step="any" value="0"></label>
-				<label>Lies <select class="lies"><option value="ground">draped on the ground</option><option value="level">flat at a level</option></select></label>
+				<label>Lies <select class="lies">${ p.drawing.zRange ? '<option value="z" selected>at its own elevations (Z)</option>' : '' }<option value="ground">draped on the ground</option><option value="level">flat at a level</option></select></label>
 				<label class="level-field" hidden>${ datumEl() === null ? 'Level (m above the site point)' : 'Level EL (m)' } <input class="level" type="number" step="any" value="${ datumEl() === null ? 0 : round( datumEl(), 3 ) }"></label>
-			</div>` }
+			</div>
+			${ p.drawing.zRange ? `<div class="z-field">
+				<p class="hint z-range"></p>
+				${ datumEl() === null ? `<label>Site point EL (m) <input class="site-el" type="number" step="any" placeholder="the ground's EL there"></label>
+				<p class="hint">Its Zs are elevations. This project has no datum yet: give the EL of the site point (its ground) and it's set, so the drawing sits at its true elevations. Left empty, its lowest Z goes on the site point's ground.</p>` : `<p class="hint">Its Zs read as EL against the project's datum (site point = EL ${ round( datumEl(), 3 ) }).</p>` }
+			</div>` : '' }` }
 			<div class="layers"><div class="layers-head"><span>Layers (${ p.report.layers.length })</span><button type="button" class="all">All</button><button type="button" class="none">None</button></div>${ layerRows }</div>
 			<p class="size"></p>
 			<footer><button type="button" class="cancel">Cancel</button><button type="button" class="go primary">${ replacing ? 'Replace' : 'Import' }</button></footer>`;
@@ -1241,6 +1339,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 			p.units = e.target.value;
 			card.querySelector( '.units-hint' ).innerHTML = unitsHint();
+			const z = card.querySelector( '.z-range' );
+			if ( z ) z.textContent = zRangeText();
 
 		} );
 		// A PDF's scale: its drawing made again at it (and the point fields with its middle).
@@ -1263,8 +1363,12 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		card.querySelector( '.lies' )?.addEventListener( 'change', e => {
 
 			card.querySelector( '.level-field' ).hidden = e.target.value !== 'level';
+			const z = card.querySelector( '.z-field' );
+			if ( z ) z.hidden = e.target.value !== 'z';
 
 		} );
+		const zRange = card.querySelector( '.z-range' );
+		if ( zRange ) zRange.textContent = zRangeText();
 		const tickAll = on => {
 
 			p.included = new Set( on ? p.report.layers.map( l => l.name ) : [] );
@@ -1294,6 +1398,17 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		} );
 		refreshSize();
 		drawPreview();
+
+	}
+
+	// The drawing's elevations at the units chosen.
+	function zRangeText() {
+
+		const p = pending;
+		const r = p?.drawing.zRange;
+		if ( ! r ) return '';
+		const k = UNITS[ p.units ]?.metres ?? 1;
+		return `Its elevations: Z ${ fmt( r.min * k ) } to ${ fmt( r.max * k ) } m (3D polylines and lines, contours' and blocks' elevations).`;
 
 	}
 
@@ -1409,7 +1524,19 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const centre = viewCentre();
 		const placed = placeUnderlay( params, where, { centre, point: [ Number( read( '.px' ).value ), Number( read( '.py' ).value ) ] } );
 		// Typed as an EL with the datum set; kept above the site point.
-		const level = read( '.lies' ).value === 'level' ? fromElevation( Number( read( '.level' ).value ) || 0, datumEl() ) : null;
+		const lies = read( '.lies' ).value;
+		let level = lies === 'level' ? fromElevation( Number( read( '.level' ).value ) || 0, datumEl() ) : null;
+		if ( lies === 'z' && placed.params.zRange ) {
+
+			// At its own elevations: the site point's EL typed sets the project's datum first.
+			const typed = read( '.site-el' )?.value.trim();
+			if ( datumEl() === null && typed && Number.isFinite( Number( typed ) ) && setDatum ) setDatum( Number( typed ) );
+			placed.params = { ...placed.params, useZ: true };
+			level = zeroLevel( placed.params );
+			if ( datumEl() === null ) toast( 'No datum set: its lowest Z is on the site point\'s ground. Set the site point\'s EL (the datum, in the Show panel) to put its Zs at their true elevations' );
+
+		}
+
 		const name = p.name.replace( /\.(dxf|dwg|pdf)$/i, '' );
 		const config = { kind: KIND, name, east: placed.east, north: placed.north, up: level, heading: ( ( Number( read( '.turn' ).value ) || 0 ) % 360 + 360 ) % 360, scale: 1, params: placed.params };
 		closeCard();
@@ -1481,7 +1608,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const added = addGroupLayers( state, group, fresh.map( l => ( { name: l.name, colour: l.colour, shown: ! l.off } ) ) );
 		state = added.state;
 		let n = 0;
-		const next = withLayerIds( { ...params, base: entry.params.base, scale: entry.params.scale }, ids.map( id => id ?? added.ids[ n ++ ] ) );
+		const next = withLayerIds( { ...params, base: entry.params.base, scale: entry.params.scale, ...entry.params.useZ && params.zRange ? { useZ: true } : {} }, ids.map( id => id ?? added.ids[ n ++ ] ) );
 		// Its units as they were set, if the new file says nothing else.
 		const after = { params: next, layers: state };
 		const put = value => {
@@ -1526,6 +1653,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		underlays,
 		siteOf: ( entry, point ) => siteOf( entry.params, entry.state, point ),
 		drapeOf: entry => drapes.get( entry ) ?? null,
+		snapShapes,
+		layAtZ,
 		zoomTo,
 		startPick,
 		maxBytes: MAX_BYTES,

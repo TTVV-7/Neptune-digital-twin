@@ -788,3 +788,24 @@ test( 'transform_items: moved, copied in a row with new labels, mirrored point b
 	}
 
 } );
+
+test( 'import_underlay: a DXF with elevations lies at its own Zs, read as EL against the datum; elevations false drapes it', async () => {
+
+	const dxf = readFileSync( join( ROOT, 'scripts', 'fixtures', 'r2010-utilities-z-m.dxf' ), 'utf8' );
+	// The Shapes project's datum is EL 100: its Z 0 at EL 0, 100 m below the site point.
+	const imported = await tool( 'import_underlay', { project_id: project, dxf, name: 'utilities.dxf', placement: 'site' } );
+	assert.equal( imported.error, false, imported.text );
+	assert.match( imported.text, /at its own elevations \(Z 0 to 19 m, read as EL against the project's datum\)/ );
+	let items = ( await tool( 'get_project', { project_id: project } ) ).value.items;
+	let item = items.at( - 1 );
+	assert.match( item.underlay.elevation, /^at its own elevations \(Z 0 to 19 m\), its Z 0 at -100 m above the site point$/ );
+	assert.deepEqual( item.underlay.z_range, { min: 0, max: 19, units: 'm' } );
+	const draped = await tool( 'import_underlay', { project_id: project, dxf, name: 'utilities.dxf', placement: 'site', elevations: false } );
+	assert.equal( draped.error, false, draped.text );
+	assert.match( draped.text, /draped on the ground \(its Zs left out: elevations true lays it at them\)/ );
+	items = ( await tool( 'get_project', { project_id: project } ) ).value.items;
+	item = items.at( - 1 );
+	assert.equal( item.underlay.elevation, 'on the ground' );
+	assert.match( ( await tool( 'import_underlay', { project_id: project, dxf, name: 'utilities.dxf', level: 2, elevations: true } ) ).text, /Either level .* or elevations: true/ );
+
+} );
