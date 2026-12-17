@@ -68,7 +68,11 @@ describe( '?play= on the page', () => {
 	test( 'it never opens on the orrery, and the way to the Earth from it leaves it behind', () => {
 
 		for ( const arm of [ null, 'galaxy' ] ) assert.equal( orreryFirstFor( '?play=mars-tycoon', { arm } ), false );
-		assert.equal( earthUrl( {}, 'https://worlddrive.app/?play=moon-base&ref=reel-12' ), '/?ref=reel-12' );
+		// (With or without the start test's ?worlds=0: orrery-first.js.)
+		const back = new URL( earthUrl( {}, 'https://worlddrive.app/?play=moon-base&ref=reel-12' ), 'https://worlddrive.app' );
+		assert.equal( back.pathname, '/' );
+		assert.equal( back.searchParams.get( 'play' ), null );
+		assert.equal( back.searchParams.get( 'ref' ), 'reel-12' );
 
 	} );
 
