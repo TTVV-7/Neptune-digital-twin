@@ -91,6 +91,12 @@ import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
 import { createBaseCollect } from './base-collect.js';
+import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
+import { createColonyHud } from './colony-hud.js';
+import { createColonyView } from './colony-view.js';
+import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
+import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, unload as unloadColony } from './colony.js';
+import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, TRUCK, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
@@ -748,7 +754,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -1102,6 +1108,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let moonBase = null;
 	let arenas = null;
 	let basePin = null;
+	let marsColony = null;
+	let colonyHud = null;
+	let colonyPanel = null;
+	let colonyView = null;
+	// Into the overhead view once the car's down at the colony (a drop-in at "Your Mars colony").
+	let colonyViewNext = false;
 	let baseCollect = null;
 	const progress = createProgress( {
 		worker,
@@ -1209,6 +1221,123 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	arenas.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
+	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
+	// colony"): your own grid of buildings by Jezero, the quarry's rocks to smash for ore, the truck's
+	// load, unloading at the lander, and the planner.
+	marsColony = createMarsColony( {
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		gone: id => rockGone( id ),
+		load: () => loadNow(),
+		carObject: () => state.entry && inScene() ? state.entry.pivot : null,
+		onSmash: rock => {
+
+			if ( ! smashed( rock.id ) ) return false;
+			stats.add( 'colony', 'smash' );
+			// Breaking through a rock costs some speed.
+			driver.speed *= 0.82;
+			coinPop( `+${ rock.ore } 🪨` );
+			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ TRUCK }), then drive into the green ring round your lander to unload.`, 6000 );
+			return true;
+
+		},
+		onRefused: () => {
+
+			stats.add( 'colony', 'full' );
+			screens.toast( `🚚 Your truck's full (${ loadNow() } ore). Take it to your lander (the green beam) to unload.`, 5000 );
+
+		},
+		onUnload: () => unloadHaul(),
+	} );
+	marsColony.setWorld( offEarth() ? world : null );
+	colonyHud = createColonyHud( {
+		root: $( 'drive-ui' ),
+		offer: () => marsColony.offer(),
+		unloadNow: () => marsColony.unloadNow(),
+		load: () => loadNow(),
+		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
+		plan: () => openColonyView(),
+	} );
+	colonyPanel = createColonyPanel( {
+		player: () => board.player,
+		go: where => goToColony( where ),
+		count: key => stats.add( 'colony', key ),
+		toast: text => screens.toast( text, 3000 ),
+		onBuilt: () => marsColony?.refresh(),
+	} );
+	// The colony from above, the way a city builder's played (colony-view.js): the drive paused under it.
+	colonyView = createColonyView( {
+		camera,
+		canvas,
+		colony3d: marsColony,
+		player: () => board.player,
+		onDrive: () => leaveColonyView(),
+		openPlan: () => colonyPanel.open( { near: true } ),
+		count: key => stats.add( 'colony', key ),
+		onBuilt: () => marsColony?.refresh(),
+	} );
+	onColonyChange( () => marsColony?.rocksChanged() );
+	let colonyAsked = 0;
+	function openColonyView() {
+
+		if ( world !== COLONY.world || colonyView.isOpen ) return;
+		if ( state.mode === 'driving' ) pauseDrive();
+		if ( state.mode !== 'paused' ) return;
+		screens.pause( false );
+		colonyView.open();
+
+	}
+
+	function leaveColonyView() {
+
+		colonyView.close();
+		if ( state.mode === 'paused' ) resume();
+
+	}
+
+	function openColonyPanel( near = false ) {
+
+		if ( state.mode === 'driving' ) pauseDrive();
+		colonyPanel.open( { near } );
+
+	}
+
+	// "Go to my colony" (and to its quarry): back to the globe if driving, then a drop-in there.
+	function goToColony( where ) {
+
+		const spot = where === 'quarry' ? { ...QUARRY_SPOT, id: 'mars-colony-quarry', name: 'Your quarry', region: 'Smash rocks for ore · by Jezero crater', world: COLONY.world }
+			: ( SPOTS_ON[ COLONY.world ] ?? [] ).find( one => one.id === 'mars-colony' ) ?? { ...COLONY_SPOT, id: 'mars-colony', name: 'Your Mars colony', world: COLONY.world };
+		if ( state.mode !== 'globe' ) toGlobe();
+		dropIn( spot );
+		colonyViewNext = where === 'colony';
+
+	}
+
+	async function unloadHaul() {
+
+		const result = await unloadColony( board.player );
+		if ( result.ok ) {
+
+			stats.add( 'colony', 'unload' );
+			coinPop( `+${ result.ore } 🪨` );
+			const left = loadNow();
+			screens.toast( left ? `🪨 ${ result.ore } ore unloaded. Your ore store is full: ${ left } ore is still on the truck. Build a 📦 depot.` : `🪨 ${ result.ore } ore unloaded at your lander. Your smelter turns it into steel.`, 6000 );
+
+		} else if ( result.reason === 'fast' ) screens.toast( 'That haul came back too fast to be real. Drive it home again in a moment.', 5000 );
+		else if ( result.reason === 'full' ) screens.toast( '📦 Your ore store is full. Build a storage depot (🏗️ Build, P) or let the smelter use some.', 6000 );
+		else if ( result.reason === 'bad' ) screens.toast( 'Those rocks had grown back already. Smash some more.', 5000 );
+		else if ( result.reason !== 'empty' ) screens.toast( colonyWhy( result.reason ), 5000 );
+
+	}
+
+	// Whether a place is on the colony's grid or in its quarry (boulders are kept off both).
+	function nearColony( lat, lon, clear ) {
+
+		const { east, north } = colonyOffset( { lat, lon } );
+		return Math.max( Math.abs( east ), Math.abs( north ) ) < 100 + clear || Math.hypot( east - QUARRY.east, north - QUARRY.north ) < QUARRY.radius + 30 + clear;
+
+	}
+
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
 	basePin = createBasePin( {
 		camera,
@@ -1334,6 +1463,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			|| ( world === HOME.world && Object.values( CRATERS ).some( crater => near( crater, lat, lon, clear + 30 ) ) )
 			|| ( world === HOME.world && ownedItems().has( 'base-road' ) && nearRoad( lat, lon, clear + 6 ) )
 			|| ( world === HOME.world && onBase( lat, lon, ownedItems(), clear ) )
+			|| ( world === COLONY.world && nearColony( lat, lon, clear ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
@@ -2100,6 +2230,34 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				},
 			},
 			{
+				id: 'mars-colony', icon: '🔴', name: 'Mars colony tycoon', where: 'Mars',
+				// colony-panel.js: drawn now from what's known, again once the Worker answers.
+				render( root, close ) {
+
+					root.classList.add( 'base-summary' );
+					const draw = () => renderColonySummary( root, {
+						colony: colonyNow(),
+						go: () => {
+
+							stats.add( 'colony', 'panel_go' );
+							close();
+							goToColony( 'colony' );
+
+						},
+						plan: () => {
+
+							stats.add( 'colony', 'panel_plan' );
+							close();
+							colonyPanel?.open();
+
+						},
+					} );
+					draw();
+					refreshColony( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
+
+				},
+			},
+			{
 				id: 'finds', icon: '🔭', name: 'Discoveries hunt', where: 'Every world',
 				render( root, close ) {
 
@@ -2125,7 +2283,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// About, with the credits the vehicle models' licences ask for.
 	const about = $( 'about' );
 	const link = ( href, text ) => Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } );
-	about.querySelector( '.credits' ).replaceChildren( ...vehicles.filter( v => v.credit ).map( ( { name, credit, changes = 'compressed and rescaled' } ) => {
+	about.querySelector( '.credits' ).replaceChildren( ...[ ...vehicles.filter( v => v.credit ), ...COLONY_CREDITS ].map( ( { name, credit, changes = 'compressed and rescaled' } ) => {
 
 		const li = document.createElement( 'li' );
 		li.append( `${ name }: `, link( credit.url, credit.title ), ` by ${ credit.author }, `, link( credit.licenseUrl, credit.license ), `. Modified: ${ changes }.` );
@@ -2393,6 +2551,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		state.mode = mode;
 		document.body.dataset.mode = mode;
 		music.update( { mode, world } );
+		if ( mode !== 'paused' && colonyView?.isOpen ) colonyView.close();
 		finds?.setMode( mode );
 		basePin?.setMode( mode );
 		lens?.setMode( mode );
@@ -3037,6 +3196,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
+		marsColony?.setWorld( offEarth() ? world : null );
 		arenas?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
 		lens.setWorld( world, body() );
@@ -4001,6 +4161,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		setMode( 'driving' );
 		walkHint();
+		if ( placed && state.place?.id === 'mars-colony' ) colonyViewNext = true;
 		// Another world's gravity, and no water there (which its grey or red dust would look like to
 		// water.js); its boost pads by the Moon's rules (open ground, no roofs or banks), and the dust a
 		// landing throws up its colour.
@@ -4520,7 +4681,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// The leaderboard (or the challenges, or the orrery, or that coming up) over everything: its
 		// own keys (Esc closes it; the orrery's M too).
-		if ( rocket || rocketPicker || liftoff || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
+		if ( rocket || rocketPicker || liftoff || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		// The colony's overhead view: its own keys first (held ones repeat there).
+		if ( colonyView?.isOpen && ! colonyPanel?.isOpen && colonyView.key( e ) ) {
+
+			e.preventDefault();
+			return;
+
+		}
+
+		if ( e.repeat ) return;
 		// J: the rocket's picker, while driving (rocketReady).
 		if ( e.code === 'KeyJ' && rocketReady() ) {
 
@@ -4536,6 +4706,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else if ( e.code === 'KeyH' && state.mode === 'driving' && friends ) friends.honk();
 		else if ( e.code === 'KeyG' && state.mode === 'driving' ) getOut();
 		else if ( state.mode === 'driving' && baseCollect?.key( e ) ) e.preventDefault();
+		else if ( state.mode === 'driving' && colonyHud?.key( e ) ) e.preventDefault();
 		else if ( state.mode === 'paused' && ( e.code === 'Escape' || e.code === 'Enter' ) ) {
 
 			e.preventDefault();
@@ -4629,6 +4800,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		follow();
 		if ( driver.active ) driver.update( dt );
 		if ( onFoot.active ) onFoot.update( dt );
+		// The colony's overhead view places the camera (the drive paused under it).
+		colonyView?.update( dt );
 		engineSound.setVehicle( state.vehicle );
 		engineSound.update( dt, driver, { heard: state.mode === 'driving' && ! liftoff, air: driver.effects.air === false ? 0 : 1 } );
 		// A challenge's run: its clock (the same steps the car was driven by), its gates and its HUD; and
@@ -4707,6 +4880,27 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
+		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
+		colonyHud?.update();
+		// Just down at the colony by its drop-in: up into the overhead view (once settled).
+		if ( colonyViewNext && onWorld && world === COLONY.world && driver.grounded && Math.abs( driver.speed ) < 1 ) {
+
+			colonyViewNext = false;
+			if ( metresFromHQ( onWorld ) < 400 ) {
+
+				openColonyView();
+				screens.toast( '🔴 Your colony from above: drag to move, right-drag to turn, wheel to zoom. 🚗 Drive to take the truck out.', 6000 );
+
+			}
+
+		}
+		// The colony's state from the Worker: on Mars within 3 km of it, once a minute.
+		if ( onWorld && world === COLONY.world && metresFromHQ( onWorld ) < 3000 && performance.now() - colonyAsked > 60000 ) {
+
+			colonyAsked = performance.now();
+			refreshColony( board.player ).catch( () => {} );
+
+		}
 		// The base's state from the Worker: on the Moon, once a minute.
 		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {
 
@@ -5127,6 +5321,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
 		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),
+		marsColony, colonyPanel, colonyView, openColonyView: () => openColonyView(), colonyNow: () => colonyNow(), goToColony: where => goToColony( where ),
 		// The planet courses (arenas.js).
 		arenas,
 		get coins() {

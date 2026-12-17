@@ -151,6 +151,10 @@ export const METRICS = {
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
 	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
+	// Your Mars colony (colony.js, mars-colony.js, colony-panel.js): a rock smashed, a haul unloaded,
+	// a building built (by kind) or taken down, the planner opened, its drive-to buttons, the Mini
+	// games card's.
+	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ] ), most: 60 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
