@@ -34,6 +34,7 @@ import { setUpRows } from './rows.js';
 import { setUpMarkups } from './markups.js';
 import { setUpCadUnderlays } from './cad-underlays.js';
 import { setUpImageUnderlays } from './image-underlays.js';
+import { setUpTrace } from './trace-tool.js';
 import { accountMapsKey, loadConfig, setUpCloud } from './cloud.js';
 import { BUILD_APP, noMapReason, openBlankProject, setUpLegalLinks, setUpSitePicker } from './product.js';
 import { setUpLogo } from './logo.js';
@@ -424,6 +425,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
 		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
 		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
+		// An image underlay's Trace into CAD lines: its lines found and laid over it as a CAD underlay.
+		if ( cadUnderlays && imageUnderlays ) setUpTrace( { ...features, cadUnderlays, imageUnderlays } );
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
 		// A drawn rectangle, circle or polygon: Extrude into a solid in its P panel (solids.js).
