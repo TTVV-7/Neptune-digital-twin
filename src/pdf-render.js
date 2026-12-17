@@ -50,7 +50,8 @@ export async function openScannedPdf( bytes ) {
 
 	const pdfjs = await load();
 	// pdf.js takes the bytes over (to its worker): a copy, so the caller's stay usable.
-	const doc = await pdfjs.getDocument( { data: bytes.slice(), isEvalSupported: false, wasmUrl: 'bundled/', useWorkerFetch: false, BinaryDataFactory: BundledData } ).promise;
+	const task = pdfjs.getDocument( { data: bytes.slice(), isEvalSupported: false, wasmUrl: 'bundled/', useWorkerFetch: false, BinaryDataFactory: BundledData } );
+	const doc = await task.promise;
 	return {
 		pages: doc.numPages,
 		async render( number = 1, maxSide = 4096 ) {
@@ -73,7 +74,8 @@ export async function openScannedPdf( bytes ) {
 			return { blob, width: canvas.width, height: canvas.height, dpi, sheet: inches };
 
 		},
-		close: () => doc.destroy(),
+		// Its worker's copy let go (the loading task's destroy: the document has none).
+		close: () => task.destroy(),
 	};
 
 }

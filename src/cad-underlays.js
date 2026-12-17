@@ -43,6 +43,9 @@ import { setFromView, worldPerPixel } from './view-ray.js';
 
 // Drawn after the ground and a flatten area's surface (0.5), before placed items (1): over the map,
 // under what's placed.
+// Lines and lettering are drawn in the see-through pass (opacity 1 still): three draws every solid
+// thing before anything see-through, whatever its order, so solid lines went under a picture
+// underlay (image-underlays.js, see-through at 0.58) and a traced scan's lines didn't show.
 const UNDERLAY_ORDER = 0.6;
 // Lines are draped this far (m) over the bare ground under them (bare-ground.js: the map's
 // buildings and structures taken away), which is read on a grid every 2 m, at most this many points
@@ -165,7 +168,7 @@ function buildUnderlay( params ) {
 
 		}
 
-		const material = new LineBasicMaterial( { color: layer.colour, depthTest: false, depthWrite: false } );
+		const material = new LineBasicMaterial( { color: layer.colour, transparent: true, depthTest: false, depthWrite: false } );
 		let lines = null;
 		if ( positions.length ) {
 
@@ -380,7 +383,7 @@ function addWords( group, layers, words, useZ = false ) {
 		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( q.uvs ), 2 ) );
 		geometry.setIndex( q.index );
 		const layer = layers[ q.layer ];
-		const material = new MeshBasicMaterial( { map: textures[ q.page ], color: layer.material.color.clone(), alphaTest: 0.35, depthTest: false, depthWrite: false } );
+		const material = new MeshBasicMaterial( { map: textures[ q.page ], color: layer.material.color.clone(), alphaTest: 0.35, transparent: true, depthTest: false, depthWrite: false } );
 		const mesh = new Mesh( geometry, material );
 		mesh.renderOrder = UNDERLAY_ORDER;
 		mesh.userData.noCollide = true;
@@ -926,7 +929,7 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 
 			}
 
-			for ( const c of layer.circles ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, c.centre ), up: up + data.heightAt( ...c.centre ) + zOf( c.z ) } );
+			for ( const c of layer.circles ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, c.centre ), radius: c.radius, up: up + data.heightAt( ...c.centre ) + zOf( c.z ) } );
 			for ( const [ i, p ] of layer.points.entries() ) circles.push( { name, ref: entry, centre: ownToSite( entry.state, p ), up: up + data.heightAt( ...p ) + zOf( layer.pointZ?.[ i ] ) } );
 
 		}
@@ -1197,6 +1200,8 @@ export function setUpCadUnderlays( { camera, canvas, models, layout, sidebar, pa
 		const { openScannedPdf } = await import( './pdf-render.js' );
 		const scan = await openScannedPdf( bytes );
 		const base = name.replace( /\.pdf$/i, '' );
+		// Kept for this visit: Trace into CAD lines (trace-tool.js) draws its page again sharper.
+		api.lastScan = { base, name, bytes, pages: scan.pages, pdf: true };
 		const show = async ( page, ratio = '1:100' ) => {
 
 			const drawn = await scan.render( page, MAX_SIDE );
