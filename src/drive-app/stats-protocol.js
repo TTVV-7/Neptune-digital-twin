@@ -1,6 +1,6 @@
 import { LOOK_PARTS, checkVehicle } from './live-protocol.js';
 import { SPOTS } from './places.js';
-import { GAMES } from './play-links.js';
+import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): what the page counts (stats.js) and the Worker
@@ -249,6 +249,13 @@ export function sourceOf( search ) {
 		return null;
 
 	}
+
+}
+
+// The mini game a link was for (METRICS.game_link: its ?play=, play-links.js), or null.
+export function gameLinkOf( search ) {
+
+	return playLink( search )?.id ?? null;
 
 }
 
