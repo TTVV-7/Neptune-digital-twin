@@ -303,3 +303,24 @@ test( 'survey coordinates with strays at 0, 0 and miles off: they\'re left out, 
 	assert.equal( few.lines.length, 2 );
 
 } );
+
+test( 'elevations: contours\' elevations, a 3D polyline\'s and a line\'s own Zs, a point, text and a block inserted at a Z', () => {
+
+	const d = parseDxf( read( 'r2010-utilities-z-m.dxf' ) );
+	assert.deepEqual( d.zRange, { min: 0, max: 19 } );
+	const contours = onLayer( d, 'C-TOPO-MAJR' );
+	assert.deepEqual( contours.map( l => l.z ), [ [ 18, 18, 18 ], [ 19, 19, 19 ] ] );
+	const [ main, service, rim ] = onLayer( d, 'C-WATR' );
+	assert.deepEqual( main.z, [ 17.2, 16.4, 16 ] );
+	assert.deepEqual( service.z, [ 15.5, 15 ] );
+	// The block's rim at 0.3 in it, inserted at 17.0.
+	assert.ok( rim.z.every( z => near( z, 17.3, 1e-9 ) ) );
+	assert.equal( d.circles[ 0 ].z, 17.3 );
+	assert.equal( d.points[ 0 ].z, 18.45 );
+	assert.equal( d.texts[ 0 ].z, 18.45 );
+	// A 2D line has none.
+	assert.equal( onLayer( d, 'C-ANNO' )[ 0 ].z, undefined );
+	// A 2D drawing has no range.
+	assert.equal( parseDxf( read( 'r2000-site-mm.dxf' ) ).zRange, null );
+
+} );

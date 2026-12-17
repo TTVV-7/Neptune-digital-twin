@@ -387,6 +387,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			toast,
 			// The project's datum (the site point's EL, datum.js), or null: set up with the earthworks.
 			getDatum: () => datumSetting?.el ?? null,
+			// Set it (an underlay laid at its elevations, given the site point's EL): one step to undo.
+			setDatum: el => datumSetting?.set( el ),
 		};
 		const started = await Promise.all( FEATURES.map( async setUp => {
 
