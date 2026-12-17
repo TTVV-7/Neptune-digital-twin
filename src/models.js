@@ -95,7 +95,25 @@ export class ModelManager extends EventDispatcher {
 	// config: an entry like those in MODELS (config.js). Built-in library pieces have `procedural`
 	// instead of a url, and other kinds of things (flatten areas, stockpiles...) have `kind` and
 	// `params` (see kinds.js). `url` and `loader` override where and how a file is loaded (drag and drop).
+	// Loads still under way (sidebar.js waits for them before telling what was new: recordFresh).
+	loading = 0;
+
 	async load( config, url, loader = this.loader ) {
+
+		this.loading ++;
+		try {
+
+			return await this.loadOne( config, url, loader );
+
+		} finally {
+
+			this.loading --;
+
+		}
+
+	}
+
+	async loadOne( config, url, loader = this.loader ) {
 
 		config = upgradeConfig( config );
 		const kind = getKind( config.kind );

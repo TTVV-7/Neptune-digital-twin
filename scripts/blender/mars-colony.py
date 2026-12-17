@@ -14,7 +14,8 @@ parts for the groups the game moves (a solar row that tilts, the drill's bit, th
 the digger and its arms). What glows on a timer (the smelter's door, the reactor's core, the lander's lamp, the
 smoke) stays the code's.
 
-Ids: hq, solar, drill, smelter, depot, digger, reactor.
+Ids: hq, solar, drill, smelter, depot, digger, reactor, chapter 2's habitat, electrolyser,
+greenhouse, chapter 3's lab, silo, methane, hauler, and chapter 5's spaceport, terraformer.
 """
 import math
 import os
@@ -564,6 +565,366 @@ def reactor():
     return [body]
 
 
-MAKERS = {"hq": hq, "solar": solar, "drill": drill, "smelter": smelter, "depot": depot, "digger": digger, "reactor": reactor}
+BLUE = mat("blue", 0x2f7fd8, 0.4, 0.35)
+REGOLITH = mat("regolith", 0x9a5c3a, 1.0)
+GLASSFRAME = mat("glassframe", 0xdfe3e8, 0.35, 0.6)
+SOIL = mat("soil", 0x3a2a20, 1.0)
+
+
+def habitat():
+    """Chapter 2's habitat: a ribbed white dome bedded in a regolith berm, lit windows round it,
+    an airlock tunnel to the south (-z), a mast. The beacon on the mast stays the code's."""
+    acc = Acc("habitat_pad")
+    pad(acc)
+    # Ribs over the dome (8 meridians) and a base ring with bolts.
+    for k in range(8):
+        a = k / 8 * math.pi * 2
+        pts = []
+        for i in range(9):
+            e = i / 8 * math.pi / 2 * 0.97
+            pts.append((math.cos(a) * 5.04 * math.cos(e), 0.3 + 4.04 * math.sin(e), math.sin(a) * 5.04 * math.cos(e)))
+        for i in range(8):
+            acc.rod(pts[i], pts[i + 1], 0.07, GLASSFRAME, 6)
+    for k in range(16):
+        a = k / 16 * math.pi * 2
+        acc.box((0.22, 0.22, 0.22), (math.cos(a) * 5.08, 1.35, math.sin(a) * 5.08), STEEL)
+    # Lit windows, set on the dome's skin, leaning back with it.
+    e = 0.5
+    for k in range(10):
+        a = (k + 0.5) / 10 * math.pi * 2
+        r = 5.0 * math.cos(e) + 0.03
+        acc.box((1.1, 0.6, 0.06), (math.cos(a) * r, 0.3 + 4.0 * math.sin(e), math.sin(a) * r), LIT, (e * 0.9, math.pi / 2 - a, 0))
+        acc.box((1.25, 0.08, 0.08), (math.cos(a) * (r + 0.02), 0.3 + 4.0 * math.sin(e) + 0.34, math.sin(a) * (r + 0.02)), STEEL, (e * 0.9, math.pi / 2 - a, 0))
+    # The airlock: a tunnel, its door, hazard frame, a step.
+    acc.box((1.8, 2.2, 0.25), (0, 1.4, -7.25), DARK)
+    acc.box((1.2, 1.7, 0.06), (0, 1.25, -7.39), mat("door", 0x5a6270, 0.5, 0.4))
+    acc.box((2.0, 0.18, 0.3), (0, 2.6, -7.3), HAZARD)
+    acc.box((2.4, 0.3, 1.0), (0, 0.4, -7.9), PAD)
+    for z in (-4.6, -5.6, -6.6):
+        acc.cyl(1.38, 0.18, (0, 1.5, z), STEEL, 16, rot=(math.pi / 2, 0, 0))
+    # A mast with a dish.
+    acc.rod((2, 3.6, 1), (2, 6.3, 1), 0.08, STEEL)
+    acc.cyl(0.5, 0.08, (2, 5.6, 1.4), WHITE, 14, rot=(1.2, 0, 0))
+    parts = [acc.obj()]
+    dome = lathe([(5.0 * math.cos(i / 16 * math.pi / 2), 0.3 + 4.0 * math.sin(i / 16 * math.pi / 2)) for i in range(16)] + [(0.001, 4.3)], WHITE, 40, "dome", axis="Y")
+    parts.append(dome)
+    parts.append(cyl_y(5.05, 1.2, (0, 0.9, 0), PANEL, 40))
+    berm = lathe([(6.2, 0.25), (5.7, 0.9), (5.2, 1.35), (5.02, 1.4)], REGOLITH, 40, "berm", axis="Y")
+    parts.append(berm)
+    parts.append(cyl_z(1.3, 3.2, (0, 1.5, -5.6), WHITE, 20))
+    body = node("habitat", parts, angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+def electrolyser():
+    """Chapter 2's oxygen plant: two tall oxygen tanks with blue bands and ladders, an electrolysis
+    unit with louvres and a blue roof, pipes, a vent stack. The puff and the glowing panels on the
+    unit's front stay the code's."""
+    acc = Acc("electrolyser_pad")
+    pad(acc)
+    for x in (-3.2, 0):
+        acc.cyl(1.55, 0.3, (x, 0.45, 2.4), DARK, 20)
+        for y in (1.6, 3.2, 4.8):
+            acc.cyl(1.44, 0.06, (x, y + 0.25, 2.4), STEEL, 20)
+        # A ladder up each tank's side.
+        for dx in (-0.25, 0.25):
+            acc.rod((x + dx, 0.5, 2.4 - 1.5), (x + dx, 7.0, 2.4 - 1.5), 0.03, STEEL, 6)
+        for k in range(12):
+            acc.rod((x - 0.25, 0.8 + k * 0.5, 0.9), (x + 0.25, 0.8 + k * 0.5, 0.9), 0.025, STEEL, 6)
+        acc.box((0.4, 0.6, 0.06), (x, 3.0, 0.95), BLUE)
+    # Pipes from the tanks into the unit, with flanges.
+    for x in (-3.2, 0):
+        acc.rod((x, 1.4, 1.0), (x, 1.4, 0.2), 0.16, STEEL)
+        acc.rod((x, 1.4, 0.2), (1.0, 1.4, 0.2), 0.16, STEEL)
+        acc.cyl(0.26, 0.12, (x, 1.4, 0.6), DARK, 12, rot=(math.pi / 2, 0, 0))
+    acc.rod((1.0, 1.4, 0.2), (1.0, 1.4, -0.4), 0.16, STEEL)
+    # Louvres on the unit's sides and a railing on its roof.
+    for k in range(6):
+        acc.box((0.05, 0.12, 2.6), (5.02, 1.0 + k * 0.3, -2.2), DARK)
+        acc.box((0.05, 0.12, 2.6), (-0.22, 1.0 + k * 0.3, -2.2), DARK)
+    for x in (0.0, 1.6, 3.2, 4.8):
+        acc.rod((x, 3.55, -4.0), (x, 4.4, -4.0), 0.035, YELLOW, 6)
+        acc.rod((x, 3.55, -0.4), (x, 4.4, -0.4), 0.035, YELLOW, 6)
+    acc.rod((0.0, 4.4, -4.0), (4.8, 4.4, -4.0), 0.035, YELLOW, 6)
+    acc.rod((0.0, 4.4, -0.4), (4.8, 4.4, -0.4), 0.035, YELLOW, 6)
+    # The vent stack.
+    acc.cyl(0.32, 2.9, (4.4, 4.9, -1.0), DARK, 14)
+    acc.cyl(0.42, 0.25, (4.4, 6.3, -1.0), STEEL, 14)
+    # A water feed from the ground with a valve wheel.
+    acc.rod((-4.8, 0.5, -3.5), (-0.4, 0.5, -3.5), 0.14, mat("pipeblue", 0x4a8ab0, 0.4, 0.5))
+    acc.cyl(0.35, 0.06, (-2.2, 0.95, -3.5), YELLOW, 14)
+    acc.rod((-2.2, 0.5, -3.5), (-2.2, 0.95, -3.5), 0.05, STEEL, 6)
+    parts = [acc.obj()]
+    for x in (-3.2, 0):
+        parts.append(capsule(1.4, 7.6, (x, 3.85, 2.4), WHITE))
+        parts.append(cyl_y(1.43, 0.5, (x, 5.0, 2.4), BLUE, 28))
+    parts.append(box((5.2, 3.0, 3.6), (2.4, 1.8, -2.2), PANEL, name="unit"))
+    parts.append(box((5.3, 0.3, 3.7), (2.4, 3.4, -2.2), BLUE, name="roof"))
+    body = node("electrolyser", parts, angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+def greenhouse():
+    """Chapter 2's greenhouse: two arched tunnels' frames (the glass, the plants and the grow lights
+    stay the code's), planter beds, airlock doors at the south ends, a pump and pipes."""
+    acc = Acc("greenhouse")
+    pad(acc)
+    for x in (-3, 3):
+        # Arch ribs along the tunnel, a ridge and sills.
+        for k in range(11):
+            z = -5.5 + k * 1.1
+            prev = None
+            for i in range(13):
+                a = i / 12 * math.pi
+                pt = (x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, z)
+                if prev:
+                    acc.rod(prev, pt, 0.06, GLASSFRAME, 6)
+                prev = pt
+        for a in (0.0, math.pi / 4, math.pi / 2, 3 * math.pi / 4, math.pi):
+            acc.rod((x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, -5.5), (x + math.cos(a) * 2.63, 0.3 + math.sin(a) * 2.63, 5.5), 0.05, GLASSFRAME, 6)
+        acc.box((5.6, 0.3, 11.2), (x, 0.4, 0), DARK)
+        # Planter beds the code's leaves sit in.
+        for dx in (-1.2, 0, 1.2):
+            acc.box((0.95, 0.45, 10.2), (x + dx, 0.5, 0), SOIL)
+            acc.box((1.0, 0.08, 10.3), (x + dx, 0.75, 0), STEEL)
+        # The airlock door at the south end.
+        acc.box((1.6, 2.1, 0.5), (x, 1.35, -5.8), WHITE)
+        acc.box((1.0, 1.7, 0.06), (x, 1.2, -6.07), mat("door", 0x5a6270, 0.5, 0.4))
+        acc.box((1.7, 0.15, 0.55), (x, 2.45, -5.8), HAZARD)
+    # A pump between the tunnels, and pipes along them.
+    acc.box((1.1, 1.0, 1.4), (0, 0.8, -4.6), mat("pump", 0x3a9a5a, 0.5, 0.3))
+    acc.cyl(0.35, 0.8, (0, 1.4, -4.6), STEEL, 12)
+    for x in (-0.55, 0.55):
+        acc.rod((x * 1.0, 0.5, -4.6), (x * 1.0, 0.5, 5.4), 0.08, mat("pipeblue", 0x4a8ab0, 0.4, 0.5))
+    body = node("greenhouse", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=30, distance=0.8)
+    return [body]
+
+
+def lab():
+    """Chapter 3's research lab: a long white block with a glass front (the glass stays the code's),
+    vents and an antenna on the roof, a pressure door at the west end; and its dish, which turns."""
+    acc = Acc("lab")
+    pad(acc)
+    acc.box((9.0, 3.6, 6.0), (0, 2.1, 0.8), WHITE)
+    acc.box((9.1, 0.35, 6.1), (0, 4.05, 0.8), ORANGE)
+    for x in (-4.2, 4.2):
+        acc.box((0.4, 3.7, 6.2), (x, 2.1, 0.8), PANEL)
+    acc.box((7.2, 1.8, 0.12), (0, 2.4, -2.22), DARK)
+    for x in (-2.4, 0, 2.4):
+        acc.box((0.14, 1.9, 0.2), (x, 2.4, -2.28), STEEL)
+    acc.box((1.4, 2.4, 0.8), (-5.0, 1.5, 0.8), WHITE)
+    acc.box((1.0, 2.0, 0.06), (-5.71, 1.4, 0.8), mat("door", 0x5a6270, 0.5, 0.4), (0, math.pi / 2, 0))
+    acc.box((1.5, 0.15, 0.9), (-5.0, 2.75, 0.8), HAZARD)
+    for x in (-2.8, -1.2):
+        acc.box((1.0, 0.6, 1.0), (x, 4.5, 2.2), STEEL)
+        acc.box((0.8, 0.08, 0.8), (x, 4.82, 2.2), BLACK)
+    acc.rod((-3.6, 4.2, -0.6), (-3.6, 7.2, -0.6), 0.06, STEEL, 6)
+    acc.box((0.6, 0.15, 0.15), (-3.6, 6.8, -0.6), STEEL)
+    body = node("lab", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=24)
+    d = Acc("dish")
+    d.rod((0, 0, 0), (0, 1.6, 0), 0.15, STEEL, 10)
+    d.box((0.6, 0.4, 0.6), (0, 0.2, 0), DARK)
+    # The bowl: a shallow cone tipped toward the sky, a feed on three struts over it.
+    tilt = math.pi * 0.25
+    at = (0, 1.9, 0)
+    d.cyl(1.6, 0.45, at, mat("dishwhite", 0xf2f2f2, 0.4, 0.3), 28, r2=0.25, rot=(tilt + math.pi, 0, 0))
+    up = (0, math.cos(tilt), -math.sin(tilt))
+    feed = tuple(a + u * 1.1 for a, u in zip(at, up))
+    for k in range(3):
+        a = k / 3 * math.pi * 2
+        side = (math.cos(a) * 1.2, math.sin(a) * 1.2 * math.sin(tilt), math.sin(a) * 1.2 * math.cos(tilt))
+        d.rod(tuple(p + q for p, q in zip(at, side)), feed, 0.04, STEEL, 6)
+    d.box((0.25, 0.25, 0.25), feed, DARK)
+    dish = node("lab_dish", [d.obj()], angle=30)
+    bake_ao([dish], ground=False)
+    return [body, dish]
+
+
+def silo():
+    """Chapter 3's big silo: three tall tanks with orange bands, ladders, a catwalk over them and
+    pipes down to a pump."""
+    acc = Acc("silo")
+    pad(acc)
+    for x, z in ((-2.8, -1.6), (2.8, -1.6), (0, 3)):
+        acc.cyl(2.3, 9, (x, 4.8, z), WHITE, 28)
+        acc.cyl(2.33, 0.6, (x, 7.0, z), ORANGE, 28)
+        acc.cyl(2.33, 0.25, (x, 2.0, z), STEEL, 28)
+        acc.cyl(2.3, 1.0, (x, 9.8, z), WHITE, 28, r2=0.8)
+        acc.cyl(0.5, 0.4, (x, 10.4, z), STEEL, 12)
+        for k in range(6):
+            a = k / 6 * math.pi * 2
+            acc.box((0.3, 0.6, 0.3), (x + math.cos(a) * 2.1, 0.6, z + math.sin(a) * 2.1), DARK)
+        # A ladder up its south side.
+        for sx in (-0.3, 0.3):
+            acc.rod((x + sx, 0.4, z - 2.4), (x + sx, 9.6, z - 2.4), 0.04, STEEL, 6)
+        for k in range(18):
+            acc.rod((x - 0.3, 0.8 + k * 0.5, z - 2.4), (x + 0.3, 0.8 + k * 0.5, z - 2.4), 0.03, STEEL, 4)
+    for a, b in (((-2.8, 10.6, -1.6), (2.8, 10.6, -1.6)), ((0, 10.6, -1.6), (0, 10.6, 3))):
+        acc.rod(a, b, 0.2, STEEL, 8)
+        mid = tuple((p + q) / 2 for p, q in zip(a, b))
+        length = math.dist(a, b)
+        acc.box((length if a[2] == b[2] else 0.9, 0.1, 0.9 if a[2] == b[2] else length), (mid[0], 10.85, mid[2]), mat("grating", 0x6a6e76, 0.6, 0.5))
+    acc.box((1.4, 1.2, 1.4), (4.6, 0.9, 3.8), mat("pump", 0x3a9a5a, 0.5, 0.3))
+    acc.rod((2.8, 1.0, -1.6), (4.6, 1.0, 3.8), 0.15, DARK)
+    acc.rod((0, 1.0, 3.0), (4.6, 1.0, 3.8), 0.15, DARK)
+    body = node("silo", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=26)
+    return [body]
+
+
+def methane():
+    """Chapter 3's methane plant: a ribbed Sabatier column, two round fuel tanks on legs, pipes and a
+    flare stack (its flame stays the code's)."""
+    acc = Acc("methane")
+    pad(acc)
+    acc.cyl(1.2, 6, (-3, 3.3, 1.5), STEEL, 20)
+    acc.cyl(1.25, 0.6, (-3, 6.6, 1.5), DARK, 20, r2=0.5)
+    for i in range(5):
+        acc.cyl(1.42, 0.25, (-3, 1.2 + i * 1.1, 1.5), DARK, 20)
+    for x, z in ((1.6, -2), (1.6, 2.6)):
+        bm = acc.bm
+        res = bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=2.1, matrix=Matrix.Translation(g(x, 3.0, z)))
+        acc._put(res["verts"], WHITE)
+        acc.cyl(2.12, 0.3, (x, 3.0, z), ORANGE, 24)
+        for k in range(4):
+            a = k / 4 * math.pi * 2 + math.pi / 4
+            acc.rod((x + math.cos(a) * 1.6, 0.3, z + math.sin(a) * 1.6), (x + math.cos(a) * 1.3, 2.0, z + math.sin(a) * 1.3), 0.12, STEEL)
+    acc.rod((-3, 4.0, 1.5), (1.6, 3.0, -2), 0.15, STEEL)
+    acc.rod((-3, 2.0, 1.5), (1.6, 3.0, 2.6), 0.15, STEEL)
+    acc.rod((1.6, 1.0, -2), (4.6, 1.0, -4.4), 0.12, DARK)
+    acc.rod((4.6, 0.3, -4.4), (4.6, 8.0, -4.4), 0.22, DARK, 10)
+    acc.cyl(0.32, 0.3, (4.6, 8.0, -4.4), STEEL, 10)
+    for k in range(3):
+        a = k / 3 * math.pi * 2
+        acc.rod((4.6, 6.5, -4.4), (4.6 + math.cos(a) * 2.2, 0.3, -4.4 + math.sin(a) * 2.2), 0.05, STEEL, 4)
+    acc.box((1.6, 1.4, 1.2), (-0.6, 1.0, -3.8), mat("control", 0x5a6270, 0.5, 0.4))
+    acc.box((0.8, 0.4, 0.05), (-0.6, 1.3, -4.42), WINDOW)
+    body = node("methane", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=24)
+    return [body]
+
+
+def hauler():
+    """Chapter 3's auto-hauler: a robot dump truck with no cab windows (a sensor mast instead), its
+    bed full of ore, on a charging pad with a charger post. The truck is a part the game rocks back
+    and forth; its amber lamp stays the code's."""
+    acc = Acc("hauler_pad")
+    pad(acc)
+    acc.box((4.6, 0.12, 9.4), (0, 0.36, 0), mat("charge", 0x3a6a4a, 0.8, 0.2))
+    for z in (-4.5, 4.5):
+        acc.box((4.6, 0.14, 0.3), (0, 0.38, z), HAZARD)
+    acc.box((0.8, 2.6, 0.8), (3.6, 1.6, -3.6), DARK)
+    acc.box((0.5, 0.5, 0.08), (3.6, 2.4, -4.02), mat("chargelit", 0x5dff7a, 0.4, emit=0x5dff7a, strength=1.5))
+    acc.rod((3.6, 2.2, -3.6), (1.6, 1.6, -2.4), 0.06, BLACK, 6)
+    pad_node = node("hauler_pad", [acc.obj()], angle=30)
+    bake_ao([pad_node], ground_size=20)
+    t = Acc("truck")
+    t.box((3.0, 1.0, 7.0), (0, 1.4, 0), DARK)
+    t.box((2.8, 1.6, 1.8), (0, 2.6, -2.4), WHITE)
+    t.box((2.9, 0.2, 1.9), (0, 3.45, -2.4), ORANGE)
+    t.box((2.4, 0.4, 0.05), (0, 2.9, -3.32), BLACK)
+    for sx in (-0.8, 0.8):
+        t.box((0.4, 0.25, 0.06), (sx, 2.2, -3.32), WINDOW)
+    # The bed, a tipping tray with ore heaped in it.
+    t.box((3.2, 0.2, 4.4), (0, 2.0, 1.1), ORANGE)
+    for sx in (-1, 1):
+        t.box((0.15, 1.2, 4.4), (sx * 1.55, 2.6, 1.1), ORANGE)
+    t.box((3.2, 1.2, 0.15), (0, 2.6, 3.25), ORANGE)
+    t.box((3.2, 1.6, 0.15), (0, 2.8, -1.05), ORANGE)
+    for k in range(14):
+        t.box((0.55, 0.45, 0.55), (random.uniform(-1.1, 1.1), 3.1 + random.uniform(0, 0.3), random.uniform(-0.6, 2.8)), RUST, (random.uniform(0, 3), random.uniform(0, 3), 0))
+    for sx in (-1.7, 1.7):
+        for z in (-2.4, 0.4, 2.6):
+            t.cyl(0.75, 0.6, (sx, 0.75, z), BLACK, 20, rot=(0, 0, math.pi / 2))
+            t.cyl(0.4, 0.64, (sx, 0.75, z), STEEL, 12, rot=(0, 0, math.pi / 2))
+    t.rod((0.9, 3.5, -2.4), (0.9, 4.4, -2.4), 0.05, STEEL, 6)
+    t.box((0.5, 0.3, 0.3), (0.9, 4.5, -2.4), DARK)
+    truck = node("hauler", [t.obj()], angle=30)
+    bake_ao([truck], ground_size=16)
+    return [pad_node, truck]
+
+
+def spaceport():
+    """Chapter 5's spaceport: a round launch mount with a flame trench, a lattice service tower with
+    arms, fuel tanks and lights; and the rocket the game launches."""
+    acc = Acc("spaceport")
+    pad(acc)
+    acc.cyl(5.4, 0.8, (0, 0.6, 0), CONCRETE, 40, r2=5.6)
+    acc.cyl(2.0, 0.1, (0, 1.05, 0), BLACK, 24)
+    acc.box((2.4, 0.2, 5.0), (0, 1.0, 3.8), BLACK)
+    for k in range(8):
+        a = k / 8 * math.pi * 2
+        acc.box((0.6, 0.8, 0.6), (math.cos(a) * 1.9, 1.4, math.sin(a) * 1.9), STEEL)
+    lattice_tower(acc, (4.4, 1.0, 0), (4.4, 21.0, 0), 1.6, 1.2, 10, 0.07, ORANGE)
+    for y in (6, 12, 16):
+        acc.rod((4.4, y, 0), (1.4, y, 0), 0.14, STEEL)
+        acc.box((0.4, 0.6, 0.8), (1.3, y, 0), DARK)
+    acc.box((1.2, 0.3, 1.2), (4.4, 21.2, 0), DARK)
+    acc.box((0.3, 0.3, 0.3), (4.4, 21.6, 0), mat("beacon", 0xff3030, 0.4, emit=0xff3030, strength=2))
+    for x, z in ((-4.4, -3.6), (-4.4, 3.6)):
+        acc.cyl(0.9, 3.4, (x, 2.0, z), WHITE, 16)
+        acc.cyl(0.92, 0.3, (x, 2.6, z), ORANGE, 16)
+    for k in range(4):
+        a = k / 4 * math.pi * 2 + math.pi / 4
+        acc.rod((math.cos(a) * 5.8, 0.3, math.sin(a) * 5.8), (math.cos(a) * 5.8, 3.2, math.sin(a) * 5.8), 0.08, STEEL, 6)
+        acc.box((0.4, 0.3, 0.4), (math.cos(a) * 5.8, 3.3, math.sin(a) * 5.8), LIT)
+    body = node("spaceport", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=26)
+    # The rocket (its frame's 0 the mount's top): body, nose, bands, four fins and engine bells.
+    r = Acc("rocket")
+    r.cyl(1.2, 12, (0, 6, 0), WHITE, 28)
+    r.cyl(1.2, 3.4, (0, 13.7, 0), WHITE, 28, r2=0.05)
+    r.cyl(1.22, 0.8, (0, 9.5, 0), ORANGE, 28)
+    r.cyl(1.22, 0.3, (0, 2.0, 0), BLACK, 28)
+    for k in range(6):
+        a = k / 6 * math.pi * 2
+        r.box((0.3, 0.5, 0.05), (math.cos(a) * 1.21, 11.2, math.sin(a) * 1.21), WINDOW, (0, -a + math.pi / 2, 0))
+    for k in range(4):
+        a = k / 4 * math.pi * 2
+        r.box((0.12, 2.4, 1.6), (math.cos(a) * 1.4, 1.4, math.sin(a) * 1.4), DARK, (0, -a, 0))
+    for k in range(3):
+        a = k / 3 * math.pi * 2
+        r.cyl(0.3, 0.7, (math.cos(a) * 0.55, -0.3, math.sin(a) * 0.55), STEEL, 12, r2=0.5)
+    rocket = node("rocket", [r.obj()], angle=30)
+    bake_ao([rocket], ground=False)
+    return [body, rocket]
+
+
+def terraformer():
+    """Chapter 5's terraformer: a factory hall making greenhouse gas, a tall tapering stack with a
+    green band, intake fans on the roof and pipes (its plume stays the code's)."""
+    acc = Acc("terraformer")
+    pad(acc)
+    acc.box((8.0, 4.0, 7.0), (0, 2.3, 1.0), STEEL)
+    acc.box((8.1, 0.3, 7.1), (0, 4.45, 1.0), DARK)
+    for x in (-3.6, 3.6):
+        acc.box((0.3, 4.1, 7.2), (x, 2.3, 1.0), PANEL)
+    acc.cyl(2.2, 16, (-2, 8.3, -2), WHITE, 28, r2=1.6)
+    acc.cyl(1.65, 0.8, (-2, 13.0, -2), mat("green", 0x3fae4a, 0.5, 0.2), 28)
+    acc.cyl(1.7, 0.4, (-2, 16.2, -2), DARK, 28)
+    for k in range(8):
+        a = k / 8 * math.pi * 2
+        acc.box((0.2, 15, 0.2), (-2 + math.cos(a) * 1.95, 8.3, -2 + math.sin(a) * 1.95), STEEL, (0, -a, 0.03))
+    for x in (1.2, 3.0):
+        for z in (0.0, 2.6):
+            acc.cyl(0.8, 0.4, (x, 4.8, z), DARK, 16)
+            acc.cyl(0.65, 0.1, (x, 5.02, z), BLACK, 16)
+            for k in range(4):
+                a = k / 4 * math.pi
+                acc.box((1.2, 0.04, 0.2), (x, 5.06, z), STEEL, (0, a, 0))
+    for y in (1.2, 2.4):
+        acc.rod((3.9, y, -1.0), (6.0, y, -4.8), 0.18, mat("pipeblue", 0x4a8ab0, 0.4, 0.5))
+    acc.box((1.2, 1.2, 1.2), (6.0, 0.9, -4.8), WHITE)
+    body = node("terraformer", [acc.obj()], angle=30)
+    bake_ao([body], ground_size=26)
+    return [body]
+
+
+MAKERS = {"hq": hq, "solar": solar, "drill": drill, "smelter": smelter, "depot": depot, "digger": digger, "reactor": reactor, "habitat": habitat, "electrolyser": electrolyser, "greenhouse": greenhouse,
+          "lab": lab, "silo": silo, "methane": methane, "hauler": hauler, "spaceport": spaceport, "terraformer": terraformer}
 nodes = MAKERS[ID]()
 export(os.path.join(OUT, f"colony-{ID}.glb"), nodes)

@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { PRODUCERS, clockAfter, dayOf, harvest, haulMs, producerOf, stockOf } from './base-rules.js';
+import { PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, producerOf, stockOf } from './base-rules.js';
 import { addBaseCoins, ownedItems, refreshCoins, testing } from './coins.js';
 
 // The page's side of your Moon base (base-rules.js, worker/drive/base.js; docs/world-drive.md "Your
@@ -22,7 +22,7 @@ export function onBaseChange( fn ) {
 
 }
 
-// The base now: { today, producers: [ { id, rate, hold, pays, drill, stock, carrying, full
+// The base now: { today, log (base-rules.js's LOG totals and claimed goals), producers: [ { id, rate, hold, pays, drill, stock, carrying, full
 // (ms till the store is full) } ] }, or null before the Worker's first word.
 export function baseNow() {
 
@@ -32,6 +32,7 @@ export function baseNow() {
 	const today = dayOf( now ) === state.day ? state.today : 0;
 	return {
 		today,
+		log: state.log,
 		producers: state.producers.map( one => {
 
 			const stock = stockOf( one, one.clock, now );
@@ -78,9 +79,18 @@ export async function sell( player, id ) {
 
 }
 
-async function act( path, player, id ) {
+// Claims base log goal `goal`'s reward: { ok, got: { coins }, reason }.
+export async function claimGoal( player, goal ) {
 
-	const answer = await send( 'POST', path, { id: player.id, secret: player.secret, building: id } );
+	if ( testing() ) return testClaim( goal );
+	if ( ! player?.id || ! player.secret ) return { ok: false, reason: 'nickname' };
+	return act( '/api/base/log', player, goal, 'goal' );
+
+}
+
+async function act( path, player, id, key = 'building' ) {
+
+	const answer = await send( 'POST', path, { id: player.id, secret: player.secret, [ key ]: id } );
 	if ( answer.body?.producers ) take( answer.body );
 	if ( answer.ok && answer.body.got?.coins ) await refreshCoins( player );
 	if ( answer.ok ) return { ok: true, got: answer.body.got };
@@ -98,10 +108,18 @@ function take( body ) {
 		day: body.day,
 		today: Number( body.today ) || 0,
 		producers: body.producers.filter( one => PRODUCERS.includes( one.id ) ),
+		log: logOf( body.log ),
 	};
 	changed();
 
 }
+
+const logOf = log => ( {
+	made: log?.made && typeof log.made === 'object' ? log.made : {},
+	ice: Number( log?.ice ) || 0,
+	pole: Number( log?.pole ) || 0,
+	claimed: Array.isArray( log?.claimed ) ? log.claimed.filter( id => logItem( id ) ) : [],
+} );
 
 function changed() {
 
@@ -163,7 +181,7 @@ function testState() {
 
 	if ( dirty ) localStorage.setItem( TEST_KEY, JSON.stringify( kept ) );
 	const day = dayOf( now );
-	return { now, at: now, day, today: kept.day === day ? kept.today ?? 0 : 0, producers };
+	return { now, at: now, day, today: kept.day === day ? kept.today ?? 0 : 0, producers, log: logOf( kept.log ) };
 
 }
 
@@ -188,6 +206,8 @@ function testCollect( id ) {
 	const got = harvest( one, one.clock, now );
 	if ( ! got.units ) return { ok: false, reason: 'empty' };
 	kept[ id ] = { clock: got.clock };
+	kept.log = logOf( kept.log );
+	kept.log.made[ id ] = ( kept.log.made[ id ] ?? 0 ) + got.units;
 	paid( kept, base, got.coins );
 	return { ok: true, got: { units: got.units, coins: got.coins } };
 
@@ -202,6 +222,8 @@ function testSell( id ) {
 	if ( now - one.carrying.took < haulMs( id ) ) return { ok: false, reason: 'early' };
 	const kept = testKept();
 	kept[ id ] = { clock: one.clock };
+	kept.log = logOf( kept.log );
+	kept.log[ baseItem( id )?.crater === 'pole' ? 'pole' : 'ice' ] ++;
 	const coins = one.pays;
 	paid( kept, base, coins );
 	return { ok: true, got: { units: 1, coins } };
@@ -215,5 +237,20 @@ function paid( kept, base, coins ) {
 	localStorage.setItem( TEST_KEY, JSON.stringify( kept ) );
 	addBaseCoins( coins );
 	changed();
+
+}
+
+function testClaim( goal ) {
+
+	const one = logItem( goal );
+	const base = testState();
+	if ( ! one ) return { ok: false, reason: 'error' };
+	if ( base.log.claimed.includes( goal ) ) return { ok: false, reason: 'claimed' };
+	if ( ! logDone( one, ownedItems(), base.log ) ) return { ok: false, reason: 'early' };
+	const kept = testKept();
+	kept.log = logOf( kept.log );
+	kept.log.claimed.push( goal );
+	paid( kept, base, one.coins );
+	return { ok: true, got: { units: 0, coins: one.coins } };
 
 }

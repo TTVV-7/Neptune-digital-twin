@@ -199,6 +199,34 @@ test( 'what isn\'t exported: counted, the summary says so', () => {
 
 } );
 
+// A 2 x 3 x 1 m box at east 10, north 5, level 2, as Manifold's getMesh() gives it (outward).
+function boxBody() {
+
+	const [ x0, x1, y0, y1, z0, z1 ] = [ 9, 11, 3.5, 6.5, 2, 3 ];
+	const v = [ [ x0, y0, z0 ], [ x1, y0, z0 ], [ x1, y1, z0 ], [ x0, y1, z0 ], [ x0, y0, z1 ], [ x1, y0, z1 ], [ x1, y1, z1 ], [ x0, y1, z1 ] ];
+	const quads = [ [ 0, 3, 2, 1 ], [ 4, 5, 6, 7 ], [ 0, 1, 5, 4 ], [ 1, 2, 6, 5 ], [ 2, 3, 7, 6 ], [ 3, 0, 4, 7 ] ];
+	const triVerts = quads.flatMap( ( [ a, b, c, d ] ) => [ a, b, c, a, c, d ] );
+	return { name: 'Box', mesh: { numProp: 3, vertProperties: Float32Array.from( v.flat() ), triVerts: Uint32Array.from( triVerts ) } };
+
+}
+
+const SOLID = { kind: 'solid', id: 'solid-1', east: 10, north: 5, params: { label: 'Plinth', shape: 'extrude' } };
+
+test( 'solids: a faceted B-rep of their faces at their ELs, with their volume; without a mesh, skipped', () => {
+
+	const out = ifcOf( [ SOLID ], { name: 'solids', datum: 100, bodies: new Map( [ [ SOLID, boxBody() ] ] ) } );
+	assert.equal( out.counts.solids, 1 );
+	assert.deepEqual( out.skipped, {} );
+	assert.equal( ( out.text.match( /=IFCFACE\(/g ) ?? [] ).length, 6, 'a face per side, its triangles joined' );
+	assert.match( out.text, /IFCFACETEDBREP\(/ );
+	assert.match( out.text, /IFCBUILDINGELEMENTPROXY\('[^']+',\$,'Plinth'/ );
+	assert.match( out.text, /IFCCARTESIANPOINT\(\(9\.,3\.5,102\.\)\)/ );
+	assert.match( out.text, /IFCQUANTITYVOLUME\('NetVolume',\$,\$,6\.,\$\)/ );
+	assert.match( ifcSummary( out ), /1 solid/ );
+	assert.deepEqual( ifcOf( [ SOLID ], { name: 'x' } ).skipped, { solid: 1 } );
+
+} );
+
 // IfcOpenShell, where it's installed: validated (schema and rules), every shape built.
 const PYTHON = process.env.IFC_PYTHON;
 test( 'IfcOpenShell opens it: valid, every shape built', { skip: ! PYTHON && 'IFC_PYTHON (a python with ifcopenshell) not set' }, () => {
@@ -207,7 +235,10 @@ test( 'IfcOpenShell opens it: valid, every shape built', { skip: ! PYTHON && 'IF
 	try {
 
 		const file = join( dir, 'c32.ifc' );
-		writeFileSync( file, exportC32().text );
+		const c32 = exportC32();
+		const solid = ifcOf( [ SOLID ], { name: 'solids', bodies: new Map( [ [ SOLID, boxBody() ] ] ) } );
+		writeFileSync( file, c32.text );
+		writeFileSync( join( dir, 'solid.ifc' ), solid.text );
 		const script = [
 			'import sys, ifcopenshell, ifcopenshell.validate, ifcopenshell.geom',
 			'f = ifcopenshell.open(sys.argv[1])',
@@ -222,6 +253,9 @@ test( 'IfcOpenShell opens it: valid, every shape built', { skip: ! PYTHON && 'IF
 		const [ issues, shapes ] = execFileSync( PYTHON, [ '-c', script, file ], { encoding: 'utf8' } ).trim().split( ' ' ).map( Number );
 		assert.equal( issues, 0 );
 		assert.ok( shapes > 400, `${ shapes } shapes` );
+		const [ solidIssues, solidShapes ] = execFileSync( PYTHON, [ '-c', script, join( dir, 'solid.ifc' ) ], { encoding: 'utf8' } ).trim().split( ' ' ).map( Number );
+		assert.equal( solidIssues, 0 );
+		assert.equal( solidShapes, 1 );
 
 	} finally {
 

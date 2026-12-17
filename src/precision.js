@@ -259,9 +259,15 @@ export function clearances( own, others, heading, reach = 30 ) {
 		const to = p => [ p[ 0 ] * way.dir[ 0 ] + p[ 1 ] * way.dir[ 1 ], p[ 0 ] * way.across[ 0 ] + p[ 1 ] * way.across[ 1 ] ];
 		const back = ( x, y ) => [ x * way.dir[ 0 ] + y * way.across[ 0 ], x * way.dir[ 1 ] + y * way.across[ 1 ] ];
 		const mine = own.segments.map( s => [ to( s.a ), to( s.b ) ] );
-		const ys = mine.flat().map( p => p[ 1 ] );
-		const [ y0, y1 ] = [ Math.min( ...ys ), Math.max( ...ys ) ];
-		const xMax = Math.max( ...mine.flat().map( p => p[ 0 ] ) );
+		// Loops, not Math.min( ...spread ): a traced drawing has far too many points to spread.
+		let [ y0, y1, xMax ] = [ Infinity, - Infinity, - Infinity ];
+		for ( const pair of mine ) for ( const p of pair ) {
+
+			if ( p[ 1 ] < y0 ) y0 = p[ 1 ];
+			if ( p[ 1 ] > y1 ) y1 = p[ 1 ];
+			if ( p[ 0 ] > xMax ) xMax = p[ 0 ];
+
+		}
 		let best = null;
 		for ( const s of others.segments ) {
 

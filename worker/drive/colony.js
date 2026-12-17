@@ -9,17 +9,121 @@
 // POST /api/colony/remove { id, secret, x, y }: one taken down, half its cost back ({ back }).
 // POST /api/colony/unload { id, secret, rocks: [ rock ids, in the order smashed ] }: a haul of ore
 // unloaded at the HQ ({ took, ore }). 409 { reason: 'bad' | 'fast' | 'full' | 'empty' | 'busy' }.
-// Each answers the colony after it.
+// POST /api/colony/sell { id, secret, res: 'steel' | 'water' | 'ore', n }: n of it sold to Earth for
+// Mars dollars ({ got, sold }). 409 { reason: 'kind' | 'short' | 'busy' }.
+// POST /api/colony/order { id, secret, order }: one of Earth's orders filled ({ got, order }). 409
+// { reason: 'level' | 'gone' | 'done' | 'short' | 'busy' }.
+// POST /api/colony/upgrade { id, secret, x, y }: the building there taken to its next Mk. 409
+// { reason: 'none' | 'top' | 'level' | 'cost' | 'busy' }.
+// Chapter 3 to 5:
+// POST /api/colony/research { id, secret, tech }: a tech researched. 409 { reason: 'kind' | 'done' |
+// 'level' | 'needs' | 'cost' | 'busy' }.
+// POST /api/colony/land { id, secret }: the next ring of land bought. 409 { reason: 'all' | 'level' |
+// 'cost' | 'busy' }.
+// POST /api/colony/outpost { id, secret, outpost }: an outpost set up or taken to its next Mk. 409
+// { reason: 'kind' | 'top' | 'level' | 'cost' | 'busy' }.
+// POST /api/colony/cargo { id, secret, outpost }: a cargo run sent home from it ({ load, due }). 409
+// { reason: 'none' | 'away' | 'fuel' | 'empty' | 'busy' }.
+// POST /api/colony/export { id, secret, n }: n rare metals launched to Earth for coins ({ coins, sent },
+// EXPORT_DAY coins a day an account at most, table colony_exports, which coins.js counts as earned).
+// 409 { reason: 'port' | 'kind' | 'short' | 'fuel' | 'cap' | 'busy' }.
+// POST /api/colony/terraform { id, secret }: the colony's terraforming gas given to the meter for all
+// of Mars (table mars_terraform; { given }). 409 { reason: 'none' | 'busy' }.
+// Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { build, newColony, readColony, remove, rockOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { EXPORT_DAY, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
 export async function postColony( { request, env, now } ) {
 
 	const { db, owner } = await asker( request, env );
 	const { colony } = await load( db, owner, now, true );
-	return json( { now, colony: tidy( colony, now ) } );
+	return json( { now, colony: tidy( colony, now ), terra: await terraOf( db ) } );
+
+}
+
+export async function upgradeColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	return act( db, owner, now, colony => upgrade( colony, body.x, body.y, now ) );
+
+}
+
+export async function researchColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.tech !== 'string' || ! techOf( body.tech ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => research( colony, body.tech, now ) );
+
+}
+
+export async function landColony( { request, env, now } ) {
+
+	const { db, owner } = await asker( request, env );
+	return act( db, owner, now, colony => buyLand( colony, now ) );
+
+}
+
+export async function outpostColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.outpost !== 'string' || ! outpostOf( body.outpost ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => growOutpost( colony, body.outpost, now ) );
+
+}
+
+export async function cargoColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.outpost !== 'string' || ! outpostOf( body.outpost ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => sendCargo( colony, body.outpost, now ) );
+
+}
+
+// What today's launches have paid the asker's account, and so what's left of EXPORT_DAY; the launch
+// done to the colony (rev checked) and then its coins written, so a launch that lost a race pays nothing.
+export async function exportColony( { request, env, now } ) {
+
+	const { db, owner, body, player } = await asker( request, env );
+	if ( ! Number.isInteger( body.n ) ) throw new HttpError( 400, 'Bad request' );
+	const day = new Date( now ).toISOString().slice( 0, 10 );
+	const today = await db.prepare( `SELECT COALESCE( SUM( e.coins ), 0 ) AS coins FROM colony_exports e, players p WHERE p.id = ?1 AND e.day = ?2 AND e.player_id IN ${ MINE( 'p' ) }` ).bind( player.id, day ).first();
+	const left = Math.max( 0, EXPORT_DAY - ( today?.coins ?? 0 ) );
+	return act( db, owner, now, colony => exportMetals( colony, body.n, now, left ), async done => {
+
+		await db.prepare( 'INSERT INTO colony_exports ( player_id, at, day, metals, coins ) VALUES ( ?1, ?2, ?3, ?4, ?5 )' ).bind( player.id, now, day, done.sent, done.coins ).run();
+		return { today: ( today?.coins ?? 0 ) + done.coins };
+
+	} );
+
+}
+
+export async function terraformColony( { request, env, now } ) {
+
+	const { db, owner } = await asker( request, env );
+	return act( db, owner, now, colony => release( colony, now ), async done => {
+
+		await db.prepare( 'UPDATE mars_terraform SET total = total + ?1, updated_at = ?2 WHERE id = 1' ).bind( done.given, now ).run();
+		return {};
+
+	} );
+
+}
+
+// The terraforming meter's total (0 before migration 0036's row).
+async function terraOf( db ) {
+
+	try {
+
+		return ( await db.prepare( 'SELECT total FROM mars_terraform WHERE id = 1' ).first() )?.total ?? 0;
+
+	} catch {
+
+		return 0;
+
+	}
 
 }
 
@@ -47,14 +151,31 @@ export async function unloadColony( { request, env, now } ) {
 
 }
 
-async function act( db, owner, now, change ) {
+export async function fillColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.order !== 'string' || body.order.length > 24 ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => fill( colony, body.order, now ) );
+
+}
+
+export async function sellColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.res !== 'string' || ! Number.isInteger( body.n ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => sell( colony, body.res, body.n, now ) );
+
+}
+
+async function act( db, owner, now, change, after = null ) {
 
 	const { colony, rev } = await load( db, owner, now, true );
 	const done = change( colony );
 	if ( ! done.ok ) refuse( done.reason, done.colony, now );
 	if ( ! await save( db, owner, done.colony, rev, now ) ) refuse( 'busy', ( await load( db, owner, now ) ).colony, now );
+	const more = after ? await after( done ) : {};
 	const { colony: _, ok, ...got } = done;
-	return json( { now, colony: tidy( done.colony, now ), ...got } );
+	return json( { now, colony: tidy( done.colony, now ), ...got, ...more, terra: await terraOf( db ) } );
 
 }
 
@@ -106,7 +227,7 @@ async function asker( request, env ) {
 	}
 
 	const player = await authenticate( db, id, secret );
-	return { db, body, owner: player.account_id ? `a:${ player.account_id }` : `p:${ player.id }` };
+	return { db, body, player, owner: player.account_id ? `a:${ player.account_id }` : `p:${ player.id }` };
 
 }
 

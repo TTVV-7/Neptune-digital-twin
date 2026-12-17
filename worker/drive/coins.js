@@ -8,10 +8,10 @@
 // together, so a balance is the one less the other. A buy is one statement that checks the balance
 // and writes the row together, so two buys at once can't spend the same coins twice.
 //
-// POST /api/coins { id, secret }: { coins, earned, spent, base, storms, prizes, owned: [ ids ], drives }
+// POST /api/coins { id, secret }: { coins, earned, spent, base, storms, prizes, mars, owned: [ ids ], drives }
 // (drives: bonus Earth drives bought and not yet taken; base: what the Moon base has paid, base.js;
 // storms what storm chasing has, storm-chase.js; prizes the flying courses' weekly prizes won: all
-// three of which earned includes).
+// three of which earned includes; and mars, the Mars colony's spaceport launches, colony.js).
 // POST /api/coins/buy { id, secret, item }: the same after buying it, or 409 { reason: 'poor' |
 // 'owned' | 'full' }.
 // A bonus Earth drive is taken by a visit over its address's cap (index.js's visit, as a find's
@@ -34,7 +34,9 @@ const FROM_BASE = p => `( SELECT COALESCE( SUM( t.coins ), 0 ) FROM base_takes t
 const FROM_STORMS = p => `( SELECT COALESCE( SUM( c.coins ), 0 ) FROM storm_chases c WHERE c.player_id IN ${ MINE( p ) } )`;
 // And the flying courses' weekly prizes (challenges.js's payCourses, course_prizes).
 const FROM_PRIZES = p => `( SELECT COALESCE( SUM( z.coins ), 0 ) FROM course_prizes z WHERE z.player_id IN ${ MINE( p ) } )`;
-const EARNED = p => `( ( ${ xpOf( p ) } ) / ${ COIN_XP } + ${ FROM_BASE( p ) } + ${ FROM_STORMS( p ) } + ${ FROM_PRIZES( p ) } )`;
+// And the Mars colony's spaceport launches (colony.js's exportColony, colony_exports).
+const FROM_COLONY = p => `( SELECT COALESCE( SUM( x.coins ), 0 ) FROM colony_exports x WHERE x.player_id IN ${ MINE( p ) } )`;
+const EARNED = p => `( ( ${ xpOf( p ) } ) / ${ COIN_XP } + ${ FROM_BASE( p ) } + ${ FROM_STORMS( p ) } + ${ FROM_PRIZES( p ) } + ${ FROM_COLONY( p ) } )`;
 export { MINE };
 
 export async function postCoins( { request, env } ) {
@@ -94,10 +96,10 @@ export async function buyWithCoins( { request, env, now } ) {
 export async function stateOf( db, id ) {
 
 	const [ sums, rows ] = await db.batch( [
-		db.prepare( `SELECT ${ EARNED( 'p' ) } AS earned, ${ SPENT( 'p' ) } AS spent, ${ FROM_BASE( 'p' ) } AS base, ${ FROM_STORMS( 'p' ) } AS storms, ${ FROM_PRIZES( 'p' ) } AS prizes FROM players p WHERE p.id = ?1` ).bind( id ),
+		db.prepare( `SELECT ${ EARNED( 'p' ) } AS earned, ${ SPENT( 'p' ) } AS spent, ${ FROM_BASE( 'p' ) } AS base, ${ FROM_STORMS( 'p' ) } AS storms, ${ FROM_PRIZES( 'p' ) } AS prizes, ${ FROM_COLONY( 'p' ) } AS mars FROM players p WHERE p.id = ?1` ).bind( id ),
 		db.prepare( `SELECT b.item, COUNT(*) AS n, SUM( b.used_at IS NULL ) AS waiting FROM coin_buys b, players p WHERE p.id = ?1 AND b.player_id IN ${ MINE( 'p' ) } GROUP BY b.item` ).bind( id ),
 	] );
-	const { earned = 0, spent = 0, base = 0, storms = 0, prizes = 0 } = sums.results[ 0 ] ?? {};
+	const { earned = 0, spent = 0, base = 0, storms = 0, prizes = 0, mars = 0 } = sums.results[ 0 ] ?? {};
 	const owned = [];
 	let drives = 0;
 	for ( const row of rows.results ) {
@@ -107,7 +109,7 @@ export async function stateOf( db, id ) {
 
 	}
 
-	return { coins: Math.max( 0, earned - spent ), earned, spent, base, storms, prizes, owned, drives };
+	return { coins: Math.max( 0, earned - spent ), earned, spent, base, storms, prizes, mars, owned, drives };
 
 }
 

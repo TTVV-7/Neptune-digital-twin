@@ -9,8 +9,8 @@ import { addressOf, adsense, clock, googleClientId, setting } from './settings.j
 import { makeVisit } from './visits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
-import { collectBase, postBase, sellBase } from './base.js';
-import { buildColony, postColony, removeColony, unloadColony } from './colony.js';
+import { claimLog, collectBase, postBase, sellBase } from './base.js';
+import { buildColony, upgradeColony, cargoColony, exportColony, fillColony, landColony, outpostColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from './colony.js';
 import { postStormChase } from './storm-chase.js';
 import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
@@ -230,10 +230,20 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/base', handler: postBase },
 	{ method: 'POST', path: '/api/base/collect', handler: collectBase },
 	{ method: 'POST', path: '/api/base/sell', handler: sellBase },
+	{ method: 'POST', path: '/api/base/log', handler: claimLog },
 	{ method: 'POST', path: '/api/colony', handler: postColony },
 	{ method: 'POST', path: '/api/colony/build', handler: buildColony },
 	{ method: 'POST', path: '/api/colony/remove', handler: removeColony },
 	{ method: 'POST', path: '/api/colony/unload', handler: unloadColony },
+	{ method: 'POST', path: '/api/colony/sell', handler: sellColony },
+	{ method: 'POST', path: '/api/colony/order', handler: fillColony },
+	{ method: 'POST', path: '/api/colony/upgrade', handler: upgradeColony },
+	{ method: 'POST', path: '/api/colony/research', handler: researchColony },
+	{ method: 'POST', path: '/api/colony/land', handler: landColony },
+	{ method: 'POST', path: '/api/colony/outpost', handler: outpostColony },
+	{ method: 'POST', path: '/api/colony/cargo', handler: cargoColony },
+	{ method: 'POST', path: '/api/colony/export', handler: exportColony },
+	{ method: 'POST', path: '/api/colony/terraform', handler: terraformColony },
 	{ method: 'POST', path: '/api/storm-chase', handler: postStormChase },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },

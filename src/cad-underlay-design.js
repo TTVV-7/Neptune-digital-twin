@@ -29,6 +29,8 @@
 //          import units, each a step from the one before) in order: its lines' points, its hatch's,
 //          its circles' centres, its points; and its texts a seventh value, their Z (mm)
 //   useZ: true while it's laid at its own elevations (the item's up its Z 0's level, not draped)
+//   traced: true when it was traced from a scanned drawing (trace-tool.js), not read from a file:
+//          then Export DXF takes its lines with the plan's, as there's no file of them to go back to
 //
 // A project can be saved at up to 1 MB (worker/drive/build.js), so a drawing is kept under the room
 // the project has left for it (underlayRoom: 1 MB less the rest of the project, less a margin, and
@@ -631,6 +633,7 @@ export function normalizeUnderlay( p = {} ) {
 	};
 	if ( Array.isArray( p.dropped ) && p.dropped.length ) out.dropped = p.dropped.filter( d => d === 'hatch' || d === 'text' );
 	if ( Number.isFinite( p.tolerance ) && p.tolerance > SIMPLIFY[ 0 ] ) out.tolerance = p.tolerance;
+	if ( p.traced ) out.traced = true;
 	if ( p.zRange && Number.isFinite( p.zRange.min ) && Number.isFinite( p.zRange.max ) ) {
 
 		out.zRange = { min: p.zRange.min, max: p.zRange.max };

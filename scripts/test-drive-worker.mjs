@@ -84,7 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -5859,15 +5859,18 @@ describe( 'Play stats\' counts', () => {
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
 			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
 			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level' ],
-			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ],
+			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ],
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
-			meteor: [ 'fireball' ],
+			meteor: [ 'fireball' ], ball: [ 'hit', 'kick' ],
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
+			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
+			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );
 		const names = Object.entries( keysOf ).flatMap( ( [ metric, keys ] ) => keys.map( key => {
@@ -6208,6 +6211,81 @@ describe( 'Where people drop in: the page\'s posts', () => {
 		await stats.post();
 		assert.deepEqual( posts[ 3 ].places, failed );
 		assert.equal( posts[ 3 ].counts[ 'dropin:other' ], 2 + PLACES_PER_POST );
+
+	} );
+
+} );
+
+describe( 'The start test\'s counts', () => {
+
+	test( 'a test page counts its half\'s visit, Earth drive, play, funnel steps once for the tab, and checkout clicks; the Worker takes them', async () => {
+
+		const posts = [];
+		const send = async ( url, init ) => {
+
+			posts.push( JSON.parse( init.body ) );
+			return { status: 204 };
+
+		};
+		const tabMap = new Map();
+		const tab = { getItem: k => tabMap.get( k ) ?? null, setItem: ( k, v ) => tabMap.set( k, v ), removeItem: k => tabMap.delete( k ) };
+		const make = startTest => {
+
+			const globals = [ 'setInterval', 'document', 'addEventListener', 'location', 'matchMedia', 'screen' ];
+			const saved = Object.fromEntries( globals.map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
+			Object.assign( globalThis, { setInterval: () => 0, document: { addEventListener() {} }, addEventListener() {}, location: { hostname: 'worlddrive.app' }, matchMedia: () => ( { matches: false } ), screen: { width: 1440, height: 900 } } );
+			try {
+
+				const stats = createStats( { visit: 'v1.page-test', fetch: send, startTest, tab } );
+				stats.loaded( 1000, '', '' );
+				return stats;
+
+			} finally {
+
+				for ( const name of globals ) {
+
+					if ( saved[ name ] ) Object.defineProperty( globalThis, name, saved[ name ] );
+					else delete globalThis[ name ];
+
+				}
+
+			}
+
+		};
+		// The galaxy half's first page: its visit, a minute on the Moon, a Buy.
+		const first = make( { arm: 'galaxy', first: true } );
+		first.once( 'funnel', 'driving' );
+		first.drove( 'go-kart', 'moon', 61, false );
+		first.add( 'pass', 'buy_day' );
+		await first.post();
+		const one = posts[ 0 ].counts;
+		assert.equal( one[ 'start_test:galaxy' ], 1 );
+		assert.equal( one[ 'start_test_play:galaxy' ], 61 );
+		assert.equal( one[ 'start_test_step:galaxy_driving' ], 1 );
+		assert.equal( one[ 'start_test_step:galaxy_drove_1m' ], 1 );
+		assert.equal( one[ 'start_test_buy:galaxy' ], 1 );
+		assert.equal( one[ 'start_test_earth:galaxy' ], undefined );
+		assert.equal( checkCounts( one ).length, Object.keys( one ).length, 'the Worker takes them all' );
+		// Its Earth reload: no second visit, the Earth drive, and the steps already counted not again.
+		const reload = make( { arm: 'galaxy', first: false } );
+		reload.earthOpened();
+		reload.earthOpened();
+		reload.once( 'funnel', 'driving' );
+		reload.drove( 'go-kart', 'earth', 700, false );
+		await reload.post();
+		const two = posts[ 1 ].counts;
+		assert.equal( two[ 'start_test:galaxy' ], undefined );
+		assert.equal( two[ 'start_test_earth:galaxy' ], 1 );
+		assert.equal( two[ 'start_test_step:galaxy_driving' ], undefined );
+		assert.equal( two[ 'start_test_step:galaxy_drove_1m' ], undefined );
+		assert.equal( two[ 'start_test_step:galaxy_drove_10m' ], 1 );
+		assert.equal( checkCounts( two ).length, Object.keys( two ).length );
+		// A page outside the test counts none of them.
+		const outside = make( null );
+		outside.earthOpened();
+		outside.drove( 'go-kart', 'earth', 30, false );
+		await outside.post();
+		assert.ok( Object.keys( posts[ 2 ].counts ).every( name => ! name.startsWith( 'start_test' ) ) );
 
 	} );
 

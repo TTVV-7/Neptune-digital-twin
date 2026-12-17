@@ -40,6 +40,8 @@ const names = buckets => buckets.map( ( [ , name ] ) => name );
 export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_30m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
+// The start test's halves (orrery-first.js's ARMS).
+export const START_ARMS = [ 'globe', 'galaxy' ];
 // A search's kind: of the map ('earth'), of another world's places (its id: 'moon', 'mars'),
 // coordinates typed; and, counted as well as its kind, one that found nothing.
 export const SEARCHES = [ ...WORLD_IDS, 'coordinates', 'nothing' ];
@@ -102,6 +104,15 @@ export const METRICS = {
 	// The globe turned to another world (the Moon, Mars); and seconds driven on each world, as play's.
 	world: { key: oneOf( OFF_EARTH ), most: 20 },
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
+	// The start test (orrery-first.js's START_TEST, from 2026-12-17): plain loads opened on the Earth's
+	// globe ('globe') or the orrery ('galaxy'), once a visit; of those, Google's 3D tiles asked for
+	// (an Earth drive, a billed session), seconds driven, the funnel's steps (ARM_STEPS: arm_step,
+	// once a visit even over the galaxy half's Earth reload), and the pass's Buy followed to Stripe.
+	start_test: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_earth: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_play: { key: oneOf( START_ARMS ), most: 600 },
+	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
+	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
@@ -121,7 +132,9 @@ export const METRICS = {
 	// The leaderboard opened, and a nickname picked (a new player); the Supporter Pass's sheet opened,
 	// and its Buy followed to Stripe; a level reached.
 	board: { key: oneOf( [ 'open', 'named' ] ), most: 20 },
-	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch' ] ), most: 20 },
+	// nudge: the pass's word to a free player enjoying the Earth (main.js's passNudge), shown; nudge_open
+	// its button pressed; nudge_buy a Buy followed to Stripe after it (also counted as its own buy).
+	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch', 'nudge', 'nudge_open', 'nudge_buy' ] ), most: 20 },
 	level_up: { key: ALL, most: 10 },
 	// Google's ad (ads.js), once a visit each: shown (an ad filled it), or blocked (its script, or its
 	// ad, didn't come: an ad blocker, mostly). shown, blocked and missed (it didn't come before its
@@ -150,11 +163,11 @@ export const METRICS = {
 	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds', 'notice_drive' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
-	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
+	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ] ), most: 40 },
 	// Your Mars colony (colony.js, mars-colony.js, colony-panel.js): a rock smashed, a haul unloaded,
 	// a building built (by kind) or taken down, the planner opened, its drive-to buttons, the Mini
 	// games card's.
-	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ] ), most: 60 },
+	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin' ] ), most: 60 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
@@ -163,6 +176,8 @@ export const METRICS = {
 	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
 	// Planet courses (arenas.js): a run started and finished on each course, and Go from the list.
 	arena: { key: oneOf( [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ] ), most: 40 },
+	// The giant ball on Ceres (ball-roll.js): a touch, a big kick.
+	ball: { key: oneOf( [ 'hit', 'kick' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit

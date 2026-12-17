@@ -348,3 +348,33 @@ dialog .base-summary .base-level-row {
 #me .base-summary .base-buttons button:not( .primary ):hover {
 	background: rgba( 255, 255, 255, 0.12 );
 }
+
+/* The base log (base-panel.js's renderBaseLog). */
+.base-summary .base-log,
+dialog#coin-shop .base-log {
+	margin-top: 12px;
+}
+
+.base-summary .base-rank,
+dialog#coin-shop .base-rank {
+	background: #1b1630;
+	color: #ffd23f;
+}
+
+.base-summary .base-goals li,
+dialog#coin-shop .base-goals li {
+	align-items: center;
+}
+
+.base-summary .base-goals li span,
+dialog#coin-shop .base-goals li span {
+	min-width: 0;
+}
+
+.base-summary .base-claim,
+dialog#coin-shop .base-claim {
+	flex: none;
+	min-width: 0;
+	padding: 4px 10px;
+	white-space: nowrap;
+}

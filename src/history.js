@@ -24,6 +24,10 @@ export function createHistory( { models, onError = () => {} } ) {
 	let epoch = 0;
 	// Steps undone and redone, one at a time (undoing a delete loads items back, which takes a while).
 	let queue = Promise.resolve();
+	// Steps being undone or redone now, and every step pushed so far (sidebar.js tells from them
+	// what a step already covers: recordFresh).
+	let running = 0;
+	let pushes = 0;
 
 	const changed = () => {
 
@@ -53,6 +57,7 @@ export function createHistory( { models, onError = () => {} } ) {
 		step.time = performance.now();
 		if ( top && step.merge && step.time - top.time < MERGE_TIME && step.merge( top ) ) done.pop();
 		done.push( step );
+		pushes ++;
 		if ( done.length > LIMIT ) done.shift();
 		undone.length = 0;
 		changed();
@@ -70,6 +75,7 @@ export function createHistory( { models, onError = () => {} } ) {
 			const [ target ] = from.splice( index, 1 );
 			const at = epoch;
 			changed();
+			running ++;
 			try {
 
 				await target[ method ]();
@@ -77,6 +83,10 @@ export function createHistory( { models, onError = () => {} } ) {
 			} catch ( err ) {
 
 				onError( `Could not ${ method } ${ target.label }: ${ err.message }` );
+
+			} finally {
+
+				running --;
 
 			}
 
@@ -115,6 +125,18 @@ export function createHistory( { models, onError = () => {} } ) {
 		get epoch() {
 
 			return epoch;
+
+		},
+		// A step is being undone or redone (what it loads back isn't new).
+		get busy() {
+
+			return running > 0;
+
+		},
+		// How many steps have been pushed, ever (a step pushed since an item came is its step).
+		get pushes() {
+
+			return pushes;
 
 		},
 		// Undo the last step, or a given one (an Undo toast's, which may not be the last any more).

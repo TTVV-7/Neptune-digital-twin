@@ -5,13 +5,13 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { EARTH_USED_UP, LAST_WORLD, ORRERY_FIRST, earthTarget, earthUrl, orreryFirstFor, readStored, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
+import { ARMS, EARTH_USED_UP, LAST_WORLD, ORRERY_FIRST, START_ARM, START_TAB, START_TEST, earthTarget, earthUrl, orreryFirstFor, plainLoad, readStored, startArm, startTestOf, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
 import { SPOTS } from '../src/drive-app/places.js';
 
 const BASE = 'https://worlddrive.app';
 // A plain address's way to the Earth: with ?worlds=0 only while a plain load opens on the orrery
 // (ORRERY_FIRST), to keep it shut; since 2026-11-22 a plain load is the Earth's anyway.
-const plain = ( path = '/', query = '' ) => ORRERY_FIRST ? `${ path }?${ query ? `${ query }&` : '' }worlds=0` : `${ path }${ query ? `?${ query }` : '' }`;
+const plain = ( path = '/', query = '' ) => ORRERY_FIRST || START_TEST ? `${ path }?${ query ? `${ query }&` : '' }worlds=0` : `${ path }${ query ? `?${ query }` : '' }`;
 
 describe( 'orreryFirstFor: which loads open on the orrery', () => {
 
@@ -186,6 +186,80 @@ describe( 'what\'s kept in the browser', () => {
 		assert.equal( usedUpToday( broken ), false );
 		// And none at all (node's, here).
 		assert.equal( readStored( LAST_WORLD, undefined ), null );
+
+	} );
+
+} );
+
+describe( 'the start test: half of plain loads on the orrery, half on the Earth\'s globe', () => {
+
+	const store = ( entries = {} ) => {
+
+		const map = new Map( Object.entries( entries ) );
+		return { getItem: k => map.get( k ) ?? null, setItem: ( k, v ) => map.set( k, String( v ) ), removeItem: k => map.delete( k ), map };
+
+	};
+
+	test( 'it is on, with two halves', () => {
+
+		assert.equal( START_TEST, true );
+		assert.deepEqual( ARMS, [ 'globe', 'galaxy' ] );
+
+	} );
+
+	test( 'a browser\'s half is picked once and kept', () => {
+
+		const storage = store();
+		assert.equal( startArm( storage, () => 0.7 ), 'galaxy' );
+		assert.equal( storage.map.get( START_ARM ), 'galaxy' );
+		assert.equal( startArm( storage, () => 0.1 ), 'galaxy' );
+		assert.equal( startArm( store(), () => 0.1 ), 'globe' );
+		// (A value that isn't a half is picked again.)
+		assert.equal( startArm( store( { [ START_ARM ]: 'moon' } ), () => 0.1 ), 'globe' );
+
+	} );
+
+	test( 'only the galaxy half opens on the orrery, and only on a plain load', () => {
+
+		assert.equal( orreryFirstFor( '', { arm: 'galaxy' } ), true );
+		assert.equal( orreryFirstFor( '?ref=instagram', { arm: 'galaxy' } ), true );
+		assert.equal( orreryFirstFor( '', { arm: 'globe' } ), false );
+		assert.equal( orreryFirstFor( '?spot=golden-gate', { arm: 'galaxy' } ), false );
+		assert.equal( orreryFirstFor( '?worlds=0', { arm: 'galaxy' } ), false );
+		assert.equal( orreryFirstFor( '', { path: '/c/3', arm: 'galaxy' } ), false );
+		// (A dev server's test browser goes by its seam alone.)
+		assert.equal( orreryFirstFor( '', { dev: true, webdriver: true, arm: 'galaxy' } ), false );
+
+	} );
+
+	test( 'plainLoad', () => {
+
+		assert.equal( plainLoad( '' ), true );
+		assert.equal( plainLoad( '?ref=instagram' ), true );
+		assert.equal( plainLoad( '?party=AB' ), false );
+		assert.equal( plainLoad( '?worlds=1' ), false );
+		assert.equal( plainLoad( '', '/c' ), false );
+
+	} );
+
+	test( 'startTestOf: a plain load is in the test and marks its tab; the galaxy half\'s Earth reload stays in it; a link isn\'t', () => {
+
+		const storage = store();
+		const tab = store();
+		assert.deepEqual( startTestOf( '?ref=instagram', { storage, tab, random: () => 0.9 } ), { arm: 'galaxy', first: true } );
+		assert.equal( tab.map.get( START_TAB ), 'galaxy' );
+		// Picking the Earth reloads at earthUrl's address, which says worlds=0.
+		const reload = earthUrl( {}, `${ BASE }/?ref=instagram` );
+		assert.match( reload, /worlds=0/ );
+		assert.deepEqual( startTestOf( reload.slice( 1 ), { storage, tab } ), { arm: 'galaxy', first: false } );
+		// A link opened in that tab later is outside the test, and clears the tab's mark.
+		assert.equal( startTestOf( '?spot=golden-gate', { storage, tab } ), null );
+		assert.equal( tab.map.has( START_TAB ), false );
+		assert.equal( startTestOf( '?worlds=0', { storage, tab } ), null );
+		// A returning browser keeps its half.
+		assert.deepEqual( startTestOf( '', { storage, tab: store(), random: () => 0 } ), { arm: 'galaxy', first: true } );
+		// Never a dev server test browser's.
+		assert.equal( startTestOf( '', { skip: true, storage: store(), tab: store() } ), null );
 
 	} );
 

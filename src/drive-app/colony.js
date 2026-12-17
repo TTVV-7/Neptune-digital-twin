@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { build as buildHere, fits, loadOf, newColony, readColony, remove as removeHere, rockDown, runColony, tidy, unload as unloadHere } from './colony-rules.js';
+import { upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -17,6 +17,9 @@ const HAUL_KEY = 'world-drive.colony-haul';
 const listeners = new Set();
 // { colony, now (the Worker's), at (this page's clock then) }, or null.
 let state = null;
+// The terraforming meter for all of Mars, as the Worker last said it.
+let terra = 0;
+const TERRA_KEY = 'world-drive.colony-test-terra';
 let haul = readHaul();
 
 export function onColonyChange( fn ) {
@@ -59,12 +62,96 @@ export function build( player, kind, x, y ) {
 
 }
 
+// Takes the building at ( x, y ) to its next Mk: { ok, mk, reason }.
+export function upgrade( player, x, y ) {
+
+	return act( player, '/api/colony/upgrade', { x, y }, colony => upgradeHere( colony, x, y, nowMs() ) );
+
+}
+
 // Takes down the building at ( x, y ): { ok, back, reason }.
 export function remove( player, x, y ) {
 
 	return act( player, '/api/colony/remove', { x, y }, colony => removeHere( colony, x, y, nowMs() ) );
 
 }
+
+// Sells n of `res` (steel, water or ore) to Earth for Mars dollars: { ok, got, sold, reason }.
+export function sell( player, res, n ) {
+
+	return act( player, '/api/colony/sell', { res, n }, colony => sellHere( colony, res, n, nowMs() ) );
+
+}
+
+// Fills Earth's order `order` (its id): { ok, got, order, reason }.
+export function fill( player, order ) {
+
+	return act( player, '/api/colony/order', { order }, colony => fillHere( colony, order, nowMs() ) );
+
+}
+
+// Researches tech `tech`: { ok, tech, reason }.
+export function research( player, tech ) {
+
+	return act( player, '/api/colony/research', { tech }, colony => researchHere( colony, tech, nowMs() ) );
+
+}
+
+// Buys the next ring of land: { ok, land, reason }.
+export function buyLand( player ) {
+
+	return act( player, '/api/colony/land', {}, colony => landHere( colony, nowMs() ) );
+
+}
+
+// Sets up outpost `outpost`, or its next Mk: { ok, mk, reason }.
+export function growOutpost( player, outpost ) {
+
+	return act( player, '/api/colony/outpost', { outpost }, colony => outpostHere( colony, outpost, nowMs() ) );
+
+}
+
+// Sends a cargo run home from outpost `outpost`: { ok, load, due, reason }.
+export function sendCargo( player, outpost ) {
+
+	return act( player, '/api/colony/cargo', { outpost }, colony => cargoHere( colony, outpost, nowMs() ) );
+
+}
+
+// Launches n rare metals to Earth for coins: { ok, coins, sent, today, reason }.
+export function exportMetals( player, n ) {
+
+	return act( player, '/api/colony/export', { n }, colony => exportHere( colony, n, nowMs() ) );
+
+}
+
+// Gives the colony's terraforming gas to the meter: { ok, given, reason }.
+export async function terraform( player ) {
+
+	const result = await act( player, '/api/colony/terraform', {}, colony => releaseHere( colony, nowMs() ) );
+	if ( result.ok && testing() ) {
+
+		terra = testTerra() + result.given;
+		localStorage.setItem( TERRA_KEY, String( terra ) );
+		changed();
+
+	}
+
+	return result;
+
+}
+
+// The terraforming meter's total.
+export const terraNow = () => testing() ? testTerra() : terra;
+
+function testTerra() {
+
+	return Number( localStorage.getItem( TERRA_KEY ) ) || 0;
+
+}
+
+// How much ore the truck holds (more with the research).
+export const truckNow = () => truckOf( state?.colony ?? ( testing() ? testKept() : null ) );
 
 // Unloads the haul at the HQ: { ok, took, ore, reason }. What's taken comes off the truck.
 export async function unload( player ) {
@@ -108,7 +195,7 @@ async function act( player, path, body, local ) {
 	if ( answer.body?.colony ) take( answer.body );
 	if ( answer.ok ) {
 
-		const { colony: _, now: __, ...rest } = answer.body;
+		const { colony: _, now: __, terra: ___, ...rest } = answer.body;
 		return { ok: true, ...rest };
 
 	}
@@ -122,6 +209,7 @@ function take( body ) {
 
 	const colony = readColony( body.colony );
 	if ( ! colony ) return;
+	if ( Number.isFinite( body.terra ) ) terra = body.terra;
 	state = { colony, now: Number( body.now ) || Date.now(), at: Date.now() };
 	changed();
 
@@ -134,7 +222,7 @@ export const loadNow = () => loadOf( haul );
 // A rock smashed: onto the truck if it fits (true), else false.
 export function smashed( id ) {
 
-	if ( haul.includes( id ) || ! fits( haul, id ) ) return false;
+	if ( haul.includes( id ) || ! fits( haul, id, truckNow() ) ) return false;
 	setHaul( [ ...haul, id ] );
 	return true;
 

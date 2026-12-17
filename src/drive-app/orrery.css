@@ -245,8 +245,36 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-worlds button[aria-checked='true'] {
-	background: var( --accent );
-	color: var( --accent-ink );
+	background: #f4f6fb;
+	color: #0b1020;
+}
+
+/* A Supporter Pass world's padlock (gold, as its name), at the button's top left and before its tag's
+   name, and in the intro's key; none for a supporter (is-pro). */
+.orrery-lock {
+	display: inline-flex;
+	color: #ffd23f;
+	line-height: 0;
+}
+
+.orrery-worlds .orrery-lock {
+	position: absolute;
+	top: 5px;
+	left: 6px;
+}
+
+.orrery-worlds button[aria-checked='true'] .orrery-lock {
+	color: #a87900;
+}
+
+.orrery-tag .orrery-lock {
+	margin-right: 3px;
+	vertical-align: -1px;
+}
+
+.orrery.is-pro .orrery-lock,
+.orrery.is-pro .orrery-intro-pass {
+	display: none;
 }
 
 .orrery-worlds button:focus-visible {

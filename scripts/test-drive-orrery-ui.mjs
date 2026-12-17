@@ -221,7 +221,7 @@ describe( 'World Drive\'s orrery: where it opens from', () => {
 			await openWorlds( page );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-labelledby' ), 'orrery-title' );
-			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 			// The panel's out of sight behind it, and the globe takes no input.
 			assert.equal( await page.locator( '#globe-ui' ).evaluate( el => getComputedStyle( el ).visibility ), 'hidden' );
 			assert.equal( await page.evaluate( () => window.drive.globe.enabled ), false );
@@ -434,7 +434,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await page.goto( BASE );
 			await orreryUp( page );
 			assert.deepEqual( page.visits, [ { token: TOKEN, world: 'moon', start: 'orrery' } ] );
-			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 			assert.equal( await page.locator( '#orrery .orrery-intro' ).isVisible(), true );
 			assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /built from real spacecraft maps/ );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-describedby' ), 'orrery-intro' );

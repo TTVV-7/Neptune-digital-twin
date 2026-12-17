@@ -8,10 +8,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { BASE, CRATERS, HOLD_HOURS, HOUR, LEVELS, boostOf, levelOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
+import { BASE, CRATERS, HOLD_HOURS, HOUR, LEVELS, LOG, MK_OF, boostOf, levelOf, logDone, logProgress, mkOf, rankOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
 import { canBuy, itemOf } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, stateOf } from '../worker/drive/coins.js';
-import { collectBase, postBase, sellBase } from '../worker/drive/base.js';
+import { claimLog, collectBase, postBase, sellBase } from '../worker/drive/base.js';
 
 function d1() {
 
@@ -60,12 +60,13 @@ const ask = async ( handler, base, body, now ) => {
 const buy = ( base, me, item, now = T0 ) => ask( buyWithCoins, base, { ...me, item }, now );
 const collect = ( base, me, building, now ) => ask( collectBase, base, { ...me, building }, now );
 const sell = ( base, me, building, now ) => ask( sellBase, base, { ...me, building }, now );
+const claim = ( base, me, goal, now ) => ask( claimLog, base, { ...me, goal }, now );
 
 describe( 'Moon base', () => {
 
 	test( 'the rules: prices, rates, storage, boosts, the craters', () => {
 
-		assert.deepEqual( BASE.map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000, 25000, 30000, 50000 ] );
+		assert.deepEqual( BASE.filter( item => ! item.mkOf ).map( item => item.price ), [ 250, 300, 400, 600, 700, 1000, 1500, 1500, 1500, 2000, 3000, 3500, 4000, 5000, 12000, 3000, 4000, 7500, 8000, 10000, 25000, 30000, 50000 ] );
 		for ( const item of BASE ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
 		const owned = new Set( [ 'base-greenhouse' ] );
 		const house = producerOf( 'base-greenhouse', owned );
@@ -118,7 +119,7 @@ describe( 'Moon base', () => {
 
 	test( 'the base grows: levels, the Colony\'s and the Settlement\'s builds', () => {
 
-		assert.deepEqual( LEVELS.map( level => level.from ), [ 0, 5000, 15000, 35000, 75000 ] );
+		assert.deepEqual( LEVELS.map( level => level.from ), [ 0, 5000, 15000, 35000, 75000, 250000 ] );
 		assert.equal( levelOf( new Set() ).name, 'Outpost' );
 		const early = new Set( [ 'base-greenhouse', 'base-drill-near', 'base-solar', 'base-dome' ] );
 		assert.equal( worthOf( early ), 1550 );
@@ -132,8 +133,9 @@ describe( 'Moon base', () => {
 		assert.equal( producerOf( 'base-greenhouse', new Set( [ 'base-greenhouse', 'base-habitat', 'pet-pup' ] ) ).rate.toFixed( 2 ), '3.60' );
 		// No building says it raises a day's cap: there's none.
 		for ( const item of BASE ) assert.ok( ! item.cap && ! /a day$|more coins a day/.test( item.does ), item.id );
-		// Owning everything reaches Spaceport.
-		assert.equal( levelOf( new Set( BASE.map( item => item.id ) ) ).name, 'Spaceport' );
+		// Owning every building reaches Spaceport; with every Mk upgrade too, the Moon capital.
+		assert.equal( levelOf( new Set( BASE.filter( item => ! item.mkOf ).map( item => item.id ) ) ).name, 'Spaceport' );
+		assert.equal( levelOf( new Set( BASE.map( item => item.id ) ) ).name, 'Moon capital' );
 		assert.equal( canBuy( { coins: 999999, owned: new Set( BASE.filter( item => ! item.level || item.level < 5 ).map( item => item.id ) ), drives: 0 }, 'base-launch' ), 'buy' );
 		// The robo-hauler: a tank from each crater drill a day, in coins.
 		const hauler = producerOf( 'base-hauler', new Set( [ 'base-drill-near', 'base-drill-far', 'base-hauler' ] ) );
@@ -247,6 +249,82 @@ describe( 'Moon base', () => {
 		answer = await ask( postBase, base, me, T0 + 4 * HOUR );
 		assert.equal( answer.body.today, 30 );
 		assert.equal( answer.body.producers[ 0 ].id, 'base-drill-near' );
+
+	} );
+
+	test( 'Mk upgrades: prices, what they need, what they make', () => {
+
+		const mks = BASE.filter( item => item.mkOf );
+		assert.equal( mks.length, 16 );
+		assert.deepEqual( mks.filter( item => item.mkOf === 'base-greenhouse' ).map( item => item.price ), [ 500, 1250, 3000, 7500 ] );
+		assert.deepEqual( mks.filter( item => item.mkOf === 'base-helium' ).map( item => item.price ), [ 3000, 7500, 18000, 45000 ] );
+		for ( const item of mks ) assert.equal( itemOf( item.id ).kind, 'base', item.id );
+		const house = new Set( [ 'base-greenhouse' ] );
+		assert.equal( canBuy( { coins: 99999, owned: house, drives: 0 }, 'base-helium-mk2' ), 'needs' );
+		assert.equal( canBuy( { coins: 99999, owned: house, drives: 0 }, 'base-greenhouse-mk2' ), 'buy' );
+		// Mk III opens at Colony.
+		const mk2 = new Set( [ ...house, 'base-greenhouse-mk2' ] );
+		assert.equal( canBuy( { coins: 99999, owned: mk2, drives: 0 }, 'base-greenhouse-mk3' ), 'level' );
+		assert.equal( mkOf( 'base-greenhouse', mk2 ), 2 );
+		// +25% a Mk, and the store as much more; a drill's a tank more a Mk.
+		assert.equal( producerOf( 'base-greenhouse', mk2 ).rate, 3.75 );
+		assert.equal( producerOf( 'base-greenhouse', mk2 ).hold, 45 );
+		const five = new Set( [ 'base-drill-far', 'base-drill-far-2', ...[ 2, 3, 4, 5 ].map( n => `base-drill-far-mk${ n }` ) ] );
+		assert.equal( producerOf( 'base-drill-far', five ).rate, 2 / 3 );
+		assert.equal( producerOf( 'base-drill-far', five ).hold, 8 );
+		// A maxed base, collected once a day: under the price of an Earth drive (3,000) a day.
+		const all = new Set( [ ...BASE.map( item => item.id ), 'pet-pup', 'pet-cat', 'pet-bot' ] );
+		const day = [ 'base-greenhouse', 'base-helium', 'base-drill-near', 'base-drill-far', 'base-shackleton', 'base-hauler' ]
+			.map( id => producerOf( id, all ) ).reduce( ( sum, one ) => sum + Math.min( one.hold, one.rate * 24 ) * one.pays, 0 );
+		assert.ok( day < 3000, String( day ) );
+		assert.deepEqual( MK_OF.map( of => mkOf( of, all ) ), [ 5, 5, 5, 5 ] );
+
+	} );
+
+	test( 'Mk upgrades over the Worker: bought in order, the producer makes more', async () => {
+
+		const base = d1();
+		const me = player( base, 5 * 5000 );
+		assert.equal( ( await buy( base, me, 'base-greenhouse-mk2' ) ).body.reason, 'needs' );
+		assert.equal( ( await buy( base, me, 'base-greenhouse' ) ).status, 200 );
+		assert.equal( ( await buy( base, me, 'base-greenhouse-mk2' ) ).status, 200 );
+		assert.equal( ( await buy( base, me, 'base-greenhouse-mk3' ) ).body.reason, 'level' );
+		const answer = await ask( postBase, base, me, T0 + 4 * HOUR );
+		assert.equal( answer.body.producers[ 0 ].rate, 3.75 );
+		assert.equal( Math.floor( answer.body.producers[ 0 ].stock ), 15 );
+
+	} );
+
+	test( 'the base log: goals, progress, claims paid once, ranks', async () => {
+
+		assert.equal( new Set( LOG.map( one => one.id ) ).size, LOG.length );
+		assert.equal( rankOf( 0 ).name, 'Cadet' );
+		assert.equal( rankOf( LOG.length ).name, 'Moon Admiral' );
+		assert.deepEqual( logProgress( LOG[ 1 ], new Set(), { made: { 'base-greenhouse': 40 } } ), { have: 40, need: 100 } );
+		const base = d1();
+		const me = player( base, 5 * 2000 );
+		assert.equal( ( await claim( base, me, 'log-first', T0 ) ).body.reason, 'early' );
+		assert.equal( ( await buy( base, me, 'base-greenhouse' ) ).status, 200 );
+		assert.equal( ( await buy( base, me, 'base-drill-near' ) ).status, 200 );
+		let answer = await claim( base, me, 'log-first', T0 );
+		assert.equal( answer.status, 200 );
+		assert.equal( answer.body.got.coins, 50 );
+		assert.deepEqual( answer.body.log.claimed, [ 'log-first' ] );
+		assert.equal( ( await claim( base, me, 'log-first', T0 + 1 ) ).body.reason, 'claimed' );
+		assert.equal( ( await claim( base, me, 'not-a-goal', T0 ) ).status, 400 );
+		// Paid like the base's other coins: in the balance.
+		assert.equal( ( await stateOf( base.DB, me.id ) ).base, 50 );
+		// Potatoes count what's harvested; ice what's sold.
+		await collect( base, me, 'base-greenhouse', T0 + 12 * HOUR );
+		await collect( base, me, 'base-drill-near', T0 + 12 * HOUR );
+		answer = await sell( base, me, 'base-drill-near', T0 + 12 * HOUR + 120000 );
+		assert.equal( answer.body.log.made[ 'base-greenhouse' ], 36 );
+		assert.equal( answer.body.log.ice, 1 );
+		assert.equal( answer.body.log.made[ 'log:log-first' ], undefined );
+		assert.ok( ! logDone( LOG[ 1 ], new Set( answer.body.owned ), answer.body.log ) );
+		assert.equal( ( await claim( base, me, 'log-potato-1', T0 + 13 * HOUR ) ).body.reason, 'early' );
+		// The claimed row doesn't stop the building being collected.
+		assert.equal( ( await collect( base, me, 'base-greenhouse', T0 + 50 * HOUR ) ).status, 200 );
 
 	} );
 

@@ -127,6 +127,9 @@ export function createOrrery( {
 
 	}
 
+	// A small padlock: a Supporter Pass world's mark (decorative: the name and its sheet say it).
+	const LOCK = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.8" rx="1.3" fill="currentColor"/><path d="M3.9 5.4V3.9a2.1 2.1 0 0 1 4.2 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+
 	function buildUi() {
 
 		const stage = el( 'div', { class: 'orrery-stage', 'aria-hidden': 'true' } );
@@ -135,9 +138,16 @@ export function createOrrery( {
 		const close = el( 'button', { type: 'button', class: 'orrery-close', 'aria-label': 'Close the worlds', html: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' } );
 		// What a first-time visitor, a renderer and a screen reader meet first (the dialog's description):
 		// what this is for, and that the ground is real.
-		const intro = el( 'p', { id: 'orrery-intro', class: 'orrery-intro', text: 'Every surface here is built from real spacecraft maps.' } );
+		// Which worlds are free and which come with the Supporter Pass (a lock on those, left off for a
+		// supporter: open's is-pro), said before anything's picked, so a gold name isn't read as a free
+		// world's highlight.
+		const free = DRIVE_BODIES.filter( body => ! WORLDS[ body.id ]?.pass ).map( body => body.name );
+		const intro = el( 'p', { id: 'orrery-intro', class: 'orrery-intro' },
+			el( 'span', { text: `Free to drive: ${ free.slice( 0, - 1 ).join( ', ' ) } and ${ free.at( - 1 ) }. ` } ),
+			el( 'span', { class: 'orrery-intro-pass' }, el( 'span', { class: 'orrery-lock', html: LOCK } ), el( 'span', { text: ' Gold worlds come with the Supporter Pass. ' } ) ),
+			el( 'span', { text: 'Every surface is built from real spacecraft maps.' } ) );
 		const bar = el( 'header', { class: 'orrery-bar' },
-			el( 'h2', { id: 'orrery-title', text: 'Pick a world' } ),
+			el( 'h2', { id: 'orrery-title', text: 'Where will you drive?' } ),
 			total,
 			el( 'p', { class: 'orrery-hint' },
 				el( 'span', { class: 'orrery-hint-mouse', text: 'Drag to turn, right-drag to move, scroll to zoom' } ),
@@ -151,7 +161,8 @@ export function createOrrery( {
 				el( 'span', { class: 'orrery-icon', html: ICONS[ body.id ] } ),
 				// A world only the Supporter Pass drives on: its name in gold, as a supporter's is.
 				el( 'span', { class: `orrery-name${ WORLDS[ body.id ]?.pass ? ' gold-name' : '' }`, text: body.name } ),
-				el( 'span', { class: 'orrery-n' } ) );
+				el( 'span', { class: 'orrery-n' } ),
+				...WORLDS[ body.id ]?.pass ? [ el( 'span', { class: 'orrery-lock', title: 'Comes with the Supporter Pass', html: LOCK } ) ] : [] );
 			worlds.append( radios[ body.id ] );
 
 		}
@@ -389,6 +400,7 @@ export function createOrrery( {
 		for ( const body of BODIES ) {
 
 			tagOf[ body.id ] = el( 'button', { type: 'button', tabindex: '-1', class: `orrery-tag${ body.world ? ' drive' : '' }`, 'data-tag': body.id, hidden: true },
+				...WORLDS[ body.id ]?.pass ? [ el( 'span', { class: 'orrery-lock', html: LOCK } ) ] : [],
 				el( 'span', { text: body.name, ...( WORLDS[ body.id ]?.pass ? { class: 'gold-name' } : {} ) } ), el( 'span', { class: 'orrery-tag-n' } ) );
 			tags.append( tagOf[ body.id ] );
 
@@ -1378,6 +1390,8 @@ export function createOrrery( {
 		}
 
 		isOpen = true;
+		// (A supporter drives every world: no locks.)
+		dialog.classList.toggle( 'is-pro', isPro() );
 		picked = current() ?? WORLD_IDS[ 0 ];
 		shownCurrent = current();
 		countsKey = null;

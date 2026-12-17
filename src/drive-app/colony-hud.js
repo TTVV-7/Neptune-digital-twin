@@ -1,14 +1,15 @@
 import './base-collect.css';
 import './colony.css';
-import { TRUCK } from './colony-rules.js';
+
 
 // Your Mars colony while driving there (mars-colony.js): the truck's load of ore ("🚚 24 / 60 ore")
 // once there's any, the 🏗️ Build button (P) near the colony, and near the lander with ore on, the
 // big green Unload button (base-collect.css's, Enter), as the Moon base's Collect is.
 
 // root: the drive's own UI; offer(): mars-colony.js's; unloadNow(); load(): ore on the truck;
-// near(): whether the car's by the colony (the Build button shows); plan(): open the planner.
-export function createColonyHud( { root, offer, unloadNow, load, near, plan } ) {
+// near(): whether the car's by the colony (the Build button shows); plan(): open the planner;
+// truck(): how much ore the truck holds.
+export function createColonyHud( { root, offer, unloadNow, load, near, plan, truck: truckSize } ) {
 
 	const bar = document.createElement( 'div' );
 	bar.className = 'colony-hud';
@@ -46,12 +47,13 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan } ) 
 			const ore = load();
 			const one = offer();
 			const by = near();
-			const key = `${ ore }|${ by }|${ one?.near ?? '' }`;
+			const most = truckSize();
+			const key = `${ ore }|${ most }|${ by }|${ one?.near ?? '' }`;
 			if ( key === shown ) return;
 			shown = key;
 			truck.hidden = ! ore;
-			truck.className = `truck${ ore > TRUCK - 8 ? ' full' : '' }`;
-			truck.textContent = `🚚 ${ ore } / ${ TRUCK } ore${ ore > TRUCK - 8 ? ': full, unload at the lander' : '' }`;
+			truck.className = `truck${ ore > most - 8 ? ' full' : '' }`;
+			truck.textContent = `🚚 ${ ore } / ${ most } ore${ ore > most - 8 ? ': full, unload at the lander' : '' }`;
 			build.hidden = ! by;
 			bar.hidden = ! ore && ! by;
 			button.hidden = ! one?.near;

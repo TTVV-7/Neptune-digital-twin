@@ -58,7 +58,7 @@ import { createQuality, multisample } from './quality.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
-import { BUILD_WHY, buyArea, onPassOpen, openPass } from './pass.js';
+import { BUILD_WHY, DAY_PRICE, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
@@ -87,19 +87,21 @@ import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createArenas } from './arenas.js';
+import { createBallRoll } from './ball-roll.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
 import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, unload as unloadColony } from './colony.js';
-import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, TRUCK, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
-import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
-import { CRATERS, baseItem } from './base-rules.js';
+import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
+import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
@@ -478,6 +480,16 @@ const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? n
 // (m) one has to be to be told of it (since 2026-12-17: told anywhere, about 1 in 20 opened it).
 const NUDGE_EVERY = 5;
 const NUDGE_NEAR = 2000;
+// The pass's word to a free player enjoying the Earth (passNudge): after this many seconds of driving
+// on the Earth this page (about 4 in 10 drivers get that far), or as they go back to the globe after
+// PASS_NUDGE_LEAVING s of it, once a day (PASS_NUDGE_KEY keeps the day, UTC as the free drives' is).
+// Before 2026-12-17 the pass was only shown once the free drop-ins were used up, which most new
+// visitors leave before. On the dev server only when a test asks for it, { after, leaving, metered }
+// (metered: count the test pad's drive as a metered free Earth drive, which it otherwise isn't).
+const PASS_NUDGE_TEST = import.meta.env.DEV ? window.worldDrivePassNudgeTest ?? null : null;
+const PASS_NUDGE_AFTER = import.meta.env.DEV ? PASS_NUDGE_TEST?.after ?? null : 180;
+const PASS_NUDGE_LEAVING = import.meta.env.DEV ? PASS_NUDGE_TEST?.leaving ?? null : 60;
+const PASS_NUDGE_KEY = 'world-drive.pass-nudge';
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
@@ -591,7 +603,7 @@ const _carAhead = new Vector3();
 // challengeLink: a "challenge a friend" link's ({ link: { challenge, vs }, answer }, boot.js), or a
 // promise of it (or of null: no link), opened once the globe is up and it's here (challenges.js);
 // adsense: /api/config's { client, slot } while Google's ads are on (ads.js), else null.
-export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null } ) {
+export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null, startTest = null } ) {
 
 	// (The globe's visit to begin with; the Earth's once the page has its Earth drive: setVisit.)
 	let visit = token ?? VISIT_TEST?.visit ?? null;
@@ -602,7 +614,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (setWorld turns to it then as to any other world).
 	let earthHidden = orreryFirst;
 	// Play stats for the owner's admin page (stats.js): only a real visit's, counts with nothing of who.
-	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null } );
+	// (With the start test's half this page is in, if any: orrery-first.js.)
+	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null, startTest } );
 	// When a problem was last counted (for how the visit ended: leftAs).
 	let problemAt = - Infinity;
 	for ( const name of [ 'add', 'once' ] ) {
@@ -789,6 +802,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		stats.earthOpened();
 		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
 		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
 		if ( phoneScreen ) {
@@ -1107,7 +1121,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let homeGarage = null;
 	let moonBase = null;
 	let arenas = null;
+	let ballRoll = null;
 	let basePin = null;
+	let colonyPin = null;
 	let marsColony = null;
 	let colonyHud = null;
 	let colonyPanel = null;
@@ -1219,6 +1235,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats,
 	} );
 	arenas.setWorld( offEarth() ? world : null );
+	// The giant ball on Ceres (ball-roll.js, ball-rules.js; docs/world-drive.md "The giant ball on
+	// Ceres"): one ball you push and roll anywhere over Ceres's real ground; its hits and long kicks are
+	// stunt tricks. All in the page: nothing to the Worker.
+	ballRoll = createBallRoll( {
+		bodyOf: id => bodies[ id ] ?? null,
+		driver, root: $( 'drive-ui' ),
+		toast: ( text, ms ) => screens.toast( text, ms ),
+		stats,
+		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+	} );
+	ballRoll.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
 	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
@@ -1237,7 +1264,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// Breaking through a rock costs some speed.
 			driver.speed *= 0.82;
 			coinPop( `+${ rock.ore } 🪨` );
-			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ TRUCK }), then drive into the green ring round your lander to unload.`, 6000 );
+			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
 			return true;
 
 		},
@@ -1248,6 +1275,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		onUnload: () => unloadHaul(),
+		terra: () => terraNow(),
 	} );
 	marsColony.setWorld( offEarth() ? world : null );
 	colonyHud = createColonyHud( {
@@ -1257,6 +1285,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		load: () => loadNow(),
 		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
 		plan: () => openColonyView(),
+		truck: () => truckNow(),
 	} );
 	colonyPanel = createColonyPanel( {
 		player: () => board.player,
@@ -1354,6 +1383,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	basePin.setWorld( world );
 	basePin.setMode( state.mode );
+	// The Mars colony's mark on the Mars globe: a click goes there and opens the overhead view.
+	colonyPin = createColonyPin( {
+		camera,
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		covered: () => globe.pin?.id === 'mars-colony',
+		onPick: () => {
+
+			stats.add( 'colony', 'globe_pin' );
+			goToColony( 'colony' );
+
+		},
+	} );
+	colonyPin.setWorld( world );
+	colonyPin.setMode( state.mode );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
 	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
@@ -1364,6 +1408,37 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		pop.textContent = text;
 		document.body.append( pop );
 		setTimeout( () => pop.remove(), 1800 );
+
+	}
+
+	// The base log (base-rules.js's LOG; base-panel.js): a goal's reward claimed, from the base panel
+	// or the coin shop. Counted for the play stats (base: log_claim).
+	async function claimBaseGoal( goal ) {
+
+		const result = await claimGoal( board.player, goal );
+		const one = logItem( goal );
+		if ( result.ok ) {
+
+			stats.add( 'base', 'log_claim' );
+			coinPop( `+${ result.got.coins } 🪙` );
+			const rank = rankOf( baseNow()?.log?.claimed.length ?? 0 );
+			screens.toast( `${ one.icon } ${ one.name }: 🪙 +${ result.got.coins }. Your rank: ${ rank.icon } ${ rank.name }`, 5000 );
+
+		} else screens.toast( result.reason === 'early' ? 'That goal isn\'t done yet.' : result.reason === 'claimed' ? 'You have that one already.' : coinWhy( result.reason ), 4000 );
+		return result;
+
+	}
+
+	// A base log goal just met (after a collection or a sale): said once a visit.
+	const goalsSaid = new Set();
+	function sayGoals() {
+
+		const base = baseNow();
+		if ( ! base?.log ) return;
+		const owned = ownedItems();
+		const fresh = LOG.filter( one => ! base.log.claimed.includes( one.id ) && ! goalsSaid.has( one.id ) && logDone( one, owned, base.log ) );
+		for ( const one of LOG ) if ( logDone( one, owned, base.log ) ) goalsSaid.add( one.id );
+		if ( fresh.length ) setTimeout( () => screens.toast( `🎖️ Base log goal done: ${ fresh[ 0 ].icon } ${ fresh[ 0 ].name }! Claim 🪙 ${ fresh[ 0 ].coins } in the coin shop's Moon base part.`, 7000 ), 4500 );
 
 	}
 
@@ -1396,6 +1471,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				if ( result.ok ) {
 
 					stats.add( 'base', 'sell' );
+					sayGoals();
 					moonBase?.pop( 'sell', `+${ result.got.coins } 🪙`, { coins: 16 } );
 					coinPop( `+${ result.got.coins } 🪙` );
 					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
@@ -1428,6 +1504,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} else if ( result.ok ) {
 
 			stats.add( 'base', 'harvest' );
+			sayGoals();
 			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
 			coinPop( `+${ result.got.coins } 🪙` );
 			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : item.hauls ? 'Ice the robo-hauler brought home' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
@@ -1536,6 +1613,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A pet adopted, renamed or dressed: the garage has it at once (home-garage.js).
 		onPets: () => homeGarage?.refresh(),
 		count: key => stats.add( 'coins', key ),
+		onClaim: goal => claimBaseGoal( goal ),
 		// The base reached a new level: said big, at the base and in the middle of the screen.
 		onLevelUp: level => {
 
@@ -1979,13 +2057,91 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// The pass's word to a free player enjoying the Earth (PASS_NUDGE_AFTER): a toast with a button to
+	// the pass's sheet, once a day, only to a page with a metered free Earth drive (not a supporter, not
+	// in a challenge's run), and only while buying is open. Shown (pass: nudge), its button pressed
+	// (nudge_open), and a Buy after that (nudge_buy) are counted for the play stats.
+	let passNudgeDriven = 0;
+	let passNudged = false;
+	let passFromNudge = false;
+	const nudgeDay = () => new Date().toISOString().slice( 0, 10 );
+	function passNudgeDue() {
+
+		if ( passNudged || isPro() || ! ( earthMetered || PASS_NUDGE_TEST?.metered ) ) return false;
+		if ( ! supporter?.me?.purchase?.enabled ) return false;
+		try {
+
+			if ( localStorage.getItem( PASS_NUDGE_KEY ) === nudgeDay() ) return passNudged = true, false;
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		return true;
+
+	}
+
+	function showPassNudge() {
+
+		passNudged = true;
+		try {
+
+			localStorage.setItem( PASS_NUDGE_KEY, nudgeDay() );
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		const day = supporter.me?.purchase?.day;
+		// (A pass's Earth drives a day: PER_VISITOR_DAILY_SUPPORTER, 30, a day pass's too.)
+		const offer = day ? `30 a day for ${ day.price || DAY_PRICE }` : '30 a day with the Supporter Pass';
+		stats.add( 'pass', 'nudge' );
+		screens.toast( `Want more Earth drives? ${ offer }.`, 12000, { label: 'Get more', onClick: () => {
+
+			stats.add( 'pass', 'nudge_open' );
+			passFromNudge = true;
+			openPass();
+
+		} } );
+
+	}
+
+	// Each frame: the Earth's driving this page, counted while a free player drives it.
+	function passNudge( dt ) {
+
+		if ( PASS_NUDGE_AFTER === null || passNudged || state.mode !== 'driving' || world !== EARTH ) return;
+		if ( document.body.classList.contains( 'ch-running' ) ) return;
+		passNudgeDriven += dt;
+		if ( passNudgeDriven < PASS_NUDGE_AFTER || ! $( 'toast' ).hidden ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
+	// Going back to the globe from the Earth after a good while of it, before the word's been said.
+	function passNudgeLeaving() {
+
+		if ( PASS_NUDGE_LEAVING === null || passNudged || world !== EARTH || passNudgeDriven < PASS_NUDGE_LEAVING ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
 	// Buying the Supporter Pass in its sheet, and signing in for it there and in the pause menu
 	// (supporter.js). Without sign-in set up the sheet just says "Coming soon". Its sheet opened, and
 	// Buy followed to Stripe, are counted for the play stats.
 	// Signed in, the account's player is this browser's too (one player on every device): taken in
 	// place of the one made here, which the Worker has folded into it.
 	const supporter = setUpSupporter( {
-		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' ),
+		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => {
+
+			stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' );
+			// Bought after the pass's word to a free player (passNudge) opened the sheet.
+			if ( passFromNudge && kind !== 'ask' && kind !== 'guest' ) stats.add( 'pass', 'nudge_buy' );
+
+		},
 		adopt: ( player, { merged = false, from = null } = {} ) => {
 
 			board.adopt( player );
@@ -2223,6 +2379,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 							coinShop.open();
 
 						},
+						claim: goal => claimBaseGoal( goal ).then( () => root.isConnected && draw() ),
 					} );
 					draw();
 					refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
@@ -2554,6 +2711,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( mode !== 'paused' && colonyView?.isOpen ) colonyView.close();
 		finds?.setMode( mode );
 		basePin?.setMode( mode );
+		colonyPin?.setMode( mode );
 		lens?.setMode( mode );
 		// A level-up waiting shows as the drive starts, and one showing goes as it pauses or ends.
 		if ( mode === 'driving' ) profile.driving();
@@ -3198,7 +3356,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonBase?.setWorld( offEarth() ? world : null );
 		marsColony?.setWorld( offEarth() ? world : null );
 		arenas?.setWorld( offEarth() ? world : null );
+		ballRoll?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
+		colonyPin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -3347,6 +3507,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
 		if ( ! place.arena ) arenas?.dropping();
+		ballRoll?.dropping();
 		if ( offEarth() ) return dropInBody( place, began );
 		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
@@ -4353,6 +4514,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		if ( state.mode === 'globe' && ! fromHere ) return;
 		const was = carSpot();
+		const leavingEarth = state.mode === 'driving' || state.mode === 'paused';
 		// A drop-in left before it was driving (noGround has ended its own, so isn't one).
 		if ( state.mode === 'dropping' && state.drop ) stats.add( 'problem', 'drop_abandoned' );
 		// What was driven goes to the Worker (or, before a nickname, is kept here).
@@ -4381,6 +4543,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// driven a long way from where it dropped in.)
 		const { lat, lon } = ( recentring() && origin ) || state.place || globe.pose();
 		globe.flyTo( globe.orbit( lat, lon ) );
+		if ( leavingEarth ) passNudgeLeaving();
 
 	}
 
@@ -4809,6 +4972,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		challenges?.frame( dt );
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
+		passNudge( dt );
 		watchStill( dt );
 		const run = challenges?.run;
 		// (A planet course's run too: arenas.js.)
@@ -4878,8 +5042,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
+		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
+		colonyPin?.update();
 		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
 		colonyHud?.update();
 		// Just down at the colony by its drop-in: up into the overhead view (once settled).
@@ -5324,6 +5490,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		marsColony, colonyPanel, colonyView, openColonyView: () => openColonyView(), colonyNow: () => colonyNow(), goToColony: where => goToColony( where ),
 		// The planet courses (arenas.js).
 		arenas,
+		// The giant ball on Ceres (ball-roll.js).
+		ballRoll,
 		get coins() {
 
 			return coinsNow();

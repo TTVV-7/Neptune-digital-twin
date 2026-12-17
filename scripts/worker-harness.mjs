@@ -288,7 +288,8 @@ export const GOOGLE_STUB = `window.google = { accounts: { id: {
 // few seconds (one just stopped is given those to go): a server left running by a run that was
 // killed (its own process group outlives it) would otherwise be tested in this one's place,
 // serving whatever tree it was started in.
-export async function startVite( port, env = {}, config = null ) {
+// args: more for Vite's command line (e.g. [ '--mode', 'worlddrive' ] for World Drive Build).
+export async function startVite( port, env = {}, config = null, args = [] ) {
 
 	const bin = join( dirname( createRequire( import.meta.url ).resolve( 'vite/package.json' ) ), 'bin', 'vite.js' );
 	const base = `http://127.0.0.1:${ port }`;
@@ -300,7 +301,7 @@ export async function startVite( port, env = {}, config = null ) {
 	}
 	// Never a Maps key in tests: blank every name the Vite config would read one from.
 	const noKey = Object.fromEntries( [ 'GOOGLE_API', 'google_api', 'GOOGLE_MAPS_API_KEY', 'VITE_GOOGLE_MAPS_API_KEY', 'GOOGLE_MAPS_KEY', 'GOOGLE_MAPS_API' ].map( name => [ name, '' ] ) );
-	const child = spawn( process.execPath, [ bin, ...( config ? [ '--config', config ] : [] ), '--port', String( port ), '--strictPort', '--host', '127.0.0.1' ], {
+	const child = spawn( process.execPath, [ bin, ...( config ? [ '--config', config ] : [] ), ...args, '--port', String( port ), '--strictPort', '--host', '127.0.0.1' ], {
 		cwd: ROOT,
 		env: { ...process.env, TWIN_API: '', ...noKey, ...env },
 		detached: process.platform !== 'win32',
