@@ -1,164 +1,133 @@
-// The Ball Bowl's rules (src/drive-app/ball-rules.js): its shape, the ball's physics against the
-// bowl, the goals and the car, and the points. `npm run test:drive-ball`.
+// The giant ball on Ceres's rules (src/drive-app/ball-rules.js): the ball's physics on flat and
+// sloping ground, the car's hits, the points and kicks. `npm run test:drive-ball`.
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL, BOWL, GOAL, MATCH, POINTS, TRICKS, edgeRing, goalOf, goalTricks, heightAt, hitByCar, hitTricks, latLonOf, localOf, newBall, newMatch, onBowl, outside, reachOf, stepBall } from '../src/drive-app/ball-rules.js';
+import { BALL, BALL_WORLD, KEEP, POINTS, TRICKS, ballAhead, hitByCar, hitTricks, kickStep, latLonOf, localOf, newTally, normalAt, stepBall } from '../src/drive-app/ball-rules.js';
 import { TRICK } from '../worker/drive/scores.js';
 import { CERES_SPOTS } from '../src/drive-app/ceres-places.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 
-const run = ( ball, seconds, dt = 1 / 60 ) => {
+const G = 9.81 * WORLDS.ceres.gravity;
+const flat = () => 0;
+// A slope going down to the east, 1 in 5.
+const slope = x => - x / 5;
+// A bowl-shaped crater 200 m across, 20 m deep.
+const crater = ( x, y ) => {
 
-	for ( let t = 0; t < seconds; t += dt ) stepBall( ball, dt );
+	const r = Math.hypot( x, y );
+	return r < 100 ? - 20 * ( 1 - ( r / 100 ) ** 2 ) : 0;
+
+};
+
+const run = ( ball, seconds, ground, dt = 1 / 60 ) => {
+
+	for ( let t = 0; t < seconds; t += dt ) stepBall( ball, dt, ground, G );
 	return ball;
 
 };
 
-describe( 'the bowl', () => {
-
-	test( 'the floor is flat, the bank climbs to its rim under the Driver\'s 60° wall', () => {
-
-		assert.equal( outside( 0, 0 ) < 0, true );
-		assert.equal( Math.round( outside( BOWL.half.x, 0 ) * 1000 ), 0 );
-		assert.equal( Math.round( outside( 0, - BOWL.half.y ) * 1000 ), 0 );
-		assert.equal( heightAt( - 3 ), 0 );
-		assert.equal( heightAt( BOWL.bank.width ), BOWL.bank.height );
-		const steepest = Math.atan( 2 * BOWL.bank.height / BOWL.bank.width ) * 180 / Math.PI;
-		assert.ok( steepest < 60, `bank's top ${ steepest.toFixed( 1 ) }°` );
-		// The berm comes down outside.
-		assert.equal( heightAt( reachOf() ), - 6 );
-
-	} );
-
-	test( 'the edge ring goes all the way round, each point on the floor\'s edge', () => {
-
-		const ring = edgeRing();
-		assert.ok( ring.length > 40 );
-		for ( const p of ring ) {
-
-			assert.ok( Math.abs( outside( p.x, p.y ) ) < 1e-6, `${ p.x }, ${ p.y }` );
-			assert.ok( Math.abs( outside( p.x + p.nx * 5, p.y + p.ny * 5 ) - 5 ) < 1e-6 );
-
-		}
-
-	} );
-
-	test( 'its spot is outside the berm, facing the bowl, on Ceres', () => {
-
-		const spot = CERES_SPOTS.find( s => s.id === 'ceres-ball-bowl' );
-		assert.ok( spot );
-		const { x, y } = localOf( WORLDS.ceres.radius, spot.lat, spot.lon );
-		assert.ok( outside( x, y ) > reachOf(), 'not on the bowl' );
-		assert.ok( outside( x, y ) < reachOf() + 40, 'close to it' );
-		assert.equal( spot.heading, 0 );
-		assert.ok( Math.abs( x ) < 5 && y < 0, 'on its long side, south' );
-		const [ lat, lon ] = latLonOf( WORLDS.ceres.radius, x, y );
-		assert.ok( Math.abs( lat - spot.lat ) < 1e-9 && Math.abs( lon - spot.lon ) < 1e-9 );
-		assert.equal( onBowl( 0, 0 ), true );
-		assert.equal( onBowl( x, y ), false );
-
-	} );
-
-} );
+const resting = ( x = 0, y = 0, ground = flat ) => ( { x, y, z: ground( x, y ) + BALL.radius, vx: 0, vy: 0, vz: 0, grounded: true } );
 
 describe( 'the ball', () => {
 
-	test( 'dropped, it bounces lower each time and comes to rest on the floor', () => {
+	test( 'it lives on Ceres, and has no spot of its own (it is put ahead of the car anywhere)', () => {
 
-		const ball = newBall( 10 );
-		let peaks = 0;
-		let lastVz = 0;
-		let prevPeak = Infinity;
-		for ( let t = 0; t < 30; t += 1 / 60 ) {
+		assert.equal( BALL_WORLD, 'ceres' );
+		assert.ok( WORLDS[ BALL_WORLD ].radius > 0 );
+		assert.ok( ! CERES_SPOTS.some( spot => /ball/.test( spot.id ) ) );
 
-			stepBall( ball, 1 / 60 );
-			if ( lastVz > 0 && ball.vz <= 0 ) {
+	} );
 
-				peaks ++;
-				assert.ok( ball.z < prevPeak, 'lower each bounce' );
-				prevPeak = ball.z;
+	test( 'put ahead of the car, a little over the ground, at rest', () => {
+
+		const north = ballAhead( 0, 0, 0, flat );
+		assert.equal( Math.round( north.y ), KEEP.ahead );
+		assert.equal( Math.round( north.x ), 0 );
+		assert.ok( north.z > BALL.radius && north.z < BALL.radius + 2 );
+		const east = ballAhead( 10, 10, 90, slope );
+		assert.equal( Math.round( east.x ), 10 + KEEP.ahead );
+		assert.ok( east.z > slope( east.x ) + BALL.radius );
+
+	} );
+
+	test( 'dropped, it settles on flat ground and stays still', () => {
+
+		const ball = run( ballAhead( 0, 0, 0, flat ), 20, flat );
+		assert.ok( Math.abs( ball.z - BALL.radius ) < 0.05, `rests on the ground (${ ball.z })` );
+		assert.ok( Math.hypot( ball.vx, ball.vy, ball.vz ) < 0.05 );
+		assert.ok( Math.abs( ball.x ) < 0.01 && Math.abs( ball.y - KEEP.ahead ) < 0.01, 'no creeping' );
+
+	} );
+
+	test( 'it rolls downhill on a slope, and never sinks into it', () => {
+
+		const ball = resting( 0, 0, slope );
+		for ( let i = 0; i < 600; i ++ ) {
+
+			stepBall( ball, 1 / 60, slope, G );
+			assert.ok( ball.z - slope( ball.x, ball.y ) > BALL.radius * 0.9, 'over the ground' );
+
+		}
+		assert.ok( ball.x > 5, `went east, downhill (${ ball.x.toFixed( 1 ) } m)` );
+		assert.ok( ball.vx > 0 );
+
+	} );
+
+	test( 'into a crater, it rolls back and forth and comes to rest near the bottom', () => {
+
+		const ball = resting( 60, 0, crater );
+		run( ball, 400, crater );
+		assert.ok( Math.hypot( ball.x, ball.y ) < 20, `near the bottom (${ Math.hypot( ball.x, ball.y ).toFixed( 1 ) } m)` );
+		assert.ok( Math.hypot( ball.vx, ball.vy ) < 1 );
+
+	} );
+
+	test( 'it bounces, less each time, then rolls', () => {
+
+		const ball = { x: 0, y: 0, z: 20, vx: 0, vy: 0, vz: 0, grounded: false };
+		const peaks = [];
+		let rising = false;
+		let top = 0;
+		for ( let i = 0; i < 60 * 60; i ++ ) {
+
+			stepBall( ball, 1 / 60, flat, G );
+			if ( ball.vz > 0 ) {
+
+				rising = true;
+				top = Math.max( top, ball.z );
+
+			} else if ( rising ) {
+
+				peaks.push( top );
+				rising = false;
+				top = 0;
 
 			}
-			lastVz = ball.vz;
 
 		}
-		assert.ok( peaks >= 2 );
-		assert.ok( Math.abs( ball.z - BALL.radius ) < 0.05, `rests at ${ ball.z }` );
+		assert.ok( peaks.length >= 2, 'bounced' );
+		for ( let i = 1; i < peaks.length; i ++ ) assert.ok( peaks[ i ] <= peaks[ i - 1 ] + 1e-6 );
+		assert.ok( peaks[ 0 ] < 20 );
+		assert.ok( Math.abs( ball.z - BALL.radius ) < 0.05, 'down at the end' );
 
 	} );
 
-	test( 'rolled at the bank, it climbs and comes back, never out of the bowl', () => {
+	test( 'the ground\'s normal points up, and tips away from a slope', () => {
 
-		const ball = { ...newBall(), x: 0, y: 0, vx: 0, vy: 25 };
-		let most = - Infinity;
-		for ( let t = 0; t < 20; t += 1 / 60 ) {
-
-			stepBall( ball, 1 / 60 );
-			most = Math.max( most, outside( ball.x, ball.y ) );
-			assert.ok( outside( ball.x, ball.y ) < BOWL.bank.width, 'stays in' );
-
-		}
-		assert.ok( most > 3, 'went up the bank' );
-		assert.ok( ball.y < BOWL.half.y, 'came back down' );
+		assert.deepEqual( normalAt( flat, 0, 0 ).map( v => Math.round( v * 1000 ) / 1000 + 0 ), [ 0, 0, 1 ] );
+		const n = normalAt( slope, 0, 0 );
+		assert.ok( n[ 0 ] > 0 && n[ 2 ] > 0.9 );
 
 	} );
 
-	test( 'a hard hit sends it flying out of the bowl\'s top and the fence keeps it in', () => {
+	test( 'frames: (x, y) to (lat, lon) and back', () => {
 
-		const ball = { ...newBall(), vx: 0, vy: 45, vz: 25 };
-		for ( let t = 0; t < 30; t += 1 / 60 ) {
-
-			stepBall( ball, 1 / 60 );
-			assert.ok( outside( ball.x, ball.y ) < BOWL.bank.width );
-
-		}
-
-	} );
-
-	test( 'rolled straight into a goal, it\'s a goal; into the side of one, it isn\'t', () => {
-
-		const ball = { ...newBall(), vx: 20 };
-		let scored = 0;
-		for ( let t = 0; t < 6 && ! scored; t += 1 / 60 ) {
-
-			stepBall( ball, 1 / 60 );
-			scored = goalOf( ball );
-
-		}
-		assert.equal( scored, 1 );
-
-		const west = { ...newBall(), x: 0, vx: - 20 };
-		let other = 0;
-		for ( let t = 0; t < 6 && ! other; t += 1 / 60 ) {
-
-			stepBall( west, 1 / 60 );
-			other = goalOf( west );
-
-		}
-		assert.equal( other, - 1 );
-
-		// From the side, behind the goal line, it bounces off the net.
-		const side = { ...newBall(), x: GOAL.line + GOAL.depth / 2, y: - GOAL.width / 2 - 8, vy: 15 };
-		for ( let t = 0; t < 2; t += 1 / 60 ) {
-
-			stepBall( side, 1 / 60 );
-			assert.equal( goalOf( side ), 0 );
-
-		}
-		assert.ok( side.vy < 0, 'bounced back' );
-
-	} );
-
-	test( 'over the bar is no goal', () => {
-
-		const ball = { ...newBall(), x: GOAL.line - 5, z: GOAL.height + BALL.radius + 1, vx: 10, vz: 0 };
-		for ( let t = 0; t < 0.5; t += 1 / 60 ) {
-
-			stepBall( ball, 1 / 60 );
-			assert.equal( goalOf( ball ), 0 );
-
-		}
+		const origin = { lat: 20, lon: - 120 };
+		const r = WORLDS.ceres.radius;
+		const [ lat, lon ] = latLonOf( origin, r, 1234, - 567 );
+		const back = localOf( origin, r, lat, lon );
+		assert.ok( Math.abs( back.x - 1234 ) < 1e-6 && Math.abs( back.y + 567 ) < 1e-6 );
 
 	} );
 
@@ -166,61 +135,102 @@ describe( 'the ball', () => {
 
 describe( 'the car', () => {
 
-	test( 'driven into the ball at 15 m/s, it sends it off faster than the car, a little up', () => {
+	// A car 4.4 m long; the ball just touching its front bumper, or its side.
+	const FRONT = 4;
+	const SIDE = 3;
+	const car = ( over = {} ) => ( { x: 0, y: 0, z: 0, heading: 0, half: 2.2, vx: 0, vy: 15, vz: 0, ...over } );
 
-		const ball = { ...newBall(), x: 3.6, y: 0 };
-		const car = { x: 0, y: 0, z: 0, heading: 90, half: 2, vx: 15, vy: 0, vz: 0 };
-		const hit = hitByCar( ball, car );
+	test( 'driving into it sends it off ahead, faster than the car', () => {
+
+		const ball = resting( 0, FRONT );
+		const hit = hitByCar( ball, car() );
 		assert.ok( hit && hit.speed > 10 );
-		assert.ok( ball.vx > 15, `ball ${ ball.vx }` );
-		assert.ok( ball.vz > 0 );
+		assert.ok( ball.vy > 15, `ball goes ${ ball.vy.toFixed( 1 ) } m/s` );
+		assert.ok( ball.vz > 0, 'and a little up' );
 		assert.ok( hit.carSlow > 0 && hit.carSlow < 15 );
 
 	} );
 
-	test( 'a car far off doesn\'t touch it; one backing away doesn\'t pull it', () => {
+	test( 'a ball out of reach is not touched, one moving away is not hit', () => {
 
-		const ball = newBall();
-		assert.equal( hitByCar( ball, { x: 20, y: 0, z: 0, heading: 0, half: 2, vx: 0, vy: 0, vz: 0 } ), null );
-		const touching = { ...newBall(), x: 3.6 };
-		const hit = hitByCar( touching, { x: 0, y: 0, z: 0, heading: 90, half: 2, vx: - 5, vy: 0, vz: 0 } );
-		assert.equal( hit.speed, 0 );
-		assert.equal( touching.vx, 0 );
+		assert.equal( hitByCar( resting( 0, 30 ), car() ), null );
+		const away = { ...resting( 0, FRONT ), vy: 30 };
+		assert.deepEqual( hitByCar( away, car() ), { speed: 0, carSlow: 0 } );
+
+	} );
+
+	test( 'a hit from the side pushes it sideways', () => {
+
+		const ball = resting( SIDE, 0 );
+		hitByCar( ball, car( { vy: 0, vx: 12 } ) );
+		assert.ok( ball.vx > 12 && Math.abs( ball.vy ) < 1 );
+
+	} );
+
+	test( 'a hit kicks it far across Ceres\'s low gravity', () => {
+
+		const ball = resting( 0, FRONT );
+		hitByCar( ball, car( { vy: 20 } ) );
+		const tally = newTally();
+		kickStep( tally, ball, true );
+		let length = null;
+		for ( let i = 0; i < 60 * 300 && length == null; i ++ ) {
+
+			stepBall( ball, 1 / 60, flat, G );
+			length = kickStep( tally, ball, false );
+
+		}
+		assert.ok( length > 100, `kicked ${ Math.round( length ) } m` );
+		assert.equal( tally.longest, length );
 
 	} );
 
 } );
 
-describe( 'the points', () => {
+describe( 'points', () => {
 
-	test( 'hits pay at most every gap, air touches more, goals most, aerial goals after an air touch', () => {
+	test( 'a soft touch is worth nothing; a hit, a big kick and an air touch are tricks', () => {
 
-		const match = newMatch();
-		const ball = newBall();
-		assert.deepEqual( hitTricks( match, ball, { speed: 2 }, false ), [] );
-		assert.deepEqual( hitTricks( match, ball, { speed: 8 }, false ), [ { name: TRICKS.hit, points: POINTS.hit } ] );
-		assert.deepEqual( hitTricks( match, ball, { speed: 8 }, false ), [], 'too soon' );
-		match.time += 1;
-		const high = { ...ball, z: BALL.radius + 3 };
-		assert.deepEqual( hitTricks( match, high, { speed: 8 }, true ), [ { name: TRICKS.air, points: POINTS.air } ] );
-		match.time += 1;
-		assert.deepEqual( goalTricks( match ), [ { name: TRICKS.aerialGoal, points: POINTS.aerialGoal } ] );
-		match.time += 10;
-		assert.deepEqual( goalTricks( match ), [ { name: TRICKS.goal, points: POINTS.goal } ] );
-		assert.equal( match.goals, 2 );
-		assert.equal( match.touches, 3 );
+		const tally = newTally();
+		assert.deepEqual( hitTricks( tally, { speed: 2 }, false, 0 ), [] );
+		assert.deepEqual( hitTricks( tally, { speed: 8 }, false, 0 ), [ { name: TRICKS.hit, points: POINTS.hit } ] );
+		tally.time += 1;
+		assert.deepEqual( hitTricks( tally, { speed: 25 }, false, 0 ), [ { name: TRICKS.big, points: POINTS.big } ] );
+		tally.time += 1;
+		assert.deepEqual( hitTricks( tally, { speed: 8 }, true, 3 ), [ { name: TRICKS.air, points: POINTS.air } ] );
 
 	} );
 
-	test( 'every trick name gets past the Worker\'s check', () => {
+	test( 'hits too close together are counted but paid once', () => {
+
+		const tally = newTally();
+		assert.equal( hitTricks( tally, { speed: 8 }, false, 0 ).length, 1 );
+		tally.time += POINTS.gap / 2;
+		assert.equal( hitTricks( tally, { speed: 8 }, false, 0 ).length, 0 );
+		assert.equal( tally.touches, 2 );
+
+	} );
+
+	test( 'a kick ends where the ball rests or is hit again; the longest is kept', () => {
+
+		const tally = newTally( 50 );
+		const ball = resting();
+		assert.equal( kickStep( tally, ball, true ), null );
+		Object.assign( ball, { x: 30, vx: 0 } );
+		assert.equal( kickStep( tally, ball, false ), 30 );
+		assert.equal( tally.longest, 50 );
+		kickStep( tally, ball, true );
+		Object.assign( ball, { x: 130, vx: 5 } );
+		assert.equal( kickStep( tally, ball, false ), null, 'still rolling' );
+		assert.equal( kickStep( tally, ball, true ), 100, 'hit again' );
+		assert.equal( tally.longest, 100 );
+
+	} );
+
+	test( 'the Worker lets every trick name through', () => {
 
 		for ( const name of Object.values( TRICKS ) ) assert.match( name, TRICK );
-
-	} );
-
-	test( 'a match is two minutes', () => {
-
-		assert.equal( MATCH.seconds, 120 );
+		assert.doesNotMatch( 'Goal!', TRICK );
 
 	} );
 

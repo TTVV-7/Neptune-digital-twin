@@ -11,9 +11,6 @@ const ceres = ( id, name, region, lat, lon, extra = {} ) => ( { id: `ceres-${ id
 
 // The panel's spots.
 export const CERES_SPOTS = [
-	// The Ball Bowl (ball-bowl.js, ball-rules.js's BOWL): 110 m south of its middle (its long side, not
-	// behind a goal), facing it, outside its berm.
-	ceres( 'ball-bowl', 'Ball Bowl', 'A giant ball and two goals: drive it in!', 19.74659, - 120.343, { heading: 0, also: [ 'Ball', 'Car ball', 'Goals', 'Football', 'Soccer' ] } ),
 	ceres( 'occator', 'Occator', 'The bright salt spots, 92 km across', 19.819, - 120.665, { also: [ 'Bright spots' ] } ),
 	ceres( 'cerealia-facula', 'Cerealia Facula', 'The brightest spot on Ceres', 19.7, - 120.4, { also: [ 'Brightest spot' ] } ),
 	ceres( 'ahuna-mons', 'Ahuna Mons', 'A lone ice volcano, 4 km high', - 10.478, - 43.8, { also: [ 'Ice volcano', 'Cryovolcano' ] } ),

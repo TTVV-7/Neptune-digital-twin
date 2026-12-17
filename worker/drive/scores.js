@@ -68,9 +68,9 @@ export const VEHICLES = new Set( [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDE
 // plane's (src/plane-tricks.js): its rolls are barrel rolls, and its loops "Loop!" or "Outside
 // loop!", two at most in a pass (×2), which is all the page scores. (Its other limits, three rolls
 // a pass, repeats worth less and height worth less, are the page's: a plane's barrel roll can't be
-// told from a car's here, the same trust as every car trick.) And the Ball Bowl's (src/drive-app/
-// ball-rules.js's TRICKS): a hit, an air touch, a goal, an aerial goal.
-export const TRICK = /^(?:(\d{3,5}) Spin!|(?:Back|Front)flip(?:!| ×\d{1,3})|Barrel roll(?:!| ×\d{1,3})|(?:Outside loop|Loop)(?:!| ×2)|Dash(?:!| ×2)|Wall bounce(?: ×\d{1,3})?|Big air \d{1,3}\.\d s|Ball hit|Air touch|(?:Aerial goal|Goal)!)$/;
+// told from a car's here, the same trust as every car trick.) And the giant ball's on Ceres (src/
+// drive-app/ball-rules.js's TRICKS): a hit, an air touch, a big kick.
+export const TRICK = /^(?:(\d{3,5}) Spin!|(?:Back|Front)flip(?:!| ×\d{1,3})|Barrel roll(?:!| ×\d{1,3})|(?:Outside loop|Loop)(?:!| ×2)|Dash(?:!| ×2)|Wall bounce(?: ×\d{1,3})?|Big air \d{1,3}\.\d s|Ball hit|Air touch|Big kick)$/;
 const MAX_TRICKS = 120;
 // Kept: the log, and the day and week boards, for this long (ms). (The admin page's scores a day
 // come from the log, so go back this far: stats.js.)

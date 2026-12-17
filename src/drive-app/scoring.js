@@ -16,7 +16,7 @@ export function setUpScoring( dialog, openers, { onOpen = null } = {} ) {
 		[ 'Barrel roll', `${ n( points.roll ) } for each full roll, give or take ${ flipTol }°`, '<kbd>Q</kbd> <kbd>E</kbd> in the air' ],
 		[ 'Wall bounce', `${ n( points.bounce ) } for each hit at ${ Math.round( bounceMin * 3.6 ) } km/h or more`, 'Hit a wall and bounce off' ],
 		[ 'Big air', `${ n( points.air ) } a second, from ${ bigAir } s off the ground (a jump's own time up doesn't count)`, 'Ramps, drops, launches' ],
-		[ 'Ball Bowl', `${ n( BALL_POINTS.hit ) } a ball hit, ${ n( BALL_POINTS.air ) } an air touch, ${ n( BALL_POINTS.goal ) } a goal, ${ n( BALL_POINTS.aerialGoal ) } an aerial goal`, 'On Ceres: knock the giant ball into a goal' ],
+		[ 'Giant ball', `${ n( BALL_POINTS.hit ) } a ball hit, ${ n( BALL_POINTS.air ) } an air touch, ${ n( BALL_POINTS.big ) } a big kick`, 'On Ceres: push the giant ball and roll it anywhere' ],
 	];
 	dialog.querySelector( '.scoring-table tbody' ).innerHTML = rows.map( ( [ name, worth, how ] ) => `<tr><th scope="row">${ name }</th><td>${ worth }</td><td class="how">${ how }</td></tr>` ).join( '' );
 	dialog.querySelector( '.scoring-rules' ).innerHTML = [
