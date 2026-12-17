@@ -354,6 +354,42 @@ describe( 'World Drive: on foot', () => {
 
 	} );
 
+	// The Garage's You tab: a height (free), shown on the turntable and walked out at.
+	test( 'Garage, You: pick a height, then walk out that tall', async () => {
+
+		const page = await drive();
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => window.drive.mode === 'paused' );
+		await page.locator( '#pause .garage-open' ).click();
+		await page.locator( '#garage .you-tab' ).click();
+		await page.waitForFunction( () => document.getElementById( 'garage' ).dataset.mode === 'you' );
+		await page.locator( '#garage section[data-part="character-height"] .choice[data-id="2.00"]' ).click();
+		assert.equal( await page.evaluate( () => JSON.parse( localStorage.getItem( 'world-drive.character' ) ).height ), '2.00' );
+		await page.waitForTimeout( 1500 );
+		assert.ok( Math.abs( await page.evaluate( () => window.drive.garage.preview.model.scale.y ) - 2 / 1.75 ) < 1e-3 );
+		await shot( page, '12-garage-height' );
+		await page.locator( '#garage .done' ).click();
+		await page.locator( '#pause .resume' ).click();
+		await page.waitForFunction( () => window.drive.mode === 'driving' );
+		await page.keyboard.press( 'KeyG' );
+		await page.waitForFunction( () => window.drive.mode === 'walking' );
+		await page.waitForTimeout( 1000 );
+		// The top of the figure (its helmet) about 2 m over its feet.
+		const top = await page.evaluate( () => {
+
+			const f = window.drive.onFoot;
+			f.figure.updateMatrixWorld( true );
+			let y = - Infinity;
+			f.figure.traverse( o => { if ( o.isMesh && o.name.includes( 'helmet' ) && o.visible ) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox.clone().applyMatrix4( o.matrixWorld ); y = Math.max( y, b.max.y ); } } );
+			return y - f.position.y;
+
+		} );
+		assert.ok( top > 1.9 && top < 2.15, String( top ) );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	// Google's tiles sharpen as they load, and the sharper ground can be well above the coarse: the
 	// walker under it (here, put 1.5 m under the pad) is back on it rather than falling for ever.
 	test( 'under the ground (a tile sharpened higher): back up on it', async () => {
