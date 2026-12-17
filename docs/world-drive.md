@@ -20,7 +20,9 @@ address, and the construction app is unchanged by it.
 
 1. **Pick a world.** A plain load opens on the Earth's globe (since 2026-11-22; from 2026-11-20 it
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
-   `orrery-first.js` would bring back). The globe spends nothing: one of the day's free Earth drives
+   `orrery-first.js` would bring back). From 2026-12-17 a start test (`START_TEST`) opens half of
+   browsers' plain loads on the orrery instead, each browser keeping its half, and counts what each
+   half does (`start_test_*` play stats, the admin page's Start test card). The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
    to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
