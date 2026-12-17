@@ -125,6 +125,8 @@ async function layOut( p = page ) {
 
 	}, ITEMS );
 	await settle( p );
+	// Laid out by the test, not by hand: no step of its own (sidebar.js records what's new by hand).
+	await p.evaluate( () => window.twin.sidebar.history.clear() );
 
 }
 
