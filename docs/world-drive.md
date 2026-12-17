@@ -7437,6 +7437,10 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   the grid. `/export { n }`, `/terraform`; every colony answer carries `terra`.
 - **New buildings in Blender**: lab (with a turning dish), silo, methane plant, auto-hauler and its
   pad, spaceport and rocket, terraformer (its plume stays the code's).
+- **On the Mars globe** (Tom, 2026-12-17: "can the tycoon game show on the mars world view"): an
+  orange 🏗️ button over the colony with its level (`colony-pin.js`, beside the Moon base's
+  `base-pin.js`), or "Mars Tycoon: start a colony" before there is one. A click drops in at the
+  colony and opens the overhead view. Stats `colony` `globe_pin`.
 - **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
   buildings in a strip above it, and a building's box sits above the bar.
 

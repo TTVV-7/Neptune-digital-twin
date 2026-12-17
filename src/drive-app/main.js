@@ -90,6 +90,7 @@ import { createArenas } from './arenas.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
 import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
@@ -1108,6 +1109,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let moonBase = null;
 	let arenas = null;
 	let basePin = null;
+	let colonyPin = null;
 	let marsColony = null;
 	let colonyHud = null;
 	let colonyPanel = null;
@@ -1356,6 +1358,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	basePin.setWorld( world );
 	basePin.setMode( state.mode );
+	// The Mars colony's mark on the Mars globe: a click goes there and opens the overhead view.
+	colonyPin = createColonyPin( {
+		camera,
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		covered: () => globe.pin?.id === 'mars-colony',
+		onPick: () => {
+
+			stats.add( 'colony', 'globe_pin' );
+			goToColony( 'colony' );
+
+		},
+	} );
+	colonyPin.setWorld( world );
+	colonyPin.setMode( state.mode );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
 	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
@@ -2556,6 +2573,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( mode !== 'paused' && colonyView?.isOpen ) colonyView.close();
 		finds?.setMode( mode );
 		basePin?.setMode( mode );
+		colonyPin?.setMode( mode );
 		lens?.setMode( mode );
 		// A level-up waiting shows as the drive starts, and one showing goes as it pauses or ends.
 		if ( mode === 'driving' ) profile.driving();
@@ -3201,6 +3219,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		marsColony?.setWorld( offEarth() ? world : null );
 		arenas?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
+		colonyPin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -4882,6 +4901,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
+		colonyPin?.update();
 		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
 		colonyHud?.update();
 		// Just down at the colony by its drop-in: up into the overhead view (once settled).
