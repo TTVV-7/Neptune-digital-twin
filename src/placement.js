@@ -6,6 +6,7 @@ import { ERRORS, edgeLength, insertPoint, interiorAngle, movePoint, ownToSite, r
 import { savePlacement } from './placements.js';
 import { removeShared, saveShared } from './shared-items.js';
 import { BUILD_APP } from './product.js';
+import { dressFolder } from './panel-dress.js';
 
 // Common model units, as the scale that converts them to metres.
 const UNITS = { metres: 1, centimetres: 0.01, millimetres: 0.001, feet: 0.3048, inches: 0.0254 };
@@ -32,6 +33,7 @@ export function createPlacementPanel( models ) {
 
 	};
 	gui.hide();
+	if ( BUILD_APP ) gui.domElement.classList.add( 'build-panel' );
 
 	const empty = gui.add( { hint: 'Drop a .glb file on the page' }, 'hint' ).name( 'No models yet' ).disable();
 	const folders = new Map();
@@ -59,6 +61,24 @@ export function createPlacementPanel( models ) {
 		empty.hide();
 		const { state } = entry;
 		const folder = gui.addFolder( state.name ).close();
+		// In World Drive Build the panel is the selected item's alone (focus): the others' folders
+		// are hidden, and its title is a header with what kind of thing it is above its name.
+		if ( BUILD_APP ) {
+
+			folder.hide();
+			folder.domElement.classList.add( 'item-folder' );
+			folder.$title.dataset.kind = getKind( entry.kind )?.label ?? 'Model';
+			const close = document.createElement( 'button' );
+			close.type = 'button';
+			close.className = 'panel-close';
+			close.title = 'Close (P)';
+			close.setAttribute( 'aria-label', 'Close the panel' );
+			close.textContent = '×';
+			close.addEventListener( 'click', () => gui.hide() );
+			folder.domElement.prepend( close );
+
+		}
+
 		const apply = () => models.apply( entry );
 		// Locked in the editor (sidebar.js): first, as everything after it is read-only while it's on.
 		const lockView = { locked: entry.locked };
@@ -191,8 +211,19 @@ export function createPlacementPanel( models ) {
 
 		}
 
-		item.push( folder.add( actions, 'remove' ).name( 'Remove' ) );
+		const removeRow = folder.add( actions, 'remove' ).name( 'Remove' );
+		removeRow.domElement.classList.add( 'danger' );
+		item.push( removeRow );
 		for ( const controller of item ) inSection( controller, 'Item' );
+		// Build: the layer and phases after everything else, before Remove (the panel's footer).
+		if ( BUILD_APP ) {
+
+			const { controller: layerRow } = layerViews.get( entry );
+			const { from, to } = phaseViews.get( entry );
+			for ( const row of [ layerRow, from, to ] ) item[ 0 ].domElement.before( inSection( row, 'Layer & phases' ).domElement );
+
+		}
+
 		sectionViews.set( entry, sectionHeadings( folder, kind ? 'kind' : 'model' ) );
 
 		folders.set( entry, folder );
@@ -402,7 +433,12 @@ export function createPlacementPanel( models ) {
 		};
 		// A kind with many readouts (a pit's) puts its buttons first, where they're seen.
 		if ( kind.actionsFirst ) addActions();
-		for ( const readout of kind.readouts ?? [] ) inSection( folder.add( readouts, readout.label ).disable(), readout.section ?? kind.readoutsSection ?? 'Figures' );
+		for ( const readout of kind.readouts ?? [] ) {
+
+			const controller = inSection( folder.add( readouts, readout.label ).disable(), readout.section ?? kind.readoutsSection ?? 'Figures' );
+			controller.domElement.classList.add( 'readout' );
+
+		}
 		readoutViews.set( entry, refresh );
 		if ( ! kind.actionsFirst ) addActions();
 		showFields();
@@ -551,7 +587,14 @@ export function createPlacementPanel( models ) {
 	// when there are many. A panel folded away by its title stays folded.
 	function focus( entry, show = true ) {
 
-		for ( const [ e, folder ] of folders ) folder.open( e === entry );
+		for ( const [ e, folder ] of folders ) {
+
+			folder.open( e === entry );
+			if ( BUILD_APP ) folder.show( e === entry );
+
+		}
+
+		if ( BUILD_APP && folders.has( entry ) ) dressFolder( folders.get( entry ) );
 		if ( ! show ) return;
 		gui.show();
 		const folder = folders.get( entry );
@@ -560,6 +603,16 @@ export function createPlacementPanel( models ) {
 		const list = gui.$children.getBoundingClientRect();
 		const top = folder.domElement.getBoundingClientRect().top;
 		if ( top < list.top || top > list.bottom - 40 ) gui.$children.scrollTop += top - list.top;
+
+	}
+
+	// Nothing selected (sidebar.js): in Build the panel goes away with the selection, and with it the
+	// item's folder (there's nothing for it to show). The twin's panel stays as it was.
+	function clear() {
+
+		if ( ! BUILD_APP ) return;
+		for ( const folder of folders.values() ) folder.close().hide();
+		gui.hide();
 
 	}
 
@@ -599,6 +652,7 @@ export function createPlacementPanel( models ) {
 		fieldViews.get( entry )?.();
 		for ( const controller of controllers ) if ( controller !== editing ) controller.updateDisplay();
 		sectionViews.get( entry )?.();
+		if ( BUILD_APP ) dressFolder( folder );
 
 	}
 
@@ -676,7 +730,14 @@ export function createPlacementPanel( models ) {
 		}
 
 		for ( const [ label, run ] of Object.entries( actions ) ) folder.add( { run }, 'run' ).name( label );
-		for ( const f of folders.values() ) f.close();
+		for ( const f of folders.values() ) {
+
+			f.close();
+			if ( BUILD_APP ) f.hide();
+
+		}
+
+		if ( BUILD_APP ) dressFolder( folder );
 		if ( open ) gui.show();
 
 	}
@@ -699,7 +760,7 @@ export function createPlacementPanel( models ) {
 	}
 
 	return {
-		gui, focus, refresh, shows, showGroup,
+		gui, focus, clear, refresh, shows, showGroup,
 		// The "N items" folder's title, or null (for tests).
 		get group() {
 
@@ -996,7 +1057,8 @@ function loadFolded() {
 
 }
 
-const isFolded = key => folded[ key ] ?? key === 'kind:Position';
+// Not in Build, whose panel shows where an item is with the rest (Tom's design, Dec 2026).
+const isFolded = key => folded[ key ] ?? ( key === 'kind:Position' && ! BUILD_APP );
 
 // controller or sub-folder -> section name, then the same controller or folder.
 function inSection( view, name ) {
