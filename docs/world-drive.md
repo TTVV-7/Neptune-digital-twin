@@ -3140,9 +3140,14 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
     mirror of it (`NWW3_Global_Best`; it stopped answering in Dec 2026), each given 8 s (both free
     to use and redistribute), and
     adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
+  - **Seas the wave model leaves out:** `ww3_global` has no Mediterranean, Black Sea, Baltic,
+    Persian Gulf or Salish Sea (Vancouver): every point there is empty. Then the mirror isn't asked
+    (same model) and the waves are the wind's own: GFS's 10 m wind (PacIOOS `ncep_global`, same
+    licence) raised over 80 km of water (`windSeaOf`, JONSWAP fetch-limited), no swell.
   - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
     planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed
-    lookup is remembered for 5 minutes.
+    lookup is remembered for 5 minutes; for waves the cell's last good sea stands in for up to 6 h
+    meanwhile, and the page keeps the sea it has when an ask gets no answer (asking again in 2 min).
   - **Caps:** `WAVES_DAILY_CAP` (2,000) and `PLANES_DAILY_CAP` (450) uncached lookups a UTC day
     (`feed_days`), and the `LIVE_FEEDS` rate limit (12 a minute a visitor). Past them it's 204: calm
     sea, no planes, never an error.

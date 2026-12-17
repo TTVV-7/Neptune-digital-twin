@@ -84,7 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -5735,6 +5735,7 @@ describe( 'Play stats\' counts', () => {
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
+			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );
@@ -6396,23 +6397,23 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 
 	} );
 
-	test( 'a month\'s alone on the worlds of hoop runs by default (HOOP_PERIODS), the Earth\'s week and month as before: six live, a week fixed on the Moon before no longer listed', async () => {
+	test( 'none on the worlds of hoop runs by default (HOOP_PERIODS, since 2026-12-17), the Earth\'s week alone; HOOP_PERIODS "month" brings their month back: six live, a week fixed on the Moon before no longer listed', async () => {
 
-		assert.deepEqual( hoopKinds( {} ), [ 'month' ] );
+		assert.deepEqual( hoopKinds( {} ), [] );
 		assert.deepEqual( hoopKinds( { HOOP_PERIODS: 'week, Month' } ), [ 'week', 'month' ] );
-		assert.deepEqual( kindsOn( {}, 'earth' ), [ 'week', 'month' ] );
-		for ( const world of HOOP_WORLDS ) assert.deepEqual( kindsOn( {}, world ), [ 'month' ] );
+		assert.deepEqual( kindsOn( {}, 'earth' ), [ 'week' ] );
+		for ( const world of HOOP_WORLDS ) assert.deepEqual( kindsOn( {}, world ), [] );
 		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'earth' ), [ 'day', 'week', 'month' ] );
-		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'moon' ), [ 'month' ] );
-		// With no month live at all, a world of hoop runs takes the longest that is.
-		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week' }, 'mars' ), [ 'week' ] );
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'month' }, 'moon' ), [ 'month' ] );
+		// With none of its own live, a world of hoop runs has none.
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week', HOOP_PERIODS: 'month' }, 'mars' ), [] );
 		const d1 = sqliteD1();
 		// A day nothing else asks for (this process keeps the live ones it fixed a minute).
 		const now = Date.UTC( 2028, 0, 12, 12 );
 		const week = periodOf( 'week', now );
 		d1.db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
 			.run( week.key, 'moon', 'landmark', 'Grimaldi', '', JSON.stringify( { start: { lat: 0, lon: 0 }, points: [ [ 0.1, 0 ] ], radius: 60 } ), 'rotation', week.starts, week.ends, now - DAY );
-		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets(), FLIGHT_COURSES: 'off' };
+		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets(), FLIGHT_COURSES: 'off', CHALLENGE_PERIODS: 'week,month', HOOP_PERIODS: 'month' };
 		let rows = [];
 		for ( let ask = 0; ask < 4 && rows.length < 6; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
@@ -6452,9 +6453,10 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 		const now = Date.UTC( 2028, 1, 9, 12 );
 		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets() };
 		let rows = [];
-		for ( let ask = 0; ask < 4 && rows.length < 6 + FLIGHT_COURSES.length; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		for ( let ask = 0; ask < 4 && rows.length < 1 + FLIGHT_COURSES.length; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
-		assert.deepEqual( rows.filter( row => row.world === 'earth' ).map( row => row.period.split( ':' )[ 0 ] ), [ 'week', 'month', ...FLIGHT_COURSES.map( () => 'course' ) ] );
+		// By default (since 2026-12-17) the Earth's week alone, then the courses: nothing on the other worlds.
+		assert.deepEqual( rows.map( row => `${ row.world } ${ row.period.split( ':' )[ 0 ] }` ), [ 'earth week', ...FLIGHT_COURSES.map( course => `${ course.world } course` ) ] );
 		const row = rows.find( r => r.period === courseKey( FLIGHT_COURSES[ 0 ] ) );
 		assert.deepEqual( [ row.kind, row.place, row.ends_at, row.handling, JSON.parse( row.route ) ], [ 'hoops', FLIGHT_COURSES[ 0 ].place, COURSE_ENDS, 2, FLIGHT_COURSES[ 0 ].route ] );
 		// Months later, the same row (its board going on), written once.
@@ -6735,11 +6737,12 @@ describe( 'World Drive challenges: the rules', () => {
 
 	test( 'no dailies by default (since 2026-11-22): a weekly and a monthly a world, CHALLENGE_PERIODS bringing others back; Daily winner retired, Weekly winner new', () => {
 
-		assert.deepEqual( PERIOD_KINDS, [ 'week', 'month' ] );
-		assert.deepEqual( periodsAt( CHALLENGE_DAY ).map( period => period.key ), [ 'week:2026-11-16', 'month:2026-11' ] );
-		assert.deepEqual( liveKinds( {} ), [ 'week', 'month' ] );
-		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: '' } ), [ 'week', 'month' ] );
-		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'nonsense, year' } ), [ 'week', 'month' ] );
+		// (A week's alone since 2026-12-17, the month gone too.)
+		assert.deepEqual( PERIOD_KINDS, [ 'week' ] );
+		assert.deepEqual( periodsAt( CHALLENGE_DAY ).map( period => period.key ), [ 'week:2026-11-16' ] );
+		assert.deepEqual( liveKinds( {} ), [ 'week' ] );
+		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: '' } ), [ 'week' ] );
+		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'nonsense, year' } ), [ 'week' ] );
 		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'month, Day ,week' } ), [ 'day', 'week', 'month' ] );
 		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'month' } ), [ 'month' ] );
 		// A day's period is still one (the daily boards and links from before).
@@ -6749,10 +6752,10 @@ describe( 'World Drive challenges: the rules', () => {
 		assert.ok( PLACINGS.some( a => a.id === 'daily-winner' ) );
 		assert.ok( PLACINGS.some( a => a.id === 'weekly-winner' && a.period === 'week' && a.target === 1 ) );
 		const retired = ACHIEVEMENTS.filter( a => a.retired ).map( a => a.id );
-		assert.deepEqual( retired, [ 'daily-winner' ] );
-		assert.equal( shownTo( new Set() ).length, ACHIEVEMENTS.length - 1 );
+		assert.deepEqual( retired, [ 'daily-winner', 'monthly-top-10' ] );
+		assert.equal( shownTo( new Set() ).length, ACHIEVEMENTS.length - 2 );
 		assert.ok( ! shownTo( new Set( [ 'winner' ] ) ).some( a => a.id === 'daily-winner' ) );
-		assert.equal( shownTo( new Set( [ 'daily-winner' ] ) ).length, ACHIEVEMENTS.length );
+		assert.equal( shownTo( new Set( [ 'daily-winner', 'monthly-top-10' ] ) ).length, ACHIEVEMENTS.length );
 
 	} );
 
@@ -9724,7 +9727,7 @@ describe( 'World Drive challenges', () => {
 		// default and a time: a week's and a month's on the Earth, a month's on each world of hoop runs.
 		// This suite has a day's, a week's and a month's on every world, more than that.)
 		const liveBoards = CHALLENGE_WORLDS.reduce( ( n, world ) => n + periodKindsOn( world ).length, 0 );
-		assert.equal( liveBoards, 2 + HOOP_WORLDS.length );
+		assert.equal( liveBoards, 1 );
 		assert.ok( CHALLENGE_MISSES >= 1 + 4 + liveBoards + 1 );
 		assert.ok( statuses.slice( 0, CHALLENGE_MISSES ).every( status => status === 404 || status === 200 ), statuses.join( ' ' ) );
 		assert.ok( statuses.slice( CHALLENGE_MISSES ).every( status => status === 429 ), statuses.join( ' ' ) );

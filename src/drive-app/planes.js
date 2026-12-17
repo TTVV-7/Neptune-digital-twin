@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flightName, lightsAt, liveryOf, planeKind, planeNow, planeWords } from './feeds-rules.js';
 import { seaLevelNow } from './sea.js';
 import { loadPlaneArt, planeArt } from './plane-art.js';
+import { drawRatio } from './pixels.js';
 
 // Live planes on the Earth (docs/world-drive.md, "Live planes and waves"), for supporters and the
 // owner: the aircraft really flying near the car now, from ADS-B (adsb.lol's open data, through the
@@ -499,8 +500,8 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 			earth.updateMatrixWorld();
 			camera.getWorldPosition( _cam );
 			// px per metre at 1 m off (for the lights' sizes).
-			lightMaterial.uniforms.scale.value = window.innerHeight / 2 / Math.tan( camera.fov * RAD / 2 ) * ( window.devicePixelRatio || 1 );
-			lightMaterial.uniforms.least.value = MathUtils.lerp( LIGHT_PX[ 1 ], LIGHT_PX[ 0 ], light ) * ( window.devicePixelRatio || 1 );
+			lightMaterial.uniforms.scale.value = window.innerHeight / 2 / Math.tan( camera.fov * RAD / 2 ) * drawRatio();
+			lightMaterial.uniforms.least.value = MathUtils.lerp( LIGHT_PX[ 1 ], LIGHT_PX[ 0 ], light ) * drawRatio();
 			let n = 0;
 			let near = 0;
 			for ( const plane of planes.values() ) {

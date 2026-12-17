@@ -21,6 +21,13 @@ import { lookKey } from './challenges.js';
 // waves). Each 1° cell is looked up at most once an hour (the model's step) and shared; at most
 // WAVES_DAILY_CAP uncached lookups a day (2,000 if unset). Everyone is answered.
 //
+// The global model leaves out the seas inside the land: the Mediterranean, the Black Sea, the
+// Baltic, the Persian Gulf, the Salish Sea round Vancouver and the like answer 200 with every point
+// empty. There the waves are the wind's own (WIND_URL: NOAA's GFS 10 m wind, from the same PacIOOS
+// ERDDAP, the same licence), raised over WIND_FETCH m of open water (windSeaOf). A lookup that fails
+// (a source that hangs) keeps the cell's last good answer for up to WAVES_STALE ms past its hour, so
+// a slow source doesn't take the waves away from under the car.
+//
 // Both: anyone the Worker won't answer, a cap reached and every failure get 204 No Content (no
 // planes, a calm sea), never an error. A failed lookup is remembered as none for FAILED ms. One
 // address asks at most LIVE_FEEDS (the rate limiter binding: 12 a minute) of them.
@@ -43,6 +50,10 @@ export const WAVES_URLS = [
 	'https://coastwatch.pfeg.noaa.gov/erddap/griddap/NWW3_Global_Best.json',
 ];
 export const WAVES_WAIT = 8e3;
+export const WAVES_STALE = 6 * 3600e3;
+export const WIND_URL = 'https://pae-paha.pacioos.hawaii.edu/erddap/griddap/ncep_global.json';
+// The open water (m) the wind's waves are raised over in a sea the wave model leaves out.
+export const WIND_FETCH = 80e3;
 const WAVE_FIELDS = [ 'Thgt', 'Tper', 'Tdir', 'shgt', 'sper', 'sdir', 'whgt', 'wper', 'wdir' ];
 const HOUR = 3600e3;
 
@@ -127,6 +138,24 @@ export function wavesOf( body ) {
 // a degree south and west of the cell to half a degree north and east of it.
 export function wavesUrl( lat, lon, now, source = WAVES_URLS[ 0 ] ) {
 
+	const box = boxOf( lat, lon, now, '[(0.0)]' );
+	return `${ source }?${ WAVE_FIELDS.map( field => field + box ).join( ',' ) }`;
+
+}
+
+// The URL to ask GFS's 10 m wind for, over the same box (its grid has no depth, and steps every 3 h:
+// ERDDAP takes the nearest).
+export function windUrl( lat, lon, now ) {
+
+	const box = boxOf( lat, lon, now );
+	return `${ WIND_URL }?ugrd10m${ box },vgrd10m${ box }`;
+
+}
+
+// ERDDAP's box: `now`'s hour, then `depth`, then the grid's points from half a degree south and west
+// of the cell to half a degree north and east of it.
+function boxOf( lat, lon, now, depth = '' ) {
+
 	const [ south, west ] = [ Math.floor( lat / WAVES_CELL ) * WAVES_CELL, Math.floor( lon / WAVES_CELL ) * WAVES_CELL ];
 	const clampLat = v => Math.min( 77.5, Math.max( - 77.5, v ) );
 	// (Its longitudes run 0 to 359.5. A cell by the prime meridian keeps to its own side of it.)
@@ -134,8 +163,38 @@ export function wavesUrl( lat, lon, now, source = WAVES_URLS[ 0 ] ) {
 	let [ from, to ] = [ east360( west - 0.5 ), east360( west + WAVES_CELL + 0.5 ) ];
 	if ( to < from ) [ from, to ] = from > 359 ? [ 0, to ] : [ from, 359.5 ];
 	const hour = new Date( Math.floor( now / HOUR ) * HOUR ).toISOString().replace( '.000Z', 'Z' );
-	const box = `[(${ hour })][(0.0)][(${ clampLat( south - 0.5 ) }):(${ clampLat( south + WAVES_CELL + 0.5 ) })][(${ from }):(${ to })]`;
-	return `${ source }?${ WAVE_FIELDS.map( field => field + box ).join( ',' ) }`;
+	return `[(${ hour })]${ depth }[(${ clampLat( south - 0.5 ) }):(${ clampLat( south + WAVES_CELL + 0.5 ) })][(${ from }):(${ to })]`;
+
+}
+
+// The wind's own waves from GFS's table ({ table: { columnNames, rows } } of ugrd10m and vgrd10m,
+// m/s): fetch-limited deep-water waves (JONSWAP, as the Coastal Engineering Manual has them: gH/U²
+// = 0.0016 √(gF/U²), gT/U = 0.286 (gF/U²)^⅓, no more than a fully grown sea's) over `fetch` m, from
+// where the wind comes from. As wavesOf's: { points, wind: true }, each a sea of the wind's waves
+// alone (no swell), or null if it isn't one.
+export function windSeaOf( body, fetch = WIND_FETCH ) {
+
+	const table = body?.table;
+	if ( ! Array.isArray( table?.columnNames ) || ! Array.isArray( table.rows ) ) return null;
+	const [ lat, lon, u, v ] = [ 'latitude', 'longitude', 'ugrd10m', 'vgrd10m' ].map( name => table.columnNames.indexOf( name ) );
+	if ( [ lat, lon, u, v ].some( i => i < 0 ) ) return null;
+	const g = 9.81;
+	const points = [];
+	for ( const row of table.rows ) {
+
+		const [ y, x, east, north ] = [ lat, lon, u, v ].map( i => number( row[ i ] ) );
+		if ( [ y, x, east, north ].some( value => value === null ) ) continue;
+		const speed = Math.max( 0.5, Math.hypot( east, north ) );
+		const reach = g * fetch / speed ** 2;
+		const height = Math.min( 0.0016 * Math.sqrt( reach ), 0.2433 ) * speed ** 2 / g;
+		const period = Math.min( 0.286 * Math.cbrt( reach ), 8.134 ) * speed / g;
+		const from = ( Math.atan2( - east, - north ) / ( Math.PI / 180 ) + 360 ) % 360;
+		const sea = [ round( height, 2 ), round( period, 2 ), round( from, 2 ) ];
+		points.push( [ y, x > 180 ? x - 360 : x, ...sea, null, null, null, ...sea ] );
+
+	}
+
+	return points.length ? { points, wind: true } : null;
 
 }
 
@@ -241,22 +300,53 @@ export async function wavesFor( { env, now, lat, lon, fetch = globalThis.fetch }
 		daily: cap( env.WAVES_DAILY_CAP, WAVES_CAP ),
 		// (Till the next hour's step of the model.)
 		fresh: () => ( Math.floor( now / HOUR ) + 1 ) * HOUR,
+		// (A source that hangs keeps the last good answer.)
+		stale: WAVES_STALE,
 		ask: async () => {
 
-			// (Each source in turn, till one answers: why each didn't is logged.)
+			// (Each source in turn, till one answers: why each didn't is logged. One that answers with
+			// the model's grid there all empty: a sea the model leaves out, the others have it no more.)
 			const why = [];
+			const headers = { Accept: 'application/json', 'User-Agent': 'worlddrive.app (live waves)' };
+			let noSea = false;
 			for ( const source of WAVES_URLS ) {
 
 				try {
 
-					const res = await fetch( wavesUrl( lat, lon, now, source ), { headers: { Accept: 'application/json', 'User-Agent': 'worlddrive.app (live waves)' }, signal: AbortSignal.timeout( WAVES_WAIT ) } );
-					const answer = res.ok ? wavesOf( await res.json() ) : null;
+					const res = await fetch( wavesUrl( lat, lon, now, source ), { headers, signal: AbortSignal.timeout( WAVES_WAIT ) } );
+					const body = res.ok ? await res.json() : null;
+					const answer = wavesOf( body );
 					if ( answer ) return answer;
+					if ( Array.isArray( body?.table?.rows ) ) {
+
+						noSea = true;
+						break;
+
+					}
+
 					why.push( `${ new URL( source ).host } ${ res.status }` );
 
 				} catch ( err ) {
 
 					why.push( `${ new URL( source ).host } ${ err?.name === 'TimeoutError' ? 'timed out' : err?.message ?? err }` );
+
+				}
+
+			}
+
+			if ( noSea ) {
+
+				// (The wind's own waves.)
+				try {
+
+					const res = await fetch( windUrl( lat, lon, now ), { headers, signal: AbortSignal.timeout( WAVES_WAIT ) } );
+					const answer = res.ok ? windSeaOf( await res.json() ) : null;
+					if ( answer ) return answer;
+					why.push( `no sea in the wave model; wind ${ res.status }` );
+
+				} catch ( err ) {
+
+					why.push( `no sea in the wave model; wind ${ err?.name === 'TimeoutError' ? 'timed out' : err?.message ?? err }` );
 
 				}
 

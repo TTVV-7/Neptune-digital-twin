@@ -47,6 +47,18 @@ export const SEARCHES = [ ...WORLD_IDS, 'coordinates', 'nothing' ];
 // a ride's model not loading (the go-kart driven instead, or no drive), another world's files not
 // loading ('moon_failed', 'mars_failed'), Google's map not loading at all, Google refusing the
 // visit's tiles (its map session over), and a drop-in left for the globe before it was driving.
+// What the page was doing as it went out of sight (since 2026-12-17: the owner asking why visits
+// end): on the globe (with today's Earth drives used up, or not), dropping in, a problem just met
+// (PROBLEMS, in the last LEFT_PROBLEM s), driving, flying, on foot, in a challenge run, stopped
+// (driving, not moving for LEFT_IDLE s), paused, a dialog open (the pass's sheet, or another); and
+// 'back', the page coming back into sight after one of those (a tab switched away from and back,
+// not the visit's end): the ends are the others less the backs. Counted with how long the visit
+// had driven by then (LEFT_DROVE).
+export const LEFT = [ 'globe', 'globe_used_up', 'dropping', 'problem', 'driving', 'flying', 'walking', 'challenge', 'idle', 'paused', 'pass', 'dialog', 'other', 'back' ];
+export const LEFT_DROVE = [ [ 1, 'none' ], [ 60, 'under_1m' ], [ 600, '1_10m' ], [ 1800, '10_30m' ], [ Infinity, '30m_plus' ] ];
+export const LEFT_PROBLEM = 20;
+export const LEFT_IDLE = 30;
+export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < under )[ 1 ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
@@ -98,6 +110,9 @@ export const METRICS = {
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
+	// How the visit ended (LEFT), and how long it had driven by then (LEFT_DROVE).
+	left: { key: oneOf( LEFT ), most: 10 },
+	left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 10 },
 	// An Earth drop-in that took over 20 s: which of its waits took longest: the 3D Earth opening (the
 	// robot check and Google's first tiles), the look round from above, the street, or the ride's model.
 	// Why an Earth drop-in found no ground: none came within the wait, or only the sea floor's.

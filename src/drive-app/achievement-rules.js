@@ -164,7 +164,8 @@ export const ACHIEVEMENTS = [
 	// finished after that, still give it to their winners.)
 	{ id: 'daily-winner', name: 'Daily winner', goal: 'Finish first on a daily challenge', count: 'placing', target: 1, period: 'day', retired: true },
 	{ id: 'weekly-podium', name: 'Weekly podium', goal: 'Finish a weekly challenge in its top 3', count: 'placing', target: 3, period: 'week' },
-	{ id: 'monthly-top-10', name: 'Monthly top 10', goal: 'Finish a monthly challenge in its top 10', count: 'placing', target: 10, period: 'month' },
+	// (Retired with the monthly challenges on 2026-12-17, as Daily winner was.)
+	{ id: 'monthly-top-10', name: 'Monthly top 10', goal: 'Finish a monthly challenge in its top 10', count: 'placing', target: 10, period: 'month', retired: true },
 	{ id: 'party-1', name: 'Party time', goal: 'Drive in a party with someone else', count: 'parties', target: 1 },
 	{ id: 'party-10', name: 'Party regular', goal: 'Drive in 10 parties with others', count: 'parties', target: 10 },
 	{ id: 'look-1', name: 'New look', goal: 'Change a look in the Garage', count: 'looks', target: 1 },

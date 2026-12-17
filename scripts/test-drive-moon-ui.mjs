@@ -235,7 +235,7 @@ describe( 'World Drive on the Moon', () => {
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'moon', place: 'moon', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
-			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders' ], body: true, levels: 16,
+			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ], body: true, levels: 16,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
@@ -556,7 +556,7 @@ describe( 'World Drive challenges on the Moon', () => {
 			const dialog = page.locator( '#challenges' );
 			await dialog.locator( '.ch-card' ).first().waitFor();
 			// On the Moon: its own first.
-			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'On the Moon', 'On the Earth' ] );
+			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'Runs now' ] );
 			assert.deepEqual( await dialog.locator( '.ch-card' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), [ '22', '21' ] );
 			// The Earth's: its button says it needs an Earth drive, and shows why there's none.
 			const earth = dialog.locator( '.ch-card[data-id="21"] .ch-start' );

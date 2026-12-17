@@ -2,6 +2,7 @@ import { CustomBlending, OneFactor, ZeroFactor, BufferAttribute, BufferGeometry,
 import { now } from './daylight.js';
 import { sunDirection } from './sun-rules.js';
 import { bigness, lookAt, satelliteBright, satelliteWords, stationName, sunlit } from './sky-rules.js';
+import { drawRatio } from './pixels.js';
 
 // The satellites really going over the Earth now (docs/world-drive.md, "The night sky: satellites and
 // the aurora"), for everyone: the ~160 bright enough to see with the eye and the space stations, from
@@ -229,7 +230,7 @@ export function createSatellites( { scene, earth, camera, chip = null, labels = 
 			_cam.setFromMatrixPosition( camera.matrixWorld );
 			const from = _p.copy( _cam ).applyMatrix4( _inverse ).divideScalar( KM ).toArray();
 			const reach = camera.far * 0.85;
-			material.uniforms.ratio.value = window.devicePixelRatio || 1;
+			material.uniforms.ratio.value = drawRatio();
 			let n = 0;
 			const stations = [];
 			let count = 0;
