@@ -7390,15 +7390,55 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   an account or a player without one, with a `rev` so two asks at once can't both write), runs it
   on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
   if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
-  than since the last unload; each rock once per regrowth; at most a truck. Stage 1 pays no coins.
-  `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`, `/order`; 40 asks a minute (`COLONY_ASKS`).
+  than since the last unload; each rock once per regrowth; at most a truck. Only spaceport launches
+  pay coins. `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`, `/order` and the chapter 3-5 asks; 40 asks a minute (`COLONY_ASKS`).
 - **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
   alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
   `scripts/shots-colony-view.mjs <folder>` the overhead view's.
 - **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
-  sell, order, go_colony, go_quarry, panel_go, panel_plan).
-- **Next chapters**: 3 a lab, research and more land; 4 outposts at other real sites; 5 a spaceport,
-  coin exports and a shared terraforming meter.
+  sell, order, go_colony, go_quarry, panel_go, panel_plan, research, land, outpost, cargo, export,
+  terraform, upgrade).
+- **The long game: 12 levels** (Tom, 2026-12-17: "build it all out"). Levels by worth spent: 🪂
+  Landing site 0, ⛺ Outpost 250, Base 1,500, Colony 4,500, Town 12,000, Settlement 30,000, Township
+  75,000, City 170,000, Polar reach 350,000, Canyon reach 700,000, Spaceport 1.3 M, Capital of Mars
+  2.4 M. A bot that plays perfectly once a day (`sim2.mjs` in the thread's scratch, on these rules)
+  is Capital on day 81 (Town day 11, Settlement 14, City 26, Canyon reach 46); twice a day, day 56;
+  so a real daily player takes some 100 to 120 days.
+- **Upgrades** (Mk 2 to Mk 10): click a building (planner or view) and **Upgrade**. Mk 2 opens at
+  level 3 and one more Mk each level (Mk 10 at Capital). Each Mk does half as much again as Mk 1
+  (makes, uses power, houses, stores, wants crew); a step costs 3, 6, 12... times its first dollars
+  and 2, 3.6, 6.5... times the rest. Taking it down refunds half of everything spent on it
+  (`placeCost`). They keep the 10 × 10 grid from running out before land. `/api/colony/upgrade`.
+- **Chapter 3, research and land** (from level 6, Settlement): 🔬 Research lab ($900 + 140 steel, 6
+  power, 3 crew, 5 research points an hour, kept with no store limit), 🛢️ Big silo ($700 + 160, stores
+  +600), and with research ⛽ Methane plant (Sabatier; $1,200 + 180, 5 power, 2 crew, 12 water →
+  10 fuel) and 🚛 Auto-hauler (robots; $1,500 + 220, 4 power, 70 ore an hour). The research tree (🔬
+  Grow in the view, the planner's Grow box) has 11 upgrades paid in points and dollars: better drills
+  and furnaces (×1.5), a 200 truck, dust shields (storms cut solar a third), Sabatier, hydroponics,
+  robots, stacked habitats (homes for 10), breeder reactors (40 power), pressurised rovers (cargo runs
+  half as long) and, at level 11, atmosphere engineering. **Land**: three rings round the grid
+  (levels 6, 7, 8; $2,500 + 300, $5,000 + 600, $9,000 + 1,000 steel) take it to 16 × 16, with 10
+  more ice cells. `/research { tech }`, `/land`.
+- **Chapter 4, outposts** (🔬 Grow, Outposts): the 🧊 polar ice camp (84.8° N, 12° E; level 9;
+  $12,000 + 1,500 steel + 150 fuel; 150 water an hour) and the 🏜️ canyon mine in Valles Marineris
+  (6.5° S, 73° W; level 10; $18,000 + 2,200 + 250 fuel; 120 ore and 10 💎 rare metals an hour), each
+  with Mk 2 and 3. They fill their own stores (1,500 a Mk); a cargo run (60 or 40 fuel, half with a
+  spaceport; 3 or 2 hours, half with rovers) brings up to 800 home. `/outpost { site }`, `/cargo {
+  site }`.
+- **Chapter 5, the spaceport and terraforming**: the 🚀 Spaceport (level 11, one only; $20,000 +
+  2,500 steel + 200 metals; a rocket goes up every 90 s) launches rare metals to Earth for **game
+  coins**: half a coin a metal, 30 fuel a launch, 10 metals at least, **250 coins a day** at most per
+  account (the Worker counts the day's `colony_exports` rows, migration 0036; coins.js's FROM_COLONY
+  adds them to what's earned, `mars` in the coins answer). From level 12, with atmosphere
+  engineering, 🌍 Terraformers ($8,000 + 900 + 120 metals; 8 power; 20 water + 4 fuel → 10 gas) make
+  gas you release into **one meter every colony shares** (`mars_terraform`): Thin, cold air →
+  Warmer days 20 k → Pink sky 100 k → Blue noon 400 k → Thaw 1 M → Green Mars 2.5 M. The sky over
+  the colony turns pinker then bluer (`body.terraform`), meltwater pools and then moss spread round
+  the grid. `/export { n }`, `/terraform`; every colony answer carries `terra`.
+- **New buildings in Blender**: lab (with a turning dish), silo, methane plant, auto-hauler and its
+  pad, spaceport and rocket, terraformer (its plume stays the code's).
+- **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
+  buildings in a strip above it, and a building's box sits above the bar.
 
 ## Forgotten passwords
 

@@ -646,3 +646,188 @@ body.colony-viewing .lens {
 .orders p {
 	margin: 6px 0 0;
 }
+
+/* Chapters 3 to 5: the bottom bar kept to two short rows (14 buildings and a Grow button), and the
+   Grow board. */
+#colony-view .cv-bottom {
+	align-items: flex-end;
+}
+
+#colony-view .cv-kinds {
+	align-items: flex-start;
+	scrollbar-width: thin;
+}
+
+#colony-view .cv-kind {
+	flex: 0 0 auto;
+}
+
+#colony-view .cv-go {
+	grid-template-columns: repeat( 3, auto ) auto;
+	grid-template-areas: "orders sell grow drive" "home quarry plan drive";
+	align-content: end;
+}
+
+#colony-view .cv-go .cv-orders { grid-area: orders; }
+#colony-view .cv-go .cv-sell { grid-area: sell; }
+#colony-view .cv-go .cv-grow { grid-area: grow; }
+#colony-view .cv-go .cv-home { grid-area: home; }
+#colony-view .cv-go .cv-quarry { grid-area: quarry; }
+#colony-view .cv-go .cv-plan { grid-area: plan; }
+#colony-view .cv-go .cv-drive { grid-area: drive; }
+
+#colony-view .cv-go .cv-grow.on {
+	outline: 2px solid #9dff8a;
+}
+
+#colony-view .cv-info.market {
+	max-height: calc( 100% - 172px - 80px );
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+#colony-view .cv-info.market:has( .grow ) {
+	width: 360px;
+}
+
+.grow .tech .what {
+	flex: 1 1 60%;
+}
+
+.grow .tech.done {
+	opacity: 0.6;
+}
+
+.grow .tech .what b {
+	display: block;
+}
+
+.grow .price.muted {
+	color: inherit;
+	opacity: 0.6;
+}
+
+.grow .market-head {
+	margin-top: 12px;
+}
+
+.grow .outpost {
+	margin: 6px 0;
+	padding: 8px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+}
+
+.grow .outpost p {
+	margin: 4px 0;
+}
+
+.grow .outpost-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+#colony-view .cv-info .grow .sell,
+.grow .sell {
+	width: auto;
+}
+
+.grow .terra-bar {
+	display: block;
+	height: 8px;
+	margin-top: 6px;
+	border-radius: 4px;
+	background: rgba( 255, 255, 255, 0.12 );
+	overflow: hidden;
+}
+
+.grow .terra-bar i {
+	display: block;
+	height: 100%;
+	background: linear-gradient( 90deg, #c9875a, #d88aa0, #5f8fd0 );
+}
+
+@media ( max-width: 720px ) {
+
+	#colony-view .cv-top {
+		left: 8px;
+		right: 8px;
+		transform: none;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-radius: 14px;
+	}
+
+	#colony-view .cv-next,
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
+		font-size: 12px;
+		padding: 5px 10px;
+	}
+
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
+	}
+
+	#colony-view .cv-next:has( + .cv-note:not( [hidden] ) ) {
+		visibility: hidden;
+	}
+
+	#colony-view .cv-bottom {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+		left: 8px;
+		right: 8px;
+		transform: none;
+		max-width: none;
+		padding: 6px;
+	}
+
+	#colony-view .cv-kind {
+		width: 58px;
+		padding: 4px 2px;
+	}
+
+	#colony-view .cv-kind .icon {
+		font-size: 22px;
+	}
+
+	#colony-view .cv-go {
+		grid-template-columns: repeat( 7, 1fr );
+		grid-template-areas: "orders sell grow home quarry plan drive";
+		padding: 6px 0 0;
+		border-left: 0;
+		border-top: 1px solid rgba( 255, 255, 255, 0.15 );
+	}
+
+	#colony-view .cv-go button {
+		padding: 6px 2px;
+		font-size: 11px;
+	}
+
+	#colony-view .cv-info,
+	#colony-view .cv-info.market,
+	#colony-view .cv-info.market:has( .grow ) {
+		left: 8px;
+		right: 8px;
+		width: auto;
+		bottom: 150px;
+		max-height: 52vh;
+	}
+
+}
+
+/* A building's upgrade button (Mk 2, Mk 3), in the planner's and the overhead view's info box. */
+.colony-info button.upgrade,
+#colony-view .cv-info button.upgrade {
+	margin-bottom: 8px;
+	background: #2f8a4a;
+}
+
+.colony-info button.upgrade:disabled,
+#colony-view .cv-info button.upgrade:disabled {
+	opacity: 0.5;
+	cursor: default;
+}

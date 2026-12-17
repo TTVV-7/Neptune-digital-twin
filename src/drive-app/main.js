@@ -95,8 +95,8 @@ import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, unload as unloadColony } from './colony.js';
-import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, TRUCK, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, baseItem } from './base-rules.js';
@@ -1237,7 +1237,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// Breaking through a rock costs some speed.
 			driver.speed *= 0.82;
 			coinPop( `+${ rock.ore } 🪨` );
-			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ TRUCK }), then drive into the green ring round your lander to unload.`, 6000 );
+			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
 			return true;
 
 		},
@@ -1248,6 +1248,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		onUnload: () => unloadHaul(),
+		terra: () => terraNow(),
 	} );
 	marsColony.setWorld( offEarth() ? world : null );
 	colonyHud = createColonyHud( {
@@ -1257,6 +1258,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		load: () => loadNow(),
 		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
 		plan: () => openColonyView(),
+		truck: () => truckNow(),
 	} );
 	colonyPanel = createColonyPanel( {
 		player: () => board.player,

@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { buildColony, fillColony, postColony, removeColony, sellColony, unloadColony } from '../worker/drive/colony.js';
+import { buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -28,7 +28,11 @@ describe( 'the colony\'s layout', () => {
 	test( 'the grid is square round the lander, its ice off the lander, the spots off the grid', () => {
 
 		assert.equal( R.GRID.size, 10 );
-		for ( const [ x, y ] of R.ICE ) assert.ok( ! R.onHQ( x, y ) && x >= 0 && y >= 0 && x < R.GRID.size && y < R.GRID.size );
+		const lo = - R.LAND.length, hi = R.GRID.size - 1 + R.LAND.length;
+		for ( const [ x, y ] of R.ICE ) assert.ok( ! R.onHQ( x, y ) && x >= lo && y >= lo && x <= hi && y <= hi );
+		assert.equal( R.ICE.filter( ( [ x, y ] ) => x >= 0 && y >= 0 && x < R.GRID.size && y < R.GRID.size ).length, 7 );
+		// (Each ring of land bought has ice of its own.)
+		for ( let ring = 1; ring <= R.LAND.length; ring ++ ) assert.ok( R.ICE.some( ( [ x, y ] ) => Math.max( - x, - y, x - R.GRID.size + 1, y - R.GRID.size + 1 ) === ring ), `ring ${ ring }` );
 		const { east, north } = R.cellMiddle( 0, 0 );
 		assert.deepEqual( R.cellAt( east, north ), { x: 0, y: 0 } );
 		assert.equal( R.cellAt( 80, 0 ), null );
@@ -402,6 +406,193 @@ const call = async ( handler, base, body, now ) => {
 
 };
 
+// A colony far along: spent enough for `level`, its stores full, colonists in.
+function grown( level, more = {} ) {
+
+	const c = R.newColony( calm );
+	const stock = Object.fromEntries( Object.keys( c.stock ).map( id => [ id, 400 ] ) );
+	const silos = Array.from( { length: 10 }, ( _, x ) => ( { k: 'silo', x, y: 9 } ) );
+	return { ...c, spent: R.LEVELS[ level - 1 ].from, stock: { ...stock, cash: 1e6, steel: 5000, science: 2000, terra: 0 }, places: silos, ...more };
+
+}
+
+describe( 'chapter 3: research and land', () => {
+
+	test( 'twelve levels, each further than the last', () => {
+
+		assert.equal( R.LEVELS.length, 12 );
+		for ( let i = 1; i < R.LEVELS.length; i ++ ) assert.ok( R.LEVELS[ i ].from > R.LEVELS[ i - 1 ].from );
+		assert.equal( R.levelOf( { spent: R.LEVELS[ 11 ].from } ).name, 'Capital of Mars' );
+
+	} );
+
+	test( 'the lab makes research points only with crew, past any store', () => {
+
+		let c = grown( 6 );
+		const lab = R.build( c, 'lab', 0, 1, calm );
+		assert.ok( lab.ok, lab.reason );
+		c = { ...lab.colony, places: [ ...lab.colony.places, { k: 'reactor', x: 0, y: 2 } ], people: 0 };
+		assert.equal( R.runColony( c, calm + 10 * H ).stock.science, c.stock.science );
+		c = { ...c, people: 3 };
+		const later = R.runColony( c, calm + 10 * H );
+		assert.ok( Math.abs( later.stock.science - c.stock.science - 50 ) < 0.5, later.stock.science );
+		const high = R.runColony( { ...c, stock: { ...c.stock, science: 9000 } }, calm + 10 * H );
+		assert.ok( high.stock.science > R.storeOf( c ) );
+		assert.equal( R.build( grown( 5 ), 'lab', 0, 1, calm ).reason, 'level' );
+
+	} );
+
+	test( 'research: by level, after what it needs, paid once; and it changes things', () => {
+
+		let c = grown( 6 );
+		assert.equal( R.research( c, 'furnaces', calm ).reason, 'level' );
+		assert.equal( R.research( grown( 7 ), 'furnaces', calm ).reason, 'needs' );
+		assert.equal( R.research( { ...c, stock: { ...c.stock, science: 10 } }, 'drills', calm ).reason, 'cost' );
+		assert.equal( R.research( c, 'magic', calm ).reason, 'kind' );
+		const before = R.ratesOf( { ...c, places: [ ...c.places, { k: 'drill', x: 1, y: 7 } ] }, calm ).water;
+		const r = R.research( c, 'drills', calm );
+		assert.ok( r.ok );
+		assert.equal( r.colony.stock.science, 2000 - 40 );
+		assert.equal( R.research( r.colony, 'drills', calm ).reason, 'done' );
+		const after = R.ratesOf( { ...r.colony, places: [ ...c.places, { k: 'drill', x: 1, y: 7 } ] }, calm ).water;
+		assert.ok( Math.abs( after - before * 1.5 ) < 0.01, `${ before } ${ after }` );
+		// The truck, the habitats and the methane plant.
+		c = R.research( R.research( R.research( grown( 7 ), 'truck', calm ).colony, 'stacked', calm ).colony, 'sabatier', calm ).colony;
+		assert.equal( R.truckOf( c ), 200 );
+		assert.equal( R.homesOf( { ...c, places: [ ...c.places, { k: 'habitat', x: 0, y: 1 } ] } ), 10 );
+		assert.equal( R.build( grown( 7 ), 'methane', 0, 1, calm ).reason, 'tech' );
+		assert.ok( R.build( c, 'methane', 0, 1, calm ).ok );
+
+	} );
+
+	test( 'land: rings bought in order, by level; then built on, ice and all', () => {
+
+		let c = grown( 6 );
+		assert.equal( R.build( c, 'drill', - 1, - 1, calm ).reason, 'grid' );
+		let r = R.buyLand( c, calm );
+		assert.ok( r.ok );
+		c = r.colony;
+		assert.deepEqual( R.rangeOf( c ), { lo: - 1, hi: 10, size: 12 } );
+		assert.ok( R.build( c, 'drill', - 1, - 1, calm ).ok );
+		assert.equal( R.build( c, 'solar', - 2, 0, calm ).reason, 'grid' );
+		assert.equal( R.buyLand( c, calm ).reason, 'level' );
+		const { east, north } = R.cellMiddle( - 1, 10 );
+		assert.deepEqual( R.cellAt( east, north, c ), { x: - 1, y: 10 } );
+		assert.equal( R.cellAt( east, north ), null );
+		c = { ...c, spent: R.LEVELS[ 7 ].from };
+		c = R.buyLand( R.buyLand( c, calm ).colony, calm ).colony;
+		assert.equal( c.land, 3 );
+		assert.equal( R.buyLand( c, calm ).reason, 'all' );
+		assert.equal( R.readColony( R.tidy( c, calm ) ).land, 3 );
+
+	} );
+
+	test( 'upgrades: one Mk at a time, by level, ever dearer; more of everything; refunded with the building', () => {
+
+		let c = grown( 2, { places: [ { k: 'solar', x: 0, y: 0 } ] } );
+		assert.equal( R.upgrade( c, 5, 5, calm ).reason, 'none' );
+		assert.equal( R.upgrade( c, 0, 0, calm ).reason, 'level' );
+		c = { ...c, spent: R.LEVELS[ 2 ].from };
+		const power1 = R.powerOf( c, calm ).made;
+		const cost = R.upgradeCost( 'solar', 1 );
+		const r = R.upgrade( c, 0, 0, calm );
+		assert.ok( r.ok );
+		assert.equal( r.mk, 2 );
+		assert.equal( r.colony.stock.cash, c.stock.cash - cost.cash );
+		assert.ok( r.colony.spent > c.spent );
+		assert.ok( R.powerOf( r.colony, calm ).made > power1 );
+		assert.equal( R.upgrade( r.colony, 0, 0, calm ).reason, 'level' );
+		assert.ok( R.upgradeCost( 'solar', 2 ).cash > cost.cash );
+		assert.equal( R.upgradeCost( 'solar', 10 ), null );
+		assert.equal( R.placeCost( r.colony.places[ 0 ] ).cash, R.kindOf( 'solar' ).cost.cash + cost.cash );
+		assert.equal( R.readColony( R.tidy( r.colony, calm ) ).places[ 0 ].mk, 2 );
+		const gone = R.remove( r.colony, 0, 0, calm );
+		assert.equal( gone.colony.stock.cash, r.colony.stock.cash + Math.floor( R.placeCost( r.colony.places[ 0 ] ).cash * R.REFUND ) );
+
+	} );
+
+} );
+
+describe( 'chapter 4: outposts', () => {
+
+	test( 'set up by level, filling their own stores, brought home by cargo runs for fuel', () => {
+
+		let c = grown( 8 );
+		assert.equal( R.growOutpost( c, 'polar', calm ).reason, 'level' );
+		c = grown( 9 );
+		c = { ...c, stock: { ...c.stock, fuel: 2000 } };
+		assert.equal( R.growOutpost( c, 'canyon', calm ).reason, 'level' );
+		let r = R.growOutpost( c, 'polar', calm );
+		assert.ok( r.ok, r.reason );
+		c = r.colony;
+		assert.equal( R.sendCargo( c, 'polar', calm ).reason, 'empty' );
+		c = R.runColony( c, calm + 4 * H );
+		assert.ok( Math.abs( c.outposts.polar.stock.water - 600 ) < 1 );
+		assert.equal( R.sendCargo( { ...c, stock: { ...c.stock, fuel: 10 } }, 'polar', calm + 4 * H ).reason, 'fuel' );
+		r = R.sendCargo( c, 'polar', calm + 4 * H );
+		assert.ok( r.ok, r.reason );
+		assert.deepEqual( r.load, { water: 600 } );
+		assert.equal( r.colony.stock.fuel, c.stock.fuel - R.outpostOf( 'polar' ).fuel );
+		assert.equal( R.sendCargo( r.colony, 'polar', calm + 4 * H ).reason, 'away' );
+		const water = r.colony.stock.water;
+		const store = R.storeOf( r.colony );
+		const landed = R.runColony( r.colony, r.due + 1000 );
+		assert.equal( landed.cargo.length, 0 );
+		assert.equal( landed.stock.water, Math.min( store, water + 600 ) );
+		// Mk 2: twice as much, for 0.6 of the first's cost; Mk 3 the top.
+		r = R.growOutpost( landed, 'polar', r.due + 1000 );
+		assert.equal( r.mk, 2 );
+		r = R.growOutpost( r.colony, 'polar', r.due + 1000 );
+		assert.equal( R.growOutpost( r.colony, 'polar', r.due + 1000 ).reason, 'top' );
+		const kept = R.readColony( JSON.parse( JSON.stringify( R.tidy( r.colony, calm ) ) ) );
+		assert.equal( kept.outposts.polar.mk, 3 );
+
+	} );
+
+} );
+
+describe( 'chapter 5: the spaceport and terraforming', () => {
+
+	test( 'metals launched for coins, a day\'s at most, from a spaceport', () => {
+
+		let c = grown( 11 );
+		assert.equal( R.exportMetals( c, 100, calm ).reason, 'port' );
+		const r = R.build( c, 'spaceport', 0, 1, calm );
+		assert.ok( r.ok, r.reason );
+		c = r.colony;
+		assert.equal( R.build( c, 'spaceport', 0, 2, calm ).reason, 'one' );
+		let x = R.exportMetals( c, 100, calm );
+		assert.equal( x.coins, 50 );
+		assert.equal( x.colony.stock.fuel, 400 - R.EXPORT_FUEL );
+		x = R.exportMetals( c, 1000, calm, 30 );
+		assert.equal( x.sent, 60 );
+		assert.equal( x.coins, 30 );
+		assert.equal( R.exportMetals( c, 100, calm, 2 ).reason, 'cap' );
+		assert.equal( R.exportMetals( c, 5, calm ).reason, 'kind' );
+		assert.equal( R.runFuel( c, 'polar' ), R.outpostOf( 'polar' ).fuel / 2 );
+
+	} );
+
+	test( 'terraformers make gas, given to the meter', () => {
+
+		let c = grown( 12 );
+		assert.equal( R.build( c, 'terraformer', 0, 1, calm ).reason, 'tech' );
+		c = R.research( c, 'sabatier', calm ).colony;
+		c = R.research( c, 'atmosphere', calm ).colony;
+		c = R.build( c, 'terraformer', 0, 1, calm ).colony;
+		c = { ...c, places: [ ...c.places, { k: 'reactor', x: 0, y: 2 } ] };
+		c = R.runColony( c, calm + 10 * H );
+		assert.ok( Math.abs( c.stock.terra - 100 ) < 0.5, c.stock.terra );
+		const r = R.release( c, calm + 10 * H );
+		assert.equal( r.given, Math.floor( c.stock.terra ) );
+		assert.equal( R.release( r.colony, calm + 10 * H ).reason, 'none' );
+		assert.equal( R.terraStage( 0 ).n, 0 );
+		assert.equal( R.terraStage( 150000 ).name, 'Pink sky' );
+
+	} );
+
+} );
+
 describe( 'the Worker: /api/colony', () => {
 
 	test( 'made the first time, built on, taken down, kept', async () => {
@@ -477,6 +668,43 @@ describe( 'the Worker: /api/colony', () => {
 		assert.equal( res.body.reason, 'done' );
 		res = await call( fillColony, base, { ...me, order: 7 }, calm + 3000 );
 		assert.equal( res.status, 400 );
+
+	} );
+
+	test( 'research, land, cargo, a launch for coins (a day\'s at most) and terraforming, through the Worker', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		let res = await call( researchColony, base, { ...me, tech: 'drills' }, calm + 1000 );
+		assert.equal( res.body.reason, 'level' );
+		const state = grown( 12, { places: [ { k: 'spaceport', x: 0, y: 1 }, ...Array.from( { length: 10 }, ( _, x ) => ( { k: 'silo', x, y: 9 } ) ) ], outposts: { polar: { mk: 1, stock: { water: 500 } } } } );
+		state.stock.metals = 1000;
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( state, calm ) ) );
+		res = await call( researchColony, base, { ...me, tech: 'drills' }, calm + 2000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.deepEqual( res.body.colony.techs, [ 'drills' ] );
+		res = await call( landColony, base, me, calm + 3000 );
+		assert.equal( res.body.colony.land, 1 );
+		res = await call( cargoColony, base, { ...me, outpost: 'polar' }, calm + 4000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.colony.cargo.length, 1 );
+		res = await call( exportColony, base, { ...me, n: 400 }, calm + 5000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.coins, 200 );
+		res = await call( exportColony, base, { ...me, n: 400 }, calm + 6000 );
+		assert.equal( res.body.coins, R.EXPORT_DAY - 200 );
+		res = await call( exportColony, base, { ...me, n: 100 }, calm + 7000 );
+		assert.equal( res.body.reason, 'cap' );
+		const paid = base.db.prepare( 'SELECT SUM( coins ) AS coins FROM colony_exports' ).get();
+		assert.equal( paid.coins, R.EXPORT_DAY );
+		res = await call( terraformColony, base, me, calm + 8000 );
+		assert.equal( res.body.reason, 'none' );
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( { ...R.readColony( JSON.parse( base.db.prepare( 'SELECT state FROM colonies' ).get().state ) ), stock: { ...state.stock, terra: 75 } }, calm ) ) );
+		res = await call( terraformColony, base, me, calm + 8500 );
+		assert.equal( res.body.given, 75 );
+		res = await call( postColony, base, me, calm + 9000 );
+		assert.equal( res.body.terra, 75 );
 
 	} );
 

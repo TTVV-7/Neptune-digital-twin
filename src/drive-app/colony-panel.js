@@ -1,6 +1,7 @@
 import './colony.css';
-import { COLONY, GRID, HQ, KINDS, LEVELS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TRUCK, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, ratesOf } from './colony-rules.js';
-import { build, colonyNow, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { COLONY, HQ, KINDS, LEVELS, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
+import { growBoard, growWhy, grown } from './colony-grow.js';
 
 // Your Mars colony's planner (docs/world-drive.md, "Your Mars colony"): the grid seen from above,
 // north up, with the lander in the middle and the ice pale; the stores, the power (and a storm's
@@ -24,6 +25,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 	let drawn = '';
 	let shop = null;
 	let board = null;
+	let later = null;
 
 	function make() {
 
@@ -46,9 +48,10 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 					<div class="colony-info small" hidden></div>
 					<div class="colony-market small"></div>
 					<div class="colony-market colony-orders small"></div>
+					<div class="colony-market colony-grow small"></div>
 				</div>
 			</div>
-			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ TRUCK } ore), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
+			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ truckNow() } ore), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
 			<div class="colony-buttons">
 				<button type="button" class="primary go-colony">🛬 Drive to my colony</button>
 				<button type="button" class="go-quarry">⛏️ Drive to the quarry</button>
@@ -165,7 +168,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		} ), ( () => {
 
 			const node = element( 'div', 'store truck' );
-			node.append( element( 'b', '', `🚚 ${ loadNow() }` ), element( 'span', 'small muted', ` / ${ TRUCK } ore` ), element( 'span', 'small', haulNow().length ? 'on the truck' : '' ) );
+			node.append( element( 'b', '', `🚚 ${ loadNow() }` ), element( 'span', 'small muted', ` / ${ truckNow() } ore` ), element( 'span', 'small', haulNow().length ? 'on the truck' : '' ) );
 			return node;
 
 		} )() );
@@ -194,7 +197,16 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		}
 
 		board.refresh( colony );
-		const shape = JSON.stringify( [ colony.places, picked, chosen, levelOf( colony ).n, KINDS.map( kind => affords( colony, kind.cost ) ) ] );
+		if ( ! later ) {
+
+			later = growBoard( { run: grow } );
+			dialog.querySelector( '.colony-grow' ).replaceChildren( ...later.nodes );
+
+		}
+
+		later.refresh( colony );
+		const place = chosen && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
+		const shape = JSON.stringify( [ colony.places, picked, chosen, levelOf( colony ).n, colony.land, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		if ( shape === drawn ) return;
 		drawn = shape;
 		drawGrid( colony );
@@ -206,9 +218,12 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 	function drawGrid( colony ) {
 
 		const grid = dialog.querySelector( '.colony-grid' );
-		grid.style.setProperty( '--n', GRID.size );
+		const { lo, hi, size } = rangeOf( colony );
+		grid.style.setProperty( '--n', size );
 		const cells = [];
-		for ( let y = GRID.size - 1; y >= 0; y -- ) for ( let x = 0; x < GRID.size; x ++ ) {
+		// (Columns and rows counted from the grid's north-west corner, land and all.)
+		const col = x => x - lo + 1, row = y => hi - y + 1;
+		for ( let y = hi; y >= lo; y -- ) for ( let x = lo; x <= hi; x ++ ) {
 
 			if ( onHQ( x, y ) ) {
 
@@ -217,8 +232,8 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 					const hq = element( 'div', 'cell hq', '🏠' );
 					hq.title = 'Your lander (the HQ): drive into its ring to unload ore';
-					hq.style.gridColumn = `${ x + 1 } / span ${ HQ.w }`;
-					hq.style.gridRow = `${ GRID.size - y } / span ${ HQ.h }`;
+					hq.style.gridColumn = `${ col( x ) } / span ${ HQ.w }`;
+					hq.style.gridRow = `${ row( y ) } / span ${ HQ.h }`;
 					cells.push( hq );
 
 				}
@@ -231,11 +246,11 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			const kind = place ? kindOf( place.k ) : null;
 			const button = element( 'button', `cell${ isIce( x, y ) ? ' ice' : '' }${ place ? ' built' : '' }`, kind?.icon ?? '' );
 			button.type = 'button';
-			button.style.gridColumn = `${ x + 1 }`;
-			button.style.gridRow = `${ GRID.size - y }`;
+			button.style.gridColumn = `${ col( x ) }`;
+			button.style.gridRow = `${ row( y ) }`;
 			button.dataset.x = x;
 			button.dataset.y = y;
-			const fits = picked && ! place ? ! buildBlock( { ...colony, stock: { steel: 1e9, water: 1e9, ore: 1e9 } }, picked, x, y ) : false;
+			const fits = picked && ! place ? ! buildBlock( { ...colony, stock: { cash: 1e9, steel: 1e9, water: 1e9, ore: 1e9, metals: 1e9, fuel: 1e9 } }, picked, x, y ) : false;
 			if ( fits ) button.classList.add( 'fits' );
 			if ( chosen && chosen.x === x && chosen.y === y ) button.classList.add( 'chosen' );
 			button.setAttribute( 'aria-label', place ? kind.name : `${ isIce( x, y ) ? 'Ice' : 'Empty' } cell` );
@@ -284,8 +299,24 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		info.hidden = ! place;
 		if ( ! place ) return;
 		const kind = kindOf( place.k );
-		const back = costText( kind.cost, REFUND );
-		info.replaceChildren( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'p', '', kind.does ) );
+		const back = costText( placeCost( place ), REFUND );
+		info.replaceChildren( ...placeInfo( colony, place, async () => {
+
+			if ( busy ) return;
+			busy = true;
+			const result = await upgrade( player(), place.x, place.y );
+			busy = false;
+			if ( result.ok ) {
+
+				count( 'upgrade' );
+				note( `${ kind.icon } ${ kind.name } upgraded to Mk ${ result.mk }.` );
+				onBuilt();
+
+			} else note( why( result.reason, kind ) );
+			drawn = '';
+			render();
+
+		} ) );
 		const take = element( 'button', 'danger', `Take it down (get back ${ back })` );
 		take.type = 'button';
 		take.addEventListener( 'click', async () => {
@@ -306,6 +337,23 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 		} );
 		info.append( take );
+
+	}
+
+	async function grow( what, arg ) {
+
+		if ( busy ) return;
+		busy = true;
+		const result = await growStep( player(), what, arg );
+		busy = false;
+		if ( result.ok ) {
+
+			count( what );
+			note( grown( what, result ) );
+			onBuilt();
+
+		} else note( why( result.reason ) );
+		render();
 
 	}
 
@@ -429,7 +477,22 @@ export function nextStep( colony, rates ) {
 	}
 
 	if ( ! has( 'reactor' ) ) return 'Save up for a ☢️ <b>fission reactor</b>: power no dust storm can cut.';
-	return level.next ? `Keep building: ${ level.next.from - level.spent } more spent on buildings makes it a ${ level.next.icon } ${ level.next.name }.` : 'Your colony is a town! More is coming to Mars soon.';
+	if ( level.n >= 6 ) {
+
+		if ( ! has( 'lab' ) ) return 'You\'re a Settlement: build a 🔬 <b>research lab</b> (it needs 3 crew) and open the research tree (🔬 Grow).';
+		if ( ! colony.techs?.length ) return colony.stock.science >= 40 ? 'Research your first upgrade: open <b>🔬 Grow</b>.' : 'Your lab is making research points: spend them in <b>🔬 Grow</b>.';
+		if ( ! colony.land ) return 'Buy a ring of <b>land</b> (🔬 Grow) to grow your grid, with new ice in it.';
+		if ( ! colony.techs.includes( 'sabatier' ) ) return 'Research the <b>Sabatier process</b> for rocket fuel: the outposts and spaceport need it.';
+
+	}
+
+	if ( level.n >= 9 && ! colony.outposts?.polar ) return 'Set up the 🧊 <b>polar ice camp</b> (🔬 Grow, Outposts): water by the cargo load.';
+	if ( level.n >= 10 && ! colony.outposts?.canyon ) return 'Set up the 🏜️ <b>canyon mine</b> in Valles Marineris: ore and 💎 rare metals.';
+	if ( level.n >= 11 && ! has( 'spaceport' ) ) return 'Build the 🚀 <b>spaceport</b>: launch rare metals to Earth for coins for your garage.';
+	if ( level.n >= 12 && ! has( 'terraformer' ) ) return 'Research <b>atmosphere engineering</b> and build 🌍 terraformers: every colony warms the same Mars.';
+	if ( level.n >= 12 && colony.stock.terra >= 1 ) return 'Release your 🌍 terraforming gas (🔬 Grow) into the sky everyone shares.';
+	if ( level.n >= 3 && colony.places.every( place => ( place.mk ?? 1 ) < 2 ) ) return 'Click a building to <b>upgrade</b> it to Mk 2: it makes half as much again (and so does everything it does).';
+	return level.next ? `Keep building: ${ Math.ceil( level.next.from - level.spent ).toLocaleString( 'en-US' ) } more spent makes it a ${ level.next.icon } ${ level.next.name }.` : 'You\'re the Capital of Mars. Keep terraforming: the whole planet changes as the meter fills.';
 
 }
 
@@ -439,9 +502,53 @@ export const shown = colony => RESOURCES.filter( res => ! res.from || levelOf( c
 // A building not open yet at the colony's level: the level's name it opens at, or null.
 export function lockedAt( colony, kind ) {
 
-	if ( ! kind.level || levelOf( colony ).n >= kind.level ) return null;
-	const at = LEVELS.find( level => level.n === kind.level );
-	return `${ at.icon } ${ at.name }`;
+	if ( kind.level && levelOf( colony ).n < kind.level ) {
+
+		const at = LEVELS.find( level => level.n === kind.level );
+		return `${ at.icon } ${ at.name }`;
+
+	}
+
+	if ( kind.tech && ! ( colony?.techs ?? [] ).includes( kind.tech ) ) return `🔬 ${ TECHS.find( tech => tech.id === kind.tech ).name }`;
+	return null;
+
+}
+
+// A building's name, what it does, its Mk and a button to upgrade it (doUpgrade()), for the info box.
+export function placeInfo( colony, place, doUpgrade ) {
+
+	const kind = kindOf( place.k );
+	const mk = place.mk ?? 1;
+	const out = [ element( 'b', '', `${ kind.icon } ${ kind.name }${ mk > 1 ? ` · Mk ${ mk }` : '' }` ), element( 'p', '', `${ kind.does }${ mk > 1 ? ` (Mk ${ mk }: all ×${ MKS[ mk - 1 ].times })` : '' }.` ) ];
+	const cost = upgradeCost( place.k, mk );
+	if ( cost ) {
+
+		const next = MKS[ mk ];
+		const open = levelOf( colony ).n >= next.level;
+		const button = element( 'button', 'upgrade', open ? `⬆️ Mk ${ mk + 1 }: ×${ next.times } · ${ costText( cost ) }` : `⬆️ Mk ${ mk + 1 } opens at ${ LEVELS[ next.level - 1 ].icon } ${ LEVELS[ next.level - 1 ].name }` );
+		button.type = 'button';
+		button.disabled = ! open || ! affords( colony, cost );
+		button.addEventListener( 'click', doUpgrade );
+		out.push( button );
+
+	}
+
+	return out;
+
+}
+
+// A chapter 3 to 5 step (colony-grow.js's run): 'research' a tech, 'land', 'outpost' or 'cargo' an
+// outpost, 'export' metals, 'terraform'.
+export function growStep( player, what, arg ) {
+
+	return {
+		research: () => research( player, arg ),
+		land: () => buyLand( player ),
+		outpost: () => growOutpost( player, arg ),
+		cargo: () => sendCargo( player, arg ),
+		export: () => exportMetals( player, arg ),
+		terraform: () => terraform( player ),
+	}[ what ]();
 
 }
 
@@ -451,6 +558,7 @@ export function why( reason, kind = null ) {
 		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
 		short: 'Not that much in store.',
 		level: kind ? `The ${ kind.name.toLowerCase() } opens when your colony is a ${ lockedAt( { spent: 0 }, kind ) ?? 'bigger colony' }.` : 'Your colony has to grow first.',
+		tech: kind?.tech ? `Research ${ TECHS.find( tech => tech.id === kind.tech ).name } first (🔬 Grow).` : 'Research it first.',
 		gone: 'That order\'s gone: Earth has new ones.',
 		done: 'You\'ve filled that one already.',
 		ice: 'Ice drills go on the ice: the pale cells.',
@@ -462,6 +570,7 @@ export function why( reason, kind = null ) {
 		slow: 'Too many at once: try again in a minute.',
 		busy: 'That changed just now: try again.',
 		none: 'Nothing there to take down.',
+		...growWhy,
 	}[ reason ] ?? 'Couldn\'t do that just now.';
 
 }

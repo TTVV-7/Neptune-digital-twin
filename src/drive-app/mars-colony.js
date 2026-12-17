@@ -2,7 +2,7 @@ import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture,
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt } from './colony-rules.js';
+import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
 // Your Mars colony, drawn (docs/world-drive.md, "Your Mars colony"; colony-rules.js, colony.js): the
 // grid on the plain by Jezero, its ice, the lander you came in (the HQ, with its unloading ring) and
@@ -40,8 +40,10 @@ const GRAVITY = 3.71;
 // bodyOf( id ): a world's body; colony(): colony.js's colonyNow(); gone( id ): whether a rock's down
 // (rockGone); load(): ore on the truck; carObject(): the car's pivot (the ore rides on its roof);
 // onSmash( rock ): a rock driven into fast enough: true if it broke onto the truck; onUnload(): in
-// the HQ's ring with ore on.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onSmash = () => false, onUnload = () => {}, onRefused = () => {} } ) {
+// the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
+// which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
+// colony.
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
 
 	let world = null;
 	const built = new Map();
@@ -50,6 +52,9 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	colliders.name = 'mars-colony-colliders';
 	const chunks = [];
 	let grid = null;
+	let gridLand = 0;
+	let gridStage = 0;
+	let skyK = 0;
 	let rocks = null;
 	let since = 1;
 	let armed = true;
@@ -170,6 +175,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const body = bodyOf( world );
 		if ( body?.heightAt( COLONY.lat, COLONY.lon ) == null ) return;
 		if ( ! anchor ) makeAnchor( body );
+		const stage = terraStage( terra() );
+		const k = terraSky( stage.total );
+		if ( Math.abs( k - skyK ) > 1e-3 ) {
+
+			skyK = k;
+			body.terraform?.( k );
+
+		}
+
 		const here = offsetOf( focus );
 		const fromHQ = Math.hypot( here.east, here.north );
 		const fromQuarry = Math.hypot( here.east - QUARRY.east, here.north - QUARRY.north );
@@ -181,7 +195,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		// The colony: its grid, lander and buildings near the car.
 		if ( fromHQ < NEAR ) {
 
-			if ( ! grid ) makeGrid( body );
+			if ( grid && ( ( now && ( now.land ?? 0 ) !== gridLand ) || stage.n !== gridStage ) ) dropGrid();
+			if ( ! grid ) makeGrid( body, now?.land ?? 0, stage.n );
 			if ( look && now ) {
 
 				const parts = partsOf( now );
@@ -262,7 +277,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
+		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -309,8 +324,9 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
-	// The grid: faint lines over the plain, the ice cells pale, each draped on the ground.
-	function makeGrid( body ) {
+	// The grid: faint lines over the plain (the land bought and all), the ice cells pale, each draped
+	// on the ground.
+	function makeGrid( body, land = 0, stage = 0 ) {
 
 		const model = new Group();
 		model.name = 'mars-colony-grid';
@@ -322,12 +338,13 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		};
 
-		const half = GRID.size * GRID.cell / 2;
+		const { lo, hi, size } = rangeOf( { land } );
+		const half = size * GRID.cell / 2;
 		const points = [];
-		for ( let i = 0; i <= GRID.size; i ++ ) {
+		for ( let i = 0; i <= size; i ++ ) {
 
 			const a = - half + i * GRID.cell;
-			for ( let s = 0; s < GRID.size * 2; s ++ ) {
+			for ( let s = 0; s < size * 2; s ++ ) {
 
 				const b0 = - half + s * GRID.cell / 2, b1 = b0 + GRID.cell / 2;
 				points.push( a, ground( a, b0 ) + 0.12, - b0, a, ground( a, b1 ) + 0.12, - b1 );
@@ -343,6 +360,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const ice = new MeshStandardMaterial( { color: 0xe8f6ff, emissive: 0x3a6a88, emissiveIntensity: 0.25, roughness: 0.4, transparent: true, opacity: 0.85 } );
 		for ( const [ x, y ] of ICE ) {
 
+			if ( x < lo || y < lo || x > hi || y > hi ) continue;
 			const { east, north } = cellMiddle( x, y );
 			const patch = drape( ( de, dn ) => ground( east + de, north + dn ) + 0.18, GRID.cell - 1.2, 6 );
 			patch.material = ice;
@@ -351,10 +369,35 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		}
 
+		// Terraformed far enough: meltwater pools round the grid (Thaw), and lichen (Green Mars).
+		if ( stage >= 4 ) {
+
+			const pool = new MeshStandardMaterial( { color: 0x3f7fb8, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.85 } );
+			const moss = new MeshStandardMaterial( { color: 0x5f8a3a, roughness: 1 } );
+			let h = 0x9e3779b9;
+			for ( let i = 0; i < ( stage >= 5 ? 26 : 9 ); i ++ ) {
+
+				h = Math.imul( h ^ ( h >>> 15 ), 0x2c1b3c6d ) >>> 0;
+				const a = h / 0x100000000 * Math.PI * 2;
+				h = Math.imul( h ^ ( h >>> 13 ), 0x297a2d39 ) >>> 0;
+				const r = half + 25 + h / 0x100000000 * 160;
+				const east = Math.cos( a ) * r, north = Math.sin( a ) * r;
+				const green = stage >= 5 && i % 3 !== 0;
+				const patch = drape( ( de, dn ) => ground( east + de, north + dn ) + ( green ? 0.1 : 0.15 ), ( green ? 22 : 14 ) + ( i % 4 ) * 4, 8, true );
+				patch.material = green ? moss : pool;
+				patch.position.set( east, 0, - north );
+				model.add( patch );
+
+			}
+
+		}
+
 		placeOn( body, model, COLONY.lat, COLONY.lon, 0, 0 );
 		// placeOn turns it by the ground's up; its y is the height over the colony's middle.
 		body.group.add( model );
 		grid = model;
+		gridLand = land;
+		gridStage = stage;
 
 	}
 
@@ -735,13 +778,15 @@ function dispose( object ) {
 
 }
 
-// A square of ground `size` m across, `steps` cells a side, its corners at heights( de, dn ).
-function drape( heights, size, steps ) {
+// A square of ground `size` m across, `steps` cells a side, its corners at heights( de, dn ); with
+// `round`, squeezed to a disc.
+function drape( heights, size, steps, round = false ) {
 
 	const points = [], index = [];
 	for ( let i = 0; i <= steps; i ++ ) for ( let j = 0; j <= steps; j ++ ) {
 
-		const de = ( i / steps - 0.5 ) * size, dn = ( j / steps - 0.5 ) * size;
+		const u = i / steps * 2 - 1, v = j / steps * 2 - 1;
+		const de = ( round ? u * Math.sqrt( 1 - v * v / 2 ) : u ) * size / 2, dn = ( round ? v * Math.sqrt( 1 - u * u / 2 ) : v ) * size / 2;
 		points.push( de, heights( de, dn ), - dn );
 
 	}
@@ -1394,5 +1439,243 @@ export function makeOrePile( size ) {
 	}
 
 	return model;
+
+}
+
+// A research lab (chapter 3): a long white block with a glass front, a dish on its roof that turns to
+// track the sky, and lit screens inside.
+export function makeLab( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-lab';
+	model.add( pad() );
+	model.add( box( 9, 3.6, 6, white(), 0, 2.1, 0.8 ) );
+	model.add( box( 9.1, 0.35, 6.1, orange(), 0, 4.05, 0.8 ) );
+	const glass = new MeshBasicMaterial( { color: 0x8fd8ff } );
+	model.add( box( 7, 1.6, 0.1, glass, 0, 2.4, - 2.25 ) );
+	const dish = new Group();
+	dish.position.set( 2.4, 4.3, 1.6 );
+	dish.add( strut( [ 0, 0, 0 ], [ 0, 1.6, 0 ], 0.15, metal() ) );
+	const bowl = new Mesh( new SphereGeometry( 1.6, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.32 ), new MeshStandardMaterial( { color: 0xf2f2f2, roughness: 0.4, metalness: 0.3, side: DoubleSide } ) );
+	bowl.rotation.x = Math.PI * 0.75;
+	bowl.position.y = 1.9;
+	dish.add( bowl );
+	model.add( dish );
+	const animate = ( dt, t, share ) => {
+
+		dish.rotation.y = t * 0.25 * share;
+
+	};
+	if ( art ) dress( model, 'lab', { body: [ 'lab' ], swaps: [ [ dish, 'lab_dish' ] ], keep: model.children.filter( child => child.material === glass ) } );
+	return { model, walls: wallsOf( 9.5, 5, 7 ), animate };
+
+}
+
+// A big silo (chapter 3): three tall tanks banded orange, with a catwalk over them.
+export function makeSilo( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-silo';
+	model.add( pad() );
+	for ( const [ x, z ] of [ [ - 2.8, - 1.6 ], [ 2.8, - 1.6 ], [ 0, 3 ] ] ) {
+
+		model.add( cylinder( 2.3, 2.3, 9, white(), 20 ).translateX( x ).translateY( 4.8 ).translateZ( z ) );
+		model.add( new Mesh( new SphereGeometry( 2.3, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2 ), white() ).translateX( x ).translateY( 9.3 ).translateZ( z ) );
+		model.add( cylinder( 2.33, 2.33, 0.6, orange(), 20 ).translateX( x ).translateY( 7 ).translateZ( z ) );
+
+	}
+
+	model.add( strut( [ - 2.8, 10.4, - 1.6 ], [ 2.8, 10.4, - 1.6 ], 0.2, metal() ), strut( [ 0, 10.4, - 1.6 ], [ 0, 10.4, 3 ], 0.2, metal() ) );
+	if ( art ) dress( model, 'silo', { body: [ 'silo' ] } );
+	return { model, walls: wallsOf( 10.5, 10, 10 ) };
+
+}
+
+// A methane plant (chapter 3): a Sabatier reactor (a ribbed column), two round fuel tanks and a flare
+// stack with a flame.
+export function makeMethanePlant( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-methane';
+	model.add( pad() );
+	model.add( cylinder( 1.2, 1.2, 6, metal(), 16 ).translateX( - 3 ).translateY( 3.3 ).translateZ( 1.5 ) );
+	for ( let i = 0; i < 5; i ++ ) model.add( cylinder( 1.4, 1.4, 0.25, dark(), 16 ).translateX( - 3 ).translateY( 1.2 + i * 1.1 ).translateZ( 1.5 ) );
+	for ( const [ x, z ] of [ [ 1.6, - 2 ], [ 1.6, 2.6 ] ] ) {
+
+		model.add( new Mesh( new SphereGeometry( 2.1, 20, 14 ), white() ).translateX( x ).translateY( 3 ).translateZ( z ) );
+		for ( const dx of [ - 1.2, 1.2 ] ) model.add( strut( [ x + dx, 0.3, z ], [ x + dx * 0.6, 1.6, z ], 0.12, metal() ) );
+
+	}
+
+	model.add( strut( [ - 3, 4, 1.5 ], [ 1.6, 3, - 2 ], 0.15, metal() ) );
+	model.add( strut( [ 4.6, 0.3, - 4.4 ], [ 4.6, 8, - 4.4 ], 0.22, dark() ) );
+	const flame = new Mesh( new SphereGeometry( 0.5, 10, 8 ), new MeshBasicMaterial( { color: 0x6fb6ff, transparent: true, opacity: 0.85, depthWrite: false } ) );
+	flame.position.set( 4.6, 8.4, - 4.4 );
+	model.add( flame );
+	const animate = ( dt, t, share ) => {
+
+		flame.visible = share > 0.05;
+		flame.scale.set( 1, 1.4 + Math.sin( t * 11 ) * 0.35, 1 );
+
+	};
+	if ( art ) dress( model, 'methane', { body: [ 'methane' ], keep: [ flame ] } );
+	return { model, walls: wallsOf( 11, 6, 10 ), animate };
+
+}
+
+// An auto-hauler (chapter 3): a robot dump truck parked on its charging pad, rocking as it loads,
+// with an amber light turning on its cab.
+export function makeHauler( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-hauler';
+	model.add( pad() );
+	const truck = new Group();
+	truck.position.y = 0.3;
+	truck.add( box( 3, 1, 7, dark(), 0, 1.4, 0 ) );
+	truck.add( box( 2.8, 1.6, 1.8, white(), 0, 2.6, - 2.4 ) );
+	const bed = box( 3.2, 1.4, 4.4, orange(), 0, 2.6, 1.1 );
+	truck.add( bed );
+	for ( const x of [ - 1.7, 1.7 ] ) for ( const z of [ - 2.4, 0.4, 2.6 ] ) {
+
+		const wheel = cylinder( 0.75, 0.75, 0.6, dark(), 14 );
+		wheel.rotation.z = Math.PI / 2;
+		wheel.position.set( x, 0.75, z );
+		truck.add( wheel );
+
+	}
+
+	const lamp = new Mesh( new SphereGeometry( 0.25, 10, 8 ), new MeshBasicMaterial( { color: 0xffb02a } ) );
+	lamp.position.set( 0, 3.6, - 2.4 );
+	truck.add( lamp );
+	model.add( truck );
+	const animate = ( dt, t, share ) => {
+
+		truck.position.z = Math.sin( t * 0.4 * share ) * 1.5;
+		lamp.visible = Math.sin( t * 6 ) > 0;
+
+	};
+	if ( art ) dress( model, 'hauler', { body: [ 'hauler_pad' ], swaps: [ [ truck, 'hauler' ] ], keep: [ lamp ] } );
+	return { model, walls: wallsOf( 4, 4, 9 ), animate };
+
+}
+
+// The spaceport (chapter 5): a launch pad with its tower and a rocket on it, that lifts off now and
+// then and comes back down (a launch to Earth).
+export function makeSpaceport( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-spaceport';
+	model.add( pad() );
+	model.add( cylinder( 5.4, 5.6, 0.8, new MeshStandardMaterial( { color: 0x5a5e66, roughness: 0.8 } ), 28 ).translateY( 0.6 ) );
+	model.add( box( 1.4, 20, 1.4, orange(), 4.4, 10.8, 0 ) );
+	for ( let y = 3; y < 20; y += 4 ) model.add( strut( [ 4.4, y, 0 ], [ 1.2, y, 0 ], 0.12, metal() ) );
+	const rocket = new Group();
+	rocket.position.y = 1;
+	rocket.add( cylinder( 1.2, 1.2, 12, white(), 20 ).translateY( 6 ) );
+	rocket.add( new Mesh( new CylinderGeometry( 0.05, 1.2, 3.4, 20 ), white() ).translateY( 13.7 ) );
+	rocket.add( cylinder( 1.22, 1.22, 0.8, orange(), 20 ).translateY( 9.5 ) );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const a = i / 4 * Math.PI * 2;
+		const fin = box( 0.12, 2.4, 1.6, dark(), Math.cos( a ) * 1.4, 1.4, Math.sin( a ) * 1.4 );
+		fin.rotation.y = - a;
+		rocket.add( fin );
+
+	}
+
+	const flame = new Mesh( new CylinderGeometry( 0.9, 0.1, 5, 12 ), new MeshBasicMaterial( { color: 0xffb347, transparent: true, opacity: 0.85, depthWrite: false } ) );
+	flame.position.y = - 2.4;
+	flame.visible = false;
+	rocket.add( flame );
+	model.add( rocket );
+	// A launch every LAUNCH s: up for 12 s, gone, then back down for 10.
+	const LAUNCH = 90;
+	const animate = ( dt, t ) => {
+
+		const k = t % LAUNCH;
+		if ( k < 12 ) {
+
+			rocket.position.y = 1 + 0.9 * k * k;
+			flame.visible = true;
+
+		} else if ( k < 70 ) {
+
+			rocket.visible = false;
+			flame.visible = false;
+
+		} else if ( k < 80 ) {
+
+			rocket.visible = true;
+			const left = 80 - k;
+			rocket.position.y = 1 + 1.4 * left * left;
+			flame.visible = true;
+
+		} else {
+
+			rocket.visible = true;
+			rocket.position.y = 1;
+			flame.visible = false;
+
+		}
+
+		flame.scale.y = 1 + Math.sin( t * 20 ) * 0.15;
+
+	};
+	if ( art ) dress( model, 'spaceport', { body: [ 'spaceport' ], swaps: [ [ rocket, 'rocket' ] ], keep: [ flame ] } );
+	return { model, walls: wallsOf( 11, 2, 11 ), animate };
+
+}
+
+// A terraformer (chapter 5): a tall factory stack venting greenhouse gas, a plume rising off it.
+export function makeTerraformer( { art = true } = {} ) {
+
+	const model = new Group();
+	model.name = 'mars-colony-terraformer';
+	model.add( pad() );
+	model.add( box( 8, 4, 7, metal(), 0, 2.3, 1 ) );
+	model.add( cylinder( 1.6, 2.2, 16, white(), 20 ).translateX( - 2 ).translateY( 8 ).translateZ( - 2 ) );
+	model.add( cylinder( 1.65, 1.65, 0.8, new MeshStandardMaterial( { color: 0x3fae4a, roughness: 0.5 } ), 20 ).translateX( - 2 ).translateY( 13 ).translateZ( - 2 ) );
+	const puffs = [];
+	const map = puffTexture();
+	for ( let i = 0; i < 6; i ++ ) {
+
+		const puff = new Sprite( new SpriteMaterial( { map, color: 0xd8e8f0, transparent: true, opacity: 0.5, depthWrite: false } ) );
+		model.add( puff );
+		puffs.push( puff );
+
+	}
+
+	const animate = ( dt, t, share ) => {
+
+		puffs.forEach( ( puff, i ) => {
+
+			const k = ( t * 0.12 + i / puffs.length ) % 1;
+			puff.visible = share > 0.05;
+			puff.position.set( - 2 + k * 4, 16.5 + k * 18, - 2 + k * 2 );
+			puff.scale.setScalar( 3 + k * 10 );
+			puff.material.opacity = 0.5 * ( 1 - k );
+
+		} );
+
+	};
+	if ( art ) dress( model, 'terraformer', { body: [ 'terraformer' ] } );
+	return { model, walls: wallsOf( 9, 6, 9 ), animate };
+
+}
+
+// How far terraforming has turned Mars's sky (body.terraform's k, 0 to 1) at meter `total`: pink by the
+// Pink sky stage, blue by Blue noon.
+export function terraSky( total ) {
+
+	const stages = [ [ 0, 0 ], [ 20000, 0.08 ], [ 100000, 1 / 3 ], [ 400000, 1 ] ];
+	for ( let i = 1; i < stages.length; i ++ ) {
+
+		const [ a, ka ] = stages[ i - 1 ], [ b, kb ] = stages[ i ];
+		if ( total < b ) return ka + ( kb - ka ) * Math.max( 0, total - a ) / ( b - a );
+
+	}
+
+	return 1;
 
 }

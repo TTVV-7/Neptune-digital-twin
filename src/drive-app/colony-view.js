@@ -1,8 +1,9 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { GRID, HQ, KINDS, QUARRY, REFUND, affords, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, ratesOf } from './colony-rules.js';
-import { build, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
-import { lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
+import { HQ, KINDS, QUARRY, REFUND, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { growStep, placeInfo, lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
+import { growBoard, grown } from './colony-grow.js';
 
 // Your Mars colony from above (docs/world-drive.md, "Your Mars colony"), the way a city builder is
 // played: the drive paused, the camera up over the real colony, moved by dragging (or WASD), turned
@@ -40,7 +41,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	let hover = null;
 	let busy = false;
 	let drawn = '';
-	// The market ('sell') or Earth's orders ('orders') open in the info box, or null.
+	// The market ('sell'), Earth's orders ('orders') or the later chapters ('grow', colony-grow.js)
+	// open in the info box, or null.
 	let selling = null;
 	let shop = null;
 	let timer = 0;
@@ -78,6 +80,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 				<div class="cv-go">
 					<button type="button" class="cv-orders" title="Earth's orders: send what they want for more than the market pays">📋 Orders</button>
 					<button type="button" class="cv-sell" title="Sell steel, water or ore to Earth for Mars dollars">💵 Sell</button>
+					<button type="button" class="cv-grow" title="Research, land, outposts, the spaceport and terraforming">🔬 Grow</button>
 					<button type="button" class="cv-home" title="Back over your lander">🏠</button>
 					<button type="button" class="cv-quarry" title="Over to the quarry">⛏️</button>
 					<button type="button" class="cv-plan" title="The flat plan">🗺️ Plan</button>
@@ -88,7 +91,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		document.body.append( root );
 		root.querySelector( '.cv-drive' ).addEventListener( 'click', () => onDrive() );
 		root.querySelector( '.cv-plan' ).addEventListener( 'click', () => openPlan() );
-		for ( const which of [ 'sell', 'orders' ] ) root.querySelector( `.cv-${ which }` ).addEventListener( 'click', () => {
+		for ( const which of [ 'sell', 'orders', 'grow' ] ) root.querySelector( `.cv-${ which }` ).addEventListener( 'click', () => {
 
 			selling = selling === which ? null : which;
 			if ( selling ) chosen = null;
@@ -265,8 +268,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const at = groundUnder( x, y );
 		if ( ! at ) return null;
-		const cell = cellAt( at.east, at.north );
-		return cell && cell.x >= 0 && cell.y >= 0 && cell.x < GRID.size && cell.y < GRID.size ? cell : null;
+		return cellAt( at.east, at.north, colonyNow() );
 
 	}
 
@@ -447,6 +449,23 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	}
 
+	async function grow( what, arg ) {
+
+		if ( busy ) return;
+		busy = true;
+		const result = await growStep( player(), what, arg );
+		busy = false;
+		if ( result.ok ) {
+
+			count( what );
+			note( grown( what, result ) );
+			onBuilt();
+
+		} else note( why( result.reason ) );
+		render();
+
+	}
+
 	async function fillOne( order ) {
 
 		if ( busy ) return;
@@ -585,9 +604,11 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const power = root.querySelector( '.cv-power' );
 		power.className = `cv-power small${ p.share < 1 ? ' short' : '' }`;
 		power.textContent = `⚡ ${ Math.round( p.made * 10 ) / 10 } / ${ p.used }${ p.share < 1 ? ` · at ${ Math.round( p.share * 100 ) }%` : '' }${ p.storm > 0.05 ? ' · 🌪️ storm' : '' }`;
-		const shape = JSON.stringify( [ colony.places, picked, chosen, selling, levelOf( colony ).n, KINDS.map( kind => affords( colony, kind.cost ) ) ] );
+		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
+		const shape = JSON.stringify( [ colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		root.querySelector( '.cv-sell' ).classList.toggle( 'on', selling === 'sell' );
 		root.querySelector( '.cv-orders' ).classList.toggle( 'on', selling === 'orders' );
+		root.querySelector( '.cv-grow' ).classList.toggle( 'on', selling === 'grow' );
 		marks();
 		shop?.refresh( colony );
 		if ( shape === drawn ) return;
@@ -627,7 +648,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		info.classList.toggle( 'market', selling && ! place && ! chosen?.hq );
 		if ( selling && ! place && ! chosen?.hq ) {
 
-			shop = selling === 'sell' ? market( colonyNow, sellSome ) : ordersBoard( fillOne );
+			shop = selling === 'sell' ? market( colonyNow, sellSome ) : selling === 'grow' ? growBoard( { run: grow } ) : ordersBoard( fillOne );
 			info.replaceChildren( ...shop.nodes );
 			shop.refresh( colony );
 			return;
@@ -642,8 +663,24 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		if ( ! place ) return;
 		const kind = kindOf( place.k );
-		const back = costText( kind.cost, REFUND );
-		info.replaceChildren( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'p', '', kind.does ) );
+		const back = costText( placeCost( place ), REFUND );
+		info.replaceChildren( ...placeInfo( colony, place, async () => {
+
+			if ( busy ) return;
+			busy = true;
+			const result = await upgrade( player(), place.x, place.y );
+			busy = false;
+			if ( result.ok ) {
+
+				count( 'upgrade' );
+				note( `${ kind.icon } ${ kind.name } upgraded to Mk ${ result.mk }.` );
+				onBuilt();
+
+			} else note( why( result.reason, kind ) );
+			drawn = '';
+			render();
+
+		} ) );
 		const take = element( 'button', 'danger', `Take it down (get back ${ back })` );
 		take.type = 'button';
 		take.addEventListener( 'click', async () => {
