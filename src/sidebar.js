@@ -183,6 +183,9 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	let handleStart = null;
 	// Snaps for an item dragged across the ground (setMoveSnap): snap-view.js's, or none.
 	let moveSnapper = null;
+	// Push/Pull pressed on something that isn't pushed itself (a drawn rectangle: solids.js makes it
+	// a solid to push up): fn( entry ) gives true when it took the press (setPushOutline).
+	let pushOutline = () => false;
 	const handles = createHandles( {
 		scene,
 		camera,
@@ -1871,7 +1874,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 			const together = selection.length > 1 && selection.includes( hit.entry );
 			if ( ! together && hit.entry !== selected ) select( hit.entry, ! mouse );
-			if ( tool === 'push' && ! together && ! hit.entry.locked ) handles.pickFace( hit.entry, hit.point.clone() );
+			if ( tool === 'push' && ! together && ! hit.entry.locked && ! pushOutline( hit.entry ) ) handles.pickFace( hit.entry, hit.point.clone() );
 			suppressClick = true;
 			return;
 
@@ -2910,6 +2913,12 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		setMoveSnap: snapper => {
 
 			moveSnapper = snapper;
+
+		},
+		// What Push/Pull does pressed on a drawn outline (solids.js): fn( entry ) -> true if it took it.
+		setPushOutline: fn => {
+
+			pushOutline = fn ?? ( () => false );
 
 		},
 		// An item being dragged across the ground (the snap marker stays while it is).

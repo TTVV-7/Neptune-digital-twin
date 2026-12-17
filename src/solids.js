@@ -9,7 +9,9 @@ import { ownToSite, siteToOwn } from './polygon-edit.js';
 import { outlineTool } from './existing.js';
 import { formatArea, formatLength, formatVolume, isImperial, parseLength } from './units.js';
 import { stepOf } from './step-export.js';
-import { SOLID, SolidError, edgesOf, figuresOf, meshOf, normaliseSolid, parsePath, parseProfile, pointsText, saveSolid, withSolid } from './solid-design.js';
+import { SOLID, SolidError, edgesOf, figuresOf, meshOf, normaliseSolid, parsePath, parseProfile, pointsText, reshapeSolid, saveSolid, withSolid } from './solid-design.js';
+import { draftedLines } from './markup-design.js';
+import { isSimple, perimeter, polygonArea } from './polygon.js';
 
 // Solids in the editor (solid-design.js on Manifold): the library's Solid tool (click round an
 // outline in plan: 1 m up) and Sweep tool (click along a path: a 0.3 m square swept along it), the P
@@ -21,8 +23,14 @@ import { SOLID, SolidError, edgesOf, figuresOf, meshOf, normaliseSolid, parsePat
 
 const ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 52h64v12H0z" fill="#5b4a3a"/><path d="M12 50V28l10-8h30v22l-10 8z" fill="#b5b1a8"/><path d="M12 28l10-8h30l-10 8z" fill="#d6d1c7"/><path d="M42 28l10-8v22l-10 8z" fill="#8f8b83"/><circle cx="27" cy="39" r="6" fill="#2a3844"/><path d="M12 50V28l10-8h30v22l-10 8zM12 28h30v22M42 28l10-8" fill="none" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/></svg>';
 const SWEEP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#2a3844"/><path d="M0 52h64v12H0z" fill="#5b4a3a"/><path d="M8 50h22a16 16 0 0 0 16-16V14h10v20a26 26 0 0 1-26 26H8z" fill="#b5b1a8" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/><path d="M46 14h10l-3-5h-10z" fill="#d6d1c7" stroke="#e4e7ea" stroke-width="2" stroke-linejoin="round"/><path d="M13 55h17a21 21 0 0 0 21-21V20" fill="none" stroke="#c9813a" stroke-width="2.5" stroke-dasharray="4 3"/></svg>';
-const SHAPES = { 'extrude: pushed up or through': 'extrude', 'revolve: turned about its axis': 'revolve', 'sweep: along a path': 'sweep' };
-const PLANES = { 'plan (drawn on the ground, up)': 'plan', 'elevation (drawn standing, through)': 'elevation' };
+// How it's made, as the P panel offers it. Changing it turns the solid into one of the same size
+// made the other way (reshapeSolid), rather than reading its outline as something else.
+const SHAPES = { extruded: 'extrude', revolved: 'revolve', swept: 'sweep' };
+const PLANES = { 'flat, pushed up': 'plan', 'standing, pushed through': 'elevation' };
+const MARKUP = 'markup';
+const round3 = v => Math.round( v * 1000 ) / 1000 + 0;
+// Pushed up from a flat outline: the push/pull arrows work on its top, bottom and sides.
+const pushable = p => p.shape === 'extrude' && p.plane !== 'elevation';
 const CORNERS = { none: '', fillet: 'fillet', chamfer: 'chamfer' };
 const OPS = { union: 'joined', subtract: 'cut', intersect: 'overlap' };
 const paint = new MeshStandardMaterial( { color: 0xc4c9ce, roughness: 0.75, metalness: 0.05, flatShading: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 } );
@@ -95,6 +103,8 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 		save: saveSolid,
 		snap: 'lowest',
 		solid: false,
+		// What P shows it (legend.js).
+		settingsText: 'Height, outline, how it\'s made, fillets; exact position',
 		snapShapes: entry => {
 
 			const { edges = [] } = infoOf( entry );
@@ -103,10 +113,37 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 			return { polylines: edges.map( ( [ a, b ] ) => ( { name: entry.state.name, ref: entry, points: [ site( a ), site( b ) ], closed: false } ) ) };
 
 		},
+		// Push/Pull (handles.js): its top and bottom up and down (its height), and, pushed up from a flat
+		// outline, each side of the outline out or in and its corners dragged. Moved up or down, its
+		// level is its own (state.up), not a param: byLevel.
+		lift: {
+			byLevel: true,
+			levels: entry => {
+
+				const base = levelOf( entry );
+				const f = infoOf( entry ).figures;
+				return f ? { base, bottom: base + f.min[ 2 ], top: base + f.max[ 2 ] } : { base, bottom: base, top: base + ( entry.params.height ?? 0 ) };
+
+			},
+			top: ( params, levels, top ) => pushable( params ) && Number.isFinite( top ) ? { height: Math.max( 0.001, round3( top - levels.bottom ) ) } : null,
+			bottom: ( params, levels, bottom ) => Number.isFinite( bottom ) ? {} : null,
+		},
+		resize: {
+			shape: params => pushable( params ) ? 'points' : null,
+			closed: true,
+			points: params => params.profile,
+			withPoints: ( params, points ) => ( { ...params, profile: points.map( ( [ u, v ] ) => [ u, v ] ) } ),
+			valid: params => isSimple( params.profile ),
+			dimensions: true,
+			live: true,
+			label: params => `${ params.profile.length } corners · ${ formatLength( perimeter( params.profile ) ) } round · ${ formatArea( polygonArea( params.profile ), 2 ) } · ${ formatLength( params.height ) } tall`,
+		},
 		fields: [
 			{ key: 'label', label: 'label', type: 'text', section: 'Shape' },
-			{ key: 'shape', label: 'shape', options: SHAPES, section: 'Shape', when: p => p.shape !== 'combine', patch: ( value, p ) => ( { shape: value, ...value === 'sweep' && ! p.path ? { path: [ [ 0, 0, 0 ], [ 0, 3, 0 ] ] } : {} } ) },
-			{ key: 'plane', label: 'drawn in', options: PLANES, section: 'Shape', when: p => p.shape === 'extrude' },
+			{ key: 'shape', label: 'made by', options: SHAPES, section: 'Shape', when: p => p.shape !== 'combine', undoable: true,
+				patch: ( value, p, entry ) => value === p.shape ? {} : reshapeSolid( p, value, infoOf( entry ).figures ) },
+			{ key: 'plane', label: 'drawn', options: PLANES, section: 'Shape', when: p => p.shape === 'extrude', undoable: true,
+				patch: ( value, p, entry ) => value === p.plane ? {} : reshapeSolid( p, 'extrude', infoOf( entry ).figures, value ) },
 			{ key: 'profile', label: p => p.shape === 'revolve' ? 'profile (radius, up; ... or w x h, ⌀d)' : p.shape === 'sweep' ? 'profile across the path (across, up; ... or w x h, ⌀d)' : p.plane === 'elevation' ? 'profile (across, up; ... or w x h, ⌀d)' : 'outline (east, north; ... or w x l, ⌀d)', type: 'text', section: 'Shape',
 				when: p => p.shape !== 'combine',
 				get: p => pointsText( p.profile ),
@@ -117,7 +154,7 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 					return profile ? { profile } : {};
 
 				} },
-			{ key: 'height', label: p => p.plane === 'elevation' ? 'through (m)' : 'height (m)', min: 0.001, max: 1000, step: 0.01, size: true, section: 'Shape', when: p => p.shape === 'extrude' },
+			{ key: 'height', label: p => p.plane === 'elevation' ? 'thickness (m)' : 'height (m)', min: 0.001, step: 0.01, section: 'Shape', when: p => p.shape === 'extrude' },
 			{ key: 'angle', label: 'turned (°)', min: 1, max: 360, step: 1, section: 'Shape', when: p => p.shape === 'revolve' },
 			{ key: 'path', label: 'path (right, front, up; ...)', type: 'text', section: 'Shape', when: p => p.shape === 'sweep',
 				get: p => pointsText( p.path ?? [] ),
@@ -129,8 +166,8 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 
 				} },
 			{ key: 'corner', label: 'profile corners', options: CORNERS, section: 'Edges', when: p => p.shape !== 'combine', patch: ( value, p ) => ( { corner: value, cornerSize: value ? p.cornerSize || 0.05 : 0 } ) },
-			{ key: 'cornerSize', label: p => p.corner === 'fillet' ? 'fillet radius (m)' : 'chamfer (m)', min: 0, max: 100, step: 0.005, section: 'Edges', when: p => !! p.corner },
-			{ key: 'roundEdges', label: 'every edge rounded (m)', min: 0, max: 100, step: 0.005, section: 'Edges', when: p => p.shape === 'extrude' },
+			{ key: 'cornerSize', label: p => p.corner === 'fillet' ? 'fillet radius (m)' : 'chamfer (m)', min: 0, step: 0.005, section: 'Edges', when: p => !! p.corner },
+			{ key: 'roundEdges', label: 'every edge rounded (m)', min: 0, step: 0.005, section: 'Edges', when: p => p.shape === 'extrude' },
 		],
 		readouts: [
 			{ label: 'volume', get: entry => infoOf( entry ).figures ? formatVolume( infoOf( entry ).figures.volume, 3 ) : '' },
@@ -269,6 +306,77 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 
 	} } );
 
+	// --- a drawn outline pushed up ---------------------------------------------------------------
+
+	// A markup drawn closed (a rectangle, a circle, a polyline closed into a polygon): its outline in
+	// its own frame, or null.
+	function outlineOf( entry ) {
+
+		if ( entry?.kind !== MARKUP || entry.placing ) return null;
+		const [ shape ] = draftedLines( entry.params );
+		return shape?.closed && shape.points.length >= 3 ? shape.points : null;
+
+	}
+
+	// The outline made a solid pushed up `height` from where it was drawn, in its place (one step to
+	// undo), selected with Push/Pull's arrow on its top to pull it to the height wanted.
+	async function extrudeOutline( entry, height = 1 ) {
+
+		const points = outlineOf( entry );
+		if ( ! points ) throw new Error( 'Only a closed outline extrudes: a rectangle, a circle, or a polyline closed into a polygon' );
+		if ( entry.locked ) throw new Error( 'Unlock it first' );
+		await loading;
+		const us = points.map( p => p[ 0 ] ), vs = points.map( p => p[ 1 ] );
+		const [ cu, cv ] = [ ( Math.min( ...us ) + Math.max( ...us ) ) / 2, ( Math.min( ...vs ) + Math.max( ...vs ) ) / 2 ];
+		const profile = points.map( ( [ u, v ] ) => [ round6( u - cu ), round6( v - cv ) ] );
+		const [ east, north ] = ownToSite( entry.state, [ cu, cv ] );
+		const up = Number.isFinite( entry.state.up ) ? round6( entry.state.up + Math.min( ...points.map( p => p[ 2 ] ?? 0 ) ) ) : null;
+		const kind = { rectangle: 'rectangle', circle: 'circle' }[ entry.params.type ] ?? 'outline';
+		const [ solid ] = await replace( [ entry ], [ { kind: SOLID, name: 'Solid', params: { shape: 'extrude', plane: 'plan', profile, height }, east: round6( east ), north: round6( north ), up, heading: entry.state.heading, ...entry.layer ? { layer: entry.layer } : {} } ], `extrude ${ kind }` );
+		toast?.( `The ${ kind } is a solid ${ formatLength( height ) } tall: drag the arrow on its top (or click it to type the height)` );
+		return solid;
+
+	}
+
+	const round6 = v => Math.round( v * 1e6 ) / 1e6 + 0;
+	const extrudeNow = entry => extrudeOutline( entry ).then( solid => {
+
+		// Push/Pull, so its top's arrow is there to pull.
+		document.querySelector( '.tool-bar [data-tool="push"]' )?.click();
+		sidebar.select?.( solid );
+		return solid;
+
+	}, error => toast?.( error.message ) );
+
+	// Push/Pull pressed on a drawn outline: pushed up into a solid (Shapr3D's way with a sketch).
+	sidebar.setPushOutline?.( entry => {
+
+		if ( ! outlineOf( entry ) || entry.locked ) return false;
+		extrudeNow( entry );
+		return true;
+
+	} );
+	// And a button for it over the selected outline.
+	sidebar.toolbar?.addButton?.( {
+		name: 'extrude-outline',
+		text: 'Extrude',
+		title: 'Push it up into a solid (1 m, then drag its top arrow or type the height). Push/Pull (K) on it does the same',
+		icon: '<path d="M4 16l8 4 8-4-8-4z"/><path d="M12 12V3M9 6l3-3 3 3"/>',
+		shown: entry => !! outlineOf( entry ) && ! entry.locked,
+		run: entry => extrudeNow( entry ),
+	} );
+	// And in the outline's P panel, once markups are there (main.js calls it after they start).
+	function addOutlineAction( markupKind ) {
+
+		if ( ! markupKind || markupKind.actions.some( a => a.label === 'Extrude into a solid' ) ) return;
+		markupKind.actions.push( { label: 'Extrude into a solid', section: 'Actions', when: ( p, entry ) => !! outlineOf( entry ), run: entry => {
+
+			extrudeNow( entry );
+
+		} } );
+
+	}
+
 	// --- the library's tools --------------------------------------------------------------------
 
 	function addTools() {
@@ -376,7 +484,7 @@ export function setUpSolids( { scene, camera, canvas, models, sidebar, transform
 
 	stepButton?.addEventListener( 'click', () => downloadStep() );
 
-	return { ready: loading, combine, addTo, split, figures, addTools, solids, stepNow, downloadStep };
+	return { ready: loading, combine, addTo, split, figures, addTools, solids, stepNow, downloadStep, extrudeOutline, addOutlineAction, outlineOf };
 
 }
 
