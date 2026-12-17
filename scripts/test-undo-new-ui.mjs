@@ -6,6 +6,7 @@
 // - a paste is still one step (not two), and what a saved layout loads isn't a step at all;
 // - Report bug: the card says what goes with it, the report has the page's errors, the clicks and
 //   keys (not what was typed), what's selected and a JPEG of the view, and Send posts it;
+// - Export IFC has the solids;
 // - a selected solid shows its box with Select and Move (which hide its corner dots);
 // - with the ground hidden (the 3D map off), a library item lands where it's clicked, on level 0.
 //
@@ -197,6 +198,20 @@ test( 'a paste is still one step, and what a saved layout loads is no step', asy
 	await page.evaluate( async data => window.twin.layout.replace( data ), data );
 	await page.waitForTimeout( 400 );
 	assert.deepEqual( await undoState(), { undo: null, redo: null, steps: 0, redos: 0 } );
+
+} );
+
+test( 'Export IFC has the drawn solids in it, as faceted B-reps', async () => {
+
+	const out = await page.evaluate( () => {
+
+		const { counts, skipped, text } = window.twin.ifcExport.exportNow();
+		return { counts, skipped, breps: ( text.match( /IFCFACETEDBREP\(/g ) ?? [] ).length };
+
+	} );
+	assert.equal( out.counts.solids, 2 );
+	assert.equal( out.breps, 2 );
+	assert.equal( out.skipped.solid, undefined );
 
 } );
 

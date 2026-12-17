@@ -420,7 +420,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		} );
 		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
-		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
+		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, solids, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
 		// Export DXF (beside it): the plan as an AutoCAD drawing.
 		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast, getGrid: () => survey.grid } );
