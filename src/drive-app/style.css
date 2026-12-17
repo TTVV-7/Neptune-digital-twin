@@ -1497,6 +1497,9 @@ body.touch #pause kbd {
 	top: 16px;
 	left: 50%;
 	z-index: 40;
+	/* (max-content: from the middle, a toast would otherwise only get half the screen's width before it
+	   wraps, a tall narrow box on a phone.) */
+	width: max-content;
 	max-width: min( 520px, calc( 100% - 32px ) );
 	padding: 10px 16px;
 	border: 1px solid var( --line );

@@ -704,6 +704,8 @@
 					[ 'Nicknames picked', num( total( 'board', 'named' ) ), '' ],
 					[ 'Supporter Pass sheet opened', num( total( 'pass', 'open' ) ), '' ],
 					...( total( 'pass', 'pitch' ) ? [ [ 'Opened from the free-drive limit\'s notice', num( total( 'pass', 'pitch' ) ), '' ] ] : [] ),
+					// The pass's word to a free player enjoying the Earth (main.js's passNudge), since 2026-12-17.
+					...( total( 'pass', 'nudge' ) ? [ [ 'Pass card to free Earth drivers: shown / opened / bought', `${ num( total( 'pass', 'nudge' ) ) } / ${ num( total( 'pass', 'nudge_open' ) ) } / ${ num( total( 'pass', 'nudge_buy' ) ) }`, 'After 3 min on the Earth, or leaving it after 1; once a day. Bought: a Buy followed to Stripe after it' ] ] : [] ),
 					// Each of the pass's Buy buttons is counted as its own key (main.js's onBuy): for good,
 					// the day pass and the monthly one, all followed to Stripe.
 					[ 'Buy followed to Stripe', num( buys ), `${ percent( buys, total( 'pass', 'open' ) ) } of opens · 24 h ${ num( total( 'pass', 'buy_day' ) ) } · monthly ${ num( total( 'pass', 'buy_month' ) ) } · for good ${ num( total( 'pass', 'buy' ) ) }` ],

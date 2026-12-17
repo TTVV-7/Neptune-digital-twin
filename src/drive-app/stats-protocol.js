@@ -132,7 +132,9 @@ export const METRICS = {
 	// The leaderboard opened, and a nickname picked (a new player); the Supporter Pass's sheet opened,
 	// and its Buy followed to Stripe; a level reached.
 	board: { key: oneOf( [ 'open', 'named' ] ), most: 20 },
-	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch' ] ), most: 20 },
+	// nudge: the pass's word to a free player enjoying the Earth (main.js's passNudge), shown; nudge_open
+	// its button pressed; nudge_buy a Buy followed to Stripe after it (also counted as its own buy).
+	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch', 'nudge', 'nudge_open', 'nudge_buy' ] ), most: 20 },
 	level_up: { key: ALL, most: 10 },
 	// Google's ad (ads.js), once a visit each: shown (an ad filled it), or blocked (its script, or its
 	// ad, didn't come: an ad blocker, mostly). shown, blocked and missed (it didn't come before its

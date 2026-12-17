@@ -7182,6 +7182,82 @@ async function openPass( page ) {
 
 describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
+	// (The prices as they are live, for the pictures.)
+	const LIVE_PRICES = { ...SIGNED_OUT, purchase: { ...SIGNED_OUT.purchase, monthly: { ...SIGNED_OUT.purchase.monthly, price: 'CA$1.99/month' }, day: { ...SIGNED_OUT.purchase.day, price: 'CA$0.99' } } };
+	// The pass's word to a free player enjoying the Earth (main.js's passNudge), as a phone and as a
+	// computer: a toast after a while of driving, its button opening the sheet, a Buy after it counted
+	// as the word's; once a day. (The test pad's drive counted as a free Earth drive: metered.)
+	for ( const [ name, viewport, touch ] of [ [ 'phone', { width: 390, height: 844 }, true ], [ 'phone-landscape', { width: 844, height: 390 }, true ], [ 'desktop', { width: 1280, height: 800 }, false ] ] ) {
+
+		test( `the pass's word to a free player enjoying the Earth, after a while of driving (${ name })`, async () => {
+
+			const page = await supporterPage( { viewport, touch, me: LIVE_PRICES } );
+			await page.addInitScript( () => {
+
+				window.worldDrivePassNudgeTest = { after: 2, leaving: 1, metered: true };
+				window.worldDriveStatsTest = { visit: 'v1.stats-test' };
+
+			} );
+			await page.route( `${ BASE }/api/stats`, route => route.fulfill( { status: 204 } ) );
+			await testPad( page );
+			await page.waitForFunction( () => window.drive.supporter.me );
+			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+			const toast = page.locator( '#toast' );
+			await toast.locator( 'button', { hasText: 'Get more' } ).waitFor( { timeout: 60000 } );
+			assert.equal( await toast.textContent(), 'Want more Earth drives? 30 a day for CA$0.99. Get more' );
+			await shot( page, `pass-nudge-${ name }-1-toast` );
+			await toast.locator( 'button' ).click();
+			await page.locator( '#pass[open]' ).waitFor();
+			await shot( page, `pass-nudge-${ name }-2-sheet` );
+			await sheet( page ).locator( '.buy-day' ).click();
+			await page.waitForFunction( () => window.opened.length === 1 );
+			const counts = await page.evaluate( () => window.drive.stats.counts );
+			assert.deepEqual( [ counts[ 'pass:nudge' ], counts[ 'pass:nudge_open' ], counts[ 'pass:open' ], counts[ 'pass:nudge_buy' ] ], [ 1, 1, 1, 1 ] );
+			// Once a day: not again after a reload, driving as long.
+			await page.reload();
+			await page.locator( '#notice button', { hasText: 'Drive the test pad' } ).click();
+			await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
+			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+			await page.waitForTimeout( 4000 );
+			assert.ok( ! ( await toast.textContent() ).includes( 'Want more Earth drives' ) );
+			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'pass:nudge' ], undefined );
+			assert.deepEqual( page.errors, [] );
+			await page.context().close();
+
+		} );
+
+	}
+
+	test( 'the pass\'s word said as a free player goes back to the globe from the Earth, and never to a supporter', async () => {
+
+		const page = await supporterPage( { viewport: { width: 390, height: 844 }, touch: true, me: LIVE_PRICES } );
+		await page.addInitScript( () => { window.worldDrivePassNudgeTest = { after: 999, leaving: 1, metered: true }; } );
+		await testPad( page );
+		await page.waitForFunction( () => window.drive.supporter.me );
+		await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+		await page.waitForTimeout( 2500 );
+		await page.evaluate( () => window.drive.toGlobe() );
+		await page.locator( '#toast button', { hasText: 'Get more' } ).waitFor( { timeout: 30000 } );
+		await shot( page, 'pass-nudge-phone-3-leaving' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+		const pro = await supporterPage( { me: { ...ALICE, supporter: true } } );
+		await pro.addInitScript( () => { window.worldDrivePassNudgeTest = { after: 1, leaving: 1, metered: true }; } );
+		await testPad( pro );
+		await pro.waitForFunction( () => window.drive.supporter.me );
+		await pro.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+		await pro.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+		await pro.waitForTimeout( 3000 );
+		await pro.evaluate( () => window.drive.toGlobe() );
+		await pro.waitForTimeout( 1000 );
+		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Want more Earth drives' ) );
+		await pro.context().close();
+
+	} );
+
 	test( 'Buy signed out: no signing in first, the checkout opens as this browser\'s guest account, and the pass is here once it\'s paid', async () => {
 
 		const page = await supporterPage();
