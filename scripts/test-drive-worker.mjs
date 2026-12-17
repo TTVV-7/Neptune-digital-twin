@@ -4744,6 +4744,9 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	// What each stand-in answers: Google's (params) => body, Nominatim's (params) => array.
 	let googleAnswer = () => ( { status: 'ZERO_RESULTS', results: [] } );
 	let osmAnswer = () => [];
+	// Places' stand-in: what it was sent ({ body, key, fields }), and (body) => [ status, answer ].
+	const placesSent = [];
+	let placesAnswer = () => [ 200, {} ];
 	let searchModule;
 	let geocodes;
 	const KEY = 'AIzaTestGeocodingKey000000000000000000';
@@ -4770,6 +4773,22 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 			const url = new URL( req.url, 'http://stand' );
 			const params = Object.fromEntries( url.searchParams );
+			if ( url.pathname === '/places' ) {
+
+				let raw = '';
+				req.on( 'data', chunk => raw += chunk );
+				req.on( 'end', () => {
+
+					const body = JSON.parse( raw );
+					placesSent.push( { method: req.method, body, key: req.headers[ 'x-goog-api-key' ], fields: req.headers[ 'x-goog-fieldmask' ] } );
+					const [ status, answer ] = placesAnswer( body );
+					send( res, status, answer );
+
+				} );
+				return;
+
+			}
+
 			if ( url.pathname === '/geocode' ) {
 
 				google.push( params );
@@ -4819,7 +4838,8 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 			} );
 			await Promise.all( waits );
 			const text = await res.text();
-			return { status: res.status, json: JSON.parse( text ), text, maxAge: Number( /max-age=(\d+)/.exec( res.headers.get( 'Cache-Control' ) ?? '' )?.[ 1 ] ), hit: res.headers.get( 'X-Search-Cache' ) === 'hit', cache };
+			const control = res.headers.get( 'Cache-Control' ) ?? '';
+			return { status: res.status, json: JSON.parse( text ), text, maxAge: /no-store/.test( control ) ? 'no-store' : Number( /max-age=(\d+)/.exec( control )?.[ 1 ] ), hit: res.headers.get( 'X-Search-Cache' ) === 'hit', cache };
 
 		} finally {
 
@@ -4862,7 +4882,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 	} );
 
-	test( 'with a key, Google answers an address: its street address first, credited to Google, cached a day, the key never in the answer', async () => {
+	test( 'with a key, Google answers an address: its street address first, credited to Google, not kept anywhere (Google\'s terms), the key never in the answer', async () => {
 
 		google.length = 0;
 		osm.length = 0;
@@ -4877,16 +4897,16 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 			provider: 'google',
 			streetOnly: false,
 		} );
-		assert.equal( first.maxAge, 86400 );
+		assert.equal( first.maxAge, 'no-store' );
 		assert.ok( ! first.text.includes( KEY ) );
 		assert.deepEqual( google, [ { address: '453 w 12th ave, vancouver', language: 'en', key: KEY } ] );
 		assert.deepEqual( osm, [], 'OpenStreetMap was asked too' );
-		// Kept by the tidied query and that Google is set up.
-		assert.deepEqual( [ ...first.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=453%20w%2012th%20ave%2C%20vancouver&via=google' ] );
+		// Google's names and addresses aren't kept in Cloudflare's cache: asked again, Google again.
+		assert.deepEqual( [ ...first.cache.kept.keys() ], [] );
 		const again = await ask( '453  w 12TH ave, Vancouver', { env: withGoogle(), cache: first.cache } );
-		assert.ok( again.hit );
+		assert.ok( ! again.hit );
 		assert.equal( again.json.results[ 0 ].type, 'street_address' );
-		assert.equal( google.length, 1, 'a cached answer went to Google again' );
+		assert.equal( google.length, 2 );
 
 	} );
 
@@ -4981,28 +5001,139 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 		const day = Date.UTC( 2030, 5, 1, 9 );
 		const env = withGoogle( { GEOCODE_PER_VISITOR: '2' } );
 		const from = ( q, more = {} ) => ask( q, { env, now: day, ...more } ).then( res => [ res.json.provider, res.maxAge ] );
-		assert.deepEqual( await from( '1 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '2 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '1 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '2 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 'no-store' ] );
 		// A script looping over made-up addresses from one address: OpenStreetMap, briefly kept.
 		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
 		assert.deepEqual( await from( '4 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
 		assert.equal( google.length, 2, 'Google was asked past a visitor\'s share' );
 		// Everyone else still gets Google; one IPv6 /48 is one visitor; a Build account is its own.
-		assert.deepEqual( await from( '5 a b st, x', { ip: '198.51.100.2' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '6 a b st, x', { ip: '2001:db8:1:1::1' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '7 a b st, x', { ip: '2001:db8:1:2::1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '5 a b st, x', { ip: '198.51.100.2' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '6 a b st, x', { ip: '2001:db8:1:1::1' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '7 a b st, x', { ip: '2001:db8:1:2::1' } ), [ 'google', 'no-store' ] );
 		assert.deepEqual( await from( '8 a b st, x', { ip: '2001:db8:1:3::1' } ), [ 'osm', 600 ] );
-		assert.deepEqual( await from( '9 a b st, x', { ip: '198.51.100.1', account: { id: 42 } } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '9 a b st, x', { ip: '198.51.100.1', account: { id: 42 } } ), [ 'google', 'no-store' ] );
 		assert.equal( google.length, 6 );
 		// A refused visitor isn't counted towards everyone's day, nor itself.
 		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300, visitor: '198.51.100.1', perVisitor: 2 } ), { ok: false, reason: 'visitor', retryAfter: 15 * 60 * 60 } );
 		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300 } ), { ok: true, left: 293 } );
 		// The next day, a fresh share.
-		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1', now: day + DAY } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1', now: day + DAY } ), [ 'google', 'no-store' ] );
 		// Unset, 30 each.
 		google.length = 0;
 		for ( let i = 0; i < 31; i ++ ) await ask( `${ i } c d st, x`, { env: withGoogle(), now: day + 2 * DAY, ip: '198.51.100.9' } );
 		assert.equal( google.length, 30 );
+
+	} );
+
+	const withPlaces = ( more = {} ) => withGoogle( { PLACES_UPSTREAM: `${ standBase }/places`, ...more } );
+	const TERMINAL = { id: 'ChIJneptune', displayName: { text: 'Neptune Terminals', languageCode: 'en' }, formattedAddress: '1001 Low Level Rd, North Vancouver, BC V7L 1A7, Canada', location: { latitude: 49.3089, longitude: - 123.0606 }, types: [ 'point_of_interest', 'establishment' ] };
+	const CITY = { id: 'ChIJnv', displayName: { text: 'North Vancouver' }, formattedAddress: 'North Vancouver, BC, Canada', location: { latitude: 49.32, longitude: - 123.07 }, types: [ 'locality', 'political' ] };
+
+	test( 'Places first, for a place\'s name and an address alike: Text Search Pro\'s fields only, the key in a header, name and address together, businesses and buildings first, not kept', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		osm.length = 0;
+		placesAnswer = () => [ 200, { places: [ CITY, TERMINAL, { displayName: { text: 'Nowhere' }, location: { latitude: 200, longitude: 0 } } ] } ];
+		const day = Date.UTC( 2030, 7, 1, 9 );
+		const res = await ask( 'Neptune Terminals North Vancouver', { env: withPlaces(), now: day } );
+		assert.equal( res.status, 200 );
+		assert.deepEqual( res.json, {
+			results: [
+				{ name: 'Neptune Terminals, 1001 Low Level Rd, North Vancouver, BC V7L 1A7, Canada', lat: 49.3089, lon: - 123.0606, type: 'point_of_interest', house: true },
+				{ name: 'North Vancouver, BC, Canada', lat: 49.32, lon: - 123.07, type: 'locality', house: false },
+			],
+			provider: 'google',
+			streetOnly: false,
+		} );
+		assert.equal( res.maxAge, 'no-store' );
+		assert.deepEqual( [ ...res.cache.kept.keys() ], [] );
+		assert.ok( ! res.text.includes( KEY ) );
+		assert.deepEqual( placesSent, [ { method: 'POST', body: { textQuery: 'neptune terminals north vancouver', languageCode: 'en', pageSize: 6 }, key: KEY, fields: 'places.id,places.displayName,places.formattedAddress,places.location,places.types' } ] );
+		assert.deepEqual( [ google.length, osm.length ], [ 0, 0 ], 'Geocoding or OpenStreetMap asked as well' );
+		// An address too; its own GOOGLE_PLACES_KEY when set.
+		placesAnswer = () => [ 200, { places: [ { displayName: { text: '453 W 12th Ave' }, formattedAddress: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', location: { latitude: 49.26105, longitude: - 123.11389 }, types: [ 'street_address' ] } ] } ];
+		const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces( { GOOGLE_PLACES_KEY: 'AIzaOtherPlacesKey00000000000000000000' } ), now: day } );
+		assert.deepEqual( address.json.results, [ { name: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', lat: 49.26105, lon: - 123.11389, type: 'street_address', house: true } ] );
+		assert.equal( placesSent[ 1 ].key, 'AIzaOtherPlacesKey00000000000000000000' );
+		assert.equal( google.length, 0 );
+
+	} );
+
+	test( 'Places finding nothing: Geocoding for an address, OpenStreetMap for a name, as before', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		osm.length = 0;
+		placesAnswer = () => [ 200, {} ];
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = () => [ OSM_STREET ];
+		const day = Date.UTC( 2030, 7, 2, 9 );
+		const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces(), now: day } );
+		assert.deepEqual( [ address.json.provider, address.json.results[ 0 ].type, address.maxAge ], [ 'google', 'street_address', 'no-store' ] );
+		const named = await ask( 'Somewhere else', { env: withPlaces(), now: day } );
+		assert.deepEqual( [ named.json.provider, named.maxAge ], [ 'osm', 86400 ] );
+		assert.deepEqual( [ placesSent.length, google.length, osm.length ], [ 2, 1, 1 ] );
+		assert.deepEqual( [ ...named.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=somewhere%20else&via=places' ] );
+
+	} );
+
+	test( 'Places refusing the key (API not enabled): logged once, left alone 10 minutes, Geocoding and OpenStreetMap answer meanwhile (kept briefly)', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		placesAnswer = () => [ 403, { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Places API (New) has not been used in project 123 before or it is disabled.' } } ];
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = () => [ OSM_STREET ];
+		const warned = [];
+		const warn = console.warn;
+		console.warn = message => warned.push( message );
+		try {
+
+			const day = Date.UTC( 2030, 7, 3, 9 );
+			const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces(), now: day } );
+			assert.deepEqual( [ address.json.provider, address.json.results[ 0 ].type ], [ 'google', 'street_address' ] );
+			const named = await ask( 'Furka Pass', { env: withPlaces(), now: day } );
+			assert.deepEqual( [ named.json.provider, named.maxAge ], [ 'osm', 600 ] );
+			assert.equal( placesSent.length, 1, 'Places asked again while resting' );
+			assert.equal( warned.filter( m => /PERMISSION_DENIED/.test( m ) ).length, 1, warned.join( '\n' ) );
+			assert.ok( ! warned.join( ' ' ).includes( KEY ) );
+			// A failing answer (not a refusal of the key) doesn't rest it.
+			searchModule.resetPlacesRest();
+			placesAnswer = () => [ 500, { error: { code: 500, status: 'INTERNAL' } } ];
+			await ask( 'Furka Pass', { env: withPlaces(), now: day } );
+			await ask( 'Grimsel Pass', { env: withPlaces(), now: day } );
+			assert.equal( placesSent.length, 3 );
+
+		} finally {
+
+			console.warn = warn;
+			searchModule.resetPlacesRest();
+
+		}
+
+	} );
+
+	test( 'PLACES_DAILY lookups a day for everyone and PLACES_PER_VISITOR each, counted apart from Geocoding\'s; then the others answer', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		placesAnswer = () => [ 200, { places: [ TERMINAL ] } ];
+		osmAnswer = () => [ OSM_STREET ];
+		const day = Date.UTC( 2030, 7, 4, 9 );
+		const env = withPlaces( { PLACES_DAILY: '3', PLACES_PER_VISITOR: '2' } );
+		const from = ( q, ip ) => ask( q, { env, now: day, ip } ).then( res => res.json.provider );
+		assert.deepEqual( [ await from( 'pier a', '198.51.100.1' ), await from( 'pier b', '198.51.100.1' ), await from( 'pier c', '198.51.100.1' ) ], [ 'google', 'google', 'osm' ] );
+		assert.deepEqual( [ await from( 'pier d', '198.51.100.2' ), await from( 'pier e', '198.51.100.3' ) ], [ 'google', 'osm' ] );
+		assert.equal( placesSent.length, 3 );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 3, kind: 'places' } ), { ok: false, reason: 'daily', retryAfter: 15 * 60 * 60 } );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300 } ), { ok: true, left: 299 }, 'Places counted as Geocoding' );
+		// Unset: 160 a day, 20 each.
+		assert.deepEqual( [ searchModule.PLACES_DAILY, searchModule.PLACES_PER_VISITOR ], [ 160, 20 ] );
 
 	} );
 

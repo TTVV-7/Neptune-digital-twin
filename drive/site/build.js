@@ -65,7 +65,7 @@ const SOURCES = {
 	legal: [ 'drive/site/legal.js' ],
 };
 // The footer's credit for the Earth's map and search (each other world's is its own: its `credit`).
-const EARTH_CREDIT = 'World Drive is a free arcade driving game on Google\'s photorealistic 3D map; it isn\'t made or endorsed by Google. Map data © Google and its data providers; place search © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.';
+const EARTH_CREDIT = 'World Drive is a free arcade driving game on Google\'s photorealistic 3D map; it isn\'t made or endorsed by Google. Map data © Google and its data providers; place search from Google Maps or © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, as each result says.';
 
 // Each place with where it is ({ lat, lon }, a start spot's from SPOTS), its page's path and its
 // "Drive here" link.

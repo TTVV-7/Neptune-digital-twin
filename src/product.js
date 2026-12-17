@@ -9,7 +9,7 @@
 //   - locks all but FREE_ITEMS of the library behind Build Pro (premium.js's gate).
 // Everywhere else (the Neptune twin), none of this applies.
 
-import { STREET_ONLY, rankedPlaces, searchCredit, streetOnly } from './search-results.js';
+import { STREET_ONLY, rankedPlaces, searchCredit, streetOnly, typedPlace } from './search-results.js';
 import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, compassPoint, describeSlope, readSlopeParam, slopeParam } from './blank-site.js';
 
 // (No Vite in Node, where tests load some modules: not Build there.)
@@ -229,12 +229,19 @@ export function setUpSitePicker( site, { toast } ) {
 		results.replaceChildren( Object.assign( document.createElement( 'li' ), { textContent: 'Searching…', className: 'note' } ) );
 		try {
 
-			const res = await fetch( `/api/search?q=${ encodeURIComponent( q ) }`, { headers: { Accept: 'application/json' } } );
-			const body = await res.json().catch( () => ( {} ) );
-			if ( ! res.ok ) throw new Error( body.error ?? `search answered ${ res.status }` );
+			// Typed coordinates go straight there (the search would give the nearest address instead).
+			let body = typedPlace( q );
+			if ( ! body ) {
+
+				const res = await fetch( `/api/search?q=${ encodeURIComponent( q ) }`, { headers: { Accept: 'application/json' } } );
+				body = await res.json().catch( () => ( {} ) );
+				if ( ! res.ok ) throw new Error( body.error ?? `search answered ${ res.status }` );
+
+			}
+
 			if ( ! body.results?.length ) {
 
-				results.replaceChildren( Object.assign( document.createElement( 'li' ), { textContent: 'Nothing found. Try a street address or a town.', className: 'note' } ) );
+				results.replaceChildren( Object.assign( document.createElement( 'li' ), { textContent: 'Nothing found. Try a street address, a town, or coordinates (49.3089, -123.0606).', className: 'note' } ) );
 				return;
 
 			}
@@ -251,7 +258,7 @@ export function setUpSitePicker( site, { toast } ) {
 				item.append( pick );
 				return item;
 
-			} ), line( searchCredit( body ), 'note credit' ) );
+			} ), ...( body.provider === 'typed' ? [] : [ line( searchCredit( body ), 'note credit' ) ] ) );
 
 		} catch ( err ) {
 

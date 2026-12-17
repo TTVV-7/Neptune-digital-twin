@@ -369,7 +369,7 @@ describe( 'World Drive, desktop', () => {
 		await page.locator( '.results button b', { hasText: '455 W 12th Ave' } ).waitFor();
 		assert.deepEqual( await page.locator( '.results button b' ).allTextContents(), [ '455 W 12th Ave', 'West 12th Avenue' ] );
 		assert.equal( await status.isVisible(), false );
-		assert.equal( await page.locator( '#globe-ui .osm' ).textContent(), 'Search powered by Google' );
+		assert.equal( await page.locator( '#globe-ui .osm' ).textContent(), 'Search results from Google Maps' );
 		await shot( page, 'drive-2b-search-google' );
 
 		// OpenStreetMap's again: its credit and link back.
