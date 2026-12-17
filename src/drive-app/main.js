@@ -98,8 +98,8 @@ import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colo
 import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, unload as unloadColony } from './colony.js';
 import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, TRUCK, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
-import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
-import { CRATERS, baseItem } from './base-rules.js';
+import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
+import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
@@ -1367,6 +1367,37 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// The base log (base-rules.js's LOG; base-panel.js): a goal's reward claimed, from the base panel
+	// or the coin shop. Counted for the play stats (base: log_claim).
+	async function claimBaseGoal( goal ) {
+
+		const result = await claimGoal( board.player, goal );
+		const one = logItem( goal );
+		if ( result.ok ) {
+
+			stats.add( 'base', 'log_claim' );
+			coinPop( `+${ result.got.coins } 🪙` );
+			const rank = rankOf( baseNow()?.log?.claimed.length ?? 0 );
+			screens.toast( `${ one.icon } ${ one.name }: 🪙 +${ result.got.coins }. Your rank: ${ rank.icon } ${ rank.name }`, 5000 );
+
+		} else screens.toast( result.reason === 'early' ? 'That goal isn\'t done yet.' : result.reason === 'claimed' ? 'You have that one already.' : coinWhy( result.reason ), 4000 );
+		return result;
+
+	}
+
+	// A base log goal just met (after a collection or a sale): said once a visit.
+	const goalsSaid = new Set();
+	function sayGoals() {
+
+		const base = baseNow();
+		if ( ! base?.log ) return;
+		const owned = ownedItems();
+		const fresh = LOG.filter( one => ! base.log.claimed.includes( one.id ) && ! goalsSaid.has( one.id ) && logDone( one, owned, base.log ) );
+		for ( const one of LOG ) if ( logDone( one, owned, base.log ) ) goalsSaid.add( one.id );
+		if ( fresh.length ) setTimeout( () => screens.toast( `🎖️ Base log goal done: ${ fresh[ 0 ].icon } ${ fresh[ 0 ].name }! Claim 🪙 ${ fresh[ 0 ].coins } in the coin shop's Moon base part.`, 7000 ), 4500 );
+
+	}
+
 	// Storm chaser (events.js: the car's driven into a real storm's eyewall): its coins, once a storm
 	// for an account (worker/drive/storm-chase.js), and its toast. Counted for the play stats (storm:
 	// chase, paid).
@@ -1396,6 +1427,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				if ( result.ok ) {
 
 					stats.add( 'base', 'sell' );
+					sayGoals();
 					moonBase?.pop( 'sell', `+${ result.got.coins } 🪙`, { coins: 16 } );
 					coinPop( `+${ result.got.coins } 🪙` );
 					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
@@ -1428,6 +1460,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} else if ( result.ok ) {
 
 			stats.add( 'base', 'harvest' );
+			sayGoals();
 			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
 			coinPop( `+${ result.got.coins } 🪙` );
 			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : item.hauls ? 'Ice the robo-hauler brought home' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
@@ -1536,6 +1569,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A pet adopted, renamed or dressed: the garage has it at once (home-garage.js).
 		onPets: () => homeGarage?.refresh(),
 		count: key => stats.add( 'coins', key ),
+		onClaim: goal => claimBaseGoal( goal ),
 		// The base reached a new level: said big, at the base and in the middle of the screen.
 		onLevelUp: level => {
 
@@ -2223,6 +2257,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 							coinShop.open();
 
 						},
+						claim: goal => claimBaseGoal( goal ).then( () => root.isConnected && draw() ),
 					} );
 					draw();
 					refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );

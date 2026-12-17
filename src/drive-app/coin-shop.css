@@ -184,3 +184,28 @@ dialog#coin-shop .item.locked {
 dialog#coin-shop .base-level {
 	margin: 4px 0 8px;
 }
+
+/* A built producer's next Mk upgrade (coin-shop.js's upgradeRow). */
+dialog#coin-shop .mk-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+	font-weight: 700;
+}
+
+dialog#coin-shop .mk-row .mk-buy {
+	padding: 3px 10px;
+	font-size: 0.85rem;
+}
+
+dialog#coin-shop .item.owned .mk-row .mk-buy {
+	background: #ffd23f;
+	color: #1d1500;
+}
+
+dialog#coin-shop .item.owned .mk-row .mk-buy.poor {
+	background: transparent;
+	color: #ffd23f;
+}
