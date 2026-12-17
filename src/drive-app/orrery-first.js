@@ -12,8 +12,9 @@
 // What, in the address, says the page was opened for something else than picking a world, so it goes
 // there instead: a place (spot, at), a challenge (challenge, vs), a party to join, and the way back from
 // paying for the Supporter Pass (supporter=thanks: they've just paid for Earth drives, and its toast
-// mustn't land under a modal), and the pass's own sheet asked for (pass: World Drive Build's links).
-const NOT_FIRST = [ 'spot', 'at', 'challenge', 'vs', 'party', 'supporter', 'reset', 'pass' ];
+// mustn't land under a modal), the pass's own sheet asked for (pass: World Drive Build's links), and a
+// mini game (play: play-links.js).
+const NOT_FIRST = [ 'spot', 'at', 'challenge', 'vs', 'party', 'supporter', 'reset', 'pass', 'play' ];
 // Whether a plain load opens on the orrery at all. It did from 2026-11-20 till 2026-11-22, when the
 // owner had it open on the Earth's globe again, as it used to (a free visit: the globe's, which
 // spends none of the day's Earth drives; one is asked for when it first drives on the Earth). The
@@ -21,7 +22,7 @@ const NOT_FIRST = [ 'spot', 'at', 'challenge', 'vs', 'party', 'supporter', 'rese
 export const ORRERY_FIRST = false;
 // What earthUrl takes out of the address before putting its own target in: a place's link (places.js's
 // LINK_PARAMS) and a challenge's.
-const TARGET_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world', 'challenge', 'vs' ];
+const TARGET_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world', 'challenge', 'vs', 'play' ];
 // A challenge link's own path (challenge-rules.js's LINK_PATH, /c), with or without more after it.
 const CHALLENGE_PATH = /^\/c(\/|$)/;
 

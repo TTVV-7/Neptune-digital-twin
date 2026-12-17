@@ -4,6 +4,7 @@ import * as screens from './screens.js';
 import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
+import { playLink } from './play-links.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -230,12 +231,13 @@ async function visit( config ) {
 }
 
 // The world a link opens on, if it's one of the worlds made in the page (worlds.js): a spot's
-// ?spot=moon-..., ?spot=vesta-... and so on, or ?at= with world=moon, world=vesta and so on
+// ?spot=moon-..., ?spot=vesta-... and so on, or ?at= with world=moon, world=vesta and so on, or a
+// mini game's ?play=mars-tycoon (play-links.js)
 // (places.js's linkedPlace); else null.
 function opensOffEarth( search ) {
 
 	const params = new URLSearchParams( search );
-	return spotWorld( params.get( 'spot' ) ) ?? ( params.has( 'at' ) ? offEarth( params.get( 'world' ) ) : null );
+	return spotWorld( params.get( 'spot' ) ) ?? ( params.has( 'at' ) ? offEarth( params.get( 'world' ) ) : null ) ?? spotWorld( playLink( search )?.spot );
 
 }
 

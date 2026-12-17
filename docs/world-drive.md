@@ -7375,6 +7375,32 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   go_colony, go_quarry, panel_go, panel_plan).
 - **Next stages**: 2 colonists, oxygen and orders from Earth; 3 a spaceport and coin exports.
 
+## Links to the mini games (since 2026-12-17)
+
+Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
+"links to the mini games like the mars tycoon so people can go directly to it"):
+
+| Address | Game | Drops in at |
+| --- | --- | --- |
+| `worlddrive.app/mars-tycoon` | Mars Tycoon, your colony by Jezero | Your Mars colony (`mars-colony`), then up into the overhead view |
+| `worlddrive.app/moon-base` | Moon base tycoon | Your Moon base (`moon-base`) |
+| `worlddrive.app/ceres-ball` | The giant ball on Ceres | Occator on Ceres (`ceres-occator`): the ball is put ahead of the car on every Ceres drop-in |
+
+- Add a tag as on any link, `worlddrive.app/mars-tycoon?ref=reel-12`: it's kept, so the visit counts
+  under `source` and `from` as before, and `game_link` says which game the link was for.
+- Each short address is a tiny page of its own (`drive/site/play-pages.js`, built as
+  `dist-drive/<id>.html`, which Cloudflare's assets serve at `/<id>` and send `/<id>/` to), with its
+  own preview card for chat apps and `noindex`. It sends the browser on at once to `/?play=<id>` with
+  the rest of its query.
+- `?play=` works on any address too, and takes a game's other names (`play-links.js`'s `also`:
+  `?play=mars-colony`, `?play=ball`). It's a place's link like `?spot=` (places.js's `linkedPlace`):
+  the page opens on that world (never the orrery, never an Earth drive), flies there, and, unlike a
+  place's link, drops in by itself. It's taken out of the address once used, so a reload is plain.
+- All three are on free worlds, so a link spends nothing of the day's Earth drives or Google's tiles.
+- A new game: an entry in `GAMES` (src/drive-app/play-links.js) with its spot and its card's picture
+  from `drive/public/og/`. Tests: `npm run test:drive-play-links` (no browser) and
+  `node --test scripts/test-drive-play-links-ui.mjs` (the real page on the dev server).
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive
@@ -7815,6 +7841,7 @@ share), a day, as `metric:key`:
 | `country` | Cloudflare's two-letter country code (`request.cf.country`; `XX` unknown, `T1` Tor) | Visits by the country they came from, counted with `visit` (since 2026-12-06; the admin page's Countries card names them). Only a tally a day, never the address, so still no cookie or consent banner |
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
+| `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |

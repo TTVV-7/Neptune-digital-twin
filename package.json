@@ -158,6 +158,7 @@
     "test:drive-orrery-ui": "node --test scripts/test-drive-orrery-ui.mjs",
     "test:drive-rocket": "node --test scripts/test-drive-rocket.mjs",
     "test:drive-orrery-first": "node --test scripts/test-drive-orrery-first.mjs",
+    "test:drive-play-links": "node --test scripts/test-drive-play-links.mjs",
     "test:drive-plane": "node --test scripts/test-drive-plane.mjs",
     "test:drive-flight": "node --test scripts/test-drive-flight.mjs",
     "test:drive-flight-ui": "node --test scripts/test-drive-flight-ui.mjs",

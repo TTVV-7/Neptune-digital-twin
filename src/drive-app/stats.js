@@ -1,5 +1,6 @@
 import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
+import { playLink } from './play-links.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): the page's counts for the owner's admin page,
 // added up here and posted to /api/stats (worker/drive/stats.js) every POST_MS and as the page goes
@@ -183,6 +184,8 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 			if ( tag ) add( 'source', tag );
 			const came = cameFrom( referrer, location.hostname, search );
 			if ( came ) add( 'from', came );
+			const game = playLink( search );
+			if ( game ) add( 'game_link', game.id );
 			add( 'load_time', loadBucket( ms ) );
 			add( 'load_ms', 'total', Math.min( Math.round( ms ), METRICS.load_ms.most ) );
 			once( 'funnel', 'globe' );
