@@ -38,11 +38,16 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
 - [ ] **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
 - [ ] **MCP** `export_ifc` / `export_dxf` / `export_step`: a download-link route (file stored by
       the Worker, short-lived URL returned) since a 470 KB file is too big to send inline.
+- [ ] **Bug** A rectangle markup can only be picked by its edges, not its inside. Make a click
+      anywhere inside it select it.
+- [~] **Shapr3D** Redesign the P (precise) panel: lil-gui cuts off labels and long choices. In
+      progress in the PR 199 thread (Figma mock-up first).
 - [ ] **MCP** `view_site` label leaders: numbered labels overlap on busy sites; add leaders and
       label placement that avoids overlap.
 
 ## Next
 
+- [ ] **Shapr3D** Push/Pull on revolve, sweep and joined solids. Only extruded outlines push now.
 - [ ] **MCP** Solids over MCP: add/edit `solid` items (extrude, revolve, sweep, fillet/chamfer,
       Join/Cut/Overlap/Split) the way the editor does.
 - [ ] **MCP** `add_dimension` / kept distances over MCP (lock a distance between two items).
