@@ -289,6 +289,7 @@ dialog .base-summary .base-level-row {
 	height: 110px;
 	margin: -12px -12px 10px;
 	object-fit: cover;
+	object-position: 50% 65%;
 	border-radius: 12px 12px 0 0;
 }
 
