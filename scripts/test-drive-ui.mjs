@@ -7182,6 +7182,8 @@ async function openPass( page ) {
 
 describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
+	// (The prices as they are live, for the pictures.)
+	const LIVE_PRICES = { ...SIGNED_OUT, purchase: { ...SIGNED_OUT.purchase, monthly: { ...SIGNED_OUT.purchase.monthly, price: 'CA$1.99/month' }, day: { ...SIGNED_OUT.purchase.day, price: 'CA$0.99' } } };
 	// The pass's word to a free player enjoying the Earth (main.js's passNudge), as a phone and as a
 	// computer: a toast after a while of driving, its button opening the sheet, a Buy after it counted
 	// as the word's; once a day. (The test pad's drive counted as a free Earth drive: metered.)
@@ -7189,7 +7191,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 		test( `the pass's word to a free player enjoying the Earth, after a while of driving (${ name })`, async () => {
 
-			const page = await supporterPage( { viewport, touch } );
+			const page = await supporterPage( { viewport, touch, me: LIVE_PRICES } );
 			await page.addInitScript( () => {
 
 				window.worldDrivePassNudgeTest = { after: 2, leaving: 1, metered: true };
@@ -7202,8 +7204,8 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			const toast = page.locator( '#toast' );
-			await toast.locator( 'button', { hasText: 'See the pass' } ).waitFor( { timeout: 60000 } );
-			assert.equal( await toast.textContent(), 'Enjoying the drive? Keep driving the Earth all day with a CA$0.89 day pass. See the pass' );
+			await toast.locator( 'button', { hasText: 'Support' } ).waitFor( { timeout: 60000 } );
+			assert.equal( await toast.textContent(), 'Running World Drive isn\'t free. Help support it with a CA$0.99 day pass. Support' );
 			await shot( page, `pass-nudge-${ name }-1-toast` );
 			await toast.locator( 'button' ).click();
 			await page.locator( '#pass[open]' ).waitFor();
@@ -7219,7 +7221,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			await page.waitForTimeout( 4000 );
-			assert.ok( ! ( await toast.textContent() ).includes( 'See the pass' ) );
+			assert.ok( ! ( await toast.textContent() ).includes( 'Help support' ) );
 			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'pass:nudge' ], undefined );
 			assert.deepEqual( page.errors, [] );
 			await page.context().close();
@@ -7230,7 +7232,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
 	test( 'the pass\'s word said as a free player goes back to the globe from the Earth, and never to a supporter', async () => {
 
-		const page = await supporterPage( { viewport: { width: 390, height: 844 }, touch: true } );
+		const page = await supporterPage( { viewport: { width: 390, height: 844 }, touch: true, me: LIVE_PRICES } );
 		await page.addInitScript( () => { window.worldDrivePassNudgeTest = { after: 999, leaving: 1, metered: true }; } );
 		await testPad( page );
 		await page.waitForFunction( () => window.drive.supporter.me );
@@ -7238,7 +7240,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 		await page.waitForTimeout( 2500 );
 		await page.evaluate( () => window.drive.toGlobe() );
-		await page.locator( '#toast button', { hasText: 'See the pass' } ).waitFor( { timeout: 30000 } );
+		await page.locator( '#toast button', { hasText: 'Support' } ).waitFor( { timeout: 30000 } );
 		await shot( page, 'pass-nudge-phone-3-leaving' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
@@ -7251,7 +7253,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await pro.waitForTimeout( 3000 );
 		await pro.evaluate( () => window.drive.toGlobe() );
 		await pro.waitForTimeout( 1000 );
-		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'See the pass' ) );
+		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Help support' ) );
 		await pro.context().close();
 
 	} );

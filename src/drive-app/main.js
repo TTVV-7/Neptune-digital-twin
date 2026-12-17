@@ -2029,9 +2029,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		}
 
 		const day = supporter.me?.purchase?.day;
-		const offer = day ? `with a ${ day.price || DAY_PRICE } day pass` : 'with the Supporter Pass';
+		const offer = day ? `a ${ day.price || DAY_PRICE } day pass` : 'the Supporter Pass';
 		stats.add( 'pass', 'nudge' );
-		screens.toast( `Enjoying the drive? Keep driving the Earth all day ${ offer }.`, 12000, { label: 'See the pass', onClick: () => {
+		screens.toast( `Running World Drive isn't free. Help support it with ${ offer }.`, 12000, { label: 'Support', onClick: () => {
 
 			stats.add( 'pass', 'nudge_open' );
 			passFromNudge = true;
