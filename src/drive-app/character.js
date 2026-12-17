@@ -56,10 +56,16 @@ export const EXTRAS = [
 	{ id: 'cape', name: 'Cape', item: 'outfit-cape' },
 ];
 
-export const DEFAULT_CHARACTER = { suit: 'ride', head: 'ride', helmet: 'ride', skin: 'light', pack: 'steel', flame: 'orange', shades: false, cape: false };
+// How tall you stand (m, in your shoes), free to pick: the figure as made is a 1.75 m adult, scaled to it.
+export const FIGURE_HEIGHT = 1.75;
+const feet = m => { const inches = Math.round( m / 0.0254 ); return `${ Math.floor( inches / 12 ) }′${ inches % 12 }″`; };
+export const HEIGHTS = [ 1.5, 1.6, 1.7, 1.75, 1.8, 1.9, 2.0 ].map( m => ( { id: m.toFixed( 2 ), name: `${ m.toFixed( 2 ) } m · ${ feet( m ) }`, metres: m } ) );
+
+export const DEFAULT_CHARACTER = { height: '1.75', suit: 'ride', head: 'ride', helmet: 'ride', skin: 'light', pack: 'steel', flame: 'orange', shades: false, cape: false };
 
 // The Garage's sections, in order: [ part, title, list, kind ].
 export const CHARACTER_PARTS = [
+	[ 'height', 'Height', HEIGHTS, 'word' ],
 	[ 'suit', 'Suit', SUITS, 'swatch' ],
 	[ 'head', 'On your head', HEADS, 'word' ],
 	[ 'helmet', 'Helmet colour', HELMETS, 'swatch' ],
@@ -163,6 +169,8 @@ export function wearOf( character = savedCharacter(), dress = {}, { trying = fal
 		flame: flame.id === 'rainbow' ? 'rainbow' : flame.hex,
 		shades: character.shades && ok( EXTRAS[ 0 ] ),
 		cape: character.cape && ok( EXTRAS[ 1 ] ),
+		// How much bigger than the figure as made (1 for 1.75 m).
+		scale: pick( 'height', HEIGHTS ).metres / FIGURE_HEIGHT,
 	};
 
 }
@@ -641,6 +649,8 @@ export function characterModel( art, wear ) {
 	group.add( built.group );
 	const pack = buildPack( wear );
 	group.add( pack.group );
+	// As tall as picked (the turntable frames a person the same whatever their height, so it shows).
+	group.scale.setScalar( wear.scale ?? 1 );
 	built.pose( {}, 0 );
 	let t = 0;
 	// (The turntable calls it each frame: a breath, the cape stirring, the flames shown off.)
