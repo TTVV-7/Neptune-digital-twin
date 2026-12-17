@@ -212,7 +212,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true } = {} ) {
+export function buildCity( city, { trees = true, exclude } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -231,7 +231,7 @@ export function buildCity( city, { trees = true } = {} ) {
 
 	colliders.add( buildGround( ground ) );
 	buildRoads( city, colliders, group, at );
-	buildBuildings( city, colliders, at );
+	buildBuildings( city, colliders, at, exclude );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
@@ -517,6 +517,10 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
 	kitDx = dFdx( vCell ) * scale;
 	kitDy = dFdy( vCell ) * scale;
 	vec3 kit = vFacade.z > 8.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
+	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
+		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
+	}
 	float tinted = vFacade.z > 8.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
 	diffuseColor.rgb *= kit * mix( vec3( 1.0 ), vTint, tinted );
 }` )
@@ -745,7 +749,7 @@ function convexHull( points ) {
 
 }
 
-function buildBuildings( city, colliders, at ) {
+function buildBuildings( city, colliders, at, exclude ) {
 
 	const styles = city.styles ?? [];
 	const style = name => Math.max( 0, styles.indexOf( name ) );
@@ -755,8 +759,9 @@ function buildBuildings( city, colliders, at ) {
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed' ].map( style ) );
 	let seed = 0;
-	for ( const [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] of city.buildings ) {
+	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
+		if ( exclude?.has( index ) ) continue;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		seed ++;
@@ -771,6 +776,11 @@ function buildBuildings( city, colliders, at ) {
 		const floors = Math.max( 1, Math.round( ( eave - foot ) / FLOOR ) );
 		const storey = ( eave - foot ) / floors;
 		const facade = [ styleIndex, seed % 997, - 1 ];
+		// OpenStreetMap rings go either way round: run each wall's bays left to right as seen from
+		// outside, or the kit's tiles (shop signs' lettering) read mirrored on half the buildings.
+		let twice = 0;
+		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
+		const ccw = twice > 0;
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -779,12 +789,12 @@ function buildBuildings( city, colliders, at ) {
 			const bays = Math.max( 1, Math.round( length / ( house ? BAY * 1.15 : BAY ) ) );
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const v0 = ( base - foot ) / storey, v1 = ( eave - foot ) / storey;
-			walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, eave, null, null, [ [ offset, v0 ], [ offset + bays, v0 ], [ offset + bays, v1 ], [ offset, v1 ] ], facade, tint );
+			walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, eave, null, null, ccw ? [ [ offset, v0 ], [ offset + bays, v0 ], [ offset + bays, v1 ], [ offset, v1 ] ] : [ [ offset + bays, v0 ], [ offset, v0 ], [ offset, v1 ], [ offset + bays, v1 ] ], facade, tint );
 			if ( ! roof && ! house ) {
 
 				// A parapet round the flat roof, the wall's colour, a shade darker on top.
 				edge.copy( tint ).multiplyScalar( styleIndex <= 3 ? 0.55 : 0.92 );
-				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ], PLAIN, edge );
+				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, edge );
 
 			}
 

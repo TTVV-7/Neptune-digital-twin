@@ -1,3 +1,4 @@
+import { streetImpacts } from './impacts.js';
 import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -6,7 +7,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // filling the parks and woods (firs and cedars in Stanley Park's forest, mostly maples elsewhere).
 // They're instanced, a few meshes per kind per 400 m square of the city, and each square shows its
 // detailed trees near the camera, plainer ones further off, and its street things only near (see
-// update). Not collided with: driven through, as in an arcade game.
+// update). Only street props go into the smaller collision grid.
 
 const URL = '/cities/kit/props.glb';
 const CELL = 400;
@@ -63,7 +64,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 	const random = seeded( 1234 );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
-	const put = ( kind, east, north, heading, scale = 1 ) => ( placed[ kind ] ??= [] ).push( [ east, north, heading, scale ] );
+	const put = ( kind, east, north, heading, scale = 1, park = false ) => ( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
 	const props = city.props ?? {};
 	const each = ( list, fn ) => {
 
@@ -82,7 +83,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 	if ( trees ) {
 
 		each( props.tree, ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) );
-		parkTrees( city, at, roadsNear, random, put );
+		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
 
 	}
 
@@ -93,6 +94,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 	each( props.stop, ( e, n ) => put( 'stop', e, n, toward( e, n ) + Math.PI / 2 ) );
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
+	const impacts = streetImpacts( group, at );
 	const cells = new Map();
 	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
@@ -122,6 +124,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 			}
 
 			const cell = cells.get( key );
+			const meshes = [];
 			const make = ( parts, into ) => {
 
 				for ( const { geometry, material } of parts ) {
@@ -136,6 +139,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 						mesh.setMatrixAt( i, m.compose( p, q, s ) );
 
 					} );
+					meshes.push( mesh );
+					mesh.castShadow = into !== cell.far;
 					mesh.computeBoundingSphere();
 					mesh.frustumCulled = true;
 					into.add( mesh );
@@ -152,13 +157,22 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 			}
 
+			// All materials and both levels of detail share the same instance index.
+			list.forEach( ( [ e, n, , , park ], i ) => {
+
+				if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+
+			} );
+
 		}
 
 	}
 
 	const list = [ ...cells.values() ];
 	// Each square's level of detail by its distance from the camera.
-	const update = camera => {
+	const update = ( camera, driver, dt, east, north ) => {
+
+		impacts.update( driver, dt, east, north );
 
 		const ce = - camera.position.x, cn = camera.position.z, cy = camera.position.y;
 		for ( const cell of list ) {
@@ -172,7 +186,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	};
 
-	return { group, update, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, update, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 

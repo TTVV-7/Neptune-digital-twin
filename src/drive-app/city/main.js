@@ -6,6 +6,7 @@ import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
+import { loadHero } from './hero.js';
 import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -18,7 +19,7 @@ import { CITIES } from './cities.js';
 // back to the menu. Rides locked in World Drive stay locked here.
 
 const $ = id => document.getElementById( id );
-const SKY = new Color( 0xbcd6ea );
+const SKY = new Color( 0xdde8ef );
 
 const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
 renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
@@ -33,9 +34,25 @@ scene.fog = new Fog( SKY, 800, 6500 );
 const lights = addLights( scene );
 lights.hemisphere.intensity = 0.9;
 lights.sun.intensity = 2.6;
-scene.background = SKY;
+// Keep the shadow pass local and leave touch devices their texture budget.
+const shadows = navigator.maxTouchPoints === 0;
+const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 100 );
+if ( shadows ) {
+
+	renderer.shadowMap.enabled = lights.sun.castShadow = true;
+	scene.add( lights.sun.target );
+	const shadow = lights.sun.shadow;
+	shadow.mapSize.set( 1024, 1024 );
+	Object.assign( shadow.camera, { left: - 40, right: 40, bottom: - 40, top: 40, far: 200 } );
+	shadow.camera.updateProjectionMatrix();
+	shadow.normalBias = 0.08;
+
+}
+
 // The sky the glass towers (and everything else a little) reflect.
-scene.environment = skyEnvironment( renderer );
+const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() } );
+scene.environment = sky.texture;
+scene.add( sky.dome );
 scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
 camera.position.set( 0, 400, 600 );
@@ -88,6 +105,7 @@ async function openCity( id ) {
 		const data = await loadCity( spec.file );
 		if ( city ) {
 
+			city.props?.dispose();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
 
@@ -103,7 +121,14 @@ async function openCity( id ) {
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
-		const built = buildCity( data );
+		const hero = await loadHero( data, shadows );
+		const built = buildCity( data, { exclude: hero?.exclude } );
+		if ( hero ) built.colliders.add( hero.scene );
+		if ( shadows ) built.group.traverse( o => {
+
+			if ( o.isMesh ) o.receiveShadow = true;
+
+		} );
 		useFastRaycast( built.colliders );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -170,6 +195,11 @@ async function drive() {
 		if ( driver.active ) driver.stop();
 		if ( state.entry ) models.remove( state.entry );
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
+		if ( shadows ) state.entry.pivot.traverse( o => {
+
+			if ( o.isMesh ) o.castShadow = true;
+
+		} );
 		state.vehicle = vehicle;
 		resume();
 
@@ -202,9 +232,18 @@ renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const dt = Math.min( timer.getDelta(), 0.1 );
+	const { east, north } = driver;
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
-	city?.props?.update( camera );
+	city?.props?.update( camera, driver, dt, east, north );
+	sky.dome.position.copy( camera.position );
+	if ( shadows && driver.active ) {
+
+		const target = lights.sun.target.position;
+		target.set( - driver.east, driver.y, driver.north ).multiplyScalar( 8 ).round().divideScalar( 8 );
+		lights.sun.position.copy( target ).add( sunOffset );
+
+	}
 	renderer.render( scene, camera );
 
 } );
