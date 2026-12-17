@@ -64,7 +64,7 @@ export const RESOURCES = [
 ];
 export const MONEY = { id: 'cash', icon: '💵', name: 'Mars dollars' };
 // What Earth pays for each (Mars dollars apiece).
-export const PRICES = { steel: 6, water: 2, ore: 1, oxygen: 4, food: 5 };
+export const PRICES = { steel: 6, water: 2, ore: 1, oxygen: 2, food: 3 };
 // The most sold at once.
 export const SELL_MOST = 10000;
 
@@ -82,10 +82,10 @@ export const KINDS = [
 	{ id: 'drill', name: 'Ice drill', icon: '🧊', cost: { cash: 60, steel: 15 }, use: 3, makes: { water: 20 }, ice: true, does: '20 water an hour. Only on the ice (the pale cells)' },
 	{ id: 'smelter', name: 'Smelter', icon: '🏭', cost: { cash: 120, steel: 25 }, use: 5, takes: { ore: 60, water: 15 }, makes: { steel: 30 }, does: 'Turns 60 ore and 15 water an hour into 30 steel' },
 	{ id: 'depot', name: 'Storage depot', icon: '📦', cost: { cash: 50, steel: 20 }, store: 150, does: 'Every store holds 150 more' },
-	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { cash: 100, steel: 40 }, use: 4, makes: { ore: 15 }, does: 'Digs 15 ore an hour by itself, a lot slower than smashing rocks' },
-	{ id: 'reactor', name: 'Fission reactor', icon: '☢️', cost: { cash: 400, steel: 120, water: 40 }, power: 25, does: 'Makes 25 power, storm or no storm' },
+	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { cash: 100, steel: 40 }, use: 4, makes: { ore: 25 }, does: 'Digs 25 ore an hour by itself, a lot slower than smashing rocks' },
+	{ id: 'reactor', name: 'Fission reactor', icon: '☢️', cost: { cash: 300, steel: 90, water: 30 }, power: 25, does: 'Makes 25 power, storm or no storm' },
 	// Chapter 2 (`level`: from which colony level).
-	{ id: 'habitat', name: 'Habitat', icon: '🏠', level: 2, cost: { cash: 150, steel: 30 }, use: 1, homes: 6, does: 'Homes for 6 colonists. Each pays $4 an hour, and breathes and eats' },
+	{ id: 'habitat', name: 'Habitat', icon: '🏠', level: 2, cost: { cash: 150, steel: 30 }, use: 1, homes: 6, does: 'Homes for 6 colonists. Each pays $6 an hour, and breathes and eats' },
 	{ id: 'electrolyser', name: 'Oxygen plant', icon: '🫧', level: 2, cost: { cash: 180, steel: 35 }, use: 4, crew: 2, takes: { water: 10 }, makes: { oxygen: 20 }, does: 'Splits 10 water an hour into 20 oxygen. Needs 2 crew' },
 	{ id: 'greenhouse', name: 'Greenhouse', icon: '🥬', level: 2, cost: { cash: 140, steel: 25, water: 20 }, use: 3, crew: 2, takes: { water: 6 }, makes: { food: 16 }, does: 'Grows 16 food an hour from 6 water. Needs 2 crew' },
 ];
@@ -121,7 +121,7 @@ export function levelOf( colony ) {
 // Colonists (chapter 2).
 export const BREATHE = 1;
 export const EAT = 1;
-export const TAX = 4;
+export const TAX = 6;
 export const LEAVE = 1;
 export const SHIP_EVERY = 4 * HOUR;
 export const ARRIVE = 3;
@@ -138,7 +138,7 @@ export const ORDER_LEVEL = 2;
 // back REGROW after it's hauled home.
 export const QUARRY = { east: 520, north: - 340, radius: 110, rocks: 36 };
 export const SMASH = 12;
-export const TRUCK = 60;
+export const TRUCK = 100;
 export const REGROW = 30 * 60 * 1000;
 // The fastest a car goes on Mars (m/s), boosted, with room to spare (base-rules.js's on the Moon).
 export const FASTEST = 125;

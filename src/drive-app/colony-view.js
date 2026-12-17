@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { GRID, HQ, KINDS, QUARRY, REFUND, affords, homesOf, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, ratesOf } from './colony-rules.js';
+import { GRID, HQ, KINDS, QUARRY, REFUND, affords, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, ratesOf } from './colony-rules.js';
 import { build, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
 import { lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
 
@@ -554,7 +554,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const colony = colonyNow();
 		const level = levelOf( colony );
-		root.querySelector( '.cv-level' ).textContent = `${ level.icon } ${ level.name }`;
+		root.querySelector( '.cv-level' ).textContent = `${ level.icon } ${ level.name }${ level.next ? ` · ${ Math.ceil( level.next.from - level.spent ) } to ${ level.next.icon }` : '' }`;
+		root.querySelector( '.cv-level' ).title = level.next ? `Spend ${ Math.ceil( level.next.from - level.spent ) } more on buildings to become a ${ level.next.name }` : 'Top level';
 		if ( ! colony ) {
 
 			root.querySelector( '.cv-next' ).textContent = player()?.id ? 'Landing…' : 'Pick a nickname to start your colony: it\'s kept with it.';
@@ -569,7 +570,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		cash.append( element( 'b', '', `💵 $${ Math.floor( colony.stock.cash ) }` ) );
 		const homes = homesOf( colony );
 		const people = homes ? [ element( 'span', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
-		if ( homes ) people[ 0 ].title = 'Colonists / homes: each pays $4 an hour, and breathes and eats';
+		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $6 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
 		root.querySelector( '.cv-stores' ).replaceChildren( cash, ...people, ...shown( colony ).map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] );

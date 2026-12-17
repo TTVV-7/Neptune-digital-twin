@@ -144,7 +144,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		const people = homesOf( colony ) ? [ ( () => {
 
 			const node = element( 'div', 'store people' );
-			node.title = 'Colonists: each pays $4 an hour, and breathes and eats';
+			node.title = 'Colonists: each pays $6 an hour, and breathes and eats';
 			node.append( element( 'b', '', `👩‍🚀 ${ Math.floor( colony.people ) }` ), element( 'span', 'small muted', ` / ${ homesOf( colony ) } homes` ) );
 			return node;
 
@@ -409,6 +409,7 @@ export function nextStep( colony, rates ) {
 	if ( ! has( 'smelter' ) ) return 'Build a 🏭 <b>smelter</b>: it turns ore and water into steel, and steel builds everything.';
 	if ( colony.stock.cash < 60 ) return `Low on Mars dollars: <b>sell</b> some steel to Earth (💵, $${ PRICES.steel } each), or ore and water, to build more.`;
 	if ( rates.power.share < 1 ) return `Not enough power (everything's at ${ Math.round( rates.power.share * 100 ) }%): build 🔆 solar arrays${ colony.stock.steel >= 100 ? ' or a ☢️ reactor' : '' }.`;
+	if ( rates.ore < 0 && colony.stock.ore > 1 && colony.stock.ore / - rates.ore < 1.5 ) return `Ore runs out in ${ Math.max( 1, Math.round( colony.stock.ore / - rates.ore * 60 ) ) } min: drive to the ⛏️ <b>quarry</b>, smash rocks fast and bring them to the lander's green ring (or build a ⛏️ digger).`;
 	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b> (the orange beam), smash rocks fast, and bring the ore to the lander\'s green ring.';
 	if ( rates.why === 'water' ) return 'Your smelter is out of water: build another 🧊 ice drill on the ice.';
 	if ( rates.why === 'full' || ! has( 'depot' ) ) return 'Build a 📦 <b>storage depot</b> so your stores hold more.';
@@ -417,7 +418,7 @@ export function nextStep( colony, rates ) {
 	const level = levelOf( colony );
 	if ( level.n >= 2 ) {
 
-		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $4 an hour.';
+		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $6 an hour.';
 		if ( ! has( 'electrolyser' ) ) return 'Colonists breathe: build a 🫧 <b>oxygen plant</b> (it needs water and 2 crew).';
 		if ( ! has( 'greenhouse' ) ) return 'Colonists eat: build a 🥬 <b>greenhouse</b>.';
 		if ( rates.oxygen < 0 && colony.stock.oxygen < 30 ) return 'Oxygen is running low: another 🫧 oxygen plant, or more 🧊 water for it.';

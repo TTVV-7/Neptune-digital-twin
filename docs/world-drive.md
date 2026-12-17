@@ -7332,7 +7332,7 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   also water). Taking one down gives half back. Solar array $50 + 10 steel (6 power, cut by up to 85%
   in a dust storm), Ice drill $60 + 15 (ice cells only; 3 power, 20 water an hour), Smelter $120 + 25
   (5 power; 60 ore + 15 water → 30 steel an hour), Storage depot $50 + 20 (every store +150),
-  Regolith digger $100 + 40 (4 power, 15 ore an hour), Fission reactor $400 + 120 + 40 water (25
+  Regolith digger $100 + 40 (4 power, 25 ore an hour), Fission reactor $300 + 90 + 30 water (25
   power, storm-proof). A new colony has $300, 100 steel and the lander's 4 power.
 - **Mars dollars** (Tom, 2026-12-17: a standalone money "where you buy things"): the colony's own
   money, not the game's coins. Sell steel ($6 each), water ($2) or ore ($1) to Earth: 💵 Sell in the
@@ -7348,12 +7348,12 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   food an hour). Stores 🫧 oxygen and 🥬 food show from level 2. Supply ships land every 4 hours
   (on the clock, the same for everyone) with up to 3 colonists for free homes, each with 10 oxygen
   and 10 food, while the colony has air and food (or has nobody). Each colonist breathes 1 oxygen,
-  eats 1 food and pays $4 an hour; short of either, they leave at 1 an hour. Crewed buildings run
+  eats 1 food and pays $6 an hour; short of either, they leave at 1 an hour. Crewed buildings run
   at colonists / crew wanted. Converters get water in the order greenhouse, oxygen plant, smelter.
 - **Earth's orders** (📋 Orders in the view, the planner's list): from level 2, 3 orders every 8
   hours, the same for every colony (`ordersAt`), each so much of steel, water, ore, oxygen or food
   for 1.8× the market; each filled once (`filled`). `/api/colony/order { order }`. Oxygen sells for
-  $4, food $5.
+  $2, food $3 (so a colonist pays more than the air and food they use would sell for).
 - **Chapter 2 buildings in Blender** too (`habitat`, `electrolyser`, `greenhouse` in
   `mars-colony.py`); the greenhouse's glass, plants and lights, the habitat's beacon and the oxygen
   plant's puff and panels stay the code's.
@@ -7363,7 +7363,7 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   away, worked out in 5-minute steps up to 48 hours.
 - **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
   (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
-  17 ore goes on the truck (60 at most; a heap of ore rides on the roof). Slower, or with a full truck,
+  17 ore goes on the truck (100 at most; a heap of ore rides on the roof). Slower, or with a full truck,
   rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
   Enter). A hauled rock grows back after 30 minutes.
 - **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",

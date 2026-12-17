@@ -206,7 +206,7 @@ describe( 'the colony at work', () => {
 
 		}
 
-		assert.equal( R.costText( R.kindOf( 'reactor' ).cost ), '$400 🔩120 💧40' );
+		assert.equal( R.costText( R.kindOf( 'reactor' ).cost ), '$300 🔩90 💧30' );
 
 	} );
 
@@ -281,6 +281,8 @@ describe( 'chapter 2: colonists, oxygen, food, orders', () => {
 
 	test( 'Earth\'s orders: the same for everyone, paid above the market, once each', () => {
 
+		// (A colonist pays more than the air and food they use would sell for.)
+		assert.ok( R.TAX > R.BREATHE * R.PRICES.oxygen + R.EAT * R.PRICES.food );
 		const orders = R.ordersAt( calm, 2 );
 		assert.equal( orders.length, R.ORDERS );
 		assert.deepEqual( R.ordersAt( calm + 1000, 2 ), orders );
