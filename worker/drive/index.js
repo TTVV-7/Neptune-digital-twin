@@ -140,6 +140,11 @@ export { DriveRoom } from './live.js';
 //                         Google a day from everyone together (300 if unset), GEOCODE_PER_VISITOR
 //                         the most of them for one visitor (an address, an IPv6 /48, or a Build
 //                         account; 30 if unset)
+//   GOOGLE_PLACES_KEY     a secret, optional: the server's key for Places API (New) Text Search, asked
+//                         first for every search (search.js); unset, GOOGLE_GEOCODING_KEY is used for
+//                         it too (with Places API (New) added to that key's API restrictions).
+//                         PLACES_DAILY the most Places lookups a day from everyone (160 if unset:
+//                         inside Google's 5,000 free a month), PLACES_PER_VISITOR each visitor's (20)
 //   OPENWEATHER_API_KEY   a secret, optional: OpenWeather's key for live weather on the Earth, for
 //                         supporters and the owner (weather.js: its free Current Weather API, never
 //                         billed); never sent to a page. Unset, there's no weather. WEATHER_DAILY_CAP
@@ -174,7 +179,7 @@ export { DriveRoom } from './live.js';
 //                         converts it); neither set, it's off. APS_DA_ENGINE, APS_DA_NICKNAME, DWG_DAILY,
 //                         DWG_PER_ACCOUNT_DAILY, and the DWG_CONVERTS rate limiter and DWG_CACHE R2
 //                         bucket bindings: see dwg.js
-//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
+//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, PLACES_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
 //                         only (see scripts/test-drive-worker.mjs); MAP_TILES_UPSTREAM the same
 //                         (scripts/test-build-mcp.mjs)
 

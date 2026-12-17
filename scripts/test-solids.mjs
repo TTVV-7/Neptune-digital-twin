@@ -1,11 +1,11 @@
 // npm run test:solids: solids (src/solid-design.js) on Manifold: extrusions in plan and in
 // elevation, a revolve, a sweep round a bend, booleans of parts where they were placed, filleted
-// and chamfered corners, rounded edges, and typed profiles.
+// and chamfered corners, rounded edges, typed profiles, and reshaped (the P panel's "made by").
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Module from 'manifold-3d';
-import { edgesOf, figuresOf, meshOf, normaliseSolid, parsePath, parseProfile, saveSolid, SolidError, withSolid } from '../src/solid-design.js';
+import { edgesOf, figuresOf, meshOf, normaliseSolid, parsePath, parseProfile, reshapeSolid, saveSolid, SolidError, withSolid } from '../src/solid-design.js';
 
 const wasm = await Module();
 wasm.setup();
@@ -107,5 +107,28 @@ test( 'typed profiles and paths; saved and loaded the same', () => {
 	const params = { shape: 'combine', op: 'subtract', parts: [ { params: { profile: [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ] ], height: 2, corner: 'fillet', cornerSize: 0.01 }, at: [ 1, 2, 3 ], heading: 45 }, { params: { shape: 'sweep', profile: [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ] ], path: [ [ 0, 0, 0 ], [ 1, 1, 1 ] ] }, at: [ 0, 0, 0 ] } ] };
 	assert.deepEqual( normaliseSolid( saveSolid( params ) ), normaliseSolid( params ) );
 	assert.deepEqual( saveSolid( { profile: [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ] ] } ), { shape: 'extrude', profile: [ [ 0, 0 ], [ 1, 0 ], [ 0, 1 ] ], height: 1 } );
+
+} );
+
+test( 'reshaped (made by): the same box made another way, never broken', () => {
+
+	const block = { profile: [ [ - 1, - 0.5 ], [ 1, - 0.5 ], [ 1, 0.5 ], [ - 1, 0.5 ] ], height: 1 };
+	const box = figures( block );
+	const as = shape => ( { ...block, ...reshapeSolid( block, shape, box ) } );
+	const post = figures( as( 'revolve' ) );
+	close( post.size[ 0 ], 2, 0.01, 'a post as wide as the block is long' );
+	close( post.size[ 2 ], 1, 1e-9, 'as tall' );
+	const bar = figures( as( 'sweep' ) );
+	close( bar.volume, 2, 1e-9, 'a 1 x 1 bar swept 2 m' );
+	assert.deepEqual( bar.size.map( v => Math.round( v * 1e6 ) / 1e6 ), [ 2, 1, 1 ] );
+	const standing = figures( { ...block, ...reshapeSolid( block, 'extrude', box, 'elevation' ) } );
+	close( standing.volume, 2, 1e-9, 'stood up, the same box' );
+	assert.deepEqual( standing.size.map( v => Math.round( v * 1e6 ) / 1e6 ), [ 2, 1, 1 ] );
+	// An L pushed up keeps its outline; from a revolve back to a block round it.
+	const L = { profile: [ [ 0, 0 ], [ 2, 0 ], [ 2, 1 ], [ 1, 1 ], [ 1, 2 ], [ 0, 2 ] ], height: 1 };
+	assert.deepEqual( reshapeSolid( L, 'extrude', figures( L ) ), { shape: 'extrude', plane: 'plan' } );
+	const round = as( 'revolve' );
+	close( figures( { ...round, ...reshapeSolid( round, 'extrude', post ) } ).volume, 2 * 2 * 1, 0.01, 'a block round the post' );
+	assert.deepEqual( reshapeSolid( { shape: 'combine', parts: [] }, 'revolve', box ), {} );
 
 } );

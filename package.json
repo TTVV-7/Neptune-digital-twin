@@ -94,6 +94,7 @@
     "test:survey": "node --test scripts/test-survey.mjs",
     "test:precision-ui": "node --test scripts/test-precision-ui.mjs",
     "test:transform-ui": "node --test scripts/test-transform-ui.mjs",
+    "test:solid-pushpull-ui": "node --test scripts/test-solid-pushpull-ui.mjs",
     "test:measure": "node --test scripts/test-measure.mjs",
     "test:cad-layers": "node --test scripts/test-cad-layers.mjs",
     "test:dxf": "node --test scripts/test-dxf.mjs",

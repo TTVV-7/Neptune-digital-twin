@@ -38,6 +38,7 @@
 //     actionsSection: 'Dig',   // the P panel's heading over the buttons (else Actions);
 //                              // readoutsSection over the readouts (else Figures), section over the
 //                              // fields (else Settings); a field, action or readout may name its own
+//     settingsText: 'Height, outline ...',  // what the Controls panel says P shows (legend.js)
 //     readouts: [ { label: 'volume', get( entry ) { return '50 m³'; } } ],  // read-only P panel
 //                              // lines, refreshed on each change (or panel.refresh( entry ))
 //     resize: {                // on-map handles to resize it (handles.js); without, it only turns
