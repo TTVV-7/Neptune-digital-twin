@@ -7355,18 +7355,42 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   spot (dropped in 85 m south of the lander, facing it), a Mini games card in Account & settings,
   and a green beam with a sign seen from 8 km.
 - **You place every building**, from above (below) or in the flat planner (the Mini games card, or
-  🗺️ Plan in the view): pick a building, then a cell. Costs are steel (the reactor also water). Taking
-  one down gives half back. Solar array 15 (6 power, cut by up to 85% in a dust storm), Ice drill 25
-  (ice cells only; 3 power, 20 water an hour), Smelter 40 (5 power; 60 ore + 15 water → 30 steel an
-  hour), Storage depot 30 (every store +150), Regolith digger 60 (4 power, 15 ore an hour), Fission
-  reactor 150 + 40 water (25 power, storm-proof). A new colony has 100 steel and the lander's 4 power.
+  🗺️ Plan in the view): pick a building, then a cell. Costs are Mars dollars and steel (the reactor
+  also water). Taking one down gives half back. Solar array $50 + 10 steel (6 power, cut by up to 85%
+  in a dust storm), Ice drill $60 + 15 (ice cells only; 3 power, 20 water an hour), Smelter $120 + 25
+  (5 power; 60 ore + 15 water → 30 steel an hour), Storage depot $50 + 20 (every store +150),
+  Regolith digger $100 + 40 (4 power, 25 ore an hour), Fission reactor $300 + 90 + 30 water (25
+  power, storm-proof). A new colony has $300, 100 steel and the lander's 4 power.
+- **Mars dollars** (Tom, 2026-12-17: a standalone money "where you buy things"): the colony's own
+  money, not the game's coins. Sell steel ($6 each), water ($2) or ore ($1) to Earth: 💵 Sell in the
+  view, the market in the planner (sell 10 or all). So steel is always build-or-sell, and smelting
+  ore pays (60 ore + 15 water, $90 raw, make $180 of steel). No store caps dollars. Levels count
+  steel and water spent plus a fifth of the dollars. A colony saved before dollars gets the $300.
+  `/api/colony/sell { res, n }`.
+- **Chapter 2, colonists** (Tom, 2026-12-17: "make the game longer... a full long running thing";
+  the plan is chapters 2 colonists, 3 research and land, 4 outposts across Mars, 5 spaceport and
+  terraforming). From level 2 (⛺ Outpost, 250 spent) three buildings open: 🏠 Habitat ($150 + 30
+  steel, 1 power, homes for 6), 🫧 Oxygen plant (`electrolyser`, $180 + 35, 4 power, 2 crew, 10
+  water → 20 oxygen an hour), 🥬 Greenhouse ($140 + 25 + 20 water, 3 power, 2 crew, 6 water → 16
+  food an hour). Stores 🫧 oxygen and 🥬 food show from level 2. Supply ships land every 4 hours
+  (on the clock, the same for everyone) with up to 3 colonists for free homes, each with 10 oxygen
+  and 10 food, while the colony has air and food (or has nobody). Each colonist breathes 1 oxygen,
+  eats 1 food and pays $6 an hour; short of either, they leave at 1 an hour. Crewed buildings run
+  at colonists / crew wanted. Converters get water in the order greenhouse, oxygen plant, smelter.
+- **Earth's orders** (📋 Orders in the view, the planner's list): from level 2, 3 orders every 8
+  hours, the same for every colony (`ordersAt`), each so much of steel, water, ore, oxygen or food
+  for 1.8× the market; each filled once (`filled`). `/api/colony/order { order }`. Oxygen sells for
+  $2, food $3 (so a colonist pays more than the air and food they use would sell for).
+- **Chapter 2 buildings in Blender** too (`habitat`, `electrolyser`, `greenhouse` in
+  `mars-colony.py`); the greenhouse's glass, plants and lights, the habitat's beacon and the oxygen
+  plant's puff and panels stay the code's.
 - **Power**: if what's built uses more than is made, everything runs at the same share. Storms are
   `mars-weather-rules.js`'s real-season storms at the colony.
 - **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
   away, worked out in 5-minute steps up to 48 hours.
 - **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
   (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
-  17 ore goes on the truck (60 at most; a heap of ore rides on the roof). Slower, or with a full truck,
+  17 ore goes on the truck (100 at most; a heap of ore rides on the roof). Slower, or with a full truck,
   rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
   Enter). A hauled rock grows back after 30 minutes.
 - **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",
@@ -7393,14 +7417,59 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   an account or a player without one, with a `rev` so two asks at once can't both write), runs it
   on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
   if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
-  than since the last unload; each rock once per regrowth; at most a truck. Stage 1 pays no coins.
-  `/api/colony`, `/build`, `/remove`, `/unload`; 40 asks a minute (`COLONY_ASKS`).
+  than since the last unload; each rock once per regrowth; at most a truck. Only spaceport launches
+  pay coins. `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`, `/order` and the chapter 3-5 asks; 40 asks a minute (`COLONY_ASKS`).
 - **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
   alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
   `scripts/shots-colony-view.mjs <folder>` the overhead view's.
 - **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
-  go_colony, go_quarry, panel_go, panel_plan).
-- **Next stages**: 2 colonists, oxygen and orders from Earth; 3 a spaceport and coin exports.
+  sell, order, go_colony, go_quarry, panel_go, panel_plan, research, land, outpost, cargo, export,
+  terraform, upgrade).
+- **The long game: 12 levels** (Tom, 2026-12-17: "build it all out"). Levels by worth spent: 🪂
+  Landing site 0, ⛺ Outpost 250, Base 1,500, Colony 4,500, Town 12,000, Settlement 30,000, Township
+  75,000, City 170,000, Polar reach 350,000, Canyon reach 700,000, Spaceport 1.3 M, Capital of Mars
+  2.4 M. A bot that plays perfectly once a day (`sim2.mjs` in the thread's scratch, on these rules)
+  is Capital on day 81 (Town day 11, Settlement 14, City 26, Canyon reach 46); twice a day, day 56;
+  so a real daily player takes some 100 to 120 days.
+- **Upgrades** (Mk 2 to Mk 10): click a building (planner or view) and **Upgrade**. Mk 2 opens at
+  level 3 and one more Mk each level (Mk 10 at Capital). Each Mk does half as much again as Mk 1
+  (makes, uses power, houses, stores, wants crew); a step costs 3, 6, 12... times its first dollars
+  and 2, 3.6, 6.5... times the rest. Taking it down refunds half of everything spent on it
+  (`placeCost`). They keep the 10 × 10 grid from running out before land. `/api/colony/upgrade`.
+- **Chapter 3, research and land** (from level 6, Settlement): 🔬 Research lab ($900 + 140 steel, 6
+  power, 3 crew, 5 research points an hour, kept with no store limit), 🛢️ Big silo ($700 + 160, stores
+  +600), and with research ⛽ Methane plant (Sabatier; $1,200 + 180, 5 power, 2 crew, 12 water →
+  10 fuel) and 🚛 Auto-hauler (robots; $1,500 + 220, 4 power, 70 ore an hour). The research tree (🔬
+  Grow in the view, the planner's Grow box) has 11 upgrades paid in points and dollars: better drills
+  and furnaces (×1.5), a 200 truck, dust shields (storms cut solar a third), Sabatier, hydroponics,
+  robots, stacked habitats (homes for 10), breeder reactors (40 power), pressurised rovers (cargo runs
+  half as long) and, at level 11, atmosphere engineering. **Land**: three rings round the grid
+  (levels 6, 7, 8; $2,500 + 300, $5,000 + 600, $9,000 + 1,000 steel) take it to 16 × 16, with 10
+  more ice cells. `/research { tech }`, `/land`.
+- **Chapter 4, outposts** (🔬 Grow, Outposts): the 🧊 polar ice camp (84.8° N, 12° E; level 9;
+  $12,000 + 1,500 steel + 150 fuel; 150 water an hour) and the 🏜️ canyon mine in Valles Marineris
+  (6.5° S, 73° W; level 10; $18,000 + 2,200 + 250 fuel; 120 ore and 10 💎 rare metals an hour), each
+  with Mk 2 and 3. They fill their own stores (1,500 a Mk); a cargo run (60 or 40 fuel, half with a
+  spaceport; 3 or 2 hours, half with rovers) brings up to 800 home. `/outpost { site }`, `/cargo {
+  site }`.
+- **Chapter 5, the spaceport and terraforming**: the 🚀 Spaceport (level 11, one only; $20,000 +
+  2,500 steel + 200 metals; a rocket goes up every 90 s) launches rare metals to Earth for **game
+  coins**: half a coin a metal, 30 fuel a launch, 10 metals at least, **250 coins a day** at most per
+  account (the Worker counts the day's `colony_exports` rows, migration 0036; coins.js's FROM_COLONY
+  adds them to what's earned, `mars` in the coins answer). From level 12, with atmosphere
+  engineering, 🌍 Terraformers ($8,000 + 900 + 120 metals; 8 power; 20 water + 4 fuel → 10 gas) make
+  gas you release into **one meter every colony shares** (`mars_terraform`): Thin, cold air →
+  Warmer days 20 k → Pink sky 100 k → Blue noon 400 k → Thaw 1 M → Green Mars 2.5 M. The sky over
+  the colony turns pinker then bluer (`body.terraform`), meltwater pools and then moss spread round
+  the grid. `/export { n }`, `/terraform`; every colony answer carries `terra`.
+- **New buildings in Blender**: lab (with a turning dish), silo, methane plant, auto-hauler and its
+  pad, spaceport and rocket, terraformer (its plume stays the code's).
+- **On the Mars globe** (Tom, 2026-12-17: "can the tycoon game show on the mars world view"): an
+  orange 🏗️ button over the colony with its level (`colony-pin.js`, beside the Moon base's
+  `base-pin.js`), or "Mars Tycoon: start a colony" before there is one. A click drops in at the
+  colony and opens the overhead view. Stats `colony` `globe_pin`.
+- **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
+  buildings in a strip above it, and a building's box sits above the bar.
 
 ## Forgotten passwords
 

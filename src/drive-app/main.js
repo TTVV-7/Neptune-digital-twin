@@ -91,13 +91,14 @@ import { createBallRoll } from './ball-roll.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
 import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, unload as unloadColony } from './colony.js';
-import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, TRUCK, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
@@ -1122,6 +1123,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let arenas = null;
 	let ballRoll = null;
 	let basePin = null;
+	let colonyPin = null;
 	let marsColony = null;
 	let colonyHud = null;
 	let colonyPanel = null;
@@ -1262,7 +1264,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			// Breaking through a rock costs some speed.
 			driver.speed *= 0.82;
 			coinPop( `+${ rock.ore } 🪨` );
-			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ TRUCK }), then drive into the green ring round your lander to unload.`, 6000 );
+			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
 			return true;
 
 		},
@@ -1273,6 +1275,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		},
 		onUnload: () => unloadHaul(),
+		terra: () => terraNow(),
 	} );
 	marsColony.setWorld( offEarth() ? world : null );
 	colonyHud = createColonyHud( {
@@ -1282,6 +1285,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		load: () => loadNow(),
 		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
 		plan: () => openColonyView(),
+		truck: () => truckNow(),
 	} );
 	colonyPanel = createColonyPanel( {
 		player: () => board.player,
@@ -1379,6 +1383,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	basePin.setWorld( world );
 	basePin.setMode( state.mode );
+	// The Mars colony's mark on the Mars globe: a click goes there and opens the overhead view.
+	colonyPin = createColonyPin( {
+		camera,
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		covered: () => globe.pin?.id === 'mars-colony',
+		onPick: () => {
+
+			stats.add( 'colony', 'globe_pin' );
+			goToColony( 'colony' );
+
+		},
+	} );
+	colonyPin.setWorld( world );
+	colonyPin.setMode( state.mode );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
 	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
@@ -2692,6 +2711,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( mode !== 'paused' && colonyView?.isOpen ) colonyView.close();
 		finds?.setMode( mode );
 		basePin?.setMode( mode );
+		colonyPin?.setMode( mode );
 		lens?.setMode( mode );
 		// A level-up waiting shows as the drive starts, and one showing goes as it pauses or ends.
 		if ( mode === 'driving' ) profile.driving();
@@ -3338,6 +3358,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		arenas?.setWorld( offEarth() ? world : null );
 		ballRoll?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
+		colonyPin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -5024,6 +5045,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		baseCollect?.update();
 		basePin?.update();
+		colonyPin?.update();
 		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
 		colonyHud?.update();
 		// Just down at the colony by its drop-in: up into the overhead view (once settled).
