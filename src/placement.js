@@ -96,10 +96,10 @@ export function createPlacementPanel( models ) {
 
 			},
 		} : state;
-		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name() : 'up (m)' ).onChange( apply );
+		const up = folder.add( upView, 'up' ).step( level?.step?.() ?? 0.05 ).name( level ? level.name( entry ) : 'up (m)' ).onChange( apply );
 		if ( level ) onDisplay( up, () => {
 
-			if ( up._name !== level.name() ) up.name( level.name() ).step( level.step?.() ?? 0.05 );
+			if ( up._name !== level.name( entry ) ) up.name( level.name( entry ) ).step( level.step?.() ?? 0.05 );
 
 		} );
 		position.push( up, folder.add( state, 'snap' ).name( 'snap to ground' ).onChange( v => {
