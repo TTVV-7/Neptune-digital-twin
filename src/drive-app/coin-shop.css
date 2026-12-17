@@ -103,6 +103,10 @@ dialog#coin-shop .price {
 	font-weight: 800;
 	cursor: pointer;
 	font-variant-numeric: tabular-nums;
+	/* A long word on it ("Needs Ice drill, Deep crater") wraps on the button rather than squeezing the
+	   item's words into a column a word wide on a phone. */
+	max-width: 40%;
+	white-space: normal;
 }
 
 dialog#coin-shop .price.poor {
