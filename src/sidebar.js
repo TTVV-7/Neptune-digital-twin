@@ -119,6 +119,8 @@ const _box = new Box3();
 // is about picking new ones from the library.
 // How long before something new another can have gone that it took the place of (recordFresh).
 const REPLACED_WITHIN = 1000;
+// How far off along the pointer a click can land on level 0 when no ground is hit (groundPoint).
+const LEVEL_ZERO_REACH = 3000;
 
 export function createSidebar( { library, models, layout, scene, camera, canvas, controls, getGround, getPlayer, panel, isDriving, onError } ) {
 
@@ -130,6 +132,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const raycaster = new Raycaster();
 	const highlight = new BoxHelper( undefined, SELECTED_COLOR );
 	highlight.visible = false;
+	// Seen through what stands in front (tree canopy on the map, the item's own faces), like the
+	// group outlines and the handles.
+	highlight.material.depthTest = false;
+	highlight.material.transparent = true;
+	highlight.renderOrder = 999;
+	highlight.userData.noCollide = true;
+	highlight.raycast = () => {};
 	scene.add( highlight );
 
 	let open = false;
@@ -929,7 +938,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( was.length > 1 ) groupChanged();
 		// A row of items (rows.js) shows as its line with dots on it instead: a box round all of a
 		// long or bent row would be mostly empty ground.
-		highlight.visible = !! entry && getKind( entry.kind )?.resize?.shape !== 'points';
+		highlight.visible = boxShown( entry );
 		if ( ! entry ) return;
 		highlight.setFromObject( entry.pivot );
 		panel.focus( entry, ! touch );
@@ -2850,6 +2859,21 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	// --- helpers -------------------------------------------------------------------------
 
+	// Whether one selected item shows its box. A row, line or drawn outline (resize shape 'points')
+	// shows as its line with dots on it instead: a box round all of a long or bent one would be mostly
+	// empty ground. But the Select and Move tools hide those dots (handles.js TOOL_HANDLES), and
+	// then the box is all that shows it's selected.
+	function boxShown( entry ) {
+
+		if ( ! entry ) return false;
+		const shape = getKind( entry.kind )?.resize?.shape;
+		const points = ( typeof shape === 'function' ? shape( entry.params ?? {} ) : shape ) === 'points';
+		if ( ! points ) return true;
+		const tool = handles.tool;
+		return !! tool && tool !== 'all' && tool !== 'push';
+
+	}
+
 	// The point on the ground (or on another model) under the cursor, skipping `exclude`.
 	function groundPoint( x, y, exclude ) {
 
@@ -2857,7 +2881,19 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const excluded = exclude ? [ exclude ].flat() : [];
 		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] )
 			.find( h => ! excluded.some( pivot => isInside( h.object, pivot ) ) );
-		return hit ? hit.point.clone() : null;
+		return hit ? hit.point.clone() : levelZeroPoint();
+
+	}
+
+	// Where the last cast pointer ray meets level 0, for when it hits no ground: the 3D map hidden,
+	// or its tiles not loaded there yet. Not past the horizon or far out of the site.
+	function levelZeroPoint() {
+
+		const { origin, direction } = raycaster.ray;
+		if ( direction.y > - 1e-3 ) return null;
+		const along = - origin.y / direction.y;
+		if ( along < 0 || along > LEVEL_ZERO_REACH ) return null;
+		return origin.clone().addScaledVector( direction, along );
 
 	}
 
@@ -2926,6 +2962,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 				_box.setFromObject( selected.pivot );
 				highlight.setFromObject( selected.pivot );
 				highlight.material.color.setHex( selected.locked ? LOCKED_COLOR : SELECTED_COLOR );
+				// The tool can change while it's selected (Select hides the dots that stand in for the box).
+				highlight.visible = boxShown( selected );
 
 			}
 

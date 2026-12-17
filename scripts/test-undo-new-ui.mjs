@@ -5,7 +5,9 @@
 // - an item placed from a library card: one step; a set: one step for all its pieces;
 // - a paste is still one step (not two), and what a saved layout loads isn't a step at all;
 // - Report bug: the card says what goes with it, the report has the page's errors, the clicks and
-//   keys (not what was typed), what's selected and a JPEG of the view, and Send posts it.
+//   keys (not what was typed), what's selected and a JPEG of the view, and Send posts it;
+// - a selected solid shows its box with Select and Move (which hide its corner dots);
+// - with the ground hidden (the 3D map off), a library item lands where it's clicked, on level 0.
 //
 // Needs Playwright with Chromium. TEST_VITE_PORT picks the port (default 5247), or
 // TEST_BASE=<url> uses a dev server that's already running; TEST_SCREENSHOTS=<folder> saves pictures.
@@ -195,6 +197,71 @@ test( 'a paste is still one step, and what a saved layout loads is no step', asy
 	await page.evaluate( async data => window.twin.layout.replace( data ), data );
 	await page.waitForTimeout( 400 );
 	assert.deepEqual( await undoState(), { undo: null, redo: null, steps: 0, redos: 0 } );
+
+} );
+
+// The selected item's box (sidebar.js highlight): seen through what's in front, so a line that's shown.
+const boxShown = () => page.evaluate( () => window.twin.scene.children.some( o => o.type === 'BoxHelper' && o.visible && o.material.depthTest === false && o.material.color.getHex() === 0x3d9be9 ) );
+
+test( 'a selected solid shows its box with the Select and Move tools, and its dots with Push/Pull', async () => {
+
+	const { sidebar } = await page.evaluate( () => ( { sidebar: !! window.twin.sidebar.handles } ) );
+	assert.ok( sidebar );
+	await page.evaluate( () => {
+
+		window.twin.sidebar.deselect();
+		window.twin.sidebar.handles.setTool( 'select' );
+		window.twin.sidebar.select( window.twin.models.entries.find( e => e.kind === 'solid' ) );
+
+	} );
+	await page.waitForTimeout( 200 );
+	assert.equal( await boxShown(), true, 'Select: box' );
+	await page.evaluate( () => window.twin.sidebar.handles.setTool( 'move' ) );
+	await page.waitForTimeout( 200 );
+	assert.equal( await boxShown(), true, 'Move: box' );
+	await page.evaluate( () => window.twin.sidebar.handles.setTool( 'push' ) );
+	await page.waitForTimeout( 200 );
+	assert.equal( await boxShown(), false, 'Push/Pull: its corner dots instead' );
+	await page.evaluate( () => {
+
+		window.twin.sidebar.deselect();
+		window.twin.sidebar.handles.setTool( 'all' );
+
+	} );
+	await page.waitForTimeout( 200 );
+	assert.equal( await boxShown(), false, 'nothing selected' );
+
+} );
+
+test( 'with the ground hidden, a library item goes where it\'s clicked (on level 0)', async () => {
+
+	await page.evaluate( () => window.twin.ground.visible = false );
+	try {
+
+		const start = ( await kinds() ).length;
+		await page.locator( '#library .card[data-item="container-20"]' ).first().click();
+		const at = await screenOf( 6, - 6 );
+		await page.mouse.move( at.x, at.y, { steps: 4 } );
+		await page.waitForTimeout( 400 );
+		await page.mouse.click( at.x, at.y );
+		await page.waitForFunction( n => window.twin.models.entries.filter( e => ! e.placing && ! e.inConfig ).length > n, start );
+		const where = await page.evaluate( () => {
+
+			const e = window.twin.models.entries.filter( e => ! e.placing && ! e.inConfig ).at( - 1 );
+			return { east: - e.pivot.position.x, north: e.pivot.position.z, up: e.pivot.position.y };
+
+		} );
+		assert.ok( Math.abs( where.east - 6 ) < 0.6 && Math.abs( where.north + 6 ) < 0.6, JSON.stringify( where ) );
+		assert.ok( Math.abs( where.up ) < 0.6, JSON.stringify( where ) );
+		await page.keyboard.press( 'Escape' );
+		await page.keyboard.press( 'Control+z' );
+		await page.waitForFunction( n => window.twin.models.entries.filter( e => ! e.placing && ! e.inConfig ).length === n, start );
+
+	} finally {
+
+		await page.evaluate( () => window.twin.ground.visible = true );
+
+	}
 
 } );
 
