@@ -89,6 +89,8 @@ export class DriveLimits extends DurableObject {
 		// Google Geocoding lookups each day, from everyone together (geocodeTurn; search.js): a count,
 		// nothing of what was looked up or by whom.
 		this.sql.exec( 'CREATE TABLE IF NOT EXISTS geocodes ( day TEXT PRIMARY KEY, count INTEGER NOT NULL ) WITHOUT ROWID' );
+		// Google Places Text Search lookups each day, the same way (geocodeTurn with kind 'places').
+		this.sql.exec( 'CREATE TABLE IF NOT EXISTS places_lookups ( day TEXT PRIMARY KEY, count INTEGER NOT NULL ) WITHOUT ROWID' );
 		// The key for those HMACs, once it's made (placesKey).
 		this.placeKey = null;
 		// When the next search may go out (ms). Only in memory: if this object is put to sleep,
@@ -579,19 +581,24 @@ export class DriveLimits extends DurableObject {
 	// the seconds until midnight UTC, when the counts start again, and nothing counted. So one visitor
 	// (a script looping over made-up addresses) can't use up everyone's day. Visitors are hashed with
 	// the day's salt and counted as take's turns ('geocode'). Days before today are forgotten.
-	async geocodeTurn( { now, daily, visitor = null, perVisitor = Infinity } ) {
+	// kind: 'geocode' (Geocoding API, the default) or 'places' (Places API Text Search), each counted
+	// on its own.
+	async geocodeTurn( { now, daily, visitor = null, perVisitor = Infinity, kind = 'geocode' } ) {
 
+		const places = kind === 'places';
+		const table = places ? 'places_lookups' : 'geocodes';
+		const turnKind = places ? 'places' : 'geocode';
 		const day = dayOf( now );
 		const hashed = visitor === null ? null : await sha256Hex( `${ this.saltFor( day ) }:${ visitor }` );
 		return this.ctx.storage.transactionSync( () => {
 
-			this.sql.exec( 'DELETE FROM geocodes WHERE day < ?', day );
+			this.sql.exec( `DELETE FROM ${ table } WHERE day < ?`, day );
 			const retryAfter = untilMidnight( now );
-			const taken = this.sql.exec( 'SELECT count FROM geocodes WHERE day = ?', day ).toArray()[ 0 ]?.count ?? 0;
+			const taken = this.sql.exec( `SELECT count FROM ${ table } WHERE day = ?`, day ).toArray()[ 0 ]?.count ?? 0;
 			if ( ! ( taken < daily ) ) return { ok: false, reason: 'daily', retryAfter };
-			if ( hashed !== null && ! ( turnsTaken( this.sql, day, 'geocode', hashed ) < perVisitor ) ) return { ok: false, reason: 'visitor', retryAfter };
-			this.sql.exec( 'INSERT INTO geocodes ( day, count ) VALUES ( ?, 1 ) ON CONFLICT ( day ) DO UPDATE SET count = count + 1', day );
-			if ( hashed !== null ) this.sql.exec( 'INSERT INTO turns ( day, kind, visitor, count ) VALUES ( ?, ?, ?, 1 ) ON CONFLICT ( day, kind, visitor ) DO UPDATE SET count = count + 1', day, 'geocode', hashed );
+			if ( hashed !== null && ! ( turnsTaken( this.sql, day, turnKind, hashed ) < perVisitor ) ) return { ok: false, reason: 'visitor', retryAfter };
+			this.sql.exec( `INSERT INTO ${ table } ( day, count ) VALUES ( ?, 1 ) ON CONFLICT ( day ) DO UPDATE SET count = count + 1`, day );
+			if ( hashed !== null ) this.sql.exec( 'INSERT INTO turns ( day, kind, visitor, count ) VALUES ( ?, ?, ?, 1 ) ON CONFLICT ( day, kind, visitor ) DO UPDATE SET count = count + 1', day, turnKind, hashed );
 			return { ok: true, left: daily - taken - 1 };
 
 		} );

@@ -21,9 +21,10 @@ export function streetOnly( body ) {
 
 }
 
-// Whose search answered, to credit it: Google's results "powered by Google", else OpenStreetMap's.
+// Whose search answered, to credit it: Google's results with the "Google Maps" text attribution its
+// policies ask for (unaltered), else OpenStreetMap's.
 export function searchCredit( body ) {
 
-	return body?.provider === 'google' ? 'Search powered by Google' : 'Search © OpenStreetMap contributors';
+	return body?.provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors';
 
 }

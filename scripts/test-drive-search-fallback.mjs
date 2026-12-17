@@ -1,7 +1,7 @@
 // node --test scripts/test-drive-search-fallback.mjs: World Drive's search (worker/drive/search.js)
 // when OpenStreetMap's Nominatim doesn't answer. A place's name (no digits) is asked of Nominatim
-// first; with it down, Google's Geocoding (when the server has a key) answers instead, kept only 10
-// minutes; without a key, or with Google finding nothing, the search is still a 502. Nothing leaves
+// first; with it down, Google's Geocoding (when the server has a key) answers instead, not kept
+// (Google's terms); without a key, or with Google finding nothing, the search is still a 502. Nothing leaves
 // this computer: Google and Nominatim are stand-ins (GEOCODING_UPSTREAM, SEARCH_UPSTREAM).
 
 import assert from 'node:assert/strict';
@@ -56,7 +56,7 @@ async function ask( q, env ) {
 			now: Date.UTC( 2030, 2, 4, 12 ),
 		} );
 		await Promise.all( waits );
-		return { status: res.status, json: await res.json(), maxAge: Number( /max-age=(\d+)/.exec( res.headers.get( 'Cache-Control' ) ?? '' )?.[ 1 ] ) };
+		return { status: res.status, json: await res.json(), noStore: /no-store/.test( res.headers.get( 'Cache-Control' ) ?? '' ), kept: kept.size, maxAge: Number( /max-age=(\d+)/.exec( res.headers.get( 'Cache-Control' ) ?? '' )?.[ 1 ] ) };
 
 	} finally {
 
@@ -66,7 +66,7 @@ async function ask( q, env ) {
 
 }
 
-test( 'OpenStreetMap not answering: a place\'s name goes to Google instead, kept 10 minutes', async () => {
+test( 'OpenStreetMap not answering: a place\'s name goes to Google instead, not kept', async () => {
 
 	google.length = 0;
 	googleAnswer = () => ( { status: 'OK', results: [ BUDAPEST ] } );
@@ -74,7 +74,7 @@ test( 'OpenStreetMap not answering: a place\'s name goes to Google instead, kept
 	assert.equal( res.status, 200 );
 	assert.equal( res.json.provider, 'google' );
 	assert.deepEqual( res.json.results[ 0 ], { name: 'Budapest, Hungary', lat: 47.4979, lon: 19.0402, type: 'locality', house: false } );
-	assert.equal( res.maxAge, 600 );
+	assert.deepEqual( [ res.noStore, res.kept ], [ true, 0 ] );
 	assert.equal( google.length, 1 );
 
 } );
