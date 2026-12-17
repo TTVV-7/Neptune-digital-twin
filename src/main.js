@@ -1,5 +1,6 @@
 import './style.css';
 import './build-theme.css';
+import { setUpBugReport, startErrorLog } from './bug-report.js';
 import { PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { MODELS, PLAYER, SITE, START } from './config.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from './geo.js';
@@ -58,6 +59,9 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
+
+// Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
+startErrorLog();
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
 const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpImageUnderlays, setUpCloud ];
@@ -485,6 +489,53 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	if ( BUILD_APP ) setUpSitePicker( SITE, { toast } );
 	// And links to its terms, privacy policy and the rest, in the library and the help.
 	if ( BUILD_APP ) setUpLegalLinks();
+	// Report bug (top, by the site): a picture of the view, the editor's state and its recent errors.
+	// The state: where, the view, the tool, what's selected (whole) and placed (by kind), what can
+	// be undone. Each part on its own, so one that throws doesn't lose the rest.
+	function reportState() {
+
+		const state = {};
+		const part = ( name, read ) => {
+
+			try {
+
+				state[ name ] = read();
+
+			} catch ( err ) {
+
+				state[ name ] = { error: err.message };
+
+			}
+
+		};
+		const round = n => Math.round( n * 100 ) / 100;
+		part( 'site', () => ( { name: SITE.name, lat: SITE.lat, lon: SITE.lon, blank: SITE.blank ?? null, height: SITE.height ?? null, map: !! tiles } ) );
+		part( 'view', () => {
+
+			const { east, north, up } = localToEnu( camera.position.clone() );
+			return { plan: !! controls.plan?.on, mode: controls.mode ?? null, camera: { east: round( east ), north: round( north ), up: round( up ), heading: round( yawToHeading( controls.yaw ?? 0 ) ) }, driving: !! driver.active };
+
+		} );
+		part( 'editor', () => ( {
+			libraryOpen: sidebar?.isOpen?.() ?? null,
+			tool: tools?.tool ?? null,
+			drawing: sidebar?.getTool?.()?.name ?? sidebar?.getTool?.()?.kind ?? ( sidebar?.getTool?.() ? 'a tool' : null ),
+			undo: sidebar?.history ? { next: sidebar.history.undoLabel, redo: sidebar.history.redoLabel, ...sidebar.history.size } : null,
+		} ) );
+		part( 'selected', () => ( sidebar?.getSelection?.() ?? [] ).slice( 0, 10 ).map( entry => ( { ...models.toConfig( entry ), locked: entry.locked || undefined } ) ) );
+		part( 'placed', () => {
+
+			const counts = {};
+			for ( const entry of models.entries ) if ( ! entry.placing && ! entry.inConfig ) counts[ entry.kind ?? 'library' ] = ( counts[ entry.kind ?? 'library' ] ?? 0 ) + 1;
+			return counts;
+
+		} );
+		part( 'project', () => ( { id: new URL( location.href ).searchParams.get( 'project' ), status: document.getElementById( 'project-status' )?.textContent?.trim() ?? null } ) );
+		return state;
+
+	}
+
+	const bugReport = setUpBugReport( { renderer, scene, camera, toast, getState: () => reportState() } );
 	// A blank site's north arrow: the grid alone doesn't say which way is north.
 	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
 	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, getSeeBelow: () => seeBelow, toggleHelp } );
@@ -542,7 +593,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Handy for poking around from the browser console.
 	// startDriving( entry ) drives a placed vehicle or machine (what the selection's Drive button
 	// calls); with no entry it does what V does. isDrivable( entry ) says whether it can be driven.
-	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, viewCube, get buildStages() {
+	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, viewCube, bugReport, get buildStages() {
 
 		return buildStages;
 

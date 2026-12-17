@@ -117,6 +117,9 @@ const _box = new Box3();
 // locked ones stay as they are while the rest are moved, turned, deleted or cut, saying how many
 // stayed. Copies of a locked thing aren't locked. This isn't the Pro items' lock (setGate), which
 // is about picking new ones from the library.
+// How long before something new another can have gone that it took the place of (recordFresh).
+const REPLACED_WITHIN = 1000;
+
 export function createSidebar( { library, models, layout, scene, camera, canvas, controls, getGround, getPlayer, panel, isDriving, onError } ) {
 
 	const root = document.getElementById( 'library' );
@@ -179,6 +182,67 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		select( null );
 
 	} );
+	// Anything new by hand (placed from the library, drawn with a tool, a layout imported) is one
+	// step to undo, like a paste. Those placed from a card are recorded as they're put down
+	// (commitPlacing); the rest as they come (models' add), unless something else saw to them: a
+	// step pushed since (a paste, a split, a CAD import record their own), an undo or redo putting
+	// them back, a layout loading. Told once every load under way has finished, so the tool that
+	// made them has had its chance to push its own step first. Nor when something went just before
+	// or meanwhile (a row broken into its items, a row redrawn): those took another's place, and
+	// taking the new ones away wouldn't bring it back.
+	const fresh = { entries: [], pushes: 0, timer: null, since: 0 };
+	let lastRemoved = - Infinity;
+	models.addEventListener( 'remove', ( { entry } ) => {
+
+		if ( ! entry.placing && ! entry.inConfig && ! history.busy ) lastRemoved = performance.now();
+
+	} );
+	models.addEventListener( 'add', ( { entry } ) => {
+
+		if ( entry.placing || entry.inConfig || history.busy || layout.loading ) return;
+		if ( fresh.entries.length === 0 ) {
+
+			fresh.pushes = history.pushes;
+			fresh.since = performance.now() - REPLACED_WITHIN;
+
+		}
+
+		fresh.entries.push( entry );
+		clearTimeout( fresh.timer );
+		fresh.timer = setTimeout( recordFresh, 0 );
+
+	} );
+
+	function recordFresh() {
+
+		clearTimeout( fresh.timer );
+		fresh.timer = null;
+		if ( models.loading > 0 ) {
+
+			fresh.timer = setTimeout( recordFresh, 50 );
+			return;
+
+		}
+
+		const entries = fresh.entries.filter( entry => models.entries.includes( entry ) && ! entry.placing );
+		const seenTo = history.pushes !== fresh.pushes || lastRemoved >= fresh.since;
+		fresh.entries = [];
+		if ( entries.length === 0 || seenTo || history.busy ) return;
+		recordAdded( entries );
+
+	}
+
+	function recordAdded( entries ) {
+
+		const removal = removalStep( '', entries );
+		history.push( {
+			label: `add ${ entries.length === 1 ? entries[ 0 ].state.name : itemCount( entries.length ) }`,
+			undo: () => removal.redo(),
+			redo: () => removal.undo(),
+		} );
+
+	}
+
 	// What a handle (turn, resize, a row's points) was pressed on, as it was then: a step once let go.
 	let handleStart = null;
 	// Snaps for an item dragged across the ground (setMoveSnap): snap-view.js's, or none.
@@ -776,7 +840,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( ! entry ) return;
 		placing = null;
 		root.classList.remove( 'placing' );
-		for ( const placed of set ? members.map( m => m.entry ) : [ entry ] ) {
+		const put = set ? members.map( m => m.entry ) : [ entry ];
+		for ( const placed of put ) {
 
 			placed.placing = false;
 			setGhost( placed, false );
@@ -785,6 +850,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		}
 
 		updateCount();
+		// One step to undo: the item, or the whole set.
+		recordAdded( put );
 		if ( set ) {
 
 			// Shift+click puts down another set; otherwise its first piece is selected.
