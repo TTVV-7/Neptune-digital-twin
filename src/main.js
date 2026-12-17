@@ -426,6 +426,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
+		// A drawn rectangle, circle or polygon: Extrude into a solid in its P panel (solids.js).
+		if ( markups ) solids.addOutlineAction( getKind( 'markup' ) );
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
 		// The tool bar: Select, Move, Push/Pull, Measure (1-4), each showing only its own handles.
 		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, isWalking: () => controls.mode === 'walk' && controls.enabled, onUpdate: features.onUpdate } );

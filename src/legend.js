@@ -401,7 +401,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 				[ [ '~Drag' ], 'A dot: move that corner' ],
 				[ [ '~Drag' ], 'A plus: add a corner there (or click it)' ],
 				[ mouse ? [ '~Click', '+', 'Delete' ] : [ '~Double-tap' ], 'A dot: take that corner out' ],
-				...mouse ? [ [ [ 'Alt', '+', '~Drag' ], 'A dot up or down: its height' ] ] : [],
+				...mouse && kind.resize.pointHeight ? [ [ [ 'Alt', '+', '~Drag' ], 'A dot up or down: its height' ] ] : [],
 			] : points ? [
 				[ [ '~Drag' ], 'A dot: move that point of the line' ],
 				[ [ '~Drag' ], 'A plus: add a point there (or click it)' ],
@@ -420,7 +420,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 			...pushing ? pushRows : [],
 			...moving ? raiseRows : [ ...raiseRows.slice( 1 ) ],
 			[ [ `~${ click }` ], `The buttons above it: ${ buttons.join( ', ' ) }` ],
-			[ [ 'P' ], fixed ? 'Its words, colour and position' : closed ? 'Surface, ground, heights at its corners' : points ? 'Spacing, item and position' : kind?.resize?.depth ? 'Sides, shoring, section; exact size' : shape ? 'Exact size and position' : settings ? 'Its settings and exact position' : 'Exact position' ],
+			[ [ 'P' ], kind?.settingsText ? kind.settingsText : fixed ? 'Its words, colour and position' : closed ? 'Surface, ground, heights at its corners' : points ? 'Spacing, item and position' : kind?.resize?.depth ? 'Sides, shoring, section; exact size' : shape ? 'Exact size and position' : settings ? 'Its settings and exact position' : 'Exact position' ],
 			...drivable ? [ [ [ 'V' ], 'Drive it' ] ] : [],
 			[ [ 'Shift', '+', `~${ click }` ], 'Another: select it too' ],
 			[ [ mod, '+', 'C' ], 'Copy · D duplicate · L lock · Z undo' ],

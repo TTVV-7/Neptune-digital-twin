@@ -9,6 +9,8 @@ import { parseLength } from './units.js';
 //                                   // where its top can't be pulled (an extruded pour of steps)
 //       bottom( params, levels, bottom ), // the params that put its bottom there, its height kept
 //       el( level ),                // how a level is written (an EL with the project's datum)
+//       byLevel: true,              // its level is where it stands (state.up), not a param (a solid):
+//                                   // bottom() gives {} and the move sets state.up from levels.base
 //     }
 //
 // Pure: no three.js, no DOM, for the tests (scripts/test-lift.mjs).
