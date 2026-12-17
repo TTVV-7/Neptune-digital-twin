@@ -82,6 +82,7 @@
     "test:rows-ui": "node --test scripts/test-rows-ui.mjs",
     "test:multiselect-ui": "node --test scripts/test-multiselect-ui.mjs",
     "test:lock-ui": "node --test scripts/test-lock-ui.mjs",
+    "test:undo-new-ui": "node --test scripts/test-undo-new-ui.mjs",
     "test:markups-ui": "node --test scripts/test-markups-ui.mjs",
     "test:markups": "node --test scripts/test-markups.mjs",
     "test:drafting-ui": "node --test scripts/test-drafting-ui.mjs",

@@ -29,6 +29,7 @@ import { EXTRUDE, normaliseExtrude } from './extrude-design.js';
 import { tiersOf } from './extrude-shape.js';
 import { extrudeWorks, isExtrudeItem, isPourItem, levelsOf, pourParams, pourWorks, tiersOnSite, toSite, workTiers } from './pour-works.js';
 import { barOf } from './rebar-sizes.js';
+import { facesOf } from './step-export.js';
 
 export const IFC_SCHEMA = 'IFC4';
 
@@ -49,6 +50,7 @@ const STYLES = {
 	rod: [ 0.72, 0.74, 0.76, 0 ],
 	plate: [ 0.35, 0.37, 0.4, 0 ],
 	grout: [ 0.86, 0.84, 0.78, 0 ],
+	solid: [ 0.55, 0.65, 0.78, 0 ],
 };
 
 // --- the STEP text ---------------------------------------------------------------------------------
@@ -234,12 +236,13 @@ function pourFrame( item, bottom ) {
 // The IFC file of a layout's items: { text, counts, skipped }. name: the project's; datum: the site
 // point's EL (or null); site: { lat, lon } where it's on the map; designs: the editor's own pour
 // designs by item (designOf, as takeoff takes them), else worked out here; author: a name for the
-// header; time: when (a Date).
-export function ifcOf( items, { name = 'World Drive Build project', datum = null, site = null, designs = null, author = '', time = new Date(), phases = [] } = {} ) {
+// header; time: when (a Date); bodies: solids' meshes by item ({ mesh } as solids.js bodyOf makes
+// them, metres east, north and up), each written as a faceted B-rep.
+export function ifcOf( items, { name = 'World Drive Build project', datum = null, site = null, designs = null, bodies = null, author = '', time = new Date(), phases = [] } = {} ) {
 
 	const w = writer();
 	const el = Number.isFinite( datum ) ? datum : 0;
-	const counts = { elements: 0, bars: 0, rods: 0, plates: 0, grout: 0, assemblies: 0, rebarKg: 0, concreteM3: 0 };
+	const counts = { elements: 0, solids: 0, bars: 0, rods: 0, plates: 0, grout: 0, assemblies: 0, rebarKg: 0, concreteM3: 0 };
 	const skipped = {};
 	const point3 = p => w.once( `IFCCARTESIANPOINT(${ list( p.map( real ) ) })` );
 	const point2 = p => w.once( `IFCCARTESIANPOINT(${ list( p.map( real ) ) })` );
@@ -564,6 +567,8 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 		}
 
+		if ( item.kind === 'solid' && bodies?.get( item )?.mesh && solidElement( item, k, bodies.get( item ).mesh, phase ) ) return;
+
 		skipped[ item.kind ] = ( skipped[ item.kind ] ?? 0 ) + 1;
 
 	} );
@@ -672,6 +677,47 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 	}
 
+	// --- a solid (solids.js), as its faces: a faceted B-rep -----------------------------------------
+
+	function solidElement( item, k, mesh, phase ) {
+
+		const { numProp, vertProperties: vp } = mesh;
+		const faces = facesOf( mesh );
+		if ( faces.length < 4 ) return null;
+		const points = new Map();
+		const pointOf = i => {
+
+			if ( ! points.has( i ) ) points.set( i, point3( [ vp[ i * numProp ], vp[ i * numProp + 1 ], zOf( vp[ i * numProp + 2 ] ) ] ) );
+			return points.get( i );
+
+		};
+		const ifcFaces = faces.map( ( { loops } ) => {
+
+			const bounds = loops.map( ( loop, j ) => {
+
+				const poly = w.add( `IFCPOLYLOOP(${ refs( loop.map( pointOf ) ) })` );
+				return w.add( `${ j ? 'IFCFACEBOUND' : 'IFCFACEOUTERBOUND' }(${ ref( poly ) },.T.)` );
+
+			} );
+			return w.add( `IFCFACE(${ refs( bounds ) })` );
+
+		} );
+		const shell = w.add( `IFCCLOSEDSHELL(${ refs( ifcFaces ) })` );
+		const brep = w.add( `IFCFACETEDBREP(${ ref( shell ) })` );
+		const label = item.params?.label || item.name || 'Solid';
+		const hostKey = itemKey( item, k );
+		const id = w.add( `IFCBUILDINGELEMENTPROXY(${ str( guidOf( `${ key }|solid|${ hostKey }` ) ) },$,${ str( label ) },${ str( `Solid (${ item.params?.shape ?? 'extrude' })` ) },'solid',${ ref( placement() ) },${ ref( shape( [ brep ], 'Brep', 'solid' ) ) },${ str( item.id ?? null ) },.USERDEFINED.)` );
+		contained.push( id );
+		const object = { id, key: `solid|${ hostKey }` };
+		const volume = meshVolume( mesh );
+		pset( object, 'Pset_BuildingElementProxyCommon', { Reference: label }, 'Pset_BuildingElementProxyCommon|solid' );
+		pset( object, 'WorldDrive_Solid', { Label: label, MadeBy: item.params?.shape, PhaseFrom: phase.from, PhaseTo: phase.to, SourceId: item.id } );
+		quantities( object, 'Qto_BuildingElementProxyBaseQuantities', { volume } );
+		counts.solids ++;
+		return object;
+
+	}
+
 	// --- relations -----------------------------------------------------------------------------------
 
 	for ( const { whole, parts, key: k } of aggregates ) w.add( `IFCRELAGGREGATES(${ str( guidOf( `${ key }|agg|${ k }` ) ) },$,$,$,${ ref( whole ) },${ refs( parts ) })` );
@@ -696,6 +742,23 @@ export function ifcOf( items, { name = 'World Drive Build project', datum = null
 
 }
 
+// A closed mesh's volume (m³): the signed volumes of its triangles to the origin, added.
+function meshVolume( { numProp, vertProperties: vp, triVerts: tv } ) {
+
+	let sum = 0;
+	for ( let t = 0; t < tv.length; t += 3 ) {
+
+		const [ a, b, c ] = [ tv[ t ] * numProp, tv[ t + 1 ] * numProp, tv[ t + 2 ] * numProp ];
+		sum += vp[ a ] * ( vp[ b + 1 ] * vp[ c + 2 ] - vp[ b + 2 ] * vp[ c + 1 ] )
+			- vp[ a + 1 ] * ( vp[ b ] * vp[ c + 2 ] - vp[ b + 2 ] * vp[ c ] )
+			+ vp[ a + 2 ] * ( vp[ b ] * vp[ c + 1 ] - vp[ b + 1 ] * vp[ c ] );
+
+	}
+
+	return Math.abs( sum ) / 6;
+
+}
+
 // A file name from a project's name: "b2d2-c32-take-up-pedestals".
 export function fileStem( name ) {
 
@@ -709,6 +772,7 @@ export function ifcSummary( { counts, skipped } ) {
 	const parts = [ `${ counts.elements } concrete element${ counts.elements === 1 ? '' : 's' }` ];
 	if ( counts.bars ) parts.push( `${ counts.bars } bars (${ Math.round( counts.rebarKg ).toLocaleString( 'en' ) } kg)` );
 	if ( counts.rods ) parts.push( `${ counts.rods } anchor rods` );
+	if ( counts.solids ) parts.push( `${ counts.solids } solid${ counts.solids === 1 ? '' : 's' }` );
 	if ( counts.plates ) parts.push( `${ counts.plates } plate${ counts.plates === 1 ? '' : 's' }` );
 	const left = Object.entries( skipped ).filter( ( [ kind ] ) => kind !== 'section' && kind !== 'markup' );
 	return `${ parts.join( ', ' ) }${ left.length ? `; not in IFC: ${ left.map( ( [ kind, n ] ) => `${ n } ${ kind }` ).join( ', ' ) }` : '' }`;
