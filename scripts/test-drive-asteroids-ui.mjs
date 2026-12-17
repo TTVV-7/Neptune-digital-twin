@@ -405,7 +405,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		assert.ok( Math.abs( here.gravity - 0.284 / 9.81 ) < 1e-6, JSON.stringify( here ) );
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.ok( offLevel( 'ceres', here.car ) < 0.05, `${ offLevel( 'ceres', here.car ) }° off the level` );
-		assert.deepEqual( { world: here.world, stars: here.stars, lat: here.origin.lat, lon: here.origin.lon, recentring: here.recentring, grounds: here.grounds }, { world: 'ceres', stars: true, lat: OCCATOR.lat, lon: OCCATOR.lon, recentring: WORLDS.ceres.recentre, grounds: [ 'ceres-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ] } );
+		assert.deepEqual( { world: here.world, stars: here.stars, lat: here.origin.lat, lon: here.origin.lon, recentring: here.recentring, grounds: here.grounds }, { world: 'ceres', stars: true, lat: OCCATOR.lat, lon: OCCATOR.lon, recentring: WORLDS.ceres.recentre, grounds: [ 'ceres-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-bowl-colliders' ] } );
 		assert.equal( await page.locator( '#ceres-credit' ).isVisible(), true );
 		await shot( page, 'ceres-1-driving' );
 

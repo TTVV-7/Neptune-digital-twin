@@ -8505,6 +8505,35 @@ To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here
 slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
 in the Challenges window on its own.
 
+### The Ball Bowl on Ceres (since 2026-12-17)
+
+A walled bowl on the flat ground beside Cerealia Facula, with a giant ball (5.2 m across) and a goal
+at each end: knock the ball about with the car and drive it into either goal. It's our own design (no
+other game's names, look or sounds). The globe's Ceres spots start with **Ball Bowl** (110 m south of
+it, facing it across its long side, outside its berm); the car drives up and over the berm into it from anywhere.
+
+- **The bowl** (`src/drive-app/ball-rules.js`'s `BOWL`): a 104 × 68 m floor with rounded corners, an
+  8 m bank all round curving up to 53° (under the Driver's 60° wall, so it's driven up), a flat rim,
+  and a berm sloping 1 in 2.5 down outside to under the ground. Its floor is 0.4 m over the highest
+  ground under it. On the bowl the car's gravity is the Moon's (1.62 m/s²: Ceres's own would keep a
+  bounce up for a minute) and the floor grips (`BOWL.surface`); off it, Ceres's again (main.js).
+- **The ball** is our own physics, stepped each frame in the page (`stepBall`, at least 60 steps a
+  second): gravity, a little drag and rolling resistance, bounces off the floor and banks (0.62 of
+  its speed back), an invisible fence at the bank's top, and the goals' frames (solid but for their
+  mouths). The car meets it as a capsule along its length (`hitByCar`): the ball takes the car's
+  speed into it with a bounce, a small kick and lift, and the car loses some speed.
+- **A match** starts at the first touch and lasts 2 minutes. The HUD shows its clock, goals and
+  touches, and the best match (goals) kept in this browser. After a goal the ball is dropped back on
+  the middle spot 2.5 s later. A ball stuck still off the floor for 6 s goes back too.
+- **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
+  score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every 0.8 s),
+  **Air touch** 400 (the car off the ground, the ball over 1.5 m up), **Goal!** 1,500, **Aerial
+  goal!** 2,500 (an air touch within 4 s before it). The Worker's `TRICK` lets the four names through.
+- **Costs nothing to run**: no Worker calls, no new tables, no APIs. Stats: `ball` metric (`match`,
+  `goal`, `finish`).
+- **Tested** by `npm run test:drive-ball` (shape, bounces, the fence, goals and posts, the car's hits,
+  the points). Screenshots: `node scripts/shots-ball-bowl.mjs <folder>`.
+
 ### What players see
 
 - **Challenges**, under **Earth | Moon | Mars | Vesta | Ceres** at the top of the globe's panel and in the pause
