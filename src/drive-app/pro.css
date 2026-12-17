@@ -110,8 +110,9 @@
 	margin-top: 12px;
 }
 
-/* The pause menu's other ways out (Rocket, Coins & my garage, How scoring works): chips like its
-   Back to the globe (style.css's #pause .to-globe), not the browser's plain grey buttons. */
+/* The pause menu's other ways out (Ride mode, Rocket, Coins & my garage, How scoring works): chips
+   like its Back to the globe (style.css's #pause .to-globe), not the browser's plain grey buttons. */
+#pause .more .ride-open,
 #pause .more .rocket-open,
 #pause .more .coins-open,
 #pause .more .scoring-open {
@@ -125,6 +126,7 @@
 	font-weight: 700;
 }
 
+#pause .more .ride-open:hover,
 #pause .more .rocket-open:hover,
 #pause .more .coins-open:hover,
 #pause .more .scoring-open:hover {
