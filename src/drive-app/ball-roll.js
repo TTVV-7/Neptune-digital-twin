@@ -181,6 +181,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			save( tally.longest );
 			hud.flash( `Longest kick: ${ Math.round( kicked ) } m!` );
 
+		} else if ( kicked != null && kicked > 30 && ! hitNow ) {
+
+			hud.flash( `Kick: ${ Math.round( kicked ) } m` );
+
 		}
 		draw( dt, ground );
 		hud.show( { away: Math.max( 0, Math.hypot( ball.x - x, ball.y - y ) - BALL.radius ), touches: tally.touches, longest: tally.longest } );
@@ -196,6 +200,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 			driver.payTricks?.( tricks );
 			stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
+			// The special hits, loud.
+			if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
 
 		}
 
@@ -350,7 +356,7 @@ function makeHud( root ) {
 
 			chip.hidden = false;
 			const where = away < 4 ? 'Ball' : `Ball · ${ away < 1000 ? `${ Math.round( away ) } m` : `${ ( away / 1000 ).toFixed( 1 ) } km` } away`;
-			const line = `${ where }${ touches ? ` · ${ touches } touch${ touches === 1 ? '' : 'es' }` : ' · push it!' }${ longest >= 1 ? ` · Longest kick ${ Math.round( longest ) } m` : '' }`;
+			const line = `${ where }${ touches ? ` · ${ touches } touch${ touches === 1 ? '' : 'es' }` : ' · drive into it!' }${ longest >= 20 ? ` · Longest kick ${ Math.round( longest ) } m` : ' · 72+ km/h for a Big kick' }`;
 			if ( line === shown ) return;
 			shown = line;
 			text.textContent = line;

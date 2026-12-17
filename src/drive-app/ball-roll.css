@@ -52,6 +52,16 @@
 	transform: translateX( -50% ) scale( 1 );
 }
 
+/* A phone held upright: the speed card sits at the top in the middle and the round buttons down the right, so the chip goes under both. */
+body.touch #drive-ui .ball-chip {
+	top: calc( 216px + env( safe-area-inset-top, 0px ) );
+}
+
+/* A phone on its side: the speed card's at the bottom, so the top's clear. */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+	body.touch #drive-ui .ball-chip { top: calc( 62px + env( safe-area-inset-top, 0px ) ); }
+}
+
 @media ( max-width: 520px ) {
 	#drive-ui .ball-chip { font-size: 11px; padding: 5px 11px; max-width: 92vw; }
 	#drive-ui .ball-chip .ball-text { overflow: hidden; text-overflow: ellipsis; }

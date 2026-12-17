@@ -1,4 +1,4 @@
-// Screenshots of the giant ball on Ceres (ball-roll.js) for the PR: node scripts/shots-ball-roll.mjs <folder> [ride] [spot]
+// Screenshots of the giant ball on Ceres (ball-roll.js) for the PR: node scripts/shots-ball-roll.mjs <folder> [ride] [spot] [phone]
 // (SwiftShader runs a couple of frames a second, so the ball's put by window.drive.ballRoll.place
 // rather than steered to.)
 import { createRequire } from 'node:module';
@@ -11,6 +11,8 @@ const { chromium } = require( 'playwright' );
 const OUT = process.argv[ 2 ] || 'shots';
 const RIDE = process.argv[ 3 ] || 'go-kart';
 const SPOT = process.argv[ 4 ] || 'Cerealia Facula';
+// 'phone': an upright phone's screen, by touch.
+const PHONE = process.argv[ 5 ] === 'phone';
 mkdirSync( OUT, { recursive: true } );
 const PORT = 5595, BASE = `http://127.0.0.1:${ PORT }`;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
@@ -24,7 +26,7 @@ const put = ( page, { ahead = 0, side = 0, up = 0, speed = 0, rise = 0, across =
 	window.drive.ballRoll.place( { x: fx * ahead + rx * side, y: fy * ahead + ry * side, z: up, vx: fx * speed + rx * across, vy: fy * speed + ry * across, vz: rise } );
 }, [ ahead, side, up, speed, rise, across ] );
 try {
-	const context = await browser.newContext( { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } );
+	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } );
 	await context.addInitScript( ride => {
 		localStorage.setItem( 'world-drive.vehicle', ride );
 		localStorage.setItem( 'world-drive.pads', 'off' );
