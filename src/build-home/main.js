@@ -1,7 +1,7 @@
 import './style.css';
 import { BILLING_PAGE, PASS_LINK, PLANS, PRO_PHRASE, SOON, SUPPORTER_PHRASE, dateOf, intervalChoice, salesHidden } from '../build-plans.js';
 import { TOLERANCE, TOLERANCE_MAX, hex, removeBackground } from '../logo-background.js';
-import { STREET_ONLY, rankedPlaces, searchCredit, streetOnly } from '../search-results.js';
+import { STREET_ONLY, rankedPlaces, searchCredit, streetOnly, typedPlace } from '../search-results.js';
 import { BLANK_AT, BLANK_NAME, describeSlope, slopeParam } from '../blank-site.js';
 
 // World Drive Build's dashboard (worlddrive.app/build/, drive/build/index.html, docs/build.md): find a
@@ -95,12 +95,19 @@ $( 'find' ).addEventListener( 'submit', async e => {
 	results.replaceChildren( note( 'Searching…' ) );
 	try {
 
-		const res = await fetch( `/api/search?q=${ encodeURIComponent( q ) }`, { headers: { Accept: 'application/json' } } );
-		const body = await res.json().catch( () => ( {} ) );
-		if ( ! res.ok ) throw new Error( body.error ?? `search answered ${ res.status }` );
+		// Typed coordinates go straight there (the search would give the nearest address instead).
+		let body = typedPlace( q );
+		if ( ! body ) {
+
+			const res = await fetch( `/api/search?q=${ encodeURIComponent( q ) }`, { headers: { Accept: 'application/json' } } );
+			body = await res.json().catch( () => ( {} ) );
+			if ( ! res.ok ) throw new Error( body.error ?? `search answered ${ res.status }` );
+
+		}
+
 		if ( ! body.results?.length ) {
 
-			results.replaceChildren( note( 'Nothing found. Try a street address with its town, or a landmark.' ) );
+			results.replaceChildren( note( 'Nothing found. Try a street address with its town, a landmark, or coordinates (49.3089, -123.0606).' ) );
 			return;
 
 		}
@@ -108,7 +115,7 @@ $( 'find' ).addEventListener( 'submit', async e => {
 		// Houses and numbered addresses first; when only the street was found, the list says so.
 		const places = rankedPlaces( body );
 		const street = streetOnly( body ) ? [ Object.assign( note( STREET_ONLY ), { className: 'note street-only' } ) ] : [];
-		const credit = Object.assign( note( searchCredit( body ) ), { className: 'note credit' } );
+		const credit = body.provider === 'typed' ? [] : [ Object.assign( note( searchCredit( body ) ), { className: 'note credit' } ) ];
 		results.replaceChildren( ...street, ...places.map( place => {
 
 			const item = document.createElement( 'li' );
@@ -127,7 +134,7 @@ $( 'find' ).addEventListener( 'submit', async e => {
 			if ( home?.signedIn ) item.append( startHere( place ) );
 			return item;
 
-		} ), credit );
+		} ), ...credit );
 		results.querySelector( 'a' )?.focus();
 
 	} catch ( err ) {

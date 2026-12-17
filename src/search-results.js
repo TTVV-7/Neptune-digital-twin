@@ -2,6 +2,8 @@
 // (src/build-home/main.js), its Site button (src/product.js) and the game's globe
 // (src/drive-app/panel.js).
 
+import { parseLatLon } from './latlon.js';
+
 // The places, houses and numbered addresses first (the Worker ranks them so too; an older cached
 // answer may not have), otherwise in the order given.
 export function rankedPlaces( body ) {
@@ -26,5 +28,15 @@ export function streetOnly( body ) {
 export function searchCredit( body ) {
 
 	return body?.provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors';
+
+}
+
+// Typed coordinates ("49.3089, -123.0606", or degrees, minutes and seconds) as an answer of their own,
+// shaped like /api/search's (provider 'typed': no one's search to credit), or null for anything else.
+export function typedPlace( text ) {
+
+	const at = parseLatLon( text );
+	if ( ! at ) return null;
+	return { results: [ { name: `${ at.lat.toFixed( 5 ) }, ${ at.lon.toFixed( 5 ) }`, lat: at.lat, lon: at.lon, type: 'coordinates', house: true } ], provider: 'typed', streetOnly: false };
 
 }
