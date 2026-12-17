@@ -58,7 +58,7 @@ import { createQuality, multisample } from './quality.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
-import { BUILD_WHY, buyArea, onPassOpen, openPass } from './pass.js';
+import { BUILD_WHY, DAY_PRICE, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
@@ -478,6 +478,16 @@ const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? n
 // (m) one has to be to be told of it (since 2026-12-17: told anywhere, about 1 in 20 opened it).
 const NUDGE_EVERY = 5;
 const NUDGE_NEAR = 2000;
+// The pass's word to a free player enjoying the Earth (passNudge): after this many seconds of driving
+// on the Earth this page (about 4 in 10 drivers get that far), or as they go back to the globe after
+// PASS_NUDGE_LEAVING s of it, once a day (PASS_NUDGE_KEY keeps the day, UTC as the free drives' is).
+// Before 2026-12-17 the pass was only shown once the free drop-ins were used up, which most new
+// visitors leave before. On the dev server only when a test asks for it, { after, leaving, metered }
+// (metered: count the test pad's drive as a metered free Earth drive, which it otherwise isn't).
+const PASS_NUDGE_TEST = import.meta.env.DEV ? window.worldDrivePassNudgeTest ?? null : null;
+const PASS_NUDGE_AFTER = import.meta.env.DEV ? PASS_NUDGE_TEST?.after ?? null : 180;
+const PASS_NUDGE_LEAVING = import.meta.env.DEV ? PASS_NUDGE_TEST?.leaving ?? null : 60;
+const PASS_NUDGE_KEY = 'world-drive.pass-nudge';
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
@@ -1979,13 +1989,90 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// The pass's word to a free player enjoying the Earth (PASS_NUDGE_AFTER): a toast with a button to
+	// the pass's sheet, once a day, only to a page with a metered free Earth drive (not a supporter, not
+	// in a challenge's run), and only while buying is open. Shown (pass: nudge), its button pressed
+	// (nudge_open), and a Buy after that (nudge_buy) are counted for the play stats.
+	let passNudgeDriven = 0;
+	let passNudged = false;
+	let passFromNudge = false;
+	const nudgeDay = () => new Date().toISOString().slice( 0, 10 );
+	function passNudgeDue() {
+
+		if ( passNudged || isPro() || ! ( earthMetered || PASS_NUDGE_TEST?.metered ) ) return false;
+		if ( ! supporter?.me?.purchase?.enabled ) return false;
+		try {
+
+			if ( localStorage.getItem( PASS_NUDGE_KEY ) === nudgeDay() ) return passNudged = true, false;
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		return true;
+
+	}
+
+	function showPassNudge() {
+
+		passNudged = true;
+		try {
+
+			localStorage.setItem( PASS_NUDGE_KEY, nudgeDay() );
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		const day = supporter.me?.purchase?.day;
+		const offer = day ? `with a ${ day.price || DAY_PRICE } day pass` : 'with the Supporter Pass';
+		stats.add( 'pass', 'nudge' );
+		screens.toast( `Enjoying the drive? Keep driving the Earth all day ${ offer }.`, 12000, { label: 'See the pass', onClick: () => {
+
+			stats.add( 'pass', 'nudge_open' );
+			passFromNudge = true;
+			openPass();
+
+		} } );
+
+	}
+
+	// Each frame: the Earth's driving this page, counted while a free player drives it.
+	function passNudge( dt ) {
+
+		if ( PASS_NUDGE_AFTER === null || passNudged || state.mode !== 'driving' || world !== EARTH ) return;
+		if ( document.body.classList.contains( 'ch-running' ) ) return;
+		passNudgeDriven += dt;
+		if ( passNudgeDriven < PASS_NUDGE_AFTER || ! $( 'toast' ).hidden ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
+	// Going back to the globe from the Earth after a good while of it, before the word's been said.
+	function passNudgeLeaving() {
+
+		if ( PASS_NUDGE_LEAVING === null || passNudged || world !== EARTH || passNudgeDriven < PASS_NUDGE_LEAVING ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
 	// Buying the Supporter Pass in its sheet, and signing in for it there and in the pause menu
 	// (supporter.js). Without sign-in set up the sheet just says "Coming soon". Its sheet opened, and
 	// Buy followed to Stripe, are counted for the play stats.
 	// Signed in, the account's player is this browser's too (one player on every device): taken in
 	// place of the one made here, which the Worker has folded into it.
 	const supporter = setUpSupporter( {
-		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' ),
+		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => {
+
+			stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' );
+			// Bought after the pass's word to a free player (passNudge) opened the sheet.
+			if ( passFromNudge && kind !== 'ask' && kind !== 'guest' ) stats.add( 'pass', 'nudge_buy' );
+
+		},
 		adopt: ( player, { merged = false, from = null } = {} ) => {
 
 			board.adopt( player );
@@ -4353,6 +4440,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		if ( state.mode === 'globe' && ! fromHere ) return;
 		const was = carSpot();
+		const leavingEarth = state.mode === 'driving' || state.mode === 'paused';
 		// A drop-in left before it was driving (noGround has ended its own, so isn't one).
 		if ( state.mode === 'dropping' && state.drop ) stats.add( 'problem', 'drop_abandoned' );
 		// What was driven goes to the Worker (or, before a nickname, is kept here).
@@ -4381,6 +4469,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// driven a long way from where it dropped in.)
 		const { lat, lon } = ( recentring() && origin ) || state.place || globe.pose();
 		globe.flyTo( globe.orbit( lat, lon ) );
+		if ( leavingEarth ) passNudgeLeaving();
 
 	}
 
@@ -4809,6 +4898,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		challenges?.frame( dt );
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
+		passNudge( dt );
 		watchStill( dt );
 		const run = challenges?.run;
 		// (A planet course's run too: arenas.js.)
