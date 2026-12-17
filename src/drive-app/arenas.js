@@ -459,8 +459,9 @@ export function createArenas( { bodyOf, driver, root, player, pickName, visit, v
 			section = document.createElement( 'section' );
 			section.className = 'ar-courses';
 			section.setAttribute( 'aria-label', 'Planet courses' );
+			// After the list, as the last of its Courses (challenges.js's render).
 			const list = dialog.querySelector( '.ch-list' );
-			list.before( section );
+			list.after( section );
 			// Out of the way while a challenge's board is up.
 			const board = dialog.querySelector( '.ch-board' );
 			if ( board ) new MutationObserver( () => { section.hidden = ! board.hidden; } ).observe( board, { attributes: true, attributeFilter: [ 'hidden' ] } );
@@ -473,7 +474,7 @@ export function createArenas( { bodyOf, driver, root, player, pickName, visit, v
 	async function showList() {
 
 		if ( ! section ) return;
-		section.innerHTML = `<h3 class="ar-title">Planet courses <span class="ar-new">New</span></h3><p class="ar-intro">Scored on style, not time: slide the drift courses, fly the jumps. Each world's own gravity and grip. Your best score counts.</p><div class="ar-cards">${ ARENAS.map( cardHtml ).join( '' ) }</div>`;
+		section.innerHTML = `<h3 class="ar-title">Planet courses</h3><p class="ar-intro">Scored on style, not time: slide the drifts, fly the jumps, in each world's own gravity.</p><div class="ar-cards">${ ARENAS.map( cardHtml ).join( '' ) }</div>`;
 		section.querySelectorAll( '[data-go]' ).forEach( button => button.addEventListener( 'click', () => {
 
 			button.closest( 'dialog' )?.close();

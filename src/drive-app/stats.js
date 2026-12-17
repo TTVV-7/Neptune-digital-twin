@@ -29,6 +29,23 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 	const placed = new Set();
 	let off = typeof visit !== 'string' || ! visit;
 	let posting = false;
+	// What to count as the page goes out of sight (onLeave's), before that post.
+	let leaving = null;
+	const leave = () => {
+
+		try {
+
+			leaving?.();
+
+		} catch {
+
+			// (A count, never worth the post.)
+
+		}
+
+		post();
+
+	};
 
 	function add( metric, key, n = 1 ) {
 
@@ -115,8 +132,8 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		if ( off || listening ) return;
 		listening = true;
 		setInterval( post, POST_MS );
-		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && post() );
-		addEventListener( 'pagehide', post );
+		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && leave() );
+		addEventListener( 'pagehide', leave );
 
 	}
 
@@ -127,6 +144,21 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		add,
 		once,
 		post,
+
+		// `fn` called as the page goes out of sight (hidden, or its pagehide), what it counts posted
+		// with the rest then (main.js: how the visit ended).
+		onLeave( fn ) {
+
+			leaving = fn;
+
+		},
+
+		// The seconds driven this visit (drove's).
+		get driven() {
+
+			return driven;
+
+		},
 
 		// Another visit's token for this page's posts from now on (main.js: the Earth visit's, once the
 		// page has its Earth drive, in place of the globe's). What's counted and not posted yet goes with
