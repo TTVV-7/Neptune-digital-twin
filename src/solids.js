@@ -26,7 +26,7 @@ const SWEEP_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
 // How it's made, as the P panel offers it. Changing it turns the solid into one of the same size
 // made the other way (reshapeSolid), rather than reading its outline as something else.
 const SHAPES = { extruded: 'extrude', revolved: 'revolve', swept: 'sweep' };
-const PLANES = { 'flat, pushed up': 'plan', 'standing, pushed through': 'elevation' };
+const PLANES = { 'flat, pushed up': 'plan', 'standing': 'elevation' };
 const MARKUP = 'markup';
 const round3 = v => Math.round( v * 1000 ) / 1000 + 0;
 // Pushed up from a flat outline: the push/pull arrows work on its top, bottom and sides.

@@ -939,7 +939,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		// A row of items (rows.js) shows as its line with dots on it instead: a box round all of a
 		// long or bent row would be mostly empty ground.
 		highlight.visible = boxShown( entry );
-		if ( ! entry ) return;
+		// Nothing selected: Build's panel goes with the selection (placement.js clear).
+		if ( ! entry ) return void panel.clear?.();
 		highlight.setFromObject( entry.pivot );
 		panel.focus( entry, ! touch );
 		// Not on a phone, where the panel would cover the toolbar and most of the map left above the
