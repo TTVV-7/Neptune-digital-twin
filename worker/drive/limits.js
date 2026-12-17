@@ -90,7 +90,7 @@ export class DriveLimits extends DurableObject {
 		// nothing of what was looked up or by whom.
 		this.sql.exec( 'CREATE TABLE IF NOT EXISTS geocodes ( day TEXT PRIMARY KEY, count INTEGER NOT NULL ) WITHOUT ROWID' );
 		// Google Places Text Search lookups each day, the same way (geocodeTurn with kind 'places').
-		this.sql.exec( 'CREATE TABLE IF NOT EXISTS places_lookups ( day TEXT PRIMARY KEY, count INTEGER NOT NULL ) WITHOUT ROWID' );
+		this.sql.exec( 'CREATE TABLE IF NOT EXISTS google_places ( day TEXT PRIMARY KEY, count INTEGER NOT NULL ) WITHOUT ROWID' );
 		// The key for those HMACs, once it's made (placesKey).
 		this.placeKey = null;
 		// When the next search may go out (ms). Only in memory: if this object is put to sleep,
@@ -586,7 +586,7 @@ export class DriveLimits extends DurableObject {
 	async geocodeTurn( { now, daily, visitor = null, perVisitor = Infinity, kind = 'geocode' } ) {
 
 		const places = kind === 'places';
-		const table = places ? 'places_lookups' : 'geocodes';
+		const table = places ? 'google_places' : 'geocodes';
 		const turnKind = places ? 'places' : 'geocode';
 		const day = dayOf( now );
 		const hashed = visitor === null ? null : await sha256Hex( `${ this.saltFor( day ) }:${ visitor }` );
