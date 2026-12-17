@@ -1,0 +1,629 @@
+import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
+import './colony.css';
+import { GRID, HQ, KINDS, QUARRY, RESOURCES, buildBlock, cellAt, kindOf, levelOf, onHQ, placeAt, ratesOf } from './colony-rules.js';
+import { build, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, remove } from './colony.js';
+import { nextStep, why } from './colony-panel.js';
+
+// Your Mars colony from above (docs/world-drive.md, "Your Mars colony"), the way a city builder is
+// played: the drive paused, the camera up over the real colony, moved by dragging (or WASD), turned
+// by a right-drag (or Q/E, or two fingers twisting) and zoomed by the wheel (or a pinch) toward
+// where you point. A bar along the bottom has the buildings: pick one and its ghost follows the
+// pointer over the grid, green where it fits and red where it doesn't; click to build. Click a
+// building to see it and take it down. The stores, power and next step along the top.
+//
+// The 2D planner (colony-panel.js) is a button away; 🚗 Drive goes back to the car.
+
+// How far the camera may be from what it looks at (m), how steep it may look (° down from level),
+// and how far from the lander the middle may go (the quarry's in reach).
+const NEAR = 28;
+const FAR = 900;
+const LOW = 22;
+const STEEP = 88;
+const REACH = 1100;
+// A press that moves less than this (px) is a click.
+const CLICK = 7;
+// Turns (°/s), pans (shares of the distance a second), zooms (a share a second) by key.
+const TURN = 70;
+const PAN = 0.9;
+const ZOOM = 1.6;
+
+// camera: the scene's; canvas: the renderer's; colony3d: mars-colony.js's; player(): the leaderboard
+// player; onDrive(): back to driving; openPlan(): the 2D planner; count( key ): a play stat;
+// onBuilt(): something built or taken down.
+export function createColonyView( { camera, canvas, colony3d, player, onDrive = () => {}, openPlan = () => {}, count = () => {}, onBuilt = () => {} } ) {
+
+	let root = null;
+	let open = false;
+	let picked = null;
+	let chosen = null;
+	let hover = null;
+	let busy = false;
+	let drawn = '';
+	let timer = 0;
+	// What the camera looks at (m east and north of the lander), its heading (° from north), its
+	// steepness and distance; the distance eased toward `aim`.
+	const view = { east: 0, north: -10, heading: 20, pitch: 50, dist: 150, aim: 150 };
+	const keys = new Set();
+	const pointers = new Map();
+	let press = null;
+	let pinch = null;
+	const savedUp = new Vector3();
+	const _up = new Vector3();
+	const _at = new Vector3();
+	const _from = new Vector3();
+	const _inverse = new Matrix4();
+	const ray = new Raycaster();
+	const _ndc = new Vector2();
+
+	function make() {
+
+		root = document.createElement( 'div' );
+		root.id = 'colony-view';
+		root.hidden = true;
+		root.innerHTML = `
+			<div class="cv-top">
+				<b class="cv-level"></b>
+				<div class="cv-stores"></div>
+				<span class="cv-power small"></span>
+			</div>
+			<p class="cv-next small" role="status"></p>
+			<p class="cv-note small" role="status" hidden></p>
+			<div class="cv-info small" hidden></div>
+			<div class="cv-bottom">
+				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
+				<div class="cv-go">
+					<button type="button" class="cv-home" title="Back over your lander">🏠</button>
+					<button type="button" class="cv-quarry" title="Over to the quarry">⛏️</button>
+					<button type="button" class="cv-plan" title="The flat plan">🗺️ Plan</button>
+					<button type="button" class="cv-drive primary" title="Back to driving (Esc)">🚗 Drive</button>
+				</div>
+			</div>
+			<p class="cv-help small">Drag to move · right-drag to turn · wheel to zoom · WASD, Q/E, R/F</p>`;
+		document.body.append( root );
+		root.querySelector( '.cv-drive' ).addEventListener( 'click', () => onDrive() );
+		root.querySelector( '.cv-plan' ).addEventListener( 'click', () => openPlan() );
+		root.querySelector( '.cv-home' ).addEventListener( 'click', () => flyTo( 0, -10, 150 ) );
+		root.querySelector( '.cv-quarry' ).addEventListener( 'click', () => {
+
+			count( 'view_quarry' );
+			flyTo( QUARRY.east, QUARRY.north, 170 );
+
+		} );
+		if ( document.body.classList.contains( 'touch' ) ) root.querySelector( '.cv-help' ).textContent = 'Drag to move · pinch to zoom · twist two fingers to turn';
+		onColonyChange( () => open && render() );
+		canvas.addEventListener( 'pointerdown', down );
+		canvas.addEventListener( 'pointermove', move );
+		canvas.addEventListener( 'pointerup', up );
+		canvas.addEventListener( 'pointercancel', up );
+		canvas.addEventListener( 'contextmenu', event => open && event.preventDefault() );
+		canvas.addEventListener( 'wheel', wheel, { passive: false } );
+		window.addEventListener( 'keyup', event => keys.delete( event.code ) );
+		window.addEventListener( 'blur', () => keys.clear() );
+
+	}
+
+	function show() {
+
+		if ( ! root ) make();
+		if ( open ) return;
+		open = true;
+		savedUp.copy( camera.up );
+		picked = chosen = hover = null;
+		drawn = '';
+		root.hidden = false;
+		document.body.classList.add( 'colony-viewing' );
+		count( 'view' );
+		render();
+		refreshColony( player() ).catch( () => {} );
+		clearInterval( timer );
+		timer = setInterval( () => open && render(), 2000 );
+
+	}
+
+	function hide() {
+
+		if ( ! open ) return;
+		open = false;
+		root.hidden = true;
+		document.body.classList.remove( 'colony-viewing' );
+		clearInterval( timer );
+		keys.clear();
+		pointers.clear();
+		press = pinch = null;
+		colony3d.markCell( null );
+		camera.up.copy( savedUp );
+
+	}
+
+	function flyTo( east, north, dist = null ) {
+
+		fly = { east, north, dist };
+
+	}
+
+	let fly = null;
+
+	// Every frame while open: the keys' moves, the camera placed. True when it was.
+	function update( dt ) {
+
+		if ( ! open ) return false;
+		const anchor = colony3d.anchor();
+		if ( ! anchor ) return false;
+		// Keys.
+		const turn = ( keys.has( 'KeyE' ) ? 1 : 0 ) - ( keys.has( 'KeyQ' ) ? 1 : 0 );
+		view.heading += turn * TURN * dt;
+		const tilt = ( keys.has( 'KeyR' ) ? 1 : 0 ) - ( keys.has( 'KeyF' ) ? 1 : 0 );
+		view.pitch = MathUtils.clamp( view.pitch + tilt * 40 * dt, LOW, STEEP );
+		const zoom = ( keys.has( 'Minus' ) || keys.has( 'NumpadSubtract' ) || keys.has( 'PageDown' ) ? 1 : 0 ) - ( keys.has( 'Equal' ) || keys.has( 'NumpadAdd' ) || keys.has( 'PageUp' ) ? 1 : 0 );
+		if ( zoom ) view.aim = MathUtils.clamp( view.aim * Math.exp( zoom * ZOOM * dt ), NEAR, FAR );
+		const forward = ( keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) ? 1 : 0 ) - ( keys.has( 'KeyS' ) || keys.has( 'ArrowDown' ) ? 1 : 0 );
+		const right = ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		if ( forward || right ) {
+
+			fly = null;
+			const step = view.dist * PAN * dt;
+			const h = view.heading * MathUtils.DEG2RAD;
+			moveBy( ( Math.sin( h ) * forward + Math.cos( h ) * right ) * step, ( Math.cos( h ) * forward - Math.sin( h ) * right ) * step );
+
+		}
+
+		if ( fly ) {
+
+			const k = 1 - Math.exp( - dt * 4 );
+			view.east += ( fly.east - view.east ) * k;
+			view.north += ( fly.north - view.north ) * k;
+			if ( fly.dist ) view.aim += ( fly.dist - view.aim ) * k;
+			if ( Math.hypot( fly.east - view.east, fly.north - view.north ) < 0.5 ) fly = null;
+
+		}
+
+		view.dist += ( view.aim - view.dist ) * ( 1 - Math.exp( - dt * 10 ) );
+		place( anchor );
+		return true;
+
+	}
+
+	// The camera over the colony's frame (x east, y up, z south).
+	function place( anchor ) {
+
+		anchor.updateWorldMatrix( true, false );
+		const h = view.heading * MathUtils.DEG2RAD;
+		const p = view.pitch * MathUtils.DEG2RAD;
+		const ground = colony3d.groundAt( view.east, view.north );
+		_at.set( view.east, ground, - view.north );
+		_from.set( view.east - Math.sin( h ) * Math.cos( p ) * view.dist, ground + Math.sin( p ) * view.dist, - view.north + Math.cos( h ) * Math.cos( p ) * view.dist );
+		// Never under the ground (a low look over a rise).
+		_from.y = Math.max( _from.y, colony3d.groundAt( _from.x, - _from.z ) + 6 );
+		anchor.localToWorld( _at );
+		anchor.localToWorld( _from );
+		_up.set( 0, 1, 0 ).transformDirection( anchor.matrixWorld );
+		camera.up.copy( _up );
+		camera.position.copy( _from );
+		camera.lookAt( _at );
+		camera.updateMatrixWorld();
+
+	}
+
+	function moveBy( east, north ) {
+
+		view.east += east;
+		view.north += north;
+		const d = Math.hypot( view.east, view.north );
+		if ( d > REACH ) {
+
+			view.east *= REACH / d;
+			view.north *= REACH / d;
+
+		}
+
+	}
+
+	// Where on the ground ( east, north ) the screen point ( x, y ) px is, or null (over the sky).
+	function groundUnder( x, y ) {
+
+		const anchor = colony3d.anchor();
+		if ( ! anchor ) return null;
+		const rect = canvas.getBoundingClientRect();
+		_ndc.set( ( x - rect.left ) / rect.width * 2 - 1, - ( y - rect.top ) / rect.height * 2 + 1 );
+		ray.setFromCamera( _ndc, camera );
+		_inverse.copy( anchor.matrixWorld ).invert();
+		ray.ray.applyMatrix4( _inverse );
+		const { origin, direction } = ray.ray;
+		if ( direction.y > - 1e-3 ) return null;
+		// Onto the plane at the ground's height under the first guess, twice (the plain's nearly flat).
+		let level = 0;
+		let east = 0, north = 0;
+		for ( let i = 0; i < 3; i ++ ) {
+
+			const t = ( level - origin.y ) / direction.y;
+			if ( t < 0 ) return null;
+			east = origin.x + direction.x * t;
+			north = - ( origin.z + direction.z * t );
+			level = colony3d.groundAt( east, north );
+
+		}
+
+		return { east, north };
+
+	}
+
+	function cellUnder( x, y ) {
+
+		const at = groundUnder( x, y );
+		if ( ! at ) return null;
+		const cell = cellAt( at.east, at.north );
+		return cell && cell.x >= 0 && cell.y >= 0 && cell.x < GRID.size && cell.y < GRID.size ? cell : null;
+
+	}
+
+	// --- pointer: drag to pan, right-drag to turn, two fingers to pinch and twist; a click picks ---
+
+	function down( event ) {
+
+		if ( ! open ) return;
+		canvas.setPointerCapture?.( event.pointerId );
+		pointers.set( event.pointerId, { x: event.clientX, y: event.clientY } );
+		fly = null;
+		if ( pointers.size === 1 ) {
+
+			const turning = event.button === 2 || event.button === 1 || event.shiftKey;
+			press = { x: event.clientX, y: event.clientY, turning, grab: turning ? null : groundUnder( event.clientX, event.clientY ), moved: 0, id: event.pointerId };
+
+		} else if ( pointers.size === 2 ) {
+
+			press = null;
+			pinch = twoFingers();
+
+		}
+
+	}
+
+	function move( event ) {
+
+		if ( ! open ) return;
+		const was = pointers.get( event.pointerId );
+		if ( ! was ) {
+
+			// A mouse over the grid: the picked building's ghost, or a cell lit.
+			if ( event.pointerType === 'mouse' ) {
+
+				hover = cellUnder( event.clientX, event.clientY );
+				marks();
+
+			}
+
+			return;
+
+		}
+
+		const dx = event.clientX - was.x, dy = event.clientY - was.y;
+		was.x = event.clientX;
+		was.y = event.clientY;
+		if ( pinch && pointers.size === 2 ) {
+
+			const now = twoFingers();
+			view.aim = view.dist = MathUtils.clamp( view.dist * pinch.gap / Math.max( now.gap, 1 ), NEAR, FAR );
+			view.heading -= ( now.angle - pinch.angle ) * MathUtils.RAD2DEG;
+			view.pitch = MathUtils.clamp( view.pitch + ( now.y - pinch.y ) * 0.25, LOW, STEEP );
+			pinch = now;
+			return;
+
+		}
+
+		if ( ! press || press.id !== event.pointerId ) return;
+		press.moved += Math.abs( dx ) + Math.abs( dy );
+		if ( press.moved < CLICK ) return;
+		if ( press.turning ) {
+
+			view.heading += dx * 0.3;
+			view.pitch = MathUtils.clamp( view.pitch + dy * 0.25, LOW, STEEP );
+
+		} else if ( press.grab ) {
+
+			// The ground grabbed stays under the pointer.
+			const at = groundUnder( event.clientX, event.clientY );
+			if ( at ) {
+
+				moveBy( press.grab.east - at.east, press.grab.north - at.north );
+				place( colony3d.anchor() );
+
+			}
+
+		}
+
+		if ( event.pointerType === 'mouse' ) {
+
+			hover = null;
+			marks();
+
+		}
+
+	}
+
+	function up( event ) {
+
+		if ( ! open || ! pointers.has( event.pointerId ) ) return;
+		pointers.delete( event.pointerId );
+		if ( pointers.size < 2 ) pinch = null;
+		if ( press?.id === event.pointerId ) {
+
+			const click = press.moved < CLICK && ! press.turning;
+			press = null;
+			if ( click && event.type === 'pointerup' ) {
+
+				const cell = cellUnder( event.clientX, event.clientY );
+				if ( cell ) tap( cell.x, cell.y );
+
+			}
+
+		}
+
+	}
+
+	function twoFingers() {
+
+		const [ a, b ] = [ ...pointers.values() ];
+		return { gap: Math.hypot( b.x - a.x, b.y - a.y ), angle: Math.atan2( b.y - a.y, b.x - a.x ), y: ( a.y + b.y ) / 2 };
+
+	}
+
+	function wheel( event ) {
+
+		if ( ! open ) return;
+		event.preventDefault();
+		const before = view.aim;
+		view.aim = MathUtils.clamp( view.aim * Math.exp( MathUtils.clamp( event.deltaY, - 300, 300 ) * 0.001 ), NEAR, FAR );
+		// Toward where the pointer is, as a map zooms.
+		const at = groundUnder( event.clientX, event.clientY );
+		if ( at && view.aim < before ) {
+
+			const share = 1 - view.aim / before;
+			moveBy( ( at.east - view.east ) * share, ( at.north - view.north ) * share );
+
+		}
+
+	}
+
+	// Keys while open (main.js's handler asks first). True when taken.
+	function key( event ) {
+
+		if ( ! open ) return false;
+		if ( event.code === 'Escape' ) {
+
+			if ( picked || chosen ) {
+
+				picked = chosen = null;
+				note( '' );
+				render();
+
+			} else onDrive();
+			return true;
+
+		}
+
+		if ( [ 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Minus', 'Equal', 'NumpadAdd', 'NumpadSubtract', 'PageUp', 'PageDown' ].includes( event.code ) ) {
+
+			keys.add( event.code );
+			return true;
+
+		}
+
+		// 1-6: the buildings.
+		const n = Number( event.key );
+		if ( n >= 1 && n <= KINDS.length ) {
+
+			pick( KINDS[ n - 1 ].id );
+			return true;
+
+		}
+
+		return event.code === 'KeyP' || event.code === 'Enter';
+
+	}
+
+	// --- picking and building ---
+
+	function pick( id ) {
+
+		picked = picked === id ? null : id;
+		chosen = null;
+		const kind = picked && kindOf( picked );
+		note( kind ? `Now click a cell for your ${ kind.name.toLowerCase() }${ kind.ice ? ' (only the pale ice ones)' : '' }.` : '' );
+		render();
+
+	}
+
+	async function tap( x, y ) {
+
+		const colony = colonyNow();
+		if ( ! colony || busy ) return;
+		if ( onHQ( x, y ) ) {
+
+			picked = null;
+			chosen = { x, y, hq: true };
+			return render();
+
+		}
+
+		const place = colony.places.find( one => one.x === x && one.y === y );
+		if ( ! picked || place ) {
+
+			chosen = place ? { x, y } : null;
+			picked = place ? null : picked;
+			note( place ? '' : 'Pick a building along the bottom, then click a cell for it.' );
+			return render();
+
+		}
+
+		const kind = kindOf( picked );
+		const block = buildBlock( colony, picked, x, y );
+		if ( block ) {
+
+			note( why( block, kind ) );
+			return;
+
+		}
+
+		busy = true;
+		const result = await build( player(), picked, x, y );
+		busy = false;
+		if ( result.ok ) {
+
+			count( `build_${ picked }` );
+			note( `${ kind.icon } ${ kind.name } built.` );
+			if ( ! Object.entries( kind.cost ).every( ( [ id, n ] ) => ( colonyNow()?.stock[ id ] ?? 0 ) >= n ) ) picked = null;
+			onBuilt();
+
+		} else note( why( result.reason, kind ) );
+		render();
+
+	}
+
+	function note( text ) {
+
+		const line = root.querySelector( '.cv-note' );
+		line.textContent = text;
+		line.hidden = ! text;
+
+	}
+
+	// The marks on the grid: the cell under the mouse (with the picked building's ghost), or the
+	// building chosen.
+	function marks() {
+
+		const colony = colonyNow();
+		if ( hover && colony && picked ) {
+
+			const block = buildBlock( colony, picked, hover.x, hover.y );
+			colony3d.markCell( hover, block ? 'bad' : 'ok', block === 'taken' || block === 'hq' ? null : picked );
+
+		} else if ( chosen && ! chosen.hq ) colony3d.markCell( chosen, 'chosen' );
+		else if ( hover && colony && ! onHQ( hover.x, hover.y ) && colony.places.some( one => one.x === hover.x && one.y === hover.y ) ) colony3d.markCell( hover, 'chosen' );
+		else colony3d.markCell( null );
+
+	}
+
+	function render() {
+
+		const colony = colonyNow();
+		const level = levelOf( colony );
+		root.querySelector( '.cv-level' ).textContent = `${ level.icon } ${ level.name }`;
+		if ( ! colony ) {
+
+			root.querySelector( '.cv-next' ).textContent = player()?.id ? 'Landing…' : 'Pick a nickname to start your colony: it\'s kept with it.';
+			return;
+
+		}
+
+		const rates = ratesOf( colony, nowMs() );
+		root.querySelector( '.cv-next' ).innerHTML = `<b>Next:</b> ${ nextStep( colony, rates ) }`;
+		root.querySelector( '.cv-stores' ).replaceChildren( ...RESOURCES.map( res => {
+
+			const have = Math.floor( colony.stock[ res.id ] );
+			const rate = Math.round( rates[ res.id ] );
+			const node = element( 'span', `cv-store${ have >= rates.store ? ' full' : '' }` );
+			node.title = `${ res.name }: ${ have } of ${ rates.store }`;
+			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'small', rate < 0 ? 'down' : rate > 0 ? 'up' : '', rate ? ` ${ rate > 0 ? '+' : '' }${ rate }/h` : '' ) );
+			return node;
+
+		} ), ...loadNow() ? [ element( 'span', 'cv-store', `🚚 ${ loadNow() }` ) ] : [] );
+		const p = rates.power;
+		const power = root.querySelector( '.cv-power' );
+		power.className = `cv-power small${ p.share < 1 ? ' short' : '' }`;
+		power.textContent = `⚡ ${ Math.round( p.made * 10 ) / 10 } / ${ p.used }${ p.share < 1 ? ` · at ${ Math.round( p.share * 100 ) }%` : '' }${ p.storm > 0.05 ? ' · 🌪️ storm' : '' }`;
+		const shape = JSON.stringify( [ colony.places, picked, chosen, KINDS.map( kind => Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n ) ) ] );
+		marks();
+		if ( shape === drawn ) return;
+		drawn = shape;
+		drawKinds( colony );
+		drawInfo( colony );
+
+	}
+
+	function drawKinds( colony ) {
+
+		root.querySelector( '.cv-kinds' ).replaceChildren( ...KINDS.map( ( kind, i ) => {
+
+			const button = element( 'button', `cv-kind${ picked === kind.id ? ' picked' : '' }` );
+			button.type = 'button';
+			button.setAttribute( 'role', 'option' );
+			button.setAttribute( 'aria-selected', String( picked === kind.id ) );
+			const can = Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n );
+			if ( ! can ) button.classList.add( 'dear' );
+			const cost = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon }${ n }` ).join( ' ' );
+			button.title = `${ kind.name } (${ i + 1 }): ${ kind.does }`;
+			button.append( element( 'span', 'icon', kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );
+			button.addEventListener( 'click', () => pick( kind.id ) );
+			return button;
+
+		} ) );
+
+	}
+
+	function drawInfo( colony ) {
+
+		const info = root.querySelector( '.cv-info' );
+		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
+		info.hidden = ! place && ! chosen?.hq;
+		if ( chosen?.hq ) {
+
+			info.replaceChildren( element( 'b', '', '🛬 Your lander (HQ)' ), element( 'p', '', `It makes ${ HQ.power } power and stores ${ HQ.store } of each. Drive ore into its green ring to unload it.` ) );
+			return;
+
+		}
+
+		if ( ! place ) return;
+		const kind = kindOf( place.k );
+		const back = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ Math.floor( n / 2 ) }` ).join( ' ' );
+		info.replaceChildren( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'p', '', kind.does ) );
+		const take = element( 'button', 'danger', `Take it down (get back ${ back })` );
+		take.type = 'button';
+		take.addEventListener( 'click', async () => {
+
+			if ( busy ) return;
+			busy = true;
+			const result = await remove( player(), place.x, place.y );
+			busy = false;
+			chosen = null;
+			if ( result.ok ) {
+
+				count( 'remove' );
+				note( `${ kind.name } taken down.` );
+				onBuilt();
+
+			} else note( why( result.reason ) );
+			render();
+
+		} );
+		info.append( take );
+
+	}
+
+	return {
+		open: show,
+		close: hide,
+		update,
+		key,
+		// The view's middle as { lat, lon } (mars-colony.js builds round it).
+		focus: () => open ? placeAt( view.east, view.north ) : null,
+		get isOpen() {
+
+			return open;
+
+		},
+		// For tests and clips: where it looks, and the cell under a screen point.
+		view,
+		cellUnder,
+		groundUnder,
+	};
+
+}
+
+function element( tag, className = '', text = '' ) {
+
+	const node = document.createElement( tag );
+	if ( className ) node.className = className;
+	if ( text ) node.textContent = text;
+	return node;
+
+}

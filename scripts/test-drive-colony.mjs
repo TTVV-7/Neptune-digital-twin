@@ -1,0 +1,334 @@
+// npm run test:drive-colony: World Drive's Mars colony (src/drive-app/colony-rules.js,
+// worker/drive/colony.js; docs/world-drive.md "Your Mars colony"): the grid and its ice, the
+// quarry's rocks, building (costs, cells, ice), power and storms, the chains run on the clock
+// (water, ore, steel, stores filling and smelters standing), taking down, hauls (what fits, regrowing,
+// no faster than a car), and the Worker's /api/colony over node's SQLite with its own migrations.
+
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, test } from 'node:test';
+import * as R from '../src/drive-app/colony-rules.js';
+import { stormAt } from '../src/drive-app/mars-weather-rules.js';
+import { buildColony, postColony, removeColony, unloadColony } from '../worker/drive/colony.js';
+
+const T0 = Date.UTC( 2026, 11, 17, 12 );
+const H = R.HOUR;
+// A time with no storm at the colony, and one in a storm's thick (searched hour by hour).
+const calm = ( () => {
+
+	for ( let t = T0; t < T0 + 400 * H; t += H ) if ( stormAt( R.COLONY.lat, R.COLONY.lon, t ) === 0 && stormAt( R.COLONY.lat, R.COLONY.lon, t + 30 * H ) === 0 ) return t;
+	return T0;
+
+} )();
+
+describe( 'the colony\'s layout', () => {
+
+	test( 'the grid is square round the lander, its ice off the lander, the spots off the grid', () => {
+
+		assert.equal( R.GRID.size, 10 );
+		for ( const [ x, y ] of R.ICE ) assert.ok( ! R.onHQ( x, y ) && x >= 0 && y >= 0 && x < R.GRID.size && y < R.GRID.size );
+		const { east, north } = R.cellMiddle( 0, 0 );
+		assert.deepEqual( R.cellAt( east, north ), { x: 0, y: 0 } );
+		assert.equal( R.cellAt( 80, 0 ), null );
+		assert.ok( R.metresFromHQ( R.COLONY_SPOT ) > R.GRID.size * R.GRID.cell / 2 );
+		const spot = R.offsetOf( R.COLONY_SPOT );
+		assert.ok( Math.abs( spot.north + 85 ) < 0.01 && Math.abs( spot.east ) < 0.01 );
+
+	} );
+
+	test( 'the quarry has its rocks, spread apart, each worth some ore, all far from the grid', () => {
+
+		assert.equal( R.ROCKS.length, R.QUARRY.rocks );
+		for ( const rock of R.ROCKS ) {
+
+			assert.ok( rock.ore >= 7 && rock.ore <= 18, `${ rock.id } ${ rock.ore }` );
+			assert.ok( Math.hypot( rock.east - R.QUARRY.east, rock.north - R.QUARRY.north ) <= R.QUARRY.radius + 1 );
+			assert.ok( Math.hypot( rock.east, rock.north ) > 400 );
+			for ( const other of R.ROCKS ) if ( other !== rock ) assert.ok( Math.hypot( rock.east - other.east, rock.north - other.north ) >= 9 );
+
+		}
+
+		const quarry = R.offsetOf( R.QUARRY_SPOT );
+		assert.ok( Math.abs( Math.hypot( quarry.east - R.QUARRY.east, quarry.north - R.QUARRY.north ) - 160 ) < 1 );
+
+	} );
+
+} );
+
+describe( 'building', () => {
+
+	test( 'a new colony has steel for its first few buildings and a working lander', () => {
+
+		const c = R.newColony( calm );
+		assert.deepEqual( c.stock, R.START );
+		assert.equal( R.powerOf( c, calm ).made, R.HQ.power );
+		assert.equal( R.levelOf( c ).n, 1 );
+
+	} );
+
+	test( 'costs are paid, cells checked, drills only on the ice', () => {
+
+		let c = R.newColony( calm );
+		let r = R.build( c, 'solar', 0, 0, calm );
+		assert.ok( r.ok );
+		c = r.colony;
+		assert.equal( c.stock.steel, 85 );
+		assert.equal( c.spent, 15 );
+		assert.equal( R.build( c, 'solar', 0, 0, calm ).reason, 'taken' );
+		assert.equal( R.build( c, 'solar', 4, 4, calm ).reason, 'hq' );
+		assert.equal( R.build( c, 'solar', 10, 0, calm ).reason, 'grid' );
+		assert.equal( R.build( c, 'drill', 3, 3, calm ).reason, 'ice' );
+		assert.equal( R.build( c, 'castle', 3, 3, calm ).reason, 'kind' );
+		r = R.build( c, 'drill', 1, 7, calm );
+		assert.ok( r.ok );
+		c = r.colony;
+		assert.equal( R.build( c, 'reactor', 3, 3, calm ).reason, 'cost' );
+		assert.ok( R.build( c, 'smelter', 3, 3, calm ).ok );
+
+	} );
+
+	test( 'taking one down gives half back', () => {
+
+		const c = R.build( R.newColony( calm ), 'smelter', 3, 3, calm ).colony;
+		const r = R.remove( c, 3, 3, calm );
+		assert.ok( r.ok );
+		assert.equal( r.colony.stock.steel, 60 + 20 );
+		assert.equal( r.colony.places.length, 0 );
+		assert.equal( R.remove( r.colony, 3, 3, calm ).reason, 'none' );
+
+	} );
+
+} );
+
+describe( 'the colony at work', () => {
+
+	const starter = () => {
+
+		let c = R.newColony( calm );
+		for ( const [ k, x, y ] of [ [ 'solar', 0, 0 ], [ 'drill', 1, 7 ], [ 'smelter', 3, 3 ] ] ) c = R.build( c, k, x, y, calm ).colony;
+		return c;
+
+	};
+
+	test( 'power: the lander and solar run a drill and a smelter; short, everything slows together', () => {
+
+		const c = starter();
+		const p = R.powerOf( c, calm );
+		assert.equal( p.made, 10 );
+		assert.equal( p.used, 8 );
+		assert.equal( p.share, 1 );
+		const more = R.build( { ...c, stock: { ...c.stock, steel: 100 } }, 'digger', 2, 2, calm ).colony;
+		assert.ok( R.powerOf( more, calm ).share < 1 );
+
+	} );
+
+	test( 'a dust storm cuts solar, never the reactor', () => {
+
+		let storm = null;
+		for ( let t = T0; t < T0 + 2000 * H && ! storm; t += H ) if ( stormAt( R.COLONY.lat, R.COLONY.lon, t ) > 0.9 ) storm = t;
+		assert.ok( storm, 'a storm within a few months' );
+		let c = R.newColony( storm );
+		c = { ...c, stock: { steel: 500, water: 100, ore: 0 } };
+		c = R.build( c, 'solar', 0, 0, storm ).colony;
+		c = R.build( c, 'reactor', 1, 0, storm ).colony;
+		const p = R.powerOf( c, storm );
+		assert.ok( p.solar < 6 * 0.3, `solar ${ p.solar }` );
+		assert.ok( p.made >= R.HQ.power + 25 );
+
+	} );
+
+	test( 'water flows, the smelter stands without ore, and turns ore into steel', () => {
+
+		const c = starter();
+		let later = R.runColony( c, calm + H );
+		assert.ok( Math.abs( later.stock.water - 20 ) < 0.01 );
+		assert.equal( R.ratesOf( later, calm + H ).why, 'ore' );
+		const fed = { ...later, stock: { ...later.stock, ore: 60 } };
+		later = R.runColony( fed, calm + 2 * H );
+		// An hour: 60 ore and 15 water into 30 steel, the drill making 20 water meanwhile.
+		assert.ok( later.stock.ore < 1, `ore ${ later.stock.ore }` );
+		assert.ok( Math.abs( later.stock.steel - ( fed.stock.steel + 30 ) ) < 0.5, `steel ${ later.stock.steel }` );
+		assert.ok( Math.abs( later.stock.water - ( 20 + 20 - 15 ) ) < 0.5, `water ${ later.stock.water }` );
+
+	} );
+
+	test( 'stores fill and stop; a week away is no more than RUN_MOST hours', () => {
+
+		const c = starter();
+		const week = R.runColony( c, calm + 7 * 24 * H );
+		assert.equal( week.stock.water, R.storeOf( c ) );
+		assert.equal( week.at, calm + 7 * 24 * H );
+		const depot = R.build( { ...c, stock: { ...c.stock, steel: 100 } }, 'depot', 0, 1, calm ).colony;
+		assert.equal( R.storeOf( depot ), R.HQ.store + 150 );
+
+	} );
+
+	test( 'a saved colony reads back the same', () => {
+
+		const c = R.runColony( starter(), calm + 3 * H );
+		const back = R.readColony( JSON.parse( JSON.stringify( R.tidy( c, calm + 3 * H ) ) ) );
+		assert.deepEqual( back.places, c.places );
+		assert.ok( Math.abs( back.stock.water - c.stock.water ) < 0.01 );
+		assert.equal( R.readColony( { nope: 1 } ), null );
+
+	} );
+
+} );
+
+describe( 'hauls', () => {
+
+	const near = [ ...R.ROCKS ].sort( ( a, b ) => Math.hypot( a.east, a.north ) - Math.hypot( b.east, b.north ) );
+	const haul = () => {
+
+		const ids = [];
+		for ( const rock of near ) if ( R.fits( ids, rock.id ) ) ids.push( rock.id );
+		return ids;
+
+	};
+
+	test( 'a truck holds TRUCK ore at most', () => {
+
+		const ids = haul();
+		assert.ok( R.loadOf( ids ) <= R.TRUCK && R.loadOf( ids ) > R.TRUCK - 18 );
+
+	} );
+
+	test( 'unloaded: the ore stored, the rocks down till they grow back; never faster than a car', () => {
+
+		const c = R.newColony( calm );
+		const ids = haul();
+		const back = calm + R.haulMs( ids );
+		assert.equal( R.unload( c, ids, back - 1000 ).reason, 'fast' );
+		const r = R.unload( c, ids, back + 1 );
+		assert.ok( r.ok );
+		assert.equal( r.ore, R.loadOf( ids ) );
+		assert.equal( r.colony.stock.ore, R.loadOf( ids ) );
+		assert.ok( R.rockDown( r.colony, ids[ 0 ], back + 1000 ) );
+		assert.equal( R.unload( r.colony, [ ids[ 0 ] ], back + 600000 ).reason, 'bad' );
+		assert.ok( ! R.rockDown( r.colony, ids[ 0 ], back + R.REGROW + 1 ) );
+
+	} );
+
+	test( 'no twice, no unknown rocks, no more than a truck; what the store can\'t take stays on the truck', () => {
+
+		const c = R.newColony( calm );
+		assert.equal( R.unload( c, [ 'r1', 'r1' ], calm + H ).reason, 'bad' );
+		assert.equal( R.unload( c, [ 'r999' ], calm + H ).reason, 'bad' );
+		assert.equal( R.unload( c, R.ROCKS.slice( 0, 8 ).map( rock => rock.id ), calm + H ).reason, 'bad' );
+		assert.equal( R.unload( c, [], calm + H ).reason, 'empty' );
+		const full = { ...c, stock: { ...c.stock, ore: R.HQ.store - 10 } };
+		const ids = haul();
+		const r = R.unload( full, ids, calm + H );
+		assert.ok( r.ok );
+		assert.ok( r.took.length < ids.length && r.colony.stock.ore <= R.HQ.store );
+		assert.equal( R.unload( { ...c, stock: { ...c.stock, ore: R.HQ.store } }, ids, calm + H ).reason, 'full' );
+
+	} );
+
+} );
+
+// --- the Worker, over SQLite ---
+
+function d1() {
+
+	const db = new DatabaseSync( ':memory:' );
+	const migrations = new URL( '../worker/drive/migrations/', import.meta.url );
+	for ( const file of readdirSync( migrations ).sort() ) db.exec( readFileSync( new URL( file, migrations ), 'utf8' ) );
+	const statement = ( sql, values = [] ) => ( {
+		bind: ( ...bound ) => statement( sql, bound ),
+		first: async () => db.prepare( sql ).get( ...values ) ?? null,
+		all: async () => ( { results: db.prepare( sql ).all( ...values ) } ),
+		run: async () => ( { meta: { changes: Number( db.prepare( sql ).run( ...values ).changes ) } } ),
+	} );
+	return { db, DB: { prepare: sql => statement( sql ) } };
+
+}
+
+let made = 0;
+function player( { db }, account = null ) {
+
+	made ++;
+	const id = `Colony${ String( made ).padStart( 10, '0' ) }`;
+	const secret = String( made % 10 ).repeat( 32 );
+	db.prepare( 'INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at, xp, account_id ) VALUES ( ?, ?, ?, ?, 0, 0, 0, ? )' )
+		.run( id, `Builder ${ made }`, `builder${ made }`, createHash( 'sha256' ).update( secret ).digest( 'hex' ), account );
+	return { id, secret };
+
+}
+
+const call = async ( handler, base, body, now ) => {
+
+	try {
+
+		const request = new Request( 'https://worlddrive.app/api/colony', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( body ) } );
+		const res = await handler( { request, env: { DB: base.DB }, now } );
+		return { status: res.status, body: await res.json() };
+
+	} catch ( err ) {
+
+		return { status: err.status, body: { error: err.message, ...err.extra } };
+
+	}
+
+};
+
+describe( 'the Worker: /api/colony', () => {
+
+	test( 'made the first time, built on, taken down, kept', async () => {
+
+		const base = d1();
+		const me = player( base );
+		let res = await call( postColony, base, me, calm );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.deepEqual( res.body.colony.stock, R.START );
+		res = await call( buildColony, base, { ...me, kind: 'solar', x: 0, y: 0 }, calm + 1000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.colony.stock.steel, 85 );
+		res = await call( buildColony, base, { ...me, kind: 'drill', x: 3, y: 3 }, calm + 2000 );
+		assert.equal( res.status, 409 );
+		assert.equal( res.body.reason, 'ice' );
+		assert.equal( res.body.colony.places.length, 1 );
+		res = await call( removeColony, base, { ...me, x: 0, y: 0 }, calm + 3000 );
+		assert.equal( res.status, 200 );
+		assert.deepEqual( res.body.back, { steel: 7 } );
+		res = await call( postColony, base, me, calm + 4000 );
+		assert.equal( res.body.colony.places.length, 0 );
+		assert.equal( res.body.colony.stock.steel, 92 );
+
+	} );
+
+	test( 'a haul unloaded once; a made-up fast one refused; a stranger\'s secret refused', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		const rocks = [ 'r2' ];
+		let res = await call( unloadColony, base, { ...me, rocks }, calm + 1000 );
+		assert.equal( res.status, 409 );
+		assert.equal( res.body.reason, 'fast' );
+		res = await call( unloadColony, base, { ...me, rocks }, calm + R.haulMs( rocks ) + 1000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.ore, R.rockOf( 'r2' ).ore );
+		res = await call( unloadColony, base, { ...me, rocks }, calm + 2 * R.haulMs( rocks ) + 2000 );
+		assert.equal( res.body.reason, 'bad' );
+		res = await call( postColony, base, { id: me.id, secret: 'f'.repeat( 32 ) }, calm );
+		assert.equal( res.status, 403 );
+		res = await call( unloadColony, base, { ...me, rocks: [ 'nope' ] }, calm + H );
+		assert.equal( res.status, 400 );
+
+	} );
+
+	test( 'an account\'s players share one colony', async () => {
+
+		const base = d1();
+		base.db.prepare( 'INSERT INTO accounts ( id, google_sub, email, name, created_at, last_login_at ) VALUES ( 7, ?, ?, ?, 0, 0 )' ).run( 'g1', 'a@example.com', 'A' );
+		const a = player( base, 7 ), b = player( base, 7 );
+		await call( buildColony, base, { ...a, kind: 'solar', x: 2, y: 2 }, calm );
+		const res = await call( postColony, base, b, calm + 1000 );
+		assert.deepEqual( res.body.colony.places, [ { k: 'solar', x: 2, y: 2 } ] );
+
+	} );
+
+} );

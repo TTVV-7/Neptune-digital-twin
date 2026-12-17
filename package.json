@@ -139,6 +139,7 @@
     "test:drive-used-up-coins": "node --test scripts/test-drive-used-up-coins.mjs",
     "test:drive-base": "node --test scripts/test-drive-base.mjs",
     "test:drive-arenas": "node --test scripts/test-drive-arenas.mjs",
+    "test:drive-colony": "node --test scripts/test-drive-colony.mjs",
     "test:drive-ui": "node --test scripts/test-drive-ui.mjs",
     "test:drive-pro-ui": "node --test scripts/test-drive-pro-ui.mjs",
     "test:drive-seo": "node --test scripts/test-drive-seo.mjs",

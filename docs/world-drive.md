@@ -7310,6 +7310,66 @@ No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
 
+## Your Mars colony (since 2026-12-17)
+
+Tom's ask (2026-12-17): a Mars Tycoon, "closer to a real tycoon" than the Moon base's buy-and-collect.
+He picked the colony with smash mining, built in three stages; this is stage 1. The rules are
+`src/drive-app/colony-rules.js` (shared with the Worker), the page's side `colony.js`, the 3D
+`mars-colony.js`, the planner `colony-panel.js` and the drive HUD `colony-hud.js`.
+
+- **Where**: a 10 × 10 grid of 14 m cells on the flattest 220 m square within 3 km of the Jezero
+  Drift course (18.4812° N, 77.56142° E; no step steeper than 1.4°). The lander (the HQ) fills the
+  middle four cells; seven cells are buried ice (drawn pale). "Your Mars colony" is a Mars start
+  spot (dropped in 85 m south of the lander, facing it), a Mini games card in Account & settings,
+  and a green beam with a sign seen from 8 km.
+- **You place every building**, from above (below) or in the flat planner (the Mini games card, or
+  🗺️ Plan in the view): pick a building, then a cell. Costs are steel (the reactor also water). Taking
+  one down gives half back. Solar array 15 (6 power, cut by up to 85% in a dust storm), Ice drill 25
+  (ice cells only; 3 power, 20 water an hour), Smelter 40 (5 power; 60 ore + 15 water → 30 steel an
+  hour), Storage depot 30 (every store +150), Regolith digger 60 (4 power, 15 ore an hour), Fission
+  reactor 150 + 40 water (25 power, storm-proof). A new colony has 100 steel and the lander's 4 power.
+- **Power**: if what's built uses more than is made, everything runs at the same share. Storms are
+  `mars-weather-rules.js`'s real-season storms at the colony.
+- **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
+  away, worked out in 5-minute steps up to 48 hours.
+- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
+  (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
+  17 ore goes on the truck (60 at most; a heap of ore rides on the roof). Slower, or with a full truck,
+  rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
+  Enter). A hauled rock grows back after 30 minutes.
+- **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",
+  like a city builder): 🏗️ Build (P) near the colony pauses the drive and lifts the camera over the
+  real colony. Drag to move, right-drag (or Shift-drag) to turn, wheel to zoom toward the pointer;
+  WASD/arrows, Q/E, R/F and +/- too; on a touch screen one finger moves, a pinch zooms and two
+  fingers twisting turn. The buildings are along the bottom (1-6 pick one): its ghost follows the
+  mouse, green where it fits and red where not; a click builds. Click a building to see it and take
+  it down, the lander for what it does. 🏠 and ⛏️ fly over the lander and the quarry, 🗺️ Plan opens
+  the flat planner, 🚗 Drive (Esc) goes back to the car. A drop-in at "Your Mars colony" opens it by
+  itself once the car's down. The colony is built round the view's middle while it's open.
+- **Buildings modelled in Blender** (`scripts/blender/mars-colony.py OUT <id>`, then
+  `node scripts/pack-ride-art.mjs --textures OUT/colony-<id>.glb` → `drive/public/rides/`): the
+  lander's pod (Sketchfab, "Habitat Lander Pod", CC BY) on a Blender deck and legs, solar rows that
+  tilt, an ice derrick and tank with a turning auger, a corrugated smelter with its stack, a depot of
+  five shipping containers (Sketchfab, CC BY), a drum digger rover whose arms swing, and a reactor
+  with radiator fins. `mars-colony.js`'s `dress()` swaps them in as the Moon base's are; what glows
+  stays the code's, and without the files the code's drawing stays. Credits: About and
+  `drive/public/rides/CREDITS-colony.md`; `scripts/fetch-colony-models.mjs` gets the Sketchfab
+  models for Blender.
+- **A "Next:" line** in the planner says what to do (solar, a drill, a smelter, haul ore, a depot,
+  more power...), since unclear goals were the Moon base's first complaint.
+- **Fair play**: the Worker keeps each account's colony (`colonies`, migration 0035, one JSON row
+  an account or a player without one, with a `rev` so two asks at once can't both write), runs it
+  on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
+  if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
+  than since the last unload; each rock once per regrowth; at most a truck. Stage 1 pays no coins.
+  `/api/colony`, `/build`, `/remove`, `/unload`; 40 asks a minute (`COLONY_ASKS`).
+- **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
+  alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
+  `scripts/shots-colony-view.mjs <folder>` the overhead view's.
+- **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
+  go_colony, go_quarry, panel_go, panel_plan).
+- **Next stages**: 2 colonists, oxygen and orders from Earth; 3 a spaceport and coin exports.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive

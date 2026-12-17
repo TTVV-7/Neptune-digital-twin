@@ -10,6 +10,7 @@ import { makeVisit } from './visits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
 import { collectBase, postBase, sellBase } from './base.js';
+import { buildColony, postColony, removeColony, unloadColony } from './colony.js';
 import { postStormChase } from './storm-chase.js';
 import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
@@ -224,6 +225,10 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/base', handler: postBase },
 	{ method: 'POST', path: '/api/base/collect', handler: collectBase },
 	{ method: 'POST', path: '/api/base/sell', handler: sellBase },
+	{ method: 'POST', path: '/api/colony', handler: postColony },
+	{ method: 'POST', path: '/api/colony/build', handler: buildColony },
+	{ method: 'POST', path: '/api/colony/remove', handler: removeColony },
+	{ method: 'POST', path: '/api/colony/unload', handler: unloadColony },
 	{ method: 'POST', path: '/api/storm-chase', handler: postStormChase },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },

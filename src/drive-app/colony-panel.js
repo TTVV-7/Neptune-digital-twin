@@ -1,0 +1,409 @@
+import './colony.css';
+import { COLONY, GRID, HQ, KINDS, RESOURCES, SMASH, TRUCK, buildBlock, isIce, kindOf, levelOf, onHQ, ratesOf } from './colony-rules.js';
+import { build, colonyNow, haulNow, loadNow, nowMs, onColonyChange, refreshColony, remove } from './colony.js';
+
+// Your Mars colony's planner (docs/world-drive.md, "Your Mars colony"): the grid seen from above,
+// north up, with the lander in the middle and the ice pale; the stores, the power (and a storm's
+// cut), what's made and used an hour, and why a smelter stands; the buildings to place, each with
+// its cost. Pick a building, then a cell; pick a building on the grid to take it down. A line at the
+// top says what to do next, so a new colony knows where to start.
+//
+// From the drive (the HUD's 🏗️ Build button near the colony), and from Account & settings' Mini
+// games card (renderColonySummary).
+
+// player(): the leaderboard player; go( where ): 'colony' or 'quarry', a drop-in there; count( key ):
+// a play stat; toast( text ).
+export function createColonyPanel( { player, go = () => {}, count = () => {}, toast = () => {}, onBuilt = () => {} } ) {
+
+	let dialog = null;
+	let picked = null;
+	let chosen = null;
+	let timer = 0;
+	let busy = false;
+	let drawn = '';
+
+	function make() {
+
+		dialog = document.createElement( 'dialog' );
+		dialog.id = 'colony-panel';
+		dialog.setAttribute( 'aria-labelledby', 'colony-title' );
+		dialog.innerHTML = `
+			<header>
+				<h2 id="colony-title">🔴 Your Mars colony</h2>
+				<button type="button" class="close" aria-label="Close">×</button>
+			</header>
+			<p class="colony-next" role="status"></p>
+			<div class="colony-stores"></div>
+			<p class="colony-power small"></p>
+			<p class="colony-note small" role="status" hidden></p>
+			<div class="colony-main">
+				<div class="colony-grid" role="grid" aria-label="Your colony's grid, north up"></div>
+				<div class="colony-side">
+					<div class="colony-kinds" role="listbox" aria-label="Buildings"></div>
+					<div class="colony-info small" hidden></div>
+				</div>
+			</div>
+			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ TRUCK } ore), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
+			<div class="colony-buttons">
+				<button type="button" class="primary go-colony">🛬 Drive to my colony</button>
+				<button type="button" class="go-quarry">⛏️ Drive to the quarry</button>
+			</div>`;
+		document.body.append( dialog );
+		dialog.querySelector( '.close' ).addEventListener( 'click', () => dialog.close() );
+		dialog.addEventListener( 'click', event => {
+
+			const r = dialog.getBoundingClientRect();
+			if ( event.target === dialog && ( event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom ) ) dialog.close();
+
+		} );
+		dialog.addEventListener( 'keydown', event => {
+
+			event.stopPropagation();
+			if ( event.key === 'Escape' && ( picked || chosen ) ) {
+
+				event.preventDefault();
+				picked = chosen = null;
+				render();
+
+			}
+
+		} );
+		dialog.addEventListener( 'close', () => {
+
+			clearInterval( timer );
+			picked = chosen = null;
+
+		} );
+		for ( const [ cls, where ] of [ [ '.go-colony', 'colony' ], [ '.go-quarry', 'quarry' ] ] ) {
+
+			dialog.querySelector( cls ).addEventListener( 'click', () => {
+
+				count( `go_${ where }` );
+				dialog.close();
+				go( where );
+
+			} );
+
+		}
+
+		onColonyChange( () => dialog?.open && render() );
+
+	}
+
+	function open( { near = false } = {} ) {
+
+		if ( ! dialog ) make();
+		count( 'open' );
+		drawn = '';
+		dialog.querySelector( '.colony-buttons' ).hidden = near;
+		render();
+		if ( ! dialog.open ) dialog.showModal();
+		refreshColony( player() ).catch( () => {} );
+		clearInterval( timer );
+		// The stores tick up as it works.
+		timer = setInterval( () => dialog.open && render(), 2000 );
+
+	}
+
+	function note( text ) {
+
+		const line = dialog.querySelector( '.colony-note' );
+		line.textContent = text;
+		line.hidden = ! text;
+
+	}
+
+	function render() {
+
+		const colony = colonyNow();
+		const head = dialog.querySelector( '#colony-title' );
+		const level = levelOf( colony );
+		head.textContent = `${ level.icon } Your Mars colony · ${ level.name }`;
+		if ( ! colony ) {
+
+			dialog.querySelector( '.colony-next' ).textContent = player()?.id ? 'Landing…' : 'Pick a nickname to start your colony: it\'s kept with it.';
+			dialog.querySelector( '.colony-grid' ).replaceChildren();
+			drawn = '';
+			return;
+
+		}
+
+		const now = nowMs();
+		const rates = ratesOf( colony, now );
+		dialog.querySelector( '.colony-next' ).innerHTML = `<b>Next:</b> ${ nextStep( colony, rates ) }`;
+		// The stores.
+		const stores = dialog.querySelector( '.colony-stores' );
+		stores.replaceChildren( ...RESOURCES.map( res => {
+
+			const have = Math.floor( colony.stock[ res.id ] );
+			const rate = Math.round( rates[ res.id ] );
+			const node = element( 'div', `store${ have >= rates.store ? ' full' : '' }` );
+			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'span', 'small muted', ` / ${ rates.store }` ),
+				element( 'span', `small rate${ rate < 0 ? ' down' : rate > 0 ? ' up' : '' }`, rate ? `${ rate > 0 ? '+' : '' }${ rate }/h` : '' ) );
+			node.title = res.name;
+			const bar = element( 'i' );
+			bar.style.width = `${ Math.min( 100, have / rates.store * 100 ) }%`;
+			node.append( bar );
+			return node;
+
+		} ), ( () => {
+
+			const node = element( 'div', 'store truck' );
+			node.append( element( 'b', '', `🚚 ${ loadNow() }` ), element( 'span', 'small muted', ` / ${ TRUCK } ore` ), element( 'span', 'small', haulNow().length ? 'on the truck' : '' ) );
+			return node;
+
+		} )() );
+		// The power.
+		const p = rates.power;
+		const storm = p.storm > 0.05 ? ` · 🌪️ Dust storm: solar at ${ Math.round( ( 1 - 0.85 * p.storm ) * 100 ) }%` : '';
+		const power = dialog.querySelector( '.colony-power' );
+		power.className = `colony-power small${ p.share < 1 ? ' short' : '' }`;
+		power.textContent = `⚡ Power: ${ Math.round( p.made * 10 ) / 10 } made, ${ p.used } used${ p.share < 1 ? ` · everything at ${ Math.round( p.share * 100 ) }%` : '' }${ storm }${ rates.why ? ` · 🏭 Smelting stopped: ${ { ore: 'no ore', water: 'no water', full: 'steel store full' }[ rates.why ] }` : '' }`;
+		// The grid and the list redrawn only when what they show changes (not each tick of the stores,
+		// which would swap a button out from under a tap).
+		const shape = JSON.stringify( [ colony.places, picked, chosen, KINDS.map( kind => Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n ) ) ] );
+		if ( shape === drawn ) return;
+		drawn = shape;
+		drawGrid( colony );
+		drawKinds( colony );
+		drawInfo( colony );
+
+	}
+
+	function drawGrid( colony ) {
+
+		const grid = dialog.querySelector( '.colony-grid' );
+		grid.style.setProperty( '--n', GRID.size );
+		const cells = [];
+		for ( let y = GRID.size - 1; y >= 0; y -- ) for ( let x = 0; x < GRID.size; x ++ ) {
+
+			if ( onHQ( x, y ) ) {
+
+				// The lander's four cells as one, drawn at its top-left (north-west) cell.
+				if ( x === HQ.x && y === HQ.y + HQ.h - 1 ) {
+
+					const hq = element( 'div', 'cell hq', '🏠' );
+					hq.title = 'Your lander (the HQ): drive into its ring to unload ore';
+					hq.style.gridColumn = `${ x + 1 } / span ${ HQ.w }`;
+					hq.style.gridRow = `${ GRID.size - y } / span ${ HQ.h }`;
+					cells.push( hq );
+
+				}
+
+				continue;
+
+			}
+
+			const place = colony.places.find( one => one.x === x && one.y === y );
+			const kind = place ? kindOf( place.k ) : null;
+			const button = element( 'button', `cell${ isIce( x, y ) ? ' ice' : '' }${ place ? ' built' : '' }`, kind?.icon ?? '' );
+			button.type = 'button';
+			button.style.gridColumn = `${ x + 1 }`;
+			button.style.gridRow = `${ GRID.size - y }`;
+			button.dataset.x = x;
+			button.dataset.y = y;
+			const fits = picked && ! place ? ! buildBlock( { ...colony, stock: { steel: 1e9, water: 1e9, ore: 1e9 } }, picked, x, y ) : false;
+			if ( fits ) button.classList.add( 'fits' );
+			if ( chosen && chosen.x === x && chosen.y === y ) button.classList.add( 'chosen' );
+			button.setAttribute( 'aria-label', place ? kind.name : `${ isIce( x, y ) ? 'Ice' : 'Empty' } cell` );
+			button.addEventListener( 'click', () => tap( x, y ) );
+			cells.push( button );
+
+		}
+
+		grid.replaceChildren( ...cells );
+
+	}
+
+	function drawKinds( colony ) {
+
+		const list = dialog.querySelector( '.colony-kinds' );
+		list.replaceChildren( ...KINDS.map( kind => {
+
+			const button = element( 'button', `kind${ picked === kind.id ? ' picked' : '' }` );
+			button.type = 'button';
+			button.setAttribute( 'role', 'option' );
+			button.setAttribute( 'aria-selected', String( picked === kind.id ) );
+			const can = Object.entries( kind.cost ).every( ( [ id, n ] ) => colony.stock[ id ] >= n );
+			if ( ! can ) button.classList.add( 'dear' );
+			const cost = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ n }` ).join( ' ' );
+			button.append( element( 'span', 'icon', kind.icon ), element( 'span', 'words', '' ) );
+			button.lastChild.append( element( 'b', '', kind.name ), element( 'span', 'small cost', cost ), element( 'span', 'small muted', kind.does ) );
+			button.addEventListener( 'click', () => {
+
+				picked = picked === kind.id ? null : kind.id;
+				chosen = null;
+				note( picked ? `Now pick a cell for your ${ kind.name.toLowerCase() }${ kind.ice ? ' (only the pale ice ones)' : '' }.` : '' );
+				render();
+
+			} );
+			return button;
+
+		} ) );
+
+	}
+
+	function drawInfo( colony ) {
+
+		const info = dialog.querySelector( '.colony-info' );
+		const place = chosen && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
+		info.hidden = ! place;
+		if ( ! place ) return;
+		const kind = kindOf( place.k );
+		const back = Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ Math.floor( n / 2 ) }` ).join( ' ' );
+		info.replaceChildren( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'p', '', kind.does ) );
+		const take = element( 'button', 'danger', `Take it down (get back ${ back })` );
+		take.type = 'button';
+		take.addEventListener( 'click', async () => {
+
+			if ( busy ) return;
+			busy = true;
+			const result = await remove( player(), place.x, place.y );
+			busy = false;
+			chosen = null;
+			if ( result.ok ) {
+
+				count( 'remove' );
+				note( `${ kind.name } taken down.` );
+				onBuilt();
+
+			} else note( why( result.reason ) );
+			render();
+
+		} );
+		info.append( take );
+
+	}
+
+	async function tap( x, y ) {
+
+		const colony = colonyNow();
+		if ( ! colony || busy ) return;
+		const place = colony.places.find( one => one.x === x && one.y === y );
+		if ( ! picked ) {
+
+			chosen = place ? { x, y } : null;
+			note( place ? '' : 'Pick a building on the right, then a cell for it.' );
+			return render();
+
+		}
+
+		if ( place ) {
+
+			chosen = { x, y };
+			picked = null;
+			return render();
+
+		}
+
+		const kind = kindOf( picked );
+		const block = buildBlock( colony, picked, x, y );
+		if ( block ) {
+
+			note( why( block, kind ) );
+			return;
+
+		}
+
+		busy = true;
+		const result = await build( player(), picked, x, y );
+		busy = false;
+		if ( result.ok ) {
+
+			count( `build_${ picked }` );
+			note( `${ kind.icon } ${ kind.name } built.` );
+			toast?.( `${ kind.icon } ${ kind.name } built` );
+			// Keep the building picked while there's steel for another (solar arrays come in rows).
+			if ( ! Object.entries( kind.cost ).every( ( [ id, n ] ) => ( colonyNow()?.stock[ id ] ?? 0 ) >= n ) ) picked = null;
+			onBuilt();
+
+		} else note( why( result.reason, kind ) );
+		render();
+
+	}
+
+	return {
+		open,
+		close: () => dialog?.open && dialog.close(),
+		get isOpen() {
+
+			return !! dialog?.open;
+
+		},
+	};
+
+}
+
+// What to do next, by what's built and how it's doing.
+export function nextStep( colony, rates ) {
+
+	const has = id => colony.places.some( place => place.k === id );
+	if ( ! has( 'solar' ) ) return 'Build a 🔆 <b>solar array</b>: your lander only makes a little power.';
+	if ( ! has( 'drill' ) ) return 'Build an 🧊 <b>ice drill</b> on one of the pale ice cells for water.';
+	if ( ! has( 'smelter' ) ) return 'Build a 🏭 <b>smelter</b>: it turns ore and water into steel, and steel builds everything.';
+	if ( rates.power.share < 1 ) return `Not enough power (everything's at ${ Math.round( rates.power.share * 100 ) }%): build 🔆 solar arrays${ colony.stock.steel >= 100 ? ' or a ☢️ reactor' : '' }.`;
+	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b> (the orange beam), smash rocks fast, and bring the ore to the lander\'s green ring.';
+	if ( rates.why === 'water' ) return 'Your smelter is out of water: build another 🧊 ice drill on the ice.';
+	if ( rates.why === 'full' || ! has( 'depot' ) ) return 'Build a 📦 <b>storage depot</b> so your stores hold more.';
+	if ( ! has( 'digger' ) ) return 'Build a ⛏️ <b>regolith digger</b>: it mines ore while you\'re away.';
+	if ( colony.places.filter( place => place.k === 'smelter' ).length < 2 ) return 'A second 🏭 smelter doubles your steel (it needs the power and water for it).';
+	if ( ! has( 'reactor' ) ) return 'Save up for a ☢️ <b>fission reactor</b>: power no dust storm can cut.';
+	const level = levelOf( colony );
+	return level.next ? `Keep building: ${ level.next.from - level.spent } more spent on buildings makes it a ${ level.next.icon } ${ level.next.name }.` : 'Your colony is a town! More is coming to Mars soon.';
+
+}
+
+export function why( reason, kind = null ) {
+
+	return {
+		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ Object.entries( kind.cost ).map( ( [ id, n ] ) => `${ RESOURCES.find( res => res.id === id ).icon } ${ n }` ).join( ' ' ) }.` : 'Not enough to build that yet.',
+		ice: 'Ice drills go on the ice: the pale cells.',
+		taken: 'Something\'s built there already.',
+		hq: 'That\'s your lander.',
+		grid: 'Off the grid.',
+		nickname: 'Pick a nickname to build: your colony is kept with it.',
+		offline: 'Couldn\'t reach the game just now. Try again.',
+		slow: 'Too many at once: try again in a minute.',
+		busy: 'That changed just now: try again.',
+		none: 'Nothing there to take down.',
+	}[ reason ] ?? 'Couldn\'t do that just now.';
+
+}
+
+// The Mini games card in Account & settings: the colony's level, stores and next step, and buttons.
+export function renderColonySummary( root, { colony, plan, go } ) {
+
+	root.replaceChildren();
+	const level = levelOf( colony );
+	const head = element( 'div', 'base-level-row' );
+	head.append( element( 'span', 'base-badge', `${ level.icon } ${ level.name }` ), element( 'span', 'small muted', colony ? `${ colony.places.length } building${ colony.places.length === 1 ? '' : 's' }` : 'Not landed yet' ) );
+	root.append( head );
+	if ( colony ) {
+
+		const rates = ratesOf( colony, nowMs() );
+		root.append( element( 'p', 'small', RESOURCES.map( res => `${ res.icon } ${ Math.floor( colony.stock[ res.id ] ) }` ).join( '   ' ) + `   ⚡ ${ Math.round( rates.power.made ) }/${ rates.power.used }` ) );
+		const next = element( 'p', 'small base-next' );
+		next.innerHTML = `Next: ${ nextStep( colony, rates ) }`;
+		root.append( next );
+
+	} else root.append( element( 'p', 'small', `Land on a plain by Jezero crater on ${ COLONY.world === 'mars' ? 'Mars' : COLONY.world }, place your own buildings, smash rocks for ore and grow a colony that works while you're away.` ) );
+
+	const buttons = element( 'div', 'base-buttons' );
+	const there = element( 'button', 'primary', '🔴 Go to my colony' );
+	const open = element( 'button', '', '🏗️ Plan it' );
+	there.type = open.type = 'button';
+	there.addEventListener( 'click', go );
+	open.addEventListener( 'click', plan );
+	buttons.append( there, open );
+	root.append( buttons );
+
+}
+
+function element( tag, className = '', text = '' ) {
+
+	const node = document.createElement( tag );
+	if ( className ) node.className = className;
+	if ( text ) node.textContent = text;
+	return node;
+
+}
