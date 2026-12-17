@@ -117,6 +117,11 @@ const _box = new Box3();
 // locked ones stay as they are while the rest are moved, turned, deleted or cut, saying how many
 // stayed. Copies of a locked thing aren't locked. This isn't the Pro items' lock (setGate), which
 // is about picking new ones from the library.
+// How long before something new another can have gone that it took the place of (recordFresh).
+const REPLACED_WITHIN = 1000;
+// How far off along the pointer a click can land on level 0 when no ground is hit (groundPoint).
+const LEVEL_ZERO_REACH = 3000;
+
 export function createSidebar( { library, models, layout, scene, camera, canvas, controls, getGround, getPlayer, panel, isDriving, onError } ) {
 
 	const root = document.getElementById( 'library' );
@@ -127,6 +132,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	const raycaster = new Raycaster();
 	const highlight = new BoxHelper( undefined, SELECTED_COLOR );
 	highlight.visible = false;
+	// Seen through what stands in front (tree canopy on the map, the item's own faces), like the
+	// group outlines and the handles.
+	highlight.material.depthTest = false;
+	highlight.material.transparent = true;
+	highlight.renderOrder = 999;
+	highlight.userData.noCollide = true;
+	highlight.raycast = () => {};
 	scene.add( highlight );
 
 	let open = false;
@@ -179,6 +191,67 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		select( null );
 
 	} );
+	// Anything new by hand (placed from the library, drawn with a tool, a layout imported) is one
+	// step to undo, like a paste. Those placed from a card are recorded as they're put down
+	// (commitPlacing); the rest as they come (models' add), unless something else saw to them: a
+	// step pushed since (a paste, a split, a CAD import record their own), an undo or redo putting
+	// them back, a layout loading. Told once every load under way has finished, so the tool that
+	// made them has had its chance to push its own step first. Nor when something went just before
+	// or meanwhile (a row broken into its items, a row redrawn): those took another's place, and
+	// taking the new ones away wouldn't bring it back.
+	const fresh = { entries: [], pushes: 0, timer: null, since: 0 };
+	let lastRemoved = - Infinity;
+	models.addEventListener( 'remove', ( { entry } ) => {
+
+		if ( ! entry.placing && ! entry.inConfig && ! history.busy ) lastRemoved = performance.now();
+
+	} );
+	models.addEventListener( 'add', ( { entry } ) => {
+
+		if ( entry.placing || entry.inConfig || history.busy || layout.loading ) return;
+		if ( fresh.entries.length === 0 ) {
+
+			fresh.pushes = history.pushes;
+			fresh.since = performance.now() - REPLACED_WITHIN;
+
+		}
+
+		fresh.entries.push( entry );
+		clearTimeout( fresh.timer );
+		fresh.timer = setTimeout( recordFresh, 0 );
+
+	} );
+
+	function recordFresh() {
+
+		clearTimeout( fresh.timer );
+		fresh.timer = null;
+		if ( models.loading > 0 ) {
+
+			fresh.timer = setTimeout( recordFresh, 50 );
+			return;
+
+		}
+
+		const entries = fresh.entries.filter( entry => models.entries.includes( entry ) && ! entry.placing );
+		const seenTo = history.pushes !== fresh.pushes || lastRemoved >= fresh.since;
+		fresh.entries = [];
+		if ( entries.length === 0 || seenTo || history.busy ) return;
+		recordAdded( entries );
+
+	}
+
+	function recordAdded( entries ) {
+
+		const removal = removalStep( '', entries );
+		history.push( {
+			label: `add ${ entries.length === 1 ? entries[ 0 ].state.name : itemCount( entries.length ) }`,
+			undo: () => removal.redo(),
+			redo: () => removal.undo(),
+		} );
+
+	}
+
 	// What a handle (turn, resize, a row's points) was pressed on, as it was then: a step once let go.
 	let handleStart = null;
 	// Snaps for an item dragged across the ground (setMoveSnap): snap-view.js's, or none.
@@ -779,7 +852,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( ! entry ) return;
 		placing = null;
 		root.classList.remove( 'placing' );
-		for ( const placed of set ? members.map( m => m.entry ) : [ entry ] ) {
+		const put = set ? members.map( m => m.entry ) : [ entry ];
+		for ( const placed of put ) {
 
 			placed.placing = false;
 			setGhost( placed, false );
@@ -788,6 +862,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		}
 
 		updateCount();
+		// One step to undo: the item, or the whole set.
+		recordAdded( put );
 		if ( set ) {
 
 			// Shift+click puts down another set; otherwise its first piece is selected.
@@ -862,7 +938,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		if ( was.length > 1 ) groupChanged();
 		// A row of items (rows.js) shows as its line with dots on it instead: a box round all of a
 		// long or bent row would be mostly empty ground.
-		highlight.visible = !! entry && getKind( entry.kind )?.resize?.shape !== 'points';
+		highlight.visible = boxShown( entry );
 		if ( ! entry ) return;
 		highlight.setFromObject( entry.pivot );
 		panel.focus( entry, ! touch );
@@ -2783,6 +2859,21 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	// --- helpers -------------------------------------------------------------------------
 
+	// Whether one selected item shows its box. A row, line or drawn outline (resize shape 'points')
+	// shows as its line with dots on it instead: a box round all of a long or bent one would be mostly
+	// empty ground. But the Select and Move tools hide those dots (handles.js TOOL_HANDLES), and
+	// then the box is all that shows it's selected.
+	function boxShown( entry ) {
+
+		if ( ! entry ) return false;
+		const shape = getKind( entry.kind )?.resize?.shape;
+		const points = ( typeof shape === 'function' ? shape( entry.params ?? {} ) : shape ) === 'points';
+		if ( ! points ) return true;
+		const tool = handles.tool;
+		return !! tool && tool !== 'all' && tool !== 'push';
+
+	}
+
 	// The point on the ground (or on another model) under the cursor, skipping `exclude`.
 	function groundPoint( x, y, exclude ) {
 
@@ -2790,7 +2881,19 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const excluded = exclude ? [ exclude ].flat() : [];
 		const hit = castFromScreen( x, y, [ ...getGround(), models.group ] )
 			.find( h => ! excluded.some( pivot => isInside( h.object, pivot ) ) );
-		return hit ? hit.point.clone() : null;
+		return hit ? hit.point.clone() : levelZeroPoint();
+
+	}
+
+	// Where the last cast pointer ray meets level 0, for when it hits no ground: the 3D map hidden,
+	// or its tiles not loaded there yet. Not past the horizon or far out of the site.
+	function levelZeroPoint() {
+
+		const { origin, direction } = raycaster.ray;
+		if ( direction.y > - 1e-3 ) return null;
+		const along = - origin.y / direction.y;
+		if ( along < 0 || along > LEVEL_ZERO_REACH ) return null;
+		return origin.clone().addScaledVector( direction, along );
 
 	}
 
@@ -2859,6 +2962,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 				_box.setFromObject( selected.pivot );
 				highlight.setFromObject( selected.pivot );
 				highlight.material.color.setHex( selected.locked ? LOCKED_COLOR : SELECTED_COLOR );
+				// The tool can change while it's selected (Select hides the dots that stand in for the box).
+				highlight.visible = boxShown( selected );
 
 			}
 
