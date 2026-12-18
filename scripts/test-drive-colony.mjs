@@ -1050,3 +1050,30 @@ describe( 'zoning', () => {
 	} );
 
 } );
+
+test( 'suggested zone patches face overhead and stay inside their grid cells', async () => {
+
+	const { makeZoneLayer } = await import( '../src/drive-app/mars-colony.js' );
+	const cells = R.suggestedZones( R.newColony( T0 ) );
+	const zones = Object.fromEntries( cells.map( ( [ x, y, zone ] ) => [ `${ x },${ y }`, zone ] ) );
+	const layer = makeZoneLayer( zones, () => 2 );
+	assert.equal( layer.children.length, 3 );
+	for ( const mesh of layer.children ) {
+
+		const { position, normal } = mesh.geometry.attributes;
+		const centres = cells.filter( ( [ , , zone ] ) => R.ZONES[ zone ].color === '#' + mesh.material.color.getHexString() )
+			.map( ( [ x, y ] ) => R.cellMiddle( x, y ) );
+		assert.ok( position.count > 0 );
+		for ( let i = 0; i < position.count; i ++ ) {
+
+			assert.ok( normal.getY( i ) > 0 );
+			assert.ok( position.getY( i ) > 2.12 );
+			assert.ok( centres.some( ( { east, north } ) =>
+				Math.abs( position.getX( i ) - east ) < R.GRID.cell / 2 &&
+				Math.abs( position.getZ( i ) + north ) < R.GRID.cell / 2 ) );
+
+		}
+
+	}
+
+} );

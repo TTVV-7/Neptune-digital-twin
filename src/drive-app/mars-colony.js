@@ -451,25 +451,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		if ( zoneLayer ) dispose( zoneLayer );
 		gridZones = zones;
-		zoneLayer = new Group();
+		zoneLayer = makeZoneLayer( zones, groundAt );
 		grid.add( zoneLayer );
-		const patches = {};
-		for ( const [ key, zone ] of Object.entries( zones ?? {} ) ) {
-
-			const [ x, y ] = key.split( ',' ).map( Number );
-			const { east, north } = cellMiddle( x, y );
-			const patch = drape( ( de, dn ) => groundAt( east + de, north + dn ) + 0.19, GRID.cell - 0.8, 4 );
-			( patches[ zone ] ??= [] ).push( patch.geometry.translate( east, 0, - north ) );
-
-		}
-		for ( const [ zone, parts ] of Object.entries( patches ) ) {
-
-			const material = new MeshBasicMaterial( { color: ZONES[ zone ].color, transparent: true, opacity: 0.29, depthWrite: false } );
-			const mesh = new Mesh( mergeGeometries( parts ), material );
-			mesh.renderOrder = 1;
-			zoneLayer.add( mesh );
-
-		}
 
 	}
 
@@ -1037,6 +1020,31 @@ function dispose( object ) {
 
 }
 
+export function makeZoneLayer( zones, groundAt ) {
+
+	const zoneLayer = new Group();
+	const patches = {};
+	for ( const [ key, zone ] of Object.entries( zones ?? {} ) ) {
+
+		const [ x, y ] = key.split( ',' ).map( Number );
+		const { east, north } = cellMiddle( x, y );
+		const patch = drape( ( de, dn ) => groundAt( east + de, north + dn ) + 0.19, GRID.cell - 0.8, 4 );
+		( patches[ zone ] ??= [] ).push( patch.geometry.translate( east, 0, - north ) );
+
+	}
+	for ( const [ zone, parts ] of Object.entries( patches ) ) {
+
+		const material = new MeshBasicMaterial( { color: ZONES[ zone ].color, transparent: true, opacity: 0.4, depthWrite: false } );
+		const mesh = new Mesh( mergeGeometries( parts ), material );
+		mesh.renderOrder = 1;
+		zoneLayer.add( mesh );
+
+	}
+
+	return zoneLayer;
+
+}
+
 // A square of ground `size` m across, `steps` cells a side, its corners at heights( de, dn ); with
 // `round`, squeezed to a disc.
 function drape( heights, size, steps, round = false ) {
@@ -1053,7 +1061,8 @@ function drape( heights, size, steps, round = false ) {
 	for ( let i = 0; i < steps; i ++ ) for ( let j = 0; j < steps; j ++ ) {
 
 		const a = i * ( steps + 1 ) + j, b = a + steps + 1;
-		index.push( a, a + 1, b, a + 1, b + 1, b );
+		// East (+X) crossed with north (-Z) faces up (+Y).
+		index.push( a, b, a + 1, a + 1, b, b + 1 );
 
 	}
 
