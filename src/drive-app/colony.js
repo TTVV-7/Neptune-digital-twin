@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { REGROW, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { REGROW, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -162,6 +162,12 @@ function testTerra() {
 export const truckNow = () => truckOf( state?.colony ?? ( testing() ? testKept() : null ) );
 
 // Unloads the haul at the HQ: { ok, took, ore, reason }. What's taken comes off the truck.
+export function discover( player, biome ) {
+
+	return act( player, '/api/colony/discover', { biome }, colony => discoverHere( colony, biome, nowMs() ) );
+
+}
+
 export async function unload( player ) {
 
 	if ( ! haul.length ) return { ok: false, reason: 'empty' };

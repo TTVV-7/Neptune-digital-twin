@@ -53,11 +53,11 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 			shown = key;
 			truck.hidden = ! ore;
 			truck.className = `truck${ ore > most - 8 ? ' full' : '' }`;
-			truck.textContent = `🚚 ${ ore } / ${ most } ore${ ore > most - 8 ? ': full, unload at the lander' : '' }`;
+			truck.textContent = `🚚 ${ ore } / ${ most } cargo${ ore > most - 8 ? ': full, unload at the lander' : '' }`;
 			build.hidden = ! by;
 			bar.hidden = ! ore && ! by;
 			button.hidden = ! one?.near;
-			if ( one?.near ) button.innerHTML = `<span>🪨 Unload ${ one.ore } ore</span><kbd>Enter</kbd>`;
+			if ( one?.near ) button.innerHTML = `<span>🪨 Unload ${ one.ore } cargo</span><kbd>Enter</kbd>`;
 
 		},
 		// Keys while driving: Enter unloads, P opens the planner near the colony. True when taken.

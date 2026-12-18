@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -42,7 +42,7 @@ const NEAR = 2500;
 const FAR = 3200;
 const BEAM_NEAR = 8000;
 // Build all ore within ROCKS_NEAR m of HQ.
-const ROCKS_NEAR = 1400;
+const ROCKS_NEAR = 2700;
 // Unloading: in the HQ's ring, slower than SLOW m/s; again once REARM m further off. The button
 // shows within OFFER m more.
 const SLOW = 14;
@@ -63,7 +63,7 @@ const GRAVITY = 3.71;
 // the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
 // which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
 // colony.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
 
 	let world = null;
 	const built = new Map();
@@ -210,6 +210,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		since += dt;
 		const look = since >= 0.5;
 		if ( look ) since = 0;
+		if ( look && car && now && ( car.above ?? 0 ) < 5 ) {
+
+			for ( const site of BIOMES ) {
+
+				if ( ! now.found?.includes( site.id ) && Math.hypot( here.east - site.east, here.north - site.north ) <= 160 ) onDiscover( site );
+
+			}
+
+		}
 
 		// The colony: its grid, lander and buildings near the car.
 		if ( fromHQ < NEAR ) {
@@ -295,7 +304,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		}
 
-		offered = ore && armed ? { id: 'unload', d: fromHQ, near: fromHQ < HQ.reach + OFFER, icon: '🪨', name: 'Unload ore', ore } : null;
+		offered = ore && armed ? { id: 'unload', d: fromHQ, near: fromHQ < HQ.reach + OFFER, icon: '🪨', name: 'Unload cargo', ore } : null;
 		keepPile();
 
 	}
@@ -487,7 +496,38 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		body.group.add( group );
 		colliders.add( walls );
 		if ( ! colliders.parent ) body.group.add( colliders );
-		rocks = { group, mesh, veins, walls, frames, shown: new Map() };
+		rocks = { group, mesh, veins, walls, frames, shown: new Map(), models: new Map() };
+		for ( const site of BIOMES ) {
+
+			const flag = new Group();
+			flag.add( box( 0.1, 3, 0.1, new MeshStandardMaterial( { color: 0x30333a } ), 0, 1.5, 0 ),
+				box( 1.4, 0.75, 0.08, new MeshBasicMaterial( { color: 0xffce54 } ), 0.7, 2.6, 0 ) );
+			const spot = placeAt( site.east, site.north );
+			placeOn( body, flag, spot.lat, spot.lon, 0, 0 );
+			group.add( flag );
+			loadArt( 'colony-rock-' + site.id ).then( art => {
+
+				if ( ! art || rocks?.group !== group ) return;
+				const parts = [];
+				const count = ROCKS.filter( rock => rock.biome === site.id ).length;
+				art.updateMatrixWorld();
+				art.traverse( node => {
+
+					if ( ! node.isMesh ) return;
+					// Keep meshopt's scale and offset out of the quantized vertex buffer.
+					const part = new InstancedMesh( node.geometry.clone(), node.material, count );
+					part.userData.local = node.matrixWorld.clone();
+					parts.push( part );
+
+				} );
+				if ( ! parts.length ) return;
+				group.add( ...parts );
+				rocks.models.set( site.id, parts );
+				keepRocks( true );
+
+			} );
+
+		}
 		keepRocks( true );
 
 	}
@@ -507,13 +547,21 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			frame.updateMatrix();
 			s.setScalar( up ? rock.size : 0 );
 			m.compose( frame.position, frame.quaternion, s );
+			const parts = rocks.models.get( rock.biome );
+			if ( parts ) {
+
+				for ( const part of parts ) part.setMatrixAt( rock.index, m.clone().multiply( part.userData.local ) );
+				s.setScalar( 0 );
+				m.compose( frame.position, frame.quaternion, s );
+
+			}
 			m.multiply( new Matrix4().makeTranslation( 0, 0.35, 0 ) );
 			rocks.mesh.setMatrixAt( i, m );
 			for ( let k = 0; k < 3; k ++ ) {
 
 				const a = ( i * 3 + k ) * 2.4;
 				v.set( Math.cos( a ) * 0.42, 0.3 + 0.12 * k, Math.sin( a ) * 0.42 ).multiplyScalar( rock.size );
-				m.compose( v.applyQuaternion( frame.quaternion ).add( frame.position ), q, s.setScalar( up ? rock.size * 0.9 : 0 ) );
+				m.compose( v.applyQuaternion( frame.quaternion ).add( frame.position ), q, s.setScalar( up && ! parts ? rock.size * 0.9 : 0 ) );
 				rocks.veins.setMatrixAt( i * 3 + k, m );
 
 			}
@@ -526,6 +574,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		if ( changed ) {
 
+			for ( const parts of rocks.models.values() ) for ( const part of parts ) {
+
+				part.instanceMatrix.needsUpdate = true;
+				part.computeBoundingSphere();
+
+			}
 			rocks.mesh.instanceMatrix.needsUpdate = true;
 			rocks.veins.instanceMatrix.needsUpdate = true;
 			rocks.mesh.computeBoundingSphere();

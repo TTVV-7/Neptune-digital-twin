@@ -1,4 +1,4 @@
-import { CARGO, EXPORT_COINS, EXPORT_DAY, EXPORT_FUEL, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
+import { BIOMES, CARGO, EXPORT_COINS, EXPORT_DAY, EXPORT_FUEL, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
 import { nowMs, terraNow } from './colony.js';
 
 // Your Mars colony's later chapters (docs/world-drive.md, "Your Mars colony"), one board for the
@@ -49,6 +49,16 @@ export function growBoard( { run } ) {
 		const level = levelOf( colony ).n;
 		const parts = [];
 		live = [];
+		parts.push( ...head( '🧭 Field guide', 'Drive from HQ to discover each site and earn $50.' ) );
+		for ( const site of BIOMES ) {
+
+			const known = colony.found?.includes( site.id );
+			const km = ( Math.hypot( site.east, site.north ) / 1000 ).toFixed( 1 );
+			const goods = site.id === 'mesa' ? 'ore + occasional research' : site.resource;
+			parts.push( element( 'p', 'small', `${ site.direction } · ${ km } km · ${ known ? site.name + ' · ' + goods : '???' }${ site.level ? ' · mining level ' + site.level : '' }` ) );
+
+		}
+
 		// Chapter 3: research.
 		if ( level < 6 ) parts.push( ...head( '🔬 Research and land', `Opens when your colony is a ${ levelName( 6 ) } (${ LEVELS[ 5 ].from.toLocaleString( 'en-US' ) } spent): build a research lab, research upgrades, and buy land to grow the grid.` ) );
 		else {
@@ -167,7 +177,7 @@ export function growBoard( { run } ) {
 
 			if ( ! colony ) return;
 			const level = levelOf( colony ).n;
-			const key = JSON.stringify( [ level, colony.techs, colony.land, Object.entries( colony.outposts ?? {} ).map( ( [ id, p ] ) => [ id, p.mk, Object.values( p.stock ).some( n => n >= 1 ) ] ), colony.cargo?.map( one => one.from ), colony.places.some( place => place.k === 'spaceport' ),
+			const key = JSON.stringify( [ level, colony.found, colony.techs, colony.land, Object.entries( colony.outposts ?? {} ).map( ( [ id, p ] ) => [ id, p.mk, Object.values( p.stock ).some( n => n >= 1 ) ] ), colony.cargo?.map( one => one.from ), colony.places.some( place => place.k === 'spaceport' ),
 				TECHS.map( tech => affords( colony, tech.cost ) ), nextLand( colony ) && affords( colony, nextLand( colony ).cost ), OUTPOSTS.map( site => outpostCost( colony, site.id ) && affords( colony, outpostCost( colony, site.id ) ) ),
 				Math.floor( colony.stock.metals / EXPORT_LEAST ), colony.stock.fuel >= EXPORT_FUEL, colony.stock.fuel >= 20 ? Math.floor( colony.stock.fuel / 20 ) : 0, colony.stock.terra >= 1 ] );
 			if ( key !== drawn ) {

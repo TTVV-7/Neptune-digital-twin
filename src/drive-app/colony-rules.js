@@ -287,6 +287,24 @@ function mix( h ) {
 
 }
 
+export const BIOMES = [
+	{ id: 'basalt', name: 'Basalt Columns', east: - 1200, north: 0, direction: 'W', resource: 'ore', amount: 24, fact: 'Cooling lava contracts and cracks into polygonal columns.' },
+	{ id: 'frost', name: 'Frost Boulders', east: 0, north: 1500, direction: 'N', resource: 'water', amount: 16, fact: 'A layer of dust can protect buried ice from sublimation.' },
+	{ id: 'crystal', name: 'Crystal Geodes', east: 1600, north: 1400, direction: 'NE', resource: 'metals', amount: 2, level: 3, fact: 'Crystals grow inward from the walls of a geode.' },
+	{ id: 'mesa', name: 'Painted Mesas', east: - 900, north: - 1500, direction: 'SW', resource: 'ore', amount: 15, fact: 'A hard cap protects softer layers below it from erosion.' },
+];
+
+export function discover( colony, id, now ) {
+
+	const run = runColony( colony, now );
+	if ( ! BIOMES.some( site => site.id === id ) ) return { ok: false, reason: 'bad', colony: run };
+	if ( run.found?.includes( id ) ) return { ok: false, reason: 'done', colony: run };
+	run.found = [ ...run.found ?? [], id ];
+	run.stock.cash += 50;
+	return { ok: true, colony: run, reward: 50 };
+
+}
+
 // The quarry and plain rocks, the same for everyone: [ { id, east, north (m from the HQ), size (m across),
 // ore, yaw (degrees) } ], none closer than 9 m to another.
 export const ROCKS = ( () => {
@@ -311,9 +329,31 @@ export const ROCKS = ( () => {
 
 	}
 
+	for ( const site of BIOMES ) {
+
+		let index = 0;
+		while ( index < 28 ) {
+
+			const angle = ( h = mix( h ) ) / 0x100000000 * Math.PI * 2;
+			const r = 12 + 128 * Math.sqrt( ( h = mix( h ) ) / 0x100000000 );
+			const east = site.east + Math.round( Math.cos( angle ) * r );
+			const north = site.north + Math.round( Math.sin( angle ) * r );
+			if ( out.some( rock => Math.hypot( rock.east - east, rock.north - north ) < 9 ) ) continue;
+			const size = 4 + ( h = mix( h ) ) % 4;
+			const science = site.id === 'mesa' && h % 7 === 0;
+			out.push( { id: site.id + index, biome: site.id, index, east, north, size, yaw: h % 360,
+				level: site.level, weight: site.resource === 'metals' ? 20 : site.amount,
+				yield: { [ site.resource ]: site.amount, ...science ? { science: 1 } : {} } } );
+			index ++;
+
+		}
+
+	}
+
 	return out;
 
 } )();
+export const yieldOf = rock => rock.yield ?? { ore: rock.ore };
 const ROCK = new Map( ROCKS.map( rock => [ rock.id, rock ] ) );
 export const rockOf = id => ROCK.get( id ) ?? null;
 
@@ -353,7 +393,7 @@ export const onHQ = ( x, y ) => x >= HQ.x && x < HQ.x + HQ.w && y >= HQ.y && y <
 // A new colony at `now`.
 export function newColony( now ) {
 
-	return { at: now, stock: { ...START }, places: [], spent: 0, trip: now, rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
+	return { at: now, stock: { ...START }, places: [], spent: 0, trip: now, found: [], rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
 
 }
 
@@ -911,46 +951,52 @@ export function unload( colony, ids, now, smashedAt = [] ) {
 	const run = runColony( colony, now );
 	if ( ! Array.isArray( ids ) || ! ids.length ) return { ok: false, reason: 'empty', colony: run };
 	if ( new Set( ids ).size !== ids.length || ids.some( id => ! rockOf( id ) || rockDown( run, id, now ) ) ) return { ok: false, reason: 'bad', colony: run };
+	if ( ids.some( id => rockOf( id ).level > levelOf( run ).n ) ) return { ok: false, reason: 'level', colony: run };
 	if ( loadOf( ids ) > truckOf( run ) ) return { ok: false, reason: 'bad', colony: run };
 	// If the store filled mid-unload, the Worker already timed the rocks left on board.
 	const fresh = ids.filter( id => ! run.onBoard?.includes( id ) );
 	if ( now - run.trip < haulMs( fresh ) ) return { ok: false, reason: 'fast', colony: run };
 	const store = storeOf( run );
 	const took = [];
-	let ore = 0;
+	const credited = {};
 	for ( const id of ids ) {
 
-		const rock = rockOf( id );
-		if ( run.stock.ore + ore + rock.ore > store ) break;
-		ore += rock.ore;
+		const goods = Object.entries( yieldOf( rockOf( id ) ) );
+		if ( goods.some( ( [ res, amount ] ) => ! UNCAPPED.has( res ) && run.stock[ res ] + amount > store ) ) continue;
+		for ( const [ res, amount ] of goods ) {
+
+			run.stock[ res ] += amount;
+			credited[ res ] = ( credited[ res ] ?? 0 ) + amount;
+
+		}
 		took.push( id );
 
 	}
 
 	if ( ! took.length ) return { ok: false, reason: 'full', colony: run };
-	run.stock.ore += ore;
 	if ( fresh.length ) run.trip = now;
-	run.onBoard = ids.slice( took.length );
+	run.onBoard = ids.filter( id => ! took.includes( id ) );
 	const rocks = {};
 	for ( const [ id, at ] of Object.entries( run.rocks ) ) if ( now - at < REGROW ) rocks[ id ] = at;
 	// Bound client times to this trip. Older clients only supplied ids.
-	took.forEach( ( id, i ) => {
+	took.forEach( id => {
 
-		const at = smashedAt[ i ];
+		const at = smashedAt[ ids.indexOf( id ) ];
 		const start = colony.onBoard?.includes( id ) ? 0 : colony.trip;
 		rocks[ id ] = Number.isFinite( at ) ? Math.max( start, Math.min( now, at ) ) : now;
 
 	} );
 	run.rocks = rocks;
-	return { ok: true, colony: run, took, ore };
+	return { ok: true, colony: run, took, ore: credited.ore ?? 0, credited };
 
 }
 
 // The truck's load for a haul's rocks.
-export const loadOf = ids => ids.reduce( ( sum, id ) => sum + ( rockOf( id )?.ore ?? 0 ), 0 );
+const weightOf = rock => rock?.weight ?? rock?.ore ?? 0;
+export const loadOf = ids => ids.reduce( ( sum, id ) => sum + weightOf( rockOf( id ) ), 0 );
 
 // Whether a rock can go on the truck now (`truck`, truckOf, at most).
-export const fits = ( ids, id, truck = TRUCK ) => loadOf( ids ) + ( rockOf( id )?.ore ?? 0 ) <= truck;
+export const fits = ( ids, id, truck = TRUCK ) => loadOf( ids ) + weightOf( rockOf( id ) ) <= truck;
 
 // Researches `id` at `now`: { ok, colony, reason ('kind', 'done', 'level', 'needs', 'cost') }.
 export function research( colony, id, now ) {
@@ -1094,7 +1140,7 @@ export function tidy( colony, now ) {
 	const stock = Object.fromEntries( [ 'cash', ...RESOURCES.map( res => res.id ), ...POINTS.map( res => res.id ) ].map( id => [ id, round( colony.stock[ id ] ?? 0 ) ] ) );
 	const outposts = Object.fromEntries( Object.entries( colony.outposts ?? {} ).map( ( [ id, post ] ) => [ id, { mk: post.mk, stock: Object.fromEntries( Object.entries( post.stock ?? {} ).map( ( [ res, n ] ) => [ res, round( n ) ] ) ) } ] ) );
 	return {
-		at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
+		found: colony.found ?? [], at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
 		filled: [ ...colony.filled ?? [] ], orders: colony.orders ?? 0, techs: [ ...colony.techs ?? [] ], land: colony.land ?? 0, outposts,
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
 		...colony.onBoard?.length ? { onBoard: [ ...colony.onBoard ] } : {},
@@ -1109,6 +1155,7 @@ export function readColony( data ) {
 	if ( ! data || typeof data !== 'object' || ! data.stock || ! Array.isArray( data.places ) ) return null;
 	const n = v => Number.isFinite( Number( v ) ) ? Number( v ) : 0;
 	return {
+		found: BIOMES.filter( site => Array.isArray( data.found ) && data.found.includes( site.id ) ).map( site => site.id ),
 		at: n( data.at ), trip: n( data.trip ?? data.at ), spent: n( data.spent ),
 		// (A colony from before Mars dollars starts with START's.)
 		stock: { cash: data.stock.cash == null ? START.cash : n( data.stock.cash ), ...Object.fromEntries( [ ...RESOURCES, ...POINTS ].map( res => [ res.id, Math.max( 0, n( data.stock[ res.id ] ) ) ] ) ) },

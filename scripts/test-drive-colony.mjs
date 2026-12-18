@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -44,13 +44,13 @@ describe( 'the colony\'s layout', () => {
 
 	test( 'the quarry has its rocks, spread apart, each worth some ore, all far from the grid', () => {
 
-		assert.equal( R.ROCKS.length, R.QUARRY.rocks + 200 );
+		assert.equal( R.ROCKS.length, R.QUARRY.rocks + 200 + 28 * R.BIOMES.length );
 		for ( const rock of R.ROCKS ) {
 
-			assert.ok( rock.ore >= 7 && rock.ore <= 18, `${ rock.id } ${ rock.ore }` );
+			if ( ! rock.biome ) assert.ok( rock.ore >= 7 && rock.ore <= 18, `${ rock.id } ${ rock.ore }` );
 			if ( R.ROCKS.indexOf( rock ) < R.QUARRY.rocks ) assert.ok( Math.hypot( rock.east - R.QUARRY.east, rock.north - R.QUARRY.north ) <= R.QUARRY.radius + 1 );
 			const radius = Math.hypot( rock.east, rock.north );
-			assert.ok( radius >= 150 && radius <= 1000 );
+			assert.ok( radius >= 150 && radius <= ( rock.biome ? 2300 : 1000 ) );
 			assert.ok( Math.max( Math.abs( rock.east ), Math.abs( rock.north ) ) > R.GRID_MOST * R.GRID.cell / 2 + 10 );
 			for ( const other of R.ROCKS ) if ( other !== rock ) assert.ok( Math.hypot( rock.east - other.east, rock.north - other.north ) >= 9 );
 
@@ -335,6 +335,50 @@ describe( 'chapter 2: colonists, oxygen, food, orders', () => {
 		const back = R.readColony( JSON.parse( JSON.stringify( R.tidy( r.colony, calm ) ) ) );
 		assert.deepEqual( back.filled, [ orders[ 0 ].id ] );
 		assert.equal( back.orders, 1 );
+
+	} );
+
+} );
+
+describe( 'Mars field guide', () => {
+
+	test( 'discoveries pay once across saves, including a pre-biome colony', () => {
+
+		const old = R.newColony( calm );
+		delete old.found;
+		let colony = R.readColony( old );
+		assert.equal( R.discover( colony, 'fake', calm ).ok, false );
+		for ( const site of R.BIOMES ) {
+
+			const result = R.discover( colony, site.id, calm );
+			assert.equal( result.colony.stock.cash, colony.stock.cash + 50 );
+			colony = R.readColony( R.tidy( result.colony, calm ) );
+			assert.equal( R.discover( colony, site.id, calm ).reason, 'done' );
+
+		}
+
+	} );
+
+	test( 'mixed loads validate ids, level, distance, storage and regrowth', () => {
+
+		const c = R.newColony( calm );
+		const ids = R.BIOMES.map( site => site.id + '0' );
+		for ( const id of ids ) assert.equal( R.rockOf( id ).id, id );
+		assert.equal( R.unload( c, [ 'basalt28' ], calm + H ).reason, 'bad' );
+		assert.equal( R.unload( c, ids, calm + H ).reason, 'level' );
+		c.spent = R.LEVELS[ 2 ].from;
+		assert.equal( R.unload( c, [ 'crystal0' ], calm + 1000 ).reason, 'fast' );
+		assert.ok( R.unload( c, [ 'crystal0' ], calm + 80000 ).ok );
+		const result = R.unload( c, ids, calm + H );
+		assert.equal( result.colony.stock.ore, 39 );
+		assert.equal( result.colony.stock.water, 16 );
+		assert.equal( result.colony.stock.metals, 2 );
+		assert.ok( R.ROCKS.some( rock => rock.yield?.science ) );
+		for ( const id of ids ) assert.ok( R.rockDown( result.colony, id, calm + H ) );
+		c.stock.ore = R.HQ.store;
+		const partial = R.unload( c, ids, calm + H );
+		assert.deepEqual( partial.took, [ 'frost0', 'crystal0' ] );
+		assert.deepEqual( partial.colony.onBoard, [ 'basalt0', 'mesa0' ] );
 
 	} );
 
@@ -681,6 +725,22 @@ describe( 'the Worker: /api/colony', () => {
 		assert.equal( res.body.reason, 'short' );
 		res = await call( sellColony, base, { ...me, res: 'steel', n: 'lots' }, calm + 7000 );
 		assert.equal( res.status, 400 );
+
+	} );
+
+	test( 'the Worker saves each find once and checks mixed biome loads', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		const visit = { ...me, biome: 'frost' };
+		const first = await call( discoverColony, base, visit, calm );
+		assert.equal( first.body.colony.stock.cash, R.START.cash + 50 );
+		assert.equal( ( await call( discoverColony, base, visit, calm ) ).body.reason, 'done' );
+		assert.equal( ( await call( unloadColony, base, { ...me, rocks: [ 'frost99' ] }, calm + H ) ).status, 400 );
+		const haul = await call( unloadColony, base, { ...me, rocks: [ 'basalt0', 'frost0' ] }, calm + H );
+		assert.deepEqual( haul.body.credited, { ore: 24, water: 16 } );
+		assert.deepEqual( haul.body.colony.found, [ 'frost' ] );
 
 	} );
 

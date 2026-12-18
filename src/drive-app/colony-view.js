@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
 import { askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
 import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
@@ -25,7 +25,7 @@ const NEAR = 28;
 const FAR = 900;
 const LOW = 22;
 const STEEP = 88;
-const REACH = 1100;
+const REACH = 2400;
 // A press that moves less than this (px) is a click.
 const CLICK = 7;
 // Turns (°/s), pans (shares of the distance a second), zooms (a share a second) by key.
@@ -39,6 +39,8 @@ const ZOOM = 1.6;
 export function createColonyView( { camera, canvas, colony3d, player, onDrive = () => {}, openPlan = () => {}, count = () => {}, onBuilt = () => {} } ) {
 
 	let root = null;
+	const labels = new Map();
+	let found;
 	let open = false;
 	let picked = null;
 	let chosen = null;
@@ -111,6 +113,15 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 				<button type="button" class="primary cv-guide-close">Got it</button>
 			</div>
 			<p class="cv-help small">Drag to move · right-drag to turn · wheel to zoom · WASD, Q/E, R/F</p>`;
+		for ( const site of BIOMES ) {
+
+			const label = element( 'b', '', site.name );
+			label.hidden = true;
+			label.style.cssText = 'position:absolute;transform:translate(-50%,-100%);pointer-events:none;color:white;text-shadow:0 1px 4px black';
+			labels.set( site, label );
+			root.prepend( label );
+
+		}
 		document.body.append( root );
 		root.querySelector( '.cv-drive' ).addEventListener( 'click', () => onDrive() );
 		root.querySelector( '.cv-plan' ).addEventListener( 'click', () => openPlan() );
@@ -327,6 +338,18 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		camera.position.copy( _from );
 		camera.lookAt( _at );
 		camera.updateMatrixWorld();
+		for ( const [ site, label ] of labels ) {
+
+			label.hidden = true;
+			if ( ! found?.includes( site.id ) ) continue;
+			const point = _at.set( site.east, colony3d.groundAt( site.east, site.north ) + 5, - site.north );
+			anchor.localToWorld( point ).project( camera );
+			if ( Math.max( Math.abs( point.x ), Math.abs( point.y ), Math.abs( point.z ) ) > 1 ) continue;
+			label.hidden = false;
+			label.style.left = ( 1 + point.x ) * 50 + '%';
+			label.style.top = ( 1 - point.y ) * 50 + '%';
+
+		}
 
 	}
 
@@ -699,6 +722,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	function render() {
 
 		const colony = colonyNow();
+		found = colony?.found;
 		const level = levelOf( colony );
 		root.querySelector( '.cv-level' ).textContent = `${ level.icon } ${ level.name }${ level.next ? ` · ${ Math.ceil( level.next.from - level.spent ) } to ${ level.next.icon }` : '' }`;
 		root.querySelector( '.cv-level' ).title = level.next ? `Spend ${ Math.ceil( level.next.from - level.spent ) } more on buildings to become a ${ level.next.name }` : 'Top level';

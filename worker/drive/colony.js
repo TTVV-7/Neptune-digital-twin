@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { EXPORT_DAY, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { EXPORT_DAY, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -141,6 +141,13 @@ export async function removeColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );
 	return act( db, owner, now, colony => remove( colony, body.x, body.y, now ) );
+
+}
+
+export async function discoverColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	return act( db, owner, now, colony => discover( colony, body.biome, now ) );
 
 }
 

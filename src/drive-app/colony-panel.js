@@ -52,7 +52,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 					<div class="colony-market colony-grow small"></div>
 				</div>
 			</div>
-			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ truckNow() } ore), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
+			<p class="small muted colony-how">Ore comes from the ⛏️ quarry, 600 m south-east: drive into its rocks at ${ Math.round( SMASH * 3.6 ) } km/h or more to smash them (your truck holds ${ truckNow() } cargo units), then drive into the green ring round the lander to unload. Everything keeps working while you're away until its store is full.</p>
 			<div class="colony-buttons">
 				<button type="button" class="primary go-colony">🛬 Drive to my colony</button>
 				<button type="button" class="go-quarry">⛏️ Drive to the quarry</button>
@@ -169,7 +169,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		} ), ( () => {
 
 			const node = element( 'div', 'store truck' );
-			node.append( element( 'b', '', `🚚 ${ loadNow() }` ), element( 'span', 'small muted', ` / ${ truckNow() } ore` ), element( 'span', 'small', haulNow().length ? 'on the truck' : '' ) );
+			node.append( element( 'b', '', `🚚 ${ loadNow() }` ), element( 'span', 'small muted', ` / ${ truckNow() } cargo units` ), element( 'span', 'small', haulNow().length ? 'on the truck' : '' ) );
 			return node;
 
 		} )() );
@@ -498,7 +498,7 @@ export function nextStep( colony, rates ) {
 	if ( colony.stock.cash < 60 ) return `Low on Mars dollars: <b>sell</b> some steel to Earth (💵, $${ PRICES.steel } each), or ore and water, to build more.`;
 	if ( rates.power.share < 1 ) return `Not enough power (everything's at ${ Math.round( rates.power.share * 100 ) }%): build 🔆 solar arrays${ colony.stock.steel >= 100 ? ' or a ☢️ reactor' : '' }.`;
 	if ( rates.ore < 0 && colony.stock.ore > 1 && colony.stock.ore / - rates.ore < 1.5 ) return `Ore runs out in ${ Math.max( 1, Math.round( colony.stock.ore / - rates.ore * 60 ) ) } min: drive to the ⛏️ <b>quarry</b>, smash rocks fast and bring them to the lander's green ring (or build a ⛏️ digger).`;
-	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b> (the orange beam), smash rocks fast, and bring the ore to the lander\'s green ring.';
+	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b>, smash rocks fast, and bring the ore to the lander\'s green ring.';
 	if ( rates.why === 'water' ) return 'Your smelter is out of water: build another 🧊 ice drill on the ice.';
 	if ( rates.why === 'full' || ! has( 'depot' ) ) return 'Build a 📦 <b>storage depot</b> so your stores hold more.';
 	if ( ! has( 'digger' ) ) return 'Build a ⛏️ <b>regolith digger</b>: it mines ore while you\'re away.';
@@ -568,8 +568,8 @@ export const rateText = n => Math.abs( n ) >= 60
 // and how to get more. `res`: a resource's id or 'cash'.
 export function sourcesInfo( colony, res ) {
 
-	if ( res === 'cargo' ) return [ element( 'b', '', `🚚 ${ loadNow() } / ${ truckNow() } ore on board` ),
-		element( 'p', '', 'Smash rocks to fill the truck. Slow down inside the green HQ ring to unload into the ore store.' ) ];
+	if ( res === 'cargo' ) return [ element( 'b', '', `🚚 ${ loadNow() } / ${ truckNow() } cargo units on board` ),
+		element( 'p', '', 'Smash rocks to fill the truck. Slow down inside the green HQ ring to unload. Find more mining sites in Grow.' ) ];
 	if ( res === 'people' ) {
 
 		const minutes = Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 );

@@ -98,8 +98,8 @@ import { COLONY_CREDITS, COLONY_TRUCK, createMarsColony } from './mars-colony.js
 import { createColonyHud } from './colony-hud.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
-import { COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { discover, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
@@ -1252,7 +1252,25 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
 	// colony"): your own grid of buildings by Jezero, the quarry's rocks to smash for ore, the truck's
 	// load, unloading at the lander, and the planner.
+	let nextDiscovery = 0;
+	const cargoText = goods => Object.entries( goods ).map( ( [ res, amount ] ) => amount + ' ' + res ).join( ', ' );
 	marsColony = createMarsColony( {
+		onDiscover: async site => {
+
+			if ( performance.now() < nextDiscovery ) return;
+			nextDiscovery = Infinity;
+			try {
+
+				const result = await discover( board.player, site.id );
+				if ( result.ok ) screens.toast( `You found the ${ site.name }! ${ site.fact } +$${ result.reward }`, 7500 );
+
+			} finally {
+
+				nextDiscovery = performance.now() + 5000;
+
+			}
+
+		},
 		bodyOf: id => bodies[ id ] ?? null,
 		colony: () => colonyNow(),
 		gone: id => rockGone( id ),
@@ -1260,19 +1278,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		carObject: () => state.entry && inScene() ? state.entry.pivot : null,
 		onSmash: rock => {
 
-			if ( ! smashed( rock.id ) ) return false;
+			if ( rock.level > levelOf( colonyNow() ).n || ! smashed( rock.id ) ) return false;
 			stats.add( 'colony', 'smash' );
 			// Breaking through a rock costs some speed.
 			driver.speed *= 0.82;
-			coinPop( `+${ rock.ore } 🪨` );
-			if ( haulNow().length === 1 ) screens.toast( `🪨 Ore on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
+			coinPop( `+${ cargoText( yieldOf( rock ) ) }` );
+			if ( haulNow().length === 1 ) screens.toast( `🚚 Cargo on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
 			return true;
 
 		},
-		onRefused: () => {
+		onRefused: rock => {
+
+			if ( rock.level > levelOf( colonyNow() ).n ) {
+
+				screens.toast( 'Reach level 3 to mine rare metals.', 4000 );
+				return;
+
+			}
 
 			stats.add( 'colony', 'full' );
-			screens.toast( `🚚 Your truck's full (${ loadNow() } ore). Take it to your lander (the green beam) to unload.`, 5000 );
+			screens.toast( `🚚 Your truck's full (${ loadNow() } cargo). Take it to your lander (the green beam) to unload.`, 5000 );
 
 		},
 		onUnload: () => unloadHaul(),
@@ -1350,12 +1375,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		if ( result.ok ) {
 
 			stats.add( 'colony', 'unload' );
-			coinPop( `+${ result.ore } 🪨` );
+			const goods = cargoText( result.credited ?? { ore: result.ore } );
+			coinPop( `+${ goods }` );
 			const left = loadNow();
-			screens.toast( left ? `🪨 ${ result.ore } ore unloaded. Your ore store is full: ${ left } ore is still on the truck. Build a 📦 depot.` : `🪨 ${ result.ore } ore unloaded at your lander. Your smelter turns it into steel.`, 6000 );
+			screens.toast( `Unloaded ${ goods }.${ left ? ' Storage full. Cargo left on truck: ' + left : '' }`, 6000 );
 
 		} else if ( result.reason === 'fast' ) screens.toast( 'That haul came back too fast to be real. Drive it home again in a moment.', 5000 );
-		else if ( result.reason === 'full' ) screens.toast( '📦 Your ore store is full. Build a storage depot (🏗️ Build, P) or let the smelter use some.', 6000 );
+		else if ( result.reason === 'full' ) screens.toast( '📦 Storage full for this cargo. Build a storage depot (🏗️ Build, P) or let the smelter use some.', 6000 );
 		else if ( result.reason === 'bad' ) screens.toast( 'Those rocks had grown back already. Smash some more.', 5000 );
 		else if ( result.reason !== 'empty' ) screens.toast( colonyWhy( result.reason ), 5000 );
 
