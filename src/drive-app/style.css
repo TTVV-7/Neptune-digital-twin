@@ -1203,7 +1203,7 @@ body.touch #pause kbd {
 }
 
 /* The painting of where you're going (wait-art.js), over the drawn scene once it's loaded, drifting
-   slowly across while you wait. */
+   slowly across while you wait; a slideshow of the world's pictures, each fading in over the last. */
 #splash .scene .art,
 #loading .scene .art {
 	position: absolute;
@@ -1213,7 +1213,7 @@ body.touch #pause kbd {
 	object-fit: cover;
 	opacity: 0;
 	transform: scale( 1.12 ) translateX( 3% );
-	transition: opacity 0.5s;
+	transition: opacity 1s;
 	animation: art-drift 30s ease-in-out infinite alternate;
 }
 

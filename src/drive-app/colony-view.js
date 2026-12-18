@@ -4,6 +4,7 @@ import { HQ, KINDS, QUARRY, REFUND, affords, placeCost, upgradeCost, homesOf, ne
 import { build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
 import { growStep, placeInfo, lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
+import { fillIcon } from './art-icons.js';
 
 // Your Mars colony from above (docs/world-drive.md, "Your Mars colony"), the way a city builder is
 // played: the drive paused, the camera up over the real colony, moved by dragging (or WASD), turned
@@ -631,7 +632,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			if ( locked ) button.classList.add( 'locked' );
 			const cost = locked ? `🔒 ${ locked }` : costText( kind.cost );
 			button.title = `${ kind.name } (${ i + 1 }): ${ kind.does }`;
-			button.append( element( 'span', 'icon', kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );
+			button.append( fillIcon( element( 'span', 'icon', '' ), kind.id, kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );
 			button.addEventListener( 'click', () => pick( kind.id ) );
 			return button;
 

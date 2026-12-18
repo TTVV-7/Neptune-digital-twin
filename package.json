@@ -175,6 +175,7 @@
     "test:drive-realistic": "node --test scripts/test-drive-realistic.mjs",
     "test:drive-hills": "node --test scripts/test-drive-hills.mjs",
     "test:drive-wait-art": "node --test scripts/test-drive-wait-art.mjs",
+    "test:drive-find-cube": "node --test scripts/test-drive-find-cube.mjs",
     "test:drive-weather": "node --test scripts/test-drive-weather.mjs",
     "test:tides": "node --test scripts/test-tides.mjs",
     "test:tides-ui": "node --test scripts/test-tides-ui.mjs",

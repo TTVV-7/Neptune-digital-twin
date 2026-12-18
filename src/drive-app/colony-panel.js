@@ -2,6 +2,7 @@ import './colony.css';
 import { COLONY, HQ, KINDS, LEVELS, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
+import { fillIcon } from './art-icons.js';
 
 // Your Mars colony's planner (docs/world-drive.md, "Your Mars colony"): the grid seen from above,
 // north up, with the lander in the middle and the ice pale; the stores, the power (and a storm's
@@ -276,7 +277,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			const locked = lockedAt( colony, kind );
 			if ( locked ) button.classList.add( 'locked' );
 			const cost = locked ? `🔒 at ${ locked }` : costText( kind.cost );
-			button.append( element( 'span', 'icon', kind.icon ), element( 'span', 'words', '' ) );
+			button.append( fillIcon( element( 'span', 'icon', '' ), kind.id, kind.icon ), element( 'span', 'words', '' ) );
 			button.lastChild.append( element( 'b', '', kind.name ), element( 'span', 'small cost', cost ), element( 'span', 'small muted', kind.does ) );
 			button.addEventListener( 'click', () => {
 

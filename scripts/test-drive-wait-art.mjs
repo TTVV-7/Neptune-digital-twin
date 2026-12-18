@@ -2,12 +2,31 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { artFor, artUrl, WAIT_ART } from '../src/drive-app/wait-art.js';
+import { artFor, artUrl, slideshow, WAIT_ART } from '../src/drive-app/wait-art.js';
 
 test( 'each world has its picture, and every picture is in drive/public', () => {
 
-	for ( const world of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.equal( artFor( world, world ), world );
+	for ( const world of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.ok( WAIT_ART[ world ].includes( artFor( world, world ) ), world );
 	for ( const id of Object.values( WAIT_ART ).flat() ) assert.ok( existsSync( `drive/public${ artUrl( id ) }` ), id );
+
+} );
+
+test( 'the slideshow starts on the chosen picture and shows each of the world\'s once', () => {
+
+	for ( const [ world, list ] of Object.entries( WAIT_ART ) ) for ( const first of list ) {
+
+		const slides = slideshow( world, first );
+		assert.equal( slides[ 0 ], first );
+		assert.deepEqual( [ ...slides ].sort(), [ ...list ].sort() );
+
+	}
+	assert.deepEqual( slideshow( 'somewhere-new', 'city' ).sort(), [ ...WAIT_ART.earth ].sort() );
+
+} );
+
+test( 'on every world with more than one picture, never the same one twice running', () => {
+
+	for ( const [ world, list ] of Object.entries( WAIT_ART ) ) if ( list.length > 1 ) for ( const last of list ) assert.notEqual( artFor( world, last ), last, world );
 
 } );
 
