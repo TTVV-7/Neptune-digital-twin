@@ -1,9 +1,9 @@
-import { AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -132,7 +132,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		model.add( edge );
 		if ( kind ) {
 
-			const makers = { glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
+			const makers = { exchange: makeLab, glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
 			const ghost = ( makers[ kind ] ?? makeDepot )( { art: false } ).model;
 			ghost.traverse( child => {
 
@@ -230,7 +230,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			if ( look && now ) {
 
 				const parts = partsOf( now );
-				const layout = Array.from( parts.keys() ).join( '|' );
+				const layout = Array.from( parts.keys() ).join( '|' ) + now.techs?.includes( 'stacked' ) + now.places.map( p => p.mk ?? 1 ).join( ',' );
 				if ( traffic?.layout !== layout ) {
 
 					if ( traffic ) dispose( traffic.group );
@@ -271,6 +271,21 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			if ( ! rocks ) makeRocks( body );
 			if ( look ) keepRocks();
+			if ( now ) for ( const site of BIOMES ) {
+
+				const pit = now.digs?.[ site.id ];
+				if ( ! pit ) continue;
+				const id = 'dig-' + site.id;
+				const flag = rocks.group.getObjectByName( id );
+				if ( ! flag.userData.rig ) {
+
+					flag.userData.rig = makePit();
+					flag.add( flag.userData.rig );
+
+				}
+				if ( car && ( car.above ?? 0 ) < 5 && pit.stock + 1e-8 >= site.amount && Math.hypot( here.east - site.east, here.north - site.north ) < 11 && ! gone( id ) ) onSmash( rockOf( id ) );
+
+			}
 			if ( car ) smashing( here, speed, car );
 
 		} else if ( fromHQ > ROCKS_NEAR * 1.2 ) dropRocks();
@@ -322,7 +337,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
+		const makers = { exchange: makeLab, glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -503,6 +518,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		for ( const site of BIOMES ) {
 
 			const flag = new Group();
+			flag.name = 'dig-' + site.id;
 			flag.add( box( 0.1, 3, 0.1, new MeshStandardMaterial( { color: 0x30333a } ), 0, 1.5, 0 ),
 				box( 1.4, 0.75, 0.08, new MeshBasicMaterial( { color: 0xffce54 } ), 0.7, 2.6, 0 ) );
 			const spot = placeAt( site.east, site.north );
@@ -865,6 +881,23 @@ function powerShare( colony ) {
 }
 
 // Grid coordinates here use local +Z south. Each edge is paved once, widest route first.
+function makePit() {
+
+	const pit = new Group();
+	const profile = [ [ 0, 0.12 ], [ 3, 0.12 ], [ 3.2, 0.7 ], [ 4.5, 0.7 ], [ 4.7, 1.3 ], [ 6, 1.3 ], [ 6.2, 1.9 ], [ 7, 1.9 ], [ 9, - 0.4 ] ];
+	const soil = new MeshStandardMaterial( { color: 0x994a30, flatShading: true, side: DoubleSide } );
+	pit.add( new Mesh( new LatheGeometry( profile.map( ( [ r, y ] ) => new Vector2( r, y ) ), 14 ), soil ) );
+	const heap = new Mesh( new CylinderGeometry( 0.6, 3, 3.8, 7 ), soil );
+	heap.position.set( - 7, 1.7, 2 );
+	const paint = new MeshStandardMaterial( { color: 0xffa329 } );
+	const iron = new MeshStandardMaterial( { color: 0x343440 } );
+	pit.add( heap, box( 3, 1, 2, iron, 4, 1, 0 ), box( 4, 0.5, 1, paint, 3, 6, 0 ),
+		box( 0.4, 6, 0.4, iron, 1.4, 3, 0 ), box( 1, 2, 1, paint, 1.4, 4, 0 ) );
+	for ( const z of [ - 0.5, 0.5 ] ) pit.add( box( 0.4, 5, 0.4, paint, 4, 3.6, z ) );
+	return pit;
+
+}
+
 export function makeTraffic( colony, ground, load = loadArt ) {
 
 	const group = new Group();
@@ -903,6 +936,23 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 	const highway = route( limit, Math.round( - limit * QUARRY.north / QUARRY.east ), true );
 	const corner = n => n - GRID.size / 2 + ( n >= GRID.size / 2 ? 1 : 0 );
 	const paths = colony.places.map( p => route( corner( p.x ), - corner( p.y ) ) );
+	// Join home and workplace paths at their last shared junction.
+	const homes = [], jobs = [];
+	colony.places.forEach( ( p, i ) => {
+
+		const kind = kindOf( p.k );
+		for ( let j = 0; j < bedsOf( colony, p ); j ++ ) homes.push( paths[ i ] );
+		for ( let j = 0; j < ( kind.crew ?? 0 ) * timesOf( p ); j ++ ) jobs.push( paths[ i ] );
+
+	} );
+	const commutes = jobs.slice( 0, Math.min( 30, homes.length ) ).map( ( job, i ) => {
+
+		const home = homes[ i ];
+		let fork = 1;
+		while ( fork < Math.min( home.length, job.length ) && home[ fork ].equals( job[ fork ] ) ) fork ++;
+		return home.slice( fork - 1 ).reverse().concat( job.slice( fork ) );
+
+	} );
 	const paving = new BufferGeometry();
 	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
 	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x53423c, side: DoubleSide } ) );
@@ -1078,10 +1128,18 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		seen = false;
 		time += dt;
 		walkVisitors( dt, now );
-		people.count = paths.length ? Math.min( 30, Math.floor( now.people ?? 0 ) * 2 ) : 0;
+		people.count = 0;
+		const workers = Math.min( commutes.length, Math.floor( now.people ?? 0 ) );
+		for ( let i = 0; i < workers; i ++ ) {
+
+			const path = commutes[ Math.floor( i * commutes.length / workers ) ];
+			const clock = ( now.at / 1000 + 240 - i * 1.7 ) % 240;
+			const progress = clock % 120 / Math.min( 68, ( path.length - 1 ) * cell / 1.65 );
+			if ( progress < 1 ) move( people, people.count ++, path, 0, ( progress + Math.floor( clock / 120 ) ) / 2 );
+
+		}
 		legs.count = people.count * 2;
 		cars.count = Math.min( 6, Math.floor( paths.length / 3 ) );
-		for ( let i = 0; i < people.count; i ++ ) move( people, i, paths[ i % paths.length ], 1.4 + i % 4 * 0.1, i * 0.618 );
 		for ( let i = 0; i < cars.count; i ++ ) move( cars, i, highway, 6, ( i + 0.25 ) / cars.count );
 		for ( const mesh of [ people, legs, cars ] ) if ( mesh.count ) mesh.instanceMatrix.needsUpdate = true;
 

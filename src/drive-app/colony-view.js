@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
 import { meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
 import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
@@ -98,7 +98,11 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			render();
 			if ( ! result.ok ) return note( result.reason === 'gone' ? 'This request has expired.' : why( result.reason ) );
 			const bonus = result.milestone ? ` · Greenhouses now grow +${ result.milestone }% forever!` : '';
-			const toast = `+$${ result.cash } · Martian friendship ${ colonyNow().friendship }${ bonus }`;
+			const after = colonyNow();
+			const revealed = BIOMES.find( site => after.found.includes( site.id ) && ! colony.found.includes( site.id ) );
+			const learned = TECHS.find( tech => after.techs.includes( tech.id ) && ! colony.techs.includes( tech.id ) );
+			const reward = revealed?.name ?? learned?.name ?? ( after.friendship === 30 ? 'Trading post unlocked' : result.given ? '+500 terraforming' : '' );
+			const toast = `+$${ result.cash } · Martian friendship ${ after.friendship }${ bonus }${ reward ? ' · ' + reward : '' }`;
 			note( toast );
 			setTimeout( () => {
 
@@ -225,9 +229,22 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<p class="cv-help small">Drag to move · right-drag to turn · wheel to zoom · WASD, Q/E, R/F</p>`;
 		for ( const site of BIOMES ) {
 
-			const label = element( 'b', '', site.name );
+			const label = element( 'button', '', '⛏️ ' + site.name );
+			label.onclick = () => {
+
+				const colony = colonyNow();
+				if ( ! colony || busy ) return;
+				if ( site.level > levelOf( colony ).n ) return card( site.name, `Mining opens at level ${ site.level }.` );
+				const pit = colony.digs?.[ site.id ];
+				const mk = pit?.mk ?? 0;
+				const price = digCost( mk );
+				const stock = pit ? `Mk ${ mk } · ${ Math.floor( pit.stock ) }/${ site.amount * 3 } stored. ` : '';
+				const offer = price ? `${ mk ? 'Upgrade' : 'Stake' } Mk ${ mk + 1 } · ${ costText( price ) }` : '';
+				card( site.name, stock + `Mk ${ Math.min( 3, mk + 1 ) } mines ${ site.amount * Math.min( 3, mk + 1 ) } ${ site.resource }/h. Drive over the rig for a crate of ${ site.amount }.`, offer, () => grow( 'outpost', 'dig-' + site.id ) );
+
+			};
 			label.hidden = true;
-			label.style.cssText = 'position:absolute;transform:translate(-50%,-100%);pointer-events:none;color:white;text-shadow:0 1px 4px black';
+			label.style.cssText = 'position:absolute;transform:translate(-50%,-100%);pointer-events:auto;background:#382225;color:white;text-shadow:0 1px 4px black';
 			labels.set( site, label );
 			root.prepend( label );
 
@@ -882,7 +899,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const homes = homesOf( colony );
 		const people = homes ? [ element( 'button', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
 		if ( homes ) people[ 0 ].dataset.res = 'people';
-		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $24 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
+		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $24/h employed or $12/h between jobs, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
+		if ( homes || colony.places.some( p => kindOf( p.k ).crew ) ) people.push( element( 'span', 'cv-store', jobText( colony ) ) );
 		const chips = [ cash, ...people, ...shown( colony ).filter( res => ! res.goods ).map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
@@ -930,7 +948,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		aidButton.classList.toggle( 'ready', broke && aidFrom( colony ) <= nowMs() );
 		// (What's explained changes as the colony works: drawn again when its numbers do.)
 		const live = explaining ? sourcesInfo( colony, explaining ).map( node => node.textContent ).join( '|' ) : place ? placeStatus( colony, place ).join( '|' ) : '';
-		const shape = JSON.stringify( [ live, explaining, brush, colony.zones, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const shape = JSON.stringify( [ live, explaining, brush, colony.zones, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.friendship, colony.people, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		root.querySelector( '.cv-sell' ).classList.toggle( 'on', selling === 'sell' );
 		root.querySelector( '.cv-orders' ).classList.toggle( 'on', selling === 'orders' );
 		root.querySelector( '.cv-grow' ).classList.toggle( 'on', selling === 'grow' );

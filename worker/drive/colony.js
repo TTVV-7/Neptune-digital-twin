@@ -71,7 +71,7 @@ export async function landColony( { request, env, now } ) {
 export async function outpostColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );
-	if ( typeof body.outpost !== 'string' || ! outpostOf( body.outpost ) ) throw new HttpError( 400, 'Bad request' );
+	if ( typeof body.outpost !== 'string' || ( ! outpostOf( body.outpost ) && ! rockOf( body.outpost )?.dig ) ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => growOutpost( colony, body.outpost, now ) );
 
 }
@@ -271,6 +271,11 @@ export async function martianColony( { request, env, now } ) {
 	const { db, owner, body } = await asker( request, env );
 	const { visitor, slot } = body;
 	if ( ! Number.isInteger( visitor ) || visitor < 0 || visitor > 7 || ! Number.isSafeInteger( slot ) ) throw new HttpError( 400, 'Bad request' );
-	return act( db, owner, now, colony => giveMartian( colony, visitor, slot, now ) );
+	return act( db, owner, now, colony => giveMartian( colony, visitor, slot, now ), async done => {
+
+		if ( done.given ) await db.prepare( 'UPDATE mars_terraform SET total = total + ?1, updated_at = ?2 WHERE id = 1' ).bind( done.given, now ).run();
+		return {};
+
+	} );
 
 }

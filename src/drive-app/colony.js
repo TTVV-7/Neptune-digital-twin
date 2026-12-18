@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -149,7 +149,13 @@ export function exportMetals( player, n ) {
 export async function terraform( player ) {
 
 	const result = await act( player, '/api/colony/terraform', {}, colony => releaseHere( colony, nowMs() ) );
-	if ( result.ok && testing() ) {
+	return updateMeter( result );
+
+}
+
+function updateMeter( result ) {
+
+	if ( result.ok && result.given && testing() ) {
 
 		terra = testTerra() + result.given;
 		localStorage.setItem( TERRA_KEY, String( terra ) );
@@ -259,6 +265,7 @@ export function smashed( id ) {
 // Whether a rock's down: hauled home (and not grown back yet), or on the truck now.
 export function rockGone( id ) {
 
+	if ( rockOf( id )?.dig ) return haul.includes( id );
 	if ( impacts.has( id ) && nowMs() - impacts.get( id ) < REGROW ) return true;
 	const colony = state?.colony ?? ( testing() ? testKept() : null );
 	return !! colony && rockDown( colony, id, nowMs() );
@@ -337,8 +344,8 @@ function testKept() {
 
 }
 
-export function meetMartian( player, visitor, slot ) {
+export async function meetMartian( player, visitor, slot ) {
 
-	return act( player, '/api/colony/martian', { visitor, slot }, colony => giveMartian( colony, visitor, slot, nowMs() ) );
+	return updateMeter( await act( player, '/api/colony/martian', { visitor, slot }, colony => giveMartian( colony, visitor, slot, nowMs() ) ) );
 
 }

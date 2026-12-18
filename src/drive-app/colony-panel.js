@@ -1,5 +1,5 @@
 import './colony.css';
-import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, jobText, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, orderImport, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -148,11 +148,12 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		const people = homesOf( colony ) ? [ ( () => {
 
 			const node = element( 'div', 'store people' );
-			node.title = 'Colonists: each pays $24 an hour, and breathes and eats';
+			node.title = 'Colonists: each pays $24/h employed or $12/h between jobs, and breathes and eats';
 			node.append( element( 'b', '', `👩‍🚀 ${ Math.floor( colony.people ) }` ), element( 'span', 'small muted', ` / ${ homesOf( colony ) } homes` ) );
 			return node;
 
 		} )() ] : [];
+		if ( people.length || colony.places.some( p => kindOf( p.k ).crew ) ) people.push( element( 'div', 'store', jobText( colony ) ) );
 		stores.replaceChildren( cash, ...people, ...shown( colony ).map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
@@ -207,7 +208,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 		later.refresh( colony );
 		const place = chosen && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
-		const shape = JSON.stringify( [ colony.zones, colony.places, picked, chosen, levelOf( colony ).n, colony.land, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const shape = JSON.stringify( [ colony.zones, colony.places, picked, chosen, levelOf( colony ).n, colony.land, colony.friendship, colony.people, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		if ( shape === drawn ) return;
 		drawn = shape;
 		drawGrid( colony );
@@ -513,7 +514,7 @@ export function nextStep( colony, rates ) {
 	const level = levelOf( colony );
 	if ( level.n >= 2 ) {
 
-		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $24 an hour.';
+		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $24/h employed or $12/h between jobs.';
 		if ( ! has( 'electrolyser' ) ) return 'Colonists breathe: build a 🫧 <b>oxygen plant</b> (it needs water and 2 crew).';
 		if ( ! has( 'greenhouse' ) ) return 'Colonists eat: build a 🥬 <b>greenhouse</b>.';
 		if ( rates.oxygen < 0 && colony.stock.oxygen < 30 ) return 'Oxygen is running low: another 🫧 oxygen plant, or more 🧊 water for it.';
@@ -533,8 +534,8 @@ export function nextStep( colony, rates ) {
 
 	}
 
-	if ( level.n >= 9 && ! colony.outposts?.polar ) return 'Set up the 🧊 <b>polar ice camp</b> (🔬 Grow, Outposts): water by the cargo load.';
-	if ( level.n >= 10 && ! colony.outposts?.canyon ) return 'Set up the 🏜️ <b>canyon mine</b> in Valles Marineris: ore and 💎 rare metals.';
+	if ( level.n >= 4 && ! colony.outposts?.polar ) return 'Set up the 🧊 <b>polar ice camp</b> (🔬 Grow, Outposts): water by the cargo load.';
+	if ( level.n >= 6 && ! colony.outposts?.canyon ) return 'Set up the 🏜️ <b>canyon mine</b> in Valles Marineris: ore and 💎 rare metals.';
 	if ( level.n >= 11 && ! has( 'spaceport' ) ) return 'Build the 🚀 <b>spaceport</b>: launch rare metals to Earth for coins for your garage.';
 	if ( level.n >= 12 && ! has( 'terraformer' ) ) return 'Research <b>atmosphere engineering</b> and build 🌍 terraformers: every colony warms the same Mars.';
 	if ( level.n >= 12 && colony.stock.terra >= 1 ) return 'Release your 🌍 terraforming gas (🔬 Grow) into the sky everyone shares.';
@@ -553,7 +554,7 @@ export function waitText( ms ) {
 
 // Where each thing comes from, in words, for a store's explainer (sourcesInfo).
 const GET = {
-	cash: 'Sell steel, water or ore to Earth (💵 Market), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $24 an hour.',
+	cash: 'Sell steel, water or ore to Earth (💵 Market), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $24/h employed or $12/h between jobs.',
 	steel: 'A 🏭 smelter turns ore and water into steel. Every building costs steel, so keep some: don\'t sell it all.',
 	ore: 'Drive into the rocks at the ⛏️ quarry fast to smash them, then bring the ore to your lander\'s green ring. A ⛏️ regolith digger mines a little by itself.',
 	water: '🧊 Ice drills make it, only on the pale ice cells.',
@@ -587,7 +588,7 @@ export function sourcesInfo( colony, res, breakdown = null ) {
 
 		const minutes = Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 );
 		return [ element( 'b', '', `👩‍🚀 ${ Math.floor( colony.people ) } of ${ homesOf( colony ) } homes filled` ),
-			element( 'p', '', `Ships bring colonists to free homes. Next ship in ${ minutes } min. Each colonist pays $24/h and uses food and oxygen. Shortages make them leave.` ) ];
+			element( 'p', '', `Ships bring colonists to free homes. Next ship in ${ minutes } min. Each colonist pays $24/h employed or $12/h between jobs and uses food and oxygen. Shortages make them leave.` ) ];
 
 	}
 
@@ -684,6 +685,7 @@ export const shown = colony => RESOURCES.filter( res => ! res.from || levelOf( c
 // A building not open yet at the colony's level: the level's name it opens at, or null.
 export function lockedAt( colony, kind ) {
 
+	if ( kind.friendship > ( colony.friendship ?? 0 ) ) return '🤝 30 friendship';
 	if ( kind.level && levelOf( colony ).n < kind.level ) {
 
 		const at = LEVELS.find( level => level.n === kind.level );
@@ -703,6 +705,7 @@ export function placeInfo( colony, place, doUpgrade ) {
 	const kind = kindOf( place.k );
 	const mk = place.mk ?? 1;
 	const out = [ element( 'b', '', `${ kind.icon } ${ kind.name }${ mk > 1 ? ` · Mk ${ mk }` : '' }` ), element( 'p', '', `${ kind.does }${ mk > 1 ? ` (Mk ${ mk }: all ×${ MKS[ mk - 1 ].times })` : '' }.` ) ];
+	if ( kind.crew ) out.push( element( 'b', '', jobText( colony, place ) ) );
 	// What it's doing now, and what's holding it back (Tom, 2026-12-18: "if you could click the thing
 	// to figure out what it is").
 	const [ now, held ] = placeStatus( colony, place );
