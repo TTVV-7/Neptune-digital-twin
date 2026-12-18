@@ -1028,7 +1028,7 @@ body.colony-viewing .lens {
 	z-index: 3;
 }
 
-#colony-view .cv-kind.locked .cost {
+#colony-view .cv-kind .cost {
 	white-space: normal;
 	overflow-wrap: anywhere;
 	max-width: 100%;

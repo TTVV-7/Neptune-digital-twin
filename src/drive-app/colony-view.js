@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
 import { ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
 import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -12,7 +12,7 @@ import { fillIcon } from './art-icons.js';
 // where you point. A bar along the bottom has the buildings: pick one and its ghost follows the
 // pointer over the grid, green where it fits and red where it doesn't; click to build. Click a
 // building to see it and take it down. The stores (and Mars dollars), power and next step along the
-// top; 💵 Sell opens the market, where steel, water and ore sell to Earth for dollars.
+// top; 💵 Market handles sales and imports.
 //
 // The 2D planner (colony-panel.js) is a button away; 🚗 Drive goes back to the car.
 
@@ -159,6 +159,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	// open in the info box, or null.
 	let selling = null;
 	let shop = null;
+	const marketTab = {};
 	// The store whose explainer is open in the info box (a store's chip tapped: 'cash', 'ore'…), or null.
 	let explaining = null;
 	let timer = 0;
@@ -199,7 +200,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 					<button type="button" class="cv-aid" title="Earth's aid: enough to get going again when you're out of steel and dollars" hidden>🆘 Aid</button>
 					<button type="button" class="cv-guide-open" title="How your colony works">❓</button>
 					<button type="button" class="cv-orders" title="Earth's orders: send what they want for more than the market pays">📋 Orders</button>
-					<button type="button" class="cv-sell" title="Sell steel, water or ore to Earth for Mars dollars">💵 Sell</button>
+					<button type="button" class="cv-sell" title="Sell goods or import supplies from Earth">💵 Market</button>
 					<button type="button" class="cv-grow" title="Research, land, outposts, the spaceport and terraforming">🔬 Grow</button>
 					<button type="button" class="cv-home" title="Back over your lander">🏠</button>
 					<button type="button" class="cv-quarry" title="Over to the quarry">⛏️</button>
@@ -215,6 +216,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 					<li><span class="chain">🧊 → 💧</span><span><b>Water</b> comes from ice drills, only on the pale ice cells.</span></li>
 					<li><span class="chain">⛏️ → 🪨</span><span><b>Ore</b>: drive into the quarry's rocks fast to smash them, bring it to your lander's green ring. Or build a digger.</span></li>
 					<li><span class="chain">🪨 + 💧 → 🔩</span><span><b>Steel</b>: a smelter makes it from ore and water.</span></li>
+					<li><span class="chain">⚙️ + 🧪 + 💾 → 🔌</span><span>Place factories beside suppliers for 10% more output. Import chips and optional greenhouse seeds in Market. Each ship carries 30 goods.</span></li>
 					<li><span class="chain">🔩 + 💵 → 🏗️</span><span><b>Building</b> costs steel and dollars. Sell spare steel to Earth for 💵, but keep some to build with.</span></li>
 				</ol>
 				<p class="small">Tap any building, or anything along the top, to see where it comes from. Stuck with no steel or dollars? 🆘 asks Earth for aid.</p>
@@ -758,16 +760,16 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	}
 
-	async function sellSome( [ res, n ] ) {
+	async function sellSome( [ res, n ], buying = false ) {
 
 		if ( busy ) return;
 		busy = true;
-		const result = await sell( player(), res, n );
+		const result = buying ? await orderImport( player(), res, n ) : await sell( player(), res, n );
 		busy = false;
 		if ( result.ok ) {
 
-			count( 'sell' );
-			note( sold_( res, result ) );
+			if ( ! buying ) count( 'sell' );
+			note( buying ? 'Booked on the next Earth ship.' : sold_( res, result ) );
 
 		} else note( why( result.reason ) );
 		drawn = '';
@@ -881,7 +883,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const people = homes ? [ element( 'button', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
 		if ( homes ) people[ 0 ].dataset.res = 'people';
 		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $24 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
-		const chips = [ cash, ...people, ...shown( colony ).map( res => {
+		const chips = [ cash, ...people, ...shown( colony ).filter( res => ! res.goods ).map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
 			const rate = Math.round( rates[ res.id ] );
@@ -893,6 +895,13 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			return node;
 
 		} ) ];
+		if ( shown( colony ).some( res => res.goods ) ) {
+
+			const goods = element( 'button', 'cv-store', '📦 Goods' );
+			goods.dataset.res = 'goods';
+			chips.splice( 1, 0, goods );
+
+		}
 		if ( loadNow() ) {
 
 			const cargo = element( 'button', 'cv-store', `🚚 ${ loadNow() }` );
@@ -1030,7 +1039,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		shop = null;
 		if ( explaining && ! place && ! chosen?.hq ) {
 
-			info.classList.remove( 'market' );
+			info.classList.toggle( 'market', explaining === 'goods' );
 			info.replaceChildren( ...sourcesInfo( colony, explaining ) );
 			return;
 
@@ -1038,7 +1047,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		info.classList.toggle( 'market', selling && ! place && ! chosen?.hq );
 		if ( selling && ! place && ! chosen?.hq ) {
 
-			shop = selling === 'sell' ? market( colonyNow, sellSome ) : selling === 'grow' ? growBoard( { run: grow } ) : ordersBoard( fillOne );
+			shop = selling === 'sell' ? market( colonyNow, sellSome, marketTab ) : selling === 'grow' ? growBoard( { run: grow } ) : ordersBoard( fillOne );
 			info.replaceChildren( ...shop.nodes );
 			shop.refresh( colony );
 			return;

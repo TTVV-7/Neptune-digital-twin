@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -143,8 +143,8 @@ describe( 'the colony at work', () => {
 
 		}
 
-		assert.ok( reached[ 2 ] >= 5 && reached[ 2 ] <= 15, JSON.stringify( reached ) );
-		assert.ok( reached[ 3 ] >= 35 && reached[ 3 ] <= 90, JSON.stringify( reached ) );
+		assert.ok( reached[ 2 ] >= 8 && reached[ 2 ] <= 12, JSON.stringify( reached ) );
+		assert.ok( reached[ 3 ] >= 45 && reached[ 3 ] <= 70, JSON.stringify( reached ) );
 
 	} );
 
@@ -1209,5 +1209,81 @@ test( 'packed Siltbells enter on the road, walk and pause by the greenhouse', as
 
 	}
 	assert.ok( paused );
+
+} );
+
+test( 'industrial lines feed the fab and stop without imported chips', () => {
+
+	const c = R.newColony( calm );
+	Object.assign( c.stock, { ore: 200, steel: 150, water: 200, chips: 6 } );
+	c.places = [ 'reactor', 'glassworks', 'workshop', 'pilot', 'plastics', 'fab' ].map( ( k, i ) => ( { k, x: i % 3 * 3, y: i < 3 ? 0 : 3 } ) );
+	const { stock } = R.runColony( c, calm + H );
+	for ( const [ id, n ] of Object.entries( { glass: 60, plastics: 24, parts: 24, electronics: 6, chips: 0, fuel: 0, ore: 80, water: 176, steel: 90 } ) ) assert.ok( Math.abs( stock[ id ] - n ) < 1e-6, id );
+	assert.equal( R.missingBuilding( R.newColony( calm ), 'fab' ), 'workshop' );
+	assert.ok( R.upgradeCost( 'habitat' ).glass > 0 );
+	for ( const kind of R.KINDS.filter( kind => kind.level >= 4 ) ) assert.ok( kind.cost.glass || kind.cost.parts || kind.cost.electronics, kind.id );
+	const town = grown( 6 );
+	town.places.push( { k: 'habitat', x: 0, y: 0 } );
+	town.stock.electronics = 0;
+	assert.equal( R.build( town, 'lab', 2, 2, calm ).ok, false );
+	town.stock.electronics = 4;
+	assert.equal( R.build( town, 'lab', 2, 2, calm ).colony.stock.electronics, 0 );
+
+} );
+
+test( 'Earth imports share a ship cap, survive saves and land once on Worker time', async () => {
+
+	const base = d1(), me = player( base );
+	await call( postColony, base, me, calm );
+	const buy = ( item, qty, now = calm ) => call( importColony, base, { ...me, item, qty, due: 0 }, now );
+	assert.equal( ( await buy( 'chips', 1 ) ).body.reason, 'level' );
+	const c = grown( 5 );
+	c.stock.chips = c.stock.seeds = 0;
+	base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( c, calm ) ) );
+	for ( const qty of [ 0, -1, 0.5, '1' ] ) assert.ok( ( await buy( 'chips', qty ) ).status >= 400 );
+	for ( const id of [ 'steel', '__proto__', 'constructor' ] ) assert.equal( ( await buy( id, 1 ) ).status, 409 );
+	const due = R.nextShip( calm );
+	const first = ( await buy( 'chips', 25 ) ).body.colony;
+	assert.equal( first.stock.cash, c.stock.cash - 25 * R.IMPORTS.chips );
+	assert.equal( first.stock.chips, 0 );
+	assert.equal( ( await buy( 'seeds', 6 ) ).body.reason, 'full' );
+	const full = ( await buy( 'seeds', 5, due - 1 ) ).body.colony;
+	assert.equal( R.booked( full ), 30 );
+	const landed = ( await buy( 'chips', 1, due ) ).body.colony;
+	assert.equal( landed.stock.chips, 25 );
+	assert.equal( landed.stock.seeds, 5 );
+	assert.equal( R.runColony( landed, due + 2 * R.SHIP_EVERY ).stock.chips, 26 );
+	c.stock.cash = 0;
+	assert.equal( R.orderImport( c, 'chips', 1, calm ).reason, 'cash' );
+	delete c.stock.chips;
+	assert.equal( R.readColony( c ).stock.chips, 0 );
+
+} );
+
+test( 'one seed adds eight food over a greenhouse hour, then normal growing continues', () => {
+
+	const c = R.newColony( calm );
+	c.people = 2;
+	c.places = [ { k: 'greenhouse', x: 1, y: 1 } ];
+	Object.assign( c.stock, { water: 100, oxygen: 100, food: 100 } );
+	const plain = R.runColony( c, calm + 2 * H );
+	c.stock.seeds = 1;
+	const boosted = R.runColony( c, calm + 2 * H );
+	assert.ok( Math.abs( boosted.stock.food - plain.stock.food - 8 ) < 1e-6 );
+	assert.ok( boosted.stock.seeds < 1e-6 );
+
+} );
+
+test( 'Earth pays a premium on every manufactured good and never orders imports', () => {
+
+	const goods = new Set();
+	for ( let i = 0; i < 100; i ++ ) for ( const order of R.ordersAt( calm + i * R.ORDER_EVERY, 5 ) ) {
+
+		assert.ok( ! R.IMPORTS[ order.res ] );
+		assert.ok( order.pay > order.n * R.PRICES[ order.res ] );
+		goods.add( order.res );
+
+	}
+	for ( const id of [ 'glass', 'parts', 'plastics', 'electronics' ] ) assert.ok( goods.has( id ) );
 
 } );

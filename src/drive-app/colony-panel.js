@@ -1,6 +1,6 @@
 import './colony.css';
-import { ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
-import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
+import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, orderImport, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
 
@@ -417,16 +417,16 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 	}
 
-	async function sellSome( [ res, n ] ) {
+	async function sellSome( [ res, n ], buying = false ) {
 
 		if ( busy ) return;
 		busy = true;
-		const result = await sell( player(), res, n );
+		const result = buying ? await orderImport( player(), res, n ) : await sell( player(), res, n );
 		busy = false;
 		if ( result.ok ) {
 
-			count( 'sell' );
-			note( sold_( res, result ) );
+			if ( ! buying ) count( 'sell' );
+			note( buying ? 'Booked on the next Earth ship.' : sold_( res, result ) );
 
 		} else note( why( result.reason ) );
 		render();
@@ -553,13 +553,19 @@ export function waitText( ms ) {
 
 // Where each thing comes from, in words, for a store's explainer (sourcesInfo).
 const GET = {
-	cash: 'Sell steel, water or ore to Earth (💵 Sell), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $24 an hour.',
+	cash: 'Sell steel, water or ore to Earth (💵 Market), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $24 an hour.',
 	steel: 'A 🏭 smelter turns ore and water into steel. Every building costs steel, so keep some: don\'t sell it all.',
 	ore: 'Drive into the rocks at the ⛏️ quarry fast to smash them, then bring the ore to your lander\'s green ring. A ⛏️ regolith digger mines a little by itself.',
 	water: '🧊 Ice drills make it, only on the pale ice cells.',
 	oxygen: '🫧 Oxygen plants split water into it. Colonists breathe it.',
 	food: '🥬 Greenhouses grow it from water. Colonists eat it.',
-	fuel: '⛽ Methane plants make it from water.',
+	fuel: '⛽ Methane stills and plants make it from water.',
+	glass: 'Glassworks melt ore into glass.',
+	parts: 'Parts workshops machine steel.',
+	plastics: 'Plastics plants use methane and water.',
+	electronics: 'Fabs combine parts, plastics and imported chips.',
+	chips: 'Import chips from Earth in Market.',
+	seeds: 'Import seeds in Market for 8 extra food per seed.',
 	metals: 'The 🏜️ canyon mine outpost digs them.',
 	science: '🔬 Research labs make research points.',
 	terra: '🌍 Terraformers make it.',
@@ -573,7 +579,7 @@ export const rateText = n => Math.abs( n ) >= 60
 
 // A store's explainer (a store's chip tapped): what it is, what's making and using it an hour now,
 // and how to get more. `res`: a resource's id or 'cash'.
-export function sourcesInfo( colony, res ) {
+export function sourcesInfo( colony, res, breakdown = null ) {
 
 	if ( res === 'cargo' ) return [ element( 'b', '', `🚚 ${ loadNow() } / ${ truckNow() } cargo units on board` ),
 		element( 'p', '', 'Smash rocks to fill the truck. Slow down inside the green HQ ring to unload. Find more mining sites in Grow.' ) ];
@@ -585,8 +591,14 @@ export function sourcesInfo( colony, res ) {
 
 	}
 
+	if ( res === 'goods' ) {
+
+		const all = flowsOf( colony, nowMs() ).flows;
+		return shown( colony ).filter( one => one.goods ).flatMap( one => sourcesInfo( colony, one.id, all ) );
+
+	}
 	const info = res === 'cash' ? { icon: '💵', name: 'Mars dollars' } : [ ...RESOURCES, { id: 'science', icon: '🔬', name: 'Research' }, { id: 'terra', icon: '🌍', name: 'Terraforming gas' } ].find( one => one.id === res );
-	const flows = res === 'power' ? {} : flowsOf( colony, nowMs() ).flows[ res ] ?? {};
+	const flows = res === 'power' ? {} : ( breakdown ?? flowsOf( colony, nowMs() ).flows )[ res ] ?? {};
 	if ( res === 'power' ) powerOf( colony, nowMs(), undefined, flows );
 	const lines = Object.entries( flows ).filter( ( [ , n ] ) => Math.abs( n ) >= 0.05 ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
 	const list = element( 'ul', 'cv-flows' );
@@ -858,10 +870,44 @@ export function ordersBoard( fillOne ) {
 // The market: each store's price on Earth and buttons to sell 10 or all of it ({ nodes, refresh(
 // colony ) }, refreshed in place, so a button is never swapped out from under a tap). sellSome(
 // [ res, n ] ) sells; colonyNow() is the colony when a button's pressed.
-export function market( colonyNow, sellSome ) {
+export function market( colonyNow, sellSome, tab = {} ) {
 
 	const have = ( colony, res ) => Math.floor( ( colony?.stock[ res.id ] ?? 0 ) + 1e-6 );
-	const rows = RESOURCES.map( res => {
+	const tabs = element( 'div', 'market-head' );
+	const sellTab = element( 'button', 'sell', 'Sell to Earth' );
+	const buyTab = element( 'button', 'sell', 'Import from Earth' );
+	tabs.append( sellTab, buyTab );
+	const sales = element( 'div' ), imports = element( 'div' );
+	const summary = element( 'p', 'muted' );
+	imports.append( summary );
+	function select( buying ) {
+
+		tab.buying = buying;
+		sales.hidden = sellTab.disabled = buying;
+		imports.hidden = buyTab.disabled = ! buying;
+
+	}
+	sellTab.onclick = () => select( false );
+	buyTab.onclick = () => select( true );
+	select( tab.buying ?? false );
+	const supplies = RESOURCES.filter( res => IMPORTS[ res.id ] ).map( res => {
+
+		const row = element( 'div', 'market-row' );
+		const label = element( 'span', 'what' );
+		row.append( label, element( 'span', 'price', `$${ IMPORTS[ res.id ] } each` ) );
+		const buttons = [ 1, 5 ].map( qty => {
+
+			const button = element( 'button', 'sell', `Buy ${ qty }` );
+			button.onclick = () => sellSome( [ res.id, qty ], true );
+			row.append( button );
+			return { qty, button };
+
+		} );
+		imports.append( row );
+		return { res, label, buttons };
+
+	} );
+	const rows = RESOURCES.filter( res => PRICES[ res.id ] ).map( res => {
 
 		const row = element( 'div', 'market-row' );
 		row.dataset.res = res.id;
@@ -878,11 +924,26 @@ export function market( colonyNow, sellSome ) {
 		return { res, row, ten, all };
 
 	} );
+	sales.append( ...rows.map( one => one.row ) );
 	return {
-		nodes: [ element( 'b', 'market-head', '💵 Sell to Earth' ), ...rows.map( one => one.row ) ],
+		nodes: [ tabs, sales, imports ],
 		refresh( colony ) {
 
 			const open = new Set( shown( colony ?? { stock: {}, spent: 0 } ).map( res => res.id ) );
+			if ( colony ) {
+
+				const now = nowMs();
+				summary.textContent = `Next ship in ${ waitText( nextShip( now ) - now ) } · ${ booked( colony ) }/${ SHIP_CAP } booked. Seeds boost greenhouses. Chips supply electronics fabs.`;
+				for ( const { res, label, buttons } of supplies ) {
+
+					const pending = colony.manifest?.[ res.id ] ?? 0;
+					const locked = levelOf( colony ).n < res.from;
+					label.textContent = `${ res.icon } ${ res.name } · ${ locked ? 'Level ' + res.from : pending + ' booked' }`;
+					for ( const { qty, button } of buttons ) button.disabled = locked || booked( colony ) + qty > SHIP_CAP || colony.stock.cash < qty * IMPORTS[ res.id ] || colony.stock[ res.id ] + pending + qty > storeOf( colony );
+
+				}
+
+			}
 			for ( const { res, row, ten, all } of rows ) {
 
 				row.hidden = ! open.has( res.id );

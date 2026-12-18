@@ -132,7 +132,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		model.add( edge );
 		if ( kind ) {
 
-			const makers = { solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
+			const makers = { glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
 			const ghost = ( makers[ kind ] ?? makeDepot )( { art: false } ).model;
 			ghost.traverse( child => {
 
@@ -322,7 +322,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
+		const makers = { glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -402,17 +402,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const lines = new BufferGeometry();
 		lines.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
 		model.add( new LineSegments( lines, new LineBasicMaterial( { color: 0xfff0dc, transparent: true, opacity: 0.32, depthWrite: false } ) ) );
-		const ice = new MeshStandardMaterial( { color: 0xe8f6ff, emissive: 0x3a6a88, emissiveIntensity: 0.25, roughness: 0.4, transparent: true, opacity: 0.85 } );
-		for ( const [ x, y ] of ICE ) {
-
-			if ( x < lo || y < lo || x > hi || y > hi ) continue;
-			const { east, north } = cellMiddle( x, y );
-			const patch = drape( ( de, dn ) => ground( east + de, north + dn ) + 0.18, GRID.cell - 1.2, 6 );
-			patch.material = ice;
-			patch.position.set( east, 0, - north );
-			model.add( patch );
-
-		}
+		model.add( groundIce( ground, lo, hi ) );
 
 		// Terraformed far enough: meltwater pools round the grid (Thaw), and lichen (Green Mars).
 		if ( stage >= 4 ) {
@@ -1144,6 +1134,86 @@ export function makeZoneLayer( zones, groundAt ) {
 	}
 
 	return zoneLayer;
+
+}
+
+function groundIce( ground, lo, hi ) {
+
+	let seed = 37;
+	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = 256;
+	const ctx = canvas.getContext( '2d' );
+	const wash = ctx.createLinearGradient( 0, 40, 256, 190 );
+	wash.addColorStop( 0, '#effaff' );
+	wash.addColorStop( 0.55, '#a6d1e7' );
+	wash.addColorStop( 1, '#e3faff' );
+	ctx.fillStyle = wash;
+	ctx.fillRect( 0, 0, 256, 256 );
+	// Dark fissures with a bright lip and narrower side branches.
+	function crack( x, y, angle, steps, width ) {
+
+		ctx.beginPath();
+		ctx.moveTo( x, y );
+		for ( let j = 0; j < steps; j ++ ) {
+
+			const a = angle + random() * 1.5 - 0.75;
+			x += Math.cos( a ) * 9;
+			y += Math.sin( a ) * 9;
+			ctx.lineTo( x, y );
+
+		}
+		ctx.strokeStyle = '#ffffffaa';
+		ctx.lineWidth = width + 2;
+		ctx.stroke();
+		ctx.strokeStyle = '#447491bc';
+		ctx.lineWidth = width;
+		ctx.stroke();
+		if ( width > 1 ) for ( const turn of [ - 0.8, 0.6 ] ) crack( x, y, angle + turn, 10, 0.9 );
+
+	}
+	for ( let i = 0; i < 5; i ++ ) crack( 112, 138, i * 1.25, 7 + i, 1.8 );
+	for ( let x = 0; x < 256; x ++ ) for ( let y = 0; y < 256; y ++ ) {
+
+		const edge = Math.min( x, y, 255 - x, 255 - y );
+		if ( edge < random() * 17 ) ctx.clearRect( x, y, 1, 1 );
+		else if ( random() < ( edge < 25 ? 0.55 : 0.08 ) ) {
+
+			ctx.fillStyle = '#ffffffaa';
+			ctx.fillRect( x, y, 1, 1 );
+
+		}
+
+	}
+	const map = new CanvasTexture( canvas );
+	map.colorSpace = SRGBColorSpace;
+	const slabs = [];
+	for ( const [ x, y ] of ICE ) {
+
+		if ( x < lo || y < lo || x > hi || y > hi ) continue;
+		const { east, north } = cellMiddle( x, y );
+		const size = GRID.cell - 0.35;
+		const { geometry } = drape( ( de, dn ) => {
+
+			const rim = Math.max( Math.abs( de ), Math.abs( dn ) );
+			return ground( east + de, north + dn ) + 0.06 + Math.min( 1, ( size / 2 - rim ) / 1.6 ) * 0.21 + random() * 0.06;
+
+		}, size, 12 );
+		const pos = geometry.attributes.position, uv = [];
+		for ( let i = 0; i < pos.count; i ++ ) {
+
+			const u = pos.getX( i ) / size, v = - pos.getZ( i ) / size;
+			uv.push( 0.5 + ( x % 2 ? v : u ), 0.5 + ( y % 2 ? - 1 : 1 ) * ( x % 2 ? u : v ) );
+			pos.setX( i, east + u * ( size - random() * 0.8 - v * v * 4 ) );
+			pos.setZ( i, - north - v * ( size - random() * 0.8 - u * u * 4 ) );
+
+		}
+		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
+		geometry.computeVertexNormals();
+		slabs.push( geometry );
+
+	}
+	return new Mesh( mergeGeometries( slabs ), new MeshStandardMaterial( { map, alphaTest: 0.48, roughness: 0.26, emissive: 0x5689ba, emissiveIntensity: 0.22 } ) );
 
 }
 

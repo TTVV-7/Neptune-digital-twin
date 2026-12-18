@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -173,6 +173,14 @@ export async function aidColony( { request, env, now } ) {
 
 	const { db, owner } = await asker( request, env );
 	return act( db, owner, now, colony => aid( colony, now ) );
+
+}
+
+export async function importColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.item !== 'string' || ! Number.isInteger( body.qty ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => orderImport( colony, body.item, body.qty, now ) );
 
 }
 
