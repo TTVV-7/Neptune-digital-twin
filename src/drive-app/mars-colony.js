@@ -1,4 +1,5 @@
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
@@ -70,7 +71,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	const colliders = new Group();
 	colliders.name = 'mars-colony-colliders';
 	const chunks = [];
-	let grid = null;
+	let grid = null, traffic = null;
 	let gridLand = 0;
 	let gridStage = 0;
 	let skyK = 0;
@@ -218,8 +219,24 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			if ( look && now ) {
 
 				const parts = partsOf( now );
+				const layout = Array.from( parts.keys() ).join( '|' );
+				if ( traffic?.layout !== layout ) {
+
+					if ( traffic ) dispose( traffic.group );
+					traffic = makeTraffic( now, groundAt );
+					traffic.layout = layout;
+					grid.add( traffic.group );
+
+				}
 				for ( const [ key, part ] of parts ) if ( ! built.has( key ) ) build( body, key, part );
 				for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
+
+			}
+
+			if ( traffic && now ) {
+
+				traffic.group.visible = fromHQ < 350;
+				if ( traffic.group.visible ) traffic.update( dt, now );
 
 			}
 
@@ -421,6 +438,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	function dropGrid() {
 
 		if ( ! grid ) return;
+		traffic = null;
 		dispose( grid );
 		grid = null;
 
@@ -788,6 +806,132 @@ function powerShare( colony ) {
 
 }
 
+// Grid coordinates here use local +Z south. Each edge is paved once, widest route first.
+function makeTraffic( colony, ground ) {
+
+	const group = new Group();
+	const edges = new Set(), vertices = [];
+	const cell = GRID.cell;
+	const point = ( x, z ) => new Vector3( x, ground( x, - z ) + 0.24, z );
+	function route( x, z, road = false ) {
+
+		const path = [ point( 0, 0 ) ];
+		let i = 0, j = 0;
+		while ( i !== x || j !== z ) {
+
+			const across = i !== x && ( ! road || j === Math.round( i * z / x ) );
+			const a = path.at( - 1 );
+			if ( across ) i += Math.sign( x );
+			else j += Math.sign( z );
+			const b = point( i * cell, j * cell );
+			path.push( b );
+			const key = `${ a.x + b.x },${ a.z + b.z }`;
+			if ( edges.has( key ) ) continue;
+			edges.add( key );
+			const width = road ? 2.1 : 0.85;
+			const side = new Vector3( across ? 0 : width, across ? 0 : 0.04, across ? width : 0 );
+			const left = a.clone().add( side ), right = b.clone().add( side );
+			side.x *= - 1;
+			side.z *= - 1;
+			const near = a.clone().add( side ), far = b.clone().add( side );
+			for ( const v of [ left, right, near, near, right, far ] ) vertices.push( v.x, v.y, v.z );
+
+		}
+		return path;
+
+	}
+
+	const limit = rangeOf( colony ).size / 2;
+	const highway = route( limit, Math.round( - limit * QUARRY.north / QUARRY.east ), true );
+	const corner = n => n - GRID.size / 2 + ( n >= GRID.size / 2 ? 1 : 0 );
+	const paths = colony.places.map( p => route( corner( p.x ), - corner( p.y ) ) );
+	const paving = new BufferGeometry();
+	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x53423c, side: DoubleSide } ) );
+	group.add( roads );
+
+	// Merge coloured parts once per model. All walkers share a second batch for swinging legs.
+	function batch( count, parts ) {
+
+		const pieces = parts.map( ( [ tint, x, y, z, w, h, d ] ) => {
+
+			const piece = new BoxGeometry( w, h, d ).translate( x, y, z );
+			const colors = new Float32Array( piece.attributes.position.count * 3 );
+			const color = new Color( tint );
+			for ( let i = 0; i < colors.length; i += 3 ) color.toArray( colors, i );
+			return piece.setAttribute( 'color', new BufferAttribute( colors, 3 ) );
+
+		} );
+		const mesh = new InstancedMesh( mergeGeometries( pieces ), new MeshStandardMaterial( { vertexColors: true } ), count );
+		mesh.boundingSphere = new Sphere( new Vector3(), limit * cell * 1.6 );
+		group.add( mesh );
+		return mesh;
+
+	}
+
+	const suit = 0xfff5db, glass = 0x14364a, orange = 0xff8426;
+	const people = batch( 30, [
+		[ suit, 0, 1, 0, 0.65, 0.8, 0.48 ], [ orange, 0, 1.1, - 0.3, 0.48, 0.6, 0.3 ],
+		[ suit, 0, 1.65, 0, 0.64, 0.57, 0.6 ], [ glass, 0, 1.65, 0.3, 0.56, 0.33, 0.1 ],
+		... [ - 0.41, 0.41 ].map( x => [ suit, x, 1.06, 0, 0.18, 0.6, 0.23 ] ),
+	] );
+	const legs = batch( 60, [ [ suit, 0, - 0.3, 0, 0.22, 0.6, 0.27 ], [ glass, 0, - 0.6, 0.04, 0.24, 0.16, 0.35 ] ] );
+	const cars = batch( 6, [
+		[ orange, 0, 0.6, 0, 1.3, 0.56, 2.5 ], [ glass, 0, 1, 0.44, 1.2, 0.54, 1.16 ],
+		[ suit, 0, 1.32, 0.44, 1.3, 0.12, 1.2 ],
+		... [ - 0.7, 0.7 ].flatMap( x => [ - 0.8, 0.8 ].map( z => [ 0x242322, x, 0.34, z, 0.36, 0.68, 0.68 ] ) ),
+	] );
+	const pose = new Matrix4(), limb = new Matrix4(), swing = new Matrix4(), pos = new Vector3();
+	let time = 0, seen = true;
+	roads.onBeforeRender = () => seen = true;
+
+	function move( mesh, index, path, speed, offset ) {
+
+		const length = path.length - 1;
+		const phase = ( time * speed / cell + offset * 2 * length ) % ( 2 * length );
+		const direction = phase < length ? 1 : - 1;
+		const distance = direction > 0 ? phase : 2 * length - phase;
+		const step = Math.min( length - 1, Math.floor( distance ) );
+		const a = path[ step ], b = path[ step + 1 ];
+		pos.lerpVectors( a, b, distance - step );
+		const angle = Math.atan2( ( b.x - a.x ) * direction, ( b.z - a.z ) * direction );
+		pose.makeRotationY( angle ).setPosition( pos );
+		if ( mesh === cars ) pose.multiply( limb.makeTranslation( 0.95, 0, 0 ) );
+		else {
+
+			const stride = Math.sin( time * 8 + index );
+			pose.elements[ 13 ] += 0.07 * stride * stride;
+			for ( let k = 0; k < 2; k ++ ) {
+
+				const sign = k * 2 - 1;
+				limb.makeTranslation( sign * 0.16, 0.68, 0 ).multiply( swing.makeRotationX( stride * sign * 0.5 ) );
+				legs.setMatrixAt( 2 * index + k, limb.premultiply( pose ) );
+
+			}
+
+		}
+		mesh.setMatrixAt( index, pose );
+
+	}
+
+	function update( dt, now ) {
+
+		if ( ! seen ) return;
+		seen = false;
+		time += dt;
+		people.count = paths.length ? Math.min( 30, Math.floor( now.people ?? 0 ) * 2 ) : 0;
+		legs.count = people.count * 2;
+		cars.count = Math.min( 6, Math.floor( paths.length / 3 ) );
+		for ( let i = 0; i < people.count; i ++ ) move( people, i, paths[ i % paths.length ], 1.4 + i % 4 * 0.1, i * 0.618 );
+		for ( let i = 0; i < cars.count; i ++ ) move( cars, i, highway, 6, ( i + 0.25 ) / cars.count );
+		for ( const mesh of [ people, legs, cars ] ) if ( mesh.count ) mesh.instanceMatrix.needsUpdate = true;
+
+	}
+
+	return { group, update };
+
+}
+
 function dispose( object ) {
 
 	object.removeFromParent();
@@ -795,6 +939,7 @@ function dispose( object ) {
 
 		// (The Blender art's geometry and materials are shared by every copy: left be.)
 		if ( child.userData.shared ) return;
+		if ( child.isInstancedMesh ) child.dispose();
 		child.geometry?.dispose();
 		for ( const material of [ child.material ].flat() ) {
 

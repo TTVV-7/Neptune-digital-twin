@@ -1005,3 +1005,50 @@ body.colony-viewing .lens {
 .build-preview:empty {
 	display: none;
 }
+
+#colony-view .cv-top {
+	max-width: calc( 100% - 16px );
+	box-sizing: border-box;
+}
+
+#colony-view .cv-stores {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+
+#colony-view button.cv-power.short {
+	color: #ffab78;
+	font-weight: bold;
+}
+
+#colony-view .cv-preview {
+	top: 64px;
+	bottom: auto;
+	pointer-events: none;
+	z-index: 3;
+}
+
+#colony-view .cv-kind.locked .cost {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	max-width: 100%;
+}
+
+@media ( max-width: 720px ) {
+	#colony-view .cv-top {
+		display: grid;
+		grid-template-columns: auto minmax( 0, 1fr );
+		gap: 2px 6px;
+	}
+
+	#colony-view button.cv-power {
+		display: block;
+		grid-column: 1 / -1;
+		font-size: 12px;
+	}
+
+	#colony-view .cv-next,
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 68px );
+	}
+}

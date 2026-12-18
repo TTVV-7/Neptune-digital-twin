@@ -271,7 +271,7 @@ export const ORDER_LEVEL = 2;
 export const QUARRY = { east: 520, north: - 340, radius: 110, rocks: 36 };
 export const SMASH = 12;
 export const TRUCK = 100;
-export const REGROW = 4 * 60 * 1000;
+export const REGROW = 60 * 60 * 1000;
 // Allow 125 m/s for the 108 km/h truck (30 m/s, boost 60, rush 90) and network jitter.
 export const FASTEST = 125;
 // A colony left alone works this many hours at most (its stores are full long before).
@@ -449,9 +449,10 @@ function layoutOf( colony ) {
 
 // The colony's power at `ms`: { made, used, share (of full speed everything runs at, 0 to 1),
 // storm (0 to 1), solar (what solar's making) }.
-export function powerOf( colony, ms, layout = layoutOf( colony ) ) {
+export function powerOf( colony, ms, layout = layoutOf( colony ), sources = null ) {
 
 	const storm = stormAt( COLONY.lat, COLONY.lon, ms );
+	if ( sources ) sources.hq = HQ.power;
 	let made = HQ.power, used = 0, solar = 0;
 	for ( const place of colony.places ) {
 
@@ -461,10 +462,12 @@ export function powerOf( colony, ms, layout = layoutOf( colony ) ) {
 		if ( kind.solar ) solar += kind.power * times * ( 1 - stormCutOf( colony ) * storm );
 		else if ( kind.power ) made += powerEach( colony, kind ) * times;
 		if ( kind.use ) used += kind.use * times;
+		if ( sources && ! kind.solar ) sources[ place.k ] = ( sources[ place.k ] ?? 0 ) + ( powerEach( colony, kind ) - ( kind.use ?? 0 ) ) * times;
 
 	}
 
 	solar *= layout.factor( 'solar' );
+	if ( sources ) sources.solar = solar;
 	made += solar;
 	return { made, used, share: used ? Math.min( 1, made / used ) : 1, storm, solar };
 
@@ -719,8 +722,26 @@ export function fill( colony, id, now ) {
 // Whether `colony` can afford `cost`.
 export const affords = ( colony, cost ) => Object.entries( cost ).every( ( [ id, n ] ) => ( colony.stock[ id ] ?? 0 ) >= n );
 
-// Why building kind `id` at ( x, y ) can't be done: 'kind', 'grid', 'hq', 'taken', 'ice' (a drill
-// off the ice), 'cost', or null (it can).
+// Placement only. Removing a prerequisite leaves existing buildings intact.
+const NEEDS = {
+	smelter: [ 'drill' ],
+	reactor: [ 'smelter' ],
+	electrolyser: [ 'drill', 'habitat' ],
+	greenhouse: [ 'drill', 'habitat' ],
+	lab: [ 'habitat' ],
+	silo: [ 'depot' ],
+	methane: [ 'drill', 'habitat' ],
+	hauler: [ 'smelter' ],
+	spaceport: [ 'methane' ],
+	terraformer: [ 'drill', 'methane' ],
+};
+
+export function missingBuilding( colony, id ) {
+
+	return NEEDS[ id ]?.find( k => ! colony.places.some( place => place.k === k ) );
+
+}
+
 export function buildBlock( colony, id, x, y ) {
 
 	const kind = kindOf( id );
@@ -735,6 +756,8 @@ export function buildBlock( colony, id, x, y ) {
 	if ( kind.level && levelOf( colony ).n < kind.level ) return 'level';
 	if ( kind.tech && ! hasTech( colony, kind.tech ) ) return 'tech';
 	if ( kind.one && colony.places.some( place => place.k === id ) ) return 'one';
+	const missing = missingBuilding( colony, id );
+	if ( missing ) return 'needs-' + missing;
 	if ( ! affords( colony, kind.cost ) ) return 'cost';
 	return null;
 

@@ -1,5 +1,5 @@
 import './colony.css';
-import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -568,19 +568,31 @@ export const rateText = n => Math.abs( n ) >= 60
 // and how to get more. `res`: a resource's id or 'cash'.
 export function sourcesInfo( colony, res ) {
 
+	if ( res === 'cargo' ) return [ element( 'b', '', `🚚 ${ loadNow() } / ${ truckNow() } ore on board` ),
+		element( 'p', '', 'Smash rocks to fill the truck. Slow down inside the green HQ ring to unload into the ore store.' ) ];
+	if ( res === 'people' ) {
+
+		const minutes = Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 );
+		return [ element( 'b', '', `👩‍🚀 ${ Math.floor( colony.people ) } of ${ homesOf( colony ) } homes filled` ),
+			element( 'p', '', `Ships bring colonists to free homes. Next ship in ${ minutes } min. Each colonist pays $24/h and uses food and oxygen. Shortages make them leave.` ) ];
+
+	}
+
 	const info = res === 'cash' ? { icon: '💵', name: 'Mars dollars' } : [ ...RESOURCES, { id: 'science', icon: '🔬', name: 'Research' }, { id: 'terra', icon: '🌍', name: 'Terraforming gas' } ].find( one => one.id === res );
-	const flows = flowsOf( colony, nowMs() ).flows[ res ] ?? {};
+	const flows = res === 'power' ? {} : flowsOf( colony, nowMs() ).flows[ res ] ?? {};
+	if ( res === 'power' ) powerOf( colony, nowMs(), undefined, flows );
 	const lines = Object.entries( flows ).filter( ( [ , n ] ) => Math.abs( n ) >= 0.05 ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
 	const list = element( 'ul', 'cv-flows' );
 	for ( const [ from, n ] of lines ) {
 
 		const count = from === 'people' ? Math.floor( colony.people ?? 0 ) : colony.places.filter( place => place.k === from ).length;
 		const row = element( 'li', n > 0 ? 'in' : 'out' );
-		row.append( element( 'span', '', `${ sourceName( from ) }${ count > 1 ? ` ×${ count }` : '' }` ), element( 'b', '', rateText( n ) ) );
+		row.append( element( 'span', '', `${ from === 'hq' ? 'HQ' : sourceName( from ) }${ count > 1 ? ` ×${ count }` : '' }` ), element( 'b', '', res === 'power' ? `${ n > 0 ? '+' : '' }${ Math.round( n * 10 ) / 10 }` : rateText( n ) ) );
 		list.append( row );
 
 	}
 
+	if ( res === 'power' ) return [ element( 'b', '', '⚡ Power supply and demand' ), list ];
 	const have = Math.floor( colony.stock[ res ] ?? 0 );
 	const out = [ element( 'b', '', `${ info?.icon ?? '' } ${ info?.name ?? res }: ${ res === 'cash' ? `$${ have }` : have }` ) ];
 	out.push( lines.length ? list : element( 'p', 'cv-none', 'Nothing is making or using it right now.' ) );
@@ -654,7 +666,8 @@ export function lockedAt( colony, kind ) {
 	}
 
 	if ( kind.tech && ! ( colony?.techs ?? [] ).includes( kind.tech ) ) return `🔬 ${ TECHS.find( tech => tech.id === kind.tech ).name }`;
-	return null;
+	const missing = missingBuilding( colony, kind.id );
+	return missing ? why( 'needs-' + missing ) : null;
 
 }
 
@@ -702,6 +715,13 @@ export function growStep( player, what, arg ) {
 }
 
 export function why( reason, kind = null ) {
+
+	if ( reason?.startsWith( 'needs-' ) ) {
+
+		const name = kindOf( reason.slice( 6 ) ).name.toLowerCase();
+		return `Needs ${ /^[aeiou]/.test( name ) ? 'an' : 'a' } ${ name }`;
+
+	}
 
 	return {
 		radiation: 'Leave one cell between reactors and habitats.',

@@ -76,11 +76,12 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<div class="cv-top">
 				<b class="cv-level"></b>
 				<div class="cv-stores"></div>
-				<span class="cv-power small"></span>
+				<button class="cv-store cv-power" data-res="power"></button>
 			</div>
 			<p class="cv-next small" role="status"></p>
 			<p class="cv-note small" role="status" hidden></p>
 			<div class="cv-info small" hidden></div>
+			<div class="cv-info cv-preview small" hidden></div>
 			<div class="cv-bottom">
 				<div class="build-preview small"></div>
 				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
@@ -147,8 +148,25 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			render();
 
 		};
-		root.querySelector( '.cv-stores' ).addEventListener( 'pointerdown', explain );
-		root.querySelector( '.cv-stores' ).addEventListener( 'click', explain );
+		const top = root.querySelector( '.cv-top' );
+		const preview = root.querySelector( '.cv-preview' );
+		top.addEventListener( 'pointerdown', event => {
+
+			preview.hidden = true;
+			explain( event );
+
+		} );
+		top.addEventListener( 'click', explain );
+		top.addEventListener( 'pointerover', event => {
+
+			if ( event.pointerType !== 'mouse' ) return;
+			const res = event.target.closest( '[data-res]' )?.dataset.res;
+			const colony = colonyNow();
+			preview.hidden = ! res || ! colony || res === explaining;
+			if ( ! preview.hidden ) preview.replaceChildren( ...sourcesInfo( colony, res ) );
+
+		} );
+		top.addEventListener( 'pointerleave', () => preview.hidden = true );
 		root.querySelector( '.cv-quarry' ).addEventListener( 'click', () => {
 
 			count( 'view_quarry' );
@@ -699,7 +717,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		cash.title = 'Mars dollars: where they come from';
 		cash.append( element( 'b', '', `💵 $${ Math.floor( colony.stock.cash ) }` ) );
 		const homes = homesOf( colony );
-		const people = homes ? [ element( 'span', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
+		const people = homes ? [ element( 'button', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
+		if ( homes ) people[ 0 ].dataset.res = 'people';
 		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $24 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
 		const chips = [ cash, ...people, ...shown( colony ).map( res => {
 
@@ -712,7 +731,14 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'small', rate < 0 ? 'down' : rate > 0 ? 'up' : '', rate ? ` ${ rateText( rate ) }` : '' ) );
 			return node;
 
-		} ), ...loadNow() ? [ element( 'span', 'cv-store', `🚚 ${ loadNow() }` ) ] : [] ];
+		} ) ];
+		if ( loadNow() ) {
+
+			const cargo = element( 'button', 'cv-store', `🚚 ${ loadNow() }` );
+			cargo.dataset.res = 'cargo';
+			chips.push( cargo );
+
+		}
 		// (Put in only when what they say changes, so a chip isn't swapped under a tap.)
 		const stores = root.querySelector( '.cv-stores' );
 		const said = chips.map( chip => `${ chip.className }:${ chip.title }:${ chip.textContent }` ).join( '|' );
@@ -724,8 +750,9 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		}
 		const p = rates.power;
 		const power = root.querySelector( '.cv-power' );
-		power.className = `cv-power small${ p.share < 1 ? ' short' : '' }`;
-		power.textContent = `⚡ ${ Math.round( p.made * 10 ) / 10 } / ${ p.used }${ p.share < 1 ? ` · at ${ Math.round( p.share * 100 ) }%` : '' }${ p.storm > 0.05 ? ' · 🌪️ storm' : '' }`;
+		power.classList.toggle( 'short', p.share < 1 );
+		const short = p.share < 1 ? ` · short ${ Math.ceil( ( p.used - p.made ) * 10 ) / 10 } · production at ${ Math.floor( p.share * 100 ) }%` : '';
+		power.textContent = `⚡ ${ Math.round( p.made * 10 ) / 10 } made / ${ p.used } used${ short }${ p.storm > 0.05 ? ' 🌪️' : '' }`;
 		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
 		const broke = stuck( colony );
 		const aidButton = root.querySelector( '.cv-aid' );
@@ -757,6 +784,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			if ( ! affords( colony, kind.cost ) ) button.classList.add( 'dear' );
 			const locked = lockedAt( colony, kind );
 			if ( locked ) button.classList.add( 'locked' );
+			button.disabled = !! locked;
 			const cost = locked ? `🔒 ${ locked }` : costText( kind.cost );
 			button.title = `${ kind.name } (${ i + 1 }): ${ kind.does }`;
 			button.append( fillIcon( element( 'span', 'icon', '' ), kind.id, kind.icon ), element( 'b', '', kind.name ), element( 'span', 'cost', cost ) );

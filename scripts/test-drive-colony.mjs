@@ -91,19 +91,19 @@ describe( 'building', () => {
 		r = R.build( c, 'drill', 1, 7, calm );
 		assert.ok( r.ok );
 		c = r.colony;
-		assert.equal( R.build( c, 'reactor', 3, 3, calm ).reason, 'cost' );
+		assert.equal( R.build( c, 'reactor', 3, 3, calm ).reason, 'needs-smelter' );
 		assert.ok( R.build( c, 'smelter', 3, 3, calm ).ok );
 
 	} );
 
 	test( 'taking one down gives half back', () => {
 
-		const c = R.build( R.newColony( calm ), 'smelter', 3, 3, calm ).colony;
+		const c = R.build( R.build( R.newColony( calm ), 'drill', 1, 7, calm ).colony, 'smelter', 3, 3, calm ).colony;
 		const r = R.remove( c, 3, 3, calm );
 		assert.ok( r.ok );
-		assert.equal( r.colony.stock.steel, 75 + 12 );
-		assert.equal( r.colony.stock.cash, 180 + 60 );
-		assert.equal( r.colony.places.length, 0 );
+		assert.equal( r.colony.stock.steel, 65 + 12 );
+		assert.equal( r.colony.stock.cash, 135 + 60 );
+		assert.equal( r.colony.places.length, 1 );
 		assert.equal( R.remove( r.colony, 3, 3, calm ).reason, 'none' );
 
 	} );
@@ -167,6 +167,7 @@ describe( 'the colony at work', () => {
 		assert.ok( storm, 'a storm within a few months' );
 		let c = R.newColony( storm );
 		c = { ...c, stock: { cash: 1000, steel: 500, water: 100, ore: 0 } };
+		c.places.push( { k: 'smelter', x: 3, y: 3 } );
 		c = R.build( c, 'solar', 0, 0, storm ).colony;
 		c = R.build( c, 'reactor', 1, 0, storm ).colony;
 		const p = R.powerOf( c, storm );
@@ -253,7 +254,7 @@ describe( 'chapter 2: colonists, oxygen, food, orders', () => {
 
 		let c = R.newColony( calm );
 		c = { ...c, spent: 0, stock: { ...c.stock, cash: 5000, steel: 500, water: 100 } };
-		for ( const [ k, x, y ] of [ [ 'reactor', 0, 0 ], [ 'drill', 1, 7 ], [ 'drill', 2, 7 ], [ 'depot', 0, 1 ] ] ) {
+		for ( const [ k, x, y ] of [ [ 'drill', 1, 7 ], [ 'drill', 2, 7 ], [ 'smelter', 6, 6 ], [ 'reactor', 0, 0 ], [ 'depot', 0, 1 ] ] ) {
 
 			const r = R.build( c, k, x, y, calm );
 			assert.ok( r.ok, `${ k } ${ r.reason }` );
@@ -479,9 +480,10 @@ describe( 'chapter 3: research and land', () => {
 	test( 'the lab makes research points only with crew, past any store', () => {
 
 		let c = grown( 6 );
+		c.places.push( { k: 'habitat', x: 3, y: 3 } );
 		const lab = R.build( c, 'lab', 0, 1, calm );
 		assert.ok( lab.ok, lab.reason );
-		c = { ...lab.colony, places: [ ...lab.colony.places, { k: 'reactor', x: 0, y: 2 } ], people: 0 };
+		c = { ...lab.colony, places: [ ...lab.colony.places.filter( place => place.k !== 'habitat' ), { k: 'reactor', x: 0, y: 2 } ], people: 0 };
 		assert.equal( R.runColony( c, calm + 10 * H ).stock.science, c.stock.science );
 		c = { ...c, people: 3 };
 		const later = R.runColony( c, calm + 10 * H );
@@ -511,6 +513,7 @@ describe( 'chapter 3: research and land', () => {
 		assert.equal( R.truckOf( c ), 200 );
 		assert.equal( R.homesOf( { ...c, places: [ ...c.places, { k: 'habitat', x: 0, y: 1 } ] } ), 10 );
 		assert.equal( R.build( grown( 7 ), 'methane', 0, 1, calm ).reason, 'tech' );
+		c.places.push( { k: 'drill', x: 1, y: 7 }, { k: 'habitat', x: 3, y: 3 } );
 		assert.ok( R.build( c, 'methane', 0, 1, calm ).ok );
 
 	} );
@@ -607,6 +610,7 @@ describe( 'chapter 5: the spaceport and terraforming', () => {
 
 		let c = grown( 11 );
 		assert.equal( R.exportMetals( c, 100, calm ).reason, 'port' );
+		c.places.push( { k: 'methane', x: 3, y: 3 } );
 		const r = R.build( c, 'spaceport', 0, 1, calm );
 		assert.ok( r.ok, r.reason );
 		c = r.colony;
@@ -629,6 +633,7 @@ describe( 'chapter 5: the spaceport and terraforming', () => {
 		assert.equal( R.build( c, 'terraformer', 0, 1, calm ).reason, 'tech' );
 		c = R.research( c, 'sabatier', calm ).colony;
 		c = R.research( c, 'atmosphere', calm ).colony;
+		c.places.push( { k: 'drill', x: 1, y: 7 }, { k: 'methane', x: 3, y: 3 } );
 		c = R.build( c, 'terraformer', 0, 1, calm ).colony;
 		c = { ...c, places: [ ...c.places, { k: 'reactor', x: 0, y: 2 } ] };
 		c = R.runColony( c, calm + 10 * H );
@@ -679,7 +684,7 @@ describe( 'the Worker: /api/colony', () => {
 
 	} );
 
-	test( 'the Worker accepts a nearby rock again four minutes after impact', async () => {
+	test( 'the Worker accepts a nearby rock again one hour after impact', async () => {
 
 		const base = d1();
 		const me = player( base );
@@ -687,7 +692,7 @@ describe( 'the Worker: /api/colony', () => {
 		const rock = R.ROCKS.find( rock => Math.hypot( rock.east, rock.north ) < 180 );
 		const rocks = [ rock.id ];
 		const hit = calm + 5000;
-		const ready = hit + 4 * 60 * 1000;
+		const ready = hit + 60 * 60 * 1000;
 		const first = await call( unloadColony, base, { ...me, rocks, smashedAt: [ hit ] }, hit + 2000 );
 		assert.equal( first.status, 200 );
 		assert.equal( first.body.colony.rocks[ rock.id ], hit );
@@ -884,6 +889,7 @@ test( 'reactor gap works both ways and old neighbours still load and pay adjuste
 	colony.stock.cash = colony.stock.water = colony.stock.steel = 500;
 	colony.places = [ { k: 'habitat', x: 1, y: 1 } ];
 	assert.equal( R.buildBlock( colony, 'reactor', 1, 2 ), 'radiation' );
+	colony.places.push( { k: 'smelter', x: 0, y: 0 } );
 	assert.equal( R.buildBlock( colony, 'reactor', 2, 2 ), null );
 	colony.places.push( { k: 'reactor', x: 1, y: 2 } );
 	assert.equal( R.buildBlock( colony, 'habitat', 1, 3 ), 'radiation' );
@@ -892,5 +898,24 @@ test( 'reactor gap works both ways and old neighbours still load and pay adjuste
 	const saved = R.readColony( colony );
 	assert.deepEqual( saved.places, colony.places );
 	assert.ok( Math.abs( R.ratesOf( saved, calm ).cash - 3 * R.TAX * ( 0.6 + 0.95 ) ) < 1e-6 );
+
+} );
+
+test( 'feed buildings gate new construction only, with habitat first', () => {
+
+	const c = grown( 12, { techs: [ 'robots', 'sabatier', 'atmosphere' ] } );
+	const block = id => R.buildBlock( c, id, 0, 0 );
+	assert.equal( block( 'habitat' ), null );
+	for ( const id of [ 'smelter', 'electrolyser', 'greenhouse', 'methane', 'terraformer' ] ) assert.equal( block( id ), 'needs-drill' );
+	assert.equal( block( 'silo' ), 'needs-depot' );
+	assert.equal( block( 'hauler' ), 'needs-smelter' );
+	assert.equal( block( 'spaceport' ), 'needs-methane' );
+	c.places.push( { k: 'drill', x: 1, y: 7 } );
+	assert.equal( block( 'smelter' ), null );
+	assert.equal( block( 'terraformer' ), 'needs-methane' );
+	for ( const id of [ 'lab', 'electrolyser', 'greenhouse', 'methane' ] ) assert.equal( block( id ), 'needs-habitat' );
+	c.places.push( { k: 'habitat', x: 2, y: 2 } );
+	assert.equal( block( 'electrolyser' ), null );
+	assert.equal( R.readColony( c ).places.filter( p => p.k === 'silo' ).length, 10 );
 
 } );
