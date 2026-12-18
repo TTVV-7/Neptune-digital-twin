@@ -8657,6 +8657,8 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
   gets through the glass anyway (a bump in front of the glass hides it from the Driver's rays, and
   a slow phone frame moves the car metres). Under the dome the car's gravity is half the Earth's
   (`ballRoll.gravity()`, which `main.js` gives the Driver each frame); out of it, Ceres's again.
+  A Discovery's beacon (finds.js) standing under the dome isn't drawn (`ballRoll.covers`, main.js's
+  `hidden`; Tom: no "beam of light in the middle"), its pin and pointer still are.
 - **The ball** is our own physics, stepped each frame in the page (`ball-rules.js`'s `stepBall`, at
   least 60 steps a second) on the world's own heights (`body.heightAt`, made-up craters and all):
   its own gravity, 6.5 m/s² whatever the world's (Ceres's own kept a kick in the air for most of a
@@ -8673,10 +8675,11 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
   off at about 85 km/h, 3 to 5 m up at most; a hit off the nose's corner goes 10 to 15° off the
   car's way. (Before, it left 30° up in Ceres's ×6 gravity: 47 m up from a 72 km/h hit.)
 - **The ball cam** (Y, or the chip's **Ball cam** button; on unless turned off, kept in this browser
-  as `world-drive.ball-cam`): the chase camera turns to look past the car at the ball while it's
-  within 350 m, the whole dome (`driver.focus`, `focusOn`, drive.js's `turnToFocus`), eased round,
-  looking up at most 22° and never so far that the car drops out of the bottom of the view. Off, or with the ball far
-  away, it's the usual chase camera.
+  as `world-drive.ball-cam`): the chase camera turns to look past the car at the ball while the
+  car's in the dome (Tom: "a ball cam when you're in the dome"), or with no dome within 350 m
+  (`driver.focus`, `focusOn`, drive.js's `turnToFocus`), eased round, looking up at most 22° and
+  never so far that the car drops out of the bottom of the view. Off, or out of the dome, it's the
+  usual chase camera.
 - **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
   score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every
   0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car off the ground, the ball over

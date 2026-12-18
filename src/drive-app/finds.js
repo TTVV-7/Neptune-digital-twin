@@ -99,7 +99,7 @@ const Y = new Vector3( 0, 1, 0 );
 // pause(): pause the drive, before the book opens over it (as every other dialog opened mid-drive
 // does: drive.js listens for its keys before the book could stop them); menu: the pause menu (its
 // .finds-pointer-toggle).
-export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {}, menu = null } = {} ) {
+export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {}, menu = null, hidden = () => false } = {} ) {
 
 	// The finds collected here: { id: ms }.
 	let at = load();
@@ -393,10 +393,12 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			const place = placeOf( id );
 			const metres = distance( place, car, radius );
 			if ( metres > BEACONS ) continue;
+			// (No beam standing in the Ceres ball's dome: main.js's `hidden`.)
+			const under = hidden( place.lat, place.lon );
 			if ( metres < CUBE_NEAR * cubeScale( world ) && ( ! closest || metres < closest.metres ) ) closest = { id, place, metres };
 			const colour = has( id ) ? CYAN : GOLD;
 			const { tall, wide } = scaleOf( world );
-			put( place, clamp( metres * tall[ 0 ], tall[ 1 ], tall[ 2 ] ), clamp( metres * wide[ 0 ], wide[ 1 ], wide[ 2 ] ), colour );
+			if ( ! under ) put( place, clamp( metres * tall[ 0 ], tall[ 1 ], tall[ 2 ] ), clamp( metres * wide[ 0 ], wide[ 1 ], wide[ 2 ] ), colour );
 			// The nearest not yet found within RING: the ring round its collecting distance.
 			if ( metres < scaleOf( world ).ring && ! has( id ) && ( ! nearest || metres < nearest.metres ) ) nearest = { place, metres };
 

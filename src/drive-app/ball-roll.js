@@ -275,7 +275,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		}
 		draw( dt, ground );
 		const away = Math.max( 0, Math.hypot( ball.x - x, ball.y - y ) - BALL.radius );
-		focus( cam && away < FOCUS_NEAR );
+		// Under the dome, the ball cam's always looking at the ball; with no dome, while it's near.
+		focus( cam && ( dome ? carIn : away < FOCUS_NEAR ) );
 		hud.show( { away, touches: tally.touches, longest: tally.longest, cam } );
 
 	}
@@ -444,6 +445,14 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		},
 		// The ball cam on or off (the chip's button, Y).
 		setCam,
+		// Whether a place (degrees) is under the dome: finds.js leaves out a Discovery's beacon there.
+		covers( lat, lon ) {
+
+			if ( ! dome || ! origin || world !== BALL_WORLD ) return false;
+			const { x, y } = localOf( origin, radius(), lat, lon );
+			return inDome( dome, x, y );
+
+		},
 		// A drop-in somewhere new: the ball's put ahead of the car there.
 		dropping() {
 

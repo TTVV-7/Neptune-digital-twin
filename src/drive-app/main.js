@@ -1179,6 +1179,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		menu: $( 'pause' ),
 		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
 		onCollect: () => driver.rush( RUSH ),
+		// Tom (Dec 18): no beam of light standing in the middle of the Ceres ball's dome.
+		hidden: ( lat, lon ) => ballRoll?.covers( lat, lon ) ?? false,
 	} );
 	finds.setWorld( world );
 	// The hardware people left on these worlds (world-hardware.js): landers, rovers and crash sites, set
