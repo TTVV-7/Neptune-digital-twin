@@ -768,7 +768,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -5060,6 +5060,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
+		// Under the ball's dome on Ceres, its heavier gravity (ball-roll.js); out of it, the world's again.
+		if ( offEarth() && state.mode === 'driving' ) {
+
+			const g = ballRoll?.gravity() ?? WORLDS[ world ].gravity ?? 1;
+			if ( driver.gravity !== g ) {
+
+				driver.gravity = g;
+				driver.effects.gravity = g;
+
+			}
+
+		}
 		baseCollect?.update();
 		basePin?.update();
 		colonyPin?.update();

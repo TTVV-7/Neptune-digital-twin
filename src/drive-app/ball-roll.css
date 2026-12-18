@@ -26,6 +26,27 @@
 
 #drive-ui .ball-chip[hidden] { display: none; }
 
+/* The ball cam's switch: the one part of the chip that takes a tap. */
+#drive-ui .ball-chip .ball-cam {
+	pointer-events: auto;
+	margin: -2px -8px -2px 4px;
+	padding: 3px 10px;
+	border: 1px solid rgba( 47, 230, 200, 0.45 );
+	border-radius: 999px;
+	background: transparent;
+	font: inherit;
+	color: var( --ink );
+	opacity: 0.75;
+	cursor: pointer;
+}
+
+#drive-ui .ball-chip .ball-cam.on {
+	background: #2fe6c8;
+	border-color: #2fe6c8;
+	color: #07131f;
+	opacity: 1;
+}
+
 #drive-ui .ball-chip .ball-dot {
 	width: 10px;
 	height: 10px;

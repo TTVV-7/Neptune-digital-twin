@@ -12,22 +12,40 @@ const RAD = Math.PI / 180;
 
 export const BALL_WORLD = 'ceres';
 
-// The ball: its radius (m), how much of its speed into the ground it bounces back with, its roll
-// slowing (1/s), its air drag (1/s), its top speed (m/s), under what speed into the ground (m/s) it
-// stops bouncing and rolls, and how many times the world's gravity pulls it (Ceres's own, a
-// thirty-fifth of the Earth's, would keep a kick in the air for most of a minute: it's heavier for
-// fun: six times, about the Moon's, so a kick still floats but comes back down).
-export const BALL = { radius: 2.6, bounce: 0.45, roll: 0.12, drag: 0.01, most: 60, settle: 0.8, weight: 6 };
+// The ball: its radius (m), how much of its speed into the ground or the dome it bounces back
+// with, its roll slowing (1/s), its air drag (1/s), its top speed (m/s), under what speed into the
+// ground (m/s) it stops bouncing and rolls, and its gravity (m/s², whatever the world's: Ceres's
+// own, a thirty-fifth of the Earth's, kept a kick in the air for most of a minute; at six times
+// that, Tom found it floaty, "shoots straight up", Dec 18. Two thirds of the Earth's, as heavy as a
+// big ball feels in a car game, comes down in a second or two).
+export const BALL = { radius: 2.6, bounce: 0.5, roll: 0.12, drag: 0.01, most: 60, settle: 0.8, gravity: 6.5 };
 
 // Where it's put (m ahead of the car), how far behind (m) it's left before it's brought back ahead,
 // and how far (m) its frame's origin may be from it before the frame's moved to it.
 export const KEEP = { ahead: 18, leash: 800, reframe: 2000 };
 
+// The glass dome it plays in (Tom, Dec 18: "in a dome so the gravity works similar"): put down
+// round the ball with it, its middle where the ball's dropped. Half an egg on its side: `radius` m
+// across its floor, `height` m to its top; the ball bounces off its inside with `bounce` of its
+// speed into it, and never leaves (under the floor's height there, a straight wall, `skirt` m deep
+// into the ground for the bumps). The car drives in and out by its `doors` (at these headings from
+// the way the car faced, `door` m wide and `doorHigh` tall: under the ball, which can't get out by
+// them). In it the car's gravity is `carGravity` of the Earth's (half: it still jumps, but comes
+// down). Its glass stops the car up to `wallHigh` m over the floor, higher than a car thrown off
+// it ever goes (a hard hit throws it up as much as 17 m in the dome's gravity), and its top's left
+// open: the Driver looks for the ground from over the car, and mustn't find it on the roof.
+export const DOME = { radius: 60, height: 34, bounce: 0.6, skirt: 8, doors: [ 90, 270 ], door: 12, doorHigh: 4.6, carGravity: 0.5, wallHigh: 24 };
+
 // The car as the ball meets it: a capsule along it, this thick (m, radius), its middle this high
 // over its wheels; it bounces the ball back with `bounce` of the speed into it, the car `share` of
 // the two's mass (heavy), and every hit gives the ball a little more (`kick` m/s off the car, `lift`
 // m/s up) so a nudge still moves it. The car loses `slow` of its speed into the ball.
-export const CAR = { radius: 1.1, middle: 0.8, bounce: 0.55, share: 0.85, kick: 2.5, lift: 1.2, slow: 0.12 };
+// Which way it goes (Tom, Dec 18: "should let the ball hit forward not just straight up"): the
+// ball meets the car's nose low down on itself, so the touch's own line points up (30° and more);
+// it's sent off along the ground's way of that line turned `steer` of the way toward the car's
+// heading (all of it for a hit square on the nose, none from the side), and up only `rise` as
+// steeply as that line.
+export const CAR = { radius: 1.1, middle: 0.8, bounce: 0.55, share: 0.85, kick: 2.5, lift: 0.6, slow: 0.12, steer: 0.6, rise: 0.6 };
 
 // The points (before the stunt multiplier): a hit at `hitMin` m/s or more into the ball, at most
 // once every `gap` s; a big kick at `bigMin` m/s or more; an air touch with the car off the ground
@@ -97,6 +115,98 @@ function againstGround( ball, ground ) {
 
 }
 
+// A dome { x, y (its middle, in the ball's frame), z (its floor's height there), heading (the
+// way its doors are turned from: DOME.doors are from it) } put round a ball dropped at (x, y) on
+// ground( x, y ), by a car going `heading`.
+export function domeAt( x, y, ground, heading = 0 ) {
+
+	return { x, y, z: ground( x, y ), heading };
+
+}
+
+// How near (m) the car's middle comes to the glass (half a car's length and a little).
+const CAR_ROOM = 2.6;
+
+// Whether (x, y) is in one of the dome's doorways (out from its middle that way, and less than
+// half a door from the door's line, a car's half width in from its posts).
+export function atDoor( dome, x, y ) {
+
+	const [ dx, dy ] = [ x - dome.x, y - dome.y ];
+	return DOME.doors.some( door => {
+
+		const h = ( dome.heading + door ) * RAD;
+		const [ ox, oy ] = [ Math.sin( h ), Math.cos( h ) ];
+		return dx * ox + dy * oy > 0 && Math.abs( dx * oy - dy * ox ) < DOME.door / 2 - 1;
+
+	} );
+
+}
+
+// The glass as the car meets it, whatever the Driver's rays made of it (a bump in the ground in
+// front of the glass hides it from them, and a slow frame on a phone moves the car metres): from
+// `was` { x, y } to `now` { x, y } `over` m over the dome's floor, through the glass but not a
+// door, it's put back on the side it came from. Returns null (it's fine) or where to put it.
+export function keepCar( dome, was, now, over = 0 ) {
+
+	if ( ! dome || ! was || over > DOME.wallHigh ) return null;
+	const before = Math.hypot( was.x - dome.x, was.y - dome.y );
+	const after = Math.hypot( now.x - dome.x, now.y - dome.y );
+	const inside = before < DOME.radius;
+	const limit = inside ? DOME.radius - CAR_ROOM : DOME.radius + CAR_ROOM;
+	if ( inside ? after <= limit : after >= limit ) return null;
+	if ( atDoor( dome, now.x, now.y ) || atDoor( dome, was.x, was.y ) ) return null;
+	const k = limit / Math.max( after, 1e-6 );
+	return { x: dome.x + ( now.x - dome.x ) * k, y: dome.y + ( now.y - dome.y ) * k };
+
+}
+
+// How far (x, y, z) is through the dome's shell, as the ball's middle may go: under 1 inside.
+// (Under the floor's height, as at it: the wall's straight down there.)
+function domeShare( dome, x, y, z, inset = BALL.radius ) {
+
+	const a = DOME.radius - inset;
+	const c = DOME.height - inset;
+	const up = Math.max( 0, z - dome.z );
+	return Math.hypot( ( x - dome.x ) / a, ( y - dome.y ) / a, up / c );
+
+}
+
+// Whether (x, y) is under the dome (the car's gravity there: ball-roll.js).
+export function inDome( dome, x, y ) {
+
+	return !! dome && Math.hypot( x - dome.x, y - dome.y ) < DOME.radius;
+
+}
+
+// Keeps the ball inside the dome, bouncing it off the glass; whether it touched.
+export function againstDome( ball, dome ) {
+
+	const share = domeShare( dome, ball.x, ball.y, ball.z );
+	if ( share <= 1 ) return false;
+	const a = DOME.radius - BALL.radius;
+	const c = DOME.height - BALL.radius;
+	const [ dx, dy ] = [ ball.x - dome.x, ball.y - dome.y ];
+	const up = Math.max( 0, ball.z - dome.z );
+	// Back onto the shell (along the line from its middle: near enough for a bounce)...
+	ball.x = dome.x + dx / share;
+	ball.y = dome.y + dy / share;
+	if ( up > 0 ) ball.z = dome.z + up / share;
+	// ...and its speed out through it turned back in.
+	let n = [ dx / ( a * a ), dy / ( a * a ), up / ( c * c ) ];
+	const length = Math.hypot( ...n ) || 1;
+	n = n.map( v => v / length );
+	const out = ball.vx * n[ 0 ] + ball.vy * n[ 1 ] + ball.vz * n[ 2 ];
+	if ( out > 0 ) {
+
+		ball.vx -= ( 1 + DOME.bounce ) * out * n[ 0 ];
+		ball.vy -= ( 1 + DOME.bounce ) * out * n[ 1 ];
+		ball.vz -= ( 1 + DOME.bounce ) * out * n[ 2 ];
+
+	}
+	return true;
+
+}
+
 function clampSpeed( ball ) {
 
 	const speed = Math.hypot( ball.vx, ball.vy, ball.vz );
@@ -108,14 +218,14 @@ function clampSpeed( ball ) {
 
 }
 
-// A step of `dt` s on ground( x, y ) in `gravity` m/s² (the world's: the ball's weight multiplies
-// it): falling, drag, bouncing, and rolling down slopes (the ground pushing back along its normal
-// leaves the slope's pull). Cut into steps of at most 1/60 s.
-export function stepBall( ball, dt, ground, gravity ) {
+// A step of `dt` s on ground( x, y ) in `gravity` m/s² (BALL.gravity's), inside `dome` (or none:
+// see domeAt): falling, drag, bouncing, and rolling down slopes (the ground pushing back along its
+// normal leaves the slope's pull). Cut into steps of at most 1/60 s.
+export function stepBall( ball, dt, ground, gravity = BALL.gravity, dome = null ) {
 
 	const steps = Math.max( 1, Math.ceil( dt * 60 ) );
 	const h = dt / steps;
-	const g = gravity * BALL.weight;
+	const g = gravity;
 	for ( let i = 0; i < steps; i ++ ) {
 
 		ball.vz -= g * h;
@@ -126,6 +236,7 @@ export function stepBall( ball, dt, ground, gravity ) {
 		ball.x += ball.vx * h;
 		ball.y += ball.vy * h;
 		ball.z += ball.vz * h;
+		if ( dome ) againstDome( ball, dome );
 		const touching = againstGround( ball, ground );
 		if ( touching ) {
 
@@ -173,12 +284,25 @@ export function hitByCar( ball, car ) {
 	const into = ( ball.vx - car.vx ) * n[ 0 ] + ( ball.vy - car.vy ) * n[ 1 ] + ( ball.vz - car.vz ) * n[ 2 ];
 	if ( into >= 0 ) return { speed: 0, carSlow: 0 };
 	const j = - ( 1 + CAR.bounce ) * into * CAR.share;
+	// Which way it's sent (see CAR): along the ground, turned toward the car's heading the more
+	// squarely it's hit on the nose; and up, a little.
+	const flat = Math.hypot( n[ 0 ], n[ 1 ] );
+	let [ wx, wy ] = flat > 1e-6 ? [ n[ 0 ] / flat, n[ 1 ] / flat ] : [ fx, fy ];
+	// (Behind the car, reversing into it: toward the way it's backing.)
+	const facing = wx * fx + wy * fy;
+	const toward = CAR.steer * Math.abs( facing );
+	const [ ax, ay ] = facing >= 0 ? [ fx, fy ] : [ - fx, - fy ];
+	[ wx, wy ] = [ wx + ( ax - wx ) * toward, wy + ( ay - wy ) * toward ];
+	const size = Math.hypot( wx, wy ) || 1;
+	[ wx, wy ] = [ wx / size, wy / size ];
+	let way = [ wx * flat, wy * flat, n[ 2 ] * CAR.rise ];
+	const wayLength = Math.hypot( ...way ) || 1;
+	way = way.map( v => v / wayLength );
 	// A kick off the car (along the ground) and up, more the harder it's hit (all of it from 10 m/s).
 	const more = Math.min( 1, - into / 10 );
-	const ground = Math.hypot( n[ 0 ], n[ 1 ] ) || 1;
-	ball.vx += n[ 0 ] * j + n[ 0 ] / ground * CAR.kick * more;
-	ball.vy += n[ 1 ] * j + n[ 1 ] / ground * CAR.kick * more;
-	ball.vz += n[ 2 ] * j + CAR.lift * more;
+	ball.vx += way[ 0 ] * j + wx * CAR.kick * more;
+	ball.vy += way[ 1 ] * j + wy * CAR.kick * more;
+	ball.vz += way[ 2 ] * j + CAR.lift * more;
 	clampSpeed( ball );
 	ball.grounded = false;
 	return { speed: - into, carSlow: - into * CAR.slow };
