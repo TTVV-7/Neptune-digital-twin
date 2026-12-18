@@ -94,7 +94,7 @@ import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
 import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
-import { COLONY_CREDITS, createMarsColony } from './mars-colony.js';
+import { COLONY_CREDITS, COLONY_TRUCK, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
@@ -1321,6 +1321,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function leaveColonyView() {
 
 		colonyView.close();
+		if ( state.vehicle !== COLONY_TRUCK && state.mode === 'paused' ) return swapVehicle( COLONY_TRUCK );
 		if ( state.mode === 'paused' ) resume();
 
 	}
@@ -3681,7 +3682,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		recentre( { lat, lon, height } );
 		state.place = { ...place, height };
 		removeVehicle();
-		const vehicle = panel.vehicle;
+		const colony = world === COLONY.world && ( place.id === 'mars-colony' || place.id === 'mars-colony-quarry' );
+		const vehicle = colony ? COLONY_TRUCK : panel.vehicle;
 		const vehicleLoading = loadVehicle( models, vehicle ).then( entry => {
 
 			entry.pivot.visible = false;
@@ -4513,6 +4515,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} catch ( err ) {
 
 			screens.toast( `The ${ vehicle.name.toLowerCase() } didn't load: ${ err.message }` );
+			if ( vehicle === COLONY_TRUCK && state.mode === 'paused' ) resume();
 
 		}
 

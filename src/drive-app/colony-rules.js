@@ -15,11 +15,11 @@ import { stormAt } from './mars-weather-rules.js';
 // more than selling the ore.
 //
 // Chapter 2, colonists (from level 2, an Outpost): habitats house them, and supply ships from Earth
-// bring them (SHIP_EVERY hours, ARRIVE at a time, while there are homes free, each with a kit of
+// bring them (every SHIP_EVERY ms, ARRIVE at a time, while there are homes free, each with a kit of
 // oxygen and food). Each breathes BREATHE oxygen and eats EAT food an hour, and pays TAX Mars dollars
 // an hour: a colony's living income. Short of either, they leave (LEAVE an hour). Electrolysers
 // split water into oxygen and greenhouses grow food; both need crew (colonists), and short of crew
-// they run at the share there is. Earth posts orders (ORDER_EVERY hours, the same for everyone):
+// they run at the share there is. Earth posts orders (every ORDER_EVERY ms, the same for everyone):
 // deliver so much of something before the next lot for more than the market pays.
 //
 // Plain data and small functions, nothing of three.js or the browser, so the Worker uses them too
@@ -29,7 +29,7 @@ import { stormAt } from './mars-weather-rules.js';
 // How it stays fair (stage 1 pays no coins, but it's still the same game on every device):
 // - What the colony makes is worked out from the Worker's clock (runColony), in steps, power and
 //   storms and stores and all, up to RUN_MOST hours away.
-// - A haul of ore is unloaded only if it could have been driven: the rocks named, from the HQ round
+// - A haul of ore is unloaded only if it could have been driven: the rocks named, from the quarry round
 //   them all and back, at the fastest a car goes (FASTEST), in no less time than since the last
 //   unload; each rock once in REGROW; at most a truck bed's worth.
 
@@ -45,7 +45,7 @@ export const COLONY = { world: 'mars', lat: 18.4812, lon: 77.56142 };
 // y north, from its south-west cell (0, 0).
 export const GRID = { size: 10, cell: 14 };
 // The HQ (the lander you came in) fills the middle four cells; its unloading bay is round it.
-export const HQ = { x: 4, y: 4, w: 2, h: 2, power: 4, store: 120, reach: 24 };
+export const HQ = { x: 4, y: 4, w: 2, h: 2, power: 4, store: 600, reach: 24 };
 // The grid's ice: buried ice under two patches of the plain. Drills go only here.
 // (Cells past the first 10 a side, x or y below 0 or above 9, are land bought later, LAND.)
 export const ICE = [ [ 1, 7 ], [ 2, 7 ], [ 1, 8 ], [ 2, 8 ], [ 7, 1 ], [ 8, 1 ], [ 8, 2 ],
@@ -92,20 +92,20 @@ export function costText( cost, share = 1 ) {
 // (`use`), what each makes and takes an hour at full power, and how much each store holds more.
 export const KINDS = [
 	{ id: 'solar', name: 'Solar array', icon: '🔆', cost: { cash: 50, steel: 10 }, power: 6, solar: true, does: 'Makes 6 power. Dust storms cut it' },
-	{ id: 'drill', name: 'Ice drill', icon: '🧊', cost: { cash: 60, steel: 15 }, use: 3, makes: { water: 20 }, ice: true, does: '20 water an hour. Only on the ice (the pale cells)' },
-	{ id: 'smelter', name: 'Smelter', icon: '🏭', cost: { cash: 120, steel: 25 }, use: 5, takes: { ore: 60, water: 15 }, makes: { steel: 30 }, does: 'Turns 60 ore and 15 water an hour into 30 steel' },
-	{ id: 'depot', name: 'Storage depot', icon: '📦', cost: { cash: 50, steel: 20 }, store: 150, does: 'Every store holds 150 more' },
-	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { cash: 100, steel: 40 }, use: 4, makes: { ore: 25 }, does: 'Digs 25 ore an hour by itself, a lot slower than smashing rocks' },
+	{ id: 'drill', name: 'Ice drill', icon: '🧊', cost: { cash: 45, steel: 10 }, use: 3, makes: { water: 180 }, ice: true, does: '3 water/min. Only on the ice (the pale cells)' },
+	{ id: 'smelter', name: 'Smelter', icon: '🏭', cost: { cash: 120, steel: 25 }, use: 5, takes: { ore: 480, water: 120 }, makes: { steel: 240 }, does: 'Turns 8 ore and 2 water into 4 steel/min' },
+	{ id: 'depot', name: 'Storage depot', icon: '📦', cost: { cash: 50, steel: 20 }, store: 300, does: 'Every store holds 300 more' },
+	{ id: 'digger', name: 'Regolith digger', icon: '⛏️', cost: { cash: 75, steel: 30 }, use: 4, makes: { ore: 240 }, does: 'Digs 4 ore/min by itself, a lot slower than smashing rocks' },
 	{ id: 'reactor', name: 'Fission reactor', icon: '☢️', cost: { cash: 300, steel: 90, water: 30 }, power: 25, does: 'Makes 25 power, storm or no storm' },
 	// Chapter 2 (`level`: from which colony level).
-	{ id: 'habitat', name: 'Habitat', icon: '🏠', level: 2, cost: { cash: 150, steel: 30 }, use: 1, homes: 6, does: 'Homes for 6 colonists. Each pays $6 an hour, and breathes and eats' },
-	{ id: 'electrolyser', name: 'Oxygen plant', icon: '🫧', level: 2, cost: { cash: 180, steel: 35 }, use: 4, crew: 2, takes: { water: 10 }, makes: { oxygen: 20 }, does: 'Splits 10 water an hour into 20 oxygen. Needs 2 crew' },
+	{ id: 'habitat', name: 'Habitat', icon: '🏠', level: 2, cost: { cash: 120, steel: 25 }, use: 1, homes: 6, does: 'Homes for 6 colonists. Each pays $24 an hour, and breathes and eats' },
+	{ id: 'electrolyser', name: 'Oxygen plant', icon: '🫧', level: 2, cost: { cash: 150, steel: 30 }, use: 4, crew: 2, takes: { water: 10 }, makes: { oxygen: 20 }, does: 'Splits 10 water an hour into 20 oxygen. Needs 2 crew' },
 	{ id: 'greenhouse', name: 'Greenhouse', icon: '🥬', level: 2, cost: { cash: 140, steel: 25, water: 20 }, use: 3, crew: 2, takes: { water: 6 }, makes: { food: 16 }, does: 'Grows 16 food an hour from 6 water. Needs 2 crew' },
 	// Chapter 3 (`tech`: needs that research first; `one`: one a colony).
 	{ id: 'lab', name: 'Research lab', icon: '🔬', level: 6, cost: { cash: 900, steel: 140 }, use: 6, crew: 3, makes: { science: 5 }, does: '5 research points an hour, for the research tree. Needs 3 crew' },
 	{ id: 'silo', name: 'Big silo', icon: '🛢️', level: 6, cost: { cash: 700, steel: 160 }, store: 600, does: 'Every store holds 600 more' },
 	{ id: 'methane', name: 'Methane plant', icon: '⛽', level: 6, tech: 'sabatier', cost: { cash: 1200, steel: 180 }, use: 5, crew: 2, takes: { water: 12 }, makes: { fuel: 10 }, does: 'Turns 12 water an hour into 10 rocket fuel. Needs 2 crew' },
-	{ id: 'hauler', name: 'Auto-hauler', icon: '🚛', level: 7, tech: 'robots', cost: { cash: 1500, steel: 220 }, use: 4, makes: { ore: 70 }, does: 'A robot truck that brings 70 ore an hour from the quarry' },
+	{ id: 'hauler', name: 'Auto-hauler', icon: '🚛', level: 7, tech: 'robots', cost: { cash: 1500, steel: 220 }, use: 4, makes: { ore: 600 }, does: 'A robot truck that brings 10 ore/min from the quarry' },
 	// Chapter 5.
 	{ id: 'spaceport', name: 'Spaceport', icon: '🚀', level: 11, one: true, cost: { cash: 20000, steel: 2500, metals: 200 }, use: 10, does: 'Launches rare metals to Earth for coins (your account\'s, for the garage), and fuel runs to the outposts cost less' },
 	{ id: 'terraformer', name: 'Terraformer', icon: '🌍', level: 12, tech: 'atmosphere', cost: { cash: 8000, steel: 900, metals: 120 }, use: 8, takes: { water: 20, fuel: 4 }, makes: { terra: 10 }, does: 'Turns 20 water and 4 fuel an hour into 10 terraforming gas, for the shared meter that warms all of Mars' },
@@ -125,10 +125,10 @@ export const REFUND = 0.5;
 // 4 the outposts (Polar reach, Canyon reach), 5 the spaceport and terraforming.
 export const LEVELS = [
 	{ n: 1, name: 'Landing site', icon: '🛬', from: 0 },
-	{ n: 2, name: 'Outpost', icon: '⛺', from: 250 },
-	{ n: 3, name: 'Base', icon: '🏗️', from: 1500 },
-	{ n: 4, name: 'Colony', icon: '🏘️', from: 4500 },
-	{ n: 5, name: 'Town', icon: '🏙️', from: 12000 },
+	{ n: 2, name: 'Outpost', icon: '⛺', from: 195 },
+	{ n: 3, name: 'Base', icon: '🏗️', from: 405 },
+	{ n: 4, name: 'Colony', icon: '🏘️', from: 2400 },
+	{ n: 5, name: 'Town', icon: '🏙️', from: 8500 },
 	{ n: 6, name: 'Settlement', icon: '🔬', from: 30000 },
 	{ n: 7, name: 'Township', icon: '🏢', from: 75000 },
 	{ n: 8, name: 'City', icon: '🌆', from: 170000 },
@@ -253,14 +253,14 @@ export function upgradeCost( id, mk = 1 ) {
 // Colonists (chapter 2).
 export const BREATHE = 1;
 export const EAT = 1;
-export const TAX = 6;
+export const TAX = 24;
 export const LEAVE = 1;
-export const SHIP_EVERY = 4 * HOUR;
+export const SHIP_EVERY = HOUR / 3;
 export const ARRIVE = 3;
 export const KIT = 10;
 
 // Earth's orders: ORDERS at a time, new every ORDER_EVERY, paying ORDER_PAY times the market.
-export const ORDER_EVERY = 8 * HOUR;
+export const ORDER_EVERY = HOUR / 2;
 export const ORDERS = 3;
 export const ORDER_PAY = 1.8;
 export const ORDER_LEVEL = 2;
@@ -272,12 +272,12 @@ export const QUARRY = { east: 520, north: - 340, radius: 110, rocks: 36 };
 export const SMASH = 12;
 export const TRUCK = 100;
 export const REGROW = 30 * 60 * 1000;
-// The fastest a car goes on Mars (m/s), boosted, with room to spare (base-rules.js's on the Moon).
+// Allow 125 m/s for the 108 km/h truck (30 m/s, boost 60, rush 90) and network jitter.
 export const FASTEST = 125;
 // A colony left alone works this many hours at most (its stores are full long before).
 export const RUN_MOST = 48;
 // The steps (ms) it's worked out in: storms change over hours, so this is fine enough.
-const STEP = 5 * 60 * 1000;
+const STEP = 60 * 1000;
 
 function mix( h ) {
 
@@ -299,10 +299,11 @@ export const ROCKS = ( () => {
 		const r = Math.sqrt( ( h = mix( h ) ) / 0x100000000 ) * QUARRY.radius;
 		const east = Math.round( QUARRY.east + Math.cos( a ) * r );
 		const north = Math.round( QUARRY.north + Math.sin( a ) * r );
-		const size = 2.2 + ( h = mix( h ) ) / 0x100000000 * 2.6;
+		const grade = ( h = mix( h ) ) / 0x100000000;
+		const size = 3.3 + grade * 1.1;
 		const yaw = Math.round( ( h = mix( h ) ) / 0x100000000 * 360 );
 		if ( out.some( rock => Math.hypot( rock.east - east, rock.north - north ) < 9 ) ) continue;
-		out.push( { id: `r${ out.length + 1 }`, east, north, size: Math.round( size * 10 ) / 10, ore: Math.round( size * 3.5 ), yaw } );
+		out.push( { id: `r${ out.length + 1 }`, east, north, size: Math.round( size * 10 ) / 10, ore: Math.round( ( 2.2 + grade * 2.6 ) * 3.5 ), yaw } );
 
 	}
 
@@ -747,7 +748,7 @@ export function sell( colony, res, n, now ) {
 // sold, can ask Earth for AID once every AID_EVERY: enough for a solar array and an ice drill, or to
 // get a smelter going again. (Smashing quarry rocks and selling the ore still works without it.)
 export const AID = { cash: 150, steel: 30 };
-export const AID_EVERY = 6 * HOUR;
+export const AID_EVERY = HOUR / 2;
 const SOLAR_COST = { cash: 50, steel: 10 };
 
 // Whether `colony` (as it is now) is stuck: short of a solar array's steel, or of its dollars even
@@ -780,19 +781,21 @@ export function aid( colony, now ) {
 // Whether a rock's been smashed and hauled since REGROW ago.
 export const rockDown = ( colony, id, now ) => colony.rocks?.[ id ] != null && now - colony.rocks[ id ] < REGROW;
 
-// The least time (ms) a haul of `ids` takes: from the HQ round them in order and back, at FASTEST.
+// A quarry drop-in skips the outward leg. Allow 20 m per contact for the nose,
+// rock radius and smash lookahead, and stop at the edge of the unloading bay.
 export function haulMs( ids ) {
 
-	let at = { east: 0, north: 0 }, metres = 0;
+	if ( ! ids.length ) return 0;
+	let at = rockOf( ids[ 0 ] ), metres = 0;
 	for ( const id of ids ) {
 
 		const rock = rockOf( id );
-		metres += Math.hypot( rock.east - at.east, rock.north - at.north );
+		metres += Math.max( 0, Math.hypot( rock.east - at.east, rock.north - at.north ) - 40 );
 		at = rock;
 
 	}
 
-	metres += Math.hypot( at.east, at.north );
+	metres += Math.max( 0, Math.hypot( at.east, at.north ) - HQ.reach - 20 );
 	return metres / FASTEST * 1000;
 
 }
@@ -808,7 +811,9 @@ export function unload( colony, ids, now ) {
 	if ( ! Array.isArray( ids ) || ! ids.length ) return { ok: false, reason: 'empty', colony: run };
 	if ( new Set( ids ).size !== ids.length || ids.some( id => ! rockOf( id ) || rockDown( run, id, now ) ) ) return { ok: false, reason: 'bad', colony: run };
 	if ( loadOf( ids ) > truckOf( run ) ) return { ok: false, reason: 'bad', colony: run };
-	if ( now - run.trip < haulMs( ids ) ) return { ok: false, reason: 'fast', colony: run };
+	// If the store filled mid-unload, the Worker already timed the rocks left on board.
+	const fresh = ids.filter( id => ! run.onBoard?.includes( id ) );
+	if ( now - run.trip < haulMs( fresh ) ) return { ok: false, reason: 'fast', colony: run };
 	const store = storeOf( run );
 	const took = [];
 	let ore = 0;
@@ -823,7 +828,8 @@ export function unload( colony, ids, now ) {
 
 	if ( ! took.length ) return { ok: false, reason: 'full', colony: run };
 	run.stock.ore += ore;
-	run.trip = now;
+	if ( fresh.length ) run.trip = now;
+	run.onBoard = ids.slice( took.length );
 	const rocks = {};
 	for ( const [ id, at ] of Object.entries( run.rocks ) ) if ( now - at < REGROW ) rocks[ id ] = at;
 	for ( const id of took ) rocks[ id ] = now;
@@ -983,6 +989,7 @@ export function tidy( colony, now ) {
 		at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
 		filled: [ ...colony.filled ?? [] ], orders: colony.orders ?? 0, techs: [ ...colony.techs ?? [] ], land: colony.land ?? 0, outposts,
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
+		...colony.onBoard?.length ? { onBoard: [ ...colony.onBoard ] } : {},
 		...colony.aided ? { aided: colony.aided } : {},
 	};
 
@@ -1003,6 +1010,7 @@ export function readColony( data ) {
 		outposts: Object.fromEntries( Object.entries( data.outposts ?? {} ).filter( ( [ id, post ] ) => outpostOf( id ) && Number.isInteger( post?.mk ) && post.mk >= 1 && post.mk <= MK_COST.length ).map( ( [ id, post ] ) => [ id, { mk: post.mk, stock: Object.fromEntries( Object.keys( outpostOf( id ).makes ).map( res => [ res, Math.max( 0, n( post.stock?.[ res ] ) ) ] ) ) } ] ) ),
 		cargo: Array.isArray( data.cargo ) ? data.cargo.filter( run => outpostOf( run?.from ) && Number.isFinite( run.due ) && run.load && typeof run.load === 'object' ).map( run => ( { from: run.from, due: run.due, load: Object.fromEntries( Object.keys( outpostOf( run.from ).makes ).filter( res => n( run.load[ res ] ) > 0 ).map( res => [ res, n( run.load[ res ] ) ] ) ) } ) ) : [],
 		exported: n( data.exported ), terraformed: n( data.terraformed ),
+		...Array.isArray( data.onBoard ) ? { onBoard: data.onBoard.filter( rockOf ) } : {},
 		...n( data.aided ) > 0 ? { aided: n( data.aided ) } : {},
 		filled: Array.isArray( data.filled ) ? data.filled.filter( id => typeof id === 'string' && /^\d+-\d+$/.test( id ) ).slice( - ORDERS ) : [],
 		places: data.places.filter( place => kindOf( place?.k ) && Number.isInteger( place.x ) && Number.isInteger( place.y ) ).map( ( { k, x, y, mk } ) => Number.isInteger( mk ) && mk > 1 && mk <= MKS.length ? { k, x, y, mk } : { k, x, y } ),

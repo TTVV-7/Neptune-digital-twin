@@ -4,6 +4,26 @@ import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
 import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
+// A local ride only. The packed truck faces +X, the driver faces -Z.
+export const COLONY_TRUCK = {
+	id: 'colony-ore-truck', name: 'Mars ore hauler', topSpeed: 108,
+	item: { id: 'colony-ore-truck', drive: { topSpeed: 108, accel: 7, brake: 13, reverse: 24 } },
+	async build() {
+
+		const art = await loadArt( 'colony-ore-truck' );
+		if ( ! art ) throw new Error( 'Hauler unavailable' );
+		const truck = art.clone();
+		truck.rotation.y = Math.PI / 2;
+		const length = new Box3().setFromObject( truck ).getSize( new Vector3() ).z;
+		truck.scale.setScalar( 7.5 / length );
+		truck.getObjectByName( 'ore' ).name = 'hauler-load';
+		const model = new Group();
+		model.add( truck );
+		return model;
+
+	},
+};
+
 // Your Mars colony, drawn (docs/world-drive.md, "Your Mars colony"; colony-rules.js, colony.js): the
 // grid on the plain by Jezero, its ice, the lander you came in (the HQ, with its unloading ring) and
 // what you've built, each on its own cell; and out on the plain the quarry, its rocks to smash. A
@@ -29,7 +49,7 @@ const REARM = 20;
 const OFFER = 40;
 // Smashing: a rock this close (m, past its edge and the car's half-length) along the way the car's
 // going within LOOK s.
-const CAR_HALF = 2.2;
+const CAR_HALF = 3.75;
 const LOOK = 0.15;
 const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
@@ -59,7 +79,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	let since = 1;
 	let armed = true;
 	let offered = null;
-	let pile = null;
+	let pile = null, lastPivot = null, bed = null;
 	let last = null;
 	let refusedAt = 0;
 
@@ -161,7 +181,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const t = performance.now() / 1000;
 		moveChunks( dt );
-		for ( const model of beams.values() ) model.visible = !! car;
+		for ( const [ key, model ] of beams ) model.visible = !! car || ( !! view && key === 'quarry' );
 		const focus = car ?? view;
 		if ( world !== COLONY.world || ! focus ) {
 
@@ -219,7 +239,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		// The beams.
 		beamNear( body, 'hq', fromHQ, { east: 0, north: 0 }, `${ levelOf( now ).icon } Your Mars colony`, GREEN, GREEN_CSS, 140 );
-		beamNear( body, 'quarry', fromQuarry, QUARRY, '⛏️ Quarry: smash rocks for ore', ORANGE, ORANGE_CSS, QUARRY.radius + 40 );
+		beamNear( body, 'quarry', fromQuarry, QUARRY, '⛏️ Quarry: smash rocks for ore', ORANGE, ORANGE_CSS, view ? - 1 : QUARRY.radius + 40 );
 
 		// The quarry's rocks.
 		if ( fromQuarry < ROCKS_NEAR ) {
@@ -418,7 +438,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			const v = new Vector3().fromBufferAttribute( p, i );
 			const k = 0.82 + 0.36 * Math.abs( Math.sin( v.x * 9.1 + v.y * 4.7 ) * Math.cos( v.z * 7.3 ) );
-			p.setXYZ( i, v.x * k, v.y * k * 0.75, v.z * k );
+			p.setXYZ( i, v.x * k, v.y * k * 0.96, v.z * k );
 
 		}
 
@@ -428,7 +448,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		mesh.name = 'mars-colony-rocks';
 		const veins = new InstancedMesh( new SphereGeometry( 0.12, 6, 4 ), new MeshBasicMaterial( { color: 0xffb347 } ), ROCKS.length * 3 );
 		const group = new Group();
-		group.add( mesh, veins );
+		group.add( mesh, veins, makeRing( body, QUARRY.radius, QUARRY, ORANGE ) );
 		const walls = new Group();
 		walls.name = 'mars-colony-rock-walls';
 		const hidden = new MeshBasicMaterial( { visible: false } );
@@ -437,10 +457,10 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			const frame = new Group();
 			const spot = placeAt( rock.east, rock.north );
-			placeOn( body, frame, spot.lat, spot.lon, rock.yaw, - rock.size * 0.15 );
+			placeOn( body, frame, spot.lat, spot.lon, rock.yaw, - rock.size * 0.04 );
 			frames.push( frame );
 			const wall = box( rock.size * 0.85, rock.size * 0.8, rock.size * 0.85, hidden, 0, rock.size * 0.4, 0 );
-			placeOn( body, wall, spot.lat, spot.lon, rock.yaw, - rock.size * 0.15 );
+			placeOn( body, wall, spot.lat, spot.lon, rock.yaw, - rock.size * 0.04 );
 			wall.updateMatrix();
 			// (A box placed as the frame is, lifted by half its height in the frame's up.)
 			wall.translateY( rock.size * 0.4 );
@@ -527,7 +547,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			const ahead = re * ue + rn * un;
 			const across = Math.abs( re * un - rn * ue );
 			const radius = rock.size / 2;
-			if ( across > radius + 1.2 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
+			if ( across > radius + 1.7 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
 			if ( onSmash( rock ) ) burst( rock, ue, un, Math.abs( speed ) );
 			else if ( performance.now() - refusedAt > 4000 ) {
 
@@ -663,7 +683,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		} else if ( d > BEAM_NEAR * 1.2 && beams.has( key ) ) dropBeam( key );
 		const sign = beams.get( key )?.userData.sign;
-		if ( sign ) sign.visible = d > hide;
+		if ( sign ) {
+
+			sign.visible = d > hide;
+			sign.position.y = hide < 0 ? 6 : 50;
+
+		}
 
 	}
 
@@ -680,7 +705,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	function keepPile() {
 
 		const ore = world === COLONY.world ? load() : 0;
-		const car = ore ? carObject() : null;
+		const pivot = world === COLONY.world ? carObject() : null;
+		if ( pivot !== lastPivot ) {
+
+			lastPivot = pivot;
+			bed = pivot?.getObjectByName( 'hauler-load' );
+
+		}
+		if ( bed ) bed.visible = ore > 0;
+		const car = ore && ! bed ? pivot : null;
 		const size = Math.ceil( ore / 15 );
 		if ( pile && ( ! car || pile.parent !== car || pile.userData.size !== size ) ) {
 
@@ -807,12 +840,13 @@ function drape( heights, size, steps, round = false ) {
 }
 
 // The unloading ring round the HQ.
-function makeRing( body, reach ) {
+function makeRing( body, reach, centre = { east: 0, north: 0 }, colour = GREEN ) {
 
 	const model = new Group();
 	model.name = 'mars-colony-zone';
-	placeOn( body, model, COLONY.lat, COLONY.lon, 0, 0 );
-	const h0 = body.heightAt( COLONY.lat, COLONY.lon ) ?? 0;
+	const spot = placeAt( centre.east, centre.north );
+	placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+	const h0 = body.heightAt( spot.lat, spot.lon ) ?? 0;
 	const band = ( outer, inner ) => {
 
 		const N = 72, points = [], index = [];
@@ -822,7 +856,7 @@ function makeRing( body, reach ) {
 			for ( const r of [ outer, inner ] ) {
 
 				const east = Math.sin( a ) * r, north = Math.cos( a ) * r;
-				const at = placeAt( east, north );
+				const at = placeAt( centre.east + east, centre.north + north );
 				points.push( east, ( body.heightAt( at.lat, at.lon ) ?? h0 ) - h0 + 0.3, - north );
 
 			}
@@ -834,7 +868,7 @@ function makeRing( body, reach ) {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
 		geometry.setIndex( index );
-		return new Mesh( geometry, new MeshBasicMaterial( { color: GREEN, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide } ) );
+		return new Mesh( geometry, new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide } ) );
 
 	};
 	model.add( band( reach, reach - 1.6 ), band( reach - 1.6, reach - 6 ) );

@@ -148,18 +148,18 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 		const people = homesOf( colony ) ? [ ( () => {
 
 			const node = element( 'div', 'store people' );
-			node.title = 'Colonists: each pays $6 an hour, and breathes and eats';
+			node.title = 'Colonists: each pays $24 an hour, and breathes and eats';
 			node.append( element( 'b', '', `👩‍🚀 ${ Math.floor( colony.people ) }` ), element( 'span', 'small muted', ` / ${ homesOf( colony ) } homes` ) );
 			return node;
 
 		} )() ] : [];
 		stores.replaceChildren( cash, ...people, ...shown( colony ).map( res => {
 
-			const have = Math.floor( colony.stock[ res.id ] );
+			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
 			const rate = Math.round( rates[ res.id ] );
 			const node = element( 'div', `store${ have >= rates.store ? ' full' : '' }` );
 			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'span', 'small muted', ` / ${ rates.store }` ),
-				element( 'span', `small rate${ rate < 0 ? ' down' : rate > 0 ? ' up' : '' }`, rate ? `${ rate > 0 ? '+' : '' }${ rate }/h` : '' ) );
+				element( 'span', `small rate${ rate < 0 ? ' down' : rate > 0 ? ' up' : '' }`, rate ? rateText( rate ) : '' ) );
 			node.title = res.name;
 			const bar = element( 'i' );
 			bar.style.width = `${ Math.min( 100, have / rates.store * 100 ) }%`;
@@ -470,7 +470,7 @@ export function nextStep( colony, rates ) {
 	const level = levelOf( colony );
 	if ( level.n >= 2 ) {
 
-		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $6 an hour.';
+		if ( ! has( 'habitat' ) ) return 'You\'re an Outpost: build a 🏠 <b>habitat</b>. Supply ships bring colonists, and each pays $24 an hour.';
 		if ( ! has( 'electrolyser' ) ) return 'Colonists breathe: build a 🫧 <b>oxygen plant</b> (it needs water and 2 crew).';
 		if ( ! has( 'greenhouse' ) ) return 'Colonists eat: build a 🥬 <b>greenhouse</b>.';
 		if ( rates.oxygen < 0 && colony.stock.oxygen < 30 ) return 'Oxygen is running low: another 🫧 oxygen plant, or more 🧊 water for it.';
@@ -510,7 +510,7 @@ export function waitText( ms ) {
 
 // Where each thing comes from, in words, for a store's explainer (sourcesInfo).
 const GET = {
-	cash: 'Sell steel, water or ore to Earth (💵 Sell), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $6 an hour.',
+	cash: 'Sell steel, water or ore to Earth (💵 Sell), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $24 an hour.',
 	steel: 'A 🏭 smelter turns ore and water into steel. Every building costs steel, so keep some: don\'t sell it all.',
 	ore: 'Drive into the rocks at the ⛏️ quarry fast to smash them, then bring the ore to your lander\'s green ring. A ⛏️ regolith digger mines a little by itself.',
 	water: '🧊 Ice drills make it, only on the pale ice cells.',
@@ -524,7 +524,9 @@ const GET = {
 
 // Who a flow's from, in words.
 const sourceName = id => id === 'people' ? '👩‍🚀 Colonists' : `${ kindOf( id )?.icon ?? '' } ${ kindOf( id )?.name ?? id }`;
-const perHour = n => `${ n > 0 ? '+' : '' }${ Math.abs( n ) >= 10 ? Math.round( n ) : Math.round( n * 10 ) / 10 }/h`;
+export const rateText = n => Math.abs( n ) >= 60
+	? `${ n > 0 ? '+' : '' }${ Math.round( n * 100 / 60 ) / 100 }/min`
+	: `${ n > 0 ? '+' : '' }${ Math.round( n * 10 ) / 10 }/h`;
 
 // A store's explainer (a store's chip tapped): what it is, what's making and using it an hour now,
 // and how to get more. `res`: a resource's id or 'cash'.
@@ -538,7 +540,7 @@ export function sourcesInfo( colony, res ) {
 
 		const count = from === 'people' ? Math.floor( colony.people ?? 0 ) : colony.places.filter( place => place.k === from ).length;
 		const row = element( 'li', n > 0 ? 'in' : 'out' );
-		row.append( element( 'span', '', `${ sourceName( from ) }${ count > 1 ? ` ×${ count }` : '' }` ), element( 'b', '', perHour( n ) ) );
+		row.append( element( 'span', '', `${ sourceName( from ) }${ count > 1 ? ` ×${ count }` : '' }` ), element( 'b', '', rateText( n ) ) );
 		list.append( row );
 
 	}
@@ -571,7 +573,7 @@ export function placeStatus( colony, place ) {
 	if ( kind.power ) now = `Making ⚡ ${ Math.round( kind.solar ? ratesOf( colony, nowMs() ).power.solar / Math.max( 1, colony.places.filter( one => kindOf( one.k )?.solar ).length ) : kind.power ) } power.`;
 	else if ( kind.store ) now = `Every store holds ${ kind.store } more (${ ratesOf( colony, nowMs() ).store } each now).`;
 	else if ( kind.homes ) now = `${ Math.floor( colony.people ?? 0 ) } colonists live in your ${ homesOf( colony ) } homes.`;
-	else now = parts.length ? `Now${ same > 1 ? ` (all ${ same })` : '' }: ${ parts.map( ( [ res, n ] ) => `${ icon( res ) } ${ perHour( n ) }` ).join( ' · ' ) }` : 'Not making anything right now.';
+	else now = parts.length ? `Now${ same > 1 ? ` (all ${ same })` : '' }: ${ parts.map( ( [ res, n ] ) => `${ icon( res ) } ${ rateText( n ) }` ).join( ' · ' ) }` : 'Not making anything right now.';
 	const limit = limits[ place.k ];
 	let held = null;
 	if ( limit && HELD[ limit ] ) held = HELD[ limit ]( share );

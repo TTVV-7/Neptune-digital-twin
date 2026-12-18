@@ -2,7 +2,7 @@ import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
 import { AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
 import { askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
-import { growStep, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
+import { growStep, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
 
@@ -681,16 +681,16 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		cash.append( element( 'b', '', `💵 $${ Math.floor( colony.stock.cash ) }` ) );
 		const homes = homesOf( colony );
 		const people = homes ? [ element( 'span', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
-		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $6 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
+		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $24 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
 		const chips = [ cash, ...people, ...shown( colony ).map( res => {
 
-			const have = Math.floor( colony.stock[ res.id ] );
+			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
 			const rate = Math.round( rates[ res.id ] );
 			const node = element( 'button', `cv-store${ have >= rates.store ? ' full' : '' }${ explaining === res.id ? ' on' : '' }` );
 			node.type = 'button';
 			node.dataset.res = res.id;
 			node.title = `${ res.name }: ${ have } of ${ rates.store }. Tap to see where it comes from`;
-			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'small', rate < 0 ? 'down' : rate > 0 ? 'up' : '', rate ? ` ${ rate > 0 ? '+' : '' }${ rate }/h` : '' ) );
+			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'small', rate < 0 ? 'down' : rate > 0 ? 'up' : '', rate ? ` ${ rateText( rate ) }` : '' ) );
 			return node;
 
 		} ), ...loadNow() ? [ element( 'span', 'cv-store', `🚚 ${ loadNow() }` ) ] : [] ];

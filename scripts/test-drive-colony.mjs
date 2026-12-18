@@ -118,6 +118,34 @@ describe( 'the colony at work', () => {
 
 	};
 
+	test( 'active start: haul ore and reinvest steel in production and housing', () => {
+
+		let c = starter();
+		const plan = [ 'digger', 'solar', 'digger', 'solar', 'habitat', 'greenhouse', 'electrolyser', 'depot', 'solar', 'drill' ];
+		const reached = {};
+		for ( let minute = 1; minute <= 90; minute ++ ) {
+
+			const now = calm + minute * H / 60;
+			c = R.runColony( c, now );
+			if ( minute === 1 ) c = R.unload( c, R.ROCKS.slice( 0, 5 ).map( rock => rock.id ), now ).colony;
+			const kind = plan[ 0 ];
+			const cost = R.kindOf( kind ).cost;
+			const sell = Math.ceil( ( cost.cash - c.stock.cash ) / R.PRICES.steel );
+			if ( sell > 0 && c.stock.steel >= cost.steel + sell ) c = R.sell( c, 'steel', sell, now ).colony;
+			const result = R.build( c, kind, kind === 'drill' ? 2 : plan.length - 1, kind === 'drill' ? 7 : 2, now );
+			if ( ! result.ok ) continue;
+			c = result.colony;
+			plan.shift();
+			reached[ R.levelOf( c ).n ] ??= minute;
+			if ( reached[ 3 ] ) break;
+
+		}
+
+		assert.ok( reached[ 2 ] >= 5 && reached[ 2 ] <= 15, JSON.stringify( reached ) );
+		assert.ok( reached[ 3 ] >= 35 && reached[ 3 ] <= 90, JSON.stringify( reached ) );
+
+	} );
+
 	test( 'power: the lander and solar run a drill and a smelter; short, everything slows together', () => {
 
 		const c = starter();
@@ -149,14 +177,14 @@ describe( 'the colony at work', () => {
 
 		const c = starter();
 		let later = R.runColony( c, calm + H );
-		assert.ok( Math.abs( later.stock.water - 20 ) < 0.01 );
+		assert.ok( Math.abs( later.stock.water - 180 ) < 0.01 );
 		assert.equal( R.ratesOf( later, calm + H ).why, 'ore' );
-		const fed = { ...later, stock: { ...later.stock, ore: 60 } };
+		const fed = { ...later, stock: { ...later.stock, ore: 480 } };
 		later = R.runColony( fed, calm + 2 * H );
-		// An hour: 60 ore and 15 water into 30 steel, the drill making 20 water meanwhile.
+		// An hour: 480 ore and 120 water into 240 steel, the drill making 180 water meanwhile.
 		assert.ok( later.stock.ore < 1, `ore ${ later.stock.ore }` );
-		assert.ok( Math.abs( later.stock.steel - ( fed.stock.steel + 30 ) ) < 0.5, `steel ${ later.stock.steel }` );
-		assert.ok( Math.abs( later.stock.water - ( 20 + 20 - 15 ) ) < 0.5, `water ${ later.stock.water }` );
+		assert.ok( Math.abs( later.stock.steel - ( fed.stock.steel + 240 ) ) < 0.5, `steel ${ later.stock.steel }` );
+		assert.ok( Math.abs( later.stock.water - ( 180 + 180 - 120 ) ) < 0.5, `water ${ later.stock.water }` );
 
 	} );
 
@@ -167,7 +195,7 @@ describe( 'the colony at work', () => {
 		assert.equal( week.stock.water, R.storeOf( c ) );
 		assert.equal( week.at, calm + 7 * 24 * H );
 		const depot = R.build( { ...c, stock: { ...c.stock, steel: 100 } }, 'depot', 0, 1, calm ).colony;
-		assert.equal( R.storeOf( depot ), R.HQ.store + 150 );
+		assert.equal( R.storeOf( depot ), R.HQ.store + 300 );
 
 	} );
 
@@ -222,7 +250,7 @@ describe( 'chapter 2: colonists, oxygen, food, orders', () => {
 	const outpost = () => {
 
 		let c = R.newColony( calm );
-		c = { ...c, spent: 300, stock: { ...c.stock, cash: 5000, steel: 500, water: 100 } };
+		c = { ...c, spent: 0, stock: { ...c.stock, cash: 5000, steel: 500, water: 100 } };
 		for ( const [ k, x, y ] of [ [ 'reactor', 0, 0 ], [ 'drill', 1, 7 ], [ 'drill', 2, 7 ], [ 'depot', 0, 1 ] ] ) {
 
 			const r = R.build( c, k, x, y, calm );
@@ -252,8 +280,8 @@ describe( 'chapter 2: colonists, oxygen, food, orders', () => {
 		assert.equal( c.people, R.ARRIVE );
 		assert.ok( c.stock.oxygen > 0 && c.stock.food > 0 );
 		const cash = c.stock.cash;
-		const later = R.runColony( c, ship + H );
-		assert.ok( Math.abs( later.stock.cash - cash - R.ARRIVE * R.TAX ) < 0.5, `cash ${ later.stock.cash - cash }` );
+		const later = R.runColony( c, ship + R.SHIP_EVERY );
+		assert.ok( Math.abs( later.stock.cash - cash - R.ARRIVE * R.TAX / 3 ) < 0.5, `cash ${ later.stock.cash - cash }` );
 		// Two ships fill the habitat's 6 homes, and no more come.
 		const full = R.runColony( c, ship + 2 * R.SHIP_EVERY + 1000 );
 		assert.ok( full.people <= 6 );
@@ -355,6 +383,10 @@ describe( 'hauls', () => {
 		const r = R.unload( full, ids, calm + H );
 		assert.ok( r.ok );
 		assert.ok( r.took.length < ids.length && r.colony.stock.ore <= R.HQ.store );
+		const saved = R.readColony( R.tidy( r.colony, calm + H ) );
+		const sold = R.sell( saved, 'ore', 100, calm + H + 500 ).colony;
+		assert.equal( R.unload( sold, [ 'r36' ], calm + H + 1000 ).reason, 'fast' );
+		assert.ok( R.unload( sold, ids.slice( r.took.length ), calm + H + 1000 ).ok );
 		assert.equal( R.unload( { ...c, stock: { ...c.stock, ore: R.HQ.store } }, ids, calm + H ).reason, 'full' );
 
 	} );
@@ -638,7 +670,11 @@ describe( 'the Worker: /api/colony', () => {
 		let res = await call( unloadColony, base, { ...me, rocks }, calm + 1000 );
 		assert.equal( res.status, 409 );
 		assert.equal( res.body.reason, 'fast' );
-		res = await call( unloadColony, base, { ...me, rocks }, calm + R.haulMs( rocks ) + 1000 );
+		// Quarry drop-in, r2 to the HQ ring at rush speed (90 m/s). No time
+		// added for acceleration, smashing or braking, even this should pass.
+		const rock = R.rockOf( rocks[ 0 ] );
+		const fast = Math.ceil( ( Math.hypot( rock.east, rock.north ) - R.HQ.reach ) / 90 * 1000 );
+		res = await call( unloadColony, base, { ...me, rocks }, calm + fast );
 		assert.equal( res.status, 200, JSON.stringify( res.body ) );
 		assert.equal( res.body.ore, R.rockOf( 'r2' ).ore );
 		res = await call( unloadColony, base, { ...me, rocks }, calm + 2 * R.haulMs( rocks ) + 2000 );
