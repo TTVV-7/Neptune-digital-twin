@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
 import { ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
 import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -40,6 +40,113 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	let root = null;
 	const labels = new Map();
+	const bubbles = [];
+	let welcomed = false;
+
+	function welcome() {
+
+		if ( welcomed || ! root.querySelector( '.cv-guide' ).hidden ) return;
+		welcomed = true;
+		const key = 'world-drive.siltbell.' + colonyNow().seed;
+		try {
+
+			if ( localStorage.getItem( key ) ) return;
+			localStorage.setItem( key, '1' );
+
+		} catch {}
+		card( 'Meet the Siltbells!', 'These Martians follow your roads. Tap a bubble to share supplies for a gift and friendship. They love greenhouses and quiet homes. Each can ask again after 20 minutes.' );
+
+	}
+
+	function card( title, message, give, action ) {
+
+		const box = element( 'dialog', 'cv-siltbell' );
+		const close = element( 'button', '', give ? 'Later' : 'Got it' );
+		close.onclick = () => box.close();
+		box.onclose = () => box.remove();
+		box.append( element( 'strong', '', title ), element( 'p', '', message ), close );
+		if ( give ) {
+
+			const button = element( 'button', 'primary', give );
+			button.onclick = () => {
+
+				box.close();
+				action();
+
+			};
+			box.append( button );
+
+		}
+		root.append( box );
+		box.showModal();
+
+	}
+
+	function visit( i ) {
+
+		const need = colony3d.visitors()[ i ]?.need;
+		if ( ! need || busy ) return;
+		const colony = colonyNow();
+		const { icon, resource, amount, cash, slot } = need;
+		const message = `You have ${ Math.floor( colony.stock[ resource ] ) } ${ resource }. Gift +$${ cash } and +1 friendship. Greenhouses gain 5% at 5, 15 and 40 friendship.`;
+		card( `${ icon } Siltbell · Martian friendship ${ colony.friendship }`, message, `Give ${ amount } ${ resource }`, async () => {
+
+			if ( busy ) return;
+			busy = true;
+			const result = await meetMartian( player(), i, slot );
+			busy = false;
+			render();
+			if ( ! result.ok ) return note( result.reason === 'gone' ? 'This request has expired.' : why( result.reason ) );
+			const bonus = result.milestone ? ` · Greenhouses now grow +${ result.milestone }% forever!` : '';
+			const toast = `+$${ result.cash } · Martian friendship ${ colonyNow().friendship }${ bonus }`;
+			note( toast );
+			setTimeout( () => {
+
+				if ( root.querySelector( '.cv-note' ).textContent === toast ) note( '' );
+
+			}, 6000 );
+
+		} );
+
+	}
+
+	function showVisitors( anchor ) {
+
+		const visitors = colony3d.visitors();
+		while ( bubbles.length < visitors.length ) {
+
+			const i = bubbles.length;
+			const bubble = element( 'button', 'cv-need' );
+			bubble.onclick = () => visit( i );
+			root.prepend( bubble );
+			bubbles.push( bubble );
+
+		}
+		bubbles.forEach( ( bubble, i ) => {
+
+			const v = visitors[ i ];
+			bubble.hidden = true;
+			if ( ! v || view.dist > 210 || brush || picked ) return;
+			const point = _at.copy( v.position );
+			point.y += 1.2;
+			anchor.localToWorld( point ).project( camera );
+			if ( Math.abs( point.x ) > 0.9 || Math.abs( point.y ) > 0.65 || Math.abs( point.z ) > 1 ) return;
+			welcome();
+			if ( ! v.need ) return;
+			bubble.hidden = false;
+			if ( bubble.textContent !== v.need.icon ) {
+
+				bubble.textContent = v.need.icon;
+				bubble.title = 'Siltbell wants ' + v.need.resource;
+
+			}
+			bubble.style.left = ( 1 + point.x ) * 50 + '%';
+			bubble.style.top = ( 1 - point.y ) * 50 + '%';
+
+		} );
+
+	}
+
 	let found;
 	let open = false;
 	let brush = null;
@@ -225,6 +332,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		if ( ! open ) return;
 		open = false;
+		root.querySelector( '.cv-siltbell' )?.close();
 		root.hidden = true;
 		document.body.classList.remove( 'colony-viewing' );
 		clearInterval( timer );
@@ -339,6 +447,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		camera.position.copy( _from );
 		camera.lookAt( _at );
 		camera.updateMatrixWorld();
+		showVisitors( anchor );
 		for ( const [ site, label ] of labels ) {
 
 			label.hidden = true;

@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -328,5 +328,11 @@ function testKept() {
 		return newColony( Date.now() );
 
 	}
+
+}
+
+export function meetMartian( player, visitor, slot ) {
+
+	return act( player, '/api/colony/martian', { visitor, slot }, colony => giveMartian( colony, visitor, slot, nowMs() ) );
 
 }

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -832,6 +832,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	}
 
 	return {
+		visitors: () => traffic?.group.visible ? traffic.visitors : [],
 		setWorld,
 		update,
 		colliders,
@@ -874,7 +875,7 @@ function powerShare( colony ) {
 }
 
 // Grid coordinates here use local +Z south. Each edge is paved once, widest route first.
-function makeTraffic( colony, ground ) {
+export function makeTraffic( colony, ground, load = loadArt ) {
 
 	const group = new Group();
 	const edges = new Set(), vertices = [];
@@ -951,6 +952,104 @@ function makeTraffic( colony, ground ) {
 	const pose = new Matrix4(), limb = new Matrix4(), swing = new Matrix4(), pos = new Vector3();
 	let time = 0, seen = true;
 	roads.onBeforeRender = () => seen = true;
+	const visitors = [], batches = [];
+	let loading = false, count = 0, lastCheck = - 1;
+
+	function loadVisitors() {
+
+		loading = true;
+		load( 'colony-martian' ).then( art => {
+
+			if ( ! art || ! group.parent ) return;
+			art.updateMatrixWorld();
+			for ( const part of art.children ) part.traverse( piece => {
+
+				if ( ! piece.isMesh ) return;
+				const mesh = new InstancedMesh( piece.geometry.clone(), piece.material, 8 );
+				mesh.count = 0;
+				mesh.frustumCulled = false;
+				group.add( mesh );
+				const local = part.matrixWorld.clone().invert().multiply( piece.matrixWorld );
+				batches.push( { mesh, local, part } );
+
+			} );
+
+		} );
+
+	}
+
+	function walkVisitors( dt, now ) {
+
+		if ( time - lastCheck >= 0.5 ) {
+
+			count = visitorCount( now );
+			lastCheck = time;
+
+		}
+		if ( count && ! loading ) loadVisitors();
+		if ( ! batches.length ) return;
+		if ( visitors.length > count ) visitors.length = count;
+		for ( let i = 0; i < count; i ++ ) {
+
+			const need = martianNeed( now, i, now.at, count );
+			if ( ! visitors[ i ] || ( need && visitors[ i ].likes !== need.likes && visitors[ i ].distance <= highway.length - 1 ) ) {
+
+				const favourite = colony.places.findIndex( p => p.k === need?.likes );
+				const path = paths[ favourite ] ?? paths[ i % paths.length ];
+				const approach = highway.slice().reverse();
+				// Enter from the plain, then shuttle between HQ and a favourite building.
+				const route = path ? approach.concat( path.slice( 1 ) ) : approach;
+				const distance = i === 0 ? 0 : approach.length - 2 - ( i - 1 ) * 0.84;
+				visitors[ i ] = { route, likes: need?.likes, position: new Vector3(), distance: visitors[ i ]?.distance ?? Math.max( 0, distance ), direction: 1, wait: 0 };
+
+			}
+			const v = visitors[ i ];
+			v.need = need;
+			const end = v.route.length - 1.15 - i * 0.08;
+			const start = paths.length ? highway.length - 1 : 0;
+			v.wait -= dt;
+			if ( v.wait <= 0 ) {
+
+				v.distance += v.direction * dt * 2.3 / cell;
+				if ( v.distance >= end ) {
+
+					v.distance = end;
+					v.direction = - 1;
+					v.wait = 7 + i % 5;
+
+				} else if ( v.direction < 0 && v.distance <= start ) {
+
+					v.distance = start;
+					v.direction = 1;
+
+				}
+
+			}
+			const step = Math.floor( v.distance );
+			const a = v.route[ step ], b = v.route[ step + 1 ];
+			v.position.lerpVectors( a, b, v.distance - step );
+			pose.makeRotationY( Math.atan2( b.x - a.x, b.z - a.z ) + ( v.direction < 0 ? Math.PI : 0 ) ).setPosition( v.position );
+			pose.multiply( swing.makeTranslation( - 0.55, 0, 0 ) );
+			v.position.setFromMatrixPosition( pose );
+			for ( const { mesh, part, local } of batches ) {
+
+				limb.copy( part.matrix );
+				if ( part.name.startsWith( 'leg_' ) && v.wait <= 0 ) limb.multiply( swing.makeRotationX( 0.55 * Math.sin( time * 10 + i + Number( part.name.at( - 1 ) ) * 2.094 ) ) );
+				if ( part.name === 'head' || part.name === 'glow' ) limb.elements[ 13 ] += 0.045 * Math.sin( time * 6 + i );
+				mesh.setMatrixAt( i, limb.multiply( local ).premultiply( pose ) );
+
+			}
+
+		}
+		for ( const { mesh } of batches ) {
+
+			mesh.count = count;
+			mesh.instanceMatrix.needsUpdate = true;
+
+		}
+
+	}
+
 
 	function move( mesh, index, path, speed, offset ) {
 
@@ -986,6 +1085,7 @@ function makeTraffic( colony, ground ) {
 		if ( ! seen ) return;
 		seen = false;
 		time += dt;
+		walkVisitors( dt, now );
 		people.count = paths.length ? Math.min( 30, Math.floor( now.people ?? 0 ) * 2 ) : 0;
 		legs.count = people.count * 2;
 		cars.count = Math.min( 6, Math.floor( paths.length / 3 ) );
@@ -995,7 +1095,7 @@ function makeTraffic( colony, ground ) {
 
 	}
 
-	return { group, update };
+	return { group, update, visitors };
 
 }
 

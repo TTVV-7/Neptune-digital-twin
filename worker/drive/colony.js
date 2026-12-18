@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -215,8 +215,12 @@ async function load( db, owner, now, make = false ) {
 
 	}
 
+	// Stable across devices and old saves.
+	const seed = Array.from( owner ).reduce( ( h, c ) => Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ) >>> 0, 2166136261 );
+	if ( colony ) colony.seed = seed;
 	if ( colony ) return { colony, rev: row.rev };
 	colony = newColony( now );
+	colony.seed = seed;
 	if ( make && ! row ) await db.prepare( 'INSERT INTO colonies ( owner, state, rev, updated_at ) VALUES ( ?1, ?2, 0, ?3 ) ON CONFLICT ( owner ) DO NOTHING' ).bind( owner, JSON.stringify( tidy( colony, now ) ), now ).run();
 	return { colony, rev: row?.rev ?? 0 };
 
@@ -251,5 +255,14 @@ async function asker( request, env, limit = 2048 ) {
 function refuse( reason, colony, now ) {
 
 	throw new HttpError( 409, 'Not done', { reason, now, colony: tidy( colony, now ) } );
+
+}
+
+export async function martianColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	const { visitor, slot } = body;
+	if ( ! Number.isInteger( visitor ) || visitor < 0 || visitor > 7 || ! Number.isSafeInteger( slot ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => giveMartian( colony, visitor, slot, now ) );
 
 }

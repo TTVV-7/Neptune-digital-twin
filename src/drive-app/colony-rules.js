@@ -393,7 +393,7 @@ export const onHQ = ( x, y ) => x >= HQ.x && x < HQ.x + HQ.w && y >= HQ.y && y <
 // A new colony at `now`.
 export function newColony( now ) {
 
-	return { at: now, stock: { ...START }, zones: {}, places: [], spent: 0, trip: now, found: [], rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
+	return { friendship: 0, visits: {}, seed: now >>> 0, at: now, stock: { ...START }, zones: {}, places: [], spent: 0, trip: now, found: [], rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
 
 }
 
@@ -680,7 +680,7 @@ function work( colony, t, dt, store = storeOf( colony ), log = null, layout = la
 		const n = counts[ id ];
 		if ( ! n ) continue;
 		const { takes, makes, crew: wants } = kindOf( id );
-		const output = Object.entries( makes ).map( ( [ res, m ] ) => [ res, m * factor( id ) ] );
+		const output = Object.entries( makes ).map( ( [ res, m ] ) => [ res, m * factor( id ) * ( id === 'greenhouse' ? 1 + friendshipBonus( colony ) / 100 : 1 ) ] );
 		// Hours of one's work this step, as far as power, crew, what it takes and room go.
 		let most = n * share * ( wants ? crew : 1 ) * speedOf( colony, id ) * h;
 		// (What held it back, for flowsOf: power, crew, one of what it takes run short, or a full store.)
@@ -1280,6 +1280,7 @@ export function tidy( colony, now ) {
 	const stock = Object.fromEntries( [ 'cash', ...RESOURCES.map( res => res.id ), ...POINTS.map( res => res.id ) ].map( id => [ id, round( colony.stock[ id ] ?? 0 ) ] ) );
 	const outposts = Object.fromEntries( Object.entries( colony.outposts ?? {} ).map( ( [ id, post ] ) => [ id, { mk: post.mk, stock: Object.fromEntries( Object.entries( post.stock ?? {} ).map( ( [ res, n ] ) => [ res, round( n ) ] ) ) } ] ) );
 	return {
+		friendship: colony.friendship ?? 0, visits: { ...colony.visits }, seed: colony.seed,
 		zones: { ...colony.zones }, found: colony.found ?? [], at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
 		filled: [ ...colony.filled ?? [] ], orders: colony.orders ?? 0, techs: [ ...colony.techs ?? [] ], land: colony.land ?? 0, outposts,
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
@@ -1295,6 +1296,8 @@ export function readColony( data ) {
 	if ( ! data || typeof data !== 'object' || ! data.stock || ! Array.isArray( data.places ) ) return null;
 	const n = v => Number.isFinite( Number( v ) ) ? Number( v ) : 0;
 	const colony = {
+		friendship: Math.max( 0, Math.floor( n( data.friendship ) ) ), seed: data.seed >>> 0,
+		visits: Object.fromEntries( Object.entries( data.visits ?? {} ).filter( ( [ id, at ] ) => /^[0-7]$/.test( id ) && Number.isFinite( at ) ) ),
 		found: BIOMES.filter( site => Array.isArray( data.found ) && data.found.includes( site.id ) ).map( site => site.id ),
 		at: n( data.at ), trip: n( data.trip ?? data.at ), spent: n( data.spent ),
 		// (A colony from before Mars dollars starts with START's.)
@@ -1340,3 +1343,50 @@ export const metresFromHQ = place => {
 	return Math.hypot( east, north );
 
 };
+
+const INTERVAL = 20 * 60000;
+const needs = [
+	{ icon: '💧', resource: 'water', amount: 20, likes: 'drill' },
+	{ icon: '🌱', resource: 'food', amount: 8, likes: 'greenhouse' },
+	{ icon: '🪨', resource: 'ore', amount: 30, likes: 'smelter' },
+];
+
+export const friendshipBonus = colony => 5 * [ 5, 15, 40 ].filter( n => colony.friendship >= n ).length;
+
+export function visitorCount( colony ) {
+
+	const level = levelOf( colony ).n;
+	if ( level < 2 ) return 0;
+	const green = colony.places.some( p => p.k === 'greenhouse' );
+	const noisy = colony.places.some( home => home.k === 'habitat' && (
+		neighbours.some( ( [ dx, dy ] ) => zoneAt( colony, home.x + dx, home.y + dy ) === 'i' ) ||
+		colony.places.some( p => adjacent( home, p ) && ZONES.i.kinds.includes( p.k ) )
+	) );
+	return Math.min( 8, level + 1 ) - Number( ! green ) - Number( noisy );
+
+}
+
+export function martianNeed( colony, visitor, now, count = visitorCount( colony ) ) {
+
+	if ( ! Number.isInteger( visitor ) || visitor < 0 || visitor >= count ) return null;
+	if ( now - colony.visits?.[ visitor ] < INTERVAL ) return null;
+	const slot = Math.floor( now / INTERVAL );
+	const roll = Math.imul( colony.seed ^ slot, 2654435761 ) >>> 0;
+	return { ...needs[ ( roll + visitor ) % needs.length ], slot, cash: 12 + ( roll + visitor * 7 ) % 9 };
+
+}
+
+export function giveMartian( colony, visitor, slot, now ) {
+
+	const run = runColony( colony, now );
+	const need = martianNeed( run, visitor, now );
+	if ( ! need || need.slot !== slot ) return { ok: false, reason: 'gone', colony: run };
+	if ( ! ( run.stock[ need.resource ] >= need.amount ) ) return { ok: false, reason: 'cost', colony: run };
+	run.stock[ need.resource ] -= need.amount;
+	run.stock.cash += need.cash;
+	run.visits = { ...run.visits, [ visitor ]: now };
+	run.friendship = ( run.friendship ?? 0 ) + 1;
+	const bonus = friendshipBonus( run );
+	return { ok: true, colony: run, cash: need.cash, milestone: bonus > friendshipBonus( colony ) ? bonus : 0 };
+
+}

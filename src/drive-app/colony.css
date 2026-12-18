@@ -1070,3 +1070,45 @@ body.colony-viewing .lens {
 		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
 	}
 }
+
+#colony-view .cv-need {
+	position: absolute;
+	transform: translate( -50%, -90% );
+	width: 40px;
+	height: 42px;
+	padding: 0;
+	border-radius: 50% 50% 50% 12px;
+	border: 2px solid #ffb847;
+	background: #fff3cf;
+	font-size: 21px;
+	box-shadow: 0 3px 7px #35190966;
+}
+
+#colony-view .cv-siltbell {
+	margin: auto;
+	box-sizing: border-box;
+	width: min( 340px, 92vw );
+	padding: 18px;
+	border: 2px solid #ffb847;
+	border-radius: 20px;
+	background: #202433;
+	color: white;
+	font-size: 16px;
+	line-height: 1.45;
+}
+
+.cv-siltbell button {
+	min-height: 44px;
+	margin-right: 6px;
+}
+
+/* Include the walker under the speech bubble in the touch target. */
+#colony-view .cv-need::after {
+	content: '';
+	position: absolute;
+	inset: 90% 0 -24px;
+}
+
+#colony-view .cv-need[hidden] {
+	display: none;
+}

@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -1112,5 +1112,102 @@ test( 'suggested zone patches face overhead and stay inside their grid cells', a
 		}
 
 	}
+
+} );
+
+describe( 'Siltbell visitors', () => {
+
+	test( 'old saves, layout, seed and slot', () => {
+
+		const c = grown( 2, { places: [] } );
+		assert.equal( R.readColony( { ...c, friendship: undefined } ).friendship, 0 );
+		assert.equal( R.visitorCount( grown( 1 ) ), 0 );
+		assert.equal( R.visitorCount( c ), 2 );
+		c.places.push( { k: 'greenhouse', x: 1, y: 1 } );
+		assert.equal( R.visitorCount( c ), 3 );
+		assert.equal( R.visitorCount( grown( 12, { places: c.places } ) ), 8 );
+		c.places.push( { k: 'habitat', x: 2, y: 1 }, { k: 'smelter', x: 3, y: 1 } );
+		assert.equal( R.visitorCount( c ), 2 );
+		const need = R.martianNeed( c, 1, calm );
+		assert.deepEqual( R.martianNeed( R.readColony( R.tidy( c, calm ) ), 1, calm + 1 ), need );
+		assert.notDeepEqual( R.martianNeed( { ...c, seed: c.seed + 1 }, 1, calm ), need );
+		assert.equal( R.martianNeed( c, 2, calm ), null );
+
+	} );
+
+	test( 'payment, gift, cooldown across slots and permanent milestones', () => {
+
+		const at = calm + H / 3 - 1;
+		for ( const [ friendship, bonus ] of [ [ 1, 0 ], [ 5, 5 ], [ 15, 10 ], [ 40, 15 ] ] ) {
+
+			const c = grown( 2, { at, friendship: friendship - 1 } );
+			const need = R.martianNeed( c, 0, at );
+			const done = R.giveMartian( c, 0, need.slot, at );
+			assert.equal( done.milestone, bonus );
+			const saved = R.readColony( R.tidy( done.colony, at ) );
+			assert.equal( saved.friendship, friendship );
+			assert.equal( saved.stock.cash, c.stock.cash + need.cash );
+			assert.equal( saved.stock[ need.resource ], c.stock[ need.resource ] - need.amount );
+			assert.equal( R.martianNeed( saved, 0, at + H / 3 - 1 ), null );
+			assert.ok( R.martianNeed( saved, 0, at + H / 3 ) );
+			c.stock[ need.resource ] = 0;
+			assert.equal( R.giveMartian( c, 0, need.slot, at ).reason, 'cost' );
+
+		}
+
+	} );
+
+	test( 'Worker rejects invalid, locked, stale and repeated asks and ignores forged gifts', async () => {
+
+		const base = d1();
+		const me = player( base );
+		const first = await call( postColony, base, me, calm );
+		const c = grown( 2, { seed: first.body.colony.seed } );
+		const need = R.martianNeed( c, 0, calm );
+		const ask = more => call( martianColony, base, { ...me, visitor: 0, slot: need.slot, cash: 9999, ...more }, calm );
+		assert.equal( ( await ask( { visitor: '0' } ) ).status, 400 );
+		assert.equal( ( await ask() ).status, 409 );
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( c, calm ) ) );
+		assert.equal( ( await ask( { slot: need.slot - 1 } ) ).status, 409 );
+		const res = await ask();
+		assert.equal( res.status, 200 );
+		assert.equal( res.body.cash, need.cash );
+		assert.equal( res.body.colony.friendship, 1 );
+		assert.equal( ( await ask() ).status, 409 );
+
+	} );
+
+} );
+
+test( 'packed Siltbells enter on the road, walk and pause by the greenhouse', async () => {
+
+	const { makeTraffic } = await import( '../src/drive-app/mars-colony.js' );
+	const { GLTFLoader } = await import( 'three/addons/loaders/GLTFLoader.js' );
+	const { MeshoptDecoder } = await import( 'three/addons/libs/meshopt_decoder.module.js' );
+	const { Group } = await import( 'three' );
+	const bytes = readFileSync( new URL( '../drive/public/rides/colony-martian.glb', import.meta.url ) );
+	const { scene } = await new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).parseAsync( Uint8Array.from( bytes ).buffer, '' );
+	for ( const part of [ 'body', 'head', 'glow', 'leg_0', 'leg_1', 'leg_2' ] ) assert.ok( scene.getObjectByName( part ) );
+	const c = grown( 7, { places: [ { k: 'greenhouse', x: 7, y: 6 } ] } );
+	const traffic = makeTraffic( c, () => 0, async () => scene );
+	new Group().add( traffic.group );
+	traffic.update( 0, c );
+	await Promise.resolve();
+	const roads = traffic.group.children[ 0 ];
+	let paused = false;
+	for ( let step = 0; step < 1000; step ++ ) {
+
+		roads.onBeforeRender();
+		traffic.update( 0.1, c );
+		assert.equal( traffic.visitors.length, 8 );
+		for ( const v of traffic.visitors ) {
+
+			assert.ok( Number.isFinite( v.position.length() ) );
+			if ( v.wait > 0 && v.position.z < 0 ) paused = true;
+
+		}
+
+	}
+	assert.ok( paused );
 
 } );
