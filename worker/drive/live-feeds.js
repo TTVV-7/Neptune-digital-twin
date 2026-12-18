@@ -283,6 +283,9 @@ export async function planesFor( { env, now, lat, lon, fetch = globalThis.fetch 
 			const headers = { Accept: 'application/json', 'User-Agent': 'worlddrive.app (live planes)' };
 			if ( env.ADSB_LOL_API_KEY ) headers[ 'x-api-key' ] = env.ADSB_LOL_API_KEY;
 			const res = await fetch( `${ PLANES_URL }/${ mLat.toFixed( 2 ) }/${ mLon.toFixed( 2 ) }/${ PLANES_RADIUS }`, { headers } );
+			// (Logged: since Dec 2026 adsb.lol answers Cloudflare's shared addresses 429, and the page
+			// makes its planes up meanwhile, planes.js.)
+			if ( ! res.ok ) console.warn( `planes ${ mLat.toFixed( 2 ) },${ mLon.toFixed( 2 ) }: adsb.lol ${ res.status }` );
 			const answer = res.ok ? planesOf( await res.json(), mLat, mLon ) : null;
 			return answer && { ...answer, at: now };
 

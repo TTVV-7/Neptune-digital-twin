@@ -7,6 +7,7 @@ import { flightName, lightsAt, liveryOf, planeKind, planeNow, planeWords } from 
 import { seaLevelNow } from './sea.js';
 import { loadPlaneArt, planeArt } from './plane-art.js';
 import { drawRatio } from './pixels.js';
+import { madeUpPlanes } from './made-up-rules.js';
 
 // Live planes on the Earth (docs/world-drive.md, "Live planes and waves"), for supporters and the
 // owner: the aircraft really flying near the car now, from ADS-B (adsb.lol's open data, through the
@@ -21,10 +22,18 @@ import { drawRatio } from './pixels.js';
 // day they're specks high up with contrails behind the ones cruising; at night their lights show from
 // far off. The pause menu's "Live planes" switch turns them off; without the pass it shows a ⭐ and
 // opens the pass's sheet.
+//
+// When the Worker has no planes to give (adsb.lol turns its lookups away: since Dec 2026 it answers
+// Cloudflare's shared addresses 429), the sky gets made-up flights instead, for the same players
+// (made-up-rules.js's madeUpPlanes: airliners cruising over, regional planes lower down and the odd
+// light plane, the same for everyone at the same time and place), drawn just as the live ones are;
+// the live ones are asked for again every AGAIN_EMPTY s and take over once they come.
 
 // Asked again this often (s) while driving on the Earth; after nothing came back, AGAIN_EMPTY.
 const ASK = 30;
 const AGAIN_EMPTY = 5 * 60;
+// The made-up planes are worked out again this often (s).
+const MADE_UP_EVERY = 5;
 // A new report is eased onto over this long (s).
 const BLEND = 3;
 // An answer heard longer ago than this (s) is taken as this old (a clock that's off).
@@ -250,6 +259,8 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 	const star = pause.querySelector( '.planes-star' );
 	const allowed = () => !! ( TEST?.supporter || supporter?.me?.supporter || supporter?.me?.signedIn );
 	const hasPass = () => !! ( TEST?.supporter || supporter?.me?.supporter );
+	// (Made-up planes are for those the live ones are for: the pass and the owner.)
+	const madeUpFor = () => hasPass() || !! supporter?.me?.owner;
 	let wanted = read() !== 'off';
 	if ( box ) {
 
@@ -356,6 +367,9 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 	let nextAsk = 0;
 	let asking = false;
 	let shownCount = 0;
+	// Whether the sky's made up (the Worker's last answer didn't come), and when it was last worked out.
+	let madeUp = false;
+	let madeUpAt = - Infinity;
 
 	async function ask( car ) {
 
@@ -379,7 +393,9 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 		asking = false;
 		nextAsk = clock + ( rows ? ASK : AGAIN_EMPTY );
-		take( rows ?? [], clock - age );
+		madeUp = ! rows && ! TEST?.answer && madeUpFor();
+		madeUpAt = - Infinity;
+		if ( ! madeUp ) take( rows ?? [], clock - age );
 
 	}
 
@@ -494,6 +510,12 @@ export function createPlanes( { scene, earth, ellipsoid, camera, daylight, suppo
 
 			if ( ! group.parent ) scene.add( group );
 			if ( ! asking && clock >= nextAsk ) ask( car );
+			if ( madeUp && clock - madeUpAt >= MADE_UP_EVERY ) {
+
+				madeUpAt = clock;
+				take( madeUpPlanes( car.lat, car.lon, Date.now() / 1000, { far: FAR, most: MOST } ), clock );
+
+			}
 
 			const { day, on: timeOfDay } = daylight.sun;
 			const light = timeOfDay ? day : 1;
