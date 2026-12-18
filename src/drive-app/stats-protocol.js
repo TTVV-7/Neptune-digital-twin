@@ -83,6 +83,8 @@ export const METRICS = {
 	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
 	// or ?play=: which game, whatever tag the link carries besides.
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
+	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
+	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },

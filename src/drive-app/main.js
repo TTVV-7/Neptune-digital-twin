@@ -3064,6 +3064,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			onDrive: id => ( orreryPicked = true, setWorld( id ) ),
 			onPlace: place => ( orreryPicked = true, flyToPlace( place ) ),
 			onJoin: pid => ( orreryPicked = true, goTo( pid ) ),
+			// A mini game's picture bubble: straight in, as its short link goes (play-links.js): fly to
+			// its spot and drop in there by itself (Mars Tycoon then opens the colony's overhead view).
+			onPlay: game => {
+
+				const place = worldSpot( game.spot );
+				if ( ! place ) return;
+				orreryPicked = true;
+				stats.add( 'game_bubble', game.id );
+				flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.id === place.id && dropIn( place ) );
+
+			},
 			onClose: orreryClosed,
 		} ) );
 		try {

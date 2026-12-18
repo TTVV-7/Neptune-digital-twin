@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import vm from 'node:vm';
+import { existsSync } from 'node:fs';
 import { GAMES, gameOf, playLink, playUrl } from '../src/drive-app/play-links.js';
 import { LINK_PARAMS, linkedPlace } from '../src/drive-app/places.js';
 import { worldSpot } from '../src/drive-app/world-places.js';
@@ -125,6 +126,18 @@ describe( 'the short addresses', () => {
 				assert.equal( went, playUrl( id, search ), `${ page.path }${ search }` );
 
 			}
+
+		}
+
+	} );
+
+	test( 'each game has a short name and a cover painting for its bubble on the galaxy start (orrery.js)', () => {
+
+		for ( const game of GAMES ) {
+
+			assert.ok( game.short && game.short.length <= 14, `${ game.id }'s short name fits its bubble` );
+			assert.match( game.cover, /^\/art\/covers\/[a-z-]+\.webp$/, game.id );
+			assert.ok( existsSync( new URL( `../drive/public${ game.cover }`, import.meta.url ) ), `${ game.cover } is there` );
 
 		}
 
