@@ -267,11 +267,11 @@ export const ORDER_LEVEL = 2;
 
 // The quarry: a field of rocks out on the plain, QUARRY.east and .north m from the HQ, each rock
 // broken by driving into it at SMASH m/s or more and giving its ore to the truck bed (TRUCK at most),
-// back REGROW after it's hauled home.
+// back REGROW after impact.
 export const QUARRY = { east: 520, north: - 340, radius: 110, rocks: 36 };
 export const SMASH = 12;
 export const TRUCK = 100;
-export const REGROW = 30 * 60 * 1000;
+export const REGROW = 4 * 60 * 1000;
 // Allow 125 m/s for the 108 km/h truck (30 m/s, boost 60, rush 90) and network jitter.
 export const FASTEST = 125;
 // A colony left alone works this many hours at most (its stores are full long before).
@@ -287,18 +287,22 @@ function mix( h ) {
 
 }
 
-// The quarry's rocks, the same for everyone: [ { id, east, north (m from the HQ), size (m across),
-// ore, yaw (degrees) } ], spread round its middle, none closer than 9 m to another.
+// The quarry and plain rocks, the same for everyone: [ { id, east, north (m from the HQ), size (m across),
+// ore, yaw (degrees) } ], none closer than 9 m to another.
 export const ROCKS = ( () => {
 
 	const out = [];
 	let h = 0x3a11c0de;
-	for ( let tries = 0; out.length < QUARRY.rocks && tries < 2000; tries ++ ) {
+	for ( let tries = 0; out.length < QUARRY.rocks + 200 && tries < 2000; tries ++ ) {
 
 		const a = ( h = mix( h ) ) / 0x100000000 * Math.PI * 2;
-		const r = Math.sqrt( ( h = mix( h ) ) / 0x100000000 ) * QUARRY.radius;
-		const east = Math.round( QUARRY.east + Math.cos( a ) * r );
-		const north = Math.round( QUARRY.north + Math.sin( a ) * r );
+		// Keep the original quarry sequence first so saved ids still point to the same rocks.
+		const patch = out.length < QUARRY.rocks;
+		const u = ( h = mix( h ) ) / 0x100000000;
+		const r = patch ? Math.sqrt( u ) * QUARRY.radius : 151 + 848 * u;
+		const east = Math.round( ( patch ? QUARRY.east : 0 ) + Math.cos( a ) * r );
+		const north = Math.round( ( patch ? QUARRY.north : 0 ) + Math.sin( a ) * r );
+		if ( ! patch && Math.hypot( east - QUARRY.east, north - QUARRY.north ) < QUARRY.radius + 10 ) continue;
 		const grade = ( h = mix( h ) ) / 0x100000000;
 		const size = 3.3 + grade * 1.1;
 		const yaw = Math.round( ( h = mix( h ) ) / 0x100000000 * 360 );
@@ -805,7 +809,7 @@ export function haulMs( ids ) {
 // ore store has room for them (the rest stay on the truck: build a depot); 'bad' (a rock unknown,
 // twice, grown back too soon, or more than a truck holds), 'fast' (no time to have driven it),
 // 'full' (no room for one).
-export function unload( colony, ids, now ) {
+export function unload( colony, ids, now, smashedAt = [] ) {
 
 	const run = runColony( colony, now );
 	if ( ! Array.isArray( ids ) || ! ids.length ) return { ok: false, reason: 'empty', colony: run };
@@ -832,7 +836,14 @@ export function unload( colony, ids, now ) {
 	run.onBoard = ids.slice( took.length );
 	const rocks = {};
 	for ( const [ id, at ] of Object.entries( run.rocks ) ) if ( now - at < REGROW ) rocks[ id ] = at;
-	for ( const id of took ) rocks[ id ] = now;
+	// Bound client times to this trip. Older clients only supplied ids.
+	took.forEach( ( id, i ) => {
+
+		const at = smashedAt[ i ];
+		const start = colony.onBoard?.includes( id ) ? 0 : colony.trip;
+		rocks[ id ] = Number.isFinite( at ) ? Math.max( start, Math.min( now, at ) ) : now;
+
+	} );
 	run.rocks = rocks;
 	return { ok: true, colony: run, took, ore };
 

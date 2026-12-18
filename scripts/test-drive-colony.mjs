@@ -44,12 +44,14 @@ describe( 'the colony\'s layout', () => {
 
 	test( 'the quarry has its rocks, spread apart, each worth some ore, all far from the grid', () => {
 
-		assert.equal( R.ROCKS.length, R.QUARRY.rocks );
+		assert.equal( R.ROCKS.length, R.QUARRY.rocks + 200 );
 		for ( const rock of R.ROCKS ) {
 
 			assert.ok( rock.ore >= 7 && rock.ore <= 18, `${ rock.id } ${ rock.ore }` );
-			assert.ok( Math.hypot( rock.east - R.QUARRY.east, rock.north - R.QUARRY.north ) <= R.QUARRY.radius + 1 );
-			assert.ok( Math.hypot( rock.east, rock.north ) > 400 );
+			if ( R.ROCKS.indexOf( rock ) < R.QUARRY.rocks ) assert.ok( Math.hypot( rock.east - R.QUARRY.east, rock.north - R.QUARRY.north ) <= R.QUARRY.radius + 1 );
+			const radius = Math.hypot( rock.east, rock.north );
+			assert.ok( radius >= 150 && radius <= 1000 );
+			assert.ok( Math.max( Math.abs( rock.east ), Math.abs( rock.north ) ) > R.GRID_MOST * R.GRID.cell / 2 + 10 );
 			for ( const other of R.ROCKS ) if ( other !== rock ) assert.ok( Math.hypot( rock.east - other.east, rock.north - other.north ) >= 9 );
 
 		}
@@ -348,6 +350,22 @@ describe( 'hauls', () => {
 
 	};
 
+	test( 'nearby ore regrows from impact across unload and reload', () => {
+
+		const ids = [ near[ 0 ].id ];
+		const hit = calm + 5000;
+		const back = hit + 30000;
+		assert.ok( R.unload( R.newColony( calm ), ids, calm + 2000 ).ok );
+		const result = R.unload( R.newColony( calm ), ids, back, [ hit ] );
+		assert.ok( result.ok );
+		const saved = R.readColony( R.tidy( result.colony, back ) );
+		const ready = hit + R.REGROW;
+		assert.equal( R.unload( saved, ids, ready - 1 ).reason, 'bad' );
+		assert.ok( ! R.rockDown( saved, ids[ 0 ], ready ) );
+		assert.ok( R.unload( saved, ids, ready ).ok );
+
+	} );
+
 	test( 'a truck holds TRUCK ore at most', () => {
 
 		const ids = haul();
@@ -366,7 +384,7 @@ describe( 'hauls', () => {
 		assert.equal( r.ore, R.loadOf( ids ) );
 		assert.equal( r.colony.stock.ore, R.loadOf( ids ) );
 		assert.ok( R.rockDown( r.colony, ids[ 0 ], back + 1000 ) );
-		assert.equal( R.unload( r.colony, [ ids[ 0 ] ], back + 600000 ).reason, 'bad' );
+		assert.equal( R.unload( r.colony, [ ids[ 0 ] ], back + R.REGROW - 1 ).reason, 'bad' );
 		assert.ok( ! R.rockDown( r.colony, ids[ 0 ], back + R.REGROW + 1 ) );
 
 	} );
@@ -378,7 +396,7 @@ describe( 'hauls', () => {
 		assert.equal( R.unload( c, [ 'r999' ], calm + H ).reason, 'bad' );
 		assert.equal( R.unload( c, R.ROCKS.slice( 0, 8 ).map( rock => rock.id ), calm + H ).reason, 'bad' );
 		assert.equal( R.unload( c, [], calm + H ).reason, 'empty' );
-		const full = { ...c, stock: { ...c.stock, ore: R.HQ.store - 10 } };
+		const full = { ...c, stock: { ...c.stock, ore: R.HQ.store - near[ 0 ].ore } };
 		const ids = haul();
 		const r = R.unload( full, ids, calm + H );
 		assert.ok( r.ok );
@@ -658,6 +676,26 @@ describe( 'the Worker: /api/colony', () => {
 		assert.equal( res.body.reason, 'short' );
 		res = await call( sellColony, base, { ...me, res: 'steel', n: 'lots' }, calm + 7000 );
 		assert.equal( res.status, 400 );
+
+	} );
+
+	test( 'the Worker accepts a nearby rock again four minutes after impact', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		const rock = R.ROCKS.find( rock => Math.hypot( rock.east, rock.north ) < 180 );
+		const rocks = [ rock.id ];
+		const hit = calm + 5000;
+		const ready = hit + 4 * 60 * 1000;
+		const first = await call( unloadColony, base, { ...me, rocks, smashedAt: [ hit ] }, hit + 2000 );
+		assert.equal( first.status, 200 );
+		assert.equal( first.body.colony.rocks[ rock.id ], hit );
+		const early = await call( unloadColony, base, { ...me, rocks }, ready - 1 );
+		assert.equal( early.body.reason, 'bad' );
+		const again = await call( unloadColony, base, { ...me, rocks }, ready + 2000 );
+		assert.equal( again.status, 200 );
+		assert.equal( again.body.ore, rock.ore );
 
 	} );
 

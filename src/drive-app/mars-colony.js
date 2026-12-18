@@ -27,7 +27,7 @@ export const COLONY_TRUCK = {
 // Your Mars colony, drawn (docs/world-drive.md, "Your Mars colony"; colony-rules.js, colony.js): the
 // grid on the plain by Jezero, its ice, the lander you came in (the HQ, with its unloading ring) and
 // what you've built, each on its own cell; and out on the plain the quarry, its rocks to smash. A
-// green beam over the HQ and an orange one over the quarry find them from far off.
+// green beam marks HQ and an orange ground ring marks the quarry.
 //
 // Smashing: a rock driven into at SMASH m/s or more breaks (onSmash says if it goes on the truck: a
 // full truck, and it holds) into chunks that tumble in Mars's gravity; slower, it's solid (each has
@@ -40,7 +40,7 @@ export const COLONY_TRUCK = {
 const NEAR = 2500;
 const FAR = 3200;
 const BEAM_NEAR = 8000;
-// The quarry's rocks are built within ROCKS_NEAR m of its middle.
+// Build all ore within ROCKS_NEAR m of HQ.
 const ROCKS_NEAR = 1400;
 // Unloading: in the HQ's ring, slower than SLOW m/s; again once REARM m further off. The button
 // shows within OFFER m more.
@@ -54,7 +54,6 @@ const LOOK = 0.15;
 const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
 const ORANGE = 0xff8a3d;
-const ORANGE_CSS = '#ffa060';
 const GRAVITY = 3.71;
 
 // bodyOf( id ): a world's body; colony(): colony.js's colonyNow(); gone( id ): whether a rock's down
@@ -181,7 +180,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const t = performance.now() / 1000;
 		moveChunks( dt );
-		for ( const [ key, model ] of beams ) model.visible = !! car || ( !! view && key === 'quarry' );
+		for ( const model of beams.values() ) model.visible = !! car;
 		const focus = car ?? view;
 		if ( world !== COLONY.world || ! focus ) {
 
@@ -206,7 +205,6 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const here = offsetOf( focus );
 		const fromHQ = Math.hypot( here.east, here.north );
-		const fromQuarry = Math.hypot( here.east - QUARRY.east, here.north - QUARRY.north );
 		const now = colony();
 		since += dt;
 		const look = since >= 0.5;
@@ -239,16 +237,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		// The beams.
 		beamNear( body, 'hq', fromHQ, { east: 0, north: 0 }, `${ levelOf( now ).icon } Your Mars colony`, GREEN, GREEN_CSS, 140 );
-		beamNear( body, 'quarry', fromQuarry, QUARRY, '⛏️ Quarry: smash rocks for ore', ORANGE, ORANGE_CSS, view ? - 1 : QUARRY.radius + 40 );
 
-		// The quarry's rocks.
-		if ( fromQuarry < ROCKS_NEAR ) {
+		// Ore rocks.
+		if ( fromHQ < ROCKS_NEAR ) {
 
 			if ( ! rocks ) makeRocks( body );
 			if ( look ) keepRocks();
 			if ( car ) smashing( here, speed, car );
 
-		} else if ( fromQuarry > ROCKS_NEAR * 1.2 ) dropRocks();
+		} else if ( fromHQ > ROCKS_NEAR * 1.2 ) dropRocks();
 
 		// Unloading: into the HQ's ring with ore on.
 		const ore = load();
@@ -429,7 +426,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
-	// The quarry's rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
+	// Ore rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
 	function makeRocks( body ) {
 
 		const geometry = new IcosahedronGeometry( 0.5, 1 );
@@ -542,12 +539,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const ue = de / moved, un = dn / moved;
 		for ( const rock of ROCKS ) {
 
-			if ( gone( rock.id ) ) continue;
 			const re = rock.east - here.east, rn = rock.north - here.north;
 			const ahead = re * ue + rn * un;
 			const across = Math.abs( re * un - rn * ue );
 			const radius = rock.size / 2;
 			if ( across > radius + 1.7 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
+			if ( gone( rock.id ) ) continue;
 			if ( onSmash( rock ) ) burst( rock, ue, un, Math.abs( speed ) );
 			else if ( performance.now() - refusedAt > 4000 ) {
 

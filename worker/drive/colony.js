@@ -149,7 +149,7 @@ export async function unloadColony( { request, env, now } ) {
 	const { db, owner, body } = await asker( request, env );
 	const rocks = body.rocks;
 	if ( ! Array.isArray( rocks ) || rocks.length > 40 || rocks.some( id => typeof id !== 'string' || ! rockOf( id ) ) ) throw new HttpError( 400, 'Bad request' );
-	return act( db, owner, now, colony => unload( colony, rocks, now ) );
+	return act( db, owner, now, colony => unload( colony, rocks, now, Array.isArray( body.smashedAt ) ? body.smashedAt : [] ) );
 
 }
 
