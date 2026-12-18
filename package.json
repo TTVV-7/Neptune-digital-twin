@@ -189,6 +189,7 @@
     "test:drive-events": "node --test scripts/test-drive-events.mjs",
     "test:drive-ships": "node --test scripts/test-drive-ships.mjs",
     "test:drive-made-up": "node --test scripts/test-drive-made-up.mjs",
+    "test:drive-traffic": "node --test scripts/test-drive-traffic.mjs",
     "test:drive-ride": "node --test scripts/test-drive-ride.mjs",
     "test:drive-ride-ui": "node --test scripts/test-drive-ride-ui.mjs",
     "test:drive-events-ui": "node --test scripts/test-drive-events-ui.mjs",

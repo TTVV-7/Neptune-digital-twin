@@ -144,6 +144,7 @@ function privacy( contact ) {
 		<li><b>Stripe</b> takes payments: the pass is sold to you through Link, Stripe's payment service, which collects what's needed to take the payment and work out the tax where you live (your card, email and billing country or address), sends your receipts, and keeps its own records under <a href="https://stripe.com/privacy">Stripe's privacy policy</a>.</li>
 		<li><b>Google</b> (its Places and Geocoding services) and <b>OpenStreetMap</b> answer place searches through our server, so neither sees your IP address.</li>
 		<li><b>The Space Devs' Launch Library</b> gives the times of real rocket launches. When our server can't get them, your browser asks it directly, so it sees your IP address (nothing else about you).</li>
+		<li><b>OpenFreeMap</b> gives the road lines (from OpenStreetMap) that the made-up traffic drives on. Your browser asks it for the roads round where you're driving, so it sees your IP address and that area (nothing else about you).</li>
 	</ul>
 	<p>Nothing is sold or shared for anyone else's marketing. These services may keep data outside Canada (in the United States and elsewhere), where other laws apply.</p>
 	<h2>How long</h2>
