@@ -995,16 +995,53 @@ describe( 'zoning', () => {
 
 		}
 		c.land = 3;
-		c.places.push( { k: 'solar', x: 9, y: 0 } );
 		const cells = R.suggestedZones( c );
 		assert.equal( cells.length, 252 );
 		const saved = R.readColony( R.tidy( R.paintZones( c, cells, calm ).colony, calm ) );
-		assert.equal( R.zoneAt( saved, 9, 0 ), 'u' );
+		assert.equal( R.zoneAt( saved, 1, 0 ), 'u' );
+		saved.places.push( { k: 'solar', x: 1, y: 0 } );
 		assert.equal( R.zoneAt( saved, 12, -3 ), 'u' );
 		assert.equal( R.zoneAt( saved, 12, -2 ), 'i' );
 		assert.equal( R.zoneAt( saved, -3, 12 ), 'r' );
-		assert.equal( R.paintZones( saved, [ [ 9, 0, 'r' ] ], calm ).ok, false );
-		assert.equal( R.zoneAt( R.paintZones( saved, [ [ 9, 0, '' ] ], calm ).colony, 9, 0 ), '' );
+		assert.equal( R.paintZones( saved, [ [ 1, 0, 'r' ] ], calm ).ok, false );
+		assert.equal( R.zoneAt( R.paintZones( saved, [ [ 1, 0, '' ] ], calm ).colony, 1, 0 ), '' );
+
+	} );
+
+	test( 'suggestions grow around buildings and leave a noise buffer', () => {
+
+		const c = R.newColony( calm );
+		assert.equal( R.suggestedZones( c ).find( ( [ x, y ] ) => x === 8 && y === 6 )[ 2 ], 'i' );
+		c.places = [ { k: 'greenhouse', x: 8, y: 6, w: 2, h: 2 }, { k: 'depot', x: 2, y: 6 } ];
+		c.zones = { '8,6': 'i', '1,7': 'u' };
+		const result = R.paintZones( c, R.suggestedZones( c ), calm );
+		assert.ok( result.ok );
+		for ( const [ x, y ] of [ [ 8, 6 ], [ 9, 6 ], [ 8, 7 ], [ 9, 7 ], [ 7, 6 ] ] )
+			assert.equal( R.zoneAt( result.colony, x, y ), 'r' );
+		assert.equal( R.zoneAt( result.colony, 1, 7 ), '' );
+		assert.ok( [ 4, 5 ].some( x => ! R.zoneAt( result.colony, x, 6 ) ) );
+
+	} );
+
+	test( 'shots and reactor layouts seed compatible districts regardless of build order', () => {
+
+		for ( const layout of [
+			'solar24 solar25 solar36 solar23 drill17 drill27 smelter64 smelter65 depot43 digger63 reactor76 habitat33 habitat56 electrolyser74 greenhouse73',
+			'reactor66 solar67 solar76 depot65',
+			'reactor66 depot67 smelter76 solar65'
+		] ) {
+
+			const c = R.newColony( calm );
+			c.places = layout.split( ' ' ).map( item => ( { k: item.slice( 0, -2 ), x: + item.at( -2 ), y: + item.at( -1 ) } ) );
+			const cells = R.suggestedZones( c );
+			c.places.reverse();
+			assert.deepEqual( R.suggestedZones( c ), cells );
+			const result = R.paintZones( c, cells, calm );
+			assert.ok( result.ok );
+			for ( const { k, x, y } of c.places ) assert.ok( R.ZONES[ R.zoneAt( result.colony, x, y ) ].kinds.includes( k ) );
+			if ( layout.startsWith( 'reactor' ) ) assert.equal( R.zoneAt( result.colony, 6, 6 ), layout.includes( 'solar67' ) ? 'u' : 'i' );
+
+		}
 
 	} );
 
@@ -1026,7 +1063,7 @@ describe( 'zoning', () => {
 		const base = d1();
 		const me = player( base );
 		await call( postColony, base, me, calm );
-		const state = grown( 12, { land: 3 } );
+		const state = grown( 12, { land: 3, places: [] } );
 		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( state, calm ) ) );
 		const cells = R.suggestedZones( state );
 		const result = await call( buildColony, base, { ...me, kind: 'zones', cells }, calm );

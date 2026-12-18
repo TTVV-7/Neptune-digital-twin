@@ -429,13 +429,21 @@ export const zoneAt = ( colony, x, y ) => colony.zones?.[ `${ x },${ y }` ] ?? '
 const matches = ( k, zone ) => ZONES[ zone ]?.kinds.includes( k );
 const neighbours = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ];
 
+// Manhattan distance between the closest cells of two footprints.
+function gridDistance( a, b ) {
+
+	const gap = ( x, w = 1, y, v = 1 ) => Math.max( 0, y - x - w + 1, x - y - v + 1 );
+	return gap( a.x, a.w, b.x, b.w ) + gap( a.y, a.h, b.y, b.h );
+
+}
+
 export function canPaint( colony, x, y, zone ) {
 
 	const { lo, hi } = rangeOf( colony );
 	if ( ! Number.isInteger( x ) || ! Number.isInteger( y ) || x < lo || y < lo || x > hi || y > hi || onHQ( x, y ) ) return false;
 	if ( zone === '' ) return true;
 	if ( typeof zone !== 'string' || ! Object.hasOwn( ZONES, zone ) ) return false;
-	const place = colony.places.find( one => one.x === x && one.y === y );
+	const place = colony.places.find( one => gridDistance( one, { x, y } ) === 0 );
 	return ! place || place.k === 'drill' || matches( place.k, zone );
 
 }
@@ -463,15 +471,71 @@ export function suggestedZones( colony ) {
 	const cells = [];
 	const { lo, hi } = rangeOf( colony );
 	const solar = colony.places.filter( one => one.k === 'solar' );
-	for ( let x = lo; x <= hi; x ++ ) for ( let y = lo; y <= hi; y ++ ) {
+	function preferred( x, y ) {
 
-		if ( onHQ( x, y ) || zoneAt( colony, x, y ) ) continue;
 		const { east, north } = cellMiddle( x, y );
 		const toward = ( east * QUARRY.east + north * QUARRY.north ) / Math.hypot( QUARRY.east, QUARRY.north );
-		const utility = isIce( x, y ) || Math.abs( toward ) < GRID.cell || solar.some( one => adjacent( one, { x, y } ) );
-		const preferred = utility ? 'u' : toward > 0 ? 'i' : 'r';
-		const zone = [ preferred, 'u', 'r', 'i' ].find( id => canPaint( colony, x, y, id ) );
-		if ( zone ) cells.push( [ x, y, zone ] );
+		if ( isIce( x, y ) || Math.abs( toward ) < GRID.cell || solar.some( one => adjacent( one, { x, y } ) ) ) return 'u';
+		return toward > 0 ? 'i' : 'r';
+
+	}
+
+	// Resolve a whole footprint together. Count compatible neighbours before growing any district.
+	const seeds = new Map();
+	for ( const place of colony.places ) {
+
+		const choices = Object.keys( ZONES ).filter( id => matches( place.k, id ) );
+		const near = colony.places.filter( other => gridDistance( place, other ) === 1 );
+		const score = id => 2 * near.filter( other => matches( other.k, id ) ).length + Number( preferred( place.x, place.y ) === id );
+		seeds.set( place, choices.sort( ( a, b ) => score( b ) - score( a ) )[ 0 ] ?? '' );
+
+	}
+
+	const grid = new Map();
+	for ( let x = lo; x <= hi; x ++ ) for ( let y = lo; y <= hi; y ++ ) {
+
+		if ( onHQ( x, y ) ) continue;
+		const old = zoneAt( colony, x, y );
+		const fallback = preferred( x, y );
+		let zone = fallback;
+		let distance = Infinity;
+		let occupant;
+		for ( const [ place, id ] of seeds ) {
+
+			const d = gridDistance( place, { x, y } );
+			const winsTie = zone !== fallback && ( id === fallback || id < zone );
+			if ( d < distance || ( d === distance && winsTie ) ) {
+
+				distance = d;
+				zone = id;
+				if ( d === 0 ) occupant = place;
+
+			}
+
+		}
+		if ( seeds.size && isIce( x, y ) && occupant?.k !== 'drill' ) zone = '';
+		else if ( ! occupant && old ) zone = old;
+		grid.set( `${ x },${ y }`, { x, y, zone, old, fixed: distance === 0 || !! old } );
+
+	}
+
+	// Take the buffer from Industry first, preserving the residential block where possible.
+	if ( seeds.size ) for ( const cell of grid.values() ) {
+
+		if ( cell.zone !== 'i' ) continue;
+		for ( const [ dx, dy ] of neighbours ) {
+
+			const next = grid.get( `${ cell.x + dx },${ cell.y + dy }` );
+			if ( next?.zone !== 'r' ) continue;
+			if ( ! cell.fixed ) cell.zone = '';
+			else if ( ! next.fixed ) next.zone = '';
+
+		}
+
+	}
+	for ( const { x, y, zone, old } of grid.values() ) {
+
+		if ( zone !== old && canPaint( colony, x, y, zone ) ) cells.push( [ x, y, zone ] );
 
 	}
 	return cells;
