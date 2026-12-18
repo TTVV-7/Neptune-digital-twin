@@ -13,26 +13,31 @@
 // into the colony's overhead view, as a drop-in at "Your Mars colony" always does.
 
 // Each game: its id (the short address's path, and what the play stats count it as), the start
-// spot it drops in at (an id from world-places.js), other names ?play= takes for it, and the words
-// and picture for its short address's preview card (a picture from drive/public/og/).
+// spot it drops in at (an id from world-places.js), other names ?play= takes for it, the words
+// and picture for its short address's preview card (a picture from drive/public/og/), and its
+// short name and cover painting (drive/public/art/covers/) for its picture bubble on the galaxy start
+// (orrery.js, Tom 2026-12-18: "a mini game map on the side ... just the picture").
 export const GAMES = [
 	{
 		id: 'mars-tycoon', spot: 'mars-colony', also: [ 'mars-colony', 'colony', 'tycoon' ],
 		title: 'Mars Tycoon', icon: '🔴',
 		blurb: 'Build your own colony by Jezero crater on the real Mars: place buildings from above, smash rocks for ore and haul it home.',
 		card: 'mars-jezero.png',
+		short: 'Mars colony', cover: '/art/covers/mars-colony.webp',
 	},
 	{
 		id: 'moon-base', spot: 'moon-base', also: [ 'moon-tycoon', 'base', 'moon-garage' ],
 		title: 'Moon base tycoon', icon: '🌕',
 		blurb: 'Your garage and base on the real Moon\'s Sea of Tranquillity: build farms and mines, collect what they make, upgrade to Mk V.',
 		card: 'moon-tranquility-base.png',
+		short: 'Moon base', cover: '/art/covers/moon-base.webp',
 	},
 	{
 		id: 'ceres-ball', spot: 'ceres-occator', also: [ 'ball', 'ceres-car-ball', 'car-ball' ],
 		title: 'Giant ball on Ceres', icon: '⚽',
 		blurb: 'Push a giant ball anywhere over the real dwarf planet Ceres in low gravity: hit it, kick it, send it flying over craters.',
 		card: 'ceres-occator.png',
+		short: 'Ceres ball', cover: '/art/covers/ceres-ball.webp',
 	},
 ];
 

@@ -83,6 +83,8 @@ export const METRICS = {
 	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
 	// or ?play=: which game, whatever tag the link carries besides.
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
+	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
+	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -171,7 +173,7 @@ export const METRICS = {
 	// Your Mars colony (colony.js, mars-colony.js, colony-panel.js): a rock smashed, a haul unloaded,
 	// a building built (by kind) or taken down, the planner opened, its drive-to buttons, the Mini
 	// games card's.
-	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin' ] ), most: 60 },
+	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin', 'guide', 'aid', 'explain_cash', 'explain_steel', 'explain_ore', 'explain_water', 'explain_oxygen', 'explain_food', 'explain_fuel', 'explain_metals' ] ), most: 60 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes

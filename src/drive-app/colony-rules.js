@@ -397,7 +397,7 @@ export function powerOf( colony, ms ) {
 // One step of the colony's work, `dt` ms from `t`, done to `colony` (its stock and people): makers
 // make, converters convert as far as what they take and room for what they make go, colonists
 // breathe, eat (and leave, short) and pay. Ships aren't here (runColony lands them).
-function work( colony, t, dt, store = storeOf( colony ) ) {
+function work( colony, t, dt, store = storeOf( colony ), log = null ) {
 
 	const h = dt / HOUR;
 	const { share } = powerOf( colony, t + dt / 2 );
@@ -412,8 +412,15 @@ function work( colony, t, dt, store = storeOf( colony ) ) {
 		const crewed = kind.crew ? crew : 1;
 		for ( const [ res, m ] of Object.entries( kind.makes ) ) {
 
-			const more = ( stock[ res ] ?? 0 ) + m * n * share * crewed * speedOf( colony, id ) * h;
+			const before = stock[ res ] ?? 0;
+			const more = before + m * n * share * crewed * speedOf( colony, id ) * h;
 			stock[ res ] = UNCAPPED.has( res ) ? more : Math.min( store, more );
+			if ( log ) {
+
+				logFlow( log, id, res, stock[ res ] - before );
+				log.limits[ id ] = ! UNCAPPED.has( res ) && more > store && before >= store - 1e-6 ? 'full' : share < 1 ? 'power' : crewed < 1 ? 'crew' : null;
+
+			}
 
 		}
 
@@ -426,11 +433,31 @@ function work( colony, t, dt, store = storeOf( colony ) ) {
 		const { takes, makes, crew: wants } = kindOf( id );
 		// Hours of one's work this step, as far as power, crew, what it takes and room go.
 		let most = n * share * ( wants ? crew : 1 ) * speedOf( colony, id ) * h;
-		for ( const [ res, m ] of Object.entries( takes ) ) most = Math.min( most, stock[ res ] / m );
-		for ( const [ res, m ] of Object.entries( makes ) ) if ( ! UNCAPPED.has( res ) ) most = Math.min( most, ( store - stock[ res ] ) / m );
+		// (What held it back, for flowsOf: power, crew, one of what it takes run short, or a full store.)
+		let limit = share < 1 ? 'power' : wants && crew < 1 ? 'crew' : null;
+		for ( const [ res, m ] of Object.entries( takes ) ) if ( stock[ res ] / m < most ) {
+
+			most = stock[ res ] / m;
+			limit = res;
+
+		}
+		for ( const [ res, m ] of Object.entries( makes ) ) if ( ! UNCAPPED.has( res ) && ( store - stock[ res ] ) / m < most ) {
+
+			most = ( store - stock[ res ] ) / m;
+			limit = 'full';
+
+		}
 		most = Math.max( 0, most );
 		for ( const [ res, m ] of Object.entries( takes ) ) stock[ res ] -= most * m;
 		for ( const [ res, m ] of Object.entries( makes ) ) stock[ res ] = UNCAPPED.has( res ) ? stock[ res ] + most * m : Math.min( store, stock[ res ] + most * m );
+		if ( log ) {
+
+			for ( const [ res, m ] of Object.entries( takes ) ) logFlow( log, id, res, - most * m );
+			for ( const [ res, m ] of Object.entries( makes ) ) logFlow( log, id, res, most * m );
+			log.limits[ id ] = limit;
+			log.running[ id ] = h > 0 ? most / ( n * speedOf( colony, id ) * h ) : 0;
+
+		}
 
 	}
 
@@ -439,12 +466,42 @@ function work( colony, t, dt, store = storeOf( colony ) ) {
 
 		const air = people * BREATHE * h, meals = people * EAT * h;
 		const short = stock.oxygen < air || stock.food < meals;
+		if ( log ) {
+
+			logFlow( log, 'people', 'oxygen', - Math.min( stock.oxygen, air ) );
+			logFlow( log, 'people', 'food', - Math.min( stock.food, meals ) );
+			logFlow( log, 'people', 'cash', people * TAX * h );
+
+		}
 		stock.oxygen = Math.max( 0, stock.oxygen - air );
 		stock.food = Math.max( 0, stock.food - meals );
 		stock.cash += people * TAX * h;
 		if ( short ) colony.people = Math.max( 0, people - LEAVE * h );
 
 	}
+
+}
+
+function logFlow( log, from, res, n ) {
+
+	if ( ! n ) return;
+	( log.flows[ res ] ??= {} )[ from ] = ( log.flows[ res ][ from ] ?? 0 ) + n;
+
+}
+
+// Where each thing comes from and goes to an hour now (at `ms`), for the page to explain (Tom,
+// 2026-12-18: "there's no way of knowing where your resources are coming from"): { flows: { res:
+// { source: n an hour (+ made, - used) } }, limits: { kind: why it's held back ('power', 'crew',
+// 'full', or what it takes that's run short: 'ore', 'water'…) or null }, running: { converter: share
+// of full speed } }. A source is a building kind's id, or 'people' (colonists: tax, breath and meals).
+export function flowsOf( colony, ms ) {
+
+	const probe = { ...colony, stock: { ...colony.stock }, people: colony.people ?? 0 };
+	const dt = 60 * 1000;
+	const log = { flows: {}, limits: {}, running: {} };
+	work( probe, ms, dt, storeOf( colony ), log );
+	for ( const res of Object.values( log.flows ) ) for ( const from of Object.keys( res ) ) res[ from ] /= dt / HOUR;
+	return log;
 
 }
 
@@ -685,6 +742,41 @@ export function sell( colony, res, n, now ) {
 
 }
 
+// Earth's aid (Tom, 2026-12-18: "you might just fully run out of money and have no water or any of the
+// other things to make it work"): a colony that can't build even a solar array, with all it could sell
+// sold, can ask Earth for AID once every AID_EVERY: enough for a solar array and an ice drill, or to
+// get a smelter going again. (Smashing quarry rocks and selling the ore still works without it.)
+export const AID = { cash: 150, steel: 30 };
+export const AID_EVERY = 6 * HOUR;
+const SOLAR_COST = { cash: 50, steel: 10 };
+
+// Whether `colony` (as it is now) is stuck: short of a solar array's steel, or of its dollars even
+// with everything else it has sold.
+export function stuck( colony ) {
+
+	const stock = colony.stock;
+	if ( ( stock.steel ?? 0 ) < SOLAR_COST.steel ) return true;
+	const sellable = Object.entries( PRICES ).reduce( ( sum, [ res, price ] ) => sum + Math.floor( Math.max( 0, ( stock[ res ] ?? 0 ) - ( res === 'steel' ? SOLAR_COST.steel : 0 ) ) ) * price, 0 );
+	return ( stock.cash ?? 0 ) + sellable < SOLAR_COST.cash;
+
+}
+
+// When the colony can next ask for aid (ms), 0 if it never has.
+export const aidFrom = colony => colony?.aided ? colony.aided + AID_EVERY : 0;
+
+// Earth's aid at `now`: { ok, colony, sent: AID, reason ('fine': not stuck, 'soon': aid came less than
+// AID_EVERY ago) }.
+export function aid( colony, now ) {
+
+	const run = runColony( colony, now );
+	if ( ! stuck( run ) ) return { ok: false, reason: 'fine', colony: run };
+	if ( now < aidFrom( run ) ) return { ok: false, reason: 'soon', colony: run };
+	for ( const [ res, n ] of Object.entries( AID ) ) run.stock[ res ] = ( run.stock[ res ] ?? 0 ) + n;
+	run.aided = now;
+	return { ok: true, colony: run, sent: { ...AID } };
+
+}
+
 // Whether a rock's been smashed and hauled since REGROW ago.
 export const rockDown = ( colony, id, now ) => colony.rocks?.[ id ] != null && now - colony.rocks[ id ] < REGROW;
 
@@ -891,6 +983,7 @@ export function tidy( colony, now ) {
 		at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
 		filled: [ ...colony.filled ?? [] ], orders: colony.orders ?? 0, techs: [ ...colony.techs ?? [] ], land: colony.land ?? 0, outposts,
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
+		...colony.aided ? { aided: colony.aided } : {},
 	};
 
 }
@@ -910,6 +1003,7 @@ export function readColony( data ) {
 		outposts: Object.fromEntries( Object.entries( data.outposts ?? {} ).filter( ( [ id, post ] ) => outpostOf( id ) && Number.isInteger( post?.mk ) && post.mk >= 1 && post.mk <= MK_COST.length ).map( ( [ id, post ] ) => [ id, { mk: post.mk, stock: Object.fromEntries( Object.keys( outpostOf( id ).makes ).map( res => [ res, Math.max( 0, n( post.stock?.[ res ] ) ) ] ) ) } ] ) ),
 		cargo: Array.isArray( data.cargo ) ? data.cargo.filter( run => outpostOf( run?.from ) && Number.isFinite( run.due ) && run.load && typeof run.load === 'object' ).map( run => ( { from: run.from, due: run.due, load: Object.fromEntries( Object.keys( outpostOf( run.from ).makes ).filter( res => n( run.load[ res ] ) > 0 ).map( res => [ res, n( run.load[ res ] ) ] ) ) } ) ) : [],
 		exported: n( data.exported ), terraformed: n( data.terraformed ),
+		...n( data.aided ) > 0 ? { aided: n( data.aided ) } : {},
 		filled: Array.isArray( data.filled ) ? data.filled.filter( id => typeof id === 'string' && /^\d+-\d+$/.test( id ) ).slice( - ORDERS ) : [],
 		places: data.places.filter( place => kindOf( place?.k ) && Number.isInteger( place.x ) && Number.isInteger( place.y ) ).map( ( { k, x, y, mk } ) => Number.isInteger( mk ) && mk > 1 && mk <= MKS.length ? { k, x, y, mk } : { k, x, y } ),
 		rocks: Object.fromEntries( Object.entries( data.rocks ?? {} ).filter( ( [ id, at ] ) => rockOf( id ) && Number.isFinite( at ) ) ),

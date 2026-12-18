@@ -25,7 +25,7 @@ export function createColonyPin( { root = document.body, camera, bodyOf, colony 
 	function name() {
 
 		const now = colony();
-		const text = now ? `Your Mars colony · ${ levelOf( now ).name }` : 'Mars Tycoon: start a colony';
+		const text = now ? `Your Mars colony · ${ levelOf( now ).name }` : 'Play Mars Tycoon';
 		if ( text === named ) return;
 		named = text;
 		label.textContent = text;

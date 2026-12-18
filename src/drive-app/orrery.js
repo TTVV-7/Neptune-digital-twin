@@ -9,6 +9,7 @@ import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
 import { isPro } from './pro.js';
 import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
+import { GAMES } from './play-links.js';
 
 // The orrery: the Sun's family, the worlds you can drive on picked from it (docs/world-drive.md,
 // "The orrery"). A lazy chunk of its own (main.js imports it the first time it opens), with its styles
@@ -46,6 +47,8 @@ import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 //                                          more (Discoveries found there) and a button (run once closed), and rocket mode's Fly there (the same)
 //   reducedMotion: () => bool,             nothing orbits or spins, the camera moves at once
 //   onDrive: id => …, onPlace: place => …, onJoin: pid => …,   each after it's closed
+//   onPlay: game => …,                     a mini game's picture bubble tapped (play-links.js's GAMES:
+//                                          straight into it, as its short link goes), after it's closed
 //   onClose: () => …,                      called by close() before it returns
 // } ) → { open( opener, { last } ), close(), render( dt ), update(), isOpen, dispose() }
 //
@@ -89,6 +92,7 @@ export function createOrrery( {
 	onDrive = () => {},
 	onPlace = () => {},
 	onJoin = () => {},
+	onPlay = () => {},
 	onClose = () => {},
 } ) {
 
@@ -197,9 +201,25 @@ export function createOrrery( {
 		};
 		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
+		// The mini games, each a small picture bubble at the side (Tom, 2026-12-18: "a mini game map on
+		// the side ... it doesn't even need a description ... just in the picture with like Mars colony"):
+		// one tap drops straight in, as its short link does (play-links.js), not five taps through a world.
+		const games = el( 'nav', { class: 'orrery-games', 'aria-label': 'Mini games' },
+			el( 'p', { class: 'orrery-games-title', text: 'Mini games' } ),
+			...GAMES.filter( game => game.cover ).map( game => el( 'button', { type: 'button', class: 'orrery-game', 'data-game': game.id, 'aria-label': `Play ${ game.title }` },
+				el( 'img', { src: game.cover, alt: '', decoding: 'async', draggable: 'false' } ),
+				el( 'span', { class: 'orrery-game-name', text: game.short ?? game.title } ) ) ) );
+		games.addEventListener( 'click', event => {
+
+			const game = GAMES.find( one => one.id === event.target.closest( '[data-game]' )?.dataset.game );
+			if ( ! game ) return;
+			closeOrrery();
+			onPlay( game );
+
+		} );
 		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan, New Horizons, Cassini).' } );
 
-		dialog.replaceChildren( stage, tags, bar, pick, sheet.root, credit );
+		dialog.replaceChildren( stage, tags, bar, pick, games, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
 		dialog.setAttribute( 'aria-describedby', 'orrery-intro' );
 

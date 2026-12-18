@@ -29,10 +29,12 @@
 // 409 { reason: 'port' | 'kind' | 'short' | 'fuel' | 'cap' | 'busy' }.
 // POST /api/colony/terraform { id, secret }: the colony's terraforming gas given to the meter for all
 // of Mars (table mars_terraform; { given }). 409 { reason: 'none' | 'busy' }.
+// POST /api/colony/aid { id, secret }: Earth's aid to a stuck colony ({ sent }, AID once every
+// AID_EVERY). 409 { reason: 'fine' | 'soon' | 'busy' }.
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { EXPORT_DAY, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { EXPORT_DAY, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -156,6 +158,13 @@ export async function fillColony( { request, env, now } ) {
 	const { db, owner, body } = await asker( request, env );
 	if ( typeof body.order !== 'string' || body.order.length > 24 ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => fill( colony, body.order, now ) );
+
+}
+
+export async function aidColony( { request, env, now } ) {
+
+	const { db, owner } = await asker( request, env );
+	return act( db, owner, now, colony => aid( colony, now ) );
 
 }
 

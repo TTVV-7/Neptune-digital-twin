@@ -1,8 +1,8 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { HQ, KINDS, QUARRY, REFUND, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
-import { growStep, placeInfo, lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
+import { AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { growStep, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
 
@@ -15,6 +15,9 @@ import { fillIcon } from './art-icons.js';
 // top; 💵 Sell opens the market, where steel, water and ore sell to Earth for dollars.
 //
 // The 2D planner (colony-panel.js) is a button away; 🚗 Drive goes back to the car.
+
+// Kept once the guide's been closed, so it opens by itself only the first time.
+const GUIDE_SEEN = 'world-drive.colony-guide';
 
 // How far the camera may be from what it looks at (m), how steep it may look (° down from level),
 // and how far from the lander the middle may go (the quarry's in reach).
@@ -46,6 +49,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	// open in the info box, or null.
 	let selling = null;
 	let shop = null;
+	// The store whose explainer is open in the info box (a store's chip tapped: 'cash', 'ore'…), or null.
+	let explaining = null;
 	let timer = 0;
 	// What the camera looks at (m east and north of the lander), its heading (° from north), its
 	// steepness and distance; the distance eased toward `aim`.
@@ -79,6 +84,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<div class="cv-bottom">
 				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
 				<div class="cv-go">
+					<button type="button" class="cv-aid" title="Earth's aid: enough to get going again when you're out of steel and dollars" hidden>🆘 Aid</button>
+					<button type="button" class="cv-guide-open" title="How your colony works">❓</button>
 					<button type="button" class="cv-orders" title="Earth's orders: send what they want for more than the market pays">📋 Orders</button>
 					<button type="button" class="cv-sell" title="Sell steel, water or ore to Earth for Mars dollars">💵 Sell</button>
 					<button type="button" class="cv-grow" title="Research, land, outposts, the spaceport and terraforming">🔬 Grow</button>
@@ -88,6 +95,18 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 					<button type="button" class="cv-drive primary" title="Back to driving (Esc)">🚗 Drive</button>
 				</div>
 			</div>
+			<div class="cv-guide" role="dialog" aria-labelledby="cv-guide-title" hidden>
+				<h3 id="cv-guide-title">How your colony works</h3>
+				<ol>
+					<li><span class="chain">🔆 → ⚡</span><span><b>Power</b> runs everything. Solar arrays make it (dust storms cut it).</span></li>
+					<li><span class="chain">🧊 → 💧</span><span><b>Water</b> comes from ice drills, only on the pale ice cells.</span></li>
+					<li><span class="chain">⛏️ → 🪨</span><span><b>Ore</b>: drive into the quarry's rocks fast to smash them, bring it to your lander's green ring. Or build a digger.</span></li>
+					<li><span class="chain">🪨 + 💧 → 🔩</span><span><b>Steel</b>: a smelter makes it from ore and water.</span></li>
+					<li><span class="chain">🔩 + 💵 → 🏗️</span><span><b>Building</b> costs steel and dollars. Sell spare steel to Earth for 💵, but keep some to build with.</span></li>
+				</ol>
+				<p class="small">Tap any building, or anything along the top, to see where it comes from. Stuck with no steel or dollars? 🆘 asks Earth for aid.</p>
+				<button type="button" class="primary cv-guide-close">Got it</button>
+			</div>
 			<p class="cv-help small">Drag to move · right-drag to turn · wheel to zoom · WASD, Q/E, R/F</p>`;
 		document.body.append( root );
 		root.querySelector( '.cv-drive' ).addEventListener( 'click', () => onDrive() );
@@ -95,12 +114,39 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		for ( const which of [ 'sell', 'orders', 'grow' ] ) root.querySelector( `.cv-${ which }` ).addEventListener( 'click', () => {
 
 			selling = selling === which ? null : which;
-			if ( selling ) { chosen = null; picked = null; }
+			if ( selling ) { chosen = null; picked = null; explaining = null; }
 			drawn = '';
 			render();
 
 		} );
 		root.querySelector( '.cv-home' ).addEventListener( 'click', () => flyTo( 0, -10, 150 ) );
+		// The guide: on its own the first time (GUIDE_SEEN), and from ❓.
+		root.querySelector( '.cv-guide-open' ).addEventListener( 'click', () => guide( true ) );
+		root.querySelector( '.cv-guide-close' ).addEventListener( 'click', () => guide( false ) );
+		root.querySelector( '.cv-aid' ).addEventListener( 'click', getAid );
+		// A store's chip along the top: its explainer, where it comes from and goes.
+		// (On the press, not the click: the chips are drawn again as the numbers tick, and a click whose
+		// press and release land on two drawings of a chip goes to neither. A key's click has no press.)
+		const explain = event => {
+
+			if ( event.type === 'click' && event.detail !== 0 ) return;
+			if ( event.type === 'pointerdown' && event.button !== 0 ) return;
+			const res = event.target.closest( '[data-res]' )?.dataset.res;
+			if ( ! res ) return;
+			explaining = explaining === res ? null : res;
+			if ( explaining ) {
+
+				chosen = picked = selling = null;
+				count( `explain_${ res }` );
+
+			}
+
+			drawn = '';
+			render();
+
+		};
+		root.querySelector( '.cv-stores' ).addEventListener( 'pointerdown', explain );
+		root.querySelector( '.cv-stores' ).addEventListener( 'click', explain );
 		root.querySelector( '.cv-quarry' ).addEventListener( 'click', () => {
 
 			count( 'view_quarry' );
@@ -133,6 +179,11 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		count( 'view' );
 		render();
 		refreshColony( player() ).catch( () => {} );
+		try {
+
+			if ( ! localStorage.getItem( GUIDE_SEEN ) ) guide( true );
+
+		} catch {}
 		clearInterval( timer );
 		timer = setInterval( () => open && render(), 2000 );
 
@@ -150,6 +201,43 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		press = pinch = null;
 		colony3d.markCell( null );
 		camera.up.copy( savedUp );
+
+	}
+
+	function guide( on ) {
+
+		root.querySelector( '.cv-guide' ).hidden = ! on;
+		if ( on ) {
+
+			count( 'guide' );
+			root.querySelector( '.cv-guide-close' ).focus();
+
+		} else {
+
+			try {
+
+				localStorage.setItem( GUIDE_SEEN, '1' );
+
+			} catch {}
+
+		}
+
+	}
+
+	async function getAid() {
+
+		if ( busy ) return;
+		busy = true;
+		const result = await askAid( player() );
+		busy = false;
+		if ( result.ok ) {
+
+			count( 'aid' );
+			note( `🆘 Earth sent $${ AID.cash } and 🔩${ AID.steel } steel. Build a 🔆 solar array and an 🧊 ice drill, and keep some steel.` );
+
+		} else note( result.reason === 'soon' ? `Earth's next aid can come in ${ waitText( aidFrom( colonyNow() ) - nowMs() ) }.` : result.reason === 'fine' ? 'You can still build: sell something (💵) if you\'re short of dollars.' : why( result.reason ) );
+		drawn = '';
+		render();
 
 	}
 
@@ -506,7 +594,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		if ( ! colony || busy ) return;
 		if ( onHQ( x, y ) ) {
 
-			picked = null;
+			picked = explaining = null;
 			chosen = { x, y, hq: true };
 			return render();
 
@@ -515,6 +603,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const place = colony.places.find( one => one.x === x && one.y === y );
 		if ( ! picked || place ) {
 
+			explaining = null;
 			chosen = place ? { x, y } : null;
 			picked = place ? null : picked;
 			note( place ? '' : 'Pick a building along the bottom, then click a cell for it.' );
@@ -585,28 +674,47 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const rates = ratesOf( colony, nowMs() );
 		root.querySelector( '.cv-next' ).innerHTML = `<b>Next:</b> ${ nextStep( colony, rates ) }`;
-		const cash = element( 'span', 'cv-store cash' );
-		cash.title = 'Mars dollars: 💵 Sell steel, water or ore to Earth for more';
+		const cash = element( 'button', `cv-store cash${ explaining === 'cash' ? ' on' : '' }` );
+		cash.type = 'button';
+		cash.dataset.res = 'cash';
+		cash.title = 'Mars dollars: where they come from';
 		cash.append( element( 'b', '', `💵 $${ Math.floor( colony.stock.cash ) }` ) );
 		const homes = homesOf( colony );
 		const people = homes ? [ element( 'span', 'cv-store people', `👩‍🚀 ${ Math.floor( colony.people ) }/${ homes }` ) ] : [];
 		if ( homes ) people[ 0 ].title = `Colonists / homes: each pays $6 an hour, and breathes and eats. Next ship in ${ Math.ceil( ( nextShip( nowMs() ) - nowMs() ) / 60000 ) } min`;
-		root.querySelector( '.cv-stores' ).replaceChildren( cash, ...people, ...shown( colony ).map( res => {
+		const chips = [ cash, ...people, ...shown( colony ).map( res => {
 
 			const have = Math.floor( colony.stock[ res.id ] );
 			const rate = Math.round( rates[ res.id ] );
-			const node = element( 'span', `cv-store${ have >= rates.store ? ' full' : '' }` );
-			node.title = `${ res.name }: ${ have } of ${ rates.store }`;
+			const node = element( 'button', `cv-store${ have >= rates.store ? ' full' : '' }${ explaining === res.id ? ' on' : '' }` );
+			node.type = 'button';
+			node.dataset.res = res.id;
+			node.title = `${ res.name }: ${ have } of ${ rates.store }. Tap to see where it comes from`;
 			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'small', rate < 0 ? 'down' : rate > 0 ? 'up' : '', rate ? ` ${ rate > 0 ? '+' : '' }${ rate }/h` : '' ) );
 			return node;
 
-		} ), ...loadNow() ? [ element( 'span', 'cv-store', `🚚 ${ loadNow() }` ) ] : [] );
+		} ), ...loadNow() ? [ element( 'span', 'cv-store', `🚚 ${ loadNow() }` ) ] : [] ];
+		// (Put in only when what they say changes, so a chip isn't swapped under a tap.)
+		const stores = root.querySelector( '.cv-stores' );
+		const said = chips.map( chip => `${ chip.className }:${ chip.title }:${ chip.textContent }` ).join( '|' );
+		if ( stores.dataset.said !== said ) {
+
+			stores.dataset.said = said;
+			stores.replaceChildren( ...chips );
+
+		}
 		const p = rates.power;
 		const power = root.querySelector( '.cv-power' );
 		power.className = `cv-power small${ p.share < 1 ? ' short' : '' }`;
 		power.textContent = `⚡ ${ Math.round( p.made * 10 ) / 10 } / ${ p.used }${ p.share < 1 ? ` · at ${ Math.round( p.share * 100 ) }%` : '' }${ p.storm > 0.05 ? ' · 🌪️ storm' : '' }`;
 		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
-		const shape = JSON.stringify( [ colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const broke = stuck( colony );
+		const aidButton = root.querySelector( '.cv-aid' );
+		aidButton.hidden = ! broke;
+		aidButton.classList.toggle( 'ready', broke && aidFrom( colony ) <= nowMs() );
+		// (What's explained changes as the colony works: drawn again when its numbers do.)
+		const live = explaining ? sourcesInfo( colony, explaining ).map( node => node.textContent ).join( '|' ) : place ? placeStatus( colony, place ).join( '|' ) : '';
+		const shape = JSON.stringify( [ live, explaining, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		root.querySelector( '.cv-sell' ).classList.toggle( 'on', selling === 'sell' );
 		root.querySelector( '.cv-orders' ).classList.toggle( 'on', selling === 'orders' );
 		root.querySelector( '.cv-grow' ).classList.toggle( 'on', selling === 'grow' );
@@ -644,8 +752,15 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const info = root.querySelector( '.cv-info' );
 		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
-		info.hidden = ! place && ! chosen?.hq && ! selling;
+		info.hidden = ! place && ! chosen?.hq && ! selling && ! explaining;
 		shop = null;
+		if ( explaining && ! place && ! chosen?.hq ) {
+
+			info.classList.remove( 'market' );
+			info.replaceChildren( ...sourcesInfo( colony, explaining ) );
+			return;
+
+		}
 		info.classList.toggle( 'market', selling && ! place && ! chosen?.hq );
 		if ( selling && ! place && ! chosen?.hq ) {
 
