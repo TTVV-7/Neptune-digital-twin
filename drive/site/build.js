@@ -19,6 +19,7 @@ import { DEIMOS_SITE } from './deimos.js';
 import { BENNU_SITE } from './bennu.js';
 import { MOON_SITE } from './moon.js';
 import { PLACES } from './places.js';
+import { PLAY_PATHS, playPages } from './play-pages.js';
 import { VESTA_SITE } from './vesta.js';
 import { BUILD_LEGAL_LINKS, buildLegalPages, buildSalesOn, contactDetails, legalPages, missingContact } from './legal.js';
 
@@ -226,6 +227,10 @@ export function driveSite() {
 			server.middlewares.use( ( req, res, next ) => {
 
 				const url = new URL( req.url ?? '/', 'http://localhost' );
+				// A mini game's short address (play-pages.js), with or without its slash, as Cloudflare's
+				// assets serve its <id>.html.
+				const game = PLAY_PATHS.test( url.pathname ) && playPages().find( p => url.pathname.replace( /\/$/, '' ) === p.path );
+				if ( game ) return send( res, 'text/html; charset=utf-8', game.html );
 				// (Every world's, or Vite's fallback would answer /vesta/ with the game's own page.)
 				if ( url.pathname !== '/sitemap.xml' && ! PAGES_AT.test( url.pathname ) ) return next();
 				// A file (a world's height.bin and colour.webp, which the game fetches from /moon/ to
@@ -263,6 +268,7 @@ export function driveSite() {
 
 			const { pages, sitemap } = sitePages();
 			for ( const page of pages ) this.emitFile( { type: 'asset', fileName: page.file, source: page.html } );
+			for ( const page of playPages() ) this.emitFile( { type: 'asset', fileName: page.file, source: page.html } );
 			this.emitFile( { type: 'asset', fileName: 'sitemap.xml', source: sitemap } );
 
 		},

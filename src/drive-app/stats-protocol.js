@@ -1,5 +1,6 @@
 import { LOOK_PARTS, checkVehicle } from './live-protocol.js';
 import { SPOTS } from './places.js';
+import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): what the page counts (stats.js) and the Worker
@@ -79,6 +80,9 @@ export const METRICS = {
 	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
 	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
 	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
+	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
+	// or ?play=: which game, whatever tag the link carries besides.
+	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -260,6 +264,13 @@ export function sourceOf( search ) {
 		return null;
 
 	}
+
+}
+
+// The mini game a link was for (METRICS.game_link: its ?play=, play-links.js), or null.
+export function gameLinkOf( search ) {
+
+	return playLink( search )?.id ?? null;
 
 }
 

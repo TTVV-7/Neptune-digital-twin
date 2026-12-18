@@ -1,5 +1,6 @@
 import { cleanPlace } from '../../worker/drive/names.js';
 import { worldSpot } from './world-places.js';
+import { playLink } from './play-links.js';
 import { EARTH, isWorld, worldOf } from './worlds.js';
 import { parseLatLon } from '../latlon.js';
 
@@ -51,6 +52,9 @@ export function linkedPlace( search ) {
 	const id = params.get( 'spot' );
 	const spot = SPOTS.find( s => s.id === id ) ?? worldSpot( id );
 	if ( spot ) return spot;
+	// (A mini game's link, ?play=mars-tycoon: its spot, play-links.js.)
+	const game = playLink( search );
+	if ( game ) return worldSpot( game.spot );
 	const at = parseLatLon( params.get( 'at' ) ?? '' );
 	if ( ! at ) return null;
 	const heading = Number( params.get( 'heading' ) ?? '' );
@@ -64,8 +68,8 @@ export function linkedPlace( search ) {
 
 }
 
-// What linkedPlace reads, for taking it out of the address once it's been used.
-export const LINK_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world' ];
+// What linkedPlace reads, for taking it out of the address once it's been used (a mini game's ?play= too).
+export const LINK_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world', 'play' ];
 
 export function formatLatLon( lat, lon ) {
 

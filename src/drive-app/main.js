@@ -69,6 +69,7 @@ import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
 import { formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
+import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
 import { LEFT_IDLE, LEFT_PROBLEM, METRICS, dropinBucket, leftDrove } from './stats-protocol.js';
@@ -2755,7 +2756,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// so the reload the root's error screen asks for still goes there. On our own globe of the Earth,
 	// at once: a link asks for no Earth drive till Drive here.
 	// (With the Earth closed this visit, a link to the Earth's left in the address for later.)
+	// A mini game's link (?play=mars-tycoon, or its short address worlddrive.app/mars-tycoon:
+	// play-links.js) is the one that drops in by itself once the globe's there: it's on another world,
+	// which costs nothing, and its game is what the link was opened for.
 	const linked = linkedPlace( location.search );
+	const playing = linked ? playLink( location.search ) : null;
 	if ( linked && ! ( earthClosed && worldOf( linked ) === EARTH ) ) {
 
 		let flown = false;
@@ -2767,7 +2772,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			for ( const name of LINK_PARAMS ) url.searchParams.delete( name );
 			history.replaceState( history.state, '', url );
 			if ( state.mode !== 'globe' || panel.pinned ) return;
-			flyToPlace( linked );
+			const flying = flyToPlace( linked );
+			if ( playing ) flying.then( () => state.mode === 'globe' && globe.pin?.id === linked.id && dropIn( linked ) );
 
 		};
 

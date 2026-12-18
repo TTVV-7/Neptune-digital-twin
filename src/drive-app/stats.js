@@ -1,4 +1,4 @@
-import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 import { START_STEPS, readStored, writeStored } from './orrery-first.js';
 
@@ -202,6 +202,8 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 			if ( tag ) add( 'source', tag );
 			const came = cameFrom( referrer, location.hostname, search );
 			if ( came ) add( 'from', came );
+			const game = gameLinkOf( search );
+			if ( game ) add( 'game_link', game );
 			add( 'load_time', loadBucket( ms ) );
 			add( 'load_ms', 'total', Math.min( Math.round( ms ), METRICS.load_ms.most ) );
 			once( 'funnel', 'globe' );
