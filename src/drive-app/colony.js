@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -77,6 +77,13 @@ export function remove( player, x, y ) {
 }
 
 // Sells n of `res` (steel, water or ore) to Earth for Mars dollars: { ok, got, sold, reason }.
+// Earth's aid to a stuck colony (colony-rules.js's aid).
+export function askAid( player ) {
+
+	return act( player, '/api/colony/aid', {}, colony => aidHere( colony, nowMs() ) );
+
+}
+
 export function sell( player, res, n ) {
 
 	return act( player, '/api/colony/sell', { res, n }, colony => sellHere( colony, res, n, nowMs() ) );

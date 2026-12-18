@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 const H = R.HOUR;
@@ -716,6 +716,65 @@ describe( 'the Worker: /api/colony', () => {
 		await call( buildColony, base, { ...a, kind: 'solar', x: 2, y: 2 }, calm );
 		const res = await call( postColony, base, b, calm + 1000 );
 		assert.deepEqual( res.body.colony.places, [ { k: 'solar', x: 2, y: 2 } ] );
+
+	} );
+
+} );
+
+describe( 'explaining the colony and getting unstuck (2026-12-18)', () => {
+
+	test( 'flowsOf says which buildings make and use each thing, and what holds a smelter back', () => {
+
+		let c = R.newColony( calm );
+		for ( const [ k, x, y ] of [ [ 'solar', 0, 0 ], [ 'drill', 1, 7 ], [ 'drill', 2, 7 ], [ 'smelter', 3, 3 ] ] ) c = R.build( c, k, x, y, calm ).colony;
+		c = { ...c, stock: { ...c.stock, ore: 0, water: 50 } };
+		let f = R.flowsOf( c, calm );
+		assert.ok( f.flows.water.drill > 0, 'drills make water' );
+		assert.equal( f.limits.smelter, 'ore', 'the smelter waits on ore' );
+		assert.ok( ( f.running.smelter ?? 0 ) < 0.01 );
+		c = { ...c, stock: { ...c.stock, ore: 200 } };
+		f = R.flowsOf( c, calm );
+		assert.ok( f.flows.steel.smelter > 0 );
+		assert.ok( f.flows.ore.smelter < 0 && f.flows.water.smelter < 0 );
+		const net = R.ratesOf( c, calm );
+		assert.ok( Math.abs( net.water - Object.values( f.flows.water ).reduce( ( a, b ) => a + b, 0 ) ) < 1e-6, 'the flows add up to the net rate' );
+
+	} );
+
+	test( 'a colony with no steel or dollars is stuck and gets aid once every AID_EVERY; one that can still build doesn\'t', () => {
+
+		const broke = { ...R.newColony( calm ), stock: { ...R.START, cash: 5, steel: 3, ore: 10 } };
+		assert.ok( R.stuck( broke ) );
+		assert.ok( ! R.stuck( R.newColony( calm ) ) );
+		assert.ok( ! R.stuck( { ...R.newColony( calm ), stock: { ...R.START, cash: 0, steel: 30 } } ), '20 spare steel sells for $120' );
+		const got = R.aid( broke, calm );
+		assert.ok( got.ok );
+		assert.equal( got.colony.stock.cash, 5 + R.AID.cash );
+		assert.equal( got.colony.stock.steel, 3 + R.AID.steel );
+		assert.equal( R.aid( got.colony, calm + 1000 ).reason, 'fine' );
+		const again = { ...got.colony, stock: { ...got.colony.stock, cash: 0, steel: 0 } };
+		assert.equal( R.aid( again, calm + 1000 ).reason, 'soon' );
+		assert.ok( R.aid( again, calm + R.AID_EVERY + 1000 ).ok );
+		assert.equal( R.readColony( JSON.parse( JSON.stringify( R.tidy( got.colony, calm ) ) ) ).aided, calm, 'kept' );
+
+	} );
+
+	test( 'aid through the Worker', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		let res = await call( aidColony, base, me, calm + 1000 );
+		assert.equal( res.status, 409 );
+		assert.equal( res.body.reason, 'fine' );
+		const state = { ...R.newColony( calm ), stock: { ...R.START, cash: 0, steel: 0 } };
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( state, calm ) ) );
+		res = await call( aidColony, base, me, calm + 2000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.deepEqual( res.body.sent, R.AID );
+		assert.equal( res.body.colony.stock.steel, R.AID.steel );
+		res = await call( aidColony, base, me, calm + 3000 );
+		assert.equal( res.body.reason, 'fine' );
 
 	} );
 

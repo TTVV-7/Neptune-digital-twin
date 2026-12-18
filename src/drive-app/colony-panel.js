@@ -1,5 +1,5 @@
 import './colony.css';
-import { COLONY, HQ, KINDS, LEVELS, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -453,6 +453,9 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 export function nextStep( colony, rates ) {
 
 	const has = id => colony.places.some( place => place.k === id );
+	if ( stuck( colony ) ) return aidFrom( colony ) > nowMs()
+		? `Out of steel and dollars: smash rocks at the ⛏️ <b>quarry</b> and sell the ore (💵), or wait ${ waitText( aidFrom( colony ) - nowMs() ) } for Earth's next aid.`
+		: 'Out of steel and dollars? Ask Earth for <b>aid</b> (🆘): enough to get going again.';
 	if ( ! has( 'solar' ) ) return 'Build a 🔆 <b>solar array</b>: your lander only makes a little power.';
 	if ( ! has( 'drill' ) ) return 'Build an 🧊 <b>ice drill</b> on one of the pale ice cells for water.';
 	if ( ! has( 'smelter' ) ) return 'Build a 🏭 <b>smelter</b>: it turns ore and water into steel, and steel builds everything.';
@@ -497,6 +500,86 @@ export function nextStep( colony, rates ) {
 
 }
 
+// How long `ms` is, in words: "2 h 10 min", "25 min".
+export function waitText( ms ) {
+
+	const min = Math.max( 1, Math.ceil( ms / 60000 ) );
+	return min >= 60 ? `${ Math.floor( min / 60 ) } h${ min % 60 ? ` ${ min % 60 } min` : '' }` : `${ min } min`;
+
+}
+
+// Where each thing comes from, in words, for a store's explainer (sourcesInfo).
+const GET = {
+	cash: 'Sell steel, water or ore to Earth (💵 Sell), fill Earth\'s orders (📋), and from Outpost on, each colonist pays $6 an hour.',
+	steel: 'A 🏭 smelter turns ore and water into steel. Every building costs steel, so keep some: don\'t sell it all.',
+	ore: 'Drive into the rocks at the ⛏️ quarry fast to smash them, then bring the ore to your lander\'s green ring. A ⛏️ regolith digger mines a little by itself.',
+	water: '🧊 Ice drills make it, only on the pale ice cells.',
+	oxygen: '🫧 Oxygen plants split water into it. Colonists breathe it.',
+	food: '🥬 Greenhouses grow it from water. Colonists eat it.',
+	fuel: '⛽ Methane plants make it from water.',
+	metals: 'The 🏜️ canyon mine outpost digs them.',
+	science: '🔬 Research labs make research points.',
+	terra: '🌍 Terraformers make it.',
+};
+
+// Who a flow's from, in words.
+const sourceName = id => id === 'people' ? '👩‍🚀 Colonists' : `${ kindOf( id )?.icon ?? '' } ${ kindOf( id )?.name ?? id }`;
+const perHour = n => `${ n > 0 ? '+' : '' }${ Math.abs( n ) >= 10 ? Math.round( n ) : Math.round( n * 10 ) / 10 }/h`;
+
+// A store's explainer (a store's chip tapped): what it is, what's making and using it an hour now,
+// and how to get more. `res`: a resource's id or 'cash'.
+export function sourcesInfo( colony, res ) {
+
+	const info = res === 'cash' ? { icon: '💵', name: 'Mars dollars' } : [ ...RESOURCES, { id: 'science', icon: '🔬', name: 'Research' }, { id: 'terra', icon: '🌍', name: 'Terraforming gas' } ].find( one => one.id === res );
+	const flows = flowsOf( colony, nowMs() ).flows[ res ] ?? {};
+	const lines = Object.entries( flows ).filter( ( [ , n ] ) => Math.abs( n ) >= 0.05 ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] );
+	const list = element( 'ul', 'cv-flows' );
+	for ( const [ from, n ] of lines ) {
+
+		const count = from === 'people' ? Math.floor( colony.people ?? 0 ) : colony.places.filter( place => place.k === from ).length;
+		const row = element( 'li', n > 0 ? 'in' : 'out' );
+		row.append( element( 'span', '', `${ sourceName( from ) }${ count > 1 ? ` ×${ count }` : '' }` ), element( 'b', '', perHour( n ) ) );
+		list.append( row );
+
+	}
+
+	const have = Math.floor( colony.stock[ res ] ?? 0 );
+	const out = [ element( 'b', '', `${ info?.icon ?? '' } ${ info?.name ?? res }: ${ res === 'cash' ? `$${ have }` : have }` ) ];
+	out.push( lines.length ? list : element( 'p', 'cv-none', 'Nothing is making or using it right now.' ) );
+	out.push( element( 'p', '', GET[ res ] ?? '' ) );
+	return out;
+
+}
+
+// What's holding a building back now, in words, or null when it's running flat out.
+const HELD = {
+	power: share => `Slowed: not enough ⚡ power (everything's at ${ Math.round( share * 100 ) }%). Build 🔆 solar arrays.`,
+	crew: () => 'Slowed: short of crew. Build 🏠 habitats so ships bring more colonists.',
+	full: () => 'Stopped: that store is full. Build a 📦 storage depot, or sell some (💵).',
+};
+
+// A building's status now: [ a line on what it's doing, a line on what's holding it back or null ].
+export function placeStatus( colony, place ) {
+
+	const kind = kindOf( place.k );
+	const { flows, limits, running } = flowsOf( colony, nowMs() );
+	const share = ratesOf( colony, nowMs() ).power.share;
+	const same = colony.places.filter( one => one.k === place.k ).length;
+	const icon = id => [ ...RESOURCES, { id: 'science', icon: '🔬' }, { id: 'terra', icon: '🌍' } ].find( one => one.id === id )?.icon ?? id;
+	const parts = Object.entries( flows ).map( ( [ res, from ] ) => [ res, from[ place.k ] ] ).filter( ( [ , n ] ) => n && Math.abs( n ) >= 0.05 );
+	let now;
+	if ( kind.power ) now = `Making ⚡ ${ Math.round( kind.solar ? ratesOf( colony, nowMs() ).power.solar / Math.max( 1, colony.places.filter( one => kindOf( one.k )?.solar ).length ) : kind.power ) } power.`;
+	else if ( kind.store ) now = `Every store holds ${ kind.store } more (${ ratesOf( colony, nowMs() ).store } each now).`;
+	else if ( kind.homes ) now = `${ Math.floor( colony.people ?? 0 ) } colonists live in your ${ homesOf( colony ) } homes.`;
+	else now = parts.length ? `Now${ same > 1 ? ` (all ${ same })` : '' }: ${ parts.map( ( [ res, n ] ) => `${ icon( res ) } ${ perHour( n ) }` ).join( ' · ' ) }` : 'Not making anything right now.';
+	const limit = limits[ place.k ];
+	let held = null;
+	if ( limit && HELD[ limit ] ) held = HELD[ limit ]( share );
+	else if ( limit ) held = `${ ( running[ place.k ] ?? 0 ) < 0.02 ? 'Stopped' : 'Slowed' }: out of ${ icon( limit ) } ${ limit }. ${ GET[ limit ] ?? '' }`;
+	return [ now, held ];
+
+}
+
 // The stores shown: those open at the colony's level, or with something in.
 export const shown = colony => RESOURCES.filter( res => ! res.from || levelOf( colony ).n >= res.from || colony.stock[ res.id ] >= 1 );
 
@@ -521,6 +604,11 @@ export function placeInfo( colony, place, doUpgrade ) {
 	const kind = kindOf( place.k );
 	const mk = place.mk ?? 1;
 	const out = [ element( 'b', '', `${ kind.icon } ${ kind.name }${ mk > 1 ? ` · Mk ${ mk }` : '' }` ), element( 'p', '', `${ kind.does }${ mk > 1 ? ` (Mk ${ mk }: all ×${ MKS[ mk - 1 ].times })` : '' }.` ) ];
+	// What it's doing now, and what's holding it back (Tom, 2026-12-18: "if you could click the thing
+	// to figure out what it is").
+	const [ now, held ] = placeStatus( colony, place );
+	out.push( element( 'p', 'cv-now', now ) );
+	if ( held ) out.push( element( 'p', 'cv-held', held ) );
 	const cost = upgradeCost( place.k, mk );
 	if ( cost ) {
 
