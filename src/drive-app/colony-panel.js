@@ -1,5 +1,5 @@
 import './colony.css';
-import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, levelOf, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -220,6 +220,8 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 		const grid = dialog.querySelector( '.colony-grid' );
 		const { lo, hi, size } = rangeOf( colony );
+		const line = element( 'div', 'build-preview small' );
+		let armed = null;
 		grid.style.setProperty( '--n', size );
 		const cells = [];
 		// (Columns and rows counted from the grid's north-west corner, land and all.)
@@ -251,16 +253,50 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			button.style.gridRow = `${ row( y ) }`;
 			button.dataset.x = x;
 			button.dataset.y = y;
-			const fits = picked && ! place ? ! buildBlock( { ...colony, stock: { cash: 1e9, steel: 1e9, water: 1e9, ore: 1e9, metals: 1e9, fuel: 1e9 } }, picked, x, y ) : false;
-			if ( fits ) button.classList.add( 'fits' );
 			if ( chosen && chosen.x === x && chosen.y === y ) button.classList.add( 'chosen' );
 			button.setAttribute( 'aria-label', place ? kind.name : `${ isIce( x, y ) ? 'Ice' : 'Empty' } cell` );
-			button.addEventListener( 'click', () => tap( x, y ) );
+			if ( picked && ! place ) {
+
+				const block = buildBlock( colony, picked, x, y );
+				const preview = cellPreview( colony, picked, x, y, block );
+				if ( ! block ) button.classList.add( 'fits' );
+				const show = touch => {
+
+					line.style.top = row( y ) > size / 2 ? '4px' : 'auto';
+					line.style.bottom = row( y ) > size / 2 ? 'auto' : '4px';
+					showPreview( line, preview, touch );
+
+				};
+				const { look } = preview;
+				button.style.borderColor = { bad: '#fa6868', warn: '#ffbd54', ok: '#70de92' }[ look ];
+				button.addEventListener( 'pointerenter', event => {
+
+					if ( event.pointerType === 'mouse' ) show( false );
+
+				} );
+				button.addEventListener( 'pointerleave', event => {
+
+					if ( event.pointerType === 'mouse' ) line.textContent = '';
+
+				} );
+				let touch = false;
+				button.addEventListener( 'pointerdown', event => { touch = event.pointerType === 'touch'; } );
+				button.addEventListener( 'click', () => {
+
+					if ( ! touch || block || armed === button ) return tap( x, y );
+					armed?.classList.remove( 'chosen' );
+					armed = button;
+					button.classList.add( 'chosen' );
+					show( true );
+
+				} );
+
+			} else button.addEventListener( 'click', () => tap( x, y ) );
 			cells.push( button );
 
 		}
 
-		grid.replaceChildren( ...cells );
+		grid.replaceChildren( ...cells, line );
 
 	}
 
@@ -560,6 +596,27 @@ const HELD = {
 	full: () => 'Stopped: that store is full. Build a 📦 storage depot, or sell some (💵).',
 };
 
+function effectText( effects ) {
+
+	return [ ...new Set( effects.map( ( [ n, label ] ) => `${ n > 0 ? '+' : '' }${ n }% ${ label }` ) ) ].join( ' · ' );
+
+}
+
+export function cellPreview( colony, k, x, y, block ) {
+
+	const effects = block ? [] : placementEffects( colony, { k, x, y } );
+	const look = block ? 'bad' : effects.some( ( [ n ] ) => n < 0 ) ? 'warn' : 'ok';
+	return { look, text: block ? why( block ) : effectText( effects ) };
+
+}
+
+export function showPreview( line, { look, text }, touch ) {
+
+	line.style.color = { bad: '#ff9595', warn: '#ffc164', ok: '#8affad' }[ look ];
+	line.textContent = [ text, touch && look !== 'bad' ? 'Tap again to build' : '' ].filter( Boolean ).join( ' · ' );
+
+}
+
 // A building's status now: [ a line on what it's doing, a line on what's holding it back or null ].
 export function placeStatus( colony, place ) {
 
@@ -570,7 +627,8 @@ export function placeStatus( colony, place ) {
 	const icon = id => [ ...RESOURCES, { id: 'science', icon: '🔬' }, { id: 'terra', icon: '🌍' } ].find( one => one.id === id )?.icon ?? id;
 	const parts = Object.entries( flows ).map( ( [ res, from ] ) => [ res, from[ place.k ] ] ).filter( ( [ , n ] ) => n && Math.abs( n ) >= 0.05 );
 	let now;
-	if ( kind.power ) now = `Making ⚡ ${ Math.round( kind.solar ? ratesOf( colony, nowMs() ).power.solar / Math.max( 1, colony.places.filter( one => kindOf( one.k )?.solar ).length ) : kind.power ) } power.`;
+	if ( kind.solar ) now = `All arrays make ⚡ ${ ratesOf( colony, nowMs() ).power.solar.toFixed( 1 ) } power.`;
+	else if ( kind.power ) now = `Making ⚡ ${ kind.power } power.`;
 	else if ( kind.store ) now = `Every store holds ${ kind.store } more (${ ratesOf( colony, nowMs() ).store } each now).`;
 	else if ( kind.homes ) now = `${ Math.floor( colony.people ?? 0 ) } colonists live in your ${ homesOf( colony ) } homes.`;
 	else now = parts.length ? `Now${ same > 1 ? ` (all ${ same })` : '' }: ${ parts.map( ( [ res, n ] ) => `${ icon( res ) } ${ rateText( n ) }` ).join( ' · ' ) }` : 'Not making anything right now.';
@@ -578,7 +636,7 @@ export function placeStatus( colony, place ) {
 	let held = null;
 	if ( limit && HELD[ limit ] ) held = HELD[ limit ]( share );
 	else if ( limit ) held = `${ ( running[ place.k ] ?? 0 ) < 0.02 ? 'Stopped' : 'Slowed' }: out of ${ icon( limit ) } ${ limit }. ${ GET[ limit ] ?? '' }`;
-	return [ now, held ];
+	return [ [ now, effectText( effectsOf( colony, place ) ) ].filter( Boolean ).join( ' ' ), held ];
 
 }
 
@@ -646,6 +704,7 @@ export function growStep( player, what, arg ) {
 export function why( reason, kind = null ) {
 
 	return {
+		radiation: 'Leave one cell between reactors and habitats.',
 		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
 		short: 'Not that much in store.',
 		level: kind ? `The ${ kind.name.toLowerCase() } opens when your colony is a ${ lockedAt( { spent: 0 }, kind ) ?? 'bigger colony' }.` : 'Your colony has to grow first.',

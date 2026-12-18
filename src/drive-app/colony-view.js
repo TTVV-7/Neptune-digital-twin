@@ -2,7 +2,7 @@ import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
 import { AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
 import { askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
-import { growStep, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
+import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
 
@@ -82,6 +82,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<p class="cv-note small" role="status" hidden></p>
 			<div class="cv-info small" hidden></div>
 			<div class="cv-bottom">
+				<div class="build-preview small"></div>
 				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
 				<div class="cv-go">
 					<button type="button" class="cv-aid" title="Earth's aid: enough to get going again when you're out of steel and dollars" hidden>🆘 Aid</button>
@@ -98,6 +99,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<div class="cv-guide" role="dialog" aria-labelledby="cv-guide-title" hidden>
 				<h3 id="cv-guide-title">How your colony works</h3>
 				<ol>
+					<li><span class="chain">🏠 + 🥬</span><span>Shared edges count. Group solar arrays, put homes by greenhouses and keep them away from smelters and reactors.</span></li>
 					<li><span class="chain">🔆 → ⚡</span><span><b>Power</b> runs everything. Solar arrays make it (dust storms cut it).</span></li>
 					<li><span class="chain">🧊 → 💧</span><span><b>Water</b> comes from ice drills, only on the pale ice cells.</span></li>
 					<li><span class="chain">⛏️ → 🪨</span><span><b>Ore</b>: drive into the quarry's rocks fast to smash them, bring it to your lander's green ring. Or build a digger.</span></li>
@@ -457,6 +459,18 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			if ( click && event.type === 'pointerup' ) {
 
 				const cell = cellUnder( event.clientX, event.clientY );
+				if ( cell && picked && event.pointerType === 'touch' && colonyNow() && ! buildBlock( colonyNow(), picked, cell.x, cell.y ) ) {
+
+					if ( ! hover?.touch || hover.x !== cell.x || hover.y !== cell.y ) {
+
+						hover = { ...cell, touch: true };
+						return marks();
+
+					}
+					hover = null;
+					marks();
+
+				}
 				if ( cell ) tap( cell.x, cell.y );
 
 			}
@@ -530,6 +544,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	function pick( id ) {
 
+		hover = null;
 		picked = picked === id ? null : id;
 		chosen = null;
 		const kind = picked && kindOf( picked );
@@ -648,10 +663,14 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	function marks() {
 
 		const colony = colonyNow();
+		const line = root.querySelector( '.build-preview' );
+		if ( ! hover || ! colony || ! picked ) line.textContent = '';
 		if ( hover && colony && picked ) {
 
 			const block = buildBlock( colony, picked, hover.x, hover.y );
-			colony3d.markCell( hover, block ? 'bad' : 'ok', block === 'taken' || block === 'hq' ? null : picked );
+			const preview = cellPreview( colony, picked, hover.x, hover.y, block );
+			showPreview( line, preview, hover.touch );
+			colony3d.markCell( hover, preview.look, block === 'taken' || block === 'hq' ? null : picked );
 
 		} else if ( chosen && ! chosen.hq ) colony3d.markCell( chosen, 'chosen' );
 		else if ( hover && colony && ! onHQ( hover.x, hover.y ) && colony.places.some( one => one.x === hover.x && one.y === hover.y ) ) colony3d.markCell( hover, 'chosen' );

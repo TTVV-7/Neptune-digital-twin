@@ -105,6 +105,7 @@ dialog#colony-panel .close {
 }
 
 .colony-grid {
+	position: relative;
 	display: grid;
 	grid-template-columns: repeat( var( --n, 10 ), 1fr );
 	grid-template-rows: repeat( var( --n, 10 ), 1fr );
@@ -984,5 +985,23 @@ body.colony-viewing .lens {
 }
 
 #colony-view .cv-go [hidden] {
+	display: none;
+}
+
+.colony-grid .build-preview,
+#colony-view .build-preview {
+	position: absolute;
+	bottom: 100%;
+	left: 4px;
+	right: 4px;
+	z-index: 2;
+	padding: 5px;
+	background: #21120ef5;
+	border-radius: 8px;
+	text-align: center;
+	pointer-events: none;
+}
+
+.build-preview:empty {
 	display: none;
 }

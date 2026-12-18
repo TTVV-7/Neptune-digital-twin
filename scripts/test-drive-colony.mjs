@@ -853,3 +853,44 @@ describe( 'explaining the colony and getting unstuck (2026-12-18)', () => {
 	} );
 
 } );
+
+test( 'shared edges boost converter yield without raising input costs', () => {
+
+	const colony = R.newColony( calm );
+	Object.assign( colony.stock, { ore: 100, water: 100, steel: 0 } );
+	colony.places = [ { k: 'smelter', x: 1, y: 1 }, { k: 'solar', x: 3, y: 3 }, { k: 'depot', x: 2, y: 2 } ];
+	assert.ok( Math.abs( R.ratesOf( colony, calm ).steel - 240 ) < 1e-6 );
+	colony.places[ 2 ].y = 1;
+	const rates = R.ratesOf( colony, calm );
+	assert.ok( Math.abs( rates.steel - 288 ) < 1e-6 );
+	assert.ok( Math.abs( rates.ore + 480 ) < 1e-6 );
+	assert.ok( Math.abs( R.runColony( colony, calm + H / 60 ).stock.steel - 4.8 ) < 1e-6 );
+
+} );
+
+test( 'solar farms boost both arrays and heat affects only the exposed one', () => {
+
+	const colony = R.newColony( calm );
+	colony.places = [ { k: 'solar', x: 1, y: 1 }, { k: 'solar', x: 2, y: 1 } ];
+	assert.ok( Math.abs( R.powerOf( colony, calm ).solar - 12.6 ) < 1e-6 );
+	colony.places.push( { k: 'smelter', x: 1, y: 2 } );
+	assert.ok( Math.abs( R.powerOf( colony, calm ).solar - 11.4 ) < 1e-6 );
+
+} );
+
+test( 'reactor gap works both ways and old neighbours still load and pay adjusted tax', () => {
+
+	const colony = R.newColony( calm );
+	colony.stock.cash = colony.stock.water = colony.stock.steel = 500;
+	colony.places = [ { k: 'habitat', x: 1, y: 1 } ];
+	assert.equal( R.buildBlock( colony, 'reactor', 1, 2 ), 'radiation' );
+	assert.equal( R.buildBlock( colony, 'reactor', 2, 2 ), null );
+	colony.places.push( { k: 'reactor', x: 1, y: 2 } );
+	assert.equal( R.buildBlock( colony, 'habitat', 1, 3 ), 'radiation' );
+	colony.people = 6;
+	colony.places.push( { k: 'habitat', x: 6, y: 6 }, { k: 'greenhouse', x: 6, y: 7 }, { k: 'smelter', x: 7, y: 6 } );
+	const saved = R.readColony( colony );
+	assert.deepEqual( saved.places, colony.places );
+	assert.ok( Math.abs( R.ratesOf( saved, calm ).cash - 3 * R.TAX * ( 0.6 + 0.95 ) ) < 1e-6 );
+
+} );

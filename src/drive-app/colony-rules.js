@@ -377,9 +377,79 @@ export function storeOf( colony ) {
 
 }
 
+const adjacent = ( a, b ) => Math.abs( a.x - b.x ) + Math.abs( a.y - b.y ) === 1;
+
+export function effectsOf( colony, place ) {
+
+	const near = colony.places.filter( one => adjacent( one, place ) ).map( one => one.k );
+	const effects = [];
+	if ( place.k === 'smelter' && ( near.includes( 'digger' ) || near.includes( 'depot' ) ) ) {
+
+		effects.push( [ 20, near.includes( 'digger' ) ? 'steel near digger' : 'steel near depot' ] );
+
+	}
+	if ( place.k === 'electrolyser' && near.includes( 'drill' ) ) effects.push( [ 20, 'oxygen near ice drill' ] );
+	if ( place.k === 'solar' ) {
+
+		const panels = near.filter( k => k === 'solar' ).length;
+		if ( panels ) effects.push( [ 5 * panels, 'solar farm' ] );
+		if ( near.includes( 'reactor' ) || near.includes( 'smelter' ) ) effects.push( [ -20, 'solar from dust/heat' ] );
+
+	}
+	if ( place.k === 'habitat' ) {
+
+		if ( near.includes( 'greenhouse' ) ) effects.push( [ 20, 'tax (fresh food)' ] );
+		if ( near.includes( 'smelter' ) ) effects.push( [ -25, 'tax (fumes)' ] );
+		if ( near.includes( 'reactor' ) ) effects.push( [ -40, 'tax (radiation)' ] );
+
+	}
+	return effects;
+
+}
+
+// Include changes to existing neighbours, counting a shared bonus only once per building.
+export function placementEffects( colony, place ) {
+
+	const after = { places: [ ...colony.places, place ] };
+	const effects = effectsOf( colony, place );
+	for ( const one of colony.places ) {
+
+		if ( ! adjacent( one, place ) ) continue;
+		// The new array's farm line already signals the reciprocal benefit.
+		if ( one.k === 'solar' && place.k === 'solar' ) continue;
+		const before = effectsOf( colony, one );
+		for ( const effect of effectsOf( after, one ) ) {
+
+			if ( ! before.some( ( [ percent ] ) => percent === effect[ 0 ] ) ) effects.push( effect );
+
+		}
+
+	}
+	return effects;
+
+}
+
+// The layout stays fixed through all the steps of an offline run. Share occupants across
+// homes by capacity and inputs across converters of the same kind by work rate.
+function layoutOf( colony ) {
+
+	const counts = {}, extra = {};
+	for ( const place of colony.places ) {
+
+		const id = place.k;
+		const n = id === 'habitat' ? Math.floor( homesEach( colony, kindOf( id ) ) * timesOf( place ) ) : timesOf( place );
+		counts[ id ] = ( counts[ id ] ?? 0 ) + n;
+		if ( ! [ 'solar', 'smelter', 'electrolyser', 'habitat' ].includes( id ) ) continue;
+		for ( const [ percent ] of effectsOf( colony, place ) ) extra[ id ] = ( extra[ id ] ?? 0 ) + n * percent / 100;
+
+	}
+	return { counts, factor: id => extra[ id ] ? 1 + extra[ id ] / counts[ id ] : 1 };
+
+}
+
 // The colony's power at `ms`: { made, used, share (of full speed everything runs at, 0 to 1),
 // storm (0 to 1), solar (what solar's making) }.
-export function powerOf( colony, ms ) {
+export function powerOf( colony, ms, layout = layoutOf( colony ) ) {
 
 	const storm = stormAt( COLONY.lat, COLONY.lon, ms );
 	let made = HQ.power, used = 0, solar = 0;
@@ -394,6 +464,7 @@ export function powerOf( colony, ms ) {
 
 	}
 
+	solar *= layout.factor( 'solar' );
 	made += solar;
 	return { made, used, share: used ? Math.min( 1, made / used ) : 1, storm, solar };
 
@@ -402,14 +473,13 @@ export function powerOf( colony, ms ) {
 // One step of the colony's work, `dt` ms from `t`, done to `colony` (its stock and people): makers
 // make, converters convert as far as what they take and room for what they make go, colonists
 // breathe, eat (and leave, short) and pay. Ships aren't here (runColony lands them).
-function work( colony, t, dt, store = storeOf( colony ), log = null ) {
+function work( colony, t, dt, store = storeOf( colony ), log = null, layout = layoutOf( colony ) ) {
 
 	const h = dt / HOUR;
-	const { share } = powerOf( colony, t + dt / 2 );
+	const { share } = powerOf( colony, t + dt / 2, layout );
 	const crew = crewShare( colony );
 	const stock = colony.stock;
-	const counts = {};
-	for ( const place of colony.places ) counts[ place.k ] = ( counts[ place.k ] ?? 0 ) + timesOf( place );
+	const { counts, factor } = layout;
 	for ( const [ id, n ] of Object.entries( counts ) ) {
 
 		const kind = kindOf( id );
@@ -436,6 +506,7 @@ function work( colony, t, dt, store = storeOf( colony ), log = null ) {
 		const n = counts[ id ];
 		if ( ! n ) continue;
 		const { takes, makes, crew: wants } = kindOf( id );
+		const output = Object.entries( makes ).map( ( [ res, m ] ) => [ res, m * factor( id ) ] );
 		// Hours of one's work this step, as far as power, crew, what it takes and room go.
 		let most = n * share * ( wants ? crew : 1 ) * speedOf( colony, id ) * h;
 		// (What held it back, for flowsOf: power, crew, one of what it takes run short, or a full store.)
@@ -446,7 +517,7 @@ function work( colony, t, dt, store = storeOf( colony ), log = null ) {
 			limit = res;
 
 		}
-		for ( const [ res, m ] of Object.entries( makes ) ) if ( ! UNCAPPED.has( res ) && ( store - stock[ res ] ) / m < most ) {
+		for ( const [ res, m ] of output ) if ( ! UNCAPPED.has( res ) && ( store - stock[ res ] ) / m < most ) {
 
 			most = ( store - stock[ res ] ) / m;
 			limit = 'full';
@@ -454,11 +525,11 @@ function work( colony, t, dt, store = storeOf( colony ), log = null ) {
 		}
 		most = Math.max( 0, most );
 		for ( const [ res, m ] of Object.entries( takes ) ) stock[ res ] -= most * m;
-		for ( const [ res, m ] of Object.entries( makes ) ) stock[ res ] = UNCAPPED.has( res ) ? stock[ res ] + most * m : Math.min( store, stock[ res ] + most * m );
+		for ( const [ res, m ] of output ) stock[ res ] = UNCAPPED.has( res ) ? stock[ res ] + most * m : Math.min( store, stock[ res ] + most * m );
 		if ( log ) {
 
 			for ( const [ res, m ] of Object.entries( takes ) ) logFlow( log, id, res, - most * m );
-			for ( const [ res, m ] of Object.entries( makes ) ) logFlow( log, id, res, most * m );
+			for ( const [ res, m ] of output ) logFlow( log, id, res, most * m );
 			log.limits[ id ] = limit;
 			log.running[ id ] = h > 0 ? most / ( n * speedOf( colony, id ) * h ) : 0;
 
@@ -475,12 +546,12 @@ function work( colony, t, dt, store = storeOf( colony ), log = null ) {
 
 			logFlow( log, 'people', 'oxygen', - Math.min( stock.oxygen, air ) );
 			logFlow( log, 'people', 'food', - Math.min( stock.food, meals ) );
-			logFlow( log, 'people', 'cash', people * TAX * h );
+			logFlow( log, 'people', 'cash', people * TAX * factor( 'habitat' ) * h );
 
 		}
 		stock.oxygen = Math.max( 0, stock.oxygen - air );
 		stock.food = Math.max( 0, stock.food - meals );
-		stock.cash += people * TAX * h;
+		stock.cash += people * TAX * factor( 'habitat' ) * h;
 		if ( short ) colony.people = Math.max( 0, people - LEAVE * h );
 
 	}
@@ -541,6 +612,7 @@ export function runColony( colony, now ) {
 	let t = Math.max( colony.at, now - RUN_MOST * HOUR );
 	const store = storeOf( out );
 	const homes = homesOf( out );
+	const layout = layoutOf( out );
 	// The outposts fill their own stores, needing nothing.
 	if ( out.outposts && Object.keys( out.outposts ).length ) {
 
@@ -570,7 +642,7 @@ export function runColony( colony, now ) {
 		const ship = ( Math.floor( t / SHIP_EVERY ) + 1 ) * SHIP_EVERY;
 		const due = out.cargo.length ? Math.min( ...out.cargo.map( run => run.due ) ) : Infinity;
 		const dt = Math.min( STEP, now - t, ship - t, due > t ? due - t : STEP );
-		work( out, t, dt, store );
+		work( out, t, dt, store, null, layout );
 		t += dt;
 		// (A ship lands colonists while there's air and food for them, or for a first crew, with kits.)
 		if ( t === ship && homes > out.people && ( out.people < 1 || ( out.stock.oxygen >= 1 && out.stock.food >= 1 ) ) ) {
@@ -657,6 +729,8 @@ export function buildBlock( colony, id, x, y ) {
 	if ( ! Number.isInteger( x ) || ! Number.isInteger( y ) || x < lo || y < lo || x > hi || y > hi ) return 'grid';
 	if ( onHQ( x, y ) ) return 'hq';
 	if ( colony.places.some( place => place.x === x && place.y === y ) ) return 'taken';
+	const incompatible = id === 'reactor' ? 'habitat' : id === 'habitat' ? 'reactor' : null;
+	if ( incompatible && colony.places.some( one => one.k === incompatible && adjacent( one, { x, y } ) ) ) return 'radiation';
 	if ( kind.ice && ! isIce( x, y ) ) return 'ice';
 	if ( kind.level && levelOf( colony ).n < kind.level ) return 'level';
 	if ( kind.tech && ! hasTech( colony, kind.tech ) ) return 'tech';

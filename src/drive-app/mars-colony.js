@@ -116,7 +116,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		if ( mark ) dispose( mark );
 		mark = null;
 		if ( ! cell || ! anchor ) return;
-		const colour = { ok: GREEN, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
+		const colour = { ok: GREEN, warn: 0xffb740, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
 		const { east, north } = cellMiddle( cell.x, cell.y );
 		const model = new Group();
 		model.userData.key = key;
