@@ -224,9 +224,9 @@ body.touch .lens-button kbd {
 }
 
 /* Driving on a touch screen (any size), the bottom is the driving buttons' and the top right reset
-   and Cam: top left, under the bar with Globe and pause. */
+   and Cam: top left, under Globe, Get out and Rocket (it used to sit at Get out's height and cover it). */
 body.touch[data-mode='driving'] .lens {
-	top: var( --lens-top-driving, calc( 64px + env( safe-area-inset-top, 0px ) ) );
+	top: var( --lens-top-driving, calc( 170px + env( safe-area-inset-top, 0px ) ) );
 	bottom: auto;
 	left: 10px;
 	right: auto;

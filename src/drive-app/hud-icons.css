@@ -19,3 +19,9 @@ body.touch :is( .rocket-launch, #drive-ui .horn ) .hud-icon.on,
 	width: 1.4em;
 	height: 1.4em;
 }
+
+/* The touch driving buttons (drive-hud.js): reset, the camera and the plane. */
+.dhud .dhud-touch .hud-icon.on {
+	width: 26px;
+	height: 26px;
+}

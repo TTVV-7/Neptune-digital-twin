@@ -371,7 +371,7 @@ body.touch .rocket-launch {
 	font-size: 22px;
 }
 
-body.touch .rocket-launch :is( span, kbd ) {
+body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 	display: none;
 }
 
