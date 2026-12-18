@@ -3,7 +3,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL, BALL_WORLD, CAR, DOME, KEEP, POINTS, TRICKS, againstDome, atDoor, ballAhead, domeAt, hitByCar, inDome, keepCar, hitTricks, kickStep, latLonOf, localOf, newTally, normalAt, stepBall } from '../src/drive-app/ball-rules.js';
+import { BALL, BALL_WORLD, CAR, DOME, KEEP, POINTS, TRICKS, againstDome, atDoor, ballAhead, domeAt, footAt, edgeAt, hitByCar, inDome, keepCar, hitTricks, kickStep, latLonOf, localOf, newTally, normalAt, stepBall } from '../src/drive-app/ball-rules.js';
 import { TRICK } from '../worker/drive/scores.js';
 import { CERES_SPOTS } from '../src/drive-app/ceres-places.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
@@ -258,13 +258,42 @@ describe( 'the car', () => {
 describe( 'the dome', () => {
 
 	const dome = domeAt( 0, 0, flat );
+	const SIDE = DOME.width / 2;
+	const END = DOME.length / 2;
+	// Inside the oval the ball's middle can reach (the glass less its radius).
+	const inside = ( x, y ) => ( x / ( SIDE - BALL.radius ) ) ** 2 + ( y / ( END - BALL.radius ) ) ** 2 < 1.001;
 
 	test( 'it\'s round the ball, its floor the ground\'s height there; the car under it is in it', () => {
 
-		assert.deepEqual( dome, { x: 0, y: 0, z: 0, heading: 0 } );
+		assert.deepEqual( { ...dome, foot: undefined }, { x: 0, y: 0, z: 0, heading: 0, foot: undefined } );
+		assert.ok( dome.foot.every( v => v === 0 ), 'flat ground: its foot level' );
 		assert.ok( inDome( dome, 30, 30 ) );
-		assert.ok( ! inDome( dome, DOME.radius + 1, 0 ) );
+		assert.ok( ! inDome( dome, SIDE + 1, 0 ) && inDome( dome, 0, SIDE + 1 ) && ! inDome( dome, 0, END + 1 ) );
+		assert.ok( Math.abs( edgeAt( 0 ) - END ) < 1e-9 && Math.abs( edgeAt( Math.PI / 2 ) - SIDE ) < 1e-9 );
 		assert.ok( ! inDome( null, 0, 0 ) );
+
+	} );
+
+	test( 'on a hillside its foot follows the ground, and the ball still never leaves', () => {
+
+		// The slope falls 1 in 5 to the east: the foot a fifth of the half-width up on the west side, down on the east.
+		const hill = domeAt( 0, 0, slope );
+		assert.ok( Math.abs( footAt( hill, - Math.PI / 2 ) - SIDE / 5 ) < 0.01 );
+		assert.ok( Math.abs( footAt( hill, Math.PI / 2 ) + SIDE / 5 ) < 0.01 );
+		assert.ok( Math.abs( footAt( hill, 0 ) ) < 0.01 );
+		for ( const way of [ 90, 270, 30 ] ) {
+
+			const a = way * Math.PI / 180;
+			const ball = { ...resting( 0, 0, slope ), vx: Math.sin( a ) * 45, vy: Math.cos( a ) * 45, vz: 8 };
+			for ( let i = 0; i < 60 * 15; i ++ ) {
+
+				stepBall( ball, 1 / 60, slope, G, hill );
+				assert.ok( inside( ball.x, ball.y ), `inside, kicked ${ way }°` );
+				assert.ok( ball.z - slope( ball.x, ball.y ) > BALL.radius * 0.9, 'over the ground' );
+
+			}
+
+		}
 
 	} );
 
@@ -278,7 +307,7 @@ describe( 'the dome', () => {
 			for ( let i = 0; i < 60 * 20; i ++ ) {
 
 				stepBall( ball, 1 / 60, flat, G, dome );
-				assert.ok( Math.hypot( ball.x, ball.y ) < DOME.radius - BALL.radius + 0.01, `inside at ${ way }°` );
+				assert.ok( inside( ball.x, ball.y ), `inside at ${ way }°` );
 				assert.ok( ball.z < DOME.height - BALL.radius + 0.01 );
 				if ( ball.vx * Math.sin( a ) + ball.vy * Math.cos( a ) < 0 ) came = true;
 
@@ -306,9 +335,9 @@ describe( 'the dome', () => {
 
 	test( 'against the wall below the floor\'s height (a dip in the ground), it\'s kept in', () => {
 
-		const ball = { x: DOME.radius + 5, y: 0, z: - 3, vx: 10, vy: 0, vz: 0 };
+		const ball = { x: SIDE + 5, y: 0, z: - 3, vx: 10, vy: 0, vz: 0 };
 		assert.ok( againstDome( ball, dome ) );
-		assert.ok( Math.abs( ball.x - ( DOME.radius - BALL.radius ) ) < 0.01 && ball.vx < 0 );
+		assert.ok( Math.abs( ball.x - ( SIDE - BALL.radius ) ) < 0.01 && ball.vx < 0 );
 
 	} );
 
@@ -322,22 +351,27 @@ describe( 'the dome', () => {
 
 	test( 'the car can\'t go through the glass either way, only by a door', () => {
 
-		const r = DOME.radius;
-		// Out through the glass ahead (north): put back inside.
-		const back = keepCar( dome, { x: 0, y: r - 3 }, { x: 0, y: r + 2 } );
-		assert.ok( back && Math.hypot( back.x, back.y ) < r - 2 );
+		const [ r, l ] = [ SIDE, END ];
+		// Out through the glass ahead (north, an end): put back inside.
+		const back = keepCar( dome, { x: 0, y: l - 3 }, { x: 0, y: l + 2 } );
+		assert.ok( back && Math.hypot( back.x, back.y ) < l - 2 );
 		// In through it from outside: put back out.
-		const out = keepCar( dome, { x: 0, y: - r - 4 }, { x: 0, y: - r + 1 } );
-		assert.ok( out && Math.hypot( out.x, out.y ) > r + 2 );
-		// Out by the doors (east and west, the car having faced north): let through.
-		assert.ok( atDoor( dome, r, 0 ) && atDoor( dome, - r, 2 ) && ! atDoor( dome, 0, r ) );
+		const out = keepCar( dome, { x: 0, y: - l - 4 }, { x: 0, y: - l + 1 } );
+		assert.ok( out && Math.hypot( out.x, out.y ) > l + 2 );
+		// Out through a long side, away from its door: put back.
+		const a = 0.6;
+		const [ sx, sy ] = [ Math.sin( a ) * edgeAt( a ), Math.cos( a ) * edgeAt( a ) ];
+		const side = keepCar( dome, { x: sx * 0.97, y: sy * 0.97 }, { x: sx * 1.02, y: sy * 1.02 } );
+		assert.ok( side && ( side.x / SIDE ) ** 2 + ( side.y / END ) ** 2 < 1 );
+		// Out by the doors (middle of the long sides, east and west, the car having faced north): let through.
+		assert.ok( atDoor( dome, r, 0 ) && atDoor( dome, - r, 2 ) && ! atDoor( dome, 0, l ) );
 		assert.equal( keepCar( dome, { x: r - 3, y: 1 }, { x: r + 2, y: 1 } ), null );
 		// Turned with the car: a dome put down facing east has its doors north and south.
 		const east = { ...dome, heading: 90 };
 		assert.ok( atDoor( east, 0, r ) && ! atDoor( east, r, 0 ) );
 		// Driving about inside, or high over the open top: nothing to do.
 		assert.equal( keepCar( dome, { x: 0, y: 10 }, { x: 0, y: 12 } ), null );
-		assert.equal( keepCar( dome, { x: 0, y: r - 3 }, { x: 0, y: r + 2 }, DOME.wallHigh + 1 ), null );
+		assert.equal( keepCar( dome, { x: 0, y: l - 3 }, { x: 0, y: l + 2 }, DOME.wallHigh + 1 ), null );
 
 	} );
 

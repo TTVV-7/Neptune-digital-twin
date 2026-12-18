@@ -9,14 +9,19 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startVite } from './worker-harness.mjs';
 import { pickWorld } from './worlds-ui.mjs';
+import { BALL, DOME } from '../src/drive-app/ball-rules.js';
+// Half its width (to the doors, either side) and half its length (ahead and behind).
+const [ SIDE, END ] = [ DOME.width / 2, DOME.length / 2 ];
 const require = createRequire( import.meta.url );
 const { chromium } = require( 'playwright' );
 const OUT = process.argv[ 2 ] || 'shots';
 const RIDE = process.argv[ 3 ] || 'go-kart';
 const PHONE = process.argv[ 4 ] === 'phone';
-const SPOT = 'Cerealia Facula';
+// SPOT=<a Ceres spot's name> for another drop-in; QUICK=1 for the drop-in's pictures only.
+const SPOT = process.env.SPOT || 'Cerealia Facula';
+const QUICK = !! process.env.QUICK;
 mkdirSync( OUT, { recursive: true } );
-const PORT = PHONE ? 5598 : 5596, BASE = `http://127.0.0.1:${ PORT }`;
+const PORT = process.env.PORT ? + process.env.PORT : PHONE ? 5598 : 5596, BASE = `http://127.0.0.1:${ PORT }`;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 const log = [];
@@ -124,6 +129,22 @@ try {
 	const first = await state( page );
 	say( 'dropped in:', { dome: first.dome, domeShown: first.domeShown, carIn: first.carIn, cam: first.cam, camNow: first.camNow, gravity: first.gravity, ceres: 0.284 / 9.81 } );
 	await page.screenshot( { path: join( OUT, '1-dome-ball-cam.png' ) } );
+	if ( QUICK ) {
+		// The dome from outside, looking back at it, the ball cam off.
+		startHeading = first.heading;
+		await page.keyboard.press( 'y' );
+		await carTo( page, startHeading, { out: END + 60, toward: 180 } );
+		await page.waitForTimeout( 5000 );
+		await page.screenshot( { path: join( OUT, '1b-dome-from-outside.png' ) } );
+		await carTo( page, ( startHeading + 270 ) % 360, { out: SIDE + 25, toward: 90 } );
+		await page.waitForTimeout( 5000 );
+		await page.screenshot( { path: join( OUT, '1c-door-from-outside.png' ) } );
+		await page.keyboard.press( 'y' );
+		writeFileSync( join( OUT, 'playtest.txt' ), log.join( '\n' ) + '\n' );
+		await browser.close();
+		vite.stop();
+		process.exit( 0 );
+	}
 	startHeading = first.heading;
 	await page.evaluate( h => { window.dropHeading = h; }, startHeading );
 	// Hits: square on at three speeds, off the nose's corners, and going other ways across the dome.
@@ -154,7 +175,7 @@ try {
 		const s = await state( page );
 		far = Math.max( far, Math.hypot( s.ball.x - s.dome.x, s.ball.y - s.dome.y ) );
 	}
-	say( 'kicked at the glass:', { farthestFromMiddle: + far.toFixed( 1 ), insideLimit: 60 - 2.6 } );
+	say( 'kicked at the glass:', { farthestFromMiddle: + far.toFixed( 1 ), insideLimit: END - BALL.radius } );
 	await page.screenshot( { path: join( OUT, '4-off-the-glass.png' ) } );
 	// A ball high overhead: the ball cam looks up only so far.
 	await carTo( page, startHeading );
@@ -178,18 +199,18 @@ try {
 		await page.waitForTimeout( 500 );
 		const at = await carPlace( page );
 		if ( at.fromMiddle > farthest ) farthest = at.fromMiddle;
-		if ( at.fromMiddle > 60 && ! out ) out = at;
+		if ( at.fromMiddle > END && ! out ) out = at;
 	}
 	await page.keyboard.up( 'w' );
-	say( 'held W into the glass (no door) for 30 s:', { farthestFromMiddle: farthest, glassAt: 60, firstSeenOutside: out } );
+	say( 'held W into the glass (no door) for 30 s:', { farthestFromMiddle: farthest, glassAt: END, firstSeenOutside: out } );
 	await page.screenshot( { path: join( OUT, '6-at-the-glass.png' ) } );
 	// Out by a door (90° right of the way the car faced on dropping in): out from under the dome, Ceres's gravity again.
-	await carTo( page, ( startHeading + 90 ) % 360, { out: 35, toward: 90 } );
+	await carTo( page, ( startHeading + 90 ) % 360, { out: SIDE - 25, toward: 90 } );
 	await page.waitForTimeout( 1000 );
 	say( 'at the door, inside:', await carPlace( page ) );
 	await page.screenshot( { path: join( OUT, '7-door.png' ) } );
 	await page.keyboard.down( 'w' );
-	for ( let i = 0; i < 120 && ( await carPlace( page ) ).fromMiddle < 75; i ++ ) await page.waitForTimeout( 500 );
+	for ( let i = 0; i < 120 && ( await carPlace( page ) ).fromMiddle < SIDE + 15; i ++ ) await page.waitForTimeout( 500 );
 	await page.keyboard.up( 'w' );
 	say( 'driven out the door (W):', await carPlace( page ) );
 	await page.screenshot( { path: join( OUT, '8-outside.png' ) } );

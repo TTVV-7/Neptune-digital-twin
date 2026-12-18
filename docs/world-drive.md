@@ -8640,13 +8640,20 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
   with meshopt by `node scripts/pack-ceres-ball.mjs` to `drive/public/rides/ceres-ball.glb` (96 KB),
   fetched the first time it's needed. A plain sphere stands in until then.
 - **The dome** (since 2026-12-18, Tom: "in a dome so the gravity works similar"; `DOME` in
-  `ball-rules.js`, drawn by `ball-roll.js`'s `domeShape`): half an egg 120 m across and 34 m high,
-  faint glass panels on a steel frame, its middle where the ball's dropped and its floor the ground's
-  height there (a straight glass skirt 8 m deep below that for the bumps). The ball bounces off its
-  inside (`againstDome`, 0.6 of the speed into it back) and never leaves. Two doors, 12 m wide and
-  4.6 m high (under the ball), at either side of the way the car faced, let the car in and out. Its
-  glass is the car's colliders up to 24 m (higher than a car thrown off it goes; its top's left
-  open, so the Driver never takes the roof for the ground), and `keepCar` puts the car back if it
+  `ball-rules.js`, drawn by `ball-roll.js`'s `domeShape`): half an oval egg 233 m across, 292 m long
+  (along the way the car faced) and 58 m high, faint glass panels on a steel frame, its middle where
+  the ball's dropped. Its size (Tom: "make the arena the same size as the rocket league arena") is
+  that game's field measured in balls, about 45 balls by 56 and 11 high, kept in proportion to our
+  5.2 m ball; in real metres that field is about 82 × 102 × 20 m, far too small for this ball. Its
+  floor is the ground's height at its middle, and its foot follows the ground all the way round
+  (`domeAt`'s `foot`, 48 heights round the edge, `footAt`; Tom: "the goals and dome is sunk into the
+  planet"): each part of the glass is lifted or lowered by the ground under its edge, less and less
+  toward the top, and a straight glass skirt 8 m deep goes below that for the bumps. The ball
+  bounces off its inside (`againstDome`, 0.6 of the speed into it back) and never leaves. Two doors,
+  12 m wide and 4.6 m high (under the ball), in the middle of the long sides, either side of the way
+  the car faced, let the car in and out. Its glass is the car's colliders up to 24 m (higher than a
+  car thrown off it goes; its top's left open, so the Driver never takes the roof for the ground),
+  and `keepCar` puts the car back if it
   gets through the glass anyway (a bump in front of the glass hides it from the Driver's rays, and
   a slow phone frame moves the car metres). Under the dome the car's gravity is half the Earth's
   (`ballRoll.gravity()`, which `main.js` gives the Driver each frame); out of it, Ceres's again.
@@ -8667,8 +8674,8 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
   car's way. (Before, it left 30° up in Ceres's ×6 gravity: 47 m up from a 72 km/h hit.)
 - **The ball cam** (Y, or the chip's **Ball cam** button; on unless turned off, kept in this browser
   as `world-drive.ball-cam`): the chase camera turns to look past the car at the ball while it's
-  within 150 m (`driver.focus`, `focusOn`, drive.js's `turnToFocus`), eased round, looking up at most
-  22° and never so far that the car drops out of the bottom of the view. Off, or with the ball far
+  within 350 m, the whole dome (`driver.focus`, `focusOn`, drive.js's `turnToFocus`), eased round,
+  looking up at most 22° and never so far that the car drops out of the bottom of the view. Off, or with the ball far
   away, it's the usual chase camera.
 - **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
   score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every

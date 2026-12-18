@@ -1,8 +1,8 @@
-import { BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3 } from 'three';
+import { BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { BALL, BALL_WORLD, DOME, KEEP, ballAhead, domeAt, hitByCar, hitTricks, inDome, keepCar, kickStep, latLonOf, localOf, newTally, stepBall } from './ball-rules.js';
+import { BALL, BALL_WORLD, DOME, KEEP, ballAhead, domeAt, edgeAt, footAt, hitByCar, hitTricks, inDome, keepCar, kickStep, latLonOf, localOf, newTally, stepBall } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
 
@@ -22,7 +22,7 @@ const KEY = 'world-drive.ball-longest';
 const CAM_KEY = 'world-drive.ball-cam';
 // The ball cam looks at the ball only while it's this near (m), so it never swings the view round
 // to a ball left kilometres away.
-const FOCUS_NEAR = 150;
+const FOCUS_NEAR = 350;
 const _ball = new Vector3();
 const _q = new Quaternion();
 const _axis = new Vector3();
@@ -218,7 +218,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		// The car's velocity, from where it was (none on a jump of more than 30 m: a reset).
 		let was = last && Math.hypot( x - last.x, y - last.y, z - last.z ) < 30 ? last : null;
 		// Through the dome's glass but not a door: back on the side it came from, bounced back off it.
-		const back = driver.active && ! driver.aircraft?.on ? keepCar( dome, was, { x, y }, z - ( dome?.z ?? z ) ) : null;
+		const back = driver.active && ! driver.aircraft?.on ? keepCar( dome, was, { x, y }, dome ? z - dome.z - footAt( dome, Math.atan2( x - dome.x, y - dome.y ) ) : 0 ) : null;
 		if ( back && driver.moveBy?.( back.x - x, back.y - y, driver.heading ) ) {
 
 			driver.speed = - ( driver.speed ?? 0 ) * 0.3;
@@ -379,7 +379,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		removeDome();
 		if ( ! body || ! dome ) return;
-		const { group, walls } = domeShape();
+		const { group, walls } = domeShape( dome );
 		const [ lat, lon ] = latLonOf( origin, radius(), dome.x, dome.y );
 		placeOn( body, group, lat, lon, heading, 0 );
 		placeOn( body, walls, lat, lon, heading, 0 );
@@ -477,8 +477,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 // The dome, in its own frame (y up, its middle on the floor, the car's way -z at heading 0, so
 // the doors at DOME.doors are ±x): { group (glass, frame, door arches, floor ring), walls (the
 // car's colliders: the glass up to DOME.wallHigh and the skirt, doors left open) }.
-const ROUND = 48;
-const ROWS = 12;
+// (Rows low enough that the bottom one, cut away for the doors, is under the ball: 58 m high in
+// 20 rows, 4.5 m.)
+const ROUND = 96;
+const ROWS = 20;
 const glassLook = new MeshStandardMaterial( { color: 0xbfe9f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false } );
 const frameLook = new LineBasicMaterial( { color: 0xd9e4ea, transparent: true, opacity: 0.55 } );
 const steelLook = new MeshStandardMaterial( { color: 0xc8d2d8, roughness: 0.35, metalness: 0.8 } );
@@ -533,29 +535,68 @@ function cutDoors( geometry, top = Infinity ) {
 
 }
 
-function domeShape() {
+// The dome's shape fitted to the ground round its foot (ball-rules.js's domeAt): each point of
+// `geometry` (in the dome's frame) lifted by the foot's rise at its bearing, less the higher it is,
+// none at the top; under the floor (the skirt), all of it.
+function fitFoot( geometry, dome ) {
 
-	const { radius: r, height: h, skirt } = DOME;
-	const shell = new SphereGeometry( 1, ROUND, ROWS, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( r, h, r );
-	const skirtShape = new CylinderGeometry( r, r, skirt, ROUND, 1, true ).translate( 0, - skirt / 2, 0 );
+	const p = geometry.attributes.position;
+	const turn = ( dome.heading ?? 0 ) * Math.PI / 180;
+	for ( let i = 0; i < p.count; i ++ ) {
+
+		const [ x, y, z ] = [ p.getX( i ), p.getY( i ), p.getZ( i ) ];
+		const lift = footAt( dome, turn + Math.atan2( x, - z ) );
+		p.setY( i, y + lift * ( y > 0 ? Math.max( 0, 1 - y / DOME.height ) : 1 ) );
+
+	}
+	p.needsUpdate = true;
+	geometry.computeVertexNormals();
+	geometry.computeBoundingSphere();
+	return geometry;
+
+}
+
+// A steel tube `thick` m round, along the oval a m across (x) and b m along (z), at the floor.
+function ovalRing( a, b, thick ) {
+
+	const points = [];
+	for ( let i = 0; i < ROUND * 2; i ++ ) {
+
+		const t = i / ( ROUND * 2 ) * Math.PI * 2;
+		points.push( new Vector3( Math.sin( t ) * a, 0.2, - Math.cos( t ) * b ) );
+
+	}
+	return new TubeGeometry( new CatmullRomCurve3( points, true ), ROUND * 2, thick, 6, true );
+
+}
+
+function domeShape( dome ) {
+
+	const { height: h, skirt } = DOME;
+	// (Its oval: width across, x; length along, z.)
+	const [ a, b ] = [ DOME.width / 2, DOME.length / 2 ];
+	const shell = new SphereGeometry( 1, ROUND, ROWS, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( a, h, b );
+	const skirtShape = new CylinderGeometry( 1, 1, skirt, ROUND, 1, true ).scale( a, 1, b ).translate( 0, - skirt / 2, 0 );
+	const fit = geometry => fitFoot( geometry, dome );
 	const group = new Group();
-	const glass = new Mesh( cutDoors( shell ), glassLook );
+	const glass = new Mesh( fit( cutDoors( shell ) ), glassLook );
 	glass.renderOrder = 2;
-	const sides = new Mesh( cutDoors( skirtShape ), glassLook );
-	const frame = new LineSegments( new EdgesGeometry( cutDoors( shell ), 5 ), frameLook );
-	const lowFrame = new LineSegments( new EdgesGeometry( cutDoors( skirtShape ), 5 ), frameLook );
+	const sides = new Mesh( fit( cutDoors( skirtShape ) ), glassLook );
+	const frame = new LineSegments( new EdgesGeometry( fit( cutDoors( shell ) ), 5 ), frameLook );
+	const lowFrame = new LineSegments( new EdgesGeometry( fit( cutDoors( skirtShape ) ), 5 ), frameLook );
 	group.add( glass, sides, frame, lowFrame );
 	// A steel ring round its foot and the doors' arches, lit along the top.
-	const ring = new Mesh( new TorusGeometry( r, 0.35, 8, ROUND * 2 ).rotateX( Math.PI / 2 ).translate( 0, 0.2, 0 ), steelLook );
+	const ring = new Mesh( fit( ovalRing( a, b, 0.35 ) ), steelLook );
 	group.add( ring );
 	for ( const heading of DOME.doors ) {
 
 		const arch = new Group();
-		const post = new BoxGeometry( 0.6, DOME.doorHigh, 0.6 );
+		// (Its posts reach a couple of metres into the ground, for the slope across the door.)
+		const post = new BoxGeometry( 0.6, DOME.doorHigh + 2, 0.6 );
 		for ( const side of [ - 1, 1 ] ) {
 
 			const leg = new Mesh( post, steelLook );
-			leg.position.set( side * DOME.door / 2, DOME.doorHigh / 2, 0 );
+			leg.position.set( side * DOME.door / 2, DOME.doorHigh / 2 - 1, 0 );
 			arch.add( leg );
 
 		}
@@ -564,11 +605,12 @@ function domeShape() {
 		const lamp = new Mesh( new BoxGeometry( DOME.door - 1, 0.18, 0.7 ), lampLook );
 		lamp.position.y = DOME.doorHigh - 0.35;
 		arch.add( top, lamp );
-		const a = heading * Math.PI / 180;
-		// At the wall, square to the way out.
-		const out = Math.sqrt( Math.max( 0, r * r - ( DOME.door / 2 ) ** 2 ) ) * Math.sqrt( Math.max( 0, 1 - ( DOME.doorHigh / h ) ** 2 ) );
-		arch.position.set( Math.sin( a ) * out, 0, - Math.cos( a ) * out );
-		arch.rotation.y = - a;
+		const turn = heading * Math.PI / 180;
+		// At the wall (where it's the door's height), square to the way out.
+		const out = edgeAt( turn ) * Math.sqrt( Math.max( 0, 1 - ( DOME.doorHigh / h ) ** 2 ) );
+		// (On the ground at the door: the foot's rise there.)
+		arch.position.set( Math.sin( turn ) * out, footAt( dome, ( dome.heading ?? 0 ) * Math.PI / 180 + turn ), - Math.cos( turn ) * out );
+		arch.rotation.y = - turn;
 		group.add( arch );
 
 	}
@@ -579,7 +621,7 @@ function domeShape() {
 	} );
 	// The car's walls: the glass up to wallHigh and the skirt, unseen.
 	const walls = new Group();
-	walls.add( new Mesh( cutDoors( shell, DOME.wallHigh ), hiddenLook ), new Mesh( cutDoors( skirtShape ), hiddenLook ) );
+	walls.add( new Mesh( fit( cutDoors( shell, DOME.wallHigh ) ), hiddenLook ), new Mesh( fit( cutDoors( skirtShape ) ), hiddenLook ) );
 	shell.dispose();
 	skirtShape.dispose();
 	return { group, walls };

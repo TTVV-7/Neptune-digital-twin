@@ -25,8 +25,11 @@ export const BALL = { radius: 2.6, bounce: 0.5, roll: 0.12, drag: 0.01, most: 60
 export const KEEP = { ahead: 18, leash: 800, reframe: 2000 };
 
 // The glass dome it plays in (Tom, Dec 18: "in a dome so the gravity works similar"): put down
-// round the ball with it, its middle where the ball's dropped. Half an egg on its side: `radius` m
-// across its floor, `height` m to its top; the ball bounces off its inside with `bounce` of its
+// round the ball with it, its middle where the ball's dropped. Half an egg: its floor an oval
+// `width` m across and `length` m along the way the car faced, `height` m to its top. (Tom, Dec 18:
+// "make the arena the same size as" the best-known car-ball game's: its field is 8,192 by 10,240
+// units and 2,044 high, round a ball 182.5 across, so 45 by 56 balls and 11 high; at our ball's
+// 5.2 m that's 233 by 292 m and 58 m high.) The ball bounces off its inside with `bounce` of its
 // speed into it, and never leaves (under the floor's height there, a straight wall, `skirt` m deep
 // into the ground for the bumps). The car drives in and out by its `doors` (at these headings from
 // the way the car faced, `door` m wide and `doorHigh` tall: under the ball, which can't get out by
@@ -34,7 +37,7 @@ export const KEEP = { ahead: 18, leash: 800, reframe: 2000 };
 // down). Its glass stops the car up to `wallHigh` m over the floor, higher than a car thrown off
 // it ever goes (a hard hit throws it up as much as 17 m in the dome's gravity), and its top's left
 // open: the Driver looks for the ground from over the car, and mustn't find it on the roof.
-export const DOME = { radius: 60, height: 34, bounce: 0.6, skirt: 8, doors: [ 90, 270 ], door: 12, doorHigh: 4.6, carGravity: 0.5, wallHigh: 24 };
+export const DOME = { width: 233, length: 292, height: 58, bounce: 0.6, skirt: 8, doors: [ 90, 270 ], door: 12, doorHigh: 4.6, carGravity: 0.5, wallHigh: 24 };
 
 // The car as the ball meets it: a capsule along it, this thick (m, radius), its middle this high
 // over its wheels; it bounces the ball back with `bounce` of the speed into it, the car `share` of
@@ -118,9 +121,59 @@ function againstGround( ball, ground ) {
 // A dome { x, y (its middle, in the ball's frame), z (its floor's height there), heading (the
 // way its doors are turned from: DOME.doors are from it) } put round a ball dropped at (x, y) on
 // ground( x, y ), by a car going `heading`.
+//
+// Its foot follows the ground all the way round (Tom, Dec 18: on a hillside, a dome with a level
+// foot "is sunk into the planet"): `foot` is how far (m) the ground at its foot is over its floor
+// (the ground at its middle), at FOOT bearings round from north. The glass goes up from there,
+// rising less each step up toward its top, which stays level (footAt: up `y` m from the floor at
+// that bearing, the shell's lifted by foot × (1 − y / height)). Occator's floor falls 25 m across
+// the dome's 120 m.
 export function domeAt( x, y, ground, heading = 0 ) {
 
-	return { x, y, z: ground( x, y ), heading };
+	const z = ground( x, y );
+	const foot = [];
+	for ( let i = 0; i < FOOT; i ++ ) {
+
+		const a = heading * RAD + i / FOOT * Math.PI * 2;
+		const d = edgeAt( i / FOOT * Math.PI * 2 );
+		foot.push( ground( x + Math.sin( a ) * d, y + Math.cos( a ) * d ) - z );
+
+	}
+	return { x, y, z, heading, foot };
+
+}
+
+// How far (m) the dome's foot is from its middle `turn` radians round from the way it faces (its
+// heading), less `inset`.
+export function edgeAt( turn, inset = 0 ) {
+
+	const a = DOME.width / 2 - inset;
+	const b = DOME.length / 2 - inset;
+	return 1 / Math.hypot( Math.sin( turn ) / a, Math.cos( turn ) / b );
+
+}
+
+// (x, y) in the dome's own frame: [ m to its right, m ahead ] of its middle.
+function domeFrame( dome, x, y ) {
+
+	const h = ( dome.heading ?? 0 ) * RAD;
+	const [ dx, dy ] = [ x - dome.x, y - dome.y ];
+	return [ dx * Math.cos( h ) - dy * Math.sin( h ), dx * Math.sin( h ) + dy * Math.cos( h ) ];
+
+}
+
+// How many bearings round its foot the ground's looked at.
+export const FOOT = 48;
+
+// The ground at the dome's foot over its floor (m) at `bearing` (radians round from north),
+// between the two nearest it was looked at (`foot` goes round from the dome's heading).
+export function footAt( dome, bearing ) {
+
+	if ( ! dome.foot ) return 0;
+	const at = ( ( ( bearing - ( dome.heading ?? 0 ) * RAD ) / ( Math.PI * 2 ) ) % 1 + 1 ) % 1 * FOOT;
+	const i = Math.floor( at ) % FOOT;
+	const k = at - Math.floor( at );
+	return dome.foot[ i ] * ( 1 - k ) + dome.foot[ ( i + 1 ) % FOOT ] * k;
 
 }
 
@@ -149,10 +202,11 @@ export function atDoor( dome, x, y ) {
 export function keepCar( dome, was, now, over = 0 ) {
 
 	if ( ! dome || ! was || over > DOME.wallHigh ) return null;
-	const before = Math.hypot( was.x - dome.x, was.y - dome.y );
 	const after = Math.hypot( now.x - dome.x, now.y - dome.y );
-	const inside = before < DOME.radius;
-	const limit = inside ? DOME.radius - CAR_ROOM : DOME.radius + CAR_ROOM;
+	const inside = inDome( dome, was.x, was.y );
+	const [ right, ahead ] = domeFrame( dome, now.x, now.y );
+	const edge = edgeAt( Math.atan2( right, ahead ) );
+	const limit = inside ? edge - CAR_ROOM : edge + CAR_ROOM;
 	if ( inside ? after <= limit : after >= limit ) return null;
 	if ( atDoor( dome, now.x, now.y ) || atDoor( dome, was.x, was.y ) ) return null;
 	const k = limit / Math.max( after, 1e-6 );
@@ -160,21 +214,29 @@ export function keepCar( dome, was, now, over = 0 ) {
 
 }
 
+// How high (m) (x, y, z) is up the dome's level shell, its foot's rise there taken out (domeAt):
+// 0 at or under the foot (the wall's straight down there).
+function domeUp( dome, x, y, z ) {
+
+	const lift = footAt( dome, Math.atan2( x - dome.x, y - dome.y ) );
+	return Math.max( 0, ( z - dome.z - lift ) / Math.max( 0.2, 1 - lift / DOME.height ) );
+
+}
+
 // How far (x, y, z) is through the dome's shell, as the ball's middle may go: under 1 inside.
-// (Under the floor's height, as at it: the wall's straight down there.)
 function domeShare( dome, x, y, z, inset = BALL.radius ) {
 
-	const a = DOME.radius - inset;
-	const c = DOME.height - inset;
-	const up = Math.max( 0, z - dome.z );
-	return Math.hypot( ( x - dome.x ) / a, ( y - dome.y ) / a, up / c );
+	const [ right, ahead ] = domeFrame( dome, x, y );
+	return Math.hypot( right / ( DOME.width / 2 - inset ), ahead / ( DOME.length / 2 - inset ), domeUp( dome, x, y, z ) / ( DOME.height - inset ) );
 
 }
 
 // Whether (x, y) is under the dome (the car's gravity there: ball-roll.js).
 export function inDome( dome, x, y ) {
 
-	return !! dome && Math.hypot( x - dome.x, y - dome.y ) < DOME.radius;
+	if ( ! dome ) return false;
+	const [ right, ahead ] = domeFrame( dome, x, y );
+	return Math.hypot( right / ( DOME.width / 2 ), ahead / ( DOME.length / 2 ) ) < 1;
 
 }
 
@@ -183,16 +245,26 @@ export function againstDome( ball, dome ) {
 
 	const share = domeShare( dome, ball.x, ball.y, ball.z );
 	if ( share <= 1 ) return false;
-	const a = DOME.radius - BALL.radius;
+	const a = DOME.width / 2 - BALL.radius;
+	const b = DOME.length / 2 - BALL.radius;
 	const c = DOME.height - BALL.radius;
 	const [ dx, dy ] = [ ball.x - dome.x, ball.y - dome.y ];
-	const up = Math.max( 0, ball.z - dome.z );
+	const [ right, ahead ] = domeFrame( dome, ball.x, ball.y );
+	const up = domeUp( dome, ball.x, ball.y, ball.z );
 	// Back onto the shell (along the line from its middle: near enough for a bounce)...
 	ball.x = dome.x + dx / share;
 	ball.y = dome.y + dy / share;
-	if ( up > 0 ) ball.z = dome.z + up / share;
+	if ( up > 0 ) {
+
+		const lift = footAt( dome, Math.atan2( dx, dy ) );
+		ball.z = dome.z + lift + up / share * Math.max( 0.2, 1 - lift / DOME.height );
+
+	}
 	// ...and its speed out through it turned back in.
-	let n = [ dx / ( a * a ), dy / ( a * a ), up / ( c * c ) ];
+	// (The oval's normal, in its own frame, turned back to east and north.)
+	const [ nr, na ] = [ right / ( a * a ), ahead / ( b * b ) ];
+	const h = ( dome.heading ?? 0 ) * RAD;
+	let n = [ nr * Math.cos( h ) + na * Math.sin( h ), - nr * Math.sin( h ) + na * Math.cos( h ), up / ( c * c ) ];
 	const length = Math.hypot( ...n ) || 1;
 	n = n.map( v => v / length );
 	const out = ball.vx * n[ 0 ] + ball.vy * n[ 1 ] + ball.vz * n[ 2 ];
