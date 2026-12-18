@@ -93,7 +93,8 @@ export async function buy( player, id, coins ) {
 	if ( ! player?.id || ! player.secret ) return { ok: false, reason: 'nickname' };
 	const answer = await send( 'POST', '/api/coins/buy', { id: player.id, secret: player.secret, item: id } );
 	if ( answer.body && typeof answer.body.spent === 'number' ) take( player.id, answer.body );
-	if ( answer.ok ) return { ok: true };
+	// A base build's answer has the base after it too (base.js's takeBase), so it needn't be asked for.
+	if ( answer.ok ) return { ok: true, base: answer.body?.moonBase ?? null };
 	if ( ! answer.status ) return { ok: false, reason: 'offline' };
 	return { ok: false, reason: answer.body?.reason ?? answer.body?.error ?? 'error' };
 
@@ -146,6 +147,14 @@ export function droveOne() {
 }
 
 if ( typeof window !== 'undefined' ) window.addEventListener( 'world-drive:coin-drive', () => droveOne() );
+
+// The Worker's word on coins for player `id` that came with another answer (the Moon base's
+// collects, sales and log goals carry it), so the balance needn't be asked for after.
+export function takeCoins( id, body ) {
+
+	if ( id && body && typeof body.spent === 'number' && ! testCoins ) take( id, body );
+
+}
 
 function take( id, body ) {
 

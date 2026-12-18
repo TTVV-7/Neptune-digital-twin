@@ -328,6 +328,60 @@ describe( 'Moon base', () => {
 
 	} );
 
+	test( 'answers carry what the page would ask for next (2026-12-18: buys felt slow, hit the limit)', async () => {
+
+		const base = d1();
+		const me = player( base, 5 * 1000 );
+		// A base build's answer has the base after it: the greenhouse making from now.
+		let answer = await buy( base, me, 'base-greenhouse' );
+		assert.equal( answer.status, 200 );
+		assert.deepEqual( answer.body.moonBase.producers.map( one => one.id ), [ 'base-greenhouse' ] );
+		assert.equal( answer.body.coins, 1000 - 250 );
+		// A look's doesn't, and a refused build has none (its coins only).
+		assert.equal( ( await buy( base, me, 'base-dome' ) ).body.moonBase.owned.includes( 'base-dome' ), true );
+		answer = await buy( base, me, 'base-dome' );
+		assert.equal( answer.body.reason, 'owned' );
+		assert.equal( answer.body.moonBase, undefined );
+		// A collect's answer has the coins after it, so the page needn't ask for its balance.
+		answer = await collect( base, me, 'base-greenhouse', T0 + 2 * HOUR );
+		assert.equal( answer.status, 200 );
+		assert.equal( answer.body.coins.base, 12 );
+		assert.equal( answer.body.coins.coins, 1000 + 12 - 250 - 600 );
+		// A wrong secret still reads nothing, the level check running beside it.
+		assert.equal( ( await buy( base, { id: me.id, secret: 'x'.repeat( 32 ) }, 'base-road' ) ).status, 403 );
+
+	} );
+
+	test( 'coin asks have their own limiter, 60 a minute', async () => {
+
+		const config = readFileSync( new URL( '../wrangler.drive.jsonc', import.meta.url ), 'utf8' );
+		assert.match( config, /"name": "COIN_ASKS", "namespace_id": "\d+", "simple": \{ "limit": 60, "period": 60 \}/ );
+		const ids = [ ...config.matchAll( /"namespace_id": "(\d+)"/g ) ].map( m => m[ 1 ] );
+		assert.equal( new Set( ids ).size, ids.length, 'each limiter its own namespace' );
+		const base = d1();
+		const me = player( base, 5 * 1000 );
+		const keys = [];
+		const env = { DB: base.DB, COIN_ASKS: { limit: async ( { key } ) => ( keys.push( key ), { success: keys.length <= 1 } ) }, PROGRESS_POSTS: { limit: async () => assert.fail( 'not the progress reports\' limiter' ) } };
+		const asked = async () => {
+
+			try {
+
+				const request = new Request( 'https://worlddrive.app/api/base', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( { ...me, building: 'base-greenhouse' } ) } );
+				return ( await collectBase( { request, env, now: T0 } ) ).status;
+
+			} catch ( err ) {
+
+				return err.status;
+
+			}
+
+		};
+		assert.equal( await asked(), 409 );
+		assert.equal( await asked(), 429 );
+		assert.deepEqual( keys, [ `coins:${ me.id }`, `coins:${ me.id }` ] );
+
+	} );
+
 	test( 'only what\'s bought makes anything, and only the player\'s own', async () => {
 
 		const base = d1();
@@ -335,7 +389,7 @@ describe( 'Moon base', () => {
 		assert.equal( ( await collect( base, me, 'base-greenhouse', T0 + HOUR ) ).body.reason, 'missing' );
 		assert.equal( ( await buy( base, me, 'base-greenhouse' ) ).body.reason, 'poor' );
 		assert.equal( ( await collect( base, me, 'not-a-building', T0 ) ).status, 400 );
-		assert.equal( ( await collect( base, { id: me.id, secret: '0'.repeat( 32 ) }, 'base-greenhouse', T0 ) ).status, 403 );
+		assert.equal( ( await collect( base, { id: me.id, secret: 'x'.repeat( 32 ) }, 'base-greenhouse', T0 ) ).status, 403 );
 
 	} );
 

@@ -5,7 +5,7 @@ import { buy, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './c
 import { coinWhy } from './coin-words.js';
 import { BASE, MK_OF, baseItem, levelNamed, levelOf, mkId, mkName, mkOf, timeText } from './base-rules.js';
 import { renderBaseLog } from './base-panel.js';
-import { baseNow, onBaseChange, refreshBase } from './base.js';
+import { baseNow, onBaseChange, refreshBase, takeBase } from './base.js';
 import { fillIcon } from './art-icons.js';
 
 // The coin shop (docs/world-drive.md, "Coins and your garage"): the coins you have, how they're
@@ -146,7 +146,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 				node.querySelector( '.words .small' ).textContent = `${ item.does }. Unlocks when your base reaches ${ at.icon } ${ at.name } (🪙 ${ coinText( item.price ) }).`;
 
 			}
-			button.addEventListener( 'click', () => purchase( item ) );
+			button.addEventListener( 'click', () => purchase( item, button ) );
 
 		}
 
@@ -154,8 +154,12 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 	}
 
-	async function purchase( item ) {
+	// One buy at a time: a second tap while the first waits on the server isn't sent.
+	let buying = false;
 
+	async function purchase( item, pressed ) {
+
+		if ( buying ) return;
 		const have = coins();
 		const state = { coins: have, owned: ownedItems(), drives: drivesWaiting() };
 		const can = canBuy( state, item.id );
@@ -168,13 +172,26 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		}
 
 		for ( const button of dialog.querySelectorAll( '.price' ) ) button.disabled = true;
+		// Said on the button pressed, so a wait for the server reads as one (render() puts it back).
+		if ( pressed ) pressed.textContent = itemOf( item.id )?.kind === 'base' ? 'Building…' : 'Buying…';
 		const levelBefore = levelOf( state.owned ).n;
-		const result = await buy( player(), item.id, have );
+		buying = true;
+		const result = await buy( player(), item.id, have ).finally( () => {
+
+			buying = false;
+
+		} );
 		if ( result.ok ) {
 
 			const kind = itemOf( item.id )?.kind;
 			count( kind === 'drive' ? 'buy_drive' : kind === 'pet' ? 'buy_pet' : kind === 'wear' ? 'buy_wear' : kind === 'base' ? 'buy_base' : kind === 'home' ? 'buy_home' : 'buy_decor' );
-			if ( kind === 'base' ) refreshBase( player() );
+			// The answer has the base after the build (asked for only if it hasn't).
+			if ( kind === 'base' ) {
+
+				if ( result.base ) takeBase( result.base );
+				else refreshBase( player() );
+
+			}
 			say( kind === 'base' && item.mkOf ? `Upgraded: ${ item.name }. It makes more from now on.`
 				: kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
 				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
@@ -315,7 +332,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		} else {
 
 			button.textContent = `⬆️ ${ mkName( mk + 1 ) } · 🪙 ${ coinText( next.price ) }`;
-			button.addEventListener( 'click', () => purchase( next ) );
+			button.addEventListener( 'click', () => purchase( next, button ) );
 
 		}
 
