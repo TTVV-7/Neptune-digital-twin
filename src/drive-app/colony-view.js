@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
+import { ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, sell } from './colony.js';
 import { growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -42,6 +42,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	const labels = new Map();
 	let found;
 	let open = false;
+	let brush = null;
 	let picked = null;
 	let chosen = null;
 	let hover = null;
@@ -128,7 +129,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		for ( const which of [ 'sell', 'orders', 'grow' ] ) root.querySelector( `.cv-${ which }` ).addEventListener( 'click', () => {
 
 			selling = selling === which ? null : which;
-			if ( selling ) { chosen = null; picked = null; explaining = null; }
+			if ( selling ) { brush = chosen = null; picked = null; explaining = null; }
 			drawn = '';
 			render();
 
@@ -150,7 +151,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			explaining = explaining === res ? null : res;
 			if ( explaining ) {
 
-				chosen = picked = selling = null;
+				brush = chosen = picked = selling = null;
 				count( `explain_${ res }` );
 
 			}
@@ -203,7 +204,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		if ( open ) return;
 		open = true;
 		savedUp.copy( camera.up );
-		picked = chosen = hover = null;
+		brush = picked = chosen = hover = null;
 		drawn = '';
 		root.hidden = false;
 		document.body.classList.add( 'colony-viewing' );
@@ -416,6 +417,13 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 			const turning = event.button === 2 || event.button === 1 || event.shiftKey;
 			press = { x: event.clientX, y: event.clientY, turning, grab: turning ? null : groundUnder( event.clientX, event.clientY ), moved: 0, id: event.pointerId };
+			if ( ! turning && brush !== null ) {
+
+				press.cells = new Map();
+				press.colony = colonyNow();
+				strokeTo( event );
+
+			}
 
 		} else if ( pointers.size === 2 ) {
 
@@ -459,6 +467,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		}
 
 		if ( ! press || press.id !== event.pointerId ) return;
+		if ( press.cells ) return strokeTo( event );
 		press.moved += Math.abs( dx ) + Math.abs( dy );
 		if ( press.moved < CLICK ) return;
 		if ( press.turning ) {
@@ -495,6 +504,18 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		if ( pointers.size < 2 ) pinch = null;
 		if ( press?.id === event.pointerId ) {
 
+			if ( press.cells ) {
+
+				if ( event.type === 'pointerup' && brush !== null ) {
+
+					strokeTo( event );
+					paint( [ ...press.cells.values() ] );
+
+				}
+				press = null;
+				return;
+
+			}
 			const click = press.moved < CLICK && ! press.turning;
 			press = null;
 			if ( click && event.type === 'pointerup' ) {
@@ -550,9 +571,9 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		if ( ! open ) return false;
 		if ( event.code === 'Escape' ) {
 
-			if ( picked || chosen ) {
+			if ( brush !== null || picked || chosen ) {
 
-				picked = chosen = null;
+				brush = picked = chosen = null;
 				note( '' );
 				render();
 
@@ -586,6 +607,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 	function pick( id ) {
 
 		hover = null;
+		brush = null;
 		picked = picked === id ? null : id;
 		chosen = null;
 		const kind = picked && kindOf( picked );
@@ -706,7 +728,13 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const colony = colonyNow();
 		const line = root.querySelector( '.build-preview' );
 		if ( ! hover || ! colony || ! picked ) line.textContent = '';
-		if ( hover && colony && picked ) {
+		if ( hover && colony && brush !== null ) {
+
+			const valid = canPaint( colony, hover.x, hover.y, brush );
+			line.textContent = valid ? ( ZONES[ brush ]?.name ?? 'Erase' ) + ' · ' + ( press?.cells?.size ?? 1 ) : 'Cannot paint here';
+			colony3d.markCell( hover, valid ? brush || 'chosen' : 'bad' );
+
+		} else if ( hover && colony && picked ) {
 
 			const block = buildBlock( colony, picked, hover.x, hover.y );
 			const preview = cellPreview( colony, picked, hover.x, hover.y, block );
@@ -784,7 +812,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		aidButton.classList.toggle( 'ready', broke && aidFrom( colony ) <= nowMs() );
 		// (What's explained changes as the colony works: drawn again when its numbers do.)
 		const live = explaining ? sourcesInfo( colony, explaining ).map( node => node.textContent ).join( '|' ) : place ? placeStatus( colony, place ).join( '|' ) : '';
-		const shape = JSON.stringify( [ live, explaining, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const shape = JSON.stringify( [ live, explaining, brush, colony.zones, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		root.querySelector( '.cv-sell' ).classList.toggle( 'on', selling === 'sell' );
 		root.querySelector( '.cv-orders' ).classList.toggle( 'on', selling === 'orders' );
 		root.querySelector( '.cv-grow' ).classList.toggle( 'on', selling === 'grow' );
@@ -797,9 +825,75 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	}
 
+	function chooseZone( id ) {
+
+		brush = id;
+		picked = chosen = hover = explaining = selling = null;
+		root.querySelector( '.cv-kinds' ).scrollLeft = 0;
+		note( id === null ? '' : 'Tap or drag to paint free · +10% for a match · Industry next to homes costs 10% tax' );
+		render();
+
+	}
+
+	function strokeTo( event ) {
+
+		const cell = cellUnder( event.clientX, event.clientY );
+		const start = press.last ?? cell;
+		press.last = hover = cell;
+		if ( ! cell ) return;
+		const dx = cell.x - start.x, dy = cell.y - start.y;
+		const steps = Math.max( 1, Math.abs( dx ), Math.abs( dy ) );
+		for ( let i = 1; i <= steps; i ++ ) {
+
+			const x = Math.round( start.x + dx * i / steps ), y = Math.round( start.y + dy * i / steps );
+			if ( canPaint( press.colony, x, y, brush ) ) press.cells.set( `${ x },${ y }`, [ x, y, brush ] );
+
+		}
+		marks();
+
+	}
+
+	async function paint( cells ) {
+
+		if ( ! cells.length ) return note( 'No cells to paint. Existing buildings need a matching zone.' );
+		if ( busy ) return note( 'Saving, try again in a moment.' );
+		busy = true;
+		const result = await zoneCells( player(), cells );
+		busy = false;
+		note( result.ok ? `${ cells.length } cells updated · free` : why( result.reason ) );
+		render();
+
+	}
+
+	function zoneButton( label, icon, action, active = false ) {
+
+		const button = element( 'button', active ? 'cv-kind picked' : 'cv-kind' );
+		button.append( element( 'span', 'icon', icon ), element( 'span', '', label ) );
+		button.onclick = action;
+		return button;
+
+	}
+
 	function drawKinds( colony ) {
 
-		root.querySelector( '.cv-kinds' ).replaceChildren( ...KINDS.map( ( kind, i ) => {
+		const bar = root.querySelector( '.cv-kinds' );
+		bar.classList.toggle( 'zoning', brush !== null );
+		if ( brush !== null ) {
+
+			const buttons = Object.entries( ZONES ).map( ( [ id, zone ] ) => {
+
+				const button = zoneButton( zone.name, zone.icon, () => chooseZone( id ), brush === id );
+				button.style.color = zone.color;
+				button.title = zone.kinds.map( k => kindOf( k ).name ).join( ', ' );
+				return button;
+
+			} );
+			bar.replaceChildren( ...buttons, zoneButton( 'Eraser', '⌫', () => chooseZone( '' ), brush === '' ),
+				zoneButton( 'Suggested layout', '🗺️', () => paint( suggestedZones( colony ) ) ), zoneButton( 'Done', '✓', () => chooseZone( null ) ) );
+			return;
+
+		}
+		bar.replaceChildren( zoneButton( 'Zones', '🗺️', () => chooseZone( 'i' ) ), ...KINDS.map( ( kind, i ) => {
 
 			const button = element( 'button', `cv-kind${ picked === kind.id ? ' picked' : '' }` );
 			button.type = 'button';

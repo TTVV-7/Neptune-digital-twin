@@ -979,3 +979,74 @@ test( 'feed buildings gate new construction only, with habitat first', () => {
 	assert.equal( R.readColony( c ).places.filter( p => p.k === 'silo' ).length, 10 );
 
 } );
+
+describe( 'zoning', () => {
+
+	test( 'atomic paint, land bounds, old saves and erasing', () => {
+
+		const c = R.newColony( calm );
+		delete c.zones;
+		assert.deepEqual( R.readColony( c ).zones, {} );
+		for ( const cell of [ [ -1, 0, 'r' ], [ 1.5, 0, 'u' ], [ 4, 4, 'i' ], [ 0, 0, 'bad' ], null ] ) {
+
+			const result = R.paintZones( c, [ [ 0, 0, 'i' ], cell ], calm );
+			assert.equal( result.reason, 'zone' );
+			assert.equal( R.zoneAt( result.colony, 0, 0 ), '' );
+
+		}
+		c.land = 3;
+		c.places.push( { k: 'solar', x: 9, y: 0 } );
+		const cells = R.suggestedZones( c );
+		assert.equal( cells.length, 252 );
+		const saved = R.readColony( R.tidy( R.paintZones( c, cells, calm ).colony, calm ) );
+		assert.equal( R.zoneAt( saved, 9, 0 ), 'u' );
+		assert.equal( R.zoneAt( saved, 12, -3 ), 'u' );
+		assert.equal( R.zoneAt( saved, 12, -2 ), 'i' );
+		assert.equal( R.zoneAt( saved, -3, 12 ), 'r' );
+		assert.equal( R.paintZones( saved, [ [ 9, 0, 'r' ] ], calm ).ok, false );
+		assert.equal( R.zoneAt( R.paintZones( saved, [ [ 9, 0, '' ] ], calm ).colony, 9, 0 ), '' );
+
+	} );
+
+	test( 'Worker persists zones, blocks mismatches and rewards matching power', async () => {
+
+		const base = d1();
+		const me = player( base );
+		const build = body => call( buildColony, base, { ...me, ...body }, calm );
+		assert.equal( ( await build( { kind: 'zones', cells: [ [ 10, 0, 'u' ] ] } ) ).status, 409 );
+		assert.equal( ( await build( { kind: 'zones', cells: [ [ 0, 0, 'u' ] ] } ) ).status, 200 );
+		assert.equal( ( await build( { kind: 'depot', x: 0, y: 0 } ) ).body.reason, 'zone' );
+		const c = ( await build( { kind: 'solar', x: 0, y: 0 } ) ).body.colony;
+		assert.equal( R.powerOf( c, calm ).solar, R.kindOf( 'solar' ).power * 1.1 );
+
+	} );
+
+	test( 'Worker accepts a full layout on all three land rings', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		const state = grown( 12, { land: 3 } );
+		base.db.prepare( 'UPDATE colonies SET state = ?' ).run( JSON.stringify( R.tidy( state, calm ) ) );
+		const cells = R.suggestedZones( state );
+		const result = await call( buildColony, base, { ...me, kind: 'zones', cells }, calm );
+		assert.equal( result.status, 200 );
+		assert.equal( Object.keys( result.body.colony.zones ).length, 252 );
+
+	} );
+
+	test( 'industry noise counts once, stacks with fumes and offsets residential tax', () => {
+
+		const home = { k: 'habitat', x: 1, y: 1 };
+		const c = grown( 4, { people: 2, places: [ home ] } );
+		const tax = colony => R.flowsOf( colony, calm ).flows.cash.people;
+		const base = tax( c );
+		const noisy = R.paintZones( c, [ [ 1, 0, 'i' ], [ 0, 1, 'i' ] ], calm ).colony;
+		assert.ok( Math.abs( tax( noisy ) - base * 0.9 ) < 1e-6 );
+		noisy.places.push( { k: 'smelter', x: 1, y: 0 } );
+		assert.ok( Math.abs( tax( noisy ) - base * 0.65 ) < 1e-6 );
+		assert.ok( Math.abs( tax( R.paintZones( noisy, [ [ 1, 1, 'r' ] ], calm ).colony ) - base * 0.75 ) < 1e-6 );
+
+	} );
+
+} );

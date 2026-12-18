@@ -1,5 +1,5 @@
 import './colony.css';
-import { AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -207,7 +207,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 		later.refresh( colony );
 		const place = chosen && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
-		const shape = JSON.stringify( [ colony.places, picked, chosen, levelOf( colony ).n, colony.land, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const shape = JSON.stringify( [ colony.zones, colony.places, picked, chosen, levelOf( colony ).n, colony.land, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		if ( shape === drawn ) return;
 		drawn = shape;
 		drawGrid( colony );
@@ -251,6 +251,13 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			button.type = 'button';
 			button.style.gridColumn = `${ col( x ) }`;
 			button.style.gridRow = `${ row( y ) }`;
+			const zone = ZONES[ zoneAt( colony, x, y ) ];
+			if ( zone ) {
+
+				button.style.backgroundImage = `linear-gradient( ${ zone.color }55, ${ zone.color }55 )`;
+				button.title = zone.name;
+
+			}
 			button.dataset.x = x;
 			button.dataset.y = y;
 			if ( chosen && chosen.x === x && chosen.y === y ) button.classList.add( 'chosen' );
@@ -618,6 +625,13 @@ export function cellPreview( colony, k, x, y, block ) {
 
 	const effects = block ? [] : placementEffects( colony, { k, x, y } );
 	const look = block ? 'bad' : effects.some( ( [ n ] ) => n < 0 ) ? 'warn' : 'ok';
+	if ( block === 'zone' ) {
+
+		const here = ZONES[ zoneAt( colony, x, y ) ].name;
+		const allowed = Object.values( ZONES ).filter( zone => zone.kinds.includes( k ) ).map( zone => zone.name );
+		return { look, text: here + ' · needs ' + allowed.join( ' or ' ) + ' or unzoned' };
+
+	}
 	return { look, text: block ? why( block ) : effectText( effects ) };
 
 }
@@ -724,6 +738,7 @@ export function why( reason, kind = null ) {
 	}
 
 	return {
+		zone: 'Wrong zone. Erase it or choose a matching cell.',
 		radiation: 'Leave one cell between reactors and habitats.',
 		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
 		short: 'Not that much in store.',

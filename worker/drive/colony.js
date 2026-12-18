@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { EXPORT_DAY, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -131,7 +131,8 @@ async function terraOf( db ) {
 
 export async function buildColony( { request, env, now } ) {
 
-	const { db, owner, body } = await asker( request, env );
+	const { db, owner, body } = await asker( request, env, 4096 );
+	if ( body.kind === 'zones' ) return act( db, owner, now, colony => paintZones( colony, body.cells, now ) );
 	if ( typeof body.kind !== 'string' ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => build( colony, body.kind, body.x, body.y, now ) );
 
@@ -230,10 +231,10 @@ async function save( db, owner, colony, rev, now ) {
 
 }
 
-async function asker( request, env ) {
+async function asker( request, env, limit = 2048 ) {
 
 	const db = database( env );
-	const body = await readJson( request, 2048 );
+	const body = await readJson( request, limit );
 	if ( ! isObject( body ) ) throw new HttpError( 400, 'Bad request' );
 	const { id, secret } = credentials( body );
 	if ( env.COLONY_ASKS && ! ( await env.COLONY_ASKS.limit( { key: `colony:${ id }` } ) ).success ) {

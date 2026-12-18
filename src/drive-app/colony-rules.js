@@ -393,7 +393,7 @@ export const onHQ = ( x, y ) => x >= HQ.x && x < HQ.x + HQ.w && y >= HQ.y && y <
 // A new colony at `now`.
 export function newColony( now ) {
 
-	return { at: now, stock: { ...START }, places: [], spent: 0, trip: now, found: [], rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
+	return { at: now, stock: { ...START }, zones: {}, places: [], spent: 0, trip: now, found: [], rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
 
 }
 
@@ -413,16 +413,82 @@ const count = ( colony, id ) => colony.places.reduce( ( sum, place ) => sum + ( 
 // How much each store holds.
 export function storeOf( colony ) {
 
-	return HQ.store + colony.places.reduce( ( sum, place ) => sum + Math.round( ( kindOf( place.k )?.store ?? 0 ) * timesOf( place ) ), 0 );
+	return HQ.store + colony.places.reduce( ( sum, place ) => sum + Math.round( ( kindOf( place.k )?.store ?? 0 ) * timesOf( place ) * ( zoneAt( colony, place.x, place.y ) === 'i' ? 1.1 : 1 ) ), 0 );
 
 }
 
 const adjacent = ( a, b ) => Math.abs( a.x - b.x ) + Math.abs( a.y - b.y ) === 1;
 
+export const ZONES = {
+	i: { name: 'Industry', icon: '🏭', color: '#ffcf32', kinds: [ 'smelter', 'digger', 'reactor', 'methane', 'silo', 'hauler', 'spaceport', 'depot', 'terraformer' ] },
+	r: { name: 'Residential', icon: '🏠', color: '#57e887', kinds: [ 'habitat', 'greenhouse', 'electrolyser', 'lab' ] },
+	u: { name: 'Utility', icon: '⚡', color: '#49afff', kinds: [ 'solar', 'drill', 'reactor' ] }
+};
+
+export const zoneAt = ( colony, x, y ) => colony.zones?.[ `${ x },${ y }` ] ?? '';
+const matches = ( k, zone ) => ZONES[ zone ]?.kinds.includes( k );
+const neighbours = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ];
+
+export function canPaint( colony, x, y, zone ) {
+
+	const { lo, hi } = rangeOf( colony );
+	if ( ! Number.isInteger( x ) || ! Number.isInteger( y ) || x < lo || y < lo || x > hi || y > hi || onHQ( x, y ) ) return false;
+	if ( zone === '' ) return true;
+	if ( typeof zone !== 'string' || ! Object.hasOwn( ZONES, zone ) ) return false;
+	const place = colony.places.find( one => one.x === x && one.y === y );
+	return ! place || place.k === 'drill' || matches( place.k, zone );
+
+}
+
+// One atomic stroke. Settle production under the old zoning first.
+export function paintZones( colony, cells, now ) {
+
+	const run = runColony( colony, now );
+	if ( ! Array.isArray( cells ) || ! cells.length || cells.length > rangeOf( run ).size ** 2 ||
+		! cells.every( cell => Array.isArray( cell ) && cell.length === 3 && canPaint( run, ...cell ) ) ) return { ok: false, reason: 'zone', colony: run };
+	run.zones = { ...run.zones };
+	for ( const [ x, y, zone ] of cells ) {
+
+		const key = `${ x },${ y }`;
+		if ( zone ) run.zones[ key ] = zone;
+		else delete run.zones[ key ];
+
+	}
+	return { ok: true, colony: run };
+
+}
+
+export function suggestedZones( colony ) {
+
+	const cells = [];
+	const { lo, hi } = rangeOf( colony );
+	const solar = colony.places.filter( one => one.k === 'solar' );
+	for ( let x = lo; x <= hi; x ++ ) for ( let y = lo; y <= hi; y ++ ) {
+
+		if ( onHQ( x, y ) || zoneAt( colony, x, y ) ) continue;
+		const { east, north } = cellMiddle( x, y );
+		const toward = ( east * QUARRY.east + north * QUARRY.north ) / Math.hypot( QUARRY.east, QUARRY.north );
+		const utility = isIce( x, y ) || Math.abs( toward ) < GRID.cell || solar.some( one => adjacent( one, { x, y } ) );
+		const preferred = utility ? 'u' : toward > 0 ? 'i' : 'r';
+		const zone = [ preferred, 'u', 'r', 'i' ].find( id => canPaint( colony, x, y, id ) );
+		if ( zone ) cells.push( [ x, y, zone ] );
+
+	}
+	return cells;
+
+}
+
 export function effectsOf( colony, place ) {
 
 	const near = colony.places.filter( one => adjacent( one, place ) ).map( one => one.k );
 	const effects = [];
+	const zone = zoneAt( colony, place.x, place.y );
+	if ( matches( place.k, zone ) ) {
+
+		const what = place.k === 'spaceport' ? 'launch fuel saved' : place.k === 'habitat' ? 'tax' : kindOf( place.k ).store ? 'storage' : 'output';
+		effects.push( [ 10, what + ' (' + ZONES[ zone ].name + ')' ] );
+
+	}
 	if ( place.k === 'smelter' && ( near.includes( 'digger' ) || near.includes( 'depot' ) ) ) {
 
 		effects.push( [ 20, near.includes( 'digger' ) ? 'steel near digger' : 'steel near depot' ] );
@@ -438,6 +504,7 @@ export function effectsOf( colony, place ) {
 	}
 	if ( place.k === 'habitat' ) {
 
+		if ( neighbours.some( ( [ dx, dy ] ) => zoneAt( colony, place.x + dx, place.y + dy ) === 'i' ) ) effects.push( [ -10, 'tax (industry noise)' ] );
 		if ( near.includes( 'greenhouse' ) ) effects.push( [ 20, 'tax (fresh food)' ] );
 		if ( near.includes( 'smelter' ) ) effects.push( [ -25, 'tax (fumes)' ] );
 		if ( near.includes( 'reactor' ) ) effects.push( [ -40, 'tax (radiation)' ] );
@@ -450,7 +517,7 @@ export function effectsOf( colony, place ) {
 // Include changes to existing neighbours, counting a shared bonus only once per building.
 export function placementEffects( colony, place ) {
 
-	const after = { places: [ ...colony.places, place ] };
+	const after = { ...colony, places: [ ...colony.places, place ] };
 	const effects = effectsOf( colony, place );
 	for ( const one of colony.places ) {
 
@@ -479,7 +546,7 @@ function layoutOf( colony ) {
 		const id = place.k;
 		const n = id === 'habitat' ? Math.floor( homesEach( colony, kindOf( id ) ) * timesOf( place ) ) : timesOf( place );
 		counts[ id ] = ( counts[ id ] ?? 0 ) + n;
-		if ( ! [ 'solar', 'smelter', 'electrolyser', 'habitat' ].includes( id ) ) continue;
+		if ( ! zoneAt( colony, place.x, place.y ) && ! [ 'solar', 'smelter', 'electrolyser', 'habitat' ].includes( id ) ) continue;
 		for ( const [ percent ] of effectsOf( colony, place ) ) extra[ id ] = ( extra[ id ] ?? 0 ) + n * percent / 100;
 
 	}
@@ -500,9 +567,9 @@ export function powerOf( colony, ms, layout = layoutOf( colony ), sources = null
 		if ( ! kind ) continue;
 		const times = timesOf( place );
 		if ( kind.solar ) solar += kind.power * times * ( 1 - stormCutOf( colony ) * storm );
-		else if ( kind.power ) made += powerEach( colony, kind ) * times;
+		else if ( kind.power ) made += powerEach( colony, kind ) * layout.factor( place.k ) * times;
 		if ( kind.use ) used += kind.use * times;
-		if ( sources && ! kind.solar ) sources[ place.k ] = ( sources[ place.k ] ?? 0 ) + ( powerEach( colony, kind ) - ( kind.use ?? 0 ) ) * times;
+		if ( sources && ! kind.solar ) sources[ place.k ] = ( sources[ place.k ] ?? 0 ) + ( powerEach( colony, kind ) * layout.factor( place.k ) - ( kind.use ?? 0 ) ) * times;
 
 	}
 
@@ -531,7 +598,7 @@ function work( colony, t, dt, store = storeOf( colony ), log = null, layout = la
 		for ( const [ res, m ] of Object.entries( kind.makes ) ) {
 
 			const before = stock[ res ] ?? 0;
-			const more = before + m * n * share * crewed * speedOf( colony, id ) * h;
+			const more = before + m * n * factor( id ) * share * crewed * speedOf( colony, id ) * h;
 			stock[ res ] = UNCAPPED.has( res ) ? more : Math.min( store, more );
 			if ( log ) {
 
@@ -790,6 +857,8 @@ export function buildBlock( colony, id, x, y ) {
 	if ( ! Number.isInteger( x ) || ! Number.isInteger( y ) || x < lo || y < lo || x > hi || y > hi ) return 'grid';
 	if ( onHQ( x, y ) ) return 'hq';
 	if ( colony.places.some( place => place.x === x && place.y === y ) ) return 'taken';
+	const zone = zoneAt( colony, x, y );
+	if ( zone && ! kind.ice && ! matches( id, zone ) ) return 'zone';
 	const incompatible = id === 'reactor' ? 'habitat' : id === 'habitat' ? 'reactor' : null;
 	if ( incompatible && colony.places.some( one => one.k === incompatible && adjacent( one, { x, y } ) ) ) return 'radiation';
 	if ( kind.ice && ! isIce( x, y ) ) return 'ice';
@@ -1098,6 +1167,13 @@ export function sendCargo( colony, id, now ) {
 
 }
 
+export function launchFuel( colony ) {
+
+	const port = colony.places.find( place => place.k === 'spaceport' );
+	return port && zoneAt( colony, port.x, port.y ) === 'i' ? EXPORT_FUEL * 0.9 : EXPORT_FUEL;
+
+}
+
 // Launches `n` rare metals to Earth from the spaceport at `now`, paying at most `most` coins (what's
 // left of today's EXPORT_DAY): { ok, colony, coins, sent, reason ('port', 'kind', 'short', 'fuel',
 // 'cap') }. (The Worker records the coins.)
@@ -1109,10 +1185,10 @@ export function exportMetals( colony, n, now, most = EXPORT_DAY ) {
 	const sent = Math.min( n, Math.floor( most / EXPORT_COINS ) );
 	if ( sent < EXPORT_LEAST ) return { ok: false, reason: 'cap', colony: run };
 	if ( Math.floor( run.stock.metals + 1e-6 ) < sent ) return { ok: false, reason: 'short', colony: run };
-	if ( run.stock.fuel < EXPORT_FUEL ) return { ok: false, reason: 'fuel', colony: run };
+	if ( run.stock.fuel < launchFuel( run ) ) return { ok: false, reason: 'fuel', colony: run };
 	const coins = Math.floor( sent * EXPORT_COINS );
 	run.stock.metals -= sent;
-	run.stock.fuel -= EXPORT_FUEL;
+	run.stock.fuel -= launchFuel( run );
 	run.exported = ( run.exported ?? 0 ) + coins;
 	return { ok: true, colony: run, coins, sent };
 
@@ -1140,7 +1216,7 @@ export function tidy( colony, now ) {
 	const stock = Object.fromEntries( [ 'cash', ...RESOURCES.map( res => res.id ), ...POINTS.map( res => res.id ) ].map( id => [ id, round( colony.stock[ id ] ?? 0 ) ] ) );
 	const outposts = Object.fromEntries( Object.entries( colony.outposts ?? {} ).map( ( [ id, post ] ) => [ id, { mk: post.mk, stock: Object.fromEntries( Object.entries( post.stock ?? {} ).map( ( [ res, n ] ) => [ res, round( n ) ] ) ) } ] ) );
 	return {
-		found: colony.found ?? [], at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
+		zones: { ...colony.zones }, found: colony.found ?? [], at: colony.at, stock, places: colony.places.map( ( { k, x, y, mk } ) => mk > 1 ? { k, x, y, mk } : { k, x, y } ), spent: round( colony.spent ), trip: colony.trip, rocks, people: round( colony.people ?? 0 ),
 		filled: [ ...colony.filled ?? [] ], orders: colony.orders ?? 0, techs: [ ...colony.techs ?? [] ], land: colony.land ?? 0, outposts,
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
 		...colony.onBoard?.length ? { onBoard: [ ...colony.onBoard ] } : {},
@@ -1154,7 +1230,7 @@ export function readColony( data ) {
 
 	if ( ! data || typeof data !== 'object' || ! data.stock || ! Array.isArray( data.places ) ) return null;
 	const n = v => Number.isFinite( Number( v ) ) ? Number( v ) : 0;
-	return {
+	const colony = {
 		found: BIOMES.filter( site => Array.isArray( data.found ) && data.found.includes( site.id ) ).map( site => site.id ),
 		at: n( data.at ), trip: n( data.trip ?? data.at ), spent: n( data.spent ),
 		// (A colony from before Mars dollars starts with START's.)
@@ -1171,6 +1247,14 @@ export function readColony( data ) {
 		places: data.places.filter( place => kindOf( place?.k ) && Number.isInteger( place.x ) && Number.isInteger( place.y ) ).map( ( { k, x, y, mk } ) => Number.isInteger( mk ) && mk > 1 && mk <= MKS.length ? { k, x, y, mk } : { k, x, y } ),
 		rocks: Object.fromEntries( Object.entries( data.rocks ?? {} ).filter( ( [ id, at ] ) => rockOf( id ) && Number.isFinite( at ) ) ),
 	};
+	colony.zones = {};
+	for ( const [ key, zone ] of Object.entries( data.zones ?? {} ) ) {
+
+		const [ x, y ] = key.split( ',' ).map( Number );
+		if ( zone && key === `${ x },${ y }` && canPaint( colony, x, y, zone ) ) colony.zones[ key ] = zone;
+
+	}
+	return colony;
 
 }
 

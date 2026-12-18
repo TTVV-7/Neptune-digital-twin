@@ -1,4 +1,4 @@
-import { BIOMES, CARGO, EXPORT_COINS, EXPORT_DAY, EXPORT_FUEL, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
+import { BIOMES, CARGO, EXPORT_COINS, EXPORT_DAY, launchFuel, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
 import { nowMs, terraNow } from './colony.js';
 
 // Your Mars colony's later chapters (docs/world-drive.md, "Your Mars colony"), one board for the
@@ -137,9 +137,9 @@ export function growBoard( { run } ) {
 			const row = element( 'div', 'market-row' );
 			const have = Math.floor( colony.stock.metals );
 			const most = Math.min( have, Math.floor( EXPORT_DAY / EXPORT_COINS ) );
-			row.append( element( 'span', 'what', `💎 ${ have } rare metals` ), button( `Launch ${ EXPORT_LEAST } · ${ Math.floor( EXPORT_LEAST * EXPORT_COINS ) } coins`, 'export', EXPORT_LEAST, have >= EXPORT_LEAST && colony.stock.fuel >= EXPORT_FUEL ),
-				button( `Launch ${ most } · ${ Math.floor( most * EXPORT_COINS ) } coins`, 'export', most, most >= EXPORT_LEAST && colony.stock.fuel >= EXPORT_FUEL ) );
-			parts.push( ...head( '🚀 Launch to Earth', `${ EXPORT_COINS * 2 } coin for 2 metals, ⛽${ EXPORT_FUEL } fuel a launch, up to ${ EXPORT_DAY } coins a day. Coins go to your account, for the garage.` ), row );
+			row.append( element( 'span', 'what', `💎 ${ have } rare metals` ), button( `Launch ${ EXPORT_LEAST } · ${ Math.floor( EXPORT_LEAST * EXPORT_COINS ) } coins`, 'export', EXPORT_LEAST, have >= EXPORT_LEAST && colony.stock.fuel >= launchFuel( colony ) ),
+				button( `Launch ${ most } · ${ Math.floor( most * EXPORT_COINS ) } coins`, 'export', most, most >= EXPORT_LEAST && colony.stock.fuel >= launchFuel( colony ) ) );
+			parts.push( ...head( '🚀 Launch to Earth', `${ EXPORT_COINS * 2 } coin for 2 metals, ⛽${ launchFuel( colony ) } fuel a launch, up to ${ EXPORT_DAY } coins a day. Coins go to your account, for the garage.` ), row );
 
 		}
 
@@ -179,7 +179,7 @@ export function growBoard( { run } ) {
 			const level = levelOf( colony ).n;
 			const key = JSON.stringify( [ level, colony.found, colony.techs, colony.land, Object.entries( colony.outposts ?? {} ).map( ( [ id, p ] ) => [ id, p.mk, Object.values( p.stock ).some( n => n >= 1 ) ] ), colony.cargo?.map( one => one.from ), colony.places.some( place => place.k === 'spaceport' ),
 				TECHS.map( tech => affords( colony, tech.cost ) ), nextLand( colony ) && affords( colony, nextLand( colony ).cost ), OUTPOSTS.map( site => outpostCost( colony, site.id ) && affords( colony, outpostCost( colony, site.id ) ) ),
-				Math.floor( colony.stock.metals / EXPORT_LEAST ), colony.stock.fuel >= EXPORT_FUEL, colony.stock.fuel >= 20 ? Math.floor( colony.stock.fuel / 20 ) : 0, colony.stock.terra >= 1 ] );
+				launchFuel( colony ), Math.floor( colony.stock.metals / EXPORT_LEAST ), colony.stock.fuel >= launchFuel( colony ), colony.stock.fuel >= 20 ? Math.floor( colony.stock.fuel / 20 ) : 0, colony.stock.terra >= 1 ] );
 			if ( key !== drawn ) {
 
 				drawn = key;

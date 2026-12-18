@@ -1052,3 +1052,21 @@ body.colony-viewing .lens {
 		top: calc( max( 10px, env( safe-area-inset-top ) ) + 68px );
 	}
 }
+
+#colony-view .cv-kinds.zoning {
+	display: grid;
+	grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
+	mask-image: none;
+}
+
+#colony-view .zoning .cv-kind {
+	width: auto;
+	min-width: 0;
+	padding-inline: 0;
+}
+
+@media ( max-width: 520px ) {
+	#colony-view .cv-kinds.zoning {
+		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	}
+}

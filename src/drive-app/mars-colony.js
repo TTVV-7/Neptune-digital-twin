@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -72,6 +72,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	colliders.name = 'mars-colony-colliders';
 	const chunks = [];
 	let grid = null, traffic = null;
+	let gridZones, zoneLayer;
 	let gridLand = 0;
 	let gridStage = 0;
 	let skyK = 0;
@@ -117,7 +118,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		if ( mark ) dispose( mark );
 		mark = null;
 		if ( ! cell || ! anchor ) return;
-		const colour = { ok: GREEN, warn: 0xffb740, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
+		const colour = ZONES[ look ]?.color ?? { ok: GREEN, warn: 0xffb740, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
 		const { east, north } = cellMiddle( cell.x, cell.y );
 		const model = new Group();
 		model.userData.key = key;
@@ -225,6 +226,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			if ( grid && ( ( now && ( now.land ?? 0 ) !== gridLand ) || stage.n !== gridStage ) ) dropGrid();
 			if ( ! grid ) makeGrid( body, now?.land ?? 0, stage.n );
+			if ( gridZones !== now?.zones ) drawZones( now?.zones );
 			if ( look && now ) {
 
 				const parts = partsOf( now );
@@ -369,7 +371,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	// The grid: faint lines over the plain (the land bought and all), the ice cells pale, each draped
 	// on the ground.
-	function makeGrid( body, land = 0, stage = 0 ) {
+	function makeGrid( body, land, stage ) {
 
 		const model = new Group();
 		model.name = 'mars-colony-grid';
@@ -444,11 +446,39 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
+	// Batch the terrain patches by colour. Repainting leaves the roads and walkers intact.
+	function drawZones( zones ) {
+
+		if ( zoneLayer ) dispose( zoneLayer );
+		gridZones = zones;
+		zoneLayer = new Group();
+		grid.add( zoneLayer );
+		const patches = {};
+		for ( const [ key, zone ] of Object.entries( zones ?? {} ) ) {
+
+			const [ x, y ] = key.split( ',' ).map( Number );
+			const { east, north } = cellMiddle( x, y );
+			const patch = drape( ( de, dn ) => groundAt( east + de, north + dn ) + 0.19, GRID.cell - 0.8, 4 );
+			( patches[ zone ] ??= [] ).push( patch.geometry.translate( east, 0, - north ) );
+
+		}
+		for ( const [ zone, parts ] of Object.entries( patches ) ) {
+
+			const material = new MeshBasicMaterial( { color: ZONES[ zone ].color, transparent: true, opacity: 0.29, depthWrite: false } );
+			const mesh = new Mesh( mergeGeometries( parts ), material );
+			mesh.renderOrder = 1;
+			zoneLayer.add( mesh );
+
+		}
+
+	}
+
 	function dropGrid() {
 
 		if ( ! grid ) return;
 		traffic = null;
 		dispose( grid );
+		gridZones = zoneLayer = null;
 		grid = null;
 
 	}
