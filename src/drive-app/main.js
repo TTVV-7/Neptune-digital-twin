@@ -2235,9 +2235,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		toggle: $( 'pause' ).querySelector( '.traffic-toggle' ),
 		detail: () => driver.effects?.detail ?? 1,
 		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
-		onSmash: kind => {
+		onSmash: ( kind, hard ) => {
 
 			driver.speed *= kind === 'bus' ? 0.5 : 0.85;
+			// A jolt through the camera (not with reduced motion).
+			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
 			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
 
 		},

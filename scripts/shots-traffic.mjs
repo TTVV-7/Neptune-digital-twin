@@ -21,15 +21,15 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 try {
 
 	const page = await browser.newPage( { viewport: { width: 1280, height: 720 } } );
-	await page.addInitScript( ( { tiles } ) => {
+	await page.addInitScript( ( { tiles, ahead } ) => {
 
 		localStorage.setItem( 'world-drive.vehicle', 'pickup' );
 		localStorage.setItem( 'world-drive.pads', 'off' );
 		window.worldDriveDaylightTest = { at: Date.UTC( 2026, 11, 18, 20, 0 ) };
 		window.worldDriveSkyTest = { satellites: [], aurora: null };
-		window.worldDriveTrafficTest = { first: [ 15, 90 ], tile: ( { x, y, z } ) => tiles[ `${ z }-${ x }-${ y }` ] ? new Uint8Array( tiles[ `${ z }-${ x }-${ y }` ] ) : null };
+		window.worldDriveTrafficTest = { first: [ 15, 90 ], ahead: ahead.length ? ahead : null, tile: ( { x, y, z } ) => tiles[ `${ z }-${ x }-${ y }` ] ? new Uint8Array( tiles[ `${ z }-${ x }-${ y }` ] ) : null };
 
-	}, { tiles: TILES } );
+	}, { tiles: TILES, ahead: ( process.env.AHEAD ?? '' ).split( ',' ).filter( Boolean ) } );
 	// (Its clock faked from the start, running on as usual till the clip stops it.)
 	await page.clock.install();
 	page.on( 'pageerror', err => console.error( 'page error:', err.message ) );

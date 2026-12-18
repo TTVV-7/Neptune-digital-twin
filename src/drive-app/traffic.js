@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { createCrashFx } from './crash-fx.js';
 import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, roadsOf, startEdge, tilesNear } from './traffic-rules.js';
 
 // Made-up traffic on the Earth (docs/world-drive.md, "Made-up traffic"), for everyone: a few simple
@@ -32,6 +33,8 @@ const RAYS = 8;
 const KNOCK_SPEED = 4;
 const KNOCK = 2.8;
 const LIE = 6;
+// Hit at this speed or more (m/s, about 50 km/h), a car bursts into a fireball and burns.
+const HARD = 14;
 const GRAVITY = 9.8;
 const PAINTS = [ 0xf2f2ee, 0x1d1f24, 0x8a9099, 0xb8bcc2, 0xa51e22, 0x1f3f7a, 0x2c5e3f, 0xd9c7a0, 0x5a3b2a, 0x3b7dd8, 0xe3a21a ];
 const BUS_PAINTS = [ 0xf1c40f, 0xe6e6e2, 0x1f5fa8, 0xc0392b ];
@@ -158,6 +161,9 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 	}
 
 	const group = new Object3D();
+	const fx = createCrashFx( { parent: group, detail } );
+	const _paint = new Color();
+	const _burnt = new Color( 0x1d1a18 );
 	group.name = 'traffic';
 	group.add( meshes.car, meshes.bus );
 
@@ -168,6 +174,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 	let network = null;
 	let networkKey = '';
 	let origin = null;
+	let parkedYet = false;
 	let left = false;
 	// The cars: { kind, edge, s, speed, length, pace, slot, y (its ground, scene), yAt (when looked
 	// for), knocked: { position, velocity, spin, quaternion, lying } | null }.
@@ -204,9 +211,17 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 	function clear() {
 
 		cars.length = 0;
+		fx.clear();
 		for ( const [ kind, mesh ] of Object.entries( meshes ) ) {
 
-			for ( let i = 0; i < KINDS[ kind ].count; i ++ ) mesh.setMatrixAt( i, HIDDEN );
+			for ( let i = 0; i < KINDS[ kind ].count; i ++ ) {
+
+				mesh.setMatrixAt( i, HIDDEN );
+				mesh.setColorAt( i, _paint.set( KINDS[ kind ].paints[ i % KINDS[ kind ].paints.length ] ) );
+
+			}
+
+			mesh.instanceColor.needsUpdate = true;
 			mesh.instanceMatrix.needsUpdate = true;
 
 		}
@@ -268,6 +283,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 			}
 
 			if ( ! group.parent ) scene.add( group );
+			fx.update( dt );
 			earth.updateMatrixWorld();
 			_inverse.copy( earth.matrixWorld ).invert();
 			_world.copy( player.position ).applyMatrix4( _inverse );
@@ -318,6 +334,30 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 			}
 
+			// (Tests and clips: cars stopped dead in the player's way, `TEST.ahead` m on.)
+			if ( TEST?.ahead && ! parkedYet ) {
+
+				parkedYet = true;
+				const fwd = [ Math.sin( player.heading * RAD ), Math.cos( player.heading * RAD ) ];
+				const used = new Set();
+				TEST.ahead.forEach( spec => {
+
+					// ( "b40": a bus 40 m on.)
+					const bus = String( spec ).startsWith( 'b' ), d = Number( String( spec ).replace( 'b', '' ) );
+					const car = cars.find( c => ! used.has( c ) && c.kind === ( bus ? 'bus' : 'car' ) );
+					if ( ! car ) return;
+					used.add( car );
+					car.edge = network.edges[ 0 ];
+					car.speed = 0;
+					car.y = null;
+					car.parked = { e: me.e + fwd[ 0 ] * d, n: me.n + fwd[ 1 ] * d, heading: player.heading };
+					car.parked.lat = origin.lat + car.parked.n / 111320;
+					car.parked.lon = origin.lon + car.parked.e / ( 111320 * cos );
+
+				} );
+
+			}
+
 			while ( cars.length > most ) meshes[ cars[ cars.length - 1 ].kind ].setMatrixAt( cars.pop().slot, HIDDEN );
 			for ( const car of cars ) {
 
@@ -326,7 +366,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 				let gone = ! car.edge;
 				if ( ! gone ) {
 
-					const at = placeOn( network, car.edge, car.s, left );
+					const at = car.parked ?? placeOn( network, car.edge, car.s, left );
 					gone = Math.hypot( at.e - me.e, at.n - me.n ) > REACH + 40;
 
 				}
@@ -336,7 +376,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 			}
 
-			driveOn( network, cars.filter( c => ! c.knocked ), dt, me );
+			driveOn( network, cars.filter( c => ! c.knocked && ! c.parked ), dt, me );
 
 			// Each one where it is: on its road (its ground looked for, a few a frame), or knocked.
 			const forward = new Vector3( - Math.sin( player.heading * RAD ), 0, Math.cos( player.heading * RAD ) );
@@ -361,6 +401,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 							k.position.y = k.floor;
 							if ( k.velocity.y < - 3 ) {
 
+								fx.scrape( k.position, k.floor );
 								k.velocity.y *= - 0.3;
 								k.velocity.x *= 0.5;
 								k.velocity.z *= 0.5;
@@ -378,20 +419,24 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 					if ( k.lying && clock - k.lying > LIE ) {
 
+						// (Its own paint again, for the next time it's about.)
+						mesh.setColorAt( car.slot, _paint.set( KINDS[ car.kind ].paints[ car.slot % KINDS[ car.kind ].paints.length ] ) );
+						mesh.instanceColor.needsUpdate = true;
 						car.knocked = null;
+						car.parked = null;
 						car.edge = null;
 						continue;
 
 					}
 
-					_matrix.compose( k.position, k.quaternion, _scale );
+					_matrix.compose( k.position, k.quaternion, k.crumple );
 					mesh.setMatrixAt( car.slot, _matrix );
 					continue;
 
 				}
 
 				if ( ! car.edge ) continue;
-				const at = placeOn( network, car.edge, car.s, left );
+				const at = car.parked ?? placeOn( network, car.edge, car.s, left );
 				sceneAt( at.lat, at.lon, height, _local );
 				if ( car.y === null || turn && clock - car.yAt > 0.2 ) {
 
@@ -417,6 +462,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 				const dx = _local.x - player.position.x, dz = _local.z - player.position.z;
 				if ( player.speed >= KNOCK_SPEED && Math.hypot( dx, dz ) < KNOCK + ( car.kind === 'bus' ? 3 : 0 ) && Math.abs( car.y - player.position.y ) < 3 ) {
 
+					const hard = player.speed >= HARD;
 					const push = player.speed * ( car.kind === 'bus' ? 0.35 : 0.85 ) + 3;
 					const away = new Vector3( dx, 0, dz ).normalize();
 					car.knocked = {
@@ -426,8 +472,21 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 						quaternion: new Quaternion().setFromAxisAngle( _up, - at.heading * RAD ),
 						floor: car.y,
 						lying: 0,
+						// Crumpled: shorter (its front stoved in) and a little squashed.
+						crumple: new Vector3( 1.04, hard ? 0.82 : 0.92, hard ? 0.74 : 0.88 ),
 					};
-					onSmash( car.kind );
+					mesh.getColorAt( car.slot, _paint );
+					fx.burst( { at: _local.clone().setY( car.y + 0.8 ), push: car.knocked.velocity.clone().setY( 0 ), paint: _paint.clone(), floor: car.y, hard, bus: car.kind === 'bus' } );
+					if ( hard ) {
+
+						// Burnt black, burning till it's gone.
+						mesh.setColorAt( car.slot, _paint.lerp( _burnt, 0.8 ) );
+						mesh.instanceColor.needsUpdate = true;
+						fx.ignite( car.knocked.position, LIE + 2 );
+
+					}
+
+					onSmash( car.kind, hard );
 
 				}
 
