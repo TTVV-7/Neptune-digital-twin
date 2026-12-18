@@ -1,4 +1,4 @@
-import { Box3, CapsuleGeometry, DoubleSide, Group, Line3, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Raycaster, Sphere, Vector3 } from 'three';
+import { Box3, DataTexture, LinearFilter, MeshBasicMaterial, PlaneGeometry, RGBAFormat, CapsuleGeometry, DoubleSide, Group, Line3, Matrix4, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Raycaster, Sphere, Vector3 } from 'three';
 import { computeBoundsTree } from 'three-mesh-bvh';
 import { blocks, isTyping } from '../walk.js';
 import { headingToYaw } from '../geo.js';
@@ -98,6 +98,31 @@ const _tri = new Vector3();
 const _cap = new Vector3();
 const _push = new Vector3();
 
+// Ambient contact remains in shade. Keep it separate from the sun's casters.
+function footContact() {
+
+	const size = 48;
+	const pixels = new Uint8Array( size * size * 4 );
+	for ( let i = 0; i < size * size; i ++ ) {
+
+		const x = ( ( i % size ) + 0.5 ) / size * 2 - 1;
+		const y = ( Math.floor( i / size ) + 0.5 ) / size * 2 - 1;
+		const radius = x * x + y * y;
+		pixels[ 4 * i + 3 ] = Math.round( 255 * Math.max( 0, 1 - radius ) ** 3 );
+
+	}
+
+	const map = new DataTexture( pixels, size, size, RGBAFormat );
+	map.minFilter = map.magFilter = LinearFilter;
+	map.needsUpdate = true;
+	const material = new MeshBasicMaterial( { map, transparent: true, depthWrite: false, opacity: 0.32 } );
+	const mesh = new Mesh( new PlaneGeometry( 1.24, 1.24 ).rotateX( - Math.PI / 2 ), material );
+	mesh.visible = false;
+	mesh.raycast = () => {};
+	return mesh;
+
+}
+
 // scene: what the figure goes in; camera; canvas (dragged to look); root: where its buttons go
 // (#drive-ui); getColliders(): what's walked on and into (main.js's grounds); gravity(): the world's,
 // as a share of the Earth's; fuel(): the jetpack's seconds (JET.free or JET.pass); onGetIn(): G by
@@ -149,6 +174,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	const holder = new Group();
 	holder.visible = false;
 	scene.add( holder );
+	const contact = footContact();
+	const surface = new Vector3();
+	const sampledAt = new Vector3( Infinity, Infinity, Infinity );
+	scene.add( contact );
 	const tilt = new Group();
 	tilt.position.y = PIVOT;
 	tilt.rotation.order = 'YXZ';
@@ -410,6 +439,13 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		const hit = cast( _a.set( x, from, z ), DOWN, far );
 		if ( ! hit ) return null;
 		normalOf( hit, _normal );
+		// Reuse only the floor under the feet, never a vault target ahead.
+		if ( x === pos.x && z === pos.z ) {
+
+			sampledAt.copy( hit.point );
+			surface.copy( _normal );
+
+		}
 		return { y: hit.point.y, flat: _normal.y >= FLOOR };
 
 	}
@@ -982,6 +1018,13 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		holder.position.copy( pos );
 		holder.rotation.set( 0, headingToYaw( heading ), 0 );
 		holder.visible = cameraMode === 'chase';
+		contact.visible = holder.visible && grounded && surface.y >= FLOOR && sampledAt.distanceToSquared( pos ) < 0.01;
+		if ( contact.visible ) {
+
+			contact.position.copy( sampledAt ).addScaledVector( surface, 0.025 );
+			contact.quaternion.setFromUnitVectors( UP, surface );
+
+		}
 		// Tipped forward flying (banked into a turn), and over in a flip or a roll.
 		const turning = MathUtils.clamp( ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ) + stick.x, - 1, 1 );
 		const k = spin ? spin.t * spin.t * ( 3 - 2 * spin.t ) : 0;
@@ -1032,14 +1075,19 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		_c.set( - _dir.z, 0, _dir.x ).multiplyScalar( - CAM.right );
 		_a.copy( head ).add( _c ).addScaledVector( _dir, - back * Math.cos( swing ) ).addScaledVector( UP, CAM.up + back * Math.sin( swing ) );
 		_a.y = Math.max( _a.y, pos.y + 0.3 );
-		// In front of anything between it and the head.
-		_b.subVectors( _a, head );
-		const d = _b.length();
-		_b.divideScalar( d );
-		const hit = cast( head, _b, d + CAM.clear );
-		if ( hit ) _a.copy( head ).addScaledVector( _b, Math.max( 0.3, hit.distance - CAM.clear ) );
+		// Smooth first, then test the actual sightline. Pull in immediately at a wall
+		// and ease back out when clear, using the same single ray per frame.
 		if ( ! haveCam ) camAt.copy( _a );
 		else camAt.lerp( _a, 1 - Math.exp( - dt * 10 ) );
+		_b.subVectors( camAt, head );
+		const d = _b.length();
+		if ( d > 1e-6 ) {
+
+			_b.divideScalar( d );
+			const hit = cast( head, _b, d + CAM.clear );
+			if ( hit ) camAt.copy( head ).addScaledVector( _b, Math.max( 0, hit.distance - CAM.clear ) );
+
+		}
 		haveCam = true;
 		camera.position.copy( camAt );
 		_look.copy( head ).add( _c ).addScaledVector( _dir, 3 ).addScaledVector( UP, 0.1 + ( look.pitch > 0 ? 3 * Math.tan( look.pitch * MathUtils.DEG2RAD ) : 0 ) );
@@ -1194,6 +1242,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			paused = false;
 			hideDriver( false );
 			holder.visible = false;
+			contact.visible = false;
+			surface.set( 0, 0, 0 );
 			ui.hidden = true;
 			keys.clear();
 			touchKeys.clear();
@@ -1223,6 +1273,14 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			pos.applyMatrix4( matrix );
 			vel.applyQuaternion( _q );
 			camAt.applyMatrix4( matrix );
+			if ( surface.lengthSq() > 0 ) {
+
+				sampledAt.applyMatrix4( matrix );
+				surface.applyQuaternion( _q );
+				contact.position.applyMatrix4( matrix );
+				contact.quaternion.premultiply( _q );
+
+			}
 			forwardOf( heading, _a ).applyQuaternion( _q );
 			heading = MathUtils.euclideanModulo( Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG, 360 );
 			if ( move?.normal ) move.normal.applyQuaternion( _q );

@@ -820,10 +820,20 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		usualParseJobs = tiles.parseQueue.maxJobs;
 		// Each tile's material takes the live weather's shading (weather.js): a no-op with no weather.
 		// And the day and night (daylight.js).
+		// Keep roads sharp at shallow viewing angles without requesting finer tiles.
+		// Leave coarse-pointer devices on their existing sampling budget.
+		const roadSamples = phoneScreen ? 1 : Math.min( 4, renderer.capabilities.getMaxAnisotropy() );
 		tiles.addEventListener( 'load-model', ( { scene: model } ) => {
 
 			model.traverse( part => [ part.material ].flat().forEach( material => {
 
+				const map = material?.map;
+				if ( roadSamples > 1 && map && map.anisotropy < roadSamples ) {
+
+					map.anisotropy = roadSamples;
+					map.needsUpdate = true;
+
+				}
 				patchGround( material );
 				patchNight( material );
 				patchTileShadow( material );
