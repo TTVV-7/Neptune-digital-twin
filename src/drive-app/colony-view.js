@@ -128,7 +128,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			bubble.hidden = true;
 			if ( ! v || view.dist > 210 || brush || picked ) return;
 			const point = _at.copy( v.position );
-			point.y += 1.2;
+			point.y += 3.4;
 			anchor.localToWorld( point ).project( camera );
 			if ( Math.abs( point.x ) > 0.9 || Math.abs( point.y ) > 0.65 || Math.abs( point.z ) > 1 ) return;
 			welcome();

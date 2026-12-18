@@ -953,6 +953,7 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 	let time = 0, seen = true;
 	roads.onBeforeRender = () => seen = true;
 	const visitors = [], batches = [];
+	const SILTBELL_SIZE = new Vector3( 2.2, 2.2, 2.2 );
 	let loading = false, count = 0, lastCheck = - 1;
 
 	function loadVisitors() {
@@ -1029,6 +1030,7 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 			const a = v.route[ step ], b = v.route[ step + 1 ];
 			v.position.lerpVectors( a, b, v.distance - step );
 			pose.makeRotationY( Math.atan2( b.x - a.x, b.z - a.z ) + ( v.direction < 0 ? Math.PI : 0 ) ).setPosition( v.position );
+			pose.scale( SILTBELL_SIZE ); // Big enough to see from the overhead view next to buildings.
 			pose.multiply( swing.makeTranslation( - 0.55, 0, 0 ) );
 			v.position.setFromMatrixPosition( pose );
 			for ( const { mesh, part, local } of batches ) {
