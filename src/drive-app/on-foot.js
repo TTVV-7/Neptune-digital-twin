@@ -210,7 +210,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	ui.innerHTML = `
 		<div class="walk-fuel" aria-label="Jetpack fuel"><i></i><span>Jetpack</span></div>
 		<p class="walk-trick" aria-live="polite"></p>
-		<button type="button" class="walk-get-in" hidden>🚗 <span>Get in</span> <kbd>G</kbd></button>
+		<button type="button" class="walk-get-in" hidden><span class="hud-icon" data-hud-icon="car">🚗</span> <span>Get in</span> <kbd>G</kbd></button>
 		<p class="walk-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, hold in the air for the jetpack · <kbd>W</kbd> with it flies forward · <kbd>F</kbd> flip (<kbd>S</kbd>+<kbd>F</kbd> backflip), <kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>Ctrl</kbd> slide · <kbd>R</kbd> back to your ride · <kbd>C</kbd> camera</p>
 		<div class="walk-stick"><div class="walk-stick-knob"></div></div>
 		<div class="walk-buttons">

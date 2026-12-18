@@ -20,7 +20,7 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 	const build = document.createElement( 'button' );
 	build.type = 'button';
 	build.className = 'plan';
-	build.innerHTML = '🏗️ Build<kbd>P</kbd>';
+	build.innerHTML = '<span class="hud-icon" data-hud-icon="build">🏗️</span> Build<kbd>P</kbd>';
 	build.addEventListener( 'click', () => {
 
 		plan();
@@ -57,7 +57,7 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 			build.hidden = ! by;
 			bar.hidden = ! ore && ! by;
 			button.hidden = ! one?.near;
-			if ( one?.near ) button.innerHTML = `<span>🪨 Unload ${ one.ore } ore</span><kbd>Enter</kbd>`;
+			if ( one?.near ) button.innerHTML = `<span><span class="hud-icon" data-hud-icon="ore">🪨</span> Unload ${ one.ore } ore</span><kbd>Enter</kbd>`;
 
 		},
 		// Keys while driving: Enter unloads, P opens the planner near the colony. True when taken.
