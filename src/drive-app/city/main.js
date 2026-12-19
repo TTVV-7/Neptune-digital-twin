@@ -189,6 +189,14 @@ async function openCity( id ) {
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		const extras = await loadExtras( spec.file );
+		// The houses made up along residential streets that OpenStreetMap has no buildings on
+		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.infill.json' ) );
+			if ( res.ok ) data.buildings.push( ...await res.json() );
+
+		} catch { /* a city without them */ }
 		const built = buildCity( data, { exclude: hero?.exclude, extras } );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
