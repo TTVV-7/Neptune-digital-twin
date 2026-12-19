@@ -16,6 +16,7 @@ import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
 import { buildParking } from './parking.js';
+import { buildBridges } from './bridges.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -314,6 +315,9 @@ async function openCity( id ) {
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
 				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), skip } );
 				built.group.add( built.parking.group );
+				// What holds the bridges up: piers, arches, trusses, abutments.
+				built.bridges = buildBridges( data, built.heightAt, { under: roadGrid( { ...data, roads: data.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: buildingTest( built.footprints ) } );
+				built.group.add( built.bridges.group );
 
 			}
 			built.group.add( built.traffic.group );
