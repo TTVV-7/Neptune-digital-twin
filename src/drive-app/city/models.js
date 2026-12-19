@@ -1,21 +1,25 @@
-import { Box3, BufferAttribute, BufferGeometry, Group, Matrix4, MeshLambertMaterial, Vector2, Vector3 } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { Copies, buildingTest } from './district.js';
+import { Copies, Solid, buildingTest } from './district.js';
 import { PAINTS, carGeometry } from './extras.js';
 
-// The construction library's models about the city (scripts/make-city-models.mjs thins three dozen
-// of World Drive Build's into kit/street.glb, each one mesh with its colours on its points):
+// The construction library's models about the city (scripts/make-city-models.mjs packs seventy of
+// World Drive Build's into kit/street.glb, each thinned to one mesh with its colours on its points,
+// and again into kit/street-near.glb, far less thinned and in their own materials and pictures):
 // - parked cars: along the kerbs of the residential streets, and near the camera each plain box of
 //   a car (these, extras.js's car parks, district.js's driveways) is swapped for a sedan, a
-//   crossover or a pickup in the same paint, with a truck, a tow truck or a school bus now and then;
-// - main streets: people on the sidewalks, parking meters, bike racks and a bike-share dock,
+//   crossover or a pickup in the same paint, with a truck, a van or a motorcycle now and then;
+// - main streets: people on the sidewalks, parking meters, bike racks, a bike-share dock, scooters,
 //   planters, a food cart; shelters at the bus stops and a bus standing at a few;
+// - road works on a few streets: a coned-off stretch of kerb with a machine, a truck and a crew;
+// - building sites, where OpenStreetMap has them: a hoarding, a tower crane, cabins, machines,
+//   trucks, heaps and stacks, a crew, and a concrete frame going up;
 // - back lanes: bins;
 // - the port: trucks with trailers, container handlers and forklifts in the terminals' lanes;
 // - the railway: a locomotive and its cars standing on some of the tracks.
-// All instanced, a mesh per square, shown only near (buses and trains from further off). None of it
-// is solid.
+// All instanced, a mesh per square, shown only near (buses and trains from further off), and the
+// ones right by the camera as their close-up models. None of it is solid.
 
 const URL = 'cities/kit/street.glb';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
@@ -23,7 +27,11 @@ const CARS_TO = TOUCH ? 60 : 95;
 const NEAR = TOUCH ? 170 : 300;
 const FAR = TOUCH ? 600 : 1100;
 const CARS = [ 'sedan', 'suv', 'sedan', 'suv', 'service', 'suv', 'sedan', 'suv' ];
-const TRUCKS = [ 'boxtruck', 'flatbed', 'tow', 'boxtruck', 'ambulance' ];
+const TRUCKS = [ 'boxtruck', 'flatbed', 'tow', 'boxtruck', 'ambulance', 'stepvan', 'stepvan', 'mixer', 'grabtruck' ];
+// Within this of the camera (m) a model is its close-up one (kit/street-near.glb: far more of its
+// shape, in its own materials and pictures), on a computer; a phone keeps the plain ones.
+const CLOSE = 21;
+const HOARDING = [ 0x2f5d8a, 0x3a7a55, 0xe8e4d8, 0xc9772b, 0x8a8d90 ];
 // What's seen from far off.
 const BIG = new Set( [ 'bus' ] );
 
@@ -103,13 +111,81 @@ export function loadModels() {
 
 }
 
+let loadingNear = null;
+
+// { name: [ { geometry, material, body } ] }: each model's close-up parts, a mesh per material,
+// standing as loadModels()'s do. A car's paint is the part marked body.
+export function loadNearModels() {
+
+	loadingNear ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( URL.replace( /\.glb$/, '-near.glb' ) ).then( gltf => {
+
+		const kinds = {};
+		const v = new Vector3();
+		gltf.scene.updateMatrixWorld( true );
+		for ( const node of gltf.scene.children ) {
+
+			const parts = [], box = new Box3();
+			node.traverse( o => {
+
+				if ( ! o.isMesh ) return;
+				// (The file's points are packed as whole numbers that its nodes scale back: unpacked
+				// here, into the model's own frame.)
+				const from = o.geometry, geometry = new BufferGeometry(), count = from.attributes.position.count;
+				const position = new Float32Array( count * 3 ), normal = new Float32Array( count * 3 );
+				const turn = new Matrix4().copy( o.matrixWorld ).invert().transpose();
+				for ( let i = 0; i < count; i ++ ) {
+
+					v.fromBufferAttribute( from.attributes.position, i ).applyMatrix4( o.matrixWorld ).toArray( position, i * 3 );
+					if ( from.attributes.normal ) v.fromBufferAttribute( from.attributes.normal, i ).transformDirection( turn ).toArray( normal, i * 3 );
+					else normal[ i * 3 + 1 ] = 1;
+
+				}
+
+				geometry.setAttribute( 'position', new BufferAttribute( position, 3 ) );
+				geometry.setAttribute( 'normal', new BufferAttribute( normal, 3 ) );
+				if ( from.attributes.uv ) geometry.setAttribute( 'uv', from.attributes.uv );
+				geometry.setIndex( from.index );
+				geometry.computeBoundingBox();
+				box.union( geometry.boundingBox );
+				const material = o.material;
+				material.side = 0;
+				if ( material.map ) material.map.anisotropy = 4;
+				parts.push( { geometry, material, body: material.name === 'BODY' } );
+
+			} );
+			for ( const part of parts ) part.geometry.translate( - ( box.min.x + box.max.x ) / 2, - box.min.y, - ( box.min.z + box.max.z ) / 2 );
+			if ( parts.length ) kinds[ node.name ] = parts;
+
+		}
+
+		return kinds;
+
+	} );
+	return loadingNear;
+
+}
+
 // The models' material: their own colours, but where a model is pure white (a car's paint) the
 // copy's colour instead of white times it.
-function paint() {
+// A copy within `close.z` m of (close.x, close.y) (the scene's x and z) isn't drawn: its close-up
+// model stands there instead. (Its shadow's left out the same way, by `depth`.)
+function paint( close ) {
+
+	const hide = shader => {
+
+		shader.uniforms.closeTo = close;
+		shader.vertexShader = 'uniform vec3 closeTo;\n' + shader.vertexShader.replace( '#include <project_vertex>', /* glsl */`#include <project_vertex>
+			#ifdef USE_INSTANCING
+				vec4 standsAt = modelMatrix * instanceMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );
+				if ( distance( standsAt.xz, closeTo.xy ) < closeTo.z ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+			#endif` );
+
+	};
 
 	const material = new MeshLambertMaterial( { vertexColors: true } );
 	material.onBeforeCompile = shader => {
 
+		hide( shader );
 		shader.vertexShader = shader.vertexShader.replace( '#include <color_vertex>', /* glsl */`#include <color_vertex>
 			#if defined( USE_INSTANCING_COLOR ) && defined( USE_COLOR )
 				vColor.rgb = mix( color.rgb, instanceColor.rgb, step( 0.97, min( color.r, min( color.g, color.b ) ) ) );
@@ -118,7 +194,10 @@ function paint() {
 	};
 
 	material.customProgramCacheKey = () => 'city-models';
-	return material;
+	const depth = new MeshDepthMaterial( { depthPacking: RGBADepthPacking } );
+	depth.onBeforeCompile = hide;
+	depth.customProgramCacheKey = () => 'city-models-depth';
+	return { material, depth };
 
 }
 
@@ -135,15 +214,29 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const { kinds } = models;
 	const group = new Group();
 	group.name = 'models';
-	const material = paint();
+	const close = { value: new Vector3( 0, 0, 0 ) };
+	const { material, depth } = paint( close );
 	const built = buildingTest( footprints );
 	const copies = {};
 	const used = new Set();
+	// Every model's copies by where they stand, in 24 m squares, for the close-up ones:
+	// [ name, east, height, north, heading, pitch, size, colour ] each.
+	const standing = new Map();
+	const stand = ( name, e, y, n, heading, pitch, size, hex ) => {
+
+		const key = `${ Math.floor( e / 24 ) },${ Math.floor( n / 24 ) }`;
+		let list = standing.get( key );
+		if ( ! list ) standing.set( key, list = [] );
+		list.push( [ name, e, y, n, heading, pitch, size, hex ] );
+
+	};
+
 	const put = ( name, e, n, heading, hex = 0xffffff, size = 1, lift = 0 ) => {
 
 		if ( ! kinds[ name ] ) return;
 		copies[ name ] ??= new Copies( kinds[ name ].geometry, material );
 		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		stand( name, e, at( e, n ) + lift, n, heading, 0, size, hex );
 		used.add( name );
 
 	};
@@ -188,7 +281,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const kerbCars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ), 60 );
 	const curbCells = new Map();
 	const walkLift = ( x, y ) => ( onWalk?.( x, y ) ? 0.36 : 0 );
-	let parkedCount = 0, people = 0;
+	let parkedCount = 0, people = 0, roadworks = 0;
 	for ( const [ id, road ] of roads.entries() ) {
 
 		const [ , width, kind, decks ] = road;
@@ -220,6 +313,42 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		};
 
+		// Road works on a few streets: a stretch of one kerb's parking coned off, a machine and a crew
+		// in it.
+		let works = null;
+		if ( street && total > 90 && hash( id, 91 ) < 0.04 ) {
+
+			works = { side: hash( id, 92 ) < 0.5 ? - 1 : 1, from: 22 + hash( id, 93 ) * ( total - 74 ), length: 24 };
+			const lane = works.side * ( width / 2 - 1.3 ), line = works.side * ( width / 2 - 2.7 );
+			const ends = [ along( works.from, lane ), along( works.from + works.length, lane ) ];
+			if ( ends.some( spot => ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 9 ) ) ) works = null;
+			else {
+
+				const set = ( name, d, off, turn = 0, size = 1 ) => {
+
+					const spot = along( d, off );
+					if ( spot ) put( name, spot[ 0 ], spot[ 1 ], spot[ 2 ] + turn, 0xffffff, size, 0.05 );
+
+				};
+
+				for ( let d = 0; d <= works.length; d += 3 ) set( 'cone', works.from + d, line );
+				for ( const [ d, k ] of [ [ - 1.5, 0.5 ], [ - 3, 0 ], [ works.length + 1.5, 0.5 ], [ works.length + 3, 0 ] ] ) set( 'cone', works.from + d, works.side * ( width / 2 - 0.5 - 2.2 * k ) );
+				set( 'barricade', works.from - 0.5, lane, 0 );
+				set( 'barricade', works.from + works.length + 0.5, lane, Math.PI );
+				set( 'worksign', works.from - 9, works.side * ( width / 2 - 0.4 ), works.side > 0 ? Math.PI : 0 );
+				set( 'worksign', works.from + works.length + 9, works.side * ( width / 2 - 0.4 ), works.side > 0 ? 0 : Math.PI );
+				set( hash( id, 94 ) < 0.5 ? 'miniex' : 'roller', works.from + 6, lane, hash( id, 95 ) < 0.5 ? 0 : Math.PI );
+				if ( hash( id, 96 ) < 0.6 ) set( 'grabtruck', works.from + 17, lane, works.side > 0 ? 0 : Math.PI );
+				else set( 'gravel', works.from + 17, lane, hash( id, 97 ) * 6 );
+				set( 'drum', works.from + 11.5, line + works.side * 0.5 );
+				set( `worker${ 1 + Math.floor( hash( id, 98 ) * 4 ) }`, works.from + 10.5, lane + 0.4, hash( id, 99 ) * 6 );
+				set( `worker${ 1 + Math.floor( hash( id, 100 ) * 4 ) }`, works.from + 12.5, lane - 0.5, hash( id, 101 ) * 6 );
+				roadworks ++;
+
+			}
+
+		}
+
 		for ( const side of [ - 1, 1 ] ) {
 
 			if ( street ) {
@@ -229,6 +358,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 					const n = id * 131 + Math.round( d / 6.3 ) * 7 + side;
 					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.3 || hash( n, 1 ) > ( width > 9.5 ? 0.38 : 0.52 ) ) continue;
+					if ( works && side === works.side && d > works.from - 7 && d < works.from + works.length + 7 ) continue;
 					const spot = along( d, side * ( width / 2 - 1.15 ) );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
 					const [ x, y, heading ] = spot;
@@ -287,7 +417,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 						const kerbside = along( d, side * ( width / 2 + 0.75 ) );
 						const [ kx, ky ] = kerbside;
 						if ( built( kx, ky, null, 0.3 ) ) continue;
-						const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.493 ? 'picnic' : 'transformer';
+						const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
 						put( thing, kx, ky, heading + ( thing === 'meter' || thing === 'cart' ? ( side > 0 ? - Math.PI / 2 : Math.PI / 2 ) : 0 ), 0xffffff, 1, walkLift( kx, ky ) );
 
 					}
@@ -319,8 +449,15 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		if ( hash( i, 2 ) < 0.1 && width >= 7 ) {
 
+			// (Only on a straight stretch clear of a junction: the same street 9 m ahead and behind.)
 			const [ bx, by ] = place( width / 2 - 1.7, - 3 );
-			put( 'bus', bx, by, side > 0 ? heading : heading + Math.PI, 0xffffff, 1, 0.05 );
+			const straight = [ - 9, 9 ].every( d => {
+
+				const there = nearestRoad( bx + ux * d, by + uy * d, 25 );
+				return there && Math.abs( there[ 3 ] * ux + there[ 4 ] * uy ) > 0.96 && Math.abs( Math.hypot( bx + ux * d - there[ 0 ], by + uy * d - there[ 1 ] ) - ( width / 2 - 1.7 ) ) < 1;
+
+			} );
+			if ( straight ) put( 'bus', bx, by, side > 0 ? heading : heading + Math.PI, 0xffffff, 1, 0.05 );
 
 		}
 
@@ -385,8 +522,85 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	// --- building sites -----------------------------------------------------------------
+	// Where OpenStreetMap has a building site: a painted hoarding round it, a tower crane, cabins,
+	// machines, trucks, heaps and stacks, and a crew; a concrete frame going up where there's room.
+	const hoarding = new Solid();
+	let sites = 0;
+	const SITE = [ 'towercrane', 'cabins', 'excavator', 'potty', 'gravel', 'worker1', 'mixer', 'bricks', 'worker2', 'rolloff', 'loader', 'lumber', 'box20', 'worker3', 'telehandler', 'pipes', 'scissor', 'sand', 'plywood', 'skidsteer', 'worker4', 'lighttower', 'pump', 'grabtruck', 'boomlift', 'barrier', 'miniex', 'crawler', 'worker1', 'bricks', 'lumber', 'worker2' ];
+	for ( const [ index, ring ] of ( extras?.sites ?? [] ).entries() ) {
+
+		const p = points( ring );
+		if ( p.length < 3 ) continue;
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) {
+
+			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
+
+		}
+
+		if ( skip?.( ( x0 + x1 ) / 2, ( y0 + y1 ) / 2 ) ) continue;
+		const clear = ( e, n, by ) => [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ dx, dy ] ) => inside( p, e + dx, n + dy ) ) && ! built( e, n, null, by ) && ! roadsNear( e, n );
+		let spots = [];
+		for ( let x = x0 + 3; x < x1; x += 7 ) for ( let y = y0 + 3; y < y1; y += 7 ) {
+
+			const e = x + ( hash( x, y ) - 0.5 ) * 2.5, n = y + ( hash( y, x ) - 0.5 ) * 2.5;
+			if ( clear( e, n, 4 ) ) spots.push( [ e, n, hash( e + index, n ) ] );
+
+		}
+
+		if ( spots.length < 2 ) continue;
+		spots.sort( ( a, b ) => a[ 2 ] - b[ 2 ] );
+		// The frame, where there's a clear 10 m all round.
+		const room = spots.length > 9 && kinds.frame ? spots.find( ( [ e, n ] ) => clear( e, n, 10 ) ) : null;
+		if ( room ) {
+
+			put( 'frame', room[ 0 ], room[ 1 ], Math.round( room[ 2 ] * 4 ) * Math.PI / 2 );
+			const reach = Math.max( kinds.frame.length, kinds.frame.width ) * 0.72 + 3;
+			spots = spots.filter( ( [ e, n ] ) => Math.hypot( e - room[ 0 ], n - room[ 1 ] ) > reach );
+
+		}
+
+		spots.slice( 0, SITE.length ).forEach( ( [ e, n, r ], k ) => put( SITE[ k ], e, n, /^(cabins|box20|rolloff|barrier|lumber|plywood|bricks|pipes)$/.test( SITE[ k ] ) ? Math.round( r * 4 ) * Math.PI / 2 : r * 6.283 ) );
+		// The hoarding: plywood panels 2.4 m high along its edge (not through a building).
+		const hex = HOARDING[ Math.floor( hash( index, 1 ) * HOARDING.length ) ];
+		for ( let i = 0; i < p.length; i ++ ) {
+
+			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
+			const length = a.distanceTo( b );
+			if ( length < 0.5 ) continue;
+			const steps = Math.ceil( length / 5 ), nx = ( b.y - a.y ) / length, nz = ( b.x - a.x ) / length;
+			for ( let k = 0; k < steps; k ++ ) {
+
+				const q0 = a.clone().lerp( b, k / steps ), q1 = a.clone().lerp( b, ( k + 1 ) / steps );
+				const mx = ( q0.x + q1.x ) / 2, my = ( q0.y + q1.y ) / 2, road = nearestRoad( mx, my, 20 );
+				if ( built( mx, my, null, 0.4 ) || road && Math.hypot( mx - road[ 0 ], my - road[ 1 ] ) < road[ 2 ] / 2 + 0.4 ) continue;
+				const g0 = at( q0.x, q0.y ), g1 = at( q1.x, q1.y );
+				const corners = [ [ - q0.x, g0 - 0.2, q0.y ], [ - q1.x, g1 - 0.2, q1.y ], [ - q1.x, g1 + 2.4, q1.y ], [ - q0.x, g0 + 2.4, q0.y ] ];
+				const shade = 0.92 + 0.08 * hash( index + k, i );
+				hoarding.quad( ...corners, [ nx, 0, nz ], hex, shade );
+				hoarding.quad( ...corners, [ - nx, 0, - nz ], hex, shade * 0.9 );
+
+			}
+
+		}
+
+		sites ++;
+
+	}
+
+	if ( hoarding.size ) {
+
+		const fence = hoarding.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'hoardings' );
+		fence.castShadow = true;
+		fence.receiveShadow = true;
+		group.add( fence );
+
+	}
+
 	const cells = [];
 	for ( const [ name, list ] of Object.entries( copies ) ) list.build( group, cells, true, BIG.has( name ) ? FAR : /^walker|meter|bikerack|planter|transformer|dumpster|picnic/.test( name ) ? NEAR * 0.5 : NEAR );
+	for ( const cell of cells ) cell.mesh.customDepthMaterial = depth;
 	// The kerb's cars, with the car parks' and the driveways'.
 	const kerbCells = [];
 	kerbCars.build( group, kerbCells, false, FAR * 0.3 );
@@ -408,15 +622,16 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		for ( const [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ] of square.list ) {
 
 			// (At the kerb, a truck now and then.)
-			const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
+			const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : roll < 0.095 ? 'motorcycle' : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
 			used.add( name );
 			if ( ! kinds[ name ] ) return null;
 			lists[ name ] ??= new Copies( kinds[ name ].geometry, material );
 			// (A van's a tight fit in a stall: a little smaller.)
-			const fit = roll < 0.07 ? 1 : size * Math.min( 1, 4.9 / kinds[ name ].length );
+			const fit = roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kinds[ name ].length );
 			lists[ name ].add( 0, y, 0, heading, pitch, fit, fit, fit, hex );
 			lists[ name ].spots ??= [];
 			lists[ name ].spots.push( e, n );
+			stand( name, e, y, n, heading, pitch, fit, hex );
 
 		}
 
@@ -440,6 +655,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			}
 
 			mesh.instanceMatrix.needsUpdate = true;
+			mesh.customDepthMaterial = depth;
 			mesh.computeBoundingSphere();
 			mesh.updateMatrixWorld( true );
 			group.add( mesh );
@@ -447,13 +663,84 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		}
 
+		moved = null;
 		return meshes;
+
+	};
+
+	// --- close up ------------------------------------------------------------------------
+	// The copies within CLOSE m of the camera as their close-up models: a mesh per material per
+	// model, filled again whenever the camera's moved a metre (the plain copies there aren't drawn:
+	// see paint()).
+	let nearKinds = null, moved = null;
+	const closeUps = {};
+	const closeGroup = new Group();
+	group.add( closeGroup );
+	if ( ! TOUCH ) loadNearModels().then( loaded => {
+
+		nearKinds = loaded;
+		moved = null;
+
+	} ).catch( err => console.warn( 'City Drive: no close-up models', err ) );
+	const CAP = 96;
+	const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), scale = new Vector3(), euler = new Euler( 0, 0, 0, 'YXZ' ), colour = new Color();
+	const closeUp = ( cx, cz ) => {
+
+		close.value.set( cx, cz, CLOSE );
+		for ( const entry of Object.values( closeUps ) ) entry.count = 0;
+		const ce = Math.floor( - cx / 24 ), cn = Math.floor( cz / 24 ), reach = Math.ceil( CLOSE / 24 );
+		for ( let dx = - reach; dx <= reach; dx ++ ) for ( let dy = - reach; dy <= reach; dy ++ ) {
+
+			for ( const [ name, e, y, n, heading, pitch, size, hex ] of standing.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
+
+				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] ) continue;
+				let entry = closeUps[ name ];
+				if ( ! entry ) {
+
+					entry = closeUps[ name ] = { count: 0, meshes: nearKinds[ name ].map( part => {
+
+						const mesh = new InstancedMesh( part.geometry, part.material, CAP );
+						mesh.body = part.body;
+						mesh.castShadow = true;
+						mesh.receiveShadow = true;
+						mesh.frustumCulled = false;
+						closeGroup.add( mesh );
+						return mesh;
+
+					} ) };
+
+				}
+
+				if ( entry.count >= CAP ) continue;
+				q.setFromEuler( euler.set( - pitch, - heading, 0 ) );
+				m.compose( v.set( - e, y, n ), q, scale.setScalar( size ) );
+				for ( const mesh of entry.meshes ) {
+
+					mesh.setMatrixAt( entry.count, m );
+					if ( mesh.body ) mesh.setColorAt( entry.count, colour.setHex( hex ) );
+
+				}
+
+				entry.count ++;
+
+			}
+
+		}
+
+		for ( const entry of Object.values( closeUps ) ) for ( const mesh of entry.meshes ) {
+
+			mesh.count = entry.count;
+			mesh.visible = entry.count > 0;
+			mesh.instanceMatrix.needsUpdate = true;
+			if ( mesh.instanceColor ) mesh.instanceColor.needsUpdate = true;
+
+		}
 
 	};
 
 	return {
 		group, used,
-		count: { parked: parkedCount, people, trains, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
+		count: { parked: parkedCount, people, trains, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
 		update( camera ) {
 
 			for ( const cell of cells ) cell.mesh.visible = ! cell.swapped && Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
@@ -465,6 +752,13 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 				square.cell.swapped = near;
 				if ( near ) square.cell.mesh.visible = false;
 				for ( const mesh of square.models ) mesh.visible = near;
+
+			}
+
+			if ( nearKinds && ( ! moved || Math.hypot( camera.x - moved.x, camera.z - moved.z ) > 1 ) ) {
+
+				moved = { x: camera.x, z: camera.z };
+				closeUp( camera.x, camera.z );
 
 			}
 

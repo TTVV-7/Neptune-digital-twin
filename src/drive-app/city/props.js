@@ -84,7 +84,7 @@ export async function loadTrees( cityFile ) {
 // Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = true, streetTrees = null } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -162,9 +162,43 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
 	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
-	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, toward( e, n ) + Math.PI / 2 ) ) );
-	each( props.hydrant, kerb( ( e, n ) => put( 'hydrant', e, n, random() * 6.28 ) ) );
-	each( props.stop, kerb( ( e, n ) => put( 'stop', e, n, toward( e, n ) + Math.PI / 2 ) ) );
+	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
+	// direction to that street, and for the last two a place at its kerb, since OpenStreetMap has
+	// them anywhere from the street's own line to the far side of the sidewalk.
+	const street = ( east, north ) => nearestStreet( east, north, 14 ) ?? nearestRoad( east, north, 25 );
+	const facing = ( east, north ) => {
+
+		const road = street( east, north );
+		return road ? Math.atan2( road[ 1 ] - north, road[ 0 ] - east ) : random() * Math.PI * 2;
+
+	};
+
+	const atKerb = ( out, fn ) => ( east, north ) => {
+
+		const road = street( east, north );
+		if ( road ) {
+
+			const [ rx, ry, width, ux, uy ] = road;
+			let side = ( east - rx ) * uy - ( north - ry ) * ux;
+			side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
+			if ( Math.hypot( east - rx, north - ry ) < width / 2 + 7 ) {
+
+				east = rx + uy * side * ( width / 2 + out );
+				north = ry - ux * side * ( width / 2 + out );
+
+			}
+
+		}
+
+		if ( ! roadsNear( east, north ) ) fn( east, north );
+
+	};
+
+	// (A bench along its street, its back to the traffic; a stop's sign across it, to be read from
+	// along the street.)
+	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	each( props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
 	const impacts = streetImpacts( group, at );
@@ -211,7 +245,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 						// The scene's x is west; a heading turns the model's +x toward (east, north).
 						q.setFromAxisAngle( up, Math.PI + heading );
-						p.set( - e, at( e, n ) - 0.05, n );
+						p.set( - e, at( e, n ) - 0.05 + ( ! list[ i ][ 4 ] && onWalk?.( e, n ) ? 0.36 : 0 ), n );
 						s.setScalar( scale );
 						mesh.setMatrixAt( i, m.compose( p, q, s ) );
 

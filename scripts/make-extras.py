@@ -9,6 +9,7 @@
   container terminal, 'port' for other docks, else 'works'), so what stands there looks the part;
 - cranes: man_made=crane (lines: a gantry's track or boom), silos: silos and storage tanks as
   [ east, north, radius, height ], rails: railway tracks as lines;
+- sites: building sites (landuse=construction, buildings under construction), as rings;
 - boxes: a point in each mall, supermarket, department store and big retail building.
 
     pip install osmium shapely
@@ -40,7 +41,7 @@ def main():
 	frame = box( - half_w, - half_h, half_w, half_h )
 	project = lambda lon, lat, z = None: ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 	factory = osmium.geom.WKBFactory()
-	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [] }
+	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [] }
 	ring = lambda poly: [ round( v * 10 ) for xy in list( poly.exterior.coords )[ : -1 ] for v in xy ]
 
 	def polygons( area ):
@@ -61,6 +62,10 @@ def main():
 			works = t.get( 'landuse' ) in ( 'industrial', 'port', 'railway', 'harbour' )
 			tank = t.get( 'man_made' ) in ( 'silo', 'storage_tank' )
 			store = building and ( t.get( 'shop' ) in ( 'mall', 'supermarket', 'department_store' ) or t.get( 'building' ) in ( 'retail', 'supermarket' ) )
+			site = t.get( 'landuse' ) == 'construction' or t.get( 'building' ) == 'construction' or 'construction' in t
+			if site:
+				for poly in polygons( a ):
+					if 250 < poly.area < 60000: out[ 'sites' ].append( ring( poly.simplify( 1.0 ) ) )
 			if works or tank or store:
 				for poly in polygons( a ):
 					p = poly.representative_point()
