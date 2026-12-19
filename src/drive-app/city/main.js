@@ -21,6 +21,7 @@ import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
+import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 
@@ -257,6 +258,17 @@ async function openCity( id ) {
 			built.group.add( props.group );
 			built.props = props;
 			built.treeCredit = !! streetTrees;
+			// The trees and shrubs near the camera as real models.
+			try {
+
+				built.greenery = buildGreenery( await loadGreenery(), [ ...props.trees, ...( built.district?.shrubs ?? [] ) ], [ ...props.treeMeshes, ...( built.district?.shrubMeshes ?? [] ) ] );
+				built.group.add( built.greenery.group );
+
+			} catch ( err ) {
+
+				console.warn( 'City Drive: no close-up trees', err );
+
+			}
 
 		} catch ( err ) {
 
@@ -435,6 +447,7 @@ renderer.setAnimationLoop( time => {
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
 	city?.district?.update( camera.position );
+	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
 	city?.harbour?.update( camera.position );
 	city?.rooftops?.update( camera.position );

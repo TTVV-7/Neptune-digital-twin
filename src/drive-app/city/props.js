@@ -156,7 +156,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 			}
 
 		} else each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) ) );
-		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
+		parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ) );
 
 	}
 
@@ -207,6 +207,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	fixed.updateMatrixWorld = () => {};
 	group.add( fixed );
 	const cells = new Map();
+	// The trees' near meshes, for greenery.js to hide where its close-up trees stand instead.
+	const treeMeshes = [];
 	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
@@ -251,6 +253,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 					} );
 					meshes.push( mesh );
+					if ( into === cell.near ) treeMeshes.push( mesh );
 					mesh.castShadow = into !== cell.far;
 					mesh.computeBoundingSphere();
 					mesh.frustumCulled = true;
@@ -297,7 +300,18 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	};
 
-	return { group, update, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	// Every tree and shrub where it stands, for greenery.js's close-up models: [ kind, east, ground,
+	// north, heading, height (m), 0 street / 1 park / 2 forest ]. (Shrubs and grasses are only those.)
+	const standing = [];
+	for ( const [ kind, spots ] of Object.entries( placed ) ) {
+
+		const tall = TREE.find( ( [ k ] ) => k === kind )?.[ 1 ] ?? ( kind === 'shrub' || kind === 'grass' ? 1 : null );
+		if ( ! tall ) continue;
+		for ( const [ e, n, heading, scale, park ] of spots ) standing.push( [ kind, e, at( e, n ) - 0.05 + ( ! park && onWalk?.( e, n ) ? 0.36 : 0 ), n, heading, scale * tall, park ? park : 0 ] );
+
+	}
+
+	return { group, update, trees: standing, treeMeshes, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
@@ -333,8 +347,18 @@ function parkTrees( city, at, roadsNear, random, put ) {
 			const pick = random();
 			const kind = forest ? ( pick < 0.62 ? 'fir' : pick < 0.95 ? 'cedar' : 'maple' ) : ( pick < 0.7 ? 'maple' : pick < 0.85 ? 'fir' : 'cherry' );
 			const scale = kind === 'fir' ? 0.65 + random() * 0.65 : kind === 'cedar' ? 0.7 + random() * 0.5 : 0.8 + random() * 0.5;
-			put( kind, e, n, random() * 6.28, scale );
+			put( kind, e, n, random() * 6.28, scale, forest );
 			count ++;
+			// Under some, a shrub or two (ferns' place in the forest), or a clump of grass in the open.
+			const under = forest ? 0.25 : 0.4;
+			for ( let k = 0; k < 3 && random() < under; k ++ ) {
+
+				const a = random() * 6.28, r = 1.6 + random() * 2.6;
+				const se = e + Math.cos( a ) * r, sn = n + Math.sin( a ) * r;
+				if ( roadsNear( se, sn ) ) continue;
+				put( ! forest && random() < 0.35 ? 'grass' : 'shrub', se, sn, random() * 6.28, 0.7 + random() * 0.7, forest );
+
+			}
 
 		}
 
