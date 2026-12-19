@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { scoutColony, goalColony, outpostColony, martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { scoutColony, goalColony, exploreColony, supplyColony, eventColony, outpostColony, martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 // Most of these test the systems, not the light: their colonies have all the old land (lit -3 to 12),
@@ -161,6 +161,8 @@ describe( 'the colony at work', () => {
 
 			}
 			if ( minute === 20 ) c = R.scout( c, 'ore-west', now ).colony;
+			if ( R.farOpen( c ).length ) c = R.explore( c, R.farOpen( c )[ 0 ].id, now ).colony;
+			for ( const site of c.sites ) if ( site.due - now < 60000 ) c = R.supply( c, site.x, site.y, now ).colony;
 			const goal = R.goalNow( c );
 			const claim = goal && R.claimGoal( c, goal.id, now );
 			if ( claim?.ok ) {
@@ -184,7 +186,7 @@ describe( 'the colony at work', () => {
 		}
 
 		assert.ok( reached[ 2 ] >= 12 && reached[ 2 ] <= 30, JSON.stringify( reached ) );
-		assert.ok( reached[ 3 ] >= 90 && reached[ 3 ] <= 180, JSON.stringify( reached ) );
+		assert.ok( reached[ 3 ] >= 60 && reached[ 3 ] <= 180, JSON.stringify( [ reached, claimed, plan ] ) );
 		assert.deepEqual( claimed.slice( 0, 8 ), R.GOALS.slice( 0, 8 ).map( goal => goal.id ) );
 
 	} );
@@ -1487,7 +1489,7 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 		assert.ok( next.later.some( ( [ n, , k ] ) => n === 5 && k === 'solar' ) );
 		assert.ok( R.plotEffects( c, R.plotAt( 6, 7 ) ).later.some( ( [ n, what, k ] ) => n === 20 && k === 'digger' && /digger/.test( what ) ) );
 		// A drill in the big crater makes a quarter more than one at home.
-		const rich = { ...R.newColony( calm ), spent: 5e6, friendship: 99, techs: R.TECHS.map( tech => tech.id ) };
+		const rich = { ...R.newColony( calm ), spent: 5e6, friendship: 99, techs: R.TECHS.map( tech => tech.id ), explored: R.DISTRICTS.filter( one => one.far ).map( one => one.id ) };
 		for ( const id of Object.keys( rich.stock ) ) rich.stock[ id ] = 1e7;
 		let left = [ ...R.PLOTS ];
 		for ( let round = 0; round < 30 && left.length; round ++ ) {
@@ -1594,3 +1596,230 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 
 const depositEast = one => R.depositMiddle( one ).east;
 const depositNorth = one => R.depositMiddle( one ).north;
+
+describe( 'expanding: building sites, expeditions, events, colonists\' wishes, the big projects', () => {
+
+	const rich = ( level = 3 ) => {
+
+		const c = R.newColony( calm );
+		c.spent = R.LEVELS[ level - 1 ].from;
+		for ( const id of Object.keys( c.stock ) ) c.stock[ id ] = 1e6;
+		return c;
+
+	};
+
+	test( 'the bigger buildings go up as sites: done when due, or at once when you drive materials out', () => {
+
+		let c = rich( 1 );
+		// Small things are still there at once.
+		let r = R.build( c, 'drill', 2, 7, calm );
+		assert.ok( r.ok && ! r.due && r.colony.places.length === 1 );
+		assert.equal( R.buildMs( 'solar' ), 0 );
+		assert.equal( R.buildMs( 'beacon' ), 0 );
+		assert.equal( R.buildMs( 'smelter' ), 2 * 60000 );
+		assert.equal( R.buildMs( 'spaceport' ), 30 * 60000 );
+		// A smelter is a site first: it holds its plot, counts for what needs one, and makes nothing.
+		r = R.build( r.colony, 'smelter', 6, 7, calm );
+		assert.ok( r.ok );
+		assert.equal( r.due, calm + 2 * 60000 );
+		c = r.colony;
+		assert.deepEqual( c.sites, [ { k: 'smelter', x: 6, y: 7, due: calm + 2 * 60000 } ] );
+		assert.equal( c.places.length, 1 );
+		assert.equal( R.buildBlock( c, 'smelter', 6, 7 ), 'taken' );
+		assert.ok( ! R.openPlots( c ).some( plot => plot.x === 6 && plot.y === 7 ) );
+		assert.ok( R.litAt( c, 6, 7 ) );
+		assert.equal( R.missingBuilding( c, 'workshop' ), undefined );
+		assert.deepEqual( R.readColony( R.tidy( c, calm ) ).sites, c.sites );
+		const steel = R.runColony( { ...c, stock: { ...c.stock, steel: 0 } }, calm + 60000 ).stock.steel;
+		assert.equal( steel, 0 );
+		// Left alone, it's built when it's due, and works from then.
+		const later = R.runColony( { ...c, stock: { ...c.stock, steel: 0 } }, calm + 4 * 60000 );
+		assert.deepEqual( later.sites, [] );
+		assert.ok( later.places.some( place => place.k === 'smelter' ) );
+		assert.ok( later.stock.steel > 0 && later.stock.steel < R.runColony( { ...c, sites: [], places: [ ...c.places, { k: 'smelter', x: 6, y: 7 } ], stock: { ...c.stock, steel: 0 } }, calm + 4 * 60000 ).stock.steel );
+		// Driven out to with materials, it's done there and then, and pays.
+		r = R.supply( c, 6, 7, calm + 30000 );
+		assert.ok( r.ok );
+		assert.equal( r.pay, R.supplyPay( 'smelter' ) );
+		assert.equal( r.kind, 'smelter' );
+		assert.equal( r.colony.stock.cash, c.stock.cash + r.pay );
+		assert.deepEqual( r.colony.sites, [] );
+		assert.ok( r.colony.places.some( place => place.k === 'smelter' ) );
+		assert.equal( R.supply( r.colony, 6, 7, calm + 40000 ).reason, 'none' );
+		// A site taken down gives half back, like a building.
+		const down = R.remove( c, 6, 7, calm + 1000 );
+		assert.ok( down.ok && down.back.cash === 60 && ! down.colony.sites.length );
+		// (The rules from before the plan build at once, as they did.)
+		assert.equal( R.build( { ...newColony( calm ), stock: c.stock, places: [ { k: 'drill', x: 2, y: 7 } ] }, 'smelter', 6, 6, calm ).colony.sites.length, 0 );
+
+	} );
+
+	test( 'expeditions: a far place is dark till you drive out to it (or send a survey team)', () => {
+
+		let c = rich( 2 );
+		const basin = R.districtOf( 'basin' );
+		assert.ok( basin.far && ! R.districtOf( 'flat' ).far );
+		assert.equal( R.reached( c, basin ), false );
+		assert.equal( R.reached( c, R.districtOf( 'rim' ) ), true );
+		assert.ok( ! R.openPlots( c ).some( plot => plot.d === 'basin' ) );
+		assert.equal( R.buildBlock( c, 'habitat', 3, 11 ), 'far' );
+		// Only the places of your level show a flag.
+		assert.deepEqual( R.farOpen( rich( 1 ) ).map( one => one.id ), [ 'pocket' ] );
+		assert.ok( R.farOpen( c ).some( one => one.id === 'basin' ) && ! R.farOpen( c ).some( one => one.id === 'pit' ) );
+		assert.equal( R.explore( rich( 1 ), 'basin', calm ).reason, 'level' );
+		assert.equal( R.explore( c, 'flat', calm ).reason, 'bad' );
+		let r = R.explore( c, 'basin', calm );
+		assert.ok( r.ok );
+		assert.equal( r.reward, R.EXPLORE_PAY );
+		assert.equal( r.colony.stock.cash, c.stock.cash + R.EXPLORE_PAY );
+		assert.equal( R.explore( r.colony, 'basin', calm ).reason, 'done' );
+		c = r.colony;
+		// All of it is lit, and its plots open.
+		for ( const plot of R.PLOTS.filter( plot => plot.d === 'basin' ) ) assert.ok( R.litAt( c, plot.x, plot.y ), plot.id );
+		assert.ok( R.openPlots( c ).some( plot => plot.d === 'basin' && plot.k === 'habitat' ) );
+		assert.equal( R.buildBlock( c, 'habitat', 3, 11 ), null );
+		assert.deepEqual( R.readColony( R.tidy( c, calm ) ).explored, [ 'basin' ] );
+		// A survey team costs, and pays nothing.
+		r = R.explore( c, 'works', calm, true );
+		assert.ok( r.ok && r.reward === 0 );
+		assert.equal( r.colony.stock.cash, c.stock.cash - R.surveyCost( R.districtOf( 'works' ) ) );
+		assert.equal( R.explore( { ...c, stock: { ...c.stock, cash: 10 } }, 'works', calm, true ).reason, 'cost' );
+		// A colony that built out there before exploring has been there.
+		assert.ok( R.reached( { ...rich( 2 ), places: [ { k: 'glassworks', x: 12, y: 4 } ] }, R.districtOf( 'works' ) ) );
+		// Every far place can be reached at some level, and every plot of the plan is in a place.
+		for ( const one of R.DISTRICTS ) assert.ok( ! one.far || ( one.far >= 1 && one.far <= 12 ), one.id );
+		assert.ok( R.GOALS.some( goal => goal.id === 'explore' && goal.done( c ) && ! goal.done( rich( 2 ) ) ) );
+
+	} );
+
+	test( 'things happen out on the plain: one event at a time, paid once for driving to it', () => {
+
+		const fresh = R.newColony( calm );
+		assert.equal( R.eventAt( fresh, calm ), null );
+		const c = { ...rich( 3 ), hauled: 1, places: [ { k: 'solar', x: 3, y: 3 }, { k: 'drill', x: 2, y: 7 }, { k: 'smelter', x: 6, y: 7 } ] };
+		const seen = {};
+		let quiet = 0;
+		for ( let i = 0; i < 200; i ++ ) {
+
+			const at = calm + i * R.EVENT_EVERY + 1000;
+			const event = R.eventAt( c, at );
+			if ( ! event ) {
+
+				quiet ++;
+				continue;
+
+			}
+			seen[ event.k ] = ( seen[ event.k ] ?? 0 ) + 1;
+			assert.deepEqual( R.eventAt( c, at + R.EVENT_EVERY / 2 ), event );
+			assert.equal( event.until, ( event.id + 1 ) * R.EVENT_EVERY );
+			assert.ok( Number.isFinite( event.east ) && Number.isFinite( event.north ) );
+			const far = Math.hypot( event.east, event.north );
+			if ( event.k === 'repair' ) assert.ok( c.places.some( place => place.x === event.place.x && place.y === event.place.y ) );
+			else assert.ok( far >= 259 && far <= 641, String( far ) );
+			assert.ok( Object.values( event.pay ).every( n => n > 0 ) );
+
+		}
+		assert.deepEqual( Object.keys( seen ).sort(), [ 'meteor', 'pod', 'repair', 'rover' ] );
+		assert.ok( quiet > 20 && quiet < 90, String( quiet ) );
+		// Claimed once, it's gone till the next.
+		const at = calm + [ ...Array( 50 ).keys() ].find( i => R.eventAt( c, calm + i * R.EVENT_EVERY )?.k === 'pod' ) * R.EVENT_EVERY;
+		const event = R.eventAt( c, at );
+		assert.equal( R.claimEvent( c, event.id + 1, at ).reason, 'gone' );
+		const r = R.claimEvent( { ...c, at, stock: { ...c.stock, steel: 0 } }, event.id, at );
+		assert.ok( r.ok );
+		assert.equal( r.colony.stock.cash, c.stock.cash + event.pay.cash );
+		assert.equal( r.colony.stock.steel, event.pay.steel );
+		assert.equal( R.eventAt( r.colony, at ), null );
+		assert.equal( R.claimEvent( r.colony, event.id, at ).reason, 'gone' );
+		assert.deepEqual( R.readColony( R.tidy( r.colony, at ) ).events, [ event.id ] );
+		// A bigger colony's events pay more.
+		assert.ok( R.eventAt( { ...c, spent: R.LEVELS[ 5 ].from }, at ).pay.cash > event.pay.cash );
+
+	} );
+
+	test( 'colonists ask for things by name, and pay toward them when you build it', () => {
+
+		let c = rich( 2 );
+		assert.equal( R.wishNow( c, calm ), null );
+		c.people = 4;
+		c.stock.oxygen = c.stock.food = 1e6;
+		const wish = R.wishNow( c, calm );
+		assert.ok( wish && R.FOLK.includes( wish.who ) && wish.why && wish.pay >= 30 );
+		assert.ok( R.openPlots( c ).some( plot => plot.k === wish.k ) );
+		assert.ok( ( R.kindOf( wish.k ).level ?? 1 ) <= 2 );
+		// The same wish while it's open, whatever else you build.
+		const other = R.openPlots( c ).find( plot => plot.k !== wish.k && ! R.buildBlock( c, plot.k, plot.x, plot.y ) );
+		let r = R.build( c, other.k, other.x, other.y, calm + 1000 );
+		assert.ok( r.ok && ! r.wish );
+		assert.deepEqual( R.wishNow( r.colony, calm + 2000 ), wish );
+		// Build it, and they pay.
+		const colony = { ...r.colony, places: [ ...r.colony.places, { k: 'drill', x: 1, y: 8 }, { k: 'habitat', x: 4, y: 8 }, { k: 'digger', x: 7, y: 8 } ] };
+		const plot = R.openPlots( colony ).find( one => one.k === wish.k );
+		assert.equal( R.buildBlock( colony, plot.k, plot.x, plot.y ), null );
+		r = R.build( colony, plot.k, plot.x, plot.y, calm + 3000 );
+		assert.ok( r.ok );
+		assert.deepEqual( r.wish, wish );
+		const before = R.runColony( colony, calm + 3000 ).stock.cash;
+		assert.ok( Math.abs( r.colony.stock.cash - ( before - R.kindOf( plot.k ).cost.cash + wish.pay ) ) < 1e-6 );
+		assert.equal( R.wishNow( r.colony, calm + 4000 ), null );
+		assert.ok( R.wishNow( r.colony, calm + R.WISH_EVERY + 4000 ) );
+		assert.deepEqual( R.readColony( R.tidy( r.colony, calm ) ).wishes, [ wish.id ] );
+		// Every building a colonist could ask for has its line.
+		for ( let i = 0; i < 60; i ++ ) assert.ok( R.wishNow( { ...rich( 6 ), people: 5, explored: [ 'basin', 'works', 'cut', 'pit' ] }, calm + i * R.WISH_EVERY )?.why );
+
+	} );
+
+	test( 'the big projects: a monument, a garden dome, rail stations', () => {
+
+		for ( const id of [ 'monument', 'dome', 'rail' ] ) assert.ok( R.kindOf( id ).cost.cash >= 3000 && R.PLOTS.some( plot => plot.k === id ) );
+		assert.equal( R.PLOTS.filter( plot => plot.k === 'rail' ).length, 4 );
+		let c = { ...rich( 6 ), explored: [ 'basin', 'works' ] };
+		c.places = [ { k: 'habitat', x: 4, y: 8 }, { k: 'digger', x: 13, y: 4 }, { k: 'digger', x: 7, y: 7 }, { k: 'greenhouse', x: 4, y: 11 } ];
+		const tax = place => R.effectsOf( c, place ).filter( ( [ , what ] ) => /monument|dome|rail/.test( what ) ).map( ( [ n ] ) => n );
+		assert.deepEqual( tax( c.places[ 0 ] ), [] );
+		c.places.push( { k: 'monument', x: 6, y: 5 } );
+		assert.deepEqual( tax( c.places[ 0 ] ), [ 10 ] );
+		c.places.push( { k: 'dome', x: 7, y: 12 } );
+		assert.deepEqual( tax( c.places[ 0 ] ), [ 10, 30 ] );
+		assert.deepEqual( tax( c.places[ 3 ] ), [ 15 ] );
+		// A station helps the diggers of its own place only.
+		c.places.push( { k: 'rail', x: 11, y: 4 } );
+		assert.deepEqual( tax( c.places[ 1 ] ), [ 25 ] );
+		assert.deepEqual( tax( c.places[ 2 ] ), [] );
+		const ore = colony => R.runColony( { ...colony, stock: { ...colony.stock, ore: 0, cash: 0 }, places: [ ...colony.places, { k: 'reactor', x: 8, y: 4 }, { k: 'yard', x: 8, y: 6, mk: 10 } ] }, calm + H / 10 ).stock.ore;
+		assert.ok( ore( c ) > ore( { ...c, places: c.places.filter( place => place.k !== 'rail' ) } ) * 1.1 );
+		// One monument, one dome.
+		assert.equal( R.buildBlock( c, 'monument', 6, 5 ), 'taken' );
+		assert.ok( ! R.openPlots( c ).some( plot => plot.k === 'dome' || plot.k === 'monument' ) );
+
+	} );
+
+	test( 'the Worker: exploring, supplying a site, an event', async () => {
+
+		const base = d1();
+		const me = player( base );
+		await call( postColony, base, me, calm );
+		let res = await call( exploreColony, base, { ...me, district: 'pocket' }, calm + 1000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.reward, R.EXPLORE_PAY );
+		assert.deepEqual( res.body.colony.explored, [ 'pocket' ] );
+		assert.equal( ( await call( exploreColony, base, { ...me, district: 'pocket' }, calm + 2000 ) ).body.reason, 'done' );
+		assert.equal( ( await call( exploreColony, base, { ...me, district: 'basin', paid: true }, calm + 2500 ) ).body.reason, 'level' );
+		assert.equal( ( await call( exploreColony, base, { ...me, district: 7 }, calm + 2600 ) ).status, 400 );
+		await call( buildColony, base, { ...me, kind: 'drill', x: 2, y: 7 }, calm + 3000 );
+		res = await call( buildColony, base, { ...me, kind: 'smelter', x: 6, y: 7 }, calm + 4000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.due, calm + 4000 + R.buildMs( 'smelter' ) );
+		assert.equal( res.body.colony.sites.length, 1 );
+		res = await call( supplyColony, base, { ...me, x: 6, y: 7 }, calm + 5000 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.equal( res.body.pay, R.supplyPay( 'smelter' ) );
+		assert.deepEqual( res.body.colony.sites, [] );
+		assert.equal( ( await call( supplyColony, base, { ...me, x: 6, y: 7 }, calm + 6000 ) ).body.reason, 'none' );
+		assert.equal( ( await call( supplyColony, base, { ...me, x: 'a', y: 7 }, calm + 6000 ) ).status, 400 );
+		assert.equal( ( await call( eventColony, base, { ...me, event: 1 }, calm + 7000 ) ).body.reason, 'gone' );
+		assert.equal( ( await call( eventColony, base, { ...me, event: 'x' }, calm + 7000 ) ).status, 400 );
+
+	} );
+
+} );

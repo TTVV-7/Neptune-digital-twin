@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { claimGoal as goalHere, scout as scoutHere, rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { claimGoal as goalHere, scout as scoutHere, explore as exploreHere, supply as supplyHere, claimEvent as eventHere, rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -190,6 +190,27 @@ export function discover( player, biome ) {
 export function scoutDeposit( player, deposit ) {
 
 	return act( player, '/api/colony/scout', { deposit }, colony => scoutHere( colony, deposit, nowMs() ) );
+
+}
+
+// A far place found: driven out to (the page sees the car at its flag), or a survey team `paid` for.
+export function exploreDistrict( player, district, paid = false ) {
+
+	return act( player, '/api/colony/explore', { district, paid }, colony => exploreHere( colony, district, nowMs(), paid ) );
+
+}
+
+// The building site at ( x, y ) finished, the truck there.
+export function supplySite( player, x, y ) {
+
+	return act( player, '/api/colony/supply', { x, y }, colony => supplyHere( colony, x, y, nowMs() ) );
+
+}
+
+// The event now open done, the truck there.
+export function claimEvent( player, event ) {
+
+	return act( player, '/api/colony/event', { event }, colony => eventHere( colony, event, nowMs() ) );
 
 }
 

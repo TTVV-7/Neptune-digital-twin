@@ -100,8 +100,8 @@ import { createColonyHud } from './colony-hud.js';
 import { watchHudIcons } from './hud-icons.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { discover, scoutDeposit, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
-import { levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { discover, scoutDeposit, exploreDistrict, supplySite, claimEvent, nowMs as colonyClock, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { kindOf, levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
 import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
@@ -1258,6 +1258,23 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// colony"): your own grid of buildings by Jezero, the quarry's rocks to smash for ore, the truck's
 	// load, unloading at the lander, and the planner.
 	let nextDiscovery = 0;
+	// One driving job asked of the Worker at a time (the car sits in range for a while).
+	const colonyJob = async job => {
+
+		if ( performance.now() < nextDiscovery ) return;
+		nextDiscovery = Infinity;
+		try {
+
+			await job();
+			marsColony?.refresh();
+
+		} finally {
+
+			nextDiscovery = performance.now() + 2500;
+
+		}
+
+	};
 	const cargoText = goods => Object.entries( goods ).map( ( [ res, amount ] ) => amount + ' ' + res ).join( ', ' );
 	marsColony = createMarsColony( {
 		onDiscover: async site => {
@@ -1276,6 +1293,34 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			}
 
 		},
+		clock: () => colonyClock(),
+		// The driving jobs (Tom, 2026-12-19: "I do like the driving around part"): a far place found,
+		// materials loaded at the lander and driven to a building site, an event out on the plain.
+		onExplore: one => colonyJob( async () => {
+
+			const result = await exploreDistrict( board.player, one.id );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'explore' );
+			screens.toast( `🚩 You found ${ one.name }! ${ one.does }. New plots are open there. +$${ result.reward }`, 8000 );
+
+		} ),
+		onLoad: n => screens.toast( n > 1 ? `🚧 Building materials loaded for ${ n } sites. Drive to an orange beam to finish one.` : '🚧 Building materials loaded. Drive to the orange beam to finish the site.', 6000 ),
+		onSupply: site => colonyJob( async () => {
+
+			const result = await supplySite( board.player, site.x, site.y );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'supply' );
+			screens.toast( `🏗️ Delivered! The ${ kindOf( site.k ).name.toLowerCase() } is built. +$${ result.pay }`, 6000 );
+
+		} ),
+		onEvent: event => colonyJob( async () => {
+
+			const result = await claimEvent( board.player, event.id );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'event' );
+			screens.toast( `${ event.icon } ${ event.name }: done! +${ Object.entries( result.pay ).map( ( [ res, n ] ) => res === 'cash' ? '$' + n : `${ n } ${ res }` ).join( ', +' ) }`, 7000 );
+
+		} ),
 		// A deposit out in the dark, driven out to (the redesign's scouting).
 		onScout: async one => {
 
