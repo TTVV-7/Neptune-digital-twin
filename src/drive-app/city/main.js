@@ -8,7 +8,9 @@ import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
-import { buildDistrict } from './district.js';
+import { buildDistrict, buildingTest } from './district.js';
+import { buildHarbour } from './harbour.js';
+import { buildTraffic } from './traffic.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -16,7 +18,7 @@ import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
 import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
-import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
+import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -222,6 +224,9 @@ async function openCity( id ) {
 			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ) } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
+			// Boats, ships, the piers' handrails and the port's fences.
+			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
+			built.group.add( built.harbour.group );
 
 		}
 
@@ -263,6 +268,8 @@ async function openCity( id ) {
 			const models = await loadModels();
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
 			built.group.add( built.models.group );
+			built.traffic = buildTraffic( models, data.roads, built.heightAt );
+			built.group.add( built.traffic.group );
 			const authors = [ ...new Set( models.credits.filter( c => ! c.own ).map( c => c.author ) ) ];
 			built.modelCredit = authors.length ? ` · Models: ${ authors.join( ', ' ) } (Sketchfab, CC BY 4.0)` : '';
 
@@ -425,6 +432,9 @@ renderer.setAnimationLoop( time => {
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
 	city?.district?.update( camera.position );
+	waterTime.value += dt;
+	city?.harbour?.update( camera.position );
+	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	sky.dome.position.copy( camera.position );
