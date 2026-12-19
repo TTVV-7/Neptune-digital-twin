@@ -173,7 +173,7 @@ export const METRICS = {
 	// Your Mars colony (colony.js, mars-colony.js, colony-panel.js): a rock smashed, a haul unloaded,
 	// a building built (by kind) or taken down, the planner opened, its drive-to buttons, the Mini
 	// games card's.
-	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin', 'guide', 'aid', 'explain_cash', 'explain_steel', 'explain_ore', 'explain_water', 'explain_oxygen', 'explain_food', 'explain_fuel', 'explain_metals' ] ), most: 60 },
+	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin', 'guide', 'aid', 'explain_cash', 'explain_steel', 'explain_ore', 'explain_water', 'explain_oxygen', 'explain_food', 'explain_fuel', 'explain_metals', 'build_glassworks', 'build_workshop', 'build_pilot', 'build_plastics', 'build_fab', 'build_exchange', 'explain_people', 'explain_power', 'explain_goods', 'explain_cargo' ] ), most: 60 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
@@ -184,6 +184,8 @@ export const METRICS = {
 	arena: { key: oneOf( [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ] ), most: 40 },
 	// The giant ball on Ceres (ball-roll.js): a touch, a big kick, a goal.
 	ball: { key: oneOf( [ 'hit', 'kick', 'goal' ] ), most: 40 },
+	// The made-up traffic on the Earth's roads (traffic.js): a car, or a bus, knocked flying.
+	earth: { key: oneOf( [ 'smash', 'smash_bus' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit

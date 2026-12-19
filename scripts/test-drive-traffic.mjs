@@ -8,6 +8,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roadTile } from './lib/road-tile.mjs';
 import { ROADS, driveOn, drivesLeft, nextEdge, placeOn, roadNetwork, roadsOf, startEdge, tileOf, tilesNear } from '../src/drive-app/traffic-rules.js';
+import { METRICS } from '../src/drive-app/stats-protocol.js';
 
 const M = 111320;
 const AT = { lat: 49.2827, lon: - 123.1207 };
@@ -28,6 +29,14 @@ const network = roadNetwork( roads, AT );
 const seeded = ( seed = 1 ) => () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
 
 describe( 'World Drive: made-up traffic', () => {
+
+	test( 'a car or bus knocked flying is counted (main.js\'s stats.add( \'earth\', ... ) is a metric the page may post)', () => {
+
+		assert.equal( METRICS.earth?.key( 'smash' ), 'smash' );
+		assert.equal( METRICS.earth.key( 'smash_bus' ), 'smash_bus' );
+		assert.equal( METRICS.earth.key( 'other' ), null );
+
+	} );
 
 	test( 'the roads in a tile: cars\' roads only, no tunnels, where they are', () => {
 

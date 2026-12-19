@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
+import { METRICS } from '../src/drive-app/stats-protocol.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
 import { outpostColony, martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
@@ -64,6 +65,14 @@ describe( 'the colony\'s layout', () => {
 } );
 
 describe( 'building', () => {
+
+	test( 'every kind built, and every chip along the top explained, is a count the page may post (stats-protocol.js)', () => {
+
+		for ( const kind of R.KINDS ) assert.equal( METRICS.colony.key( `build_${ kind.id }` ), `build_${ kind.id }` );
+		// The top bar's chips (colony-view.js): cash, people, power, goods, cargo and each store's own.
+		for ( const res of [ 'cash', 'people', 'power', 'goods', 'cargo', ...R.RESOURCES.filter( res => ! res.goods ).map( res => res.id ) ] ) assert.equal( METRICS.colony.key( `explain_${ res }` ), `explain_${ res }` );
+
+	} );
 
 	test( 'a new colony has steel for its first few buildings and a working lander', () => {
 
