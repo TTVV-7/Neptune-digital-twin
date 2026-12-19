@@ -94,6 +94,30 @@ const driver = new Driver( {
 	fly: false, booster: true, drift: true, crash: 'launch', plane: true, effects: { detail: 1, calm: false },
 } );
 
+// Drive as World Drive does for this browser: its pause menu's Realistic driving and Real physics
+// switches (kept in localStorage on the same site), and hills pulling the car.
+{
+
+	const kept = key => {
+
+		try {
+
+			return localStorage.getItem( key ) === 'on';
+
+		} catch {
+
+			return false;
+
+		}
+
+	};
+
+	driver.realistic = kept( 'world-drive.realistic' );
+	driver.slopes = true;
+	if ( kept( 'world-drive.physics' ) ) driver.setPhysics( true ).catch( () => {} );
+
+}
+
 const state = { vehicle: null, entry: null, start: null };
 
 // --- the menu ---------------------------------------------------------------------------

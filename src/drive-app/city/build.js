@@ -40,7 +40,9 @@ const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
 // How far sidewalks reach past a street's edge (m).
 const SIDEWALK = 2.5;
 // Streets are draped over the ground at least this often (m).
-const DRAPE = 5;
+const DRAPE = 2.5;
+// The lowest anything stands (m above sea level): a quay's or a pier's deck.
+const SHORE = 0.8;
 const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
 const FLOOR = 3.2;
 const BAY = 3.6;
@@ -215,7 +217,10 @@ export function groundHeight( ground, east, north ) {
 	const r = Math.min( Math.max( ( top - north ) / spacing, 0 ), rows - 1.001 );
 	const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0;
 	const i = r0 * columns + c0;
-	return ( heights[ i ] * ( 1 - fc ) + heights[ i + 1 ] * fc ) * ( 1 - fr ) + ( heights[ i + columns ] * ( 1 - fc ) + heights[ i + columns + 1 ] * fc ) * fr;
+	// On the same two triangles a grid square is drawn as (buildGround's a d b and b d e), so what's
+	// set on the ground sits exactly on it rather than on a smoother surface cutting through it.
+	const a = heights[ i ], b = heights[ i + 1 ], d = heights[ i + columns ], e = heights[ i + columns + 1 ];
+	return fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
 
 }
 
@@ -227,7 +232,9 @@ export function buildCity( city, { trees = true, exclude } = {} ) {
 	colliders.name = 'ground';
 	group.add( colliders );
 	const ground = city.ground;
-	const at = ( east, north ) => groundHeight( ground, east, north );
+	// Where things stand: the ground, but never below the shore (piers, wharves and quays are often
+	// over cells the sea fills, 3 m down, which would sink the buildings and streets on them).
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 
 	// The sea at sea level, well past the city's edge.
 	const [ width, height ] = city.size;
@@ -364,7 +371,10 @@ function buildRoads( city, colliders, group, at ) {
 			const length = a.distanceTo( b );
 			const la = a.clone().add( sides[ i ] ), ra = a.clone().sub( sides[ i ] );
 			const lb = b.clone().add( sides[ i + 1 ] ), rb = b.clone().sub( sides[ i + 1 ] );
-			const corners = [ [ - la.x, h( i ), la.y ], [ - ra.x, h( i ), ra.y ], [ - rb.x, h( i + 1 ), rb.y ], [ - lb.x, h( i + 1 ), lb.y ] ];
+			// Each edge over the ground at that edge (not the centre line's), so a street across a slope
+			// neither sinks into the hill on one side nor floats on the other. Bridges stay level.
+			const edge = ( q, i ) => heights ? h( i ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + lift;
+			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
@@ -899,6 +909,86 @@ function convexHull( points ) {
 
 }
 
+// Each building's ground: the middle of its corners' lowest and highest ground; a raised part's (one
+// whose base is off the ground) is that of the building on the ground under its middle, if any.
+function buildingGrades( city, at ) {
+
+	const C = 40;
+	const cells = new Map();
+	const rings = [];
+	const own = p => {
+
+		let lo = Infinity, hi = - Infinity;
+		for ( const v of p ) {
+
+			const h = at( v.x, v.y );
+			lo = Math.min( lo, h );
+			hi = Math.max( hi, h );
+
+		}
+
+		return ( lo + hi ) / 2;
+
+	};
+
+	for ( const [ index, [ ring, base10 ] ] of city.buildings.entries() ) {
+
+		if ( base10 > 0 ) continue;
+		const p = points( ring );
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) {
+
+			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
+
+		}
+
+		rings[ index ] = { p, ground: own( p ) };
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) {
+
+			const key = cx * 100003 + cy;
+			if ( ! cells.has( key ) ) cells.set( key, [] );
+			cells.get( key ).push( index );
+
+		}
+
+	}
+
+	const inside = ( p, x, y ) => {
+
+		let hit = false;
+		for ( let i = 0, j = p.length - 1; i < p.length; j = i ++ ) {
+
+			if ( ( p[ i ].y > y ) !== ( p[ j ].y > y ) && x < ( p[ j ].x - p[ i ].x ) * ( y - p[ i ].y ) / ( p[ j ].y - p[ i ].y ) + p[ i ].x ) hit = ! hit;
+
+		}
+
+		return hit;
+
+	};
+
+	return ( index, p ) => {
+
+		if ( rings[ index ] ) return { ground: rings[ index ].ground, under: true };
+		let x = 0, y = 0;
+		for ( const v of p ) {
+
+			x += v.x / p.length;
+			y += v.y / p.length;
+
+		}
+
+		for ( const other of cells.get( Math.floor( x / C ) * 100003 + Math.floor( y / C ) ) ?? [] ) {
+
+			if ( inside( rings[ other ].p, x, y ) ) return { ground: rings[ other ].ground, under: true };
+
+		}
+
+		return { ground: own( p ), under: false };
+
+	};
+
+}
+
 function buildBuildings( city, colliders, at, exclude ) {
 
 	const styles = city.styles ?? [];
@@ -911,14 +1001,21 @@ function buildBuildings( city, colliders, at, exclude ) {
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
 	const footprints = [];
+	const grade = buildingGrades( city, at );
 	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		seed ++;
-		const foot = Math.min( ...p.map( v => at( v.x, v.y ) ) );
-		const base = foot + ( base10 > 0 ? dm( base10 ) : - 1.5 ), top = foot + dm( top10 );
+		// Its walls go down into the ground at its lowest corner; its height counts from its ground
+		// (the middle of its slope), so a building on a hill isn't shorter for it. A raised part (a
+		// tower's upper part, a bridge between two) counts from the building it stands on.
+		// (One with nothing mapped under it comes down to the ground rather than float.)
+		const { ground, under } = grade( index, p );
+		const raised = base10 > 0 && under;
+		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
+		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
 		tint.set( WALL_SWAPS[ styles[ styleIndex ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ styleIndex ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		const house = houses.has( styleIndex );
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
