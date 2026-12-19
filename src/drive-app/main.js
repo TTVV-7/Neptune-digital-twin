@@ -21,6 +21,7 @@ import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
+import { createTraffic } from './traffic.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
@@ -567,6 +568,7 @@ const _focus = new Vector3();
 const _sun = new Vector3();
 const _before = new Matrix4();
 const _carAt = new Vector3();
+const _trafficAt = new Vector3();
 // The car in the shade on the Earth (sunShadows): how much of the sun's light still reaches it there
 // (the sky's all round does), how often (s) it's looked for, and how far (m) toward the sun.
 const IN_SHADE = 0.22;
@@ -2253,6 +2255,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const realShips = createShips( {
 		scene, earth, ellipsoid, camera, daylight, pause: $( 'pause' ),
 		chip: $( 'drive-ui' ).querySelector( '.ships-chip' ),
+	} );
+	// Made-up traffic on the Earth's roads round the car, for everyone (traffic.js): bump one hard and
+	// it's knocked flying. Not in a challenge's run.
+	const traffic = createTraffic( {
+		scene, earth: globe.earth, ellipsoid: globe.ellipsoid, ground,
+		toggle: $( 'pause' ).querySelector( '.traffic-toggle' ),
+		detail: () => driver.effects?.detail ?? 1,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onSmash: ( kind, hard ) => {
+
+			driver.speed *= kind === 'bus' ? 0.5 : 0.85;
+			// A jolt through the camera (not with reduced motion).
+			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
+			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
+
+		},
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
@@ -5142,6 +5160,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		live?.update( car() );
 		pads.update( dt );
+		{
+
+			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active && ! offEarth() ? state.entry?.pivot : null;
+			traffic.update( dt, { player: pivot ? { position: pivot.getWorldPosition( _trafficAt ), speed: state.mode === 'driving' ? Math.abs( driver.speed ) : 0, heading: driver.heading } : null } );
+
+		}
 		globe.update( dt );
 
 		// How high the camera is (over the world it's on) decides the sky, the field of view and, while
@@ -5505,7 +5529,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return 1 - shade.lit;
 		},
 		// Live planes and the open sea's live waves (planes.js, waves.js).
-		livePlanes, liveWaves, realShips, tides, seaIce,
+		livePlanes, liveWaves, realShips, traffic, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, satelliteSwarm, aurora, meteors,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
