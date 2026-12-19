@@ -31,10 +31,16 @@
 // of Mars (table mars_terraform; { given }). 409 { reason: 'none' | 'busy' }.
 // POST /api/colony/aid { id, secret }: Earth's aid to a stuck colony ({ sent }, AID once every
 // AID_EVERY). 409 { reason: 'fine' | 'soon' | 'busy' }.
+// POST /api/colony/explore { id, secret, district, paid }: a far place found by driving to it
+// ({ reward }), or by a survey team paid for. 409 { reason: 'bad' | 'done' | 'level' | 'cost' | 'busy' }.
+// POST /api/colony/supply { id, secret, x, y }: the building site there finished, the truck at it
+// ({ pay, kind }). 409 { reason: 'none' | 'busy' }.
+// POST /api/colony/event { id, secret, event }: the event now open done, driven to ({ pay }). 409
+// { reason: 'gone' | 'busy' }.
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { claimGoal, scout, giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { claimGoal, scout, explore, supply, claimEvent, giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -164,6 +170,30 @@ export async function scoutColony( { request, env, now } ) {
 
 // POST /api/colony/goal { id, secret, goal }: the guide's goal claimed once done ({ pay }). 409
 // { reason: 'bad' | 'order' | 'done' | 'not' | 'busy' }.
+export async function exploreColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.district !== 'string' ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => explore( colony, body.district, now, body.paid === true ) );
+
+}
+
+export async function supplyColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( ! Number.isInteger( body.x ) || ! Number.isInteger( body.y ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => supply( colony, body.x, body.y, now ) );
+
+}
+
+export async function eventColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( ! Number.isInteger( body.event ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => claimEvent( colony, body.event, now ) );
+
+}
+
 export async function goalColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );

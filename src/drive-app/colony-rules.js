@@ -56,6 +56,8 @@ export const HQ = { x: 4, y: 4, w: 2, h: 2, power: 4, store: 300, reach: 24 };
 export const WORLD = { lo: - 10, hi: 19 };
 export const LIGHT = 4.6;
 export const BEACON_LIGHT = 3.6;
+// A place explored is lit this far past its edge.
+export const EXPLORE_LIGHT = 0.8;
 // Under the plain, deposits: buried ice (drills go only on it) and ore veins (diggers go only on
 // them). Light shows what's under it; one out in the dark has to be found, by driving out to it
 // (within SCOUT_RANGE m of its middle, the page asks the Worker to note it: scout, SCOUT_PAY for each)
@@ -172,6 +174,10 @@ export const KINDS = [
 	{ id: 'exchange', name: 'Siltbell trading post', icon: '🤝', friendship: 30, cost: { cash: 350, steel: 60 }, use: 2, crew: 2, takes: { ore: 24, water: 12 }, makes: { metals: 2, science: 2 }, does: 'Trades 24 ore and 12 water per hour for 2 crystal metals and 2 science' },
 	// Chapter 5.
 	{ id: 'spaceport', name: 'Spaceport', icon: '🚀', level: 11, one: true, cost: { glass: 150, parts: 100, electronics: 40, cash: 20000, steel: 2500, metals: 200 }, use: 10, does: 'Launches rare metals to Earth for coins (your account\'s, for the garage), and fuel runs to the outposts cost less' },
+	// The big projects (Tom, 2026-12-19: "I kind of want to expand"): somewhere for a rich colony's money to go.
+	{ id: 'monument', name: 'Founders\' monument', icon: '🗿', level: 4, one: true, cost: { cash: 4000, steel: 300, glass: 60 }, does: 'A landmark for the first to land here. Every home pays 10% more rent' },
+	{ id: 'rail', name: 'Rail station', icon: '🚆', level: 5, cost: { cash: 3000, steel: 500, parts: 40 }, use: 3, does: 'A rail line to the lander. Diggers, drills and smelters in its place make 25% more' },
+	{ id: 'dome', name: 'Garden dome', icon: '⛲', level: 5, one: true, cost: { cash: 6000, steel: 700, glass: 150 }, use: 6, does: 'A park under glass. Every home pays 30% more rent, and greenhouses grow 15% more' },
 	{ id: 'terraformer', name: 'Terraformer', icon: '🌍', level: 12, tech: 'atmosphere', cost: { parts: 60, electronics: 20, cash: 8000, steel: 900, metals: 120 }, use: 8, takes: { water: 20, fuel: 4 }, makes: { terra: 10 }, does: 'Turns 20 water and 4 fuel an hour into 10 terraforming gas, for the shared meter that warms all of Mars' },
 ];
 // The buildings that turn one thing into another, in the order they get first go at what they take.
@@ -190,17 +196,18 @@ export const DISTRICTS = [
 	{ id: 'vein', name: 'Rust Vein', icon: '⛏️', x: 7.5, y: 7.4, r: 2.2, land: 'scarp', does: 'An ore vein at the surface, with the smelter beside it' },
 	{ id: 'rim', name: 'Sunrise Rim', icon: '🔆', x: 3.5, y: 2.6, r: 2.4, land: 'ridge', does: 'A low ridge clear of the dust: panels make more here' },
 	{ id: 'springs', name: 'Cold Springs', icon: '💧', x: 7.4, y: 1.6, r: 2.2, land: 'crater', does: 'Ice in a small crater: fuel and plastics are made from it' },
-	{ id: 'basin', name: 'Shelter Basin', icon: '🏠', x: 4.4, y: 11.2, r: 3.4, land: 'basin', does: 'Low ground out of the wind and the radiation: homes and farms' },
-	{ id: 'north', name: 'Blue Crater', icon: '❄️', x: 4.5, y: 16.4, r: 2.4, land: 'crater', does: 'The biggest ice crater: water and air for the town' },
-	{ id: 'works', name: 'East Works', icon: '🏭', x: 12.6, y: 4.2, r: 3.2, land: 'flat', does: 'A hard flat beside the ore mound: glass and heavy industry' },
-	{ id: 'ridge', name: 'High Ridge', icon: '☀️', x: 11.6, y: 7.6, r: 1.9, land: 'ridge', does: 'The highest ground: the best sun of all' },
-	{ id: 'cut', name: 'West Cut', icon: '🪨', x: - 4.4, y: 4.6, r: 2.2, land: 'scarp', does: 'A rich vein in a dry gully' },
-	{ id: 'dune', name: 'Dune Hollow', icon: '🧊', x: - 6.8, y: 6.8, r: 2.2, land: 'crater', does: 'Deep ice under the dunes' },
-	{ id: 'pit', name: 'South Diggings', icon: '⛏️', x: 3.8, y: - 5.2, r: 2.4, land: 'scarp', does: 'Ore you can dig from a broad pit' },
-	{ id: 'pocket', name: 'Twin Pocket', icon: '🧊', x: - 1, y: - 0.4, r: 1.7, land: 'crater', does: 'Two small ice pockets' },
-	{ id: 'plain', name: 'Launch Plain', icon: '🚀', x: 14.6, y: 0.4, r: 2.4, land: 'flat', does: 'Wide and empty: the place to launch from' },
-	{ id: 'vents', name: 'Warm Vents', icon: '🌍', x: 15.4, y: 6.8, r: 2.2, land: 'basin', does: 'Old vents in the ground: the terraformers go here' },
+	{ id: 'basin', far: 2, name: 'Shelter Basin', icon: '🏠', x: 4.4, y: 11.2, r: 3.4, land: 'basin', does: 'Low ground out of the wind and the radiation: homes and farms' },
+	{ id: 'north', far: 3, name: 'Blue Crater', icon: '❄️', x: 4.5, y: 16.4, r: 2.4, land: 'crater', does: 'The biggest ice crater: water and air for the town' },
+	{ id: 'works', far: 2, name: 'East Works', icon: '🏭', x: 12.6, y: 4.2, r: 3.2, land: 'flat', does: 'A hard flat beside the ore mound: glass and heavy industry' },
+	{ id: 'ridge', far: 3, name: 'High Ridge', icon: '☀️', x: 11.6, y: 7.6, r: 1.9, land: 'ridge', does: 'The highest ground: the best sun of all' },
+	{ id: 'cut', far: 2, name: 'West Cut', icon: '🪨', x: - 4.4, y: 4.6, r: 2.2, land: 'scarp', does: 'A rich vein in a dry gully' },
+	{ id: 'dune', far: 3, name: 'Dune Hollow', icon: '🧊', x: - 6.8, y: 6.8, r: 2.2, land: 'crater', does: 'Deep ice under the dunes' },
+	{ id: 'pit', far: 4, name: 'South Diggings', icon: '⛏️', x: 3.8, y: - 5.2, r: 2.4, land: 'scarp', does: 'Ore you can dig from a broad pit' },
+	{ id: 'pocket', far: 1, name: 'Twin Pocket', icon: '🧊', x: - 1, y: - 0.4, r: 1.7, land: 'crater', does: 'Two small ice pockets' },
+	{ id: 'plain', far: 6, name: 'Launch Plain', icon: '🚀', x: 14.6, y: 0.4, r: 2.4, land: 'flat', does: 'Wide and empty: the place to launch from' },
+	{ id: 'vents', far: 8, name: 'Warm Vents', icon: '🌍', x: 15.4, y: 6.8, r: 2.2, land: 'basin', does: 'Old vents in the ground: the terraformers go here' },
 ];
+// (`far`: out of the lander's light. It's found by driving out to it, from that colony level: explore.)
 const DISTRICT = new Map( DISTRICTS.map( one => [ one.id, one ] ) );
 export const districtOf = id => DISTRICT.get( id ) ?? null;
 // [ district, kind, x, y, the place's bonus in percent ]. A plot's id is its kind and cell.
@@ -227,7 +234,6 @@ export const PLOTS = [
 	...plots( 'springs', 'plastics', 0, [ 6, 2 ] ),
 	...plots( 'springs', 'fab', 0, [ 6, 1 ] ),
 	...plots( 'springs', 'methane', 0, [ 9, 2 ] ),
-	...plots( 'basin', 'beacon', 0, [ 4, 12 ], [ 4, 15 ] ),
 	...plots( 'basin', 'habitat', 15, [ 3, 11 ], [ 5, 11 ], [ 3, 13 ], [ 5, 13 ], [ 6, 12 ], [ 2, 12 ] ),
 	...plots( 'basin', 'greenhouse', 10, [ 4, 11 ], [ 4, 13 ], [ 6, 11 ], [ 6, 13 ] ),
 	...plots( 'basin', 'pantry', 0, [ 4, 10 ], [ 5, 12 ] ),
@@ -235,7 +241,6 @@ export const PLOTS = [
 	...plots( 'north', 'drill', 25, [ 4, 16 ], [ 5, 16 ], [ 4, 17 ], [ 5, 17 ] ),
 	...plots( 'north', 'electrolyser', 0, [ 3, 16 ] ),
 	...plots( 'north', 'tank', 0, [ 6, 16 ] ),
-	...plots( 'works', 'beacon', 0, [ 12, 5 ], [ 12, 2 ], [ 15, 5 ] ),
 	...plots( 'works', 'digger', 20, [ 13, 4 ], [ 13, 3 ], [ 14, 3 ], [ 14, 4 ] ),
 	...plots( 'works', 'glassworks', 0, [ 12, 4 ] ),
 	...plots( 'works', 'smelter', 0, [ 12, 3 ] ),
@@ -243,20 +248,23 @@ export const PLOTS = [
 	...plots( 'works', 'reactor', 0, [ 11, 2 ] ),
 	...plots( 'works', 'yard', 0, [ 14, 5 ] ),
 	...plots( 'ridge', 'solar', 30, [ 11, 7 ], [ 12, 7 ], [ 11, 8 ], [ 12, 8 ] ),
-	...plots( 'cut', 'beacon', 0, [ - 3, 5 ], [ - 6, 5 ] ),
 	...plots( 'cut', 'digger', 25, [ - 4, 4 ], [ - 5, 4 ], [ - 5, 5 ] ),
 	...plots( 'cut', 'smelter', 0, [ - 4, 5 ] ),
 	...plots( 'cut', 'yard', 0, [ - 4, 6 ] ),
 	...plots( 'dune', 'drill', 25, [ - 7, 6 ], [ - 6, 7 ], [ - 7, 7 ], [ - 8, 7 ] ),
 	...plots( 'dune', 'tank', 0, [ - 5, 7 ] ),
 	...plots( 'pocket', 'drill', 10, [ - 1, 0 ] ),
-	...plots( 'pit', 'beacon', 0, [ 4, - 3 ] ),
 	...plots( 'pit', 'digger', 30, [ 3, - 5 ], [ 4, - 5 ], [ 4, - 6 ], [ 3, - 6 ] ),
 	...plots( 'pit', 'smelter', 0, [ 5, - 5 ] ),
 	...plots( 'pit', 'rack', 0, [ 5, - 4 ] ),
-	...plots( 'plain', 'beacon', 0, [ 13, - 1 ] ),
 	...plots( 'plain', 'spaceport', 0, [ 14, 0 ] ),
 	...plots( 'plain', 'gastank', 0, [ 15, - 1 ] ),
+	...plots( 'flat', 'monument', 0, [ 6, 5 ] ),
+	...plots( 'basin', 'dome', 0, [ 7, 12 ] ),
+	...plots( 'vein', 'rail', 0, [ 8, 8 ] ),
+	...plots( 'works', 'rail', 0, [ 11, 4 ] ),
+	...plots( 'cut', 'rail', 0, [ - 3, 4 ] ),
+	...plots( 'pit', 'rail', 0, [ 5, - 6 ] ),
 	...plots( 'vents', 'terraformer', 0, [ 15, 6 ], [ 15, 7 ], [ 16, 7 ], [ 15, 8 ] ),
 ];
 const PLOT_AT = new Map( PLOTS.map( plot => [ `${ plot.x },${ plot.y }`, plot ] ) );
@@ -264,6 +272,11 @@ export const plotAt = ( x, y ) => PLOT_AT.get( `${ x },${ y }` ) ?? null;
 // Whether `colony` builds to the plan. (Every colony does; `plan: 0` is for the tests of the rules
 // from before it, which put things where they like.)
 export const planned = colony => colony?.plan !== 0;
+// Everything standing or going up: the buildings and the building sites.
+const raised = colony => colony.sites?.length ? [ ...colony.places, ...colony.sites ] : colony.places;
+// Whether `colony` has been to district `one`: the near ones always, a far one once explored (or
+// built in, by a colony from before there was exploring).
+export const reached = ( colony, one ) => ! one?.far || ( colony?.explored ?? [] ).includes( one.id ) || ( colony?.places ?? [] ).some( place => PLOT_AT.get( `${ place.x },${ place.y }` )?.d === one.id );
 // The plots `colony` could build on now or soon: not built on, and on lit ground.
 // The plots `colony` could build on now or soon: on lit ground, not built on, and for a building of
 // its level or the next (the later ones stay off the map till then: a calm start).
@@ -274,8 +287,9 @@ export function openPlots( colony ) {
 
 		const kind = kindOf( plot.k );
 		if ( ( kind.level ?? 1 ) > level + 1 || ( kind.tech && ! hasTech( colony, kind.tech ) ) || kind.friendship > ( colony.friendship ?? 0 ) ) return false;
-		if ( kind.one && colony.places.some( place => place.k === plot.k ) ) return false;
-		return ! colony.places.some( place => place.x === plot.x && place.y === plot.y ) && litAt( colony, plot.x, plot.y );
+		if ( kind.one && raised( colony ).some( place => place.k === plot.k ) ) return false;
+		if ( ! reached( colony, districtOf( plot.d ) ) ) return false;
+		return ! raised( colony ).some( place => place.x === plot.x && place.y === plot.y ) && litAt( colony, plot.x, plot.y );
 
 	} );
 
@@ -365,6 +379,14 @@ export function litAt( colony, x, y ) {
 		if ( kindOf( place.k )?.light && Math.hypot( x - place.x, y - place.y ) <= BEACON_LIGHT ) return true;
 
 	}
+	for ( const site of colony?.sites ?? [] ) if ( site.x === x && site.y === y ) return true;
+	// (A place explored is lit: all of it, and its plots.)
+	for ( const id of colony?.explored ?? [] ) {
+
+		const one = DISTRICT.get( id );
+		if ( one && ( Math.hypot( x + 0.5 - one.x, y + 0.5 - one.y ) <= one.r + EXPLORE_LIGHT || PLOT_AT.get( `${ x },${ y }` )?.d === id ) ) return true;
+
+	}
 	return false;
 
 }
@@ -382,6 +404,30 @@ export function scout( colony, id, now ) {
 	run.scouted = [ ...run.scouted ?? [], id ];
 	run.stock.cash += SCOUT_PAY;
 	return { ok: true, colony: run, reward: SCOUT_PAY };
+
+}
+
+// --- Expeditions (Tom, 2026-12-19: "I do like the driving around part"). The far places stay dark
+// till you drive out to them: each opens its plots, with its own bonus. EXPLORE_PAY for the drive;
+// or a survey team goes for you, for surveyCost.
+export const EXPLORE_RANGE = 45;
+export const EXPLORE_PAY = 40;
+export const surveyCost = one => 150 * ( one?.far ?? 1 );
+// The far places `colony` could go and find now: of its level, and not been to.
+export const farOpen = colony => DISTRICTS.filter( one => one.far && one.far <= levelOf( colony ).n && ! reached( colony, one ) );
+// Finds district `id` at `now`, driven to (or `paid`: a survey team sent): { ok, colony, reward,
+// reason ('bad', 'done', 'level', 'cost') }.
+export function explore( colony, id, now, paid = false ) {
+
+	const run = runColony( colony, now );
+	const one = districtOf( id );
+	if ( ! one?.far ) return { ok: false, reason: 'bad', colony: run };
+	if ( reached( run, one ) ) return { ok: false, reason: 'done', colony: run };
+	if ( levelOf( run ).n < one.far ) return { ok: false, reason: 'level', colony: run };
+	if ( paid && run.stock.cash < surveyCost( one ) ) return { ok: false, reason: 'cost', colony: run };
+	run.stock.cash += paid ? - surveyCost( one ) : EXPLORE_PAY;
+	run.explored = [ ...run.explored ?? [], id ];
+	return { ok: true, colony: run, reward: paid ? 0 : EXPLORE_PAY, district: one };
 
 }
 
@@ -623,7 +669,7 @@ export const onHQ = ( x, y ) => x >= HQ.x && x < HQ.x + HQ.w && y >= HQ.y && y <
 // A new colony at `now`.
 export function newColony( now ) {
 
-	return { digs: {}, friendship: 0, visits: {}, seed: now >>> 0, at: now, stock: { ...START }, zones: {}, places: [], spent: 0, trip: now, found: [], scouted: [], goals: [], hauled: 0, rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0 };
+	return { digs: {}, friendship: 0, visits: {}, seed: now >>> 0, at: now, stock: { ...START }, zones: {}, places: [], spent: 0, trip: now, found: [], scouted: [], goals: [], hauled: 0, rocks: {}, people: 0, filled: [], orders: 0, techs: [], land: 0, outposts: {}, cargo: [], exported: 0, terraformed: 0, sites: [], explored: [], events: [], wishes: [] };
 
 }
 
@@ -793,12 +839,16 @@ export function suggestedZones( colony ) {
 
 }
 
+const RAILED = [ 'digger', 'drill', 'smelter', 'glassworks' ];
 export function effectsOf( colony, place ) {
 
 	const near = colony.places.filter( one => adjacent( one, place ) ).map( one => one.k );
 	const effects = [];
 	const plot = planned( colony ) ? plotAt( place.x, place.y ) : null;
 	if ( plot?.perk && plot.k === place.k ) effects.push( [ plot.perk, ( place.k === 'habitat' ? 'tax' : place.k === 'solar' ? 'power' : 'output' ) + ' (' + districtOf( plot.d ).name + ')' ] );
+	if ( plot && RAILED.includes( place.k ) && colony.places.some( one => one.k === 'rail' && plotAt( one.x, one.y )?.d === plot.d ) ) effects.push( [ 25, 'output (rail line)' ] );
+	if ( place.k === 'habitat' && colony.places.some( one => one.k === 'monument' ) ) effects.push( [ 10, 'tax (the monument)' ] );
+	if ( ( place.k === 'habitat' || place.k === 'greenhouse' ) && colony.places.some( one => one.k === 'dome' ) ) effects.push( [ place.k === 'habitat' ? 30 : 15, ( place.k === 'habitat' ? 'tax' : 'output' ) + ' (the garden dome)' ] );
 	const zone = planned( colony ) ? '' : zoneAt( colony, place.x, place.y );
 	if ( matches( place.k, zone ) ) {
 
@@ -865,7 +915,7 @@ function layoutOf( colony ) {
 		const n = id === 'habitat' ? Math.floor( homesEach( colony, kindOf( id ) ) * timesOf( place ) ) : timesOf( place );
 		counts[ id ] = ( counts[ id ] ?? 0 ) + n;
 		const perk = planned( colony ) && plotAt( place.x, place.y )?.k === id && plotAt( place.x, place.y ).perk;
-		if ( ! perk && ! zoneAt( colony, place.x, place.y ) && ! [ 'solar', 'smelter', 'electrolyser', 'habitat', ...FACTORIES ].includes( id ) ) continue;
+		if ( ! perk && ! zoneAt( colony, place.x, place.y ) && ! [ 'solar', 'smelter', 'electrolyser', 'habitat', 'greenhouse', ...RAILED, ...FACTORIES ].includes( id ) ) continue;
 		for ( const [ percent ] of effectsOf( colony, place ) ) extra[ id ] = ( extra[ id ] ?? 0 ) + n * percent / 100;
 
 	}
@@ -1098,11 +1148,26 @@ function copyDigs( colony ) {
 
 export function runColony( colony, now ) {
 
-	const out = { ...colony, digs: copyDigs( colony ), stock: { ...colony.stock }, places: colony.places, rocks: { ...colony.rocks }, people: colony.people ?? 0, cargo: [ ...colony.cargo ?? [] ] };
+	const out = { ...colony, digs: copyDigs( colony ), stock: { ...colony.stock }, places: colony.places, rocks: { ...colony.rocks }, people: colony.people ?? 0, cargo: [ ...colony.cargo ?? [] ], sites: [ ...colony.sites ?? [] ] };
 	let t = Math.max( colony.at, now - RUN_MOST * HOUR );
-	const store = storeOf( out );
-	const homes = homesOf( out );
-	const layout = layoutOf( out );
+	let store, homes, layout;
+	const settle = () => {
+
+		store = storeOf( out );
+		homes = homesOf( out );
+		layout = layoutOf( out );
+
+	};
+	settle();
+	// A building site's done when it's due: it joins the buildings, and starts work.
+	const raise = at => {
+
+		if ( ! out.sites.some( site => site.due <= at ) ) return;
+		out.places = [ ...out.places, ...out.sites.filter( site => site.due <= at ).map( ( { k, x, y } ) => ( { k, x, y } ) ) ];
+		out.sites = out.sites.filter( site => site.due > at );
+		settle();
+
+	};
 	// The outposts fill their own stores, needing nothing.
 	if ( out.outposts && Object.keys( out.outposts ).length ) {
 
@@ -1129,6 +1194,7 @@ export function runColony( colony, now ) {
 	if ( out.manifest && landing <= t ) deliver();
 	while ( t < now ) {
 
+		raise( t );
 		// Cargo runs land when they're due, as far as the stores hold.
 		if ( out.cargo.length && out.cargo.some( run => run.due <= t ) ) {
 
@@ -1140,7 +1206,8 @@ export function runColony( colony, now ) {
 		// Steps end at a ship's landing, so it lands on time.
 		const ship = ( Math.floor( t / SHIP_EVERY ) + 1 ) * SHIP_EVERY;
 		const due = out.cargo.length ? Math.min( ...out.cargo.map( run => run.due ) ) : Infinity;
-		const dt = Math.min( STEP, now - t, ship - t, due > t ? due - t : STEP );
+		const built = out.sites.length ? Math.min( ...out.sites.map( site => site.due ) ) : Infinity;
+		const dt = Math.min( STEP, now - t, ship - t, due > t ? due - t : STEP, built > t ? built - t : STEP );
 		work( out, t, dt, store, null, layout );
 		t += dt;
 		if ( out.manifest && t === landing ) deliver();
@@ -1167,6 +1234,7 @@ export function runColony( colony, now ) {
 
 	}
 
+	raise( now );
 	out.at = Math.max( colony.at, now );
 	return out;
 
@@ -1240,8 +1308,8 @@ const NEEDS = {
 
 export function missingBuilding( colony, id ) {
 
-	if ( id === 'plastics' && ! colony.places.some( p => p.k === 'pilot' || p.k === 'methane' ) ) return 'pilot';
-	return NEEDS[ id ]?.find( k => ! colony.places.some( place => place.k === k ) );
+	if ( id === 'plastics' && ! raised( colony ).some( p => p.k === 'pilot' || p.k === 'methane' ) ) return 'pilot';
+	return NEEDS[ id ]?.find( k => ! raised( colony ).some( place => place.k === k ) );
 
 }
 
@@ -1252,8 +1320,9 @@ export function buildBlock( colony, id, x, y ) {
 	const { lo, hi } = rangeOf( colony );
 	if ( ! Number.isInteger( x ) || ! Number.isInteger( y ) || x < lo || y < lo || x > hi || y > hi ) return 'grid';
 	if ( onHQ( x, y ) ) return 'hq';
-	if ( colony.places.some( place => place.x === x && place.y === y ) ) return 'taken';
+	if ( raised( colony ).some( place => place.x === x && place.y === y ) ) return 'taken';
 	if ( kind.retired ) return 'retired';
+	if ( planned( colony ) && plotAt( x, y )?.k === id && ! reached( colony, districtOf( plotAt( x, y ).d ) ) ) return 'far';
 	if ( ! litAt( colony, x, y ) ) return 'dark';
 	if ( planned( colony ) && plotAt( x, y )?.k !== id ) return 'plan';
 	const zone = planned( colony ) ? '' : zoneAt( colony, x, y );
@@ -1266,7 +1335,7 @@ export function buildBlock( colony, id, x, y ) {
 	if ( kind.level && levelOf( colony ).n < kind.level ) return 'level';
 	if ( kind.friendship > ( colony.friendship ?? 0 ) ) return 'friendship';
 	if ( kind.tech && ! hasTech( colony, kind.tech ) ) return 'tech';
-	if ( kind.one && colony.places.some( place => place.k === id ) ) return 'one';
+	if ( kind.one && raised( colony ).some( place => place.k === id ) ) return 'one';
 	const missing = missingBuilding( colony, id );
 	if ( missing ) return 'needs-' + missing;
 	if ( ! affords( colony, kind.cost ) ) return 'cost';
@@ -1282,10 +1351,140 @@ export function build( colony, id, x, y, now ) {
 	const reason = buildBlock( run, id, x, y );
 	if ( reason ) return { ok: false, reason, colony: run };
 	const kind = kindOf( id );
+	// (A colonist who asked for one of these pays for it: wishNow, before it's there.)
+	const wish = wishNow( run, now );
 	for ( const [ res, n ] of Object.entries( kind.cost ) ) run.stock[ res ] -= n;
-	run.places = [ ...run.places, { k: id, x, y } ];
+	const ms = planned( run ) ? buildMs( id ) : 0;
+	if ( ms ) run.sites = [ ...run.sites ?? [], { k: id, x, y, due: now + ms } ];
+	else run.places = [ ...run.places, { k: id, x, y } ];
 	run.spent += worthOf( kind.cost );
-	return { ok: true, colony: run };
+	if ( wish?.k !== id ) return { ok: true, colony: run, ...ms ? { due: now + ms } : {} };
+	run.stock.cash += wish.pay;
+	run.wishes = [ ...( run.wishes ?? [] ).slice( - 5 ), wish.id ];
+	return { ok: true, colony: run, wish, ...ms ? { due: now + ms } : {} };
+
+}
+
+// --- Building sites (Tom, 2026-12-19: driving jobs that build things). The bigger buildings take a
+// while to go up: buildMs, by their price. Till then they're a site, and make nothing. Drive the
+// truck out to one with a load of materials and it's done there and then, with a bonus (supply).
+export function buildMs( id ) {
+
+	const kind = kindOf( id );
+	const cash = kind?.cost?.cash ?? 0;
+	if ( ! kind || kind.light || cash <= 75 ) return 0;
+	return Math.min( 30, Math.max( 2, Math.round( cash / 60 ) ) ) * 60000;
+
+}
+export const SUPPLY_RANGE = 30;
+export const supplyPay = id => Math.max( 15, Math.round( ( kindOf( id )?.cost?.cash ?? 0 ) * 0.12 ) );
+export const siteAt = ( colony, x, y ) => ( colony?.sites ?? [] ).find( site => site.x === x && site.y === y ) ?? null;
+// Finishes the site at ( x, y ) at `now`, the truck there with materials: { ok, colony, pay, kind,
+// reason ('none') }.
+export function supply( colony, x, y, now ) {
+
+	const run = runColony( colony, now );
+	const site = siteAt( run, x, y );
+	if ( ! site ) return { ok: false, reason: 'none', colony: run };
+	run.sites = run.sites.filter( one => one !== site );
+	run.places = [ ...run.places, { k: site.k, x, y } ];
+	const pay = supplyPay( site.k );
+	run.stock.cash += pay;
+	run.supplied = ( run.supplied ?? 0 ) + 1;
+	return { ok: true, colony: run, pay, kind: site.k };
+
+}
+
+// --- Things that happen (Tom said yes to "dust storms, meteor strikes, supply ship drops you drive
+// out to collect"). One at a time, each for EVENT_EVERY, the same for a colony whoever asks (its
+// seed and the clock): eventAt. Drive to it and it pays (claimEvent). Miss it and nothing's lost.
+export const EVENT_EVERY = 12 * 60000;
+export const EVENT_RANGE = 40;
+export const EVENTS = [
+	{ k: 'pod', icon: '📦', name: 'Supply pod', text: 'A supply pod from Earth came down off course. Drive out and bring it in.', pay: { cash: 60, steel: 20 } },
+	{ k: 'meteor', icon: '☄️', name: 'Meteor strike', text: 'A meteor hit the plain. There\'s good ore in the crater while it\'s warm.', pay: { cash: 20, ore: 60 }, rich: { metals: 3 } },
+	{ k: 'rover', icon: '🆘', name: 'Stranded rover', text: 'A survey rover is stuck in the sand. Drive out and tow it free.', pay: { cash: 90 } },
+	{ k: 'repair', icon: '🔧', name: 'Storm damage', text: 'The last dust storm left sand in the works. Drive over and clear it.', pay: { cash: 50 } },
+];
+// The event open for `colony` at `now`: { id, k, icon, name, text, pay, east, north, until, place
+// (a repair's building) }, or null (a quiet spell, or it's been done). From the first load hauled.
+export function eventAt( colony, now ) {
+
+	if ( ! colony || ( ( colony.hauled ?? 0 ) < 1 && levelOf( colony ).n < 2 ) ) return null;
+	const id = Math.floor( now / EVENT_EVERY );
+	if ( ( colony.events ?? [] ).includes( id ) ) return null;
+	let h = mix( ( colony.seed ^ Math.imul( id, 0x9e3779b1 ) ) >>> 0 );
+	if ( h % 4 === 0 ) return null;
+	const level = levelOf( colony ).n;
+	let kind = EVENTS[ ( h = mix( h ) ) % EVENTS.length ];
+	if ( kind.k === 'repair' && colony.places.length < 3 ) kind = EVENTS[ 0 ];
+	const times = 1 + ( level - 1 ) * 0.5;
+	const pay = Object.fromEntries( Object.entries( { ...kind.pay, ...level >= 3 ? kind.rich : {} } ).map( ( [ res, n ] ) => [ res, Math.round( n * times ) ] ) );
+	const base = { id, k: kind.k, icon: kind.icon, name: kind.name, text: kind.text, pay, until: ( id + 1 ) * EVENT_EVERY };
+	if ( kind.k === 'repair' ) {
+
+		const place = colony.places[ ( h = mix( h ) ) % colony.places.length ];
+		return { ...base, ...cellMiddle( place.x, place.y ), place: { k: place.k, x: place.x, y: place.y }, text: `The last dust storm left sand in the ${ kindOf( place.k ).name.toLowerCase() }. Drive over and clear it.` };
+
+	}
+	const turn = ( ( h = mix( h ) ) % 360 ) * RAD, far = 260 + ( h = mix( h ) ) % 380;
+	return { ...base, east: Math.round( Math.sin( turn ) * far ), north: Math.round( Math.cos( turn ) * far ) };
+
+}
+// Does event `id` at `now`, driven to: { ok, colony, pay, event, reason ('gone') }.
+export function claimEvent( colony, id, now ) {
+
+	const run = runColony( colony, now );
+	const event = eventAt( run, now );
+	if ( ! event || event.id !== id ) return { ok: false, reason: 'gone', colony: run };
+	const store = storeOf( run );
+	for ( const [ res, n ] of Object.entries( event.pay ) ) run.stock[ res ] = res === 'cash' ? run.stock.cash + n : Math.min( capOf( store, res ), ( run.stock[ res ] ?? 0 ) + n );
+	run.events = [ ...( run.events ?? [] ).slice( - 5 ), id ];
+	return { ok: true, colony: run, pay: event.pay, event };
+
+}
+
+// --- Colonists who matter (Tom said yes to "a few named people with requests that pay well"). One
+// of them asks for something the plan has a plot for, each WISH_EVERY: wishNow. Build it while
+// they're asking and they pay toward it (build does that).
+export const WISH_EVERY = 20 * 60000;
+export const FOLK = [ 'Ines Okafor', 'Tavi Lindqvist', 'Maro Benally', 'Suda Achterberg', 'Jun Halloran', 'Petra Voss', 'Dax Ferreira', 'Noor Calloway' ];
+const WANTS = {
+	solar: 'The lights dim every time the smelter starts.',
+	drill: 'We\'re rationing showers again.',
+	tank: 'We keep pouring good water on the sand.',
+	yard: 'There\'s ore piled up to the airlock.',
+	rack: 'I\'m stacking steel in the corridor.',
+	gastank: 'I\'d sleep better with more air in reserve.',
+	pantry: 'One bad harvest and we\'re on ration bars.',
+	habitat: 'My sister\'s on the next ship and there\'s no bunk for her.',
+	greenhouse: 'I\'d give a week\'s pay for a fresh tomato.',
+	electrolyser: 'The air in here is getting thin.',
+	smelter: 'We\'re short of steel for every job going.',
+	digger: 'Hauling every rock by truck is wearing the crew out.',
+	glassworks: 'I want a window. A real one.',
+	workshop: 'I\'m fixing rovers with parts from other rovers.',
+	warehouse: 'The goods are stacked outside in the dust.',
+	reactor: 'One long storm and we go dark.',
+	lab: 'There\'s so much here nobody has studied.',
+	monument: 'We should mark where we first landed.',
+	dome: 'The children have never walked on grass.',
+	rail: 'The trucks can\'t keep up with the diggers.',
+};
+// The wish open for `colony` at `now`: { id, who, k, pay, why, until }, or null (no colonists yet,
+// nothing they could ask for, or this one's granted).
+export function wishNow( colony, now ) {
+
+	if ( ! planned( colony ) || ( colony.people ?? 0 ) < 1 ) return null;
+	const id = Math.floor( now / WISH_EVERY );
+	if ( ( colony.wishes ?? [] ).includes( id ) ) return null;
+	const level = levelOf( colony ).n;
+	const rank = k => mix( ( colony.seed ^ Math.imul( id, 0x85ebca6b ) ^ Math.imul( KINDS.findIndex( kind => kind.id === k ) + 1, 0xc2b2ae35 ) ) >>> 0 );
+	// (The same wish all the while it's open, whatever else gets built: the lowest rank of what could be.)
+	const kinds = [ ...new Set( openPlots( colony ).map( plot => plot.k ) ) ].filter( k => WANTS[ k ] && ( kindOf( k ).level ?? 1 ) <= level );
+	if ( ! kinds.length ) return null;
+	const k = kinds.reduce( ( best, one ) => rank( one ) < rank( best ) ? one : best );
+	return { id, who: FOLK[ mix( ( colony.seed ^ id ) >>> 0 ) % FOLK.length ], k, why: WANTS[ k ], pay: 30 + Math.round( ( kindOf( k ).cost.cash ?? 0 ) * 0.3 ), until: ( id + 1 ) * WISH_EVERY };
 
 }
 
@@ -1321,9 +1520,10 @@ export function placeCost( place ) {
 export function remove( colony, x, y, now ) {
 
 	const run = runColony( colony, now );
-	const place = run.places.find( one => one.x === x && one.y === y );
+	const place = run.places.find( one => one.x === x && one.y === y ) ?? siteAt( run, x, y );
 	if ( ! place ) return { ok: false, reason: 'none', colony: run };
 	run.places = run.places.filter( one => one !== place );
+	run.sites = run.sites.filter( one => one !== place );
 	const store = storeOf( run );
 	const back = {};
 	for ( const [ res, n ] of Object.entries( placeCost( place ) ) ) {
@@ -1653,6 +1853,8 @@ export function tidy( colony, now ) {
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
 		...colony.onBoard?.length ? { onBoard: [ ...colony.onBoard ] } : {},
 		...colony.aided ? { aided: colony.aided } : {},
+		sites: ( colony.sites ?? [] ).map( ( { k, x, y, due } ) => ( { k, x, y, due } ) ), explored: [ ...colony.explored ?? [] ], events: [ ...colony.events ?? [] ], wishes: [ ...colony.wishes ?? [] ],
+		...colony.supplied ? { supplied: colony.supplied } : {},
 		...colony.plan === 0 ? { plan: 0 } : {},
 	};
 
@@ -1682,6 +1884,11 @@ export function readColony( data ) {
 		exported: n( data.exported ), terraformed: n( data.terraformed ),
 		...Array.isArray( data.onBoard ) ? { onBoard: data.onBoard.filter( rockOf ) } : {},
 		...n( data.aided ) > 0 ? { aided: n( data.aided ) } : {},
+		...n( data.supplied ) > 0 ? { supplied: Math.floor( n( data.supplied ) ) } : {},
+		sites: Array.isArray( data.sites ) ? data.sites.filter( site => kindOf( site?.k ) && Number.isInteger( site.x ) && Number.isInteger( site.y ) && Number.isFinite( site.due ) ).map( ( { k, x, y, due } ) => ( { k, x, y, due } ) ) : [],
+		explored: DISTRICTS.filter( one => one.far && Array.isArray( data.explored ) && data.explored.includes( one.id ) ).map( one => one.id ),
+		events: Array.isArray( data.events ) ? data.events.filter( Number.isInteger ).slice( - 6 ) : [],
+		wishes: Array.isArray( data.wishes ) ? data.wishes.filter( Number.isInteger ).slice( - 6 ) : [],
 		filled: Array.isArray( data.filled ) ? data.filled.filter( id => typeof id === 'string' && /^\d+-\d+$/.test( id ) ).slice( - ORDERS ) : [],
 		places: data.places.filter( place => kindOf( place?.k ) && Number.isInteger( place.x ) && Number.isInteger( place.y ) ).map( ( { k, x, y, mk } ) => Number.isInteger( mk ) && mk > 1 && mk <= MKS.length ? { k, x, y, mk } : { k, x, y } ),
 		rocks: Object.fromEntries( Object.entries( data.rocks ?? {} ).filter( ( [ id, at ] ) => rockOf( id ) && Number.isFinite( at ) ) ),
@@ -1790,6 +1997,7 @@ export const GOALS = [
 	{ id: 'beacon', icon: '📡', text: 'Put up a beacon', why: 'A beacon lights the ground round it, so your base can spread toward what you found.', how: 'Beacon plots sit at the edge of the light. Tap a 📡 one.', pay: { cash: 40, steel: 10 }, done: c => has( c, 'beacon' ) },
 	{ id: 'store', icon: '🛢️', text: 'Build a store', why: 'Your lander holds only 300 of each thing.', how: 'A water tank, ore yard or steel rack: whichever runs full first.', pay: { cash: 40 }, done: c => has( c, 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse', 'depot', 'silo' ) },
 	{ id: 'outpost', icon: '⛺', text: 'Grow into an Outpost', why: 'Every building you put up grows the colony. Outposts take colonists.', how: 'Keep building: the bar up top shows how close you are.', pay: { cash: 80 }, done: c => levelOf( c ).n >= 2 },
+	{ id: 'explore', icon: '🚩', text: 'Drive out and claim a new place', why: 'Each place has ground that suits something: a basin for homes, a hard flat for industry.', how: 'Flags out on the plain mark places your scouts have seen. Tap Drive and go to one. (Or tap a flag from above and send a survey team.)', pay: { cash: 60 }, done: c => DISTRICTS.some( one => one.far && reached( c, one ) ) },
 	{ id: 'habitat', icon: '🏠', text: 'Build a habitat', why: 'Colonists pay rent, but they need homes.', how: 'Supply ships bring colonists for empty homes.', pay: { cash: 60 }, done: c => has( c, 'habitat' ) },
 	{ id: 'air', icon: '🫧', text: 'Keep them breathing: an oxygen plant', why: 'Colonists breathe oxygen. Short of it, they leave.', how: 'Its plot is next to an ice drill, for a bonus.', pay: { cash: 60 }, done: c => has( c, 'electrolyser' ) },
 	{ id: 'food', icon: '🥬', text: 'And eating: a greenhouse', why: 'Colonists eat food. Short of it, they leave.', how: 'Its plot is next to a habitat: fresh food, more rent.', pay: { cash: 60 }, done: c => has( c, 'greenhouse' ) },
