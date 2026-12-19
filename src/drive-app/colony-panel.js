@@ -1,5 +1,5 @@
 import './colony.css';
-import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, jobText, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, isIce, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, jobText, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, litAt, depositAt, foundDeposit, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, orderImport, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -158,12 +158,13 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 			const have = Math.floor( colony.stock[ res.id ] * 10 ) / 10;
 			const rate = Math.round( rates[ res.id ] );
-			const node = element( 'div', `store${ have >= rates.store ? ' full' : '' }` );
-			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'span', 'small muted', ` / ${ rates.store }` ),
+			const cap = rates.store[ res.id ];
+			const node = element( 'div', `store${ have >= cap ? ' full' : '' }` );
+			node.append( element( 'b', '', `${ res.icon } ${ have }` ), element( 'span', 'small muted', ` / ${ cap }` ),
 				element( 'span', `small rate${ rate < 0 ? ' down' : rate > 0 ? ' up' : '' }`, rate ? rateText( rate ) : '' ) );
 			node.title = res.name;
 			const bar = element( 'i' );
-			bar.style.width = `${ Math.min( 100, have / rates.store * 100 ) }%`;
+			bar.style.width = `${ Math.min( 100, have / cap * 100 ) }%`;
 			node.append( bar );
 			return node;
 
@@ -220,7 +221,22 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 	function drawGrid( colony ) {
 
 		const grid = dialog.querySelector( '.colony-grid' );
-		const { lo, hi, size } = rangeOf( colony );
+		// (Only as far as the light reaches, since the redesign: the plain's wider than a phone.)
+		const world = rangeOf();
+		let lo = Infinity, hi = - Infinity;
+		for ( let x = world.lo; x <= world.hi; x ++ ) for ( let y = world.lo; y <= world.hi; y ++ ) if ( litAt( colony, x, y ) ) {
+
+			lo = Math.min( lo, x, y );
+			hi = Math.max( hi, x, y );
+
+		}
+		const size = hi - lo + 1;
+		const shows = ( x, y ) => {
+
+			const one = depositAt( x, y );
+			return one && foundDeposit( colony, one ) ? one.res : '';
+
+		};
 		const line = element( 'div', 'build-preview small' );
 		let armed = null;
 		grid.style.setProperty( '--n', size );
@@ -248,7 +264,8 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 
 			const place = colony.places.find( one => one.x === x && one.y === y );
 			const kind = place ? kindOf( place.k ) : null;
-			const button = element( 'button', `cell${ isIce( x, y ) ? ' ice' : '' }${ place ? ' built' : '' }`, kind?.icon ?? '' );
+			const under = shows( x, y );
+			const button = element( 'button', `cell${ under === 'ice' ? ' ice' : under === 'ore' ? ' ore' : '' }${ place ? ' built' : '' }${ litAt( colony, x, y ) ? '' : ' dark' }`, kind?.icon ?? '' );
 			button.type = 'button';
 			button.style.gridColumn = `${ col( x ) }`;
 			button.style.gridRow = `${ row( y ) }`;
@@ -262,7 +279,7 @@ export function createColonyPanel( { player, go = () => {}, count = () => {}, to
 			button.dataset.x = x;
 			button.dataset.y = y;
 			if ( chosen && chosen.x === x && chosen.y === y ) button.classList.add( 'chosen' );
-			button.setAttribute( 'aria-label', place ? kind.name : `${ isIce( x, y ) ? 'Ice' : 'Empty' } cell` );
+			button.setAttribute( 'aria-label', place ? kind.name : `${ under === 'ice' ? 'Ice' : under === 'ore' ? 'Ore vein' : litAt( colony, x, y ) ? 'Empty' : 'Dark' } cell` );
 			if ( picked && ! place ) {
 
 				const block = buildBlock( colony, picked, x, y );
@@ -501,14 +518,21 @@ export function nextStep( colony, rates ) {
 		? `Out of steel and dollars: smash rocks at the ⛏️ <b>quarry</b> and sell the ore (💵), or wait ${ waitText( aidFrom( colony ) - nowMs() ) } for Earth's next aid.`
 		: 'Out of steel and dollars? Ask Earth for <b>aid</b> (🆘): enough to get going again.';
 	if ( ! has( 'solar' ) ) return 'Build a 🔆 <b>solar array</b>: your lander only makes a little power.';
-	if ( ! has( 'drill' ) ) return 'Build an 🧊 <b>ice drill</b> on one of the pale ice cells for water.';
+	if ( ! has( 'drill' ) ) return 'Build an 🧊 <b>ice drill</b> on the pale ice for water.';
 	if ( ! has( 'smelter' ) ) return 'Build a 🏭 <b>smelter</b>: it turns ore and water into steel, and steel builds everything.';
 	if ( colony.stock.cash < 60 ) return `Low on Mars dollars: <b>sell</b> some steel to Earth (💵, $${ PRICES.steel } each), or ore and water, to build more.`;
 	if ( rates.power.share < 1 ) return `Not enough power (everything's at ${ Math.round( rates.power.share * 100 ) }%): build 🔆 solar arrays${ colony.stock.steel >= 100 ? ' or a ☢️ reactor' : '' }.`;
 	if ( rates.ore < 0 && colony.stock.ore > 1 && colony.stock.ore / - rates.ore < 1.5 ) return `Ore runs out in ${ Math.max( 1, Math.round( colony.stock.ore / - rates.ore * 60 ) ) } min: drive to the ⛏️ <b>quarry</b>, smash rocks fast and bring them to the lander's green ring (or build a ⛏️ digger).`;
 	if ( rates.why === 'ore' || colony.stock.ore < 30 ) return 'Drive to the ⛏️ <b>quarry</b>, smash rocks fast, and bring the ore to the lander\'s green ring.';
 	if ( rates.why === 'water' ) return 'Your smelter is out of water: build another 🧊 ice drill on the ice.';
-	if ( rates.why === 'full' || ! has( 'depot' ) ) return 'Build a 📦 <b>storage depot</b> so your stores hold more.';
+	const full = RESOURCES.find( res => ( colony.stock[ res.id ] ?? 0 ) >= rates.store[ res.id ] - 0.5 && ( rates[ res.id ] ?? 0 ) >= 0 && colony.stock[ res.id ] > 0 );
+	if ( full ) {
+
+		const store = KINDS.find( kind => ! kind.retired && kind.holds?.[ full.id ] );
+		return `Your ${ full.name.toLowerCase() } is full: build a ${ store.icon } <b>${ store.name.toLowerCase() }</b> to hold more.`;
+
+	}
+	if ( ! has( 'beacon' ) ) return 'Put up a 📡 <b>beacon</b> near the edge of the light: it lights more ground to build on.';
 	if ( ! has( 'digger' ) ) return 'Build a ⛏️ <b>regolith digger</b>: it mines ore while you\'re away.';
 	if ( colony.places.filter( place => place.k === 'smelter' ).length < 2 ) return 'A second 🏭 smelter doubles your steel (it needs the power and water for it).';
 	const level = levelOf( colony );
@@ -529,7 +553,6 @@ export function nextStep( colony, rates ) {
 
 		if ( ! has( 'lab' ) ) return 'You\'re a Settlement: build a 🔬 <b>research lab</b> (it needs 3 crew) and open the research tree (🔬 Grow).';
 		if ( ! colony.techs?.length ) return colony.stock.science >= 40 ? 'Research your first upgrade: open <b>🔬 Grow</b>.' : 'Your lab is making research points: spend them in <b>🔬 Grow</b>.';
-		if ( ! colony.land ) return 'Buy a ring of <b>land</b> (🔬 Grow) to grow your grid, with new ice in it.';
 		if ( ! colony.techs.includes( 'sabatier' ) ) return 'Research the <b>Sabatier process</b> for rocket fuel: the outposts and spaceport need it.';
 
 	}
@@ -668,7 +691,8 @@ export function placeStatus( colony, place ) {
 	let now;
 	if ( kind.solar ) now = `All arrays make ⚡ ${ ratesOf( colony, nowMs() ).power.solar.toFixed( 1 ) } power.`;
 	else if ( kind.power ) now = `Making ⚡ ${ kind.power } power.`;
-	else if ( kind.store ) now = `Every store holds ${ kind.store } more (${ ratesOf( colony, nowMs() ).store } each now).`;
+	else if ( kind.store ) now = `Every store holds ${ kind.store } more.`;
+	else if ( kind.holds ) now = `Holds ${ Object.entries( kind.holds ).map( ( [ res, n ] ) => `${ n } ${ RESOURCES.find( one => one.id === res )?.name.toLowerCase() ?? res }` ).join( ', ' ) } more (${ Object.keys( kind.holds ).slice( 0, 2 ).map( res => `${ RESOURCES.find( one => one.id === res )?.icon } ${ ratesOf( colony, nowMs() ).store[ res ] }` ).join( ', ' ) } now).`;
 	else if ( kind.homes ) now = `${ Math.floor( colony.people ?? 0 ) } colonists live in your ${ homesOf( colony ) } homes.`;
 	else now = parts.length ? `Now${ same > 1 ? ` (all ${ same })` : '' }: ${ parts.map( ( [ res, n ] ) => `${ icon( res ) } ${ rateText( n ) }` ).join( ' · ' ) }` : 'Not making anything right now.';
 	const limit = limits[ place.k ];
@@ -761,10 +785,14 @@ export function why( reason, kind = null ) {
 		tech: kind?.tech ? `Research ${ TECHS.find( tech => tech.id === kind.tech ).name } first (🔬 Grow).` : 'Research it first.',
 		gone: 'That order\'s gone: Earth has new ones.',
 		done: 'You\'ve filled that one already.',
-		ice: 'Ice drills go on the ice: the pale cells.',
+		ice: 'Ice drills go on the ice: the pale patches.',
+		vein: 'Diggers go on an ore vein: the dark rusty patches.',
+		deposit: 'Keep the ice and ore for drills and diggers: build next to it.',
+		dark: 'Too far out: you can only build on lit ground. Put up a 📡 beacon near the edge of the light to reach further.',
+		retired: 'No new ones: build a store for each thing instead.',
 		taken: 'Something\'s built there already.',
 		hq: 'That\'s your lander.',
-		grid: 'Off the grid.',
+		grid: 'Too far from the colony.',
 		nickname: 'Pick a nickname to build: your colony is kept with it.',
 		offline: 'Couldn\'t reach the game just now. Try again.',
 		slow: 'Too many at once: try again in a minute.',
@@ -942,7 +970,7 @@ export function market( colonyNow, sellSome, tab = {} ) {
 					const pending = colony.manifest?.[ res.id ] ?? 0;
 					const locked = levelOf( colony ).n < res.from;
 					label.textContent = `${ res.icon } ${ res.name } · ${ locked ? 'Level ' + res.from : pending + ' booked' }`;
-					for ( const { qty, button } of buttons ) button.disabled = locked || booked( colony ) + qty > SHIP_CAP || colony.stock.cash < qty * IMPORTS[ res.id ] || colony.stock[ res.id ] + pending + qty > storeOf( colony );
+					for ( const { qty, button } of buttons ) button.disabled = locked || booked( colony ) + qty > SHIP_CAP || colony.stock.cash < qty * IMPORTS[ res.id ] || colony.stock[ res.id ] + pending + qty > storeOf( colony )[ res.id ];
 
 				}
 

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -63,7 +63,7 @@ const GRAVITY = 3.71;
 // the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
 // which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
 // colony.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onScout = () => {}, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
 
 	let world = null;
 	const built = new Map();
@@ -73,7 +73,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	const chunks = [];
 	let grid = null, traffic = null;
 	let gridZones, zoneLayer;
-	let gridLand = 0;
+	let gridKey = '';
+	let linesOn = false;
 	let gridStage = 0;
 	let skyK = 0;
 	let rocks = null;
@@ -218,14 +219,22 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 				if ( ! now.found?.includes( site.id ) && Math.hypot( here.east - site.east, here.north - site.north ) <= 160 ) onDiscover( site );
 
 			}
+			// A deposit out in the dark, driven out to.
+			for ( const one of DEPOSITS ) {
+
+				if ( foundDeposit( now, one ) ) continue;
+				const at = depositMiddle( one );
+				if ( Math.hypot( here.east - at.east, here.north - at.north ) <= SCOUT_RANGE ) onScout( one );
+
+			}
 
 		}
 
 		// The colony: its grid, lander and buildings near the car.
 		if ( fromHQ < NEAR ) {
 
-			if ( grid && ( ( now && ( now.land ?? 0 ) !== gridLand ) || stage.n !== gridStage ) ) dropGrid();
-			if ( ! grid ) makeGrid( body, now?.land ?? 0, stage.n );
+			if ( grid && ( ( now && groundKey( now ) !== gridKey ) || stage.n !== gridStage ) ) dropGrid();
+			if ( ! grid ) makeGrid( body, now, stage.n );
 			if ( gridZones !== now?.zones ) drawZones( now?.zones );
 			if ( look && now ) {
 
@@ -347,15 +356,17 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		}
 
-		const made = ( makers[ part.kind ] ?? makeDepot )();
-		const { east, north } = cellMiddle( part.x, part.y );
+		const made = ( makers[ part.kind ] ?? makeStore( part.kind ) ?? makeDepot )();
+		// Off the cell's middle and turned a little, each its own way (the same every time), so the
+		// base looks laid out by hand, not on a grid.
+		const { east, north, yaw } = part.kind === 'hq' ? { ...cellMiddle( part.x, part.y ), yaw: 180 } : placeOf( part );
 		const spot = placeAt( east, north );
-		// The cell's pad under it, then the building, facing south (toward the drop-in).
-		placeOn( body, made.model, spot.lat, spot.lon, 180, - 0.05 );
+		// The building, facing south (toward the drop-in), more or less.
+		placeOn( body, made.model, spot.lat, spot.lon, yaw, - 0.05 );
 		body.group.add( made.model );
 		if ( made.walls ) {
 
-			placeOn( body, made.walls, spot.lat, spot.lon, 180, - 0.05 );
+			placeOn( body, made.walls, spot.lat, spot.lon, yaw, - 0.05 );
 			colliders.add( made.walls );
 			if ( ! colliders.parent ) body.group.add( colliders );
 
@@ -384,9 +395,17 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
-	// The grid: faint lines over the plain (the land bought and all), the ice cells pale, each draped
-	// on the ground.
-	function makeGrid( body, land, stage ) {
+	// What the ground's drawing depends on: the light (beacons, land) and the deposits found.
+	function groundKey( now ) {
+
+		return [ now?.land ?? 0, ...( now?.places ?? [] ).filter( place => kindOf( place.k )?.light ).map( place => `${ place.x },${ place.y }` ), '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
+
+	}
+
+	// The ground (the redesign, 2026-12-19: no tiles): a soft line where the light ends, the deposits
+	// found (pale ice, rusty ore veins, organic patches), a ? over each one still out in the dark,
+	// and cell lines over the lit ground only while placing (showLines).
+	function makeGrid( body, now, stage ) {
 
 		const model = new Group();
 		model.name = 'mars-colony-grid';
@@ -398,26 +417,29 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		};
 
-		const { lo, hi, size } = rangeOf( { land } );
-		const half = size * GRID.cell / 2;
-		const points = [];
-		for ( let i = 0; i <= size; i ++ ) {
+		const half = rangeOf().size * GRID.cell / 2;
+		const colony = now ?? { places: [], land: 0 };
+		model.add( lightEdge( colony, ground ) );
+		const lines = cellLines( colony, ground );
+		lines.name = 'lines';
+		lines.visible = linesOn;
+		model.add( lines );
+		const found = DEPOSITS.filter( one => foundDeposit( colony, one ) );
+		const ice = found.filter( one => one.res === 'ice' ), ore = found.filter( one => one.res === 'ore' );
+		if ( ice.length ) model.add( groundPatches( ground, ice.flatMap( one => one.cells ), 'ice' ) );
+		if ( ore.length ) model.add( groundPatches( ground, ore.flatMap( one => one.cells ), 'ore' ) );
+		for ( const one of DEPOSITS ) {
 
-			const a = - half + i * GRID.cell;
-			for ( let s = 0; s < size * 2; s ++ ) {
-
-				const b0 = - half + s * GRID.cell / 2, b1 = b0 + GRID.cell / 2;
-				points.push( a, ground( a, b0 ) + 0.12, - b0, a, ground( a, b1 ) + 0.12, - b1 );
-				points.push( b0, ground( b0, a ) + 0.12, - a, b1, ground( b1, a ) + 0.12, - a );
-
-			}
+			if ( foundDeposit( colony, one ) ) continue;
+			const at = depositMiddle( one );
+			const mark = makeLabel( '?', one.res === 'ice' ? '#9fd8ff' : '#ff9d5c', 256 );
+			mark.scale.set( 7, 7, 1 );
+			mark.position.set( at.east, ground( at.east, at.north ) + 6, - at.north );
+			mark.name = 'scout-' + one.id;
+			const pole = box( 0.25, 5, 0.25, new MeshBasicMaterial( { color: 0xd8c0a8 } ), at.east, ground( at.east, at.north ) + 2.5, - at.north );
+			model.add( mark, pole );
 
 		}
-
-		const lines = new BufferGeometry();
-		lines.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
-		model.add( new LineSegments( lines, new LineBasicMaterial( { color: 0xfff0dc, transparent: true, opacity: 0.32, depthWrite: false } ) ) );
-		model.add( groundIce( ground, lo, hi ) );
 
 		// Terraformed far enough: meltwater pools round the grid (Thaw), and lichen (Green Mars).
 		if ( stage >= 4 ) {
@@ -446,7 +468,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		// placeOn turns it by the ground's up; its y is the height over the colony's middle.
 		body.group.add( model );
 		grid = model;
-		gridLand = land;
+		gridKey = groundKey( now );
 		gridStage = stage;
 
 	}
@@ -856,6 +878,14 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		anchor: () => world === COLONY.world ? anchor : null,
 		groundAt,
 		markCell,
+		// Cell lines over the lit ground, while placing.
+		showLines: on => {
+
+			linesOn = on;
+			const lines = grid?.getObjectByName( 'lines' );
+			if ( lines ) lines.visible = on;
+
+		},
 		get built() {
 
 			return [ ...built.keys() ];
@@ -901,41 +931,54 @@ function makePit() {
 export function makeTraffic( colony, ground, load = loadArt ) {
 
 	const group = new Group();
-	const edges = new Set(), vertices = [];
+	const vertices = [];
 	const cell = GRID.cell;
 	const point = ( x, z ) => new Vector3( x, ground( x, - z ) + 0.24, z );
-	function route( x, z, road = false ) {
 
-		const path = [ point( 0, 0 ) ];
-		let i = 0, j = 0;
-		while ( i !== x || j !== z ) {
+	// The tracks (the redesign: no grid): a worn track from the lander to each spot, bending gently
+	// one way or the other, with points a cell apart along it for whoever walks or drives it.
+	function track( x, z, bend = 0.12 ) {
 
-			const across = i !== x && ( ! road || j === Math.round( i * z / x ) );
-			const a = path.at( - 1 );
-			if ( across ) i += Math.sign( x );
-			else j += Math.sign( z );
-			const b = point( i * cell, j * cell );
-			path.push( b );
-			const key = `${ a.x + b.x },${ a.z + b.z }`;
-			if ( edges.has( key ) ) continue;
-			edges.add( key );
-			const width = road ? 2.1 : 0.85;
-			const side = new Vector3( across ? 0 : width, across ? 0 : 0.04, across ? width : 0 );
-			const left = a.clone().add( side ), right = b.clone().add( side );
-			side.x *= - 1;
-			side.z *= - 1;
-			const near = a.clone().add( side ), far = b.clone().add( side );
-			for ( const v of [ left, right, near, near, right, far ] ) vertices.push( v.x, v.y, v.z );
+		const length = Math.hypot( x, z );
+		if ( length < 1 ) return [ point( 0, 0 ) ];
+		const n = Math.max( 2, Math.round( length / cell ) );
+		const side = ( ( Math.round( x * 7 + z * 13 ) % 2 ) ? 1 : - 1 ) * bend * length;
+		const path = [];
+		for ( let k = 0; k <= n; k ++ ) {
+
+			const t = k / n, off = Math.sin( Math.PI * t ) * side;
+			path.push( point( x * t - z / length * off, z * t + x / length * off ) );
 
 		}
 		return path;
 
 	}
+	// One continuous ribbon per track, so there are no gaps where the segments meet.
+	function pave( path, width ) {
+
+		if ( path.length < 2 ) return;
+		const sides = path.map( ( a, k ) => {
+
+			const b = path[ Math.min( k + 1, path.length - 1 ) ], c = path[ Math.max( k - 1, 0 ) ];
+			const along = b.clone().sub( c ).setY( 0 ).normalize();
+			return new Vector3( - along.z * width, 0.02, along.x * width );
+
+		} );
+		for ( let k = 0; k + 1 < path.length; k ++ ) {
+
+			const a = path[ k ], b = path[ k + 1 ];
+			const left = a.clone().add( sides[ k ] ), right = b.clone().add( sides[ k + 1 ] );
+			const near = a.clone().sub( sides[ k ] ).setY( a.y + 0.02 ), far = b.clone().sub( sides[ k + 1 ] ).setY( b.y + 0.02 );
+			for ( const v of [ left, right, near, near, right, far ] ) vertices.push( v.x, v.y, v.z );
+
+		}
+
+	}
 
 	const limit = rangeOf( colony ).size / 2;
-	const highway = route( limit, Math.round( - limit * QUARRY.north / QUARRY.east ), true );
+	const highway = track( limit * cell, - limit * cell * QUARRY.north / QUARRY.east, 0.05 );
 	const corner = n => n - GRID.size / 2 + ( n >= GRID.size / 2 ? 1 : 0 );
-	const paths = colony.places.map( p => route( corner( p.x ), - corner( p.y ) ) );
+	const paths = colony.places.map( p => track( corner( p.x ) * cell, - corner( p.y ) * cell ) );
 	// Join home and workplace paths at their last shared junction.
 	const homes = [], jobs = [];
 	colony.places.forEach( ( p, i ) => {
@@ -953,9 +996,11 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		return home.slice( fork - 1 ).reverse().concat( job.slice( fork ) );
 
 	} );
+	pave( highway, 2.1 );
+	for ( const path of paths ) pave( path, 0.9 );
 	const paving = new BufferGeometry();
 	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
-	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x53423c, side: DoubleSide } ) );
+	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x5e4438, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ) );
 	group.add( roads );
 
 	// Merge coloured parts once per model. All walkers share a second batch for swinging legs.
@@ -1195,20 +1240,114 @@ export function makeZoneLayer( zones, groundAt ) {
 
 }
 
-function groundIce( ground, lo, hi ) {
+// Where building `part` ({ kind, x, y }) stands: its cell's middle give or take 2 m, turned up to 25°
+// off facing south, the same every time.
+export function placeOf( part ) {
 
-	let seed = 37;
+	let h = Math.imul( part.x * 73856093 ^ part.y * 19349663, 0x9e3779b1 ) >>> 0;
+	const next = () => ( h = Math.imul( h ^ ( h >>> 15 ), 0x2c1b3c6d ) >>> 0 ) / 0x100000000;
+	const { east, north } = cellMiddle( part.x, part.y );
+	// (Ice drills and diggers stay on their deposit's cell.)
+	const loose = [ 'drill', 'digger' ].includes( part.kind ) ? 0.6 : 2;
+	return { east: east + ( next() - 0.5 ) * 2 * loose, north: north + ( next() - 0.5 ) * 2 * loose, yaw: 180 + ( next() - 0.5 ) * 50 };
+
+}
+
+// The edge of the light (round the lander and each beacon, and any land bought before the redesign):
+// a soft dotted band on the ground, only where no other light covers it.
+function lightEdge( colony, ground ) {
+
+	const middle = ( x, y ) => cellMiddle( x, y );
+	const lander = middle( HQ.x + HQ.w / 2 - 0.5, HQ.y + HQ.h / 2 - 0.5 );
+	const lights = [ { ...lander, r: ( LIGHT + 0.3 ) * GRID.cell } ];
+	for ( const place of colony.places ) if ( kindOf( place.k )?.light ) lights.push( { ...middle( place.x, place.y ), r: ( BEACON_LIGHT + 0.3 ) * GRID.cell } );
+	const lit = ( east, north ) => {
+
+		const { x, y } = { x: Math.floor( east / GRID.cell + GRID.size / 2 ), y: Math.floor( north / GRID.cell + GRID.size / 2 ) };
+		return lights.some( one => Math.hypot( east - one.east, north - one.north ) < one.r - 0.5 ) || ( ( colony.land ?? 0 ) > 0 && litAt( { land: colony.land, places: [] }, x, y ) );
+
+	};
+	const vertices = [];
+	for ( const one of lights ) {
+
+		const n = Math.ceil( one.r * Math.PI * 2 / 3 );
+		for ( let i = 0; i < n; i += 2 ) {
+
+			const a0 = i / n * Math.PI * 2, a1 = ( i + 1.2 ) / n * Math.PI * 2;
+			const p0 = { east: one.east + Math.sin( a0 ) * one.r, north: one.north + Math.cos( a0 ) * one.r };
+			const p1 = { east: one.east + Math.sin( a1 ) * one.r, north: one.north + Math.cos( a1 ) * one.r };
+			if ( lit( p0.east, p0.north ) || lit( p1.east, p1.north ) ) continue;
+			const quad = [ [ p0, - 0.7 ], [ p1, - 0.7 ], [ p0, 0.7 ], [ p0, 0.7 ], [ p1, - 0.7 ], [ p1, 0.7 ] ];
+			for ( const [ p, d ] of quad ) {
+
+				const k = ( Math.hypot( p.east - one.east, p.north - one.north ) + d ) / one.r;
+				const east = one.east + ( p.east - one.east ) * k, north = one.north + ( p.north - one.north ) * k;
+				vertices.push( east, ground( east, north ) + 0.3, - north );
+
+			}
+
+		}
+
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	const mesh = new Mesh( geometry, new MeshBasicMaterial( { color: 0xfff2c4, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide } ) );
+	mesh.name = 'light-edge';
+	mesh.renderOrder = 1;
+	return mesh;
+
+}
+
+// Faint lines round each lit cell (shown while placing).
+function cellLines( colony, ground ) {
+
+	const { lo, hi } = rangeOf();
+	const points = [];
+	const seg = ( e0, n0, e1, n1 ) => points.push( e0, ground( e0, n0 ) + 0.15, - n0, e1, ground( e1, n1 ) + 0.15, - n1 );
+	for ( let x = lo; x <= hi; x ++ ) for ( let y = lo; y <= hi; y ++ ) {
+
+		if ( ! litAt( colony, x, y ) ) continue;
+		const { east, north } = cellMiddle( x, y );
+		const h = GRID.cell / 2;
+		seg( east - h, north - h, east + h, north - h );
+		seg( east - h, north - h, east - h, north + h );
+		if ( ! litAt( colony, x + 1, y ) ) seg( east + h, north - h, east + h, north + h );
+		if ( ! litAt( colony, x, y + 1 ) ) seg( east - h, north + h, east + h, north + h );
+
+	}
+	const lines = new BufferGeometry();
+	lines.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
+	return new LineSegments( lines, new LineBasicMaterial( { color: 0xfff0dc, transparent: true, opacity: 0.28, depthWrite: false } ) );
+
+}
+
+// A deposit's ground, painted: frosty ice (pale blue, cracked) or an ore vein (rust-dark with
+// glinting nuggets), as overlapping rough discs over its cells so it reads as a natural patch.
+const patchMaps = {};
+function patchMap( kind ) {
+
+	if ( patchMaps[ kind ] ) return patchMaps[ kind ];
+	let seed = kind === 'ice' ? 37 : 91;
 	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = 256;
 	const ctx = canvas.getContext( '2d' );
-	const wash = ctx.createLinearGradient( 0, 40, 256, 190 );
-	wash.addColorStop( 0, '#effaff' );
-	wash.addColorStop( 0.55, '#a6d1e7' );
-	wash.addColorStop( 1, '#e3faff' );
+	const wash = ctx.createRadialGradient( 128, 128, 10, 128, 128, 128 );
+	if ( kind === 'ice' ) {
+
+		wash.addColorStop( 0, '#f2fbff' );
+		wash.addColorStop( 0.6, '#b4d9ec' );
+		wash.addColorStop( 1, '#d9eef7' );
+
+	} else {
+
+		wash.addColorStop( 0, '#4a2418' );
+		wash.addColorStop( 0.6, '#5e2e1c' );
+		wash.addColorStop( 1, '#7a3f26' );
+
+	}
 	ctx.fillStyle = wash;
 	ctx.fillRect( 0, 0, 256, 256 );
-	// Dark fissures with a bright lip and narrower side branches.
 	function crack( x, y, angle, steps, width ) {
 
 		ctx.beginPath();
@@ -1221,57 +1360,77 @@ function groundIce( ground, lo, hi ) {
 			ctx.lineTo( x, y );
 
 		}
-		ctx.strokeStyle = '#ffffffaa';
+		ctx.strokeStyle = kind === 'ice' ? '#ffffffaa' : '#2a120a';
 		ctx.lineWidth = width + 2;
 		ctx.stroke();
-		ctx.strokeStyle = '#447491bc';
+		ctx.strokeStyle = kind === 'ice' ? '#447491bc' : '#c8662e';
 		ctx.lineWidth = width;
 		ctx.stroke();
 		if ( width > 1 ) for ( const turn of [ - 0.8, 0.6 ] ) crack( x, y, angle + turn, 10, 0.9 );
 
 	}
-	for ( let i = 0; i < 5; i ++ ) crack( 112, 138, i * 1.25, 7 + i, 1.8 );
-	for ( let x = 0; x < 256; x ++ ) for ( let y = 0; y < 256; y ++ ) {
+	for ( let i = 0; i < 5; i ++ ) crack( 112 + random() * 30, 128 + random() * 20, i * 1.25, 7 + i, 1.8 );
+	// Specks: frost, or nuggets of ore.
+	for ( let i = 0; i < 900; i ++ ) {
 
-		const edge = Math.min( x, y, 255 - x, 255 - y );
-		if ( edge < random() * 17 ) ctx.clearRect( x, y, 1, 1 );
-		else if ( random() < ( edge < 25 ? 0.55 : 0.08 ) ) {
-
-			ctx.fillStyle = '#ffffffaa';
-			ctx.fillRect( x, y, 1, 1 );
-
-		}
+		ctx.fillStyle = kind === 'ice' ? '#ffffffaa' : random() < 0.3 ? '#ffb347' : '#9b4b28';
+		const r = random() < 0.1 ? 3 : 1.2;
+		ctx.fillRect( random() * 256, random() * 256, r, r );
 
 	}
+	// A rough round edge, cut out (alphaTest).
+	const image = ctx.getImageData( 0, 0, 256, 256 );
+	for ( let y = 0; y < 256; y ++ ) for ( let x = 0; x < 256; x ++ ) {
+
+		const d = Math.hypot( x - 128, y - 128 ) / 128 + ( random() - 0.5 ) * 0.12 + 0.06 * Math.sin( Math.atan2( y - 128, x - 128 ) * 5 );
+		if ( d > 0.92 ) image.data[ ( y * 256 + x ) * 4 + 3 ] = 0;
+
+	}
+	ctx.putImageData( image, 0, 0 );
 	const map = new CanvasTexture( canvas );
 	map.colorSpace = SRGBColorSpace;
-	const slabs = [];
-	for ( const [ x, y ] of ICE ) {
+	patchMaps[ kind ] = map;
+	return map;
 
-		if ( x < lo || y < lo || x > hi || y > hi ) continue;
-		const { east, north } = cellMiddle( x, y );
-		const size = GRID.cell - 0.35;
-		const { geometry } = drape( ( de, dn ) => {
+}
 
-			const rim = Math.max( Math.abs( de ), Math.abs( dn ) );
-			return ground( east + de, north + dn ) + 0.06 + Math.min( 1, ( size / 2 - rim ) / 1.6 ) * 0.21 + random() * 0.06;
+function groundPatches( ground, cells, kind ) {
 
-		}, size, 12 );
-		const pos = geometry.attributes.position, uv = [];
-		for ( let i = 0; i < pos.count; i ++ ) {
+	let seed = kind === 'ice' ? 11 : 29;
+	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
+	const discs = [];
+	for ( const [ x, y ] of cells ) {
 
-			const u = pos.getX( i ) / size, v = - pos.getZ( i ) / size;
-			uv.push( 0.5 + ( x % 2 ? v : u ), 0.5 + ( y % 2 ? - 1 : 1 ) * ( x % 2 ? u : v ) );
-			pos.setX( i, east + u * ( size - random() * 0.8 - v * v * 4 ) );
-			pos.setZ( i, - north - v * ( size - random() * 0.8 - u * u * 4 ) );
+		const { east: e0, north: n0 } = cellMiddle( x, y );
+		// Two rough discs a cell, a little apart, so a patch has no straight edge.
+		for ( let k = 0; k < 2; k ++ ) {
+
+			const east = e0 + ( random() - 0.5 ) * 6, north = n0 + ( random() - 0.5 ) * 6;
+			const size = GRID.cell * ( 1.05 + random() * 0.35 );
+			const lift = kind === 'ice' ? 0.12 : 0.08;
+			const { geometry } = drape( ( de, dn ) => ground( east + de, north + dn ) + lift + k * 0.02 + Math.max( 0, 1 - Math.hypot( de, dn ) / ( size / 2 ) ) * ( kind === 'ice' ? 0.25 : 0.12 ), size, 10 );
+			const pos = geometry.attributes.position, uv = [];
+			const turn = random() * Math.PI * 2;
+			for ( let i = 0; i < pos.count; i ++ ) {
+
+				const u = pos.getX( i ) / size, v = - pos.getZ( i ) / size;
+				uv.push( 0.5 + u * Math.cos( turn ) - v * Math.sin( turn ), 0.5 + u * Math.sin( turn ) + v * Math.cos( turn ) );
+				pos.setX( i, east + pos.getX( i ) );
+				pos.setZ( i, pos.getZ( i ) - north );
+
+			}
+			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
+			discs.push( geometry );
 
 		}
-		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
-		geometry.computeVertexNormals();
-		slabs.push( geometry );
 
 	}
-	return new Mesh( mergeGeometries( slabs ), new MeshStandardMaterial( { map, alphaTest: 0.48, roughness: 0.26, emissive: 0x5689ba, emissiveIntensity: 0.22 } ) );
+	const material = kind === 'ice'
+		? new MeshStandardMaterial( { map: patchMap( kind ), alphaTest: 0.5, roughness: 0.26, emissive: 0x5689ba, emissiveIntensity: 0.22 } )
+		: new MeshStandardMaterial( { map: patchMap( kind ), alphaTest: 0.5, roughness: 0.8, metalness: 0.2, emissive: 0x3a1204, emissiveIntensity: 0.3 } );
+	const mesh = new Mesh( mergeGeometries( discs ), material );
+	mesh.name = kind === 'ice' ? 'ice' : 'ore-veins';
+	return mesh;
 
 }
 
@@ -1341,24 +1500,25 @@ function makeRing( body, reach, centre = { east: 0, north: 0 }, colour = GREEN )
 
 }
 
-function makeLabel( text, colour ) {
+function makeLabel( text, colour, wide = 1024 ) {
 
 	const canvas = document.createElement( 'canvas' );
-	canvas.width = 1024;
+	canvas.width = wide;
 	canvas.height = 256;
 	const ctx = canvas.getContext( '2d' );
-	ctx.font = '900 64px system-ui, sans-serif';
+	ctx.font = wide < 512 ? '900 150px system-ui, sans-serif' : '900 64px system-ui, sans-serif';
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
 	ctx.fillStyle = 'rgba( 10, 14, 26, 0.85 )';
 	ctx.strokeStyle = colour;
 	ctx.lineWidth = 10;
 	ctx.beginPath();
-	ctx.roundRect( 12, 48, 1000, 160, 40 );
+	if ( wide < 512 ) ctx.arc( wide / 2, 128, 112, 0, Math.PI * 2 );
+	else ctx.roundRect( 12, 48, wide - 24, 160, 40 );
 	ctx.fill();
 	ctx.stroke();
-	ctx.fillStyle = '#fff';
-	ctx.fillText( text, 512, 130, 940 );
+	ctx.fillStyle = wide < 512 ? colour : '#fff';
+	ctx.fillText( text, wide / 2, wide < 512 ? 136 : 130, wide - 84 );
 	const texture = new CanvasTexture( canvas );
 	texture.colorSpace = SRGBColorSpace;
 	return new Sprite( new SpriteMaterial( { map: texture, depthWrite: false, transparent: true } ) );
@@ -1420,7 +1580,10 @@ const hidden = () => new MeshBasicMaterial( { visible: false } );
 
 function pad( size = 12.4 ) {
 
-	return box( size, 0.3, size, new MeshStandardMaterial( { color: 0x6c625a, roughness: 0.95 } ), 0, 0.15, 0 );
+	// Round, so the base reads as packed ground rather than tiles.
+	const ground = new Mesh( new CylinderGeometry( size * 0.5, size * 0.56, 0.3, 11 ), new MeshStandardMaterial( { color: 0x6c625a, roughness: 0.95 } ) );
+	ground.position.y = 0.15;
+	return ground;
 
 }
 
@@ -1437,7 +1600,9 @@ export function makeLander( { art = true } = {} ) {
 
 	const model = new Group();
 	model.name = 'mars-colony-hq';
-	model.add( box( 26, 0.35, 26, new MeshStandardMaterial( { color: 0x5d544d, roughness: 0.95 } ), 0, 0.17, 0 ) );
+	const apron = new Mesh( new CylinderGeometry( 14, 15, 0.35, 14 ), new MeshStandardMaterial( { color: 0x5d544d, roughness: 0.95 } ) );
+	apron.position.y = 0.17;
+	model.add( apron );
 	const shell = white();
 	const gold = new MeshStandardMaterial( { color: 0xd8a640, roughness: 0.35, metalness: 0.85 } );
 	const body = cylinder( 5.5, 6.5, 5, shell, 8 );
@@ -2176,5 +2341,38 @@ export function terraSky( total ) {
 	}
 
 	return 1;
+
+}
+
+// The stores and the beacon (the redesign), modelled in Sculta (scripts/sculta/colony-<id>.sculta,
+// rides/colony-<id>.glb): a maker for kind `id`, or null for the code's own drawing.
+const STORE_ART = [ 'beacon', 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse' ];
+function makeStore( id ) {
+
+	if ( ! STORE_ART.includes( id ) ) return null;
+	return () => {
+
+		const model = new Group();
+		model.name = 'colony-' + id;
+		loadArt( 'colony-' + id ).then( art => {
+
+			if ( ! art ) {
+
+				model.add( makeDepot().model );
+				return;
+
+			}
+			art.traverse( node => {
+
+				if ( node.isMesh ) node.userData.shared = true;
+
+			} );
+			model.add( art.clone() );
+
+		} );
+		const walls = id === 'beacon' ? null : wallsOf( 9, 5, 9 );
+		return { model, walls };
+
+	};
 
 }
