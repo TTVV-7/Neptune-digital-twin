@@ -11,6 +11,9 @@
   [ east, north, radius, height ], rails: railway tracks as lines;
 - sites: building sites (landuse=construction, buildings under construction), as rings;
 - helipads: a point at each helicopter pad; airgates: an airport's (or seaplane base's) gates;
+- pitches: sports pitches (leisure=pitch) as [ east, north, half length, half width, heading in
+  hundredths of a radian from north, sport ]: the smallest rectangle round each;
+- gardens: gardens and flower beds as rings; playgrounds: a point in each;
 - boxes: a point in each mall, supermarket, department store and big retail building.
 
     pip install osmium shapely
@@ -42,7 +45,7 @@ def main():
 	frame = box( - half_w, - half_h, half_w, half_h )
 	project = lambda lon, lat, z = None: ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 	factory = osmium.geom.WKBFactory()
-	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [], 'helipads': [], 'airgates': [] }
+	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [], 'helipads': [], 'airgates': [], 'pitches': [], 'gardens': [], 'playgrounds': [] }
 	ring = lambda poly: [ round( v * 10 ) for xy in list( poly.exterior.coords )[ : -1 ] for v in xy ]
 
 	def polygons( area ):
@@ -67,6 +70,25 @@ def main():
 				for poly in polygons( a ):
 					c = poly.centroid
 					out[ 'helipads' ].append( [ round( c.x * 10 ), round( c.y * 10 ) ] )
+			if t.get( 'leisure' ) == 'pitch' and not building:
+				sport = ( t.get( 'sport' ) or 'field' ).split( ';' )[ 0 ]
+				for poly in polygons( a ):
+					if not 120 < poly.area < 20000: continue
+					box_ = poly.minimum_rotated_rectangle
+					xs = list( box_.exterior.coords )
+					e0 = ( xs[ 1 ][ 0 ] - xs[ 0 ][ 0 ], xs[ 1 ][ 1 ] - xs[ 0 ][ 1 ] ); e1 = ( xs[ 2 ][ 0 ] - xs[ 1 ][ 0 ], xs[ 2 ][ 1 ] - xs[ 1 ][ 1 ] )
+					l0, l1 = math.hypot( *e0 ), math.hypot( *e1 )
+					long_, half_l, half_w = ( e0, l0 / 2, l1 / 2 ) if l0 >= l1 else ( e1, l1 / 2, l0 / 2 )
+					if half_w < 3 or poly.area < 0.6 * box_.area and sport != 'baseball': continue
+					c = box_.centroid
+					out[ 'pitches' ].append( [ round( c.x * 10 ), round( c.y * 10 ), round( half_l, 1 ), round( half_w, 1 ), round( math.atan2( long_[ 0 ], long_[ 1 ] ) * 100 ), sport ] )
+			if t.get( 'leisure' ) == 'garden' or t.get( 'landuse' ) == 'flowerbed' or t.get( 'garden:type' ):
+				for poly in polygons( a ):
+					if 25 < poly.area < 30000: out[ 'gardens' ].append( ring( poly.simplify( 0.8 ) ) )
+			if t.get( 'leisure' ) == 'playground':
+				for poly in polygons( a ):
+					c = poly.representative_point()
+					out[ 'playgrounds' ].append( [ round( c.x * 10 ), round( c.y * 10 ), round( math.sqrt( poly.area ) ) ] )
 			site = t.get( 'landuse' ) == 'construction' or t.get( 'building' ) == 'construction' or 'construction' in t
 			if site:
 				for poly in polygons( a ):

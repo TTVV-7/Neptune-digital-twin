@@ -84,14 +84,21 @@ export async function loadTrees( cityFile ) {
 // Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
 	const random = seeded( 1234 );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
-	const put = ( kind, east, north, heading, scale = 1, park = false ) => ( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
+	// (No tree on a sports pitch: `clear`.)
+	const WOOD = new Set( [ 'maple', 'cherry', 'fir', 'cedar' ] );
+	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
+
+		if ( clear && WOOD.has( kind ) && clear( east, north ) ) return;
+		( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
+
+	};
 	const props = city.props ?? {};
 	const each = ( list, fn ) => {
 
