@@ -438,18 +438,55 @@ function buildRoads( city, colliders, group, at ) {
 
 			}
 
-			// Dashed lines down the middle of streets wide enough for two lanes.
-			if ( kind !== 'path' && width >= 7 ) {
+			// The street's paint: a yellow line down the middle (two, unbroken, on a main street; dashes
+			// on a lesser one) and white dashes between the lanes of the wide ones. Each on the
+			// street's own surface there (its two triangles), a little proud of it.
+			if ( kind !== 'path' && width >= 7 && length > 0.5 ) {
 
-				const paint = kind === 'major' ? lines.yellow : lines.white;
 				const dir = b.clone().sub( a ).normalize();
-				const across = new Vector2( - dir.y, dir.x ).multiplyScalar( 0.08 );
-				for ( let s = ( 6 - ( along % 6 ) ) % 6; s < length - 3; s += 6 ) {
+				const normal = new Vector2( - dir.y, dir.x );
+				const [ yl0, yr0, yr1, yl1 ] = corners.map( c => c[ 1 ] );
+				const surface = ( u, t ) => ( u >= t ? yl0 + u * ( yr0 - yl0 ) + t * ( yr1 - yr0 ) : yl0 + t * ( yl1 - yl0 ) + u * ( yr1 - yl1 ) ) + 0.035;
+				// A stripe from s0 to s1 m along, `off` m left of the middle.
+				const stripe = ( paint, off, s0, s1 ) => {
 
-					const p0 = a.clone().addScaledVector( dir, s ), p1 = a.clone().addScaledVector( dir, s + 3 );
-					const t0 = s / length, t1 = ( s + 3 ) / length;
-					const y0 = h( i ) * ( 1 - t0 ) + h( i + 1 ) * t0 + 0.015, y1 = h( i ) * ( 1 - t1 ) + h( i + 1 ) * t1 + 0.015;
-					paint.quad( [ - ( p0.x + across.x ), y0, p0.y + across.y ], [ - ( p0.x - across.x ), y0, p0.y - across.y ], [ - ( p1.x - across.x ), y1, p1.y - across.y ], [ - ( p1.x + across.x ), y1, p1.y + across.y ] );
+					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / 2 ) );
+					for ( let k = 0; k < pieces; k ++ ) {
+
+						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
+						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
+						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
+						const wx = normal.x * 0.07, wy = normal.y * 0.07;
+						paint.quad( [ - ( p0.x + wx ), y0, p0.y + wy ], [ - ( p0.x - wx ), y0, p0.y - wy ], [ - ( p1.x - wx ), y1, p1.y - wy ], [ - ( p1.x + wx ), y1, p1.y + wy ] );
+
+					}
+
+				};
+
+				const dashes = ( paint, off, on, gap ) => {
+
+					const period = on + gap;
+					for ( let s = ( period - ( along % period ) ) % period - on; s < length; s += period ) {
+
+						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + on );
+						if ( s1 - s0 > 0.2 ) stripe( paint, off, s0, s1 );
+
+					}
+
+				};
+
+				if ( kind === 'major' || width >= 13 ) {
+
+					stripe( lines.yellow, 0.13, 0, length );
+					stripe( lines.yellow, - 0.13, 0, length );
+
+				} else dashes( lines.yellow, 0, 3, 6 );
+				if ( width >= 13 ) {
+
+					const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
+					for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
+					// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
+					if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
 
 				}
 
@@ -466,8 +503,8 @@ function buildRoads( city, colliders, group, at ) {
 	colliders.add( paths.mesh( new MeshLambertMaterial( { color: 0xd8d0bd, side: DoubleSide } ) ) );
 	colliders.add( Object.assign( walks.mesh( new MeshLambertMaterial( { color: 0xcac6bc, side: DoubleSide } ) ), { name: 'sidewalks' } ) );
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );
-	group.add( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide } ) ) );
-	group.add( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide } ) ) );
+	group.add( Object.assign( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
+	group.add( Object.assign( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
 
 }
 

@@ -34,9 +34,13 @@ def main():
 		if not bridge and width >= 6:
 			walks.append( ls.buffer( width / 2 + SIDEWALK, quad_segs = 3 ) )
 	print( len( walks ), 'walks', len( streets ), 'street pieces', flush = True )
-	area = unary_union( walks ).difference( unary_union( streets ) ).buffer( 0 )
+	roadway = unary_union( streets )
+	area = unary_union( walks ).difference( roadway ).buffer( 0 )
+	# Slivers of ground between two streets' pavements that don't quite meet: closed up (and holes
+	# too small to be a block's middle filled), then the streets cut out again.
+	area = area.buffer( 0.6, join_style = 'mitre' ).buffer( - 0.6, join_style = 'mitre' ).difference( roadway ).buffer( 0 )
 	area = area.simplify( 0.15 )
-	polygons = [ g for g in getattr( area, 'geoms', [ area ] ) if isinstance( g, Polygon ) and g.area > 1.5 ]
+	polygons = [ Polygon( g.exterior, [ hole for hole in g.interiors if Polygon( hole ).area > 20 ] ) for g in getattr( area, 'geoms', [ area ] ) if isinstance( g, Polygon ) and g.area > 1.5 ]
 	print( len( polygons ), 'pavement pieces', flush = True )
 	points, index, triangles = [], {}, []
 
