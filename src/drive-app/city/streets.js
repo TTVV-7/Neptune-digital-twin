@@ -78,13 +78,14 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 
 	const position = [];
 	const put = ( e, n, y ) => position.push( - e, y, n );
-	for ( const [ x10, y10, h10, w10, major ] of crossings ) {
+	for ( const [ x10, y10, h10, w10 ] of crossings ) {
 
 		const e = x10 / 10, n = y10 / 10, width = w10 / 10;
 		const h = h10 / 10 * Math.PI / 180;
 		// Along the street (dx, dy) and across it (ax, ay), east and north.
 		const dx = Math.sin( h ), dy = Math.cos( h ), ax = dy, ay = - dx;
-		const lift = ( major ? LIFT.major : LIFT.minor ) + 0.02;
+		// Over the higher street where two meet (a junction's crossing can lie on either).
+		const lift = Math.max( LIFT.major, LIFT.minor ) + 0.03;
 		// How far each side reaches: to the kerb if there's one within 12 m, else the street's half width.
 		const reach = sign => {
 
