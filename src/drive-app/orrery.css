@@ -915,6 +915,13 @@ body.touch .orrery-hint-touch {
 		width: 132px;
 	}
 
+	/* The rows of worlds stop short of that column, or on a small phone (667 x 375, 640 x 360) the
+	   bubbles cover Mercury and Deimos and a tap meant for a world starts a mini game. (With a world's
+	   sheet open the bubbles are hidden and the sheet's own width rule holds.) */
+	.orrery-pick {
+		width: min( 520px, calc( 100% - var( --orrery-edge ) - max( 12px, env( safe-area-inset-right, 0px ) ) - 132px - 12px ) );
+	}
+
 	.orrery-game {
 		aspect-ratio: 8 / 3.4;
 		border-radius: 12px;

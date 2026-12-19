@@ -1102,6 +1102,39 @@ describe( 'World Drive\'s orrery on a phone', () => {
 
 	}
 
+	// A small phone on its side (Mini games, the bubbles down the right: orrery.css): the rows of
+	// worlds stop short of them, so a tap on Mercury or Deimos is that world's, not a mini game's.
+	for ( const viewport of [ { width: 667, height: 375 }, { width: 640, height: 360 } ] ) {
+
+		test( `${ viewport.width } × ${ viewport.height }: the mini games' bubbles cover no world`, async () => {
+
+			const page = await newPage( { viewport, touch: true } );
+			try {
+
+				await openGlobe( page );
+				await openWorlds( page, { tap: true } );
+				await page.locator( '#orrery .orrery-games [data-game]' ).first().waitFor();
+				const games = await page.locator( '#orrery .orrery-games' ).boundingBox();
+				const radios = await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => {
+
+					const box = r.getBoundingClientRect();
+					return { id: r.dataset.world, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+
+				} ) );
+				const under = radios.filter( box => box.left < games.x + games.width && box.right > games.x && box.top < games.y + games.height && box.bottom > games.y );
+				assert.deepEqual( under, [], `${ JSON.stringify( games ) } over ${ JSON.stringify( under ) }` );
+				assert.deepEqual( page.errors, [] );
+
+			} finally {
+
+				await page.context().close();
+
+			}
+
+		} );
+
+	}
+
 } );
 
 describe( 'World Drive\'s orrery with reduced motion', () => {

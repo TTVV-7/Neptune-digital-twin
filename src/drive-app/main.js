@@ -5072,7 +5072,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			if ( metresFromHQ( onWorld ) < 400 ) {
 
 				openColonyView();
-				screens.toast( '🔴 Your colony from above: drag to move, right-drag to turn, wheel to zoom. 🚗 Drive to take the truck out.', 6000 );
+				// (A touch screen has no right button or wheel: colony-view.js's help line says pinch and twist.)
+				screens.toast( document.body.classList.contains( 'touch' )
+					? '🔴 Your colony from above: drag to move, pinch to zoom, twist two fingers to turn. 🚗 Drive to take the truck out.'
+					: '🔴 Your colony from above: drag to move, right-drag to turn, wheel to zoom. 🚗 Drive to take the truck out.', 6000 );
 
 			}
 
