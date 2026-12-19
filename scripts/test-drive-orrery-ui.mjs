@@ -438,9 +438,10 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			assert.equal( await page.locator( '#orrery .orrery-intro' ).isVisible(), true );
 			assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /built from real spacecraft maps/ );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-describedby' ), 'orrery-intro' );
-			// The first time (since 2026-12-18): the Earth framed close, its sheet up with Drive.
-			assert.equal( await sheetShown( page ), true );
-			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'The Earth' );
+			// The first time: the whole Solar System, nothing chosen (the galaxy, not the Earth and the
+			// Moon framed close, as from 2026-12-18 to 19), the Earth's radio in focus.
+			assert.equal( await sheetShown( page ), false );
+			assert.equal( await focused( page ), 'earth' );
 			await page.waitForTimeout( 2000 );
 			assert.deepEqual( worldFiles( page ), [], 'a world\'s files fetched behind the orrery' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );
@@ -673,7 +674,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 
 	} );
 
-	test( 'the world last picked: the next plain load opens with its sheet up and Drive in focus', async () => {
+	test( 'the world last picked: the next plain load opens on the whole Solar System with its radio in focus, Enter driving there', async () => {
 
 		const page = await firstPage();
 		try {
@@ -683,10 +684,8 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await pickWorld( page, 'vesta' );
 			await page.reload();
 			await orreryUp( page );
-			await page.locator( '#orrery .orrery-sheet' ).waitFor();
-			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent().then( text => /Vesta/.test( text ) ), true );
-			assert.equal( await focused( page ), 'orrery-drive' );
-			assert.equal( await driveText( page ), 'Drive on Vesta→' );
+			assert.equal( await sheetShown( page ), false );
+			assert.equal( await focused( page ), 'vesta' );
 			await shot( page, 'orrery-first-2-last-world' );
 			await page.keyboard.press( 'Enter' );
 			await closed( page );

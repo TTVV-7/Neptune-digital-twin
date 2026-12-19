@@ -2108,9 +2108,11 @@ Earth's says Discoveries are on the other four.
   **Start** or **Join** on it ([what a visit costs](#what-a-visit-costs-and-how-its-capped)). An Earth
   spot or challenge picked there flies to it or opens its card on the same page. (`earthUrl`, the
   Earth's address, `/?worlds=0`, is still what a supporter's pass reloads a page turned away by a
-  Worker from before to.) It opens with the world last picked here
-  (`localStorage['world-drive.last-world']`) already chosen and its Drive focused, so a returning player
-  is one tap or Enter away; the first time, the whole Solar System. Closed without a pick (Esc, ✕, M),
+  Worker from before to.) It opens on the whole Solar System,
+  nothing chosen, with the world last picked here (`localStorage['world-drive.last-world']`, else the
+  Earth) focused in the list, so a returning player is one Enter away. (From 2026-12-18 to 19 it opened
+  framed close on that world, the Earth and the Moon for most; the owner had the galaxy start show the
+  galaxy again.) Closed without a pick (Esc, ✕, M),
   the page turns to the Moon with a toast, "You're on the Moon. Worlds (M) to pick another." ("Tap
   Worlds" on a touch screen). Not on a plain load: a link to a place (`?spot=`, `?at=`), a challenge
   link, a party link (`?party=`), the way back from paying (`?supporter=thanks`), `?worlds=0`, a page
@@ -2184,7 +2186,7 @@ on the Moon with the toast; Mars picked with no reload, the Earth's sheet saying
 Discoveries line from `sheetExtra`; the Earth picked going to `/?worlds=0` (which asks for the
 Earth's visit and doesn't open it) and an Earth spot to its link; none for `?worlds=0`, a place's,
 a challenge's or a party's link or `?supporter=thanks`; the used-up word, with Drive still going to
-`?worlds=0`; the world last picked opening with its sheet up and Drive focused; a Mars link's Earth
+`?worlds=0`; the world last picked focused in the list (the whole Solar System still shown); a Mars link's Earth
 going to `/?worlds=0`; and who's driving still pointing to the Earth's drivers. **The rest**, as
 before: a test's browser never opening it on a plain load without the seam, and nothing of it nor of
 the other worlds fetched until it opens, then one WebGL context still; opened by **Worlds** (the focus back on it as it closes), by **M** (and closed by M, not
