@@ -8698,8 +8698,15 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   short sound (`popSound`). Shift or B boosts while its **boost tank** lasts (ours: no pads to drive
   over): a full tank is 3.3 s of boost, it fills itself in about 7 s from half a second after the
   boost's let go, every real hit on the ball puts 15% back and a goal fills it; it's on the HUD's
-  boost gauge. In the air W/S tip its nose, A/D turn it, Q/E roll it; X slides; R puts it back at
-  the kickoff spot. On a touch screen HOP reads JUMP and BOOST is always there. Gravity is 13 m/s² for the car and the ball
+  boost gauge. A dodge flips the car once over the way it dodged in 0.65 s (`flipped`:
+  forward nose down and over, sideways a roll; for the look only, what drives it is untouched; Tom,
+  Dec 19: "it doesn't directionally kind of rotate"). In the air W/S tip its nose, A/D turn it, Q/E
+  roll it (not during a flip). **X is the power slide** (Tom, Dec 19; SLIDE on a touch screen, a
+  button `ball-roll.js` adds in the arena): held, the sideways grip drops (`CAR.slide`), it turns
+  1.5 times as fast and keeps going the way it was while its nose comes round; let go, the grip
+  comes back over a moment and most of the sideways speed it takes goes into the way the car points,
+  so it comes out at pace. R puts it back at the kickoff spot. On a touch screen HOP reads JUMP and
+  BOOST is always there. Gravity is 13 m/s² for the car and the ball
   (a fall from the ceiling about 3 s, like that field's in proportion). Stepped 120 times a second
   with the ball, so nothing's missed on a slow frame.
 - **The camera inside** (`stepCamera` in `ball-arena.js`, put in the world by `placeCamera`): always

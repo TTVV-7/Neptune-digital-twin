@@ -2,7 +2,7 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasT
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { ARENA, BALL, CAR, GOAL, LINE, depth, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
+import { ARENA, BALL, CAR, GOAL, LINE, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
@@ -28,7 +28,7 @@ const KICKOFF_BACK = 40;
 // Put down outside by Exit arena: this far out from a long side, facing away.
 const OUT = 24;
 // How fast (1/s) the car's model turns after the car (a landing's snap onto its wheels eased).
-const POSE_EASE = 16;
+const POSE_EASE = 24;
 const _v = new Vector3();
 const _w = new Vector3();
 const _m = new Matrix4();
@@ -331,8 +331,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const { group } = built;
 		group.updateMatrixWorld();
-		const right = vec.cross( it.f, it.u );
-		_m.makeBasis( toGroup( right, _x ), toGroup( it.u, _y ), toGroup( vec.scale( it.f, - 1 ), _z ) );
+		// (As it's shown: flipping over in a dodge.)
+		const { f, u } = flipped( it );
+		const right = vec.cross( f, u );
+		_m.makeBasis( toGroup( right, _x ), toGroup( u, _y ), toGroup( vec.scale( f, - 1 ), _z ) );
 		_q.setFromRotationMatrix( _m );
 		// (The model turns after the car, quickly: landing, it's eased onto its wheels, not snapped.)
 		if ( shown && dt != null ) _q.copy( shown.slerp( _q, 1 - Math.exp( - dt * POSE_EASE ) ) );
@@ -403,7 +405,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( hint ) {
 
 			hint = false;
-			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air for a second pop), Shift boosts while the tank lasts. Hitting the ball fills it. Drive up the walls!', 7000 );
+			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air for a second pop), Shift boosts while the tank lasts (hitting the ball fills it), X power slides. Drive up the walls!', 8000 );
 
 		}
 
@@ -443,9 +445,49 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	// The HUD's Space buttons read JUMP (on a touch screen HOP, on a computer DRIFT), and the BOOST
 	// button's there.
+	let slideButton = null;
 	function arenaButtons( on ) {
 
 		document.body.classList.toggle( 'ball-arena', on );
+		// SLIDE, on a touch screen (X on a keyboard): held, the power slide. Ours, so made here the
+		// first time; it holds X down like the HUD's own buttons hold their keys.
+		const touch = document.querySelector( '.dhud-touch' );
+		if ( on && touch && ! slideButton?.isConnected ) {
+
+			slideButton = document.createElement( 'button' );
+			slideButton.className = 'ball-slide';
+			slideButton.textContent = 'SLIDE';
+			const up = event => {
+
+				if ( ! slideButton.classList.contains( 'down' ) ) return;
+				slideButton.classList.remove( 'down' );
+				driver.release( 'KeyX' );
+				event.preventDefault();
+
+			};
+			slideButton.addEventListener( 'pointerdown', event => {
+
+				event.preventDefault();
+				try {
+
+					slideButton.setPointerCapture( event.pointerId );
+
+				} catch {}
+				slideButton.classList.add( 'down' );
+				driver.press( 'KeyX' );
+
+			} );
+			for ( const name of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) slideButton.addEventListener( name, up );
+			slideButton.addEventListener( 'contextmenu', event => event.preventDefault() );
+			touch.append( slideButton );
+
+		}
+		if ( ! on && slideButton?.classList.contains( 'down' ) ) {
+
+			slideButton.classList.remove( 'down' );
+			driver.release( 'KeyX' );
+
+		}
 		for ( const [ selector, was ] of [ [ '.dhud-touch .drift', 'HOP' ], [ '.dhud-drift-hold', 'DRIFT ' ] ] ) {
 
 			const button = document.querySelector( selector );
@@ -708,7 +750,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
 				// (How far in from the arena's surface the car is: never below 0.)
 				carDepth: car ? depth( car.p ) : null,
-				tank: car ? car.tank : null, jumps: car ? car.jumps : null,
+				tank: car ? car.tank : null, sliding: !! car?.sliding, jumps: car ? car.jumps : null, dodge: car?.dodge ? { ...car.dodge } : null,
+				shownUp: car ? flipped( car ).u : null,
 				// The camera, in the arena's frame.
 				view: { eye: [ ...view.eye ], look: [ ...view.look ], up: [ ...view.up ] },
 				// How far (degrees) the real camera's rolled off level (the arena's): 0, always.

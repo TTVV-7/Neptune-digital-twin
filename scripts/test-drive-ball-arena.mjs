@@ -2,7 +2,7 @@
 // them, the ball in it and the car's hits.   npm run test:drive-arena
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA, BALL, CAM, CAR, GOAL, LINE, depth, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
+import { ARENA, BALL, CAM, CAR, GOAL, LINE, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
 
 const FRAME = 1 / 60;
 const run = ( car, input, seconds, each = () => {} ) => {
@@ -125,6 +125,22 @@ describe( 'the car', () => {
 		const dodge = newCar( [ 0, 0, 0 ], 0 );
 		run( dodge, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ), throttle: t > 0.3 ? 1 : 0 } ), 0.6 );
 		assert.ok( vec.dot( dodge.v, [ 0, 1, 0 ] ) > CAR.dodge - 1, 'a dodge forward' );
+		// It flips over the way it dodged: forward, nose down first, upside down half way, and
+		// round to how it was; its own nose and up (what drives it) untouched.
+		const flip = newCar( [ 0, 0, 0 ], 0 );
+		const seen = [];
+		run( flip, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), throttle: t > 0.25 ? 1 : 0 } ), 0.3 + CAR.flip + 0.1, c => {
+			if ( c.dodge ) seen.push( flipped( c ) );
+			assert.ok( Math.abs( c.u[ 2 ] - 1 ) < 1e-6, 'its own up is unturned' );
+		} );
+		assert.ok( seen.length > 20 && seen[ 4 ].f[ 2 ] < - 0.05, 'nose down first' );
+		assert.ok( Math.min( ...seen.map( at => at.u[ 2 ] ) ) < - 0.95, 'upside down half way' );
+		assert.ok( flip.dodge === null && flipped( flip ).u[ 2 ] > 0.999, 'and round' );
+		// To the right: rolled over to the right.
+		const roll = newCar( [ 0, 0, 0 ], 0 );
+		const rolled = [];
+		run( roll, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), steer: t > 0.25 ? 1 : 0 } ), 0.5, c => { if ( c.dodge ) rolled.push( flipped( c ) ); } );
+		assert.ok( roll.v[ 0 ] > CAR.dodge - 1 && rolled[ 4 ].u[ 0 ] > 0.05 && rolled[ 4 ].f[ 1 ] > 0.95, 'a side dodge rolls it to the right' );
 	} );
 
 	test( 'a boost tank: burnt while it boosts, out when it is empty, filling itself', () => {
@@ -153,6 +169,26 @@ describe( 'the car', () => {
 		assert.ok( car.steer > 0.98 );
 		run( car, { throttle: 1 }, 0.5 );
 		assert.ok( Math.abs( car.steer ) < 0.02 );
+	} );
+
+	test( 'a power slide: the nose comes round faster while it keeps going the way it was', () => {
+		const go = slide => {
+			const car = newCar( [ 0, - 100, 0 ], 0 );
+			car.v = [ 0, 35, 0 ];
+			run( car, { throttle: 1, steer: 1, slide }, 0.7 );
+			return car;
+		};
+		const [ plain, slid ] = [ go( false ), go( true ) ];
+		const nose = car => Math.atan2( car.f[ 0 ], car.f[ 1 ] );
+		const way = car => Math.atan2( car.v[ 0 ], car.v[ 1 ] );
+		assert.ok( nose( slid ) > nose( plain ) * 1.4, `its nose round further (${ nose( slid ).toFixed( 2 ) } against ${ nose( plain ).toFixed( 2 ) } rad)` );
+		assert.ok( nose( slid ) - way( slid ) > 0.3, `going sideways (${ ( nose( slid ) - way( slid ) ).toFixed( 2 ) } rad off its nose)` );
+		assert.ok( Math.abs( nose( plain ) - way( plain ) ) < 0.1, 'not without it' );
+		assert.ok( slid.sliding && ! plain.sliding && vec.length( slid.v ) > 25, 'and it keeps its speed' );
+		// Let go: the grip's back, and it goes the way it points.
+		run( slid, { throttle: 1 }, 1 );
+		assert.ok( Math.abs( nose( slid ) - way( slid ) ) < 0.05 && ! slid.sliding );
+		assert.ok( vec.length( slid.v ) > 28, `out of it at pace (${ vec.length( slid.v ).toFixed( 1 ) } m/s)` );
 	} );
 
 	test( 'two minutes of anything (fuzz): never out, never stuck', () => {

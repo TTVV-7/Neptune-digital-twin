@@ -31,8 +31,17 @@ export const LINE = ARENA.length / 2;
 // or the ceiling it lets go and falls; and its size for the ball (m).
 export const CAR = {
 	top: 40, boostTop: 65, accel: 20, boostAccel: 32, brake: 45, reverse: 16, coast: 4,
-	turn: 2.4, turnFast: 1.3, grip: 9, slide: 1.6,
+	turn: 2.4, turnFast: 1.3, grip: 9,
+	// The power slide (held; Tom, Dec 19: "add like a power slide"): its grip sideways drops to
+	// `slide` (1/s), it turns `slideTurn` times as fast, and it keeps going the way it was while
+	// its nose comes round; let go, the grip's back and it shoots off the way it points.
+	// The grip comes back over a moment (`gripBack`, 1/s), and `carry` of the sideways speed it
+	// takes goes into the way the car points (the gas held), so a slide's exit keeps its pace.
+	slide: 1.1, slideTurn: 1.5, gripBack: 5, carry: 0.7,
 	jump: 10, jumpHold: 0.2, jumpLift: 22, doubleJump: 12, dodge: 18, jumpWindow: 1.5,
+	// A dodge flips it once over the way it dodged, in `flip` s (Tom, Dec 19: "it doesn't
+	// directionally kind of rotate").
+	flip: 0.65,
 	stick: 0.55, hold: 7, airPitch: 3.6, airYaw: 2.6, airRoll: 4,
 	middle: 0.8, half: 1.7, radius: 1.2,
 	// Its steering eases in and out (1/s) rather than snapping hard over (Tom, Dec 19: "it's not
@@ -144,7 +153,7 @@ export function newCar( at = [ 0, - LINE / 2, 0 ], heading = 0 ) {
 	return {
 		p: [ at[ 0 ], at[ 1 ], at[ 2 ] ?? 0 ], v: [ 0, 0, 0 ],
 		f: [ Math.sin( heading ), Math.cos( heading ), 0 ], u: [ 0, 0, 1 ],
-		grounded: true, air: 0, jumps: 0, dodge: null, boosting: false, wasJump: false,
+		grounded: true, air: 0, jumps: 0, dodge: null, boosting: false, wasJump: false, sliding: false,
 		// Its steering as it is now (eased after the stick), its boost tank, how long since it last
 		// boosted (s), run dry with the boost still held, and how long its jump's lift has left (s).
 		steer: 0, tank: CAR.tank, rest: 0, dry: false, lift: 0,
@@ -223,15 +232,24 @@ function carStep( car, input, h, first ) {
 			car.f = unit( add( car.f, scale( toward, 4 * h ) ) );
 
 		}
+		const sliding = !! input.slide;
+		car.sliding = sliding && length( car.v ) > 4;
 		const side = cross( car.f, car.u );
 		let forward = dot( car.v, car.f );
 		let across = dot( car.v, side );
 		const up = dot( car.v, n );
 		// Turning: quicker slow, gentler fast; backwards the other way.
-		const speed = Math.abs( forward );
-		const rate = ( CAR.turn + ( CAR.turnFast - CAR.turn ) * Math.min( 1, speed / CAR.boostTop ) ) * Math.min( 1, speed / 3 + 0.25 );
+		const speed = sliding ? Math.hypot( forward, across ) : Math.abs( forward );
+		const rate = ( CAR.turn + ( CAR.turnFast - CAR.turn ) * Math.min( 1, speed / CAR.boostTop ) ) * Math.min( 1, speed / 3 + 0.25 ) * ( sliding ? CAR.slideTurn : 1 );
 		const yaw = - steer * rate * h * ( forward < - 0.5 ? - 1 : 1 );
 		car.f = turn( car.f, n, yaw );
+		// (Sliding, it keeps going the way it was: its speed's split along its nose as that is now.)
+		if ( sliding ) {
+
+			forward = dot( car.v, car.f );
+			across = dot( car.v, cross( car.f, car.u ) );
+
+		}
 		// The pedals and the boost.
 		const top = car.boosting ? CAR.boostTop : CAR.top;
 		if ( car.boosting ) forward = Math.min( CAR.boostTop, forward + CAR.boostAccel * h );
@@ -239,7 +257,10 @@ function carStep( car, input, h, first ) {
 		else if ( throttle < 0 ) forward = forward > 0 ? Math.max( 0, forward - CAR.brake * h ) : Math.max( - CAR.reverse, forward - CAR.accel * 0.7 * h );
 		else forward = Math.abs( forward ) <= CAR.coast * h ? 0 : forward - Math.sign( forward ) * CAR.coast * h;
 		// Grip: sideways speed goes (slowly with the handbrake on: a slide).
-		across *= Math.exp( - ( input.slide ? CAR.slide : CAR.grip ) * h );
+		car.grip = sliding ? CAR.slide : Math.min( CAR.grip, ( car.grip ?? CAR.grip ) + ( CAR.grip - CAR.slide ) * CAR.gripBack * h );
+		const kept = across * Math.exp( - car.grip * h );
+		if ( throttle > 0 && forward > 0 ) forward = Math.min( Math.max( forward, top ), forward + Math.abs( across - kept ) * CAR.carry );
+		across = kept;
 		const newSide = cross( car.f, car.u );
 		car.v = add( add( scale( car.f, forward ), scale( newSide, across ) ), scale( n, up ) );
 		// Gravity, and pressed onto what it's on: overhead (the ceiling, its bends), as much more as
@@ -259,6 +280,7 @@ function carStep( car, input, h, first ) {
 
 	} else {
 
+		car.sliding = false;
 		car.air += h;
 		car.v = add( car.v, scale( g, h ) );
 		// Its jump held: lifted on for a moment (the way it jumped: its up).
@@ -275,9 +297,11 @@ function carStep( car, input, h, first ) {
 		if ( car.boosting ) car.v = add( car.v, scale( car.f, CAR.boostAccel * h ) );
 		// Turned in the air: pitch about its side, yaw about its up, roll about its nose.
 		const side = cross( car.f, car.u );
-		const pitch = ( input.pitch ?? 0 ) * CAR.airPitch * h;
-		const yaw = - steer * CAR.airYaw * h;
-		const roll = ( input.roll ?? 0 ) * CAR.airRoll * h;
+		// (Not while it's flipping over in a dodge: that's its turn then.)
+		const free = car.dodge ? 0 : 1;
+		const pitch = ( input.pitch ?? 0 ) * CAR.airPitch * h * free;
+		const yaw = - steer * CAR.airYaw * h * free;
+		const roll = ( input.roll ?? 0 ) * CAR.airRoll * h * free;
 		[ car.f, car.u ] = [ turn( car.f, side, pitch ), turn( car.u, side, pitch ) ];
 		car.f = turn( car.f, car.u, yaw );
 		car.u = turn( car.u, car.f, roll );
@@ -293,8 +317,9 @@ function carStep( car, input, h, first ) {
 
 				const along = unit( sub( way, scale( car.u, dot( way, car.u ) ) ) );
 				car.v = add( car.v, scale( along, CAR.dodge ) );
-				// (Its spin's for the look only: dodge { axis (the car's own), t }.)
-				car.dodge = { forward: throttle, right: stick, t: 0 };
+				// (Its flip's for the look only, see flipped: dodge { forward, right (the way), t }.)
+				const size = Math.hypot( throttle, stick );
+				car.dodge = { forward: throttle / size, right: stick / size, t: 0 };
 				car.pop = 3;
 
 			} else {
@@ -312,7 +337,7 @@ function carStep( car, input, h, first ) {
 		if ( car.dodge ) {
 
 			car.dodge.t += h;
-			if ( car.dodge.t > 0.55 ) car.dodge = null;
+			if ( car.dodge.t > CAR.flip ) car.dodge = null;
 
 		}
 
@@ -349,6 +374,20 @@ function carStep( car, input, h, first ) {
 	}
 	const speed = length( car.v );
 	if ( speed > CAR.boostTop * 1.3 ) car.v = scale( car.v, CAR.boostTop * 1.3 / speed );
+
+}
+
+// The car as it's shown: its nose and up ({ f, u }), flipped over the way it dodged while a
+// dodge lasts (forward: nose down and over; to the right: rolled over to the right), once round,
+// starting and ending as it is.
+export function flipped( car ) {
+
+	if ( ! car.dodge ) return { f: car.f, u: car.u };
+	const k = Math.min( 1, car.dodge.t / CAR.flip );
+	const angle = Math.PI * 2 * k * k * ( 3 - 2 * k );
+	const side = cross( car.f, car.u );
+	const axis = unit( add( scale( side, - car.dodge.forward ), scale( car.f, car.dodge.right ) ), car.f );
+	return { f: turn( car.f, axis, angle ), u: turn( car.u, axis, angle ) };
 
 }
 
