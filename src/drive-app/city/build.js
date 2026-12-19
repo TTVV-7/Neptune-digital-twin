@@ -249,6 +249,9 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
 		wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1,
+		works: zones( extras?.industrial ?? [] ),
+		stores: ( extras?.boxes ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
+		tanks: ( extras?.silos ?? [] ).map( ( [ x, y, r ] ) => ( { x: x / 10, y: y / 10, r } ) ),
 	} );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
@@ -672,7 +675,7 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
 	float camDist = length( vWorldPos - cameraPosition );
 	kitDist = camDist;
-	if ( vFacade.z < 6.5 && camDist < 80.0 ) {
+	if ( vFacade.z < 5.5 && camDist < 80.0 ) {
 		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
 		if ( open > 0.4 ) {
 			vec3 n = normalize( vWorldNormal );
@@ -699,7 +702,7 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 			}
 		}
 	}
-	vec3 kit = vFacade.z > 6.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	vec3 kit = vFacade.z > 5.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
 	// A parkade (column 7), drawn here rather than from the kit: open decks between concrete
 	// spandrels and columns, dark inside, with the odd car's roof showing over the spandrel.
 	if ( vFacade.z > 6.5 && vFacade.z < 7.5 ) {
@@ -712,8 +715,23 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 		kit = mix( mix( vec3( 0.05, 0.055, 0.06 ) * ( 1.0 + 2.0 * f.y ), paint, car ), concrete, solid );
 	}
 	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
-	vec3 revealColour = vFacade.z > 6.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
+	vec3 revealColour = vFacade.z > 5.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
 	kit = mix( kit, revealColour, kitReveal ) * kitShade;
+	// A mall, supermarket or other big store (column 6), also drawn here: long blank walls of pale
+	// panels with a coloured band over the ground floor, and glazed entrances every so often.
+	if ( vFacade.z > 5.5 && vFacade.z < 6.5 ) {
+		vec3 accent = 0.5 + 0.5 * cos( 6.2832 * ( kitHash( vec2( building, 5.5 ) ) + vec3( 0.0, 0.33, 0.67 ) ) );
+		accent = mix( vec3( dot( accent, vec3( 0.333 ) ) ), accent, 0.7 ) * 0.6;
+		kit = vec3( 0.9, 0.88, 0.84 ) * ( 0.95 + 0.05 * kitHash( vec2( bay, floorIndex + building ) ) );
+		kit *= 1.0 - 0.2 * clamp( step( f.x, 0.012 ) + step( 0.988, f.x ) + step( f.y, 0.01 ), 0.0, 1.0 );
+		if ( floorIndex < 0.5 ) {
+			float entrance = step( kitHash( vec2( floor( bay / 3.0 ), building ) ), 0.3 );
+			float frame = clamp( step( f.x, 0.04 ) + step( 0.96, f.x ) + step( f.y, 0.05 ) + step( 0.62, f.y ) * step( f.y, 0.66 ), 0.0, 1.0 );
+			vec3 front = mix( mix( vec3( 0.07, 0.10, 0.12 ), vec3( 0.2, 0.27, 0.31 ), f.y ), vec3( 0.2 ), frame );
+			kit = mix( kit, front, entrance * step( f.y, 0.8 ) );
+			if ( f.y > 0.8 ) kit = accent * ( 0.9 + 0.1 * step( 0.97, f.y ) );
+		}
+	}
 	// A trade on the kit's shop signs (brick rows 6 and 7, shopfront row 8; columns 0 and 3) in place of
 	// their own lettering: the sign's board colour (sampled beside the lettering) with a name on it.
 	if ( vFacade.z < 0.0 && floorIndex < 0.5 && row > 5.5 && row < 8.5 && ( column < 0.5 || column > 2.5 ) ) {
@@ -731,11 +749,11 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
 		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
 	}
-	float tinted = vFacade.z > 6.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
+	float tinted = vFacade.z > 5.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
 	diffuseColor.rgb *= kit * mix( vec3( 1.0 ), vTint, tinted );
 }` )
 			.replace( '#include <roughnessmap_fragment>', `
-vec4 kitPbr = vFacade.z > 6.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
+vec4 kitPbr = vFacade.z > 5.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
 kitPbr.r *= 1.0 - kitReveal;
 kitPbr.g = mix( kitPbr.g, 0.9, kitReveal );
 float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
@@ -743,7 +761,7 @@ float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
 // Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
 // (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
-float glassy = smoothstep( 0.35, 0.65, vFacade.z > 6.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
+float glassy = smoothstep( 0.35, 0.65, vFacade.z > 5.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
 // (Up close only: past a couple of hundred metres it's its average, which costs nothing.)
 if ( kitDist < 260.0 ) {
 	vec3 worn = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 );
@@ -778,7 +796,7 @@ float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 
 	};
 
-	material.customProgramCacheKey = () => `facade3-${ rows }`;
+	material.customProgramCacheKey = () => `facade4-${ rows }`;
 	return material;
 
 }
@@ -1081,9 +1099,33 @@ const FLAT_ROOFS = [ [ 0.62, 0.61, 0.59 ], [ 0.62, 0.61, 0.59 ], [ 0.33, 0.34, 0
 const WHARF_STYLES = [ 'industrial', 'shed', 'lowrise_wood', 'house_shingle', 'house_siding' ];
 const WHARF_PAINT = [ '#e9e5db', '#9db3bf', '#a8483c', '#6f8fa3', '#d8c8a2', '#5d7a6c', '#c9d2d4' ];
 const CONCRETE = new Color( 0.93, 0.92, 0.89 );
+// Buildings on industrial and port land (warehouses, sheds, plants), and big stores.
+const WORKS_STYLES = [ 'industrial', 'metal_panel', 'shed', 'industrial', 'metal_panel' ];
+const WORKS_PAINT = [ '#b9bcbd', '#8f989c', '#c9c2b0', '#6f7f8a', '#a39a8a', '#d6d8d6', '#7d8b7c', '#9c6a55' ];
+const STORE_PAINT = [ '#ffffff', '#f3efe6', '#e6e9ea', '#f0e9da' ];
 const rand = ( i, k ) => ( Math.sin( i * 12.9898 + k * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
-function insideRing( p, x, y ) {
+// Which of some [ ring, kind ] areas a spot is in: ( east, north ) => kind or null.
+export function zones( areas ) {
+
+	const list = areas.map( ( [ ring, kind ] ) => {
+
+		const p = points( ring );
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) {
+
+			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
+
+		}
+
+		return { p, kind, x0, y0, x1, y1 };
+
+	} );
+	return ( x, y ) => list.find( z => x > z.x0 && x < z.x1 && y > z.y0 && y < z.y1 && insideRing( z.p, x, y ) )?.kind ?? null;
+
+}
+
+export function insideRing( p, x, y ) {
 
 	let hit = false;
 	for ( let i = 0, j = p.length - 1; i < p.length; j = i ++ ) {
@@ -1119,7 +1161,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null } = {} ) {
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [] } = {} ) {
 
 	const styles = city.styles ?? [];
 	// The kit's rows: make-city's styles, then the variants.
@@ -1155,15 +1197,24 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		tint.set( WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		let styleIndex = style( variantOf( styles[ made ], index, dm( top10 ) ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
-		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0;
-		for ( const v of p ) {
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0, area = 0;
+		for ( const [ i, v ] of p.entries() ) {
 
 			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
 			mx += v.x / p.length; my += v.y / p.length;
+			const w = p[ ( i + 1 ) % p.length ];
+			area += ( v.x * w.y - w.x * v.y ) / 2;
 
 		}
 
-		const parkade = ! raised && top - foot > 5 && parkades.some( q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y ) );
+		area = Math.abs( area );
+		// A silo or tank that district.js draws round: not a box as well.
+		if ( area < 2500 && tanks.some( t => Math.hypot( t.x - mx, t.y - my ) < t.r * 0.7 && area < t.r * t.r * 6 ) ) continue;
+		const here = q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y );
+
+		const parkade = ! raised && top - foot > 5 && parkades.some( here );
+		const onWorks = ! raised && top - foot < 30 && !! works?.( mx, my );
+		const store = ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! raised && base10 === 0 && !! wet?.( mx, my );
 		if ( parkade ) tint.copy( CONCRETE );
 		else if ( onWater && top - foot < 16 ) {
@@ -1173,21 +1224,29 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		}
 
-		const house = ! parkade && houses.has( styleIndex );
-		if ( parkade ) roof = 0;
+		else if ( store ) tint.set( pick( STORE_PAINT, index * 1.9 + 0.4 ) );
+		else if ( onWorks ) {
+
+			styleIndex = style( pick( WORKS_STYLES.filter( name => kit.includes( name ) ), index * 2.9 + 0.3 ) );
+			tint.set( pick( WORKS_PAINT, index * 1.7 + 0.6 ) );
+
+		}
+
+		const house = ! parkade && ! store && houses.has( styleIndex );
+		if ( parkade || store ) roof = 0;
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
 		const box = roof ? footprintBox( p ) : null;
 		const roofHeight = box ? Math.min( dm( roof[ 1 ] ), ( top - foot ) * 0.6 ) : 0;
 		const eave = top - roofHeight;
 		const floors = Math.max( 1, Math.round( ( eave - foot ) / FLOOR ) );
 		const storey = ( eave - foot ) / floors;
-		const facade = [ styleIndex, seed % 997, parkade ? 7 : - 1 ];
+		const facade = [ styleIndex, seed % 997, parkade ? 7 : store ? 6 : - 1 ];
 		// OpenStreetMap rings go either way round: run each wall's bays left to right as seen from
 		// outside, or the kit's tiles (shop signs' lettering) read mirrored on half the buildings.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade } );
+		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];

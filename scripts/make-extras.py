@@ -4,7 +4,12 @@
 - parkades: a point in each multi-storey car park (building=parking, or parking=multi-storey), so
   the building standing there is drawn as one (open decks, cars on the roof);
 - rooftops: a point in each rooftop car park (parking=rooftop), for the building under it;
-- piers: man_made=pier, as rings (areas) and as lines with a width (m).
+- piers: man_made=pier, as rings (areas) and as lines with a width (m);
+- industrial: landuse=industrial, port and railway land, as [ ring, kind ] (kind 'containers' for a
+  container terminal, 'port' for other docks, else 'works'), so what stands there looks the part;
+- cranes: man_made=crane (lines: a gantry's track or boom), silos: silos and storage tanks as
+  [ east, north, radius, height ], rails: railway tracks as lines;
+- boxes: a point in each mall, supermarket, department store and big retail building.
 
     pip install osmium shapely
     python scripts/make-extras.py vancouver.osm.pbf --city drive/public/cities/vancouver.json \
@@ -35,7 +40,7 @@ def main():
 	frame = box( - half_w, - half_h, half_w, half_h )
 	project = lambda lon, lat, z = None: ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 	factory = osmium.geom.WKBFactory()
-	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [] }
+	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [] }
 	ring = lambda poly: [ round( v * 10 ) for xy in list( poly.exterior.coords )[ : -1 ] for v in xy ]
 
 	def polygons( area ):
@@ -53,6 +58,24 @@ def main():
 			parking = t.get( 'amenity' ) == 'parking'
 			pier = t.get( 'man_made' ) == 'pier'
 			building = t.get( 'building' ) not in ( None, 'no' )
+			works = t.get( 'landuse' ) in ( 'industrial', 'port', 'railway', 'harbour' )
+			tank = t.get( 'man_made' ) in ( 'silo', 'storage_tank' )
+			store = building and ( t.get( 'shop' ) in ( 'mall', 'supermarket', 'department_store' ) or t.get( 'building' ) in ( 'retail', 'supermarket' ) )
+			if works or tank or store:
+				for poly in polygons( a ):
+					p = poly.representative_point()
+					if works:
+						words = ( t.get( 'industrial', '' ) + ' ' + t.get( 'name', '' ) ).lower()
+						kind = 'containers' if 'container' in words or 'centerm' in words or 'vanterm' in words else 'port' if 'port' in words or 'terminal' in words or 'shipyard' in words or t.get( 'landuse' ) in ( 'port', 'harbour' ) else 'works'
+						out[ 'industrial' ].append( [ ring( poly ), kind ] )
+					elif tank:
+						c = poly.centroid
+						radius = math.sqrt( poly.area / math.pi )
+						try: height = float( t.get( 'height', '' ).split()[ 0 ] )
+						except ( ValueError, IndexError ): height = max( 9, min( 34, radius * ( 4.5 if t[ 'man_made' ] == 'silo' else 1.1 ) ) )
+						if 1.5 < radius < 40: out[ 'silos' ].append( [ round( c.x * 10 ), round( c.y * 10 ), round( radius, 1 ), round( height, 1 ) ] )
+					elif poly.area > 1800:
+						out[ 'boxes' ].append( [ round( p.x * 10 ), round( p.y * 10 ) ] )
 			if not ( parking or pier or t.get( 'building' ) == 'parking' ): return
 			for poly in polygons( a ):
 				p = poly.representative_point()
@@ -65,6 +88,17 @@ def main():
 
 		def way( self, w ):
 			t = w.tags
+			crane = t.get( 'man_made' ) == 'crane'
+			rail = t.get( 'railway' ) == 'rail' and t.get( 'tunnel' ) in ( None, 'no' ) and t.get( 'bridge' ) in ( None, 'no' )
+			if crane or rail:
+				try:
+					line = LineString( [ project( n.lon, n.lat ) for n in w.nodes ] ).intersection( frame )
+				except Exception:
+					return
+				if line.is_empty or not isinstance( line, LineString ) or line.length < 4: return
+				flat = [ round( v * 10 ) for xy in line.simplify( 0.4 ).coords for v in xy ]
+				out[ 'cranes' if crane else 'rails' ].append( flat )
+				return
 			if t.get( 'man_made' ) != 'pier' or w.is_closed(): return
 			try:
 				line = LineString( [ project( n.lon, n.lat ) for n in w.nodes ] ).intersection( frame )
