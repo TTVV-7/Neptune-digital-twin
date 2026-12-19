@@ -1427,6 +1427,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const onWorks = ! raised && top - foot < 30 && !! works?.( mx, my );
 		const store = ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! raised && base10 === 0 && !! wet?.( mx, my );
+		// Cars park on some big stores' roofs.
+		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
 		else if ( onWater && top - foot < 16 ) {
 
@@ -1458,7 +1460,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
-		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! raised ? eave + 0.15 : null, units: [] } );
+		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -1520,9 +1522,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			// Its finish picked per building, whatever the walls; a parkade's top deck is asphalt (and
 			// extras.js parks cars on it).
-			roofTint.setRGB( ...( parkade ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
+			roofTint.setRGB( ...( parkade || carRoof ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
-			if ( parkade ) footprints.decks.push( { p, y: eave + 0.17 } );
+			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17 } );
 			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
 
 				const plant = footprintBox( p );

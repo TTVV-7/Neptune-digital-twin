@@ -14,6 +14,8 @@
 - pitches: sports pitches (leisure=pitch) as [ east, north, half length, half width, heading in
   hundredths of a radian from north, sport ]: the smallest rectangle round each;
 - gardens: gardens and flower beds as rings; playgrounds: a point in each;
+- entrances: car park entrances (amenity=parking_entrance) as [ east, north, 1 if into a
+  multi-storey one else 0 (underground) ];
 - boxes: a point in each mall, supermarket, department store and big retail building.
 
     pip install osmium shapely
@@ -45,7 +47,7 @@ def main():
 	frame = box( - half_w, - half_h, half_w, half_h )
 	project = lambda lon, lat, z = None: ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 	factory = osmium.geom.WKBFactory()
-	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [], 'helipads': [], 'airgates': [], 'pitches': [], 'gardens': [], 'playgrounds': [] }
+	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [], 'helipads': [], 'airgates': [], 'pitches': [], 'gardens': [], 'playgrounds': [], 'entrances': [] }
 	ring = lambda poly: [ round( v * 10 ) for xy in list( poly.exterior.coords )[ : -1 ] for v in xy ]
 
 	def polygons( area ):
@@ -119,6 +121,10 @@ def main():
 				elif pier: out[ 'piers' ].append( ring( poly ) )
 
 		def node( self, n ):
+			if n.tags.get( 'amenity' ) == 'parking_entrance':
+				x, y = project( n.location.lon, n.location.lat )
+				if abs( x ) < half_w and abs( y ) < half_h:
+					out[ 'entrances' ].append( [ round( x * 10 ), round( y * 10 ), 1 if n.tags.get( 'parking' ) == 'multi-storey' else 0 ] )
 			if n.tags.get( 'aeroway' ) != 'gate': return
 			x, y = project( n.location.lon, n.location.lat )
 			if abs( x ) < half_w and abs( y ) < half_h: out[ 'airgates' ].append( [ round( x * 10 ), round( y * 10 ) ] )
