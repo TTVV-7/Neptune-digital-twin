@@ -8,6 +8,7 @@ import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
+import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
@@ -178,7 +179,9 @@ async function openCity( id ) {
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
 		const hero = await loadHero( data, shadows );
-		const built = buildCity( data, { exclude: hero?.exclude } );
+		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
+		const extras = await loadExtras( spec.file );
+		const built = buildCity( data, { exclude: hero?.exclude, extras } );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
@@ -201,6 +204,15 @@ async function openCity( id ) {
 
 			built.colliders.add( walks );
 			built.group.add( curbs );
+
+		}
+
+		{
+
+			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			built.colliders.add( built.extras.colliders );
+			built.group.add( built.extras.group );
 
 		}
 
@@ -386,6 +398,7 @@ renderer.setAnimationLoop( time => {
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.shops?.update( camera.position );
+	city?.extras?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {

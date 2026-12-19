@@ -224,7 +224,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true, exclude } = {} ) {
+export function buildCity( city, { trees = true, exclude, extras = null } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -245,7 +245,11 @@ export function buildCity( city, { trees = true, exclude } = {} ) {
 
 	colliders.add( buildGround( ground ) );
 	buildRoads( city, colliders, group, at );
-	const footprints = buildBuildings( city, colliders, at, exclude );
+	const footprints = buildBuildings( city, colliders, at, exclude, {
+		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
+		// Over the water: where the sea's cells are (a few metres down).
+		wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1,
+	} );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
@@ -341,6 +345,14 @@ function buildRoads( city, colliders, group, at ) {
 	const walks = new Builder();
 	const decks = new Builder();
 	const lines = { yellow: new Builder(), white: new Builder() };
+	// Where bridges' ways end: an end only one of them has is where the bridge meets the street.
+	const joins = new Map();
+	for ( const [ line, , , heights ] of city.roads ) {
+
+		if ( heights ) for ( const k of [ 0, line.length - 2 ] ) joins.set( `${ line[ k ] },${ line[ k + 1 ] }`, ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) ?? 0 ) + 1 );
+
+	}
+
 	for ( const [ line, width, kind, heights ] of city.roads ) {
 
 		// Bridges at their decks' heights; the rest every DRAPE m along, over the ground there.
@@ -348,6 +360,29 @@ function buildRoads( city, colliders, group, at ) {
 		if ( p.length < 2 ) continue;
 		const lift = LIFT[ kind ] ?? LIFT.minor;
 		const level = heights ? heights.map( dm ) : p.map( v => at( v.x, v.y ) );
+		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
+		// clear of the ground, which would be a step to drive into): over the first metres from an
+		// end its clearance shrinks to nothing, further for a deck that ends high.
+		const clear = heights ? level.map( ( y, i ) => y - at( p[ i ].x, p[ i ].y ) ) : null;
+		if ( heights ) for ( const end of [ 0, p.length - 1 ] ) {
+
+			const k = end * 2;
+			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > 9 ) continue;
+			const reach = Math.max( 10, clear[ end ] * 14 );
+			const step = end ? - 1 : 1;
+			let along = 0;
+			for ( let i = end; i >= 0 && i < p.length && along < reach; i += step ) {
+
+				if ( i !== end ) along += p[ i ].distanceTo( p[ i - step ] );
+				if ( along >= reach ) break;
+				const t = along / reach;
+				clear[ i ] = Math.min( clear[ i ], Math.max( clear[ i ], 0 ) * t * t * ( 3 - 2 * t ) );
+				level[ i ] = at( p[ i ].x, p[ i ].y ) + clear[ i ];
+
+			}
+
+		}
+
 		const h = i => level[ i ] + lift;
 		const half = width / 2;
 		// Each point's sideways offset: the average of its two segments' normals, lengthened at a bend.
@@ -385,9 +420,9 @@ function buildRoads( city, colliders, group, at ) {
 				walks.quad( [ - l0.x, ya, l0.y ], [ - r0.x, ya, r0.y ], [ - r1.x, yb, r1.y ], [ - l1.x, yb, l1.y ] );
 
 			}
-			if ( heights ) {
+			if ( heights && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
 
-				// The deck's sides and underside, a metre deep.
+				// The deck's sides and underside, a metre deep (not where it's come down to the street).
 				const down = c => [ c[ 0 ], c[ 1 ] - 1, c[ 2 ] ];
 				const [ c0, c1, c2, c3 ] = corners;
 				decks.quad( c0, c3, down( c3 ), down( c0 ) );
@@ -637,7 +672,7 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
 	float camDist = length( vWorldPos - cameraPosition );
 	kitDist = camDist;
-	if ( vFacade.z < 8.5 && camDist < 80.0 ) {
+	if ( vFacade.z < 6.5 && camDist < 80.0 ) {
 		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
 		if ( open > 0.4 ) {
 			vec3 n = normalize( vWorldNormal );
@@ -664,9 +699,20 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 			}
 		}
 	}
-	vec3 kit = vFacade.z > 8.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	vec3 kit = vFacade.z > 6.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	// A parkade (column 7), drawn here rather than from the kit: open decks between concrete
+	// spandrels and columns, dark inside, with the odd car's roof showing over the spandrel.
+	if ( vFacade.z > 6.5 && vFacade.z < 7.5 ) {
+		float solid = clamp( step( f.y, 0.34 ) + step( 0.92, f.y ) + step( f.x, 0.06 ) + step( 0.94, f.x ), 0.0, 1.0 );
+		vec3 concrete = vec3( 0.80, 0.79, 0.76 ) * ( 0.9 + 0.1 * kitHash( vec2( bay, floorIndex * 3.0 + building ) ) );
+		concrete *= 1.0 - 0.25 * step( f.y, 0.34 ) * step( 0.30, f.y );
+		float car = step( 0.34, f.y ) * step( f.y, 0.5 ) * step( 0.14, f.x ) * step( f.x, 0.86 ) * step( 0.5, kitHash( vec2( bay + 0.5, floorIndex + building * 0.7 ) ) );
+		vec3 paint = 0.5 + 0.5 * cos( 6.2832 * ( kitHash( vec2( bay * 1.3, floorIndex + 3.1 ) ) + vec3( 0.0, 0.33, 0.67 ) ) );
+		paint = mix( vec3( dot( paint, vec3( 0.333 ) ) ), paint, 0.45 ) * 0.3;
+		kit = mix( mix( vec3( 0.05, 0.055, 0.06 ) * ( 1.0 + 2.0 * f.y ), paint, car ), concrete, solid );
+	}
 	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
-	vec3 revealColour = vFacade.z > 8.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
+	vec3 revealColour = vFacade.z > 6.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
 	kit = mix( kit, revealColour, kitReveal ) * kitShade;
 	// A trade on the kit's shop signs (brick rows 6 and 7, shopfront row 8; columns 0 and 3) in place of
 	// their own lettering: the sign's board colour (sampled beside the lettering) with a name on it.
@@ -685,11 +731,11 @@ float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOr
 	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
 		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
 	}
-	float tinted = vFacade.z > 8.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
+	float tinted = vFacade.z > 6.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
 	diffuseColor.rgb *= kit * mix( vec3( 1.0 ), vTint, tinted );
 }` )
 			.replace( '#include <roughnessmap_fragment>', `
-vec4 kitPbr = vFacade.z > 8.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
+vec4 kitPbr = vFacade.z > 6.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
 kitPbr.r *= 1.0 - kitReveal;
 kitPbr.g = mix( kitPbr.g, 0.9, kitReveal );
 float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
@@ -697,7 +743,7 @@ float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
 // Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
 // (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
-float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
+float glassy = smoothstep( 0.35, 0.65, vFacade.z > 6.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
 // (Up close only: past a couple of hundred metres it's its average, which costs nothing.)
 if ( kitDist < 260.0 ) {
 	vec3 worn = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 );
@@ -732,7 +778,7 @@ float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 
 	};
 
-	material.customProgramCacheKey = () => `facade2-${ rows }`;
+	material.customProgramCacheKey = () => `facade3-${ rows }`;
 	return material;
 
 }
@@ -924,7 +970,7 @@ function footprintBox( p ) {
 
 }
 
-function convexHull( points ) {
+export function convexHull( points ) {
 
 	const p = points.slice().sort( ( a, b ) => a.x - b.x || a.y - b.y );
 	const cross = ( o, a, b ) => ( a.x - o.x ) * ( b.y - o.y ) - ( a.y - o.y ) * ( b.x - o.x );
@@ -1027,7 +1073,53 @@ function buildingGrades( city, at ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude ) {
+// Flat roofs' finishes (the gravel tile's tint): gravel, dark membrane, white membrane, tan ballast,
+// and now and then a planted roof or red-brown felt. Picked per building.
+const FLAT_ROOFS = [ [ 0.62, 0.61, 0.59 ], [ 0.62, 0.61, 0.59 ], [ 0.33, 0.34, 0.36 ], [ 0.33, 0.34, 0.36 ], [ 0.84, 0.84, 0.82 ], [ 0.84, 0.84, 0.82 ],
+	[ 0.70, 0.64, 0.54 ], [ 0.50, 0.50, 0.49 ], [ 0.38, 0.50, 0.30 ], [ 0.47, 0.35, 0.31 ] ];
+// Buildings standing over the water (boathouses, net lofts, wharf sheds): their looks and paint.
+const WHARF_STYLES = [ 'industrial', 'shed', 'lowrise_wood', 'house_shingle', 'house_siding' ];
+const WHARF_PAINT = [ '#e9e5db', '#9db3bf', '#a8483c', '#6f8fa3', '#d8c8a2', '#5d7a6c', '#c9d2d4' ];
+const CONCRETE = new Color( 0.93, 0.92, 0.89 );
+const rand = ( i, k ) => ( Math.sin( i * 12.9898 + k * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
+
+function insideRing( p, x, y ) {
+
+	let hit = false;
+	for ( let i = 0, j = p.length - 1; i < p.length; j = i ++ ) {
+
+		if ( ( p[ i ].y > y ) !== ( p[ j ].y > y ) && x < ( p[ j ].x - p[ i ].x ) * ( y - p[ i ].y ) / ( p[ j ].y - p[ i ].y ) + p[ i ].x ) hit = ! hit;
+
+	}
+
+	return hit;
+
+}
+
+// What stands on a flat roof: air handlers, a stair or lift head, a duct run, by the building's size.
+function roofUnits( plain, roofs, p, box, y, index, tall ) {
+
+	if ( ! box || box.halfLength < 5 || box.halfWidth < 4 ) return;
+	const { middle, dir, across } = box;
+	const count = Math.min( 5, 1 + Math.floor( rand( index, 1 ) * box.halfLength * box.halfWidth / 60 ) );
+	for ( let n = 0; n < count; n ++ ) {
+
+		const head = n === 0 && tall > 11;
+		const u = ( rand( index, n * 3 + 2 ) - 0.5 ) * 1.3 * box.halfLength, v = ( rand( index, n * 3 + 3 ) - 0.5 ) * 1.3 * box.halfWidth;
+		const hl = head ? 2.6 : 0.8 + rand( index, n * 3 + 4 ) * 1.4, hw = head ? 2 : 0.7 + rand( index, n * 3 + 5 ) * 0.8;
+		const c = [ [ - hl, - hw ], [ hl, - hw ], [ hl, hw ], [ - hl, hw ] ].map( ( [ a, b ] ) => middle.clone().addScaledVector( dir, u + a ).addScaledVector( across, v + b ) );
+		if ( ! c.every( q => insideRing( p, q.x, q.y ) ) ) continue;
+		const top = y + ( head ? 2.9 : 1 + rand( index, n * 3 + 6 ) * 0.9 );
+		const shade = head ? 0.8 : 0.62 + rand( index, n + 9 ) * 0.25;
+		const rgb = new Color( shade, shade, shade * 1.02 );
+		for ( let i = 0; i < 4; i ++ ) plain.quad( [ - c[ i ].x, c[ i ].y ], [ - c[ ( i + 1 ) % 4 ].x, c[ ( i + 1 ) % 4 ].y ], y, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, rgb );
+		roofs.flatRoof( [ c.flatMap( q => [ q.x * 10, q.y * 10 ] ) ], top, rgb.clone().multiplyScalar( 0.85 ), 2 );
+
+	}
+
+}
+
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null } = {} ) {
 
 	const styles = city.styles ?? [];
 	// The kit's rows: make-city's styles, then the variants.
@@ -1042,10 +1134,13 @@ function buildBuildings( city, colliders, at, exclude ) {
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
 	const footprints = [];
+	// Parkades' top decks (their footprints and heights), for extras.js to park cars on.
+	footprints.decks = [];
 	const grade = buildingGrades( city, at );
-	for ( const [ index, [ ring, base10, top10, colour, made = 0, roof = 0 ] ] of city.buildings.entries() ) {
+	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
+		let roof = roofOf;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		seed ++;
@@ -1058,21 +1153,41 @@ function buildBuildings( city, colliders, at, exclude ) {
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
 		tint.set( WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
-		const styleIndex = style( variantOf( styles[ made ], index, dm( top10 ) ) );
-		const house = houses.has( styleIndex );
+		let styleIndex = style( variantOf( styles[ made ], index, dm( top10 ) ) );
+		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0;
+		for ( const v of p ) {
+
+			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
+			mx += v.x / p.length; my += v.y / p.length;
+
+		}
+
+		const parkade = ! raised && top - foot > 5 && parkades.some( q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y ) );
+		const onWater = ! raised && base10 === 0 && !! wet?.( mx, my );
+		if ( parkade ) tint.copy( CONCRETE );
+		else if ( onWater && top - foot < 16 ) {
+
+			styleIndex = style( pick( WHARF_STYLES.filter( name => kit.includes( name ) ), index * 2.3 + 0.7 ) );
+			tint.set( pick( WHARF_PAINT, index * 3.1 + 0.2 ) );
+
+		}
+
+		const house = ! parkade && houses.has( styleIndex );
+		if ( parkade ) roof = 0;
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
 		const box = roof ? footprintBox( p ) : null;
 		const roofHeight = box ? Math.min( dm( roof[ 1 ] ), ( top - foot ) * 0.6 ) : 0;
 		const eave = top - roofHeight;
 		const floors = Math.max( 1, Math.round( ( eave - foot ) / FLOOR ) );
 		const storey = ( eave - foot ) / floors;
-		const facade = [ styleIndex, seed % 997, - 1 ];
+		const facade = [ styleIndex, seed % 997, parkade ? 7 : - 1 ];
 		// OpenStreetMap rings go either way round: run each wall's bays left to right as seen from
 		// outside, or the kit's tiles (shop signs' lettering) read mirrored on half the buildings.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		footprints.push( { p, foot, ccw, top, index } );
+		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -1132,10 +1247,13 @@ function buildBuildings( city, colliders, at, exclude ) {
 
 		} else {
 
-			// Gravel, grey whatever the walls.
-			roofTint.setRGB( 0.62, 0.61, 0.59 );
+			// Its finish picked per building, whatever the walls; a parkade's top deck is asphalt (and
+			// extras.js parks cars on it).
+			roofTint.setRGB( ...( parkade ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
-			if ( ! house && top - foot > 45 && p.length >= 4 ) plantRoom( walls, footprintBox( p ), eave, PLAIN, roofs );
+			if ( parkade ) footprints.decks.push( { p, y: eave + 0.17 } );
+			else if ( ! house && top - foot > 45 && p.length >= 4 ) plantRoom( walls, footprintBox( p ), eave, PLAIN, roofs );
+			else if ( ! house && ! raised && top - foot > 6 && p.length >= 4 ) roofUnits( plain, roofs, p, footprintBox( p ), eave + 0.15, index, top - foot );
 
 		}
 
