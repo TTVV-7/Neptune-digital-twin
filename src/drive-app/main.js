@@ -96,6 +96,7 @@ import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
 import { COLONY_CREDITS, COLONY_TRUCK, createMarsColony } from './mars-colony.js';
 import { createColonyHud } from './colony-hud.js';
+import { watchHudIcons } from './hud-icons.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
 import { discover, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
@@ -4949,6 +4950,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const showTouch = on => document.body.classList.toggle( 'touch', on );
 	showTouch( coarse.matches );
 	window.addEventListener( 'touchstart', () => showTouch( true ), { once: true, passive: true } );
+
+	// The HUD buttons' vector icons in place of their emoji, on the page now and added later (hud-icons.js).
+	watchHudIcons();
 
 	window.addEventListener( 'resize', () => {
 

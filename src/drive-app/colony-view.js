@@ -202,14 +202,14 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
 				<div class="cv-go">
 					<button type="button" class="cv-aid" title="Earth's aid: enough to get going again when you're out of steel and dollars" hidden>🆘 Aid</button>
-					<button type="button" class="cv-guide-open" title="How your colony works">❓</button>
-					<button type="button" class="cv-orders" title="Earth's orders: send what they want for more than the market pays">📋 Orders</button>
-					<button type="button" class="cv-sell" title="Sell goods or import supplies from Earth">💵 Market</button>
-					<button type="button" class="cv-grow" title="Research, land, outposts, the spaceport and terraforming">🔬 Grow</button>
-					<button type="button" class="cv-home" title="Back over your lander">🏠</button>
-					<button type="button" class="cv-quarry" title="Over to the quarry">⛏️</button>
-					<button type="button" class="cv-plan" title="The flat plan">🗺️ Plan</button>
-					<button type="button" class="cv-drive primary" title="Back to driving (Esc)">🚗 Drive</button>
+					<button type="button" class="cv-guide-open" title="How your colony works"><span class="hud-icon" data-hud-icon="help">❓</span></button>
+					<button type="button" class="cv-orders" title="Earth's orders: send what they want for more than the market pays"><span class="hud-icon" data-hud-icon="orders">📋</span> Orders</button>
+					<button type="button" class="cv-sell" title="Sell goods or import supplies from Earth"><span class="hud-icon" data-hud-icon="sell">💵</span> Market</button>
+					<button type="button" class="cv-grow" title="Research, land, outposts, the spaceport and terraforming"><span class="hud-icon" data-hud-icon="grow">🔬</span> Grow</button>
+					<button type="button" class="cv-home" title="Back over your lander"><span class="hud-icon" data-hud-icon="home">🏠</span></button>
+					<button type="button" class="cv-quarry" title="Over to the quarry"><span class="hud-icon" data-hud-icon="quarry">⛏️</span></button>
+					<button type="button" class="cv-plan" title="The flat plan"><span class="hud-icon" data-hud-icon="map">🗺️</span> Plan</button>
+					<button type="button" class="cv-drive primary" title="Back to driving (Esc)"><span class="hud-icon" data-hud-icon="car">🚗</span> Drive</button>
 				</div>
 			</div>
 			<div class="cv-guide" role="dialog" aria-labelledby="cv-guide-title" hidden>
