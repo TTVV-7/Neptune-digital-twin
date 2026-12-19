@@ -10,6 +10,7 @@
 - cranes: man_made=crane (lines: a gantry's track or boom), silos: silos and storage tanks as
   [ east, north, radius, height ], rails: railway tracks as lines;
 - sites: building sites (landuse=construction, buildings under construction), as rings;
+- helipads: a point at each helicopter pad; airgates: an airport's (or seaplane base's) gates;
 - boxes: a point in each mall, supermarket, department store and big retail building.
 
     pip install osmium shapely
@@ -41,7 +42,7 @@ def main():
 	frame = box( - half_w, - half_h, half_w, half_h )
 	project = lambda lon, lat, z = None: ( math.radians( lon - lon0 ) * R * cos0, math.radians( lat - lat0 ) * R )
 	factory = osmium.geom.WKBFactory()
-	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [] }
+	out = { 'lots': [], 'parkades': [], 'rooftops': [], 'piers': [], 'pier_lines': [], 'industrial': [], 'cranes': [], 'silos': [], 'rails': [], 'boxes': [], 'sites': [], 'helipads': [], 'airgates': [] }
 	ring = lambda poly: [ round( v * 10 ) for xy in list( poly.exterior.coords )[ : -1 ] for v in xy ]
 
 	def polygons( area ):
@@ -62,6 +63,10 @@ def main():
 			works = t.get( 'landuse' ) in ( 'industrial', 'port', 'railway', 'harbour' )
 			tank = t.get( 'man_made' ) in ( 'silo', 'storage_tank' )
 			store = building and ( t.get( 'shop' ) in ( 'mall', 'supermarket', 'department_store' ) or t.get( 'building' ) in ( 'retail', 'supermarket' ) )
+			if t.get( 'aeroway' ) == 'helipad':
+				for poly in polygons( a ):
+					c = poly.centroid
+					out[ 'helipads' ].append( [ round( c.x * 10 ), round( c.y * 10 ) ] )
 			site = t.get( 'landuse' ) == 'construction' or t.get( 'building' ) == 'construction' or 'construction' in t
 			if site:
 				for poly in polygons( a ):
@@ -90,6 +95,11 @@ def main():
 				elif parking and kind == 'rooftop': out[ 'rooftops' ].append( at )
 				elif parking and not building and kind in ( '', 'surface' ) and poly.area > 150 and t.get( 'layer', '0' ) in ( '0', ) and t.get( 'location' ) not in ( 'roof', 'rooftop', 'underground' ): out[ 'lots' ].append( ring( poly ) )
 				elif pier: out[ 'piers' ].append( ring( poly ) )
+
+		def node( self, n ):
+			if n.tags.get( 'aeroway' ) != 'gate': return
+			x, y = project( n.location.lon, n.location.lat )
+			if abs( x ) < half_w and abs( y ) < half_h: out[ 'airgates' ].append( [ round( x * 10 ), round( y * 10 ) ] )
 
 		def way( self, w ):
 			t = w.tags

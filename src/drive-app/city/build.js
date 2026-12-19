@@ -164,6 +164,84 @@ const windowTexture = () => canvasTexture( 64, ( ctx, n ) => {
 } );
 
 // Asphalt: dark, finely speckled.
+// The sea's clock (s), which main.js winds on.
+export const waterTime = { value: 0 };
+
+const NOISE = /* glsl */`
+	float cityHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+	float cityNoise( vec2 p ) {
+		vec2 i = floor( p ), f = fract( p );
+		f = f * f * ( 3.0 - 2.0 * f );
+		return mix( mix( cityHash( i ), cityHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( cityHash( i + vec2( 0.0, 1.0 ) ), cityHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+	}`;
+
+// The water moving: small ripples in its shine, and slow darker and lighter reaches.
+function rippled( material ) {
+
+	material.onBeforeCompile = shader => {
+
+		shader.uniforms.waterTime = waterTime;
+		shader.vertexShader = 'varying vec2 vSea;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvSea = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+		shader.fragmentShader = 'varying vec2 vSea;\nuniform float waterTime;\n' + NOISE + '\n' + shader.fragmentShader
+			.replace( '#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+				{
+					float t = waterTime;
+					vec2 p = vSea;
+					float fade = 1.0 / ( 1.0 + length( vViewPosition ) * 0.006 );
+					vec2 slope = vec2(
+						cos( p.x * 0.9 + t * 1.3 ) * 0.5 + cos( ( p.x * 0.6 + p.y * 0.8 ) * 2.3 - t * 2.1 ) * 0.35 + cos( ( p.x - p.y ) * 0.21 + t * 0.6 ) * 0.6,
+						cos( p.y * 1.1 - t * 1.1 ) * 0.5 + cos( ( p.x * 0.6 + p.y * 0.8 ) * 2.3 - t * 2.1 ) * 0.45 + cos( ( p.x + p.y ) * 0.17 - t * 0.5 ) * 0.6 ) * 0.16 * fade;
+					normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz );
+				}` )
+			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
+				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );` );
+
+	};
+
+	material.customProgramCacheKey = () => 'city-water';
+	return material;
+
+}
+
+// The roads' wear: reaches of older, greyer and newer, blacker asphalt, squared-off repairs with
+// their sealed edges, and the odd sealed crack.
+function worn( material ) {
+
+	material.onBeforeCompile = shader => {
+
+		shader.vertexShader = 'varying vec2 vRoad;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvRoad = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+		shader.fragmentShader = 'varying vec2 vRoad;\n' + NOISE + '\n' + shader.fragmentShader.replace( '#include <map_fragment>', /* glsl */`#include <map_fragment>
+			{
+				vec2 p = vRoad;
+				// Whole stretches laid at different times.
+				float age = cityNoise( p * 0.011 ) * 0.7 + cityNoise( p * 0.05 ) * 0.3;
+				diffuseColor.rgb *= 0.84 + 0.3 * age;
+				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * vec3( 1.04, 1.02, 0.98 ), smoothstep( 0.55, 0.8, age ) * 0.5 );
+				// Repairs: a rectangle in about one square in five, darker (new) or paler (old).
+				vec2 cell = floor( p / 7.0 ), at = fract( p / 7.0 );
+				float pick = cityHash( cell );
+				if ( pick > 0.72 ) {
+					vec2 mid = 0.3 + 0.4 * vec2( cityHash( cell + 3.1 ), cityHash( cell + 7.7 ) );
+					vec2 half_ = 0.08 + 0.2 * vec2( cityHash( cell + 11.3 ), cityHash( cell + 5.9 ) );
+					vec2 d = abs( at - mid ) - half_;
+					float inside = max( d.x, d.y ) * 7.0;
+					float tone = cityHash( cell + 1.7 ) > 0.45 ? 0.68 : 1.2;
+					diffuseColor.rgb *= mix( tone, 1.0, smoothstep( - 0.03, 0.03, inside ) );
+					diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.05, abs( inside ) ) );
+				}
+				// Sealed cracks: thin black wandering lines.
+				float crack = abs( cityNoise( p * 0.23 ) - 0.5 );
+				float lane = cityNoise( p * 0.031 + 40.0 );
+				diffuseColor.rgb *= 1.0 - 0.5 * ( 1.0 - smoothstep( 0.0, 0.006, crack ) ) * step( 0.55, lane );
+			}` );
+
+	};
+
+	material.customProgramCacheKey = () => 'city-roads';
+	return material;
+
+}
+
 const asphaltTexture = () => canvasTexture( 128, ( ctx, n ) => {
 
 	ctx.fillStyle = '#56595c';
@@ -240,6 +318,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 	const [ width, height ] = city.size;
 	const reach = Math.max( width, height ) * 4;
 	const water = new Mesh( new PlaneGeometry( reach, reach ).rotateX( - Math.PI / 2 ), new MeshStandardMaterial( { color: 0x3f7392, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 } ) );
+	rippled( water.material );
 	water.name = 'water';
 	colliders.add( water );
 
@@ -499,7 +578,7 @@ function buildRoads( city, colliders, group, at ) {
 	}
 
 	const asphalt = asphaltTexture();
-	colliders.add( Object.assign( roads.mesh( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ), { name: 'roads' } ) );
+	colliders.add( Object.assign( roads.mesh( worn( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ) ), { name: 'roads' } ) );
 	colliders.add( paths.mesh( new MeshLambertMaterial( { color: 0xd8d0bd, side: DoubleSide } ) ) );
 	colliders.add( Object.assign( walks.mesh( new MeshLambertMaterial( { color: 0xcac6bc, side: DoubleSide } ) ), { name: 'sidewalks' } ) );
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );

@@ -169,7 +169,7 @@ export function loadNearModels() {
 // copy's colour instead of white times it.
 // A copy within `close.z` m of (close.x, close.y) (the scene's x and z) isn't drawn: its close-up
 // model stands there instead. (Its shadow's left out the same way, by `depth`.)
-function paint( close ) {
+export function paint( close ) {
 
 	const hide = shader => {
 
