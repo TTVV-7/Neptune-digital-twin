@@ -472,8 +472,60 @@ function loadKit() {
 
 	};
 
-	kitTextures = { facades: load( 'facades.webp', true ), pbr: load( 'facades-pbr.webp', false ), roofs: load( 'roofs.webp', true ) };
+	kitTextures = { facades: load( 'facades.webp', true ), pbr: load( 'facades-pbr.webp', false ), roofs: load( 'roofs.webp', true ), signs: genericSigns() };
 	return kitTextures;
+
+}
+
+// Wall colours: make-city.py's palettes for walls OpenStreetMap gives no colour are near-white and
+// near-beige, so whole districts read as one pale block. Those (only those: a colour OSM maps stays)
+// are swapped here for a Vancouver street's range: creams, sands, ochres, terracottas, sage and slate
+// greys, and the warmer and bolder ones on shopfronts. Picked per building.
+const WALL_SWAPS = Object.fromEntries( Object.entries( {
+	stucco_apartments: [ [ '#efe9dc', '#e2dccf', '#d9d3c6', '#f2efe8', '#cdbfa8', '#bfc5c6' ], [ '#e8dcc4', '#d9c7a7', '#c9b79c', '#bfc7c9', '#e3d3b8', '#cfa98a', '#9fb3b0', '#f0ebe0', '#d6c09a', '#b8b0a3', '#c7b8c0' ] ],
+	concrete_office: [ [ '#d6d4cf', '#c8c6c1', '#bdbab3', '#e0ddd6', '#aeb0b0' ], [ '#cfcac0', '#b9b4aa', '#a9a59e', '#d8d2c4', '#9ea3a4', '#c2b8a5', '#b4aa9a' ] ],
+	balcony_tower: [ [ '#f2f2ef', '#e6e7e4', '#d9dcdc' ], [ '#eeeeea', '#dfe2e1', '#cfd6d8', '#e6dfd2', '#c9cdc8', '#d8d0c2' ] ],
+	shopfront: [ [ '#e9e2d3', '#c7b9a0', '#9fb1ad', '#d8c3a5', '#b8846e', '#efece6', '#7f8c8d' ], [ '#e8dcc4', '#c9a27e', '#a8bfb8', '#d9b48f', '#b5654f', '#7d8f99', '#e5d7b5', '#8c6f5c', '#6f8a7a', '#d8c3a5', '#c98f5a', '#5f6f7d' ] ],
+	house_stucco: [ [ '#efe8da', '#e4dccb', '#d8d4cc', '#f3efe6', '#cfc3ad' ], [ '#efe5cf', '#e1d3b5', '#d4dcd7', '#f2e6d0', '#cbbba0', '#e7d7c1', '#dcc7b8' ] ],
+	civic: [ [ '#d9cfbd', '#cbbfa8', '#e3dccd' ], [ '#d9c6a5', '#c4ad8a', '#e1d6c2', '#b9a58a' ] ],
+} ).map( ( [ style, [ from, to ] ] ) => [ style, { from: new Set( from ), to } ] ) );
+const pick = ( list, i ) => list[ Math.floor( ( Math.sin( i * 12.9898 ) * 43758.5453 % 1 + 1 ) % 1 * list.length ) ];
+
+// The kit's shopfront tiles were modelled with COFFEE, BAKERY and MARKET on their signs, the same three
+// down every street. Where OpenStreetMap names no shop, each sign gets one of these instead, picked per
+// shop (the facade shader writes it over the kit's lettering): the trades a high street has.
+const TRADES = [ 'DELI', 'FLOWERS', 'BOOKS', 'NOODLE HOUSE', 'BARBER', 'PHARMACY', 'SUSHI', 'PIZZA',
+	'BAKERY', 'COFFEE', 'MARKET', 'TAILOR', 'SHOES', 'WINE & SPIRITS', 'THAI KITCHEN', 'HARDWARE',
+	'OPTICAL', 'CYCLES', 'RECORDS', 'GALLERY', 'TEA HOUSE', 'NAILS', 'DIM SUM', 'CAFE', 'ANTIQUES', 'PHO',
+	'JEWELLERS', 'FRAMING', 'GROCERY', 'LAUNDROMAT', 'TATTOO', 'PRINT SHOP' ];
+
+function genericSigns() {
+
+	// 2 across by 16 down, 512 by 64 px: the lettering alone (white on clear).
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = 1024;
+	canvas.height = 1024;
+	const ctx = canvas.getContext( '2d' );
+	ctx.fillStyle = '#ffffff';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	TRADES.forEach( ( name, i ) => {
+
+		const x = ( i % 2 ) * 512 + 256, y = Math.floor( i / 2 ) * 64 + 33;
+		let size = 40;
+		do {
+
+			ctx.font = `500 ${ size }px "Helvetica Neue", Arial, sans-serif`;
+			ctx.letterSpacing = `${ Math.round( size / 5 ) }px`;
+			size -= 2;
+
+		} while ( ctx.measureText( name ).width > 470 );
+		ctx.fillText( name, x, y );
+
+	} );
+	const texture = new CanvasTexture( canvas );
+	texture.anisotropy = 8;
+	return texture;
 
 }
 
@@ -489,6 +541,7 @@ function facadeMaterial( rows ) {
 		shader.uniforms.facadeMap = { value: facades };
 		shader.uniforms.facadePbr = { value: pbr };
 		shader.uniforms.facadeSun = { value: facadeSun };
+		shader.uniforms.facadeSigns = { value: loadKit().signs };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute vec2 cell;
@@ -508,6 +561,7 @@ vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 uniform sampler2D facadeMap;
 uniform sampler2D facadePbr;
 uniform vec3 facadeSun;
+uniform sampler2D facadeSigns;
 varying vec2 vCell;
 varying vec3 vFacade;
 varying vec3 vTint;
@@ -573,6 +627,19 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitS
 	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
 	vec3 revealColour = vFacade.z > 8.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
 	kit = mix( kit, revealColour, kitReveal ) * kitShade;
+	// A trade on the kit's shop signs (brick rows 6 and 7, shopfront row 8; columns 0 and 3) in place of
+	// their own lettering: the sign's board colour (sampled beside the lettering) with a name on it.
+	if ( vFacade.z < 0.0 && floorIndex < 0.5 && row > 5.5 && row < 8.5 && ( column < 0.5 || column > 2.5 ) ) {
+		vec4 rect = row > 7.5 ? vec4( 0.2422, 0.8066, 0.7578, 0.8672 ) : vec4( 0.2422, 0.8496, 0.7578, 0.9102 );
+		if ( f.x > rect.x && f.x < rect.z && f.y > rect.y && f.y < rect.w ) {
+			vec2 l = ( f - rect.xy ) / ( rect.zw - rect.xy );
+			float id = floor( kitHash( vec2( bay * 1.73 + 0.5, building + 0.25 ) ) * ${ 32 }.0 );
+			vec2 suv = vec2( ( mod( id, 2.0 ) + l.x ) / 2.0, 1.0 - ( floor( id / 2.0 ) + 1.0 - l.y ) / 16.0 );
+			float ink = textureGrad( facadeSigns, suv, dFdx( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ), dFdy( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ) ).a;
+			vec3 board = textureGrad( facadeMap, ( kitOrigin + vec2( rect.x + 0.006, f.y ) ) * scale, kitDx, kitDy ).rgb;
+			kit = mix( board, vec3( 0.93, 0.9, 0.82 ), ink ) * kitShade;
+		}
+	}
 	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
 	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
 		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
@@ -852,7 +919,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 		seed ++;
 		const foot = Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = foot + ( base10 > 0 ? dm( base10 ) : - 1.5 ), top = foot + dm( top10 );
-		tint.set( colour ).lerp( WHITE, 0.08 );
+		tint.set( WALL_SWAPS[ styles[ styleIndex ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ styleIndex ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		const house = houses.has( styleIndex );
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
 		const box = roof ? footprintBox( p ) : null;

@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Box3, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -10,6 +10,8 @@ import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
+import { cityLook } from './look.js';
+import { buildCrossings, buildWalks, loadCrossings, loadWalks } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -46,7 +48,7 @@ const shadows = navigator.maxTouchPoints === 0;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -69,6 +71,14 @@ scene.environment = sky.texture;
 scene.add( sky.dome );
 scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
+// The finishing pass (look.js), on a computer, once it's loaded.
+let look = null;
+cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
+
+	look = made;
+	look?.setSize( window.innerWidth, window.innerHeight );
+
+} );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
@@ -142,6 +152,28 @@ async function openCity( id ) {
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		built.shops = buildShops( await loadShops( spec.file ), built.footprints, built.heightAt );
 		built.group.add( built.shops.group );
+		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
+		// where the Gastown block has its own).
+		const walkData = await loadWalks( spec.file );
+		if ( walkData ) {
+
+			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
+			const { walks, curbs } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			const flat = built.colliders.getObjectByName( 'sidewalks' );
+			if ( flat ) {
+
+				built.colliders.remove( flat );
+				flat.geometry.dispose();
+
+			}
+
+			built.colliders.add( walks );
+			built.group.add( curbs );
+
+		}
+
+		// Painted crossings where OpenStreetMap maps them.
+		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt ) );
 		// The mountains and shores round it, out to the horizon.
 		const far = await loadFar( spec.file );
 		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
@@ -247,6 +279,7 @@ window.addEventListener( 'resize', () => {
 	camera.aspect = window.innerWidth / window.innerHeight;
 	camera.updateProjectionMatrix();
 	renderer.setSize( window.innerWidth, window.innerHeight );
+	look?.setSize( window.innerWidth, window.innerHeight );
 
 } );
 
@@ -280,7 +313,8 @@ renderer.setAnimationLoop( time => {
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
-	renderer.render( scene, camera );
+	if ( look ) look.render();
+	else renderer.render( scene, camera );
 
 } );
 
