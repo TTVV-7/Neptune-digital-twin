@@ -156,6 +156,7 @@ export const BUILDS = {
 	'chopper': car( 'chopper' ),
 	'dirt-bike': car( 'dirt-bike' ),
 	'delivery-moped': car( 'delivery-moped' ),
+	'pit-bike': car( 'pit-bike' ),
 	'e-scooter': car( 'e-scooter' ),
 	'apollo-11': () => HW.apollo11Site(),
 	'art-apollo-11': async () => { await loadArt( 'apollo-lm' ); const g = HW.apollo11Site(); await new Promise( r => setTimeout( r, 50 ) ); return g; },
