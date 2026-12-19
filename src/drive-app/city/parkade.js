@@ -277,6 +277,10 @@ for ( int i = 0; i < ${ MAX }; i ++ ) {
 ` );
 
 	};
+	// (Its own program: a material that names its program, as the walls' does, would keep the one
+	// compiled without the holes.)
+	const key = material.customProgramCacheKey;
+	material.customProgramCacheKey = () => `${ key.call( material ) }:holed`;
 	material.needsUpdate = true;
 
 }
