@@ -14,6 +14,7 @@ import { buildTraffic } from './traffic.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
+import { buildGardens } from './gardens.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -63,7 +64,7 @@ const shadows = ! touch;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -288,6 +289,15 @@ async function openCity( id ) {
 			built.traffic = buildTraffic( models, data.roads, built.heightAt );
 			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) } );
 			built.group.add( built.streetlife.group );
+			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
+			{
+
+				const { columns, rows, spacing, west, north, kinds, kinds_names: names } = data.ground;
+				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) } );
+				built.group.add( built.gardens.group );
+
+			}
 			built.group.add( built.traffic.group );
 			const authors = [ ...new Set( models.credits.filter( c => ! c.own ).map( c => c.author ) ) ];
 			built.modelCredit = authors.length ? ` · Models: ${ authors.join( ', ' ) } (Sketchfab, CC BY 4.0)` : '';
@@ -454,6 +464,7 @@ renderer.setAnimationLoop( time => {
 	waterTime.value += dt;
 	city?.harbour?.update( camera.position );
 	city?.streetlife?.update( camera.position );
+	city?.gardens?.update( camera.position );
 	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );
