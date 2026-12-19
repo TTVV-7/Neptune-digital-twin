@@ -834,6 +834,8 @@ export function why( reason, kind = null ) {
 	return {
 		zone: 'Wrong zone. Erase it or choose a matching cell.',
 		plan: 'The plan has something else for that spot. Tap one of the ringed plots.',
+		far: 'That place hasn\'t been explored yet. Drive out to its flag first.',
+		gone: 'Too late: that\'s over.',
 		radiation: 'Leave one cell between reactors and habitats.',
 		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
 		short: 'Not that much in store.',

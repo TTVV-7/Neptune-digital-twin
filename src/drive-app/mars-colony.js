@@ -1,9 +1,9 @@
-import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -63,7 +63,7 @@ const GRAVITY = 3.71;
 // the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
 // which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
 // colony.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onScout = () => {}, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onScout = () => {}, onLoad = () => {}, onSupply = () => {}, onExplore = () => {}, onEvent = () => {}, clock = () => Date.now(), onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
 
 	let world = null;
 	const built = new Map();
@@ -84,6 +84,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	let pile = null, lastPivot = null, bed = null;
 	let last = null;
 	let refusedAt = 0;
+	// Whether the truck has building materials on (put on at the lander, for the sites: colony-rules.js).
+	let materials = false;
 
 	// The colony's own frame (x east, y up, z south, from the ground at its middle), for the overhead
 	// view's camera; and the marks it puts on the grid (a cell's square, a building's ghost).
@@ -227,6 +229,33 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 				if ( Math.hypot( here.east - at.east, here.north - at.north ) <= SCOUT_RANGE ) onScout( one );
 
 			}
+			// A far place's flag, driven out to.
+			for ( const one of farOpen( now ) ) {
+
+				const at = cellMiddle( one.x, one.y );
+				if ( Math.hypot( here.east - at.east, here.north - at.north ) <= EXPLORE_RANGE ) onExplore( one );
+
+			}
+			// Building sites: materials go on at the lander, and off at each site.
+			if ( now.sites?.length ) {
+
+				if ( ! materials && fromHQ < HQ.reach + 4 ) {
+
+					materials = true;
+					onLoad( now.sites.length );
+
+				}
+				if ( materials ) for ( const site of now.sites ) {
+
+					const at = cellMiddle( site.x, site.y );
+					if ( Math.hypot( here.east - at.east, here.north - at.north ) <= SUPPLY_RANGE ) onSupply( site );
+
+				}
+
+			} else materials = false;
+			// What's happened out on the plain.
+			const event = eventAt( now, clock() );
+			if ( event && Math.hypot( here.east - event.east, here.north - event.north ) <= EVENT_RANGE ) onEvent( event );
 
 		}
 
@@ -275,6 +304,32 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		// The beams.
 		beamNear( body, 'hq', fromHQ, { east: 0, north: 0 }, `${ levelOf( now ).icon } Your Mars colony`, GREEN, GREEN_CSS, 140 );
+
+		// Where the driving jobs are: a far place to find, a site wanting materials, an event.
+		const jobs = new Map();
+		if ( now && car ) {
+
+			for ( const one of farOpen( now ) ) jobs.set( 'job-far-' + one.id, { ...cellMiddle( one.x, one.y ), text: `🚩 ${ one.name }`, colour: 0xc58bff, css: '#d9b3ff' } );
+			for ( const site of now.sites ?? [] ) jobs.set( `job-site-${ site.x },${ site.y }`, { ...cellMiddle( site.x, site.y ), text: materials ? `🚧 Deliver: ${ kindOf( site.k ).name }` : `🚧 ${ kindOf( site.k ).name } site`, colour: 0xffb740, css: '#ffcf80', loaded: materials } );
+			const event = eventAt( now, clock() );
+			if ( event ) jobs.set( 'job-event-' + event.id, { east: event.east, north: event.north, text: `${ event.icon } ${ event.name }`, colour: 0x6fe0ff, css: '#a8ecff', event } );
+
+		}
+		for ( const key of [ ...beams.keys() ] ) if ( key.startsWith( 'job-' ) && ( ! jobs.has( key ) || beams.get( key ).userData.loaded !== ( jobs.get( key ).loaded ?? false ) ) ) dropBeam( key );
+		for ( const [ key, job ] of jobs ) {
+
+			beamNear( body, key, Math.hypot( here.east - job.east, here.north - job.north ), job, job.text, job.colour, job.css, 25 );
+			const beam = beams.get( key );
+			if ( ! beam ) continue;
+			beam.userData.loaded = job.loaded ?? false;
+			if ( job.event && ! beam.userData.prop ) {
+
+				beam.userData.prop = makeEventProp( job.event.k );
+				beam.add( beam.userData.prop );
+
+			}
+
+		}
 
 		// Ore rocks.
 		if ( fromHQ < ROCKS_NEAR ) {
@@ -341,13 +396,14 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const parts = new Map( [ [ 'hq', { kind: 'hq', x: HQ.x + HQ.w / 2 - 0.5, y: HQ.y + HQ.h / 2 - 0.5 } ], [ 'zone', { kind: 'zone', x: 0, y: 0 } ] ] );
 		for ( const place of now.places ) parts.set( `${ place.k }@${ place.x },${ place.y }`, { kind: place.k, x: place.x, y: place.y } );
+		for ( const site of now.sites ?? [] ) parts.set( `site@${ site.x },${ site.y }`, { kind: 'site', x: site.x, y: site.y } );
 		return parts;
 
 	}
 
 	function build( body, key, part ) {
 
-		const makers = { exchange: makeLab, pilot: makeMethanePlant, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
+		const makers = { site: makeSite, exchange: makeLab, pilot: makeMethanePlant, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -426,7 +482,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// What the ground's drawing depends on: the light (beacons, land) and the deposits found.
 	function groundKey( now ) {
 
-		return [ now?.land ?? 0, now ? levelOf( now ).n : 0, now?.friendship >= 30, ( now?.techs ?? [] ).length, ...( now?.places ?? [] ).map( place => `${ place.x },${ place.y }` ), '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
+		return [ now?.land ?? 0, now ? levelOf( now ).n : 0, now?.friendship >= 30, ( now?.techs ?? [] ).length, ...( now?.places ?? [] ).map( place => `${ place.x },${ place.y }` ), '|', ...( now?.sites ?? [] ).map( site => `${ site.x },${ site.y }` ), '|', ...now?.explored ?? [], '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
 
 	}
 
@@ -473,7 +529,20 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		// (a crater's rim, a ridge), its name over it, and a ring with its building's sign on each
 		// plot that's open to build.
 		const open = openPlots( colony );
-		const seen = DISTRICTS.filter( one => PLOTS.some( plot => plot.d === one.id && litAt( colony, plot.x, plot.y ) ) );
+		const seen = DISTRICTS.filter( one => reached( colony, one ) && PLOTS.some( plot => plot.d === one.id && litAt( colony, plot.x, plot.y ) ) );
+		// A flag on each far place there is to go and find.
+		for ( const one of farOpen( colony ) ) {
+
+			const at = cellMiddle( one.x, one.y );
+			const flag = makeFlag();
+			flag.position.set( at.east, ground( at.east, at.north ), - at.north );
+			flag.name = 'far-' + one.id;
+			const name = makeLabel( `🚩 ${ one.name }`, '#d9b3ff' );
+			name.scale.set( 18, 4.5, 1 );
+			name.position.set( at.east, ground( at.east, at.north ) + 13, - at.north );
+			model.add( flag, name );
+
+		}
 		for ( const one of seen ) {
 
 			const form = landform( one, ground );
@@ -924,6 +993,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		colliders,
 		offer: () => world === COLONY.world ? offered : null,
 		unloadNow,
+		// Whether building materials are on the truck (for the sites).
+		carrying: () => materials,
 		// Rebuilt now (a build or take-down shown at once, not at the next look).
 		refresh: () => {
 
@@ -1091,6 +1162,18 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		pave( own, 1 );
 
 	} );
+	// The rail lines: from each station straight to the lander, two bright rails on a dark bed.
+	const BED = new Color( 0x2a2522 ), RAIL = new Color( 0xb9bec6 );
+	for ( const p of colony.places ) {
+
+		if ( p.k !== 'rail' ) continue;
+		const end = cellMiddle( p.x, p.y );
+		const line = track( end.east, - end.north, 0.03 );
+		ribbon( line, 1.5, 0.1, BED );
+		ribbon( line, 1.05, 0.13, RAIL );
+		ribbon( line, 0.8, 0.15, BED );
+
+	}
 	const paving = new BufferGeometry();
 	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
 	paving.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 3 ) );
@@ -2506,7 +2589,107 @@ export function terraSky( total ) {
 
 // The stores and the beacon (the redesign), modelled in Sculta (scripts/sculta/colony-<id>.sculta,
 // rides/colony-<id>.glb): a maker for kind `id`, or null for the code's own drawing.
-const STORE_ART = [ 'beacon', 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse', 'glassworks', 'workshop', 'plastics', 'fab' ];
+const STORE_ART = [ 'beacon', 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse', 'glassworks', 'workshop', 'plastics', 'fab', 'monument', 'rail', 'dome' ];
+// A building site: scaffolding round a slab, a stack of materials, and striped barriers.
+export function makeSite() {
+
+	const model = new Group();
+	model.name = 'mars-colony-site';
+	model.add( pad() );
+	const pole = new MeshStandardMaterial( { color: 0xf2b632, roughness: 0.6, metalness: 0.4 } );
+	const dark = new MeshStandardMaterial( { color: 0x3a3632, roughness: 0.9 } );
+	const slab = box( 8, 0.4, 8, new MeshStandardMaterial( { color: 0x8d8a86, roughness: 0.95 } ), 0, 0.45, 0 );
+	model.add( slab );
+	for ( const [ x, z ] of [ [ - 4, - 4 ], [ 4, - 4 ], [ - 4, 4 ], [ 4, 4 ] ] ) model.add( box( 0.3, 7, 0.3, pole, x, 3.7, z ) );
+	for ( const y of [ 3.2, 7 ] ) for ( const [ x, z, w, d ] of [ [ 0, - 4, 8.3, 0.25 ], [ 0, 4, 8.3, 0.25 ], [ - 4, 0, 0.25, 8.3 ], [ 4, 0, 0.25, 8.3 ] ] ) model.add( box( w, 0.25, d, pole, x, y, z ) );
+	// (A half-built wall inside, and what's waiting to go up.)
+	model.add( box( 6, 2.6, 0.5, new MeshStandardMaterial( { color: 0xc9c4bc, roughness: 0.8 } ), 0, 1.9, - 2.4 ) );
+	model.add( box( 0.5, 1.6, 4, new MeshStandardMaterial( { color: 0xc9c4bc, roughness: 0.8 } ), - 2.75, 1.4, - 0.3 ) );
+	for ( let i = 0; i < 3; i ++ ) model.add( box( 2.4, 0.5, 1.2, new MeshStandardMaterial( { color: 0xa9aeb6, roughness: 0.4, metalness: 0.8 } ), 1.6, 0.9 + i * 0.52, 1.8 ) );
+	for ( const x of [ - 3, 0, 3 ] ) {
+
+		model.add( box( 2.2, 0.35, 0.2, pole, x, 1.1, 5.6 ), box( 0.9, 0.36, 0.22, dark, x, 1.1, 5.6 ) );
+		for ( const dx of [ - 0.9, 0.9 ] ) model.add( box( 0.15, 1.1, 0.15, dark, x + dx, 0.55, 5.6 ) );
+
+	}
+	const sign = makeLabel( '🚧', '#ffcf80', 256 );
+	sign.scale.set( 5, 5, 1 );
+	sign.position.set( 0, 10, 0 );
+	model.add( sign );
+	return { model, walls: wallsOf( 9, 4, 9 ) };
+
+}
+// A far place's flag: a tall pole with a pennant.
+function makeFlag() {
+
+	const model = new Group();
+	model.add( box( 0.3, 10, 0.3, new MeshStandardMaterial( { color: 0xe8e2da, roughness: 0.5, metalness: 0.5 } ), 0, 5, 0 ) );
+	const cloth = new Mesh( new BufferGeometry().setAttribute( 'position', new BufferAttribute( new Float32Array( [ 0, 10, 0, 0, 7.4, 0, 4.2, 8.7, 0 ] ), 3 ) ), new MeshBasicMaterial( { color: 0xb46bff, side: DoubleSide } ) );
+	model.add( cloth );
+	model.add( box( 1.6, 0.4, 1.6, new MeshStandardMaterial( { color: 0x5a5048, roughness: 0.9 } ), 0, 0.2, 0 ) );
+	return model;
+
+}
+// What's lying out on the plain at an event: a supply pod under its parachute, a meteor in its
+// crater, a rover stuck in the sand, or a pile of blown sand to clear.
+function makeEventProp( k ) {
+
+	const model = new Group();
+	const metal = new MeshStandardMaterial( { color: 0xd9dde2, roughness: 0.45, metalness: 0.6 } );
+	if ( k === 'pod' ) {
+
+		const pod = new Mesh( new CylinderGeometry( 1.2, 1.7, 2.4, 10 ), metal );
+		pod.position.y = 1.2;
+		const band = new Mesh( new CylinderGeometry( 1.5, 1.56, 0.5, 10 ), new MeshStandardMaterial( { color: 0xe8741e, roughness: 0.6 } ) );
+		band.position.y = 1.3;
+		const chute = new Mesh( new SphereGeometry( 3.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2 ), new MeshStandardMaterial( { color: 0xf4f0e8, roughness: 0.9, side: DoubleSide } ) );
+		chute.scale.y = 0.35;
+		chute.position.set( 4.5, 0.1, 2 );
+		chute.rotation.z = 0.25;
+		model.add( pod, band, chute );
+
+	} else if ( k === 'meteor' ) {
+
+		const rim = new Mesh( new TorusGeometry( 5, 1.1, 6, 18 ), new MeshStandardMaterial( { color: 0x6a4030, roughness: 1, flatShading: true } ) );
+		rim.rotation.x = Math.PI / 2;
+		rim.scale.z = 0.5;
+		const rock = new Mesh( new IcosahedronGeometry( 1.7, 0 ), new MeshStandardMaterial( { color: 0x2a2420, roughness: 0.8, flatShading: true, emissive: 0xff5a1e, emissiveIntensity: 0.55 } ) );
+		rock.position.y = 0.7;
+		model.add( rim, rock );
+
+	} else if ( k === 'rover' ) {
+
+		const body = box( 3.2, 1.1, 2, metal, 0, 1.3, 0 );
+		body.rotation.z = 0.16;
+		const mast = box( 0.2, 1.8, 0.2, metal, 0.9, 2.6, 0 );
+		const lamp = new Mesh( new SphereGeometry( 0.3, 8, 6 ), new MeshBasicMaterial( { color: 0xff4d4d } ) );
+		lamp.position.set( 0.9, 3.6, 0 );
+		model.add( body, mast, lamp );
+		const tyre = new MeshStandardMaterial( { color: 0x2a2a2a, roughness: 0.95 } );
+		for ( const [ x, z ] of [ [ - 1.2, - 1.2 ], [ 1.2, - 1.2 ], [ - 1.2, 1.2 ], [ 1.2, 1.2 ] ] ) {
+
+			const wheel = new Mesh( new CylinderGeometry( 0.7, 0.7, 0.5, 10 ), tyre );
+			wheel.rotation.x = Math.PI / 2;
+			wheel.position.set( x, x < 0 ? 0.35 : 0.6, z );
+			model.add( wheel );
+
+		}
+
+	} else {
+
+		for ( const [ x, z, r ] of [ [ 5.5, 5, 2 ], [ 7.5, 4, 1.4 ], [ 6, 7, 1.2 ] ] ) {
+
+			const drift = new Mesh( new SphereGeometry( r, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2 ), new MeshStandardMaterial( { color: 0xc98a5a, roughness: 1 } ) );
+			drift.scale.y = 0.45;
+			drift.position.set( x, 0, z );
+			model.add( drift );
+
+		}
+
+	}
+	return model;
+
+}
 // What a building's made, for the stack beside it: [ shape, colour, glow ].
 const PILES = {
 	water: [ 'drum', 0x3a8fe0 ], fuel: [ 'drum', 0xe8741e ], oxygen: [ 'drum', 0xdfeaf2 ],
@@ -2567,7 +2750,7 @@ function makeStore( id ) {
 			} );
 			const copy = art.clone();
 			// (Modelled about 9 m across; the older buildings fill their 12 m pads.)
-			if ( id !== 'beacon' ) copy.scale.setScalar( 1.3 );
+			if ( id !== 'beacon' ) copy.scale.setScalar( id === 'dome' ? 1.5 : 1.3 );
 			model.add( copy );
 
 		} );

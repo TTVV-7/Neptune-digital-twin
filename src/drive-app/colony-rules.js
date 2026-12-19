@@ -1376,7 +1376,7 @@ export function buildMs( id ) {
 	return Math.min( 30, Math.max( 2, Math.round( cash / 60 ) ) ) * 60000;
 
 }
-export const SUPPLY_RANGE = 30;
+export const SUPPLY_RANGE = 18;
 export const supplyPay = id => Math.max( 15, Math.round( ( kindOf( id )?.cost?.cash ?? 0 ) * 0.12 ) );
 export const siteAt = ( colony, x, y ) => ( colony?.sites ?? [] ).find( site => site.x === x && site.y === y ) ?? null;
 // Finishes the site at ( x, y ) at `now`, the truck there with materials: { ok, colony, pay, kind,
