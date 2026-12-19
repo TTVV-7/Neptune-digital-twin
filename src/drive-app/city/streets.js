@@ -176,6 +176,51 @@ function slabTexture() {
 
 }
 
+// The pavement isn't one slab pattern everywhere: each block-sized patch (about 140 m) gets its own
+// slab size (big, standard or small squares), a warmer or cooler concrete, and some are red brick
+// pavers laid in a running bond; a little staining over all of it.
+function walkMaterial( texture ) {
+
+	const material = new MeshLambertMaterial( { map: texture, side: 2 } );
+	material.onBeforeCompile = shader => {
+
+		shader.vertexShader = shader.vertexShader
+			.replace( '#include <common>', '#include <common>\nvarying vec2 vWalk;' )
+			.replace( '#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWalk = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+		shader.fragmentShader = shader.fragmentShader
+			.replace( '#include <common>', `#include <common>
+varying vec2 vWalk;
+float walkHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float walkNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( walkHash( i ), walkHash( i + vec2( 1, 0 ) ), f.x ), mix( walkHash( i + vec2( 0, 1 ) ), walkHash( i + vec2( 1, 1 ) ), f.x ), f.y );
+}` )
+			.replace( '#include <map_fragment>', `
+float walkTile = walkHash( floor( vWalk / 140.0 ) + 0.5 );
+float walkTile2 = walkHash( floor( vWalk / 140.0 ) + 7.3 );
+vec4 slab;
+if ( walkTile > 0.86 ) {
+	// Red brick pavers, 20 by 10 cm, a running bond.
+	vec2 b = vWalk / vec2( 0.2, 0.1 );
+	b.x += 0.5 * mod( floor( b.y ), 2.0 );
+	vec2 f = fract( b );
+	float joint = step( 0.07, f.x ) * step( 0.1, f.y );
+	vec3 brick = mix( vec3( 0.55, 0.27, 0.2 ), vec3( 0.68, 0.36, 0.27 ), walkHash( floor( b ) ) );
+	slab = vec4( mix( vec3( 0.46, 0.43, 0.4 ), brick, joint ), 1.0 );
+} else {
+	float size = walkTile < 0.3 ? 0.55 : ( walkTile < 0.62 ? 1.0 : 1.9 );
+	slab = texture2D( map, vMapUv * size );
+	slab.rgb = mix( slab.rgb, slab.rgb * ( walkTile2 < 0.5 ? vec3( 1.05, 1.01, 0.94 ) : vec3( 0.93, 0.95, 0.98 ) ), 0.8 );
+}
+slab.rgb *= 0.9 + 0.12 * walkNoise( vWalk / 1.7 ) - 0.08 * smoothstep( 0.6, 0.9, walkNoise( vWalk / 6.0 + 3.1 ) );
+diffuseColor *= slab;` );
+
+	};
+	return material;
+
+}
+
 // `skip( east, north )` leaves out pavement where something else has its own (the Gastown block).
 export function buildWalks( data, at, { skip = () => false } = {} ) {
 
@@ -225,7 +270,7 @@ export function buildWalks( data, at, { skip = () => false } = {} ) {
 	texture.wrapS = texture.wrapT = RepeatWrapping;
 	texture.colorSpace = SRGBColorSpace;
 	texture.anisotropy = 8;
-	const walks = new Mesh( geometry, new MeshLambertMaterial( { map: texture, side: 2 } ) );
+	const walks = new Mesh( geometry, walkMaterial( texture ) );
 	walks.name = 'sidewalks';
 	const faces = new BufferGeometry();
 	faces.setAttribute( 'position', new BufferAttribute( new Float32Array( curb ), 3 ) );

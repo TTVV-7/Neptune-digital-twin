@@ -14,7 +14,7 @@ import { tileCity } from './tiles.js';
 import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
-import { buildProps, loadProps } from './props.js';
+import { buildProps, loadProps, loadTrees } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 
@@ -220,9 +220,11 @@ async function openCity( id ) {
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
 
-			const props = buildProps( data, await loadProps(), { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), trees } );
+			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), trees, streetTrees } );
 			built.group.add( props.group );
 			built.props = props;
+			built.treeCredit = !! streetTrees;
 
 		} catch ( err ) {
 
@@ -245,7 +247,7 @@ async function openCity( id ) {
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' );
+		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		query.set( 'city', spec.id );
