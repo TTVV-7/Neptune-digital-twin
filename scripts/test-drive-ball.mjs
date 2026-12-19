@@ -3,7 +3,7 @@
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL, BALL_WORLD, CAR, DOME, KEEP, POINTS, TRICKS, againstDome, atDoor, ballAhead, domeAt, footAt, edgeAt, hitByCar, inDome, keepCar, hitTricks, kickStep, latLonOf, localOf, newTally, normalAt, stepBall } from '../src/drive-app/ball-rules.js';
+import { BALL, BALL_WORLD, CAR, DOME, KEEP, POINTS, TRICKS, againstDome, atDoor, ballAhead, domeAt, footAt, GOAL, GOAL_LINE, edgeAt, goalIn, hitByCar, inArena, inDome, inGoal, keepCar, hitTricks, kickStep, latLonOf, localOf, newTally, normalAt, stepBall } from '../src/drive-app/ball-rules.js';
 import { TRICK } from '../worker/drive/scores.js';
 import { CERES_SPOTS } from '../src/drive-app/ceres-places.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
@@ -299,7 +299,7 @@ describe( 'the dome', () => {
 
 	test( 'a ball kicked at the wall bounces back in and never leaves', () => {
 
-		for ( const way of [ 0, 77, 200, 300 ] ) {
+		for ( const way of [ 40, 77, 200, 300 ] ) {
 
 			const a = way * Math.PI / 180;
 			const ball = { ...resting(), vx: Math.sin( a ) * 50, vy: Math.cos( a ) * 50, vz: 10 };
@@ -352,26 +352,89 @@ describe( 'the dome', () => {
 	test( 'the car can\'t go through the glass either way, only by a door', () => {
 
 		const [ r, l ] = [ SIDE, END ];
-		// Out through the glass ahead (north, an end): put back inside.
-		const back = keepCar( dome, { x: 0, y: l - 3 }, { x: 0, y: l + 2 } );
-		assert.ok( back && Math.hypot( back.x, back.y ) < l - 2 );
+		// Out through the glass at an end, beside its goal: put back inside.
+		const gx = GOAL.width / 2 + 10;
+		const gl = edgeAt( Math.atan2( gx, l ) ) * Math.cos( Math.atan2( gx, l ) );
+		const back = keepCar( dome, { x: gx, y: gl - 3 }, { x: gx, y: gl + 2 } );
+		assert.ok( back && inDome( dome, back.x, back.y ) );
 		// In through it from outside: put back out.
-		const out = keepCar( dome, { x: 0, y: - l - 4 }, { x: 0, y: - l + 1 } );
-		assert.ok( out && Math.hypot( out.x, out.y ) > l + 2 );
+		const out = keepCar( dome, { x: gx, y: - gl - 4 }, { x: gx, y: - gl + 1 } );
+		assert.ok( out && ! inDome( dome, out.x, out.y ) );
+		// Into a goal's mouth: let through (its nets stop the car).
+		assert.equal( keepCar( dome, { x: 0, y: l - 3 }, { x: 0, y: l + 2 } ), null );
 		// Out through a long side, away from its door: put back.
 		const a = 0.6;
 		const [ sx, sy ] = [ Math.sin( a ) * edgeAt( a ), Math.cos( a ) * edgeAt( a ) ];
 		const side = keepCar( dome, { x: sx * 0.97, y: sy * 0.97 }, { x: sx * 1.02, y: sy * 1.02 } );
 		assert.ok( side && ( side.x / SIDE ) ** 2 + ( side.y / END ) ** 2 < 1 );
 		// Out by the doors (middle of the long sides, east and west, the car having faced north): let through.
-		assert.ok( atDoor( dome, r, 0 ) && atDoor( dome, - r, 2 ) && ! atDoor( dome, 0, l ) );
+		assert.ok( atDoor( dome, r, 0 ) && atDoor( dome, - r, 2 ) && atDoor( dome, 0, l ) && ! atDoor( dome, sx, sy ) );
 		assert.equal( keepCar( dome, { x: r - 3, y: 1 }, { x: r + 2, y: 1 } ), null );
 		// Turned with the car: a dome put down facing east has its doors north and south.
 		const east = { ...dome, heading: 90 };
-		assert.ok( atDoor( east, 0, r ) && ! atDoor( east, r, 0 ) );
+		assert.ok( atDoor( east, 0, r ) && ! atDoor( east, sy, sx ) );
 		// Driving about inside, or high over the open top: nothing to do.
 		assert.equal( keepCar( dome, { x: 0, y: 10 }, { x: 0, y: 12 } ), null );
-		assert.equal( keepCar( dome, { x: 0, y: l - 3 }, { x: 0, y: l + 2 }, DOME.wallHigh + 1 ), null );
+		assert.equal( keepCar( dome, { x: gx, y: gl - 3 }, { x: gx, y: gl + 2 }, DOME.wallHigh + 1 ), null );
+
+	} );
+
+	test( 'a ball sent down the middle goes in the goal at that end, and stays in its box', () => {
+
+		for ( const [ way, end ] of [ [ 0, 1 ], [ 180, - 1 ], [ 8, 1 ], [ 172, - 1 ] ] ) {
+
+			const a = way * Math.PI / 180;
+			const ball = { ...resting(), vx: Math.sin( a ) * 40, vy: Math.cos( a ) * 40, vz: 2 };
+			let scored = 0;
+			for ( let i = 0; i < 60 * 15 && ! scored; i ++ ) {
+
+				stepBall( ball, 1 / 60, flat, G, dome );
+				scored = goalIn( dome, ball );
+				assert.ok( Math.abs( ball.y ) <= GOAL_LINE + GOAL.deep - BALL.radius + 0.01, `in the box at ${ way }°` );
+
+			}
+			assert.equal( scored, end, `a goal at ${ way }°` );
+
+		}
+		// Left in the box at speed: kept in by its back net, sides and roof.
+		const ball = { x: 10, y: GOAL_LINE + 5, z: BALL.radius + 4, vx: 30, vy: 40, vz: 25 };
+		for ( let i = 0; i < 60 * 6; i ++ ) {
+
+			stepBall( ball, 1 / 60, flat, G, dome );
+			assert.ok( ball.y <= GOAL_LINE + GOAL.deep - BALL.radius + 0.01, 'the back net' );
+			if ( ball.y > GOAL_LINE ) assert.ok( Math.abs( ball.x ) <= GOAL.width / 2 - BALL.radius + 0.01 && ball.z <= GOAL.high - BALL.radius + 0.01, 'its sides and roof' );
+
+		}
+
+	} );
+
+	test( 'beside the goal, or over its bar, it\'s the glass: no goal', () => {
+
+		// Wide of the posts.
+		const wide = { ...resting( 0, 0 ), x: GOAL.width / 2 + 6, vy: 40 };
+		// Lobbed over the bar (the glass above the goal sends it back).
+		const high = { ...resting(), vy: 30, vz: 30 };
+		for ( const ball of [ wide, high ] ) {
+
+			let [ scored, back ] = [ 0, false ];
+			for ( let i = 0; i < 60 * 8 && ! scored; i ++ ) {
+
+				stepBall( ball, 1 / 60, flat, G, dome );
+				scored = goalIn( dome, ball );
+				if ( ball.vy < 0 ) back = true;
+
+			}
+			assert.equal( scored, 0 );
+			assert.ok( back, 'off the glass' );
+
+		}
+
+	} );
+
+	test( 'the car in a goal is in the arena', () => {
+
+		assert.ok( inGoal( dome, 0, GOAL_LINE + 5 ) && inArena( dome, 0, - GOAL_LINE - 5 ) );
+		assert.ok( ! inGoal( dome, 0, GOAL_LINE + GOAL.deep + 1 ) && ! inArena( dome, 0, GOAL_LINE + GOAL.deep + 1 ) );
 
 	} );
 

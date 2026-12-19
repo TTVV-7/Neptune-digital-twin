@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startVite } from './worker-harness.mjs';
 import { pickWorld } from './worlds-ui.mjs';
-import { BALL, DOME } from '../src/drive-app/ball-rules.js';
+import { BALL, DOME, GOAL, GOAL_LINE } from '../src/drive-app/ball-rules.js';
 // Half its width (to the doors, either side) and half its length (ahead and behind).
 const [ SIDE, END ] = [ DOME.width / 2, DOME.length / 2 ];
 const require = createRequire( import.meta.url );
@@ -20,6 +20,9 @@ const PHONE = process.argv[ 4 ] === 'phone';
 // SPOT=<a Ceres spot's name> for another drop-in; QUICK=1 for the drop-in's pictures only.
 const SPOT = process.env.SPOT || 'Cerealia Facula';
 const QUICK = !! process.env.QUICK;
+// GOALS=1: the drop-in, then only the goals (a driven goal, a kick into the other, the car in a
+// goal's box) and a close look at the ball.
+const GOALS = !! process.env.GOALS;
 mkdirSync( OUT, { recursive: true } );
 const PORT = process.env.PORT ? + process.env.PORT : PHONE ? 5598 : 5596, BASE = `http://127.0.0.1:${ PORT }`;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
@@ -147,6 +150,63 @@ try {
 	}
 	startHeading = first.heading;
 	await page.evaluate( h => { window.dropHeading = h; }, startHeading );
+	if ( GOALS ) {
+
+		const scoredNow = async ( name, ms = 150000 ) => {
+			const t0 = Date.now();
+			const got = await page.waitForFunction( () => window.drive.ballRoll.state.scored, null, { timeout: ms } ).then( () => true, () => false );
+			const s = await state( page );
+			say( `${ name }:`, { scored: s.scored, goals: s.goals, seconds: ( ( Date.now() - t0 ) / 1000 ).toFixed( 1 ), got } );
+			return got;
+		};
+		// The new ball, close.
+		await carTo( page, startHeading, { back: 9 } );
+		await page.waitForTimeout( 2500 );
+		await page.screenshot( { path: join( OUT, '0-ball-close.png' ) } );
+		// A driven goal: the car 45 m short of the goal ahead, the ball 12 m in front of it.
+		await carTo( page, startHeading, { out: GOAL_LINE - 45, toward: 0 } );
+		await page.waitForTimeout( 1500 );
+		await put( page, { ahead: 12 } );
+		await page.waitForTimeout( 300 );
+		say( 'driven at the goal ahead:', await driveInto( page, 22 ) );
+		await stop( page );
+		if ( await scoredNow( 'driven goal' ) ) {
+			await page.waitForTimeout( 350 );
+			await page.screenshot( { path: join( OUT, '9-goal-burst.png' ) } );
+			await page.waitForTimeout( 900 );
+			await page.screenshot( { path: join( OUT, '9b-goal-banner.png' ) } );
+			await page.waitForFunction( () => ! window.drive.ballRoll.state.scored, null, { timeout: 150000 } );
+			const s = await state( page );
+			say( 'kickoff:', { ballFromMiddle: + Math.hypot( s.ball.x - s.dome.x, s.ball.y - s.dome.y ).toFixed( 1 ), up: + ( s.ball.z - s.dome.z ).toFixed( 1 ) } );
+		}
+		// The other goal (behind), from inside the arena, the ball cam off.
+		await page.keyboard.press( 'y' );
+		await carTo( page, ( startHeading + 180 ) % 360, { out: GOAL_LINE - 35, toward: 180 } );
+		await page.waitForTimeout( 3000 );
+		await page.screenshot( { path: join( OUT, '10-goal-behind.png' ) } );
+		await put( page, { ahead: 8, speed: 35, rise: 2 } );
+		await scoredNow( 'kicked at the goal behind' );
+		await page.waitForTimeout( 500 );
+		await page.screenshot( { path: join( OUT, '10b-goal-behind-burst.png' ) } );
+		await page.keyboard.press( 'y' );
+		await page.waitForFunction( () => ! window.drive.ballRoll.state.scored, null, { timeout: 150000 } );
+		// The car driven into the goal ahead and on: its back net stops it.
+		await carTo( page, startHeading, { out: GOAL_LINE - 20, toward: 0 } );
+		await page.waitForTimeout( 1000 );
+		let deepest = 0;
+		for ( let i = 0; i < 24; i ++ ) {
+			await hold( page, 15, 400 );
+			deepest = Math.max( deepest, ( await carPlace( page ) ).fromMiddle );
+		}
+		say( 'drove into the goal for 10 s:', { deepest, backNetAt: + ( GOAL_LINE + GOAL.deep ).toFixed( 1 ), carIn: ( await carPlace( page ) ).carIn } );
+		await page.screenshot( { path: join( OUT, '11-car-in-goal.png' ) } );
+		await stop( page );
+		writeFileSync( join( OUT, 'playtest.txt' ), log.join( '\n' ) + '\n' );
+		await browser.close();
+		vite.stop();
+		process.exit( 0 );
+
+	}
 	// Hits: square on at three speeds, off the nose's corners, and going other ways across the dome.
 	const hits = [
 		[ 'square, 8 m/s (29 km/h)', 0, 8, 0 ], [ 'square, 20 m/s (72 km/h)', 0, 20, 0 ], [ 'square, 28 m/s (100 km/h)', 0, 28, 0 ],

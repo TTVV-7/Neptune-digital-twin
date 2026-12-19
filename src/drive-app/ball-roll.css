@@ -88,3 +88,59 @@ body.touch #drive-ui .ball-chip {
 	#drive-ui .ball-chip .ball-text { overflow: hidden; text-overflow: ellipsis; }
 	#drive-ui .ball-chip .ball-flash { font-size: 26px; }
 }
+
+/* A goal (ball-roll.js's hud.goal): GOAL! big across the middle, in the goal's colour, popping in,
+   taken down by ball-roll.js after the goal (by the game's clock). */
+#drive-ui .ball-goal {
+	--goal: #2fe6c8;
+	position: fixed;
+	top: 34%;
+	left: 50%;
+	transform: translate( -50%, -50% );
+	z-index: 16;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	pointer-events: none;
+	text-align: center;
+	color: #fff;
+}
+
+#drive-ui .ball-goal[hidden] { display: none; }
+
+#drive-ui .ball-goal b {
+	font: 900 clamp( 56px, 14vw, 132px )/1 var( --font );
+	letter-spacing: 0.04em;
+	font-style: italic;
+	color: #fff;
+	text-shadow: 0 0 18px var( --goal ), 0 0 46px var( --goal ), 0 4px 0 rgba( 0, 0, 0, 0.35 );
+	-webkit-text-stroke: 2px var( --goal );
+}
+
+#drive-ui .ball-goal span {
+	padding: 4px 14px;
+	border-radius: 999px;
+	background: rgba( 9, 15, 27, 0.7 );
+	border: 1px solid var( --goal );
+	font: 700 15px/1.4 var( --font );
+	font-variant-numeric: tabular-nums;
+}
+
+#drive-ui .ball-goal.on { animation: ball-goal 0.6s cubic-bezier( 0.2, 0.9, 0.3, 1.2 ) both; }
+
+@keyframes ball-goal {
+	0% { opacity: 0; transform: translate( -50%, -50% ) scale( 0.4 ); }
+	55% { opacity: 1; transform: translate( -50%, -50% ) scale( 1.12 ); }
+	100% { opacity: 1; transform: translate( -50%, -50% ) scale( 1 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	#drive-ui .ball-goal.on { animation: none; }
+}
+
+/* On a phone, under the trick pop-ups and the chip (they sit in the top third there). */
+@media ( max-width: 600px ) {
+	#drive-ui .ball-goal { top: 50%; }
+	#drive-ui .ball-goal b { font-size: 64px; }
+}

@@ -8635,10 +8635,17 @@ It's our own design (no other game's names, look or sounds). Every drop-in on Ce
 ahead of the car, with its dome round it; left more than 800 m behind, it rolls back ahead of you
 with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during a challenge's run.
 
-- **The model** is made in Blender: `scripts/blender/ceres-ball.py` (a white panelled shell, three
-  dark rubber ribs, six glowing teal studs and eight thin rings; about 12,600 triangles), packed
-  with meshopt by `node scripts/pack-ceres-ball.mjs` to `drive/public/rides/ceres-ball.glb` (96 KB),
-  fetched the first time it's needed. A plain sphere stands in until then.
+- **The model** is made in Blender: `scripts/blender/ceres-ball.py` (since 2026-12-18, Tom: "a little
+  bit more realistic looking"). Eight glossy off-white polymer panels with a fine hex pebble and an
+  embossed ring each, three raised rubber ribs with a chevron tread, six recessed teal lights in
+  gunmetal bezels where they cross, and wear: grey dust in the seams and pebble, smudges, scratches,
+  chipped rib edges. One cube-sphere mesh (37,600 triangles) whose six faces are tiles of one
+  atlas, so every texel's point on the ball is known: the colour, roughness, normal and glow maps
+  are worked out per texel in numpy (3D noise, no seams), and the big shapes also move the mesh's
+  vertices (soft edges; the crisp edges are in the normal map). `node scripts/pack-ceres-ball.mjs`
+  packs it with meshopt and WebP maps (roughness and glow at half size) to
+  `drive/public/rides/ceres-ball.glb` (1.2 MB), fetched the first time it's needed. A plain sphere
+  stands in until then. (The first version, Dec 17, was plain coloured parts, 96 KB.)
 - **The dome** (since 2026-12-18, Tom: "in a dome so the gravity works similar"; `DOME` in
   `ball-rules.js`, drawn by `ball-roll.js`'s `domeShape`): half an oval egg 233 m across, 292 m long
   (along the way the car faced) and 58 m high, faint glass panels on a steel frame, its middle where
@@ -8683,7 +8690,23 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
 - **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
   score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every
   0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car off the ground, the ball over
-  1.5 m up). The Worker's `TRICK` lets the three names through.
+  1.5 m up), **Goal** 1,500. The Worker's `TRICK` lets the four names through.
+- **Goals** (since 2026-12-18, Tom picked "goals at both ends"; `GOAL` in `ball-rules.js`): one at
+  each end of the dome, its mouth 51 m across and 18 m high cut out of the glass, its line where
+  the oval's foot meets its posts (`GOAL_LINE`, 142 m from the middle), a box 25 m deep behind it
+  (that field's goals measured in balls, like the dome). The ahead goal (the way the car faced on
+  dropping in) is lit teal, the one behind amber; steel posts and bar lit inside, a frame and faint
+  nets on its sides, back and roof (`goalShape`), the floor ring left open across its mouth. The
+  ball's kept in its box by its posts, bar, sides, roof and back net (`againstGoal`), not the
+  glass; a lob over the bar meets the glass above. All of the ball over the line (`goalIn`) is a
+  goal: the ball vanishes in a burst in the goal's colour (`ballBurst`: a white flash, a shell of
+  light swelling to about 37 m, a ring racing out along the ground and 220 sparks thrown out and
+  falling, 2.6 s), a sound made in the page (`goalSound`: a thump, a rush of noise and four rising
+  notes), **GOAL!** big across the screen with the count, the trick paid, and after 3 s
+  (`GOAL.reset`, by the game's clock) the ball's dropped back in the middle ("Kickoff!"). The car
+  can drive into a goal (its mouth counts as a door for `keepCar`; its sides and back are the
+  car's colliders) and it's in the arena there (`inArena`: the dome's gravity). The chip counts
+  the goals since the drop-in. Playtest: `GOALS=1 node scripts/shots-ball-dome.mjs <folder>`.
 - **The chip** at the top shows how far away the ball is, the touches and the longest kick (from
   where it was hit to where it stopped or was hit again), kept in this browser
   (`world-drive.ball-longest`), and the ball cam's switch.

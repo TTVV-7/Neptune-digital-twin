@@ -48,6 +48,14 @@ export const DOME = { width: 233, length: 292, height: 58, bounce: 0.6, skirt: 8
 // it's sent off along the ground's way of that line turned `steer` of the way toward the car's
 // heading (all of it for a hit square on the nose, none from the side), and up only `rise` as
 // steeply as that line.
+// A goal at each end of the dome (since 2026-12-18, Tom picked goals at both ends): its mouth
+// `width` m across and `high` m high, cut out of the glass, and a box `deep` m back behind its line,
+// with nets. The ball's whole over the line: a goal (goalIn), and after `reset` s it's put back in
+// the middle. Sized like the dome, as that field's goals are measured in balls (about 10 across,
+// 3.5 high, 5 deep). Its line: where the oval's foot meets its posts.
+export const GOAL = { width: 51, high: 18, deep: 25, reset: 3, points: 1500 };
+export const GOAL_LINE = DOME.length / 2 * Math.sqrt( 1 - ( GOAL.width / 2 / ( DOME.width / 2 ) ) ** 2 );
+
 export const CAR = { radius: 1.1, middle: 0.8, bounce: 0.55, share: 0.85, kick: 2.5, lift: 0.6, slow: 0.12, steer: 0.6, rise: 0.6 };
 
 // The points (before the stunt multiplier): a hit at `hitMin` m/s or more into the ball, at most
@@ -55,7 +63,7 @@ export const CAR = { radius: 1.1, middle: 0.8, bounce: 0.55, share: 0.85, kick: 
 // and the ball `airOver` m over the ground. The names are drive.js's trick names, which the
 // Worker's TRICK lets through.
 export const POINTS = { hit: 100, air: 400, big: 600, hitMin: 4, bigMin: 20, gap: 0.8, airOver: 1.5 };
-export const TRICKS = { hit: 'Ball hit', air: 'Air touch', big: 'Big kick' };
+export const TRICKS = { hit: 'Ball hit', air: 'Air touch', big: 'Big kick', goal: 'Goal' };
 
 // ( lat, lon ) of (x, y) in a frame with its origin at `origin` { lat, lon }, and back. (Flat over
 // a couple of kilometres: z is each point's own height over the sphere, so the bend doesn't matter.)
@@ -185,6 +193,9 @@ const CAR_ROOM = 2.6;
 export function atDoor( dome, x, y ) {
 
 	const [ dx, dy ] = [ x - dome.x, y - dome.y ];
+	// (A goal's mouth is a way in and out for the car too: its nets stop it.)
+	const [ right ] = domeFrame( dome, x, y );
+	if ( Math.abs( right ) < GOAL.width / 2 - 1.5 ) return true;
 	return DOME.doors.some( door => {
 
 		const h = ( dome.heading + door ) * RAD;
@@ -237,6 +248,94 @@ export function inDome( dome, x, y ) {
 	if ( ! dome ) return false;
 	const [ right, ahead ] = domeFrame( dome, x, y );
 	return Math.hypot( right / ( DOME.width / 2 ), ahead / ( DOME.length / 2 ) ) < 1;
+
+}
+
+// The end (1 ahead, -1 behind) of the dome's goal (x, y) is toward, with { right, along } (m: to the
+// goal's right, looking out through it, and out from the middle).
+function goalSide( dome, x, y ) {
+
+	const [ right, ahead ] = domeFrame( dome, x, y );
+	const end = ahead < 0 ? - 1 : 1;
+	return { end, right: right * end, along: ahead * end };
+
+}
+
+// The ground at a goal's floor (the dome's foot at its end, m).
+export function goalFloor( dome, end ) {
+
+	return dome.z + footAt( dome, ( dome.heading ?? 0 ) * RAD + ( end > 0 ? 0 : Math.PI ) );
+
+}
+
+// Whether (x, y) is in a goal's box (behind its line: the car's in the arena there too).
+export function inGoal( dome, x, y ) {
+
+	if ( ! dome ) return false;
+	const { right, along } = goalSide( dome, x, y );
+	return along > GOAL_LINE && along < GOAL_LINE + GOAL.deep && Math.abs( right ) < GOAL.width / 2;
+
+}
+
+// Under the dome or in a goal.
+export function inArena( dome, x, y ) {
+
+	return inDome( dome, x, y ) || inGoal( dome, x, y );
+
+}
+
+// Which goal the ball's all the way in (1, -1), or 0.
+export function goalIn( dome, ball ) {
+
+	if ( ! dome ) return 0;
+	const { end, right, along } = goalSide( dome, ball.x, ball.y );
+	return along > GOAL_LINE + BALL.radius && Math.abs( right ) < GOAL.width / 2 && ball.z - goalFloor( dome, end ) < GOAL.high ? end : 0;
+
+}
+
+// In a goal's mouth or box: kept in by its posts, bar, sides, roof and back net (not the dome's
+// glass, cut away there). Whether it's there (false: the glass is what keeps it).
+export function againstGoal( ball, dome ) {
+
+	const { end, right, along } = goalSide( dome, ball.x, ball.y );
+	const up = ball.z - goalFloor( dome, end );
+	if ( Math.abs( right ) >= GOAL.width / 2 || up >= GOAL.high || along < GOAL_LINE - BALL.radius - 2 ) return false;
+	if ( along < GOAL_LINE - BALL.radius ) return true;
+	const h = ( dome.heading ?? 0 ) * RAD;
+	// Its speed in the goal's frame (to the right, out, up)...
+	const vAhead = ball.vx * Math.sin( h ) + ball.vy * Math.cos( h );
+	const vRight = ball.vx * Math.cos( h ) - ball.vy * Math.sin( h );
+	let [ vr, vo ] = [ vRight * end, vAhead * end ];
+	let [ r, o ] = [ right, along ];
+	const side = GOAL.width / 2 - BALL.radius;
+	if ( Math.abs( r ) > side ) {
+
+		r = Math.sign( r ) * side;
+		if ( vr * Math.sign( r ) > 0 ) vr = - vr * DOME.bounce;
+
+	}
+	const back = GOAL_LINE + GOAL.deep - BALL.radius;
+	if ( o > back ) {
+
+		o = back;
+		if ( vo > 0 ) vo = - vo * DOME.bounce;
+
+	}
+	const roof = goalFloor( dome, end ) + GOAL.high - BALL.radius;
+	if ( ball.z > roof ) {
+
+		ball.z = roof;
+		if ( ball.vz > 0 ) ball.vz = - ball.vz * DOME.bounce;
+
+	}
+	// ...and back to east and north.
+	const [ rr, aa ] = [ r * end, o * end ];
+	ball.x = dome.x + rr * Math.cos( h ) + aa * Math.sin( h );
+	ball.y = dome.y - rr * Math.sin( h ) + aa * Math.cos( h );
+	const [ wr, wa ] = [ vr * end, vo * end ];
+	ball.vx = wr * Math.cos( h ) + wa * Math.sin( h );
+	ball.vy = - wr * Math.sin( h ) + wa * Math.cos( h );
+	return true;
 
 }
 
@@ -308,7 +407,7 @@ export function stepBall( ball, dt, ground, gravity = BALL.gravity, dome = null 
 		ball.x += ball.vx * h;
 		ball.y += ball.vy * h;
 		ball.z += ball.vz * h;
-		if ( dome ) againstDome( ball, dome );
+		if ( dome && ! againstGoal( ball, dome ) ) againstDome( ball, dome );
 		const touching = againstGround( ball, ground );
 		if ( touching ) {
 
