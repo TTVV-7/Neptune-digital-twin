@@ -10,6 +10,7 @@ import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
+import { tileCity } from './tiles.js';
 import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
@@ -26,8 +27,12 @@ import { CITIES } from './cities.js';
 const $ = id => document.getElementById( id );
 const SKY = new Color( 0xdde8ef );
 
-const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
-renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
+// A phone or tablet: fewer pixels, no logarithmic depth (it stops the GPU skipping hidden pixels
+// early), and the city drawn only as far as its fog (tiles.js), so it stays smooth.
+const touch = navigator.maxTouchPoints > 0;
+const DRAW_RANGE = touch ? 1100 : 2800;
+const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: ! touch } );
+renderer.setPixelRatio( Math.min( window.devicePixelRatio, touch ? 1.5 : 2 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -35,7 +40,7 @@ $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
 scene.background = SKY;
-scene.fog = new Fog( SKY, 800, 6500 );
+scene.fog = touch ? new Fog( SKY, 450, DRAW_RANGE ) : new Fog( SKY, 800, 6500 );
 const lights = addLights( scene );
 // An afternoon sun, low in the south-southwest (x is west here, z north), warm, so the buildings
 // throw long shadows across the streets; a dimmer sky light so the shade reads as shade.
@@ -44,7 +49,7 @@ lights.sun.intensity = 3.4;
 lights.sun.color.set( 0xfff0dc );
 lights.sun.position.set( 0.32, 0.44, - 0.8 );
 // Keep the shadow pass local and leave touch devices their texture budget.
-const shadows = navigator.maxTouchPoints === 0;
+const shadows = ! touch;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
@@ -70,7 +75,7 @@ const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() }
 scene.environment = sky.texture;
 scene.add( sky.dome );
 scene.environmentIntensity = 0.55;
-const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
+const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 0.5, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
@@ -208,6 +213,8 @@ async function openCity( id ) {
 			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
 
 		} );
+		// Cut into squares, so only what's in view and near is drawn.
+		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ) } );
 		useFastRaycast( built.colliders );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -318,6 +325,7 @@ renderer.setAnimationLoop( time => {
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.shops?.update( camera.position );
+	city?.tiles?.update( camera.position, DRAW_RANGE );
 	sky.dome.position.copy( camera.position );
 	if ( shadows ) {
 
@@ -343,7 +351,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { scene, camera, driver, models, get city() {
+window.cityDrive = { scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

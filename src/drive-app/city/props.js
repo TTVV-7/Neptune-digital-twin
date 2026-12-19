@@ -12,9 +12,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 const URL = '/cities/kit/props.glb';
 const CELL = 400;
 // How far (m) each kind of thing shows: near (the detailed model), and far (its plain one, if any).
-const NEAR = 650;
-const FAR = 5000;
-const STREET = 700;
+// A phone or tablet draws the detailed ones and the street things nearer, and nothing past its fog.
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+const NEAR = TOUCH ? 260 : 650;
+const FAR = TOUCH ? 1100 : 5000;
+const STREET = TOUCH ? 300 : 700;
 // Where the parks are forest (lat, lon boxes: south, west, north, east): Stanley Park.
 const FORESTS = [ [ 49.2935, -123.1615, 49.3165, -123.1180 ] ];
 
