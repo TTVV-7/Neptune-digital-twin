@@ -8,7 +8,9 @@ import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
-import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
+import { buildShops, loadShops } from './shops.js';
+import { buildFar, loadFar } from './far.js';
+import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -35,15 +37,16 @@ scene.fog = new Fog( SKY, 800, 6500 );
 const lights = addLights( scene );
 // An afternoon sun, low in the south-southwest (x is west here, z north), warm, so the buildings
 // throw long shadows across the streets; a dimmer sky light so the shade reads as shade.
-lights.hemisphere.intensity = 0.48;
+lights.hemisphere.intensity = 0.75;
 lights.sun.intensity = 3.4;
 lights.sun.color.set( 0xfff0dc );
 lights.sun.position.set( 0.32, 0.44, - 0.8 );
 // Keep the shadow pass local and leave touch devices their texture budget.
 const shadows = navigator.maxTouchPoints === 0;
+facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -54,7 +57,7 @@ if ( shadows ) {
 	shadow.mapSize.set( 2048, 2048 );
 	Object.assign( shadow.camera, { left: - 65, right: 65, bottom: - 65, top: 65, near: 1, far: 320 } );
 	shadow.camera.updateProjectionMatrix();
-	shadow.normalBias = 0.06;
+	shadow.normalBias = 0.12;
 	shadow.bias = - 0.0004;
 	shadow.radius = 3;
 
@@ -64,7 +67,7 @@ if ( shadows ) {
 const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() } );
 scene.environment = sky.texture;
 scene.add( sky.dome );
-scene.environmentIntensity = 0.45;
+scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
@@ -136,6 +139,13 @@ async function openCity( id ) {
 		const built = buildCity( data, { exclude: hero?.exclude } );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
+		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
+		built.shops = buildShops( await loadShops( spec.file ), built.footprints, built.heightAt );
+		built.group.add( built.shops.group );
+		// The mountains and shores round it, out to the horizon.
+		const far = await loadFar( spec.file );
+		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
+		built.farCredit = far?.credit;
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
@@ -172,7 +182,7 @@ async function openCity( id ) {
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' );
+		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		query.set( 'city', spec.id );
@@ -250,6 +260,7 @@ renderer.setAnimationLoop( time => {
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
+	city?.shops?.update( camera.position );
 	sky.dome.position.copy( camera.position );
 	if ( shadows ) {
 

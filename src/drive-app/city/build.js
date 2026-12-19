@@ -46,6 +46,10 @@ const FLOOR = 3.2;
 const BAY = 3.6;
 // How deep the rooms seen through windows are (surface.js), in metres.
 const ROOM_DEPTH = 4.0;
+// How far the glass sits back from the wall's face: windows have reveals, and the sun's shadow in them.
+const RECESS = 0.24;
+// The sun's direction (toward it, world space), which main.js sets; the reveals' shadows use it.
+export const facadeSun = new Vector3( 0.32, 0.44, - 0.8 ).normalize();
 
 const dm = v => v / 10;
 
@@ -234,11 +238,11 @@ export function buildCity( city, { trees = true, exclude } = {} ) {
 
 	colliders.add( buildGround( ground ) );
 	buildRoads( city, colliders, group, at );
-	buildBuildings( city, colliders, at, exclude );
+	const footprints = buildBuildings( city, colliders, at, exclude );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at };
+	return { group, colliders, heightAt: at, footprints };
 
 }
 
@@ -484,6 +488,7 @@ function facadeMaterial( rows ) {
 
 		shader.uniforms.facadeMap = { value: facades };
 		shader.uniforms.facadePbr = { value: pbr };
+		shader.uniforms.facadeSun = { value: facadeSun };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute vec2 cell;
@@ -502,6 +507,7 @@ vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 			.replace( '#include <common>', `#include <common>
 uniform sampler2D facadeMap;
 uniform sampler2D facadePbr;
+uniform vec3 facadeSun;
 varying vec2 vCell;
 varying vec3 vFacade;
 varying vec3 vTint;
@@ -509,7 +515,7 @@ varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 ${ SURFACE_GLSL }
 float kitHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 4.1414 ) ) ) * 43758.5453 ); }
-vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding;` )
+vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitScale; float kitReveal; float kitShade;` )
 			.replace( '#include <map_fragment>', `
 {
 	float floorIndex = floor( vCell.y + 0.001 );
@@ -524,10 +530,49 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding;` )
 	else column = kitHash( vec2( bay * 0.37 + floorIndex, building ) ) < 0.55 ? 1.0 : 2.0;
 	vec2 f = clamp( fract( vCell ), 0.004, 0.996 );
 	vec2 scale = vec2( 1.0 / ${ KIT_COLUMNS }.0, 1.0 / ${ rows }.0 );
-	kitUv = vec2( ( column + f.x ), ${ rows }.0 - row - 1.0 + f.y ) * scale;
+	kitOrigin = vec2( column, ${ rows }.0 - row - 1.0 );
+	kitScale = scale;
+	kitUv = ( kitOrigin + f ) * scale;
 	kitDx = dFdx( vCell ) * scale;
 	kitDy = dFdy( vCell ) * scale;
+	kitReveal = 0.0;
+	kitShade = 1.0;
+	// Window depth: the glass sits ${ RECESS } m back. Where this pixel is in a window, follow the view
+	// in to the glass: if it lands on wall, this pixel sees the window's reveal (its side or sill);
+	// else it sees the glass there, shifted (parallax). Then, from that spot on the glass, toward the
+	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
+	float camDist = length( vWorldPos - cameraPosition );
+	if ( vFacade.z < 8.5 && camDist < 80.0 ) {
+		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
+		if ( open > 0.4 ) {
+			vec3 n = normalize( vWorldNormal );
+			vec3 view = normalize( vWorldPos - cameraPosition );
+			if ( dot( view, n ) > 0.0 ) n = - n;
+			vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
+			vec2 perM = vec2( 1.0 / ${ BAY.toFixed( 2 ) }, 1.0 / ${ FLOOR.toFixed( 2 ) } );
+			float into = max( dot( view, - n ), 0.08 );
+			vec2 shift = clamp( vec2( dot( view, across ), view.y ) * perM * ${ RECESS.toFixed( 2 ) } / into, - 0.4, 0.4 );
+			vec2 g = f + shift;
+			float fade = 1.0 - smoothstep( 45.0, 80.0, camDist );
+			bool inside = g.x > 0.004 && g.x < 0.996 && g.y > 0.004 && g.y < 0.996;
+			float back = inside ? textureGrad( facadePbr, ( kitOrigin + g ) * scale, kitDx * 3.0, kitDy * 3.0 ).r : 0.0;
+			kitReveal = fade * ( 1.0 - smoothstep( 0.3, 0.6, back ) );
+			if ( inside && back > 0.4 ) {
+				kitUv = mix( kitUv, ( kitOrigin + g ) * scale, fade );
+				float sunIn = dot( facadeSun, n );
+				if ( sunIn > 0.02 ) {
+					vec2 out2 = g + clamp( vec2( dot( facadeSun, across ), facadeSun.y ) * perM * ${ RECESS.toFixed( 2 ) } / max( sunIn, 0.08 ), - 0.4, 0.4 );
+					bool lit = out2.x > 0.004 && out2.x < 0.996 && out2.y > 0.004 && out2.y < 0.996
+						&& textureGrad( facadePbr, ( kitOrigin + out2 ) * scale, kitDx * 3.0, kitDy * 3.0 ).r > 0.4;
+					kitShade = mix( 1.0, lit ? 1.0 : 0.55, fade );
+				}
+			}
+		}
+	}
 	vec3 kit = vFacade.z > 8.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
+	vec3 revealColour = vFacade.z > 8.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
+	kit = mix( kit, revealColour, kitReveal ) * kitShade;
 	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
 	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
 		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
@@ -537,12 +582,14 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding;` )
 }` )
 			.replace( '#include <roughnessmap_fragment>', `
 vec4 kitPbr = vFacade.z > 8.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
+kitPbr.r *= 1.0 - kitReveal;
+kitPbr.g = mix( kitPbr.g, 0.9, kitReveal );
 float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
 // Glass: a tinted mirror of the sky (as a metal whose colour is the glass's, lightened).
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
 // Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
 // (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
-float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r );
+float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
 diffuseColor.rgb = mix( applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 ), diffuseColor.rgb, glassy );
 // Rooms behind the windows, looked into from where the camera is: the room is the bay and floor the
 // window's in, ${ BAY } m by ${ FLOOR } m and ${ ROOM_DEPTH } m deep.
@@ -555,9 +602,9 @@ if ( glassy > 0.0 && vFacade.z < 8.5 ) {
 	vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
 	// (Bays run left to right as seen from outside, buildBuildings's ccw, which is across.)
 	vec3 dir = vec3( dot( view, across ) / ${ BAY.toFixed( 2 ) }, view.y / ${ FLOOR.toFixed( 2 ) }, dot( view, - n ) / ${ ROOM_DEPTH.toFixed( 2 ) } );
-	roomLight = roomColour( fract( vCell ), dir, floor( vCell ) + kitBuilding * 1.618 );
+	roomLight = kitShade * roomColour( clamp( ( kitUv / kitScale ) - kitOrigin, 0.0, 1.0 ), dir, floor( vCell ) + kitBuilding * 1.618 );
 	// Fade out with distance: far off, rooms only add shimmer.
-	roomy = glassy * ( 1.0 - smoothstep( 60.0, 160.0, length( vWorldPos - cameraPosition ) ) );
+	roomy = glassy * ( 1.0 - smoothstep( 40.0, 110.0, length( vWorldPos - cameraPosition ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
 }` )
 			.replace( '#include <metalnessmap_fragment>', `
@@ -565,7 +612,7 @@ float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
-	totalEmissiveRadiance += roomLight * roomy * mix( 0.2, 0.6, facing );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing );
 }` );
 
 	};
@@ -795,6 +842,8 @@ function buildBuildings( city, colliders, at, exclude ) {
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed' ].map( style ) );
 	let seed = 0;
+	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
+	const footprints = [];
 	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
@@ -817,6 +866,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
+		footprints.push( { p, foot, ccw, top, index } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -858,6 +908,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
 	colliders.add( Object.assign( roofs.mesh( roofMaterial() ), { name: 'roofs' } ) );
+	return footprints;
 
 }
 

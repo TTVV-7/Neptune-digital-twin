@@ -26,13 +26,13 @@ vec3 applyWear( vec3 colour, vec3 worldPos, vec3 normal, float above, float seed
 	foot *= 0.75 + 0.25 * wearNoise( vec2( u * 1.7, seed ) );
 	// Rain streaks: long thin stains running down from sills and ledges.
 	float streak = wearNoise( vec2( u * 2.3 + seed * 13.0, worldPos.y * 0.09 ) );
-	streak = smoothstep( 0.55, 0.88, streak ) * ( 0.55 + 0.45 * wearNoise( vec2( u * 0.6, worldPos.y * 0.6 + seed ) ) );
+	streak = smoothstep( 0.66, 0.93, streak ) * ( 0.55 + 0.45 * wearNoise( vec2( u * 0.6, worldPos.y * 0.6 + seed ) ) );
 	// Big faded and sooty patches, a few metres across.
 	float patchy = wearNoise( vec2( u, worldPos.y ) / 5.5 + seed * 3.1 ) * 0.6 + wearNoise( vec2( u, worldPos.y ) / 1.7 ) * 0.4;
 	float grey = dot( colour, vec3( 0.299, 0.587, 0.114 ) );
 	vec3 c = mix( colour, vec3( grey ), 0.18 * wall );
-	c *= mix( 1.0, 0.7 + 0.4 * patchy, wall );
-	c *= 1.0 - wall * ( 0.55 * foot + 0.42 * streak );
+	c *= mix( 1.0, 0.84 + 0.22 * patchy, wall );
+	c *= 1.0 - wall * ( 0.5 * foot + 0.24 * streak );
 	// A brownish cast in the grime rather than plain grey.
 	c = mix( c, c * vec3( 1.04, 0.98, 0.9 ), wall * max( foot, streak ) );
 	return c;
