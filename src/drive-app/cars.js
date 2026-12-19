@@ -280,6 +280,22 @@ export const CARS = [
 			},
 		},
 	},
+	// Dec 19, a player asked for the dirt bike the moped's size: a pit bike, a little dirt bike as
+	// long as the moped (1.8 m), its rider's knees up high over it.
+	{
+		id: 'pit-bike', name: 'Pit bike', blurb: 'Tiny, springy, flicks about', pro: true,
+		drive: {
+			topSpeed: 110, accel: 9.5, brake: 14, reverse: 10,
+			cab: { ahead: - 0.05, right: 0, up: 1.42 },
+			// Small and springy: quick away, flicking about on a coin, hopping off every bump and
+			// landing loose, knocked about by anything bigger.
+			handling: { grip: 10, slip: 2.2, driftYaw: [ 54, 136 ], turn: [ 196, 98 ], lock: 46, gravity: 0.9, launch: 1.2, landTilt: 44, rebound: 0.2, kick: 1.3 },
+			bike: {
+				lean: 0.48,
+				rider: { at: [ 0, 0.84, 0.12 ], hands: [ 0.3, 1.0, - 0.38 ], knee: [ 0.24, 0.86, - 0.22 ], foot: [ 0.17, 0.36, 0.02 ], lean: 0.3, suit: 0x2b2f36, helmet: 0xff6a13 },
+			},
+		},
+	},
 ];
 
 // The cars this site has, from cars.json: CARS as vehicles for the ride picker (vehicles.js), each

@@ -63,7 +63,7 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 const CARS = [
 	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
-	'Sport bike', 'Chopper', 'Delivery moped',
+	'Sport bike', 'Chopper', 'Delivery moped', 'Pit bike',
 ];
 const LEVEL_CARS = CARS.slice( 1, 9 );
 const PASS_CARS = CARS.slice( 9 );
@@ -2485,7 +2485,7 @@ describe( 'The Garage on a phone', () => {
 // The small odd cars, shorter than a car (see the size check).
 const SMALL = [ 'golf-cart', 'tuk-tuk', 'lawn-tractor' ];
 // The two-wheelers (add-drive-car.mjs's --bike), a motorbike's size and narrow.
-const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter' ];
+const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'pit-bike' ];
 // How to tell a car's front from its back (its front axle is the one at -z, see add-drive-car.mjs),
 // each by something that turns round with the car: narrower, the steering axle's track narrower
 // than the rear's; smaller, its tyres smaller; short-nose, the front overhang (nose to front axle)
@@ -2519,6 +2519,7 @@ const FACING = {
 	chopper: [ 'peak-behind' ],
 	'dirt-bike': [ 'nose-high' ],
 	'delivery-moped': [ 'nose-high' ],
+	'pit-bike': [ 'nose-high' ],
 	'e-scooter': [ 'nose-high' ],
 };
 
