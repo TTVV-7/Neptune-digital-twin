@@ -16,6 +16,8 @@ import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
 import { buildParking } from './parking.js';
+import { holed } from './parkade.js';
+import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
@@ -313,8 +315,19 @@ async function openCity( id ) {
 				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), skip } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip, near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
 				built.group.add( built.parking.group );
+				built.colliders.add( built.parking.colliders );
+				// (The ground, the walls, modelled buildings among them, and the shopfronts open where the
+				// car parks' ramps go down through them.)
+				{
+
+					const materials = new Set();
+					built.colliders.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) && ( o.name === 'land' || o.name === 'buildings' || o.geometry.attributes.above ) ) materials.add( o.material ); } );
+					built.shops?.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) materials.add( o.material ); } );
+					for ( const material of materials ) holed( material, built.parking.parkades.cuts );
+
+				}
 				// What holds the bridges up: piers, arches, trusses, abutments.
 				built.bridges = buildBridges( data, built.heightAt, { under: roadGrid( { ...data, roads: data.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: buildingTest( built.footprints ) } );
 				built.group.add( built.bridges.group );
@@ -373,7 +386,10 @@ async function drive() {
 
 	if ( ! city ) return;
 	const vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
-	const start = city.data.starts[ Number( $( 'start' ).value ) || 0 ];
+	// (?at=east,north,heading in the address: put down there instead, the first time, for
+	// looking at one spot. heading in degrees from north.)
+	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
+	const start = spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
 	const [ east, north ] = start.at;
 	$( 'go' ).disabled = true;
 	try {
@@ -524,10 +540,11 @@ window.cityDrive = { scene, camera, driver, models, renderer, get city() {
 }, drive, openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
-function groundAt( east, north ) {
+// (`from`: looked for down from that height, as under a roof or the ground.)
+function groundAt( east, north, from = 1000 ) {
 
-	const raycaster = new Raycaster( new Vector3( - east, 1000, north ), new Vector3( 0, - 1, 0 ) );
-	const hit = city && raycaster.intersectObject( city.colliders, true )[ 0 ];
+	const raycaster = new Raycaster( new Vector3( - east, from, north ), new Vector3( 0, - 1, 0 ) );
+	const hit = city && raycaster.intersectObject( city.colliders, true ).find( blocks );
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }

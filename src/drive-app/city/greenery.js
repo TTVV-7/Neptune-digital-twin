@@ -63,14 +63,15 @@ export function loadGreenery() {
 		for ( const node of gltf.scene.children ) {
 
 			const parts = [], box = new Box3();
-			const into = new Matrix4().copy( node.matrixWorld ).invert();
 			node.traverse( o => {
 
 				if ( ! o.isMesh ) return;
-				// (The file's points are packed as whole numbers its nodes scale back: unpacked here.)
+				// (The file's points are packed as whole numbers its nodes scale back: unpacked here, at
+				// the model's real size. One model's size is all on its top node: left out, it was 14 cm
+				// tall, and every cedar shrank to nothing close up.)
 				const from = o.geometry, geometry = new BufferGeometry(), count = from.attributes.position.count;
 				const position = new Float32Array( count * 3 ), normal = new Float32Array( count * 3 );
-				const local = new Matrix4().multiplyMatrices( into, o.matrixWorld ), turn = new Matrix4().copy( local ).invert().transpose();
+				const local = o.matrixWorld, turn = new Matrix4().copy( local ).invert().transpose();
 				for ( let i = 0; i < count; i ++ ) {
 
 					v.fromBufferAttribute( from.attributes.position, i ).applyMatrix4( local ).toArray( position, i * 3 );
@@ -93,7 +94,7 @@ export function loadGreenery() {
 			// (Standing on the ground, its trunk where the tree is: the model's own middle.)
 			const cx = ( box.min.x + box.max.x ) / 2, cz = ( box.min.z + box.max.z ) / 2;
 			for ( const part of parts ) part.geometry.translate( - cx, - box.min.y, - cz );
-			if ( parts.length ) kinds[ node.name ] = { parts, tall: box.max.y - box.min.y };
+			if ( parts.length ) kinds[ node.name ] = { parts, tall: box.max.y - box.min.y, wide: Math.max( box.max.x - box.min.x, box.max.z - box.min.z ) };
 
 		}
 
@@ -168,7 +169,10 @@ export function buildGreenery( kinds, trees, treeMeshes ) {
 		const size = Math.min( 2.2, Math.max( 0.35, height / kinds[ use ].tall ) );
 		const key = `${ Math.floor( e / GRID ) },${ Math.floor( n / GRID ) }`;
 		if ( ! squares.has( key ) ) squares.set( key, [] );
-		squares.get( key ).push( [ use, e, y, n, heading, size ] );
+		// (A tall tree's crown no wider than 0.38 of its height, or 9 m: the conifers' models are
+		// broad for their height, and grown to 30 m they stood 17 m across.)
+		const girth = Math.min( size, Math.max( 9, height * 0.38 ) / kinds[ use ].wide );
+		squares.get( key ).push( [ use, e, y, n, heading, size, girth ] );
 		placed ++;
 
 	} );
@@ -182,7 +186,7 @@ export function buildGreenery( kinds, trees, treeMeshes ) {
 		const ce = Math.floor( - cx / GRID ), cn = Math.floor( cz / GRID ), reach = Math.ceil( CLOSE / GRID );
 		for ( let dx = - reach; dx <= reach; dx ++ ) for ( let dy = - reach; dy <= reach; dy ++ ) {
 
-			for ( const [ name, e, y, n, heading, size ] of squares.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
+			for ( const [ name, e, y, n, heading, size, girth ] of squares.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
 
 				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE ) continue;
 				const at = count[ name ] ?? 0;
@@ -198,7 +202,7 @@ export function buildGreenery( kinds, trees, treeMeshes ) {
 
 				} );
 				// (The scene's x is west; a heading turns the model the other way, as props.js's do.)
-				m.compose( v.set( - e, y, n ), q.setFromAxisAngle( up, Math.PI + heading ), s.setScalar( size ) );
+				m.compose( v.set( - e, y, n ), q.setFromAxisAngle( up, Math.PI + heading ), s.set( girth, size, girth ) );
 				for ( const mesh of meshes[ name ] ) mesh.setMatrixAt( at, m );
 				count[ name ] = at + 1;
 
