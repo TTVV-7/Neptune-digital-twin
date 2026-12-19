@@ -285,7 +285,9 @@ if ( process.env.TRY ) process.exit( 0 );
 await out.transform( unpartition(), dedup(), prune(), meshopt( { encoder: MeshoptEncoder, level: 'medium' } ) );
 const bytes = await io.writeBinary( out );
 await writeFile( join( root, 'drive/public/cities/kit/street.glb' ), bytes );
-await writeFile( join( root, 'drive/public/cities/kit/street.json' ), JSON.stringify( credits ) );
+// (Keeping make-city-trees.mjs's trees' credits, marked tree.)
+const trees = JSON.parse( await readFile( join( root, 'drive/public/cities/kit/street.json' ), 'utf8' ).catch( () => '[]' ) ).filter( c => c.tree );
+await writeFile( join( root, 'drive/public/cities/kit/street.json' ), JSON.stringify( [ ...credits, ...trees ] ) );
 console.log( `street.glb: ${ Math.round( bytes.length / 1024 ) } KB, ${ triangles( out ) } triangles` );
 await near.transform( unpartition(), dedup(), prune(), meshopt( { encoder: MeshoptEncoder, level: 'medium' } ) );
 const nearBytes = await io.writeBinary( near );

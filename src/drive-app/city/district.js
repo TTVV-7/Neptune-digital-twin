@@ -502,6 +502,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	const shrub = new Copies( new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ), new MeshLambertMaterial( { flatShading: true } ) );
 	const cars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ) );
 	let yards = 0;
+	// The shrubs, for greenery.js's close-up ones (as props.js's trees).
+	const shrubs = [];
 	for ( const f of footprints ?? [] ) {
 
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
@@ -640,7 +642,9 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 			const [ x, y ] = spot( front + 0.7 + hash( id, 31 + i ) * 0.5, s );
 			if ( built( x, y, null, 0 ) || roadsNear( x, y ) ) continue;
 			const r = 0.45 + hash( id, 41 + i ) * 0.5;
-			shrub.add( x, at( x, y ) - 0.1, y, hash( id, 51 + i ) * 6, 0, r, r * ( 0.8 + hash( id, 61 + i ) * 0.5 ), r, pick( SHRUBS, id * 3 + i, hash( id, 71 + i ) < 0.8 ? 1 : 2 ) );
+			const tall = r * ( 0.8 + hash( id, 61 + i ) * 0.5 );
+			shrub.add( x, at( x, y ) - 0.1, y, hash( id, 51 + i ) * 6, 0, r, tall, r, pick( SHRUBS, id * 3 + i, hash( id, 71 + i ) < 0.8 ? 1 : 2 ) );
+			shrubs.push( [ 'shrub', x, at( x, y ) - 0.1, y, hash( id, 51 + i ) * 6, tall * 1.4, 0 ] );
 
 		}
 
@@ -656,7 +660,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	group.updateMatrixWorld = () => {};
 
 	return {
-		colliders, group, lanes,
+		colliders, group, lanes, shrubs,
+		shrubMeshes: cells.filter( cell => cell.mesh.geometry === shrub.geometry ).map( cell => cell.mesh ),
 		// The cars on the driveways, a square at a time, for models.js to swap for its models near.
 		carCells: cells.filter( cell => cell.mesh.geometry === cars.geometry ).map( cell => {
 
