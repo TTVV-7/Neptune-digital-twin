@@ -1112,3 +1112,185 @@ body.colony-viewing .lens {
 #colony-view .cv-need[hidden] {
 	display: none;
 }
+
+/* The redesign (2026-12-19, played on a phone): one goal at a time under a short top bar. */
+#colony-view .cv-goal {
+	position: absolute;
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 52px );
+	left: 50%;
+	transform: translateX( -50% );
+	width: min( 460px, calc( 100% - 24px ) );
+	box-sizing: border-box;
+	padding: 10px 14px;
+	border-left: 4px solid #ff8a3d;
+	border-radius: 12px;
+	background: rgba( 22, 12, 8, 0.86 );
+	backdrop-filter: blur( 8px );
+	box-shadow: 0 4px 18px rgba( 0, 0, 0, 0.35 );
+}
+
+#colony-view .cv-goal[hidden] {
+	display: none;
+}
+
+#colony-view .cv-goal.done {
+	border-left-color: #5dff7a;
+}
+
+#colony-view .cv-goal-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+}
+
+#colony-view .cv-goal-icon {
+	font-size: 22px;
+}
+
+#colony-view .cv-goal-step {
+	margin-left: auto;
+	opacity: 0.6;
+	font-size: 11px;
+}
+
+#colony-view .cv-goal p {
+	margin: 4px 0 0;
+	opacity: 0.88;
+	line-height: 1.35;
+}
+
+#colony-view .cv-goal button {
+	margin-top: 8px;
+	width: 100%;
+	padding: 9px;
+	border: 0;
+	border-radius: 10px;
+	background: #e8741e;
+	color: #fff;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#colony-view .cv-goal.done button {
+	background: #2fae55;
+}
+
+#colony-view .cv-goal ~ .cv-note {
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 150px );
+}
+
+#colony-view .cv-store small.cap {
+	opacity: 0.55;
+}
+
+#colony-view .cv-more {
+	min-width: 28px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba( 255, 255, 255, 0.12 );
+	color: inherit;
+	font: inherit;
+}
+
+#colony-view .cv-store {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	padding: 0;
+}
+
+#colony-view .cv-power[hidden] {
+	display: none;
+}
+
+@media ( max-width: 720px ) {
+
+	#colony-view .cv-top {
+		left: 8px;
+		right: 8px;
+		transform: none;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		white-space: normal;
+		border-radius: 16px;
+		row-gap: 4px;
+	}
+
+	#colony-view .cv-level {
+		font-size: 11px;
+	}
+
+	#colony-view .cv-stores {
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+
+	#colony-view .cv-store small:not( .cap ) {
+		display: none;
+	}
+
+	#colony-view .cv-goal {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 64px );
+	}
+
+	/* The bottom: the buildings in one row you swipe, the buttons in a row under them. */
+	#colony-view .cv-bottom {
+		flex-direction: column;
+		align-items: stretch;
+		left: 8px;
+		right: 8px;
+		transform: none;
+		max-width: none;
+		gap: 8px;
+	}
+
+	#colony-view .cv-go {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		padding-left: 0;
+		border-left: 0;
+		gap: 6px;
+	}
+
+	#colony-view .cv-go button {
+		padding: 8px 10px;
+	}
+
+	#colony-view .cv-go .cv-plan {
+		display: none;
+	}
+
+	#colony-view .cv-go .cv-drive {
+		order: 9;
+	}
+
+	#colony-view .cv-kind {
+		width: 72px;
+	}
+
+	#colony-view .cv-info {
+		bottom: 190px;
+	}
+
+}
+
+/* The plan (2026-12-19): an open plot's card, and the projects along the bottom. */
+#colony-view .cv-info.plot { max-width: 380px; }
+#colony-view .plot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#colony-view .plot-head b { font-size: 17px; }
+#colony-view .plot-place { color: #ffd9a8; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#colony-view .cv-info p.plot-where { opacity: 0.75; font-size: 13px; margin: 2px 0 8px; }
+#colony-view .cv-info p.plot-makes { font-size: 18px; font-weight: 800; color: #8affad; margin: 0 0 2px; }
+#colony-view .cv-info p.plot-uses { font-size: 13px; opacity: 0.8; margin: 0 0 6px; }
+#colony-view .plot-bonus { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 3px; font-size: 13.5px; }
+#colony-view .plot-bonus li { padding: 4px 8px; border-radius: 8px; background: rgba( 138, 255, 173, 0.12 ); color: #b6ffcd; }
+#colony-view .plot-bonus li.down { background: rgba( 255, 120, 120, 0.14 ); color: #ffb3b3; }
+#colony-view .plot-bonus li.later { background: rgba( 255, 255, 255, 0.07 ); color: #d8d2c8; font-style: italic; }
+#colony-view .cv-info button.plot-build { width: 100%; font-size: 16px; padding: 12px; }
+#colony-view .cv-info button.plot-build:disabled { opacity: 0.5; }
+#colony-view .cv-kind .where { display: block; font-size: 10.5px; opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#colony-view .cv-info.plot { background: rgba( 26, 18, 15, 0.97 ); }

@@ -100,7 +100,7 @@ import { createColonyHud } from './colony-hud.js';
 import { watchHudIcons } from './hud-icons.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { discover, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { discover, scoutDeposit, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
 import { levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
@@ -1276,6 +1276,29 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			}
 
 		},
+		// A deposit out in the dark, driven out to (the redesign's scouting).
+		onScout: async one => {
+
+			if ( performance.now() < nextDiscovery ) return;
+			nextDiscovery = Infinity;
+			try {
+
+				const result = await scoutDeposit( board.player, one.id );
+				if ( result.ok ) {
+
+					stats.add( 'colony', 'scout' );
+					screens.toast( one.res === 'ice' ? `🧊 You found buried ice! Put up a beacon near it to build drills there. +$${ result.reward }` : `🪨 You found an ore vein! Put up a beacon near it to dig it. +$${ result.reward }`, 7000 );
+					marsColony?.refresh();
+
+				}
+
+			} finally {
+
+				nextDiscovery = performance.now() + 3000;
+
+			}
+
+		},
 		bodyOf: id => bodies[ id ] ?? null,
 		colony: () => colonyNow(),
 		gone: id => rockGone( id ),
@@ -1386,7 +1409,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			screens.toast( `Unloaded ${ goods }.${ left ? ' Storage full. Cargo left on truck: ' + left : '' }`, 6000 );
 
 		} else if ( result.reason === 'fast' ) screens.toast( 'That haul came back too fast to be real. Drive it home again in a moment.', 5000 );
-		else if ( result.reason === 'full' ) screens.toast( '📦 Storage full for this cargo. Build a storage depot (🏗️ Build, P) or let the smelter use some.', 6000 );
+		else if ( result.reason === 'full' ) screens.toast( '🪨 Your ore store is full. Build an ore yard (🏗️ Build, P) or let the smelter use some.', 6000 );
 		else if ( result.reason === 'bad' ) screens.toast( 'Those rocks had grown back already. Smash some more.', 5000 );
 		else if ( result.reason !== 'empty' ) screens.toast( colonyWhy( result.reason ), 5000 );
 

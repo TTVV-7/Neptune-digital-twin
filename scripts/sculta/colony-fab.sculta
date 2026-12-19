@@ -1,0 +1,24 @@
+# Colony electronics fab: a clean white hall with a glowing window band, roof chillers and a dish.
+hall = box(8.0, 5.6, 3.0, at=(0, 0.4, 1.5)) | bevel(vertical, 0.5, segs=3)
+  | mat("white", color=(0.95, 0.96, 0.97), metallic=0.2, roughness=0.3)
+band = box(8.06, 5.66, 0.5, at=(0, 0.4, 2.0)) | bevel(vertical, 0.5, segs=3)
+  | mat("glow", color=(0.3, 0.9, 1.0), emissive=(0.15, 0.75, 0.95), emissive_strength=2.5)
+plinth = box(8.4, 6.0, 0.3, at=(0, 0.4, 0.15)) | bevel(vertical, 0.5, segs=3)
+  | mat("dark", color=(0.16, 0.17, 0.2), metallic=0.5, roughness=0.6)
+roofedge = box(8.2, 5.8, 0.18, at=(0, 0.4, 3.05)) | bevel(vertical, 0.5, segs=3)
+  | mat("blue", color=(0.15, 0.4, 0.85), metallic=0.3, roughness=0.4)
+chillers = [box(1.4, 1.4, 0.8, at=(-2.6 + 2.2*k, 1.4, 3.5)) | bevel(sharp, 0.06) for k in range(3)]
+  | mat("steel", color=(0.62, 0.64, 0.68), metallic=0.8, roughness=0.35)
+fans = [cyl(0.5, 0.08, at=(-2.6 + 2.2*k, 1.4, 3.94)) for k in range(3)]
+  | mat("dark", color=(0.16, 0.17, 0.2), metallic=0.5, roughness=0.6)
+lock = box(1.8, 1.2, 2.2, at=(2.2, -2.9, 1.1)) | bevel(vertical, 0.2)
+  | mat("white", color=(0.95, 0.96, 0.97), metallic=0.2, roughness=0.3)
+door = box(1.1, 0.08, 1.7, at=(2.2, -3.52, 0.95))
+  | mat("glow", color=(0.3, 0.9, 1.0), emissive=(0.15, 0.75, 0.95), emissive_strength=2.5)
+dish = revolve([(0, 0), (0.9, 0.35), (0.95, 0.42), (0, 0.1)], segs=24) | rot(35, 0, 0) | move(-3.0, -1.2, 3.6)
+  | add(cyl(0.07, 0.6, at=(-3.0, -1.2, 3.35)))
+  | mat("steel", color=(0.62, 0.64, 0.68), metallic=0.8, roughness=0.35)
+ducts = tube([(3.4, 1.4, 3.9), (3.4, 1.4, 4.5), (3.4, -0.8, 4.5), (3.4, -0.8, 3.1)], r=0.18)
+  | mat("steel", color=(0.62, 0.64, 0.68), metallic=0.8, roughness=0.35)
+chips = [box(0.8, 0.8, 0.5, at=(-2.4 + 0.95*k, -3.0, 0.55)) | bevel(sharp, 0.05) for k in range(3)]
+  | mat("crate", color=(0.2, 0.75, 0.45), roughness=0.5)

@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { claimGoal, scout, giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -149,6 +149,26 @@ export async function discoverColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );
 	return act( db, owner, now, colony => discover( colony, body.biome, now ) );
+
+}
+
+// POST /api/colony/scout { id, secret, deposit }: a deposit out in the dark found by driving to it
+// ({ reward }). 409 { reason: 'bad' | 'done' | 'busy' }.
+export async function scoutColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.deposit !== 'string' ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => scout( colony, body.deposit, now ) );
+
+}
+
+// POST /api/colony/goal { id, secret, goal }: the guide's goal claimed once done ({ pay }). 409
+// { reason: 'bad' | 'order' | 'done' | 'not' | 'busy' }.
+export async function goalColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.goal !== 'string' ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => claimGoal( colony, body.goal, now ) );
 
 }
 

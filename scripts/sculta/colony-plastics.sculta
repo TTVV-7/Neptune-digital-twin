@@ -1,0 +1,23 @@
+# Colony plastics plant: three reactor columns in a pipe frame, a cracker vessel, and pellet hoppers.
+cols = [cyl(0.62, 5.2 + 0.9*(k % 2), segs=24, at=(-2.8 + 1.7*k, 1.6, (5.2 + 0.9*(k % 2))/2 + 0.3)) for k in range(3)]
+  | mat("white", color=(0.9, 0.91, 0.9), metallic=0.4, roughness=0.3)
+caps = [sphere(0.62, at=(-2.8 + 1.7*k, 1.6, 5.5 + 0.9*(k % 2))) for k in range(3)]
+  | mat("teal", color=(0.1, 0.7, 0.65), metallic=0.3, roughness=0.4)
+rings = [torus(0.66, 0.07, at=(-2.8 + 1.7*(k // 3), 1.6, 1.2 + 1.4*(k % 3))) for k in range(9)]
+  | mat("teal", color=(0.1, 0.7, 0.65), metallic=0.3, roughness=0.4)
+frame = [box(0.14, 0.14, 4.4, at=(-3.8 + 5.4*(k % 2), 0.7 + 1.8*(k // 2), 2.2)) for k in range(4)]
+  | add([box(5.6, 0.12, 0.12, at=(-1.1, 0.7 + 1.8*(k % 2), 2.2 + 2.1*(k // 2))) for k in range(4)])
+  | mat("yellow", color=(0.95, 0.72, 0.1), metallic=0.3, roughness=0.45)
+vessel = cyl(1.0, 3.4, axis="x", at=(2.9, -1.4, 1.5)) | add(sphere(1.0, at=(1.2, -1.4, 1.5))) | add(sphere(1.0, at=(4.6, -1.4, 1.5)))
+  | mat("paint", color=(0.9, 0.45, 0.12), metallic=0.3, roughness=0.45)
+saddles = [box(0.35, 1.7, 0.6, at=(x, -1.4, 0.3)) for x in [2.0, 3.8]]
+  | mat("dark", color=(0.16, 0.17, 0.2), metallic=0.5, roughness=0.6)
+pipes = tube([(-2.8, 1.6, 5.6), (-2.8, 0.2, 6.2), (2.9, 0.2, 6.2), (2.9, -1.4, 2.5)], r=0.13)
+  | add(tube([(0.6, 1.6, 0.8), (0.6, -1.4, 0.8), (1.2, -1.4, 1.2)], r=0.13))
+  | mat("steel", color=(0.62, 0.64, 0.68), metallic=0.8, roughness=0.35)
+hoppers = [cone(0.25, 0.9, 1.1, segs=4, at=(-3.0 + 1.9*k, -2.6, 1.45)) | add(box(1.3, 1.3, 0.7, at=(-3.0 + 1.9*k, -2.6, 2.35))) for k in range(2)]
+  | mat("white", color=(0.9, 0.91, 0.9), metallic=0.4, roughness=0.3)
+legs = [box(0.1, 0.1, 1.9, at=(-3.0 + 1.9*(k // 4) + 0.55*(2*(k % 2) - 1), -2.6 + 0.55*(2*((k // 2) % 2) - 1), 0.95)) for k in range(8)]
+  | mat("steel", color=(0.62, 0.64, 0.68), metallic=0.8, roughness=0.35)
+pellets = [box(0.9, 0.9, 0.6, at=(-3.0 + 1.9*k, -2.6, 0.3)) | bevel(sharp, 0.05) for k in range(2)]
+  | mat("pellet", color=(0.95, 0.35, 0.6), roughness=0.5)
