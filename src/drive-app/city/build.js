@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './surface.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -39,10 +40,18 @@ const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
 // How far sidewalks reach past a street's edge (m).
 const SIDEWALK = 2.5;
 // Streets are draped over the ground at least this often (m).
-const DRAPE = 5;
+const DRAPE = 2.5;
+// The lowest anything stands (m above sea level): a quay's or a pier's deck.
+const SHORE = 0.8;
 const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
 const FLOOR = 3.2;
 const BAY = 3.6;
+// How deep the rooms seen through windows are (surface.js), in metres.
+const ROOM_DEPTH = 4.0;
+// How far the glass sits back from the wall's face: windows have reveals, and the sun's shadow in them.
+const RECESS = 0.24;
+// The sun's direction (toward it, world space), which main.js sets; the reveals' shadows use it.
+export const facadeSun = new Vector3( 0.32, 0.44, - 0.8 ).normalize();
 
 const dm = v => v / 10;
 
@@ -208,7 +217,10 @@ export function groundHeight( ground, east, north ) {
 	const r = Math.min( Math.max( ( top - north ) / spacing, 0 ), rows - 1.001 );
 	const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0;
 	const i = r0 * columns + c0;
-	return ( heights[ i ] * ( 1 - fc ) + heights[ i + 1 ] * fc ) * ( 1 - fr ) + ( heights[ i + columns ] * ( 1 - fc ) + heights[ i + columns + 1 ] * fc ) * fr;
+	// On the same two triangles a grid square is drawn as (buildGround's a d b and b d e), so what's
+	// set on the ground sits exactly on it rather than on a smoother surface cutting through it.
+	const a = heights[ i ], b = heights[ i + 1 ], d = heights[ i + columns ], e = heights[ i + columns + 1 ];
+	return fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
 
 }
 
@@ -220,7 +232,9 @@ export function buildCity( city, { trees = true, exclude } = {} ) {
 	colliders.name = 'ground';
 	group.add( colliders );
 	const ground = city.ground;
-	const at = ( east, north ) => groundHeight( ground, east, north );
+	// Where things stand: the ground, but never below the shore (piers, wharves and quays are often
+	// over cells the sea fills, 3 m down, which would sink the buildings and streets on them).
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 
 	// The sea at sea level, well past the city's edge.
 	const [ width, height ] = city.size;
@@ -231,11 +245,11 @@ export function buildCity( city, { trees = true, exclude } = {} ) {
 
 	colliders.add( buildGround( ground ) );
 	buildRoads( city, colliders, group, at );
-	buildBuildings( city, colliders, at, exclude );
+	const footprints = buildBuildings( city, colliders, at, exclude );
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at };
+	return { group, colliders, heightAt: at, footprints };
 
 }
 
@@ -357,7 +371,10 @@ function buildRoads( city, colliders, group, at ) {
 			const length = a.distanceTo( b );
 			const la = a.clone().add( sides[ i ] ), ra = a.clone().sub( sides[ i ] );
 			const lb = b.clone().add( sides[ i + 1 ] ), rb = b.clone().sub( sides[ i + 1 ] );
-			const corners = [ [ - la.x, h( i ), la.y ], [ - ra.x, h( i ), ra.y ], [ - rb.x, h( i + 1 ), rb.y ], [ - lb.x, h( i + 1 ), lb.y ] ];
+			// Each edge over the ground at that edge (not the centre line's), so a street across a slope
+			// neither sinks into the hill on one side nor floats on the other. Bridges stay level.
+			const edge = ( q, i ) => heights ? h( i ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + lift;
+			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
@@ -465,8 +482,60 @@ function loadKit() {
 
 	};
 
-	kitTextures = { facades: load( 'facades.webp', true ), pbr: load( 'facades-pbr.webp', false ), roofs: load( 'roofs.webp', true ) };
+	kitTextures = { facades: load( 'facades.webp', true ), pbr: load( 'facades-pbr.webp', false ), roofs: load( 'roofs.webp', true ), signs: genericSigns() };
 	return kitTextures;
+
+}
+
+// Wall colours: make-city.py's palettes for walls OpenStreetMap gives no colour are near-white and
+// near-beige, so whole districts read as one pale block. Those (only those: a colour OSM maps stays)
+// are swapped here for a Vancouver street's range: creams, sands, ochres, terracottas, sage and slate
+// greys, and the warmer and bolder ones on shopfronts. Picked per building.
+const WALL_SWAPS = Object.fromEntries( Object.entries( {
+	stucco_apartments: [ [ '#efe9dc', '#e2dccf', '#d9d3c6', '#f2efe8', '#cdbfa8', '#bfc5c6' ], [ '#e8dcc4', '#d9c7a7', '#c9b79c', '#bfc7c9', '#e3d3b8', '#cfa98a', '#9fb3b0', '#f0ebe0', '#d6c09a', '#b8b0a3', '#c7b8c0' ] ],
+	concrete_office: [ [ '#d6d4cf', '#c8c6c1', '#bdbab3', '#e0ddd6', '#aeb0b0' ], [ '#cfcac0', '#b9b4aa', '#a9a59e', '#d8d2c4', '#9ea3a4', '#c2b8a5', '#b4aa9a' ] ],
+	balcony_tower: [ [ '#f2f2ef', '#e6e7e4', '#d9dcdc' ], [ '#eeeeea', '#dfe2e1', '#cfd6d8', '#e6dfd2', '#c9cdc8', '#d8d0c2' ] ],
+	shopfront: [ [ '#e9e2d3', '#c7b9a0', '#9fb1ad', '#d8c3a5', '#b8846e', '#efece6', '#7f8c8d' ], [ '#e8dcc4', '#c9a27e', '#a8bfb8', '#d9b48f', '#b5654f', '#7d8f99', '#e5d7b5', '#8c6f5c', '#6f8a7a', '#d8c3a5', '#c98f5a', '#5f6f7d' ] ],
+	house_stucco: [ [ '#efe8da', '#e4dccb', '#d8d4cc', '#f3efe6', '#cfc3ad' ], [ '#efe5cf', '#e1d3b5', '#d4dcd7', '#f2e6d0', '#cbbba0', '#e7d7c1', '#dcc7b8' ] ],
+	civic: [ [ '#d9cfbd', '#cbbfa8', '#e3dccd' ], [ '#d9c6a5', '#c4ad8a', '#e1d6c2', '#b9a58a' ] ],
+} ).map( ( [ style, [ from, to ] ] ) => [ style, { from: new Set( from ), to } ] ) );
+const pick = ( list, i ) => list[ Math.floor( ( Math.sin( i * 12.9898 ) * 43758.5453 % 1 + 1 ) % 1 * list.length ) ];
+
+// The kit's shopfront tiles were modelled with COFFEE, BAKERY and MARKET on their signs, the same three
+// down every street. Where OpenStreetMap names no shop, each sign gets one of these instead, picked per
+// shop (the facade shader writes it over the kit's lettering): the trades a high street has.
+const TRADES = [ 'DELI', 'FLOWERS', 'BOOKS', 'NOODLE HOUSE', 'BARBER', 'PHARMACY', 'SUSHI', 'PIZZA',
+	'BAKERY', 'COFFEE', 'MARKET', 'TAILOR', 'SHOES', 'WINE & SPIRITS', 'THAI KITCHEN', 'HARDWARE',
+	'OPTICAL', 'CYCLES', 'RECORDS', 'GALLERY', 'TEA HOUSE', 'NAILS', 'DIM SUM', 'CAFE', 'ANTIQUES', 'PHO',
+	'JEWELLERS', 'FRAMING', 'GROCERY', 'LAUNDROMAT', 'TATTOO', 'PRINT SHOP' ];
+
+function genericSigns() {
+
+	// 2 across by 16 down, 512 by 64 px: the lettering alone (white on clear).
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = 1024;
+	canvas.height = 1024;
+	const ctx = canvas.getContext( '2d' );
+	ctx.fillStyle = '#ffffff';
+	ctx.textAlign = 'center';
+	ctx.textBaseline = 'middle';
+	TRADES.forEach( ( name, i ) => {
+
+		const x = ( i % 2 ) * 512 + 256, y = Math.floor( i / 2 ) * 64 + 33;
+		let size = 40;
+		do {
+
+			ctx.font = `500 ${ size }px "Helvetica Neue", Arial, sans-serif`;
+			ctx.letterSpacing = `${ Math.round( size / 5 ) }px`;
+			size -= 2;
+
+		} while ( ctx.measureText( name ).width > 470 );
+		ctx.fillText( name, x, y );
+
+	} );
+	const texture = new CanvasTexture( canvas );
+	texture.anisotropy = 8;
+	return texture;
 
 }
 
@@ -481,6 +550,8 @@ function facadeMaterial( rows ) {
 
 		shader.uniforms.facadeMap = { value: facades };
 		shader.uniforms.facadePbr = { value: pbr };
+		shader.uniforms.facadeSun = { value: facadeSun };
+		shader.uniforms.facadeSigns = { value: loadKit().signs };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute vec2 cell;
@@ -488,24 +559,34 @@ attribute vec3 facade;
 attribute vec3 tint;
 varying vec2 vCell;
 varying vec3 vFacade;
-varying vec3 vTint;` )
+varying vec3 vTint;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vCell = cell; vFacade = facade; vTint = tint;` );
+vCell = cell; vFacade = facade; vTint = tint;
+vWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
 uniform sampler2D facadeMap;
 uniform sampler2D facadePbr;
+uniform vec3 facadeSun;
+uniform sampler2D facadeSigns;
 varying vec2 vCell;
 varying vec3 vFacade;
 varying vec3 vTint;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+${ SURFACE_GLSL }
 float kitHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 4.1414 ) ) ) * 43758.5453 ); }
-vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
+vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitScale; float kitReveal; float kitShade;` )
 			.replace( '#include <map_fragment>', `
 {
 	float floorIndex = floor( vCell.y + 0.001 );
 	float bay = floor( vCell.x );
 	// (Rounded: a varying's value wobbles a little across a triangle, and the hash mustn't see it.)
 	float building = floor( vFacade.y + 0.5 );
+	kitBuilding = building;
 	float row = floor( vFacade.x + 0.5 );
 	float column;
 	if ( vFacade.z >= 0.0 ) column = floor( vFacade.z + 0.5 );
@@ -513,10 +594,62 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
 	else column = kitHash( vec2( bay * 0.37 + floorIndex, building ) ) < 0.55 ? 1.0 : 2.0;
 	vec2 f = clamp( fract( vCell ), 0.004, 0.996 );
 	vec2 scale = vec2( 1.0 / ${ KIT_COLUMNS }.0, 1.0 / ${ rows }.0 );
-	kitUv = vec2( ( column + f.x ), ${ rows }.0 - row - 1.0 + f.y ) * scale;
+	kitOrigin = vec2( column, ${ rows }.0 - row - 1.0 );
+	kitScale = scale;
+	kitUv = ( kitOrigin + f ) * scale;
 	kitDx = dFdx( vCell ) * scale;
 	kitDy = dFdy( vCell ) * scale;
+	kitReveal = 0.0;
+	kitShade = 1.0;
+	// Window depth: the glass sits ${ RECESS } m back. Where this pixel is in a window, follow the view
+	// in to the glass: if it lands on wall, this pixel sees the window's reveal (its side or sill);
+	// else it sees the glass there, shifted (parallax). Then, from that spot on the glass, toward the
+	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
+	float camDist = length( vWorldPos - cameraPosition );
+	if ( vFacade.z < 8.5 && camDist < 80.0 ) {
+		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
+		if ( open > 0.4 ) {
+			vec3 n = normalize( vWorldNormal );
+			vec3 view = normalize( vWorldPos - cameraPosition );
+			if ( dot( view, n ) > 0.0 ) n = - n;
+			vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
+			vec2 perM = vec2( 1.0 / ${ BAY.toFixed( 2 ) }, 1.0 / ${ FLOOR.toFixed( 2 ) } );
+			float into = max( dot( view, - n ), 0.08 );
+			vec2 shift = clamp( vec2( dot( view, across ), view.y ) * perM * ${ RECESS.toFixed( 2 ) } / into, - 0.4, 0.4 );
+			vec2 g = f + shift;
+			float fade = 1.0 - smoothstep( 45.0, 80.0, camDist );
+			bool inside = g.x > 0.004 && g.x < 0.996 && g.y > 0.004 && g.y < 0.996;
+			float back = inside ? textureGrad( facadePbr, ( kitOrigin + g ) * scale, kitDx * 3.0, kitDy * 3.0 ).r : 0.0;
+			kitReveal = fade * ( 1.0 - smoothstep( 0.3, 0.6, back ) );
+			if ( inside && back > 0.4 ) {
+				kitUv = mix( kitUv, ( kitOrigin + g ) * scale, fade );
+				float sunIn = dot( facadeSun, n );
+				if ( sunIn > 0.02 ) {
+					vec2 out2 = g + clamp( vec2( dot( facadeSun, across ), facadeSun.y ) * perM * ${ RECESS.toFixed( 2 ) } / max( sunIn, 0.08 ), - 0.4, 0.4 );
+					bool lit = out2.x > 0.004 && out2.x < 0.996 && out2.y > 0.004 && out2.y < 0.996
+						&& textureGrad( facadePbr, ( kitOrigin + out2 ) * scale, kitDx * 3.0, kitDy * 3.0 ).r > 0.4;
+					kitShade = mix( 1.0, lit ? 1.0 : 0.55, fade );
+				}
+			}
+		}
+	}
 	vec3 kit = vFacade.z > 8.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
+	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
+	vec3 revealColour = vFacade.z > 8.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
+	kit = mix( kit, revealColour, kitReveal ) * kitShade;
+	// A trade on the kit's shop signs (brick rows 6 and 7, shopfront row 8; columns 0 and 3) in place of
+	// their own lettering: the sign's board colour (sampled beside the lettering) with a name on it.
+	if ( vFacade.z < 0.0 && floorIndex < 0.5 && row > 5.5 && row < 8.5 && ( column < 0.5 || column > 2.5 ) ) {
+		vec4 rect = row > 7.5 ? vec4( 0.2422, 0.8066, 0.7578, 0.8672 ) : vec4( 0.2422, 0.8496, 0.7578, 0.9102 );
+		if ( f.x > rect.x && f.x < rect.z && f.y > rect.y && f.y < rect.w ) {
+			vec2 l = ( f - rect.xy ) / ( rect.zw - rect.xy );
+			float id = floor( kitHash( vec2( bay * 1.73 + 0.5, building + 0.25 ) ) * ${ 32 }.0 );
+			vec2 suv = vec2( ( mod( id, 2.0 ) + l.x ) / 2.0, 1.0 - ( floor( id / 2.0 ) + 1.0 - l.y ) / 16.0 );
+			float ink = textureGrad( facadeSigns, suv, dFdx( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ), dFdy( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ) ).a;
+			vec3 board = textureGrad( facadeMap, ( kitOrigin + vec2( rect.x + 0.006, f.y ) ) * scale, kitDx, kitDy ).rgb;
+			kit = mix( board, vec3( 0.93, 0.9, 0.82 ), ink ) * kitShade;
+		}
+	}
 	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
 	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
 		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
@@ -526,11 +659,38 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
 }` )
 			.replace( '#include <roughnessmap_fragment>', `
 vec4 kitPbr = vFacade.z > 8.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
+kitPbr.r *= 1.0 - kitReveal;
+kitPbr.g = mix( kitPbr.g, 0.9, kitReveal );
 float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
 // Glass: a tinted mirror of the sky (as a metal whose colour is the glass's, lightened).
-diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );` )
+diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
+// Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
+// (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
+float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
+diffuseColor.rgb = mix( applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 ), diffuseColor.rgb, glassy );
+// Rooms behind the windows, looked into from where the camera is: the room is the bay and floor the
+// window's in, ${ BAY } m by ${ FLOOR } m and ${ ROOM_DEPTH } m deep.
+vec3 roomLight = vec3( 0.0 );
+float roomy = 0.0;
+if ( glassy > 0.0 && vFacade.z < 8.5 ) {
+	vec3 n = normalize( vWorldNormal );
+	vec3 view = normalize( vWorldPos - cameraPosition );
+	if ( dot( view, n ) > 0.0 ) n = - n;
+	vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
+	// (Bays run left to right as seen from outside, buildBuildings's ccw, which is across.)
+	vec3 dir = vec3( dot( view, across ) / ${ BAY.toFixed( 2 ) }, view.y / ${ FLOOR.toFixed( 2 ) }, dot( view, - n ) / ${ ROOM_DEPTH.toFixed( 2 ) } );
+	roomLight = kitShade * roomColour( clamp( ( kitUv / kitScale ) - kitOrigin, 0.0, 1.0 ), dir, floor( vCell ) + kitBuilding * 1.618 );
+	// Fade out with distance: far off, rooms only add shimmer.
+	roomy = glassy * ( 1.0 - smoothstep( 40.0, 110.0, length( vWorldPos - cameraPosition ) ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
+}` )
 			.replace( '#include <metalnessmap_fragment>', `
-float metalnessFactor = kitPbr.r * 0.85;` );
+float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
+			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing );
+}` );
 
 	};
 
@@ -749,6 +909,86 @@ function convexHull( points ) {
 
 }
 
+// Each building's ground: the middle of its corners' lowest and highest ground; a raised part's (one
+// whose base is off the ground) is that of the building on the ground under its middle, if any.
+function buildingGrades( city, at ) {
+
+	const C = 40;
+	const cells = new Map();
+	const rings = [];
+	const own = p => {
+
+		let lo = Infinity, hi = - Infinity;
+		for ( const v of p ) {
+
+			const h = at( v.x, v.y );
+			lo = Math.min( lo, h );
+			hi = Math.max( hi, h );
+
+		}
+
+		return ( lo + hi ) / 2;
+
+	};
+
+	for ( const [ index, [ ring, base10 ] ] of city.buildings.entries() ) {
+
+		if ( base10 > 0 ) continue;
+		const p = points( ring );
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) {
+
+			x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y );
+
+		}
+
+		rings[ index ] = { p, ground: own( p ) };
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) {
+
+			const key = cx * 100003 + cy;
+			if ( ! cells.has( key ) ) cells.set( key, [] );
+			cells.get( key ).push( index );
+
+		}
+
+	}
+
+	const inside = ( p, x, y ) => {
+
+		let hit = false;
+		for ( let i = 0, j = p.length - 1; i < p.length; j = i ++ ) {
+
+			if ( ( p[ i ].y > y ) !== ( p[ j ].y > y ) && x < ( p[ j ].x - p[ i ].x ) * ( y - p[ i ].y ) / ( p[ j ].y - p[ i ].y ) + p[ i ].x ) hit = ! hit;
+
+		}
+
+		return hit;
+
+	};
+
+	return ( index, p ) => {
+
+		if ( rings[ index ] ) return { ground: rings[ index ].ground, under: true };
+		let x = 0, y = 0;
+		for ( const v of p ) {
+
+			x += v.x / p.length;
+			y += v.y / p.length;
+
+		}
+
+		for ( const other of cells.get( Math.floor( x / C ) * 100003 + Math.floor( y / C ) ) ?? [] ) {
+
+			if ( inside( rings[ other ].p, x, y ) ) return { ground: rings[ other ].ground, under: true };
+
+		}
+
+		return { ground: own( p ), under: false };
+
+	};
+
+}
+
 function buildBuildings( city, colliders, at, exclude ) {
 
 	const styles = city.styles ?? [];
@@ -759,15 +999,24 @@ function buildBuildings( city, colliders, at, exclude ) {
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed' ].map( style ) );
 	let seed = 0;
+	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
+	const footprints = [];
+	const grade = buildingGrades( city, at );
 	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
 		seed ++;
-		const foot = Math.min( ...p.map( v => at( v.x, v.y ) ) );
-		const base = foot + ( base10 > 0 ? dm( base10 ) : - 1.5 ), top = foot + dm( top10 );
-		tint.set( colour ).lerp( WHITE, 0.08 );
+		// Its walls go down into the ground at its lowest corner; its height counts from its ground
+		// (the middle of its slope), so a building on a hill isn't shorter for it. A raised part (a
+		// tower's upper part, a bridge between two) counts from the building it stands on.
+		// (One with nothing mapped under it comes down to the ground rather than float.)
+		const { ground, under } = grade( index, p );
+		const raised = base10 > 0 && under;
+		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
+		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
+		tint.set( WALL_SWAPS[ styles[ styleIndex ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ styleIndex ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		const house = houses.has( styleIndex );
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
 		const box = roof ? footprintBox( p ) : null;
@@ -781,6 +1030,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
+		footprints.push( { p, foot, ccw, top, index } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -822,6 +1072,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
 	colliders.add( Object.assign( roofs.mesh( roofMaterial() ), { name: 'roofs' } ) );
+	return footprints;
 
 }
 
@@ -969,19 +1220,21 @@ export function roadIndex( city ) {
 
 	const cells = new Map();
 	const key = ( x, y ) => `${ Math.floor( x / 8 ) },${ Math.floor( y / 8 ) }`;
-	for ( const [ line, , kind ] of city.roads ) {
+	for ( const [ line, width, kind ] of city.roads ) {
 
 		if ( kind === 'path' ) continue;
 		const p = points( line );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
-			const steps = Math.ceil( p[ i ].distanceTo( p[ i + 1 ] ) / 2 );
+			const len = p[ i ].distanceTo( p[ i + 1 ] ) || 1;
+			const ux = ( p[ i + 1 ].x - p[ i ].x ) / len, uy = ( p[ i + 1 ].y - p[ i ].y ) / len;
+			const steps = Math.ceil( len / 2 );
 			for ( let s = 0; s <= steps; s ++ ) {
 
 				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
 				const k = key( v.x, v.y );
 				if ( ! cells.has( k ) ) cells.set( k, [] );
-				cells.get( k ).push( v.x, v.y );
+				cells.get( k ).push( v.x, v.y, width, ux, uy );
 
 			}
 
@@ -998,13 +1251,14 @@ export function roadIndex( city ) {
 
 			const list = cells.get( `${ cx + dx },${ cy + dy }` );
 			if ( ! list ) continue;
-			for ( let i = 0; i < list.length; i += 2 ) {
+			for ( let i = 0; i < list.length; i += 5 ) {
 
 				const d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
 				if ( d < bestD ) {
 
 					bestD = d;
-					best = [ list[ i ], list[ i + 1 ] ];
+					// The road's nearest point, its width and its direction there.
+					best = [ list[ i ], list[ i + 1 ], list[ i + 2 ], list[ i + 3 ], list[ i + 4 ] ];
 
 				}
 
