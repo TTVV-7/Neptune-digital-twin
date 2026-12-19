@@ -1,3 +1,4 @@
+import { SURFACE_GLSL } from './surface.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -43,6 +44,8 @@ const DRAPE = 5;
 const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
 const FLOOR = 3.2;
 const BAY = 3.6;
+// How deep the rooms seen through windows are (surface.js), in metres.
+const ROOM_DEPTH = 4.0;
 
 const dm = v => v / 10;
 
@@ -488,9 +491,13 @@ attribute vec3 facade;
 attribute vec3 tint;
 varying vec2 vCell;
 varying vec3 vFacade;
-varying vec3 vTint;` )
+varying vec3 vTint;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vCell = cell; vFacade = facade; vTint = tint;` );
+vCell = cell; vFacade = facade; vTint = tint;
+vWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
 uniform sampler2D facadeMap;
@@ -498,14 +505,18 @@ uniform sampler2D facadePbr;
 varying vec2 vCell;
 varying vec3 vFacade;
 varying vec3 vTint;
+varying vec3 vWorldPos;
+varying vec3 vWorldNormal;
+${ SURFACE_GLSL }
 float kitHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 4.1414 ) ) ) * 43758.5453 ); }
-vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
+vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding;` )
 			.replace( '#include <map_fragment>', `
 {
 	float floorIndex = floor( vCell.y + 0.001 );
 	float bay = floor( vCell.x );
 	// (Rounded: a varying's value wobbles a little across a triangle, and the hash mustn't see it.)
 	float building = floor( vFacade.y + 0.5 );
+	kitBuilding = building;
 	float row = floor( vFacade.x + 0.5 );
 	float column;
 	if ( vFacade.z >= 0.0 ) column = floor( vFacade.z + 0.5 );
@@ -528,9 +539,34 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy;` )
 vec4 kitPbr = vFacade.z > 8.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
 float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
 // Glass: a tinted mirror of the sky (as a metal whose colour is the glass's, lightened).
-diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );` )
+diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
+// Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
+// (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
+float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r );
+diffuseColor.rgb = mix( applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 ), diffuseColor.rgb, glassy );
+// Rooms behind the windows, looked into from where the camera is: the room is the bay and floor the
+// window's in, ${ BAY } m by ${ FLOOR } m and ${ ROOM_DEPTH } m deep.
+vec3 roomLight = vec3( 0.0 );
+float roomy = 0.0;
+if ( glassy > 0.0 && vFacade.z < 8.5 ) {
+	vec3 n = normalize( vWorldNormal );
+	vec3 view = normalize( vWorldPos - cameraPosition );
+	if ( dot( view, n ) > 0.0 ) n = - n;
+	vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
+	// (Bays run left to right as seen from outside, buildBuildings's ccw, which is across.)
+	vec3 dir = vec3( dot( view, across ) / ${ BAY.toFixed( 2 ) }, view.y / ${ FLOOR.toFixed( 2 ) }, dot( view, - n ) / ${ ROOM_DEPTH.toFixed( 2 ) } );
+	roomLight = roomColour( fract( vCell ), dir, floor( vCell ) + kitBuilding * 1.618 );
+	// Fade out with distance: far off, rooms only add shimmer.
+	roomy = glassy * ( 1.0 - smoothstep( 60.0, 160.0, length( vWorldPos - cameraPosition ) ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
+}` )
 			.replace( '#include <metalnessmap_fragment>', `
-float metalnessFactor = kitPbr.r * 0.85;` );
+float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
+			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.2, 0.6, facing );
+}` );
 
 	};
 

@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, Fog, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -7,6 +7,7 @@ import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
+import { weatherHero } from './surface.js';
 import { buildCity, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -32,20 +33,30 @@ const scene = new Scene();
 scene.background = SKY;
 scene.fog = new Fog( SKY, 800, 6500 );
 const lights = addLights( scene );
-lights.hemisphere.intensity = 0.9;
-lights.sun.intensity = 2.6;
+// An afternoon sun, low in the south-southwest (x is west here, z north), warm, so the buildings
+// throw long shadows across the streets; a dimmer sky light so the shade reads as shade.
+lights.hemisphere.intensity = 0.48;
+lights.sun.intensity = 3.4;
+lights.sun.color.set( 0xfff0dc );
+lights.sun.position.set( 0.32, 0.44, - 0.8 );
 // Keep the shadow pass local and leave touch devices their texture budget.
 const shadows = navigator.maxTouchPoints === 0;
-const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 100 );
+const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
+// Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
+	renderer.shadowMap.type = PCFSoftShadowMap;
 	scene.add( lights.sun.target );
 	const shadow = lights.sun.shadow;
-	shadow.mapSize.set( 1024, 1024 );
-	Object.assign( shadow.camera, { left: - 40, right: 40, bottom: - 40, top: 40, far: 200 } );
+	// 2048 over 130 m: about 6 cm a texel, sharp enough for window ledges and lamp posts.
+	shadow.mapSize.set( 2048, 2048 );
+	Object.assign( shadow.camera, { left: - 65, right: 65, bottom: - 65, top: 65, near: 1, far: 320 } );
 	shadow.camera.updateProjectionMatrix();
-	shadow.normalBias = 0.08;
+	shadow.normalBias = 0.06;
+	shadow.bias = - 0.0004;
+	shadow.radius = 3;
 
 }
 
@@ -53,7 +64,7 @@ if ( shadows ) {
 const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() } );
 scene.environment = sky.texture;
 scene.add( sky.dome );
-scene.environmentIntensity = 0.55;
+scene.environmentIntensity = 0.45;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
@@ -124,9 +135,11 @@ async function openCity( id ) {
 		const hero = await loadHero( data, shadows );
 		const built = buildCity( data, { exclude: hero?.exclude } );
 		if ( hero ) built.colliders.add( hero.scene );
+		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
+			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
 
 		} );
 		useFastRaycast( built.colliders );
@@ -228,6 +241,7 @@ window.addEventListener( 'resize', () => {
 } );
 
 const timer = new Timer();
+const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
@@ -237,10 +251,21 @@ renderer.setAnimationLoop( time => {
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
 	sky.dome.position.copy( camera.position );
-	if ( shadows && driver.active ) {
+	if ( shadows ) {
 
+		// The shadow box follows what's in view: around the car when driving, else a little ahead of
+		// the camera on the ground, snapped to whole texels so shadow edges don't crawl as it moves.
 		const target = lights.sun.target.position;
-		target.set( - driver.east, driver.y, driver.north ).multiplyScalar( 8 ).round().divideScalar( 8 );
+		if ( driver.active ) target.set( - driver.east, driver.y, driver.north );
+		else if ( city ) {
+
+			camera.getWorldDirection( ahead );
+			target.copy( camera.position ).addScaledVector( ahead.setY( 0 ).normalize(), 30 );
+			target.y = city.heightAt( - target.x, target.z );
+
+		}
+
+		target.multiplyScalar( 16 ).round().divideScalar( 16 );
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
