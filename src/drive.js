@@ -1617,6 +1617,8 @@ export class Driver {
 		_a.set( 0, 0, - 1 ).applyQuaternion( state.quaternion );
 		if ( Math.hypot( _a.x, _a.z ) > 0.2 ) this.heading = this.course = this.view = Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG;
 		this.arenaBoost = state.boosting;
+		// (Its boost tank's the arena's own, on the HUD's gauge.)
+		this.hud.setBoost?.( state.tank ?? null );
 		// (A trick's boost burst is the Driver's own: not here, nor carried out of the arena.)
 		this.boost = null;
 		// A combo lasts while tricks keep coming, as outside.
@@ -1662,6 +1664,7 @@ export class Driver {
 
 		this.inArena = false;
 		this.arenaBoost = false;
+		this.hud.setBoost?.( this.booster ? this.gauge : null );
 		this.boost = null;
 		this.camera.up.set( 0, 1, 0 );
 		this.lastBase = null;

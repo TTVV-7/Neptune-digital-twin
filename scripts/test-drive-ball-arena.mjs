@@ -2,7 +2,7 @@
 // them, the ball in it and the car's hits.   npm run test:drive-arena
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA, BALL, CAR, GOAL, LINE, depth, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
+import { ARENA, BALL, CAM, CAR, GOAL, LINE, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
 
 const FRAME = 1 / 60;
 const run = ( car, input, seconds, each = () => {} ) => {
@@ -100,15 +100,95 @@ describe( 'the car', () => {
 	test( 'jumps, jumps again, dodges', () => {
 		const car = newCar( [ 0, 0, 0 ], 0 );
 		let top = 0;
-		run( car, t => ( { jump: t < 0.1 } ), 3, c => { top = Math.max( top, c.p[ 2 ] ); } );
-		assert.ok( Math.abs( top - CAR.jump ** 2 / 2 / ARENA.gravity ) < 0.6, `jumped ${ top.toFixed( 1 ) } m` );
+		// A tap: a small pop. Held: lifted on, higher.
+		run( car, t => ( { jump: t < 0.03 } ), 3, c => { top = Math.max( top, c.p[ 2 ] ); } );
+		assert.ok( Math.abs( top - CAR.jump ** 2 / 2 / ARENA.gravity ) < 0.8, `a tap jumped ${ top.toFixed( 1 ) } m` );
+		const held = newCar( [ 0, 0, 0 ], 0 );
+		let high = 0;
+		run( held, t => ( { jump: t < 0.5 } ), 3, c => { high = Math.max( high, c.p[ 2 ] ); } );
+		assert.ok( high > top + 2.5 && high < 10, `held, higher (${ high.toFixed( 1 ) } m)` );
 		const twice = newCar( [ 0, 0, 0 ], 0 );
 		let top2 = 0;
-		run( twice, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ) } ), 3, c => { top2 = Math.max( top2, c.p[ 2 ] ); } );
+		const pops = [];
+		run( twice, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ) } ), 3, c => {
+			top2 = Math.max( top2, c.p[ 2 ] );
+			if ( c.pop ) pops.push( c.pop );
+			c.pop = 0;
+		} );
 		assert.ok( top2 > top + 3, `a double jump goes higher (${ top2.toFixed( 1 ) } m)` );
+		assert.deepEqual( pops, [ 1, 2 ], 'two pops' );
+		// The second pop kicks even on the way down: up again at its full speed.
+		const late = newCar( [ 0, 0, 0 ], 0 );
+		let after = null;
+		run( late, t => ( { jump: t < 0.05 || ( t > 1.2 && t < 1.3 ) } ), 1.3, ( c, t ) => { if ( c.jumps === 2 && after === null ) after = c.v[ 2 ]; } );
+		assert.ok( after > CAR.doubleJump - 1, `popped up at ${ after?.toFixed( 1 ) } m/s while falling` );
 		const dodge = newCar( [ 0, 0, 0 ], 0 );
 		run( dodge, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ), throttle: t > 0.3 ? 1 : 0 } ), 0.6 );
 		assert.ok( vec.dot( dodge.v, [ 0, 1, 0 ] ) > CAR.dodge - 1, 'a dodge forward' );
+		// It flips over the way it dodged: forward, nose down first, upside down half way, and
+		// round to how it was; its own nose and up (what drives it) untouched.
+		const flip = newCar( [ 0, 0, 0 ], 0 );
+		const seen = [];
+		run( flip, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), throttle: t > 0.25 ? 1 : 0 } ), 0.3 + CAR.flip + 0.1, c => {
+			if ( c.dodge ) seen.push( flipped( c ) );
+			assert.ok( Math.abs( c.u[ 2 ] - 1 ) < 1e-6, 'its own up is unturned' );
+		} );
+		assert.ok( seen.length > 20 && seen[ 4 ].f[ 2 ] < - 0.05, 'nose down first' );
+		assert.ok( Math.min( ...seen.map( at => at.u[ 2 ] ) ) < - 0.95, 'upside down half way' );
+		assert.ok( flip.dodge === null && flipped( flip ).u[ 2 ] > 0.999, 'and round' );
+		// To the right: rolled over to the right.
+		const roll = newCar( [ 0, 0, 0 ], 0 );
+		const rolled = [];
+		run( roll, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), steer: t > 0.25 ? 1 : 0 } ), 0.5, c => { if ( c.dodge ) rolled.push( flipped( c ) ); } );
+		assert.ok( roll.v[ 0 ] > CAR.dodge - 1 && rolled[ 4 ].u[ 0 ] > 0.05 && rolled[ 4 ].f[ 1 ] > 0.95, 'a side dodge rolls it to the right' );
+	} );
+
+	test( 'a boost tank: burnt while it boosts, out when it is empty, filling itself', () => {
+		const car = newCar( [ 0, - 100, 0 ], 0 );
+		let ran = 0;
+		run( car, { throttle: 1, boost: true }, 6, c => { if ( c.boosting ) ran += FRAME; } );
+		assert.ok( Math.abs( ran - CAR.tank / CAR.burn ) < 0.1, `boosted ${ ran.toFixed( 2 ) } s` );
+		assert.ok( car.tank === 0 && ! car.boosting, 'empty, and off while it is still held' );
+		// Let go: it fills (after a moment), and boosts again.
+		const stopped = newCar( [ 0, 0, 0 ], 0 );
+		stopped.tank = 0;
+		run( stopped, {}, CAR.refillWait + 2 );
+		assert.ok( Math.abs( stopped.tank - 2 * CAR.refill ) < 1, `filled to ${ stopped.tank.toFixed( 1 ) }` );
+		run( stopped, { boost: true }, 0.2 );
+		assert.ok( stopped.boosting && vec.dot( stopped.v, stopped.f ) > 4 );
+		run( stopped, {}, 20 );
+		assert.equal( stopped.tank, CAR.tank );
+	} );
+
+	test( 'its steering eases in and out', () => {
+		const car = newCar( [ 0, - 100, 0 ], 0 );
+		car.v = [ 0, 20, 0 ];
+		stepCar( car, { throttle: 1, steer: 1 }, FRAME );
+		assert.ok( car.steer > 0.1 && car.steer < 0.4, `a frame in: ${ car.steer.toFixed( 2 ) }` );
+		run( car, { throttle: 1, steer: 1 }, 0.5 );
+		assert.ok( car.steer > 0.98 );
+		run( car, { throttle: 1 }, 0.5 );
+		assert.ok( Math.abs( car.steer ) < 0.02 );
+	} );
+
+	test( 'a power slide: the nose comes round faster while it keeps going the way it was', () => {
+		const go = slide => {
+			const car = newCar( [ 0, - 100, 0 ], 0 );
+			car.v = [ 0, 35, 0 ];
+			run( car, { throttle: 1, steer: 1, slide }, 0.7 );
+			return car;
+		};
+		const [ plain, slid ] = [ go( false ), go( true ) ];
+		const nose = car => Math.atan2( car.f[ 0 ], car.f[ 1 ] );
+		const way = car => Math.atan2( car.v[ 0 ], car.v[ 1 ] );
+		assert.ok( nose( slid ) > nose( plain ) * 1.4, `its nose round further (${ nose( slid ).toFixed( 2 ) } against ${ nose( plain ).toFixed( 2 ) } rad)` );
+		assert.ok( nose( slid ) - way( slid ) > 0.3, `going sideways (${ ( nose( slid ) - way( slid ) ).toFixed( 2 ) } rad off its nose)` );
+		assert.ok( Math.abs( nose( plain ) - way( plain ) ) < 0.1, 'not without it' );
+		assert.ok( slid.sliding && ! plain.sliding && vec.length( slid.v ) > 25, 'and it keeps its speed' );
+		// Let go: the grip's back, and it goes the way it points.
+		run( slid, { throttle: 1 }, 1 );
+		assert.ok( Math.abs( nose( slid ) - way( slid ) ) < 0.05 && ! slid.sliding );
+		assert.ok( vec.length( slid.v ) > 28, `out of it at pace (${ vec.length( slid.v ).toFixed( 1 ) } m/s)` );
 	} );
 
 	test( 'two minutes of anything (fuzz): never out, never stuck', () => {
@@ -211,6 +291,72 @@ describe( 'the car\'s hits', () => {
 			got = hit( ball, car );
 		}
 		assert.ok( got?.speed > 0 && ball.v[ 1 ] > 20 && ball.v[ 0 ] <= 0.5 );
+	} );
+
+} );
+
+describe( 'the camera', () => {
+
+	// A lap up the side wall, over the ceiling and down the other side, the ball in the middle.
+	const lap = ( target, each ) => {
+		const car = newCar( [ 60, 0, 0 ], Math.PI / 2 );
+		car.v = [ 40, 0, 0 ];
+		const view = newCamera();
+		let onCeiling = false;
+		for ( let t = 0; t < 12; t += FRAME ) {
+			stepCar( car, { throttle: 1, boost: car.u[ 2 ] < 0.5 }, FRAME );
+			const before = view.at && { eye: [ ...view.eye ], yaw: view.yaw, at: [ ...view.at ] };
+			stepCamera( view, car, target, FRAME );
+			if ( car.grounded && car.u[ 2 ] < - 0.9 ) onCeiling = true;
+			each( view, car, before );
+		}
+		return onCeiling;
+	};
+
+	for ( const [ name, target ] of [ [ 'the ball cam', [ 0, 0, BALL.radius ] ], [ 'the car cam', null ] ] ) {
+
+		test( `${ name }: the right way up on the walls and the ceiling, inside, never jumping`, () => {
+			let most = 0;
+			let swing = 0;
+			const off = [];
+			const reached = lap( target, ( view, car, before ) => {
+				assert.deepEqual( view.up, [ 0, 0, 1 ], 'its up is the arena\'s, whatever the car is on' );
+				assert.ok( depth( view.eye ) > CAM.room - 0.05, `inside (${ view.eye.map( v => v.toFixed( 1 ) ) })` );
+				const gap = vec.length( vec.sub( view.eye, view.at ) );
+				assert.ok( gap > 4 && gap < CAM.back + 5, `${ gap.toFixed( 1 ) } m off the car` );
+				assert.ok( view.eye.every( Number.isFinite ) && view.look.every( Number.isFinite ) );
+				// The car's in the view: within 30 degrees of where the camera looks (mostly far less).
+				const seen = vec.dot( vec.unit( vec.sub( view.look, view.eye ) ), vec.unit( vec.sub( vec.add( car.p, vec.scale( car.u, 0.8 ) ), view.eye ) ) );
+				off.push( Math.acos( Math.min( 1, seen ) ) * 180 / Math.PI );
+				assert.ok( seen > Math.cos( 30 * Math.PI / 180 ), `the car ${ ( Math.acos( seen ) * 180 / Math.PI ).toFixed( 0 ) } degrees off the middle of the view` );
+				if ( ! before ) return;
+				// How far it moved this frame beyond what the car did, and how far it swung.
+				const moved = vec.length( vec.sub( vec.sub( view.eye, before.eye ), vec.sub( view.at, before.at ) ) );
+				most = Math.max( most, moved );
+				swing = Math.max( swing, Math.abs( view.yaw - before.yaw ) );
+			} );
+			assert.ok( reached, 'the lap went over the ceiling' );
+			const usual = off.reduce( ( sum, v ) => sum + v, 0 ) / off.length;
+			assert.ok( usual < 12, `the car usually near the middle of the view (${ usual.toFixed( 1 ) } degrees off)` );
+			assert.ok( most < 1.2, `no jolt (${ most.toFixed( 2 ) } m in a frame)` );
+			assert.ok( swing < 0.1, `no snap round (${ swing.toFixed( 2 ) } rad in a frame)` );
+		} );
+
+	}
+
+	test( 'the ball passing overhead swings it round, never flips it', () => {
+		const car = newCar( [ 0, 0, 0 ], 0 );
+		const view = newCamera();
+		let swing = 0;
+		for ( let t = 0; t < 3; t += FRAME ) {
+			const before = view.yaw;
+			// The ball from ahead, right over the car, to behind.
+			stepCamera( view, car, [ 0.5, 30 - t * 30, 12 ], FRAME );
+			assert.deepEqual( view.up, [ 0, 0, 1 ] );
+			if ( before != null ) swing = Math.max( swing, Math.abs( view.yaw - before ) );
+		}
+		assert.ok( swing < 0.1, `${ swing.toFixed( 2 ) } rad in a frame` );
+		assert.ok( Math.cos( view.yaw ) < - 0.9, 'facing the ball behind now' );
 	} );
 
 } );
