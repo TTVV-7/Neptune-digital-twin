@@ -11,6 +11,7 @@ import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
+import { buildRooftops } from './rooftops.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -225,6 +226,8 @@ async function openCity( id ) {
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			// Boats, ships, the piers' handrails and the port's fences.
+			built.rooftops = buildRooftops( built.footprints );
+			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
 			built.group.add( built.harbour.group );
 
@@ -434,6 +437,7 @@ renderer.setAnimationLoop( time => {
 	city?.district?.update( camera.position );
 	waterTime.value += dt;
 	city?.harbour?.update( camera.position );
+	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );

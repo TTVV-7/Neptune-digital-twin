@@ -1158,7 +1158,7 @@ function inset( p, by ) {
 
 // The smallest rectangle round a footprint (rotating calipers over its hull): its middle, its long
 // axis (unit), and its half length and half width.
-function footprintBox( p ) {
+export function footprintBox( p ) {
 
 	const hull = convexHull( p );
 	let best = null;
@@ -1346,8 +1346,9 @@ export function insideRing( p, x, y ) {
 
 }
 
-// What stands on a flat roof: air handlers, a stair or lift head, a duct run, by the building's size.
-function roofUnits( plain, roofs, p, box, y, index, tall ) {
+// What's built onto a flat roof: a stair or lift head on the taller ones (the rest, air handlers
+// and all, is rooftops.js's).
+function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 	if ( ! box || box.halfLength < 5 || box.halfWidth < 4 ) return;
 	const { middle, dir, across } = box;
@@ -1355,6 +1356,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall ) {
 	for ( let n = 0; n < count; n ++ ) {
 
 		const head = n === 0 && tall > 11;
+		if ( ! head ) break;
 		const u = ( rand( index, n * 3 + 2 ) - 0.5 ) * 1.3 * box.halfLength, v = ( rand( index, n * 3 + 3 ) - 0.5 ) * 1.3 * box.halfWidth;
 		const hl = head ? 2.6 : 0.8 + rand( index, n * 3 + 4 ) * 1.4, hw = head ? 2 : 0.7 + rand( index, n * 3 + 5 ) * 0.8;
 		const c = [ [ - hl, - hw ], [ hl, - hw ], [ hl, hw ], [ - hl, hw ] ].map( ( [ a, b ] ) => middle.clone().addScaledVector( dir, u + a ).addScaledVector( across, v + b ) );
@@ -1364,6 +1366,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall ) {
 		const rgb = new Color( shade, shade, shade * 1.02 );
 		for ( let i = 0; i < 4; i ++ ) plain.quad( [ - c[ i ].x, c[ i ].y ], [ - c[ ( i + 1 ) % 4 ].x, c[ ( i + 1 ) % 4 ].y ], y, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, rgb );
 		roofs.flatRoof( [ c.flatMap( q => [ q.x * 10, q.y * 10 ] ) ], top, rgb.clone().multiplyScalar( 0.85 ), 2 );
+		units.push( [ middle.x + dir.x * u + across.x * v, middle.y + dir.y * u + across.y * v, 3.6 ] );
 
 	}
 
@@ -1454,7 +1457,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area } );
+		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
+		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! raised ? eave + 0.15 : null, units: [] } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -1519,8 +1523,14 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			roofTint.setRGB( ...( parkade ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
 			if ( parkade ) footprints.decks.push( { p, y: eave + 0.17 } );
-			else if ( ! house && top - foot > 45 && p.length >= 4 ) plantRoom( walls, footprintBox( p ), eave, PLAIN, roofs );
-			else if ( ! house && ! raised && top - foot > 6 && p.length >= 4 ) roofUnits( plain, roofs, p, footprintBox( p ), eave + 0.15, index, top - foot );
+			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
+
+				const plant = footprintBox( p );
+				plantRoom( walls, plant, eave, PLAIN, roofs );
+				if ( plant ) footprints[ footprints.length - 1 ].units.push( [ plant.middle.x, plant.middle.y, Math.max( plant.halfLength, plant.halfWidth ) * 0.62 ] );
+
+			}
+			else if ( ! house && ! raised && top - foot > 6 && p.length >= 4 ) roofUnits( plain, roofs, p, footprintBox( p ), eave + 0.15, index, top - foot, footprints[ footprints.length - 1 ].units );
 
 		}
 
