@@ -15,6 +15,7 @@ import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
+import { buildParking } from './parking.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -64,7 +65,7 @@ const shadows = ! touch;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -294,8 +295,13 @@ async function openCity( id ) {
 
 				const { columns, rows, spacing, west, north, kinds, kinds_names: names } = data.ground;
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) } );
+				// (No bed across a car park's way in.)
+				const ways = extras?.entrances ?? [];
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
+				// The ways into the car parks, and the ramps up to the roofs with cars on them.
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), skip } );
+				built.group.add( built.parking.group );
 
 			}
 			built.group.add( built.traffic.group );
