@@ -520,6 +520,12 @@ export class Driver {
 		// Machines that aren't driven like a car bring their own controls (see addMachine).
 		this.machines = new Map();
 		this.machine = null;
+		// A place that drives the car by its own rules while it's in it (World Drive's ball arena on
+		// Ceres, ball-roll.js): { on, keys, drive( dt, input ), camera( dt, camera ), reset() }, or
+		// null. While `on`, see updateArena.
+		this.arena = null;
+		this.inArena = false;
+		this.arenaBoost = false;
 		// Plane mode (plane.js), with the `plane` option.
 		this.aircraft = plane ? new PlaneMode( this ) : null;
 		this.canPlane = canPlane;
@@ -530,7 +536,7 @@ export class Driver {
 
 			// Browser shortcuts (Ctrl+R, Cmd+F...) are left to the browser, and don't drive or dig.
 			if ( ! this.active || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
-			if ( this.driveKeys.includes( e.code ) || this.machine?.keys.includes( e.code ) ) {
+			if ( this.driveKeys.includes( e.code ) || this.machine?.keys.includes( e.code ) || ( this.arena?.on && this.arena.keys.includes( e.code ) ) ) {
 
 				e.preventDefault();
 				if ( e.repeat ) this.keys.add( e.code );
@@ -570,6 +576,15 @@ export class Driver {
 		if ( this.machine ) {
 
 			this.machine.press( code );
+			return;
+
+		}
+
+		// In the arena its own rules drive it (updateArena reads the held keys): R puts it back at the
+		// kickoff, and nothing else here acts.
+		if ( this.arena?.on ) {
+
+			if ( code === 'KeyR' ) this.arena.reset();
 			return;
 
 		}
@@ -638,7 +653,7 @@ export class Driver {
 		if ( code !== 'Space' || this.spaceTap === null ) return;
 		const tapped = this.clock - this.spaceTap <= HOP_TAP;
 		this.spaceTap = null;
-		if ( tapped && this.active && this.grounded && ! this.drifting && ! this.machine ) this.hop();
+		if ( tapped && this.active && this.grounded && ! this.drifting && ! this.machine && ! this.arena?.on ) this.hop();
 
 	}
 
@@ -1162,6 +1177,13 @@ export class Driver {
 		}
 
 		this.clock += dt;
+		if ( this.arena?.on && ! this.aircraft?.on ) {
+
+			this.updateArena( dt );
+			return;
+
+		}
+		if ( this.inArena ) this.leaveArena();
 		if ( this.grounded ) this.bailing = false;
 		if ( this.aircraft?.on ) {
 
@@ -1565,6 +1587,85 @@ export class Driver {
 		if ( this.chute && ( this.grounded || this.flying ) ) this.showChute( false );
 		else this.placeChute();
 		this.placeCamera( dt );
+
+	}
+
+	// A frame in the arena: its rules (this.arena.drive) move it, on any of its surfaces, from the
+	// held keys: W/S (or the arrows) the gas and brake, and in the air the nose down and up; A/D
+	// steering (in the air, turning); Space a jump (again in the air: a second jump, or with a way
+	// held, a dodge that way); Shift or B the boost; Q/E a roll in the air; X a slide. Its camera's
+	// the arena's too (kept inside its walls, its up the car's up while it's on a wall).
+	updateArena( dt ) {
+
+		const { keys } = this;
+		const held = ( ...codes ) => codes.some( code => keys.has( code ) );
+		if ( ! this.inArena ) this.joinArena();
+		const gas = held( 'KeyW', 'ArrowUp' ) ? 1 : 0;
+		const brake = held( 'KeyS', 'ArrowDown' ) ? 1 : 0;
+		const steer = this.steerInput();
+		const state = this.arena.drive( dt, {
+			throttle: gas - brake, steer, boost: held( 'ShiftLeft', 'ShiftRight', 'KeyB' ), jump: held( 'Space' ),
+			slide: held( 'KeyX' ), pitch: brake - gas, roll: ( held( 'KeyE' ) ? 1 : 0 ) - ( held( 'KeyQ' ) ? 1 : 0 ),
+		} );
+		this.pedal = gas ? 1 : brake ? - 1 : 0;
+		const { pivot } = this.entry;
+		pivot.position.copy( state.position );
+		pivot.quaternion.copy( state.quaternion );
+		const at = localToEnu( state.position );
+		Object.assign( this, { east: at.east, north: at.north, y: at.up, speed: state.speed, vy: state.vy, grounded: state.grounded, airTime: state.grounded ? 0 : this.airTime + dt } );
+		// Its heading: its nose's, along the ground (unchanged pointing straight up or down a wall).
+		_a.set( 0, 0, - 1 ).applyQuaternion( state.quaternion );
+		if ( Math.hypot( _a.x, _a.z ) > 0.2 ) this.heading = this.course = this.view = Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG;
+		this.arenaBoost = state.boosting;
+		// (A trick's boost burst is the Driver's own: not here, nor carried out of the arena.)
+		this.boost = null;
+		// A combo lasts while tricks keep coming, as outside.
+		if ( this.launch && this.mult > 1 && state.grounded && this.clock - this.lastTrick > CHAIN_TIME ) {
+
+			this.mult = 1;
+			this.showScore();
+
+		}
+		pivot.updateMatrixWorld( true );
+		for ( const animate of this.animators ) animate( { steer, speed: this.speed, dt, airborne: ! state.grounded, vy: this.vy, throttle: !! gas } );
+		this.updateFx( dt );
+		this.topSpeed = Math.max( this.topSpeed, Math.abs( this.speed ) );
+		this.hud.update( { kmh: Math.abs( this.speed ) * KMH, reverse: this.speed < - 0.3, top: this.topSpeed * KMH, bestAir: this.bestAir, air: state.grounded ? 0 : this.airTime, boost: state.boosting } );
+		this.ringJolts( dt );
+		this.arena.camera( dt, this.camera );
+		this.controls.yaw = headingToYaw( this.heading );
+		this.controls.pitch = 0;
+
+	}
+
+	// Into the arena: out of whatever it was doing (a jump's stunts, a drift, flying, the booster).
+	joinArena() {
+
+		this.inArena = true;
+		if ( this.air ) {
+
+			this.air = null;
+			this.hud.setPending?.( null );
+
+		}
+		if ( this.drifting ) this.endDrift( false );
+		if ( this.flying ) this.land();
+		if ( this.firing ) this.cutBooster();
+		Object.assign( this, { boost: null, spaceTap: null, driftHop: false, pitch: 0, roll: 0, steer: 0, stuckTime: 0 } );
+		this.resetSurface();
+		this.tracks?.lift();
+
+	}
+
+	// Out of it (the arena put the car down outside, see moveBy): the camera upright again.
+	leaveArena() {
+
+		this.inArena = false;
+		this.arenaBoost = false;
+		this.boost = null;
+		this.camera.up.set( 0, 1, 0 );
+		this.lastBase = null;
+		this.focusView = null;
 
 	}
 
@@ -2617,9 +2718,9 @@ export class Driver {
 			wheels: [ _a.set( - track, 0.05, wheel ), _b.set( track, 0.05, wheel ) ],
 			velocity: _target.set( - Math.sin( this.course * Math.PI / 180 ) * this.speed, this.vy, Math.cos( this.course * Math.PI / 180 ) * this.speed ),
 			// As a plane, no exhaust: a trick boost paid in the air waits for the wheels (plane.js).
-			flame: this.aircraft?.on && ! this.aircraft.dropping ? 0 : this.firing ? 1 : this.boost ? 0.55 : 0,
+			flame: this.aircraft?.on && ! this.aircraft.dropping ? 0 : this.firing || this.arenaBoost ? 1 : this.boost ? 0.55 : 0,
 			// A trail (World Drive's Garage) shows behind it boosting or flying.
-			trail: this.firing || this.boost || this.flying || this.aircraft?.on ? 1 : 0,
+			trail: this.firing || this.arenaBoost || this.boost || this.flying || this.aircraft?.on ? 1 : 0,
 			drifting: !! this.drifting && this.grounded,
 			level: this.driftLevel,
 			scrape: this.scraping > 0 ? this.scrapeAt : null,

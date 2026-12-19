@@ -1241,9 +1241,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats,
 	} );
 	arenas.setWorld( offEarth() ? world : null );
-	// The giant ball on Ceres (ball-roll.js, ball-rules.js; docs/world-drive.md "The giant ball on
-	// Ceres"): one ball you push and roll anywhere over Ceres's real ground; its hits and long kicks are
-	// stunt tricks. All in the page: nothing to the Worker.
+	// The ball arena on Ceres (ball-roll.js, ball-arena.js, ball-rules.js; docs/world-drive.md "The
+	// ball arena on Ceres"): a closed arena put down with the car in it on every Ceres drop-in, where
+	// the car drives on its floor, walls and ceiling by its own rules (driver.arena) and pushes a giant
+	// ball into goals; its hits, kicks and goals are stunt tricks. All in the page: nothing to the Worker.
 	ballRoll = createBallRoll( {
 		bodyOf: id => bodies[ id ] ?? null,
 		driver, root: $( 'drive-ui' ),
@@ -4552,6 +4553,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function getOut() {
 
 		if ( state.mode !== 'driving' || ! driver.active || liftoff || ! state.entry ) return;
+		// In the ball arena on Ceres, G's the way out of it (as its Exit arena button is).
+		if ( ballRoll?.inArena() ) return ballRoll.leave();
 		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return screens.toast( 'No getting out during a challenge run', 2500 );
 		if ( driver.aircraft?.on || driver.flying || ! driver.grounded ) return screens.toast( 'Land first to get out', 2500 );
 		if ( rideMode.riding ) return screens.toast( 'Finish your ride first to get off and walk', 2500 );
@@ -5181,7 +5184,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
 		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
-		// Under the ball's dome on Ceres, its heavier gravity (ball-roll.js); out of it, the world's again.
+		// The world's gravity (ballRoll.gravity() is null: in the ball arena its own rules drive the car).
 		if ( offEarth() && state.mode === 'driving' ) {
 
 			const g = ballRoll?.gravity() ?? WORLDS[ world ].gravity ?? 1;

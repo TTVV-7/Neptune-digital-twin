@@ -1,5 +1,5 @@
-/* The giant ball on Ceres (ball-roll.js): a small chip with how far away it is, touches and
-   the longest kick, and a pop-up for each trick. */
+/* The ball arena on Ceres (ball-roll.js): a small chip with the goals, touches and the longest
+   kick, the ball cam's switch and Exit / Enter arena, a pop-up for each trick, and GOAL!. */
 
 #drive-ui .ball-chip {
 	position: fixed;
@@ -144,3 +144,28 @@ body.touch #drive-ui .ball-chip {
 	#drive-ui .ball-goal { top: 50%; }
 	#drive-ui .ball-goal b { font-size: 64px; }
 }
+
+/* In and out of the arena: Exit arena / Enter arena, a tap like the ball cam's switch. */
+#drive-ui .ball-chip .ball-door {
+	pointer-events: auto;
+	margin: -2px -8px -2px 2px;
+	padding: 3px 10px;
+	border: 1px solid rgba( 255, 255, 255, 0.5 );
+	border-radius: 999px;
+	background: rgba( 255, 255, 255, 0.12 );
+	font: inherit;
+	color: var( --ink );
+	cursor: pointer;
+}
+
+#drive-ui .ball-chip .ball-cam[hidden] { display: none; }
+
+/* Outside, Enter arena stands out. */
+#drive-ui .ball-chip.outside .ball-door {
+	background: #2fe6c8;
+	border-color: #2fe6c8;
+	color: #07131f;
+}
+
+/* In the arena on a touch screen, BOOST is always there (and HOP reads JUMP, see ball-roll.js). */
+body.ball-arena .dhud .dhud-touch .booster[hidden] { display: flex; }

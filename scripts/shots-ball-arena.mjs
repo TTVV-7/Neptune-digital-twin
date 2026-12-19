@@ -1,0 +1,212 @@
+// Playtest of the ball arena on Ceres (ball-roll.js, ball-arena.js) for the PR:
+// node scripts/shots-ball-arena.mjs <folder> [ride] [phone]
+// Drops in on Ceres (the car starts in the arena at the kickoff), drives into the ball, drives up a
+// side wall, an end wall and into a corner, up onto the ceiling, jumps and dodges, scores, then goes
+// out by Exit arena, drives into the arena's outside wall, and back in by Enter arena; logging the
+// car's place and the ball's at each step, with screenshots. Keys are held for a number of frames:
+// SwiftShader runs a few frames a second, and each frame is at most 0.1 s of the game.
+// SPOT=<a Ceres spot's name> for another drop-in; PORT=.
+import { createRequire } from 'node:module';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { startVite } from './worker-harness.mjs';
+import { pickWorld } from './worlds-ui.mjs';
+import { ARENA, LINE, depth } from '../src/drive-app/ball-arena.js';
+const require = createRequire( import.meta.url );
+const { chromium } = require( 'playwright' );
+const OUT = process.argv[ 2 ] || 'shots';
+const RIDE = process.argv[ 3 ] || 'go-kart';
+const PHONE = process.argv[ 4 ] === 'phone';
+const SPOT = process.env.SPOT || 'Cerealia Facula';
+mkdirSync( OUT, { recursive: true } );
+const PORT = process.env.PORT ? + process.env.PORT : PHONE ? 5598 : 5596, BASE = `http://127.0.0.1:${ PORT }`;
+const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
+const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
+const log = [];
+const problems = [];
+const say = ( ...words ) => {
+	const line = words.map( w => typeof w === 'string' ? w : JSON.stringify( w ) ).join( ' ' );
+	console.log( line );
+	log.push( line );
+};
+const check = ( ok, what ) => {
+	say( ok ? '  ok:' : '  PROBLEM:', what );
+	if ( ! ok ) problems.push( what );
+};
+const round = v => v.map( x => + x.toFixed( 1 ) );
+const state = async page => {
+	const s = await page.evaluate( () => ( { ...window.drive.ballRoll.state, driver: { inArena: window.drive.driver.inArena, east: window.drive.driver.east, north: window.drive.driver.north, grounded: window.drive.driver.grounded, speed: window.drive.driver.speed } } ) );
+	return s;
+};
+const carLine = s => s.car ? { p: round( s.car.p ), up: round( s.car.u ), grounded: s.car.grounded, speed: + Math.hypot( ...s.car.v ).toFixed( 1 ), depth: + depth( s.car.p ).toFixed( 2 ) } : null;
+// `n` frames of the game.
+const frames = ( page, n ) => page.evaluate( n => new Promise( done => {
+	let left = n;
+	const frame = () => ( -- left <= 0 ? done() : requestAnimationFrame( frame ) );
+	requestAnimationFrame( frame );
+} ), n );
+// Keys held for `n` frames, the car's lowest depth into the arena watched (never out, never stuck).
+const hold = async ( page, keys, n ) => {
+	for ( const key of keys ) await page.keyboard.down( key );
+	const worst = await page.evaluate( n => new Promise( done => {
+		let left = n;
+		let least = Infinity;
+		const frame = () => {
+			const s = window.drive.ballRoll.state;
+			if ( s.car && s.inside ) least = Math.min( least, s.carDepth );
+			if ( -- left <= 0 ) return done( least );
+			requestAnimationFrame( frame );
+		};
+		requestAnimationFrame( frame );
+	} ), n );
+	for ( const key of keys ) await page.keyboard.up( key );
+	return worst;
+};
+const place = ( page, what ) => page.evaluate( what => window.drive.ballRoll.place( what ), what );
+try {
+	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } );
+	await context.addInitScript( ride => {
+		localStorage.setItem( 'world-drive.vehicle', ride );
+		localStorage.setItem( 'world-drive.pads', 'off' );
+		localStorage.setItem( 'world-drive.tricks', 'on' );
+	}, RIDE );
+	const page = await context.newPage();
+	page.on( 'pageerror', e => {
+		say( 'pageerror', e.message );
+		problems.push( 'pageerror ' + e.message );
+	} );
+	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort() );
+	await page.goto( BASE + '/' );
+	await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 60000 } );
+	await pickWorld( page, 'ceres' );
+	await page.waitForFunction( () => window.drive?.world === 'ceres', null, { timeout: 90000 } );
+	await page.waitForFunction( () => window.drive?.globe && ! window.drive.globe.flight, null, { timeout: 60000 } );
+	await page.locator( '#globe-ui .spots button', { hasText: SPOT } ).first().click();
+	await page.waitForFunction( () => window.drive?.globe && ! window.drive.globe.flight, null, { timeout: 60000 } );
+	await page.locator( '.pin-card .go' ).click();
+	await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 240000 } );
+	await page.waitForFunction( () => window.drive.ballRoll.state.inside && window.drive.ballRoll.state.model, null, { timeout: 150000 } );
+	await frames( page, 20 );
+	let s = await state( page );
+	say( 'dropped in:', { inside: s.inside, built: s.built, car: carLine( s ), ball: round( s.ball.p ), driverInArena: s.driver.inArena, arena: { floor: + s.arena.floor.toFixed( 1 ), low: + s.arena.low.toFixed( 1 ) } } );
+	check( s.inside && s.driver.inArena && s.car.grounded && Math.abs( s.car.p[ 2 ] ) < 0.1, 'starts inside on the floor at the kickoff' );
+	await page.screenshot( { path: join( OUT, '1-kickoff.png' ) } );
+
+	// Into the ball from the kickoff spot.
+	const before = s.touches;
+	let worst = await hold( page, [ 'w' ], 40 );
+	s = await state( page );
+	say( 'drove at the ball:', { car: carLine( s ), ball: round( s.ball.p ), ballSpeed: + Math.hypot( ...s.ball.v ).toFixed( 1 ), touches: s.touches, worstDepth: + worst.toFixed( 2 ) } );
+	check( s.touches > before, 'the car hit the ball' );
+	await page.screenshot( { path: join( OUT, '2-hit.png' ) } );
+
+	// Up the right side wall: put on the floor 30 m from it, going 30 m/s at it, gas held.
+	await place( page, { car: { p: [ ARENA.width / 2 - 40, 0, 0 ], v: [ 30, 0, 0 ], f: [ 1, 0, 0 ], u: [ 0, 0, 1 ] }, ball: { p: [ - 60, 60, 2.6 ] } } );
+	worst = await hold( page, [ 'w' ], 14 );
+	s = await state( page );
+	say( 'up the side wall:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
+	check( s.car.grounded && s.car.p[ 2 ] > 10 && Math.abs( s.car.u[ 0 ] ) > 0.7, 'on the side wall, wheels on it' );
+	await page.screenshot( { path: join( OUT, '3-side-wall.png' ) } );
+	// Along it, then let go: it drops off and lands on its wheels.
+	worst = await hold( page, [ 'w', 'a' ], 10 );
+	s = await state( page );
+	say( 'along the wall, turning:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
+	await page.screenshot( { path: join( OUT, '3b-along-wall.png' ) } );
+	worst = await hold( page, [ 's' ], 8 );
+	// (Then nothing, until it's down or 40 s of the game.)
+	await page.waitForFunction( () => {
+		const { car } = window.drive.ballRoll.state;
+		return car.grounded && car.p[ 2 ] < 1 && car.u[ 2 ] > 0.95;
+	}, null, { timeout: 400000, polling: 'raf' } ).catch( () => {} );
+	s = await state( page );
+	say( 'braked on the wall, then nothing:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
+	check( s.car.grounded && s.car.p[ 2 ] < 1 && s.car.u[ 2 ] > 0.95, 'down off the wall, back on the floor upright' );
+
+	// Up the end wall beside the goal and on over onto the ceiling.
+	await place( page, { car: { p: [ 60, LINE - 50, 0 ], v: [ 0, 38, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] } } );
+	worst = await hold( page, [ 'w', 'Shift' ], 30 );
+	s = await state( page );
+	say( 'up the end wall, boosting:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
+	check( s.car.p[ 2 ] > 20, 'high up the end wall (or over onto the ceiling)' );
+	await page.screenshot( { path: join( OUT, '4-end-wall.png' ) } );
+
+	// Into a corner at speed.
+	await place( page, { car: { p: [ ARENA.width / 2 - 45, LINE - 45, 0 ], v: [ 25, 25, 0 ], f: [ Math.SQRT1_2, Math.SQRT1_2, 0 ], u: [ 0, 0, 1 ] } } );
+	worst = await hold( page, [ 'w' ], 30 );
+	s = await state( page );
+	say( 'into a corner:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
+	check( worst > - 0.3, 'never through the corner' );
+	await page.screenshot( { path: join( OUT, '5-corner.png' ) } );
+	await hold( page, [], 40 );
+
+	// A jump, and a second one.
+	await place( page, { car: { p: [ 0, - 20, 0 ], v: [ 0, 10, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] } } );
+	await hold( page, [ 'Space' ], 2 );
+	await hold( page, [], 3 );
+	await hold( page, [ 'Space' ], 2 );
+	await frames( page, 2 );
+	s = await state( page );
+	say( 'jumped twice:', { car: carLine( s ) } );
+	check( ! s.car.grounded && s.car.p[ 2 ] > 2, 'up in the air' );
+	await page.screenshot( { path: join( OUT, '6-jump.png' ) } );
+	await hold( page, [], 30 );
+
+	// A goal: the ball rolled in at the goal ahead.
+	await place( page, { car: { p: [ 0, LINE - 60, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] }, ball: { p: [ 0, LINE - 30, 2.6 ], v: [ 0, 30, 0 ] } } );
+	await page.waitForFunction( () => window.drive.ballRoll.state.scored, null, { timeout: 150000 } ).catch( () => {} );
+	await frames( page, 2 );
+	s = await state( page );
+	say( 'goal:', { scored: s.scored, goals: s.goals } );
+	check( !! s.scored, 'scored in the goal ahead' );
+	await page.screenshot( { path: join( OUT, '7-goal.png' ) } );
+	await page.waitForFunction( () => ! window.drive.ballRoll.state.scored, null, { timeout: 150000 } ).catch( () => {} );
+	s = await state( page );
+	say( 'kickoff after the goal:', { car: carLine( s ), ball: round( s.ball.p ) } );
+
+	// Out by Exit arena.
+	await page.locator( '.ball-chip .ball-door' ).click();
+	const after = [];
+	for ( let i = 0; i < 4; i ++ ) {
+		await frames( page, 2 );
+		after.push( await page.evaluate( () => ( { speed: + window.drive.driver.speed.toFixed( 1 ), keys: [ ...window.drive.driver.keys ], gravity: window.drive.driver.gravity, grounded: window.drive.driver.grounded } ) ) );
+	}
+	s = await state( page );
+	say( 'exit arena:', { inside: s.inside, driver: s.driver, after } );
+	check( ! s.inside && ! s.driver.inArena, 'out of the arena' );
+	await page.screenshot( { path: join( OUT, '8-outside.png' ) } );
+	// Drive straight back at its wall: it stops there, outside.
+	const outside = s.driver;
+	await page.evaluate( () => { window.drive.driver.heading = ( window.drive.driver.heading + 180 ) % 360; } );
+	await hold( page, [ 'w' ], 50 );
+	s = await state( page );
+	say( 'drove into the outside wall:', { inside: s.inside, driver: s.driver } );
+	check( ! s.inside, 'still outside' );
+	await page.screenshot( { path: join( OUT, '8b-against-outside.png' ) } );
+	say( 'moved', + Math.hypot( s.driver.east - outside.east, s.driver.north - outside.north ).toFixed( 1 ), 'm toward it' );
+
+	// Back in by Enter arena.
+	await page.locator( '.ball-chip .ball-door' ).click();
+	await frames( page, 8 );
+	s = await state( page );
+	say( 'enter arena:', { inside: s.inside, car: carLine( s ) } );
+	check( s.inside && s.driver.inArena, 'back in at the kickoff' );
+	await page.screenshot( { path: join( OUT, '9-back-in.png' ) } );
+	// G gets out too.
+	await page.keyboard.press( 'g' );
+	await frames( page, 4 );
+	s = await state( page );
+	check( ! s.inside, 'G gets out' );
+	await page.keyboard.press( 'g' );
+	await frames( page, 3 );
+	s = await state( page );
+	say( 'G again (outside):', { mode: await page.evaluate( () => window.drive.mode ) } );
+	say( problems.length ? `PROBLEMS: ${ problems.length }` : 'all checks ok' );
+} catch ( error ) {
+	say( 'error', error.message );
+	problems.push( error.message );
+} finally {
+	writeFileSync( join( OUT, 'playtest.txt' ), log.join( '\n' ) + '\n' );
+	await browser.close();
+	vite.stop();
+	process.exit( problems.length ? 1 : 0 );
+}

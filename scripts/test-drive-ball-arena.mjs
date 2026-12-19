@@ -1,0 +1,216 @@
+// The ball arena's rules (src/drive-app/ball-arena.js): its surfaces, the car driving on all of
+// them, the ball in it and the car's hits.   npm run test:drive-arena
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ARENA, BALL, CAR, GOAL, LINE, depth, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
+
+const FRAME = 1 / 60;
+const run = ( car, input, seconds, each = () => {} ) => {
+	for ( let t = 0; t < seconds; t += FRAME ) {
+		stepCar( car, typeof input === 'function' ? input( t ) : input, FRAME );
+		each( car, t );
+	}
+};
+const sane = car => {
+	assert.ok( car.p.every( Number.isFinite ) && car.v.every( Number.isFinite ), 'numbers' );
+	assert.ok( depth( car.p ) > - 0.05, `inside (${ car.p.map( v => v.toFixed( 1 ) ) })` );
+};
+
+describe( 'the arena', () => {
+
+	test( 'a flat floor, curving up into walls and a ceiling, a goal in each end', () => {
+		assert.ok( Math.abs( depth( [ 0, 0, 0 ] ) ) < 1e-9 && Math.abs( depth( [ 50, 80, 3 ] ) - 3 ) < 1e-9 );
+		assert.deepEqual( inward( [ 0, 0, 0 ] ).map( v => Math.round( v * 1000 ) / 1000 ), [ 0, 0, 1 ] );
+		// The walls and ceiling.
+		assert.ok( Math.abs( depth( [ ARENA.width / 2 - 1, 0, 30 ] ) - 1 ) < 1e-9 );
+		assert.ok( Math.abs( depth( [ 0, 0, ARENA.height - 2 ] ) - 2 ) < 1e-9 );
+		assert.ok( depth( [ ARENA.width / 2 + 1, 0, 30 ] ) < 0 );
+		// Up the bend from the floor into the side wall: the way in turns from up to across.
+		const bend = inward( [ ARENA.width / 2 - ARENA.curve + ARENA.curve * Math.sin( 0.7 ), 0, ARENA.curve - ARENA.curve * Math.cos( 0.7 ) ] );
+		assert.ok( Math.abs( Math.atan2( - bend[ 0 ], bend[ 2 ] ) - 0.7 ) < 0.01 );
+		// A goal: its box beyond the end wall, its floor level with the hall's.
+		assert.ok( depth( [ 0, LINE + 10, 1 ] ) > 0.9 && depth( [ 0, - LINE - 10, 1 ] ) > 0.9 );
+		assert.ok( depth( [ GOAL.width / 2 + 5, LINE + 10, 1 ] ) < 0 && depth( [ 0, LINE + 10, GOAL.high + 1 ] ) < 0 );
+		assert.ok( Math.abs( depth( [ 0, LINE + 2, 0 ] ) ) < 1e-9, 'its floor flat into the goal' );
+	} );
+
+} );
+
+describe( 'the car', () => {
+
+	test( 'drives on the floor up to its top speed, and boosts past it', () => {
+		const car = newCar( [ 0, - 120, 0 ], 0 );
+		run( car, { throttle: 1 }, 4, sane );
+		assert.ok( Math.abs( vec.dot( car.v, car.f ) - CAR.top ) < 0.5 && car.grounded && Math.abs( car.p[ 2 ] ) < 0.01 );
+		run( car, { throttle: 1, boost: true }, 1, sane );
+		assert.ok( vec.dot( car.v, car.f ) > CAR.top + 15 );
+	} );
+
+	test( 'drives up the curve onto a wall, along it and back down, never through it', () => {
+		for ( const [ name, at, heading ] of [ [ 'side', [ 40, 0, 0 ], Math.PI / 2 ], [ 'end', [ 70, 40, 0 ], 0 ], [ 'corner', [ 60, 80, 0 ], Math.PI / 4 ] ] ) {
+			const car = newCar( at, heading );
+			let high = 0;
+			let onWall = false;
+			run( car, { throttle: 1 }, 5, c => {
+				sane( c );
+				high = Math.max( high, c.p[ 2 ] );
+				if ( c.grounded && Math.abs( c.u[ 2 ] ) < 0.2 ) onWall = true;
+			} );
+			assert.ok( onWall, `${ name }: on the wall` );
+			assert.ok( high > ARENA.curve + 5, `${ name }: up it (${ high.toFixed( 1 ) } m)` );
+		}
+	} );
+
+	test( 'on the wall it holds while driving along it; slow, it slides back down; it never sticks fast', () => {
+		// Driven along the side wall, 20 m up.
+		const car = newCar( [ ARENA.width / 2, 0, 20 ], 0 );
+		car.u = [ - 1, 0, 0 ];
+		car.f = [ 0, 1, 0 ];
+		car.v = [ 0, 30, 0 ];
+		run( car, { throttle: 1 }, 1.5, sane );
+		assert.ok( car.grounded && car.p[ 2 ] > 12, `held (${ car.p[ 2 ].toFixed( 1 ) } m up)` );
+		// Stopped there, nothing pressed: down to the floor.
+		const slow = newCar( [ ARENA.width / 2, 0, 20 ], 0 );
+		slow.u = [ - 1, 0, 0 ];
+		slow.f = [ 0, 1, 0 ];
+		run( slow, {}, 6, sane );
+		assert.ok( slow.p[ 2 ] < 1 && slow.grounded && slow.u[ 2 ] > 0.95, 'back on the floor, upright' );
+	} );
+
+	test( 'up a wall and over onto the ceiling, it holds on while it\'s going', () => {
+		const car = newCar( [ 40, 0, 0 ], 0 );
+		car.f = [ 1, 0, 0 ];
+		car.v = [ 40, 0, 0 ];
+		let top = 0;
+		let over = 0;
+		run( car, { throttle: 1, boost: true }, 4, c => {
+			top = Math.max( top, c.p[ 2 ] );
+			if ( c.grounded && c.u[ 2 ] < - 0.9 ) over ++;
+		} );
+		assert.ok( top > ARENA.height - 1 && over > 30, `on the ceiling (${ over } steps, ${ top.toFixed( 1 ) } m up)` );
+	} );
+
+	test( 'on the ceiling it falls, and lands on its wheels', () => {
+		const car = newCar( [ 0, 0, ARENA.height ], 0 );
+		car.u = [ 0, 0, - 1 ];
+		run( car, {}, 5, sane );
+		assert.ok( car.grounded && car.p[ 2 ] < 0.5 && car.u[ 2 ] > 0.95 );
+	} );
+
+	test( 'jumps, jumps again, dodges', () => {
+		const car = newCar( [ 0, 0, 0 ], 0 );
+		let top = 0;
+		run( car, t => ( { jump: t < 0.1 } ), 3, c => { top = Math.max( top, c.p[ 2 ] ); } );
+		assert.ok( Math.abs( top - CAR.jump ** 2 / 2 / ARENA.gravity ) < 0.6, `jumped ${ top.toFixed( 1 ) } m` );
+		const twice = newCar( [ 0, 0, 0 ], 0 );
+		let top2 = 0;
+		run( twice, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ) } ), 3, c => { top2 = Math.max( top2, c.p[ 2 ] ); } );
+		assert.ok( top2 > top + 3, `a double jump goes higher (${ top2.toFixed( 1 ) } m)` );
+		const dodge = newCar( [ 0, 0, 0 ], 0 );
+		run( dodge, t => ( { jump: t < 0.1 || ( t > 0.3 && t < 0.4 ), throttle: t > 0.3 ? 1 : 0 } ), 0.6 );
+		assert.ok( vec.dot( dodge.v, [ 0, 1, 0 ] ) > CAR.dodge - 1, 'a dodge forward' );
+	} );
+
+	test( 'two minutes of anything (fuzz): never out, never stuck', () => {
+		let seed = 7;
+		const rand = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+		for ( let round = 0; round < 6; round ++ ) {
+			const car = newCar( [ ( rand() - 0.5 ) * 150, ( rand() - 0.5 ) * 200, 0 ], rand() * 6 );
+			let input = {};
+			let moved = 0;
+			let last = [ ...car.p ];
+			run( car, t => {
+				if ( rand() < 0.02 ) input = { throttle: rand() < 0.75 ? 1 : - 1, steer: Math.round( rand() * 2 - 1 ), boost: rand() < 0.3, jump: rand() < 0.15, slide: rand() < 0.1, pitch: Math.round( rand() * 2 - 1 ), roll: 0 };
+				return input;
+			}, 120, c => {
+				sane( c );
+				moved += vec.length( vec.sub( c.p, last ) );
+				last = [ ...c.p ];
+			} );
+			assert.ok( moved > 1500, `round ${ round }: got about (${ Math.round( moved ) } m)` );
+		}
+	} );
+
+} );
+
+describe( 'the ball', () => {
+
+	test( 'dropped from the top it bounces and settles on the floor, in about 3 s first', () => {
+		const ball = newBall( [ 0, 0, ARENA.height - BALL.radius ] );
+		let first = null;
+		for ( let t = 0; t < 20; t += FRAME ) {
+			stepBall( ball, FRAME );
+			// (Its first bounce: going up again, low down.)
+			if ( first === null && ball.v[ 2 ] > 0 && ball.p[ 2 ] < 10 ) first = t;
+			assert.ok( depth( ball.p ) >= BALL.radius - 0.01 );
+		}
+		assert.ok( first > 2.4 && first < 3.3, `fell in ${ first.toFixed( 2 ) } s` );
+		assert.ok( ball.p[ 2 ] < BALL.radius + 0.05 && vec.length( ball.v ) < 0.5 );
+	} );
+
+	test( 'kicked anywhere, it stays in; down the middle it goes in that end\'s goal', () => {
+		let seed = 3;
+		const rand = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+		for ( let i = 0; i < 40; i ++ ) {
+			const ball = newBall( [ 0, 0, BALL.radius ] );
+			ball.v = [ ( rand() - 0.5 ) * 120, ( rand() - 0.5 ) * 120, rand() * 50 ];
+			for ( let t = 0; t < 15; t += FRAME ) {
+				stepBall( ball, FRAME );
+				assert.ok( depth( ball.p ) >= BALL.radius - 0.05 && ball.p.every( Number.isFinite ) );
+			}
+		}
+		for ( const end of [ 1, - 1 ] ) {
+			const ball = newBall( [ 3, 0, BALL.radius ] );
+			ball.v = [ 0, end * 45, 3 ];
+			let scored = 0;
+			for ( let t = 0; t < 10 && ! scored; t += FRAME ) {
+				stepBall( ball, FRAME );
+				scored = goalIn( ball );
+			}
+			assert.equal( scored, end );
+		}
+		// Wide of the goal: off the wall.
+		const wide = newBall( [ GOAL.width / 2 + 8, 0, BALL.radius ] );
+		wide.v = [ 0, 45, 0 ];
+		for ( let t = 0; t < 10; t += FRAME ) {
+			stepBall( wide, FRAME );
+			assert.equal( goalIn( wide ), 0 );
+		}
+	} );
+
+} );
+
+describe( 'the car\'s hits', () => {
+
+	test( 'a hit sends the ball on along the car\'s way, a little up', () => {
+		for ( const speed of [ 10, 25, 40 ] ) {
+			const { ball } = kickoff();
+			ball.p = [ 0, 5, BALL.radius ];
+			const car = newCar( [ 0, 0, 0 ], 0 );
+			car.v = [ 0, speed, 0 ];
+			let got = null;
+			for ( let t = 0; t < 2 && ! got?.speed; t += FRAME ) {
+				stepCar( car, { throttle: 1 }, FRAME );
+				got = hit( ball, car );
+			}
+			assert.ok( got?.speed > 0, `hit at ${ speed }` );
+			const upAngle = Math.atan2( ball.v[ 2 ], Math.hypot( ball.v[ 0 ], ball.v[ 1 ] ) ) * 180 / Math.PI;
+			assert.ok( ball.v[ 1 ] > speed && upAngle > 5 && upAngle < 30, `at ${ speed } m/s: ${ ball.v[ 1 ].toFixed( 1 ) } m/s on, ${ upAngle.toFixed( 0 ) }° up` );
+		}
+	} );
+
+	test( 'hit from the wall, it goes out across the hall', () => {
+		const car = newCar( [ ARENA.width / 2, 0, 20 ], 0 );
+		car.u = [ - 1, 0, 0 ];
+		car.f = [ 0, 1, 0 ];
+		car.v = [ 0, 25, 0 ];
+		const ball = newBall( [ ARENA.width / 2 - BALL.radius - 0.2, 4, 20 ] );
+		let got = null;
+		for ( let t = 0; t < 1 && ! got?.speed; t += FRAME ) {
+			stepCar( car, { throttle: 1 }, FRAME );
+			got = hit( ball, car );
+		}
+		assert.ok( got?.speed > 0 && ball.v[ 1 ] > 20 && ball.v[ 0 ] <= 0.5 );
+	} );
+
+} );
