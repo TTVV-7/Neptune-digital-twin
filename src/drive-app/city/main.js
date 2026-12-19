@@ -27,12 +27,14 @@ import { CITIES } from './cities.js';
 const $ = id => document.getElementById( id );
 const SKY = new Color( 0xdde8ef );
 
-// A phone or tablet: fewer pixels, no logarithmic depth (it stops the GPU skipping hidden pixels
-// early), and the city drawn only as far as its fog (tiles.js), so it stays smooth.
+// The city's drawn only as far as its fog (tiles.js), nearer on a phone or tablet, and never at more
+// than 1.5 pixels a point (a Retina screen's 2 is four times the work of 1 for the walls' shader).
+// No logarithmic depth: it stops the graphics card skipping hidden pixels early, and in a city most
+// pixels are hidden behind a nearer wall. quality (below) steps down further if it's still slow.
 const touch = navigator.maxTouchPoints > 0;
-const DRAW_RANGE = touch ? 1100 : 2800;
-const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: ! touch } );
-renderer.setPixelRatio( Math.min( window.devicePixelRatio, touch ? 1.5 : 2 ) );
+let DRAW_RANGE = touch ? 1100 : 2200;
+const renderer = new WebGLRenderer( { antialias: true } );
+renderer.setPixelRatio( Math.min( window.devicePixelRatio, 1.5 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.toneMapping = ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -40,7 +42,7 @@ $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
 scene.background = SKY;
-scene.fog = touch ? new Fog( SKY, 450, DRAW_RANGE ) : new Fog( SKY, 800, 6500 );
+scene.fog = touch ? new Fog( SKY, 450, DRAW_RANGE ) : new Fog( SKY, 800, DRAW_RANGE );
 const lights = addLights( scene );
 // An afternoon sun, low in the south-southwest (x is west here, z north), warm, so the buildings
 // throw long shadows across the streets; a dimmer sky light so the shade reads as shade.
@@ -75,11 +77,12 @@ const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() }
 scene.environment = sky.texture;
 scene.add( sky.dome );
 scene.environmentIntensity = 0.55;
-const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 0.5, 30000 );
+const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 1, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
 
+	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
 	look = made;
 	look?.setSize( window.innerWidth, window.innerHeight );
 
@@ -307,21 +310,77 @@ function resume() {
 
 }
 
-window.addEventListener( 'resize', () => {
+window.addEventListener( 'resize', () => resize() );
 
+// Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
+// up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
+// ?quality=high keeps everything on.
+const quality = {
+	level: 0, frames: 0, time: 0, settle: 4,
+	steps: [
+		() => resize( 1.25 ),
+		() => {
+
+			// The finishing pass (contact shading and the rest), the dearest thing after the walls.
+			look = null;
+			lookOff = true;
+			renderer.toneMapping = ACESFilmicToneMapping;
+
+		},
+		() => resize( 1 ),
+		() => {
+
+			lights.sun.castShadow = false;
+
+		},
+		() => {
+
+			DRAW_RANGE = Math.min( DRAW_RANGE, 1200 );
+			scene.fog.near = 450;
+			scene.fog.far = DRAW_RANGE;
+
+		},
+	],
+	watch( dt ) {
+
+		if ( this.off || this.level >= this.steps.length ) return;
+		// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
+		if ( ! city || document.hidden || dt > 0.5 ) return void ( this.settle = 2 );
+		if ( ( this.settle -= dt ) > 0 ) return;
+		this.frames ++;
+		this.time += dt;
+		if ( this.time < 2.5 ) return;
+		const fps = this.frames / this.time;
+		this.frames = this.time = 0;
+		if ( fps >= 45 ) return;
+		this.steps[ this.level ++ ]();
+		this.settle = 2;
+		console.info( `City Drive: ${ fps.toFixed( 0 ) } frames a second, quality step ${ this.level }` );
+
+	},
+};
+// (Not for the tests' software renderer, which is slow whatever's drawn.)
+quality.off = navigator.webdriver || new URLSearchParams( location.search ).get( 'quality' ) === 'high';
+let lookOff = false;
+
+function resize( ratio ) {
+
+	if ( ratio ) renderer.setPixelRatio( Math.min( window.devicePixelRatio, ratio ) );
 	camera.aspect = window.innerWidth / window.innerHeight;
 	camera.updateProjectionMatrix();
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	look?.setSize( window.innerWidth, window.innerHeight );
 
-} );
+}
 
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
-	const dt = Math.min( timer.getDelta(), 0.1 );
+	const raw = timer.getDelta();
+	quality.watch( raw );
+	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
@@ -329,7 +388,7 @@ renderer.setAnimationLoop( time => {
 	city?.shops?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	sky.dome.position.copy( camera.position );
-	if ( shadows ) {
+	if ( shadows && lights.sun.castShadow ) {
 
 		// The shadow box follows what's in view: around the car when driving, else a little ahead of
 		// the camera on the ground, snapped to whole texels so shadow edges don't crawl as it moves.
@@ -357,7 +416,7 @@ window.cityDrive = { scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
-}, drive, openCity, groundAt };
+}, drive, openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
 function groundAt( east, north ) {

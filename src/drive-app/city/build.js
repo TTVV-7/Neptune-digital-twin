@@ -609,7 +609,7 @@ varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
 ${ SURFACE_GLSL }
 float kitHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 4.1414 ) ) ) * 43758.5453 ); }
-vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitScale; float kitReveal; float kitShade;` )
+float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitScale; float kitReveal; float kitShade;` )
 			.replace( '#include <map_fragment>', `
 {
 	float floorIndex = floor( vCell.y + 0.001 );
@@ -636,6 +636,7 @@ vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitS
 	// else it sees the glass there, shifted (parallax). Then, from that spot on the glass, toward the
 	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
 	float camDist = length( vWorldPos - cameraPosition );
+	kitDist = camDist;
 	if ( vFacade.z < 8.5 && camDist < 80.0 ) {
 		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
 		if ( open > 0.4 ) {
@@ -697,12 +698,19 @@ diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, ve
 // Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
 // (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
 float glassy = smoothstep( 0.35, 0.65, vFacade.z > 8.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
-diffuseColor.rgb = mix( applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 ), diffuseColor.rgb, glassy );
+// (Up close only: past a couple of hundred metres it's its average, which costs nothing.)
+if ( kitDist < 260.0 ) {
+	vec3 worn = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 );
+	vec3 plainWall = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), 0.18 ) * 0.93;
+	diffuseColor.rgb = mix( mix( worn, plainWall, smoothstep( 180.0, 260.0, kitDist ) ), diffuseColor.rgb, glassy );
+} else {
+	diffuseColor.rgb = mix( mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), 0.18 ) * 0.93, diffuseColor.rgb, glassy );
+}
 // Rooms behind the windows, looked into from where the camera is: the room is the bay and floor the
 // window's in, ${ BAY } m by ${ FLOOR } m and ${ ROOM_DEPTH } m deep.
 vec3 roomLight = vec3( 0.0 );
 float roomy = 0.0;
-if ( glassy > 0.0 && vFacade.z < 8.5 ) {
+if ( glassy > 0.0 && vFacade.z < 8.5 && kitDist < 110.0 ) {
 	vec3 n = normalize( vWorldNormal );
 	vec3 view = normalize( vWorldPos - cameraPosition );
 	if ( dot( view, n ) > 0.0 ) n = - n;
@@ -724,7 +732,7 @@ float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 
 	};
 
-	material.customProgramCacheKey = () => `facade${ rows }`;
+	material.customProgramCacheKey = () => `facade2-${ rows }`;
 	return material;
 
 }
@@ -1072,8 +1080,41 @@ function buildBuildings( city, colliders, at, exclude ) {
 			if ( length < 0.05 ) continue;
 			const bays = Math.max( 1, Math.round( length / ( house ? BAY * 1.15 : BAY ) ) );
 			const offset = ( seed * 7 + i * 3 ) % 5;
-			const v0 = ( base - foot ) / storey, v1 = ( eave - foot ) / storey;
-			walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, eave, null, null, ccw ? [ [ offset, v0 ], [ offset + bays, v0 ], [ offset + bays, v1 ], [ offset, v1 ] ] : [ [ offset + bays, v0 ], [ offset, v0 ], [ offset, v1 ], [ offset + bays, v1 ] ], facade, tint );
+			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
+			if ( raised ) {
+
+				const v0 = ( base - foot ) / storey, v1 = ( eave - foot ) / storey;
+				walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, eave, null, null, cells( 0, bays, v0, v1 ), facade, tint );
+
+			} else {
+
+				// On a slope the building steps: each stretch of wall (a couple of bays where the ground
+				// runs up or down along it) has its ground floor standing on the ground there, a little
+				// taller or shorter to meet the floors above (which stay level right round), with a
+				// foundation wall under it down into the slope. So no shopfront is half buried uphill.
+				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
+				const pieces = Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
+				for ( let s = 0; s < pieces; s ++ ) {
+
+					const u0 = Math.round( s * bays / pieces ), u1 = Math.round( ( s + 1 ) * bays / pieces );
+					if ( u1 === u0 ) continue;
+					const pa = a.clone().lerp( b, u0 / bays ), pb = a.clone().lerp( b, u1 / bays );
+					const g0 = at( pa.x, pa.y ), g1 = at( pb.x, pb.y );
+					const low = Math.min( g0, g1 ) - 1.5;
+					// Its ground floor's foot: the higher end's ground (so none of it is underground).
+					let g = Math.max( g0, g1, at( ( pa.x + pb.x ) / 2, ( pa.y + pb.y ) / 2 ) ) - 0.06;
+					const under = Math.min( floors - 1, Math.max( 0, Math.floor( ( g - foot ) / storey + 0.65 ) ) );
+					const first = foot + ( under + 1 ) * storey;
+					g = Math.min( g, first - storey * 0.5 );
+					const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
+					walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
+					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facade, tint );
+					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
+					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
+
+				}
+
+			}
 			if ( ! roof && ! house ) {
 
 				// A parapet round the flat roof, the wall's colour, a shade darker on top.
@@ -1206,6 +1247,7 @@ const WHITE = new Color( 1, 1, 1 );
 const PLANT = new Color( 0.78, 0.79, 0.79 );
 // A wall with no kit tile: just its colour (parapets, plant rooms).
 const PLAIN = [ 0, 0, 9 ];
+const FOUNDATION = new Color( 0x8d8a84 );
 
 // Trees scattered over the parks and woods (the ground's green points), about one per 200 m², as
 // two instanced meshes (trunks and crowns). Not collided with: driven through, as in an arcade game.

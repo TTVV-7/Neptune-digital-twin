@@ -5,18 +5,20 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
 // filling the parks and woods (firs and cedars in Stanley Park's forest, mostly maples elsewhere).
-// They're instanced, a few meshes per kind per 400 m square of the city, and each square shows its
+// They're instanced, a few meshes per kind per 200 m square of the city, and each square shows its
 // detailed trees near the camera, plainer ones further off, and its street things only near (see
 // update). Only street props go into the smaller collision grid.
 
 const URL = '/cities/kit/props.glb';
-const CELL = 400;
+const CELL = 200;
 // How far (m) each kind of thing shows: near (the detailed model), and far (its plain one, if any).
 // A phone or tablet draws the detailed ones and the street things nearer, and nothing past its fog.
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const NEAR = TOUCH ? 260 : 650;
-const FAR = TOUCH ? 1100 : 5000;
-const STREET = TOUCH ? 300 : 700;
+// (The detailed trees are 700 triangles each and a city has tens of thousands: only the nearest few
+// squares get them, or they're most of what the graphics card draws.)
+const NEAR = TOUCH ? 170 : 240;
+const FAR = TOUCH ? 800 : 1300;
+const STREET = TOUCH ? 220 : 360;
 // Where the parks are forest (lat, lon boxes: south, west, north, east): Stanley Park.
 const FORESTS = [ [ 49.2935, -123.1615, 49.3165, -123.1180 ] ];
 
@@ -166,6 +168,10 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
 	const impacts = streetImpacts( group, at );
+	// The squares never move: one group whose matrices three.js needn't walk every frame.
+	const fixed = new Group();
+	fixed.updateMatrixWorld = () => {};
+	group.add( fixed );
 	const cells = new Map();
 	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 );
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
@@ -189,7 +195,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 				const [ cx, cy ] = key.split( ',' ).map( Number );
 				const cell = { east: ( cx + 0.5 ) * CELL, north: ( cy + 0.5 ) * CELL, near: new Group(), far: new Group(), street: new Group() };
 				cell.y = at( cell.east, cell.north );
-				group.add( cell.near, cell.far, cell.street );
+				fixed.add( cell.near, cell.far, cell.street );
 				cells.set( key, cell );
 
 			}

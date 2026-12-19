@@ -30,6 +30,10 @@ export function tileCity( root, { skip = new Set() } = {} ) {
 		const group = cut( mesh );
 		mesh.parent.add( group );
 		mesh.removeFromParent();
+		// The squares never move: their matrices are worked out once, not walked every frame.
+		group.parent.updateWorldMatrix( true, false );
+		group.updateMatrixWorld( true );
+		group.updateMatrixWorld = () => {};
 		group.children.forEach( tile => tiles.push( tile ) );
 
 	}
