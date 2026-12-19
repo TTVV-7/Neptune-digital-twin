@@ -415,6 +415,14 @@ export const EXPLORE_PAY = 40;
 export const surveyCost = one => 150 * ( one?.far ?? 1 );
 // The far places `colony` could go and find now: of its level, and not been to.
 export const farOpen = colony => DISTRICTS.filter( one => one.far && one.far <= levelOf( colony ).n && ! reached( colony, one ) );
+// The one the page shows a flag for (Tom, 2026-12-19: "way too complicated"): the nearest, one at a
+// time, and none till the guide has got as far as asking for it.
+export function farShown( colony ) {
+
+	if ( ! opens( colony, 'far' ) ) return [];
+	return farOpen( colony ).sort( ( a, b ) => a.far - b.far || Math.hypot( a.x - 5, a.y - 5 ) - Math.hypot( b.x - 5, b.y - 5 ) ).slice( 0, 1 );
+
+}
 // Finds district `id` at `now`, driven to (or `paid`: a survey team sent): { ok, colony, reward,
 // reason ('bad', 'done', 'level', 'cost') }.
 export function explore( colony, id, now, paid = false ) {
@@ -1354,7 +1362,7 @@ export function build( colony, id, x, y, now ) {
 	// (A colonist who asked for one of these pays for it: wishNow, before it's there.)
 	const wish = wishNow( run, now );
 	for ( const [ res, n ] of Object.entries( kind.cost ) ) run.stock[ res ] -= n;
-	const ms = planned( run ) ? buildMs( id ) : 0;
+	const ms = planned( run ) && opens( run, 'sites' ) ? buildMs( id ) : 0;
 	if ( ms ) run.sites = [ ...run.sites ?? [], { k: id, x, y, due: now + ms } ];
 	else run.places = [ ...run.places, { k: id, x, y } ];
 	run.spent += worthOf( kind.cost );
@@ -1410,7 +1418,7 @@ export const EVENTS = [
 // (a repair's building) }, or null (a quiet spell, or it's been done). From the first load hauled.
 export function eventAt( colony, now ) {
 
-	if ( ! colony || ( ( colony.hauled ?? 0 ) < 1 && levelOf( colony ).n < 2 ) ) return null;
+	if ( ! colony || ! opens( colony, 'events' ) ) return null;
 	const id = Math.floor( now / EVENT_EVERY );
 	if ( ( colony.events ?? [] ).includes( id ) ) return null;
 	let h = mix( ( colony.seed ^ Math.imul( id, 0x9e3779b1 ) ) >>> 0 );
@@ -1475,7 +1483,7 @@ const WANTS = {
 // nothing they could ask for, or this one's granted).
 export function wishNow( colony, now ) {
 
-	if ( ! planned( colony ) || ( colony.people ?? 0 ) < 1 ) return null;
+	if ( ! planned( colony ) || ( colony.people ?? 0 ) < 1 || ! opens( colony, 'wishes' ) ) return null;
 	const id = Math.floor( now / WISH_EVERY );
 	if ( ( colony.wishes ?? [] ).includes( id ) ) return null;
 	const level = levelOf( colony ).n;
@@ -2022,6 +2030,53 @@ export function claimGoal( colony, id, now ) {
 
 }
 
+// --- A colony from before the plan (Tom, 2026-12-19: "it's remaking my whole thing mid-game, which
+// is making it more confusing"). Its buildings stand where they were put, off the plan's plots.
+export const offPlan = colony => planned( colony ) ? colony.places.filter( place => plotAt( place.x, place.y )?.k !== place.k ) : [];
+// Moves every building that's off the plan onto a free plot of its kind (nearest the lander first),
+// its Mk kept; one the plan has no plot left for is taken down, its cost back in full. The zones
+// painted before the plan go. { ok, colony, moved, sold, reason ('none') }.
+export function replan( colony, now ) {
+
+	const run = runColony( colony, now );
+	const off = offPlan( run );
+	if ( ! off.length && ! Object.keys( run.zones ?? {} ).length ) return { ok: false, reason: 'none', colony: run };
+	const kept = run.places.filter( place => ! off.includes( place ) );
+	const taken = new Set( [ ...kept, ...run.sites ?? [] ].map( place => `${ place.x },${ place.y }` ) );
+	const explored = new Set( run.explored ?? [] );
+	let moved = 0, sold = 0;
+	for ( const place of off ) {
+
+		const plot = PLOTS.filter( one => one.k === place.k && ! taken.has( `${ one.x },${ one.y }` ) ).sort( ( a, b ) => Math.hypot( a.x - 5, a.y - 5 ) - Math.hypot( b.x - 5, b.y - 5 ) )[ 0 ];
+		if ( ! plot ) {
+
+			for ( const [ res, n ] of Object.entries( placeCost( place ) ) ) run.stock[ res ] = ( run.stock[ res ] ?? 0 ) + n;
+			sold ++;
+			continue;
+
+		}
+		taken.add( `${ plot.x },${ plot.y }` );
+		kept.push( { ...place, x: plot.x, y: plot.y } );
+		if ( districtOf( plot.d ).far ) explored.add( plot.d );
+		moved ++;
+
+	}
+	run.places = kept;
+	run.explored = [ ...explored ];
+	run.zones = {};
+	const store = storeOf( run );
+	for ( const { id } of RESOURCES ) run.stock[ id ] = Math.min( Math.max( capOf( store, id ), colony.stock[ id ] ?? 0 ), run.stock[ id ] );
+	run.people = Math.min( run.people, homesOf( run ) );
+	return { ok: true, colony: run, moved, sold };
+
+}
+// A new colony in place of this one (what's been sent to Earth and given to the sky is kept).
+export function restart( colony, now ) {
+
+	return { ok: true, colony: { ...newColony( now ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0 } };
+
+}
+
 // What the page shows (UI only, the rules don't care): systems open one at a time so a new colony
 // starts calm.
 export function opens( colony, what ) {
@@ -2036,6 +2091,12 @@ export function opens( colony, what ) {
 		case 'zones': return level >= 3;
 		case 'jobs': return has( colony, 'habitat' );
 		case 'martians': return level >= 2;
+		// (The expansion's, one after another: a far place once the guide asks for one, sites that take
+		// time and things happening on the plain from a Base, colonists' wishes once the guide's done.)
+		case 'far': return claimed >= GOALS.findIndex( goal => goal.id === 'explore' ) || level >= 3;
+		case 'sites': return level >= 3;
+		case 'events': return level >= 3;
+		case 'wishes': return level >= 3 && claimed >= GOALS.length;
 		default: return true;
 
 	}

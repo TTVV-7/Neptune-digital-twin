@@ -1,9 +1,9 @@
-import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -16,7 +16,7 @@ export const COLONY_TRUCK = {
 		const truck = art.clone();
 		truck.rotation.y = Math.PI / 2;
 		const length = new Box3().setFromObject( truck ).getSize( new Vector3() ).z;
-		truck.scale.setScalar( 7.5 / length );
+		truck.scale.setScalar( 5.4 / length );
 		truck.getObjectByName( 'ore' ).name = 'hauler-load';
 		const model = new Group();
 		model.add( truck );
@@ -140,12 +140,20 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			ghost.traverse( child => {
 
 				if ( ! child.material ) return;
-				child.material = new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.35, depthWrite: false } );
+				child.material = new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.55, depthWrite: false } );
 
 			} );
 			ghost.position.set( east, groundAt( east, north ), - north );
 			ghost.rotation.y = Math.PI;
 			model.add( ghost );
+			// A big arrow over the spot, bobbing (Tom: "not very easy to tell ... where it's going to go").
+			const pin = new Mesh( new ConeGeometry( 2.4, 5, 4 ), new MeshBasicMaterial( { color: colour, depthTest: false, transparent: true, opacity: 0.95 } ) );
+			pin.rotation.x = Math.PI;
+			pin.renderOrder = 12;
+			pin.position.set( east, groundAt( east, north ) + 17, - north );
+			pin.userData.base = pin.position.y;
+			model.add( pin );
+			model.userData.pin = pin;
 
 		}
 
@@ -185,6 +193,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const t = performance.now() / 1000;
 		moveChunks( dt );
+		if ( mark?.userData.pin ) mark.userData.pin.position.y = mark.userData.pin.userData.base + Math.sin( t * 4 ) * 1.5;
 		for ( const model of beams.values() ) model.visible = !! car;
 		const focus = car ?? view;
 		if ( world !== COLONY.world || ! focus ) {
@@ -264,7 +273,9 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			if ( grid && ( ( now && groundKey( now ) !== gridKey ) || stage.n !== gridStage ) ) dropGrid();
 			if ( ! grid ) makeGrid( body, now, stage.n );
-			if ( gridZones !== now?.zones ) drawZones( now?.zones );
+			// (The zones are from before the plan: a planned colony shows none.)
+			const zones = now && planned( now ) ? null : now?.zones;
+			if ( gridZones !== zones ) drawZones( zones );
 			if ( look && now ) {
 
 				const parts = partsOf( now );
@@ -309,7 +320,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const jobs = new Map();
 		if ( now && car ) {
 
-			for ( const one of farOpen( now ) ) jobs.set( 'job-far-' + one.id, { ...cellMiddle( one.x, one.y ), text: `🚩 ${ one.name }`, colour: 0xc58bff, css: '#d9b3ff' } );
+			for ( const one of farShown( now ) ) jobs.set( 'job-far-' + one.id, { ...cellMiddle( one.x, one.y ), text: `🚩 ${ one.name }`, colour: 0xc58bff, css: '#d9b3ff' } );
 			for ( const site of now.sites ?? [] ) jobs.set( `job-site-${ site.x },${ site.y }`, { ...cellMiddle( site.x, site.y ), text: materials ? `🚧 Deliver: ${ kindOf( site.k ).name }` : `🚧 ${ kindOf( site.k ).name } site`, colour: 0xffb740, css: '#ffcf80', loaded: materials } );
 			const event = eventAt( now, clock() );
 			if ( event ) jobs.set( 'job-event-' + event.id, { east: event.east, north: event.north, text: `${ event.icon } ${ event.name }`, colour: 0x6fe0ff, css: '#a8ecff', event } );
@@ -482,7 +493,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// What the ground's drawing depends on: the light (beacons, land) and the deposits found.
 	function groundKey( now ) {
 
-		return [ now?.land ?? 0, now ? levelOf( now ).n : 0, now?.friendship >= 30, ( now?.techs ?? [] ).length, ...( now?.places ?? [] ).map( place => `${ place.x },${ place.y }` ), '|', ...( now?.sites ?? [] ).map( site => `${ site.x },${ site.y }` ), '|', ...now?.explored ?? [], '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
+		return [ now?.land ?? 0, now ? levelOf( now ).n : 0, now?.friendship >= 30, ( now?.techs ?? [] ).length, ( now?.goals ?? [] ).length, ...( now?.places ?? [] ).map( place => `${ place.x },${ place.y }` ), '|', ...( now?.sites ?? [] ).map( site => `${ site.x },${ site.y }` ), '|', ...now?.explored ?? [], '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
 
 	}
 
@@ -531,7 +542,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const open = openPlots( colony );
 		const seen = DISTRICTS.filter( one => reached( colony, one ) && PLOTS.some( plot => plot.d === one.id && litAt( colony, plot.x, plot.y ) ) );
 		// A flag on each far place there is to go and find.
-		for ( const one of farOpen( colony ) ) {
+		for ( const one of farShown( colony ) ) {
 
 			const at = cellMiddle( one.x, one.y );
 			const flag = makeFlag();
@@ -1122,20 +1133,46 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 	// end to each building there. (Round the lander, a lane each.)
 	const limit = rangeOf( colony ).size / 2;
 	const highway = track( limit * cell, - limit * cell * QUARRY.north / QUARRY.east, 0.05 );
-	const trunks = new Map();
-	const paths = colony.places.map( p => {
+	// (Tom, later that day: "the way the roads are laid out doesn't make any sense". Not a lane from
+	// the lander to every door: streets. Each building joins the nearest one already on a road, along
+	// its south front, so rows of buildings share a street and the streets branch like a town's.)
+	const doors = colony.places.map( p => {
 
 		const end = cellMiddle( p.x, p.y );
-		const plot = plotAt( p.x, p.y );
-		const place = plot && plot.d !== 'flat' ? districtOf( plot.d ) : null;
-		const hub = place && cellMiddle( place.x, place.y );
-		// (A place right by the lander needs no trunk of its own.)
-		if ( ! hub || Math.hypot( hub.east, hub.north ) < cell * 1.5 ) return track( end.east, - end.north );
-		if ( ! trunks.has( place.id ) ) trunks.set( place.id, track( hub.east, - hub.north, 0.08 ) );
-		const lane = track( end.east - hub.east, - ( end.north - hub.north ), 0 ).map( v => point( v.x + hub.east, v.z - hub.north ) );
-		return trunks.get( place.id ).concat( lane.slice( 1 ) );
+		return { x: end.east, z: - end.north + cell * 0.5 };
 
 	} );
+	const paths = new Array( doors.length ), parent = new Array( doors.length ).fill( - 1 ), flow = new Array( doors.length ).fill( 1 );
+	const joined = [];
+	const span = ( a, b ) => {
+
+		const n = Math.max( 1, Math.round( Math.hypot( b.x - a.x, b.z - a.z ) / cell ) );
+		return Array.from( { length: n }, ( _, k ) => point( a.x + ( b.x - a.x ) * ( k + 1 ) / n, a.z + ( b.z - a.z ) * ( k + 1 ) / n ) );
+
+	};
+	for ( let left = doors.length; left > 0; left -- ) {
+
+		let best = - 1, from = - 1, least = Infinity;
+		doors.forEach( ( door, i ) => {
+
+			if ( paths[ i ] ) return;
+			const home = Math.hypot( door.x, door.z );
+			if ( home < least ) [ best, from, least ] = [ i, - 1, home ];
+			for ( const k of joined ) {
+
+				// (Only by way of a building nearer home, so the streets don't wander.)
+				const d = Math.hypot( door.x - doors[ k ].x, door.z - doors[ k ].z ) * 1.15;
+				if ( d < least && Math.hypot( doors[ k ].x, doors[ k ].z ) < home + cell ) [ best, from, least ] = [ i, k, d ];
+
+			}
+
+		} );
+		parent[ best ] = from;
+		paths[ best ] = from < 0 ? track( doors[ best ].x, doors[ best ].z, 0.06 ) : paths[ from ].concat( span( doors[ from ], doors[ best ] ) );
+		joined.push( best );
+
+	}
+	for ( const i of [ ...joined ].reverse() ) if ( parent[ i ] >= 0 ) flow[ parent[ i ] ] += flow[ i ];
 	// Join home and workplace paths at their last shared junction.
 	const homes = [], jobs = [];
 	colony.places.forEach( ( p, i ) => {
@@ -1154,12 +1191,12 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 
 	} );
 	pave( highway, 2.6 );
-	for ( const trunk of trunks.values() ) pave( trunk, 2.2 );
-	colony.places.forEach( ( p, i ) => {
+	// (Each building's own stretch, the wider the more buildings it leads on to; lanes first, so the
+	// streets lie over their ends.)
+	const own = i => parent[ i ] < 0 ? paths[ i ] : paths[ i ].slice( paths[ parent[ i ] ].length - 1 );
+	for ( const wide of [ false, true ] ) doors.forEach( ( _, i ) => {
 
-		const trunk = trunks.get( plotAt( p.x, p.y )?.d );
-		const own = trunk && paths[ i ][ trunk.length - 1 ] === trunk.at( - 1 ) ? paths[ i ].slice( trunk.length - 1 ) : paths[ i ];
-		pave( own, 1 );
+		if ( ( flow[ i ] >= 3 ) === wide ) pave( own( i ), wide ? 2.1 : 1.2 );
 
 	} );
 	// The rail lines: from each station straight to the lander, two bright rails on a dark bed.
@@ -1210,7 +1247,9 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		[ orange, 0, 0.6, 0, 1.3, 0.56, 2.5 ], [ glass, 0, 1, 0.44, 1.2, 0.54, 1.16 ],
 		[ suit, 0, 1.32, 0.44, 1.3, 0.12, 1.2 ],
 		... [ - 0.7, 0.7 ].flatMap( x => [ - 0.8, 0.8 ].map( z => [ 0x242322, x, 0.34, z, 0.36, 0.68, 0.68 ] ) ),
-	] );
+	// (A little smaller than your hauler: Tom, 2026-12-19, "how big my car is compared to the other
+	// ones doesn't make any sense".)
+	].map( ( [ tint, ...size ] ) => [ tint, ...size.map( n => n * 1.6 ) ] ) );
 	const pose = new Matrix4(), limb = new Matrix4(), swing = new Matrix4(), pos = new Vector3();
 	let time = 0, seen = true;
 	roads.onBeforeRender = () => seen = true;
@@ -1326,7 +1365,7 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		pos.lerpVectors( a, b, distance - step );
 		const angle = Math.atan2( ( b.x - a.x ) * direction, ( b.z - a.z ) * direction );
 		pose.makeRotationY( angle ).setPosition( pos );
-		if ( mesh === cars ) pose.multiply( limb.makeTranslation( 0.95, 0, 0 ) );
+		if ( mesh === cars ) pose.multiply( limb.makeTranslation( 1.5, 0, 0 ) );
 		else {
 
 			const stride = Math.sin( time * 8 + index );

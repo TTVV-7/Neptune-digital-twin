@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { cellMiddle, districtOf, openPlots, plotAt, farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { claimGoal, exploreDistrict, meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
+import { cellMiddle, districtOf, openPlots, plotAt, offPlan, farShown as farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { claimGoal, exploreDistrict, replanColony, restartColony, meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
 import { plotInfo, growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -202,6 +202,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<div class="cv-info small" hidden></div>
 			<div class="cv-info cv-preview small" hidden></div>
 			<div class="cv-bottom">
+				<div class="cv-fix small" role="status" hidden></div>
 				<div class="cv-news small" hidden></div>
 				<div class="build-preview small"></div>
 				<div class="cv-kinds" role="listbox" aria-label="Buildings"></div>
@@ -1139,8 +1140,48 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	// What's going on, in a row of chips over the bar: who's asking for what, what's happened out on
 	// the plain, the sites going up, the places still to find. Answers what it shows (for render).
+	// A colony from before the plan: one plain offer to tidy it onto the plan, or to start again.
+	let sure = 0, fixing = false;
+	function drawFix( colony ) {
+
+		const box = root.querySelector( '.cv-fix' );
+		const off = offPlan( colony ).length;
+		const key = off + '|' + ( sure > nowMs() ) + '|' + fixing;
+		box.hidden = ! off || !! selling || !! explaining || brush !== null || ! root.querySelector( '.cv-info' ).hidden;
+		if ( box.dataset.key === key ) return;
+		box.dataset.key = key;
+		if ( ! off ) return box.replaceChildren();
+		const text = element( 'p', '', `${ off } of your buildings ${ off > 1 ? 'are' : 'is' } from before the colony plan, so ${ off > 1 ? 'they sit' : 'it sits' } off the streets.` );
+		const move = element( 'button', 'cv-fix-move', 'Tidy them onto the plan' );
+		const fresh = element( 'button', 'cv-fix-fresh', sure > nowMs() ? 'Tap again: this wipes the colony' : 'Start a new colony' );
+		move.type = fresh.type = 'button';
+		move.disabled = fresh.disabled = fixing;
+		const run = async ( job, done ) => {
+
+			fixing = true;
+			drawFix( colonyNow() );
+			const result = await job( player() ).catch( () => null );
+			fixing = false;
+			sure = 0;
+			note( result?.ok ? done( result ) : 'That didn’t go through. Try again in a moment.' );
+			drawFix( colonyNow() );
+
+		};
+		move.addEventListener( 'click', () => run( replanColony, result => `Moved ${ result.moved ?? 0 } onto the plan${ result.sold ? `, sold ${ result.sold } with a full refund` : '' }. Nothing else changed.` ) );
+		fresh.addEventListener( 'click', () => {
+
+			if ( sure > nowMs() ) return run( restartColony, () => 'A new colony. Your lander is down and waiting.' );
+			sure = nowMs() + 6000;
+			drawFix( colonyNow() );
+			setTimeout( () => drawFix( colonyNow() ), 6100 );
+
+		} );
+		box.replaceChildren( text, move, fresh );
+
+	}
 	function drawNews( colony ) {
 
+		drawFix( colony );
 		const row = root.querySelector( '.cv-news' );
 		const now = nowMs();
 		const chips = [];
@@ -1176,8 +1217,9 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			choose( { x: Math.round( one.x ), y: Math.round( one.y ), far: one.id } );
 
 		} } );
+		chips.length = Math.min( chips.length, 2 );
 		const key = chips.map( chip => chip.key + chip.text ).join( '|' );
-		row.hidden = ! chips.length || !! selling || !! explaining || brush !== null || ! root.querySelector( '.cv-info' ).hidden;
+		row.hidden = ! chips.length || ! root.querySelector( '.cv-fix' ).hidden || !! selling || !! explaining || brush !== null || ! root.querySelector( '.cv-info' ).hidden;
 		if ( row.dataset.key !== key ) {
 
 			row.dataset.key = key;
