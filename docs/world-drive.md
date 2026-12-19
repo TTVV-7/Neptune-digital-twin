@@ -7497,7 +7497,7 @@ Short addresses that open a mini game straight away, for Reels, bios and posts (
 | --- | --- | --- |
 | `worlddrive.app/mars-tycoon` | Mars Tycoon, your colony by Jezero | Your Mars colony (`mars-colony`), then up into the overhead view |
 | `worlddrive.app/moon-base` | Moon base tycoon | Your Moon base (`moon-base`) |
-| `worlddrive.app/ceres-ball` | The giant ball on Ceres | Occator on Ceres (`ceres-occator`): the ball and its dome are put ahead of the car on every Ceres drop-in |
+| `worlddrive.app/ceres-ball` | The ball arena on Ceres | Occator on Ceres (`ceres-occator`): the arena is put down with the car inside it on every Ceres drop-in |
 
 - Add a tag as on any link, `worlddrive.app/mars-tycoon?ref=reel-12`: it's kept, so the visit counts
   under `source` and `from` as before, and `game_link` says which game the link was for.
@@ -8645,12 +8645,17 @@ To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here
 slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
 in the Challenges window on its own.
 
-### The giant ball on Ceres (since 2026-12-17)
+### The ball arena on Ceres (since 2026-12-17; rebuilt 2026-12-19)
 
-A giant ball (5.2 m across) you push, knock and chase on Ceres, in a glass dome put down round it.
-It's our own design (no other game's names, look or sounds). Every drop-in on Ceres puts it 18 m
-ahead of the car, with its dome round it; left more than 800 m behind, it rolls back ahead of you
-with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during a challenge's run.
+A giant ball (5.2 m across) you drive into goals in a closed arena on Ceres. It's our own design
+(no other game's names, look or sounds). Every drop-in on Ceres puts the arena down just ahead of
+the car with the car inside it at the kickoff spot. Only on Ceres, and not during a challenge's run.
+
+History: Dec 17 the ball rolled anywhere on Ceres's ground; Dec 18 a glass dome went round it (with
+doors, heavier gravity, goals and the ball cam). Dec 19 Tom found the dome "really buggy": walls you
+can't drive up, getting stuck in them and pushed out, the camera bugging out near them, the dome
+on a slant, the gravity not right, and "there should just be a button to exit". So it was rebuilt
+as below; the goals, ball model, sounds, points and ball cam were kept.
 
 - **The model** is made in Blender: `scripts/blender/ceres-ball.py` (since 2026-12-18, Tom: "a little
   bit more realistic looking"). Eight glossy off-white polymer panels with a fine hex pebble and an
@@ -8663,78 +8668,68 @@ with a new dome ("Your ball rolled back to you."). Only on Ceres, and not during
   packs it with meshopt and WebP maps (roughness and glow at half size) to
   `drive/public/rides/ceres-ball.glb` (1.2 MB), fetched the first time it's needed. A plain sphere
   stands in until then. (The first version, Dec 17, was plain coloured parts, 96 KB.)
-- **The dome** (since 2026-12-18, Tom: "in a dome so the gravity works similar"; `DOME` in
-  `ball-rules.js`, drawn by `ball-roll.js`'s `domeShape`): half an oval egg 233 m across, 292 m long
-  (along the way the car faced) and 58 m high, faint glass panels on a steel frame, its middle where
-  the ball's dropped. Its size (Tom: "make the arena the same size as the rocket league arena") is
-  that game's field measured in balls, about 45 balls by 56 and 11 high, kept in proportion to our
-  5.2 m ball; in real metres that field is about 82 × 102 × 20 m, far too small for this ball. Its
-  floor is the ground's height at its middle, and its foot follows the ground all the way round
-  (`domeAt`'s `foot`, 48 heights round the edge, `footAt`; Tom: "the goals and dome is sunk into the
-  planet"): each part of the glass is lifted or lowered by the ground under its edge, less and less
-  toward the top, and a straight glass skirt 8 m deep goes below that for the bumps. The ball
-  bounces off its inside (`againstDome`, 0.6 of the speed into it back) and never leaves. Two doors,
-  12 m wide and 4.6 m high (under the ball), in the middle of the long sides, either side of the way
-  the car faced, let the car in and out. Its glass is the car's colliders up to 24 m (higher than a
-  car thrown off it goes; its top's left open, so the Driver never takes the roof for the ground),
-  and `keepCar` puts the car back if it
-  gets through the glass anyway (a bump in front of the glass hides it from the Driver's rays, and
-  a slow phone frame moves the car metres). Under the dome the car's gravity is half the Earth's
-  (`ballRoll.gravity()`, which `main.js` gives the Driver each frame); out of it, Ceres's again.
-  A Discovery's beacon (finds.js) standing under the dome isn't drawn (`ballRoll.covers`, main.js's
-  `hidden`; Tom: no "beam of light in the middle"), its pin and pointer still are.
-- **The ball** is our own physics, stepped each frame in the page (`ball-rules.js`'s `stepBall`, at
-  least 60 steps a second) on the world's own heights (`body.heightAt`, made-up craters and all):
-  its own gravity, 6.5 m/s² whatever the world's (Ceres's own kept a kick in the air for most of a
-  minute: Tom found it floaty, Dec 18), a little drag and rolling resistance, bounces off the ground
-  along its normal (0.5 of the speed into it back), and rolling down slopes. It stops dead only on
-  near-flat ground. Its frame (`ball-roll.js`) is kept within 2 km of it.
-- **The car** meets it as a capsule along its length (`hitByCar`), met all along the way it came
-  each frame (30 cm at a time), not only where it ends up. The ball takes the car's speed into it
-  with a bounce, a small kick and lift, and the car loses some speed. Which way it goes (since
-  2026-12-18, Tom: "should let the ball hit forward not just straight up"): the touch's own line
-  points 30° and more up (the ball meets the nose low on itself), so it's sent along the ground's
-  way of that line turned toward the car's heading (`CAR.steer`, all of it for a hit square on the
-  nose, none from the side), and only `CAR.rise` as steeply up: about 17° up. A 72 km/h hit sends it
-  off at about 85 km/h, 3 to 5 m up at most; a hit off the nose's corner goes 10 to 15° off the
-  car's way. (Before, it left 30° up in Ceres's ×6 gravity: 47 m up from a 72 km/h hit.)
-- **The ball cam** (Y, or the chip's **Ball cam** button; on unless turned off, kept in this browser
-  as `world-drive.ball-cam`): the chase camera turns to look past the car at the ball while the
-  car's in the dome (Tom: "a ball cam when you're in the dome"), or with no dome within 350 m
-  (`driver.focus`, `focusOn`, drive.js's `turnToFocus`), eased round, looking up at most 22° and
-  never so far that the car drops out of the bottom of the view. Off, or out of the dome, it's the
-  usual chase camera.
-- **Points** are stunt tricks (`driver.payTricks`), so they take the multiplier and go on the run's
-  score and the stunt boards like any trick: **Ball hit** 100 (at 4 m/s or more, at most every
-  0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car off the ground, the ball over
+- **The arena** (`ball-arena.js`, drawn by `ball-roll.js`'s `arenaShape`): a closed hall 233 m wide,
+  292 m long (along the way the car faced on dropping in) and 58 m high (that field measured in
+  balls, kept to our ball: Tom, Dec 18, "the same size"). It's a rounded box: the flat floor curves
+  up into the walls, the walls into each other at the corners and into the ceiling, every bend 14 m
+  round (`ARENA.curve`), and all of it is drivable. Its shape is one signed distance (`depth`: a
+  rounded box for the hall, unioned with a rounded box for each goal), so the car, the ball and the
+  camera all use the same surface and its normal (`inward`). It's level (Tom: "it should be flat"):
+  its floor is put at the highest ground under it (`put` samples 17 × 21 heights), on a concrete
+  foundation down to the lowest. Its look: a dark floor with our own markings (halves tinted teal
+  ahead and amber behind, a halfway line, a middle circle, a box before each goal, a fine grid),
+  dark steel ramps, a lit band round the top of the ramps in each half's colour, and faint glass
+  walls and ceiling on a frame of lines.
+- **In and out** by buttons, never doors (Tom: "there should just be a button to exit"): the chip's
+  **Exit arena** (or G) puts the car down outside beside a long side, facing away
+  (`driver.moveBy`); outside on Ceres the chip shows how far the arena is and **Enter arena**, which
+  puts the car back at the kickoff spot. Outside, the arena is one box the Driver's rays meet
+  (`ballRoll.colliders`), so the car stops against it and can't get in or stuck in it.
+- **The car inside** runs on the arena's own rules, not the Driver's (`driver.arena`, drive.js's
+  `updateArena`; the Driver only poses it, its wheels, flame, HUD and sound): on the floor, a wall or
+  the ceiling it's pressed onto what it's on (0.55 of gravity), grips sideways, accelerates to
+  40 m/s (144 km/h), 65 with the boost; slower than 7 m/s on a wall or the ceiling it lets go and
+  falls, and slow on a slope with nothing pressed it swings round and rolls down it. It always lands
+  on its wheels (an arcade car). Space jumps (13 m/s off what it's on); again within 1.5 s in the
+  air, a second jump, or with a way held a dodge that way (18 m/s); Shift or B boosts; in the air
+  W/S tip its nose, A/D turn it, Q/E roll it; X slides; R puts it back at the kickoff spot. On a
+  touch screen HOP reads JUMP and BOOST is always there. Gravity is 13 m/s² for the car and the ball
+  (a fall from the ceiling about 3 s, like that field's in proportion). Stepped 120 times a second
+  with the ball, so nothing's missed on a slow frame.
+- **The camera inside** (`placeCamera` in `ball-roll.js`): behind the car on the line from the ball
+  (the ball cam, on unless turned off with Y or the chip's **Ball cam**, kept as
+  `world-drive.ball-cam`) or along the car, 11 m back and 3.6 m up off what the car's on. Its up
+  eases after the car's up on a wall or the ceiling, and goes back to the world's in the air. It's
+  kept 1.5 m inside the arena (`keepIn`), so it never goes out through a wall.
+- **The ball** (`stepBall`): gravity, a little drag, bounces off any surface (0.6 of the speed into
+  it back; a gentle touch just rolls on), rolling resistance along it. **The car** meets it as a
+  capsule the car's size (`hit`); the ball takes the car's speed into it with a bounce and a small
+  kick, sent along the touch's line turned toward the car's nose and only 0.65 as steeply up off
+  what the car's on (Tom, Dec 18: "should hit forward"), and the car loses a little speed.
+- **Goals**: one let into the middle of each end wall, its mouth 51 m across and 18 m high, its box
+  25 m deep, the floor flat right into it. The ahead goal is lit teal, the one behind amber; steel
+  posts and bar, faint nets (`goalShape`). All of the ball past the end wall's line (`goalIn`) is a
+  goal: a burst in the goal's colour (`ballBurst`: a flash, a swelling shell, a ring and 220
+  sparks, 2.6 s), a sound made in the page (`goalSound`), **GOAL!** across the screen with the
+  count, the trick paid, and after 3 s by the game's clock the kickoff (the ball in the middle, the
+  car on its spot, "Kickoff!").
+- **Points** are stunt tricks (`driver.payTricks`, `ball-rules.js`), so they take the multiplier and
+  go on the run's score and the stunt boards: **Ball hit** 100 (at 4 m/s or more, at most every
+  0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car in the air, the ball over
   1.5 m up), **Goal** 1,500. The Worker's `TRICK` lets the four names through.
-- **Goals** (since 2026-12-18, Tom picked "goals at both ends"; `GOAL` in `ball-rules.js`): one at
-  each end of the dome, its mouth 51 m across and 18 m high cut out of the glass, its line where
-  the oval's foot meets its posts (`GOAL_LINE`, 142 m from the middle), a box 25 m deep behind it
-  (that field's goals measured in balls, like the dome). The ahead goal (the way the car faced on
-  dropping in) is lit teal, the one behind amber; steel posts and bar lit inside, a frame and faint
-  nets on its sides, back and roof (`goalShape`), the floor ring left open across its mouth. The
-  ball's kept in its box by its posts, bar, sides, roof and back net (`againstGoal`), not the
-  glass; a lob over the bar meets the glass above. All of the ball over the line (`goalIn`) is a
-  goal: the ball vanishes in a burst in the goal's colour (`ballBurst`: a white flash, a shell of
-  light swelling to about 37 m, a ring racing out along the ground and 220 sparks thrown out and
-  falling, 2.6 s), a sound made in the page (`goalSound`: a thump, a rush of noise and four rising
-  notes), **GOAL!** big across the screen with the count, the trick paid, and after 3 s
-  (`GOAL.reset`, by the game's clock) the ball's dropped back in the middle ("Kickoff!"). The car
-  can drive into a goal (its mouth counts as a door for `keepCar`; its sides and back are the
-  car's colliders) and it's in the arena there (`inArena`: the dome's gravity). The chip counts
-  the goals since the drop-in. Playtest: `GOALS=1 node scripts/shots-ball-dome.mjs <folder>`.
-- **The chip** at the top shows how far away the ball is, the touches and the longest kick (from
-  where it was hit to where it stopped or was hit again), kept in this browser
-  (`world-drive.ball-longest`), and the ball cam's switch.
+- **The chip** at the top: the goals since the drop-in, the touches and the longest kick (kept as
+  `world-drive.ball-longest`), the ball cam's switch and Exit arena; outside, how far the arena is
+  and Enter arena. A Discovery's beacon inside the arena isn't drawn (`ballRoll.covers`).
 - **Costs nothing to run**: no Worker calls, no new tables, no APIs. Stats: `ball` metric (`hit`,
-  `kick`).
-- **Tested** by `npm run test:drive-ball` (resting, slopes, craters, bounces, the car's hits from
-  several speeds, corners and headings, the dome's glass, top and doors, kicks and points). Playtest
-  with screenshots: `node scripts/shots-ball-dome.mjs <folder> [ride] [phone]` (drives into the ball
-  at 29 to 100 km/h, square on, off both corners and three other headings, logs where each hit sent
-  it; kicks it at the glass; holds the gas into the glass for 30 s; drives out a door). Older:
-  `node scripts/shots-ball-roll.mjs <folder>`.
+  `kick`, `goal`).
+- **Tested** by `npm run test:drive-ball-arena` (the arena's surfaces; the car driving up side, end
+  and corner walls, holding on them, falling off slow and landing upright, the ceiling, jumps,
+  double jumps and dodges, two minutes of random driving never out or stuck; the ball falling,
+  bouncing, staying in when kicked anywhere, scoring down the middle and not wide; the car's hits)
+  and `npm run test:drive-ball` (points and kicks). Playtest with screenshots:
+  `node scripts/shots-ball-arena.mjs <folder> [ride] [phone]` (drop-in, a hit, up a side wall and
+  down, up an end wall onto the ceiling, a corner, a double jump, a goal, Exit arena, driving into
+  its outside, Enter arena, G).
 
 ### What players see
 
