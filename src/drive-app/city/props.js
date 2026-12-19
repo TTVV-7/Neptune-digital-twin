@@ -157,7 +157,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 			for ( let i = 0; i + 3 < streetTrees.length; i += 4 ) {
 
 				const [ kind, tall ] = TREE[ streetTrees[ i + 2 ] ] ?? TREE[ 0 ];
-				const scale = Math.min( 1.9, Math.max( 0.25, streetTrees[ i + 3 ] / 10 / tall ) );
+				// (A conifer on a street is kept under 20 m: the tallest of the real ones, 30 m and more,
+				// dwarf the street's buildings as the models' wide crowns draw them.)
+				const scale = Math.min( 1.9, streetTrees[ i + 2 ] >= 2 ? 20 / tall : Infinity, Math.max( 0.25, streetTrees[ i + 3 ] / 10 / tall ) );
 				kerb( ( e, n ) => put( kind, e, n, random() * 6.28, scale ) )( streetTrees[ i ] / 4, streetTrees[ i + 1 ] / 4 );
 
 			}
@@ -339,7 +341,8 @@ function parkTrees( city, at, roadsNear, random, put ) {
 			if ( roadsNear( e, n ) ) continue;
 			const pick = random();
 			const kind = forest ? ( pick < 0.62 ? 'fir' : pick < 0.95 ? 'cedar' : 'maple' ) : ( pick < 0.7 ? 'maple' : pick < 0.85 ? 'fir' : 'cherry' );
-			const scale = kind === 'fir' ? 0.65 + random() * 0.65 : kind === 'cedar' ? 0.7 + random() * 0.5 : 0.8 + random() * 0.5;
+			// (Firs to 35 m in the forest; 14 to 22 m in a city park, where they stand by houses.)
+			const scale = kind === 'fir' ? ( forest ? 0.6 + random() * 0.5 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : 0.8 + random() * 0.5;
 			put( kind, e, n, random() * 6.28, scale );
 			count ++;
 

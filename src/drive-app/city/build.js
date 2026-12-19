@@ -1503,9 +1503,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				}
 
 			}
-			if ( ! roof && ! house ) {
+			if ( ! roof && ! house && ! carRoof ) {
 
-				// A parapet round the flat roof, the wall's colour, a shade darker on top.
+				// A parapet round the flat roof (parking.js's own round a roof cars drive up to), the wall's colour, a shade darker on top.
 				edge.copy( tint ).multiplyScalar( glassy.has( styleIndex ) ? 0.55 : 0.92 );
 				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, edge );
 

@@ -1,5 +1,6 @@
-import { Group, MeshLambertMaterial, Vector2 } from 'three';
+import { DoubleSide, Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
+import { buildParkades, fitParkade, MAX } from './parkade.js';
 
 // The ways into the car parks:
 // - at each car park entrance OpenStreetMap has (make-extras.py's `entrances`), on the wall of the
@@ -9,7 +10,8 @@ import { Solid } from './district.js';
 //   arm and a ticket machine; or the plain opening;
 // - up to the stores with cars on their roofs (build.js's `carRoof`): a ramp along the longest
 //   wall with room beside it, from the ground to the roof, a parapet on its open side.
-// One mesh. Not solid: a look, not a way in (the car parks under the buildings aren't built).
+// The ramps up are driven on; so are the first few ways in under the buildings that have the room
+// (parkade.js: a ramp down to a hall of stalls), nearest `near` first. The rest are a look.
 
 const CONCRETE = 0xb4b2ac, DARK = 0x0c0d0e, ASPHALT = 0x3a3b3e;
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
@@ -20,7 +22,7 @@ const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1
  * @param footprints build.js's footprints
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; onWalk streets.js's walkTest
  */
-export function buildParking( extras, at, footprints, { built = () => false, roadsNear = () => false, onWalk = null, skip = null } = {} ) {
+export function buildParking( extras, at, footprints, { built = () => false, roadsNear = () => false, nearestRoad = () => null, onWalk = null, skip = null, near = [ 0, 0 ] } = {} ) {
 
 	const group = new Group();
 	group.name = 'parking';
@@ -44,6 +46,7 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 
 	}
 
+	const found = [];
 	for ( const [ index, [ e10, n10, storeys ] ] of ( extras?.entrances ?? [] ).entries() ) {
 
 		const e = e10 / 10, n = n10 / 10;
@@ -70,15 +73,36 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 		const { qx, qy, ux, uy, side, f } = best;
 		const ox = uy * side, oy = - ux * side;
 		if ( built( qx + ox * 2.5, qy + oy * 2.5, f ) ) continue;
+		found.push( { index, storeys, best, ox, oy } );
+
+	}
+
+	// The halls under the nearest of them that have room for one.
+	const under = [];
+	for ( const entry of [ ...found ].sort( ( a, b ) => Math.hypot( a.best.qx - near[ 0 ], a.best.qy - near[ 1 ] ) - Math.hypot( b.best.qx - near[ 0 ], b.best.qy - near[ 1 ] ) ) ) {
+
+		if ( under.length >= MAX ) break;
+		const { best, ox, oy } = entry;
+		// (Not two under one building, where their halls would cross.)
+		if ( under.some( u => u.f === best.f ) ) continue;
+		const hall = fitParkade( { ...best, ox, oy, half: best.wide / 2 } );
+		if ( hall ) under.push( entry.under = { qx: best.qx, qy: best.qy, ux: best.ux, uy: best.uy, ox, oy, half: best.wide / 2, hall, f: best.f } );
+
+	}
+
+	for ( const { index, storeys, best, ox, oy, under: down } of found ) {
+
+		const { qx, qy, ux, uy, f } = best;
 		count.entrances ++;
 		if ( index % 45 === 7 ) spots.push( [ 'in', Math.round( qx + ox * 14 ), Math.round( qy + oy * 14 ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100 ] );
 		const along = new Vector2( ux, uy ), out = new Vector2( ox, oy );
 		const half = best.wide / 2, y = Math.min( at( qx - ux * half, qy - uy * half ), at( qx + ux * half, qy + uy * half ) ) + ( onWalk?.( qx + ox, qy + oy ) ? 0.36 : 0 );
 		const high = 2.7;
+		if ( down ) down.y = y;
 		const spot = ( l, w ) => [ qx + ux * l + ox * w, qy + uy * l + oy * w ];
 		const put = ( l, w, y0, y1, dir, hl, hw, hex ) => { const [ pe, pn ] = spot( l, w ); solid.box( pe, pn, y + y0, y + y1, dir, hl, hw, hex ); };
 		// The opening, its frame, the floor running in.
-		put( 0, 0.05, - 0.4, high, along, half, 0.05, DARK );
+		if ( ! down ) put( 0, 0.05, - 0.4, high, along, half, 0.05, DARK );
 		put( 0, 0.12, high, high + 0.45, along, half + 0.35, 0.16, CONCRETE );
 		for ( const s of [ - 1, 1 ] ) put( s * ( half + 0.18 ), 0.12, - 0.4, high, along, 0.18, 0.16, CONCRETE );
 		// The height bar: yellow and black, hung on two chains.
@@ -92,7 +116,7 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 		const lift = 0.05, reach = 5.5;
 		const corner = ( l, w ) => { const [ pe, pn ] = spot( l, w ); return [ - pe, Math.max( y, at( pe, pn ) + ( onWalk?.( pe, pn ) ? 0.36 : 0 ) ) + lift, pn ]; };
 		if ( ! built( ...spot( 0, reach ), f ) ) flat.quad( corner( - half, 0 ), corner( half, 0 ), corner( half + 0.8, reach ), corner( - half - 0.8, reach ), up, ASPHALT );
-		const kind = storeys ? 1 : hash( index, 1 ) < 0.55 ? 0 : hash( index, 1 ) < 0.85 ? 1 : 2;
+		const kind = down ? 3 : storeys ? 1 : hash( index, 1 ) < 0.55 ? 0 : hash( index, 1 ) < 0.85 ? 1 : 2;
 		if ( kind === 0 ) {
 
 			// Down under the building: the ramp's side walls, a shutter half up.
@@ -114,51 +138,111 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 	}
 
 	// --- ramps up to the roofs with cars on them -----------------------------------------------
+	// (Driven on: the ramp, its landing at the top and the roof's own parapet, with a gap where the
+	// landing meets the roof, are `hard`, which main.js adds to what's driven on and crashed into.)
+	const hard = new Solid();
+	const LAND = 7, WIDE = 5;
 	for ( const f of footprints ?? [] ) {
 
 		if ( ! f.carRoof || f.eave === undefined ) continue;
+		const topY = f.eave + 0.17;
 		let best = null;
 		f.p.forEach( ( a, i ) => {
 
 			const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
 			const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d, side = f.ccw ? 1 : - 1, ox = uy * side, oy = - ux * side;
-			const rise = f.eave + 0.17 - Math.min( at( a.x, a.y ), at( b.x, b.y ) );
-			const run = rise / 0.15;
-			if ( rise < 3 || d < run + 2 ) return;
-			// (Room for it: nothing built, no road, for its width along its run.)
-			for ( let t = 0; t <= run; t += 4 ) for ( const w of [ 1.2, 4.6 ] ) {
+			const rise = topY - Math.min( at( a.x, a.y ), at( b.x, b.y ) );
+			const run = rise / 0.16;
+			if ( rise < 3 || d < run + LAND + 2 ) return;
+			// (Room for it: nothing built, no road, for its width along its run, and to drive onto its foot.)
+			for ( let t = - 8; t <= run + LAND; t += 4 ) for ( const w of [ 1.2, WIDE ] ) {
 
 				const pe = a.x + ux * ( 1 + t ) + ox * w, pn = a.y + uy * ( 1 + t ) + oy * w;
-				if ( built( pe, pn, f ) || roadsNear( pe, pn ) || skip?.( pe, pn ) ) return;
+				if ( built( pe, pn, f ) || ( t >= 0 && roadsNear( pe, pn ) ) || skip?.( pe, pn ) ) return;
 
 			}
 
-			if ( ! best || d > best.d ) best = { a, ux, uy, ox, oy, run, d };
+			if ( ! best || d > best.d ) best = { i, a, ux, uy, ox, oy, run, d };
+
+		} );
+		// The roof's parapet, but for the gap at the landing.
+		f.p.forEach( ( a, i ) => {
+
+			const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
+			const cuts = best?.i === i ? [ [ 0, 1 + best.run ], [ 1 + best.run + LAND, d ] ] : [ [ 0, d ] ];
+			for ( const [ t0, t1 ] of cuts ) {
+
+				if ( t1 - t0 < 0.05 ) continue;
+				const P = ( t, y ) => [ - ( a.x + ( b.x - a.x ) * t / d ), y, a.y + ( b.y - a.y ) * t / d ];
+				const nx = ( b.y - a.y ) / d, nz = ( b.x - a.x ) / d;
+				for ( const face of [ 1, - 1 ] ) hard.quad( P( t0, f.eave ), P( t1, f.eave ), P( t1, f.eave + 1 ), P( t0, f.eave + 1 ), [ nx * face, 0, nz * face ], CONCRETE, face > 0 ? 1 : 0.85 );
+
+			}
 
 		} );
 		if ( ! best ) continue;
 		count.ramps ++;
-		if ( spots.length < 16 ) spots.push( [ 'ramp', Math.round( best.a.x + best.ux * best.run / 2 + best.ox * 30 ), Math.round( best.a.y + best.uy * best.run / 2 + best.oy * 30 ), Math.round( Math.atan2( - best.ox, - best.oy ) * 100 ) / 100 ] );
-		const { a, ux, uy, ox, oy, run } = best, wide = 4.6, topY = f.eave + 0.17, steps = Math.ceil( run / 5 );
+		const { a, ux, uy, ox, oy, run } = best, steps = Math.ceil( run / 4 );
+		if ( spots.length < 16 ) spots.push( [ 'ramp', Math.round( a.x + ux * run / 2 + ox * 30 ), Math.round( a.y + uy * run / 2 + oy * 30 ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100, a.x + ux * ( 1 + run / 2 ) + ox * WIDE / 2, a.y + uy * ( 1 + run / 2 ) + oy * WIDE / 2, a.x + ux * ( 1 + run + LAND / 2 ) - ox * 3, a.y + uy * ( 1 + run + LAND / 2 ) - oy * 3, f.eave ] );
 		const P = ( t, w, y ) => [ - ( a.x + ux * ( 1 + t ) + ox * w ), y, a.y + uy * ( 1 + t ) + oy * w ];
 		const ground = ( t, w ) => at( a.x + ux * ( 1 + t ) + ox * w, a.y + uy * ( 1 + t ) + oy * w );
-		const g0 = ground( 0, wide / 2 );
-		for ( let k = 0; k < steps; k ++ ) {
+		const g0 = Math.min( ground( 0, 0 ), ground( 0, WIDE ) ) + 0.02;
+		const piece = ( t0, t1, y0, y1, lined ) => {
 
-			const t0 = run * k / steps, t1 = run * ( k + 1 ) / steps;
-			const y0 = g0 + ( topY - g0 ) * k / steps + 0.05, y1 = g0 + ( topY - g0 ) * ( k + 1 ) / steps + 0.05;
 			// The deck, its open side's wall (down to the ground) and parapet.
-			solid.quad( P( t0, 0, y0 ), P( t1, 0, y1 ), P( t1, wide, y1 ), P( t0, wide, y0 ), up, ASPHALT );
-			const below = Math.min( ground( t0, wide ), ground( t1, wide ) ) - 0.3;
-			for ( const face of [ 1, - 1 ] ) solid.quad( P( t0, wide, below ), P( t1, wide, below ), P( t1, wide, y1 + 1 ), P( t0, wide, y0 + 1 ), [ - ox * face, 0, oy * face ], CONCRETE, face > 0 ? 1 : 0.8 );
-			solid.quad( P( t0, wide - 0.25, y0 + 1 ), P( t1, wide - 0.25, y1 + 1 ), P( t1, wide, y1 + 1 ), P( t0, wide, y0 + 1 ), up, CONCRETE );
-			// (A line down its middle.)
-			if ( k % 2 === 0 ) solid.quad( P( t0, wide / 2 - 0.06, y0 + 0.02 ), P( t1 - ( t1 - t0 ) * 0.4, wide / 2 - 0.06, y0 + ( y1 - y0 ) * 0.6 + 0.02 ), P( t1 - ( t1 - t0 ) * 0.4, wide / 2 + 0.06, y0 + ( y1 - y0 ) * 0.6 + 0.02 ), P( t0, wide / 2 + 0.06, y0 + 0.02 ), up, 0xe8c63a );
+			hard.quad( P( t0, - 0.1, y0 ), P( t1, - 0.1, y1 ), P( t1, WIDE, y1 ), P( t0, WIDE, y0 ), up, ASPHALT );
+			const below = Math.min( ground( t0, WIDE ), ground( t1, WIDE ) ) - 0.3;
+			for ( const face of [ 1, - 1 ] ) hard.quad( P( t0, WIDE, below ), P( t1, WIDE, below ), P( t1, WIDE, y1 + 1 ), P( t0, WIDE, y0 + 1 ), [ - ox * face, 0, oy * face ], CONCRETE, face > 0 ? 1 : 0.8 );
+			solid.quad( P( t0, WIDE - 0.25, y0 + 1 ), P( t1, WIDE - 0.25, y1 + 1 ), P( t1, WIDE + 0.02, y1 + 1 ), P( t0, WIDE + 0.02, y0 + 1 ), up, CONCRETE );
+			if ( lined ) solid.quad( P( t0, WIDE / 2 - 0.06, y0 + 0.03 ), P( t0 + ( t1 - t0 ) * 0.6, WIDE / 2 - 0.06, y0 + ( y1 - y0 ) * 0.6 + 0.03 ), P( t0 + ( t1 - t0 ) * 0.6, WIDE / 2 + 0.06, y0 + ( y1 - y0 ) * 0.6 + 0.03 ), P( t0, WIDE / 2 + 0.06, y0 + 0.03 ), up, 0xe8c63a );
+
+		};
+
+		for ( let k = 0; k < steps; k ++ ) piece( run * k / steps, run * ( k + 1 ) / steps, g0 + ( topY - g0 ) * k / steps, g0 + ( topY - g0 ) * ( k + 1 ) / steps, k % 2 === 0 );
+		// The landing, level with the roof, and the wall across its far end.
+		piece( run, run + LAND, topY, topY, false );
+		const far = run + LAND;
+		for ( const face of [ 1, - 1 ] ) hard.quad( P( far, - 0.1, Math.min( ground( far, 0 ), ground( far, WIDE ) ) - 0.3 ), P( far, WIDE, Math.min( ground( far, 0 ), ground( far, WIDE ) ) - 0.3 ), P( far, WIDE, topY + 1 ), P( far, - 0.1, topY + 1 ), [ - ux * face, 0, uy * face ], CONCRETE, 0.86 );
+		// A driveway from its foot to the nearest street, where the way's clear.
+		const fe = a.x + ux * 1 + ox * WIDE / 2, fn = a.y + uy * 1 + oy * WIDE / 2;
+		const road = nearestRoad( fe - ux * 6, fn - uy * 6, 70 );
+		if ( road ) {
+
+			const stops = [ [ fe, fn ], [ fe - ux * 7, fn - uy * 7 ], [ road[ 0 ], road[ 1 ] ] ];
+			let clear = true;
+			for ( let k = 0; k <= 10; k ++ ) if ( built( stops[ 1 ][ 0 ] + ( stops[ 2 ][ 0 ] - stops[ 1 ][ 0 ] ) * k / 10, stops[ 1 ][ 1 ] + ( stops[ 2 ][ 1 ] - stops[ 1 ][ 1 ] ) * k / 10 ) ) clear = false;
+			if ( clear ) {
+
+				count.driveways = ( count.driveways ?? 0 ) + 1;
+				for ( let k = 0; k < 2; k ++ ) {
+
+					const [ pe, pn ] = stops[ k ], [ qe, qn ] = stops[ k + 1 ], d = Math.hypot( qe - pe, qn - pn ) || 1, sx = ( qn - pn ) / d * WIDE / 2, sy = - ( qe - pe ) / d * WIDE / 2;
+					const pieces = Math.max( 1, Math.ceil( d / 5 ) );
+					for ( let j = 0; j < pieces; j ++ ) {
+
+						const C = ( t, s ) => { const e = pe + ( qe - pe ) * t + sx * s, n = pn + ( qn - pn ) * t + sy * s; return [ - e, at( e, n ) + ( onWalk?.( e, n ) ? 0.4 : 0.06 ), n ]; };
+						flat.quad( C( j / pieces, - 1 ), C( ( j + 1 ) / pieces, - 1 ), C( ( j + 1 ) / pieces, 1 ), C( j / pieces, 1 ), up, ASPHALT );
+
+					}
+
+				}
+
+			}
 
 		}
 
-		// The top end's wall, under the last of it.
-		solid.quad( P( run, 0, ground( run, 0 ) - 0.3 ), P( run, wide, ground( run, wide ) - 0.3 ), P( run, wide, topY + 0.05 ), P( run, 0, topY + 0.05 ), [ - ux, 0, uy ], CONCRETE, 0.86 );
+	}
+
+	const colliders = new Group();
+	const parkades = buildParkades( under );
+	group.add( parkades.group );
+	colliders.add( parkades.colliders );
+	Object.assign( count, parkades.count );
+	if ( hard.position.length ) {
+
+		const mesh = hard.mesh( new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } ), 'ramps' );
+		mesh.receiveShadow = true;
+		colliders.add( mesh );
 
 	}
 
@@ -178,6 +262,6 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 
 	}
 
-	return { group, count, spots };
+	return { group, colliders, count, spots, parkades };
 
 }
