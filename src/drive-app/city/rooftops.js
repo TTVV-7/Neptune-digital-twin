@@ -19,7 +19,7 @@ const HIVES = [ 0xf4f1e6, 0xf2dc8a, 0xbcd7e8, 0xf4f1e6, 0xcfe3c0, 0xf0c9b0 ];
 const rand = ( i, k ) => ( Math.sin( i * 12.9898 + k * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
 // A part: a geometry painted one colour, moved (and turned about x) into place.
-function part( geometry, hex, x, y, z, tilt = 0 ) {
+export function part( geometry, hex, x, y, z, tilt = 0 ) {
 
 	const g = geometry.index ? geometry.toNonIndexed() : geometry;
 	if ( tilt ) g.rotateX( tilt );
@@ -37,9 +37,9 @@ function part( geometry, hex, x, y, z, tilt = 0 ) {
 
 }
 
-const box = ( w, h, d, hex, x, y, z, tilt ) => part( new BoxGeometry( w, h, d ), hex, x, y + h / 2, z, tilt );
-const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeometry( r, r, h, sides ), hex, x, y + h / 2, z );
-const bush = ( r, hex, x, y, z ) => part( new IcosahedronGeometry( r, 0 ).scale( 1, 0.8, 1 ), hex, x, y, z );
+export const box = ( w, h, d, hex, x, y, z, tilt ) => part( new BoxGeometry( w, h, d ), hex, x, y + h / 2, z, tilt );
+export const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeometry( r, r, h, sides ), hex, x, y + h / 2, z );
+export const bush = ( r, hex, x, y, z ) => part( new IcosahedronGeometry( r, 0 ).scale( 1, 0.8, 1 ), hex, x, y, z );
 
 // The models: each stands on y = 0 with its middle over the origin, its length along z.
 function kit() {

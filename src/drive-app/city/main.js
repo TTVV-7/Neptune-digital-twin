@@ -12,6 +12,7 @@ import { buildDistrict, buildingTest } from './district.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
 import { buildRooftops } from './rooftops.js';
+import { buildStreetLife } from './streetlife.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -62,7 +63,7 @@ const shadows = ! touch;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -191,7 +192,8 @@ async function openCity( id ) {
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
-		built.shops = buildShops( await loadShops( spec.file ), built.footprints, built.heightAt );
+		const shopList = await loadShops( spec.file );
+		built.shops = buildShops( shopList, built.footprints, built.heightAt );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -199,7 +201,7 @@ async function openCity( id ) {
 		if ( walkData ) {
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
-			const { walks, curbs } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			const { walks, curbs, gutters } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
 			const flat = built.colliders.getObjectByName( 'sidewalks' );
 			if ( flat ) {
 
@@ -209,6 +211,7 @@ async function openCity( id ) {
 			}
 
 			built.colliders.add( walks );
+			built.group.add( gutters );
 			built.group.add( curbs );
 
 		}
@@ -284,6 +287,8 @@ async function openCity( id ) {
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models, data.roads, built.heightAt );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip } );
+			built.group.add( built.streetlife.group );
 			built.group.add( built.traffic.group );
 			const authors = [ ...new Set( models.credits.filter( c => ! c.own ).map( c => c.author ) ) ];
 			built.modelCredit = authors.length ? ` · Models: ${ authors.join( ', ' ) } (Sketchfab, CC BY 4.0)` : '';
@@ -450,6 +455,7 @@ renderer.setAnimationLoop( time => {
 	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
 	city?.harbour?.update( camera.position );
+	city?.streetlife?.update( camera.position );
 	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );

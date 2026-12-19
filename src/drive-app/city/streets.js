@@ -214,6 +214,13 @@ if ( walkTile > 0.86 ) {
 	slab.rgb = mix( slab.rgb, slab.rgb * ( walkTile2 < 0.5 ? vec3( 1.05, 1.01, 0.94 ) : vec3( 0.93, 0.95, 0.98 ) ), 0.8 );
 }
 slab.rgb *= 0.9 + 0.12 * walkNoise( vWalk / 1.7 ) - 0.08 * smoothstep( 0.6, 0.9, walkNoise( vWalk / 6.0 + 3.1 ) );
+// Cracks wandering across some stretches, the odd slab replaced (paler, newer concrete), and dark
+// spots of old gum.
+float walkCrack = abs( walkNoise( vWalk * 0.8 ) - 0.5 );
+slab.rgb *= 1.0 - 0.42 * ( 1.0 - smoothstep( 0.0, 0.011, walkCrack ) ) * step( 0.58, walkNoise( vWalk / 11.0 + 5.0 ) );
+vec2 walkSlab = floor( vWalk / 1.5 );
+slab.rgb *= 1.0 + 0.1 * step( 0.93, walkHash( walkSlab + 2.2 ) ) * step( walkTile, 0.86 );
+slab.rgb *= 1.0 - 0.3 * step( 0.965, walkNoise( vWalk * 9.0 ) ) * step( 0.5, walkNoise( vWalk / 4.0 + 9.0 ) );
 diffuseColor *= slab;` );
 
 	};
@@ -230,7 +237,7 @@ export function buildWalks( data, at, { skip = () => false } = {} ) {
 	const e = i => xy[ i * 2 ] / 10, n = i => xy[ i * 2 + 1 ] / 10;
 	const ground = new Float32Array( count );
 	for ( let i = 0; i < count; i ++ ) ground[ i ] = at( e( i ), n( i ) );
-	const top = [], uv = [], curb = [];
+	const top = [], uv = [], curb = [], gutter = [];
 	const edges = new Map();
 	for ( let t = 0; t < triangles; t ++ ) {
 
@@ -243,10 +250,10 @@ export function buildWalks( data, at, { skip = () => false } = {} ) {
 
 		}
 
-		for ( const [ p, q ] of [ [ a, b ], [ b, c ], [ c, a ] ] ) {
+		for ( const [ p, q, o ] of [ [ a, b, c ], [ b, c, a ], [ c, a, b ] ] ) {
 
 			const key = p < q ? p * 4194304 + q : q * 4194304 + p;
-			edges.set( key, edges.has( key ) ? null : [ p, q ] );
+			edges.set( key, edges.has( key ) ? null : [ p, q, o ] );
 
 		}
 
@@ -256,9 +263,16 @@ export function buildWalks( data, at, { skip = () => false } = {} ) {
 	for ( const edge of edges.values() ) {
 
 		if ( ! edge ) continue;
-		const [ p, q ] = edge;
+		const [ p, q, o ] = edge;
 		const up = i => [ - e( i ), ground[ i ] + WALK_TOP, n( i ) ], down = i => [ - e( i ), ground[ i ] + CURB_FOOT, n( i ) ];
 		curb.push( ...up( p ), ...down( p ), ...down( q ), ...up( p ), ...down( q ), ...up( q ) );
+		// The gutter: a concrete strip along the kerb's foot, out from the sidewalk.
+		const dx = e( q ) - e( p ), dy = n( q ) - n( p ), len = Math.hypot( dx, dy );
+		if ( len < 0.4 ) continue;
+		let nx = dy / len, ny = - dx / len;
+		if ( ( e( o ) - e( p ) ) * nx + ( n( o ) - n( p ) ) * ny > 0 ) { nx = - nx; ny = - ny; }
+		const out = ( i, far ) => [ - ( e( i ) + nx * far ), ground[ i ] + CURB_FOOT + 0.012, n( i ) + ny * far ];
+		gutter.push( ...out( p, 0 ), ...out( p, 0.38 ), ...out( q, 0.38 ), ...out( p, 0 ), ...out( q, 0.38 ), ...out( q, 0 ) );
 
 	}
 
@@ -277,6 +291,12 @@ export function buildWalks( data, at, { skip = () => false } = {} ) {
 	faces.computeVertexNormals();
 	const curbs = new Mesh( faces, new MeshLambertMaterial( { color: 0xb9b5ab, side: 2 } ) );
 	curbs.name = 'curbs';
-	return { walks, curbs };
+	const strips = new BufferGeometry();
+	strips.setAttribute( 'position', new BufferAttribute( new Float32Array( gutter ), 3 ) );
+	strips.computeVertexNormals();
+	const gutters = new Mesh( strips, new MeshLambertMaterial( { color: 0xa3a19a, side: 2, polygonOffset: true, polygonOffsetFactor: - 3, polygonOffsetUnits: - 3 } ) );
+	gutters.name = 'gutters';
+	gutters.receiveShadow = true;
+	return { walks, curbs, gutters };
 
 }

@@ -1,0 +1,302 @@
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, MeshLambertMaterial, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Copies } from './district.js';
+import { paint } from './models.js';
+import { box, bush, drum, part } from './rooftops.js';
+
+// The small things of the sidewalks and parks:
+// - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
+// - litter bins and newspaper boxes by the bus stops and lamps, the odd red mailbox;
+// - outside the shops: sandwich boards, and tables and chairs outside the cafés and restaurants;
+// - buskers: a player with an open case and an amp, and a few people stopped to listen;
+// - in the parks: picnic tables, flower beds, benches and bins, shrubs, people, and playgrounds
+//   (swings, a slide, a sandbox).
+// All small models made here (the people and picnic tables are the street models), instanced a
+// square at a time and drawn only near. Where each goes is worked out from the city itself.
+
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+const LIFE_TO = TOUCH ? 110 : 210;
+const CELL = 100;
+const WALK_TOP = 0.36;
+const TINTS = [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55, 0xf0f0ea, 0x7a4a9a ];
+const COATS = [ 0xffffff, 0xd8d0c0, 0x9fb0c8, 0xc9a9a0, 0xb8c8a8 ];
+
+const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
+
+function kit() {
+
+	const DARK = 0x2b2e31, WOOD = 0x8a6a45, POST = 0x8d9296;
+	const octagon = ( r, t, hex, z ) => part( new CylinderGeometry( r, r, t, 8 ).rotateY( Math.PI / 8 ).rotateX( Math.PI / 2 ), hex, 0, 2.2, z );
+	const leaning = ( sign ) => part( new BoxGeometry( 0.6, 0.95, 0.04 ).translate( 0, 0.475, 0 ).rotateX( sign * 0.3 ), 0xffffff, 0, 0, - sign * 0.15 );
+	const leg = ( x, z, tiltX, tiltZ ) => part( new BoxGeometry( 0.07, 2.4, 0.07 ).translate( 0, 1.2, 0 ).rotateX( tiltX ).rotateZ( tiltZ ), 0x3d6fb0, x, 0, z );
+	return {
+		stopsign: mergeGeometries( [ drum( 0.035, 2.5, POST, 0, 0, 0, 6 ), octagon( 0.4, 0.02, 0xf4f4f0, 0.04 ), octagon( 0.35, 0.03, 0xc0252b, 0.05 ), box( 0.42, 0.1, 0.012, 0xf4f4f0, 0, 2.15, 0.07 ) ] ),
+		bin: mergeGeometries( [ drum( 0.3, 0.9, 0x2f4f3a, 0, 0, 0, 10 ), drum( 0.33, 0.1, 0x1f2a24, 0, 0.9, 0, 10 ), box( 0.3, 0.14, 0.02, 0x0e0f10, 0, 0.66, 0.3 ) ] ),
+		newsbox: mergeGeometries( [ box( 0.12, 0.4, 0.12, DARK, 0, 0, 0 ), box( 0.48, 0.8, 0.42, 0xffffff, 0, 0.4, 0 ), box( 0.38, 0.4, 0.02, 0x20262c, 0, 0.72, 0.21 ) ] ),
+		mailbox: mergeGeometries( [
+			...[ [ - 0.22, - 0.18 ], [ 0.22, - 0.18 ], [ 0.22, 0.18 ], [ - 0.22, 0.18 ] ].map( ( [ x, z ] ) => box( 0.06, 0.3, 0.06, DARK, x, 0, z ) ),
+			box( 0.6, 0.8, 0.5, 0xc2252c, 0, 0.3, 0 ), part( new CylinderGeometry( 0.25, 0.25, 0.6, 10, 1, false, 0, Math.PI ).rotateZ( Math.PI / 2 ).rotateX( - Math.PI / 2 ), 0xc2252c, 0, 1.1, 0 ),
+			box( 0.4, 0.05, 0.02, 0x1a1a1a, 0, 0.95, 0.255 ),
+		] ),
+		board: mergeGeometries( [ leaning( 1 ), leaning( - 1 ), box( 0.5, 0.55, 0.01, 0x24282c, 0, 0.25, 0.16, - 0.3 ) ] ),
+		cafe: mergeGeometries( [
+			drum( 0.38, 0.04, 0xd8d4c8, 0, 0.72, 0, 10 ), drum( 0.04, 0.72, DARK, 0, 0, 0, 6 ), drum( 0.2, 0.03, DARK, 0, 0, 0, 8 ),
+			...[ - 1, 1 ].flatMap( s => [ box( 0.4, 0.04, 0.4, 0x6a4a32, 0, 0.44, s * 0.72 ), box( 0.4, 0.42, 0.04, 0x6a4a32, 0, 0.48, s * 0.92 ),
+				box( 0.04, 0.44, 0.04, DARK, - 0.17, 0, s * 0.56 ), box( 0.04, 0.44, 0.04, DARK, 0.17, 0, s * 0.56 ), box( 0.04, 0.44, 0.04, DARK, - 0.17, 0, s * 0.9 ), box( 0.04, 0.44, 0.04, DARK, 0.17, 0, s * 0.9 ) ] ),
+		] ),
+		busk: mergeGeometries( [
+			box( 0.38, 0.1, 1.05, 0x1c1c1e, 0, 0, 0 ), box( 0.3, 0.02, 0.95, 0x8a1f2a, 0, 0.1, 0 ), drum( 0.04, 0.012, 0xd8c060, 0.05, 0.12, 0.2, 6 ), drum( 0.04, 0.012, 0xc8c8c8, - 0.06, 0.12, - 0.1, 6 ),
+			box( 0.42, 0.45, 0.28, 0x18181a, 0.9, 0, 0.3 ), box( 0.34, 0.3, 0.02, 0x6d6f72, 0.9, 0.1, 0.45 ),
+		] ),
+		flowerbed: mergeGeometries( [
+			drum( 1.7, 0.2, 0x8f8b84, 0, 0, 0, 14 ), drum( 1.55, 0.04, 0x3a2c1e, 0, 0.19, 0, 14 ),
+			...Array.from( { length: 14 }, ( _, i ) => {
+
+				const a = i * 2.4, r = 0.25 + ( i % 5 ) * 0.27;
+				return bush( 0.2 + ( i % 3 ) * 0.05, [ 0xd9486a, 0xf0d040, 0x8a5fc0, 0xf4f0ea, 0xe8742c, 0x4f8f3f, 0x3f7a35 ][ i % 7 ], Math.cos( a ) * r, 0.36, Math.sin( a ) * r );
+
+			} ),
+		] ),
+		bench: mergeGeometries( [
+			box( 0.45, 0.06, 1.6, WOOD, 0, 0.42, 0 ), box( 0.06, 0.42, 1.6, WOOD, - 0.22, 0.5, 0 ),
+			box( 0.4, 0.42, 0.06, DARK, 0, 0, - 0.7 ), box( 0.4, 0.42, 0.06, DARK, 0, 0, 0.7 ),
+		] ),
+		shrubs: mergeGeometries( [ bush( 0.7, 0x3f7a35, 0, 0.5, 0 ), bush( 0.55, 0x55913f, 0.8, 0.4, 0.3 ), bush( 0.5, 0x2f6a3a, - 0.5, 0.36, 0.7 ), bush( 0.42, 0x6ba14e, 0.2, 0.3, - 0.8 ) ] ),
+		swing: mergeGeometries( [
+			leg( - 1.5, 0, 0.28, 0 ), leg( - 1.5, 0, - 0.28, 0 ), leg( 1.5, 0, 0.28, 0 ), leg( 1.5, 0, - 0.28, 0 ),
+			box( 3.2, 0.08, 0.08, 0x3d6fb0, 0, 2.28, 0 ),
+			...[ - 0.7, 0.7 ].flatMap( x => [ box( 0.45, 0.04, 0.18, 0x1c1c1e, x, 0.5, 0 ), box( 0.015, 1.78, 0.015, POST, x - 0.2, 0.52, 0 ), box( 0.015, 1.78, 0.015, POST, x + 0.2, 0.52, 0 ) ] ),
+		] ),
+		slide: mergeGeometries( [
+			box( 1, 0.08, 1, 0xe0a030, 0, 1.5, - 1.3 ), ...[ [ - 0.45, - 1.75 ], [ 0.45, - 1.75 ], [ - 0.45, - 0.85 ], [ 0.45, - 0.85 ] ].map( ( [ x, z ] ) => box( 0.07, 1.5, 0.07, 0xd9483b, x, 0, z ) ),
+			part( new BoxGeometry( 0.6, 0.05, 2.9 ).rotateX( 0.56 ), 0xf0c020, 0, 0.78, 0.4 ),
+			part( new BoxGeometry( 0.04, 0.2, 2.9 ).rotateX( 0.56 ), 0xd9483b, - 0.3, 0.86, 0.4 ), part( new BoxGeometry( 0.04, 0.2, 2.9 ).rotateX( 0.56 ), 0xd9483b, 0.3, 0.86, 0.4 ),
+			...[ 0.3, 0.6, 0.9, 1.2 ].map( y => box( 0.5, 0.04, 0.04, POST, 0, y, - 1.85 ) ),
+			box( 0.9, 0.7, 0.04, 0x3d6fb0, 0, 1.58, - 1.78 ),
+		] ),
+		sandbox: mergeGeometries( [ box( 3.2, 0.25, 3.2, WOOD, 0, 0, 0 ), box( 2.95, 0.03, 2.95, 0xd9c79a, 0, 0.23, 0 ), part( new ConeGeometry( 0.35, 0.3, 8 ), 0xcdb98a, 0.5, 0.4, - 0.4 ) ] ),
+	};
+
+}
+
+/**
+ * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
+ * @param models loadModels()'s (the people, the picnic table), or null
+ * @param at the ground's height at (east, north)
+ * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
+ * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
+ * @param shops make-shops.py's list
+ */
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null } = {} ) {
+
+	const group = new Group();
+	group.name = 'streetlife';
+	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const parts = kit();
+	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
+	const kinds = models?.kinds ?? {};
+	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
+	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
+	const count = {};
+	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
+
+		if ( ! copies[ name ] || skip?.( e, n ) ) return false;
+		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
+		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		return true;
+
+	};
+
+	const person = ( e, n, heading, seed ) => put( `walker${ 1 + Math.floor( hash( seed, 3 ) * 6 ) }`, e, n, heading, COATS[ Math.floor( hash( seed, 4 ) * COATS.length ) ], 0.94 + hash( seed, 5 ) * 0.12 );
+
+	// A spot's place on its street's sidewalk, `out` m in from the kerb, `along` m along the street:
+	// [ east, north, the heading along the street, the heading to the street ].
+	const kerbside = ( east, north, out, along = 0, reach = 26 ) => {
+
+		const road = nearestStreet( east, north, reach );
+		if ( ! road ) return null;
+		const [ rx, ry, width, ux, uy ] = road;
+		let side = ( east - rx ) * uy - ( north - ry ) * ux;
+		side = side >= 0 ? 1 : - 1;
+		const e = rx + uy * side * ( width / 2 + out ) + ux * along, n = ry - ux * side * ( width / 2 + out ) + uy * along;
+		if ( built( e, n ) || roadsNear( e, n ) ) return null;
+		return [ e, n, Math.atan2( ux, uy ), Math.atan2( - uy * side, ux * side ) ];
+
+	};
+
+	// --- stop signs --------------------------------------------------------------------------
+	const meets = new Map();
+	const streets = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 6 && ! road[ 3 ] );
+	for ( const [ line, width ] of streets ) for ( let k = 0; k < line.length; k += 2 ) {
+
+		const key = `${ line[ k ] },${ line[ k + 1 ] }`;
+		const meet = meets.get( key ) ?? { arms: 0, width: 0, ways: 0 };
+		meet.arms += k === 0 || k === line.length - 2 ? 1 : 2;
+		meet.width = Math.max( meet.width, width );
+		meet.ways ++;
+		meets.set( key, meet );
+
+	}
+
+	const lights = new Map();
+	const signals = city.props?.signal ?? [];
+	for ( let i = 0; i < signals.length; i += 2 ) lights.set( `${ Math.round( signals[ i ] / 300 ) },${ Math.round( signals[ i + 1 ] / 300 ) }`, true );
+	const lit = ( x, y ) => {
+
+		const cx = Math.round( x / 300 ), cy = Math.round( y / 300 );
+		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) if ( lights.has( `${ cx + dx },${ cy + dy }` ) ) return true;
+		return false;
+
+	};
+
+	for ( const [ line, width ] of streets ) for ( let k = 0; k < line.length; k += 2 ) {
+
+		const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
+		if ( ! meet || meet.ways < 2 || meet.arms < 3 || lit( line[ k ], line[ k + 1 ] ) ) continue;
+		// (The lesser street stops; where they're all alike, about half of the junctions are all-way.)
+		if ( width > meet.width - 0.5 && hash( line[ k ], line[ k + 1 ] ) > 0.5 ) continue;
+		const jx = line[ k ] / 10, jy = line[ k + 1 ] / 10;
+		for ( const step of [ - 2, 2 ] ) {
+
+			const o = k + step;
+			if ( o < 0 || o >= line.length ) continue;
+			// Coming in along this arm: the sign's on its right, short of the junction, facing it.
+			const ax = line[ o ] / 10 - jx, ay = line[ o + 1 ] / 10 - jy, len = Math.hypot( ax, ay );
+			if ( len < 4 ) continue;
+			const ux = ax / len, uy = ay / len, back = meet.width / 2 + 1.6;
+			const e = jx + ux * back - uy * ( width / 2 + 0.7 ), n = jy + uy * back + ux * ( width / 2 + 0.7 );
+			if ( built( e, n ) ) continue;
+			put( 'stopsign', e, n, Math.atan2( ux, uy ) );
+
+		}
+
+	}
+
+	// --- by the bus stops and lamps ----------------------------------------------------------
+	const each = ( list, fn ) => {
+
+		for ( let i = 0; list && i + 1 < list.length; i += 2 ) fn( list[ i ] / 10, list[ i + 1 ] / 10, i );
+
+	};
+
+	each( city.props?.stop, ( e, n, i ) => {
+
+		const bin = kerbside( e, n, 0.8, 3.2, 16 );
+		if ( bin ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
+		if ( hash( i, 1 ) < 0.4 ) for ( let b = 0, boxes = 1 + Math.floor( hash( i, 2 ) * 3 ); b < boxes; b ++ ) {
+
+			const spot = kerbside( e, n, 0.75, - 3 - b * 0.6, 16 );
+			if ( spot ) put( 'newsbox', spot[ 0 ], spot[ 1 ], spot[ 3 ] + Math.PI, TINTS[ Math.floor( hash( i, 6 + b ) * TINTS.length ) ] );
+
+		}
+
+	} );
+	each( city.props?.lamp, ( e, n, i ) => {
+
+		const roll = hash( i, 11 );
+		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
+		if ( spot ) put( roll < 0.07 ? 'mailbox' : 'bin', spot[ 0 ], spot[ 1 ], spot[ 3 ] + Math.PI );
+
+	} );
+
+	// --- outside the shops; buskers ----------------------------------------------------------
+	for ( const [ i, shop ] of shops.entries() ) {
+
+		const e0 = shop[ 0 ] / 10, n0 = shop[ 1 ] / 10, kind = shop[ 3 ], roll = hash( i, 21 );
+		if ( ( kind === 'cafe' || kind === 'food' || kind === 'bar' ) && roll < 0.42 ) {
+
+			for ( let t = 0, tables = 1 + Math.floor( hash( i, 22 ) * 3 ); t < tables; t ++ ) {
+
+				const spot = kerbside( e0, n0, 1.3, ( t - ( tables - 1 ) / 2 ) * 2.3 );
+				if ( spot && onWalk?.( spot[ 0 ], spot[ 1 ] ) ) put( 'cafe', spot[ 0 ], spot[ 1 ], spot[ 2 ] );
+
+			}
+
+		} else if ( roll > 0.72 ) {
+
+			const spot = kerbside( e0, n0, 1.0, ( hash( i, 23 ) - 0.5 ) * 3 );
+			if ( spot && onWalk?.( spot[ 0 ], spot[ 1 ] ) ) put( 'board', spot[ 0 ], spot[ 1 ], spot[ 2 ], [ 0xf4f0e6, 0x2c3238, 0xe8d8a8, 0x9fc0a8 ][ Math.floor( hash( i, 24 ) * 4 ) ] );
+
+		}
+
+		if ( hash( i, 25 ) < 0.07 && folk ) {
+
+			// A busker at the kerb, playing to the sidewalk: the case open in front, people stopped.
+			const spot = kerbside( e0, n0, 0.9, 6 );
+			if ( ! spot || ! onWalk?.( spot[ 0 ], spot[ 1 ] ) ) continue;
+			const [ e, n, alongWay, toStreet ] = spot, away = toStreet + Math.PI;
+			const ax = Math.sin( away ), ay = Math.cos( away ), sx = Math.sin( alongWay ), sy = Math.cos( alongWay );
+			person( e, n, away, i * 7 + 1 );
+			put( 'busk', e + ax * 0.9, n + ay * 0.9, alongWay );
+			count.buskers = ( count.buskers ?? 0 ) + 1;
+			for ( let p = 0, crowd = 3 + Math.floor( hash( i, 26 ) * 4 ); p < crowd; p ++ ) {
+
+				const angle = ( p / ( crowd - 1 ) - 0.5 ) * 2.3, far = 2.3 + hash( i, 30 + p ) * 0.9;
+				const pe = e + ( ax * Math.cos( angle ) + sx * Math.sin( angle ) ) * far, pn = n + ( ay * Math.cos( angle ) + sy * Math.sin( angle ) ) * far;
+				if ( built( pe, pn ) || roadsNear( pe, pn ) ) continue;
+				person( pe, pn, Math.atan2( e - pe, n - pn ), i * 7 + 2 + p );
+
+			}
+
+		}
+
+	}
+
+	// --- the parks ---------------------------------------------------------------------------
+	const ground = city.ground;
+	if ( ground?.kinds ) {
+
+		const { columns, rows, spacing, west, north, kinds: cells } = ground;
+		const green = ( ground.kinds_names ?? [ 'land', 'sea', 'green' ] ).indexOf( 'green' );
+		const isGreen = ( c, r ) => c >= 0 && r >= 0 && c < columns && r < rows && cells[ r * columns + c ] === green;
+		const every = Math.max( 1, Math.round( 26 / spacing ) );
+		for ( let r = every; r < rows - every; r += every ) for ( let c = every; c < columns - every; c += every ) {
+
+			if ( ! isGreen( c, r ) || ! isGreen( c + 1, r ) || ! isGreen( c - 1, r ) || ! isGreen( c, r + 1 ) || ! isGreen( c, r - 1 ) ) continue;
+			const id = r * columns + c;
+			const e = west + ( c + hash( id, 1 ) - 0.5 ) * spacing, n = north - ( r + hash( id, 2 ) - 0.5 ) * spacing;
+			if ( roadsNear( e, n ) || built( e, n ) || nearestRoad( e, n, 7 ) ) continue;
+			// (Things gather by the park's edges and paths: more within reach of a street.)
+			const edge = nearestRoad( e, n, 60 ) ? 1 : 0.35;
+			const roll = hash( id, 3 ) / edge, turn = hash( id, 4 ) * Math.PI * 2;
+			if ( roll < 0.1 ) put( 'picnic', e, n, turn );
+			else if ( roll < 0.2 ) put( 'flowerbed', e, n, turn );
+			else if ( roll < 0.32 ) {
+
+				put( 'bench', e, n, turn );
+				if ( hash( id, 5 ) < 0.6 ) put( 'bin', e + Math.cos( turn ) * 1.4, n - Math.sin( turn ) * 1.4, turn );
+				if ( hash( id, 6 ) < 0.35 && folk ) person( e + Math.sin( turn + 1.57 ) * 1.2, n + Math.cos( turn + 1.57 ) * 1.2, turn - 1.57, id );
+
+			} else if ( roll < 0.42 ) put( 'shrubs', e, n, turn, 0xffffff, 0.8 + hash( id, 7 ) * 0.6 );
+			else if ( roll < 0.47 && folk ) {
+
+				person( e, n, turn, id );
+				person( e + Math.sin( turn ) * 1.1, n + Math.cos( turn ) * 1.1, turn + Math.PI, id + 1 );
+
+			} else if ( roll < 0.5 && isGreen( c + every, r ) && isGreen( c - every, r ) && isGreen( c, r + every ) && isGreen( c, r - every ) ) {
+
+				const fx = Math.sin( turn ), fy = Math.cos( turn );
+				put( 'swing', e, n, turn );
+				put( 'slide', e + fy * 5, n - fx * 5, turn + 0.6 );
+				put( 'sandbox', e - fy * 5, n + fx * 5, turn );
+				put( 'bench', e + fx * 6, n + fy * 6, turn + Math.PI / 2 );
+				count.playgrounds = ( count.playgrounds ?? 0 ) + 1;
+
+			}
+
+		}
+
+	}
+
+	const squares = [];
+	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
+	return {
+		group, count,
+		update( camera ) {
+
+			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < LIFE_TO + cell.half;
+
+		},
+	};
+
+}
