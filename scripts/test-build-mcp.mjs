@@ -179,6 +179,8 @@ function assetsOf() {
 	walk( join( DIST, 'app', 'assets' ) );
 	add( join( DIST, 'app', 'library', 'library.json' ) );
 	add( join( DIST, 'app', 'library', 'traffic-cone.glb' ) );
+	// The geoid (geoid.js), from World Drive's own files, for get_project's map EL.
+	files[ join( 'sea', 'egm96.bin' ) ] = readFileSync( join( ROOT, 'drive', 'public', 'sea', 'egm96.bin' ) );
 	return files;
 
 }
@@ -630,6 +632,25 @@ test( 'the tools lay out a site', async () => {
 	delete layered.extras.cadLayers;
 	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
 	assert.ok( ! ( 'layers' in ( await tool( 'get_project', { project_id: project } ) ).value ) );
+
+	// Level 0 on the map (origin-height.js): once the editor has measured the ground at the site
+	// point, get_project gives its height over the ellipsoid and the site point's EL the map makes
+	// it (less the EGM96 geoid, geoid.js), to help pick a datum.
+	const unmeasured = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.match( unmeasured.level_0, /^the ground at the site point \(the editor sets it/ );
+	assert.equal( unmeasured.site_point_el_from_map, undefined );
+	const measured = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	measured.extras = { ...measured.extras, origin: { height: - 15.14, lat: unmeasured.lat, lon: unmeasured.lon } };
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: measured }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
+	const fromMap = ( await tool( 'get_project', { project_id: project } ) ).value;
+	assert.equal( fromMap.level_0, 'the ground at the site point, -15.14 m over the WGS84 ellipsoid' );
+	const geoidTable = new Int8Array( readFileSync( join( ROOT, 'drive', 'public', 'sea', 'egm96.bin' ) ) );
+	const { geoidHeight, mapElevation } = await import( '../src/geoid.js' );
+	const expectEl = mapElevation( - 15.14, geoidHeight( geoidTable, unmeasured.lat, unmeasured.lon ) );
+	assert.deepEqual( { el: fromMap.site_point_el_from_map.el, within_m: fromMap.site_point_el_from_map.within_m }, { el: expectEl, within_m: 2 } );
+	assert.match( fromMap.site_point_el_from_map.note, /^Google's ground at the site point over the EGM96 geoid: an estimate\./ );
+	delete measured.extras.origin;
+	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: measured }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );
 
 	// A section line drawn in the editor (A-A): get_project says where it runs and which way it
 	// looks, and remove_items takes it away.
