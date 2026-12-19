@@ -11,7 +11,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { startVite } from './worker-harness.mjs';
 import { pickWorld } from './worlds-ui.mjs';
-import { ARENA, LINE, depth } from '../src/drive-app/ball-arena.js';
+import { ARENA, CAR, LINE, depth } from '../src/drive-app/ball-arena.js';
 const require = createRequire( import.meta.url );
 const { chromium } = require( 'playwright' );
 const OUT = process.argv[ 2 ] || 'shots';
@@ -62,6 +62,14 @@ const hold = async ( page, keys, n ) => {
 	for ( const key of keys ) await page.keyboard.up( key );
 	return worst;
 };
+// Where the car is on the screen (-1..1 across and up; in the picture when both are within 1).
+const onScreen = page => page.evaluate( () => {
+	const { camera, entry } = window.drive.driver;
+	camera.updateMatrixWorld();
+	const at = entry.pivot.getWorldPosition( camera.position.clone() ).project( camera );
+	return { x: + at.x.toFixed( 2 ), y: + at.y.toFixed( 2 ), ahead: at.z < 1 };
+} );
+const inView = at => at.ahead && Math.abs( at.x ) < 0.9 && Math.abs( at.y ) < 0.9;
 const place = ( page, what ) => page.evaluate( what => window.drive.ballRoll.place( what ), what );
 try {
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } );
@@ -106,6 +114,10 @@ try {
 	s = await state( page );
 	say( 'up the side wall:', { car: carLine( s ), worstDepth: + worst.toFixed( 2 ) } );
 	check( s.car.grounded && s.car.p[ 2 ] > 10 && Math.abs( s.car.u[ 0 ] ) > 0.7, 'on the side wall, wheels on it' );
+	say( '  camera:', { roll: + s.camRoll.toFixed( 2 ), eye: round( s.view.eye ), eyeDepth: + depth( s.view.eye ).toFixed( 2 ) } );
+	check( s.camRoll < 1 && depth( s.view.eye ) > 1.4, 'the camera level (not tipped with the car) and inside, on the wall' );
+	let seen = await onScreen( page );
+	check( inView( seen ), `the car in the picture on the wall (${ JSON.stringify( seen ) })` );
 	await page.screenshot( { path: join( OUT, '3-side-wall.png' ) } );
 	// Along it, then let go: it drops off and lands on its wheels.
 	worst = await hold( page, [ 'w', 'a' ], 10 );
@@ -130,6 +142,36 @@ try {
 	check( s.car.p[ 2 ] > 20, 'high up the end wall (or over onto the ceiling)' );
 	await page.screenshot( { path: join( OUT, '4-end-wall.png' ) } );
 
+	// Along the ceiling: the camera stays the right way up.
+	await place( page, { car: { p: [ 20, - 60, ARENA.height ], v: [ 0, 40, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, - 1 ] }, ball: { p: [ 0, 40, 2.6 ] } } );
+	worst = await hold( page, [ 'w' ], 12 );
+	s = await state( page );
+	say( 'along the ceiling:', { car: carLine( s ), camera: { roll: + s.camRoll.toFixed( 2 ), eye: round( s.view.eye ), eyeDepth: + depth( s.view.eye ).toFixed( 2 ) } } );
+	check( s.car.grounded && s.car.u[ 2 ] < - 0.9, 'driving on the ceiling' );
+	check( s.camRoll < 1 && depth( s.view.eye ) > 1.4, 'the camera level and inside, under the ceiling' );
+	seen = await onScreen( page );
+	check( inView( seen ), `the car in the picture on the ceiling (${ JSON.stringify( seen ) })` );
+	await page.screenshot( { path: join( OUT, '4b-ceiling.png' ) } );
+	await hold( page, [ 's' ], 6 );
+	await page.waitForFunction( () => window.drive.ballRoll.state.car.grounded && window.drive.ballRoll.state.car.u[ 2 ] > 0.95, null, { timeout: 400000, polling: 'raf' } ).catch( () => {} );
+	s = await state( page );
+	check( s.car.grounded && s.car.u[ 2 ] > 0.95 && s.camRoll < 1, 'dropped off it onto its wheels, the camera level' );
+
+	// The boost tank: full after a rest, burnt by boosting, on the HUD's gauge.
+	await place( page, { car: { p: [ 0, - 100, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ], tank: CAR.tank }, ball: { p: [ - 80, 100, 2.6 ] } } );
+	await frames( page, 2 );
+	const full = ( await state( page ) ).tank;
+	await hold( page, [ 'w', 'Shift' ], 12 );
+	s = await state( page );
+	const gauge = await page.evaluate( () => {
+		const bar = document.querySelector( '.dhud .dhud-boost' );
+		return bar ? { hidden: bar.hidden, width: bar.querySelector( '.dhud-bar i' )?.style.width } : null;
+	} );
+	say( 'boosted:', { full, tank: + s.tank.toFixed( 1 ), speed: carLine( s ).speed, gauge } );
+	check( full === CAR.tank && s.tank < full - 10, 'boosting burns the tank' );
+	check( gauge && ! gauge.hidden, 'the boost gauge is on the HUD' );
+	await page.screenshot( { path: join( OUT, '4c-boost.png' ) } );
+
 	// Into a corner at speed.
 	await place( page, { car: { p: [ ARENA.width / 2 - 45, LINE - 45, 0 ], v: [ 25, 25, 0 ], f: [ Math.SQRT1_2, Math.SQRT1_2, 0 ], u: [ 0, 0, 1 ] } } );
 	worst = await hold( page, [ 'w' ], 30 );
@@ -146,8 +188,8 @@ try {
 	await hold( page, [ 'Space' ], 2 );
 	await frames( page, 2 );
 	s = await state( page );
-	say( 'jumped twice:', { car: carLine( s ) } );
-	check( ! s.car.grounded && s.car.p[ 2 ] > 2, 'up in the air' );
+	say( 'jumped twice:', { car: carLine( s ), jumps: s.jumps, up: + s.car.v[ 2 ].toFixed( 1 ) } );
+	check( ! s.car.grounded && s.car.p[ 2 ] > 2 && s.jumps === 2, 'up in the air on its second pop' );
 	await page.screenshot( { path: join( OUT, '6-jump.png' ) } );
 	await hold( page, [], 30 );
 
