@@ -26,6 +26,7 @@ import { CEMENTS, PLACEMENTS } from '../../src/form-pressure.js';
 import { BAR_OPTIONS, sizeText } from '../../src/rebar-sizes.js';
 import { DATUM_RANGE, datumText, normaliseDatum, saveDatum } from '../../src/datum.js';
 import { originHeight } from '../../src/origin-design.js';
+import { ESTIMATE_WITHIN, geoidHeight, loadGeoid, mapElevation } from '../../src/geoid.js';
 import { againstOf, facesCompass, facesTouching, pourFaces } from '../../src/against-design.js';
 import { facesOnSite, fixedLevels, isWorkItem, levelsOf, pourWorks, ringsOnSite, tiersOnSite, topRings, touchingOf } from '../../src/pour-works.js';
 import { ADHESIVES } from '../../src/concrete-design.js';
@@ -903,6 +904,19 @@ function describe( item, index, layers = null, items = [] ) {
 
 }
 
+// The geoid table (geoid.js), from the site's own files, fetched once per Worker.
+let geoid = null;
+let geoidLoaded = false;
+async function geoidTable( env, url ) {
+
+	if ( geoidLoaded ) return geoid;
+	if ( ! env.ASSETS ) return null;
+	geoid = await loadGeoid( path => env.ASSETS.fetch( new Request( new URL( path, url ?? 'https://worlddrive.app' ).href ) ) );
+	geoidLoaded = geoid !== null;
+	return geoid;
+
+}
+
 async function getProject( { env, account, url }, args ) {
 
 	const row = await ownProject( env, account, args.project_id );
@@ -931,6 +945,10 @@ async function getProject( { env, account, url }, args ) {
 	// has measured it off the map.
 	const origin = row.blank ? null : originHeight( row.layout, { lat: row.lat, lon: row.lon } );
 	const level0 = row.blank ? {} : { level_0: origin === null ? 'the ground at the site point (the editor sets it from the map when it next opens the project)' : `the ground at the site point, ${ origin.toFixed( 2 ) } m over the WGS84 ellipsoid` };
+	// With it, the site point's EL as the map gives it (that less the geoid's height), to help pick
+	// a datum when the drawings' survey EL isn't to hand.
+	const mapEl = origin === null ? null : mapElevation( origin, geoidHeight( await geoidTable( env, url ), row.lat, row.lon ) );
+	if ( mapEl !== null && geoidLoaded ) level0.site_point_el_from_map = { el: mapEl, within_m: ESTIMATE_WITHIN, note: `Google's ground at the site point over the EGM96 geoid: an estimate. ${ el === null ? 'set_datum with the surveyed EL from the drawings (or this, until there is one).' : `The datum set is EL ${ el.toFixed( 3 ) }${ Math.abs( el - mapEl ) > ESTIMATE_WITHIN * 2 ? `, ${ Math.abs( el - mapEl ).toFixed( 1 ) } m from it: check the datum and the drawings' vertical datum` : '' }.` }` };
 	// Things far from the site point: most likely left there by mistake (drawn at another place).
 	const strays = listed.filter( item => Math.hypot( item.east ?? 0, item.north ?? 0 ) > FAR_FROM_SITE ).map( item => ( { index: item.index, name: item.name, east: item.east, north: item.north } ) );
 	return text( { project_id: row.id, name: row.name, site: row.site, ...where, ...level0, ...el === null ? {} : { datum: { site_point_el: el } }, ...strays.length ? { far_from_site: { note: `More than ${ FAR_FROM_SITE / 1000 } km from the site point: most likely put there by mistake. Move or remove them.`, items: strays } } : {}, version: row.updated_at, editor: editorLink( url.origin, row ), ...drawing, ...phases.phases.length ? { phases: phases.phases.map( phase => phase.name ) } : {}, ...sections.length ? { sections } : {}, ...verify.length ? { verify_on_site: verify } : {}, items: listed } );
