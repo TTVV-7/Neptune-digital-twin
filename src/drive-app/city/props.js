@@ -59,7 +59,30 @@ function seeded( seed ) {
 
 }
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = true } ) {
+// The city's own street-tree list, where it has one (scripts/make-trees.py): Int16s, four a tree:
+// east*4, north*4, kind (0 broadleaf, 1 cherry and other blossom, 2 cedar-like, 3 tall conifer),
+// height in decimetres. Null if the city has none (then OpenStreetMap's tree nodes are used).
+export async function loadTrees( cityFile ) {
+
+	try {
+
+		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ) );
+		if ( ! res.ok || ! /octet|binary/.test( res.headers.get( 'content-type' ) ?? 'octet' ) ) return null;
+		const list = new Int16Array( await res.arrayBuffer() );
+		return list.length >= 4 ? list : null;
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
+// Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
+const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
+
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = true, streetTrees = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -119,7 +142,18 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	if ( trees ) {
 
-		each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) ) );
+		if ( streetTrees ) {
+
+			// The real street trees: each where it stands, its kind and height.
+			for ( let i = 0; i + 3 < streetTrees.length; i += 4 ) {
+
+				const [ kind, tall ] = TREE[ streetTrees[ i + 2 ] ] ?? TREE[ 0 ];
+				const scale = Math.min( 1.9, Math.max( 0.25, streetTrees[ i + 3 ] / 10 / tall ) );
+				kerb( ( e, n ) => put( kind, e, n, random() * 6.28, scale ) )( streetTrees[ i ] / 4, streetTrees[ i + 1 ] / 4 );
+
+			}
+
+		} else each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) ) );
 		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
 
 	}

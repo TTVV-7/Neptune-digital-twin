@@ -499,6 +499,36 @@ const WALL_SWAPS = Object.fromEntries( Object.entries( {
 	house_stucco: [ [ '#efe8da', '#e4dccb', '#d8d4cc', '#f3efe6', '#cfc3ad' ], [ '#efe5cf', '#e1d3b5', '#d4dcd7', '#f2e6d0', '#cbbba0', '#e7d7c1', '#dcc7b8' ] ],
 	civic: [ [ '#d9cfbd', '#cbbfa8', '#e3dccd' ], [ '#d9c6a5', '#c4ad8a', '#e1d6c2', '#b9a58a' ] ],
 } ).map( ( [ style, [ from, to ] ] ) => [ style, { from: new Set( from ), to } ] ) );
+// The kit's extra styles (scripts/blender/city-kit.py, atlas rows after make-city's), in its order,
+// and which of make-city's styles each can stand in for: about half the buildings of a style get
+// one of its variants instead, picked per building, so a street isn't the same front over and over.
+// Towers' variants only on tall buildings, the wood-frame low-rise and heritage stone only on low ones.
+const KIT_VARIANTS = [ 'glass_green', 'glass_banded', 'tower_white', 'tower_rails', 'masonry_cream', 'heritage_stone',
+	'house_shingle', 'house_special', 'metal_panel', 'lowrise_wood' ];
+const VARIANTS = {
+	glass_teal: [ 'glass_green', 'glass_banded' ],
+	glass_blue: [ 'glass_banded', 'glass_green', 'tower_rails' ],
+	glass_dark: [ 'metal_panel', 'glass_green' ],
+	balcony_tower: [ 'tower_white', 'tower_rails', 'glass_green' ],
+	concrete_office: [ 'metal_panel', 'glass_banded', 'tower_white' ],
+	stucco_apartments: [ 'lowrise_wood', 'tower_white', 'tower_rails' ],
+	brick_red: [ 'masonry_cream', 'heritage_stone' ],
+	brick_brown: [ 'masonry_cream', 'heritage_stone' ],
+	house_siding: [ 'house_shingle', 'house_special' ],
+	house_stucco: [ 'house_special', 'house_shingle' ],
+	civic: [ 'heritage_stone', 'masonry_cream' ],
+	industrial: [ 'metal_panel' ],
+};
+const TALL = new Set( [ 'tower_white', 'tower_rails' ] );
+const LOW = new Set( [ 'lowrise_wood', 'heritage_stone', 'masonry_cream' ] );
+function variantOf( style, index, height ) {
+
+	const options = ( VARIANTS[ style ] ?? [] ).filter( v => ! ( TALL.has( v ) && height < 22 ) && ! ( LOW.has( v ) && height > 26 ) );
+	if ( ! options.length ) return style;
+	return pick( [ style, style, ...options.flatMap( v => [ v, v ] ) ].slice( 0, 2 + options.length * 2 ), index * 1.731 + 0.37 );
+
+}
+
 const pick = ( list, i ) => list[ Math.floor( ( Math.sin( i * 12.9898 ) * 43758.5453 % 1 + 1 ) % 1 * list.length ) ];
 
 // The kit's shopfront tiles were modelled with COFFEE, BAKERY and MARKET on their signs, the same three
@@ -992,17 +1022,20 @@ function buildingGrades( city, at ) {
 function buildBuildings( city, colliders, at, exclude ) {
 
 	const styles = city.styles ?? [];
-	const style = name => Math.max( 0, styles.indexOf( name ) );
+	// The kit's rows: make-city's styles, then the variants.
+	const kit = [ ...styles, ...KIT_VARIANTS ];
+	const style = name => Math.max( 0, kit.indexOf( name ) );
+	const glassy = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails' ].map( style ) );
 	const walls = new Walls();
 	const roofs = new Roofs();
 	const plain = new Walls();
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
-	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed' ].map( style ) );
+	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed', 'house_shingle', 'house_special' ].map( style ) );
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
 	const footprints = [];
 	const grade = buildingGrades( city, at );
-	for ( const [ index, [ ring, base10, top10, colour, styleIndex = 0, roof = 0 ] ] of city.buildings.entries() ) {
+	for ( const [ index, [ ring, base10, top10, colour, made = 0, roof = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
@@ -1016,7 +1049,8 @@ function buildBuildings( city, colliders, at, exclude ) {
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
-		tint.set( WALL_SWAPS[ styles[ styleIndex ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ styleIndex ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
+		tint.set( WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
+		const styleIndex = style( variantOf( styles[ made ], index, dm( top10 ) ) );
 		const house = houses.has( styleIndex );
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
 		const box = roof ? footprintBox( p ) : null;
@@ -1043,7 +1077,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 			if ( ! roof && ! house ) {
 
 				// A parapet round the flat roof, the wall's colour, a shade darker on top.
-				edge.copy( tint ).multiplyScalar( styleIndex <= 3 ? 0.55 : 0.92 );
+				edge.copy( tint ).multiplyScalar( glassy.has( styleIndex ) ? 0.55 : 0.92 );
 				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, edge );
 
 			}
@@ -1068,7 +1102,7 @@ function buildBuildings( city, colliders, at, exclude ) {
 
 	}
 
-	const facadeMat = facadeMaterial( Math.max( 1, styles.length ) );
+	const facadeMat = facadeMaterial( kit.length );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
 	colliders.add( Object.assign( roofs.mesh( roofMaterial() ), { name: 'roofs' } ) );

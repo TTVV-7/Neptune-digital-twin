@@ -37,6 +37,10 @@ TILE = 512
 STYLES = [
 	'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'concrete_office', 'stucco_apartments',
 	'brick_red', 'brick_brown', 'shopfront', 'house_siding', 'house_stucco', 'industrial', 'civic', 'shed',
+	# Variants build.js swaps in for a share of the buildings above (VARIANTS there), so a street isn't
+	# one style over and over: rows 14 on in the atlas. Not in make-city's list.
+	'glass_green', 'glass_banded', 'tower_white', 'tower_rails', 'masonry_cream', 'heritage_stone',
+	'house_shingle', 'house_special', 'metal_panel', 'lowrise_wood',
 ]
 COLUMNS = [ 'ground', 'upper', 'upper2', 'entrance' ]
 
@@ -317,6 +321,18 @@ def kinds():
 	k( 'sign', hexc( '#2a2d31' ), rough = 0.5, night = 0.6 )
 	k( 'planter', hexc( '#596b4a' ), rough = 0.95 )
 	k( 'paint', hexc( '#f0ede6' ), rough = 0.85, tint = 1 )
+	k( 'spandrel_green', hexc( '#1e3b37' ), rough = 0.15, glass = 0.8 )
+	k( 'band_white', hexc( '#eeeeea' ), rough = 0.4, glass = 0.1 )
+	k( 'clear_rail', hexc( '#7f9a9f' ), rough = 0.08, glass = 0.6 )
+	k( 'alu', hexc( '#b9bec1' ), rough = 0.35 )
+	k( 'cream_brick', hexc( '#cdb68e' ), brick = ( hexc( '#b3a894' ), hexc( '#d2bc93' ), hexc( '#bfa57c' ), 2.3 ) )
+	k( 'painted_brick', hexc( '#e8e4dc' ), brick = ( hexc( '#d6d1c8' ), hexc( '#ebe7df' ), hexc( '#e1ddd4' ), 2.3 ), tint = 0.8 )
+	k( 'sandstone', hexc( '#c9b48f' ), rough = 0.9, brick = ( hexc( '#ad9d80' ), hexc( '#cbb791' ), hexc( '#bea983' ), 0.7 ) )
+	k( 'shingle', hexc( '#7a5a3e' ), rough = 0.9, noise = 0.25 )
+	k( 'panel_dark', hexc( '#3c4044' ), rough = 0.5 )
+	k( 'panel_light', hexc( '#c8c9c6' ), rough = 0.55, tint = 0.7 )
+	k( 'fibre_a', hexc( '#e9e6df' ), rough = 0.85, tint = 1 )
+	k( 'fibre_b', hexc( '#5b5f63' ), rough = 0.8 )
 
 
 def curtain_wall( glass, spandrel, mullion, step, band, rng, ground = False, entrance = False ):
@@ -560,6 +576,182 @@ def shed( col, rng ):
 			block( a, b, c, d, - 0.1, - 0.04, K[ 'trim' ] )
 
 
+# --- variants (rows 14 on) -------------------------------------------------------------------
+
+def tower_white( col, rng ):
+
+	"""A West End concrete tower: deep white slab balconies with solid upstands, sliding doors."""
+	if col in ( 'ground', 'entrance' ):
+		hole_wall( K[ 'concrete' ], [ ( 0.4, 3.2, 0.0 if col == 'entrance' else 0.6, 2.7 ) ] )
+		window( 0.4, 3.2, 0.0 if col == 'entrance' else 0.6, 2.7, K[ 'alu' ], K[ 'shop_glass' ] if col == 'entrance' else K[ 'clear_glass' ], mullions = 3, transom = 2.25, rng = rng )
+		block( 0, W, 2.85, 3.1, - 1.4, 0.0, K[ 'slab' ], 'canopy' )
+		return
+	block( 0, W, 0, H, 0.9, 1.0, K[ 'concrete' ], 'back' )
+	for i in range( 3 ):
+		glazing( 0.15 + i * 1.1, 0.15 + ( i + 1 ) * 1.1, 0.2, 2.55, 0.85, K[ 'clear_glass' ], rng )
+		block( 0.11 + i * 1.1, 0.19 + i * 1.1, 0.2, 2.55, 0.8, 0.9, K[ 'alu' ] )
+	block( 0, W, 2.55, H, 0.8, 0.95, K[ 'concrete' ] )
+	if col == 'upper':
+		block( - 0.02, W + 0.02, 0, 0.22, - 1.3, 0.95, K[ 'slab' ], 'balcony' )
+		block( - 0.02, W + 0.02, 0.22, 1.05, - 1.3, - 1.18, K[ 'slab' ], 'upstand' )
+	else:
+		block( 0, W, 0, 0.22, - 0.1, 0.95, K[ 'slab' ] )
+		block( 0, W, 0.22, 1.0, 0.0, 0.12, K[ 'slab' ] )
+	block( - 0.12, 0.12, 0, H, - 1.3, 0.95, K[ 'slab' ], 'fin' )
+
+
+def tower_rails( col, rng ):
+
+	"""A glass tower of the 2000s: blue-grey glass, white frames, clear glass balcony rails."""
+	if col in ( 'ground', 'entrance' ):
+		curtain_wall( K[ 'clear_glass' ], K[ 'band_white' ], K[ 'alu' ], 1.2, 0.5, rng, True, col == 'entrance' )
+		return
+	block( 0, W, 0, H, 0.5, 0.6, K[ 'blue_glass' ], 'back' )
+	for i in range( 2 ):
+		glazing( i * W / 2, ( i + 1 ) * W / 2, 0.2, H, 0.45, K[ 'blue_glass' ], rng )
+		block( i * W / 2 - 0.04, i * W / 2 + 0.04, 0.2, H, 0.4, 0.5, K[ 'white_frame' ] )
+	if col == 'upper':
+		block( 0, W, 0, 0.2, - 1.6, 0.6, K[ 'band_white' ], 'balcony' )
+		block( 0, W, 0.2, 1.1, - 1.56, - 1.52, K[ 'clear_rail' ], 'railing' )
+		block( 0, W, 1.07, 1.12, - 1.58, - 1.5, K[ 'alu' ] )
+		for x in ( 0.02, 1.8, 3.58 ):
+			block( x - 0.02, x + 0.02, 0.2, 1.1, - 1.58, - 1.5, K[ 'alu' ] )
+	else:
+		block( 0, W, 0, 0.2, - 0.1, 0.6, K[ 'band_white' ] )
+		block( 0, W, 0.2, 1.0, 0.3, 0.33, K[ 'clear_rail' ] )
+
+
+def masonry( skin, col, rng, arched = False ):
+
+	"""Cream brick or sandstone: tall paired windows under stone heads, a plain shop below."""
+	if col in ( 'ground', 'entrance' ):
+		hole_wall( skin, [ ( 0.4, 3.2, 0.0, 2.7 ) ], depth = 0.4 )
+		if col == 'entrance':
+			window( 0.4, 3.2, 0.0, 2.7, K[ 'dark_trim' ], K[ 'shop_glass' ], recess = 0.3, mullions = 3, transom = 2.15, rng = rng )
+		else:
+			block( 0.4, 3.2, 0.0, 0.55, 0.2, 0.3, K[ 'dark_trim' ] )
+			window( 0.4, 3.2, 0.55, 2.7, K[ 'dark_trim' ], K[ 'shop_glass' ], recess = 0.3, mullions = 2, transom = 2.15, rng = rng )
+		block( 0, W, 2.8, 3.2, - 0.1, 0.0, K[ 'stone_trim' ], 'cornice' )
+		for x in ( 0, W - 0.4 ):
+			block( x, x + 0.4, 0, 2.8, - 0.08, 0.0, skin, 'pier' )
+		return
+	openings = [ ( 0.55, 1.55, 0.7, 2.75 ), ( 2.05, 3.05, 0.7, 2.75 ) ]
+	hole_wall( skin, openings, depth = 0.4 )
+	for x0, x1, z0, z1 in openings:
+		window( x0, x1, z0, z1, K[ 'white_frame' ], K[ 'clear_glass' ], recess = 0.28, mullions = 1, transom = z0 + ( z1 - z0 ) * 0.62, rng = rng )
+		block( x0 - 0.12, x1 + 0.12, z1, z1 + 0.28, - 0.06, 0.05, K[ 'stone_trim' ], 'head' )
+		if arched:
+			block( ( x0 + x1 ) / 2 - 0.1, ( x0 + x1 ) / 2 + 0.1, z1, z1 + 0.34, - 0.1, 0.05, K[ 'stone_trim' ], 'key' )
+		block( x0 - 0.08, x1 + 0.08, z0 - 0.12, z0, - 0.1, 0.28, K[ 'stone_trim' ], 'sill' )
+	if col == 'upper2':
+		block( 0, W, 0, 0.16, - 0.05, 0.0, K[ 'stone_trim' ], 'string' )
+
+
+def house_shingle( col, rng ):
+
+	"""A Craftsman house: cedar shingles, white trim, wide windows of small panes."""
+	if col == 'entrance':
+		hole_wall( K[ 'shingle' ], [ ( 1.3, 2.3, 0.0, 2.2 ) ], depth = 0.2 )
+		block( 1.3, 2.3, 0.0, 2.2, 0.1, 0.15, K[ 'wood_door' ] )
+		for a, b in ( ( 1.16, 1.3 ), ( 2.3, 2.44 ) ):
+			block( a, b, 0, 2.34, - 0.05, 0.1, K[ 'trim' ] )
+		block( 1.16, 2.44, 2.2, 2.34, - 0.05, 0.1, K[ 'trim' ] )
+		block( 0.6, 3.0, 2.5, 2.62, - 1.6, 0, K[ 'trim' ], 'porch' )
+		for x in ( 0.7, 2.8 ):
+			block( x, x + 0.16, 0, 2.5, - 1.55, - 1.39, K[ 'trim' ], 'post' )
+		shingles( 0, H, skip = ( 1.16, 2.44, 0, 2.34 ) )
+		return
+	if col == 'upper2':
+		wall( K[ 'shingle' ], depth = 0.2 )
+		shingles( 0, H )
+		return
+	x0, x1, z0, z1 = 0.7, 2.9, 0.9, 2.45
+	hole_wall( K[ 'shingle' ], [ ( x0, x1, z0, z1 ) ], depth = 0.2 )
+	window( x0, x1, z0, z1, K[ 'trim' ], K[ 'clear_glass' ], recess = 0.16, mullions = 3, transom = z0 + ( z1 - z0 ) * 0.7, sill = K[ 'trim' ], rng = rng )
+	for a, b in ( ( x0 - 0.14, x0 ), ( x1, x1 + 0.14 ) ):
+		block( a, b, z0 - 0.1, z1 + 0.16, - 0.06, 0.1, K[ 'trim' ] )
+	block( x0 - 0.14, x1 + 0.14, z1, z1 + 0.16, - 0.06, 0.1, K[ 'trim' ] )
+	shingles( 0, H, skip = ( x0 - 0.14, x1 + 0.14, z0 - 0.1, z1 + 0.16 ) )
+
+
+def shingles( z0, z1, skip = None ):
+
+	"""Rows of cedar shingles, each a little proud of the one above, their joints staggered."""
+	z, row = z0, 0
+	while z < z1 - 1e-6:
+		x = - 0.12 * ( row % 2 )
+		while x < W:
+			a, b = max( 0, x ), min( W, x + 0.2 )
+			if not ( skip and a < skip[ 1 ] and b > skip[ 0 ] and z < skip[ 3 ] and z + 0.18 > skip[ 2 ] ):
+				block( a + 0.006, b - 0.006, z, min( z1, z + 0.18 ), - 0.03, 0.02, K[ 'shingle' ], 'shingle' )
+			x += 0.2
+		z += 0.18
+		row += 1
+
+
+def house_special( col, rng ):
+
+	"""A Vancouver Special: brick below, stucco above with wide aluminium windows and a deck rail."""
+	if col in ( 'ground', 'entrance' ):
+		skin = K[ 'brick_brown' ]
+		if col == 'entrance':
+			hole_wall( skin, [ ( 1.3, 2.3, 0.0, 2.15 ) ], depth = 0.2 )
+			block( 1.3, 2.3, 0.0, 2.15, 0.1, 0.15, K[ 'metal_door' ] )
+		else:
+			hole_wall( skin, [ ( 0.6, 3.0, 0.9, 2.2 ) ], depth = 0.2 )
+			window( 0.6, 3.0, 0.9, 2.2, K[ 'alu' ], K[ 'clear_glass' ], recess = 0.15, mullions = 3, rng = rng )
+		block( 0, W, 2.6, H, - 0.05, 0.2, K[ 'stucco' ] )
+		return
+	hole_wall( K[ 'stucco' ], [ ( 0.35, 3.25, 0.8, 2.5 ) ], depth = 0.2 )
+	window( 0.35, 3.25, 0.8, 2.5, K[ 'alu' ], K[ 'clear_glass' ], recess = 0.14, mullions = 4, rng = rng )
+	if col == 'upper':
+		block( 0, W, 0.0, 0.12, - 1.0, 0.0, K[ 'slab' ], 'deck' )
+		for i in range( 19 ):
+			x = 0.05 + i * 3.5 / 18
+			block( x - 0.012, x + 0.012, 0.12, 1.0, - 0.98, - 0.95, K[ 'alu' ] )
+		block( 0, W, 0.97, 1.02, - 1.0, - 0.93, K[ 'alu' ] )
+
+
+def metal_panel( col, rng ):
+
+	"""A new office or lab: dark and light metal panels, long ribbon windows."""
+	if col in ( 'ground', 'entrance' ):
+		curtain_wall( K[ 'dark_glass' ], K[ 'panel_dark' ], K[ 'mullion_dark' ], 1.2, 0.45, rng, True, col == 'entrance' )
+		return
+	panel = K[ 'panel_light' ] if col == 'upper' else K[ 'panel_dark' ]
+	block( 0, W, 0, 1.05, - 0.02, 0.1, panel, 'panel' )
+	block( 0, W, 2.55, H, - 0.02, 0.1, panel, 'panel' )
+	for x in np.arange( 0, W, 0.9 ):
+		block( x, x + 0.012, 0, 1.05, - 0.03, - 0.02, K[ 'panel_dark' ] )
+		block( x, x + 0.012, 2.55, H, - 0.03, - 0.02, K[ 'panel_dark' ] )
+	for i in range( 4 ):
+		glazing( i * 0.9, ( i + 1 ) * 0.9, 1.05, 2.55, 0.12, K[ 'dark_glass' ] if col == 'upper2' else K[ 'clear_glass' ], rng )
+		block( i * 0.9 - 0.03, i * 0.9 + 0.03, 1.05, 2.55, 0.0, 0.12, K[ 'mullion_dark' ] )
+	block( 0, W, 1.02, 1.08, - 0.05, 0.12, K[ 'mullion_dark' ] )
+
+
+def lowrise_wood( col, rng ):
+
+	"""A four-storey wood-frame condo: two colours of fibre-cement panel, stacked windows, a Juliet rail."""
+	if col in ( 'ground', 'entrance' ):
+		hole_wall( K[ 'fibre_b' ], [ ( 0.5, 3.1, 0.0 if col == 'entrance' else 0.8, 2.6 ) ], depth = 0.2 )
+		window( 0.5, 3.1, 0.0 if col == 'entrance' else 0.8, 2.6, K[ 'dark_trim' ], K[ 'shop_glass' ] if col == 'entrance' else K[ 'clear_glass' ], recess = 0.14, mullions = 2, rng = rng )
+		if col == 'ground':
+			block( 0.2, 3.4, 0, 0.55, - 0.7, 0, K[ 'planter' ] )
+		return
+	dark = col == 'upper2'
+	skin = K[ 'fibre_b' ] if dark else K[ 'fibre_a' ]
+	hole_wall( skin, [ ( 0.6, 1.7, 0.5, 2.6 ), ( 2.2, 3.1, 1.0, 2.6 ) ], depth = 0.2 )
+	window( 0.6, 1.7, 0.5, 2.6, K[ 'dark_trim' ], K[ 'clear_glass' ], recess = 0.12, mullions = 1, transom = 1.1, rng = rng )
+	window( 2.2, 3.1, 1.0, 2.6, K[ 'dark_trim' ], K[ 'clear_glass' ], recess = 0.12, mullions = 1, rng = rng )
+	for x in np.arange( 0, W, 1.2 ):
+		block( x, x + 0.015, 0, H, - 0.012, 0, K[ 'fibre_b' ] if not dark else K[ 'fibre_a' ] )
+	block( 0.6, 1.7, 0.5, 1.45, - 0.12, - 0.1, K[ 'dark_trim' ], 'juliet' )
+	for x in np.linspace( 0.62, 1.68, 9 ):
+		block( x - 0.01, x + 0.01, 0.5, 1.45, - 0.12, - 0.1, K[ 'dark_trim' ] )
+
+
+
 def build_tile( style, col, rng ):
 
 	g = K
@@ -651,6 +843,26 @@ def build_tile( style, col, rng ):
 		civic( col, rng )
 	elif style == 'shed':
 		shed( col, rng )
+	elif style == 'glass_green':
+		curtain_wall( g[ 'green_glass' ], g[ 'spandrel_green' ], g[ 'mullion' ], 1.2, 0.5, rng, col in ( 'ground', 'entrance' ), col == 'entrance' )
+	elif style == 'glass_banded':
+		curtain_wall( g[ 'blue_glass' ], g[ 'band_white' ], g[ 'alu' ], 1.8, 1.05, rng, col in ( 'ground', 'entrance' ), col == 'entrance' )
+	elif style == 'tower_white':
+		tower_white( col, rng )
+	elif style == 'tower_rails':
+		tower_rails( col, rng )
+	elif style == 'masonry_cream':
+		masonry( g[ 'cream_brick' ], col, rng )
+	elif style == 'heritage_stone':
+		masonry( g[ 'sandstone' ], col, rng, arched = True )
+	elif style == 'house_shingle':
+		house_shingle( col, rng )
+	elif style == 'house_special':
+		house_special( col, rng )
+	elif style == 'metal_panel':
+		metal_panel( col, rng )
+	elif style == 'lowrise_wood':
+		lowrise_wood( col, rng )
 
 
 # --- rendering -----------------------------------------------------------------------------
