@@ -438,8 +438,9 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			assert.equal( await page.locator( '#orrery .orrery-intro' ).isVisible(), true );
 			assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /built from real spacecraft maps/ );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-describedby' ), 'orrery-intro' );
-			// The first time: the whole Solar System, nothing chosen.
-			assert.equal( await sheetShown( page ), false );
+			// The first time (since 2026-12-18): the Earth framed close, its sheet up with Drive.
+			assert.equal( await sheetShown( page ), true );
+			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'The Earth' );
 			await page.waitForTimeout( 2000 );
 			assert.deepEqual( worldFiles( page ), [], 'a world\'s files fetched behind the orrery' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );

@@ -1425,8 +1425,10 @@ export function createOrrery( {
 		window.addEventListener( 'keydown', guard, true );
 		relayout();
 		settledOnce = false;
-		// The world last picked here, its sheet up and Drive in focus (a plain load's first open).
-		const lastWorld = last ? readStored( LAST_WORLD ) : null;
+		// The world last picked here, its sheet up and Drive in focus (a plain load's first open); a
+		// first-timer's, the Earth's (since 2026-12-18, the owner's pick: framed close with the Moon,
+		// not the whole Solar System from far off, so the first view is a world to drive on).
+		const lastWorld = last ? readStored( LAST_WORLD ) ?? 'earth' : null;
 		if ( lastWorld && bodyById[ lastWorld ]?.world ) {
 
 			choose( lastWorld );
