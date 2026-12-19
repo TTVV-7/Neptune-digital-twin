@@ -1,0 +1,562 @@
+[
+ {
+  "name": "Steamworks",
+  "kind": "alcohol",
+  "lat": 49.2848692,
+  "lon": -123.110987,
+  "street": "Water Street",
+  "number": "375"
+ },
+ {
+  "name": "One Of A Few",
+  "kind": "clothes",
+  "lat": 49.2844836,
+  "lon": -123.11021,
+  "street": "Water Street",
+  "number": "354"
+ },
+ {
+  "name": "Gastown Steam Clock",
+  "kind": "clock",
+  "lat": 49.2843841,
+  "lon": -123.10889,
+  "street": "Water Street",
+  "number": "305"
+ },
+ {
+  "name": "Water Street Cafe",
+  "kind": "restaurant",
+  "lat": 49.2842334,
+  "lon": -123.109032,
+  "street": "Water Street",
+  "number": "300"
+ },
+ {
+  "name": "Lee's Donuts",
+  "kind": "cafe",
+  "lat": 49.284394,
+  "lon": -123.108567,
+  "street": "Water Street",
+  "number": "199"
+ },
+ {
+  "name": "Black Frog Eatery",
+  "kind": "pub",
+  "lat": 49.2846074,
+  "lon": -123.1085113,
+  "street": "Cambie Street",
+  "number": "108"
+ },
+ {
+  "name": "Al Porto Ristorante",
+  "kind": "restaurant",
+  "lat": 49.2847007,
+  "lon": -123.1094058,
+  "street": "Water Street",
+  "number": "321"
+ },
+ {
+  "name": "Momo Sushi",
+  "kind": "restaurant",
+  "lat": 49.2847089,
+  "lon": -123.110228,
+  "street": "Water Street",
+  "number": "375"
+ },
+ {
+  "name": "Ketaiya",
+  "kind": "mobile_phone",
+  "lat": 49.2841962,
+  "lon": -123.1097737,
+  "street": "Water Street",
+  "number": "332"
+ },
+ {
+  "name": "Rowan Sky",
+  "kind": "shoes",
+  "lat": 49.2838625,
+  "lon": -123.1098862,
+  "street": "West Cordova Street",
+  "number": "334"
+ },
+ {
+  "name": "FvH Stamps",
+  "kind": "collector",
+  "lat": 49.2838899,
+  "lon": -123.1099257,
+  "street": "West Cordova Street",
+  "number": "340"
+ },
+ {
+  "name": "Block",
+  "kind": "clothes",
+  "lat": 49.2839139,
+  "lon": -123.109963,
+  "street": "West Cordova Street",
+  "number": "350"
+ },
+ {
+  "name": "Durant Sessions",
+  "kind": "optician",
+  "lat": 49.2839284,
+  "lon": -123.1095483,
+  "street": "West Cordova Street",
+  "number": "315"
+ },
+ {
+  "name": "Timbertrain Coffee Roasters",
+  "kind": "cafe",
+  "lat": 49.2839055,
+  "lon": -123.1094962,
+  "street": "West Cordova Street",
+  "number": "311"
+ },
+ {
+  "name": "Roldorf & Co",
+  "kind": "watches",
+  "lat": 49.283846,
+  "lon": -123.109409,
+  "street": "West Cordova Street",
+  "number": "307"
+ },
+ {
+  "name": "Uniques",
+  "kind": "antiques",
+  "lat": 49.2839666,
+  "lon": -123.1095982,
+  "street": "West Cordova Street",
+  "number": "319"
+ },
+ {
+  "name": "Colour Box",
+  "kind": "hairdresser",
+  "lat": 49.2838223,
+  "lon": -123.109353,
+  "street": "West Cordova Street",
+  "number": "305"
+ },
+ {
+  "name": "Rocket Reprographics",
+  "kind": "photographic_laboratory",
+  "lat": 49.284242,
+  "lon": -123.1100202,
+  "street": "West Cordova Street",
+  "number": "403"
+ },
+ {
+  "name": "Floba Flower Boutique",
+  "kind": "florist",
+  "lat": 49.2840948,
+  "lon": -123.110255,
+  "street": "West Cordova Street",
+  "number": "422"
+ },
+ {
+  "name": "Arteminisia",
+  "kind": "clothes",
+  "lat": 49.284185,
+  "lon": -123.110408,
+  "street": "West Cordova Street",
+  "number": "452"
+ },
+ {
+  "name": "#NFSGASTOWN",
+  "kind": "shoes",
+  "lat": 49.2844762,
+  "lon": -123.110867,
+  "street": "West Cordova Street",
+  "number": "486"
+ },
+ {
+  "name": "Monaco Cafe",
+  "kind": "cafe",
+  "lat": 49.2845195,
+  "lon": -123.110442,
+  "street": "Water Street",
+  "number": "356"
+ },
+ {
+  "name": "Bricault Design",
+  "kind": "architect",
+  "lat": 49.2842893,
+  "lon": -123.1100877,
+  "street": "West Cordova Street",
+  "number": "406"
+ },
+ {
+  "name": "Honey Gifts",
+  "kind": "erotic",
+  "lat": 49.2843294,
+  "lon": -123.1101621,
+  "street": "West Cordova Street",
+  "number": "413"
+ },
+ {
+  "name": "Kitchx Wholesale",
+  "kind": "houseware",
+  "lat": 49.2843882,
+  "lon": -123.110715,
+  "street": "West Cordova Street",
+  "number": "466"
+ },
+ {
+  "name": "Cambie & Water",
+  "kind": "bicycle_rental",
+  "lat": 49.2846283,
+  "lon": -123.1086152,
+  "street": null,
+  "number": null
+ },
+ {
+  "name": "Inuit Gallery",
+  "kind": "art",
+  "lat": 49.2841534,
+  "lon": -123.108692,
+  "street": "Cambie Street",
+  "number": "206"
+ },
+ {
+  "name": "MAKE Vancouver",
+  "kind": "gift",
+  "lat": 49.2841744,
+  "lon": -123.108612,
+  "street": "Water Street",
+  "number": "170"
+ },
+ {
+  "name": "Pourhouse",
+  "kind": "pub",
+  "lat": 49.2841314,
+  "lon": -123.1083829,
+  "street": "Water Street",
+  "number": "162"
+ },
+ {
+  "name": "Coastal People",
+  "kind": "gallery",
+  "lat": 49.2843454,
+  "lon": -123.1095772,
+  "street": "Water Street",
+  "number": "332"
+ },
+ {
+  "name": "Canadian Souvenirs",
+  "kind": "gift",
+  "lat": 49.2843658,
+  "lon": -123.10842,
+  "street": "Water Street",
+  "number": "175"
+ },
+ {
+  "name": "Ammolite & Jade",
+  "kind": "jewelry",
+  "lat": 49.2844964,
+  "lon": -123.1090783,
+  "street": "Water Street",
+  "number": "313"
+ },
+ {
+  "name": "Inform Kitchens",
+  "kind": "kitchen",
+  "lat": 49.2839561,
+  "lon": -123.1061258,
+  "street": "Water Street",
+  "number": "97"
+ },
+ {
+  "name": "Australian Boot Company",
+  "kind": "shoes",
+  "lat": 49.2842182,
+  "lon": -123.107621,
+  "street": "Water Street",
+  "number": "137"
+ },
+ {
+  "name": "Little Mountain Gallery",
+  "kind": "events_venue",
+  "lat": 49.2838607,
+  "lon": -123.1068911,
+  "street": "Water Street",
+  "number": "110"
+ },
+ {
+  "name": "Water Street Cannabis",
+  "kind": "cannabis",
+  "lat": 49.2844391,
+  "lon": -123.1100257,
+  "street": "Water Street",
+  "number": "348"
+ },
+ {
+  "name": "Olde Tyme Candy Shoppe",
+  "kind": "confectionery",
+  "lat": 49.284263,
+  "lon": -123.1091168,
+  "street": "Water Street",
+  "number": "306"
+ },
+ {
+  "name": "Vancouver Film School Production Centre",
+  "kind": "college",
+  "lat": 49.2839827,
+  "lon": -123.1075405,
+  "street": "Water Street",
+  "number": "142"
+ },
+ {
+  "name": "Lock and Mortice",
+  "kind": "furniture",
+  "lat": 49.2843744,
+  "lon": -123.1097077,
+  "street": "Water Street",
+  "number": "332"
+ },
+ {
+  "name": "Sino Bright School BC",
+  "kind": "school",
+  "lat": 49.2842936,
+  "lon": -123.1095896,
+  "street": "Water Street",
+  "number": "328"
+ },
+ {
+  "name": "Tantra Fitness",
+  "kind": "fitness_centre",
+  "lat": 49.2843066,
+  "lon": -123.1093807,
+  "street": "Water Street",
+  "number": "314"
+ },
+ {
+  "name": "Cigar Connoisseurs",
+  "kind": "tobacco",
+  "lat": 49.2844195,
+  "lon": -123.1099317,
+  "street": "Water Street",
+  "number": "346"
+ },
+ {
+  "name": "Playhaus Nightclub",
+  "kind": "nightclub",
+  "lat": 49.284452,
+  "lon": -123.1101023,
+  "street": "Water Street",
+  "number": "350"
+ },
+ {
+  "name": "Guu with Otokomae",
+  "kind": "restaurant",
+  "lat": 49.2847383,
+  "lon": -123.1103729,
+  "street": "Water Street",
+  "number": "375"
+ },
+ {
+  "name": "Out & About Botique",
+  "kind": "clothes",
+  "lat": 49.2840431,
+  "lon": -123.109703,
+  "street": "West Cordova Street",
+  "number": "321"
+ },
+ {
+  "name": "Caf\u00e9 Kitsun\u00e9",
+  "kind": "coffee",
+  "lat": 49.284314,
+  "lon": -123.1081153,
+  "street": "Water Street",
+  "number": "157"
+ },
+ {
+  "name": "Trees Organic Coffee",
+  "kind": "cafe",
+  "lat": 49.2845171,
+  "lon": -123.1092219,
+  "street": "Water Street",
+  "number": "321"
+ },
+ {
+  "name": "Hudson House Trading Company",
+  "kind": "gift",
+  "lat": 49.284561,
+  "lon": -123.1094514,
+  "street": null,
+  "number": null
+ },
+ {
+  "name": "Herschel Supply",
+  "kind": "clothes",
+  "lat": 49.2846422,
+  "lon": -123.1098823,
+  "street": "Water Street",
+  "number": "347"
+ },
+ {
+  "name": "OAK + FORT",
+  "kind": "clothes",
+  "lat": 49.2842797,
+  "lon": -123.1079099,
+  "street": "Water Street",
+  "number": "151"
+ },
+ {
+  "name": "Straight Outta Brooklyn Pizza",
+  "kind": "restaurant",
+  "lat": 49.283885,
+  "lon": -123.1070422,
+  "street": "Water Street",
+  "number": "114"
+ },
+ {
+  "name": "Silver Gallery",
+  "kind": "art",
+  "lat": 49.2842816,
+  "lon": -123.1092431,
+  "street": "Water Street",
+  "number": "312"
+ },
+ {
+  "name": "Arcane Body Arts",
+  "kind": "tattoo",
+  "lat": 49.2843113,
+  "lon": -123.1097417,
+  "street": "Water Street",
+  "number": "332"
+ },
+ {
+  "name": "Menu Skateboard Shop",
+  "kind": "clothes",
+  "lat": 49.284252,
+  "lon": -123.1097652,
+  "street": "Water Street",
+  "number": "332"
+ },
+ {
+  "name": "FLO",
+  "kind": "charging_station",
+  "lat": 49.2839755,
+  "lon": -123.1080873,
+  "street": null,
+  "number": null
+ },
+ {
+  "name": "Vancouver Whitecaps Official Store",
+  "kind": "clothes",
+  "lat": 49.2847776,
+  "lon": -123.1107503,
+  "street": "Water Street",
+  "number": "385"
+ },
+ {
+  "name": "Oakberry A\u00e7a\u00ed bowls",
+  "kind": "fast_food",
+  "lat": 49.2848095,
+  "lon": -123.1108687,
+  "street": "Water Street",
+  "number": "389"
+ },
+ {
+  "name": "Artina's Hand Crafted Canadian Jewellery",
+  "kind": "fashion_accessories",
+  "lat": 49.2847931,
+  "lon": -123.1108099,
+  "street": "Water Street",
+  "number": "387"
+ },
+ {
+  "name": "Zaidi Leather Studios",
+  "kind": "clothes",
+  "lat": 49.2838031,
+  "lon": -123.1098126,
+  "street": "West Cordova Street",
+  "number": "330"
+ },
+ {
+  "name": "Poke N Chat",
+  "kind": "restaurant",
+  "lat": 49.2842463,
+  "lon": -123.1091709,
+  "street": "Water Street",
+  "number": "306"
+ },
+ {
+  "name": "The Latest Scoop",
+  "kind": "clothes",
+  "lat": 49.2844685,
+  "lon": -123.109004,
+  "street": "Water Street",
+  "number": "305"
+ },
+ {
+  "name": "Silvestre Deli & Bistro",
+  "kind": "restaurant",
+  "lat": 49.2845097,
+  "lon": -123.1091416,
+  "street": "Water Street",
+  "number": "317"
+ },
+ {
+  "name": "Cambie Smoke & Vape Shop",
+  "kind": "e-cigarette",
+  "lat": 49.2839221,
+  "lon": -123.1091332,
+  "street": "Cambie Street",
+  "number": "231"
+ },
+ {
+  "name": "Microsoft Waterfront Office",
+  "kind": "it",
+  "lat": 49.2844424,
+  "lon": -123.1079591,
+  "street": "Water Street",
+  "number": "155"
+ },
+ {
+  "name": "Kitchen Infinity Atelier",
+  "kind": "kitchen",
+  "lat": 49.2840317,
+  "lon": -123.1065716,
+  "street": "Water Street",
+  "number": "101"
+ },
+ {
+  "name": "Maison Kitsune",
+  "kind": "clothes",
+  "lat": 49.2843278,
+  "lon": -123.1081795,
+  "street": "Water Street",
+  "number": "159"
+ },
+ {
+  "name": "Kit + Ace",
+  "kind": "clothes",
+  "lat": 49.2843367,
+  "lon": -123.1082718,
+  "street": "Water Street",
+  "number": "165"
+ },
+ {
+  "name": "Lovenote Bride",
+  "kind": "clothes",
+  "lat": 49.2838869,
+  "lon": -123.1091465,
+  "street": "Cambie Street",
+  "number": "235"
+ },
+ {
+  "name": "Global Relay Communications",
+  "kind": "company",
+  "lat": 49.2839881,
+  "lon": -123.1085694,
+  "street": "Cambie Street",
+  "number": "220"
+ },
+ {
+  "name": "Impark",
+  "kind": "parking",
+  "lat": 49.28510392222222,
+  "lon": -123.10998383333335,
+  "street": "Cambie Street",
+  "number": "99"
+ }
+]

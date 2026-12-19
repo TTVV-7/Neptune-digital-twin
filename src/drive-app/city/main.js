@@ -1,11 +1,20 @@
-import { Color, Fog, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Box3, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
-import { buildCity, loadCity } from './build.js';
+import { loadHero } from './hero.js';
+import { weatherHero } from './surface.js';
+import { buildShops, loadShops } from './shops.js';
+import { buildFar, loadFar } from './far.js';
+import { cityLook } from './look.js';
+import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
+import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
+import { buildProps, loadProps } from './props.js';
+import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -15,19 +24,61 @@ import { CITIES } from './cities.js';
 // back to the menu. Rides locked in World Drive stay locked here.
 
 const $ = id => document.getElementById( id );
-const SKY = new Color( 0xbcd6ea );
+const SKY = new Color( 0xdde8ef );
 
 const renderer = new WebGLRenderer( { antialias: true, logarithmicDepthBuffer: true } );
 renderer.setPixelRatio( Math.min( window.devicePixelRatio, 2 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
+renderer.toneMapping = ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
 scene.background = SKY;
 scene.fog = new Fog( SKY, 800, 6500 );
-addLights( scene );
-scene.background = SKY;
+const lights = addLights( scene );
+// An afternoon sun, low in the south-southwest (x is west here, z north), warm, so the buildings
+// throw long shadows across the streets; a dimmer sky light so the shade reads as shade.
+lights.hemisphere.intensity = 0.75;
+lights.sun.intensity = 3.4;
+lights.sun.color.set( 0xfff0dc );
+lights.sun.position.set( 0.32, 0.44, - 0.8 );
+// Keep the shadow pass local and leave touch devices their texture budget.
+const shadows = navigator.maxTouchPoints === 0;
+facadeSun.copy( lights.sun.position ).normalize();
+const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
+// Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings' ] );
+if ( shadows ) {
+
+	renderer.shadowMap.enabled = lights.sun.castShadow = true;
+	renderer.shadowMap.type = PCFSoftShadowMap;
+	scene.add( lights.sun.target );
+	const shadow = lights.sun.shadow;
+	// 2048 over 130 m: about 6 cm a texel, sharp enough for window ledges and lamp posts.
+	shadow.mapSize.set( 2048, 2048 );
+	Object.assign( shadow.camera, { left: - 65, right: 65, bottom: - 65, top: 65, near: 1, far: 320 } );
+	shadow.camera.updateProjectionMatrix();
+	shadow.normalBias = 0.12;
+	shadow.bias = - 0.0004;
+	shadow.radius = 3;
+
+}
+
+// The sky the glass towers (and everything else a little) reflect.
+const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() } );
+scene.environment = sky.texture;
+scene.add( sky.dome );
+scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, 0.5, 30000 );
+// The finishing pass (look.js), on a computer, once it's loaded.
+let look = null;
+cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
+
+	look = made;
+	look?.setSize( window.innerWidth, window.innerHeight );
+
+} );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
@@ -78,6 +129,7 @@ async function openCity( id ) {
 		const data = await loadCity( spec.file );
 		if ( city ) {
 
+			city.props?.dispose();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
 
@@ -92,13 +144,77 @@ async function openCity( id ) {
 		}
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
-		const built = buildCity( data, { trees: new URLSearchParams( location.search ).get( 'trees' ) !== '0' } );
+		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
+		const hero = await loadHero( data, shadows );
+		const built = buildCity( data, { exclude: hero?.exclude } );
+		if ( hero ) built.colliders.add( hero.scene );
+		if ( hero ) weatherHero( hero.scene, built.heightAt );
+		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
+		built.shops = buildShops( await loadShops( spec.file ), built.footprints, built.heightAt );
+		built.group.add( built.shops.group );
+		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
+		// where the Gastown block has its own).
+		const walkData = await loadWalks( spec.file );
+		if ( walkData ) {
+
+			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
+			const { walks, curbs } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			const flat = built.colliders.getObjectByName( 'sidewalks' );
+			if ( flat ) {
+
+				built.colliders.remove( flat );
+				flat.geometry.dispose();
+
+			}
+
+			built.colliders.add( walks );
+			built.group.add( curbs );
+
+		}
+
+		// Painted crossings where OpenStreetMap maps them.
+		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ) } ) );
+		// The mountains and shores round it, out to the horizon.
+		const far = await loadFar( spec.file );
+		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
+		built.farCredit = far?.credit;
+		if ( shadows ) built.group.traverse( o => {
+
+			if ( o.isMesh ) o.receiveShadow = true;
+			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
+
+		} );
 		useFastRaycast( built.colliders );
 		scene.add( built.group );
+		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
+		try {
+
+			const props = buildProps( data, await loadProps(), { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), trees } );
+			built.group.add( props.group );
+			built.props = props;
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no trees or street things', err );
+
+		}
+
+		// The landmarks (Blender's models), solid like the buildings.
+		try {
+
+			built.colliders.add( buildLandmarks( data, await loadLandmarks(), { at: built.heightAt } ) );
+			useFastRaycast( built.colliders );
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no landmarks', err );
+
+		}
+
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' );
+		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		query.set( 'city', spec.id );
@@ -134,6 +250,11 @@ async function drive() {
 		if ( driver.active ) driver.stop();
 		if ( state.entry ) models.remove( state.entry );
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
+		if ( shadows ) state.entry.pivot.traverse( o => {
+
+			if ( o.isMesh ) o.castShadow = true;
+
+		} );
 		state.vehicle = vehicle;
 		resume();
 
@@ -158,17 +279,42 @@ window.addEventListener( 'resize', () => {
 	camera.aspect = window.innerWidth / window.innerHeight;
 	camera.updateProjectionMatrix();
 	renderer.setSize( window.innerWidth, window.innerHeight );
+	look?.setSize( window.innerWidth, window.innerHeight );
 
 } );
 
 const timer = new Timer();
+const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const dt = Math.min( timer.getDelta(), 0.1 );
+	const { east, north } = driver;
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
-	renderer.render( scene, camera );
+	city?.props?.update( camera, driver, dt, east, north );
+	city?.shops?.update( camera.position );
+	sky.dome.position.copy( camera.position );
+	if ( shadows ) {
+
+		// The shadow box follows what's in view: around the car when driving, else a little ahead of
+		// the camera on the ground, snapped to whole texels so shadow edges don't crawl as it moves.
+		const target = lights.sun.target.position;
+		if ( driver.active ) target.set( - driver.east, driver.y, driver.north );
+		else if ( city ) {
+
+			camera.getWorldDirection( ahead );
+			target.copy( camera.position ).addScaledVector( ahead.setY( 0 ).normalize(), 30 );
+			target.y = city.heightAt( - target.x, target.z );
+
+		}
+
+		target.multiplyScalar( 16 ).round().divideScalar( 16 );
+		lights.sun.position.copy( target ).add( sunOffset );
+
+	}
+	if ( look ) look.render();
+	else renderer.render( scene, camera );
 
 } );
 

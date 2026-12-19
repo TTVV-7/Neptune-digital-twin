@@ -1,0 +1,197 @@
+import {
+	BufferAttribute,
+	BufferGeometry,
+	CatmullRomCurve3,
+	DoubleSide,
+	Group,
+	Mesh,
+	MeshStandardMaterial,
+	TubeGeometry,
+	Vector3,
+} from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+// A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
+// (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
+// its suspension bridges (city.bridges): their towers where they stand along the deck, the main
+// cables hanging between them and the anchorages, the hangers down to the deck and the deck's
+// stiffening girders. Everything here is solid: drive onto Canada Place's roof, into a tower.
+
+// Blender's landmarks, and the ones made with hi3D (from our own prompts and pictures, shrunk by
+// scripts/blender/hi3d-prop.py), each file's nodes by name.
+const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
+let loading = null;
+
+export function loadLandmarks() {
+
+	const loader = new GLTFLoader();
+	loading ??= Promise.all( URLS.map( url => loader.loadAsync( url ).then( gltf => gltf.scene.children, err => {
+
+		console.warn( 'City Drive: no', url, err );
+		return [];
+
+	} ) ) ).then( lists => Object.fromEntries( lists.flat().map( node => [ node.name, node ] ) ) );
+	return loading;
+
+}
+
+// The scene's turn (about y) that points a model's +x along a map direction (east, north).
+const turnToward = ( east, north ) => Math.PI + Math.atan2( north, east );
+
+export function buildLandmarks( city, models, { at } ) {
+
+	const group = new Group();
+	group.name = 'landmarks';
+	for ( const landmark of city.landmarks ?? [] ) {
+
+		const model = models[ landmark.id.replace( /-/g, '_' ) ];
+		if ( ! model ) continue;
+		const copy = model.clone();
+		const [ east, north ] = landmark.at;
+		const heading = landmark.heading * Math.PI / 180;
+		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
+		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
+		const y = Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
+		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
+		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
+		copy.name = landmark.id;
+		group.add( copy );
+
+	}
+
+	for ( const bridge of city.bridges ?? [] ) group.add( suspensionBridge( bridge, models, at ) );
+	return group;
+
+}
+
+const GREEN = new MeshStandardMaterial( { color: 0x4f7f62, roughness: 0.55, metalness: 0.3, side: DoubleSide } );
+const CABLE = new MeshStandardMaterial( { color: 0x5d8a6c, roughness: 0.5, metalness: 0.4, side: DoubleSide } );
+
+function suspensionBridge( bridge, models, at ) {
+
+	const group = new Group();
+	group.name = bridge.id;
+	const [ e0, n0, e1, n1 ] = bridge.line;
+	const length = Math.hypot( e1 - e0, n1 - n0 );
+	const dir = [ ( e1 - e0 ) / length, ( n1 - n0 ) / length ];
+	const across = [ - dir[ 1 ], dir[ 0 ] ];
+	const deck = d => {
+
+		const i = Math.min( Math.max( d / 10, 0 ), bridge.deck.length - 1.001 );
+		const k = Math.floor( i ), f = i - k;
+		return bridge.deck[ k ][ 1 ] * ( 1 - f ) + bridge.deck[ k + 1 ][ 1 ] * f;
+
+	};
+
+	// (east, north) at a distance along and a distance across (to the left).
+	const spot = ( d, side ) => [ e0 + dir[ 0 ] * d + across[ 0 ] * side, n0 + dir[ 1 ] * d + across[ 1 ] * side ];
+	const scene = ( d, side, y ) => {
+
+		const [ e, n ] = spot( d, side );
+		return new Vector3( - e, y, n );
+
+	};
+
+	const [ t0, t1 ] = bridge.towers;
+	const top = bridge.tower_top;
+	const tower = models.lions_gate_tower;
+	for ( const d of bridge.towers ) {
+
+		if ( ! tower ) break;
+		const copy = tower.clone();
+		const [ e, n ] = spot( d, 0 );
+		copy.position.set( - e, Math.max( 0, at( e, n ) ) - 2, n );
+		copy.rotation.y = turnToward( dir[ 0 ], dir[ 1 ] );
+		group.add( copy );
+
+	}
+
+	// The main cables: from an anchorage at each end of the suspended part, up over the towers' tops
+	// and sagging between them, a cable each side.
+	// (The side spans are as long as each other: the suspended part ends as far past the second
+	// tower as the first is from the start.)
+	const end = Math.min( t1 + t0, length );
+	const sag = ( d ) => {
+
+		if ( d <= t0 ) return deck( 0 ) + 3 + ( top - deck( 0 ) - 3 ) * ( d / t0 ) ** 1.6;
+		if ( d >= t1 ) return deck( end ) + 3 + ( top - deck( end ) - 3 ) * ( ( end - d ) / ( end - t1 ) ) ** 1.6;
+		const m = ( t0 + t1 ) / 2, half = ( t1 - t0 ) / 2;
+		const low = deck( m ) + 2.5;
+		return low + ( top - low ) * ( ( d - m ) / half ) ** 2;
+
+	};
+
+	const hangers = [];
+	for ( const side of [ - 8.5, 8.5 ] ) {
+
+		const points = [];
+		for ( let d = 0; d <= end; d += 6 ) points.push( scene( d, side, sag( d ) ) );
+		group.add( new Mesh( new TubeGeometry( new CatmullRomCurve3( points ), points.length * 2, 0.45, 6 ), CABLE ) );
+		for ( let d = 10; d < end - 5; d += 10 ) {
+
+			if ( Math.abs( d - t0 ) < 6 || Math.abs( d - t1 ) < 6 ) continue;
+			hangers.push( [ scene( d, side, sag( d ) ), scene( d, side, deck( d ) ) ] );
+
+		}
+
+	}
+
+	group.add( new Mesh( rods( hangers, 0.12 ), CABLE ) );
+	// The stiffening girders along each side of the suspended deck, 3 m deep.
+	const girders = [];
+	for ( const side of [ - 7.5, 7.5 ] ) {
+
+		for ( let d = 0; d < end; d += 10 ) girders.push( [ scene( d, side, deck( d ) - 0.2 ), scene( d + 10, side, deck( d + 10 ) - 0.2 ) ] );
+
+	}
+
+	group.add( new Mesh( panels( girders, 3 ), GREEN ) );
+	return group;
+
+}
+
+// Thin square rods between pairs of points, as one geometry.
+function rods( pairs, r ) {
+
+	const position = [];
+	const side = new Vector3( r, 0, 0 ), side2 = new Vector3( 0, 0, r );
+	for ( const [ a, b ] of pairs ) {
+
+		for ( const s of [ side, side2 ] ) {
+
+			const q = [ a.clone().add( s ), a.clone().sub( s ), b.clone().sub( s ), b.clone().add( s ) ];
+			position.push( ...q[ 0 ].toArray(), ...q[ 1 ].toArray(), ...q[ 2 ].toArray(), ...q[ 0 ].toArray(), ...q[ 2 ].toArray(), ...q[ 3 ].toArray() );
+
+		}
+
+	}
+
+	return geometryOf( position );
+
+}
+
+// Vertical panels hanging `depth` m under the line between pairs of points, as one geometry.
+function panels( pairs, depth ) {
+
+	const position = [];
+	for ( const [ a, b ] of pairs ) {
+
+		const a2 = a.clone(), b2 = b.clone();
+		a2.y -= depth; b2.y -= depth;
+		position.push( ...a.toArray(), ...b.toArray(), ...b2.toArray(), ...a.toArray(), ...b2.toArray(), ...a2.toArray() );
+
+	}
+
+	return geometryOf( position );
+
+}
+
+function geometryOf( position ) {
+
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
+	geometry.computeVertexNormals();
+	return geometry;
+
+}
