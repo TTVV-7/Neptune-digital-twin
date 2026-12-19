@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { claimGoal as goalHere, scout as scoutHere, rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -183,6 +183,20 @@ export const truckNow = () => truckOf( state?.colony ?? ( testing() ? testKept()
 export function discover( player, biome ) {
 
 	return act( player, '/api/colony/discover', { biome }, colony => discoverHere( colony, biome, nowMs() ) );
+
+}
+
+// Notes a deposit found by driving out to it (the page sees the car near it).
+export function scoutDeposit( player, deposit ) {
+
+	return act( player, '/api/colony/scout', { deposit }, colony => scoutHere( colony, deposit, nowMs() ) );
+
+}
+
+// Claims the guide's goal now showing, once done.
+export function claimGoal( player, goal ) {
+
+	return act( player, '/api/colony/goal', { goal }, colony => goalHere( colony, goal, nowMs() ) );
 
 }
 
