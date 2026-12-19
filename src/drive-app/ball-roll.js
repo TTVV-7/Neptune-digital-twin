@@ -1,32 +1,42 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { BALL, BALL_WORLD, DOME, GOAL, GOAL_LINE, KEEP, TRICKS, ballAhead, domeAt, edgeAt, footAt, goalIn, hitByCar, hitTricks, inArena, inDome, keepCar, kickStep, latLonOf, localOf, newTally, stepBall } from './ball-rules.js';
+import { ARENA, BALL, GOAL, LINE, depth, goalIn, hit, inward, keepIn, kickoff, newCar, stepBall, stepCar, vec } from './ball-arena.js';
+import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
 
-// The giant ball on Ceres (docs/world-drive.md, "The giant ball on Ceres"; ball-rules.js has its
-// physics and points): put down ahead of the car on every drop-in on Ceres, pushed and knocked
-// anywhere across its real ground (body.js's heights, craters and all), and brought back ahead of
-// the car if it's left KEEP.leash m behind. It plays in a glass dome (DOME) put down round it, which
-// it bounces off and never leaves; the car drives in and out by its doors, and under it the car's
-// gravity is heavier (gravity(), which main.js gives the Driver). The ball cam (Y, or the chip's
-// button) keeps the chase camera looking at the ball while it's near (FOCUS_NEAR m). Its model is made in Blender (scripts/blender/
-// ceres-ball.py, packed to rides/ceres-ball.glb), fetched the first time it's needed; a plain
-// sphere stands in until then. Hits are stunt tricks (driver.payTricks). Nothing here talks to the
-// Worker: it costs nothing to run. The longest kick is kept in this browser.
+// The ball arena on Ceres (docs/world-drive.md, "The ball arena on Ceres"; ball-arena.js has its
+// physics): a closed hall put down level on its own foundation just ahead of the car on every
+// drop-in on Ceres, the car starting inside it at the kickoff. Inside, the car's driven by the
+// arena's rules, not the Driver's (driver.arena, see updateArena in drive.js): its floor curves up
+// into its walls and its walls into its ceiling, and the car drives on all of them, jumps, dodges
+// and boosts; the ball and the car share its gravity. A goal in each end wall: the ball all the way
+// in is a goal (a burst, a sound, GOAL! and a trick), and it's back to the kickoff. Out and in by
+// the chip's buttons (Exit arena, Enter arena), never doors. Its camera stays inside the walls and
+// keeps the ball in view (the ball cam, Y or the chip's button). The ball's made in Blender
+// (scripts/blender/ceres-ball.py, packed to rides/ceres-ball.glb). Nothing here talks to the
+// Worker. The longest kick is kept in this browser.
 
 export const BALL_FILE = 'rides/ceres-ball.glb';
 const KEY = 'world-drive.ball-longest';
 const CAM_KEY = 'world-drive.ball-cam';
-// The ball cam looks at the ball only while it's this near (m), so it never swings the view round
-// to a ball left kilometres away.
-const FOCUS_NEAR = 350;
-const _ball = new Vector3();
+// Where the car starts: this far behind the ball, facing it.
+const KICKOFF_BACK = 40;
+// Put down outside by Exit arena: this far out from a long side, facing away.
+const OUT = 24;
+// The chase camera inside: this far behind the car and up off what it's on (m), and kept this far
+// in from the walls.
+const CAM = { back: 11, up: 3.6, look: 1.4, room: 1.5 };
+const _v = new Vector3();
+const _w = new Vector3();
+const _m = new Matrix4();
 const _q = new Quaternion();
-const _axis = new Vector3();
+const _qp = new Quaternion();
+const _x = new Vector3();
+const _y = new Vector3();
+const _z = new Vector3();
 
 let loading = null;
 function loadBall() {
@@ -94,38 +104,63 @@ function camSaved() {
 
 }
 
+// The arena's frame (x right, y ahead, z up) in its group's (y up, -z ahead).
+const toGroup = ( p, out = _v ) => out.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
+
 // app: bodyOf( id ), driver, root (#drive-ui), toast( text, ms ), stats, busy() (a challenge's run:
-// no ball then).
+// no arena then).
 export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats = null, busy = () => false } ) {
 
 	let world = null;
 	let body = null;
-	// The ball, in its frame: { x, y, z, vx, vy, vz, grounded }, and the frame's origin { lat, lon }.
+	// The arena where it's been put: { lat, lon (its middle), heading (degrees: its ahead), floor
+	// (its floor's height over the world's datum), low (the lowest ground under it) }, and what's
+	// drawn of it ({ group, colliders }).
+	let arena = null;
+	let built = null;
+	// The car inside (ball-arena.js' car), and whether it's in.
+	let car = null;
+	let inside = false;
+	// The ball (ball-arena.js' ball).
 	let ball = null;
-	let origin = null;
-	// Its dome, in the same frame: { x, y, z }, and what's drawn of it ({ group, walls }).
-	let dome = null;
-	let domeDrawn = null;
-	// The car under the dome now (its gravity: gravity()).
-	let carIn = false;
-	// The ball cam: wanted (kept in this browser), and on now (wanted, with the ball near).
 	let cam = camSaved();
-	let camNow = false;
-	// A goal just scored: { end, at (tally.time), burst } until the ball's back in the middle.
+	// A goal just scored: { end, at (tally.time) } until the kickoff.
 	let scored = null;
 	let goals = 0;
-	// The dome's walls the car hits (main.js adds this to what the Driver raycasts).
-	const colliders = new Group();
-	colliders.name = 'ball-dome-colliders';
+	let burst = null;
 	let tally = newTally( saved() );
-	// What's drawn: { group (the ball, turning), spin (its turn so far), shadow }.
+	// What's drawn of the ball: { group, spinner, stand, shadow }.
 	let drawn = null;
-	let last = null;
-	// A new place dropped into: the ball's put ahead of the car again.
+	// Its spin while it's off everything: the axis (the group's frame) and the rate (rad/s).
+	const spin = { axis: new Vector3( 1, 0, 0 ), rate: 0 };
+	// The camera, in the arena's frame: where it is and its up (eased after the car's).
+	let eye = null;
+	let camUp = [ 0, 0, 1 ];
+	// A new place dropped into: the arena's put ahead of the car again.
 	let fresh = true;
-	const hud = makeHud( root, () => setCam( ! cam ) );
-	// The ball cam's camera: the Driver asks where to look (the ball's middle, in the scene's frame).
-	driver.focus = () => drawn?.group.parent ? drawn.group.getWorldPosition( _ball ) : null;
+	let hint = true;
+	// The arena's walls the car hits outside it (main.js adds this to what the Driver raycasts).
+	const colliders = new Group();
+	colliders.name = 'ball-arena-colliders';
+	const hud = makeHud( root, { cam: () => setCam( ! cam ), door: () => ( inside ? leave() : enter() ) } );
+
+	// The Driver hands the car to these while it's inside (see updateArena in drive.js).
+	const hooks = {
+		on: false,
+		keys: [ 'KeyB', 'KeyQ', 'KeyE', 'KeyX' ],
+		drive,
+		camera: placeCamera,
+		reset() {
+
+			if ( ! inside ) return;
+			car = startCar();
+			eye = null;
+			hud.flash( 'Back to the kickoff spot' );
+
+		},
+	};
+	driver.arena = hooks;
+	driver.focusOn = false;
 
 	function setCam( on ) {
 
@@ -139,16 +174,15 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	}
 
-	// Y: the ball cam on or off, while the ball's about.
+	// Y: the ball cam on or off, inside.
 	addEventListener( 'keydown', event => {
 
 		if ( event.code !== 'KeyY' || event.repeat || event.ctrlKey || event.metaKey || event.altKey ) return;
 		if ( /^(INPUT|TEXTAREA|SELECT)$/.test( event.target?.tagName ?? '' ) || event.target?.isContentEditable ) return;
-		if ( world !== BALL_WORLD || ! ball || chipHidden() ) return;
+		if ( ! inside ) return;
 		setCam( ! cam );
 
 	} );
-	const chipHidden = () => !! root?.querySelector( '.ball-chip' )?.hidden;
 
 	function setWorld( id ) {
 
@@ -160,203 +194,345 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	}
 
 	const radius = () => WORLDS[ BALL_WORLD ].radius;
-	const groundIn = () => ( x, y ) => body.heightAt( ...latLonOf( origin, radius(), x, y ) ) ?? 0;
+
+	// The car's own size, for the ball (ball-arena.js' hit): a capsule along it.
+	function carSize() {
+
+		const length = driver.length ?? 4;
+		const height = driver.height ?? 1.5;
+		const width = driver.width ?? 2;
+		const r = Math.min( 1.8, Math.max( 0.7, Math.max( height, width ) * 0.42 ) );
+		return { middle: Math.max( r, height * 0.5 ), half: Math.max( 0.3, length / 2 - r ), radius: r };
+
+	}
+
+	function startCar() {
+
+		const fresh = newCar( [ 0, - KICKOFF_BACK, 0 ], 0 );
+		fresh.size = carSize();
+		return fresh;
+
+	}
 
 	// Every frame: car { lat, lon, above } while driving on the world (else null).
-	function update( dt, car, { paused = false } = {} ) {
+	function update( dt, carAt, { paused = false } = {} ) {
 
 		if ( paused ) return;
 		dt = Math.min( dt, 0.1 );
-		if ( world !== BALL_WORLD || ! car || busy() ) {
+		if ( world !== BALL_WORLD || ! carAt || busy() ) {
 
+			if ( inside ) {
+
+				// (A challenge's run, or out of the car: not in the arena any more.)
+				inside = false;
+				hooks.on = false;
+				arenaButtons( false );
+
+			}
 			hud.hide();
-			last = null;
-			carIn = false;
-			focus( false );
 			return;
 
 		}
 		body = bodyOf( world );
-		if ( ! body || body.heightAt( car.lat, car.lon ) == null ) return;
-		if ( fresh || ! ball ) put( car );
-		const ground = groundIn();
-		let { x, y } = localOf( origin, radius(), car.lat, car.lon );
-		const z = body.heightAt( car.lat, car.lon ) + car.above;
-		// Left far behind (or lost): back ahead of the car.
-		if ( Math.hypot( ball.x - x, ball.y - y ) > KEEP.leash ) {
+		if ( ! body || body.heightAt( carAt.lat, carAt.lon ) == null ) return;
+		if ( fresh || ! arena ) put( carAt );
+		if ( ! built ) return;
+		// Outside, the ball rolls on by itself (inside, drive steps it with the car).
+		if ( ! inside ) {
 
-			put( car );
-			( { x, y } = localOf( origin, radius(), car.lat, car.lon ) );
-			toast( '⚪ Your ball rolled back to you.', 3000 );
+			tally.time += dt;
+			if ( ! scored ) stepBall( ball, dt );
+			afterStep();
 
 		}
-		// The frame kept near the ball.
-		if ( Math.hypot( ball.x, ball.y ) > KEEP.reframe ) {
-
-			const [ lat, lon ] = latLonOf( origin, radius(), ball.x, ball.y );
-			if ( tally.kick ) {
-
-				tally.kick.x -= ball.x;
-				tally.kick.y -= ball.y;
-
-			}
-			x -= ball.x;
-			y -= ball.y;
-			if ( last ) {
-
-				last.x -= ball.x;
-				last.y -= ball.y;
-
-			}
-			origin = { lat, lon };
-			if ( dome ) {
-
-				dome.x -= ball.x;
-				dome.y -= ball.y;
-
-			}
-			ball.x = 0;
-			ball.y = 0;
-
-		}
-		// The car's velocity, from where it was (none on a jump of more than 30 m: a reset).
-		let was = last && Math.hypot( x - last.x, y - last.y, z - last.z ) < 30 ? last : null;
-		// Through the dome's glass but not a door: back on the side it came from, bounced back off it.
-		const back = driver.active && ! driver.aircraft?.on ? keepCar( dome, was, { x, y }, dome ? z - dome.z - footAt( dome, Math.atan2( x - dome.x, y - dome.y ) ) : 0 ) : null;
-		if ( back && driver.moveBy?.( back.x - x, back.y - y, driver.heading ) ) {
-
-			driver.speed = - ( driver.speed ?? 0 ) * 0.3;
-			( { x, y } = back );
-			was = null;
-
-		}
-		const carNow = { x, y, z, heading: driver.heading ?? 0, half: driver.half?.z ?? 2, vx: 0, vy: 0, vz: 0 };
-		if ( was ) {
-
-			const k = 1 / Math.max( dt, 1e-3 );
-			carNow.vx = ( x - last.x ) * k;
-			carNow.vy = ( y - last.y ) * k;
-			carNow.vz = ( z - last.z ) * k;
-
-		}
-		last = { x, y, z };
-
-		tally.time += dt;
-		if ( ! scored ) stepBall( ball, dt, ground, BALL.gravity, dome );
-		carIn = inArena( dome, x, y );
-		const end = scored ? 0 : goalIn( dome, ball );
-		if ( end ) goal( end, ground );
 		if ( scored && tally.time - scored.at > 2.4 ) hud.goalDone();
-		if ( scored && tally.time - scored.at > GOAL.reset ) kickoff( ground );
+		if ( scored && tally.time - scored.at > GOAL.reset ) restart();
 		burst?.step( dt );
-		let hitNow = false;
-		if ( driver.active && ! driver.aircraft?.on && ! scored ) {
+		draw( dt );
+		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals } );
+		else {
 
-			// Met along the way it came this frame (a few cm at a time), not only where it is now: a
-			// slow frame on a phone moves a fast car a metre or two, deep into the ball, and a touch
-			// that deep points up through it.
-			const steps = was ? Math.min( 10, Math.ceil( Math.hypot( x - was.x, y - was.y, z - was.z ) / 0.3 ) ) : 1;
-			let hit = null;
-			for ( let i = 1; i <= steps && ! hit; i ++ ) {
-
-				const k = i / steps;
-				hit = hitByCar( ball, was ? { ...carNow, x: was.x + ( x - was.x ) * k, y: was.y + ( y - was.y ) * k, z: was.z + ( z - was.z ) * k } : carNow );
-
-			}
-			if ( hit && hit.speed > 0 ) {
-
-				hitNow = hit.speed >= 1;
-				touched( hit, carNow, ground );
-
-			}
+			const { x, y } = arenaOf( carAt.lat, carAt.lon );
+			const away = Math.max( 0, Math.hypot( Math.max( 0, Math.abs( x ) - ARENA.width / 2 ), Math.max( 0, Math.abs( y ) - ARENA.length / 2 ) ) );
+			hud.show( { inside, away, goals } );
 
 		}
-		const kicked = kickStep( tally, ball, hitNow );
+
+	}
+
+	// A frame inside, from the Driver: the car and the ball stepped together (with their meetings)
+	// at 120 a second. Returns the car's pose for the Driver (in its pivot's parent's frame).
+	function drive( dt, input ) {
+
+		dt = Math.min( dt, 0.1 );
+		if ( ! car || ! built ) return poseOf( startCar() );
+		tally.time += dt;
+		const steps = Math.max( 1, Math.ceil( dt * 120 ) );
+		const h = dt / steps;
+		let best = null;
+		for ( let i = 0; i < steps; i ++ ) {
+
+			stepCar( car, input, h );
+			if ( scored ) continue;
+			stepBall( ball, h );
+			const met = hit( ball, car );
+			if ( met && met.speed > ( best?.speed ?? 0 ) ) best = met;
+
+		}
+		if ( best ) touched( best );
+		afterStep( !! best && best.speed >= 1 );
+		return poseOf( car );
+
+	}
+
+	// After a step: a goal, and a kick's length.
+	function afterStep( hitNow = false ) {
+
+		const end = scored ? 0 : goalIn( ball );
+		if ( end ) goal( end );
+		const kicked = kickStep( tally, ballFlat(), hitNow );
 		if ( kicked != null && kicked >= tally.longest && kicked > 20 ) {
 
 			save( tally.longest );
 			hud.flash( `Longest kick: ${ Math.round( kicked ) } m!` );
 
-		} else if ( kicked != null && kicked > 30 && ! hitNow ) {
+		}
 
-			hud.flash( `Kick: ${ Math.round( kicked ) } m` );
+	}
+
+	// (The ball as ball-rules' tally wants it.)
+	const ballFlat = () => ( { x: ball.p[ 0 ], y: ball.p[ 1 ], z: ball.p[ 2 ], vx: ball.v[ 0 ], vy: ball.v[ 1 ], vz: ball.v[ 2 ], grounded: ball.grounded } );
+
+	function touched( met ) {
+
+		const tricks = hitTricks( tally, met, ! car.grounded, ball.p[ 2 ] - BALL.radius );
+		if ( ! tricks.length ) return;
+		driver.payTricks?.( tricks );
+		stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
+		if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
+
+	}
+
+	// The car's pose for the Driver: its pivot's place and turn in the pivot's parent's frame (its
+	// model faces -Z, its right +X, its up +Y).
+	function poseOf( it ) {
+
+		const { group } = built;
+		group.updateMatrixWorld();
+		const right = vec.cross( it.f, it.u );
+		_m.makeBasis( toGroup( right, _x ), toGroup( it.u, _y ), toGroup( vec.scale( it.f, - 1 ), _z ) );
+		_q.setFromRotationMatrix( _m );
+		group.getWorldQuaternion( _qp );
+		_q.premultiply( _qp );
+		const position = group.localToWorld( toGroup( it.p, new Vector3() ) );
+		const parent = driver.entry?.pivot?.parent;
+		if ( parent ) {
+
+			parent.updateWorldMatrix( true, false );
+			parent.worldToLocal( position );
+			_q.premultiply( parent.getWorldQuaternion( _qp ).invert() );
 
 		}
-		draw( dt, ground );
-		const away = Math.max( 0, Math.hypot( ball.x - x, ball.y - y ) - BALL.radius );
-		// Under the dome, the ball cam's always looking at the ball; with no dome, while it's near.
-		focus( cam && ( dome ? carIn : away < FOCUS_NEAR ) );
-		hud.show( { away, touches: tally.touches, longest: tally.longest, cam, goals } );
+		return { position, quaternion: _q.clone(), speed: vec.dot( it.v, it.f ), vy: it.v[ 2 ], grounded: it.grounded, boosting: it.boosting };
+
+	}
+
+	// The camera inside: behind the car (on the line from the ball through it, with the ball cam),
+	// up off what it's on, its up eased after the car's on the walls (the world's in the air), and
+	// never out through the walls.
+	function placeCamera( dt, camera ) {
+
+		if ( ! car || ! built ) return;
+		const goalUp = car.grounded ? car.u : [ 0, 0, 1 ];
+		const ease = 1 - Math.exp( - dt * 5 );
+		camUp = vec.unit( vec.add( vec.scale( camUp, 1 - ease ), vec.scale( goalUp, ease ) ) );
+		const target = cam && ball && ! scored ? ball.p : vec.add( car.p, vec.scale( car.f, 30 ) );
+		const way = vec.unit( vec.sub( target, car.p ), car.f );
+		let flat = vec.sub( way, vec.scale( camUp, vec.dot( way, camUp ) ) );
+		flat = vec.length( flat ) > 0.15 ? vec.unit( flat ) : vec.unit( vec.sub( car.f, vec.scale( camUp, vec.dot( car.f, camUp ) ) ), [ 0, 1, 0 ] );
+		const want = vec.add( vec.add( car.p, vec.scale( flat, - CAM.back ) ), vec.scale( camUp, CAM.up ) );
+		if ( ! eye ) eye = want;
+		else eye = vec.add( eye, vec.scale( vec.sub( want, eye ), 1 - Math.exp( - dt * 9 ) ) );
+		keepIn( eye, CAM.room );
+		// It looks past the car toward the ball: the car low in the view, the ball above it.
+		const look = vec.add( vec.add( car.p, vec.scale( camUp, CAM.look ) ), vec.scale( vec.unit( vec.add( vec.scale( flat, 0.75 ), vec.scale( way, 0.25 ) ) ), 8 ) );
+		const { group } = built;
+		group.updateMatrixWorld();
+		const parent = camera.parent;
+		camera.position.copy( group.localToWorld( toGroup( eye, _v ) ) );
+		if ( parent ) parent.worldToLocal( camera.position );
+		group.getWorldQuaternion( _q );
+		camera.up.copy( toGroup( camUp, _w ) ).applyQuaternion( _q );
+		if ( parent ) camera.up.applyQuaternion( parent.getWorldQuaternion( _qp ).invert() );
+		const at = group.localToWorld( toGroup( look, _v ) );
+		if ( parent ) parent.worldToLocal( at );
+		camera.lookAt( at );
+
+	}
+
+	// --- in and out ---
+
+	// Into the arena, at the kickoff spot (the ball where it is).
+	function enter() {
+
+		if ( ! built || inside || busy() || ! driver.active ) return;
+		if ( driver.aircraft?.on ) {
+
+			hud.flash( 'Land first' );
+			return;
+
+		}
+		inside = true;
+		hooks.on = true;
+		car = startCar();
+		eye = null;
+		camUp = [ 0, 0, 1 ];
+		arenaButtons( true );
+		if ( hint ) {
+
+			hint = false;
+			toast( '⚪ Ball arena: Space jumps (twice in the air, or with a way held a dodge), Shift boosts. Drive up the walls!', 6000 );
+
+		}
+
+	}
+
+	// Out beside a long side (the right, or the left if there's no ground there), facing away.
+	function leave() {
+
+		if ( ! inside || ! car ) return;
+		inside = false;
+		hooks.on = false;
+		arenaButtons( false );
+		const turn = arena.heading * Math.PI / 180;
+		for ( const side of [ 1, - 1 ] ) {
+
+			const dx = side * ( ARENA.width / 2 + OUT ) - car.p[ 0 ];
+			const dy = - car.p[ 1 ];
+			const de = dx * Math.cos( turn ) + dy * Math.sin( turn );
+			const dn = - dx * Math.sin( turn ) + dy * Math.cos( turn );
+			if ( driver.moveBy?.( de, dn, ( arena.heading + side * 90 + 360 ) % 360 ) ) {
+
+				driver.speed = 0;
+				driver.leaveArena?.();
+				driver.pose?.();
+				hud.flash( 'Out of the arena' );
+				return;
+
+			}
+
+		}
+		// (Nowhere to put it: back in.)
+		inside = true;
+		hooks.on = true;
+		arenaButtons( true );
+
+	}
+
+	// The HUD's Space buttons read JUMP (on a touch screen HOP, on a computer DRIFT), and the BOOST
+	// button's there.
+	function arenaButtons( on ) {
+
+		document.body.classList.toggle( 'ball-arena', on );
+		for ( const [ selector, was ] of [ [ '.dhud-touch .drift', 'HOP' ], [ '.dhud-drift-hold', 'DRIFT ' ] ] ) {
+
+			const button = document.querySelector( selector );
+			if ( button?.firstChild?.nodeType === 3 ) button.firstChild.textContent = on ? ( was.endsWith( ' ' ) ? 'JUMP ' : 'JUMP' ) : was;
+
+		}
 
 	}
 
 	// --- goals ---
 
-	let burst = null;
-
-	// The ball's all the way into the goal at `end`: it bursts (ballBurst: a flash, a ring of light
-	// and sparks in the goal's colour, and a sound), the goal's paid as a trick, and in GOAL.reset s
-	// it's back in the middle (kickoff).
-	function goal( end, ground ) {
+	// The ball's all the way into the goal at `end`: it bursts, the goal's paid as a trick, and in
+	// GOAL.reset s it's back to the kickoff.
+	function goal( end ) {
 
 		scored = { end, at: tally.time };
 		goals ++;
 		tally.kick = null;
 		const colour = end > 0 ? GOAL_COLOURS[ 0 ] : GOAL_COLOURS[ 1 ];
-		const [ lat, lon ] = latLonOf( origin, radius(), ball.x, ball.y );
 		burst?.remove();
-		burst = ballBurst( body, lat, lon, ball.z - ground( ball.x, ball.y ), colour );
+		burst = ballBurst( built.group, toGroup( ball.p, new Vector3() ), ball.p[ 2 ], colour );
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = false;
 		goalSound( end );
 		driver.payTricks?.( [ { name: TRICKS.goal, points: GOAL.points } ] );
 		stats?.add?.( 'ball', 'goal' );
 		hud.goal( goals, colour );
-		Object.assign( ball, { vx: 0, vy: 0, vz: 0 } );
+		ball.v = [ 0, 0, 0 ];
 
 	}
 
-	// Back in the middle after a goal, dropped from a little way up.
-	function kickoff( ground ) {
+	// The kickoff: the ball in the middle, dropped from a little way up, and the car (inside) back on
+	// its spot.
+	function restart() {
 
 		scored = null;
-		const [ x, y ] = [ dome.x, dome.y ];
-		Object.assign( ball, { x, y, z: ground( x, y ) + BALL.radius + 8, vx: 0, vy: 0, vz: 0, grounded: false } );
+		ball = kickoff( KICKOFF_BACK ).ball;
+		if ( inside ) {
+
+			car = startCar();
+			eye = null;
+
+		}
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
 		hud.flash( 'Kickoff!' );
 
 	}
 
-	function touched( hit, car, ground ) {
+	// --- where it goes ---
 
-		if ( hit.carSlow > 0 && Math.abs( driver.speed ) > 0 ) driver.speed = Math.sign( driver.speed ) * Math.max( 0, Math.abs( driver.speed ) - hit.carSlow );
-		const above = ball.z - BALL.radius - ground( ball.x, ball.y );
-		const tricks = hitTricks( tally, hit, ! driver.grounded, above );
-		if ( tricks.length ) {
+	// A place (degrees) in the arena's frame (x, y m), roughly (along the ground).
+	function arenaOf( lat, lon ) {
 
-			driver.payTricks?.( tricks );
-			stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
-			// The special hits, loud.
-			if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
-
-		}
+		const { x: e, y: n } = localOf( arena, radius(), lat, lon );
+		const turn = arena.heading * Math.PI / 180;
+		return { x: e * Math.cos( turn ) - n * Math.sin( turn ), y: e * Math.sin( turn ) + n * Math.cos( turn ) };
 
 	}
 
-	// The ball put down ahead of the car.
-	function put( car ) {
+	// And back: (x, y m) in its frame, to degrees.
+	function latLonAt( x, y, around = arena ) {
+
+		const turn = around.heading * Math.PI / 180;
+		return latLonOf( around, radius(), x * Math.cos( turn ) + y * Math.sin( turn ), - x * Math.sin( turn ) + y * Math.cos( turn ) );
+
+	}
+
+	// Put down with its kickoff spot where the car is, ahead the way it faces, its floor level with
+	// the highest ground under it; the car in it.
+	function put( carAt ) {
 
 		fresh = false;
-		origin = { lat: car.lat, lon: car.lon };
-		last = null;
-		const ground = groundIn();
-		ball = ballAhead( 0, 0, driver.heading ?? 0, ground );
-		dome = domeAt( ball.x, ball.y, ground, driver.heading ?? 0 );
+		const heading = driver.heading ?? 0;
+		const near = { lat: carAt.lat, lon: carAt.lon, heading };
+		const [ lat, lon ] = latLonAt( 0, KICKOFF_BACK, near );
+		const middle = { lat, lon, heading };
+		let high = - Infinity;
+		let low = Infinity;
+		const reach = ARENA.length / 2 + GOAL.deep;
+		for ( let x = - ARENA.width / 2; x <= ARENA.width / 2 + 0.1; x += ARENA.width / 16 ) {
+
+			for ( let y = - reach; y <= reach + 0.1; y += reach / 10 ) {
+
+				const ground = body.heightAt( ...latLonAt( x, y, middle ) );
+				if ( ground == null ) continue;
+				high = Math.max( high, ground );
+				low = Math.min( low, ground );
+
+			}
+
+		}
+		if ( ! Number.isFinite( high ) ) return;
+		arena = { lat, lon, heading, floor: high + 0.3, low };
+		ball = kickoff( KICKOFF_BACK ).ball;
 		tally.kick = null;
 		scored = null;
 		goals = 0;
 		build();
-		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
-		buildDome( driver.heading ?? 0 );
+		inside = false;
+		enter();
 
 	}
 
@@ -364,7 +540,53 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	function build() {
 
-		if ( drawn ) return;
+		removeBuilt();
+		const group = arenaShape( arena.floor - arena.low + 4 );
+		group.name = 'ball-arena';
+		const lift = arena.floor - ( body.heightAt( arena.lat, arena.lon ) ?? arena.floor );
+		placeOn( body, group, arena.lat, arena.lon, arena.heading, lift );
+		body.group.add( group );
+		// Outside, the car meets a box round all of it (its foundation too).
+		const below = arena.floor - arena.low + 4;
+		const shell = new Mesh( new BoxGeometry( ARENA.width, ARENA.height + below, ARENA.length + GOAL.deep * 2 ), hiddenLook );
+		shell.position.y = ( ARENA.height - below ) / 2;
+		const walls = new Group();
+		walls.add( shell );
+		placeOn( body, walls, arena.lat, arena.lon, arena.heading, lift );
+		colliders.add( walls );
+		body.group.add( colliders );
+		built = { group, walls };
+		buildBall();
+
+	}
+
+	function removeBuilt() {
+
+		if ( ! built ) return;
+		for ( const object of [ built.group, built.walls ] ) {
+
+			object.removeFromParent();
+			object.traverse( child => {
+
+				child.geometry?.dispose();
+				if ( child.material && ! child.material.userData.shared ) {
+
+					child.material.map?.dispose();
+					child.material.dispose();
+
+				}
+
+			} );
+
+		}
+		colliders.removeFromParent();
+		built = null;
+		drawn = null;
+
+	}
+
+	function buildBall() {
+
 		const group = new Group();
 		group.name = 'ceres-ball';
 		const spinner = new Group();
@@ -376,6 +598,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const shadow = new Mesh( new CircleGeometry( BALL.radius * 0.95, 32 ).rotateX( - Math.PI / 2 ), new MeshBasicMaterial( { map: blobPicture(), transparent: true, depthWrite: false, color: 0x000000 } ) );
 		shadow.name = 'ceres-ball-shadow';
 		shadow.raycast = () => {};
+		built.group.add( group, shadow );
 		drawn = { group, spinner, stand, shadow };
 		loadBall().then( model => {
 
@@ -389,98 +612,52 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	}
 
-	function draw( dt, ground ) {
+	function draw( dt ) {
 
-		if ( ! drawn ) return;
+		if ( ! drawn || ! ball ) return;
 		const { group, spinner, shadow } = drawn;
-		if ( group.parent !== body.group ) body.group.add( group, shadow );
-		const [ lat, lon ] = latLonOf( origin, radius(), ball.x, ball.y );
-		const under = ground( ball.x, ball.y );
-		placeOn( body, group, lat, lon, 0, ball.z - under );
-		// Rolling: turned about the ground's axis across its way (in the ground's frame: x east, y
-		// up, z south).
-		const speed = Math.hypot( ball.vx, ball.vy );
-		if ( speed > 0.01 && ball.grounded ) {
+		toGroup( ball.p, group.position );
+		// Rolling on whatever it's against (the floor, a wall, the ceiling): turned about the axis
+		// across its way there; off everything, spinning on as it was.
+		if ( depth( ball.p ) < BALL.radius + 0.3 ) {
 
-			_axis.set( - ball.vy, 0, - ball.vx ).normalize();
-			_q.setFromAxisAngle( _axis, speed * dt / BALL.radius );
-			spinner.quaternion.premultiply( _q );
+			const n = inward( ball.p );
+			const along = vec.sub( ball.v, vec.scale( n, vec.dot( ball.v, n ) ) );
+			const speed = vec.length( along );
+			if ( speed > 0.01 ) {
 
-		}
-		const up = Math.max( 0, ball.z - BALL.radius - under );
-		placeOn( body, shadow, lat, lon, 0, 0.08 );
-		shadow.scale.setScalar( 1 + up * 0.04 );
-		shadow.material.opacity = 0.5 / ( 1 + up * 0.12 );
+				toGroup( vec.unit( vec.cross( n, along ) ), spin.axis );
+				spin.rate = speed / BALL.radius;
 
-	}
-
-	// The ball cam on or off in the Driver.
-	function focus( on ) {
-
-		camNow = on;
-		driver.focusOn = on;
-
-	}
-
-	// The dome: glass panels on a steel frame, its doors open (domeShape), and its walls as the
-	// car's colliders. Turned so its doors are at DOME.doors from the way the car faced.
-	function buildDome( heading ) {
-
-		removeDome();
-		if ( ! body || ! dome ) return;
-		const { group, walls } = domeShape( dome );
-		const [ lat, lon ] = latLonOf( origin, radius(), dome.x, dome.y );
-		placeOn( body, group, lat, lon, heading, 0 );
-		placeOn( body, walls, lat, lon, heading, 0 );
-		group.name = 'ball-dome';
-		body.group.add( group );
-		colliders.add( walls );
-		body.group.add( colliders );
-		domeDrawn = { group, walls };
-
-	}
-
-	function removeDome() {
-
-		if ( ! domeDrawn ) return;
-		for ( const object of [ domeDrawn.group, domeDrawn.walls ] ) {
-
-			object.removeFromParent();
-			object.traverse( child => {
-
-				child.geometry?.dispose();
-				if ( child.material && ! child.material.userData.shared ) child.material.dispose();
-
-			} );
+			} else spin.rate = 0;
 
 		}
-		colliders.removeFromParent();
-		domeDrawn = null;
+		if ( spin.rate > 0 ) spinner.quaternion.premultiply( _q.setFromAxisAngle( spin.axis, spin.rate * dt ) );
+		// Its shadow on the floor under it.
+		const up = Math.max( 0, ball.p[ 2 ] - BALL.radius );
+		shadow.position.set( ball.p[ 0 ], 0.06, - ball.p[ 1 ] );
+		shadow.scale.setScalar( 1 + up * 0.03 );
+		shadow.material.opacity = 0.5 / ( 1 + up * 0.1 );
 
 	}
 
 	function remove() {
 
-		removeDome();
-		dome = null;
+		if ( inside ) {
+
+			inside = false;
+			hooks.on = false;
+			arenaButtons( false );
+
+		}
 		scored = null;
 		goals = 0;
 		burst?.remove();
 		burst = null;
-		carIn = false;
-		focus( false );
-		if ( drawn ) {
-
-			drawn.group.removeFromParent();
-			drawn.shadow.removeFromParent();
-			drawn.shadow.geometry.dispose();
-			drawn.shadow.material.map?.dispose();
-			drawn.shadow.material.dispose();
-
-		}
-		drawn = null;
+		removeBuilt();
+		arena = null;
 		ball = null;
-		last = null;
+		car = null;
 		hud.hide();
 
 	}
@@ -489,235 +666,312 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		setWorld,
 		update,
 		colliders,
-		// The car's gravity under the dome (a share of the Earth's), or null (the world's own).
-		gravity() {
-
-			return carIn && world === BALL_WORLD && ! busy() ? DOME.carGravity : null;
-
-		},
-		// The ball cam on or off (the chip's button, Y).
+		// (No other gravity for the Driver: inside, the arena's rules drive it.)
+		gravity: () => null,
 		setCam,
-		// Whether a place (degrees) is under the dome: finds.js leaves out a Discovery's beacon there.
+		// In and out (the chip's buttons; G inside, see main.js).
+		enter,
+		leave,
+		inArena: () => inside,
+		// Whether a place (degrees) is in the arena: finds.js leaves out a Discovery's beacon there.
 		covers( lat, lon ) {
 
-			if ( ! dome || ! origin || world !== BALL_WORLD ) return false;
-			const { x, y } = localOf( origin, radius(), lat, lon );
-			return inDome( dome, x, y );
+			if ( ! arena || world !== BALL_WORLD ) return false;
+			const { x, y } = arenaOf( lat, lon );
+			return Math.abs( x ) < ARENA.width / 2 + 10 && Math.abs( y ) < ARENA.length / 2 + GOAL.deep + 10;
 
 		},
-		// A drop-in somewhere new: the ball's put ahead of the car there.
+		// A drop-in somewhere new: the arena's put ahead of the car there.
 		dropping() {
 
 			fresh = true;
 
 		},
-		// The tests: the ball and the tally.
+		// The tests.
 		get state() {
 
 			return {
-				ball: ball && { ...ball }, origin: origin && { ...origin }, car: last && { ...last },
-				touches: tally.touches, longest: tally.longest, model: !! drawn && ! drawn.stand.parent,
-				dome: dome && { ...dome }, domeShown: !! domeDrawn?.group.parent, carIn, cam, camNow, goals, scored: scored && { ...scored },
+				ball: ball && { p: [ ...ball.p ], v: [ ...ball.v ] }, car: car && { p: [ ...car.p ], v: [ ...car.v ], u: [ ...car.u ], f: [ ...car.f ], grounded: car.grounded },
+				arena: arena && { ...arena }, inside, built: !! built?.group.parent, model: !! drawn && ! drawn.stand.parent,
+				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
+				// (How far in from the arena's surface the car is: never below 0.)
+				carDepth: car ? depth( car.p ) : null,
 			};
 
 		},
-		// The tests: the ball put somewhere near the car, going some way ({ x, y } m from the car,
-		// z m over the ground, vx, vy, vz).
-		place( at ) {
+		// The tests: the ball and the car put somewhere in the arena (its frame), going some way.
+		place( { ball: b, car: c } = {} ) {
 
-			if ( ! ball || ! last ) return;
-			const x = last.x + ( at.x ?? 0 );
-			const y = last.y + ( at.y ?? 0 );
-			ball = { x, y, z: groundIn()( x, y ) + BALL.radius + ( at.z ?? 0 ), vx: at.vx ?? 0, vy: at.vy ?? 0, vz: at.vz ?? 0, grounded: false };
+			if ( b && ball ) Object.assign( ball, { p: [ ...b.p ], v: [ ...( b.v ?? [ 0, 0, 0 ] ) ] } );
+			if ( c && car ) {
+
+				Object.assign( car, { p: [ ...c.p ], v: [ ...( c.v ?? [ 0, 0, 0 ] ) ], grounded: c.grounded ?? true } );
+				if ( c.u ) car.u = [ ...c.u ];
+				if ( c.f ) car.f = [ ...c.f ];
+				eye = null;
+
+			}
 
 		},
 	};
 
 }
 
-// The dome, in its own frame (y up, its middle on the floor, the car's way -z at heading 0, so
-// the doors at DOME.doors are ±x): { group (glass, frame, door arches, floor ring), walls (the
-// car's colliders: the glass up to DOME.wallHigh and the skirt, doors left open) }.
-// (Rows low enough that the bottom one, cut away for the doors, is under the ball: 58 m high in
-// 20 rows, 4.5 m.)
-const ROUND = 96;
-const ROWS = 20;
-const glassLook = new MeshStandardMaterial( { color: 0xbfe9f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false } );
-const frameLook = new LineBasicMaterial( { color: 0xd9e4ea, transparent: true, opacity: 0.55 } );
-const steelLook = new MeshStandardMaterial( { color: 0xc8d2d8, roughness: 0.35, metalness: 0.8 } );
-const lampLook = new MeshBasicMaterial( { color: 0x2fe6c8 } );
-const hiddenLook = new MeshBasicMaterial( { visible: false, side: DoubleSide } );
-for ( const look of [ glassLook, frameLook, steelLook, lampLook, hiddenLook ] ) look.userData.shared = true;
+// --- the arena's look ---
 
-// Whether a panel with its middle at angle `a` (radians round from +x toward -z... as SphereGeometry
-// lays them) and height y is a door's.
-function inDoor( x, z, y, dome = null ) {
+const hiddenLook = new MeshBasicMaterial( { visible: false } );
+const floorLook = new MeshStandardMaterial( { color: 0xffffff, roughness: 0.55, metalness: 0.1 } );
+const rampLook = new MeshStandardMaterial( { color: 0x2b3a4e, roughness: 0.4, metalness: 0.35, side: DoubleSide } );
+// (Tinted enough that the walls read as walls to drive up, with Ceres still seen through them.)
+const glassLook = new MeshStandardMaterial( { color: 0x2a4866, roughness: 0.25, metalness: 0.25, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false } );
+// The ceiling: solid panels, lit a little from within, so a car driving on it is on something
+// (the sun's above it: from below it would be black).
+const roofLook = new MeshStandardMaterial( { color: 0x5d6f86, emissive: 0x26364c, roughness: 0.5, metalness: 0.2, side: DoubleSide } );
+const lineLook = new LineBasicMaterial( { color: 0xd9e9f2, transparent: true, opacity: 0.5 } );
+const footLook = new MeshStandardMaterial( { color: 0xa9a49b, roughness: 0.85, metalness: 0.05, emissive: 0x2a2826 } );
+const stripeLooks = [ 0x2fe6c8, 0xffa63d ].map( color => new MeshBasicMaterial( { color, side: DoubleSide } ) );
+for ( const look of [ hiddenLook, floorLook, rampLook, glassLook, roofLook, lineLook, footLook, ...stripeLooks ] ) look.userData.shared = true;
 
-	// A goal's mouth, at either end (up to its bar over the goal's floor, the foot's rise there
-	// counted as fitFoot will lift it).
-	if ( Math.abs( x ) < GOAL.width / 2 && Math.abs( z ) > GOAL_LINE * 0.8 ) {
+// A rounded box's surface (its middle `mid`, half its size `half`, its bends `r` round), in the
+// arena's frame, about `step` m between its points: a box's, each point pulled onto the bends.
+function roundedBox( mid, half, r, step ) {
 
-		const lift = dome ? footAt( dome, ( dome.heading ?? 0 ) * Math.PI / 180 + ( z < 0 ? 0 : Math.PI ) ) : 0;
-		if ( y < GOAL.high / Math.max( 0.2, 1 - lift / DOME.height ) ) return true;
+	const n = half.map( h => Math.max( 2, Math.ceil( h * 2 / step ) ) );
+	const box = new BoxGeometry( half[ 0 ] * 2, half[ 1 ] * 2, half[ 2 ] * 2, n[ 0 ], n[ 1 ], n[ 2 ] ).toNonIndexed();
+	const at = box.attributes.position;
+	for ( let i = 0; i < at.count; i ++ ) {
+
+		const p = [ at.getX( i ), at.getY( i ), at.getZ( i ) ];
+		const q = p.map( ( v, k ) => Math.max( - half[ k ] + r, Math.min( half[ k ] - r, v ) ) );
+		const out = vec.unit( vec.sub( p, q ) );
+		at.setXYZ( i, q[ 0 ] + out[ 0 ] * r + mid[ 0 ], q[ 1 ] + out[ 1 ] * r + mid[ 1 ], q[ 2 ] + out[ 2 ] * r + mid[ 2 ] );
 
 	}
-	if ( y > DOME.doorHigh + 0.5 ) return false;
-	return DOME.doors.some( heading => {
-
-		const h = heading * Math.PI / 180;
-		// The door's way out, in this frame (heading 0 is -z, 90 is +x).
-		const [ ox, oz ] = [ Math.sin( h ), - Math.cos( h ) ];
-		const along = x * ox + z * oz;
-		const across = Math.abs( - x * oz + z * ox );
-		return along > 0 && across < DOME.door / 2;
-
-	} );
+	box.deleteAttribute( 'uv' );
+	return box;
 
 }
 
-// The triangles of `geometry` (scaled) not in a door, as a plain (unindexed) geometry; `top`: only
-// those under this height.
-function cutDoors( geometry, top = Infinity, dome = null ) {
+// Its triangles sorted into the floor (flat, the bottom), the ramps (the bends up from it), and the
+// walls and ceiling; those inside the rest of the arena (where the hall and a goal's box meet)
+// left out.
+function sortTriangles( geometry, ramps, walls, floor = null, roof = walls ) {
 
-	const flat = geometry.toNonIndexed();
-	const p = flat.attributes.position;
-	const kept = [];
-	for ( let i = 0; i < p.count; i += 3 ) {
+	const at = geometry.attributes.position;
+	for ( let i = 0; i < at.count; i += 3 ) {
 
-		let [ x, y, z ] = [ 0, 0, 0 ];
-		for ( let k = 0; k < 3; k ++ ) {
-
-			x += p.getX( i + k ) / 3;
-			y += p.getY( i + k ) / 3;
-			z += p.getZ( i + k ) / 3;
-
-		}
-		if ( y > top || inDoor( x, z, y, dome ) ) continue;
-		for ( let k = 0; k < 3; k ++ ) kept.push( p.getX( i + k ), p.getY( i + k ), p.getZ( i + k ) );
+		const tri = [ 0, 1, 2 ].map( k => [ at.getX( i + k ), at.getY( i + k ), at.getZ( i + k ) ] );
+		const c = tri.reduce( ( s, p ) => vec.add( s, vec.scale( p, 1 / 3 ) ), [ 0, 0, 0 ] );
+		if ( depth( c ) > 0.25 ) continue;
+		const list = floor && Math.max( ...tri.map( p => p[ 2 ] ) ) < 0.01 ? floor : c[ 2 ] < ARENA.curve + 0.5 ? ramps : c[ 2 ] > ARENA.height - 0.5 ? roof : walls;
+		for ( const p of tri ) list.push( ...p );
 
 	}
-	flat.dispose();
-	const out = new BufferGeometry();
-	out.setAttribute( 'position', new Float32BufferAttribute( kept, 3 ) );
-	out.computeVertexNormals();
-	return out;
 
 }
 
-// The dome's shape fitted to the ground round its foot (ball-rules.js's domeAt): each point of
-// `geometry` (in the dome's frame) lifted by the foot's rise at its bearing, less the higher it is,
-// none at the top; under the floor (the skirt), all of it.
-function fitFoot( geometry, dome ) {
+const meshOf = ( list, look ) => {
 
-	const p = geometry.attributes.position;
-	const turn = ( dome.heading ?? 0 ) * Math.PI / 180;
-	for ( let i = 0; i < p.count; i ++ ) {
-
-		const [ x, y, z ] = [ p.getX( i ), p.getY( i ), p.getZ( i ) ];
-		const lift = footAt( dome, turn + Math.atan2( x, - z ) );
-		p.setY( i, y + lift * ( y > 0 ? Math.max( 0, 1 - y / DOME.height ) : 1 ) );
-
-	}
-	p.needsUpdate = true;
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new Float32BufferAttribute( list, 3 ) );
 	geometry.computeVertexNormals();
-	geometry.computeBoundingSphere();
-	return geometry;
+	// (The arena's frame to the group's: x, z, -y.)
+	geometry.rotateX( - Math.PI / 2 );
+	const mesh = new Mesh( geometry, look );
+	mesh.raycast = () => {};
+	return mesh;
 
-}
+};
 
-// A steel tube `thick` m round, along the oval a m across (x) and b m along (z), at the floor: its
-// two sides, from goal post to goal post (none across a goal's mouth, where the car drives in).
-function ovalRing( a, b, thick ) {
+// The arena, in its group's frame (y up, its floor's middle at 0, ahead -z): its floor (with our
+// markings), the ramps up from it, glass walls and ceiling on a frame of lines, the goals, and its
+// foundation `below` m deep.
+function arenaShape( below ) {
 
-	const from = Math.asin( Math.min( 1, ( GOAL.width / 2 + 0.5 ) / a ) );
-	const sides = [ [ from, Math.PI - from ], [ Math.PI + from, Math.PI * 2 - from ] ].map( ( [ t0, t1 ] ) => {
-
-		const points = [];
-		for ( let i = 0; i <= ROUND; i ++ ) {
-
-			const t = t0 + ( t1 - t0 ) * i / ROUND;
-			points.push( new Vector3( Math.sin( t ) * a, 0.2, - Math.cos( t ) * b ) );
-
-		}
-		return new TubeGeometry( new CatmullRomCurve3( points ), ROUND, thick, 6, false );
-
-	} );
-	const out = mergeGeometries( sides );
-	sides.forEach( side => side.dispose() );
-	return out;
-
-}
-
-function domeShape( dome ) {
-
-	const { height: h, skirt } = DOME;
-	// (Its oval: width across, x; length along, z.)
-	const [ a, b ] = [ DOME.width / 2, DOME.length / 2 ];
-	const shell = new SphereGeometry( 1, ROUND, ROWS, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( a, h, b );
-	const skirtShape = new CylinderGeometry( 1, 1, skirt, ROUND, 1, true ).scale( a, 1, b ).translate( 0, - skirt / 2, 0 );
-	const fit = geometry => fitFoot( geometry, dome );
 	const group = new Group();
-	const glass = new Mesh( fit( cutDoors( shell, Infinity, dome ) ), glassLook );
-	glass.renderOrder = 2;
-	const sides = new Mesh( fit( cutDoors( skirtShape, Infinity, dome ) ), glassLook );
-	const frame = new LineSegments( new EdgesGeometry( fit( cutDoors( shell, Infinity, dome ) ), 5 ), frameLook );
-	const lowFrame = new LineSegments( new EdgesGeometry( fit( cutDoors( skirtShape, Infinity, dome ) ), 5 ), frameLook );
-	group.add( glass, sides, frame, lowFrame );
-	// A steel ring round its foot and the doors' arches, lit along the top.
-	const ring = new Mesh( fit( ovalRing( a, b, 0.35 ) ), steelLook );
-	group.add( ring );
-	for ( const heading of DOME.doors ) {
-
-		const arch = new Group();
-		// (Its posts reach a couple of metres into the ground, for the slope across the door.)
-		const post = new BoxGeometry( 0.6, DOME.doorHigh + 2, 0.6 );
-		for ( const side of [ - 1, 1 ] ) {
-
-			const leg = new Mesh( post, steelLook );
-			leg.position.set( side * DOME.door / 2, DOME.doorHigh / 2 - 1, 0 );
-			arch.add( leg );
-
-		}
-		const top = new Mesh( new BoxGeometry( DOME.door + 0.6, 0.6, 0.6 ), steelLook );
-		top.position.y = DOME.doorHigh;
-		const lamp = new Mesh( new BoxGeometry( DOME.door - 1, 0.18, 0.7 ), lampLook );
-		lamp.position.y = DOME.doorHigh - 0.35;
-		arch.add( top, lamp );
-		const turn = heading * Math.PI / 180;
-		// At the wall (where it's the door's height), square to the way out.
-		const out = edgeAt( turn ) * Math.sqrt( Math.max( 0, 1 - ( DOME.doorHigh / h ) ** 2 ) );
-		// (On the ground at the door: the foot's rise there.)
-		arch.position.set( Math.sin( turn ) * out, footAt( dome, ( dome.heading ?? 0 ) * Math.PI / 180 + turn ), - Math.cos( turn ) * out );
-		arch.rotation.y = - turn;
-		group.add( arch );
-
-	}
-	const walls = new Group();
+	const { width: W, length: L, height: H, curve: r } = ARENA;
+	const ramps = [];
+	const walls = [];
+	const floor = [];
+	const roof = [];
+	sortTriangles( roundedBox( [ 0, 0, H / 2 ], [ W / 2, L / 2, H / 2 ], r, 3.5 ), ramps, walls, floor, roof );
 	for ( const end of [ 1, - 1 ] ) {
 
-		const goal = goalShape( end > 0 ? GOAL_COLOURS[ 0 ] : GOAL_COLOURS[ 1 ] );
-		// On its line, its floor the foot's rise at that end, facing out (-z ahead, +z behind).
-		const lift = footAt( dome, ( dome.heading ?? 0 ) * Math.PI / 180 + ( end > 0 ? 0 : Math.PI ) );
-		for ( const part of [ goal.group, goal.walls ] ) {
-
-			part.position.set( 0, lift, - end * GOAL_LINE );
-			part.rotation.y = end > 0 ? 0 : Math.PI;
-
-		}
-		group.add( goal.group );
-		walls.add( goal.walls );
+		const goalRamps = [];
+		const goalWalls = [];
+		// (Not its floor: the floor's pad is drawn flat below.)
+		sortTriangles( roundedBox( [ 0, end * ( LINE + ( GOAL.deep - GOAL.over ) / 2 ), GOAL.high / 2 ], [ GOAL.width / 2, ( GOAL.deep + GOAL.over ) / 2, GOAL.high / 2 ], GOAL.curve, 1.5 ), goalRamps, goalWalls, [] );
+		const look = goalLooks[ end > 0 ? 0 : 1 ];
+		group.add( meshOf( [ ...goalRamps, ...goalWalls ], look ) );
 
 	}
-	group.traverse( o => {
+	group.add( meshOf( ramps, rampLook ), meshOf( walls, glassLook ), meshOf( roof, roofLook ) );
+	// The floor: one flat sheet with its markings (the flat part only: the ramps start at the bends).
+	const sheet = new Mesh( new PlaneGeometry( W - 2 * r, L - 2 * r ).rotateX( - Math.PI / 2 ), floorLook.clone() );
+	sheet.material.map = floorPicture( W - 2 * r, L - 2 * r );
+	sheet.material.userData.shared = false;
+	sheet.raycast = () => {};
+	sheet.receiveShadow = true;
+	group.add( sheet );
+	// (And the goals' floors, flat to their backs.)
+	for ( const end of [ 1, - 1 ] ) {
 
-		o.raycast = () => {};
+		const pad = new Mesh( new PlaneGeometry( GOAL.width - 2 * GOAL.curve, GOAL.deep + r ).rotateX( - Math.PI / 2 ), floorLook );
+		pad.position.set( 0, 0.01, - end * ( LINE - r + ( GOAL.deep + r ) / 2 ) );
+		pad.raycast = () => {};
+		group.add( pad );
 
-	} );
-	// The car's walls: the glass up to wallHigh and the skirt, unseen (and the goals' nets).
-	walls.add( new Mesh( fit( cutDoors( shell, DOME.wallHigh, dome ) ), hiddenLook ), new Mesh( fit( cutDoors( skirtShape, Infinity, dome ) ), hiddenLook ) );
-	shell.dispose();
-	skirtShape.dispose();
-	return { group, walls };
+	}
+	// Lines round it: where the floor meets the ramps, where the ramps meet the walls (lit in each
+	// half's colour), and where the walls meet the ceiling; and up the walls every 24 m.
+	const lines = [];
+	const ring = ( z, inset, cut ) => {
+
+		const a = W / 2 - inset;
+		const b = L / 2 - inset;
+		const c = Math.max( 0.01, r - inset );
+		const points = [];
+		for ( const [ cx, cy, start ] of [ [ a - c, b - c, 0 ], [ - a + c, b - c, Math.PI / 2 ], [ - a + c, - b + c, Math.PI ], [ a - c, - b + c, Math.PI * 1.5 ] ] ) {
+
+			for ( let i = 0; i <= 8; i ++ ) {
+
+				const t = start + i / 8 * Math.PI / 2;
+				points.push( [ cx + Math.cos( t ) * c, cy + Math.sin( t ) * c, z ] );
+
+			}
+
+		}
+		points.push( points[ 0 ] );
+		for ( let i = 0; i + 1 < points.length; i ++ ) {
+
+			const [ p, q ] = [ points[ i ], points[ i + 1 ] ];
+			// (Not across a goal's mouth.)
+			if ( cut && Math.abs( p[ 1 ] ) > L / 2 - r && Math.abs( q[ 1 ] ) > L / 2 - r && Math.min( Math.abs( p[ 0 ] ), Math.abs( q[ 0 ] ) ) < GOAL.width / 2 + 1 ) continue;
+			lines.push( ...p, ...q );
+
+		}
+
+	};
+	ring( H - r, 0, false );
+	ring( H - 0.05, r, false );
+	for ( let x = - W / 2 + r + 12; x < W / 2 - r; x += 24 ) for ( const y of [ L / 2, - L / 2 ] ) lines.push( x, y, Math.abs( x ) < GOAL.width / 2 + 1 ? GOAL.high + GOAL.curve : r, x, y, H - r );
+	for ( let y = - L / 2 + r + 12; y < L / 2 - r; y += 24 ) for ( const x of [ W / 2, - W / 2 ] ) lines.push( x, y, r, x, y, H - r );
+	// And a grid on the ceiling, 24 m.
+	for ( let x = - W / 2 + r + 12; x < W / 2 - r; x += 24 ) lines.push( x, - L / 2 + r, H - 0.05, x, L / 2 - r, H - 0.05 );
+	for ( let y = - L / 2 + r + 12; y < L / 2 - r; y += 24 ) lines.push( - W / 2 + r, y, H - 0.05, W / 2 - r, y, H - 0.05 );
+	const frame = new LineSegments( new BufferGeometry().setAttribute( 'position', new Float32BufferAttribute( lines, 3 ) ).rotateX( - Math.PI / 2 ), lineLook );
+	frame.raycast = () => {};
+	group.add( frame );
+	// The lit bands round the top of the ramps: the half ahead teal, the half behind amber.
+	for ( const [ k, sign ] of [ [ 0, 1 ], [ 1, - 1 ] ] ) {
+
+		const band = [];
+		const a = W / 2 - 0.15;
+		const b = L / 2 - 0.15;
+		const z0 = r - 0.6;
+		const z1 = r + 0.6;
+		const quad = ( p, q ) => band.push( ...p, z0, ...q, z0, ...q, z1, ...p, z0, ...q, z1, ...p, z1 );
+		// Down its long sides from the middle, and along its end beside the goal.
+		quad( [ a, 0 ], [ a, sign * ( b - r ) ] );
+		quad( [ - a, sign * ( b - r ) ], [ - a, 0 ] );
+		for ( const side of [ 1, - 1 ] ) quad( [ side * ( GOAL.width / 2 + 1 ), sign * b ], [ side * ( a - r ), sign * b ] );
+		group.add( meshOf( band, stripeLooks[ k ] ) );
+
+	}
+	// The goals' posts, bar and nets.
+	for ( const end of [ 1, - 1 ] ) {
+
+		const goal = goalShape( GOAL_COLOURS[ end > 0 ? 0 : 1 ] );
+		goal.position.set( 0, 0, - end * LINE );
+		if ( end < 0 ) goal.rotation.y = Math.PI;
+		goal.traverse( o => { o.raycast = () => {}; } );
+		group.add( goal );
+
+	}
+	// The foundation under it, down into the ground.
+	const foot = new Mesh( new BoxGeometry( W + 2, below, L + GOAL.deep * 2 + 2 ), footLook );
+	foot.position.y = - below / 2 - 0.02;
+	foot.raycast = () => {};
+	foot.receiveShadow = true;
+	group.add( foot );
+	return group;
+
+}
+
+// The floor's picture: a dark field, its halves tinted in their goals' colours, a fine grid, and our
+// own markings (its edge, the halfway line, the middle circle, a box before each goal), white.
+function floorPicture( w, l ) {
+
+	const canvas = document.createElement( 'canvas' );
+	const k = 4;
+	canvas.width = Math.round( w * k );
+	canvas.height = Math.round( l * k );
+	const g = canvas.getContext( '2d' );
+	const [ cw, ch ] = [ canvas.width, canvas.height ];
+	// (y ahead is up the picture: PlaneGeometry turned flat has its top toward -z, ahead.)
+	const ahead = g.createLinearGradient( 0, 0, 0, ch );
+	ahead.addColorStop( 0, '#123b3c' );
+	ahead.addColorStop( 0.5, '#1a2230' );
+	ahead.addColorStop( 1, '#3c2a16' );
+	g.fillStyle = ahead;
+	g.fillRect( 0, 0, cw, ch );
+	g.strokeStyle = 'rgba( 255, 255, 255, 0.05 )';
+	g.lineWidth = 2;
+	for ( let x = 0; x <= cw; x += 8 * k ) {
+
+		g.beginPath();
+		g.moveTo( x, 0 );
+		g.lineTo( x, ch );
+		g.stroke();
+
+	}
+	for ( let y = 0; y <= ch; y += 8 * k ) {
+
+		g.beginPath();
+		g.moveTo( 0, y );
+		g.lineTo( cw, y );
+		g.stroke();
+
+	}
+	g.strokeStyle = 'rgba( 240, 248, 255, 0.85 )';
+	g.lineWidth = 0.6 * k;
+	g.strokeRect( 2 * k, 2 * k, cw - 4 * k, ch - 4 * k );
+	g.beginPath();
+	g.moveTo( 2 * k, ch / 2 );
+	g.lineTo( cw - 2 * k, ch / 2 );
+	g.stroke();
+	g.beginPath();
+	g.arc( cw / 2, ch / 2, 22 * k, 0, Math.PI * 2 );
+	g.stroke();
+	g.fillStyle = 'rgba( 240, 248, 255, 0.85 )';
+	g.beginPath();
+	g.arc( cw / 2, ch / 2, 1.6 * k, 0, Math.PI * 2 );
+	g.fill();
+	// The boxes before the goals, and the kickoff spots.
+	const box = ( GOAL.width + 30 ) * k;
+	for ( const [ y, colour ] of [ [ 0, '#2fe6c8' ], [ ch, '#ffa63d' ] ] ) {
+
+		g.strokeStyle = colour;
+		g.lineWidth = 0.8 * k;
+		const down = y === 0 ? 1 : - 1;
+		g.strokeRect( ( cw - box ) / 2, y === 0 ? 0 : ch - 26 * k, box, 26 * k );
+		g.beginPath();
+		g.arc( cw / 2, y + down * 26 * k, 14 * k, down > 0 ? 0 : Math.PI, down > 0 ? Math.PI : Math.PI * 2 );
+		g.stroke();
+
+	}
+	for ( const y of [ - 40, 40 ] ) {
+
+		g.beginPath();
+		g.arc( cw / 2, ch / 2 - y * k, 1.2 * k, 0, Math.PI * 2 );
+		g.fill();
+
+	}
+	const map = new CanvasTexture( canvas );
+	map.colorSpace = SRGBColorSpace;
+	map.anisotropy = 8;
+	map.wrapS = map.wrapT = RepeatWrapping;
+	return map;
 
 }
 
@@ -726,11 +980,12 @@ const GOAL_COLOURS = [ 0x2fe6c8, 0xffa63d ];
 const netLook = new LineBasicMaterial( { color: 0xe8f1f5, transparent: true, opacity: 0.4 } );
 netLook.userData.shared = true;
 const goalLamps = GOAL_COLOURS.map( color => Object.assign( new MeshBasicMaterial( { color } ), { userData: { shared: true } } ) );
-const goalGlass = GOAL_COLOURS.map( color => Object.assign( new MeshBasicMaterial( { color, transparent: true, opacity: 0.07, side: DoubleSide, depthWrite: false } ), { userData: { shared: true } } ) );
+// (Its box's walls and roof: faint glass in its colour.)
+const goalLooks = GOAL_COLOURS.map( color => Object.assign( new MeshStandardMaterial( { color, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.18, side: DoubleSide, depthWrite: false } ), { userData: { shared: true } } ) );
+const steelLook = Object.assign( new MeshStandardMaterial( { color: 0xc8d2d8, roughness: 0.35, metalness: 0.8 } ), { userData: { shared: true } } );
 
 // A goal, in its own frame (its line along x at z 0, its floor at y 0, its box out to -z): steel
-// posts and bar lit in its colour, a frame round its box and nets on its sides, back and roof;
-// walls (sides and back) for the car.
+// posts and bar lit in its colour, a frame round its box and nets on its sides, back and roof.
 function goalShape( colour ) {
 
 	const { width: w, high: h, deep: d } = GOAL;
@@ -782,36 +1037,20 @@ function goalShape( colour ) {
 	const netGeometry = new BufferGeometry();
 	netGeometry.setAttribute( 'position', new Float32BufferAttribute( lines, 3 ) );
 	group.add( new LineSegments( netGeometry, netLook ) );
-	const walls = new Group();
-	const panel = ( sx, sy, x, y, z, turn, look ) => {
-
-		const m = new Mesh( new PlaneGeometry( sx, sy ), look );
-		m.position.set( x, y, z );
-		m.rotation.y = turn;
-		return m;
-
-	};
-	for ( const side of [ - 1, 1 ] ) {
-
-		group.add( panel( d, h, side * w / 2, h / 2, - d / 2, Math.PI / 2, goalGlass[ k ] ) );
-		walls.add( panel( d, h + 6, side * w / 2, h / 2 - 3, - d / 2, Math.PI / 2, hiddenLook ) );
-
-	}
-	group.add( panel( w, h, 0, h / 2, - d, 0, goalGlass[ k ] ) );
-	walls.add( panel( w, h + 6, 0, h / 2 - 3, - d, 0, hiddenLook ) );
-	return { group, walls };
+	return group;
 
 }
 
 // A goal's burst where the ball went in: a flash, a ring of light racing out along the ground, a
 // shell of light swelling and fading, and sparks thrown out and falling. Our own: { step( dt ),
 // remove() }; it removes itself when it's done.
-function ballBurst( body, lat, lon, up, colour ) {
+// At `position` in `parent` (y up), `up` m over the floor.
+function ballBurst( parent, position, up, colour ) {
 
 	const group = new Group();
 	group.name = 'ball-goal-burst';
-	placeOn( body, group, lat, lon, 0, up );
-	body.group.add( group );
+	group.position.copy( position );
+	parent.add( group );
 	const shellLook = new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } );
 	const shell = new Mesh( new SphereGeometry( 1, 32, 16 ), shellLook );
 	const flashLook = new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false } );
@@ -965,10 +1204,11 @@ function blobPicture() {
 	return new CanvasTexture( canvas );
 
 }
-
 // --- the chip ---
 
-function makeHud( root, onCam ) {
+// The chip: the arena's goals and touches, the ball cam's switch and Exit arena inside; outside on
+// Ceres, how far the arena is and Enter arena. And the GOAL! banner.
+function makeHud( root, on ) {
 
 	const chip = document.createElement( 'div' );
 	chip.className = 'ball-chip';
@@ -979,19 +1219,24 @@ function makeHud( root, onCam ) {
 	banner.setAttribute( 'role', 'status' );
 	banner.hidden = true;
 	root?.append( banner );
-	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><span class="ball-flash"></span>';
+	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><button type="button" class="ball-door"></button><span class="ball-flash"></span>';
 	root?.append( chip );
 	const text = chip.querySelector( '.ball-text' );
 	const camButton = chip.querySelector( '.ball-cam' );
-	camButton.addEventListener( 'click', event => {
+	const doorButton = chip.querySelector( '.ball-door' );
+	for ( const [ button, act ] of [ [ camButton, on.cam ], [ doorButton, on.door ] ] ) {
 
-		event.stopPropagation();
-		camButton.blur();
-		onCam();
+		button.addEventListener( 'click', event => {
 
-	} );
-	// (A touch on it isn't a touch on the drive's controls under it.)
-	for ( const type of [ 'pointerdown', 'touchstart' ] ) camButton.addEventListener( type, event => event.stopPropagation(), { passive: true } );
+			event.stopPropagation();
+			button.blur();
+			act();
+
+		} );
+		// (A touch on it isn't a touch on the drive's controls under it.)
+		for ( const type of [ 'pointerdown', 'touchstart' ] ) button.addEventListener( type, event => event.stopPropagation(), { passive: true } );
+
+	}
 	const flash = chip.querySelector( '.ball-flash' );
 	let shown = '';
 	let timer = null;
@@ -1013,13 +1258,19 @@ function makeHud( root, onCam ) {
 			banner.hidden = true;
 
 		},
-		show( { away, touches, longest, cam, goals = 0 } ) {
+		show( { inside, away = 0, touches = 0, longest = 0, cam = false, goals = 0 } ) {
 
 			chip.hidden = false;
+			chip.classList.toggle( 'outside', ! inside );
+			camButton.hidden = ! inside;
 			camButton.classList.toggle( 'on', cam );
 			camButton.setAttribute( 'aria-pressed', String( cam ) );
-			const where = away < 4 ? 'Ball' : `Ball · ${ away < 1000 ? `${ Math.round( away ) } m` : `${ ( away / 1000 ).toFixed( 1 ) } km` } away`;
-			const line = `${ where }${ goals ? ` · ${ goals } goal${ goals === 1 ? '' : 's' }` : '' }${ touches ? ` · ${ touches } touch${ touches === 1 ? '' : 'es' }` : ' · drive into it!' }${ longest >= 20 ? ` · Longest kick ${ Math.round( longest ) } m` : ' · 72+ km/h for a Big kick' }`;
+			const door = inside ? 'Exit arena' : 'Enter arena';
+			if ( doorButton.textContent !== door ) doorButton.textContent = door;
+			const far = away < 1000 ? `${ Math.round( away ) } m` : `${ ( away / 1000 ).toFixed( 1 ) } km`;
+			const line = inside
+				? `${ goals === 1 ? '1 goal' : `${ goals } goals` }${ touches ? ` · ${ touches } touch${ touches === 1 ? '' : 'es' }` : ' · drive into the ball!' }${ longest >= 20 ? ` · Longest kick ${ Math.round( longest ) } m` : '' }`
+				: away < 2 ? 'Ball arena' : `Ball arena · ${ far } away`;
 			if ( line === shown ) return;
 			shown = line;
 			text.textContent = line;

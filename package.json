@@ -145,6 +145,7 @@
     "test:drive-base": "node --test scripts/test-drive-base.mjs",
     "test:drive-arenas": "node --test scripts/test-drive-arenas.mjs",
     "test:drive-ball": "node --test scripts/test-drive-ball.mjs",
+    "test:drive-ball-arena": "node --test scripts/test-drive-ball-arena.mjs",
     "test:drive-colony": "node --test scripts/test-drive-colony.mjs",
     "test:drive-ui": "node --test scripts/test-drive-ui.mjs",
     "test:drive-pro-ui": "node --test scripts/test-drive-pro-ui.mjs",
