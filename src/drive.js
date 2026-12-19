@@ -54,6 +54,10 @@ const NO_TUNING = Object.freeze( { engine: 1, turbo: 1, air: 1, springs: 1 } );
 // How far over itself (m) a vehicle with no ground under it looks for ground it has ended up under
 // (a finer tile's road come in over the coarse one it stood on: see update).
 const SKIN_LOOK = 40;
+// The ball cam (World Drive's ball-roll.js) looks up at most this steeply (degrees).
+const FOCUS_UP = 22;
+// ...and keeps the vehicle at least this far (degrees) inside the bottom of the view.
+const FOCUS_ROOM = 8;
 const FALL_RESET = 200;
 const FALL_MOST = 1500;
 // Ground this much below the wheels means the vehicle has left it (off a ramp or a crest).
@@ -499,6 +503,12 @@ export class Driver {
 		this.hinted = false;
 		this.active = false;
 		this.cameraMode = 'chase';
+		// A ball cam (World Drive's ball-roll.js): `focus()` gives a point in the scene's frame for the
+		// chase camera to keep in view while `focusOn` (or null), and `focusView` is the way it looks
+		// toward it, eased round (degrees, as the heading).
+		this.focus = null;
+		this.focusOn = false;
+		this.focusView = null;
 		// Free look (lookBy): degrees right of and up from the usual view, whether a drag is on, and
 		// how long since it let go while moving.
 		this.look = { yaw: 0, pitch: 0, held: false, idle: 0 };
@@ -3668,12 +3678,15 @@ export class Driver {
 		// from the seat or the bonnet (`ahead` the vehicle's own way, `forward` the way it looks).
 		this.easeLook( dt );
 		const { look } = this;
-		const way = this.launch ? this.view : this.heading;
+		const base = enuToLocal( this.east, this.north, this.y, _origin );
+		// The ball cam: from behind the vehicle, looking past it at what it's keeping in view.
+		const focus = this.cameraMode === 'chase' && this.focusOn && ! this.aircraft?.on ? this.focus?.() ?? null : null;
+		const way = focus ? this.turnToFocus( dt, base, focus ) : this.launch ? this.view : this.heading;
+		if ( ! focus ) this.focusView = null;
 		const rad = ( way + look.yaw ) * MathUtils.DEG2RAD;
 		const forward = _dir.set( - Math.sin( rad ), 0, Math.cos( rad ) );
 		const ahead = _ahead.set( - Math.sin( way * MathUtils.DEG2RAD ), 0, Math.cos( way * MathUtils.DEG2RAD ) );
 		const tilt = Math.tan( look.pitch * MathUtils.DEG2RAD );
-		const base = enuToLocal( this.east, this.north, this.y, _origin );
 		const { cab } = this;
 		// The height the cameras frame: the vehicle's, or where its box is mostly boom or mast (a
 		// crane), its cab's, so they show the carrier and the way ahead rather than the boom.
@@ -3736,6 +3749,23 @@ export class Driver {
 			if ( thrown ) this.camera.position.y = MathUtils.clamp( was + ( _target.y - was ) * ( 1 - Math.exp( - dt * AIR_CAMERA ) ), _target.y - AIR_LAG, _target.y + AIR_LAG );
 			this.keepOut( _eye, this.camera.position );
 			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 + ( look.pitch > 0 ? 8 * tilt : 0 ) );
+			// The ball cam: most of the way to the ball, so it's in the middle of the view with the
+			// vehicle below it (eased in and out as it's turned on and off).
+			this.focusMix = MathUtils.lerp( this.focusMix ?? 0, focus ? 1 : 0, 1 - Math.exp( - dt * 5 ) );
+			if ( focus ) this.focusAt = ( this.focusAt ?? new Vector3() ).copy( focus );
+			if ( this.focusMix > 0.01 && this.focusAt ) {
+
+				// (Never looking up more than FOCUS_UP, nor so far up that the vehicle drops out of the
+				// bottom of the view: a ball high overhead is followed up to there.)
+				_b.copy( this.focusAt ).lerp( _eye, 0.25 );
+				const { position } = this.camera;
+				const across = Math.hypot( _b.x - position.x, _b.z - position.z );
+				const down = Math.atan2( base.y - position.y, Math.max( 1, Math.hypot( base.x - position.x, base.z - position.z ) ) ) * MathUtils.RAD2DEG;
+				const up = Math.min( FOCUS_UP, down + this.camera.fov / 2 - FOCUS_ROOM );
+				_b.y = Math.min( _b.y, position.y + Math.max( 1, across ) * Math.tan( up * MathUtils.DEG2RAD ) );
+				_look.lerp( _b, this.focusMix );
+
+			}
 
 		}
 
@@ -3773,6 +3803,22 @@ export class Driver {
 		// Keep the walk controller's view direction in step for when we get out.
 		this.controls.yaw = headingToYaw( this.heading );
 		this.controls.pitch = 0;
+
+	}
+
+	// The ball cam's way to look (degrees, as the heading): toward `focus` from `base` along the
+	// ground, eased round so it doesn't whip about; straight over the vehicle (within a few metres
+	// along the ground), the way it was.
+	turnToFocus( dt, base, focus ) {
+
+		const dx = focus.x - base.x;
+		const dz = focus.z - base.z;
+		const start = this.focusView ?? this.view ?? this.heading;
+		if ( Math.hypot( dx, dz ) < 4 ) return ( this.focusView = start );
+		const target = Math.atan2( - dx, dz ) * MathUtils.RAD2DEG;
+		const turn = ( ( target - start ) % 360 + 540 ) % 360 - 180;
+		this.focusView = start + turn * Math.min( 1, dt * 7 );
+		return this.focusView;
 
 	}
 
