@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, MeshLambertMaterial, Vector3 } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, MeshLambertMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Copies } from './district.js';
 import { paint } from './models.js';
@@ -43,6 +43,20 @@ function kit() {
 			drum( 0.38, 0.04, 0xd8d4c8, 0, 0.72, 0, 10 ), drum( 0.04, 0.72, DARK, 0, 0, 0, 6 ), drum( 0.2, 0.03, DARK, 0, 0, 0, 8 ),
 			...[ - 1, 1 ].flatMap( s => [ box( 0.4, 0.04, 0.4, 0x6a4a32, 0, 0.44, s * 0.72 ), box( 0.4, 0.42, 0.04, 0x6a4a32, 0, 0.48, s * 0.92 ),
 				box( 0.04, 0.44, 0.04, DARK, - 0.17, 0, s * 0.56 ), box( 0.04, 0.44, 0.04, DARK, 0.17, 0, s * 0.56 ), box( 0.04, 0.44, 0.04, DARK, - 0.17, 0, s * 0.9 ), box( 0.04, 0.44, 0.04, DARK, 0.17, 0, s * 0.9 ) ] ),
+		] ),
+		// A café's patio: an umbrella over a table (its cloth the copy's colour), a length of rail
+		// with a planter box hung on it, a box of flowers on the ground, someone sitting.
+		umbrella: mergeGeometries( [ drum( 0.025, 2.3, 0xd8d8d4, 0, 0, 0, 6 ), drum( 0.22, 0.06, DARK, 0, 0, 0, 8 ), part( new ConeGeometry( 1.25, 0.42, 8, 1, true ), 0xffffff, 0, 2.28, 0 ), part( new ConeGeometry( 1.25, 0.06, 8 ), 0xdcdcdc, 0, 2.06, 0 ) ] ),
+		patiorail: mergeGeometries( [
+			box( 0.05, 0.95, 0.05, DARK, - 1.1, 0, 0 ), box( 0.05, 0.95, 0.05, DARK, 1.1, 0, 0 ), box( 2.25, 0.05, 0.05, DARK, 0, 0.9, 0 ), box( 2.2, 0.03, 0.03, DARK, 0, 0.45, 0 ),
+			box( 1.9, 0.22, 0.24, 0x6a4a32, 0, 0.6, 0.16 ), ...[ - 0.7, - 0.25, 0.2, 0.65 ].map( ( x, i ) => bush( 0.2, [ 0xd9486a, 0x4f8f3f, 0xf0d040, 0x3f7a35 ][ i ], x, 0.9, 0.16 ) ),
+		] ),
+		planterbox: mergeGeometries( [ box( 1.3, 0.55, 0.5, 0x4a4d50, 0, 0, 0 ), bush( 0.36, 0x3f7a35, - 0.3, 0.72, 0 ), bush( 0.3, 0x55913f, 0.32, 0.68, 0.04 ), bush( 0.16, 0xe06a9a, 0.05, 0.66, 0.16 ) ] ),
+		// (Seated on a chair 0.46 m high, facing +z; its coat the copy's colour.)
+		sitter: mergeGeometries( [
+			box( 0.36, 0.5, 0.22, 0xffffff, 0, 0.5, - 0.04 ), part( new IcosahedronGeometry( 0.115, 1 ), 0xd9a98a, 0, 1.14, 0 ), part( new IcosahedronGeometry( 0.118, 0 ).scale( 1, 0.6, 1 ), 0x3a2c22, 0, 1.2, - 0.02 ),
+			box( 0.13, 0.12, 0.42, 0x30343c, - 0.1, 0.46, 0.2 ), box( 0.13, 0.12, 0.42, 0x30343c, 0.1, 0.46, 0.2 ), box( 0.11, 0.46, 0.11, 0x30343c, - 0.1, 0, 0.38 ), box( 0.11, 0.46, 0.11, 0x30343c, 0.1, 0, 0.38 ),
+			box( 0.09, 0.09, 0.34, 0xffffff, - 0.22, 0.74, 0.14 ), box( 0.09, 0.09, 0.34, 0xffffff, 0.22, 0.74, 0.14 ),
 		] ),
 		busk: mergeGeometries( [
 			box( 0.38, 0.1, 1.05, 0x1c1c1e, 0, 0, 0 ), box( 0.3, 0.02, 0.95, 0x8a1f2a, 0, 0.1, 0 ), drum( 0.04, 0.012, 0xd8c060, 0.05, 0.12, 0.2, 6 ), drum( 0.04, 0.012, 0xc8c8c8, - 0.06, 0.12, - 0.1, 6 ),
@@ -97,7 +111,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
-	const count = {};
+	const count = {}, spots = [];
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 
 		if ( ! copies[ name ] || skip?.( e, n ) ) return false;
@@ -203,12 +217,36 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	for ( const [ i, shop ] of shops.entries() ) {
 
 		const e0 = shop[ 0 ] / 10, n0 = shop[ 1 ] / 10, kind = shop[ 3 ], roll = hash( i, 21 );
-		if ( ( kind === 'cafe' || kind === 'food' || kind === 'bar' ) && roll < 0.42 ) {
+		if ( ( kind === 'cafe' || kind === 'food' || kind === 'bar' ) && roll < 0.6 ) {
 
-			for ( let t = 0, tables = 1 + Math.floor( hash( i, 22 ) * 3 ); t < tables; t ++ ) {
+			// Its patio: a row of tables along the kerb, under umbrellas at some (one colour a café),
+			// people at some of the chairs, a rail with planters to the street at others, a box of
+			// flowers at each end.
+			const tables = 2 + Math.floor( hash( i, 22 ) * 3 ), shade = hash( i, 26 ) < 0.6, railed = hash( i, 27 ) < 0.45;
+			const cloth = [ 0xc0392b, 0x2f6f9f, 0xf0ead8, 0x2f6a3a, 0xe0a030, 0x30343c ][ Math.floor( hash( i, 28 ) * 6 ) ];
+			let any = null;
+			for ( let t = 0; t < tables; t ++ ) {
 
-				const spot = kerbside( e0, n0, 1.3, ( t - ( tables - 1 ) / 2 ) * 2.3 );
-				if ( spot && onWalk?.( spot[ 0 ], spot[ 1 ] ) ) put( 'cafe', spot[ 0 ], spot[ 1 ], spot[ 2 ] );
+				const spot = kerbside( e0, n0, 1.5, ( t - ( tables - 1 ) / 2 ) * 2.6 );
+				if ( ! spot || ! onWalk?.( spot[ 0 ], spot[ 1 ] ) || ! put( 'cafe', spot[ 0 ], spot[ 1 ], spot[ 2 ] ) ) continue;
+				any = spot;
+				const ux = Math.sin( spot[ 2 ] ), uy = Math.cos( spot[ 2 ] );
+				if ( shade ) put( 'umbrella', spot[ 0 ], spot[ 1 ], hash( i, 30 + t ) * 6.28, cloth );
+				for ( const side of [ - 1, 1 ] ) if ( hash( i * 7 + t, 31 + side ) < 0.55 ) put( 'sitter', spot[ 0 ] + ux * side * 0.8, spot[ 1 ] + uy * side * 0.8, spot[ 2 ] + ( side > 0 ? Math.PI : 0 ), COATS[ Math.floor( hash( i * 7 + t, 33 + side ) * COATS.length ) ], 0.95 + hash( i + t, 34 ) * 0.1 );
+				if ( railed ) {
+
+					const rail = kerbside( e0, n0, 0.55, ( t - ( tables - 1 ) / 2 ) * 2.6 );
+					if ( rail && onWalk?.( rail[ 0 ], rail[ 1 ] ) ) put( 'patiorail', rail[ 0 ], rail[ 1 ], rail[ 2 ] + Math.PI / 2 );
+
+				}
+
+			}
+
+			if ( any && shade && railed && spots.length < 12 ) spots.push( [ Math.round( any[ 0 ] + Math.sin( any[ 3 ] ) * 7 ), Math.round( any[ 1 ] + Math.cos( any[ 3 ] ) * 7 ), Math.round( ( any[ 3 ] + Math.PI ) * 100 ) / 100 ] );
+			if ( any ) for ( const end of [ - 1, 1 ] ) {
+
+				const spot = kerbside( e0, n0, 1.5, end * ( tables / 2 * 2.6 + 0.5 ) );
+				if ( spot && onWalk?.( spot[ 0 ], spot[ 1 ] ) ) put( 'planterbox', spot[ 0 ], spot[ 1 ], spot[ 2 ] + Math.PI / 2 );
 
 			}
 
@@ -291,7 +329,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
 	return {
-		group, count,
+		group, count, spots,
 		update( camera ) {
 
 			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < LIFE_TO + cell.half;
