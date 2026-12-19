@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshBasicMaterial
 import { enuToLocal, localToLatLon } from '../geo.js';
 import { useFastRaycast } from '../raycast.js';
 import { LAKES } from './lakes.js';
+import { GEOID_TABLE, geoidHeight } from '../geoid.js';
 
 // The open sea. Out past what Google photographs of a coast, its 3D tiles are the sea bed with the
 // sea's picture on it, and no surface at all: 180 m down in Santa Monica Bay, 5 km down in the
@@ -28,9 +29,7 @@ import { LAKES } from './lakes.js';
 // 10 km), so the surface does too: each point of it is where the sea is over that point of the
 // Earth.
 
-const TABLE = '/sea/egm96.bin';
-const ROWS = 181;
-const COLUMNS = 360;
+const TABLE = GEOID_TABLE;
 // Where the sea and the big lakes are: Natural Earth's every 1/24°, each square land, a coast, the
 // sea or one of lakes.js's lakes, as each row's runs of the same (drive/public/sea/mask.bin, made
 // by scripts/make-sea-mask.mjs, which says how it's kept).
@@ -101,15 +100,7 @@ export function seaLevel( lat, lon ) {
 // The same, from the table as it is now (0 without it).
 export function seaLevelNow( lat, lon ) {
 
-	if ( ! table || table.length !== ROWS * COLUMNS ) return 0;
-	const y = Math.min( ROWS - 1.000001, Math.max( 0, 90 - lat ) );
-	const x = ( ( lon + 180 ) % 360 + 360 ) % 360;
-	const row = Math.floor( y );
-	const column = Math.floor( x );
-	const fy = y - row;
-	const fx = x - column;
-	const at = ( r, c ) => table[ r * COLUMNS + c % COLUMNS ];
-	return ( at( row, column ) * ( 1 - fx ) + at( row, column + 1 ) * fx ) * ( 1 - fy ) + ( at( row + 1, column ) * ( 1 - fx ) + at( row + 1, column + 1 ) * fx ) * fy;
+	return geoidHeight( table, lat, lon );
 
 }
 

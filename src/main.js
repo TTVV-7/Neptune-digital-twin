@@ -60,6 +60,7 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
+import { geoidHeight, loadGeoid, mapElevation } from './geoid.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
 startErrorLog();
@@ -414,6 +415,18 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
 		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
+		// On the map, the datum box offers the site point's EL as the map gives it: level 0's height
+		// over the ellipsoid (the ground there, measured) less the geoid's (geoid.js).
+		if ( originHeight?.height !== null && originHeight?.height !== undefined && datumSetting ) {
+
+			loadGeoid( path => fetch( path ) ).then( table => {
+
+				if ( table ) datumSetting.setEstimate( mapElevation( originHeight.height, geoidHeight( table, SITE.lat, SITE.lon ) ) );
+
+			} );
+
+		}
+
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
 
