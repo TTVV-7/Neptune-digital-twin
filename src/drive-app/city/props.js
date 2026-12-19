@@ -80,37 +80,32 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	};
 
-	if ( trees ) {
-
-		each( props.tree, ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) );
-		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
-
-	}
-
 	// OSM often maps a signal or lamp as a node on the street's centre line (at the junction): such
 	// things go to the kerb, at the corner, instead of standing in the road.
+	// Trees and street things OSM has inside a street's width (a junction's signal on the centre line,
+	// a boulevard tree where the street's drawn wider than it is) go out to its kerb; a few tries, since
+	// one street's kerb can be in the next street at a junction, and left out if still in the road.
 	const kerb = fn => ( east, north ) => {
 
-		const road = nearestRoad( east, north, 25 );
-		if ( road ) {
+		for ( let pass = 0; pass < 4; pass ++ ) {
 
+			const road = nearestRoad( east, north, 25 );
+			if ( ! road ) break;
 			const [ rx, ry, width, ux, uy ] = road;
 			const half = width / 2, off = Math.hypot( east - rx, north - ry );
-			if ( off < half + 0.7 ) {
+			if ( off >= half + 0.7 ) break;
+			if ( pass === 3 ) return;
+			// Which side: the side it's already on, or the right if it's on the line.
+			let side = ( east - rx ) * uy - ( north - ry ) * ux;
+			side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
+			const out = half + 1.2;
+			east = rx + uy * side * out;
+			north = ry - ux * side * out;
+			// On the line itself (a junction's node): back along the street too, past the cross street.
+			if ( off < 1.5 ) {
 
-				// Which side: the side it's already on, or the right if it's on the line.
-				let side = ( east - rx ) * uy - ( north - ry ) * ux;
-				side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
-				const out = half + 0.9;
-				east = rx + uy * side * out;
-				north = ry - ux * side * out;
-				// On the line itself (a junction's node): back along the street, past the cross street.
-				if ( off < 1.5 ) {
-
-					east -= ux * out;
-					north -= uy * out;
-
-				}
+				east -= ux * out;
+				north -= uy * out;
 
 			}
 
@@ -119,6 +114,13 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 		fn( east, north );
 
 	};
+
+	if ( trees ) {
+
+		each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) ) );
+		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
+
+	}
 
 	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
 	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
