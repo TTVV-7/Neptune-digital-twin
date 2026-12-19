@@ -8,6 +8,8 @@ import { createDriveHud } from '../../drive-hud.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
+import { buildDistrict } from './district.js';
+import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
@@ -207,12 +209,19 @@ async function openCity( id ) {
 
 		}
 
+		const roadsNear = roadGrid( data );
+		let skip;
 		{
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
+			skip = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
+			// The port's containers, cranes and silos, the railway, and the houses' front yards.
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ) } );
+			built.colliders.add( built.district.colliders );
+			built.group.add( built.district.group );
 
 		}
 
@@ -247,6 +256,22 @@ async function openCity( id ) {
 
 		}
 
+		// The construction library's models: cars for the parked boxes, the port's
+		// machines, trains.
+		try {
+
+			const models = await loadModels();
+			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
+			built.group.add( built.models.group );
+			const authors = [ ...new Set( models.credits.filter( c => ! c.own ).map( c => c.author ) ) ];
+			built.modelCredit = authors.length ? ` · Models: ${ authors.join( ', ' ) } (Sketchfab, CC BY 4.0)` : '';
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no street models', err );
+
+		}
+
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
@@ -262,7 +287,7 @@ async function openCity( id ) {
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' );
+		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( city.modelCredit ?? '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		query.set( 'city', spec.id );
@@ -399,6 +424,8 @@ renderer.setAnimationLoop( time => {
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
+	city?.district?.update( camera.position );
+	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {

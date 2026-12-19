@@ -19,13 +19,15 @@ const DEEP = 5.2;        // and depth
 const AISLE = 6.1;
 const MODULE = DEEP * 2 + AISLE;
 const CELL = 200;
+// The parked cars' squares: small, so models.js swaps only the nearest for its models.
+const LOT = 60;
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CARS_TO = TOUCH ? 220 : 380;
 // Over the ground: above the lawn and paving, under the streets (build.js's LIFT) that cross a lot.
 const LOT_LIFT = 0.1;
 // A pier's deck (m above sea level): just under what stands on it (build.js's SHORE, 0.8).
 const DECK = 0.78;
-const PAINTS = [ 0xe9e9e6, 0xe9e9e6, 0x1c1d20, 0x1c1d20, 0x8c9198, 0x8c9198, 0x5c6066, 0xa3262a, 0x23467a, 0x2f5d49, 0xc9c2ae, 0x7a2f1f ];
+export const PAINTS = [ 0xe9e9e6, 0xe9e9e6, 0x1c1d20, 0x1c1d20, 0x8c9198, 0x8c9198, 0x5c6066, 0xa3262a, 0x23467a, 0x2f5d49, 0xc9c2ae, 0x7a2f1f ];
 
 export async function loadExtras( cityFile ) {
 
@@ -151,7 +153,7 @@ class Faces {
 }
 
 // A parked car, plain: a body, a cabin and the dark under it (its paint is the instance's colour).
-function carGeometry() {
+export function carGeometry() {
 
 	const part = ( w, h, l, y, z, shade ) => {
 
@@ -236,7 +238,7 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 				return inside( p, q.x, q.y );
 
 			} ) ) continue;
-			const key = `${ Math.floor( mid.x / CELL ) },${ Math.floor( mid.y / CELL ) }`;
+			const key = `${ Math.floor( mid.x / LOT ) },${ Math.floor( mid.y / LOT ) }`;
 			if ( ! parked.has( key ) ) parked.set( key, [] );
 			// Nose in or backed in, a little off square.
 			const heading = Math.atan2( across.x, across.y ) + ( hash( n, 2 ) < 0.7 ? 0 : Math.PI ) + ( hash( n, 3 ) - 0.5 ) * 0.06;
@@ -278,7 +280,7 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 			mesh.castShadow = true;
 			mesh.visible = false;
 			const [ cx, cy ] = key.split( ',' ).map( Number );
-			cells.push( { mesh, x: - ( cx + 0.5 ) * CELL, z: ( cy + 0.5 ) * CELL } );
+			cells.push( { mesh, x: - ( cx + 0.5 ) * LOT, z: ( cy + 0.5 ) * LOT, half: LOT * 0.7, list: list.map( ( [ e, y, n, heading, paint, size ] ) => [ e, y, n, heading, PAINTS[ paint ], size ] ) } );
 			group.add( mesh );
 
 		}
@@ -369,11 +371,12 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 
 	return {
 		colliders, group,
+		carCells: cells.map( cell => ( { cell, x: cell.x, z: cell.z, half: cell.half, list: cell.list } ) ),
 		count: { stalls: lots.position.length / 18, cars: [ ...parked.values() ].reduce( ( n, l ) => n + l.length, 0 ), decks: decks.position.length / 9 },
 		// The parked cars near the camera only.
 		update( camera ) {
 
-			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < CARS_TO + CELL * 0.7;
+			for ( const cell of cells ) cell.mesh.visible = ! cell.swapped && Math.hypot( cell.x - camera.x, cell.z - camera.z ) < CARS_TO + LOT * 0.7;
 
 		},
 	};
