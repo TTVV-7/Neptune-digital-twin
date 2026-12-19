@@ -22,7 +22,59 @@ export async function loadCrossings( cityFile ) {
 
 }
 
-export function buildCrossings( crossings, at ) {
+// Whether a point (east, north) is on the pavement: a 6 m grid of walks.bin's triangles.
+export function walkTest( data ) {
+
+	if ( ! data ) return null;
+	const [ count, triangles ] = data;
+	const xy = data.subarray( 2, 2 + count * 2 );
+	const tris = data.subarray( 2 + count * 2, 2 + count * 2 + triangles * 3 );
+	const cells = new Map();
+	const C = 6;
+	for ( let t = 0; t < triangles; t ++ ) {
+
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( let k = 0; k < 3; k ++ ) {
+
+			const i = tris[ t * 3 + k ], x = xy[ i * 2 ] / 10, y = xy[ i * 2 + 1 ] / 10;
+			x0 = Math.min( x0, x ); y0 = Math.min( y0, y ); x1 = Math.max( x1, x ); y1 = Math.max( y1, y );
+
+		}
+
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) {
+
+			const key = cx * 100003 + cy;
+			if ( ! cells.has( key ) ) cells.set( key, [] );
+			cells.get( key ).push( t );
+
+		}
+
+	}
+
+	return ( e, n ) => {
+
+		const list = cells.get( Math.floor( e / C ) * 100003 + Math.floor( n / C ) );
+		if ( ! list ) return false;
+		for ( const t of list ) {
+
+			const p = [ 0, 1, 2 ].map( k => tris[ t * 3 + k ] );
+			const [ ax, ay, bx, by, cx, cy ] = p.flatMap( i => [ xy[ i * 2 ] / 10, xy[ i * 2 + 1 ] / 10 ] );
+			const d1 = ( e - bx ) * ( ay - by ) - ( ax - bx ) * ( n - by );
+			const d2 = ( e - cx ) * ( by - cy ) - ( bx - cx ) * ( n - cy );
+			const d3 = ( e - ax ) * ( cy - ay ) - ( cx - ax ) * ( n - ay );
+			if ( ! ( ( d1 < 0 || d2 < 0 || d3 < 0 ) && ( d1 > 0 || d2 > 0 || d3 > 0 ) ) ) return true;
+
+		}
+
+		return false;
+
+	};
+
+}
+
+// `onWalk( east, north )` (walkTest's) stretches each crossing kerb to kerb where the pavement is
+// mapped, since the street between the kerbs is often wider than its centre line's width.
+export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 
 	const position = [];
 	const put = ( e, n, y ) => position.push( - e, y, n );
@@ -33,9 +85,22 @@ export function buildCrossings( crossings, at ) {
 		// Along the street (dx, dy) and across it (ax, ay), east and north.
 		const dx = Math.sin( h ), dy = Math.cos( h ), ax = dy, ay = - dx;
 		const lift = ( major ? LIFT.major : LIFT.minor ) + 0.02;
-		const usable = width - 0.8;
-		const bars = Math.max( 2, Math.floor( ( usable + GAP ) / ( BAR + GAP ) ) );
-		const start = - ( bars * ( BAR + GAP ) - GAP ) / 2;
+		// How far each side reaches: to the kerb if there's one within 12 m, else the street's half width.
+		const reach = sign => {
+
+			if ( onWalk ) for ( let c = 0.5; c < 12; c += 0.25 ) {
+
+				if ( onWalk( e + ax * c * sign, n + ay * c * sign ) ) return Math.max( c - 0.3, width / 2 - 0.4 );
+
+			}
+
+			return width / 2 - 0.4;
+
+		};
+
+		const lo = - reach( - 1 ), hi = reach( 1 );
+		const bars = Math.max( 2, Math.floor( ( hi - lo + GAP ) / ( BAR + GAP ) ) );
+		const start = ( lo + hi ) / 2 - ( bars * ( BAR + GAP ) - GAP ) / 2;
 		for ( let k = 0; k < bars; k ++ ) {
 
 			const c0 = start + k * ( BAR + GAP ), c1 = c0 + BAR;

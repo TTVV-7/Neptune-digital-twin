@@ -1123,19 +1123,21 @@ export function roadIndex( city ) {
 
 	const cells = new Map();
 	const key = ( x, y ) => `${ Math.floor( x / 8 ) },${ Math.floor( y / 8 ) }`;
-	for ( const [ line, , kind ] of city.roads ) {
+	for ( const [ line, width, kind ] of city.roads ) {
 
 		if ( kind === 'path' ) continue;
 		const p = points( line );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
-			const steps = Math.ceil( p[ i ].distanceTo( p[ i + 1 ] ) / 2 );
+			const len = p[ i ].distanceTo( p[ i + 1 ] ) || 1;
+			const ux = ( p[ i + 1 ].x - p[ i ].x ) / len, uy = ( p[ i + 1 ].y - p[ i ].y ) / len;
+			const steps = Math.ceil( len / 2 );
 			for ( let s = 0; s <= steps; s ++ ) {
 
 				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
 				const k = key( v.x, v.y );
 				if ( ! cells.has( k ) ) cells.set( k, [] );
-				cells.get( k ).push( v.x, v.y );
+				cells.get( k ).push( v.x, v.y, width, ux, uy );
 
 			}
 
@@ -1152,13 +1154,14 @@ export function roadIndex( city ) {
 
 			const list = cells.get( `${ cx + dx },${ cy + dy }` );
 			if ( ! list ) continue;
-			for ( let i = 0; i < list.length; i += 2 ) {
+			for ( let i = 0; i < list.length; i += 5 ) {
 
 				const d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
 				if ( d < bestD ) {
 
 					bestD = d;
-					best = [ list[ i ], list[ i + 1 ] ];
+					// The road's nearest point, its width and its direction there.
+					best = [ list[ i ], list[ i + 1 ], list[ i + 2 ], list[ i + 3 ], list[ i + 4 ] ];
 
 				}
 

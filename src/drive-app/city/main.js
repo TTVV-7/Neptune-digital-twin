@@ -11,7 +11,7 @@ import { weatherHero } from './surface.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
 import { cityLook } from './look.js';
-import { buildCrossings, buildWalks, loadCrossings, loadWalks } from './streets.js';
+import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex } from './build.js';
 import { buildProps, loadProps } from './props.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -173,7 +173,7 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt ) );
+		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ) } ) );
 		// The mountains and shores round it, out to the horizon.
 		const far = await loadFar( spec.file );
 		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );

@@ -87,11 +87,44 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	}
 
-	each( props.lamp, ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) );
-	each( props.signal, ( e, n ) => put( 'signal', e, n, toward( e, n ) ) );
-	each( props.bench, ( e, n ) => put( 'bench', e, n, toward( e, n ) + Math.PI / 2 ) );
-	each( props.hydrant, ( e, n ) => put( 'hydrant', e, n, random() * 6.28 ) );
-	each( props.stop, ( e, n ) => put( 'stop', e, n, toward( e, n ) + Math.PI / 2 ) );
+	// OSM often maps a signal or lamp as a node on the street's centre line (at the junction): such
+	// things go to the kerb, at the corner, instead of standing in the road.
+	const kerb = fn => ( east, north ) => {
+
+		const road = nearestRoad( east, north, 25 );
+		if ( road ) {
+
+			const [ rx, ry, width, ux, uy ] = road;
+			const half = width / 2, off = Math.hypot( east - rx, north - ry );
+			if ( off < half + 0.7 ) {
+
+				// Which side: the side it's already on, or the right if it's on the line.
+				let side = ( east - rx ) * uy - ( north - ry ) * ux;
+				side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
+				const out = half + 0.9;
+				east = rx + uy * side * out;
+				north = ry - ux * side * out;
+				// On the line itself (a junction's node): back along the street, past the cross street.
+				if ( off < 1.5 ) {
+
+					east -= ux * out;
+					north -= uy * out;
+
+				}
+
+			}
+
+		}
+
+		fn( east, north );
+
+	};
+
+	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
+	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
+	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, toward( e, n ) + Math.PI / 2 ) ) );
+	each( props.hydrant, kerb( ( e, n ) => put( 'hydrant', e, n, random() * 6.28 ) ) );
+	each( props.stop, kerb( ( e, n ) => put( 'stop', e, n, toward( e, n ) + Math.PI / 2 ) ) );
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
 	const impacts = streetImpacts( group, at );
