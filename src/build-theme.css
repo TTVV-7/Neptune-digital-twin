@@ -277,3 +277,344 @@ body.build-app #library .sections-wrap .more.naming {
 	background: var( --amber );
 	color: #1a1205;
 }
+
+/* ---- The P panel (placement.js, panel-dress.js) as Tom's Figma design, Dec 2026 -------------
+   One item at a time: a header with its kind over its name, sections under amber headings, full
+   labels, number boxes with their unit, a few choices as buttons, read-only figures as plain text,
+   then Layer & phases and Remove at the foot. */
+/* lil-gui sets its variables on every .lil-gui, nested folders too: so on those as well. */
+body.build-app .lil-gui.build-panel,
+body.build-app .lil-gui.build-panel .lil-gui {
+	--width: 320px;
+	--name-width: 46%;
+	--font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--font-size: 12px;
+	--input-font-size: 12px;
+	--widget-height: 26px;
+	--spacing: 6px;
+	--padding: 14px;
+	--background-color: rgba( 18, 26, 34, 0.94 );
+	--title-background-color: transparent;
+	--widget-color: rgba( 0, 0, 0, 0.35 );
+	--hover-color: rgba( 255, 255, 255, 0.06 );
+	--focus-color: rgba( 255, 176, 46, 0.25 );
+	--text-color: #e6eaee;
+	--number-color: #e6eaee;
+	--string-color: #e6eaee;
+	--widget-border-radius: 6px;
+}
+
+body.build-app .lil-gui.build-panel {
+	border: 1px solid var( --glass-edge );
+	border-radius: 12px;
+	box-shadow: 0 12px 32px rgba( 0, 0, 0, 0.45 );
+	backdrop-filter: blur( 10px );
+	overflow: hidden;
+}
+
+/* The panel is the item's: no "Model placement" bar over it (P and the × close it). */
+body.build-app .lil-gui.build-panel > .lil-title,
+body.build-app .lil-gui.build-panel > .lil-children > .lil-controller:first-child.lil-disabled {
+	display: none;
+}
+
+body.build-app .lil-gui.build-panel .item-folder {
+	position: relative;
+}
+
+/* The header: the kind small and amber, the name under it; not a fold (it's the only one). */
+body.build-app .lil-gui.build-panel .item-folder > .lil-title {
+	pointer-events: none;
+	font-family: var( --font-family );
+	height: auto;
+	padding: 14px 40px 12px 14px;
+	border-bottom: 1px solid rgba( 255, 255, 255, 0.07 );
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.25;
+	color: #fff;
+	white-space: normal;
+}
+
+body.build-app .lil-gui.build-panel .item-folder > .lil-title::before {
+	content: attr( data-kind );
+	display: block;
+	width: auto;
+	height: auto;
+	font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	font-weight: 600;
+	line-height: 1.3;
+	margin-bottom: 2px;
+	color: var( --amber );
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+body.build-app .lil-gui.build-panel .item-folder > .lil-children {
+	border-left: none;
+	margin-left: 0;
+	padding-bottom: 0;
+}
+
+body.build-app .lil-gui.build-panel .panel-close {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	z-index: 1;
+	width: 26px;
+	height: 26px;
+	border: none;
+	border-radius: 6px;
+	background: none;
+	color: #7d8995;
+	font-size: 18px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+body.build-app .lil-gui.build-panel .panel-close:hover {
+	background: rgba( 255, 255, 255, 0.08 );
+	color: #fff;
+}
+
+/* Section headings: amber caps with room above, a hairline between sections. */
+body.build-app .lil-gui.build-panel button.panel-section {
+	margin: 10px 0 4px;
+	padding: 10px var( --padding ) 2px;
+	border-top-color: rgba( 255, 255, 255, 0.06 );
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	opacity: 1;
+}
+
+body.build-app .lil-gui.build-panel button.panel-section[data-name='Item'] {
+	display: none;
+}
+
+/* Rows: labels in full (they wrap rather than cut off), muted beside their boxes. */
+body.build-app .lil-gui.build-panel .lil-controller {
+	padding: 0 var( --padding );
+	min-height: var( --widget-height );
+	margin: 4px 0;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller > .lil-name {
+	white-space: normal;
+	overflow: visible;
+	line-height: 1.25;
+	color: #a9b4bf;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller > .lil-widget {
+	position: relative;
+}
+
+body.build-app .lil-gui.build-panel input,
+body.build-app .lil-gui.build-panel .lil-display {
+	border: 1px solid rgba( 255, 255, 255, 0.12 );
+	border-radius: 6px;
+}
+
+body.build-app .lil-gui.build-panel input:focus {
+	border-color: var( --amber );
+	box-shadow: 0 0 0 2px rgba( 255, 176, 46, 0.2 );
+}
+
+/* Numbers in a box, right-aligned, no slider; the unit inside the box at its end. */
+body.build-app .lil-gui.build-panel .lil-has-slider .lil-slider {
+	display: none;
+}
+
+body.build-app .lil-gui.build-panel .lil-number input,
+body.build-app .lil-gui.build-panel .lil-string input {
+	color: #e6eaee;
+}
+
+body.build-app .lil-gui.build-panel .lil-has-slider input {
+	margin-left: 0;
+}
+
+body.build-app .lil-gui.build-panel .lil-number input {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.lil-has-slider input,
+body.build-app .lil-gui.build-panel .lil-controller.lil-number input {
+	flex: 1;
+	width: 100%;
+	max-width: none;
+}
+
+body.build-app .lil-gui.build-panel .has-unit input {
+	padding-right: calc( 14px + var( --unit-chars, 1 ) * 6.5px );
+}
+
+body.build-app .lil-gui.build-panel .lil-widget > .unit {
+	position: absolute;
+	right: 8px;
+	top: 50%;
+	transform: translateY( -50% );
+	color: #7d8995;
+	font-size: 11px;
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+body.build-app .lil-gui.build-panel .nudged .lil-widget > .unit {
+	right: 60px;
+}
+
+/* A few choices as buttons in a row (panel-dress.js): the label over them, the chosen one lit. */
+body.build-app .lil-gui.build-panel .lil-controller.is-segmented {
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+	margin: 6px 0 8px;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.is-segmented > .lil-name {
+	width: auto;
+	min-width: 0;
+}
+
+body.build-app .lil-gui.build-panel .is-segmented select,
+body.build-app .lil-gui.build-panel .is-segmented .lil-display {
+	display: none;
+}
+
+body.build-app .lil-gui.build-panel .segmented {
+	display: flex;
+	gap: 2px;
+	width: 100%;
+	padding: 2px;
+	border: 1px solid rgba( 255, 255, 255, 0.1 );
+	border-radius: 7px;
+	background: rgba( 0, 0, 0, 0.35 );
+}
+
+body.build-app .lil-gui.build-panel .segmented button {
+	flex: 1;
+	min-width: 0;
+	padding: 5px 6px;
+	border: 1px solid transparent;
+	border-radius: 5px;
+	background: none;
+	color: #a9b4bf;
+	font: inherit;
+	cursor: pointer;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+body.build-app .lil-gui.build-panel .segmented button:first-letter {
+	text-transform: uppercase;
+}
+
+body.build-app .lil-gui.build-panel .segmented button:hover:not( :disabled ) {
+	color: #fff;
+}
+
+body.build-app .lil-gui.build-panel .segmented button[aria-checked='true'] {
+	border-color: rgba( 255, 176, 46, 0.6 );
+	background: rgba( 255, 176, 46, 0.18 );
+	color: var( --amber );
+	font-weight: 600;
+}
+
+body.build-app .lil-gui.build-panel .segmented button:disabled {
+	cursor: default;
+	opacity: 0.6;
+}
+
+/* Read-only figures: plain text, the value to the right, not a greyed-out box. */
+body.build-app .lil-gui.build-panel .lil-controller.readout {
+	min-height: 18px;
+	margin: 2px 0;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.readout.lil-disabled {
+	opacity: 1;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.readout > .lil-name {
+	width: auto;
+	min-width: 72px;
+	flex: none;
+	padding-right: 10px;
+	color: #7d8995;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.readout > .lil-widget {
+	flex: 1;
+	min-width: 0;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.readout input {
+	border: none;
+	background: none;
+	padding: 0;
+	text-align: right;
+	color: #e6eaee;
+	font-weight: 500;
+}
+
+/* Buttons: outlined, as wide as their words, side by side. */
+body.build-app .lil-gui.build-panel .lil-controller.action {
+	display: inline-flex;
+	margin: 4px 0 4px var( --padding );
+	padding: 0;
+	width: auto;
+	max-width: calc( 100% - 2 * var( --padding ) );
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action + .lil-controller.action {
+	margin-left: 6px;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action button {
+	height: auto;
+	padding: 6px 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.35 );
+	border-radius: 6px;
+	background: rgba( 255, 255, 255, 0.045 );
+	font-weight: 500;
+	white-space: normal;
+	text-align: center;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action button:hover {
+	border-color: rgba( 255, 176, 46, 0.6 );
+	background: rgba( 255, 255, 255, 0.08 );
+}
+
+/* The foot: Remove, in red, on its own darker strip. */
+body.build-app .lil-gui.build-panel .lil-controller.action.danger {
+	display: flex;
+	justify-content: flex-end;
+	width: 100%;
+	max-width: none;
+	margin: 12px 0 0;
+	padding: 12px var( --padding );
+	background: rgba( 0, 0, 0, 0.2 );
+	border-top: 1px solid rgba( 255, 255, 255, 0.06 );
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action.danger > .lil-widget {
+	display: flex;
+	justify-content: flex-end;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action.danger button {
+	width: auto;
+	border-color: rgba( 255, 90, 78, 0.35 );
+	background: rgba( 255, 90, 78, 0.08 );
+	color: #ff8a80;
+}
+
+body.build-app .lil-gui.build-panel .lil-controller.action.danger button:hover {
+	border-color: rgba( 255, 90, 78, 0.7 );
+	background: rgba( 255, 90, 78, 0.16 );
+}

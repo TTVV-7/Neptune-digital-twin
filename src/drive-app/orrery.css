@@ -245,8 +245,36 @@ body.touch .orrery-hint-touch {
 }
 
 .orrery-worlds button[aria-checked='true'] {
-	background: var( --accent );
-	color: var( --accent-ink );
+	background: #f4f6fb;
+	color: #0b1020;
+}
+
+/* A Supporter Pass world's padlock (gold, as its name), at the button's top left and before its tag's
+   name, and in the intro's key; none for a supporter (is-pro). */
+.orrery-lock {
+	display: inline-flex;
+	color: #ffd23f;
+	line-height: 0;
+}
+
+.orrery-worlds .orrery-lock {
+	position: absolute;
+	top: 5px;
+	left: 6px;
+}
+
+.orrery-worlds button[aria-checked='true'] .orrery-lock {
+	color: #a87900;
+}
+
+.orrery-tag .orrery-lock {
+	margin-right: 3px;
+	vertical-align: -1px;
+}
+
+.orrery.is-pro .orrery-lock,
+.orrery.is-pro .orrery-intro-pass {
+	display: none;
 }
 
 .orrery-worlds button:focus-visible {
@@ -753,6 +781,154 @@ body.touch .orrery-hint-touch {
 
 	.orrery-tag {
 		will-change: auto;
+	}
+
+}
+
+/* The mini games' picture bubbles (orrery.js's games, Tom 2026-12-18): a column down the right on a
+   screen with room, a row along the bottom on a phone held upright; out of the way of a world's sheet. */
+.orrery-games {
+	position: absolute;
+	top: calc( 70px + env( safe-area-inset-top, 0px ) );
+	right: max( 12px, env( safe-area-inset-right, 0px ) );
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	width: 176px;
+}
+
+.orrery.has-sheet .orrery-games {
+	display: none;
+}
+
+.orrery-games-title {
+	margin: 0 2px;
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var( --muted );
+	text-shadow: 0 1px 3px #000;
+}
+
+.orrery-game {
+	position: relative;
+	display: block;
+	width: 100%;
+	aspect-ratio: 8 / 3.4;
+	padding: 0;
+	overflow: hidden;
+	border: 1px solid rgba( 255, 255, 255, 0.22 );
+	border-radius: 16px;
+	background: var( --panel-solid );
+	box-shadow: 0 6px 18px rgba( 0, 0, 0, 0.45 );
+	cursor: pointer;
+	transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.orrery-game img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.orrery-game-name {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 14px 10px 6px;
+	background: linear-gradient( transparent, rgba( 0, 0, 0, 0.78 ) );
+	font-size: 13px;
+	font-weight: 800;
+	line-height: 1.1;
+	text-align: left;
+	white-space: nowrap;
+	color: #fff;
+	text-shadow: 0 1px 2px #000;
+}
+
+.orrery-game:hover {
+	transform: scale( 1.04 );
+	border-color: var( --accent );
+}
+
+.orrery-game:focus-visible {
+	outline: 2px solid var( --sky );
+	outline-offset: 2px;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+
+	.orrery-game {
+		transition: none;
+	}
+
+	.orrery-game:hover {
+		transform: none;
+	}
+
+}
+
+/* A phone held upright: three across the bottom, over the credit. */
+@media ( max-width: 760px ) {
+
+	.orrery-games {
+		top: auto;
+		left: var( --orrery-edge );
+		right: var( --orrery-edge );
+		bottom: calc( 54px + var( --safe-bottom ) );
+		display: grid;
+		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+		gap: 8px;
+		width: auto;
+	}
+
+	.orrery-games-title {
+		grid-column: 1 / -1;
+	}
+
+	.orrery-game {
+		aspect-ratio: 4 / 3;
+		border-radius: 14px;
+	}
+
+	.orrery-game-name {
+		padding: 12px 7px 5px;
+		font-size: 12px;
+	}
+
+}
+
+/* A phone held sideways: a narrower column down the right. */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	.orrery-games {
+		top: calc( 56px + env( safe-area-inset-top, 0px ) );
+		left: auto;
+		bottom: auto;
+		display: flex;
+		gap: 6px;
+		width: 132px;
+	}
+
+	/* The rows of worlds stop short of that column, or on a small phone (667 x 375, 640 x 360) the
+	   bubbles cover Mercury and Deimos and a tap meant for a world starts a mini game. (With a world's
+	   sheet open the bubbles are hidden and the sheet's own width rule holds.) */
+	.orrery-pick {
+		width: min( 520px, calc( 100% - var( --orrery-edge ) - max( 12px, env( safe-area-inset-right, 0px ) ) - 132px - 12px ) );
+	}
+
+	.orrery-game {
+		aspect-ratio: 8 / 3.4;
+		border-radius: 12px;
+	}
+
+	.orrery-game-name {
+		font-size: 11px;
 	}
 
 }

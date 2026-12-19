@@ -1,12 +1,14 @@
 // A plan as an AutoCAD DXF (R12, ASCII: what every CAD program opens): outlines as polylines, round
-// things as circles and names as text, on layers. Pure: the drawing is given as
+// things as circles (and arcs) and names as text, on layers. Pure: the drawing is given as
 // { polylines: [ { layer, points: [ [ x, y ] ], closed } ], circles: [ { layer, centre: [ x, y ],
-// radius } ], texts: [ { layer, at: [ x, y ], text, height } ] } in drawing units, and layers as
+// radius } ], arcs: [ { layer, centre, radius, start, end } ] (degrees anticlockwise from east, as
+// AutoCAD draws them, start to end), texts: [ { layer, at: [ x, y ], text, height } ] } in drawing
+// units, and layers as
 // [ { name, colour (ACI 1-255) } ]. units: 'm' (INSUNITS 6), 'ft' (2) or 'mm' (4).
 
 const INSUNITS = { mm: 4, m: 6, ft: 2, in: 1 };
 
-export function dxfOf( { polylines = [], circles = [], texts = [] }, { layers = [], units = 'm' } = {} ) {
+export function dxfOf( { polylines = [], circles = [], arcs = [], texts = [] }, { layers = [], units = 'm' } = {} ) {
 
 	const out = [];
 	const put = ( code, value ) => out.push( String( code ), String( value ) );
@@ -19,11 +21,18 @@ export function dxfOf( { polylines = [], circles = [], texts = [] }, { layers = 
 
 	// The layers used, each once (a given colour, else white).
 	const colourOf = new Map( layers.map( l => [ l.name, l.colour ] ) );
-	const used = [ ...new Set( [ '0', ...polylines, ...circles, ...texts ].map( x => typeof x === 'string' ? x : layerName( x.layer ) ) ) ];
-	const all = [ ...polylines.map( p => p.points ).flat(), ...circles.map( c => c.centre ), ...texts.map( t => t.at ) ];
-	const xs = all.map( p => p[ 0 ] );
-	const ys = all.map( p => p[ 1 ] );
-	const [ x0, y0, x1, y1 ] = all.length ? [ Math.min( ...xs ), Math.min( ...ys ), Math.max( ...xs ), Math.max( ...ys ) ] : [ 0, 0, 0, 0 ];
+	const used = [ ...new Set( [ '0', ...polylines, ...circles, ...arcs, ...texts ].map( x => typeof x === 'string' ? x : layerName( x.layer ) ) ) ];
+	const all = [ ...polylines.map( p => p.points ).flat(), ...circles.map( c => c.centre ), ...arcs.map( a => a.centre ), ...texts.map( t => t.at ) ];
+	// A loop, not Math.min( ...spread ): a traced scan has too many points to spread.
+	let [ x0, y0, x1, y1 ] = all.length ? [ Infinity, Infinity, - Infinity, - Infinity ] : [ 0, 0, 0, 0 ];
+	for ( const [ x, y ] of all ) {
+
+		if ( x < x0 ) x0 = x;
+		if ( y < y0 ) y0 = y;
+		if ( x > x1 ) x1 = x;
+		if ( y > y1 ) y1 = y;
+
+	}
 
 	put( 0, 'SECTION' ); put( 2, 'HEADER' );
 	put( 9, '$ACADVER' ); put( 1, 'AC1009' );
@@ -65,6 +74,13 @@ export function dxfOf( { polylines = [], circles = [], texts = [] }, { layers = 
 
 		if ( ! ( circle.radius > 0 ) ) continue;
 		put( 0, 'CIRCLE' ); put( 8, layerName( circle.layer ) ); put( 10, num( circle.centre[ 0 ] ) ); put( 20, num( circle.centre[ 1 ] ) ); put( 30, 0 ); put( 40, num( circle.radius ) );
+
+	}
+
+	for ( const arc of arcs ) {
+
+		if ( ! ( arc.radius > 0 ) ) continue;
+		put( 0, 'ARC' ); put( 8, layerName( arc.layer ) ); put( 10, num( arc.centre[ 0 ] ) ); put( 20, num( arc.centre[ 1 ] ) ); put( 30, 0 ); put( 40, num( arc.radius ) ); put( 50, num( arc.start ) ); put( 51, num( arc.end ) );
 
 	}
 

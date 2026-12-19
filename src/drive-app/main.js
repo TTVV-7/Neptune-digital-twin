@@ -21,6 +21,7 @@ import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createAtmosphereSky } from './atmosphere-sky.js';
 import { createPlanes } from './planes.js';
 import { createShips } from './ships.js';
+import { createTraffic } from './traffic.js';
 import { createSatellites } from './satellites.js';
 import { createSatelliteSwarm } from './satellite-swarm.js';
 import { createAurora } from './aurora.js';
@@ -45,7 +46,7 @@ import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
 import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
-import { cardOf } from './finds-rules.js';
+import { cardOf, distance as sphereDistance } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
@@ -54,10 +55,11 @@ import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
 import { createBoostPads, EARTH_RULES, MOON_RULES } from './pads.js';
 import { createScreenFx } from './screen-fx.js';
+import { createQuality, multisample } from './quality.js';
 import { createWater } from './water.js';
 import { createSea, lakeShore, lakesNear, seaLevel, seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { setUpLeaderboard } from './leaderboard.js';
-import { BUILD_WHY, buyArea, onPassOpen, openPass } from './pass.js';
+import { BUILD_WHY, DAY_PRICE, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
 import { isPro, onProChange } from './pro.js';
@@ -68,9 +70,10 @@ import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
 import { formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
+import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
-import { METRICS, dropinBucket } from './stats-protocol.js';
+import { LEFT_IDLE, LEFT_PROBLEM, METRICS, dropinBucket, leftDrove } from './stats-protocol.js';
 import { createGhosts, ghostModels } from './ghosts.js';
 import { BUDGET_TOAST, budgetToast, setUpFriends } from './friends.js';
 import { createOnline } from './online.js';
@@ -86,17 +89,27 @@ import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins
 import { createCoinShop } from './coin-shop.js';
 import { createHomeGarage } from './home-garage.js';
 import { createArenas } from './arenas.js';
+import { createBallRoll } from './ball-roll.js';
 import { createMoonBase, nearRoad, onBase } from './moon-base.js';
 import { renderBasePanel } from './base-panel.js';
 import { createBasePin } from './base-pin.js';
+import { createColonyPin } from './colony-pin.js';
 import { createBaseCollect } from './base-collect.js';
+import { COLONY_CREDITS, COLONY_TRUCK, createMarsColony } from './mars-colony.js';
+import { createColonyHud } from './colony-hud.js';
+import { watchHudIcons } from './hud-icons.js';
+import { createColonyView } from './colony-view.js';
+import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
+import { discover, scoutDeposit, exploreDistrict, supplySite, claimEvent, nowMs as colonyClock, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { kindOf, levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
-import { baseNow, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
-import { CRATERS, baseItem } from './base-rules.js';
+import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
+import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
 import { createLook } from './look.js';
+import { setDrawRatio } from './pixels.js';
 
 // World Drive (worlddrive.app, docs/world-drive.md): pick anywhere on Earth from a globe, drop in
 // and drive it on Google's photorealistic 3D tiles. The globe a place is picked on is our own
@@ -466,6 +479,20 @@ const STATS_TEST = import.meta.env.DEV ? window.worldDriveStatsTest ?? null : nu
 // scripts/test-drive-ui.mjs does: the other tests drive longer than that, and look at what the toast
 // says.
 const NUDGE_AFTER = import.meta.env.DEV ? window.worldDriveNudgeTest?.after ?? null : 40;
+// After that, how often (s of driving) it looks again for a challenge's start nearby, and how near
+// (m) one has to be to be told of it (since 2026-12-17: told anywhere, about 1 in 20 opened it).
+const NUDGE_EVERY = 5;
+const NUDGE_NEAR = 2000;
+// The pass's word to a free player enjoying the Earth (passNudge): after this many seconds of driving
+// on the Earth this page (about 4 in 10 drivers get that far), or as they go back to the globe after
+// PASS_NUDGE_LEAVING s of it, once a day (PASS_NUDGE_KEY keeps the day, UTC as the free drives' is).
+// Before 2026-12-17 the pass was only shown once the free drop-ins were used up, which most new
+// visitors leave before. On the dev server only when a test asks for it, { after, leaving, metered }
+// (metered: count the test pad's drive as a metered free Earth drive, which it otherwise isn't).
+const PASS_NUDGE_TEST = import.meta.env.DEV ? window.worldDrivePassNudgeTest ?? null : null;
+const PASS_NUDGE_AFTER = import.meta.env.DEV ? PASS_NUDGE_TEST?.after ?? null : 180;
+const PASS_NUDGE_LEAVING = import.meta.env.DEV ? PASS_NUDGE_TEST?.leaving ?? null : 60;
+const PASS_NUDGE_KEY = 'world-drive.pass-nudge';
 // The music (music.js). On the dev server only when a test asks for it (window.worldDriveMusicTest),
 // so the other tests' browsers fetch and play nothing.
 const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
@@ -541,6 +568,7 @@ const _focus = new Vector3();
 const _sun = new Vector3();
 const _before = new Matrix4();
 const _carAt = new Vector3();
+const _trafficAt = new Vector3();
 // The car in the shade on the Earth (sunShadows): how much of the sun's light still reaches it there
 // (the sky's all round does), how often (s) it's looked for, and how far (m) toward the sun.
 const IN_SHADE = 0.22;
@@ -579,7 +607,7 @@ const _carAhead = new Vector3();
 // challengeLink: a "challenge a friend" link's ({ link: { challenge, vs }, answer }, boot.js), or a
 // promise of it (or of null: no link), opened once the globe is up and it's here (challenges.js);
 // adsense: /api/config's { client, slot } while Google's ads are on (ads.js), else null.
-export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null } ) {
+export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null, startTest = null } ) {
 
 	// (The globe's visit to begin with; the Earth's once the page has its Earth drive: setVisit.)
 	let visit = token ?? VISIT_TEST?.visit ?? null;
@@ -590,15 +618,35 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (setWorld turns to it then as to any other world).
 	let earthHidden = orreryFirst;
 	// Play stats for the owner's admin page (stats.js): only a real visit's, counts with nothing of who.
-	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null } );
+	// (With the start test's half this page is in, if any: orrery-first.js.)
+	const stats = createStats( { visit: token ?? STATS_TEST?.visit ?? null, startTest } );
+	// When a problem was last counted (for how the visit ended: leftAs).
+	let problemAt = - Infinity;
+	for ( const name of [ 'add', 'once' ] ) {
+
+		const count = stats[ name ];
+		stats[ name ] = ( metric, ...rest ) => {
+
+			if ( metric === 'problem' ) problemAt = performance.now();
+			return count( metric, ...rest );
+
+		};
+
+	}
+
+	stats.onLeave( leftAs );
 	const vehicles = await loadVehicles();
 	screens.hideSplash();
 
-	const renderer = new WebGLRenderer( { antialias: true, alpha: true, logarithmicDepthBuffer: true } );
 	// A phone draws at 1.5 pixels a point at most (a 3x iPhone's full 3 is 4 times the pixels, and
 	// what runs Safari out of graphics memory).
 	const phoneScreen = !! window.matchMedia?.( '(pointer: coarse)' ).matches;
-	renderer.setPixelRatio( Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 ) );
+	const topRatio = Math.min( window.devicePixelRatio, phoneScreen ? 1.5 : 2 );
+	// No antialiasing on a screen fine enough not to need it (a Retina one's 2 pixels a point: its
+	// multisampled canvas was 4 times the screen's pixels drawn and resolved every frame, quality.js).
+	const renderer = new WebGLRenderer( { antialias: multisample( topRatio ), alpha: true, logarithmicDepthBuffer: true } );
+	renderer.setPixelRatio( topRatio );
+	setDrawRatio( () => renderer.getPixelRatio() );
 	// The 3D lost while playing (the phone out of graphics memory): say so, rather than a frozen page.
 	renderer.domElement.addEventListener( 'webglcontextlost', event => {
 
@@ -723,7 +771,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (On the Earth before its tiles, with no test pad either, nothing: nothing's driven there then.)
 	// (On the worlds made in the page, the landers and rovers people left there are hit too: hardware's
 	// boxes, world-hardware.js.)
-	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...arenas ? [ arenas.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
+	const grounds = () => offEarth() ? [ body().terrain, ...hardware ? [ hardware.colliders ] : [], ...boulders ? [ boulders.colliders ] : [], ...homeGarage ? [ homeGarage.colliders ] : [], ...moonBase ? [ moonBase.colliders ] : [], ...marsColony && world === COLONY.world ? [ marsColony.colliders ] : [], ...arenas ? [ arenas.colliders ] : [], ...ballRoll ? [ ballRoll.colliders ] : [] ] : [ tiles ? tiles.group : pad, ...sea.shown && ! bare ? [ sea.mesh ] : [] ].filter( Boolean );
 	const globe = new GlobeView( { camera, canvas, earth, surface: earth, ellipsoid, pin: $( 'pin' ) } );
 	scene.add( globe.air );
 	// The globe as each world has it (GlobeView.setBody): the Earth's, and each other world's, its
@@ -747,9 +795,18 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// (ReorientationPlugin puts them there as their root arrives, and frameOn keeps them there, so
 	// nothing moves under the camera as it comes), what a tap or the globe's height checks hit from
 	// now on, our own Earth sunk under them till they're up.
+	// Google's tiles are as sharp as the screen at its top step, whatever step quality.js has the view
+	// drawn at (fewer pixels a point is a cheaper frame, not coarser buildings).
+	function tileResolution() {
+
+		tiles?.setResolution( camera, window.innerWidth * topRatio, window.innerHeight * topRatio );
+
+	}
+
 	function useTiles( key ) {
 
 		tiles = createGoogleTiles( { apiKey: key, camera, renderer, site: earthAt, autoRefreshToken: false, onError: tileError } );
+		stats.earthOpened();
 		// A phone keeps far fewer tiles than the library's 300-400 MB, and draws them a little coarser:
 		// past about that, iPhones' browsers drop the page's 3D a few moments into an Earth drive.
 		if ( phoneScreen ) {
@@ -759,6 +816,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			tiles.errorTarget = PHONE_TILE_ERROR;
 
 		}
+		tileResolution();
 		tiles.group.visible = earth.visible && world === EARTH;
 		scene.add( tiles.group );
 		usualTileError = tiles.errorTarget;
@@ -832,6 +890,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// The rush at full boost, overdrive's flashing edges and the camera's jolts and shakes, with their
 	// switch in the pause menu (screen-fx.js), which draws the world through the rush.
 	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
+	// How much the view costs to draw, kept to what this computer draws smoothly (quality.js): fewer
+	// pixels a point, then no contact shading, then no glow, as a slow frame rate asks.
+	const quality = createQuality( { renderer, top: topRatio, apply: step => screenFx.setQuality( step ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -1064,7 +1125,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let homeGarage = null;
 	let moonBase = null;
 	let arenas = null;
+	let ballRoll = null;
 	let basePin = null;
+	let colonyPin = null;
+	let marsColony = null;
+	let colonyHud = null;
+	let colonyPanel = null;
+	let colonyView = null;
+	// Into the overhead view once the car's down at the colony (a drop-in at "Your Mars colony").
+	let colonyViewNext = false;
 	let baseCollect = null;
 	const progress = createProgress( {
 		worker,
@@ -1113,6 +1182,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		menu: $( 'pause' ),
 		// A find collected outside a challenge's run: the boost rush (find-rewards.js).
 		onCollect: () => driver.rush( RUSH ),
+		// Tom (Dec 18): no beam of light standing in the middle of the Ceres ball's dome.
+		hidden: ( lat, lon ) => ballRoll?.covers( lat, lon ) ?? false,
 	} );
 	finds.setWorld( world );
 	// The hardware people left on these worlds (world-hardware.js): landers, rovers and crash sites, set
@@ -1170,8 +1241,234 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		stats,
 	} );
 	arenas.setWorld( offEarth() ? world : null );
+	// The ball arena on Ceres (ball-roll.js, ball-arena.js, ball-rules.js; docs/world-drive.md "The
+	// ball arena on Ceres"): a closed arena put down with the car in it on every Ceres drop-in, where
+	// the car drives on its floor, walls and ceiling by its own rules (driver.arena) and pushes a giant
+	// ball into goals; its hits, kicks and goals are stunt tricks. All in the page: nothing to the Worker.
+	ballRoll = createBallRoll( {
+		bodyOf: id => bodies[ id ] ?? null,
+		driver, root: $( 'drive-ui' ),
+		toast: ( text, ms ) => screens.toast( text, ms ),
+		stats,
+		busy: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+	} );
+	ballRoll.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
 	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
+	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
+	// colony"): your own grid of buildings by Jezero, the quarry's rocks to smash for ore, the truck's
+	// load, unloading at the lander, and the planner.
+	let nextDiscovery = 0;
+	// One driving job asked of the Worker at a time (the car sits in range for a while).
+	const colonyJob = async job => {
+
+		if ( performance.now() < nextDiscovery ) return;
+		nextDiscovery = Infinity;
+		try {
+
+			await job();
+			marsColony?.refresh();
+
+		} finally {
+
+			nextDiscovery = performance.now() + 2500;
+
+		}
+
+	};
+	const cargoText = goods => Object.entries( goods ).map( ( [ res, amount ] ) => amount + ' ' + res ).join( ', ' );
+	marsColony = createMarsColony( {
+		onDiscover: async site => {
+
+			if ( performance.now() < nextDiscovery ) return;
+			nextDiscovery = Infinity;
+			try {
+
+				const result = await discover( board.player, site.id );
+				if ( result.ok ) screens.toast( `You found the ${ site.name }! ${ site.fact } +$${ result.reward }`, 7500 );
+
+			} finally {
+
+				nextDiscovery = performance.now() + 5000;
+
+			}
+
+		},
+		clock: () => colonyClock(),
+		// The driving jobs (Tom, 2026-12-19: "I do like the driving around part"): a far place found,
+		// materials loaded at the lander and driven to a building site, an event out on the plain.
+		onExplore: one => colonyJob( async () => {
+
+			const result = await exploreDistrict( board.player, one.id );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'explore' );
+			screens.toast( `🚩 You found ${ one.name }! ${ one.does }. New plots are open there. +$${ result.reward }`, 8000 );
+
+		} ),
+		onLoad: n => screens.toast( n > 1 ? `🚧 Building materials loaded for ${ n } sites. Drive to an orange beam to finish one.` : '🚧 Building materials loaded. Drive to the orange beam to finish the site.', 6000 ),
+		onSupply: site => colonyJob( async () => {
+
+			const result = await supplySite( board.player, site.x, site.y );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'supply' );
+			screens.toast( `🏗️ Delivered! The ${ kindOf( site.k ).name.toLowerCase() } is built. +$${ result.pay }`, 6000 );
+
+		} ),
+		onEvent: event => colonyJob( async () => {
+
+			const result = await claimEvent( board.player, event.id );
+			if ( ! result.ok ) return;
+			stats.add( 'colony', 'event' );
+			screens.toast( `${ event.icon } ${ event.name }: done! +${ Object.entries( result.pay ).map( ( [ res, n ] ) => res === 'cash' ? '$' + n : `${ n } ${ res }` ).join( ', +' ) }`, 7000 );
+
+		} ),
+		// A deposit out in the dark, driven out to (the redesign's scouting).
+		onScout: async one => {
+
+			if ( performance.now() < nextDiscovery ) return;
+			nextDiscovery = Infinity;
+			try {
+
+				const result = await scoutDeposit( board.player, one.id );
+				if ( result.ok ) {
+
+					stats.add( 'colony', 'scout' );
+					screens.toast( one.res === 'ice' ? `🧊 You found buried ice! Put up a beacon near it to build drills there. +$${ result.reward }` : `🪨 You found an ore vein! Put up a beacon near it to dig it. +$${ result.reward }`, 7000 );
+					marsColony?.refresh();
+
+				}
+
+			} finally {
+
+				nextDiscovery = performance.now() + 3000;
+
+			}
+
+		},
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		gone: id => rockGone( id ),
+		load: () => loadNow(),
+		carObject: () => state.entry && inScene() ? state.entry.pivot : null,
+		onSmash: rock => {
+
+			if ( rock.level > levelOf( colonyNow() ).n || ! smashed( rock.id ) ) return false;
+			stats.add( 'colony', 'smash' );
+			// Breaking through a rock costs some speed.
+			driver.speed *= 0.82;
+			coinPop( `+${ cargoText( yieldOf( rock ) ) }` );
+			if ( haulNow().length === 1 ) screens.toast( `🚚 Cargo on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
+			return true;
+
+		},
+		onRefused: rock => {
+
+			if ( rock.level > levelOf( colonyNow() ).n ) {
+
+				screens.toast( 'Reach level 3 to mine rare metals.', 4000 );
+				return;
+
+			}
+
+			stats.add( 'colony', 'full' );
+			screens.toast( `🚚 Your truck's full (${ loadNow() } cargo). Take it to your lander (the green beam) to unload.`, 5000 );
+
+		},
+		onUnload: () => unloadHaul(),
+		terra: () => terraNow(),
+	} );
+	marsColony.setWorld( offEarth() ? world : null );
+	colonyHud = createColonyHud( {
+		root: $( 'drive-ui' ),
+		offer: () => marsColony.offer(),
+		unloadNow: () => marsColony.unloadNow(),
+		load: () => loadNow(),
+		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
+		plan: () => openColonyView(),
+		truck: () => truckNow(),
+	} );
+	colonyPanel = createColonyPanel( {
+		player: () => board.player,
+		go: where => goToColony( where ),
+		count: key => stats.add( 'colony', key ),
+		toast: text => screens.toast( text, 3000 ),
+		onBuilt: () => marsColony?.refresh(),
+	} );
+	// The colony from above, the way a city builder's played (colony-view.js): the drive paused under it.
+	colonyView = createColonyView( {
+		camera,
+		canvas,
+		colony3d: marsColony,
+		player: () => board.player,
+		onDrive: () => leaveColonyView(),
+		openPlan: () => colonyPanel.open( { near: true } ),
+		count: key => stats.add( 'colony', key ),
+		onBuilt: () => marsColony?.refresh(),
+	} );
+	onColonyChange( () => marsColony?.rocksChanged() );
+	let colonyAsked = 0;
+	function openColonyView() {
+
+		if ( world !== COLONY.world || colonyView.isOpen ) return;
+		if ( state.mode === 'driving' ) pauseDrive();
+		if ( state.mode !== 'paused' ) return;
+		screens.pause( false );
+		colonyView.open();
+
+	}
+
+	function leaveColonyView() {
+
+		colonyView.close();
+		if ( state.vehicle !== COLONY_TRUCK && state.mode === 'paused' ) return swapVehicle( COLONY_TRUCK );
+		if ( state.mode === 'paused' ) resume();
+
+	}
+
+	function openColonyPanel( near = false ) {
+
+		if ( state.mode === 'driving' ) pauseDrive();
+		colonyPanel.open( { near } );
+
+	}
+
+	// "Go to my colony" (and to its quarry): back to the globe if driving, then a drop-in there.
+	function goToColony( where ) {
+
+		const spot = where === 'quarry' ? { ...QUARRY_SPOT, id: 'mars-colony-quarry', name: 'Your quarry', region: 'Smash rocks for ore · by Jezero crater', world: COLONY.world }
+			: ( SPOTS_ON[ COLONY.world ] ?? [] ).find( one => one.id === 'mars-colony' ) ?? { ...COLONY_SPOT, id: 'mars-colony', name: 'Your Mars colony', world: COLONY.world };
+		if ( state.mode !== 'globe' ) toGlobe();
+		dropIn( spot );
+		colonyViewNext = where === 'colony';
+
+	}
+
+	async function unloadHaul() {
+
+		const result = await unloadColony( board.player );
+		if ( result.ok ) {
+
+			stats.add( 'colony', 'unload' );
+			const goods = cargoText( result.credited ?? { ore: result.ore } );
+			coinPop( `+${ goods }` );
+			const left = loadNow();
+			screens.toast( `Unloaded ${ goods }.${ left ? ' Storage full. Cargo left on truck: ' + left : '' }`, 6000 );
+
+		} else if ( result.reason === 'fast' ) screens.toast( 'That haul came back too fast to be real. Drive it home again in a moment.', 5000 );
+		else if ( result.reason === 'full' ) screens.toast( '🪨 Your ore store is full. Build an ore yard (🏗️ Build, P) or let the smelter use some.', 6000 );
+		else if ( result.reason === 'bad' ) screens.toast( 'Those rocks had grown back already. Smash some more.', 5000 );
+		else if ( result.reason !== 'empty' ) screens.toast( colonyWhy( result.reason ), 5000 );
+
+	}
+
+	// Whether a place is on the colony's grid or in its quarry (boulders are kept off both).
+	function nearColony( lat, lon, clear ) {
+
+		const { east, north } = colonyOffset( { lat, lon } );
+		return Math.max( Math.abs( east ), Math.abs( north ) ) < 100 + clear || Math.hypot( east - QUARRY.east, north - QUARRY.north ) < QUARRY.radius + 30 + clear;
+
+	}
+
 	// Its mark on the Moon's globe: a click flies there with the "Your Moon base" spot's card.
 	basePin = createBasePin( {
 		camera,
@@ -1188,6 +1485,21 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	basePin.setWorld( world );
 	basePin.setMode( state.mode );
+	// The Mars colony's mark on the Mars globe: a click goes there and opens the overhead view.
+	colonyPin = createColonyPin( {
+		camera,
+		bodyOf: id => bodies[ id ] ?? null,
+		colony: () => colonyNow(),
+		covered: () => globe.pin?.id === 'mars-colony',
+		onPick: () => {
+
+			stats.add( 'colony', 'globe_pin' );
+			goToColony( 'colony' );
+
+		},
+	} );
+	colonyPin.setWorld( world );
+	colonyPin.setMode( state.mode );
 	onBaseChange( () => moonBase?.setCarrying( ( baseNow()?.producers ?? [] ).filter( one => one.carrying ).map( one => one.id ) ) );
 	let baseAsked = 0;
 	// What a collection got, big in the middle of the screen for a moment (coin-shop.css's .coin-pop).
@@ -1198,6 +1510,37 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		pop.textContent = text;
 		document.body.append( pop );
 		setTimeout( () => pop.remove(), 1800 );
+
+	}
+
+	// The base log (base-rules.js's LOG; base-panel.js): a goal's reward claimed, from the base panel
+	// or the coin shop. Counted for the play stats (base: log_claim).
+	async function claimBaseGoal( goal ) {
+
+		const result = await claimGoal( board.player, goal );
+		const one = logItem( goal );
+		if ( result.ok ) {
+
+			stats.add( 'base', 'log_claim' );
+			coinPop( `+${ result.got.coins } 🪙` );
+			const rank = rankOf( baseNow()?.log?.claimed.length ?? 0 );
+			screens.toast( `${ one.icon } ${ one.name }: 🪙 +${ result.got.coins }. Your rank: ${ rank.icon } ${ rank.name }`, 5000 );
+
+		} else screens.toast( result.reason === 'early' ? 'That goal isn\'t done yet.' : result.reason === 'claimed' ? 'You have that one already.' : coinWhy( result.reason ), 4000 );
+		return result;
+
+	}
+
+	// A base log goal just met (after a collection or a sale): said once a visit.
+	const goalsSaid = new Set();
+	function sayGoals() {
+
+		const base = baseNow();
+		if ( ! base?.log ) return;
+		const owned = ownedItems();
+		const fresh = LOG.filter( one => ! base.log.claimed.includes( one.id ) && ! goalsSaid.has( one.id ) && logDone( one, owned, base.log ) );
+		for ( const one of LOG ) if ( logDone( one, owned, base.log ) ) goalsSaid.add( one.id );
+		if ( fresh.length ) setTimeout( () => screens.toast( `🎖️ Base log goal done: ${ fresh[ 0 ].icon } ${ fresh[ 0 ].name }! Claim 🪙 ${ fresh[ 0 ].coins } in the coin shop's Moon base part.`, 7000 ), 4500 );
 
 	}
 
@@ -1230,6 +1573,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				if ( result.ok ) {
 
 					stats.add( 'base', 'sell' );
+					sayGoals();
 					moonBase?.pop( 'sell', `+${ result.got.coins } 🪙`, { coins: 16 } );
 					coinPop( `+${ result.got.coins } 🪙` );
 					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
@@ -1262,6 +1606,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} else if ( result.ok ) {
 
 			stats.add( 'base', 'harvest' );
+			sayGoals();
 			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
 			coinPop( `+${ result.got.coins } 🪙` );
 			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : item.hauls ? 'Ice the robo-hauler brought home' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
@@ -1297,6 +1642,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			|| ( world === HOME.world && Object.values( CRATERS ).some( crater => near( crater, lat, lon, clear + 30 ) ) )
 			|| ( world === HOME.world && ownedItems().has( 'base-road' ) && nearRoad( lat, lon, clear + 6 ) )
 			|| ( world === HOME.world && onBase( lat, lon, ownedItems(), clear ) )
+			|| ( world === COLONY.world && nearColony( lat, lon, clear ) )
 			|| hardware.sitesOn( world ).some( site => near( site, lat, lon, clear + 60 ) )
 			|| ( state.place && near( state.place, lat, lon, clear ) );
 		// How steep the ground is there (0 flat to 1 at a slope of about 1 in 2.5).
@@ -1369,6 +1715,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// A pet adopted, renamed or dressed: the garage has it at once (home-garage.js).
 		onPets: () => homeGarage?.refresh(),
 		count: key => stats.add( 'coins', key ),
+		onClaim: goal => claimBaseGoal( goal ),
 		// The base reached a new level: said big, at the base and in the middle of the screen.
 		onLevelUp: level => {
 
@@ -1710,30 +2057,98 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	// The challenges' word while driving (NUDGE_AFTER): the seconds of driving left before it, or null
-	// once it's had its say (or isn't to have one: no Worker, or the challenges opened already, a run
-	// among them). Not over another toast (a few seconds more, then); then this week's challenge on the
-	// world being driven, from the Worker's list (its place), with a button to the challenges. Both
-	// counted for the play stats (challenge: nudge, nudge_open), so the owner can see whether it
-	// keeps people longer.
+	// How the visit ended, for the play stats (stats-protocol.js's LEFT): counted as the page goes out
+	// of sight (stats.onLeave), with how long it had driven by then; and 'back' when it comes back
+	// into sight after that (a tab switched away from and back), so the owner can take those off.
+	// stillFor: the seconds driving without moving (watchStill), for 'idle'.
+	let stillFor = 0;
+	let wentAway = false;
+	function watchStill( dt ) {
+
+		stillFor = state.mode === 'driving' && Math.abs( driver.speed ) < 1 ? stillFor + dt : 0;
+
+	}
+
+	function leavingAs() {
+
+		if ( document.getElementById( 'pass' )?.open ) return 'pass';
+		if ( document.querySelector( 'dialog[open]' ) ) return 'dialog';
+		if ( performance.now() - problemAt < LEFT_PROBLEM * 1000 ) return 'problem';
+		const mode = state.mode;
+		if ( mode === 'globe' ) return earthShut ? 'globe_used_up' : 'globe';
+		if ( mode === 'dropping' ) return 'dropping';
+		if ( mode === 'paused' ) return 'paused';
+		if ( mode === 'walking' ) return 'walking';
+		if ( mode !== 'driving' ) return 'other';
+		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return 'challenge';
+		if ( driver.aircraft?.on && driver.aircraft.phase !== 'dropping' ) return 'flying';
+		return stillFor >= LEFT_IDLE ? 'idle' : 'driving';
+
+	}
+
+	function leftAs() {
+
+		if ( wentAway ) return;
+		wentAway = true;
+		stats.add( 'left', leavingAs() );
+		stats.add( 'left_drove', leftDrove( stats.driven ) );
+
+	}
+
+	document.addEventListener( 'visibilitychange', () => {
+
+		if ( document.visibilityState !== 'visible' || ! wentAway ) return;
+		wentAway = false;
+		stats.add( 'left', 'back' );
+
+	} );
+
+	// The challenges' word while driving, only near one's start (since 2026-12-17: said to everyone
+	// after NUDGE_AFTER, wherever they were, about 1 in 20 opened it, and a run elsewhere is a drive
+	// away from the place they picked): from NUDGE_AFTER s of driving, every NUDGE_EVERY s, whether a
+	// live challenge on the world being driven (the week's run, a flying course) starts within
+	// NUDGE_NEAR m of the car; told of the nearest once a visit, with a button to the challenges.
+	// nudgeLeft is the seconds of driving till the next look, or null once it's had its say (or isn't
+	// to have one: no Worker, or the challenges opened already, a run among them). The Worker's list
+	// is asked for once. Both counted for the play stats (challenge: nudge, nudge_open).
 	let nudgeLeft = worker ? NUDGE_AFTER : null;
+	let nudgeList = null;
 	function challengeNudge( dt ) {
 
 		if ( nudgeLeft === null || state.mode !== 'driving' ) return;
 		if ( challenges ) return nudgeLeft = null;
 		nudgeLeft -= dt;
 		if ( nudgeLeft > 0 ) return;
-		if ( ! $( 'toast' ).hidden ) return nudgeLeft = 3;
-		nudgeLeft = null;
+		nudgeLeft = NUDGE_EVERY;
+		if ( ! $( 'toast' ).hidden ) return;
 		const here = world;
-		send( 'GET', '/api/challenges' ).then( answer => {
+		const at = offEarth() ? carOnWorld() : carWhere();
+		if ( ! Number.isFinite( at?.lat ) || ! Number.isFinite( at?.lon ) ) return;
+		nudgeList ??= send( 'GET', '/api/challenges' ).then( answer => answer.ok && Array.isArray( answer.body?.challenges ) ? answer.body.challenges : [] ).catch( () => [] );
+		nudgeList.then( found => {
 
-			// (The week's, or on a world of hoop runs, which have a month's alone, the month's.)
-			const found = answer.ok ? answer.body.challenges ?? [] : [];
-			const weekly = Array.isArray( found ) ? found.find( c => c.world === here && c.period === 'week' ) ?? found.find( c => c.world === here && c.period === 'month' ) : null;
-			if ( ! weekly || challenges || state.mode !== 'driving' || ! $( 'toast' ).hidden ) return;
+			if ( nudgeLeft === null || challenges || world !== here || state.mode !== 'driving' || ! $( 'toast' ).hidden ) return;
+			const now = Date.now();
+			let near = null;
+			for ( const challenge of found ) {
+
+				if ( challenge.world !== here || ! ( challenge.endsAt > now ) ) continue;
+				let route = challenge.route;
+				if ( typeof route === 'string' ) try { route = JSON.parse( route ); } catch { continue; }
+				const start = route?.start;
+				if ( ! Number.isFinite( start?.lat ) || ! Number.isFinite( start?.lon ) ) continue;
+				const metres = sphereDistance( at, start, WORLDS[ here ]?.radius ?? EARTH_RADIUS );
+				if ( metres <= NUDGE_NEAR && ( ! near || metres < near.metres ) ) near = { challenge, metres };
+
+			}
+
+			if ( ! near ) return;
+			nudgeLeft = null;
+			const { challenge, metres } = near;
+			const what = challenge.period === 'course' ? `The ${ challenge.place } flying course` : { day: 'Today\'s run', week: 'This week\'s run', month: 'This month\'s run' }[ challenge.period ] ?? 'A challenge';
+			const away = metres < 150 ? 'right here' : `${ metres < 1000 ? `${ Math.round( metres / 50 ) * 50 } m` : `${ ( metres / 1000 ).toFixed( 1 ) } km` } from you`;
 			stats.add( 'challenge', 'nudge' );
-			screens.toast( `This ${ weekly.period === 'week' ? 'week' : 'month' }'s ${ weekly.kind === 'hoops' ? 'hoop run' : 'challenge' } ${ onWorld( here ) }: ${ weekly.place }. A timed run with its own board.`, 10000, { label: 'Challenges', onClick: () => {
+			screens.toast( `${ what } starts ${ away }${ challenge.period === 'course' ? '' : `, at ${ challenge.place }` }. A timed run with its own board.`, 10000, { label: 'Challenges', onClick: () => {
 
 				stats.add( 'challenge', 'nudge_open' );
 				openChallenges();
@@ -1744,13 +2159,91 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// The pass's word to a free player enjoying the Earth (PASS_NUDGE_AFTER): a toast with a button to
+	// the pass's sheet, once a day, only to a page with a metered free Earth drive (not a supporter, not
+	// in a challenge's run), and only while buying is open. Shown (pass: nudge), its button pressed
+	// (nudge_open), and a Buy after that (nudge_buy) are counted for the play stats.
+	let passNudgeDriven = 0;
+	let passNudged = false;
+	let passFromNudge = false;
+	const nudgeDay = () => new Date().toISOString().slice( 0, 10 );
+	function passNudgeDue() {
+
+		if ( passNudged || isPro() || ! ( earthMetered || PASS_NUDGE_TEST?.metered ) ) return false;
+		if ( ! supporter?.me?.purchase?.enabled ) return false;
+		try {
+
+			if ( localStorage.getItem( PASS_NUDGE_KEY ) === nudgeDay() ) return passNudged = true, false;
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		return true;
+
+	}
+
+	function showPassNudge() {
+
+		passNudged = true;
+		try {
+
+			localStorage.setItem( PASS_NUDGE_KEY, nudgeDay() );
+
+		} catch {
+
+			// Storage blocked: once this page.
+
+		}
+
+		const day = supporter.me?.purchase?.day;
+		// (A pass's Earth drives a day: PER_VISITOR_DAILY_SUPPORTER, 30, a day pass's too.)
+		const offer = day ? `30 a day for ${ day.price || DAY_PRICE }` : '30 a day with the Supporter Pass';
+		stats.add( 'pass', 'nudge' );
+		screens.toast( `Want more Earth drives? ${ offer }.`, 12000, { label: 'Get more', onClick: () => {
+
+			stats.add( 'pass', 'nudge_open' );
+			passFromNudge = true;
+			openPass();
+
+		} } );
+
+	}
+
+	// Each frame: the Earth's driving this page, counted while a free player drives it.
+	function passNudge( dt ) {
+
+		if ( PASS_NUDGE_AFTER === null || passNudged || state.mode !== 'driving' || world !== EARTH ) return;
+		if ( document.body.classList.contains( 'ch-running' ) ) return;
+		passNudgeDriven += dt;
+		if ( passNudgeDriven < PASS_NUDGE_AFTER || ! $( 'toast' ).hidden ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
+	// Going back to the globe from the Earth after a good while of it, before the word's been said.
+	function passNudgeLeaving() {
+
+		if ( PASS_NUDGE_LEAVING === null || passNudged || world !== EARTH || passNudgeDriven < PASS_NUDGE_LEAVING ) return;
+		if ( passNudgeDue() ) showPassNudge();
+
+	}
+
 	// Buying the Supporter Pass in its sheet, and signing in for it there and in the pause menu
 	// (supporter.js). Without sign-in set up the sheet just says "Coming soon". Its sheet opened, and
 	// Buy followed to Stripe, are counted for the play stats.
 	// Signed in, the account's player is this browser's too (one player on every device): taken in
 	// place of the one made here, which the Worker has folded into it.
 	const supporter = setUpSupporter( {
-		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' ),
+		worker, googleClientId, passwords, turnstileSiteKey, player: () => board.player, onBuy: kind => {
+
+			stats.add( 'pass', { day: 'buy_day', month: 'buy_month', ask: 'ask_signin', guest: 'guest' }[ kind ] ?? 'buy' );
+			// Bought after the pass's word to a free player (passNudge) opened the sheet.
+			if ( passFromNudge && kind !== 'ask' && kind !== 'guest' ) stats.add( 'pass', 'nudge_buy' );
+
+		},
 		adopt: ( player, { merged = false, from = null } = {} ) => {
 
 			board.adopt( player );
@@ -1833,6 +2326,22 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const realShips = createShips( {
 		scene, earth, ellipsoid, camera, daylight, pause: $( 'pause' ),
 		chip: $( 'drive-ui' ).querySelector( '.ships-chip' ),
+	} );
+	// Made-up traffic on the Earth's roads round the car, for everyone (traffic.js): bump one hard and
+	// it's knocked flying. Not in a challenge's run.
+	const traffic = createTraffic( {
+		scene, earth: globe.earth, ellipsoid: globe.ellipsoid, ground,
+		toggle: $( 'pause' ).querySelector( '.traffic-toggle' ),
+		detail: () => driver.effects?.detail ?? 1,
+		challengeRunning: () => !! challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ),
+		onSmash: ( kind, hard ) => {
+
+			driver.speed *= kind === 'bus' ? 0.5 : 0.85;
+			// A jolt through the camera (not with reduced motion).
+			if ( driver.motion !== false ) driver.shake = Math.max( driver.shake ?? 0, hard || kind === 'bus' ? 0.3 : 0.15 );
+			stats.add( 'earth', kind === 'bus' ? 'smash_bus' : 'smash' );
+
+		},
 	} );
 	// The live night sky on the Earth, for everyone (satellites.js: the satellites and space stations
 	// really going over, lit by the sun up there in a dark sky; aurora.js: NOAA's forecast of the aurora,
@@ -1988,9 +2497,38 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 							coinShop.open();
 
 						},
+						claim: goal => claimBaseGoal( goal ).then( () => root.isConnected && draw() ),
 					} );
 					draw();
 					refreshBase( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
+
+				},
+			},
+			{
+				id: 'mars-colony', icon: '🔴', name: 'Mars colony tycoon', where: 'Mars',
+				// colony-panel.js: drawn now from what's known, again once the Worker answers.
+				render( root, close ) {
+
+					root.classList.add( 'base-summary' );
+					const draw = () => renderColonySummary( root, {
+						colony: colonyNow(),
+						go: () => {
+
+							stats.add( 'colony', 'panel_go' );
+							close();
+							goToColony( 'colony' );
+
+						},
+						plan: () => {
+
+							stats.add( 'colony', 'panel_plan' );
+							close();
+							colonyPanel?.open();
+
+						},
+					} );
+					draw();
+					refreshColony( board.player ).then( () => root.isConnected && draw() ).catch( () => {} );
 
 				},
 			},
@@ -2020,7 +2558,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// About, with the credits the vehicle models' licences ask for.
 	const about = $( 'about' );
 	const link = ( href, text ) => Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } );
-	about.querySelector( '.credits' ).replaceChildren( ...vehicles.filter( v => v.credit ).map( ( { name, credit, changes = 'compressed and rescaled' } ) => {
+	about.querySelector( '.credits' ).replaceChildren( ...[ ...vehicles.filter( v => v.credit ), ...COLONY_CREDITS ].map( ( { name, credit, changes = 'compressed and rescaled' } ) => {
 
 		const li = document.createElement( 'li' );
 		li.append( `${ name }: `, link( credit.url, credit.title ), ` by ${ credit.author }, `, link( credit.licenseUrl, credit.license ), `. Modified: ${ changes }.` );
@@ -2288,8 +2826,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		state.mode = mode;
 		document.body.dataset.mode = mode;
 		music.update( { mode, world } );
+		if ( mode !== 'paused' && colonyView?.isOpen ) colonyView.close();
 		finds?.setMode( mode );
 		basePin?.setMode( mode );
+		colonyPin?.setMode( mode );
 		lens?.setMode( mode );
 		// A level-up waiting shows as the drive starts, and one showing goes as it pauses or ends.
 		if ( mode === 'driving' ) profile.driving();
@@ -2333,7 +2873,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// so the reload the root's error screen asks for still goes there. On our own globe of the Earth,
 	// at once: a link asks for no Earth drive till Drive here.
 	// (With the Earth closed this visit, a link to the Earth's left in the address for later.)
+	// A mini game's link (?play=mars-tycoon, or its short address worlddrive.app/mars-tycoon:
+	// play-links.js) is the one that drops in by itself once the globe's there: it's on another world,
+	// which costs nothing, and its game is what the link was opened for.
 	const linked = linkedPlace( location.search );
+	const playing = linked ? playLink( location.search ) : null;
 	if ( linked && ! ( earthClosed && worldOf( linked ) === EARTH ) ) {
 
 		let flown = false;
@@ -2345,7 +2889,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			for ( const name of LINK_PARAMS ) url.searchParams.delete( name );
 			history.replaceState( history.state, '', url );
 			if ( state.mode !== 'globe' || panel.pinned ) return;
-			flyToPlace( linked );
+			const flying = flyToPlace( linked );
+			if ( playing ) flying.then( () => state.mode === 'globe' && globe.pin?.id === linked.id && dropIn( linked ) );
 
 		};
 
@@ -2636,6 +3181,17 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			onDrive: id => ( orreryPicked = true, setWorld( id ) ),
 			onPlace: place => ( orreryPicked = true, flyToPlace( place ) ),
 			onJoin: pid => ( orreryPicked = true, goTo( pid ) ),
+			// A mini game's picture bubble: straight in, as its short link goes (play-links.js): fly to
+			// its spot and drop in there by itself (Mars Tycoon then opens the colony's overhead view).
+			onPlay: game => {
+
+				const place = worldSpot( game.spot );
+				if ( ! place ) return;
+				orreryPicked = true;
+				stats.add( 'game_bubble', game.id );
+				flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.id === place.id && dropIn( place ) );
+
+			},
 			onClose: orreryClosed,
 		} ) );
 		try {
@@ -2932,8 +3488,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		moonStrikes.setWorld( offEarth() ? world : null );
 		homeGarage?.setWorld( offEarth() ? world : null );
 		moonBase?.setWorld( offEarth() ? world : null );
+		marsColony?.setWorld( offEarth() ? world : null );
 		arenas?.setWorld( offEarth() ? world : null );
+		ballRoll?.setWorld( offEarth() ? world : null );
 		basePin?.setWorld( world );
+		colonyPin?.setWorld( world );
 		lens.setWorld( world, body() );
 		if ( offEarth() ) stats.add( 'world', world );
 		for ( const [ id, other ] of Object.entries( bodies ) ) other.group.visible = id === world;
@@ -3082,6 +3641,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)
 		challenges?.dropping( place );
 		if ( ! place.arena ) arenas?.dropping();
+		ballRoll?.dropping();
 		if ( offEarth() ) return dropInBody( place, began );
 		const drop = state.drop = { cancelled: false, began, at: began, phases: {} };
 		const gone = () => drop.cancelled || state.drop !== drop;
@@ -3238,7 +3798,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		recentre( { lat, lon, height } );
 		state.place = { ...place, height };
 		removeVehicle();
-		const vehicle = panel.vehicle;
+		const colony = world === COLONY.world && ( place.id === 'mars-colony' || place.id === 'mars-colony-quarry' );
+		const vehicle = colony ? COLONY_TRUCK : panel.vehicle;
 		const vehicleLoading = loadVehicle( models, vehicle ).then( entry => {
 
 			entry.pivot.visible = false;
@@ -3896,6 +4457,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		setMode( 'driving' );
 		walkHint();
+		if ( placed && state.place?.id === 'mars-colony' ) colonyViewNext = true;
 		// Another world's gravity, and no water there (which its grey or red dust would look like to
 		// water.js); its boost pads by the Moon's rules (open ground, no roofs or banks), and the dust a
 		// landing throws up its colour.
@@ -3991,6 +4553,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function getOut() {
 
 		if ( state.mode !== 'driving' || ! driver.active || liftoff || ! state.entry ) return;
+		// In the ball arena on Ceres, G's the way out of it (as its Exit arena button is).
+		if ( ballRoll?.inArena() ) return ballRoll.leave();
 		if ( challenges?.run && [ 'countdown', 'racing' ].includes( challenges.run.phase ) ) return screens.toast( 'No getting out during a challenge run', 2500 );
 		if ( driver.aircraft?.on || driver.flying || ! driver.grounded ) return screens.toast( 'Land first to get out', 2500 );
 		if ( rideMode.riding ) return screens.toast( 'Finish your ride first to get off and walk', 2500 );
@@ -4069,6 +4633,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		} catch ( err ) {
 
 			screens.toast( `The ${ vehicle.name.toLowerCase() } didn't load: ${ err.message }` );
+			if ( vehicle === COLONY_TRUCK && state.mode === 'paused' ) resume();
 
 		}
 
@@ -4087,6 +4652,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		if ( state.mode === 'globe' && ! fromHere ) return;
 		const was = carSpot();
+		const leavingEarth = state.mode === 'driving' || state.mode === 'paused';
 		// A drop-in left before it was driving (noGround has ended its own, so isn't one).
 		if ( state.mode === 'dropping' && state.drop ) stats.add( 'problem', 'drop_abandoned' );
 		// What was driven goes to the Worker (or, before a nickname, is kept here).
@@ -4115,6 +4681,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// driven a long way from where it dropped in.)
 		const { lat, lon } = ( recentring() && origin ) || state.place || globe.pose();
 		globe.flyTo( globe.orbit( lat, lon ) );
+		if ( leavingEarth ) passNudgeLeaving();
 
 	}
 
@@ -4415,7 +4982,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// The leaderboard (or the challenges, or the orrery, or that coming up) over everything: its
 		// own keys (Esc closes it; the orrery's M too).
-		if ( rocket || rocketPicker || liftoff || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey || e.repeat ) return;
+		if ( rocket || rocketPicker || liftoff || board.isOpen || challenges?.isOpen || orreryOpening || orrery?.isOpen || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
+		// The colony's overhead view: its own keys first (held ones repeat there).
+		if ( colonyView?.isOpen && ! colonyPanel?.isOpen && colonyView.key( e ) ) {
+
+			e.preventDefault();
+			return;
+
+		}
+
+		if ( e.repeat ) return;
 		// J: the rocket's picker, while driving (rocketReady).
 		if ( e.code === 'KeyJ' && rocketReady() ) {
 
@@ -4431,6 +5007,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		else if ( e.code === 'KeyH' && state.mode === 'driving' && friends ) friends.honk();
 		else if ( e.code === 'KeyG' && state.mode === 'driving' ) getOut();
 		else if ( state.mode === 'driving' && baseCollect?.key( e ) ) e.preventDefault();
+		else if ( state.mode === 'driving' && colonyHud?.key( e ) ) e.preventDefault();
 		else if ( state.mode === 'paused' && ( e.code === 'Escape' || e.code === 'Enter' ) ) {
 
 			e.preventDefault();
@@ -4465,12 +5042,15 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	showTouch( coarse.matches );
 	window.addEventListener( 'touchstart', () => showTouch( true ), { once: true, passive: true } );
 
+	// The HUD buttons' vector icons in place of their emoji, on the page now and added later (hud-icons.js).
+	watchHudIcons();
+
 	window.addEventListener( 'resize', () => {
 
 		camera.aspect = window.innerWidth / window.innerHeight;
 		camera.updateProjectionMatrix();
 		renderer.setSize( window.innerWidth, window.innerHeight );
-		tiles?.setResolutionFromRenderer( camera, renderer );
+		tileResolution();
 
 	} );
 
@@ -4515,7 +5095,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	renderer.setAnimationLoop( time => {
 
 		timer.update( time );
-		const dt = Math.min( timer.getDelta(), 0.1 );
+		const frameDt = timer.getDelta();
+		const dt = Math.min( frameDt, 0.1 );
 		// A car taking off for a rocket's flight (startLiftoff): its climb, and the camera after it.
 		if ( liftoff ) stepLiftoff( dt );
 		// On a small world, the scene's frame to the car first, if it's driven far enough from its
@@ -4523,6 +5104,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		follow();
 		if ( driver.active ) driver.update( dt );
 		if ( onFoot.active ) onFoot.update( dt );
+		// The colony's overhead view places the camera (the drive paused under it).
+		colonyView?.update( dt );
 		engineSound.setVehicle( state.vehicle );
 		engineSound.update( dt, driver, { heard: state.mode === 'driving' && ! liftoff, air: driver.effects.air === false ? 0 : 1 } );
 		// A challenge's run: its clock (the same steps the car was driven by), its gates and its HUD; and
@@ -4530,6 +5113,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		challenges?.frame( dt );
 		finishArch?.frame( dt, driver );
 		challengeNudge( dt );
+		passNudge( dt );
+		watchStill( dt );
 		const run = challenges?.run;
 		// (A planet course's run too: arenas.js.)
 		const running = ( !! run && ( run.phase === 'countdown' || run.phase === 'racing' ) ) || !! arenas?.running;
@@ -4598,8 +5183,46 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		homeGarage?.update( dt, onWorld, driver.speed ?? 0 );
 		moonBase?.update( dt, onWorld, driver.speed ?? 0 );
 		arenas?.update( dt, onWorld, { paused: state.mode === 'paused' } );
+		ballRoll?.update( dt, onWorld, { paused: state.mode === 'paused' } );
+		// The world's gravity (ballRoll.gravity() is null: in the ball arena its own rules drive the car).
+		if ( offEarth() && state.mode === 'driving' ) {
+
+			const g = ballRoll?.gravity() ?? WORLDS[ world ].gravity ?? 1;
+			if ( driver.gravity !== g ) {
+
+				driver.gravity = g;
+				driver.effects.gravity = g;
+
+			}
+
+		}
 		baseCollect?.update();
 		basePin?.update();
+		colonyPin?.update();
+		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
+		colonyHud?.update();
+		// Just down at the colony by its drop-in: up into the overhead view (once settled).
+		if ( colonyViewNext && onWorld && world === COLONY.world && driver.grounded && Math.abs( driver.speed ) < 1 ) {
+
+			colonyViewNext = false;
+			if ( metresFromHQ( onWorld ) < 400 ) {
+
+				openColonyView();
+				// (A touch screen has no right button or wheel: colony-view.js's help line says pinch and twist.)
+				screens.toast( document.body.classList.contains( 'touch' )
+					? '🔴 Your colony from above: drag to move, pinch to zoom, twist two fingers to turn. 🚗 Drive to take the truck out.'
+					: '🔴 Your colony from above: drag to move, right-drag to turn, wheel to zoom. 🚗 Drive to take the truck out.', 6000 );
+
+			}
+
+		}
+		// The colony's state from the Worker: on Mars within 3 km of it, once a minute.
+		if ( onWorld && world === COLONY.world && metresFromHQ( onWorld ) < 3000 && performance.now() - colonyAsked > 60000 ) {
+
+			colonyAsked = performance.now();
+			refreshColony( board.player ).catch( () => {} );
+
+		}
 		// The base's state from the Worker: on the Moon, once a minute.
 		if ( onWorld && world === HOME.world && performance.now() - baseAsked > 60000 ) {
 
@@ -4622,6 +5245,12 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		live?.update( car() );
 		pads.update( dt );
+		{
+
+			const pivot = ( state.mode === 'driving' || state.mode === 'paused' ) && driver.active && ! offEarth() ? state.entry?.pivot : null;
+			traffic.update( dt, { player: pivot ? { position: pivot.getWorldPosition( _trafficAt ), speed: state.mode === 'driving' ? Math.abs( driver.speed ) : 0, heading: driver.heading } : null } );
+
+		}
 		globe.update( dt );
 
 		// How high the camera is (over the world it's on) decides the sky, the field of view and, while
@@ -4765,8 +5394,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			if ( ! garage.isOpen ) {
 
+				quality.begin();
 				sunShadow.draw();
 				screenFx.render( scene, camera );
+				quality.end();
 
 			}
 
@@ -4774,6 +5405,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		}
 
+		// (Watched only as you play: not on the globe, nor with the Garage, a rocket or the orrery up.)
+		quality.frame( frameDt, inScene() && ! garage.isOpen && ! rocket && ! orrery?.isOpen );
 		slow -= dt;
 		if ( slow <= 0 ) {
 
@@ -4981,7 +5614,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return 1 - shade.lit;
 		},
 		// Live planes and the open sea's live waves (planes.js, waves.js).
-		livePlanes, liveWaves, realShips, tides, seaIce,
+		livePlanes, liveWaves, realShips, traffic, tides, seaIce,
 		// The live night sky (satellites.js, aurora.js).
 		satellites, satelliteSwarm, aurora, meteors,
 		// Earthquakes, storms, wildfires and rocket launches (events.js, fires.js, launches.js).
@@ -5011,13 +5644,16 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			return earthAsked;
 
 		},
-		models, driver, ground, panel, leaderboard: board,
+		models, driver, ground, panel, leaderboard: board, quality,
 		garage, supporter, pads, water, sea, live, ghosts, friends, online, progress, profile, screenFx, particles, stats, hardware, boulders, weather,
 		// Coins and your garage on the Moon (coin-shop.js, home-garage.js): the shop, the garage, the
 		// balance shown, and the drop-in at it.
 		coinShop, homeGarage, moonBase, baseNow: () => baseNow(), goHome: () => goHome(),
+		marsColony, colonyPanel, colonyView, openColonyView: () => openColonyView(), colonyNow: () => colonyNow(), goToColony: where => goToColony( where ),
 		// The planet courses (arenas.js).
 		arenas,
+		// The giant ball on Ceres (ball-roll.js).
+		ballRoll,
 		get coins() {
 
 			return coinsNow();

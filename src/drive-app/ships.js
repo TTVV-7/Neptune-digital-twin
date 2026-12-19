@@ -6,7 +6,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { labelTexture } from './planes.js';
 import { loadShipArt, shipArt } from './ship-art.js';
 import { inShipsBox, shipBearing, shipDetail, shipKind, shipName, shipNow, shipWords } from './ships-rules.js';
-import { seaLevelNow } from './sea.js';
+import { seaLevelNow, waterAt, waterAtNow } from './sea.js';
+import { madeUpBoats } from './made-up-rules.js';
+import { drawRatio } from './pixels.js';
 
 // Real ships on the Earth (docs/world-drive.md, "Real ships"), for everyone: the ships really out on
 // the water near the car now, from AIS (Finland's Digitraffic, through the Worker's GET /api/ships,
@@ -17,11 +19,18 @@ import { seaLevelNow } from './sea.js';
 // the Worker's answers, with a wake behind it if it's under way and its lights: red to port, green
 // to starboard, white at the masthead and stern, an anchor light if it's stopped, and a passenger
 // ship's windows lit at night. The nearest few are labelled ("Viking XPRS · Passenger ship · 213 m")
-// and the chip names the nearest. The pause menu's "Real ships" switch turns them off.
+// and the chip names the nearest. The pause menu's "Ships on the sea" switch turns them off.
+//
+// Everywhere else on the sea (and in the Baltic when Digitraffic doesn't answer), the boats are made
+// up (made-up-rules.js's madeUpBoats): sailing boats, motor boats, fishing boats, ferries, tugs,
+// cargo ships and tankers going to and fro on the open sea's squares of sea.js's map, the same for
+// everyone at the same time and place, drawn just as the real ones are.
 
 // Asked again this often (s) while driving where they are; after nothing came back, AGAIN_EMPTY.
 const ASK = 60;
 const AGAIN_EMPTY = 5 * 60;
+// The made-up boats are worked out again this often (s).
+const MADE_UP_EVERY = 2;
 const BLEND = 3;
 const MOST_AGE = 120;
 // Ships further than this (m) aren't drawn; the chip counts those within NEAR.
@@ -364,6 +373,10 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 	let asking = false;
 	let near = 0;
 	let nearest = null;
+	// Whether the Worker's last answer came (false: it didn't, so the boats are made up meanwhile), and
+	// when the made-up boats were last worked out.
+	let realOk = true;
+	let madeUpAt = - Infinity;
 
 	async function ask( car ) {
 
@@ -385,7 +398,9 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 		asking = false;
 		nextAsk = clock + ( rows ? ASK : AGAIN_EMPTY );
-		take( rows ?? [], clock - age, car );
+		realOk = !! rows;
+		if ( rows ) take( rows, clock - age, car );
+		else madeUpAt = - Infinity;
 
 	}
 
@@ -445,6 +460,8 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 		take( [] );
 		nextAsk = 0;
+		madeUpAt = - Infinity;
+		realOk = true;
 
 	}
 
@@ -479,7 +496,7 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 		update( dt, { car } ) {
 
 			clock += dt;
-			const on = !! car && wanted && inShipsBox( car.lat, car.lon );
+			const on = !! car && wanted;
 			if ( ! on ) {
 
 				if ( group.parent ) group.removeFromParent();
@@ -490,13 +507,26 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 			}
 
 			if ( ! group.parent ) scene.add( group );
-			if ( ! asking && clock >= nextAsk ) ask( car );
+			const real = inShipsBox( car.lat, car.lon );
+			if ( real && ! asking && clock >= nextAsk ) ask( car );
+			if ( ( ! real || ! realOk ) && clock - madeUpAt >= MADE_UP_EVERY ) {
+
+				// (sea.js's map, fetched the first time: no boats till it's here.)
+				waterAt( car.lat, car.lon );
+				if ( waterAtNow( car.lat, car.lon ) ) {
+
+					madeUpAt = clock;
+					take( madeUpBoats( car.lat, car.lon, Date.now() / 1000, ( lat, lon ) => waterAtNow( lat, lon )?.kind ?? null, { far: FAR * 1.2, most: MOST } ), clock, car );
+
+				}
+
+			}
 
 			const { day, on: timeOfDay } = daylight.sun;
 			const light = timeOfDay ? day : 1;
 			earth.updateMatrixWorld();
 			camera.getWorldPosition( _cam );
-			const ratio = window.devicePixelRatio || 1;
+			const ratio = drawRatio();
 			lightMaterial.uniforms.scale.value = window.innerHeight / 2 / Math.tan( camera.fov * RAD / 2 ) * ratio;
 			lightMaterial.uniforms.least.value = MathUtils.lerp( LIGHT_PX[ 1 ], LIGHT_PX[ 0 ], light ) * ratio;
 			let n = 0;

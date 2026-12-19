@@ -2,6 +2,7 @@ import {
 	BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Matrix4, Mesh, NormalBlending, Points, Quaternion, ShaderMaterial, Vector3,
 } from 'three';
 import { DEVIL, STORM_LOOK, chipOf, devilsNear, inDevil, marsLs, stormAt, windAt } from './mars-weather-rules.js';
+import { drawRatio } from './pixels.js';
 
 // Mars's weather (docs/world-drive.md, "Mars's dust devils and dust storms"), for everyone, as
 // mars-weather-rules.js says it is where and when the car is: the same for everyone there.
@@ -514,7 +515,7 @@ export function createMarsWeather( { scene, bodyOf, lights, base, dustColour = (
 				camera.getWorldPosition( _cam );
 				u.centre.value.copy( _cam );
 				u.amount.value = storm;
-				u.scale.value = Math.min( 2, globalThis.devicePixelRatio || 1 );
+				u.scale.value = drawRatio();
 				blowing.geometry.setDrawRange( 0, Math.round( DUST.count * Math.min( 1, detail() ) * ( still() ? 0.5 : 1 ) ) );
 
 			}

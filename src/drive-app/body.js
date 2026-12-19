@@ -35,6 +35,7 @@ import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
 import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
 import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js';
+import { drawRatio } from './pixels.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -455,6 +456,8 @@ export function createBody( id ) {
 	if ( inSky ) inSky.visible = false;
 	// Its own sky, round the camera, over the stars (null for a world with no air).
 	const sky = look.sky ? makeSky( look.sky ) : null;
+	// The sky's colours now: look.sky's, or as terraforming has turned them (terraform( k )).
+	let skyNow = look.sky ? { ...look.sky } : null;
 	if ( sky ) sky.visible = false;
 	// Its sun in the sky, over the stars (none where it can't be seen: Venus's clouds).
 	const sunSky = look.star ? makeSunSky( look.star ) : null;
@@ -664,6 +667,21 @@ export function createBody( id ) {
 			rush = on;
 
 		},
+		// Terraforming (Mars's, the colony's shared meter, colony-rules.js's terraStage): `k` 0 (the sky
+		// as it is) through pink (0.33) to a blue noon (1). Shown with the next storm() (each frame).
+		terraform( k ) {
+
+			if ( ! look.sky ) return;
+			const t = Math.max( 0, Math.min( 1, k ) );
+			const mix = ( from, pink, blue ) => {
+
+				const c = new Color( from );
+				return ( t < 1 / 3 ? c.lerp( new Color( pink ), t * 3 ) : c.set( pink ).lerp( new Color( blue ), ( t - 1 / 3 ) * 1.5 ) ).getHex();
+
+			};
+			skyNow = { ...look.sky, overhead: mix( look.sky.overhead, 0x9a6a7a, 0x3f6fb0 ), horizon: mix( look.sky.horizon, 0xe2b4a8, 0xc8d6e4 ), sun: mix( look.sky.sun, 0xf0dcd8, 0xf4f0e6 ) };
+
+		},
 		// A dust storm (Mars's, mars-weather.js): `amount` 0 (its look's clear air) to 1 (`storm`'s
 		// { half (m), colour, sky, sunLost } all the way): the haze closer in and its colour, the sky one murky
 		// colour all round, and what hangs in it (Phobos) lost in it. Only on a world with haze.
@@ -685,9 +703,9 @@ export function createBody( id ) {
 			if ( sky && look.sky ) {
 
 				const s = sky.material.uniforms;
-				s.overhead.value.set( look.sky.overhead ).lerp( _stormTo.set( murk ), a );
-				s.horizon.value.set( look.sky.horizon ).lerp( _stormTo.set( murk ), a );
-				s.glow.value.set( look.sky.sun ).lerp( _stormTo.set( murk ), a * 0.8 );
+				s.overhead.value.set( skyNow.overhead ).lerp( _stormTo.set( murk ), a );
+				s.horizon.value.set( skyNow.horizon ).lerp( _stormTo.set( murk ), a );
+				s.glow.value.set( skyNow.sun ).lerp( _stormTo.set( murk ), a * 0.8 );
 
 			}
 
@@ -787,7 +805,7 @@ export function createBody( id ) {
 				const { uniforms } = twinkles.material;
 				uniforms.time.value = performance.now() / 1000;
 				uniforms.night.value = night;
-				uniforms.scale.value = Math.min( 2, globalThis.devicePixelRatio || 1 );
+				uniforms.scale.value = drawRatio();
 				twinkles.updateMatrixWorld();
 
 			}

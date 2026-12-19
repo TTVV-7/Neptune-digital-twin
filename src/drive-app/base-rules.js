@@ -43,6 +43,50 @@ export const CRATERS = {
 // BOOSTED), with room to spare.
 export const FASTEST = 125;
 
+// Mk upgrades (Tom, 2026-12-17: "we can make the base have more progression too"): each of the
+// base's main producers goes Mk I (as built) to Mk V, each Mk making MK_STEP more than Mk I and its
+// store holding as much more (a drill: a tank more). Each costs `times` the producer's own price
+// (about 2.5x the Mk before), needs the Mk before it, and the higher ones open at a base level.
+export const MK_OF = [ 'base-greenhouse', 'base-drill-near', 'base-drill-far', 'base-helium' ];
+export const MKS = [
+	{ n: 2, times: 2, level: 0 },
+	{ n: 3, times: 5, level: 2 },
+	{ n: 4, times: 12, level: 3 },
+	{ n: 5, times: 30, level: 4 },
+];
+export const MK_STEP = 0.25;
+const ROMAN = [ '', 'I', 'II', 'III', 'IV', 'V' ];
+export const mkName = n => `Mk ${ ROMAN[ n ] ?? n }`;
+export const mkId = ( of, n ) => `${ of }-mk${ n }`;
+const MK_FIRST = {
+	'base-greenhouse': { name: 'Greenhouse', icon: '🥔', price: 250, what: 'grows' },
+	'base-drill-near': { name: 'East crater drill', icon: '🧊', price: 300, what: 'drills' },
+	'base-drill-far': { name: 'Deep crater drill', icon: '❄️', price: 700, what: 'drills' },
+	'base-helium': { name: 'Helium-3 harvester', icon: '⚛️', price: 1500, what: 'harvests' },
+};
+
+function mkItem( of, { n, times, level } ) {
+
+	const first = MK_FIRST[ of ];
+	const more = Math.round( MK_STEP * ( n - 1 ) * 100 );
+	const drill = of.startsWith( 'base-drill' );
+	return {
+		id: mkId( of, n ), name: `${ first.name } ${ mkName( n ) }`, icon: first.icon, price: first.price * times,
+		mkOf: of, mk: n, needs: n === 2 ? of : mkId( of, n - 1 ), ...( level ? { level } : {} ),
+		does: `${ first.name } ${ mkName( n ) }: ${ first.what } ${ more }% faster than Mk I${ drill ? ` and holds ${ n - 1 } tank${ n === 2 ? '' : 's' } more` : ', and its store holds as much more' }`,
+	};
+
+}
+
+// Producer `of`'s Mk for `owned`: 1 (as built) to 5.
+export function mkOf( of, owned ) {
+
+	let n = 1;
+	while ( n < 5 && owned.has( mkId( of, n + 1 ) ) ) n ++;
+	return n;
+
+}
+
 // What's for sale. Producers make something (`makes`); the rest make the base faster or upgrade one.
 // perHour: coins an hour (crops, helium) or tanks an hour (drills: `pays` coins a tank, sold at the
 // garage). needs: what has to be bought first.
@@ -78,6 +122,8 @@ export const BASE = [
 	{ id: 'base-trade-port', name: 'Trade port', icon: '🏗️', price: 30000, level: 4, needs: 'base-mass-driver', does: 'A cargo dock with cranes loading ships for Earth' },
 	// Spaceport:
 	{ id: 'base-launch', name: 'Launch tower and Moon rocket', icon: '🚀', price: 50000, level: 5, needs: 'base-trade-port', does: 'An 80 m tower and a rocket that blasts off every few minutes and lands again' },
+	// The upgrades (Tom, 2026-12-17: "more progression"): MK's, below.
+	...MKS.flatMap( mk => MK_OF.map( of => mkItem( of, mk ) ) ),
 ];
 
 // The base's levels: reached by what's been spent on it (worthOf), each opening bigger builds
@@ -89,6 +135,8 @@ export const LEVELS = [
 	{ n: 3, name: 'Settlement', icon: '🛰️', from: 15000 },
 	{ n: 4, name: 'City', icon: '🏙️', from: 35000 },
 	{ n: 5, name: 'Spaceport', icon: '🚀', from: 75000 },
+	// With the Mk upgrades (2026-12-17) there's far more to build.
+	{ n: 6, name: 'Moon capital', icon: '🌕', from: 250000 },
 ];
 
 // Each pet adopted (coins-rules.js's PETS) helps in the greenhouse: PET_HELP faster each.
@@ -163,7 +211,9 @@ export function producerOf( id, owned ) {
 
 	}
 
-	rate *= boostOf( owned );
+	const mk = MK_OF.includes( id ) ? mkOf( id, owned ) : 1;
+	rate *= ( 1 + MK_STEP * ( mk - 1 ) ) * boostOf( owned );
+	if ( holds ) holds += mk - 1;
 	if ( id === 'base-greenhouse' ) rate *= 1 + PET_HELP * ( owned.has( 'base-habitat' ) ? 2 : 1 ) * [ ...owned ].filter( own => own.startsWith( 'pet-' ) ).length;
 	const drill = item.makes === 'ice';
 	// The refinery's ice sells for more (not Shackleton's: that's refined at the pole already).
@@ -249,3 +299,77 @@ export function timeText( ms ) {
 	return minutes % 60 ? `${ hours } h ${ minutes % 60 } min` : `${ hours } h`;
 
 }
+
+// The base log and Commander rank (Tom, 2026-12-17: "more progression"): long goals for the base,
+// each paying a one-off coin reward when claimed, and a rank by how many are done. The Worker works
+// each one's progress out from what it has itself (base_takes, coin_buys: loggedOf), so a claim is
+// only paid once the goal's really met. `goal`: made (units collected from a producer; crops and
+// helium count coins, the hauler coins it brought), sold ('ice': tanks from the two crater drills
+// sold, 'pole': Shackleton's), built (base buildings, upgrades not counted), mk (producers at that
+// Mk or higher; `all` for every one of MK_OF), level (the base's level).
+export const LOG = [
+	{ id: 'log-first', icon: '🏗️', name: 'Breaking ground', does: 'Build your first base building', goal: { built: 1 }, coins: 50 },
+	{ id: 'log-potato-1', icon: '🥔', name: 'Potato farmer', does: 'Harvest 100 potatoes', goal: { made: 'base-greenhouse', n: 100 }, coins: 100 },
+	{ id: 'log-potato-2', icon: '🥔', name: 'Potato baron', does: 'Harvest 1,000 potatoes', goal: { made: 'base-greenhouse', n: 1000 }, coins: 300 },
+	{ id: 'log-potato-3', icon: '🥔', name: 'Feeds the Moon', does: 'Harvest 10,000 potatoes', goal: { made: 'base-greenhouse', n: 10000 }, coins: 1000 },
+	{ id: 'log-ice-1', icon: '🧊', name: 'Ice trucker', does: 'Sell 10 tanks of crater ice', goal: { sold: 'ice', n: 10 }, coins: 150 },
+	{ id: 'log-ice-2', icon: '🧊', name: 'Ice road', does: 'Sell 100 tanks of crater ice', goal: { sold: 'ice', n: 100 }, coins: 600 },
+	{ id: 'log-ice-3', icon: '🧊', name: 'Ice king', does: 'Sell 500 tanks of crater ice', goal: { sold: 'ice', n: 500 }, coins: 2000 },
+	{ id: 'log-helium-1', icon: '⚛️', name: 'Fusion fuel', does: 'Collect 500 helium-3', goal: { made: 'base-helium', n: 500 }, coins: 200 },
+	{ id: 'log-helium-2', icon: '⚛️', name: 'Powers a city', does: 'Collect 5,000 helium-3', goal: { made: 'base-helium', n: 5000 }, coins: 1000 },
+	{ id: 'log-pole-1', icon: '🧭', name: 'Polar explorer', does: 'Sell a tank of Shackleton ice', goal: { sold: 'pole', n: 1 }, coins: 250 },
+	{ id: 'log-pole-2', icon: '🧭', name: 'Dark side regular', does: 'Sell 25 tanks of Shackleton ice', goal: { sold: 'pole', n: 25 }, coins: 1500 },
+	{ id: 'log-hauler', icon: '🚛', name: 'Robots do the driving', does: 'Have the robo-hauler bring home 🪙 1,000 of ice', goal: { made: 'base-hauler', n: 1000 }, coins: 300 },
+	{ id: 'log-mk-1', icon: '🔧', name: 'First upgrade', does: 'Upgrade a building to Mk II', goal: { mk: 2, n: 1 }, coins: 100 },
+	{ id: 'log-mk-2', icon: '🔧', name: 'Top spec', does: 'Upgrade a building to Mk V', goal: { mk: 5, n: 1 }, coins: 1000 },
+	{ id: 'log-mk-3', icon: '🔧', name: 'Fully upgraded', does: 'Every building that can be upgraded at Mk V', goal: { mk: 5, n: 4 }, coins: 5000 },
+	{ id: 'log-level-2', icon: '🏘️', name: 'Colony', does: 'Grow your base to a Colony', goal: { level: 2 }, coins: 200 },
+	{ id: 'log-level-3', icon: '🛰️', name: 'Settlement', does: 'Grow your base to a Settlement', goal: { level: 3 }, coins: 500 },
+	{ id: 'log-level-4', icon: '🏙️', name: 'City', does: 'Grow your base to a City', goal: { level: 4 }, coins: 1000 },
+	{ id: 'log-level-5', icon: '🚀', name: 'Spaceport', does: 'Grow your base to a Spaceport', goal: { level: 5 }, coins: 2000 },
+	{ id: 'log-level-6', icon: '🌕', name: 'Moon capital', does: 'Grow your base to the Moon capital', goal: { level: 6 }, coins: 3000 },
+];
+
+// Commander ranks: reached by how many base log goals are claimed.
+export const RANKS = [
+	{ n: 1, name: 'Cadet', icon: '🧑‍🚀', from: 0 },
+	{ n: 2, name: 'Ensign', icon: '🎖️', from: 2 },
+	{ n: 3, name: 'Lieutenant', icon: '🎖️', from: 5 },
+	{ n: 4, name: 'Commander', icon: '🎖️', from: 9 },
+	{ n: 5, name: 'Captain', icon: '🏅', from: 13 },
+	{ n: 6, name: 'Commodore', icon: '🏅', from: 17 },
+	{ n: 7, name: 'Moon Admiral', icon: '👑', from: LOG.length },
+];
+
+export const logItem = id => LOG.find( one => one.id === id ) ?? null;
+// The base_takes building a claimed goal's row is kept under.
+export const logRow = id => `log:${ id }`;
+
+// The rank for `done` goals claimed: { ...RANKS entry, done, next (or null) }.
+export function rankOf( done ) {
+
+	const at = RANKS.filter( rank => done >= rank.from ).pop();
+	return { ...at, done, next: RANKS.find( rank => rank.n === at.n + 1 ) ?? null };
+
+}
+
+// How far goal `one` is for the base `owned` (a Set) and `totals` ({ made: { building: units },
+// ice, pole }): { have, need }.
+export function logProgress( one, owned, totals ) {
+
+	const { goal } = one;
+	if ( goal.built ) return { have: BASE.filter( item => ! item.mkOf && owned.has( item.id ) ).length, need: goal.built };
+	if ( goal.made ) return { have: Math.floor( totals?.made?.[ goal.made ] ?? 0 ), need: goal.n };
+	if ( goal.sold ) return { have: totals?.[ goal.sold ] ?? 0, need: goal.n };
+	if ( goal.mk ) return { have: MK_OF.filter( of => owned.has( of ) && mkOf( of, owned ) >= goal.mk ).length, need: goal.n };
+	if ( goal.level ) return { have: levelOf( owned ).n, need: goal.level };
+	return { have: 0, need: 1 };
+
+}
+
+export const logDone = ( one, owned, totals ) => {
+
+	const { have, need } = logProgress( one, owned, totals );
+	return have >= need;
+
+};

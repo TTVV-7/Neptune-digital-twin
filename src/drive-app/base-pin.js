@@ -109,7 +109,9 @@ export function createBasePin( { root = document.body, camera, bodyOf, owned = (
 
 // Puts `element` over ( lat, lon ) on `body` as `camera` sees it ({ x, y } px), or hides it round the
 // far side (null).
-function put( element, body, { lat, lon } ) {
+export function put( element, body, { lat, lon }, camera = put.camera ) {
+
+	put.camera = camera;
 
 	body.ellipsoid.getCartographicToPosition( lat * RAD, lon * RAD, body.heightAt( lat, lon ) ?? 0, _p );
 	body.group.localToWorld( _p );

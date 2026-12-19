@@ -301,8 +301,10 @@ export const WORLDS = {
 		// friend is as it was.
 		planeReach: 4.5,
 		recentre: 10000,
-		// Over Valles Marineris, with the Tharsis volcanoes to the west.
-		first: { lat: - 5, lon: - 80 },
+		// Facing Jezero, so the Mars colony's pin (colony-pin.js) is in sight the moment Mars opens (Tom,
+		// 2026-12-18: "even if you click Mars and are on the world view, you won't even be able to see the
+		// game"); till then over Valles Marineris (-5, -80), which kept Jezero round the far side.
+		first: { lat: 12, lon: 70 },
 	},
 	vesta: {
 		id: VESTA,

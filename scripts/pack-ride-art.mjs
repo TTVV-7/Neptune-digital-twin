@@ -3,15 +3,19 @@
 // drive/public/rides/<id>.glb (rides/art.js loads it).
 //
 //   node scripts/pack-ride-art.mjs out/go-kart.glb [more.glb ...]
+//
+// With --textures (art that keeps an image, such as the Mars colony's Sketchfab parts): its images
+// made WebP, at most 1024 px.
 
 import { mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, weld } from '@gltf-transform/functions';
+import { dedup, meshopt, prune, textureCompress, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
-const files = process.argv.slice( 2 );
+const textures = process.argv.includes( '--textures' );
+const files = process.argv.slice( 2 ).filter( arg => arg !== '--textures' );
 if ( ! files.length ) throw new Error( 'Usage: node scripts/pack-ride-art.mjs ride.glb [...]' );
 await Promise.all( [ MeshoptEncoder.ready, MeshoptDecoder.ready ] );
 const io = new NodeIO()
@@ -42,6 +46,7 @@ for ( const file of files ) {
 
 	// (Each top node stays apart, by its name: they're the ride's parts.)
 	// (Normals kept to 12 bits: 8 bands smooth moulding into stripes in the light.)
+	if ( textures ) await doc.transform( textureCompress( { encoder: ( await import( 'sharp' ) ).default, targetFormat: 'webp', resize: [ 1024, 1024 ] } ) );
 	await doc.transform( dedup(), weld(), prune(), meshopt( { encoder: MeshoptEncoder, level: 'medium', quantizeNormal: 12, quantizePosition: 14 } ) );
 	const to = join( out, basename( file ) );
 	await io.write( to, doc );

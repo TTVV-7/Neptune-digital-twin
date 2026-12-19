@@ -355,6 +355,43 @@ export function circleProfile( p, d, sides = 48 ) {
 
 }
 
+// The params of a solid of about the same size made another way (the P panel's "made by" and
+// "outline"): its box (figures: { min, max } in its own frame, or null for a 1 m cube) as a block
+// pushed up from its footprint or through from its side, a round post as wide as it and as tall, or
+// a bar of its cross-section swept along its longer side. A solid pushed up and kept pushed up keeps
+// its own outline. Corners and fillets are kept; a combined solid isn't reshaped.
+export function reshapeSolid( p, shape, figures = null, plane = 'plan' ) {
+
+	const n = normaliseSolid( p );
+	if ( n.shape === 'combine' || ! SOLID_SHAPES.includes( shape ) || shape === 'combine' ) return {};
+	const min = figures?.min ?? [ - 0.5, - 0.5, 0 ];
+	const max = figures?.max ?? [ 0.5, 0.5, 1 ];
+	const [ sx, sy, sz ] = [ 0, 1, 2 ].map( i => mm( Math.max( LEAST, max[ i ] - min[ i ] ) ) );
+	const [ cx, cy ] = [ 0, 1 ].map( i => mm( ( min[ i ] + max[ i ] ) / 2 ) );
+	const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ].map( q => q.map( mm ) );
+	if ( shape === 'revolve' ) {
+
+		const r = Math.max( sx, sy ) / 2;
+		return { shape, profile: box( 0, 0, r, sz ), angle: 360 };
+
+	}
+
+	if ( shape === 'sweep' ) {
+
+		// Along its longer side, from one end to the other, its cross-section the other two sides.
+		const along = sx >= sy;
+		const [ length, across ] = along ? [ sx, sy ] : [ sy, sx ];
+		const path = along ? [ [ cx - length / 2, cy, 0 ], [ cx + length / 2, cy, 0 ] ] : [ [ cx, cy - length / 2, 0 ], [ cx, cy + length / 2, 0 ] ];
+		return { shape, profile: box( - across / 2, 0, across / 2, sz ), path: path.map( q => q.map( mm ) ) };
+
+	}
+
+	if ( plane === 'elevation' ) return { shape, plane, profile: box( cx - sx / 2, 0, cx + sx / 2, sz ), height: sy };
+	if ( n.shape === 'extrude' && n.plane === 'plan' ) return { shape, plane };
+	return { shape, plane: 'plan', profile: box( cx - sx / 2, cy - sy / 2, cx + sx / 2, cy + sy / 2 ), height: sz };
+
+}
+
 // A profile typed: "2 x 1" (a rectangle), "⌀0.6" or "d 0.6" (a circle), or points
 // "u, v; u, v; ...". Lengths through `length` (units.js parseLength: "600 mm", 2' 6"). null if it
 // isn't one.

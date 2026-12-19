@@ -1,0 +1,27 @@
+/* HUD button icons (hud-icons.js): a single-colour SVG as a mask, in the button's text colour. */
+.hud-icon {
+	display: inline-block;
+	line-height: 1;
+}
+
+.hud-icon.on {
+	width: 1.25em;
+	height: 1.25em;
+	vertical-align: -0.28em;
+	background: currentColor;
+	-webkit-mask: var( --hud-icon ) center / contain no-repeat;
+	mask: var( --hud-icon ) center / contain no-repeat;
+}
+
+/* Square touch buttons that show the icon alone: a little bigger. */
+body.touch :is( .rocket-launch, #drive-ui .horn ) .hud-icon.on,
+#colony-view :is( .cv-guide-open, .cv-home, .cv-quarry ) .hud-icon.on {
+	width: 1.4em;
+	height: 1.4em;
+}
+
+/* The touch driving buttons (drive-hud.js): reset, the camera and the plane. */
+.dhud .dhud-touch .hud-icon.on {
+	width: 26px;
+	height: 26px;
+}

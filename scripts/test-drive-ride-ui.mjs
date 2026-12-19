@@ -174,6 +174,15 @@ describe( 'World Drive: ride mode', () => {
 		const page = await openPage( { pro: false } );
 		await pause( page );
 		assert.equal( await page.locator( '#pause .ride-star' ).isVisible(), true );
+		// A chip like the menu's other ways out (pro.css), not the browser's plain grey button.
+		const look = await page.locator( '#pause .ride-open' ).evaluate( b => {
+
+			const style = getComputedStyle( b );
+			return { radius: style.borderTopLeftRadius, background: style.backgroundColor };
+
+		} );
+		const rocket = await page.locator( '#pause .rocket-open' ).evaluate( b => getComputedStyle( b ).backgroundColor );
+		assert.deepEqual( look, { radius: '12px', background: rocket } );
 		await page.locator( '#pause .ride-open' ).click();
 		await page.waitForFunction( () => document.querySelector( 'dialog#pass' )?.open, null, { timeout: 5000 } );
 		assert.match( await page.locator( 'dialog#pass .why' ).textContent(), /Ride mode is part of the Supporter Pass/ );

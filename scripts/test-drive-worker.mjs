@@ -84,7 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -4744,6 +4744,9 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	// What each stand-in answers: Google's (params) => body, Nominatim's (params) => array.
 	let googleAnswer = () => ( { status: 'ZERO_RESULTS', results: [] } );
 	let osmAnswer = () => [];
+	// Places' stand-in: what it was sent ({ body, key, fields }), and (body) => [ status, answer ].
+	const placesSent = [];
+	let placesAnswer = () => [ 200, {} ];
 	let searchModule;
 	let geocodes;
 	const KEY = 'AIzaTestGeocodingKey000000000000000000';
@@ -4770,6 +4773,22 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 			const url = new URL( req.url, 'http://stand' );
 			const params = Object.fromEntries( url.searchParams );
+			if ( url.pathname === '/places' ) {
+
+				let raw = '';
+				req.on( 'data', chunk => raw += chunk );
+				req.on( 'end', () => {
+
+					const body = JSON.parse( raw );
+					placesSent.push( { method: req.method, body, key: req.headers[ 'x-goog-api-key' ], fields: req.headers[ 'x-goog-fieldmask' ] } );
+					const [ status, answer ] = placesAnswer( body );
+					send( res, status, answer );
+
+				} );
+				return;
+
+			}
+
 			if ( url.pathname === '/geocode' ) {
 
 				google.push( params );
@@ -4819,7 +4838,8 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 			} );
 			await Promise.all( waits );
 			const text = await res.text();
-			return { status: res.status, json: JSON.parse( text ), text, maxAge: Number( /max-age=(\d+)/.exec( res.headers.get( 'Cache-Control' ) ?? '' )?.[ 1 ] ), hit: res.headers.get( 'X-Search-Cache' ) === 'hit', cache };
+			const control = res.headers.get( 'Cache-Control' ) ?? '';
+			return { status: res.status, json: JSON.parse( text ), text, maxAge: /no-store/.test( control ) ? 'no-store' : Number( /max-age=(\d+)/.exec( control )?.[ 1 ] ), hit: res.headers.get( 'X-Search-Cache' ) === 'hit', cache };
 
 		} finally {
 
@@ -4862,7 +4882,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 	} );
 
-	test( 'with a key, Google answers an address: its street address first, credited to Google, cached a day, the key never in the answer', async () => {
+	test( 'with a key, Google answers an address: its street address first, credited to Google, not kept anywhere (Google\'s terms), the key never in the answer', async () => {
 
 		google.length = 0;
 		osm.length = 0;
@@ -4877,16 +4897,16 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 			provider: 'google',
 			streetOnly: false,
 		} );
-		assert.equal( first.maxAge, 86400 );
+		assert.equal( first.maxAge, 'no-store' );
 		assert.ok( ! first.text.includes( KEY ) );
 		assert.deepEqual( google, [ { address: '453 w 12th ave, vancouver', language: 'en', key: KEY } ] );
 		assert.deepEqual( osm, [], 'OpenStreetMap was asked too' );
-		// Kept by the tidied query and that Google is set up.
-		assert.deepEqual( [ ...first.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=453%20w%2012th%20ave%2C%20vancouver&via=google' ] );
+		// Google's names and addresses aren't kept in Cloudflare's cache: asked again, Google again.
+		assert.deepEqual( [ ...first.cache.kept.keys() ], [] );
 		const again = await ask( '453  w 12TH ave, Vancouver', { env: withGoogle(), cache: first.cache } );
-		assert.ok( again.hit );
+		assert.ok( ! again.hit );
 		assert.equal( again.json.results[ 0 ].type, 'street_address' );
-		assert.equal( google.length, 1, 'a cached answer went to Google again' );
+		assert.equal( google.length, 2 );
 
 	} );
 
@@ -4981,28 +5001,139 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 		const day = Date.UTC( 2030, 5, 1, 9 );
 		const env = withGoogle( { GEOCODE_PER_VISITOR: '2' } );
 		const from = ( q, more = {} ) => ask( q, { env, now: day, ...more } ).then( res => [ res.json.provider, res.maxAge ] );
-		assert.deepEqual( await from( '1 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '2 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '1 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '2 a b st, x', { ip: '198.51.100.1' } ), [ 'google', 'no-store' ] );
 		// A script looping over made-up addresses from one address: OpenStreetMap, briefly kept.
 		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
 		assert.deepEqual( await from( '4 a b st, x', { ip: '198.51.100.1' } ), [ 'osm', 600 ] );
 		assert.equal( google.length, 2, 'Google was asked past a visitor\'s share' );
 		// Everyone else still gets Google; one IPv6 /48 is one visitor; a Build account is its own.
-		assert.deepEqual( await from( '5 a b st, x', { ip: '198.51.100.2' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '6 a b st, x', { ip: '2001:db8:1:1::1' } ), [ 'google', 86400 ] );
-		assert.deepEqual( await from( '7 a b st, x', { ip: '2001:db8:1:2::1' } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '5 a b st, x', { ip: '198.51.100.2' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '6 a b st, x', { ip: '2001:db8:1:1::1' } ), [ 'google', 'no-store' ] );
+		assert.deepEqual( await from( '7 a b st, x', { ip: '2001:db8:1:2::1' } ), [ 'google', 'no-store' ] );
 		assert.deepEqual( await from( '8 a b st, x', { ip: '2001:db8:1:3::1' } ), [ 'osm', 600 ] );
-		assert.deepEqual( await from( '9 a b st, x', { ip: '198.51.100.1', account: { id: 42 } } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '9 a b st, x', { ip: '198.51.100.1', account: { id: 42 } } ), [ 'google', 'no-store' ] );
 		assert.equal( google.length, 6 );
 		// A refused visitor isn't counted towards everyone's day, nor itself.
 		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300, visitor: '198.51.100.1', perVisitor: 2 } ), { ok: false, reason: 'visitor', retryAfter: 15 * 60 * 60 } );
 		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300 } ), { ok: true, left: 293 } );
 		// The next day, a fresh share.
-		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1', now: day + DAY } ), [ 'google', 86400 ] );
+		assert.deepEqual( await from( '3 a b st, x', { ip: '198.51.100.1', now: day + DAY } ), [ 'google', 'no-store' ] );
 		// Unset, 30 each.
 		google.length = 0;
 		for ( let i = 0; i < 31; i ++ ) await ask( `${ i } c d st, x`, { env: withGoogle(), now: day + 2 * DAY, ip: '198.51.100.9' } );
 		assert.equal( google.length, 30 );
+
+	} );
+
+	const withPlaces = ( more = {} ) => withGoogle( { PLACES_UPSTREAM: `${ standBase }/places`, ...more } );
+	const TERMINAL = { id: 'ChIJneptune', displayName: { text: 'Neptune Terminals', languageCode: 'en' }, formattedAddress: '1001 Low Level Rd, North Vancouver, BC V7L 1A7, Canada', location: { latitude: 49.3089, longitude: - 123.0606 }, types: [ 'point_of_interest', 'establishment' ] };
+	const CITY = { id: 'ChIJnv', displayName: { text: 'North Vancouver' }, formattedAddress: 'North Vancouver, BC, Canada', location: { latitude: 49.32, longitude: - 123.07 }, types: [ 'locality', 'political' ] };
+
+	test( 'Places first, for a place\'s name and an address alike: Text Search Pro\'s fields only, the key in a header, name and address together, businesses and buildings first, not kept', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		osm.length = 0;
+		placesAnswer = () => [ 200, { places: [ CITY, TERMINAL, { displayName: { text: 'Nowhere' }, location: { latitude: 200, longitude: 0 } } ] } ];
+		const day = Date.UTC( 2030, 7, 1, 9 );
+		const res = await ask( 'Neptune Terminals North Vancouver', { env: withPlaces(), now: day } );
+		assert.equal( res.status, 200 );
+		assert.deepEqual( res.json, {
+			results: [
+				{ name: 'Neptune Terminals, 1001 Low Level Rd, North Vancouver, BC V7L 1A7, Canada', lat: 49.3089, lon: - 123.0606, type: 'point_of_interest', house: true },
+				{ name: 'North Vancouver, BC, Canada', lat: 49.32, lon: - 123.07, type: 'locality', house: false },
+			],
+			provider: 'google',
+			streetOnly: false,
+		} );
+		assert.equal( res.maxAge, 'no-store' );
+		assert.deepEqual( [ ...res.cache.kept.keys() ], [] );
+		assert.ok( ! res.text.includes( KEY ) );
+		assert.deepEqual( placesSent, [ { method: 'POST', body: { textQuery: 'neptune terminals north vancouver', languageCode: 'en', pageSize: 6 }, key: KEY, fields: 'places.id,places.displayName,places.formattedAddress,places.location,places.types' } ] );
+		assert.deepEqual( [ google.length, osm.length ], [ 0, 0 ], 'Geocoding or OpenStreetMap asked as well' );
+		// An address too; its own GOOGLE_PLACES_KEY when set.
+		placesAnswer = () => [ 200, { places: [ { displayName: { text: '453 W 12th Ave' }, formattedAddress: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', location: { latitude: 49.26105, longitude: - 123.11389 }, types: [ 'street_address' ] } ] } ];
+		const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces( { GOOGLE_PLACES_KEY: 'AIzaOtherPlacesKey00000000000000000000' } ), now: day } );
+		assert.deepEqual( address.json.results, [ { name: '453 W 12th Ave, Vancouver, BC V5Y 1V4, Canada', lat: 49.26105, lon: - 123.11389, type: 'street_address', house: true } ] );
+		assert.equal( placesSent[ 1 ].key, 'AIzaOtherPlacesKey00000000000000000000' );
+		assert.equal( google.length, 0 );
+
+	} );
+
+	test( 'Places finding nothing: Geocoding for an address, OpenStreetMap for a name, as before', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		osm.length = 0;
+		placesAnswer = () => [ 200, {} ];
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = () => [ OSM_STREET ];
+		const day = Date.UTC( 2030, 7, 2, 9 );
+		const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces(), now: day } );
+		assert.deepEqual( [ address.json.provider, address.json.results[ 0 ].type, address.maxAge ], [ 'google', 'street_address', 'no-store' ] );
+		const named = await ask( 'Somewhere else', { env: withPlaces(), now: day } );
+		assert.deepEqual( [ named.json.provider, named.maxAge ], [ 'osm', 86400 ] );
+		assert.deepEqual( [ placesSent.length, google.length, osm.length ], [ 2, 1, 1 ] );
+		assert.deepEqual( [ ...named.cache.kept.keys() ], [ 'https://worlddrive.app/api/search?q=somewhere%20else&via=places' ] );
+
+	} );
+
+	test( 'Places refusing the key (API not enabled): logged once, left alone 10 minutes, Geocoding and OpenStreetMap answer meanwhile (kept briefly)', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		google.length = 0;
+		placesAnswer = () => [ 403, { error: { code: 403, status: 'PERMISSION_DENIED', message: 'Places API (New) has not been used in project 123 before or it is disabled.' } } ];
+		googleAnswer = () => ( { status: 'OK', results: [ HOUSE ] } );
+		osmAnswer = () => [ OSM_STREET ];
+		const warned = [];
+		const warn = console.warn;
+		console.warn = message => warned.push( message );
+		try {
+
+			const day = Date.UTC( 2030, 7, 3, 9 );
+			const address = await ask( '453 W 12th Ave, Vancouver', { env: withPlaces(), now: day } );
+			assert.deepEqual( [ address.json.provider, address.json.results[ 0 ].type ], [ 'google', 'street_address' ] );
+			const named = await ask( 'Furka Pass', { env: withPlaces(), now: day } );
+			assert.deepEqual( [ named.json.provider, named.maxAge ], [ 'osm', 600 ] );
+			assert.equal( placesSent.length, 1, 'Places asked again while resting' );
+			assert.equal( warned.filter( m => /PERMISSION_DENIED/.test( m ) ).length, 1, warned.join( '\n' ) );
+			assert.ok( ! warned.join( ' ' ).includes( KEY ) );
+			// A failing answer (not a refusal of the key) doesn't rest it.
+			searchModule.resetPlacesRest();
+			placesAnswer = () => [ 500, { error: { code: 500, status: 'INTERNAL' } } ];
+			await ask( 'Furka Pass', { env: withPlaces(), now: day } );
+			await ask( 'Grimsel Pass', { env: withPlaces(), now: day } );
+			assert.equal( placesSent.length, 3 );
+
+		} finally {
+
+			console.warn = warn;
+			searchModule.resetPlacesRest();
+
+		}
+
+	} );
+
+	test( 'PLACES_DAILY lookups a day for everyone and PLACES_PER_VISITOR each, counted apart from Geocoding\'s; then the others answer', async () => {
+
+		searchModule.resetPlacesRest();
+		placesSent.length = 0;
+		placesAnswer = () => [ 200, { places: [ TERMINAL ] } ];
+		osmAnswer = () => [ OSM_STREET ];
+		const day = Date.UTC( 2030, 7, 4, 9 );
+		const env = withPlaces( { PLACES_DAILY: '3', PLACES_PER_VISITOR: '2' } );
+		const from = ( q, ip ) => ask( q, { env, now: day, ip } ).then( res => res.json.provider );
+		assert.deepEqual( [ await from( 'pier a', '198.51.100.1' ), await from( 'pier b', '198.51.100.1' ), await from( 'pier c', '198.51.100.1' ) ], [ 'google', 'google', 'osm' ] );
+		assert.deepEqual( [ await from( 'pier d', '198.51.100.2' ), await from( 'pier e', '198.51.100.3' ) ], [ 'google', 'osm' ] );
+		assert.equal( placesSent.length, 3 );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 3, kind: 'places' } ), { ok: false, reason: 'daily', retryAfter: 15 * 60 * 60 } );
+		assert.deepEqual( await geocodes.geocodeTurn( { now: day, daily: 300 } ), { ok: true, left: 299 }, 'Places counted as Geocoding' );
+		// Unset: 160 a day, 20 each.
+		assert.deepEqual( [ searchModule.PLACES_DAILY, searchModule.PLACES_PER_VISITOR ], [ 160, 20 ] );
 
 	} );
 
@@ -5728,14 +5859,18 @@ describe( 'Play stats\' counts', () => {
 			challenge: [ 'open', 'start', 'finish', 'posted', 'nudge', 'nudge_open', 'share', 'link', 'link_start' ],
 			rocket: [ 'open', 'launch', 'arrive', 'abort' ], rocket_to: WORLD_IDS,
 			coins: [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level' ],
-			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ],
+			base: [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ],
 			storm: [ 'chase', 'paid' ],
 			mars: [ 'devil' ], moon: [ 'strike' ],
-			meteor: [ 'fireball' ],
+			meteor: [ 'fireball' ], ball: [ 'hit', 'kick', 'goal' ],
 			ride_mode: [ 'open', 'pass', 'no_bluetooth', 'power', 'trainer', 'hr', 'cadence', 'sim', 'start', 'route', 'finish', 'fit' ],
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
+			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
+			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
+			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
 		assert.deepEqual( Object.keys( keysOf ).sort(), Object.keys( METRICS ).sort(), 'every metric' );
 		const names = Object.entries( keysOf ).flatMap( ( [ metric, keys ] ) => keys.map( key => {
@@ -6081,6 +6216,81 @@ describe( 'Where people drop in: the page\'s posts', () => {
 
 } );
 
+describe( 'The start test\'s counts', () => {
+
+	test( 'a test page counts its half\'s visit, Earth drive, play, funnel steps once for the tab, and checkout clicks; the Worker takes them', async () => {
+
+		const posts = [];
+		const send = async ( url, init ) => {
+
+			posts.push( JSON.parse( init.body ) );
+			return { status: 204 };
+
+		};
+		const tabMap = new Map();
+		const tab = { getItem: k => tabMap.get( k ) ?? null, setItem: ( k, v ) => tabMap.set( k, v ), removeItem: k => tabMap.delete( k ) };
+		const make = startTest => {
+
+			const globals = [ 'setInterval', 'document', 'addEventListener', 'location', 'matchMedia', 'screen' ];
+			const saved = Object.fromEntries( globals.map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
+			Object.assign( globalThis, { setInterval: () => 0, document: { addEventListener() {} }, addEventListener() {}, location: { hostname: 'worlddrive.app' }, matchMedia: () => ( { matches: false } ), screen: { width: 1440, height: 900 } } );
+			try {
+
+				const stats = createStats( { visit: 'v1.page-test', fetch: send, startTest, tab } );
+				stats.loaded( 1000, '', '' );
+				return stats;
+
+			} finally {
+
+				for ( const name of globals ) {
+
+					if ( saved[ name ] ) Object.defineProperty( globalThis, name, saved[ name ] );
+					else delete globalThis[ name ];
+
+				}
+
+			}
+
+		};
+		// The galaxy half's first page: its visit, a minute on the Moon, a Buy.
+		const first = make( { arm: 'galaxy', first: true } );
+		first.once( 'funnel', 'driving' );
+		first.drove( 'go-kart', 'moon', 61, false );
+		first.add( 'pass', 'buy_day' );
+		await first.post();
+		const one = posts[ 0 ].counts;
+		assert.equal( one[ 'start_test:galaxy' ], 1 );
+		assert.equal( one[ 'start_test_play:galaxy' ], 61 );
+		assert.equal( one[ 'start_test_step:galaxy_driving' ], 1 );
+		assert.equal( one[ 'start_test_step:galaxy_drove_1m' ], 1 );
+		assert.equal( one[ 'start_test_buy:galaxy' ], 1 );
+		assert.equal( one[ 'start_test_earth:galaxy' ], undefined );
+		assert.equal( checkCounts( one ).length, Object.keys( one ).length, 'the Worker takes them all' );
+		// Its Earth reload: no second visit, the Earth drive, and the steps already counted not again.
+		const reload = make( { arm: 'galaxy', first: false } );
+		reload.earthOpened();
+		reload.earthOpened();
+		reload.once( 'funnel', 'driving' );
+		reload.drove( 'go-kart', 'earth', 700, false );
+		await reload.post();
+		const two = posts[ 1 ].counts;
+		assert.equal( two[ 'start_test:galaxy' ], undefined );
+		assert.equal( two[ 'start_test_earth:galaxy' ], 1 );
+		assert.equal( two[ 'start_test_step:galaxy_driving' ], undefined );
+		assert.equal( two[ 'start_test_step:galaxy_drove_1m' ], undefined );
+		assert.equal( two[ 'start_test_step:galaxy_drove_10m' ], 1 );
+		assert.equal( checkCounts( two ).length, Object.keys( two ).length );
+		// A page outside the test counts none of them.
+		const outside = make( null );
+		outside.earthOpened();
+		outside.drove( 'go-kart', 'earth', 30, false );
+		await outside.post();
+		assert.ok( Object.keys( posts[ 2 ].counts ).every( name => ! name.startsWith( 'start_test' ) ) );
+
+	} );
+
+} );
+
 describe( 'The look that travels', () => {
 
 	test( 'every part a page sends is kept, the underglow and the horn too; anything else is left out; a bad one is turned away', () => {
@@ -6396,23 +6606,23 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 
 	} );
 
-	test( 'a month\'s alone on the worlds of hoop runs by default (HOOP_PERIODS), the Earth\'s week and month as before: six live, a week fixed on the Moon before no longer listed', async () => {
+	test( 'none on the worlds of hoop runs by default (HOOP_PERIODS, since 2026-12-17), the Earth\'s week alone; HOOP_PERIODS "month" brings their month back: six live, a week fixed on the Moon before no longer listed', async () => {
 
-		assert.deepEqual( hoopKinds( {} ), [ 'month' ] );
+		assert.deepEqual( hoopKinds( {} ), [] );
 		assert.deepEqual( hoopKinds( { HOOP_PERIODS: 'week, Month' } ), [ 'week', 'month' ] );
-		assert.deepEqual( kindsOn( {}, 'earth' ), [ 'week', 'month' ] );
-		for ( const world of HOOP_WORLDS ) assert.deepEqual( kindsOn( {}, world ), [ 'month' ] );
+		assert.deepEqual( kindsOn( {}, 'earth' ), [ 'week' ] );
+		for ( const world of HOOP_WORLDS ) assert.deepEqual( kindsOn( {}, world ), [] );
 		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'earth' ), [ 'day', 'week', 'month' ] );
-		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month' }, 'moon' ), [ 'month' ] );
-		// With no month live at all, a world of hoop runs takes the longest that is.
-		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week' }, 'mars' ), [ 'week' ] );
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week,month', HOOP_PERIODS: 'month' }, 'moon' ), [ 'month' ] );
+		// With none of its own live, a world of hoop runs has none.
+		assert.deepEqual( kindsOn( { CHALLENGE_PERIODS: 'day,week', HOOP_PERIODS: 'month' }, 'mars' ), [] );
 		const d1 = sqliteD1();
 		// A day nothing else asks for (this process keeps the live ones it fixed a minute).
 		const now = Date.UTC( 2028, 0, 12, 12 );
 		const week = periodOf( 'week', now );
 		d1.db.prepare( 'INSERT INTO challenges ( period, world, kind, place, region, route, source, starts_at, ends_at, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )' )
 			.run( week.key, 'moon', 'landmark', 'Grimaldi', '', JSON.stringify( { start: { lat: 0, lon: 0 }, points: [ [ 0.1, 0 ] ], radius: 60 } ), 'rotation', week.starts, week.ends, now - DAY );
-		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets(), FLIGHT_COURSES: 'off' };
+		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets(), FLIGHT_COURSES: 'off', CHALLENGE_PERIODS: 'week,month', HOOP_PERIODS: 'month' };
 		let rows = [];
 		for ( let ask = 0; ask < 4 && rows.length < 6; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
@@ -6452,9 +6662,10 @@ describe( 'World Drive challenges: hoop runs (the Moon\'s, since 2026-11-26)', (
 		const now = Date.UTC( 2028, 1, 9, 12 );
 		const env = { DB: d1.DB, TURNSTILE_SECRET: PASS_SECRET, ASSETS: heightsAssets() };
 		let rows = [];
-		for ( let ask = 0; ask < 4 && rows.length < 6 + FLIGHT_COURSES.length; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
+		for ( let ask = 0; ask < 4 && rows.length < 1 + FLIGHT_COURSES.length; ask ++ ) rows = await liveChallenges( { env, now, ctx: { waitUntil: work => d1.pending.push( work ) } } );
 		await Promise.all( d1.pending );
-		assert.deepEqual( rows.filter( row => row.world === 'earth' ).map( row => row.period.split( ':' )[ 0 ] ), [ 'week', 'month', ...FLIGHT_COURSES.map( () => 'course' ) ] );
+		// By default (since 2026-12-17) the Earth's week alone, then the courses: nothing on the other worlds.
+		assert.deepEqual( rows.map( row => `${ row.world } ${ row.period.split( ':' )[ 0 ] }` ), [ 'earth week', ...FLIGHT_COURSES.map( course => `${ course.world } course` ) ] );
 		const row = rows.find( r => r.period === courseKey( FLIGHT_COURSES[ 0 ] ) );
 		assert.deepEqual( [ row.kind, row.place, row.ends_at, row.handling, JSON.parse( row.route ) ], [ 'hoops', FLIGHT_COURSES[ 0 ].place, COURSE_ENDS, 2, FLIGHT_COURSES[ 0 ].route ] );
 		// Months later, the same row (its board going on), written once.
@@ -6735,11 +6946,12 @@ describe( 'World Drive challenges: the rules', () => {
 
 	test( 'no dailies by default (since 2026-11-22): a weekly and a monthly a world, CHALLENGE_PERIODS bringing others back; Daily winner retired, Weekly winner new', () => {
 
-		assert.deepEqual( PERIOD_KINDS, [ 'week', 'month' ] );
-		assert.deepEqual( periodsAt( CHALLENGE_DAY ).map( period => period.key ), [ 'week:2026-11-16', 'month:2026-11' ] );
-		assert.deepEqual( liveKinds( {} ), [ 'week', 'month' ] );
-		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: '' } ), [ 'week', 'month' ] );
-		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'nonsense, year' } ), [ 'week', 'month' ] );
+		// (A week's alone since 2026-12-17, the month gone too.)
+		assert.deepEqual( PERIOD_KINDS, [ 'week' ] );
+		assert.deepEqual( periodsAt( CHALLENGE_DAY ).map( period => period.key ), [ 'week:2026-11-16' ] );
+		assert.deepEqual( liveKinds( {} ), [ 'week' ] );
+		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: '' } ), [ 'week' ] );
+		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'nonsense, year' } ), [ 'week' ] );
 		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'month, Day ,week' } ), [ 'day', 'week', 'month' ] );
 		assert.deepEqual( liveKinds( { CHALLENGE_PERIODS: 'month' } ), [ 'month' ] );
 		// A day's period is still one (the daily boards and links from before).
@@ -6749,10 +6961,10 @@ describe( 'World Drive challenges: the rules', () => {
 		assert.ok( PLACINGS.some( a => a.id === 'daily-winner' ) );
 		assert.ok( PLACINGS.some( a => a.id === 'weekly-winner' && a.period === 'week' && a.target === 1 ) );
 		const retired = ACHIEVEMENTS.filter( a => a.retired ).map( a => a.id );
-		assert.deepEqual( retired, [ 'daily-winner' ] );
-		assert.equal( shownTo( new Set() ).length, ACHIEVEMENTS.length - 1 );
+		assert.deepEqual( retired, [ 'daily-winner', 'monthly-top-10' ] );
+		assert.equal( shownTo( new Set() ).length, ACHIEVEMENTS.length - 2 );
 		assert.ok( ! shownTo( new Set( [ 'winner' ] ) ).some( a => a.id === 'daily-winner' ) );
-		assert.equal( shownTo( new Set( [ 'daily-winner' ] ) ).length, ACHIEVEMENTS.length );
+		assert.equal( shownTo( new Set( [ 'daily-winner', 'monthly-top-10' ] ) ).length, ACHIEVEMENTS.length );
 
 	} );
 
@@ -9724,7 +9936,7 @@ describe( 'World Drive challenges', () => {
 		// default and a time: a week's and a month's on the Earth, a month's on each world of hoop runs.
 		// This suite has a day's, a week's and a month's on every world, more than that.)
 		const liveBoards = CHALLENGE_WORLDS.reduce( ( n, world ) => n + periodKindsOn( world ).length, 0 );
-		assert.equal( liveBoards, 2 + HOOP_WORLDS.length );
+		assert.equal( liveBoards, 1 );
 		assert.ok( CHALLENGE_MISSES >= 1 + 4 + liveBoards + 1 );
 		assert.ok( statuses.slice( 0, CHALLENGE_MISSES ).every( status => status === 404 || status === 200 ), statuses.join( ' ' ) );
 		assert.ok( statuses.slice( CHALLENGE_MISSES ).every( status => status === 429 ), statuses.join( ' ' ) );

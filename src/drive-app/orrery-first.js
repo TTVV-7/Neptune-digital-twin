@@ -12,16 +12,25 @@
 // What, in the address, says the page was opened for something else than picking a world, so it goes
 // there instead: a place (spot, at), a challenge (challenge, vs), a party to join, and the way back from
 // paying for the Supporter Pass (supporter=thanks: they've just paid for Earth drives, and its toast
-// mustn't land under a modal), and the pass's own sheet asked for (pass: World Drive Build's links).
-const NOT_FIRST = [ 'spot', 'at', 'challenge', 'vs', 'party', 'supporter', 'reset', 'pass' ];
+// mustn't land under a modal), the pass's own sheet asked for (pass: World Drive Build's links), and a
+// mini game (play: play-links.js).
+const NOT_FIRST = [ 'spot', 'at', 'challenge', 'vs', 'party', 'supporter', 'reset', 'pass', 'play' ];
 // Whether a plain load opens on the orrery at all. It did from 2026-11-20 till 2026-11-22, when the
 // owner had it open on the Earth's globe again, as it used to (a free visit: the globe's, which
 // spends none of the day's Earth drives; one is asked for when it first drives on the Earth). The
 // orrery is a tap away (the panel's Worlds), and ?worlds=1 still opens it. True opens on it again.
 export const ORRERY_FIRST = false;
+// The start test (2026-12-17, the owner's pick): while ORRERY_FIRST is off, half of the browsers that
+// open a plain load get the orrery and half the Earth's globe, to see what each start does to Earth
+// drives (each a Google 3D tiles session), play time and pass sales. Each browser keeps its half
+// (START_ARM), so a returning player always gets the same start. False ends the test: every plain
+// load opens on the Earth's globe again (or as ORRERY_FIRST says).
+export const START_TEST = true;
+// The start test's two halves.
+export const ARMS = [ 'globe', 'galaxy' ];
 // What earthUrl takes out of the address before putting its own target in: a place's link (places.js's
 // LINK_PARAMS) and a challenge's.
-const TARGET_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world', 'challenge', 'vs' ];
+const TARGET_PARAMS = [ 'spot', 'at', 'name', 'region', 'heading', 'world', 'challenge', 'vs', 'play' ];
 // A challenge link's own path (challenge-rules.js's LINK_PATH, /c), with or without more after it.
 const CHALLENGE_PATH = /^\/c(\/|$)/;
 
@@ -31,17 +40,63 @@ const CHALLENGE_PATH = /^\/c(\/|$)/;
 // every Earth reload goes to). On the dev server (`dev`) a test's browser (`webdriver`, which the page
 // reads only there) gets the plain Earth load as before, so the tests written for it go on as they
 // were, unless its seam (window.worldDriveOrreryTest) asks for this, { first: true }.
-export function orreryFirstFor( search = '', { path = '/', dev = false, webdriver = false, seam = null } = {} ) {
+// `arm`: the start test's half this load is in (startTestOf's), if it's in the test: the galaxy half
+// opens on the orrery with ORRERY_FIRST off.
+export function orreryFirstFor( search = '', { path = '/', dev = false, webdriver = false, seam = null, arm = null } = {} ) {
+
+	if ( ! plainLoad( search, path ) ) return false;
+	// (A test's browser on the dev server: as its seam asks, whatever ORRERY_FIRST says, so the
+	// orrery-first load stays tested for the day it's switched on again.)
+	if ( dev && webdriver ) return seam?.first === true;
+	return ORRERY_FIRST || ( START_TEST && arm === 'galaxy' );
+
+}
+
+// Whether `search` and `path` are a plain load's: one opened for picking a world, not a link to a
+// place, a challenge or a party, nor ?worlds=0 or ?worlds=1. (A tagged link, ?ref=instagram, is plain.)
+export function plainLoad( search = '', path = '/' ) {
 
 	const params = new URLSearchParams( search );
 	if ( NOT_FIRST.some( name => params.has( name ) ) ) return false;
 	if ( CHALLENGE_PATH.test( path ) ) return false;
 	const worlds = params.get( 'worlds' );
-	if ( worlds === '0' || worlds === '1' ) return false;
-	// (A test's browser on the dev server: as its seam asks, whatever ORRERY_FIRST says, so the
-	// orrery-first load stays tested for the day it's switched on again.)
-	if ( dev && webdriver ) return seam?.first === true;
-	return ORRERY_FIRST;
+	return worlds !== '0' && worlds !== '1';
+
+}
+
+// This browser's half of the start test (ARMS), picked at random the first time and kept (START_ARM).
+// Without storage, a new pick each load: the test's counts still split about evenly.
+export function startArm( storage = globalThis.localStorage, random = Math.random ) {
+
+	const kept = readStored( START_ARM, storage );
+	if ( ARMS.includes( kept ) ) return kept;
+	const arm = random() < 0.5 ? 'globe' : 'galaxy';
+	writeStored( START_ARM, arm, storage );
+	return arm;
+
+}
+
+// What the start test counts on this page (main.js, stats.js), or null: { arm, first }, first when
+// this page is the plain load the test was decided on (its visit counted once), else the Earth's
+// reload that a galaxy half's page made when the Earth was picked (?worlds=0, the same tab), whose
+// Earth drive and play are its half's too. Kept for the tab (START_TAB, sessionStorage), so the
+// reload finds it; any other load (a link) is outside the test and clears it. Not on the dev server's
+// test browsers (`skip`), nor with the test off.
+export function startTestOf( search = '', { path = '/', skip = false, storage = globalThis.localStorage, tab = globalThis.sessionStorage, random = Math.random } = {} ) {
+
+	if ( skip || ORRERY_FIRST || ! START_TEST ) return null;
+	if ( plainLoad( search, path ) ) {
+
+		const arm = startArm( storage, random );
+		writeStored( START_TAB, arm, tab );
+		return { arm, first: true };
+
+	}
+
+	const kept = readStored( START_TAB, tab );
+	if ( ARMS.includes( kept ) && new URLSearchParams( search ).get( 'worlds' ) === '0' ) return { arm: kept, first: false };
+	writeStored( START_TAB, null, tab );
+	return null;
 
 }
 
@@ -87,7 +142,9 @@ export function earthUrl( target = null, href = 'https://worlddrive.app/' ) {
 
 	}
 
-	if ( orreryFirstFor( url.search, { path: url.pathname } ) ) url.searchParams.set( 'worlds', '0' );
+	// (While the start test runs, every such address says so: its galaxy half's Earth reload must open
+	// on the Earth, and be told from a plain load, startTestOf; the globe half's is the Earth's anyway.)
+	if ( ( ORRERY_FIRST || START_TEST ) && plainLoad( url.search, url.pathname ) ) url.searchParams.set( 'worlds', '0' );
 	return url.pathname + url.search;
 
 }
@@ -124,6 +181,14 @@ export const EARTH_USED_UP = 'world-drive.earth-used-up';
 // Signed out, the pass doesn't count here, so a page turned away from the Earth (boot.js) asks them
 // to sign in again rather than pitching a pass they already have.
 export const PASS_HERE = 'world-drive.pass-here';
+
+// The start test's half this browser is in ('globe' or 'galaxy': startArm), and the half this tab's
+// test page was in (sessionStorage: startTestOf). Neither says anything of who: a coin toss.
+export const START_ARM = 'world-drive.start-arm';
+export const START_TAB = 'world-drive.start-test';
+// The start test's funnel steps already counted in this tab (sessionStorage, stats.js): a galaxy
+// half's page and its Earth reload are one visit, so a minute driven on each isn't two.
+export const START_STEPS = 'world-drive.start-steps';
 
 // The name of the account with the pass this browser was last signed in to ('' if it had none), or null.
 export function passHere( storage = globalThis.localStorage ) {

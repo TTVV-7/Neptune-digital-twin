@@ -2,6 +2,14 @@ import { isPro, onProChange } from './pro.js';
 import './me.css';
 import { accountState, fillAccountArea, onAccountChange } from './supporter.js';
 
+// Each Mini game's cover picture across the top of its card (painted by ChatGPT through the Codex CLI,
+// 2026-12-17; drive/public/art/covers/). A game without one keeps the plain card.
+export const GAME_COVERS = {
+	'moon-base': '/art/covers/moon-base.webp',
+	'mars-colony': '/art/covers/mars-colony.webp',
+	finds: '/art/covers/finds.webp',
+};
+
 // The corner button (since 2026-12-04): "Account and settings", top right on the globe and in the
 // driving top bar. Signed out it's a person; signed in, the first letter of the name, in gold for a
 // supporter (the pass's mark, in place of the ⭐ there). It opens one panel: the account (signing
@@ -134,6 +142,8 @@ export function setUpMePanel( { buttons, pause, accounts, openPass, openAchievem
 			const card = document.createElement( 'article' );
 			card.className = `game game-${ game.id }`;
 			card.innerHTML = '<header><span class="game-icon" aria-hidden="true"></span><span class="game-name"></span><span class="game-where"></span></header><div class="game-body"></div>';
+			const cover = GAME_COVERS[ game.id ];
+			if ( cover ) card.prepend( Object.assign( document.createElement( 'img' ), { className: 'game-cover', src: cover, alt: '', loading: 'lazy', decoding: 'async' } ) );
 			card.querySelector( '.game-icon' ).textContent = game.icon;
 			card.querySelector( '.game-name' ).textContent = game.name;
 			card.querySelector( '.game-where' ).textContent = game.where;

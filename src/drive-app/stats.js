@@ -1,5 +1,6 @@
-import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
+import { START_STEPS, readStored, writeStored } from './orrery-first.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): the page's counts for the owner's admin page,
 // added up here and posted to /api/stats (worker/drive/stats.js) every POST_MS and as the page goes
@@ -14,8 +15,14 @@ const POST_MS = 3 * 60000;
 // challenge's, a place's: main.js), for the load's link tag (sourceOf).
 const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 
-// visit: the visit's token, or null. fetch: the browser's (the tests' stand-in).
-export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ) } ) {
+// visit: the visit's token, or null. fetch: the browser's (the tests' stand-in). startTest: the start
+// test's { arm, first } for this page (orrery-first.js's startTestOf), or null: what this page counts
+// is counted for its half too (start_test_...), the half's visit once on its first page. tab: where
+// the test's funnel steps already counted in this tab are kept (sessionStorage: a galaxy half's page
+// and its Earth reload are one visit).
+export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage } ) {
+
+	const arm = startTest?.arm ?? null;
 
 	// 'metric:key' => how many (times can be fractions of a second until posted).
 	const counts = new Map();
@@ -29,6 +36,23 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 	const placed = new Set();
 	let off = typeof visit !== 'string' || ! visit;
 	let posting = false;
+	// What to count as the page goes out of sight (onLeave's), before that post.
+	let leaving = null;
+	const leave = () => {
+
+		try {
+
+			leaving?.();
+
+		} catch {
+
+			// (A count, never worth the post.)
+
+		}
+
+		post();
+
+	};
 
 	function add( metric, key, n = 1 ) {
 
@@ -36,6 +60,18 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		const name = `${ metric }:${ key }`;
 		if ( ! counts.has( name ) && counts.size >= MAX_COUNTS ) return;
 		counts.set( name, ( counts.get( name ) ?? 0 ) + n );
+		// The start test's half: the pass's Buy followed to Stripe (any of its buttons), and the funnel's
+		// steps once for the tab (a reload's first minute isn't the visit's second).
+		if ( ! arm ) return;
+		if ( metric === 'pass' && key.startsWith( 'buy' ) ) add( 'start_test_buy', arm, n );
+		if ( metric === 'funnel' && key !== 'globe' ) {
+
+			const done = ( readStored( START_STEPS, tab ) ?? '' ).split( ',' );
+			if ( done.includes( key ) ) return;
+			writeStored( START_STEPS, [ ...done.filter( Boolean ), key ].join( ',' ), tab );
+			add( 'start_test_step', `${ arm }_${ key }`, n );
+
+		}
 
 	}
 
@@ -115,8 +151,8 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		if ( off || listening ) return;
 		listening = true;
 		setInterval( post, POST_MS );
-		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && post() );
-		addEventListener( 'pagehide', post );
+		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && leave() );
+		addEventListener( 'pagehide', leave );
 
 	}
 
@@ -127,6 +163,21 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		add,
 		once,
 		post,
+
+		// `fn` called as the page goes out of sight (hidden, or its pagehide), what it counts posted
+		// with the rest then (main.js: how the visit ended).
+		onLeave( fn ) {
+
+			leaving = fn;
+
+		},
+
+		// The seconds driven this visit (drove's).
+		get driven() {
+
+			return driven;
+
+		},
 
 		// Another visit's token for this page's posts from now on (main.js: the Earth visit's, once the
 		// page has its Earth drive, in place of the globe's). What's counted and not posted yet goes with
@@ -151,9 +202,18 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 			if ( tag ) add( 'source', tag );
 			const came = cameFrom( referrer, location.hostname, search );
 			if ( came ) add( 'from', came );
+			const game = gameLinkOf( search );
+			if ( game ) add( 'game_link', game );
 			add( 'load_time', loadBucket( ms ) );
 			add( 'load_ms', 'total', Math.min( Math.round( ms ), METRICS.load_ms.most ) );
 			once( 'funnel', 'globe' );
+			// The start test's visit, once, on the page it was decided on (a fresh tab's steps with it).
+			if ( arm && startTest.first ) {
+
+				writeStored( START_STEPS, null, tab );
+				once( 'start_test', arm );
+
+			}
 			once( 'device', deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } ) );
 
 		},
@@ -164,11 +224,20 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		drove( ride, world, dt, together ) {
 
 			add( 'play', ride, dt );
+			if ( arm ) add( 'start_test_play', arm, dt );
 			add( 'play_world', world, dt );
 			if ( together ) add( 'play_with_others', 'all', dt );
 			const before = driven;
 			driven += dt;
 			for ( const step of droveSteps( before, driven ) ) once( 'funnel', step );
+
+		},
+
+		// Google's 3D tiles asked for on this page (main.js's useTiles: one billed session), for the
+		// start test's half.
+		earthOpened() {
+
+			if ( arm ) once( 'start_test_earth', arm );
 
 		},
 

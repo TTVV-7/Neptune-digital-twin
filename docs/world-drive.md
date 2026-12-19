@@ -20,7 +20,9 @@ address, and the construction app is unchanged by it.
 
 1. **Pick a world.** A plain load opens on the Earth's globe (since 2026-11-22; from 2026-11-20 it
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
-   `orrery-first.js` would bring back). The globe spends nothing: one of the day's free Earth drives
+   `orrery-first.js` would bring back). From 2026-12-17 a start test (`START_TEST`) opens half of
+   browsers' plain loads on the orrery instead, each browser keeping its half, and counts what each
+   half does (`start_test_*` play stats, the admin page's Start test card). The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
    to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
@@ -2982,6 +2984,28 @@ moment as the glow (its own chunk, ~107 kB gzipped, most of it N8AO's denoiser w
 `window.worldDriveGlowTest = { force: true, ao: false }` keeps it off. Pictures:
 `node scripts/shots-contact-shading.mjs <folder> <world> "<spot>"`.
 
+### Keeping it smooth: quality steps (since 2026-12-16)
+
+`src/drive-app/quality.js`. Measured on a Mac mini (Apple M4, Chrome, Retina at 2 pixels a point, an
+Earth drive by the Ferry Building), the GPU took ~53 ms a frame (29 fps): the world ~11 ms, the glow and
+contact shading ~40, mostly the pixel count (3840 x 1916) times the composer's 4x multisampling.
+
+- From 1.75 pixels a point nothing is multisampled (the glow's buffers and the canvas, made with
+  `antialias: false` there); from 1.4 the glow takes 2 samples. Side by side the pictures can't be told
+  apart. That alone: 53 -> 39 ms.
+- While driving, walking or paused, the frame interval is watched (a trimmed mean over 2 s). Under ~54 fps
+  the next step down is taken: 1.75 then 1.5 pixels a point, no contact shading, 1.25, no glow, 1. Smooth
+  for 12 s (doubled each time a step proved slow), a step back up is tried; where Chrome can time the GPU
+  (`EXT_disjoint_timer_query_webgl2`) only with the GPU under half a frame, and a slow frame rate only
+  counts as the GPU's if it's busy. The step is kept in localStorage `world-drive.quality` ('high' turns
+  the watching off). The M4 settles on 1.5 without contact shading: 60 fps, ~17.5 ms GPU.
+- Google's tiles keep the top step's resolution (`tileResolution` in main.js), so a lower step is a cheaper
+  frame, not coarser buildings.
+- Not watched on a software GPU (the tests) unless `window.worldDriveQualityTest = { watch: true }`.
+  Tests: `npm run test:drive-quality`, and the glow UI test's last case. `node scripts/perf-profile.mjs`
+  times the main thread per subsystem in the cloud browser (its GPU is software, so frame rates there
+  mean little).
+
 ### Particles (three.quarks, since 2026-12-15)
 
 `src/drive-app/quarks-fx.js` wraps three.quarks (MIT): one `BatchedRenderer` in the scene, every system
@@ -3118,9 +3142,14 @@ On the Earth the sea moves with the real swell where you are, and real planes fl
     mirror of it (`NWW3_Global_Best`; it stopped answering in Dec 2026), each given 8 s (both free
     to use and redistribute), and
     adsb.lol's `/v2/point` (ODbL 1.0, credited on the About page). Neither has CORS, hence the Worker.
+  - **Seas the wave model leaves out:** `ww3_global` has no Mediterranean, Black Sea, Baltic,
+    Persian Gulf or Salish Sea (Vancouver): every point there is empty. Then the mirror isn't asked
+    (same model) and the waves are the wind's own: GFS's 10 m wind (PacIOOS `ncep_global`, same
+    licence) raised over 80 km of water (`windSeaOf`, JONSWAP fetch-limited), no swell.
   - **Caching:** one lookup a 1° cell an hour for waves, one a half-degree cell every 30 s for
     planes, shared by everyone in it (D1's `feed_cells`, migration `0030_live_feeds.sql`). A failed
-    lookup is remembered for 5 minutes.
+    lookup is remembered for 5 minutes; for waves the cell's last good sea stands in for up to 6 h
+    meanwhile, and the page keeps the sea it has when an ask gets no answer (asking again in 2 min).
   - **Caps:** `WAVES_DAILY_CAP` (2,000) and `PLANES_DAILY_CAP` (450) uncached lookups a UTC day
     (`feed_days`), and the `LIVE_FEEDS` rate limit (12 a minute a visitor). Past them it's 204: calm
     sea, no planes, never an error.
@@ -3133,11 +3162,28 @@ Tested by `npm run test:drive-feeds` (the Worker over an in-memory D1 with the s
 the page's rules) and `npm run test:drive-feeds-ui` (the page with real data captured off San
 Francisco in `scripts/fixtures/live-feeds-sf.json`).
 
+## Made-up planes and boats
+
+Since Dec 2026 adsb.lol answers the Worker's plane lookups 429 (it throttles Cloudflare's shared addresses, as Launch Library does; a lookup from a home connection still gets 200, and its API sends no CORS headers, so the page can't ask it itself), and live ships are only heard on Finland's coast. So the sky and the sea get made-up ones where the live ones aren't (src/drive-app/made-up-rules.js), the same for everyone at the same time and place, drawn, lit and labelled just as the live ones are (they come out as the live feeds' own rows).
+
+- Planes (`madeUpPlanes`), for those live planes are for (the pass and the owner), whenever /api/planes has none to give; live ones are asked for again every 5 minutes and take over once they come. Each 1° square starts 0, 1 or 2 flights every ten minutes: airliners cruising at 30,000 to 41,000 ft, wide-bodies, regional planes at 9,000 to 22,000 ft and the odd light plane, each on a straight line through its square, under made-up call signs (WDA, ZQX...: no real airline's). About 6 within 90 km at a time.
+- Boats (`madeUpBoats`), for everyone, everywhere but the Baltic's Digitraffic box (and there too while it doesn't answer). A square of sea.js's map (1/24°) that's all sea has a boat one time in four: a sailing boat, a motor boat, a fishing boat, a ferry, a tug, a pilot boat, a fast craft, or (where the sea runs 8 km or more along its line) a cargo ship, a tanker or a passenger ship, going to and fro along a line the sea's squares hold, with a made-up name ("Silver Otter"). Never on a coast's square, so never on land; about 6 within 25 km off Vancouver, 12 off San Francisco.
+
+## Made-up traffic
+
+On the Earth, made-up cars and the odd bus drive the real roads round you, for everyone (src/drive-app/traffic.js, its rules in traffic-rules.js). The roads come from OpenStreetMap, as OpenFreeMap's vector tiles carry them (`https://tiles.openfreemap.org/planet`, the OpenMapTiles "transportation" layer at zoom 14, free with no key, CORS open, credited on the About page); the page fetches the tiles within 700 m of the car once each and joins their motorways, trunk, primary, secondary, tertiary and minor roads (not tunnels, tracks, paths or service roads) into one network, one-way streets kept one way.
+
+- Up to 24 (fewer on a slower machine, `detail()`) within 320 m: at the drop-in anywhere from 20 m off, then new ones 170 to 300 m off, out of sight round about, where the bigger roads are likelier. Each keeps to its lane (on the right; a one-way road's middle), at its road's speed (26 m/s on a motorway down to 8.5 on a minor street, give or take 15%), turns at junctions (likelier straight on), slows for the car ahead and stops for yours if you're in its way. Its height is the ground's under it (a ray down onto the 3D tiles, a few cars a frame).
+- Driven into at 4 m/s or more, a car is knocked flying, tumbling and bouncing, and lies 6 s before another takes its place; it slows you a little (a bus, a lot more) and jolts the camera. Counted as `smash` / `smash_bus` in the Earth's stats. The crash (src/drive-app/crash-fx.js, plain three.js: the Earth doesn't load three.quarks): chunks of its paint, glass and trim tumbling and bouncing, sparks, a puff of smoke, its body crumpled, and sparks again where it lands; hit at 50 km/h or more, a fireball, and the wreck lies burnt black, burning with black smoke over it. (`worldDriveTrafficTest.ahead`, e.g. `[ 20, 'b50' ]`: cars, or a bus, stopped dead that far ahead, for clips.)
+- None in a challenge run. The pause menu's "Traffic on the roads" switch turns them off (kept in this browser, `world-drive.traffic`).
+
+Drawn as two instanced meshes (cars, buses) of simple boxes in a few paints. `npm run test:drive-traffic` tests the rules on a made-up road tile (scripts/lib/road-tile.mjs); `node scripts/shots-traffic.mjs <folder> [lat lon heading]` takes pictures downtown in Vancouver with road tiles from scripts/fixtures/traffic-vancouver (made by scripts/make-traffic-fixture.mjs from a BBBike extract, as the cloud can't reach OpenFreeMap), REAL=1 with Google's real tiles, FRAMES=n for a clip.
+
 ## Real ships
 
 Driving on the Earth round the Gulf of Finland, the Åland Sea or the Gulf of Bothnia, the ships really out on the water there now are on the sea, for everyone: from AIS, as Finland's Digitraffic hears it (Fintraffic's open data, CC BY 4.0, credited on the About page "Source: Fintraffic / digitraffic.fi"). The Worker's `GET /api/ships` (worker/drive/ships.js) asks Digitraffic for every ship its receivers heard in the last 20 minutes and who each is (name, AIS type, length and beam, destination), at most once a minute (and `SHIPS_DAILY_CAP` times a UTC day, 1,500 if unset) for everyone, kept in D1's `feed_cells` (feed `ships`, cell `all`); anything that goes wrong is a 204. The page (src/drive-app/ships.js, its rules in ships-rules.js) only asks while the car is inside the box Digitraffic covers (57-67° N, 15-32° E), once a minute.
 
-Each ship within 25 km is a simple model of its kind (a passenger ship with its decks and funnel, a ferry, a cargo ship stacked with containers, a tanker, a tug, a pilot or rescue boat, an icebreaker, a fishing boat, a sailing boat...) at its real length and beam, on the sea's surface (the geoid, sea.js's `seaLevelNow`), pointing its real way, rocking a little, carried on along its course at its speed between answers (for 10 minutes at most) and eased onto each new report. Under way it has a wake; its lights are red to port, green to starboard and white at the masthead and stern (one white anchor light if it's stopped), and at night a passenger ship's and a ferry's windows are lit. The nearest three within 6 km are labelled with their name, kind, length and speed ("Mystar · Passenger ship · 213 m · 4 kn"), a further one whose label would lie over a nearer one's going without, and the chip names the nearest ("🚢 Mystar 540 m N · 14 ships near"). The pause menu's "Real ships on the sea" switch turns them off (kept in this browser, `world-drive.ships`).
+Each ship within 25 km is a simple model of its kind (a passenger ship with its decks and funnel, a ferry, a cargo ship stacked with containers, a tanker, a tug, a pilot or rescue boat, an icebreaker, a fishing boat, a sailing boat...) at its real length and beam, on the sea's surface (the geoid, sea.js's `seaLevelNow`), pointing its real way, rocking a little, carried on along its course at its speed between answers (for 10 minutes at most) and eased onto each new report. Under way it has a wake; its lights are red to port, green to starboard and white at the masthead and stern (one white anchor light if it's stopped), and at night a passenger ship's and a ferry's windows are lit. The nearest three within 6 km are labelled with their name, kind, length and speed ("Mystar · Passenger ship · 213 m · 4 kn"), a further one whose label would lie over a nearer one's going without, and the chip names the nearest ("🚢 Mystar 540 m N · 14 ships near"). The pause menu's "Ships on the sea" switch turns them off (kept in this browser, `world-drive.ships`).
 
 Elsewhere there are none yet: there's no free live AIS for the rest of the world that a paid game may use. Norway's (BarentsWatch, NLOD) needs an API client registered by the game's owner; Vancouver and the Pacific Northwest would come from Open Waters AIS, either a paid plan or, free, as a contributor feeding it from a receiver of our own.
 
@@ -7284,9 +7330,189 @@ No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins
   `POST /api/base/collect { id, secret, building }` (a harvest, or a tank picked up) and
   `POST /api/base/sell { id, secret, building }`, each the state with `got`, or 409 `{ reason:
   'empty' | 'carrying' | 'missing' | 'none' | 'early' | 'busy' }`. Share `PROGRESS_POSTS`.
-- **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`; `coins: buy_base`.
+- **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`, `log_claim` (a base log goal claimed); `coins: buy_base`.
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
+
+### Mk upgrades and the base log (since 2026-12-17)
+
+Tom (2026-12-17): "we can make the base have more progression too". Kept apart from the Mars colony
+tycoon (placing, chains, colonists): the Moon stays an idle base you drive round, with more to aim
+for (`base-rules.js`):
+
+- **Mk upgrades** (`MKS`, `MK_OF`): the greenhouse, both crater drills and the helium-3 harvester go
+  Mk I (as built) to Mk V. Each Mk is a base item (`base-greenhouse-mk2` ...) costing 2, 5, 12, 30
+  times the building's own price (greenhouse 500, 1,250, 3,000, 7,500; helium 3,000 to 45,000),
+  needing the Mk before; Mk III opens at Colony, IV at Settlement, V at City. Each Mk makes 25%
+  more than Mk I (`MK_STEP`) and its store holds as much more (a drill: a tank more). They count
+  toward the base's worth, so a sixth level, **Moon capital** (250,000), sits past Spaceport. The
+  shop shows a built producer's next Mk on its card; in 3D `makeMkKit` adds spare tanks (II), a
+  mast with a blinking light (III), corner floodlights (IV), a gold band and star (V), and the meter
+  says the Mk. A maxed base collected once a day pays about 2,800 coins (a test keeps it under an
+  Earth drive's 3,000), and an Earth drive is still one bonus a day per address.
+- **Base log** (`LOG`, 20 goals) and **Commander rank** (`RANKS`, Cadet to Moon Admiral by goals
+  claimed): potatoes harvested, crater ice and Shackleton tanks sold, helium, the hauler, Mk
+  upgrades and base levels, each with a one-off coin reward (about 20,000 in all). The Worker works
+  progress out from its own rows (`base_takes` totals, coin_buys) and a claim (`POST /api/base/log
+  { goal }`) is a `base_takes` row `log:<goal>` with its coins, written only if the account has none
+  (paid once; counted in the balance like the base's other coins). No migration. Shown with Claim
+  buttons in the base panel (Account & settings) and the shop; a toast says when a goal's met after
+  a collection.
+
+## Your Mars colony (since 2026-12-17)
+
+Tom's ask (2026-12-17): a Mars Tycoon, "closer to a real tycoon" than the Moon base's buy-and-collect.
+He picked the colony with smash mining, built in three stages; this is stage 1. The rules are
+`src/drive-app/colony-rules.js` (shared with the Worker), the page's side `colony.js`, the 3D
+`mars-colony.js`, the planner `colony-panel.js` and the drive HUD `colony-hud.js`.
+
+- **Where**: a 10 × 10 grid of 14 m cells on the flattest 220 m square within 3 km of the Jezero
+  Drift course (18.4812° N, 77.56142° E; no step steeper than 1.4°). The lander (the HQ) fills the
+  middle four cells; seven cells are buried ice (drawn pale). "Your Mars colony" is a Mars start
+  spot (dropped in 85 m south of the lander, facing it), a Mini games card in Account & settings,
+  and a green beam with a sign seen from 8 km.
+- **You place every building**, from above (below) or in the flat planner (the Mini games card, or
+  🗺️ Plan in the view): pick a building, then a cell. Costs are Mars dollars and steel (the reactor
+  also water). Taking one down gives half back. Solar array $50 + 10 steel (6 power, cut by up to 85%
+  in a dust storm), Ice drill $60 + 15 (ice cells only; 3 power, 20 water an hour), Smelter $120 + 25
+  (5 power; 60 ore + 15 water → 30 steel an hour), Storage depot $50 + 20 (every store +150),
+  Regolith digger $100 + 40 (4 power, 25 ore an hour), Fission reactor $300 + 90 + 30 water (25
+  power, storm-proof). A new colony has $300, 100 steel and the lander's 4 power.
+- **Mars dollars** (Tom, 2026-12-17: a standalone money "where you buy things"): the colony's own
+  money, not the game's coins. Sell steel ($6 each), water ($2) or ore ($1) to Earth: 💵 Sell in the
+  view, the market in the planner (sell 10 or all). So steel is always build-or-sell, and smelting
+  ore pays (60 ore + 15 water, $90 raw, make $180 of steel). No store caps dollars. Levels count
+  steel and water spent plus a fifth of the dollars. A colony saved before dollars gets the $300.
+  `/api/colony/sell { res, n }`.
+- **Chapter 2, colonists** (Tom, 2026-12-17: "make the game longer... a full long running thing";
+  the plan is chapters 2 colonists, 3 research and land, 4 outposts across Mars, 5 spaceport and
+  terraforming). From level 2 (⛺ Outpost, 250 spent) three buildings open: 🏠 Habitat ($150 + 30
+  steel, 1 power, homes for 6), 🫧 Oxygen plant (`electrolyser`, $180 + 35, 4 power, 2 crew, 10
+  water → 20 oxygen an hour), 🥬 Greenhouse ($140 + 25 + 20 water, 3 power, 2 crew, 6 water → 16
+  food an hour). Stores 🫧 oxygen and 🥬 food show from level 2. Supply ships land every 4 hours
+  (on the clock, the same for everyone) with up to 3 colonists for free homes, each with 10 oxygen
+  and 10 food, while the colony has air and food (or has nobody). Each colonist breathes 1 oxygen,
+  eats 1 food and pays $6 an hour; short of either, they leave at 1 an hour. Crewed buildings run
+  at colonists / crew wanted. Converters get water in the order greenhouse, oxygen plant, smelter.
+- **Earth's orders** (📋 Orders in the view, the planner's list): from level 2, 3 orders every 8
+  hours, the same for every colony (`ordersAt`), each so much of steel, water, ore, oxygen or food
+  for 1.8× the market; each filled once (`filled`). `/api/colony/order { order }`. Oxygen sells for
+  $2, food $3 (so a colonist pays more than the air and food they use would sell for).
+- **Chapter 2 buildings in Blender** too (`habitat`, `electrolyser`, `greenhouse` in
+  `mars-colony.py`); the greenhouse's glass, plants and lights, the habitat's beacon and the oxygen
+  plant's puff and panels stay the code's.
+- **Power**: if what's built uses more than is made, everything runs at the same share. Storms are
+  `mars-weather-rules.js`'s real-season storms at the colony.
+- **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
+  away, worked out in 5-minute steps up to 48 hours.
+- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
+  (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
+  17 ore goes on the truck (100 at most; a heap of ore rides on the roof). Slower, or with a full truck,
+  rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
+  Enter). A hauled rock grows back after 30 minutes.
+- **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",
+  like a city builder): 🏗️ Build (P) near the colony pauses the drive and lifts the camera over the
+  real colony. Drag to move, right-drag (or Shift-drag) to turn, wheel to zoom toward the pointer;
+  WASD/arrows, Q/E, R/F and +/- too; on a touch screen one finger moves, a pinch zooms and two
+  fingers twisting turn. The buildings are along the bottom (1-6 pick one): its ghost follows the
+  mouse, green where it fits and red where not; a click builds. Click a building to see it and take
+  it down, the lander for what it does. 🏠 and ⛏️ fly over the lander and the quarry, 🗺️ Plan opens
+  the flat planner, 🚗 Drive (Esc) goes back to the car. A drop-in at "Your Mars colony" opens it by
+  itself once the car's down. The colony is built round the view's middle while it's open.
+- **Buildings modelled in Blender** (`scripts/blender/mars-colony.py OUT <id>`, then
+  `node scripts/pack-ride-art.mjs --textures OUT/colony-<id>.glb` → `drive/public/rides/`): the
+  lander's pod (Sketchfab, "Habitat Lander Pod", CC BY) on a Blender deck and legs, solar rows that
+  tilt, an ice derrick and tank with a turning auger, a corrugated smelter with its stack, a depot of
+  five shipping containers (Sketchfab, CC BY), a drum digger rover whose arms swing, and a reactor
+  with radiator fins. `mars-colony.js`'s `dress()` swaps them in as the Moon base's are; what glows
+  stays the code's, and without the files the code's drawing stays. Credits: About and
+  `drive/public/rides/CREDITS-colony.md`; `scripts/fetch-colony-models.mjs` gets the Sketchfab
+  models for Blender.
+- **A "Next:" line** in the planner says what to do (solar, a drill, a smelter, haul ore, a depot,
+  more power...), since unclear goals were the Moon base's first complaint.
+- **Fair play**: the Worker keeps each account's colony (`colonies`, migration 0035, one JSON row
+  an account or a player without one, with a `rev` so two asks at once can't both write), runs it
+  on its own clock and does every build, take-down and unload by the same rules. A haul is taken only
+  if the rocks named could have been driven: HQ round them all and back at 125 m/s, in no less time
+  than since the last unload; each rock once per regrowth; at most a truck. Only spaceport launches
+  pay coins. `/api/colony`, `/build`, `/remove`, `/unload`, `/sell`, `/order` and the chapter 3-5 asks; 40 asks a minute (`COLONY_ASKS`).
+- **Testing**: `npm run test:drive-colony`; `?coins=N` on localhost runs the colony in the browser
+  alone; `node scripts/shots-mars-colony.mjs <folder>` takes the PR's pictures, and
+  `scripts/shots-colony-view.mjs <folder>` the overhead view's.
+- **Stats**: metric `colony` (smash, full, unload, open, view, view_quarry, build_<kind>, remove,
+  sell, order, go_colony, go_quarry, panel_go, panel_plan, research, land, outpost, cargo, export,
+  terraform, upgrade).
+- **The long game: 12 levels** (Tom, 2026-12-17: "build it all out"). Levels by worth spent: 🪂
+  Landing site 0, ⛺ Outpost 250, Base 1,500, Colony 4,500, Town 12,000, Settlement 30,000, Township
+  75,000, City 170,000, Polar reach 350,000, Canyon reach 700,000, Spaceport 1.3 M, Capital of Mars
+  2.4 M. A bot that plays perfectly once a day (`sim2.mjs` in the thread's scratch, on these rules)
+  is Capital on day 81 (Town day 11, Settlement 14, City 26, Canyon reach 46); twice a day, day 56;
+  so a real daily player takes some 100 to 120 days.
+- **Upgrades** (Mk 2 to Mk 10): click a building (planner or view) and **Upgrade**. Mk 2 opens at
+  level 3 and one more Mk each level (Mk 10 at Capital). Each Mk does half as much again as Mk 1
+  (makes, uses power, houses, stores, wants crew); a step costs 3, 6, 12... times its first dollars
+  and 2, 3.6, 6.5... times the rest. Taking it down refunds half of everything spent on it
+  (`placeCost`). They keep the 10 × 10 grid from running out before land. `/api/colony/upgrade`.
+- **Chapter 3, research and land** (from level 6, Settlement): 🔬 Research lab ($900 + 140 steel, 6
+  power, 3 crew, 5 research points an hour, kept with no store limit), 🛢️ Big silo ($700 + 160, stores
+  +600), and with research ⛽ Methane plant (Sabatier; $1,200 + 180, 5 power, 2 crew, 12 water →
+  10 fuel) and 🚛 Auto-hauler (robots; $1,500 + 220, 4 power, 70 ore an hour). The research tree (🔬
+  Grow in the view, the planner's Grow box) has 11 upgrades paid in points and dollars: better drills
+  and furnaces (×1.5), a 200 truck, dust shields (storms cut solar a third), Sabatier, hydroponics,
+  robots, stacked habitats (homes for 10), breeder reactors (40 power), pressurised rovers (cargo runs
+  half as long) and, at level 11, atmosphere engineering. **Land**: three rings round the grid
+  (levels 6, 7, 8; $2,500 + 300, $5,000 + 600, $9,000 + 1,000 steel) take it to 16 × 16, with 10
+  more ice cells. `/research { tech }`, `/land`.
+- **Chapter 4, outposts** (🔬 Grow, Outposts): the 🧊 polar ice camp (84.8° N, 12° E; level 9;
+  $12,000 + 1,500 steel + 150 fuel; 150 water an hour) and the 🏜️ canyon mine in Valles Marineris
+  (6.5° S, 73° W; level 10; $18,000 + 2,200 + 250 fuel; 120 ore and 10 💎 rare metals an hour), each
+  with Mk 2 and 3. They fill their own stores (1,500 a Mk); a cargo run (60 or 40 fuel, half with a
+  spaceport; 3 or 2 hours, half with rovers) brings up to 800 home. `/outpost { site }`, `/cargo {
+  site }`.
+- **Chapter 5, the spaceport and terraforming**: the 🚀 Spaceport (level 11, one only; $20,000 +
+  2,500 steel + 200 metals; a rocket goes up every 90 s) launches rare metals to Earth for **game
+  coins**: half a coin a metal, 30 fuel a launch, 10 metals at least, **250 coins a day** at most per
+  account (the Worker counts the day's `colony_exports` rows, migration 0036; coins.js's FROM_COLONY
+  adds them to what's earned, `mars` in the coins answer). From level 12, with atmosphere
+  engineering, 🌍 Terraformers ($8,000 + 900 + 120 metals; 8 power; 20 water + 4 fuel → 10 gas) make
+  gas you release into **one meter every colony shares** (`mars_terraform`): Thin, cold air →
+  Warmer days 20 k → Pink sky 100 k → Blue noon 400 k → Thaw 1 M → Green Mars 2.5 M. The sky over
+  the colony turns pinker then bluer (`body.terraform`), meltwater pools and then moss spread round
+  the grid. `/export { n }`, `/terraform`; every colony answer carries `terra`.
+- **New buildings in Blender**: lab (with a turning dish), silo, methane plant, auto-hauler and its
+  pad, spaceport and rocket, terraformer (its plume stays the code's).
+- **On the Mars globe** (Tom, 2026-12-17: "can the tycoon game show on the mars world view"): an
+  orange 🏗️ button over the colony with its level (`colony-pin.js`, beside the Moon base's
+  `base-pin.js`), or "Mars Tycoon: start a colony" before there is one. A click drops in at the
+  colony and opens the overhead view. Stats `colony` `globe_pin`.
+- **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
+  buildings in a strip above it, and a building's box sits above the bar.
+
+## Links to the mini games (since 2026-12-17)
+
+Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
+"links to the mini games like the mars tycoon so people can go directly to it"):
+
+| Address | Game | Drops in at |
+| --- | --- | --- |
+| `worlddrive.app/mars-tycoon` | Mars Tycoon, your colony by Jezero | Your Mars colony (`mars-colony`), then up into the overhead view |
+| `worlddrive.app/moon-base` | Moon base tycoon | Your Moon base (`moon-base`) |
+| `worlddrive.app/ceres-ball` | The ball arena on Ceres | Occator on Ceres (`ceres-occator`): the arena is put down with the car inside it on every Ceres drop-in |
+
+- Add a tag as on any link, `worlddrive.app/mars-tycoon?ref=reel-12`: it's kept, so the visit counts
+  under `source` and `from` as before, and `game_link` says which game the link was for.
+- Each short address is a tiny page of its own (`drive/site/play-pages.js`, built as
+  `dist-drive/<id>.html`, which Cloudflare's assets serve at `/<id>` and send `/<id>/` to), with its
+  own preview card for chat apps and `noindex`. It sends the browser on at once to `/?play=<id>` with
+  the rest of its query.
+- `?play=` works on any address too, and takes a game's other names (`play-links.js`'s `also`:
+  `?play=mars-colony`, `?play=ball`). It's a place's link like `?spot=` (places.js's `linkedPlace`):
+  the page opens on that world (never the orrery, never an Earth drive), flies there, and, unlike a
+  place's link, drops in by itself. It's taken out of the address once used, so a reload is plain.
+- All three are on free worlds, so a link spends nothing of the day's Earth drives or Google's tiles.
+- A new game: an entry in `GAMES` (src/drive-app/play-links.js) with its spot and its card's picture
+  from `drive/public/og/`. Tests: `npm run test:drive-play-links` (no browser) and
+  `node --test scripts/test-drive-play-links-ui.mjs` (the real page on the dev server).
 
 ## Forgotten passwords
 
@@ -7728,6 +7954,7 @@ share), a day, as `metric:key`:
 | `country` | Cloudflare's two-letter country code (`request.cf.country`; `XX` unknown, `T1` Tor) | Visits by the country they came from, counted with `visit` (since 2026-12-06; the admin page's Countries card names them). Only a tally a day, never the address, so still no cookie or consent banner |
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
+| `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
@@ -8417,6 +8644,119 @@ How they work:
 To add a course: a new entry in `ARENAS` (find a flat spot first: the sites here were picked for
 slopes under 3° across 3 km), its id in `stats-protocol.js`'s `arena` metric, and a card appears
 in the Challenges window on its own.
+
+### The ball arena on Ceres (since 2026-12-17; rebuilt 2026-12-19)
+
+A giant ball (5.2 m across) you drive into goals in a closed arena on Ceres. It's our own design
+(no other game's names, look or sounds). Every drop-in on Ceres puts the arena down just ahead of
+the car with the car inside it at the kickoff spot. Only on Ceres, and not during a challenge's run.
+
+History: Dec 17 the ball rolled anywhere on Ceres's ground; Dec 18 a glass dome went round it (with
+doors, heavier gravity, goals and the ball cam). Dec 19 Tom found the dome "really buggy": walls you
+can't drive up, getting stuck in them and pushed out, the camera bugging out near them, the dome
+on a slant, the gravity not right, and "there should just be a button to exit". So it was rebuilt
+as below; the goals, ball model, sounds, points and ball cam were kept.
+
+- **The model** is made in Blender: `scripts/blender/ceres-ball.py` (since 2026-12-18, Tom: "a little
+  bit more realistic looking"). Eight glossy off-white polymer panels with a fine hex pebble and an
+  embossed ring each, three raised rubber ribs with a chevron tread, six recessed teal lights in
+  gunmetal bezels where they cross, and wear: grey dust in the seams and pebble, smudges, scratches,
+  chipped rib edges. One cube-sphere mesh (37,600 triangles) whose six faces are tiles of one
+  atlas, so every texel's point on the ball is known: the colour, roughness, normal and glow maps
+  are worked out per texel in numpy (3D noise, no seams), and the big shapes also move the mesh's
+  vertices (soft edges; the crisp edges are in the normal map). `node scripts/pack-ceres-ball.mjs`
+  packs it with meshopt and WebP maps (roughness and glow at half size) to
+  `drive/public/rides/ceres-ball.glb` (1.2 MB), fetched the first time it's needed. A plain sphere
+  stands in until then. (The first version, Dec 17, was plain coloured parts, 96 KB.)
+- **The arena** (`ball-arena.js`, drawn by `ball-roll.js`'s `arenaShape`): a closed hall 233 m wide,
+  292 m long (along the way the car faced on dropping in) and 58 m high (that field measured in
+  balls, kept to our ball: Tom, Dec 18, "the same size"). It's a rounded box: the flat floor curves
+  up into the walls, the walls into each other at the corners and into the ceiling, every bend 14 m
+  round (`ARENA.curve`), and all of it is drivable. Its shape is one signed distance (`depth`: a
+  rounded box for the hall, unioned with a rounded box for each goal), so the car, the ball and the
+  camera all use the same surface and its normal (`inward`). It's level (Tom: "it should be flat"):
+  its floor is put at the highest ground under it (`put` samples 17 × 21 heights), on a concrete
+  foundation down to the lowest. Its look: a dark floor with our own markings (halves tinted teal
+  ahead and amber behind, a halfway line, a middle circle, a box before each goal, a fine grid),
+  dark steel ramps, a lit band round the top of the ramps in each half's colour, and faint glass
+  walls and ceiling on a frame of lines.
+- **In and out** by buttons, never doors (Tom: "there should just be a button to exit"): the chip's
+  **Exit arena** (or G) puts the car down outside beside a long side, facing away
+  (`driver.moveBy`); outside on Ceres the chip shows how far the arena is and **Enter arena**, which
+  puts the car back at the kickoff spot. Outside, the arena is one box the Driver's rays meet
+  (`ballRoll.colliders`), so the car stops against it and can't get in or stuck in it.
+- **The car inside** runs on the arena's own rules, not the Driver's (`driver.arena`, drive.js's
+  `updateArena`; the Driver only poses it, its wheels, flame, HUD and sound): on the floor, a wall or
+  the ceiling it's pressed onto what it's on (0.55 of gravity), grips sideways, accelerates to
+  40 m/s (144 km/h), 65 with the boost; slower than 7 m/s on a wall or the ceiling it lets go and
+  falls, and slow on a slope with nothing pressed it swings round and rolls down it. It always lands
+  on its wheels (an arcade car; its model is eased onto them, `POSE_EASE`, not snapped). Its steering
+  eases in and out (`CAR.steerEase`; Tom, Dec 19: "it's not smooth"). Space jumps (Tom: "that double
+  pop"): a tap is a small pop (8.3 m/s off what it's on), held it lifts on for 0.2 s (twice the speed);
+  again within 1.5 s in the air, a second pop (8.3 m/s up off its own up, any fall stopped first so
+  it always kicks), or with a way held a dodge that way (14 m/s). (Those and the gravity are that
+  field's numbers in proportion to its size, since Dec 19 late: with the first, lighter gravity
+  every jump hung, Tom: "the speed at which you jump is different".) Each pop has its own
+  short sound (`popSound`). Shift or B boosts while its **boost tank** lasts (ours: no pads to drive
+  over): a full tank is 3.3 s of boost, it fills itself in about 7 s from half a second after the
+  boost's let go, every real hit on the ball puts 15% back and a goal fills it; it's on the HUD's
+  boost gauge. A dodge flips the car once over the way it dodged in 0.65 s (`flipped`:
+  forward nose down and over, sideways a roll; for the look only, what drives it is untouched; Tom,
+  Dec 19: "it doesn't directionally kind of rotate"). In the air W/S tip its nose, A/D turn it, Q/E
+  roll it (not during a flip). **X is the power slide** (Tom, Dec 19; SLIDE on a touch screen, a
+  button `ball-roll.js` adds in the arena): held, the sideways grip drops (`CAR.slide`), it turns
+  1.5 times as fast and keeps going the way it was while its nose comes round; let go, the grip
+  comes back over a moment and most of the sideways speed it takes goes into the way the car points,
+  so it comes out at pace. R puts it back at the kickoff spot. On a touch screen HOP reads JUMP and
+  BOOST is always there. Gravity is 18.5 m/s² for the car and the ball
+  (a fall from the ceiling 2.5 s, like that field's in proportion; 13 until Dec 19). Stepped 120 times a second
+  with the ball, so nothing's missed on a slow frame.
+- **The camera inside** (`stepCamera` in `ball-arena.js`, put in the world by `placeCamera`): always
+  the right way up, whatever the car's on (Tom, Dec 19, of the first one, whose up followed the
+  car's onto the walls: "it's ball oriented, but it doesn't flip the camera. Like, camera stays in
+  the same view"). It's behind the car on the line from the ball along the floor (the ball cam, on
+  unless turned off with Y or the chip's **Ball cam**, kept as `world-drive.ball-cam`) or behind
+  the way the car's going, 11 m back and 3.6 m up, a little lower for a ball high above and higher
+  for one below. It swings round (4.5 rad/s at most) rather than jumping when the ball passes over
+  the car, follows the car's place quickly rather than rigidly so landings don't shake it, and is
+  kept 1.5 m inside the arena (`keepIn`) and at least 7 m off the car, so against a wall or under
+  the ceiling it slides along the surface rather than going out through it.
+- **The ball** (`stepBall`): gravity, a little drag, bounces off any surface (0.6 of the speed into
+  it back; a gentle touch just rolls on), rolling resistance along it. **The car** meets it as a
+  capsule the car's size (`hit`); the ball takes the car's speed into it with a bounce and a small
+  kick, sent along the touch's line turned toward the car's nose and only 0.65 as steeply up off
+  what the car's on (Tom, Dec 18: "should hit forward"), or 0.16 with the car's wheels down
+  (`HIT.roll`: driven into on the floor the ball rolls on with a small hop; it was thrown 15 m up,
+  Tom, Dec 19: "it bounces up for some reason"), and the car loses a little speed. A kickoff
+  drops the ball from 1.5 m.
+- **The car's model** never shows through the floor or a wall (Tom, Dec 19: "you kind of stick out
+  the wall sometimes"): it flips over its own middle, not its wheels, and as it's turned each frame
+  its box is checked against the arena and moved in by what would be through (`clearOf`).
+- **Goals**: one let into the middle of each end wall, its mouth 51 m across and 18 m high, its box
+  25 m deep, the floor flat right into it. The ahead goal is lit teal, the one behind amber; steel
+  posts and bar, faint nets (`goalShape`). All of the ball past the end wall's line (`goalIn`) is a
+  goal: a burst in the goal's colour (`ballBurst`: a flash, a swelling shell, a ring and 220
+  sparks, 2.6 s), a sound made in the page (`goalSound`), **GOAL!** across the screen with the
+  count, the trick paid, and after 3 s by the game's clock the kickoff (the ball in the middle, the
+  car on its spot, "Kickoff!").
+- **Points** are stunt tricks (`driver.payTricks`, `ball-rules.js`), so they take the multiplier and
+  go on the run's score and the stunt boards: **Ball hit** 100 (at 4 m/s or more, at most every
+  0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car in the air, the ball over
+  1.5 m up), **Goal** 1,500. The Worker's `TRICK` lets the four names through.
+- **The chip** at the top: the goals since the drop-in, the touches and the longest kick (kept as
+  `world-drive.ball-longest`), the ball cam's switch and Exit arena; outside, how far the arena is
+  and Enter arena. A Discovery's beacon inside the arena isn't drawn (`ballRoll.covers`).
+- **Costs nothing to run**: no Worker calls, no new tables, no APIs. Stats: `ball` metric (`hit`,
+  `kick`, `goal`).
+- **Tested** by `npm run test:drive-ball-arena` (the arena's surfaces; the car driving up side, end
+  and corner walls, holding on them, falling off slow and landing upright, the ceiling, a tap's and
+  a held jump, double jumps and dodges, the boost tank, the steering's ease, the camera level and
+  inside on a lap over the ceiling and never snapping round, two minutes of random driving never out or stuck; the ball falling,
+  bouncing, staying in when kicked anywhere, scoring down the middle and not wide; the car's hits)
+  and `npm run test:drive-ball` (points and kicks). Playtest with screenshots:
+  `node scripts/shots-ball-arena.mjs <folder> [ride] [phone]` (drop-in, a hit, up a side wall and
+  down, up an end wall onto the ceiling, a corner, a double jump, a goal, Exit arena, driving into
+  its outside, Enter arena, G).
 
 ### What players see
 

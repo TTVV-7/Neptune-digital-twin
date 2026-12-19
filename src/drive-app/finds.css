@@ -546,3 +546,23 @@ body[data-orrery='open'] :is( .finds-pins, .finds-pointer ) {
 	height: 34px;
 	border-radius: 50%;
 }
+
+/* The Discovery cube's paintings on the card (finds-cube.js): four in a row. */
+.finds-card-cube {
+	display: grid;
+	grid-template-columns: repeat( 4, 1fr );
+	gap: 6px;
+	margin: 6px 0 8px;
+}
+
+.finds-card-cube[hidden] {
+	display: none;
+}
+
+.finds-card-cube img {
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: 8px;
+	object-fit: cover;
+	display: block;
+}

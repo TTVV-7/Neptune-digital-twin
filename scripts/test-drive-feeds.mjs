@@ -10,7 +10,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readdirSync, readFileSync } from 'node:fs';
-import { FAILED, PLANES_FRESH, cellOf, getPlanes, getWaves, planesOf, WAVES_URLS, wavesOf as wavesTable, wavesUrl } from '../worker/drive/live-feeds.js';
+import { FAILED, PLANES_FRESH, WAVES_STALE, cellOf, getPlanes, getWaves, planesOf, WAVES_URLS, wavesOf as wavesTable, wavesUrl, windSeaOf, windUrl } from '../worker/drive/live-feeds.js';
 import { CALM, EXTREME, MOST_HEIGHT, WAVE_COUNT, compass, extremeOf, foamOf, airlineOf, flightName, lightsAt, liveryOf, planeKind, planeNow, seaAt, seaWords, sheltered, shelterOf, surfaceAt, tailColour, wavesOf } from '../src/drive-app/feeds-rules.js';
 
 const NOW = Date.UTC( 2026, 11, 10, 14, 20 );
@@ -188,6 +188,85 @@ describe( 'Worker live feeds', () => {
 
 		}
 		assert.match( warned.join( '\n' ), /pae-paha\.pacioos\.hawaii\.edu 503; coastwatch\.pfeg\.noaa\.gov 503/ );
+
+	} );
+
+	// GFS's 10 m wind over the Salish Sea off Vancouver (49,-124), as PacIOOS answered on Dec 17 2026
+	// 12:00 UTC (a few of its points), and the wave model's grid there: every point empty.
+	const WIND = { table: { columnNames: [ 'time', 'latitude', 'longitude', 'ugrd10m', 'vgrd10m' ], rows: [
+		[ '2026-12-17T12:00:00Z', 49.5, 235.5, - 9.478301, 4.9942822 ],
+		[ '2026-12-17T12:00:00Z', 49, 237, - 3.5483007, 3.5142822 ],
+		[ '2026-12-17T12:00:00Z', 48.5, 236, - 0.7383008, - 0.035717774 ],
+	] } };
+	const EMPTY = { table: { columnNames: TABLE.table.columnNames, rows: [ [ ...TABLE.table.rows[ 0 ] ].map( ( v, i ) => i > 3 ? null : v ) ] } };
+
+	test( "the wind's own waves: fetch-limited, from where the wind blows, no swell", () => {
+
+		const { points, wind } = windSeaOf( WIND );
+		assert.equal( wind, true );
+		assert.equal( points.length, 3 );
+		const [ lat, lon, height, period, from, sh, , , wh, wp, wd ] = points[ 0 ];
+		assert.deepEqual( [ lat, lon ], [ 49.5, - 124.5 ] );
+		// (10.7 m/s over 80 km: about 1.6 m, every 6 s, from the ESE: u < 0 blows west, v > 0 north.)
+		assert.ok( height > 1.3 && height < 1.9, height );
+		assert.ok( period > 5 && period < 7, period );
+		assert.ok( from > 110 && from < 125, from );
+		assert.equal( sh, null );
+		assert.deepEqual( [ wh, wp, wd ], [ height, period, from ] );
+		// A light air: hardly any; a gale over a short fetch is still fetch-limited.
+		assert.ok( points[ 2 ][ 2 ] < 0.05 );
+		const gale = windSeaOf( { table: { ...WIND.table, rows: [ [ 't', 40, 10, 20, 0 ] ] } }, 10e3 ).points[ 0 ];
+		assert.ok( gale[ 2 ] < 2.5 && gale[ 4 ] === 270, String( gale ) );
+		assert.equal( windSeaOf( { table: { columnNames: [ 'x' ], rows: [] } } ), null );
+		assert.match( decodeURIComponent( windUrl( 49.3, - 123.1, NOW ) ), /ncep_global\.json\?ugrd10m\[\([^)]+\)\]\[\(48\.5\):\(50\.5\)\]\[\(235\.5\):\(237\.5\)\],vgrd10m/ );
+
+	} );
+
+	test( "waves: a sea the model leaves out (Vancouver's) gets the wind's waves, without asking the mirror", async () => {
+
+		const env = { DB: sqliteD1() };
+		const hosts = [];
+		const fetch = async url => {
+
+			hosts.push( new URL( url ).pathname.split( '/' ).pop() );
+			return new Response( JSON.stringify( url.includes( 'ncep_global' ) ? WIND : EMPTY ) );
+
+		};
+		const res = await getWaves( context( '/api/waves?lat=49.3&lon=-123.1', env ), fetch );
+		assert.equal( res.status, 200 );
+		const body = await res.json();
+		assert.equal( body.wind, true );
+		assert.equal( body.points.length, 3 );
+		assert.deepEqual( hosts, [ 'ww3_global.json', 'ncep_global.json' ] );
+
+	} );
+
+	test( 'waves: a lookup that fails keeps the last good sea, for a while', async () => {
+
+		const env = { DB: sqliteD1() };
+		let up = true;
+		const fetch = async () => {
+
+			if ( ! up ) throw Object.assign( new Error( 'timeout' ), { name: 'TimeoutError' } );
+			return new Response( JSON.stringify( TABLE ) );
+
+		};
+		const warn = console.warn;
+		console.warn = () => {};
+		try {
+
+			assert.equal( ( await getWaves( context( '/api/waves?lat=33.9&lon=-118.4', env ), fetch ) ).status, 200 );
+			up = false;
+			const later = await getWaves( context( '/api/waves?lat=33.9&lon=-118.4', env, NOW + 2 * 60 * MIN ), fetch );
+			assert.equal( later.status, 200 );
+			assert.equal( ( await later.json() ).points.length, 1 );
+			assert.equal( ( await getWaves( context( '/api/waves?lat=33.9&lon=-118.4', env, NOW + WAVES_STALE + 2 * 60 * MIN ), fetch ) ).status, 204 );
+
+		} finally {
+
+			console.warn = warn;
+
+		}
 
 	} );
 

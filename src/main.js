@@ -1,5 +1,6 @@
 import './style.css';
 import './build-theme.css';
+import { setUpBugReport, startErrorLog } from './bug-report.js';
 import { PerspectiveCamera, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { MODELS, PLAYER, SITE, START } from './config.js';
 import { enuToLocal, localToEnu, localToLatLon, yawToHeading } from './geo.js';
@@ -34,6 +35,7 @@ import { setUpRows } from './rows.js';
 import { setUpMarkups } from './markups.js';
 import { setUpCadUnderlays } from './cad-underlays.js';
 import { setUpImageUnderlays } from './image-underlays.js';
+import { setUpTrace } from './trace-tool.js';
 import { accountMapsKey, loadConfig, setUpCloud } from './cloud.js';
 import { BUILD_APP, noMapReason, openBlankProject, setUpLegalLinks, setUpSitePicker } from './product.js';
 import { setUpLogo } from './logo.js';
@@ -58,6 +60,9 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
+
+// Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
+startErrorLog();
 
 // Features that plug into the app (see `features` in start()); each is a function taking the context.
 const FEATURES = [ setUpEarthworks, setUpExcavator, setUpLaydown, setUpTowerCranes, setUpRows, setUpMarkups, setUpCadUnderlays, setUpImageUnderlays, setUpCloud ];
@@ -387,6 +392,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 			toast,
 			// The project's datum (the site point's EL, datum.js), or null: set up with the earthworks.
 			getDatum: () => datumSetting?.el ?? null,
+			// Set it (an underlay laid at its elevations, given the site point's EL): one step to undo.
+			setDatum: el => datumSetting?.set( el ),
 		};
 		const started = await Promise.all( FEATURES.map( async setUp => {
 
@@ -414,7 +421,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		} );
 		// Export IFC (the library's footer): the concrete work as an IFC file for BIM software.
-		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
+		const ifcExport = setUpIfcExport( { button: document.querySelector( '#library .export-ifc' ), models, solids, concrete: started[ FEATURES.indexOf( setUpEarthworks ) ]?.concrete ?? null, layers, getDatum: () => getDatumEl(), getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast } );
 		if ( window.twin ) window.twin.ifcExport = ifcExport;
 		// Export DXF (beside it): the plan as an AutoCAD drawing.
 		const planExport = setUpPlanExport( { button: document.querySelector( '#library .export-dxf' ), snaps, getProjectName: () => started[ FEATURES.indexOf( setUpCloud ) ]?.projectName ?? null, site: SITE, toast, getGrid: () => survey.grid } );
@@ -422,8 +429,12 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// A scanned PDF dropped on the CAD import goes to the image import (as a picture of its page).
 		const cadUnderlays = started[ FEATURES.indexOf( setUpCadUnderlays ) ], imageUnderlays = started[ FEATURES.indexOf( setUpImageUnderlays ) ];
 		if ( cadUnderlays && imageUnderlays ) cadUnderlays.openImage = imageUnderlays.openFile;
+		// An image underlay's Trace into CAD lines: its lines found and laid over it as a CAD underlay.
+		if ( cadUnderlays && imageUnderlays ) setUpTrace( { ...features, cadUnderlays, imageUnderlays } );
 		// The Measure tool (M), after the markups it keeps measurements as.
 		const markups = started[ FEATURES.indexOf( setUpMarkups ) ];
+		// A drawn rectangle, circle or polygon: Extrude into a solid in its P panel (solids.js).
+		if ( markups ) solids.addOutlineAction( getKind( 'markup' ) );
 		const measure = markups ? setUpMeasureTool( { ...features, markups } ) : null;
 		// The tool bar: Select, Move, Push/Pull, Measure (1-4), each showing only its own handles.
 		tools = setUpTools( { handles: sidebar.handles, sidebar, measure, isDriving: () => driver.active, isWalking: () => controls.mode === 'walk' && controls.enabled, onUpdate: features.onUpdate } );
@@ -483,6 +494,53 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	if ( BUILD_APP ) setUpSitePicker( SITE, { toast } );
 	// And links to its terms, privacy policy and the rest, in the library and the help.
 	if ( BUILD_APP ) setUpLegalLinks();
+	// Report bug (top, by the site): a picture of the view, the editor's state and its recent errors.
+	// The state: where, the view, the tool, what's selected (whole) and placed (by kind), what can
+	// be undone. Each part on its own, so one that throws doesn't lose the rest.
+	function reportState() {
+
+		const state = {};
+		const part = ( name, read ) => {
+
+			try {
+
+				state[ name ] = read();
+
+			} catch ( err ) {
+
+				state[ name ] = { error: err.message };
+
+			}
+
+		};
+		const round = n => Math.round( n * 100 ) / 100;
+		part( 'site', () => ( { name: SITE.name, lat: SITE.lat, lon: SITE.lon, blank: SITE.blank ?? null, height: SITE.height ?? null, map: !! tiles } ) );
+		part( 'view', () => {
+
+			const { east, north, up } = localToEnu( camera.position.clone() );
+			return { plan: !! controls.plan?.on, mode: controls.mode ?? null, camera: { east: round( east ), north: round( north ), up: round( up ), heading: round( yawToHeading( controls.yaw ?? 0 ) ) }, driving: !! driver.active };
+
+		} );
+		part( 'editor', () => ( {
+			libraryOpen: sidebar?.isOpen?.() ?? null,
+			tool: tools?.tool ?? null,
+			drawing: sidebar?.getTool?.()?.name ?? sidebar?.getTool?.()?.kind ?? ( sidebar?.getTool?.() ? 'a tool' : null ),
+			undo: sidebar?.history ? { next: sidebar.history.undoLabel, redo: sidebar.history.redoLabel, ...sidebar.history.size } : null,
+		} ) );
+		part( 'selected', () => ( sidebar?.getSelection?.() ?? [] ).slice( 0, 10 ).map( entry => ( { ...models.toConfig( entry ), locked: entry.locked || undefined } ) ) );
+		part( 'placed', () => {
+
+			const counts = {};
+			for ( const entry of models.entries ) if ( ! entry.placing && ! entry.inConfig ) counts[ entry.kind ?? 'library' ] = ( counts[ entry.kind ?? 'library' ] ?? 0 ) + 1;
+			return counts;
+
+		} );
+		part( 'project', () => ( { id: new URL( location.href ).searchParams.get( 'project' ), status: document.getElementById( 'project-status' )?.textContent?.trim() ?? null } ) );
+		return state;
+
+	}
+
+	const bugReport = setUpBugReport( { renderer, scene, camera, toast, getState: () => reportState() } );
 	// A blank site's north arrow: the grid alone doesn't say which way is north.
 	const northArrow = SITE.blank ? setUpNorthArrow( SITE.blank ) : null;
 	const legend = createLegend( { controls, driver, player, models, getSidebar: () => sidebar, getDriving: () => driving, getLayers: () => layers, getUnderground: () => underground, getSeeBelow: () => seeBelow, toggleHelp } );
@@ -540,7 +598,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Handy for poking around from the browser console.
 	// startDriving( entry ) drives a placed vehicle or machine (what the selection's Drive button
 	// calls); with no entry it does what V does. isDrivable( entry ) says whether it can be driven.
-	window.twin = { scene, camera, renderer, controls, models, tiles, SITE, layout, driver, flattening, legend, player, panel, planView, viewCube, get buildStages() {
+	window.twin = { scene, camera, renderer, controls, models, tiles, ground, SITE, layout, driver, flattening, legend, player, panel, planView, viewCube, bugReport, get buildStages() {
 
 		return buildStages;
 

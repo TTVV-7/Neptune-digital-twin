@@ -369,7 +369,7 @@ describe( 'World Drive, desktop', () => {
 		await page.locator( '.results button b', { hasText: '455 W 12th Ave' } ).waitFor();
 		assert.deepEqual( await page.locator( '.results button b' ).allTextContents(), [ '455 W 12th Ave', 'West 12th Avenue' ] );
 		assert.equal( await status.isVisible(), false );
-		assert.equal( await page.locator( '#globe-ui .osm' ).textContent(), 'Search powered by Google' );
+		assert.equal( await page.locator( '#globe-ui .osm' ).textContent(), 'Search results from Google Maps' );
 		await shot( page, 'drive-2b-search-google' );
 
 		// OpenStreetMap's again: its credit and link back.
@@ -392,8 +392,8 @@ describe( 'World Drive, desktop', () => {
 		assert.equal( await mode( page ), 'dropping' );
 		assert.ok( await page.locator( '#loading' ).isVisible() );
 		// The card's picture: one of the Earth's paintings, never the Moon's or the others' here.
-		const art = await page.locator( '#loading .scene img.art' ).getAttribute( 'src' );
-		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon)\.webp$/ );
+		const art = await page.locator( '#loading .scene img.art' ).first().getAttribute( 'src' );
+		assert.match( art, /^\/wait\/(coast|city|alps|desert|neon|earth-[a-z]+)\.webp$/ );
 		// That it's the real place (screens.js's realLine).
 		assert.match( await page.locator( '#loading .real' ).textContent(), /^Real data: .*Google's photorealistic 3D/ );
 		// And Follow us on Instagram, opening in a tab of its own.
@@ -7182,6 +7182,82 @@ async function openPass( page ) {
 
 describe( 'World Drive Supporter Pass: buying and signing in', () => {
 
+	// (The prices as they are live, for the pictures.)
+	const LIVE_PRICES = { ...SIGNED_OUT, purchase: { ...SIGNED_OUT.purchase, monthly: { ...SIGNED_OUT.purchase.monthly, price: 'CA$1.99/month' }, day: { ...SIGNED_OUT.purchase.day, price: 'CA$0.99' } } };
+	// The pass's word to a free player enjoying the Earth (main.js's passNudge), as a phone and as a
+	// computer: a toast after a while of driving, its button opening the sheet, a Buy after it counted
+	// as the word's; once a day. (The test pad's drive counted as a free Earth drive: metered.)
+	for ( const [ name, viewport, touch ] of [ [ 'phone', { width: 390, height: 844 }, true ], [ 'phone-landscape', { width: 844, height: 390 }, true ], [ 'desktop', { width: 1280, height: 800 }, false ] ] ) {
+
+		test( `the pass's word to a free player enjoying the Earth, after a while of driving (${ name })`, async () => {
+
+			const page = await supporterPage( { viewport, touch, me: LIVE_PRICES } );
+			await page.addInitScript( () => {
+
+				window.worldDrivePassNudgeTest = { after: 2, leaving: 1, metered: true };
+				window.worldDriveStatsTest = { visit: 'v1.stats-test' };
+
+			} );
+			await page.route( `${ BASE }/api/stats`, route => route.fulfill( { status: 204 } ) );
+			await testPad( page );
+			await page.waitForFunction( () => window.drive.supporter.me );
+			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+			const toast = page.locator( '#toast' );
+			await toast.locator( 'button', { hasText: 'Get more' } ).waitFor( { timeout: 60000 } );
+			assert.equal( await toast.textContent(), 'Want more Earth drives? 30 a day for CA$0.99. Get more' );
+			await shot( page, `pass-nudge-${ name }-1-toast` );
+			await toast.locator( 'button' ).click();
+			await page.locator( '#pass[open]' ).waitFor();
+			await shot( page, `pass-nudge-${ name }-2-sheet` );
+			await sheet( page ).locator( '.buy-day' ).click();
+			await page.waitForFunction( () => window.opened.length === 1 );
+			const counts = await page.evaluate( () => window.drive.stats.counts );
+			assert.deepEqual( [ counts[ 'pass:nudge' ], counts[ 'pass:nudge_open' ], counts[ 'pass:open' ], counts[ 'pass:nudge_buy' ] ], [ 1, 1, 1, 1 ] );
+			// Once a day: not again after a reload, driving as long.
+			await page.reload();
+			await page.locator( '#notice button', { hasText: 'Drive the test pad' } ).click();
+			await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
+			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+			await page.waitForTimeout( 4000 );
+			assert.ok( ! ( await toast.textContent() ).includes( 'Want more Earth drives' ) );
+			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'pass:nudge' ], undefined );
+			assert.deepEqual( page.errors, [] );
+			await page.context().close();
+
+		} );
+
+	}
+
+	test( 'the pass\'s word said as a free player goes back to the globe from the Earth, and never to a supporter', async () => {
+
+		const page = await supporterPage( { viewport: { width: 390, height: 844 }, touch: true, me: LIVE_PRICES } );
+		await page.addInitScript( () => { window.worldDrivePassNudgeTest = { after: 999, leaving: 1, metered: true }; } );
+		await testPad( page );
+		await page.waitForFunction( () => window.drive.supporter.me );
+		await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+		await page.waitForTimeout( 2500 );
+		await page.evaluate( () => window.drive.toGlobe() );
+		await page.locator( '#toast button', { hasText: 'Get more' } ).waitFor( { timeout: 30000 } );
+		await shot( page, 'pass-nudge-phone-3-leaving' );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+		const pro = await supporterPage( { me: { ...ALICE, supporter: true } } );
+		await pro.addInitScript( () => { window.worldDrivePassNudgeTest = { after: 1, leaving: 1, metered: true }; } );
+		await testPad( pro );
+		await pro.waitForFunction( () => window.drive.supporter.me );
+		await pro.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+		await pro.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+		await pro.waitForTimeout( 3000 );
+		await pro.evaluate( () => window.drive.toGlobe() );
+		await pro.waitForTimeout( 1000 );
+		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Want more Earth drives' ) );
+		await pro.context().close();
+
+	} );
+
 	test( 'Buy signed out: no signing in first, the checkout opens as this browser\'s guest account, and the pass is here once it\'s paid', async () => {
 
 		const page = await supporterPage();
@@ -9576,7 +9652,8 @@ describe( 'World Drive challenges', () => {
 		const dialog = page.locator( '#challenges' );
 		await dialog.locator( '.ch-card' ).first().waitFor();
 		assert.ok( page.asked.some( path => path.endsWith( '/src/drive-app/challenges.js' ) ), page.asked.filter( path => /challenge/.test( path ) ).join( ' ' ) );
-		assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'On the Earth', 'On the Moon' ] );
+		// (One heading for the runs since 2026-12-17, the world being driven's first, each other world's named on its card.)
+		assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'Runs now' ] );
 		assert.deepEqual( await dialog.locator( '.ch-card' ).evaluateAll( cards => cards.map( card => card.dataset.id ) ), [ '11', '13', '15', '12', '14', '16' ] );
 		const day = dialog.locator( '.ch-card[data-id="11"]' );
 		assert.equal( await day.locator( '.ch-period' ).textContent(), 'Daily' );
@@ -10338,7 +10415,8 @@ describe( 'World Drive challenges', () => {
 		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 		const toast = page.locator( '#toast' );
 		await toast.locator( 'button', { hasText: 'Challenges' } ).waitFor( { timeout: 60000 } );
-		assert.match( await toast.textContent(), /^This week's challenge on the Earth: Furka Pass\. A timed run with its own board\./ );
+		// (Only near a start since 2026-12-17: the week's starts at the pad.)
+		assert.match( await toast.textContent(), /^Today's run starts right here, at Furka Pass\. A timed run with its own board\./ );
 		// Nothing of the challenges' own code loaded till it's pressed.
 		assert.ok( ! page.asked.some( path => path.endsWith( '/src/drive-app/challenges.js' ) ) );
 		await shot( page, 'challenges-10-nudge' );
@@ -10348,6 +10426,52 @@ describe( 'World Drive challenges', () => {
 		assert.deepEqual( [ counts[ 'challenge:nudge' ], counts[ 'challenge:nudge_open' ], counts[ 'challenge:open' ] ], [ 1, 1, 1 ] );
 		// Once a visit.
 		await page.locator( '#challenges .close' ).click();
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	test( 'how a visit ends, for the play stats: what the page was doing as it went out of sight (driving, then a challenge run), with how long it had driven, and back when it came back', async () => {
+
+		const page = await challengePage();
+		await page.addInitScript( () => { window.worldDriveStatsTest = { visit: 'v1.stats-test' }; } );
+		const posts = [];
+		await page.route( `${ BASE }/api/stats`, route => {
+
+			posts.push( JSON.parse( route.request().postData() ).counts );
+			route.fulfill( { status: 204 } );
+
+		} );
+		await page.reload();
+		await page.locator( '#notice button', { hasText: 'Drive the test pad' } ).click();
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 30000 } );
+		const hide = hidden => page.evaluate( hidden => {
+
+			Object.defineProperty( document, 'visibilityState', { value: hidden ? 'hidden' : 'visible', configurable: true } );
+			document.dispatchEvent( new Event( 'visibilitychange' ) );
+
+		}, hidden );
+		const posted = async key => {
+
+			// Posted, or still to be (a post already on its way holds the next back).
+			const held = async () => ( await page.evaluate( () => window.drive.stats.counts ) )[ key ] ?? 0;
+			const sum = async () => posts.reduce( ( n, counts ) => n + ( counts[ key ] ?? 0 ), 0 ) + await held();
+			for ( let i = 0; i < 50 && ! await sum(); i ++ ) await page.waitForTimeout( 100 );
+			return sum();
+
+		};
+		await hide( true );
+		assert.equal( await posted( 'left:globe' ), 1 );
+		assert.equal( await posted( 'left_drove:none' ), 1 );
+		// Hidden again without coming back: not counted twice.
+		await hide( true );
+		await hide( false );
+		assert.equal( await posted( 'left:back' ), 1 );
+		await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
+		await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
+		await hide( true );
+		assert.equal( await posted( 'left:driving' ), 1 );
+		assert.equal( await posted( 'left:globe' ), 1 );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 

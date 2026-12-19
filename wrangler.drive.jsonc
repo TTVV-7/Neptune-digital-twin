@@ -209,6 +209,13 @@
 		// changes: at most 10 a minute (a page reports every couple of minutes). On the rate limiter
 		// rather than DriveLimits, so levels cost no Durable Object request at all.
 		{ "name": "PROGRESS_POSTS", "namespace_id": "4802", "simple": { "limit": 10, "period": 60 } },
+		// Each player's asks of their Mars colony (worker/drive/colony.js): a build, a take-down, a
+		// haul unloaded, a look; at most 40 a minute, room for placing buildings one after another.
+		{ "name": "COLONY_ASKS", "namespace_id": "4811", "simple": { "limit": 40, "period": 60 } },
+		// Each player's coin asks (worker/drive/coins.js, base.js): buys, the Moon base's collects,
+		// sales and log goals, and looks at the balance. Their own 60 a minute (Tom, 2026-12-18: on
+		// PROGRESS_POSTS's 10 a few quick Moon base buys hit "Too many asks").
+		{ "name": "COIN_ASKS", "namespace_id": "4812", "simple": { "limit": 60, "period": 60 } },
 		{ "name": "STATS_POSTS", "namespace_id": "4803", "simple": { "limit": 6, "period": 60 } },
 		// The owner's admin page's asks (worker/drive/admin.js), by account: each reads a period's rows
 		// from D1, so at most 30 a minute (the page asks once or twice a change of period).

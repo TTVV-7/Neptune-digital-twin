@@ -125,7 +125,7 @@ export async function exportAccount( context ) {
 	const players = 'SELECT id FROM players WHERE account_id = ?1';
 	const [
 		[ row ], login, sessions, layouts, logo, views, calls, apps, purchases, subscriptions, invoices, comp,
-		playerRows, bestScores, times, achievements, discoveries, requests,
+		playerRows, bestScores, times, achievements, discoveries, requests, bugReports,
 	] = await Promise.all( [
 		all( 'SELECT id, email, name, google_sub NOT LIKE \'none:%\' AS google, contact_email, stripe_customer, created_at, last_login_at FROM accounts WHERE id = ?', id ),
 		all( 'SELECT username, created_at, changed_at FROM logins WHERE account_id = ?', id ),
@@ -149,6 +149,7 @@ export async function exportAccount( context ) {
 		all( `SELECT player_id, achievement, earned_at FROM achievements WHERE player_id IN ( ${ players } ) ORDER BY earned_at`, id ),
 		all( `SELECT player_id, place, created_at FROM discoveries WHERE player_id IN ( ${ players } ) ORDER BY created_at`, id ),
 		all( 'SELECT name, text, created_at, done_at FROM feature_requests WHERE account_id = ? ORDER BY created_at', id ),
+		all( 'SELECT page, note, state, created_at FROM bug_reports WHERE account_id = ? ORDER BY created_at', id ),
 	] );
 	const parse = text => {
 
@@ -208,6 +209,8 @@ export async function exportAccount( context ) {
 			achievements: achievements.map( a => ( { player: a.player_id, achievement: a.achievement, earnedAt: a.earned_at } ) ),
 			placesFound: discoveries.map( d => ( { player: d.player_id, place: d.place, foundAt: d.created_at } ) ),
 			featureRequests: requests.map( r => ( { name: r.name, text: r.text, createdAt: r.created_at, doneAt: r.done_at } ) ),
+			// The editor's Report bug button (bug-report.js): without their screenshots.
+			bugReports: bugReports.map( r => ( { page: r.page, note: r.note, state: JSON.parse( r.state ), createdAt: r.created_at } ) ),
 		},
 	};
 	return json( data, 200, { 'Content-Disposition': `attachment; filename="world-drive-account-${ id }.json"` } );

@@ -14,6 +14,7 @@ import { storedCounts } from './find-rewards.js';
 import { isPro } from './pro.js';
 import { getLevel } from './progress.js';
 import { PRO_RIDES } from './rides/index.js';
+import { rideFit } from './ride-sizes.js';
 import { WORKS } from './works.js';
 
 // What you can drive: the go-kart, built in code (kart.js), a few trucks from the library, loaded
@@ -95,16 +96,25 @@ export async function loadVehicles() {
 export async function loadVehicle( models, vehicle, { east = 0, north = 0, heading = 0 } = {} ) {
 
 	const placement = { name: vehicle.name, east, north, heading, up: null };
+	// Made smaller than its model, as ride-sizes.js says.
+	const fit = rideFit( vehicle );
 	let entry;
 	if ( vehicle.build || vehicle.load ) {
 
 		// Built (a ride) or made ready to drive (a car) rather than loaded as it is: a loader that
 		// hands over a new one.
 		const loader = { loadAsync: async () => ( { scene: vehicle.build ? await vehicle.build() : await vehicle.load( models.loader ) } ) };
-		entry = await models.load( { ...placement, url: vehicle.id, library: vehicle.id }, vehicle.id, loader );
+		entry = await models.load( { ...placement, url: vehicle.id, library: vehicle.id, scale: fit }, vehicle.id, loader );
 
-	} else entry = await models.load( itemConfig( vehicle.item, placement ) );
+	} else {
 
+		const config = itemConfig( vehicle.item, placement );
+		config.scale = ( config.scale ?? 1 ) * fit;
+		entry = await models.load( config );
+
+	}
+
+	entry.fit = fit;
 	applyLook( entry.pivot, lookOf( vehicle ), vehicle );
 	return entry;
 

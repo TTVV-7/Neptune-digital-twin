@@ -464,6 +464,11 @@ test( 'moving the project\'s site by address', async () => {
 		'Search © OpenStreetMap contributors',
 	] );
 	await shot( 'build-site-street-only' );
+	// Typed coordinates: just those, with no search sent and no one's credit.
+	await page.fill( '#site-query', '49.3089, -123.0606' );
+	await page.click( '.site-picker form > button' );
+	await page.waitForSelector( '.site-picker .site-results button:has-text("49.30890")' );
+	assert.deepEqual( await page.locator( '.site-picker .site-results li' ).allTextContents(), [ '49.30890, -123.06060' ] );
 	await page.fill( '#site-query', 'CN Tower' );
 	await page.click( '.site-picker form > button' );
 	await page.waitForSelector( '.site-picker .site-results button:has-text("CN Tower")' );
@@ -520,6 +525,13 @@ test( 'the dashboard signed out: find a site, the two plans, and sign in to keep
 	assert.equal( await page.textContent( '#results .credit' ), 'Search © OpenStreetMap contributors' );
 	assert.match( await page.getAttribute( '#results a', 'href' ), /at=49\.260600%2C-123\.114400/ );
 	await shot( 'dashboard-search-street-only' );
+
+	// Typed coordinates: the editor right there, not the nearest address.
+	await page.fill( '#find-query', '49°18′32″N 123°3′38″W' );
+	await page.click( '#find-go' );
+	await page.waitForSelector( '#results a strong:has-text("49.30889")' );
+	assert.equal( await page.locator( '#results .credit' ).count(), 0 );
+	assert.match( await page.getAttribute( '#results a', 'href' ), /at=49\.308889%2C-123\.060556/ );
 
 	// An address: its places, each opening the editor there.
 	await page.fill( '#find-query', 'CN Tower' );

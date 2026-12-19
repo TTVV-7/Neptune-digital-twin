@@ -36,17 +36,18 @@ after( async () => {
 
 } );
 
-async function drive( { force = false, at = '2026-12-14T20:30:00Z' } = {} ) {
+async function drive( { force = false, at = '2026-12-14T20:30:00Z', watch = false } = {} ) {
 
 	const context = await browser.newContext( { viewport: { width: 960, height: 540 } } );
-	await context.addInitScript( ( [ force, at ] ) => {
+	await context.addInitScript( ( [ force, at, watch ] ) => {
 
 		localStorage.setItem( 'world-drive.vehicle', 'go-kart' );
 		localStorage.setItem( 'world-drive.pads', 'off' );
 		window.worldDriveDaylightTest = { at };
 		if ( force ) window.worldDriveGlowTest = { force: true };
+		if ( watch ) window.worldDriveQualityTest = { watch: true };
 
-	}, [ force, at ] );
+	}, [ force, at, watch ] );
 	const page = await context.newPage();
 	page.errors = [];
 	page.on( 'pageerror', err => page.errors.push( err.message ) );
@@ -138,6 +139,26 @@ describe( 'World Drive: the glow', () => {
 
 		} ) );
 		assert.ok( rush.rush > 0.3 && rush.pass, JSON.stringify( rush ) );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
+	// quality.js: this software GPU draws a frame or two a second, so watched, the view steps down
+	// (contact shading off, then the glow), and the step is kept for the next visit. Unwatched (the
+	// other tests), it's left at the top.
+	test( 'a slow frame rate steps the effects down', async () => {
+
+		const page = await drive( { force: true, watch: true } );
+		assert.equal( await page.evaluate( () => window.drive.quality.watching ), true );
+		await page.waitForFunction( () => window.drive.quality.level >= 2, null, { timeout: 90000 } );
+		const now = await page.evaluate( () => ( {
+			step: window.drive.quality.step,
+			glowing: window.drive.screenFx.glowing,
+			ao: window.drive.screenFx.glow?.ao?.enabled ?? false,
+			kept: localStorage.getItem( 'world-drive.quality' ),
+		} ) );
+		assert.deepEqual( now, { step: { ratio: 1, ao: false, glow: false }, glowing: false, ao: false, kept: '2' } );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 

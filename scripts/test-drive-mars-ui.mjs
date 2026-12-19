@@ -239,7 +239,7 @@ describe( 'World Drive on Mars', () => {
 		assert.deepEqual( { ...here, gravity: 0, above: 0, haze: 0 }, {
 			world: 'mars', place: 'mars', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
 			above: 0, stars: true, sky: true, phobos: true, rules: 0.9, haze: 0, dust: 0xb87a55,
-			grounds: [ 'mars-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders' ], body: true, levels: 17,
+			grounds: [ 'mars-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'mars-colony-colliders', 'arena-colliders' ], body: true, levels: 17,
 		} );
 		// Phobos can't be seen from near either pole (it's always under the horizon past 69°).
 		assert.equal( await page.evaluate( () => {
@@ -610,8 +610,9 @@ describe( 'World Drive challenges on Mars', () => {
 			await page.locator( '#globe-ui .challenges-open' ).click();
 			const dialog = page.locator( '#challenges' );
 			await dialog.locator( '.ch-card' ).first().waitFor();
-			// On Mars: its own first, under its own heading (no "the").
-			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'On Mars', 'On the Earth' ] );
+			// On Mars: its own first, named on its card (no "the").
+			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'Runs now' ] );
+			assert.match( await dialog.locator( '.ch-card[data-id="33"] .ch-region' ).textContent(), /^On Mars/ );
 			assert.deepEqual( await dialog.locator( '.ch-card' ).evaluateAll( cards => cards.map( card => [ card.dataset.id, card.dataset.world ] ) ), [ [ '33', 'mars' ], [ '31', 'earth' ] ] );
 			// The Earth's: a plain Start, its Earth drive asked for at the drop-in.
 			assert.equal( await dialog.locator( '.ch-card[data-id="31"] .ch-start' ).textContent(), 'Start' );
@@ -691,7 +692,7 @@ describe( 'World Drive challenges on Mars', () => {
 			const came = Date.now();
 			assert.equal( asked.length, 2 );
 			assert.ok( asked[ 1 ] - asked[ 0 ] < 3000, `asked again ${ asked[ 1 ] - asked[ 0 ] } ms after` );
-			assert.deepEqual( await dialog.locator( '.ch-world' ).allTextContents(), [ 'On Mars', 'On the Earth' ] );
+			assert.deepEqual( await dialog.locator( '.ch-card' ).evaluateAll( cards => cards.map( card => card.dataset.world ) ), [ 'mars', 'earth' ] );
 			// Whole now (a list without Mars's or the Moon's day isn't short: the Worker says when it is).
 			await page.waitForTimeout( Math.max( 0, 6500 - ( Date.now() - came ) ) );
 			assert.equal( asked.length, 2 );
@@ -736,7 +737,7 @@ describe( 'World Drive challenges on Mars', () => {
 			assert.deepEqual( page.worlds.filter( path => path.startsWith( '/moon/' ) ), [], 'nothing of the Moon\'s fetched' );
 			assert.equal( await card.getAttribute( 'data-world' ), 'mars' );
 			assert.match( await card.locator( '.ch-link-head' ).textContent(), /^Rover's time to beat: 0:09\.00 on the daily checkpoint sprint at Bradbury Landing on Mars, \d+ m \d+ s left\.$/ );
-			assert.equal( await page.locator( '#challenges .ch-world' ).first().textContent(), 'On Mars' );
+			assert.equal( await page.locator( '#challenges .ch-card' ).first().getAttribute( 'data-world' ), 'mars' );
 			await shot( page, 'challenges-mars-3-link' );
 			assert.deepEqual( page.errors, [] );
 

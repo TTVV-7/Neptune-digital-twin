@@ -11,6 +11,7 @@ import {
 	readStored, stillNear, writeStored,
 } from './finds-rules.js';
 import { WORLDS, listOf } from './worlds.js';
+import { CUBES, NEAR as CUBE_NEAR, SIDES, createFindCube, scaleFor as cubeScale, sideUrl } from './finds-cube.js';
 
 // Discoveries (docs/world-drive.md, "Discoveries"; the list is finds-data.js, the rules finds-rules.js):
 // real, named places on the Moon, Mars, Vesta and Ceres, each marked by a glowing beacon, to drive or
@@ -98,7 +99,7 @@ const Y = new Vector3( 0, 1, 0 );
 // pause(): pause the drive, before the book opens over it (as every other dialog opened mid-drive
 // does: drive.js listens for its keys before the book could stop them); menu: the pause menu (its
 // .finds-pointer-toggle).
-export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {}, menu = null } = {} ) {
+export function createFinds( { root = document.body, camera, bodyOf = () => null, progress = null, onLens = () => {}, onShowPlace = () => {}, onDriveTo = () => {}, toast = () => {}, pause = () => {}, onCollect = () => {}, menu = null, hidden = () => false } = {} ) {
 
 	// The finds collected here: { id: ms }.
 	let at = load();
@@ -112,6 +113,8 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 	let clock = 0;
 	let target = null;
 	let beacons = null;
+	// The Discovery cube over the nearest find (finds-cube.js).
+	let cube = null;
 	// The ring, and the find it's round (null: none near).
 	let ring = null;
 	let ringAt = null;
@@ -166,7 +169,8 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 			beacons = makeBeacons();
 			ring = makeRing();
-			body.group.add( beacons, ring );
+			cube = createFindCube();
+			body.group.add( beacons, ring, cube.mesh );
 
 		}
 
@@ -184,6 +188,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		if ( mode !== 'driving' ) hideCard();
 		if ( beacons ) beacons.visible = mode === 'driving' || mode === 'paused' || mode === 'walking';
 		if ( ring ) ring.visible = !! ringAt && beacons.visible;
+		if ( cube && ! beacons?.visible ) cube.mesh.visible = false;
 		pointer.root.hidden = true;
 		pins.root.hidden = mode !== 'globe' || ! hasFinds( world );
 		last = null;
@@ -210,6 +215,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		clock += dt;
 		if ( ! hasFinds( world ) ) return;
 		if ( beacons ) beacons.material.uniforms.time.value = clock;
+		cube?.spin( clock );
 		if ( ring ) {
 
 			ring.material.uniforms.time.value = clock;
@@ -341,6 +347,8 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 	function clearBeacons() {
 
+		cube?.dispose();
+		cube = null;
 		ring?.removeFromParent();
 		ring?.geometry.dispose();
 		ring?.material.dispose();
@@ -378,20 +386,26 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		};
 
 		let nearest = null;
+		let closest = null;
 		for ( const id of FINDS_ON[ world ] ) {
 
 			if ( n >= MOST ) break;
 			const place = placeOf( id );
 			const metres = distance( place, car, radius );
 			if ( metres > BEACONS ) continue;
+			// (No beam standing in the Ceres ball's dome: main.js's `hidden`.)
+			const under = hidden( place.lat, place.lon );
+			if ( metres < CUBE_NEAR * cubeScale( world ) && ( ! closest || metres < closest.metres ) ) closest = { id, place, metres };
 			const colour = has( id ) ? CYAN : GOLD;
 			const { tall, wide } = scaleOf( world );
-			put( place, clamp( metres * tall[ 0 ], tall[ 1 ], tall[ 2 ] ), clamp( metres * wide[ 0 ], wide[ 1 ], wide[ 2 ] ), colour );
+			if ( ! under ) put( place, clamp( metres * tall[ 0 ], tall[ 1 ], tall[ 2 ] ), clamp( metres * wide[ 0 ], wide[ 1 ], wide[ 2 ] ), colour );
 			// The nearest not yet found within RING: the ring round its collecting distance.
 			if ( metres < scaleOf( world ).ring && ! has( id ) && ( ! nearest || metres < nearest.metres ) ) nearest = { place, metres };
 
 		}
 
+		cube?.show( closest && { id: closest.id, lat: closest.place.lat, lon: closest.place.lon }, body, world, closest?.metres );
+		if ( cube && ! beacons.visible ) cube.mesh.visible = false;
 		placeRing( nearest && { place: nearest.place, reach: car.flying ? reachOf( world ).AIR : reachOf( world ).CAR }, body );
 
 		beacons.count = n;
@@ -597,6 +611,10 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		card.querySelector( '.finds-card-kind' ).textContent = `Discovered · ${ info.kind } · ${ WORLDS[ info.world ].name }`;
 		card.querySelector( '.finds-card-count' ).textContent = `${ have } / ${ of }`;
 		card.querySelector( '.finds-card-name' ).textContent = info.name;
+		// The cube's paintings (finds-cube.js), now yours: a postcard strip, where the place has them.
+		const strip = card.querySelector( '.finds-card-cube' );
+		strip.hidden = compact || ! CUBES.has( id );
+		strip.replaceChildren( ...strip.hidden ? [] : Array.from( { length: SIDES }, ( _, i ) => Object.assign( document.createElement( 'img' ), { src: sideUrl( id, i + 1 ), alt: '', decoding: 'async' } ) ) );
 		const body = card.querySelector( '.finds-card-body' );
 		// What it earned goes first, apart from the facts (which are the place's, every one sourced).
 		const earned = [
@@ -634,6 +652,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 			<div class="finds-card-head"><span class="finds-card-icon" aria-hidden="true"></span><span class="finds-card-kind"></span><span class="finds-card-count"></span>
 				<button type="button" class="finds-card-close" aria-label="Close">&times;</button></div>
 			<h3 class="finds-card-name"></h3>
+			<div class="finds-card-cube" hidden></div>
 			<div class="finds-card-body"></div>
 			<div class="finds-card-actions"><button type="button" class="finds-lens">See the heights</button><button type="button" class="finds-open">Collection</button></div>`;
 		// Its buttons are pressed, never focused: the keys stay the game's.
@@ -913,6 +932,8 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		},
 		update,
 		openBook,
+		// The card for find `id` (for the screenshot scripts: scripts/shots-find-cube.mjs).
+		showCard: id => showCard( id ),
 		countOf( id ) {
 
 			return countIn( ids(), id );
