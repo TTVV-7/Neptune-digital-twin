@@ -217,17 +217,27 @@ function worn( material ) {
 				float age = cityNoise( p * 0.011 ) * 0.7 + cityNoise( p * 0.05 ) * 0.3;
 				diffuseColor.rgb *= 0.84 + 0.3 * age;
 				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * vec3( 1.04, 1.02, 0.98 ), smoothstep( 0.55, 0.8, age ) * 0.5 );
-				// Repairs: a rectangle in about one square in five, darker (new) or paler (old).
-				vec2 cell = floor( p / 7.0 ), at = fract( p / 7.0 );
+				// Repairs, cut square to the street: across it (m) and along it. Lane-wide slabs of
+				// newer or older asphalt, and long narrow cuts where a pipe or cable went in.
+				vec2 r = vMapUv * 6.0;
+				vec2 cell = floor( r / vec2( 3.4, 11.0 ) ), in_ = fract( r / vec2( 3.4, 11.0 ) );
 				float pick = cityHash( cell );
-				if ( pick > 0.72 ) {
-					vec2 mid = 0.3 + 0.4 * vec2( cityHash( cell + 3.1 ), cityHash( cell + 7.7 ) );
-					vec2 half_ = 0.08 + 0.2 * vec2( cityHash( cell + 11.3 ), cityHash( cell + 5.9 ) );
-					vec2 d = abs( at - mid ) - half_;
-					float inside = max( d.x, d.y ) * 7.0;
-					float tone = cityHash( cell + 1.7 ) > 0.45 ? 0.68 : 1.2;
+				if ( pick > 0.74 ) {
+					float from = 0.1 + 0.3 * cityHash( cell + 3.1 ), to = from + 0.2 + 0.45 * cityHash( cell + 7.7 );
+					float side0 = pick > 0.9 ? 0.2 + 0.3 * cityHash( cell + 5.9 ) : 0.04, side1 = pick > 0.9 ? side0 + 0.22 : 0.96;
+					vec2 d = vec2( max( side0 - in_.x, in_.x - side1 ) * 3.4, max( from - in_.y, in_.y - to ) * 11.0 );
+					float inside = max( d.x, d.y );
+					float tone = cityHash( cell + 1.7 ) > 0.4 ? 0.7 : 1.16;
 					diffuseColor.rgb *= mix( tone, 1.0, smoothstep( - 0.03, 0.03, inside ) );
-					diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.05, abs( inside ) ) );
+					diffuseColor.rgb *= 1.0 - 0.4 * ( 1.0 - smoothstep( 0.0, 0.05, abs( inside ) ) );
+				}
+				// A long service cut down one lane, here and there.
+				vec2 run = floor( r / vec2( 3.4, 60.0 ) );
+				if ( cityHash( run + 21.0 ) > 0.86 ) {
+					float mid = ( run.x + 0.3 + 0.4 * cityHash( run + 9.0 ) ) * 3.4;
+					float inside = abs( r.x - mid ) - 0.45;
+					diffuseColor.rgb *= mix( 0.74, 1.0, smoothstep( - 0.03, 0.03, inside ) );
+					diffuseColor.rgb *= 1.0 - 0.35 * ( 1.0 - smoothstep( 0.0, 0.04, abs( inside ) ) );
 				}
 				// Sealed cracks: thin black wandering lines.
 				float crack = abs( cityNoise( p * 0.23 ) - 0.5 );
@@ -409,6 +419,15 @@ float isLand = 1.0 - smoothstep( 0.02, 0.06, distance( diffuseColor.rgb, landCol
 float patches = groundNoise( vGround / 38.0 ) * 0.65 + groundNoise( vGround / 11.0 ) * 0.35;
 vec3 lawn = vec3( 0.14, 0.21, 0.09 ) * ( 0.85 + 0.3 * groundNoise( vGround / 4.0 ) ), paving = vec3( 0.42, 0.41, 0.38 );
 diffuseColor.rgb = mix( diffuseColor.rgb, mix( paving, lawn, smoothstep( 0.47, 0.51, patches ) ), isLand );
+// Grass isn't one green: drier, yellower reaches, darker rough ones, mown stripes on some lawns,
+// and tufts close up.
+float green = step( diffuseColor.r * 1.08, diffuseColor.g ) * step( diffuseColor.b * 1.15, diffuseColor.g );
+vec3 turf = diffuseColor.rgb;
+turf = mix( turf, turf * vec3( 1.3, 1.14, 0.7 ), smoothstep( 0.52, 0.74, groundNoise( vGround / 23.0 + 3.0 ) ) * 0.55 );
+turf = mix( turf, turf * vec3( 0.72, 0.86, 0.68 ), smoothstep( 0.58, 0.8, groundNoise( vGround / 15.0 + 11.0 ) ) * 0.65 );
+turf *= 1.0 + 0.09 * ( step( 0.5, fract( ( vGround.x * 0.8 + vGround.y * 0.6 ) / 4.4 ) ) - 0.5 ) * step( 0.55, groundNoise( vGround / 120.0 + 7.0 ) );
+turf *= 0.9 + 0.2 * groundNoise( vGround / 0.35 );
+diffuseColor.rgb = mix( diffuseColor.rgb, turf, green );
 diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 
 	};
@@ -435,7 +454,37 @@ function buildRoads( city, colliders, group, at ) {
 
 	}
 
+	// Where streets meet: a point three or more arms of them leave from, and the widest of them
+	// there. A street's lines stop short of it, behind a stop line.
+	const meets = new Map();
 	for ( const [ line, width, kind, heights ] of city.roads ) {
+
+		if ( kind === 'path' || width < 6 || heights ) continue;
+		for ( let k = 0; k < line.length; k += 2 ) {
+
+			const key = `${ line[ k ] },${ line[ k + 1 ] }`;
+			const meet = meets.get( key ) ?? { arms: 0, width: 0, ways: 0 };
+			meet.arms += k === 0 || k === line.length - 2 ? 1 : 2;
+			meet.width = Math.max( meet.width, width );
+			meet.ways ++;
+			meets.set( key, meet );
+
+		}
+
+	}
+
+	let roadNumber = 0;
+	for ( const [ line, width, kind, heights ] of city.roads ) {
+
+		roadNumber ++;
+		// This street's junctions: where, and how far from each its lines stop.
+		const junctions = [];
+		if ( kind !== 'path' && width >= 7 && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
+
+			const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
+			if ( meet && meet.ways > 1 && meet.arms >= 3 ) junctions.push( { at: new Vector2( dm( line[ k ] ), dm( line[ k + 1 ] ) ), clear: meet.width / 2 + 1.2 } );
+
+		}
 
 		// Bridges at their decks' heights; the rest every DRAPE m along, over the ground there.
 		const p = heights ? points( line ) : drape( points( line ) );
@@ -481,7 +530,8 @@ function buildRoads( city, colliders, group, at ) {
 		} );
 		const target = kind === 'path' ? paths : roads;
 		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
-		let along = 0;
+		// (Each street's wear starts somewhere of its own along the pattern.)
+		let along = ( roadNumber * 37.7 ) % 600;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const a = p[ i ], b = p[ i + 1 ];
@@ -529,10 +579,12 @@ function buildRoads( city, colliders, group, at ) {
 				// A stripe from s0 to s1 m along, `off` m left of the middle.
 				const stripe = ( paint, off, s0, s1 ) => {
 
-					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / 2 ) );
+					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length ? 0.8 : 2 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
+						const mid = ( from + to ) / 2;
+						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
 						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
 						const wx = normal.x * 0.07, wy = normal.y * 0.07;
@@ -541,6 +593,46 @@ function buildRoads( city, colliders, group, at ) {
 					}
 
 				};
+
+				// The junctions by this stretch: how far along it each is.
+				const near = [];
+				for ( const j of junctions ) {
+
+					const s = ( j.at.x - a.x ) * dir.x + ( j.at.y - a.y ) * dir.y;
+					if ( s < - j.clear - 1 || s > length + j.clear + 1 ) continue;
+					if ( Math.abs( ( j.at.x - a.x ) * normal.x + ( j.at.y - a.y ) * normal.y ) > 2 ) continue;
+					near.push( { s, clear: j.clear } );
+
+				}
+
+				// A stop line across the lanes coming up to each junction (they drive on the right).
+				const bar = ( s, off0, off1 ) => {
+
+					const pieces = Math.max( 1, Math.ceil( Math.abs( off1 - off0 ) / 2 ) );
+					for ( let k = 0; k < pieces; k ++ ) {
+
+						const o0 = off0 + ( off1 - off0 ) * k / pieces, o1 = off0 + ( off1 - off0 ) * ( k + 1 ) / pieces;
+						const q = ( o, t ) => {
+
+							const v = a.clone().addScaledVector( dir, s + t ).addScaledVector( normal, o );
+							return [ - v.x, surface( 0.5 - o / width, Math.min( 1, Math.max( 0, ( s + t ) / length ) ) ), v.y ];
+
+						};
+
+						lines.white.quad( q( o0, - 0.2 ), q( o1, - 0.2 ), q( o1, 0.2 ), q( o0, 0.2 ) );
+
+					}
+
+				};
+
+				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
+				if ( width >= 9 ) for ( const j of near ) {
+
+					const before = j.s - j.clear + 0.3, after = j.s + j.clear - 0.3;
+					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
+					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
+
+				}
 
 				const dashes = ( paint, off, on, gap ) => {
 
