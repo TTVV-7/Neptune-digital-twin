@@ -20,7 +20,7 @@
 import { HttpError, isObject, json, readJson } from '../http.js';
 import { LOG, PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, logRow, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
 import { authenticate, credentials, database } from './players.js';
-import { MINE, limitCoins } from './coins.js';
+import { MINE, limitCoins, stateOf } from './coins.js';
 
 export async function postBase( { request, env, now } ) {
 
@@ -62,7 +62,7 @@ export async function collectBase( { request, env, now } ) {
 		AND COALESCE( ( SELECT MAX( t.id ) FROM base_takes t WHERE t.building = ?2 AND t.player_id IN ${ MINE( 'p' ) } ), 0 ) = ?9` )
 		.bind( id, building, Math.round( clock ), now, units, coins, day, producer.drill ? null : now, producer.last ).run();
 	if ( result.meta?.changes !== 1 ) refuse( 'busy', 'That was collected just now', await baseOf( db, id, now ) );
-	return json( { ...await baseOf( db, id, now ), got: { building, units, coins } } );
+	return json( await withCoins( db, id, now, { building, units, coins } ) );
 
 }
 
@@ -80,7 +80,7 @@ export async function sellBase( { request, env, now } ) {
 	const result = await db.prepare( 'UPDATE base_takes SET sold_at = ?2, coins = ?3, day = ?4 WHERE id = ?1 AND sold_at IS NULL' )
 		.bind( producer.carrying.row, now, coins, day ).run();
 	if ( result.meta?.changes !== 1 ) refuse( 'busy', 'That was sold just now', await baseOf( db, id, now ) );
-	return json( { ...await baseOf( db, id, now ), got: { building: item.id, units: 1, coins } } );
+	return json( await withCoins( db, id, now, { building: item.id, units: 1, coins } ) );
 
 }
 
@@ -100,7 +100,7 @@ export async function claimLog( { request, env, now } ) {
 		AND NOT EXISTS ( SELECT 1 FROM base_takes t WHERE t.building = ?2 AND t.player_id IN ${ MINE( 'p' ) } )` )
 		.bind( id, row, now, one.coins, dayOf( now ) ).run();
 	if ( result.meta?.changes !== 1 ) refuse( 'claimed', 'You have that one already', await baseOf( db, id, now ) );
-	return json( { ...await baseOf( db, id, now ), got: { goal: one.id, units: 0, coins: one.coins } } );
+	return json( await withCoins( db, id, now, { goal: one.id, units: 0, coins: one.coins } ) );
 
 }
 
@@ -163,6 +163,15 @@ async function asker( request, env ) {
 	await limitCoins( env, id );
 	await authenticate( db, id, secret );
 	return { db, id, body };
+
+}
+
+// The base after a collect, sale or log goal, `got` what it paid, and the coins as they are now
+// (stateOf's, under `coins`), read at once so the page needn't ask for its balance after.
+async function withCoins( db, id, now, got ) {
+
+	const [ base, coins ] = await Promise.all( [ baseOf( db, id, now ), stateOf( db, id ) ] );
+	return { ...base, got, coins };
 
 }
 

@@ -1,6 +1,6 @@
 import { send } from './api.js';
 import { PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, producerOf, stockOf } from './base-rules.js';
-import { addBaseCoins, ownedItems, refreshCoins, testing } from './coins.js';
+import { addBaseCoins, ownedItems, refreshCoins, takeCoins, testing } from './coins.js';
 
 // The page's side of your Moon base (base-rules.js, worker/drive/base.js; docs/world-drive.md "Your
 // Moon base"): the base's state as the Worker last said it, what each building has made since
@@ -92,10 +92,23 @@ async function act( path, player, id, key = 'building' ) {
 
 	const answer = await send( 'POST', path, { id: player.id, secret: player.secret, [ key ]: id } );
 	if ( answer.body?.producers ) take( answer.body );
-	if ( answer.ok && answer.body.got?.coins ) await refreshCoins( player );
+	// The answer has the coins after it (worker/drive/base.js's withCoins); asked for only if not.
+	if ( answer.ok && answer.body.got?.coins ) {
+
+		if ( answer.body.coins ) takeCoins( player.id, answer.body.coins );
+		else await refreshCoins( player );
+
+	}
 	if ( answer.ok ) return { ok: true, got: answer.body.got };
 	if ( ! answer.status ) return { ok: false, reason: 'offline' };
 	return { ok: false, reason: answer.body?.reason ?? answer.body?.error ?? 'error' };
+
+}
+
+// The base as an answer had it (a base build's, coins.js's buy).
+export function takeBase( body ) {
+
+	if ( body && ! testing() ) take( body );
 
 }
 
