@@ -1,13 +1,34 @@
-import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage } from './colony-rules.js';
+
+// A local ride only. The packed truck faces +X, the driver faces -Z.
+export const COLONY_TRUCK = {
+	id: 'colony-ore-truck', name: 'Mars ore hauler', topSpeed: 108,
+	item: { id: 'colony-ore-truck', drive: { topSpeed: 108, accel: 7, brake: 13, reverse: 24 } },
+	async build() {
+
+		const art = await loadArt( 'colony-ore-truck' );
+		if ( ! art ) throw new Error( 'Hauler unavailable' );
+		const truck = art.clone();
+		truck.rotation.y = Math.PI / 2;
+		const length = new Box3().setFromObject( truck ).getSize( new Vector3() ).z;
+		truck.scale.setScalar( 7.5 / length );
+		truck.getObjectByName( 'ore' ).name = 'hauler-load';
+		const model = new Group();
+		model.add( truck );
+		return model;
+
+	},
+};
 
 // Your Mars colony, drawn (docs/world-drive.md, "Your Mars colony"; colony-rules.js, colony.js): the
 // grid on the plain by Jezero, its ice, the lander you came in (the HQ, with its unloading ring) and
 // what you've built, each on its own cell; and out on the plain the quarry, its rocks to smash. A
-// green beam over the HQ and an orange one over the quarry find them from far off.
+// green beam marks HQ and an orange ground ring marks the quarry.
 //
 // Smashing: a rock driven into at SMASH m/s or more breaks (onSmash says if it goes on the truck: a
 // full truck, and it holds) into chunks that tumble in Mars's gravity; slower, it's solid (each has
@@ -20,8 +41,8 @@ import { COLONY, GRID, HQ, ICE, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelO
 const NEAR = 2500;
 const FAR = 3200;
 const BEAM_NEAR = 8000;
-// The quarry's rocks are built within ROCKS_NEAR m of its middle.
-const ROCKS_NEAR = 1400;
+// Build all ore within ROCKS_NEAR m of HQ.
+const ROCKS_NEAR = 2700;
 // Unloading: in the HQ's ring, slower than SLOW m/s; again once REARM m further off. The button
 // shows within OFFER m more.
 const SLOW = 14;
@@ -29,12 +50,11 @@ const REARM = 20;
 const OFFER = 40;
 // Smashing: a rock this close (m, past its edge and the car's half-length) along the way the car's
 // going within LOOK s.
-const CAR_HALF = 2.2;
+const CAR_HALF = 3.75;
 const LOOK = 0.15;
 const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
 const ORANGE = 0xff8a3d;
-const ORANGE_CSS = '#ffa060';
 const GRAVITY = 3.71;
 
 // bodyOf( id ): a world's body; colony(): colony.js's colonyNow(); gone( id ): whether a rock's down
@@ -43,7 +63,7 @@ const GRAVITY = 3.71;
 // the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
 // which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
 // colony.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
 
 	let world = null;
 	const built = new Map();
@@ -51,7 +71,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	const colliders = new Group();
 	colliders.name = 'mars-colony-colliders';
 	const chunks = [];
-	let grid = null;
+	let grid = null, traffic = null;
+	let gridZones, zoneLayer;
 	let gridLand = 0;
 	let gridStage = 0;
 	let skyK = 0;
@@ -59,7 +80,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	let since = 1;
 	let armed = true;
 	let offered = null;
-	let pile = null;
+	let pile = null, lastPivot = null, bed = null;
 	let last = null;
 	let refusedAt = 0;
 
@@ -97,7 +118,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		if ( mark ) dispose( mark );
 		mark = null;
 		if ( ! cell || ! anchor ) return;
-		const colour = { ok: GREEN, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
+		const colour = ZONES[ look ]?.color ?? { ok: GREEN, warn: 0xffb740, bad: 0xff4d4d, chosen: 0xffffff }[ look ] ?? GREEN;
 		const { east, north } = cellMiddle( cell.x, cell.y );
 		const model = new Group();
 		model.userData.key = key;
@@ -111,7 +132,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		model.add( edge );
 		if ( kind ) {
 
-			const makers = { solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
+			const makers = { exchange: makeLab, glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse };
 			const ghost = ( makers[ kind ] ?? makeDepot )( { art: false } ).model;
 			ghost.traverse( child => {
 
@@ -186,22 +207,47 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const here = offsetOf( focus );
 		const fromHQ = Math.hypot( here.east, here.north );
-		const fromQuarry = Math.hypot( here.east - QUARRY.east, here.north - QUARRY.north );
 		const now = colony();
 		since += dt;
 		const look = since >= 0.5;
 		if ( look ) since = 0;
+		if ( look && car && now && ( car.above ?? 0 ) < 5 ) {
+
+			for ( const site of BIOMES ) {
+
+				if ( ! now.found?.includes( site.id ) && Math.hypot( here.east - site.east, here.north - site.north ) <= 160 ) onDiscover( site );
+
+			}
+
+		}
 
 		// The colony: its grid, lander and buildings near the car.
 		if ( fromHQ < NEAR ) {
 
 			if ( grid && ( ( now && ( now.land ?? 0 ) !== gridLand ) || stage.n !== gridStage ) ) dropGrid();
 			if ( ! grid ) makeGrid( body, now?.land ?? 0, stage.n );
+			if ( gridZones !== now?.zones ) drawZones( now?.zones );
 			if ( look && now ) {
 
 				const parts = partsOf( now );
+				const layout = Array.from( parts.keys() ).join( '|' ) + now.techs?.includes( 'stacked' ) + now.places.map( p => p.mk ?? 1 ).join( ',' );
+				if ( traffic?.layout !== layout ) {
+
+					if ( traffic ) dispose( traffic.group );
+					traffic = makeTraffic( now, groundAt );
+					traffic.layout = layout;
+					grid.add( traffic.group );
+
+				}
 				for ( const [ key, part ] of parts ) if ( ! built.has( key ) ) build( body, key, part );
 				for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
+
+			}
+
+			if ( traffic && now ) {
+
+				traffic.group.visible = fromHQ < 350;
+				if ( traffic.group.visible ) traffic.update( dt, now );
 
 			}
 
@@ -219,16 +265,30 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		// The beams.
 		beamNear( body, 'hq', fromHQ, { east: 0, north: 0 }, `${ levelOf( now ).icon } Your Mars colony`, GREEN, GREEN_CSS, 140 );
-		beamNear( body, 'quarry', fromQuarry, QUARRY, '⛏️ Quarry: smash rocks for ore', ORANGE, ORANGE_CSS, QUARRY.radius + 40 );
 
-		// The quarry's rocks.
-		if ( fromQuarry < ROCKS_NEAR ) {
+		// Ore rocks.
+		if ( fromHQ < ROCKS_NEAR ) {
 
 			if ( ! rocks ) makeRocks( body );
 			if ( look ) keepRocks();
+			if ( now ) for ( const site of BIOMES ) {
+
+				const pit = now.digs?.[ site.id ];
+				if ( ! pit ) continue;
+				const id = 'dig-' + site.id;
+				const flag = rocks.group.getObjectByName( id );
+				if ( ! flag.userData.rig ) {
+
+					flag.userData.rig = makePit();
+					flag.add( flag.userData.rig );
+
+				}
+				if ( car && ( car.above ?? 0 ) < 5 && pit.stock + 1e-8 >= site.amount && Math.hypot( here.east - site.east, here.north - site.north ) < 11 && ! gone( id ) ) onSmash( rockOf( id ) );
+
+			}
 			if ( car ) smashing( here, speed, car );
 
-		} else if ( fromQuarry > ROCKS_NEAR * 1.2 ) dropRocks();
+		} else if ( fromHQ > ROCKS_NEAR * 1.2 ) dropRocks();
 
 		// Unloading: into the HQ's ring with ore on.
 		const ore = load();
@@ -261,7 +321,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		}
 
-		offered = ore && armed ? { id: 'unload', d: fromHQ, near: fromHQ < HQ.reach + OFFER, icon: '🪨', name: 'Unload ore', ore } : null;
+		offered = ore && armed ? { id: 'unload', d: fromHQ, near: fromHQ < HQ.reach + OFFER, icon: '🪨', name: 'Unload cargo', ore } : null;
 		keepPile();
 
 	}
@@ -277,7 +337,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
+		const makers = { exchange: makeLab, glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -326,7 +386,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	// The grid: faint lines over the plain (the land bought and all), the ice cells pale, each draped
 	// on the ground.
-	function makeGrid( body, land = 0, stage = 0 ) {
+	function makeGrid( body, land, stage ) {
 
 		const model = new Group();
 		model.name = 'mars-colony-grid';
@@ -357,17 +417,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const lines = new BufferGeometry();
 		lines.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
 		model.add( new LineSegments( lines, new LineBasicMaterial( { color: 0xfff0dc, transparent: true, opacity: 0.32, depthWrite: false } ) ) );
-		const ice = new MeshStandardMaterial( { color: 0xe8f6ff, emissive: 0x3a6a88, emissiveIntensity: 0.25, roughness: 0.4, transparent: true, opacity: 0.85 } );
-		for ( const [ x, y ] of ICE ) {
-
-			if ( x < lo || y < lo || x > hi || y > hi ) continue;
-			const { east, north } = cellMiddle( x, y );
-			const patch = drape( ( de, dn ) => ground( east + de, north + dn ) + 0.18, GRID.cell - 1.2, 6 );
-			patch.material = ice;
-			patch.position.set( east, 0, - north );
-			model.add( patch );
-
-		}
+		model.add( groundIce( ground, lo, hi ) );
 
 		// Terraformed far enough: meltwater pools round the grid (Thaw), and lichen (Green Mars).
 		if ( stage >= 4 ) {
@@ -401,15 +451,27 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
+	// Batch the terrain patches by colour. Repainting leaves the roads and walkers intact.
+	function drawZones( zones ) {
+
+		if ( zoneLayer ) dispose( zoneLayer );
+		gridZones = zones;
+		zoneLayer = makeZoneLayer( zones, groundAt );
+		grid.add( zoneLayer );
+
+	}
+
 	function dropGrid() {
 
 		if ( ! grid ) return;
+		traffic = null;
 		dispose( grid );
+		gridZones = zoneLayer = null;
 		grid = null;
 
 	}
 
-	// The quarry's rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
+	// Ore rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
 	function makeRocks( body ) {
 
 		const geometry = new IcosahedronGeometry( 0.5, 1 );
@@ -418,7 +480,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			const v = new Vector3().fromBufferAttribute( p, i );
 			const k = 0.82 + 0.36 * Math.abs( Math.sin( v.x * 9.1 + v.y * 4.7 ) * Math.cos( v.z * 7.3 ) );
-			p.setXYZ( i, v.x * k, v.y * k * 0.75, v.z * k );
+			p.setXYZ( i, v.x * k, v.y * k * 0.96, v.z * k );
 
 		}
 
@@ -428,7 +490,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		mesh.name = 'mars-colony-rocks';
 		const veins = new InstancedMesh( new SphereGeometry( 0.12, 6, 4 ), new MeshBasicMaterial( { color: 0xffb347 } ), ROCKS.length * 3 );
 		const group = new Group();
-		group.add( mesh, veins );
+		group.add( mesh, veins, makeRing( body, QUARRY.radius, QUARRY, ORANGE ) );
 		const walls = new Group();
 		walls.name = 'mars-colony-rock-walls';
 		const hidden = new MeshBasicMaterial( { visible: false } );
@@ -437,10 +499,10 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 			const frame = new Group();
 			const spot = placeAt( rock.east, rock.north );
-			placeOn( body, frame, spot.lat, spot.lon, rock.yaw, - rock.size * 0.15 );
+			placeOn( body, frame, spot.lat, spot.lon, rock.yaw, - rock.size * 0.04 );
 			frames.push( frame );
 			const wall = box( rock.size * 0.85, rock.size * 0.8, rock.size * 0.85, hidden, 0, rock.size * 0.4, 0 );
-			placeOn( body, wall, spot.lat, spot.lon, rock.yaw, - rock.size * 0.15 );
+			placeOn( body, wall, spot.lat, spot.lon, rock.yaw, - rock.size * 0.04 );
 			wall.updateMatrix();
 			// (A box placed as the frame is, lifted by half its height in the frame's up.)
 			wall.translateY( rock.size * 0.4 );
@@ -452,7 +514,39 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		body.group.add( group );
 		colliders.add( walls );
 		if ( ! colliders.parent ) body.group.add( colliders );
-		rocks = { group, mesh, veins, walls, frames, shown: new Map() };
+		rocks = { group, mesh, veins, walls, frames, shown: new Map(), models: new Map() };
+		for ( const site of BIOMES ) {
+
+			const flag = new Group();
+			flag.name = 'dig-' + site.id;
+			flag.add( box( 0.1, 3, 0.1, new MeshStandardMaterial( { color: 0x30333a } ), 0, 1.5, 0 ),
+				box( 1.4, 0.75, 0.08, new MeshBasicMaterial( { color: 0xffce54 } ), 0.7, 2.6, 0 ) );
+			const spot = placeAt( site.east, site.north );
+			placeOn( body, flag, spot.lat, spot.lon, 0, 0 );
+			group.add( flag );
+			loadArt( 'colony-rock-' + site.id ).then( art => {
+
+				if ( ! art || rocks?.group !== group ) return;
+				const parts = [];
+				const count = ROCKS.filter( rock => rock.biome === site.id ).length;
+				art.updateMatrixWorld();
+				art.traverse( node => {
+
+					if ( ! node.isMesh ) return;
+					// Keep meshopt's scale and offset out of the quantized vertex buffer.
+					const part = new InstancedMesh( node.geometry.clone(), node.material, count );
+					part.userData.local = node.matrixWorld.clone();
+					parts.push( part );
+
+				} );
+				if ( ! parts.length ) return;
+				group.add( ...parts );
+				rocks.models.set( site.id, parts );
+				keepRocks( true );
+
+			} );
+
+		}
 		keepRocks( true );
 
 	}
@@ -472,13 +566,21 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			frame.updateMatrix();
 			s.setScalar( up ? rock.size : 0 );
 			m.compose( frame.position, frame.quaternion, s );
+			const parts = rocks.models.get( rock.biome );
+			if ( parts ) {
+
+				for ( const part of parts ) part.setMatrixAt( rock.index, m.clone().multiply( part.userData.local ) );
+				s.setScalar( 0 );
+				m.compose( frame.position, frame.quaternion, s );
+
+			}
 			m.multiply( new Matrix4().makeTranslation( 0, 0.35, 0 ) );
 			rocks.mesh.setMatrixAt( i, m );
 			for ( let k = 0; k < 3; k ++ ) {
 
 				const a = ( i * 3 + k ) * 2.4;
 				v.set( Math.cos( a ) * 0.42, 0.3 + 0.12 * k, Math.sin( a ) * 0.42 ).multiplyScalar( rock.size );
-				m.compose( v.applyQuaternion( frame.quaternion ).add( frame.position ), q, s.setScalar( up ? rock.size * 0.9 : 0 ) );
+				m.compose( v.applyQuaternion( frame.quaternion ).add( frame.position ), q, s.setScalar( up && ! parts ? rock.size * 0.9 : 0 ) );
 				rocks.veins.setMatrixAt( i * 3 + k, m );
 
 			}
@@ -491,6 +593,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		if ( changed ) {
 
+			for ( const parts of rocks.models.values() ) for ( const part of parts ) {
+
+				part.instanceMatrix.needsUpdate = true;
+				part.computeBoundingSphere();
+
+			}
 			rocks.mesh.instanceMatrix.needsUpdate = true;
 			rocks.veins.instanceMatrix.needsUpdate = true;
 			rocks.mesh.computeBoundingSphere();
@@ -522,12 +630,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		const ue = de / moved, un = dn / moved;
 		for ( const rock of ROCKS ) {
 
-			if ( gone( rock.id ) ) continue;
 			const re = rock.east - here.east, rn = rock.north - here.north;
 			const ahead = re * ue + rn * un;
 			const across = Math.abs( re * un - rn * ue );
 			const radius = rock.size / 2;
-			if ( across > radius + 1.2 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
+			if ( across > radius + 1.7 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
+			if ( gone( rock.id ) ) continue;
 			if ( onSmash( rock ) ) burst( rock, ue, un, Math.abs( speed ) );
 			else if ( performance.now() - refusedAt > 4000 ) {
 
@@ -663,7 +771,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		} else if ( d > BEAM_NEAR * 1.2 && beams.has( key ) ) dropBeam( key );
 		const sign = beams.get( key )?.userData.sign;
-		if ( sign ) sign.visible = d > hide;
+		if ( sign ) {
+
+			sign.visible = d > hide;
+			sign.position.y = hide < 0 ? 6 : 50;
+
+		}
 
 	}
 
@@ -680,7 +793,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	function keepPile() {
 
 		const ore = world === COLONY.world ? load() : 0;
-		const car = ore ? carObject() : null;
+		const pivot = world === COLONY.world ? carObject() : null;
+		if ( pivot !== lastPivot ) {
+
+			lastPivot = pivot;
+			bed = pivot?.getObjectByName( 'hauler-load' );
+
+		}
+		if ( bed ) bed.visible = ore > 0;
+		const car = ore && ! bed ? pivot : null;
 		const size = Math.ceil( ore / 15 );
 		if ( pile && ( ! car || pile.parent !== car || pile.userData.size !== size ) ) {
 
@@ -717,6 +838,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	}
 
 	return {
+		visitors: () => traffic?.group.visible ? traffic.visitors : [],
 		setWorld,
 		update,
 		colliders,
@@ -758,6 +880,275 @@ function powerShare( colony ) {
 
 }
 
+// Grid coordinates here use local +Z south. Each edge is paved once, widest route first.
+function makePit() {
+
+	const pit = new Group();
+	const profile = [ [ 0, 0.12 ], [ 3, 0.12 ], [ 3.2, 0.7 ], [ 4.5, 0.7 ], [ 4.7, 1.3 ], [ 6, 1.3 ], [ 6.2, 1.9 ], [ 7, 1.9 ], [ 9, - 0.4 ] ];
+	const soil = new MeshStandardMaterial( { color: 0x994a30, flatShading: true, side: DoubleSide } );
+	pit.add( new Mesh( new LatheGeometry( profile.map( ( [ r, y ] ) => new Vector2( r, y ) ), 14 ), soil ) );
+	const heap = new Mesh( new CylinderGeometry( 0.6, 3, 3.8, 7 ), soil );
+	heap.position.set( - 7, 1.7, 2 );
+	const paint = new MeshStandardMaterial( { color: 0xffa329 } );
+	const iron = new MeshStandardMaterial( { color: 0x343440 } );
+	pit.add( heap, box( 3, 1, 2, iron, 4, 1, 0 ), box( 4, 0.5, 1, paint, 3, 6, 0 ),
+		box( 0.4, 6, 0.4, iron, 1.4, 3, 0 ), box( 1, 2, 1, paint, 1.4, 4, 0 ) );
+	for ( const z of [ - 0.5, 0.5 ] ) pit.add( box( 0.4, 5, 0.4, paint, 4, 3.6, z ) );
+	return pit;
+
+}
+
+export function makeTraffic( colony, ground, load = loadArt ) {
+
+	const group = new Group();
+	const edges = new Set(), vertices = [];
+	const cell = GRID.cell;
+	const point = ( x, z ) => new Vector3( x, ground( x, - z ) + 0.24, z );
+	function route( x, z, road = false ) {
+
+		const path = [ point( 0, 0 ) ];
+		let i = 0, j = 0;
+		while ( i !== x || j !== z ) {
+
+			const across = i !== x && ( ! road || j === Math.round( i * z / x ) );
+			const a = path.at( - 1 );
+			if ( across ) i += Math.sign( x );
+			else j += Math.sign( z );
+			const b = point( i * cell, j * cell );
+			path.push( b );
+			const key = `${ a.x + b.x },${ a.z + b.z }`;
+			if ( edges.has( key ) ) continue;
+			edges.add( key );
+			const width = road ? 2.1 : 0.85;
+			const side = new Vector3( across ? 0 : width, across ? 0 : 0.04, across ? width : 0 );
+			const left = a.clone().add( side ), right = b.clone().add( side );
+			side.x *= - 1;
+			side.z *= - 1;
+			const near = a.clone().add( side ), far = b.clone().add( side );
+			for ( const v of [ left, right, near, near, right, far ] ) vertices.push( v.x, v.y, v.z );
+
+		}
+		return path;
+
+	}
+
+	const limit = rangeOf( colony ).size / 2;
+	const highway = route( limit, Math.round( - limit * QUARRY.north / QUARRY.east ), true );
+	const corner = n => n - GRID.size / 2 + ( n >= GRID.size / 2 ? 1 : 0 );
+	const paths = colony.places.map( p => route( corner( p.x ), - corner( p.y ) ) );
+	// Join home and workplace paths at their last shared junction.
+	const homes = [], jobs = [];
+	colony.places.forEach( ( p, i ) => {
+
+		const kind = kindOf( p.k );
+		for ( let j = 0; j < bedsOf( colony, p ); j ++ ) homes.push( paths[ i ] );
+		for ( let j = 0; j < ( kind.crew ?? 0 ) * timesOf( p ); j ++ ) jobs.push( paths[ i ] );
+
+	} );
+	const commutes = jobs.slice( 0, Math.min( 30, homes.length ) ).map( ( job, i ) => {
+
+		const home = homes[ i ];
+		let fork = 1;
+		while ( fork < Math.min( home.length, job.length ) && home[ fork ].equals( job[ fork ] ) ) fork ++;
+		return home.slice( fork - 1 ).reverse().concat( job.slice( fork ) );
+
+	} );
+	const paving = new BufferGeometry();
+	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x53423c, side: DoubleSide } ) );
+	group.add( roads );
+
+	// Merge coloured parts once per model. All walkers share a second batch for swinging legs.
+	function batch( count, parts ) {
+
+		const pieces = parts.map( ( [ tint, x, y, z, w, h, d ] ) => {
+
+			const piece = new BoxGeometry( w, h, d ).translate( x, y, z );
+			const colors = new Float32Array( piece.attributes.position.count * 3 );
+			const color = new Color( tint );
+			for ( let i = 0; i < colors.length; i += 3 ) color.toArray( colors, i );
+			return piece.setAttribute( 'color', new BufferAttribute( colors, 3 ) );
+
+		} );
+		const mesh = new InstancedMesh( mergeGeometries( pieces ), new MeshStandardMaterial( { vertexColors: true } ), count );
+		mesh.boundingSphere = new Sphere( new Vector3(), limit * cell * 1.6 );
+		group.add( mesh );
+		return mesh;
+
+	}
+
+	const suit = 0xfff5db, glass = 0x14364a, orange = 0xff8426;
+	const people = batch( 30, [
+		[ suit, 0, 1, 0, 0.65, 0.8, 0.48 ], [ orange, 0, 1.1, - 0.3, 0.48, 0.6, 0.3 ],
+		[ suit, 0, 1.65, 0, 0.64, 0.57, 0.6 ], [ glass, 0, 1.65, 0.3, 0.56, 0.33, 0.1 ],
+		... [ - 0.41, 0.41 ].map( x => [ suit, x, 1.06, 0, 0.18, 0.6, 0.23 ] ),
+	] );
+	const legs = batch( 60, [ [ suit, 0, - 0.3, 0, 0.22, 0.6, 0.27 ], [ glass, 0, - 0.6, 0.04, 0.24, 0.16, 0.35 ] ] );
+	const cars = batch( 6, [
+		[ orange, 0, 0.6, 0, 1.3, 0.56, 2.5 ], [ glass, 0, 1, 0.44, 1.2, 0.54, 1.16 ],
+		[ suit, 0, 1.32, 0.44, 1.3, 0.12, 1.2 ],
+		... [ - 0.7, 0.7 ].flatMap( x => [ - 0.8, 0.8 ].map( z => [ 0x242322, x, 0.34, z, 0.36, 0.68, 0.68 ] ) ),
+	] );
+	const pose = new Matrix4(), limb = new Matrix4(), swing = new Matrix4(), pos = new Vector3();
+	let time = 0, seen = true;
+	roads.onBeforeRender = () => seen = true;
+	const visitors = [], batches = [];
+	const SILTBELL_SIZE = new Vector3( 2.2, 2.2, 2.2 );
+	let loading = false, count = 0, lastCheck = - 1;
+
+	function loadVisitors() {
+
+		loading = true;
+		load( 'colony-martian' ).then( art => {
+
+			if ( ! art || ! group.parent ) return;
+			art.updateMatrixWorld();
+			for ( const part of art.children ) part.traverse( piece => {
+
+				if ( ! piece.isMesh ) return;
+				const mesh = new InstancedMesh( piece.geometry.clone(), piece.material, 8 );
+				mesh.count = 0;
+				mesh.frustumCulled = false;
+				group.add( mesh );
+				const local = part.matrixWorld.clone().invert().multiply( piece.matrixWorld );
+				batches.push( { mesh, local, part } );
+
+			} );
+
+		} );
+
+	}
+
+	function walkVisitors( dt, now ) {
+
+		if ( time - lastCheck >= 0.5 ) {
+
+			count = visitorCount( now );
+			lastCheck = time;
+
+		}
+		if ( count && ! loading ) loadVisitors();
+		if ( ! batches.length ) return;
+		if ( visitors.length > count ) visitors.length = count;
+		for ( let i = 0; i < count; i ++ ) {
+
+			const need = martianNeed( now, i, now.at, count );
+			if ( ! visitors[ i ] || ( need && visitors[ i ].likes !== need.likes && visitors[ i ].distance <= highway.length - 1 ) ) {
+
+				const favourite = colony.places.findIndex( p => p.k === need?.likes );
+				const path = paths[ favourite ] ?? paths[ i % paths.length ];
+				const approach = highway.slice().reverse();
+				// Enter from the plain, then shuttle between HQ and a favourite building.
+				const route = path ? approach.concat( path.slice( 1 ) ) : approach;
+				const distance = i === 0 ? 0 : approach.length - 2 - ( i - 1 ) * 0.84;
+				visitors[ i ] = { route, likes: need?.likes, position: new Vector3(), distance: visitors[ i ]?.distance ?? Math.max( 0, distance ), direction: 1, wait: 0 };
+
+			}
+			const v = visitors[ i ];
+			v.need = need;
+			const end = v.route.length - 1.15 - i * 0.08;
+			const start = paths.length ? highway.length - 1 : 0;
+			v.wait -= dt;
+			if ( v.wait <= 0 ) {
+
+				v.distance += v.direction * dt * 2.3 / cell;
+				if ( v.distance >= end ) {
+
+					v.distance = end;
+					v.direction = - 1;
+					v.wait = 7 + i % 5;
+
+				} else if ( v.direction < 0 && v.distance <= start ) {
+
+					v.distance = start;
+					v.direction = 1;
+
+				}
+
+			}
+			const step = Math.floor( v.distance );
+			const a = v.route[ step ], b = v.route[ step + 1 ];
+			v.position.lerpVectors( a, b, v.distance - step );
+			pose.makeRotationY( Math.atan2( b.x - a.x, b.z - a.z ) + ( v.direction < 0 ? Math.PI : 0 ) ).setPosition( v.position );
+			pose.scale( SILTBELL_SIZE ); // Big enough to see from the overhead view next to buildings.
+			pose.multiply( swing.makeTranslation( - 0.55, 0, 0 ) );
+			v.position.setFromMatrixPosition( pose );
+			for ( const { mesh, part, local } of batches ) {
+
+				limb.copy( part.matrix );
+				if ( part.name.startsWith( 'leg_' ) && v.wait <= 0 ) limb.multiply( swing.makeRotationX( 0.55 * Math.sin( time * 10 + i + Number( part.name.at( - 1 ) ) * 2.094 ) ) );
+				if ( part.name === 'head' || part.name === 'glow' ) limb.elements[ 13 ] += 0.045 * Math.sin( time * 6 + i );
+				mesh.setMatrixAt( i, limb.multiply( local ).premultiply( pose ) );
+
+			}
+
+		}
+		for ( const { mesh } of batches ) {
+
+			mesh.count = count;
+			mesh.instanceMatrix.needsUpdate = true;
+
+		}
+
+	}
+
+
+	function move( mesh, index, path, speed, offset ) {
+
+		const length = path.length - 1;
+		const phase = ( time * speed / cell + offset * 2 * length ) % ( 2 * length );
+		const direction = phase < length ? 1 : - 1;
+		const distance = direction > 0 ? phase : 2 * length - phase;
+		const step = Math.min( length - 1, Math.floor( distance ) );
+		const a = path[ step ], b = path[ step + 1 ];
+		pos.lerpVectors( a, b, distance - step );
+		const angle = Math.atan2( ( b.x - a.x ) * direction, ( b.z - a.z ) * direction );
+		pose.makeRotationY( angle ).setPosition( pos );
+		if ( mesh === cars ) pose.multiply( limb.makeTranslation( 0.95, 0, 0 ) );
+		else {
+
+			const stride = Math.sin( time * 8 + index );
+			pose.elements[ 13 ] += 0.07 * stride * stride;
+			for ( let k = 0; k < 2; k ++ ) {
+
+				const sign = k * 2 - 1;
+				limb.makeTranslation( sign * 0.16, 0.68, 0 ).multiply( swing.makeRotationX( stride * sign * 0.5 ) );
+				legs.setMatrixAt( 2 * index + k, limb.premultiply( pose ) );
+
+			}
+
+		}
+		mesh.setMatrixAt( index, pose );
+
+	}
+
+	function update( dt, now ) {
+
+		if ( ! seen ) return;
+		seen = false;
+		time += dt;
+		walkVisitors( dt, now );
+		people.count = 0;
+		const workers = Math.min( commutes.length, Math.floor( now.people ?? 0 ) );
+		for ( let i = 0; i < workers; i ++ ) {
+
+			const path = commutes[ Math.floor( i * commutes.length / workers ) ];
+			const clock = ( now.at / 1000 + 240 - i * 1.7 ) % 240;
+			const progress = clock % 120 / Math.min( 68, ( path.length - 1 ) * cell / 1.65 );
+			if ( progress < 1 ) move( people, people.count ++, path, 0, ( progress + Math.floor( clock / 120 ) ) / 2 );
+
+		}
+		legs.count = people.count * 2;
+		cars.count = Math.min( 6, Math.floor( paths.length / 3 ) );
+		for ( let i = 0; i < cars.count; i ++ ) move( cars, i, highway, 6, ( i + 0.25 ) / cars.count );
+		for ( const mesh of [ people, legs, cars ] ) if ( mesh.count ) mesh.instanceMatrix.needsUpdate = true;
+
+	}
+
+	return { group, update, visitors };
+
+}
+
 function dispose( object ) {
 
 	object.removeFromParent();
@@ -765,6 +1156,7 @@ function dispose( object ) {
 
 		// (The Blender art's geometry and materials are shared by every copy: left be.)
 		if ( child.userData.shared ) return;
+		if ( child.isInstancedMesh ) child.dispose();
 		child.geometry?.dispose();
 		for ( const material of [ child.material ].flat() ) {
 
@@ -775,6 +1167,111 @@ function dispose( object ) {
 		}
 
 	} );
+
+}
+
+export function makeZoneLayer( zones, groundAt ) {
+
+	const zoneLayer = new Group();
+	const patches = {};
+	for ( const [ key, zone ] of Object.entries( zones ?? {} ) ) {
+
+		const [ x, y ] = key.split( ',' ).map( Number );
+		const { east, north } = cellMiddle( x, y );
+		const patch = drape( ( de, dn ) => groundAt( east + de, north + dn ) + 0.19, GRID.cell - 0.8, 4 );
+		( patches[ zone ] ??= [] ).push( patch.geometry.translate( east, 0, - north ) );
+
+	}
+	for ( const [ zone, parts ] of Object.entries( patches ) ) {
+
+		const material = new MeshBasicMaterial( { color: ZONES[ zone ].color, transparent: true, opacity: 0.4, depthWrite: false } );
+		const mesh = new Mesh( mergeGeometries( parts ), material );
+		mesh.renderOrder = 1;
+		zoneLayer.add( mesh );
+
+	}
+
+	return zoneLayer;
+
+}
+
+function groundIce( ground, lo, hi ) {
+
+	let seed = 37;
+	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = 256;
+	const ctx = canvas.getContext( '2d' );
+	const wash = ctx.createLinearGradient( 0, 40, 256, 190 );
+	wash.addColorStop( 0, '#effaff' );
+	wash.addColorStop( 0.55, '#a6d1e7' );
+	wash.addColorStop( 1, '#e3faff' );
+	ctx.fillStyle = wash;
+	ctx.fillRect( 0, 0, 256, 256 );
+	// Dark fissures with a bright lip and narrower side branches.
+	function crack( x, y, angle, steps, width ) {
+
+		ctx.beginPath();
+		ctx.moveTo( x, y );
+		for ( let j = 0; j < steps; j ++ ) {
+
+			const a = angle + random() * 1.5 - 0.75;
+			x += Math.cos( a ) * 9;
+			y += Math.sin( a ) * 9;
+			ctx.lineTo( x, y );
+
+		}
+		ctx.strokeStyle = '#ffffffaa';
+		ctx.lineWidth = width + 2;
+		ctx.stroke();
+		ctx.strokeStyle = '#447491bc';
+		ctx.lineWidth = width;
+		ctx.stroke();
+		if ( width > 1 ) for ( const turn of [ - 0.8, 0.6 ] ) crack( x, y, angle + turn, 10, 0.9 );
+
+	}
+	for ( let i = 0; i < 5; i ++ ) crack( 112, 138, i * 1.25, 7 + i, 1.8 );
+	for ( let x = 0; x < 256; x ++ ) for ( let y = 0; y < 256; y ++ ) {
+
+		const edge = Math.min( x, y, 255 - x, 255 - y );
+		if ( edge < random() * 17 ) ctx.clearRect( x, y, 1, 1 );
+		else if ( random() < ( edge < 25 ? 0.55 : 0.08 ) ) {
+
+			ctx.fillStyle = '#ffffffaa';
+			ctx.fillRect( x, y, 1, 1 );
+
+		}
+
+	}
+	const map = new CanvasTexture( canvas );
+	map.colorSpace = SRGBColorSpace;
+	const slabs = [];
+	for ( const [ x, y ] of ICE ) {
+
+		if ( x < lo || y < lo || x > hi || y > hi ) continue;
+		const { east, north } = cellMiddle( x, y );
+		const size = GRID.cell - 0.35;
+		const { geometry } = drape( ( de, dn ) => {
+
+			const rim = Math.max( Math.abs( de ), Math.abs( dn ) );
+			return ground( east + de, north + dn ) + 0.06 + Math.min( 1, ( size / 2 - rim ) / 1.6 ) * 0.21 + random() * 0.06;
+
+		}, size, 12 );
+		const pos = geometry.attributes.position, uv = [];
+		for ( let i = 0; i < pos.count; i ++ ) {
+
+			const u = pos.getX( i ) / size, v = - pos.getZ( i ) / size;
+			uv.push( 0.5 + ( x % 2 ? v : u ), 0.5 + ( y % 2 ? - 1 : 1 ) * ( x % 2 ? u : v ) );
+			pos.setX( i, east + u * ( size - random() * 0.8 - v * v * 4 ) );
+			pos.setZ( i, - north - v * ( size - random() * 0.8 - u * u * 4 ) );
+
+		}
+		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
+		geometry.computeVertexNormals();
+		slabs.push( geometry );
+
+	}
+	return new Mesh( mergeGeometries( slabs ), new MeshStandardMaterial( { map, alphaTest: 0.48, roughness: 0.26, emissive: 0x5689ba, emissiveIntensity: 0.22 } ) );
 
 }
 
@@ -794,7 +1291,8 @@ function drape( heights, size, steps, round = false ) {
 	for ( let i = 0; i < steps; i ++ ) for ( let j = 0; j < steps; j ++ ) {
 
 		const a = i * ( steps + 1 ) + j, b = a + steps + 1;
-		index.push( a, a + 1, b, a + 1, b + 1, b );
+		// East (+X) crossed with north (-Z) faces up (+Y).
+		index.push( a, b, a + 1, a + 1, b, b + 1 );
 
 	}
 
@@ -807,12 +1305,13 @@ function drape( heights, size, steps, round = false ) {
 }
 
 // The unloading ring round the HQ.
-function makeRing( body, reach ) {
+function makeRing( body, reach, centre = { east: 0, north: 0 }, colour = GREEN ) {
 
 	const model = new Group();
 	model.name = 'mars-colony-zone';
-	placeOn( body, model, COLONY.lat, COLONY.lon, 0, 0 );
-	const h0 = body.heightAt( COLONY.lat, COLONY.lon ) ?? 0;
+	const spot = placeAt( centre.east, centre.north );
+	placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+	const h0 = body.heightAt( spot.lat, spot.lon ) ?? 0;
 	const band = ( outer, inner ) => {
 
 		const N = 72, points = [], index = [];
@@ -822,7 +1321,7 @@ function makeRing( body, reach ) {
 			for ( const r of [ outer, inner ] ) {
 
 				const east = Math.sin( a ) * r, north = Math.cos( a ) * r;
-				const at = placeAt( east, north );
+				const at = placeAt( centre.east + east, centre.north + north );
 				points.push( east, ( body.heightAt( at.lat, at.lon ) ?? h0 ) - h0 + 0.3, - north );
 
 			}
@@ -834,7 +1333,7 @@ function makeRing( body, reach ) {
 		const geometry = new BufferGeometry();
 		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
 		geometry.setIndex( index );
-		return new Mesh( geometry, new MeshBasicMaterial( { color: GREEN, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide } ) );
+		return new Mesh( geometry, new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide } ) );
 
 	};
 	model.add( band( reach, reach - 1.6 ), band( reach - 1.6, reach - 6 ) );

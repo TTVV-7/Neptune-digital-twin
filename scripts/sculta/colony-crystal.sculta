@@ -1,0 +1,6 @@
+def shard(r,h)=revolve([(0,0),(r,0),(r,h*.76),(0,h)],segs=6)
+core=shard(.23,1.42)|rot(6,-8,0)|mat("amethyst",color=(.64,.23,.98),emissive=(.15,.01,.28))
+a=shard(.16,1.1)|rot(-13,24,0)|mat("jade",color=(.08,.91,.83),emissive=(0,.19,.16))
+b=shard(.14,.88)|rot(18,-33,0)|color(.28,.98,.93)
+c=shard(.17,.69)|rot(32,14,0)|color(.84,.48,1)
+base=icosphere(.47)|scale(1,1,.42)|move(0,0,.12)|color(.26,.14,.38)

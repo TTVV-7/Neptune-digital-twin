@@ -34,7 +34,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { EXPORT_DAY, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -71,7 +71,7 @@ export async function landColony( { request, env, now } ) {
 export async function outpostColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );
-	if ( typeof body.outpost !== 'string' || ! outpostOf( body.outpost ) ) throw new HttpError( 400, 'Bad request' );
+	if ( typeof body.outpost !== 'string' || ( ! outpostOf( body.outpost ) && ! rockOf( body.outpost )?.dig ) ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => growOutpost( colony, body.outpost, now ) );
 
 }
@@ -131,7 +131,8 @@ async function terraOf( db ) {
 
 export async function buildColony( { request, env, now } ) {
 
-	const { db, owner, body } = await asker( request, env );
+	const { db, owner, body } = await asker( request, env, 4096 );
+	if ( body.kind === 'zones' ) return act( db, owner, now, colony => paintZones( colony, body.cells, now ) );
 	if ( typeof body.kind !== 'string' ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => build( colony, body.kind, body.x, body.y, now ) );
 
@@ -144,12 +145,19 @@ export async function removeColony( { request, env, now } ) {
 
 }
 
+export async function discoverColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	return act( db, owner, now, colony => discover( colony, body.biome, now ) );
+
+}
+
 export async function unloadColony( { request, env, now } ) {
 
 	const { db, owner, body } = await asker( request, env );
 	const rocks = body.rocks;
 	if ( ! Array.isArray( rocks ) || rocks.length > 40 || rocks.some( id => typeof id !== 'string' || ! rockOf( id ) ) ) throw new HttpError( 400, 'Bad request' );
-	return act( db, owner, now, colony => unload( colony, rocks, now ) );
+	return act( db, owner, now, colony => unload( colony, rocks, now, Array.isArray( body.smashedAt ) ? body.smashedAt : [] ) );
 
 }
 
@@ -165,6 +173,14 @@ export async function aidColony( { request, env, now } ) {
 
 	const { db, owner } = await asker( request, env );
 	return act( db, owner, now, colony => aid( colony, now ) );
+
+}
+
+export async function importColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( typeof body.item !== 'string' || ! Number.isInteger( body.qty ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => orderImport( colony, body.item, body.qty, now ) );
 
 }
 
@@ -207,8 +223,12 @@ async function load( db, owner, now, make = false ) {
 
 	}
 
+	// Stable across devices and old saves.
+	const seed = Array.from( owner ).reduce( ( h, c ) => Math.imul( h ^ c.charCodeAt( 0 ), 16777619 ) >>> 0, 2166136261 );
+	if ( colony ) colony.seed = seed;
 	if ( colony ) return { colony, rev: row.rev };
 	colony = newColony( now );
+	colony.seed = seed;
 	if ( make && ! row ) await db.prepare( 'INSERT INTO colonies ( owner, state, rev, updated_at ) VALUES ( ?1, ?2, 0, ?3 ) ON CONFLICT ( owner ) DO NOTHING' ).bind( owner, JSON.stringify( tidy( colony, now ) ), now ).run();
 	return { colony, rev: row?.rev ?? 0 };
 
@@ -223,10 +243,10 @@ async function save( db, owner, colony, rev, now ) {
 
 }
 
-async function asker( request, env ) {
+async function asker( request, env, limit = 2048 ) {
 
 	const db = database( env );
-	const body = await readJson( request, 2048 );
+	const body = await readJson( request, limit );
 	if ( ! isObject( body ) ) throw new HttpError( 400, 'Bad request' );
 	const { id, secret } = credentials( body );
 	if ( env.COLONY_ASKS && ! ( await env.COLONY_ASKS.limit( { key: `colony:${ id }` } ) ).success ) {
@@ -243,5 +263,19 @@ async function asker( request, env ) {
 function refuse( reason, colony, now ) {
 
 	throw new HttpError( 409, 'Not done', { reason, now, colony: tidy( colony, now ) } );
+
+}
+
+export async function martianColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	const { visitor, slot } = body;
+	if ( ! Number.isInteger( visitor ) || visitor < 0 || visitor > 7 || ! Number.isSafeInteger( slot ) ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => giveMartian( colony, visitor, slot, now ), async done => {
+
+		if ( done.given ) await db.prepare( 'UPDATE mars_terraform SET total = total + ?1, updated_at = ?2 WHERE id = 1' ).bind( done.given, now ).run();
+		return {};
+
+	} );
 
 }

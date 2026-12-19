@@ -1,0 +1,6 @@
+def bed(r,t,h,z)=cone(r,t,h,segs=9,z0=z)|scale(1,.78,1)
+base=bed(.62,.45,.24,0)|color(.65,.24,.1)
+sand=bed(.47,.41,.09,.24)|color(.98,.64,.34)
+cliff=bed(.41,.37,.32,.33)|color(.79,.32,.15)
+band=bed(.39,.4,.055,.65)|color(1,.72,.42)
+cap=bed(.44,.46,.12,.705)|color(.67,.23,.12)

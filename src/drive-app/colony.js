@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -20,6 +20,7 @@ let state = null;
 // The terraforming meter for all of Mars, as the Worker last said it.
 let terra = 0;
 const TERRA_KEY = 'world-drive.colony-test-terra';
+const impacts = new Map();
 let haul = readHaul();
 
 export function onColonyChange( fn ) {
@@ -56,6 +57,12 @@ export async function refreshColony( player ) {
 }
 
 // Places building `kind` at ( x, y ): { ok, reason }.
+export function zoneCells( player, cells ) {
+
+	return act( player, '/api/colony/build', { kind: 'zones', cells }, colony => paintZones( colony, cells, nowMs() ) );
+
+}
+
 export function build( player, kind, x, y ) {
 
 	return act( player, '/api/colony/build', { kind, x, y }, colony => buildHere( colony, kind, x, y, nowMs() ) );
@@ -81,6 +88,12 @@ export function remove( player, x, y ) {
 export function askAid( player ) {
 
 	return act( player, '/api/colony/aid', {}, colony => aidHere( colony, nowMs() ) );
+
+}
+
+export function orderImport( player, item, qty ) {
+
+	return act( player, '/api/colony/import', { item, qty }, colony => orderImportHere( colony, item, qty, nowMs() ) );
 
 }
 
@@ -136,7 +149,13 @@ export function exportMetals( player, n ) {
 export async function terraform( player ) {
 
 	const result = await act( player, '/api/colony/terraform', {}, colony => releaseHere( colony, nowMs() ) );
-	if ( result.ok && testing() ) {
+	return updateMeter( result );
+
+}
+
+function updateMeter( result ) {
+
+	if ( result.ok && result.given && testing() ) {
 
 		terra = testTerra() + result.given;
 		localStorage.setItem( TERRA_KEY, String( terra ) );
@@ -161,11 +180,18 @@ function testTerra() {
 export const truckNow = () => truckOf( state?.colony ?? ( testing() ? testKept() : null ) );
 
 // Unloads the haul at the HQ: { ok, took, ore, reason }. What's taken comes off the truck.
+export function discover( player, biome ) {
+
+	return act( player, '/api/colony/discover', { biome }, colony => discoverHere( colony, biome, nowMs() ) );
+
+}
+
 export async function unload( player ) {
 
 	if ( ! haul.length ) return { ok: false, reason: 'empty' };
 	const rocks = [ ...haul ];
-	const result = await act( player, '/api/colony/unload', { rocks }, colony => unloadHere( colony, rocks, nowMs() ) );
+	const smashedAt = rocks.map( id => impacts.get( id ) );
+	const result = await act( player, '/api/colony/unload', { rocks, smashedAt }, colony => unloadHere( colony, rocks, nowMs(), smashedAt ) );
 	// Taken, or no good (grown back, or a haul from before a reset): off the truck.
 	if ( result.ok ) setHaul( haul.filter( id => ! result.took.includes( id ) ) );
 	else if ( result.reason === 'bad' ) {
@@ -230,6 +256,7 @@ export const loadNow = () => loadOf( haul );
 export function smashed( id ) {
 
 	if ( haul.includes( id ) || ! fits( haul, id, truckNow() ) ) return false;
+	impacts.set( id, nowMs() );
 	setHaul( [ ...haul, id ] );
 	return true;
 
@@ -238,7 +265,8 @@ export function smashed( id ) {
 // Whether a rock's down: hauled home (and not grown back yet), or on the truck now.
 export function rockGone( id ) {
 
-	if ( haul.includes( id ) ) return true;
+	if ( rockOf( id )?.dig ) return haul.includes( id );
+	if ( impacts.has( id ) && nowMs() - impacts.get( id ) < REGROW ) return true;
 	const colony = state?.colony ?? ( testing() ? testKept() : null );
 	return !! colony && rockDown( colony, id, nowMs() );
 
@@ -246,10 +274,11 @@ export function rockGone( id ) {
 
 function setHaul( ids ) {
 
+	for ( const id of haul ) if ( ! ids.includes( id ) ) impacts.delete( id );
 	haul = ids;
 	try {
 
-		localStorage.setItem( HAUL_KEY, JSON.stringify( ids ) );
+		localStorage.setItem( HAUL_KEY, JSON.stringify( ids.map( id => ( { id, at: impacts.get( id ) } ) ) ) );
 
 	} catch {}
 
@@ -262,7 +291,15 @@ function readHaul() {
 	try {
 
 		const ids = JSON.parse( localStorage.getItem( HAUL_KEY ) );
-		return Array.isArray( ids ) ? ids.filter( id => typeof id === 'string' ) : [];
+		if ( ! Array.isArray( ids ) ) return [];
+		for ( const entry of ids ) {
+
+			const id = typeof entry === 'string' ? entry : entry?.id;
+			if ( typeof id === 'string' ) impacts.set( id, Number.isFinite( entry.at ) ? entry.at : Date.now() );
+
+		}
+
+		return [ ...impacts.keys() ];
 
 	} catch {
 
@@ -304,5 +341,11 @@ function testKept() {
 		return newColony( Date.now() );
 
 	}
+
+}
+
+export async function meetMartian( player, visitor, slot ) {
+
+	return updateMeter( await act( player, '/api/colony/martian', { visitor, slot }, colony => giveMartian( colony, visitor, slot, nowMs() ) ) );
 
 }

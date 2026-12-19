@@ -1,4 +1,4 @@
-import { CARGO, EXPORT_COINS, EXPORT_DAY, EXPORT_FUEL, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
+import { digCost, BIOMES, CARGO, EXPORT_COINS, EXPORT_DAY, launchFuel, EXPORT_LEAST, LAND, LEVELS, OUTPOSTS, OUTPOST_STORE, POINTS, RESOURCES, TECHS, affords, costText, hasTech, levelOf, nextLand, outpostCost, rangeOf, runFuel, runMs, terraStage } from './colony-rules.js';
 import { nowMs, terraNow } from './colony.js';
 
 // Your Mars colony's later chapters (docs/world-drive.md, "Your Mars colony"), one board for the
@@ -49,6 +49,31 @@ export function growBoard( { run } ) {
 		const level = levelOf( colony ).n;
 		const parts = [];
 		live = [];
+		const rewards = [ [ 5, '+5% greenhouse' ], [ 10, 'Biome tip' ], [ 15, '+5% greenhouse' ], [ 20, 'Free tech' ], [ 30, 'Trading post' ], [ 40, '+5% greenhouse' ], [ 50, '+500 terraforming' ] ];
+		const next = rewards.find( ( [ n ] ) => n > colony.friendship );
+		parts.push( ...head( `🤝 Siltbells · ${ colony.friendship }`, next ? `Next at ${ next[ 0 ] } · ${ next[ 1 ] }` : 'All rewards earned' ),
+			element( 'p', 'small', rewards.map( ( [ n, title ] ) => `${ n <= colony.friendship ? '✓' : '○' } ${ n } ${ title }` ).join( '   ' ) ) );
+		parts.push( ...head( '🧭 Field guide', 'Drive from HQ to discover each site and earn $50. Drive over a rig for one crate per trip, or build an auto-hauler.' ) );
+		for ( const site of BIOMES ) {
+
+			const known = colony.found?.includes( site.id );
+			const km = ( Math.hypot( site.east, site.north ) / 1000 ).toFixed( 1 );
+			const goods = site.id === 'mesa' ? 'ore + occasional research' : site.resource;
+			parts.push( element( 'p', 'small', `${ site.direction } · ${ km } km · ${ known ? site.name + ' · ' + goods : '???' }${ site.level ? ' · mining level ' + site.level : '' }` ) );
+			if ( ! known ) continue;
+			const mk = colony.digs?.[ site.id ]?.mk ?? 0;
+			const price = digCost( mk );
+			if ( mk ) {
+
+				const store = element( 'p', 'small', '' );
+				live.push( [ store, c => `Mk ${ mk } · ${ site.amount * mk }/h · ${ Math.floor( c.digs[ site.id ].stock ) }/${ site.amount * 3 } ${ site.resource } · ${ site.amount } per crate` ] );
+				parts.push( store );
+
+			}
+			if ( price ) parts.push( button( `⛏️ ${ mk ? 'Upgrade' : 'Stake dig site' } Mk ${ mk + 1 } · ${ costText( price ) }`, 'outpost', 'dig-' + site.id, ! ( site.level > level ) && affords( colony, price ) ) );
+
+		}
+
 		// Chapter 3: research.
 		if ( level < 6 ) parts.push( ...head( '🔬 Research and land', `Opens when your colony is a ${ levelName( 6 ) } (${ LEVELS[ 5 ].from.toLocaleString( 'en-US' ) } spent): build a research lab, research upgrades, and buy land to grow the grid.` ) );
 		else {
@@ -79,10 +104,19 @@ export function growBoard( { run } ) {
 		}
 
 		// Chapter 4: outposts.
-		if ( level < 9 ) parts.push( ...head( '🛰️ Outposts', `Open when your colony is a ${ levelName( 9 ) }: an ice camp on the north polar cap, then a mine in Valles Marineris, sending cargo home.` ) );
-		else {
+		{
 
-			parts.push( ...head( '🛰️ Outposts', `They fill their own stores while you're away. A cargo run brings up to ${ CARGO } home, for fuel.` ) );
+			parts.push( ...head( '🚀 Expand', `Send up to ${ CARGO } home per flight. Make fuel with a methane still.` ) );
+			const map = element( 'div', '', '' );
+			map.style.cssText = 'position:relative;width:100%;height:115px;border-radius:50%;background:radial-gradient(ellipse at 45% 0%,#ffe4c6 0%,transparent 24%),linear-gradient(165deg,#c2603c 42%,#803f31 44%,#b95232 51%,#592b29);';
+			for ( const site of OUTPOSTS ) {
+
+				const pin = element( 'b', 'small', site.icon + ' ' + site.name );
+				pin.style.cssText = `position:absolute;left:${ 50 + site.lon / 4 }%;top:${ 45 - site.lat * 0.37 }%;transform:translateX(-50%);background:#261c21;color:white;padding:3px 6px;border-radius:10px;white-space:nowrap`;
+				map.append( pin );
+
+			}
+			parts.push( map );
 			for ( const site of OUTPOSTS ) {
 
 				const post = colony.outposts?.[ site.id ];
@@ -110,7 +144,7 @@ export function growBoard( { run } ) {
 					if ( cost ) buttons.append( button( `⬆️ Mk ${ post.mk + 1 } · ${ costText( cost ) }`, 'outpost', site.id, affords( colony, cost ) ) );
 					card.append( stock, buttons );
 
-				} else if ( level < site.level ) card.append( element( 'p', 'small muted', `🔒 Opens at ${ levelName( site.level ) }` ) );
+				} else if ( level < site.level ) card.append( element( 'p', 'small muted', `🔒 Level ${ site.level } · ${ costText( cost ) }` ) );
 				else card.append( button( `Set it up · ${ costText( cost ) }`, 'outpost', site.id, affords( colony, cost ) ) );
 				parts.push( card );
 
@@ -127,9 +161,9 @@ export function growBoard( { run } ) {
 			const row = element( 'div', 'market-row' );
 			const have = Math.floor( colony.stock.metals );
 			const most = Math.min( have, Math.floor( EXPORT_DAY / EXPORT_COINS ) );
-			row.append( element( 'span', 'what', `💎 ${ have } rare metals` ), button( `Launch ${ EXPORT_LEAST } · ${ Math.floor( EXPORT_LEAST * EXPORT_COINS ) } coins`, 'export', EXPORT_LEAST, have >= EXPORT_LEAST && colony.stock.fuel >= EXPORT_FUEL ),
-				button( `Launch ${ most } · ${ Math.floor( most * EXPORT_COINS ) } coins`, 'export', most, most >= EXPORT_LEAST && colony.stock.fuel >= EXPORT_FUEL ) );
-			parts.push( ...head( '🚀 Launch to Earth', `${ EXPORT_COINS * 2 } coin for 2 metals, ⛽${ EXPORT_FUEL } fuel a launch, up to ${ EXPORT_DAY } coins a day. Coins go to your account, for the garage.` ), row );
+			row.append( element( 'span', 'what', `💎 ${ have } rare metals` ), button( `Launch ${ EXPORT_LEAST } · ${ Math.floor( EXPORT_LEAST * EXPORT_COINS ) } coins`, 'export', EXPORT_LEAST, have >= EXPORT_LEAST && colony.stock.fuel >= launchFuel( colony ) ),
+				button( `Launch ${ most } · ${ Math.floor( most * EXPORT_COINS ) } coins`, 'export', most, most >= EXPORT_LEAST && colony.stock.fuel >= launchFuel( colony ) ) );
+			parts.push( ...head( '🚀 Launch to Earth', `${ EXPORT_COINS * 2 } coin for 2 metals, ⛽${ launchFuel( colony ) } fuel a launch, up to ${ EXPORT_DAY } coins a day. Coins go to your account, for the garage.` ), row );
 
 		}
 
@@ -167,9 +201,9 @@ export function growBoard( { run } ) {
 
 			if ( ! colony ) return;
 			const level = levelOf( colony ).n;
-			const key = JSON.stringify( [ level, colony.techs, colony.land, Object.entries( colony.outposts ?? {} ).map( ( [ id, p ] ) => [ id, p.mk, Object.values( p.stock ).some( n => n >= 1 ) ] ), colony.cargo?.map( one => one.from ), colony.places.some( place => place.k === 'spaceport' ),
+			const key = JSON.stringify( [ level, colony.friendship, BIOMES.map( site => colony.digs?.[ site.id ]?.mk ), [ 0, 1, 2 ].map( mk => affords( colony, digCost( mk ) ) ), colony.found, colony.techs, colony.land, Object.entries( colony.outposts ?? {} ).map( ( [ id, p ] ) => [ id, p.mk, Object.values( p.stock ).some( n => n >= 1 ) ] ), colony.cargo?.map( one => one.from ), colony.places.some( place => place.k === 'spaceport' ),
 				TECHS.map( tech => affords( colony, tech.cost ) ), nextLand( colony ) && affords( colony, nextLand( colony ).cost ), OUTPOSTS.map( site => outpostCost( colony, site.id ) && affords( colony, outpostCost( colony, site.id ) ) ),
-				Math.floor( colony.stock.metals / EXPORT_LEAST ), colony.stock.fuel >= EXPORT_FUEL, colony.stock.fuel >= 20 ? Math.floor( colony.stock.fuel / 20 ) : 0, colony.stock.terra >= 1 ] );
+				launchFuel( colony ), Math.floor( colony.stock.metals / EXPORT_LEAST ), colony.stock.fuel >= launchFuel( colony ), OUTPOSTS.map( site => colony.stock.fuel >= runFuel( colony, site.id ) ), colony.stock.terra >= 1 ] );
 			if ( key !== drawn ) {
 
 				drawn = key;
@@ -197,7 +231,7 @@ export function grown( what, result ) {
 	return {
 		research: () => `🔬 Researched: ${ TECHS.find( tech => tech.id === result.tech )?.name }.`,
 		land: () => `🗺️ Land bought: your grid grows. Build on the new ring.`,
-		outpost: () => result.mk === 1 ? '🛰️ Outpost set up: it fills its own stores. Send cargo home when they have something.' : `🛰️ Outpost upgraded to Mk ${ result.mk }.`,
+		outpost: () => result.dig ? `⛏️ Dig site Mk ${ result.mk } ready.` : result.mk === 1 ? '🛰️ Outpost set up: it fills its own stores. Send cargo home when they have something.' : `🛰️ Outpost upgraded to Mk ${ result.mk }.`,
 		cargo: () => `🚀 Cargo run on its way: ${ Object.entries( result.load ).map( ( [ res, n ] ) => `${ icon( res ) }${ n }` ).join( ' ' ) }, landing in ${ minutes( result.due - nowMs() ) }.`,
 		export: () => `🚀 Launched ${ result.sent } rare metals to Earth: +${ result.coins } coins for your garage.`,
 		terraform: () => `🌍 Released ${ result.given } terraforming gas into the sky of Mars.`,
@@ -212,7 +246,7 @@ export const growWhy = {
 	all: 'All the land is yours.',
 	top: 'That\'s its top Mk already.',
 	away: 'A cargo run is already on its way from there.',
-	fuel: 'Not enough ⛽ fuel: build a methane plant (research the Sabatier process).',
+	fuel: 'Not enough ⛽ fuel: build a methane still or methane plant.',
 	empty: 'Nothing in its stores yet: give it time.',
 	port: 'Build the spaceport first.',
 	cap: `That's today's ${ EXPORT_DAY } coins from launches: more tomorrow (midnight UTC).`,

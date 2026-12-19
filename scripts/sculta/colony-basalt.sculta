@@ -1,0 +1,8 @@
+def pillar(x,b,h)=cyl(.205,h,segs=6,z0=0)|bevel(top_rim,.018)|move(x,b,0)|color(.16,.18,.23)
+core=pillar(0,0,1.24)
+a=pillar(0,.36,.84)
+b=pillar(0,-.36,.59)
+c=pillar(.312,.18,.96)
+d=pillar(.312,-.18,.4)
+e=pillar(-.312,.18,.52)
+f=pillar(-.312,-.18,.92)
