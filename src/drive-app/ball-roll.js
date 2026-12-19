@@ -2,7 +2,7 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasT
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { ARENA, BALL, CAR, GOAL, LINE, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
+import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
@@ -106,6 +106,8 @@ function camSaved() {
 
 // The arena's frame (x right, y ahead, z up) in its group's (y up, -z ahead).
 const toGroup = ( p, out = _v ) => out.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
+// (And back: a way in the group's frame, in the arena's.)
+const fromGroup = v => [ v.x, - v.z, v.y ];
 
 // app: bodyOf( id ), driver, root (#drive-ui), toast( text, ms ), stats, busy() (a challenge's run:
 // no arena then).
@@ -332,7 +334,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const { group } = built;
 		group.updateMatrixWorld();
 		// (As it's shown: flipping over in a dodge.)
-		const { f, u } = flipped( it );
+		const { f, u, p } = flipped( it );
 		const right = vec.cross( f, u );
 		_m.makeBasis( toGroup( right, _x ), toGroup( u, _y ), toGroup( vec.scale( f, - 1 ), _z ) );
 		_q.setFromRotationMatrix( _m );
@@ -341,7 +343,11 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		else shown = _q.clone();
 		group.getWorldQuaternion( _qp );
 		_q.premultiply( _qp );
-		const position = group.localToWorld( toGroup( it.p, new Vector3() ) );
+		// (As it's turned now, none of it through the floor or a wall: moved in by what would be.)
+		_m.makeRotationFromQuaternion( shown );
+		const nose = fromGroup( _v.setFromMatrixColumn( _m, 2 ).negate() );
+		const roof = fromGroup( _v.setFromMatrixColumn( _m, 1 ) );
+		const position = group.localToWorld( toGroup( vec.add( p, clearOf( p, nose, roof, it.size ) ), new Vector3() ) );
 		const parent = driver.entry?.pivot?.parent;
 		if ( parent ) {
 

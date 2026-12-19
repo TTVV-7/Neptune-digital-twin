@@ -15,9 +15,10 @@
 
 // Its size: that field's measured in balls (45 by 56, 11 high), kept to our 5.2 m ball (Tom,
 // Dec 18: "the same size as the rocket league arena"). `curve`: the radius (m) of every bend, floor
-// to wall, wall to wall and wall to ceiling. `gravity` (m/s², car and ball): its fall from the
-// ceiling takes about 3 s, as long as a ball's takes there, in proportion.
-export const ARENA = { width: 233, length: 292, height: 58, curve: 14, gravity: 13 };
+// to wall, wall to wall and wall to ceiling. `gravity` (m/s², car and ball): that field's, in
+// the same proportion as its size (a fall from the ceiling takes 2.5 s, as there; it was 13 until
+// Dec 19, which made every jump hang: Tom, "the speed at which you jump is different").
+export const ARENA = { width: 233, length: 292, height: 58, curve: 14, gravity: 18.5 };
 
 // A goal in the middle of each end wall: its mouth `width` by `high`, a box `deep` m back, its
 // bends `curve` m round; `over`: how far its box reaches into the hall (past the bend at the
@@ -38,7 +39,7 @@ export const CAR = {
 	// The grip comes back over a moment (`gripBack`, 1/s), and `carry` of the sideways speed it
 	// takes goes into the way the car points (the gas held), so a slide's exit keeps its pace.
 	slide: 1.1, slideTurn: 1.5, gripBack: 5, carry: 0.7,
-	jump: 10, jumpHold: 0.2, jumpLift: 22, doubleJump: 12, dodge: 18, jumpWindow: 1.5,
+	jump: 8.3, jumpHold: 0.2, jumpLift: 41.5, doubleJump: 8.3, dodge: 14, jumpWindow: 1.5,
 	// A dodge flips it once over the way it dodged, in `flip` s (Tom, Dec 19: "it doesn't
 	// directionally kind of rotate").
 	flip: 0.65,
@@ -59,7 +60,11 @@ export const CAR = {
 // The ball, in here: its bounce off the walls (share of the speed into them), rolling and air drag
 // (1/s), and how a car's hit sends it (see hit).
 export const BALL = { radius: 2.6, bounce: 0.6, roll: 0.25, drag: 0.02, most: 90 };
-export const HIT = { bounce: 0.5, kick: 3, steer: 0.55, rise: 0.65, slow: 0.12 };
+// (`rise`: how steeply up off what the car's on the ball goes, of the touch's own line, hit from
+// the air; `roll`: the same hit with the car's wheels down, far less: driven into, the ball goes
+// on along the floor with a small hop, not up over the car. Tom, Dec 19: "it bounces up for
+// some reason".)
+export const HIT = { bounce: 0.5, kick: 3, steer: 0.55, rise: 0.65, roll: 0.16, slow: 0.12 };
 
 const sub = ( a, b ) => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ];
 const add = ( a, b ) => [ a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ], a[ 2 ] + b[ 2 ] ];
@@ -377,17 +382,20 @@ function carStep( car, input, h, first ) {
 
 }
 
-// The car as it's shown: its nose and up ({ f, u }), flipped over the way it dodged while a
+// The car as it's shown: its nose, up and place ({ f, u, p }), flipped over the way it dodged while a
 // dodge lasts (forward: nose down and over; to the right: rolled over to the right), once round,
 // starting and ending as it is.
 export function flipped( car ) {
 
-	if ( ! car.dodge ) return { f: car.f, u: car.u };
+	if ( ! car.dodge ) return { f: car.f, u: car.u, p: car.p };
 	const k = Math.min( 1, car.dodge.t / CAR.flip );
 	const angle = Math.PI * 2 * k * k * ( 3 - 2 * k );
 	const side = cross( car.f, car.u );
 	const axis = unit( add( scale( side, - car.dodge.forward ), scale( car.f, car.dodge.right ) ), car.f );
-	return { f: turn( car.f, axis, angle ), u: turn( car.u, axis, angle ) };
+	// (Over its own middle, not its wheels: flipping low over the floor, it doesn't dip into it.)
+	const middle = ( car.size ?? CAR ).middle;
+	const u = turn( car.u, axis, angle );
+	return { f: turn( car.f, axis, angle ), u, p: add( car.p, scale( sub( car.u, u ), middle ) ) };
 
 }
 
@@ -477,7 +485,7 @@ export function hit( ball, car ) {
 	const facing = Math.max( 0, dot( unit( flat, car.f ), car.f ) );
 	const toward = forwardOf( car ) < - 0.5 ? scale( car.f, - 1 ) : car.f;
 	const ground = unit( add( scale( unit( flat, toward ), 1 - HIT.steer * facing ), scale( toward, HIT.steer * facing ) ), toward );
-	const way = unit( add( scale( ground, Math.sqrt( Math.max( 0, 1 - up * up ) ) ), scale( car.u, up * HIT.rise ) ), ground );
+	const way = unit( add( scale( ground, Math.sqrt( Math.max( 0, 1 - up * up ) ) ), scale( car.u, up * ( car.grounded ? HIT.roll : HIT.rise ) ) ), ground );
 	ball.v = add( ball.v, scale( way, into * ( 1 + HIT.bounce ) + HIT.kick ) );
 	const carSlow = into * HIT.slow;
 	car.v = sub( car.v, scale( m, carSlow ) );
@@ -491,7 +499,7 @@ const forwardOf = car => dot( car.v, car.f );
 // (toward the goal behind), facing it.
 export function kickoff( back = 40 ) {
 
-	return { ball: newBall( [ 0, 0, BALL.radius + 6 ] ), car: newCar( [ 0, - back, 0 ], 0 ) };
+	return { ball: newBall( [ 0, 0, BALL.radius + 1.5 ] ), car: newCar( [ 0, - back, 0 ], 0 ) };
 
 }
 
@@ -572,5 +580,31 @@ export function stepCamera( view, car, target, dt ) {
 	view.look = add( view.eye, scale( aim, CAM.back + CAM.ahead ) );
 	view.up = [ 0, 0, 1 ];
 	return view;
+
+}
+
+// How far (m) to move a car's model in from the surface so none of it shows through: its box
+// (`size`'s, about its wheels at `p`, turned `f` and `u`) against the arena. Returns the move
+// ([ x, y, z ]; nothing to do: zeros). (The model's turn is eased, and it flips: its wheels' place
+// alone doesn't keep its corners in.)
+export function clearOf( p, f, u, size = CAR ) {
+
+	const side = cross( f, u );
+	const long = size.half + size.radius;
+	let worst = 0;
+	let at = null;
+	for ( const along of [ - long, long ] ) for ( const across of [ - size.radius, size.radius ] ) for ( const high of [ 0, size.middle * 2 ] ) {
+
+		const corner = add( add( add( p, scale( f, along ) ), scale( side, across ) ), scale( u, high ) );
+		const d = depth( corner );
+		if ( d < worst ) {
+
+			worst = d;
+			at = corner;
+
+		}
+
+	}
+	return at ? scale( inward( at ), - worst ) : [ 0, 0, 0 ];
 
 }
