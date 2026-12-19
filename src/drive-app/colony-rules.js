@@ -179,6 +179,128 @@ const FACTORIES = [ 'glassworks', 'workshop', 'pilot', 'plastics', 'fab' ];
 const CONVERTERS = [ 'exchange', 'greenhouse', 'electrolyser', 'methane', 'terraformer', 'smelter', ...FACTORIES ];
 const KIND = new Map( KINDS.map( kind => [ kind.id, kind ] ) );
 export const kindOf = id => KIND.get( id ) ?? null;
+// --- The master plan (Tom, 2026-12-19: "almost have a city planner built in. I don't think you
+// should have the option of where things go. It should be kind of preset"). The ground has named
+// places (a crater with thick ice, a sunny rim, a sheltered basin), and each has its plots: what
+// goes on each is settled, and what the place adds to it. You choose when to build each, and when
+// to upgrade it.
+export const DISTRICTS = [
+	{ id: 'flat', name: 'Landing Flat', icon: '🛬', x: 5, y: 5, r: 2.6, land: 'flat', does: 'Level ground by the lander: stores and workshops' },
+	{ id: 'hollow', name: 'Frost Hollow', icon: '🧊', x: 1.5, y: 7.5, r: 2.3, land: 'crater', does: 'A shallow crater with thick ice under it' },
+	{ id: 'vein', name: 'Rust Vein', icon: '⛏️', x: 7.5, y: 7.4, r: 2.2, land: 'scarp', does: 'An ore vein at the surface, with the smelter beside it' },
+	{ id: 'rim', name: 'Sunrise Rim', icon: '🔆', x: 3.5, y: 2.6, r: 2.4, land: 'ridge', does: 'A low ridge clear of the dust: panels make more here' },
+	{ id: 'springs', name: 'Cold Springs', icon: '💧', x: 7.4, y: 1.6, r: 2.2, land: 'crater', does: 'Ice in a small crater: fuel and plastics are made from it' },
+	{ id: 'basin', name: 'Shelter Basin', icon: '🏠', x: 4.4, y: 11.2, r: 3.4, land: 'basin', does: 'Low ground out of the wind and the radiation: homes and farms' },
+	{ id: 'north', name: 'Blue Crater', icon: '❄️', x: 4.5, y: 16.4, r: 2.4, land: 'crater', does: 'The biggest ice crater: water and air for the town' },
+	{ id: 'works', name: 'East Works', icon: '🏭', x: 12.6, y: 4.2, r: 3.2, land: 'flat', does: 'A hard flat beside the ore mound: glass and heavy industry' },
+	{ id: 'ridge', name: 'High Ridge', icon: '☀️', x: 11.6, y: 7.6, r: 1.9, land: 'ridge', does: 'The highest ground: the best sun of all' },
+	{ id: 'cut', name: 'West Cut', icon: '🪨', x: - 4.4, y: 4.6, r: 2.2, land: 'scarp', does: 'A rich vein in a dry gully' },
+	{ id: 'dune', name: 'Dune Hollow', icon: '🧊', x: - 6.8, y: 6.8, r: 2.2, land: 'crater', does: 'Deep ice under the dunes' },
+	{ id: 'pit', name: 'South Diggings', icon: '⛏️', x: 3.8, y: - 5.2, r: 2.4, land: 'scarp', does: 'Ore you can dig from a broad pit' },
+	{ id: 'pocket', name: 'Twin Pocket', icon: '🧊', x: - 1, y: - 0.4, r: 1.7, land: 'crater', does: 'Two small ice pockets' },
+	{ id: 'plain', name: 'Launch Plain', icon: '🚀', x: 14.6, y: 0.4, r: 2.4, land: 'flat', does: 'Wide and empty: the place to launch from' },
+	{ id: 'vents', name: 'Warm Vents', icon: '🌍', x: 15.4, y: 6.8, r: 2.2, land: 'basin', does: 'Old vents in the ground: the terraformers go here' },
+];
+const DISTRICT = new Map( DISTRICTS.map( one => [ one.id, one ] ) );
+export const districtOf = id => DISTRICT.get( id ) ?? null;
+// [ district, kind, x, y, the place's bonus in percent ]. A plot's id is its kind and cell.
+const plots = ( d, k, perk, ...cells ) => cells.map( ( [ x, y ] ) => ( { id: `${ k }:${ x },${ y }`, d, k, x, y, perk } ) );
+export const PLOTS = [
+	...plots( 'rim', 'solar', 15, [ 3, 3 ], [ 4, 3 ], [ 2, 3 ], [ 3, 2 ], [ 4, 2 ], [ 5, 3 ] ),
+	...plots( 'hollow', 'drill', 10, [ 2, 7 ], [ 1, 7 ], [ 2, 8 ], [ 1, 8 ] ),
+	...plots( 'hollow', 'tank', 0, [ 3, 8 ] ),
+	...plots( 'hollow', 'electrolyser', 0, [ 3, 7 ] ),
+	...plots( 'vein', 'digger', 10, [ 7, 7 ], [ 8, 7 ], [ 7, 8 ] ),
+	...plots( 'vein', 'smelter', 0, [ 6, 7 ], [ 7, 6 ] ),
+	...plots( 'vein', 'yard', 0, [ 8, 6 ] ),
+	...plots( 'vein', 'rack', 0, [ 6, 8 ] ),
+	...plots( 'vein', 'hauler', 0, [ 9, 7 ], [ 9, 8 ] ),
+	...plots( 'flat', 'beacon', 0, [ 0, 5 ], [ 9, 5 ], [ 4, 9 ], [ 5, 0 ], [ 2, 1 ] ),
+	...plots( 'flat', 'workshop', 0, [ 5, 7 ] ),
+	...plots( 'flat', 'gastank', 0, [ 3, 6 ] ),
+	...plots( 'flat', 'exchange', 0, [ 2, 5 ] ),
+	...plots( 'flat', 'habitat', 0, [ 4, 8 ], [ 5, 9 ] ),
+	...plots( 'flat', 'greenhouse', 0, [ 5, 8 ] ),
+	...plots( 'flat', 'reactor', 0, [ 8, 4 ] ),
+	...plots( 'springs', 'drill', 15, [ 7, 1 ], [ 8, 1 ], [ 8, 2 ] ),
+	...plots( 'springs', 'pilot', 0, [ 7, 2 ] ),
+	...plots( 'springs', 'plastics', 0, [ 6, 2 ] ),
+	...plots( 'springs', 'fab', 0, [ 6, 1 ] ),
+	...plots( 'springs', 'methane', 0, [ 9, 2 ] ),
+	...plots( 'basin', 'beacon', 0, [ 4, 12 ], [ 4, 15 ] ),
+	...plots( 'basin', 'habitat', 15, [ 3, 11 ], [ 5, 11 ], [ 3, 13 ], [ 5, 13 ], [ 6, 12 ], [ 2, 12 ] ),
+	...plots( 'basin', 'greenhouse', 10, [ 4, 11 ], [ 4, 13 ], [ 6, 11 ], [ 6, 13 ] ),
+	...plots( 'basin', 'pantry', 0, [ 4, 10 ], [ 5, 12 ] ),
+	...plots( 'basin', 'lab', 0, [ 7, 10 ] ),
+	...plots( 'north', 'drill', 25, [ 4, 16 ], [ 5, 16 ], [ 4, 17 ], [ 5, 17 ] ),
+	...plots( 'north', 'electrolyser', 0, [ 3, 16 ] ),
+	...plots( 'north', 'tank', 0, [ 6, 16 ] ),
+	...plots( 'works', 'beacon', 0, [ 12, 5 ], [ 12, 2 ], [ 15, 5 ] ),
+	...plots( 'works', 'digger', 20, [ 13, 4 ], [ 13, 3 ], [ 14, 3 ], [ 14, 4 ] ),
+	...plots( 'works', 'glassworks', 0, [ 12, 4 ] ),
+	...plots( 'works', 'smelter', 0, [ 12, 3 ] ),
+	...plots( 'works', 'warehouse', 0, [ 11, 5 ], [ 10, 4 ] ),
+	...plots( 'works', 'reactor', 0, [ 11, 2 ] ),
+	...plots( 'works', 'yard', 0, [ 14, 5 ] ),
+	...plots( 'ridge', 'solar', 30, [ 11, 7 ], [ 12, 7 ], [ 11, 8 ], [ 12, 8 ] ),
+	...plots( 'cut', 'beacon', 0, [ - 3, 5 ], [ - 6, 5 ] ),
+	...plots( 'cut', 'digger', 25, [ - 4, 4 ], [ - 5, 4 ], [ - 5, 5 ] ),
+	...plots( 'cut', 'smelter', 0, [ - 4, 5 ] ),
+	...plots( 'cut', 'yard', 0, [ - 4, 6 ] ),
+	...plots( 'dune', 'drill', 25, [ - 7, 6 ], [ - 6, 7 ], [ - 7, 7 ], [ - 8, 7 ] ),
+	...plots( 'dune', 'tank', 0, [ - 5, 7 ] ),
+	...plots( 'pocket', 'drill', 10, [ - 1, 0 ] ),
+	...plots( 'pit', 'beacon', 0, [ 4, - 3 ] ),
+	...plots( 'pit', 'digger', 30, [ 3, - 5 ], [ 4, - 5 ], [ 4, - 6 ], [ 3, - 6 ] ),
+	...plots( 'pit', 'smelter', 0, [ 5, - 5 ] ),
+	...plots( 'pit', 'rack', 0, [ 5, - 4 ] ),
+	...plots( 'plain', 'beacon', 0, [ 13, - 1 ] ),
+	...plots( 'plain', 'spaceport', 0, [ 14, 0 ] ),
+	...plots( 'plain', 'gastank', 0, [ 15, - 1 ] ),
+	...plots( 'vents', 'terraformer', 0, [ 15, 6 ], [ 15, 7 ], [ 16, 7 ], [ 15, 8 ] ),
+];
+const PLOT_AT = new Map( PLOTS.map( plot => [ `${ plot.x },${ plot.y }`, plot ] ) );
+export const plotAt = ( x, y ) => PLOT_AT.get( `${ x },${ y }` ) ?? null;
+// Whether `colony` builds to the plan. (Every colony does; `plan: 0` is for the tests of the rules
+// from before it, which put things where they like.)
+export const planned = colony => colony?.plan !== 0;
+// The plots `colony` could build on now or soon: not built on, and on lit ground.
+// The plots `colony` could build on now or soon: on lit ground, not built on, and for a building of
+// its level or the next (the later ones stay off the map till then: a calm start).
+export function openPlots( colony ) {
+
+	const level = levelOf( colony ).n;
+	return PLOTS.filter( plot => {
+
+		const kind = kindOf( plot.k );
+		if ( ( kind.level ?? 1 ) > level + 1 || ( kind.tech && ! hasTech( colony, kind.tech ) ) || kind.friendship > ( colony.friendship ?? 0 ) ) return false;
+		if ( kind.one && colony.places.some( place => place.k === plot.k ) ) return false;
+		return ! colony.places.some( place => place.x === plot.x && place.y === plot.y ) && litAt( colony, plot.x, plot.y );
+
+	} );
+
+}
+// What a building on `plot` would get there: the place's bonus and its neighbours' now (`now`), and
+// what the neighbours the plan still has to come would add (`later`: [ percent, what, the
+// neighbour's kind ]).
+export function plotEffects( colony, plot ) {
+
+	const place = { k: plot.k, x: plot.x, y: plot.y };
+	const now = effectsOf( { ...colony, places: [ ...colony.places, place ] }, place );
+	const all = PLOTS.filter( one => adjacent( one, plot ) && ! colony.places.some( built => built.x === one.x && built.y === one.y ) );
+	const later = [];
+	for ( const one of all ) {
+
+		const with1 = effectsOf( { ...colony, places: [ ...colony.places, place, { k: one.k, x: one.x, y: one.y } ] }, place );
+		const total = list => list.reduce( ( sum, [ percent ] ) => sum + percent, 0 );
+		const gain = total( with1 ) - total( now );
+		if ( gain ) later.push( [ gain, with1.find( ( [ , what ] ) => ! now.some( ( [ , had ] ) => had === what ) )?.[ 1 ] ?? with1.at( - 1 )[ 1 ], one.k ] );
+
+	}
+	return { now, later };
+
+}
+
 // A storm's thick at most cuts solar by this share.
 export const STORM_CUT = 0.85;
 // Taking a building down gives back this share of its cost.
@@ -675,7 +797,9 @@ export function effectsOf( colony, place ) {
 
 	const near = colony.places.filter( one => adjacent( one, place ) ).map( one => one.k );
 	const effects = [];
-	const zone = zoneAt( colony, place.x, place.y );
+	const plot = planned( colony ) ? plotAt( place.x, place.y ) : null;
+	if ( plot?.perk && plot.k === place.k ) effects.push( [ plot.perk, ( place.k === 'habitat' ? 'tax' : place.k === 'solar' ? 'power' : 'output' ) + ' (' + districtOf( plot.d ).name + ')' ] );
+	const zone = planned( colony ) ? '' : zoneAt( colony, place.x, place.y );
 	if ( matches( place.k, zone ) ) {
 
 		const what = place.k === 'spaceport' ? 'launch fuel saved' : place.k === 'habitat' ? 'tax' : kindOf( place.k ).store || kindOf( place.k ).holds ? 'storage' : 'output';
@@ -740,7 +864,8 @@ function layoutOf( colony ) {
 		const id = place.k;
 		const n = id === 'habitat' ? Math.floor( homesEach( colony, kindOf( id ) ) * timesOf( place ) ) : timesOf( place );
 		counts[ id ] = ( counts[ id ] ?? 0 ) + n;
-		if ( ! zoneAt( colony, place.x, place.y ) && ! [ 'solar', 'smelter', 'electrolyser', 'habitat', ...FACTORIES ].includes( id ) ) continue;
+		const perk = planned( colony ) && plotAt( place.x, place.y )?.k === id && plotAt( place.x, place.y ).perk;
+		if ( ! perk && ! zoneAt( colony, place.x, place.y ) && ! [ 'solar', 'smelter', 'electrolyser', 'habitat', ...FACTORIES ].includes( id ) ) continue;
 		for ( const [ percent ] of effectsOf( colony, place ) ) extra[ id ] = ( extra[ id ] ?? 0 ) + n * percent / 100;
 
 	}
@@ -1130,7 +1255,8 @@ export function buildBlock( colony, id, x, y ) {
 	if ( colony.places.some( place => place.x === x && place.y === y ) ) return 'taken';
 	if ( kind.retired ) return 'retired';
 	if ( ! litAt( colony, x, y ) ) return 'dark';
-	const zone = zoneAt( colony, x, y );
+	if ( planned( colony ) && plotAt( x, y )?.k !== id ) return 'plan';
+	const zone = planned( colony ) ? '' : zoneAt( colony, x, y );
 	if ( zone && ! kind.ice && ! kind.free && ! matches( id, zone ) ) return 'zone';
 	const incompatible = id === 'reactor' ? 'habitat' : id === 'habitat' ? 'reactor' : null;
 	if ( incompatible && colony.places.some( one => one.k === incompatible && adjacent( one, { x, y } ) ) ) return 'radiation';
@@ -1527,6 +1653,7 @@ export function tidy( colony, now ) {
 		cargo: ( colony.cargo ?? [] ).map( ( { from, load, due } ) => ( { from, load: { ...load }, due } ) ), exported: colony.exported ?? 0, terraformed: colony.terraformed ?? 0,
 		...colony.onBoard?.length ? { onBoard: [ ...colony.onBoard ] } : {},
 		...colony.aided ? { aided: colony.aided } : {},
+		...colony.plan === 0 ? { plan: 0 } : {},
 	};
 
 }
@@ -1655,17 +1782,17 @@ export function giveMartian( colony, visitor, slot, now ) {
 // done). `why` says what it's for, `how` what to do. After the last, the colony's yours.
 const has = ( colony, ...ids ) => colony.places.some( place => ids.includes( place.k ) );
 export const GOALS = [
-	{ id: 'solar', icon: '🔆', text: 'Build a solar array', why: 'Everything but your lander needs power.', how: 'Tap 🔆 in the build bar, then a spot on the lit ground.', pay: { cash: 40 }, done: c => has( c, 'solar' ) },
-	{ id: 'drill', icon: '🧊', text: 'Put an ice drill on the ice', why: 'Water: for steel, air and food later.', how: 'Ice shows as pale patches. Tap 🧊, then the ice.', pay: { cash: 40 }, done: c => has( c, 'drill' ) },
+	{ id: 'solar', icon: '🔆', text: 'Build a solar array', why: 'Everything but your lander needs power.', how: 'Tap a ringed 🔆 plot on Sunrise Rim (or the project along the bottom), then Build.', pay: { cash: 40 }, done: c => has( c, 'solar' ) },
+	{ id: 'drill', icon: '🧊', text: 'Put an ice drill on the ice', why: 'Water: for steel, air and food later.', how: 'Frost Hollow is the crater of pale ice by your lander. Tap a 🧊 plot there.', pay: { cash: 40 }, done: c => has( c, 'drill' ) },
 	{ id: 'haul', icon: '🛻', text: 'Bring home a load of ore', why: 'Ore makes steel, and steel builds everything.', how: 'Tap Drive, head for the rocks marked on the plain, smash some at speed, then drive into the green ring at the lander.', pay: { cash: 50, steel: 10 }, done: c => ( c.hauled ?? 0 ) > 0 },
-	{ id: 'smelter', icon: '🏭', text: 'Build a smelter', why: 'It turns ore and water into steel by itself.', how: 'Tap 🏭 and put it on lit ground.', pay: { cash: 60 }, done: c => has( c, 'smelter' ) },
+	{ id: 'smelter', icon: '🏭', text: 'Build a smelter', why: 'It turns ore and water into steel by itself.', how: 'Its plot is by the Rust Vein, where a digger next door will feed it.', pay: { cash: 60 }, done: c => has( c, 'smelter' ) },
 	{ id: 'scout', icon: '🔭', text: 'Scout a ? out on the plain', why: 'More ice and ore lie out in the dark.', how: 'Drive out to one of the ? markers round your base.', pay: { cash: 30 }, done: c => ( c.scouted ?? [] ).length > 0 },
-	{ id: 'beacon', icon: '📡', text: 'Put up a beacon', why: 'A beacon lights the ground round it, so your base can spread toward what you found.', how: 'Tap 📡 and put it near the edge of the light.', pay: { cash: 40, steel: 10 }, done: c => has( c, 'beacon' ) },
+	{ id: 'beacon', icon: '📡', text: 'Put up a beacon', why: 'A beacon lights the ground round it, so your base can spread toward what you found.', how: 'Beacon plots sit at the edge of the light. Tap a 📡 one.', pay: { cash: 40, steel: 10 }, done: c => has( c, 'beacon' ) },
 	{ id: 'store', icon: '🛢️', text: 'Build a store', why: 'Your lander holds only 300 of each thing.', how: 'A water tank, ore yard or steel rack: whichever runs full first.', pay: { cash: 40 }, done: c => has( c, 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse', 'depot', 'silo' ) },
 	{ id: 'outpost', icon: '⛺', text: 'Grow into an Outpost', why: 'Every building you put up grows the colony. Outposts take colonists.', how: 'Keep building: the bar up top shows how close you are.', pay: { cash: 80 }, done: c => levelOf( c ).n >= 2 },
 	{ id: 'habitat', icon: '🏠', text: 'Build a habitat', why: 'Colonists pay rent, but they need homes.', how: 'Supply ships bring colonists for empty homes.', pay: { cash: 60 }, done: c => has( c, 'habitat' ) },
-	{ id: 'air', icon: '🫧', text: 'Keep them breathing: an oxygen plant', why: 'Colonists breathe oxygen. Short of it, they leave.', how: 'It goes next to an ice drill for a bonus.', pay: { cash: 60 }, done: c => has( c, 'electrolyser' ) },
-	{ id: 'food', icon: '🥬', text: 'And eating: a greenhouse', why: 'Colonists eat food. Short of it, they leave.', how: 'Next to a habitat, its people pay more.', pay: { cash: 60 }, done: c => has( c, 'greenhouse' ) },
+	{ id: 'air', icon: '🫧', text: 'Keep them breathing: an oxygen plant', why: 'Colonists breathe oxygen. Short of it, they leave.', how: 'Its plot is next to an ice drill, for a bonus.', pay: { cash: 60 }, done: c => has( c, 'electrolyser' ) },
+	{ id: 'food', icon: '🥬', text: 'And eating: a greenhouse', why: 'Colonists eat food. Short of it, they leave.', how: 'Its plot is next to a habitat: fresh food, more rent.', pay: { cash: 60 }, done: c => has( c, 'greenhouse' ) },
 	{ id: 'base', icon: '🏗️', text: 'Grow into a Base', why: 'Bases open factories, the warehouse and the reactor.', how: 'Keep building and upgrading.', pay: { cash: 150 }, done: c => levelOf( c ).n >= 3 },
 ];
 const GOAL = new Map( GOALS.map( goal => [ goal.id, goal ] ) );

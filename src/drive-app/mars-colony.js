@@ -1,9 +1,9 @@
-import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -250,6 +250,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 				}
 				for ( const [ key, part ] of parts ) if ( ! built.has( key ) ) build( body, key, part );
 				for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
+				stockPiles( now );
 
 			}
 
@@ -346,7 +347,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	function build( body, key, part ) {
 
-		const makers = { exchange: makeLab, glassworks: makeSmelter, workshop: makeDepot, pilot: makeMethanePlant, plastics: makeOxygenPlant, fab: makeLab, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
+		const makers = { exchange: makeLab, pilot: makeMethanePlant, hq: makeLander, solar: makeSolarArray, drill: makeIceDrill, smelter: makeSmelter, depot: makeDepot, digger: makeDigger, reactor: makeReactor, habitat: makeHabitat, electrolyser: makeOxygenPlant, greenhouse: makeGreenhouse, lab: makeLab, silo: makeSilo, methane: makeMethanePlant, hauler: makeHauler, spaceport: makeSpaceport, terraformer: makeTerraformer };
 		if ( part.kind === 'zone' ) {
 
 			const model = makeRing( body, HQ.reach );
@@ -380,7 +381,34 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		}
 
+		// What it makes, stacked beside it (Tom, 2026-12-19: "there needs to be resources you're
+		// making"): the fuller that store, the higher the stack (stockPiles).
+		const makes = Object.keys( kindOf( part.kind )?.makes ?? {} ).find( res => PILES[ res ] );
+		if ( makes ) {
+
+			made.pile = makePile( makes );
+			made.pile.userData.res = makes;
+			made.pile.position.set( 5.4, 0.3, 4.6 );
+			made.model.add( made.pile );
+
+		}
 		built.set( key, made );
+
+	}
+
+	// Each stack shows as many of its six pieces as its store is full (one, as soon as there's any).
+	function stockPiles( now ) {
+
+		const store = storeOf( now );
+		for ( const one of built.values() ) {
+
+			if ( ! one.pile ) continue;
+			const res = one.pile.userData.res;
+			const have = now.stock[ res ] ?? 0;
+			const n = have < 1 ? 0 : Math.max( 1, Math.min( 6, Math.ceil( 6 * have / capOf( store, res ) ) ) );
+			one.pile.children.forEach( ( piece, i ) => piece.visible = i < n );
+
+		}
 
 	}
 
@@ -398,7 +426,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// What the ground's drawing depends on: the light (beacons, land) and the deposits found.
 	function groundKey( now ) {
 
-		return [ now?.land ?? 0, ...( now?.places ?? [] ).filter( place => kindOf( place.k )?.light ).map( place => `${ place.x },${ place.y }` ), '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
+		return [ now?.land ?? 0, now ? levelOf( now ).n : 0, now?.friendship >= 30, ( now?.techs ?? [] ).length, ...( now?.places ?? [] ).map( place => `${ place.x },${ place.y }` ), '|', ...DEPOSITS.filter( one => foundDeposit( now, one ) ).map( one => one.id ) ].join( ' ' );
 
 	}
 
@@ -438,6 +466,36 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			mark.name = 'scout-' + one.id;
 			const pole = box( 0.25, 5, 0.25, new MeshBasicMaterial( { color: 0xd8c0a8 } ), at.east, ground( at.east, at.north ) + 2.5, - at.north );
 			model.add( mark, pole );
+
+		}
+
+		// The plan (2026-12-19): the lie of the land at each named place that's come into the light
+		// (a crater's rim, a ridge), its name over it, and a ring with its building's sign on each
+		// plot that's open to build.
+		const open = openPlots( colony );
+		const seen = DISTRICTS.filter( one => PLOTS.some( plot => plot.d === one.id && litAt( colony, plot.x, plot.y ) ) );
+		for ( const one of seen ) {
+
+			const form = landform( one, ground );
+			if ( form ) model.add( form );
+			if ( one.id === 'flat' ) continue;
+			const at = cellMiddle( one.x, one.y );
+			const name = makeLabel( `${ one.icon } ${ one.name }`, '#ffd9a8' );
+			name.scale.set( 18, 4.5, 1 );
+			name.position.set( at.east, ground( at.east, at.north ) + 12, - at.north );
+			name.name = 'district-' + one.id;
+			model.add( name );
+
+		}
+		if ( open.length ) model.add( plotRings( open, ground ) );
+		for ( const plot of open ) {
+
+			const at = cellMiddle( plot.x, plot.y );
+			const sign = makeLabel( kindOf( plot.k ).icon, '#fff2c4', 256 );
+			sign.scale.set( 5, 5, 1 );
+			sign.position.set( at.east, ground( at.east, at.north ) + 4.2, - at.north );
+			sign.name = 'plot-' + plot.id;
+			model.add( sign );
 
 		}
 
@@ -931,7 +989,7 @@ function makePit() {
 export function makeTraffic( colony, ground, load = loadArt ) {
 
 	const group = new Group();
-	const vertices = [];
+	const vertices = [], colours = [];
 	const cell = GRID.cell;
 	const point = ( x, z ) => new Vector3( x, ground( x, - z ) + 0.24, z );
 
@@ -953,32 +1011,60 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		return path;
 
 	}
-	// One continuous ribbon per track, so there are no gaps where the segments meet.
-	function pave( path, width ) {
+	// One continuous ribbon per track, so there are no gaps where the segments meet: a dark verge
+	// with the worn road on it.
+	function ribbon( path, width, lift, colour ) {
 
-		if ( path.length < 2 ) return;
 		const sides = path.map( ( a, k ) => {
 
 			const b = path[ Math.min( k + 1, path.length - 1 ) ], c = path[ Math.max( k - 1, 0 ) ];
 			const along = b.clone().sub( c ).setY( 0 ).normalize();
-			return new Vector3( - along.z * width, 0.02, along.x * width );
+			return new Vector3( - along.z * width, 0, along.x * width );
 
 		} );
 		for ( let k = 0; k + 1 < path.length; k ++ ) {
 
 			const a = path[ k ], b = path[ k + 1 ];
 			const left = a.clone().add( sides[ k ] ), right = b.clone().add( sides[ k + 1 ] );
-			const near = a.clone().sub( sides[ k ] ).setY( a.y + 0.02 ), far = b.clone().sub( sides[ k + 1 ] ).setY( b.y + 0.02 );
-			for ( const v of [ left, right, near, near, right, far ] ) vertices.push( v.x, v.y, v.z );
+			const near = a.clone().sub( sides[ k ] ), far = b.clone().sub( sides[ k + 1 ] );
+			for ( const v of [ left, right, near, near, right, far ] ) {
+
+				vertices.push( v.x, v.y + lift, v.z );
+				colours.push( colour.r, colour.g, colour.b );
+
+			}
 
 		}
 
 	}
+	const VERGE = new Color( 0x3b2a22 ), ROAD = new Color( 0x7b5d4d ), LANE = new Color( 0x6a4e41 );
+	function pave( path, width ) {
 
+		if ( path.length < 2 ) return;
+		ribbon( path, width + 0.5, 0.02, VERGE );
+		ribbon( path, width, 0.06, width > 2 ? ROAD : LANE );
+
+	}
+
+	// The roads (Tom, 2026-12-19: "the way the roads are laid out seems okay, but also very weak"):
+	// a wide trunk from the lander out to each named place that's been built on, and a lane from its
+	// end to each building there. (Round the lander, a lane each.)
 	const limit = rangeOf( colony ).size / 2;
 	const highway = track( limit * cell, - limit * cell * QUARRY.north / QUARRY.east, 0.05 );
-	const corner = n => n - GRID.size / 2 + ( n >= GRID.size / 2 ? 1 : 0 );
-	const paths = colony.places.map( p => track( corner( p.x ) * cell, - corner( p.y ) * cell ) );
+	const trunks = new Map();
+	const paths = colony.places.map( p => {
+
+		const end = cellMiddle( p.x, p.y );
+		const plot = plotAt( p.x, p.y );
+		const place = plot && plot.d !== 'flat' ? districtOf( plot.d ) : null;
+		const hub = place && cellMiddle( place.x, place.y );
+		// (A place right by the lander needs no trunk of its own.)
+		if ( ! hub || Math.hypot( hub.east, hub.north ) < cell * 1.5 ) return track( end.east, - end.north );
+		if ( ! trunks.has( place.id ) ) trunks.set( place.id, track( hub.east, - hub.north, 0.08 ) );
+		const lane = track( end.east - hub.east, - ( end.north - hub.north ), 0 ).map( v => point( v.x + hub.east, v.z - hub.north ) );
+		return trunks.get( place.id ).concat( lane.slice( 1 ) );
+
+	} );
 	// Join home and workplace paths at their last shared junction.
 	const homes = [], jobs = [];
 	colony.places.forEach( ( p, i ) => {
@@ -996,11 +1082,19 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		return home.slice( fork - 1 ).reverse().concat( job.slice( fork ) );
 
 	} );
-	pave( highway, 2.1 );
-	for ( const path of paths ) pave( path, 0.9 );
+	pave( highway, 2.6 );
+	for ( const trunk of trunks.values() ) pave( trunk, 2.2 );
+	colony.places.forEach( ( p, i ) => {
+
+		const trunk = trunks.get( plotAt( p.x, p.y )?.d );
+		const own = trunk && paths[ i ][ trunk.length - 1 ] === trunk.at( - 1 ) ? paths[ i ].slice( trunk.length - 1 ) : paths[ i ];
+		pave( own, 1 );
+
+	} );
 	const paving = new BufferGeometry();
 	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
-	const roads = new Mesh( paving, new MeshBasicMaterial( { color: 0x5e4438, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ) );
+	paving.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 3 ) );
+	const roads = new Mesh( paving, new MeshBasicMaterial( { vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ) );
 	group.add( roads );
 
 	// Merge coloured parts once per model. All walkers share a second batch for swinging legs.
@@ -1255,6 +1349,72 @@ export function placeOf( part ) {
 
 // The edge of the light (round the lander and each beacon, and any land bought before the redesign):
 // a soft dotted band on the ground, only where no other light covers it.
+// A named place's lie of the land (colony-rules.js's DISTRICTS), low enough to drive over: a crater's
+// rim all the way round, a basin's lower one, a ridge or a scarp along one side. Flat ground: none.
+function landform( one, ground ) {
+
+	const shape = { crater: [ 360, 1.1, 1.8, 44 ], basin: [ 300, 0.7, 2.6, 36 ], ridge: [ 130, 2.4, 2.6, 16 ], scarp: [ 110, 1.9, 1.8, 9 ] }[ one.land ];
+	if ( ! shape ) return null;
+	const [ arc, high, wide, n ] = shape;
+	const at = cellMiddle( one.x, one.y );
+	let seed = Math.imul( Math.round( one.x * 31 + one.y * 17 ) + 77, 2654435761 ) >>> 0;
+	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
+	// (A part ring stands on the side away from the lander, so it frames the place from outside.)
+	const lander = cellMiddle( HQ.x + HQ.w / 2 - 0.5, HQ.y + HQ.h / 2 - 0.5 );
+	const out = Math.atan2( at.east - lander.east, at.north - lander.north ) * 180 / Math.PI;
+	const start = arc < 360 ? out - arc / 2 : 0;
+	const rings = [];
+	for ( let i = 0; i <= n; i ++ ) {
+
+		const t = i / n;
+		const a = ( start + arc * t ) * Math.PI / 180;
+		// (A part ring tapers to nothing at its ends; a whole one closes on itself.)
+		const taper = arc < 360 ? Math.sin( Math.PI * t ) ** 0.6 : 1;
+		const r = one.r * GRID.cell * ( 1 + ( i === n && arc === 360 ? 0 : ( random() - 0.5 ) * 0.1 ) );
+		const h = high * taper * ( 0.65 + random() * 0.7 );
+		const row = [ [ r - wide, 0 ], [ r - wide * 0.2, h ], [ r + wide * 0.3, h * 0.85 ], [ r + wide * 1.6, 0 ] ].map( ( [ d, up ] ) => {
+
+			const east = at.east + Math.sin( a ) * d, north = at.north + Math.cos( a ) * d;
+			return [ east, ground( east, north ) + up + 0.02, - north ];
+
+		} );
+		rings.push( row );
+
+	}
+	if ( arc === 360 ) rings[ n ] = rings[ 0 ];
+	const vertices = [];
+	for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < 3; j ++ ) {
+
+		const a = rings[ i ][ j ], b = rings[ i ][ j + 1 ], c = rings[ i + 1 ][ j ], d = rings[ i + 1 ][ j + 1 ];
+		vertices.push( ...a, ...b, ...c, ...c, ...b, ...d );
+
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	geometry.computeVertexNormals();
+	const mesh = new Mesh( geometry, new MeshStandardMaterial( { color: one.land === 'basin' ? 0x6f3f2b : 0x86503a, roughness: 1, flatShading: true, side: DoubleSide } ) );
+	mesh.name = 'land-' + one.id;
+	return mesh;
+
+}
+
+// A ring on the ground round each plot open to build.
+function plotRings( plots, ground ) {
+
+	const rings = plots.map( plot => {
+
+		const at = cellMiddle( plot.x, plot.y );
+		const ring = new RingGeometry( 5.3, 6, 28 ).rotateX( - Math.PI / 2 );
+		return ring.translate( at.east, ground( at.east, at.north ) + 0.4, - at.north );
+
+	} );
+	const mesh = new Mesh( mergeGeometries( rings ), new MeshBasicMaterial( { color: 0xfff2c4, transparent: true, opacity: 0.75, depthWrite: false, side: DoubleSide } ) );
+	mesh.name = 'plots';
+	mesh.renderOrder = 1;
+	return mesh;
+
+}
+
 function lightEdge( colony, ground ) {
 
 	const middle = ( x, y ) => cellMiddle( x, y );
@@ -2346,7 +2506,45 @@ export function terraSky( total ) {
 
 // The stores and the beacon (the redesign), modelled in Sculta (scripts/sculta/colony-<id>.sculta,
 // rides/colony-<id>.glb): a maker for kind `id`, or null for the code's own drawing.
-const STORE_ART = [ 'beacon', 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse' ];
+const STORE_ART = [ 'beacon', 'tank', 'yard', 'rack', 'gastank', 'pantry', 'warehouse', 'glassworks', 'workshop', 'plastics', 'fab' ];
+// What a building's made, for the stack beside it: [ shape, colour, glow ].
+const PILES = {
+	water: [ 'drum', 0x3a8fe0 ], fuel: [ 'drum', 0xe8741e ], oxygen: [ 'drum', 0xdfeaf2 ],
+	ore: [ 'rock', 0x8a4526 ], metals: [ 'rock', 0xa05cf0, 0x40107a ],
+	steel: [ 'bar', 0xa9aeb6 ], parts: [ 'bar', 0x566070 ], glass: [ 'pane', 0x7fe3f5, 0x0e4a58 ],
+	food: [ 'crate', 0x5c9a45 ], plastics: [ 'crate', 0xf05a9a ], electronics: [ 'crate', 0x2fbf73, 0x0a5a30 ],
+};
+function makePile( res ) {
+
+	const [ shape, colour, glow ] = PILES[ res ];
+	const material = new MeshStandardMaterial( { color: colour, roughness: shape === 'bar' ? 0.35 : 0.7, metalness: shape === 'bar' ? 0.8 : 0.15, flatShading: shape === 'rock', ...glow ? { emissive: glow, emissiveIntensity: 0.8 } : {} } );
+	const geometry = {
+		drum: () => new CylinderGeometry( 0.55, 0.55, 1.2, 12 ),
+		rock: () => new IcosahedronGeometry( 0.75, 0 ),
+		bar: () => new BoxGeometry( 2.2, 0.45, 0.7 ),
+		pane: () => new BoxGeometry( 1.8, 1.3, 0.12 ),
+		crate: () => new BoxGeometry( 1.1, 1, 1.1 ),
+	}[ shape ]();
+	const high = shape === 'drum' ? 1.2 : shape === 'bar' ? 0.45 : shape === 'pane' ? 0 : shape === 'rock' ? 0.9 : 1;
+	const wide = shape === 'bar' ? 0.8 : shape === 'pane' ? 0.3 : 1.25;
+	const pile = new Group();
+	pile.name = 'pile-' + res;
+	// Three along the ground, two on them, one on top (panes lean in a row instead).
+	const spots = shape === 'pane' ? [ 0, 1, 2, 3, 4, 5 ].map( i => [ 0, 0.65, ( i - 2.5 ) * wide ] ) : [ [ 0, 0, - wide ], [ 0, 0, 0 ], [ 0, 0, wide ], [ 0, high, - wide / 2 ], [ 0, high, wide / 2 ], [ 0, high * 2, 0 ] ].map( ( [ x, y, z ] ) => [ x, y + ( shape === 'pane' ? 0 : high / 2 ), z ] );
+	for ( const [ x, y, z ] of spots ) {
+
+		const piece = new Mesh( geometry, material );
+		piece.position.set( x, y, z );
+		if ( shape === 'pane' ) piece.rotation.x = 0.2;
+		if ( shape === 'rock' ) piece.rotation.set( x + z, y * 2, z );
+		piece.visible = false;
+		pile.add( piece );
+
+	}
+	return pile;
+
+}
+
 function makeStore( id ) {
 
 	if ( ! STORE_ART.includes( id ) ) return null;
@@ -2367,10 +2565,13 @@ function makeStore( id ) {
 				if ( node.isMesh ) node.userData.shared = true;
 
 			} );
-			model.add( art.clone() );
+			const copy = art.clone();
+			// (Modelled about 9 m across; the older buildings fill their 12 m pads.)
+			if ( id !== 'beacon' ) copy.scale.setScalar( 1.3 );
+			model.add( copy );
 
 		} );
-		const walls = id === 'beacon' ? null : wallsOf( 9, 5, 9 );
+		const walls = id === 'beacon' ? null : wallsOf( 10, 5, 10 );
 		return { model, walls };
 
 	};

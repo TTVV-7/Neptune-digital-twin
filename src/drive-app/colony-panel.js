@@ -1,5 +1,5 @@
 import './colony.css';
-import { IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, jobText, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, litAt, depositAt, foundDeposit, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
+import { POINTS, districtOf, plotEffects, IMPORTS, SHIP_CAP, booked, storeOf, ZONES, zoneAt, AID, COLONY, HQ, KINDS, LEVELS, aidFrom, flowsOf, stuck, MKS, ORDER_LEVEL, PRICES, REFUND, RESOURCES, SMASH, TECHS, affords, jobText, homesOf, ordersAt, effectsOf, placementEffects, buildBlock, costText, litAt, depositAt, foundDeposit, kindOf, missingBuilding, levelOf, powerOf, nextShip, onHQ, rangeOf, placeCost, ratesOf, upgradeCost } from './colony-rules.js';
 import { build, upgrade, buyLand, colonyNow, exportMetals, growOutpost, haulNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, research, orderImport, sell, sendCargo, terraform, truckNow } from './colony.js';
 import { growBoard, growWhy, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -707,6 +707,61 @@ export function placeStatus( colony, place ) {
 export const shown = colony => RESOURCES.filter( res => ! res.from || levelOf( colony ).n >= res.from || colony.stock[ res.id ] >= 1 );
 
 // A building not open yet at the colony's level: the level's name it opens at, or null.
+// An open plot's card (the plan, 2026-12-19; Tom: "it doesn't tell you how much they make when
+// you're dropping it down... oh, your solar panel, it's giving you this much more power"): what
+// goes here and where, what it will make with the place's bonus and its neighbours', what the
+// neighbours still to come will add, and the button to build it (`block`: why not, or null).
+export function plotInfo( colony, plot, block, doBuild ) {
+
+	const kind = kindOf( plot.k ), place = districtOf( plot.d );
+	const { now, later } = plotEffects( colony, plot );
+	const factor = 1 + now.reduce( ( sum, [ percent ] ) => sum + percent, 0 ) / 100;
+	const icon = id => [ ...RESOURCES, ...POINTS ].find( res => res.id === id )?.icon ?? '';
+	const each = n => n / 60 >= 10 ? Math.round( n / 60 ) : Math.round( n / 6 ) / 10;
+	const gets = [];
+	if ( kind.power ) gets.push( `⚡ +${ Math.round( kind.power * factor * 10 ) / 10 } power` );
+	for ( const [ res, n ] of Object.entries( kind.makes ?? {} ) ) gets.push( `${ icon( res ) } +${ each( n * factor ) }/min` );
+	if ( kind.homes ) gets.push( `👩‍🚀 homes for ${ kind.homes }` );
+	for ( const [ res, n ] of Object.entries( kind.holds ?? {} ) ) gets.push( `${ icon( res ) } holds ${ n } more` );
+	if ( kind.light ) gets.push( '💡 lights the ground round it' );
+	const uses = [ ...Object.entries( kind.takes ?? {} ).map( ( [ res, n ] ) => `${ icon( res ) } ${ each( n ) }/min` ), ...kind.use ? [ `⚡ ${ kind.use }` ] : [], ...kind.crew ? [ `👩‍🚀 ${ kind.crew } crew` ] : [] ];
+	const head = element( 'div', 'plot-head' );
+	head.append( element( 'b', '', `${ kind.icon } ${ kind.name }` ), element( 'span', 'plot-place', `${ place.icon } ${ place.name }` ) );
+	const out = [ head, element( 'p', 'plot-where', place.does + '.' ) ];
+	const makes = element( 'p', 'plot-makes', gets.join( ' · ' ) || kind.does );
+	out.push( makes );
+	if ( uses.length ) out.push( element( 'p', 'plot-uses', 'Uses ' + uses.join( ' · ' ) ) );
+	const sign = n => ( n > 0 ? '+' : '' ) + n + '%';
+	// (Three arrays to come next door, each adding the same: one line.)
+	const merged = [];
+	for ( const [ percent, what, k ] of later ) {
+
+		const same = merged.find( one => one[ 0 ] === percent && one[ 1 ] === what && one[ 2 ] === k );
+		if ( same ) same[ 3 ] ++;
+		else merged.push( [ percent, what, k, 1 ] );
+
+	}
+	const lines = [ ...now.map( ( [ percent, what ] ) => element( 'li', percent < 0 ? 'down' : 'up', `${ sign( percent ) } ${ what }` ) ),
+		...merged.map( ( [ percent, what, k, n ] ) => element( 'li', 'later', n > 1
+			? `${ sign( percent ) } each ${ what }: ${ n } more ${ kindOf( k ).name.toLowerCase() }s to come next door`
+			: `${ sign( percent ) } ${ what }, once the ${ kindOf( k ).name.toLowerCase() } next door is built` ) ) ];
+	if ( lines.length ) {
+
+		const list = element( 'ul', 'plot-bonus' );
+		list.append( ...lines );
+		out.push( list );
+
+	}
+	const button = element( 'button', 'primary plot-build', `Build · ${ costText( kind.cost ) }` );
+	button.type = 'button';
+	button.disabled = !! block;
+	button.addEventListener( 'click', doBuild );
+	out.push( button );
+	if ( block ) out.push( element( 'p', 'cv-held', why( block, kind ) ) );
+	return out;
+
+}
+
 export function lockedAt( colony, kind ) {
 
 	if ( kind.friendship > ( colony.friendship ?? 0 ) ) return '🤝 30 friendship';
@@ -778,6 +833,7 @@ export function why( reason, kind = null ) {
 
 	return {
 		zone: 'Wrong zone. Erase it or choose a matching cell.',
+		plan: 'The plan has something else for that spot. Tap one of the ringed plots.',
 		radiation: 'Leave one cell between reactors and habitats.',
 		cost: kind ? `Not enough for a ${ kind.name.toLowerCase() } yet: it needs ${ costText( kind.cost ) }.${ ( colonyNow()?.stock.cash ?? 0 ) < ( kind.cost.cash ?? 0 ) ? ' Sell some steel to Earth for Mars dollars.' : '' }` : 'Not enough to build that yet.',
 		short: 'Not that much in store.',

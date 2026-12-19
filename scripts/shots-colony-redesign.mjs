@@ -24,12 +24,23 @@ const colonies = {
 		stock: { cash: 260, steel: 140, ore: 180, water: 290 },
 		goals: [ 'solar', 'drill', 'haul', 'smelter', 'scout' ], scouted: [ 'ice-dune' ],
 		places: [
-			{ k: 'solar', x: 3, y: 2 }, { k: 'solar', x: 4, y: 2 }, { k: 'solar', x: 2, y: 3 },
-			{ k: 'drill', x: 1, y: 7 }, { k: 'drill', x: 2, y: 8 }, { k: 'smelter', x: 6, y: 3 },
-			{ k: 'beacon', x: 0, y: 5 }, { k: 'beacon', x: - 3, y: 5 }, { k: 'digger', x: - 5, y: 5 },
-			{ k: 'yard', x: 6, y: 6 }, { k: 'tank', x: 2, y: 6 }, { k: 'rack', x: 7, y: 4 },
+			{ k: 'solar', x: 3, y: 3 }, { k: 'solar', x: 4, y: 3 }, { k: 'solar', x: 2, y: 3 },
+			{ k: 'drill', x: 2, y: 7 }, { k: 'drill', x: 1, y: 7 }, { k: 'smelter', x: 6, y: 7 }, { k: 'digger', x: 7, y: 7 },
+			{ k: 'beacon', x: 0, y: 5 }, { k: 'beacon', x: - 3, y: 5 }, { k: 'digger', x: - 4, y: 4 },
+			{ k: 'yard', x: 8, y: 6 }, { k: 'tank', x: 3, y: 8 }, { k: 'rack', x: 6, y: 8 },
 		],
 	},
+};
+// A Base with its factories, their stores part full (the stacks beside them show it).
+colonies.town = {
+	...colonies.grown, spent: 2600, people: 8, goals: [ 'solar', 'drill', 'haul', 'smelter', 'scout', 'beacon', 'store', 'outpost', 'habitat', 'air', 'food', 'base' ],
+	stock: { cash: 900, steel: 260, ore: 420, water: 380, oxygen: 120, food: 90, glass: 140, parts: 60, plastics: 90, fuel: 40, electronics: 0 },
+	places: [ ...colonies.grown.places,
+		{ k: 'solar', x: 3, y: 2 }, { k: 'solar', x: 4, y: 2 }, { k: 'solar', x: 5, y: 3 }, { k: 'reactor', x: 8, y: 4 },
+		{ k: 'drill', x: 7, y: 1 }, { k: 'drill', x: 8, y: 2 }, { k: 'pilot', x: 7, y: 2 }, { k: 'plastics', x: 6, y: 2 }, { k: 'fab', x: 6, y: 1 },
+		{ k: 'workshop', x: 5, y: 7 }, { k: 'habitat', x: 4, y: 8 }, { k: 'greenhouse', x: 5, y: 8 }, { k: 'habitat', x: 5, y: 9 }, { k: 'electrolyser', x: 3, y: 7 },
+		{ k: 'beacon', x: 9, y: 5 }, { k: 'beacon', x: 12, y: 5 }, { k: 'digger', x: 13, y: 4 }, { k: 'glassworks', x: 12, y: 4 }, { k: 'smelter', x: 12, y: 3 }, { k: 'warehouse', x: 11, y: 5 },
+	],
 };
 const shot = async ( page, name ) => {
 	await page.waitForTimeout( 1500 );
@@ -68,12 +79,20 @@ try {
 		await page.evaluate( () => Object.assign( window.drive.colonyView.view, { east: 0, north: 0, aim: 90, pitch: 38, heading: 25 } ) );
 		await page.waitForTimeout( 3000 );
 		await shot( page, `${ name }-3-close.png` );
-		// Placing: pick the first building, the lines show over the lit ground.
+		if ( name === 'town' ) {
+
+			await page.evaluate( () => Object.assign( window.drive.colonyView.view, { east: 30, north: - 48, aim: 75, pitch: 40, heading: 200 } ) );
+			await page.waitForTimeout( 3000 );
+			await shot( page, `${ name }-5-springs.png` );
+			await page.evaluate( () => Object.assign( window.drive.colonyView.view, { east: 105, north: - 12, aim: 70, pitch: 40, heading: 160 } ) );
+			await page.waitForTimeout( 3000 );
+			await shot( page, `${ name }-6-works.png` );
+
+		}
+		// A project from the bar: the view flies to its plot and its card opens.
 		await page.locator( '#colony-view .cv-kind' ).first().click();
-		await page.evaluate( () => Object.assign( window.drive.colonyView.view, { east: 0, north: 0, aim: 150, pitch: 70, heading: 0 } ) );
-		await page.waitForTimeout( 2500 );
-		await page.mouse.click( 120, 560 );
-		await shot( page, `${ name }-4-placing.png` );
+		await page.waitForTimeout( 3500 );
+		await shot( page, `${ name }-4-plot.png` );
 		await context.close();
 	}
 } catch ( error ) {

@@ -16,7 +16,7 @@ import { scoutColony, goalColony, outpostColony, martianColony, discoverColony, 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 // Most of these test the systems, not the light: their colonies have all the old land (lit -3 to 12),
 // as a colony from before the redesign might. (The redesign's own tests use R.newColony.)
-const newColony = now => ( { ...R.newColony( now ), land: R.LAND.length } );
+const newColony = now => ( { ...R.newColony( now ), land: R.LAND.length, plan: 0 } );
 const H = R.HOUR;
 // A time with no storm at the colony, and one in a storm's thick (searched hour by hour).
 const calm = ( () => {
@@ -756,7 +756,7 @@ describe( 'the Worker: /api/colony', () => {
 		assert.equal( res.body.colony.stock.steel, 90 );
 		res = await call( buildColony, base, { ...me, kind: 'drill', x: 3, y: 3 }, calm + 2000 );
 		assert.equal( res.status, 409 );
-		assert.equal( res.body.reason, 'ice' );
+		assert.equal( res.body.reason, 'plan' );
 		assert.equal( res.body.colony.places.length, 1 );
 		res = await call( removeColony, base, { ...me, x: 3, y: 2 }, calm + 3000 );
 		assert.equal( res.status, 200 );
@@ -902,9 +902,9 @@ describe( 'the Worker: /api/colony', () => {
 		const base = d1();
 		base.db.prepare( 'INSERT INTO accounts ( id, google_sub, email, name, created_at, last_login_at ) VALUES ( 7, ?, ?, ?, 0, 0 )' ).run( 'g1', 'a@example.com', 'A' );
 		const a = player( base, 7 ), b = player( base, 7 );
-		await call( buildColony, base, { ...a, kind: 'solar', x: 2, y: 2 }, calm );
+		await call( buildColony, base, { ...a, kind: 'solar', x: 3, y: 2 }, calm );
 		const res = await call( postColony, base, b, calm + 1000 );
-		assert.deepEqual( res.body.colony.places, [ { k: 'solar', x: 2, y: 2 } ] );
+		assert.deepEqual( res.body.colony.places, [ { k: 'solar', x: 3, y: 2 } ] );
 
 	} );
 
@@ -1104,9 +1104,9 @@ describe( 'zoning', () => {
 		const build = body => call( buildColony, base, { ...me, ...body }, calm );
 		assert.equal( ( await build( { kind: 'zones', cells: [ [ 0, 0, 'u' ] ] } ) ).status, 409 );
 		assert.equal( ( await build( { kind: 'zones', cells: [ [ 3, 2, 'u' ] ] } ) ).status, 200 );
-		assert.equal( ( await build( { kind: 'yard', x: 3, y: 2 } ) ).body.reason, 'zone' );
+		assert.equal( ( await build( { kind: 'yard', x: 3, y: 2 } ) ).body.reason, 'plan' );
 		const c = ( await build( { kind: 'solar', x: 3, y: 2 } ) ).body.colony;
-		assert.equal( R.powerOf( c, calm ).solar, R.kindOf( 'solar' ).power * 1.1 );
+		assert.equal( R.powerOf( c, calm ).solar, R.kindOf( 'solar' ).power * 1.15 );
 
 	} );
 
@@ -1437,7 +1437,8 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 
 	test( 'you build only on lit ground; a beacon lights more, and shows what\'s under it', () => {
 
-		let c = R.newColony( calm );
+		let c = newColony( calm );
+		c.land = 0;
 		c.stock = { ...c.stock, cash: 5000, steel: 500 };
 		const far = R.depositOf( 'ore-west' );
 		assert.equal( R.foundDeposit( c, far ), false );
@@ -1467,6 +1468,46 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 
 	} );
 
+	test( 'the plan: every plot has its building, each place its bonus, and all of it can be built', () => {
+
+		let c = R.newColony( calm );
+		// Off the plan, or the wrong building for a plot: no.
+		assert.equal( R.buildBlock( c, 'solar', 5, 6 ), 'plan' );
+		assert.equal( R.buildBlock( c, 'tank', 3, 3 ), 'plan' );
+		assert.equal( R.buildBlock( c, 'solar', 3, 3 ), null );
+		// Only the plots of now and the next level show, on lit ground.
+		const open = R.openPlots( c );
+		assert.ok( open.some( plot => plot.k === 'solar' ) && open.some( plot => plot.k === 'habitat' ) );
+		assert.ok( ! open.some( plot => plot.k === 'reactor' || plot.d === 'cut' ) );
+		// The place's bonus counts, and the card says what the neighbours to come will add.
+		c = R.build( c, 'solar', 3, 3, calm ).colony;
+		assert.equal( R.powerOf( c, calm ).solar, 6 * 1.15 );
+		const next = R.plotEffects( c, R.plotAt( 4, 3 ) );
+		assert.deepEqual( next.now.map( ( [ n ] ) => n ), [ 15, 5 ] );
+		assert.ok( next.later.some( ( [ n, , k ] ) => n === 5 && k === 'solar' ) );
+		assert.ok( R.plotEffects( c, R.plotAt( 6, 7 ) ).later.some( ( [ n, what, k ] ) => n === 20 && k === 'digger' && /digger/.test( what ) ) );
+		// A drill in the big crater makes a quarter more than one at home.
+		const rich = { ...R.newColony( calm ), spent: 5e6, friendship: 99, techs: R.TECHS.map( tech => tech.id ) };
+		for ( const id of Object.keys( rich.stock ) ) rich.stock[ id ] = 1e7;
+		let left = [ ...R.PLOTS ];
+		for ( let round = 0; round < 30 && left.length; round ++ ) {
+
+			left = left.filter( plot => {
+
+				if ( R.buildBlock( rich, plot.k, plot.x, plot.y ) ) return true;
+				rich.places.push( { k: plot.k, x: plot.x, y: plot.y } );
+				return false;
+
+			} );
+
+		}
+		assert.deepEqual( left.map( plot => plot.id ), [] );
+		assert.equal( new Set( R.PLOTS.map( plot => `${ plot.x },${ plot.y }` ) ).size, R.PLOTS.length );
+		for ( const plot of R.PLOTS ) assert.ok( R.districtOf( plot.d ) && R.kindOf( plot.k ) && ! R.kindOf( plot.k ).retired, plot.id );
+		assert.ok( R.effectsOf( rich, { k: 'drill', x: 4, y: 16 } ).some( ( [ n, what ] ) => n === 25 && /Blue Crater/.test( what ) ) );
+
+	} );
+
 	test( 'scouting: driving out to a deposit finds it, once, for a little money', () => {
 
 		const c = R.newColony( calm );
@@ -1485,7 +1526,8 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 
 	test( 'stores by type: the lander holds a little of each, each store more of its own', () => {
 
-		let c = R.newColony( calm );
+		let c = newColony( calm );
+		c.land = 0;
 		c.stock = { ...c.stock, cash: 5000, steel: 500 };
 		for ( const [ k, x, y ] of [ [ 'drill', 1, 7 ], [ 'solar', 3, 2 ], [ 'yard', 6, 2 ] ] ) c = R.build( c, k, x, y, calm ).colony;
 		const store = R.storeOf( c );
