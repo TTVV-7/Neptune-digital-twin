@@ -1,7 +1,7 @@
 import { BoxGeometry, BufferAttribute, Color, CylinderGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createCrashFx } from './crash-fx.js';
-import { ROADS, driveOn, drivesLeft, placeOn, roadNetwork, roadsOf, startEdge, tilesNear } from './traffic-rules.js';
+import { ROADS, driveOn, drivesLeft, knockAlong, placeOn, roadNetwork, roadsOf, startEdge, tilesNear } from './traffic-rules.js';
 
 // Made-up traffic on the Earth (docs/world-drive.md, "Made-up traffic"), for everyone: a few simple
 // cars and the odd bus driving the roads round the car, within REACH m of it, on OpenStreetMap's road
@@ -181,6 +181,8 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 	const cars = [];
 	let rayTurn = 0;
 	let clock = 0;
+	// Where the player's car was last frame (scene), so as to tell going forwards from backing up.
+	let lastAt = null;
 
 	async function fetchTile( key, { x, y, z } ) {
 
@@ -278,6 +280,7 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 				if ( group.parent ) group.removeFromParent();
 				if ( cars.length || network ) clear();
+				lastAt = null;
 				return;
 
 			}
@@ -378,8 +381,12 @@ export function createTraffic( { scene, earth, ellipsoid, ground, toggle = null,
 
 			driveOn( network, cars.filter( c => ! c.knocked && ! c.parked ), dt, me );
 
-			// Each one where it is: on its road (its ground looked for, a few a frame), or knocked.
-			const forward = new Vector3( - Math.sin( player.heading * RAD ), 0, Math.cos( player.heading * RAD ) );
+			// Each one where it is: on its road (its ground looked for, a few a frame), or knocked. One
+			// that's hit is knocked the way the player's car is going (backwards when it's backing up).
+			const motion = lastAt && { x: player.position.x - lastAt.x, z: player.position.z - lastAt.z };
+			( lastAt ??= new Vector3() ).copy( player.position );
+			const along = knockAlong( player.heading, motion );
+			const forward = new Vector3( along.x, 0, along.z );
 			for ( let i = 0; i < cars.length; i ++ ) {
 
 				const car = cars[ i ];
