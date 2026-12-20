@@ -1,4 +1,5 @@
 import { streetImpacts } from './impacts.js';
+import { besideRoads } from './build.js';
 import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
@@ -89,6 +90,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	const group = new Group();
 	group.name = 'props';
 	const random = seeded( 1234 );
+	const beside = besideRoads( roadsNear );
+	// How far from a road's edge each keeps its middle (m).
+	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
 	// (No tree on a sports pitch: `clear`.)
@@ -96,6 +100,10 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
 		if ( clear && WOOD.has( kind ) && clear( east, north ) ) return;
+		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
+		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
+		if ( ! spot ) return;
+		[ east, north ] = spot;
 		( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
 
 	};

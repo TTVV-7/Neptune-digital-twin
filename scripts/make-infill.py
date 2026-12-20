@@ -25,6 +25,8 @@ R = 6371008.8  # as make-city.py
 SIDING = [ '#f1efe8', '#d9dcd6', '#9fb0b8', '#7d8f86', '#c9c09a', '#3f4f5f', '#b9a58a', '#e6dcc4', '#8a6f5a', '#5d6b74' ]
 STUCCO = [ '#efe8da', '#e4dccb', '#d8d4cc', '#f3efe6', '#cfc3ad' ]
 ROOFS = [ '#4a4d52', '#3d3f43', '#5a554f', '#6b5a4c', '#3f4a45', '#7a4a3a', '#55595e' ]
+# The streets houses stand along.
+STREETS = { 'residential', 'living_street', 'unclassified', 'tertiary' }
 # Land a house doesn't stand on.
 NOT_HOMES = { 'commercial', 'industrial', 'retail', 'railway', 'construction', 'cemetery', 'religious', 'education', 'military', 'port', 'harbour', 'allotments', 'farmland', 'quarry', 'landfill', 'brownfield', 'garages', 'institutional' }
 GROUNDS = { 'parking', 'school', 'university', 'college', 'hospital', 'kindergarten', 'place_of_worship', 'fire_station', 'police', 'community_centre', 'bus_station', 'fuel', 'grave_yard', 'marketplace' }
@@ -47,7 +49,7 @@ def main():
 
 	class Handler( osmium.SimpleHandler ):
 		def way( self, w ):
-			if w.tags.get( 'highway' ) != 'residential' or w.tags.get( 'tunnel' ) or w.tags.get( 'bridge' ):
+			if w.tags.get( 'highway' ) not in STREETS or w.tags.get( 'tunnel' ) or w.tags.get( 'bridge' ):
 				return
 			try:
 				line = LineString( [ project( n.lon, n.lat ) for n in w.nodes ] )
@@ -109,19 +111,26 @@ def main():
 				nx, ny = - ty * side, tx * side
 				back = 4 + 3.6 + 4.5 + ( h >> 14 ) % 25 / 10 + deep / 2
 				mid = line.interpolate( here )
-				cx, cy = mid.x + nx * back, mid.y + ny * back
-				corners = [ ( cx + tx * a * wide / 2 + nx * b * deep / 2, cy + ty * a * wide / 2 + ny * b * deep / 2 ) for a, b in ( ( - 1, - 1 ), ( 1, - 1 ), ( 1, 1 ), ( - 1, 1 ) ) ]
-				house = Polygon( corners )
-				if not frame.contains( house ):
-					continue
-				room = house.buffer( 2.2 )
-				if len( built.query( room, predicate = 'intersects' ) ) or len( solid.query( house.buffer( 0.5 ), predicate = 'intersects' ) ):
+				# Where it fits: as first laid out, or nearer the street, further back or smaller (a
+				# driveway, a lane or a neighbour in the way of one leaves room for another).
+				house = None
+				for shift, size in ( ( 0, 1 ), ( - 2.5, 1 ), ( 3.5, 1 ), ( 0, 0.8 ), ( - 2.5, 0.8 ), ( 7, 0.8 ) ):
+					w2, d2 = wide * size / 2, deep * size / 2
+					cx, cy = mid.x + nx * ( back + shift ), mid.y + ny * ( back + shift )
+					corners = [ ( cx + tx * a * w2 + nx * b * d2, cy + ty * a * w2 + ny * b * d2 ) for a, b in ( ( - 1, - 1 ), ( 1, - 1 ), ( 1, 1 ), ( - 1, 1 ) ) ]
+					fits = Polygon( corners )
+					room = fits.buffer( 2.2 )
+					if not frame.contains( fits ) or len( built.query( room, predicate = 'intersects' ) ) or len( solid.query( fits.buffer( 0.5 ), predicate = 'intersects' ) ):
+						continue
+					if any( room.intersects( other ) for other in shapes[ - 40 : ] ) or ( placed_tree is not None and len( placed_tree.query( room, predicate = 'intersects' ) ) ):
+						continue
+					house = fits
+					break
+				if house is None:
 					continue
 				# Not a street of houses if the buildings round about are big.
-				near = built.query( Point( cx, cy ).buffer( 90 ), predicate = 'intersects' )
-				if any( buildings[ i ][ 1 ] > 15 or buildings[ i ][ 0 ].area > 700 for i in near ):
-					continue
-				if any( room.intersects( other ) for other in shapes[ - 40 : ] ) or ( placed_tree is not None and len( placed_tree.query( room, predicate = 'intersects' ) ) ):
+				near = built.query( Point( cx, cy ).buffer( 60 ), predicate = 'intersects' )
+				if any( buildings[ i ][ 1 ] > 15 or buildings[ i ][ 0 ].area > 900 for i in near ):
 					continue
 				shapes.append( house )
 				stucco = h % 10 < 3

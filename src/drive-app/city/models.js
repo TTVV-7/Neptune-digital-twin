@@ -2,6 +2,10 @@ import { Box3, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMe
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Copies, Solid, buildingTest } from './district.js';
+import { besideRoads } from './build.js';
+
+// Road works took a kerb lane of a street: off, since nothing's to stand in a road.
+const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 
 // The construction library's models about the city (scripts/make-city-models.mjs packs seventy of
@@ -217,6 +221,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const close = { value: new Vector3( 0, 0, 0 ) };
 	const { material, depth } = paint( close );
 	const built = buildingTest( footprints );
+	const beside = besideRoads( roadsNear );
+	const BESIDE = /^(walker\d|meter|bikerack|planter|cart|bikeshare|picnic|scooters|transformer|dumpster|shelter)$/;
 	const copies = {};
 	const used = new Set();
 	// Every model's copies by where they stand, in 24 m squares, for the close-up ones:
@@ -234,6 +240,15 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const put = ( name, e, n, heading, hex = 0xffffff, size = 1, lift = 0 ) => {
 
 		if ( ! kinds[ name ] ) return;
+		// (The street's small things stand beside a road, never on one.)
+		if ( BESIDE.test( name ) ) {
+
+			const spot = beside( e, n, 0.3, 2.5 );
+			if ( ! spot || built( spot[ 0 ], spot[ 1 ] ) ) return;
+			[ e, n ] = spot;
+
+		}
+
 		copies[ name ] ??= new Copies( kinds[ name ].geometry, material );
 		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
 		stand( name, e, at( e, n ) + lift, n, heading, 0, size, hex );
@@ -318,7 +333,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		// Road works on a few streets: a stretch of one kerb's parking coned off, a machine and a crew
 		// in it.
 		let works = null;
-		if ( street && total > 90 && hash( id, 91 ) < 0.04 ) {
+		if ( ROAD_WORKS && street && total > 90 && hash( id, 91 ) < 0.04 ) {
 
 			works = { side: hash( id, 92 ) < 0.5 ? - 1 : 1, from: 22 + hash( id, 93 ) * ( total - 74 ), length: 24 };
 			const lane = works.side * ( width / 2 - 1.3 ), line = works.side * ( width / 2 - 2.7 );

@@ -269,6 +269,8 @@ async function openCity( id ) {
 		}
 
 		const roadsNear = roadGrid( data );
+		// (Kept for checking from outside that nothing's been put on a street.)
+		built.roadsNear = roadsNear;
 		let skip;
 		{
 
@@ -283,7 +285,7 @@ async function openCity( id ) {
 			built.group.add( built.district.group );
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ) } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
 			built.group.add( built.sports.group );
 			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
@@ -373,7 +375,7 @@ async function openCity( id ) {
 				// The squares, courtyards and the rest of what the map has (features.js).
 				if ( features ) {
 
-					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
 					built.group.add( built.features.group );
 
 				}

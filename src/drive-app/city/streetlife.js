@@ -114,7 +114,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const count = {}, spots = [];
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 
-		if ( ! copies[ name ] || skip?.( e, n ) ) return false;
+		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) ) return false;
 		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
 		count[ name ] = ( count[ name ] ?? 0 ) + 1;
 		return true;
@@ -178,9 +178,17 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 			const ax = line[ o ] / 10 - jx, ay = line[ o + 1 ] / 10 - jy, len = Math.hypot( ax, ay );
 			if ( len < 4 ) continue;
 			const ux = ax / len, uy = ay / len, back = meet.width / 2 + 1.6;
-			const e = jx + ux * back - uy * ( width / 2 + 0.7 ), n = jy + uy * back + ux * ( width / 2 + 0.7 );
-			if ( built( e, n ) ) continue;
-			put( 'stopsign', e, n, Math.atan2( ux, uy ) );
+			// (Beside the road, never on it: further back and out where the corner's another street's.)
+			let spot = null;
+			for ( let t = 0; t < 5 && ! spot; t ++ ) {
+
+				const far = back + t * 1.5, out = width / 2 + 0.7 + t * 0.4;
+				const e = jx + ux * far - uy * out, n = jy + uy * far + ux * out;
+				if ( far < len + 4 && ! built( e, n ) && ! roadsNear( e, n, 0.3 ) ) spot = [ e, n ];
+
+			}
+
+			if ( spot ) put( 'stopsign', spot[ 0 ], spot[ 1 ], Math.atan2( ux, uy ) );
 
 		}
 

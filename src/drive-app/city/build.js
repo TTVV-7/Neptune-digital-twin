@@ -540,7 +540,7 @@ function buildRoads( city, colliders, group, at ) {
 	}
 
 	let roadNumber = 0;
-	for ( const [ line, width, kind, heights, deckWalks ] of city.roads ) {
+	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
 
 		roadNumber ++;
 		// This street's junctions: where, and how far from each its lines stop.
@@ -556,7 +556,8 @@ function buildRoads( city, colliders, group, at ) {
 		const p = heights ? points( line ) : drape( points( line ) );
 		if ( p.length < 2 ) continue;
 		const lift = LIFT[ kind ] ?? LIFT.minor;
-		const level = heights ? heights.map( dm ) : p.map( v => at( v.x, v.y ) );
+		// (A ramp's never under the ground it comes down to.)
+		const level = heights ? heights.map( ( y, i ) => ramp ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
 		// clear of the ground, which would be a step to drive into): over the first metres from an
 		// end its clearance shrinks to nothing, further for a deck that ends high.
@@ -612,6 +613,15 @@ function buildRoads( city, colliders, group, at ) {
 
 		}
 
+		// Where the ground's higher along a street's middle than at its edges (a ridge under it), both
+		// edges come up by the difference, so the ground doesn't show through the middle.
+		const crown = heights ? null : p.map( ( v, i ) => {
+
+			const l = v.clone().add( sides[ i ] ), r = v.clone().sub( sides[ i ] );
+			const rise = level[ i ] - ( Math.max( at( l.x, l.y ), level[ i ] - 0.6 ) + Math.max( at( r.x, r.y ), level[ i ] - 0.6 ) ) / 2;
+			return rise > 0.03 ? rise : 0;
+
+		} );
 		let travelled = 0;
 		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
@@ -625,7 +635,7 @@ function buildRoads( city, colliders, group, at ) {
 			const lb = b.clone().add( sides[ i + 1 ] ), rb = b.clone().sub( sides[ i + 1 ] );
 			// Each edge over the ground at that edge (not the centre line's), so a street across a slope
 			// neither sinks into the hill on one side nor floats on the other. Bridges stay level.
-			const edge = ( q, i ) => heights ? h( i ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + lift;
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
@@ -659,9 +669,21 @@ function buildRoads( city, colliders, group, at ) {
 
 				}
 
-				decks.quad( c0, c3, down( c3 ), down( c0 ) );
-				decks.quad( c1, c2, down( c2 ), down( c1 ) );
-				decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
+				if ( ramp ) {
+
+					// A ramp up to a bridge (scripts/patch-bridges.py): walled down into the ground each
+					// side, as an embankment's retaining walls, with nothing to see under it.
+					const foot = c => [ c[ 0 ], Math.min( c[ 1 ] - 0.4, at( - c[ 0 ], c[ 2 ] ) - 0.5 ), c[ 2 ] ];
+					decks.quad( c0, c3, foot( c3 ), foot( c0 ) );
+					decks.quad( c1, c2, foot( c2 ), foot( c1 ) );
+
+				} else {
+
+					decks.quad( c0, c3, down( c3 ), down( c0 ) );
+					decks.quad( c1, c2, down( c2 ), down( c1 ) );
+					decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
+
+				}
 				// Railings.
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
 				decks.quad( c0, c3, up( c3, 0.9 ), up( c0, 0.9 ) );
@@ -2065,6 +2087,28 @@ export function roadGrid( city ) {
 		}
 
 		return false;
+
+	};
+
+}
+
+/**
+ * Nothing stands on a road: a spot on one (within `margin` of its edge) goes to the nearest clear
+ * ground within `reach` m, or nowhere (null). `roadsNear` is roadGrid()'s.
+ */
+export function besideRoads( roadsNear ) {
+
+	return ( x, y, margin = 0.3, reach = 5 ) => {
+
+		if ( ! roadsNear( x, y, margin ) ) return [ x, y ];
+		for ( let r = 0.75; r <= reach; r += 0.75 ) for ( let k = 0; k < 12; k ++ ) {
+
+			const a = k * Math.PI / 6, px = x + Math.sin( a ) * r, py = y + Math.cos( a ) * r;
+			if ( ! roadsNear( px, py, margin ) ) return [ px, py ];
+
+		}
+
+		return null;
 
 	};
 
