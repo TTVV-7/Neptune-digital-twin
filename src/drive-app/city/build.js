@@ -268,6 +268,69 @@ const asphaltTexture = () => canvasTexture( 128, ( ctx, n ) => {
 
 } );
 
+// The other street surfaces: poured concrete, pavers and gravel. (128 px to the 6 m tile.)
+const speckled = ( base, spread, count, draw = null ) => canvasTexture( 128, ( ctx, n ) => {
+
+	ctx.fillStyle = `rgb(${ base.join( ',' ) })`;
+	ctx.fillRect( 0, 0, n, n );
+	let seed = 11;
+	const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+	draw?.( ctx, n, random );
+	for ( let i = 0; i < count; i ++ ) {
+
+		const shade = ( random() - 0.5 ) * spread;
+		ctx.fillStyle = `rgb(${ base.map( v => Math.round( v + shade ) ).join( ',' ) })`;
+		ctx.fillRect( random() * n, random() * n, 1.2, 1.2 );
+
+	}
+
+} );
+const concreteTexture = () => speckled( [ 168, 166, 160 ], 26, 2200 );
+const gravelTexture = () => speckled( [ 150, 138, 118 ], 60, 5200 );
+// Pavers: rows of 20 x 10 cm setts, each its own shade, every other row half a sett along.
+const paverTexture = () => speckled( [ 134, 122, 112 ], 14, 900, ( ctx, n, random ) => {
+
+	const long = n / 30, short = n / 60;
+	for ( let row = 0; row < 60; row ++ ) for ( let k = - 1; k < 30; k ++ ) {
+
+		const shade = ( random() - 0.5 ) * 34, warm = random() * 14;
+		ctx.fillStyle = `rgb(${ Math.round( 138 + shade + warm ) },${ Math.round( 124 + shade ) },${ Math.round( 113 + shade - warm * 0.5 ) })`;
+		ctx.fillRect( ( k + ( row % 2 ) / 2 ) * long + 0.25, row * short + 0.25, long - 0.5, short - 0.5 );
+
+	}
+
+} );
+
+// Those surfaces' wear: stretches of different ages, and on concrete (1) the slabs' joints, a slab
+// here and there relaid paler or stained darker.
+function slabbed( material, surface ) {
+
+	material.onBeforeCompile = shader => {
+
+		shader.vertexShader = 'varying vec2 vRoad;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvRoad = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+		shader.fragmentShader = 'varying vec2 vRoad;\n' + NOISE + '\n' + shader.fragmentShader.replace( '#include <map_fragment>', /* glsl */`#include <map_fragment>
+			{
+				float age = cityNoise( vRoad * 0.013 ) * 0.7 + cityNoise( vRoad * 0.06 ) * 0.3;
+				diffuseColor.rgb *= 0.88 + 0.22 * age;
+				${ surface === 1 ? /* glsl */`
+				vec2 r = vMapUv * 6.0;
+				vec2 slab = vec2( 3.6, 4.6 );
+				vec2 cell = floor( r / slab ), in_ = fract( r / slab ) * slab;
+				float tone = cityHash( cell + 2.3 );
+				diffuseColor.rgb *= tone > 0.86 ? 1.1 : tone < 0.12 ? 0.86 : 0.97 + 0.06 * tone;
+				float joint = min( min( in_.x, slab.x - in_.x ), min( in_.y, slab.y - in_.y ) );
+				diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.0, 0.05, joint );
+				float crack = abs( cityNoise( vRoad * 0.31 ) - 0.5 );
+				diffuseColor.rgb *= 1.0 - 0.35 * ( 1.0 - smoothstep( 0.0, 0.005, crack ) ) * step( 0.62, cityNoise( vRoad * 0.04 + 17.0 ) );` : '' }
+			}` );
+
+	};
+
+	material.customProgramCacheKey = () => 'city-laid-' + surface;
+	return material;
+
+}
+
 // --- the city ------------------------------------------------------------------------------
 
 // The city's two files: its JSON, and its ground (heights and kinds, see make-city.py).
@@ -440,6 +503,9 @@ diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 function buildRoads( city, colliders, group, at ) {
 
 	const roads = new Builder( { uv: true } );
+	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
+	const laid = [ roads, new Builder( { uv: true } ), new Builder( { uv: true } ), new Builder( { uv: true } ) ];
+	const mapped = city.lanes ?? {};
 	const paths = new Builder();
 	// Sidewalks: a pale strip 2.5 m wider each side under streets (not alleys, paths or bridges),
 	// just under the lowest street so every street crossing one shows on top.
@@ -528,7 +594,26 @@ function buildRoads( city, colliders, group, at ) {
 			return normal.multiplyScalar( half / bend );
 
 		} );
-		const target = kind === 'path' ? paths : roads;
+		// What the map says of this street: its surface, lanes each way, paint and turn lanes.
+		const [ surfaceKind = 0, forward = 0, backward = 0, flags = 0, turnsAhead = '', turnsBack = '' ] = ( kind !== 'path' && mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) || [];
+		const bare = flags & 1, quiet = flags & 2, oneway = flags & 16;
+		const total = forward + backward;
+		// Its lanes' width, and where the two directions part (m left of the middle).
+		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
+		const parting = each * ( forward - backward ) / 2;
+		// Turn arrows: a row some way back from the end its lanes drive to.
+		let reach = 0;
+		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
+		const arrows = [];
+		if ( reach > 44 && ! heights ) {
+
+			if ( turnsAhead ) arrows.push( { at: reach - 17, sign: 1, lanes: turnsAhead.split( '|' ) } );
+			if ( turnsBack ) arrows.push( { at: 17, sign: - 1, lanes: turnsBack.split( '|' ) } );
+
+		}
+
+		let travelled = 0;
+		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
@@ -570,7 +655,7 @@ function buildRoads( city, colliders, group, at ) {
 			// The street's paint: a yellow line down the middle (two, unbroken, on a main street; dashes
 			// on a lesser one) and white dashes between the lanes of the wide ones. Each on the
 			// street's own surface there (its two triangles), a little proud of it.
-			if ( kind !== 'path' && width >= 7 && length > 0.5 ) {
+			if ( kind !== 'path' && width >= 7 && length > 0.5 && ! bare ) {
 
 				const dir = b.clone().sub( a ).normalize();
 				const normal = new Vector2( - dir.y, dir.x );
@@ -646,23 +731,87 @@ function buildRoads( city, colliders, group, at ) {
 
 				};
 
-				if ( kind === 'major' || width >= 13 ) {
+				if ( total ) {
 
-					stripe( lines.yellow, 0.13, 0, length );
-					stripe( lines.yellow, - 0.13, 0, length );
+					// Lanes as mapped: yellow between the two directions (two unbroken lines on a main
+					// street or one of three lanes and more, dashes on the rest), white dashes between
+					// lanes going the same way. A one-way street has no yellow.
+					if ( forward && backward ) {
 
-				} else dashes( lines.yellow, 0, 3, 6 );
-				if ( width >= 13 ) {
+						if ( kind === 'major' || total >= 3 ) {
 
-					const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
-					for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
-					// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
-					if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
+							stripe( lines.yellow, parting + 0.13, 0, length );
+							stripe( lines.yellow, parting - 0.13, 0, length );
+
+						} else dashes( lines.yellow, parting, 3, 6 );
+
+					}
+
+					for ( let k = 1; k < forward; k ++ ) dashes( lines.white, parting - each * k, 3, 6 );
+					for ( let k = 1; k < backward; k ++ ) dashes( lines.white, parting + each * k, 3, 6 );
+
+				} else if ( quiet ) {
+
+					// A side street with no lanes mapped: no paint down it, as they are.
+
+				} else if ( oneway ) {
+
+					if ( width >= 9 ) dashes( lines.white, 0, 3, 6 );
+
+				} else {
+
+					if ( kind === 'major' || width >= 13 ) {
+
+						stripe( lines.yellow, 0.13, 0, length );
+						stripe( lines.yellow, - 0.13, 0, length );
+
+					} else dashes( lines.yellow, 0, 3, 6 );
+					if ( width >= 13 ) {
+
+						const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
+						for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
+						// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
+						if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
+
+					}
+
+				}
+
+				// A painted bike lane at the kerb: its unbroken white line.
+				if ( flags & 4 ) stripe( lines.white, - ( width / 2 - 1.7 ), 0, length );
+				if ( flags & 8 ) stripe( lines.white, width / 2 - 1.7, 0, length );
+
+				// Turn arrows, one a lane, where this stretch holds their row.
+				for ( const arrow of arrows ) {
+
+					const s = arrow.at - travelled;
+					if ( s < 0 || s >= length ) continue;
+					const count = arrow.lanes.length;
+					const wide = each || Math.min( 3.6, ( width - 0.8 ) / ( ( oneway ? 1 : 2 ) * count ) );
+					const from = total ? parting : oneway ? wide * count / 2 : 0;
+					for ( const [ i, letters ] of arrow.lanes.entries() ) {
+
+						if ( ! letters ) continue;
+						const off = from - arrow.sign * wide * ( i + 0.5 );
+						const origin = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off );
+						// A point x m to the lane's right and y m on along it, on the street's surface.
+						const q = ( [ x, y ] ) => {
+
+							const v = origin.clone().addScaledVector( dir, y * arrow.sign ).addScaledVector( normal, - x * arrow.sign );
+							const across = ( v.x - a.x ) * normal.x + ( v.y - a.y ) * normal.y, on = ( v.x - a.x ) * dir.x + ( v.y - a.y ) * dir.y;
+							return [ - v.x, surface( Math.min( 1, Math.max( 0, 0.5 - across / width ) ), Math.min( 1, Math.max( 0, on / length ) ) ) + 0.005, v.y ];
+
+						};
+
+						for ( const shape of arrowShapes( letters ) ) lines.white.quad( ...shape.map( q ) );
+
+					}
 
 				}
 
 			}
 
+			travelled += length;
 			along += length;
 
 		}
@@ -671,11 +820,38 @@ function buildRoads( city, colliders, group, at ) {
 
 	const asphalt = asphaltTexture();
 	colliders.add( Object.assign( roads.mesh( worn( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ) ), { name: 'roads' } ) );
+	for ( const [ i, texture ] of [ concreteTexture(), paverTexture(), gravelTexture() ].entries() ) {
+
+		if ( ! laid[ i + 1 ].position.length ) continue;
+		colliders.add( Object.assign( laid[ i + 1 ].mesh( slabbed( new MeshLambertMaterial( { map: texture, side: DoubleSide } ), i + 1 ) ), { name: 'roads' } ) );
+
+	}
+
 	colliders.add( paths.mesh( new MeshLambertMaterial( { color: 0xd8d0bd, side: DoubleSide } ) ) );
 	colliders.add( Object.assign( walks.mesh( new MeshLambertMaterial( { color: 0xcac6bc, side: DoubleSide } ) ), { name: 'sidewalks' } ) );
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );
 	group.add( Object.assign( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
 	group.add( Object.assign( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
+
+}
+
+// A turn arrow's pieces for a lane that goes left (l), straight on (t) and right (r): four-cornered
+// shapes of [ m to the right, m ahead ], pointing ahead from the lane's middle.
+function arrowShapes( letters ) {
+
+	const shapes = [];
+	const straight = letters.includes( 't' );
+	shapes.push( [ [ - 0.09, 0 ], [ 0.09, 0 ], [ 0.09, straight ? 2.3 : 1.75 ], [ - 0.09, straight ? 2.3 : 1.75 ] ] );
+	if ( straight ) shapes.push( [ [ - 0.38, 2.3 ], [ 0.38, 2.3 ], [ 0, 3.4 ], [ 0, 3.4 ] ] );
+	for ( const [ letter, side ] of [ [ 'l', - 1 ], [ 'r', 1 ] ] ) {
+
+		if ( ! letters.includes( letter ) ) continue;
+		shapes.push( [ [ 0, 1.57 ], [ side * 0.75, 1.57 ], [ side * 0.75, 1.75 ], [ 0, 1.75 ] ] );
+		shapes.push( [ [ side * 0.75, 1.28 ], [ side * 0.75, 2.04 ], [ side * 1.6, 1.66 ], [ side * 1.6, 1.66 ] ] );
+
+	}
+
+	return shapes;
 
 }
 

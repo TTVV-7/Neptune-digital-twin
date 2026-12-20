@@ -202,6 +202,14 @@ async function openCity( id ) {
 			if ( res.ok ) data.buildings.push( ...await res.json() );
 
 		} catch { /* a city without them */ }
+		// What the map says of each street's surface, lanes and turn lanes (scripts/make-lanes.py).
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.lanes.json' ) );
+			if ( res.ok ) data.lanes = await res.json();
+
+		} catch { /* streets as they were: asphalt, lines by their width */ }
+
 		const built = buildCity( data, { exclude: hero?.exclude, extras } );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
