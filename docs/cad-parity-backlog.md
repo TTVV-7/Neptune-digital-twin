@@ -38,12 +38,12 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
       was done in #168; #222 adds the map's EL estimate to the datum box and get_project.)
 - [ ] **MCP** `set_datum` with `from_map: true` (and `create_project` the same) to take the map's
       estimate once the editor has measured level 0 (split from #222).
-- [~] in PR #PRNUM **Bug** Face numbers shift when a corner is added or removed, so rods, `against`, bulkheads
-      and dowel faces jump to the wrong face. Keep face identity stable across edits. (#PRNUM: in the
+- [~] in PR #231 **Bug** Face numbers shift when a corner is added or removed, so rods, `against`, bulkheads
+      and dowel faces jump to the wrong face. Keep face identity stable across edits. (#231: in the
       editor, a corner added or taken out with the handles or the points table; src/face-renumber.js.)
 - [ ] **MCP** Face numbers over MCP: `edit_item` with new `points` replaces the outline wholesale, so
       `against`, bulkheads, dowel faces and rods keep their old numbers. Match the old outline's edges
-      to the new one's (face-renumber.js) when the points change (split from #PRNUM).
+      to the new one's (face-renumber.js) when the points change (split from #231).
 - [ ] **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
 - [ ] **MCP** (also found in the bug bash) `export_ifc` / `export_dxf` / `export_step`: a download-link route (file stored by
       the Worker, short-lived URL returned) since a 470 KB file is too big to send inline.
