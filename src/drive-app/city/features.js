@@ -146,7 +146,7 @@ function kit() {
 		// --- what the map has ---
 		pole: mergeGeometries( [ tube( 0.14, 9.5, 0x6b5642, 0, 0, 0 ), box( 2.2, 0.12, 0.12, 0x6b5642, 0, 8.6, 0 ), box( 1.5, 0.1, 0.1, 0x6b5642, 0, 7.7, 0 ), ...[ - 1, - 0.5, 0.5, 1 ].map( x => drum( 0.05, 0.16, 0xd9dde0, x, 8.72, 0, 5 ) ), drum( 0.2, 0.6, 0x8d9298, 0.3, 6.6, 0, 8 ) ] ),
 		// (3 m runs along z.)
-		fence: mergeGeometries( [ tube( 0.035, 1.8, 0x8d9298, 0, 0, - 1.5, 5 ), box( 0.03, 0.03, 3, 0x8d9298, 0, 1.77, 0 ), box( 0.03, 0.03, 3, 0x8d9298, 0, 0.1, 0 ), box( 0.012, 1.62, 3, 0xaab0b5, 0, 0.13, 0 ) ] ),
+		fence: mergeGeometries( [ tube( 0.04, 1.7, 0x4a4f55, 0, 0, - 1.5, 5 ), box( 0.04, 0.04, 3, 0x4a4f55, 0, 1.55, 0 ), box( 0.04, 0.04, 3, 0x4a4f55, 0, 0.12, 0 ), ...[ - 1.25, - 0.75, - 0.25, 0.25, 0.75, 1.25 ].map( z => box( 0.02, 1.4, 0.02, 0x5a5f65, 0, 0.14, z ) ) ] ),
 		wall: mergeGeometries( [ box( 0.3, 1.3, 3, 0xa9a59c, 0, 0, 0 ), box( 0.38, 0.08, 3, 0xbdb9b0, 0, 1.3, 0 ) ] ),
 		hedge: mergeGeometries( [ box( 0.7, 1.1, 3, 0x356b33, 0, 0, 0 ), box( 0.66, 0.06, 2.96, 0x417a3b, 0, 1.1, 0 ) ] ),
 		bollard: mergeGeometries( [ drum( 0.09, 0.95, 0x2b2e31, 0, 0, 0, 8 ), drum( 0.1, 0.06, 0xd9dde0, 0, 0.78, 0, 8 ) ] ),
