@@ -728,6 +728,89 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 
 			}
 
+			// One thing the household has out the back, of several: a trampoline, a swing set, a
+			// paddling pool, a picnic table, a fire pit with chairs, a greenhouse, a washing line or a
+			// barbecue. Each is boxes laid out along the yard (d m behind the house, s m to the side).
+			if ( hash( id, 150 ) < 0.62 ) {
+
+				const d0 = 3.6 + hash( id, 151 ) * 3.2, s0 = ( hash( id, 152 ) - 0.5 ) * half * 1.2;
+				const [ cx, cy ] = behind( d0, s0 );
+				if ( open( cx, cy, 2.2 ) ) {
+
+					const g = at( cx, cy );
+					// (along: its size across the yard; deep: front to back.)
+					const piece = ( dd, ds, base, along, tall, deep, hex ) => { const [ x, y ] = behind( d0 + dd, s0 + ds ); box.add( x, g + base, y, heading, 0, along, tall, deep, hex ); };
+					const kind = Math.floor( hash( id, 153 ) * 8 );
+					if ( kind === 0 ) {
+
+						for ( const [ a, b ] of [ [ - 1.3, - 1.3 ], [ 1.3, - 1.3 ], [ - 1.3, 1.3 ], [ 1.3, 1.3 ] ] ) piece( a, b, - 0.1, 0.07, 0.75, 0.07, 0x3a3d40 );
+						piece( 0, 0, 0.6, 3.2, 0.07, 3.2, pick( [ 0x2f6fb5, 0x2f8f5a, 0x8a3fb0 ], id, 154 ) );
+						piece( 0, 0, 0.64, 2.6, 0.05, 2.6, 0x1c1d1f );
+
+					} else if ( kind === 1 ) {
+
+						for ( const side of [ - 1.5, 1.5 ] ) for ( const lean of [ - 0.5, 0.5 ] ) piece( lean, side, - 0.1, 0.09, 2.2, 0.09, 0x4d7a9c );
+						piece( 0, 0, 2.05, 3.1, 0.09, 0.09, 0x4d7a9c );
+						for ( const seat of [ - 0.6, 0.6 ] ) {
+
+							piece( 0, seat, 0.45, 0.45, 0.05, 0.2, pick( [ 0xd94f3c, 0xf0c93c ], id + seat, 155 ) );
+							for ( const rope of [ - 0.2, 0.2 ] ) piece( 0, seat + rope, 0.48, 0.02, 1.6, 0.02, 0x8a8d90 );
+
+						}
+
+					} else if ( kind === 2 ) {
+
+						piece( 0, 0, - 0.05, 2.3, 0.42, 2.3, pick( [ 0x3f8fd0, 0x4fb0a0, 0xe0527a ], id, 154 ) );
+						piece( 0, 0, 0.3, 2.05, 0.08, 2.05, 0x8fd3ea );
+
+					} else if ( kind === 3 ) {
+
+						piece( 0, 0, 0.68, 1.8, 0.06, 0.8, 0x8a6a45 );
+						for ( const side of [ - 0.65, 0.65 ] ) piece( side, 0, 0.4, 1.8, 0.05, 0.28, 0x8a6a45 );
+						for ( const end of [ - 0.7, 0.7 ] ) piece( 0, end, - 0.1, 0.08, 0.8, 1.4, 0x6a5238 );
+
+					} else if ( kind === 4 ) {
+
+						piece( 0, 0, - 0.1, 1.1, 0.42, 1.1, 0x8f8b84 );
+						piece( 0, 0, 0.3, 0.8, 0.04, 0.8, 0x2a2523 );
+						for ( const [ a, b ] of [ [ - 1.5, 0 ], [ 1.1, 1.1 ], [ 1.1, - 1.1 ] ] ) {
+
+							piece( a, b, 0.3, 0.55, 0.06, 0.55, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
+							piece( a * 1.15, b * 1.15, 0.3, 0.55, 0.5, 0.07, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
+							piece( a, b, - 0.1, 0.45, 0.4, 0.45, 0x5a5d60 );
+
+						}
+
+					} else if ( kind === 5 ) {
+
+						piece( 0, 0, - 0.1, 2.4, 1.9, 3.1, 0xcfe6e0 );
+						piece( 0, 0, 1.8, 2.6, 0.5, 0.12, 0xe8ebe6 );
+						piece( 0, 0, 1.78, 2.5, 0.06, 3.2, 0xe8ebe6 );
+						piece( 0, 0, - 0.1, 2.5, 0.3, 3.2, 0x8f8b84 );
+
+					} else if ( kind === 6 ) {
+
+						for ( const end of [ - 2, 2 ] ) {
+
+							piece( 0, end, - 0.1, 0.08, 2, 0.08, 0x8a8d90 );
+							piece( 0, end, 1.85, 0.07, 0.07, 1.2, 0x8a8d90 );
+
+						}
+
+						for ( const [ k, hex ] of [ 0xf2f0e6, 0x4f7fc0, 0xe0527a, 0xf0c93c ].entries() ) piece( ( k % 2 ? 0.3 : - 0.3 ), - 1.3 + k * 0.85, 1.0, 0.6, 0.8, 0.03, hex );
+
+					} else {
+
+						piece( 0, 0, 0.55, 1.1, 0.4, 0.55, 0x1f2123 );
+						for ( const [ a, b ] of [ [ - 0.2, - 0.45 ], [ 0.2, - 0.45 ], [ - 0.2, 0.45 ], [ 0.2, 0.45 ] ] ) piece( a, b, - 0.1, 0.05, 0.7, 0.05, 0x3a3d40 );
+						piece( 0, 0.85, 0.5, 0.5, 0.04, 0.5, 0x8a6a45 );
+
+					}
+
+				}
+
+			}
+
 			// Bushes about the yard.
 			for ( let k = 0, n = Math.floor( hash( id, 117 ) * 4 ); k < n; k ++ ) {
 

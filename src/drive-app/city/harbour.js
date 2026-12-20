@@ -2,6 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide
 import { Copies, frame } from './district.js';
 import { loadPlaneArt, planeArt } from '../plane-art.js';
 import { loadShipArt, shipArt } from '../ship-art.js';
+import { boatArt, loadBoats } from './boats.js';
 
 // The harbour's own things, made up from what OpenStreetMap says of it (scripts/make-extras.py):
 // - boats in the marinas: a sailing boat, a cruiser or a fishing boat moored bow-out at most of the
@@ -23,6 +24,7 @@ const RAILS_TO = TOUCH ? 120 : 220;
 const PAINTS = {
 	sailing: [ { hull: 0xf4f4f2, band: 0x274b7a, top: 0xf4f4f2 }, { hull: 0x1f3a5c, band: 0xf4f4f2, top: 0xeeeeea }, { hull: 0xf0ede4, band: 0x8a2f2a, top: 0xf4f4f2 } ],
 	pleasure: [ { hull: 0xf4f4f2, band: 0x274b7a, top: 0xdedfe2 }, { hull: 0xf2f2ee, band: 0x2f6b4f, top: 0xe6e6e2 }, { hull: 0x23272c, band: 0xf2f2ee, top: 0xe8e8e4 } ],
+	runabout: [ { hull: 0xf4f4f2, band: 0xb3261e, top: 0xe8e8e4 }, { hull: 0xf4f4f2, band: 0x274b7a, top: 0xe8e8e4 }, { hull: 0x23272c, band: 0xf0b429, top: 0xe8e8e4 }, { hull: 0xf2f2ee, band: 0x2f8f5b, top: 0xe6e6e2 } ],
 	fishing: [ { hull: 0x2b5c8a, band: 0xf0f0ec, top: 0xf0f0ec }, { hull: 0x7b1e1e, band: 0xf0f0ec, top: 0xe8e6de } ],
 	cargo: [ { hull: 0x283a57, band: 0x7a2a22, top: 0xeeeeea }, { hull: 0x1d1d1d, band: 0x7a2a22, top: 0xeeeeea }, { hull: 0x2d5a3d, band: 0x7a2a22, top: 0xeeeeea } ],
 	tanker: [ { hull: 0x7b1e1e, band: 0x1d1d1d, top: 0xeeeeea }, { hull: 0x1d1d1d, band: 0x7b1e1e, top: 0xeeeeea } ],
@@ -30,8 +32,8 @@ const PAINTS = {
 const LIVERIES = [ { body: 0xf4f4f2, tail: 0x1f4e8c, stripe: 0x1f4e8c }, { body: 0xf2c230, tail: 0x23272c, stripe: 0x23272c }, { body: 0xf4f4f2, tail: 0xb3261e, stripe: 0xb3261e }, { body: 0x2a6f8f, tail: 0xf4f4f2, stripe: 0xf4f4f2 } ];
 const UNDER_WAY = TOUCH ? 8 : 20;
 // (m/s)
-const KNOTS = { pleasure: 9, sailing: 3.4, fishing: 5.5 };
-const SIZES = { sailing: [ [ 9, 3 ], [ 12, 3.7 ] ], pleasure: [ [ 7.5, 2.7 ], [ 11, 3.6 ] ], fishing: [ [ 13, 4.3 ] ] };
+const KNOTS = { pleasure: 9, sailing: 3.4, fishing: 5.5, runabout: 14 };
+const SIZES = { sailing: [ [ 9, 3 ], [ 12, 3.7 ] ], pleasure: [ [ 8.4, 3 ], [ 11, 3.7 ] ], runabout: [ [ 5.6, 2.2 ], [ 6.6, 2.4 ] ], fishing: [ [ 13, 4.3 ] ] };
 
 // A wake: white foam in a V that widens and thins away from the stern (the top of the picture).
 function wakeTexture() {
@@ -124,6 +126,8 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	group.name = 'harbour';
 	const wet = ( e, n ) => at( e, n ) < 1;
 	const cells = [];
+	// (A berth here and there, for a look at the marinas.)
+	const berths = [];
 	const count = { boats: 0, ships: 0, aircraft: 0, rails: 0, fences: 0, moving: 0 };
 	const movers = [];
 	let craft = () => null, clock = 0;
@@ -275,6 +279,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	// --- boats and ships -----------------------------------------------------------------
 	const quays = ( extras?.cranes ?? [] ).map( ring => frame( points( ring ) ) ).filter( c => c && c.v1 - c.v0 < 42 && c.u1 - c.u0 > 60 );
+	const artOf = ( spec, paint ) => boatArt( spec, paint ) ?? shipArt( spec, paint );
 	const afloat = () => {
 
 		const material = new MeshLambertMaterial( { vertexColors: true } );
@@ -285,7 +290,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 			const key = `${ kind },${ length },${ paint }`;
 			if ( ! made.has( key ) ) {
 
-				const art = shipArt( { kind, length, beam }, PAINTS[ kind ][ paint ] );
+				const art = artOf( { kind, length, beam }, PAINTS[ kind ][ paint ] );
 				made.set( key, art ? new Copies( art.geometry, material, cell ) : null );
 
 			}
@@ -310,7 +315,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					const n = index * 311 + run * 7 + side;
 					if ( hash( n, 1 ) > 0.62 ) continue;
 					const roll = hash( n, 2 );
-					const kind = roll < 0.5 ? 'sailing' : roll < 0.92 ? 'pleasure' : 'fishing';
+					const kind = roll < 0.45 ? 'sailing' : roll < 0.7 ? 'pleasure' : roll < 0.92 ? 'runabout' : 'fishing';
 					const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( n, 3 ) * sizes.length ) ];
 					const nx = uy * side, ny = - ux * side;
 					const out = float.width / 2 + 0.5 + long / 2;
@@ -322,6 +327,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 					// (Bow out from the float, or stern out.)
 					boats.add( x, 0, y, Math.atan2( nx, ny ) + ( hash( n, 5 ) < 0.7 ? 0 : Math.PI ), 0, 1, 1, 1, white );
 					count.boats ++;
+					if ( count.boats % 60 === 1 ) berths.push( [ Math.round( x ), Math.round( y ), + Math.atan2( nx, ny ).toFixed( 2 ) ] );
 
 				}
 
@@ -411,7 +417,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		// (A boat's mesh with its wake behind it: the wake a square from the stern back, to be scaled.)
 		craft = ( kind, long, beam, paint ) => {
 
-			const art = shipArt( { kind, length: long, beam }, PAINTS[ kind ][ paint % PAINTS[ kind ].length ] );
+			const art = artOf( { kind, length: long, beam }, PAINTS[ kind ][ paint % PAINTS[ kind ].length ] );
 			if ( ! art ) return null;
 			const mesh = new Mesh( art.geometry, material );
 			mesh.castShadow = true;
@@ -451,7 +457,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 			if ( route.length < 2 ) continue;
 			const roll = hash( i, 72 );
-			const kind = roll < 0.5 ? 'pleasure' : roll < 0.82 ? 'sailing' : 'fishing';
+			const kind = roll < 0.3 ? 'pleasure' : roll < 0.58 ? 'runabout' : roll < 0.82 ? 'sailing' : 'fishing';
 			const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( i, 73 ) * sizes.length ) ];
 			const boat = craft( kind, long, beam, Math.floor( hash( i, 74 ) * 5 ) );
 			if ( ! boat ) break;
@@ -520,16 +526,18 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	};
 
 	loadPlaneArt().then( ok => ok && aloft() ).catch( err => console.warn( 'City Drive: no aircraft', err ) );
-	loadShipArt().then( ok => ok && afloat() ).catch( err => console.warn( 'City Drive: no boats', err ) );
+	// (The city's own boat models where it has one of a kind, the game's ships for the rest.)
+	Promise.all( [ loadShipArt().catch( () => false ), loadBoats() ] ).then( ( [ ships, boats ] ) => ( ships || boats ) && afloat() ).catch( err => console.warn( 'City Drive: no boats', err ) );
 	group.updateMatrixWorld = () => {};
 
 	return {
 		group, count,
 		// A boat for the ride to turn into on the water: { mesh, wake, long, beam } (bow along +z), or
 		// null until the boats' art has loaded.
-		boat: () => craft( 'pleasure', 5.4, 2.1, 0 ),
+		boat: () => craft( 'runabout', 5.6, 2.2, 0 ),
+		berths,
 		movers,
-		update( camera, dt = 0 ) {
+		update( camera, dt = 0, tide = 0 ) {
 
 			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
 			clock += dt;
@@ -548,7 +556,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 				m.heading += by;
 				const near = Math.hypot( - e - camera.x, n - camera.z ) < BOATS_TO * 1.6;
 				m.mesh.visible = near;
-				m.mesh.position.set( - e, Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
+				m.mesh.position.set( - e, tide + Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
 				m.mesh.rotation.set( Math.sin( clock * 0.9 + m.phase ) * 0.02, - m.heading, Math.sin( clock * 1.1 + m.phase * 2 ) * 0.03 - ( dt > 0 ? by / dt * 0.12 : 0 ), 'YXZ' );
 				if ( near ) m.mesh.updateMatrixWorld( true );
 

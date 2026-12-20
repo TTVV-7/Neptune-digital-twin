@@ -196,11 +196,23 @@ function rippled( material ) {
 					normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz );
 				}` )
 			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
-				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );` );
+				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );
+				{
+					// Whitecaps: short streaks of foam where the wind's patches are, drifting with it,
+					// breaking and fading; none close inshore's calm, fewer far off.
+					vec2 wind = vec2( 0.8, 0.6 );
+					vec2 q = vec2( dot( vSea, wind ), dot( vSea, vec2( - wind.y, wind.x ) ) );
+					float gusts = smoothstep( 0.45, 0.75, cityNoise( vSea * 0.004 + waterTime * 0.006 ) );
+					float crest = cityNoise( vec2( q.x * 0.5 - waterTime * 0.6, q.y * 0.08 ) ) * 0.6 + cityNoise( vec2( q.x * 1.4 - waterTime * 1.1, q.y * 0.27 + 3.0 ) ) * 0.4;
+					float breaking = 0.5 + 0.5 * sin( waterTime * 0.7 + cityNoise( vSea * 0.03 ) * 12.0 );
+					float ragged = 0.55 + 0.45 * cityNoise( vSea * 1.7 - waterTime * 0.4 );
+					float caps = smoothstep( 0.7, 0.76, crest * ( 0.9 + 0.1 * ragged ) ) * gusts * breaking * ragged / ( 1.0 + length( vViewPosition ) * 0.0015 );
+					diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.97, 0.98 ), caps * 0.8 );
+				}` );
 
 	};
 
-	material.customProgramCacheKey = () => 'city-water';
+	material.customProgramCacheKey = () => 'city-water-caps2';
 	return material;
 
 }
@@ -620,6 +632,103 @@ function buildRoads( city, colliders, group, at ) {
 
 	};
 
+	// A street's painted lines: each its colour, how far left of the middle it runs, and its dashes
+	// (0 for an unbroken line). Yellow between the two directions (two unbroken lines on a main
+	// street or one of three lanes and more, dashes on the rest), white dashes between lanes going
+	// the same way; a one-way street has no yellow; a side street with no lanes mapped has no paint.
+	const paintOf = ( [ line, width, kind ] ) => {
+
+		const specs = [];
+		if ( kind === 'path' || width < 7 ) return specs;
+		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
+		if ( flags & 1 ) return specs;
+		const total = forward + backward;
+		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
+		if ( total ) {
+
+			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = each * ( forward - backward ) / 2;
+			if ( forward && backward ) {
+
+				if ( kind === 'major' || total >= 3 ) { add( 'yellow', parting + 0.13 ); add( 'yellow', parting - 0.13 ); } else add( 'yellow', parting, 3 );
+
+			}
+
+			for ( let k = 1; k < forward; k ++ ) add( 'white', parting - each * k, 3 );
+			for ( let k = 1; k < backward; k ++ ) add( 'white', parting + each * k, 3 );
+
+		} else if ( flags & 2 ) {
+
+			// (No paint down it.)
+
+		} else if ( flags & 16 ) {
+
+			if ( width >= 9 ) add( 'white', 0, 3 );
+
+		} else {
+
+			if ( kind === 'major' || width >= 13 ) { add( 'yellow', 0.13 ); add( 'yellow', - 0.13 ); } else add( 'yellow', 0, 3 );
+			if ( width >= 13 ) {
+
+				const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
+				for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) add( 'white', side * each * k, 3 );
+				// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
+				if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) add( 'white', side * ( width / 2 - 2.3 ) );
+
+			}
+
+		}
+
+		// A painted bike lane at the kerb: its unbroken white line.
+		if ( flags & 4 ) add( 'white', - ( width / 2 - 1.7 ) );
+		if ( flags & 8 ) add( 'white', width / 2 - 1.7 );
+		return specs;
+
+	};
+	// Which streets end at each point: where just two do, one carries on as the other, and where
+	// their lines differ (a turn lane begins, three lanes become two) each line eases across to
+	// meet the other's over the last TAPER m, half the way each, instead of jumping sideways.
+	const TAPER = 28;
+	const ends = new Map();
+	city.roads.forEach( ( [ line, width, kind ], index ) => {
+
+		if ( kind === 'path' || width < 6 || line.length < 4 ) return;
+		for ( const start of [ true, false ] ) {
+
+			const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+			if ( ! ends.has( key ) ) ends.set( key, [] );
+			ends.get( key ).push( { index, start } );
+
+		}
+
+	} );
+	const joint = ( specs, index, start, line ) => {
+
+		const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+		const list = ends.get( key );
+		if ( ! list || list.length !== 2 || ( meets.get( key )?.arms ?? 2 ) > 2 ) return;
+		const other = list.find( o => o.index !== index );
+		if ( ! other ) return;
+		// (The other street's lines as this one sees them: mirrored when the two run opposite ways.)
+		const sign = other.start === start ? - 1 : 1;
+		const theirs = paintOf( city.roads[ other.index ] ).map( t => ( { paint: t.paint, off: t.off * sign } ) );
+		if ( ! theirs.length ) return;
+		const pairs = [];
+		specs.forEach( ( m, i ) => theirs.forEach( ( t, j ) => { if ( m.paint === t.paint && Math.abs( m.off - t.off ) < 2.6 ) pairs.push( [ Math.abs( m.off - t.off ), i, j ] ); } ) );
+		pairs.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		const mine = new Map(), taken = new Set();
+		for ( const [ , i, j ] of pairs ) if ( ! mine.has( i ) && ! taken.has( j ) ) { mine.set( i, ( specs[ i ].off + theirs[ j ].off ) / 2 ); taken.add( j ); }
+		// A line the other street hasn't got springs from the nearest line that carries on.
+		const held = [ ...mine.values() ];
+		specs.forEach( ( m, i ) => {
+
+			let to = mine.get( i );
+			if ( to === undefined && held.length ) to = held.reduce( ( best, v ) => Math.abs( v - m.off ) < Math.abs( best - m.off ) ? v : best );
+			if ( to !== undefined && Math.abs( to - m.off ) > 0.03 && Math.abs( to - m.off ) < 4.5 ) m[ start ? 'j0' : 'j1' ] = to;
+
+		} );
+
+	};
+
 	let roadNumber = 0;
 	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
 
@@ -686,6 +795,18 @@ function buildRoads( city, colliders, group, at ) {
 		// Turn arrows: a row some way back from the end its lanes drive to.
 		let reach = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
+		const specs = paintOf( [ line, width, kind ] );
+		if ( specs.length && reach > 12 ) for ( const start of [ true, false ] ) joint( specs, roadNumber - 1, start, line );
+		const ease = Math.min( TAPER, reach / 2 );
+		// How far left of the middle a line runs, d m along the street.
+		const offAt = ( spec, d ) => {
+
+			let off = spec.off;
+			if ( spec.j0 !== null && d < ease ) { const t = 1 - d / ease; off += ( spec.j0 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			if ( spec.j1 !== null && d > reach - ease ) { const t = 1 - ( reach - d ) / ease; off += ( spec.j1 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			return off;
+
+		};
 		const arrows = [];
 		if ( reach > 44 && ! heights ) {
 
@@ -781,18 +902,19 @@ function buildRoads( city, colliders, group, at ) {
 				const normal = new Vector2( - dir.y, dir.x );
 				const [ yl0, yr0, yr1, yl1 ] = corners.map( c => c[ 1 ] );
 				const surface = ( u, t ) => ( u >= t ? yl0 + u * ( yr0 - yl0 ) + t * ( yr1 - yr0 ) : yl0 + t * ( yl1 - yl0 ) + u * ( yr1 - yl1 ) ) + 0.035;
-				// A stripe from s0 to s1 m along, `off` m left of the middle.
-				const stripe = ( paint, off, s0, s1 ) => {
+				// A stripe of a line from s0 to s1 m along this stretch.
+				const stripe = ( spec, s0, s1 ) => {
 
-					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length ? 0.8 : 1.5 ) ) );
+					const paint = lines[ spec.paint ], pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length || spec.j0 !== null || spec.j1 !== null ? 0.8 : 1.5 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
 						const mid = ( from + to ) / 2;
 						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
+						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
 						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
-						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
-						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
+						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
+						const y0 = surface( 0.5 - off0 / width, from / length ), y1 = surface( 0.5 - off1 / width, to / length );
 						const wx = normal.x * 0.07, wy = normal.y * 0.07;
 						paint.quad( [ - ( p0.x + wx ), y0, p0.y + wy ], [ - ( p0.x - wx ), y0, p0.y - wy ], [ - ( p1.x - wx ), y1, p1.y - wy ], [ - ( p1.x + wx ), y1, p1.y + wy ] );
 
@@ -840,67 +962,18 @@ function buildRoads( city, colliders, group, at ) {
 
 				}
 
-				const dashes = ( paint, off, on, gap ) => {
+				for ( const spec of specs ) {
 
-					const period = on + gap;
-					for ( let s = ( period - ( along % period ) ) % period - on; s < length; s += period ) {
+					if ( ! spec.on ) { stripe( spec, 0, length ); continue; }
+					const period = spec.on + 6;
+					for ( let s = ( period - ( along % period ) ) % period - spec.on; s < length; s += period ) {
 
-						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + on );
-						if ( s1 - s0 > 0.2 ) stripe( paint, off, s0, s1 );
-
-					}
-
-				};
-
-				if ( total ) {
-
-					// Lanes as mapped: yellow between the two directions (two unbroken lines on a main
-					// street or one of three lanes and more, dashes on the rest), white dashes between
-					// lanes going the same way. A one-way street has no yellow.
-					if ( forward && backward ) {
-
-						if ( kind === 'major' || total >= 3 ) {
-
-							stripe( lines.yellow, parting + 0.13, 0, length );
-							stripe( lines.yellow, parting - 0.13, 0, length );
-
-						} else dashes( lines.yellow, parting, 3, 6 );
-
-					}
-
-					for ( let k = 1; k < forward; k ++ ) dashes( lines.white, parting - each * k, 3, 6 );
-					for ( let k = 1; k < backward; k ++ ) dashes( lines.white, parting + each * k, 3, 6 );
-
-				} else if ( quiet ) {
-
-					// A side street with no lanes mapped: no paint down it, as they are.
-
-				} else if ( oneway ) {
-
-					if ( width >= 9 ) dashes( lines.white, 0, 3, 6 );
-
-				} else {
-
-					if ( kind === 'major' || width >= 13 ) {
-
-						stripe( lines.yellow, 0.13, 0, length );
-						stripe( lines.yellow, - 0.13, 0, length );
-
-					} else dashes( lines.yellow, 0, 3, 6 );
-					if ( width >= 13 ) {
-
-						const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
-						for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
-						// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
-						if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
+						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + spec.on );
+						if ( s1 - s0 > 0.2 ) stripe( spec, s0, s1 );
 
 					}
 
 				}
-
-				// A painted bike lane at the kerb: its unbroken white line.
-				if ( flags & 4 ) stripe( lines.white, - ( width / 2 - 1.7 ), 0, length );
-				if ( flags & 8 ) stripe( lines.white, width / 2 - 1.7, 0, length );
 
 				// Turn arrows, one a lane, where this stretch holds their row.
 				for ( const arrow of arrows ) {
@@ -1896,7 +1969,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// extras.js parks cars on it).
 			roofTint.setRGB( ...( parkade || carRoof ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
-			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17 } );
+			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
 			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
 
 				const plant = footprintBox( p );
@@ -1959,6 +2032,7 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 
 	const hip = shape === 'hipped' ? Math.min( Wd, L * 0.8 ) : 0;
 	const r0 = at( - L + hip, 0, ridge ), r1 = at( L - hip, 0, ridge );
+	if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
 	for ( const v of [ - Wd, Wd ] ) {
 
 		const a = at( - L, v, e ), b = at( L, v, e );
@@ -1986,6 +2060,98 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 			walls.tri( a, b, r, [ [ 0, v0 ], [ 2 * hw / BAY, v0 ], [ hw / BAY, v1 ] ], facade, tint );
 
 		}
+
+	}
+
+}
+
+// What tells one house from the next: a chimney through the slope, and on a long enough roof a
+// cross gable (a smaller roof at right angles, its own gable wall flush with the house's) or a
+// dormer. All picked by the house's own number, so a street is a mix that never changes.
+const CHIMNEYS = [ new Color( 0x8a4a3a ), new Color( 0x9a5a48 ), new Color( 0x77706a ), new Color( 0xb9b2a6 ) ];
+function houseRoofExtras( roofs, walls, box, at, slope, o ) {
+
+	const { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } = o;
+	const { dir, across } = box;
+	const seed = facade[ 1 ];
+	const chance = n => ( ( seed * 7919 + n * 104729 ) % 1009 ) / 1009;
+	const up = points => {
+
+		const [ a, b, c ] = points;
+		const ny = ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] );
+		return ny < 0 ? points.slice().reverse() : points;
+
+	};
+	const flatUv = p => [ p[ 0 ] / 4, p[ 2 ] / 4 ];
+	const roofAt = v => eave + height * Math.max( 0, 1 - Math.abs( v ) / Wd );
+	const run = L - hip;	// half the ridge's length
+	// A box standing through the roof, plain walls and a flat cap.
+	const stack = ( u, v, hu, hv, y0, y1, colour ) => {
+
+		const c = [ [ - hu, - hv ], [ hu, - hv ], [ hu, hv ], [ - hu, hv ] ].map( ( [ du, dv ] ) => at( u + du, v + dv, y1 ) );
+		for ( let i = 0; i < 4; i ++ ) {
+
+			const a = c[ i ], b = c[ ( i + 1 ) % 4 ];
+			walls.quad( [ b[ 0 ], b[ 2 ] ], [ a[ 0 ], a[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+			walls.quad( [ a[ 0 ], a[ 2 ] ], [ b[ 0 ], b[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+
+		}
+		roofs.face( up( c ), PITCHED_TILES.metal, colour, flatUv );
+
+	};
+
+	let crossAt = null, crossSpan = 0;
+	const sign = chance( 1 ) < 0.5 ? - 1 : 1;
+	if ( ! hip && run > Wd * 0.9 && run > 3.4 && chance( 2 ) < 0.42 ) {
+
+		// A cross gable: ridge at right angles to the house's, its roof meeting the main slope in two valleys.
+		const s = Math.min( Wd * 0.8, run * 0.5, 3.6 ), u0 = ( chance( 3 ) - 0.5 ) * 2 * ( run - s - 0.3 );
+		const h2 = height * s / Wd, y = eave + h2, v1 = sign * Wd, v0 = sign * ( Wd - s );
+		const inner = at( u0, v0, y + 0.02 ), outer = at( u0, v1 + sign * 0.15, y + 0.02 );
+		for ( const d of [ - 1, 1 ] ) {
+
+			const corner = at( u0 + d * s, v1 + sign * 0.15, e );
+			roofs.face( up( [ corner, outer, inner ] ), tile, rgb, p => slope( p, corner, [ - across.x, 0, across.y ], [ - dir.x * d, 0, dir.y * d ] ) );
+
+		}
+		const hw = sign * box.halfWidth, w = s - 0.35;
+		const a = at( u0 - w, hw, eave ), b = at( u0 + w, hw, eave ), r = at( u0, hw, eave + h2 * w / s - 0.05 );
+		const v0c = ( eave - foot ) / storey, v1c = ( eave + h2 - foot ) / storey;
+		for ( const t of [ [ a, b, r ], [ b, a, r ] ] ) walls.tri( ...t, [ [ 0, v0c ], [ 2 * w / BAY, v0c ], [ w / BAY, v1c ] ], facade, tint );
+		crossAt = u0; crossSpan = s;
+
+	} else if ( run > 2.6 && Wd > 3 && chance( 4 ) < 0.3 ) {
+
+		// A dormer: a small windowed box half way up one slope, under its own little roof.
+		const u0 = ( chance( 5 ) - 0.5 ) * ( run - 1.4 ), hu = 0.95;
+		const vIn = sign * Wd * 0.3, vOut = sign * Wd * 0.72, top = roofAt( vIn ) - 0.05, base = roofAt( vOut );
+		if ( top - base > 0.7 ) {
+
+			const fa = at( u0 - hu, vOut, 0 ), fb = at( u0 + hu, vOut, 0 );
+			const v0c = ( base - foot ) / storey;
+			for ( const [ A, B ] of [ [ fa, fb ], [ fb, fa ] ] ) walls.quad( [ A[ 0 ], A[ 2 ] ], [ B[ 0 ], B[ 2 ] ], base, top - 0.1, null, null, [ [ 0.2, v0c ], [ 0.8, v0c ], [ 0.8, v0c + 0.62 ], [ 0.2, v0c + 0.62 ] ], [ facade[ 0 ], facade[ 1 ], - 1 ], tint );
+			for ( const d of [ - 1, 1 ] ) {
+
+				const p0 = at( u0 + d * hu, vOut, base ), p1 = at( u0 + d * hu, vOut, top - 0.1 ), p2 = at( u0 + d * hu, vIn, top - 0.1 );
+				for ( const t of [ [ p0, p1, p2 ], [ p0, p2, p1 ] ] ) walls.tri( ...t, [ [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
+
+			}
+			const lid = [ at( u0 - hu - 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vIn - sign * 0.2, top + 0.08 ), at( u0 - hu - 0.2, vIn - sign * 0.2, top + 0.08 ) ];
+			roofs.face( up( lid ), tile, rgb, p => slope( p, lid[ 0 ], [ - dir.x, 0, dir.y ], [ - across.x * sign, 0, across.y * sign ] ) );
+			crossAt = u0; crossSpan = hu + 0.4;
+
+		}
+
+	}
+
+	if ( chance( 6 ) < 0.58 ) {
+
+		// A chimney, clear of the cross gable or dormer, on the other slope.
+		let u = ( chance( 7 ) < 0.5 ? - 1 : 1 ) * run * ( 0.35 + 0.5 * chance( 8 ) );
+		const v = - sign * Wd * ( 0.12 + 0.3 * chance( 9 ) );
+		if ( crossAt !== null && Math.abs( u - crossAt ) < crossSpan + 0.6 ) u = - u;
+		const colour = CHIMNEYS[ Math.floor( chance( 10 ) * CHIMNEYS.length ) ];
+		stack( u, v, 0.38, 0.5, roofAt( Math.abs( v ) + 0.5 ) - 0.2, eave + height + 0.55 + 0.5 * chance( 11 ), colour );
 
 	}
 

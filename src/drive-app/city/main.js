@@ -15,12 +15,13 @@ import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
-import { buildParking } from './parking.js';
+import { buildParking, roofWays } from './parking.js';
 import { holed } from './parkade.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
 import { buildPassages, passageTest } from './passages.js';
 import { buildFeatures, featureTest } from './features.js';
+import { buildStreams, streamTest } from './streams.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -204,6 +205,19 @@ async function openCity( id ) {
 			if ( res.ok ) data.buildings.push( ...await res.json() );
 
 		} catch { /* a city without them */ }
+		// The buildings OpenStreetMap hasn't got and other open maps have (Overture Maps: Microsoft's
+		// footprints, the city's own; scripts/make-more-buildings.py).
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.more.json' ) );
+			if ( res.ok ) {
+
+				for ( const record of await res.json() ) data.buildings.push( record );
+				data.moreCredit = ' · More buildings: Overture Maps Foundation (Microsoft, City of Vancouver), ODbL';
+
+			}
+
+		} catch { /* a city without them */ }
 		// What the map says of each street's surface, lanes and turn lanes (scripts/make-lanes.py).
 		try {
 
@@ -234,13 +248,39 @@ async function openCity( id ) {
 			if ( res.ok ) features = await res.json();
 
 		} catch { /* a city without them */ }
+		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
+		// walls: any building wholly under one is left out.
+		const canopies = ( features?.fuel ?? [] ).filter( f => f[ 5 ] === 1 );
+		if ( canopies.length ) data.buildings = data.buildings.filter( ( [ ring ] ) => ! canopies.some( ( [ e, n, h100, halfL, halfS ] ) => {
+
+			const sn = Math.sin( h100 / 100 ), cs = Math.cos( h100 / 100 );
+			if ( Math.abs( ring[ 0 ] - e ) > ( halfL + halfS + 5 ) * 10 ) return false;
+			for ( let i = 0; i + 1 < ring.length; i += 2 ) {
+
+				const de = ( ring[ i ] - e ) / 10, dn = ( ring[ i + 1 ] - n ) / 10;
+				if ( Math.abs( de * sn + dn * cs ) > halfL + 2.5 || Math.abs( de * cs - dn * sn ) > halfS + 2.5 ) return false;
+
+			}
+
+			return true;
+
+		} ) );
+		// The running water the map has as lines (scripts/make-streams.py).
+		let streams = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.streams.json' ) );
+			if ( res.ok ) streams = ( await res.json() ).streams;
+
+		} catch { /* a city without them */ }
 		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
 		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
 		const onFeature = featureTest( features );
 
 		const built = buildCity( data, { exclude: hero?.exclude, extras } );
-		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n );
+		const onStream = streamTest( streams );
+		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
@@ -276,6 +316,8 @@ async function openCity( id ) {
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
 			skip = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
+			// (The ways up to the roofs cars park on come first: no cars where there's none.)
+			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
@@ -375,8 +417,15 @@ async function openCity( id ) {
 				// The squares, courtyards and the rest of what the map has (features.js).
 				if ( features ) {
 
-					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) } );
 					built.group.add( built.features.group );
+
+				}
+
+				if ( streams?.length ) {
+
+					built.streams = buildStreams( streams, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip } );
+					built.group.add( built.streams.group );
 
 				}
 
@@ -413,7 +462,7 @@ async function openCity( id ) {
 		city = { spec, data, ...built };
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( city.modelCredit ?? '' );
+		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		query.set( 'city', spec.id );
@@ -603,10 +652,25 @@ renderer.setAnimationLoop( time => {
 	city?.district?.update( camera.position );
 	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
-	city?.harbour?.update( camera.position, dt );
+	// The tide: the sea a little up and down every few minutes, and what floats with it.
+	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
+	if ( city ) {
+
+		city.sea ??= city.colliders.getObjectByName( 'water' ) ?? null;
+		if ( city.sea?.isMesh ) {
+
+			city.sea.position.y = tide;
+			city.sea.updateMatrixWorld();
+
+		}
+
+	}
+
+	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
+	city?.streams?.update( camera.position );
 	city?.gardens?.update( camera.position );
 	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );

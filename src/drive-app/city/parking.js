@@ -16,6 +16,77 @@ import { buildParkades, fitParkade, MAX } from './parkade.js';
 const CONCRETE = 0xb4b2ac, DARK = 0x0c0d0e, ASPHALT = 0x3a3b3e;
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
+// The way up to each roof that cars park on (a store's `carRoof`, a parkade's top deck), set as its
+// footprint's `way`: a straight ramp along a wall long enough with the room beside it; failing
+// that a square spiral ramp against a wall, which goes up any height in SPIRAL m square; null where
+// neither fits (extras.js then parks nothing up there). Called before extras.js and buildParking.
+const LAND = 7, WIDE = 5, SPIRAL = 15, LEG = 1;
+export function roofWays( footprints, at, { built = () => false, roadsNear = () => false, skip = null } = {} ) {
+
+	const count = { ramp: 0, spiral: 0, none: 0 };
+	for ( const f of footprints ?? [] ) {
+
+		if ( ! ( f.carRoof || f.parkade ) || f.eave === undefined ) continue;
+		const topY = f.eave + 0.17;
+		let best = null, spiral = null;
+		for ( const grade of [ 0.16, 0.2, 0.25 ] ) {
+
+			f.p.forEach( ( a, i ) => {
+
+				const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
+				if ( d < 8 ) return;
+				const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d, side = f.ccw ? 1 : - 1, ox = uy * side, oy = - ux * side;
+				const rise = topY - Math.min( at( a.x, a.y ), at( b.x, b.y ) );
+				const run = rise / grade;
+				if ( rise < 3 || rise > 14 || d < run + LAND + 2 ) return;
+				// (Room for it: nothing built, no road, for its width along its run, and to drive onto its foot.)
+				for ( let t = - 8; t <= run + LAND; t += 4 ) for ( const w of [ 1.2, WIDE ] ) {
+
+					const pe = a.x + ux * ( 1 + t ) + ox * w, pn = a.y + uy * ( 1 + t ) + oy * w;
+					if ( built( pe, pn, f ) || ( t >= 0 && roadsNear( pe, pn ) ) || skip?.( pe, pn ) ) return;
+
+				}
+
+				if ( ! best || d > best.d ) best = { kind: 'ramp', i, a, ux, uy, ox, oy, run, d, cut: [ 1 + run, 1 + run + LAND ] };
+
+			} );
+			if ( best ) break;
+
+		}
+
+		if ( ! best ) f.p.forEach( ( a, i ) => {
+
+			const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
+			if ( spiral || d < 7 ) return;
+			const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d, side = f.ccw ? 1 : - 1, ox = uy * side, oy = - ux * side;
+			// Its top pad is at the wall, the first WIDE m of the square along it: tried along the wall.
+			for ( let t0 = 1; t0 + WIDE + 1 <= d && ! spiral; t0 += 4 ) {
+
+				let low = Infinity, high = - Infinity, clear = true;
+				for ( let t = - 5; t <= SPIRAL + 5 && clear; t += 2.5 ) for ( let w = 1; w <= SPIRAL + 5; w += 2.5 ) {
+
+					const pe = a.x + ux * ( t0 + t ) + ox * w, pn = a.y + uy * ( t0 + t ) + oy * w;
+					const inside = t >= 0 && t <= SPIRAL && w <= SPIRAL;
+					if ( built( pe, pn ) || skip?.( pe, pn ) || ( inside && roadsNear( pe, pn, 1 ) ) || at( pe, pn ) < 1.2 ) { clear = false; break; }
+					if ( inside ) low = Math.min( low, at( pe, pn ) ), high = Math.max( high, at( pe, pn ) );
+
+				}
+
+				if ( ! clear || high - low > 1.4 || topY - high < 3 ) continue;
+				spiral = { kind: 'spiral', i, a, ux, uy, ox, oy, t0, d, ground: high + 0.05, cut: [ t0, t0 + WIDE ] };
+
+			}
+
+		} );
+		f.way = best ?? spiral;
+		count[ f.way?.kind ?? 'none' ] ++;
+
+	}
+
+	return count;
+
+}
+
 /**
  * @param extras make-extras.py's file (its `entrances`)
  * @param at the ground's height at (east, north)
@@ -141,35 +212,40 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 	// (Driven on: the ramp, its landing at the top and the roof's own parapet, with a gap where the
 	// landing meets the roof, are `hard`, which main.js adds to what's driven on and crashed into.)
 	const hard = new Solid();
-	const LAND = 7, WIDE = 5;
-	for ( const f of footprints ?? [] ) {
+	const driveway = ( fe, fn, ux, uy ) => {
 
-		if ( ! f.carRoof || f.eave === undefined ) continue;
-		const topY = f.eave + 0.17;
-		let best = null;
-		f.p.forEach( ( a, i ) => {
+		// From (fe, fn), heading back along (-ux, -uy) first, to the nearest street, where the way's clear.
+		const road = nearestRoad( fe - ux * 6, fn - uy * 6, 70 );
+		if ( ! road ) return;
+		const stops = [ [ fe, fn ], [ fe - ux * 7, fn - uy * 7 ], [ road[ 0 ], road[ 1 ] ] ];
+		for ( let k = 0; k <= 10; k ++ ) if ( built( stops[ 1 ][ 0 ] + ( stops[ 2 ][ 0 ] - stops[ 1 ][ 0 ] ) * k / 10, stops[ 1 ][ 1 ] + ( stops[ 2 ][ 1 ] - stops[ 1 ][ 1 ] ) * k / 10 ) ) return;
+		count.driveways = ( count.driveways ?? 0 ) + 1;
+		for ( let k = 0; k < 2; k ++ ) {
 
-			const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
-			const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d, side = f.ccw ? 1 : - 1, ox = uy * side, oy = - ux * side;
-			const rise = topY - Math.min( at( a.x, a.y ), at( b.x, b.y ) );
-			const run = rise / 0.16;
-			if ( rise < 3 || d < run + LAND + 2 ) return;
-			// (Room for it: nothing built, no road, for its width along its run, and to drive onto its foot.)
-			for ( let t = - 8; t <= run + LAND; t += 4 ) for ( const w of [ 1.2, WIDE ] ) {
+			const [ pe, pn ] = stops[ k ], [ qe, qn ] = stops[ k + 1 ], d = Math.hypot( qe - pe, qn - pn ) || 1, sx = ( qn - pn ) / d * WIDE / 2, sy = - ( qe - pe ) / d * WIDE / 2;
+			const pieces = Math.max( 1, Math.ceil( d / 5 ) );
+			for ( let j = 0; j < pieces; j ++ ) {
 
-				const pe = a.x + ux * ( 1 + t ) + ox * w, pn = a.y + uy * ( 1 + t ) + oy * w;
-				if ( built( pe, pn, f ) || ( t >= 0 && roadsNear( pe, pn ) ) || skip?.( pe, pn ) ) return;
+				const C = ( t, s ) => { const e = pe + ( qe - pe ) * t + sx * s, n = pn + ( qn - pn ) * t + sy * s; return [ - e, at( e, n ) + ( onWalk?.( e, n ) ? 0.4 : 0.06 ), n ]; };
+				flat.quad( C( j / pieces, - 1 ), C( ( j + 1 ) / pieces, - 1 ), C( ( j + 1 ) / pieces, 1 ), C( j / pieces, 1 ), up, ASPHALT );
 
 			}
 
-			if ( ! best || d > best.d ) best = { i, a, ux, uy, ox, oy, run, d };
+		}
 
-		} );
+	};
+
+	for ( const f of footprints ?? [] ) {
+
+		if ( ! ( f.carRoof || f.parkade ) || f.eave === undefined ) continue;
+		if ( f.way === undefined ) roofWays( [ f ], at, { built, roadsNear, skip } );
+		const topY = f.eave + 0.17;
+		const best = f.way;
 		// The roof's parapet, but for the gap at the landing.
 		f.p.forEach( ( a, i ) => {
 
 			const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
-			const cuts = best?.i === i ? [ [ 0, 1 + best.run ], [ 1 + best.run + LAND, d ] ] : [ [ 0, d ] ];
+			const cuts = best?.i === i ? [ [ 0, best.cut[ 0 ] ], [ best.cut[ 1 ], d ] ] : [ [ 0, d ] ];
 			for ( const [ t0, t1 ] of cuts ) {
 
 				if ( t1 - t0 < 0.05 ) continue;
@@ -181,9 +257,73 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 
 		} );
 		if ( ! best ) continue;
+		if ( best.kind === 'spiral' ) {
+
+			// A square spiral: four flat pads at its corners and a sloping leg between each two, round
+			// a core, down from the pad at the roof's edge to one on the ground, open to drive onto.
+			const { a, ux, uy, ox, oy, t0, ground: g0 } = best;
+			const P = ( t, w, y ) => [ - ( a.x + ux * ( t0 + t ) + ox * w ), y, a.y + uy * ( t0 + t ) + oy * w ];
+			const legs = Math.max( 3, Math.ceil( ( topY - g0 ) / LEG ) ), drop = ( topY - g0 ) / legs;
+			const S = SPIRAL, W = WIDE, I = S - W;
+			// (Each pad's and leg's square, the way down it runs, and its outer sides: [ t, w, dt, dw ].)
+			const pads = [ [ 0, 0 ], [ I, 0 ], [ I, I ], [ 0, I ] ];
+			const runs = [ [ W, 0, 1, 0 ], [ I, W, 0, 1 ], [ W, I, - 1, 0 ], [ 0, W, 0, - 1 ] ];
+			const wall = ( p0, p1, y0, y1, n ) => {
+
+				for ( const face of [ 1, - 1 ] ) hard.quad( [ p0[ 0 ], y0, p0[ 2 ] ], [ p1[ 0 ], y1, p1[ 2 ] ], [ p1[ 0 ], y1 + 1, p1[ 2 ] ], [ p0[ 0 ], y0 + 1, p0[ 2 ] ], [ n[ 0 ] * face, 0, n[ 1 ] * face ], CONCRETE, face > 0 ? 1 : 0.82 );
+
+			};
+			const nt = [ - ux, uy ], nw = [ - ox, oy ];
+			for ( let k = 0; k <= legs; k ++ ) {
+
+				const y = topY - k * drop, [ t, w ] = pads[ k % 4 ], last = k === legs;
+				hard.quad( P( t, w - ( k ? 0 : 0.1 ), y ), P( t + W, w - ( k ? 0 : 0.1 ), y ), P( t + W, w + W, y ), P( t, w + W, y ), up, ASPHALT );
+				// (Its two outer sides walled, but on the ground, where it's driven onto.)
+				if ( ! last ) {
+
+					if ( k % 4 === 0 || k % 4 === 3 ) wall( P( 0, w, 0 ), P( 0, w + W, 0 ), y, y, nt );
+					else wall( P( S, w, 0 ), P( S, w + W, 0 ), y, y, nt );
+					if ( k % 4 >= 2 ) wall( P( t, S, 0 ), P( t + W, S, 0 ), y, y, nw );
+					else if ( k ) wall( P( t, 0, 0 ), P( t + W, 0, 0 ), y, y, nw );
+
+				}
+
+				if ( last ) break;
+				const [ lt, lw, dt, dw ] = runs[ k % 4 ], y1 = y - drop;
+				// The leg: down along (dt, dw) from this pad to the next.
+				const q = dt ? ( dt > 0 ? [ [ lt, lw, y ], [ lt + W, lw, y1 ], [ lt + W, lw + W, y1 ], [ lt, lw + W, y ] ] : [ [ lt + W, lw, y ], [ lt, lw, y1 ], [ lt, lw + W, y1 ], [ lt + W, lw + W, y ] ] )
+					: ( dw > 0 ? [ [ lt, lw, y ], [ lt, lw + W, y1 ], [ lt + W, lw + W, y1 ], [ lt + W, lw, y ] ] : [ [ lt, lw + W, y ], [ lt, lw, y1 ], [ lt + W, lw, y1 ], [ lt + W, lw + W, y ] ] );
+				hard.quad( ...q.map( v => P( ...v ) ), up, ASPHALT );
+				// (Its outer side walled; along the building's wall the wall is the building's.)
+				if ( k % 4 === 1 ) wall( P( S, lw, 0 ), P( S, lw + W, 0 ), y, y1, nt );
+				if ( k % 4 === 2 ) wall( P( lt + W, S, 0 ), P( lt, S, 0 ), y, y1, nw );
+				if ( k % 4 === 3 ) wall( P( 0, lw + W, 0 ), P( 0, lw, 0 ), y, y1, nt );
+				if ( k % 4 === 0 && k ) wall( P( lt, 0, 0 ), P( lt + W, 0, 0 ), y, y1, nw );
+
+			}
+
+			// The core, from the ground to the top.
+			const core = [ [ W, W ], [ I, W ], [ I, I ], [ W, I ] ];
+			core.forEach( ( c, k ) => {
+
+				const e = core[ ( k + 1 ) % 4 ], n = k % 2 ? nt : nw;
+				for ( const face of [ 1, - 1 ] ) hard.quad( P( ...c, g0 - 0.5 ), P( ...e, g0 - 0.5 ), P( ...e, topY + 1 ), P( ...c, topY + 1 ), [ n[ 0 ] * face, 0, n[ 1 ] * face ], CONCRETE, k % 2 ? 0.9 : 0.78 );
+
+			} );
+			count.spirals = ( count.spirals ?? 0 ) + 1;
+			const [ bt, bw ] = pads[ legs % 4 ];
+			const be = a.x + ux * ( t0 + bt + W / 2 ) + ox * ( bw + W / 2 ), bn = a.y + uy * ( t0 + bt + W / 2 ) + oy * ( bw + W / 2 );
+			// (Out from its ground pad, away from the middle of the square, to the street.)
+			const away = [ bt ? 1 : - 1, bw ? 1 : - 1 ], oe = ux * away[ 0 ] + ox * away[ 1 ], on = uy * away[ 0 ] + oy * away[ 1 ], ol = Math.hypot( oe, on ) || 1;
+			driveway( be, bn, - oe / ol, - on / ol );
+			if ( spots.length < 24 ) spots.push( [ 'spiral', Math.round( a.x + ux * ( t0 + S / 2 ) + ox * ( S + 26 ) ), Math.round( a.y + uy * ( t0 + S / 2 ) + oy * ( S + 26 ) ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100, be, bn, a.x + ux * ( t0 + W / 2 ) - ox * 3, a.y + uy * ( t0 + W / 2 ) - oy * 3, f.eave ] );
+			continue;
+
+		}
+
 		count.ramps ++;
 		const { a, ux, uy, ox, oy, run } = best, steps = Math.ceil( run / 4 );
-		if ( spots.length < 16 ) spots.push( [ 'ramp', Math.round( a.x + ux * run / 2 + ox * 30 ), Math.round( a.y + uy * run / 2 + oy * 30 ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100, a.x + ux * ( 1 + run / 2 ) + ox * WIDE / 2, a.y + uy * ( 1 + run / 2 ) + oy * WIDE / 2, a.x + ux * ( 1 + run + LAND / 2 ) - ox * 3, a.y + uy * ( 1 + run + LAND / 2 ) - oy * 3, f.eave ] );
+		if ( spots.length < 24 ) spots.push( [ 'ramp', Math.round( a.x + ux * run / 2 + ox * 30 ), Math.round( a.y + uy * run / 2 + oy * 30 ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100, a.x + ux * ( 1 + run / 2 ) + ox * WIDE / 2, a.y + uy * ( 1 + run / 2 ) + oy * WIDE / 2, a.x + ux * ( 1 + run + LAND / 2 ) - ox * 3, a.y + uy * ( 1 + run + LAND / 2 ) - oy * 3, f.eave ] );
 		const P = ( t, w, y ) => [ - ( a.x + ux * ( 1 + t ) + ox * w ), y, a.y + uy * ( 1 + t ) + oy * w ];
 		const ground = ( t, w ) => at( a.x + ux * ( 1 + t ) + ox * w, a.y + uy * ( 1 + t ) + oy * w );
 		const g0 = Math.min( ground( 0, 0 ), ground( 0, WIDE ) ) + 0.02;
@@ -204,32 +344,7 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 		const far = run + LAND;
 		for ( const face of [ 1, - 1 ] ) hard.quad( P( far, - 0.1, Math.min( ground( far, 0 ), ground( far, WIDE ) ) - 0.3 ), P( far, WIDE, Math.min( ground( far, 0 ), ground( far, WIDE ) ) - 0.3 ), P( far, WIDE, topY + 1 ), P( far, - 0.1, topY + 1 ), [ - ux * face, 0, uy * face ], CONCRETE, 0.86 );
 		// A driveway from its foot to the nearest street, where the way's clear.
-		const fe = a.x + ux * 1 + ox * WIDE / 2, fn = a.y + uy * 1 + oy * WIDE / 2;
-		const road = nearestRoad( fe - ux * 6, fn - uy * 6, 70 );
-		if ( road ) {
-
-			const stops = [ [ fe, fn ], [ fe - ux * 7, fn - uy * 7 ], [ road[ 0 ], road[ 1 ] ] ];
-			let clear = true;
-			for ( let k = 0; k <= 10; k ++ ) if ( built( stops[ 1 ][ 0 ] + ( stops[ 2 ][ 0 ] - stops[ 1 ][ 0 ] ) * k / 10, stops[ 1 ][ 1 ] + ( stops[ 2 ][ 1 ] - stops[ 1 ][ 1 ] ) * k / 10 ) ) clear = false;
-			if ( clear ) {
-
-				count.driveways = ( count.driveways ?? 0 ) + 1;
-				for ( let k = 0; k < 2; k ++ ) {
-
-					const [ pe, pn ] = stops[ k ], [ qe, qn ] = stops[ k + 1 ], d = Math.hypot( qe - pe, qn - pn ) || 1, sx = ( qn - pn ) / d * WIDE / 2, sy = - ( qe - pe ) / d * WIDE / 2;
-					const pieces = Math.max( 1, Math.ceil( d / 5 ) );
-					for ( let j = 0; j < pieces; j ++ ) {
-
-						const C = ( t, s ) => { const e = pe + ( qe - pe ) * t + sx * s, n = pn + ( qn - pn ) * t + sy * s; return [ - e, at( e, n ) + ( onWalk?.( e, n ) ? 0.4 : 0.06 ), n ]; };
-						flat.quad( C( j / pieces, - 1 ), C( ( j + 1 ) / pieces, - 1 ), C( ( j + 1 ) / pieces, 1 ), C( j / pieces, 1 ), up, ASPHALT );
-
-					}
-
-				}
-
-			}
-
-		}
+		driveway( a.x + ux * 1 + ox * WIDE / 2, a.y + uy * 1 + oy * WIDE / 2, ux, uy );
 
 	}
 
