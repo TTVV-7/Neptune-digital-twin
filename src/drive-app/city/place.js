@@ -317,6 +317,81 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 	for ( const [ , ring, p ] of built.layers.building ?? [] ) if ( ! p.has_parts ) push( ring, p, false );
 	for ( const [ , ring, p ] of built.layers.building_part ?? [] ) push( ring, p, true );
 
+	// The walls that stand on the ground, by 20 m squares, to ask how far a street's middle is from the nearest.
+	const CELL = 20, walls = new Map();
+	for ( const [ ring, floor ] of buildings ) {
+
+		if ( floor > 30 ) continue;
+		for ( let i = 0; i < ring.length; i += 2 ) {
+
+			const j = ( i + 2 ) % ring.length;
+			const x0 = ring[ i ] / 10, y0 = ring[ i + 1 ] / 10, x1 = ring[ j ] / 10, y1 = ring[ j + 1 ] / 10;
+			const edge = [ x0, y0, x1, y1 ];
+			for ( let cx = Math.floor( Math.min( x0, x1 ) / CELL ); cx <= Math.floor( Math.max( x0, x1 ) / CELL ); cx ++ ) for ( let cy = Math.floor( Math.min( y0, y1 ) / CELL ); cy <= Math.floor( Math.max( y0, y1 ) / CELL ); cy ++ ) {
+
+				const key = cx * 4096 + cy;
+				let list = walls.get( key );
+				if ( ! list ) walls.set( key, list = [] );
+				list.push( edge );
+
+			}
+
+		}
+
+	}
+
+	// How far ( x, y ) is from the nearest wall, up to 20 m.
+	const clear = ( x, y ) => {
+
+		let best = CELL;
+		const cx = Math.floor( x / CELL ), cy = Math.floor( y / CELL );
+		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) for ( const [ x0, y0, x1, y1 ] of walls.get( ( cx + dx ) * 4096 + cy + dy ) ?? [] ) {
+
+			const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey;
+			const t = l2 ? Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) ) : 0;
+			const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
+			if ( d < best ) best = d;
+
+		}
+
+		return best;
+
+	};
+
+	// A street cut into runs of about 50 m, so a pinch between two houses narrows only its own run.
+	const runs = line => {
+
+		const out = [];
+		let run = [ line[ 0 ] ], length = 0;
+		for ( let i = 1; i < line.length; i ++ ) {
+
+			run.push( line[ i ] );
+			length += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
+			if ( length >= 50 && i < line.length - 1 ) { out.push( run ); run = [ line[ i ] ]; length = 0; }
+
+		}
+
+		out.push( run );
+		return out;
+
+	};
+
+	// The least room along a run: its middle's distance to a wall, asked every 5 m or so.
+	const room = run => {
+
+		let least = CELL;
+		for ( let i = 1; i < run.length; i ++ ) {
+
+			const [ x0, y0 ] = run[ i - 1 ], [ x1, y1 ] = run[ i ];
+			const steps = Math.max( 1, Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / 5 ) );
+			for ( let k = 0; k <= steps; k ++ ) least = Math.min( least, clear( x0 + ( x1 - x0 ) * k / steps, y0 + ( y1 - y0 ) * k / steps ) );
+
+		}
+
+		return least;
+
+	};
+
 	progress( 0.62, 'Laying the streets' );
 	const roads = [];
 	let nearest = null;
@@ -328,7 +403,18 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 		let width = path ?? ROADS[ kind ];
 		if ( ! width ) continue;
 		if ( /is_tunnel|is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
-		for ( const piece of clipLine( line, - half, - half, half, half ) ) {
+		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
+		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
+		const mapped = width;
+		for ( const whole of clipLine( line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
+
+			// An old town's lane is as wide as its houses leave it, whatever its class says: with
+			// sidewalks (2.5 m a side from 6 m up) where they fit, without where they don't.
+			const free = room( piece );
+			width = mapped;
+			if ( path ) width = Math.max( 1.4, Math.min( mapped, 2 * ( free - 0.2 ) ) );
+			else if ( mapped >= 6 && mapped / 2 + 2.7 > free ) width = 2 * ( free - 2.7 ) >= 6 ? Math.floor( 2 * ( free - 2.7 ) * 2 ) / 2 : Math.max( 3, Math.min( 5.5, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
+			else if ( mapped < 6 ) width = Math.max( 3, Math.min( mapped, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
 
 			let length = 0;
 			for ( let i = 1; i < piece.length; i ++ ) length += Math.hypot( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] );

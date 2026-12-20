@@ -974,6 +974,44 @@ function groundAt( east, north, from = 1000 ) {
 
 }
 
+// "Go anywhere": a place by name (the main game's search) or as "lat, lon", built on the spot.
+{
+
+	const say = text => $( 'found' ).replaceChildren( Object.assign( document.createElement( 'p' ), { textContent: text } ) );
+	const goTo = ( lat, lon, name ) => { location.href = `/city/?place=${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }&name=${ encodeURIComponent( name.slice( 0, 40 ) ) }`; };
+	// (Typing here isn't driving.)
+	for ( const type of [ 'keydown', 'keyup' ] ) $( 'where' ).addEventListener( type, e => e.stopPropagation() );
+	$( 'anywhere' ).addEventListener( 'submit', async e => {
+
+		e.preventDefault();
+		const text = $( 'where' ).value.trim();
+		if ( ! text ) return;
+		const pair = text.match( /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/ );
+		if ( pair && Math.abs( + pair[ 1 ] ) <= 85 && Math.abs( + pair[ 2 ] ) <= 180 ) return goTo( + pair[ 1 ], + pair[ 2 ], '' );
+		say( 'Looking…' );
+		try {
+
+			const res = await fetch( `/api/search?q=${ encodeURIComponent( text ) }`, { headers: { Accept: 'application/json' } } ).catch( () => null );
+			const body = res && /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ? await res.json().catch( () => null ) : null;
+			if ( res?.status === 429 ) throw new Error( 'Lots of people are searching. Try again in a moment.' );
+			if ( ! res?.ok || ! Array.isArray( body?.results ) ) throw new Error( 'Search isn\'t answering. Try a latitude and longitude, like 38.714, -9.139.' );
+			const { results, provider } = body;
+			if ( ! results.length ) return say( 'Nothing found by that name. Try a city or a street with its city.' );
+			const credit = Object.assign( document.createElement( 'p' ), { textContent: provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors' } );
+			$( 'found' ).replaceChildren( ...results.slice( 0, 5 ).map( r => {
+
+				const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: r.name } );
+				button.addEventListener( 'click', () => { say( 'Building it…' ); goTo( r.lat, r.lon, String( r.name ).split( ',' )[ 0 ] ); } );
+				return button;
+
+			} ), credit );
+
+		} catch ( error ) { say( error.message ); }
+
+	} );
+
+}
+
 const wanted = new URLSearchParams( location.search ).get( 'city' );
 const place = placeSpec();
 if ( place ) {

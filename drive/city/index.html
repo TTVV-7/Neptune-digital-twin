@@ -24,6 +24,13 @@
 			#menu h1 { margin: 0 0 2px; font-size: 22px; }
 			#menu .sub { margin: 0 0 16px; color: #9fb0bf; font-size: 13px; }
 			#menu label { display: block; margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #9fb0bf; }
+			#menu .row { display: flex; gap: 8px; }
+			#menu .row input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; }
+			#menu .row button { flex: 0 0 auto; width: auto; margin: 0; padding: 8px 14px; font: inherit; color: inherit; background: #23384c; border: 1px solid #2c3b49; border-radius: 8px; cursor: pointer; }
+			#found { font-size: 13px; color: #9fb0bf; }
+			#found button { display: block; width: 100%; margin-top: 6px; padding: 7px 10px; font: inherit; text-align: left; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; cursor: pointer; }
+			#found button:hover { background: #23384c; }
+			#found p { margin: 6px 0 0; }
 			#menu select { width: 100%; padding: 8px 10px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; }
 			#menu .buttons { display: flex; gap: 8px; margin-top: 18px; }
 			#menu button { flex: 1; padding: 11px; font: 600 15px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 9px; cursor: pointer; }
@@ -60,6 +67,11 @@
 			<p class="sub" id="blurb"></p>
 			<label for="city">City</label>
 			<select id="city"></select>
+			<form id="anywhere">
+				<label for="where">Or go anywhere</label>
+				<div class="row"><input id="where" type="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
+				<div id="found"></div>
+			</form>
 			<label for="start">Start at</label>
 			<select id="start"></select>
 			<label for="ride">Ride</label>
