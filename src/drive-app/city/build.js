@@ -44,6 +44,8 @@ const DRAPE = 2.5;
 // The lowest anything stands (m above sea level): a quay's or a pier's deck.
 const SHORE = 0.8;
 const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
+// Plain land away from the big buildings: grass, a little off the parks' green.
+const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
 const BAY = 3.6;
 // How deep the rooms seen through windows are (surface.js), in metres.
@@ -395,7 +397,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 	water.name = 'water';
 	colliders.add( water );
 
-	colliders.add( buildGround( ground ) );
+	colliders.add( buildGround( ground, city ) );
 	buildRoads( city, colliders, group, at );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
@@ -414,7 +416,29 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
-function buildGround( ground ) {
+function buildGround( ground, city = null ) {
+
+	// Plain land is grass (yards, verges, the gaps between things) except round the big buildings,
+	// where it's paved: each of those marks the ground's points within 14 m of its footprint's box.
+	const paved = new Uint8Array( ground.columns * ground.rows );
+	for ( const [ ring, base, top ] of city?.buildings ?? [] ) {
+
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, area = 0;
+		for ( let i = 0; i + 1 < ring.length; i += 2 ) {
+
+			const x = ring[ i ] / 10, y = ring[ i + 1 ] / 10, j = ( i + 2 ) % ring.length;
+			x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y );
+			area += x * ring[ j + 1 ] / 10 - ring[ j ] / 10 * y;
+
+		}
+
+		if ( ( top - base ) / 10 < 11 && Math.abs( area / 2 ) < 520 ) continue;
+		const c0 = Math.max( 0, Math.ceil( ( x0 - 14 - ground.west ) / ground.spacing ) ), c1 = Math.min( ground.columns - 1, Math.floor( ( x1 + 14 - ground.west ) / ground.spacing ) );
+		const r0 = Math.max( 0, Math.ceil( ( ground.north - y1 - 14 ) / ground.spacing ) ), r1 = Math.min( ground.rows - 1, Math.floor( ( ground.north - y0 + 14 ) / ground.spacing ) );
+		for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) paved[ r * ground.columns + c ] = 1;
+
+	}
+
 
 	const { columns, rows, spacing, west, north, heights, kinds } = ground;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
@@ -428,7 +452,8 @@ function buildGround( ground ) {
 		position[ i * 3 ] = - ( west + c * spacing );
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
-		const tint = palette[ kinds[ i ] ] ?? palette[ 0 ];
+		const land = names[ kinds[ i ] ] === 'land';
+		const tint = land && city && ! paved[ i ] ? YARD : palette[ kinds[ i ] ] ?? palette[ 0 ];
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}
@@ -481,6 +506,12 @@ float groundNoise( vec2 p ) {
 float isLand = 1.0 - smoothstep( 0.02, 0.06, distance( diffuseColor.rgb, landColour ) );
 float patches = groundNoise( vGround / 38.0 ) * 0.65 + groundNoise( vGround / 11.0 ) * 0.35;
 vec3 lawn = vec3( 0.14, 0.21, 0.09 ) * ( 0.85 + 0.3 * groundNoise( vGround / 4.0 ) ), paving = vec3( 0.42, 0.41, 0.38 );
+// (Paving is slabs, 3 m a side, each a touch its own grey, with a dark joint; some reaches of it are gravel.)
+vec2 slab = vGround / 3.0;
+paving *= 0.94 + 0.1 * groundHash( floor( slab ) );
+paving *= 1.0 - 0.16 * ( 1.0 - smoothstep( 0.0, 0.035, min( min( fract( slab.x ), 1.0 - fract( slab.x ) ), min( fract( slab.y ), 1.0 - fract( slab.y ) ) ) ) );
+float gravelly = smoothstep( 0.6, 0.66, groundNoise( vGround / 31.0 + 17.0 ) );
+paving = mix( paving, vec3( 0.47, 0.44, 0.38 ) * ( 0.8 + 0.4 * groundNoise( vGround / 0.22 ) ), gravelly );
 diffuseColor.rgb = mix( diffuseColor.rgb, mix( paving, lawn, smoothstep( 0.47, 0.51, patches ) ), isLand );
 // Grass isn't one green: drier, yellower reaches, darker rough ones, mown stripes on some lawns,
 // and tufts close up.
@@ -538,6 +569,56 @@ function buildRoads( city, colliders, group, at ) {
 		}
 
 	}
+
+	// Every street's stretches by where they are (16 m squares), so one street's paint stops where
+	// another street crosses it: [ ax, ay, bx, by, half width, the street's number, on a deck ].
+	const stretches = new Map();
+	const square = ( x, y ) => ( Math.floor( x / 16 ) + 4096 ) * 8192 + Math.floor( y / 16 ) + 4096;
+	city.roads.forEach( ( [ line, width, kind, heights ], number ) => {
+
+		if ( kind === 'path' || width < 5.5 || line.length < 4 ) return;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = dm( line[ k ] ), ay = dm( line[ k + 1 ] ), bx = dm( line[ k + 2 ] ), by = dm( line[ k + 3 ] );
+			const stretch = [ ax, ay, bx, by, width / 2, number + 1, heights ? 1 : 0 ];
+			const steps = Math.max( 1, Math.ceil( Math.hypot( bx - ax, by - ay ) / 8 ) );
+			let last = null;
+			for ( let s = 0; s <= steps; s ++ ) {
+
+				const key = square( ax + ( bx - ax ) * s / steps, ay + ( by - ay ) * s / steps );
+				if ( key === last ) continue;
+				last = key;
+				if ( ! stretches.has( key ) ) stretches.set( key, [] );
+				stretches.get( key ).push( stretch );
+
+			}
+
+		}
+
+	} );
+	// Whether (x, y) on street `number`, running (ux, uy) there, is within another street that crosses it.
+	const crossed = ( x, y, ux, uy, number, deck ) => {
+
+		const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 );
+		for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) {
+
+			const list = stretches.get( ( cx + i + 4096 ) * 8192 + cy + j + 4096 );
+			if ( ! list ) continue;
+			for ( const [ ax, ay, bx, by, half, other, onDeck ] of list ) {
+
+				if ( other === number || onDeck !== deck ) continue;
+				const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
+				if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) > 0.9 ) continue;
+				const t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( long * long ) ) );
+				if ( Math.hypot( x - ax - dx * t, y - ay - dy * t ) < half + 0.2 ) return true;
+
+			}
+
+		}
+
+		return false;
+
+	};
 
 	let roadNumber = 0;
 	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
@@ -703,12 +784,13 @@ function buildRoads( city, colliders, group, at ) {
 				// A stripe from s0 to s1 m along, `off` m left of the middle.
 				const stripe = ( paint, off, s0, s1 ) => {
 
-					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length ? 0.8 : 2 ) ) );
+					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length ? 0.8 : 1.5 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
 						const mid = ( from + to ) / 2;
 						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
+						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
 						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
 						const wx = normal.x * 0.07, wy = normal.y * 0.07;

@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
 import { Copies, frame } from './district.js';
 import { loadPlaneArt, planeArt } from '../plane-art.js';
 import { loadShipArt, shipArt } from '../ship-art.js';
@@ -12,6 +12,8 @@ import { loadShipArt, shipArt } from '../ship-art.js';
 //   planes' own models, plane-art.js's);
 // - handrails round the wharves and piers, on the sides over the water;
 // - chain-link fences round the port's terminals and yards.
+// - boats under way: a few cruisers, sailing boats and fishing boats going to and fro between
+//   stretches of open water, each with a wake;
 // None of it is solid. The boats are instanced, a mesh per kind per square, shown by distance.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
@@ -26,7 +28,39 @@ const PAINTS = {
 	tanker: [ { hull: 0x7b1e1e, band: 0x1d1d1d, top: 0xeeeeea }, { hull: 0x1d1d1d, band: 0x7b1e1e, top: 0xeeeeea } ],
 };
 const LIVERIES = [ { body: 0xf4f4f2, tail: 0x1f4e8c, stripe: 0x1f4e8c }, { body: 0xf2c230, tail: 0x23272c, stripe: 0x23272c }, { body: 0xf4f4f2, tail: 0xb3261e, stripe: 0xb3261e }, { body: 0x2a6f8f, tail: 0xf4f4f2, stripe: 0xf4f4f2 } ];
+const UNDER_WAY = TOUCH ? 8 : 20;
+// (m/s)
+const KNOTS = { pleasure: 9, sailing: 3.4, fishing: 5.5 };
 const SIZES = { sailing: [ [ 9, 3 ], [ 12, 3.7 ] ], pleasure: [ [ 7.5, 2.7 ], [ 11, 3.6 ] ], fishing: [ [ 13, 4.3 ] ] };
+
+// A wake: white foam in a V that widens and thins away from the stern (the top of the picture).
+function wakeTexture() {
+
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = 64;
+	canvas.height = 128;
+	const c = canvas.getContext( '2d' );
+	for ( let y = 0; y < 128; y ++ ) {
+
+		const t = y / 127, half = 6 + t * 26, fade = ( 1 - t ) ** 1.5;
+		for ( let x = 0; x < 64; x ++ ) {
+
+			const d = Math.abs( x - 31.5 ) / half;
+			if ( d > 1 ) continue;
+			// (Foam down the middle near the stern, and along the two arms further back.)
+			const arms = Math.max( 0, 1 - Math.abs( d - 0.82 ) * 5 ), middle = Math.max( 0, 1 - d * 1.4 ) * ( 1 - t ) ** 3;
+			c.fillStyle = `rgba(255,255,255,${ ( Math.min( 1, arms * 0.75 + middle ) * fade * 0.85 ).toFixed( 3 ) })`;
+			c.fillRect( x, y, 1, 1 );
+
+		}
+
+	}
+
+	const texture = new CanvasTexture( canvas );
+	texture.colorSpace = SRGBColorSpace;
+	return texture;
+
+}
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 const points = ring => {
@@ -90,7 +124,9 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	group.name = 'harbour';
 	const wet = ( e, n ) => at( e, n ) < 1;
 	const cells = [];
-	const count = { boats: 0, ships: 0, aircraft: 0, rails: 0, fences: 0 };
+	const count = { boats: 0, ships: 0, aircraft: 0, rails: 0, fences: 0, moving: 0 };
+	const movers = [];
+	let craft = () => null, clock = 0;
 
 	// Where the piers are, in 30 m squares: their rings, and their lines' pieces with their widths.
 	const rings = ( extras?.piers ?? [] ).map( points ).filter( p => p.length >= 3 );
@@ -346,6 +382,92 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 		}
 
+		// Boats under way. Places with open water all round, a square of the city each; a boat goes
+		// from one to the next where the straight line between them is water all the way, and back.
+		const open = ( x, y, r ) => {
+
+			if ( ! wet( x, y ) || skip?.( x, y ) ) return false;
+			for ( let k = 0; k < 8; k ++ ) if ( ! wet( x + Math.cos( k * Math.PI / 4 ) * r, y + Math.sin( k * Math.PI / 4 ) * r ) ) return false;
+			return true;
+
+		};
+		const through = ( a, b ) => {
+
+			const length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+			for ( let d = 20; d < length; d += 20 ) if ( ! open( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * d / length, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * d / length, 16 ) ) return false;
+			return true;
+
+		};
+		const waters = [];
+		for ( let gx = - width / 2 + 150; gx < width / 2 - 150; gx += 220 ) for ( let gy = - height / 2 + 150; gy < height / 2 - 150; gy += 220 ) {
+
+			const x = gx + ( hash( gx, gy + 9 ) - 0.5 ) * 120, y = gy + ( hash( gy, gx + 9 ) - 0.5 ) * 120;
+			if ( open( x, y, 45 ) ) waters.push( [ x, y ] );
+
+		}
+
+		const wakeMaterial = new MeshBasicMaterial( { map: wakeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
+		const wakeGeometry = new PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - 0.5 );
+		// (A boat's mesh with its wake behind it: the wake a square from the stern back, to be scaled.)
+		craft = ( kind, long, beam, paint ) => {
+
+			const art = shipArt( { kind, length: long, beam }, PAINTS[ kind ][ paint % PAINTS[ kind ].length ] );
+			if ( ! art ) return null;
+			const mesh = new Mesh( art.geometry, material );
+			mesh.castShadow = true;
+			const wake = new Mesh( wakeGeometry, wakeMaterial );
+			wake.position.set( 0, 0.07, - long * 0.3 );
+			wake.renderOrder = 2;
+			mesh.add( wake );
+			return { mesh, wake, long, beam };
+
+		};
+
+		const taken = new Set();
+		for ( let i = 0; i < waters.length * 3 && movers.length < UNDER_WAY && waters.length > 4; i ++ ) {
+
+			const first = Math.floor( hash( i, 71 ) * waters.length );
+			if ( taken.has( first ) ) continue;
+			const route = [ waters[ first ] ], used = [ first ];
+			for ( let leg = 0; leg < 5; leg ++ ) {
+
+				const from = route[ route.length - 1 ];
+				let best = - 1, most = 0;
+				for ( const [ j, to ] of waters.entries() ) {
+
+					if ( taken.has( j ) || used.includes( j ) ) continue;
+					const far = Math.hypot( to[ 0 ] - from[ 0 ], to[ 1 ] - from[ 1 ] );
+					if ( far < 180 || far > 900 ) continue;
+					const liked = hash( j + i * 13, leg + 5 );
+					if ( liked > most && through( from, to ) ) most = liked, best = j;
+
+				}
+
+				if ( best < 0 ) break;
+				route.push( waters[ best ] );
+				used.push( best );
+
+			}
+
+			if ( route.length < 2 ) continue;
+			const roll = hash( i, 72 );
+			const kind = roll < 0.5 ? 'pleasure' : roll < 0.82 ? 'sailing' : 'fishing';
+			const sizes = SIZES[ kind ], [ long, beam ] = sizes[ Math.floor( hash( i, 73 ) * sizes.length ) ];
+			const boat = craft( kind, long, beam, Math.floor( hash( i, 74 ) * 5 ) );
+			if ( ! boat ) break;
+			for ( const j of used ) taken.add( j );
+			// (There and back: the route, then its own points again the other way.)
+			const loop = through( route[ route.length - 1 ], route[ 0 ] ) && route.length > 2 ? route : [ ...route, ...route.slice( 1, - 1 ).reverse() ];
+			const lengths = loop.map( ( p, k ) => Math.hypot( loop[ ( k + 1 ) % loop.length ][ 0 ] - p[ 0 ], loop[ ( k + 1 ) % loop.length ][ 1 ] - p[ 1 ] ) );
+			const speed = KNOTS[ kind ] * ( 0.8 + hash( i, 75 ) * 0.4 );
+			boat.wake.scale.set( beam * ( 1.6 + speed * 0.22 ), 1, long * 0.6 + speed * 5 );
+			boat.mesh.visible = false;
+			group.add( boat.mesh );
+			movers.push( { ...boat, loop, lengths, leg: 0, along: hash( i, 76 ) * lengths[ 0 ], speed, heading: null, phase: hash( i, 77 ) * 6.28 } );
+			count.moving ++;
+
+		}
+
 		for ( const [ key, copies ] of made ) copies?.build( group, cells, true, /^(cargo|tanker)/.test( key ) ? SHIPS_TO : BOATS_TO );
 
 	};
@@ -403,9 +525,34 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 	return {
 		group, count,
-		update( camera ) {
+		// A boat for the ride to turn into on the water: { mesh, wake, long, beam } (bow along +z), or
+		// null until the boats' art has loaded.
+		boat: () => craft( 'pleasure', 5.4, 2.1, 0 ),
+		movers,
+		update( camera, dt = 0 ) {
 
 			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
+			clock += dt;
+			for ( const m of movers ) {
+
+				m.along += m.speed * dt;
+				while ( m.along > m.lengths[ m.leg ] ) m.along -= m.lengths[ m.leg ], m.leg = ( m.leg + 1 ) % m.loop.length;
+				const a = m.loop[ m.leg ], b = m.loop[ ( m.leg + 1 ) % m.loop.length ], t = m.along / m.lengths[ m.leg ];
+				const e = a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, n = a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t;
+				// (Its bow comes round to the new leg over a few seconds.)
+				const want = Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+				if ( m.heading === null ) m.heading = want;
+				let turn = want - m.heading;
+				turn -= Math.round( turn / ( Math.PI * 2 ) ) * Math.PI * 2;
+				const by = Math.sign( turn ) * Math.min( Math.abs( turn ), dt * 0.7 );
+				m.heading += by;
+				const near = Math.hypot( - e - camera.x, n - camera.z ) < BOATS_TO * 1.6;
+				m.mesh.visible = near;
+				m.mesh.position.set( - e, Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
+				m.mesh.rotation.set( Math.sin( clock * 0.9 + m.phase ) * 0.02, - m.heading, Math.sin( clock * 1.1 + m.phase * 2 ) * 0.03 - ( dt > 0 ? by / dt * 0.12 : 0 ), 'YXZ' );
+				if ( near ) m.mesh.updateMatrixWorld( true );
+
+			}
 
 		},
 	};

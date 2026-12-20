@@ -23,6 +23,7 @@ from scipy.spatial import cKDTree
 FLAT = 13.0    # m from a street's edge where the ground is the street's height: its sidewalk and the grid's squares that reach it
 BLEND = 14.0   # m further over which it goes back to its own
 LIMIT = 6.0    # m: the most a point moves
+EASE = 16.0   # m each way a street's height is averaged over along its length
 STEP = 2.0     # m between the points taken along a street
 
 
@@ -64,7 +65,21 @@ def main():
 				px.append( x0 + ( x1 - x0 ) * t ); py.append( y0 + ( y1 - y0 ) * t ); half.append( width / 2 ); which.append( index )
 	px, py, half, which = np.array( px ), np.array( py ), np.array( half ), np.array( which )
 	pz = at( px, py )
-	# (A street's own line eased along its length, so one sample's bump isn't spread across it.)
+	# A street's own line eased along its length (the mean over EASE m each way), so it rises and
+	# falls evenly instead of following every bump of the terrain model.
+	starts = np.flatnonzero( np.r_[ True, which[ 1 : ] != which[ : - 1 ], True ] )
+	reach = int( EASE / STEP )
+	for a, b in zip( starts[ : - 1 ], starts[ 1 : ] ):
+		if b - a < 3:
+			continue
+		r = min( reach, ( b - a ) // 2 )
+		padded = np.r_[ np.full( r, pz[ a ] ), pz[ a : b ], np.full( r, pz[ b - 1 ] ) ]
+		sums = np.cumsum( np.r_[ 0, padded ] )
+		eased = ( sums[ 2 * r + 1 : ] - sums[ : - 2 * r - 1 ] ) / ( 2 * r + 1 )
+		# (Its ends stay nearer their own height, where it meets other streets.)
+		ends = np.minimum( np.arange( b - a ), np.arange( b - a )[ : : - 1 ] ) * STEP
+		share = np.clip( ends / EASE, 0.35, 1 )
+		pz[ a : b ] = pz[ a : b ] + ( eased - pz[ a : b ] ) * share
 	tree = cKDTree( np.c_[ px, py ] )
 
 	gx = west + np.arange( columns ) * spacing

@@ -53,7 +53,7 @@ function pavers() {
 }
 
 // Flat things laid on the ground: triangles with a colour each, split small enough to follow it.
-class Flats {
+export class Flats {
 
 	constructor( at ) {
 

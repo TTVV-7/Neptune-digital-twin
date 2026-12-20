@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Copies, Solid, buildingTest } from './district.js';
 import { besideRoads } from './build.js';
+import { Flats } from './features.js';
 
 // Road works took a kerb lane of a street: off, since nothing's to stand in a road.
 const ROAD_WORKS = false;
@@ -584,6 +585,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// Where OpenStreetMap has a building site: a painted hoarding round it, a tower crane, cabins,
 	// machines, trucks, heaps and stacks, and a crew; a concrete frame going up where there's room.
 	const hoarding = new Solid();
+	// (A site's ground is gravel, hoarding to hoarding.)
+	const gravel = new Flats( at );
 	let sites = 0;
 	const SITE = [ 'towercrane', 'cabins', 'excavator', 'potty', 'gravel', 'worker1', 'mixer', 'bricks', 'worker2', 'rolloff', 'loader', 'lumber', 'box20', 'worker3', 'telehandler', 'pipes', 'scissor', 'sand', 'plywood', 'skidsteer', 'worker4', 'lighttower', 'pump', 'grabtruck', 'boomlift', 'barrier', 'miniex', 'crawler', 'worker1', 'bricks', 'lumber', 'worker2' ];
 	for ( const [ index, ring ] of ( extras?.sites ?? [] ).entries() ) {
@@ -598,6 +601,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		}
 
 		if ( skip?.( ( x0 + x1 ) / 2, ( y0 + y1 ) / 2 ) ) continue;
+		try { gravel.ring( p, [ 0x9a917f, 0x8f8878, 0xa39a86 ][ index % 3 ], 0.05 ); } catch { /* a ring that won't triangulate keeps the ground it has */ }
 		const clear = ( e, n, by ) => [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ dx, dy ] ) => inside( p, e + dx, n + dy ) ) && ! built( e, n, null, by ) && ! roadsNear( e, n );
 		let spots = [];
 		for ( let x = x0 + 3; x < x1; x += 7 ) for ( let y = y0 + 3; y < y1; y += 7 ) {
@@ -655,6 +659,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	if ( gravel.position.length ) group.add( gravel.mesh( new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ), 'site-gravel' ) );
 	if ( hoarding.size ) {
 
 		const fence = hoarding.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'hoardings' );
