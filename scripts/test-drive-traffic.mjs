@@ -4,6 +4,7 @@
 // cars on their side of the road, never the wrong way up a one-way street, slowing behind the car
 // ahead and for the player's car, turning round at a dead end.
 
+import { knockAlong } from '../src/drive-app/traffic-rules.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { roadTile } from './lib/road-tile.mjs';
@@ -133,6 +134,19 @@ describe( 'World Drive: made-up traffic', () => {
 		// (On the very road the player's on, too: a long one through the middle.)
 		const close = Array.from( { length: 40 }, () => startEdge( network, 0, 0, 5, 40, random ) ).filter( Boolean );
 		assert.ok( close.length > 0 );
+
+	} );
+
+	test( 'a car hit is knocked the way the player\'s car is going, backwards when it backs into it', () => {
+
+		const near = ( a, b ) => Math.abs( a.x - b.x ) < 1e-9 && Math.abs( a.z - b.z ) < 1e-9;
+		// Facing north (scene +z), and east (scene -x: east is -x in the scene).
+		assert.ok( near( knockAlong( 0 ), { x: - 0, z: 1 } ) );
+		assert.ok( near( knockAlong( 90, { x: - 0.5, z: 0 } ), { x: - 1, z: 0 } ) );
+		// Going forwards: along the nose; backing up (moving the other way): the other way.
+		assert.ok( near( knockAlong( 0, { x: 0, z: 0.3 } ), { x: 0, z: 1 } ) );
+		assert.ok( near( knockAlong( 0, { x: 0.01, z: - 0.3 } ), { x: 0, z: - 1 } ) );
+		assert.ok( near( knockAlong( 90, { x: 0.4, z: 0 } ), { x: 1, z: 0 } ) );
 
 	} );
 

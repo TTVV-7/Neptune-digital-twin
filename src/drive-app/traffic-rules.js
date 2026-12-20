@@ -289,3 +289,16 @@ export function driveOn( network, cars, dt, player = null, random = Math.random 
 	return cars;
 
 }
+
+// Which way a car the player's car runs into is knocked (scene x, z: a unit vector): the way the
+// player's car is going. `heading` (° clockwise from north) is the way its nose points; `motion`
+// ({ x, z }, scene) how it moved last frame. Backing into a car knocks it backwards (away from the
+// player), not forwards through the player's car to land in front of it.
+export function knockAlong( heading, motion = null ) {
+
+	const RAD = Math.PI / 180;
+	const x = - Math.sin( heading * RAD ), z = Math.cos( heading * RAD );
+	const backing = !! motion && motion.x * x + motion.z * z < 0;
+	return backing ? { x: - x, z: - z } : { x, z };
+
+}
