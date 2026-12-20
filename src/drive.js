@@ -3630,7 +3630,9 @@ export class Driver {
 
 	// Bank a jump's tricks: their points (more for a combo) times the combo multiplier, which then
 	// goes up a step for each; a top-up for the booster and a burst of speed.
-	payTricks( tricks ) {
+	// (`boost` false, for things knocked over rather than tricks landed: no burst of speed out of
+	// it, a little in the booster, and one step up the multiplier however many there were.)
+	payTricks( tricks, { boost = true } = {} ) {
 
 		if ( tricks.length === 0 ) return;
 		const combo = tricks.length > 1;
@@ -3641,7 +3643,7 @@ export class Driver {
 		const gained = points * this.mult;
 		this.score += gained;
 		if ( gained > ( this.bestJump?.points ?? 0 ) ) this.bestJump = { lines: tricks.map( trick => trick.name ), points: gained };
-		this.mult = Math.min( MULT_MAX, this.mult + tricks.length );
+		this.mult = Math.min( MULT_MAX, this.mult + ( boost ? tricks.length : 1 ) );
 		this.lastTrick = this.clock;
 		const newBest = this.score > this.best;
 		if ( newBest ) {
@@ -3653,10 +3655,10 @@ export class Driver {
 
 		this.showScore();
 		this.onScore?.( this.runSoFar( newBest ) );
-		this.gauge = Math.min( 1, this.gauge + TRICK_GAUGE * tricks.length );
+		this.gauge = Math.min( 1, this.gauge + ( boost ? TRICK_GAUGE * tricks.length : TRICK_GAUGE * 0.25 ) );
 		// The burst only going forward: landed backwards off a wall, it would drive it straight back
 		// into the wall, and round again.
-		if ( this.speed <= 1 ) return;
+		if ( this.speed <= 1 || ! boost ) return;
 		const time = Math.min( TRICK_BOOST.max, TRICK_BOOST.time + TRICK_BOOST.each * tricks.length );
 		this.boost = { time, speed: TRICK_BOOST.speed, name: 'Trick boost', left: time };
 

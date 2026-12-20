@@ -66,7 +66,8 @@ function release( piece ) {
 
 }
 
-export function streetImpacts( group, at ) {
+// onHit( kind ) hears of each one knocked down (smash.js scores it).
+export function streetImpacts( group, at, onHit = null ) {
 
 	const grid = new Map(), broken = new Set();
 	function add( e, n, kind, meshes, i, parts ) {
@@ -101,6 +102,7 @@ export function streetImpacts( group, at ) {
 		if ( spray ) group.add( spray );
 		broken.add( { prop, original, body, spray, axis, direction, travel, age: 0 } );
 		prop.down = true;
+		onHit?.( prop.kind );
 
 	}
 

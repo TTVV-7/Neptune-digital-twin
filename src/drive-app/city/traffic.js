@@ -2,6 +2,7 @@ import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from
 import { loadNearModels, paint } from './models.js';
 import { PAINTS } from './extras.js';
 import { createCrashFx } from '../crash-fx.js';
+import { smashing } from './smash.js';
 
 // Cars driving round the city: a few dozen, only ever near the camera, each following the streets'
 // own lines in the right-hand lane, turning at junctions now and then, slowing for the car ahead
@@ -150,6 +151,7 @@ export function buildTraffic( models, roads, at ) {
 	};
 
 	const crash = createCrashFx( { parent: group } );
+	const smash = smashing();
 
 	// The fleet, and a mesh (or a close-up model's several) per kind of car.
 	const names = FLEET.filter( name => kinds[ name ] );
@@ -448,6 +450,7 @@ export function buildTraffic( models, roads, at ) {
 					if ( car.through?.holder === car ) car.through.holder = null;
 					crash.burst( { at: car.knocked.position.clone().setY( car.y + 0.8 ), push: push.clone().setY( 0 ), paint: paintOf.setHex( car.hex ).clone(), floor: car.y, hard, bus: heavy } );
 					if ( hard ) crash.ignite( car.knocked.position, LIE + 2 );
+					smash?.score( heavy ? 'bus' : 'traffic' );
 					// (It costs the player some speed too.)
 					if ( Number.isFinite( driver.speed ) ) driver.speed *= heavy ? 0.45 : 0.75;
 					continue;

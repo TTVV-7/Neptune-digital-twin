@@ -3,6 +3,7 @@ import {
 	MeshLambertMaterial, Quaternion, Vector2, Vector3,
 } from 'three';
 import { PAINTS, carGeometry } from './extras.js';
+import { register } from './smash.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -205,6 +206,7 @@ export class Copies {
 			mesh.receiveShadow = true;
 			mesh.visible = false;
 			const [ cx, cy ] = key.split( ',' ).map( Number );
+			register( this, mesh, list );
 			cells.push( { mesh, list, range, half: this.size * 0.7, x: - ( cx + 0.5 ) * this.size, z: ( cy + 0.5 ) * this.size } );
 			group.add( mesh );
 

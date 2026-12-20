@@ -8,6 +8,7 @@ import { Flats } from './features.js';
 // Road works took a kerb lane of a street: off, since nothing's to stand in a road.
 const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
+import { smashing } from './smash.js';
 
 // The construction library's models about the city (scripts/make-city-models.mjs packs seventy of
 // World Drive Build's into kit/street.glb, each thinned to one mesh with its colours on its points,
@@ -250,7 +251,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		}
 
-		copies[ name ] ??= new Copies( kinds[ name ].geometry, material );
+		copies[ name ] ??= Object.assign( new Copies( kinds[ name ].geometry, material ), { smash: name } );
 		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
 		stand( name, e, at( e, n ) + lift, n, heading, 0, size, hex );
 		used.add( name );
@@ -689,7 +690,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// A square's cars as models, made the first time it's near.
 	const swap = square => {
 
-		const lists = {};
+		const lists = {}, where = [];
 		for ( const [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ] of square.list ) {
 
 			// (At the kerb, a truck now and then.)
@@ -699,6 +700,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			lists[ name ] ??= new Copies( kinds[ name ].geometry, material );
 			// (A van's a tight fit in a stall: a little smaller.)
 			const fit = roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kinds[ name ].length );
+			where.push( [ name, lists[ name ].count ] );
 			lists[ name ].add( 0, y, 0, heading, pitch, fit, fit, fit, hex );
 			lists[ name ].spots ??= [];
 			lists[ name ].spots.push( e, n );
@@ -706,8 +708,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		}
 
-		const meshes = [];
-		for ( const list of Object.values( lists ) ) {
+		const meshes = [], byName = {};
+		for ( const [ name, list ] of Object.entries( lists ) ) {
 
 			// (One mesh for the square: Copies keys its meshes by where they are, so they're put at
 			// the origin and moved after.)
@@ -731,19 +733,80 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			mesh.updateMatrixWorld( true );
 			group.add( mesh );
 			meshes.push( mesh );
+			byName[ name ] = mesh;
 
 		}
 
+		// (Which copy is which car, for knocking one away: smash.js. One that's away already goes.)
+		square.slots = where.map( ( [ name, i ] ) => [ byName[ name ], i ] );
+		square.gone?.forEach( ( state, i ) => { if ( state?.down ) lift( square.slots[ i ], state, 'model', true ); } );
 		moved = null;
 		return meshes;
 
 	};
 
+	// --- knocked away (smash.js) ---------------------------------------------------------
+	// A parked car driven into goes flying: its plain copy, its model and its close-up all go, and
+	// come back with it.
+	const smash = smashing();
+	const none = new Matrix4().makeScale( 0, 0, 0 );
+	const lift = ( slot, state, which, gone ) => {
+
+		if ( ! slot || ! slot[ 0 ] ) return;
+		const [ mesh, i ] = slot;
+		if ( gone ) {
+
+			state[ which ] = new Matrix4();
+			mesh.getMatrixAt( i, state[ which ] );
+			mesh.setMatrixAt( i, none );
+
+		} else if ( state[ which ] ) mesh.setMatrixAt( i, state[ which ] ), state[ which ] = null;
+		mesh.instanceMatrix.needsUpdate = true;
+
+	};
+
+	const plainCar = carGeometry();
+	if ( smash ) for ( const square of carCells ) {
+
+		const mesh = square.cell.mesh;
+		if ( ! mesh?.isInstancedMesh || mesh.count !== square.list.length ) continue;
+		square.gone = [];
+		const probe = new Matrix4();
+		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ], i ) => {
+
+			mesh.getMatrixAt( i, probe );
+			if ( Math.abs( probe.elements[ 12 ] + e ) > 0.5 || Math.abs( probe.elements[ 14 ] - n ) > 0.5 ) return;
+			const state = square.gone[ i ] = { down: false, plain: null, model: null };
+			const kind = roll < 0.07 ? 'truck' : roll < 0.095 ? 'motorcycle' : 'car';
+			smash.add( {
+				e, n, y, name: kind, heading, long: kind === 'truck' ? 2.4 : kind === 'car' ? 1.4 : 0,
+				hide( gone ) {
+
+					state.down = gone;
+					lift( [ mesh, i ], state, 'plain', gone );
+					lift( square.slots?.[ i ], state, 'model', gone );
+
+				},
+				make() {
+
+					const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : roll < 0.095 ? 'motorcycle' : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
+					const kit = kinds[ name ];
+					const fit = ! kit ? size : roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kit.length );
+					const matrix = new Matrix4().compose( new Vector3( - e, y, n ), new Quaternion().setFromEuler( new Euler( - pitch, - heading, 0, 'YXZ' ) ), new Vector3( fit, fit, fit ) );
+					return { geometry: kit?.geometry ?? plainCar, material: kit ? material : null, hex, matrix };
+
+				},
+			} );
+
+		} );
+
+	}
+
 	// --- close up ------------------------------------------------------------------------
 	// The copies within CLOSE m of the camera as their close-up models: a mesh per material per
 	// model, filled again whenever the camera's moved a metre (the plain copies there aren't drawn:
 	// see paint()).
-	let nearKinds = null, moved = null;
+	let nearKinds = null, moved = null, seen = 0;
 	const closeUps = {};
 	const closeGroup = new Group();
 	group.add( closeGroup );
@@ -764,7 +827,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			for ( const [ name, e, y, n, heading, pitch, size, hex ] of standing.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
 
-				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] ) continue;
+				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] || smash?.isDown( e, n ) ) continue;
 				let entry = closeUps[ name ];
 				if ( ! entry ) {
 
@@ -832,6 +895,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			}
 
+			if ( smash && smash.version !== seen ) seen = smash.version, moved = null;
 			if ( nearKinds && ( ! moved || Math.hypot( camera.x - moved.x, camera.z - moved.z ) > 1 ) ) {
 
 				moved = { x: camera.x, z: camera.z };
