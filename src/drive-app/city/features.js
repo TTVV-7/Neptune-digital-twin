@@ -176,7 +176,25 @@ function kit() {
 		canopy: mergeGeometries( [ box( 1, 0.55, 1, 0xf4f0ea, 0, 4.8, 0 ), box( 1.01, 0.18, 1.01, 0xffffff, 0, 4.98, 0 ) ] ),
 		column: tube( 0.16, 4.8, 0xd9dde0, 0, 0, 0, 8 ),
 		pump: mergeGeometries( [ box( 1.1, 0.16, 3.2, 0xb9b5ac, 0, 0, 0 ), box( 0.55, 1.5, 0.75, 0xe9e6df, 0, 0.16, - 0.75 ), box( 0.57, 0.4, 0.77, 0xffffff, 0, 1.2, - 0.75 ), box( 0.55, 1.5, 0.75, 0xe9e6df, 0, 0.16, 0.75 ), box( 0.57, 0.4, 0.77, 0xffffff, 0, 1.2, 0.75 ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, - 1.5, 6 ), drum( 0.08, 0.9, 0xf0b429, 0, 0.16, 1.5, 6 ) ] ),
-		priceSign: mergeGeometries( [ box( 0.3, 6, 0.3, 0xd9dde0, 0, 0, 0 ), box( 0.4, 2.6, 1.9, 0xffffff, 0, 3.6, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 3.8, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 4.5, 0 ) ] ),
+		// (The canopy's coloured band, the kiosk's and the price sign's take the station's colour.)
+		canopyBand: mergeGeometries( [ box( 1.012, 0.3, 1.012, 0xffffff, 0, 4.92, 0 ) ] ),
+		priceSign: mergeGeometries( [ box( 0.3, 6.4, 0.3, 0xd9dde0, 0, 0, 0 ), box( 0.4, 3, 2, 0xf4f2ec, 0, 3.6, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 3.8, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 4.5, 0 ), box( 0.42, 0.5, 1.7, 0x202428, 0, 5.2, 0 ) ] ),
+		priceBand: mergeGeometries( [ box( 0.44, 0.7, 2.04, 0xffffff, 0, 5.9, 0 ) ] ),
+		// (A gas station's shop: its glass front and door toward +z.)
+		kiosk: mergeGeometries( [ box( 9, 3.3, 6, 0xe9e6df, 0, 0, 0 ), box( 9.3, 0.25, 6.3, 0xd3d0c8, 0, 3.3, 0 ), box( 7.6, 1.9, 0.08, 0x3b4a55, 0, 0.5, 3.0 ), box( 1.1, 2.2, 0.1, 0x27323a, 2.2, 0, 3.02 ), box( 1.2, 0.9, 0.9, 0x6f7479, - 3.2, 3.55, - 1.4 ), box( 0.9, 1.1, 0.5, 0xd8343a, - 3.9, 0, 3.3 ), box( 0.9, 1.1, 0.5, 0x2f6fb5, - 2.9, 0, 3.3 ) ] ),
+		kioskBand: mergeGeometries( [ box( 9.32, 0.5, 6.32, 0xffffff, 0, 2.75, 0 ) ] ),
+		// --- an RV park's: front toward +z ---
+		motorhome: mergeGeometries( [ box( 2.4, 2.45, 6.0, 0xf2f0ea, 0, 0.55, - 0.9 ), box( 2.25, 1.55, 1.7, 0xe9e7e1, 0, 0.55, 2.95 ), box( 2.4, 0.95, 1.5, 0xf2f0ea, 0, 2.05, 2.75 ), box( 2.0, 0.65, 0.06, 0x27323a, 0, 1.35, 3.8 ), box( 2.42, 0.6, 1.0, 0x27323a, 0, 1.4, 2.9 ),
+			box( 2.42, 0.7, 1.5, 0x3b4a55, 0, 1.7, 0.4 ), box( 2.42, 0.7, 1.2, 0x3b4a55, 0, 1.7, - 2.6 ), box( 2.5, 0.8, 0.8, 0x1c1e20, 0, 0, 2.6 ), box( 2.5, 0.8, 0.8, 0x1c1e20, 0, 0, - 2.3 ), box( 0.9, 0.3, 1.2, 0xd9dde0, 0, 3.0, - 1.5 ),
+			box( 2.3, 0.06, 3.6, 0xd9d2bd, 2.3, 2.55, - 1.0 ), box( 0.05, 2.55, 0.05, 0x9aa0a6, 3.4, 0, 0.7 ), box( 0.05, 2.55, 0.05, 0x9aa0a6, 3.4, 0, - 2.7 ), box( 0.08, 1.95, 0.75, 0xd9dde0, 1.21, 0.6, - 1.2 ) ] ),
+		motorhomeStripe: mergeGeometries( [ box( 2.43, 0.26, 6.0, 0xffffff, 0, 1.15, - 0.9 ), box( 2.28, 0.26, 1.7, 0xffffff, 0, 1.15, 2.95 ) ] ),
+		trailer: mergeGeometries( [ box( 2.4, 2.3, 5.8, 0xf0eee8, 0, 0.6, - 0.6 ), box( 2.2, 1.7, 0.5, 0xe6e4de, 0, 0.9, 2.5 ), box( 0.12, 0.12, 1.5, 0x4a4d52, - 0.4, 0.55, 3.2 ), box( 0.12, 0.12, 1.5, 0x4a4d52, 0.4, 0.55, 3.2 ), box( 0.1, 0.6, 0.1, 0x4a4d52, 0, 0, 3.8 ), box( 0.5, 0.6, 0.35, 0xd9dde0, 0, 0.65, 2.95 ),
+			box( 2.5, 0.7, 0.7, 0x1c1e20, 0, 0, - 1.0 ), box( 2.42, 0.65, 1.4, 0x3b4a55, 0, 1.75, 0.8 ), box( 2.42, 0.65, 1.0, 0x3b4a55, 0, 1.75, - 2.4 ), box( 1.6, 0.6, 0.06, 0x3b4a55, 0, 1.75, - 3.5 ), box( 0.8, 0.28, 1.0, 0xd9dde0, 0, 2.9, - 0.6 ),
+			box( 2.2, 0.06, 3.2, 0xcfd6c4, 2.25, 2.45, - 0.6 ), box( 0.05, 2.45, 0.05, 0x9aa0a6, 3.3, 0, 0.9 ), box( 0.05, 2.45, 0.05, 0x9aa0a6, 3.3, 0, - 2.1 ), box( 0.08, 1.85, 0.7, 0xd9dde0, 1.21, 0.65, - 0.2 ) ] ),
+		trailerStripe: mergeGeometries( [ box( 2.43, 0.2, 5.8, 0xffffff, 0, 1.2, - 0.6 ), box( 2.43, 0.1, 5.8, 0xffffff, 0, 1.5, - 0.6 ) ] ),
+		camper: mergeGeometries( [ box( 2.0, 1.7, 5.2, 0xeeece6, 0, 0.5, 0 ), box( 1.9, 0.5, 2.6, 0xeeece6, 0, 2.2, - 0.8 ), box( 1.8, 0.6, 0.06, 0x27323a, 0, 1.45, 2.61 ), box( 2.02, 0.55, 3.4, 0x3b4a55, 0, 1.5, - 0.2 ), box( 2.1, 0.7, 0.7, 0x1c1e20, 0, 0, 1.6 ), box( 2.1, 0.7, 0.7, 0x1c1e20, 0, 0, - 1.6 ) ] ),
+		camperStripe: mergeGeometries( [ box( 2.03, 0.22, 5.2, 0xffffff, 0, 1.0, 0 ) ] ),
+		campTable: mergeGeometries( [ box( 0.8, 0.06, 1.8, 0x9a7a52, 0, 0.74, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, - 0.62, 0.44, 0 ), box( 0.28, 0.05, 1.8, 0x9a7a52, 0.62, 0.44, 0 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, - 0.65 ), box( 1.5, 0.74, 0.08, 0x7a5f3f, 0, 0, 0.65 ) ] ),
 	};
 
 }
@@ -203,7 +221,11 @@ export function featureTest( features ) {
 	const grid = new Map();
 	const add = ( key, item ) => { if ( ! grid.has( key ) ) grid.set( key, [] ); grid.get( key ).push( item ); };
 	for ( const r of rings ) for ( let x = Math.floor( ( r.x0 - 2 ) / 60 ); x <= Math.floor( ( r.x1 + 2 ) / 60 ); x ++ ) for ( let y = Math.floor( ( r.y0 - 2 ) / 60 ); y <= Math.floor( ( r.y1 + 2 ) / 60 ); y ++ ) add( `${ x },${ y }`, r );
-	for ( const [ e10, n10, r ] of [ ...features?.courts ?? [], ...( features?.fountains ?? [] ).map( ( [ e, n, r ] ) => [ e, n, r + 1.6 ] ) ] ) {
+	// (A gas station's pad, as rounds along its canopy; an RV park's pitches.)
+	const pads = [];
+	for ( const [ e, n, h100, halfL, halfS, laid ] of features?.fuel ?? [] ) if ( laid ) for ( let along = - halfL; along <= halfL + 0.01; along += Math.max( 2, halfS ) ) pads.push( [ e + Math.sin( h100 / 100 ) * along * 10, n + Math.cos( h100 / 100 ) * along * 10, halfS + 1 ] );
+	for ( const [ , pitches ] of features?.rv ?? [] ) for ( let i = 0; i + 2 < pitches.length; i += 3 ) for ( const along of [ - 2.6, 2.6 ] ) pads.push( [ pitches[ i ] + Math.sin( pitches[ i + 2 ] / 100 ) * along * 10, pitches[ i + 1 ] + Math.cos( pitches[ i + 2 ] / 100 ) * along * 10, 2.2 ] );
+	for ( const [ e10, n10, r ] of [ ...features?.courts ?? [], ...( features?.fountains ?? [] ).map( ( [ e, n, r ] ) => [ e, n, r + 1.6 ] ), ...pads ] ) {
 
 		const e = e10 / 10, n = n10 / 10;
 		for ( let x = Math.floor( ( e - r ) / 60 ); x <= Math.floor( ( e + r ) / 60 ); x ++ ) for ( let y = Math.floor( ( n - r ) / 60 ); y <= Math.floor( ( n + r ) / 60 ); y ++ ) add( `${ x },${ y }`, { e, n, r } );
@@ -235,13 +257,13 @@ export function featureTest( features ) {
  * @param built district.js's buildingTest (walled: the same, of buildings that stand on the ground); roadsNear build.js's roadGrid; nearestRoad its roadIndex
  * @param kindAt the ground's kind at a spot; skip (east, north) => true where nothing should be put
  */
-export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, anyRoad = nearestRoad, kindAt = () => 'land', skip = null } = {} ) {
+export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, anyRoad = nearestRoad, kindAt = () => 'land', skip = null, hard = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'features';
 	const material = new MeshLambertMaterial( { vertexColors: true } );
 	const parts = kit();
-	const far = new Set( [ 'pole', 'billboard', 'flagpole', 'flag', 'rowTree', 'tub', 'crown', 'canopy', 'column', 'priceSign', 'lamp' ] );
+	const far = new Set( [ 'pole', 'billboard', 'flagpole', 'flag', 'rowTree', 'tub', 'crown', 'canopy', 'canopyBand', 'column', 'priceSign', 'priceBand', 'kiosk', 'kioskBand', 'motorhome', 'motorhomeStripe', 'trailer', 'trailerStripe', 'lamp' ] );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
 	const count = {}, spots = [];
 	const tally = ( name, by = 1 ) => { count[ name ] = ( count[ name ] ?? 0 ) + by; };
@@ -397,37 +419,66 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	}
 
 	// --- gas stations -----------------------------------------------------------------------
-	for ( const [ index, [ e10, n10, h100, halfL, halfS ] ] of ( features?.fuel ?? [] ).entries() ) {
+	// A canopy where the map has one (or on the clear piece of its lot found for it): a coloured
+	// band round its edge, columns, pump islands beneath on a concrete pad, a kiosk, a price sign.
+	for ( const [ index, [ e10, n10, h100, halfL, halfS, laid = 0 ] ] of ( features?.fuel ?? [] ).entries() ) {
 
 		let e = e10 / 10, n = n10 / 10;
-		if ( skip?.( e, n ) || kindAt( e, n ) !== 'land' ) continue;
-		// A mapped lot's long side, or along the street by it.
-		const road = nearestRoad( e, n, 40 );
-		// (Mapped as a point on its shop: the pumps stand out front, toward the street.)
-		if ( road && walled( e, n ) ) {
+		// (A gas station's lanes are often mapped as covered ways: its canopy stands over them all the same.)
+		if ( ( hard ?? skip )?.( e, n ) || kindAt( e, n ) !== 'land' ) continue;
+		const road = nearestRoad( e, n, 60 );
+		// (Only a point on its shop is known: the pumps stand out front, toward the street.)
+		if ( ! laid && road && walled( e, n ) ) {
 
 			const d = Math.hypot( road[ 0 ] - e, road[ 1 ] - n ) || 1, ux = ( road[ 0 ] - e ) / d, uy = ( road[ 1 ] - n ) / d;
 			for ( let out = 2; out < d - 8; out += 2 ) if ( ! walled( e + ux * out, n + uy * out ) ) { e += ux * ( out + 5 ); n += uy * ( out + 5 ); break; }
 
 		}
 
+		if ( walled( e, n ) ) continue;
 		const heading = halfL ? h100 / 100 : road ? Math.atan2( road[ 3 ], road[ 4 ] ) : 0;
-		const length = Math.min( 20, Math.max( 9, ( halfL || 9 ) * 0.9 ) ), width = Math.min( 9, Math.max( 6, ( halfS || 6 ) * 0.7 ) );
+		const length = laid ? Math.min( 36, Math.max( 8, halfL * 2 ) ) : 12, width = laid ? Math.min( 14, Math.max( 5.5, halfS * 2 ) ) : 7;
 		const sn = Math.sin( heading ), cs = Math.cos( heading );
 		const spot = ( along, across ) => [ e + sn * along + cs * across, n + cs * along - sn * across ];
 		const colour = SIGNS[ index % 4 ];
-		if ( ! built( e, n ) ) {
+		put( 'canopy', e, n, heading, 0xffffff, width, 1, length );
+		put( 'canopyBand', e, n, heading, colour, width, 1, length );
+		const rows = width > 8.5 ? [ - width / 4, width / 4 ] : [ 0 ];
+		const bays = Math.max( 1, Math.round( length / 8 ) );
+		for ( const across of rows ) {
 
-			put( 'canopy', e, n, heading, 0xffffff, width, 1, length );
-			for ( const along of [ - length / 2 + 1.5, length / 2 - 1.5 ] ) for ( const across of [ - width / 4, width / 4 ] ) put( 'column', ...spot( along, across ), heading );
+			for ( let i = 0; i <= bays; i ++ ) put( 'column', ...spot( ( i / bays - 0.5 ) * ( length - 1.6 ), across ), heading );
+			for ( let i = 0; i < bays; i ++ ) {
+
+				const [ pe, pn ] = spot( ( ( i + 0.5 ) / bays - 0.5 ) * ( length - 1.6 ), across );
+				if ( ! roadsNear( pe, pn, - 1.2 ) ) { put( 'pump', pe, pn, heading, colour ); continue; }
+				// (On a lane that runs under the canopy: the island's to one side of it.)
+				for ( const shift of [ 1.4, - 1.4, 2.8, - 2.8 ] ) {
+
+					const [ qe, qn ] = spot( ( ( i + 0.5 ) / bays - 0.5 ) * ( length - 1.6 ), across + shift );
+					if ( Math.abs( across + shift ) < width / 2 - 0.6 && ! roadsNear( qe, qn, - 1.2 ) ) { put( 'pump', qe, qn, heading, colour ); break; }
+
+				}
+
+
+			}
 
 		}
 
-		const islands = Math.max( 2, Math.floor( length / 6 ) );
-		for ( let i = 0; i < islands; i ++ ) for ( const across of [ - width / 4, width / 4 ] ) {
+		// The pad it all stands on.
+		const corners = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * ( length / 2 + 1.5 ), c * ( width / 2 + 1.5 ) ) ) );
+		if ( ! corners.some( v => roadsNear( v.x, v.y, - 0.5 ) ) ) plain.ring( corners, 0xb9b6ae, 0.05 );
+		// A kiosk at whichever end or side is clear, if no shop stands by already.
+		let shop = false;
+		for ( let k = 0; k < 16 && ! shop; k ++ ) shop = built( e + Math.cos( k * Math.PI / 8 ) * ( Math.max( length, width ) / 2 + 9 ), n + Math.sin( k * Math.PI / 8 ) * ( Math.max( length, width ) / 2 + 9 ) );
+		if ( ! shop ) for ( const [ along, across, turn ] of [ [ 0, width / 2 + 7.5, Math.PI / 2 ], [ 0, - width / 2 - 7.5, - Math.PI / 2 ], [ length / 2 + 7.5, 0, 0 ], [ - length / 2 - 7.5, 0, Math.PI ] ] ) {
 
-			const [ pe, pn ] = spot( ( i + 0.5 - islands / 2 ) * ( length - 3 ) / islands, across );
-			if ( ! skip?.( pe, pn ) && ! walled( pe, pn ) && ! roadsNear( pe, pn, - 1.2 ) ) put( 'pump', pe, pn, heading, colour );
+			const [ ke, kn ] = spot( along, across );
+			if ( ! clear( ke, kn, 5.5 ) || roadsNear( ke, kn, 5 ) || kindAt( ke, kn ) !== 'land' || skip?.( ke, kn ) ) continue;
+			// (Its door toward the pumps.)
+			put( 'kiosk', ke, kn, heading + turn + Math.PI, 0xffffff );
+			put( 'kioskBand', ke, kn, heading + turn + Math.PI, colour );
+			break;
 
 		}
 
@@ -436,12 +487,38 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 
 			const d = Math.hypot( road[ 0 ] - e, road[ 1 ] - n ) || 1, reach = Math.max( 0, d - 10.5 );
 			const se = e + ( road[ 0 ] - e ) / d * reach, sn2 = n + ( road[ 1 ] - n ) / d * reach;
-			if ( ! built( se, sn2 ) && ! roadsNear( se, sn2, 0.2 ) ) put( 'priceSign', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), colour );
+			if ( ! built( se, sn2 ) && ! roadsNear( se, sn2, 0.2 ) ) { put( 'priceSign', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), 0xffffff ); put( 'priceBand', se, sn2, Math.atan2( road[ 3 ], road[ 4 ] ), colour ); }
 
 		}
 
 		tally( 'fuel' );
-		spots.push( [ 'fuel', e, n, length ] );
+		spots.push( [ 'fuel', e, n, Math.max( length, 14 ) ] );
+
+	}
+
+	// --- RV parks ---------------------------------------------------------------------------
+	// A gravel pitch each, most with a motorhome or a trailer nose-in to its lane, an awning out
+	// the side, a picnic table by it.
+	for ( const [ , pitches ] of features?.rv ?? [] ) {
+
+		for ( let i = 0; i + 2 < pitches.length; i += 3 ) {
+
+			const e = pitches[ i ] / 10, n = pitches[ i + 1 ] / 10, heading = pitches[ i + 2 ] / 100;
+			if ( skip?.( e, n ) || built( e, n ) || kindAt( e, n ) !== 'land' ) continue;
+			const sn = Math.sin( heading ), cs = Math.cos( heading );
+			const spot = ( along, across ) => [ e + sn * along + cs * across, n + cs * along - sn * across ];
+			plain.ring( [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ a, c ] ) => new Vector2( ...spot( a * 4.8, c * 2.4 ) ) ), 0xa9a498, 0.05 );
+			const pick = hash( e * 0.71, n * 0.43 ), tint = SIGNS[ Math.floor( hash( e, n * 1.7 ) * 4 ) ];
+			if ( pick < 0.14 ) { tally( 'pitches' ); continue; }
+			const kind = pick < 0.6 ? 'motorhome' : pick < 0.9 ? 'trailer' : 'camper';
+			const size = 0.92 + hash( n, e ) * 0.16;
+			put( kind, ...spot( kind === 'camper' ? 0.6 : - 0.2, - 0.5 ), heading, 0xffffff, 1, 1, size );
+			put( kind + 'Stripe', ...spot( kind === 'camper' ? 0.6 : - 0.2, - 0.5 ), heading, tint, 1, 1, size );
+			if ( hash( e * 1.3, n ) < 0.6 ) put( 'campTable', ...spot( - 2.6, 1.7 ), heading + hash( e, n ) * 0.6 );
+			tally( 'rvs' );
+			if ( ( i / 3 ) % 12 === 0 ) spots.push( [ 'rv', e, n, 12 ] );
+
+		}
 
 	}
 

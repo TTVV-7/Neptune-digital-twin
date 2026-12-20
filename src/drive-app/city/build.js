@@ -632,6 +632,103 @@ function buildRoads( city, colliders, group, at ) {
 
 	};
 
+	// A street's painted lines: each its colour, how far left of the middle it runs, and its dashes
+	// (0 for an unbroken line). Yellow between the two directions (two unbroken lines on a main
+	// street or one of three lanes and more, dashes on the rest), white dashes between lanes going
+	// the same way; a one-way street has no yellow; a side street with no lanes mapped has no paint.
+	const paintOf = ( [ line, width, kind ] ) => {
+
+		const specs = [];
+		if ( kind === 'path' || width < 7 ) return specs;
+		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
+		if ( flags & 1 ) return specs;
+		const total = forward + backward;
+		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
+		if ( total ) {
+
+			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = each * ( forward - backward ) / 2;
+			if ( forward && backward ) {
+
+				if ( kind === 'major' || total >= 3 ) { add( 'yellow', parting + 0.13 ); add( 'yellow', parting - 0.13 ); } else add( 'yellow', parting, 3 );
+
+			}
+
+			for ( let k = 1; k < forward; k ++ ) add( 'white', parting - each * k, 3 );
+			for ( let k = 1; k < backward; k ++ ) add( 'white', parting + each * k, 3 );
+
+		} else if ( flags & 2 ) {
+
+			// (No paint down it.)
+
+		} else if ( flags & 16 ) {
+
+			if ( width >= 9 ) add( 'white', 0, 3 );
+
+		} else {
+
+			if ( kind === 'major' || width >= 13 ) { add( 'yellow', 0.13 ); add( 'yellow', - 0.13 ); } else add( 'yellow', 0, 3 );
+			if ( width >= 13 ) {
+
+				const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
+				for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) add( 'white', side * each * k, 3 );
+				// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
+				if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) add( 'white', side * ( width / 2 - 2.3 ) );
+
+			}
+
+		}
+
+		// A painted bike lane at the kerb: its unbroken white line.
+		if ( flags & 4 ) add( 'white', - ( width / 2 - 1.7 ) );
+		if ( flags & 8 ) add( 'white', width / 2 - 1.7 );
+		return specs;
+
+	};
+	// Which streets end at each point: where just two do, one carries on as the other, and where
+	// their lines differ (a turn lane begins, three lanes become two) each line eases across to
+	// meet the other's over the last TAPER m, half the way each, instead of jumping sideways.
+	const TAPER = 28;
+	const ends = new Map();
+	city.roads.forEach( ( [ line, width, kind ], index ) => {
+
+		if ( kind === 'path' || width < 6 || line.length < 4 ) return;
+		for ( const start of [ true, false ] ) {
+
+			const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+			if ( ! ends.has( key ) ) ends.set( key, [] );
+			ends.get( key ).push( { index, start } );
+
+		}
+
+	} );
+	const joint = ( specs, index, start, line ) => {
+
+		const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+		const list = ends.get( key );
+		if ( ! list || list.length !== 2 || ( meets.get( key )?.arms ?? 2 ) > 2 ) return;
+		const other = list.find( o => o.index !== index );
+		if ( ! other ) return;
+		// (The other street's lines as this one sees them: mirrored when the two run opposite ways.)
+		const sign = other.start === start ? - 1 : 1;
+		const theirs = paintOf( city.roads[ other.index ] ).map( t => ( { paint: t.paint, off: t.off * sign } ) );
+		if ( ! theirs.length ) return;
+		const pairs = [];
+		specs.forEach( ( m, i ) => theirs.forEach( ( t, j ) => { if ( m.paint === t.paint && Math.abs( m.off - t.off ) < 2.6 ) pairs.push( [ Math.abs( m.off - t.off ), i, j ] ); } ) );
+		pairs.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		const mine = new Map(), taken = new Set();
+		for ( const [ , i, j ] of pairs ) if ( ! mine.has( i ) && ! taken.has( j ) ) { mine.set( i, ( specs[ i ].off + theirs[ j ].off ) / 2 ); taken.add( j ); }
+		// A line the other street hasn't got springs from the nearest line that carries on.
+		const held = [ ...mine.values() ];
+		specs.forEach( ( m, i ) => {
+
+			let to = mine.get( i );
+			if ( to === undefined && held.length ) to = held.reduce( ( best, v ) => Math.abs( v - m.off ) < Math.abs( best - m.off ) ? v : best );
+			if ( to !== undefined && Math.abs( to - m.off ) > 0.03 && Math.abs( to - m.off ) < 4.5 ) m[ start ? 'j0' : 'j1' ] = to;
+
+		} );
+
+	};
+
 	let roadNumber = 0;
 	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
 
@@ -698,6 +795,18 @@ function buildRoads( city, colliders, group, at ) {
 		// Turn arrows: a row some way back from the end its lanes drive to.
 		let reach = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
+		const specs = paintOf( [ line, width, kind ] );
+		if ( specs.length && reach > 12 ) for ( const start of [ true, false ] ) joint( specs, roadNumber - 1, start, line );
+		const ease = Math.min( TAPER, reach / 2 );
+		// How far left of the middle a line runs, d m along the street.
+		const offAt = ( spec, d ) => {
+
+			let off = spec.off;
+			if ( spec.j0 !== null && d < ease ) { const t = 1 - d / ease; off += ( spec.j0 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			if ( spec.j1 !== null && d > reach - ease ) { const t = 1 - ( reach - d ) / ease; off += ( spec.j1 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			return off;
+
+		};
 		const arrows = [];
 		if ( reach > 44 && ! heights ) {
 
@@ -793,18 +902,19 @@ function buildRoads( city, colliders, group, at ) {
 				const normal = new Vector2( - dir.y, dir.x );
 				const [ yl0, yr0, yr1, yl1 ] = corners.map( c => c[ 1 ] );
 				const surface = ( u, t ) => ( u >= t ? yl0 + u * ( yr0 - yl0 ) + t * ( yr1 - yr0 ) : yl0 + t * ( yl1 - yl0 ) + u * ( yr1 - yl1 ) ) + 0.035;
-				// A stripe from s0 to s1 m along, `off` m left of the middle.
-				const stripe = ( paint, off, s0, s1 ) => {
+				// A stripe of a line from s0 to s1 m along this stretch.
+				const stripe = ( spec, s0, s1 ) => {
 
-					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length ? 0.8 : 1.5 ) ) );
+					const paint = lines[ spec.paint ], pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length || spec.j0 !== null || spec.j1 !== null ? 0.8 : 1.5 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
 						const mid = ( from + to ) / 2;
 						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
+						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
 						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
-						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
-						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
+						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
+						const y0 = surface( 0.5 - off0 / width, from / length ), y1 = surface( 0.5 - off1 / width, to / length );
 						const wx = normal.x * 0.07, wy = normal.y * 0.07;
 						paint.quad( [ - ( p0.x + wx ), y0, p0.y + wy ], [ - ( p0.x - wx ), y0, p0.y - wy ], [ - ( p1.x - wx ), y1, p1.y - wy ], [ - ( p1.x + wx ), y1, p1.y + wy ] );
 
@@ -852,67 +962,18 @@ function buildRoads( city, colliders, group, at ) {
 
 				}
 
-				const dashes = ( paint, off, on, gap ) => {
+				for ( const spec of specs ) {
 
-					const period = on + gap;
-					for ( let s = ( period - ( along % period ) ) % period - on; s < length; s += period ) {
+					if ( ! spec.on ) { stripe( spec, 0, length ); continue; }
+					const period = spec.on + 6;
+					for ( let s = ( period - ( along % period ) ) % period - spec.on; s < length; s += period ) {
 
-						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + on );
-						if ( s1 - s0 > 0.2 ) stripe( paint, off, s0, s1 );
-
-					}
-
-				};
-
-				if ( total ) {
-
-					// Lanes as mapped: yellow between the two directions (two unbroken lines on a main
-					// street or one of three lanes and more, dashes on the rest), white dashes between
-					// lanes going the same way. A one-way street has no yellow.
-					if ( forward && backward ) {
-
-						if ( kind === 'major' || total >= 3 ) {
-
-							stripe( lines.yellow, parting + 0.13, 0, length );
-							stripe( lines.yellow, parting - 0.13, 0, length );
-
-						} else dashes( lines.yellow, parting, 3, 6 );
-
-					}
-
-					for ( let k = 1; k < forward; k ++ ) dashes( lines.white, parting - each * k, 3, 6 );
-					for ( let k = 1; k < backward; k ++ ) dashes( lines.white, parting + each * k, 3, 6 );
-
-				} else if ( quiet ) {
-
-					// A side street with no lanes mapped: no paint down it, as they are.
-
-				} else if ( oneway ) {
-
-					if ( width >= 9 ) dashes( lines.white, 0, 3, 6 );
-
-				} else {
-
-					if ( kind === 'major' || width >= 13 ) {
-
-						stripe( lines.yellow, 0.13, 0, length );
-						stripe( lines.yellow, - 0.13, 0, length );
-
-					} else dashes( lines.yellow, 0, 3, 6 );
-					if ( width >= 13 ) {
-
-						const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
-						for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
-						// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
-						if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
+						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + spec.on );
+						if ( s1 - s0 > 0.2 ) stripe( spec, s0, s1 );
 
 					}
 
 				}
-
-				// A painted bike lane at the kerb: its unbroken white line.
-				if ( flags & 4 ) stripe( lines.white, - ( width / 2 - 1.7 ), 0, length );
-				if ( flags & 8 ) stripe( lines.white, width / 2 - 1.7, 0, length );
 
 				// Turn arrows, one a lane, where this stretch holds their row.
 				for ( const arrow of arrows ) {

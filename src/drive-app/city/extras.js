@@ -183,7 +183,9 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 	const lots = new Faces();
 	const parked = new Map();
 	let lotIndex = 0;
-	const lay = ( p, heightAt ) => {
+	// Covers over a roof car park's stalls (a mall's, some of them): dark solar panels on posts.
+	const covers = new Faces(), posts = new Faces(), coveredAt = [];
+	const lay = ( p, heightAt, covered = false ) => {
 
 		lotIndex ++;
 		// Its frame: along its longest side.
@@ -228,8 +230,29 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 			// (A stall's head, the line across it, is at the far side from its aisle.)
 			const uvs = stall ? ( stall > 0 ? [ [ 0, 1 ], [ 0.5, 1 ], [ 0.5, 0 ], [ 0, 0 ] ] : [ [ 0, 0 ], [ 0.5, 0 ], [ 0.5, 1 ], [ 0, 1 ] ] ) : [ [ 0.55, 0 ], [ 0.95, 0 ], [ 0.95, 1 ], [ 0.55, 1 ] ];
 			lots.quad( spot( u, v ), spot( u + STALL, v ), spot( u + STALL, v + depth ), spot( u, v + depth ), uvs );
-			// A car in about half the stalls, whose whole stall is in the lot.
 			const n = Math.round( u / STALL ) * 7 + Math.round( v / DEEP ) * 131 + lotIndex * 17;
+			// A cover over the stalls on one side of each aisle: tilted a little, low at the stalls' heads.
+			if ( covered && stall > 0 && [ [ u, v ], [ u + STALL, v ], [ u + STALL, v + depth ], [ u, v + depth ] ].every( ( [ a, b ] ) => { const q = dir.clone().multiplyScalar( a ).addScaledVector( across, b ); return inside( p, q.x, q.y ); } ) ) {
+
+				const up = ( [ x, y, z ], h ) => [ x, y + h, z ];
+				const low = 2.45, high = 3.05, flat = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];
+				// (Two panels a stall, a gap between: the seams show.)
+				for ( const [ a, b ] of [ [ 0.04, STALL / 2 - 0.04 ], [ STALL / 2 + 0.04, STALL - 0.04 ] ] ) for ( const [ c, d ] of [ [ - 0.3, depth / 2 ], [ depth / 2 + 0.08, depth + 0.4 ] ] ) {
+
+					const h = t => low + ( high - low ) * ( t + 0.3 ) / ( depth + 0.7 );
+					covers.quad( up( spot( u + a, v + c ), h( c ) ), up( spot( u + b, v + c ), h( c ) ), up( spot( u + b, v + d ), h( d ) ), up( spot( u + a, v + d ), h( d ) ), flat );
+
+				}
+				if ( Math.round( u / STALL ) % 3 === 0 ) for ( const [ dv, h ] of [ [ 0.5, low + 0.05 ], [ depth - 0.3, high - 0.1 ] ] ) {
+
+					posts.quad( spot( u - 0.07, v + dv ), spot( u + 0.07, v + dv ), up( spot( u + 0.07, v + dv ), h ), up( spot( u - 0.07, v + dv ), h ), flat );
+					posts.quad( spot( u, v + dv - 0.07 ), spot( u, v + dv + 0.07 ), up( spot( u, v + dv + 0.07 ), h ), up( spot( u, v + dv - 0.07 ), h ), flat );
+
+				}
+
+			}
+
+			// A car in about half the stalls, whose whole stall is in the lot.
 			if ( ! stall || hash( n, 1 ) > 0.52 ) continue;
 			const corners = [ [ u + 0.3, v + 0.4 ], [ u + STALL - 0.3, v + depth - 0.4 ], [ u + 0.3, v + depth - 0.4 ], [ u + STALL - 0.3, v + 0.4 ] ];
 			if ( ! corners.every( ( [ a, b ] ) => {
@@ -252,11 +275,21 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 	// (Only the roofs there's a way up to, parking.js's roofWays: a car park needs its ramp.)
 	for ( const { p, y, index } of footprints?.decks ?? [] ) {
 
-		if ( footprints.find( f => f.index === index )?.way === null ) continue;
+		const footprint = footprints.find( f => f.index === index );
+		if ( footprint?.way === null ) continue;
 
 		// A parkade's top deck: in from its parapet.
 		const middle = p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( p.length );
-		lay( p.map( v => v.clone().add( middle.clone().sub( v ).setLength( Math.min( 1.2, middle.distanceTo( v ) * 0.2 ) ) ) ), () => y );
+		const covered = !! footprint?.carRoof && hash( index, 9 ) < 0.55;
+		if ( covered ) coveredAt.push( [ Math.round( middle.x ), Math.round( middle.y ), Math.round( y ) ] );
+		lay( p.map( v => v.clone().add( middle.clone().sub( v ).setLength( Math.min( 1.2, middle.distanceTo( v ) * 0.2 ) ) ) ), () => y, covered );
+
+	}
+
+	if ( covers.position.length ) {
+
+		group.add( covers.mesh( new MeshLambertMaterial( { color: 0x22344e, side: DoubleSide } ), 'covers' ) );
+		group.add( posts.mesh( new MeshLambertMaterial( { color: 0xb9bdc1, side: DoubleSide } ), 'cover-posts' ) );
 
 	}
 
@@ -375,7 +408,8 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 	return {
 		colliders, group,
 		carCells: cells.map( cell => ( { cell, x: cell.x, z: cell.z, half: cell.half, list: cell.list } ) ),
-		count: { stalls: lots.position.length / 18, cars: [ ...parked.values() ].reduce( ( n, l ) => n + l.length, 0 ), decks: decks.position.length / 9 },
+		covered: coveredAt,
+		count: { covers: covers.position.length / 72, stalls: lots.position.length / 18, cars: [ ...parked.values() ].reduce( ( n, l ) => n + l.length, 0 ), decks: decks.position.length / 9 },
 		// The parked cars near the camera only.
 		update( camera ) {
 

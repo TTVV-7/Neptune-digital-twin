@@ -9,7 +9,7 @@ the buildings round about are big ones (it's not a street of houses).
 
     pip install osmium shapely
     python scripts/make-infill.py vancouver.osm.pbf --city drive/public/cities/vancouver.json \
-        --out drive/public/cities/vancouver.infill.json
+        --out drive/public/cities/vancouver.infill.json [--also drive/public/cities/vancouver.more.json]
 
 Same frame as make-city.py (metres east and north of the city's origin), coordinates in decimetres.
 Map data (c) OpenStreetMap contributors, ODbL (credited on the page).
@@ -37,8 +37,12 @@ def main():
 	parser.add_argument( 'pbf' )
 	parser.add_argument( '--city', required = True )
 	parser.add_argument( '--out', required = True )
+	# More buildings known to stand there (scripts/make-more-buildings.py's file): none made up on them.
+	parser.add_argument( '--also' )
 	args = parser.parse_args()
 	city = json.load( open( args.city ) )
+	if args.also:
+		city[ 'buildings' ] = city[ 'buildings' ] + json.load( open( args.also ) )
 	lat0, lon0 = city[ 'origin' ]
 	half_w, half_h = city[ 'size' ][ 0 ] / 2, city[ 'size' ][ 1 ] / 2
 	cos0 = math.cos( math.radians( lat0 ) )
@@ -60,7 +64,7 @@ def main():
 
 		def area( self, a ):
 			t = a.tags
-			if not ( t.get( 'landuse' ) in NOT_HOMES or t.get( 'amenity' ) in GROUNDS or 'leisure' in t or 'natural' in t or 'aeroway' in t or t.get( 'power' ) or t.get( 'man_made' ) in ( 'pier', 'bridge' ) or t.get( 'waterway' ) ):
+			if not ( t.get( 'landuse' ) in NOT_HOMES or t.get( 'tourism' ) in ( 'caravan_site', 'camp_site' ) or t.get( 'amenity' ) in GROUNDS or 'leisure' in t or 'natural' in t or 'aeroway' in t or t.get( 'power' ) or t.get( 'man_made' ) in ( 'pier', 'bridge' ) or t.get( 'waterway' ) ):
 				return
 			if t.get( 'leisure' ) in ( 'garden', ) and t.get( 'garden:type' ) == 'residential':
 				return
