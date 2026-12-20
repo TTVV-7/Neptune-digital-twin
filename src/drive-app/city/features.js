@@ -53,7 +53,7 @@ function pavers() {
 }
 
 // Flat things laid on the ground: triangles with a colour each, split small enough to follow it.
-class Flats {
+export class Flats {
 
 	constructor( at ) {
 
@@ -228,7 +228,7 @@ export function featureTest( features ) {
  * @param built district.js's buildingTest (walled: the same, of buildings that stand on the ground); roadsNear build.js's roadGrid; nearestRoad its roadIndex
  * @param kindAt the ground's kind at a spot; skip (east, north) => true where nothing should be put
  */
-export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, kindAt = () => 'land', skip = null } = {} ) {
+export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, anyRoad = nearestRoad, kindAt = () => 'land', skip = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'features';
@@ -525,7 +525,21 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 
 	// --- the small things -------------------------------------------------------------------
 	const each = ( name, fn ) => { const list = features?.points?.[ name ] ?? []; for ( let i = 0; i + 1 < list.length; i += 2 ) fn( list[ i ] / 10, list[ i + 1 ] / 10, i / 2 ); };
-	each( 'bollard', ( e, n ) => { if ( ! skip?.( e, n ) && ! built( e, n ) ) put( 'bollard', e, n ); } );
+	// (A bollard's mapped on the way it closes: here one stands at each edge of it, the way left open.)
+	each( 'bollard', ( e, n ) => {
+
+		if ( skip?.( e, n ) || built( e, n ) ) return;
+		if ( ! roadsNear( e, n, 0.25 ) ) return put( 'bollard', e, n );
+		const road = anyRoad( e, n, 12 );
+		if ( ! road ) return;
+		for ( const side of [ - 1, 1 ] ) {
+
+			const out = road[ 2 ] / 2 + 0.45, be = road[ 0 ] + road[ 4 ] * side * out, bn = road[ 1 ] - road[ 3 ] * side * out;
+			if ( ! built( be, bn ) && ! roadsNear( be, bn, 0.25 ) ) put( 'bollard', be, bn );
+
+		}
+
+	} );
 	each( 'artwork', ( e, n, i ) => { if ( open( e, n, 0.8 ) ) { put( `art${ i % 3 }`, e, n, hash( e, n ) * 6, [ 0xb08d57, 0x8d9298, 0xc2452f, 0x2f6fb5, 0xe9e6df, 0x3f6f5b ][ i % 6 ], 1, 0.8 + hash( n, e ) * 0.6, 1 ); spots.push( [ 'art', e, n, 3 ] ); } } );
 	each( 'flagpole', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) { const turn = hash( e, n ) * 6; put( 'flagpole', e, n, turn ); put( 'flag', e, n, turn, [ 0xd8343a, 0xf4f0ea, 0x2f6fb5 ][ i % 3 ] ); } } );
 	each( 'postbox', ( e, n, i ) => { if ( open( e, n, 0.2 ) ) put( 'postbox', e, n, facing( e, n, i ) ); } );

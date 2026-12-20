@@ -648,6 +648,117 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 
 		}
 
+		// --- the back yard: a tree or two, a bed of vegetables or flowers, a patio, a shed, bushes
+		// and a fence or hedge along the back of the lot, each where there's open ground for it.
+		{
+
+			let back = 0;
+			for ( const v of f.p ) back = Math.max( back, - ( ( v.x - c.x ) * fr.x + ( v.y - c.y ) * fr.y ) );
+			const open = ( x, y, by = 0.8 ) => ! skip?.( x, y ) && ! built( x, y, null, by ) && ! roadsNear( x, y, by );
+			const behind = ( d, s ) => spot( - back - d, s );
+			const tree = ( x, y, n ) => {
+
+				const tall = 3.2 + hash( id, 80 + n ) * 3.4, r = 1.5 + hash( id, 83 + n ) * 1.5, g = at( x, y );
+				const leaf = pick( [ 0x4f8a3c, 0x3f7a35, 0x5d9a48, 0x2f6a3a, 0x7aa64a, 0xd98fb0 ], id + n, 86 );
+				box.add( x, g - 0.2, y, hash( id, 87 + n ) * 6, 0, 0.26, tall * 0.62 + 0.2, 0.26, 0x5a4634 );
+				shrub.add( x, g + tall * 0.5, y, hash( id, 88 + n ) * 6, 0, r, tall * 0.62, r, leaf );
+				if ( hash( id, 89 + n ) < 0.5 ) shrub.add( x + 0.5, g + tall * 0.82, y - 0.3, hash( id, 90 + n ) * 6, 0, r * 0.62, tall * 0.34, r * 0.62, leaf );
+
+			};
+			const trees = hash( id, 91 ) < 0.3 ? 0 : hash( id, 91 ) < 0.78 ? 1 : 2;
+			for ( let n = 0; n < trees; n ++ ) {
+
+				const [ x, y ] = behind( 3.5 + hash( id, 92 + n ) * 5, ( hash( id, 94 + n ) - 0.5 ) * 2 * ( half + 1 ) );
+				if ( open( x, y, 1.6 ) ) tree( x, y, n * 11 );
+
+			}
+
+			// A tree in the front yard of some, where it's deep enough.
+			if ( depth > 6 && hash( id, 97 ) < 0.35 ) {
+
+				const s = ( door > 0 ? - 1 : 1 ) * ( 1.5 + hash( id, 98 ) * half * 0.7 );
+				const [ x, y ] = spot( front + depth * 0.55, s );
+				if ( drive === null || Math.abs( s - drive ) > 3 ) if ( open( x, y, 1.6 ) ) tree( x, y, 40 );
+
+			}
+
+			// The patio at the back door.
+			const patio = hash( id, 100 ) < 0.45;
+			if ( patio ) {
+
+				const [ x, y ] = behind( 1.7, - door * 0.5 );
+				if ( open( x, y, 1.4 ) ) box.add( x, at( x, y ) - 0.06, y, heading, 0, 3.4 + hash( id, 101 ) * 1.5, 0.11, 3, pick( PATHS, id, 102 ) );
+
+			}
+
+			// A raised bed: soil in a timber frame, a row of plants in it.
+			if ( hash( id, 103 ) < 0.4 ) {
+
+				const s = ( hash( id, 104 ) < 0.5 ? - 1 : 1 ) * ( half * 0.5 + 0.5 ), long = 2.4 + hash( id, 105 ) * 1.8;
+				const [ x, y ] = behind( 5.5 + hash( id, 106 ) * 2.5, s );
+				if ( open( x, y, 1.6 ) ) {
+
+					const g = at( x, y );
+					box.add( x, g - 0.1, y, heading, 0, long, 0.38, 1.25, 0x7a5f44 );
+					box.add( x, g + 0.2, y, heading, 0, long - 0.16, 0.1, 1.09, 0x3b2e24 );
+					const blooms = hash( id, 107 ) < 0.45;
+					for ( let k = 0; k < 4; k ++ ) {
+
+						const [ bx, by ] = behind( 5.5 + hash( id, 106 ) * 2.5, s + ( k - 1.5 ) * ( long - 0.5 ) / 4 );
+						shrub.add( bx, g + 0.24, by, k * 1.7, 0, 0.27, 0.3 + hash( id, 108 + k ) * 0.3, 0.27, blooms ? pick( [ 0xe0527a, 0xf0c93c, 0xf2f0e6, 0xb06ad8, 0xe8743c ], id + k, 112 ) : pick( [ 0x4f9a3c, 0x6fae45, 0x3f7f35 ], id + k, 112 ) );
+
+					}
+
+				}
+
+			}
+
+			// A shed in a back corner.
+			if ( hash( id, 113 ) < 0.24 ) {
+
+				const s = ( hash( id, 114 ) < 0.5 ? - 1 : 1 ) * ( half + 0.4 );
+				const [ x, y ] = behind( 7.5 + hash( id, 115 ) * 2, s );
+				if ( open( x, y, 2 ) ) {
+
+					const g = at( x, y ), paint = pick( [ 0x8a6b4a, 0x6f7f6a, 0x9c5a4a, 0xb9b6ad, 0x5d6b74 ], id, 116 );
+					box.add( x, g - 0.1, y, heading, 0, 2.6, 2.15, 2.1, paint );
+					box.add( x, g + 2.05, y, heading, 0, 2.9, 0.14, 2.4, 0x4a4d52 );
+
+				}
+
+			}
+
+			// Bushes about the yard.
+			for ( let k = 0, n = Math.floor( hash( id, 117 ) * 4 ); k < n; k ++ ) {
+
+				const [ x, y ] = behind( 1 + hash( id, 118 + k ) * 8.5, ( hash( id, 122 + k ) < 0.5 ? - 1 : 1 ) * ( half + 0.6 + hash( id, 126 + k ) * 1.2 ) );
+				if ( ! open( x, y, 0.9 ) ) continue;
+				const r = 0.5 + hash( id, 130 + k ) * 0.6;
+				shrub.add( x, at( x, y ) - 0.1, y, k * 2.1, 0, r, r * ( 0.8 + hash( id, 134 + k ) * 0.6 ), r, pick( SHRUBS, id * 5 + k, hash( id, 138 + k ) < 0.8 ? 1 : 2 ) );
+
+			}
+
+			// Along the back of the lot: a fence or a hedge.
+			const rear = hash( Math.floor( id / 2 ), 142 );
+			if ( rear < 0.62 ) {
+
+				const width = Math.min( half + 2.4, 9 ), pieces = Math.max( 2, Math.round( width * 2 / 2.4 ) );
+				const [ thick, tall, hex ] = rear < 0.24 ? [ 0.8, 1.3 + hash( id, 143 ) * 0.8, pick( HEDGES, id, 144 ) ] : [ 0.07, 1.5 + hash( id, 143 ) * 0.3, pick( FENCES, id, 144 ) ];
+				for ( let i = 0; i < pieces; i ++ ) {
+
+					const s0 = - width + width * 2 * i / pieces, s1 = - width + width * 2 * ( i + 1 ) / pieces;
+					const [ x, y ] = behind( 10.5, ( s0 + s1 ) / 2 );
+					if ( ! open( x, y, 0.5 ) ) continue;
+					const [ ax, ay ] = behind( 10.5, s0 ), [ bx, by ] = behind( 10.5, s1 );
+					const ga = at( ax, ay ), gb = at( bx, by );
+					box.add( x, Math.min( ga, gb ) - 0.15, y, heading + Math.PI / 2, 0, thick, tall + 0.15 + Math.abs( gb - ga ), s1 - s0 + 0.04, hex );
+
+				}
+
+			}
+
+		}
+
 		yards ++;
 
 	}

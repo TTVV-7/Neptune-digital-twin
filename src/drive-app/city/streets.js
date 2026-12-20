@@ -74,7 +74,7 @@ export function walkTest( data ) {
 
 // `onWalk( east, north )` (walkTest's) stretches each crossing kerb to kerb where the pavement is
 // mapped, since the street between the kerbs is often wider than its centre line's width.
-export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
+export function buildCrossings( crossings, at, { onWalk = null, onStreet = null } = {} ) {
 
 	const position = [];
 	const put = ( e, n, y ) => position.push( - e, y, n );
@@ -106,6 +106,13 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 			return [ pe, pn, at( pe, pn ) + lift ];
 
 		};
+		// A crossing's paint is on the road only: none of it on a sidewalk or past the street's edge.
+		const painted = ( c0, c1 ) => [ c0, ( c0 + c1 ) / 2, c1 ].every( c => {
+
+			const pe = e + ax * c, pn = n + ay * c;
+			return ! onWalk?.( pe, pn ) && ( ! onStreet || onStreet( pe, pn, 0.15 ) );
+
+		} );
 
 		if ( style ) {
 
@@ -114,6 +121,7 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 			for ( const d of [ - DEPTH / 2, DEPTH / 2 - 0.2 ] ) for ( let c = lo; c < hi - 0.1; c += step ) {
 
 				const c1 = Math.min( hi, c + on );
+				if ( ! painted( c, c1 ) ) continue;
 				const p = [ corner( c, d ), corner( c1, d ), corner( c1, d + 0.2 ), corner( c, d + 0.2 ) ];
 				for ( const i of [ 0, 1, 2, 0, 2, 3 ] ) put( ...p[ i ] );
 
@@ -128,6 +136,7 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 		for ( let k = 0; k < bars; k ++ ) {
 
 			const c0 = start + k * ( BAR + GAP ), c1 = c0 + BAR;
+			if ( ! painted( c0, c1 ) ) continue;
 			const p = [ corner( c0, - DEPTH / 2 ), corner( c1, - DEPTH / 2 ), corner( c1, DEPTH / 2 ), corner( c0, DEPTH / 2 ) ];
 			for ( const i of [ 0, 1, 2, 0, 2, 3 ] ) put( ...p[ i ] );
 

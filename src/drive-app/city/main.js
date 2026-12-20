@@ -269,6 +269,8 @@ async function openCity( id ) {
 		}
 
 		const roadsNear = roadGrid( data );
+		// (Kept for checking from outside that nothing's been put on a street.)
+		built.roadsNear = roadsNear;
 		let skip;
 		{
 
@@ -283,7 +285,7 @@ async function openCity( id ) {
 			built.group.add( built.district.group );
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ) } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
 			built.group.add( built.sports.group );
 			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
@@ -292,7 +294,7 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ) } ) );
+		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The mountains and shores round it, out to the horizon.
 		const far = await loadFar( spec.file );
 		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
@@ -373,7 +375,7 @@ async function openCity( id ) {
 				// The squares, courtyards and the rest of what the map has (features.js).
 				if ( features ) {
 
-					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
 					built.group.add( built.features.group );
 
 				}
@@ -448,6 +450,9 @@ async function drive() {
 	try {
 
 		if ( driver.active ) driver.stop();
+		// (The boat it turns into on the water is kept for the next ride.)
+		float.boat?.mesh.removeFromParent();
+		float.on = false;
 		if ( state.entry ) models.remove( state.entry );
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
 		if ( shadows ) state.entry.pivot.traverse( o => {
@@ -537,6 +542,50 @@ function resize( ratio ) {
 
 }
 
+// On the water the ride turns into a boat (and back into itself on dry land): its own model is
+// hidden and a cruiser from the harbour's boats rides in its place, with a wake by its speed.
+const float = { boat: null, on: false, time: 0, bob: 0 };
+function afloat( dt ) {
+
+	const entry = state.entry;
+	if ( ! entry || ! driver.active || ! city?.harbour ) return;
+	float.boat ??= city.harbour.boat();
+	const boat = float.boat;
+	if ( ! boat ) return;
+	// (The water's own level is 0: a bridge's deck, the shore and the air are all above it.)
+	const wet = driver.grounded && driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1;
+	float.time = wet === float.on ? 0 : float.time + dt;
+	if ( float.time > 0.25 ) {
+
+		float.on = wet;
+		float.time = 0;
+		hud.flash?.( wet ? 'Boat mode' : 'Back on land' );
+
+	}
+
+	if ( boat.mesh.parent !== entry.pivot ) {
+
+		// (The pivot's forward is -z, and it carries the ride's own scale.)
+		entry.pivot.add( boat.mesh );
+		boat.mesh.rotation.y = Math.PI;
+
+	}
+
+	const content = entry.pivot.children[ 0 ];
+	if ( content !== boat.mesh ) content.visible = ! float.on;
+	boat.mesh.visible = float.on;
+	if ( ! float.on ) return;
+	float.bob += dt;
+	const fast = Math.min( 1, Math.abs( driver.speed ) / 30 );
+	// (A boat to the ride's own size, so the chase camera frames it as it does the ride.)
+	boat.mesh.scale.setScalar( Math.min( 7, Math.max( 3.2, ( driver.length || 4 ) * 1.5 ) ) / boat.long / ( entry.state.scale || 1 ) );
+	boat.mesh.position.set( 0, Math.sin( float.bob * 1.6 ) * 0.05, - 0.18 * boat.long * boat.mesh.scale.x );
+	boat.mesh.rotation.x = - fast * 0.07;
+	boat.wake.visible = Math.abs( driver.speed ) > 0.5;
+	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
+
+}
+
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
@@ -554,7 +603,8 @@ renderer.setAnimationLoop( time => {
 	city?.district?.update( camera.position );
 	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
-	city?.harbour?.update( camera.position );
+	city?.harbour?.update( camera.position, dt );
+	afloat( dt );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
 	city?.gardens?.update( camera.position );

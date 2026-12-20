@@ -126,7 +126,8 @@ test( 'bridges are decks high over the water, found as the ground', async () => 
 
 		const { city, groundAt } = window.cityDrive;
 		// The highest point of each of a few bridges, and what's found straight down there.
-		const bridges = city.data.roads.filter( r => r[ 3 ] ).sort( ( a, b ) => Math.max( ...b[ 3 ] ) - Math.max( ...a[ 3 ] ) ).slice( 0, 4 );
+		// (Streets' bridges: a stub of a footbridge past the map's edge was the highest, over no ground.)
+		const bridges = city.data.roads.filter( r => r[ 3 ] && r[ 2 ] !== 'path' ).sort( ( a, b ) => Math.max( ...b[ 3 ] ) - Math.max( ...a[ 3 ] ) ).slice( 0, 4 );
 		return bridges.map( ( [ line, , , heights ] ) => {
 
 			const i = heights.indexOf( Math.max( ...heights ) );
