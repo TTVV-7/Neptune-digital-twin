@@ -1,7 +1,7 @@
 // npm run test:drive-orrery-ui: World Drive's orrery (src/drive-app/orrery.js, orrery-bodies.js,
 // orrery.css; main.js's openOrrery; panel.js's Worlds button; docs/world-drive.md, "The orrery") in a
 // real browser, on the Vite dev server with no Maps key: open first on a plain load (orrery-first.js:
-// a free visit, the orrery's, nothing of any world fetched behind it, its intro; Esc to the Moon with
+// a free visit, the orrery's, nothing of any world fetched behind it, its intro; Esc to the Earth's globe with
 // a toast; Mars picked with no reload; the Earth, or an Earth spot, picked by reloading at ?worlds=0 or
 // the spot's link, which asks for the Earth's visit; not for ?worlds=0, place, challenge, party or
 // supporter links; the used-up hint; the last world picked opening with its sheet; a Mars link's Earth;
@@ -473,7 +473,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 
 	} );
 
-	test( 'Esc without picking: on the Moon, a toast saying how to pick another, the globe back', async () => {
+	test( 'Esc without picking: on the Earth\'s globe (not the Moon), a toast saying so, the globe back', async () => {
 
 		const page = await firstPage();
 		try {
@@ -482,8 +482,10 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await orreryUp( page );
 			await page.keyboard.press( 'Escape' );
 			await closed( page );
-			await page.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 90000 } );
-			assert.match( await page.locator( '#toast' ).textContent(), /You're on the Moon\. Worlds \(M\) to pick another\./ );
+			await page.waitForFunction( () => window.drive.world === 'earth' && window.drive.mode === 'globe', null, { timeout: 90000 } );
+			assert.match( await page.locator( '#toast' ).textContent(), /You're on the Earth\. Pick a place to drop in, or Worlds \(M\) for another\./ );
+			await page.waitForTimeout( 2500 );
+			await shot( page, 'orrery-first-3-closed-on-earth' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ?? null ), null );
 			assert.equal( await page.evaluate( () => window.drive.globe.enabled ), true );
 			assert.deepEqual( page.errors, [] );
@@ -734,7 +736,11 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await orreryUp( page );
 			await page.keyboard.press( 'Escape' );
 			await closed( page );
-			await page.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 90000 } );
+			await page.waitForFunction( () => window.drive.world === 'earth', null, { timeout: 90000 } );
+			// (From another world: the Earth's own globe shows its drivers on it, not as a row.)
+			await openWorlds( page );
+			await pickWorld( page, 'moon' );
+			await page.waitForFunction( () => window.drive.world === 'moon' && window.drive.mode === 'globe', null, { timeout: 90000 } );
 			const row = page.locator( '#globe-ui .online .areas button', { hasText: 'Earth' } );
 			await row.waitFor( { timeout: 30000 } );
 			assert.match( await row.textContent(), /4 drivers/ );

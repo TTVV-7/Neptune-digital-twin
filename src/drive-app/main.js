@@ -2933,11 +2933,11 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// (challengeLink is boot.js's promise, of null for no link: it's what it comes to that counts.)
 	// A plain load's (orreryFirst) opens with the world last picked there, if any, already chosen. Should
-	// it not open at all (its chunk didn't load: a toast says so), the page turns to the Moon rather
-	// than sit on a hidden globe.
+	// it not open at all (its chunk didn't load: a toast says so), the page turns to the Earth's
+	// globe rather than sit on a hidden one.
 	if ( worldsLink === '1' || orreryFirst || ORRERY_TEST?.onLoad === true ) {
 
-		const first = () => openOrrery( null, { first: orreryFirst } ).then( opened => opened || ! orreryFirst || setWorld( FALLBACK ) );
+		const first = () => openOrrery( null, { first: orreryFirst } ).then( opened => opened || ! orreryFirst || setWorld( EARTH ) );
 		Promise.resolve( challengeLink ).then( link => link || first(), () => first() );
 
 	}
@@ -3177,7 +3177,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			},
 			reducedMotion,
-			// (Each a pick: a plain load's orrery closed by one doesn't turn to the Moon, orreryClosed.)
+			// (Each a pick: a plain load's orrery closed by one isn't turned to the Earth's globe, orreryClosed.)
 			onDrive: id => ( orreryPicked = true, setWorld( id ) ),
 			onPlace: place => ( orreryPicked = true, flyToPlace( place ) ),
 			onJoin: pid => ( orreryPicked = true, goTo( pid ) ),
@@ -3244,8 +3244,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		const back = orreryOpener?.isConnected && orreryOpener.getClientRects().length ? orreryOpener : globeUi.querySelector( '.worlds-open' );
 		orreryOpener = null;
 		back?.focus( { preventScroll: true } );
-		// A plain load's orrery closed with nothing picked (Esc, ✕, M): the page turns to the Moon, the
-		// fallback world (free, never limited), and says how to pick another, once. Looked at after the
+		// A plain load's orrery closed with nothing picked (Esc, ✕, M): the page turns to the Earth's
+		// globe (our own picture: no Earth drive is spent till a drop-in asks for one), not the Moon as
+		// it did till 2026-12-20 (the owner: closing it shouldn't land on the Moon), and says so, once. Looked at after the
 		// close has finished, as a Drive, spot or Join closes it before it acts (orreryPicked).
 		if ( firstOrrery ) {
 
@@ -3253,8 +3254,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			setTimeout( () => {
 
 				if ( orreryPicked || world !== EARTH || state.mode !== 'globe' ) return;
-				setWorld( FALLBACK );
-				screens.toast( matchMedia( '(pointer: coarse)' ).matches ? 'You\'re on the Moon. Tap Worlds to pick another.' : 'You\'re on the Moon. Worlds (M) to pick another.', 6000 );
+				setWorld( EARTH );
+				screens.toast( matchMedia( '(pointer: coarse)' ).matches ? 'You\'re on the Earth. Pick a place to drop in, or tap Worlds for another.' : 'You\'re on the Earth. Pick a place to drop in, or Worlds (M) for another.', 6000 );
 
 			}, 0 );
 

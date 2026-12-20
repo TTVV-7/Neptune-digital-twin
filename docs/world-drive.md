@@ -2113,8 +2113,8 @@ Earth's says Discoveries are on the other four.
   Earth) focused in the list, so a returning player is one Enter away. (From 2026-12-18 to 19 it opened
   framed close on that world, the Earth and the Moon for most; the owner had the galaxy start show the
   galaxy again.) Closed without a pick (Esc, ✕, M),
-  the page turns to the Moon with a toast, "You're on the Moon. Worlds (M) to pick another." ("Tap
-  Worlds" on a touch screen). Not on a plain load: a link to a place (`?spot=`, `?at=`), a challenge
+  the page turns to the Earth's globe with a toast, "You're on the Earth. Pick a place to drop in, or
+  Worlds (M) for another." ("tap Worlds" on a touch screen); till 2026-12-20 it turned to the Moon. Not on a plain load: a link to a place (`?spot=`, `?at=`), a challenge
   link, a party link (`?party=`), the way back from paying (`?supporter=thanks`), `?worlds=0`, a page
   with no WebGL, and the Worker's "resting" notice's test pad. Otherwise: **Worlds**; **M** on the globe;
   the panel's **On other worlds** row ([who's driving now](#on-the-globe-whos-driving-now), when two or
