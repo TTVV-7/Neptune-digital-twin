@@ -540,7 +540,7 @@ function buildRoads( city, colliders, group, at ) {
 	}
 
 	let roadNumber = 0;
-	for ( const [ line, width, kind, heights ] of city.roads ) {
+	for ( const [ line, width, kind, heights, deckWalks ] of city.roads ) {
 
 		roadNumber ++;
 		// This street's junctions: where, and how far from each its lines stop.
@@ -565,7 +565,7 @@ function buildRoads( city, colliders, group, at ) {
 
 			const k = end * 2;
 			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > 9 ) continue;
-			const reach = Math.max( 10, clear[ end ] * 14 );
+			const reach = Math.max( 10, clear[ end ] * 8 );
 			const step = end ? - 1 : 1;
 			let along = 0;
 			for ( let i = end; i >= 0 && i < p.length && along < reach; i += step ) {
@@ -641,7 +641,24 @@ function buildRoads( city, colliders, group, at ) {
 
 				// The deck's sides and underside, a metre deep (not where it's come down to the street).
 				const down = c => [ c[ 0 ], c[ 1 ] - 1, c[ 2 ] ];
-				const [ c0, c1, c2, c3 ] = corners;
+				let [ c0, c1, c2, c3 ] = corners;
+				if ( deckWalks ) {
+
+					// A bridge that carries its sidewalks (scripts/patch-bridges.py): a raised strip each
+					// side, kerb to railing, part of the one deck.
+					const grow = ( half + 2.2 ) / half, kerb = 0.16;
+					const wa = sides[ i ].clone().multiplyScalar( grow ), wb = sides[ i + 1 ].clone().multiplyScalar( grow );
+					const o0 = a.clone().add( wa ), o1 = a.clone().sub( wa ), o2 = b.clone().sub( wb ), o3 = b.clone().add( wb );
+					const outer = [ [ - o0.x, h( i ) + kerb, o0.y ], [ - o1.x, h( i ) + kerb, o1.y ], [ - o2.x, h( i + 1 ) + kerb, o2.y ], [ - o3.x, h( i + 1 ) + kerb, o3.y ] ];
+					const lifted = corners.map( c => [ c[ 0 ], c[ 1 ] + kerb, c[ 2 ] ] );
+					walks.quad( outer[ 0 ], lifted[ 0 ], lifted[ 3 ], outer[ 3 ] );
+					walks.quad( lifted[ 1 ], outer[ 1 ], outer[ 2 ], lifted[ 2 ] );
+					walks.quad( corners[ 0 ], lifted[ 0 ], lifted[ 3 ], corners[ 3 ] );
+					walks.quad( corners[ 1 ], lifted[ 1 ], lifted[ 2 ], corners[ 2 ] );
+					[ c0, c1, c2, c3 ] = outer;
+
+				}
+
 				decks.quad( c0, c3, down( c3 ), down( c0 ) );
 				decks.quad( c1, c2, down( c2 ), down( c1 ) );
 				decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
@@ -1576,6 +1593,29 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// Parkades' top decks (their footprints and heights), for extras.js to park cars on.
 	footprints.decks = [];
 	const grade = buildingGrades( city, at );
+	// The streets that run through buildings (scripts/make-passages.py): where one crosses a wall,
+	// the wall's ground floor is left open its width, so it can be driven through (passages.js
+	// lines the way inside). Their stretches, by 50 m square.
+	const through = new Map();
+	for ( const [ flat, width ] of city.passages ?? [] ) for ( let i = 0; i + 3 < flat.length; i += 2 ) {
+
+		let ax = flat[ i ] / 10, ay = flat[ i + 1 ] / 10, bx = flat[ i + 2 ] / 10, by = flat[ i + 3 ] / 10;
+		const l = Math.hypot( bx - ax, by - ay );
+		if ( l < 0.1 ) continue;
+		// (A little past each end: the way stops at the wall's line, and the wall is drawn a touch inside it.)
+		const ex = ( bx - ax ) / l * 1.5, ey = ( by - ay ) / l * 1.5;
+		ax -= ex; ay -= ey; bx += ex; by += ey;
+		const seg = { ax, ay, bx, by, half: width / 2 + 0.45 };
+		for ( let x = Math.floor( Math.min( ax, bx ) / 50 ); x <= Math.floor( Math.max( ax, bx ) / 50 ); x ++ ) for ( let y = Math.floor( Math.min( ay, by ) / 50 ); y <= Math.floor( Math.max( ay, by ) / 50 ); y ++ ) {
+
+			const key = `${ x },${ y }`;
+			if ( ! through.has( key ) ) through.set( key, [] );
+			through.get( key ).push( seg );
+
+		}
+
+	}
+
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
@@ -1646,12 +1686,41 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
-		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		footprints.push( { p, foot, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// The passages that might cross this building's walls.
+		let ways = null;
+		if ( through.size ) {
+
+			let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+			for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
+			for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
+
+				for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
+
+			}
+
+		}
+
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
 			const length = a.distanceTo( b );
 			if ( length < 0.05 ) continue;
+			// Where a passage crosses this wall: the stretch to leave open, as fractions of the wall.
+			const openings = [];
+			if ( ways ) for ( const w of ways ) {
+
+				const rx = b.x - a.x, ry = b.y - a.y, sx = w.bx - w.ax, sy = w.by - w.ay;
+				const cross = rx * sy - ry * sx, sl = Math.hypot( sx, sy );
+				const sin = Math.abs( cross ) / ( length * sl );
+				if ( sin < 0.35 ) continue;
+				const t = ( ( w.ax - a.x ) * sy - ( w.ay - a.y ) * sx ) / cross, u = ( ( w.ax - a.x ) * ry - ( w.ay - a.y ) * rx ) / cross;
+				if ( u < 0 || u > 1 || t < - 0.05 || t > 1.05 ) continue;
+				const reach = w.half / sin / length;
+				openings.push( [ Math.max( 0, t - reach ), Math.min( 1, t + reach ) ] );
+
+			}
+
 			const bays = Math.max( 1, Math.round( length / ( house ? BAY * 1.15 : BAY ) ) );
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
@@ -1668,10 +1737,16 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// foundation wall under it down into the slope. So no shopfront is half buried uphill.
 				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
 				const pieces = Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
-				for ( let s = 0; s < pieces; s ++ ) {
+				const cuts = [];
+				for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
+				for ( const [ t0, t1 ] of openings ) cuts.push( t0 * bays, t1 * bays );
+				if ( openings.length ) cuts.sort( ( x, y ) => x - y );
+				for ( let s = 0; s + 1 < cuts.length; s ++ ) {
 
-					const u0 = Math.round( s * bays / pieces ), u1 = Math.round( ( s + 1 ) * bays / pieces );
-					if ( u1 === u0 ) continue;
+					const u0 = cuts[ s ], u1 = cuts[ s + 1 ];
+					if ( u1 - u0 < 1e-4 ) continue;
+					const mid = ( u0 + u1 ) / 2 / bays;
+					const open = openings.some( ( [ t0, t1 ] ) => mid > t0 && mid < t1 );
 					const pa = a.clone().lerp( b, u0 / bays ), pb = a.clone().lerp( b, u1 / bays );
 					const g0 = at( pa.x, pa.y ), g1 = at( pb.x, pb.y );
 					const low = Math.min( g0, g1 ) - 1.5;
@@ -1681,8 +1756,15 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					const first = foot + ( under + 1 ) * storey;
 					g = Math.min( g, first - storey * 0.5 );
 					const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
-					walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
+					if ( open ) {
+
+						// A way through: nothing up to its headroom, a plain lintel from there to the floor above.
+						const head = Math.min( g0, g1 ) + HEADROOM;
+						if ( head < first - 0.05 ) plain.quad( A, B, head, first, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
+
+					} else walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
 					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facade, tint );
+					if ( open ) continue;
 					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
 					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
 
@@ -1830,6 +1912,8 @@ const WHITE = new Color( 1, 1, 1 );
 const PLANT = new Color( 0.78, 0.79, 0.79 );
 // A wall with no kit tile: just its colour (parapets, plant rooms).
 const PLAIN = [ 0, 0, 9 ];
+// The room left over a street that runs through a building (passages.js lines it to the same height).
+export const HEADROOM = 4.4;
 const FOUNDATION = new Color( 0x8d8a84 );
 
 // Trees scattered over the parks and woods (the ground's green points), about one per 200 m², as

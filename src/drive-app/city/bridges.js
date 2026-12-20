@@ -126,7 +126,7 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 					for ( const shift of [ 0, 5, - 5, 9, - 9 ] ) {
 
 						w = where( s + shift );
-						if ( ! under( w.e, w.n ) && ! built( w.e, w.n ) ) break;
+						if ( ! under( w.e, w.n, 1.5 ) && ! built( w.e, w.n ) ) break;
 						w = null;
 
 					}
