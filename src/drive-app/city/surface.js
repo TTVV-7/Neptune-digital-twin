@@ -37,6 +37,8 @@ vec3 applyWear( vec3 colour, vec3 worldPos, vec3 normal, float above, float seed
 	c = mix( c, c * vec3( 1.04, 0.98, 0.9 ), wall * max( foot, streak ) );
 	return c;
 }
+// Whether a room has its lights on (about two in five do), as roomColour draws it.
+float roomLit( vec2 id ) { return step( 0.62, wearHash( id + 41.9 ) ); }
 vec3 roomColour( vec2 uv, vec3 dir, vec2 id ) {
 	const float depth = 1.1;
 	vec3 p = vec3( uv, 0.0 );
@@ -64,8 +66,16 @@ vec3 roomColour( vec2 uv, vec3 dir, vec2 id ) {
 	}
 	// Deeper is darker; some rooms have their lights on, most don't.
 	float lit = step( 0.62, r3 );
-	c *= mix( 0.75, 0.32, clamp( hit.z / depth, 0.0, 1.0 ) );
-	c *= mix( 0.28, 0.8, lit ) * mix( vec3( 1.0 ), vec3( 1.12, 0.97, 0.8 ), lit );
+	c *= mix( 0.75, mix( 0.32, 0.5, lit ), clamp( hit.z / depth, 0.0, 1.0 ) );
+	c *= mix( 0.28, 1.0, lit ) * mix( vec3( 1.0 ), vec3( 1.12, 0.97, 0.8 ), lit );
+	// The light itself, where the ceiling's seen: a panel, or a pair of strips.
+	if ( lit > 0.5 && near == t.y && d.y > 0.0 ) {
+		vec2 q = vec2( hit.x, hit.z / depth );
+		float panel = r1 < 0.5
+			? step( 0.3, q.x ) * step( q.x, 0.7 ) * step( 0.3, q.y ) * step( q.y, 0.7 )
+			: step( 0.08, abs( q.x - 0.5 ) ) * step( abs( q.x - 0.5 ), 0.3 ) * step( 0.15, q.y ) * step( q.y, 0.85 ) * step( abs( abs( q.x - 0.5 ) - 0.19 ), 0.05 );
+		c = mix( c, vec3( 2.4, 2.25, 1.9 ), panel );
+	}
 	// Blinds or net curtains part way down some windows.
 	float blind = step( 0.7, r2 ) * smoothstep( 0.97 - ( 0.25 + 0.5 * r1 ), 1.0 - ( 0.25 + 0.5 * r1 ), uv.y );
 	c = mix( c, vec3( 0.6, 0.58, 0.53 ), blind );

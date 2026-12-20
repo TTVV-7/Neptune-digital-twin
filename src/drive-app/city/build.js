@@ -993,18 +993,28 @@ if ( glassy > 0.0 && vFacade.z < 8.5 && kitDist < 110.0 ) {
 	// Fade out with distance: far off, rooms only add shimmer.
 	roomy = glassy * ( 1.0 - smoothstep( 40.0, 110.0, length( vWorldPos - cameraPosition ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
-}` )
+}
+// The rooms with their lights on: brighter close up, and from further off than the rooms are
+// drawn their windows still glow, warm in some buildings and cool white in others.
+float roomLamp = glassy > 0.0 && vFacade.z < 5.5 && kitDist < 900.0 ? roomLit( floor( vCell ) + kitBuilding * 1.618 ) : 0.0;
+vec3 lampColour = fract( kitBuilding * 0.37 ) > 0.45 ? vec3( 1.0, 0.8, 0.52 ) : vec3( 0.86, 0.93, 1.0 );` )
 			.replace( '#include <metalnessmap_fragment>', `
 float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
-	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing ) * ( 1.0 + 1.8 * roomLamp );
+	// (From far off: a soft glow in the window, brighter toward its ceiling, each room its own
+	// strength, so a tower reads as lit rooms and not as a chequerboard.)
+	vec2 pane = fract( vCell );
+	float glow = smoothstep( 0.0, 0.18, pane.x ) * smoothstep( 1.0, 0.82, pane.x ) * smoothstep( 0.1, 0.75, pane.y ) * smoothstep( 1.0, 0.9, pane.y );
+	float strength = mix( 0.45, 1.0, kitHash( floor( vCell ) * 1.31 + kitBuilding ) );
+	totalEmissiveRadiance += lampColour * roomLamp * glassy * ( 1.0 - roomy ) * glow * strength * 0.1 * ( 1.0 - smoothstep( 600.0, 900.0, kitDist ) );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => `facade4-${ rows }`;
+	material.customProgramCacheKey = () => `facade5-${ rows }`;
 	return material;
 
 }
