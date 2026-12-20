@@ -34,6 +34,8 @@
 			#menu a { color: #9fd3ff; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
+			#weather { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#weather:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			#damage i { display: block; width: 90px; height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.22 ); overflow: hidden; }
 			#damage b { display: block; height: 100%; width: 100%; background: #35d07f; transition: width 0.2s, background 0.2s; }
 			#damage.bad b { background: #ff9f1a; }
@@ -50,6 +52,7 @@
 	<body>
 		<div id="app"></div>
 		<div id="hud"></div>
+		<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
 		<div id="loading">Building the city…</div>
 		<div id="menu" hidden>
@@ -65,7 +68,7 @@
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
 			</div>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>Esc</kbd> menu</p>
+			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>N</kbd> weather · <kbd>Esc</kbd> menu</p>
 			<p class="keys">Or <a href="/">drive anywhere on Earth</a> in World Drive.</p>
 		</div>
 		<div id="credit"></div>

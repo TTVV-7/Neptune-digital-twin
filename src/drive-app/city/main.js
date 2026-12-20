@@ -33,6 +33,7 @@ import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from '
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
 import { HARD, startDamage } from './damage.js';
+import { startWeather } from './weather.js';
 import { buildStunts } from './stunts.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
@@ -174,6 +175,47 @@ function showMenu( paused = false ) {
 	$( 'go' ).textContent = paused ? 'Start again' : 'Drive';
 
 }
+
+// The weather (weather.js): the main game's skies, rain, snow and fog, picked from the chip top left
+// (or N), and a road that holds the tyres less when it's wet or white.
+const fogBase = { near: scene.fog.near, far: scene.fog.far, colour: SKY.clone() };
+const weather = startWeather( {
+	scene, camera, lights, sky, driver, fog: fogBase, small: touch,
+	where: () => city?.data?.origin ?? [ 49.28, - 123.12 ],
+	onNone() {
+
+		hud.flash?.( 'Live weather comes with the Supporter Pass' );
+		weather.pick( 'clear' );
+		showWeather();
+
+	},
+} );
+driver.gripOf = () => weather.surface();
+function showWeather() {
+
+	$( 'weather' ).textContent = `Weather: ${ weather.name }`;
+
+}
+
+function nextWeather() {
+
+	weather.next();
+	showWeather();
+
+}
+
+$( 'weather' ).addEventListener( 'click', e => {
+
+	nextWeather();
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyN' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextWeather();
+
+} );
+showWeather();
 
 // What a crash leaves (damage.js): marks on the walls, and the car's own damage, shown top right.
 const damage = startDamage();
@@ -586,6 +628,14 @@ async function openCity( id ) {
 		}
 
 		city = { spec, data, ...built };
+		{
+
+			const ground = [];
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
+			weather.ground( ground );
+
+		}
+
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
 		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' );
@@ -681,8 +731,8 @@ const quality = {
 		() => {
 
 			DRAW_RANGE = Math.min( DRAW_RANGE, 1200 );
-			scene.fog.near = 450;
-			scene.fog.far = DRAW_RANGE;
+			fogBase.near = scene.fog.near = 450;
+			fogBase.far = scene.fog.far = DRAW_RANGE;
 
 		},
 	],
@@ -830,6 +880,7 @@ renderer.setAnimationLoop( time => {
 	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
+	weather.update( dt );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 
@@ -855,7 +906,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { damage, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
