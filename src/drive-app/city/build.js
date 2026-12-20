@@ -2032,6 +2032,7 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 
 	const hip = shape === 'hipped' ? Math.min( Wd, L * 0.8 ) : 0;
 	const r0 = at( - L + hip, 0, ridge ), r1 = at( L - hip, 0, ridge );
+	if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
 	for ( const v of [ - Wd, Wd ] ) {
 
 		const a = at( - L, v, e ), b = at( L, v, e );
@@ -2059,6 +2060,98 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 			walls.tri( a, b, r, [ [ 0, v0 ], [ 2 * hw / BAY, v0 ], [ hw / BAY, v1 ] ], facade, tint );
 
 		}
+
+	}
+
+}
+
+// What tells one house from the next: a chimney through the slope, and on a long enough roof a
+// cross gable (a smaller roof at right angles, its own gable wall flush with the house's) or a
+// dormer. All picked by the house's own number, so a street is a mix that never changes.
+const CHIMNEYS = [ new Color( 0x8a4a3a ), new Color( 0x9a5a48 ), new Color( 0x77706a ), new Color( 0xb9b2a6 ) ];
+function houseRoofExtras( roofs, walls, box, at, slope, o ) {
+
+	const { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } = o;
+	const { dir, across } = box;
+	const seed = facade[ 1 ];
+	const chance = n => ( ( seed * 7919 + n * 104729 ) % 1009 ) / 1009;
+	const up = points => {
+
+		const [ a, b, c ] = points;
+		const ny = ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] );
+		return ny < 0 ? points.slice().reverse() : points;
+
+	};
+	const flatUv = p => [ p[ 0 ] / 4, p[ 2 ] / 4 ];
+	const roofAt = v => eave + height * Math.max( 0, 1 - Math.abs( v ) / Wd );
+	const run = L - hip;	// half the ridge's length
+	// A box standing through the roof, plain walls and a flat cap.
+	const stack = ( u, v, hu, hv, y0, y1, colour ) => {
+
+		const c = [ [ - hu, - hv ], [ hu, - hv ], [ hu, hv ], [ - hu, hv ] ].map( ( [ du, dv ] ) => at( u + du, v + dv, y1 ) );
+		for ( let i = 0; i < 4; i ++ ) {
+
+			const a = c[ i ], b = c[ ( i + 1 ) % 4 ];
+			walls.quad( [ b[ 0 ], b[ 2 ] ], [ a[ 0 ], a[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+			walls.quad( [ a[ 0 ], a[ 2 ] ], [ b[ 0 ], b[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+
+		}
+		roofs.face( up( c ), PITCHED_TILES.metal, colour, flatUv );
+
+	};
+
+	let crossAt = null, crossSpan = 0;
+	const sign = chance( 1 ) < 0.5 ? - 1 : 1;
+	if ( ! hip && run > Wd * 0.9 && run > 3.4 && chance( 2 ) < 0.42 ) {
+
+		// A cross gable: ridge at right angles to the house's, its roof meeting the main slope in two valleys.
+		const s = Math.min( Wd * 0.8, run * 0.5, 3.6 ), u0 = ( chance( 3 ) - 0.5 ) * 2 * ( run - s - 0.3 );
+		const h2 = height * s / Wd, y = eave + h2, v1 = sign * Wd, v0 = sign * ( Wd - s );
+		const inner = at( u0, v0, y + 0.02 ), outer = at( u0, v1 + sign * 0.15, y + 0.02 );
+		for ( const d of [ - 1, 1 ] ) {
+
+			const corner = at( u0 + d * s, v1 + sign * 0.15, e );
+			roofs.face( up( [ corner, outer, inner ] ), tile, rgb, p => slope( p, corner, [ - across.x, 0, across.y ], [ - dir.x * d, 0, dir.y * d ] ) );
+
+		}
+		const hw = sign * box.halfWidth, w = s - 0.35;
+		const a = at( u0 - w, hw, eave ), b = at( u0 + w, hw, eave ), r = at( u0, hw, eave + h2 * w / s - 0.05 );
+		const v0c = ( eave - foot ) / storey, v1c = ( eave + h2 - foot ) / storey;
+		for ( const t of [ [ a, b, r ], [ b, a, r ] ] ) walls.tri( ...t, [ [ 0, v0c ], [ 2 * w / BAY, v0c ], [ w / BAY, v1c ] ], facade, tint );
+		crossAt = u0; crossSpan = s;
+
+	} else if ( run > 2.6 && Wd > 3 && chance( 4 ) < 0.3 ) {
+
+		// A dormer: a small windowed box half way up one slope, under its own little roof.
+		const u0 = ( chance( 5 ) - 0.5 ) * ( run - 1.4 ), hu = 0.95;
+		const vIn = sign * Wd * 0.3, vOut = sign * Wd * 0.72, top = roofAt( vIn ) - 0.05, base = roofAt( vOut );
+		if ( top - base > 0.7 ) {
+
+			const fa = at( u0 - hu, vOut, 0 ), fb = at( u0 + hu, vOut, 0 );
+			const v0c = ( base - foot ) / storey;
+			for ( const [ A, B ] of [ [ fa, fb ], [ fb, fa ] ] ) walls.quad( [ A[ 0 ], A[ 2 ] ], [ B[ 0 ], B[ 2 ] ], base, top - 0.1, null, null, [ [ 0.2, v0c ], [ 0.8, v0c ], [ 0.8, v0c + 0.62 ], [ 0.2, v0c + 0.62 ] ], [ facade[ 0 ], facade[ 1 ], - 1 ], tint );
+			for ( const d of [ - 1, 1 ] ) {
+
+				const p0 = at( u0 + d * hu, vOut, base ), p1 = at( u0 + d * hu, vOut, top - 0.1 ), p2 = at( u0 + d * hu, vIn, top - 0.1 );
+				for ( const t of [ [ p0, p1, p2 ], [ p0, p2, p1 ] ] ) walls.tri( ...t, [ [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
+
+			}
+			const lid = [ at( u0 - hu - 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vIn - sign * 0.2, top + 0.08 ), at( u0 - hu - 0.2, vIn - sign * 0.2, top + 0.08 ) ];
+			roofs.face( up( lid ), tile, rgb, p => slope( p, lid[ 0 ], [ - dir.x, 0, dir.y ], [ - across.x * sign, 0, across.y * sign ] ) );
+			crossAt = u0; crossSpan = hu + 0.4;
+
+		}
+
+	}
+
+	if ( chance( 6 ) < 0.58 ) {
+
+		// A chimney, clear of the cross gable or dormer, on the other slope.
+		let u = ( chance( 7 ) < 0.5 ? - 1 : 1 ) * run * ( 0.35 + 0.5 * chance( 8 ) );
+		const v = - sign * Wd * ( 0.12 + 0.3 * chance( 9 ) );
+		if ( crossAt !== null && Math.abs( u - crossAt ) < crossSpan + 0.6 ) u = - u;
+		const colour = CHIMNEYS[ Math.floor( chance( 10 ) * CHIMNEYS.length ) ];
+		stack( u, v, 0.38, 0.5, roofAt( Math.abs( v ) + 0.5 ) - 0.2, eave + height + 0.55 + 0.5 * chance( 11 ), colour );
 
 	}
 
