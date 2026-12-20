@@ -174,7 +174,7 @@ try {
 
 	// A power slide: X held with a turn, the nose comes round while it keeps going.
 	await place( page, { car: { p: [ 0, - 100, 0 ], v: [ 0, 35, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] } } );
-	await hold( page, [ 'w', 'd', 'x' ], 6 );
+	await hold( page, [ 'w', 'd', PHONE ? 'x' : 'q' ], 6 );
 	s = await state( page );
 	const off = Math.atan2( s.car.f[ 0 ], s.car.f[ 1 ] ) - Math.atan2( s.car.v[ 0 ], s.car.v[ 1 ] );
 	say( 'power slide:', { car: carLine( s ), sliding: s.sliding, noseOffItsWay: + off.toFixed( 2 ) } );

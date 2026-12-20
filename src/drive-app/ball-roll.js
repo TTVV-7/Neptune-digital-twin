@@ -339,7 +339,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		_m.makeBasis( toGroup( right, _x ), toGroup( u, _y ), toGroup( vec.scale( f, - 1 ), _z ) );
 		_q.setFromRotationMatrix( _m );
 		// (The model turns after the car, quickly: landing, it's eased onto its wheels, not snapped.)
-		if ( shown && dt != null ) _q.copy( shown.slerp( _q, 1 - Math.exp( - dt * POSE_EASE ) ) );
+		if ( shown && dt != null ) _q.copy( shown.slerp( _q, 1 - Math.exp( - dt * ( it.settle > 0 ? POSE_EASE * 0.4 : POSE_EASE ) ) ) );
 		else shown = _q.clone();
 		group.getWorldQuaternion( _qp );
 		_q.premultiply( _qp );
@@ -411,7 +411,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( hint ) {
 
 			hint = false;
-			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air for a second pop), Shift boosts while the tank lasts (hitting the ball fills it), X power slides. Drive up the walls!', 8000 );
+			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air with a way held to flip), Shift boosts while the tank lasts (hitting the ball fills it), Q or E power slides (and rolls it in the air). Drive up the walls!', 8000 );
 
 		}
 

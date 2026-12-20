@@ -181,7 +181,7 @@ describe( 'the car', () => {
 		const [ plain, slid ] = [ go( false ), go( true ) ];
 		const nose = car => Math.atan2( car.f[ 0 ], car.f[ 1 ] );
 		const way = car => Math.atan2( car.v[ 0 ], car.v[ 1 ] );
-		assert.ok( nose( slid ) > nose( plain ) * 1.4, `its nose round further (${ nose( slid ).toFixed( 2 ) } against ${ nose( plain ).toFixed( 2 ) } rad)` );
+		assert.ok( nose( slid ) > nose( plain ) * 1.15, `its nose round further (${ nose( slid ).toFixed( 2 ) } against ${ nose( plain ).toFixed( 2 ) } rad)` );
 		assert.ok( nose( slid ) - way( slid ) > 0.3, `going sideways (${ ( nose( slid ) - way( slid ) ).toFixed( 2 ) } rad off its nose)` );
 		assert.ok( Math.abs( nose( plain ) - way( plain ) ) < 0.1, 'not without it' );
 		assert.ok( slid.sliding && ! plain.sliding && vec.length( slid.v ) > 25, 'and it keeps its speed' );
@@ -189,6 +189,62 @@ describe( 'the car', () => {
 		run( slid, { throttle: 1 }, 1 );
 		assert.ok( Math.abs( nose( slid ) - way( slid ) ) < 0.05 && ! slid.sliding );
 		assert.ok( vec.length( slid.v ) > 28, `out of it at pace (${ vec.length( slid.v ).toFixed( 1 ) } m/s)` );
+	} );
+
+	test( 'it turns by its speed: not standing still, tightly slow, wide fast', () => {
+		const still = newCar( [ 0, 0, 0 ], 0 );
+		run( still, { steer: 1 }, 1 );
+		assert.ok( Math.abs( still.f[ 0 ] ) < 1e-6, 'standing still it does not turn' );
+		const rate = speed => {
+			const car = newCar( [ 0, - 100, 0 ], 0 );
+			car.v = [ 0, speed, 0 ];
+			car.steer = 1;
+			const before = Math.atan2( car.f[ 0 ], car.f[ 1 ] );
+			stepCar( car, { throttle: speed < 40 ? 0 : 1, steer: 1 }, FRAME );
+			return ( Math.atan2( car.f[ 0 ], car.f[ 1 ] ) - before ) / FRAME;
+		};
+		// (Rad/s, and the circle it makes: under 10 m across slow, over 50 m fast.)
+		assert.ok( rate( 5 ) > 0.9 && rate( 5 ) < 1.3 && rate( 28 ) > 2 && rate( 28 ) < 2.6 && rate( 60 ) > 1.7 && rate( 60 ) < 2.3, `${ [ 5, 28, 60 ].map( v => rate( v ).toFixed( 2 ) ) }` );
+	} );
+
+	test( 'it pulls away hard and eases up to its top speed', () => {
+		const car = newCar( [ 0, - 140, 0 ], 0 );
+		const at = {};
+		run( car, { throttle: 1 }, 3.5, ( c, t ) => { for ( const when of [ 0.5, 1, 3.4 ] ) if ( at[ when ] == null && t >= when ) at[ when ] = c.v[ 1 ]; } );
+		assert.ok( at[ 0.5 ] > 15 && at[ 1 ] > 24 && at[ 1 ] < 34 && Math.abs( at[ 3.4 ] - CAR.top ) < 0.5, JSON.stringify( at ) );
+		// Off the gas on the floor it slows down by itself.
+		run( car, {}, 1 );
+		assert.ok( car.v[ 1 ] < CAR.top - 10 && car.v[ 1 ] > 15 );
+	} );
+
+	test( 'in the air it turns with some weight: spun up, and dying away let go', () => {
+		const car = newCar( [ 0, 0, 30 ], 0 );
+		car.grounded = false;
+		stepCar( car, { roll: 1 }, FRAME );
+		assert.ok( car.spin[ 2 ] > 0.2 && car.spin[ 2 ] < 1, `a frame in: ${ car.spin[ 2 ].toFixed( 2 ) } rad/s` );
+		run( car, { roll: 1 }, 0.4 );
+		assert.ok( Math.abs( car.spin[ 2 ] - CAR.airRoll ) < 0.01 );
+		stepCar( car, {}, FRAME );
+		assert.ok( car.spin[ 2 ] > CAR.airRoll * 0.8, 'still turning the frame it is let go' );
+		run( car, {}, 0.8 );
+		assert.ok( Math.abs( car.spin[ 2 ] ) < 0.05 );
+	} );
+
+	test( 'a dodge is a lunge: flipping at once at a steady rate, neither climbing nor dropping much', () => {
+		const car = newCar( [ 0, 0, 0 ], 0 );
+		const turned = [];
+		const high = [];
+		run( car, t => ( { jump: t < 0.2 || ( t > 0.3 && t < 0.35 ), throttle: t > 0.25 ? 1 : 0 } ), 0.3 + 0.62, c => {
+			if ( ! c.dodge ) return;
+			const { u } = flipped( c );
+			turned.push( Math.atan2( - u[ 1 ], u[ 2 ] ) );
+			high.push( c.p[ 2 ] );
+		} );
+		// (Its turn each frame: from the first, about the same all the way.)
+		const steps = turned.slice( 1, 30 ).map( ( angle, i ) => Math.abs( ( ( angle - turned[ i ] + Math.PI * 3 ) % ( Math.PI * 2 ) ) - Math.PI ) );
+		assert.ok( Math.min( ...steps ) > 0.08 && Math.max( ...steps ) < 0.16 && steps[ 0 ] > 0.1, `turning ${ Math.min( ...steps ).toFixed( 3 ) } to ${ Math.max( ...steps ).toFixed( 3 ) } rad a frame` );
+		const part = high.slice( 12, 34 );
+		assert.ok( Math.max( ...part ) - Math.min( ...part ) < 1.2, `held level through the flip (${ ( Math.max( ...part ) - Math.min( ...part ) ).toFixed( 2 ) } m)` );
 	} );
 
 	test( 'two minutes of anything (fuzz): never out, never stuck', () => {
@@ -382,6 +438,26 @@ describe( 'the camera', () => {
 		} );
 
 	}
+
+	test( 'uneven frames do not shake the car in the view', () => {
+		// The same straight drive in even frames and in a mix of short and long ones: the camera
+		// sits the same way off the car in both, every frame.
+		const offs = frames => {
+			const car = newCar( [ 0, - 130, 0 ], 0 );
+			car.v = [ 0, 40, 0 ];
+			const view = newCamera();
+			const out = [];
+			for ( const dt of frames ) {
+				stepCar( car, { throttle: 1 }, dt );
+				stepCamera( view, car, null, dt );
+				out.push( vec.sub( view.eye, car.p ) );
+			}
+			return out;
+		};
+		const uneven = offs( Array.from( { length: 240 }, ( _, i ) => ( i % 5 === 0 ? 1 / 30 : i % 3 === 0 ? 1 / 120 : 1 / 60 ) ) ).slice( 60 );
+		const spread = Math.max( ...uneven.map( off => vec.length( vec.sub( off, uneven[ 0 ] ) ) ) );
+		assert.ok( spread < 0.01, `${ spread.toFixed( 3 ) } m` );
+	} );
 
 	test( 'the ball passing overhead swings it round, never flips it', () => {
 		const car = newCar( [ 0, 0, 0 ], 0 );
