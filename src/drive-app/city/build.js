@@ -389,7 +389,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true, exclude, extras = null } = {} ) {
+export function buildCity( city, { trees = true, exclude, extras = null, look = null } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -409,7 +409,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 	water.name = 'water';
 	colliders.add( water );
 
-	colliders.add( buildGround( ground, city ) );
+	colliders.add( buildGround( ground, city, look ) );
 	buildRoads( city, colliders, group, at );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
@@ -428,7 +428,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
-function buildGround( ground, city = null ) {
+function buildGround( ground, city = null, look = null ) {
 
 	// Plain land is grass (yards, verges, the gaps between things) except round the big buildings,
 	// where it's paved: each of those marks the ground's points within 14 m of its footprint's box.
@@ -454,7 +454,9 @@ function buildGround( ground, city = null ) {
 
 	const { columns, rows, spacing, west, north, heights, kinds } = ground;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
-	const palette = names.map( name => new Color( KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	// (A region's own lawn and park greens, where looks.js gives them: drier ones in a dry place.)
+	const palette = names.map( name => new Color( look?.ground?.[ name ] ?? KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	const yard = look?.ground?.yard ? new Color( look.ground.yard ) : YARD;
 	const sea = names.indexOf( 'sea' );
 	const position = new Float32Array( columns * rows * 3 );
 	const colour = new Float32Array( columns * rows * 3 );
@@ -465,7 +467,7 @@ function buildGround( ground, city = null ) {
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
 		const land = names[ kinds[ i ] ] === 'land';
-		const tint = land && city && ! paved[ i ] ? YARD : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		const tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}
@@ -486,7 +488,7 @@ function buildGround( ground, city = null ) {
 	geometry.computeVertexNormals();
 	geometry.computeBoundingBox();
 	geometry.computeBoundingSphere();
-	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ] ) );
+	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
 	mesh.name = 'land';
 	return mesh;
 
@@ -495,12 +497,14 @@ function buildGround( ground, city = null ) {
 // The ground's material: its kinds' colours, with plain land broken into lawns and paving in
 // patches a few tens of metres across (from a value noise of where it is), and a little grain over
 // everything so wide flat areas don't read as one flat colour.
-function groundMaterial( land ) {
+function groundMaterial( land, dry = 0 ) {
 
 	const material = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
 	material.onBeforeCompile = shader => {
 
 		shader.uniforms.landColour = { value: new Vector3( land.r, land.g, land.b ) };
+		// (How dry the region's grass is, 0 to 1: more and yellower dry reaches.)
+		shader.uniforms.turfDry = { value: dry };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', '#include <common>\nvarying vec2 vGround;' )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xz;' );
@@ -508,6 +512,7 @@ function groundMaterial( land ) {
 			.replace( '#include <common>', `#include <common>
 varying vec2 vGround;
 uniform vec3 landColour;
+uniform float turfDry;
 float groundHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 float groundNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -529,7 +534,7 @@ diffuseColor.rgb = mix( diffuseColor.rgb, mix( paving, lawn, smoothstep( 0.47, 0
 // and tufts close up.
 float green = step( diffuseColor.r * 1.08, diffuseColor.g ) * step( diffuseColor.b * 1.15, diffuseColor.g );
 vec3 turf = diffuseColor.rgb;
-turf = mix( turf, turf * vec3( 1.3, 1.14, 0.7 ), smoothstep( 0.52, 0.74, groundNoise( vGround / 23.0 + 3.0 ) ) * 0.55 );
+turf = mix( turf, turf * vec3( 1.3, 1.14, 0.7 ), smoothstep( 0.52 - 0.4 * turfDry, 0.74 - 0.3 * turfDry, groundNoise( vGround / 23.0 + 3.0 ) ) * ( 0.55 + 0.4 * turfDry ) );
 turf = mix( turf, turf * vec3( 0.72, 0.86, 0.68 ), smoothstep( 0.58, 0.8, groundNoise( vGround / 15.0 + 11.0 ) ) * 0.65 );
 turf *= 1.0 + 0.09 * ( step( 0.5, fract( ( vGround.x * 0.8 + vGround.y * 0.6 ) / 4.4 ) ) - 0.5 ) * step( 0.55, groundNoise( vGround / 120.0 + 7.0 ) );
 turf *= 0.9 + 0.2 * groundNoise( vGround / 0.35 );
