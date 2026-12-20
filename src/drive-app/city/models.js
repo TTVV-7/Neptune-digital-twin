@@ -791,6 +791,12 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	return {
 		group, used,
+		// More parked cars to swap for models close up (parkade.js's, built after these).
+		addCars( more ) {
+
+			carCells.push( ...more );
+
+		},
 		count: { parked: parkedCount, people, trains, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
 		update( camera ) {
 

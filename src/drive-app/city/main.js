@@ -318,6 +318,7 @@ async function openCity( id ) {
 				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip, near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
+				built.models?.addCars( built.parking.parkades.carCells );
 				// (The ground, the walls, modelled buildings among them, and the shopfronts open where the
 				// car parks' ramps go down through them.)
 				{
