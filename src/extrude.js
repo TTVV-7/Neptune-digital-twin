@@ -1,3 +1,4 @@
+import { faceMap, keepFaces } from './face-renumber.js';
 import { BufferGeometry, DoubleSide, Vector3, Float32BufferAttribute, Group, LineBasicMaterial, Mesh, MeshBasicMaterial, ShapeUtils, Vector2 } from 'three';
 import { registerKind } from './kinds.js';
 import { EXTRUDE_LIFT, pourLift } from './lift.js';
@@ -495,7 +496,7 @@ export function setUpExtrude( { scene, camera, canvas, models, sidebar, datum = 
 			shape: 'points',
 			closed: true,
 			points: params => params.points,
-			withPoints: ( params, points ) => points.length > MAX_POINTS || params.steps ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			withPoints: ( params, points, change ) => points.length > MAX_POINTS || params.steps ? params : { ...keepFaces( params, faceMap( EXTRUDE, params, change ) ), points: points.map( ( [ u, v ] ) => [ u, v ] ) },
 			valid: params => isSimple( params.points ),
 			dimensions: true,
 			live: true,

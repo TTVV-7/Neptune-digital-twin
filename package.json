@@ -71,6 +71,8 @@
     "test:join-ui": "node --test scripts/test-join-ui.mjs",
     "test:tools-ui": "node --test scripts/test-tools-ui.mjs",
     "test:embed-face": "node --test scripts/test-embed-face.mjs",
+    "test:face-renumber": "node --test scripts/test-face-renumber.mjs",
+    "test:face-renumber-ui": "node --test scripts/test-face-renumber-ui.mjs",
     "test:embed-face-ui": "node --test scripts/test-embed-face-ui.mjs",
     "test:bulkheads": "node --test scripts/test-bulkheads.mjs",
     "test:bulkheads-ui": "node --test scripts/test-bulkheads-ui.mjs",
