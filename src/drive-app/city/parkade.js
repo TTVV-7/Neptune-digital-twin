@@ -79,8 +79,8 @@ export function buildParkades( list ) {
 	const group = new Group();
 	group.name = 'parkades';
 	const colliders = new Group();
-	const hard = new Solid(), deco = new Solid();
-	const cars = [], spots = [];
+	const hard = new Solid(), deco = new Solid(), blocks = new Solid();
+	const parks = [], spots = [];
 	const up = [ 0, 1, 0 ];
 	holes = [];
 	const cuts = [];
@@ -88,6 +88,7 @@ export function buildParkades( list ) {
 	list.slice( 0, MAX ).forEach( ( { qx, qy, ux, uy, ox, oy, half, y, hall }, index ) => {
 
 		const ix = - ox, iy = - oy, floor = y - DEPTH, roof = floor + HEAD;
+		const cars = [];
 		const E = ( l, w ) => [ qx + ux * l + ix * w, qy + uy * l + iy * w ];
 		const P = ( l, w, h ) => { const [ e, n ] = E( l, w ); return [ - e, h, n ]; };
 		const band = BANDS[ index % BANDS.length ];
@@ -171,6 +172,8 @@ export function buildParkades( list ) {
 
 						const [ e, n ] = E( ( near + far ) / 2 + side * 0.15, w + STALL / 2 );
 						cars.push( [ e, floor + 0.01, n, Math.atan2( ux, uy ) + ( hash( seed, 2 ) < 0.65 ? 0 : Math.PI ) + ( side > 0 ? 0 : Math.PI ) + ( hash( seed, 3 ) - 0.5 ) * 0.05, PAINTS[ Math.floor( hash( seed, 4 ) * PAINTS.length ) ], 0.92 + hash( seed, 5 ) * 0.14 ] );
+						// (Solid: a box where it stands, run into, not drawn.)
+						blocks.box( e, n, floor, floor + 1.35, new Vector2( ux, uy ), 2.15, 0.9, FLOOR );
 
 					}
 
@@ -194,6 +197,7 @@ export function buildParkades( list ) {
 		cuts.push( cut );
 		holes.push( { ...cut, w0: - 0.6 }, { ...axis, x: P( hall.shift, 0, 0 )[ 0 ], z: P( hall.shift, 0, 0 )[ 2 ], half: hall.wide / 2, w0: RUN, w1: RUN + hall.deep, top: y + HEAD + 0.3 } );
 		const [ me, mn ] = E( 0, RUN / 2 ), [ he, hn ] = E( hall.shift, RUN + hall.deep / 2 ), [ oe, on ] = E( 0, - 14 );
+		if ( cars.length ) parks.push( { cars, e: he, n: hn, half: Math.hypot( hall.wide, hall.deep ) / 2 } );
 		spots.push( { out: [ oe, on ], heading: Math.atan2( ix, iy ), ramp: [ me, mn ], hall: [ he, hn ], floor, ground: y, size: [ hall.wide, hall.deep ] } );
 
 	} );
@@ -208,24 +212,39 @@ export function buildParkades( list ) {
 	}
 
 	if ( deco.position.length ) group.add( deco.mesh( paint, 'parkade-fittings' ) );
-	if ( cars.length ) {
+	if ( blocks.position.length ) {
 
-		const mesh = new InstancedMesh( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ), cars.length );
-		const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), v = new Vector3(), axis = new Vector3( 0, 1, 0 ), colour = new Color();
-		cars.forEach( ( [ e, y, n, heading, hex, size ], i ) => {
+		const mesh = blocks.mesh( new MeshBasicMaterial( { colorWrite: false, depthWrite: false } ), 'parkade-cars-solid' );
+		mesh.userData.parkade = true;
+		colliders.add( mesh );
+
+	}
+
+	// The parked cars, a mesh for each hall: plain ones, which models.js swaps for the library's
+	// models when the camera's near (its carCells, as extras.js's car parks give).
+	const carCells = [];
+	let count = 0;
+	const geometry = carGeometry(), material = new MeshLambertMaterial( { vertexColors: true } );
+	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), v = new Vector3(), axis = new Vector3( 0, 1, 0 ), colour = new Color();
+	for ( const { cars, e, n, half } of parks ) {
+
+		const mesh = new InstancedMesh( geometry, material, cars.length );
+		cars.forEach( ( [ ce, y, cn, heading, hex, size ], i ) => {
 
 			q.setFromAxisAngle( axis, - heading );
-			mesh.setMatrixAt( i, m.compose( v.set( - e, y, n ), q, s.setScalar( size ) ) );
+			mesh.setMatrixAt( i, m.compose( v.set( - ce, y, cn ), q, s.setScalar( size ) ) );
 			mesh.setColorAt( i, colour.setHex( hex ) );
 
 		} );
 		mesh.computeBoundingSphere();
 		mesh.name = 'parkade-cars';
 		group.add( mesh );
+		count += cars.length;
+		carCells.push( { cell: { mesh }, x: - e, z: n, half, list: cars } );
 
 	}
 
-	return { group, colliders, count: { parkades: spots.length, cars: cars.length }, spots, cuts };
+	return { group, colliders, count: { parkades: spots.length, cars: count }, spots, cuts, carCells };
 
 }
 
