@@ -32,7 +32,7 @@ import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from '
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
-import { HARD, startDamage } from './damage.js';
+import { HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildStunts } from './stunts.js';
 import { buildWires, planWires } from './wires.js';
@@ -249,6 +249,7 @@ function hurtCar( by ) {
 
 }
 
+let thrownBack = null;
 driver.onWall = ( into, wall ) => {
 
 	if ( into < HARD || ! city ) return;
@@ -259,7 +260,14 @@ driver.onWall = ( into, wall ) => {
 	wallProbe.far = 4;
 	const hit = wallProbe.intersectObject( city.colliders, true )[ 0 ];
 	damage.wall( hit ? hit.point : point, wallNormal, into );
-	if ( into >= 9 ) scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
+	if ( into >= SMASH ) {
+
+		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
+		// Thrown back off it, if it's met square on and stopped (a glancing hit slides on).
+		thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
+
+	}
+
 	hurtCar( ( into - HARD ) / 85 );
 
 };
@@ -821,6 +829,13 @@ renderer.setAnimationLoop( time => {
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	if ( driver.active ) driver.update( dt );
+	if ( thrownBack ) {
+
+		if ( driver.active && driver.speed === 0 && driver.grounded && damage.state.wrecked <= 0 ) driver.setVelocity( thrownBack.east * thrownBack.speed, thrownBack.north * thrownBack.speed );
+		thrownBack = null;
+
+	}
+
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
@@ -828,7 +843,7 @@ renderer.setAnimationLoop( time => {
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
 	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
 	if ( damage.state.wrecked > 0 ) driver.speed = 0;
-	if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
+	if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom, city ? ( x, z ) => city.heightAt( - x, z ) : null ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
 	if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
 
 		damage.mend();
