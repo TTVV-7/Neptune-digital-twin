@@ -3818,7 +3818,9 @@ export class Driver {
 			// behind and above the vehicle's box (a crane's boom and all), in front of whatever is
 			// behind it, and on the way there it keeps out of both. A small vehicle has it nearer.
 			// As a plane, further back and up the faster it goes, to see where it's heading.
-			const pull = this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1;
+			// (And a vehicle that asks for a wider view, its entry's `pull`: the Mars colony's truck, to
+			// see the base round it.)
+			const pull = ( this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1 ) * ( this.entry?.pull ?? 1 );
 			// (Framed as for the vehicle at its model's size: one driven smaller than that, see
 			// fit, looks smaller, the camera not coming in after it.)
 			const framed = this.length / this.fit;

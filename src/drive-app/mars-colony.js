@@ -8,6 +8,8 @@ import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLO
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
 	id: 'colony-ore-truck', name: 'Mars ore hauler', topSpeed: 108,
+	// (The chase camera half as far back again: the truck small in its base, not filling the screen.)
+	pull: 1.5,
 	item: { id: 'colony-ore-truck', drive: { topSpeed: 108, accel: 7, brake: 13, reverse: 24 } },
 	async build() {
 
@@ -16,7 +18,7 @@ export const COLONY_TRUCK = {
 		const truck = art.clone();
 		truck.rotation.y = Math.PI / 2;
 		const length = new Box3().setFromObject( truck ).getSize( new Vector3() ).z;
-		truck.scale.setScalar( 5.4 / length );
+		truck.scale.setScalar( 4.6 / length );
 		truck.getObjectByName( 'ore' ).name = 'hauler-load';
 		const model = new Group();
 		model.add( truck );
@@ -50,7 +52,7 @@ const REARM = 20;
 const OFFER = 40;
 // Smashing: a rock this close (m, past its edge and the car's half-length) along the way the car's
 // going within LOOK s.
-const CAR_HALF = 3.75;
+const CAR_HALF = 2.3;
 const LOOK = 0.15;
 const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
@@ -1475,47 +1477,67 @@ export function placeOf( part ) {
 // rim all the way round, a basin's lower one, a ridge or a scarp along one side. Flat ground: none.
 function landform( one, ground ) {
 
-	const shape = { crater: [ 360, 1.1, 1.8, 44 ], basin: [ 300, 0.7, 2.6, 36 ], ridge: [ 130, 2.4, 2.6, 16 ], scarp: [ 110, 1.9, 1.8, 9 ] }[ one.land ];
+	// (How far round, how high, how wide inside and outside the crest, and how many steps round.)
+	const shape = { crater: [ 360, 1.5, 3.2, 7, 96 ], basin: [ 300, 0.9, 4, 7, 80 ], ridge: [ 130, 2.2, 4.5, 6, 40 ], scarp: [ 110, 1.8, 2.2, 7, 32 ] }[ one.land ];
 	if ( ! shape ) return null;
-	const [ arc, high, wide, n ] = shape;
+	const [ arc, high, inside, outside, n ] = shape;
 	const at = cellMiddle( one.x, one.y );
-	let seed = Math.imul( Math.round( one.x * 31 + one.y * 17 ) + 77, 2654435761 ) >>> 0;
-	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
+	const seed = ( one.x * 31 + one.y * 17 ) % 6.28;
 	// (A part ring stands on the side away from the lander, so it frames the place from outside.)
 	const lander = cellMiddle( HQ.x + HQ.w / 2 - 0.5, HQ.y + HQ.h / 2 - 0.5 );
 	const out = Math.atan2( at.east - lander.east, at.north - lander.north ) * 180 / Math.PI;
 	const start = arc < 360 ? out - arc / 2 : 0;
-	const rings = [];
+	// Across the rim, from the floor inside to the plain outside: [how far from the crest, how high,
+	// how much it shows]. Steep inside, a long gentle apron outside, both fading into the ground.
+	const across = [ [ - 1, 0, 0 ], [ - 0.6, 0.3, 0.75 ], [ - 0.25, 0.85, 1 ], [ 0, 1, 1 ], [ 0.18, 0.8, 1 ], [ 0.5, 0.35, 0.8 ], [ 1, 0, 0 ] ];
+	const whole = arc === 360;
+	const positions = [], colours = [], index = [];
+	const crest = new Color( 0xa66a4c ), foot = new Color( 0x7a4631 ), shade = new Color( 0x5c3324 ), colour = new Color();
 	for ( let i = 0; i <= n; i ++ ) {
 
-		const t = i / n;
+		const t = i / n, wrap = whole ? t * Math.PI * 2 : t * 3;
 		const a = ( start + arc * t ) * Math.PI / 180;
-		// (A part ring tapers to nothing at its ends; a whole one closes on itself.)
-		const taper = arc < 360 ? Math.sin( Math.PI * t ) ** 0.6 : 1;
-		const r = one.r * GRID.cell * ( 1 + ( i === n && arc === 360 ? 0 : ( random() - 0.5 ) * 0.1 ) );
-		const h = high * taper * ( 0.65 + random() * 0.7 );
-		const row = [ [ r - wide, 0 ], [ r - wide * 0.2, h ], [ r + wide * 0.3, h * 0.85 ], [ r + wide * 1.6, 0 ] ].map( ( [ d, up ] ) => {
+		// (A part ring tapers to nothing at its ends; a whole one closes on itself. Slow waves round
+		// it, never a zigzag.)
+		const taper = whole ? 1 : Math.sin( Math.PI * t ) ** 0.6;
+		const r = one.r * GRID.cell * ( 1 + 0.035 * Math.sin( wrap * 3 + seed ) + 0.02 * Math.sin( wrap * 7 + seed * 2 ) );
+		const h = high * taper * ( 0.82 + 0.18 * Math.sin( wrap * 5 + seed * 3 ) + 0.1 * Math.sin( wrap * 11 + seed ) );
+		for ( const [ d, up, show ] of across ) {
 
-			const east = at.east + Math.sin( a ) * d, north = at.north + Math.cos( a ) * d;
-			return [ east, ground( east, north ) + up + 0.02, - north ];
+			const far = r + d * ( d < 0 ? inside : outside );
+			const east = at.east + Math.sin( a ) * far, north = at.north + Math.cos( a ) * far;
+			positions.push( east, ground( east, north ) + up * h + 0.03, - north );
+			// (The inside wall in shadow, the crest catching the light.)
+			colour.copy( d < 0 ? shade : foot ).lerp( crest, up ** 1.5 );
+			colours.push( colour.r, colour.g, colour.b, show * ( whole ? 1 : Math.min( 1, taper * 1.6 ) ) );
 
-		} );
-		rings.push( row );
+		}
 
 	}
-	if ( arc === 360 ) rings[ n ] = rings[ 0 ];
-	const vertices = [];
-	for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < 3; j ++ ) {
+	const m = across.length;
+	for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < m - 1; j ++ ) {
 
-		const a = rings[ i ][ j ], b = rings[ i ][ j + 1 ], c = rings[ i + 1 ][ j ], d = rings[ i + 1 ][ j + 1 ];
-		vertices.push( ...a, ...b, ...c, ...c, ...b, ...d );
+		const p = i * m + j;
+		index.push( p, p + 1, p + m, p + m, p + 1, p + m + 1 );
+
+	}
+	// A crater's or a basin's floor: a little darker than the plain, deepest at the middle.
+	if ( arc >= 300 ) {
+
+		const middle = positions.length / 3;
+		positions.push( at.east, ground( at.east, at.north ) + 0.03, - at.north );
+		colours.push( shade.r, shade.g, shade.b, one.land === 'crater' ? 0.42 : 0.28 );
+		for ( let i = 0; i < n; i ++ ) index.push( middle, i * m, ( i + 1 ) * m );
 
 	}
 	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( positions ), 3 ) );
+	geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 4 ) );
+	geometry.setIndex( index );
 	geometry.computeVertexNormals();
-	const mesh = new Mesh( geometry, new MeshStandardMaterial( { color: one.land === 'basin' ? 0x6f3f2b : 0x86503a, roughness: 1, flatShading: true, side: DoubleSide } ) );
+	const mesh = new Mesh( geometry, new MeshStandardMaterial( { vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: DoubleSide } ) );
 	mesh.name = 'land-' + one.id;
+	mesh.renderOrder = - 1;
 	return mesh;
 
 }
@@ -1872,7 +1894,8 @@ function pad( size = 12.4 ) {
 function wallsOf( w, h, d ) {
 
 	const walls = new Group();
-	walls.add( box( w, h, d, hidden(), 0, h / 2, 0 ) );
+	// (Narrower than the building looks, so the truck slips past a corner and doesn't bounce off it.)
+	walls.add( box( w * 0.72, h, d * 0.72, hidden(), 0, h / 2, 0 ) );
 	return walls;
 
 }

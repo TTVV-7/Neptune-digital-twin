@@ -115,6 +115,7 @@ export async function loadVehicle( models, vehicle, { east = 0, north = 0, headi
 	}
 
 	entry.fit = fit;
+	if ( vehicle.pull ) entry.pull = vehicle.pull;
 	applyLook( entry.pivot, lookOf( vehicle ), vehicle );
 	return entry;
 

@@ -66,6 +66,8 @@ try {
 
 		await look( page, { east: 0, north: 10, aim: 75, pitch: 36, heading: 20 } );
 		await shot( page, 'simple-plan-2-streets.png' );
+		await look( page, { east: 0, north: 0, aim: 230, pitch: 34, heading: 40 } );
+		await shot( page, 'simple-plan-5-craters.png' );
 		await look( page, { east: 0, north: 10, aim: 150, pitch: 55, heading: 0 }, 1500 );
 		const kind = page.locator( '#colony-view .cv-kinds [role=option], #colony-view .cv-kinds button' );
 		console.log( 'kinds', await kind.count() );
