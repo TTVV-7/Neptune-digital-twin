@@ -117,8 +117,17 @@
 						overlay.id = 'warmup';
 						const canvas = document.createElement( 'canvas' );
 						document.body.append( overlay );
-						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: Number( localStorage.getItem( 'city-warmup-best' ) ) || 0, city };
-						const heard = message => { if ( message.best ) try { localStorage.setItem( 'city-warmup-best', message.best ); } catch ( e ) { /* private mode */ } };
+						// A different game each load, in turn (?game=keepup, balloons or targets picks one).
+						const MODES = [ 'keepup', 'balloons', 'targets' ];
+						let turn = 0;
+						try { turn = Number( localStorage.getItem( 'city-warmup-turn' ) ) || 0; localStorage.setItem( 'city-warmup-turn', turn + 1 ); } catch ( e ) { /* private mode */ }
+						const asked = new URLSearchParams( location.search ).get( 'game' );
+						const mode = MODES.includes( asked ) ? asked : MODES[ turn % MODES.length ];
+						const bestKey = mode === 'keepup' ? 'city-warmup-best' : 'city-warmup-best-' + mode;
+						let bestSoFar = 0;
+						try { bestSoFar = Number( localStorage.getItem( bestKey ) ) || 0; } catch ( e ) { /* private mode */ }
+						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: bestSoFar, city, mode };
+						const heard = message => { if ( message.best ) try { localStorage.setItem( bestKey, message.best ); } catch ( e ) { /* private mode */ } };
 						let worker = null, frame = null;
 						if ( framed ) {
 
@@ -127,7 +136,7 @@
 							frame.setAttribute( 'sandbox', 'allow-scripts' );
 							frame.title = 'A game to play while the city loads';
 							frame.src = '/city-warmup.html';
-							const queue = [ { start: { best: options.best, city } } ];
+							const queue = [ { start: { best: options.best, city, mode } } ];
 							let loaded = false;
 							const post = message => frame.contentWindow?.postMessage( { cityWarmup: message }, '*' );
 							send = message => { if ( message.tap || message.size ) return; if ( loaded ) post( message ); else queue.push( message ); };
@@ -182,7 +191,8 @@
 
 							if ( e.target.closest( 'button' ) ) return;
 							e.preventDefault();
-							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + e.timeStamp } );
+							const late = performance.now() - e.timeStamp;
+							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + performance.now() - ( late > 0 && late < 3000 ? late : 0 ) } );
 
 						} );
 						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ) ] } );

@@ -32,7 +32,7 @@
 					if ( message.start && ! game ) {
 
 						game = window.createCityWarmup( canvas, tell );
-						game.start( { width: innerWidth, height: innerHeight, ratio: ratio(), best: message.start.best, city: message.start.city } );
+						game.start( { width: innerWidth, height: innerHeight, ratio: ratio(), best: message.start.best, city: message.start.city, mode: message.start.mode } );
 
 					}
 
@@ -45,7 +45,7 @@
 				addEventListener( 'pointerdown', e => {
 
 					e.preventDefault();
-					game?.tap( e.clientX, e.clientY, performance.timeOrigin + e.timeStamp );
+					game?.tap( e.clientX, e.clientY );
 
 				} );
 				addEventListener( 'resize', () => game?.size( innerWidth, innerHeight, ratio() ) );

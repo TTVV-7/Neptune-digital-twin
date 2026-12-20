@@ -20,6 +20,11 @@
 		const ctx = canvas.getContext( '2d' );
 		let W = 800, H = 600, ratio = 1;
 		let best = 0, streak = 0, total = 0, city = 'the city';
+		// Which game: 'keepup' (tap things to keep them in the air), 'balloons' (pop them before they
+		// float away) or 'targets' (tap each before its ring runs out).
+		let mode = 'keepup';
+		const HINTS = { keepup: 'Tap them to keep them in the air', balloons: 'Pop the balloons before they get away', targets: 'Tap each one before its ring runs out' };
+		const BALLOONS = [ '#ff5d5d', '#ffd60a', '#4aa8ff', '#7be08a', '#ff7fb6', '#b48cff' ];
 		let progress = 0, shown = 0, label = '', ready = false, readyAt = 0;
 		let running = true, last = now(), seed = 7;
 		const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
@@ -35,7 +40,32 @@
 		function spawn( kind ) {
 
 			const u = unit();
-			things.push( { kind, r: ( kind === 'ball' ? 46 : 40 ) * u, x: W * ( 0.25 + random() * 0.5 ), y: - 60 * u, vx: ( random() - 0.5 ) * 120 * u, vy: 0, spin: ( random() - 0.5 ) * 3, turn: random() * 6, down: 0, trail: [] } );
+			const thing = { kind, r: ( kind === 'ball' ? 46 : 40 ) * u, x: W * ( 0.25 + random() * 0.5 ), y: - 60 * u, vx: ( random() - 0.5 ) * 120 * u, vy: 0, spin: ( random() - 0.5 ) * 3, turn: random() * 6, down: 0, trail: [] };
+			things.push( thing );
+			if ( mode !== 'keepup' ) place( thing );
+
+		}
+
+		// A balloon let go from the road, or a target set somewhere new.
+		function place( thing ) {
+
+			const u = unit();
+			thing.trail.length = 0; thing.down = 0;
+			if ( mode === 'balloons' ) {
+
+				thing.kind = 'balloon'; thing.r = 44 * u; thing.colour = BALLOONS[ Math.floor( random() * BALLOONS.length ) ];
+				thing.x = W * ( 0.12 + random() * 0.76 ); thing.y = floor() + thing.r;
+				thing.vx = 0; thing.vy = - ( 150 + Math.min( total, 60 ) * 3 + random() * 60 ) * ( H / 700 );
+				thing.sway = random() * 6; thing.turn = 0; thing.spin = 0;
+
+			} else {
+
+				thing.kind = KINDS[ 1 + Math.floor( random() * ( KINDS.length - 1 ) ) ]; thing.r = 42 * u;
+				thing.x = W * ( 0.12 + random() * 0.76 ); thing.y = H * 0.2 + random() * Math.max( 10, floor() - thing.r - 16 - H * 0.2 );
+				thing.vx = thing.vy = 0; thing.turn = ( random() - 0.5 ) * 0.5; thing.spin = 0;
+				thing.full = thing.life = Math.max( 0.95, 2.1 - total * 0.02 ); thing.age = 0;
+
+			}
 
 		}
 
@@ -62,13 +92,29 @@
 			for ( const thing of things ) {
 
 				if ( thing.down ) continue;
-				const [ , px, py ] = now() - time > 50 ? then( thing, time ) : [ 0, thing.x, thing.y ];
-				const d = Math.hypot( px - x, py - y );
+				// Where it is now, or where it was when the finger came down (a tap heard late, up to 3 s:
+				// past that the clocks don't agree and only now is believed): either counts.
+				const late = now() - time;
+				const [ , px, py ] = late > 50 && late < 3000 ? then( thing, time ) : [ 0, thing.x, thing.y ];
+				const d = Math.min( Math.hypot( px - x, py - y ), Math.hypot( thing.x - x, thing.y - y ) );
 				if ( d < thing.r * 1.9 + 18 && d < nearest ) { nearest = d; hit = { thing, px }; }
 
 			}
 			if ( ! hit ) { rings.push( { x, y, age: 0, miss: true } ); return; }
 			const { thing, px } = hit;
+			if ( mode !== 'keepup' ) {
+
+				// Popped, or hit in time: gone in a puff, and another is along in a moment.
+				for ( let i = 0; i < 10; i ++ ) puffs.push( { x: thing.x + ( random() - 0.5 ) * thing.r, y: thing.y + ( random() - 0.5 ) * thing.r, vx: ( random() - 0.5 ) * 320, vy: ( random() - 0.7 ) * 260, age: 0, colour: thing.colour } );
+				rings.push( { x: thing.x, y: thing.y, age: 0 } );
+				thing.down = 0.25 + random() * 0.5;
+				streak ++; total ++;
+				if ( streak > best ) { best = streak; post( { best } ); }
+				const most = W < 520 ? 3 : mode === 'balloons' ? 5 : 3;
+				if ( things.length < most && total >= things.length * 5 ) spawn( 'ball' );
+				return;
+
+			}
 			const rise = H * ( 0.42 + random() * 0.14 );
 			thing.vy = - Math.sqrt( 2 * gravity() * rise );
 			thing.vx = Math.max( - 1, Math.min( 1, ( px - x ) / thing.r ) ) * 260 * unit() + ( random() - 0.5 ) * 60 * unit();
@@ -91,7 +137,28 @@
 				if ( thing.down ) {
 
 					thing.down -= dt;
-					if ( thing.down <= 0 ) { thing.down = 0; thing.x = W * ( 0.2 + random() * 0.6 ); thing.y = - thing.r * 1.5; thing.vx = ( random() - 0.5 ) * 100 * unit(); thing.vy = 0; thing.trail.length = 0; }
+					if ( thing.down <= 0 && mode !== 'keepup' ) place( thing );
+					else if ( thing.down <= 0 ) { thing.down = 0; thing.x = W * ( 0.2 + random() * 0.6 ); thing.y = - thing.r * 1.5; thing.vx = ( random() - 0.5 ) * 100 * unit(); thing.vy = 0; thing.trail.length = 0; }
+					continue;
+
+				}
+				if ( mode === 'balloons' ) {
+
+					// Up it floats, swaying; away over the top ends the run.
+					thing.sway += dt * 2;
+					thing.x += Math.sin( thing.sway ) * 34 * unit() * dt; thing.y += thing.vy * dt; thing.turn = Math.sin( thing.sway ) * 0.12;
+					if ( thing.y < - thing.r * 1.4 ) { thing.down = 0.5; streak = 0; }
+					thing.trail.push( [ time, thing.x, thing.y ] );
+					while ( thing.trail.length > 2 && time - thing.trail[ 0 ][ 0 ] > 5000 ) thing.trail.shift();
+					continue;
+
+				}
+				if ( mode === 'targets' ) {
+
+					thing.life -= dt; thing.age += dt;
+					if ( thing.life <= 0 ) { thing.down = 0.5; streak = 0; rings.push( { x: thing.x, y: thing.y, age: 0, miss: true } ); }
+					thing.trail.push( [ time, thing.x, thing.y ] );
+					while ( thing.trail.length > 2 && time - thing.trail[ 0 ][ 0 ] > 5000 ) thing.trail.shift();
 					continue;
 
 				}
@@ -124,7 +191,15 @@
 			ctx.save();
 			ctx.translate( thing.x, thing.y );
 			ctx.rotate( thing.turn );
-			if ( kind === 'ball' ) {
+			if ( kind === 'balloon' ) {
+
+				ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
+				ctx.beginPath(); ctx.moveTo( 0, r * 1.15 ); ctx.quadraticCurveTo( r * 0.25, r * 1.7, 0, r * 2.3 ); ctx.stroke();
+				ctx.beginPath(); ctx.ellipse( 0, 0, r * 0.86, r * 1.08, 0, 0, 7 ); ctx.fillStyle = thing.colour; ctx.fill();
+				ctx.beginPath(); ctx.moveTo( - r * 0.12, r * 1.05 ); ctx.lineTo( r * 0.12, r * 1.05 ); ctx.lineTo( 0, r * 1.22 ); ctx.closePath(); ctx.fill();
+				ctx.beginPath(); ctx.ellipse( - r * 0.32, - r * 0.42, r * 0.16, r * 0.3, 0.5, 0, 7 ); ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fill();
+
+			} else if ( kind === 'ball' ) {
 
 				const colours = [ '#ff5d5d', '#ffffff', '#ffd60a', '#ffffff', '#4aa8ff', '#ffffff' ];
 				for ( let i = 0; i < 6; i ++ ) { ctx.beginPath(); ctx.moveTo( 0, 0 ); ctx.arc( 0, 0, r, i * Math.PI / 3, ( i + 1 ) * Math.PI / 3 ); ctx.closePath(); ctx.fillStyle = colours[ i ]; ctx.fill(); }
@@ -209,19 +284,32 @@
 			ctx.fillText( String( streak ), W / 2, H * 0.42 );
 			ctx.fillStyle = 'rgba(255,255,255,0.75)';
 			ctx.font = `600 ${ Math.round( 15 * u + 6 ) }px system-ui, sans-serif`;
-			ctx.fillText( total ? `in a row  ·  best ${ best }` : 'Tap them to keep them in the air', W / 2, H * 0.42 + 105 * u );
+			ctx.fillText( total ? `in a row  ·  best ${ best }` : HINTS[ mode ], W / 2, H * 0.42 + 105 * u );
 
 			for ( const thing of things ) {
 
 				if ( thing.down ) continue;
-				// Its shadow on the road, smaller the higher it is.
-				const high = Math.max( 0, Math.min( 1, ( ground - thing.y ) / ground ) );
-				ctx.fillStyle = `rgba(0,0,0,${ 0.35 * ( 1 - high ) })`;
-				ctx.beginPath(); ctx.ellipse( thing.x, ground + 8 * u, thing.r * ( 1 - high * 0.6 ), thing.r * 0.18 * ( 1 - high * 0.6 ), 0, 0, 7 ); ctx.fill();
+				if ( mode === 'targets' ) {
+
+					// Its ring runs down as its time does.
+					const share = Math.max( 0, thing.life / thing.full );
+					ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 6 * u + 2;
+					ctx.beginPath(); ctx.arc( thing.x, thing.y, thing.r * 1.35, 0, 7 ); ctx.stroke();
+					ctx.strokeStyle = share > 0.35 ? '#ffd60a' : '#ff5d5d';
+					ctx.beginPath(); ctx.arc( thing.x, thing.y, thing.r * 1.35, - Math.PI / 2, - Math.PI / 2 + share * Math.PI * 2 ); ctx.stroke();
+
+				} else if ( mode === 'keepup' ) {
+
+					// Its shadow on the road, smaller the higher it is.
+					const high = Math.max( 0, Math.min( 1, ( ground - thing.y ) / ground ) );
+					ctx.fillStyle = `rgba(0,0,0,${ 0.35 * ( 1 - high ) })`;
+					ctx.beginPath(); ctx.ellipse( thing.x, ground + 8 * u, thing.r * ( 1 - high * 0.6 ), thing.r * 0.18 * ( 1 - high * 0.6 ), 0, 0, 7 ); ctx.fill();
+
+				}
 				drawThing( thing );
 
 			}
-			for ( const puff of puffs ) { ctx.fillStyle = `rgba(200,205,212,${ 0.5 * ( 1 - puff.age / 0.6 ) })`; ctx.beginPath(); ctx.arc( puff.x, puff.y, ( 6 + puff.age * 30 ) * u, 0, 7 ); ctx.fill(); }
+			for ( const puff of puffs ) { ctx.globalAlpha = puff.colour ? 1 - puff.age / 0.6 : 1; ctx.fillStyle = puff.colour ?? `rgba(200,205,212,${ 0.5 * ( 1 - puff.age / 0.6 ) })`; ctx.beginPath(); ctx.arc( puff.x, puff.y, ( 6 + puff.age * 30 ) * u, 0, 7 ); ctx.fill(); ctx.globalAlpha = 1; }
 			for ( const ring of rings ) { ctx.strokeStyle = ring.miss ? `rgba(255,255,255,${ 0.25 * ( 1 - ring.age / 0.4 ) })` : `rgba(255,214,10,${ 0.9 * ( 1 - ring.age / 0.4 ) })`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc( ring.x, ring.y, ( ring.miss ? 10 : 30 ) * u + ring.age * 160 * u, 0, 7 ); ctx.stroke(); }
 
 			// How the city's coming along, across the top.
@@ -251,6 +339,7 @@
 
 				size( options.width, options.height, options.ratio );
 				best = options.best || 0; city = options.city || city;
+				if ( HINTS[ options.mode ] ) mode = options.mode;
 				spawn( 'ball' );
 				last = now(); frame( tick );
 
