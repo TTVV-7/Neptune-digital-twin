@@ -33,6 +33,12 @@
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
+			#warmup { position: fixed; inset: 0; z-index: 50; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
+			#warmup canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+			#warmup .enter { position: absolute; left: 50%; bottom: calc( 84px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+			#warmup .enter button { padding: 14px 34px; font: 700 18px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.45 ); animation: warmup-pop 0.35s ease-out; }
+			#warmup .enter span { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+			@keyframes warmup-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 			#credit { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #263544; background: rgba( 255, 255, 255, 0.7 ); padding: 1px 6px; border-radius: 4px; }
 		</style>
 	</head>
@@ -57,6 +63,107 @@
 			<p class="keys">Or <a href="/">drive anywhere on Earth</a> in World Drive.</p>
 		</div>
 		<div id="credit"></div>
+		<script>
+			// The keep-it-up game played while a city is built (public/city-warmup.js, in a worker where
+			// the browser can, so it stays smooth while this page is busy). main.js calls cityLoad's
+			// start, progress and ready; Enter (the button or the key) leaves the game for the menu. Tests
+			// and other automation skip it (?warmup=1 shows it anyway, ?warmup=0 never).
+			( function () {
+
+				const wanted = new URLSearchParams( location.search ).get( 'warmup' );
+				const off = wanted === '0' || ( navigator.webdriver && wanted !== '1' );
+				let overlay = null, send = null, onKey = null, onSize = null;
+				const leave = () => {
+
+					if ( ! overlay ) return;
+					send( { stop: true } );
+					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize );
+					overlay.remove(); overlay = null; send = null;
+
+				};
+				window.cityLoad = {
+					get active() { return !! overlay; },
+					start( city ) {
+
+						if ( off ) return false;
+						leave();
+						overlay = document.createElement( 'div' );
+						overlay.id = 'warmup';
+						const canvas = document.createElement( 'canvas' );
+						overlay.append( canvas );
+						document.body.append( overlay );
+						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: Number( localStorage.getItem( 'city-warmup-best' ) ) || 0, city };
+						const heard = message => { if ( message.best ) try { localStorage.setItem( 'city-warmup-best', message.best ); } catch ( e ) { /* private mode */ } };
+						let worker = null;
+						try {
+
+							if ( canvas.transferControlToOffscreen && window.Worker ) {
+
+								const off = canvas.transferControlToOffscreen();
+								worker = new Worker( '/city-warmup.js' );
+								worker.onmessage = e => heard( e.data );
+								worker.postMessage( { canvas: off, ...options }, [ off ] );
+								send = message => worker.postMessage( message );
+
+							}
+
+						} catch ( e ) { worker = null; }
+						if ( ! worker ) {
+
+							// No worker canvas here: the same game on the page (it will stutter while the city builds).
+							const queue = [];
+							let game = null;
+							send = message => {
+
+								if ( ! game ) { queue.push( message ); return; }
+								if ( message.size ) game.size( ...message.size );
+								if ( message.tap ) game.tap( message.tap[ 0 ], message.tap[ 1 ], message.at );
+								if ( message.progress !== undefined ) game.progress( message.progress, message.label );
+								if ( message.ready ) game.ready();
+								if ( message.stop ) game.stop();
+
+							};
+							const script = document.createElement( 'script' );
+							script.src = '/city-warmup.js';
+							script.onload = () => { game = window.createCityWarmup( canvas, heard ); game.start( options ); queue.splice( 0 ).forEach( send ); };
+							document.head.append( script );
+
+						}
+						overlay.addEventListener( 'pointerdown', e => {
+
+							if ( e.target.closest( 'button' ) ) return;
+							e.preventDefault();
+							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + e.timeStamp } );
+
+						} );
+						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ) ] } );
+						addEventListener( 'resize', onSize );
+						onKey = e => { if ( e.key === 'Enter' && overlay?.querySelector( '.enter' ) ) leave(); };
+						addEventListener( 'keydown', onKey );
+						return true;
+
+					},
+					progress( value, label ) { send?.( { progress: value, label } ); },
+					ready() {
+
+						if ( ! overlay || overlay.querySelector( '.enter' ) ) return;
+						send( { ready: true } );
+						const box = document.createElement( 'div' );
+						box.className = 'enter';
+						const button = document.createElement( 'button' );
+						button.type = 'button'; button.id = 'enter'; button.textContent = 'Enter the city';
+						button.addEventListener( 'click', leave );
+						const note = document.createElement( 'span' );
+						note.textContent = 'or keep playing as long as you like';
+						box.append( button, note );
+						overlay.append( box );
+
+					},
+					leave,
+				};
+
+			} )();
+		</script>
 		<script type="module" src="/src/drive-app/city/main.js"></script>
 	</body>
 </html>

@@ -389,7 +389,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true, exclude, extras = null } = {} ) {
+export function buildCity( city, { trees = true, exclude, extras = null, look = null } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -409,7 +409,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 	water.name = 'water';
 	colliders.add( water );
 
-	colliders.add( buildGround( ground, city ) );
+	colliders.add( buildGround( ground, city, look ) );
 	buildRoads( city, colliders, group, at );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
@@ -428,7 +428,7 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
-function buildGround( ground, city = null ) {
+function buildGround( ground, city = null, look = null ) {
 
 	// Plain land is grass (yards, verges, the gaps between things) except round the big buildings,
 	// where it's paved: each of those marks the ground's points within 14 m of its footprint's box.
@@ -454,7 +454,9 @@ function buildGround( ground, city = null ) {
 
 	const { columns, rows, spacing, west, north, heights, kinds } = ground;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
-	const palette = names.map( name => new Color( KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	// (A region's own lawn and park greens, where looks.js gives them: drier ones in a dry place.)
+	const palette = names.map( name => new Color( look?.ground?.[ name ] ?? KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	const yard = look?.ground?.yard ? new Color( look.ground.yard ) : YARD;
 	const sea = names.indexOf( 'sea' );
 	const position = new Float32Array( columns * rows * 3 );
 	const colour = new Float32Array( columns * rows * 3 );
@@ -465,7 +467,7 @@ function buildGround( ground, city = null ) {
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
 		const land = names[ kinds[ i ] ] === 'land';
-		const tint = land && city && ! paved[ i ] ? YARD : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		const tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}

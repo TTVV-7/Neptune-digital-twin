@@ -34,6 +34,7 @@ import { buildProps, loadProps, loadTrees } from './props.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
+import { lookOf } from './looks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -97,6 +98,7 @@ scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 1, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
+let lookOff = false;
 cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
@@ -148,7 +150,8 @@ const state = { vehicle: null, entry: null, start: null };
 // --- the menu ---------------------------------------------------------------------------
 
 const vehicles = ( await loadVehicles() ).filter( v => ! rideLocked( v ) );
-fill( $( 'city' ), CITIES.map( c => [ c.id, c.name ] ) );
+// (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
+fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
 fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
@@ -171,9 +174,15 @@ function showMenu( paused = false ) {
 async function openCity( id ) {
 
 	const spec = CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
-	$( 'loading' ).hidden = false;
+	// The keep-it-up game (city/index.html) covers the wait where it can; else the small note does.
+	const load = window.cityLoad;
+	$( 'loading' ).hidden = !! load?.start( spec.name );
+	// Tell it how far along we are, and let the page breathe so its taps get through.
+	const stage = async ( value, label ) => { load?.progress( value, label ); if ( load?.active ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	$( 'go' ).disabled = true;
 	try {
+
+		await stage( 0.04, 'Fetching the map' );
 
 		const data = await loadCity( spec.file );
 		if ( city ) {
@@ -194,6 +203,7 @@ async function openCity( id ) {
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
+		await stage( 0.12, 'Reading the streets' );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		const extras = await loadExtras( spec.file );
@@ -213,7 +223,7 @@ async function openCity( id ) {
 			if ( res.ok ) {
 
 				for ( const record of await res.json() ) data.buildings.push( record );
-				data.moreCredit = ' · More buildings: Overture Maps Foundation (Microsoft, City of Vancouver), ODbL';
+				data.moreCredit = ` · More buildings: Overture Maps Foundation (${ spec.moreSources ?? 'Microsoft' }), ODbL`;
 
 			}
 
@@ -278,17 +288,20 @@ async function openCity( id ) {
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
 		const onFeature = featureTest( features );
 
-		const built = buildCity( data, { exclude: hero?.exclude, extras } );
+		await stage( 0.3, 'Raising the buildings' );
+		const built = buildCity( data, { exclude: hero?.exclude, extras, look: lookOf( spec ) } );
 		const onStream = streamTest( streams );
 		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
+		await stage( 0.5, 'Opening the shops' );
 		const shopList = await loadShops( spec.file );
 		built.shops = buildShops( shopList, built.footprints, built.heightAt );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
+		await stage( 0.56, 'Laying the sidewalks' );
 		const walkData = await loadWalks( spec.file );
 		if ( walkData ) {
 
@@ -338,6 +351,7 @@ async function openCity( id ) {
 		// Painted crossings where OpenStreetMap maps them.
 		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The mountains and shores round it, out to the horizon.
+		await stage( 0.66, 'Shaping the mountains' );
 		const far = await loadFar( spec.file );
 		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
 		built.farCredit = far?.credit;
@@ -348,6 +362,7 @@ async function openCity( id ) {
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
+		await stage( 0.72, 'Planting the trees' );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ) } );
 		useFastRaycast( built.colliders );
 		scene.add( built.group );
@@ -355,7 +370,7 @@ async function openCity( id ) {
 		try {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
 			built.group.add( props.group );
 			built.props = props;
 			built.treeCredit = !! streetTrees;
@@ -378,6 +393,7 @@ async function openCity( id ) {
 
 		}
 
+		await stage( 0.82, 'Parking the cars' );
 		// The construction library's models: cars for the parked boxes, the port's
 		// machines, trains.
 		try {
@@ -447,6 +463,7 @@ async function openCity( id ) {
 
 		}
 
+		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
@@ -480,6 +497,7 @@ async function openCity( id ) {
 
 		$( 'loading' ).hidden = true;
 		$( 'go' ).disabled = false;
+		load?.ready();
 
 	}
 
@@ -579,7 +597,6 @@ const quality = {
 };
 // (Not for the tests' software renderer, which is slow whatever's drawn.)
 quality.off = navigator.webdriver || new URLSearchParams( location.search ).get( 'quality' ) === 'high';
-let lookOff = false;
 
 function resize( ratio ) {
 
