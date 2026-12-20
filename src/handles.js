@@ -146,7 +146,20 @@ export function toScreen( point, camera, rect, target = {} ) {
 // together, turned about their middle: sidebar.js) is applied with that instead of models.apply.
 // onRaised( entry, before, after ): a flatten area's raise arrow was let go, having changed its
 // params from `before` to `after` (a step of its own, raise.js, rather than onPress/onEnd's).
-export function createHandles( { scene, camera, canvas, models, onPress = () => {}, onEnd = () => {}, onRaised = () => {} } ) {
+// When a point was added to its outline or taken out, onEnd's second argument says so: { from: its
+// placement before ({ east, north, heading, params }), change: { inserted } or { removed } }, for
+// what's kept on its faces by number (face-renumber.js: rods set in a face); else null.
+export function createHandles( { scene, camera, canvas, models, onPress = () => {}, onEnd: ended = () => {}, onRaised = () => {} } ) {
+
+	// The point added or taken out since the handle was pressed (place), for onEnd.
+	let pointChange = null;
+	const onEnd = entry => {
+
+		const faces = pointChange?.entry === entry ? pointChange : null;
+		pointChange = null;
+		ended( entry, faces && { from: faces.from, change: faces.change } );
+
+	};
 
 	const applyTo = entry => entry.apply ? entry.apply() : models.apply( entry );
 	// Object snaps for a dragged point (setSnapPoint), or none.
@@ -721,7 +734,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 		const raw = kind.resize.withPoints( start.params, centred, { moved, height, ...change } );
 		const params = kindParams( kind, raw );
 		const refused = refusedPoints( kind, start.params, raw, params, centred );
-		return { east, north, heading: start.heading, params, ...refused ? { refused } : {} };
+		// A point added or taken out: what it was before, for the faces' numbers (onEnd).
+		const points = change.inserted !== undefined || change.removed !== undefined ? { from: { east: start.east, north: start.north, heading: start.heading, params: start.params }, change } : null;
+		return { east, north, heading: start.heading, params, ...refused ? { refused } : {}, ...points ? { points } : {} };
 
 	}
 
@@ -748,7 +763,9 @@ export function createHandles( { scene, camera, canvas, models, onPress = () => 
 	}
 
 	// Move, turn and resize an entry to a placement { east, north, heading, params }.
-	function place( entry, { east, north, heading, params, up: draftUp, snap: draftSnap } ) {
+	function place( entry, { east, north, heading, params, up: draftUp, snap: draftSnap, points = null } ) {
+
+		pointChange = points ? { entry, ...points } : null;
 
 		Object.assign( entry.state, { east, north, heading } );
 		if ( draftUp !== undefined ) Object.assign( entry.state, { up: draftUp, snap: draftSnap } );

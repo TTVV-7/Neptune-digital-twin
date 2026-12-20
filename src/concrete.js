@@ -1,3 +1,4 @@
+import { faceMap, keepFaces } from './face-renumber.js';
 import { COLUMN_LIFT, FOOTING_LIFT, SLAB_LIFT, WALL_LIFT, pourLift } from './lift.js';
 import {
 	BufferGeometry,
@@ -560,7 +561,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		resize: {
 			shape: params => params.shape === 'pad' ? 'rect' : 'points',
 			points: params => params.points ?? [],
-			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			withPoints: ( params, points, change ) => points.length > MAX_POINTS ? params : { ...keepFaces( params, faceMap( FOOTING, params, change ) ), points: points.map( ( [ u, v ] ) => [ u, v ] ) },
 			live: true,
 			label: params => params.shape === 'pad' ? `pad ${ params.width.toFixed( 2 ) } × ${ params.length.toFixed( 2 ) } m` : `${ pathOf( params.points ).length.toFixed( 1 ) } m · ${ params.width.toFixed( 2 ) } × ${ params.depth.toFixed( 2 ) } m`,
 		},
@@ -584,7 +585,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 		resize: {
 			shape: 'points',
 			points: params => params.points,
-			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			withPoints: ( params, points, change ) => points.length > MAX_POINTS ? params : { ...keepFaces( params, faceMap( WALL, params, change ) ), points: points.map( ( [ u, v ] ) => [ u, v ] ) },
 			live: true,
 			label: params => `${ pathOf( params.points ).length.toFixed( 1 ) } m · ${ params.thickness.toFixed( 2 ) } × ${ params.height.toFixed( 2 ) } m`,
 		},
@@ -627,7 +628,7 @@ export function setUpConcrete( { scene, camera, canvas, models, sidebar, panel, 
 			shape: 'points',
 			closed: true,
 			points: params => params.points,
-			withPoints: ( params, points ) => points.length > MAX_POINTS ? params : { ...params, points: points.map( ( [ u, v ] ) => [ u, v ] ) },
+			withPoints: ( params, points, change ) => points.length > MAX_POINTS ? params : { ...keepFaces( params, faceMap( SLAB, params, change ) ), points: points.map( ( [ u, v ] ) => [ u, v ] ) },
 			valid: params => isSimple( params.points ),
 			dimensions: true,
 			live: true,
