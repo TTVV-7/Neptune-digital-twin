@@ -34,7 +34,7 @@
 			#menu a { color: #9fd3ff; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#warmup { position: fixed; inset: 0; z-index: 50; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
-			#warmup canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+			#warmup canvas, #warmup iframe { border: 0; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 			#warmup .enter { position: absolute; left: 50%; bottom: calc( 84px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 			#warmup .enter button { padding: 14px 34px; font: 700 18px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.45 ); animation: warmup-pop 0.35s ease-out; }
 			#warmup .enter span { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
@@ -65,19 +65,24 @@
 		<div id="credit"></div>
 		<script>
 			// The keep-it-up game played while a city is built (public/city-warmup.js, in a worker where
-			// the browser can, so it stays smooth while this page is busy). main.js calls cityLoad's
+			// the browser can, so it stays smooth while this page is busy; and on a computer's Chromium
+			// in a sandboxed frame, public/city-warmup.html, which gets a process of its own there: a
+			// tap is then felt at once, where this page would hear of it only once it's free). main.js
+			// calls cityLoad's
 			// start, progress and ready; Enter (the button or the key) leaves the game for the menu. Tests
 			// and other automation skip it (?warmup=1 shows it anyway, ?warmup=0 never).
 			( function () {
 
 				const wanted = new URLSearchParams( location.search ).get( 'warmup' );
-				const off = wanted === '0' || ( navigator.webdriver && wanted !== '1' );
-				let overlay = null, send = null, onKey = null, onSize = null;
+				const off = wanted === '0' || ( navigator.webdriver && wanted !== '1' && wanted !== 'frame' );
+				// (Only Chromium says what it is this way; ?warmup=frame and ?warmup=page pick one.)
+				const framed = wanted === 'frame' || ( wanted !== 'page' && !! navigator.userAgentData && ! navigator.userAgentData.mobile );
+				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null;
 				const leave = () => {
 
 					if ( ! overlay ) return;
 					send( { stop: true } );
-					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize );
+					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize ); removeEventListener( 'message', onHeard );
 					overlay.remove(); overlay = null; send = null;
 
 				};
@@ -90,14 +95,37 @@
 						overlay = document.createElement( 'div' );
 						overlay.id = 'warmup';
 						const canvas = document.createElement( 'canvas' );
-						overlay.append( canvas );
 						document.body.append( overlay );
 						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: Number( localStorage.getItem( 'city-warmup-best' ) ) || 0, city };
 						const heard = message => { if ( message.best ) try { localStorage.setItem( 'city-warmup-best', message.best ); } catch ( e ) { /* private mode */ } };
-						let worker = null;
+						let worker = null, frame = null;
+						if ( framed ) {
+
+							// The game in its own frame: told what to do by messages, once it says it's there.
+							frame = document.createElement( 'iframe' );
+							frame.setAttribute( 'sandbox', 'allow-scripts' );
+							frame.title = 'A game to play while the city loads';
+							frame.src = '/city-warmup.html';
+							const queue = [ { start: { best: options.best, city } } ];
+							let loaded = false;
+							const post = message => frame.contentWindow?.postMessage( { cityWarmup: message }, '*' );
+							send = message => { if ( message.tap || message.size ) return; if ( loaded ) post( message ); else queue.push( message ); };
+							onHeard = e => {
+
+								const message = e.source === frame.contentWindow && e.data && e.data.cityWarmup;
+								if ( ! message ) return;
+								if ( message.loaded && ! loaded ) { loaded = true; queue.splice( 0 ).forEach( post ); }
+								if ( message.enter && overlay?.querySelector( '.enter' ) ) leave();
+								heard( message );
+
+							};
+							addEventListener( 'message', onHeard );
+							overlay.append( frame );
+
+						} else overlay.append( canvas );
 						try {
 
-							if ( canvas.transferControlToOffscreen && window.Worker ) {
+							if ( ! frame && canvas.transferControlToOffscreen && window.Worker ) {
 
 								const off = canvas.transferControlToOffscreen();
 								worker = new Worker( '/city-warmup.js' );
@@ -108,7 +136,7 @@
 							}
 
 						} catch ( e ) { worker = null; }
-						if ( ! worker ) {
+						if ( ! worker && ! frame ) {
 
 							// No worker canvas here: the same game on the page (it will stutter while the city builds).
 							const queue = [];

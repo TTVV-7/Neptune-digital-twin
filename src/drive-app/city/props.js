@@ -1,4 +1,5 @@
 import { streetImpacts } from './impacts.js';
+import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
 import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -287,7 +288,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
-	const impacts = streetImpacts( group, at );
+	const smash = smashing();
+	const impacts = streetImpacts( group, at, kind => smash?.score( kind ) );
 	// The squares never move: one group whose matrices three.js needn't walk every frame.
 	const fixed = new Group();
 	fixed.updateMatrixWorld = () => {};

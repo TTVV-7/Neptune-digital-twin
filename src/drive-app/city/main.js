@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Box3, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Box3, Color, Fog, Group, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -31,6 +31,8 @@ import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
+import { startSmash } from './smash.js';
+import { buildStunts } from './stunts.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -171,6 +173,31 @@ function showMenu( paused = false ) {
 
 }
 
+// Things knocked over (smash.js) pay as landed tricks do, a moment's worth together: a row of bins
+// is one line, and a bin, a table and a parked car at once are a combo.
+const hits = { kinds: new Map(), since: 0 };
+function scoreHit( name, points ) {
+
+	if ( hits.kinds.size === 0 ) hits.since = performance.now();
+	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
+	kind.count ++;
+	kind.points += points;
+	hits.kinds.set( name, kind );
+
+}
+
+function payHits() {
+
+	if ( hits.kinds.size === 0 || performance.now() - hits.since < 280 ) return;
+	const kinds = [ ...hits.kinds ].sort( ( a, b ) => b[ 1 ].points - a[ 1 ].points );
+	hits.kinds.clear();
+	const tricks = kinds.slice( 0, 3 ).map( ( [ name, { count, points } ] ) => ( { name: count > 1 ? `${ count } × ${ name }` : name, points } ) );
+	const rest = kinds.slice( 3 );
+	if ( rest.length ) tricks.push( { name: `+ ${ rest.reduce( ( sum, [ , kind ] ) => sum + kind.count, 0 ) } more`, points: rest.reduce( ( sum, [ , kind ] ) => sum + kind.points, 0 ) } );
+	if ( driver.active ) driver.payTricks( tricks, { boost: false } );
+
+}
+
 async function openCity( id ) {
 
 	const spec = CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
@@ -187,6 +214,7 @@ async function openCity( id ) {
 		const data = await loadCity( spec.file );
 		if ( city ) {
 
+			city.smash?.dispose();
 			city.props?.dispose();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
@@ -294,6 +322,11 @@ async function openCity( id ) {
 		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
+		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
+		// it their bins, tables, signs and parked cars as they place them.
+		const flung = new Group();
+		flung.name = 'flung';
+		built.smash = startSmash( flung, built.heightAt, scoreHit );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
 		const shopList = await loadShops( spec.file );
@@ -365,6 +398,7 @@ async function openCity( id ) {
 		await stage( 0.72, 'Planting the trees' );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ) } );
 		useFastRaycast( built.colliders );
+		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
@@ -435,6 +469,14 @@ async function openCity( id ) {
 
 					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) } );
 					built.group.add( built.features.group );
+					// Stunt spots: ramps to find and jump (stunts.js), solid, with the ones jumped before.
+					let foundBefore = [];
+					try { foundBefore = JSON.parse( localStorage.getItem( `city-stunts-${ spec.id }` ) ) ?? []; } catch ( err ) { /* none kept */ }
+					built.stunts = buildStunts( extras, built.heightAt, data.size, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || onPassage( e, n, 4 ), found: foundBefore } );
+					built.group.add( built.stunts.group );
+					built.colliders.add( built.stunts.colliders );
+					useFastRaycast( built.stunts.colliders );
+					console.info( 'City Drive: stunt spots', JSON.stringify( built.stunts.count ) );
 
 				}
 
@@ -664,6 +706,22 @@ renderer.setAnimationLoop( time => {
 	if ( driver.active ) driver.update( dt );
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
+	city?.smash?.update( driver, dt, east, north );
+	payHits();
+	// A stunt spot's ramp jumped: found, the first time, and worth more for it.
+	const jump = city?.stunts?.update( driver );
+	if ( jump ) {
+
+		if ( jump.first ) {
+
+			try { localStorage.setItem( `city-stunts-${ city.spec.id }`, JSON.stringify( city.stunts.keys() ) ); } catch ( err ) { /* private mode */ }
+			hud.flash?.( `Stunt spot found · ${ jump.found } of ${ jump.of }` );
+
+		}
+
+		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
+
+	}
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
 	city?.district?.update( camera.position );

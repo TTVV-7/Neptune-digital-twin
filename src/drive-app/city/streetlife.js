@@ -111,6 +111,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
+	// (What's hit and knocked over: smash.js.)
+	for ( const name in copies ) copies[ name ].smash = name;
 	const count = {}, spots = [];
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 

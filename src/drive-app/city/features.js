@@ -265,6 +265,8 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	const parts = kit();
 	const far = new Set( [ 'pole', 'billboard', 'flagpole', 'flag', 'rowTree', 'tub', 'crown', 'canopy', 'canopyBand', 'column', 'priceSign', 'priceBand', 'kiosk', 'kioskBand', 'motorhome', 'motorhomeStripe', 'trailer', 'trailerStripe', 'lamp' ] );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
+	// (What's hit and knocked over: smash.js.)
+	for ( const name in copies ) copies[ name ].smash = name;
 	const count = {}, spots = [];
 	const tally = ( name, by = 1 ) => { count[ name ] = ( count[ name ] ?? 0 ) + by; };
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, sx = 1, sy = 1, sz = 1, pitch = 0, lift = 0 ) => {
