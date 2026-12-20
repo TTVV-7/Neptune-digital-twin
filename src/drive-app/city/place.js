@@ -193,13 +193,21 @@ async function release( fetcher ) {
 // lat, lon: the middle; half: the square's half side (m); decodeElevation( url ) -> { width, height,
 // data } (RGBA bytes); progress( share, label ). Answers the city as loadCity gives it (the ground
 // read: heights in m and each spot's kind), and how long each part took.
-export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch } ) {
 
 	const began = Date.now();
 	const cos0 = Math.cos( lat * Math.PI / 180 );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
-	const south = lat - half / R * 180 / Math.PI, north = lat + half / R * 180 / Math.PI;
-	const west = lon - half / ( R * cos0 ) * 180 / Math.PI, east = lon + half / ( R * cos0 ) * 180 / Math.PI;
+	// The square's half side: as asked, or (below) by how built-up the place is.
+	let half = asked ?? 1100, south, north, west, east;
+	const frame = () => {
+
+		south = lat - half / R * 180 / Math.PI; north = lat + half / R * 180 / Math.PI;
+		west = lon - half / ( R * cos0 ) * 180 / Math.PI; east = lon + half / ( R * cos0 ) * 180 / Math.PI;
+
+	};
+
+	frame();
 	const tileX = ( lo, z ) => ( lo + 180 ) / 360 * 2 ** z;
 	const tileY = ( la, z ) => ( 1 - Math.asinh( Math.tan( la * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** z;
 	const lonOf = ( x, z ) => x / 2 ** z * 360 - 180;
@@ -214,6 +222,25 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 
 	progress( 0.02, 'Finding the map' );
 	const version = await release( fetcher );
+	// A small town gets a wider square than a city's middle: about 11,000 buildings' worth, from
+	// 2.2 to 6 km across, by the most built-up of the nine map tiles around the spot.
+	if ( ! asked ) try {
+
+		const archive = new PMTiles( `${ BUCKET }/tiles/${ version }/buildings.pmtiles` );
+		const z = 14, x = Math.floor( tileX( lon, z ) ), y = Math.floor( tileY( lat, z ) );
+		const counts = await Promise.all( [ - 1, 0, 1 ].flatMap( dx => [ - 1, 0, 1 ].map( async dy => {
+
+			const tile = await archive.getZxy( z, x + dx, y + dy );
+			return tile?.data ? new VectorTile( new Pbf( new Uint8Array( tile.data ) ) ).layers.building?.length ?? 0 : 0;
+
+		} ) ) );
+		const side = 2 * Math.PI * R * cos0 / 2 ** z / 1000;
+		const density = Math.max( 1, Math.max( ...counts ) / ( side * side ) );
+		half = Math.round( Math.max( 1100, Math.min( 3000, Math.sqrt( 11000 / density ) * 500 ) ) / 100 ) * 100;
+		frame();
+
+	} catch { /* the usual size */ }
+
 	// Each theme's layers, a tile at a time: features as [ kind of shape, rings or lines in m, properties ],
 	// polygons cut to their own tile so the halves of one that crosses a tile's edge meet without overlap.
 	async function read( theme, most ) {
@@ -446,6 +473,20 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 
 	}
 
+	// A row or column of the model that's far off both its neighbours 30 m either side, which agree
+	// with each other, is a fault in it: it takes their middle.
+	for ( const [ dr, dc ] of [ [ 3, 0 ], [ 0, 3 ] ] ) {
+
+		const from = heights.slice();
+		for ( let r = dr; r < rows - dr; r ++ ) for ( let c = dc; c < columns - dc; c ++ ) {
+
+			const a = from[ ( r - dr ) * columns + c - dc ], b = from[ ( r + dr ) * columns + c + dc ], mid = ( a + b ) / 2;
+			if ( Math.abs( from[ r * columns + c ] - mid ) > 60 + Math.abs( a - b ) * 1.5 ) heights[ r * columns + c ] = mid;
+
+		}
+
+	}
+
 	// (The model's steps and the roofs it sometimes keeps, smoothed a little.)
 	for ( let pass = 0; pass < 2; pass ++ ) {
 
@@ -542,7 +583,9 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 			const t = tiles.get( `${ tx },${ ty }` );
 			if ( ! t ) return null;
 			const i = ( ( py - ty * 256 ) * t.width + ( px - tx * 256 ) ) * 4;
-			return t.data[ i ] * 256 + t.data[ i + 1 ] + t.data[ i + 2 ] / 256 - 32768;
+			const h = t.data[ i ] * 256 + t.data[ i + 1 ] + t.data[ i + 2 ] / 256 - 32768;
+			// (Some tiles carry a row of nonsense, kilometres down: no land is below the Dead Sea's shore.)
+			return h < - 450 || h > 8900 ? null : h;
 
 		};
 

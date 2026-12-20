@@ -308,7 +308,7 @@ function placeSpec() {
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Built just now from the open map, a square about 2 km across. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ] } };
+	return { id: 'place', name, blurb: 'Built just now from the open map. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ] } };
 
 }
 
@@ -343,6 +343,7 @@ async function openCity( id ) {
 		if ( spec.place ) {
 
 			const made = await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
+			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
 			data = made.city;
 			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
 
