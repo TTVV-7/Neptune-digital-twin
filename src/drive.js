@@ -2868,6 +2868,8 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (An app may want to hear of it: City Drive marks the wall and the car.)
+		this.onWall?.( into, wall );
 		// (A far world's spin is the ground's: none carried into the sky.)
 		if ( this.flying ) this.spin = 0;
 		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.

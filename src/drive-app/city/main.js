@@ -32,7 +32,9 @@ import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from '
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
+import { HARD, startDamage } from './damage.js';
 import { buildStunts } from './stunts.js';
+import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -120,7 +122,7 @@ const hud = createDriveHud( $( 'hud' ) );
 const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
 const driver = new Driver( {
 	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => showMenu( true ),
-	fly: false, booster: true, drift: true, crash: 'launch', plane: true, effects: { detail: 1, calm: false },
+	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
 
 // Drive as World Drive does for this browser: its pause menu's Realistic driving and Real physics
@@ -173,12 +175,61 @@ function showMenu( paused = false ) {
 
 }
 
+// What a crash leaves (damage.js): marks on the walls, and the car's own damage, shown top right.
+const damage = startDamage();
+scene.add( damage.group );
+const wallProbe = new Raycaster();
+const wallNormal = new Vector3(), wallFrom = new Vector3();
+function showDamage() {
+
+	const box = $( 'damage' ), left = 1 - damage.state.car;
+	box.hidden = damage.state.car <= 0.01 || ! driver.active;
+	box.querySelector( 'b' ).style.width = `${ Math.round( left * 100 ) }%`;
+	box.classList.toggle( 'bad', left < 0.6 );
+	box.classList.toggle( 'worst', left < 0.3 );
+
+}
+
+function hurtCar( by ) {
+
+	if ( damage.hurt( by ) ) {
+
+		// Wrecked: stopped where it is, the multiplier gone, mended in a moment.
+		driver.speed = 0;
+		driver.boost = null;
+		driver.mult = 1;
+		driver.showScore();
+		hud.flash?.( 'Wrecked! Patching it up…', 'crash' );
+
+	}
+
+	showDamage();
+
+}
+
+driver.onWall = ( into, wall ) => {
+
+	if ( into < HARD || ! city ) return;
+	// Where on the wall: looked for from the car's side of it, so the mark lies on the wall itself.
+	wallNormal.set( - wall.east, 0, wall.north );
+	const point = driver.contact( wall ).point;
+	wallProbe.set( wallFrom.copy( point ).addScaledVector( wallNormal, 1.2 ), wallNormal.clone().negate() );
+	wallProbe.far = 4;
+	const hit = wallProbe.intersectObject( city.colliders, true )[ 0 ];
+	damage.wall( hit ? hit.point : point, wallNormal, into );
+	if ( into >= 9 ) scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
+	hurtCar( ( into - HARD ) / 85 );
+
+};
+
 // Things knocked over (smash.js) pay as landed tricks do, a moment's worth together: a row of bins
 // is one line, and a bin, a table and a parked car at once are a combo.
 const hits = { kinds: new Map(), since: 0 };
 function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
+	// (Cars and the heavier things hurt the car a little too.)
+	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( points >= 200 ? 0.07 : 0.035 );
 	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
 	kind.count ++;
 	kind.points += points;
@@ -303,6 +354,15 @@ async function openCity( id ) {
 			return true;
 
 		} ) );
+		// The overhead wires the map has (scripts/make-wires.py).
+		let wires = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.wires.json' ) );
+			if ( res.ok ) wires = await res.json();
+
+		} catch ( err ) { /* a city without them */ }
+
 		// The running water the map has as lines (scripts/make-streams.py).
 		let streams = null;
 		try {
@@ -465,10 +525,17 @@ async function openCity( id ) {
 
 				}
 				// The squares, courtyards and the rest of what the map has (features.js).
+				// Wires between the poles: planned first, so each pole's arm is square to its wires.
+				const wirePlan = planWires( wires, features?.poles ?? [] );
+				built.wires = buildWires( wirePlan, built.heightAt );
+				built.group.add( built.wires.group );
+				console.info( 'City Drive: wires', JSON.stringify( built.wires.count ) );
 				if ( features ) {
 
-					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) } );
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ), poleTurn: wirePlan.turn, morePoles: wirePlan.unmapped } );
 					built.group.add( built.features.group );
+					// (Where the gas stations are: a hurt car's mended there.)
+					built.pumps = ( features.fuel ?? [] ).map( ( [ e10, n10 ] ) => [ e10 / 10, n10 / 10 ] );
 					// Stunt spots: ramps to find and jump (stunts.js), solid, with the ones jumped before.
 					let foundBefore = [];
 					try { foundBefore = JSON.parse( localStorage.getItem( `city-stunts-${ spec.id }` ) ) ?? []; } catch ( err ) { /* none kept */ }
@@ -708,6 +775,18 @@ renderer.setAnimationLoop( time => {
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();
+	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
+	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
+	if ( damage.state.wrecked > 0 ) driver.speed = 0;
+	if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
+	if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
+
+		damage.mend();
+		hud.flash?.( 'Fixed up at the gas station' );
+		showDamage();
+
+	}
+
 	// A stunt spot's ramp jumped: found, the first time, and worth more for it.
 	const jump = city?.stunts?.update( driver );
 	if ( jump ) {
@@ -776,7 +855,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { damage, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
