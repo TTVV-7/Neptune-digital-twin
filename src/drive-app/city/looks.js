@@ -31,7 +31,7 @@ export const LOOKS = {
 		// Palms on the sand too, one per this many m² (a beach is otherwise bare).
 		sand: { kind: 'palm', each: 2600 },
 		// Lawns and parks a drier green than the rain coast's.
-		ground: { yard: 0x9aa868, green: 0x7f9a55 },
+		ground: { yard: 0x9aa868, green: 0x7f9a55, dry: 0.8 },
 	},
 };
 
