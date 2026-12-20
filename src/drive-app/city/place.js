@@ -1,6 +1,6 @@
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
-import { PbfReader } from 'pbf';
+import Pbf from 'pbf';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
@@ -228,7 +228,7 @@ export async function buildPlace( { lat, lon, half = 1100, name = 'Somewhere', d
 			const tile = await archive.getZxy( z, x, y );
 			if ( ! tile?.data ) return;
 			bytes += tile.data.byteLength;
-			const vt = new VectorTile( new PbfReader( new Uint8Array( tile.data ) ) );
+			const vt = new VectorTile( new Pbf( new Uint8Array( tile.data ) ) );
 			for ( const layer in vt.layers ) {
 
 				const L = vt.layers[ layer ], E = L.extent;
