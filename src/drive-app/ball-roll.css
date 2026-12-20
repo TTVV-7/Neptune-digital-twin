@@ -169,3 +169,32 @@ body.touch #drive-ui .ball-chip {
 
 /* In the arena on a touch screen, BOOST is always there (and HOP reads JUMP, see ball-roll.js). */
 body.ball-arena .dhud .dhud-touch .booster[hidden] { display: flex; }
+
+/* SLIDE (the power slide, held), on a touch screen in the arena only: in the inner column over BOOST
+   (a phone held upright: over BRAKE, BOOST being up the edge there). */
+.dhud .dhud-touch .ball-slide { display: none; }
+
+body.ball-arena .dhud .dhud-touch .ball-slide {
+	display: flex;
+	width: 76px;
+	height: 56px;
+	right: calc( var( --drive-hud-side, 16px ) + 88px );
+	bottom: calc( var( --drive-hud-bottom, 28px ) + 156px );
+	font-size: 12px;
+	background: rgba( 47, 230, 200, 0.4 );
+}
+
+@media ( orientation: portrait ) and ( max-width: 520px ) {
+
+	body.ball-arena .dhud .dhud-touch .ball-slide { bottom: calc( var( --drive-hud-bottom, 28px ) + 88px ); }
+
+}
+
+@media ( max-height: 420px ) {
+
+	body.ball-arena .dhud .dhud-touch .ball-slide {
+		bottom: calc( var( --drive-hud-bottom, 28px ) + 132px );
+		height: 48px;
+	}
+
+}

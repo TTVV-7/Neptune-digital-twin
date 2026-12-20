@@ -8692,22 +8692,48 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   the ceiling it's pressed onto what it's on (0.55 of gravity), grips sideways, accelerates to
   40 m/s (144 km/h), 65 with the boost; slower than 7 m/s on a wall or the ceiling it lets go and
   falls, and slow on a slope with nothing pressed it swings round and rolls down it. It always lands
-  on its wheels (an arcade car). Space jumps (13 m/s off what it's on); again within 1.5 s in the
-  air, a second jump, or with a way held a dodge that way (18 m/s); Shift or B boosts; in the air
-  W/S tip its nose, A/D turn it, Q/E roll it; X slides; R puts it back at the kickoff spot. On a
-  touch screen HOP reads JUMP and BOOST is always there. Gravity is 13 m/s² for the car and the ball
-  (a fall from the ceiling about 3 s, like that field's in proportion). Stepped 120 times a second
+  on its wheels (an arcade car; its model is eased onto them, `POSE_EASE`, not snapped). Its steering
+  eases in and out (`CAR.steerEase`; Tom, Dec 19: "it's not smooth"). Space jumps (Tom: "that double
+  pop"): a tap is a small pop (8.3 m/s off what it's on), held it lifts on for 0.2 s (twice the speed);
+  again within 1.5 s in the air, a second pop (8.3 m/s up off its own up, any fall stopped first so
+  it always kicks), or with a way held a dodge that way (14 m/s). (Those and the gravity are that
+  field's numbers in proportion to its size, since Dec 19 late: with the first, lighter gravity
+  every jump hung, Tom: "the speed at which you jump is different".) Each pop has its own
+  short sound (`popSound`). Shift or B boosts while its **boost tank** lasts (ours: no pads to drive
+  over): a full tank is 3.3 s of boost, it fills itself in about 7 s from half a second after the
+  boost's let go, every real hit on the ball puts 15% back and a goal fills it; it's on the HUD's
+  boost gauge. A dodge flips the car once over the way it dodged in 0.65 s (`flipped`:
+  forward nose down and over, sideways a roll; for the look only, what drives it is untouched; Tom,
+  Dec 19: "it doesn't directionally kind of rotate"). In the air W/S tip its nose, A/D turn it, Q/E
+  roll it (not during a flip). **X is the power slide** (Tom, Dec 19; SLIDE on a touch screen, a
+  button `ball-roll.js` adds in the arena): held, the sideways grip drops (`CAR.slide`), it turns
+  1.5 times as fast and keeps going the way it was while its nose comes round; let go, the grip
+  comes back over a moment and most of the sideways speed it takes goes into the way the car points,
+  so it comes out at pace. R puts it back at the kickoff spot. On a touch screen HOP reads JUMP and
+  BOOST is always there. Gravity is 18.5 m/s² for the car and the ball
+  (a fall from the ceiling 2.5 s, like that field's in proportion; 13 until Dec 19). Stepped 120 times a second
   with the ball, so nothing's missed on a slow frame.
-- **The camera inside** (`placeCamera` in `ball-roll.js`): behind the car on the line from the ball
-  (the ball cam, on unless turned off with Y or the chip's **Ball cam**, kept as
-  `world-drive.ball-cam`) or along the car, 11 m back and 3.6 m up off what the car's on. Its up
-  eases after the car's up on a wall or the ceiling, and goes back to the world's in the air. It's
-  kept 1.5 m inside the arena (`keepIn`), so it never goes out through a wall.
+- **The camera inside** (`stepCamera` in `ball-arena.js`, put in the world by `placeCamera`): always
+  the right way up, whatever the car's on (Tom, Dec 19, of the first one, whose up followed the
+  car's onto the walls: "it's ball oriented, but it doesn't flip the camera. Like, camera stays in
+  the same view"). It's behind the car on the line from the ball along the floor (the ball cam, on
+  unless turned off with Y or the chip's **Ball cam**, kept as `world-drive.ball-cam`) or behind
+  the way the car's going, 11 m back and 3.6 m up, a little lower for a ball high above and higher
+  for one below. It swings round (4.5 rad/s at most) rather than jumping when the ball passes over
+  the car, follows the car's place quickly rather than rigidly so landings don't shake it, and is
+  kept 1.5 m inside the arena (`keepIn`) and at least 7 m off the car, so against a wall or under
+  the ceiling it slides along the surface rather than going out through it.
 - **The ball** (`stepBall`): gravity, a little drag, bounces off any surface (0.6 of the speed into
   it back; a gentle touch just rolls on), rolling resistance along it. **The car** meets it as a
   capsule the car's size (`hit`); the ball takes the car's speed into it with a bounce and a small
   kick, sent along the touch's line turned toward the car's nose and only 0.65 as steeply up off
-  what the car's on (Tom, Dec 18: "should hit forward"), and the car loses a little speed.
+  what the car's on (Tom, Dec 18: "should hit forward"), or 0.16 with the car's wheels down
+  (`HIT.roll`: driven into on the floor the ball rolls on with a small hop; it was thrown 15 m up,
+  Tom, Dec 19: "it bounces up for some reason"), and the car loses a little speed. A kickoff
+  drops the ball from 1.5 m.
+- **The car's model** never shows through the floor or a wall (Tom, Dec 19: "you kind of stick out
+  the wall sometimes"): it flips over its own middle, not its wheels, and as it's turned each frame
+  its box is checked against the arena and moved in by what would be through (`clearOf`).
 - **Goals**: one let into the middle of each end wall, its mouth 51 m across and 18 m high, its box
   25 m deep, the floor flat right into it. The ahead goal is lit teal, the one behind amber; steel
   posts and bar, faint nets (`goalShape`). All of the ball past the end wall's line (`goalIn`) is a
@@ -8725,8 +8751,9 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
 - **Costs nothing to run**: no Worker calls, no new tables, no APIs. Stats: `ball` metric (`hit`,
   `kick`, `goal`).
 - **Tested** by `npm run test:drive-ball-arena` (the arena's surfaces; the car driving up side, end
-  and corner walls, holding on them, falling off slow and landing upright, the ceiling, jumps,
-  double jumps and dodges, two minutes of random driving never out or stuck; the ball falling,
+  and corner walls, holding on them, falling off slow and landing upright, the ceiling, a tap's and
+  a held jump, double jumps and dodges, the boost tank, the steering's ease, the camera level and
+  inside on a lap over the ceiling and never snapping round, two minutes of random driving never out or stuck; the ball falling,
   bouncing, staying in when kicked anywhere, scoring down the middle and not wide; the car's hits)
   and `npm run test:drive-ball` (points and kicks). Playtest with screenshots:
   `node scripts/shots-ball-arena.mjs <folder> [ride] [phone]` (drop-in, a hit, up a side wall and

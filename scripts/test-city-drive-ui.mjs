@@ -146,6 +146,39 @@ test( 'bridges are decks high over the water, found as the ground', async () => 
 
 } );
 
+test( 'a car park under a building is driven down into from the street', async () => {
+
+	// From 6 m out from the nearest way in with a hall under it, facing in, held down till it's on
+	// the hall's floor: through the wall's opening, down the ramp under the ground.
+	const park = await page.evaluate( () => {
+
+		const { driver, city } = window.cityDrive;
+		const spot = city.parking.parkades.spots[ 0 ];
+		if ( ! spot ) return null;
+		const sin = Math.sin( spot.heading ), cos = Math.cos( spot.heading );
+		document.getElementById( 'resume' ).click();
+		Object.assign( driver, { east: spot.out[ 0 ] + sin * 8, north: spot.out[ 1 ] + cos * 8, y: spot.ground + 0.3, heading: spot.heading * 180 / Math.PI, course: spot.heading * 180 / Math.PI, speed: 0 } );
+		return { floor: spot.floor, ground: spot.ground, count: city.parking.count };
+
+	} );
+	assert.ok( park, 'there is a car park with a hall under a building' );
+	assert.ok( park.count.parkades >= 3 && park.count.cars > 20, `halls with parked cars (${ JSON.stringify( park.count ) })` );
+	await page.keyboard.down( 'KeyW' );
+	const down = await page.waitForFunction( floor => window.cityDrive.driver.y < floor + 0.6, park.floor, { timeout: 240000 } ).then( () => true, () => false );
+	await page.keyboard.up( 'KeyW' );
+	await shot( 'city-parkade' );
+	const end = await page.evaluate( () => {
+
+		const { driver, groundAt } = window.cityDrive;
+		return { y: driver.y, under: groundAt( driver.east, driver.north, driver.y + 1 ) };
+
+	} );
+	assert.ok( down, `it drove down to the hall's floor at ${ park.floor.toFixed( 1 ) } m (it's at ${ end.y.toFixed( 1 ) } m, the street at ${ park.ground.toFixed( 1 ) } m)` );
+	assert.equal( end.under?.what, 'parkade' );
+	await page.keyboard.press( 'Escape' );
+
+} );
+
 test( 'no page errors', () => {
 
 	assert.deepEqual( errors, [] );

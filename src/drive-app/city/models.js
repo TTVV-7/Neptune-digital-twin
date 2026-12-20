@@ -169,7 +169,7 @@ export function loadNearModels() {
 // copy's colour instead of white times it.
 // A copy within `close.z` m of (close.x, close.y) (the scene's x and z) isn't drawn: its close-up
 // model stands there instead. (Its shadow's left out the same way, by `depth`.)
-function paint( close ) {
+export function paint( close ) {
 
 	const hide = shader => {
 
@@ -282,6 +282,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const curbCells = new Map();
 	const walkLift = ( x, y ) => ( onWalk?.( x, y ) ? 0.36 : 0 );
 	let parkedCount = 0, people = 0, roadworks = 0;
+	// The road works' digging: trenches, their shoring and spoil.
+	const digs = new Solid();
 	for ( const [ id, road ] of roads.entries() ) {
 
 		const [ , width, kind, decks ] = road;
@@ -341,8 +343,49 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 				if ( hash( id, 96 ) < 0.6 ) set( 'grabtruck', works.from + 17, lane, works.side > 0 ? 0 : Math.PI );
 				else set( 'gravel', works.from + 17, lane, hash( id, 97 ) * 6 );
 				set( 'drum', works.from + 11.5, line + works.side * 0.5 );
-				set( `worker${ 1 + Math.floor( hash( id, 98 ) * 4 ) }`, works.from + 10.5, lane + 0.4, hash( id, 99 ) * 6 );
-				set( `worker${ 1 + Math.floor( hash( id, 100 ) * 4 ) }`, works.from + 12.5, lane - 0.5, hash( id, 101 ) * 6 );
+				const kerbside = works.side * ( width / 2 - 0.65 );
+				set( `worker${ 1 + Math.floor( hash( id, 98 ) * 4 ) }`, works.from + 10.5, kerbside, hash( id, 99 ) * 6 );
+				set( `worker${ 1 + Math.floor( hash( id, 100 ) * 4 ) }`, works.from + 12.5, kerbside, hash( id, 101 ) * 6 );
+				// A trench cut along the lane: dark down inside, one wall catching the light, timber
+				// along its edges, and what came out of it heaped at the end.
+				{
+
+					const mid = works.side * ( width / 2 - 1.95 ), t0 = works.from + 8.5, t1 = works.from + 14.5;
+					const pt = ( d, off, y ) => {
+
+						const spot = along( d, off );
+						return spot ? [ - spot[ 0 ], at( spot[ 0 ], spot[ 1 ] ) + y, spot[ 1 ] ] : null;
+
+					};
+
+					const up = [ 0, 1, 0 ];
+					const strip = ( d0, d1, o0, o1, y, hex ) => {
+
+						const c = [ pt( d0, o0, y ), pt( d0, o1, y ), pt( d1, o1, y ), pt( d1, o0, y ) ];
+						if ( c.every( Boolean ) ) digs.quad( ...c, up, hex );
+
+					};
+
+					for ( let d = t0; d < t1 - 0.01; d += 2 ) {
+
+						strip( d, d + 2, mid - 0.5, mid + 0.5, 0.075, 0x14110e );
+						strip( d, d + 2, mid + 0.22, mid + 0.5, 0.08, 0x4a3a2a );
+						strip( d, d + 2, mid + 0.05, mid + 0.22, 0.08, 0x2a211a );
+						for ( const edge of [ - 0.56, 0.56 ] ) strip( d, d + 2, mid + edge - 0.06, mid + edge + 0.06, 0.15, 0xa58454 );
+
+					}
+
+					for ( const d of [ t0, t1 ] ) strip( d - 0.06, d + 0.06, mid - 0.62, mid + 0.62, 0.15, 0xa58454 );
+					const heap = along( t1 + 1.3, mid );
+					if ( heap ) {
+
+						const y = at( heap[ 0 ], heap[ 1 ] );
+						digs.shell( heap[ 0 ], heap[ 1 ], y, y + 0.75, 1.15, 0.1, 0x6b5338, 9 );
+						digs.shell( heap[ 0 ] + 0.9, heap[ 1 ] + 0.5, y, y + 0.45, 0.7, 0.08, 0x5f4c36, 8 );
+
+					}
+
+				}
 				roadworks ++;
 
 			}
@@ -443,7 +486,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		if ( hash( i, 1 ) < 0.6 ) {
 
 			const [ sx, sy ] = place( width / 2 + 2.6, 4 );
-			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? Math.PI : 0 ), 0xffffff, 1, walkLift( sx, sy ) );
+			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? - 1 : 1 ) * Math.PI / 2, 0xffffff, 1, walkLift( sx, sy ) );
 
 		}
 
@@ -586,6 +629,14 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		}
 
 		sites ++;
+
+	}
+
+	if ( digs.position.length ) {
+
+		const dug = digs.mesh( new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ), 'digs' );
+		dug.receiveShadow = true;
+		group.add( dug );
 
 	}
 
@@ -740,6 +791,12 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	return {
 		group, used,
+		// More parked cars to swap for models close up (parkade.js's, built after these).
+		addCars( more ) {
+
+			carCells.push( ...more );
+
+		},
 		count: { parked: parkedCount, people, trains, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
 		update( camera ) {
 

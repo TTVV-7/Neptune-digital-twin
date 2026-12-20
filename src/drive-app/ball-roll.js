@@ -2,7 +2,7 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasT
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { ARENA, BALL, GOAL, LINE, depth, goalIn, hit, inward, keepIn, kickoff, newCar, stepBall, stepCar, vec } from './ball-arena.js';
+import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
@@ -14,8 +14,9 @@ import { WORLDS } from './worlds.js';
 // into its walls and its walls into its ceiling, and the car drives on all of them, jumps, dodges
 // and boosts; the ball and the car share its gravity. A goal in each end wall: the ball all the way
 // in is a goal (a burst, a sound, GOAL! and a trick), and it's back to the kickoff. Out and in by
-// the chip's buttons (Exit arena, Enter arena), never doors. Its camera stays inside the walls and
-// keeps the ball in view (the ball cam, Y or the chip's button). The ball's made in Blender
+// the chip's buttons (Exit arena, Enter arena), never doors. Its camera stays inside the walls, the
+// right way up whatever the car's on, and keeps the ball in view (the ball cam, Y or the chip's
+// button; ball-arena.js's stepCamera). The ball's made in Blender
 // (scripts/blender/ceres-ball.py, packed to rides/ceres-ball.glb). Nothing here talks to the
 // Worker. The longest kick is kept in this browser.
 
@@ -26,9 +27,8 @@ const CAM_KEY = 'world-drive.ball-cam';
 const KICKOFF_BACK = 40;
 // Put down outside by Exit arena: this far out from a long side, facing away.
 const OUT = 24;
-// The chase camera inside: this far behind the car and up off what it's on (m), and kept this far
-// in from the walls.
-const CAM = { back: 11, up: 3.6, look: 1.4, room: 1.5 };
+// How fast (1/s) the car's model turns after the car (a landing's snap onto its wheels eased).
+const POSE_EASE = 24;
 const _v = new Vector3();
 const _w = new Vector3();
 const _m = new Matrix4();
@@ -106,6 +106,8 @@ function camSaved() {
 
 // The arena's frame (x right, y ahead, z up) in its group's (y up, -z ahead).
 const toGroup = ( p, out = _v ) => out.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
+// (And back: a way in the group's frame, in the arena's.)
+const fromGroup = v => [ v.x, - v.z, v.y ];
 
 // app: bodyOf( id ), driver, root (#drive-ui), toast( text, ms ), stats, busy() (a challenge's run:
 // no arena then).
@@ -133,9 +135,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	let drawn = null;
 	// Its spin while it's off everything: the axis (the group's frame) and the rate (rad/s).
 	const spin = { axis: new Vector3( 1, 0, 0 ), rate: 0 };
-	// The camera, in the arena's frame: where it is and its up (eased after the car's).
-	let eye = null;
-	let camUp = [ 0, 0, 1 ];
+	// The camera, in the arena's frame (ball-arena.js's), and the car's model's turn as it's shown
+	// (the arena's group's frame; null: as the car is).
+	let view = newCamera();
+	let shown = null;
 	// A new place dropped into: the arena's put ahead of the car again.
 	let fresh = true;
 	let hint = true;
@@ -154,7 +157,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 			if ( ! inside ) return;
 			car = startCar();
-			eye = null;
 			hud.flash( 'Back to the kickoff spot' );
 
 		},
@@ -210,6 +212,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const fresh = newCar( [ 0, - KICKOFF_BACK, 0 ], 0 );
 		fresh.size = carSize();
+		// (Its boost tank as it was: a kickoff doesn't fill it, a goal does.)
+		if ( car ) fresh.tank = car.tank;
+		view = newCamera();
+		shown = null;
 		return fresh;
 
 	}
@@ -273,6 +279,12 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		for ( let i = 0; i < steps; i ++ ) {
 
 			stepCar( car, input, h );
+			if ( car.pop ) {
+
+				popSound( car.pop );
+				car.pop = 0;
+
+			}
 			if ( scored ) continue;
 			stepBall( ball, h );
 			const met = hit( ball, car );
@@ -281,7 +293,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		}
 		if ( best ) touched( best );
 		afterStep( !! best && best.speed >= 1 );
-		return poseOf( car );
+		return poseOf( car, dt );
 
 	}
 
@@ -307,6 +319,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const tricks = hitTricks( tally, met, ! car.grounded, ball.p[ 2 ] - BALL.radius );
 		if ( ! tricks.length ) return;
+		// A real hit on the ball puts some boost back in the tank.
+		car.tank = Math.min( CAR.tank, car.tank + CAR.hitFill );
 		driver.payTricks?.( tricks );
 		stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
 		if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
@@ -315,16 +329,25 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	// The car's pose for the Driver: its pivot's place and turn in the pivot's parent's frame (its
 	// model faces -Z, its right +X, its up +Y).
-	function poseOf( it ) {
+	function poseOf( it, dt = null ) {
 
 		const { group } = built;
 		group.updateMatrixWorld();
-		const right = vec.cross( it.f, it.u );
-		_m.makeBasis( toGroup( right, _x ), toGroup( it.u, _y ), toGroup( vec.scale( it.f, - 1 ), _z ) );
+		// (As it's shown: flipping over in a dodge.)
+		const { f, u, p } = flipped( it );
+		const right = vec.cross( f, u );
+		_m.makeBasis( toGroup( right, _x ), toGroup( u, _y ), toGroup( vec.scale( f, - 1 ), _z ) );
 		_q.setFromRotationMatrix( _m );
+		// (The model turns after the car, quickly: landing, it's eased onto its wheels, not snapped.)
+		if ( shown && dt != null ) _q.copy( shown.slerp( _q, 1 - Math.exp( - dt * POSE_EASE ) ) );
+		else shown = _q.clone();
 		group.getWorldQuaternion( _qp );
 		_q.premultiply( _qp );
-		const position = group.localToWorld( toGroup( it.p, new Vector3() ) );
+		// (As it's turned now, none of it through the floor or a wall: moved in by what would be.)
+		_m.makeRotationFromQuaternion( shown );
+		const nose = fromGroup( _v.setFromMatrixColumn( _m, 2 ).negate() );
+		const roof = fromGroup( _v.setFromMatrixColumn( _m, 1 ) );
+		const position = group.localToWorld( toGroup( vec.add( p, clearOf( p, nose, roof, it.size ) ), new Vector3() ) );
 		const parent = driver.entry?.pivot?.parent;
 		if ( parent ) {
 
@@ -333,29 +356,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			_q.premultiply( parent.getWorldQuaternion( _qp ).invert() );
 
 		}
-		return { position, quaternion: _q.clone(), speed: vec.dot( it.v, it.f ), vy: it.v[ 2 ], grounded: it.grounded, boosting: it.boosting };
+		return { position, quaternion: _q.clone(), speed: vec.dot( it.v, it.f ), vy: it.v[ 2 ], grounded: it.grounded, boosting: it.boosting, tank: ( it.tank ?? CAR.tank ) / CAR.tank };
 
 	}
 
-	// The camera inside: behind the car (on the line from the ball through it, with the ball cam),
-	// up off what it's on, its up eased after the car's on the walls (the world's in the air), and
-	// never out through the walls.
+	// The camera inside (ball-arena.js's stepCamera: behind the car on the line from the ball through
+	// it with the ball cam, always the right way up, never out through the walls), put in the world.
 	function placeCamera( dt, camera ) {
 
 		if ( ! car || ! built ) return;
-		const goalUp = car.grounded ? car.u : [ 0, 0, 1 ];
-		const ease = 1 - Math.exp( - dt * 5 );
-		camUp = vec.unit( vec.add( vec.scale( camUp, 1 - ease ), vec.scale( goalUp, ease ) ) );
-		const target = cam && ball && ! scored ? ball.p : vec.add( car.p, vec.scale( car.f, 30 ) );
-		const way = vec.unit( vec.sub( target, car.p ), car.f );
-		let flat = vec.sub( way, vec.scale( camUp, vec.dot( way, camUp ) ) );
-		flat = vec.length( flat ) > 0.15 ? vec.unit( flat ) : vec.unit( vec.sub( car.f, vec.scale( camUp, vec.dot( car.f, camUp ) ) ), [ 0, 1, 0 ] );
-		const want = vec.add( vec.add( car.p, vec.scale( flat, - CAM.back ) ), vec.scale( camUp, CAM.up ) );
-		if ( ! eye ) eye = want;
-		else eye = vec.add( eye, vec.scale( vec.sub( want, eye ), 1 - Math.exp( - dt * 9 ) ) );
-		keepIn( eye, CAM.room );
-		// It looks past the car toward the ball: the car low in the view, the ball above it.
-		const look = vec.add( vec.add( car.p, vec.scale( camUp, CAM.look ) ), vec.scale( vec.unit( vec.add( vec.scale( flat, 0.75 ), vec.scale( way, 0.25 ) ) ), 8 ) );
+		const { eye, look, up: camUp } = stepCamera( view, car, cam && ball && ! scored ? ball.p : null, Math.min( dt, 0.1 ) );
 		const { group } = built;
 		group.updateMatrixWorld();
 		const parent = camera.parent;
@@ -367,6 +377,17 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const at = group.localToWorld( toGroup( look, _v ) );
 		if ( parent ) parent.worldToLocal( at );
 		camera.lookAt( at );
+
+	}
+
+	function camRoll() {
+
+		const { camera } = driver;
+		camera.updateMatrixWorld();
+		_v.setFromMatrixColumn( camera.matrixWorld, 0 ).normalize();
+		built.group.getWorldQuaternion( _q );
+		_w.set( 0, 1, 0 ).applyQuaternion( _q );
+		return Math.asin( Math.min( 1, Math.abs( _v.dot( _w ) ) ) ) * 180 / Math.PI;
 
 	}
 
@@ -385,13 +406,12 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		inside = true;
 		hooks.on = true;
 		car = startCar();
-		eye = null;
-		camUp = [ 0, 0, 1 ];
+		car.tank = CAR.tank;
 		arenaButtons( true );
 		if ( hint ) {
 
 			hint = false;
-			toast( '⚪ Ball arena: Space jumps (twice in the air, or with a way held a dodge), Shift boosts. Drive up the walls!', 6000 );
+			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air for a second pop), Shift boosts while the tank lasts (hitting the ball fills it), X power slides. Drive up the walls!', 8000 );
 
 		}
 
@@ -431,9 +451,49 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	// The HUD's Space buttons read JUMP (on a touch screen HOP, on a computer DRIFT), and the BOOST
 	// button's there.
+	let slideButton = null;
 	function arenaButtons( on ) {
 
 		document.body.classList.toggle( 'ball-arena', on );
+		// SLIDE, on a touch screen (X on a keyboard): held, the power slide. Ours, so made here the
+		// first time; it holds X down like the HUD's own buttons hold their keys.
+		const touch = document.querySelector( '.dhud-touch' );
+		if ( on && touch && ! slideButton?.isConnected ) {
+
+			slideButton = document.createElement( 'button' );
+			slideButton.className = 'ball-slide';
+			slideButton.textContent = 'SLIDE';
+			const up = event => {
+
+				if ( ! slideButton.classList.contains( 'down' ) ) return;
+				slideButton.classList.remove( 'down' );
+				driver.release( 'KeyX' );
+				event.preventDefault();
+
+			};
+			slideButton.addEventListener( 'pointerdown', event => {
+
+				event.preventDefault();
+				try {
+
+					slideButton.setPointerCapture( event.pointerId );
+
+				} catch {}
+				slideButton.classList.add( 'down' );
+				driver.press( 'KeyX' );
+
+			} );
+			for ( const name of [ 'pointerup', 'pointercancel', 'lostpointercapture' ] ) slideButton.addEventListener( name, up );
+			slideButton.addEventListener( 'contextmenu', event => event.preventDefault() );
+			touch.append( slideButton );
+
+		}
+		if ( ! on && slideButton?.classList.contains( 'down' ) ) {
+
+			slideButton.classList.remove( 'down' );
+			driver.release( 'KeyX' );
+
+		}
 		for ( const [ selector, was ] of [ [ '.dhud-touch .drift', 'HOP' ], [ '.dhud-drift-hold', 'DRIFT ' ] ] ) {
 
 			const button = document.querySelector( selector );
@@ -461,6 +521,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		stats?.add?.( 'ball', 'goal' );
 		hud.goal( goals, colour );
 		ball.v = [ 0, 0, 0 ];
+		if ( car ) car.tank = CAR.tank;
 
 	}
 
@@ -473,7 +534,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( inside ) {
 
 			car = startCar();
-			eye = null;
 
 		}
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
@@ -696,6 +756,12 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
 				// (How far in from the arena's surface the car is: never below 0.)
 				carDepth: car ? depth( car.p ) : null,
+				tank: car ? car.tank : null, sliding: !! car?.sliding, jumps: car ? car.jumps : null, dodge: car?.dodge ? { ...car.dodge } : null,
+				shownUp: car ? flipped( car ).u : null,
+				// The camera, in the arena's frame.
+				view: { eye: [ ...view.eye ], look: [ ...view.look ], up: [ ...view.up ] },
+				// How far (degrees) the real camera's rolled off level (the arena's): 0, always.
+				camRoll: built && driver.camera ? camRoll() : null,
 			};
 
 		},
@@ -708,7 +774,9 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				Object.assign( car, { p: [ ...c.p ], v: [ ...( c.v ?? [ 0, 0, 0 ] ) ], grounded: c.grounded ?? true } );
 				if ( c.u ) car.u = [ ...c.u ];
 				if ( c.f ) car.f = [ ...c.f ];
-				eye = null;
+				if ( c.tank != null ) car.tank = c.tank;
+				view = newCamera();
+				shown = null;
 
 			}
 
@@ -1126,6 +1194,43 @@ function sparkPicture() {
 
 	sparkMap ??= Object.assign( blobPicture(), { userData: { shared: true } } );
 	return sparkMap;
+
+}
+
+// A jump's pop, made here (no file): a short knock dropping in pitch, the second one (and a
+// dodge's) higher and with a click on it, so the two are heard apart. Our own.
+function popSound( which ) {
+
+	try {
+
+		audio ??= new AudioContext();
+		if ( audio.state === 'suspended' ) audio.resume();
+		const now = audio.currentTime;
+		const out = audio.createGain();
+		out.gain.value = 0.22;
+		out.connect( audio.destination );
+		const knock = audio.createOscillator();
+		const gain = audio.createGain();
+		knock.type = 'triangle';
+		knock.frequency.setValueAtTime( which === 1 ? 210 : 330, now );
+		knock.frequency.exponentialRampToValueAtTime( which === 1 ? 70 : 120, now + 0.14 );
+		gain.gain.setValueAtTime( 1, now );
+		gain.gain.exponentialRampToValueAtTime( 0.001, now + 0.18 );
+		knock.connect( gain ).connect( out );
+		knock.start( now );
+		knock.stop( now + 0.2 );
+		if ( which === 1 ) return;
+		const click = audio.createOscillator();
+		const clickGain = audio.createGain();
+		click.type = 'square';
+		click.frequency.setValueAtTime( which === 3 ? 520 : 780, now );
+		clickGain.gain.setValueAtTime( 0.25, now );
+		clickGain.gain.exponentialRampToValueAtTime( 0.001, now + 0.05 );
+		click.connect( clickGain ).connect( out );
+		click.start( now );
+		click.stop( now + 0.06 );
+
+	} catch {}
 
 }
 
