@@ -293,7 +293,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 			if ( ! isGreen( c, r ) || ! isGreen( c + 1, r ) || ! isGreen( c - 1, r ) || ! isGreen( c, r + 1 ) || ! isGreen( c, r - 1 ) ) continue;
 			const id = r * columns + c;
 			const e = west + ( c + hash( id, 1 ) - 0.5 ) * spacing, n = north - ( r + hash( id, 2 ) - 0.5 ) * spacing;
-			if ( roadsNear( e, n ) || built( e, n ) || nearestRoad( e, n, 7 ) ) continue;
+			if ( roadsNear( e, n, 3 ) || built( e, n ) ) continue;
 			// (Things gather by the park's edges and paths: more within reach of a street.)
 			const edge = nearestRoad( e, n, 60 ) ? 1 : 0.35;
 			const roll = hash( id, 3 ) / edge, turn = hash( id, 4 ) * Math.PI * 2;

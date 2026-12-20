@@ -285,8 +285,9 @@ async function openCity( id ) {
 			built.group.add( props.group );
 			built.props = props;
 			built.treeCredit = !! streetTrees;
-			// The trees and shrubs near the camera as real models.
-			try {
+			// The trees and shrubs near the camera as real models: paused (they showed late, popping in
+			// over the plain ones as you drove up); ?greenery=1 brings them back.
+			if ( new URLSearchParams( location.search ).get( 'greenery' ) === '1' ) try {
 
 				built.greenery = buildGreenery( await loadGreenery(), [ ...props.trees, ...( built.district?.shrubs ?? [] ) ], [ ...props.treeMeshes, ...( built.district?.shrubMeshes ?? [] ) ] );
 				built.group.add( built.greenery.group );

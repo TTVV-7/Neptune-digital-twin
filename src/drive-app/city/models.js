@@ -486,7 +486,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		if ( hash( i, 1 ) < 0.6 ) {
 
 			const [ sx, sy ] = place( width / 2 + 2.6, 4 );
-			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? Math.PI : 0 ), 0xffffff, 1, walkLift( sx, sy ) );
+			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? - 1 : 1 ) * Math.PI / 2, 0xffffff, 1, walkLift( sx, sy ) );
 
 		}
 

@@ -1852,7 +1852,7 @@ function buildTrees( city, at ) {
 
 			if ( n < 1 && random() > n ) break;
 			const x = west + ( c + random() - 0.5 ) * spacing, y = north - ( r + random() - 0.5 ) * spacing;
-			if ( ! roadsNear( x, y ) ) spots.push( [ x, y, 0.7 + random() * 0.6 ] );
+			if ( ! roadsNear( x, y, 1.5 ) ) spots.push( [ x, y, 0.7 + random() * 0.6 ] );
 
 		}
 
@@ -1901,9 +1901,11 @@ export function roadIndex( city ) {
 
 	}
 
-	return ( x, y, reach = 20 ) => {
+	// (`byEdge`: the road whose edge is nearest, not whose middle is: the street a thing at a kerb
+	// stands on, where a lane or a narrower street's middle is nearer.)
+	return ( x, y, reach = 20, byEdge = false ) => {
 
-		let best = null, bestD = reach * reach;
+		let best = null, bestD = byEdge ? reach : reach * reach;
 		const r = Math.ceil( reach / 8 );
 		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
 		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
@@ -1912,7 +1914,8 @@ export function roadIndex( city ) {
 			if ( ! list ) continue;
 			for ( let i = 0; i < list.length; i += 5 ) {
 
-				const d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
+				let d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
+				if ( byEdge ) d = d > reach * reach ? Infinity : Math.abs( Math.sqrt( d ) - list[ i + 2 ] / 2 );
 				if ( d < bestD ) {
 
 					bestD = d;
@@ -1931,21 +1934,28 @@ export function roadIndex( city ) {
 
 }
 
-// Whether a point is on (or by) a road, from a 4 m grid of the roads' points.
+// Whether a point is on a road: within `margin` m of its edge, by the road's own width (the one
+// rule for what gives way to a road: trees, furniture, pitches, gardens and yards all ask this).
+// The roads' points every 2 m, in 8 m squares.
 export function roadGrid( city ) {
 
-	const cells = new Set();
-	const key = ( x, y ) => `${ Math.round( x / 4 ) },${ Math.round( y / 4 ) }`;
-	for ( const [ line ] of city.roads ) {
+	const cells = new Map();
+	const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
+	let widest = 0;
+	for ( const [ line, width ] of city.roads ) {
 
 		const p = points( line );
+		widest = Math.max( widest, width / 2 );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const steps = Math.ceil( p[ i ].distanceTo( p[ i + 1 ] ) / 2 );
 			for ( let s = 0; s <= steps; s ++ ) {
 
 				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
-				for ( const dx of [ - 4, 0, 4 ] ) for ( const dy of [ - 4, 0, 4 ] ) cells.add( key( v.x + dx, v.y + dy ) );
+				const k = key( Math.floor( v.x / 8 ), Math.floor( v.y / 8 ) );
+				let list = cells.get( k );
+				if ( ! list ) cells.set( k, list = [] );
+				list.push( v.x, v.y, width / 2 );
 
 			}
 
@@ -1953,6 +1963,25 @@ export function roadGrid( city ) {
 
 	}
 
-	return ( x, y ) => cells.has( key( x, y ) );
+	return ( x, y, margin = 0.3 ) => {
+
+		const r = Math.ceil( ( widest + margin ) / 8 );
+		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
+		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
+
+			const list = cells.get( key( cx + dx, cy + dy ) );
+			if ( ! list ) continue;
+			for ( let i = 0; i < list.length; i += 3 ) {
+
+				const reach = list[ i + 2 ] + margin;
+				if ( ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2 < reach * reach ) return true;
+
+			}
+
+		}
+
+		return false;
+
+	};
 
 }

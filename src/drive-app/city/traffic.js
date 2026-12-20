@@ -63,7 +63,7 @@ export function buildTraffic( models, roads, at ) {
 
 		}
 
-		lines.push( { p, keys: ring, n: ring.length / 2, lane: road[ 1 ] >= 9 ? 1.75 : road[ 1 ] / 4 } );
+		lines.push( { p, keys: ring, n: ring.length / 2, lane: Math.min( 1.75, Math.max( 0.95, road[ 1 ] / 2 - 3.05 ) ) } );
 
 	}
 
