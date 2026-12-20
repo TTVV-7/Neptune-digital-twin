@@ -249,7 +249,10 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 	};
 
 	for ( const ring of extras?.lots ?? [] ) lay( points( ring ), ( e, n ) => at( e, n ) + LOT_LIFT );
-	for ( const { p, y } of footprints?.decks ?? [] ) {
+	// (Only the roofs there's a way up to, parking.js's roofWays: a car park needs its ramp.)
+	for ( const { p, y, index } of footprints?.decks ?? [] ) {
+
+		if ( footprints.find( f => f.index === index )?.way === null ) continue;
 
 		// A parkade's top deck: in from its parapet.
 		const middle = p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( p.length );

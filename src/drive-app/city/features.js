@@ -143,6 +143,13 @@ function kit() {
 		lamp: mergeGeometries( [ tube( 0.06, 3.6, 0x2b2e31, 0, 0, 0 ), drum( 0.2, 0.08, 0x2b2e31, 0, 3.6, 0, 8 ), part( new CylinderGeometry( 0.16, 0.2, 0.3, 8 ), 0xfff3cf, 0, 3.82, 0 ), drum( 0.24, 0.05, 0x2b2e31, 0, 3.97, 0, 8 ) ] ),
 		// (A fountain a metre in radius: scaled to the one it is.)
 		fountain: mergeGeometries( [ part( new CylinderGeometry( 1, 1.04, 0.42, 16, 1, true ), 0xb9b5ac, 0, 0.21, 0 ), part( new TorusGeometry( 0.98, 0.07, 5, 16 ).rotateX( Math.PI / 2 ), 0xc9c5bc, 0, 0.42, 0 ), drum( 0.95, 0.04, 0x4fa9c8, 0, 0.28, 0, 16 ), drum( 0.16, 0.7, 0xb9b5ac, 0, 0, 0, 8 ), drum( 0.4, 0.06, 0xc9c5bc, 0, 0.7, 0, 12 ), drum( 0.36, 0.03, 0x6fbfd8, 0, 0.75, 0, 12 ), part( new ConeGeometry( 0.09, 0.9, 6 ), 0xdff3fa, 0, 1.2, 0 ) ] ),
+		// (Its other kinds: a wide low bowl with a ring of small jets; jets straight out of a dark
+		// paved disc, with no basin; a basin with a stone ball the water runs over; a square pool with a
+		// slab standing in it that the water sheets down.)
+		fountainBowl: mergeGeometries( [ part( new CylinderGeometry( 1, 1.04, 0.42, 16, 1, true ), 0xb9b5ac, 0, 0.21, 0 ), part( new TorusGeometry( 0.98, 0.07, 5, 16 ).rotateX( Math.PI / 2 ), 0xc9c5bc, 0, 0.42, 0 ), drum( 0.95, 0.04, 0x4fa9c8, 0, 0.28, 0, 16 ), part( new CylinderGeometry( 0.62, 0.2, 0.36, 14 ), 0xa9a59c, 0, 0.5, 0 ), drum( 0.58, 0.03, 0x6fbfd8, 0, 0.67, 0, 14 ), ...[ 0, 1, 2, 3, 4, 5 ].map( k => part( new ConeGeometry( 0.045, 0.5, 5 ), 0xdff3fa, Math.cos( k * Math.PI / 3 ) * 0.42, 0.93, Math.sin( k * Math.PI / 3 ) * 0.42 ) ), part( new ConeGeometry( 0.07, 0.95, 6 ), 0xdff3fa, 0, 1.15, 0 ) ] ),
+		fountainJets: mergeGeometries( [ drum( 1, 0.05, 0x4b4d50, 0, 0, 0, 20 ), drum( 0.82, 0.02, 0x3d5560, 0, 0.05, 0, 20 ), ...[ 0, 1, 2, 3, 4, 5, 6, 7 ].map( k => part( new ConeGeometry( 0.04, 0.7 + ( k % 3 ) * 0.35, 5 ), 0xdff3fa, Math.cos( k * Math.PI / 4 ) * 0.6, 0.4 + ( k % 3 ) * 0.17, Math.sin( k * Math.PI / 4 ) * 0.6 ) ), part( new ConeGeometry( 0.06, 1.7, 6 ), 0xeaf7fb, 0, 0.9, 0 ) ] ),
+		fountainBall: mergeGeometries( [ part( new CylinderGeometry( 1, 1.04, 0.42, 16, 1, true ), 0xb9b5ac, 0, 0.21, 0 ), part( new TorusGeometry( 0.98, 0.07, 5, 16 ).rotateX( Math.PI / 2 ), 0xc9c5bc, 0, 0.42, 0 ), drum( 0.95, 0.04, 0x4fa9c8, 0, 0.28, 0, 16 ), drum( 0.3, 0.5, 0x8f8b84, 0, 0, 0, 8 ), bush( 0.42, 0x6a6e73, 0, 0.86, 0 ), drum( 0.34, 0.02, 0x8fd0e4, 0, 0.5, 0, 10 ) ] ),
+		fountainSlab: mergeGeometries( [ box( 2, 0.4, 2, 0xb9b5ac, 0, 0, 0 ), box( 1.8, 0.03, 1.8, 0x4fa9c8, 0, 0.39, 0 ), box( 0.22, 1.5, 1.1, 0x5f6266, 0, 0.3, 0 ), box( 0.03, 1.36, 1.0, 0x9fd6e8, 0.125, 0.36, 0 ), box( 0.03, 1.36, 1.0, 0x9fd6e8, - 0.125, 0.36, 0 ) ] ),
 		// --- what the map has ---
 		pole: mergeGeometries( [ tube( 0.14, 9.5, 0x6b5642, 0, 0, 0 ), box( 2.2, 0.12, 0.12, 0x6b5642, 0, 8.6, 0 ), box( 1.5, 0.1, 0.1, 0x6b5642, 0, 7.7, 0 ), ...[ - 1, - 0.5, 0.5, 1 ].map( x => drum( 0.05, 0.16, 0xd9dde0, x, 8.72, 0, 5 ) ), drum( 0.2, 0.6, 0x8d9298, 0.3, 6.6, 0, 8 ) ] ),
 		// (3 m runs along z.)
@@ -240,6 +247,8 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	const tally = ( name, by = 1 ) => { count[ name ] = ( count[ name ] ?? 0 ) + by; };
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, sx = 1, sy = 1, sz = 1, pitch = 0, lift = 0 ) => {
 
+		// (Never inside a building's walls, whatever put it there.)
+		if ( ( walled ?? built )( e, n ) ) return;
 		copies[ name ].add( e, at( e, n ) + lift, n, heading, pitch, sx, sy, sz, hex );
 		tally( name );
 
@@ -263,7 +272,18 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 		return hit;
 
 	};
-	const fountain = ( e, n, r ) => { put( 'fountain', e, n, 0, 0xffffff, r, Math.min( 1.6, 0.7 + r * 0.25 ), r ); };
+	// A fountain of one of the kinds, by where it is.
+	const FOUNTAINS = [ 'fountain', 'fountainBowl', 'fountainJets', 'fountainBall', 'fountainSlab', 'fountain', 'fountainBowl' ];
+	const fountain = ( e, n, r ) => { put( FOUNTAINS[ Math.floor( hash( e * 0.37, n * 0.61 ) * FOUNTAINS.length ) ], e, n, hash( e, n ) * 6.28, 0xffffff, r, Math.min( 1.6, 0.7 + r * 0.25 ), r ); };
+	// Whether a round thing of radius r at (e, n) is clear of every building: its middle, and
+	// points round its edge and half way in.
+	const clear = ( e, n, r ) => {
+
+		if ( built( e, n ) ) return false;
+		for ( let k = 0; k < 12; k ++ ) for ( const share of [ 1, 0.5 ] ) if ( built( e + Math.cos( k * Math.PI / 6 ) * r * share, n + Math.sin( k * Math.PI / 6 ) * r * share ) ) return false;
+		return true;
+
+	};
 
 	// --- squares and pedestrian areas -------------------------------------------------------
 	for ( const [ index, ring ] of ( features?.plazas ?? [] ).entries() ) {
@@ -296,10 +316,14 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	}
 
 	// --- courtyards among big buildings -----------------------------------------------------
-	for ( const [ index, [ e10, n10, r ] ] of ( features?.courts ?? [] ).entries() ) {
+	for ( const [ index, [ e10, n10, r0 ] ] of ( features?.courts ?? [] ).entries() ) {
 
 		const e = e10 / 10, n = n10 / 10;
-		if ( skip?.( e, n ) || built( e, n ) || roadsNear( e, n, r * 0.7 ) || kindAt( e, n ) !== 'land' ) continue;
+		// (Drawn smaller where a building's in the way, as a house made up since it was sized; left
+		// out if there isn't room for a small one.)
+		const r = [ r0, r0 * 0.8, r0 * 0.62 ].find( r => r >= 3.5 && clear( e, n, r + 0.4 ) );
+		if ( ! r ) continue;
+		if ( skip?.( e, n ) || roadsNear( e, n, r * 0.7 ) || kindAt( e, n ) !== 'land' ) continue;
 		// (Level enough to lie flat on.)
 		if ( Math.abs( at( e + r, n ) - at( e - r, n ) ) > 0.9 || Math.abs( at( e, n + r ) - at( e, n - r ) ) > 0.9 ) continue;
 		tally( 'courts' );
@@ -345,8 +369,8 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	for ( const [ e10, n10, r ] of features?.fountains ?? [] ) {
 
 		const e = e10 / 10, n = n10 / 10;
-		if ( skip?.( e, n ) || built( e, n ) ) continue;
-		paved.disc( e, n, r + 1.6, 0xbfb9ae, 0.08 );
+		if ( skip?.( e, n ) || ! clear( e, n, r + 0.3 ) ) continue;
+		paved.disc( e, n, clear( e, n, r + 1.6 ) ? r + 1.6 : r + 0.3, 0xbfb9ae, 0.08 );
 		fountain( e, n, r );
 		spots.push( [ 'fountain', e, n, r ] );
 
@@ -355,7 +379,7 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	for ( const ring of features?.pools ?? [] ) {
 
 		const p = pairs( ring );
-		if ( p.length < 3 || built( p[ 0 ].x, p[ 0 ].y ) ) continue;
+		if ( p.length < 3 || p.some( v => built( v.x, v.y ) ) || built( p.reduce( ( s, v ) => s + v.x, 0 ) / p.length, p.reduce( ( s, v ) => s + v.y, 0 ) / p.length ) ) continue;
 		const y = Math.max( ...p.map( v => at( v.x, v.y ) ) ) + 0.12;
 		// The water level, a pale coping round it standing just proud of the ground.
 		for ( const [ a, b, c ] of ShapeUtils.triangulateShape( p, [] ) ) solid.quad( [ - p[ a ].x, y, p[ a ].y ], [ - p[ b ].x, y, p[ b ].y ], [ - p[ c ].x, y, p[ c ].y ], [ - p[ c ].x, y, p[ c ].y ], [ 0, 1, 0 ], 0x3f9bbd );

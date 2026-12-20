@@ -529,7 +529,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 		// null until the boats' art has loaded.
 		boat: () => craft( 'pleasure', 5.4, 2.1, 0 ),
 		movers,
-		update( camera, dt = 0 ) {
+		update( camera, dt = 0, tide = 0 ) {
 
 			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
 			clock += dt;
@@ -548,7 +548,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 				m.heading += by;
 				const near = Math.hypot( - e - camera.x, n - camera.z ) < BOATS_TO * 1.6;
 				m.mesh.visible = near;
-				m.mesh.position.set( - e, Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
+				m.mesh.position.set( - e, tide + Math.sin( clock * 1.3 + m.phase ) * 0.05, n );
 				m.mesh.rotation.set( Math.sin( clock * 0.9 + m.phase ) * 0.02, - m.heading, Math.sin( clock * 1.1 + m.phase * 2 ) * 0.03 - ( dt > 0 ? by / dt * 0.12 : 0 ), 'YXZ' );
 				if ( near ) m.mesh.updateMatrixWorld( true );
 

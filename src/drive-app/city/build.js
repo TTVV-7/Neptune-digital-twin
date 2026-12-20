@@ -196,11 +196,23 @@ function rippled( material ) {
 					normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz );
 				}` )
 			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
-				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );` );
+				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );
+				{
+					// Whitecaps: short streaks of foam where the wind's patches are, drifting with it,
+					// breaking and fading; none close inshore's calm, fewer far off.
+					vec2 wind = vec2( 0.8, 0.6 );
+					vec2 q = vec2( dot( vSea, wind ), dot( vSea, vec2( - wind.y, wind.x ) ) );
+					float gusts = smoothstep( 0.45, 0.75, cityNoise( vSea * 0.004 + waterTime * 0.006 ) );
+					float crest = cityNoise( vec2( q.x * 0.5 - waterTime * 0.6, q.y * 0.08 ) ) * 0.6 + cityNoise( vec2( q.x * 1.4 - waterTime * 1.1, q.y * 0.27 + 3.0 ) ) * 0.4;
+					float breaking = 0.5 + 0.5 * sin( waterTime * 0.7 + cityNoise( vSea * 0.03 ) * 12.0 );
+					float ragged = 0.55 + 0.45 * cityNoise( vSea * 1.7 - waterTime * 0.4 );
+					float caps = smoothstep( 0.7, 0.76, crest * ( 0.9 + 0.1 * ragged ) ) * gusts * breaking * ragged / ( 1.0 + length( vViewPosition ) * 0.0015 );
+					diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.97, 0.98 ), caps * 0.8 );
+				}` );
 
 	};
 
-	material.customProgramCacheKey = () => 'city-water';
+	material.customProgramCacheKey = () => 'city-water-caps2';
 	return material;
 
 }
@@ -1896,7 +1908,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// extras.js parks cars on it).
 			roofTint.setRGB( ...( parkade || carRoof ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
-			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17 } );
+			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
 			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
 
 				const plant = footprintBox( p );
