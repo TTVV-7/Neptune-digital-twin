@@ -1823,7 +1823,9 @@ export class Driver {
 		// On a far world's loose ground (drive-surface.js): less grip, and on wheels, a turn held long at
 		// speed swings the tail out (slip.extra: it points that much further round than it travels).
 		// A Space drift is its own slide: none of this while it lasts.
-		const surface = this.surfaceOf?.() ?? null;
+		// (gripOf: a road that's only slippery, wet or snowy: City Drive's weather. Less grip and a
+		// looser tail, none of a far world's dust, tracks or spin-outs.)
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		// Spun by a hit (spinOut): turned round as it goes, skating with less grip the faster it spins,
 		// till the spin dies away.
 		if ( this.spin ) {
@@ -1877,7 +1879,7 @@ export class Driver {
 	realPedals( dt, { throttle, brake, boost, top } ) {
 
 		const { spec } = this;
-		const grip = REAL.grip * ( this.surfaceOf?.()?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
+		const grip = REAL.grip * ( ( this.surfaceOf?.() ?? this.gripOf?.() )?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
 		if ( throttle && this.speed >= - 0.5 ) {
 
 			this.speed += Math.min( grip, spec.accel * ( boost ? 1.6 : 1 ) ) * Math.max( 0, 1 - ( this.speed / top ) ** 2 ) * dt;
@@ -1908,7 +1910,7 @@ export class Driver {
 		if ( this.drifting ) this.endDrift( false );
 		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * REAL.steer );
 		const speed = Math.abs( this.speed );
-		const surface = this.surfaceOf?.() ?? null;
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		const g = GRAVITY * ( this.gravity ?? 1 );
 		const grip = REAL.grip * ( surface?.grip ?? 1 ) * g;
 		const handbrake = this.grounded && this.keys.has( 'Space' ) && speed > 1;
@@ -2868,6 +2870,8 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (An app may want to hear of it: City Drive marks the wall and the car.)
+		this.onWall?.( into, wall );
 		// (A far world's spin is the ground's: none carried into the sky.)
 		if ( this.flying ) this.spin = 0;
 		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.

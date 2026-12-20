@@ -257,7 +257,7 @@ export function featureTest( features ) {
  * @param built district.js's buildingTest (walled: the same, of buildings that stand on the ground); roadsNear build.js's roadGrid; nearestRoad its roadIndex
  * @param kindAt the ground's kind at a spot; skip (east, north) => true where nothing should be put
  */
-export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, anyRoad = nearestRoad, kindAt = () => 'land', skip = null, hard = null } = {} ) {
+export function buildFeatures( features, at, { built = () => false, walled = built, roadsNear = () => false, nearestRoad = () => null, anyRoad = nearestRoad, kindAt = () => 'land', skip = null, hard = null, poleTurn = null, morePoles = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'features';
@@ -531,13 +531,17 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	for ( const [ e10, n10 ] of features?.pins ?? [] ) put( 'pin', e10 / 10, n10 / 10, hash( e10, n10 ) * 6 );
 
 	// --- poles, fences, walls, hedges, steps, rows of trees ---------------------------------
-	for ( const [ e10, n10 ] of features?.poles ?? [] ) {
+	for ( const [ e10, n10 ] of [ ...features?.poles ?? [], ...morePoles ?? [] ] ) {
 
 		const e = e10 / 10, n = n10 / 10;
-		if ( ! open( e, n, 0.15 ) ) continue;
+		// (One that wires hang from stands where the map has it, at a lane's edge too: the wires
+		// would hang from nothing otherwise.)
+		const wired = poleTurn?.( e10, n10 ) !== undefined;
+		if ( wired ? built( e, n ) || kindAt( e, n ) === 'sea' : ! open( e, n, 0.15 ) ) continue;
 		// (Its arms across the street it stands along.)
 		const road = nearestRoad( e, n, 25 );
-		put( 'pole', e, n, road ? Math.atan2( road[ 3 ], road[ 4 ] ) : hash( e, n ) * 3 );
+		// (...or, where wires hang from it, across them: wires.js.)
+		put( 'pole', e, n, poleTurn?.( e10, n10 ) ?? ( road ? Math.atan2( road[ 3 ], road[ 4 ] ) : hash( e, n ) * 3 ) );
 
 	}
 
