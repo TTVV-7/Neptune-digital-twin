@@ -107,10 +107,32 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	};
 
 	// Facing the nearest road: +x (where a lamp's head and a signal's arm reach) toward it.
+	// (Square to the street whose kerb it stands at, not to whichever road's middle is nearest: at a
+	// corner or beside a lane that turned its arm along the sidewalk.)
 	const toward = ( east, north ) => {
 
-		const road = nearestRoad( east, north, 25 );
-		return road ? Math.atan2( road[ 1 ] - north, road[ 0 ] - east ) : random() * Math.PI * 2;
+		const road = nearestStreet( east, north, 22, true ) ?? nearestRoad( east, north, 25 );
+		if ( ! road ) return random() * Math.PI * 2;
+		const [ rx, ry, , ux, uy ] = road;
+		const side = ( east - rx ) * uy - ( north - ry ) * ux >= 0 ? 1 : - 1;
+		return Math.atan2( ux * side, - uy * side );
+
+	};
+
+	// A street tree stands in the strip at the kerb: one mapped further in on the sidewalk moves out
+	// to 0.9 m from its street's edge.
+	const boulevard = ( east, north ) => {
+
+		if ( ! onWalk?.( east, north ) ) return [ east, north ];
+		const road = nearestStreet( east, north, 20, true );
+		if ( ! road ) return [ east, north ];
+		const [ rx, ry, width, ux, uy ] = road;
+		const across = ( east - rx ) * uy - ( north - ry ) * ux, side = across >= 0 ? 1 : - 1;
+		const out = Math.abs( across ) - width / 2;
+		if ( out < 0.9 || out > 6 ) return [ east, north ];
+		const along = ( east - rx ) * ux + ( north - ry ) * uy;
+		const e = rx + ux * along + uy * side * ( width / 2 + 0.9 ), n = ry + uy * along - ux * side * ( width / 2 + 0.9 );
+		return roadsNear( e, n ) ? [ east, north ] : [ e, n ];
 
 	};
 
@@ -160,11 +182,11 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 				// (A conifer on a street is kept under 20 m: the tallest of the real ones, 30 m and more,
 				// dwarf the street's buildings as the models' wide crowns draw them.)
 				const scale = Math.min( 1.9, streetTrees[ i + 2 ] >= 2 ? 20 / tall : Infinity, Math.max( 0.25, streetTrees[ i + 3 ] / 10 / tall ) );
-				kerb( ( e, n ) => put( kind, e, n, random() * 6.28, scale ) )( streetTrees[ i ] / 4, streetTrees[ i + 1 ] / 4 );
+				kerb( ( e, n ) => put( kind, ...boulevard( e, n ), random() * 6.28, scale ) )( streetTrees[ i ] / 4, streetTrees[ i + 1 ] / 4 );
 
 			}
 
-		} else each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) ) );
+		} else each( props.tree, kerb( ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', ...boulevard( e, n ), random() * 6.28, 0.75 + random() * 0.5 ) ) );
 		parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ) );
 
 	}
@@ -352,7 +374,7 @@ function parkTrees( city, at, roadsNear, random, put ) {
 
 			if ( each < 1 && random() > each ) break;
 			const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-			if ( roadsNear( e, n ) ) continue;
+			if ( roadsNear( e, n, 1.5 ) ) continue;
 			const pick = random();
 			const kind = forest ? ( pick < 0.62 ? 'fir' : pick < 0.95 ? 'cedar' : 'maple' ) : ( pick < 0.7 ? 'maple' : pick < 0.85 ? 'fir' : 'cherry' );
 			// (Firs to 35 m in the forest; 14 to 22 m in a city park, where they stand by houses.)
@@ -365,7 +387,7 @@ function parkTrees( city, at, roadsNear, random, put ) {
 
 				const a = random() * 6.28, r = 1.6 + random() * 2.6;
 				const se = e + Math.cos( a ) * r, sn = n + Math.sin( a ) * r;
-				if ( roadsNear( se, sn ) ) continue;
+				if ( roadsNear( se, sn, 0.8 ) ) continue;
 				put( ! forest && random() < 0.35 ? 'grass' : 'shrub', se, sn, random() * 6.28, 0.7 + random() * 0.7, forest );
 
 			}

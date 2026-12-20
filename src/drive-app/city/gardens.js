@@ -111,7 +111,7 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 
 				if ( run % 9 === 4 ) continue;
 				const t = ( k + 0.5 ) / pieces, e = a.x + ( b.x - a.x ) * t, n = a.y + ( b.y - a.y ) * t;
-				if ( roadsNear( e, n ) || built( e, n ) ) continue;
+				if ( roadsNear( e, n, 1 ) || built( e, n ) ) continue;
 				put( 'wall', e, n, heading, 0xffffff, d / pieces / 3, 0.8 + hash( g, 2 ) * 0.5, 1 );
 
 			}
