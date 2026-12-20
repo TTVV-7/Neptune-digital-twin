@@ -78,7 +78,7 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 
 	const position = [];
 	const put = ( e, n, y ) => position.push( - e, y, n );
-	for ( const [ x10, y10, h10, w10 ] of crossings ) {
+	for ( const [ x10, y10, h10, w10, , style = 0 ] of crossings ) {
 
 		const e = x10 / 10, n = y10 / 10, width = w10 / 10;
 		const h = h10 / 10 * Math.PI / 180;
@@ -100,18 +100,34 @@ export function buildCrossings( crossings, at, { onWalk = null } = {} ) {
 		};
 
 		const lo = - reach( - 1 ), hi = reach( 1 );
+		const corner = ( c, d ) => {
+
+			const pe = e + ax * c + dx * d, pn = n + ay * c + dy * d;
+			return [ pe, pn, at( pe, pn ) + lift ];
+
+		};
+
+		if ( style ) {
+
+			// Two lines across the street, the crossing between them: unbroken, or (2) dotted.
+			const step = style === 2 ? 0.9 : 2, on = style === 2 ? 0.45 : step;
+			for ( const d of [ - DEPTH / 2, DEPTH / 2 - 0.2 ] ) for ( let c = lo; c < hi - 0.1; c += step ) {
+
+				const c1 = Math.min( hi, c + on );
+				const p = [ corner( c, d ), corner( c1, d ), corner( c1, d + 0.2 ), corner( c, d + 0.2 ) ];
+				for ( const i of [ 0, 1, 2, 0, 2, 3 ] ) put( ...p[ i ] );
+
+			}
+
+			continue;
+
+		}
+
 		const bars = Math.max( 2, Math.floor( ( hi - lo + GAP ) / ( BAR + GAP ) ) );
 		const start = ( lo + hi ) / 2 - ( bars * ( BAR + GAP ) - GAP ) / 2;
 		for ( let k = 0; k < bars; k ++ ) {
 
 			const c0 = start + k * ( BAR + GAP ), c1 = c0 + BAR;
-			const corner = ( c, d ) => {
-
-				const pe = e + ax * c + dx * d, pn = n + ay * c + dy * d;
-				return [ pe, pn, at( pe, pn ) + lift ];
-
-			};
-
 			const p = [ corner( c0, - DEPTH / 2 ), corner( c1, - DEPTH / 2 ), corner( c1, DEPTH / 2 ), corner( c0, DEPTH / 2 ) ];
 			for ( const i of [ 0, 1, 2, 0, 2, 3 ] ) put( ...p[ i ] );
 
