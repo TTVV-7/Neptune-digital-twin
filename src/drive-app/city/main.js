@@ -34,6 +34,7 @@ import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
 import { HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
+import { buildPlace } from './place.js';
 import { buildStunts } from './stunts.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
@@ -299,9 +300,35 @@ function payHits() {
 
 }
 
+// A place built on the spot (place.js): /city/?place=<lat>,<lon>&name=<what to call it>. A trial of
+// building anywhere on demand: the map and the ground only, none of a listed city's side files.
+function placeSpec() {
+
+	const query = new URLSearchParams( location.search );
+	const at = query.get( 'place' )?.split( ',' ).map( Number );
+	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
+	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
+	return { id: 'place', name, blurb: 'Built just now from the open map, a square about 2 km across. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ] } };
+
+}
+
+// The elevation tiles' pictures, read through a canvas.
+async function elevationPicture( url ) {
+
+	const res = await fetch( url );
+	if ( ! res.ok ) throw new Error( `elevation ${ res.status }` );
+	const blob = await res.blob();
+	const image = await createImageBitmap( blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } );
+	const canvas = new OffscreenCanvas( image.width, image.height );
+	const ctx = canvas.getContext( '2d', { willReadFrequently: true } );
+	ctx.drawImage( image, 0, 0 );
+	return { width: image.width, height: image.height, data: ctx.getImageData( 0, 0, image.width, image.height ).data, bytes: blob.size };
+
+}
+
 async function openCity( id ) {
 
-	const spec = CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
+	const spec = ( id === 'place' ? placeSpec() : null ) ?? CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
 	// The keep-it-up game (city/index.html) covers the wait where it can; else the small note does.
 	const load = window.cityLoad;
 	$( 'loading' ).hidden = !! load?.start( spec.name );
@@ -312,7 +339,15 @@ async function openCity( id ) {
 
 		await stage( 0.04, 'Fetching the map' );
 
-		const data = await loadCity( spec.file );
+		let data;
+		if ( spec.place ) {
+
+			const made = await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
+			data = made.city;
+			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
+
+		} else data = await loadCity( spec.file );
+
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -335,7 +370,8 @@ async function openCity( id ) {
 		await stage( 0.12, 'Reading the streets' );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
-		const extras = await loadExtras( spec.file );
+		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) ) : await loadExtras( spec.file );
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		try {
@@ -649,7 +685,7 @@ async function openCity( id ) {
 		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
-		query.set( 'city', spec.id );
+		if ( ! spec.place ) query.set( 'city', spec.id );
 		history.replaceState( null, '', `?${ query }` );
 		// A look over the city while the menu's up.
 		const [ w, h ] = data.size;
@@ -658,6 +694,7 @@ async function openCity( id ) {
 
 	} catch ( err ) {
 
+		console.error( 'City Drive: could not open', spec.id, err?.stack ?? err );
 		$( 'blurb' ).textContent = `Couldn't load ${ spec.name } (${ err.message }). Reload to try again.`;
 
 	} finally {
@@ -938,6 +975,12 @@ function groundAt( east, north, from = 1000 ) {
 }
 
 const wanted = new URLSearchParams( location.search ).get( 'city' );
-$( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
+const place = placeSpec();
+if ( place ) {
+
+	$( 'city' ).append( new Option( place.name, 'place' ) );
+	$( 'city' ).value = 'place';
+
+} else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
 await openCity( $( 'city' ).value );
 showMenu();
