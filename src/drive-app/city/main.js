@@ -19,6 +19,8 @@ import { buildParking } from './parking.js';
 import { holed } from './parkade.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
+import { buildPassages, passageTest } from './passages.js';
+import { buildFeatures, featureTest } from './features.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -209,8 +211,36 @@ async function openCity( id ) {
 			if ( res.ok ) data.lanes = await res.json();
 
 		} catch { /* streets as they were: asphalt, lines by their width */ }
+		// The streets that run through buildings and under roofs (scripts/make-passages.py): laid as
+		// streets, with the walls they cross left open (build.js) and the way inside lined (passages.js).
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.passages.json' ) );
+			if ( res.ok ) {
+
+				data.passages = await res.json();
+				data.roads.push( ...data.passages.map( ( [ flat, width ] ) => [ flat, width, 'minor' ] ) );
+
+			}
+
+		} catch { /* a city without them */ }
+
+		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
+		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
+		let features = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.features.json' ) );
+			if ( res.ok ) features = await res.json();
+
+		} catch { /* a city without them */ }
+		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
+		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
+		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
+		const onFeature = featureTest( features );
 
 		const built = buildCity( data, { exclude: hero?.exclude, extras } );
+		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
@@ -281,7 +311,7 @@ async function openCity( id ) {
 		try {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: built.sports?.on } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed } );
 			built.group.add( props.group );
 			built.props = props;
 			built.treeCredit = !! streetTrees;
@@ -312,7 +342,7 @@ async function openCity( id ) {
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models, data.roads, built.heightAt );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
@@ -321,10 +351,12 @@ async function openCity( id ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
+				// (No car park shutter across a street that runs through the building.)
+				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip, near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
 				built.models?.addCars( built.parking.parkades.carCells );
@@ -338,6 +370,17 @@ async function openCity( id ) {
 					for ( const material of materials ) holed( material, built.parking.parkades.cuts );
 
 				}
+				// The squares, courtyards and the rest of what the map has (features.js).
+				if ( features ) {
+
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ) } );
+					built.group.add( built.features.group );
+
+				}
+
+				// The lining of the ways through buildings: walls, a ceiling, lights.
+				built.passages = buildPassages( data.passages, built.heightAt, buildingTest( built.footprints.filter( f => ! f.raised ) ) );
+				built.colliders.add( built.passages.group );
 				// What holds the bridges up: piers, arches, trusses, abutments.
 				built.bridges = buildBridges( data, built.heightAt, { under: roadGrid( { ...data, roads: data.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: buildingTest( built.footprints ) } );
 				built.group.add( built.bridges.group );
@@ -513,6 +556,7 @@ renderer.setAnimationLoop( time => {
 	waterTime.value += dt;
 	city?.harbour?.update( camera.position );
 	city?.streetlife?.update( camera.position );
+	city?.features?.update( camera.position );
 	city?.gardens?.update( camera.position );
 	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );
