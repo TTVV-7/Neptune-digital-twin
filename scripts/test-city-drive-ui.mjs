@@ -190,7 +190,7 @@ test( 'the time of day changes, and the city lights up at night', async () => {
 	const sky = () => page.evaluate( () => {
 
 		const { daytime, city } = window.cityDrive;
-		return { name: document.getElementById( 'time' ).textContent, night: daytime.state.night, lamps: city.lights.count, glow: !! city.lights.heads?.visible };
+		return { name: document.getElementById( 'time' ).textContent, night: daytime.state.night, lamps: city.lights.count.lamps, glow: !! city.lights.heads?.visible };
 
 	} );
 	assert.equal( ( await sky() ).night, 0, 'a day starts in the afternoon' );
