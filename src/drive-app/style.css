@@ -721,6 +721,14 @@ body.no-webgl #about .credits {
 	from { transform: translate( -50%, 16px ); opacity: 0; }
 }
 
+/* Beside the globe's panel (340 px at 16 px from the left, wider screens than a phone's): centred in
+   the room to its right, so the card (wider since its City Drive button) never covers the panel on a
+   laptop's 1280 px or a sideways phone, and onto two rows where that room is short. */
+@media ( min-width: 761px ) {
+	.pin-card { left: calc( 50% + 178px ); width: max-content; max-width: calc( 100% - 388px ); box-sizing: border-box; flex-wrap: wrap; row-gap: 8px; }
+	.pin-card .where { flex: 1 1 180px; }
+}
+
 .pin-card .where {
 	display: flex;
 	flex-direction: column;
