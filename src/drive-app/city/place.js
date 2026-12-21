@@ -801,8 +801,64 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const moved = new Float32Array( heights.length );
 	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
+	counts.graded = grade();
 	counts.bridges = deckBridges();
 	counts.tunnels = deckBridges( bored, true );
+
+	// Streets cut level across, as they're built: the ground within a street's width and sidewalks
+	// of its middle is brought to the height of its middle there, and eased back to the hillside
+	// over the next 8 m, so a street across a slope is a shelf in it, not a tilted strip (build.js
+	// lays each street level across). Bridges, tunnels and footpaths are left as they are.
+	function grade() {
+
+		const before = heights.slice(), target = new Float32Array( heights.length ), near = new Float32Array( heights.length ).fill( Infinity ), wide = new Float32Array( heights.length );
+		const ground = ( x, y ) => {
+
+			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
+			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
+			const top = before[ i ] + ( before[ i + 1 ] - before[ i ] ) * fc, low = before[ i + columns ] + ( before[ i + columns + 1 ] - before[ i + columns ] ) * fc;
+			return top + ( low - top ) * fr;
+
+		};
+		const skip = new Set( [ ...decked, ...bored ] );
+		roads.forEach( ( [ line, width, cls ], index ) => {
+
+			if ( cls === 'path' || skip.has( index ) ) return;
+			const flat = width / 2 + 3, reach = flat + 8;
+			for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+				const x0 = line[ k ] / 10, y0 = line[ k + 1 ] / 10, x1 = line[ k + 2 ] / 10, y1 = line[ k + 3 ] / 10;
+				const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey || 1;
+				const c0 = Math.max( 0, Math.floor( ( Math.min( x0, x1 ) - reach + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( x0, x1 ) + reach + half ) / spacing ) );
+				const r0 = Math.max( 0, Math.floor( ( half - Math.max( y0, y1 ) - reach ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - Math.min( y0, y1 ) + reach ) / spacing ) );
+				for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+					const i = r * columns + c;
+					if ( kinds[ i ] === SEA ) continue;
+					const x = - half + c * spacing, y = half - r * spacing;
+					const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) );
+					const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
+					if ( d > reach || d >= near[ i ] ) continue;
+					near[ i ] = d; wide[ i ] = flat; target[ i ] = ground( x0 + ex * t, y0 + ey * t );
+
+				}
+
+			}
+
+		} );
+		let count = 0;
+		for ( let i = 0; i < heights.length; i ++ ) {
+
+			if ( near[ i ] === Infinity ) continue;
+			const k = Math.max( 0, Math.min( 1, ( near[ i ] - wide[ i ] ) / 8 ) ), ease = k * k * ( 3 - 2 * k );
+			heights[ i ] = Math.max( 0.4, target[ i ] + ( before[ i ] - target[ i ] ) * ease );
+			count ++;
+
+		}
+
+		return count;
+
+	}
 
 	// Bridges' decks (as make-city.py's): the pieces of bridge that join end to end are one run; it
 	// leaves the ground at its free ends and rises from each at a gentle grade toward its middle, to
@@ -1011,7 +1067,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
-		styles: STYLES, buildings, roads, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
+		graded: true, styles: STYLES, buildings, roads, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };

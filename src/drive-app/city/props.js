@@ -1,7 +1,7 @@
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
-import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
@@ -24,7 +24,20 @@ const NEAR = TOUCH ? 170 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda' ];
+const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce' ];
+// More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
+// (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
+// broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
+// grey-green, a spruce a narrow dark fir.
+const VARIANTS = {
+	birch: { from: 'maple', wide: 0.62, tall: 1.12, leaves: [ 0.15, 0.26, 0.06 ], bark: [ 0.62, 0.6, 0.55 ] },
+	oak: { from: 'maple', wide: 1.35, tall: 0.88, leaves: [ 0.06, 0.13, 0.035 ], bark: [ 0.08, 0.06, 0.045 ] },
+	aspen: { from: 'maple', wide: 0.7, tall: 1.05, leaves: [ 0.26, 0.27, 0.05 ], bark: [ 0.45, 0.44, 0.38 ] },
+	pine: { from: 'fir', wide: 1.4, tall: 0.62, leaves: [ 0.06, 0.1, 0.06 ], bark: [ 0.16, 0.08, 0.05 ] },
+	spruce: { from: 'fir', wide: 0.72, tall: 0.9, leaves: [ 0.02, 0.055, 0.035 ] },
+};
+// The cone-shaped ones (their sizes are a fir's).
+const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
 
 let loading = null;
 
@@ -63,6 +76,22 @@ export function loadProps() {
 			return { geometry, material: purple };
 
 		} );
+		for ( const [ name, v ] of Object.entries( VARIANTS ) ) for ( const end of [ '', '_far' ] ) {
+
+			const base = kinds[ v.from + end ];
+			if ( ! base ) continue;
+			kinds[ name + end ] = base.map( ( { geometry, material } ) => {
+
+				const leafy = /leaves|fir/.test( material.name ), barky = /bark/.test( material.name );
+				const colour = leafy ? v.leaves : barky ? v.bark : null;
+				const own = colour ? material.clone() : material;
+				// (A fir's second, lighter green stays lighter.)
+				if ( colour ) own.color.setRGB( ...colour ).multiplyScalar( leafy && /2$/.test( material.name ) ? 1.25 : 1 );
+				return { geometry: geometry.clone().scale( v.wide, v.tall, v.wide ), material: own };
+
+			} );
+
+		}
 		// A boulder for bare and stony ground: a squat, flat-faced stone, half in the earth.
 		const stone = new IcosahedronGeometry( 1, 0 ).scale( 1, 0.62, 0.84 ).rotateY( 0.4 ).translate( 0, 0.18, 0 );
 		kinds.rock = [ { geometry: stone, material: new MeshLambertMaterial( { color: 0x8f8b83, flatShading: true } ) } ];
@@ -102,6 +131,8 @@ export async function loadTrees( cityFile ) {
 
 // Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
+const TALL = { ...Object.fromEntries( TREE ), palm: PALM_HEIGHT, jacaranda: 9 };
+for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.from ] * v.tall;
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
@@ -112,7 +143,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
-	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
+	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
 	// (No tree on a sports pitch: `clear`.)
@@ -303,7 +334,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	const cells = new Map();
 	// The trees' near meshes, for greenery.js to hide where its close-up trees stand instead.
 	const treeMeshes = [];
-	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 );
+	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 ), tint = new Color();
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
 		if ( ! kinds[ kind ] ) continue;
@@ -316,8 +347,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 		}
 
-		const far = kinds[ `${ kind }_far` ] ?? ( kind === 'fir' || kind === 'cedar' || kind === 'rock' ? kinds[ kind ] : null );
+		const far = kinds[ `${ kind }_far` ] ?? ( CONES.has( kind ) || kind === 'cedar' || kind === 'rock' ? kinds[ kind ] : null );
 		const street = ! WOODS.includes( kind ) && kind !== 'rock';
+		const tree = WOODS.includes( kind );
 		for ( const [ key, list ] of bySquare ) {
 
 			if ( ! cells.has( key ) ) {
@@ -344,6 +376,14 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 						p.set( - e, at( e, n ) - 0.05 + ( ! list[ i ][ 4 ] && onWalk?.( e, n ) ? 0.36 : 0 ), n );
 						s.setScalar( scale );
 						mesh.setMatrixAt( i, m.compose( p, q, s ) );
+						// (No two trees quite the same green: each a little lighter or darker, warmer or cooler.)
+						if ( tree ) {
+
+							const a = Math.sin( e * 12.9898 + n * 78.233 ) * 43758.5453, b = Math.sin( e * 39.346 + n * 11.135 ) * 24634.6345;
+							const light = 0.82 + ( a - Math.floor( a ) ) * 0.36, warm = ( b - Math.floor( b ) - 0.5 ) * 0.16;
+							mesh.setColorAt( i, tint.setRGB( light * ( 1 + warm ), light, light * ( 1 - warm ) ) );
+
+						}
 
 					} );
 					meshes.push( mesh );
@@ -368,7 +408,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 			// All materials and both levels of detail share the same instance index.
 			list.forEach( ( [ e, n, , , park ], i ) => {
 
-				if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+				// (Every tree can be hit, in a park or a forest too: how hard by how tall it stands.)
+				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ], ( TALL[ kind ] ?? 9 ) * list[ i ][ 3 ] );
+				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
 
 			} );
 
@@ -429,9 +471,11 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 	} );
 	// Outside the town (place.js's kinds, from the open map's land cover): m² to a tree, a shrub, a
 	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
+	// How far from a street's edge each thing is planted (m).
+	const CLEAR = { tree: 3.6, shrub: 1.3, grass: 0.6, rock: 1.6 };
 	const WILD = {
 		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
-		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 1 ] ], forest: true },
+		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 0.6 ], [ 'spruce', 0.4 ] ], forest: true },
 		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
 		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
 		marsh: { tree: 5000, mix: look.park, grass: 50 },
@@ -463,7 +507,8 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 
 					if ( each < 1 && random() > each ) break;
 					const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-					if ( ! roadsNear( e, n, 1.5 ) ) fn( e, n );
+					// (A tree's crown kept clear of the street, not just its trunk: nothing hangs over a road.)
+					if ( ! roadsNear( e, n, CLEAR[ what ] ) ) fn( e, n );
 
 				}
 
@@ -471,7 +516,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 			some( 'tree', ( e, n ) => {
 
 				const kind = pickKind( w.mix, random() );
-				const scale = kind === 'fir' ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
+				const scale = CONES.has( kind ) ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
 				// (A region's woods can be low ones: a dry coast's oaks and scrub, not tall timber.)
 				put( kind, e, n, random() * 6.28, kind === 'palm' ? scale : scale * ( look.short ?? 1 ), w.forest );
 				count ++;
@@ -503,11 +548,11 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 
 			if ( each < 1 && random() > each ) break;
 			const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-			if ( roadsNear( e, n, 1.5 ) ) continue;
+			if ( roadsNear( e, n, CLEAR.tree ) ) continue;
 			const pick = random();
 			const kind = pickKind( forest ? look.forest : look.park, pick );
 			// (Firs to 35 m in the forest; 14 to 22 m in a city park, where they stand by houses.)
-			const scale = kind === 'fir' ? ( forest ? 0.6 + random() * 0.5 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.5;
+			const scale = CONES.has( kind ) ? ( forest ? 0.6 + random() * 0.5 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.5;
 			put( kind, e, n, random() * 6.28, scale, forest );
 			count ++;
 			// Under some, a shrub or two (ferns' place in the forest), or a clump of grass in the open.

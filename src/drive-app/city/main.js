@@ -33,7 +33,7 @@ import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from '
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
-import { HARD, SMASH, startDamage } from './damage.js';
+import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildPlace } from './place.js';
 import { createOutskirts } from './outskirts.js';
@@ -328,6 +328,7 @@ function hurtCar( by ) {
 }
 
 let thrownBack = null;
+const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades' ] );
 driver.onWall = ( into, wall ) => {
 
 	if ( into < HARD || ! city ) return;
@@ -337,7 +338,11 @@ driver.onWall = ( into, wall ) => {
 	wallProbe.set( wallFrom.copy( point ).addScaledVector( wallNormal, 1.2 ), wallNormal.clone().negate() );
 	wallProbe.far = 4;
 	const hit = wallProbe.intersectObject( city.colliders, true )[ 0 ];
-	damage.wall( hit ? hit.point : point, wallNormal, into );
+	// (A building's wall has windows to break; a tunnel's, a bridge's or a landmark's hasn't.)
+	let glass = true;
+	for ( let o = hit?.object; o; o = o.parent ) if ( PLAIN_WALLS.has( o.name ) ) glass = false;
+	damage.wall( hit ? hit.point : point, wallNormal, into, glass );
+	if ( glass && into >= GLASS ) scoreHit( 'Window smashed', 50 );
 	if ( into >= SMASH ) {
 
 		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );

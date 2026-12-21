@@ -27,6 +27,8 @@ const KNOCK_SPEED = 4;
 const KNOCK = 2.8;
 const LIE = 5;
 const HARD = 14;
+// A hit this fast (m/s) or more sets a car alight.
+const BLAZE = 40;
 const FLEET = [ 'sedan', 'suv', 'sedan', 'suv', 'service', 'suv', 'sedan', 'suv', 'sedan', 'suv', 'boxtruck', 'sedan', 'suv', 'stepvan', 'sedan', 'bus', 'suv', 'motorcycle', 'sedan', 'flatbed' ];
 
 const turnTo = ( from, to, by ) => {
@@ -431,28 +433,30 @@ export function buildTraffic( models, roads, at ) {
 
 				}
 
-				// Driven into by the player: knocked flying.
+				// Driven into by the player: shoved and spun round, its body crumpled; lifted off its wheels
+				// only by a really fast hit, and only a very fast one (144 km/h and up) sets it alight.
 				if ( driver && driver.active && Math.abs( driver.speed ) >= KNOCK_SPEED && Math.hypot( driver.east - car.e, driver.north - car.n ) < KNOCK + ( car.length > 7 ? 2.5 : 0 ) && Math.abs( driver.y - car.y ) < 3 ) {
 
-					const fast = Math.abs( driver.speed ), hard = fast >= HARD, heavy = car.length > 7;
+					const fast = Math.abs( driver.speed ), hard = fast >= HARD, heavy = car.length > 7, blaze = fast >= BLAZE;
 					const rad = driver.heading * Math.PI / 180, sign = Math.sign( driver.speed ) || 1;
-					const by = fast * ( heavy ? 0.35 : 0.85 ) + 3;
+					const by = fast * ( heavy ? 0.22 : 0.6 ) + 1;
 					push.set( - Math.sin( rad ) * sign, 0, Math.cos( rad ) * sign ).multiplyScalar( by );
 					push.x += ( - car.e + driver.east ) / KNOCK * by * 0.4;
 					push.z += ( car.n - driver.north ) / KNOCK * by * 0.4;
 					car.knocked = {
 						position: new Vector3( - car.e, car.y, car.n ),
-						velocity: push.clone().setY( heavy ? 2 : 3 + fast * 0.3 ),
-						spin: new Vector3( random() - 0.5, random() - 0.5, random() - 0.5 ).normalize().multiplyScalar( heavy ? 1 : 3 + random() * 4 ),
+						velocity: push.clone().setY( heavy ? 0.4 : fast > 25 ? 1 + ( fast - 25 ) * 0.2 : 0.4 ),
+						// (Turned about its middle, mostly flat: a roll only from the fastest hits.)
+						spin: new Vector3( ( random() - 0.5 ) * ( fast > 30 ? 2 : 0.3 ), ( random() < 0.5 ? - 1 : 1 ) * ( 0.8 + random() * 1.6 ), ( random() - 0.5 ) * ( fast > 30 ? 2 : 0.3 ) ).multiplyScalar( heavy ? 0.4 : 1 ),
 						quaternion: new Quaternion().setFromEuler( euler.set( 0, - car.heading, 0 ) ),
 						floor: car.y, lying: 0, hard,
 					};
 					if ( car.through?.holder === car ) car.through.holder = null;
-					crash.burst( { at: car.knocked.position.clone().setY( car.y + 0.8 ), push: push.clone().setY( 0 ), paint: paintOf.setHex( car.hex ).clone(), floor: car.y, hard, bus: heavy } );
-					if ( hard ) crash.ignite( car.knocked.position, LIE + 2 );
+					crash.burst( { at: car.knocked.position.clone().setY( car.y + 0.8 ), push: push.clone().setY( 0 ), paint: paintOf.setHex( car.hex ).clone(), floor: car.y, hard: blaze, bus: heavy } );
+					if ( blaze ) crash.ignite( car.knocked.position, LIE + 2 );
 					smash?.score( heavy ? 'bus' : 'traffic' );
 					// (It costs the player some speed too.)
-					if ( Number.isFinite( driver.speed ) ) driver.speed *= heavy ? 0.45 : 0.75;
+					if ( Number.isFinite( driver.speed ) ) driver.speed *= heavy ? 0.2 : 0.55;
 					continue;
 
 				}
