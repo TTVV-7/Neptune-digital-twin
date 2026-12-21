@@ -1400,7 +1400,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		canvas,
 		colony3d: marsColony,
 		player: () => board.player,
-		onDrive: () => leaveColonyView(),
+		onDrive: where => {
+
+			if ( where !== 'quarry' ) return leaveColonyView();
+			colonyView.close();
+			goToColony( 'quarry' );
+			setTimeout( () => screens.toast( '🪨 Drive into the rocks fast to smash them. Then head for the green beam at your lander to unload.', 9000 ), 5000 );
+
+		},
 		openPlan: () => colonyPanel.open( { near: true } ),
 		count: key => stats.add( 'colony', key ),
 		onBuilt: () => marsColony?.refresh(),

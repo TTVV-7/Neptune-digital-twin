@@ -40,7 +40,7 @@
 // Each answers the colony after it, and the terraforming meter's total (`terra`).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { claimGoal, scout, explore, supply, claimEvent, giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
+import { claimGoal, scout, explore, supply, claimEvent, replan, restart, giveMartian, EXPORT_DAY, paintZones, discover, aid, build, upgrade, buyLand, exportMetals, fill, growOutpost, newColony, outpostOf, readColony, release, remove, research, rockOf, orderImport, sell, sendCargo, techOf, tidy, unload } from '../../src/drive-app/colony-rules.js';
 import { MINE } from './coins.js';
 import { authenticate, credentials, database } from './players.js';
 
@@ -191,6 +191,24 @@ export async function eventColony( { request, env, now } ) {
 	const { db, owner, body } = await asker( request, env );
 	if ( ! Number.isInteger( body.event ) ) throw new HttpError( 400, 'Bad request' );
 	return act( db, owner, now, colony => claimEvent( colony, body.event, now ) );
+
+}
+
+// POST /api/colony/replan { id, secret }: a colony from before the plan moved onto its plots
+// ({ moved, sold }). 409 { reason: 'none' | 'busy' }. POST /api/colony/restart { id, secret, sure: true }:
+// a new colony in its place.
+export async function replanColony( { request, env, now } ) {
+
+	const { db, owner } = await asker( request, env );
+	return act( db, owner, now, colony => replan( colony, now ) );
+
+}
+
+export async function restartColony( { request, env, now } ) {
+
+	const { db, owner, body } = await asker( request, env );
+	if ( body.sure !== true ) throw new HttpError( 400, 'Bad request' );
+	return act( db, owner, now, colony => restart( colony, now ) );
 
 }
 

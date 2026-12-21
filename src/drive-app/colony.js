@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { claimGoal as goalHere, scout as scoutHere, explore as exploreHere, supply as supplyHere, claimEvent as eventHere, rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
+import { claimGoal as goalHere, scout as scoutHere, explore as exploreHere, supply as supplyHere, claimEvent as eventHere, replan as replanHere, restart as restartHere, rockOf, giveMartian, REGROW, paintZones, discover as discoverHere, aid as aidHere, upgrade as upgradeHere, build as buildHere, buyLand as landHere, exportMetals as exportHere, fits, growOutpost as outpostHere, loadOf, newColony, readColony, fill as fillHere, release as releaseHere, remove as removeHere, research as researchHere, rockDown, runColony, orderImport as orderImportHere, sell as sellHere, sendCargo as cargoHere, tidy, truckOf, unload as unloadHere } from './colony-rules.js';
 import { testing } from './coins.js';
 
 // The page's side of your Mars colony (colony-rules.js, worker/drive/colony.js; docs/world-drive.md
@@ -211,6 +211,18 @@ export function supplySite( player, x, y ) {
 export function claimEvent( player, event ) {
 
 	return act( player, '/api/colony/event', { event }, colony => eventHere( colony, event, nowMs() ) );
+
+}
+
+// A colony from before the plan moved onto its plots; or a new colony in its place.
+export function replanColony( player ) {
+
+	return act( player, '/api/colony/replan', {}, colony => replanHere( colony, nowMs() ) );
+
+}
+export function restartColony( player ) {
+
+	return act( player, '/api/colony/restart', { sure: true }, colony => restartHere( colony, nowMs() ) );
 
 }
 
