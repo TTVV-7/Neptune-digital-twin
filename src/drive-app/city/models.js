@@ -9,38 +9,44 @@ import { Flats } from './features.js';
 const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
+import { fleetPaint, loadFleet } from './fleet.js';
+import { PARKED_IN, parkingSides } from './kerbside.js';
 
-// The construction library's models about the city (scripts/make-city-models.mjs packs seventy of
+// The construction library's models about the city (scripts/make-city-models.mjs packs sixty of
 // World Drive Build's into kit/street.glb, each thinned to one mesh with its colours on its points,
 // and again into kit/street-near.glb, far less thinned and in their own materials and pictures):
-// - parked cars: along the kerbs of the residential streets, and near the camera each plain box of
-//   a car (these, extras.js's car parks, district.js's driveways) is swapped for a sedan, a
-//   crossover or a pickup in the same paint, with a truck, a van or a motorcycle now and then;
-// - main streets: people on the sidewalks, parking meters, bike racks, a bike-share dock, scooters,
-//   planters, a food cart; shelters at the bus stops and a bus standing at a few;
+// - parked cars: a few along the kerbs of the residential streets, and near the camera each plain
+//   box of a car (these, extras.js's car parks, district.js's driveways) is swapped for one of
+//   fleet.js's cars in the same paint, with a taxi or a van now and then;
+// - main streets: parking meters, bike racks, a bike-share dock, scooters, planters, a food cart;
+//   shelters at the bus stops (the people walking there are walkers.js's, the buses traffic.js's);
 // - road works on a few streets: a coned-off stretch of kerb with a machine, a truck and a crew;
 // - building sites, where OpenStreetMap has them: a hoarding, a tower crane, cabins, machines,
 //   trucks, heaps and stacks, a crew, and a concrete frame going up;
 // - back lanes: bins;
 // - the port: trucks with trailers, container handlers and forklifts in the terminals' lanes;
-// - the railway: a locomotive and its cars standing on some of the tracks.
-// All instanced, a mesh per square, shown only near (buses and trains from further off), and the
-// ones right by the camera as their close-up models. None of it is solid.
+// (The trains on the railway are trains.js's.)
+// All instanced, a mesh per square, shown only near, and the ones
+// right by the camera as their close-up models. None of it is solid.
 
 const URL = 'cities/kit/street.glb';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const CARS_TO = TOUCH ? 60 : 95;
+const CARS_TO = TOUCH ? 60 : 130;
 const NEAR = TOUCH ? 170 : 300;
 const FAR = TOUCH ? 600 : 1100;
-const CARS = [ 'sedan', 'suv', 'sedan', 'suv', 'service', 'suv', 'sedan', 'suv' ];
-const TRUCKS = [ 'boxtruck', 'flatbed', 'tow', 'boxtruck', 'ambulance', 'stepvan', 'stepvan', 'mixer', 'grabtruck' ];
+// What's parked: mostly everyday cars.
+const PARKED = [ 'sedan', 'hatchback', 'suv', 'compact', 'wagon', 'sedan', 'minivan', 'pickup', 'hatchback', 'coupe', 'suv', 'compact', 'sedan', 'offroad', 'wagon', 'hatchback', 'minivan', 'pickup', 'sedan', 'compact', 'suv', 'coupe', 'hatchback', 'sport' ];
+const parkedAt = ( e, n ) => {
+
+	const roll = hash( e * 1.7, n );
+	return roll < 0.012 ? 'taxi' : roll < 0.024 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
+
+};
+
 // Within this of the camera (m) a model is its close-up one (kit/street-near.glb: far more of its
 // shape, in its own materials and pictures), on a computer; a phone keeps the plain ones.
 const CLOSE = 21;
 const HOARDING = [ 0x2f5d8a, 0x3a7a55, 0xe8e4d8, 0xc9772b, 0x8a8d90 ];
-// What's seen from far off.
-const BIG = new Set( [ 'bus' ] );
-
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
 const points = ring => {
@@ -66,14 +72,20 @@ const inside = ( p, x, y ) => {
 
 let loading = null;
 
-// { kinds: { name: { geometry, length, width, height } }, credits }: each model's one mesh, standing
+// { kinds: { name: { geometry, length, width, height } }, credits, fleet (loadFleet()'s) }: each model's one mesh, standing
 // on y = 0 with its middle over the origin, its front along +z.
 export function loadModels() {
 
 	loading ??= Promise.all( [
 		new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( URL ),
 		fetch( URL.replace( /glb$/, 'json' ) ).then( res => ( res.ok ? res.json() : [] ) ).catch( () => [] ),
-	] ).then( ( [ gltf, credits ] ) => {
+		loadFleet().catch( err => {
+
+			console.warn( 'City Drive: no cars', err );
+			return null;
+
+		} ),
+	] ).then( ( [ gltf, credits, fleet ] ) => {
 
 		const kinds = {};
 		gltf.scene.updateMatrixWorld( true );
@@ -110,7 +122,7 @@ export function loadModels() {
 
 		}
 
-		return { kinds, credits };
+		return { kinds, credits: [ ...credits, ...( fleet?.credits ?? [] ) ], fleet };
 
 	} );
 	return loading;
@@ -222,9 +234,11 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
 	const { material, depth } = paint( close );
+	const fleet = models.fleet?.kinds ?? {};
+	const carPaint = models.fleet ? fleetPaint( models.fleet.map, close ) : null;
 	const built = buildingTest( footprints );
 	const beside = besideRoads( roadsNear );
-	const BESIDE = /^(walker\d|meter|bikerack|planter|cart|bikeshare|picnic|scooters|transformer|dumpster|shelter)$/;
+	const BESIDE = /^(meter|bikerack|planter|cart|bikeshare|picnic|scooters|transformer|dumpster|shelter)$/;
 	const copies = {};
 	const used = new Set();
 	// Every model's copies by where they stand, in 24 m squares, for the close-up ones:
@@ -298,7 +312,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const kerbCars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ), 60 );
 	const curbCells = new Map();
 	const walkLift = ( x, y ) => ( onWalk?.( x, y ) ? 0.36 : 0 );
-	let parkedCount = 0, people = 0, roadworks = 0;
+	let parkedCount = 0, roadworks = 0;
 	// The road works' digging: trenches, their shoring and spoil.
 	const digs = new Solid();
 	for ( const [ id, road ] of roads.entries() ) {
@@ -409,29 +423,31 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		}
 
+		const parks = parkingSides( id, width, kind );
 		for ( const side of [ - 1, 1 ] ) {
 
-			if ( street ) {
+			if ( street && parks.includes( side ) ) {
 
-				// Cars parked along a residential street, in runs with gaps (driveways, hydrants).
+				// A few cars parked along a residential street, in ones and twos with long gaps, tight to
+				// the kerb: the lanes are for driving.
 				for ( let d = 14; d < total - 14; d += 6.3 ) {
 
 					const n = id * 131 + Math.round( d / 6.3 ) * 7 + side;
-					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.3 || hash( n, 1 ) > ( width > 9.5 ? 0.38 : 0.52 ) ) continue;
+					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 || hash( n, 1 ) > 0.25 ) continue;
 					if ( works && side === works.side && d > works.from - 7 && d < works.from + works.length + 7 ) continue;
-					const spot = along( d, side * ( width / 2 - 1.15 ) );
+					const spot = along( d, side * ( width / 2 - PARKED_IN ) );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
 					const [ x, y, heading ] = spot;
-					const ahead = along( Math.min( total, d + 2 ), side * ( width / 2 - 1.15 ) ) ?? spot;
+					const ahead = along( Math.min( total, d + 2 ), side * ( width / 2 - PARKED_IN ) ) ?? spot;
 					const slope = Math.atan2( at( ahead[ 0 ], ahead[ 1 ] ) - at( x, y ), 2 );
 					// (On the right of the road, facing along it.)
 					const way = side > 0 ? heading : heading + Math.PI, pitch = side > 0 ? slope : - slope;
-					const size = 0.92 + hash( n, 5 ) * 0.14;
+					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
 					kerbCars.add( x, at( x, y ) + 0.05, y, way, pitch, size, size, size, hex );
 					const key = `${ Math.floor( x / 60 ) },${ Math.floor( y / 60 ) }`;
 					if ( ! curbCells.has( key ) ) curbCells.set( key, [] );
-					curbCells.get( key ).push( [ x, at( x, y ) + 0.05, y, way, hex, size, pitch, hash( n, 6 ) ] );
+					curbCells.get( key ).push( [ x, at( x, y ) + 0.05, y, way, hex, size, pitch ] );
 					parkedCount ++;
 
 				}
@@ -454,33 +470,23 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			if ( main ) {
 
-				// A main street's sidewalk: people, and now and then a bike rack, planters, a meter,
+				// A main street's sidewalk: now and then a bike rack, planters, a meter,
 				// a food cart, a parklet's tables.
 				for ( let d = 10; d < total - 10; d += 7 ) {
 
 					const n = id * 53 + Math.round( d / 7 ) * 11 + side * 3;
 					const roll = hash( n, 1 );
-					if ( roll > 0.5 ) continue;
+					if ( roll < 0.3 || roll > 0.5 ) continue;
 					const out = width / 2 + 1.4 + hash( n, 2 ) * 1.6;
 					const spot = along( d, side * out );
 					if ( ! spot ) continue;
 					const [ x, y, heading ] = spot;
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
-					const lift = walkLift( x, y );
-					if ( roll < 0.3 ) {
-
-						put( `walker${ 1 + Math.floor( hash( n, 3 ) * 6 ) }`, x, y, heading + ( hash( n, 4 ) < 0.5 ? 0 : Math.PI ) + ( hash( n, 5 ) - 0.5 ) * 0.5, 0xffffff, 0.94 + hash( n, 6 ) * 0.1, lift );
-						people ++;
-
-					} else {
-
-						const kerbside = along( d, side * ( width / 2 + 0.75 ) );
-						const [ kx, ky ] = kerbside;
-						if ( built( kx, ky, null, 0.3 ) ) continue;
-						const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
-						put( thing, kx, ky, heading + ( thing === 'meter' || thing === 'cart' ? ( side > 0 ? - Math.PI / 2 : Math.PI / 2 ) : 0 ), 0xffffff, 1, walkLift( kx, ky ) );
-
-					}
+					const kerbside = along( d, side * ( width / 2 + 0.75 ) );
+					const [ kx, ky ] = kerbside;
+					if ( built( kx, ky, null, 0.3 ) ) continue;
+					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
+					put( thing, kx, ky, heading + ( thing === 'meter' || thing === 'cart' ? ( side > 0 ? - Math.PI / 2 : Math.PI / 2 ) : 0 ), 0xffffff, 1, walkLift( kx, ky ) );
 
 				}
 
@@ -490,7 +496,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
-	// Bus stops: a shelter at most, a bus standing at a few.
+	// Bus stops: a shelter at most.
 	for ( let i = 0; i + 1 < ( stops?.length ?? 0 ); i += 2 ) {
 
 		const x = stops[ i ] / 10, y = stops[ i + 1 ] / 10;
@@ -504,20 +510,6 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			const [ sx, sy ] = place( width / 2 + 2.6, 4 );
 			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? - 1 : 1 ) * Math.PI / 2, 0xffffff, 1, walkLift( sx, sy ) );
-
-		}
-
-		if ( hash( i, 2 ) < 0.1 && width >= 7 ) {
-
-			// (Only on a straight stretch clear of a junction: the same street 9 m ahead and behind.)
-			const [ bx, by ] = place( width / 2 - 1.7, - 3 );
-			const straight = [ - 9, 9 ].every( d => {
-
-				const there = nearestRoad( bx + ux * d, by + uy * d, 25 );
-				return there && Math.abs( there[ 3 ] * ux + there[ 4 ] * uy ) > 0.96 && Math.abs( Math.hypot( bx + ux * d - there[ 0 ], by + uy * d - there[ 1 ] ) - ( width / 2 - 1.7 ) ) < 1;
-
-			} );
-			if ( straight ) put( 'bus', bx, by, side > 0 ? heading : heading + Math.PI, 0xffffff, 1, 0.05 );
 
 		}
 
@@ -537,48 +529,6 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		} else if ( roll < 0.22 ) put( 'handler', x, y, way + ( hash( i, 5 ) - 0.5 ) );
 		else if ( roll < 0.27 ) put( 'forklift', x, y, way + hash( i, 5 ) * 6 );
-
-	}
-
-	// --- trains --------------------------------------------------------------------------
-	let trains = 0;
-	for ( const [ index, line ] of ( extras?.rails ?? [] ).entries() ) {
-
-		if ( hash( index, 7 ) > 0.13 || ! kinds.locomotive ) continue;
-		const p = points( line );
-		let total = 0;
-		for ( let i = 0; i < p.length - 1; i ++ ) total += p[ i ].distanceTo( p[ i + 1 ] );
-		if ( total < 110 ) continue;
-		// The point a distance along it, and its heading there.
-		const along = d => {
-
-			for ( let i = 0; i < p.length - 1; i ++ ) {
-
-				const length = p[ i ].distanceTo( p[ i + 1 ] );
-				if ( d <= length ) return [ p[ i ].x + ( p[ i + 1 ].x - p[ i ].x ) * d / length, p[ i ].y + ( p[ i + 1 ].y - p[ i ].y ) * d / length, Math.atan2( p[ i + 1 ].x - p[ i ].x, p[ i + 1 ].y - p[ i ].y ) ];
-				d -= length;
-
-			}
-
-			return null;
-
-		};
-
-		const wagon = hash( index, 8 ) < 0.5 ? 'gondola' : 'centerbeam';
-		const cars = Math.min( 9, Math.floor( ( total - 40 ) / ( ( kinds[ wagon ]?.length ?? 16 ) + 1 ) ) );
-		let d = 12 + hash( index, 9 ) * Math.max( 0, total - 40 - cars * 17 );
-		for ( let k = 0; k <= cars; k ++ ) {
-
-			const name = k === 0 && hash( index, 10 ) < 0.7 ? 'locomotive' : wagon;
-			const length = kinds[ name ]?.length ?? 16;
-			const spot = along( d + length / 2 );
-			d += length + 1;
-			if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || built( spot[ 0 ], spot[ 1 ] ) || roadsNear( spot[ 0 ], spot[ 1 ] ) ) continue;
-			put( name, spot[ 0 ], spot[ 1 ], spot[ 2 ], 0xffffff, 1, 0.28 );
-
-		}
-
-		trains ++;
 
 	}
 
@@ -671,7 +621,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	}
 
 	const cells = [];
-	for ( const [ name, list ] of Object.entries( copies ) ) list.build( group, cells, true, BIG.has( name ) ? FAR : /^walker|meter|bikerack|planter|transformer|dumpster|picnic/.test( name ) ? NEAR * 0.5 : NEAR );
+	for ( const [ name, list ] of Object.entries( copies ) ) list.build( group, cells, true, /^meter|bikerack|planter|transformer|dumpster|picnic/.test( name ) ? NEAR * 0.5 : NEAR );
 	for ( const cell of cells ) cell.mesh.customDepthMaterial = depth;
 	// The kerb's cars, with the car parks' and the driveways'.
 	const kerbCells = [];
@@ -688,23 +638,23 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	// --- the parked cars -----------------------------------------------------------------
 	// A square's cars as models, made the first time it's near.
+	const fitting = ( kind, size ) => Math.min( 1.03, Math.max( 0.97, size ), 5.2 / kind.length );
 	const swap = square => {
 
 		const lists = {}, where = [];
-		for ( const [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ] of square.list ) {
+		if ( ! carPaint ) return null;
+		for ( const [ e, y, n, heading, paint, size, pitch = 0 ] of square.list ) {
 
-			// (At the kerb, a truck now and then.)
-			const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : roll < 0.095 ? 'motorcycle' : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
+			const name = parkedAt( e, n ), kind = fleet[ name ], hex = kind.painted ? paint : 0xffffff;
 			used.add( name );
-			if ( ! kinds[ name ] ) return null;
-			lists[ name ] ??= new Copies( kinds[ name ].geometry, material );
+			lists[ name ] ??= new Copies( kind.geometry, carPaint.material );
 			// (A van's a tight fit in a stall: a little smaller.)
-			const fit = roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kinds[ name ].length );
+			const fit = fitting( kind, size );
 			where.push( [ name, lists[ name ].count ] );
 			lists[ name ].add( 0, y, 0, heading, pitch, fit, fit, fit, hex );
 			lists[ name ].spots ??= [];
 			lists[ name ].spots.push( e, n );
-			stand( name, e, y, n, heading, pitch, fit, hex );
+			stand( `car-${ name }`, e, y, n, heading, pitch, fit, hex );
 
 		}
 
@@ -728,7 +678,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			}
 
 			mesh.instanceMatrix.needsUpdate = true;
-			mesh.customDepthMaterial = depth;
+			mesh.customDepthMaterial = carPaint.depth;
 			mesh.computeBoundingSphere();
 			mesh.updateMatrixWorld( true );
 			group.add( mesh );
@@ -772,14 +722,13 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		if ( ! mesh?.isInstancedMesh || mesh.count !== square.list.length ) continue;
 		square.gone = [];
 		const probe = new Matrix4();
-		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ], i ) => {
+		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0 ], i ) => {
 
 			mesh.getMatrixAt( i, probe );
 			if ( Math.abs( probe.elements[ 12 ] + e ) > 0.5 || Math.abs( probe.elements[ 14 ] - n ) > 0.5 ) return;
 			const state = square.gone[ i ] = { down: false, plain: null, model: null };
-			const kind = roll < 0.07 ? 'truck' : roll < 0.095 ? 'motorcycle' : 'car';
 			smash.add( {
-				e, n, y, name: kind, heading, long: kind === 'truck' ? 2.4 : kind === 'car' ? 1.4 : 0,
+				e, n, y, name: 'car', heading, long: 1.4,
 				hide( gone ) {
 
 					state.down = gone;
@@ -789,11 +738,10 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 				},
 				make() {
 
-					const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : roll < 0.095 ? 'motorcycle' : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
-					const kit = kinds[ name ];
-					const fit = ! kit ? size : roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kit.length );
+					const kit = fleet[ parkedAt( e, n ) ];
+					const fit = kit ? fitting( kit, size ) : size;
 					const matrix = new Matrix4().compose( new Vector3( - e, y, n ), new Quaternion().setFromEuler( new Euler( - pitch, - heading, 0, 'YXZ' ) ), new Vector3( fit, fit, fit ) );
-					return { geometry: kit?.geometry ?? plainCar, material: kit ? material : null, hex, matrix };
+					return { geometry: kit?.geometry ?? plainCar, material: null, own: kit ? fleetPaint( models.fleet.map, null, kit.painted ? hex : 0xffffff ).material : null, hex, matrix };
 
 				},
 			} );
@@ -806,13 +754,15 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// The copies within CLOSE m of the camera as their close-up models: a mesh per material per
 	// model, filled again whenever the camera's moved a metre (the plain copies there aren't drawn:
 	// see paint()).
-	let nearKinds = null, moved = null, seen = 0;
+	const nearCars = models.fleet ? fleetPaint( models.fleet.map ).material : null;
+	let nearKinds = TOUCH ? null : Object.fromEntries( Object.entries( fleet ).map( ( [ name, kind ] ) => [ `car-${ name }`, [ { geometry: kind.close, material: nearCars, body: true } ] ] ) );
+	let moved = null, seen = 0;
 	const closeUps = {};
 	const closeGroup = new Group();
 	group.add( closeGroup );
 	if ( ! TOUCH ) loadNearModels().then( loaded => {
 
-		nearKinds = loaded;
+		nearKinds = { ...loaded, ...nearKinds };
 		moved = null;
 
 	} ).catch( err => console.warn( 'City Drive: no close-up models', err ) );
@@ -880,7 +830,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			carCells.push( ...more );
 
 		},
-		count: { parked: parkedCount, people, trains, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
+		count: { parked: parkedCount, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
 		update( camera ) {
 
 			for ( const cell of cells ) cell.mesh.visible = ! cell.swapped && Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
