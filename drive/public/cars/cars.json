@@ -911,6 +911,52 @@
 		}
 	},
 	{
+		"id": "pit-bike",
+		"file": "pit-bike.glb",
+		"thumb": "thumbs/pit-bike.webp",
+		"dimensions": {
+			"length": 1.8,
+			"width": 0.64,
+			"height": 1.01
+		},
+		"wheels": [
+			{
+				"name": "wheel-rear",
+				"at": [
+					0.01,
+					0.28,
+					0.63
+				],
+				"radius": 0.27,
+				"steers": false
+			},
+			{
+				"name": "wheel-front",
+				"at": [
+					0.01,
+					0.28,
+					-0.62
+				],
+				"radius": 0.27,
+				"steers": true
+			}
+		],
+		"paintable": false,
+		"bike": true,
+		"triangles": 46208,
+		"sizeKB": 684,
+		"source": {
+			"site": "Sketchfab",
+			"id": "735aa8855000431284d62d7949d24074",
+			"url": "https://sketchfab.com/3d-models/braydon-prices-pit-bike-735aa8855000431284d62d7949d24074",
+			"title": "Braydon Price's Pit Bike",
+			"author": "JJDYT",
+			"authorUrl": "https://sketchfab.com/J6unh",
+			"license": "CC Attribution",
+			"licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+		}
+	},
+	{
 		"id": "police-cruiser",
 		"file": "police-cruiser.glb",
 		"thumb": "thumbs/police-cruiser.webp",

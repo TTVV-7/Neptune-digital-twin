@@ -5870,7 +5870,7 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+Fourteen cars and six two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
 tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
@@ -5973,6 +5973,7 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Dirt bike | `--id dirt-bike --length 2.2 --bike --front=+z` |
 | Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
 | Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
+| Pit bike | `--id pit-bike --length 1.8 --bike --front=+z --file pit-bike-decimated.glb` (the Sketchfab file is a 440,000-triangle CAD model that meshopt's simplifier can't thin, its pieces unwelded: it was cut to a tenth in Blender first, a Decimate modifier on each mesh over 3,000 faces, and exported as a plain GLB; `--simplify-error` raises how far `--simplify` may move a surface, for models it can thin) |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -6072,6 +6073,7 @@ Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), s
 | Dirt bike | "Enduro bike" by Zaborchik | 2.2 m, 43,000 | 157 km/h | Springy: thrown highest of all (4 m by the wall at 70 km/h), landing well off upright |
 | Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
 | Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
+| Pit bike | "Braydon Price's Pit Bike" by JJDYT | 1.8 m, 46,000 | 115 km/h | A little dirt bike the moped's length (asked for by a player, Dec 19): quick away, flicking about, hopping off bumps (3.8 m by the wall), its rider's knees up high |
 
 **Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
 motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch

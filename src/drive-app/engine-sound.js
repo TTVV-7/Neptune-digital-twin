@@ -83,6 +83,7 @@ const RIDES = {
 	'chopper': 'small',
 	'dirt-bike': 'small',
 	'delivery-moped': 'small',
+	'pit-bike': 'small',
 	'e-scooter': 'electric',
 };
 
