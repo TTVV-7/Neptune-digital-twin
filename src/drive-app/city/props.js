@@ -430,7 +430,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 	// Outside the town (place.js's kinds, from the open map's land cover): m² to a tree, a shrub, a
 	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
 	const WILD = {
-		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: 260 },
+		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
 		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 1 ] ], forest: true },
 		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
 		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
@@ -472,7 +472,8 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 
 				const kind = pickKind( w.mix, random() );
 				const scale = kind === 'fir' ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
-				put( kind, e, n, random() * 6.28, scale, w.forest );
+				// (A region's woods can be low ones: a dry coast's oaks and scrub, not tall timber.)
+				put( kind, e, n, random() * 6.28, kind === 'palm' ? scale : scale * ( look.short ?? 1 ), w.forest );
 				count ++;
 
 			} );

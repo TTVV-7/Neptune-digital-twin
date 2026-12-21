@@ -58,6 +58,20 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	if ( rainCoast ) return { ...LOOKS[ 'pacific-northwest' ], name: 'Rain coast', forests: [] };
 	// (The tree line comes lower the further from the equator.)
 	const high = raised > Math.max( 600, 3000 - far * 50 );
+	// Dry-summer coasts (northern and central California, round the Mediterranean, middle Chile,
+	// the Cape, south-west and south Australia): what the land cover calls forest there is mostly
+	// low oak and scrub woods with chaparral under them, and the grass goes gold by summer. Lower,
+	// sparser trees, thick bushes, olive and straw greens. (Los Angeles keeps its palms, below.)
+	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 )
+		|| ( lat > - 38 && lat < - 30 && lon > - 75 && lon < - 70 ) || ( lat > - 35 && lat < - 32 && lon > 17 && lon < 21 )
+		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
+	if ( drySummer && ! high ) return {
+		name: 'Dry-summer coast',
+		street: [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ], park: [ [ 'maple', 0.74 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ] ],
+		forest: [ [ 'maple', 0.86 ], [ 'cedar', 0.14 ] ],
+		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62,
+		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7 },
+	};
 	if ( far > 56 || high ) return {
 		name: 'Northern woods',
 		street: [ [ 'maple', 0.9 ], [ 'cherry', 0.1 ] ], park: [ [ 'maple', 0.65 ], [ 'fir', 0.35 ] ],
