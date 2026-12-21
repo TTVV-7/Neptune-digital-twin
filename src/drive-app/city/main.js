@@ -12,6 +12,10 @@ import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
+import { buildTrains } from './trains.js';
+import { buildWalkers, loadCrowd } from './walkers.js';
+import { buildNet } from './roadnet.js';
+import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
@@ -310,7 +314,7 @@ function light( dt ) {
 		for ( const other of city?.traffic?.cars ?? [] ) {
 
 			if ( ! other.on || other.knocked || ! Number.isFinite( other.e + other.n + other.y + other.heading ) ) continue;
-			moving.car( other.e, other.n, other.y, other.heading, other.length / 2, other.length / 2, 1.9, other.speed < 0.5, 1 );
+			moving.car( other.e, other.n, other.y, other.heading, other.length / 2, other.length / 2, other.width ?? 1.9, other.brake ?? other.speed < 0.5, 1 );
 
 		}
 
@@ -552,7 +556,7 @@ async function openCity( id ) {
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) ) : await loadExtras( spec.file );
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' ? data.rails ?? [] : [] ] ) ) : await loadExtras( spec.file );
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		try {
@@ -709,7 +713,10 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
+		const crossings = await loadCrossings( spec.file );
+		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
+		// The streets as the traffic and the people walking use them.
+		const net = buildNet( data, crossings );
 		// The mountains and shores round it, out to the horizon.
 		await stage( 0.66, 'Shaping the mountains' );
 		const far = await loadFar( spec.file );
@@ -732,8 +739,10 @@ async function openCity( id ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ) } );
 			built.group.add( props.group );
+			built.signals = buildSignals( props.signals );
+			if ( built.signals ) built.group.add( built.signals.mesh );
 			built.props = props;
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
@@ -775,8 +784,13 @@ async function openCity( id ) {
 			const models = await loadModels();
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
 			built.group.add( built.models.group );
-			built.traffic = buildTraffic( models, data.roads, built.heightAt );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
+			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
+			built.walkers = buildWalkers( await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
+			built.group.add( built.walkers.group );
+			// Trains on the railways, streetcars where a built place has them.
+			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip } );
+			built.group.add( built.trains.group );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
@@ -1396,7 +1410,10 @@ renderer.setAnimationLoop( time => {
 	city?.streams?.update( camera.position );
 	city?.gardens?.update( camera.position );
 	city?.rooftops?.update( camera.position );
-	city?.traffic?.update( camera.position, dt, driver );
+	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
+	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
+	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains );
+	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );

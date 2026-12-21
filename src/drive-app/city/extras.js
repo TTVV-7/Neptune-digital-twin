@@ -252,8 +252,8 @@ export function buildExtras( extras, at, footprints, { skip = null } = {} ) {
 
 			}
 
-			// A car in about half the stalls, whose whole stall is in the lot.
-			if ( ! stall || hash( n, 1 ) > 0.52 ) continue;
+			// A car in about a third of the stalls, whose whole stall is in the lot.
+			if ( ! stall || hash( n, 1 ) > 0.36 ) continue;
 			const corners = [ [ u + 0.3, v + 0.4 ], [ u + STALL - 0.3, v + depth - 0.4 ], [ u + 0.3, v + depth - 0.4 ], [ u + STALL - 0.3, v + 0.4 ] ];
 			if ( ! corners.every( ( [ a, b ] ) => {
 

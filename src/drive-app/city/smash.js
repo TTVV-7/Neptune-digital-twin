@@ -140,8 +140,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
-	// hide( gone ) and make() => { geometry, material?, hex, matrix }; `heading` and `long` (m,
-	// half its length) for a long one.
+	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix };
+	// `heading` and `long` (m, half its length) for a long one.
 	function add( item ) {
 
 		const key = `${ tile( item.e ) },${ tile( item.n ) }`;
@@ -187,19 +187,19 @@ export function startSmash( group, at, onScore = () => {} ) {
 		const [ label, points, , loss ] = SMASH[ item.name ];
 		show( item, true );
 		item.down = true;
-		let geometry, material, hex = 0xffffff, matrix;
+		let geometry, material, own, hex = 0xffffff, matrix;
 		if ( item.source ) {
 
 			( { geometry, material } = item.source );
 			matrix = item.matrix;
 			if ( item.source.mesh.instanceColor ) item.source.mesh.getColorAt( item.i, colour ), hex = colour.getHex();
 
-		} else ( { geometry, material, hex, matrix } = item.make() );
+		} else ( { geometry, material, own, hex, matrix } = item.make() );
 
 		// The thing itself, turning about its middle.
 		const box = boxOf( geometry );
 		const body = new Group();
-		const mesh = new Mesh( geometry, new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
+		const mesh = new Mesh( geometry, own ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
 		mesh.castShadow = true;
 		matrix.decompose( spot, quaternion, size );
 		mesh.scale.copy( size );

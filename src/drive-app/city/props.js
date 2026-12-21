@@ -65,6 +65,18 @@ export function loadProps() {
 
 		}
 
+		// A signal's heads look back along its street at the traffic keeping to the other side of it
+		// from its post: turned round (mirrored front to back), its unlit lamps dark (signals.js lights
+		// the one that's on).
+		for ( const { geometry, material } of kinds.signal ?? [] ) {
+
+			geometry.scale( 1, 1, - 1 );
+			const index = geometry.index.array;
+			for ( let i = 0; i < index.length; i += 3 ) [ index[ i ], index[ i + 1 ] ] = [ index[ i + 1 ], index[ i ] ];
+			if ( /^(red|amber|green)$/.test( material.name ) ) material.color.multiplyScalar( 0.22 );
+
+		}
+
 		// The trees other regions have (looks.js): a fan palm made in code, and a jacaranda (the
 		// cherry's shape in its own purple).
 		kinds.palm = palmParts();
@@ -144,7 +156,7 @@ for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.f
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, look = LOOKS[ 'pacific-northwest' ], wild = null } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -295,7 +307,19 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
 	streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( 'lamp', e, n, heading ); } );
 	const lamps = [];
-	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
+	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
+	// anywhere else (`lone`).
+	const signals = [];
+	const signal = ( e, n, heading, approach = null ) => {
+
+		const before = placed.signal?.length ?? 0;
+		put( 'signal', e, n, heading );
+		if ( ( placed.signal?.length ?? 0 ) > before ) signals.push( { spot: placed.signal[ before ], approach } );
+
+	};
+
+	for ( const { e, n, heading, approach } of spots ?? [] ) signal( e, n, heading, approach );
+	each( spots ? lone : props.signal, kerb( ( e, n ) => signal( e, n, toward( e, n ) ) ) );
 	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
 	// direction to that street, and for the last two a place at its kerb, since OpenStreetMap has
 	// them anywhere from the street's own line to the far side of the sidewalk.
@@ -415,6 +439,17 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 			}
 
+			if ( kind === 'signal' ) for ( const signal of signals ) {
+
+				const i = list.indexOf( signal.spot );
+				if ( i < 0 ) continue;
+				signal.mesh = meshes[ 0 ];
+				signal.i = i;
+				signal.matrix = new Matrix4();
+				meshes[ 0 ].getMatrixAt( i, signal.matrix );
+
+			}
+
 			// All materials and both levels of detail share the same instance index.
 			list.forEach( ( [ e, n, , , park ], i ) => {
 
@@ -463,7 +498,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	}
 
 	// (lamps: each one standing, `down` while it's knocked over: lighting.js lights them.)
-	return { group, update, lamps, trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, update, lamps, signals: signals.filter( signal => signal.matrix ), trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
