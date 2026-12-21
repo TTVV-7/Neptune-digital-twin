@@ -1233,3 +1233,80 @@ describe( 'World Drive\'s orrery and Google\'s ad', () => {
 	} );
 
 } );
+
+// The globe half's fast start (orrery-first.js's FAST_START, since 2026-12-21): a plain load on the
+// Earth's globe flies to where this browser last drove there, else one of FAST_SPOTS, pinned with
+// Drive here in focus: one tap from driving, nothing spent till then. Not for a link. (A test's
+// browser opts in by its seam.)
+describe( 'World Drive\'s fast start: the globe half opens one tap from driving', () => {
+
+	const FAST = { worldDriveOrreryTest: { first: false }, worldDriveFastStartTest: { on: true } };
+	const NAMES = SPOTS.filter( spot => [ 'golden-gate', 'manhattan', 'monaco', 'shibuya', 'sydney', 'vegas' ].includes( spot.id ) ).map( spot => spot.name );
+	const pinned = page => page.waitForFunction( () => window.drive?.mode === 'globe' && window.drive.globe.pin && ! window.drive.globe.flight, null, { timeout: 90000 } );
+
+	test( 'a first-timer: no orrery, a famous spot pinned with Drive here in focus, no Earth drive asked for; one tap drops in', async () => {
+
+		const page = await firstPage( { init: FAST, earth: () => {} } );
+		try {
+
+			await page.goto( BASE );
+			await pinned( page );
+			assert.equal( await worldsOpen( page ), false );
+			assert.ok( NAMES.includes( await page.evaluate( () => window.drive.globe.pin.name ) ) );
+			await page.waitForFunction( () => document.activeElement?.classList.contains( 'go' ), null, { timeout: 30000 } );
+			assert.deepEqual( page.visits, [ { token: TOKEN, globe: true } ] );
+			await page.waitForTimeout( 1500 );
+			await shot( page, 'fast-start-1-pinned' );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForFunction( () => window.drive.mode === 'dropping', null, { timeout: 30000 } );
+			const since = Date.now();
+			while ( page.visits.length < 2 && Date.now() - since < 30000 ) await new Promise( resolve => setTimeout( resolve, 100 ) );
+			assert.deepEqual( page.visits, [ { token: TOKEN, globe: true }, { token: TOKEN, fromGlobe: true } ] );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'a returning player: where they last drove on the Earth, pinned', async () => {
+
+		const page = await firstPage( { init: FAST } );
+		await page.addInitScript( () => localStorage.setItem( 'world-drive.recent', JSON.stringify( [ { name: 'My street', region: 'Home', lat: 49.25, lon: - 123.1 } ] ) ) );
+		try {
+
+			await page.goto( BASE );
+			await pinned( page );
+			assert.equal( await page.evaluate( () => window.drive.globe.pin.name ), 'My street' );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'a link to a place is no fast start: its own place pinned', async () => {
+
+		const page = await firstPage( { init: FAST } );
+		try {
+
+			await page.goto( `${ BASE }/?spot=monaco` );
+			await pinned( page );
+			assert.equal( await page.evaluate( () => window.drive.globe.pin.name ), 'Monaco harbour' );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+} );

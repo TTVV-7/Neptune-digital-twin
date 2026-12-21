@@ -22,7 +22,7 @@ address, and the construction app is unchanged by it.
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
    `orrery-first.js` would bring back). From 2026-12-17 a start test (`START_TEST`) opens half of
    browsers' plain loads on the orrery instead, each browser keeping its half, and counts what each
-   half does (`start_test_*` play stats, the admin page's Start test card). The globe spends nothing: one of the day's free Earth drives
+   half does (`start_test_*` play stats, the admin page's Start test card). From 2026-12-21 the globe half opens one tap from driving (`FAST_START`): the globe flies to where the browser last drove on the Earth, else one of `FAST_SPOTS` (Golden Gate, Times Square, Monaco, Shibuya, Sydney, the Strip), pinned with **Drive here** in focus (`fast_start` play stat); the orrery half opens on the whole Solar System. The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
    to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by

@@ -85,6 +85,9 @@ export const METRICS = {
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
 	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
 	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
+	// A plain load's fast start (main.js, since 2026-12-21): dropped straight in where this browser
+	// last drove ('recent') or at a famous spot ('spot').
+	fast_start: { key: oneOf( [ 'recent', 'spot' ] ), most: 1 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },

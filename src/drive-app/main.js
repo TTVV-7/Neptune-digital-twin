@@ -15,7 +15,7 @@ import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
-import { earthUrl } from './orrery-first.js';
+import { earthUrl, FAST_SPOTS } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createAtmosphereSky } from './atmosphere-sky.js';
@@ -69,7 +69,7 @@ import { createProgress, onLevelChange } from './progress.js';
 import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
-import { formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
+import { formatLatLon, LINK_PARAMS, linkedPlace, recentPlaces, rememberPlace, SPOTS, storage, worldOf } from './places.js';
 import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
@@ -607,7 +607,7 @@ const _carAhead = new Vector3();
 // challengeLink: a "challenge a friend" link's ({ link: { challenge, vs }, answer }, boot.js), or a
 // promise of it (or of null: no link), opened once the globe is up and it's here (challenges.js);
 // adsense: /api/config's { client, slot } while Google's ads are on (ads.js), else null.
-export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, challengeLink = null, adsense = null, startTest = null } ) {
+export async function start( { key, left = null, visit: token = null, earthVisit = null, opensOn = null, worker = true, googleClientId = '', passwords = false, turnstileSiteKey = '', live: liveOn = false, liveReason = '', liveMoon = null, liveMoonReason = '', liveWorlds = null, earthClosed = null, orreryFirst = false, fastStart = false, challengeLink = null, adsense = null, startTest = null } ) {
 
 	// (The globe's visit to begin with; the Earth's once the page has its Earth drive: setVisit.)
 	let visit = token ?? VISIT_TEST?.visit ?? null;
@@ -2907,6 +2907,24 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	if ( firstWorld && firstWorld !== EARTH && worldOf( linked ) === EARTH && ! orreryFirst ) setWorld( firstWorld );
 	// A "challenge a friend" link: its card, over the challenges' list.
 	if ( challengeLink ) openChallengeLink( challengeLink );
+	// The fast start (orrery-first.js's FAST_START, boot.js): a plain load on the Earth's globe (the
+	// start test's globe half) flies to where this browser last drove on the Earth, else one of
+	// FAST_SPOTS, pinned with Drive here in focus, so driving is one tap; the globe's there to pick
+	// anywhere else. Nothing's spent till Drive here asks for the day's Earth drive. Not with the
+	// Earth closed this visit.
+	if ( fastStart && ! earthClosed && ! linked ) {
+
+		const recent = recentPlaces( EARTH )[ 0 ];
+		const spots = SPOTS.filter( spot => FAST_SPOTS.includes( spot.id ) );
+		const place = recent ?? spots[ Math.floor( Math.random() * spots.length ) ];
+		if ( place ) {
+
+			stats.once( 'fast_start', recent ? 'recent' : 'spot' );
+			flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.name === place.name && panel.focusDrive?.() );
+
+		}
+
+	}
 	// ?worlds=1 (and on the dev server a test's word): the orrery, open from the start; then it's out
 	// of the address, so a reload is a plain one. Not over a challenge's card. ?worlds=0 (the Earth's
 	// address, from a plain load's orrery) is taken out the same way.
