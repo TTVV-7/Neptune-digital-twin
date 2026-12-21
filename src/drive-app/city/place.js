@@ -209,10 +209,14 @@ async function release( fetcher ) {
 // lat, lon: the middle; half: the square's half side (m); decodeElevation( url ) -> { width, height,
 // data } (RGBA bytes); progress( share, label ). Answers the city as loadCity gives it (the ground
 // read: heights in m and each spot's kind), and how long each part took.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch } ) {
+// For an area joined to one already built (the next square over, main.js's outskirts): `cos`, the
+// first one's own east-west scale, so both lie on one flat map and their streets meet; and `shift`,
+// how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
+// its grid, and where its middle is from this one's, m), so the heights meet at the join.
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null } ) {
 
 	const began = Date.now();
-	const cos0 = Math.cos( lat * Math.PI / 180 );
+	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
 	// The square's half side: as asked, or (below) by how built-up the place is.
 	let half = asked ?? 1100, south, north, west, east;
@@ -575,7 +579,23 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
-	{
+	const before = heights.slice();
+	if ( shift ) {
+
+		// Joined to an area already built: moved down as that one was at its nearest spot, so the two
+		// meet. A water that comes out at its level is sailed like its own; one higher up stays a patch.
+		const { columns: sc, rows: sr, spacing: ss, half: sh, values, dx, dy } = shift;
+		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+			const x = - half + c * spacing - dx, y = half - r * spacing - dy;
+			const cc = Math.min( sc - 1, Math.max( 0, Math.round( ( x + sh ) / ss ) ) ), rr = Math.min( sr - 1, Math.max( 0, Math.round( ( sh - y ) / ss ) ) );
+			const i = r * columns + c;
+			heights[ i ] -= values[ rr * sc + cc ];
+			if ( kinds[ i ] === LAKE && heights[ i ] < 1.2 ) kinds[ i ] = SEA;
+
+		}
+
+	} else {
 
 		const level = new Float32Array( columns * rows ).fill( NaN ), seen = new Uint8Array( columns * rows );
 		const queue = new Int32Array( columns * rows );
@@ -665,6 +685,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// How far each spot was moved down: an area joined to this one later is moved the same.
+	const moved = new Float32Array( heights.length );
+	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
 
 	// Outside the town the ground is what covers it: a mapped wood is forest, and land nobody mapped,
@@ -723,9 +746,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	const start = nearest ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0,
+		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
 		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: [],
 	};
 	progress( 0.9, 'Nearly there' );

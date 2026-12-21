@@ -432,6 +432,34 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 
 }
 
+// A square next to a place already built (outskirts.js): its ground, streets and buildings only, a
+// part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
+export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
+
+	const group = new Group();
+	group.name = 'outskirt';
+	const colliders = new Group();
+	colliders.name = 'ground';
+	group.add( colliders );
+	const ground = city.ground;
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	colliders.add( buildGround( ground, city, look ) );
+	await pause();
+	buildRoads( city, colliders, group, at );
+	await pause();
+	// (A dense square's buildings a thousand or so at a time.)
+	const footprints = [];
+	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
+
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1 } ) );
+		await pause();
+
+	}
+
+	return { group, colliders, heightAt: at, footprints };
+
+}
+
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
 function buildGround( ground, city = null, look = null ) {

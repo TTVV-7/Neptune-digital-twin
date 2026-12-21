@@ -36,6 +36,7 @@ import { startSmash } from './smash.js';
 import { HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildPlace } from './place.js';
+import { createOutskirts } from './outskirts.js';
 import { buildStunts } from './stunts.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
@@ -117,7 +118,9 @@ camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
 let city = null; // { spec, group, colliders }
-const grounds = () => city ? [ city.colliders ] : [];
+// Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let outskirts = null, outskirtProps = null;
+const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
@@ -248,11 +251,13 @@ let underTyres = null;
 function feelGround() {
 
 	underTyres = null;
-	const ground = city?.data?.ground;
-	if ( ! ground || ! driver.active || ! driver.grounded ) return;
-	if ( city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
+	if ( ! city?.data?.ground || ! driver.active || ! driver.grounded ) return;
+	// (Past the first square of a built place: the square the car is on, in its own metres.)
+	const out = outskirts?.under( driver.east, driver.north );
+	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
+	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
 	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
-	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - driver.north ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( driver.east - west ) / spacing ) ) ) ] ];
+	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
 	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind } : null;
 
 }
@@ -423,6 +428,8 @@ async function openCity( id ) {
 
 		} else data = await loadCity( spec.file );
 
+		outskirts?.dispose();
+		outskirts = null;
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -625,6 +632,7 @@ async function openCity( id ) {
 		try {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
+			outskirtProps = kinds;
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
 			built.group.add( props.group );
 			built.props = props;
@@ -752,6 +760,16 @@ async function openCity( id ) {
 			const ground = [];
 			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
+			// A built place carries on past its square: the next ones over load as the ride nears them.
+			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' ) {
+
+				const shared = {};
+				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
+				const inner = built.heightAt;
+				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
+
+			}
 
 		}
 
@@ -939,26 +957,6 @@ window.addEventListener( 'keydown', e => {
 
 } );
 
-// A place built on the spot ends at its square's edge: driving up to it builds the next square,
-// its middle a little ahead, and carries on from the same spot, the same way, in the same ride.
-let leaving = false;
-function nextArea() {
-
-	const data = city?.data;
-	if ( leaving || data?.id !== 'place' || ! driver.active ) return;
-	const half = data.size[ 0 ] / 2;
-	if ( Math.max( Math.abs( driver.east ), Math.abs( driver.north ) ) < half - 45 ) return;
-	leaving = true;
-	hud.flash?.( 'Loading the next area…' );
-	const h = driver.heading * Math.PI / 180, ahead = Math.min( 700, half * 0.45 );
-	const east = driver.east + Math.sin( h ) * ahead, north = driver.north + Math.cos( h ) * ahead;
-	const R = 6371008.8, [ lat0, lon0 ] = data.origin;
-	const lat = lat0 + north / R * 180 / Math.PI, lon = lon0 + east / ( R * Math.cos( lat0 * Math.PI / 180 ) ) * 180 / Math.PI;
-	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: data.name ?? '', go: '1', at: `${ ( driver.east - east ).toFixed( 1 ) },${ ( driver.north - north ).toFixed( 1 ) },${ Math.round( driver.heading ) }`, ride: state.vehicle?.id ?? '' } );
-	setTimeout( () => { location.href = `/city/?${ query }`; }, 350 );
-
-}
-
 // Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
 // up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
 // ?quality=high keeps everything on.
@@ -1125,6 +1123,8 @@ renderer.setAnimationLoop( time => {
 		if ( city.sea?.isMesh ) {
 
 			city.sea.position.y = tide;
+			// (Past a built place's square the sea goes along: its waves are drawn by where they are.)
+			if ( outskirts ) city.sea.position.set( Math.round( camera.position.x / 500 ) * 500, tide, Math.round( camera.position.z / 500 ) * 500 );
 			city.sea.updateMatrixWorld();
 
 		}
@@ -1134,7 +1134,7 @@ renderer.setAnimationLoop( time => {
 	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
 	showChart( dt );
-	nextArea();
+	outskirts?.update( { driving: driver.active, east: driver.east, north: driver.north, heading: driver.heading, speed: driver.speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
 	city?.streams?.update( camera.position );
@@ -1173,6 +1173,10 @@ window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, g
 
 	return city;
 
+}, get outskirts() {
+
+	return outskirts;
+
 }, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
@@ -1180,7 +1184,7 @@ window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, g
 function groundAt( east, north, from = 1000 ) {
 
 	const raycaster = new Raycaster( new Vector3( - east, from, north ), new Vector3( 0, - 1, 0 ) );
-	const hit = city && raycaster.intersectObject( city.colliders, true ).find( blocks );
+	const hit = city && raycaster.intersectObjects( grounds(), true ).find( blocks );
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }
