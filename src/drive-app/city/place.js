@@ -16,12 +16,25 @@ const FLOOR = 3.2;
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 export const PLACE_CREDIT = 'Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, CDLA) · Elevation: Mapzen Terrain Tiles (SRTM, NED and others)';
-const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare' ];
-const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13;
+const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare', 'frost' ];
+const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13, FROST = 14;
 // The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
 const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
 const SEA_BED = - 3;
+
+// How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
+// 5,000 m in the tropics, 2,900 m at the Alps' 46°, 500 m at 70°), and in that hemisphere's winter
+// up to 1,300 m lower outside the tropics, half that in the months either side. A rule of thumb.
+export function snowLineAt( lat, date = new Date() ) {
+
+	const far = Math.abs( lat );
+	const always = far <= 25 ? 5000 : far <= 70 ? 5000 - ( far - 25 ) * 100 : Math.max( 0, 500 - ( far - 70 ) * 50 );
+	const month = ( date.getMonth() + ( lat < 0 ? 6 : 0 ) ) % 12;
+	const season = month === 11 || month <= 1 ? 1 : month === 10 || month === 2 ? 0.75 : month === 9 || month === 3 ? 0.35 : 0;
+	return always - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
+
+}
 
 // As make-city.py: widths (m), typical heights, styles and colours.
 const ROADS = { motorway: 14, trunk: 13, primary: 12, secondary: 11, tertiary: 10, unclassified: 8, residential: 8, living_street: 6, service: 5, pedestrian: 7, track: 4, unknown: 6 };
@@ -479,6 +492,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// How high the place is (m above the sea), before its waters are brought to 0: for its climate.
 	let raised = 0;
 	for ( let i = 0; i < heights.length; i ++ ) raised += ( Number.isFinite( heights[ i ] ) ? heights[ i ] : 0 ) / heights.length;
+	// Each spot's real height above the sea (the ground is moved down to its waters further on): the snow's.
+	const real = heights.slice();
 
 	// A row or column of the model that's far off both its neighbours 30 m either side, which agree
 	// with each other, is a fault in it: it takes their middle.
@@ -659,6 +674,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	{
 
 		const tally = {};
+		const snowLine = snowLineAt( lat );
+		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 			const i = r * columns + c;
@@ -671,6 +688,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
 				if ( slope > 1.05 ) kinds[ i ] = ROCK;
+
+			}
+			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,
+			// and a cliff stays bare rock.
+			if ( kinds[ i ] !== ROCK && real[ i ] > snowLine - 200 ) {
+
+				const patch = ( hash( `${ Math.floor( x / 40 ) },${ Math.floor( y / 40 ) }s` ) % 1000 ) / 1000;
+				if ( real[ i ] > snowLine - 200 * patch ) kinds[ i ] = kinds[ i ] === FOREST ? FROST : SNOW;
 
 			}
 			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
