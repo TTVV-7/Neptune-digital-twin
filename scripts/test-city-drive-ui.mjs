@@ -180,6 +180,35 @@ test( 'a car park under a building is driven down into from the street', async (
 
 } );
 
+test( 'the World Drive globe\'s pin card has a City Drive button for that spot, and on a laptop it keeps off the panel', async () => {
+
+	// (A page of its own: World Drive's dev server has no /api/config, whose 404 isn't City Drive's.)
+	for ( const viewport of [ { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 844, height: 390 } ] ) {
+
+		const globe = await browser.newPage( { viewport } );
+		await globe.route( '**/*', route => route.request().url().startsWith( BASE ) ? route.continue() : route.abort() );
+		await globe.goto( `${ BASE }/?spot=monaco` );
+		const card = globe.locator( '.pin-card' );
+		await card.waitFor( { timeout: 90000 } );
+		await globe.waitForFunction( () => window.drive && ! window.drive.globe.flight, null, { timeout: 60000 } );
+		assert.match( await card.locator( '.city-here' ).getAttribute( 'href' ), /^\/city\/\?place=43\.7\d+,7\.4\d+&/ );
+		const at = await card.boundingBox();
+		const panel = await globe.locator( '#globe-ui .panel' ).boundingBox();
+		assert.ok( at.x >= panel.x + panel.width && at.x + at.width <= viewport.width, `${ viewport.width }x${ viewport.height }: ${ JSON.stringify( { at, panel } ) }` );
+		// Its buttons all within it, none pushed off.
+		for ( const button of [ '.go', '.city-here', '.clear' ] ) {
+
+			const b = await card.locator( button ).boundingBox();
+			assert.ok( b.x >= at.x && b.x + b.width <= at.x + at.width + 1, `${ button }: ${ JSON.stringify( { b, at } ) }` );
+
+		}
+
+		await globe.close();
+
+	}
+
+} );
+
 test( 'no page errors', () => {
 
 	assert.deepEqual( errors, [] );
