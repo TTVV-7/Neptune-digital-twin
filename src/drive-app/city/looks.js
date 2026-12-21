@@ -35,7 +35,52 @@ export const LOOKS = {
 	},
 };
 
-export const lookOf = spec => LOOKS[ spec?.look ] ?? LOOKS[ 'pacific-northwest' ];
+export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'pacific-northwest' ];
+
+// A place built from the open map (place.js) has no region of its own in the list: its trees and
+// greens are guessed from where it is, by its latitude and longitude and how high it lies (m).
+// Rough climate bands, not a survey: the rain coast of north-west America as Vancouver; the far
+// north and the high mountains conifers with a few birches; the middle latitudes a mixed wood,
+// more conifers the higher; a place of mostly bare ground a desert town; the dry subtropics as Los Angeles; the tropics broadleaves and palms.
+export function placeLook( lat, lon, raised = 0, dry = 0 ) {
+
+	const far = Math.abs( lat );
+	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
+	// latitude. Few trees, and yards of dust and dry grass, not lawn.
+	if ( dry > 0.45 ) return {
+		name: 'Desert',
+		street: far < 37 ? [ [ 'palm', 0.35 ], [ 'maple', 0.65 ] ] : [ [ 'maple', 1 ] ], park: [ [ 'maple', 0.8 ], [ 'palm', far < 37 ? 0.2 : 0 ], [ 'cedar', far < 37 ? 0 : 0.2 ] ],
+		forest: [ [ 'maple', 0.7 ], [ 'cedar', 0.3 ] ],
+		each: { park: 700, forest: 320 }, forests: [], gap: 30, under: 0.15,
+		ground: { yard: 0xb4a780, green: 0x93a065, dry: 1 },
+	};
+	const rainCoast = lat > 42 && lat < 61 && lon > - 140 && lon < - 115;
+	if ( rainCoast ) return { ...LOOKS[ 'pacific-northwest' ], name: 'Rain coast', forests: [] };
+	// (The tree line comes lower the further from the equator.)
+	const high = raised > Math.max( 600, 2600 - far * 40 );
+	if ( far > 56 || ( far > 35 && high ) ) return {
+		name: 'Northern woods',
+		street: [ [ 'maple', 0.9 ], [ 'cherry', 0.1 ] ], park: [ [ 'maple', 0.65 ], [ 'fir', 0.35 ] ],
+		forest: [ [ 'fir', 0.8 ], [ 'cedar', 0.08 ], [ 'maple', 0.12 ] ],
+		each: { park: 260, forest: 95 }, forests: [], gap: 16, under: 0.3,
+	};
+	if ( far > 35 ) return {
+		name: 'Temperate',
+		street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.8 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ],
+		forest: raised > 900 ? [ [ 'fir', 0.5 ], [ 'maple', 0.42 ], [ 'cedar', 0.08 ] ] : [ [ 'maple', 0.78 ], [ 'fir', 0.2 ], [ 'cherry', 0.02 ] ],
+		each: { park: 240, forest: 100 }, forests: [], gap: 15, under: 0.35,
+	};
+	if ( far > 23.5 ) return { ...LOOKS[ 'southern-california' ], name: 'Dry subtropics' };
+	return {
+		name: 'Tropics',
+		street: [ [ 'palm', 0.35 ], [ 'maple', 0.5 ], [ 'jacaranda', 0.15 ] ], park: [ [ 'maple', 0.6 ], [ 'palm', 0.3 ], [ 'jacaranda', 0.1 ] ],
+		forest: [ [ 'maple', 0.8 ], [ 'palm', 0.2 ] ],
+		each: { park: 260, forest: 85 }, forests: [], gap: 15, under: 0.45,
+		sand: { kind: 'palm', each: 1400 },
+		ground: { yard: 0x7fae5c, green: 0x6fa655 },
+	};
+
+}
 
 // One kind from a [ kind, share ] list, by a number from 0 to 1.
 export function pickKind( list, pick ) {

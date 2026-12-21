@@ -1,7 +1,7 @@
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
-import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
@@ -63,6 +63,9 @@ export function loadProps() {
 			return { geometry, material: purple };
 
 		} );
+		// A boulder for bare and stony ground: a squat, flat-faced stone, half in the earth.
+		const stone = new IcosahedronGeometry( 1, 0 ).scale( 1, 0.62, 0.84 ).rotateY( 0.4 ).translate( 0, 0.18, 0 );
+		kinds.rock = [ { geometry: stone, material: new MeshLambertMaterial( { color: 0x8f8b83, flatShading: true } ) } ];
 		return kinds;
 
 	} );
@@ -310,8 +313,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 		}
 
-		const far = kinds[ `${ kind }_far` ] ?? ( kind === 'fir' || kind === 'cedar' ? kinds[ kind ] : null );
-		const street = ! WOODS.includes( kind );
+		const far = kinds[ `${ kind }_far` ] ?? ( kind === 'fir' || kind === 'cedar' || kind === 'rock' ? kinds[ kind ] : null );
+		const street = ! WOODS.includes( kind ) && kind !== 'rock';
 		for ( const [ key, list ] of bySquare ) {
 
 			if ( ! cells.has( key ) ) {
@@ -421,10 +424,61 @@ function parkTrees( city, at, roadsNear, random, put, look ) {
 		return lat > s && lat < nn && lon > w && lon < ee;
 
 	} );
+	// Outside the town (place.js's kinds, from the open map's land cover): m² to a tree, a shrub, a
+	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
+	const WILD = {
+		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: 260 },
+		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
+		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
+		marsh: { tree: 5000, mix: look.park, grass: 50 },
+		tundra: { shrub: 260, grass: 220, rock: 700 },
+		rock: { rock: 240 },
+		bare: { rock: 1300, shrub: 900 },
+		snow: { rock: 2200 },
+		crop: {},
+	};
+	const wild = names.map( name => WILD[ name ] ?? null );
+	// No more of each than the computer draws well: thinned evenly over the whole place, so a big
+	// forest is a sparser one, not one that stops half way down.
+	const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+	const want = { tree: 0, shrub: 0, grass: 0, rock: 0 };
+	for ( let i = 0; i < kinds.length; i ++ ) { const w = wild[ kinds[ i ] ]; if ( w ) for ( const k in want ) if ( w[ k ] ) want[ k ] += spacing * spacing / w[ k ]; }
+	const most = { tree: TOUCH ? 45000 : 110000, shrub: 50000, grass: 50000, rock: 14000 };
+	const thin = Object.fromEntries( Object.keys( want ).map( k => [ k, Math.min( 1, most[ k ] / Math.max( 1, want[ k ] ) ) ] ) );
 	let count = 0;
-	for ( let r = 0; r < rows && count < 90000; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+	for ( let r = 0; r < rows && count < 90000 + most.tree; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		const e0 = west + c * spacing, n0 = north - r * spacing;
+		const w = wild[ kinds[ r * columns + c ] ];
+		if ( w ) {
+
+			const some = ( what, fn ) => {
+
+				if ( ! w[ what ] ) return;
+				for ( let each = spacing * spacing / w[ what ] * thin[ what ]; each > 0; each -- ) {
+
+					if ( each < 1 && random() > each ) break;
+					const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
+					if ( ! roadsNear( e, n, 1.5 ) ) fn( e, n );
+
+				}
+
+			};
+			some( 'tree', ( e, n ) => {
+
+				const kind = pickKind( w.mix, random() );
+				const scale = kind === 'fir' ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
+				put( kind, e, n, random() * 6.28, scale, w.forest );
+				count ++;
+
+			} );
+			some( 'shrub', ( e, n ) => put( 'shrub', e, n, random() * 6.28, 0.7 + random() * 0.8, true ) );
+			some( 'grass', ( e, n ) => put( 'grass', e, n, random() * 6.28, 0.7 + random() * 0.7, false ) );
+			some( 'rock', ( e, n ) => put( 'rock', e, n, random() * 6.28, 0.35 + random() ** 2.2 * 2.6, true ) );
+			continue;
+
+		}
+
 		if ( kinds[ r * columns + c ] === sand && look.sand ) {
 
 			// A beach's own trees, where the region has them (a palm here and there on the sand).

@@ -41,7 +41,7 @@ import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
-import { lookOf } from './looks.js';
+import { lookOf, placeLook } from './looks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -359,6 +359,8 @@ async function openCity( id ) {
 			const made = await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
 			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
 			data = made.city;
+			// Its trees and greens by where in the world it is (looks.js).
+			spec.lookMade = placeLook( spec.place.lat, spec.place.lon, made.city.raised, made.city.dry );
 			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
 
 		} else data = await loadCity( spec.file );
@@ -782,7 +784,7 @@ function drawChart() {
 	const small = document.createElement( 'canvas' );
 	small.width = ground.columns; small.height = ground.rows;
 	const sg = small.getContext( '2d' ), image = sg.createImageData( ground.columns, ground.rows );
-	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ] };
+	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ] };
 	const shades = ground.kinds_names.map( name => COLOURS[ name ] ?? COLOURS.land );
 	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
 	sg.putImageData( image, 0, 0 );
