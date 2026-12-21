@@ -180,6 +180,105 @@ test( 'a car park under a building is driven down into from the street', async (
 
 } );
 
+// After dark (daytime.js, lighting.js): the clock's chip changes the hour, and the lamps come on.
+test( 'the time of day changes, and the city lights up at night', async () => {
+
+	// (Whatever the ride was left doing by the tests before: driving, on Robson Street.)
+	await page.selectOption( '#start', '0' );
+	await page.evaluate( () => document.getElementById( 'go' ).click() );
+	await page.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 60000 } );
+	const sky = () => page.evaluate( () => {
+
+		const { daytime, city } = window.cityDrive;
+		return { name: document.getElementById( 'time' ).textContent, night: daytime.state.night, lamps: city.lights.count.lamps, glow: !! city.lights.heads?.visible };
+
+	} );
+	assert.equal( ( await sky() ).night, 0, 'a day starts in the afternoon' );
+	const names = [];
+	for ( let i = 0; i < 5; i ++ ) {
+
+		await page.click( '#time' );
+		names.push( ( await sky() ).name );
+
+	}
+
+	assert.equal( new Set( names ).size, 5, `five to pick from: ${ names }` );
+	await page.evaluate( () => window.cityDrive.daytime.hold( 22.5 ) );
+	await page.waitForFunction( () => window.cityDrive.daytime.state.night > 0.95 && window.cityDrive.city.lights.heads.visible, null, { timeout: 60000 } );
+	assert.ok( ( await sky() ).lamps > 1000, 'street lamps all over the city' );
+	await shot( 'city-night' );
+	await page.evaluate( () => window.cityDrive.daytime.hold( 14.9 ) );
+
+} );
+
+// The police (chase.js), stepped by hand along Robson Street: software rendering is too slow to be
+// chased in.
+test( 'smashing enough brings the police; standing beside them, you\'re busted, and far off, they\'re lost', async () => {
+
+	const run = await page.evaluate( async () => {
+
+		const { chase, driver, groundAt, city } = window.cityDrive;
+		const [ e0, n0 ] = city.data.starts[ 0 ].at, heading = city.data.starts[ 0 ].heading, rad = heading * Math.PI / 180;
+		const facing = { e: Math.sin( rad ), n: Math.cos( rad ) };
+		let along = - 150;
+		const go = ( speed, seconds ) => {
+
+			for ( let i = 0; i < seconds * 30; i ++ ) {
+
+				along += speed / 30;
+				Object.assign( driver, { east: e0 + facing.e * along, north: n0 + facing.n * along, heading, course: heading, speed, grounded: true } );
+				driver.y = groundAt( driver.east, driver.north )?.y ?? driver.y;
+				chase.update( 1 / 30, facing );
+
+			}
+
+		};
+
+		const out = {};
+		chase.reset();
+		go( 15, 8 );
+		chase.heat( 300 );
+		go( 1, 0.2 );
+		out.little = chase.state.on;
+		chase.heat( 400 );
+		for ( let i = 0; i < 100 && ! chase.ready; i ++ ) await new Promise( resolve => setTimeout( resolve, 100 ) );
+		// (The page has been drawing meanwhile, and the ride's where it was left.)
+		go( 10, 1 );
+		chase.heat( 400 );
+		go( 10, 2 );
+		out.chased = { on: chase.state.on, cars: chase.cars.length, shown: ! document.getElementById( 'wanted' ).hidden };
+		driver.mult = 4;
+		go( 0, 16 );
+		out.busted = { busts: chase.state.busts, on: chase.state.on, mult: driver.mult };
+		go( 0, 11 );
+		chase.reset();
+		along = - 150;
+		go( 15, 8 );
+		chase.heat( 700 );
+		go( 15, 2 );
+		const score = driver.score;
+		out.again = chase.state.on;
+		go( 60, 14 );
+		out.lost = { escapes: chase.state.escapes, on: chase.state.on, paid: driver.score - score };
+		// Switched off, nobody comes.
+		chase.on = false;
+		chase.heat( 3000 );
+		go( 10, 1 );
+		out.off = chase.state.on;
+		chase.on = true;
+		chase.reset();
+		return out;
+
+	} );
+	assert.equal( run.little, false, 'a bin or two is nobody\'s business' );
+	assert.ok( run.chased.on && run.chased.cars >= 1 && run.chased.shown, JSON.stringify( run.chased ) );
+	assert.deepEqual( run.busted, { busts: 1, on: false, mult: 1 } );
+	assert.equal( run.again, true );
+	assert.ok( run.lost.escapes === 1 && ! run.lost.on && run.lost.paid >= 500, JSON.stringify( run.lost ) );
+	assert.equal( run.off, false );
+
+} );
+
 test( 'no page errors', () => {
 
 	assert.deepEqual( errors, [] );

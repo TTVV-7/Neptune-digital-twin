@@ -10,9 +10,10 @@ import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 // clouds close over it.
 // Loaded on demand; if anything fails the page draws as before.
 //
-// sun: toward the sun (world space); sunShare: how much of the sun's disc shows (weather.js's, 0 to 1).
+// dark(): how dark it is (0 to 1), for the lamps' glow.
+// sun: toward the sun (world space), moved by the time of day; sunShare: how much of the sun's disc shows (weather.js's, 0 to 1).
 
-export async function cityLook( renderer, scene, camera, { small = false, sun = null, sunShare = () => 1 } = {} ) {
+export async function cityLook( renderer, scene, camera, { small = false, sun = null, sunShare = () => 1, dark = () => 0 } = {} ) {
 
 	if ( small || new URLSearchParams( location.search ).get( 'look' ) === '0' ) return null;
 	try {
@@ -27,6 +28,11 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, transparencyAware: false,
 		} );
 		composer.addPass( ao );
+		// After dark: what's brighter than the picture can show (lamps, lit windows, headlights) glows a
+		// little into what's round it. Off by day, when nothing needs it and it costs nothing.
+		const bloom = new pp.EffectPass( camera, new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: 0.75, radius: 0.7, levels: 6 } ) );
+		bloom.enabled = false;
+		composer.addPass( bloom );
 		// God rays: the sun's light streaming out past the towers' edges and through the trees, done
 		// on the picture itself (sunRays below), only while the sun's near the view.
 		let rays = null;
@@ -35,7 +41,7 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			const effect = sunRays( pp );
 			const pass = new pp.EffectPass( camera, effect );
 			composer.addPass( pass );
-			const toward = sun.clone().normalize(), ahead = new Vector3(), at = new Vector3();
+			const toward = sun, ahead = new Vector3(), at = new Vector3();
 			rays = { effect, pass, update() {
 
 				camera.getWorldDirection( ahead );
@@ -69,6 +75,7 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			render() {
 
 				rays?.update();
+				bloom.enabled = dark() > 0.05;
 				composer.render();
 
 			},

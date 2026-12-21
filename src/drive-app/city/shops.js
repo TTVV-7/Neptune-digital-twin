@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector2 } from 'three';
+import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 
 // Shopfronts at street level: each named shop, cafe, restaurant or bar in OpenStreetMap
@@ -230,6 +231,7 @@ function windowMaterial() {
 	const material = new MeshStandardMaterial( { roughness: 0.1, metalness: 0.0, envMapIntensity: 1 } );
 	material.onBeforeCompile = shader => {
 
+		shader.uniforms.cityDark = NIGHT;
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute vec4 shop;
@@ -247,6 +249,7 @@ varying vec4 vShop;
 varying vec2 vMetres;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
+uniform float cityDark;
 ${ SURFACE_GLSL }
 float shopGlass; vec3 shopRoom;` )
 			.replace( '#include <map_fragment>', `
@@ -279,13 +282,13 @@ float shopGlass; vec3 shopRoom;` )
 {
 	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
 	float fade = 1.0 - smoothstep( 80.0, 200.0, length( vWorldPos - cameraPosition ) );
-	totalEmissiveRadiance += shopRoom * shopGlass * mix( 0.25, 0.75, facing ) * mix( 0.5, 1.0, fade ) * vec3( 1.05, 1.0, 0.9 );
+	totalEmissiveRadiance += shopRoom * shopGlass * mix( 0.25, 0.75, facing ) * mix( 0.5, 1.0, fade ) * vec3( 1.05, 1.0, 0.9 ) * ( 1.0 + 0.9 * cityDark );
 }` )
 			.replaceAll( 'SHOP_TOP', SHOP_H.toFixed( 2 ) );
 
 	};
 
-	material.customProgramCacheKey = () => 'shopwindow';
+	material.customProgramCacheKey = () => 'shopwindow2';
 	return material;
 
 }
@@ -363,6 +366,15 @@ export function buildShops( shops, footprints, at ) {
 	names.anisotropy = 8;
 	names.minFilter = LinearMipmapLinearFilter;
 	const boardMat = new MeshStandardMaterial( { map: names, roughness: 0.55, metalness: 0.05, vertexColors: true, side: DoubleSide, alphaTest: 0.4 } );
+	// (Lit after dark, as most shop signs are: their own colours, glowing.)
+	boardMat.onBeforeCompile = shader => {
+
+		shader.uniforms.cityDark = NIGHT;
+		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', '#include <common>\nuniform float cityDark;' )
+			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * cityDark * 0.85;' );
+
+	};
+	boardMat.customProgramCacheKey = () => 'shopsign-lit';
 	const awningMat = new MeshStandardMaterial( { roughness: 0.92, metalness: 0, vertexColors: true, side: DoubleSide } );
 	if ( fronts.length ) {
 
@@ -510,6 +522,13 @@ export function buildShops( shops, footprints, at ) {
 
 	}
 
-	return { group, update, count: fronts.length };
+	return { group, update, count: fronts.length, lights: fronts.map( ( { f, j, t0, t1 }, i ) => {
+
+		// Where each one's light falls: the sidewalk a metre and a half before it.
+		const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ], d = b.clone().sub( a ).normalize();
+		const out = f.ccw ? [ d.y, - d.x ] : [ - d.y, d.x ];
+		return [ - centres[ i ][ 0 ] + out[ 0 ] * 1.5, centres[ i ][ 1 ] + out[ 1 ] * 1.5, t1 - t0 ];
+
+	} ) };
 
 }

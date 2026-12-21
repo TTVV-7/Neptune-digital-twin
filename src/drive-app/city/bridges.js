@@ -27,7 +27,7 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 	const group = new Group();
 	group.name = 'bridgeworks';
 	const solid = new Solid();
-	const count = { piers: 0, arch: 0, truss: 0, foot: 0, abutments: 0, lamps: 0 }, spots = [];
+	const count = { piers: 0, arch: 0, truss: 0, foot: 0, abutments: 0, lamps: 0 }, spots = [], lamps = [];
 	const own = ( city.bridges ?? [] ).map( b => b.line ).filter( Boolean );
 	const nearOwn = ( e, n ) => own.some( ( [ x0, y0, x1, y1 ] ) => {
 
@@ -244,6 +244,7 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 					solid.box( e, nn, w.y + 0.9, w.y + 9, w.dir, 0.09, 0.09, RAIL );
 					beam( [ e, w.y + 9, nn ], [ ae, w.y + 9.3, an ], 0.1, 0.1, RAIL );
 					solid.box( ae, an, w.y + 9.15, w.y + 9.3, w.dir, 0.35, 0.18, 0xe9e6d8 );
+					lamps.push( { e: ae, n: an, y: w.y + 1 } );
 					count.lamps ++;
 
 				}
@@ -262,6 +263,6 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 
 	}
 
-	return { group, count, spots };
+	return { group, count, spots, lamps };
 
 }
