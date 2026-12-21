@@ -8752,6 +8752,25 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   sparks, 2.6 s), a sound made in the page (`goalSound`), **GOAL!** across the screen with the
   count, the trick paid, and after 3 s by the game's clock the kickoff (the ball in the middle, the
   car on its spot, "Kickoff!").
+- **The match** (since 2026-12-21, `ball-match.js`, run by `ball-roll.js`; Tom: the Ceres game
+  should be "better and more playable"; before it the arena was a ball and two empty goals with
+  nothing to win). Inside, it's you against a **rival** car that drives itself: three minutes on a
+  clock, a countdown before every kickoff (3 s for the first, 1.5 s after a goal; both cars are held
+  through it, with a tick and a go), you score in the teal goal ahead and the rival in the amber one
+  behind (an own goal counts for the other side). Level at time, the next goal wins. The result
+  (**YOU WIN!** or RIVAL WINS) stays up 7 s and a rematch starts by itself. The rival gets round
+  behind the ball on the line to your goal and drives through it, goes wide round a ball it's on
+  the wrong side of, jumps at a ball in the air over it, and never boosts; its pace is 0.74 of the
+  car's top speed, a little more for every goal it's behind and less for every goal ahead (0.55 to
+  0.98), so a new player can win and a good one is pushed. Hardly moving for 3 s, it's put back on
+  its spot. The two cars push each other (`bump`). The rival's car is made in the page from plain
+  shapes (`rivalShape`: a low amber wedge). Only your own goals pay the Goal trick; a win pays
+  3,000 more (as a Goal trick: the Worker's `TRICK` lets only the four names through). The chip
+  reads "You 1 – 0 Rival · 2:31" (on a narrow phone "1–0 · 2:31") and has a **Rival** switch
+  (`world-drive.ball-rival`, on unless turned off): off, it's free play as before (no clock, either
+  goal counts). Leaving the arena ends the match; coming in starts one. The first time in, the
+  controls are on a **card** for 11 s (`hud.help`: the keys, or the touch buttons), in place of
+  the long toast.
 - **Points** are stunt tricks (`driver.payTricks`, `ball-rules.js`), so they take the multiplier and
   go on the run's score and the stunt boards: **Ball hit** 100 (at 4 m/s or more, at most every
   0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car in the air, the ball over

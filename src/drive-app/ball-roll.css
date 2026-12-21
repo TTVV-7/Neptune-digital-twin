@@ -198,3 +198,115 @@ body.ball-arena .dhud .dhud-touch .ball-slide {
 	}
 
 }
+
+/* The Rival switch (a match against the car that drives itself, or free play): as the ball cam's. */
+#drive-ui .ball-chip .ball-rival {
+	pointer-events: auto;
+	margin: -2px -8px -2px 4px;
+	padding: 3px 10px;
+	border: 1px solid rgba( 255, 166, 61, 0.6 );
+	border-radius: 999px;
+	background: transparent;
+	font: inherit;
+	color: var( --ink );
+	opacity: 0.75;
+	cursor: pointer;
+}
+
+#drive-ui .ball-chip .ball-rival[hidden] { display: none; }
+
+#drive-ui .ball-chip .ball-rival.on {
+	background: #ffa63d;
+	border-color: #ffa63d;
+	color: #1f1305;
+	opacity: 1;
+}
+
+/* The countdown's numbers: the banner, bigger, with its line under it. */
+#drive-ui .ball-goal.count b { font-size: clamp( 84px, 18vw, 170px ); }
+
+#drive-ui .ball-goal span[hidden] { display: none; }
+
+#drive-ui .ball-goal span { white-space: nowrap; }
+
+/* (Its words on one line: the long ones, RIVAL SCORES, smaller.) */
+#drive-ui .ball-goal b { white-space: nowrap; }
+
+#drive-ui .ball-goal.long b { font-size: clamp( 40px, 9vw, 96px ); }
+
+@media ( max-width: 600px ) {
+	#drive-ui .ball-goal.count b { font-size: 96px; }
+	#drive-ui .ball-goal.long b { font-size: 40px; }
+}
+
+/* The controls, the first time in (ball-roll.js's hud.help): a card low in the middle, read while
+   the countdown runs, gone by itself. Never takes a tap. */
+#drive-ui .ball-help {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 150px + env( safe-area-inset-bottom, 0px ) );
+	transform: translateX( -50% );
+	z-index: 15;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	max-width: min( 680px, 92vw );
+	padding: 10px 16px 12px;
+	border: 1px solid rgba( 47, 230, 200, 0.45 );
+	border-radius: 14px;
+	background: rgba( 9, 15, 27, 0.8 );
+	backdrop-filter: blur( 8px );
+	-webkit-backdrop-filter: blur( 8px );
+	font: 600 12px/1.5 var( --font );
+	color: var( --ink );
+	text-align: center;
+	pointer-events: none;
+	animation: ball-help 0.35s ease-out both;
+}
+
+#drive-ui .ball-help[hidden] { display: none; }
+
+#drive-ui .ball-help b { font-size: 13px; }
+
+#drive-ui .ball-help div {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px 14px;
+}
+
+#drive-ui .ball-help span { white-space: nowrap; opacity: 0.92; }
+
+#drive-ui .ball-help i {
+	font-style: normal;
+	display: inline-block;
+	padding: 1px 7px;
+	border: 1px solid rgba( 255, 255, 255, 0.45 );
+	border-radius: 6px;
+	background: rgba( 255, 255, 255, 0.12 );
+	font: 700 11px/1.5 var( --font );
+	color: #fff;
+}
+
+@keyframes ball-help {
+	from { opacity: 0; transform: translateX( -50% ) translateY( 10px ); }
+	to { opacity: 1; transform: translateX( -50% ) translateY( 0 ); }
+}
+
+/* On a touch screen the bottom is the controls': the card goes under the chip instead. */
+body.touch #drive-ui .ball-help {
+	bottom: auto;
+	top: calc( 262px + env( safe-area-inset-top, 0px ) );
+	width: max-content;
+	font-size: 11px;
+}
+
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+	body.touch #drive-ui .ball-help { top: calc( 100px + env( safe-area-inset-top, 0px ) ); padding: 6px 12px 8px; gap: 4px; }
+	body.touch #drive-ui .ball-goal { top: 62%; }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	#drive-ui .ball-help { animation: none; }
+}

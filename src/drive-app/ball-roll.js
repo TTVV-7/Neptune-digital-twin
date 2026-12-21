@@ -1,8 +1,9 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
 import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
+import { MATCH, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, stepRival, tickMatch } from './ball-match.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
@@ -19,10 +20,17 @@ import { WORLDS } from './worlds.js';
 // button; ball-arena.js's stepCamera). The ball's made in Blender
 // (scripts/blender/ceres-ball.py, packed to rides/ceres-ball.glb). Nothing here talks to the
 // Worker. The longest kick is kept in this browser.
+//
+// Inside, it's a match (ball-match.js; since 2026-12-21): you against a rival car that drives
+// itself, three minutes, a countdown before each kickoff (the cars held), the score and the clock
+// on the chip, the result and a rematch at the end. You score in the teal goal ahead, the rival
+// (amber) in the amber one behind. The chip's Rival switch turns it off for free play, as it was
+// (kept in this browser). Leaving the arena ends the match; coming in starts one.
 
 export const BALL_FILE = 'rides/ceres-ball.glb';
 const KEY = 'world-drive.ball-longest';
 const CAM_KEY = 'world-drive.ball-cam';
+const RIVAL_KEY = 'world-drive.ball-rival';
 // Where the car starts: this far behind the ball, facing it.
 const KICKOFF_BACK = 40;
 // Put down outside by Exit arena: this far out from a long side, facing away.
@@ -104,6 +112,20 @@ function camSaved() {
 
 }
 
+function rivalSaved() {
+
+	try {
+
+		return localStorage.getItem( RIVAL_KEY ) !== 'off';
+
+	} catch {
+
+		return true;
+
+	}
+
+}
+
 // The arena's frame (x right, y ahead, z up) in its group's (y up, -z ahead).
 const toGroup = ( p, out = _v ) => out.set( p[ 0 ], p[ 2 ], - p[ 1 ] );
 // (And back: a way in the group's frame, in the arena's.)
@@ -142,10 +164,20 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// A new place dropped into: the arena's put ahead of the car again.
 	let fresh = true;
 	let hint = true;
+	// The match inside (ball-match.js; null: free play, or outside), the rival's car in it and
+	// what's drawn of that ({ group, shadow, turn }), and whether there's a rival at all (the
+	// chip's switch). `bannerOff`: when (tally.time) the banner's taken down; `counted`: the
+	// countdown's number as it's up.
+	let match = null;
+	let rival = null;
+	let rivalDrawn = null;
+	let rivalOn = rivalSaved();
+	let bannerOff = null;
+	let counted = null;
 	// The arena's walls the car hits outside it (main.js adds this to what the Driver raycasts).
 	const colliders = new Group();
 	colliders.name = 'ball-arena-colliders';
-	const hud = makeHud( root, { cam: () => setCam( ! cam ), door: () => ( inside ? leave() : enter() ) } );
+	const hud = makeHud( root, { cam: () => setCam( ! cam ), door: () => ( inside ? leave() : enter() ), rival: () => setRival( ! rivalOn ) } );
 
 	// The Driver hands the car to these while it's inside (see updateArena in drive.js).
 	const hooks = {
@@ -173,6 +205,109 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		} catch {}
 		hud.flash( on ? 'Ball cam on' : 'Ball cam off' );
+
+	}
+
+	// The rival on (a match starts) or off (free play: the ball and the goals, no clock).
+	function setRival( on ) {
+
+		rivalOn = on;
+		try {
+
+			localStorage.setItem( RIVAL_KEY, on ? 'on' : 'off' );
+
+		} catch {}
+		if ( ! inside ) return;
+		if ( on ) startMatch();
+		else {
+
+			endMatch();
+			hud.flash( 'Free play: no rival' );
+
+		}
+
+	}
+
+	// A new match: the score at nil, the ball and both cars on their spots, the countdown on.
+	function startMatch() {
+
+		match = newMatch();
+		rival = newRival();
+		scored = null;
+		ball = kickoff( KICKOFF_BACK ).ball;
+		tally.kick = null;
+		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
+		car = startCar();
+		car.tank = CAR.tank;
+		counted = null;
+		bannerOff = null;
+		hud.goalDone();
+
+	}
+
+	function endMatch() {
+
+		if ( ! match ) return;
+		match = null;
+		rival = null;
+		counted = null;
+		if ( ! scored ) {
+
+			bannerOff = null;
+			hud.goalDone();
+
+		}
+
+	}
+
+	// The match's clock, a frame on (not through a goal's celebration), and what it brings.
+	function runMatch( dt ) {
+
+		if ( ! match || scored ) return;
+		const what = tickMatch( match, dt );
+		if ( match.phase === 'ready' ) {
+
+			const n = Math.ceil( match.t );
+			if ( n !== counted ) {
+
+				counted = n;
+				bannerOff = null;
+				hud.banner( String( n ), match.you + match.rival ? 'Kickoff' : 'Score in the teal goal ahead', GOAL_COLOURS[ 0 ] );
+				beep( false );
+
+			}
+
+		}
+		if ( what === 'go' ) {
+
+			counted = null;
+			hud.banner( 'GO!', '', GOAL_COLOURS[ 0 ] );
+			bannerOff = tally.time + 0.7;
+			beep( true );
+
+		} else if ( what === 'extra' ) {
+
+			hud.banner( 'LEVEL!', 'Next goal wins', 0xffffff );
+			bannerOff = tally.time + 1.8;
+			beep( true );
+
+		} else if ( what === 'over' ) result();
+		else if ( what === 'again' ) startMatch();
+
+	}
+
+	// The match is over: who won, up until the rematch; a win's paid (as a goal's points are).
+	function result() {
+
+		const won = match.winner === 'you';
+		hud.banner( won ? 'YOU WIN!' : 'RIVAL WINS', `${ match.you } – ${ match.rival }${ won ? ` · +${ MATCH.win.toLocaleString( 'en' ) }` : '' } · rematch coming`, GOAL_COLOURS[ won ? 0 : 1 ] );
+		bannerOff = tally.time + MATCH.over - 0.4;
+		if ( won ) {
+
+			goalSound( 1 );
+			driver.payTricks?.( [ { name: TRICKS.goal, points: MATCH.win } ] );
+
+		}
 
 	}
 
@@ -233,6 +368,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				inside = false;
 				hooks.on = false;
 				arenaButtons( false );
+				endMatch();
 
 			}
 			hud.hide();
@@ -251,11 +387,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			afterStep();
 
 		}
-		if ( scored && tally.time - scored.at > 2.4 ) hud.goalDone();
+		if ( bannerOff != null && tally.time > bannerOff ) {
+
+			bannerOff = null;
+			hud.goalDone();
+
+		}
 		if ( scored && tally.time - scored.at > GOAL.reset ) restart();
 		burst?.step( dt );
 		draw( dt );
-		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals } );
+		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals, rival: rivalOn, match: match && { you: match.you, rival: match.rival, clock: clockOf( match ) } } );
 		else {
 
 			const { x, y } = arenaOf( carAt.lat, carAt.lon );
@@ -273,12 +414,21 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		dt = Math.min( dt, 0.1 );
 		if ( ! car || ! built ) return poseOf( startCar() );
 		tally.time += dt;
+		runMatch( dt );
+		// (Through a countdown and a result, both cars are held: nothing pressed.)
+		const held = !! match && match.phase !== 'play';
 		const steps = Math.max( 1, Math.ceil( dt * 120 ) );
 		const h = dt / steps;
 		let best = null;
 		for ( let i = 0; i < steps; i ++ ) {
 
-			stepCar( car, input, h );
+			stepCar( car, held ? {} : input, h );
+			if ( rival ) {
+
+				stepRival( rival, ball, scored ? { phase: 'ready' } : match, h );
+				if ( bump( car, rival ) > 6 ) popSound( 1 );
+
+			}
 			if ( car.pop ) {
 
 				popSound( car.pop );
@@ -289,6 +439,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			stepBall( ball, h );
 			const met = hit( ball, car );
 			if ( met && met.speed > ( best?.speed ?? 0 ) ) best = met;
+			if ( rival ) hit( ball, rival );
 
 		}
 		if ( best ) touched( best );
@@ -300,7 +451,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// After a step: a goal, and a kick's length.
 	function afterStep( hitNow = false ) {
 
-		const end = scored ? 0 : goalIn( ball );
+		const end = scored || match?.phase === 'over' ? 0 : goalIn( ball );
 		if ( end ) goal( end );
 		const kicked = kickStep( tally, ballFlat(), hitNow );
 		if ( kicked != null && kicked >= tally.longest && kicked > 20 ) {
@@ -408,10 +559,12 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		car = startCar();
 		car.tank = CAR.tank;
 		arenaButtons( true );
+		if ( rivalOn ) startMatch();
+		// The first time in: the controls, on a card.
 		if ( hint ) {
 
 			hint = false;
-			toast( '⚪ Ball arena: Space jumps (hold it to go higher, press again in the air with a way held to flip), Shift boosts while the tank lasts (hitting the ball fills it), Q or E power slides (and rolls it in the air). Drive up the walls!', 8000 );
+			hud.help( document.body.classList.contains( 'touch' ), rivalOn );
 
 		}
 
@@ -424,6 +577,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		inside = false;
 		hooks.on = false;
 		arenaButtons( false );
+		hud.helpDone();
 		const turn = arena.heading * Math.PI / 180;
 		for ( const side of [ 1, - 1 ] ) {
 
@@ -437,6 +591,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				driver.leaveArena?.();
 				driver.pose?.();
 				hud.flash( 'Out of the arena' );
+				endMatch();
 				return;
 
 			}
@@ -510,18 +665,28 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function goal( end ) {
 
 		scored = { end, at: tally.time };
-		goals ++;
+		// (In a match, the goal behind you is the rival's: nothing for it.)
+		const by = match ? matchGoal( match, end ).by : 'you';
+		if ( by === 'you' ) goals ++;
 		tally.kick = null;
 		const colour = end > 0 ? GOAL_COLOURS[ 0 ] : GOAL_COLOURS[ 1 ];
 		burst?.remove();
 		burst = ballBurst( built.group, toGroup( ball.p, new Vector3() ), ball.p[ 2 ], colour );
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = false;
 		goalSound( end );
-		driver.payTricks?.( [ { name: TRICKS.goal, points: GOAL.points } ] );
-		stats?.add?.( 'ball', 'goal' );
-		hud.goal( goals, colour );
+		const paid = `+${ GOAL.points.toLocaleString( 'en' ) }`;
+		if ( by === 'you' ) {
+
+			driver.payTricks?.( [ { name: TRICKS.goal, points: GOAL.points } ] );
+			stats?.add?.( 'ball', 'goal' );
+
+		}
+		if ( match ) hud.banner( by === 'you' ? 'GOAL!' : 'RIVAL SCORES', `You ${ match.you } – ${ match.rival } Rival${ by === 'you' ? ` · ${ paid }` : '' }`, colour );
+		else hud.banner( 'GOAL!', `${ goals === 1 ? '1 goal' : `${ goals } goals` } · ${ paid }`, colour );
+		bannerOff = tally.time + 2.4;
+		counted = null;
 		ball.v = [ 0, 0, 0 ];
-		if ( car ) car.tank = CAR.tank;
+		if ( car && by === 'you' ) car.tank = CAR.tank;
 
 	}
 
@@ -537,7 +702,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		}
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
-		hud.flash( 'Kickoff!' );
+		if ( ! match ) {
+
+			hud.flash( 'Kickoff!' );
+			return;
+
+		}
+		rival = newRival();
+		// (The goal that ended it, after time: the result now. Else a short countdown.)
+		if ( match.phase === 'over' ) result();
+		else matchKickoff( match );
 
 	}
 
@@ -617,6 +791,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		body.group.add( colliders );
 		built = { group, walls };
 		buildBall();
+		rivalDrawn = rivalShape();
+		group.add( rivalDrawn.group, rivalDrawn.shadow );
 
 	}
 
@@ -642,6 +818,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		colliders.removeFromParent();
 		built = null;
 		drawn = null;
+		rivalDrawn = null;
 
 	}
 
@@ -672,8 +849,33 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	}
 
+	// The rival's car where it is, turned as it is (its model eased after it, as yours is).
+	function drawRival( dt ) {
+
+		if ( ! rivalDrawn ) return;
+		const { group, shadow } = rivalDrawn;
+		group.visible = shadow.visible = inside && !! rival;
+		if ( ! group.visible ) {
+
+			rivalDrawn.turned = false;
+			return;
+
+		}
+		const right = vec.cross( rival.f, rival.u );
+		_m.makeBasis( toGroup( right, _x ), toGroup( rival.u, _y ), toGroup( vec.scale( rival.f, - 1 ), _z ) );
+		_q.setFromRotationMatrix( _m );
+		if ( rivalDrawn.turned ) group.quaternion.slerp( _q, 1 - Math.exp( - dt * POSE_EASE ) );
+		else group.quaternion.copy( _q );
+		rivalDrawn.turned = true;
+		toGroup( vec.add( rival.p, clearOf( rival.p, rival.f, rival.u ) ), group.position );
+		shadow.position.set( rival.p[ 0 ], 0.07, - rival.p[ 1 ] );
+		shadow.material.opacity = 0.55 / ( 1 + Math.max( 0, rival.p[ 2 ] ) * 0.12 );
+
+	}
+
 	function draw( dt ) {
 
+		drawRival( dt );
 		if ( ! drawn || ! ball ) return;
 		const { group, spinner, shadow } = drawn;
 		toGroup( ball.p, group.position );
@@ -712,6 +914,9 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		}
 		scored = null;
 		goals = 0;
+		match = null;
+		rival = null;
+		bannerOff = null;
 		burst?.remove();
 		burst = null;
 		removeBuilt();
@@ -729,6 +934,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		// (No other gravity for the Driver: inside, the arena's rules drive it.)
 		gravity: () => null,
 		setCam,
+		setRival,
 		// In and out (the chip's buttons; G inside, see main.js).
 		enter,
 		leave,
@@ -756,6 +962,9 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
 				// (How far in from the arena's surface the car is: never below 0.)
 				carDepth: car ? depth( car.p ) : null,
+				// The match (null: free play) and the rival's car.
+				match: match && { ...match, clock: clockOf( match ) }, rivalOn,
+				rival: rival && { p: [ ...rival.p ], v: [ ...rival.v ], shown: !! rivalDrawn?.group.visible },
 				tank: car ? car.tank : null, sliding: !! car?.sliding, jumps: car ? car.jumps : null, dodge: car?.dodge ? { ...car.dodge } : null,
 				shownUp: car ? flipped( car ).u : null,
 				// The camera, in the arena's frame.
@@ -766,7 +975,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		},
 		// The tests: the ball and the car put somewhere in the arena (its frame), going some way.
-		place( { ball: b, car: c } = {} ) {
+		place( { ball: b, car: c, rival: r, match: m } = {} ) {
+
+			if ( m && match ) Object.assign( match, m );
+			if ( r && rival ) Object.assign( rival, { p: [ ...r.p ], v: [ ...( r.v ?? [ 0, 0, 0 ] ) ] } );
 
 			if ( b && ball ) Object.assign( ball, { p: [ ...b.p ], v: [ ...( b.v ?? [ 0, 0, 0 ] ) ] } );
 			if ( c && car ) {
@@ -1199,6 +1411,66 @@ function sparkPicture() {
 
 // A jump's pop, made here (no file): a short knock dropping in pitch, the second one (and a
 // dodge's) higher and with a click on it, so the two are heard apart. Our own.
+// The rival's car, made here from plain shapes (our own: a low amber wedge with a dark cabin, a
+// lit strip across its nose and a wing), its wheels on its origin, its nose to -Z; and its shadow.
+function rivalShape() {
+
+	const group = new Group();
+	group.name = 'ball-rival';
+	const hull = new MeshStandardMaterial( { color: 0xff9a2e, roughness: 0.35, metalness: 0.45 } );
+	const dark = new MeshStandardMaterial( { color: 0x10161f, roughness: 0.25, metalness: 0.6 } );
+	const lit = new MeshBasicMaterial( { color: 0xffe2a8 } );
+	const red = new MeshBasicMaterial( { color: 0xff4630 } );
+	const part = ( geometry, look, x, y, z ) => {
+
+		const mesh = new Mesh( geometry, look );
+		mesh.position.set( x, y, z );
+		mesh.raycast = () => {};
+		group.add( mesh );
+		return mesh;
+
+	};
+	part( new BoxGeometry( 2.3, 0.6, 5.2 ), hull, 0, 0.75, 0 );
+	// (Its nose, sloped down.)
+	part( new BoxGeometry( 2.1, 0.5, 1.6 ), hull, 0, 1.05, - 1.3 ).rotation.x = 0.32;
+	part( new BoxGeometry( 1.8, 0.6, 2.2 ), dark, 0, 1.3, 0.35 );
+	part( new BoxGeometry( 2.0, 0.14, 0.12 ), lit, 0, 0.82, - 2.62 );
+	part( new BoxGeometry( 2.0, 0.14, 0.12 ), red, 0, 0.9, 2.62 );
+	part( new BoxGeometry( 2.5, 0.08, 0.6 ), dark, 0, 1.62, 2.25 );
+	for ( const x of [ - 0.9, 0.9 ] ) part( new BoxGeometry( 0.1, 0.5, 0.3 ), dark, x, 1.35, 2.25 );
+	const wheel = new CylinderGeometry( 0.58, 0.58, 0.45, 18 ).rotateZ( Math.PI / 2 );
+	for ( const x of [ - 1.2, 1.2 ] ) for ( const z of [ - 1.65, 1.65 ] ) part( wheel, dark, x, 0.58, z );
+	const shadow = new Mesh( new PlaneGeometry( 4.4, 7 ).rotateX( - Math.PI / 2 ), new MeshBasicMaterial( { map: blobPicture(), transparent: true, depthWrite: false, color: 0x000000 } ) );
+	shadow.name = 'ball-rival-shadow';
+	shadow.raycast = () => {};
+	group.visible = shadow.visible = false;
+	return { group, shadow, turned: false };
+
+}
+
+// The countdown's tick (and, higher and longer, its go).
+function beep( go ) {
+
+	try {
+
+		audio ??= new AudioContext();
+		if ( audio.state === 'suspended' ) audio.resume();
+		const now = audio.currentTime;
+		const note = audio.createOscillator();
+		const gain = audio.createGain();
+		note.type = 'triangle';
+		note.frequency.value = go ? 880 : 440;
+		gain.gain.setValueAtTime( 0.0001, now );
+		gain.gain.exponentialRampToValueAtTime( 0.16, now + 0.01 );
+		gain.gain.exponentialRampToValueAtTime( 0.001, now + ( go ? 0.5 : 0.16 ) );
+		note.connect( gain ).connect( audio.destination );
+		note.start( now );
+		note.stop( now + 0.55 );
+
+	} catch {}
+
+}
+
 function popSound( which ) {
 
 	try {
@@ -1324,12 +1596,19 @@ function makeHud( root, on ) {
 	banner.setAttribute( 'role', 'status' );
 	banner.hidden = true;
 	root?.append( banner );
-	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><button type="button" class="ball-door"></button><span class="ball-flash"></span>';
+	const help = document.createElement( 'div' );
+	help.className = 'ball-help';
+	help.hidden = true;
+	root?.append( help );
+	let helpTimer = null;
+	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><button type="button" class="ball-rival" title="Rival: play a match against a car that drives itself, or turn it off for free play">Rival</button><button type="button" class="ball-door"></button><span class="ball-flash"></span>';
 	root?.append( chip );
 	const text = chip.querySelector( '.ball-text' );
 	const camButton = chip.querySelector( '.ball-cam' );
 	const doorButton = chip.querySelector( '.ball-door' );
-	for ( const [ button, act ] of [ [ camButton, on.cam ], [ doorButton, on.door ] ] ) {
+	const rivalButton = chip.querySelector( '.ball-rival' );
+	const narrow = matchMedia( '( max-width: 520px )' );
+	for ( const [ button, act ] of [ [ camButton, on.cam ], [ doorButton, on.door ], [ rivalButton, on.rival ] ] ) {
 
 		button.addEventListener( 'click', event => {
 
@@ -1346,10 +1625,16 @@ function makeHud( root, on ) {
 	let shown = '';
 	let timer = null;
 	return {
-		// The big GOAL! across the middle of the screen, in the goal's colour.
-		goal( count, colour ) {
+		// Big words across the middle of the screen (GOAL!, the countdown, the result) in a colour,
+		// with a smaller line under them.
+		banner( big, small, colour ) {
 
-			banner.innerHTML = `<b>GOAL!</b><span>${ count === 1 ? '1 goal' : `${ count } goals` } · +${ GOAL.points.toLocaleString( 'en' ) }</span>`;
+			banner.innerHTML = '<b></b><span></span>';
+			banner.firstChild.textContent = big;
+			banner.lastChild.textContent = small;
+			banner.lastChild.hidden = ! small;
+			banner.classList.toggle( 'count', /^\d$/.test( big ) );
+			banner.classList.toggle( 'long', big.length > 9 );
 			banner.style.setProperty( '--goal', `#${ colour.toString( 16 ).padStart( 6, '0' ) }` );
 			banner.hidden = false;
 			banner.classList.remove( 'on' );
@@ -1363,17 +1648,51 @@ function makeHud( root, on ) {
 			banner.hidden = true;
 
 		},
-		show( { inside, away = 0, touches = 0, longest = 0, cam = false, goals = 0 } ) {
+		// The controls on a card, the first time in: for a touch screen or a keyboard.
+		help( touch, rival ) {
+
+			const rows = touch
+				? [ [ '◀ ▶', 'steer' ], [ 'GAS', 'go' ], [ 'JUMP', 'again in the air to flip' ], [ 'BOOST', 'while the tank lasts' ], [ 'SLIDE', 'power slide' ] ]
+				: [ [ 'W A S D', 'drive' ], [ 'Space', 'jump; again in the air to flip' ], [ 'Shift', 'boost while the tank lasts' ], [ 'Q / E', 'power slide' ], [ 'Y', 'ball cam' ], [ 'G', 'exit' ] ];
+			help.innerHTML = '<b></b><div></div>';
+			help.firstChild.textContent = rival ? 'Ball match: score in the teal goal ahead, beat the amber rival' : 'Ball arena: put the ball in a goal';
+			for ( const [ key, does ] of rows ) {
+
+				const row = document.createElement( 'span' );
+				// (Not a kbd: the page hides those on a touch screen.)
+				row.innerHTML = '<i></i> ';
+				row.firstChild.textContent = key;
+				row.append( does );
+				help.lastChild.append( row );
+
+			}
+			help.hidden = false;
+			clearTimeout( helpTimer );
+			helpTimer = setTimeout( () => ( help.hidden = true ), 11000 );
+
+		},
+		helpDone() {
+
+			clearTimeout( helpTimer );
+			help.hidden = true;
+
+		},
+		show( { inside, away = 0, touches = 0, longest = 0, cam = false, goals = 0, rival = false, match = null } ) {
 
 			chip.hidden = false;
 			chip.classList.toggle( 'outside', ! inside );
 			camButton.hidden = ! inside;
 			camButton.classList.toggle( 'on', cam );
 			camButton.setAttribute( 'aria-pressed', String( cam ) );
+			rivalButton.hidden = ! inside;
+			rivalButton.classList.toggle( 'on', rival );
+			rivalButton.setAttribute( 'aria-pressed', String( rival ) );
 			const door = inside ? 'Exit arena' : 'Enter arena';
 			if ( doorButton.textContent !== door ) doorButton.textContent = door;
 			const far = away < 1000 ? `${ Math.round( away ) } m` : `${ ( away / 1000 ).toFixed( 1 ) } km`;
-			const line = inside
+			const line = inside && match
+				? ( narrow.matches ? `${ match.you }–${ match.rival } · ${ match.clock }` : `You ${ match.you } – ${ match.rival } Rival · ${ match.clock }` )
+				: inside
 				? `${ goals === 1 ? '1 goal' : `${ goals } goals` }${ touches ? ` · ${ touches } touch${ touches === 1 ? '' : 'es' }` : ' · drive into the ball!' }${ longest >= 20 ? ` · Longest kick ${ Math.round( longest ) } m` : '' }`
 				: away < 2 ? 'Ball arena' : `Ball arena · ${ far } away`;
 			if ( line === shown ) return;
@@ -1385,6 +1704,7 @@ function makeHud( root, on ) {
 
 			chip.hidden = true;
 			banner.hidden = true;
+			help.hidden = true;
 
 		},
 		flash( words ) {
