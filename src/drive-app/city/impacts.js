@@ -77,7 +77,9 @@ export function streetImpacts( group, at, onHit = null ) {
 
 		const key = `${ tile( e ) },${ tile( n ) }`;
 		if ( ! grid.has( key ) ) grid.set( key, [] );
-		grid.get( key ).push( { e, n, kind, meshes, i, parts, tall } );
+		const thing = { e, n, kind, meshes, i, parts, tall };
+		grid.get( key ).push( thing );
+		return thing;
 
 	}
 

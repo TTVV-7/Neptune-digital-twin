@@ -293,6 +293,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	}
 
 	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
+	streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( 'lamp', e, n, heading ); } );
+	const lamps = [];
 	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
 	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
 	// direction to that street, and for the last two a place at its kerb, since OpenStreetMap has
@@ -418,7 +420,12 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 				// (Every tree can be hit, in a park or a forest too: how hard by how tall it stands.)
 				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ], ( TALL[ kind ] ?? 9 ) * list[ i ][ 3 ] );
-				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) {
+
+					const thing = impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+					if ( kind === 'lamp' ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] } ) );
+
+				}
 
 			} );
 
@@ -455,7 +462,45 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	}
 
-	return { group, update, trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	// (lamps: each one standing, `down` while it's knocked over: lighting.js lights them.)
+	return { group, update, lamps, trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+
+}
+
+// Street lamps where the map has none (it has one street in ten's, if that): down both sides of a big
+// street by turns, down one side of a small one, every 34 to 40 m, their arms over the road.
+function streetLamps( city, props, put ) {
+
+	const CELL = 40, near = new Set();
+	const key = ( e, n ) => `${ Math.floor( e / CELL ) },${ Math.floor( n / CELL ) }`;
+	for ( let i = 0; i < ( props.lamp?.length ?? 0 ); i += 2 ) near.add( key( props.lamp[ i ] / 10, props.lamp[ i + 1 ] / 10 ) );
+	for ( const [ index, road ] of ( city.roads ?? [] ).entries() ) {
+
+		const [ line, width, kind, deck ] = road;
+		// (Not along lanes and paths, nor on a bridge, whose lamps are bridges.js's own.)
+		if ( kind === 'path' || width < 7 || ( Array.isArray( deck ) && deck.length ) ) continue;
+		const gap = width > 11 ? 24 : 38, both = width > 11;
+		let side = index % 2 ? 1 : - 1, left = gap * 0.45;
+		for ( let i = 2; i + 1 < line.length; i += 2 ) {
+
+			const ax = line[ i - 2 ] / 10, ay = line[ i - 1 ] / 10, bx = line[ i ] / 10, by = line[ i + 1 ] / 10;
+			const length = Math.hypot( bx - ax, by - ay );
+			if ( length < 0.01 ) continue;
+			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length;
+			for ( ; left < length; left += gap ) {
+
+				const off = width / 2 + 0.6, e = ax + ux * left + uy * side * off, n = ay + uy * left - ux * side * off;
+				// (The arm back over the road: from the kerb toward the line.)
+				if ( ! near.has( key( e, n ) ) ) put( e, n, Math.atan2( ux * side, - uy * side ) );
+				if ( both ) side = - side;
+
+			}
+
+			left -= length;
+
+		}
+
+	}
 
 }
 

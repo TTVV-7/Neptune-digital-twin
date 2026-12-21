@@ -1,3 +1,4 @@
+import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { buildTunnels } from './tunnels.js';
 import { buildLandmarks } from './landmarks.js';
@@ -1306,6 +1307,7 @@ function facadeMaterial( rows ) {
 		shader.uniforms.facadeMap = { value: facades };
 		shader.uniforms.facadePbr = { value: pbr };
 		shader.uniforms.facadeSun = { value: facadeSun };
+		shader.uniforms.cityDark = NIGHT;
 		shader.uniforms.facadeSigns = { value: loadKit().signs };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
@@ -1326,6 +1328,7 @@ vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 uniform sampler2D facadeMap;
 uniform sampler2D facadePbr;
 uniform vec3 facadeSun;
+uniform float cityDark;
 uniform sampler2D facadeSigns;
 varying vec2 vCell;
 varying vec3 vFacade;
@@ -1475,25 +1478,25 @@ if ( glassy > 0.0 && vFacade.z < 8.5 && kitDist < 110.0 ) {
 }
 // The rooms with their lights on: brighter close up, and from further off than the rooms are
 // drawn their windows still glow, warm in some buildings and cool white in others.
-float roomLamp = glassy > 0.0 && vFacade.z < 5.5 && kitDist < 900.0 ? roomLit( floor( vCell ) + kitBuilding * 1.618 ) : 0.0;
+float roomLamp = glassy > 0.0 && vFacade.z < 5.5 && kitDist < mix( 900.0, 2400.0, cityDark ) ? roomLit( floor( vCell ) + kitBuilding * 1.618 ) : 0.0;
 vec3 lampColour = fract( kitBuilding * 0.37 ) > 0.45 ? vec3( 1.0, 0.8, 0.52 ) : vec3( 0.86, 0.93, 1.0 );` )
 			.replace( '#include <metalnessmap_fragment>', `
 float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
-	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing ) * ( 1.0 + 1.8 * roomLamp );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing ) * ( 1.0 + 1.8 * roomLamp ) * mix( 1.0, mix( 0.05, 1.5, roomLamp ), cityDark );
 	// (From far off: a soft glow in the window, brighter toward its ceiling, each room its own
 	// strength, so a tower reads as lit rooms and not as a chequerboard.)
 	vec2 pane = fract( vCell );
 	float glow = smoothstep( 0.0, 0.18, pane.x ) * smoothstep( 1.0, 0.82, pane.x ) * smoothstep( 0.1, 0.75, pane.y ) * smoothstep( 1.0, 0.9, pane.y );
 	float strength = mix( 0.45, 1.0, kitHash( floor( vCell ) * 1.31 + kitBuilding ) );
-	totalEmissiveRadiance += lampColour * roomLamp * glassy * ( 1.0 - roomy ) * glow * strength * 0.1 * ( 1.0 - smoothstep( 600.0, 900.0, kitDist ) );
+	totalEmissiveRadiance += lampColour * roomLamp * glassy * ( 1.0 - roomy ) * glow * strength * mix( 0.1, 0.7, cityDark ) * ( 1.0 - smoothstep( mix( 600.0, 1800.0, cityDark ), mix( 900.0, 2400.0, cityDark ), kitDist ) );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => `facade5-${ rows }`;
+	material.customProgramCacheKey = () => `facade6-${ rows }`;
 	return material;
 
 }

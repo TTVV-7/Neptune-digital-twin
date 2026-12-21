@@ -58,8 +58,19 @@
 			#bigmap p { margin: 0; font: 600 13px system-ui, sans-serif; color: #fff; }
 			#bigmap a { color: #9fd0ff; }
 			#bigmap p button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
-			#weather { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
-			#weather:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			#chips { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; display: flex; gap: 6px; }
+			#weather, #time { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#weather:hover, #time:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			/* While the police are after you (chase.js): how wanted, and what to do about it. */
+			#wanted { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 50%; translate: -50% 0; z-index: 6; padding: 5px 16px 7px; border-radius: 12px; background: rgba( 10, 14, 22, 0.72 ); text-align: center; color: #fff; pointer-events: none; animation: wanted 0.9s steps( 2, jump-none ) infinite; }
+			#wanted[hidden] { display: none; }
+			#wanted b { display: block; font-size: 20px; line-height: 1.1; letter-spacing: 0.12em; color: #ffd60a; }
+			#wanted span { font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+			@keyframes wanted { from { box-shadow: 0 0 0 2px #2f6bff, 0 0 22px rgba( 47, 107, 255, 0.55 ); } to { box-shadow: 0 0 0 2px #ff3b30, 0 0 22px rgba( 255, 59, 48, 0.55 ); } }
+			/* (Under the speed on a touch screen, which has it at the top; one line, to keep the road in view.) */
+			@media ( pointer: coarse ) { #wanted { top: calc( 140px + env( safe-area-inset-top ) ); padding: 3px 12px; white-space: nowrap; } #wanted b { display: inline; margin-right: 8px; font-size: 14px; } }
+			@media ( prefers-reduced-motion: reduce ) { #wanted { animation: none; } }
+			#menu label.switch { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; text-transform: none; letter-spacing: 0; color: #eef2f5; cursor: pointer; }
 			#damage i { display: block; width: 90px; height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.22 ); overflow: hidden; }
 			#damage b { display: block; height: 100%; width: 100%; background: #35d07f; transition: width 0.2s, background 0.2s; }
 			#damage.bad b { background: #ff9f1a; }
@@ -97,7 +108,11 @@
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
 			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/">the globe</a> · <button type="button" id="mapclose">Close</button></p>
 		</div>
-		<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
+		<div id="chips">
+			<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
+			<button id="time" type="button" title="Change the time of day (L)">Time: Auto</button>
+		</div>
+		<div id="wanted" hidden role="status"><b></b><span></span></div>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
 		<div id="loading">Building the city…</div>
 		<div id="menu" hidden>
@@ -114,11 +129,12 @@
 			<select id="start"></select>
 			<label for="ride">Ride</label>
 			<select id="ride"></select>
+			<label class="switch"><input type="checkbox" id="police" checked> Police chase you when you smash too much</label>
 			<div class="buttons">
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
 			</div>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>N</kbd> weather · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
 			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>

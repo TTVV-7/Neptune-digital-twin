@@ -47,7 +47,7 @@ const _centre = new Vector3();
 // where(): [ lat, lon ] of the city, for Live; small: a phone (fewer drops).
 export function startWeather( { scene, camera, lights, sky, driver, fog, where, small = false, onNone = null } ) {
 
-	const base = { sun: lights.sun.intensity, sky: lights.hemisphere.intensity, env: scene.environmentIntensity, zenith: sky.dome.material.uniforms.zenith.value.clone(), horizon: sky.dome.material.uniforms.horizon.value.clone() };
+	const base = { sun: lights.sun.intensity, sky: lights.hemisphere.intensity, env: scene.environmentIntensity, zenith: sky.dome.material.uniforms.zenith.value.clone(), horizon: sky.dome.material.uniforms.horizon.value.clone(), cloud: new Color( 0xffffff ), shade: new Color( 0xc7ccd6 ), dim: 1 };
 	let id = 'clear';
 	try { id = localStorage.getItem( STORAGE ) || 'clear'; } catch { /* private mode */ }
 	if ( ! WEATHERS.some( w => w.id === id ) || id === 'live' ) id = 'clear';
@@ -80,6 +80,9 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 		if ( parts.rain ) return;
 		parts.rain = streaks();
+		// (Drops catch what light there is: faint streaks after dark, not white ones.)
+		parts.rain.material.uniforms.day = { value: 1 };
+		parts.rain.material.fragmentShader = parts.rain.material.fragmentShader.replace( '#include <common>', 'uniform float day;\n#include <common>' ).replace( /gl_FragColor = .*;/, 'gl_FragColor = vec4( vec3( 0.89, 0.92, 0.94 ) * mix( 0.45, 1.0, day ), 0.42 * mix( 0.5, 1.0, day ) * vFade );' );
 		parts.snow = flakes();
 		parts.splash = splashes();
 		scene.add( parts.rain, parts.snow, parts.splash );
@@ -117,6 +120,8 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 			uniforms.horizon.value.copy( base.horizon );
 			uniforms.cover.value = 0;
 			uniforms.sunShare.value = 1;
+			uniforms.cloudLight.value.copy( base.cloud );
+			uniforms.cloudDark.value.copy( base.shade );
 			paint( 0, 0 );
 			driver.wind = null;
 			return;
@@ -145,17 +150,18 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		lights.hemisphere.intensity = base.sky * MathUtils.lerp( 1, look.light * ( 1 + 1.5 * look.clouds.cover ), shown ) * lit;
 		scene.environmentIntensity = base.env * MathUtils.lerp( 1, look.light, shown );
 		// The air: its colour at the horizon, and how far it's seen through.
-		_c.set( look.fog.colour );
+		// (The looks' colours are a day's: dimmer as it gets dark.)
+		_c.set( look.fog.colour ).multiplyScalar( base.dim );
 		scene.fog.color.copy( fog.colour ).lerp( _c, shown );
 		scene.background?.isColor && scene.background.copy( scene.fog.color );
 		scene.fog.near = MathUtils.lerp( fog.near, Math.min( fog.near, look.fog.near ), shown );
 		scene.fog.far = MathUtils.lerp( fog.far, Math.min( fog.far, look.fog.far ), shown );
 		uniforms.horizon.value.copy( base.horizon ).lerp( _c, shown );
-		uniforms.zenith.value.copy( base.zenith ).lerp( _c.set( look.sky[ 0 ] ), shown ).multiplyScalar( lit );
+		uniforms.zenith.value.copy( base.zenith ).lerp( _c.set( look.sky[ 0 ] ).multiplyScalar( base.dim ), shown ).multiplyScalar( lit );
 		uniforms.cover.value = cover;
 		uniforms.sunShare.value = 1 - cover;
-		uniforms.cloudLight.value.set( 0xffffff ).lerp( _c.set( look.clouds.light ), shown ).multiplyScalar( lit );
-		uniforms.cloudDark.value.set( 0xc7ccd6 ).lerp( _c.set( look.clouds.dark ), shown );
+		uniforms.cloudLight.value.copy( base.cloud ).lerp( _c.set( look.clouds.light ).multiplyScalar( base.dim ), shown ).multiplyScalar( lit );
+		uniforms.cloudDark.value.copy( base.shade ).lerp( _c.set( look.clouds.dark ).multiplyScalar( base.dim ), shown );
 		// Rain and snow round the camera, slanted by the wind; rings on the road round the car.
 		const centre = camera.getWorldPosition( _centre );
 		const wind = windOf( drawn, time ) ?? { east: 0, north: 0 };
@@ -169,7 +175,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 			u.time.value = time;
 			u.centre.value.copy( centre );
 			u.wind.value.set( - wind.east, wind.north );
-			if ( kind === 'rain' ) batch.geometry.instanceCount = count;
+			if ( kind === 'rain' ) batch.geometry.instanceCount = count, u.day.value = base.dim;
 			else batch.geometry.setDrawRange( 0, count );
 
 		}
@@ -188,13 +194,15 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 	let painted = '';
 	function paint( wet, white ) {
 
-		const key = `${ wet.toFixed( 2 ) },${ white.toFixed( 2 ) },${ grounds.length }`;
+		const key = `${ wet.toFixed( 2 ) },${ white.toFixed( 2 ) },${ grounds.length },${ base.dim.toFixed( 2 ) }`;
 		if ( key === painted ) return;
 		painted = key;
 		for ( const g of grounds ) {
 
 			g.material.color.copy( g.colour ).multiplyScalar( 1 - 0.28 * wet * g.wets ).lerp( SNOW, white * 0.55 );
-			g.material.emissive?.copy( SNOW ).multiplyScalar( white * 0.2 );
+			g.material.emissive?.copy( SNOW ).multiplyScalar( white * 0.2 * base.dim );
+			// (A wet street shines: it mirrors the sky, and at night the lamps, lighting.js's.)
+			if ( g.rough !== undefined && g.wets === 1 ) g.material.roughness = MathUtils.lerp( g.rough, 0.32, wet );
 
 		}
 
@@ -202,6 +210,14 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 	return {
 		update,
+		// The clear sky's numbers, for the time of day (daytime.js) to change.
+		base,
+		// How wet the streets are, 0 to 1.
+		get wet() {
+
+			return road.wet * shown;
+
+		},
 		// The road as the tyres find it: null when dry.
 		surface() {
 
@@ -218,7 +234,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 				if ( ! material?.color || seen.has( material ) ) continue;
 				seen.add( material );
-				grounds.push( { material, colour: material.color.clone(), wets: mesh.name === 'land' ? 0.35 : 1 } );
+				grounds.push( { material, colour: material.color.clone(), rough: material.roughness, wets: mesh.name === 'land' ? 0.35 : 1 } );
 
 			}
 

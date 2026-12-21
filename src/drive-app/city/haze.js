@@ -1,12 +1,22 @@
-import { ShaderChunk } from 'three';
+import { ShaderChunk, ShaderLib, Vector4 } from 'three';
+
+// Toward the sun, and how warm the air is that way: shared by every material (each one's copy is
+// itself), so the time of day (daytime.js) can move it.
+const glow = new Vector4( 0, 1, 0, 0 );
+glow.clone = () => glow;
+export function hazeSun( toward, warmth ) {
+
+	glow.set( toward.x, toward.y, toward.z, warmth );
+
+}
 
 // Height fog for City Drive: on top of the plain distance fog (which still ends the city at its
 // draw range), a haze that lies thickest down low, by the water and in the valleys, and thins with
 // height, so towers and hilltops stand out of it and a view from the air looks down through it.
 // Toward the sun the haze takes on the sun's warmth. Done by changing three.js's own fog chunks, so
-// every material that has fog gets it (a phone too: it's a few sums a pixel), with no uniforms of
-// its own: how thick it is goes with the fog's far distance, so the weather's fog (weather.js),
-// which brings that in, thickens it too.
+// every material that has fog gets it (a phone too: it's a few sums a pixel). How thick it is goes
+// with the fog's far distance, so the weather's fog (weather.js), which brings that in, thickens it
+// too.
 //
 // sun: toward the sun, world space; base: the height (m) it's thickest at (a built place's water
 // lies at 0); falloff: m it takes to thin to a third; thickness: how much of the view it takes over
@@ -14,6 +24,8 @@ import { ShaderChunk } from 'three';
 export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, warmth = 0.75 } ) {
 
 	const f = n => Number( n ).toFixed( 5 );
+	hazeSun( sun, warmth );
+	for ( const { uniforms } of Object.values( ShaderLib ) ) if ( uniforms?.fogColor ) uniforms.hazeSun = { value: glow };
 	ShaderChunk.fog_pars_vertex = /* glsl */`
 #ifdef USE_FOG
 	varying float vFogDepth;
@@ -30,6 +42,7 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 	ShaderChunk.fog_pars_fragment = /* glsl */`
 #ifdef USE_FOG
 	uniform vec3 fogColor;
+	uniform vec4 hazeSun;
 	varying float vFogDepth;
 	varying vec3 vFogRel;
 	#ifdef FOG_EXP2
@@ -61,8 +74,8 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		float haze = 1.0 - exp( - ${ f( thickness ) } * dist / hazeReach * mean );
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze );
 		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
-		float toSun = max( dot( vFogRel / max( dist, 1e-3 ), vec3( ${ f( sun.x ) }, ${ f( sun.y ) }, ${ f( sun.z ) } ) ), 0.0 );
-		vec3 air = fogColor * mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), ${ f( warmth ) } * pow( toSun, 5.0 ) );
+		float toSun = max( dot( vFogRel / max( dist, 1e-3 ), hazeSun.xyz ), 0.0 );
+		vec3 air = fogColor * mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), hazeSun.w * pow( toSun, 5.0 ) );
 		gl_FragColor.rgb = mix( gl_FragColor.rgb, air, fogFactor );
 	}
 #endif
