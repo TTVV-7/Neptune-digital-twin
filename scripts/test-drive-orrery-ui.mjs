@@ -614,7 +614,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 
 	} );
 
-	test( 'over a cap at Drive here on the Earth picked from the orrery: the used-up notice, with "Get more Earth drives" (signing in set up), still on the Earth\'s globe', async () => {
+	test( 'over a cap at Drive here on the Earth picked from the orrery: the used-up notice, with "Get the Supporter Pass" (signing in set up), still on the Earth\'s globe', async () => {
 
 		const page = await firstPage();
 		await page.route( `${ BASE }/api/config`, route => json( route, { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true, googleClientId: 'test-client.apps.googleusercontent.com' } ) );
@@ -628,12 +628,12 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await page.locator( '.spots button' ).first().click();
 			await page.locator( '.pin-card .go' ).click();
 			await page.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
-			assert.equal( await page.locator( '#notice .title' ).textContent(), 'You\'ve had today\'s free Earth drive' );
-			await page.locator( '#notice button', { hasText: 'Get more Earth drives' } ).waitFor();
+			assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free try here is taken' );
+			await page.locator( '#notice button', { hasText: 'Get the Supporter Pass' } ).waitFor();
 			await shot( page, 'orrery-first-4-used-up-drive-here' );
 			assert.deepEqual( page.visits, [ { token: TOKEN, world: 'moon', start: 'orrery' }, { token: TOKEN, fromGlobe: true } ] );
 			assert.equal( await page.evaluate( () => [ window.drive.world, window.drive.mode, !! window.drive.tiles ] ).then( JSON.stringify ), JSON.stringify( [ 'earth', 'globe', false ] ) );
-			await page.locator( '#notice button', { hasText: 'Get more Earth drives' } ).click();
+			await page.locator( '#notice button', { hasText: 'Get the Supporter Pass' } ).click();
 			await page.locator( '#pass' ).waitFor();
 			assert.deepEqual( page.docs, [ '/' ] );
 

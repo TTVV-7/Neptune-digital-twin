@@ -109,6 +109,22 @@ export function metresBetween( latA, lonA, latB, lonB ) {
 
 // Latest first, on `world` (worlds.js): [ { name, region, lat, lon, heading, deck } ], another
 // world's with its world: { ..., world: 'moon' }.
+// City Drive at `place` (/city/?place=, the free Earth: built on the spot from the open map), going
+// straight to driving, or its own menu without a place or by the poles, where it can't build.
+export function cityUrl( place ) {
+
+	if ( ! cityCan( place ) ) return '/city/';
+	const name = String( place.near || place.name || '' ).split( ',' )[ 0 ].replace( /^.*°.*$/, '' ).slice( 0, 40 );
+	return `/city/?place=${ place.lat.toFixed( 5 ) },${ place.lon.toFixed( 5 ) }&name=${ encodeURIComponent( name ) }&go=1`;
+
+}
+
+export function cityCan( place ) {
+
+	return !! place && ( ! place.world || place.world === EARTH ) && Math.abs( place.lat ) <= 85;
+
+}
+
 export function recentPlaces( world = EARTH ) {
 
 	if ( ! isWorld( world ) ) return [];

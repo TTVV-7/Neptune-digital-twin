@@ -607,11 +607,11 @@ export function createOrrery( {
 			: `Gravity there is ${ +body.gravity.toFixed( 2 ) } m/s²${ body.gravity > 0.75 * EARTH_GRAVITY ? ', nearly the Earth\'s.' : ', so every bump is a long, slow hop.' }`;
 		sheet.note.textContent = ! drivable ? ( body.ground === 'later' ? 'Coming later, maybe.' : 'Nothing to land on.' )
 			: closed ? 'The Earth is used up for today: this visit\'s Earth drives are spent.'
-				: shut ? 'The Earth uses one of today\'s free Earth drives (Google\'s 3D tiles). Picking it reloads the page.'
+				: shut ? 'City Drive is free there; the real 3D Earth has one free try. Picking it reloads the page.'
 					: WORLDS[ id ]?.pass && ! isPro() ? `For supporters: ${ WORLDS[ id ].the } comes with the Supporter Pass. ${ pull.replace( /, (nearly|so every)[^.]*\.$/, '.' ) }`
 						: id !== 'earth' ? pull : '';
 		sheet.note.classList.toggle( 'closed', closed );
-		sheet.hint.textContent = shut === 'later-hint' ? 'Today\'s free Earth drive may be used up.' : '';
+		sheet.hint.textContent = shut === 'later-hint' ? 'Today\'s free try of the real 3D Earth may be used up.' : '';
 		fillExtra( id );
 		sheet.source.textContent = body.credit ?? '';
 

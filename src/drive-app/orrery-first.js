@@ -176,6 +176,14 @@ export const LAST_WORLD = 'world-drive.last-world';
 // Worker decides (a supporter, or a cap that's changed, gets in).
 export const EARTH_USED_UP = 'world-drive.earth-used-up';
 
+// This browser has had its one free try of the real 3D Earth (the Worker decides, by its own cookie and
+// the account: worker/drive/earth-try.js; this is only for the pin's card to say so).
+export const EARTH_TRIED = 'world-drive.earth-tried';
+
+// This visit's token, left in the tab (sessionStorage) on the way to City Drive, whose page has no
+// robot check of its own: what it counts (stats.js) goes with it (city/main.js).
+export const CITY_VISIT = 'world-drive.city-visit';
+
 // This browser was last signed in to an account with the Supporter Pass (supporter.js writes it,
 // with the account's name, while one is signed in; another account signed in without it clears it).
 // Signed out, the pass doesn't count here, so a page turned away from the Earth (boot.js) asks them

@@ -1,7 +1,7 @@
 import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
-import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
+import { EARTH_TRIED, EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
@@ -264,7 +264,7 @@ function offEarth( id ) {
 // to the Moon (game(): main.js's handle, once it has started); the check or the Worker failing, a
 // toast, to try Drive here again. Over a cap, a Drive here again before the caps start afresh shows
 // the notice again without asking (the Worker would only say the same). With signing in set up, the
-// notice has the pitch ("Get more Earth drives": main.js's pitchPass, the pass's sheet) and a sign-in,
+// notice has the pitch ("Get the Supporter Pass": main.js's pitchPass, the pass's sheet) and a sign-in,
 // as usedUp's does, over either cap: a supporter signing in there, or getting the pass, has it asked
 // for again at the next Drive here, counted by their account (and past the cap for everyone). What the
 // Worker says is kept for the orrery's Earth sheet too (EARTH_USED_UP: used up today, or got in).
@@ -276,7 +276,7 @@ function earthVisit( config, game ) {
 
 		refused = { outcome, until: Date.now() + outcome.retryAfter * 1000 };
 		const pitch = game()?.pitchPass;
-		usedUpNotice( outcome, { world: FALLBACK, onMoon: () => game()?.setWorld( FALLBACK ), onPass: accounts && pitch ? () => pitch() : undefined, coins: coinsFor( game(), () => refused = null ) } );
+		usedUpNotice( outcome, { world: FALLBACK, onMoon: () => game()?.setWorld( FALLBACK ), onCity: game()?.goCity, onPass: accounts && pitch ? () => pitch() : undefined, coins: coinsFor( game(), () => refused = null ) } );
 		if ( ! accounts ) return;
 		let supporter;
 		try {
@@ -300,7 +300,7 @@ function earthVisit( config, game ) {
 
 			refused = null;
 			$( 'notice' ).hidden = true;
-			screens.toast( 'You have the Supporter Pass: press Drive here again for your Earth drive.', 8000 );
+			screens.toast( 'You have the Supporter Pass: press Drive here for the real 3D Earth.', 8000 );
 
 		} );
 
@@ -322,7 +322,7 @@ function earthVisit( config, game ) {
 
 		} catch {
 
-			screens.toast( 'The quick robot check didn\'t go through, so the 3D Earth didn\'t open. Try Drive here again (it can help to turn off a blocker for this site).', 9000 );
+			screens.toast( 'The quick robot check didn\'t go through, so the 3D Earth didn\'t open. Try again (it can help to turn off a blocker for this site).', 9000 );
 			return null;
 
 		}
@@ -331,6 +331,8 @@ function earthVisit( config, game ) {
 		if ( outcome.key ) {
 
 			writeStored( EARTH_USED_UP, null );
+			// (A free player's try, now had: `left` is null for the pass's and the owner's.)
+			if ( outcome.left != null && ! outcome.bonus && ! outcome.coinDrive ) writeStored( EARTH_TRIED, '1' );
 			if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
 			if ( outcome.coinDrive ) coinDriveTaken();
 			return outcome;
@@ -339,13 +341,14 @@ function earthVisit( config, game ) {
 
 		if ( outcome.usedUp ) {
 
-			writeStored( EARTH_USED_UP, utcDay() );
+			if ( outcome.reason === 'tried' ) writeStored( EARTH_TRIED, '1' );
+			else writeStored( EARTH_USED_UP, utcDay() );
 			turnedAway( outcome );
 			return null;
 
 		}
 
-		screens.toast( outcome.robot ? 'The quick robot check didn\'t go through, so the 3D Earth didn\'t open. Try Drive here again.' : `${ outcome.error } Try Drive here again.`, 9000 );
+		screens.toast( outcome.robot ? 'The quick robot check didn\'t go through, so the 3D Earth didn\'t open. Try again.' : `${ outcome.error } Try the 3D Earth again.`, 9000 );
 		return null;
 
 	};
@@ -376,15 +379,15 @@ function bonusWords( world ) {
 // The used-up notice (screens.js's 'used-up'), wherever today's Earth drives turn out to be used up:
 // a page whose visit was turned away as it loaded (usedUp) and a Drive here on the Earth turned away
 // (earthVisit). outcome: postVisit's { retryAfter, reason }; world: the free world its button names,
-// onMoon what it does; onPass, with signing in set up, its "Get more Earth drives" (main.js's
+// onMoon what it does; onPass, with signing in set up, its "Get the Supporter Pass" (main.js's
 // pitchPass: the pass's sheet).
-function usedUpNotice( { retryAfter, reason }, { world, onMoon, onPass, coins = null } ) {
+function usedUpNotice( { retryAfter, reason }, { world, onMoon, onCity, onPass, coins = null } ) {
 
 	// This browser was last signed in with the pass (supporter.js): signed out, it's counted as anyone
 	// else's, so the notice asks them to sign in again (its account area has the sign-in) and doesn't
 	// pitch a pass they've paid for already.
 	const passName = onPass ? passHere() : null;
-	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onPass: passName === null ? onPass : undefined, passName, coins } );
+	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onCity, onPass: passName === null ? onPass : undefined, passName, coins } );
 
 }
 
@@ -444,7 +447,7 @@ async function usedUp( config, outcome, main, link = null ) {
 	let game = null;
 	const earthClosed = () => {
 
-		usedUpNotice( outcome, { world: game?.world ?? FALLBACK, onMoon: () => {}, onPass: accounts && game?.pitchPass ? () => game.pitchPass() : undefined, coins: coinsFor( game ) } );
+		usedUpNotice( outcome, { world: game?.world ?? FALLBACK, onMoon: () => {}, onCity: game?.goCity, onPass: accounts && game?.pitchPass ? () => game.pitchPass() : undefined, coins: coinsFor( game ) } );
 		if ( ! supporter ) return;
 		watchForPass();
 		supporter.fillAccountArea( $( 'notice' ).querySelector( '.account' ) );

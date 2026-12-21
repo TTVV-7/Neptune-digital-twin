@@ -119,6 +119,10 @@ export const METRICS = {
 	start_test_play: { key: oneOf( START_ARMS ), most: 600 },
 	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
 	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
+	// City Drive (/city/, the free Earth): opened from the game (a pin's card, the used-up notice), and
+	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
+	// minutes passed.
+	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ] ), most: 600 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and

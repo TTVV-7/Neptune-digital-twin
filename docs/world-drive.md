@@ -4577,7 +4577,8 @@ the car was: the stakes are a book, at most 6,800 XP once, and no board.
   `drive/public/icons/buffs/<world>.webp` (⚡ until it's there).
 
 - **A bonus Earth drive** for each world whose every Discovery is found (Tom's pick, 2026-12-08):
-  once a world, taken when the address has had its free Earth drive for the day
+  once a world, taken when the player has had their free try of the real Earth (or the address its
+  drive for the day)
   (`worker/drive/find-bonus.js`). An Earth drive's `/api/visit` carries the browser's player
   (`{ id, secret }`, `api.js`); over the address's own cap (never the day's cap for everyone, which
   still turns it away), the Worker looks up that player's finds (`players.tallies`, the page's word
@@ -6414,13 +6415,14 @@ good** (`SUPPORTER_PRICE`, CA$19.99), or for **24 hours** (a **day pass**, `DAY_
 CA$0.99: the same pass for a day, then it simply ends). Passes bought once before the
 subscription keep working for good. It comes with what's [above](#supporter-pass-content) (seven cars of its own, the
 six levels bring, the seven rides and every Garage look at once), **+50% XP** for [levels](#levels),
-a **⭐ by your name on the leaderboard**, and **30 Earth drives a day** instead of 1, which the day's
-cap for everyone never turns away: they've paid for them.
+a **⭐ by your name on the leaderboard**, and **30 real Earth drives a day** instead of [one free try
+ever](#one-free-try-of-the-real-earth-since-2026-12-21), which the day's cap for everyone never turns
+away: they've paid for them.
 
 **Where it's offered.** On the pass's sheet, from anything locked, as before; and above all where
-someone wants more of the Earth: a visit over the Earth's caps (its address's one free drive, or the
-day's 300 for everyone) opens on the Moon with a toast that now has **Get more Earth drives**, and
-picking the Earth there shows the used-up notice with the same button first (`boot.js`'s `usedUp`,
+someone wants more of the real Earth: with the free try had, the pin card's **⭐ Real 3D Earth** asks
+the Worker (a bonus drive may still open it) and, turned away, shows the used-up notice with **Get the
+Supporter Pass** first (`boot.js`'s `usedUp`,
 `screens.js`'s `notice` with `onPass`). Both open the pass's sheet, counted as `pass:pitch` in the
 play stats. About 125 visits a day were reaching that cap when this was added.
 
@@ -6438,7 +6440,7 @@ and times on every device, and driving and the leaderboard never need it.
 ### What people see
 
 - **The pass's sheet** (any locked ride or Garage choice, **⭐ Supporter Pass** under the rides, or
-  **Get more Earth drives**): the three ways to buy it for everyone, signed in or not, **24 hours:
+  the used-up notice's **Get the Supporter Pass**): the three ways to buy it for everyone, signed in or not, **24 hours:
   CA$0.99**, **Monthly: CA$1.99/month** (the main button) and **For good: CA$19.99**, and "Monthly is
   a subscription: cancel any time. For good and 24 hours are paid once. Paid securely with Stripe,
   in any country." Signed out, the prices and "Have the pass already? Sign in"; picking one shows
@@ -6463,8 +6465,7 @@ and times on every device, and driving and the leaderboard never need it.
   Google** (in the sheet, or in the pause menu: "Have the Supporter Pass? Sign in to use it here.")
   brings it back: that's "restore purchases". The pause menu also says who's signed in, with
   **Sign out**, which locks the pass again in that browser.
-- **The used-up screen** ("Today's free Earth drives are used up", this address's 8 gone, not everyone's
-  300) has the same sign-in, for a supporter on a new browser or one who cleared the site's data, and
+- **The used-up screen** (the free try had, or a cap reached) has the same sign-in, for a supporter on a new browser or one who cleared the site's data, and
   for a buyer brought back from Stripe before its webhook arrived (that tab starts a visit of its own,
   counted by the address until the pass is known). Once the account there has the pass, the visit
   is asked for again, once: a supporter who has had their 30 sees the screen, saying who's signed in.
@@ -6576,6 +6577,7 @@ and times on every device, and driving and the leaderboard never need it.
 | `DAY_PASS_PAYMENT_LINK_ID` | `vars` | Its `plink_...` id, `plink_1UdfbbCEvam6zTiEHMlUr66T`: how a checkout is known to be a day pass. Without it the day pass isn't offered |
 | `DAY_PASS_PRICE` | `vars` | Its price as the page shows it: `CA$0.99` |
 | `SUPPORTER_MANAGE_LINK` | `vars` or dashboard text, optional | Stripe's customer portal login link, `https://billing.stripe.com/p/login/...`: where subscribers cancel or change their card |
+| `EARTH_TRY_ONCE` | `vars` | `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. Anything else: `PER_VISITOR_DAILY` free drives every day, as before |
 | `PER_VISITOR_DAILY_SUPPORTER` | `vars` | A supporter's Earth drives a day, a day pass's too (30) |
 | `STRIPE_WEBHOOK_SECRET` | secret | The webhook endpoint's signing secret, `whsec_...`: the live endpoint's while the link is live |
 | `SUPPORTER_EMAILS` | secret, optional | Comma-separated: people who have the pass without paying (you, testers) |
@@ -7192,8 +7194,8 @@ too. Coins earned are never stored: they're the player's XP (`xpOf`, their accou
   look a level unlocks offers "Buy for 🪙 N" (and the pass, where it gives it too). The pass's own
   looks aren't for coins. Before a nickname nothing can be bought ("Pick a nickname to spend your
   coins"); the coins are counted all the same and come with the claim, as XP does.
-- **Bonus Earth drives** bought are taken as a find's bonus is (`find-bonus.js`): an Earth visit over
-  its address's own cap, carrying the browser's player, takes one (`takeCoinDrive`, a find's bonus
+- **Bonus Earth drives** bought are taken as a find's bonus is (`find-bonus.js`): an Earth visit whose
+  free try is had, or over its address's own cap, carrying the browser's player, takes one (`takeCoinDrive`, a find's bonus
   first), the address has one more drive today (`BONUS_A_DAY`, one bonus a day an address whichever
   kind), the day's cap for everyone still counts, and it's given back if the caps turn the visit
   away. The answer says `coinDrive: true` and the page toasts it; counted as visit kind `earth_coins`
@@ -7589,7 +7591,7 @@ never more than one, however much you fly about:
   levels, the play stats and driving with others have a visit from the start. The Earth's drive,
   asked for at the first drive on the Earth, is the Maps key, only while the day's Earth drives are
   under two caps: **DAILY_VISITS** for everyone together (1,200) and **PER_VISITOR_DAILY** for each
-  visitor (1: one free Earth drive a day; a supporter signed in has **PER_VISITOR_DAILY_SUPPORTER**,
+  visitor (1, and only the first ever is free: [below](#one-free-try-of-the-real-earth-since-2026-12-21); a supporter signed in has **PER_VISITOR_DAILY_SUPPORTER**,
   30, counted by their account, and never turned away by the cap for everyone). Both start again at
   midnight UTC. The owner's accounts (`ADMIN_EMAILS`, signed in) aren't counted at all. With the key
   comes an Earth visit's token, which the page posts with from then on (main.js's `setVisit`:
@@ -7614,12 +7616,12 @@ never more than one, however much you fly about:
   opens on that world (main.js's `opensOn`); the Earth is our own globe there as anywhere, its drive
   asked for at the first drive on it. A `world` that isn't a free world (one that isn't a world at
   all, or `earth`) is the globe's or the Earth's, as `globe` says.
-- **Over a cap at Drive here** (a 429 to the Earth's drive) the page shows **You've had today's free
-  Earth drive** (or **Today's free Earth drives are used up**), with how long until fresh ones and
-  **Drive on the Moon**, which turns the globe to the Moon (worlds.js's `FALLBACK`; the other free
+- **Over a cap at Drive here** (a 429 to the Earth's drive) the page shows **You've had your free try of
+  the real Earth** (or, over a day's cap, that today's are used up, with how long until fresh ones),
+  **City Drive (free)** at the place picked, and **Drive on the Moon**, which turns the globe to the Moon (worlds.js's `FALLBACK`; the other free
   worlds are picked in the orrery, from **Worlds**): boot.js's `usedUpNotice` (screens.js's
   `notice( 'used-up' )`), the same notice a page turned away as it loaded shows, called from
-  `earthVisit`, with signing in set up its **Get more Earth drives** (main.js's `pitchPass`, the
+  `earthVisit`, with signing in set up its **Get the Supporter Pass** (main.js's `pitchPass`, the
   pass's sheet) and a sign-in, over either cap. The drop-in ends, back on the globe of the Earth with
   the pin still there and nothing loaded from Google. A **Drive here** on the Earth again before the
   caps start afresh shows the notice again without asking (the Worker would only say the same). A
@@ -7651,6 +7653,27 @@ never more than one, however much you fly about:
   page loads shows **We couldn't check you're a person** with **Try again**; at **Drive here**, a
   toast, to press it again. With no key set, it shows **World Drive is getting ready** (with a flat
   test pad to drive, which costs nothing).
+
+### One free try of the real Earth (since 2026-12-21)
+
+Tom's pick: City Drive is free for everyone with no limit and is the Earth's main button; the real
+Earth (Google's 3D tiles, which cost money a drive) is one free drive a player, ever, then the
+Supporter Pass (or a bonus drive earned or bought with coins, one a day).
+
+- **The Worker** (`worker/drive/earth-try.js`, on with `EARTH_TRY_ONCE` `"on"` in
+  wrangler.drive.jsonc): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
+  value for everyone, so it identifies no one), and by the account if signed in (`earth_tries`,
+  migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
+  `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
+  day an address, as before. Everyone starts with their try unused, past players too.
+- **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
+  the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
+  until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
+  pass). With the pass, on the other worlds,
+  and at a pin with drivers there, **Drive here** is the game's own as before. The page's own note of
+  the try (`world-drive.earth-tried` in localStorage) only picks the words; the Worker decides.
+- Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
+- Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
 
 A visitor is a hash of their IP address with a random salt made each day (for IPv6, the address's
 first half, its /64: the block a home or a phone is given, so the billions of addresses in it are one
@@ -7958,6 +7981,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |

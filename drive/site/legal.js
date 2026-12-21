@@ -33,7 +33,7 @@
 
 import { esc } from './build.js';
 
-export const UPDATED = '11 December 2026';
+export const UPDATED = '21 December 2026';
 export const CONTACT_VARS = { name: 'DRIVE_CONTACT_NAME', address: 'DRIVE_CONTACT_ADDRESS', phone: 'DRIVE_CONTACT_PHONE', email: 'DRIVE_CONTACT_EMAIL' };
 // What's shown unless the environment says otherwise: no address or phone in the repository.
 export const CONTACT_DEFAULTS = { name: 'Tom', address: '', phone: '', email: 'support@worlddrive.app' };
@@ -120,11 +120,11 @@ function privacy( contact ) {
 	<p>World Drive is run by ${ owner( contact ) }. This policy says what the game keeps about you and why. In short: as little as the game needs, no selling of anything, and never where you really are. Questions, or to see or delete what's kept: ${ emailLink( contact ) }.</p>
 	<h2>Playing without an account</h2>
 	<ul>
-		<li><b>In your browser.</b> Your progress, settings and nickname's key are kept in your browser's own storage on your device, not in cookies. Clearing the site's data removes them.</li>
+		<li><b>In your browser.</b> Your progress, settings and nickname's key are kept in your browser's own storage on your device, not in cookies. Clearing the site's data removes them. One cookie remembers that this browser has had its free try of the real 3D Earth: it says only that, the same for everyone, and lasts up to 400 days. If you're signed in, your account keeps the same note.</li>
 		<li><b>On the leaderboard.</b> Once you pick a nickname: the nickname, your best scores (with where you set them and in what ride), your challenge times, your XP and level, and the areas and start spots you've driven.</li>
 		<li><b>Driving with others.</b> While <b>Show me to drivers nearby</b> is on (switch it off in the pause menu) or you're in a party, others driving there see your nickname or a guest name, your level and title, your ride and where your car is in the game. Never where you really are. There's no chat.</li>
 		<li><b>Play statistics.</b> Daily totals of how the game is played (how long people drive and where in the game, devices, load times, what went wrong). Only totals are kept, nothing that tells one visitor from another.</li>
-		<li><b>Your IP address</b> is used, without being stored with anything else about you, to hand out the free daily Earth drives fairly, limit abuse and count a visitor once a day. Those daily counts are deleted when the day ends (Cloudflare's backups can hold them up to 30 days more).</li>
+		<li><b>Your IP address</b> is used, without being stored with anything else about you, to hand out the free tries of the real 3D Earth fairly, limit abuse and count a visitor once a day. Those daily counts are deleted when the day ends (Cloudflare's backups can hold them up to 30 days more).</li>
 		<li><b>Place search.</b> What you type in the search box is sent, through our server, to Google's Places and Geocoding services or OpenStreetMap's search service to find the place; World Drive doesn't keep it.</li>
 	</ul>
 	<h2>With an account</h2>
@@ -165,7 +165,7 @@ function terms( contact ) {
 	<p>These terms are between you and ${ owner( contact ) }, who runs World Drive. By playing you accept them; if you don't, please don't play. Nothing here takes away rights consumer law gives you that can't be signed away.</p>
 	<h2>Playing</h2>
 	<ul>
-		<li>World Drive is free to play in your browser. The Earth's 3D map costs money to stream, so free Earth drives are limited each day; the other worlds are unlimited.</li>
+		<li>World Drive is free to play in your browser. The real 3D map of the Earth costs money to stream, so it's one free try each, within a daily limit, and then part of the Supporter Pass; City Drive and the other free worlds are unlimited.</li>
 		<li>It's a game, not a map. Roads, places and heights can be wrong or out of date: don't use it to find your way, and never play it while driving a real vehicle.</li>
 		<li>The game can change, be down, or end. If it's going to end, you'll be told in the game at least 30 days before, and no subscription will be charged after that.</li>
 	</ul>
