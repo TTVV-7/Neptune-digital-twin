@@ -210,7 +210,7 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 		heads.geometry.attributes.position.setXYZ( i, - e, lamp.top ?? y + HEAD, n );
 		heads.geometry.attributes.tint.setXYZ( i, ...tint );
 		heads.geometry.attributes.shine.setX( i, 1 );
-		return { e, n, y, tint, reach: POOL, strength: 1, lamp, i, out: false };
+		return { e, n, y, tint, reach: POOL, strength: lamp.top === undefined ? 1 : 0.6, lamp, i, out: false };
 
 	} );
 	for ( const [ e, n, wide ] of shops ) list.push( { e, n, y: at( e, n ), tint: [ 1, 0.84, 0.6 ], reach: SPILL + Math.min( 5, wide / 2 ), strength: 0.55 } );

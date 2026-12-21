@@ -304,7 +304,7 @@ function light( dt ) {
 		if ( driver.active ) {
 
 			moving.beams( driver, lit );
-			if ( ! float.on && ! driver.aircraft?.on ) moving.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.front ?? 1.5, driver.rear ?? 1.5, driver.width ?? 1.6, driver.pedal < 0, ( driver.length ?? 4 ) < 3 ? 0.35 : 0.7, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ) );
+			if ( ! float.on && ! driver.aircraft?.on ) moving.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.front ?? 1.5, driver.rear ?? 1.5, driver.width ?? 1.6, driver.pedal < 0, ( driver.length ?? 4 ) < 3 ? 0.55 : 0.7, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ) );
 
 		} else moving.beams( driver, 0 );
 		for ( const other of city?.traffic?.cars ?? [] ) {
