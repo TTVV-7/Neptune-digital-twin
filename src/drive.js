@@ -9,6 +9,7 @@ import { createTyreTracks } from './drive-tracks.js';
 import { createDriveShadow } from './drive-shadow.js';
 import { HIT_SPIN, OVERSTEER, oversteer, spinFromHit, surfaceHandling } from './drive-surface.js';
 import { PhysicsCar, loadPhysics } from './drive-physics.js';
+import { ease, pedal, straighten, turnLimit, windWheel, wrap } from './drive-feel.js';
 
 // Race mode: drive a placed vehicle at highway speeds. Arcade physics rather than a simulation:
 // the vehicle follows the ground under its wheels, keeps its upward speed off ramps and crests so
@@ -442,6 +443,16 @@ export class Driver {
 		this.slopes = true;
 		// How much past its top speed (m/s) the hill it's going down lets it run (see hill).
 		this.downhill = 0;
+		// How it answers the controls (drive-feel.js's CITY_FEEL), or null for the handling as it was.
+		// streetWay( east, north, heading ): how far (°) the street under it runs from the way it faces,
+		// or null, for the steering help; backOnRoad( east, north, heading ): spots for R, best first.
+		this.feel = null;
+		this.streetWay = null;
+		this.backOnRoad = null;
+		this.help = true;
+		// The gas and the brake from a pad's triggers (0..1), beside the keys.
+		this.gasShare = 0;
+		this.brakeShare = 0;
 		// Real physics (drive-physics.js), off unless an app turns it on (setPhysics): whether it's
 		// wanted, and the car in Rapier once Rapier has loaded (null till then, or if it can't).
 		this.physicsWanted = false;
@@ -1195,8 +1206,10 @@ export class Driver {
 		const { keys, spec } = this;
 		// Flying with stunts on, holding Space turns W/S and A/D into flips and rolls (see airInput).
 		const tricking = this.flying && !! this.air && this.airKey( 'Space' );
-		const throttle = ! tricking && ( keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ) );
-		const brake = ! tricking && ( keys.has( 'KeyS' ) || keys.has( 'ArrowDown' ) );
+		const gas = tricking ? 0 : pedal( keys.has( 'KeyW' ) || keys.has( 'ArrowUp' ), this.gasShare );
+		const braking = tricking ? 0 : pedal( keys.has( 'KeyS' ) || keys.has( 'ArrowDown' ), this.brakeShare );
+		const throttle = gas > 0;
+		const brake = braking > 0;
 		// (For the engine's sound: 1 on the gas, -1 on the brake, 0 coasting.)
 		this.pedal = throttle ? 1 : brake ? - 1 : 0;
 		const steerInput = tricking ? 0 : this.steerInput();
@@ -1232,23 +1245,25 @@ export class Driver {
 
 		} else if ( this.grounded || this.flying ) {
 
-			if ( throttle && this.speed >= - 0.5 ) {
+			// (A trigger part way down holds a part of the top speed, so it can cruise down a street.)
+			const held = gas < 1 ? top * ( 0.12 + 0.88 * gas ) : top;
+			if ( throttle && this.speed >= - 0.5 && ( gas === 1 || this.speed <= held ) ) {
 
-				this.speed += spec.accel * ( boost ? 1.6 : 1 ) * Math.max( 0, 1 - ( this.speed / top ) ** 2 ) * dt;
+				this.speed += spec.accel * ( boost ? 1.6 : 1 ) * ( gas < 1 ? 0.4 + 0.6 * gas : 1 ) * Math.max( 0, 1 - ( this.speed / held ) ** 2 ) * dt;
 
 			} else if ( brake ) {
 
-				if ( this.speed > 0.5 ) this.speed -= spec.brake * dt;
-				else this.speed = Math.max( this.speed - spec.accel * 0.6 * dt, - spec.reverse / KMH );
+				if ( this.speed > 0.5 ) this.speed -= spec.brake * braking * dt;
+				else this.speed = Math.max( this.speed - spec.accel * 0.6 * braking * dt, - spec.reverse / KMH );
 
-			} else if ( throttle ) {
+			} else if ( throttle && this.speed < 0 ) {
 
 				this.speed += spec.brake * dt;
 
 			} else {
 
-				// Rolling resistance and air drag.
-				const drag = ( 0.4 + 0.0009 * this.speed * this.speed ) * this.handling.drag * dt;
+				// Rolling resistance and air drag (and with `feel`, the engine's own braking).
+				const drag = ( ( this.feel && this.grounded ? this.feel.coast : 0.4 ) + 0.0009 * this.speed * this.speed ) * this.handling.drag * dt;
 				this.speed = Math.abs( this.speed ) <= drag ? 0 : this.speed - Math.sign( this.speed ) * drag;
 
 			}
@@ -1740,6 +1755,7 @@ export class Driver {
 		const { keys } = this;
 		const keyed = ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
 		// A touch screen's steering stick (City Drive's steer-stick.js), a share of -1..1, where no key's held.
+		this.byStick = ! keyed && !! this.steerStick;
 		return keyed || this.steerStick || 0;
 
 	}
@@ -1787,7 +1803,9 @@ export class Driver {
 
 		}
 
-		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 10 );
+		const { feel } = this;
+		if ( feel ) this.steer = windWheel( this.steer, steerInput, this.speed, dt, feel, this.byStick );
+		else this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * 10 );
 		const space = this.keys.has( 'Space' );
 		if ( ! this.drifting && space && steerInput !== 0 && ( this.grounded || this.driftHop ) && this.speed > DRIFT_MIN ) this.startDrift( steerInput );
 		if ( this.drifting && ! space ) this.endDrift( true );
@@ -1814,7 +1832,21 @@ export class Driver {
 			const speed = Math.abs( this.speed );
 			const lock = speed / this.wheelbase * Math.tan( handling.lock * MathUtils.DEG2RAD ) * MathUtils.RAD2DEG;
 			const cap = MathUtils.lerp( ...handling.turn, MathUtils.clamp( speed / ( this.spec.topSpeed / KMH ), 0, 1 ) );
-			yawRate = Math.sign( this.speed ) * this.steer * Math.min( lock, cap );
+			const most = feel ? turnLimit( speed, cap, feel, MathUtils.clamp( handling.turn[ 0 ] / KART_YAW[ 0 ], 0.6, 1.3 ) ) : cap;
+			yawRate = Math.sign( this.speed ) * this.steer * Math.min( lock, most );
+			// Hands off the wheel, it straightens up along the street (never across a drift, a spin or a jump).
+			if ( feel && this.help && this.streetWay && this.grounded && ! this.spin ) {
+
+				this.handsOff = steerInput === 0 ? ( this.handsOff ?? 0 ) + dt : 0;
+				if ( this.handsOff > feel.help.after[ 0 ] && this.speed >= feel.help.from ) {
+
+					const off = this.streetWay( this.east, this.north, this.heading );
+					if ( off !== null ) this.heading += straighten( off, this.speed, this.handsOff, dt, feel );
+
+				}
+
+			}
+
 			// Tracks: turning on the spot, the way it would as it moves off (backing, as it backs).
 			if ( handling.pivot ) yawRate += ( this.speed < 0 ? - 1 : 1 ) * this.steer * handling.pivot * MathUtils.clamp( 1 - speed / PIVOT_FADE, 0, 1 );
 
@@ -2522,8 +2554,8 @@ export class Driver {
 
 		const rad = this.heading * Math.PI / 180;
 		const de = Math.sin( rad ), dn = Math.cos( rad );
-		let spot = null;
-		if ( ! this.wallAhead( de, dn, RESPAWN_AHEAD ) ) {
+		let spot = this.backOnRoad ? this.streetSpot() : null;
+		if ( ! spot && ! this.wallAhead( de, dn, RESPAWN_AHEAD ) ) {
 
 			const east = this.east + de * RESPAWN_AHEAD;
 			const north = this.north + dn * RESPAWN_AHEAD;
@@ -2532,13 +2564,23 @@ export class Driver {
 
 		}
 
-		Object.assign( this, spot ?? this.lastGood, { speed: 0, vy: 0, steer: 0, pitch: 0, roll: 0, course: this.heading, grounded: true, airTime: 0, stuckTime: 0, driftHop: false, boost: null } );
+		Object.assign( this, spot ?? this.lastGood );
+		Object.assign( this, { speed: 0, vy: 0, steer: 0, pitch: 0, roll: 0, course: this.heading, grounded: true, airTime: 0, stuckTime: 0, driftHop: false, boost: null } );
 		if ( this.air ) {
 
 			// Out of whatever it was doing in the air.
 			this.air = null;
 			this.view = this.heading;
 			this.hud.setPending?.( null );
+
+		}
+
+		// (On another street, facing along it: the view's there at once, not swung round to it.)
+		if ( spot?.heading !== undefined ) {
+
+			this.view = this.heading;
+			this.lastBase = null;
+			this.cameraCut = true;
 
 		}
 
@@ -2557,6 +2599,33 @@ export class Driver {
 		this.tracks?.lift();
 		this.recentGood = this.lastGood = { east: this.east, north: this.north, y: this.y };
 		this.hud.flash( 'Back on the road' );
+
+	}
+
+	// The nearest street R can put it on: with ground near its own height (or any, fallen off it all),
+	// and nothing solid where it would stand. Null if there's none.
+	streetSpot() {
+
+		for ( const at of this.backOnRoad( this.east, this.north, this.heading ) ) {
+
+			const near = this.groundAt( at.east, at.north, this.y + 4 );
+			const ground = near !== null && near > this.y - 12 ? near : this.groundAt( at.east, at.north, this.y + 60 );
+			if ( ground === null ) continue;
+			const rad = at.heading * Math.PI / 180;
+			const reach = Math.max( this.length, this.width ) / 2 + 0.5;
+			const free = [ [ Math.sin( rad ), Math.cos( rad ) ], [ Math.cos( rad ), - Math.sin( rad ) ] ].every( ( [ de, dn ] ) => {
+
+				// (From one side through to the other, so it needn't start inside anything's middle.)
+				enuToLocal( at.east - de * reach, at.north - dn * reach, ground + 0.9, _origin );
+				const hit = this.cast( _origin, _dir.set( - de, 0, dn ), reach * 2 );
+				return ! hit?.face || ! this.isWall( hit );
+
+			} );
+			if ( free ) return { ...at, y: ground };
+
+		}
+
+		return null;
 
 	}
 
@@ -3777,8 +3846,18 @@ export class Driver {
 
 		}
 
+		else if ( this.feel ) {
+
+			// A little into the turn, to see round the corner, and in a slide partly the way it's really going.
+			const { turn, lead, slide } = this.feel.camera;
+			const quick = MathUtils.clamp( this.speed / 12, 0, 1 );
+			rate = Math.min( rate, turn );
+			target = this.heading + this.steer * lead * quick + wrap( this.course - this.heading ) * ( this.speed > 4 ? slide : 0 );
+
+		}
+
 		const turn = ( ( target - this.view ) % 360 + 540 ) % 360 - 180;
-		this.view += MathUtils.clamp( turn * Math.min( 1, dt * rate ), - VIEW_TURN * dt, VIEW_TURN * dt );
+		this.view += MathUtils.clamp( turn * ( this.feel ? ease( rate, dt ) : Math.min( 1, dt * rate ) ), - VIEW_TURN * dt, VIEW_TURN * dt );
 		this.shake *= Math.exp( - SHAKE_DECAY * dt );
 
 	}
@@ -3789,7 +3868,16 @@ export class Driver {
 		// turned further by a free look (lookBy), round it for the chase camera, as a turn of the head
 		// from the seat or the bonnet (`ahead` the vehicle's own way, `forward` the way it looks).
 		this.easeLook( dt );
-		const { look } = this;
+		// (With `feel`, X held on the ground looks straight back.)
+		const behind = this.feel && this.keys.has( 'KeyX' ) && ! this.aircraft?.on && ! this.air;
+		if ( behind !== !! this.lookingBack ) {
+
+			this.lookingBack = behind;
+			this.cameraCut = true;
+
+		}
+
+		const look = behind ? { yaw: 180, pitch: 0 } : this.look;
 		const base = enuToLocal( this.east, this.north, this.y, _origin );
 		// The ball cam: from behind the vehicle, looking past it at what it's keeping in view.
 		const focus = this.cameraMode === 'chase' && this.focusOn && ! this.aircraft?.on ? this.focus?.() ?? null : null;
@@ -3837,11 +3925,13 @@ export class Driver {
 			const framed = this.length / this.fit;
 			const reach = Math.min( 5, 1.5 + framed );
 			const lift = Math.min( 2.5, 0.6 + framed * 0.4 ) * this.chaseZoom * this.lens * pull;
-			const back = this.rear + ( framed * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
+			const back = this.rear + ( framed * 0.3 + reach ) * this.chaseZoom * this.lens * pull * ( 1 + this.reversing( dt ) );
+			if ( this.feel ) this.floatBase( dt, base );
+			const rise = this.feel ? this.viewSlope * this.feel.camera.tilt * Math.cos( look.yaw * MathUtils.DEG2RAD ) : 0;
 			// A free look up or down swings it round below or above, as far out (no lower than
 			// just off the ground under the vehicle), and looks that much higher or lower past it.
 			const swing = - look.pitch * MathUtils.DEG2RAD;
-			_target.copy( base ).addScaledVector( forward, - back * Math.cos( swing ) ).setY( Math.max( base.y + 0.4, base.y + height + lift + back * Math.sin( swing ) ) );
+			_target.copy( base ).addScaledVector( forward, - back * Math.cos( swing ) ).setY( Math.max( base.y + 0.4, base.y + height + lift * ( 1 + ( this.backing ?? 0 ) ) + back * ( Math.sin( swing ) - rise ) ) );
 			_eye.copy( base ).setY( base.y + height * 0.8 );
 			this.clearView( _eye, _target, base, lift );
 			// It moves with the vehicle and eases round after it as it turns, so it doesn't fall
@@ -3859,10 +3949,12 @@ export class Driver {
 
 			this.lastBase = ( this.lastBase ?? new Vector3() ).copy( base );
 			const was = this.camera.position.y;
-			this.camera.position.lerp( _target, 1 - Math.exp( - dt * 6 ) );
+			if ( this.cameraCut ) this.camera.position.copy( _target );
+			else this.camera.position.lerp( _target, 1 - Math.exp( - dt * 6 ) );
+			this.cameraCut = false;
 			if ( thrown ) this.camera.position.y = MathUtils.clamp( was + ( _target.y - was ) * ( 1 - Math.exp( - dt * AIR_CAMERA ) ), _target.y - AIR_LAG, _target.y + AIR_LAG );
 			this.keepOut( _eye, this.camera.position );
-			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 + ( look.pitch > 0 ? 8 * tilt : 0 ) );
+			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 + 8 * rise + ( look.pitch > 0 ? 8 * tilt : 0 ) );
 			// The ball cam: most of the way to the ball, so it's in the middle of the view with the
 			// vehicle below it (eased in and out as it's turned on and off).
 			this.focusMix = MathUtils.lerp( this.focusMix ?? 0, focus ? 1 : 0, 1 - Math.exp( - dt * 5 ) );
@@ -3917,6 +4009,38 @@ export class Driver {
 		// Keep the walk controller's view direction in step for when we get out.
 		this.controls.yaw = headingToYaw( this.heading );
 		this.controls.pitch = 0;
+
+	}
+
+	// With `feel`: how far (0 up) the chase view is drawn back for going backwards, eased in and out.
+	reversing( dt ) {
+
+		if ( ! this.feel ) return this.backing = 0;
+		const wanted = this.speed < - 1 ? this.feel.camera.reverse : 0;
+		return this.backing = ( this.backing ?? 0 ) + ( wanted - ( this.backing ?? 0 ) ) * ease( 3, dt );
+
+	}
+
+	// With `feel`: the chase view follows a height of its own (`base`.y), which glides over a kerb or a
+	// bump rather than jumping up it, and the slope of the street, looking up the hill or down it. On a
+	// steady climb it goes up with the car, no lower. Off the ground, or more than `jump` m out, it
+	// follows as it did.
+	floatBase( dt, base ) {
+
+		const { height, slope, jump } = this.feel.camera;
+		const onWheels = this.grounded && ! this.air && ! this.flying && ! this.aircraft?.on;
+		const fresh = ! this.lastBase || this.viewY === undefined;
+		this.viewSlope = fresh ? 0 : this.viewSlope + ( ( onWheels ? Math.tan( MathUtils.clamp( this.pitch, - 0.4, 0.4 ) ) : 0 ) - this.viewSlope ) * ease( slope, dt );
+		if ( fresh ) this.viewY = base.y;
+		else {
+
+			if ( onWheels ) this.viewY += this.speed * this.viewSlope * dt;
+			this.viewY += ( base.y - this.viewY ) * ease( onWheels ? height : 14, dt );
+			this.viewY = MathUtils.clamp( this.viewY, base.y - jump, base.y + jump );
+
+		}
+
+		base.y = this.viewY;
 
 	}
 

@@ -203,6 +203,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	const apply = {
 		tricks: on => { driver.walls = on ? 'bounce' : 'slide'; },
 		realistic: on => { driver.realistic = on; },
+		'steer-help': on => { driver.help = on; },
 		physics: on => {
 
 			const was = driver.physicsState;
@@ -229,6 +230,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	};
 	const now = {
 		tricks: kept( 'tricks' ), realistic: kept( 'realistic' ), physics: kept( 'physics' ), pads: pads.enabled,
+		'steer-help': kept( 'steer-help', true ),
 		'camera-fx': kept( 'camera-fx', true ), engine: engineSoundOn(), horn: hornsOn(), music: music.on,
 	};
 	for ( const [ key, on ] of Object.entries( now ) ) {
@@ -244,7 +246,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	}
 
-	for ( const key of [ 'tricks', 'realistic', 'camera-fx' ] ) apply[ key ]( now[ key ] );
+	for ( const key of [ 'tricks', 'realistic', 'steer-help', 'camera-fx' ] ) apply[ key ]( now[ key ] );
 	if ( now.physics ) apply.physics( true );
 	lessMotion?.addEventListener?.( 'change', () => apply[ 'camera-fx' ]( settings.querySelector( '[data-set="camera-fx"]' ).checked ) );
 	for ( const [ name, value, set ] of [ [ 'engine', engineVolume(), setEngineVolume ], [ 'music', music.volume, v => music.setVolume( v ) ] ] ) {

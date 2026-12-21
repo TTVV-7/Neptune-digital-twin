@@ -178,6 +178,8 @@
     "test:drive-sound": "node --test scripts/test-drive-sound.mjs",
     "test:drive-realistic": "node --test scripts/test-drive-realistic.mjs",
     "test:drive-hills": "node --test scripts/test-drive-hills.mjs",
+    "test:city-controls-ui": "node --test scripts/test-city-controls-ui.mjs",
+    "test:drive-feel": "node --test scripts/test-drive-feel.mjs",
     "test:drive-wait-art": "node --test scripts/test-drive-wait-art.mjs",
     "test:drive-find-cube": "node --test scripts/test-drive-find-cube.mjs",
     "test:drive-weather": "node --test scripts/test-drive-weather.mjs",

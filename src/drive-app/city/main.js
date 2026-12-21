@@ -5,7 +5,9 @@ import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
+import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
+import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
@@ -200,6 +202,30 @@ function showCredit( text ) {
 
 // Hills pull the car.
 driver.slopes = true;
+// Steering, coasting and the chase view made for city streets (drive-feel.js), with the streets' own
+// ways (road-help.js) for the steering help and for R, which puts the car back on the nearest one.
+driver.feel = CITY_FEEL;
+// The streets of the square a spot's on, and the spot in that square's own metres.
+function streetsAt( east, north ) {
+
+	const out = outskirts?.under( east, north );
+	if ( out ) return { lines: out.tile.lines ??= streetLines( out.tile.roads ), east: out.east, north: out.north };
+	return city?.data?.roads ? { lines: city.lines ??= streetLines( city.data.roads ), east, north } : null;
+
+}
+
+driver.streetWay = ( east, north, heading ) => {
+
+	const at = streetsAt( east, north );
+	return at && ! float.on ? streetWay( at.lines, at.east, at.north, heading, CITY_FEEL.help.within ) : null;
+
+};
+driver.backOnRoad = ( east, north, heading ) => {
+
+	const at = streetsAt( east, north );
+	return at ? backOnStreet( at.lines, at.east, at.north, heading ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
+
+};
 
 const state = { vehicle: null, entry: null, start: null };
 
