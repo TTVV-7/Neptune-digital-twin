@@ -10,6 +10,7 @@ import {
 	Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildIcon } from './icons.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -44,9 +45,10 @@ export function buildLandmarks( city, models, { at } ) {
 	group.name = 'landmarks';
 	for ( const landmark of city.landmarks ?? [] ) {
 
-		const model = models[ landmark.id.replace( /-/g, '_' ) ];
+		// (A famous one in a place built from the open map: drawn in code, icons.js.)
+		const model = landmark.code ? buildIcon( landmark.id ) : models[ landmark.id.replace( /-/g, '_' ) ];
 		if ( ! model ) continue;
-		const copy = model.clone();
+		const copy = landmark.code ? model : model.clone();
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.

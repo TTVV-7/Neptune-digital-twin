@@ -1,3 +1,4 @@
+import { ICON_PLACES } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -320,6 +321,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
 
+	// The famous landmarks here (icon-places.js): icons.js draws them, in place of what's mapped there.
+	const icons = ICON_PLACES.map( icon => { const [ e, n ] = project( icon.lat, icon.lon ); return { ...icon, e, n }; } ).filter( icon => inFrame( icon.e, icon.n ) );
 	// Buildings: a building mapped as parts is drawn as its parts.
 	const buildings = [];
 	const push = ( ring, p, part ) => {
@@ -328,6 +331,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		for ( const q of ring ) { cx += q[ 0 ]; cy += q[ 1 ]; }
 		cx /= ring.length; cy /= ring.length;
 		if ( ! inFrame( cx, cy ) ) return;
+		if ( icons.some( icon => ( cx - icon.e ) ** 2 + ( cy - icon.n ) ** 2 < icon.reach ** 2 ) ) return;
 		ring = tidy( ring );
 		const area = Math.abs( area2( ring ) );
 		if ( ring.length < 3 || area < 4 ) return;
@@ -1007,7 +1011,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
-		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: suspended,
+		styles: STYLES, buildings, roads, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
