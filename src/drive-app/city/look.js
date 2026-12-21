@@ -1,12 +1,18 @@
-import { HalfFloatType, NoToneMapping } from 'three';
+import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
 // City Drive's finishing pass, on a computer (not a phone or tablet, whose graphics memory the main
 // game learned to spare, Dec 16): contact shading where walls meet the pavement, in corners and
 // under awnings (N8AO, ISC licence), the picture tone-mapped from HDR (AgX, so bright sky and sun on
 // pale walls don't clip), a touch more contrast and saturation, a faint vignette, and SMAA for the
-// jagged edges. Loaded on demand; if anything fails the page draws as before.
+// jagged edges. Looking toward the sun, god rays: its light streaming out past the towers' edges and
+// through the trees (a radial blur of the picture's brightest sky toward the sun, so what's dark in
+// front of it cuts the rays into shafts), only drawn while the sun's near the view and faded as the
+// clouds close over it.
+// Loaded on demand; if anything fails the page draws as before.
+//
+// sun: toward the sun (world space); sunShare: how much of the sun's disc shows (weather.js's, 0 to 1).
 
-export async function cityLook( renderer, scene, camera, { small = false } = {} ) {
+export async function cityLook( renderer, scene, camera, { small = false, sun = null, sunShare = () => 1 } = {} ) {
 
 	if ( small || new URLSearchParams( location.search ).get( 'look' ) === '0' ) return null;
 	try {
@@ -21,6 +27,31 @@ export async function cityLook( renderer, scene, camera, { small = false } = {} 
 			halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, transparencyAware: false,
 		} );
 		composer.addPass( ao );
+		// God rays: the sun's light streaming out past the towers' edges and through the trees, done
+		// on the picture itself (sunRays below), only while the sun's near the view.
+		let rays = null;
+		if ( sun && new URLSearchParams( location.search ).get( 'rays' ) !== '0' ) {
+
+			const effect = sunRays( pp );
+			const pass = new pp.EffectPass( camera, effect );
+			composer.addPass( pass );
+			const toward = sun.clone().normalize(), ahead = new Vector3(), at = new Vector3();
+			rays = { effect, pass, update() {
+
+				camera.getWorldDirection( ahead );
+				const facing = ahead.dot( toward );
+				const share = sunShare();
+				// (Else the pass is skipped altogether.)
+				pass.enabled = facing > 0.3 && share > 0.05;
+				if ( ! pass.enabled ) return;
+				at.copy( camera.position ).add( toward ).project( camera );
+				effect.uniforms.get( 'sunAt' ).value.set( ( at.x + 1 ) / 2, ( at.y + 1 ) / 2 );
+				effect.uniforms.get( 'aspect' ).value = camera.aspect;
+				effect.uniforms.get( 'strength' ).value = share * Math.min( 1, ( facing - 0.3 ) / 0.35 );
+
+			} };
+
+		}
 		const tone = new pp.ToneMappingEffect( { mode: pp.ToneMappingMode.ACES_FILMIC } );
 		const effects = new pp.EffectPass( camera,
 			tone,
@@ -34,8 +65,10 @@ export async function cityLook( renderer, scene, camera, { small = false } = {} 
 		return {
 			composer,
 			ao,
+			rays,
 			render() {
 
+				rays?.update();
 				composer.render();
 
 			},
@@ -55,3 +88,42 @@ export async function cityLook( renderer, scene, camera, { small = false } = {} 
 
 }
 
+
+// The god rays: for each pixel, the picture sampled along the way to the sun on the screen, its
+// bright sky (the HDR picture, before tone mapping: open sky near the sun is well over 1) summed
+// with each step a little fainter, and added back warm, strongest near the sun. Nothing is drawn
+// again and no depth is needed: a tree or a tower in front of the sun is simply dark there.
+function sunRays( pp ) {
+
+	const SAMPLES = 32;
+	return new pp.Effect( 'SunRays', /* glsl */`
+uniform vec2 sunAt;
+uniform float aspect;
+uniform float strength;
+void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) {
+	vec2 toSun = sunAt - uv;
+	vec2 stride = toSun / float( ${ SAMPLES } ) * 0.85;
+	// (Each pixel starts its steps a little off its neighbours': no rings.)
+	float jitter = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+	vec2 p = uv + stride * jitter;
+	vec3 sum = vec3( 0.0 );
+	float fade = 1.0;
+	for ( int i = 0; i < ${ SAMPLES }; i ++ ) {
+		vec2 q = clamp( p, vec2( 0.001 ), vec2( 0.999 ) );
+		vec3 c = texture2D( inputBuffer, q ).rgb;
+		float bright = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+		sum += min( c, vec3( 4.0 ) ) * smoothstep( 1.0, 2.2, bright ) * fade;
+		fade *= 0.955;
+		p += stride;
+	}
+	sum /= float( ${ SAMPLES } );
+	float near = exp( - length( toSun * vec2( aspect, 1.0 ) ) * 1.8 );
+	outputColor = vec4( inputColor.rgb + sum * strength * near * vec3( 1.0, 0.9, 0.74 ) * 1.2, inputColor.a );
+}
+`, {
+		blendFunction: pp.BlendFunction.NORMAL,
+		attributes: pp.EffectAttribute.CONVOLUTION,
+		uniforms: new Map( [ [ 'sunAt', new Uniform( new Vector2( 0.5, 0.5 ) ) ], [ 'aspect', new Uniform( 1 ) ], [ 'strength', new Uniform( 0 ) ] ] ),
+	} );
+
+}

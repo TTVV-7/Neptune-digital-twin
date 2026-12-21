@@ -59,6 +59,8 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 	const material = new MeshLambertMaterial( { vertexColors: true } );
 	const parts = kit();
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
+	// (What's hit and knocked over: smash.js.)
+	for ( const name in copies ) copies[ name ].smash = name;
 	const count = { gardens: 0, planted: 0 };
 	const inLot = zones( ( extras?.lots ?? [] ).map( ring => [ ring, 'lot' ] ) );
 	const free = ( e, n, but ) => ! skip?.( e, n ) && ! roadsNear( e, n ) && ! onWalk?.( e, n ) && ! built( e, n, but ) && ! inLot( e, n ) && ! [ 'sea', 'lake', 'sand' ].includes( kindAt( e, n ) );
@@ -111,7 +113,7 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 
 				if ( run % 9 === 4 ) continue;
 				const t = ( k + 0.5 ) / pieces, e = a.x + ( b.x - a.x ) * t, n = a.y + ( b.y - a.y ) * t;
-				if ( roadsNear( e, n ) || built( e, n ) ) continue;
+				if ( roadsNear( e, n, 1 ) || built( e, n ) ) continue;
 				put( 'wall', e, n, heading, 0xffffff, d / pieces / 3, 0.8 + hash( g, 2 ) * 0.5, 1 );
 
 			}

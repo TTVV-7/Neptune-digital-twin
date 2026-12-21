@@ -1,0 +1,378 @@
+import { Box3, Color, Group, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
+import { createCrashFx } from '../crash-fx.js';
+
+// What the city's placed things do when the car drives into them: each is knocked flying (it
+// tumbles, bounces and lies there a while), costs the car a little speed, and scores. The things
+// are the instanced copies the other files place (district.js's Copies, by `smash` name), the
+// parked cars (models.js) and anything else that calls add(); the lamps, signs and hydrants
+// (impacts.js) and the traffic score through score() too.
+// Nothing here is solid: a thing is hit when the car's box comes over it.
+
+// By model name: [ what it's called, points, how far from its middle it's hit (m), the share of
+// the car's speed it costs ]. A model's second, tinted part (a flag, a planter's blooms) goes
+// with its first for no points.
+export const SMASH = {
+	bin: [ 'Bin', 25, 0.45, 0.02 ],
+	newsbox: [ 'News box', 25, 0.4, 0.02 ],
+	postbox: [ 'Post box', 30, 0.4, 0.03 ],
+	mailbox: [ 'Mail box', 30, 0.4, 0.03 ],
+	board: [ 'Sign board', 15, 0.4, 0.01 ],
+	cafe: [ 'Café table', 40, 0.8, 0.02 ],
+	umbrella: [ 'Umbrella', 30, 0.5, 0.01 ],
+	patiorail: [ 'Patio rail', 20, 0.7, 0.02 ],
+	planterbox: [ 'Planter', 30, 0.6, 0.04 ],
+	stopsign: [ 'Stop sign', 30, 0.3, 0.03 ],
+	bench: [ 'Bench', 30, 0.8, 0.03 ],
+	picnic: [ 'Picnic table', 40, 1, 0.04 ],
+	campTable: [ 'Picnic table', 40, 1, 0.04 ],
+	flowerbed: [ 'Flower bed', 15, 0.8, 0.01 ],
+	bollard: [ 'Bollard', 20, 0.3, 0.04 ],
+	dockpost: [ 'Dock post', 25, 0.4, 0.02 ],
+	dockbox: [ 'Dock locker', 30, 0.7, 0.03 ],
+	lifering: [ 'Life ring', 25, 0.4, 0.02 ],
+	crabpots: [ 'Crab pots', 50, 0.9, 0.04 ],
+	crates: [ 'Fish crates', 40, 0.9, 0.03 ],
+	bikes: [ 'Bike rack', 35, 0.9, 0.03 ],
+	bikerack: [ 'Bike rack', 35, 0.9, 0.03 ],
+	bikeshare: [ 'Bike share dock', 40, 1.1, 0.04 ],
+	meter: [ 'Parking meter', 25, 0.3, 0.02 ],
+	scooters: [ 'Scooters', 35, 0.8, 0.02 ],
+	cart: [ 'Food cart', 60, 1, 0.05 ],
+	transformer: [ 'Power box', 50, 0.8, 0.06 ],
+	lamp: [ 'Lamp', 40, 0.3, 0.06 ],
+	flagpole: [ 'Flagpole', 40, 0.3, 0.04 ],
+	flag: [ '', 0, 0.3, 0 ],
+	pin: [ 'Golf flag', 15, 0.3, 0 ],
+	planter: [ 'Planter', 30, 0.6, 0.04 ],
+	blooms: [ '', 0, 0.6, 0 ],
+	tub: [ 'Flower tub', 30, 0.6, 0.04 ],
+	crown: [ '', 0, 0.6, 0 ],
+	seat: [ 'Seat', 25, 0.7, 0.02 ],
+	pump: [ 'Gas pump', 60, 0.5, 0.05 ],
+	priceSign: [ 'Price sign', 50, 0.6, 0.05 ],
+	priceBand: [ '', 0, 0.6, 0 ],
+	swing: [ 'Swing set', 40, 1.2, 0.03 ],
+	slide: [ 'Slide', 40, 1.2, 0.03 ],
+	sandbox: [ 'Sandbox', 15, 1, 0.01 ],
+	shrubs: [ 'Bush', 10, 0.6, 0.01 ],
+	shrub: [ 'Bush', 10, 0.6, 0.01 ],
+	wall: [ 'Hedge', 10, 0.8, 0.02 ],
+	hedge: [ 'Hedge', 10, 1.1, 0.02 ],
+	picket: [ 'Picket fence', 20, 1.2, 0.02 ],
+	boards: [ 'Fence', 20, 1.2, 0.03 ],
+	slats: [ 'Fence', 20, 1.2, 0.03 ],
+	railing: [ 'Railings', 30, 1.2, 0.04 ],
+	billboard: [ 'Billboard', 80, 1, 0.06 ],
+	pole: [ 'Power pole', 60, 0.3, 0.1 ],
+	dumpster: [ 'Dumpster', 60, 1, 0.08 ],
+	forklift: [ 'Forklift', 80, 1.1, 0.1 ],
+	shelter: [ 'Bus shelter', 70, 1.4, 0.08 ],
+	car: [ 'Parked car', 100, 1, 0.4 ],
+	truck: [ 'Parked truck', 200, 1.3, 0.65 ],
+	motorcycle: [ 'Motorbike', 60, 0.6, 0.04 ],
+};
+
+// What the things the other files knock over are worth (impacts.js, traffic.js).
+export const WORTH = {
+	lamp: [ 'Street lamp', 40 ], signal: [ 'Traffic light', 60 ], bench: [ 'Bench', 30 ], stop: [ 'Bus stop', 30 ], hydrant: [ 'Hydrant', 50 ],
+	traffic: [ 'Car', 150 ], bus: [ 'Bus', 300 ],
+	treeStop: [ 'Tree hit', 100 ], treeFelled: [ 'Tree felled', 200 ], sapling: [ 'Sapling', 25 ],
+};
+
+const CELL = 12;
+const tile = x => Math.floor( x / CELL );
+const GRAVITY = 16;
+const MIN_SPEED = 2;
+// How long a knocked thing lies there (s), and how far off (m) the car is before it's put back.
+const LIE = 14, BACK_AFTER = 20, BACK_FROM = 150;
+const MOST = 70;
+const hidden = new Matrix4().makeScale( 0, 0, 0 );
+
+let current = null;
+// The city's, while it's being built and driven (models.js asks).
+export const smashing = () => current;
+
+// district.js's Copies.build() hands every mesh it makes here: its copies are things to hit if
+// the Copies has a `smash` name that's in the table.
+export function register( copies, mesh, list ) {
+
+	if ( ! current || ! SMASH[ copies.smash ] ) return;
+	const source = { mesh, list, geometry: copies.geometry, material: copies.material, name: copies.smash };
+	for ( let i = 0; i < list.length; i += 9 ) current.add( { e: list[ i ], n: list[ i + 2 ], y: list[ i + 1 ], name: copies.smash, source, i: i / 9 } );
+
+}
+
+const boxes = new WeakMap();
+function boxOf( geometry ) {
+
+	let box = boxes.get( geometry );
+	if ( ! box ) {
+
+		geometry.computeBoundingBox();
+		box = { centre: geometry.boundingBox.getCenter( new Vector3() ), size: geometry.boundingBox.getSize( new Vector3() ) };
+		boxes.set( geometry, box );
+
+	}
+
+	return box;
+
+}
+
+/**
+ * @param group where the flying things are drawn
+ * @param at ( east, north ) => the ground's height
+ * @param onScore ( name, points ) => void, for every thing knocked over that's worth something
+ */
+export function startSmash( group, at, onScore = () => {} ) {
+
+	const grid = new Map(), flying = new Set(), down = new Set();
+	const crash = createCrashFx( { parent: group } );
+	// (For the tests and for looking: the things within `reach` m of a spot.)
+	const near = ( e, n, reach = 30 ) => {
+
+		const found = [];
+		for ( let x = tile( e - reach ); x <= tile( e + reach ); x ++ ) for ( let z = tile( n - reach ); z <= tile( n + reach ); z ++ ) for ( const item of grid.get( `${ x },${ z }` ) ?? [] ) if ( Math.hypot( item.e - e, item.n - n ) < reach ) found.push( { e: item.e, n: item.n, y: item.y, name: item.name, heading: item.heading ?? 0, down: !! item.down } );
+		return found;
+
+	};
+
+	const api = { add, update, score, near, isDown: ( e, n ) => down.has( e * 4096 + n ), version: 0, count: 0, hits: 0, dispose };
+	current = api;
+
+	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
+	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix };
+	// `heading` and `long` (m, half its length) for a long one.
+	function add( item ) {
+
+		const key = `${ tile( item.e ) },${ tile( item.n ) }`;
+		let list = grid.get( key );
+		if ( ! list ) grid.set( key, list = [] );
+		list.push( item );
+		api.count ++;
+
+	}
+
+	function score( kind ) {
+
+		const worth = WORTH[ kind ];
+		if ( worth ) onScore( worth[ 0 ], worth[ 1 ] ), api.hits ++;
+
+	}
+
+	const m = new Matrix4(), colour = new Color(), size = new Vector3(), quaternion = new Quaternion(), spot = new Vector3();
+	function show( item, gone ) {
+
+		if ( item.source ) {
+
+			const { mesh } = item.source;
+			if ( gone ) {
+
+				item.matrix = new Matrix4();
+				mesh.getMatrixAt( item.i, item.matrix );
+
+			}
+
+			mesh.setMatrixAt( item.i, gone ? hidden : item.matrix );
+			mesh.instanceMatrix.needsUpdate = true;
+
+		} else item.hide( gone );
+		const key = item.e * 4096 + item.n;
+		if ( gone ) down.add( key ); else down.delete( key );
+		api.version ++;
+
+	}
+
+	function knock( item, car ) {
+
+		const [ label, points, , loss ] = SMASH[ item.name ];
+		show( item, true );
+		item.down = true;
+		let geometry, material, own, hex = 0xffffff, matrix;
+		if ( item.source ) {
+
+			( { geometry, material } = item.source );
+			matrix = item.matrix;
+			if ( item.source.mesh.instanceColor ) item.source.mesh.getColorAt( item.i, colour ), hex = colour.getHex();
+
+		} else ( { geometry, material, own, hex, matrix } = item.make() );
+
+		// The thing itself, turning about its middle.
+		const box = boxOf( geometry );
+		const body = new Group();
+		const mesh = new Mesh( geometry, own ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
+		mesh.castShadow = true;
+		matrix.decompose( spot, quaternion, size );
+		mesh.scale.copy( size );
+		mesh.position.copy( box.centre ).multiply( size ).negate();
+		body.add( mesh );
+		body.quaternion.copy( quaternion );
+		body.position.copy( box.centre ).multiply( size ).applyQuaternion( quaternion ).add( spot );
+		group.add( body );
+
+		const fast = Math.abs( car.speed ), heavy = loss > 0.1;
+		const angle = car.course * Math.PI / 180, sign = Math.sign( car.speed ) || 1;
+		const by = fast * ( heavy ? 0.55 : 0.75 + Math.random() * 0.5 ) + 2;
+		const velocity = new Vector3( - Math.sin( angle ) * sign * by, ( heavy ? 2 : 3 ) + fast * ( heavy ? 0.12 : 0.22 + Math.random() * 0.1 ), Math.cos( angle ) * sign * by );
+		// (Away from the car's middle too: clipped with a corner, it goes off to that side.)
+		velocity.x += ( - item.e + car.east ) * fast * 0.12;
+		velocity.z += ( item.n - car.north ) * fast * 0.12;
+		const spin = new Vector3( Math.random() - 0.5, ( Math.random() - 0.5 ) * 0.6, Math.random() - 0.5 ).normalize().multiplyScalar( heavy ? 1.5 + Math.random() : 4 + Math.random() * 6 );
+		const vehicle = item.name === 'car' || item.name === 'truck';
+		if ( vehicle ) {
+
+			// A parked car is a ton and more: shoved along and turned about its middle, flat on its
+			// wheels, lifted (and rolled) only by a really fast hit.
+			const shove = fast * ( item.name === 'truck' ? 0.25 : 0.5 ) + 1;
+			velocity.set( - Math.sin( angle ) * sign * shove, fast > 25 ? 1 + ( fast - 25 ) * 0.18 : 0.3, Math.cos( angle ) * sign * shove );
+			velocity.x += ( - item.e + car.east ) * fast * 0.06;
+			velocity.z += ( item.n - car.north ) * fast * 0.06;
+			spin.set( ( Math.random() - 0.5 ) * ( fast > 30 ? 2 : 0.2 ), ( Math.random() < 0.5 ? - 1 : 1 ) * ( 0.6 + Math.random() * 1.4 ), ( Math.random() - 0.5 ) * ( fast > 30 ? 2 : 0.2 ) );
+			if ( item.name === 'truck' ) spin.multiplyScalar( 0.5 );
+
+		}
+		const rest = Math.max( 0.12, Math.min( box.size.x * size.x, box.size.y * size.y, box.size.z * size.z ) * 0.5 );
+		flying.add( { item, body, mesh, velocity, spin, rest, age: 0, lying: false } );
+		if ( flying.size > MOST ) for ( const piece of flying ) if ( piece.body ) { clear( piece ); break; }
+
+		if ( vehicle ) crash.burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 40, bus: item.name === 'truck' } );
+		if ( Number.isFinite( car.speed ) ) car.speed *= 1 - loss;
+		if ( points ) onScore( label, points ), api.hits ++;
+
+	}
+
+	function clear( piece ) {
+
+		if ( ! piece.body ) return;
+		piece.body.removeFromParent();
+		piece.mesh.material.dispose();
+		piece.body = null;
+
+	}
+
+	function collide( car, east, north ) {
+
+		const angle = car.heading * Math.PI / 180;
+		const sin = Math.sin( angle ), cos = Math.cos( angle );
+		const reach = Math.hypot( Math.max( car.front, car.rear ), car.width / 2 ) + 3.5;
+		for ( let x = tile( east - reach ); x <= tile( east + reach ); x ++ ) for ( let z = tile( north - reach ); z <= tile( north + reach ); z ++ ) {
+
+			const near = grid.get( `${ x },${ z }` );
+			if ( ! near ) continue;
+			for ( const item of near ) {
+
+				if ( item.down || Math.abs( car.y - item.y ) > 1.6 ) continue;
+				const radius = SMASH[ item.name ][ 2 ];
+				// (A long thing, a parked car, as three spots along it.)
+				for ( let k = item.long ? - 1 : 0; k <= ( item.long ? 1 : 0 ); k ++ ) {
+
+					const de = item.e + ( k ? Math.sin( item.heading ) * item.long * k : 0 ) - east, dn = item.n + ( k ? Math.cos( item.heading ) * item.long * k : 0 ) - north;
+					const along = de * sin + dn * cos;
+					if ( along < - car.rear - radius || along > car.front + radius || Math.abs( de * cos - dn * sin ) > car.width / 2 + radius ) continue;
+					knock( item, car );
+					break;
+
+				}
+
+			}
+
+		}
+
+	}
+
+	const turn = new Quaternion(), axis = new Vector3();
+	function update( car, dt, east, north ) {
+
+		if ( car.active && Math.abs( car.speed ) > MIN_SPEED && Number.isFinite( car.east + car.north ) ) {
+
+			// Along the way it came this frame (not across town, put back somewhere).
+			const distance = Math.hypot( car.east - east, car.north - north );
+			const steps = distance > 30 ? 1 : Math.max( 1, Math.ceil( distance / 0.7 ) );
+			for ( let i = 1; i <= steps; i ++ ) collide( car, east + ( car.east - east ) * i / steps, north + ( car.north - north ) * i / steps );
+
+		}
+
+		crash.update?.( dt );
+		for ( const piece of flying ) {
+
+			const { item, body, velocity, spin } = piece;
+			const age = piece.age += dt;
+			if ( age >= BACK_AFTER ) {
+
+				clear( piece );
+				if ( Math.hypot( car.east - item.e, car.north - item.n ) > BACK_FROM ) {
+
+					show( item, false );
+					item.down = false;
+					flying.delete( piece );
+
+				}
+
+				continue;
+
+			}
+
+			if ( ! body ) continue;
+			if ( ! piece.lying ) {
+
+				velocity.y -= GRAVITY * dt;
+				body.position.addScaledVector( velocity, dt );
+				const speed = spin.length();
+				if ( speed > 0.01 ) body.quaternion.premultiply( turn.setFromAxisAngle( axis.copy( spin ).divideScalar( speed ), speed * dt ) );
+				const floor = ( at( - body.position.x, body.position.z ) ?? item.y ) + piece.rest;
+				if ( body.position.y < floor ) {
+
+					body.position.y = floor;
+					if ( velocity.y < - 2.5 ) {
+
+						velocity.y *= - 0.35;
+						velocity.x *= 0.6;
+						velocity.z *= 0.6;
+						spin.multiplyScalar( 0.55 );
+
+					} else {
+
+						velocity.y = 0;
+						const slow = Math.max( 0, 1 - 5 * dt );
+						velocity.x *= slow;
+						velocity.z *= slow;
+						spin.multiplyScalar( slow );
+						if ( velocity.lengthSq() < 0.05 ) piece.lying = true;
+
+					}
+
+				}
+
+			}
+
+			if ( age > LIE ) {
+
+				const material = piece.mesh.material;
+				if ( ! material.transparent ) {
+
+					material.transparent = true;
+					material.depthWrite = false;
+					material.needsUpdate = true;
+					piece.mesh.castShadow = false;
+
+				}
+
+				material.opacity = Math.max( 0, 1 - ( age - LIE ) / 2 );
+				if ( age > LIE + 2 ) clear( piece );
+
+			}
+
+		}
+
+	}
+
+	function dispose() {
+
+		flying.forEach( clear );
+		crash.clear?.();
+		if ( current === api ) current = null;
+
+	}
+
+	return api;
+
+}

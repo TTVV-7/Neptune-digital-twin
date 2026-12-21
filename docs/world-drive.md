@@ -5870,7 +5870,7 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars and five two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+Fourteen cars and six two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
 tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
@@ -5973,6 +5973,7 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Dirt bike | `--id dirt-bike --length 2.2 --bike --front=+z` |
 | Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
 | Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
+| Trail scooter | `--id trail-scooter --length 1.34 --bike --max-texture 512 --file trail-scooter-decimated.glb` (the Sketchfab file is 100,000 triangles of CAD pieces meshopt's simplifier can't thin: each mesh over 1,500 faces was cut to 0.3 by a Decimate modifier in Blender first and exported as a plain GLB) |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -6072,6 +6073,7 @@ Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), s
 | Dirt bike | "Enduro bike" by Zaborchik | 2.2 m, 43,000 | 157 km/h | Springy: thrown highest of all (4 m by the wall at 70 km/h), landing well off upright |
 | Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
 | Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
+| Trail scooter | "Kukirin G4" by Res1n (a real maker's scooter: no badge or name can be read on it, and the game calls it by a plain name, as `catalog.js` allows) | 1.34 m, 31,000 | 82 km/h | A stand-up off-road e-scooter (asked for by a player as a Kukirin, Dec 21), its rider standing on the deck: away hard and silently, darting about, hopping off bumps |
 
 **Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
 motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch

@@ -4,6 +4,8 @@ const CELL = 12;
 const tile = x => Math.floor( x / CELL );
 const hidden = new Matrix4().makeScale( 0, 0, 0 );
 const loss = { signal: 0.16, lamp: 0.13, bench: 0.04, stop: 0.08, hydrant: 0.07 };
+// How fast (m/s) a car has to be going to bring a grown tree down.
+const FELL = 25;
 
 function setInstance( prop, matrix ) {
 
@@ -66,14 +68,77 @@ function release( piece ) {
 
 }
 
-export function streetImpacts( group, at ) {
+// onHit( kind ) hears of each one knocked down (smash.js scores it).
+export function streetImpacts( group, at, onHit = null ) {
 
 	const grid = new Map(), broken = new Set();
-	function add( e, n, kind, meshes, i, parts ) {
+	// `tall`: a tree's height (m), for how it takes a hit.
+	function add( e, n, kind, meshes, i, parts, tall = 0 ) {
 
 		const key = `${ tile( e ) },${ tile( n ) }`;
 		if ( ! grid.has( key ) ) grid.set( key, [] );
-		grid.get( key ).push( { e, n, kind, meshes, i, parts } );
+		grid.get( key ).push( { e, n, kind, meshes, i, parts, tall } );
+
+	}
+
+	// A tree driven into. A young one (under 8 m) snaps and goes down ahead of the car, which
+	// loses a third of its speed. A grown one stops the car dead, throwing it back a little, and
+	// shakes; only a hit at 90 km/h and up brings it down, slowly, over its own foot.
+	function tree( prop, car, original ) {
+
+		const fast = Math.abs( car.speed ), grown = prop.tall >= 8;
+		if ( grown && fast < FELL ) {
+
+			// (Only going toward it: backing away from a tree it's stopped against is free.)
+			const h = car.heading * Math.PI / 180;
+			const along = ( prop.e - car.east ) * Math.sin( h ) + ( prop.n - car.north ) * Math.cos( h );
+			if ( along * Math.sign( car.speed ) <= 0 ) return;
+			// Back out of the trunk to just touching it (held on the gas, it would creep through).
+			const radius = 0.25 + prop.tall * 0.012;
+			const out = car.speed > 0 ? Math.min( 0, along - car.front - radius ) : Math.max( 0, along + car.rear + radius );
+			car.east += Math.sin( h ) * out;
+			car.north += Math.cos( h ) * out;
+			car.speed *= - 0.18;
+			// Still shaking from a moment ago: as solid, but no new shake or score.
+			if ( prop.shaking ) return;
+			prop.shaking = true;
+			prop.saved = original.clone();
+			// (Its points once: leaning on the gas against it isn't a way to farm them.)
+			if ( ! prop.scored ) onHit?.( 'treeStop' );
+			prop.scored = true;
+			const body = copyOf( prop, original );
+			const angle = car.course * Math.PI / 180;
+			const direction = new Vector3( - Math.sin( angle ), 0, Math.cos( angle ) );
+			broken.add( { prop, original, body, shake: Math.min( 0.09, fast * 0.006 ), axis: new Vector3( direction.z, 0, - direction.x ), age: 0 } );
+			return;
+
+		}
+
+		const body = copyOf( prop, original );
+		const angle = car.course * Math.PI / 180;
+		const direction = new Vector3( - Math.sin( angle ), 0, Math.cos( angle ) ).multiplyScalar( Math.sign( car.speed ) || 1 );
+		car.speed *= grown ? 0.45 : 0.66;
+		broken.add( { prop, original, body, fall: grown ? 2.4 : 1.1, axis: new Vector3( direction.z, 0, - direction.x ), age: 0 } );
+		prop.down = true;
+		onHit?.( grown ? 'treeFelled' : 'sapling' );
+
+	}
+
+	function copyOf( prop, original ) {
+
+		setInstance( prop, hidden );
+		const body = new Group();
+		original.decompose( body.position, body.quaternion, body.scale );
+		for ( const { geometry, material } of prop.parts ) {
+
+			const mesh = new Mesh( geometry, material.clone() );
+			mesh.castShadow = true;
+			body.add( mesh );
+
+		}
+
+		group.add( body );
+		return body;
 
 	}
 
@@ -101,6 +166,7 @@ export function streetImpacts( group, at ) {
 		if ( spray ) group.add( spray );
 		broken.add( { prop, original, body, spray, axis, direction, travel, age: 0 } );
 		prop.down = true;
+		onHit?.( prop.kind );
 
 	}
 
@@ -119,10 +185,12 @@ export function streetImpacts( group, at ) {
 				if ( prop.down ) continue;
 				const de = prop.e - east, dn = prop.n - north;
 				const along = de * sin + dn * cos;
-				const radius = prop.kind === 'bench' ? 0.8 : 0.22;
+				const radius = prop.kind === 'bench' ? 0.8 : prop.tall ? 0.25 + prop.tall * 0.012 : 0.22;
 				if ( along < - car.rear - radius || along > car.front + radius || Math.abs( de * cos - dn * sin ) > car.width / 2 + radius ) continue;
 				prop.meshes[ 0 ].getMatrixAt( prop.i, matrix );
-				if ( Math.abs( car.y - matrix.elements[ 13 ] ) < 1.25 ) hit( prop, car, matrix.clone() );
+				// (A shaking tree's own copy is hidden while its stand-in sways.)
+				if ( prop.saved ) matrix.copy( prop.saved );
+				if ( Math.abs( car.y - matrix.elements[ 13 ] ) < 1.25 ) ( prop.tall ? tree : hit )( prop, car, matrix.clone() );
 
 			}
 
@@ -145,6 +213,39 @@ export function streetImpacts( group, at ) {
 
 			const { prop, body, original, direction, travel, axis, spray } = piece;
 			const age = piece.age += dt;
+			if ( piece.shake !== undefined || piece.fall !== undefined ) {
+
+				// A tree: shaken where it stands, or falling over its foot (faster as it goes), then lying.
+				if ( piece.shake !== undefined && age < 1.4 ) {
+
+					original.decompose( body.position, body.quaternion, body.scale );
+					body.rotateOnWorldAxis( axis, piece.shake * Math.exp( - age * 3 ) * Math.sin( age * 18 ) );
+
+				} else if ( piece.shake !== undefined ) {
+
+					// Stood again: the real one back in place.
+					release( piece );
+					setInstance( prop, original );
+					prop.shaking = false;
+					prop.saved = null;
+					broken.delete( piece );
+
+				} else if ( age < piece.fall + dt ) {
+
+					const t = Math.min( 1, age / piece.fall );
+					original.decompose( body.position, body.quaternion, body.scale );
+					body.rotateOnWorldAxis( axis, Math.PI * 0.47 * t * t );
+
+				}
+				if ( piece.fall !== undefined && age >= 20 ) {
+
+					if ( body ) release( piece );
+					if ( Math.hypot( car.east - prop.e, car.north - prop.n ) > 150 ) { setInstance( prop, original ); prop.down = false; broken.delete( piece ); }
+
+				}
+				continue;
+
+			}
 			if ( age >= 20 ) {
 
 				if ( body ) release( piece );

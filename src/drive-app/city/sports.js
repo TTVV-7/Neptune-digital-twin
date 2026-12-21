@@ -23,12 +23,31 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 	const up = [ 0, 1, 0 ];
 	const count = {};
 
-	for ( const [ index, [ e10, n10, halfL, halfW, h100, sport ] ] of ( pitches ?? [] ).entries() ) {
+	for ( const [ index, [ e10, n10, longHalf, wideHalf, h100, sport ] ] of ( pitches ?? [] ).entries() ) {
 
 		const ce = e10 / 10, cn = n10 / 10, heading = h100 / 100;
 		if ( built( ce, cn ) || roadsNear( ce, cn ) ) continue;
 		const dir = new Vector2( Math.sin( heading ), Math.cos( heading ) ), across = new Vector2( dir.y, - dir.x );
 		const spot = ( u, v ) => [ ce + dir.x * u + across.x * v, cn + dir.y * u + across.y * v ];
+		// A road wins over a pitch: one that would lie across a road (with its run-off) is drawn
+		// smaller until it's clear, and left out if it can't be.
+		const fits = k => {
+
+			// (A look every 4 m or less: a footpath's 2 m wide.)
+			const nl = Math.max( 4, Math.ceil( ( longHalf * k + 2.5 ) / 2 ) ), nw = Math.max( 3, Math.ceil( ( wideHalf * k + 2.5 ) / 2 ) );
+			for ( let i = - nl; i <= nl; i ++ ) for ( let j = - nw; j <= nw; j ++ ) {
+
+				if ( roadsNear( ...spot( i / nl * ( longHalf * k + 2.5 ), j / nw * ( wideHalf * k + 2.5 ) ), 0.5 ) ) return false;
+
+			}
+
+			return true;
+
+		};
+
+		const shrink = [ 1, 0.88, 0.76, 0.64, 0.5 ].find( fits );
+		if ( ! shrink ) continue;
+		const halfL = longHalf * shrink, halfW = wideHalf * shrink;
 		// A pitch is graded level where its ground is near enough so (most are); on a real slope it
 		// lies on the ground.
 		let high = - Infinity, low = Infinity;

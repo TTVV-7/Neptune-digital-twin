@@ -280,6 +280,22 @@ export const CARS = [
 			},
 		},
 	},
+	// Dec 21, a player asked for a Kukirin: a big off-road stand-up e-scooter (the model is a Kukirin
+	// G4, its name kept off it as every ride's maker is), its rider standing on the deck.
+	{
+		id: 'trail-scooter', name: 'Trail scooter', blurb: 'Stand-up, punchy, springy', pro: true,
+		drive: {
+			topSpeed: 82, accel: 9, brake: 12, reverse: 8,
+			cab: { ahead: 0.02, right: 0, up: 1.82 },
+			// A strong hub motor on small wheels: away hard and silently, darting about on a coin,
+			// its springs hopping it off bumps, knocked about by anything bigger.
+			handling: { grip: 10, slip: 2, driftYaw: [ 54, 136 ], turn: [ 200, 100 ], lock: 46, gravity: 0.92, launch: 1.15, landTilt: 40, rebound: 0.18, kick: 1.35 },
+			bike: {
+				lean: 0.4,
+				rider: { at: [ 0, 1.13, 0.12 ], hands: [ 0.28, 1.16, - 0.42 ], knee: [ 0.13, 0.7, 0.02 ], foot: [ 0.1, 0.33, 0.08 ], lean: 0.12, suit: 0x2b2f36, helmet: 0xff5a10 },
+			},
+		},
+	},
 ];
 
 // The cars this site has, from cars.json: CARS as vehicles for the ride picker (vehicles.js), each

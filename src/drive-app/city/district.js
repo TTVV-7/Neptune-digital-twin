@@ -3,6 +3,8 @@ import {
 	MeshLambertMaterial, Quaternion, Vector2, Vector3,
 } from 'three';
 import { PAINTS, carGeometry } from './extras.js';
+import { register } from './smash.js';
+import { FENCE_STYLES } from './fences.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -18,11 +20,12 @@ import { PAINTS, carGeometry } from './extras.js';
 const CELL = 200;
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const YARDS_TO = TOUCH ? 150 : 280;
+// Within this (m, to a 100 m square's middle) the fences, walls and hedges are their real shapes
+// (fences.js); further out, plain boxes.
+const FENCE_CELL = 100;
+const FENCES_NEAR = TOUCH ? 50 : 90;
 const BOX_PAINT = [ 0x9c3b2e, 0x9c3b2e, 0x1f4e79, 0x1f4e79, 0x2f6b4f, 0xc9772b, 0x8a8d90, 0xd8d6cf, 0x6b2f2a, 0x2a6f8f, 0xb89a2c, 0x3b3f45 ];
 const CRANE_PAINT = [ 0xc4472b, 0x2c5f9e, 0xd99a1e ];
-const HEDGES = [ 0x2b4a27, 0x33552d, 0x243f22, 0x3a5c30 ];
-const FENCES = [ 0xe9e6dc, 0xe9e6dc, 0x8a6b4a, 0x6e5a44, 0x4a4d50 ];
-const WALLS = [ 0xa9a59b, 0x8f6a58, 0xc4bfb2 ];
 const SHRUBS = [ 0x3f6d35, 0x355e2e, 0x4f7d3e, 0x6a8a3c, 0xb0577a, 0xc9b24a ];
 const PATHS = [ 0xb9b6ad, 0xa7a49c, 0xc7c2b6, 0x9a7f6c ];
 
@@ -205,6 +208,7 @@ export class Copies {
 			mesh.receiveShadow = true;
 			mesh.visible = false;
 			const [ cx, cy ] = key.split( ',' ).map( Number );
+			register( this, mesh, list );
 			cells.push( { mesh, list, range, half: this.size * 0.7, x: - ( cx + 0.5 ) * this.size, z: ( cy + 0.5 ) * this.size } );
 			group.add( mesh );
 
@@ -501,6 +505,25 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	const box = new Copies( new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new MeshLambertMaterial() );
 	const shrub = new Copies( new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ), new MeshLambertMaterial( { flatShading: true } ) );
 	const cars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ) );
+	// The fences, walls and hedges: their real shapes near (fences.js), plain boxes further out.
+	const plain = new Copies( box.geometry, box.material, FENCE_CELL );
+	const styled = {};
+	const panel = ( style, x, y, z, heading, thick, tall, length, hex ) => {
+
+		plain.add( x, y, z, heading, 0, thick, tall, length, hex );
+		if ( ! styled[ style ] ) {
+
+			styled[ style ] = new Copies( FENCE_STYLES[ style ].make(), new MeshLambertMaterial( { vertexColors: true } ), FENCE_CELL );
+			styled[ style ].smash = FENCE_STYLES[ style ].smash;
+
+		}
+
+		// A fence's own shape is in metres across; a wall's and a hedge's, in its thickness.
+		const across = style === 'wall' || style === 'hedge' || style === 'bush' ? thick : 1;
+		styled[ style ].add( x, y, z, heading, 0, across, tall, length, hex );
+
+	};
+
 	let yards = 0;
 	// The shrubs, for greenery.js's close-up ones (as props.js's trees).
 	const shrubs = [];
@@ -614,20 +637,46 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 
 			const width = Math.min( half + 2.6, 9.5 );
 			const pieces = Math.max( 2, Math.round( width * 2 / 2.4 ) );
-			const [ thick, tall, hex ] = kind < 0.56 ? [ 0.75, 0.8 + hash( id, 18 ) * 0.6, pick( HEDGES, id, 19 ) ]
-				: kind < 0.84 ? [ 0.07, 0.85 + hash( id, 18 ) * 0.25, pick( FENCES, id, 19 ) ]
-					: [ 0.32, 0.45 + hash( id, 18 ) * 0.25, pick( WALLS, id, 19 ) ];
+			// The street's style: neighbours often match (a third of a block shares one kind).
+			const street = Math.floor( id / 3 );
+			const style = kind < 0.56 ? ( hash( street, 150 ) < 0.6 ? 'hedge' : 'bush' )
+				: kind < 0.84 ? [ 'picket', 'picket', 'iron', 'slat', 'board' ][ Math.floor( hash( street, 151 ) * 5 ) ]
+					: 'wall';
+			const [ thick, tall ] = kind < 0.56 ? [ 0.75, 0.8 + hash( id, 18 ) * 0.6 ]
+				: kind < 0.84 ? [ 0.07, ( style === 'board' ? 1.0 : 0.85 ) + hash( id, 18 ) * 0.25 ]
+					: [ 0.32, 0.45 + hash( id, 18 ) * 0.25 ];
+			const hex = pick( FENCE_STYLES[ style ].colours, hash( street, 152 ) < 0.7 ? street : id, 19 );
+			let gate = false;
 			for ( let i = 0; i < pieces; i ++ ) {
 
 				const s0 = - width + width * 2 * i / pieces, s1 = - width + width * 2 * ( i + 1 ) / pieces, s = ( s0 + s1 ) / 2;
-				if ( Math.abs( s - door ) < ( s1 - s0 ) / 2 + 0.2 || ( drive !== null && Math.abs( s - drive ) < ( s1 - s0 ) / 2 + 1.2 ) ) continue;
+				const atDoor = Math.abs( s - door ) < ( s1 - s0 ) / 2 + 0.2;
+				if ( atDoor || ( drive !== null && Math.abs( s - drive ) < ( s1 - s0 ) / 2 + 1.2 ) ) {
+
+					// Gate piers either side of the path, for a wall or a fence.
+					if ( atDoor && ! gate && kind >= 0.56 ) {
+
+						gate = true;
+						for ( const g of [ - 1, 1 ] ) {
+
+							const [ px, py ] = spot( edge, door + g * 0.85 );
+							if ( roadsNear( px, py ) || built( px, py, null, 0.3 ) ) continue;
+							const pier = style === 'wall' ? [ 0.48, tall + 0.35 ] : [ 0.16, tall + 0.18 ];
+							box.add( px, at( px, py ) - 0.12, py, heading, 0, pier[ 0 ], pier[ 1 ] + 0.12, pier[ 0 ], style === 'iron' ? hex : style === 'wall' ? hex : FENCE_STYLES[ style ].colours[ 0 ] );
+
+						}
+
+					}
+
+					continue;
+
+				}
+
 				const [ x, y ] = spot( edge, s );
 				if ( roadsNear( x, y ) || built( x, y, null, 0.4 ) ) continue;
 				const [ ax, ay ] = spot( edge, s0 ), [ bx, by ] = spot( edge, s1 );
 				const ga = at( ax, ay ), gb = at( bx, by );
-				box.add( x, Math.min( ga, gb ) - 0.15, y, heading + Math.PI / 2, 0, thick, tall + 0.15 + Math.abs( gb - ga ), s1 - s0 + 0.04, hex );
-				// A fence's posts.
-				if ( thick < 0.1 ) box.add( ax, ga - 0.1, ay, heading, 0, 0.13, tall + 0.22, 0.13, hex );
+				panel( style, x, Math.min( ga, gb ) - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15 + Math.abs( gb - ga ), s1 - s0 + 0.04, hex );
 
 			}
 
@@ -648,6 +697,202 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 
 		}
 
+		// --- the back yard: a tree or two, a bed of vegetables or flowers, a patio, a shed, bushes
+		// and a fence or hedge along the back of the lot, each where there's open ground for it.
+		{
+
+			let back = 0;
+			for ( const v of f.p ) back = Math.max( back, - ( ( v.x - c.x ) * fr.x + ( v.y - c.y ) * fr.y ) );
+			const open = ( x, y, by = 0.8 ) => ! skip?.( x, y ) && ! built( x, y, null, by ) && ! roadsNear( x, y, by );
+			const behind = ( d, s ) => spot( - back - d, s );
+			const tree = ( x, y, n ) => {
+
+				const tall = 3.2 + hash( id, 80 + n ) * 3.4, r = 1.5 + hash( id, 83 + n ) * 1.5, g = at( x, y );
+				const leaf = pick( [ 0x4f8a3c, 0x3f7a35, 0x5d9a48, 0x2f6a3a, 0x7aa64a, 0xd98fb0 ], id + n, 86 );
+				box.add( x, g - 0.2, y, hash( id, 87 + n ) * 6, 0, 0.26, tall * 0.62 + 0.2, 0.26, 0x5a4634 );
+				shrub.add( x, g + tall * 0.5, y, hash( id, 88 + n ) * 6, 0, r, tall * 0.62, r, leaf );
+				if ( hash( id, 89 + n ) < 0.5 ) shrub.add( x + 0.5, g + tall * 0.82, y - 0.3, hash( id, 90 + n ) * 6, 0, r * 0.62, tall * 0.34, r * 0.62, leaf );
+
+			};
+			const trees = hash( id, 91 ) < 0.3 ? 0 : hash( id, 91 ) < 0.78 ? 1 : 2;
+			for ( let n = 0; n < trees; n ++ ) {
+
+				const [ x, y ] = behind( 3.5 + hash( id, 92 + n ) * 5, ( hash( id, 94 + n ) - 0.5 ) * 2 * ( half + 1 ) );
+				if ( open( x, y, 1.6 ) ) tree( x, y, n * 11 );
+
+			}
+
+			// A tree in the front yard of some, where it's deep enough.
+			if ( depth > 6 && hash( id, 97 ) < 0.35 ) {
+
+				const s = ( door > 0 ? - 1 : 1 ) * ( 1.5 + hash( id, 98 ) * half * 0.7 );
+				const [ x, y ] = spot( front + depth * 0.55, s );
+				if ( drive === null || Math.abs( s - drive ) > 3 ) if ( open( x, y, 1.6 ) ) tree( x, y, 40 );
+
+			}
+
+			// The patio at the back door.
+			const patio = hash( id, 100 ) < 0.45;
+			if ( patio ) {
+
+				const [ x, y ] = behind( 1.7, - door * 0.5 );
+				if ( open( x, y, 1.4 ) ) box.add( x, at( x, y ) - 0.06, y, heading, 0, 3.4 + hash( id, 101 ) * 1.5, 0.11, 3, pick( PATHS, id, 102 ) );
+
+			}
+
+			// A raised bed: soil in a timber frame, a row of plants in it.
+			if ( hash( id, 103 ) < 0.4 ) {
+
+				const s = ( hash( id, 104 ) < 0.5 ? - 1 : 1 ) * ( half * 0.5 + 0.5 ), long = 2.4 + hash( id, 105 ) * 1.8;
+				const [ x, y ] = behind( 5.5 + hash( id, 106 ) * 2.5, s );
+				if ( open( x, y, 1.6 ) ) {
+
+					const g = at( x, y );
+					box.add( x, g - 0.1, y, heading, 0, long, 0.38, 1.25, 0x7a5f44 );
+					box.add( x, g + 0.2, y, heading, 0, long - 0.16, 0.1, 1.09, 0x3b2e24 );
+					const blooms = hash( id, 107 ) < 0.45;
+					for ( let k = 0; k < 4; k ++ ) {
+
+						const [ bx, by ] = behind( 5.5 + hash( id, 106 ) * 2.5, s + ( k - 1.5 ) * ( long - 0.5 ) / 4 );
+						shrub.add( bx, g + 0.24, by, k * 1.7, 0, 0.27, 0.3 + hash( id, 108 + k ) * 0.3, 0.27, blooms ? pick( [ 0xe0527a, 0xf0c93c, 0xf2f0e6, 0xb06ad8, 0xe8743c ], id + k, 112 ) : pick( [ 0x4f9a3c, 0x6fae45, 0x3f7f35 ], id + k, 112 ) );
+
+					}
+
+				}
+
+			}
+
+			// A shed in a back corner.
+			if ( hash( id, 113 ) < 0.24 ) {
+
+				const s = ( hash( id, 114 ) < 0.5 ? - 1 : 1 ) * ( half + 0.4 );
+				const [ x, y ] = behind( 7.5 + hash( id, 115 ) * 2, s );
+				if ( open( x, y, 2 ) ) {
+
+					const g = at( x, y ), paint = pick( [ 0x8a6b4a, 0x6f7f6a, 0x9c5a4a, 0xb9b6ad, 0x5d6b74 ], id, 116 );
+					box.add( x, g - 0.1, y, heading, 0, 2.6, 2.15, 2.1, paint );
+					box.add( x, g + 2.05, y, heading, 0, 2.9, 0.14, 2.4, 0x4a4d52 );
+
+				}
+
+			}
+
+			// One thing the household has out the back, of several: a trampoline, a swing set, a
+			// paddling pool, a picnic table, a fire pit with chairs, a greenhouse, a washing line or a
+			// barbecue. Each is boxes laid out along the yard (d m behind the house, s m to the side).
+			if ( hash( id, 150 ) < 0.62 ) {
+
+				const d0 = 3.6 + hash( id, 151 ) * 3.2, s0 = ( hash( id, 152 ) - 0.5 ) * half * 1.2;
+				const [ cx, cy ] = behind( d0, s0 );
+				if ( open( cx, cy, 2.2 ) ) {
+
+					const g = at( cx, cy );
+					// (along: its size across the yard; deep: front to back.)
+					const piece = ( dd, ds, base, along, tall, deep, hex ) => { const [ x, y ] = behind( d0 + dd, s0 + ds ); box.add( x, g + base, y, heading, 0, along, tall, deep, hex ); };
+					const kind = Math.floor( hash( id, 153 ) * 8 );
+					if ( kind === 0 ) {
+
+						for ( const [ a, b ] of [ [ - 1.3, - 1.3 ], [ 1.3, - 1.3 ], [ - 1.3, 1.3 ], [ 1.3, 1.3 ] ] ) piece( a, b, - 0.1, 0.07, 0.75, 0.07, 0x3a3d40 );
+						piece( 0, 0, 0.6, 3.2, 0.07, 3.2, pick( [ 0x2f6fb5, 0x2f8f5a, 0x8a3fb0 ], id, 154 ) );
+						piece( 0, 0, 0.64, 2.6, 0.05, 2.6, 0x1c1d1f );
+
+					} else if ( kind === 1 ) {
+
+						for ( const side of [ - 1.5, 1.5 ] ) for ( const lean of [ - 0.5, 0.5 ] ) piece( lean, side, - 0.1, 0.09, 2.2, 0.09, 0x4d7a9c );
+						piece( 0, 0, 2.05, 3.1, 0.09, 0.09, 0x4d7a9c );
+						for ( const seat of [ - 0.6, 0.6 ] ) {
+
+							piece( 0, seat, 0.45, 0.45, 0.05, 0.2, pick( [ 0xd94f3c, 0xf0c93c ], id + seat, 155 ) );
+							for ( const rope of [ - 0.2, 0.2 ] ) piece( 0, seat + rope, 0.48, 0.02, 1.6, 0.02, 0x8a8d90 );
+
+						}
+
+					} else if ( kind === 2 ) {
+
+						piece( 0, 0, - 0.05, 2.3, 0.42, 2.3, pick( [ 0x3f8fd0, 0x4fb0a0, 0xe0527a ], id, 154 ) );
+						piece( 0, 0, 0.3, 2.05, 0.08, 2.05, 0x8fd3ea );
+
+					} else if ( kind === 3 ) {
+
+						piece( 0, 0, 0.68, 1.8, 0.06, 0.8, 0x8a6a45 );
+						for ( const side of [ - 0.65, 0.65 ] ) piece( side, 0, 0.4, 1.8, 0.05, 0.28, 0x8a6a45 );
+						for ( const end of [ - 0.7, 0.7 ] ) piece( 0, end, - 0.1, 0.08, 0.8, 1.4, 0x6a5238 );
+
+					} else if ( kind === 4 ) {
+
+						piece( 0, 0, - 0.1, 1.1, 0.42, 1.1, 0x8f8b84 );
+						piece( 0, 0, 0.3, 0.8, 0.04, 0.8, 0x2a2523 );
+						for ( const [ a, b ] of [ [ - 1.5, 0 ], [ 1.1, 1.1 ], [ 1.1, - 1.1 ] ] ) {
+
+							piece( a, b, 0.3, 0.55, 0.06, 0.55, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
+							piece( a * 1.15, b * 1.15, 0.3, 0.55, 0.5, 0.07, pick( [ 0x4f7a5f, 0xb5523f, 0x3f5f8a ], id, 156 ) );
+							piece( a, b, - 0.1, 0.45, 0.4, 0.45, 0x5a5d60 );
+
+						}
+
+					} else if ( kind === 5 ) {
+
+						piece( 0, 0, - 0.1, 2.4, 1.9, 3.1, 0xcfe6e0 );
+						piece( 0, 0, 1.8, 2.6, 0.5, 0.12, 0xe8ebe6 );
+						piece( 0, 0, 1.78, 2.5, 0.06, 3.2, 0xe8ebe6 );
+						piece( 0, 0, - 0.1, 2.5, 0.3, 3.2, 0x8f8b84 );
+
+					} else if ( kind === 6 ) {
+
+						for ( const end of [ - 2, 2 ] ) {
+
+							piece( 0, end, - 0.1, 0.08, 2, 0.08, 0x8a8d90 );
+							piece( 0, end, 1.85, 0.07, 0.07, 1.2, 0x8a8d90 );
+
+						}
+
+						for ( const [ k, hex ] of [ 0xf2f0e6, 0x4f7fc0, 0xe0527a, 0xf0c93c ].entries() ) piece( ( k % 2 ? 0.3 : - 0.3 ), - 1.3 + k * 0.85, 1.0, 0.6, 0.8, 0.03, hex );
+
+					} else {
+
+						piece( 0, 0, 0.55, 1.1, 0.4, 0.55, 0x1f2123 );
+						for ( const [ a, b ] of [ [ - 0.2, - 0.45 ], [ 0.2, - 0.45 ], [ - 0.2, 0.45 ], [ 0.2, 0.45 ] ] ) piece( a, b, - 0.1, 0.05, 0.7, 0.05, 0x3a3d40 );
+						piece( 0, 0.85, 0.5, 0.5, 0.04, 0.5, 0x8a6a45 );
+
+					}
+
+				}
+
+			}
+
+			// Bushes about the yard.
+			for ( let k = 0, n = Math.floor( hash( id, 117 ) * 4 ); k < n; k ++ ) {
+
+				const [ x, y ] = behind( 1 + hash( id, 118 + k ) * 8.5, ( hash( id, 122 + k ) < 0.5 ? - 1 : 1 ) * ( half + 0.6 + hash( id, 126 + k ) * 1.2 ) );
+				if ( ! open( x, y, 0.9 ) ) continue;
+				const r = 0.5 + hash( id, 130 + k ) * 0.6;
+				shrub.add( x, at( x, y ) - 0.1, y, k * 2.1, 0, r, r * ( 0.8 + hash( id, 134 + k ) * 0.6 ), r, pick( SHRUBS, id * 5 + k, hash( id, 138 + k ) < 0.8 ? 1 : 2 ) );
+
+			}
+
+			// Along the back of the lot: a fence or a hedge.
+			const rear = hash( Math.floor( id / 2 ), 142 );
+			if ( rear < 0.62 ) {
+
+				const width = Math.min( half + 2.4, 9 ), pieces = Math.max( 2, Math.round( width * 2 / 2.4 ) );
+				const style = rear < 0.24 ? 'bush' : hash( Math.floor( id / 4 ), 145 ) < 0.68 ? 'board' : 'slat';
+				const [ thick, tall ] = rear < 0.24 ? [ 0.8, 1.3 + hash( id, 143 ) * 0.8 ] : [ 0.07, 1.5 + hash( id, 143 ) * 0.3 ];
+				const hex = pick( FENCE_STYLES[ style ].colours, id, 144 );
+				for ( let i = 0; i < pieces; i ++ ) {
+
+					const s0 = - width + width * 2 * i / pieces, s1 = - width + width * 2 * ( i + 1 ) / pieces;
+					const [ x, y ] = behind( 10.5, ( s0 + s1 ) / 2 );
+					if ( ! open( x, y, 0.5 ) ) continue;
+					const [ ax, ay ] = behind( 10.5, s0 ), [ bx, by ] = behind( 10.5, s1 );
+					const ga = at( ax, ay ), gb = at( bx, by );
+					panel( style, x, Math.min( ga, gb ) - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15 + Math.abs( gb - ga ), s1 - s0 + 0.04, hex );
+
+				}
+
+			}
+
+		}
+
 		yards ++;
 
 	}
@@ -656,6 +901,10 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	box.build( group, cells );
 	shrub.build( group, cells );
 	cars.build( group, cells, true );
+	for ( const copies of Object.values( styled ) ) copies.build( group, cells, false, FENCES_NEAR );
+	const before = cells.length;
+	plain.build( group, cells );
+	for ( const cell of cells.slice( before ) ) cell.from = FENCES_NEAR + cell.half;
 	// (Nothing here moves: no matrices to walk every frame.)
 	group.updateMatrixWorld = () => {};
 
@@ -670,11 +919,16 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 			return { cell, x: cell.x, z: cell.z, half: CELL * 0.7, list };
 
 		} ),
-		count: { containers: boxes, cranes: craneCount, silos, rails: track.size / 8, yards, pieces: box.count + shrub.count + cars.count },
+		count: { containers: boxes, cranes: craneCount, silos, rails: track.size / 8, yards, pieces: box.count + shrub.count + cars.count + plain.count, fences: Object.fromEntries( Object.entries( styled ).map( ( [ k, c ] ) => [ k, c.count ] ) ) },
 		// The yards near the camera only.
 		update( camera ) {
 
-			for ( const cell of cells ) cell.mesh.visible = ! cell.swapped && Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? YARDS_TO ) + CELL * 0.7;
+			for ( const cell of cells ) {
+
+				const d = Math.hypot( cell.x - camera.x, cell.z - camera.z );
+				cell.mesh.visible = ! cell.swapped && d < ( cell.range ?? YARDS_TO ) + cell.half && ! ( d < cell.from );
+
+			}
 
 		},
 	};

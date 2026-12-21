@@ -20,18 +20,8 @@ import sharp from 'sharp';
 // [ name, the library's id, triangles to thin it to, a car's paint material ('-': a vehicle in its
 // own colours), triangles for the close-up model (street-near.glb), its pictures' size there ]
 const MODELS = [
-	[ 'sedan', 'car-sedan', 5000, 'Car_Paint', 16000 ],
-	[ 'suv', 'suv-compact-crossover', 3500, 'Urban10_bodymat', 13696 ],
-	[ 'service', 'pickup-service-body', 4000, 'UTLTRUCK90_Bodymat', 14000 ],
-	[ 'tow', 'tow-truck-light-duty', 4000, '-', 14000 ],
-	[ 'boxtruck', 'box-truck-16ft', 3500, '-', 14000 ],
-	[ 'flatbed', 'flatbed-truck-1ton', 3000, '-', 12000 ],
-	[ 'ambulance', 'ambulance-type-3', 3000, '-', 5394, 512 ],
-	[ 'stepvan', 'step-van', 4000, '-', 14000 ],
 	[ 'mixer', 'concrete-mixer-truck', 5000, '-', 16000 ],
 	[ 'grabtruck', 'grab-truck-8x4', 5000, '-', 6573 ],
-	[ 'motorcycle', 'motorcycle-standard', 2500, '-', 10000 ],
-	[ 'bus', 'city-transit-bus', 9000, '-', 26000, 512 ],
 	[ 'shelter', 'bus-shelter', 1500, null, 8000 ],
 	[ 'bikerack', 'bike-rack-5', 700, null, 4000 ],
 	[ 'bikeshare', 'bike-share-dock', 2500, null, 10000 ],

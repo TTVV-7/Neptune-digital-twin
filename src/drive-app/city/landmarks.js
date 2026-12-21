@@ -10,6 +10,7 @@ import {
 	Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildIcon } from './icons.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -44,9 +45,10 @@ export function buildLandmarks( city, models, { at } ) {
 	group.name = 'landmarks';
 	for ( const landmark of city.landmarks ?? [] ) {
 
-		const model = models[ landmark.id.replace( /-/g, '_' ) ];
+		// (A famous one in a place built from the open map: drawn in code, icons.js.)
+		const model = landmark.code ? buildIcon( landmark.id ) : models[ landmark.id.replace( /-/g, '_' ) ];
 		if ( ! model ) continue;
-		const copy = model.clone();
+		const copy = landmark.code ? model : model.clone();
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
@@ -95,7 +97,23 @@ function suspensionBridge( bridge, models, at ) {
 
 	const [ t0, t1 ] = bridge.towers;
 	const top = bridge.tower_top;
-	const tower = models.lions_gate_tower;
+	// (A bridge found on the open map has towers drawn here, in its own paint; the Lions Gate has its model.)
+	const paint = bridge.code ? new MeshStandardMaterial( { color: bridge.colour ?? 0x8f9a9e, roughness: 0.6, metalness: 0.25, side: DoubleSide } ) : null;
+	const wide = bridge.wide ?? 8.5;
+	if ( bridge.code ) for ( const d of bridge.towers ) {
+
+		// Two legs a little outside the deck, from below the water to the top, tapering, joined by
+		// portal beams above the deck and one under it.
+		const [ e, n ] = spot( d, 0 ), foot = Math.min( Math.max( 0, at( e, n ) ) - 4, deck( d ) - 30 );
+		const legs = [], beams = [];
+		for ( const side of [ - wide - 2, wide + 2 ] ) legs.push( [ scene( d, side, foot ), scene( d, side * 0.93, top ) ] );
+		group.add( new Mesh( rods( legs, 2.6 ), paint ) );
+		for ( const y of [ deck( d ) - 4, deck( d ) + ( top - deck( d ) ) * 0.45, deck( d ) + ( top - deck( d ) ) * 0.72, top - 4 ] ) beams.push( [ scene( d, - wide - 2, y ), scene( d, wide + 2, y ) ] );
+		group.add( new Mesh( panels( beams.map( ( [ p, q ] ) => [ p.setY( p.y + 2 ), q.setY( q.y + 2 ) ] ), 4 ), paint ) );
+
+	}
+
+	const tower = bridge.code ? null : models.lions_gate_tower;
 	for ( const d of bridge.towers ) {
 
 		if ( ! tower ) break;
@@ -123,11 +141,11 @@ function suspensionBridge( bridge, models, at ) {
 	};
 
 	const hangers = [];
-	for ( const side of [ - 8.5, 8.5 ] ) {
+	for ( const side of [ - wide, wide ] ) {
 
 		const points = [];
 		for ( let d = 0; d <= end; d += 6 ) points.push( scene( d, side, sag( d ) ) );
-		group.add( new Mesh( new TubeGeometry( new CatmullRomCurve3( points ), points.length * 2, 0.45, 6 ), CABLE ) );
+		group.add( new Mesh( new TubeGeometry( new CatmullRomCurve3( points ), points.length * 2, bridge.code ? 0.6 : 0.45, 6 ), paint ?? CABLE ) );
 		for ( let d = 10; d < end - 5; d += 10 ) {
 
 			if ( Math.abs( d - t0 ) < 6 || Math.abs( d - t1 ) < 6 ) continue;
@@ -137,16 +155,16 @@ function suspensionBridge( bridge, models, at ) {
 
 	}
 
-	group.add( new Mesh( rods( hangers, 0.12 ), CABLE ) );
+	group.add( new Mesh( rods( hangers, 0.12 ), paint ?? CABLE ) );
 	// The stiffening girders along each side of the suspended deck, 3 m deep.
 	const girders = [];
-	for ( const side of [ - 7.5, 7.5 ] ) {
+	for ( const side of [ - wide + 1, wide - 1 ] ) {
 
 		for ( let d = 0; d < end; d += 10 ) girders.push( [ scene( d, side, deck( d ) - 0.2 ), scene( d + 10, side, deck( d + 10 ) - 0.2 ) ] );
 
 	}
 
-	group.add( new Mesh( panels( girders, 3 ), GREEN ) );
+	group.add( new Mesh( panels( girders, bridge.code ? 6 : 3 ), paint ?? GREEN ) );
 	return group;
 
 }
