@@ -43,7 +43,13 @@ const SIDEWALK = 2.5;
 const DRAPE = 2.5;
 // The lowest anything stands (m above sea level): a quay's or a pier's deck.
 const SHORE = 0.8;
-const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
+const KIND_COLOURS = {
+	land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab,
+	// Outside a town, by what covers the ground (place.js, from the open map's land cover).
+	forest: 0x4d6b40, scrub: 0x8e9a62, meadow: 0x95b466, crop: 0xbfb56c, rock: 0x8c8982, snow: 0xeef2f5, tundra: 0x8b8f66, marsh: 0x6c8c62, bare: 0xb5a688,
+};
+// Fields' own colours, one to a field (a block some 150 m across, set a little askew).
+const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => new Color( hex ) );
 // Plain land away from the big buildings: grass, a little off the parks' green.
 const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
@@ -467,7 +473,15 @@ function buildGround( ground, city = null, look = null ) {
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
 		const land = names[ kinds[ i ] ] === 'land';
-		const tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		let tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		if ( names[ kinds[ i ] ] === 'crop' ) {
+
+			const e = west + c * spacing, n = north - r * spacing;
+			const fx = Math.floor( ( e * 0.96 + n * 0.28 ) / 150 ), fy = Math.floor( ( n * 0.96 - e * 0.28 ) / 110 );
+			const pick = Math.abs( Math.sin( fx * 127.1 + fy * 311.7 ) * 43758.5453 ) % 1;
+			tint = CROPS[ Math.floor( pick * CROPS.length ) ];
+
+		}
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}

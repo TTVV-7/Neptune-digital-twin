@@ -16,8 +16,11 @@ const FLOOR = 3.2;
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 export const PLACE_CREDIT = 'Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, CDLA) · Elevation: Mapzen Terrain Tiles (SRTM, NED and others)';
-const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake' ];
-const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4;
+const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare' ];
+const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13;
+// The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
+// the ground where nobody has drawn a park or a wood), as the ground's kinds.
+const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
 const SEA_BED = - 3;
 
 // As make-city.py: widths (m), typical heights, styles and colours.
@@ -473,6 +476,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// How high the place is (m above the sea), before its waters are brought to 0: for its climate.
+	let raised = 0;
+	for ( let i = 0; i < heights.length; i ++ ) raised += ( Number.isFinite( heights[ i ] ) ? heights[ i ] : 0 ) / heights.length;
+
 	// A row or column of the model that's far off both its neighbours 30 m either side, which agree
 	// with each other, is a fault in it: it takes their middle.
 	for ( const [ dr, dc ] of [ [ 3, 0 ], [ 0, 3 ] ] ) {
@@ -500,6 +507,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	const counts = {};
 	const wood = new Uint8Array( columns * rows );
 	const paint = ( ring, kind, into = kinds ) => {
 
@@ -538,6 +546,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ , ring ] of polygons( 'water', p => p.subtype === 'ocean' ) ) paint( ring, SEA );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'forest' ) ) paint( ring, 1, wood );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
+	// What covers the ground nobody mapped (the big patches first, so a clearing in a forest stays).
+	const cover = new Uint8Array( columns * rows );
+	{
+
+		const span = ring => { let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity; for ( const q of ring ) { x0 = Math.min( x0, q[ 0 ] ); x1 = Math.max( x1, q[ 0 ] ); y0 = Math.min( y0, q[ 1 ] ); y1 = Math.max( y1, q[ 1 ] ); } return ( x1 - x0 ) * ( y1 - y0 ); };
+		const patches = polygons( 'land_cover', q => COVER[ q.subtype ] ).map( ( [ , ring, q ] ) => [ span( ring ), ring, COVER[ q.subtype ] ] ).sort( ( a, b ) => b[ 0 ] - a[ 0 ] );
+		for ( const [ , ring, kind ] of patches ) paint( ring, kind, cover );
+
+	}
 
 	// A lake or a wide river is water to sail like the sea. The game's water lies at height 0, so
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
@@ -635,26 +652,42 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
 
+	// Outside the town the ground is what covers it: a mapped wood is forest, and land nobody mapped,
+	// 20 m and more from any building, takes the land cover's kind (forest, scrub, meadow, fields,
+	// bare ground, snow, tundra, marsh). A slope too steep to hold soil is rock whatever grows round it.
+	// props.js plants each kind; build.js colours it.
+	{
+
+		const tally = {};
+		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+			const i = r * columns + c;
+			const was = kinds[ i ];
+			if ( was !== LAND && was !== GREEN ) continue;
+			const x = - half + c * spacing, y = half - r * spacing;
+			if ( wood[ i ] ) kinds[ i ] = FOREST;
+			else if ( was === LAND && cover[ i ] && clear( x, y ) >= CELL ) kinds[ i ] = cover[ i ];
+			if ( r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && ( kinds[ i ] !== LAND || clear( x, y ) >= CELL ) ) {
+
+				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
+				if ( slope > 1.05 ) kinds[ i ] = ROCK;
+
+			}
+			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
+
+		}
+
+		counts.cover = tally;
+		// How much of the open country is bare ground: a dry place's sign (looks.js).
+		const open = Object.values( tally ).reduce( ( a, b ) => a + b, 0 );
+		counts.dry = open > 2000 ? + ( ( ( tally.bare ?? 0 ) + ( tally.scrub ?? 0 ) * 0.4 ) / open ).toFixed( 2 ) : 0;
+
+	}
+
 	progress( 0.82, 'Planting the trees' );
 	const props = { bench: [], hydrant: [], lamp: [], signal: [], stop: [], tree: [] };
 	const put = ( kind, [ x, y ] ) => inFrame( x, y ) && props[ kind ].push( Math.round( x * 10 ), Math.round( y * 10 ) );
 	for ( const [ type, at, p ] of base.layers.land ?? [] ) if ( type === 1 && p.class === 'tree' ) put( 'tree', at );
-	// A wood is trees, not lawn: one about every 13 m (further apart in a big forest, 20,000 at
-	// most), each a little off its row, and none against a wall or in the water.
-	{
-
-		let wooded = 0;
-		for ( let i = 0; i < wood.length; i ++ ) if ( wood[ i ] && kinds[ i ] !== SEA && kinds[ i ] !== LAKE ) wooded ++;
-		const gap = Math.max( 13, Math.sqrt( wooded * spacing * spacing / 20000 ) );
-		for ( let y = - half + gap / 2; y < half; y += gap ) for ( let x = - half + gap / 2; x < half; x += gap ) {
-
-			const jx = x + ( ( hash( `${ x | 0 },${ y | 0 }` ) % 1000 ) / 1000 - 0.5 ) * gap * 0.8, jy = y + ( ( hash( `${ y | 0 }:${ x | 0 }` ) % 1000 ) / 1000 - 0.5 ) * gap * 0.8;
-			const i = Math.min( rows - 1, Math.max( 0, Math.round( ( half - jy ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( jx + half ) / spacing ) ) );
-			if ( wood[ i ] && kinds[ i ] !== SEA && kinds[ i ] !== LAKE && clear( jx, jy ) > 4 ) put( 'tree', [ jx, jy ] );
-
-		}
-
-	}
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) {
 
 		if ( type !== 1 ) continue;
@@ -665,13 +698,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	const start = nearest ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ],
+		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds },
 		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: [],
 	};
 	progress( 0.9, 'Nearly there' );
-	return { city, took: { all: Date.now() - began, fetched }, counts: { buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
+	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
 
 	// The elevation tiles over the square, and the height (m) at a latitude and longitude between
 	// their points.
