@@ -100,8 +100,9 @@ function kit() {
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
  * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
  * @param shops make-shops.py's list
+ * @param net roadnet.js's streets (their stop signs)
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
@@ -141,58 +142,23 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	};
 
 	// --- stop signs --------------------------------------------------------------------------
-	const meets = new Map();
-	const streets = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 6 && ! road[ 3 ] );
-	for ( const [ line, width ] of streets ) for ( let k = 0; k < line.length; k += 2 ) {
+	// At every way into a junction that has to stop (roadnet.js's), so they're where the traffic does.
+	for ( const junction of net?.junctions ?? [] ) for ( const { edge, node, way, heading, rule } of junction.approaches ) {
 
-		const key = `${ line[ k ] },${ line[ k + 1 ] }`;
-		const meet = meets.get( key ) ?? { arms: 0, width: 0, ways: 0 };
-		meet.arms += k === 0 || k === line.length - 2 ? 1 : 2;
-		meet.width = Math.max( meet.width, width );
-		meet.ways ++;
-		meets.set( key, meet );
+		if ( rule !== 'stop' || edge.width < 6 ) continue;
+		const ux = Math.sin( heading ), uy = Math.cos( heading ), back = edge.trim[ way ? 0 : 1 ] + 0.4;
+		// (On its right, short of the junction, facing it. Beside the road, never on it: further back
+		// and out where the corner's another street's.)
+		let spot = null;
+		for ( let t = 0; t < 5 && ! spot; t ++ ) {
 
-	}
-
-	const lights = new Map();
-	const signals = city.props?.signal ?? [];
-	for ( let i = 0; i < signals.length; i += 2 ) lights.set( `${ Math.round( signals[ i ] / 300 ) },${ Math.round( signals[ i + 1 ] / 300 ) }`, true );
-	const lit = ( x, y ) => {
-
-		const cx = Math.round( x / 300 ), cy = Math.round( y / 300 );
-		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) if ( lights.has( `${ cx + dx },${ cy + dy }` ) ) return true;
-		return false;
-
-	};
-
-	for ( const [ line, width ] of streets ) for ( let k = 0; k < line.length; k += 2 ) {
-
-		const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
-		if ( ! meet || meet.ways < 2 || meet.arms < 3 || lit( line[ k ], line[ k + 1 ] ) ) continue;
-		// (The lesser street stops; where they're all alike, about half of the junctions are all-way.)
-		if ( width > meet.width - 0.5 && hash( line[ k ], line[ k + 1 ] ) > 0.5 ) continue;
-		const jx = line[ k ] / 10, jy = line[ k + 1 ] / 10;
-		for ( const step of [ - 2, 2 ] ) {
-
-			const o = k + step;
-			if ( o < 0 || o >= line.length ) continue;
-			// Coming in along this arm: the sign's on its right, short of the junction, facing it.
-			const ax = line[ o ] / 10 - jx, ay = line[ o + 1 ] / 10 - jy, len = Math.hypot( ax, ay );
-			if ( len < 4 ) continue;
-			const ux = ax / len, uy = ay / len, back = meet.width / 2 + 1.6;
-			// (Beside the road, never on it: further back and out where the corner's another street's.)
-			let spot = null;
-			for ( let t = 0; t < 5 && ! spot; t ++ ) {
-
-				const far = back + t * 1.5, out = width / 2 + 0.7 + t * 0.4;
-				const e = jx + ux * far - uy * out, n = jy + uy * far + ux * out;
-				if ( far < len + 4 && ! built( e, n ) && ! roadsNear( e, n, 0.3 ) ) spot = [ e, n ];
-
-			}
-
-			if ( spot ) put( 'stopsign', spot[ 0 ], spot[ 1 ], Math.atan2( ux, uy ) );
+			const far = back + t * 1.5, out = edge.width / 2 + 0.7 + t * 0.4;
+			const e = node.e - ux * far + uy * out, n = node.n - uy * far - ux * out;
+			if ( far < edge.length + 4 && ! built( e, n ) && ! roadsNear( e, n, 0.3 ) ) spot = [ e, n ];
 
 		}
+
+		if ( spot ) put( 'stopsign', spot[ 0 ], spot[ 1 ], heading + Math.PI );
 
 	}
 

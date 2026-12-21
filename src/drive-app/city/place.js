@@ -2,6 +2,7 @@ import { ICON_PLACES } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
+import { inStreet } from './rails.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
@@ -485,7 +486,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const s of ways.layers.segment ?? [] ) {
 
 		const p = s[ 2 ];
-		if ( s[ 0 ] === 2 && p.id && /is_tunnel|is_bridge/.test( p.road_flags ?? '' ) ) {
+		if ( s[ 0 ] === 2 && p.id && /is_tunnel|is_bridge/.test( p.road_flags ?? p.rail_flags ?? '' ) ) {
 
 			if ( ! parted.has( p.id ) ) parted.set( p.id, { p, pieces: [] } );
 			parted.get( p.id ).pieces.push( s[ 1 ] );
@@ -515,7 +516,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		let rules = null;
-		try { rules = JSON.parse( p.road_flags ); } catch { /* as one */ }
+		try { rules = JSON.parse( p.road_flags ?? p.rail_flags ); } catch { /* as one */ }
 		if ( ! line || left.size || ! Array.isArray( rules ) ) { for ( const piece of pieces ) segments.push( [ 2, piece, p ] ); continue; }
 
 		// Lengths along the joined line, and its cuts at every flag's start and end.
@@ -547,7 +548,34 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The railways on the ground and the streetcar lines (not underground, over a bridge, disused, or
+	// a yard's), and the streets driven one way: as make-lanes.py's files have them.
+	const rails = [], trams = [], lanes = {};
+	const onlyOneWay = p => {
+
+		if ( ! p.access_restrictions?.includes( 'denied' ) ) return 0;
+		try {
+
+			for ( const { access_type: access, when } of JSON.parse( p.access_restrictions ) ) if ( access === 'denied' && when?.heading && ! when.mode && ! when.during && ! when.vehicle ) return when.heading === 'backward' ? 1 : - 1;
+
+		} catch { /* both ways */ }
+
+		return 0;
+
+	};
+
 	for ( const [ type, line, p, flags ] of segments ) {
+
+		if ( type === 2 && p.subtype === 'rail' ) {
+
+			const kind = p.class ?? 'unknown', own = p.rail_flags ?? '';
+			if ( ! ( kind === 'tram' || kind === 'standard_gauge' || kind === 'light_rail' || kind === 'narrow_gauge' || kind === 'unknown' ) ) continue;
+			if ( flags ? flags.tunnel || flags.bridge : share( own, 'is_tunnel' ) > 0.3 || share( own, 'is_bridge' ) > 0.3 ) continue;
+			if ( /is_abandoned|is_disused|is_under_construction/.test( own ) ) continue;
+			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
+			continue;
+
+		}
 
 		if ( type !== 2 || p.subtype !== 'road' ) continue;
 		const kind = p.class ?? 'unknown';
@@ -579,7 +607,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const cls = path ? 'path' : kind === 'motorway' || kind === 'trunk' || kind === 'primary' || kind === 'secondary' ? 'major' : 'minor';
 			if ( tunnel ) bored.push( roads.length );
 			else if ( bridge ) { decked.push( roads.length ); deckNames.set( roads.length, nameOf( p ) ); }
+			const oneway = path || kind === 'service' ? 0 : onlyOneWay( p );
+			if ( oneway < 0 ) piece.reverse();
 			roads.push( [ dm( piece ), width, cls ] );
+			if ( oneway ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, 16 ];
 			// Where a drive starts: on the street nearest the middle.
 			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
@@ -592,6 +623,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// (A track along in a street is a streetcar's, whatever it's called.)
+	const paved = inStreet( rails, roads );
+	trams.push( ...rails.filter( ( _, i ) => paved[ i ] ) );
 	progress( 0.72, 'Shaping the ground' );
 	// The ground: a height every `spacing` m, rows from the north, and what each spot is.
 	const spacing = 10;
@@ -1067,7 +1101,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
-		graded: true, styles: STYLES, buildings, roads, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
+		graded: true, styles: STYLES, buildings, roads, lanes, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
