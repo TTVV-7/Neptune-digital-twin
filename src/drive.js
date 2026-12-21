@@ -1605,7 +1605,7 @@ export class Driver {
 		const steer = this.steerInput();
 		const state = this.arena.drive( dt, {
 			throttle: gas - brake, steer, boost: held( 'ShiftLeft', 'ShiftRight', 'KeyB' ), jump: held( 'Space' ),
-			slide: held( 'KeyX' ), pitch: brake - gas, roll: ( held( 'KeyE' ) ? 1 : 0 ) - ( held( 'KeyQ' ) ? 1 : 0 ),
+			slide: held( 'KeyX', 'KeyQ', 'KeyE' ), pitch: brake - gas, roll: ( held( 'KeyE' ) ? 1 : 0 ) - ( held( 'KeyQ' ) ? 1 : 0 ),
 		} );
 		this.pedal = gas ? 1 : brake ? - 1 : 0;
 		const { pivot } = this.entry;

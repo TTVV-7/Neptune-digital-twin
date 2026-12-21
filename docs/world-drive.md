@@ -8713,8 +8713,13 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   (`ballRoll.colliders`), so the car stops against it and can't get in or stuck in it.
 - **The car inside** runs on the arena's own rules, not the Driver's (`driver.arena`, drive.js's
   `updateArena`; the Driver only poses it, its wheels, flame, HUD and sound): on the floor, a wall or
-  the ceiling it's pressed onto what it's on (0.55 of gravity), grips sideways, accelerates to
-  40 m/s (144 km/h), 65 with the boost; slower than 7 m/s on a wall or the ceiling it lets go and
+  the ceiling it's pressed onto what it's on (0.55 of gravity), grips sideways, and pulls away
+  hard (45 m/s² from a stand, falling to 4.5 at its 40 m/s top speed, 144 km/h; 65 with the boost;
+  off the gas on the flat it slows by 14 m/s²). It turns by its speed (`CAR.turns`: how tightly at
+  each speed, that field's car's in proportion): not at all standing still, tightly slow, wide
+  fast. (Until Dec 19 late it had a flat pull and a flat turn rate that turned it on the spot; with
+  the camera a moment behind the car, by an amount that changed with every uneven frame, Tom found
+  it "still a little janky".) Slower than 7 m/s on a wall or the ceiling it lets go and
   falls, and slow on a slope with nothing pressed it swings round and rolls down it. It always lands
   on its wheels (an arcade car; its model is eased onto them, `POSE_EASE`, not snapped). Its steering
   eases in and out (`CAR.steerEase`; Tom, Dec 19: "it's not smooth"). Space jumps (Tom: "that double
@@ -8726,12 +8731,17 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   short sound (`popSound`). Shift or B boosts while its **boost tank** lasts (ours: no pads to drive
   over): a full tank is 3.3 s of boost, it fills itself in about 7 s from half a second after the
   boost's let go, every real hit on the ball puts 15% back and a goal fills it; it's on the HUD's
-  boost gauge. A dodge flips the car once over the way it dodged in 0.65 s (`flipped`:
+  boost gauge. A dodge flips the car once over the way it dodged in 1 s (`flipped`:
   forward nose down and over, sideways a roll; for the look only, what drives it is untouched; Tom,
-  Dec 19: "it doesn't directionally kind of rotate"). In the air W/S tip its nose, A/D turn it, Q/E
-  roll it (not during a flip). **X is the power slide** (Tom, Dec 19; SLIDE on a touch screen, a
+  Dec 19: "it doesn't directionally kind of rotate"), at a steady rate from the first moment and
+  slowing only at the end, and from 0.12 to 0.6 s its climb or fall is held back, so it's a level
+  lunge the way it's pushed (the first flip eased in and out in 0.65 s: Tom, "forced and clunky");
+  cut short by a landing, its model settles onto its wheels a little slower. In the air W/S tip its
+  nose, A/D turn it, Q/E roll it (not during a flip), each spun up and dying away with some weight
+  (`CAR.airPush`, `airDamp`), not on and off. **Q, E or X is the power slide** on the ground (Tom,
+  Dec 19: "make Q and E the same as power slide"; SLIDE on a touch screen, a
   button `ball-roll.js` adds in the arena): held, the sideways grip drops (`CAR.slide`), it turns
-  1.5 times as fast and keeps going the way it was while its nose comes round; let go, the grip
+  1.25 times as fast and keeps going the way it was while its nose comes round; let go, the grip
   comes back over a moment and most of the sideways speed it takes goes into the way the car points,
   so it comes out at pace. R puts it back at the kickoff spot. On a touch screen HOP reads JUMP and
   BOOST is always there. Gravity is 18.5 m/s² for the car and the ball
@@ -8744,7 +8754,8 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   unless turned off with Y or the chip's **Ball cam**, kept as `world-drive.ball-cam`) or behind
   the way the car's going, 11 m back and 3.6 m up, a little lower for a ball high above and higher
   for one below. It swings round (4.5 rad/s at most) rather than jumping when the ball passes over
-  the car, follows the car's place quickly rather than rigidly so landings don't shake it, and is
+  the car, moves exactly with the car's place (no lag, which shook the car in the view on uneven
+  frames), and is
   kept 1.5 m inside the arena (`keepIn`) and at least 7 m off the car, so against a wall or under
   the ceiling it slides along the surface rather than going out through it.
 - **The ball** (`stepBall`): gravity, a little drag, bounces off any surface (0.6 of the speed into
@@ -8765,6 +8776,25 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   sparks, 2.6 s), a sound made in the page (`goalSound`), **GOAL!** across the screen with the
   count, the trick paid, and after 3 s by the game's clock the kickoff (the ball in the middle, the
   car on its spot, "Kickoff!").
+- **The match** (since 2026-12-21, `ball-match.js`, run by `ball-roll.js`; Tom: the Ceres game
+  should be "better and more playable"; before it the arena was a ball and two empty goals with
+  nothing to win). Inside, it's you against a **rival** car that drives itself: three minutes on a
+  clock, a countdown before every kickoff (3 s for the first, 1.5 s after a goal; both cars are held
+  through it, with a tick and a go), you score in the teal goal ahead and the rival in the amber one
+  behind (an own goal counts for the other side). Level at time, the next goal wins. The result
+  (**YOU WIN!** or RIVAL WINS) stays up 7 s and a rematch starts by itself. The rival gets round
+  behind the ball on the line to your goal and drives through it, goes wide round a ball it's on
+  the wrong side of, jumps at a ball in the air over it, and never boosts; its pace is 0.74 of the
+  car's top speed, a little more for every goal it's behind and less for every goal ahead (0.55 to
+  0.98), so a new player can win and a good one is pushed. Hardly moving for 3 s, it's put back on
+  its spot. The two cars push each other (`bump`). The rival's car is made in the page from plain
+  shapes (`rivalShape`: a low amber wedge). Only your own goals pay the Goal trick; a win pays
+  3,000 more (as a Goal trick: the Worker's `TRICK` lets only the four names through). The chip
+  reads "You 1 – 0 Rival · 2:31" (on a narrow phone "1–0 · 2:31") and has a **Rival** switch
+  (`world-drive.ball-rival`, on unless turned off): off, it's free play as before (no clock, either
+  goal counts). Leaving the arena ends the match; coming in starts one. The first time in, the
+  controls are on a **card** for 11 s (`hud.help`: the keys, or the touch buttons), in place of
+  the long toast.
 - **Points** are stunt tricks (`driver.payTricks`, `ball-rules.js`), so they take the multiplier and
   go on the run's score and the stunt boards: **Ball hit** 100 (at 4 m/s or more, at most every
   0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car in the air, the ball over
