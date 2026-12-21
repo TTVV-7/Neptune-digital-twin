@@ -43,7 +43,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 
 // ride(): the ride's { entry, vehicle }; grounds(): what's driven and walked on; dry( east, north ):
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
-// closeMap(): true if it was open; walker: the Driver's stand-in walk controller, told where you
+// closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out.
 export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive } ) {
 
