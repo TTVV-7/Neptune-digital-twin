@@ -620,7 +620,7 @@ const FALLING = /* glsl */ `
 `;
 
 // Rain: thin streaks facing the camera, along the way they fall (with the wind in it).
-function streaks() {
+export function streaks() {
 
 	const geometry = new InstancedBufferGeometry().copy( new PlaneGeometry( 1, 1 ) );
 	const offsets = new Float32Array( MOST.rain * 3 );
@@ -666,7 +666,7 @@ function streaks() {
 }
 
 // Snow: six-armed flakes with a soft glow, three sizes, swaying as they fall.
-function flakes() {
+export function flakes() {
 
 	const positions = new Float32Array( MOST.snow * 3 );
 	const sizes = new Float32Array( MOST.snow );
@@ -724,7 +724,7 @@ function flakes() {
 }
 
 // Small faint rings where drops hit the road, each growing and fading, again and again.
-function splashes() {
+export function splashes() {
 
 	const geometry = new InstancedBufferGeometry().copy( new RingGeometry( 0.07, 0.085, 16 ).rotateX( - Math.PI / 2 ) );
 	const spots = new Float32Array( MOST.splash * 3 );

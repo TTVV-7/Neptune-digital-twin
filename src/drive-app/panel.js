@@ -486,6 +486,14 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		pinned = place;
 		card.hidden = ! place;
 		if ( ! place ) return;
+		// The same spot in City Drive, on the Earth.
+		const cityHere = card.querySelector( '.city-here' );
+		if ( cityHere ) {
+
+			cityHere.hidden = !! place.world && place.world !== EARTH;
+			cityHere.href = `/city/?place=${ place.lat.toFixed( 5 ) },${ place.lon.toFixed( 5 ) }&name=${ encodeURIComponent( String( place.near || place.name || '' ).split( ',' )[ 0 ].replace( /^.*°.*$/, '' ).slice( 0, 40 ) ) }&go=1`;
+
+		}
 		const where = formatLatLon( place.lat, place.lon );
 		const count = place.drivers;
 		if ( count ) {

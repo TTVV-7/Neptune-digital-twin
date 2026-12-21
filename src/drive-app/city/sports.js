@@ -33,9 +33,11 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 		// smaller until it's clear, and left out if it can't be.
 		const fits = k => {
 
-			for ( let i = 0; i <= 8; i ++ ) for ( let j = 0; j <= 6; j ++ ) {
+			// (A look every 4 m or less: a footpath's 2 m wide.)
+			const nl = Math.max( 4, Math.ceil( ( longHalf * k + 2.5 ) / 2 ) ), nw = Math.max( 3, Math.ceil( ( wideHalf * k + 2.5 ) / 2 ) );
+			for ( let i = - nl; i <= nl; i ++ ) for ( let j = - nw; j <= nw; j ++ ) {
 
-				if ( roadsNear( ...spot( ( i / 4 - 1 ) * ( longHalf * k + 2.5 ), ( j / 3 - 1 ) * ( wideHalf * k + 2.5 ) ), 0.5 ) ) return false;
+				if ( roadsNear( ...spot( i / nl * ( longHalf * k + 2.5 ), j / nw * ( wideHalf * k + 2.5 ) ), 0.5 ) ) return false;
 
 			}
 
@@ -43,7 +45,7 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 		};
 
-		const shrink = [ 1, 0.88, 0.76, 0.64 ].find( fits );
+		const shrink = [ 1, 0.88, 0.76, 0.64, 0.5 ].find( fits );
 		if ( ! shrink ) continue;
 		const halfL = longHalf * shrink, halfW = wideHalf * shrink;
 		// A pitch is graded level where its ground is near enough so (most are); on a real slope it

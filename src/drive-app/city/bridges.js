@@ -49,9 +49,10 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 
 	};
 
-	for ( const [ index, [ line, width, kind, heights ] ] of city.roads.entries() ) {
+	for ( const [ index, [ line, width, kind, heights, , ramp ] ] of city.roads.entries() ) {
 
-		if ( ! heights || line.length < 4 ) continue;
+		// (A ramp up to a bridge stands on its own walls: build.js's.)
+		if ( ! heights || line.length < 4 || ramp ) continue;
 		// Its line, the length along it to each point, its deck's height there.
 		const pts = [], along = [ 0 ];
 		for ( let i = 0; i < line.length; i += 2 ) pts.push( new Vector2( line[ i ] / 10, line[ i + 1 ] / 10 ) );
@@ -126,7 +127,7 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 					for ( const shift of [ 0, 5, - 5, 9, - 9 ] ) {
 
 						w = where( s + shift );
-						if ( ! under( w.e, w.n ) && ! built( w.e, w.n ) ) break;
+						if ( ! under( w.e, w.n, 1.5 ) && ! built( w.e, w.n ) ) break;
 						w = null;
 
 					}

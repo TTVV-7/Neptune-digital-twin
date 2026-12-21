@@ -24,6 +24,13 @@
 			#menu h1 { margin: 0 0 2px; font-size: 22px; }
 			#menu .sub { margin: 0 0 16px; color: #9fb0bf; font-size: 13px; }
 			#menu label { display: block; margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #9fb0bf; }
+			#menu .row { display: flex; gap: 8px; }
+			#menu .row input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; }
+			#menu .row button { flex: 0 0 auto; width: auto; margin: 0; padding: 8px 14px; font: inherit; color: inherit; background: #23384c; border: 1px solid #2c3b49; border-radius: 8px; cursor: pointer; }
+			#found { font-size: 13px; color: #9fb0bf; }
+			#found button { display: block; width: 100%; margin-top: 6px; padding: 7px 10px; font: inherit; text-align: left; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; cursor: pointer; }
+			#found button:hover { background: #23384c; }
+			#found p { margin: 6px 0 0; }
 			#menu select { width: 100%; padding: 8px 10px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; }
 			#menu .buttons { display: flex; gap: 8px; margin-top: 18px; }
 			#menu button { flex: 1; padding: 11px; font: 600 15px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 9px; cursor: pointer; }
@@ -33,18 +40,69 @@
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
-			#credit { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #263544; background: rgba( 255, 255, 255, 0.7 ); padding: 1px 6px; border-radius: 4px; }
+			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
+			#map { position: fixed; top: calc( 50px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; width: 150px; height: 150px; border-radius: 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); background: #1c232b; cursor: pointer; }
+			@media ( max-width: 700px ) { #map { width: 104px; height: 104px; } }
+			/* A touch screen has the HUD's buttons at the top right: the car's bar goes under the map. */
+			@media ( pointer: coarse ) { #damage { right: auto; left: 12px; top: calc( 208px + env( safe-area-inset-top ) ); } }
+			@media ( pointer: coarse ) and ( max-width: 700px ) { #damage { top: calc( 162px + env( safe-area-inset-top ) ); } }
+			#bigmap { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba( 6, 10, 16, 0.72 ); }
+			#bigmap[hidden] { display: none; }
+			#bigmap canvas { width: min( 86vw, 78vh ); height: min( 86vw, 78vh ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); cursor: crosshair; background: #1c232b; }
+			#bigmap p { margin: 0; font: 600 13px system-ui, sans-serif; color: #fff; }
+			#bigmap a { color: #9fd0ff; }
+			#bigmap button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
+			#weather { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#weather:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			#damage i { display: block; width: 90px; height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.22 ); overflow: hidden; }
+			#damage b { display: block; height: 100%; width: 100%; background: #35d07f; transition: width 0.2s, background 0.2s; }
+			#damage.bad b { background: #ff9f1a; }
+			#damage.worst b { background: #ff453a; }
+			#warmup { position: fixed; inset: 0; z-index: 50; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
+			#warmup canvas, #warmup iframe { border: 0; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+			#warmup .enter { position: absolute; left: 50%; bottom: calc( 84px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+			#warmup .enter button { padding: 14px 34px; font: 700 18px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.45 ); animation: warmup-pop 0.35s ease-out; }
+			#warmup .enter span { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+			@keyframes warmup-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
+			/* The credits: a small chip at the bottom, opened into a card by a click and closed again (main.js). */
+			#credit { position: fixed; left: 0; right: 0; bottom: 5px; margin: 0 auto; width: fit-content; max-width: min( 94vw, 560px ); z-index: 6; font: 11px system-ui, sans-serif; }
+			#credit .credit-chip { display: block; margin: 0 auto; border: 0; padding: 3px 10px; border-radius: 11px; font: inherit; font-size: 10.5px; color: #fff; background: rgba( 10, 20, 30, 0.42 ); cursor: pointer; }
+			#credit .credit-chip:hover { background: rgba( 10, 20, 30, 0.7 ); }
+			#credit .credit-all { margin-bottom: 6px; padding: 12px 14px 10px; border-radius: 12px; background: rgba( 255, 255, 255, 0.96 ); color: #263544; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.25 ); max-height: 46vh; overflow: auto; }
+			#credit .credit-all[hidden] { display: none; }
+			#credit .credit-all b { display: block; font-size: 14px; margin-bottom: 2px; }
+			#credit .credit-all i { display: block; font-style: normal; color: #4a6072; margin-bottom: 8px; }
+			#credit .credit-all p { margin: 0 0 5px; line-height: 1.35; }
+			#credit .credit-all p span { font-weight: 700; }
+			#credit .credit-all button { margin-top: 4px; border: 0; padding: 5px 14px; border-radius: 8px; font: inherit; font-weight: 700; color: #fff; background: #2b6cb0; cursor: pointer; }
+			/* The steering stick on a touch screen (steer-stick.js), in place of the HUD's two arrows. */
+			#steer-stick { position: fixed; left: 22px; bottom: 26px; width: 124px; height: 124px; border-radius: 50%; background: rgba( 255, 255, 255, 0.14 ); border: 2px solid rgba( 255, 255, 255, 0.4 ); touch-action: none; user-select: none; -webkit-user-select: none; z-index: 5; }
+			#steer-stick[hidden] { display: none; }
+			#steer-stick i { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; border-radius: 50%; background: rgba( 255, 255, 255, 0.6 ); pointer-events: none; }
+			.dhud.steer-stick-on .dhud-touch .left, .dhud.steer-stick-on .dhud-touch .right { display: none !important; }
 		</style>
 	</head>
 	<body>
 		<div id="app"></div>
 		<div id="hud"></div>
+		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
+		<div id="bigmap" hidden>
+			<canvas width="1024" height="1024"></canvas>
+			<p>Click anywhere to go there · <a href="/">pick another place on the globe</a> · <button type="button">Close</button></p>
+		</div>
+		<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
+		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
 		<div id="loading">Building the city…</div>
 		<div id="menu" hidden>
 			<h1>City Drive</h1>
 			<p class="sub" id="blurb"></p>
 			<label for="city">City</label>
 			<select id="city"></select>
+			<form id="anywhere">
+				<label for="where">Or go anywhere</label>
+				<div class="row"><input id="where" type="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
+				<div id="found"></div>
+			</form>
 			<label for="start">Start at</label>
 			<select id="start"></select>
 			<label for="ride">Ride</label>
@@ -53,10 +111,149 @@
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
 			</div>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>Esc</kbd> menu</p>
-			<p class="keys">Or <a href="/">drive anywhere on Earth</a> in World Drive.</p>
+			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>N</kbd> weather · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>
+		<script>
+			// The keep-it-up game played while a city is built (public/city-warmup.js, in a worker where
+			// the browser can, so it stays smooth while this page is busy; and on a computer's Chromium
+			// in a sandboxed frame, public/city-warmup.html, which gets a process of its own there: a
+			// tap is then felt at once, where this page would hear of it only once it's free). main.js
+			// calls cityLoad's
+			// start, progress and ready; Enter (the button or the key) leaves the game for the menu. Tests
+			// and other automation skip it (?warmup=1 shows it anyway, ?warmup=0 never).
+			( function () {
+
+				const wanted = new URLSearchParams( location.search ).get( 'warmup' );
+				const off = wanted === '0' || ( navigator.webdriver && wanted !== '1' && wanted !== 'frame' );
+				// (Only Chromium says what it is this way; ?warmup=frame and ?warmup=page pick one.)
+				const framed = wanted === 'frame' || ( wanted !== 'page' && !! navigator.userAgentData && ! navigator.userAgentData.mobile );
+				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null;
+				const leave = () => {
+
+					if ( ! overlay ) return;
+					send( { stop: true } );
+					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize ); removeEventListener( 'message', onHeard );
+					overlay.remove(); overlay = null; send = null;
+
+				};
+				window.cityLoad = {
+					get active() { return !! overlay; },
+					start( city ) {
+
+						if ( off ) return false;
+						leave();
+						overlay = document.createElement( 'div' );
+						overlay.id = 'warmup';
+						const canvas = document.createElement( 'canvas' );
+						document.body.append( overlay );
+						// A different game each load, in turn (?game=keepup, balloons or targets picks one).
+						const MODES = [ 'keepup', 'balloons', 'targets' ];
+						let turn = 0;
+						try { turn = Number( localStorage.getItem( 'city-warmup-turn' ) ) || 0; localStorage.setItem( 'city-warmup-turn', turn + 1 ); } catch ( e ) { /* private mode */ }
+						const asked = new URLSearchParams( location.search ).get( 'game' );
+						const mode = MODES.includes( asked ) ? asked : MODES[ turn % MODES.length ];
+						const bestKey = mode === 'keepup' ? 'city-warmup-best' : 'city-warmup-best-' + mode;
+						let bestSoFar = 0;
+						try { bestSoFar = Number( localStorage.getItem( bestKey ) ) || 0; } catch ( e ) { /* private mode */ }
+						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: bestSoFar, city, mode };
+						const heard = message => { if ( message.best ) try { localStorage.setItem( bestKey, message.best ); } catch ( e ) { /* private mode */ } };
+						let worker = null, frame = null;
+						if ( framed ) {
+
+							// The game in its own frame: told what to do by messages, once it says it's there.
+							frame = document.createElement( 'iframe' );
+							frame.setAttribute( 'sandbox', 'allow-scripts' );
+							frame.title = 'A game to play while the city loads';
+							frame.src = '/city-warmup.html';
+							const queue = [ { start: { best: options.best, city, mode } } ];
+							let loaded = false;
+							const post = message => frame.contentWindow?.postMessage( { cityWarmup: message }, '*' );
+							send = message => { if ( message.tap || message.size ) return; if ( loaded ) post( message ); else queue.push( message ); };
+							onHeard = e => {
+
+								const message = e.source === frame.contentWindow && e.data && e.data.cityWarmup;
+								if ( ! message ) return;
+								if ( message.loaded && ! loaded ) { loaded = true; queue.splice( 0 ).forEach( post ); }
+								if ( message.enter && overlay?.querySelector( '.enter' ) ) leave();
+								heard( message );
+
+							};
+							addEventListener( 'message', onHeard );
+							overlay.append( frame );
+
+						} else overlay.append( canvas );
+						try {
+
+							if ( ! frame && canvas.transferControlToOffscreen && window.Worker ) {
+
+								const off = canvas.transferControlToOffscreen();
+								worker = new Worker( '/city-warmup.js' );
+								worker.onmessage = e => heard( e.data );
+								worker.postMessage( { canvas: off, ...options }, [ off ] );
+								send = message => worker.postMessage( message );
+
+							}
+
+						} catch ( e ) { worker = null; }
+						if ( ! worker && ! frame ) {
+
+							// No worker canvas here: the same game on the page (it will stutter while the city builds).
+							const queue = [];
+							let game = null;
+							send = message => {
+
+								if ( ! game ) { queue.push( message ); return; }
+								if ( message.size ) game.size( ...message.size );
+								if ( message.tap ) game.tap( message.tap[ 0 ], message.tap[ 1 ], message.at );
+								if ( message.progress !== undefined ) game.progress( message.progress, message.label );
+								if ( message.ready ) game.ready();
+								if ( message.stop ) game.stop();
+
+							};
+							const script = document.createElement( 'script' );
+							script.src = '/city-warmup.js';
+							script.onload = () => { game = window.createCityWarmup( canvas, heard ); game.start( options ); queue.splice( 0 ).forEach( send ); };
+							document.head.append( script );
+
+						}
+						overlay.addEventListener( 'pointerdown', e => {
+
+							if ( e.target.closest( 'button' ) ) return;
+							e.preventDefault();
+							const late = performance.now() - e.timeStamp;
+							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + performance.now() - ( late > 0 && late < 3000 ? late : 0 ) } );
+
+						} );
+						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ) ] } );
+						addEventListener( 'resize', onSize );
+						onKey = e => { if ( e.key === 'Enter' && overlay?.querySelector( '.enter' ) ) leave(); };
+						addEventListener( 'keydown', onKey );
+						return true;
+
+					},
+					progress( value, label ) { send?.( { progress: value, label } ); },
+					ready() {
+
+						if ( ! overlay || overlay.querySelector( '.enter' ) ) return;
+						send( { ready: true } );
+						const box = document.createElement( 'div' );
+						box.className = 'enter';
+						const button = document.createElement( 'button' );
+						button.type = 'button'; button.id = 'enter'; button.textContent = 'Enter the city';
+						button.addEventListener( 'click', leave );
+						const note = document.createElement( 'span' );
+						note.textContent = 'or keep playing as long as you like';
+						box.append( button, note );
+						overlay.append( box );
+
+					},
+					leave,
+				};
+
+			} )();
+		</script>
 		<script type="module" src="/src/drive-app/city/main.js"></script>
 	</body>
 </html>

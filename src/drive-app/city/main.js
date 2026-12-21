@@ -1,10 +1,11 @@
-import { ACESFilmicToneMapping, Box3, Color, Fog, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, Box3, Color, Fog, Group, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
+import { createSteerStick } from './steer-stick.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -15,10 +16,13 @@ import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
-import { buildParking } from './parking.js';
+import { buildParking, roofWays } from './parking.js';
 import { holed } from './parkade.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
+import { buildPassages, passageTest } from './passages.js';
+import { buildFeatures, featureTest } from './features.js';
+import { buildStreams, streamTest } from './streams.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
@@ -28,9 +32,17 @@ import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
+import { startSmash } from './smash.js';
+import { HARD, SMASH, startDamage } from './damage.js';
+import { startWeather } from './weather.js';
+import { buildPlace } from './place.js';
+import { createOutskirts } from './outskirts.js';
+import { buildStunts } from './stunts.js';
+import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
+import { lookOf, placeLook } from './looks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -94,6 +106,7 @@ scene.environmentIntensity = 0.55;
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 1, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
+let lookOff = false;
 cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
@@ -105,7 +118,9 @@ camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
 let city = null; // { spec, group, colliders }
-const grounds = () => city ? [ city.colliders ] : [];
+// Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let outskirts = null, outskirtProps = null;
+const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
@@ -113,8 +128,52 @@ const hud = createDriveHud( $( 'hud' ) );
 const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
 const driver = new Driver( {
 	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => showMenu( true ),
-	fly: false, booster: true, drift: true, crash: 'launch', plane: true, effects: { detail: 1, calm: false },
+	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
+
+// A touch screen steers by a stick at the bottom left (steer-stick.js), not the HUD's two arrows.
+const steerStick = createSteerStick( { hud: $( 'hud' ), driver, driving: () => driver.active && $( 'bigmap' ).hidden } );
+// The credits: a small chip at the bottom (the map's own credit always in sight), opened by a click
+// into a card that says who made what, with a line of its own each time, and closed again.
+const CREDIT_LINES = [
+	'Millions of volunteers drew these streets. You just get to crash into them.',
+	'The hills were measured by radar from orbit. The potholes are our own.',
+	'Every building here was traced by somebody, somewhere, for free. Wave as you pass.',
+	'Mapped by the world, modelled by artists, driven badly by you.',
+	'No streets were harmed in the making of this city. Yet.',
+];
+function showCredit( text ) {
+
+	const credit = $( 'credit' );
+	const parts = text.split( ' · ' ).map( part => part.trim() ).filter( Boolean );
+	const makers = ( text.match( /Models: ([^(]*)/ )?.[ 1 ] ?? '' ).split( ',' ).filter( name => name.trim() ).length;
+	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
+	const all = Object.assign( document.createElement( 'div' ), { className: 'credit-all', hidden: true } );
+	all.append( Object.assign( document.createElement( 'b' ), { textContent: 'Who built this world' } ), document.createElement( 'i' ) );
+	for ( const part of parts ) {
+
+		const at = part.indexOf( ':' );
+		const p = document.createElement( 'p' );
+		if ( at > 0 && at < 24 ) p.append( Object.assign( document.createElement( 'span' ), { textContent: part.slice( 0, at + 1 ) } ), part.slice( at + 1 ) );
+		else p.textContent = part;
+		all.append( p );
+
+	}
+
+	const close = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: 'Hide' } );
+	all.append( close );
+	const open = on => {
+
+		if ( on ) all.querySelector( 'i' ).textContent = CREDIT_LINES[ Math.floor( Math.random() * CREDIT_LINES.length ) ];
+		all.hidden = ! on;
+		chip.hidden = on;
+
+	};
+	chip.addEventListener( 'click', () => open( true ) );
+	close.addEventListener( 'click', () => open( false ) );
+	credit.replaceChildren( all, chip );
+
+}
 
 // Drive as World Drive does for this browser: its pause menu's Realistic driving and Real physics
 // switches (kept in localStorage on the same site), and hills pulling the car.
@@ -145,7 +204,8 @@ const state = { vehicle: null, entry: null, start: null };
 // --- the menu ---------------------------------------------------------------------------
 
 const vehicles = ( await loadVehicles() ).filter( v => ! rideLocked( v ) );
-fill( $( 'city' ), CITIES.map( c => [ c.id, c.name ] ) );
+// (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
+fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
 fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
@@ -165,16 +225,214 @@ function showMenu( paused = false ) {
 
 }
 
+// The weather (weather.js): the main game's skies, rain, snow and fog, picked from the chip top left
+// (or N), and a road that holds the tyres less when it's wet or white.
+const fogBase = { near: scene.fog.near, far: scene.fog.far, colour: SKY.clone() };
+const weather = startWeather( {
+	scene, camera, lights, sky, driver, fog: fogBase, small: touch,
+	where: () => city?.data?.origin ?? [ 49.28, - 123.12 ],
+	onNone() {
+
+		hud.flash?.( 'Live weather comes with the Supporter Pass' );
+		weather.pick( 'clear' );
+		showWeather();
+
+	},
+} );
+// What the tyres find: the weather's road, and off the streets the ground itself (sand, grass,
+// fields, a forest floor, marsh, snow: each holds less than asphalt and lets the tail go more).
+// Plain town land is left as it is: the map doesn't say a yard from a paved square.
+const GROUNDS = {
+	sand: { grip: 0.55, oversteer: 0.7 }, bare: { grip: 0.65, oversteer: 0.6 }, green: { grip: 0.78, oversteer: 0.4 }, meadow: { grip: 0.75, oversteer: 0.45 },
+	scrub: { grip: 0.72, oversteer: 0.5 }, crop: { grip: 0.68, oversteer: 0.55 }, forest: { grip: 0.72, oversteer: 0.5 }, marsh: { grip: 0.5, oversteer: 0.7 },
+	snow: { grip: 0.42, oversteer: 0.9 }, frost: { grip: 0.45, oversteer: 0.85 }, tundra: { grip: 0.72, oversteer: 0.5 }, rock: { grip: 0.85, oversteer: 0.3 },
+};
+let underTyres = null;
+function feelGround() {
+
+	underTyres = null;
+	if ( ! city?.data?.ground || ! driver.active || ! driver.grounded ) return;
+	// (Past the first square of a built place: the square the car is on, in its own metres.)
+	const out = outskirts?.under( driver.east, driver.north );
+	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
+	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
+	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
+	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
+	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind } : null;
+
+}
+
+driver.gripOf = () => {
+
+	const wet = weather.surface();
+	if ( ! underTyres ) return wet;
+	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
+
+};
+function showWeather() {
+
+	$( 'weather' ).textContent = `Weather: ${ weather.name }`;
+
+}
+
+function nextWeather() {
+
+	weather.next();
+	showWeather();
+
+}
+
+$( 'weather' ).addEventListener( 'click', e => {
+
+	nextWeather();
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyN' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextWeather();
+
+} );
+showWeather();
+
+// What a crash leaves (damage.js): marks on the walls, and the car's own damage, shown top right.
+const damage = startDamage();
+scene.add( damage.group );
+const wallProbe = new Raycaster();
+const wallNormal = new Vector3(), wallFrom = new Vector3();
+function showDamage() {
+
+	const box = $( 'damage' ), left = 1 - damage.state.car;
+	box.hidden = damage.state.car <= 0.01 || ! driver.active;
+	box.querySelector( 'b' ).style.width = `${ Math.round( left * 100 ) }%`;
+	box.classList.toggle( 'bad', left < 0.6 );
+	box.classList.toggle( 'worst', left < 0.3 );
+
+}
+
+function hurtCar( by ) {
+
+	if ( damage.hurt( by ) ) {
+
+		// Wrecked: stopped where it is, the multiplier gone, mended in a moment.
+		driver.speed = 0;
+		driver.boost = null;
+		driver.mult = 1;
+		driver.showScore();
+		hud.flash?.( 'Wrecked! Patching it up…', 'crash' );
+
+	}
+
+	showDamage();
+
+}
+
+let thrownBack = null;
+driver.onWall = ( into, wall ) => {
+
+	if ( into < HARD || ! city ) return;
+	// Where on the wall: looked for from the car's side of it, so the mark lies on the wall itself.
+	wallNormal.set( - wall.east, 0, wall.north );
+	const point = driver.contact( wall ).point;
+	wallProbe.set( wallFrom.copy( point ).addScaledVector( wallNormal, 1.2 ), wallNormal.clone().negate() );
+	wallProbe.far = 4;
+	const hit = wallProbe.intersectObject( city.colliders, true )[ 0 ];
+	damage.wall( hit ? hit.point : point, wallNormal, into );
+	if ( into >= SMASH ) {
+
+		scoreHit( 'Wall smashed', Math.round( into * 4 / 10 ) * 10 );
+		// Thrown back off it, if it's met square on and stopped (a glancing hit slides on).
+		thrownBack = { east: wall.east, north: wall.north, speed: Math.min( 8, 2 + into * 0.3 ) };
+
+	}
+
+	hurtCar( ( into - HARD ) / 85 );
+
+};
+
+// Things knocked over (smash.js) pay as landed tricks do, a moment's worth together: a row of bins
+// is one line, and a bin, a table and a parked car at once are a combo.
+const hits = { kinds: new Map(), since: 0 };
+function scoreHit( name, points ) {
+
+	if ( hits.kinds.size === 0 ) hits.since = performance.now();
+	// (Cars and the heavier things hurt the car a little too.)
+	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( points >= 200 ? 0.07 : 0.035 );
+	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
+	kind.count ++;
+	kind.points += points;
+	hits.kinds.set( name, kind );
+
+}
+
+function payHits() {
+
+	if ( hits.kinds.size === 0 || performance.now() - hits.since < 280 ) return;
+	const kinds = [ ...hits.kinds ].sort( ( a, b ) => b[ 1 ].points - a[ 1 ].points );
+	hits.kinds.clear();
+	const tricks = kinds.slice( 0, 3 ).map( ( [ name, { count, points } ] ) => ( { name: count > 1 ? `${ count } × ${ name }` : name, points } ) );
+	const rest = kinds.slice( 3 );
+	if ( rest.length ) tricks.push( { name: `+ ${ rest.reduce( ( sum, [ , kind ] ) => sum + kind.count, 0 ) } more`, points: rest.reduce( ( sum, [ , kind ] ) => sum + kind.points, 0 ) } );
+	if ( driver.active ) driver.payTricks( tricks, { boost: false } );
+
+}
+
+// A place built on the spot (place.js): /city/?place=<lat>,<lon>&name=<what to call it>. A trial of
+// building anywhere on demand: the map and the ground only, none of a listed city's side files.
+function placeSpec() {
+
+	const query = new URLSearchParams( location.search );
+	const at = query.get( 'place' )?.split( ',' ).map( Number );
+	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
+	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
+	return { id: 'place', name, blurb: 'Built just now from the open map. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ] } };
+
+}
+
+// The elevation tiles' pictures, read through a canvas.
+async function elevationPicture( url ) {
+
+	const res = await fetch( url );
+	if ( ! res.ok ) throw new Error( `elevation ${ res.status }` );
+	const blob = await res.blob();
+	const image = await createImageBitmap( blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } );
+	const canvas = new OffscreenCanvas( image.width, image.height );
+	const ctx = canvas.getContext( '2d', { willReadFrequently: true } );
+	ctx.drawImage( image, 0, 0 );
+	return { width: image.width, height: image.height, data: ctx.getImageData( 0, 0, image.width, image.height ).data, bytes: blob.size };
+
+}
+
 async function openCity( id ) {
 
-	const spec = CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
-	$( 'loading' ).hidden = false;
+	const spec = ( id === 'place' ? placeSpec() : null ) ?? CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
+	// The keep-it-up game (city/index.html) covers the wait where it can; else the small note does.
+	const load = window.cityLoad;
+	$( 'loading' ).hidden = !! load?.start( spec.name );
+	// Tell it how far along we are, and let the page breathe so its taps get through.
+	const stage = async ( value, label ) => { load?.progress( value, label ); if ( load?.active ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	$( 'go' ).disabled = true;
 	try {
 
-		const data = await loadCity( spec.file );
+		await stage( 0.04, 'Fetching the map' );
+
+		let data;
+		if ( spec.place ) {
+
+			const made = await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
+			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
+			data = made.city;
+			// Its trees and greens by where in the world it is (looks.js).
+			spec.lookMade = placeLook( spec.place.lat, spec.place.lon, made.city.raised, made.city.dry );
+			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
+
+		} else data = await loadCity( spec.file );
+
+		outskirts?.dispose();
+		outskirts = null;
 		if ( city ) {
 
+			city.smash?.dispose();
 			city.props?.dispose();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
@@ -191,15 +449,30 @@ async function openCity( id ) {
 
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
+		await stage( 0.12, 'Reading the streets' );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
-		const extras = await loadExtras( spec.file );
+		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) ) : await loadExtras( spec.file );
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
 		try {
 
 			const res = await fetch( spec.file.replace( /\.json$/, '.infill.json' ) );
 			if ( res.ok ) data.buildings.push( ...await res.json() );
+
+		} catch { /* a city without them */ }
+		// The buildings OpenStreetMap hasn't got and other open maps have (Overture Maps: Microsoft's
+		// footprints, the city's own; scripts/make-more-buildings.py).
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.more.json' ) );
+			if ( res.ok ) {
+
+				for ( const record of await res.json() ) data.buildings.push( record );
+				data.moreCredit = ` · More buildings: Overture Maps Foundation (${ spec.moreSources ?? 'Microsoft' }), ODbL`;
+
+			}
 
 		} catch { /* a city without them */ }
 		// What the map says of each street's surface, lanes and turn lanes (scripts/make-lanes.py).
@@ -209,16 +482,87 @@ async function openCity( id ) {
 			if ( res.ok ) data.lanes = await res.json();
 
 		} catch { /* streets as they were: asphalt, lines by their width */ }
+		// The streets that run through buildings and under roofs (scripts/make-passages.py): laid as
+		// streets, with the walls they cross left open (build.js) and the way inside lined (passages.js).
+		try {
 
-		const built = buildCity( data, { exclude: hero?.exclude, extras } );
+			const res = await fetch( spec.file.replace( /\.json$/, '.passages.json' ) );
+			if ( res.ok ) {
+
+				data.passages = await res.json();
+				data.roads.push( ...data.passages.map( ( [ flat, width ] ) => [ flat, width, 'minor' ] ) );
+
+			}
+
+		} catch { /* a city without them */ }
+
+		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
+		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
+		let features = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.features.json' ) );
+			if ( res.ok ) features = await res.json();
+
+		} catch { /* a city without them */ }
+		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
+		// walls: any building wholly under one is left out.
+		const canopies = ( features?.fuel ?? [] ).filter( f => f[ 5 ] === 1 );
+		if ( canopies.length ) data.buildings = data.buildings.filter( ( [ ring ] ) => ! canopies.some( ( [ e, n, h100, halfL, halfS ] ) => {
+
+			const sn = Math.sin( h100 / 100 ), cs = Math.cos( h100 / 100 );
+			if ( Math.abs( ring[ 0 ] - e ) > ( halfL + halfS + 5 ) * 10 ) return false;
+			for ( let i = 0; i + 1 < ring.length; i += 2 ) {
+
+				const de = ( ring[ i ] - e ) / 10, dn = ( ring[ i + 1 ] - n ) / 10;
+				if ( Math.abs( de * sn + dn * cs ) > halfL + 2.5 || Math.abs( de * cs - dn * sn ) > halfS + 2.5 ) return false;
+
+			}
+
+			return true;
+
+		} ) );
+		// The overhead wires the map has (scripts/make-wires.py).
+		let wires = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.wires.json' ) );
+			if ( res.ok ) wires = await res.json();
+
+		} catch ( err ) { /* a city without them */ }
+
+		// The running water the map has as lines (scripts/make-streams.py).
+		let streams = null;
+		try {
+
+			const res = await fetch( spec.file.replace( /\.json$/, '.streams.json' ) );
+			if ( res.ok ) streams = ( await res.json() ).streams;
+
+		} catch { /* a city without them */ }
+		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
+		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
+		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
+		const onFeature = featureTest( features );
+
+		await stage( 0.3, 'Raising the buildings' );
+		const built = buildCity( data, { exclude: hero?.exclude, extras, look: lookOf( spec ) } );
+		const onStream = streamTest( streams );
+		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
 		if ( hero ) built.colliders.add( hero.scene );
 		if ( hero ) weatherHero( hero.scene, built.heightAt );
+		// What's knocked flying when it's driven into, and scores (smash.js): the files below hand
+		// it their bins, tables, signs and parked cars as they place them.
+		const flung = new Group();
+		flung.name = 'flung';
+		built.smash = startSmash( flung, built.heightAt, scoreHit );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
+		await stage( 0.5, 'Opening the shops' );
 		const shopList = await loadShops( spec.file );
 		built.shops = buildShops( shopList, built.footprints, built.heightAt );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
+		await stage( 0.56, 'Laying the sidewalks' );
 		const walkData = await loadWalks( spec.file );
 		if ( walkData ) {
 
@@ -239,11 +583,15 @@ async function openCity( id ) {
 		}
 
 		const roadsNear = roadGrid( data );
+		// (Kept for checking from outside that nothing's been put on a street.)
+		built.roadsNear = roadsNear;
 		let skip;
 		{
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
 			skip = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
+			// (The ways up to the roofs cars park on come first: no cars where there's none.)
+			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
@@ -253,7 +601,7 @@ async function openCity( id ) {
 			built.group.add( built.district.group );
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
-			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ) } );
+			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
 			built.group.add( built.sports.group );
 			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
@@ -262,8 +610,9 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ) } ) );
+		built.group.add( buildCrossings( await loadCrossings( spec.file ), built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The mountains and shores round it, out to the horizon.
+		await stage( 0.66, 'Shaping the mountains' );
 		const far = await loadFar( spec.file );
 		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
 		built.farCredit = far?.credit;
@@ -274,14 +623,17 @@ async function openCity( id ) {
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
+		await stage( 0.72, 'Planting the trees' );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ) } );
 		useFastRaycast( built.colliders );
+		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: built.sports?.on } );
+			outskirtProps = kinds;
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
 			built.group.add( props.group );
 			built.props = props;
 			built.treeCredit = !! streetTrees;
@@ -304,6 +656,7 @@ async function openCity( id ) {
 
 		}
 
+		await stage( 0.82, 'Parking the cars' );
 		// The construction library's models: cars for the parked boxes, the port's
 		// machines, trains.
 		try {
@@ -312,7 +665,7 @@ async function openCity( id ) {
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models, data.roads, built.heightAt );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
@@ -321,10 +674,12 @@ async function openCity( id ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || built.sports?.on( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
+				// (No car park shutter across a street that runs through the building.)
+				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip, near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ] } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
 				built.models?.addCars( built.parking.parkades.carCells );
@@ -338,6 +693,39 @@ async function openCity( id ) {
 					for ( const material of materials ) holed( material, built.parking.parkades.cuts );
 
 				}
+				// The squares, courtyards and the rest of what the map has (features.js).
+				// Wires between the poles: planned first, so each pole's arm is square to its wires.
+				const wirePlan = planWires( wires, features?.poles ?? [] );
+				built.wires = buildWires( wirePlan, built.heightAt );
+				built.group.add( built.wires.group );
+				console.info( 'City Drive: wires', JSON.stringify( built.wires.count ) );
+				if ( features ) {
+
+					built.features = buildFeatures( features, built.heightAt, { built: buildingTest( built.footprints ), walled: buildingTest( built.footprints.filter( f => ! f.raised ) ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), anyRoad: roadIndex( data ), kindAt, skip: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ) || onPassage( e, n, 1 ), hard: ( e, n ) => skip?.( e, n ) || !! built.sports?.on( e, n ), poleTurn: wirePlan.turn, morePoles: wirePlan.unmapped } );
+					built.group.add( built.features.group );
+					// (Where the gas stations are: a hurt car's mended there.)
+					built.pumps = ( features.fuel ?? [] ).map( ( [ e10, n10 ] ) => [ e10 / 10, n10 / 10 ] );
+					// Stunt spots: ramps to find and jump (stunts.js), solid, with the ones jumped before.
+					let foundBefore = [];
+					try { foundBefore = JSON.parse( localStorage.getItem( `city-stunts-${ spec.id }` ) ) ?? []; } catch ( err ) { /* none kept */ }
+					built.stunts = buildStunts( extras, built.heightAt, data.size, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || onPassage( e, n, 4 ), found: foundBefore } );
+					built.group.add( built.stunts.group );
+					built.colliders.add( built.stunts.colliders );
+					useFastRaycast( built.stunts.colliders );
+					console.info( 'City Drive: stunt spots', JSON.stringify( built.stunts.count ) );
+
+				}
+
+				if ( streams?.length ) {
+
+					built.streams = buildStreams( streams, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, kindAt, skip } );
+					built.group.add( built.streams.group );
+
+				}
+
+				// The lining of the ways through buildings: walls, a ceiling, lights.
+				built.passages = buildPassages( data.passages, built.heightAt, buildingTest( built.footprints.filter( f => ! f.raised ) ) );
+				built.colliders.add( built.passages.group );
 				// What holds the bridges up: piers, arches, trusses, abutments.
 				built.bridges = buildBridges( data, built.heightAt, { under: roadGrid( { ...data, roads: data.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: buildingTest( built.footprints ) } );
 				built.group.add( built.bridges.group );
@@ -353,6 +741,7 @@ async function openCity( id ) {
 
 		}
 
+		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
@@ -366,12 +755,30 @@ async function openCity( id ) {
 		}
 
 		city = { spec, data, ...built };
+		{
+
+			const ground = [];
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
+			weather.ground( ground );
+			// A built place carries on past its square: the next ones over load as the ride nears them.
+			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' ) {
+
+				const shared = {};
+				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
+				const inner = built.heightAt;
+				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
+
+			}
+
+		}
+
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( city.modelCredit ?? '' );
+		showCredit( data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
-		query.set( 'city', spec.id );
+		if ( ! spec.place ) query.set( 'city', spec.id );
 		history.replaceState( null, '', `?${ query }` );
 		// A look over the city while the menu's up.
 		const [ w, h ] = data.size;
@@ -380,31 +787,36 @@ async function openCity( id ) {
 
 	} catch ( err ) {
 
+		console.error( 'City Drive: could not open', spec.id, err?.stack ?? err );
 		$( 'blurb' ).textContent = `Couldn't load ${ spec.name } (${ err.message }). Reload to try again.`;
 
 	} finally {
 
 		$( 'loading' ).hidden = true;
 		$( 'go' ).disabled = false;
+		load?.ready();
 
 	}
 
 }
 
 // Put the picked ride down at the picked start (or swap rides where the car is), and drive.
-async function drive() {
+async function drive( put = null ) {
 
 	if ( ! city ) return;
 	const vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
 	// (?at=east,north,heading in the address: put down there instead, the first time, for
 	// looking at one spot. heading in degrees from north.)
 	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
-	const start = spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
+	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
 	const [ east, north ] = start.at;
 	$( 'go' ).disabled = true;
 	try {
 
 		if ( driver.active ) driver.stop();
+		// (The boat it turns into on the water is kept for the next ride.)
+		float.boat?.mesh.removeFromParent();
+		float.on = false;
 		if ( state.entry ) models.remove( state.entry );
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
 		if ( shadows ) state.entry.pivot.traverse( o => {
@@ -433,6 +845,118 @@ function resume() {
 
 window.addEventListener( 'resize', () => resize() );
 
+// The map, top left while driving: the streets and water around the ride, north up. A click (or M)
+// opens the whole city's map, and a click on that puts the ride down on the nearest street there.
+const chart = { picture: null, of: null, scale: 1, time: 0, points: null };
+function drawChart() {
+
+	const { ground, roads, size } = city.data;
+	const side = 2048, canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = side;
+	const g = canvas.getContext( '2d' );
+	const wide = ( ground.columns - 1 ) * ground.spacing, tall = ( ground.rows - 1 ) * ground.spacing, span = Math.max( wide, tall, size?.[ 0 ] ?? 0 );
+	chart.scale = side / span; chart.west = ground.west; chart.north = ground.north;
+	// The ground by its kind, a dot a grid point.
+	const small = document.createElement( 'canvas' );
+	small.width = ground.columns; small.height = ground.rows;
+	const sg = small.getContext( '2d' ), image = sg.createImageData( ground.columns, ground.rows );
+	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ], frost: [ 130, 144, 150 ] };
+	const shades = ground.kinds_names.map( name => COLOURS[ name ] ?? COLOURS.land );
+	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
+	sg.putImageData( image, 0, 0 );
+	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
+	g.imageSmoothingEnabled = true;
+	g.drawImage( small, 0, 0, wide * chart.scale, tall * chart.scale );
+	g.lineCap = g.lineJoin = 'round';
+	const points = [];
+	for ( const pass of [ 'minor', 'major' ] ) {
+
+		g.strokeStyle = pass === 'major' ? '#f4f1e6' : '#aeb6bf';
+		for ( const [ flat, width, kind ] of roads ) {
+
+			if ( kind !== pass ) continue;
+			g.lineWidth = Math.max( pass === 'major' ? 2.4 : 1.2, width * chart.scale );
+			g.beginPath();
+			for ( let i = 0; i < flat.length; i += 2 ) {
+
+				const x = ( flat[ i ] / 10 - chart.west ) * chart.scale, y = ( chart.north - flat[ i + 1 ] / 10 ) * chart.scale;
+				if ( i ) g.lineTo( x, y ); else g.moveTo( x, y );
+				// (Where a click can put the ride: a street's points, and which way it runs there.)
+				if ( width >= 5 ) points.push( flat[ i ] / 10, flat[ i + 1 ] / 10, i + 2 < flat.length ? Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI : 0 );
+
+			}
+
+			g.stroke();
+
+		}
+
+	}
+
+	chart.picture = canvas; chart.of = city; chart.points = points; chart.span = span;
+
+}
+
+function showChart( dt ) {
+
+	const on = driver.active && !! city?.data?.ground;
+	if ( $( 'map' ).hidden === on ) $( 'map' ).hidden = ! on;
+	if ( ! on ) { if ( ! $( 'bigmap' ).hidden && ! driver.active ) $( 'bigmap' ).hidden = true; return; }
+	chart.time -= dt;
+	if ( chart.time > 0 ) return;
+	chart.time = 0.12;
+	if ( chart.of !== city ) drawChart();
+	const big = ! $( 'bigmap' ).hidden;
+	const canvas = big ? $( 'bigmap' ).querySelector( 'canvas' ) : $( 'map' ), g = canvas.getContext( '2d' ), side = canvas.width;
+	const px = ( driver.east - chart.west ) * chart.scale, py = ( chart.north - driver.north ) * chart.scale;
+	// The small one shows 700 m across, the ride in the middle; the big one the whole city.
+	const reach = big ? chart.picture.width : 700 * chart.scale;
+	const left = big ? 0 : px - reach / 2, top = big ? 0 : py - reach / 2;
+	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
+	g.drawImage( chart.picture, left, top, reach, reach, 0, 0, side, side );
+	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = driver.heading * Math.PI / 180;
+	g.save(); g.translate( cx, cy ); g.rotate( h );
+	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
+	g.fillStyle = '#ffd60a'; g.strokeStyle = '#11161c'; g.lineWidth = 3; g.stroke(); g.fill();
+	g.restore();
+	if ( ! big ) { g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '700 22px system-ui, sans-serif'; g.fillText( 'N', side - 26, 28 ); }
+
+}
+
+function toggleChart( open = $( 'bigmap' ).hidden ) {
+
+	if ( ! driver.active ) open = false;
+	$( 'bigmap' ).hidden = ! open;
+	chart.time = 0;
+
+}
+
+$( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
+$( 'bigmap' ).querySelector( 'button' ).addEventListener( 'click', () => toggleChart( false ) );
+$( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
+$( 'bigmap' ).querySelector( 'canvas' ).addEventListener( 'click', e => {
+
+	const box = e.currentTarget.getBoundingClientRect();
+	const east = chart.west + ( e.clientX - box.left ) / box.width * chart.span, north = chart.north - ( e.clientY - box.top ) / box.height * chart.span;
+	// The nearest street point to the click.
+	let best = null, least = Infinity;
+	for ( let i = 0; i < chart.points.length; i += 3 ) {
+
+		const d = Math.hypot( chart.points[ i ] - east, chart.points[ i + 1 ] - north );
+		if ( d < least ) { least = d; best = i; }
+
+	}
+
+	toggleChart( false );
+	if ( best !== null ) drive( { at: [ chart.points[ best ], chart.points[ best + 1 ] ], heading: chart.points[ best + 2 ] } );
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyM' && ! e.repeat && ! e.metaKey && ! e.ctrlKey && driver.active ) toggleChart();
+	if ( e.code === 'Escape' && ! $( 'bigmap' ).hidden ) toggleChart( false );
+
+} );
+
 // Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
 // up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
 // ?quality=high keeps everything on.
@@ -457,8 +981,8 @@ const quality = {
 		() => {
 
 			DRAW_RANGE = Math.min( DRAW_RANGE, 1200 );
-			scene.fog.near = 450;
-			scene.fog.far = DRAW_RANGE;
+			fogBase.near = scene.fog.near = 450;
+			fogBase.far = scene.fog.far = DRAW_RANGE;
 
 		},
 	],
@@ -482,7 +1006,6 @@ const quality = {
 };
 // (Not for the tests' software renderer, which is slow whatever's drawn.)
 quality.off = navigator.webdriver || new URLSearchParams( location.search ).get( 'quality' ) === 'high';
-let lookOff = false;
 
 function resize( ratio ) {
 
@@ -491,6 +1014,50 @@ function resize( ratio ) {
 	camera.updateProjectionMatrix();
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	look?.setSize( window.innerWidth, window.innerHeight );
+
+}
+
+// On the water the ride turns into a boat (and back into itself on dry land): its own model is
+// hidden and a cruiser from the harbour's boats rides in its place, with a wake by its speed.
+const float = { boat: null, on: false, time: 0, bob: 0 };
+function afloat( dt ) {
+
+	const entry = state.entry;
+	if ( ! entry || ! driver.active || ! city?.harbour ) return;
+	float.boat ??= city.harbour.boat();
+	const boat = float.boat;
+	if ( ! boat ) return;
+	// (The water's own level is 0: a bridge's deck, the shore and the air are all above it.)
+	const wet = driver.grounded && driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1;
+	float.time = wet === float.on ? 0 : float.time + dt;
+	if ( float.time > 0.25 ) {
+
+		float.on = wet;
+		float.time = 0;
+		hud.flash?.( wet ? 'Boat mode' : 'Back on land' );
+
+	}
+
+	if ( boat.mesh.parent !== entry.pivot ) {
+
+		// (The pivot's forward is -z, and it carries the ride's own scale.)
+		entry.pivot.add( boat.mesh );
+		boat.mesh.rotation.y = Math.PI;
+
+	}
+
+	const content = entry.pivot.children[ 0 ];
+	if ( content !== boat.mesh ) content.visible = ! float.on;
+	boat.mesh.visible = float.on;
+	if ( ! float.on ) return;
+	float.bob += dt;
+	const fast = Math.min( 1, Math.abs( driver.speed ) / 30 );
+	// (A boat to the ride's own size, so the chase camera frames it as it does the ride.)
+	boat.mesh.scale.setScalar( Math.min( 7, Math.max( 3.2, ( driver.length || 4 ) * 1.5 ) ) / boat.long / ( entry.state.scale || 1 ) );
+	boat.mesh.position.set( 0, Math.sin( float.bob * 1.6 ) * 0.05, - 0.18 * boat.long * boat.mesh.scale.x );
+	boat.mesh.rotation.x = - fast * 0.07;
+	boat.wake.visible = Math.abs( driver.speed ) > 0.5;
+	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
 
 }
 
@@ -503,21 +1070,80 @@ renderer.setAnimationLoop( time => {
 	quality.watch( raw );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
+	steerStick.update();
+	feelGround();
 	if ( driver.active ) driver.update( dt );
+	if ( thrownBack ) {
+
+		if ( driver.active && driver.speed === 0 && driver.grounded && damage.state.wrecked <= 0 ) driver.setVelocity( thrownBack.east * thrownBack.speed, thrownBack.north * thrownBack.speed );
+		thrownBack = null;
+
+	}
+
 	models.update( dt );
 	city?.props?.update( camera, driver, dt, east, north );
+	city?.smash?.update( driver, dt, east, north );
+	payHits();
+	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
+	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
+	if ( damage.state.wrecked > 0 ) driver.speed = 0;
+	if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom, city ? ( x, z ) => city.heightAt( - x, z ) : null ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
+	if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
+
+		damage.mend();
+		hud.flash?.( 'Fixed up at the gas station' );
+		showDamage();
+
+	}
+
+	// A stunt spot's ramp jumped: found, the first time, and worth more for it.
+	const jump = city?.stunts?.update( driver );
+	if ( jump ) {
+
+		if ( jump.first ) {
+
+			try { localStorage.setItem( `city-stunts-${ city.spec.id }`, JSON.stringify( city.stunts.keys() ) ); } catch ( err ) { /* private mode */ }
+			hud.flash?.( `Stunt spot found · ${ jump.found } of ${ jump.of }` );
+
+		}
+
+		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
+
+	}
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
 	city?.district?.update( camera.position );
 	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
-	city?.harbour?.update( camera.position );
+	// The tide: the sea a little up and down every few minutes, and what floats with it.
+	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
+	if ( city ) {
+
+		city.sea ??= city.colliders.getObjectByName( 'water' ) ?? null;
+		if ( city.sea?.isMesh ) {
+
+			city.sea.position.y = tide;
+			// (Past a built place's square the sea goes along: its waves are drawn by where they are.)
+			if ( outskirts ) city.sea.position.set( Math.round( camera.position.x / 500 ) * 500, tide, Math.round( camera.position.z / 500 ) * 500 );
+			city.sea.updateMatrixWorld();
+
+		}
+
+	}
+
+	city?.harbour?.update( camera.position, dt, tide );
+	afloat( dt );
+	showChart( dt );
+	outskirts?.update( { driving: driver.active, east: driver.east, north: driver.north, heading: driver.heading, speed: driver.speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
 	city?.streetlife?.update( camera.position );
+	city?.features?.update( camera.position );
+	city?.streams?.update( camera.position );
 	city?.gardens?.update( camera.position );
 	city?.rooftops?.update( camera.position );
 	city?.traffic?.update( camera.position, dt, driver );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
+	weather.update( dt );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 
@@ -543,23 +1169,81 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
-}, drive, openCity, groundAt, quality };
+}, get outskirts() {
+
+	return outskirts;
+
+}, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
 // (`from`: looked for down from that height, as under a roof or the ground.)
 function groundAt( east, north, from = 1000 ) {
 
 	const raycaster = new Raycaster( new Vector3( - east, from, north ), new Vector3( 0, - 1, 0 ) );
-	const hit = city && raycaster.intersectObject( city.colliders, true ).find( blocks );
+	const hit = city && raycaster.intersectObjects( grounds(), true ).find( blocks );
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }
 
+// "Go anywhere": a place by name (the main game's search) or as "lat, lon", built on the spot.
+{
+
+	const say = text => $( 'found' ).replaceChildren( Object.assign( document.createElement( 'p' ), { textContent: text } ) );
+	const goTo = ( lat, lon, name ) => { location.href = `/city/?place=${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }&name=${ encodeURIComponent( name.slice( 0, 40 ) ) }&go=1`; };
+	// (Typing here isn't driving.)
+	for ( const type of [ 'keydown', 'keyup' ] ) $( 'where' ).addEventListener( type, e => e.stopPropagation() );
+	$( 'anywhere' ).addEventListener( 'submit', async e => {
+
+		e.preventDefault();
+		const text = $( 'where' ).value.trim();
+		if ( ! text ) return;
+		const pair = text.match( /^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/ );
+		if ( pair && Math.abs( + pair[ 1 ] ) <= 85 && Math.abs( + pair[ 2 ] ) <= 180 ) return goTo( + pair[ 1 ], + pair[ 2 ], '' );
+		say( 'Looking…' );
+		try {
+
+			const res = await fetch( `/api/search?q=${ encodeURIComponent( text ) }`, { headers: { Accept: 'application/json' } } ).catch( () => null );
+			const body = res && /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ? await res.json().catch( () => null ) : null;
+			if ( res?.status === 429 ) throw new Error( 'Lots of people are searching. Try again in a moment.' );
+			if ( ! res?.ok || ! Array.isArray( body?.results ) ) throw new Error( 'Search isn\'t answering. Try a latitude and longitude, like 38.714, -9.139.' );
+			const { results, provider } = body;
+			if ( ! results.length ) return say( 'Nothing found by that name. Try a city or a street with its city.' );
+			const credit = Object.assign( document.createElement( 'p' ), { textContent: provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors' } );
+			$( 'found' ).replaceChildren( ...results.slice( 0, 5 ).map( r => {
+
+				const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: r.name } );
+				button.addEventListener( 'click', () => { say( 'Building it…' ); goTo( r.lat, r.lon, String( r.name ).split( ',' )[ 0 ] ); } );
+				return button;
+
+			} ), credit );
+
+		} catch ( error ) { say( error.message ); }
+
+	} );
+
+}
+
 const wanted = new URLSearchParams( location.search ).get( 'city' );
-$( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
+const place = placeSpec();
+if ( place ) {
+
+	$( 'city' ).append( new Option( place.name, 'place' ) );
+	$( 'city' ).value = 'place';
+
+} else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
 await openCity( $( 'city' ).value );
-showMenu();
+// (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
+const arriving = new URLSearchParams( location.search );
+if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {
+
+	if ( vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) $( 'ride' ).value = arriving.get( 'ride' );
+	window.cityLoad?.leave?.();
+	await drive().catch( () => {} );
+
+}
+
+if ( ! driver.active ) showMenu();

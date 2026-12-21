@@ -2,7 +2,13 @@ import { Box3, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMe
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { Copies, Solid, buildingTest } from './district.js';
+import { besideRoads } from './build.js';
+import { Flats } from './features.js';
+
+// Road works took a kerb lane of a street: off, since nothing's to stand in a road.
+const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
+import { smashing } from './smash.js';
 
 // The construction library's models about the city (scripts/make-city-models.mjs packs seventy of
 // World Drive Build's into kit/street.glb, each thinned to one mesh with its colours on its points,
@@ -217,6 +223,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const close = { value: new Vector3( 0, 0, 0 ) };
 	const { material, depth } = paint( close );
 	const built = buildingTest( footprints );
+	const beside = besideRoads( roadsNear );
+	const BESIDE = /^(walker\d|meter|bikerack|planter|cart|bikeshare|picnic|scooters|transformer|dumpster|shelter)$/;
 	const copies = {};
 	const used = new Set();
 	// Every model's copies by where they stand, in 24 m squares, for the close-up ones:
@@ -234,7 +242,16 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const put = ( name, e, n, heading, hex = 0xffffff, size = 1, lift = 0 ) => {
 
 		if ( ! kinds[ name ] ) return;
-		copies[ name ] ??= new Copies( kinds[ name ].geometry, material );
+		// (The street's small things stand beside a road, never on one.)
+		if ( BESIDE.test( name ) ) {
+
+			const spot = beside( e, n, 0.3, 2.5 );
+			if ( ! spot || built( spot[ 0 ], spot[ 1 ] ) ) return;
+			[ e, n ] = spot;
+
+		}
+
+		copies[ name ] ??= Object.assign( new Copies( kinds[ name ].geometry, material ), { smash: name } );
 		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
 		stand( name, e, at( e, n ) + lift, n, heading, 0, size, hex );
 		used.add( name );
@@ -318,7 +335,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		// Road works on a few streets: a stretch of one kerb's parking coned off, a machine and a crew
 		// in it.
 		let works = null;
-		if ( street && total > 90 && hash( id, 91 ) < 0.04 ) {
+		if ( ROAD_WORKS && street && total > 90 && hash( id, 91 ) < 0.04 ) {
 
 			works = { side: hash( id, 92 ) < 0.5 ? - 1 : 1, from: 22 + hash( id, 93 ) * ( total - 74 ), length: 24 };
 			const lane = works.side * ( width / 2 - 1.3 ), line = works.side * ( width / 2 - 2.7 );
@@ -569,6 +586,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// Where OpenStreetMap has a building site: a painted hoarding round it, a tower crane, cabins,
 	// machines, trucks, heaps and stacks, and a crew; a concrete frame going up where there's room.
 	const hoarding = new Solid();
+	// (A site's ground is gravel, hoarding to hoarding.)
+	const gravel = new Flats( at );
 	let sites = 0;
 	const SITE = [ 'towercrane', 'cabins', 'excavator', 'potty', 'gravel', 'worker1', 'mixer', 'bricks', 'worker2', 'rolloff', 'loader', 'lumber', 'box20', 'worker3', 'telehandler', 'pipes', 'scissor', 'sand', 'plywood', 'skidsteer', 'worker4', 'lighttower', 'pump', 'grabtruck', 'boomlift', 'barrier', 'miniex', 'crawler', 'worker1', 'bricks', 'lumber', 'worker2' ];
 	for ( const [ index, ring ] of ( extras?.sites ?? [] ).entries() ) {
@@ -583,6 +602,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		}
 
 		if ( skip?.( ( x0 + x1 ) / 2, ( y0 + y1 ) / 2 ) ) continue;
+		try { gravel.ring( p, [ 0x9a917f, 0x8f8878, 0xa39a86 ][ index % 3 ], 0.05 ); } catch { /* a ring that won't triangulate keeps the ground it has */ }
 		const clear = ( e, n, by ) => [ [ 0, 0 ], [ by, 0 ], [ - by, 0 ], [ 0, by ], [ 0, - by ] ].every( ( [ dx, dy ] ) => inside( p, e + dx, n + dy ) ) && ! built( e, n, null, by ) && ! roadsNear( e, n );
 		let spots = [];
 		for ( let x = x0 + 3; x < x1; x += 7 ) for ( let y = y0 + 3; y < y1; y += 7 ) {
@@ -640,6 +660,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	if ( gravel.position.length ) group.add( gravel.mesh( new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ), 'site-gravel' ) );
 	if ( hoarding.size ) {
 
 		const fence = hoarding.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'hoardings' );
@@ -669,7 +690,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// A square's cars as models, made the first time it's near.
 	const swap = square => {
 
-		const lists = {};
+		const lists = {}, where = [];
 		for ( const [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ] of square.list ) {
 
 			// (At the kerb, a truck now and then.)
@@ -679,6 +700,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			lists[ name ] ??= new Copies( kinds[ name ].geometry, material );
 			// (A van's a tight fit in a stall: a little smaller.)
 			const fit = roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kinds[ name ].length );
+			where.push( [ name, lists[ name ].count ] );
 			lists[ name ].add( 0, y, 0, heading, pitch, fit, fit, fit, hex );
 			lists[ name ].spots ??= [];
 			lists[ name ].spots.push( e, n );
@@ -686,8 +708,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		}
 
-		const meshes = [];
-		for ( const list of Object.values( lists ) ) {
+		const meshes = [], byName = {};
+		for ( const [ name, list ] of Object.entries( lists ) ) {
 
 			// (One mesh for the square: Copies keys its meshes by where they are, so they're put at
 			// the origin and moved after.)
@@ -711,19 +733,80 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			mesh.updateMatrixWorld( true );
 			group.add( mesh );
 			meshes.push( mesh );
+			byName[ name ] = mesh;
 
 		}
 
+		// (Which copy is which car, for knocking one away: smash.js. One that's away already goes.)
+		square.slots = where.map( ( [ name, i ] ) => [ byName[ name ], i ] );
+		square.gone?.forEach( ( state, i ) => { if ( state?.down ) lift( square.slots[ i ], state, 'model', true ); } );
 		moved = null;
 		return meshes;
 
 	};
 
+	// --- knocked away (smash.js) ---------------------------------------------------------
+	// A parked car driven into goes flying: its plain copy, its model and its close-up all go, and
+	// come back with it.
+	const smash = smashing();
+	const none = new Matrix4().makeScale( 0, 0, 0 );
+	const lift = ( slot, state, which, gone ) => {
+
+		if ( ! slot || ! slot[ 0 ] ) return;
+		const [ mesh, i ] = slot;
+		if ( gone ) {
+
+			state[ which ] = new Matrix4();
+			mesh.getMatrixAt( i, state[ which ] );
+			mesh.setMatrixAt( i, none );
+
+		} else if ( state[ which ] ) mesh.setMatrixAt( i, state[ which ] ), state[ which ] = null;
+		mesh.instanceMatrix.needsUpdate = true;
+
+	};
+
+	const plainCar = carGeometry();
+	if ( smash ) for ( const square of carCells ) {
+
+		const mesh = square.cell.mesh;
+		if ( ! mesh?.isInstancedMesh || mesh.count !== square.list.length ) continue;
+		square.gone = [];
+		const probe = new Matrix4();
+		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0, roll = 1 ], i ) => {
+
+			mesh.getMatrixAt( i, probe );
+			if ( Math.abs( probe.elements[ 12 ] + e ) > 0.5 || Math.abs( probe.elements[ 14 ] - n ) > 0.5 ) return;
+			const state = square.gone[ i ] = { down: false, plain: null, model: null };
+			const kind = roll < 0.07 ? 'truck' : roll < 0.095 ? 'motorcycle' : 'car';
+			smash.add( {
+				e, n, y, name: kind, heading, long: kind === 'truck' ? 2.4 : kind === 'car' ? 1.4 : 0,
+				hide( gone ) {
+
+					state.down = gone;
+					lift( [ mesh, i ], state, 'plain', gone );
+					lift( square.slots?.[ i ], state, 'model', gone );
+
+				},
+				make() {
+
+					const name = roll < 0.07 ? TRUCKS[ Math.floor( roll / 0.07 * TRUCKS.length ) ] : roll < 0.095 ? 'motorcycle' : CARS[ Math.floor( hash( e, n ) * CARS.length ) ];
+					const kit = kinds[ name ];
+					const fit = ! kit ? size : roll < 0.095 ? 1 : size * Math.min( 1, 4.9 / kit.length );
+					const matrix = new Matrix4().compose( new Vector3( - e, y, n ), new Quaternion().setFromEuler( new Euler( - pitch, - heading, 0, 'YXZ' ) ), new Vector3( fit, fit, fit ) );
+					return { geometry: kit?.geometry ?? plainCar, material: kit ? material : null, hex, matrix };
+
+				},
+			} );
+
+		} );
+
+	}
+
 	// --- close up ------------------------------------------------------------------------
 	// The copies within CLOSE m of the camera as their close-up models: a mesh per material per
 	// model, filled again whenever the camera's moved a metre (the plain copies there aren't drawn:
 	// see paint()).
-	let nearKinds = null, moved = null;
+	let nearKinds = null, moved = null, seen = 0;
 	const closeUps = {};
 	const closeGroup = new Group();
 	group.add( closeGroup );
@@ -744,7 +827,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			for ( const [ name, e, y, n, heading, pitch, size, hex ] of standing.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
 
-				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] ) continue;
+				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] || smash?.isDown( e, n ) ) continue;
 				let entry = closeUps[ name ];
 				if ( ! entry ) {
 
@@ -812,6 +895,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			}
 
+			if ( smash && smash.version !== seen ) seen = smash.version, moved = null;
 			if ( nearKinds && ( ! moved || Math.hypot( camera.x - moved.x, camera.z - moved.z ) > 1 ) ) {
 
 				moved = { x: camera.x, z: camera.z };
