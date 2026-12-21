@@ -105,7 +105,7 @@ const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, look = LOOKS[ 'pacific-northwest' ] } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, look = LOOKS[ 'pacific-northwest' ], wild = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -128,6 +128,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	};
 	const props = city.props ?? {};
+	// How far the wild's trees, shrubs, grass and rocks were thinned (a square joined on later is
+	// planted as thinly: `wild`, { thin, most }).
+	let thinned = null;
 	const each = ( list, fn ) => {
 
 		for ( let i = 0; i < ( list?.length ?? 0 ); i += 2 ) fn( list[ i ] / 10, list[ i + 1 ] / 10 );
@@ -246,7 +249,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 			}
 
 		} );
-		parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ), look );
+		thinned = parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ), look, wild );
 
 	}
 
@@ -402,14 +405,14 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	}
 
-	return { group, update, trees: standing, treeMeshes, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, update, trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
 // Trees over the parks and woods (the ground's green points): a forest of firs and cedars in
 // Stanley Park, about one per 90 m², and elsewhere maples and the odd fir, one per 220 m², none on a
 // road.
-function parkTrees( city, at, roadsNear, random, put, look ) {
+function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 
 	const { columns, rows, spacing, west, north, kinds } = city.ground;
 	const names = city.ground.kinds_names ?? city.ground.kinds_list ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
@@ -428,6 +431,7 @@ function parkTrees( city, at, roadsNear, random, put, look ) {
 	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
 	const WILD = {
 		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: 260 },
+		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 1 ] ], forest: true },
 		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
 		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
 		marsh: { tree: 5000, mix: look.park, grass: 50 },
@@ -443,8 +447,8 @@ function parkTrees( city, at, roadsNear, random, put, look ) {
 	const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 	const want = { tree: 0, shrub: 0, grass: 0, rock: 0 };
 	for ( let i = 0; i < kinds.length; i ++ ) { const w = wild[ kinds[ i ] ]; if ( w ) for ( const k in want ) if ( w[ k ] ) want[ k ] += spacing * spacing / w[ k ]; }
-	const most = { tree: TOUCH ? 45000 : 110000, shrub: 50000, grass: 50000, rock: 14000 };
-	const thin = Object.fromEntries( Object.keys( want ).map( k => [ k, Math.min( 1, most[ k ] / Math.max( 1, want[ k ] ) ) ] ) );
+	const most = given?.most ?? { tree: TOUCH ? 45000 : 110000, shrub: 50000, grass: 50000, rock: 14000 };
+	const thin = Object.fromEntries( Object.keys( want ).map( k => [ k, Math.min( given?.thin?.[ k ] ?? 1, most[ k ] / Math.max( 1, want[ k ] ) ) ] ) );
 	let count = 0;
 	for ( let r = 0; r < rows && count < 90000 + most.tree; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
@@ -519,5 +523,7 @@ function parkTrees( city, at, roadsNear, random, put, look ) {
 		}
 
 	}
+
+	return thin;
 
 }

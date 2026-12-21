@@ -57,8 +57,8 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	const rainCoast = lat > 42 && lat < 61 && lon > - 140 && lon < - 115;
 	if ( rainCoast ) return { ...LOOKS[ 'pacific-northwest' ], name: 'Rain coast', forests: [] };
 	// (The tree line comes lower the further from the equator.)
-	const high = raised > Math.max( 600, 2600 - far * 40 );
-	if ( far > 56 || ( far > 35 && high ) ) return {
+	const high = raised > Math.max( 600, 3000 - far * 50 );
+	if ( far > 56 || high ) return {
 		name: 'Northern woods',
 		street: [ [ 'maple', 0.9 ], [ 'cherry', 0.1 ] ], park: [ [ 'maple', 0.65 ], [ 'fir', 0.35 ] ],
 		forest: [ [ 'fir', 0.8 ], [ 'cedar', 0.08 ], [ 'maple', 0.12 ] ],

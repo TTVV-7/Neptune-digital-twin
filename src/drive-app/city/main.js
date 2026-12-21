@@ -36,6 +36,7 @@ import { startSmash } from './smash.js';
 import { HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildPlace } from './place.js';
+import { createOutskirts } from './outskirts.js';
 import { buildStunts } from './stunts.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
@@ -117,7 +118,9 @@ camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
 let city = null; // { spec, group, colliders }
-const grounds = () => city ? [ city.colliders ] : [];
+// Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let outskirts = null, outskirtProps = null;
+const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
@@ -130,14 +133,45 @@ const driver = new Driver( {
 
 // A touch screen steers by a stick at the bottom left (steer-stick.js), not the HUD's two arrows.
 const steerStick = createSteerStick( { hud: $( 'hud' ), driver, driving: () => driver.active && $( 'bigmap' ).hidden } );
-// On a phone the credits are a small chip at the bottom, opened and closed by a tap.
-{
+// The credits: a small chip at the bottom (the map's own credit always in sight), opened by a click
+// into a card that says who made what, with a line of its own each time, and closed again.
+const CREDIT_LINES = [
+	'Millions of volunteers drew these streets. You just get to crash into them.',
+	'The hills were measured by radar from orbit. The potholes are our own.',
+	'Every building here was traced by somebody, somewhere, for free. Wave as you pass.',
+	'Mapped by the world, modelled by artists, driven badly by you.',
+	'No streets were harmed in the making of this city. Yet.',
+];
+function showCredit( text ) {
 
 	const credit = $( 'credit' );
-	const small = () => touch || window.innerWidth < 760;
-	credit.classList.toggle( 'chip', small() );
-	window.addEventListener( 'resize', () => credit.classList.toggle( 'chip', small() ) );
-	credit.addEventListener( 'click', () => credit.classList.contains( 'chip' ) && credit.classList.toggle( 'open' ) );
+	const parts = text.split( ' · ' ).map( part => part.trim() ).filter( Boolean );
+	const makers = ( text.match( /Models: ([^(]*)/ )?.[ 1 ] ?? '' ).split( ',' ).filter( name => name.trim() ).length;
+	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
+	const all = Object.assign( document.createElement( 'div' ), { className: 'credit-all', hidden: true } );
+	all.append( Object.assign( document.createElement( 'b' ), { textContent: 'Who built this world' } ), document.createElement( 'i' ) );
+	for ( const part of parts ) {
+
+		const at = part.indexOf( ':' );
+		const p = document.createElement( 'p' );
+		if ( at > 0 && at < 24 ) p.append( Object.assign( document.createElement( 'span' ), { textContent: part.slice( 0, at + 1 ) } ), part.slice( at + 1 ) );
+		else p.textContent = part;
+		all.append( p );
+
+	}
+
+	const close = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: 'Hide' } );
+	all.append( close );
+	const open = on => {
+
+		if ( on ) all.querySelector( 'i' ).textContent = CREDIT_LINES[ Math.floor( Math.random() * CREDIT_LINES.length ) ];
+		all.hidden = ! on;
+		chip.hidden = on;
+
+	};
+	chip.addEventListener( 'click', () => open( true ) );
+	close.addEventListener( 'click', () => open( false ) );
+	credit.replaceChildren( all, chip );
 
 }
 
@@ -205,7 +239,36 @@ const weather = startWeather( {
 
 	},
 } );
-driver.gripOf = () => weather.surface();
+// What the tyres find: the weather's road, and off the streets the ground itself (sand, grass,
+// fields, a forest floor, marsh, snow: each holds less than asphalt and lets the tail go more).
+// Plain town land is left as it is: the map doesn't say a yard from a paved square.
+const GROUNDS = {
+	sand: { grip: 0.55, oversteer: 0.7 }, bare: { grip: 0.65, oversteer: 0.6 }, green: { grip: 0.78, oversteer: 0.4 }, meadow: { grip: 0.75, oversteer: 0.45 },
+	scrub: { grip: 0.72, oversteer: 0.5 }, crop: { grip: 0.68, oversteer: 0.55 }, forest: { grip: 0.72, oversteer: 0.5 }, marsh: { grip: 0.5, oversteer: 0.7 },
+	snow: { grip: 0.42, oversteer: 0.9 }, frost: { grip: 0.45, oversteer: 0.85 }, tundra: { grip: 0.72, oversteer: 0.5 }, rock: { grip: 0.85, oversteer: 0.3 },
+};
+let underTyres = null;
+function feelGround() {
+
+	underTyres = null;
+	if ( ! city?.data?.ground || ! driver.active || ! driver.grounded ) return;
+	// (Past the first square of a built place: the square the car is on, in its own metres.)
+	const out = outskirts?.under( driver.east, driver.north );
+	const ground = out?.tile.ground ?? city.data.ground, east = out?.east ?? driver.east, at = out?.north ?? driver.north;
+	if ( out ? outskirts.roadsNear( driver.east, driver.north, 2.5 ) : city.roadsNear?.( driver.east, driver.north, 2.5 ) ) return;
+	const { columns, rows, spacing, west, north, kinds, kinds_names: names } = ground;
+	const kind = names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - at ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( east - west ) / spacing ) ) ) ] ];
+	underTyres = GROUNDS[ kind ] ? { ...GROUNDS[ kind ], kind } : null;
+
+}
+
+driver.gripOf = () => {
+
+	const wet = weather.surface();
+	if ( ! underTyres ) return wet;
+	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
+
+};
 function showWeather() {
 
 	$( 'weather' ).textContent = `Weather: ${ weather.name }`;
@@ -365,6 +428,8 @@ async function openCity( id ) {
 
 		} else data = await loadCity( spec.file );
 
+		outskirts?.dispose();
+		outskirts = null;
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -567,6 +632,7 @@ async function openCity( id ) {
 		try {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
+			outskirtProps = kinds;
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
 			built.group.add( props.group );
 			built.props = props;
@@ -694,12 +760,22 @@ async function openCity( id ) {
 			const ground = [];
 			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
+			// A built place carries on past its square: the next ones over load as the ride nears them.
+			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' ) {
+
+				const shared = {};
+				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
+				const inner = built.heightAt;
+				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
+
+			}
 
 		}
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		$( 'credit' ).textContent = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' );
+		showCredit( data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -784,7 +860,7 @@ function drawChart() {
 	const small = document.createElement( 'canvas' );
 	small.width = ground.columns; small.height = ground.rows;
 	const sg = small.getContext( '2d' ), image = sg.createImageData( ground.columns, ground.rows );
-	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ] };
+	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ], frost: [ 130, 144, 150 ] };
 	const shades = ground.kinds_names.map( name => COLOURS[ name ] ?? COLOURS.land );
 	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
 	sg.putImageData( image, 0, 0 );
@@ -880,26 +956,6 @@ window.addEventListener( 'keydown', e => {
 	if ( e.code === 'Escape' && ! $( 'bigmap' ).hidden ) toggleChart( false );
 
 } );
-
-// A place built on the spot ends at its square's edge: driving up to it builds the next square,
-// its middle a little ahead, and carries on from the same spot, the same way, in the same ride.
-let leaving = false;
-function nextArea() {
-
-	const data = city?.data;
-	if ( leaving || data?.id !== 'place' || ! driver.active ) return;
-	const half = data.size[ 0 ] / 2;
-	if ( Math.max( Math.abs( driver.east ), Math.abs( driver.north ) ) < half - 45 ) return;
-	leaving = true;
-	hud.flash?.( 'Loading the next area…' );
-	const h = driver.heading * Math.PI / 180, ahead = Math.min( 700, half * 0.45 );
-	const east = driver.east + Math.sin( h ) * ahead, north = driver.north + Math.cos( h ) * ahead;
-	const R = 6371008.8, [ lat0, lon0 ] = data.origin;
-	const lat = lat0 + north / R * 180 / Math.PI, lon = lon0 + east / ( R * Math.cos( lat0 * Math.PI / 180 ) ) * 180 / Math.PI;
-	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: data.name ?? '', go: '1', at: `${ ( driver.east - east ).toFixed( 1 ) },${ ( driver.north - north ).toFixed( 1 ) },${ Math.round( driver.heading ) }`, ride: state.vehicle?.id ?? '' } );
-	setTimeout( () => { location.href = `/city/?${ query }`; }, 350 );
-
-}
 
 // Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
 // up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
@@ -1015,6 +1071,7 @@ renderer.setAnimationLoop( time => {
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
+	feelGround();
 	if ( driver.active ) driver.update( dt );
 	if ( thrownBack ) {
 
@@ -1066,6 +1123,8 @@ renderer.setAnimationLoop( time => {
 		if ( city.sea?.isMesh ) {
 
 			city.sea.position.y = tide;
+			// (Past a built place's square the sea goes along: its waves are drawn by where they are.)
+			if ( outskirts ) city.sea.position.set( Math.round( camera.position.x / 500 ) * 500, tide, Math.round( camera.position.z / 500 ) * 500 );
 			city.sea.updateMatrixWorld();
 
 		}
@@ -1075,7 +1134,7 @@ renderer.setAnimationLoop( time => {
 	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
 	showChart( dt );
-	nextArea();
+	outskirts?.update( { driving: driver.active, east: driver.east, north: driver.north, heading: driver.heading, speed: driver.speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
 	city?.streams?.update( camera.position );
@@ -1114,6 +1173,10 @@ window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, g
 
 	return city;
 
+}, get outskirts() {
+
+	return outskirts;
+
 }, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
@@ -1121,7 +1184,7 @@ window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, g
 function groundAt( east, north, from = 1000 ) {
 
 	const raycaster = new Raycaster( new Vector3( - east, from, north ), new Vector3( 0, - 1, 0 ) );
-	const hit = city && raycaster.intersectObject( city.colliders, true ).find( blocks );
+	const hit = city && raycaster.intersectObjects( grounds(), true ).find( blocks );
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }

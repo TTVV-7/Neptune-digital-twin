@@ -16,12 +16,25 @@ const FLOOR = 3.2;
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com';
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 export const PLACE_CREDIT = 'Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, CDLA) · Elevation: Mapzen Terrain Tiles (SRTM, NED and others)';
-const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare' ];
-const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13;
+const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare', 'frost' ];
+const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13, FROST = 14;
 // The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
 const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
 const SEA_BED = - 3;
+
+// How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
+// 5,000 m in the tropics, 2,900 m at the Alps' 46°, 500 m at 70°), and in that hemisphere's winter
+// up to 1,300 m lower outside the tropics, half that in the months either side. A rule of thumb.
+export function snowLineAt( lat, date = new Date() ) {
+
+	const far = Math.abs( lat );
+	const always = far <= 25 ? 5000 : far <= 70 ? 5000 - ( far - 25 ) * 100 : Math.max( 0, 500 - ( far - 70 ) * 50 );
+	const month = ( date.getMonth() + ( lat < 0 ? 6 : 0 ) ) % 12;
+	const season = month === 11 || month <= 1 ? 1 : month === 10 || month === 2 ? 0.75 : month === 9 || month === 3 ? 0.35 : 0;
+	return always - 1300 * season * Math.max( 0, Math.min( 1, ( far - 15 ) / 25 ) );
+
+}
 
 // As make-city.py: widths (m), typical heights, styles and colours.
 const ROADS = { motorway: 14, trunk: 13, primary: 12, secondary: 11, tertiary: 10, unclassified: 8, residential: 8, living_street: 6, service: 5, pedestrian: 7, track: 4, unknown: 6 };
@@ -196,10 +209,14 @@ async function release( fetcher ) {
 // lat, lon: the middle; half: the square's half side (m); decodeElevation( url ) -> { width, height,
 // data } (RGBA bytes); progress( share, label ). Answers the city as loadCity gives it (the ground
 // read: heights in m and each spot's kind), and how long each part took.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch } ) {
+// For an area joined to one already built (the next square over, main.js's outskirts): `cos`, the
+// first one's own east-west scale, so both lie on one flat map and their streets meet; and `shift`,
+// how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
+// its grid, and where its middle is from this one's, m), so the heights meet at the join.
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null } ) {
 
 	const began = Date.now();
-	const cos0 = Math.cos( lat * Math.PI / 180 );
+	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
 	const project = ( la, lo ) => [ ( lo - lon ) * Math.PI / 180 * R * cos0, ( la - lat ) * Math.PI / 180 * R ];
 	// The square's half side: as asked, or (below) by how built-up the place is.
 	let half = asked ?? 1100, south, north, west, east;
@@ -479,6 +496,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// How high the place is (m above the sea), before its waters are brought to 0: for its climate.
 	let raised = 0;
 	for ( let i = 0; i < heights.length; i ++ ) raised += ( Number.isFinite( heights[ i ] ) ? heights[ i ] : 0 ) / heights.length;
+	// Each spot's real height above the sea (the ground is moved down to its waters further on): the snow's.
+	const real = heights.slice();
 
 	// A row or column of the model that's far off both its neighbours 30 m either side, which agree
 	// with each other, is a fault in it: it takes their middle.
@@ -560,7 +579,23 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
-	{
+	const before = heights.slice();
+	if ( shift ) {
+
+		// Joined to an area already built: moved down as that one was at its nearest spot, so the two
+		// meet. A water that comes out at its level is sailed like its own; one higher up stays a patch.
+		const { columns: sc, rows: sr, spacing: ss, half: sh, values, dx, dy } = shift;
+		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+			const x = - half + c * spacing - dx, y = half - r * spacing - dy;
+			const cc = Math.min( sc - 1, Math.max( 0, Math.round( ( x + sh ) / ss ) ) ), rr = Math.min( sr - 1, Math.max( 0, Math.round( ( sh - y ) / ss ) ) );
+			const i = r * columns + c;
+			heights[ i ] -= values[ rr * sc + cc ];
+			if ( kinds[ i ] === LAKE && heights[ i ] < 1.2 ) kinds[ i ] = SEA;
+
+		}
+
+	} else {
 
 		const level = new Float32Array( columns * rows ).fill( NaN ), seen = new Uint8Array( columns * rows );
 		const queue = new Int32Array( columns * rows );
@@ -650,6 +685,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// How far each spot was moved down: an area joined to this one later is moved the same.
+	const moved = new Float32Array( heights.length );
+	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
 
 	// Outside the town the ground is what covers it: a mapped wood is forest, and land nobody mapped,
@@ -659,6 +697,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	{
 
 		const tally = {};
+		const snowLine = snowLineAt( lat );
+		counts.snowLine = Math.round( snowLine );
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 			const i = r * columns + c;
@@ -671,6 +711,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );
 				if ( slope > 1.05 ) kinds[ i ] = ROCK;
+
+			}
+			// Above the snow line: snow, in patches over its lowest 200 m; a forest there is a snowy one,
+			// and a cliff stays bare rock.
+			if ( kinds[ i ] !== ROCK && real[ i ] > snowLine - 200 ) {
+
+				const patch = ( hash( `${ Math.floor( x / 40 ) },${ Math.floor( y / 40 ) }s` ) % 1000 ) / 1000;
+				if ( real[ i ] > snowLine - 200 * patch ) kinds[ i ] = kinds[ i ] === FOREST ? FROST : SNOW;
 
 			}
 			if ( kinds[ i ] !== was ) tally[ KINDS[ kinds[ i ] ] ] = ( tally[ KINDS[ kinds[ i ] ] ] ?? 0 ) + 1;
@@ -698,9 +746,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	const start = nearest ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0,
+		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds },
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
 		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: [],
 	};
 	progress( 0.9, 'Nearly there' );

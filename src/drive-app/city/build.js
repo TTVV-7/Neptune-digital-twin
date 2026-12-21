@@ -46,7 +46,7 @@ const SHORE = 0.8;
 const KIND_COLOURS = {
 	land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab,
 	// Outside a town, by what covers the ground (place.js, from the open map's land cover).
-	forest: 0x4d6b40, scrub: 0x8e9a62, meadow: 0x95b466, crop: 0xbfb56c, rock: 0x8c8982, snow: 0xeef2f5, tundra: 0x8b8f66, marsh: 0x6c8c62, bare: 0xb5a688,
+	forest: 0x4d6b40, scrub: 0x8e9a62, meadow: 0x95b466, crop: 0xbfb56c, rock: 0x8c8982, snow: 0xeef2f5, tundra: 0x8b8f66, marsh: 0x6c8c62, bare: 0xb5a688, frost: 0xe4eaee,
 };
 // Fields' own colours, one to a field (a block some 150 m across, set a little askew).
 const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => new Color( hex ) );
@@ -432,6 +432,34 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 
 }
 
+// A square next to a place already built (outskirts.js): its ground, streets and buildings only, a
+// part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
+export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
+
+	const group = new Group();
+	group.name = 'outskirt';
+	const colliders = new Group();
+	colliders.name = 'ground';
+	group.add( colliders );
+	const ground = city.ground;
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	colliders.add( buildGround( ground, city, look ) );
+	await pause();
+	buildRoads( city, colliders, group, at );
+	await pause();
+	// (A dense square's buildings a thousand or so at a time.)
+	const footprints = [];
+	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
+
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1 } ) );
+		await pause();
+
+	}
+
+	return { group, colliders, heightAt: at, footprints };
+
+}
+
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
 function buildGround( ground, city = null, look = null ) {
@@ -563,6 +591,9 @@ diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 // Streets: a strip each, mitred at the bends, at its kind's lift (bridges at their heights, with a
 // deck under them), and lines down the middle of the wider ones.
 function buildRoads( city, colliders, group, at ) {
+
+	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
+	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
 
 	const roads = new Builder( { uv: true } );
 	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
@@ -862,10 +893,17 @@ function buildRoads( city, colliders, group, at ) {
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
 
+				// A strip down each side, from just under the asphalt's edge out to the ground there:
+				// tilted as the street is across a slope, and nothing of it under the street to show
+				// through the asphalt's lower side (one flat slab at the middle's height did).
 				const wa = sides[ i ].clone().multiplyScalar( walk ), wb = sides[ i + 1 ].clone().multiplyScalar( walk );
-				const ya = level[ i ] + LIFT.walk, yb = level[ i + 1 ] + LIFT.walk;
 				const l0 = a.clone().add( wa ), r0 = a.clone().sub( wa ), l1 = b.clone().add( wb ), r1 = b.clone().sub( wb );
-				walks.quad( [ - l0.x, ya, l0.y ], [ - r0.x, ya, r0.y ], [ - r1.x, yb, r1.y ], [ - l1.x, yb, l1.y ] );
+				const out = ( q, i ) => Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + LIFT.walk;
+				const under = c => [ c[ 0 ], c[ 1 ] - ( lift - LIFT.walk ), c[ 2 ] ];
+				// (None where it would lie across another street's asphalt, at a junction's mouth.)
+				const onStreet = ( p0, p1, c0, c1 ) => asphaltNear( ( p0.x + p1.x - c0[ 0 ] - c1[ 0 ] ) / 4, ( p0.y + p1.y + c0[ 2 ] + c1[ 2 ] ) / 4, - 1 );
+				if ( ! onStreet( l0, l1, corners[ 0 ], corners[ 3 ] ) ) walks.quad( [ - l0.x, out( l0, i ), l0.y ], under( corners[ 0 ] ), under( corners[ 3 ] ), [ - l1.x, out( l1, i + 1 ), l1.y ] );
+				if ( ! onStreet( r0, r1, corners[ 1 ], corners[ 2 ] ) ) walks.quad( under( corners[ 1 ] ), [ - r0.x, out( r0, i ), r0.y ], [ - r1.x, out( r1, i + 1 ), r1.y ], under( corners[ 2 ] ) );
 
 			}
 			if ( heights && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
