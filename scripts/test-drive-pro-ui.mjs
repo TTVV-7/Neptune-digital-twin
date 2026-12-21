@@ -63,7 +63,7 @@ const RIDES = [ 'Sports coupe', 'Monster truck', 'City bus', 'Hovercraft', 'Luna
 const CARS = [
 	'Muscle car', 'Golf cart', 'Tuk-tuk', 'Scooter', 'Ice-cream van', 'Dirt bike', 'Lawn tractor', 'Retro wedge', 'Formula racer',
 	'Neon racer', 'Night cruiser', 'Dune buggy', 'Farm truck', 'Police cruiser', 'Hypercar', 'Cyber muscle',
-	'Sport bike', 'Chopper', 'Delivery moped',
+	'Sport bike', 'Chopper', 'Delivery moped', 'Trail scooter',
 ];
 const LEVEL_CARS = CARS.slice( 1, 9 );
 const PASS_CARS = CARS.slice( 9 );
@@ -357,12 +357,19 @@ async function dropIn( page ) {
 
 }
 
+// A ride's button or tab by its name, which its text starts with: "Scooter", not "Trail scooter".
+function named( name ) {
+
+	return new RegExp( `^${ name.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) }` );
+
+}
+
 // Change ride from the pause menu, and drive on.
 async function swapTo( page, name ) {
 
 	await page.keyboard.press( 'Escape' );
 	await page.locator( '#pause' ).waitFor();
-	await page.locator( '#pause .vehicle', { hasText: name } ).click();
+	await page.locator( '#pause .vehicle', { hasText: named( name ) } ).click();
 	await page.waitForFunction( ride => window.drive.mode === 'driving' && window.drive.driver.entry.state.name === ride, name, { timeout: 30000 } );
 
 }
@@ -1286,7 +1293,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 			[ 'Monster truck', 'black', 'flames', 'smoke', 'fireworks', 'green', 'shift' ], [ 'City bus', 'teal', 'checker', 'none', 'bubbles', 'red', 'satin' ], [ 'Hovercraft', 'pink', 'number', 'sparkle', 'comet', 'ice', 'pearl' ],
 		] ) {
 
-			await garage.locator( '.ride-tab', { hasText: name } ).click();
+			await garage.locator( '.ride-tab', { hasText: named( name ) } ).click();
 			await page.waitForFunction( ride => window.drive.garage.preview.model?.name === ride, name, { timeout: 20000 } );
 			await pick( 'colour', colour );
 			await pick( 'finish', finish );
@@ -1306,7 +1313,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 		// on it would: Trail stays lit.
 		const rideShown = async name => {
 
-			await garage.locator( '.ride-tab', { hasText: name } ).click();
+			await garage.locator( '.ride-tab', { hasText: named( name ) } ).click();
 			await page.waitForFunction( ride => window.drive.garage.preview.model?.name === ride, name, { timeout: 20000 } );
 			await waitFrames( page, 30 );
 
@@ -1385,7 +1392,7 @@ describe( 'Supporter Pass, with ?pro=1 on this computer', () => {
 		const show = async name => {
 
 			const was = await page.evaluate( () => window.drive.garage.preview.model.uuid );
-			await garage.locator( '.ride-tab', { hasText: name } ).click();
+			await garage.locator( '.ride-tab', { hasText: named( name ) } ).click();
 			await page.waitForFunction( was => window.drive.garage.preview.model?.uuid !== was, was, { timeout: 60000 } );
 
 		};
@@ -2485,7 +2492,9 @@ describe( 'The Garage on a phone', () => {
 // The small odd cars, shorter than a car (see the size check).
 const SMALL = [ 'golf-cart', 'tuk-tuk', 'lawn-tractor' ];
 // The two-wheelers (add-drive-car.mjs's --bike), a motorbike's size and narrow.
-const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter' ];
+const BIKES = [ 'sport-bike', 'chopper', 'dirt-bike', 'delivery-moped', 'e-scooter', 'trail-scooter' ];
+// The stand-up ones among them, shorter: a kick scooter's deck between its wheels.
+const KICK = [ 'trail-scooter' ];
 // How to tell a car's front from its back (its front axle is the one at -z, see add-drive-car.mjs),
 // each by something that turns round with the car: narrower, the steering axle's track narrower
 // than the rear's; smaller, its tyres smaller; short-nose, the front overhang (nose to front axle)
@@ -2520,6 +2529,7 @@ const FACING = {
 	'dirt-bike': [ 'nose-high' ],
 	'delivery-moped': [ 'nose-high' ],
 	'e-scooter': [ 'nose-high' ],
+	'trail-scooter': [ 'nose-high' ],
 };
 
 function overhangs( car ) {
@@ -2597,7 +2607,7 @@ describe( 'World Drive\'s cars', () => {
 			if ( BIKES.includes( car.id ) ) {
 
 				// A two-wheeler: a motorbike's size, its front wheel (at -z) steering, both in the middle.
-				assert.ok( car.bike && length >= 1.6 && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
+				assert.ok( car.bike && length >= ( KICK.includes( car.id ) ? 1.1 : 1.6 ) && length <= 2.8 && width < 1.2 && height < 1.6, `${ car.id } ${ JSON.stringify( car.dimensions ) }` );
 				assert.deepEqual( car.wheels.map( wheel => [ wheel.steers, Math.sign( wheel.at[ 2 ] ), Math.abs( wheel.at[ 0 ] ) < 0.1 ] ).sort(), [ [ false, 1, true ], [ true, - 1, true ] ], car.id );
 				car.peak = await peakOf( new URL( car.file, folder ) );
 				for ( const fact of FACING[ car.id ] ) assert.ok( FACTS[ fact ]( car ), `${ car.id } faces the wrong way: not ${ fact } (${ JSON.stringify( { wheels: car.wheels, peak: car.peak } ) })` );
@@ -2839,7 +2849,7 @@ describe( 'World Drive\'s cars', () => {
 		assert.deepEqual( paintable.sort(), [ 'Cyber muscle', 'Lawn tractor', 'Muscle car', 'Tuk-tuk' ] );
 		for ( const name of CARS.slice( 1 ) ) {
 
-			await garage.locator( '.ride-tab', { hasText: name } ).click();
+			await garage.locator( '.ride-tab', { hasText: named( name ) } ).click();
 			const plain = paintable.includes( name );
 			await page.waitForFunction( ( [ ride, plain ] ) => window.drive.garage.preview.model?.name === ride && window.drive.garage.vehicle.paintable === plain, [ name, plain ], { timeout: 20000 } );
 			if ( plain ) {

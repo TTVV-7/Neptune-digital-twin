@@ -84,6 +84,7 @@ const RIDES = {
 	'dirt-bike': 'small',
 	'delivery-moped': 'small',
 	'e-scooter': 'electric',
+	'trail-scooter': 'electric',
 };
 
 export function profileOf( vehicle ) {
