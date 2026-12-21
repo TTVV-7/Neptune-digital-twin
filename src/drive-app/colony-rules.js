@@ -2040,41 +2040,37 @@ export function claimGoal( colony, id, now ) {
 // --- A colony from before the plan (Tom, 2026-12-19: "it's remaking my whole thing mid-game, which
 // is making it more confusing"). Its buildings stand where they were put, off the plan's plots.
 export const offPlan = colony => planned( colony ) ? colony.places.filter( place => plotAt( place.x, place.y )?.k !== place.k ) : [];
-// Moves every building that's off the plan onto a free plot of its kind (nearest the lander first),
-// its Mk kept; one the plan has no plot left for is taken down, its cost back in full. The zones
-// painted before the plan go. { ok, colony, moved, sold, reason ('none') }.
+// Which of them have a free plot of their kind to go to (nearest the lander first): [ { place, plot } ].
+export function movable( colony ) {
+
+	const taken = new Set( [ ...colony.places, ...colony.sites ?? [] ].map( place => `${ place.x },${ place.y }` ) );
+	const moves = [];
+	for ( const place of offPlan( colony ) ) {
+
+		const plot = PLOTS.filter( one => one.k === place.k && ! taken.has( `${ one.x },${ one.y }` ) ).sort( ( a, b ) => Math.hypot( a.x - 5, a.y - 5 ) - Math.hypot( b.x - 5, b.y - 5 ) )[ 0 ];
+		if ( ! plot ) continue;
+		taken.add( `${ plot.x },${ plot.y }` );
+		moves.push( { place, plot } );
+
+	}
+	return moves;
+
+}
+// Moves those onto their plots, their Mk kept. One with no plot left stays standing and working
+// where it is: a tidy-up never costs a building (Tom's own town would have lost 17 of 99 and a fifth
+// of its people). Zones painted before the plan stay too: they aren't drawn, and still add to the stores
+// built on them. { ok, colony, moved, stay, reason ('none') }.
 export function replan( colony, now ) {
 
 	const run = runColony( colony, now );
-	const off = offPlan( run );
-	if ( ! off.length && ! Object.keys( run.zones ?? {} ).length ) return { ok: false, reason: 'none', colony: run };
-	const kept = run.places.filter( place => ! off.includes( place ) );
-	const taken = new Set( [ ...kept, ...run.sites ?? [] ].map( place => `${ place.x },${ place.y }` ) );
+	const moves = movable( run );
+	if ( ! moves.length ) return { ok: false, reason: 'none', colony: run };
+	const to = new Map( moves.map( ( { place, plot } ) => [ place, plot ] ) );
 	const explored = new Set( run.explored ?? [] );
-	let moved = 0, sold = 0;
-	for ( const place of off ) {
-
-		const plot = PLOTS.filter( one => one.k === place.k && ! taken.has( `${ one.x },${ one.y }` ) ).sort( ( a, b ) => Math.hypot( a.x - 5, a.y - 5 ) - Math.hypot( b.x - 5, b.y - 5 ) )[ 0 ];
-		if ( ! plot ) {
-
-			for ( const [ res, n ] of Object.entries( placeCost( place ) ) ) run.stock[ res ] = ( run.stock[ res ] ?? 0 ) + n;
-			sold ++;
-			continue;
-
-		}
-		taken.add( `${ plot.x },${ plot.y }` );
-		kept.push( { ...place, x: plot.x, y: plot.y } );
-		if ( districtOf( plot.d ).far ) explored.add( plot.d );
-		moved ++;
-
-	}
-	run.places = kept;
+	for ( const { plot } of moves ) if ( districtOf( plot.d ).far ) explored.add( plot.d );
+	run.places = run.places.map( place => to.has( place ) ? { ...place, x: to.get( place ).x, y: to.get( place ).y } : place );
 	run.explored = [ ...explored ];
-	run.zones = {};
-	const store = storeOf( run );
-	for ( const { id } of RESOURCES ) run.stock[ id ] = Math.min( Math.max( capOf( store, id ), colony.stock[ id ] ?? 0 ), run.stock[ id ] );
-	run.people = Math.min( run.people, homesOf( run ) );
-	return { ok: true, colony: run, moved, sold };
+	return { ok: true, colony: run, moved: moves.length, stay: offPlan( run ).length };
 
 }
 // A new colony in place of this one (what's been sent to Earth and given to the sky is kept).
