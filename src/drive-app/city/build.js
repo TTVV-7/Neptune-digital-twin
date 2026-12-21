@@ -1,4 +1,5 @@
 import { SURFACE_GLSL } from './surface.js';
+import { buildTunnels } from './tunnels.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -417,6 +418,9 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 
 	colliders.add( buildGround( ground, city, look ) );
 	buildRoads( city, colliders, group, at );
+	const tunnels = buildTunnels( city );
+	colliders.add( tunnels.group );
+	group.add( tunnels.cover );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
@@ -446,6 +450,9 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	colliders.add( buildGround( ground, city, look ) );
 	await pause();
 	buildRoads( city, colliders, group, at );
+	const tunnels = buildTunnels( city );
+	colliders.add( tunnels.group );
+	group.add( tunnels.cover );
 	await pause();
 	// (A dense square's buildings a thousand or so at a time.)
 	const footprints = [];
@@ -457,6 +464,40 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	}
 
 	return { group, colliders, heightAt: at, footprints };
+
+}
+
+// The grid squares over a tunnel's mouths: where its road is 1.5 to 9 m under the ground, the first
+// stretch in from a portal (tunnels.js lines it from there on).
+export function tunnelMouths( ground, roads ) {
+
+	const { columns, rows, spacing, west, north } = ground;
+	const open = new Set();
+	for ( const [ line, width, , heights, , , bored ] of roads ) {
+
+		if ( ! bored || ! heights ) continue;
+		// (Looked at every 2.5 m or so: a hillside can rise from nothing to 9 m over the road in 10 m.)
+		const points = [];
+		for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+			const x0 = line[ i ] / 10, y0 = line[ i + 1 ] / 10, x1 = line[ i + 2 ] / 10, y1 = line[ i + 3 ] / 10;
+			const h0 = heights[ i / 2 ] / 10, h1 = heights[ i / 2 + 1 ] / 10, steps = Math.max( 1, Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / 2.5 ) );
+			for ( let k = 0; k <= steps; k ++ ) points.push( [ x0 + ( x1 - x0 ) * k / steps, y0 + ( y1 - y0 ) * k / steps, h0 + ( h1 - h0 ) * k / steps ] );
+
+		}
+
+		for ( const [ x, y, h ] of points ) {
+
+			const under = groundHeight( ground, x, y ) - h;
+			if ( under < 1.5 || under > 9 ) continue;
+			const reach = width / 2 + 2;
+			for ( let cx = Math.floor( ( x - reach - west ) / spacing ); cx <= Math.floor( ( x + reach - west ) / spacing ); cx ++ ) for ( let cy = Math.floor( ( north - y - reach ) / spacing ); cy <= Math.floor( ( north - y + reach ) / spacing ); cy ++ ) if ( cx >= 0 && cy >= 0 && cx < columns - 1 && cy < rows - 1 ) open.add( cy * columns + cx );
+
+		}
+
+	}
+
+	return open;
 
 }
 
@@ -514,11 +555,13 @@ function buildGround( ground, city = null, look = null ) {
 
 	}
 
-	const index = [];
+	const index = [], mouths = tunnelMouths( ground, city?.roads ?? [] );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
 		if ( kinds[ a ] === sea && kinds[ b ] === sea && kinds[ d ] === sea && kinds[ e ] === sea ) continue;
+		// (A tunnel's mouth: the hillside left open where the road goes in under it.)
+		if ( mouths.has( r * columns + c ) ) continue;
 		index.push( a, d, b, b, d, e );
 
 	}

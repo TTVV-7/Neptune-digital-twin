@@ -22,6 +22,9 @@ const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, M
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
 const COVER = { forest: FOREST, mangrove: FOREST, shrub: SCRUB, grass: MEADOW, crop: CROP, barren: BARE, snow: SNOW, moss: TUNDRA, wetland: MARSH };
 const SEA_BED = - 3;
+// Hung bridges' paint by name, where it's known (most are grey); place.js's hang().
+const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /tsing ma|akashi|storeb|humber|great belt/i, 0xc8c9c4 ], [ /25 de abril|ponte 25/i, 0xb2362a ], [ /bay bridge|verrazz|george washington|brooklyn|manhattan/i, 0x8f9a9e ] ];
+const colourOf = name => PAINT.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0x8f9a9e;
 
 // How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
 // 5,000 m in the tropics, 2,900 m at the Alps' 46°, 500 m at 70°), and in that hemisphere's winter
@@ -405,6 +408,34 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	};
 
+	// How much of a way a flag covers (0 to 1), from Overture's road_flags ([ { values, between } ]).
+	const share = ( flags, flag ) => {
+
+		if ( ! flags || ! flags.includes( flag ) ) return 0;
+		try {
+
+			let sum = 0;
+			for ( const rule of JSON.parse( flags ) ) if ( rule.values?.includes( flag ) ) sum += rule.between ? rule.between[ 1 ] - rule.between[ 0 ] : 1;
+			return Math.min( 1, sum );
+
+		} catch { return 1; }
+
+	};
+	// A line with a point at least every `step` m.
+	const densify = ( line, step ) => {
+
+		const out = [ line[ 0 ] ];
+		for ( let i = 1; i < line.length; i ++ ) {
+
+			const [ x0, y0 ] = line[ i - 1 ], [ x1, y1 ] = line[ i ], n = Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / step );
+			for ( let k = 1; k <= n; k ++ ) out.push( [ x0 + ( x1 - x0 ) * k / n, y0 + ( y1 - y0 ) * k / n ] );
+
+		}
+
+		return out;
+
+	};
+
 	// A street cut into runs of about 50 m, so a pinch between two houses narrows only its own run.
 	const runs = line => {
 
@@ -440,20 +471,95 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
-	const roads = [];
+	const roads = [], decked = [], bored = [], deckNames = new Map(), suspended = [];
+	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	let nearest = null;
-	for ( const [ type, line, p ] of ways.layers.segment ?? [] ) {
+	// A way flagged a tunnel or a bridge for only part of its length (a motorway with a tunnel in
+	// the middle): its tiles' pieces joined back up by id, then cut where the flags start and stop,
+	// so each part comes as its own way with { tunnel, bridge } set.
+	const segments = [], parted = new Map();
+	for ( const s of ways.layers.segment ?? [] ) {
+
+		const p = s[ 2 ];
+		if ( s[ 0 ] === 2 && p.id && /is_tunnel|is_bridge/.test( p.road_flags ?? '' ) ) {
+
+			if ( ! parted.has( p.id ) ) parted.set( p.id, { p, pieces: [] } );
+			parted.get( p.id ).pieces.push( s[ 1 ] );
+
+		} else segments.push( s );
+
+	}
+
+	for ( const { p, pieces } of parted.values() ) {
+
+		const near = ( a, b ) => Math.abs( a[ 0 ] - b[ 0 ] ) + Math.abs( a[ 1 ] - b[ 1 ] ) < 1.5;
+		// The first piece: the one whose start no other piece ends at.
+		let first = pieces.findIndex( a => ! pieces.some( b => b !== a && near( b[ b.length - 1 ], a[ 0 ] ) ) );
+		const left = new Set( pieces.keys() );
+		let line = null;
+		if ( first >= 0 ) {
+
+			line = [ ...pieces[ first ] ];
+			left.delete( first );
+			for ( let more = true; more && left.size; ) {
+
+				more = false;
+				for ( const i of left ) if ( near( line[ line.length - 1 ], pieces[ i ][ 0 ] ) ) { line.push( ...pieces[ i ].slice( 1 ) ); left.delete( i ); more = true; break; }
+
+			}
+
+		}
+
+		let rules = null;
+		try { rules = JSON.parse( p.road_flags ); } catch { /* as one */ }
+		if ( ! line || left.size || ! Array.isArray( rules ) ) { for ( const piece of pieces ) segments.push( [ 2, piece, p ] ); continue; }
+
+		// Lengths along the joined line, and its cuts at every flag's start and end.
+		const along = [ 0 ];
+		for ( let i = 1; i < line.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) );
+		const total = along[ along.length - 1 ];
+		const cuts = new Set( [ 0, 1 ] );
+		for ( const rule of rules ) if ( rule.between ) { cuts.add( rule.between[ 0 ] ); cuts.add( rule.between[ 1 ] ); }
+		const sorted = [ ...cuts ].filter( f => f >= 0 && f <= 1 ).sort( ( a, b ) => a - b );
+		const at = d => {
+
+			let i = 1;
+			while ( i < along.length - 1 && along[ i ] < d ) i ++;
+			const t = along[ i ] > along[ i - 1 ] ? ( d - along[ i - 1 ] ) / ( along[ i ] - along[ i - 1 ] ) : 0;
+			return [ line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * t, line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * t ];
+
+		};
+		for ( let k = 1; k < sorted.length; k ++ ) {
+
+			const f0 = sorted[ k - 1 ], f1 = sorted[ k ], mid = ( f0 + f1 ) / 2;
+			if ( ( f1 - f0 ) * total < 1 ) continue;
+			const has = flag => rules.some( rule => rule.values?.includes( flag ) && ( ! rule.between || ( rule.between[ 0 ] <= mid && mid <= rule.between[ 1 ] ) ) );
+			const d0 = f0 * total, d1 = f1 * total, part = [ at( d0 ) ];
+			for ( let i = 0; i < line.length; i ++ ) if ( along[ i ] > d0 && along[ i ] < d1 ) part.push( line[ i ] );
+			part.push( at( d1 ) );
+			segments.push( [ 2, part, p, { tunnel: has( 'is_tunnel' ), bridge: has( 'is_bridge' ) } ] );
+
+		}
+
+	}
+
+	for ( const [ type, line, p, flags ] of segments ) {
 
 		if ( type !== 2 || p.subtype !== 'road' ) continue;
 		const kind = p.class ?? 'unknown';
 		const path = PATHS[ kind ];
 		let width = path ?? ROADS[ kind ];
 		if ( ! width ) continue;
-		if ( /is_tunnel|is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
+		if ( /is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
+		// A tunnel (most of it flagged so): through the hill, straight from portal to portal.
+		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
+		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
+		// final, with points every 20 m so a long span can rise and fall.
+		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
 		const mapped = width;
-		for ( const whole of clipLine( line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
+		for ( const whole of clipLine( bridge || tunnel ? densify( line, 20 ) : line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
 
 			// An old town's lane is as wide as its houses leave it, whatever its class says: with
 			// sidewalks (2.5 m a side from 6 m up) where they fit, without where they don't.
@@ -467,6 +573,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			for ( let i = 1; i < piece.length; i ++ ) length += Math.hypot( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] );
 			if ( length < 1 ) continue;
 			const cls = path ? 'path' : kind === 'motorway' || kind === 'trunk' || kind === 'primary' || kind === 'secondary' ? 'major' : 'minor';
+			if ( tunnel ) bored.push( roads.length );
+			else if ( bridge ) { decked.push( roads.length ); deckNames.set( roads.length, nameOf( p ) ); }
 			roads.push( [ dm( piece ), width, cls ] );
 			// Where a drive starts: on the street nearest the middle.
 			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
@@ -689,6 +797,156 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const moved = new Float32Array( heights.length );
 	for ( let i = 0; i < heights.length; i ++ ) moved[ i ] = before[ i ] - heights[ i ];
 	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
+	counts.bridges = deckBridges();
+	counts.tunnels = deckBridges( bored, true );
+
+	// Bridges' decks (as make-city.py's): the pieces of bridge that join end to end are one run; it
+	// leaves the ground at its free ends and rises from each at a gentle grade toward its middle, to
+	// a top by its length (a long one over a strait high enough for ships), never under the ground.
+	function deckBridges( list = decked, tunnel = false ) {
+
+		const ground = ( x, y ) => {
+
+			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
+			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
+			const top = heights[ i ] + ( heights[ i + 1 ] - heights[ i ] ) * fc, low = heights[ i + columns ] + ( heights[ i + columns + 1 ] - heights[ i + columns ] ) * fc;
+			return top + ( low - top ) * fr;
+
+		};
+		// Ends within 2 m of each other are one joint.
+		const parent = list.map( ( _, i ) => i );
+		const root = i => parent[ i ] === i ? i : parent[ i ] = root( parent[ i ] );
+		const joints = new Map(), keyOf = ( x, y ) => `${ Math.round( x / 20 ) },${ Math.round( y / 20 ) }`;
+		const endsOf = k => { const line = roads[ list[ k ] ][ 0 ]; return [ [ line[ 0 ], line[ 1 ] ], [ line[ line.length - 2 ], line[ line.length - 1 ] ] ]; };
+		list.forEach( ( _, k ) => {
+
+			for ( const [ x, y ] of endsOf( k ) ) {
+
+				for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) for ( const [ j, jx, jy ] of joints.get( `${ Math.round( x / 20 ) + dx },${ Math.round( y / 20 ) + dy }` ) ?? [] ) if ( Math.hypot( jx - x, jy - y ) <= 20 ) parent[ root( j ) ] = root( k );
+				const key = keyOf( x, y );
+				if ( ! joints.has( key ) ) joints.set( key, [] );
+				joints.get( key ).push( [ k, x, y ] );
+
+			}
+
+		} );
+		const groups = new Map();
+		list.forEach( ( _, k ) => { const r = root( k ); if ( ! groups.has( r ) ) groups.set( r, [] ); groups.get( r ).push( k ); } );
+		let made = 0;
+		for ( const run of groups.values() ) {
+
+			// Its free ends: an end no other piece of the run meets.
+			const ends = [];
+			let length = 0;
+			for ( const k of run ) {
+
+				const line = roads[ list[ k ] ][ 0 ];
+				for ( let i = 2; i < line.length; i += 2 ) length += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10;
+				for ( const [ x, y ] of endsOf( k ) ) {
+
+					let met = false;
+					for ( const j of run ) if ( j !== k ) for ( const [ ex, ey ] of endsOf( j ) ) if ( Math.hypot( ex - x, ey - y ) <= 20 ) met = true;
+					if ( ! met ) ends.push( [ x / 10, y / 10, Math.max( 0, ground( x / 10, y / 10 ) ) ] );
+
+				}
+
+			}
+
+			if ( ! ends.length ) continue;
+			// (Its highest: `rise` over the water or valley floor it crosses (its lower end, at most 10 m up),
+			// or level with its higher end where that's higher: a bridge between two cliffs runs across flat.)
+			const rise = Math.max( 2.5, Math.min( 67, length * ( length > 600 ? 0.03 : 0.045 ) ) ), grade = length > 600 ? 0.05 : 0.07;
+			const highest = Math.max( ...ends.map( e => e[ 2 ] ), Math.min( 10, ...ends.map( e => e[ 2 ] ) ) + rise );
+			for ( const k of run ) {
+
+				const road = roads[ list[ k ] ], line = road[ 0 ], out = [];
+				for ( let i = 0; i < line.length; i += 2 ) {
+
+					const x = line[ i ] / 10, y = line[ i + 1 ] / 10;
+					const near = ends.map( ( [ ex, ey, g ] ) => [ Math.hypot( x - ex, y - ey ), g ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+					const base = near.length > 1 && near[ 0 ][ 0 ] + near[ 1 ][ 0 ] > 0 ? ( near[ 0 ][ 1 ] * near[ 1 ][ 0 ] + near[ 1 ][ 1 ] * near[ 0 ][ 0 ] ) / ( near[ 0 ][ 0 ] + near[ 1 ][ 0 ] ) : near[ 0 ][ 1 ];
+					// (A tunnel runs straight from portal to portal, under whatever's over it.)
+					out.push( Math.round( ( tunnel ? base : Math.max( Math.max( base, Math.min( base + near[ 0 ][ 0 ] * grade, highest ) ), ground( x, y ) + 0.5 ) ) * 10 ) );
+
+				}
+
+				road[ 3 ] = out;
+				if ( tunnel ) { road[ 4 ] = null; road[ 5 ] = 0; road[ 6 ] = 1; }
+
+			}
+
+			made ++;
+			if ( ! tunnel ) hang( run, ends, length );
+
+		}
+
+		return made;
+
+	}
+
+	// A long straight bridge over the water (a strait's or a bay's, a kilometre and more, a main
+	// street's) is hung from two towers by cables, as such bridges are: landmarks.js draws them from
+	// this, the same as the Lions Gate's. Its towers stand a sixth of the way in from each shore.
+	function hang( run, ends, length ) {
+
+		const mains = run.filter( k => roads[ decked[ k ] ][ 2 ] === 'major' );
+		if ( length < 1000 || ! mains.length || ends.length < 2 ) return;
+		let a = ends[ 0 ], b = ends[ 1 ], far = 0;
+		for ( const p of ends ) for ( const q of ends ) { const d = Math.hypot( p[ 0 ] - q[ 0 ], p[ 1 ] - q[ 1 ] ); if ( d > far ) { far = d; a = p; b = q; } }
+		if ( far < 900 || far / length < 0.85 ) return;
+		if ( a[ 1 ] > b[ 1 ] ) [ a, b ] = [ b, a ];
+		// (Its other carriageway, a run of its own, is the same bridge.)
+		const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
+		if ( suspended.some( o => Math.hypot( ( o.line[ 0 ] + o.line[ 2 ] ) / 2 - mid[ 0 ], ( o.line[ 1 ] + o.line[ 3 ] ) / 2 - mid[ 1 ] ) < 150 ) ) return;
+		const dir = [ ( b[ 0 ] - a[ 0 ] ) / far, ( b[ 1 ] - a[ 1 ] ) / far ];
+		// The deck along it, every 10 m: the nearest main piece's height there; and how wide its
+		// pieces (with the paths beside it) reach either side.
+		const points = [];
+		let reach = 0;
+		for ( const k of run ) {
+
+			const [ line, , cls, deck ] = roads[ decked[ k ] ];
+			for ( let i = 0; i < line.length; i += 2 ) {
+
+				const x = line[ i ] / 10 - a[ 0 ], y = line[ i + 1 ] / 10 - a[ 1 ], d = x * dir[ 0 ] + y * dir[ 1 ], side = Math.abs( - x * dir[ 1 ] + y * dir[ 0 ] );
+				if ( side > 30 ) continue;
+				reach = Math.max( reach, side + roads[ decked[ k ] ][ 1 ] / 2 );
+				if ( cls === 'major' && side < 14 ) points.push( [ d, deck[ i / 2 ] / 10 ] );
+
+			}
+
+		}
+
+		if ( points.length < 4 ) return;
+		const deck = [];
+		for ( let d = 0; d <= far; d += 10 ) {
+
+			let best = null, least = Infinity;
+			for ( const [ pd, h ] of points ) if ( Math.abs( pd - d ) < least ) { least = Math.abs( pd - d ); best = h; }
+			deck.push( [ d, + best.toFixed( 1 ) ] );
+
+		}
+
+		// Over the water: from the first spot the ground's under the sea to the last.
+		let wet0 = - 1, wet1 = - 1;
+		for ( let d = 0; d <= far; d += 10 ) {
+
+			const c = Math.round( ( a[ 0 ] + dir[ 0 ] * d + half ) / spacing ), r = Math.round( ( half - a[ 1 ] - dir[ 1 ] * d ) / spacing );
+			if ( c < 0 || r < 0 || c >= columns || r >= rows || kinds[ r * columns + c ] !== SEA ) continue;
+			if ( wet0 < 0 ) wet0 = d;
+			wet1 = d;
+
+		}
+
+		if ( wet0 < 0 || wet1 - wet0 < 0.5 * far ) return;
+		const towers = [ wet0 + ( wet1 - wet0 ) / 6, wet1 - ( wet1 - wet0 ) / 6 ].map( Math.round );
+		const at = d => deck[ Math.min( deck.length - 1, Math.round( d / 10 ) ) ][ 1 ];
+		const name = mains.map( k => deckNames.get( decked[ k ] ) ).find( n => n && /bridge|br[uü]cke|pont|puente|ponte|brug|bro\b|most/i.test( n ) ) ?? '';
+		suspended.push( { id: `bridge-${ suspended.length }`, name, code: true, colour: colourOf( name ), wide: Math.max( 9, Math.min( 20, reach + 1 ) ),
+			line: [ + a[ 0 ].toFixed( 1 ), + a[ 1 ].toFixed( 1 ), + b[ 0 ].toFixed( 1 ), + b[ 1 ].toFixed( 1 ) ], length: Math.round( far ), towers,
+			tower_top: Math.round( Math.max( at( towers[ 0 ] ), at( towers[ 1 ] ) ) + ( towers[ 1 ] - towers[ 0 ] ) * 0.12 ), deck } );
+
+	}
 
 	// Outside the town the ground is what covers it: a mapped wood is forest, and land nobody mapped,
 	// 20 m and more from any building, takes the land cover's kind (forest, scrub, meadow, fields,
@@ -749,7 +1007,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
-		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: [],
+		styles: STYLES, buildings, roads, landmarks: [], props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
