@@ -1336,7 +1336,7 @@ renderer.setAnimationLoop( time => {
 	city?.rooftops?.update( camera.position );
 	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
 	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
-	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains );
+	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
