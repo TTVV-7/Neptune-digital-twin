@@ -6,6 +6,7 @@ import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { createSteerStick } from './steer-stick.js';
+import { createMainGame } from './main-game.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -137,7 +138,7 @@ const hud = createDriveHud( $( 'hud' ) );
 // drive.js hands the view back to a walk controller when you get out; there's none here.
 const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
 const driver = new Driver( {
-	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => showMenu( true ),
+	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { if ( ! game.stopped() ) showMenu( true ); },
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
 
@@ -185,31 +186,33 @@ function showCredit( text ) {
 
 }
 
-// Drive as World Drive does for this browser: its pause menu's Realistic driving and Real physics
-// switches (kept in localStorage on the same site), and hills pulling the car.
-{
-
-	const kept = key => {
-
-		try {
-
-			return localStorage.getItem( key ) === 'on';
-
-		} catch {
-
-			return false;
-
-		}
-
-	};
-
-	driver.realistic = kept( 'world-drive.realistic' );
-	driver.slopes = true;
-	if ( kept( 'world-drive.physics' ) ) driver.setPhysics( true ).catch( () => {} );
-
-}
+// Hills pull the car.
+driver.slopes = true;
 
 const state = { vehicle: null, entry: null, start: null };
+
+// The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
+// walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
+const game = createMainGame( {
+	scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
+	ride: () => state,
+	hideMenu: () => { $( 'menu' ).hidden = true; },
+	free: () => $( 'bigmap' ).hidden,
+	closeMap() {
+
+		const open = ! $( 'bigmap' ).hidden;
+		toggleChart( false );
+		return open;
+
+	},
+	// A street over the water, for a pad; to get out, anywhere the ride isn't a boat.
+	dry( east, north, foot ) {
+
+		if ( foot ) return ! float.on;
+		return !! city && city.heightAt( east, north ) > 0.5 && !! ( outskirts?.under( east, north ) ? outskirts.roadsNear( east, north, - 1 ) : city.roadsNear?.( east, north, - 1 ) );
+
+	},
+} );
 
 // --- the menu ---------------------------------------------------------------------------
 
@@ -231,6 +234,7 @@ function showMenu( paused = false ) {
 
 	$( 'menu' ).hidden = false;
 	$( 'resume' ).hidden = ! paused || ! state.entry;
+	$( 'resume' ).textContent = game.onFoot.active ? 'Keep walking' : 'Resume';
 	$( 'go' ).textContent = paused ? 'Start again' : 'Drive';
 
 }
@@ -281,7 +285,8 @@ driver.gripOf = () => {
 };
 function showWeather() {
 
-	$( 'weather' ).textContent = `Weather: ${ weather.name }`;
+	// (A narrow phone has room for its name only.)
+	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather: ' } ), weather.name );
 
 }
 
@@ -300,7 +305,7 @@ $( 'weather' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyN' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextWeather();
+	if ( e.code === 'KeyN' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextWeather();
 
 } );
 showWeather();
@@ -458,6 +463,7 @@ async function openCity( id ) {
 		if ( state.entry ) {
 
 			if ( driver.active ) driver.stop();
+			game.leaveFoot();
 			models.remove( state.entry );
 			state.entry = null;
 
@@ -842,6 +848,7 @@ async function drive( put = null ) {
 	try {
 
 		if ( driver.active ) driver.stop();
+		game.leaveFoot();
 		// (The boat it turns into on the water is kept for the next ride.)
 		float.boat?.mesh.removeFromParent();
 		float.on = false;
@@ -853,6 +860,7 @@ async function drive( put = null ) {
 
 		} );
 		state.vehicle = vehicle;
+		game.put( vehicle );
 		resume();
 
 	} finally {
@@ -865,7 +873,7 @@ async function drive( put = null ) {
 
 function resume() {
 
-	if ( ! state.entry ) return;
+	if ( ! state.entry || game.resumeWalk() ) return;
 	$( 'menu' ).hidden = true;
 	driver.start( state.entry, specOf( state.vehicle ) );
 
@@ -945,17 +953,19 @@ function squareChart( tile ) {
 
 function showChart( dt ) {
 
-	const on = driver.active && !! city?.data?.ground;
+	// (Where you are, in the ride or on foot.)
+	const here = game.here();
+	const on = !! here && !! city?.data?.ground;
 	if ( $( 'map' ).hidden === on ) $( 'map' ).hidden = ! on;
-	if ( ! on ) { if ( ! $( 'bigmap' ).hidden && ! driver.active ) $( 'bigmap' ).hidden = true; return; }
+	if ( ! on ) { if ( ! $( 'bigmap' ).hidden && ! here ) $( 'bigmap' ).hidden = true; return; }
 	chart.time -= dt;
 	if ( chart.time > 0 ) return;
 	chart.time = 0.12;
 	if ( chart.of !== city ) drawChart();
 	const big = ! $( 'bigmap' ).hidden;
-	if ( big && world.map ) { world.map.move( { ...whereIs( driver.east, driver.north ), heading: driver.heading } ); return; }
+	if ( big && world.map ) { world.map.move( { ...whereIs( here.east, here.north ), heading: here.heading } ); return; }
 	const canvas = big ? $( 'bigchart' ) : $( 'map' ), g = canvas.getContext( '2d' ), side = canvas.width;
-	const px = ( driver.east - chart.west ) * chart.scale, py = ( chart.north - driver.north ) * chart.scale;
+	const px = ( here.east - chart.west ) * chart.scale, py = ( chart.north - here.north ) * chart.scale;
 	// The small one shows 700 m across, the ride in the middle; the big one the whole city.
 	const reach = big ? chart.picture.width : 700 * chart.scale;
 	const left = big ? 0 : px - reach / 2, top = big ? 0 : py - reach / 2;
@@ -971,7 +981,7 @@ function showChart( dt ) {
 
 	}
 
-	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = driver.heading * Math.PI / 180;
+	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = here.heading * Math.PI / 180;
 	g.save(); g.translate( cx, cy ); g.rotate( h );
 	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
 	g.fillStyle = '#ffd60a'; g.strokeStyle = '#11161c'; g.lineWidth = 3; g.stroke(); g.fill();
@@ -1062,7 +1072,7 @@ function goToPick() {
 
 function toggleChart( open = $( 'bigmap' ).hidden ) {
 
-	if ( ! driver.active ) open = false;
+	if ( ! game.here() ) open = false;
 	$( 'bigmap' ).hidden = ! open;
 	chart.time = 0;
 	if ( ! open ) return;
@@ -1070,7 +1080,7 @@ function toggleChart( open = $( 'bigmap' ).hidden ) {
 	showPick( null );
 	if ( world.failed || ! city?.data?.origin || new URLSearchParams( location.search ).get( 'worldmap' ) === '0' ) return;
 	const half = city.data.size[ 0 ] / 2;
-	const here = () => ( { ...whereIs( driver.east, driver.north ), heading: driver.heading, area: [ [ - half, - half ], [ half, - half ], [ half, half ], [ - half, half ] ].map( ( [ e, n ] ) => { const at = whereIs( e, n ); return [ at.lon, at.lat ]; } ) } );
+	const here = () => ( { ...whereIs( ( game.here() ?? driver ).east, ( game.here() ?? driver ).north ), heading: ( game.here() ?? driver ).heading, area: [ [ - half, - half ], [ half, - half ], [ half, half ], [ - half, half ] ].map( ( [ e, n ] ) => { const at = whereIs( e, n ); return [ at.lon, at.lat ]; } ) } );
 	if ( world.map ) { world.map.show( here() ); return; }
 	$( 'worldmap' ).hidden = false;
 	world.making ??= import( './worldmap.js' ).then( m => m.createWorldMap( { holder: $( 'worldmap' ), onPick: showPick } ) ).then( made => {
@@ -1109,7 +1119,7 @@ $( 'bigchart' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyM' && ! e.repeat && ! e.metaKey && ! e.ctrlKey && driver.active ) toggleChart();
+	if ( e.code === 'KeyM' && ! e.repeat && ! e.metaKey && ! e.ctrlKey && game.here() ) toggleChart();
 	if ( e.code === 'Escape' && ! $( 'bigmap' ).hidden ) toggleChart( false );
 	if ( e.code === 'Enter' && ! $( 'bigmap' ).hidden && world.pick ) goToPick();
 
@@ -1246,6 +1256,7 @@ renderer.setAnimationLoop( time => {
 	}
 
 	models.update( dt );
+	game.update( dt );
 	updateWind( dt, driver.wind );
 	city?.grass?.update( camera );
 	city?.props?.update( camera, driver, dt, east, north );
@@ -1302,7 +1313,8 @@ renderer.setAnimationLoop( time => {
 	afloat( dt );
 	showChart( dt );
 	holdAtEdge();
-	outskirts?.update( { driving: driver.active, east: driver.east, north: driver.north, heading: driver.heading, speed: driver.speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
+	const here = game.here();
+	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
 	city?.streams?.update( camera.position );
@@ -1318,7 +1330,7 @@ renderer.setAnimationLoop( time => {
 		// The shadow box follows what's in view: around the car when driving, else a little ahead of
 		// the camera on the ground, snapped to whole texels so shadow edges don't crawl as it moves.
 		const target = lights.sun.target.position;
-		if ( driver.active ) target.set( - driver.east, driver.y, driver.north );
+		if ( here ) target.set( - here.east, here.y, here.north );
 		else if ( city ) {
 
 			camera.getWorldDirection( ahead );
@@ -1337,7 +1349,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, damage, weather, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
