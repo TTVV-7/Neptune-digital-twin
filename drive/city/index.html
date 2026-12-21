@@ -43,6 +43,9 @@
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
 			#map { position: fixed; top: calc( 50px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; width: 150px; height: 150px; border-radius: 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); background: #1c232b; cursor: pointer; }
 			@media ( max-width: 700px ) { #map { width: 104px; height: 104px; } }
+			/* A touch screen has the HUD's buttons at the top right: the car's bar goes under the map. */
+			@media ( pointer: coarse ) { #damage { right: auto; left: 12px; top: calc( 208px + env( safe-area-inset-top ) ); } }
+			@media ( pointer: coarse ) and ( max-width: 700px ) { #damage { top: calc( 162px + env( safe-area-inset-top ) ); } }
 			#bigmap { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba( 6, 10, 16, 0.72 ); }
 			#bigmap[hidden] { display: none; }
 			#bigmap canvas { width: min( 86vw, 78vh ); height: min( 86vw, 78vh ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); cursor: crosshair; background: #1c232b; }
@@ -62,6 +65,16 @@
 			#warmup .enter span { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
 			@keyframes warmup-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 			#credit { position: fixed; right: 8px; bottom: 6px; font-size: 11px; color: #263544; background: rgba( 255, 255, 255, 0.7 ); padding: 1px 6px; border-radius: 4px; }
+			/* A phone: the credits are a small chip, opened by a tap (main.js), clear of the driving buttons. */
+			#credit.chip { left: 0; right: 0; bottom: 4px; margin: 0 auto; width: fit-content; max-width: min( 92vw, 520px ); cursor: pointer; z-index: 6; }
+			#credit.chip:not( .open ) { font-size: 0; padding: 0; background: none; }
+			#credit.chip:not( .open )::before { content: 'ⓘ Credits'; font-size: 10px; color: #fff; background: rgba( 10, 20, 30, 0.45 ); padding: 2px 8px; border-radius: 10px; }
+			#credit.chip.open { font-size: 10px; padding: 6px 10px; background: rgba( 255, 255, 255, 0.94 ); max-height: 40vh; overflow: auto; }
+			/* The steering stick on a touch screen (steer-stick.js), in place of the HUD's two arrows. */
+			#steer-stick { position: fixed; left: 22px; bottom: 26px; width: 124px; height: 124px; border-radius: 50%; background: rgba( 255, 255, 255, 0.14 ); border: 2px solid rgba( 255, 255, 255, 0.4 ); touch-action: none; user-select: none; -webkit-user-select: none; z-index: 5; }
+			#steer-stick[hidden] { display: none; }
+			#steer-stick i { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; border-radius: 50%; background: rgba( 255, 255, 255, 0.6 ); pointer-events: none; }
+			.dhud.steer-stick-on .dhud-touch .left, .dhud.steer-stick-on .dhud-touch .right { display: none !important; }
 		</style>
 	</head>
 	<body>

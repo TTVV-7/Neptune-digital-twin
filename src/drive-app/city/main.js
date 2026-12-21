@@ -5,6 +5,7 @@ import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
+import { createSteerStick } from './steer-stick.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -126,6 +127,19 @@ const driver = new Driver( {
 	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => showMenu( true ),
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
+
+// A touch screen steers by a stick at the bottom left (steer-stick.js), not the HUD's two arrows.
+const steerStick = createSteerStick( { hud: $( 'hud' ), driver, driving: () => driver.active && $( 'bigmap' ).hidden } );
+// On a phone the credits are a small chip at the bottom, opened and closed by a tap.
+{
+
+	const credit = $( 'credit' );
+	const small = () => touch || window.innerWidth < 760;
+	credit.classList.toggle( 'chip', small() );
+	window.addEventListener( 'resize', () => credit.classList.toggle( 'chip', small() ) );
+	credit.addEventListener( 'click', () => credit.classList.contains( 'chip' ) && credit.classList.toggle( 'open' ) );
+
+}
 
 // Drive as World Drive does for this browser: its pause menu's Realistic driving and Real physics
 // switches (kept in localStorage on the same site), and hills pulling the car.
@@ -998,6 +1012,7 @@ renderer.setAnimationLoop( time => {
 	quality.watch( raw );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
+	steerStick.update();
 	if ( driver.active ) driver.update( dt );
 	if ( thrownBack ) {
 
