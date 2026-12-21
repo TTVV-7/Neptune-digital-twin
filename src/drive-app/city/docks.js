@@ -129,7 +129,7 @@ export function buildDocks( group, cells, { floats, edges, clear, open } ) {
 
 					const height = rand( n, 1 ) * 0.5;
 					put( 'piling', ...outside, - height, 0 );
-					if ( rand( n, 2 ) < 0.22 ) put( 'gull', ...outside, 3.68 - height, rand( n, 3 ) * 6.283 );
+					if ( rand( n, 2 ) < 0.22 ) put( 'gull', ...outside, 3.6 - height, rand( n, 3 ) * 6.283 );
 
 				}
 
