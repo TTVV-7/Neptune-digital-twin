@@ -1,7 +1,7 @@
 import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
-import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
+import { EARTH_USED_UP, earthUrl, fastStartFor, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
@@ -48,6 +48,14 @@ const orreryFirst = orreryFirstFor( location.search, {
 	webdriver: import.meta.env.DEV && navigator.webdriver === true,
 	seam: import.meta.env.DEV ? window.worldDriveOrreryTest ?? null : null,
 	arm: startTest?.arm ?? null,
+} );
+// A plain load that doesn't open on the orrery drops straight into driving on the Earth (main.js).
+const fastStart = fastStartFor( location.search, {
+	path: location.pathname,
+	dev: import.meta.env.DEV,
+	webdriver: import.meta.env.DEV && navigator.webdriver === true,
+	seam: import.meta.env.DEV ? window.worldDriveFastStartTest ?? null : null,
+	orreryFirst,
 } );
 const game = webgl ? import( './main.js' ) : null;
 // Caught where it's waited for (start, visit); this only keeps a failed load from being reported twice.
@@ -225,7 +233,7 @@ async function visit( config ) {
 	if ( outcome.free ) {
 
 		let game = null;
-		const started = run( main, { key: null, visit: outcome.visit, ...settings, earthVisit: earthVisit( config, () => game ), opensOn: linkedWorld, orreryFirst } );
+		const started = run( main, { key: null, visit: outcome.visit, ...settings, earthVisit: earthVisit( config, () => game ), opensOn: linkedWorld, orreryFirst, fastStart } );
 		started.then( handle => game = handle ?? null );
 		return started;
 

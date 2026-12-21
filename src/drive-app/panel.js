@@ -515,6 +515,8 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 	return {
 		setPin,
+		// Drive here in focus (the globe half's fast start: main.js), if the pin's card is up.
+		focusDrive: () => card.hidden || card.querySelector( '.go' ).focus( { preventScroll: true } ),
 		setOnline,
 		refreshRecent,
 		vehiclePicker,

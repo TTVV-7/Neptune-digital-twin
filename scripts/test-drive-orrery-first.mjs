@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { ARMS, EARTH_USED_UP, LAST_WORLD, ORRERY_FIRST, START_ARM, START_TAB, START_TEST, earthTarget, earthUrl, orreryFirstFor, plainLoad, readStored, startArm, startTestOf, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
+import { ARMS, EARTH_USED_UP, FAST_SPOTS, FAST_START, fastStartFor, LAST_WORLD, ORRERY_FIRST, START_ARM, START_TAB, START_TEST, earthTarget, earthUrl, orreryFirstFor, plainLoad, readStored, startArm, startTestOf, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
 import { SPOTS } from '../src/drive-app/places.js';
 
 const BASE = 'https://worlddrive.app';
@@ -260,6 +260,34 @@ describe( 'the start test: half of plain loads on the orrery, half on the Earth\
 		assert.deepEqual( startTestOf( '', { storage, tab: store(), random: () => 0 } ), { arm: 'galaxy', first: true } );
 		// Never a dev server test browser's.
 		assert.equal( startTestOf( '', { skip: true, storage: store(), tab: store() } ), null );
+
+	} );
+
+} );
+
+describe( 'fastStartFor: the globe half opens with a place pinned, one tap from driving', () => {
+
+	test( 'a plain load on the Earth\'s globe, not the orrery, nor a link', () => {
+
+		assert.equal( FAST_START, true );
+		assert.equal( fastStartFor( '' ), true );
+		assert.equal( fastStartFor( '?ref=instagram' ), true );
+		assert.equal( fastStartFor( '', { orreryFirst: true } ), false );
+		for ( const search of [ '?spot=monaco', '?at=1,2', '?challenge=x', '?party=abc', '?play=mars-tycoon', '?worlds=0', '?worlds=1', '?supporter=thanks' ] ) assert.equal( fastStartFor( search ), false, search );
+		assert.equal( fastStartFor( '', { path: '/c/abc' } ), false );
+
+	} );
+
+	test( 'a test\'s browser on the dev server only by its seam', () => {
+
+		assert.equal( fastStartFor( '', { dev: true, webdriver: true } ), false );
+		assert.equal( fastStartFor( '', { dev: true, webdriver: true, seam: { on: true } } ), true );
+
+	} );
+
+	test( 'its spots are start spots', () => {
+
+		for ( const id of FAST_SPOTS ) assert.ok( SPOTS.some( spot => spot.id === id ), id );
 
 	} );
 

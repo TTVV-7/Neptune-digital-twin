@@ -26,6 +26,13 @@ export const ORRERY_FIRST = false;
 // (START_ARM), so a returning player always gets the same start. False ends the test: every plain
 // load opens on the Earth's globe again (or as ORRERY_FIRST says).
 export const START_TEST = true;
+// The globe half's fast start (2026-12-21, the owner's pick: "one click away from driving on
+// Earth"): a plain load that opens on the Earth's globe flies to the place this browser last drove
+// there, else one of FAST_SPOTS, pinned with Drive here in focus, so driving is one tap (main.js).
+// False: the globe waits for a pick, as before.
+export const FAST_START = true;
+// Where a first-timer's fast start pins (places.js's SPOTS' ids), one picked at random.
+export const FAST_SPOTS = [ 'golden-gate', 'manhattan', 'monaco', 'shibuya', 'sydney', 'vegas' ];
 // The start test's two halves.
 export const ARMS = [ 'globe', 'galaxy' ];
 // What earthUrl takes out of the address before putting its own target in: a place's link (places.js's
@@ -49,6 +56,17 @@ export function orreryFirstFor( search = '', { path = '/', dev = false, webdrive
 	// orrery-first load stays tested for the day it's switched on again.)
 	if ( dev && webdriver ) return seam?.first === true;
 	return ORRERY_FIRST || ( START_TEST && arm === 'galaxy' );
+
+}
+
+// Whether a load is a fast start (FAST_START): a plain load (plainLoad) that doesn't open on the
+// orrery. On the dev server a test's browser (`webdriver`) gets the plain globe load as before,
+// unless its seam (window.worldDriveFastStartTest) asks for this, { on: true }.
+export function fastStartFor( search = '', { path = '/', dev = false, webdriver = false, seam = null, orreryFirst = false } = {} ) {
+
+	if ( orreryFirst || ! plainLoad( search, path ) ) return false;
+	if ( dev && webdriver ) return seam?.on === true;
+	return FAST_START;
 
 }
 

@@ -22,7 +22,7 @@ address, and the construction app is unchanged by it.
    opened on the Solar System, [the orrery](#picking-a-world-the-orrery), which `ORRERY_FIRST` in
    `orrery-first.js` would bring back). From 2026-12-17 a start test (`START_TEST`) opens half of
    browsers' plain loads on the orrery instead, each browser keeping its half, and counts what each
-   half does (`start_test_*` play stats, the admin page's Start test card). The globe spends nothing: one of the day's free Earth drives
+   half does (`start_test_*` play stats, the admin page's Start test card). From 2026-12-21 the globe half opens one tap from driving (`FAST_START`): the globe flies to where the browser last drove on the Earth, else one of `FAST_SPOTS` (Golden Gate, Times Square, Monaco, Shibuya, Sydney, the Strip), pinned with **Drive here** in focus (`fast_start` play stat); the orrery half opens on the whole Solar System. The globe spends nothing: one of the day's free Earth drives
    is used only at the first **Drive here** on the Earth. **Worlds** on the panel opens the orrery,
    to pick the Moon, Mars, Vesta, Ceres, Mercury or Venus; `?worlds=1` opens a page on it.
    **The globe**: the Earth's opens on the whole Earth, slowly turning, facing your part of the world (going by
@@ -2108,11 +2108,13 @@ Earth's says Discoveries are on the other four.
   **Start** or **Join** on it ([what a visit costs](#what-a-visit-costs-and-how-its-capped)). An Earth
   spot or challenge picked there flies to it or opens its card on the same page. (`earthUrl`, the
   Earth's address, `/?worlds=0`, is still what a supporter's pass reloads a page turned away by a
-  Worker from before to.) It opens with the world last picked here
-  (`localStorage['world-drive.last-world']`) already chosen and its Drive focused, so a returning player
-  is one tap or Enter away; the first time, the whole Solar System. Closed without a pick (Esc, ✕, M),
-  the page turns to the Moon with a toast, "You're on the Moon. Worlds (M) to pick another." ("Tap
-  Worlds" on a touch screen). Not on a plain load: a link to a place (`?spot=`, `?at=`), a challenge
+  Worker from before to.) It opens on the whole Solar System,
+  nothing chosen, with the world last picked here (`localStorage['world-drive.last-world']`, else the
+  Earth) focused in the list, so a returning player is one Enter away. (From 2026-12-18 to 19 it opened
+  framed close on that world, the Earth and the Moon for most; the owner had the galaxy start show the
+  galaxy again.) Closed without a pick (Esc, ✕, M),
+  the page turns to the Earth's globe with a toast, "You're on the Earth. Pick a place to drop in, or
+  Worlds (M) for another." ("tap Worlds" on a touch screen); till 2026-12-20 it turned to the Moon. Not on a plain load: a link to a place (`?spot=`, `?at=`), a challenge
   link, a party link (`?party=`), the way back from paying (`?supporter=thanks`), `?worlds=0`, a page
   with no WebGL, and the Worker's "resting" notice's test pad. Otherwise: **Worlds**; **M** on the globe;
   the panel's **On other worlds** row ([who's driving now](#on-the-globe-whos-driving-now), when two or
@@ -2184,7 +2186,7 @@ on the Moon with the toast; Mars picked with no reload, the Earth's sheet saying
 Discoveries line from `sheetExtra`; the Earth picked going to `/?worlds=0` (which asks for the
 Earth's visit and doesn't open it) and an Earth spot to its link; none for `?worlds=0`, a place's,
 a challenge's or a party's link or `?supporter=thanks`; the used-up word, with Drive still going to
-`?worlds=0`; the world last picked opening with its sheet up and Drive focused; a Mars link's Earth
+`?worlds=0`; the world last picked focused in the list (the whole Solar System still shown); a Mars link's Earth
 going to `/?worlds=0`; and who's driving still pointing to the Earth's drivers. **The rest**, as
 before: a test's browser never opening it on a plain load without the seam, and nothing of it nor of
 the other worlds fetched until it opens, then one WebGL context still; opened by **Worlds** (the focus back on it as it closes), by **M** (and closed by M, not

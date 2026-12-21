@@ -1,7 +1,7 @@
 // npm run test:drive-orrery-ui: World Drive's orrery (src/drive-app/orrery.js, orrery-bodies.js,
 // orrery.css; main.js's openOrrery; panel.js's Worlds button; docs/world-drive.md, "The orrery") in a
 // real browser, on the Vite dev server with no Maps key: open first on a plain load (orrery-first.js:
-// a free visit, the orrery's, nothing of any world fetched behind it, its intro; Esc to the Moon with
+// a free visit, the orrery's, nothing of any world fetched behind it, its intro; Esc to the Earth's globe with
 // a toast; Mars picked with no reload; the Earth, or an Earth spot, picked by reloading at ?worlds=0 or
 // the spot's link, which asks for the Earth's visit; not for ?worlds=0, place, challenge, party or
 // supporter links; the used-up hint; the last world picked opening with its sheet; a Mars link's Earth;
@@ -438,9 +438,10 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			assert.equal( await page.locator( '#orrery .orrery-intro' ).isVisible(), true );
 			assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /built from real spacecraft maps/ );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-describedby' ), 'orrery-intro' );
-			// The first time (since 2026-12-18): the Earth framed close, its sheet up with Drive.
-			assert.equal( await sheetShown( page ), true );
-			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'The Earth' );
+			// The first time: the whole Solar System, nothing chosen (the galaxy, not the Earth and the
+			// Moon framed close, as from 2026-12-18 to 19), the Earth's radio in focus.
+			assert.equal( await sheetShown( page ), false );
+			assert.equal( await focused( page ), 'earth' );
 			await page.waitForTimeout( 2000 );
 			assert.deepEqual( worldFiles( page ), [], 'a world\'s files fetched behind the orrery' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );
@@ -472,7 +473,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 
 	} );
 
-	test( 'Esc without picking: on the Moon, a toast saying how to pick another, the globe back', async () => {
+	test( 'Esc without picking: on the Earth\'s globe (not the Moon), a toast saying so, the globe back', async () => {
 
 		const page = await firstPage();
 		try {
@@ -481,8 +482,10 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await orreryUp( page );
 			await page.keyboard.press( 'Escape' );
 			await closed( page );
-			await page.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 90000 } );
-			assert.match( await page.locator( '#toast' ).textContent(), /You're on the Moon\. Worlds \(M\) to pick another\./ );
+			await page.waitForFunction( () => window.drive.world === 'earth' && window.drive.mode === 'globe', null, { timeout: 90000 } );
+			assert.match( await page.locator( '#toast' ).textContent(), /You're on the Earth\. Pick a place to drop in, or Worlds \(M\) for another\./ );
+			await page.waitForTimeout( 2500 );
+			await shot( page, 'orrery-first-3-closed-on-earth' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ?? null ), null );
 			assert.equal( await page.evaluate( () => window.drive.globe.enabled ), true );
 			assert.deepEqual( page.errors, [] );
@@ -673,7 +676,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 
 	} );
 
-	test( 'the world last picked: the next plain load opens with its sheet up and Drive in focus', async () => {
+	test( 'the world last picked: the next plain load opens on the whole Solar System with its radio in focus, Enter driving there', async () => {
 
 		const page = await firstPage();
 		try {
@@ -683,10 +686,8 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await pickWorld( page, 'vesta' );
 			await page.reload();
 			await orreryUp( page );
-			await page.locator( '#orrery .orrery-sheet' ).waitFor();
-			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent().then( text => /Vesta/.test( text ) ), true );
-			assert.equal( await focused( page ), 'orrery-drive' );
-			assert.equal( await driveText( page ), 'Drive on Vesta→' );
+			assert.equal( await sheetShown( page ), false );
+			assert.equal( await focused( page ), 'vesta' );
 			await shot( page, 'orrery-first-2-last-world' );
 			await page.keyboard.press( 'Enter' );
 			await closed( page );
@@ -735,7 +736,11 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await orreryUp( page );
 			await page.keyboard.press( 'Escape' );
 			await closed( page );
-			await page.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 90000 } );
+			await page.waitForFunction( () => window.drive.world === 'earth', null, { timeout: 90000 } );
+			// (From another world: the Earth's own globe shows its drivers on it, not as a row.)
+			await openWorlds( page );
+			await pickWorld( page, 'moon' );
+			await page.waitForFunction( () => window.drive.world === 'moon' && window.drive.mode === 'globe', null, { timeout: 90000 } );
 			const row = page.locator( '#globe-ui .online .areas button', { hasText: 'Earth' } );
 			await row.waitFor( { timeout: 30000 } );
 			assert.match( await row.textContent(), /4 drivers/ );
@@ -1217,6 +1222,83 @@ describe( 'World Drive\'s orrery and Google\'s ad', () => {
 			assert.equal( await page.evaluate( () => document.body.classList.contains( 'ad-on' ) ), false );
 			const counts = await page.evaluate( () => window.drive.stats.counts );
 			assert.equal( counts[ 'ad:shown' ], undefined, JSON.stringify( counts ) );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+} );
+
+// The globe half's fast start (orrery-first.js's FAST_START, since 2026-12-21): a plain load on the
+// Earth's globe flies to where this browser last drove there, else one of FAST_SPOTS, pinned with
+// Drive here in focus: one tap from driving, nothing spent till then. Not for a link. (A test's
+// browser opts in by its seam.)
+describe( 'World Drive\'s fast start: the globe half opens one tap from driving', () => {
+
+	const FAST = { worldDriveOrreryTest: { first: false }, worldDriveFastStartTest: { on: true } };
+	const NAMES = SPOTS.filter( spot => [ 'golden-gate', 'manhattan', 'monaco', 'shibuya', 'sydney', 'vegas' ].includes( spot.id ) ).map( spot => spot.name );
+	const pinned = page => page.waitForFunction( () => window.drive?.mode === 'globe' && window.drive.globe.pin && ! window.drive.globe.flight, null, { timeout: 90000 } );
+
+	test( 'a first-timer: no orrery, a famous spot pinned with Drive here in focus, no Earth drive asked for; one tap drops in', async () => {
+
+		const page = await firstPage( { init: FAST, earth: () => {} } );
+		try {
+
+			await page.goto( BASE );
+			await pinned( page );
+			assert.equal( await worldsOpen( page ), false );
+			assert.ok( NAMES.includes( await page.evaluate( () => window.drive.globe.pin.name ) ) );
+			await page.waitForFunction( () => document.activeElement?.classList.contains( 'go' ), null, { timeout: 30000 } );
+			assert.deepEqual( page.visits, [ { token: TOKEN, globe: true } ] );
+			await page.waitForTimeout( 1500 );
+			await shot( page, 'fast-start-1-pinned' );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForFunction( () => window.drive.mode === 'dropping', null, { timeout: 30000 } );
+			const since = Date.now();
+			while ( page.visits.length < 2 && Date.now() - since < 30000 ) await new Promise( resolve => setTimeout( resolve, 100 ) );
+			assert.deepEqual( page.visits, [ { token: TOKEN, globe: true }, { token: TOKEN, fromGlobe: true } ] );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'a returning player: where they last drove on the Earth, pinned', async () => {
+
+		const page = await firstPage( { init: FAST } );
+		await page.addInitScript( () => localStorage.setItem( 'world-drive.recent', JSON.stringify( [ { name: 'My street', region: 'Home', lat: 49.25, lon: - 123.1 } ] ) ) );
+		try {
+
+			await page.goto( BASE );
+			await pinned( page );
+			assert.equal( await page.evaluate( () => window.drive.globe.pin.name ), 'My street' );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
+	test( 'a link to a place is no fast start: its own place pinned', async () => {
+
+		const page = await firstPage( { init: FAST } );
+		try {
+
+			await page.goto( `${ BASE }/?spot=monaco` );
+			await pinned( page );
+			assert.equal( await page.evaluate( () => window.drive.globe.pin.name ), 'Monaco harbour' );
 			assert.deepEqual( page.errors, [] );
 
 		} finally {

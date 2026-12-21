@@ -52,10 +52,10 @@ import { GAMES } from './play-links.js';
 //   onClose: () => …,                      called by close() before it returns
 // } ) → { open( opener, { last } ), close(), render( dt ), update(), isOpen, dispose() }
 //
-// open( opener, { last: true } ) (a plain load's, which opens on it first: main.js) opens with the
-// world last picked here already chosen (LAST_WORLD, written on each Drive) and its Drive in focus,
-// so a returning player is one tap or Enter from where they were; the first time, the whole Solar
-// System with nothing chosen, as any other open. A world you can drive on, tapped or clicked (in the
+// open( opener, { last: true } ) (a plain load's, which opens on it first: main.js) opens on the
+// whole Solar System with nothing chosen, as any other open, but with the world last picked here
+// (LAST_WORLD, written on each Drive; else the Earth) in focus, so a returning player is one tap or
+// Enter from where they were. A world you can drive on, tapped or clicked (in the
 // scene, its tag or its radio), is driven to at once; its sheet is for the arrow keys and the rest.
 
 const FOV = 40;
@@ -1425,16 +1425,14 @@ export function createOrrery( {
 		window.addEventListener( 'keydown', guard, true );
 		relayout();
 		settledOnce = false;
-		// The world last picked here, its sheet up and Drive in focus (a plain load's first open); a
-		// first-timer's, the Earth's (since 2026-12-18, the owner's pick: framed close with the Moon,
-		// not the whole Solar System from far off, so the first view is a world to drive on).
+		// A plain load's first open (the start test's galaxy half): the whole Solar System, nothing chosen
+		// and nothing zoomed in on, with the world last picked here (else the Earth) in focus, so a
+		// returning player is still a tap or Enter from it. (From 2026-12-18 it opened framed close on
+		// that world, the Earth and the Moon for most; on 2026-12-19 the owner had the galaxy start show
+		// the galaxy again: the Earth's own start is the globe half's.)
 		const lastWorld = last ? readStored( LAST_WORLD ) ?? 'earth' : null;
-		if ( lastWorld && bodyById[ lastWorld ]?.world ) {
-
-			choose( lastWorld );
-			ui.sheet.drive.focus( { preventScroll: true } );
-
-		} else ui.radios[ picked ]?.focus( { preventScroll: true } );
+		const focus = lastWorld && bodyById[ lastWorld ]?.world ? lastWorld : picked;
+		ui.radios[ focus ]?.focus( { preventScroll: true } );
 		dirty = true;
 
 	}
