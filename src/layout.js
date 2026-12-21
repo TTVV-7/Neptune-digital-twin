@@ -2,6 +2,7 @@ import { SITE } from './config.js';
 import { itemConfig } from './library.js';
 import { toast } from './placement.js';
 import { SECTION, nextLetter } from './site-section.js';
+import { putInSavedOrder } from './load-order.js';
 
 // Library items you place are saved in this browser and come back next time. Export and Import
 // move a layout between browsers, or into the repository as a file.
@@ -168,6 +169,8 @@ export function setUpLayout( models, { getLibrary, onError } ) {
 			return entry;
 
 		} ) ) );
+		// Kept in the saved order, not the order the downloads finished (load-order.js).
+		if ( gen === generation ) putInSavedOrder( models.entries, results.map( r => r.status === 'fulfilled' ? r.value : null ) );
 		return items.filter( ( _, i ) => results[ i ].status === 'rejected' );
 
 	}
