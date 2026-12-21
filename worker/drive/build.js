@@ -94,6 +94,10 @@ const ROUTES = [
 	// The construction app's site-wide extras (saved for everyone on the Neptune site): none here.
 	[ 'GET', 'shared-items', () => json( { items: [] } ) ],
 	[ 'GET', 'placements', () => json( { placements: {} } ) ],
+	// The editor's Report bug button (src/bug-report.js): a report sent, and the admin's list of them.
+	[ 'POST', 'bug-reports', postBugReport ],
+	[ 'GET', 'bug-reports', listBugReports ],
+	[ 'GET', 'bug-reports/:id/screenshot', getBugScreenshot ],
 ];
 // And POST dwg-to-dxf: a DWG converted to DXF by CloudConvert or Autodesk (dwg.js), taken before these (buildApi).
 
@@ -663,6 +667,80 @@ async function putLogo( context ) {
 	await env.DB.prepare( 'INSERT INTO build_logos ( account_id, type, data, updated_at ) VALUES ( ?1, ?2, ?3, ?4 ) ON CONFLICT ( account_id ) DO UPDATE SET type = ?2, data = ?3, updated_at = ?4' )
 		.bind( account.id, match[ 1 ], bytes, now ).run();
 	return noContent();
+
+}
+
+// --- bug reports (src/bug-report.js) ---------------------------------------------------------
+
+// A report's note, its state (JSON text) and a JPEG data URL of the 3D view at most.
+const BUG_NOTE = 4000;
+const BUG_STATE = 400 * 1024;
+const BUG_SHOT = 900 * 1024;
+const BUGS_A_DAY = 40;
+const DAY = 24 * 60 * 60 * 1000;
+
+// POST bug-reports { note, page, state, screenshot? }: kept for whoever fixes it. Signed in only,
+// so a report can be asked about, and BUGS_A_DAY an account. Answers { id }.
+async function postBugReport( context ) {
+
+	const { env, request, now } = context;
+	const account = await signedInAccount( context );
+	const body = await readJson( request, BUG_NOTE * 4 + BUG_STATE + Math.ceil( BUG_SHOT * 4 / 3 ) + 4096 );
+	if ( ! isObject( body ) ) throw badRequest();
+	const note = typeof body.note === 'string' ? body.note.slice( 0, BUG_NOTE ) : '';
+	const page = cleanText( body.page, 2000 ) ?? '';
+	const state = JSON.stringify( isObject( body.state ) ? body.state : {} );
+	if ( state.length > BUG_STATE ) throw new HttpError( 413, 'That report is too large' );
+	let shot = null;
+	if ( body.screenshot != null ) {
+
+		const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec( typeof body.screenshot === 'string' ? body.screenshot : '' );
+		if ( ! match ) throw new HttpError( 400, 'The screenshot should be a JPEG' );
+		try {
+
+			shot = Uint8Array.from( atob( match[ 1 ] ), c => c.charCodeAt( 0 ) );
+
+		} catch {
+
+			throw new HttpError( 400, 'The screenshot should be a JPEG' );
+
+		}
+
+		if ( shot.length > BUG_SHOT ) throw new HttpError( 413, 'That screenshot is too large' );
+		if ( shot[ 0 ] !== 0xff || shot[ 1 ] !== 0xd8 ) throw new HttpError( 400, 'The screenshot should be a JPEG' );
+
+	}
+
+	const sent = await env.DB.prepare( 'SELECT COUNT(*) AS n FROM bug_reports WHERE account_id = ? AND created_at > ?' ).bind( account.id, now - DAY ).first();
+	if ( ( sent?.n ?? 0 ) >= BUGS_A_DAY ) throw new HttpError( 429, `That's ${ BUGS_A_DAY } reports today. Try again tomorrow` );
+	const row = await env.DB.prepare( 'INSERT INTO bug_reports ( account_id, page, note, state, screenshot, created_at ) VALUES ( ?, ?, ?, ?, ?, ? ) RETURNING id' )
+		.bind( account.id, page, note, state, shot, now ).first();
+	return json( { id: row.id }, 201 );
+
+}
+
+// GET bug-reports[?days=]: the admin's list, newest first, without their screenshots.
+async function listBugReports( context ) {
+
+	const { env, url, now } = context;
+	const account = await signedInAccount( context );
+	if ( ! isAdmin( env, account ) ) throw new HttpError( 403, 'Not an admin' );
+	const days = Math.min( 365, Math.max( 1, Number( url.searchParams.get( 'days' ) ) || 30 ) );
+	const { results } = await env.DB.prepare( `SELECT b.id, b.page, b.note, b.state, b.created_at, b.screenshot IS NOT NULL AS shot, a.email
+		FROM bug_reports b JOIN accounts a ON a.id = b.account_id WHERE b.created_at > ? ORDER BY b.id DESC LIMIT 200` ).bind( now - days * DAY ).all();
+	return json( { reports: results.map( r => ( { id: r.id, at: new Date( r.created_at ).toISOString(), from: r.email, page: r.page, note: r.note, state: JSON.parse( r.state ), screenshot: r.shot ? `bug-reports/${ r.id }/screenshot` : null } ) ) } );
+
+}
+
+// GET bug-reports/:id/screenshot: its JPEG, for the admin.
+async function getBugScreenshot( context ) {
+
+	const { env, params } = context;
+	const account = await signedInAccount( context );
+	if ( ! isAdmin( env, account ) ) throw new HttpError( 403, 'Not an admin' );
+	const row = await env.DB.prepare( 'SELECT screenshot FROM bug_reports WHERE id = ?' ).bind( Number( params.id ) || 0 ).first();
+	if ( ! row?.screenshot ) throw notFound();
+	return new Response( new Uint8Array( row.screenshot ), { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' } } );
 
 }
 

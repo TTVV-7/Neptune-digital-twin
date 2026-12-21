@@ -54,6 +54,10 @@ const NO_TUNING = Object.freeze( { engine: 1, turbo: 1, air: 1, springs: 1 } );
 // How far over itself (m) a vehicle with no ground under it looks for ground it has ended up under
 // (a finer tile's road come in over the coarse one it stood on: see update).
 const SKIN_LOOK = 40;
+// The ball cam (World Drive's ball-roll.js) looks up at most this steeply (degrees).
+const FOCUS_UP = 22;
+// ...and keeps the vehicle at least this far (degrees) inside the bottom of the view.
+const FOCUS_ROOM = 8;
 const FALL_RESET = 200;
 const FALL_MOST = 1500;
 // Ground this much below the wheels means the vehicle has left it (off a ramp or a crest).
@@ -499,6 +503,12 @@ export class Driver {
 		this.hinted = false;
 		this.active = false;
 		this.cameraMode = 'chase';
+		// A ball cam (World Drive's ball-roll.js): `focus()` gives a point in the scene's frame for the
+		// chase camera to keep in view while `focusOn` (or null), and `focusView` is the way it looks
+		// toward it, eased round (degrees, as the heading).
+		this.focus = null;
+		this.focusOn = false;
+		this.focusView = null;
 		// Free look (lookBy): degrees right of and up from the usual view, whether a drag is on, and
 		// how long since it let go while moving.
 		this.look = { yaw: 0, pitch: 0, held: false, idle: 0 };
@@ -510,6 +520,12 @@ export class Driver {
 		// Machines that aren't driven like a car bring their own controls (see addMachine).
 		this.machines = new Map();
 		this.machine = null;
+		// A place that drives the car by its own rules while it's in it (World Drive's ball arena on
+		// Ceres, ball-roll.js): { on, keys, drive( dt, input ), camera( dt, camera ), reset() }, or
+		// null. While `on`, see updateArena.
+		this.arena = null;
+		this.inArena = false;
+		this.arenaBoost = false;
 		// Plane mode (plane.js), with the `plane` option.
 		this.aircraft = plane ? new PlaneMode( this ) : null;
 		this.canPlane = canPlane;
@@ -520,7 +536,7 @@ export class Driver {
 
 			// Browser shortcuts (Ctrl+R, Cmd+F...) are left to the browser, and don't drive or dig.
 			if ( ! this.active || isTyping( e ) || e.ctrlKey || e.metaKey || e.altKey ) return;
-			if ( this.driveKeys.includes( e.code ) || this.machine?.keys.includes( e.code ) ) {
+			if ( this.driveKeys.includes( e.code ) || this.machine?.keys.includes( e.code ) || ( this.arena?.on && this.arena.keys.includes( e.code ) ) ) {
 
 				e.preventDefault();
 				if ( e.repeat ) this.keys.add( e.code );
@@ -560,6 +576,15 @@ export class Driver {
 		if ( this.machine ) {
 
 			this.machine.press( code );
+			return;
+
+		}
+
+		// In the arena its own rules drive it (updateArena reads the held keys): R puts it back at the
+		// kickoff, and nothing else here acts.
+		if ( this.arena?.on ) {
+
+			if ( code === 'KeyR' ) this.arena.reset();
 			return;
 
 		}
@@ -628,7 +653,7 @@ export class Driver {
 		if ( code !== 'Space' || this.spaceTap === null ) return;
 		const tapped = this.clock - this.spaceTap <= HOP_TAP;
 		this.spaceTap = null;
-		if ( tapped && this.active && this.grounded && ! this.drifting && ! this.machine ) this.hop();
+		if ( tapped && this.active && this.grounded && ! this.drifting && ! this.machine && ! this.arena?.on ) this.hop();
 
 	}
 
@@ -802,6 +827,8 @@ export class Driver {
 		pivot.rotation.copy( rotation );
 		pivot.updateMatrixWorld( true );
 		this.length = _size.z;
+		// How much smaller than its model it's driven (World Drive's ride-sizes.js), for the chase camera.
+		this.fit = entry.fit ?? 1;
 		this.width = _size.x;
 		this.height = _size.y;
 		this.wheelbase = this.length * 0.6;
@@ -1150,6 +1177,13 @@ export class Driver {
 		}
 
 		this.clock += dt;
+		if ( this.arena?.on && ! this.aircraft?.on ) {
+
+			this.updateArena( dt );
+			return;
+
+		}
+		if ( this.inArena ) this.leaveArena();
 		if ( this.grounded ) this.bailing = false;
 		if ( this.aircraft?.on ) {
 
@@ -1556,6 +1590,88 @@ export class Driver {
 
 	}
 
+	// A frame in the arena: its rules (this.arena.drive) move it, on any of its surfaces, from the
+	// held keys: W/S (or the arrows) the gas and brake, and in the air the nose down and up; A/D
+	// steering (in the air, turning); Space a jump (again in the air: a second jump, or with a way
+	// held, a dodge that way); Shift or B the boost; Q/E a roll in the air; X a slide. Its camera's
+	// the arena's too (kept inside its walls, its up the car's up while it's on a wall).
+	updateArena( dt ) {
+
+		const { keys } = this;
+		const held = ( ...codes ) => codes.some( code => keys.has( code ) );
+		if ( ! this.inArena ) this.joinArena();
+		const gas = held( 'KeyW', 'ArrowUp' ) ? 1 : 0;
+		const brake = held( 'KeyS', 'ArrowDown' ) ? 1 : 0;
+		const steer = this.steerInput();
+		const state = this.arena.drive( dt, {
+			throttle: gas - brake, steer, boost: held( 'ShiftLeft', 'ShiftRight', 'KeyB' ), jump: held( 'Space' ),
+			slide: held( 'KeyX' ), pitch: brake - gas, roll: ( held( 'KeyE' ) ? 1 : 0 ) - ( held( 'KeyQ' ) ? 1 : 0 ),
+		} );
+		this.pedal = gas ? 1 : brake ? - 1 : 0;
+		const { pivot } = this.entry;
+		pivot.position.copy( state.position );
+		pivot.quaternion.copy( state.quaternion );
+		const at = localToEnu( state.position );
+		Object.assign( this, { east: at.east, north: at.north, y: at.up, speed: state.speed, vy: state.vy, grounded: state.grounded, airTime: state.grounded ? 0 : this.airTime + dt } );
+		// Its heading: its nose's, along the ground (unchanged pointing straight up or down a wall).
+		_a.set( 0, 0, - 1 ).applyQuaternion( state.quaternion );
+		if ( Math.hypot( _a.x, _a.z ) > 0.2 ) this.heading = this.course = this.view = Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG;
+		this.arenaBoost = state.boosting;
+		// (Its boost tank's the arena's own, on the HUD's gauge.)
+		this.hud.setBoost?.( state.tank ?? null );
+		// (A trick's boost burst is the Driver's own: not here, nor carried out of the arena.)
+		this.boost = null;
+		// A combo lasts while tricks keep coming, as outside.
+		if ( this.launch && this.mult > 1 && state.grounded && this.clock - this.lastTrick > CHAIN_TIME ) {
+
+			this.mult = 1;
+			this.showScore();
+
+		}
+		pivot.updateMatrixWorld( true );
+		for ( const animate of this.animators ) animate( { steer, speed: this.speed, dt, airborne: ! state.grounded, vy: this.vy, throttle: !! gas } );
+		this.updateFx( dt );
+		this.topSpeed = Math.max( this.topSpeed, Math.abs( this.speed ) );
+		this.hud.update( { kmh: Math.abs( this.speed ) * KMH, reverse: this.speed < - 0.3, top: this.topSpeed * KMH, bestAir: this.bestAir, air: state.grounded ? 0 : this.airTime, boost: state.boosting } );
+		this.ringJolts( dt );
+		this.arena.camera( dt, this.camera );
+		this.controls.yaw = headingToYaw( this.heading );
+		this.controls.pitch = 0;
+
+	}
+
+	// Into the arena: out of whatever it was doing (a jump's stunts, a drift, flying, the booster).
+	joinArena() {
+
+		this.inArena = true;
+		if ( this.air ) {
+
+			this.air = null;
+			this.hud.setPending?.( null );
+
+		}
+		if ( this.drifting ) this.endDrift( false );
+		if ( this.flying ) this.land();
+		if ( this.firing ) this.cutBooster();
+		Object.assign( this, { boost: null, spaceTap: null, driftHop: false, pitch: 0, roll: 0, steer: 0, stuckTime: 0 } );
+		this.resetSurface();
+		this.tracks?.lift();
+
+	}
+
+	// Out of it (the arena put the car down outside, see moveBy): the camera upright again.
+	leaveArena() {
+
+		this.inArena = false;
+		this.arenaBoost = false;
+		this.hud.setBoost?.( this.booster ? this.gauge : null );
+		this.boost = null;
+		this.camera.up.set( 0, 1, 0 );
+		this.lastBase = null;
+		this.focusView = null;
+
+	}
+
 	// A frame as a plane (plane.js moves it): posed, its parts moved (the kit's `plane` share out for
 	// those that fold: cars.js's wheels), the readouts and the camera.
 	updatePlane( dt ) {
@@ -1622,7 +1738,9 @@ export class Driver {
 	steerInput() {
 
 		const { keys } = this;
-		return ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		const keyed = ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		// A touch screen's steering stick (City Drive's steer-stick.js), a share of -1..1, where no key's held.
+		return keyed || this.steerStick || 0;
 
 	}
 
@@ -1707,7 +1825,9 @@ export class Driver {
 		// On a far world's loose ground (drive-surface.js): less grip, and on wheels, a turn held long at
 		// speed swings the tail out (slip.extra: it points that much further round than it travels).
 		// A Space drift is its own slide: none of this while it lasts.
-		const surface = this.surfaceOf?.() ?? null;
+		// (gripOf: a road that's only slippery, wet or snowy: City Drive's weather. Less grip and a
+		// looser tail, none of a far world's dust, tracks or spin-outs.)
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		// Spun by a hit (spinOut): turned round as it goes, skating with less grip the faster it spins,
 		// till the spin dies away.
 		if ( this.spin ) {
@@ -1761,7 +1881,7 @@ export class Driver {
 	realPedals( dt, { throttle, brake, boost, top } ) {
 
 		const { spec } = this;
-		const grip = REAL.grip * ( this.surfaceOf?.()?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
+		const grip = REAL.grip * ( ( this.surfaceOf?.() ?? this.gripOf?.() )?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
 		if ( throttle && this.speed >= - 0.5 ) {
 
 			this.speed += Math.min( grip, spec.accel * ( boost ? 1.6 : 1 ) ) * Math.max( 0, 1 - ( this.speed / top ) ** 2 ) * dt;
@@ -1792,7 +1912,7 @@ export class Driver {
 		if ( this.drifting ) this.endDrift( false );
 		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * REAL.steer );
 		const speed = Math.abs( this.speed );
-		const surface = this.surfaceOf?.() ?? null;
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		const g = GRAVITY * ( this.gravity ?? 1 );
 		const grip = REAL.grip * ( surface?.grip ?? 1 ) * g;
 		const handbrake = this.grounded && this.keys.has( 'Space' ) && speed > 1;
@@ -2605,9 +2725,9 @@ export class Driver {
 			wheels: [ _a.set( - track, 0.05, wheel ), _b.set( track, 0.05, wheel ) ],
 			velocity: _target.set( - Math.sin( this.course * Math.PI / 180 ) * this.speed, this.vy, Math.cos( this.course * Math.PI / 180 ) * this.speed ),
 			// As a plane, no exhaust: a trick boost paid in the air waits for the wheels (plane.js).
-			flame: this.aircraft?.on && ! this.aircraft.dropping ? 0 : this.firing ? 1 : this.boost ? 0.55 : 0,
+			flame: this.aircraft?.on && ! this.aircraft.dropping ? 0 : this.firing || this.arenaBoost ? 1 : this.boost ? 0.55 : 0,
 			// A trail (World Drive's Garage) shows behind it boosting or flying.
-			trail: this.firing || this.boost || this.flying || this.aircraft?.on ? 1 : 0,
+			trail: this.firing || this.arenaBoost || this.boost || this.flying || this.aircraft?.on ? 1 : 0,
 			drifting: !! this.drifting && this.grounded,
 			level: this.driftLevel,
 			scrape: this.scraping > 0 ? this.scrapeAt : null,
@@ -2752,6 +2872,8 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (An app may want to hear of it: City Drive marks the wall and the car.)
+		this.onWall?.( into, wall );
 		// (A far world's spin is the ground's: none carried into the sky.)
 		if ( this.flying ) this.spin = 0;
 		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.
@@ -3514,7 +3636,9 @@ export class Driver {
 
 	// Bank a jump's tricks: their points (more for a combo) times the combo multiplier, which then
 	// goes up a step for each; a top-up for the booster and a burst of speed.
-	payTricks( tricks ) {
+	// (`boost` false, for things knocked over rather than tricks landed: no burst of speed out of
+	// it, a little in the booster, and one step up the multiplier however many there were.)
+	payTricks( tricks, { boost = true } = {} ) {
 
 		if ( tricks.length === 0 ) return;
 		const combo = tricks.length > 1;
@@ -3525,7 +3649,7 @@ export class Driver {
 		const gained = points * this.mult;
 		this.score += gained;
 		if ( gained > ( this.bestJump?.points ?? 0 ) ) this.bestJump = { lines: tricks.map( trick => trick.name ), points: gained };
-		this.mult = Math.min( MULT_MAX, this.mult + tricks.length );
+		this.mult = Math.min( MULT_MAX, this.mult + ( boost ? tricks.length : 1 ) );
 		this.lastTrick = this.clock;
 		const newBest = this.score > this.best;
 		if ( newBest ) {
@@ -3537,10 +3661,10 @@ export class Driver {
 
 		this.showScore();
 		this.onScore?.( this.runSoFar( newBest ) );
-		this.gauge = Math.min( 1, this.gauge + TRICK_GAUGE * tricks.length );
+		this.gauge = Math.min( 1, this.gauge + ( boost ? TRICK_GAUGE * tricks.length : TRICK_GAUGE * 0.25 ) );
 		// The burst only going forward: landed backwards off a wall, it would drive it straight back
 		// into the wall, and round again.
-		if ( this.speed <= 1 ) return;
+		if ( this.speed <= 1 || ! boost ) return;
 		const time = Math.min( TRICK_BOOST.max, TRICK_BOOST.time + TRICK_BOOST.each * tricks.length );
 		this.boost = { time, speed: TRICK_BOOST.speed, name: 'Trick boost', left: time };
 
@@ -3666,12 +3790,15 @@ export class Driver {
 		// from the seat or the bonnet (`ahead` the vehicle's own way, `forward` the way it looks).
 		this.easeLook( dt );
 		const { look } = this;
-		const way = this.launch ? this.view : this.heading;
+		const base = enuToLocal( this.east, this.north, this.y, _origin );
+		// The ball cam: from behind the vehicle, looking past it at what it's keeping in view.
+		const focus = this.cameraMode === 'chase' && this.focusOn && ! this.aircraft?.on ? this.focus?.() ?? null : null;
+		const way = focus ? this.turnToFocus( dt, base, focus ) : this.launch ? this.view : this.heading;
+		if ( ! focus ) this.focusView = null;
 		const rad = ( way + look.yaw ) * MathUtils.DEG2RAD;
 		const forward = _dir.set( - Math.sin( rad ), 0, Math.cos( rad ) );
 		const ahead = _ahead.set( - Math.sin( way * MathUtils.DEG2RAD ), 0, Math.cos( way * MathUtils.DEG2RAD ) );
 		const tilt = Math.tan( look.pitch * MathUtils.DEG2RAD );
-		const base = enuToLocal( this.east, this.north, this.y, _origin );
 		const { cab } = this;
 		// The height the cameras frame: the vehicle's, or where its box is mostly boom or mast (a
 		// crane), its cab's, so they show the carrier and the way ahead rather than the boom.
@@ -3703,9 +3830,12 @@ export class Driver {
 			// behind it, and on the way there it keeps out of both. A small vehicle has it nearer.
 			// As a plane, further back and up the faster it goes, to see where it's heading.
 			const pull = this.aircraft?.on ? 1 + this.aircraft.deploy * ( 0.7 + Math.min( 1.3, Math.abs( this.speed ) / 150 ) ) : 1;
-			const reach = Math.min( 5, 1.5 + this.length );
-			const lift = Math.min( 2.5, 0.6 + this.length * 0.4 ) * this.chaseZoom * this.lens * pull;
-			const back = this.rear + ( this.length * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
+			// (Framed as for the vehicle at its model's size: one driven smaller than that, see
+			// fit, looks smaller, the camera not coming in after it.)
+			const framed = this.length / this.fit;
+			const reach = Math.min( 5, 1.5 + framed );
+			const lift = Math.min( 2.5, 0.6 + framed * 0.4 ) * this.chaseZoom * this.lens * pull;
+			const back = this.rear + ( framed * 0.3 + reach ) * this.chaseZoom * this.lens * pull;
 			// A free look up or down swings it round below or above, as far out (no lower than
 			// just off the ground under the vehicle), and looks that much higher or lower past it.
 			const swing = - look.pitch * MathUtils.DEG2RAD;
@@ -3731,6 +3861,23 @@ export class Driver {
 			if ( thrown ) this.camera.position.y = MathUtils.clamp( was + ( _target.y - was ) * ( 1 - Math.exp( - dt * AIR_CAMERA ) ), _target.y - AIR_LAG, _target.y + AIR_LAG );
 			this.keepOut( _eye, this.camera.position );
 			_look.copy( base ).addScaledVector( forward, 8 ).setY( base.y + height * 0.6 + ( look.pitch > 0 ? 8 * tilt : 0 ) );
+			// The ball cam: most of the way to the ball, so it's in the middle of the view with the
+			// vehicle below it (eased in and out as it's turned on and off).
+			this.focusMix = MathUtils.lerp( this.focusMix ?? 0, focus ? 1 : 0, 1 - Math.exp( - dt * 5 ) );
+			if ( focus ) this.focusAt = ( this.focusAt ?? new Vector3() ).copy( focus );
+			if ( this.focusMix > 0.01 && this.focusAt ) {
+
+				// (Never looking up more than FOCUS_UP, nor so far up that the vehicle drops out of the
+				// bottom of the view: a ball high overhead is followed up to there.)
+				_b.copy( this.focusAt ).lerp( _eye, 0.25 );
+				const { position } = this.camera;
+				const across = Math.hypot( _b.x - position.x, _b.z - position.z );
+				const down = Math.atan2( base.y - position.y, Math.max( 1, Math.hypot( base.x - position.x, base.z - position.z ) ) ) * MathUtils.RAD2DEG;
+				const up = Math.min( FOCUS_UP, down + this.camera.fov / 2 - FOCUS_ROOM );
+				_b.y = Math.min( _b.y, position.y + Math.max( 1, across ) * Math.tan( up * MathUtils.DEG2RAD ) );
+				_look.lerp( _b, this.focusMix );
+
+			}
 
 		}
 
@@ -3768,6 +3915,22 @@ export class Driver {
 		// Keep the walk controller's view direction in step for when we get out.
 		this.controls.yaw = headingToYaw( this.heading );
 		this.controls.pitch = 0;
+
+	}
+
+	// The ball cam's way to look (degrees, as the heading): toward `focus` from `base` along the
+	// ground, eased round so it doesn't whip about; straight over the vehicle (within a few metres
+	// along the ground), the way it was.
+	turnToFocus( dt, base, focus ) {
+
+		const dx = focus.x - base.x;
+		const dz = focus.z - base.z;
+		const start = this.focusView ?? this.view ?? this.heading;
+		if ( Math.hypot( dx, dz ) < 4 ) return ( this.focusView = start );
+		const target = Math.atan2( - dx, dz ) * MathUtils.RAD2DEG;
+		const turn = ( ( target - start ) % 360 + 540 ) % 360 - 180;
+		this.focusView = start + turn * Math.min( 1, dt * 7 );
+		return this.focusView;
 
 	}
 

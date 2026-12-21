@@ -9,6 +9,7 @@ import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
 import { isPro } from './pro.js';
 import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
+import { GAMES } from './play-links.js';
 
 // The orrery: the Sun's family, the worlds you can drive on picked from it (docs/world-drive.md,
 // "The orrery"). A lazy chunk of its own (main.js imports it the first time it opens), with its styles
@@ -46,6 +47,8 @@ import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 //                                          more (Discoveries found there) and a button (run once closed), and rocket mode's Fly there (the same)
 //   reducedMotion: () => bool,             nothing orbits or spins, the camera moves at once
 //   onDrive: id => …, onPlace: place => …, onJoin: pid => …,   each after it's closed
+//   onPlay: game => …,                     a mini game's picture bubble tapped (play-links.js's GAMES:
+//                                          straight into it, as its short link goes), after it's closed
 //   onClose: () => …,                      called by close() before it returns
 // } ) → { open( opener, { last } ), close(), render( dt ), update(), isOpen, dispose() }
 //
@@ -89,6 +92,7 @@ export function createOrrery( {
 	onDrive = () => {},
 	onPlace = () => {},
 	onJoin = () => {},
+	onPlay = () => {},
 	onClose = () => {},
 } ) {
 
@@ -127,6 +131,9 @@ export function createOrrery( {
 
 	}
 
+	// A small padlock: a Supporter Pass world's mark (decorative: the name and its sheet say it).
+	const LOCK = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.8" rx="1.3" fill="currentColor"/><path d="M3.9 5.4V3.9a2.1 2.1 0 0 1 4.2 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+
 	function buildUi() {
 
 		const stage = el( 'div', { class: 'orrery-stage', 'aria-hidden': 'true' } );
@@ -135,9 +142,16 @@ export function createOrrery( {
 		const close = el( 'button', { type: 'button', class: 'orrery-close', 'aria-label': 'Close the worlds', html: '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' } );
 		// What a first-time visitor, a renderer and a screen reader meet first (the dialog's description):
 		// what this is for, and that the ground is real.
-		const intro = el( 'p', { id: 'orrery-intro', class: 'orrery-intro', text: 'Every surface here is built from real spacecraft maps.' } );
+		// Which worlds are free and which come with the Supporter Pass (a lock on those, left off for a
+		// supporter: open's is-pro), said before anything's picked, so a gold name isn't read as a free
+		// world's highlight.
+		const free = DRIVE_BODIES.filter( body => ! WORLDS[ body.id ]?.pass ).map( body => body.name );
+		const intro = el( 'p', { id: 'orrery-intro', class: 'orrery-intro' },
+			el( 'span', { text: `Free to drive: ${ free.slice( 0, - 1 ).join( ', ' ) } and ${ free.at( - 1 ) }. ` } ),
+			el( 'span', { class: 'orrery-intro-pass' }, el( 'span', { class: 'orrery-lock', html: LOCK } ), el( 'span', { text: ' Gold worlds come with the Supporter Pass. ' } ) ),
+			el( 'span', { text: 'Every surface is built from real spacecraft maps.' } ) );
 		const bar = el( 'header', { class: 'orrery-bar' },
-			el( 'h2', { id: 'orrery-title', text: 'Pick a world' } ),
+			el( 'h2', { id: 'orrery-title', text: 'Where will you drive?' } ),
 			total,
 			el( 'p', { class: 'orrery-hint' },
 				el( 'span', { class: 'orrery-hint-mouse', text: 'Drag to turn, right-drag to move, scroll to zoom' } ),
@@ -151,7 +165,8 @@ export function createOrrery( {
 				el( 'span', { class: 'orrery-icon', html: ICONS[ body.id ] } ),
 				// A world only the Supporter Pass drives on: its name in gold, as a supporter's is.
 				el( 'span', { class: `orrery-name${ WORLDS[ body.id ]?.pass ? ' gold-name' : '' }`, text: body.name } ),
-				el( 'span', { class: 'orrery-n' } ) );
+				el( 'span', { class: 'orrery-n' } ),
+				...WORLDS[ body.id ]?.pass ? [ el( 'span', { class: 'orrery-lock', title: 'Comes with the Supporter Pass', html: LOCK } ) ] : [] );
 			worlds.append( radios[ body.id ] );
 
 		}
@@ -186,9 +201,25 @@ export function createOrrery( {
 		};
 		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
+		// The mini games, each a small picture bubble at the side (Tom, 2026-12-18: "a mini game map on
+		// the side ... it doesn't even need a description ... just in the picture with like Mars colony"):
+		// one tap drops straight in, as its short link does (play-links.js), not five taps through a world.
+		const games = el( 'nav', { class: 'orrery-games', 'aria-label': 'Mini games' },
+			el( 'p', { class: 'orrery-games-title', text: 'Mini games' } ),
+			...GAMES.filter( game => game.cover ).map( game => el( 'button', { type: 'button', class: 'orrery-game', 'data-game': game.id, 'aria-label': `Play ${ game.title }` },
+				el( 'img', { src: game.cover, alt: '', decoding: 'async', draggable: 'false' } ),
+				el( 'span', { class: 'orrery-game-name', text: game.short ?? game.title } ) ) ) );
+		games.addEventListener( 'click', event => {
+
+			const game = GAMES.find( one => one.id === event.target.closest( '[data-game]' )?.dataset.game );
+			if ( ! game ) return;
+			closeOrrery();
+			onPlay( game );
+
+		} );
 		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan, New Horizons, Cassini).' } );
 
-		dialog.replaceChildren( stage, tags, bar, pick, sheet.root, credit );
+		dialog.replaceChildren( stage, tags, bar, pick, games, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
 		dialog.setAttribute( 'aria-describedby', 'orrery-intro' );
 
@@ -389,6 +420,7 @@ export function createOrrery( {
 		for ( const body of BODIES ) {
 
 			tagOf[ body.id ] = el( 'button', { type: 'button', tabindex: '-1', class: `orrery-tag${ body.world ? ' drive' : '' }`, 'data-tag': body.id, hidden: true },
+				...WORLDS[ body.id ]?.pass ? [ el( 'span', { class: 'orrery-lock', html: LOCK } ) ] : [],
 				el( 'span', { text: body.name, ...( WORLDS[ body.id ]?.pass ? { class: 'gold-name' } : {} ) } ), el( 'span', { class: 'orrery-tag-n' } ) );
 			tags.append( tagOf[ body.id ] );
 
@@ -1378,6 +1410,8 @@ export function createOrrery( {
 		}
 
 		isOpen = true;
+		// (A supporter drives every world: no locks.)
+		dialog.classList.toggle( 'is-pro', isPro() );
 		picked = current() ?? WORLD_IDS[ 0 ];
 		shownCurrent = current();
 		countsKey = null;
@@ -1391,8 +1425,10 @@ export function createOrrery( {
 		window.addEventListener( 'keydown', guard, true );
 		relayout();
 		settledOnce = false;
-		// The world last picked here, its sheet up and Drive in focus (a plain load's first open).
-		const lastWorld = last ? readStored( LAST_WORLD ) : null;
+		// The world last picked here, its sheet up and Drive in focus (a plain load's first open); a
+		// first-timer's, the Earth's (since 2026-12-18, the owner's pick: framed close with the Moon,
+		// not the whole Solar System from far off, so the first view is a world to drive on).
+		const lastWorld = last ? readStored( LAST_WORLD ) ?? 'earth' : null;
 		if ( lastWorld && bodyById[ lastWorld ]?.world ) {
 
 			choose( lastWorld );

@@ -190,6 +190,8 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 			{ label: 'Calibrate: click two points, type the distance', run: entry => startCalibrate( entry ) },
 			{ label: 'Zoom to the image', run: entry => zoomTo( entry ) },
 			{ label: 'Replace image…', run: entry => chooseFile( entry ) },
+			// Set by trace-tool.js (main.js), which traces it into CAD lines laid over it.
+			{ label: 'Trace into CAD lines…', run: entry => api.trace?.( entry ) },
 		],
 	} );
 
@@ -982,6 +984,8 @@ export function setUpImageUnderlays( { scene, camera, canvas, models, layout, si
 		drapeOf: entry => drapes.get( entry ) ?? null,
 		zoomTo,
 		roomFor,
+		// Trace into CAD lines (trace-tool.js, set up by main.js).
+		trace: null,
 	};
 	if ( window.twin ) window.twin.imageUnderlays = api;
 	return api;

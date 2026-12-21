@@ -103,6 +103,10 @@ dialog#coin-shop .price {
 	font-weight: 800;
 	cursor: pointer;
 	font-variant-numeric: tabular-nums;
+	/* A long word on it ("Needs Ice drill, Deep crater") wraps on the button rather than squeezing the
+	   item's words into a column a word wide on a phone. */
+	max-width: 40%;
+	white-space: normal;
 }
 
 dialog#coin-shop .price.poor {
@@ -183,4 +187,29 @@ dialog#coin-shop .item.locked {
 
 dialog#coin-shop .base-level {
 	margin: 4px 0 8px;
+}
+
+/* A built producer's next Mk upgrade (coin-shop.js's upgradeRow). */
+dialog#coin-shop .mk-row {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+	font-weight: 700;
+}
+
+dialog#coin-shop .mk-row .mk-buy {
+	padding: 3px 10px;
+	font-size: 0.85rem;
+}
+
+dialog#coin-shop .item.owned .mk-row .mk-buy {
+	background: #ffd23f;
+	color: #1d1500;
+}
+
+dialog#coin-shop .item.owned .mk-row .mk-buy.poor {
+	background: transparent;
+	color: #ffd23f;
 }

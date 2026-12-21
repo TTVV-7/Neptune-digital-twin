@@ -371,7 +371,7 @@ body.touch .rocket-launch {
 	font-size: 22px;
 }
 
-body.touch .rocket-launch :is( span, kbd ) {
+body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 	display: none;
 }
 
@@ -746,6 +746,32 @@ body.no-webgl #about .credits {
 .pin-card .go {
 	flex: none;
 	font-size: 17px;
+}
+
+.pin-card .city-here {
+	flex: none;
+	padding: 9px 12px;
+	border: 1px solid var( --line );
+	border-radius: 999px;
+	font-size: 13px;
+	font-weight: 700;
+	color: inherit;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.pin-card .city-here i {
+	font-style: normal;
+	font-size: 10px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var( --muted );
+}
+
+@media ( max-width: 560px ) {
+	.pin-card { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; width: calc( 100% - 32px ); box-sizing: border-box; padding-left: 12px; }
+	.pin-card .where { flex: 1 1 100%; padding-left: 4px; }
+	.pin-card .go { flex: 1 1 auto; }
 }
 
 .pin-card .clear {
@@ -1203,7 +1229,7 @@ body.touch #pause kbd {
 }
 
 /* The painting of where you're going (wait-art.js), over the drawn scene once it's loaded, drifting
-   slowly across while you wait. */
+   slowly across while you wait; a slideshow of the world's pictures, each fading in over the last. */
 #splash .scene .art,
 #loading .scene .art {
 	position: absolute;
@@ -1213,7 +1239,7 @@ body.touch #pause kbd {
 	object-fit: cover;
 	opacity: 0;
 	transform: scale( 1.12 ) translateX( 3% );
-	transition: opacity 0.5s;
+	transition: opacity 1s;
 	animation: art-drift 30s ease-in-out infinite alternate;
 }
 
@@ -1497,6 +1523,9 @@ body.touch #pause kbd {
 	top: 16px;
 	left: 50%;
 	z-index: 40;
+	/* (max-content: from the middle, a toast would otherwise only get half the screen's width before it
+	   wraps, a tall narrow box on a phone.) */
+	width: max-content;
 	max-width: min( 520px, calc( 100% - 32px ) );
 	padding: 10px 16px;
 	border: 1px solid var( --line );

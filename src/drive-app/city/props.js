@@ -1,22 +1,43 @@
 import { streetImpacts } from './impacts.js';
-import { Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { smashing } from './smash.js';
+import { besideRoads } from './build.js';
+import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LOOKS, pickKind } from './looks.js';
+import { PALM_HEIGHT, palmParts } from './palms.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
 // filling the parks and woods (firs and cedars in Stanley Park's forest, mostly maples elsewhere).
-// They're instanced, a few meshes per kind per 400 m square of the city, and each square shows its
+// They're instanced, a few meshes per kind per 200 m square of the city, and each square shows its
 // detailed trees near the camera, plainer ones further off, and its street things only near (see
 // update). Only street props go into the smaller collision grid.
 
 const URL = '/cities/kit/props.glb';
-const CELL = 400;
+const CELL = 200;
 // How far (m) each kind of thing shows: near (the detailed model), and far (its plain one, if any).
-const NEAR = 650;
-const FAR = 5000;
-const STREET = 700;
-// Where the parks are forest (lat, lon boxes: south, west, north, east): Stanley Park.
-const FORESTS = [ [ 49.2935, -123.1615, 49.3165, -123.1180 ] ];
+// A phone or tablet draws the detailed ones and the street things nearer, and nothing past its fog.
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+// (The detailed trees are 700 triangles each and a city has tens of thousands: only the nearest few
+// squares get them, or they're most of what the graphics card draws.)
+const NEAR = TOUCH ? 170 : 240;
+const FAR = TOUCH ? 800 : 1300;
+const STREET = TOUCH ? 220 : 360;
+// Every kind that's a tree (kept off pitches, shown far off, not a street thing).
+const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce' ];
+// More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
+// (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
+// broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
+// grey-green, a spruce a narrow dark fir.
+const VARIANTS = {
+	birch: { from: 'maple', wide: 0.62, tall: 1.12, leaves: [ 0.15, 0.26, 0.06 ], bark: [ 0.62, 0.6, 0.55 ] },
+	oak: { from: 'maple', wide: 1.35, tall: 0.88, leaves: [ 0.06, 0.13, 0.035 ], bark: [ 0.08, 0.06, 0.045 ] },
+	aspen: { from: 'maple', wide: 0.7, tall: 1.05, leaves: [ 0.26, 0.27, 0.05 ], bark: [ 0.45, 0.44, 0.38 ] },
+	pine: { from: 'fir', wide: 1.4, tall: 0.62, leaves: [ 0.06, 0.1, 0.06 ], bark: [ 0.16, 0.08, 0.05 ] },
+	spruce: { from: 'fir', wide: 0.72, tall: 0.9, leaves: [ 0.02, 0.055, 0.035 ] },
+};
+// The cone-shaped ones (their sizes are a fir's).
+const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
 
 let loading = null;
 
@@ -43,6 +64,37 @@ export function loadProps() {
 
 		}
 
+		// The trees other regions have (looks.js): a fan palm made in code, and a jacaranda (the
+		// cherry's shape in its own purple).
+		kinds.palm = palmParts();
+		kinds.palm_far = palmParts( true );
+		for ( const name of [ 'cherry', 'cherry_far' ] ) if ( kinds[ name ] ) kinds[ name.replace( 'cherry', 'jacaranda' ) ] = kinds[ name ].map( ( { geometry, material } ) => {
+
+			if ( material.name !== 'blossom' ) return { geometry, material };
+			const purple = material.clone();
+			purple.color.setRGB( 0.36, 0.3, 0.74 );
+			return { geometry, material: purple };
+
+		} );
+		for ( const [ name, v ] of Object.entries( VARIANTS ) ) for ( const end of [ '', '_far' ] ) {
+
+			const base = kinds[ v.from + end ];
+			if ( ! base ) continue;
+			kinds[ name + end ] = base.map( ( { geometry, material } ) => {
+
+				const leafy = /leaves|fir/.test( material.name ), barky = /bark/.test( material.name );
+				const colour = leafy ? v.leaves : barky ? v.bark : null;
+				const own = colour ? material.clone() : material;
+				// (A fir's second, lighter green stays lighter.)
+				if ( colour ) own.color.setRGB( ...colour ).multiplyScalar( leafy && /2$/.test( material.name ) ? 1.25 : 1 );
+				return { geometry: geometry.clone().scale( v.wide, v.tall, v.wide ), material: own };
+
+			} );
+
+		}
+		// A boulder for bare and stony ground: a squat, flat-faced stone, half in the earth.
+		const stone = new IcosahedronGeometry( 1, 0 ).scale( 1, 0.62, 0.84 ).rotateY( 0.4 ).translate( 0, 0.18, 0 );
+		kinds.rock = [ { geometry: stone, material: new MeshLambertMaterial( { color: 0x8f8b83, flatShading: true } ) } ];
 		return kinds;
 
 	} );
@@ -57,15 +109,59 @@ function seeded( seed ) {
 
 }
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = true } ) {
+// The city's own street-tree list, where it has one (scripts/make-trees.py): Int16s, four a tree:
+// east*4, north*4, kind (0 broadleaf, 1 cherry and other blossom, 2 cedar-like, 3 tall conifer),
+// height in decimetres. Null if the city has none (then OpenStreetMap's tree nodes are used).
+export async function loadTrees( cityFile ) {
+
+	try {
+
+		const res = await fetch( cityFile.replace( /\.json$/, '.trees.bin' ) );
+		if ( ! res.ok || ! /octet|binary/.test( res.headers.get( 'content-type' ) ?? 'octet' ) ) return null;
+		const list = new Int16Array( await res.arrayBuffer() );
+		return list.length >= 4 ? list : null;
+
+	} catch {
+
+		return null;
+
+	}
+
+}
+
+// Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
+const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
+const TALL = { ...Object.fromEntries( TREE ), palm: PALM_HEIGHT, jacaranda: 9 };
+for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.from ] * v.tall;
+// A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
+const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
+
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, look = LOOKS[ 'pacific-northwest' ], wild = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
 	const random = seeded( 1234 );
+	const beside = besideRoads( roadsNear );
+	// How far from a road's edge each keeps its middle (m).
+	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
-	const put = ( kind, east, north, heading, scale = 1, park = false ) => ( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
+	// (No tree on a sports pitch: `clear`.)
+	const WOOD = new Set( WOODS );
+	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
+
+		if ( clear && WOOD.has( kind ) && clear( east, north ) ) return;
+		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
+		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
+		if ( ! spot ) return;
+		[ east, north ] = spot;
+		( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
+
+	};
 	const props = city.props ?? {};
+	// How far the wild's trees, shrubs, grass and rocks were thinned (a square joined on later is
+	// planted as thinly: `wild`, { thin, most }).
+	let thinned = null;
 	const each = ( list, fn ) => {
 
 		for ( let i = 0; i < ( list?.length ?? 0 ); i += 2 ) fn( list[ i ] / 10, list[ i + 1 ] / 10 );
@@ -73,30 +169,172 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 	};
 
 	// Facing the nearest road: +x (where a lamp's head and a signal's arm reach) toward it.
+	// (Square to the street whose kerb it stands at, not to whichever road's middle is nearest: at a
+	// corner or beside a lane that turned its arm along the sidewalk.)
 	const toward = ( east, north ) => {
 
-		const road = nearestRoad( east, north, 25 );
-		return road ? Math.atan2( road[ 1 ] - north, road[ 0 ] - east ) : random() * Math.PI * 2;
+		const road = nearestStreet( east, north, 22, true ) ?? nearestRoad( east, north, 25 );
+		if ( ! road ) return random() * Math.PI * 2;
+		const [ rx, ry, , ux, uy ] = road;
+		const side = ( east - rx ) * uy - ( north - ry ) * ux >= 0 ? 1 : - 1;
+		return Math.atan2( ux * side, - uy * side );
+
+	};
+
+	// A street tree stands in the strip at the kerb: one mapped further in on the sidewalk moves out
+	// to 0.9 m from its street's edge.
+	const boulevard = ( east, north ) => {
+
+		if ( ! onWalk?.( east, north ) ) return [ east, north ];
+		const road = nearestStreet( east, north, 20, true );
+		if ( ! road ) return [ east, north ];
+		const [ rx, ry, width, ux, uy ] = road;
+		const across = ( east - rx ) * uy - ( north - ry ) * ux, side = across >= 0 ? 1 : - 1;
+		const out = Math.abs( across ) - width / 2;
+		if ( out < 0.9 || out > 6 ) return [ east, north ];
+		const along = ( east - rx ) * ux + ( north - ry ) * uy;
+		const e = rx + ux * along + uy * side * ( width / 2 + 0.9 ), n = ry + uy * along - ux * side * ( width / 2 + 0.9 );
+		return roadsNear( e, n ) ? [ east, north ] : [ e, n ];
+
+	};
+
+	// OSM often maps a signal or lamp as a node on the street's centre line (at the junction): such
+	// things go to the kerb, at the corner, instead of standing in the road.
+	// Trees and street things OSM has inside a street's width (a junction's signal on the centre line,
+	// a boulevard tree where the street's drawn wider than it is) go out to its kerb; a few tries, since
+	// one street's kerb can be in the next street at a junction, and left out if still in the road.
+	const kerb = fn => ( east, north ) => {
+
+		for ( let pass = 0; pass < 4; pass ++ ) {
+
+			const road = nearestRoad( east, north, 25 );
+			if ( ! road ) break;
+			const [ rx, ry, width, ux, uy ] = road;
+			const half = width / 2, off = Math.hypot( east - rx, north - ry );
+			if ( off >= half + 0.7 ) break;
+			if ( pass === 3 ) return;
+			// Which side: the side it's already on, or the right if it's on the line.
+			let side = ( east - rx ) * uy - ( north - ry ) * ux;
+			side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
+			const out = half + 1.2;
+			east = rx + uy * side * out;
+			north = ry - ux * side * out;
+			// On the line itself (a junction's node): back along the street too, past the cross street.
+			if ( off < 1.5 ) {
+
+				east -= ux * out;
+				north -= uy * out;
+
+			}
+
+		}
+
+		fn( east, north );
 
 	};
 
 	if ( trees ) {
 
-		each( props.tree, ( e, n ) => put( random() < 0.18 ? 'cherry' : 'maple', e, n, random() * 6.28, 0.75 + random() * 0.5 ) );
-		parkTrees( city, at, roadsNear, random, ( ...spot ) => put( ...spot, true ) );
+		if ( streetTrees ) {
+
+			// The real street trees: each where it stands, its kind and height.
+			for ( let i = 0; i + 3 < streetTrees.length; i += 4 ) {
+
+				const [ kind, tall ] = TREE[ streetTrees[ i + 2 ] ] ?? TREE[ 0 ];
+				// (A conifer on a street is kept under 20 m: the tallest of the real ones, 30 m and more,
+				// dwarf the street's buildings as the models' wide crowns draw them.)
+				const scale = Math.min( 1.9, streetTrees[ i + 2 ] >= 2 ? 20 / tall : Infinity, Math.max( 0.25, streetTrees[ i + 3 ] / 10 / tall ) );
+				kerb( ( e, n ) => put( kind, ...boulevard( e, n ), random() * 6.28, scale ) )( streetTrees[ i ] / 4, streetTrees[ i + 1 ] / 4 );
+
+			}
+
+		} else each( props.tree, kerb( ( e, n ) => { const kind = pickKind( look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, sized( kind, random ) ); } ) );
+		// Where the map has few street trees (fewer than one to 60 m of street) and the city
+		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
+		// kind to a street as a city plants them, on the sidewalk by the kerb.
+		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
+		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
+		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
+		if ( ! streetTrees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+
+			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
+			if ( hash < 0.22 ) return;	// a street with none
+			const kind = pickKind( look.street, ( hash * 7.31 ) % 1 );
+			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
+			let left = gap * ( 0.3 + random() * 0.6 );
+			for ( let i = 2; i + 1 < line.length; i += 2 ) {
+
+				const ax = line[ i - 2 ] / 10, ay = line[ i - 1 ] / 10, bx = line[ i ] / 10, by = line[ i + 1 ] / 10;
+				const length = Math.hypot( bx - ax, by - ay );
+				if ( length < 0.01 ) continue;
+				const ux = ( bx - ax ) / length, uy = ( by - ay ) / length;
+				for ( ; left < length; left += gap * ( 0.85 + random() * 0.3 ) ) for ( const side of [ - 1, 1 ] ) {
+
+					const e = ax + ux * left + uy * side * off, n = ay + uy * left - ux * side * off;
+					if ( onWalk && ! onWalk( e, n ) ) continue;
+					put( kind, e, n, random() * 6.28, sized( kind, random ) );
+
+				}
+				left -= length;
+
+			}
+
+		} );
+		thinned = parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ), look, wild );
 
 	}
 
-	each( props.lamp, ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) );
-	each( props.signal, ( e, n ) => put( 'signal', e, n, toward( e, n ) ) );
-	each( props.bench, ( e, n ) => put( 'bench', e, n, toward( e, n ) + Math.PI / 2 ) );
-	each( props.hydrant, ( e, n ) => put( 'hydrant', e, n, random() * 6.28 ) );
-	each( props.stop, ( e, n ) => put( 'stop', e, n, toward( e, n ) + Math.PI / 2 ) );
+	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
+	each( props.signal, kerb( ( e, n ) => put( 'signal', e, n, toward( e, n ) ) ) );
+	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
+	// direction to that street, and for the last two a place at its kerb, since OpenStreetMap has
+	// them anywhere from the street's own line to the far side of the sidewalk.
+	const street = ( east, north ) => nearestStreet( east, north, 14 ) ?? nearestRoad( east, north, 25 );
+	const facing = ( east, north ) => {
+
+		const road = street( east, north );
+		return road ? Math.atan2( road[ 1 ] - north, road[ 0 ] - east ) : random() * Math.PI * 2;
+
+	};
+
+	const atKerb = ( out, fn ) => ( east, north ) => {
+
+		const road = street( east, north );
+		if ( road ) {
+
+			const [ rx, ry, width, ux, uy ] = road;
+			let side = ( east - rx ) * uy - ( north - ry ) * ux;
+			side = Math.abs( side ) > 0.3 ? Math.sign( side ) : 1;
+			if ( Math.hypot( east - rx, north - ry ) < width / 2 + 7 ) {
+
+				east = rx + uy * side * ( width / 2 + out );
+				north = ry - ux * side * ( width / 2 + out );
+
+			}
+
+		}
+
+		if ( ! roadsNear( east, north ) ) fn( east, north );
+
+	};
+
+	// (A bench along its street, its back to the traffic; a stop's sign across it, to be read from
+	// along the street.)
+	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	each( props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
-	const impacts = streetImpacts( group, at );
+	const smash = smashing();
+	const impacts = streetImpacts( group, at, kind => smash?.score( kind ) );
+	// The squares never move: one group whose matrices three.js needn't walk every frame.
+	const fixed = new Group();
+	fixed.updateMatrixWorld = () => {};
+	group.add( fixed );
 	const cells = new Map();
-	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 );
+	// The trees' near meshes, for greenery.js to hide where its close-up trees stand instead.
+	const treeMeshes = [];
+	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 ), tint = new Color();
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
 		if ( ! kinds[ kind ] ) continue;
@@ -109,8 +347,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 		}
 
-		const far = kinds[ `${ kind }_far` ] ?? ( kind === 'fir' || kind === 'cedar' ? kinds[ kind ] : null );
-		const street = ! [ 'maple', 'cherry', 'fir', 'cedar' ].includes( kind );
+		const far = kinds[ `${ kind }_far` ] ?? ( CONES.has( kind ) || kind === 'cedar' || kind === 'rock' ? kinds[ kind ] : null );
+		const street = ! WOODS.includes( kind ) && kind !== 'rock';
+		const tree = WOODS.includes( kind );
 		for ( const [ key, list ] of bySquare ) {
 
 			if ( ! cells.has( key ) ) {
@@ -118,7 +357,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 				const [ cx, cy ] = key.split( ',' ).map( Number );
 				const cell = { east: ( cx + 0.5 ) * CELL, north: ( cy + 0.5 ) * CELL, near: new Group(), far: new Group(), street: new Group() };
 				cell.y = at( cell.east, cell.north );
-				group.add( cell.near, cell.far, cell.street );
+				fixed.add( cell.near, cell.far, cell.street );
 				cells.set( key, cell );
 
 			}
@@ -134,12 +373,21 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 						// The scene's x is west; a heading turns the model's +x toward (east, north).
 						q.setFromAxisAngle( up, Math.PI + heading );
-						p.set( - e, at( e, n ) - 0.05, n );
+						p.set( - e, at( e, n ) - 0.05 + ( ! list[ i ][ 4 ] && onWalk?.( e, n ) ? 0.36 : 0 ), n );
 						s.setScalar( scale );
 						mesh.setMatrixAt( i, m.compose( p, q, s ) );
+						// (No two trees quite the same green: each a little lighter or darker, warmer or cooler.)
+						if ( tree ) {
+
+							const a = Math.sin( e * 12.9898 + n * 78.233 ) * 43758.5453, b = Math.sin( e * 39.346 + n * 11.135 ) * 24634.6345;
+							const light = 0.82 + ( a - Math.floor( a ) ) * 0.36, warm = ( b - Math.floor( b ) - 0.5 ) * 0.16;
+							mesh.setColorAt( i, tint.setRGB( light * ( 1 + warm ), light, light * ( 1 - warm ) ) );
+
+						}
 
 					} );
 					meshes.push( mesh );
+					if ( into === cell.near ) treeMeshes.push( mesh );
 					mesh.castShadow = into !== cell.far;
 					mesh.computeBoundingSphere();
 					mesh.frustumCulled = true;
@@ -160,7 +408,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 			// All materials and both levels of detail share the same instance index.
 			list.forEach( ( [ e, n, , , park ], i ) => {
 
-				if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+				// (Every tree can be hit, in a park or a forest too: how hard by how tall it stands.)
+				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ], ( TALL[ kind ] ?? 9 ) * list[ i ][ 3 ] );
+				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
 
 			} );
 
@@ -186,47 +436,140 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, trees = t
 
 	};
 
-	return { group, update, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	// Every tree and shrub where it stands, for greenery.js's close-up models: [ kind, east, ground,
+	// north, heading, height (m), 0 street / 1 park / 2 forest ]. (Shrubs and grasses are only those.)
+	const standing = [];
+	for ( const [ kind, spots ] of Object.entries( placed ) ) {
+
+		const tall = TREE.find( ( [ k ] ) => k === kind )?.[ 1 ] ?? ( kind === 'shrub' || kind === 'grass' ? 1 : null );
+		if ( ! tall ) continue;
+		for ( const [ e, n, heading, scale, park ] of spots ) standing.push( [ kind, e, at( e, n ) - 0.05 + ( ! park && onWalk?.( e, n ) ? 0.36 : 0 ), n, heading, scale * tall, park ? park : 0 ] );
+
+	}
+
+	return { group, update, trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
 // Trees over the parks and woods (the ground's green points): a forest of firs and cedars in
 // Stanley Park, about one per 90 m², and elsewhere maples and the odd fir, one per 220 m², none on a
 // road.
-function parkTrees( city, at, roadsNear, random, put ) {
+function parkTrees( city, at, roadsNear, random, put, look, given = null ) {
 
 	const { columns, rows, spacing, west, north, kinds } = city.ground;
-	const green = ( city.ground.kinds_names ?? [ 'land', 'sea', 'green' ] ).indexOf( 'green' );
+	const names = city.ground.kinds_names ?? city.ground.kinds_list ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
+	const green = names.indexOf( 'green' ), sand = names.indexOf( 'sand' );
 	const [ lat0, lon0 ] = city.origin ?? [ 0, 0 ];
 	const R = 6371008.8;
 	const latOf = n => lat0 + n / R * 180 / Math.PI;
 	const lonOf = e => lon0 + e / ( R * Math.cos( lat0 * Math.PI / 180 ) ) * 180 / Math.PI;
-	const inForest = ( e, n ) => FORESTS.some( ( [ s, w, nn, ee ] ) => {
+	const inForest = ( e, n ) => look.forests.some( ( [ s, w, nn, ee ] ) => {
 
 		const lat = latOf( n ), lon = lonOf( e );
 		return lat > s && lat < nn && lon > w && lon < ee;
 
 	} );
+	// Outside the town (place.js's kinds, from the open map's land cover): m² to a tree, a shrub, a
+	// clump of grass and a boulder on each kind of ground, and whether its trees are a forest's.
+	// How far from a street's edge each thing is planted (m).
+	const CLEAR = { tree: 3.6, shrub: 1.3, grass: 0.6, rock: 1.6 };
+	const WILD = {
+		forest: { tree: look.each.forest, mix: look.forest, forest: true, shrub: look.each.shrub ?? 260 },
+		frost: { tree: look.each.forest * 1.4, mix: [ [ 'fir', 0.6 ], [ 'spruce', 0.4 ] ], forest: true },
+		scrub: { tree: 1600, mix: look.park, shrub: 75, grass: 300, rock: 5000 },
+		meadow: { tree: 4500, mix: look.park, grass: 90, shrub: 1500 },
+		marsh: { tree: 5000, mix: look.park, grass: 50 },
+		tundra: { shrub: 260, grass: 220, rock: 700 },
+		rock: { rock: 240 },
+		bare: { rock: 1300, shrub: 900 },
+		snow: { rock: 2200 },
+		crop: {},
+	};
+	const wild = names.map( name => WILD[ name ] ?? null );
+	// No more of each than the computer draws well: thinned evenly over the whole place, so a big
+	// forest is a sparser one, not one that stops half way down.
+	const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+	const want = { tree: 0, shrub: 0, grass: 0, rock: 0 };
+	for ( let i = 0; i < kinds.length; i ++ ) { const w = wild[ kinds[ i ] ]; if ( w ) for ( const k in want ) if ( w[ k ] ) want[ k ] += spacing * spacing / w[ k ]; }
+	const most = given?.most ?? { tree: TOUCH ? 45000 : 110000, shrub: 50000, grass: 50000, rock: 14000 };
+	const thin = Object.fromEntries( Object.keys( want ).map( k => [ k, Math.min( given?.thin?.[ k ] ?? 1, most[ k ] / Math.max( 1, want[ k ] ) ) ] ) );
 	let count = 0;
-	for ( let r = 0; r < rows && count < 90000; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+	for ( let r = 0; r < rows && count < 90000 + most.tree; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
-		if ( kinds[ r * columns + c ] !== green ) continue;
 		const e0 = west + c * spacing, n0 = north - r * spacing;
+		const w = wild[ kinds[ r * columns + c ] ];
+		if ( w ) {
+
+			const some = ( what, fn ) => {
+
+				if ( ! w[ what ] ) return;
+				for ( let each = spacing * spacing / w[ what ] * thin[ what ]; each > 0; each -- ) {
+
+					if ( each < 1 && random() > each ) break;
+					const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
+					// (A tree's crown kept clear of the street, not just its trunk: nothing hangs over a road.)
+					if ( ! roadsNear( e, n, CLEAR[ what ] ) ) fn( e, n );
+
+				}
+
+			};
+			some( 'tree', ( e, n ) => {
+
+				const kind = pickKind( w.mix, random() );
+				const scale = CONES.has( kind ) ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
+				// (A region's woods can be low ones: a dry coast's oaks and scrub, not tall timber.)
+				put( kind, e, n, random() * 6.28, kind === 'palm' ? scale : scale * ( look.short ?? 1 ), w.forest );
+				count ++;
+
+			} );
+			some( 'shrub', ( e, n ) => put( 'shrub', e, n, random() * 6.28, 0.7 + random() * 0.8, true ) );
+			some( 'grass', ( e, n ) => put( 'grass', e, n, random() * 6.28, 0.7 + random() * 0.7, false ) );
+			some( 'rock', ( e, n ) => put( 'rock', e, n, random() * 6.28, 0.35 + random() ** 2.2 * 2.6, true ) );
+			continue;
+
+		}
+
+		if ( kinds[ r * columns + c ] === sand && look.sand ) {
+
+			// A beach's own trees, where the region has them (a palm here and there on the sand).
+			if ( random() < spacing * spacing / look.sand.each ) {
+
+				const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
+				if ( ! roadsNear( e, n, 1.5 ) ) { put( look.sand.kind, e, n, random() * 6.28, sized( look.sand.kind, random ), false ); count ++; }
+
+			}
+			continue;
+
+		}
+		if ( kinds[ r * columns + c ] !== green ) continue;
 		const forest = inForest( e0, n0 );
-		let each = spacing * spacing / ( forest ? 90 : 220 );
+		let each = spacing * spacing / ( forest ? look.each.forest : look.each.park );
 		for ( ; each > 0; each -- ) {
 
 			if ( each < 1 && random() > each ) break;
 			const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing;
-			if ( roadsNear( e, n ) ) continue;
+			if ( roadsNear( e, n, CLEAR.tree ) ) continue;
 			const pick = random();
-			const kind = forest ? ( pick < 0.62 ? 'fir' : pick < 0.95 ? 'cedar' : 'maple' ) : ( pick < 0.7 ? 'maple' : pick < 0.85 ? 'fir' : 'cherry' );
-			const scale = kind === 'fir' ? 0.65 + random() * 0.65 : kind === 'cedar' ? 0.7 + random() * 0.5 : 0.8 + random() * 0.5;
-			put( kind, e, n, random() * 6.28, scale );
+			const kind = pickKind( forest ? look.forest : look.park, pick );
+			// (Firs to 35 m in the forest; 14 to 22 m in a city park, where they stand by houses.)
+			const scale = CONES.has( kind ) ? ( forest ? 0.6 + random() * 0.5 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.5;
+			put( kind, e, n, random() * 6.28, scale, forest );
 			count ++;
+			// Under some, a shrub or two (ferns' place in the forest), or a clump of grass in the open.
+			const under = forest ? 0.25 : look.under;
+			for ( let k = 0; k < 3 && random() < under; k ++ ) {
+
+				const a = random() * 6.28, r = 1.6 + random() * 2.6;
+				const se = e + Math.cos( a ) * r, sn = n + Math.sin( a ) * r;
+				if ( roadsNear( se, sn, 0.8 ) ) continue;
+				put( ! forest && random() < 0.35 ? 'grass' : 'shrub', se, sn, random() * 6.28, 0.7 + random() * 0.7, forest );
+
+			}
 
 		}
 
 	}
+
+	return thin;
 
 }

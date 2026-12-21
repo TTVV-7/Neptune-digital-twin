@@ -45,6 +45,7 @@ import { after, before, describe, test } from 'node:test';
 import { startVite } from './worker-harness.mjs';
 import { BOOSTS } from '../src/drive-app/boosts.js';
 import { CARS as CAR_SPECS } from '../src/drive-app/cars.js';
+import { rideFit } from '../src/drive-app/ride-sizes.js';
 import { DRIVE_CARS, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { RIDE_FEATS } from '../src/drive-app/achievement-rules.js';
 import { WORKS } from '../src/drive-app/works.js';
@@ -600,7 +601,7 @@ describe( 'Supporter Pass, without it', () => {
 
 		// A Discoveries look: what earns it, not the pass's sheet.
 		await garage.locator( '[data-part="colour"] .choice[data-id="regolith"]' ).click();
-		assert.equal( await garage.locator( '.level-note' ).textContent(), 'Regolith grey unlocks with 5 Discoveries on the Moon: you have 0 of 5. Drive to them from the Discoveries book.' );
+		assert.equal( await garage.locator( '.level-note:not(.character-buy)' ).textContent(), 'Regolith grey unlocks with 5 Discoveries on the Moon: you have 0 of 5. Drive to them from the Discoveries book.' );
 		assert.equal( await page.locator( '#pass' ).isVisible(), false );
 		assert.equal( await garage.locator( '[data-part="colour"] h3 .picked' ).textContent(), 'Blaze orange' );
 
@@ -2735,8 +2736,9 @@ describe( 'World Drive\'s cars', () => {
 
 			}
 
-			// As big as the importer made it.
-			const { length, width, height } = entry.dimensions;
+			// As big as the importer made it, made smaller as ride-sizes.js says.
+			const fit = rideFit( { id } );
+			const [ length, width, height ] = [ entry.dimensions.length, entry.dimensions.width, entry.dimensions.height ].map( size => size * fit );
 			// (A two-wheeler's rider sits up above it: it's as tall as they are.)
 			if ( entry.bike ) assert.ok( wheels.size[ 1 ] < width * 1.6 && wheels.size[ 2 ] > height && wheels.size[ 2 ] < 2.1, `${ name } is ${ wheels.size } against ${ [ length, width, height ] }` );
 			else wheels.size.forEach( ( measured, i ) => assert.ok( Math.abs( measured - [ length, width, height ][ i ] ) < 0.05 * [ length, width, height ][ i ], `${ name } is ${ wheels.size } against ${ [ length, width, height ] }` ) );

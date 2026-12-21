@@ -36,7 +36,7 @@ import { contactDetails } from '../drive/site/legal.js';
 import { linkedPlace, SPOTS } from '../src/drive-app/places.js';
 import { SPOTS_ON } from '../src/drive-app/world-places.js';
 import { OFF_EARTH, onWorld, OnWorld, TheWorld } from '../src/drive-app/worlds.js';
-import { ORRERY_FIRST } from '../src/drive-app/orrery-first.js';
+import { ORRERY_FIRST, START_TEST } from '../src/drive-app/orrery-first.js';
 
 const require = createRequire( import.meta.url );
 const ROOT = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
@@ -840,13 +840,22 @@ describe( 'what search engines read', () => {
 
 	test( 'a plain load opens on the orrery to pick a world (orrery-first.js): its heading and intro shown, the panel\'s words still in the page under it, and nothing of any world fetched before one\'s picked', async () => {
 
-		const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
-		const asked = [];
-		const errors = [];
-		page.on( 'pageerror', err => errors.push( err.message ) );
-		page.on( 'request', request => asked.push( new URL( request.url() ).pathname ) );
-		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
-		await page.goto( server.base );
+		// (While the start test runs, orrery-first.js's START_TEST, a browser's half is kept in its
+		// storage: the Earth's globe half first, then the galaxy half, which opens on the orrery.)
+		const open = async arm => {
+
+			const page = await browser.newPage( { viewport: { width: 1280, height: 800 } } );
+			const asked = [];
+			const errors = [];
+			page.on( 'pageerror', err => errors.push( err.message ) );
+			page.on( 'request', request => asked.push( new URL( request.url() ).pathname ) );
+			await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
+			if ( arm ) await page.addInitScript( half => localStorage.setItem( 'world-drive.start-arm', half ), arm );
+			await page.goto( server.base );
+			return { page, asked, errors };
+
+		};
+		let { page, asked, errors } = await open( START_TEST ? 'globe' : null );
 		if ( ! ORRERY_FIRST ) {
 
 			// (Switched off, orrery-first.js's ORRERY_FIRST: a plain load opens on the Earth's globe,
@@ -858,12 +867,13 @@ describe( 'what search engines read', () => {
 			assert.deepEqual( asked.filter( path => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( path ) ), [], 'a world\'s files fetched before a pick' );
 			assert.deepEqual( errors, [] );
 			await page.close();
-			return;
+			if ( ! START_TEST ) return;
+			( { page, asked, errors } = await open( 'galaxy' ) );
 
 		}
 
 		await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
-		assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+		assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 		assert.ok( await page.locator( '#orrery-title' ).isVisible() );
 		assert.ok( await page.locator( '#orrery .orrery-intro' ).isVisible() );
 		assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /real spacecraft maps/ );

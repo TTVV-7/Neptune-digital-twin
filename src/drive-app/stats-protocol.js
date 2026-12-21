@@ -1,5 +1,6 @@
 import { LOOK_PARTS, checkVehicle } from './live-protocol.js';
 import { SPOTS } from './places.js';
+import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): what the page counts (stats.js) and the Worker
@@ -40,6 +41,8 @@ const names = buckets => buckets.map( ( [ , name ] ) => name );
 export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_30m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
+// The start test's halves (orrery-first.js's ARMS).
+export const START_ARMS = [ 'globe', 'galaxy' ];
 // A search's kind: of the map ('earth'), of another world's places (its id: 'moon', 'mars'),
 // coordinates typed; and, counted as well as its kind, one that found nothing.
 export const SEARCHES = [ ...WORLD_IDS, 'coordinates', 'nothing' ];
@@ -47,6 +50,18 @@ export const SEARCHES = [ ...WORLD_IDS, 'coordinates', 'nothing' ];
 // a ride's model not loading (the go-kart driven instead, or no drive), another world's files not
 // loading ('moon_failed', 'mars_failed'), Google's map not loading at all, Google refusing the
 // visit's tiles (its map session over), and a drop-in left for the globe before it was driving.
+// What the page was doing as it went out of sight (since 2026-12-17: the owner asking why visits
+// end): on the globe (with today's Earth drives used up, or not), dropping in, a problem just met
+// (PROBLEMS, in the last LEFT_PROBLEM s), driving, flying, on foot, in a challenge run, stopped
+// (driving, not moving for LEFT_IDLE s), paused, a dialog open (the pass's sheet, or another); and
+// 'back', the page coming back into sight after one of those (a tab switched away from and back,
+// not the visit's end): the ends are the others less the backs. Counted with how long the visit
+// had driven by then (LEFT_DROVE).
+export const LEFT = [ 'globe', 'globe_used_up', 'dropping', 'problem', 'driving', 'flying', 'walking', 'challenge', 'idle', 'paused', 'pass', 'dialog', 'other', 'back' ];
+export const LEFT_DROVE = [ [ 1, 'none' ], [ 60, 'under_1m' ], [ 600, '1_10m' ], [ 1800, '10_30m' ], [ Infinity, '30m_plus' ] ];
+export const LEFT_PROBLEM = 20;
+export const LEFT_IDLE = 30;
+export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < under )[ 1 ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
@@ -65,6 +80,11 @@ export const METRICS = {
 	// has one, else the referring site ('direct' for none). So a tagged link opened in an app that sends
 	// no referrer (ChatGPT's, Instagram's) counts by its tag, not as direct, and nothing counts twice.
 	from: { key: key => METRICS.source.key( key ) ?? METRICS.load.key( key ), most: 1 },
+	// The page was opened on a mini game's link (once a visit: play-links.js), worlddrive.app/mars-tycoon
+	// or ?play=: which game, whatever tag the link carries besides.
+	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
+	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
+	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -90,6 +110,15 @@ export const METRICS = {
 	// The globe turned to another world (the Moon, Mars); and seconds driven on each world, as play's.
 	world: { key: oneOf( OFF_EARTH ), most: 20 },
 	play_world: { key: oneOf( WORLD_IDS ), most: 600 },
+	// The start test (orrery-first.js's START_TEST, from 2026-12-17): plain loads opened on the Earth's
+	// globe ('globe') or the orrery ('galaxy'), once a visit; of those, Google's 3D tiles asked for
+	// (an Earth drive, a billed session), seconds driven, the funnel's steps (ARM_STEPS: arm_step,
+	// once a visit even over the galaxy half's Earth reload), and the pass's Buy followed to Stripe.
+	start_test: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_earth: { key: oneOf( START_ARMS ), most: 1 },
+	start_test_play: { key: oneOf( START_ARMS ), most: 600 },
+	start_test_step: { key: oneOf( START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ) ), most: FUNNEL.length },
+	start_test_buy: { key: oneOf( START_ARMS ), most: 20 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
@@ -98,6 +127,9 @@ export const METRICS = {
 	// How long each drop-in took, from Drive here to driving, in buckets; and what went wrong.
 	dropin_time: { key: oneOf( names( DROPIN_BUCKETS ) ), most: 20 },
 	problem: { key: oneOf( PROBLEMS ), most: 20 },
+	// How the visit ended (LEFT), and how long it had driven by then (LEFT_DROVE).
+	left: { key: oneOf( LEFT ), most: 10 },
+	left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 10 },
 	// An Earth drop-in that took over 20 s: which of its waits took longest: the 3D Earth opening (the
 	// robot check and Google's first tiles), the look round from above, the street, or the ride's model.
 	// Why an Earth drop-in found no ground: none came within the wait, or only the sea floor's.
@@ -106,7 +138,9 @@ export const METRICS = {
 	// The leaderboard opened, and a nickname picked (a new player); the Supporter Pass's sheet opened,
 	// and its Buy followed to Stripe; a level reached.
 	board: { key: oneOf( [ 'open', 'named' ] ), most: 20 },
-	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch' ] ), most: 20 },
+	// nudge: the pass's word to a free player enjoying the Earth (main.js's passNudge), shown; nudge_open
+	// its button pressed; nudge_buy a Buy followed to Stripe after it (also counted as its own buy).
+	pass: { key: oneOf( [ 'open', 'buy', 'buy_day', 'buy_month', 'ask_signin', 'guest', 'pitch', 'nudge', 'nudge_open', 'nudge_buy' ] ), most: 20 },
 	level_up: { key: ALL, most: 10 },
 	// Google's ad (ads.js), once a visit each: shown (an ad filled it), or blocked (its script, or its
 	// ad, didn't come: an ad blocker, mostly). shown, blocked and missed (it didn't come before its
@@ -135,7 +169,11 @@ export const METRICS = {
 	coins: { key: oneOf( [ 'shop_open', 'home', 'arrive', 'buy_drive', 'buy_decor', 'buy_look', 'buy_pet', 'buy_wear', 'buy_outfit', 'buy_base', 'buy_home', 'poor', 'base_level', 'panel_garage', 'panel_shop', 'panel_home', 'panel_finds', 'notice_drive' ] ), most: 40 },
 	// Your Moon base (base.js, moon-base.js): a harvest (greenhouse or helium-3), a tank of ice picked
 	// up at a drill and sold at the garage, and collecting turned away by the day's cap.
-	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin' ] ), most: 40 },
+	base: { key: oneOf( [ 'harvest', 'pickup', 'sell', 'cap', 'panel_go', 'panel_shop', 'globe_pin', 'log_claim' ] ), most: 40 },
+	// Your Mars colony (colony.js, mars-colony.js, colony-panel.js): a rock smashed, a haul unloaded,
+	// a building built (by kind) or taken down, the planner opened, its drive-to buttons, the Mini
+	// games card's.
+	colony: { key: oneOf( [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'sell', 'order', 'build_habitat', 'build_electrolyser', 'build_greenhouse', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor', 'build_lab', 'build_silo', 'build_methane', 'build_hauler', 'build_spaceport', 'build_terraformer', 'build_beacon', 'build_tank', 'build_yard', 'build_rack', 'build_gastank', 'build_pantry', 'build_warehouse', 'build_monument', 'build_rail', 'build_dome', 'build_glassworks', 'build_workshop', 'build_pilot', 'build_plastics', 'build_fab', 'build_exchange', 'scout', 'goal', 'explore', 'survey', 'supply', 'event', 'wish', 'research', 'land', 'outpost', 'cargo', 'export', 'terraform', 'upgrade', 'globe_pin', 'guide', 'aid', 'explain_cash', 'explain_steel', 'explain_ore', 'explain_water', 'explain_oxygen', 'explain_food', 'explain_fuel', 'explain_metals' ] ), most: 60 },
 	// Storm chaser (events.js): a real storm's eyewall driven into, and its coins paid.
 	storm: { key: oneOf( [ 'chase', 'paid' ] ), most: 10 },
 	// Mars's weather (mars-weather.js): a dust devil driven into; the Moon's meteorite strikes
@@ -144,6 +182,8 @@ export const METRICS = {
 	moon: { key: oneOf( [ 'strike' ] ), most: 20 },
 	// Planet courses (arenas.js): a run started and finished on each course, and Go from the list.
 	arena: { key: oneOf( [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ] ), most: 40 },
+	// The giant ball on Ceres (ball-roll.js): a touch, a big kick, a goal.
+	ball: { key: oneOf( [ 'hit', 'kick', 'goal' ] ), most: 40 },
 };
 
 // The page posts at most this many counts at once (and keeps no more between posts). What a visit
@@ -226,6 +266,13 @@ export function sourceOf( search ) {
 		return null;
 
 	}
+
+}
+
+// The mini game a link was for (METRICS.game_link: its ?play=, play-links.js), or null.
+export function gameLinkOf( search ) {
+
+	return playLink( search )?.id ?? null;
 
 }
 

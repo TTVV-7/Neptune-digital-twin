@@ -9,7 +9,8 @@ import { addressOf, adsense, clock, googleClientId, setting } from './settings.j
 import { makeVisit } from './visits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
-import { collectBase, postBase, sellBase } from './base.js';
+import { claimLog, collectBase, postBase, sellBase } from './base.js';
+import { scoutColony, goalColony, exploreColony, supplyColony, eventColony, martianColony, discoverColony, aidColony, buildColony, upgradeColony, cargoColony, exportColony, fillColony, landColony, outpostColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from './colony.js';
 import { postStormChase } from './storm-chase.js';
 import { database } from './players.js';
 import { accountPlayer, currentAccount, getMe, guestCheckout, linkPlayer, signIn, signOut } from './accounts.js';
@@ -139,6 +140,11 @@ export { DriveRoom } from './live.js';
 //                         Google a day from everyone together (300 if unset), GEOCODE_PER_VISITOR
 //                         the most of them for one visitor (an address, an IPv6 /48, or a Build
 //                         account; 30 if unset)
+//   GOOGLE_PLACES_KEY     a secret, optional: the server's key for Places API (New) Text Search, asked
+//                         first for every search (search.js); unset, GOOGLE_GEOCODING_KEY is used for
+//                         it too (with Places API (New) added to that key's API restrictions).
+//                         PLACES_DAILY the most Places lookups a day from everyone (160 if unset:
+//                         inside Google's 5,000 free a month), PLACES_PER_VISITOR each visitor's (20)
 //   OPENWEATHER_API_KEY   a secret, optional: OpenWeather's key for live weather on the Earth, for
 //                         supporters and the owner (weather.js: its free Current Weather API, never
 //                         billed); never sent to a page. Unset, there's no weather. WEATHER_DAILY_CAP
@@ -173,7 +179,7 @@ export { DriveRoom } from './live.js';
 //                         converts it); neither set, it's off. APS_DA_ENGINE, APS_DA_NICKNAME, DWG_DAILY,
 //                         DWG_PER_ACCOUNT_DAILY, and the DWG_CONVERTS rate limiter and DWG_CACHE R2
 //                         bucket bindings: see dwg.js
-//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
+//   TURNSTILE_VERIFY_URL, SEARCH_UPSTREAM, GEOCODING_UPSTREAM, PLACES_UPSTREAM, TEST_CLOCK, GOOGLE_JWKS_URL   tests
 //                         only (see scripts/test-drive-worker.mjs); MAP_TILES_UPSTREAM the same
 //                         (scripts/test-build-mcp.mjs)
 
@@ -224,6 +230,29 @@ const ROUTES = [
 	{ method: 'POST', path: '/api/base', handler: postBase },
 	{ method: 'POST', path: '/api/base/collect', handler: collectBase },
 	{ method: 'POST', path: '/api/base/sell', handler: sellBase },
+	{ method: 'POST', path: '/api/base/log', handler: claimLog },
+	{ method: 'POST', path: '/api/colony', handler: postColony },
+	{ method: 'POST', path: '/api/colony/build', handler: buildColony },
+	{ method: 'POST', path: '/api/colony/remove', handler: removeColony },
+	{ method: 'POST', path: '/api/colony/discover', handler: discoverColony },
+	{ method: 'POST', path: '/api/colony/scout', handler: scoutColony },
+	{ method: 'POST', path: '/api/colony/goal', handler: goalColony },
+	{ method: 'POST', path: '/api/colony/explore', handler: exploreColony },
+	{ method: 'POST', path: '/api/colony/supply', handler: supplyColony },
+	{ method: 'POST', path: '/api/colony/event', handler: eventColony },
+	{ method: 'POST', path: '/api/colony/unload', handler: unloadColony },
+	{ method: 'POST', path: '/api/colony/import', handler: importColony },
+	{ method: 'POST', path: '/api/colony/sell', handler: sellColony },
+	{ method: 'POST', path: '/api/colony/martian', handler: martianColony },
+	{ method: 'POST', path: '/api/colony/aid', handler: aidColony },
+	{ method: 'POST', path: '/api/colony/order', handler: fillColony },
+	{ method: 'POST', path: '/api/colony/upgrade', handler: upgradeColony },
+	{ method: 'POST', path: '/api/colony/research', handler: researchColony },
+	{ method: 'POST', path: '/api/colony/land', handler: landColony },
+	{ method: 'POST', path: '/api/colony/outpost', handler: outpostColony },
+	{ method: 'POST', path: '/api/colony/cargo', handler: cargoColony },
+	{ method: 'POST', path: '/api/colony/export', handler: exportColony },
+	{ method: 'POST', path: '/api/colony/terraform', handler: terraformColony },
 	{ method: 'POST', path: '/api/storm-chase', handler: postStormChase },
 	{ method: 'GET', path: '/api/live', handler: live },
 	{ method: 'GET', path: '/api/online', handler: online },

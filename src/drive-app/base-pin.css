@@ -79,3 +79,25 @@ body:is( [data-orrery='open'], [data-rocket='on'] ) .base-pin {
 body:is( [data-orrery='open'], [data-rocket='on'] ) .base-pin-drill {
 	display: none;
 }
+
+/* The Mars colony's mark (colony-pin.js): orange, the colony's colour. */
+.colony-pin {
+	border-color: #ff8a3d;
+	background: rgba( 26, 13, 6, 0.85 );
+	box-shadow: 0 0 14px rgba( 255, 138, 61, 0.75 );
+	color: #ffe6d4;
+}
+
+.colony-pin .base-pin-dot {
+	background: #a3471a;
+	animation-name: colony-pin-glow;
+}
+
+.colony-pin:hover,
+.colony-pin:focus-visible {
+	background: rgba( 70, 30, 10, 0.95 );
+}
+
+@keyframes colony-pin-glow {
+	50% { box-shadow: 0 0 0 5px rgba( 255, 138, 61, 0.35 ); }
+}

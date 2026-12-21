@@ -221,7 +221,7 @@ describe( 'World Drive\'s orrery: where it opens from', () => {
 			await openWorlds( page );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-labelledby' ), 'orrery-title' );
-			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 			// The panel's out of sight behind it, and the globe takes no input.
 			assert.equal( await page.locator( '#globe-ui' ).evaluate( el => getComputedStyle( el ).visibility ), 'hidden' );
 			assert.equal( await page.evaluate( () => window.drive.globe.enabled ), false );
@@ -434,12 +434,13 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await page.goto( BASE );
 			await orreryUp( page );
 			assert.deepEqual( page.visits, [ { token: TOKEN, world: 'moon', start: 'orrery' } ] );
-			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Pick a world' );
+			assert.equal( await page.locator( '#orrery-title' ).textContent(), 'Where will you drive?' );
 			assert.equal( await page.locator( '#orrery .orrery-intro' ).isVisible(), true );
 			assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /built from real spacecraft maps/ );
 			assert.equal( await page.locator( '#orrery' ).getAttribute( 'aria-describedby' ), 'orrery-intro' );
-			// The first time: the whole Solar System, nothing chosen.
-			assert.equal( await sheetShown( page ), false );
+			// The first time (since 2026-12-18): the Earth framed close, its sheet up with Drive.
+			assert.equal( await sheetShown( page ), true );
+			assert.equal( await page.locator( '#orrery-sheet-name' ).textContent(), 'The Earth' );
 			await page.waitForTimeout( 2000 );
 			assert.deepEqual( worldFiles( page ), [], 'a world\'s files fetched behind the orrery' );
 			assert.equal( await page.evaluate( () => document.body.dataset.orrery ), 'open' );
@@ -1090,6 +1091,39 @@ describe( 'World Drive\'s orrery on a phone', () => {
 				await flown( page );
 				assert.deepEqual( await names( page ), MARS_SPOTS.map( spot => spot.name ) );
 				assert.equal( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true );
+				assert.deepEqual( page.errors, [] );
+
+			} finally {
+
+				await page.context().close();
+
+			}
+
+		} );
+
+	}
+
+	// A small phone on its side (Mini games, the bubbles down the right: orrery.css): the rows of
+	// worlds stop short of them, so a tap on Mercury or Deimos is that world's, not a mini game's.
+	for ( const viewport of [ { width: 667, height: 375 }, { width: 640, height: 360 } ] ) {
+
+		test( `${ viewport.width } × ${ viewport.height }: the mini games' bubbles cover no world`, async () => {
+
+			const page = await newPage( { viewport, touch: true } );
+			try {
+
+				await openGlobe( page );
+				await openWorlds( page, { tap: true } );
+				await page.locator( '#orrery .orrery-games [data-game]' ).first().waitFor();
+				const games = await page.locator( '#orrery .orrery-games' ).boundingBox();
+				const radios = await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => {
+
+					const box = r.getBoundingClientRect();
+					return { id: r.dataset.world, left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+
+				} ) );
+				const under = radios.filter( box => box.left < games.x + games.width && box.right > games.x && box.top < games.y + games.height && box.bottom > games.y );
+				assert.deepEqual( under, [], `${ JSON.stringify( games ) } over ${ JSON.stringify( under ) }` );
 				assert.deepEqual( page.errors, [] );
 
 			} finally {

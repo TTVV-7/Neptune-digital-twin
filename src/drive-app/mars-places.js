@@ -7,6 +7,7 @@
 // none is ever taken for one of the Earth's or the Moon's spots.
 
 import { MARS } from './worlds.js';
+import { COLONY_SPOT } from './colony-rules.js';
 
 const mars = ( id, name, region, lat, lon, extra = {} ) => ( { id: `mars-${ id }`, name, region, lat, lon, world: MARS, ...extra } );
 
@@ -16,6 +17,10 @@ const mars = ( id, name, region, lat, lon, extra = {} ) => ( { id: `mars-${ id }
 // flank), Valles Marineris on Coprates Chasma's floor, both walls in reach, and Arsia Mons in the
 // middle of its caldera (the Gazetteer's middle of the volcano is at the caldera's northern edge).
 export const MARS_SPOTS = [
+	// Your Mars colony (Tom, 2026-12-17: a Mars Tycoon): your own colony on the plain by Jezero
+	// (colony-rules.js, mars-colony.js), dropped in south of its grid facing the lander. Each
+	// player's own, so no page of its own for search engines (page: false).
+	mars( 'colony', 'Your Mars colony', 'Your colony and quarry · by Jezero crater', COLONY_SPOT.lat, COLONY_SPOT.lon, { heading: 0, also: [ 'Mars colony', 'Mars tycoon', 'My colony' ], page: false } ),
 	mars( 'olympus-mons', 'Olympus Mons', 'The summit caldera · 18 km up', 18.3, - 133.0, { also: [ 'Nix Olympica' ] } ),
 	mars( 'valles-marineris', 'Valles Marineris', 'Coprates Chasma · the great canyon', - 13.37, - 60.74, { also: [ 'Coprates Chasma', 'Mariner Valley' ] } ),
 	mars( 'curiosity', 'Bradbury Landing', 'Curiosity, 2012 · Gale crater', - 4.5895, 137.4417, { also: [ 'Curiosity', 'Mars Science Laboratory' ] } ),

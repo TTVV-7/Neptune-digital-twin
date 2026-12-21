@@ -1100,9 +1100,9 @@ export function createDriveHud( parent = document.body ) {
 			<button class="drift" data-key="Space">HOP<i></i></button>
 			<button class="booster" data-key="KeyB" hidden>BOOST</button>
 			<button class="fly" data-key="KeyF" hidden>FLY</button>
-			<button class="reset" data-key="KeyR" aria-label="Back on the road">↺</button>
-			<button class="camera" data-tap="camera" aria-label="Camera">CAM</button>
-			<button class="plane" data-key="KeyT" hidden aria-label="Plane">✈</button>
+			<button class="reset" data-key="KeyR" aria-label="Back on the road"><span class="hud-icon" data-hud-icon="reset">↺</span></button>
+			<button class="camera" data-tap="camera" aria-label="Camera"><span class="hud-icon" data-hud-icon="camera">CAM</span></button>
+			<button class="plane" data-key="KeyT" hidden aria-label="Plane"><span class="hud-icon" data-hud-icon="plane">✈</span></button>
 		</div>`;
 	parent.append( root );
 
@@ -1474,7 +1474,9 @@ export function createDriveHud( parent = document.body ) {
 			// with UP or DOWN, a loop (plane.js).
 			const reset = $( '.reset' );
 			const trick = wings && !! driver?.launch;
-			reset.textContent = trick ? 'ROLL' : '↺';
+			// (Back on the road, its icon: hud-icons.js swaps the ↺ for it. Only rebuilt on a change.)
+			if ( trick && reset.textContent !== 'ROLL' ) reset.textContent = 'ROLL';
+			else if ( ! trick && ! reset.querySelector( '.hud-icon' ) ) reset.innerHTML = '<span class="hud-icon" data-hud-icon="reset">↺</span>';
 			reset.setAttribute( 'aria-label', trick ? 'Roll: tap to roll, hold with the stick up or down to loop' : 'Back on the road' );
 			// (No drifting or boosting as a plane: their readouts go while it's one.)
 			driftHold.hidden = plane || ! driver?.drift || !! panel;

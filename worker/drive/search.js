@@ -3,7 +3,18 @@ import { addressOf } from './settings.js';
 
 // Place and address search for the globe, Build's start-a-project and its Site button.
 //
-// Two providers:
+// Three providers, asked in this order:
+//  - Google's Places API (New) Text Search, when a Places key is set: GOOGLE_PLACES_KEY, or else
+//    GOOGLE_GEOCODING_KEY (that key then needs "Places API (New)" added to its API restrictions in
+//    Google Cloud). It's asked first for every query: it finds businesses, terminals, sites and
+//    landmarks by name ("Neptune Terminals") as well as street addresses, which neither the
+//    Geocoding API nor OpenStreetMap does well. It's billed as Text Search Pro (location, name and
+//    address fields): 5,000 a month free, then US$32 a thousand, so at most PLACES_DAILY lookups a
+//    day (160 if unset: about 4,900 a month, inside the free 5,000) from everyone together and
+//    PLACES_PER_VISITOR (20 if unset) for each visitor, counted like the Geocoding ones (geocodeTurn,
+//    kind 'places'). Past those, or when Places refuses (the API not enabled, the key not allowed
+//    it: then it's left alone for 10 minutes, so a refusing key isn't asked on every search) or
+//    finds nothing, the providers below answer as before.
 //  - Google's Geocoding API, when the server secret GOOGLE_GEOCODING_KEY is set (a key of its own,
 //    restricted to the Geocoding API and never sent to a browser: not GOOGLE_MAPS_API_KEY, which
 //    is the browser's). It finds street addresses ("453 W 12th Ave, Vancouver") where OpenStreetMap
@@ -25,17 +36,25 @@ import { addressOf } from './settings.js';
 //    (with another turn) with the street's abbreviations written out ("w 12th ave" -> "West 12th
 //    Avenue"), as a structured query (street and city) when the query has a town after a comma.
 //
-// Answers are kept in Cloudflare's cache for a day, so a popular place is looked up once; but an
-// OpenStreetMap answer given only because Google couldn't be asked just then (refused, failing, or
-// today's lookups used up) is kept for 10 minutes only, so Google is asked again soon. The cache key
-// says whether Google is set up, so setting the key up doesn't leave a day of older answers.
+// OpenStreetMap's answers are kept in Cloudflare's cache for a day, so a popular place is looked up
+// once; but one given only because Google couldn't be asked just then (refused, failing, or today's
+// lookups used up) is kept for 10 minutes only, so Google is asked again soon. Google's answers
+// (Places' or Geocoding's) aren't kept at all, in Cloudflare's cache or the browser's (no-store):
+// Google Maps Platform's terms allow caching only place IDs and, for up to 30 days, coordinates,
+// not the names and addresses the answer carries
+// (https://developers.google.com/maps/documentation/places/web-service/policies). The cache key
+// says which of Google's is set up, so setting a key up doesn't leave a day of older answers.
 //
 // Each answer says which provider gave it (provider: 'google' or 'osm'), so the page credits the
-// right one: "Search © OpenStreetMap contributors", or "Search powered by Google" (Google's
-// attribution for its geocoding results; they're shown on Google's own 3D map).
+// right one: "Search © OpenStreetMap contributors", or "Search results from Google Maps" (the
+// "Google Maps" text attribution Google's policies ask for when its results are shown without a
+// Google map beside them; in Build they're on Google's own 3D map too).
 
 const NOMINATIM = 'https://nominatim.openstreetmap.org/search';
 const GEOCODING = 'https://maps.googleapis.com/maps/api/geocode/json';
+const PLACES = 'https://places.googleapis.com/v1/places:searchText';
+// Text Search Pro's fields (no Enterprise ones: ratings, hours, phone numbers cost more).
+const PLACES_FIELDS = 'places.id,places.displayName,places.formattedAddress,places.location,places.types';
 const USER_AGENT = 'WorldDrive/1.0 (+https://worlddrive.app)';
 const RESULTS = 6;
 const MAX_QUERY = 120;
@@ -49,6 +68,15 @@ const BRIEF_SECONDS = 10 * 60;
 export const GEOCODE_DAILY = 300;
 // Each visitor's share of them, unless GEOCODE_PER_VISITOR says otherwise.
 export const GEOCODE_PER_VISITOR = 30;
+// Places Text Search lookups a day from everyone together, unless PLACES_DAILY says otherwise:
+// inside Google's 5,000 free a month.
+export const PLACES_DAILY = 160;
+// Each visitor's share of them, unless PLACES_PER_VISITOR says otherwise.
+export const PLACES_PER_VISITOR = 20;
+// How long Places is left alone after it refuses the key (ms).
+const PLACES_REST = 10 * 60 * 1000;
+// Places' types for a building, an address or a business at one (not a street, a town or a region).
+const PLACES_HOUSE = new Set( [ 'street_address', 'premise', 'subpremise', 'establishment', 'point_of_interest' ] );
 // Google's result types that are a building or an address on a street, not the street itself.
 const GOOGLE_HOUSE = new Set( [ 'street_address', 'premise', 'subpremise' ] );
 // Nominatim's types for one.
@@ -56,6 +84,8 @@ const OSM_HOUSE = new Set( [ 'house', 'building', 'residential_building' ] );
 
 // What Google answered that's been logged already (once each, per Worker instance).
 const logged = new Set();
+// Until when (ms) Places is left alone after refusing the key (per Worker instance).
+let placesRestUntil = 0;
 
 // GET /api/search?q=...: { results: [ { name, lat, lon, type, house } ], provider, streetOnly }.
 // house: the result is a building or a numbered address, not a street or a town; those come first.
@@ -67,9 +97,10 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 	const q = cleanQuery( url.searchParams.get( 'q' ) );
 	if ( ! q ) throw new HttpError( 400, 'Type a place or an address' );
 	const key = geocodingKey( env );
+	const placesKey = placesKeyOf( env );
 
 	const cache = caches.default;
-	const cacheKey = new Request( `${ url.origin }/api/search?q=${ encodeURIComponent( q ) }&via=${ key ? 'google' : 'osm' }` );
+	const cacheKey = new Request( `${ url.origin }/api/search?q=${ encodeURIComponent( q ) }&via=${ placesKey ? 'places' : key ? 'google' : 'osm' }` );
 	const cached = await cache.match( cacheKey );
 	if ( cached ) return marked( cached, 'hit' );
 
@@ -88,7 +119,21 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 	let results = [];
 	let provider = 'osm';
 	let osmDown = false;
-	if ( key && /\d/.test( q ) ) {
+	if ( placesKey ) {
+
+		const answer = await fromPlaces( { env, key: placesKey, q, limits, now: at, visitor: visitorOf( request, account ) } );
+		// Places couldn't be asked: whatever answers instead is kept only briefly.
+		if ( answer.failed ) brief = true;
+		if ( answer.results?.length ) {
+
+			results = answer.results;
+			provider = 'google';
+
+		}
+
+	}
+
+	if ( provider === 'osm' && key && /\d/.test( q ) ) {
 
 		results = await askGoogle();
 		if ( results.length ) provider = 'google';
@@ -130,7 +175,16 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 	results = ranked( results ).slice( 0, RESULTS );
 	const streetOnly = hasHouseNumber( q ) && results.length > 0 && ! results[ 0 ].house;
-	const seconds = ( brief && provider === 'osm' ) || osmDown ? BRIEF_SECONDS : CACHE_SECONDS;
+	// Google's answers aren't kept anywhere (see above).
+	if ( provider === 'google' ) {
+
+		const out = marked( json( { results, provider, streetOnly }, 200, { 'Cache-Control': 'private, no-store' } ), 'miss' );
+		out.headers.set( 'X-Search-Provider', provider );
+		return out;
+
+	}
+
+	const seconds = brief || osmDown ? BRIEF_SECONDS : CACHE_SECONDS;
 	const response = json( { results, provider, streetOnly }, 200, { 'Cache-Control': `public, max-age=${ seconds }` } );
 	ctx.waitUntil( cache.put( cacheKey, response.clone() ) );
 	const out = marked( response, 'miss' );
@@ -148,6 +202,94 @@ function geocodingKey( env ) {
 	if ( ! key ) return null;
 	if ( env.GEOCODING_UPSTREAM ) return key;
 	return /^[A-Za-z0-9_-]{20,}$/.test( key ) ? key : null;
+
+}
+
+// The server's Places key, or null: GOOGLE_PLACES_KEY, else the Geocoding key (with Places (New)
+// allowed it in Google Cloud). Tests that stand in for Geocoding alone (GEOCODING_UPSTREAM without
+// PLACES_UPSTREAM) have none, so they never reach Google.
+function placesKeyOf( env ) {
+
+	if ( env.GEOCODING_UPSTREAM && ! env.PLACES_UPSTREAM ) return null;
+	const own = typeof env.GOOGLE_PLACES_KEY === 'string' ? env.GOOGLE_PLACES_KEY.trim() : '';
+	if ( own && ( env.PLACES_UPSTREAM || /^[A-Za-z0-9_-]{20,}$/.test( own ) ) ) return own;
+	return geocodingKey( env );
+
+}
+
+// Places' answer for `q`: { results } (perhaps none), or { failed } when it couldn't be asked
+// (resting after a refusal, today's lookups used up, DriveLimits not answering), said no or didn't
+// answer. A refusal of the key (403, or 400 with the key invalid) rests it for PLACES_REST.
+async function fromPlaces( { env, key, q, limits, now, visitor } ) {
+
+	if ( Date.now() < placesRestUntil ) return { failed: 'resting' };
+	let turn;
+	try {
+
+		turn = await limits.geocodeTurn( { now, kind: 'places', daily: dailyLookups( env, 'PLACES_DAILY', PLACES_DAILY ), visitor, perVisitor: dailyLookups( env, 'PLACES_PER_VISITOR', PLACES_PER_VISITOR ) } );
+
+	} catch ( err ) {
+
+		logOnce( 'places limits', `Places: DriveLimits didn't answer (${ err?.message ?? err }); Geocoding and OpenStreetMap only` );
+		return { failed: 'limits' };
+
+	}
+
+	if ( ! turn?.ok ) return { failed: turn?.reason ?? 'daily' };
+
+	let res;
+	let body = null;
+	try {
+
+		res = await fetch( env.PLACES_UPSTREAM || PLACES, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': PLACES_FIELDS },
+			body: JSON.stringify( { textQuery: q, languageCode: 'en', pageSize: RESULTS } ),
+		} );
+		body = await res.json().catch( () => null );
+
+	} catch ( err ) {
+
+		logOnce( 'places network', `Places couldn't be reached (${ err?.message ?? err }); Geocoding and OpenStreetMap instead` );
+		return { failed: 'network' };
+
+	}
+
+	if ( ! res.ok ) {
+
+		const status = typeof body?.error?.status === 'string' ? body.error.status.slice( 0, 40 ) : `HTTP ${ res.status }`;
+		// Google's message can name the key's project, never the key itself: logged as it is.
+		const why = typeof body?.error?.message === 'string' ? `: ${ body.error.message.slice( 0, 200 ) }` : '';
+		if ( res.status === 403 || ( res.status === 400 && /API key/i.test( why ) ) ) placesRestUntil = Date.now() + PLACES_REST;
+		logOnce( `places ${ status }`, `Places answered ${ status }${ why }; Geocoding and OpenStreetMap instead` );
+		return { failed: status };
+
+	}
+
+	const places = Array.isArray( body?.places ) ? body.places : [];
+	return { results: places.map( fromPlace ).filter( Boolean ) };
+
+}
+
+// A Places result as the pages want it: its name and address ("Neptune Terminals, 1001 Low Level
+// Rd, North Vancouver, BC V7L 1A7, Canada"; just the address when the name is its start).
+function fromPlace( place ) {
+
+	const lat = Number( place?.location?.latitude );
+	const lon = Number( place?.location?.longitude );
+	const title = tidyName( place?.displayName?.text );
+	const address = tidyName( place?.formattedAddress );
+	const name = tidyName( ! title ? address : ! address ? title : address.startsWith( title ) ? address : `${ title }, ${ address }` );
+	const types = Array.isArray( place?.types ) ? place.types.filter( t => typeof t === 'string' ) : [];
+	if ( ! name || ! onEarth( lat, lon ) ) return null;
+	return { name, lat, lon, type: ( types[ 0 ] ?? '' ).slice( 0, 40 ), house: types.some( t => PLACES_HOUSE.has( t ) ) };
+
+}
+
+// Forget a rest after Places refused (the tests start each one fresh).
+export function resetPlacesRest() {
+
+	placesRestUntil = 0;
 
 }
 

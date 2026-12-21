@@ -131,7 +131,8 @@ const LIVE_KEPT = 60 * 1000;
 const checkedMost = env => liveKinds( env ).length;
 
 // The kinds of period with live challenges: CHALLENGE_PERIODS (a comma-separated list of day, week
-// and month), or PERIOD_KINDS (week and month) without it or with nothing in it that's one.
+// and month), or PERIOD_KINDS (a week's alone since 2026-12-17) without it or with nothing in it
+// that's one.
 export function liveKinds( env ) {
 
 	const asked = String( env?.CHALLENGE_PERIODS ?? '' ).split( ',' ).map( kind => kind.trim().toLowerCase() );
@@ -141,7 +142,7 @@ export function liveKinds( env ) {
 }
 
 // The kinds of period a world of hoop runs has: the HOOP_PERIODS setting (a comma-separated list of
-// day, week and month, as CHALLENGE_PERIODS), or HOOP_PERIODS' (a month's alone) without it.
+// day, week and month, as CHALLENGE_PERIODS), or HOOP_PERIODS' (none since 2026-12-17) without it.
 export function hoopKinds( env ) {
 
 	const asked = String( env?.HOOP_PERIODS ?? '' ).split( ',' ).map( kind => kind.trim().toLowerCase() );

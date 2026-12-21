@@ -1,9 +1,10 @@
 import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
-import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, utcDay, writeStored } from './orrery-first.js';
+import { EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
+import { playLink } from './play-links.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -35,11 +36,18 @@ const webgl = hasWebGL();
 // to a place, a challenge or a party doesn't. Decided once, from the address as it came (the game
 // takes things out of it as it uses them). A test's browser on the dev server is asked about only
 // there: a built page never reads navigator.webdriver.
+// The start test's half this load is in (orrery-first.js's startTestOf: half of plain loads open on
+// the orrery, half on the Earth's globe), or null outside it. Never a dev server test browser's.
+const startTest = startTestOf( location.search, {
+	path: location.pathname,
+	skip: import.meta.env.DEV && navigator.webdriver === true,
+} );
 const orreryFirst = orreryFirstFor( location.search, {
 	path: location.pathname,
 	dev: import.meta.env.DEV,
 	webdriver: import.meta.env.DEV && navigator.webdriver === true,
 	seam: import.meta.env.DEV ? window.worldDriveOrreryTest ?? null : null,
+	arm: startTest?.arm ?? null,
 } );
 const game = webgl ? import( './main.js' ) : null;
 // Caught where it's waited for (start, visit); this only keeps a failed load from being reported twice.
@@ -130,7 +138,7 @@ async function start( options ) {
 // rather than leaving a blank page.
 function run( main, options ) {
 
-	return main.start( options ).catch( err => {
+	return main.start( { startTest, ...options } ).catch( err => {
 
 		console.error( err );
 		const detail = startError( err );
@@ -230,12 +238,13 @@ async function visit( config ) {
 }
 
 // The world a link opens on, if it's one of the worlds made in the page (worlds.js): a spot's
-// ?spot=moon-..., ?spot=vesta-... and so on, or ?at= with world=moon, world=vesta and so on
+// ?spot=moon-..., ?spot=vesta-... and so on, or ?at= with world=moon, world=vesta and so on, or a
+// mini game's ?play=mars-tycoon (play-links.js)
 // (places.js's linkedPlace); else null.
 function opensOffEarth( search ) {
 
 	const params = new URLSearchParams( search );
-	return spotWorld( params.get( 'spot' ) ) ?? ( params.has( 'at' ) ? offEarth( params.get( 'world' ) ) : null );
+	return spotWorld( params.get( 'spot' ) ) ?? ( params.has( 'at' ) ? offEarth( params.get( 'world' ) ) : null ) ?? spotWorld( playLink( search )?.spot );
 
 }
 

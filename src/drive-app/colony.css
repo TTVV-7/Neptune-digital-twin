@@ -1,0 +1,1361 @@
+/* Your Mars colony's planner (colony-panel.js) and its drive HUD (colony-hud.js). */
+dialog#colony-panel {
+	width: min( 820px, calc( 100% - 16px ) );
+	max-height: calc( 100% - 16px );
+	padding: 16px;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+	overflow-y: auto;
+}
+
+dialog#colony-panel::backdrop {
+	background: rgba( 16, 6, 2, 0.6 );
+}
+
+dialog#colony-panel header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+dialog#colony-panel h2 {
+	margin: 0;
+	font-size: 20px;
+}
+
+dialog#colony-panel .close {
+	width: 36px;
+	height: 36px;
+	border: 0;
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.1 );
+	color: inherit;
+	font-size: 22px;
+	cursor: pointer;
+}
+
+.colony-next {
+	margin: 10px 0;
+	padding: 8px 12px;
+	border-left: 4px solid #ff8a3d;
+	border-radius: 8px;
+	background: rgba( 255, 138, 61, 0.12 );
+	font-size: 15px;
+}
+
+.colony-stores {
+	display: grid;
+	grid-template-columns: repeat( 4, 1fr );
+	gap: 8px;
+}
+
+.colony-stores .store {
+	position: relative;
+	padding: 6px 8px 10px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+	overflow: hidden;
+}
+
+.colony-stores .store b {
+	font-size: 17px;
+}
+
+.colony-stores .store .rate {
+	display: block;
+	min-height: 1.2em;
+}
+
+.colony-stores .rate.up { color: #9dffb4; }
+.colony-stores .rate.down { color: #ffb35c; }
+
+.colony-stores .store i {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	height: 4px;
+	background: #ff8a3d;
+}
+
+.colony-stores .store.full i { background: #ff5c5c; }
+
+.colony-power {
+	margin: 8px 0;
+	color: #c9d4ea;
+}
+
+.colony-power.short {
+	color: #ffb35c;
+	font-weight: 700;
+}
+
+.colony-note {
+	margin: 6px 0;
+	color: #ffd23f;
+}
+
+.colony-main {
+	display: grid;
+	grid-template-columns: minmax( 0, 1.15fr ) minmax( 0, 1fr );
+	gap: 12px;
+	align-items: start;
+}
+
+.colony-grid {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat( var( --n, 10 ), 1fr );
+	grid-template-rows: repeat( var( --n, 10 ), 1fr );
+	gap: 3px;
+	aspect-ratio: 1;
+	padding: 6px;
+	border-radius: 12px;
+	background: linear-gradient( 160deg, #7a3e22, #5c2c18 );
+}
+
+.colony-grid .cell {
+	display: grid;
+	place-items: center;
+	min-width: 0;
+	min-height: 0;
+	padding: 0;
+	border: 1px solid rgba( 255, 230, 210, 0.16 );
+	border-radius: 5px;
+	background: rgba( 160, 90, 55, 0.45 );
+	color: #fff;
+	font-size: clamp( 14px, 3.4vw, 24px );
+	line-height: 1;
+	cursor: pointer;
+}
+
+.colony-grid .cell.ice {
+	background: rgba( 175, 225, 255, 0.7 );
+	border-color: rgba( 255, 255, 255, 0.6 );
+}
+
+.colony-grid .cell.built {
+	background: rgba( 30, 34, 44, 0.75 );
+}
+
+.colony-grid .cell.fits {
+	outline: 2px dashed #5dff7a;
+	outline-offset: -3px;
+}
+
+.colony-grid .cell.chosen {
+	outline: 3px solid #ffd23f;
+	outline-offset: -3px;
+}
+
+.colony-grid .cell:hover,
+.colony-grid .cell:focus-visible {
+	border-color: #fff;
+}
+
+.colony-grid .cell.hq {
+	border: 2px solid #5dff7a;
+	background: rgba( 20, 40, 26, 0.8 );
+	font-size: clamp( 22px, 6vw, 40px );
+	cursor: default;
+}
+
+.colony-kinds {
+	display: grid;
+	gap: 6px;
+}
+
+.colony-kinds .kind {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 6px 10px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.05 );
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.colony-kinds .kind.picked {
+	border-color: #5dff7a;
+	background: rgba( 93, 255, 122, 0.14 );
+}
+
+.colony-kinds .kind.dear {
+	opacity: 0.6;
+}
+
+.colony-kinds .icon {
+	font-size: 24px;
+}
+
+.colony-kinds .words {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.colony-kinds .cost {
+	color: #ffd23f;
+	font-weight: 700;
+}
+
+.colony-info {
+	margin-top: 8px;
+	padding: 10px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+}
+
+.colony-info[hidden],
+.colony-buttons[hidden],
+.colony-note[hidden] {
+	display: none;
+}
+
+.colony-info p {
+	margin: 4px 0 8px;
+}
+
+.colony-info .danger {
+	padding: 6px 10px;
+	border: 1px solid #ff8a8a;
+	border-radius: 8px;
+	background: transparent;
+	color: #ffb0b0;
+	cursor: pointer;
+}
+
+.colony-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.colony-buttons button {
+	padding: 10px 14px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.08 );
+	color: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.colony-buttons .primary {
+	border-color: #2fbf55;
+	background: #23a14f;
+}
+
+@media ( max-width: 640px ) {
+	.colony-main { grid-template-columns: 1fr; }
+	.colony-stores { grid-template-columns: repeat( 2, 1fr ); }
+	.colony-kinds { grid-template-columns: repeat( 2, 1fr ); }
+	.colony-kinds .words .muted { display: none; }
+}
+
+/* The drive's colony HUD: the truck's load and the Build button, top middle under the speed. */
+.colony-hud {
+	position: fixed;
+	left: 50%;
+	top: calc( 64px + env( safe-area-inset-top, 0px ) );
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	transform: translateX( -50% );
+}
+
+.colony-hud[hidden] {
+	display: none;
+}
+
+.colony-hud .truck {
+	padding: 6px 12px;
+	border: 1px solid #ff8a3d;
+	border-radius: 999px;
+	background: rgba( 30, 12, 4, 0.82 );
+	color: #ffe2cc;
+	font: 700 14px/1.2 var( --font, system-ui, sans-serif );
+	white-space: nowrap;
+}
+
+.colony-hud .truck.full {
+	border-color: #ffd23f;
+	color: #ffd23f;
+}
+
+.colony-hud .plan {
+	min-height: 34px;
+	padding: 0 14px;
+	border: 1px solid #b6ffc6;
+	border-radius: 999px;
+	background: #23a14f;
+	color: #fff;
+	font: 800 14px/1 var( --font, system-ui, sans-serif );
+	cursor: pointer;
+}
+
+.colony-hud .plan kbd {
+	margin-left: 6px;
+	padding: 2px 5px;
+	border-radius: 5px;
+	background: rgba( 0, 0, 0, 0.25 );
+	font-size: 11px;
+}
+
+body.touch .colony-hud .plan kbd {
+	display: none;
+}
+
+/* The colony from above (colony-view.js): stores along the top, buildings along the bottom. */
+body.colony-viewing #drive-ui,
+body.colony-viewing #pause {
+	display: none !important;
+}
+
+#colony-view {
+	position: fixed;
+	inset: 0;
+	z-index: 20;
+	pointer-events: none;
+	color: #fff;
+	font: 500 14px/1.3 var( --font, system-ui, sans-serif );
+}
+
+#colony-view[hidden] {
+	display: none;
+}
+
+#colony-view > * {
+	pointer-events: auto;
+}
+
+#colony-view .cv-top {
+	position: absolute;
+	top: max( 10px, env( safe-area-inset-top ) );
+	left: 50%;
+	transform: translateX( -50% );
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	padding: 8px 16px;
+	border-radius: 999px;
+	background: rgba( 22, 12, 8, 0.78 );
+	backdrop-filter: blur( 8px );
+	white-space: nowrap;
+	box-shadow: 0 4px 18px rgba( 0, 0, 0, 0.35 );
+}
+
+#colony-view .cv-level {
+	padding-right: 12px;
+	border-right: 1px solid rgba( 255, 255, 255, 0.2 );
+}
+
+#colony-view .cv-stores {
+	display: flex;
+	gap: 14px;
+}
+
+#colony-view .cv-store small {
+	opacity: 0.7;
+}
+
+#colony-view .cv-store small.up {
+	color: #8dff9e;
+	opacity: 1;
+}
+
+#colony-view .cv-store small.down {
+	color: #ff9a8a;
+	opacity: 1;
+}
+
+#colony-view .cv-store.full b {
+	color: #ffd36b;
+}
+
+#colony-view .cv-power.short {
+	color: #ffb36b;
+}
+
+#colony-view .cv-next,
+#colony-view .cv-note {
+	position: absolute;
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 52px );
+	left: 50%;
+	transform: translateX( -50% );
+	max-width: min( 640px, calc( 100% - 24px ) );
+	margin: 0;
+	padding: 7px 14px;
+	border-left: 4px solid #ff8a3d;
+	border-radius: 8px;
+	background: rgba( 22, 12, 8, 0.72 );
+	text-align: center;
+}
+
+#colony-view .cv-note {
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 92px );
+	border-left-color: #5dff7a;
+}
+
+#colony-view .cv-info {
+	position: absolute;
+	right: 12px;
+	bottom: 172px;
+	width: 240px;
+	padding: 12px;
+	border-radius: 14px;
+	background: rgba( 22, 12, 8, 0.85 );
+}
+
+#colony-view .cv-info p {
+	margin: 6px 0 10px;
+	opacity: 0.85;
+}
+
+#colony-view .cv-info button {
+	width: 100%;
+	padding: 8px;
+	border: 0;
+	border-radius: 10px;
+	background: #b93a2a;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+
+#colony-view .cv-bottom {
+	position: absolute;
+	left: 50%;
+	bottom: max( 12px, env( safe-area-inset-bottom ) );
+	transform: translateX( -50% );
+	display: flex;
+	align-items: stretch;
+	gap: 10px;
+	max-width: calc( 100% - 16px );
+	padding: 8px;
+	border-radius: 18px;
+	background: rgba( 22, 12, 8, 0.82 );
+	backdrop-filter: blur( 8px );
+	box-shadow: 0 4px 18px rgba( 0, 0, 0, 0.4 );
+}
+
+#colony-view .cv-kinds {
+	display: flex;
+	gap: 6px;
+	overflow-x: auto;
+}
+
+#colony-view .cv-kind {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	width: 86px;
+	padding: 6px 4px;
+	border: 2px solid transparent;
+	border-radius: 12px;
+	background: rgba( 255, 255, 255, 0.08 );
+	color: inherit;
+	font: inherit;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+#colony-view .cv-kind .icon {
+	font-size: 26px;
+	line-height: 1.1;
+}
+
+#colony-view .cv-kind .cost {
+	opacity: 0.8;
+}
+
+#colony-view .cv-kind:hover {
+	background: rgba( 255, 255, 255, 0.16 );
+}
+
+#colony-view .cv-kind.picked {
+	border-color: #5dff7a;
+	background: rgba( 93, 255, 122, 0.18 );
+}
+
+#colony-view .cv-kind.dear {
+	opacity: 0.45;
+}
+
+#colony-view .cv-go {
+	display: grid;
+	grid-template-columns: auto auto;
+	gap: 6px;
+	padding-left: 10px;
+	border-left: 1px solid rgba( 255, 255, 255, 0.15 );
+}
+
+#colony-view .cv-go button {
+	padding: 6px 10px;
+	border: 0;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.1 );
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+#colony-view .cv-go .primary {
+	background: #e8741e;
+	font-weight: 700;
+}
+
+#colony-view .cv-help {
+	position: absolute;
+	left: 12px;
+	bottom: 162px;
+	margin: 0;
+	opacity: 0.7;
+	text-shadow: 0 1px 3px #000;
+	pointer-events: none;
+}
+
+@media ( max-width: 720px ) {
+
+	#colony-view .cv-top {
+		gap: 8px;
+		padding: 6px 10px;
+		font-size: 12px;
+	}
+
+	#colony-view .cv-power {
+		display: none;
+	}
+
+	#colony-view .cv-kind {
+		width: 64px;
+		font-size: 10px;
+	}
+
+	#colony-view .cv-kind b {
+		display: block;
+		width: 100%;
+		font-size: 9px;
+		line-height: 1.15;
+		text-align: center;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	#colony-view .cv-kinds {
+		mask-image: linear-gradient( to right, #000 85%, transparent );
+	}
+
+	#colony-view .cv-info {
+		bottom: 116px;
+		left: 12px;
+		width: auto;
+	}
+
+	#colony-view .cv-help {
+		display: none;
+	}
+
+}
+
+body.colony-viewing .lens {
+	display: none !important;
+}
+
+/* Mars dollars and the market. */
+.colony-stores .store.cash b,
+#colony-view .cv-store.cash b {
+	color: #9dff8a;
+}
+
+.colony-market {
+	margin-top: 10px;
+	padding: 10px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+}
+
+.market-head {
+	display: block;
+	margin-bottom: 6px;
+}
+
+.market-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 0;
+	flex-wrap: wrap;
+}
+
+.market-row .what {
+	flex: 1 1 auto;
+}
+
+.market-row .price {
+	color: #9dff8a;
+	margin-right: 4px;
+}
+
+.market-row .sell,
+#colony-view .cv-info.market .market-row .sell {
+	width: auto;
+	padding: 4px 8px;
+	border: 1px solid rgba( 157, 255, 138, 0.5 );
+	border-radius: 8px;
+	background: rgba( 157, 255, 138, 0.12 );
+	color: #e9ffe4;
+	font: inherit;
+	font-size: 0.92em;
+	cursor: pointer;
+}
+
+.market-row .sell:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+#colony-view .cv-info.market {
+	width: 300px;
+}
+
+#colony-view .cv-go .cv-sell.on {
+	outline: 2px solid #9dff8a;
+}
+
+/* Chapter 2: colonists and buildings not open yet. */
+.colony-stores .store.people b,
+#colony-view .cv-store.people b {
+	color: #ffd98a;
+}
+
+#colony-view .cv-kind.locked,
+.colony-kinds .kind.locked {
+	opacity: 0.4;
+	filter: grayscale( 0.8 );
+}
+
+#colony-view .cv-kind {
+	width: 76px;
+}
+
+#colony-view .cv-go .cv-orders.on {
+	outline: 2px solid #9dff8a;
+}
+
+.market-row[hidden] {
+	display: none;
+}
+
+.orders p {
+	margin: 6px 0 0;
+}
+
+/* Chapters 3 to 5: the bottom bar kept to two short rows (14 buildings and a Grow button), and the
+   Grow board. */
+#colony-view .cv-bottom {
+	align-items: flex-end;
+}
+
+#colony-view .cv-kinds {
+	align-items: flex-start;
+	scrollbar-width: thin;
+}
+
+#colony-view .cv-kind {
+	flex: 0 0 auto;
+}
+
+#colony-view .cv-go {
+	grid-template-columns: repeat( 3, auto ) auto;
+	grid-template-areas: "orders sell grow drive" "home quarry plan drive";
+	align-content: end;
+}
+
+#colony-view .cv-go .cv-orders { grid-area: orders; }
+#colony-view .cv-go .cv-sell { grid-area: sell; }
+#colony-view .cv-go .cv-grow { grid-area: grow; }
+#colony-view .cv-go .cv-home { grid-area: home; }
+#colony-view .cv-go .cv-quarry { grid-area: quarry; }
+#colony-view .cv-go .cv-plan { grid-area: plan; }
+#colony-view .cv-go .cv-drive { grid-area: drive; }
+
+#colony-view .cv-go .cv-grow.on {
+	outline: 2px solid #9dff8a;
+}
+
+#colony-view .cv-info.market {
+	max-height: calc( 100% - 172px - 80px );
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+#colony-view .cv-info.market:has( .grow ) {
+	width: 360px;
+}
+
+.grow .tech .what {
+	flex: 1 1 60%;
+}
+
+.grow .tech.done {
+	opacity: 0.6;
+}
+
+.grow .tech .what b {
+	display: block;
+}
+
+.grow .price.muted {
+	color: inherit;
+	opacity: 0.6;
+}
+
+.grow .market-head {
+	margin-top: 12px;
+}
+
+.grow .outpost {
+	margin: 6px 0;
+	padding: 8px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.06 );
+}
+
+.grow .outpost p {
+	margin: 4px 0;
+}
+
+.grow .outpost-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+#colony-view .cv-info .grow .sell,
+.grow .sell {
+	width: auto;
+}
+
+.grow .terra-bar {
+	display: block;
+	height: 8px;
+	margin-top: 6px;
+	border-radius: 4px;
+	background: rgba( 255, 255, 255, 0.12 );
+	overflow: hidden;
+}
+
+.grow .terra-bar i {
+	display: block;
+	height: 100%;
+	background: linear-gradient( 90deg, #c9875a, #d88aa0, #5f8fd0 );
+}
+
+@media ( max-width: 720px ) {
+
+	#colony-view .cv-top {
+		left: 8px;
+		right: 8px;
+		transform: none;
+		overflow-x: auto;
+		scrollbar-width: none;
+		border-radius: 14px;
+	}
+
+	#colony-view .cv-next,
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
+		font-size: 12px;
+		padding: 5px 10px;
+	}
+
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
+	}
+
+	#colony-view .cv-next:has( + .cv-note:not( [hidden] ) ) {
+		visibility: hidden;
+	}
+
+	#colony-view .cv-bottom {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+		left: 8px;
+		right: 8px;
+		transform: none;
+		max-width: none;
+		padding: 6px;
+	}
+
+	#colony-view .cv-kind {
+		flex: none;
+		width: 58px;
+		padding: 4px 2px;
+		overflow: hidden;
+	}
+
+	#colony-view .cv-kind .icon {
+		font-size: 22px;
+	}
+
+	#colony-view .cv-go {
+		grid-template-columns: repeat( 7, 1fr );
+		grid-template-areas: "orders sell grow home quarry plan drive";
+		padding: 6px 0 0;
+		border-left: 0;
+		border-top: 1px solid rgba( 255, 255, 255, 0.15 );
+	}
+
+	#colony-view .cv-go button {
+		padding: 6px 2px;
+		font-size: 11px;
+	}
+
+	#colony-view .cv-info,
+	#colony-view .cv-info.market,
+	#colony-view .cv-info.market:has( .grow ) {
+		left: 8px;
+		right: 8px;
+		width: auto;
+		bottom: 150px;
+		max-height: 52vh;
+	}
+
+}
+
+/* A building's upgrade button (Mk 2, Mk 3), in the planner's and the overhead view's info box. */
+.colony-info button.upgrade,
+#colony-view .cv-info button.upgrade {
+	margin-bottom: 8px;
+	background: #2f8a4a;
+}
+
+.colony-info button.upgrade:disabled,
+#colony-view .cv-info button.upgrade:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* The stores along the top are buttons: each opens its explainer (where it comes from and goes). */
+#colony-view button.cv-store {
+	padding: 2px 6px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+#colony-view button.cv-store:hover,
+#colony-view button.cv-store.on {
+	border-color: rgba( 255, 255, 255, 0.35 );
+	background: rgba( 255, 255, 255, 0.08 );
+}
+
+#colony-view .cv-flows {
+	margin: 8px 0 4px;
+	padding: 0;
+	list-style: none;
+}
+
+#colony-view .cv-flows li {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 3px 0;
+	border-bottom: 1px solid rgba( 255, 255, 255, 0.08 );
+}
+
+#colony-view .cv-flows li.in b {
+	color: #8dff9e;
+}
+
+#colony-view .cv-flows li.out b {
+	color: #ff9a8a;
+}
+
+#colony-view .cv-info .cv-now {
+	opacity: 1;
+	font-weight: 600;
+}
+
+#colony-view .cv-info .cv-held {
+	padding: 6px 8px;
+	border-left: 3px solid #ffb36b;
+	border-radius: 6px;
+	background: rgba( 255, 160, 80, 0.12 );
+	color: #ffd2a8;
+	opacity: 1;
+}
+
+#colony-view .cv-aid.ready {
+	background: #c8432f;
+	color: #fff;
+	animation: cv-aid-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes cv-aid-pulse {
+	50% { box-shadow: 0 0 0 4px rgba( 255, 110, 80, 0.35 ); }
+}
+
+/* The guide: how the chain works, the first time and from ❓. */
+#colony-view .cv-guide {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: 5;
+	width: min( 500px, calc( 100% - 24px ) );
+	max-height: calc( 100% - 40px );
+	overflow-y: auto;
+	padding: 18px 18px 16px;
+	border: 1px solid rgba( 255, 170, 110, 0.35 );
+	border-radius: 18px;
+	background: rgba( 26, 14, 9, 0.95 );
+	box-shadow: 0 14px 40px rgba( 0, 0, 0, 0.55 );
+	transform: translate( -50%, -50% );
+	pointer-events: auto;
+}
+
+#colony-view .cv-guide[hidden] {
+	display: none;
+}
+
+#colony-view .cv-guide h3 {
+	margin: 0 0 10px;
+	font-size: 19px;
+}
+
+#colony-view .cv-guide ol {
+	display: grid;
+	gap: 9px;
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+#colony-view .cv-guide li {
+	display: grid;
+	grid-template-columns: 124px 1fr;
+	align-items: center;
+	gap: 10px;
+	font-size: 14px;
+	line-height: 1.3;
+}
+
+#colony-view .cv-guide .chain {
+	padding: 6px 4px;
+	border-radius: 10px;
+	background: rgba( 255, 255, 255, 0.07 );
+	font-size: 15px;
+	letter-spacing: -0.02em;
+	text-align: center;
+	white-space: nowrap;
+}
+
+#colony-view .cv-guide p {
+	margin: 0 0 12px;
+	opacity: 0.8;
+}
+
+#colony-view .cv-guide .cv-guide-close {
+	width: 100%;
+	min-height: 44px;
+	border: 0;
+	border-radius: 12px;
+	background: #ff8a3d;
+	color: #1a0d06;
+	font: 800 16px/1 system-ui, sans-serif;
+	cursor: pointer;
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	#colony-view .cv-aid.ready { animation: none; }
+}
+
+#colony-view .cv-go [hidden] {
+	display: none;
+}
+
+.colony-grid .build-preview,
+#colony-view .build-preview {
+	position: absolute;
+	bottom: 100%;
+	left: 4px;
+	right: 4px;
+	z-index: 2;
+	padding: 5px;
+	background: #21120ef5;
+	border-radius: 8px;
+	text-align: center;
+	pointer-events: none;
+}
+
+.build-preview:empty {
+	display: none;
+}
+
+#colony-view .cv-top {
+	max-width: calc( 100% - 16px );
+	box-sizing: border-box;
+}
+
+#colony-view .cv-stores {
+	overflow-x: auto;
+	scrollbar-width: thin;
+}
+
+#colony-view button.cv-power.short {
+	color: #ffab78;
+	font-weight: bold;
+}
+
+#colony-view .cv-preview {
+	top: 64px;
+	bottom: auto;
+	pointer-events: none;
+	z-index: 3;
+}
+
+#colony-view .cv-kind .cost {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	max-width: 100%;
+}
+
+@media ( max-width: 720px ) {
+	#colony-view .cv-top {
+		display: grid;
+		grid-template-columns: auto minmax( 0, 1fr );
+		gap: 2px 6px;
+	}
+
+	#colony-view button.cv-power {
+		display: block;
+		grid-column: 1 / -1;
+		font-size: 12px;
+	}
+
+	#colony-view .cv-next,
+	#colony-view .cv-note {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 68px );
+	}
+}
+
+#colony-view .cv-kinds.zoning {
+	display: grid;
+	grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
+	mask-image: none;
+}
+
+#colony-view .zoning .cv-kind {
+	width: auto;
+	min-width: 0;
+	padding-inline: 0;
+}
+
+@media ( max-width: 520px ) {
+	#colony-view .cv-kinds.zoning {
+		grid-template-columns: repeat( 3, minmax( 0, 1fr ) );
+	}
+}
+
+#colony-view .cv-need {
+	position: absolute;
+	transform: translate( -50%, -90% );
+	width: 40px;
+	height: 42px;
+	padding: 0;
+	border-radius: 50% 50% 50% 12px;
+	border: 2px solid #ffb847;
+	background: #fff3cf;
+	font-size: 21px;
+	box-shadow: 0 3px 7px #35190966;
+}
+
+#colony-view .cv-siltbell {
+	margin: auto;
+	box-sizing: border-box;
+	width: min( 340px, 92vw );
+	padding: 18px;
+	border: 2px solid #ffb847;
+	border-radius: 20px;
+	background: #202433;
+	color: white;
+	font-size: 16px;
+	line-height: 1.45;
+}
+
+.cv-siltbell button {
+	min-height: 44px;
+	margin-right: 6px;
+}
+
+/* Include the walker under the speech bubble in the touch target. */
+#colony-view .cv-need::after {
+	content: '';
+	position: absolute;
+	inset: 90% 0 -24px;
+}
+
+#colony-view .cv-need[hidden] {
+	display: none;
+}
+
+/* The redesign (2026-12-19, played on a phone): one goal at a time under a short top bar. */
+#colony-view .cv-goal {
+	position: absolute;
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 52px );
+	left: 50%;
+	transform: translateX( -50% );
+	width: min( 460px, calc( 100% - 24px ) );
+	box-sizing: border-box;
+	padding: 10px 14px;
+	border-left: 4px solid #ff8a3d;
+	border-radius: 12px;
+	background: rgba( 22, 12, 8, 0.86 );
+	backdrop-filter: blur( 8px );
+	box-shadow: 0 4px 18px rgba( 0, 0, 0, 0.35 );
+}
+
+#colony-view .cv-goal[hidden] {
+	display: none;
+}
+
+#colony-view .cv-goal.done {
+	border-left-color: #5dff7a;
+}
+
+#colony-view .cv-goal-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 15px;
+}
+
+#colony-view .cv-goal-icon {
+	font-size: 22px;
+}
+
+#colony-view .cv-goal-step {
+	margin-left: auto;
+	opacity: 0.6;
+	font-size: 11px;
+}
+
+#colony-view .cv-goal p {
+	margin: 4px 0 0;
+	opacity: 0.88;
+	line-height: 1.35;
+}
+
+#colony-view .cv-goal button {
+	margin-top: 8px;
+	width: 100%;
+	padding: 9px;
+	border: 0;
+	border-radius: 10px;
+	background: #e8741e;
+	color: #fff;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+#colony-view .cv-goal.done button {
+	background: #2fae55;
+}
+
+#colony-view .cv-goal ~ .cv-note {
+	top: calc( max( 10px, env( safe-area-inset-top ) ) + 150px );
+}
+
+#colony-view .cv-store small.cap {
+	opacity: 0.55;
+}
+
+#colony-view .cv-more {
+	min-width: 28px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba( 255, 255, 255, 0.12 );
+	color: inherit;
+	font: inherit;
+}
+
+#colony-view .cv-store {
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	padding: 0;
+}
+
+#colony-view .cv-power[hidden] {
+	display: none;
+}
+
+@media ( max-width: 720px ) {
+
+	#colony-view .cv-top {
+		left: 8px;
+		right: 8px;
+		transform: none;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		white-space: normal;
+		border-radius: 16px;
+		row-gap: 4px;
+	}
+
+	#colony-view .cv-level {
+		font-size: 11px;
+	}
+
+	#colony-view .cv-stores {
+		gap: 10px;
+		flex-wrap: wrap;
+	}
+
+	#colony-view .cv-store small:not( .cap ) {
+		display: none;
+	}
+
+	#colony-view .cv-goal {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 64px );
+	}
+
+	/* The bottom: the buildings in one row you swipe, the buttons in a row under them. */
+	#colony-view .cv-bottom {
+		flex-direction: column;
+		align-items: stretch;
+		left: 8px;
+		right: 8px;
+		transform: none;
+		max-width: none;
+		gap: 8px;
+	}
+
+	#colony-view .cv-go {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		padding-left: 0;
+		border-left: 0;
+		gap: 6px;
+	}
+
+	#colony-view .cv-go button {
+		padding: 8px 10px;
+	}
+
+	#colony-view .cv-go .cv-plan {
+		display: none;
+	}
+
+	#colony-view .cv-go .cv-drive {
+		order: 9;
+	}
+
+	#colony-view .cv-kind {
+		width: 72px;
+	}
+
+	#colony-view .cv-info {
+		bottom: 190px;
+	}
+
+}
+
+/* The plan (2026-12-19): an open plot's card, and the projects along the bottom. */
+#colony-view .cv-info.plot { max-width: 380px; }
+#colony-view .plot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#colony-view .plot-head b { font-size: 17px; }
+#colony-view .plot-place { color: #ffd9a8; font-size: 13px; font-weight: 700; white-space: nowrap; }
+#colony-view .cv-info p.plot-where { opacity: 0.75; font-size: 13px; margin: 2px 0 8px; }
+#colony-view .cv-info p.plot-makes { font-size: 18px; font-weight: 800; color: #8affad; margin: 0 0 2px; }
+#colony-view .cv-info p.plot-uses { font-size: 13px; opacity: 0.8; margin: 0 0 6px; }
+#colony-view .plot-bonus { list-style: none; margin: 6px 0 10px; padding: 0; display: grid; gap: 3px; font-size: 13.5px; }
+#colony-view .plot-bonus li { padding: 4px 8px; border-radius: 8px; background: rgba( 138, 255, 173, 0.12 ); color: #b6ffcd; }
+#colony-view .plot-bonus li.down { background: rgba( 255, 120, 120, 0.14 ); color: #ffb3b3; }
+#colony-view .plot-bonus li.later { background: rgba( 255, 255, 255, 0.07 ); color: #d8d2c8; font-style: italic; }
+#colony-view .cv-info button.plot-build { width: 100%; font-size: 16px; padding: 12px; }
+#colony-view .cv-info button.plot-build:disabled { opacity: 0.5; }
+#colony-view .cv-kind .where { display: block; font-size: 10.5px; opacity: 0.65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+#colony-view .cv-info.plot { background: rgba( 26, 18, 15, 0.97 ); }
+
+/* Expanding (2026-12-19): what's going on, in a row of chips over the bar, and the jobs' cards. */
+#colony-view .cv-news {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc( 100% + 8px );
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap-reverse;
+	justify-content: flex-start;
+	pointer-events: none;
+}
+
+#colony-view .cv-news[hidden] {
+	display: none;
+}
+
+#colony-view .cv-news-chip {
+	flex: 0 0 auto;
+	pointer-events: auto;
+	padding: 6px 10px;
+	font-size: 13px;
+	border: 0;
+	border-left: 3px solid #ffcf80;
+	border-radius: 10px;
+	background: rgba( 22, 12, 8, 0.88 );
+	backdrop-filter: blur( 8px );
+	color: #fff;
+	font: inherit;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	box-shadow: 0 3px 12px rgba( 0, 0, 0, 0.35 );
+}
+
+#colony-view .cv-news-chip.wish { border-left-color: #7fe3a0; }
+#colony-view .cv-news-chip.event { border-left-color: #6fe0ff; }
+#colony-view .cv-news-chip.site { border-left-color: #ffb740; }
+#colony-view .cv-news-chip.far { border-left-color: #c58bff; }
+
+#colony-view .cv-info p.plot-wish {
+	margin: 0 0 6px;
+	padding: 6px 9px;
+	border-radius: 8px;
+	background: rgba( 127, 227, 160, 0.16 );
+	color: #bff5cf;
+	font-size: 13px;
+}
+
+#colony-view .cv-info button.plot-survey {
+	width: 100%;
+	margin-top: 6px;
+	padding: 9px;
+	border: 1px solid rgba( 255, 255, 255, 0.25 );
+	border-radius: 10px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+#colony-view .cv-info button.plot-survey:disabled {
+	opacity: 0.45;
+}
