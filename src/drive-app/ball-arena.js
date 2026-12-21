@@ -15,9 +15,10 @@
 
 // Its size: that field's measured in balls (45 by 56, 11 high), kept to our 5.2 m ball (Tom,
 // Dec 18: "the same size as the rocket league arena"). `curve`: the radius (m) of every bend, floor
-// to wall, wall to wall and wall to ceiling. `gravity` (m/s², car and ball): its fall from the
-// ceiling takes about 3 s, as long as a ball's takes there, in proportion.
-export const ARENA = { width: 233, length: 292, height: 58, curve: 14, gravity: 13 };
+// to wall, wall to wall and wall to ceiling. `gravity` (m/s², car and ball): that field's, in
+// the same proportion as its size (a fall from the ceiling takes 2.5 s, as there; it was 13 until
+// Dec 19, which made every jump hang: Tom, "the speed at which you jump is different").
+export const ARENA = { width: 233, length: 292, height: 58, curve: 14, gravity: 18.5 };
 
 // A goal in the middle of each end wall: its mouth `width` by `high`, a box `deep` m back, its
 // bends `curve` m round; `over`: how far its box reaches into the hall (past the bend at the
@@ -31,16 +32,39 @@ export const LINE = ARENA.length / 2;
 // or the ceiling it lets go and falls; and its size for the ball (m).
 export const CAR = {
 	top: 40, boostTop: 65, accel: 20, boostAccel: 32, brake: 45, reverse: 16, coast: 4,
-	turn: 2.4, turnFast: 1.3, grip: 9, slide: 1.6,
-	jump: 13, doubleJump: 11, dodge: 18, jumpWindow: 1.5,
+	turn: 2.4, turnFast: 1.3, grip: 9,
+	// The power slide (held; Tom, Dec 19: "add like a power slide"): its grip sideways drops to
+	// `slide` (1/s), it turns `slideTurn` times as fast, and it keeps going the way it was while
+	// its nose comes round; let go, the grip's back and it shoots off the way it points.
+	// The grip comes back over a moment (`gripBack`, 1/s), and `carry` of the sideways speed it
+	// takes goes into the way the car points (the gas held), so a slide's exit keeps its pace.
+	slide: 1.1, slideTurn: 1.5, gripBack: 5, carry: 0.7,
+	jump: 8.3, jumpHold: 0.2, jumpLift: 41.5, doubleJump: 8.3, dodge: 14, jumpWindow: 1.5,
+	// A dodge flips it once over the way it dodged, in `flip` s (Tom, Dec 19: "it doesn't
+	// directionally kind of rotate").
+	flip: 0.65,
 	stick: 0.55, hold: 7, airPitch: 3.6, airYaw: 2.6, airRoll: 4,
 	middle: 0.8, half: 1.7, radius: 1.2,
+	// Its steering eases in and out (1/s) rather than snapping hard over (Tom, Dec 19: "it's not
+	// smooth").
+	steerEase: 11,
+	// Its boost tank (ours: no pads to drive over): `tank` full, burnt `burn` a second while it
+	// boosts, filling itself `refill` a second from `refillWait` s after the boost's let go, and
+	// `hitFill` more for every real hit on the ball (ball-roll.js); a goal fills it.
+	tank: 100, burn: 30, refill: 14, refillWait: 0.5, hitFill: 15,
 };
+// A jump (Tom, Dec 19: "that double pop"): a tap's a small pop (`jump` m/s off what it's on), held
+// it lifts on for `jumpHold` s (`jumpLift` m/s² more); in the air a second press pops it again
+// (`doubleJump`), or with a way held dodges that way.
 
 // The ball, in here: its bounce off the walls (share of the speed into them), rolling and air drag
 // (1/s), and how a car's hit sends it (see hit).
 export const BALL = { radius: 2.6, bounce: 0.6, roll: 0.25, drag: 0.02, most: 90 };
-export const HIT = { bounce: 0.5, kick: 3, steer: 0.55, rise: 0.65, slow: 0.12 };
+// (`rise`: how steeply up off what the car's on the ball goes, of the touch's own line, hit from
+// the air; `roll`: the same hit with the car's wheels down, far less: driven into, the ball goes
+// on along the floor with a small hop, not up over the car. Tom, Dec 19: "it bounces up for
+// some reason".)
+export const HIT = { bounce: 0.5, kick: 3, steer: 0.55, rise: 0.65, roll: 0.16, slow: 0.12 };
 
 const sub = ( a, b ) => [ a[ 0 ] - b[ 0 ], a[ 1 ] - b[ 1 ], a[ 2 ] - b[ 2 ] ];
 const add = ( a, b ) => [ a[ 0 ] + b[ 0 ], a[ 1 ] + b[ 1 ], a[ 2 ] + b[ 2 ] ];
@@ -134,7 +158,12 @@ export function newCar( at = [ 0, - LINE / 2, 0 ], heading = 0 ) {
 	return {
 		p: [ at[ 0 ], at[ 1 ], at[ 2 ] ?? 0 ], v: [ 0, 0, 0 ],
 		f: [ Math.sin( heading ), Math.cos( heading ), 0 ], u: [ 0, 0, 1 ],
-		grounded: true, air: 0, jumps: 0, dodge: null, boosting: false, wasJump: false,
+		grounded: true, air: 0, jumps: 0, dodge: null, boosting: false, wasJump: false, sliding: false,
+		// Its steering as it is now (eased after the stick), its boost tank, how long since it last
+		// boosted (s), run dry with the boost still held, and how long its jump's lift has left (s).
+		steer: 0, tank: CAR.tank, rest: 0, dry: false, lift: 0,
+		// A pop just now, for its sound (ball-roll.js takes it): 1 a jump, 2 a second one, 3 a dodge.
+		pop: 0,
 	};
 
 }
@@ -161,10 +190,28 @@ function carStep( car, input, h, first ) {
 
 	const g = [ 0, 0, - ARENA.gravity ];
 	const throttle = input.throttle ?? 0;
-	const steer = input.steer ?? 0;
+	const stick = input.steer ?? 0;
+	car.steer = ( car.steer ?? 0 ) + ( stick - ( car.steer ?? 0 ) ) * ( 1 - Math.exp( - CAR.steerEase * h ) );
+	if ( Math.abs( car.steer - stick ) < 0.005 ) car.steer = stick;
+	const steer = car.steer;
 	const jumpNow = !! input.jump && ! car.wasJump && first;
 	if ( first ) car.wasJump = !! input.jump;
-	car.boosting = !! input.boost;
+	// The boost: while it's held and there's some in the tank (run dry, not again till it's let go).
+	car.tank ??= CAR.tank;
+	if ( ! input.boost ) car.dry = false;
+	car.boosting = !! input.boost && ! car.dry && car.tank > 0;
+	if ( car.boosting ) {
+
+		car.tank = Math.max( 0, car.tank - CAR.burn * h );
+		car.rest = 0;
+		if ( car.tank === 0 ) car.dry = true;
+
+	} else if ( ! input.boost ) {
+
+		car.rest = ( car.rest ?? 0 ) + h;
+		if ( car.rest > CAR.refillWait ) car.tank = Math.min( CAR.tank, car.tank + CAR.refill * h );
+
+	}
 	if ( car.grounded ) {
 
 		const n = inward( car.p );
@@ -190,15 +237,24 @@ function carStep( car, input, h, first ) {
 			car.f = unit( add( car.f, scale( toward, 4 * h ) ) );
 
 		}
+		const sliding = !! input.slide;
+		car.sliding = sliding && length( car.v ) > 4;
 		const side = cross( car.f, car.u );
 		let forward = dot( car.v, car.f );
 		let across = dot( car.v, side );
 		const up = dot( car.v, n );
 		// Turning: quicker slow, gentler fast; backwards the other way.
-		const speed = Math.abs( forward );
-		const rate = ( CAR.turn + ( CAR.turnFast - CAR.turn ) * Math.min( 1, speed / CAR.boostTop ) ) * Math.min( 1, speed / 3 + 0.25 );
+		const speed = sliding ? Math.hypot( forward, across ) : Math.abs( forward );
+		const rate = ( CAR.turn + ( CAR.turnFast - CAR.turn ) * Math.min( 1, speed / CAR.boostTop ) ) * Math.min( 1, speed / 3 + 0.25 ) * ( sliding ? CAR.slideTurn : 1 );
 		const yaw = - steer * rate * h * ( forward < - 0.5 ? - 1 : 1 );
 		car.f = turn( car.f, n, yaw );
+		// (Sliding, it keeps going the way it was: its speed's split along its nose as that is now.)
+		if ( sliding ) {
+
+			forward = dot( car.v, car.f );
+			across = dot( car.v, cross( car.f, car.u ) );
+
+		}
 		// The pedals and the boost.
 		const top = car.boosting ? CAR.boostTop : CAR.top;
 		if ( car.boosting ) forward = Math.min( CAR.boostTop, forward + CAR.boostAccel * h );
@@ -206,7 +262,10 @@ function carStep( car, input, h, first ) {
 		else if ( throttle < 0 ) forward = forward > 0 ? Math.max( 0, forward - CAR.brake * h ) : Math.max( - CAR.reverse, forward - CAR.accel * 0.7 * h );
 		else forward = Math.abs( forward ) <= CAR.coast * h ? 0 : forward - Math.sign( forward ) * CAR.coast * h;
 		// Grip: sideways speed goes (slowly with the handbrake on: a slide).
-		across *= Math.exp( - ( input.slide ? CAR.slide : CAR.grip ) * h );
+		car.grip = sliding ? CAR.slide : Math.min( CAR.grip, ( car.grip ?? CAR.grip ) + ( CAR.grip - CAR.slide ) * CAR.gripBack * h );
+		const kept = across * Math.exp( - car.grip * h );
+		if ( throttle > 0 && forward > 0 ) forward = Math.min( Math.max( forward, top ), forward + Math.abs( across - kept ) * CAR.carry );
+		across = kept;
 		const newSide = cross( car.f, car.u );
 		car.v = add( add( scale( car.f, forward ), scale( newSide, across ) ), scale( n, up ) );
 		// Gravity, and pressed onto what it's on: overhead (the ceiling, its bends), as much more as
@@ -219,19 +278,35 @@ function carStep( car, input, h, first ) {
 			car.grounded = false;
 			car.air = 0;
 			car.jumps = 1;
+			car.lift = CAR.jumpHold;
+			car.pop = 1;
 
 		}
 
 	} else {
 
+		car.sliding = false;
 		car.air += h;
 		car.v = add( car.v, scale( g, h ) );
+		// Its jump held: lifted on for a moment (the way it jumped: its up).
+		if ( car.lift > 0 ) {
+
+			if ( input.jump && car.jumps === 1 ) {
+
+				car.v = add( car.v, scale( car.u, CAR.jumpLift * Math.min( h, car.lift ) ) );
+				car.lift -= h;
+
+			} else car.lift = 0;
+
+		}
 		if ( car.boosting ) car.v = add( car.v, scale( car.f, CAR.boostAccel * h ) );
 		// Turned in the air: pitch about its side, yaw about its up, roll about its nose.
 		const side = cross( car.f, car.u );
-		const pitch = ( input.pitch ?? 0 ) * CAR.airPitch * h;
-		const yaw = - steer * CAR.airYaw * h;
-		const roll = ( input.roll ?? 0 ) * CAR.airRoll * h;
+		// (Not while it's flipping over in a dodge: that's its turn then.)
+		const free = car.dodge ? 0 : 1;
+		const pitch = ( input.pitch ?? 0 ) * CAR.airPitch * h * free;
+		const yaw = - steer * CAR.airYaw * h * free;
+		const roll = ( input.roll ?? 0 ) * CAR.airRoll * h * free;
 		[ car.f, car.u ] = [ turn( car.f, side, pitch ), turn( car.u, side, pitch ) ];
 		car.f = turn( car.f, car.u, yaw );
 		car.u = turn( car.u, car.f, roll );
@@ -241,17 +316,25 @@ function carStep( car, input, h, first ) {
 		if ( jumpNow && car.jumps === 1 && car.air < CAR.jumpWindow ) {
 
 			car.jumps = 2;
-			const way = add( scale( car.f, throttle ), scale( cross( car.f, car.u ), steer ) );
+			car.lift = 0;
+			const way = add( scale( car.f, throttle ), scale( cross( car.f, car.u ), stick ) );
 			if ( length( way ) > 0.3 ) {
 
 				const along = unit( sub( way, scale( car.u, dot( way, car.u ) ) ) );
 				car.v = add( car.v, scale( along, CAR.dodge ) );
-				// (Its spin's for the look only: dodge { axis (the car's own), t }.)
-				car.dodge = { forward: throttle, right: steer, t: 0 };
+				// (Its flip's for the look only, see flipped: dodge { forward, right (the way), t }.)
+				const size = Math.hypot( throttle, stick );
+				car.dodge = { forward: throttle / size, right: stick / size, t: 0 };
+				car.pop = 3;
 
 			} else {
 
+				// (A pop, whatever it was doing: any fall it had is stopped first, so the second one
+				// always kicks.)
+				const falling = dot( car.v, car.u );
+				if ( falling < 0 ) car.v = sub( car.v, scale( car.u, falling ) );
 				car.v = add( car.v, scale( car.u, CAR.doubleJump ) );
+				car.pop = 2;
 
 			}
 
@@ -259,7 +342,7 @@ function carStep( car, input, h, first ) {
 		if ( car.dodge ) {
 
 			car.dodge.t += h;
-			if ( car.dodge.t > 0.55 ) car.dodge = null;
+			if ( car.dodge.t > CAR.flip ) car.dodge = null;
 
 		}
 
@@ -285,6 +368,7 @@ function carStep( car, input, h, first ) {
 		car.grounded = true;
 		car.jumps = 0;
 		car.air = 0;
+		car.lift = 0;
 
 	} else if ( car.grounded ) {
 
@@ -295,6 +379,23 @@ function carStep( car, input, h, first ) {
 	}
 	const speed = length( car.v );
 	if ( speed > CAR.boostTop * 1.3 ) car.v = scale( car.v, CAR.boostTop * 1.3 / speed );
+
+}
+
+// The car as it's shown: its nose, up and place ({ f, u, p }), flipped over the way it dodged while a
+// dodge lasts (forward: nose down and over; to the right: rolled over to the right), once round,
+// starting and ending as it is.
+export function flipped( car ) {
+
+	if ( ! car.dodge ) return { f: car.f, u: car.u, p: car.p };
+	const k = Math.min( 1, car.dodge.t / CAR.flip );
+	const angle = Math.PI * 2 * k * k * ( 3 - 2 * k );
+	const side = cross( car.f, car.u );
+	const axis = unit( add( scale( side, - car.dodge.forward ), scale( car.f, car.dodge.right ) ), car.f );
+	// (Over its own middle, not its wheels: flipping low over the floor, it doesn't dip into it.)
+	const middle = ( car.size ?? CAR ).middle;
+	const u = turn( car.u, axis, angle );
+	return { f: turn( car.f, axis, angle ), u, p: add( car.p, scale( sub( car.u, u ), middle ) ) };
 
 }
 
@@ -384,7 +485,7 @@ export function hit( ball, car ) {
 	const facing = Math.max( 0, dot( unit( flat, car.f ), car.f ) );
 	const toward = forwardOf( car ) < - 0.5 ? scale( car.f, - 1 ) : car.f;
 	const ground = unit( add( scale( unit( flat, toward ), 1 - HIT.steer * facing ), scale( toward, HIT.steer * facing ) ), toward );
-	const way = unit( add( scale( ground, Math.sqrt( Math.max( 0, 1 - up * up ) ) ), scale( car.u, up * HIT.rise ) ), ground );
+	const way = unit( add( scale( ground, Math.sqrt( Math.max( 0, 1 - up * up ) ) ), scale( car.u, up * ( car.grounded ? HIT.roll : HIT.rise ) ) ), ground );
 	ball.v = add( ball.v, scale( way, into * ( 1 + HIT.bounce ) + HIT.kick ) );
 	const carSlow = into * HIT.slow;
 	car.v = sub( car.v, scale( m, carSlow ) );
@@ -398,6 +499,112 @@ const forwardOf = car => dot( car.v, car.f );
 // (toward the goal behind), facing it.
 export function kickoff( back = 40 ) {
 
-	return { ball: newBall( [ 0, 0, BALL.radius + 6 ] ), car: newCar( [ 0, - back, 0 ], 0 ) };
+	return { ball: newBall( [ 0, 0, BALL.radius + 1.5 ] ), car: newCar( [ 0, - back, 0 ], 0 ) };
+
+}
+
+// --- the camera ------------------------------------------------------------------------------
+
+// The camera inside (Tom, Dec 19: "it's ball oriented, but it doesn't flip the camera. Like,
+// camera stays in the same view"): always the right way up (the arena's up, whatever the car's on:
+// a wall, the ceiling), behind the car on the line from the ball through it (the ball cam; without
+// it, behind the way the car's heading), swinging round at `turn` (1/s; `swing` rad/s at most) rather than jumping, the
+// car's place followed at `follow` (1/s) so bumps and landings don't shake it, never nearer the
+// car than `near` m, and never out through the walls (`room` m in from them).
+export const CAM = { back: 11, up: 3.6, look: 1.4, room: 1.5, turn: 5, swing: 4.5, follow: 28, near: 7, ease: 8, ahead: 8 };
+
+export function newCamera() {
+
+	return { at: null, yaw: null, way: null, off: null, eye: [ 0, 0, 0 ], look: [ 0, 1, 0 ], up: [ 0, 0, 1 ] };
+
+}
+
+// One frame of it: `target` the ball's place (the ball cam), or null. Sets view.eye, view.look and
+// view.up (the arena's frame).
+export function stepCamera( view, car, target, dt ) {
+
+	const ease = rate => 1 - Math.exp( - dt * rate );
+	const mix = ( a, b, k ) => add( a, scale( sub( b, a ), k ) );
+	view.at = view.at ? mix( view.at, car.p, ease( CAM.follow ) ) : [ ...car.p ];
+	// The way it faces, along the floor: toward the ball, or the way the car's going (pointing
+	// straight up or down, or the ball right over or under it: as it was).
+	const toward = target ? sub( target, car.p ) : length( car.v ) > 4 && dot( car.v, car.f ) > 0 ? car.v : car.f;
+	const flatLength = Math.hypot( toward[ 0 ], toward[ 1 ] );
+	const wantYaw = flatLength > ( target ? 2.5 : 0.3 * length( toward ) ) ? Math.atan2( toward[ 0 ], toward[ 1 ] ) : view.yaw;
+	if ( view.yaw == null ) view.yaw = wantYaw ?? Math.atan2( car.f[ 0 ], car.f[ 1 ] );
+	else if ( wantYaw != null ) {
+
+		let turn = ( wantYaw - view.yaw ) % ( Math.PI * 2 );
+		if ( turn > Math.PI ) turn -= Math.PI * 2;
+		if ( turn < - Math.PI ) turn += Math.PI * 2;
+		view.yaw += Math.max( - CAM.swing * dt, Math.min( CAM.swing * dt, turn * ease( CAM.turn ) ) );
+
+	}
+	const flat = [ Math.sin( view.yaw ), Math.cos( view.yaw ), 0 ];
+	// How steeply the ball's up or down from it (eased): the camera drops a little to look up at
+	// a high ball, and rises to look down on one below.
+	const way = target ? unit( toward, flat ) : flat;
+	view.way = view.way ? unit( mix( view.way, way, ease( CAM.ease ) ), flat ) : way;
+	const steep = Math.max( - 0.7, Math.min( 0.7, view.way[ 2 ] ) );
+	const off = add( scale( flat, - CAM.back ), [ 0, 0, CAM.up - steep * 3 ] );
+	// Against a wall (or under the ceiling) there's no room behind: kept in, and still `near` m
+	// off the car (slid along the wall, away from it).
+	const eye = add( view.at, off );
+	keepIn( eye, CAM.room );
+	for ( let i = 0; i < 2; i ++ ) {
+
+		const from = sub( eye, view.at );
+		const gap = length( from );
+		if ( gap >= CAM.near - 0.01 ) break;
+		const out = gap > 0.01 ? scale( from, 1 / gap ) : inward( view.at );
+		const moved = add( view.at, scale( out, CAM.near ) );
+		for ( let j = 0; j < 3; j ++ ) eye[ j ] = moved[ j ];
+		keepIn( eye, CAM.room );
+
+	}
+	// (Eased, so meeting a wall doesn't jolt it; then kept in for sure.)
+	const wantOff = sub( eye, view.at );
+	view.off = view.off ? mix( view.off, wantOff, ease( CAM.ease ) ) : wantOff;
+	const gap = length( view.off );
+	if ( gap < CAM.near && gap > 0.01 ) view.off = scale( view.off, CAM.near / gap );
+	view.eye = add( view.at, view.off );
+	keepIn( view.eye, CAM.room );
+	// It looks past the car toward the ball: the car low in the view, the ball beyond it. (Past
+	// the car from wherever it is: squeezed against a wall it's not straight behind, and the car's
+	// still in the view.)
+	// (Over the car's roof: above it on the floor, below it on the ceiling.)
+	view.roof = view.roof == null ? car.u[ 2 ] : view.roof + ( car.u[ 2 ] - view.roof ) * ease( CAM.ease );
+	const toCar = unit( sub( add( view.at, [ 0, 0, CAM.look * view.roof ] ), view.eye ), flat );
+	let aim = unit( add( scale( toCar, 0.72 ), scale( view.way, 0.28 ) ), toCar );
+	if ( dot( aim, toCar ) < 0.96 ) aim = unit( add( scale( toCar, 0.88 ), scale( view.way, 0.12 ) ), toCar );
+	view.look = add( view.eye, scale( aim, CAM.back + CAM.ahead ) );
+	view.up = [ 0, 0, 1 ];
+	return view;
+
+}
+
+// How far (m) to move a car's model in from the surface so none of it shows through: its box
+// (`size`'s, about its wheels at `p`, turned `f` and `u`) against the arena. Returns the move
+// ([ x, y, z ]; nothing to do: zeros). (The model's turn is eased, and it flips: its wheels' place
+// alone doesn't keep its corners in.)
+export function clearOf( p, f, u, size = CAR ) {
+
+	const side = cross( f, u );
+	const long = size.half + size.radius;
+	let worst = 0;
+	let at = null;
+	for ( const along of [ - long, long ] ) for ( const across of [ - size.radius, size.radius ] ) for ( const high of [ 0, size.middle * 2 ] ) {
+
+		const corner = add( add( add( p, scale( f, along ) ), scale( side, across ) ), scale( u, high ) );
+		const d = depth( corner );
+		if ( d < worst ) {
+
+			worst = d;
+			at = corner;
+
+		}
+
+	}
+	return at ? scale( inward( at ), - worst ) : [ 0, 0, 0 ];
 
 }

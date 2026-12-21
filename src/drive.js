@@ -1617,6 +1617,8 @@ export class Driver {
 		_a.set( 0, 0, - 1 ).applyQuaternion( state.quaternion );
 		if ( Math.hypot( _a.x, _a.z ) > 0.2 ) this.heading = this.course = this.view = Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG;
 		this.arenaBoost = state.boosting;
+		// (Its boost tank's the arena's own, on the HUD's gauge.)
+		this.hud.setBoost?.( state.tank ?? null );
 		// (A trick's boost burst is the Driver's own: not here, nor carried out of the arena.)
 		this.boost = null;
 		// A combo lasts while tricks keep coming, as outside.
@@ -1662,6 +1664,7 @@ export class Driver {
 
 		this.inArena = false;
 		this.arenaBoost = false;
+		this.hud.setBoost?.( this.booster ? this.gauge : null );
 		this.boost = null;
 		this.camera.up.set( 0, 1, 0 );
 		this.lastBase = null;
@@ -1735,7 +1738,9 @@ export class Driver {
 	steerInput() {
 
 		const { keys } = this;
-		return ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		const keyed = ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		// A touch screen's steering stick (City Drive's steer-stick.js), a share of -1..1, where no key's held.
+		return keyed || this.steerStick || 0;
 
 	}
 
@@ -1820,7 +1825,9 @@ export class Driver {
 		// On a far world's loose ground (drive-surface.js): less grip, and on wheels, a turn held long at
 		// speed swings the tail out (slip.extra: it points that much further round than it travels).
 		// A Space drift is its own slide: none of this while it lasts.
-		const surface = this.surfaceOf?.() ?? null;
+		// (gripOf: a road that's only slippery, wet or snowy: City Drive's weather. Less grip and a
+		// looser tail, none of a far world's dust, tracks or spin-outs.)
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		// Spun by a hit (spinOut): turned round as it goes, skating with less grip the faster it spins,
 		// till the spin dies away.
 		if ( this.spin ) {
@@ -1874,7 +1881,7 @@ export class Driver {
 	realPedals( dt, { throttle, brake, boost, top } ) {
 
 		const { spec } = this;
-		const grip = REAL.grip * ( this.surfaceOf?.()?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
+		const grip = REAL.grip * ( ( this.surfaceOf?.() ?? this.gripOf?.() )?.grip ?? 1 ) * GRAVITY * ( this.gravity ?? 1 );
 		if ( throttle && this.speed >= - 0.5 ) {
 
 			this.speed += Math.min( grip, spec.accel * ( boost ? 1.6 : 1 ) ) * Math.max( 0, 1 - ( this.speed / top ) ** 2 ) * dt;
@@ -1905,7 +1912,7 @@ export class Driver {
 		if ( this.drifting ) this.endDrift( false );
 		this.steer += ( steerInput - this.steer ) * Math.min( 1, dt * REAL.steer );
 		const speed = Math.abs( this.speed );
-		const surface = this.surfaceOf?.() ?? null;
+		const surface = this.surfaceOf?.() ?? this.gripOf?.() ?? null;
 		const g = GRAVITY * ( this.gravity ?? 1 );
 		const grip = REAL.grip * ( surface?.grip ?? 1 ) * g;
 		const handbrake = this.grounded && this.keys.has( 'Space' ) && speed > 1;
@@ -2865,6 +2872,8 @@ export class Driver {
 
 		const into = - ( ve * wall.east + vn * wall.north );
 		if ( into <= 0 ) return;
+		// (An app may want to hear of it: City Drive marks the wall and the car.)
+		this.onWall?.( into, wall );
 		// (A far world's spin is the ground's: none carried into the sky.)
 		if ( this.flying ) this.spin = 0;
 		// On a far world's loose ground, with stunts on: skated off it, spinning, whatever the walls do.
@@ -3627,7 +3636,9 @@ export class Driver {
 
 	// Bank a jump's tricks: their points (more for a combo) times the combo multiplier, which then
 	// goes up a step for each; a top-up for the booster and a burst of speed.
-	payTricks( tricks ) {
+	// (`boost` false, for things knocked over rather than tricks landed: no burst of speed out of
+	// it, a little in the booster, and one step up the multiplier however many there were.)
+	payTricks( tricks, { boost = true } = {} ) {
 
 		if ( tricks.length === 0 ) return;
 		const combo = tricks.length > 1;
@@ -3638,7 +3649,7 @@ export class Driver {
 		const gained = points * this.mult;
 		this.score += gained;
 		if ( gained > ( this.bestJump?.points ?? 0 ) ) this.bestJump = { lines: tricks.map( trick => trick.name ), points: gained };
-		this.mult = Math.min( MULT_MAX, this.mult + tricks.length );
+		this.mult = Math.min( MULT_MAX, this.mult + ( boost ? tricks.length : 1 ) );
 		this.lastTrick = this.clock;
 		const newBest = this.score > this.best;
 		if ( newBest ) {
@@ -3650,10 +3661,10 @@ export class Driver {
 
 		this.showScore();
 		this.onScore?.( this.runSoFar( newBest ) );
-		this.gauge = Math.min( 1, this.gauge + TRICK_GAUGE * tricks.length );
+		this.gauge = Math.min( 1, this.gauge + ( boost ? TRICK_GAUGE * tricks.length : TRICK_GAUGE * 0.25 ) );
 		// The burst only going forward: landed backwards off a wall, it would drive it straight back
 		// into the wall, and round again.
-		if ( this.speed <= 1 ) return;
+		if ( this.speed <= 1 || ! boost ) return;
 		const time = Math.min( TRICK_BOOST.max, TRICK_BOOST.time + TRICK_BOOST.each * tricks.length );
 		this.boost = { time, speed: TRICK_BOOST.speed, name: 'Trick boost', left: time };
 

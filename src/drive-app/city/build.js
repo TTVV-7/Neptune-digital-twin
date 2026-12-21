@@ -1,4 +1,6 @@
 import { SURFACE_GLSL } from './surface.js';
+import { buildTunnels } from './tunnels.js';
+import { buildLandmarks } from './landmarks.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -43,7 +45,15 @@ const SIDEWALK = 2.5;
 const DRAPE = 2.5;
 // The lowest anything stands (m above sea level): a quay's or a pier's deck.
 const SHORE = 0.8;
-const KIND_COLOURS = { land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab };
+const KIND_COLOURS = {
+	land: 0xb7b2a6, sea: 0x4f6f7c, green: 0x7fa86a, sand: 0xe3d3a6, lake: 0x4d86ab,
+	// Outside a town, by what covers the ground (place.js, from the open map's land cover).
+	forest: 0x4d6b40, scrub: 0x8e9a62, meadow: 0x95b466, crop: 0xbfb56c, rock: 0x8c8982, snow: 0xeef2f5, tundra: 0x8b8f66, marsh: 0x6c8c62, bare: 0xb5a688, frost: 0xe4eaee,
+};
+// Fields' own colours, one to a field (a block some 150 m across, set a little askew).
+const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => new Color( hex ) );
+// Plain land away from the big buildings: grass, a little off the parks' green.
+const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
 const BAY = 3.6;
 // How deep the rooms seen through windows are (surface.js), in metres.
@@ -194,11 +204,23 @@ function rippled( material ) {
 					normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz );
 				}` )
 			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
-				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );` );
+				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );
+				{
+					// Whitecaps: short streaks of foam where the wind's patches are, drifting with it,
+					// breaking and fading; none close inshore's calm, fewer far off.
+					vec2 wind = vec2( 0.8, 0.6 );
+					vec2 q = vec2( dot( vSea, wind ), dot( vSea, vec2( - wind.y, wind.x ) ) );
+					float gusts = smoothstep( 0.45, 0.75, cityNoise( vSea * 0.004 + waterTime * 0.006 ) );
+					float crest = cityNoise( vec2( q.x * 0.5 - waterTime * 0.6, q.y * 0.08 ) ) * 0.6 + cityNoise( vec2( q.x * 1.4 - waterTime * 1.1, q.y * 0.27 + 3.0 ) ) * 0.4;
+					float breaking = 0.5 + 0.5 * sin( waterTime * 0.7 + cityNoise( vSea * 0.03 ) * 12.0 );
+					float ragged = 0.55 + 0.45 * cityNoise( vSea * 1.7 - waterTime * 0.4 );
+					float caps = smoothstep( 0.7, 0.76, crest * ( 0.9 + 0.1 * ragged ) ) * gusts * breaking * ragged / ( 1.0 + length( vViewPosition ) * 0.0015 );
+					diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.97, 0.98 ), caps * 0.8 );
+				}` );
 
 	};
 
-	material.customProgramCacheKey = () => 'city-water';
+	material.customProgramCacheKey = () => 'city-water-caps2';
 	return material;
 
 }
@@ -217,17 +239,27 @@ function worn( material ) {
 				float age = cityNoise( p * 0.011 ) * 0.7 + cityNoise( p * 0.05 ) * 0.3;
 				diffuseColor.rgb *= 0.84 + 0.3 * age;
 				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * vec3( 1.04, 1.02, 0.98 ), smoothstep( 0.55, 0.8, age ) * 0.5 );
-				// Repairs: a rectangle in about one square in five, darker (new) or paler (old).
-				vec2 cell = floor( p / 7.0 ), at = fract( p / 7.0 );
+				// Repairs, cut square to the street: across it (m) and along it. Lane-wide slabs of
+				// newer or older asphalt, and long narrow cuts where a pipe or cable went in.
+				vec2 r = vMapUv * 6.0;
+				vec2 cell = floor( r / vec2( 3.4, 11.0 ) ), in_ = fract( r / vec2( 3.4, 11.0 ) );
 				float pick = cityHash( cell );
-				if ( pick > 0.72 ) {
-					vec2 mid = 0.3 + 0.4 * vec2( cityHash( cell + 3.1 ), cityHash( cell + 7.7 ) );
-					vec2 half_ = 0.08 + 0.2 * vec2( cityHash( cell + 11.3 ), cityHash( cell + 5.9 ) );
-					vec2 d = abs( at - mid ) - half_;
-					float inside = max( d.x, d.y ) * 7.0;
-					float tone = cityHash( cell + 1.7 ) > 0.45 ? 0.68 : 1.2;
+				if ( pick > 0.74 ) {
+					float from = 0.1 + 0.3 * cityHash( cell + 3.1 ), to = from + 0.2 + 0.45 * cityHash( cell + 7.7 );
+					float side0 = pick > 0.9 ? 0.2 + 0.3 * cityHash( cell + 5.9 ) : 0.04, side1 = pick > 0.9 ? side0 + 0.22 : 0.96;
+					vec2 d = vec2( max( side0 - in_.x, in_.x - side1 ) * 3.4, max( from - in_.y, in_.y - to ) * 11.0 );
+					float inside = max( d.x, d.y );
+					float tone = cityHash( cell + 1.7 ) > 0.4 ? 0.7 : 1.16;
 					diffuseColor.rgb *= mix( tone, 1.0, smoothstep( - 0.03, 0.03, inside ) );
-					diffuseColor.rgb *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.0, 0.05, abs( inside ) ) );
+					diffuseColor.rgb *= 1.0 - 0.4 * ( 1.0 - smoothstep( 0.0, 0.05, abs( inside ) ) );
+				}
+				// A long service cut down one lane, here and there.
+				vec2 run = floor( r / vec2( 3.4, 60.0 ) );
+				if ( cityHash( run + 21.0 ) > 0.86 ) {
+					float mid = ( run.x + 0.3 + 0.4 * cityHash( run + 9.0 ) ) * 3.4;
+					float inside = abs( r.x - mid ) - 0.45;
+					diffuseColor.rgb *= mix( 0.74, 1.0, smoothstep( - 0.03, 0.03, inside ) );
+					diffuseColor.rgb *= 1.0 - 0.35 * ( 1.0 - smoothstep( 0.0, 0.04, abs( inside ) ) );
 				}
 				// Sealed cracks: thin black wandering lines.
 				float crack = abs( cityNoise( p * 0.23 ) - 0.5 );
@@ -257,6 +289,69 @@ const asphaltTexture = () => canvasTexture( 128, ( ctx, n ) => {
 	}
 
 } );
+
+// The other street surfaces: poured concrete, pavers and gravel. (128 px to the 6 m tile.)
+const speckled = ( base, spread, count, draw = null ) => canvasTexture( 128, ( ctx, n ) => {
+
+	ctx.fillStyle = `rgb(${ base.join( ',' ) })`;
+	ctx.fillRect( 0, 0, n, n );
+	let seed = 11;
+	const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+	draw?.( ctx, n, random );
+	for ( let i = 0; i < count; i ++ ) {
+
+		const shade = ( random() - 0.5 ) * spread;
+		ctx.fillStyle = `rgb(${ base.map( v => Math.round( v + shade ) ).join( ',' ) })`;
+		ctx.fillRect( random() * n, random() * n, 1.2, 1.2 );
+
+	}
+
+} );
+const concreteTexture = () => speckled( [ 168, 166, 160 ], 26, 2200 );
+const gravelTexture = () => speckled( [ 150, 138, 118 ], 60, 5200 );
+// Pavers: rows of 20 x 10 cm setts, each its own shade, every other row half a sett along.
+const paverTexture = () => speckled( [ 134, 122, 112 ], 14, 900, ( ctx, n, random ) => {
+
+	const long = n / 30, short = n / 60;
+	for ( let row = 0; row < 60; row ++ ) for ( let k = - 1; k < 30; k ++ ) {
+
+		const shade = ( random() - 0.5 ) * 34, warm = random() * 14;
+		ctx.fillStyle = `rgb(${ Math.round( 138 + shade + warm ) },${ Math.round( 124 + shade ) },${ Math.round( 113 + shade - warm * 0.5 ) })`;
+		ctx.fillRect( ( k + ( row % 2 ) / 2 ) * long + 0.25, row * short + 0.25, long - 0.5, short - 0.5 );
+
+	}
+
+} );
+
+// Those surfaces' wear: stretches of different ages, and on concrete (1) the slabs' joints, a slab
+// here and there relaid paler or stained darker.
+function slabbed( material, surface ) {
+
+	material.onBeforeCompile = shader => {
+
+		shader.vertexShader = 'varying vec2 vRoad;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvRoad = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
+		shader.fragmentShader = 'varying vec2 vRoad;\n' + NOISE + '\n' + shader.fragmentShader.replace( '#include <map_fragment>', /* glsl */`#include <map_fragment>
+			{
+				float age = cityNoise( vRoad * 0.013 ) * 0.7 + cityNoise( vRoad * 0.06 ) * 0.3;
+				diffuseColor.rgb *= 0.88 + 0.22 * age;
+				${ surface === 1 ? /* glsl */`
+				vec2 r = vMapUv * 6.0;
+				vec2 slab = vec2( 3.6, 4.6 );
+				vec2 cell = floor( r / slab ), in_ = fract( r / slab ) * slab;
+				float tone = cityHash( cell + 2.3 );
+				diffuseColor.rgb *= tone > 0.86 ? 1.1 : tone < 0.12 ? 0.86 : 0.97 + 0.06 * tone;
+				float joint = min( min( in_.x, slab.x - in_.x ), min( in_.y, slab.y - in_.y ) );
+				diffuseColor.rgb *= 0.62 + 0.38 * smoothstep( 0.0, 0.05, joint );
+				float crack = abs( cityNoise( vRoad * 0.31 ) - 0.5 );
+				diffuseColor.rgb *= 1.0 - 0.35 * ( 1.0 - smoothstep( 0.0, 0.005, crack ) ) * step( 0.62, cityNoise( vRoad * 0.04 + 17.0 ) );` : '' }
+			}` );
+
+	};
+
+	material.customProgramCacheKey = () => 'city-laid-' + surface;
+	return material;
+
+}
 
 // --- the city ------------------------------------------------------------------------------
 
@@ -302,7 +397,7 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true, exclude, extras = null } = {} ) {
+export function buildCity( city, { trees = true, exclude, extras = null, look = null } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -322,8 +417,11 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 	water.name = 'water';
 	colliders.add( water );
 
-	colliders.add( buildGround( ground ) );
+	colliders.add( buildGround( ground, city, look ) );
 	buildRoads( city, colliders, group, at );
+	const tunnels = buildTunnels( city );
+	colliders.add( tunnels.group );
+	group.add( tunnels.cover );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
@@ -339,13 +437,104 @@ export function buildCity( city, { trees = true, exclude, extras = null } = {} )
 
 }
 
+// A square next to a place already built (outskirts.js): its ground, streets and buildings only, a
+// part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
+export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
+
+	const group = new Group();
+	group.name = 'outskirt';
+	const colliders = new Group();
+	colliders.name = 'ground';
+	group.add( colliders );
+	const ground = city.ground;
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	colliders.add( buildGround( ground, city, look ) );
+	await pause();
+	buildRoads( city, colliders, group, at );
+	const tunnels = buildTunnels( city );
+	colliders.add( tunnels.group );
+	group.add( tunnels.cover );
+	await pause();
+	// (A dense square's buildings a thousand or so at a time.)
+	const footprints = [];
+	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
+
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1 } ) );
+		await pause();
+
+	}
+
+	// Its famous landmarks and long suspension bridges, drawn in code (no models out here).
+	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, {}, { at } ) );
+	return { group, colliders, heightAt: at, footprints };
+
+}
+
+// The grid squares over a tunnel's mouths: where its road is 1.5 to 9 m under the ground, the first
+// stretch in from a portal (tunnels.js lines it from there on).
+export function tunnelMouths( ground, roads ) {
+
+	const { columns, rows, spacing, west, north } = ground;
+	const open = new Set();
+	for ( const [ line, width, , heights, , , bored ] of roads ) {
+
+		if ( ! bored || ! heights ) continue;
+		// (Looked at every 2.5 m or so: a hillside can rise from nothing to 9 m over the road in 10 m.)
+		const points = [];
+		for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+			const x0 = line[ i ] / 10, y0 = line[ i + 1 ] / 10, x1 = line[ i + 2 ] / 10, y1 = line[ i + 3 ] / 10;
+			const h0 = heights[ i / 2 ] / 10, h1 = heights[ i / 2 + 1 ] / 10, steps = Math.max( 1, Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / 2.5 ) );
+			for ( let k = 0; k <= steps; k ++ ) points.push( [ x0 + ( x1 - x0 ) * k / steps, y0 + ( y1 - y0 ) * k / steps, h0 + ( h1 - h0 ) * k / steps ] );
+
+		}
+
+		for ( const [ x, y, h ] of points ) {
+
+			const under = groundHeight( ground, x, y ) - h;
+			if ( under < 1.5 || under > 9 ) continue;
+			const reach = width / 2 + 2;
+			for ( let cx = Math.floor( ( x - reach - west ) / spacing ); cx <= Math.floor( ( x + reach - west ) / spacing ); cx ++ ) for ( let cy = Math.floor( ( north - y - reach ) / spacing ); cy <= Math.floor( ( north - y + reach ) / spacing ); cy ++ ) if ( cx >= 0 && cy >= 0 && cx < columns - 1 && cy < rows - 1 ) open.add( cy * columns + cx );
+
+		}
+
+	}
+
+	return open;
+
+}
+
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
-function buildGround( ground ) {
+function buildGround( ground, city = null, look = null ) {
+
+	// Plain land is grass (yards, verges, the gaps between things) except round the big buildings,
+	// where it's paved: each of those marks the ground's points within 14 m of its footprint's box.
+	const paved = new Uint8Array( ground.columns * ground.rows );
+	for ( const [ ring, base, top ] of city?.buildings ?? [] ) {
+
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, area = 0;
+		for ( let i = 0; i + 1 < ring.length; i += 2 ) {
+
+			const x = ring[ i ] / 10, y = ring[ i + 1 ] / 10, j = ( i + 2 ) % ring.length;
+			x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y );
+			area += x * ring[ j + 1 ] / 10 - ring[ j ] / 10 * y;
+
+		}
+
+		if ( ( top - base ) / 10 < 11 && Math.abs( area / 2 ) < 520 ) continue;
+		const c0 = Math.max( 0, Math.ceil( ( x0 - 14 - ground.west ) / ground.spacing ) ), c1 = Math.min( ground.columns - 1, Math.floor( ( x1 + 14 - ground.west ) / ground.spacing ) );
+		const r0 = Math.max( 0, Math.ceil( ( ground.north - y1 - 14 ) / ground.spacing ) ), r1 = Math.min( ground.rows - 1, Math.floor( ( ground.north - y0 + 14 ) / ground.spacing ) );
+		for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) paved[ r * ground.columns + c ] = 1;
+
+	}
+
 
 	const { columns, rows, spacing, west, north, heights, kinds } = ground;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ];
-	const palette = names.map( name => new Color( KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	// (A region's own lawn and park greens, where looks.js gives them: drier ones in a dry place.)
+	const palette = names.map( name => new Color( look?.ground?.[ name ] ?? KIND_COLOURS[ name ] ?? KIND_COLOURS.land ) );
+	const yard = look?.ground?.yard ? new Color( look.ground.yard ) : YARD;
 	const sea = names.indexOf( 'sea' );
 	const position = new Float32Array( columns * rows * 3 );
 	const colour = new Float32Array( columns * rows * 3 );
@@ -355,16 +544,27 @@ function buildGround( ground ) {
 		position[ i * 3 ] = - ( west + c * spacing );
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
-		const tint = palette[ kinds[ i ] ] ?? palette[ 0 ];
+		const land = names[ kinds[ i ] ] === 'land';
+		let tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		if ( names[ kinds[ i ] ] === 'crop' ) {
+
+			const e = west + c * spacing, n = north - r * spacing;
+			const fx = Math.floor( ( e * 0.96 + n * 0.28 ) / 150 ), fy = Math.floor( ( n * 0.96 - e * 0.28 ) / 110 );
+			const pick = Math.abs( Math.sin( fx * 127.1 + fy * 311.7 ) * 43758.5453 ) % 1;
+			tint = CROPS[ Math.floor( pick * CROPS.length ) ];
+
+		}
 		colour[ i * 3 ] = tint.r; colour[ i * 3 + 1 ] = tint.g; colour[ i * 3 + 2 ] = tint.b;
 
 	}
 
-	const index = [];
+	const index = [], mouths = tunnelMouths( ground, city?.roads ?? [] );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
 		if ( kinds[ a ] === sea && kinds[ b ] === sea && kinds[ d ] === sea && kinds[ e ] === sea ) continue;
+		// (A tunnel's mouth: the hillside left open where the road goes in under it.)
+		if ( mouths.has( r * columns + c ) ) continue;
 		index.push( a, d, b, b, d, e );
 
 	}
@@ -376,7 +576,7 @@ function buildGround( ground ) {
 	geometry.computeVertexNormals();
 	geometry.computeBoundingBox();
 	geometry.computeBoundingSphere();
-	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ] ) );
+	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
 	mesh.name = 'land';
 	return mesh;
 
@@ -385,12 +585,14 @@ function buildGround( ground ) {
 // The ground's material: its kinds' colours, with plain land broken into lawns and paving in
 // patches a few tens of metres across (from a value noise of where it is), and a little grain over
 // everything so wide flat areas don't read as one flat colour.
-function groundMaterial( land ) {
+function groundMaterial( land, dry = 0 ) {
 
 	const material = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
 	material.onBeforeCompile = shader => {
 
 		shader.uniforms.landColour = { value: new Vector3( land.r, land.g, land.b ) };
+		// (How dry the region's grass is, 0 to 1: more and yellower dry reaches.)
+		shader.uniforms.turfDry = { value: dry };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', '#include <common>\nvarying vec2 vGround;' )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xz;' );
@@ -398,6 +600,7 @@ function groundMaterial( land ) {
 			.replace( '#include <common>', `#include <common>
 varying vec2 vGround;
 uniform vec3 landColour;
+uniform float turfDry;
 float groundHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 float groundNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -408,7 +611,22 @@ float groundNoise( vec2 p ) {
 float isLand = 1.0 - smoothstep( 0.02, 0.06, distance( diffuseColor.rgb, landColour ) );
 float patches = groundNoise( vGround / 38.0 ) * 0.65 + groundNoise( vGround / 11.0 ) * 0.35;
 vec3 lawn = vec3( 0.14, 0.21, 0.09 ) * ( 0.85 + 0.3 * groundNoise( vGround / 4.0 ) ), paving = vec3( 0.42, 0.41, 0.38 );
+// (Paving is slabs, 3 m a side, each a touch its own grey, with a dark joint; some reaches of it are gravel.)
+vec2 slab = vGround / 3.0;
+paving *= 0.94 + 0.1 * groundHash( floor( slab ) );
+paving *= 1.0 - 0.16 * ( 1.0 - smoothstep( 0.0, 0.035, min( min( fract( slab.x ), 1.0 - fract( slab.x ) ), min( fract( slab.y ), 1.0 - fract( slab.y ) ) ) ) );
+float gravelly = smoothstep( 0.6, 0.66, groundNoise( vGround / 31.0 + 17.0 ) );
+paving = mix( paving, vec3( 0.47, 0.44, 0.38 ) * ( 0.8 + 0.4 * groundNoise( vGround / 0.22 ) ), gravelly );
 diffuseColor.rgb = mix( diffuseColor.rgb, mix( paving, lawn, smoothstep( 0.47, 0.51, patches ) ), isLand );
+// Grass isn't one green: drier, yellower reaches, darker rough ones, mown stripes on some lawns,
+// and tufts close up.
+float green = step( diffuseColor.r * 1.08, diffuseColor.g ) * step( diffuseColor.b * 1.15, diffuseColor.g );
+vec3 turf = diffuseColor.rgb;
+turf = mix( turf, turf * vec3( 1.3, 1.14, 0.7 ), smoothstep( 0.52 - 0.4 * turfDry, 0.74 - 0.3 * turfDry, groundNoise( vGround / 23.0 + 3.0 ) ) * ( 0.55 + 0.4 * turfDry ) );
+turf = mix( turf, turf * vec3( 0.72, 0.86, 0.68 ), smoothstep( 0.58, 0.8, groundNoise( vGround / 15.0 + 11.0 ) ) * 0.65 );
+turf *= 1.0 + 0.09 * ( step( 0.5, fract( ( vGround.x * 0.8 + vGround.y * 0.6 ) / 4.4 ) ) - 0.5 ) * step( 0.55, groundNoise( vGround / 120.0 + 7.0 ) );
+turf *= 0.9 + 0.2 * groundNoise( vGround / 0.35 );
+diffuseColor.rgb = mix( diffuseColor.rgb, turf, green );
 diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 
 	};
@@ -420,7 +638,16 @@ diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 // deck under them), and lines down the middle of the wider ones.
 function buildRoads( city, colliders, group, at ) {
 
+	// (Streets in a place built from the open map lie level across: place.js graded the ground to them.)
+	const graded = !! city.graded;
+
+	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
+	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
+
 	const roads = new Builder( { uv: true } );
+	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
+	const laid = [ roads, new Builder( { uv: true } ), new Builder( { uv: true } ), new Builder( { uv: true } ) ];
+	const mapped = city.lanes ?? {};
 	const paths = new Builder();
 	// Sidewalks: a pale strip 2.5 m wider each side under streets (not alleys, paths or bridges),
 	// just under the lowest street so every street crossing one shows on top.
@@ -435,13 +662,191 @@ function buildRoads( city, colliders, group, at ) {
 
 	}
 
+	// Where streets meet: a point three or more arms of them leave from, and the widest of them
+	// there. A street's lines stop short of it, behind a stop line.
+	const meets = new Map();
 	for ( const [ line, width, kind, heights ] of city.roads ) {
+
+		if ( kind === 'path' || width < 6 || heights ) continue;
+		for ( let k = 0; k < line.length; k += 2 ) {
+
+			const key = `${ line[ k ] },${ line[ k + 1 ] }`;
+			const meet = meets.get( key ) ?? { arms: 0, width: 0, ways: 0 };
+			meet.arms += k === 0 || k === line.length - 2 ? 1 : 2;
+			meet.width = Math.max( meet.width, width );
+			meet.ways ++;
+			meets.set( key, meet );
+
+		}
+
+	}
+
+	// Every street's stretches by where they are (16 m squares), so one street's paint stops where
+	// another street crosses it: [ ax, ay, bx, by, half width, the street's number, on a deck ].
+	const stretches = new Map();
+	const square = ( x, y ) => ( Math.floor( x / 16 ) + 4096 ) * 8192 + Math.floor( y / 16 ) + 4096;
+	city.roads.forEach( ( [ line, width, kind, heights ], number ) => {
+
+		if ( kind === 'path' || width < 5.5 || line.length < 4 ) return;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = dm( line[ k ] ), ay = dm( line[ k + 1 ] ), bx = dm( line[ k + 2 ] ), by = dm( line[ k + 3 ] );
+			const stretch = [ ax, ay, bx, by, width / 2, number + 1, heights ? 1 : 0 ];
+			const steps = Math.max( 1, Math.ceil( Math.hypot( bx - ax, by - ay ) / 8 ) );
+			let last = null;
+			for ( let s = 0; s <= steps; s ++ ) {
+
+				const key = square( ax + ( bx - ax ) * s / steps, ay + ( by - ay ) * s / steps );
+				if ( key === last ) continue;
+				last = key;
+				if ( ! stretches.has( key ) ) stretches.set( key, [] );
+				stretches.get( key ).push( stretch );
+
+			}
+
+		}
+
+	} );
+	// Whether (x, y) on street `number`, running (ux, uy) there, is within another street that crosses it.
+	const crossed = ( x, y, ux, uy, number, deck ) => {
+
+		const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 );
+		for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) {
+
+			const list = stretches.get( ( cx + i + 4096 ) * 8192 + cy + j + 4096 );
+			if ( ! list ) continue;
+			for ( const [ ax, ay, bx, by, half, other, onDeck ] of list ) {
+
+				if ( other === number || onDeck !== deck ) continue;
+				const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
+				if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) > 0.9 ) continue;
+				const t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( long * long ) ) );
+				if ( Math.hypot( x - ax - dx * t, y - ay - dy * t ) < half + 0.2 ) return true;
+
+			}
+
+		}
+
+		return false;
+
+	};
+
+	// A street's painted lines: each its colour, how far left of the middle it runs, and its dashes
+	// (0 for an unbroken line). Yellow between the two directions (two unbroken lines on a main
+	// street or one of three lanes and more, dashes on the rest), white dashes between lanes going
+	// the same way; a one-way street has no yellow; a side street with no lanes mapped has no paint.
+	const paintOf = ( [ line, width, kind ] ) => {
+
+		const specs = [];
+		if ( kind === 'path' || width < 7 ) return specs;
+		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
+		if ( flags & 1 ) return specs;
+		const total = forward + backward;
+		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
+		if ( total ) {
+
+			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = each * ( forward - backward ) / 2;
+			if ( forward && backward ) {
+
+				if ( kind === 'major' || total >= 3 ) { add( 'yellow', parting + 0.13 ); add( 'yellow', parting - 0.13 ); } else add( 'yellow', parting, 3 );
+
+			}
+
+			for ( let k = 1; k < forward; k ++ ) add( 'white', parting - each * k, 3 );
+			for ( let k = 1; k < backward; k ++ ) add( 'white', parting + each * k, 3 );
+
+		} else if ( flags & 2 ) {
+
+			// (No paint down it.)
+
+		} else if ( flags & 16 ) {
+
+			if ( width >= 9 ) add( 'white', 0, 3 );
+
+		} else {
+
+			if ( kind === 'major' || width >= 13 ) { add( 'yellow', 0.13 ); add( 'yellow', - 0.13 ); } else add( 'yellow', 0, 3 );
+			if ( width >= 13 ) {
+
+				const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
+				for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) add( 'white', side * each * k, 3 );
+				// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
+				if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) add( 'white', side * ( width / 2 - 2.3 ) );
+
+			}
+
+		}
+
+		// A painted bike lane at the kerb: its unbroken white line.
+		if ( flags & 4 ) add( 'white', - ( width / 2 - 1.7 ) );
+		if ( flags & 8 ) add( 'white', width / 2 - 1.7 );
+		return specs;
+
+	};
+	// Which streets end at each point: where just two do, one carries on as the other, and where
+	// their lines differ (a turn lane begins, three lanes become two) each line eases across to
+	// meet the other's over the last TAPER m, half the way each, instead of jumping sideways.
+	const TAPER = 28;
+	const ends = new Map();
+	city.roads.forEach( ( [ line, width, kind ], index ) => {
+
+		if ( kind === 'path' || width < 6 || line.length < 4 ) return;
+		for ( const start of [ true, false ] ) {
+
+			const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+			if ( ! ends.has( key ) ) ends.set( key, [] );
+			ends.get( key ).push( { index, start } );
+
+		}
+
+	} );
+	const joint = ( specs, index, start, line ) => {
+
+		const k = start ? 0 : line.length - 2, key = `${ line[ k ] },${ line[ k + 1 ] }`;
+		const list = ends.get( key );
+		if ( ! list || list.length !== 2 || ( meets.get( key )?.arms ?? 2 ) > 2 ) return;
+		const other = list.find( o => o.index !== index );
+		if ( ! other ) return;
+		// (The other street's lines as this one sees them: mirrored when the two run opposite ways.)
+		const sign = other.start === start ? - 1 : 1;
+		const theirs = paintOf( city.roads[ other.index ] ).map( t => ( { paint: t.paint, off: t.off * sign } ) );
+		if ( ! theirs.length ) return;
+		const pairs = [];
+		specs.forEach( ( m, i ) => theirs.forEach( ( t, j ) => { if ( m.paint === t.paint && Math.abs( m.off - t.off ) < 2.6 ) pairs.push( [ Math.abs( m.off - t.off ), i, j ] ); } ) );
+		pairs.sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		const mine = new Map(), taken = new Set();
+		for ( const [ , i, j ] of pairs ) if ( ! mine.has( i ) && ! taken.has( j ) ) { mine.set( i, ( specs[ i ].off + theirs[ j ].off ) / 2 ); taken.add( j ); }
+		// A line the other street hasn't got springs from the nearest line that carries on.
+		const held = [ ...mine.values() ];
+		specs.forEach( ( m, i ) => {
+
+			let to = mine.get( i );
+			if ( to === undefined && held.length ) to = held.reduce( ( best, v ) => Math.abs( v - m.off ) < Math.abs( best - m.off ) ? v : best );
+			if ( to !== undefined && Math.abs( to - m.off ) > 0.03 && Math.abs( to - m.off ) < 4.5 ) m[ start ? 'j0' : 'j1' ] = to;
+
+		} );
+
+	};
+
+	let roadNumber = 0;
+	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
+
+		roadNumber ++;
+		// This street's junctions: where, and how far from each its lines stop.
+		const junctions = [];
+		if ( kind !== 'path' && width >= 7 && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
+
+			const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
+			if ( meet && meet.ways > 1 && meet.arms >= 3 ) junctions.push( { at: new Vector2( dm( line[ k ] ), dm( line[ k + 1 ] ) ), clear: meet.width / 2 + 1.2 } );
+
+		}
 
 		// Bridges at their decks' heights; the rest every DRAPE m along, over the ground there.
 		const p = heights ? points( line ) : drape( points( line ) );
 		if ( p.length < 2 ) continue;
 		const lift = LIFT[ kind ] ?? LIFT.minor;
-		const level = heights ? heights.map( dm ) : p.map( v => at( v.x, v.y ) );
+		// (A ramp's never under the ground it comes down to.)
+		const level = heights ? heights.map( ( y, i ) => ramp ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
 		// clear of the ground, which would be a step to drive into): over the first metres from an
 		// end its clearance shrinks to nothing, further for a deck that ends high.
@@ -450,7 +855,7 @@ function buildRoads( city, colliders, group, at ) {
 
 			const k = end * 2;
 			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > 9 ) continue;
-			const reach = Math.max( 10, clear[ end ] * 14 );
+			const reach = Math.max( 10, clear[ end ] * 8 );
 			const step = end ? - 1 : 1;
 			let along = 0;
 			for ( let i = end; i >= 0 && i < p.length && along < reach; i += step ) {
@@ -479,9 +884,50 @@ function buildRoads( city, colliders, group, at ) {
 			return normal.multiplyScalar( half / bend );
 
 		} );
-		const target = kind === 'path' ? paths : roads;
+		// What the map says of this street: its surface, lanes each way, paint and turn lanes.
+		const [ surfaceKind = 0, forward = 0, backward = 0, flags = 0, turnsAhead = '', turnsBack = '' ] = ( kind !== 'path' && mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) || [];
+		const bare = flags & 1, quiet = flags & 2, oneway = flags & 16;
+		const total = forward + backward;
+		// Its lanes' width, and where the two directions part (m left of the middle).
+		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
+		const parting = each * ( forward - backward ) / 2;
+		// Turn arrows: a row some way back from the end its lanes drive to.
+		let reach = 0;
+		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
+		const specs = paintOf( [ line, width, kind ] );
+		if ( specs.length && reach > 12 ) for ( const start of [ true, false ] ) joint( specs, roadNumber - 1, start, line );
+		const ease = Math.min( TAPER, reach / 2 );
+		// How far left of the middle a line runs, d m along the street.
+		const offAt = ( spec, d ) => {
+
+			let off = spec.off;
+			if ( spec.j0 !== null && d < ease ) { const t = 1 - d / ease; off += ( spec.j0 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			if ( spec.j1 !== null && d > reach - ease ) { const t = 1 - ( reach - d ) / ease; off += ( spec.j1 - spec.off ) * t * t * ( 3 - 2 * t ); }
+			return off;
+
+		};
+		const arrows = [];
+		if ( reach > 44 && ! heights ) {
+
+			if ( turnsAhead ) arrows.push( { at: reach - 17, sign: 1, lanes: turnsAhead.split( '|' ) } );
+			if ( turnsBack ) arrows.push( { at: 17, sign: - 1, lanes: turnsBack.split( '|' ) } );
+
+		}
+
+		// Where the ground's higher along a street's middle than at its edges (a ridge under it), both
+		// edges come up by the difference, so the ground doesn't show through the middle.
+		const crown = heights ? null : p.map( ( v, i ) => {
+
+			const l = v.clone().add( sides[ i ] ), r = v.clone().sub( sides[ i ] );
+			const rise = level[ i ] - ( Math.max( at( l.x, l.y ), level[ i ] - 0.6 ) + Math.max( at( r.x, r.y ), level[ i ] - 0.6 ) ) / 2;
+			return rise > 0.03 ? rise : 0;
+
+		} );
+		let travelled = 0;
+		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
-		let along = 0;
+		// (Each street's wear starts somewhere of its own along the pattern.)
+		let along = ( roadNumber * 37.7 ) % 600;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const a = p[ i ], b = p[ i + 1 ];
@@ -490,26 +936,65 @@ function buildRoads( city, colliders, group, at ) {
 			const lb = b.clone().add( sides[ i + 1 ] ), rb = b.clone().sub( sides[ i + 1 ] );
 			// Each edge over the ground at that edge (not the centre line's), so a street across a slope
 			// neither sinks into the hill on one side nor floats on the other. Bridges stay level.
-			const edge = ( q, i ) => heights ? h( i ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + lift;
+			// A street in a place built from the open map lies level across (place.js cut its shelf in
+			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
+			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
 
+				// A strip down each side, from just under the asphalt's edge out to the ground there:
+				// tilted as the street is across a slope, and nothing of it under the street to show
+				// through the asphalt's lower side (one flat slab at the middle's height did).
 				const wa = sides[ i ].clone().multiplyScalar( walk ), wb = sides[ i + 1 ].clone().multiplyScalar( walk );
-				const ya = level[ i ] + LIFT.walk, yb = level[ i + 1 ] + LIFT.walk;
 				const l0 = a.clone().add( wa ), r0 = a.clone().sub( wa ), l1 = b.clone().add( wb ), r1 = b.clone().sub( wb );
-				walks.quad( [ - l0.x, ya, l0.y ], [ - r0.x, ya, r0.y ], [ - r1.x, yb, r1.y ], [ - l1.x, yb, l1.y ] );
+				const out = ( q, i ) => Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + LIFT.walk;
+				const under = c => [ c[ 0 ], c[ 1 ] - ( lift - LIFT.walk ), c[ 2 ] ];
+				// (None where it would lie across another street's asphalt, at a junction's mouth.)
+				const onStreet = ( p0, p1, c0, c1 ) => asphaltNear( ( p0.x + p1.x - c0[ 0 ] - c1[ 0 ] ) / 4, ( p0.y + p1.y + c0[ 2 ] + c1[ 2 ] ) / 4, - 1 );
+				if ( ! onStreet( l0, l1, corners[ 0 ], corners[ 3 ] ) ) walks.quad( [ - l0.x, out( l0, i ), l0.y ], under( corners[ 0 ] ), under( corners[ 3 ] ), [ - l1.x, out( l1, i + 1 ), l1.y ] );
+				if ( ! onStreet( r0, r1, corners[ 1 ], corners[ 2 ] ) ) walks.quad( under( corners[ 1 ] ), [ - r0.x, out( r0, i ), r0.y ], [ - r1.x, out( r1, i + 1 ), r1.y ], under( corners[ 2 ] ) );
 
 			}
 			if ( heights && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
 
 				// The deck's sides and underside, a metre deep (not where it's come down to the street).
 				const down = c => [ c[ 0 ], c[ 1 ] - 1, c[ 2 ] ];
-				const [ c0, c1, c2, c3 ] = corners;
-				decks.quad( c0, c3, down( c3 ), down( c0 ) );
-				decks.quad( c1, c2, down( c2 ), down( c1 ) );
-				decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
+				let [ c0, c1, c2, c3 ] = corners;
+				if ( deckWalks ) {
+
+					// A bridge that carries its sidewalks (scripts/patch-bridges.py): a raised strip each
+					// side, kerb to railing, part of the one deck.
+					const grow = ( half + 2.2 ) / half, kerb = 0.16;
+					const wa = sides[ i ].clone().multiplyScalar( grow ), wb = sides[ i + 1 ].clone().multiplyScalar( grow );
+					const o0 = a.clone().add( wa ), o1 = a.clone().sub( wa ), o2 = b.clone().sub( wb ), o3 = b.clone().add( wb );
+					const outer = [ [ - o0.x, h( i ) + kerb, o0.y ], [ - o1.x, h( i ) + kerb, o1.y ], [ - o2.x, h( i + 1 ) + kerb, o2.y ], [ - o3.x, h( i + 1 ) + kerb, o3.y ] ];
+					const lifted = corners.map( c => [ c[ 0 ], c[ 1 ] + kerb, c[ 2 ] ] );
+					walks.quad( outer[ 0 ], lifted[ 0 ], lifted[ 3 ], outer[ 3 ] );
+					walks.quad( lifted[ 1 ], outer[ 1 ], outer[ 2 ], lifted[ 2 ] );
+					walks.quad( corners[ 0 ], lifted[ 0 ], lifted[ 3 ], corners[ 3 ] );
+					walks.quad( corners[ 1 ], lifted[ 1 ], lifted[ 2 ], corners[ 2 ] );
+					[ c0, c1, c2, c3 ] = outer;
+
+				}
+
+				if ( ramp ) {
+
+					// A ramp up to a bridge (scripts/patch-bridges.py): walled down into the ground each
+					// side, as an embankment's retaining walls, with nothing to see under it.
+					const foot = c => [ c[ 0 ], Math.min( c[ 1 ] - 0.4, at( - c[ 0 ], c[ 2 ] ) - 0.5 ), c[ 2 ] ];
+					decks.quad( c0, c3, foot( c3 ), foot( c0 ) );
+					decks.quad( c1, c2, foot( c2 ), foot( c1 ) );
+
+				} else {
+
+					decks.quad( c0, c3, down( c3 ), down( c0 ) );
+					decks.quad( c1, c2, down( c2 ), down( c1 ) );
+					decks.quad( down( c0 ), down( c1 ), down( c2 ), down( c3 ) );
+
+				}
 				// Railings.
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
 				decks.quad( c0, c3, up( c3, 0.9 ), up( c0, 0.9 ) );
@@ -520,21 +1005,25 @@ function buildRoads( city, colliders, group, at ) {
 			// The street's paint: a yellow line down the middle (two, unbroken, on a main street; dashes
 			// on a lesser one) and white dashes between the lanes of the wide ones. Each on the
 			// street's own surface there (its two triangles), a little proud of it.
-			if ( kind !== 'path' && width >= 7 && length > 0.5 ) {
+			if ( kind !== 'path' && width >= 7 && length > 0.5 && ! bare ) {
 
 				const dir = b.clone().sub( a ).normalize();
 				const normal = new Vector2( - dir.y, dir.x );
 				const [ yl0, yr0, yr1, yl1 ] = corners.map( c => c[ 1 ] );
 				const surface = ( u, t ) => ( u >= t ? yl0 + u * ( yr0 - yl0 ) + t * ( yr1 - yr0 ) : yl0 + t * ( yl1 - yl0 ) + u * ( yr1 - yl1 ) ) + 0.035;
-				// A stripe from s0 to s1 m along, `off` m left of the middle.
-				const stripe = ( paint, off, s0, s1 ) => {
+				// A stripe of a line from s0 to s1 m along this stretch.
+				const stripe = ( spec, s0, s1 ) => {
 
-					const u = 0.5 - off / width, pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / 2 ) );
+					const paint = lines[ spec.paint ], pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / ( near.length || spec.j0 !== null || spec.j1 !== null ? 0.8 : 1.5 ) ) );
 					for ( let k = 0; k < pieces; k ++ ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
-						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off );
-						const y0 = surface( u, from / length ), y1 = surface( u, to / length );
+						const mid = ( from + to ) / 2;
+						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
+						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
+						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
+						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
+						const y0 = surface( 0.5 - off0 / width, from / length ), y1 = surface( 0.5 - off1 / width, to / length );
 						const wx = normal.x * 0.07, wy = normal.y * 0.07;
 						paint.quad( [ - ( p0.x + wx ), y0, p0.y + wy ], [ - ( p0.x - wx ), y0, p0.y - wy ], [ - ( p1.x - wx ), y1, p1.y - wy ], [ - ( p1.x + wx ), y1, p1.y + wy ] );
 
@@ -542,35 +1031,90 @@ function buildRoads( city, colliders, group, at ) {
 
 				};
 
-				const dashes = ( paint, off, on, gap ) => {
+				// The junctions by this stretch: how far along it each is.
+				const near = [];
+				for ( const j of junctions ) {
 
-					const period = on + gap;
-					for ( let s = ( period - ( along % period ) ) % period - on; s < length; s += period ) {
+					const s = ( j.at.x - a.x ) * dir.x + ( j.at.y - a.y ) * dir.y;
+					if ( s < - j.clear - 1 || s > length + j.clear + 1 ) continue;
+					if ( Math.abs( ( j.at.x - a.x ) * normal.x + ( j.at.y - a.y ) * normal.y ) > 2 ) continue;
+					near.push( { s, clear: j.clear } );
 
-						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + on );
-						if ( s1 - s0 > 0.2 ) stripe( paint, off, s0, s1 );
+				}
+
+				// A stop line across the lanes coming up to each junction (they drive on the right).
+				const bar = ( s, off0, off1 ) => {
+
+					const pieces = Math.max( 1, Math.ceil( Math.abs( off1 - off0 ) / 2 ) );
+					for ( let k = 0; k < pieces; k ++ ) {
+
+						const o0 = off0 + ( off1 - off0 ) * k / pieces, o1 = off0 + ( off1 - off0 ) * ( k + 1 ) / pieces;
+						const q = ( o, t ) => {
+
+							const v = a.clone().addScaledVector( dir, s + t ).addScaledVector( normal, o );
+							return [ - v.x, surface( 0.5 - o / width, Math.min( 1, Math.max( 0, ( s + t ) / length ) ) ), v.y ];
+
+						};
+
+						lines.white.quad( q( o0, - 0.2 ), q( o1, - 0.2 ), q( o1, 0.2 ), q( o0, 0.2 ) );
 
 					}
 
 				};
 
-				if ( kind === 'major' || width >= 13 ) {
+				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
+				if ( width >= 9 ) for ( const j of near ) {
 
-					stripe( lines.yellow, 0.13, 0, length );
-					stripe( lines.yellow, - 0.13, 0, length );
+					const before = j.s - j.clear + 0.3, after = j.s + j.clear - 0.3;
+					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
+					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
 
-				} else dashes( lines.yellow, 0, 3, 6 );
-				if ( width >= 13 ) {
+				}
 
-					const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
-					for ( let k = 1; k < lanes; k ++ ) for ( const side of [ - 1, 1 ] ) dashes( lines.white, side * each * k, 3, 6 );
-					// (A street with parking at its kerbs: an unbroken white line where the parking starts.)
-					if ( kind !== 'major' ) for ( const side of [ - 1, 1 ] ) stripe( lines.white, side * ( width / 2 - 2.3 ), 0, length );
+				for ( const spec of specs ) {
+
+					if ( ! spec.on ) { stripe( spec, 0, length ); continue; }
+					const period = spec.on + 6;
+					for ( let s = ( period - ( along % period ) ) % period - spec.on; s < length; s += period ) {
+
+						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + spec.on );
+						if ( s1 - s0 > 0.2 ) stripe( spec, s0, s1 );
+
+					}
+
+				}
+
+				// Turn arrows, one a lane, where this stretch holds their row.
+				for ( const arrow of arrows ) {
+
+					const s = arrow.at - travelled;
+					if ( s < 0 || s >= length ) continue;
+					const count = arrow.lanes.length;
+					const wide = each || Math.min( 3.6, ( width - 0.8 ) / ( ( oneway ? 1 : 2 ) * count ) );
+					const from = total ? parting : oneway ? wide * count / 2 : 0;
+					for ( const [ i, letters ] of arrow.lanes.entries() ) {
+
+						if ( ! letters ) continue;
+						const off = from - arrow.sign * wide * ( i + 0.5 );
+						const origin = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off );
+						// A point x m to the lane's right and y m on along it, on the street's surface.
+						const q = ( [ x, y ] ) => {
+
+							const v = origin.clone().addScaledVector( dir, y * arrow.sign ).addScaledVector( normal, - x * arrow.sign );
+							const across = ( v.x - a.x ) * normal.x + ( v.y - a.y ) * normal.y, on = ( v.x - a.x ) * dir.x + ( v.y - a.y ) * dir.y;
+							return [ - v.x, surface( Math.min( 1, Math.max( 0, 0.5 - across / width ) ), Math.min( 1, Math.max( 0, on / length ) ) ) + 0.005, v.y ];
+
+						};
+
+						for ( const shape of arrowShapes( letters ) ) lines.white.quad( ...shape.map( q ) );
+
+					}
 
 				}
 
 			}
 
+			travelled += length;
 			along += length;
 
 		}
@@ -579,11 +1123,38 @@ function buildRoads( city, colliders, group, at ) {
 
 	const asphalt = asphaltTexture();
 	colliders.add( Object.assign( roads.mesh( worn( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ) ), { name: 'roads' } ) );
+	for ( const [ i, texture ] of [ concreteTexture(), paverTexture(), gravelTexture() ].entries() ) {
+
+		if ( ! laid[ i + 1 ].position.length ) continue;
+		colliders.add( Object.assign( laid[ i + 1 ].mesh( slabbed( new MeshLambertMaterial( { map: texture, side: DoubleSide } ), i + 1 ) ), { name: 'roads' } ) );
+
+	}
+
 	colliders.add( paths.mesh( new MeshLambertMaterial( { color: 0xd8d0bd, side: DoubleSide } ) ) );
 	colliders.add( Object.assign( walks.mesh( new MeshLambertMaterial( { color: 0xcac6bc, side: DoubleSide } ) ), { name: 'sidewalks' } ) );
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );
 	group.add( Object.assign( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
 	group.add( Object.assign( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
+
+}
+
+// A turn arrow's pieces for a lane that goes left (l), straight on (t) and right (r): four-cornered
+// shapes of [ m to the right, m ahead ], pointing ahead from the lane's middle.
+function arrowShapes( letters ) {
+
+	const shapes = [];
+	const straight = letters.includes( 't' );
+	shapes.push( [ [ - 0.09, 0 ], [ 0.09, 0 ], [ 0.09, straight ? 2.3 : 1.75 ], [ - 0.09, straight ? 2.3 : 1.75 ] ] );
+	if ( straight ) shapes.push( [ [ - 0.38, 2.3 ], [ 0.38, 2.3 ], [ 0, 3.4 ], [ 0, 3.4 ] ] );
+	for ( const [ letter, side ] of [ [ 'l', - 1 ], [ 'r', 1 ] ] ) {
+
+		if ( ! letters.includes( letter ) ) continue;
+		shapes.push( [ [ 0, 1.57 ], [ side * 0.75, 1.57 ], [ side * 0.75, 1.75 ], [ 0, 1.75 ] ] );
+		shapes.push( [ [ side * 0.75, 1.28 ], [ side * 0.75, 2.04 ], [ side * 1.6, 1.66 ], [ side * 1.6, 1.66 ] ] );
+
+	}
+
+	return shapes;
 
 }
 
@@ -901,18 +1472,28 @@ if ( glassy > 0.0 && vFacade.z < 8.5 && kitDist < 110.0 ) {
 	// Fade out with distance: far off, rooms only add shimmer.
 	roomy = glassy * ( 1.0 - smoothstep( 40.0, 110.0, length( vWorldPos - cameraPosition ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
-}` )
+}
+// The rooms with their lights on: brighter close up, and from further off than the rooms are
+// drawn their windows still glow, warm in some buildings and cool white in others.
+float roomLamp = glassy > 0.0 && vFacade.z < 5.5 && kitDist < 900.0 ? roomLit( floor( vCell ) + kitBuilding * 1.618 ) : 0.0;
+vec3 lampColour = fract( kitBuilding * 0.37 ) > 0.45 ? vec3( 1.0, 0.8, 0.52 ) : vec3( 0.86, 0.93, 1.0 );` )
 			.replace( '#include <metalnessmap_fragment>', `
 float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
-	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing );
+	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing ) * ( 1.0 + 1.8 * roomLamp );
+	// (From far off: a soft glow in the window, brighter toward its ceiling, each room its own
+	// strength, so a tower reads as lit rooms and not as a chequerboard.)
+	vec2 pane = fract( vCell );
+	float glow = smoothstep( 0.0, 0.18, pane.x ) * smoothstep( 1.0, 0.82, pane.x ) * smoothstep( 0.1, 0.75, pane.y ) * smoothstep( 1.0, 0.9, pane.y );
+	float strength = mix( 0.45, 1.0, kitHash( floor( vCell ) * 1.31 + kitBuilding ) );
+	totalEmissiveRadiance += lampColour * roomLamp * glassy * ( 1.0 - roomy ) * glow * strength * 0.1 * ( 1.0 - smoothstep( 600.0, 900.0, kitDist ) );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => `facade4-${ rows }`;
+	material.customProgramCacheKey = () => `facade5-${ rows }`;
 	return material;
 
 }
@@ -1066,7 +1647,7 @@ function inset( p, by ) {
 
 // The smallest rectangle round a footprint (rotating calipers over its hull): its middle, its long
 // axis (unit), and its half length and half width.
-function footprintBox( p ) {
+export function footprintBox( p ) {
 
 	const hull = convexHull( p );
 	let best = null;
@@ -1254,8 +1835,9 @@ export function insideRing( p, x, y ) {
 
 }
 
-// What stands on a flat roof: air handlers, a stair or lift head, a duct run, by the building's size.
-function roofUnits( plain, roofs, p, box, y, index, tall ) {
+// What's built onto a flat roof: a stair or lift head on the taller ones (the rest, air handlers
+// and all, is rooftops.js's).
+function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 	if ( ! box || box.halfLength < 5 || box.halfWidth < 4 ) return;
 	const { middle, dir, across } = box;
@@ -1263,6 +1845,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall ) {
 	for ( let n = 0; n < count; n ++ ) {
 
 		const head = n === 0 && tall > 11;
+		if ( ! head ) break;
 		const u = ( rand( index, n * 3 + 2 ) - 0.5 ) * 1.3 * box.halfLength, v = ( rand( index, n * 3 + 3 ) - 0.5 ) * 1.3 * box.halfWidth;
 		const hl = head ? 2.6 : 0.8 + rand( index, n * 3 + 4 ) * 1.4, hw = head ? 2 : 0.7 + rand( index, n * 3 + 5 ) * 0.8;
 		const c = [ [ - hl, - hw ], [ hl, - hw ], [ hl, hw ], [ - hl, hw ] ].map( ( [ a, b ] ) => middle.clone().addScaledVector( dir, u + a ).addScaledVector( across, v + b ) );
@@ -1272,6 +1855,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall ) {
 		const rgb = new Color( shade, shade, shade * 1.02 );
 		for ( let i = 0; i < 4; i ++ ) plain.quad( [ - c[ i ].x, c[ i ].y ], [ - c[ ( i + 1 ) % 4 ].x, c[ ( i + 1 ) % 4 ].y ], y, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, rgb );
 		roofs.flatRoof( [ c.flatMap( q => [ q.x * 10, q.y * 10 ] ) ], top, rgb.clone().multiplyScalar( 0.85 ), 2 );
+		units.push( [ middle.x + dir.x * u + across.x * v, middle.y + dir.y * u + across.y * v, 3.6 ] );
 
 	}
 
@@ -1295,6 +1879,29 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// Parkades' top decks (their footprints and heights), for extras.js to park cars on.
 	footprints.decks = [];
 	const grade = buildingGrades( city, at );
+	// The streets that run through buildings (scripts/make-passages.py): where one crosses a wall,
+	// the wall's ground floor is left open its width, so it can be driven through (passages.js
+	// lines the way inside). Their stretches, by 50 m square.
+	const through = new Map();
+	for ( const [ flat, width ] of city.passages ?? [] ) for ( let i = 0; i + 3 < flat.length; i += 2 ) {
+
+		let ax = flat[ i ] / 10, ay = flat[ i + 1 ] / 10, bx = flat[ i + 2 ] / 10, by = flat[ i + 3 ] / 10;
+		const l = Math.hypot( bx - ax, by - ay );
+		if ( l < 0.1 ) continue;
+		// (A little past each end: the way stops at the wall's line, and the wall is drawn a touch inside it.)
+		const ex = ( bx - ax ) / l * 1.5, ey = ( by - ay ) / l * 1.5;
+		ax -= ex; ay -= ey; bx += ex; by += ey;
+		const seg = { ax, ay, bx, by, half: width / 2 + 0.45 };
+		for ( let x = Math.floor( Math.min( ax, bx ) / 50 ); x <= Math.floor( Math.max( ax, bx ) / 50 ); x ++ ) for ( let y = Math.floor( Math.min( ay, by ) / 50 ); y <= Math.floor( Math.max( ay, by ) / 50 ); y ++ ) {
+
+			const key = `${ x },${ y }`;
+			if ( ! through.has( key ) ) through.set( key, [] );
+			through.get( key ).push( seg );
+
+		}
+
+	}
+
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
@@ -1332,6 +1939,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const onWorks = ! raised && top - foot < 30 && !! works?.( mx, my );
 		const store = ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! raised && base10 === 0 && !! wet?.( mx, my );
+		// Cars park on some big stores' roofs.
+		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
 		else if ( onWater && top - foot < 16 ) {
 
@@ -1362,12 +1971,42 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		footprints.push( { p, foot, ccw, top, index, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area } );
+		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
+		footprints.push( { p, foot, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// The passages that might cross this building's walls.
+		let ways = null;
+		if ( through.size ) {
+
+			let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+			for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
+			for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
+
+				for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
+
+			}
+
+		}
+
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
 			const length = a.distanceTo( b );
 			if ( length < 0.05 ) continue;
+			// Where a passage crosses this wall: the stretch to leave open, as fractions of the wall.
+			const openings = [];
+			if ( ways ) for ( const w of ways ) {
+
+				const rx = b.x - a.x, ry = b.y - a.y, sx = w.bx - w.ax, sy = w.by - w.ay;
+				const cross = rx * sy - ry * sx, sl = Math.hypot( sx, sy );
+				const sin = Math.abs( cross ) / ( length * sl );
+				if ( sin < 0.35 ) continue;
+				const t = ( ( w.ax - a.x ) * sy - ( w.ay - a.y ) * sx ) / cross, u = ( ( w.ax - a.x ) * ry - ( w.ay - a.y ) * rx ) / cross;
+				if ( u < 0 || u > 1 || t < - 0.05 || t > 1.05 ) continue;
+				const reach = w.half / sin / length;
+				openings.push( [ Math.max( 0, t - reach ), Math.min( 1, t + reach ) ] );
+
+			}
+
 			const bays = Math.max( 1, Math.round( length / ( house ? BAY * 1.15 : BAY ) ) );
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
@@ -1384,10 +2023,16 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// foundation wall under it down into the slope. So no shopfront is half buried uphill.
 				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
 				const pieces = Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
-				for ( let s = 0; s < pieces; s ++ ) {
+				const cuts = [];
+				for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
+				for ( const [ t0, t1 ] of openings ) cuts.push( t0 * bays, t1 * bays );
+				if ( openings.length ) cuts.sort( ( x, y ) => x - y );
+				for ( let s = 0; s + 1 < cuts.length; s ++ ) {
 
-					const u0 = Math.round( s * bays / pieces ), u1 = Math.round( ( s + 1 ) * bays / pieces );
-					if ( u1 === u0 ) continue;
+					const u0 = cuts[ s ], u1 = cuts[ s + 1 ];
+					if ( u1 - u0 < 1e-4 ) continue;
+					const mid = ( u0 + u1 ) / 2 / bays;
+					const open = openings.some( ( [ t0, t1 ] ) => mid > t0 && mid < t1 );
 					const pa = a.clone().lerp( b, u0 / bays ), pb = a.clone().lerp( b, u1 / bays );
 					const g0 = at( pa.x, pa.y ), g1 = at( pb.x, pb.y );
 					const low = Math.min( g0, g1 ) - 1.5;
@@ -1397,17 +2042,24 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					const first = foot + ( under + 1 ) * storey;
 					g = Math.min( g, first - storey * 0.5 );
 					const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
-					walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
+					if ( open ) {
+
+						// A way through: nothing up to its headroom, a plain lintel from there to the floor above.
+						const head = Math.min( g0, g1 ) + HEADROOM;
+						if ( head < first - 0.05 ) plain.quad( A, B, head, first, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
+
+					} else walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
 					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facade, tint );
+					if ( open ) continue;
 					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
 					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
 
 				}
 
 			}
-			if ( ! roof && ! house ) {
+			if ( ! roof && ! house && ! carRoof ) {
 
-				// A parapet round the flat roof, the wall's colour, a shade darker on top.
+				// A parapet round the flat roof (parking.js's own round a roof cars drive up to), the wall's colour, a shade darker on top.
 				edge.copy( tint ).multiplyScalar( glassy.has( styleIndex ) ? 0.55 : 0.92 );
 				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, edge );
 
@@ -1424,11 +2076,17 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			// Its finish picked per building, whatever the walls; a parkade's top deck is asphalt (and
 			// extras.js parks cars on it).
-			roofTint.setRGB( ...( parkade ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
+			roofTint.setRGB( ...( parkade || carRoof ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
-			if ( parkade ) footprints.decks.push( { p, y: eave + 0.17 } );
-			else if ( ! house && top - foot > 45 && p.length >= 4 ) plantRoom( walls, footprintBox( p ), eave, PLAIN, roofs );
-			else if ( ! house && ! raised && top - foot > 6 && p.length >= 4 ) roofUnits( plain, roofs, p, footprintBox( p ), eave + 0.15, index, top - foot );
+			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
+			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
+
+				const plant = footprintBox( p );
+				plantRoom( walls, plant, eave, PLAIN, roofs );
+				if ( plant ) footprints[ footprints.length - 1 ].units.push( [ plant.middle.x, plant.middle.y, Math.max( plant.halfLength, plant.halfWidth ) * 0.62 ] );
+
+			}
+			else if ( ! house && ! raised && top - foot > 6 && p.length >= 4 ) roofUnits( plain, roofs, p, footprintBox( p ), eave + 0.15, index, top - foot, footprints[ footprints.length - 1 ].units );
 
 		}
 
@@ -1483,6 +2141,7 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 
 	const hip = shape === 'hipped' ? Math.min( Wd, L * 0.8 ) : 0;
 	const r0 = at( - L + hip, 0, ridge ), r1 = at( L - hip, 0, ridge );
+	if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
 	for ( const v of [ - Wd, Wd ] ) {
 
 		const a = at( - L, v, e ), b = at( L, v, e );
@@ -1515,6 +2174,98 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 
 }
 
+// What tells one house from the next: a chimney through the slope, and on a long enough roof a
+// cross gable (a smaller roof at right angles, its own gable wall flush with the house's) or a
+// dormer. All picked by the house's own number, so a street is a mix that never changes.
+const CHIMNEYS = [ new Color( 0x8a4a3a ), new Color( 0x9a5a48 ), new Color( 0x77706a ), new Color( 0xb9b2a6 ) ];
+function houseRoofExtras( roofs, walls, box, at, slope, o ) {
+
+	const { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } = o;
+	const { dir, across } = box;
+	const seed = facade[ 1 ];
+	const chance = n => ( ( seed * 7919 + n * 104729 ) % 1009 ) / 1009;
+	const up = points => {
+
+		const [ a, b, c ] = points;
+		const ny = ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] );
+		return ny < 0 ? points.slice().reverse() : points;
+
+	};
+	const flatUv = p => [ p[ 0 ] / 4, p[ 2 ] / 4 ];
+	const roofAt = v => eave + height * Math.max( 0, 1 - Math.abs( v ) / Wd );
+	const run = L - hip;	// half the ridge's length
+	// A box standing through the roof, plain walls and a flat cap.
+	const stack = ( u, v, hu, hv, y0, y1, colour ) => {
+
+		const c = [ [ - hu, - hv ], [ hu, - hv ], [ hu, hv ], [ - hu, hv ] ].map( ( [ du, dv ] ) => at( u + du, v + dv, y1 ) );
+		for ( let i = 0; i < 4; i ++ ) {
+
+			const a = c[ i ], b = c[ ( i + 1 ) % 4 ];
+			walls.quad( [ b[ 0 ], b[ 2 ] ], [ a[ 0 ], a[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+			walls.quad( [ a[ 0 ], a[ 2 ] ], [ b[ 0 ], b[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
+
+		}
+		roofs.face( up( c ), PITCHED_TILES.metal, colour, flatUv );
+
+	};
+
+	let crossAt = null, crossSpan = 0;
+	const sign = chance( 1 ) < 0.5 ? - 1 : 1;
+	if ( ! hip && run > Wd * 0.9 && run > 3.4 && chance( 2 ) < 0.42 ) {
+
+		// A cross gable: ridge at right angles to the house's, its roof meeting the main slope in two valleys.
+		const s = Math.min( Wd * 0.8, run * 0.5, 3.6 ), u0 = ( chance( 3 ) - 0.5 ) * 2 * ( run - s - 0.3 );
+		const h2 = height * s / Wd, y = eave + h2, v1 = sign * Wd, v0 = sign * ( Wd - s );
+		const inner = at( u0, v0, y + 0.02 ), outer = at( u0, v1 + sign * 0.15, y + 0.02 );
+		for ( const d of [ - 1, 1 ] ) {
+
+			const corner = at( u0 + d * s, v1 + sign * 0.15, e );
+			roofs.face( up( [ corner, outer, inner ] ), tile, rgb, p => slope( p, corner, [ - across.x, 0, across.y ], [ - dir.x * d, 0, dir.y * d ] ) );
+
+		}
+		const hw = sign * box.halfWidth, w = s - 0.35;
+		const a = at( u0 - w, hw, eave ), b = at( u0 + w, hw, eave ), r = at( u0, hw, eave + h2 * w / s - 0.05 );
+		const v0c = ( eave - foot ) / storey, v1c = ( eave + h2 - foot ) / storey;
+		for ( const t of [ [ a, b, r ], [ b, a, r ] ] ) walls.tri( ...t, [ [ 0, v0c ], [ 2 * w / BAY, v0c ], [ w / BAY, v1c ] ], facade, tint );
+		crossAt = u0; crossSpan = s;
+
+	} else if ( run > 2.6 && Wd > 3 && chance( 4 ) < 0.3 ) {
+
+		// A dormer: a small windowed box half way up one slope, under its own little roof.
+		const u0 = ( chance( 5 ) - 0.5 ) * ( run - 1.4 ), hu = 0.95;
+		const vIn = sign * Wd * 0.3, vOut = sign * Wd * 0.72, top = roofAt( vIn ) - 0.05, base = roofAt( vOut );
+		if ( top - base > 0.7 ) {
+
+			const fa = at( u0 - hu, vOut, 0 ), fb = at( u0 + hu, vOut, 0 );
+			const v0c = ( base - foot ) / storey;
+			for ( const [ A, B ] of [ [ fa, fb ], [ fb, fa ] ] ) walls.quad( [ A[ 0 ], A[ 2 ] ], [ B[ 0 ], B[ 2 ] ], base, top - 0.1, null, null, [ [ 0.2, v0c ], [ 0.8, v0c ], [ 0.8, v0c + 0.62 ], [ 0.2, v0c + 0.62 ] ], [ facade[ 0 ], facade[ 1 ], - 1 ], tint );
+			for ( const d of [ - 1, 1 ] ) {
+
+				const p0 = at( u0 + d * hu, vOut, base ), p1 = at( u0 + d * hu, vOut, top - 0.1 ), p2 = at( u0 + d * hu, vIn, top - 0.1 );
+				for ( const t of [ [ p0, p1, p2 ], [ p0, p2, p1 ] ] ) walls.tri( ...t, [ [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
+
+			}
+			const lid = [ at( u0 - hu - 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vOut + sign * 0.3, top - 0.12 ), at( u0 + hu + 0.2, vIn - sign * 0.2, top + 0.08 ), at( u0 - hu - 0.2, vIn - sign * 0.2, top + 0.08 ) ];
+			roofs.face( up( lid ), tile, rgb, p => slope( p, lid[ 0 ], [ - dir.x, 0, dir.y ], [ - across.x * sign, 0, across.y * sign ] ) );
+			crossAt = u0; crossSpan = hu + 0.4;
+
+		}
+
+	}
+
+	if ( chance( 6 ) < 0.58 ) {
+
+		// A chimney, clear of the cross gable or dormer, on the other slope.
+		let u = ( chance( 7 ) < 0.5 ? - 1 : 1 ) * run * ( 0.35 + 0.5 * chance( 8 ) );
+		const v = - sign * Wd * ( 0.12 + 0.3 * chance( 9 ) );
+		if ( crossAt !== null && Math.abs( u - crossAt ) < crossSpan + 0.6 ) u = - u;
+		const colour = CHIMNEYS[ Math.floor( chance( 10 ) * CHIMNEYS.length ) ];
+		stack( u, v, 0.38, 0.5, roofAt( Math.abs( v ) + 0.5 ) - 0.2, eave + height + 0.55 + 0.5 * chance( 11 ), colour );
+
+	}
+
+}
+
 // A tower's plant room: a box on its roof, a third of its footprint, 5 m tall.
 function plantRoom( walls, box, roofY, facade, roofs ) {
 
@@ -1540,6 +2291,8 @@ const WHITE = new Color( 1, 1, 1 );
 const PLANT = new Color( 0.78, 0.79, 0.79 );
 // A wall with no kit tile: just its colour (parapets, plant rooms).
 const PLAIN = [ 0, 0, 9 ];
+// The room left over a street that runs through a building (passages.js lines it to the same height).
+export const HEADROOM = 4.4;
 const FOUNDATION = new Color( 0x8d8a84 );
 
 // Trees scattered over the parks and woods (the ground's green points), about one per 200 m², as
@@ -1562,7 +2315,7 @@ function buildTrees( city, at ) {
 
 			if ( n < 1 && random() > n ) break;
 			const x = west + ( c + random() - 0.5 ) * spacing, y = north - ( r + random() - 0.5 ) * spacing;
-			if ( ! roadsNear( x, y ) ) spots.push( [ x, y, 0.7 + random() * 0.6 ] );
+			if ( ! roadsNear( x, y, 1.5 ) ) spots.push( [ x, y, 0.7 + random() * 0.6 ] );
 
 		}
 
@@ -1611,9 +2364,11 @@ export function roadIndex( city ) {
 
 	}
 
-	return ( x, y, reach = 20 ) => {
+	// (`byEdge`: the road whose edge is nearest, not whose middle is: the street a thing at a kerb
+	// stands on, where a lane or a narrower street's middle is nearer.)
+	return ( x, y, reach = 20, byEdge = false ) => {
 
-		let best = null, bestD = reach * reach;
+		let best = null, bestD = byEdge ? reach : reach * reach;
 		const r = Math.ceil( reach / 8 );
 		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
 		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
@@ -1622,7 +2377,8 @@ export function roadIndex( city ) {
 			if ( ! list ) continue;
 			for ( let i = 0; i < list.length; i += 5 ) {
 
-				const d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
+				let d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
+				if ( byEdge ) d = d > reach * reach ? Infinity : Math.abs( Math.sqrt( d ) - list[ i + 2 ] / 2 );
 				if ( d < bestD ) {
 
 					bestD = d;
@@ -1641,21 +2397,28 @@ export function roadIndex( city ) {
 
 }
 
-// Whether a point is on (or by) a road, from a 4 m grid of the roads' points.
+// Whether a point is on a road: within `margin` m of its edge, by the road's own width (the one
+// rule for what gives way to a road: trees, furniture, pitches, gardens and yards all ask this).
+// The roads' points every 2 m, in 8 m squares.
 export function roadGrid( city ) {
 
-	const cells = new Set();
-	const key = ( x, y ) => `${ Math.round( x / 4 ) },${ Math.round( y / 4 ) }`;
-	for ( const [ line ] of city.roads ) {
+	const cells = new Map();
+	const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
+	let widest = 0;
+	for ( const [ line, width ] of city.roads ) {
 
 		const p = points( line );
+		widest = Math.max( widest, width / 2 );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const steps = Math.ceil( p[ i ].distanceTo( p[ i + 1 ] ) / 2 );
 			for ( let s = 0; s <= steps; s ++ ) {
 
 				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
-				for ( const dx of [ - 4, 0, 4 ] ) for ( const dy of [ - 4, 0, 4 ] ) cells.add( key( v.x + dx, v.y + dy ) );
+				const k = key( Math.floor( v.x / 8 ), Math.floor( v.y / 8 ) );
+				let list = cells.get( k );
+				if ( ! list ) cells.set( k, list = [] );
+				list.push( v.x, v.y, width / 2 );
 
 			}
 
@@ -1663,6 +2426,47 @@ export function roadGrid( city ) {
 
 	}
 
-	return ( x, y ) => cells.has( key( x, y ) );
+	return ( x, y, margin = 0.3 ) => {
+
+		const r = Math.ceil( ( widest + margin ) / 8 );
+		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
+		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
+
+			const list = cells.get( key( cx + dx, cy + dy ) );
+			if ( ! list ) continue;
+			for ( let i = 0; i < list.length; i += 3 ) {
+
+				const reach = list[ i + 2 ] + margin;
+				if ( ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2 < reach * reach ) return true;
+
+			}
+
+		}
+
+		return false;
+
+	};
+
+}
+
+/**
+ * Nothing stands on a road: a spot on one (within `margin` of its edge) goes to the nearest clear
+ * ground within `reach` m, or nowhere (null). `roadsNear` is roadGrid()'s.
+ */
+export function besideRoads( roadsNear ) {
+
+	return ( x, y, margin = 0.3, reach = 5 ) => {
+
+		if ( ! roadsNear( x, y, margin ) ) return [ x, y ];
+		for ( let r = 0.75; r <= reach; r += 0.75 ) for ( let k = 0; k < 12; k ++ ) {
+
+			const a = k * Math.PI / 6, px = x + Math.sin( a ) * r, py = y + Math.cos( a ) * r;
+			if ( ! roadsNear( px, py, margin ) ) return [ px, py ];
+
+		}
+
+		return null;
+
+	};
 
 }

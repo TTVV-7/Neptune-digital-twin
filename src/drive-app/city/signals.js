@@ -1,0 +1,132 @@
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
+import { lightOf } from './roadnet.js';
+
+// The traffic lights' lit lamps: props.js stands the signals (this says where: one across the
+// junction from each way in, over its lanes, facing the traffic that stops for it), and here the one
+// lamp that's on glows on each of its heads, by the same clock the traffic goes by (roadnet.js).
+
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+const REACH = TOUCH ? 170 : 300;
+// The model's heads (scripts/blender/city-props.py's signal, its front turned to -z): m along its
+// arm, and the red, amber and green lamps' heights and front.
+const HEADS = [ 4, 6.6 ], TALL = { red: 5.65, amber: 5.31, green: 4.97 }, FRONT = - 0.21;
+const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
+
+/**
+ * Where the signals stand: [ { e, n, heading (props.js's), approach } ].
+ * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
+ */
+export function signalSpots( net, { roadsNear, built = () => false } ) {
+
+	const spots = [];
+	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
+
+		// Beyond the junction, on the right; or at the stop line, where there's no room there.
+		let spot = null;
+		for ( const [ on, out ] of [ [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
+
+			const x = e + ue * on + un * out, y = n + un * on - ue * out;
+			if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) ) continue;
+			spot = { e: x, n: y, heading: Math.atan2( ue, - un ), approach };
+			break;
+
+		}
+
+		if ( spot && ! spots.some( o => Math.hypot( o.e - spot.e, o.n - spot.n ) < 1.5 && Math.cos( o.heading - spot.heading ) > 0.8 ) ) spots.push( spot );
+
+	}
+
+	return spots;
+
+}
+
+// The signals mapped away from any junction with lights (a crossing's own, mid-street), in dm.
+export function loneSignals( net ) {
+
+	const out = [], lit = net.junctions.filter( junction => junction.control === 'signal' );
+	const cells = new Map(), key = ( x, y ) => `${ Math.floor( x / 60 ) },${ Math.floor( y / 60 ) }`;
+	for ( const junction of lit ) { const k = key( junction.e, junction.n ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( junction ); }
+	for ( let i = 0; i + 1 < net.lone.length; i += 2 ) {
+
+		const e = net.lone[ i ] / 10, n = net.lone[ i + 1 ] / 10;
+		let near = false;
+		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) near ||= ( cells.get( key( e + dx * 60, n + dy * 60 ) ) ?? [] ).some( junction => Math.hypot( junction.e - e, junction.n - n ) < 45 );
+		if ( ! near ) out.push( net.lone[ i ], net.lone[ i + 1 ] );
+
+	}
+
+	return out;
+
+}
+
+/**
+ * @param signals props.js's: [ { matrix, mesh, i, approach (null: always green) } ]
+ */
+export function buildSignals( signals ) {
+
+	if ( ! signals.length ) return null;
+	// A lamp: a bright disc, and a soft glow round it that shows from down the street.
+	const position = [], shade = [], index = [];
+	const ring = ( r0, r1, s0, s1, z ) => {
+
+		const from = position.length / 3, count = 14;
+		for ( let k = 0; k <= count; k ++ ) for ( const [ r, s ] of [ [ r0, s0 ], [ r1, s1 ] ] ) {
+
+			position.push( Math.cos( k / count * 6.2832 ) * r, Math.sin( k / count * 6.2832 ) * r, z );
+			shade.push( s, s, s );
+
+		}
+
+		for ( let k = 0; k < count; k ++ ) index.push( from + k * 2, from + k * 2 + 2, from + k * 2 + 1, from + k * 2 + 1, from + k * 2 + 2, from + k * 2 + 3 );
+
+	};
+
+	ring( 0, 0.13, 1.6, 1.3, 0 );
+	ring( 0.13, 0.5, 0.45, 0, 0 );
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
+	geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( shade ), 3 ) );
+	geometry.setIndex( index );
+	const mesh = new InstancedMesh( geometry, new MeshBasicMaterial( { vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending } ), TOUCH ? 160 : 420 );
+	mesh.name = 'signal-lights';
+	mesh.frustumCulled = false;
+	mesh.count = 0;
+	mesh.setColorAt( 0, new Color() );
+	const m = new Matrix4(), local = new Matrix4(), colour = new Color();
+	let left = 0;
+	return {
+		mesh, signals,
+		// (Five times a second is plenty: `clock` the traffic's.)
+		update( camera, dt, clock ) {
+
+			if ( ( left -= dt ) > 0 ) return;
+			left = 0.2;
+			const most = mesh.instanceMatrix.count;
+			let count = 0;
+			for ( const { matrix, mesh: post, i, approach } of signals ) {
+
+				const x = matrix.elements[ 12 ], z = matrix.elements[ 14 ];
+				if ( Math.abs( x - camera.x ) > REACH || Math.abs( z - camera.z ) > REACH || count + 2 > most ) continue;
+				// (Knocked down: dark. Its copy's hidden, scaled to nothing: impacts.js.)
+				const now = post.instanceMatrix.array;
+				if ( ! now[ i * 16 ] && ! now[ i * 16 + 2 ] ) continue;
+				const light = approach ? lightOf( approach.junction, approach.group, clock ) : 'green';
+				for ( const along of HEADS ) {
+
+					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, TALL[ light ], FRONT ) );
+					mesh.setMatrixAt( count, m );
+					mesh.setColorAt( count ++, colour.setHex( GLOW[ light ] ) );
+
+				}
+
+			}
+
+			mesh.count = count;
+			mesh.visible = count > 0;
+			mesh.instanceMatrix.needsUpdate = true;
+			mesh.instanceColor.needsUpdate = true;
+
+		},
+	};
+
+}

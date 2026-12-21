@@ -2,7 +2,7 @@
 // kept apart from the construction app's library: only World Drive's build publishes it.
 //
 //   npm run add-drive-car -- <sketchfab url | uid> --id dune-buggy --length 4.2 [--front=+z] \
-//     [--up=+z] [--max-texture 1024] [--simplify 0.5] [--lit] [--paint Body,Trim] [--rims Rim] \
+//     [--up=+z] [--max-texture 1024] [--simplify 0.5 [--simplify-error 0.01]] [--lit] [--paint Body,Trim] [--rims Rim] \
 //     [--part Car02] [--leave Shadow,Ground] [--tyres Tyre] [--trike | --bike] [--lamps TailLamp] \
 //     [--blank "number plate=Body:0.15,0.14,0.23,0.24"] [--file local.glb] [--credit "Decal by ..."]
 //
@@ -85,6 +85,7 @@ const { values: opts, positionals } = parseArgs( {
 		up: { type: 'string', default: '+y' },
 		'max-texture': { type: 'string', default: '1024' },
 		simplify: { type: 'string' },
+		'simplify-error': { type: 'string', default: '0.002' },
 		lit: { type: 'boolean' },
 		paint: { type: 'string' },
 		rims: { type: 'string' },
@@ -109,6 +110,10 @@ const realLength = Number( opts.length );
 if ( ! ( realLength > 0 ) ) fail( '--length must be the car\'s real length in metres.' );
 const simplifyRatio = opts.simplify === undefined ? null : Number( opts.simplify );
 if ( simplifyRatio !== null && ! ( simplifyRatio > 0 && simplifyRatio < 1 ) ) fail( '--simplify must be between 0 and 1 (the share of triangles to keep).' );
+// How far (a share of each mesh's size) simplifying may move its surface: raised for a very dense
+// model whose triangles the default keeps nearly all of.
+const simplifyError = Number( opts[ 'simplify-error' ] );
+if ( ! ( simplifyError > 0 && simplifyError < 1 ) ) fail( '--simplify-error must be between 0 and 1.' );
 const maxTexture = Number( opts[ 'max-texture' ] );
 const painted = new Set( opts.paint?.split( ',' ).map( name => name.trim() ) ?? [] );
 const rims = new Set( opts.rims?.split( ',' ).map( name => name.trim() ) ?? [] );
@@ -364,14 +369,18 @@ for ( const { prim } of parts ) {
 }
 
 for ( const material of root.listMaterials() ) if ( painted.has( material.getName() ) ) material.setExtras( { paint: 'body' } );
-for ( const node of scene.listChildren() ) node.dispose();
+// (Every node under them too: a model saved with a tree of nodes, as Blender saves one it was
+// given, would otherwise keep its old meshes on nodes left hanging.)
+const old = [];
+for ( const node of scene.listChildren() ) node.traverse( child => old.push( child ) );
+for ( const node of old ) node.dispose();
 for ( const mesh of new Set( parts.map( part => part.mesh ) ) ) mesh.dispose();
 scene.addChild( carNode );
 
 // 6. Compress.
 await doc.transform(
 	prune(),
-	...( simplifyRatio ? [ simplify( { simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: 0.002 } ) ] : [] ),
+	...( simplifyRatio ? [ weld(), simplify( { simplifier: MeshoptSimplifier, ratio: simplifyRatio, error: simplifyError } ) ] : [] ),
 	textureCompress( { encoder: sharp, targetFormat: 'webp', resize: [ maxTexture, maxTexture ] } ),
 	meshopt( { encoder: MeshoptEncoder, level: 'medium' } ),
 );

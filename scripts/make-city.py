@@ -533,27 +533,38 @@ def read_ground( dem, frame, lat0, lon0, spacing ):
 	from rasterio.windows import from_bounds
 
 	os.environ.setdefault( 'GDAL_DISABLE_READDIR_ON_OPEN', 'EMPTY_DIR' )
-	url = CANADA_DEM if dem == 'canada' else dem
-	path = f'/vsicurl/{ url }' if url.startswith( 'http' ) else url
 	# This script's own projection (see project in main), so the grid lines up with everything else.
 	local = CRS.from_proj4( f'+proj=eqc +lat_ts={ lat0 } +lat_0={ lat0 } +lon_0={ lon0 } +x_0=0 +y_0=0 +R={ R } +units=m +no_defs' )
 	x0, y0, x1, y1 = frame.bounds
 	columns = int( round( ( x1 - x0 ) / spacing ) ) + 1
 	rows = int( round( ( y1 - y0 ) / spacing ) ) + 1
 	out = np.full( ( rows, columns ), np.nan, dtype = np.float32 )
-	with rasterio.open( path ) as src:
-		# Read only the box (and a margin), at about half the grid's spacing, from the file's overviews.
-		bounds = transform_bounds( local, src.crs, x0 - 4 * spacing, y0 - 4 * spacing, x1 + 4 * spacing, y1 + 4 * spacing )
-		window = from_bounds( *bounds, transform = src.transform ).round_offsets().round_lengths()
-		step = max( 1, spacing / 2 / src.res[ 0 ] )
-		shape = ( max( 1, int( window.height / step ) ), max( 1, int( window.width / step ) ) )
-		data = src.read( 1, window = window, out_shape = shape, resampling = Resampling.average, masked = True ).filled( np.nan ).astype( np.float32 )
-		transform = src.window_transform( window ) * Affine.scale( window.width / shape[ 1 ], window.height / shape[ 0 ] )
-		reproject(
-			data, out, src_transform = transform, src_crs = src.crs, src_nodata = np.nan,
-			dst_transform = from_origin( x0 - spacing / 2, y1 + spacing / 2, spacing, spacing ), dst_crs = local, dst_nodata = np.nan,
-			resampling = Resampling.bilinear,
-		)
+	# Several files or URLs, comma-separated, where the box straddles the model's tiles (USGS 3DEP and
+	# Copernicus come as one-degree squares): each fills what the ones before left empty.
+	for url in ( [ CANADA_DEM ] if dem == 'canada' else dem.split( ',' ) ):
+
+		path = f'/vsicurl/{ url }' if url.startswith( 'http' ) else url
+		with rasterio.open( path ) as src:
+
+			# Read only the box (and a margin), at about half the grid's spacing, from the file's overviews.
+			bounds = transform_bounds( local, src.crs, x0 - 4 * spacing, y0 - 4 * spacing, x1 + 4 * spacing, y1 + 4 * spacing )
+			left, bottom, right, top = max( bounds[ 0 ], src.bounds.left ), max( bounds[ 1 ], src.bounds.bottom ), min( bounds[ 2 ], src.bounds.right ), min( bounds[ 3 ], src.bounds.top )
+			if left >= right or bottom >= top: continue
+			window = from_bounds( left, bottom, right, top, transform = src.transform ).round_offsets().round_lengths()
+			# (A model in degrees: its cell in metres.)
+			cell = src.res[ 0 ] * ( math.radians( 1 ) * R * math.cos( math.radians( lat0 ) ) if src.crs.is_geographic else 1 )
+			step = max( 1, spacing / 2 / cell )
+			shape = ( max( 1, int( window.height / step ) ), max( 1, int( window.width / step ) ) )
+			data = src.read( 1, window = window, out_shape = shape, resampling = Resampling.average, masked = True ).filled( np.nan ).astype( np.float32 )
+			transform = src.window_transform( window ) * Affine.scale( window.width / shape[ 1 ], window.height / shape[ 0 ] )
+			part = np.full( ( rows, columns ), np.nan, dtype = np.float32 )
+			reproject(
+				data, part, src_transform = transform, src_crs = src.crs, src_nodata = np.nan,
+				dst_transform = from_origin( x0 - spacing / 2, y1 + spacing / 2, spacing, spacing ), dst_crs = local, dst_nodata = np.nan,
+				resampling = Resampling.bilinear,
+			)
+			out = np.where( np.isnan( out ), part, out )
+
 	return out
 
 
@@ -568,6 +579,7 @@ def main():
 	parser.add_argument( '--dem', help = '"canada" (NRCan HRDEM), or an elevation GeoTIFF file or URL' )
 	parser.add_argument( '--spacing', type = float, default = 10, help = 'metres between ground heights' )
 	parser.add_argument( '--out' )
+	parser.add_argument( '--shore', choices = [ 'sand' ], help = '"sand": open low ground along the sea that the map leaves unnamed is beach (a coast of beaches, where they are often mapped only in part)' )
 	args = parser.parse_args()
 
 	s, w, n, e = map( float, args.bbox.split( ',' ) )
@@ -635,6 +647,30 @@ def main():
 		heights_grid = np.full( ( int( round( ( y1g - y0g ) / spacing ) ) + 1, columns ), 1.0, dtype = np.float32 )
 	rows, columns = heights_grid.shape
 	kinds = rasterize_kinds( ( rows, columns ), spacing, x0g, y1g, sea = sea, lakes = reader.water, green = reader.green, sand = reader.sand, frame = frame )
+	if args.shore == 'sand':
+		# A coast of beaches: the map often has only part of one as natural=beach. Open ground with no
+		# name, low and within 350 m of the sea, with no building on it or road through it, and joined
+		# to the water's edge, is sand too.
+		from rasterio.features import rasterize
+		from rasterio.transform import from_origin
+		from scipy import ndimage
+		transform = from_origin( x0g - spacing / 2, y1g + spacing / 2, spacing, spacing )
+		built = [ ( b[ 0 ].buffer( 6 ), 1 ) for b in reader.buildings if b[ 0 ].intersects( frame ) ]
+		built += [ ( LineString( r[ 0 ] ).buffer( 9 ), 1 ) for r in reader.roads if r[ 1 ].get( 'highway' ) in ROADS and len( r[ 0 ] ) >= 2 ]
+		taken = rasterize( built, out_shape = ( rows, columns ), transform = transform, fill = 0, dtype = 'uint8' ).astype( bool ) if built else np.zeros( ( rows, columns ), bool )
+		from_sea = ndimage.distance_transform_edt( kinds != SEA ) * spacing
+		with np.errstate( invalid = 'ignore' ):
+			low = np.nan_to_num( heights_grid, nan = 0 ) < 6
+		maybe = ( kinds == LAND ) & ~taken & low & ( from_sea <= 350 )
+		labels, count = ndimage.label( maybe )
+		if count:
+			at_water = np.unique( labels[ maybe & ( from_sea <= spacing * 2.5 ) ] )
+			sizes = ndimage.sum( maybe, labels, at_water )
+			keep = [ label for label, size in zip( at_water, sizes ) if label and size * spacing * spacing >= 4000 ]
+			shore = np.isin( labels, keep )
+			kinds[ shore ] = SAND_K
+			print( f'shore: { int( shore.sum() * spacing * spacing ) } m2 of unnamed open ground by the sea made beach' )
+
 	# Lakes keep the model's height (its water surface), filled where it has none; the sea's bed is
 	# below the water; land is at least a little over it, and has a height everywhere.
 	heights_grid = fill_gaps( heights_grid )
@@ -730,7 +766,7 @@ def main():
 			heading = math.degrees( math.atan2( ahead.x - behind.x, ahead.y - behind.y ) ) % 360
 			starts.append( { 'name': name, 'at': [ round( q.x, 1 ), round( q.y, 1 ) ], 'heading': round( heading ) } )
 
-	dem_credit = DEM_CREDIT.get( args.dem, 'Elevation: open data' if args.dem else None )
+	dem_credit = DEM_CREDIT.get( args.dem, ( 'Elevation: U.S. Geological Survey 3DEP' if 'prd-tnm' in args.dem else 'Elevation: open data' ) if args.dem else None )
 	ground_file = f'{ args.id }.ground.bin'
 	city = {
 		'id': args.id,

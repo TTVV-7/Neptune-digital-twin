@@ -1,298 +1,204 @@
-import { Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import { loadNearModels, paint } from './models.js';
+import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { fleetPaint } from './fleet.js';
 import { PAINTS } from './extras.js';
+import { createDrivers } from './drivers.js';
+import { createCrashFx } from '../crash-fx.js';
+import { smashing } from './smash.js';
 
-// Cars driving round the city: a few dozen, only ever near the camera, each following the streets'
-// own lines in the right-hand lane, turning at junctions now and then, slowing for the car ahead
-// and for the player's. They're the street models (models.js): the thinned ones on a phone, the
-// close-up ones elsewhere. Not solid: driving into one goes through it.
-// A car that falls behind is put back on a street ahead, out of sight if it can be.
+// Cars driving round the city, only ever near the camera: drivers.js drives them (in their lanes, by
+// the lights and the stop signs), and this draws them as fleet.js's models, wheels turning, brake
+// lamps and indicators lit, close up on a computer in all their detail.
+// Driven into at speed, one is knocked flying, as the world's traffic is (../traffic.js).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const COUNT = TOUCH ? 18 : 60;
-const REACH = TOUCH ? 150 : 180;
+const COUNT = TOUCH ? 38 : 150;
+const REACH = TOUCH ? 150 : 230;
 // Within this of the camera (m) a car is its close-up model.
-const SHARP = 45;
-const CELL = 90;
-const FLEET = [ 'sedan', 'suv', 'sedan', 'suv', 'service', 'suv', 'sedan', 'suv', 'sedan', 'suv', 'boxtruck', 'sedan', 'suv', 'stepvan', 'sedan', 'bus', 'suv', 'motorcycle', 'sedan', 'flatbed' ];
-
-const turnTo = ( from, to, by ) => {
-
-	let d = ( to - from ) % ( Math.PI * 2 );
-	if ( d > Math.PI ) d -= Math.PI * 2;
-	if ( d < - Math.PI ) d += Math.PI * 2;
-	return from + d * Math.min( 1, by );
-
-};
+const SHARP = 38;
+const KNOCK_SPEED = 4;
+const KNOCK = 2.8;
+const LIE = 5;
+const HARD = 14;
+// A hit this fast (m/s) or more sets a car alight.
+const BLAZE = 40;
+// Of every forty: mostly cars, with the city's own among them.
+const FLEET = [
+	'sedan', 'suv', 'hatchback', 'taxi', 'compact', 'pickup', 'citybus', 'wagon', 'sedan', 'minivan',
+	'hatchback', 'postvan', 'suv', 'coupe', 'sedan', 'compact', 'police', 'pickup', 'wagon', 'suv',
+	'taxi', 'hatchback', 'sedan', 'offroad', 'garbage', 'minivan', 'compact', 'suv', 'citybus', 'sedan',
+	'sport', 'hatchback', 'pickup', 'wagon', 'schoolbus', 'sedan', 'coupe', 'suv', 'ambulance', 'firetruck',
+];
+const BIG = new Set( [ 'citybus', 'garbage', 'schoolbus', 'ambulance', 'firetruck' ] );
 
 /**
- * @param models loadModels()'s
- * @param roads the city file's
+ * @param fleet loadFleet()'s, or null
+ * @param net roadnet.js's streets
  * @param at the ground's height at (east, north)
  */
-export function buildTraffic( models, roads, at ) {
+export function buildTraffic( fleet, net, at ) {
 
 	const group = new Group();
 	group.name = 'traffic';
-	const { kinds } = models;
-
-	// The streets a car follows: not paths or lanes, nor bridges (their decks aren't the ground).
-	const lines = [];
-	const joins = new Map();   // a point's key -> [ line, index, ... ] of every street through it
-	const cells = new Map();   // a square's key -> [ line, segment, ... ]
-	for ( const road of roads ) {
-
-		if ( road[ 2 ] === 'path' || road[ 1 ] < 6.5 || road[ 3 ] || road[ 0 ].length < 4 ) continue;
-		const ring = road[ 0 ], id = lines.length, p = new Float32Array( ring.length );
-		for ( let i = 0; i < ring.length; i += 2 ) {
-
-			p[ i ] = ring[ i ] / 10;
-			p[ i + 1 ] = ring[ i + 1 ] / 10;
-			const key = `${ ring[ i ] },${ ring[ i + 1 ] }`;
-			let list = joins.get( key );
-			if ( ! list ) joins.set( key, list = [] );
-			list.push( id, i / 2 );
-			if ( i + 2 < ring.length ) {
-
-				const ckey = `${ Math.floor( p[ i ] / CELL ) },${ Math.floor( p[ i + 1 ] / CELL ) }`;
-				let cell = cells.get( ckey );
-				if ( ! cell ) cells.set( ckey, cell = [] );
-				cell.push( id, i / 2 );
-
-			}
-
-		}
-
-		lines.push( { p, keys: ring, n: ring.length / 2, lane: road[ 1 ] >= 9 ? 1.75 : road[ 1 ] / 4 } );
-
-	}
-
-	// The fleet, and a mesh (or a close-up model's several) per kind of car.
+	const kinds = fleet?.kinds ?? {};
 	const names = FLEET.filter( name => kinds[ name ] );
-	const cars = [];
-	const meshes = {};
-	const { material, depth } = paint( { value: new Vector3( 0, 0, 0 ) } );
-	const colour = new Color();
-	const sharp = {};
-	const dress = ( name, parts, into = meshes ) => {
+	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
-		const total = cars.filter( car => car.name === name ).length;
-		into[ name ] = parts.map( part => {
+		const name = names[ i * 7 % names.length ], { length, width, radius, painted } = kinds[ name ];
+		return { name, length, width, radius, hex: painted ? PAINTS[ ( i * 7 + 3 ) % PAINTS.length ] : 0xffffff, big: BIG.has( name ), bus: name === 'citybus' };
 
-			const mesh = new InstancedMesh( part.geometry, part.material, total );
-			mesh.customDepthMaterial = part.depth ?? undefined;
-			mesh.paints = part.body;
-			mesh.castShadow = ! TOUCH;
-			mesh.receiveShadow = true;
-			mesh.frustumCulled = false;
-			for ( const car of cars ) if ( car.name === name && part.body ) mesh.setColorAt( car.slot, colour.setHex( car.hex ) );
-			group.add( mesh );
-			return mesh;
-
-		} );
-
-	};
-
-	if ( names.length && lines.length ) {
-
-		const slots = {};
-		for ( let i = 0; i < COUNT; i ++ ) {
-
-			const name = names[ i % names.length ];
-			slots[ name ] = ( slots[ name ] ?? 0 ) + 1;
-			cars.push( { name, slot: slots[ name ] - 1, hex: PAINTS[ ( i * 7 + 3 ) % PAINTS.length ], length: kinds[ name ].length, on: false, line: 0, i: 0, t: 0, dir: 1, speed: 0, cruise: 8 + ( i * 37 % 10 ) * 0.5, e: 0, n: 0, y: 0, heading: 0, pitch: 0, stuck: 0 } );
-
-		}
-
-		for ( const name of Object.keys( slots ) ) dress( name, [ { geometry: kinds[ name ].geometry, material, depth, body: true } ] );
-		if ( ! TOUCH ) loadNearModels().then( near => {
-
-			for ( const name of Object.keys( slots ) ) if ( near[ name ] ) dress( name, near[ name ], sharp );
-
-		} ).catch( () => {} );
-
-	}
-
-	// Where a car is on its street: the lane's middle, right of the line the way it's going.
-	const spot = { e: 0, n: 0, heading: 0 };
-	const place = car => {
-
-		const { p, lane } = lines[ car.line ];
-		const a = car.i * 2, ax = p[ a ], ay = p[ a + 1 ], bx = p[ a + 2 ], by = p[ a + 3 ];
-		const length = Math.hypot( bx - ax, by - ay ) || 1;
-		const dx = ( bx - ax ) / length * car.dir, dy = ( by - ay ) / length * car.dir;
-		const along = car.dir > 0 ? car.t : length - car.t;
-		spot.e = ax + ( bx - ax ) * along / length + dy * lane;
-		spot.n = ay + ( by - ay ) * along / length - dx * lane;
-		spot.heading = Math.atan2( dx, dy );
-		return length;
-
-	};
-
+	} ) : [];
 	let seed = 12345;
 	const random = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
+	const drivers = createDrivers( net, list, REACH, random );
+	const { cars } = drivers;
+	const crash = createCrashFx( { parent: group } );
+	const smash = smashing();
 
-	// Onto a street between `from` and REACH m of (east, north).
-	const spawn = ( car, east, north, from ) => {
+	// A mesh a kind (and its close-up one), as many copies each frame as there are of it to draw.
+	const meshes = {};
+	if ( cars.length ) {
 
-		for ( let tries = 0; tries < 16; tries ++ ) {
+		const { material } = fleetPaint( fleet.map );
+		for ( const name of new Set( list.map( car => car.name ) ) ) {
 
-			const angle = random() * Math.PI * 2, far = from + random() * ( REACH - 30 - from );
-			const cell = cells.get( `${ Math.floor( ( east + Math.sin( angle ) * far ) / CELL ) },${ Math.floor( ( north + Math.cos( angle ) * far ) / CELL ) }` );
-			if ( ! cell ) continue;
-			const pick = Math.floor( random() * cell.length / 2 ) * 2;
-			car.line = cell[ pick ];
-			car.i = cell[ pick + 1 ];
-			car.dir = random() < 0.5 ? 1 : - 1;
-			car.t = 0;
-			const length = place( car );
-			car.t = random() * length;
-			place( car );
-			const away = Math.hypot( spot.e - east, spot.n - north );
-			if ( away < from || away > REACH - 10 ) continue;
-			if ( cars.some( other => other !== car && other.on && Math.hypot( other.e - spot.e, other.n - spot.n ) < 14 ) ) continue;
-			car.e = spot.e;
-			car.n = spot.n;
-			car.heading = spot.heading;
-			car.y = at( car.e, car.n );
-			car.speed = car.cruise;
-			car.stuck = 0;
-			car.on = true;
-			return true;
+			const total = list.filter( car => car.name === name ).length;
+			meshes[ name ] = [ kinds[ name ].geometry, TOUCH ? null : kinds[ name ].close ].map( from => {
+
+				if ( ! from ) return null;
+				const geometry = from.clone();
+				geometry.setAttribute( 'drive', new InstancedBufferAttribute( new Float32Array( total * 4 ), 4 ) );
+				const mesh = new InstancedMesh( geometry, material, total );
+				mesh.setColorAt( 0, new Color() );
+				mesh.castShadow = ! TOUCH;
+				mesh.receiveShadow = true;
+				mesh.frustumCulled = false;
+				mesh.count = 0;
+				group.add( mesh );
+				return mesh;
+
+			} );
 
 		}
 
-		car.on = false;
-		return false;
+	}
+
+	const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), one = new Vector3( 1, 1, 1 ), euler = new Euler( 0, 0, 0, 'YXZ' );
+	const push = new Vector3(), axis = new Vector3(), turn = new Quaternion(), crumple = new Vector3(), colour = new Color();
+	let clock = 0;
+
+	// Knocked flying: it falls, bounces once or twice, lies a while and is gone.
+	const fall = ( car, dt ) => {
+
+		const k = car.knocked;
+		if ( ! k.lying ) {
+
+			k.velocity.y -= 9.8 * dt;
+			k.position.addScaledVector( k.velocity, dt );
+			k.quaternion.premultiply( turn.setFromAxisAngle( axis.copy( k.spin ).normalize(), k.spin.length() * dt ) );
+			if ( k.position.y <= k.floor && k.velocity.y < 0 ) {
+
+				k.position.y = k.floor;
+				if ( k.velocity.y < - 3 ) {
+
+					crash.scrape( k.position, k.floor );
+					k.velocity.y *= - 0.3;
+					k.velocity.x *= 0.5;
+					k.velocity.z *= 0.5;
+					k.spin.multiplyScalar( 0.4 );
+
+				} else k.lying = clock;
+
+			}
+
+		} else if ( clock - k.lying > LIE ) car.on = false, car.knocked = null;
 
 	};
 
-	// At the end of its stretch: on along its street, or off down another that meets it there.
-	const onward = car => {
+	// Driven into by the player: shoved and spun round, its body crumpled; lifted off its wheels only by
+	// a really fast hit, and only a very fast one (144 km/h and up) sets it alight.
+	const hit = ( car, driver ) => {
 
-		const line = lines[ car.line ];
-		const j = car.dir > 0 ? car.i + 1 : car.i;
-		const straight = car.dir > 0 ? j < line.n - 1 : j > 0;
-		const list = joins.get( `${ line.keys[ j * 2 ] },${ line.keys[ j * 2 + 1 ] }` ) ?? [];
-		const ways = [];
-		for ( let k = 0; k < list.length; k += 2 ) {
-
-			if ( list[ k ] === car.line ) continue;
-			const other = lines[ list[ k ] ];
-			if ( list[ k + 1 ] < other.n - 1 ) ways.push( list[ k ], list[ k + 1 ], 1 );
-			if ( list[ k + 1 ] > 0 ) ways.push( list[ k ], list[ k + 1 ] - 1, - 1 );
-
-		}
-
-		if ( straight && ( ! ways.length || random() < 0.72 ) ) {
-
-			car.i += car.dir;
-
-		} else if ( ways.length ) {
-
-			const k = Math.floor( random() * ways.length / 3 ) * 3;
-			car.line = ways[ k ];
-			car.i = ways[ k + 1 ];
-			car.dir = ways[ k + 2 ];
-
-		} else {
-
-			// A dead end: back the way it came.
-			car.dir = - car.dir;
-
-		}
-
-		car.t = 0;
+		const fast = Math.abs( driver.speed ), hard = fast >= HARD, heavy = car.length > 6, blaze = fast >= BLAZE;
+		const rad = driver.heading * Math.PI / 180, sign = Math.sign( driver.speed ) || 1;
+		const by = fast * ( heavy ? 0.22 : 0.6 ) + 1;
+		push.set( - Math.sin( rad ) * sign, 0, Math.cos( rad ) * sign ).multiplyScalar( by );
+		push.x += ( - car.e + driver.east ) / KNOCK * by * 0.4;
+		push.z += ( car.n - driver.north ) / KNOCK * by * 0.4;
+		drivers.leave( car );
+		car.knocked = {
+			position: new Vector3( - car.e, car.y, car.n ),
+			velocity: push.clone().setY( heavy ? 0.4 : fast > 25 ? 1 + ( fast - 25 ) * 0.2 : 0.4 ),
+			// (Turned about its middle, mostly flat: a roll only from the fastest hits.)
+			spin: new Vector3( ( random() - 0.5 ) * ( fast > 30 ? 2 : 0.3 ), ( random() < 0.5 ? - 1 : 1 ) * ( 0.8 + random() * 1.6 ), ( random() - 0.5 ) * ( fast > 30 ? 2 : 0.3 ) ).multiplyScalar( heavy ? 0.4 : 1 ),
+			quaternion: new Quaternion().setFromEuler( euler.set( - car.pitch, - car.heading, 0 ) ),
+			floor: car.y, lying: 0, hard,
+		};
+		crash.burst( { at: car.knocked.position.clone().setY( car.y + 0.8 ), push: push.clone().setY( 0 ), paint: colour.setHex( car.hex ).clone(), floor: car.y, hard: blaze, bus: heavy } );
+		if ( blaze ) crash.ignite( car.knocked.position, LIE + 2 );
+		smash?.score( heavy ? 'bus' : 'traffic' );
+		// (It costs the player some speed too.)
+		if ( Number.isFinite( driver.speed ) ) driver.speed *= heavy ? 0.2 : 0.55;
 
 	};
 
-	const m = new Matrix4(), gone = new Matrix4(), q = new Quaternion(), v = new Vector3(), one = new Vector3( 1, 1, 1 ), none = new Vector3( 0, 0, 0 ), euler = new Euler( 0, 0, 0, 'YXZ' );
-	let started = false;
+	// Whether the player's car touches one: the one's length and width, turned as it stands.
+	const touches = ( car, driver ) => {
+
+		const de = driver.east - car.e, dn = driver.north - car.n, ue = Math.sin( car.heading ), un = Math.cos( car.heading );
+		return Math.abs( de * ue + dn * un ) < car.length / 2 + 1.5 && Math.abs( de * un - dn * ue ) < car.width / 2 + 1.1;
+
+	};
+
 	return {
-		group,
+		group, cars, net, drivers,
 		count: cars.length,
-		cars,
-		// `driver`: the player's car (its east, north), which the others slow for.
-		update( camera, dt, driver = null ) {
+		get clock() { return drivers.clock; },
+		// `driver`: the player's car (its east, north), which the others stop for; `walkers`: walkers.js's; `trains`:
+		// trains.js's.
+		update( camera, dt, driver = null, walkers = null, trains = null ) {
 
 			if ( ! cars.length ) return;
-			const east = - camera.x, north = camera.z;
-			let fresh = started ? 4 : cars.length;
+			clock += dt;
+			crash.update( dt );
+			const east = - camera.x, north = camera.z, player = driver && Number.isFinite( driver.east + driver.north ) ? driver : null;
+			drivers.update( Math.min( dt, 0.1 ), { ground: at, east, north, player, people: walkers?.crossing, folk: walkers?.near, rails: trains?.rails } );
+			for ( const name in meshes ) for ( const mesh of meshes[ name ] ) if ( mesh ) mesh.count = 0;
 			for ( const car of cars ) {
 
-				if ( ! car.on || Math.hypot( car.e - east, car.n - north ) > REACH || car.stuck > 7 ) {
+				if ( ! car.on ) continue;
+				if ( car.knocked ) {
 
-					car.on = false;
-					if ( fresh > 0 ) {
+					fall( car, dt );
+					if ( ! car.on ) continue;
+					m.compose( car.knocked.position, car.knocked.quaternion, crumple.set( 1.04, car.knocked.hard ? 0.82 : 0.92, car.knocked.hard ? 0.74 : 0.88 ) );
 
-						fresh --;
-						spawn( car, east, north, started ? 80 : 20 );
+				} else {
 
-					}
-
-					continue;
+					if ( player?.active && Math.abs( player.speed ) >= KNOCK_SPEED && Math.abs( player.y - car.y ) < 3 && touches( car, player ) ) hit( car, player );
+					m.compose( v.set( - car.e, car.y, car.n ), q.setFromEuler( euler.set( - car.pitch, - car.heading, 0 ) ), one );
 
 				}
 
-				// What's in the way ahead: another car, or the player's.
-				const fx = Math.sin( car.heading ), fy = Math.cos( car.heading );
-				let want = car.cruise, held = false;
-				const ahead = ( e, n, gap ) => {
-
-					const dx = e - car.e, dy = n - car.n, forward = dx * fx + dy * fy;
-					if ( forward < 0.5 || forward > gap ) return;
-					if ( Math.abs( dx * fy - dy * fx ) > 2.2 ) return;
-					want = Math.min( want, Math.max( 0, ( forward - car.length - 2.5 ) * 0.9 ) );
-					held = true;
-
-				};
-
-				for ( const other of cars ) if ( other !== car && other.on ) ahead( other.e, other.n, 16 + other.length / 2 );
-				if ( driver && Number.isFinite( driver.east + driver.north ) ) ahead( driver.east, driver.north, 18 );
-				car.speed += Math.max( - 9 * dt, Math.min( 2.5 * dt, want - car.speed ) );
-				if ( car.speed < 0 ) car.speed = 0;
-				car.stuck = held && car.speed < 0.3 ? car.stuck + dt : 0;
-
-				car.t += car.speed * dt;
-				let length = place( car );
-				for ( let hops = 0; car.t >= length && hops < 4; hops ++ ) {
-
-					const over = car.t - length;
-					onward( car );
-					car.t = over;
-					length = place( car );
-
-				}
-
-				// It's eased onto its lane and heading, which rounds the corners off.
-				const ease = Math.min( 1, dt * ( 1.5 + car.speed * 0.35 ) );
-				car.e += ( spot.e - car.e ) * ease;
-				car.n += ( spot.n - car.n ) * ease;
-				car.heading = turnTo( car.heading, spot.heading, dt * 4 );
-				const y = at( car.e, car.n );
-				const rise = at( car.e + fx * 1.5, car.n + fy * 1.5 ) - at( car.e - fx * 1.5, car.n - fy * 1.5 );
-				car.y += ( y - car.y ) * Math.min( 1, dt * 10 );
-				car.pitch += ( Math.atan2( rise, 3 ) - car.pitch ) * Math.min( 1, dt * 6 );
+				const [ plain, sharp ] = meshes[ car.name ];
+				const mesh = sharp && Math.hypot( car.e - east, car.n - north ) < SHARP ? sharp : plain, i = mesh.count ++;
+				mesh.setMatrixAt( i, m );
+				mesh.setColorAt( i, colour.setHex( car.hex ) );
+				// (Indicators blink, all of them a little out of step.)
+				const blink = car.signal && ( clock * 1.5 + car.id * 0.37 ) % 1 < 0.55 ? car.signal : 0;
+				mesh.geometry.attributes.drive.setXYZW( i, car.roll, car.steer, car.brake && ! car.knocked ? 1 : 0, 1 + blink );
 
 			}
 
-			started = true;
-			for ( const car of cars ) {
+			for ( const name in meshes ) for ( const mesh of meshes[ name ] ) {
 
-				gone.compose( v.set( 0, - 500, 0 ), q.identity(), none );
-				if ( car.on ) {
-
-					q.setFromEuler( euler.set( - car.pitch, - car.heading, 0 ) );
-					m.compose( v.set( - car.e, car.y + 0.03, car.n ), q, one );
-
-				} else m.copy( gone );
-				const close = car.on && sharp[ car.name ] && Math.hypot( car.e - east, car.n - north ) < SHARP;
-				for ( const mesh of meshes[ car.name ] ) mesh.setMatrixAt( car.slot, close ? gone : m );
-				for ( const mesh of sharp[ car.name ] ?? [] ) mesh.setMatrixAt( car.slot, close ? m : gone );
+				if ( ! mesh ) continue;
+				mesh.visible = mesh.count > 0;
+				if ( ! mesh.count ) continue;
+				mesh.instanceMatrix.needsUpdate = true;
+				mesh.instanceColor.needsUpdate = true;
+				mesh.geometry.attributes.drive.needsUpdate = true;
 
 			}
-
-			for ( const set of [ meshes, sharp ] ) for ( const list of Object.values( set ) ) for ( const mesh of list ) mesh.instanceMatrix.needsUpdate = true;
 
 		},
 	};
