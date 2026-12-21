@@ -1047,6 +1047,11 @@ body.colony-viewing .lens {
 	#colony-view .cv-note {
 		top: calc( max( 10px, env( safe-area-inset-top ) ) + 68px );
 	}
+
+	/* (Under the power line, once there is one.) */
+	#colony-view:has( .cv-power:not( [hidden] ) ) .cv-next {
+		top: calc( max( 10px, env( safe-area-inset-top ) ) + 130px );
+	}
 }
 
 #colony-view .cv-kinds.zoning {
