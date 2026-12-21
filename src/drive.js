@@ -1738,7 +1738,9 @@ export class Driver {
 	steerInput() {
 
 		const { keys } = this;
-		return ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		const keyed = ( keys.has( 'KeyD' ) || keys.has( 'ArrowRight' ) ? 1 : 0 ) - ( keys.has( 'KeyA' ) || keys.has( 'ArrowLeft' ) ? 1 : 0 );
+		// A touch screen's steering stick (City Drive's steer-stick.js), a share of -1..1, where no key's held.
+		return keyed || this.steerStick || 0;
 
 	}
 
