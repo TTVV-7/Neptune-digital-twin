@@ -500,7 +500,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
-	const paint = ( ring, kind ) => {
+	const wood = new Uint8Array( columns * rows );
+	const paint = ( ring, kind, into = kinds ) => {
 
 		let y0 = Infinity, y1 = - Infinity;
 		for ( const p of ring ) { y0 = Math.min( y0, p[ 1 ] ); y1 = Math.max( y1, p[ 1 ] ); }
@@ -520,7 +521,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			for ( let k = 0; k + 1 < xs.length; k += 2 ) {
 
 				const c0 = Math.max( 0, Math.ceil( ( xs[ k ] + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.floor( ( xs[ k + 1 ] + half ) / spacing ) );
-				for ( let c = c0; c <= c1; c ++ ) kinds[ r * columns + c ] = kind;
+				for ( let c = c0; c <= c1; c ++ ) into[ r * columns + c ] = kind;
 
 			}
 
@@ -535,12 +536,125 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) paint( ring, LAKE );
 	for ( const [ , ring ] of polygons( 'water', p => p.subtype === 'ocean' ) ) paint( ring, SEA );
-	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? Math.max( - 30, Math.min( heights[ i ], SEA_BED ) ) : Math.max( heights[ i ], 0.4 );
+	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'forest' ) ) paint( ring, 1, wood );
+	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
+
+	// A lake or a wide river is water to sail like the sea. The game's water lies at height 0, so
+	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
+	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
+	// their height above their water). A pond stays a painted patch.
+	{
+
+		const level = new Float32Array( columns * rows ).fill( NaN ), seen = new Uint8Array( columns * rows );
+		const queue = new Int32Array( columns * rows );
+		let any = false;
+		for ( let i = 0; i < kinds.length; i ++ ) {
+
+			if ( seen[ i ] ) continue;
+			if ( kinds[ i ] === SEA ) { level[ i ] = 0; any = true; continue; }
+			if ( kinds[ i ] !== LAKE || seen[ i ] ) continue;
+			// One water: its cells, flood-filled.
+			let head = 0, tail = 0;
+			queue[ tail ++ ] = i; seen[ i ] = 1;
+			while ( head < tail ) {
+
+				const k = queue[ head ++ ], r = ( k / columns ) | 0, c = k - r * columns;
+				for ( const [ dr, dc ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+					const rr = r + dr, cc = c + dc;
+					if ( rr < 0 || cc < 0 || rr >= rows || cc >= columns ) continue;
+					const j = rr * columns + cc;
+					if ( kinds[ j ] === LAKE && ! seen[ j ] ) { seen[ j ] = 1; queue[ tail ++ ] = j; }
+
+				}
+
+			}
+
+			if ( tail < 150 ) continue;
+			const cells = Array.from( queue.subarray( 0, tail ) );
+			const sorted = cells.map( k => heights[ k ] ).sort( ( a, b ) => a - b );
+			const middle = sorted[ sorted.length >> 1 ], still = sorted[ Math.floor( sorted.length * 0.9 ) ] - sorted[ Math.floor( sorted.length * 0.1 ) ] < 4;
+			for ( const k of cells ) { level[ k ] = still ? middle : heights[ k ]; kinds[ k ] = SEA; }
+			any = true;
+
+		}
+
+		if ( any ) {
+
+			// Every spot takes its nearest water's level, then the levels are blurred over 400 m.
+			let head = 0, tail = 0;
+			for ( let i = 0; i < level.length; i ++ ) if ( ! Number.isNaN( level[ i ] ) ) queue[ tail ++ ] = i;
+			while ( head < tail ) {
+
+				const k = queue[ head ++ ], r = ( k / columns ) | 0, c = k - r * columns;
+				for ( const [ dr, dc ] of [ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ] ) {
+
+					const rr = r + dr, cc = c + dc;
+					if ( rr < 0 || cc < 0 || rr >= rows || cc >= columns ) continue;
+					const j = rr * columns + cc;
+					if ( Number.isNaN( level[ j ] ) ) { level[ j ] = level[ k ]; queue[ tail ++ ] = j; }
+
+				}
+
+			}
+
+			const reach = 20, line = new Float32Array( Math.max( columns, rows ) );
+			for ( let pass = 0; pass < 2; pass ++ ) for ( const across of [ true, false ] ) {
+
+				const count = across ? columns : rows, lines = across ? rows : columns;
+				for ( let l = 0; l < lines; l ++ ) {
+
+					const at = k => across ? l * columns + k : k * columns + l;
+					for ( let k = 0; k < count; k ++ ) line[ k ] = level[ at( k ) ];
+					let sum = 0, n = 0;
+					for ( let k = 0; k < Math.min( count, reach ); k ++ ) { sum += line[ k ]; n ++; }
+					for ( let k = 0; k < count; k ++ ) {
+
+						if ( k + reach < count ) { sum += line[ k + reach ]; n ++; }
+						if ( k - reach - 1 >= 0 ) { sum -= line[ k - reach - 1 ]; n --; }
+						level[ at( k ) ] = sum / n;
+
+					}
+
+				}
+
+			}
+
+			for ( let i = 0; i < heights.length; i ++ ) heights[ i ] -= level[ i ];
+
+		} else {
+
+			// No water to sail: the ground keeps its shape, lowered so its lowest spot is just above 0.
+			let low = Infinity;
+			for ( const h of heights ) low = Math.min( low, h );
+			if ( low > 2 ) for ( let i = 0; i < heights.length; i ++ ) heights[ i ] -= low - 2;
+
+		}
+
+	}
+
+	for ( let i = 0; i < heights.length; i ++ ) heights[ i ] = kinds[ i ] === SEA ? SEA_BED : Math.max( heights[ i ], 0.4 );
 
 	progress( 0.82, 'Planting the trees' );
 	const props = { bench: [], hydrant: [], lamp: [], signal: [], stop: [], tree: [] };
 	const put = ( kind, [ x, y ] ) => inFrame( x, y ) && props[ kind ].push( Math.round( x * 10 ), Math.round( y * 10 ) );
 	for ( const [ type, at, p ] of base.layers.land ?? [] ) if ( type === 1 && p.class === 'tree' ) put( 'tree', at );
+	// A wood is trees, not lawn: one about every 13 m (further apart in a big forest, 20,000 at
+	// most), each a little off its row, and none against a wall or in the water.
+	{
+
+		let wooded = 0;
+		for ( let i = 0; i < wood.length; i ++ ) if ( wood[ i ] && kinds[ i ] !== SEA && kinds[ i ] !== LAKE ) wooded ++;
+		const gap = Math.max( 13, Math.sqrt( wooded * spacing * spacing / 20000 ) );
+		for ( let y = - half + gap / 2; y < half; y += gap ) for ( let x = - half + gap / 2; x < half; x += gap ) {
+
+			const jx = x + ( ( hash( `${ x | 0 },${ y | 0 }` ) % 1000 ) / 1000 - 0.5 ) * gap * 0.8, jy = y + ( ( hash( `${ y | 0 }:${ x | 0 }` ) % 1000 ) / 1000 - 0.5 ) * gap * 0.8;
+			const i = Math.min( rows - 1, Math.max( 0, Math.round( ( half - jy ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( jx + half ) / spacing ) ) );
+			if ( wood[ i ] && kinds[ i ] !== SEA && kinds[ i ] !== LAKE && clear( jx, jy ) > 4 ) put( 'tree', [ jx, jy ] );
+
+		}
+
+	}
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) {
 
 		if ( type !== 1 ) continue;
