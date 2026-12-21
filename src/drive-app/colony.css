@@ -399,8 +399,9 @@ body.colony-viewing #pause {
 }
 
 #colony-view .cv-note {
-	top: calc( max( 10px, env( safe-area-inset-top ) ) + 92px );
+	top: 44%;
 	border-left-color: #5dff7a;
+	pointer-events: none;
 }
 
 #colony-view .cv-info {
@@ -773,13 +774,8 @@ body.colony-viewing .lens {
 
 	#colony-view .cv-next,
 	#colony-view .cv-note {
-		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
 		font-size: 12px;
 		padding: 5px 10px;
-	}
-
-	#colony-view .cv-note {
-		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
 	}
 
 	#colony-view .cv-next:has( + .cv-note:not( [hidden] ) ) {
@@ -1177,8 +1173,9 @@ body.colony-viewing .lens {
 	background: #2fae55;
 }
 
+/* (Clear of the goal card and its button, whatever its height.) */
 #colony-view .cv-goal ~ .cv-note {
-	top: calc( max( 10px, env( safe-area-inset-top ) ) + 150px );
+	top: 44%;
 }
 
 #colony-view .cv-store small.cap {

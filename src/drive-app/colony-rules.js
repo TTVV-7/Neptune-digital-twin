@@ -2012,8 +2012,15 @@ export const GOALS = [
 	{ id: 'base', icon: '🏗️', text: 'Grow into a Base', why: 'Bases open factories, the warehouse and the reactor.', how: 'Keep building and upgrading.', pay: { cash: 150 }, done: c => levelOf( c ).n >= 3 },
 ];
 const GOAL = new Map( GOALS.map( goal => [ goal.id, goal ] ) );
+// What each building goal asks for, so the page can point at it.
+const GOAL_KINDS = { solar: [ 'solar' ], drill: [ 'drill' ], smelter: [ 'smelter' ], beacon: [ 'beacon' ], store: [ 'tank', 'yard', 'rack' ], habitat: [ 'habitat' ], air: [ 'electrolyser' ], food: [ 'greenhouse' ] };
+export const goalKinds = colony => GOAL_KINDS[ goalNow( colony )?.id ] ?? [];
 // The goal to show now: the first not claimed, or null with all claimed.
-export const goalNow = colony => GOALS.find( goal => ! ( colony?.goals ?? [] ).includes( goal.id ) ) ?? null;
+export function goalNow( colony ) {
+
+	return GOALS.find( goal => ! ( colony?.goals ?? [] ).includes( goal.id ) ) ?? null;
+
+}
 
 // Claims goal `id` at `now` (it must be the one showing): { ok, colony, pay, reason ('bad', 'order', 'done' (claimed), 'not') }.
 export function claimGoal( colony, id, now ) {

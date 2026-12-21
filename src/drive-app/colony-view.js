@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { cellMiddle, districtOf, openPlots, plotAt, offPlan, farShown as farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { cellMiddle, districtOf, openPlots, plotAt, offPlan, farShown as farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, goalKinds, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
 import { claimGoal, exploreDistrict, replanColony, restartColony, meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
 import { plotInfo, growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
@@ -221,15 +221,12 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			<div class="cv-guide" role="dialog" aria-labelledby="cv-guide-title" hidden>
 				<h3 id="cv-guide-title">How your colony works</h3>
 				<ol>
-					<li><span class="chain">🏠 + 🥬</span><span>Shared edges count. Group solar arrays, put homes by greenhouses and keep them away from smelters and reactors.</span></li>
-					<li><span class="chain">🔆 → ⚡</span><span><b>Power</b> runs everything. Solar arrays make it (dust storms cut it).</span></li>
-					<li><span class="chain">🧊 → 💧</span><span><b>Water</b> comes from ice drills, only on the pale ice cells.</span></li>
-					<li><span class="chain">⛏️ → 🪨</span><span><b>Ore</b>: drive into the quarry's rocks fast to smash them, bring it to your lander's green ring. Or build a digger.</span></li>
-					<li><span class="chain">🪨 + 💧 → 🔩</span><span><b>Steel</b>: a smelter makes it from ore and water.</span></li>
-					<li><span class="chain">⚙️ + 🧪 + 💾 → 🔌</span><span>Place factories beside suppliers for 10% more output. Import chips and optional greenhouse seeds in Market. Each ship carries 30 goods.</span></li>
-					<li><span class="chain">🔩 + 💵 → 🏗️</span><span><b>Building</b> costs steel and dollars. Sell spare steel to Earth for 💵, but keep some to build with.</span></li>
+					<li><span class="chain">🎯</span><span><b>Follow the goal</b> at the top. It always says what to do next, and pays you for doing it.</span></li>
+					<li><span class="chain">⭕ → 🏗️</span><span><b>Build</b> by tapping a ring on the ground, or a card along the bottom. Each building has its own spot.</span></li>
+					<li><span class="chain">🪨 + 💧 → 🔩</span><span><b>Steel</b> builds everything. A smelter makes it from ore and water.</span></li>
+					<li><span class="chain">🚗</span><span><b>Drive</b> out to smash rocks for ore and to find new places.</span></li>
 				</ol>
-				<p class="small">Tap any building, or anything along the top, to see where it comes from. Stuck with no steel or dollars? 🆘 asks Earth for aid.</p>
+				<p class="small">Tap any building, or anything along the top, to see what it does.</p>
 				<button type="button" class="primary cv-guide-close">Got it</button>
 			</div>
 			<p class="cv-help small">Drag to move · right-drag to turn · wheel to zoom · WASD, Q/E, R/F</p>`;
@@ -267,7 +264,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		} );
 		root.querySelector( '.cv-home' ).addEventListener( 'click', () => flyTo( 0, -10, 150 ) );
-		// The guide: on its own the first time (GUIDE_SEEN), and from ❓.
+		// The guide: from ❓ (the goal card leads a new colony; a page of help first put players off).
 		root.querySelector( '.cv-guide-open' ).addEventListener( 'click', () => guide( true ) );
 		root.querySelector( '.cv-guide-close' ).addEventListener( 'click', () => guide( false ) );
 		root.querySelector( '.cv-aid' ).addEventListener( 'click', getAid );
@@ -343,11 +340,6 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		count( 'view' );
 		render();
 		refreshColony( player() ).catch( () => {} );
-		try {
-
-			if ( ! localStorage.getItem( GUIDE_SEEN ) ) guide( true );
-
-		} catch {}
 		clearInterval( timer );
 		timer = setInterval( () => open && render(), 2000 );
 
@@ -774,8 +766,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			if ( result.wish ) count( 'wish' );
 			const thanks = result.wish ? ` ${ result.wish.who } chipped in $${ result.wish.pay }.` : '';
 			note( result.due ? `🚧 ${ kind.name } going up at ${ districtOf( plot.d ).name }: ready in ${ clockText( result.due - nowMs() ) }. Tap Drive and take materials out to finish it now.${ thanks }` : `${ kind.icon } ${ kind.name } built at ${ districtOf( plot.d ).name }.${ thanks }` );
-			// On to its card as a building (and its upgrade).
-			chosen = { x: plot.x, y: plot.y };
+			// (The card goes, so the new building and the goal's reward are in plain view.)
+			chosen = null;
 			onBuilt();
 
 		} else note( why( result.reason, kind ) );
@@ -1052,7 +1044,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const step = GOALS.indexOf( goal ) + 1;
 		const head = element( 'div', 'cv-goal-head' );
 		head.append( element( 'span', 'cv-goal-icon', goal.icon ), element( 'b', '', goal.text ), element( 'span', 'cv-goal-step', `${ step }/${ GOALS.length }` ) );
-		const body = element( 'p', '', done ? `Done! ${ goal.why }` : `${ goal.why } ${ goal.how }` );
+		const kinds = goalKinds( colony );
+		const body = element( 'p', '', done ? `Done! ${ goal.why }` : kinds.length ? goal.why : `${ goal.why } ${ goal.how }` );
 		box.replaceChildren( head, body );
 		box.classList.toggle( 'done', done );
 		if ( done ) {
@@ -1078,11 +1071,27 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 			};
 			box.append( claim );
 
+		} else if ( kinds.length ) {
+
+			// One tap to the plot it goes on, its Build button under it.
+			const show = element( 'button', 'primary', '👉 Show me where' );
+			show.type = 'button';
+			show.onclick = () => {
+
+				const i = projects.findIndex( one => kinds.includes( one.plot.k ) && ! one.block );
+				const any = i >= 0 ? i : projects.findIndex( one => kinds.includes( one.plot.k ) );
+				if ( any < 0 ) return note( 'Its spot isn’t in the light yet. Put up a beacon first.' );
+				if ( chosen?.plot !== projects[ any ].plot.id ) pick( any );
+
+			};
+			box.append( show );
+
 		} else if ( [ 'haul', 'scout', 'explore' ].includes( goal.id ) ) {
 
-			const go = element( 'button', 'primary', '🚗 Drive' );
+			// (The rocks are 600 m out with nothing pointing at them: the truck starts beside them.)
+			const go = element( 'button', 'primary', goal.id === 'haul' ? '🚗 Drive to the rocks' : '🚗 Drive' );
 			go.type = 'button';
-			go.onclick = () => onDrive();
+			go.onclick = () => onDrive( goal.id === 'haul' ? 'quarry' : undefined );
 			box.append( go );
 
 		}
@@ -1277,7 +1286,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		}
 		// (What the guide's goal asks for comes first.)
-		const wanted = { solar: [ 'solar' ], drill: [ 'drill' ], smelter: [ 'smelter' ], beacon: [ 'beacon' ], store: [ 'tank', 'yard', 'rack' ], habitat: [ 'habitat' ], air: [ 'electrolyser' ], food: [ 'greenhouse' ] }[ goalNow( colony )?.id ] ?? [];
+		const wanted = goalKinds( colony );
 		const order = one => ( wanted.includes( one.plot.k ) ? - 1e7 : 0 ) + ( one.block ? one.block === 'cost' ? 1 : 2 : 0 ) * 1e6 + ( kindOf( one.plot.k ).cost.cash ?? 0 );
 		projects = [ ...groups.values() ].sort( ( a, b ) => order( a ) - order( b ) ).slice( 0, 14 );
 		bar.replaceChildren( ...projects.map( ( { plot, n, block }, i ) => {

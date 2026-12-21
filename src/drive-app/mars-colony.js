@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -569,7 +569,11 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			model.add( name );
 
 		}
-		if ( open.length ) model.add( plotRings( open, ground ) );
+		// (What the goal asks for stands out; the rest wait, faint.)
+		const wanted = goalKinds( colony );
+		const first = open.filter( plot => wanted.includes( plot.k ) ), rest = open.filter( plot => ! wanted.includes( plot.k ) );
+		if ( first.length ) model.add( plotRings( first, ground, 0x8dffb0, 0.95 ) );
+		if ( rest.length ) model.add( plotRings( rest, ground, 0xfff2c4, first.length ? 0.32 : 0.75 ) );
 		for ( const plot of open ) {
 
 			const at = cellMiddle( plot.x, plot.y );
@@ -1543,7 +1547,7 @@ function landform( one, ground ) {
 }
 
 // A ring on the ground round each plot open to build.
-function plotRings( plots, ground ) {
+function plotRings( plots, ground, colour = 0xfff2c4, opacity = 0.75 ) {
 
 	const rings = plots.map( plot => {
 
@@ -1552,7 +1556,7 @@ function plotRings( plots, ground ) {
 		return ring.translate( at.east, ground( at.east, at.north ) + 0.4, - at.north );
 
 	} );
-	const mesh = new Mesh( mergeGeometries( rings ), new MeshBasicMaterial( { color: 0xfff2c4, transparent: true, opacity: 0.75, depthWrite: false, side: DoubleSide } ) );
+	const mesh = new Mesh( mergeGeometries( rings ), new MeshBasicMaterial( { color: colour, transparent: true, opacity, depthWrite: false, side: DoubleSide } ) );
 	mesh.name = 'plots';
 	mesh.renderOrder = 1;
 	return mesh;
