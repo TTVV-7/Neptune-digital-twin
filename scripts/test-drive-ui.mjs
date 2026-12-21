@@ -90,7 +90,6 @@
 // Needs Playwright with Chromium, as test-accounts-ui.mjs does. TEST_VITE_PORT picks the port;
 // TEST_SCREENSHOTS=<folder> saves pictures.
 
-import { ORRERY_FIRST } from '../src/drive-app/orrery-first.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -6058,6 +6057,40 @@ describe( 'World Drive with its Worker', () => {
 
 	} );
 
+	test( 'the pin card on the Earth: City Drive is the main button, the real Earth beside it with its one free try; the try had, a star and the notice that says so, with City Drive on it; off the Earth, Drive here as ever', async () => {
+
+		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( [], route => route.fulfill( { status: 429, contentType: 'application/json', body: JSON.stringify( { error: 'Had', reason: 'tried', retryAfter: 7320, visit: 'v1.moon-visit' } ) } ) ) } } );
+		await page.goto( BASE );
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		const go = page.locator( '.pin-card .go' );
+		const city = page.locator( '.pin-card .city-here' );
+		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
+		await go.waitFor();
+		assert.deepEqual( [ await city.textContent(), await go.textContent() ], [ 'Drive here free', 'Real 3D Earth 1 free try' ] );
+		assert.match( await city.getAttribute( 'href' ), /^\/city\/\?place=37\.8\d+,-122\.4\d+&name=Golden%20Gate%20Bridge&go=1$/ );
+		await go.click();
+		const notice = page.locator( '#notice[data-kind="used-up"]' );
+		await notice.waitFor( { timeout: 30000 } );
+		assert.equal( await notice.locator( '.title' ).textContent(), 'You\'ve had your free try of the real Earth' );
+		assert.equal( await notice.locator( '.countdown' ).isVisible(), false );
+		await notice.locator( 'button', { hasText: 'City Drive (free)' } ).waitFor();
+		// Loaded again, the page remembers.
+		await page.reload();
+		await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
+		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
+		await go.waitFor();
+		assert.equal( await go.textContent(), '⭐ Real 3D Earth' );
+		// The Moon's pins have one way to drive.
+		await page.evaluate( () => window.drive.setWorld( 'moon' ) );
+		await page.waitForFunction( () => window.drive.world === 'moon' );
+		await page.locator( '.spots button' ).first().click();
+		await page.waitForFunction( () => document.querySelector( '.pin-card .go' ).textContent === 'Drive here' );
+		assert.equal( await city.isVisible(), false );
+		assert.deepEqual( page.errors, [] );
+		await page.context().close();
+
+	} );
+
 	test( 'Drive here on the Earth asks for the Earth\'s drive then: the robot check again, one visit, Google\'s tiles; never a second one in the page', async () => {
 
 		const asked = [];
@@ -6074,7 +6107,7 @@ describe( 'World Drive with its Worker', () => {
 		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
 		assert.deepEqual( asked, [ { token: TOKEN, globe: true }, { token: TOKEN, fromGlobe: true } ] );
 		assert.equal( await page.evaluate( () => window.drive.earthAsked ), 1 );
-		assert.match( await page.locator( '#toast' ).textContent(), /This is today's free Earth drive/ );
+		assert.match( await page.locator( '#toast' ).textContent(), /This is your free try of the real 3D Earth/ );
 		const roots = () => page.outside.filter( url => url.includes( '/v1/3dtiles/root.json' ) );
 		await page.waitForTimeout( 1500 );
 		assert.equal( roots().length, 1, roots().join( ' ' ) );
@@ -6133,7 +6166,7 @@ describe( 'World Drive with its Worker', () => {
 		// is given back.
 		await driveAt( page, 'Golden Gate Bridge' );
 		await page.waitForFunction( () => window.drive.tiles, null, { timeout: 30000 } );
-		await page.waitForFunction( () => /This is today's free Earth drive: 3 drop-ins while this page stays open/.test( document.querySelector( '#toast' ).textContent ) );
+		await page.waitForFunction( () => /This is your free try of the real 3D Earth: 3 drop-ins while this page stays open/.test( document.querySelector( '#toast' ).textContent ) );
 		await quiet();
 		await shot( page, 'limits-2-first-drop-in' );
 		await page.waitForFunction( () => /so that drop-in didn't count/.test( document.querySelector( '#toast' ).textContent ), null, { timeout: 60000 } );
@@ -6163,51 +6196,35 @@ describe( 'World Drive with its Worker', () => {
 
 		};
 		await drops( 1, null, 'Furka Pass' );
-		await drops( 2, '1 free drop-in on the Earth left today', 'Furka Pass again' );
-		await drops( 3, 'Your last free drop-in on the Earth today', 'Furka Pass a third time' );
+		await drops( 2, '1 free drop-in on the real 3D Earth left', 'Furka Pass again' );
+		await drops( 3, 'Your last free drop-in on the real 3D Earth', 'Furka Pass a third time' );
 		// A challenge's start isn't one of them.
 		await page.evaluate( () => window.drive.toGlobe() );
 		await page.evaluate( () => window.drive.dropIn( { name: 'A challenge', lat: 46.5725, lon: 8.4153, challenge: { id: 'test' } } ) );
 		assert.deepEqual( await used(), { metered: true, used: 3 } );
 		assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
-		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free Earth drive/.test( text ) ), [
-			'This is today\'s free Earth drive: 3 drop-ins while this page stays open. After that it\'s the Moon, Mars, Vesta and Ceres until tomorrow, or the Supporter Pass.',
+		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free try/.test( text ) ), [
+			'This is your free try of the real 3D Earth: 3 drop-ins while this page stays open. After that it comes with the Supporter Pass, and City Drive stays free.',
 			'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.',
-			'1 free drop-in on the Earth left today.',
-			'Your last free drop-in on the Earth today.',
+			'1 free drop-in on the real 3D Earth left.',
+			'Your last free drop-in on the real 3D Earth.',
 		] );
 		// The fourth, from the panel as anyone would: the pass's sheet saying why, still on the globe.
 		await page.evaluate( () => window.drive.toGlobe() );
 		await driveAt( page, 'Furka Pass' );
 		await page.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
-		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used today's 3 free drop-ins on the Earth\. The Moon, Mars, Vesta and Ceres are free/ );
+		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used your 3 free drop-ins on the real 3D Earth\. .*City Drive, the Moon, Mars, Vesta and Ceres are free/ );
 		assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
 		assert.deepEqual( await used(), { metered: true, used: 3 } );
 		await shot( page, 'limits-5-fourth-drop-in-pass' );
 		// Still only the one Earth drive asked for.
 		assert.equal( asked.filter( body => body.fromGlobe ).length, 1 );
-		// Surprise me, with the Earth out for the day: it says so, and its dice land on a free world,
-		// never the Earth or one of the pass's, with a word why.
+		// The free try had, Surprise me goes on as ever: City Drive is there on the Earth. The pin's card
+		// says the real Earth is the pass's now.
 		await page.evaluate( () => document.querySelector( '#pass' ).close() );
-		const surprise = page.locator( '#globe-ui .surprise' );
-		assert.equal( await surprise.textContent(), '🎲 Surprise me: another world' );
-		await surprise.click();
-		await page.waitForFunction( () => window.drive.world !== 'earth', null, { timeout: 60000 } );
-		const landed = await page.evaluate( () => window.drive.world );
-		assert.ok( [ 'moon', 'mars', 'vesta', 'ceres' ].includes( landed ), landed );
-		assert.match( await page.locator( '#toast' ).textContent(), /The Earth's free drives are used up for today, so here's .+ instead: free to drive\./ );
-		await shot( page, 'limits-5b-surprise-another-world' );
-		await flown( page );
-		for ( let k = 0; k < 4; k ++ ) {
-
-			await surprise.click();
-			await page.waitForTimeout( 500 );
-			await flown( page );
-			const now = await page.evaluate( () => window.drive.world );
-			assert.ok( [ 'moon', 'mars', 'vesta', 'ceres' ].includes( now ), now );
-
-		}
-
+		assert.equal( await page.locator( '#globe-ui .surprise' ).textContent(), '🎲 Surprise me' );
+		assert.equal( await page.locator( '.pin-card .go' ).textContent(), '⭐ Real 3D Earth' );
+		assert.equal( await page.locator( '.pin-card .city-here' ).textContent(), 'Drive here free' );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -6226,8 +6243,6 @@ describe( 'World Drive with its Worker', () => {
 		await next.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 60000 } );
 		await next.waitForTimeout( 1500 );
 		await shot( next, 'limits-7-moon-free' );
-		// A visit with no Earth: Surprise me says it goes to another world.
-		assert.equal( await next.locator( '#globe-ui .surprise' ).textContent(), '🎲 Surprise me: another world' );
 		// Mercury, Venus and Phobos are the pass's: picked without it, its sheet.
 		await next.evaluate( () => window.drive.setWorld( 'mercury' ) );
 		await next.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
@@ -6271,9 +6286,9 @@ describe( 'World Drive with its Worker', () => {
 			await page.waitForFunction( () => window.drive?.mode === 'globe', null, { timeout: 90000 } );
 			await driveAt( page, 'Golden Gate Bridge' );
 			await page.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
-			assert.equal( await page.locator( '#notice .title' ).textContent(), reason === 'visitor' ? 'You\'ve had today\'s free Earth drive' : 'Today\'s free Earth drives are used up' );
-			assert.match( await page.locator( '#notice .message' ).textContent(), /The Moon, Mars, Vesta and Ceres are free and unlimited/ );
-			assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Fresh Earth drives in 2 h 2 min' );
+			assert.equal( await page.locator( '#notice .title' ).textContent(), reason === 'visitor' ? 'Today\'s free try here is taken' : 'Today\'s free tries are used up' );
+			assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive is free, as often as you like, and the Moon, Mars, Vesta and Ceres are free too/ );
+			assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Free tries again in 2 h 2 min' );
 			if ( reason === 'visitor' ) await shot( page, 'drive-notice-used-up-drive-here' );
 			// Back on the globe of the Earth, the pin still there, no tiles and nothing of Google's.
 			await page.waitForFunction( () => window.drive.mode === 'globe' );
@@ -6324,9 +6339,9 @@ describe( 'World Drive with its Worker', () => {
 		const canvases = await page.locator( 'canvas' ).count();
 		await pickWorld( page, 'earth' );
 		await page.locator( '#notice[data-kind="used-up"]' ).waitFor();
-		assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free Earth drives are used up' );
-		assert.match( await page.locator( '#notice .message' ).textContent(), /The Moon, Mars, Vesta and Ceres are free and unlimited/ );
-		assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Fresh Earth drives in 5 h 2 min' );
+		assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free tries are used up' );
+		assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive is free, as often as you like, and the Moon, Mars, Vesta and Ceres are free too/ );
+		assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Free tries again in 5 h 2 min' );
 		await shot( page, 'drive-notice-used-up' );
 		assert.equal( await page.evaluate( () => window.drive.world ), 'moon' );
 		assert.equal( await worldShown( page ), 'moon' );
@@ -6353,8 +6368,8 @@ describe( 'World Drive with its Worker', () => {
 		await page.locator( '#toast', { hasText: 'You\'ve had today\'s free Earth drive, so you\'re on the Moon' } ).waitFor();
 		await pickWorld( page, 'earth' );
 		await page.locator( '#notice[data-kind="used-up"]' ).waitFor();
-		assert.equal( await page.locator( '#notice .title' ).textContent(), 'You\'ve had today\'s free Earth drive' );
-		assert.match( await page.locator( '#notice .message' ).textContent(), /one free Earth drive a day/ );
+		assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free try here is taken' );
+		assert.match( await page.locator( '#notice .message' ).textContent(), /one free try of the real 3D Earth, but only one a day/ );
 		assert.deepEqual( page.errors, [] );
 		await page.context().close();
 
@@ -7205,7 +7220,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			const toast = page.locator( '#toast' );
 			await toast.locator( 'button', { hasText: 'Get more' } ).waitFor( { timeout: 60000 } );
-			assert.equal( await toast.textContent(), 'Want more Earth drives? 30 a day for CA$0.99. Get more' );
+			assert.equal( await toast.textContent(), 'Want more of the real Earth? 30 a day for CA$0.99. Get more' );
 			await shot( page, `pass-nudge-${ name }-1-toast` );
 			await toast.locator( 'button' ).click();
 			await page.locator( '#pass[open]' ).waitFor();
@@ -7221,7 +7236,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 			await page.evaluate( () => window.drive.dropIn( { name: 'Furka Pass', lat: 46.5725, lon: 8.4153 } ) );
 			await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 90000 } );
 			await page.waitForTimeout( 4000 );
-			assert.ok( ! ( await toast.textContent() ).includes( 'Want more Earth drives' ) );
+			assert.ok( ! ( await toast.textContent() ).includes( 'Want more of the real Earth' ) );
 			assert.equal( ( await page.evaluate( () => window.drive.stats.counts ) )[ 'pass:nudge' ], undefined );
 			assert.deepEqual( page.errors, [] );
 			await page.context().close();
@@ -7253,7 +7268,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await pro.waitForTimeout( 3000 );
 		await pro.evaluate( () => window.drive.toGlobe() );
 		await pro.waitForTimeout( 1000 );
-		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Want more Earth drives' ) );
+		assert.ok( ! ( await pro.locator( '#toast' ).textContent() ).includes( 'Want more of the real Earth' ) );
 		await pro.context().close();
 
 	} );
@@ -7647,8 +7662,9 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await page.goto( BASE );
 		await onMoon( page );
 		await toEarth( page );
+		await notice( page ).locator( '.account' ).evaluate( el => el.scrollIntoView() );
 		await notice( page ).locator( '.account .stub-google' ).waitFor();
-		assert.equal( await notice( page ).locator( '.title' ).textContent(), 'You\'ve had today\'s free Earth drive' );
+		assert.equal( await notice( page ).locator( '.title' ).textContent(), 'Today\'s free try here is taken' );
 		assert.match( await notice( page ).locator( '.account' ).textContent(), /Have the Supporter Pass\? Sign in to use it here\./ );
 		await shot( page, 'pass-7-used-up-sign-in' );
 		await page.evaluate( () => window.testCredential = 'good-token' );
@@ -7671,7 +7687,8 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		// (Asked again at the Earth's address, orrery-first.js's earthUrl: ?worlds=0 while a plain load
 		// opens on the orrery (ORRERY_FIRST), the plain address since 2026-11-22, when a plain load opens
 		// on the Earth's globe again. supporter=thanks was already taken off.)
-		assert.equal( new URL( page.url() ).search, ORRERY_FIRST ? '?worlds=0' : '' );
+		// (Either since the start test, 2026-12-17: half of plain loads open on the orrery.)
+		assert.ok( [ '', '?worlds=0' ].includes( new URL( page.url() ).search ), page.url() );
 		await page.context().close();
 
 		// A supporter who has had their 30: asked again once, then on the Moon to stay, the Earth's
@@ -7696,16 +7713,17 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await page.locator( '#toast .toast-action', { hasText: 'Get more Earth drives' } ).waitFor();
 		await toEarth( page );
 		await page.locator( '#notice[data-kind="used-up"]' ).waitFor();
+		await notice( page ).locator( '.account' ).evaluate( el => el.scrollIntoView() );
 		await notice( page ).locator( '.account .stub-google' ).waitFor();
-		assert.match( await notice( page ).locator( '.message' ).textContent(), /the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good/ );
-		await notice( page ).locator( 'button', { hasText: 'Get more Earth drives' } ).click();
+		assert.match( await notice( page ).locator( '.message' ).textContent(), /the Supporter Pass you get 30 real Earth drives a day, for 24 hours, monthly or for good/ );
+		await notice( page ).locator( 'button', { hasText: 'Get the Supporter Pass' } ).click();
 		await page.locator( '#pass .buy-day', { hasText: '24 hours: CA$0.89' } ).waitFor();
 		await shot( page, 'pass-8-used-up-pitch' );
 		await page.context().close();
 
 	} );
 
-	test( 'over a cap at Drive here, from the globe: the used-up notice offers the pass too ("Get more Earth drives") with a sign-in; signed in with the pass, the next Drive here asks again', async () => {
+	test( 'over a cap at Drive here, from the globe: the used-up notice offers the pass too ("Get the Supporter Pass") with a sign-in; signed in with the pass, the next Drive here asks again', async () => {
 
 		const visits = [];
 		const page = await supporterPage( { signedInAs: { ...ALICE, supporter: true }, config: { turnstileSiteKey: '1x00000000000000000000AA', mapsOn: true }, visit: route => {
@@ -7723,11 +7741,13 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await page.locator( '.pin-card .go' ).click();
 		const notice = page.locator( '#notice[data-kind="used-up"]' );
 		await notice.waitFor( { timeout: 30000 } );
-		assert.match( await notice.locator( '.message' ).textContent(), /the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good/ );
+		assert.match( await notice.locator( '.message' ).textContent(), /the Supporter Pass you get 30 real Earth drives a day, for 24 hours, monthly or for good/ );
+		// (Google's button is only drawn once it's on screen, and the pitch is taller than this window.)
+		await notice.locator( '.account' ).evaluate( el => el.scrollIntoView() );
 		await notice.locator( '.account .stub-google' ).waitFor();
 		await shot( page, 'pass-9-drive-here-used-up-pitch' );
 		// The pitch: the pass's sheet.
-		await notice.locator( 'button', { hasText: 'Get more Earth drives' } ).click();
+		await notice.locator( 'button', { hasText: 'Get the Supporter Pass' } ).click();
 		await page.locator( '#pass .buy-day' ).waitFor();
 		await page.keyboard.press( 'Escape' );
 		// A supporter on a new browser signs in there: the notice goes, and Drive here asks again.
@@ -7765,7 +7785,7 @@ describe( 'World Drive Supporter Pass: buying and signing in', () => {
 		await notice.waitFor( { timeout: 30000 } );
 		assert.equal( await notice.locator( '.title' ).textContent(), 'Sign in to use your Supporter Pass' );
 		assert.match( await notice.locator( '.message' ).textContent(), /Your Supporter Pass \(Alice Example\) stays with your account/ );
-		assert.equal( await notice.locator( 'button', { hasText: 'Get more Earth drives' } ).count(), 0 );
+		assert.equal( await notice.locator( 'button', { hasText: 'Get the Supporter Pass' } ).count(), 0 );
 		await notice.locator( '.account .stub-google' ).waitFor();
 		assert.match( await notice.locator( '.account' ).textContent(), /Your Supporter Pass \(Alice Example\) only works signed in\. Sign in again to use it here\./ );
 		await shot( page, 'pass-10-signed-out-pass-holder' );

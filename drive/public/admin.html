@@ -603,6 +603,8 @@
 				// counted above as they're asked for (Drive here on the Earth), and not as visits again.
 				[ 'Opened on the orrery', num( total( 'visit_kind', 'orrery' ) ), null, false, dailyKey( 'visit_kind', 'orrery' ), 'Visits that opened on the Solar System view.' ],
 				[ 'Opened on the globe', num( total( 'visit_kind', 'globe' ) ), null, false, dailyKey( 'visit_kind', 'globe' ), 'Visits that opened on the globe of the Earth (a link to an Earth place, a challenge or a party).' ],
+				[ 'City Drive opened / driven', `${ num( total( 'city', 'open' ) ) } / ${ num( total( 'city', 'driving' ) ) }`, null, false, dailyKey( 'city', 'open' ), 'Opened from the game (the pin\'s card, the used-up notice), and how many of those got to driving. Opened straight at /city/, it isn\'t counted.' ],
+				[ 'Hours driven in City Drive', num( Math.round( total( 'city', 'play' ) / 3600 ) ), null, false, dailyKey( 'city', 'play' ), 'By visits that came from the game.' ],
 				[ 'Over a cap, no Earth drive', num( total( 'visit_kind', 'moon_daily_cap' ) + total( 'visit_kind', 'moon_visitor_cap' ) ), null, false, dailyKey( 'visit_kind', 'moon_daily_cap' ).map( ( n, i ) => n + dailyKey( 'visit_kind', 'moon_visitor_cap' )[ i ] ), 'Visits turned away from the Earth by the free-drive limit: the people most likely to want the pass.' ],
 				[ 'New players', num( total( 'players' ) ), [ total( 'players' ), earlier( 'players' ) ], false, daily( 'players' ), 'Nicknames picked for the leaderboard.' ],
 				[ 'New accounts', num( total( 'accounts' ) ), [ total( 'accounts' ), earlier( 'accounts' ) ], false, daily( 'accounts' ), 'Google or username sign-ups.' ],

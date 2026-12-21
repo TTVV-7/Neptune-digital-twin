@@ -891,9 +891,9 @@ an Earth challenge's start), then keeps it for the rest of the page: about a qua
 drop in, and those on the other worlds needn't pay either. The built site holds no key: the page
 gets a free visit as it loads (after a Cloudflare Turnstile check: the leaderboard, stats and
 driving with others go by it), and at that first Earth drive the Worker hands the key out after
-another check, only while the day's Earth drives are under a cap for everyone (300) and for each
-visitor (1); over a cap the page says today's free Earth drives are used up and offers the Moon, and
-the other worlds are never limited (their ground is our own, so it costs nothing to stream).
+another check: one free try a player, ever, then the Supporter Pass (and under a day's cap for
+everyone). City Drive, our own cities built from open map data, is free with no limit and is the
+Earth's main button. The other worlds are never limited (their ground is our own, so it costs nothing to stream).
 Teleporting moves the loaded world rather than loading a new one, so it costs nothing extra. Place search goes through the
 Worker to OpenStreetMap's Nominatim, cached and at most once a second. A leaderboard keeps each
 player's best stunt run today, this week and all time (a nickname, no sign-up) in a D1 database,
@@ -1143,9 +1143,9 @@ handling its own way and each with moving parts of its own; every look in the Ga
 once (paint, finishes from satin to chrome and colour-shift, decals, rims, a neon underglow in eight
 colours and a rainbow, horns, seventeen more boost styles, flame colours and trails, some of which
 levels unlock over time), +50% XP, a ⭐ on the leaderboard and 30 Earth drives a day, even past the
-day's cap for everyone (everyone else gets one, then the Moon, Mars, Vesta and Ceres, which are
-free). It's offered where it matters most, as a visit runs out of Earth drives ("Get more Earth
-drives"), and bought with a Stripe Payment Link (from any country) after signing in, so it's yours
+day's cap for everyone (everyone else gets one free try, then City Drive, the Moon, Mars, Vesta and
+Ceres, which are free). It's offered where it matters most, once the free try of the real Earth is had ("Get the Supporter
+Pass"), and bought with a Stripe Payment Link (from any country) after signing in, so it's yours
 in any browser; Stripe's signed webhook records it. Signing in is with
 Google or with a **username and password** (PBKDF2-SHA-256 at the Workers runtime's most, 100,000
 iterations, with a salt of its own; guessing slowed per address and per username without letting a

@@ -15,7 +15,7 @@ import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
-import { earthUrl } from './orrery-first.js';
+import { CITY_VISIT, EARTH_TRIED, earthUrl, readStored, writeStored } from './orrery-first.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createAtmosphereSky } from './atmosphere-sky.js';
@@ -62,14 +62,14 @@ import { setUpLeaderboard } from './leaderboard.js';
 import { BUILD_WHY, DAY_PRICE, buyArea, onPassOpen, openPass } from './pass.js';
 import { fillAccountArea, fillBuyArea, linkPlayer, onLinked, setUpSupporter } from './supporter.js';
 import { setUpMePanel } from './me-panel.js';
-import { isPro, onProChange } from './pro.js';
+import { isPro, onProChange, seenPro } from './pro.js';
 import { applyLook } from './paint.js';
 import { groundGlow, liftGlow } from './underglow.js';
 import { createProgress, onLevelChange } from './progress.js';
 import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
-import { formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
+import { cityUrl, formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
 import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
@@ -1038,14 +1038,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		onSearch: kind => stats.add( 'search', kind ),
 		onQuick: kind => stats.add( 'quick', kind ),
 		onAchievements: () => openAchievements(),
-		// The Earth out for the rest of the day: no Earth this visit, its Earth drive turned away (over a
-		// cap), or a free drive's drop-ins used up.
-		earthOut: () => !! earthClosed || !! earthVisit?.refused?.() || earthMetered && ! isPro() && earthDrops >= FREE_EARTH_DROPS,
+		// The Earth shut this whole visit. (Not once the real Earth's free try is had: City Drive is
+		// there on the Earth as often as you like, so the dice go on landing there.)
+		earthOut: () => !! earthClosed,
+		// The real 3D Earth for the pin's card (panel.js): the pass's (or the owner's, or a page with no
+		// Worker to ask), the free try had on this page, one to have, or had.
+		realEarth: () => isPro() || seenPro() || tiles && ! earthMetered ? 'mine'
+			: earthMetered && earthDrops < FREE_EARTH_DROPS ? 'open'
+				: earthMetered || earthVisit?.refused?.() || readStored( EARTH_TRIED ) ? 'pass' : 'try',
+		// Off to City Drive: counted, and this visit's token left for its page to count its driving with.
+		onCity: () => {
+
+			stats.add( 'city', 'open' );
+			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+
+		},
 		// Surprise me's dice on another world: the play stats, and (from a used-up Earth) a word why.
 		onSurprise: ( spot, { from, earthOut: out } ) => {
 
 			stats.add( 'quick', out ? 'surprise_earth_out' : 'surprise_away' );
-			if ( out && from === EARTH ) screens.toast( `The Earth's free drives are used up for today, so here's ${ TheWorld( spot.world ) } instead: free to drive.`, 6000 );
+			if ( out && from === EARTH ) screens.toast( `The Earth is shut for this visit, so here's ${ TheWorld( spot.world ) } instead: free to drive.`, 6000 );
 
 		},
 	} );
@@ -2209,7 +2221,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (A pass's Earth drives a day: PER_VISITOR_DAILY_SUPPORTER, 30, a day pass's too.)
 		const offer = day ? `30 a day for ${ day.price || DAY_PRICE }` : '30 a day with the Supporter Pass';
 		stats.add( 'pass', 'nudge' );
-		screens.toast( `Want more Earth drives? ${ offer }.`, 12000, { label: 'Get more', onClick: () => {
+		screens.toast( `Want more of the real Earth? ${ offer }.`, 12000, { label: 'Get more', onClick: () => {
 
 			stats.add( 'pass', 'nudge_open' );
 			passFromNudge = true;
@@ -3600,7 +3612,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function drivesLeft( left ) {
 
 		if ( left !== null ) earthMetered = true;
-		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is today's free Earth drive: ${ FREE_EARTH_DROPS } drop-ins while this page stays open. After that it's ${ listOf( FREE_OFF_EARTH ) } until tomorrow, or the Supporter Pass.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
+		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is your free try of the real 3D Earth: ${ FREE_EARTH_DROPS } drop-ins while this page stays open. After that it comes with the Supporter Pass, and City Drive stays free.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
 
 	}
 
@@ -3619,14 +3631,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			earthDrops ++;
 			panel.earthChanged();
 			const left = FREE_EARTH_DROPS - earthDrops;
-			if ( left <= 1 ) screens.toast( left === 0 ? 'Your last free drop-in on the Earth today.' : '1 free drop-in on the Earth left today.', 5000 );
+			if ( left <= 1 ) screens.toast( left === 0 ? 'Your last free drop-in on the real 3D Earth.' : '1 free drop-in on the real 3D Earth left.', 5000 );
 			return true;
 
 		}
 
 		stats.add( 'pass', 'pitch' );
 		stats.add( 'problem', 'drops_used' );
-		openPass( `You've used today's ${ FREE_EARTH_DROPS } free drop-ins on the Earth. ${ listOf( FREE_OFF_EARTH ).replace( /^./, c => c.toUpperCase() ) } are free, or keep driving the Earth with the Supporter Pass.` );
+		openPass( `You've used your ${ FREE_EARTH_DROPS } free drop-ins on the real 3D Earth. Keep driving it with the Supporter Pass. City Drive, ${ listOf( FREE_OFF_EARTH ) } are free.` );
 		return false;
 
 	}
@@ -5744,6 +5756,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		get earthDrops() {
 
 			return { metered: earthMetered, used: earthDrops };
+
+		},
+		// City Drive at the pin (or its own menu), for the used-up notice (boot.js).
+		goCity: () => {
+
+			stats.add( 'city', 'open' );
+			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+			location.assign( cityUrl( globe.pin && ! offEarth() ? globe.pin : null ) );
 
 		},
 		// The pass's sheet, opened from the used-up notice's pitch (boot.js), counted as that.

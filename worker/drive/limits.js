@@ -719,7 +719,7 @@ async function hmacHex( key, text ) {
 }
 
 // Seconds (at least 1) from `now` to midnight UTC, when the counts start again.
-function untilMidnight( now ) {
+export function untilMidnight( now ) {
 
 	return Math.max( 1, Math.ceil( ( ( Math.floor( now / DAY ) + 1 ) * DAY - now ) / 1000 ) );
 
