@@ -381,13 +381,14 @@ function bonusWords( world ) {
 // (earthVisit). outcome: postVisit's { retryAfter, reason }; world: the free world its button names,
 // onMoon what it does; onPass, with signing in set up, its "Get the Supporter Pass" (main.js's
 // pitchPass: the pass's sheet).
+// (A pass holder signed out is only asked to sign in again: no City Drive button pushing it off screen.)
 function usedUpNotice( { retryAfter, reason }, { world, onMoon, onCity, onPass, coins = null } ) {
 
 	// This browser was last signed in with the pass (supporter.js): signed out, it's counted as anyone
 	// else's, so the notice asks them to sign in again (its account area has the sign-in) and doesn't
 	// pitch a pass they've paid for already.
 	const passName = onPass ? passHere() : null;
-	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onCity, onPass: passName === null ? onPass : undefined, passName, coins } );
+	screens.notice( 'used-up', { retryAfter, reason, world, onMoon, onCity: passName === null ? onCity : undefined, onPass: passName === null ? onPass : undefined, passName, coins } );
 
 }
 
