@@ -10,8 +10,8 @@ export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
 		street: [ [ 'maple', 0.82 ], [ 'cherry', 0.18 ] ],
-		park: [ [ 'maple', 0.7 ], [ 'fir', 0.15 ], [ 'cherry', 0.15 ] ],
-		forest: [ [ 'fir', 0.62 ], [ 'cedar', 0.33 ], [ 'maple', 0.05 ] ],
+		park: [ [ 'maple', 0.58 ], [ 'fir', 0.12 ], [ 'cherry', 0.15 ], [ 'oak', 0.08 ], [ 'birch', 0.07 ] ],
+		forest: [ [ 'fir', 0.48 ], [ 'cedar', 0.3 ], [ 'spruce', 0.12 ], [ 'maple', 0.05 ], [ 'birch', 0.05 ] ],
 		each: { park: 220, forest: 90 },
 		forests: [ [ 49.2935, - 123.1615, 49.3165, - 123.1180 ] ],	// Stanley Park
 		gap: 14,
@@ -22,8 +22,8 @@ export const LOOKS = {
 	'southern-california': {
 		name: 'Southern California',
 		street: [ [ 'palm', 0.5 ], [ 'jacaranda', 0.18 ], [ 'maple', 0.32 ] ],
-		park: [ [ 'palm', 0.3 ], [ 'maple', 0.48 ], [ 'jacaranda', 0.22 ] ],
-		forest: [ [ 'maple', 0.7 ], [ 'palm', 0.3 ] ],
+		park: [ [ 'palm', 0.3 ], [ 'maple', 0.33 ], [ 'oak', 0.15 ], [ 'jacaranda', 0.22 ] ],
+		forest: [ [ 'oak', 0.4 ], [ 'maple', 0.3 ], [ 'palm', 0.3 ] ],
 		each: { park: 380, forest: 200 },
 		forests: [],
 		gap: 17,
@@ -50,7 +50,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	if ( dry > 0.45 ) return {
 		name: 'Desert',
 		street: far < 37 ? [ [ 'palm', 0.35 ], [ 'maple', 0.65 ] ] : [ [ 'maple', 1 ] ], park: [ [ 'maple', 0.8 ], [ 'palm', far < 37 ? 0.2 : 0 ], [ 'cedar', far < 37 ? 0 : 0.2 ] ],
-		forest: [ [ 'maple', 0.7 ], [ 'cedar', 0.3 ] ],
+		forest: [ [ 'maple', 0.4 ], [ 'pine', 0.3 ], [ 'cedar', 0.3 ] ],
 		each: { park: 700, forest: 320 }, forests: [], gap: 30, under: 0.15,
 		ground: { yard: 0xb4a780, green: 0x93a065, dry: 1 },
 	};
@@ -67,28 +67,29 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
 	if ( drySummer && ! high ) return {
 		name: 'Dry-summer coast',
-		street: [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ], park: [ [ 'maple', 0.74 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ] ],
-		forest: [ [ 'maple', 0.86 ], [ 'cedar', 0.14 ] ],
+		street: [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ], park: [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
+		forest: [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
 		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62,
 		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7 },
 	};
 	if ( far > 56 || high ) return {
 		name: 'Northern woods',
-		street: [ [ 'maple', 0.9 ], [ 'cherry', 0.1 ] ], park: [ [ 'maple', 0.65 ], [ 'fir', 0.35 ] ],
-		forest: [ [ 'fir', 0.8 ], [ 'cedar', 0.08 ], [ 'maple', 0.12 ] ],
+		street: [ [ 'maple', 0.9 ], [ 'cherry', 0.1 ] ], park: [ [ 'maple', 0.4 ], [ 'birch', 0.25 ], [ 'fir', 0.2 ], [ 'pine', 0.15 ] ],
+		forest: [ [ 'fir', 0.45 ], [ 'spruce', 0.25 ], [ 'pine', 0.12 ], [ 'birch', 0.1 ], [ 'aspen', 0.05 ], [ 'cedar', 0.03 ] ],
 		each: { park: 260, forest: 95 }, forests: [], gap: 16, under: 0.3,
 	};
 	if ( far > 35 ) return {
 		name: 'Temperate',
-		street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.8 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ],
-		forest: raised > 900 ? [ [ 'fir', 0.5 ], [ 'maple', 0.42 ], [ 'cedar', 0.08 ] ] : [ [ 'maple', 0.78 ], [ 'fir', 0.2 ], [ 'cherry', 0.02 ] ],
+		street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.55 ], [ 'oak', 0.15 ], [ 'birch', 0.1 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ],
+		forest: raised > 900 ? [ [ 'fir', 0.35 ], [ 'spruce', 0.2 ], [ 'pine', 0.1 ], [ 'maple', 0.2 ], [ 'birch', 0.1 ], [ 'cedar', 0.05 ] ]
+			: [ [ 'maple', 0.35 ], [ 'oak', 0.25 ], [ 'birch', 0.12 ], [ 'aspen', 0.06 ], [ 'fir', 0.12 ], [ 'pine', 0.08 ], [ 'cherry', 0.02 ] ],
 		each: { park: 240, forest: 100 }, forests: [], gap: 15, under: 0.35,
 	};
 	if ( far > 23.5 ) return { ...LOOKS[ 'southern-california' ], name: 'Dry subtropics' };
 	return {
 		name: 'Tropics',
 		street: [ [ 'palm', 0.35 ], [ 'maple', 0.5 ], [ 'jacaranda', 0.15 ] ], park: [ [ 'maple', 0.6 ], [ 'palm', 0.3 ], [ 'jacaranda', 0.1 ] ],
-		forest: [ [ 'maple', 0.8 ], [ 'palm', 0.2 ] ],
+		forest: [ [ 'maple', 0.5 ], [ 'oak', 0.3 ], [ 'palm', 0.2 ] ],
 		each: { park: 260, forest: 85 }, forests: [], gap: 15, under: 0.45,
 		sand: { kind: 'palm', each: 1400 },
 		ground: { yard: 0x7fae5c, green: 0x6fa655 },

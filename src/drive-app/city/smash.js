@@ -57,8 +57,8 @@ export const SMASH = {
 	dumpster: [ 'Dumpster', 60, 1, 0.08 ],
 	forklift: [ 'Forklift', 80, 1.1, 0.1 ],
 	shelter: [ 'Bus shelter', 70, 1.4, 0.08 ],
-	car: [ 'Parked car', 100, 1, 0.18 ],
-	truck: [ 'Parked truck', 200, 1.3, 0.4 ],
+	car: [ 'Parked car', 100, 1, 0.4 ],
+	truck: [ 'Parked truck', 200, 1.3, 0.65 ],
 	motorcycle: [ 'Motorbike', 60, 0.6, 0.04 ],
 };
 
@@ -66,6 +66,7 @@ export const SMASH = {
 export const WORTH = {
 	lamp: [ 'Street lamp', 40 ], signal: [ 'Traffic light', 60 ], bench: [ 'Bench', 30 ], stop: [ 'Bus stop', 30 ], hydrant: [ 'Hydrant', 50 ],
 	traffic: [ 'Car', 150 ], bus: [ 'Bus', 300 ],
+	treeStop: [ 'Tree hit', 100 ], treeFelled: [ 'Tree felled', 200 ], sapling: [ 'Sapling', 25 ],
 };
 
 const CELL = 12;
@@ -206,11 +207,24 @@ export function startSmash( group, at, onScore = () => {} ) {
 		velocity.x += ( - item.e + car.east ) * fast * 0.12;
 		velocity.z += ( item.n - car.north ) * fast * 0.12;
 		const spin = new Vector3( Math.random() - 0.5, ( Math.random() - 0.5 ) * 0.6, Math.random() - 0.5 ).normalize().multiplyScalar( heavy ? 1.5 + Math.random() : 4 + Math.random() * 6 );
+		const vehicle = item.name === 'car' || item.name === 'truck';
+		if ( vehicle ) {
+
+			// A parked car is a ton and more: shoved along and turned about its middle, flat on its
+			// wheels, lifted (and rolled) only by a really fast hit.
+			const shove = fast * ( item.name === 'truck' ? 0.25 : 0.5 ) + 1;
+			velocity.set( - Math.sin( angle ) * sign * shove, fast > 25 ? 1 + ( fast - 25 ) * 0.18 : 0.3, Math.cos( angle ) * sign * shove );
+			velocity.x += ( - item.e + car.east ) * fast * 0.06;
+			velocity.z += ( item.n - car.north ) * fast * 0.06;
+			spin.set( ( Math.random() - 0.5 ) * ( fast > 30 ? 2 : 0.2 ), ( Math.random() < 0.5 ? - 1 : 1 ) * ( 0.6 + Math.random() * 1.4 ), ( Math.random() - 0.5 ) * ( fast > 30 ? 2 : 0.2 ) );
+			if ( item.name === 'truck' ) spin.multiplyScalar( 0.5 );
+
+		}
 		const rest = Math.max( 0.12, Math.min( box.size.x * size.x, box.size.y * size.y, box.size.z * size.z ) * 0.5 );
 		flying.add( { item, body, mesh, velocity, spin, rest, age: 0, lying: false } );
 		if ( flying.size > MOST ) for ( const piece of flying ) if ( piece.body ) { clear( piece ); break; }
 
-		if ( item.name === 'car' || item.name === 'truck' ) crash.burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 22, bus: item.name === 'truck' } );
+		if ( vehicle ) crash.burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 40, bus: item.name === 'truck' } );
 		if ( Number.isFinite( car.speed ) ) car.speed *= 1 - loss;
 		if ( points ) onScore( label, points ), api.hits ++;
 

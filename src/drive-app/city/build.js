@@ -638,6 +638,9 @@ diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 // deck under them), and lines down the middle of the wider ones.
 function buildRoads( city, colliders, group, at ) {
 
+	// (Streets in a place built from the open map lie level across: place.js graded the ground to them.)
+	const graded = !! city.graded;
+
 	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
 	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
 
@@ -933,7 +936,10 @@ function buildRoads( city, colliders, group, at ) {
 			const lb = b.clone().add( sides[ i + 1 ] ), rb = b.clone().sub( sides[ i + 1 ] );
 			// Each edge over the ground at that edge (not the centre line's), so a street across a slope
 			// neither sinks into the hill on one side nor floats on the other. Bridges stay level.
-			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
+			// A street in a place built from the open map lies level across (place.js cut its shelf in
+			// the hill), unless what's left of the hill still rises over an edge (the ground's a height
+			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
+			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
 			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
