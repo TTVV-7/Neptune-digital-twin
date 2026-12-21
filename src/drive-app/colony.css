@@ -399,8 +399,9 @@ body.colony-viewing #pause {
 }
 
 #colony-view .cv-note {
-	top: calc( max( 10px, env( safe-area-inset-top ) ) + 92px );
+	top: 44%;
 	border-left-color: #5dff7a;
+	pointer-events: none;
 }
 
 #colony-view .cv-info {
@@ -773,13 +774,8 @@ body.colony-viewing .lens {
 
 	#colony-view .cv-next,
 	#colony-view .cv-note {
-		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
 		font-size: 12px;
 		padding: 5px 10px;
-	}
-
-	#colony-view .cv-note {
-		top: calc( max( 10px, env( safe-area-inset-top ) ) + 44px );
 	}
 
 	#colony-view .cv-next:has( + .cv-note:not( [hidden] ) ) {
@@ -1177,8 +1173,9 @@ body.colony-viewing .lens {
 	background: #2fae55;
 }
 
+/* (Clear of the goal card and its button, whatever its height.) */
 #colony-view .cv-goal ~ .cv-note {
-	top: calc( max( 10px, env( safe-area-inset-top ) ) + 150px );
+	top: 44%;
 }
 
 #colony-view .cv-store small.cap {
@@ -1318,7 +1315,6 @@ body.colony-viewing .lens {
 	padding: 6px 10px;
 	font-size: 13px;
 	border: 0;
-	border-left: 3px solid #ffcf80;
 	border-radius: 10px;
 	background: rgba( 22, 12, 8, 0.88 );
 	backdrop-filter: blur( 8px );
@@ -1330,10 +1326,6 @@ body.colony-viewing .lens {
 	box-shadow: 0 3px 12px rgba( 0, 0, 0, 0.35 );
 }
 
-#colony-view .cv-news-chip.wish { border-left-color: #7fe3a0; }
-#colony-view .cv-news-chip.event { border-left-color: #6fe0ff; }
-#colony-view .cv-news-chip.site { border-left-color: #ffb740; }
-#colony-view .cv-news-chip.far { border-left-color: #c58bff; }
 
 #colony-view .cv-info p.plot-wish {
 	margin: 0 0 6px;
@@ -1358,4 +1350,44 @@ body.colony-viewing .lens {
 
 #colony-view .cv-info button.plot-survey:disabled {
 	opacity: 0.45;
+}
+
+#colony-view .cv-fix {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: calc( 100% + 8px );
+	box-sizing: border-box;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: rgba( 22, 12, 8, 0.9 );
+	color: #fff;
+	pointer-events: auto;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+#colony-view .cv-fix[hidden] {
+	display: none;
+}
+
+#colony-view .cv-fix p {
+	flex: 1 0 100%;
+	margin: 0;
+}
+
+#colony-view .cv-fix button {
+	flex: 1 1 auto;
+	padding: 8px 10px;
+	border: 0;
+	border-radius: 9px;
+	font: inherit;
+	font-weight: 600;
+	color: #fff;
+	background: rgba( 255, 255, 255, 0.16 );
+}
+
+#colony-view .cv-fix button.cv-fix-move {
+	background: #d9772f;
 }

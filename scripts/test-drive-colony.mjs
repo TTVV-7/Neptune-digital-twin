@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import * as R from '../src/drive-app/colony-rules.js';
 import { stormAt } from '../src/drive-app/mars-weather-rules.js';
-import { scoutColony, goalColony, exploreColony, supplyColony, eventColony, outpostColony, martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
+import { scoutColony, goalColony, exploreColony, supplyColony, eventColony, replanColony, restartColony, outpostColony, martianColony, discoverColony, aidColony, buildColony, cargoColony, exportColony, fillColony, landColony, postColony, removeColony, researchColony, importColony, sellColony, terraformColony, unloadColony } from '../worker/drive/colony.js';
 
 const T0 = Date.UTC( 2026, 11, 17, 12 );
 // Most of these test the systems, not the light: their colonies have all the old land (lit -3 to 12),
@@ -1610,7 +1610,9 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 
 	test( 'the bigger buildings go up as sites: done when due, or at once when you drive materials out', () => {
 
-		let c = rich( 1 );
+		// (A colony that's only just landed builds everything at once: sites come with a Base.)
+		assert.equal( R.build( { ...rich( 1 ), places: [ { k: 'drill', x: 2, y: 7 } ] }, 'smelter', 6, 7, calm ).colony.sites.length, 0 );
+		let c = rich( 3 );
 		// Small things are still there at once.
 		let r = R.build( c, 'drill', 2, 7, calm );
 		assert.ok( r.ok && ! r.due && r.colony.places.length === 1 );
@@ -1739,14 +1741,17 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 
 	test( 'colonists ask for things by name, and pay toward them when you build it', () => {
 
-		let c = rich( 2 );
+		// (Not till the guide's done and the colony's a Base.)
+		assert.equal( R.wishNow( { ...rich( 3 ), people: 4 }, calm ), null );
+		assert.equal( R.wishNow( { ...rich( 2 ), people: 4, goals: R.GOALS.map( goal => goal.id ) }, calm ), null );
+		let c = { ...rich( 3 ), goals: R.GOALS.map( goal => goal.id ) };
 		assert.equal( R.wishNow( c, calm ), null );
 		c.people = 4;
 		c.stock.oxygen = c.stock.food = 1e6;
 		const wish = R.wishNow( c, calm );
 		assert.ok( wish && R.FOLK.includes( wish.who ) && wish.why && wish.pay >= 30 );
 		assert.ok( R.openPlots( c ).some( plot => plot.k === wish.k ) );
-		assert.ok( ( R.kindOf( wish.k ).level ?? 1 ) <= 2 );
+		assert.ok( ( R.kindOf( wish.k ).level ?? 1 ) <= 3 );
 		// The same wish while it's open, whatever else you build.
 		const other = R.openPlots( c ).find( plot => plot.k !== wish.k && ! R.buildBlock( c, plot.k, plot.x, plot.y ) );
 		let r = R.build( c, other.k, other.x, other.y, calm + 1000 );
@@ -1765,7 +1770,7 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 		assert.ok( R.wishNow( r.colony, calm + R.WISH_EVERY + 4000 ) );
 		assert.deepEqual( R.readColony( R.tidy( r.colony, calm ) ).wishes, [ wish.id ] );
 		// Every building a colonist could ask for has its line.
-		for ( let i = 0; i < 60; i ++ ) assert.ok( R.wishNow( { ...rich( 6 ), people: 5, explored: [ 'basin', 'works', 'cut', 'pit' ] }, calm + i * R.WISH_EVERY )?.why );
+		for ( let i = 0; i < 60; i ++ ) assert.ok( R.wishNow( { ...rich( 6 ), people: 5, goals: R.GOALS.map( goal => goal.id ), explored: [ 'basin', 'works', 'cut', 'pit' ] }, calm + i * R.WISH_EVERY )?.why );
 
 	} );
 
@@ -1794,6 +1799,39 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 
 	} );
 
+	test( 'a calm game: the new things come one at a time, and an old colony can move onto the plan or start over', () => {
+
+		// One flag at a time, and none till the guide asks for one.
+		assert.deepEqual( R.farShown( rich( 2 ) ), [] );
+		const asked = { ...rich( 2 ), goals: R.GOALS.slice( 0, R.GOALS.findIndex( goal => goal.id === 'explore' ) ).map( goal => goal.id ) };
+		assert.equal( R.farShown( asked ).length, 1 );
+		assert.ok( R.farOpen( asked ).length > 1 );
+		assert.equal( R.farShown( { ...asked, explored: R.farShown( asked ).map( one => one.id ) } ).length, 1 );
+		// Nothing happens on the plain till the colony's a Base.
+		for ( let i = 0; i < 20; i ++ ) assert.equal( R.eventAt( { ...rich( 2 ), hauled: 3 }, calm + i * R.EVENT_EVERY ), null );
+		// A colony from before the plan: its buildings move to plots of their kind, Mk and all.
+		const old = { ...rich( 3 ), zones: { '1,1': 'i' }, places: [ { k: 'solar', x: 6, y: 6, mk: 2 }, { k: 'solar', x: 3, y: 3 }, { k: 'drill', x: 2, y: 8 }, { k: 'depot', x: 7, y: 3 }, { k: 'habitat', x: 0, y: 0 } ] };
+		assert.deepEqual( R.offPlan( old ).map( place => place.k ), [ 'solar', 'depot', 'habitat' ] );
+		const r = R.replan( old, calm );
+		assert.ok( r.ok );
+		assert.equal( r.moved, 2 );
+		assert.equal( r.sold, 1 );
+		assert.deepEqual( R.offPlan( r.colony ), [] );
+		assert.deepEqual( r.colony.zones, {} );
+		assert.ok( r.colony.places.some( place => place.k === 'solar' && place.mk === 2 && R.plotAt( place.x, place.y ).k === 'solar' ) );
+		assert.ok( r.colony.places.some( place => place.k === 'solar' && place.x === 3 && place.y === 3 ) );
+		assert.equal( new Set( r.colony.places.map( place => `${ place.x },${ place.y }` ) ).size, 4 );
+		assert.equal( r.colony.stock.cash, old.stock.cash + 50 );
+		assert.equal( r.colony.spent, old.spent );
+		assert.equal( R.replan( r.colony, calm ).reason, 'none' );
+		// Or a clean start.
+		const again = R.restart( { ...old, exported: 40 }, calm + 5 ).colony;
+		assert.deepEqual( again.places, [] );
+		assert.equal( again.stock.cash, R.START.cash );
+		assert.equal( again.exported, 40 );
+
+	} );
+
 	test( 'the Worker: exploring, supplying a site, an event', async () => {
 
 		const base = d1();
@@ -1809,16 +1847,16 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 		await call( buildColony, base, { ...me, kind: 'drill', x: 2, y: 7 }, calm + 3000 );
 		res = await call( buildColony, base, { ...me, kind: 'smelter', x: 6, y: 7 }, calm + 4000 );
 		assert.equal( res.status, 200, JSON.stringify( res.body ) );
-		assert.equal( res.body.due, calm + 4000 + R.buildMs( 'smelter' ) );
-		assert.equal( res.body.colony.sites.length, 1 );
-		res = await call( supplyColony, base, { ...me, x: 6, y: 7 }, calm + 5000 );
-		assert.equal( res.status, 200, JSON.stringify( res.body ) );
-		assert.equal( res.body.pay, R.supplyPay( 'smelter' ) );
 		assert.deepEqual( res.body.colony.sites, [] );
 		assert.equal( ( await call( supplyColony, base, { ...me, x: 6, y: 7 }, calm + 6000 ) ).body.reason, 'none' );
 		assert.equal( ( await call( supplyColony, base, { ...me, x: 'a', y: 7 }, calm + 6000 ) ).status, 400 );
 		assert.equal( ( await call( eventColony, base, { ...me, event: 1 }, calm + 7000 ) ).body.reason, 'gone' );
 		assert.equal( ( await call( eventColony, base, { ...me, event: 'x' }, calm + 7000 ) ).status, 400 );
+		assert.equal( ( await call( replanColony, base, me, calm + 8000 ) ).body.reason, 'none' );
+		assert.equal( ( await call( restartColony, base, me, calm + 9000 ) ).status, 400 );
+		res = await call( restartColony, base, { ...me, sure: true }, calm + 9500 );
+		assert.equal( res.status, 200, JSON.stringify( res.body ) );
+		assert.deepEqual( res.body.colony.places, [] );
 
 	} );
 

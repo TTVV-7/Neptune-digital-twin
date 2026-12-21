@@ -48,10 +48,13 @@ import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
-import { heightHaze } from './haze.js';
+import { hazeSun, heightHaze } from './haze.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
+import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
+import { startDaytime } from './daytime.js';
+import { startChase } from './chase.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -93,6 +96,8 @@ const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // own fog code. ?haze=0 for the plain fog.
 const params = new URLSearchParams( location.search );
 if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: touch ? 0.55 : 0.75 } );
+// The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
+nightLights();
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons' ] );
 if ( shadows ) {
@@ -122,7 +127,7 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false;
-cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, sunShare: () => sky.dome.material.uniforms.sunShare.value } ).then( made => {
+cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.height > - 2 ? sky.dome.material.uniforms.sunShare.value : 0 } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
 	look = made;
@@ -202,6 +207,7 @@ const game = createMainGame( {
 	ride: () => state,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden,
+	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 
 		const open = ! $( 'bigmap' ).hidden;
@@ -257,6 +263,73 @@ const weather = startWeather( {
 
 	},
 } );
+// The time of day (daytime.js): the clock runs while driving, or stays at the time picked from the chip
+// beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
+const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
+if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
+const moving = movingLights();
+scene.add( moving.points );
+function showTime() {
+
+	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time: ' } ), daytime.name );
+
+}
+
+function nextTime() {
+
+	daytime.next();
+	showTime();
+
+}
+
+showTime();
+$( 'time' ).addEventListener( 'click', e => {
+
+	nextTime();
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
+
+} );
+
+function light( dt ) {
+
+	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
+	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
+	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
+	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
+	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
+	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0 );
+	setNight( { night, wet: weather.wet, renderer, reach: scene.fog.far, glowing: [ city?.lights?.heads, moving.points ] } );
+	for ( const material of city?.glowing ?? [] ) material.emissiveIntensity = night * 1.6;
+	moving.begin( camera );
+	if ( night > 0.01 ) {
+
+		city?.lights?.update( camera, dt );
+		const lit = Math.min( 1, night * 1.6 );
+		if ( driver.active ) {
+
+			moving.beams( driver, lit );
+			if ( ! float.on && ! driver.aircraft?.on ) moving.car( driver.east, driver.north, driver.y, driver.heading * Math.PI / 180, driver.front ?? 1.5, driver.rear ?? 1.5, driver.width ?? 1.6, driver.pedal < 0, ( driver.length ?? 4 ) < 3 ? 0.55 : 0.7, Math.min( 1, ( driver.height ?? 1.6 ) * 0.36 ) );
+
+		} else moving.beams( driver, 0 );
+		for ( const other of city?.traffic?.cars ?? [] ) {
+
+			if ( ! other.on || other.knocked || ! Number.isFinite( other.e + other.n + other.y + other.heading ) ) continue;
+			moving.car( other.e, other.n, other.y, other.heading, other.length / 2, other.length / 2, other.width ?? 1.9, other.brake ?? other.speed < 0.5, 1 );
+
+		}
+
+	}
+
+	chase.light( moving, night );
+	moving.end();
+
+}
+
 // What the tyres find: the weather's road, and off the streets the ground itself (sand, grass,
 // fields, a forest floor, marsh, snow: each holds less than asphalt and lets the tail go more).
 // Plain town land is left as it is: the map doesn't say a yard from a paved square.
@@ -374,12 +447,21 @@ driver.onWall = ( into, wall ) => {
 
 };
 
+// Smash enough and the police come after you (chase.js), unless the menu's switch is off.
+const chase = startChase( {
+	parent: scene, camera, driver, hud, stars: $( 'wanted' ), small: touch, shadows, hurt: hurtCar,
+	ground: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, traffic: () => city?.traffic?.cars ?? [], afloat: () => float.on,
+} );
+$( 'police' ).checked = chase.on;
+$( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
+
 // Things knocked over (smash.js) pay as landed tricks do, a moment's worth together: a row of bins
 // is one line, and a bin, a table and a parked car at once are a combo.
 const hits = { kinds: new Map(), since: 0 };
 function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
+	chase.heat( points );
 	// (Cars and the heavier things hurt the car a little too.)
 	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( points >= 200 ? 0.07 : 0.035 );
 	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
@@ -459,6 +541,8 @@ async function openCity( id ) {
 			city.smash?.dispose();
 			city.props?.dispose();
 			city.grass?.dispose();
+			city.lights?.dispose();
+			chase.reset();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
 
@@ -643,7 +727,7 @@ async function openCity( id ) {
 		// The mountains and shores round it, out to the horizon.
 		await stage( 0.66, 'Shaping the mountains' );
 		const far = await loadFar( spec.file );
-		if ( far ) built.group.add( buildFar( far, { haze: SKY } ) );
+		if ( far ) built.group.add( buildFar( far, { haze: AIR } ) );
 		built.farCredit = far?.credit;
 		if ( shadows ) built.group.traverse( o => {
 
@@ -802,7 +886,10 @@ async function openCity( id ) {
 
 		}
 
-		city = { spec, data, ...built };
+		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
+		// Its lamps and shopfronts, for after dark.
+		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
+		if ( city.lights.heads ) built.group.add( city.lights.heads );
 		{
 
 			const ground = [];
@@ -1276,6 +1363,8 @@ renderer.setAnimationLoop( time => {
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();
+	camera.getWorldDirection( ahead );
+	chase.update( dt, { e: - ahead.x, n: ahead.z } );
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
 	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
 	if ( damage.state.wrecked > 0 ) driver.speed = 0;
@@ -1341,6 +1430,7 @@ renderer.setAnimationLoop( time => {
 	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
+	light( dt );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 
@@ -1366,7 +1456,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, damage, weather, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

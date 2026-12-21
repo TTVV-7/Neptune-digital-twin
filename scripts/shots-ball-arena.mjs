@@ -6,6 +6,8 @@
 // car's place and the ball's at each step, with screenshots. Keys are held for a number of frames:
 // SwiftShader runs a few frames a second, and each frame is at most 0.1 s of the game.
 // SPOT=<a Ceres spot's name> for another drop-in; PORT=.
+// MATCH=1: the match against the rival instead (the countdown, the cars held, goals for each
+// side, next goal wins, the result, the Rival switch); without it the rival's off (free play).
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,8 +20,9 @@ const OUT = process.argv[ 2 ] || 'shots';
 const RIDE = process.argv[ 3 ] || 'go-kart';
 const PHONE = process.argv[ 4 ] === 'phone';
 const SPOT = process.env.SPOT || 'Cerealia Facula';
+const MATCH = !! process.env.MATCH;
 mkdirSync( OUT, { recursive: true } );
-const PORT = process.env.PORT ? + process.env.PORT : PHONE ? 5598 : 5596, BASE = `http://127.0.0.1:${ PORT }`;
+const PORT = process.env.PORT ? + process.env.PORT : ( PHONE ? 5598 : 5596 ) + ( process.env.MATCH ? 4 : 0 ), BASE = `http://127.0.0.1:${ PORT }`;
 const vite = await startVite( PORT, {}, 'vite.drive.config.js' );
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 const log = [];
@@ -71,13 +74,14 @@ const onScreen = page => page.evaluate( () => {
 } );
 const inView = at => at.ahead && Math.abs( at.x ) < 0.9 && Math.abs( at.y ) < 0.9;
 const place = ( page, what ) => page.evaluate( what => window.drive.ballRoll.place( what ), what );
-try {
+run: try {
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 } );
-	await context.addInitScript( ride => {
+	await context.addInitScript( ( [ ride, match ] ) => {
+		if ( ! localStorage.getItem( 'world-drive.ball-rival' ) ) localStorage.setItem( 'world-drive.ball-rival', match ? 'on' : 'off' );
 		localStorage.setItem( 'world-drive.vehicle', ride );
 		localStorage.setItem( 'world-drive.pads', 'off' );
 		localStorage.setItem( 'world-drive.tricks', 'on' );
-	}, RIDE );
+	}, [ RIDE, MATCH ] );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => {
 		say( 'pageerror', e.message );
@@ -93,12 +97,125 @@ try {
 	await page.waitForFunction( () => window.drive?.globe && ! window.drive.globe.flight, null, { timeout: 60000 } );
 	await page.locator( '.pin-card .go' ).click();
 	await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 240000 } );
+	// (The match's first moments, before anything else: its countdown is 3 s of the game.)
+	await page.waitForFunction( () => window.drive.ballRoll.state.inside, null, { timeout: 150000, polling: 'raf' } );
+	const first = MATCH ? await page.evaluate( () => {
+		const box = q => {
+			const el = document.querySelector( q );
+			if ( ! el || el.hidden ) return null;
+			const r = el.getBoundingClientRect();
+			return { left: Math.round( r.left ), right: Math.round( r.right ), top: Math.round( r.top ), bottom: Math.round( r.bottom ), text: el.textContent };
+		};
+		const { match, rival } = window.drive.ballRoll.state;
+		return { match, rival, banner: box( '.ball-goal' ), help: box( '.ball-help' ), wide: innerWidth };
+	} ) : null;
+	if ( MATCH ) await page.screenshot( { path: join( OUT, 'm0-countdown.png' ) } );
 	await page.waitForFunction( () => window.drive.ballRoll.state.inside && window.drive.ballRoll.state.model, null, { timeout: 150000 } );
 	await frames( page, 20 );
 	let s = await state( page );
 	say( 'dropped in:', { inside: s.inside, built: s.built, car: carLine( s ), ball: round( s.ball.p ), driverInArena: s.driver.inArena, arena: { floor: + s.arena.floor.toFixed( 1 ), low: + s.arena.low.toFixed( 1 ) } } );
 	check( s.inside && s.driver.inArena && s.car.grounded && Math.abs( s.car.p[ 2 ] ) < 0.1, 'starts inside on the floor at the kickoff' );
 	await page.screenshot( { path: join( OUT, '1-kickoff.png' ) } );
+	if ( MATCH ) {
+
+		const ui = () => page.evaluate( () => {
+			const box = q => {
+				const el = document.querySelector( q );
+				if ( ! el || el.hidden ) return null;
+				const r = el.getBoundingClientRect();
+				return { left: Math.round( r.left ), right: Math.round( r.right ), top: Math.round( r.top ), bottom: Math.round( r.bottom ), text: el.textContent };
+			};
+			return { chip: box( '.ball-chip' ), banner: box( '.ball-goal' ), help: box( '.ball-help' ), wide: innerWidth, high: innerHeight };
+		} );
+		const until = ( test, timeout = 240000 ) => page.waitForFunction( test, null, { timeout, polling: 'raf' } ).catch( () => {} );
+		// The countdown: the rival's there, the controls are on a card, and nothing moves.
+		let u = await ui();
+		say( 'match:', { match: s.match, rival: s.rival, ui: u } );
+		say( 'first moments:', first );
+		check( first.match?.phase === 'ready' && Math.abs( first.rival.p[ 1 ] - 40 ) < 1, 'a match is counting down, the rival on its spot' );
+		check( !! first.help && first.help.left >= 0 && first.help.right <= first.wide, `the controls card is up, on the screen (${ JSON.stringify( first.help ) })` );
+		check( ! first.banner || /^\d/.test( first.banner.text ), `the countdown is up (${ first.banner?.text })` );
+		check( !! s.rival?.shown, 'the rival is drawn' );
+		check( !! u.chip && u.chip.left >= 0 && u.chip.right <= u.wide && /–/.test( u.chip.text ), `the chip has the score, on the screen (${ JSON.stringify( u.chip ) })` );
+		const spot = s.car.p;
+		await hold( page, [ 'w' ], 6 );
+		s = await state( page );
+		if ( s.match.phase === 'ready' ) check( Math.hypot( s.car.p[ 0 ] - spot[ 0 ], s.car.p[ 1 ] - spot[ 1 ] ) < 0.5, 'held through the countdown' );
+		await page.screenshot( { path: join( OUT, 'm1-countdown.png' ) } );
+		await until( () => window.drive.ballRoll.state.match?.phase === 'play' );
+		// Play: both cars go for the ball.
+		await hold( page, [ 'w' ], 30 );
+		s = await state( page );
+		say( 'play:', { match: s.match, car: carLine( s ), rival: s.rival && round( s.rival.p ), ball: round( s.ball.p ) } );
+		check( s.match.phase === 'play' && s.car.p[ 1 ] > spot[ 1 ] + 5, 'driving once it says go' );
+		check( s.rival.p[ 1 ] < 38 || Math.hypot( ...s.rival.v ) > 3, 'the rival is driving too' );
+		check( s.match.left < 180, 'the clock is running' );
+		await page.screenshot( { path: join( OUT, 'm2-play.png' ) } );
+		// Your goal (the one ahead).
+		await place( page, { car: { p: [ 60, 0, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] }, rival: { p: [ - 60, 0, 0 ] }, ball: { p: [ 0, LINE - 30, 2.6 ], v: [ 0, 30, 0 ] } } );
+		await until( () => window.drive.ballRoll.state.scored );
+		await frames( page, 2 );
+		s = await state( page );
+		u = await ui();
+		say( 'your goal:', { match: s.match, goals: s.goals, banner: u.banner?.text } );
+		check( s.match.you === 1 && s.match.rival === 0 && s.goals === 1 && /GOAL!/.test( u.banner?.text ?? '' ), 'your goal counts for you' );
+		await page.screenshot( { path: join( OUT, 'm3-your-goal.png' ) } );
+		await until( () => ! window.drive.ballRoll.state.scored );
+		s = await state( page );
+		check( s.match.phase === 'ready' && Math.abs( s.rival.p[ 1 ] - 40 ) < 1 && Math.abs( s.car.p[ 1 ] + 40 ) < 1, 'a countdown again, both cars back on their spots' );
+		await until( () => window.drive.ballRoll.state.match?.phase === 'play' );
+		// The rival's goal (the one behind).
+		await place( page, { car: { p: [ 60, 0, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] }, rival: { p: [ - 60, 0, 0 ] }, ball: { p: [ 0, - LINE + 30, 2.6 ], v: [ 0, - 30, 0 ] } } );
+		await until( () => window.drive.ballRoll.state.scored );
+		await frames( page, 2 );
+		s = await state( page );
+		u = await ui();
+		say( 'the rival scores:', { match: s.match, goals: s.goals, banner: u.banner?.text } );
+		check( s.match.you === 1 && s.match.rival === 1 && s.goals === 1 && /RIVAL SCORES/.test( u.banner?.text ?? '' ), 'the goal behind counts for the rival' );
+		await page.screenshot( { path: join( OUT, 'm4-rival-goal.png' ) } );
+		await until( () => ! window.drive.ballRoll.state.scored );
+		await until( () => window.drive.ballRoll.state.match?.phase === 'play' );
+		// Time up, level: the next goal wins.
+		await place( page, { match: { left: 0.3 }, car: { p: [ 60, 0, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] }, rival: { p: [ - 60, 0, 0 ] }, ball: { p: [ 0, 60, 2.6 ] } } );
+		await until( () => window.drive.ballRoll.state.match?.extra );
+		s = await state( page );
+		u = await ui();
+		say( 'time up, level:', { match: s.match, chip: u.chip?.text } );
+		check( s.match.extra && /Next goal wins/.test( u.chip?.text ?? '' ), 'level at time: next goal wins' );
+		await place( page, { car: { p: [ 60, 0, 0 ], v: [ 0, 0, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] }, rival: { p: [ - 60, 0, 0 ] }, ball: { p: [ 0, LINE - 30, 2.6 ], v: [ 0, 30, 0 ] } } );
+		await until( () => window.drive.ballRoll.state.match?.phase === 'over' && ! window.drive.ballRoll.state.scored );
+		await frames( page, 2 );
+		s = await state( page );
+		u = await ui();
+		say( 'the result:', { match: s.match, banner: u.banner?.text } );
+		check( s.match.winner === 'you' && /YOU WIN!/.test( u.banner?.text ?? '' ), 'the winning goal ends it: YOU WIN!' );
+		await page.screenshot( { path: join( OUT, 'm5-result.png' ) } );
+		await until( () => window.drive.ballRoll.state.match?.phase === 'ready' );
+		s = await state( page );
+		check( s.match.phase === 'ready' && s.match.you === 0 && s.match.rival === 0 && s.match.left === 180, 'a rematch starts by itself' );
+		// The Rival switch: free play, and back.
+		await page.locator( '.ball-chip .ball-rival' ).click();
+		await frames( page, 3 );
+		s = await state( page );
+		u = await ui();
+		check( ! s.match && ! s.rival && s.inside && ! u.banner, 'Rival off: free play, no rival, no countdown' );
+		await page.screenshot( { path: join( OUT, 'm6-free-play.png' ) } );
+		await hold( page, [ 'w' ], 8 );
+		s = await state( page );
+		check( Math.hypot( ...s.car.v ) > 2, 'free play: driving at once' );
+		await page.locator( '.ball-chip .ball-rival' ).click();
+		await frames( page, 3 );
+		s = await state( page );
+		check( s.match?.phase === 'ready' && s.rival?.shown, 'Rival on: a match again' );
+		// Out: the match ends.
+		await page.locator( '.ball-chip .ball-door' ).click();
+		await frames( page, 6 );
+		s = await state( page );
+		check( ! s.inside && ! s.match, 'out of the arena, the match is over' );
+		say( problems.length ? `PROBLEMS: ${ problems.length }` : 'all checks ok' );
+		break run;
+
+	}
 
 	// Into the ball from the kickoff spot.
 	const before = s.touches;
@@ -174,7 +291,7 @@ try {
 
 	// A power slide: X held with a turn, the nose comes round while it keeps going.
 	await place( page, { car: { p: [ 0, - 100, 0 ], v: [ 0, 35, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] } } );
-	await hold( page, [ 'w', 'd', 'x' ], 6 );
+	await hold( page, [ 'w', 'd', PHONE ? 'x' : 'q' ], 6 );
 	s = await state( page );
 	const off = Math.atan2( s.car.f[ 0 ], s.car.f[ 1 ] ) - Math.atan2( s.car.v[ 0 ], s.car.v[ 1 ] );
 	say( 'power slide:', { car: carLine( s ), sliding: s.sliding, noseOffItsWay: + off.toFixed( 2 ) } );

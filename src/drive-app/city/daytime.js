@@ -1,0 +1,140 @@
+import { Color, MathUtils, Vector3 } from 'three';
+
+// City Drive's time of day. The hour sets where the sun is, and that sets everything else: its light's
+// colour and strength, the sky's, the air's, how far the night's come on (lighting.js's lamps, the
+// lit windows, the headlights). Low in the west it goes gold, then red; after it the sky holds its
+// blue a while; then the moon, a thin cold light, and the stars. Left alone the clock runs, a whole
+// day in about a quarter of an hour (slower through the day than the night), from mid-afternoon; or
+// one time's picked and it stays.
+//
+// The sun goes up to 30 degrees, as over a northern city in autumn: long shadows all day. At START
+// it stands where City Drive's sun always stood.
+
+export const TIMES = [
+	{ id: 'auto', name: 'Auto' },
+	{ id: 'day', name: 'Day', hour: 14.9 },
+	{ id: 'sunset', name: 'Sunset', hour: 19.05 },
+	{ id: 'night', name: 'Night', hour: 22.5 },
+	{ id: 'dawn', name: 'Dawn', hour: 7.1 },
+];
+const START = 14.9;
+const HIGHEST = 30, NOON = 13, HALF_DAY = 6.5;
+const STORAGE = 'city-time';
+
+// By the sun's height (degrees): the light it (or, under the horizon, the moon) gives, the sky's
+// light from above, the sky's colours, how much of the surroundings' reflections show, and the clouds.
+const c = hex => new Color( hex );
+const KEYS = [
+	{ at: - 14, sun: c( 0x9db6ff ), power: 0.42, hemi: 0.2, over: c( 0x6f86c4 ), under: c( 0x20242e ), zenith: c( 0x03060f ), horizon: c( 0x121a2c ), env: 0.2, cloud: c( 0x1c2436 ), shade: c( 0x0b101c ), glow: 0 },
+	{ at: - 7, sun: c( 0x9db6ff ), power: 0.18, hemi: 0.3, over: c( 0x8291cf ), under: c( 0x2b2c36 ), zenith: c( 0x0b1430 ), horizon: c( 0x3a3f66 ), env: 0.28, cloud: c( 0x4a4668 ), shade: c( 0x1f2440 ), glow: 0.35 },
+	{ at: - 2.5, sun: c( 0xff7a45 ), power: 0, hemi: 0.5, over: c( 0xb9a8cf ), under: c( 0x4a4046 ), zenith: c( 0x23386c ), horizon: c( 0xa8788c ), env: 0.42, cloud: c( 0xd98a7c ), shade: c( 0x5b4a6e ), glow: 0.85 },
+	{ at: 2, sun: c( 0xff8648 ), power: 1.9, hemi: 0.62, over: c( 0xd8c0c8 ), under: c( 0x5f5148 ), zenith: c( 0x3a5a94 ), horizon: c( 0xe8a680 ), env: 0.5, cloud: c( 0xffc19a ), shade: c( 0x94708a ), glow: 1 },
+	{ at: 9, sun: c( 0xffbe82 ), power: 3.2, hemi: 0.7, over: c( 0xf4e6dc ), under: c( 0x5d5f50 ), zenith: c( 0x4f7fb8 ), horizon: c( 0xeed3b6 ), env: 0.54, cloud: c( 0xfff0dc ), shade: c( 0xc4b0b0 ), glow: 0.5 },
+	{ at: 24, sun: c( 0xfff0dc ), power: 3.4, hemi: 0.75, over: c( 0xffffff ), under: c( 0x556655 ), zenith: c( 0x5b8fc7 ), horizon: c( 0xdde8ef ), env: 0.55, cloud: c( 0xffffff ), shade: c( 0xc7ccd6 ), glow: 0 },
+];
+
+// Toward the sun at an hour (scene: x west, z north), and its height in degrees.
+export function sunAtHour( hour, target = new Vector3() ) {
+
+	const off = ( ( hour - NOON + 36 ) % 24 ) - 12;
+	const height = HIGHEST * Math.cos( off / HALF_DAY * Math.PI / 2 );
+	const az = off * 11.4 * Math.PI / 180, up = height * Math.PI / 180;
+	target.set( Math.sin( az ) * Math.cos( up ), Math.sin( up ), - Math.cos( az ) * Math.cos( up ) );
+	return Math.max( height, - 30 );
+
+}
+
+// How dark it is for lamps and windows, by the sun's height.
+export const darkness = height => 1 - MathUtils.smoothstep( height, - 4, 5 );
+
+// lights: { sun, hemisphere }; sky: sky.js's; toward: the shared vector to the sun that the walls'
+// shadows, haze and rays read; weather( base ): told the clear sky's numbers each frame it changes;
+// fog: the fog colour the weather starts from; air: another colour kept as it (the mountains').
+export function startDaytime( { lights, sky, toward, base, fog, air } ) {
+
+	let id = 'auto', hour = START, drawn = null, mirrored = null;
+	try { id = localStorage.getItem( STORAGE ) || 'auto'; } catch { /* private mode */ }
+	if ( ! TIMES.some( t => t.id === id ) ) id = 'auto';
+	const at = TIMES.find( t => t.id === id ).hour;
+	if ( at !== undefined ) hour = at;
+	const sun = new Vector3(), moon = new Vector3( - 0.42, 0.72, 0.38 ).normalize();
+	const state = { hour, height: 0, night: 0, id };
+	const mixed = ( key, a, b, t, target ) => target.copy( a[ key ] ).lerp( b[ key ], t );
+
+	function apply() {
+
+		const height = state.height = sunAtHour( hour, sun );
+		let k = 0;
+		while ( k < KEYS.length - 2 && height > KEYS[ k + 1 ].at ) k ++;
+		const a = KEYS[ k ], b = KEYS[ k + 1 ], t = MathUtils.clamp( ( height - a.at ) / ( b.at - a.at ), 0, 1 );
+		// (The sun's own light is out by the time the moon takes over from it.)
+		const moonlit = height < - 2.5;
+		toward.copy( moonlit ? moon : sun );
+		if ( ! moonlit ) { toward.y = Math.max( toward.y, 0.045 ); toward.normalize(); }
+		mixed( 'sun', a, b, t, lights.sun.color );
+		if ( a.at === - 7 ) lights.sun.color.copy( a.sun );
+		base.sun = MathUtils.lerp( a.power, b.power, t );
+		base.sky = MathUtils.lerp( a.hemi, b.hemi, t );
+		base.env = MathUtils.lerp( a.env, b.env, t );
+		mixed( 'over', a, b, t, lights.hemisphere.color );
+		mixed( 'under', a, b, t, lights.hemisphere.groundColor );
+		mixed( 'zenith', a, b, t, base.zenith );
+		mixed( 'horizon', a, b, t, base.horizon );
+		mixed( 'cloud', a, b, t, base.cloud );
+		mixed( 'shade', a, b, t, base.shade );
+		// How bright the day is, for what the weather's looks say as by day.
+		base.dim = MathUtils.lerp( 0.055, 1, MathUtils.smoothstep( height, - 11, 12 ) );
+		fog.copy( base.horizon );
+		air.copy( base.horizon );
+		state.night = darkness( height );
+		const u = sky.dome.material.uniforms;
+		u.sunDir.value.copy( sun );
+		u.moonDir.value.copy( moon );
+		u.night.value = 1 - MathUtils.smoothstep( height, - 9, - 2 );
+		u.glow.value = MathUtils.lerp( a.glow, b.glow, t );
+		drawn = hour;
+
+	}
+
+	apply();
+	return {
+		state,
+		// Each frame. `running`: driving (the clock stands still in the menu). Returns whether what the
+		// city mirrors should be drawn again (sky.refresh()): when it's moved on enough to see.
+		update( dt, running ) {
+
+			if ( id === 'auto' && running ) {
+
+				// Hours a second: the day in some six minutes, dusk and dawn two each, the night four.
+				const h = state.height;
+				hour = ( hour + dt * ( h > 10 ? 8 / 360 : h > - 8 ? 3 / 130 : 8.5 / 240 ) ) % 24;
+
+			}
+
+			if ( drawn === null || Math.abs( hour - drawn ) > 0.002 ) apply();
+			state.hour = hour;
+			if ( mirrored === null || Math.abs( hour - mirrored ) > ( state.height > 10 ? 1.2 : 0.3 ) ) { mirrored = hour; return true; }
+			return false;
+
+		},
+		set( next ) {
+
+			const time = TIMES.find( t => t.id === next );
+			if ( ! time ) return;
+			state.id = id = next;
+			if ( time.hour !== undefined ) hour = time.hour;
+			drawn = null;
+			try { localStorage.setItem( STORAGE, id ); } catch { /* private mode */ }
+
+		},
+		// (For looking: any hour, held.)
+		hold( at ) { state.id = id = 'held'; hour = at; drawn = null; },
+		next() {
+
+			this.set( TIMES[ ( TIMES.findIndex( t => t.id === id ) + 1 ) % TIMES.length ].id );
+
+		},
+		get name() { return TIMES.find( t => t.id === id )?.name ?? `${ hour.toFixed( 1 ) } h`; },
+	};
+
+}

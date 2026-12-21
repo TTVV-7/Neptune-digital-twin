@@ -75,7 +75,7 @@ async function clear( name ) {
 		await phone.waitForTimeout( 300 );
 		const over = await phone.evaluate( () => {
 
-			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #weather, .dhud-cluster, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth );
+			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #weather, #time, #damage:not( [hidden] ), .dhud-cluster, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth );
 			const boxes = all.map( b => [ b.className || b.id || b.textContent.trim(), b.getBoundingClientRect() ] );
 			const hits = [];
 			for ( const [ i, [ a, p ] ] of boxes.entries() ) for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } / ${ b }` );
