@@ -709,14 +709,14 @@ async function openCity( id ) {
 }
 
 // Put the picked ride down at the picked start (or swap rides where the car is), and drive.
-async function drive() {
+async function drive( put = null ) {
 
 	if ( ! city ) return;
 	const vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
 	// (?at=east,north,heading in the address: put down there instead, the first time, for
 	// looking at one spot. heading in degrees from north.)
 	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
-	const start = spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
+	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
 	const [ east, north ] = start.at;
 	$( 'go' ).disabled = true;
 	try {
@@ -752,6 +752,138 @@ function resume() {
 }
 
 window.addEventListener( 'resize', () => resize() );
+
+// The map, top left while driving: the streets and water around the ride, north up. A click (or M)
+// opens the whole city's map, and a click on that puts the ride down on the nearest street there.
+const chart = { picture: null, of: null, scale: 1, time: 0, points: null };
+function drawChart() {
+
+	const { ground, roads, size } = city.data;
+	const side = 2048, canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = side;
+	const g = canvas.getContext( '2d' );
+	const wide = ( ground.columns - 1 ) * ground.spacing, tall = ( ground.rows - 1 ) * ground.spacing, span = Math.max( wide, tall, size?.[ 0 ] ?? 0 );
+	chart.scale = side / span; chart.west = ground.west; chart.north = ground.north;
+	// The ground by its kind, a dot a grid point.
+	const small = document.createElement( 'canvas' );
+	small.width = ground.columns; small.height = ground.rows;
+	const sg = small.getContext( '2d' ), image = sg.createImageData( ground.columns, ground.rows );
+	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ] };
+	const shades = ground.kinds_names.map( name => COLOURS[ name ] ?? COLOURS.land );
+	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
+	sg.putImageData( image, 0, 0 );
+	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
+	g.imageSmoothingEnabled = true;
+	g.drawImage( small, 0, 0, wide * chart.scale, tall * chart.scale );
+	g.lineCap = g.lineJoin = 'round';
+	const points = [];
+	for ( const pass of [ 'minor', 'major' ] ) {
+
+		g.strokeStyle = pass === 'major' ? '#f4f1e6' : '#aeb6bf';
+		for ( const [ flat, width, kind ] of roads ) {
+
+			if ( kind !== pass ) continue;
+			g.lineWidth = Math.max( pass === 'major' ? 2.4 : 1.2, width * chart.scale );
+			g.beginPath();
+			for ( let i = 0; i < flat.length; i += 2 ) {
+
+				const x = ( flat[ i ] / 10 - chart.west ) * chart.scale, y = ( chart.north - flat[ i + 1 ] / 10 ) * chart.scale;
+				if ( i ) g.lineTo( x, y ); else g.moveTo( x, y );
+				// (Where a click can put the ride: a street's points, and which way it runs there.)
+				if ( width >= 5 ) points.push( flat[ i ] / 10, flat[ i + 1 ] / 10, i + 2 < flat.length ? Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI : 0 );
+
+			}
+
+			g.stroke();
+
+		}
+
+	}
+
+	chart.picture = canvas; chart.of = city; chart.points = points; chart.span = span;
+
+}
+
+function showChart( dt ) {
+
+	const on = driver.active && !! city?.data?.ground;
+	if ( $( 'map' ).hidden === on ) $( 'map' ).hidden = ! on;
+	if ( ! on ) { if ( ! $( 'bigmap' ).hidden && ! driver.active ) $( 'bigmap' ).hidden = true; return; }
+	chart.time -= dt;
+	if ( chart.time > 0 ) return;
+	chart.time = 0.12;
+	if ( chart.of !== city ) drawChart();
+	const big = ! $( 'bigmap' ).hidden;
+	const canvas = big ? $( 'bigmap' ).querySelector( 'canvas' ) : $( 'map' ), g = canvas.getContext( '2d' ), side = canvas.width;
+	const px = ( driver.east - chart.west ) * chart.scale, py = ( chart.north - driver.north ) * chart.scale;
+	// The small one shows 700 m across, the ride in the middle; the big one the whole city.
+	const reach = big ? chart.picture.width : 700 * chart.scale;
+	const left = big ? 0 : px - reach / 2, top = big ? 0 : py - reach / 2;
+	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
+	g.drawImage( chart.picture, left, top, reach, reach, 0, 0, side, side );
+	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = driver.heading * Math.PI / 180;
+	g.save(); g.translate( cx, cy ); g.rotate( h );
+	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
+	g.fillStyle = '#ffd60a'; g.strokeStyle = '#11161c'; g.lineWidth = 3; g.stroke(); g.fill();
+	g.restore();
+	if ( ! big ) { g.fillStyle = 'rgba(255,255,255,0.85)'; g.font = '700 22px system-ui, sans-serif'; g.fillText( 'N', side - 26, 28 ); }
+
+}
+
+function toggleChart( open = $( 'bigmap' ).hidden ) {
+
+	if ( ! driver.active ) open = false;
+	$( 'bigmap' ).hidden = ! open;
+	chart.time = 0;
+
+}
+
+$( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
+$( 'bigmap' ).querySelector( 'button' ).addEventListener( 'click', () => toggleChart( false ) );
+$( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
+$( 'bigmap' ).querySelector( 'canvas' ).addEventListener( 'click', e => {
+
+	const box = e.currentTarget.getBoundingClientRect();
+	const east = chart.west + ( e.clientX - box.left ) / box.width * chart.span, north = chart.north - ( e.clientY - box.top ) / box.height * chart.span;
+	// The nearest street point to the click.
+	let best = null, least = Infinity;
+	for ( let i = 0; i < chart.points.length; i += 3 ) {
+
+		const d = Math.hypot( chart.points[ i ] - east, chart.points[ i + 1 ] - north );
+		if ( d < least ) { least = d; best = i; }
+
+	}
+
+	toggleChart( false );
+	if ( best !== null ) drive( { at: [ chart.points[ best ], chart.points[ best + 1 ] ], heading: chart.points[ best + 2 ] } );
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyM' && ! e.repeat && ! e.metaKey && ! e.ctrlKey && driver.active ) toggleChart();
+	if ( e.code === 'Escape' && ! $( 'bigmap' ).hidden ) toggleChart( false );
+
+} );
+
+// A place built on the spot ends at its square's edge: driving up to it builds the next square,
+// its middle a little ahead, and carries on from the same spot, the same way, in the same ride.
+let leaving = false;
+function nextArea() {
+
+	const data = city?.data;
+	if ( leaving || data?.id !== 'place' || ! driver.active ) return;
+	const half = data.size[ 0 ] / 2;
+	if ( Math.max( Math.abs( driver.east ), Math.abs( driver.north ) ) < half - 45 ) return;
+	leaving = true;
+	hud.flash?.( 'Loading the next area…' );
+	const h = driver.heading * Math.PI / 180, ahead = Math.min( 700, half * 0.45 );
+	const east = driver.east + Math.sin( h ) * ahead, north = driver.north + Math.cos( h ) * ahead;
+	const R = 6371008.8, [ lat0, lon0 ] = data.origin;
+	const lat = lat0 + north / R * 180 / Math.PI, lon = lon0 + east / ( R * Math.cos( lat0 * Math.PI / 180 ) ) * 180 / Math.PI;
+	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: data.name ?? '', go: '1', at: `${ ( driver.east - east ).toFixed( 1 ) },${ ( driver.north - north ).toFixed( 1 ) },${ Math.round( driver.heading ) }`, ride: state.vehicle?.id ?? '' } );
+	setTimeout( () => { location.href = `/city/?${ query }`; }, 350 );
+
+}
 
 // Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
 // up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
@@ -925,6 +1057,8 @@ renderer.setAnimationLoop( time => {
 
 	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
+	showChart( dt );
+	nextArea();
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );
 	city?.streams?.update( camera.position );
@@ -963,7 +1097,7 @@ window.cityDrive = { damage, weather, scene, camera, driver, models, renderer, g
 
 	return city;
 
-}, drive, openCity, groundAt, quality };
+}, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
 // (`from`: looked for down from that height, as under a roof or the ground.)
@@ -979,7 +1113,7 @@ function groundAt( east, north, from = 1000 ) {
 {
 
 	const say = text => $( 'found' ).replaceChildren( Object.assign( document.createElement( 'p' ), { textContent: text } ) );
-	const goTo = ( lat, lon, name ) => { location.href = `/city/?place=${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }&name=${ encodeURIComponent( name.slice( 0, 40 ) ) }`; };
+	const goTo = ( lat, lon, name ) => { location.href = `/city/?place=${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }&name=${ encodeURIComponent( name.slice( 0, 40 ) ) }&go=1`; };
 	// (Typing here isn't driving.)
 	for ( const type of [ 'keydown', 'keyup' ] ) $( 'where' ).addEventListener( type, e => e.stopPropagation() );
 	$( 'anywhere' ).addEventListener( 'submit', async e => {
@@ -1022,4 +1156,14 @@ if ( place ) {
 
 } else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
 await openCity( $( 'city' ).value );
-showMenu();
+// (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
+const arriving = new URLSearchParams( location.search );
+if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {
+
+	if ( vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) $( 'ride' ).value = arriving.get( 'ride' );
+	window.cityLoad?.leave?.();
+	await drive().catch( () => {} );
+
+}
+
+if ( ! driver.active ) showMenu();
