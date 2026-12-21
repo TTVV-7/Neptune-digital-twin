@@ -27,6 +27,11 @@ export const SMASH = {
 	campTable: [ 'Picnic table', 40, 1, 0.04 ],
 	flowerbed: [ 'Flower bed', 15, 0.8, 0.01 ],
 	bollard: [ 'Bollard', 20, 0.3, 0.04 ],
+	dockpost: [ 'Dock post', 25, 0.4, 0.02 ],
+	dockbox: [ 'Dock locker', 30, 0.7, 0.03 ],
+	lifering: [ 'Life ring', 25, 0.4, 0.02 ],
+	crabpots: [ 'Crab pots', 50, 0.9, 0.04 ],
+	crates: [ 'Fish crates', 40, 0.9, 0.03 ],
 	bikes: [ 'Bike rack', 35, 0.9, 0.03 ],
 	bikerack: [ 'Bike rack', 35, 0.9, 0.03 ],
 	bikeshare: [ 'Bike share dock', 40, 1.1, 0.04 ],
@@ -52,6 +57,11 @@ export const SMASH = {
 	shrubs: [ 'Bush', 10, 0.6, 0.01 ],
 	shrub: [ 'Bush', 10, 0.6, 0.01 ],
 	wall: [ 'Hedge', 10, 0.8, 0.02 ],
+	hedge: [ 'Hedge', 10, 1.1, 0.02 ],
+	picket: [ 'Picket fence', 20, 1.2, 0.02 ],
+	boards: [ 'Fence', 20, 1.2, 0.03 ],
+	slats: [ 'Fence', 20, 1.2, 0.03 ],
+	railing: [ 'Railings', 30, 1.2, 0.04 ],
 	billboard: [ 'Billboard', 80, 1, 0.06 ],
 	pole: [ 'Power pole', 60, 0.3, 0.1 ],
 	dumpster: [ 'Dumpster', 60, 1, 0.08 ],
@@ -130,8 +140,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
-	// hide( gone ) and make() => { geometry, material?, hex, matrix }; `heading` and `long` (m,
-	// half its length) for a long one.
+	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix };
+	// `heading` and `long` (m, half its length) for a long one.
 	function add( item ) {
 
 		const key = `${ tile( item.e ) },${ tile( item.n ) }`;
@@ -177,19 +187,19 @@ export function startSmash( group, at, onScore = () => {} ) {
 		const [ label, points, , loss ] = SMASH[ item.name ];
 		show( item, true );
 		item.down = true;
-		let geometry, material, hex = 0xffffff, matrix;
+		let geometry, material, own, hex = 0xffffff, matrix;
 		if ( item.source ) {
 
 			( { geometry, material } = item.source );
 			matrix = item.matrix;
 			if ( item.source.mesh.instanceColor ) item.source.mesh.getColorAt( item.i, colour ), hex = colour.getHex();
 
-		} else ( { geometry, material, hex, matrix } = item.make() );
+		} else ( { geometry, material, own, hex, matrix } = item.make() );
 
 		// The thing itself, turning about its middle.
 		const box = boxOf( geometry );
 		const body = new Group();
-		const mesh = new Mesh( geometry, new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
+		const mesh = new Mesh( geometry, own ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
 		mesh.castShadow = true;
 		matrix.decompose( spot, quaternion, size );
 		mesh.scale.copy( size );

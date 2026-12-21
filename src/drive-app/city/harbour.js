@@ -3,6 +3,7 @@ import { Copies, frame } from './district.js';
 import { loadPlaneArt, planeArt } from '../plane-art.js';
 import { loadShipArt, shipArt } from '../ship-art.js';
 import { boatArt, loadBoats } from './boats.js';
+import { buildDocks } from './docks.js';
 
 // The harbour's own things, made up from what OpenStreetMap says of it (scripts/make-extras.py):
 // - boats in the marinas: a sailing boat, a cruiser or a fishing boat moored bow-out at most of the
@@ -195,7 +196,9 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );
 	const rails = new Copies( box, new MeshLambertMaterial( { vertexColors: false, color: 0xffffff } ), 150 );
 	const RAIL = 0x5b6166;
-	for ( const p of rings ) {
+	// (The piers' sides over the water, for docks.js.)
+	const edges = [];
+	for ( const [ pier, p ] of rings.entries() ) {
 
 		for ( let i = 0; i < p.length; i ++ ) {
 
@@ -225,6 +228,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 				rails.add( x, 0.78 + 0.52, y, heading, 0, 0.04, 0.04, piece, RAIL );
 				rails.add( a.x + ( b.x - a.x ) * t0 - nx * 0.12, 0.78, a.y + ( b.y - a.y ) * t0 - ny * 0.12, heading, 0, 0.08, 1.04, 0.08, RAIL );
 				count.rails ++;
+				edges.push( { pier, x, y, nx, ny, heading, deep: inside( p, x - nx * 3.5, y - ny * 3.5 ) } );
 
 			}
 
@@ -233,6 +237,18 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	}
 
 	rails.build( group, cells, false, RAILS_TO );
+	// The pilings, bollards, tyres, ladders, lamps, crab pots and so on along them.
+	const docks = buildDocks( group, cells, {
+		floats, edges,
+		clear: ( x, y, float ) => wet( x, y ) && ! onPier( x, y, 0.15, float ) && ! built( x, y, null, 0.3 ),
+		open: ( x, y ) => {
+
+			if ( skip?.( x, y ) || built( x, y, null, 0.6 ) ) return false;
+			const road = nearestRoad( x, y, 25 );
+			return ! road || Math.hypot( x - road[ 0 ], y - road[ 1 ] ) > road[ 2 ] / 2 + 0.6;
+
+		},
+	} );
 
 	// Chain link round the terminals and yards: a strip of panels along each one's edge, not across
 	// a street, through a building or out over the water.
@@ -531,7 +547,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 	group.updateMatrixWorld = () => {};
 
 	return {
-		group, count,
+		group, count, docks,
 		// A boat for the ride to turn into on the water: { mesh, wake, long, beam } (bow along +z), or
 		// null until the boats' art has loaded.
 		boat: () => craft( 'runabout', 5.6, 2.2, 0 ),
