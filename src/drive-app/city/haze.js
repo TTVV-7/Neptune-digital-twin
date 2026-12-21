@@ -1,0 +1,71 @@
+import { ShaderChunk } from 'three';
+
+// Height fog for City Drive: on top of the plain distance fog (which still ends the city at its
+// draw range), a haze that lies thickest down low, by the water and in the valleys, and thins with
+// height, so towers and hilltops stand out of it and a view from the air looks down through it.
+// Toward the sun the haze takes on the sun's warmth. Done by changing three.js's own fog chunks, so
+// every material that has fog gets it (a phone too: it's a few sums a pixel), with no uniforms of
+// its own: how thick it is goes with the fog's far distance, so the weather's fog (weather.js),
+// which brings that in, thickens it too.
+//
+// sun: toward the sun, world space; base: the height (m) it's thickest at (a built place's water
+// lies at 0); falloff: m it takes to thin to a third; thickness: how much of the view it takes over
+// a fog's far distance at the base.
+export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, warmth = 0.75 } ) {
+
+	const f = n => Number( n ).toFixed( 5 );
+	ShaderChunk.fog_pars_vertex = /* glsl */`
+#ifdef USE_FOG
+	varying float vFogDepth;
+	varying vec3 vFogRel;
+#endif
+`;
+	ShaderChunk.fog_vertex = /* glsl */`
+#ifdef USE_FOG
+	vFogDepth = - mvPosition.z;
+	// (From the camera to the point, in world space: the view's turn undone.)
+	vFogRel = ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;
+#endif
+`;
+	ShaderChunk.fog_pars_fragment = /* glsl */`
+#ifdef USE_FOG
+	uniform vec3 fogColor;
+	varying float vFogDepth;
+	varying vec3 vFogRel;
+	#ifdef FOG_EXP2
+		uniform float fogDensity;
+	#else
+		uniform float fogNear;
+		uniform float fogFar;
+	#endif
+#endif
+`;
+	ShaderChunk.fog_fragment = /* glsl */`
+#ifdef USE_FOG
+	#ifdef FOG_EXP2
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+		float hazeReach = 1.0 / max( fogDensity, 1e-5 );
+	#else
+		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+		float hazeReach = fogFar;
+	#endif
+	{
+		// The haze along the ray: its density, e^(-height/falloff), averaged from the camera's height
+		// to the point's, times how far it is.
+		float dist = length( vFogRel );
+		float k = 1.0 / ${ f( falloff ) };
+		float fromY = max( cameraPosition.y - ${ f( base ) }, - 40.0 ) * k;
+		float dy = vFogRel.y * k;
+		float start = exp( - fromY );
+		float mean = abs( dy ) > 0.01 ? start * ( 1.0 - exp( - dy ) ) / dy : start;
+		float haze = 1.0 - exp( - ${ f( thickness ) } * dist / hazeReach * mean );
+		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze );
+		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
+		float toSun = max( dot( vFogRel / max( dist, 1e-3 ), vec3( ${ f( sun.x ) }, ${ f( sun.y ) }, ${ f( sun.z ) } ) ), 0.0 );
+		vec3 air = fogColor * mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), ${ f( warmth ) } * pow( toSun, 5.0 ) );
+		gl_FragColor.rgb = mix( gl_FragColor.rgb, air, fogFactor );
+	}
+#endif
+`;
+
+}
