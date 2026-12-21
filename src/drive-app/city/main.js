@@ -848,41 +848,36 @@ window.addEventListener( 'resize', () => resize() );
 // The map, top left while driving: the streets and water around the ride, north up. A click (or M)
 // opens the whole city's map, and a click on that puts the ride down on the nearest street there.
 const chart = { picture: null, of: null, scale: 1, time: 0, points: null };
-function drawChart() {
+// A ground's kinds and streets painted on a canvas, `scale` px to the metre from the ground's top
+// left corner. points: filled with where a click can put the ride ([ east, north, heading ] runs).
+const CHART_COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ], frost: [ 130, 144, 150 ] };
+function paintChart( g, ground, roads, scale, points = null ) {
 
-	const { ground, roads, size } = city.data;
-	const side = 2048, canvas = document.createElement( 'canvas' );
-	canvas.width = canvas.height = side;
-	const g = canvas.getContext( '2d' );
-	const wide = ( ground.columns - 1 ) * ground.spacing, tall = ( ground.rows - 1 ) * ground.spacing, span = Math.max( wide, tall, size?.[ 0 ] ?? 0 );
-	chart.scale = side / span; chart.west = ground.west; chart.north = ground.north;
+	const wide = ( ground.columns - 1 ) * ground.spacing, tall = ( ground.rows - 1 ) * ground.spacing;
 	// The ground by its kind, a dot a grid point.
 	const small = document.createElement( 'canvas' );
 	small.width = ground.columns; small.height = ground.rows;
 	const sg = small.getContext( '2d' ), image = sg.createImageData( ground.columns, ground.rows );
-	const COLOURS = { land: [ 44, 52, 60 ], sea: [ 31, 84, 130 ], lake: [ 31, 84, 130 ], green: [ 47, 78, 56 ], sand: [ 112, 104, 76 ], forest: [ 36, 66, 46 ], scrub: [ 66, 74, 54 ], meadow: [ 58, 84, 56 ], crop: [ 86, 84, 54 ], rock: [ 78, 78, 80 ], snow: [ 150, 158, 166 ], tundra: [ 70, 74, 60 ], marsh: [ 44, 74, 66 ], bare: [ 92, 84, 68 ], frost: [ 130, 144, 150 ] };
-	const shades = ground.kinds_names.map( name => COLOURS[ name ] ?? COLOURS.land );
-	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
+	const shades = ground.kinds_names.map( name => CHART_COLOURS[ name ] ?? CHART_COLOURS.land );
+	for ( let i = 0; i < ground.kinds.length; i ++ ) { const c = shades[ ground.kinds[ i ] ] ?? CHART_COLOURS.land; image.data[ i * 4 ] = c[ 0 ]; image.data[ i * 4 + 1 ] = c[ 1 ]; image.data[ i * 4 + 2 ] = c[ 2 ]; image.data[ i * 4 + 3 ] = 255; }
 	sg.putImageData( image, 0, 0 );
-	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
 	g.imageSmoothingEnabled = true;
-	g.drawImage( small, 0, 0, wide * chart.scale, tall * chart.scale );
+	g.drawImage( small, 0, 0, wide * scale, tall * scale );
 	g.lineCap = g.lineJoin = 'round';
-	const points = [];
 	for ( const pass of [ 'minor', 'major' ] ) {
 
 		g.strokeStyle = pass === 'major' ? '#f4f1e6' : '#aeb6bf';
 		for ( const [ flat, width, kind ] of roads ) {
 
 			if ( kind !== pass ) continue;
-			g.lineWidth = Math.max( pass === 'major' ? 2.4 : 1.2, width * chart.scale );
+			g.lineWidth = Math.max( pass === 'major' ? 2.4 : 1.2, width * scale );
 			g.beginPath();
 			for ( let i = 0; i < flat.length; i += 2 ) {
 
-				const x = ( flat[ i ] / 10 - chart.west ) * chart.scale, y = ( chart.north - flat[ i + 1 ] / 10 ) * chart.scale;
+				const x = ( flat[ i ] / 10 - ground.west ) * scale, y = ( ground.north - flat[ i + 1 ] / 10 ) * scale;
 				if ( i ) g.lineTo( x, y ); else g.moveTo( x, y );
 				// (Where a click can put the ride: a street's points, and which way it runs there.)
-				if ( width >= 5 ) points.push( flat[ i ] / 10, flat[ i + 1 ] / 10, i + 2 < flat.length ? Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI : 0 );
+				if ( points && width >= 5 ) points.push( flat[ i ] / 10, flat[ i + 1 ] / 10, i + 2 < flat.length ? Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI : 0 );
 
 			}
 
@@ -892,7 +887,31 @@ function drawChart() {
 
 	}
 
+}
+
+function drawChart() {
+
+	const { ground, roads, size } = city.data;
+	const side = 2048, canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = side;
+	const g = canvas.getContext( '2d' );
+	const wide = ( ground.columns - 1 ) * ground.spacing, tall = ( ground.rows - 1 ) * ground.spacing, span = Math.max( wide, tall, size?.[ 0 ] ?? 0 );
+	chart.scale = side / span; chart.west = ground.west; chart.north = ground.north;
+	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
+	const points = [];
+	paintChart( g, ground, roads, chart.scale, points );
 	chart.picture = canvas; chart.of = city; chart.points = points; chart.span = span;
+
+}
+
+// A square past the first one, painted the same for the small map the first time it's under it.
+function squareChart( tile ) {
+
+	if ( tile.chart ) return tile.chart;
+	const canvas = document.createElement( 'canvas' );
+	canvas.width = canvas.height = Math.max( 64, Math.min( 1024, Math.round( outskirts.side * chart.scale ) ) );
+	paintChart( canvas.getContext( '2d' ), tile.ground, tile.roads, canvas.width / outskirts.side );
+	return tile.chart = canvas;
 
 }
 
@@ -906,13 +925,24 @@ function showChart( dt ) {
 	chart.time = 0.12;
 	if ( chart.of !== city ) drawChart();
 	const big = ! $( 'bigmap' ).hidden;
-	const canvas = big ? $( 'bigmap' ).querySelector( 'canvas' ) : $( 'map' ), g = canvas.getContext( '2d' ), side = canvas.width;
+	if ( big && world.map ) { world.map.move( { ...whereIs( driver.east, driver.north ), heading: driver.heading } ); return; }
+	const canvas = big ? $( 'bigchart' ) : $( 'map' ), g = canvas.getContext( '2d' ), side = canvas.width;
 	const px = ( driver.east - chart.west ) * chart.scale, py = ( chart.north - driver.north ) * chart.scale;
 	// The small one shows 700 m across, the ride in the middle; the big one the whole city.
 	const reach = big ? chart.picture.width : 700 * chart.scale;
 	const left = big ? 0 : px - reach / 2, top = big ? 0 : py - reach / 2;
 	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
 	g.drawImage( chart.picture, left, top, reach, reach, 0, 0, side, side );
+	// (Past the first square: the squares loaded since, where the small map reaches them.)
+	if ( ! big && outskirts ) for ( const tile of outskirts.ready ) {
+
+		const s = outskirts.side, k = side / reach * chart.scale;
+		const x = ( ( tile.dx - s / 2 - chart.west ) * chart.scale - left ) / reach * side, y = ( ( chart.north - tile.dy - s / 2 ) * chart.scale - top ) / reach * side, w = s * k;
+		if ( x > side || y > side || x + w < 0 || y + w < 0 ) continue;
+		g.drawImage( squareChart( tile ), x, y, w, w );
+
+	}
+
 	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = driver.heading * Math.PI / 180;
 	g.save(); g.translate( cx, cy ); g.rotate( h );
 	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
@@ -922,38 +952,138 @@ function showChart( dt ) {
 
 }
 
-function toggleChart( open = $( 'bigmap' ).hidden ) {
+// Past the built ground before the next square is ready (driven fast at it, or landed on it): held
+// at the last spot on built ground, stopped, until it's there.
+const edge = { spot: null, said: 0 };
+function holdAtEdge() {
 
-	if ( ! driver.active ) open = false;
-	$( 'bigmap' ).hidden = ! open;
-	chart.time = 0;
+	if ( ! outskirts || ! driver.active || ! city?.data?.size ) return;
+	const half = city.data.size[ 0 ] / 2;
+	const built = ( Math.abs( driver.east ) < half && Math.abs( driver.north ) < half ) || !! outskirts.under( driver.east, driver.north );
+	if ( built ) { if ( driver.grounded ) edge.spot = { east: driver.east, north: driver.north, y: driver.y }; return; }
+	if ( driver.aircraft?.on || ! driver.grounded || ! edge.spot ) return;
+	Object.assign( driver, edge.spot, { speed: 0, vy: 0 } );
+	driver.setVelocity?.( 0, 0 );
+	const now = performance.now();
+	if ( now - edge.said > 4000 ) { edge.said = now; hud.flash?.( 'Loading the next area…' ); }
 
 }
 
-$( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
-$( 'bigmap' ).querySelector( 'button' ).addEventListener( 'click', () => toggleChart( false ) );
-$( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
-$( 'bigmap' ).querySelector( 'canvas' ).addEventListener( 'click', e => {
+// The big map is a real one where it can be had (worldmap.js: the whole world's streets, to scroll,
+// zoom and pick a spot from); the plain chart of the built area stays as what's shown without it.
+const world = { map: null, making: null, failed: false, pick: null };
+const R_EARTH = 6371008.8;
+const whereIs = ( east, north ) => {
 
-	const box = e.currentTarget.getBoundingClientRect();
-	const east = chart.west + ( e.clientX - box.left ) / box.width * chart.span, north = chart.north - ( e.clientY - box.top ) / box.height * chart.span;
-	// The nearest street point to the click.
-	let best = null, least = Infinity;
-	for ( let i = 0; i < chart.points.length; i += 3 ) {
+	const [ lat0, lon0 ] = city.data.origin, cos = city.data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+	return { lat: lat0 + north / R_EARTH * 180 / Math.PI, lon: lon0 + east / ( R_EARTH * cos ) * 180 / Math.PI };
+
+};
+const spotOf = ( lat, lon ) => {
+
+	const [ lat0, lon0 ] = city.data.origin, cos = city.data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+	return [ ( lon - lon0 ) * Math.PI / 180 * R_EARTH * cos, ( lat - lat0 ) * Math.PI / 180 * R_EARTH ];
+
+};
+// The nearest street point of the built area to a spot, within `reach` m: [ east, north, heading ].
+function streetNear( east, north, reach = Infinity ) {
+
+	let best = null, least = reach;
+	for ( let i = 0; i < ( chart.points?.length ?? 0 ); i += 3 ) {
 
 		const d = Math.hypot( chart.points[ i ] - east, chart.points[ i + 1 ] - north );
 		if ( d < least ) { least = d; best = i; }
 
 	}
 
+	return best === null ? null : [ chart.points[ best ], chart.points[ best + 1 ], chart.points[ best + 2 ] ];
+
+}
+
+function showPick( pick ) {
+
+	world.pick = pick;
+	$( 'mapgo' ).hidden = ! pick;
+	$( 'mapgo' ).textContent = pick ? ( pick.name ? `Drive here · ${ pick.name }` : 'Drive here' ) : 'Drive here';
+	$( 'maphint' ).textContent = world.map ? ( pick ? '' : 'Scroll and zoom anywhere · click a spot to pick it' ) : 'Click anywhere to go there';
+
+}
+
+// To the picked spot: put down at once where the ground's already built (on the nearest street if
+// one's close), and anywhere else the place is built there.
+function goToPick() {
+
+	const pick = world.pick;
+	if ( ! pick || ! city ) return;
+	const [ east, north ] = spotOf( pick.lat, pick.lon ), half = city.data.size[ 0 ] / 2;
+	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	toggleChart( false );
-	if ( best !== null ) drive( { at: [ chart.points[ best ], chart.points[ best + 1 ] ], heading: chart.points[ best + 2 ] } );
+	if ( inside || outskirts?.under( east, north ) ) {
+
+		const street = inside ? streetNear( east, north, 120 ) : null;
+		drive( { at: street ? [ street[ 0 ], street[ 1 ] ] : [ east, north ], heading: street ? street[ 2 ] : driver.heading } );
+		return;
+
+	}
+
+	hud.flash?.( 'Building it…' );
+	const query = new URLSearchParams( { place: `${ pick.lat.toFixed( 5 ) },${ pick.lon.toFixed( 5 ) }`, name: pick.name ? pick.name[ 0 ].toUpperCase() + pick.name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
+	location.href = `/city/?${ query }`;
+
+}
+
+function toggleChart( open = $( 'bigmap' ).hidden ) {
+
+	if ( ! driver.active ) open = false;
+	$( 'bigmap' ).hidden = ! open;
+	chart.time = 0;
+	if ( ! open ) return;
+	world.map?.clear();
+	showPick( null );
+	if ( world.failed || ! city?.data?.origin || new URLSearchParams( location.search ).get( 'worldmap' ) === '0' ) return;
+	const half = city.data.size[ 0 ] / 2;
+	const here = () => ( { ...whereIs( driver.east, driver.north ), heading: driver.heading, area: [ [ - half, - half ], [ half, - half ], [ half, half ], [ - half, half ] ].map( ( [ e, n ] ) => { const at = whereIs( e, n ); return [ at.lon, at.lat ]; } ) } );
+	if ( world.map ) { world.map.show( here() ); return; }
+	$( 'worldmap' ).hidden = false;
+	world.making ??= import( './worldmap.js' ).then( m => m.createWorldMap( { holder: $( 'worldmap' ), onPick: showPick } ) ).then( made => {
+
+		world.map = made;
+		$( 'bigchart' ).hidden = true;
+		showPick( null );
+		if ( ! $( 'bigmap' ).hidden && city ) made.show( here() );
+
+	} ).catch( err => {
+
+		// No map to be had (offline, or its tiles refused): the plain chart, as before.
+		// (Tried again the next time the map is opened, a minute on.)
+		world.failed = true;
+		world.making = null;
+		setTimeout( () => { world.failed = false; }, 60000 );
+		$( 'worldmap' ).hidden = true;
+		console.warn( 'City Drive: no world map', err?.message ?? err );
+
+	} );
+
+}
+
+$( 'map' ).addEventListener( 'click', () => toggleChart( true ) );
+$( 'mapclose' ).addEventListener( 'click', () => toggleChart( false ) );
+$( 'mapgo' ).addEventListener( 'click', goToPick );
+$( 'bigmap' ).addEventListener( 'click', e => { if ( e.target === $( 'bigmap' ) ) toggleChart( false ); } );
+$( 'bigchart' ).addEventListener( 'click', e => {
+
+	const box = e.currentTarget.getBoundingClientRect();
+	const east = chart.west + ( e.clientX - box.left ) / box.width * chart.span, north = chart.north - ( e.clientY - box.top ) / box.height * chart.span;
+	const street = streetNear( east, north );
+	toggleChart( false );
+	if ( street ) drive( { at: [ street[ 0 ], street[ 1 ] ], heading: street[ 2 ] } );
 
 } );
 window.addEventListener( 'keydown', e => {
 
 	if ( e.code === 'KeyM' && ! e.repeat && ! e.metaKey && ! e.ctrlKey && driver.active ) toggleChart();
 	if ( e.code === 'Escape' && ! $( 'bigmap' ).hidden ) toggleChart( false );
+	if ( e.code === 'Enter' && ! $( 'bigmap' ).hidden && world.pick ) goToPick();
 
 } );
 
@@ -1134,6 +1264,7 @@ renderer.setAnimationLoop( time => {
 	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
 	showChart( dt );
+	holdAtEdge();
 	outskirts?.update( { driving: driver.active, east: driver.east, north: driver.north, heading: driver.heading, speed: driver.speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
 	city?.streetlife?.update( camera.position );
 	city?.features?.update( camera.position );

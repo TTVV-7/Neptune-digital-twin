@@ -48,10 +48,16 @@
 			@media ( pointer: coarse ) and ( max-width: 700px ) { #damage { top: calc( 162px + env( safe-area-inset-top ) ); } }
 			#bigmap { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba( 6, 10, 16, 0.72 ); }
 			#bigmap[hidden] { display: none; }
-			#bigmap canvas { width: min( 86vw, 78vh ); height: min( 86vw, 78vh ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); cursor: crosshair; background: #1c232b; }
+			#bigchart { width: min( 86vw, 78vh ); height: min( 86vw, 78vh ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); cursor: crosshair; background: #1c232b; }
+			#worldmap { width: min( 94vw, 1500px ); height: min( 82vh, 1000px ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); overflow: hidden; background: #dfe6ea; cursor: crosshair; }
+			#worldmap[hidden] { display: none; }
+			#worldmap .maplibregl-canvas { cursor: crosshair; }
+			.worldmap-ride { width: 26px; height: 26px; background: #ffd60a; clip-path: polygon( 50% 0, 86% 100%, 50% 74%, 14% 100% ); filter: drop-shadow( 0 0 2px #000 ); pointer-events: none; }
+			#mapgo { background: #ff7a1a !important; border-color: #ff9d57 !important; color: #111 !important; font-weight: 800 !important; }
+			#mapgo[hidden] { display: none; }
 			#bigmap p { margin: 0; font: 600 13px system-ui, sans-serif; color: #fff; }
 			#bigmap a { color: #9fd0ff; }
-			#bigmap button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
+			#bigmap p button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
 			#weather { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
 			#weather:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			#damage i { display: block; width: 90px; height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.22 ); overflow: hidden; }
@@ -87,8 +93,9 @@
 		<div id="hud"></div>
 		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
 		<div id="bigmap" hidden>
-			<canvas width="1024" height="1024"></canvas>
-			<p>Click anywhere to go there · <a href="/">pick another place on the globe</a> · <button type="button">Close</button></p>
+			<div id="worldmap" hidden></div>
+			<canvas id="bigchart" width="1024" height="1024"></canvas>
+			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/">the globe</a> · <button type="button" id="mapclose">Close</button></p>
 		</div>
 		<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
