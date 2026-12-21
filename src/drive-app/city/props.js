@@ -5,6 +5,7 @@ import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertM
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
+import { swaying } from './wind.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -95,6 +96,13 @@ export function loadProps() {
 		// A boulder for bare and stony ground: a squat, flat-faced stone, half in the earth.
 		const stone = new IcosahedronGeometry( 1, 0 ).scale( 1, 0.62, 0.84 ).rotateY( 0.4 ).translate( 0, 0.18, 0 );
 		kinds.rock = [ { geometry: stone, material: new MeshLambertMaterial( { color: 0x8f8b83, flatShading: true } ) } ];
+		// Every tree in the wind (wind.js): trunks lean, crowns lean further and their leaves shiver.
+		for ( const [ name, parts ] of Object.entries( kinds ) ) {
+
+			if ( ! WOODS.includes( name.replace( /_far$/, '' ) ) ) continue;
+			for ( const { material } of parts ) swaying( material, { bend: 1, flutter: /bark/.test( material.name ) ? 0 : 1 } );
+
+		}
 		return kinds;
 
 	} );

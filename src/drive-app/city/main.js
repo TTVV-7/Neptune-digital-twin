@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Box3, Color, Fog, Group, PCFSoftShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { ACESFilmicToneMapping, BasicShadowMap, Box3, Color, Fog, Group, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -43,6 +43,10 @@ import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
+import { heightHaze } from './haze.js';
+import { softShadows } from './soft-shadows.js';
+import { updateWind } from './wind.js';
+import { buildGrass } from './grass.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -80,12 +84,17 @@ lights.sun.position.set( 0.32, 0.44, - 0.8 );
 const shadows = ! touch;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
+// Haze that lies low (haze.js), on every device: before anything's drawn, as it changes three.js's
+// own fog code. ?haze=0 for the plain fog.
+const params = new URLSearchParams( location.search );
+if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: touch ? 0.55 : 0.75 } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
-	renderer.shadowMap.type = PCFSoftShadowMap;
+	// Soft shadows that harden where they touch (soft-shadows.js), or ?soft=0 for the plain filtered ones.
+	renderer.shadowMap.type = params.get( 'soft' ) !== '0' && softShadows( { width: 130, depth: 319 } ) ? BasicShadowMap : PCFShadowMap;
 	scene.add( lights.sun.target );
 	const shadow = lights.sun.shadow;
 	// 2048 over 130 m: about 6 cm a texel, sharp enough for window ledges and lamp posts.
@@ -94,7 +103,8 @@ if ( shadows ) {
 	shadow.camera.updateProjectionMatrix();
 	shadow.normalBias = 0.12;
 	shadow.bias = - 0.0004;
-	shadow.radius = 3;
+	// (The softest a shadow's edge gets, in texels: PCF's blur, or the least of the soft shadows'.)
+	shadow.radius = renderer.shadowMap.type === BasicShadowMap ? 1.5 : 3;
 
 }
 
@@ -107,7 +117,7 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false;
-cityLook( renderer, scene, camera, { small: ! shadows } ).then( made => {
+cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, sunShare: () => sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
 	look = made;
@@ -439,6 +449,7 @@ async function openCity( id ) {
 
 			city.smash?.dispose();
 			city.props?.dispose();
+			city.grass?.dispose();
 			scene.remove( city.group );
 			city.group.traverse( o => o.geometry?.dispose() );
 
@@ -641,6 +652,18 @@ async function openCity( id ) {
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, look: lookOf( spec ) } );
 			built.group.add( props.group );
 			built.props = props;
+			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
+			if ( params.get( 'grass' ) !== '0' ) try {
+
+				built.grass = buildGrass( data, { look: lookOf( spec ) } );
+				if ( built.grass ) built.group.add( built.grass.mesh );
+				if ( built.grass && quality.noGrass ) built.grass.mesh.visible = false;
+
+			} catch ( err ) {
+
+				console.warn( 'City Drive: no grass', err );
+
+			}
 			built.treeCredit = !! streetTrees;
 			// The trees and shrubs near the camera as real models: paused (they showed late, popping in
 			// over the plain ones as you drove up); ?greenery=1 brings them back.
@@ -1107,6 +1130,13 @@ const quality = {
 			renderer.toneMapping = ACESFilmicToneMapping;
 
 		},
+		() => {
+
+			// The grass round the camera.
+			quality.noGrass = true;
+			if ( city?.grass ) city.grass.mesh.visible = false;
+
+		},
 		() => resize( 1 ),
 		() => {
 
@@ -1216,6 +1246,8 @@ renderer.setAnimationLoop( time => {
 	}
 
 	models.update( dt );
+	updateWind( dt, driver.wind );
+	city?.grass?.update( camera );
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();
