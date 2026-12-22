@@ -28,6 +28,8 @@ const FLEET = [
 	'taxi', 'hatchback', 'sedan', 'offroad', 'garbage', 'minivan', 'compact', 'suv', 'citybus', 'sedan',
 	'sport', 'hatchback', 'pickup', 'wagon', 'schoolbus', 'sedan', 'coupe', 'suv', 'ambulance', 'firetruck',
 ];
+// (Midtown's: every third one a cab.)
+const CABS = { nyc: 3 };
 // Whether there's any: the menu's switch (#traffic), off until a player turns it on, and kept.
 const KEY = 'city-traffic';
 let wanted = false;
@@ -46,8 +48,9 @@ const BIG = new Set( [ 'citybus', 'garbage', 'schoolbus', 'ambulance', 'firetruc
  * @param fleet loadFleet()'s, or null
  * @param net roadnet.js's streets
  * @param at the ground's height at (east, north)
+ * @param region the place's (regions.js): what's driven there
  */
-export function buildTraffic( fleet, net, at ) {
+export function buildTraffic( fleet, net, at, { region = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'traffic';
@@ -55,7 +58,7 @@ export function buildTraffic( fleet, net, at ) {
 	const names = FLEET.filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
-		const name = names[ i * 7 % names.length ], { length, width, radius, painted } = kinds[ name ];
+		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted } = kinds[ name ];
 		return { name, length, width, radius, hex: painted ? PAINTS[ ( i * 7 + 3 ) % PAINTS.length ] : 0xffffff, big: BIG.has( name ), bus: name === 'citybus' };
 
 	} ) : [];

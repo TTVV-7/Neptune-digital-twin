@@ -7,7 +7,7 @@
 // (NYC Open Data, free for any use by the city's Local Law 11 of 2012, its source named: the Office of Technology and
 // Innovation's building footprints, City Planning's PLUTO, the Landmarks Preservation Commission's buildings.)
 // Owners' names are in there too: they're not asked for.
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { packRecords } from '../../src/drive-app/city/records.js';
@@ -15,6 +15,7 @@ import { heightOf } from '../../src/drive-app/city/place.js';
 import { CACHE, R, inside, innerSpot } from './common.mjs';
 import hoods from './hoods.mjs';
 import { kindOf, hash } from './kinds.mjs';
+import { ask, fetchSets, rowsOf } from './open-data.mjs';
 
 const RAW = join( CACHE, 'records' ), REPO = join( import.meta.dirname, '../..' ), OUT = join( REPO, 'drive/public/cities/records/new-york' );
 const SETS = {
@@ -26,59 +27,9 @@ const OUTLINES = '5zhs-2jue';	// (the footprints themselves: only the missing on
 const MAP = process.env.CITY_MAP ?? 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles';
 const Z = 14;
 
-async function ask( id, query, as = 'csv' ) {
+if ( process.argv[ 2 ] === 'fetch' ) { await fetchSets( RAW, SETS ); process.exit(); }
 
-	for ( let tries = 1; ; tries ++ ) try {
-
-		const res = await fetch( `https://data.cityofnewyork.us/resource/${ id }.${ as }?${ new URLSearchParams( query ) }`, { signal: AbortSignal.timeout( 180000 ) } );
-		if ( ! res.ok ) throw new Error( `${ id }: ${ res.status }` );
-		return await res.text();
-
-	} catch ( err ) { if ( tries === 5 ) throw err; await new Promise( done => setTimeout( done, 4000 * tries ) ); }
-
-}
-
-if ( process.argv[ 2 ] === 'fetch' ) {
-
-	await Promise.all( Object.entries( SETS ).map( async ( [ name, [ id, columns, most ] ] ) => {
-
-		rmSync( join( RAW, name ), { recursive: true, force: true } );
-		mkdirSync( join( RAW, name ), { recursive: true } );
-		for ( let page = 0; ; page ++ ) {
-
-			const text = await ask( id, { $select: columns, $order: ':id', $limit: most, $offset: page * most } );
-			writeFileSync( join( RAW, name, `${ String( page ).padStart( 3, '0' ) }.csv` ), text );
-			const rows = text.split( '\n' ).length - 2;
-			console.log( name, page, rows );
-			if ( rows < most * 0.98 ) break;
-
-		}
-
-	} ) );
-	process.exit();
-
-}
-
-// A set's rows, as objects.
-function* rows( name ) {
-
-	for ( const file of readdirSync( join( RAW, name ) ).filter( f => f.endsWith( '.csv' ) ).sort() ) {
-
-		let head = null;
-		for ( const line of readFileSync( join( RAW, name, file ), 'utf8' ).split( /\r?\n(?=")/ ) ) {
-
-			if ( ! line.trim() ) continue;
-			const cells = [];
-			for ( const [ , quoted, bare ] of line.trim().matchAll( /(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g ) ) cells.push( quoted?.replaceAll( '""', '"' ) ?? bare );
-			if ( ! head ) { head = cells; continue; }
-			yield Object.fromEntries( head.map( ( key, i ) => [ key, cells[ i ] ?? '' ] ) );
-
-		}
-
-	}
-
-}
-
+const rows = name => rowsOf( RAW, name );
 const t0 = Date.now(), say = ( ...what ) => console.log( `${ ( ( Date.now() - t0 ) / 1000 ).toFixed( 0 ) } s`, ...what );
 const BOROUGHS = { 1: 'MN', 2: 'BX', 3: 'BK', 4: 'QN', 5: 'SI' };
 const lots = new Map(), wood = new Map(), landmarks = new Map();

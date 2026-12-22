@@ -496,12 +496,13 @@ export const pathMaterial = () => dressed( 'path', {}, {
 } );
 
 // The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
-export const paintMaterial = yellow => dressed( yellow ? 'paint-yellow' : 'paint-white', { polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 }, {
+const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )' };
+export const paintMaterial = colour => dressed( `paint-${ colour }`, { polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 }, {
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.1, 0.0 );
 		float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
 		float gone = smoothstep( 0.60, 0.72, old );
-		vec3 c = ${ yellow ? 'vec3( 0.58, 0.36, 0.035 )' : 'vec3( 0.60, 0.60, 0.575 )' } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
+		vec3 c = ${ PAINTS[ colour ] } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
 		c = mix( c, vec3( 0.10, 0.10, 0.10 ) * ( 0.4 + 1.2 * tile.r ), gone * 0.88 );
 		bump = ( tile.gb - 0.5 ) * 0.6;
 		shine = mix( 0.72, 1.0, gone );
