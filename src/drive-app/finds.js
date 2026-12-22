@@ -76,8 +76,10 @@ const GOLD = [ 1, 0.79, 0.3, 0.9 ];
 const CYAN = [ 0.6, 0.95, 1, 0.35 ];
 // The card goes after CARD_FOR ms.
 const CARD_FOR = 14000;
-// The pointer is kept EDGE px inside the screen.
+// The pointer is kept EDGE px inside the screen, and at the top POINTER_UP px (its arrow, and a gap)
+// under what's in the middle there: the level bar, the weather, a phone's readouts.
 const EDGE = 44;
+const POINTER_UP = 36;
 // Collected on another device: kept with this as its time, which the book doesn't show as a date.
 const ELSEWHERE = 1;
 
@@ -556,6 +558,30 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 	// The nearest find not yet found: a mark over it once it's in view, else held at the screen's edge
 	// on its side and pointing there; with its name and how far. Placed toward it along the ground
 	// from the car (at most 3 km out), so one over the horizon is pointed to, not looked for under it.
+	// How far down the screen (px) the pointer has to stay, measured once a second.
+	const roof = { px: EDGE, at: - Infinity };
+	function roofOf() {
+
+		const now = performance.now();
+		if ( now - roof.at > 1000 ) {
+
+			roof.at = now;
+			let low = 0;
+			for ( const el of document.querySelectorAll( '#drive-ui .xp-hud, #drive-ui .weather-chip, #drive-ui .feed-chips > span, #hud .dhud-cluster' ) ) {
+
+				// (In the middle, and at the top: the readouts are at the bottom but on a phone held upright.)
+				const { left, right, top, bottom } = el.getBoundingClientRect();
+				if ( Math.abs( left + right - window.innerWidth ) / 2 < ( right - left ) / 2 + 70 && top < window.innerHeight * 0.4 ) low = Math.max( low, bottom );
+
+			}
+			roof.px = clamp( low + POINTER_UP, EDGE, window.innerHeight * 0.55 );
+
+		}
+
+		return roof.px;
+
+	}
+
 	function placePointer( car ) {
 
 		const body = bodyOf( world );
@@ -578,7 +604,7 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 		if ( _d.lengthSq() < 1e-6 ) _d.set( 1, 0, 0 );
 		_p.copy( _c ).addScaledVector( _d.normalize(), reach ).addScaledVector( _u, 40 + reach * 0.05 );
 		body.group.localToWorld( _p );
-		const { x, y, off, angle } = onScreen( _p, camera );
+		const { x, y, off, angle } = onScreen( _p, camera, roofOf() );
 		pointer.root.hidden = false;
 		pointer.root.style.transform = `translate( ${ x }px, ${ y }px )`;
 		pointer.root.classList.toggle( 'off', off );
@@ -1062,8 +1088,8 @@ function makePins( parent ) {
 }
 
 // Where world point `point` is on the screen: { x, y } (px), or, behind the camera or off the screen,
-// held EDGE px inside the edge on its side, with off and the angle (degrees) to point the arrow.
-function onScreen( point, camera ) {
+// held EDGE px (at the top, `top` px) inside the edge on its side, with off and the angle (degrees) to point the arrow.
+function onScreen( point, camera, top = EDGE ) {
 
 	camera.getWorldPosition( _s );
 	camera.getWorldDirection( _d );
@@ -1074,7 +1100,7 @@ function onScreen( point, camera ) {
 	const width = window.innerWidth;
 	const height = window.innerHeight;
 	const ex = 1 - 2 * EDGE / width;
-	const ey = 1 - 2 * EDGE / height;
+	const ey = 1 - 2 * ( y > 0 ? top : EDGE ) / height;
 	const off = behind || Math.abs( x ) > ex || Math.abs( y ) > ey;
 	let angle = 0;
 	if ( off ) {

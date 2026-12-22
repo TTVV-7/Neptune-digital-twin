@@ -57,7 +57,7 @@ async function newPage( { path = '/', galaxy = false } = {} ) {
 
 	}, galaxy );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.request().url().includes( 'turnstile' ) ? route.fulfill( { contentType: 'text/javascript', body: TURNSTILE_STUB } ) : route.abort() );
-	const pass = { enabled: true, link: 'https://buy.stripe.com/test_a', price: 'CA$19.99', monthly: { link: 'https://buy.stripe.com/test_b', price: 'CA$1.99/month' } };
+	const pass = { enabled: true, link: 'https://buy.stripe.com/test_a', price: 'CA$19.99', day: { link: 'https://buy.stripe.com/test_c', price: 'CA$0.99' }, monthly: { link: 'https://buy.stripe.com/test_b', price: 'CA$1.99/month' } };
 	const rows = Array.from( { length: 12 }, ( _, i ) => ( { rank: i + 1, name: 'Speed Demon', score: 128450 - i * 3111, place: 'Times Square', world: 'earth', vehicle: 'go-kart', level: 12, date: '2026-12-20' } ) );
 	const found = [ 'Golden Gate Bridge, San Francisco, California', 'Golden Gate Park, San Francisco, California', 'Golden Gate, Florida, United States' ].map( ( name, i ) => ( { name, lat: 37.8199 - i / 20, lon: -122.4783, type: 'bridge' } ) );
 	const answers = {

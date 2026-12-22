@@ -330,6 +330,24 @@ dialog.finds-book .close {
 	color: var( --muted, #9fb0c8 );
 }
 
+/* (On a phone held upright, how far along on a line under the words, which it squeezed.) */
+@media ( max-width: 480px ) {
+
+	.finds-buff:has( .finds-buff-lock ) {
+		flex-wrap: wrap;
+	}
+
+	.finds-buff-lock {
+		flex-basis: 100%;
+		padding-left: 50px;
+	}
+
+	.finds-buff:has( .finds-buff-lock ) .finds-buff-words {
+		flex-basis: calc( 100% - 50px );
+	}
+
+}
+
 .finds-buff-wear {
 	flex: none;
 	min-height: 36px;

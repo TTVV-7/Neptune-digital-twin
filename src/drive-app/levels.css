@@ -126,6 +126,24 @@
 	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.45 );
 }
 
+/* On a phone held upright, a line of its own under the top bar: the name between the bar's buttons is
+   too narrow for the level, its bar and the coins, which lay over the buttons. */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch #drive-ui .xp-hud {
+		top: calc( 59px + env( safe-area-inset-top, 0px ) );
+	}
+
+	body.touch #drive-ui .xp-hud .xp-bar {
+		width: min( 120px, 20vw );
+	}
+
+	body.touch #drive-ui .place {
+		transform: none;
+	}
+
+}
+
 #drive-ui .xp-count {
 	color: var( --ink );
 	font-variant-numeric: tabular-nums;
