@@ -15,6 +15,7 @@ function card( small = false, camera = null ) {
 	let target = 'before';
 	const renderer = {
 		shadowMap: { enabled: true },
+		extensions: { has: () => true },
 		getRenderTarget: () => target, setRenderTarget: to => { target = to; done.targets.push( to ); },
 		initTexture: () => { done.pictures ++; },
 		compileAsync: async some => { some.traverse( o => { done.shaders ++; done.materials.push( o.material ); } ); some.traverseVisible( () => {} ); },

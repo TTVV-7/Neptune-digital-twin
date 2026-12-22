@@ -61,7 +61,7 @@ import { loadReady } from './ready-spots.js';
 import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
-import { createArrivals } from './arrivals.js';
+import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
@@ -207,7 +207,7 @@ async function readyShaders( most = 15000 ) {
 	try {
 
 		renderer.setRenderTarget( look?.target ?? null );
-		const ready = Promise.all( [ renderer.compileAsync( scene, camera ), arrivals.shadows( scene ) ] );
+		const ready = Promise.all( [ compile( renderer, scene, camera ), arrivals.shadows( scene ) ] );
 		renderer.setRenderTarget( before );
 		await Promise.race( [ ready, new Promise( done => setTimeout( done, most ) ) ] );
 

@@ -18,6 +18,16 @@ const SHADOW_SIDE = { [ FrontSide ]: BackSide, [ BackSide ]: FrontSide, [ Double
 // The bytes a shape holds.
 export const bytesOf = geometry => [ ...Object.values( geometry.attributes ), geometry.index ].reduce( ( sum, a ) => sum + ( ( a?.array ?? a?.data?.array )?.byteLength ?? 0 ), 0 );
 
+// Shaders made beforehand, side by side where the browser can (where it can't, asking only puts a complaint in
+// its console): a promise of them made.
+export function compile( renderer, object, camera, scene = null ) {
+
+	if ( renderer.extensions.has( 'KHR_parallel_shader_compile' ) ) return renderer.compileAsync( object, camera, scene );
+	renderer.compile( object, camera, scene );
+	return Promise.resolve();
+
+}
+
 /**
  * @param into the render target the city's drawn into, asked for as it's needed (a shader depends on it)
  */
@@ -85,7 +95,7 @@ export function createArrivals( { renderer, scene, camera, into = () => null, sm
 		try {
 
 			renderer.setRenderTarget( target );
-			return renderer.compileAsync( { traverse: fn => some.forEach( fn ), traverseVisible() {} }, camera, where );
+			return compile( renderer, { traverse: fn => some.forEach( fn ), traverseVisible() {} }, camera, where );
 
 		} finally { renderer.setRenderTarget( before ); }
 

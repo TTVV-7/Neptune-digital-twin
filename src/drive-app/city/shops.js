@@ -845,7 +845,7 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 	const drawn = labels.filter( label => ! label.twin );
 	const show = ( label, slot ) => { setUv( label, slot ); label.slot = slot; if ( twins.has( label ) ) setUv( twins.get( label ), slot ); };
 
-	let last = - Infinity, coming = [];
+	let last = - Infinity, drew = 0, coming = [];
 	// Names on the boards nearest `position` (a Vector3 in the scene), looked for a couple of times a
 	// second, and drawn a few at a time (all of them the first time).
 	function update( position, now = performance.now() ) {
@@ -877,8 +877,10 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 
 		}
 
-		const parts = [];
-		while ( coming.length && ( first || parts.length < 3 ) ) {
+		// (Three, or on a slow device as many as keep up 28 a second.)
+		const parts = [], most = first ? Infinity : Math.max( 3, Math.min( 14, Math.ceil( ( now - drew ) * 0.028 ) ) );
+		drew = now;
+		while ( coming.length && parts.length < most ) {
 
 			const s = slots.indexOf( null, FIRST );
 			if ( s < 0 || s >= LAST ) { coming = []; break; }

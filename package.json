@@ -133,6 +133,7 @@
     "test:city-day": "node --test scripts/test-city-day.mjs",
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
     "test:city-arrivals": "node --test scripts/test-city-arrivals.mjs",
+    "test:city-packed": "node --test scripts/test-city-packed.mjs",
     "test:city-squares": "node --test scripts/test-city-squares.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",
