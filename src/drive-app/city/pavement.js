@@ -70,7 +70,7 @@ export function streetField( roads, at ) {
 		for ( const [ k, j ] of [ [ 0, 2 ], [ last, last - 2 ] ] ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ j ] / 10 - ax, dy = line[ j + 1 ] / 10 - ay, whole = Math.hypot( dx, dy );
-			if ( whole < 0.05 || heights[ k / 2 ] / 10 > at( ax, ay ) + 1.6 ) continue;
+			if ( whole < 0.05 || Math.abs( heights[ k / 2 ] / 10 - at( ax, ay ) ) > 1.6 ) continue;
 			bin( { ax, ay, ux: dx / whole, uy: dy / whole, long: Math.min( whole, 12 ), half: width / 2, road, run: 0, kind: 'minor', walks: width >= 6, lift: LIFTS.minor, deck: true } );
 			if ( whole < 24 && last === 2 ) short.push( [ ax, ay, dx, dy, width / 2 ] );
 
@@ -301,9 +301,9 @@ export function groundLook( ground, names, roads, built ) {
 	}
 
 	// The way the nearest street runs, within 60 m.
-	for ( const [ line, width, kind ] of roads ) {
+	for ( const [ line, width, kind, , , , bored ] of roads ) {
 
-		if ( kind === 'path' || width < 5 ) continue;
+		if ( kind === 'path' || width < 5 || bored === 1 ) continue;
 		for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ k + 2 ] / 10 - ax, dy = line[ k + 3 ] / 10 - ay, l2 = dx * dx + dy * dy;

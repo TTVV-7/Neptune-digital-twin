@@ -48,7 +48,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out.
-export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {} } ) {
+export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0 } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -296,7 +296,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		}
 
 		if ( shownHandbrake !== driver.handbrake ) hud.setRealistic?.( shownHandbrake = driver.handbrake );
-		engine.update( dt, driver, { heard: driver.active, air: 1 } );
+		engine.update( dt, driver, { heard: driver.active, air: 1, echo: echo() } );
 		pads.update( dt );
 		if ( entry ) {
 

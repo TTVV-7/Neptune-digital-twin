@@ -8,10 +8,13 @@ import { carGeometry, PAINTS } from './extras.js';
 // (parking.js) a ramp goes down inside the building to a hall under it: a concrete floor with
 // stalls either side of its aisles, pillars, parked cars, strip lights, a way out up the same ramp.
 // The ground and the wall are opened where the ramp goes through them: not drawn there (holed(),
-// a test in their shaders) and not driven on or run into there (a hit filter, walk.js). Only the
-// first few entrances that have the room get one (MAX: the shaders test every hole).
+// a test in their shaders) and not driven on or run into there (a hit filter, walk.js). A deep
+// enough hall has another one under it, down a second ramp among its stalls. The nearest entrances
+// to the city's start that have the room get one, MOST of them; the shaders test only the MAX
+// nearest the camera (openNear).
 
-export const MAX = 8;
+const MAX = 8;
+export const MOST = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 ? 12 : 24;
 const DEPTH = 3.3, SLOPE = 0.2, RUN = DEPTH / SLOPE, HEAD = 2.7;
 const DEEP = 5.2, AISLE = 6.4, MODULE = DEEP * 2 + AISLE, STALL = 2.6, CROSS = 6.5;
 const FLOOR = 0x5c5e60, WALL = 0xb9b7b0, CEILING = 0x7d7d79, LIGHT = 0xfffbe6, LINE = 0xe6e6e0, YELLOW = 0xe0b820;
@@ -79,16 +82,16 @@ export function buildParkades( list ) {
 	const group = new Group();
 	group.name = 'parkades';
 	const colliders = new Group();
-	const hard = new Solid(), deco = new Solid(), blocks = new Solid();
 	const parks = [], spots = [];
-	const up = [ 0, 1, 0 ];
+	const up = [ 0, 1, 0 ], insides = [];
+	const paint = new MeshBasicMaterial( { vertexColors: true, side: DoubleSide } ), unseen = new MeshBasicMaterial( { colorWrite: false, depthWrite: false } );
 	holes = [];
 	const cuts = [];
 
-	list.slice( 0, MAX ).forEach( ( { qx, qy, ux, uy, ox, oy, half, y, hall }, index ) => {
+	list.slice( 0, MOST ).forEach( ( { qx, qy, ux, uy, ox, oy, half, y, hall }, index ) => {
 
-		const ix = - ox, iy = - oy, floor = y - DEPTH, roof = floor + HEAD;
-		const cars = [];
+		const ix = - ox, iy = - oy, floor = y - DEPTH;
+		const hard = new Solid(), deco = new Solid(), blocks = new Solid();
 		const E = ( l, w ) => [ qx + ux * l + ix * w, qy + uy * l + iy * w ];
 		const P = ( l, w, h ) => { const [ e, n ] = E( l, w ); return [ - e, h, n ]; };
 		const band = BANDS[ index % BANDS.length ];
@@ -117,77 +120,119 @@ export function buildParkades( list ) {
 
 		}
 
-		// The hall: floor, walls (the front one open at the ramp), ceiling.
+		// The ramp on down to a second level, in place of a row of stalls.
 		const l0 = hall.shift - hall.wide / 2, l1 = hall.shift + hall.wide / 2, w0 = RUN, w1 = RUN + hall.deep;
-		hard.quad( P( l0, w0, floor ), P( l1, w0, floor ), P( l1, w1, floor ), P( l0, w1, floor ), up, FLOOR );
-		deco.quad( P( l0, w0, roof ), P( l1, w0, roof ), P( l1, w1, roof ), P( l0, w1, roof ), up, CEILING, 0.86 );
-		if ( - half - l0 > 0.05 ) wall( [ l0, w0 ], [ - half, w0 ], floor, roof, 0.9 );
-		if ( l1 - half > 0.05 ) wall( [ half, w0 ], [ l1, w0 ], floor, roof, 0.9 );
-		wall( [ l0, w1 ], [ l1, w1 ], floor, roof, 0.96 );
-		wall( [ l0, w0 ], [ l0, w1 ], floor, roof, 0.84 );
-		wall( [ l1, w0 ], [ l1, w1 ], floor, roof, 0.84 );
-		// The way out, signed in green over the ramp's foot; a lift's doors on the back wall.
-		deco.quad( P( - 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.1 ), P( - 0.8, w0 + 0.06, roof - 0.1 ), up, 0x1f9d55 );
-		deco.quad( P( - 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.24 ), P( - 0.45, w0 + 0.08, roof - 0.24 ), up, 0xf4f4f0 );
-		for ( const s of [ - 1, 1 ] ) deco.quad( P( s * 0.06, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor + 2.1 ), P( s * 0.06, w1 - 0.06, floor + 2.1 ), up, 0x8f979e, 0.9 );
-		deco.quad( P( - 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor + 2.3 ), P( - 1.25, w1 - 0.05, floor + 2.3 ), up, 0x3b4046 );
+		const well = hall.deep >= 30 ? wellOf( l0, l1, w0 ) : null, levels = well ? [ floor, floor - DEPTH ] : [ floor ];
+		levels.forEach( storey );
+		if ( well ) {
 
-		// Aisles running in from the ramp's line, stalls either side, a cross aisle at the front
-		// (and at the back of the deeper halls); pillars between the rows of stalls.
-		const back = hall.deep >= 22 ? CROSS : 0.4;
-		const lines = floor + 0.02;
-		for ( let m = Math.floor( l0 / MODULE ) - 1; m <= Math.ceil( l1 / MODULE ) + 1; m ++ ) {
+			const low = floor - DEPTH, { l0: a, l1: b, w0: c, w1: d } = well, bits = 5;
+			for ( let k = 0; k < bits; k ++ ) {
 
-			const mid = m * MODULE;
-			// (The aisle's arrows: in on the right, as it's driven.)
-			for ( let w = w0 + CROSS + 3; w < w1 - back - 3; w += 9 ) for ( const s of [ - 1, 1 ] ) {
-
-				const a = mid + s * AISLE / 4;
-				if ( a < l0 + 1 || a > l1 - 1 ) continue;
-				deco.quad( P( a - 0.09, w - 1.1, lines ), P( a + 0.09, w - 1.1, lines ), P( a + 0.09, w + 0.5, lines ), P( a - 0.09, w + 0.5, lines ), up, LINE );
-				const tip = s > 0 ? w - 1.1 : w + 0.5, base = s > 0 ? w - 0.4 : w - 0.2;
-				deco.quad( P( a, tip + ( s > 0 ? - 0.5 : 0.5 ), lines ), P( a + 0.42, base, lines ), P( a, base + ( s > 0 ? - 0.15 : 0.15 ), lines ), P( a - 0.42, base, lines ), up, LINE );
+				const wa = c + ( d - c ) * k / bits, wb = c + ( d - c ) * ( k + 1 ) / bits, ya = floor - DEPTH * k / bits, yb = floor - DEPTH * ( k + 1 ) / bits;
+				hard.quad( P( a, wa, ya ), P( b, wa, ya ), P( b, wb, yb ), P( a, wb, yb ), up, FLOOR, 0.92 + 0.06 * ( k % 2 ) );
+				for ( const l of [ a, b ] ) hard.quad( P( l, wa, low ), P( l, wb, low ), P( l, wb, floor + 0.95 ), P( l, wa, floor + 0.95 ), up, WALL, 0.84 );
+				deco.quad( P( ( a + b ) / 2 - 0.07, wa + 0.4, ya - ( ya - yb ) * 0.12 + 0.03 ), P( ( a + b ) / 2 + 0.07, wa + 0.4, ya - ( ya - yb ) * 0.12 + 0.03 ), P( ( a + b ) / 2 + 0.07, wb - 0.4, yb + ( ya - yb ) * 0.12 + 0.03 ), P( ( a + b ) / 2 - 0.07, wb - 0.4, yb + ( ya - yb ) * 0.12 + 0.03 ), up, YELLOW );
 
 			}
 
-			for ( const side of [ - 1, 1 ] ) {
+			// (The rail over its far end, and the edge of the floor it goes under.)
+			hard.quad( P( a, d, low + HEAD ), P( b, d, low + HEAD ), P( b, d, floor + 0.95 ), P( a, d, floor + 0.95 ), up, YELLOW, 0.9 );
+			hard.quad( P( a, c + 0.02, low ), P( b, c + 0.02, low ), P( b, c + 0.02, floor - 0.02 ), P( a, c + 0.02, floor - 0.02 ), up, WALL, 0.8 );
 
-				const near = mid + side * AISLE / 2, far = near + side * DEEP;
-				if ( Math.min( near, far ) < l0 + 0.2 || Math.max( near, far ) > l1 - 0.2 ) continue;
-				for ( let w = w0 + CROSS, k = 0; w + STALL <= w1 - back + 0.01; w += STALL, k ++ ) {
+		}
 
-					deco.quad( P( near, w - 0.05, lines ), P( far, w - 0.05, lines ), P( far, w + 0.05, lines ), P( near, w + 0.05, lines ), up, LINE );
-					if ( w + STALL * 2 > w1 - back + 0.01 ) deco.quad( P( near, w + STALL - 0.05, lines ), P( far, w + STALL - 0.05, lines ), P( far, w + STALL + 0.05, lines ), P( near, w + STALL + 0.05, lines ), up, LINE );
-					// A pillar at the head of every third line, a wheel stop's width in.
-					if ( k % 3 === 0 ) {
+		function storey( floor, level ) {
 
-						const [ e, n ] = E( far - side * 0.3, w );
-						hard.box( e, n, floor, floor + 0.9, new Vector2( ux, uy ), 0.26, 0.26, YELLOW );
-						hard.box( e, n, floor + 0.9, roof, new Vector2( ux, uy ), 0.25, 0.25, WALL );
+			const roof = floor + HEAD, lower = level > 0, cars = [];
+			// The hall: floor, walls (the front one open at the ramp), ceiling.
+			// (All of a level but the second ramp's way through it.)
+			const sheet = ( into, h, hex, shade, open ) => { for ( const [ a, b, c, d ] of open ? [ [ l0, l1, w0, well.w0 ], [ l0, well.l0, well.w0, well.w1 ], [ well.l1, l1, well.w0, well.w1 ], [ l0, l1, well.w1, w1 ] ] : [ [ l0, l1, w0, w1 ] ] ) if ( b - a > 0.01 && d - c > 0.01 ) into.quad( P( a, c, h ), P( b, c, h ), P( b, d, h ), P( a, d, h ), up, hex, shade ); };
+			sheet( hard, floor, FLOOR, 1, well && ! lower );
+			sheet( deco, roof, CEILING, 0.86, well && lower );
+			if ( lower ) wall( [ l0, w0 ], [ l1, w0 ], floor, roof, 0.9 );
+			else {
 
-					}
+				if ( - half - l0 > 0.05 ) wall( [ l0, w0 ], [ - half, w0 ], floor, roof, 0.9 );
+				if ( l1 - half > 0.05 ) wall( [ half, w0 ], [ l1, w0 ], floor, roof, 0.9 );
 
-					const seed = index * 977 + m * 131 + side * 17 + k;
-					if ( hash( seed, 1 ) < 0.6 ) {
+			}
 
-						const [ e, n ] = E( ( near + far ) / 2 + side * 0.15, w + STALL / 2 );
-						cars.push( [ e, floor + 0.01, n, Math.atan2( ux, uy ) + ( hash( seed, 2 ) < 0.65 ? 0 : Math.PI ) + ( side > 0 ? 0 : Math.PI ) + ( hash( seed, 3 ) - 0.5 ) * 0.05, PAINTS[ Math.floor( hash( seed, 4 ) * PAINTS.length ) ], 0.92 + hash( seed, 5 ) * 0.14 ] );
-						// (Solid: a box where it stands, run into, not drawn.)
-						blocks.box( e, n, floor, floor + 1.35, new Vector2( ux, uy ), 2.15, 0.9, FLOOR );
+			wall( [ l0, w1 ], [ l1, w1 ], floor, roof, 0.96 );
+			wall( [ l0, w0 ], [ l0, w1 ], floor, roof, 0.84 );
+			wall( [ l1, w0 ], [ l1, w1 ], floor, roof, 0.84 );
+			// The way out, signed in green over the ramp's foot; a lift's doors on the back wall.
+			if ( ! lower ) deco.quad( P( - 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.1 ), P( - 0.8, w0 + 0.06, roof - 0.1 ), up, 0x1f9d55 );
+			if ( ! lower ) deco.quad( P( - 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.24 ), P( - 0.45, w0 + 0.08, roof - 0.24 ), up, 0xf4f4f0 );
+			for ( const s of [ - 1, 1 ] ) deco.quad( P( s * 0.06, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor + 2.1 ), P( s * 0.06, w1 - 0.06, floor + 2.1 ), up, 0x8f979e, 0.9 );
+			deco.quad( P( - 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor + 2.3 ), P( - 1.25, w1 - 0.05, floor + 2.3 ), up, 0x3b4046 );
+			// Which level it is, in big figures beside the lift.
+			[ [ 7, 5, 7, 4, 4 ], lower ? [ 7, 1, 7, 4, 7 ] : [ 2, 6, 2, 2, 7 ] ].forEach( ( rows, g ) => rows.forEach( ( bits, r ) => { for ( let c = 0; c < 3; c ++ ) if ( bits >> 2 - c & 1 ) { const l = ( ux * iy - uy * ix > 0 ? 1 : - 1 ) * ( ( g * 4 + c ) * 0.17 - 3.1 ), h = floor + 2 - r * 0.2; deco.quad( P( l, w1 - 0.04, h ), P( l + 0.17, w1 - 0.04, h ), P( l + 0.17, w1 - 0.04, h + 0.2 ), P( l, w1 - 0.04, h + 0.2 ), up, band ); } } ) );
+
+			// Aisles running in from the ramp's line, stalls either side, a cross aisle at the front
+			// (and at the back of the deeper halls); pillars between the rows of stalls.
+			const back = hall.deep >= 22 ? CROSS : 0.4;
+			const lines = floor + 0.02;
+			for ( let m = Math.floor( l0 / MODULE ) - 1; m <= Math.ceil( l1 / MODULE ) + 1; m ++ ) {
+
+				const mid = m * MODULE;
+				// (The aisle's arrows: in on the right, as it's driven.)
+				for ( let w = w0 + CROSS + 3; w < w1 - back - 3; w += 9 ) for ( const s of [ - 1, 1 ] ) {
+
+					const a = mid + s * AISLE / 4;
+					if ( a < l0 + 1 || a > l1 - 1 ) continue;
+					deco.quad( P( a - 0.09, w - 1.1, lines ), P( a + 0.09, w - 1.1, lines ), P( a + 0.09, w + 0.5, lines ), P( a - 0.09, w + 0.5, lines ), up, LINE );
+					const tip = s > 0 ? w - 1.1 : w + 0.5, base = s > 0 ? w - 0.4 : w - 0.2;
+					deco.quad( P( a, tip + ( s > 0 ? - 0.5 : 0.5 ), lines ), P( a + 0.42, base, lines ), P( a, base + ( s > 0 ? - 0.15 : 0.15 ), lines ), P( a - 0.42, base, lines ), up, LINE );
+
+				}
+
+				for ( const side of [ - 1, 1 ] ) {
+
+					const near = mid + side * AISLE / 2, far = near + side * DEEP;
+					if ( Math.min( near, far ) < l0 + 0.2 || Math.max( near, far ) > l1 - 0.2 ) continue;
+					for ( let w = w0 + CROSS, k = 0; w + STALL <= w1 - back + 0.01; w += STALL, k ++ ) {
+
+						// (Not where the ramp between the levels is.)
+						if ( well && Math.min( near, far ) < well.l1 - 0.1 && Math.max( near, far ) > well.l0 + 0.1 && w < well.w1 + ( lower ? 6 : 0.4 ) ) continue;
+
+						deco.quad( P( near, w - 0.05, lines ), P( far, w - 0.05, lines ), P( far, w + 0.05, lines ), P( near, w + 0.05, lines ), up, LINE );
+						if ( w + STALL * 2 > w1 - back + 0.01 ) deco.quad( P( near, w + STALL - 0.05, lines ), P( far, w + STALL - 0.05, lines ), P( far, w + STALL + 0.05, lines ), P( near, w + STALL + 0.05, lines ), up, LINE );
+						// A pillar at the head of every third line, a wheel stop's width in.
+						if ( k % 3 === 0 ) {
+
+							const [ e, n ] = E( far - side * 0.3, w );
+							hard.box( e, n, floor, floor + 0.9, new Vector2( ux, uy ), 0.26, 0.26, YELLOW );
+							hard.box( e, n, floor + 0.9, roof, new Vector2( ux, uy ), 0.25, 0.25, WALL );
+
+						}
+
+						const seed = index * 977 + ( lower ? 5003 : 0 ) + m * 131 + side * 17 + k;
+						if ( hash( seed, 1 ) < 0.6 ) {
+
+							const [ e, n ] = E( ( near + far ) / 2 + side * 0.15, w + STALL / 2 );
+							cars.push( [ e, floor + 0.01, n, Math.atan2( ux, uy ) + ( hash( seed, 2 ) < 0.65 ? 0 : Math.PI ) + ( side > 0 ? 0 : Math.PI ) + ( hash( seed, 3 ) - 0.5 ) * 0.05, PAINTS[ Math.floor( hash( seed, 4 ) * PAINTS.length ) ], 0.92 + hash( seed, 5 ) * 0.14 ] );
+							// (Solid: a box where it stands, run into, not drawn.)
+							blocks.box( e, n, floor, floor + 1.35, new Vector2( ux, uy ), 2.15, 0.9, FLOOR );
+
+						}
 
 					}
 
 				}
 
+				// Strip lights along the aisle, a brighter floor under each.
+				if ( mid > l0 + 1 && mid < l1 - 1 ) for ( let w = w0 + 3; w < w1 - 1.5; w += 6.5 ) {
+
+					deco.quad( P( mid - 0.14, w - 1.1, roof - 0.04 ), P( mid + 0.14, w - 1.1, roof - 0.04 ), P( mid + 0.14, w + 1.1, roof - 0.04 ), P( mid - 0.14, w + 1.1, roof - 0.04 ), up, LIGHT );
+					deco.quad( P( mid - 2.2, w - 2.4, floor + 0.01 ), P( mid + 2.2, w - 2.4, floor + 0.01 ), P( mid + 2.2, w + 2.4, floor + 0.01 ), P( mid - 2.2, w + 2.4, floor + 0.01 ), up, FLOOR, 1.16 );
+
+				}
+
 			}
 
-			// Strip lights along the aisle, a brighter floor under each.
-			if ( mid > l0 + 1 && mid < l1 - 1 ) for ( let w = w0 + 3; w < w1 - 1.5; w += 6.5 ) {
-
-				deco.quad( P( mid - 0.14, w - 1.1, roof - 0.04 ), P( mid + 0.14, w - 1.1, roof - 0.04 ), P( mid + 0.14, w + 1.1, roof - 0.04 ), P( mid - 0.14, w + 1.1, roof - 0.04 ), up, LIGHT );
-				deco.quad( P( mid - 2.2, w - 2.4, floor + 0.01 ), P( mid + 2.2, w - 2.4, floor + 0.01 ), P( mid + 2.2, w + 2.4, floor + 0.01 ), P( mid - 2.2, w + 2.4, floor + 0.01 ), up, FLOOR, 1.16 );
-
-			}
+			const [ he, hn ] = E( hall.shift, RUN + hall.deep / 2 );
+			if ( cars.length ) parks.push( { cars, e: he, n: hn, half: Math.hypot( hall.wide, hall.deep ) / 2 } );
 
 		}
 
@@ -197,28 +242,27 @@ export function buildParkades( list ) {
 		cuts.push( cut );
 		holes.push( { ...cut, w0: - 0.6 }, { ...axis, x: P( hall.shift, 0, 0 )[ 0 ], z: P( hall.shift, 0, 0 )[ 2 ], half: hall.wide / 2, w0: RUN, w1: RUN + hall.deep, top: y + HEAD + 0.3 } );
 		const [ me, mn ] = E( 0, RUN / 2 ), [ he, hn ] = E( hall.shift, RUN + hall.deep / 2 ), [ oe, on ] = E( 0, - 14 );
-		if ( cars.length ) parks.push( { cars, e: he, n: hn, half: Math.hypot( hall.wide, hall.deep ) / 2 } );
-		spots.push( { out: [ oe, on ], heading: Math.atan2( ix, iy ), ramp: [ me, mn ], hall: [ he, hn ], floor, ground: y, size: [ hall.wide, hall.deep ] } );
+		if ( hard.position.length ) {
+
+			const mesh = hard.mesh( paint, 'parkade' );
+			mesh.userData.parkade = true;
+			colliders.add( mesh );
+
+		}
+
+		if ( deco.position.length ) group.add( deco.mesh( paint, 'parkade-fittings' ) );
+		if ( blocks.position.length ) {
+
+			const mesh = blocks.mesh( unseen, 'parkade-cars-solid' );
+			mesh.userData.parkade = true;
+			colliders.add( mesh );
+
+		}
+
+		insides.push( { qx, qy, ux, uy, ix, iy, half, top, floor, l0, l1, w1, well, levels, reach: RUN + hall.deep + hall.wide } );
+		spots.push( { levels, well: well && [ E( ( well.l0 + well.l1 ) / 2, well.w0 - 3 ), E( ( well.l0 + well.l1 ) / 2, well.w1 + 3 ) ], out: [ oe, on ], heading: Math.atan2( ix, iy ), ramp: [ me, mn ], hall: [ he, hn ], floor, ground: y, size: [ hall.wide, hall.deep ] } );
 
 	} );
-
-	const paint = new MeshBasicMaterial( { vertexColors: true, side: DoubleSide } );
-	if ( hard.position.length ) {
-
-		const mesh = hard.mesh( paint, 'parkade' );
-		mesh.userData.parkade = true;
-		colliders.add( mesh );
-
-	}
-
-	if ( deco.position.length ) group.add( deco.mesh( paint, 'parkade-fittings' ) );
-	if ( blocks.position.length ) {
-
-		const mesh = blocks.mesh( new MeshBasicMaterial( { colorWrite: false, depthWrite: false } ), 'parkade-cars-solid' );
-		mesh.userData.parkade = true;
-		colliders.add( mesh );
-
-	}
 
 	// The parked cars, a mesh for each hall: plain ones, which models.js swaps for the library's
 	// models when the camera's near (its carCells, as extras.js's car parks give).
@@ -244,39 +288,81 @@ export function buildParkades( list ) {
 
 	}
 
-	return { group, colliders, count: { parkades: spots.length, cars: count }, spots, cuts, carCells };
+	return { group, colliders, count: { parkades: spots.length, cars: count }, spots, cuts, carCells, zone };
+
+	// Where in one a spot is, as tunnels.js's zone() says it, or null.
+	function zone( e, n, h ) {
+
+		for ( const p of insides ) {
+
+			const de = e - p.qx, dn = n - p.qy;
+			if ( Math.abs( de ) > p.reach || Math.abs( dn ) > p.reach || h > p.top + HEAD + 0.5 || h < p.floor - DEPTH - 1 ) continue;
+			const l = de * p.ux + dn * p.uy, w = de * p.ix + dn * p.iy, tell = ( floor, ceiling ) => ( { kind: 'parkade', name: '', floor, ceiling, roofed: true, out: w, half: 3 } );
+			if ( w < 0.2 || w > p.w1 ) continue;
+			if ( w < RUN ) { const floor = p.top + ( p.floor - p.top ) * w / RUN; if ( Math.abs( l ) < p.half && h > floor - 1 && h < floor + HEAD + 0.3 ) return tell( floor, floor + HEAD ); continue; }
+			if ( l < p.l0 || l > p.l1 ) continue;
+			const { well } = p;
+			if ( well && l > well.l0 && l < well.l1 && w > well.w0 && w < well.w1 ) return tell( p.floor - DEPTH * ( w - well.w0 ) / ( well.w1 - well.w0 ), p.floor + HEAD );
+			const floor = p.levels.length > 1 && h < p.floor - 0.6 ? p.levels[ 1 ] : p.floor;
+			if ( h > floor - 1 && h < floor + HEAD + 0.3 ) return tell( floor, floor + HEAD );
+
+		}
+
+		return null;
+
+	}
 
 }
 
-// Leaves a material undrawn in the ramps' ways through (buildParkades' `cuts`): the ground's and
-// the walls' materials, which the ramps go down through.
-export function holed( material, cuts ) {
+// The row of stalls the ramp between the levels takes: the farthest from the way in.
+function wellOf( l0, l1, w0 ) {
 
-	const a = [], b = [], c = [];
+	let best = null;
+	for ( let m = Math.floor( l0 / MODULE ) - 1; m <= Math.ceil( l1 / MODULE ) + 1; m ++ ) for ( const side of [ - 1, 1 ] ) {
+
+		const near = m * MODULE + side * AISLE / 2, far = near + side * DEEP, a = Math.min( near, far ), b = Math.max( near, far );
+		if ( a < l0 + 0.2 || b > l1 - 0.2 || best && Math.abs( a + b ) <= Math.abs( best.l0 + best.l1 ) + 0.1 ) continue;
+		best = { l0: a + 0.3, l1: b - 0.3, w0: w0 + CROSS, w1: w0 + CROSS + RUN };
+
+	}
+
+	return best;
+
+}
+
+// The ways through the shaders look at: the MAX nearest the camera.
+const held = { a: Array.from( { length: MAX }, () => new Vector4() ), b: Array.from( { length: MAX }, () => new Vector4() ), c: Array.from( { length: MAX }, () => new Vector2() ) };
+let looked = null;
+export function openNear( cuts, x, z ) {
+
+	if ( looked && looked.cuts === cuts && Math.hypot( looked.x - x, looked.z - z ) < 15 ) return;
+	looked = { cuts, x, z };
+	const near = cuts.length > MAX ? cuts.slice().sort( ( p, q ) => Math.hypot( p.x - x, p.z - z ) - Math.hypot( q.x - x, q.z - z ) ) : cuts;
 	for ( let i = 0; i < MAX; i ++ ) {
 
-		const h = cuts[ i ];
-		a.push( h ? new Vector4( h.x, h.z, h.ux, h.uz ) : new Vector4() );
-		b.push( h ? new Vector4( h.ix, h.iz, h.half, h.w1 ) : new Vector4() );
-		c.push( h ? new Vector2( h.w0, h.top ) : new Vector2() );
+		const h = near[ i ];
+		if ( ! h ) { held.a[ i ].set( 0, 0, 0, 0 ); held.b[ i ].set( 0, 0, 0, 0 ); held.c[ i ].set( 0, 0 ); continue; }
+		held.a[ i ].set( h.x, h.z, h.ux, h.uz );
+		held.b[ i ].set( h.ix, h.iz, h.half, h.w1 );
+		held.c[ i ].set( h.w0, h.top );
 
 	}
 
-	if ( material.userData.holes ) {
+}
 
-		Object.assign( material.userData.holes, { a, b, c } );
-		for ( const key of [ 'a', 'b', 'c' ] ) if ( material.userData.holeUniforms ) material.userData.holeUniforms[ key ].value = material.userData.holes[ key ];
-		return;
+// Leaves a material undrawn in the ramps' ways through (openNear's): the ground's and the walls'
+// materials, which the ramps go down through.
+export function holed( material ) {
 
-	}
-
-	material.userData.holes = { a, b, c };
+	if ( material.userData.holed ) return;
+	material.userData.holed = true;
 	const before = material.onBeforeCompile;
 	material.onBeforeCompile = ( shader, renderer ) => {
 
 		before?.call( material, shader, renderer );
-		const held = material.userData.holes;
-		material.userData.holeUniforms = { a: shader.uniforms.holeA = { value: held.a }, b: shader.uniforms.holeB = { value: held.b }, c: shader.uniforms.holeC = { value: held.c } };
+		shader.uniforms.holeA = { value: held.a };
+		shader.uniforms.holeB = { value: held.b };
+		shader.uniforms.holeC = { value: held.c };
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', '#include <common>\nvarying vec3 vHoleAt;' )
 			.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvHoleAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;' );

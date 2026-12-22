@@ -1,0 +1,152 @@
+// City Drive's underground (underground.js, tunnels.js, metro.js, parkade.js), without a browser:
+// how deep the tunnels go, the ramps, what's cut out of the ground, the trains and the car parks.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { BufferAttribute, BufferGeometry, Raycaster, Vector2, Vector3 } from 'three';
+import { HIGH, SLAB, letUnder, planUnderground, underRecord } from '../src/drive-app/city/underground.js';
+import { buildTunnels, cutOpenings, openingTest } from '../src/drive-app/city/tunnels.js';
+import { metroLines, runMetro } from '../src/drive-app/city/metro.js';
+import { buildParkades, fitParkade } from '../src/drive-app/city/parkade.js';
+
+const steepest = ( line, y ) => { let most = 0; for ( let i = 1; i < y.length; i ++ ) most = Math.max( most, Math.abs( y[ i ] - y[ i - 1 ] ) / Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) ); return most; };
+
+// A road under a crossing street on flat ground: tunnel from x = -60 to 60, streets on to both sides.
+const flatCity = () => ( {
+	tunnels: [ { line: [ [ - 60, 0 ], [ 60, 0 ] ], kind: 'road', level: 1, half: 6.2, width: 10, cls: 'minor', oneway: 0, name: 'Test Tunnel' } ],
+	streets: [ { line: [ [ - 300, 0 ], [ - 60, 0 ] ], width: 10 }, { line: [ [ 60, 0 ], [ 300, 0 ] ], width: 10 }, { line: [ [ 0, - 200 ], [ 0, 200 ] ], width: 10 } ],
+	ground: () => 20,
+} );
+
+test( 'a tunnel on flat ground goes under what crosses it, with ramps no steeper than a road', () => {
+
+	const plan = planUnderground( flatCity() ), [ made ] = plan.tunnels;
+	assert.ok( made, 'there is room for it' );
+	const under = made.line.findIndex( ( [ x ] ) => Math.abs( x ) < 3 );
+	assert.ok( 20 - made.y[ under ] >= HIGH.road + SLAB, `roofed under the crossing (${ 20 - made.y[ under ] } m down)` );
+	assert.ok( steepest( made.line, made.y ) <= 0.145 );
+	assert.equal( plan.ramps.length, 2 );
+	for ( const ramp of plan.ramps ) {
+
+		assert.ok( steepest( ramp.line, ramp.y ) <= 0.145 );
+		assert.ok( Math.abs( ramp.y[ ramp.y.length - 1 ] - 20 ) < 0.15, 'back up on the street at its end' );
+		const end = made.line.findIndex( p => Math.hypot( p[ 0 ] - ramp.line[ 0 ][ 0 ], p[ 1 ] - ramp.line[ 0 ][ 1 ] ) < 0.1 );
+		assert.ok( Math.abs( made.y[ end ] - ramp.y[ 0 ] ) < 0.05, 'it meets the tunnel' );
+
+	}
+
+} );
+
+test( 'a tunnel through a hill goes straight through', () => {
+
+	const plan = planUnderground( { ...flatCity(), ground: x => 20 + 60 * Math.max( 0, 1 - Math.abs( x ) / 58 ) } );
+	assert.ok( Math.max( ...plan.tunnels[ 0 ].y ) < 21 && Math.min( ...plan.tunnels[ 0 ].y ) > 12 );
+
+} );
+
+test( 'two tracks side by side run at one depth, with one station for both', () => {
+
+	const track = ( y, level ) => ( { line: [ [ - 400, y ], [ 400, y ] ], kind: 'rail', level, metro: true } );
+	const plan = planUnderground( { tunnels: [ track( 0, 1 ), track( 5, 3 ) ], stations: [ { x: 0, y: 2, name: 'Middle' } ], ground: () => 30, streets: [ { line: [ [ - 400, 40 ], [ 400, 40 ] ], width: 8 } ], inside: ( x, y ) => Math.abs( x ) < 399 && Math.abs( y ) < 399 } );
+	assert.ok( Math.abs( plan.tunnels[ 0 ].y[ 40 ] - plan.tunnels[ 1 ].y[ 40 ] ) < 0.1 );
+	assert.equal( plan.halls.length, 1 );
+	assert.equal( plan.halls[ 0 ].tracks.length, 2 );
+	assert.equal( plan.stairs.length, 1, 'a way down from the street' );
+
+} );
+
+function cityOf( { tunnels, streets, ...rest } ) {
+
+	const plan = planUnderground( { tunnels, streets, ...rest } ), record = underRecord( plan, tunnels, 500, 500 );
+	const roads = streets.map( ( { line, width } ) => [ line.flat().map( v => v * 10 ), width, 'minor' ] );
+	roads.push( ...record.roads );
+	const lanes = {}, under = letUnder( JSON.parse( JSON.stringify( record ) ), roads, [], lanes );
+	return { roads, lanes, under };
+
+}
+
+test( 'the ramps are let into the streets, and the tunnel can be driven right through', () => {
+
+	const city = cityOf( flatCity() );
+	assert.equal( city.roads.filter( r => r[ 6 ] === 2 ).length, 2 );
+	assert.ok( city.roads.some( r => ! r[ 6 ] && r[ 0 ][ 0 ] === - 3000 ), 'the rest of the street stays on the ground' );
+	const built = buildTunnels( city, () => 20 );
+	built.group.updateMatrixWorld( true );
+	const ray = new Raycaster();
+	for ( let x = - 58; x <= 58; x += 2 ) {
+
+		const zone = built.zone( x, 1, 20 - 0.2 ) ?? built.zone( x, 1, 13.5 );
+		assert.ok( zone, `in the tunnel at ${ x }` );
+		ray.set( new Vector3( - x, zone.floor + 3, 1 ), new Vector3( 0, - 1, 0 ) );
+		const hit = ray.intersectObject( built.group, true )[ 0 ];
+		assert.ok( hit && Math.abs( hit.point.y - zone.floor ) < 0.45, `a floor at ${ x }` );
+
+	}
+
+	assert.equal( built.zone( 0, 1, 13 ).roofed, true );
+	assert.equal( built.zone( 0, 100, 13 ), null );
+	assert.ok( built.openings.length > 4 );
+	assert.equal( openingTest( built.openings )( 0, 0 ), false, 'the crossing street keeps its ground' );
+	assert.equal( openingTest( built.openings )( - 64, 0 ), true, 'and the ramp has none over it' );
+
+} );
+
+test( 'the ground is cut exactly along an opening', () => {
+
+	const g = new BufferGeometry();
+	g.setAttribute( 'position', new BufferAttribute( new Float32Array( [ 0, 5, 0, - 20, 5, 0, - 20, 5, 20, 0, 5, 20 ] ), 3 ) );
+	g.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
+	const cut = cutOpenings( g, [ { ring: [ [ 4, 4 ], [ 12, 4 ], [ 12, 9 ], [ 4, 9 ] ], floor: 0, top: 5, deep: 5 } ] );
+	assert.ok( cut > 0 );
+	const p = g.attributes.position, i = g.index;
+	let area = 0;
+	for ( let t = 0; t < i.count; t += 3 ) { const [ a, b, c ] = [ 0, 1, 2 ].map( k => i.getX( t + k ) ); area += Math.abs( ( p.getX( b ) - p.getX( a ) ) * ( p.getZ( c ) - p.getZ( a ) ) - ( p.getX( c ) - p.getX( a ) ) * ( p.getZ( b ) - p.getZ( a ) ) ) / 2; }
+	assert.ok( Math.abs( area - ( 400 - 40 ) ) < 0.05, `${ area } m² left of 400, less 40` );
+
+} );
+
+test( "Vancouver's own: its road tunnel, and trains that stop at its stations and for a car", () => {
+
+	const under = JSON.parse( readFileSync( new URL( '../drive/public/cities/vancouver.under.json', import.meta.url ) ) );
+	for ( const name of [ 'Waterfront', 'Burrard', 'Granville', 'Vancouver City Centre', 'Yaletown–Roundhouse' ] ) assert.ok( under.halls.some( h => h.name === name && h.stair ), name );
+	assert.ok( under.roads.some( r => r[ 6 ] === 1 && r[ 2 ] !== 'path' && r[ 0 ].length > 100 ) );
+	const lines = metroLines( under ), run = runMetro( lines, [ 21, 20, 21 ] );
+	assert.ok( lines.some( l => l.long > 2000 && l.stops.length === 3 ) );
+	const stood = new Set();
+	for ( let i = 0; i < 4000; i ++ ) { run.update( 0.1, null ); for ( const t of run.trains ) if ( t.wait > 0 ) { stood.add( `${ t.id }:${ t.done }` ); assert.ok( Math.abs( Math.min( t.line.long, t.line.stops[ t.done ] + run.whole / 2 ) - t.front ) < 2, 'at the platform' ); } }
+	assert.ok( stood.size >= lines.reduce( ( s, l ) => s + l.stops.length, 0 ), `every platform (${ [ ...stood ] })` );
+	// A car left on the track: the next train stands short of it.
+	const train = run.trains[ 0 ];
+	train.wait = 0; train.front = 700; train.done = 1;
+	const k = train.line.along.findIndex( d => d > 1000 ), [ east, north, y ] = train.line.points[ k ];
+	for ( let i = 0; i < 900; i ++ ) run.update( 0.05, { east, north, y } );
+	assert.ok( train.front < train.line.along[ k ] - 3 && train.front > train.line.along[ k ] - 60, `stopped ${ train.line.along[ k ] - train.front } m short` );
+
+} );
+
+test( 'a car park has two levels, with a floor all the way down', () => {
+
+	const f = { p: [ [ 0, 0 ], [ 60, 0 ], [ 60, 70 ], [ 0, 70 ] ].map( p => new Vector2( ...p ) ), top: 30, foot: 0 };
+	const way = { qx: 30, qy: 0, ux: 1, uy: 0, ox: 0, oy: - 1, half: 3, f }, hall = fitParkade( way );
+	const built = buildParkades( [ { ...way, y: 10, hall } ] );
+	built.colliders.updateMatrixWorld( true );
+	const ray = new Raycaster(), [ spot ] = built.spots;
+	let h = 10;
+	const step = ( e, n ) => {
+
+		ray.set( new Vector3( - e, h + 1.5, n ), new Vector3( 0, - 1, 0 ) );
+		const y = ray.intersectObjects( built.colliders.children.filter( o => o.name === 'parkade' ), true )[ 0 ]?.point.y;
+		assert.ok( y !== undefined && Math.abs( y - h ) < 0.45, `a floor at ${ e }, ${ n } (${ h } to ${ y })` );
+		h = y;
+		const zone = built.zone( e, n, h + 0.6 );
+		assert.ok( zone && Math.abs( zone.floor - h ) < 0.1 && zone.ceiling > h + 2.4, `known to be inside at ${ e }, ${ n }` );
+
+	};
+	const drive = ( a, b ) => { const steps = Math.ceil( Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ); for ( let i = 0; i <= steps; i ++ ) step( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * i / steps, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * i / steps ); };
+	assert.equal( spot.levels.length, 2 );
+	drive( [ 30, 1 ], [ 30, spot.well[ 0 ][ 1 ] ] );
+	drive( [ 30, spot.well[ 0 ][ 1 ] ], spot.well[ 0 ] );
+	drive( spot.well[ 0 ], spot.well[ 1 ] );
+	assert.ok( Math.abs( h - spot.levels[ 1 ] ) < 0.05, 'down on the second level' );
+
+} );

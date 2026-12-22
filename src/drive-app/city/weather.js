@@ -57,7 +57,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 	let nextFlash = LIGHTNING[ 0 ], flash = 0;
 	const parts = {};
 	// The ground's materials (roads, sidewalks, land) and their own colours.
-	let grounds = [];
+	let grounds = [], sheltered = false;
 	const wanted = () => id === 'live' ? live : WEATHERS.find( w => w.id === id )?.answer ?? null;
 
 	async function ask() {
@@ -165,7 +165,8 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		// Rain and snow round the camera, slanted by the wind; rings on the road round the car.
 		const centre = camera.getWorldPosition( _centre );
 		const wind = windOf( drawn, time ) ?? { east: 0, north: 0 };
-		const share = shown * ( small ? 0.5 : 1 );
+		// (None of it under a roof.)
+		const share = sheltered ? 0 : shown * ( small ? 0.5 : 1 );
 		for ( const kind of [ 'rain', 'snow' ] ) {
 
 			const batch = parts[ kind ];
@@ -186,7 +187,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		parts.splash.material.uniforms.time.value = time;
 		if ( driver.entry?.pivot ) driver.entry.pivot.getWorldPosition( parts.splash.position ).y += 0.05;
 		paint( road.wet * shown, road.white * shown );
-		driver.wind = shown > 0.5 ? windOf( drawn, time ) : null;
+		driver.wind = shown > 0.5 && ! sheltered ? windOf( drawn, time ) : null;
 
 	}
 
@@ -210,6 +211,8 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 	return {
 		update,
+		// In a tunnel, or out of it.
+		shelter( yes ) { sheltered = yes; },
 		// The clear sky's numbers, for the time of day (daytime.js) to change.
 		base,
 		// How wet the streets are, 0 to 1.
@@ -221,7 +224,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 		// The road as the tyres find it: null when dry.
 		surface() {
 
-			if ( shown <= 0.05 || road.grip >= 0.99 ) return null;
+			if ( sheltered || shown <= 0.05 || road.grip >= 0.99 ) return null;
 			return { grip: MathUtils.lerp( 1, road.grip, shown ), oversteer: road.oversteer * shown };
 
 		},

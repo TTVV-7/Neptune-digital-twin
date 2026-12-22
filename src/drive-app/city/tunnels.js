@@ -1,63 +1,891 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three';
+import { HIGH, PLATFORM, SLAB, STAIR, TRACK } from './underground.js';
 
-// Tunnels (place.js's roads marked bored, road[ 6 ]): the road goes on at its own heights through
-// the hill (build.js lays it, and leaves the hillside open at the mouths); this lines it: a wall each
-// side, solid like a building's, and a roof with a row of lights along it. The roof is only seen,
-// not driven on (`cover`, kept out of the colliders): the ground under a car is found by looking
-// down from a little above it, and in a tunnel that look would find the roof.
-const WALL = new MeshLambertMaterial( { color: 0x9a968d, side: DoubleSide } );
-const LIGHT = new MeshBasicMaterial( { color: 0xfff1c8, side: DoubleSide } );
-const HIGH = 6.2;
+// What's under the ground, built (underground.js works out where it is): the road tunnels, the ramps
+// down to them in their open cuts, the ways under a street on foot, the subway's tunnels, its
+// stations and the ways down to those. Every one is a "tube": a line with a floor, a width and a
+// height, roofed wherever there's ground enough over it. Where two run into each other (a slip
+// road, the other track, a station round its tracks) each leaves its wall out inside the other.
+//
+// Inside, the light is the tunnel's own: drawn by the material below from how far along, how high and
+// how far in each spot is, so it costs no lamps. The roof's drawn but not solid (`cover`): the ground
+// under a car is found by looking down from a little over it, and that look must not find a roof.
 
-export function buildTunnels( city ) {
+const PART = { road: 0, bed: 1, plain: 2, wall: 3, bore: 4, tile: 5, roof: 6, platform: 7, lamp: 8, metal: 9, rail: 10, face: 11 };
+const KERB = 0.9;	// the walkway along each side of a road tunnel
+const THICK = 0.3;	// a cut's wall
+const RAIL_HALF = 2.35;
+const LAMPS = { road: 12, path: 8, rail: 18, hall: 6, stair: 5 };
+const C = 16;
+const cellOf = ( x, y ) => ( Math.floor( x / C ) + 32768 ) * 65536 + Math.floor( y / C ) + 32768;
 
-	const group = new Group();
-	group.name = 'tunnels';
-	const walls = [], roofs = [], lights = [];
-	const cover = new Group();
-	cover.name = 'tunnel-roofs';
-	const quad = ( into, a, b, c, d ) => into.push( ...a, ...b, ...c, ...a, ...c, ...d );
-	let count = 0;
-	for ( const [ line, width, , heights, , , bored ] of city.roads ) {
+// --- the tubes ---------------------------------------------------------------------------------
+
+const halfOf = ( kind, width ) => kind === 'road' ? width / 2 + KERB : kind === 'path' ? Math.max( 1.7, width / 2 + 0.3 ) : kind === 'stair' ? STAIR / 2 : RAIL_HALF;
+
+/**
+ * The city's tubes, each cut where its roof begins.
+ * @param city its record: roads (road[ 6 ]: 1 a tunnel, 2 an open cut, 3 a way down to a station) and under
+ * @param at ( x, y ) => the ground's height
+ */
+export function tubesOf( city, at ) {
+
+	const tubes = [];
+	const add = ( flat, heights, o ) => {
+
+		const p = [], half = o.half, need = o.high + SLAB - 0.05;
+		for ( let i = 0; i < heights.length; i ++ ) p.push( [ flat[ i * 2 ] / 10, flat[ i * 2 + 1 ] / 10, heights[ i ] / 10 ] );
+		if ( p.length < 2 ) return;
+		// How much ground's over it (the least, from side to side).
+		const cover = p.map( ( [ x, y, h ], i ) => {
+
+			const a = p[ Math.max( 0, i - 1 ) ], b = p[ Math.min( p.length - 1, i + 1 ) ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1, nx = - ( b[ 1 ] - a[ 1 ] ) / l * half, ny = ( b[ 0 ] - a[ 0 ] ) / l * half;
+			return Math.min( at( x, y ), at( x + nx, y + ny ), at( x - nx, y - ny ) ) - h;
+
+		} );
+		const points = [], roofed = [];
+		p.forEach( ( q, i ) => {
+
+			if ( i ) {
+
+				const a = p[ i - 1 ], ca = cover[ i - 1 ] - need, cb = cover[ i ] - need;
+				if ( ! o.open && ca < 0 !== cb < 0 ) { const t = ca / ( ca - cb ); if ( t > 0.02 && t < 0.98 ) points.push( a.map( ( v, k ) => v + ( q[ k ] - v ) * t ) ); }
+
+			}
+
+			points.push( q );
+
+		} );
+		// (Which stretches have a roof, asked of each one's middle now that they're cut.)
+		for ( let i = 0; i + 1 < points.length; i ++ ) {
+
+			const [ x, y, h ] = [ 0, 1, 2 ].map( k => ( points[ i ][ k ] + points[ i + 1 ][ k ] ) / 2 ), a = points[ i ], b = points[ i + 1 ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1, nx = - ( b[ 1 ] - a[ 1 ] ) / l * half, ny = ( b[ 0 ] - a[ 0 ] ) / l * half;
+			roofed[ i ] = ! o.open && Math.min( at( x, y ), at( x + nx, y + ny ), at( x - nx, y - ny ) ) - h >= need;
+
+		}
+
+		const along = [ 0 ];
+		for ( let i = 1; i < points.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( points[ i ][ 0 ] - points[ i - 1 ][ 0 ], points[ i ][ 1 ] - points[ i - 1 ][ 1 ] ) );
+		const sides = points.map( ( _, i ) => {
+
+			const n = [ 0, 0 ];
+			for ( const [ a, b ] of [ [ i - 1, i ], [ i, i + 1 ] ] ) if ( a >= 0 && b < points.length ) { const l = Math.hypot( points[ b ][ 0 ] - points[ a ][ 0 ], points[ b ][ 1 ] - points[ a ][ 1 ] ) || 1; n[ 0 ] -= ( points[ b ][ 1 ] - points[ a ][ 1 ] ) / l; n[ 1 ] += ( points[ b ][ 0 ] - points[ a ][ 0 ] ) / l; }
+			const l = Math.hypot( ...n ) || 1;
+			return [ n[ 0 ] / l, n[ 1 ] / l ];
+
+		} );
+		tubes.push( { ...o, id: tubes.length, points, roofed, along, sides, capped: o.capped ?? [ false, false ] } );
+
+	};
+
+	for ( const [ line, width, kind, heights, , , bored ] of city.roads ) {
 
 		if ( ! bored || ! heights || line.length < 4 ) continue;
-		count ++;
-		const n = line.length / 2, half = width / 2 + 0.9;
-		const p = i => [ line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10, heights[ i ] / 10 ];
-		// Each point's sideways (left) direction.
-		const side = i => {
+		const what = bored === 3 ? 'stair' : kind === 'path' ? 'path' : 'road';
+		add( line, heights, { kind: what, high: HIGH[ what ], half: halfOf( what, width ), width, open: bored === 2, laid: bored === 2 } );
 
-			const a = p( Math.max( 0, i - 1 ) ), b = p( Math.min( n - 1, i + 1 ) ), len = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1;
-			return [ - ( b[ 1 ] - a[ 1 ] ) / len, ( b[ 0 ] - a[ 0 ] ) / len ];
+	}
 
-		};
-		// (The scene's x is west.)
-		const at = ( i, off, up ) => { const [ x, y, h ] = p( i ), [ sx, sy ] = side( i ); return [ - ( x + sx * off ), h + up, y + sy * off ]; };
-		for ( let i = 0; i < n - 1; i ++ ) {
+	for ( const [ line, y, how, cap0, cap1 ] of city.under?.tracks ?? [] ) add( line, y, { kind: 'rail', high: HIGH.rail, half: RAIL_HALF, open: how === 2, capped: [ !! cap0, !! cap1 ] } );
+	for ( const { line, y, half, tracks, name } of city.under?.halls ?? [] ) add( line, y, { kind: 'hall', high: HIGH.hall, half, tracks, name } );
+	return tubes;
 
-			for ( const off of [ - half, half ] ) quad( walls, at( i, off, - 1 ), at( i + 1, off, - 1 ), at( i + 1, off, HIGH ), at( i, off, HIGH ) );
-			quad( roofs, at( i, - half, HIGH ), at( i + 1, - half, HIGH ), at( i + 1, half, HIGH ), at( i, half, HIGH ) );
-			quad( lights, at( i, - 0.35, HIGH - 0.05 ), at( i + 1, - 0.35, HIGH - 0.05 ), at( i + 1, 0.35, HIGH - 0.05 ), at( i, 0.35, HIGH - 0.05 ) );
+}
+
+// Asks which tube a spot's in.
+function lookup( tubes ) {
+
+	const cells = new Map();
+	for ( const tube of tubes ) for ( let i = 0; i + 1 < tube.points.length; i ++ ) {
+
+		const a = tube.points[ i ], b = tube.points[ i + 1 ], s = { tube, i, a, b, l: Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 0.01 }, pad = tube.half + 0.5;
+		for ( let cx = Math.floor( ( Math.min( a[ 0 ], b[ 0 ] ) - pad ) / C ); cx <= Math.floor( ( Math.max( a[ 0 ], b[ 0 ] ) + pad ) / C ); cx ++ ) for ( let cy = Math.floor( ( Math.min( a[ 1 ], b[ 1 ] ) - pad ) / C ); cy <= Math.floor( ( Math.max( a[ 1 ], b[ 1 ] ) + pad ) / C ); cy ++ ) {
+
+			const k = cellOf( cx * C + 1, cy * C + 1 );
+			if ( ! cells.has( k ) ) cells.set( k, [] );
+			cells.get( k ).push( s );
 
 		}
 
 	}
 
-	if ( ! count ) return { group, cover, count };
-	const mesh = ( list, material, name ) => {
+	// ( x, y, h ): the tube round that spot (its floor under it, its roof over it), and there its
+	// floor, its ceiling, t along the stretch and how far off its middle. The lowest floor's, of several.
+	return ( x, y, h, { not = null, inset = 0, only = null } = {} ) => {
 
-		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( list ), 3 ) );
-		geometry.computeVertexNormals();
-		geometry.computeBoundingSphere();
-		const made = new Mesh( geometry, material );
-		made.name = name;
-		return made;
+		let best = null;
+		for ( const { tube, i, a, b, l } of cells.get( cellOf( x, y ) ) ?? [] ) {
+
+			if ( tube === not || only && ! only( tube, i ) ) continue;
+			const ex = ( b[ 0 ] - a[ 0 ] ) / l, ey = ( b[ 1 ] - a[ 1 ] ) / l, d = ( x - a[ 0 ] ) * ex + ( y - a[ 1 ] ) * ey, off = - ( x - a[ 0 ] ) * ey + ( y - a[ 1 ] ) * ex;
+			if ( d < - 0.02 || d > l + 0.02 ) {
+
+				// (Round the outside of a bend, between one stretch's end and the next's.)
+				if ( ! ( d < 0 && d > - 1 && i > 0 || d > l && d < l + 1 && i + 2 < tube.points.length ) ) continue;
+
+			}
+
+			if ( Math.abs( off ) > tube.half - inset ) continue;
+			const t = Math.max( 0, Math.min( 1, d / l ) ), floor = a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t, ceiling = tube.roofed[ i ] ? floor + tube.high : Infinity;
+			if ( h < floor - 1 || h > ceiling + 0.3 ) continue;
+			if ( ! best || ( tube.kind === 'hall' ? floor < best.floor + 0.3 : floor < best.floor - 0.3 && best.tube.kind !== 'hall' ) ) best = { tube, i, t, off, floor, ceiling };
+
+		}
+
+		return best;
 
 	};
 
-	group.add( mesh( walls, WALL, 'tunnel-walls' ) );
-	cover.add( mesh( roofs, WALL, 'tunnel-roof' ), mesh( lights, LIGHT, 'tunnel-lights' ) );
-	return { group, cover, count };
+}
+
+// How far in from the daylight every point of every tube is (m along it, through where they join).
+function depths( tubes ) {
+
+	const key = p => `${ Math.round( p[ 0 ] ) },${ Math.round( p[ 1 ] ) },${ Math.round( p[ 2 ] / 3 ) }`, spots = new Map();
+	for ( const tube of tubes ) tube.out = tube.points.map( ( _, i ) => ( i ? tube.roofed[ i - 1 ] : true ) && ( i < tube.roofed.length ? tube.roofed[ i ] : true ) ? 1e4 : 0 );
+	for ( let round = 0, more = true; more && round < 12; round ++ ) {
+
+		more = false;
+		for ( const tube of tubes ) {
+
+			const { out, along, points } = tube;
+			for ( const i of [ 0, points.length - 1 ] ) out[ i ] = Math.min( out[ i ], spots.get( key( points[ i ] ) ) ?? 1e4 );
+			for ( let i = 1; i < out.length; i ++ ) out[ i ] = Math.min( out[ i ], out[ i - 1 ] + along[ i ] - along[ i - 1 ] );
+			for ( let i = out.length - 2; i >= 0; i -- ) out[ i ] = Math.min( out[ i ], out[ i + 1 ] + along[ i + 1 ] - along[ i ] );
+			points.forEach( ( p, i ) => { const k = key( p ); if ( out[ i ] < ( spots.get( k ) ?? 1e4 ) - 0.5 ) { spots.set( k, out[ i ] ); more = true; } } );
+
+		}
+
+	}
+
+}
+
+// --- drawing them --------------------------------------------------------------------------------
+
+// Points, three numbers of what they're of ( m along, m across or up, m in from the daylight ), the
+// part, and a number of the part's own.
+class Lining {
+
+	constructor() { this.position = []; this.tun = []; this.part = []; this.index = []; }
+	quad( a, b, c, d, ta, tb, tc, td, part, extra = 0 ) {
+
+		const n = this.position.length / 3;
+		this.position.push( ...a, ...b, ...c, ...d );
+		this.tun.push( ...ta, ...tb, ...tc, ...td );
+		for ( let i = 0; i < 4; i ++ ) this.part.push( part, extra );
+		this.index.push( n, n + 1, n + 2, n, n + 2, n + 3 );
+
+	}
+	mesh( material, name ) {
+
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
+		g.setAttribute( 'tun', new BufferAttribute( new Float32Array( this.tun ), 3 ) );
+		g.setAttribute( 'part', new BufferAttribute( new Float32Array( this.part ), 2 ) );
+		g.setIndex( this.index );
+		g.computeBoundingBox();
+		g.computeBoundingSphere();
+		const mesh = new Mesh( g, material );
+		mesh.name = name;
+		return mesh;
+
+	}
+
+}
+
+// ( day: how much daylight comes in at the mouths, 0 to 1; lamps: how bright its own are. )
+export const tunnelLight = { day: { value: 1 }, lamps: { value: 1 } };
+
+const linings = new Map();
+function liningMaterial( side = DoubleSide ) {
+
+	if ( linings.has( side ) ) return linings.get( side );
+	const lining = new MeshBasicMaterial( { color: 0xffffff, side, fog: false } );
+	linings.set( side, lining );
+	lining.onBeforeCompile = shader => {
+
+		shader.uniforms.tunDay = tunnelLight.day;
+		shader.uniforms.tunLamps = tunnelLight.lamps;
+		shader.vertexShader = shader.vertexShader
+			.replace( '#include <common>', '#include <common>\nattribute vec3 tun;\nattribute vec2 part;\nvarying vec3 vTun;\nvarying vec2 vPart;\nvarying float vAway;' )
+			.replace( '#include <project_vertex>', '#include <project_vertex>\nvTun = tun;\nvPart = part;\nvAway = length( mvPosition.xyz );' );
+		shader.fragmentShader = shader.fragmentShader
+			.replace( '#include <common>', `#include <common>
+varying vec3 vTun;
+varying vec2 vPart;
+varying float vAway;
+uniform float tunDay;
+uniform float tunLamps;
+float tunHash( vec2 p ) { p = mod( p, 251.0 ); return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+float tunNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( tunHash( i ), tunHash( i + vec2( 1, 0 ) ), f.x ), mix( tunHash( i + vec2( 0, 1 ) ), tunHash( i + vec2( 1, 1 ) ), f.x ), f.y );
+}
+// A line at every whole v, w wide, that fades where it's finer than a pixel.
+float tunLine( float v, float w ) {
+	float px = fwidth( v ) + 1e-5, d = abs( fract( v - 0.5 ) - 0.5 );
+	return ( 1.0 - smoothstep( w * 0.5, w * 0.5 + px, d ) ) * clamp( w / px, 0.0, 1.0 );
+}
+// One at v = at.
+float tunMark( float v, float at, float w ) { float px = fwidth( v ) + 1e-5; return ( 1.0 - smoothstep( w * 0.5, w * 0.5 + px, abs( v - at ) ) ) * clamp( w / px, 0.0, 1.0 ); }` )
+			.replace( '#include <color_fragment>', `
+float tunAlong = vTun.x, tunSide = vTun.y, tunOwn = vPart.y;
+int tunPart = int( vPart.x + 0.5 );
+float grain = mix( tunNoise( vec2( tunAlong, tunSide ) * 23.0 ), 0.5, clamp( vAway / 30.0, 0.0, 1.0 ) ), stain = tunNoise( vec2( tunAlong * 0.35, tunSide * 0.8 ) );
+vec3 c = vec3( 0.5 );
+float every = 12.0, wash = 1.0, own = 0.0;
+if ( tunPart == ${ PART.road } ) {
+	// Asphalt, darker down the wheels' tracks; its lines: the edges, and down the middle.
+	float half1 = abs( tunOwn ), a = abs( tunSide );
+	c = vec3( 0.105, 0.107, 0.11 ) * ( 0.8 + 0.4 * grain ) * ( 0.85 + 0.3 * stain );
+	float line = tunMark( a, half1 - 0.35, 0.14 ), dash = step( fract( tunAlong / 9.0 ), 0.36 );
+	vec3 paint = vec3( 0.75, 0.74, 0.7 );
+	if ( half1 > 2.8 ) {
+		if ( tunOwn > 0.0 ) { float two = tunMark( a, 0.13, 0.11 ); c = mix( c, vec3( 0.72, 0.5, 0.06 ), two * 0.9 ); }
+		else if ( half1 > 4.6 && half1 < 8.0 ) line = max( line, tunMark( a, half1 > 5.6 ? 1.75 : 0.0, 0.14 ) * dash );
+		if ( half1 >= 8.0 ) line = max( line, tunLine( ( a - 0.0 ) / 3.6 , 0.04 ) * step( 1.0, a ) * step( a, half1 - 1.5 ) * dash );
+	}
+	c = mix( c, paint, line * ( 0.65 + 0.3 * grain ) );
+} else if ( tunPart == ${ PART.bed } ) {
+	// A railway's bed: concrete with its ties, dark with grease between the rails.
+	c = vec3( 0.2, 0.19, 0.175 ) * ( 0.75 + 0.5 * grain );
+	float tie = tunLine( tunAlong / 0.75, 0.34 ) * step( abs( tunSide ), 1.25 );
+	c = mix( c, vec3( 0.3, 0.29, 0.27 ), tie * 0.8 );
+	c *= 1.0 - 0.45 * ( 1.0 - smoothstep( 0.2, 0.7, abs( tunSide ) ) );
+	every = 18.0;
+} else if ( tunPart == ${ PART.wall } ) {
+	// Pale panels up to 3 m, their joints, a dark foot thrown up by the wheels; bare concrete over them.
+	float panel = step( tunSide, 3.0 );
+	c = mix( vec3( 0.34, 0.33, 0.31 ), vec3( 0.74, 0.74, 0.7 ), panel ) * ( 0.88 + 0.16 * stain + 0.08 * grain );
+	c *= 1.0 - 0.45 * panel * max( tunLine( tunAlong / 2.4, 0.012 ), tunLine( tunSide / 1.5, 0.018 ) );
+	c = mix( c, vec3( 0.05, 0.18, 0.42 ), tunMark( tunSide, 3.06, 0.16 ) );
+	c *= 0.5 + 0.5 * smoothstep( 0.0, 1.3, tunSide + stain * 0.5 );
+	wash = 0.8 + 0.5 * smoothstep( 5.2, 1.0, tunSide );
+} else if ( tunPart == ${ PART.bore } ) {
+	// A subway's bored rings, and the cables along them.
+	c = vec3( 0.27, 0.262, 0.245 ) * ( 0.72 + 0.42 * stain + 0.16 * grain );
+	c *= 1.0 - 0.5 * tunLine( tunAlong / 1.5, 0.03 );
+	c *= 1.0 - 0.75 * ( tunMark( tunSide, 1.9, 0.09 ) + tunMark( tunSide, 2.15, 0.07 ) + tunMark( tunSide, 2.35, 0.07 ) );
+	c *= 0.6 + 0.4 * smoothstep( 0.0, 1.0, tunSide );
+	every = 18.0; wash = 0.72;
+} else if ( tunPart == ${ PART.tile } ) {
+	// Small white tiles, with a band of the line's colour.
+	c = vec3( 0.76, 0.765, 0.74 ) * ( 0.94 + 0.08 * tunHash( floor( vec2( tunAlong / 0.3 + floor( tunSide / 0.15 ) * 0.5, tunSide / 0.15 ) ) ) );
+	float row = floor( tunSide / 0.15 );
+	c *= 1.0 - 0.3 * max( tunLine( tunAlong / 0.3 + row * 0.5, 0.05 ), tunLine( tunSide / 0.15, 0.09 ) );
+	vec3 band = tunOwn < 0.5 ? vec3( 0.02, 0.2, 0.5 ) : tunOwn < 1.5 ? vec3( 0.5, 0.06, 0.05 ) : tunOwn < 2.5 ? vec3( 0.03, 0.36, 0.2 ) : vec3( 0.62, 0.36, 0.03 );
+	c = mix( c, band, smoothstep( 2.34, 2.36, tunSide ) * ( 1.0 - smoothstep( 2.7, 2.72, tunSide ) ) );
+	c *= 0.75 + 0.25 * smoothstep( 0.0, 0.5, tunSide );
+	every = 6.0;
+} else if ( tunPart == ${ PART.roof } ) {
+	c = vec3( 0.25, 0.245, 0.235 ) * ( 0.78 + 0.3 * stain + 0.14 * grain );
+	c *= 1.0 - 0.35 * tunLine( tunAlong / 4.8, 0.012 );
+	wash = 0.62;
+	every = max( tunOwn, 1.0 );
+} else if ( tunPart == ${ PART.platform } ) {
+	// A platform: slabs, and the yellow strip along its edge (tunSide: m back from it).
+	c = vec3( 0.42, 0.41, 0.39 ) * ( 0.86 + 0.2 * grain + 0.1 * stain );
+	c *= 1.0 - 0.3 * max( tunLine( tunAlong / 1.2, 0.012 ), tunLine( tunSide / 1.2, 0.012 ) );
+	c = mix( c, vec3( 0.8, 0.52, 0.04 ), step( 0.25, tunSide ) * step( tunSide, 0.85 ) * ( 0.75 + 0.25 * step( 0.5, fract( tunAlong * 5.0 ) ) ) );
+	every = 6.0;
+} else if ( tunPart == ${ PART.lamp } ) {
+	c = tunOwn > 0.5 ? vec3( 1.0, 0.8, 0.5 ) : vec3( 1.0, 0.97, 0.9 );
+	own = 1.0;
+} else if ( tunPart == ${ PART.metal } ) {
+	c = vec3( 0.5, 0.51, 0.52 ) * ( 0.85 + 0.2 * stain ) * ( 0.7 + 0.3 * tunOwn );
+} else if ( tunPart == ${ PART.rail } ) {
+	c = vec3( 0.52, 0.5, 0.48 );
+	every = 18.0;
+} else c = vec3( 0.46, 0.45, 0.43 ) * ( 0.8 + 0.3 * stain + 0.12 * grain );
+if ( own < 0.5 ) {
+	// Its lamps' pools along it; the daylight in from the mouth; and the dark of a long one's far end.
+	float far1 = fwidth( tunAlong / every );
+	float pool = mix( 0.5 + 0.5 * cos( 6.2831853 * tunAlong / every ), 0.5, clamp( far1 * 2.0, 0.0, 1.0 ) );
+	vec3 lampLight = ( every > 14.0 ? vec3( 0.74, 0.66, 0.52 ) * ( 0.32 + 0.6 * pool * pool ) : every > 7.0 ? vec3( 1.0, 0.9, 0.72 ) * ( 0.55 + 0.45 * pool ) : vec3( 0.98, 0.98, 0.94 ) * ( 0.82 + 0.22 * pool ) );
+	vec3 dayLight = vec3( 1.05, 1.1, 1.2 ) * tunDay * exp( - vTun.z / 13.0 );
+	c *= lampLight * tunLamps * wash + dayLight;
+}
+c = mix( c, vec3( 0.085, 0.075, 0.06 ), 1.0 - exp( - vAway * vAway / 160000.0 ) );
+diffuseColor.rgb *= c;` );
+
+	};
+
+	return lining;
+
+}
+
+const cutMaterial = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
+const GLOW = new Color( 0xe4eefc );
+const CONCRETE = new Color( 0xa9a69e ), DARK = new Color( 0x8b8880 ), CAP = new Color( 0xc2bfb6 );
+
+class Plain {
+
+	constructor() { this.position = []; this.colour = []; }
+	quad( a, b, c, d, colour, shade = 1 ) { for ( const p of [ a, b, c, a, c, d ] ) { this.position.push( ...p ); this.colour.push( colour.r * shade, colour.g * shade, colour.b * shade ); } }
+	mesh( name ) {
+
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
+		g.setAttribute( 'color', new BufferAttribute( new Float32Array( this.colour ), 3 ) );
+		g.computeVertexNormals();
+		g.computeBoundingBox();
+		g.computeBoundingSphere();
+		const mesh = new Mesh( g, cutMaterial );
+		mesh.name = name;
+		return mesh;
+
+	}
+
+}
+
+// The signs, one picture for all of a city's: a row for each.
+class Signs {
+
+	constructor() { this.rows = [ { exit: true } ]; this.position = []; this.uv = []; }
+	row( text, back, ink ) {
+
+		const id = `${ text }|${ back }`;
+		let n = this.rows.findIndex( r => r.id === id );
+		if ( n < 0 ) { if ( this.rows.length > 23 ) return - 1; n = this.rows.push( { id, text, back, ink } ) - 1; }
+		return n;
+
+	}
+	quad( a, b, c, d, n, u0 = 0, u1 = 1 ) {
+
+		for ( const [ p, u, v ] of [ [ a, u0, 0 ], [ b, u1, 0 ], [ c, u1, 1 ], [ a, u0, 0 ], [ c, u1, 1 ], [ d, u0, 1 ] ] ) { this.position.push( ...p ); this.uv.push( u, n + 1 - v ); }
+
+	}
+	mesh() {
+
+		if ( ! this.position.length || typeof document === 'undefined' ) return null;
+		const W = 512, H = 48, high = 2 ** Math.ceil( Math.log2( this.rows.length * H ) ), canvas = Object.assign( document.createElement( 'canvas' ), { width: W, height: high } ), pen = canvas.getContext( '2d' );
+		pen.textAlign = 'center';
+		pen.textBaseline = 'middle';
+		this.rows.forEach( ( r, i ) => {
+
+			const y = i * H;
+			if ( r.exit ) {
+
+				// (The green exit sign, its arrow and its runner; the rest of the row a red SOS.)
+				pen.fillStyle = '#12924a'; pen.fillRect( 0, y, 128, H );
+				pen.fillStyle = '#fff'; pen.font = 'bold 30px sans-serif'; pen.fillText( 'EXIT', 44, y + H / 2 + 2 );
+				pen.beginPath(); pen.moveTo( 90, y + 12 ); pen.lineTo( 116, y + 24 ); pen.lineTo( 90, y + 36 ); pen.fill();
+				pen.fillStyle = '#c62318'; pen.fillRect( 128, y, 128, H );
+				pen.fillStyle = '#fff'; pen.fillText( 'SOS', 192, y + H / 2 + 2 );
+				return;
+
+			}
+
+			pen.fillStyle = r.back; pen.fillRect( 0, y, W, H );
+			pen.fillStyle = r.ink;
+			let size = 34;
+			do pen.font = `bold ${ size }px Helvetica, Arial, sans-serif`; while ( pen.measureText( r.text ).width > W - 24 && -- size > 12 );
+			pen.fillText( r.text, W / 2, y + H / 2 + 2 );
+
+		} );
+		for ( let i = 1; i < this.uv.length; i += 2 ) this.uv[ i ] = 1 - this.uv[ i ] * H / high;
+		const map = new CanvasTexture( canvas );
+		map.colorSpace = SRGBColorSpace;
+		map.anisotropy = 4;
+		const g = new BufferGeometry();
+		g.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
+		g.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
+		g.computeBoundingSphere();
+		const mesh = new Mesh( g, new MeshBasicMaterial( { map, side: FrontSide, fog: false } ) );
+		mesh.name = 'tunnel-signs';
+		return mesh;
+
+	}
+
+}
+
+/**
+ * @param city its record; at ( x, y ) => the ground's height, without the shore's edge (a tunnel's under it)
+ * @returns { group (solid), cover (only seen), count, tubes, openings (what's cut out of the ground),
+ *   zone( x, y, h ) => where in the underground that is, or null }
+ */
+export function buildTunnels( city, at = () => 0 ) {
+
+	const group = new Group(), cover = new Group();
+	group.name = 'tunnels';
+	cover.name = 'tunnel-roofs';
+	const tubes = tubesOf( city, at );
+	const none = { group, cover, glare: [], count: 0, tubes, openings: [], zone: () => null };
+	if ( ! tubes.length ) return none;
+	depths( tubes );
+	const find = lookup( tubes ), openings = [], signs = new Signs();
+	// (Chunks of the insides, so what's out of view or far off isn't drawn.)
+	const chunks = new Map();
+	const chunk = p => {
+
+		const k = `${ Math.floor( p[ 0 ] / 220 ) },${ Math.floor( p[ 1 ] / 220 ) }`;
+		if ( ! chunks.has( k ) ) chunks.set( k, { solid: new Lining(), seen: new Lining(), roof: new Lining() } );
+		return chunks.get( k );
+
+	};
+	const cuts = new Plain(), glows = new Plain();
+	const names = city.under?.named ?? [];
+	const nameAt = ( { points } ) => { for ( const [ x, y, name ] of names ) for ( const p of [ points[ 0 ], points[ points.length - 1 ] ] ) if ( Math.hypot( p[ 0 ] - x / 10, p[ 1 ] - y / 10 ) < 1 ) return name; return null; };
+
+	for ( const tube of tubes ) {
+
+		const { kind, high, half, points, sides, along, out, roofed, laid } = tube, lamps = LAMPS[ kind ];
+		const n = points.length, style = kind === 'hall' ? [ ...tube.name ?? '' ].reduce( ( s, ch ) => s + ch.charCodeAt( 0 ), 0 ) % 4 : 0;
+		// (Two tubes that share a floor for a way: a hair apart, so they don't flicker.)
+		const lift = kind === 'hall' ? - 0.02 : 0.004 * ( tube.id % 5 );
+		// The scene's spot `off` m left of the middle and `up` over the floor, t of the way from i to i + 1.
+		const spot = ( i, t, off, up ) => {
+
+			const a = points[ i ], b = points[ Math.min( n - 1, i + 1 ) ], sa = sides[ i ], sb = sides[ Math.min( n - 1, i + 1 ) ], sx = sa[ 0 ] + ( sb[ 0 ] - sa[ 0 ] ) * t, sy = sa[ 1 ] + ( sb[ 1 ] - sa[ 1 ] ) * t;
+			return [ - ( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t + sx * off ), a[ 2 ] + ( b[ 2 ] - a[ 2 ] ) * t + up, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t + sy * off ];
+
+		};
+		const tell = ( i, t, across ) => { const j = Math.min( n - 1, i + 1 ); return [ along[ i ] + ( along[ j ] - along[ i ] ) * t, across, out[ i ] + ( out[ j ] - out[ i ] ) * t ]; };
+		// A strip from ( off, up ) to ( off, up ) along part of a stretch.
+		const strip = ( into, i, t0, t1, o0, u0, o1, u1, v0, v1, part, extra ) => into.quad( spot( i, t0, o0, u0 ), spot( i, t1, o0, u0 ), spot( i, t1, o1, u1 ), spot( i, t0, o1, u1 ), tell( i, t0, v0 ), tell( i, t1, v0 ), tell( i, t1, v1 ), tell( i, t0, v1 ), part, extra );
+		const wallPart = kind === 'road' ? PART.wall : kind === 'rail' ? PART.bore : PART.tile;
+		const groundBy = ( i, t, off ) => { const p = spot( i, t, off, 0 ); return at( - p[ 0 ], p[ 2 ] ); };
+		const lanes = kind === 'road' ? ( oneWay( city, tube ) ? - 1 : 1 ) * tube.width / 2 : 0;
+
+		for ( let i = 0; i < n - 1; i ++ ) {
+
+			const { solid, seen, roof } = chunk( points[ i ] ), long = along[ i + 1 ] - along[ i ], over = roofed[ i ];
+			// --- the floor
+			if ( kind === 'road' ) {
+
+				const w = tube.width / 2;
+				if ( ! laid ) strip( solid, i, 0, 1, - w, 0.2 + lift, w, 0.2 + lift, - w, w, PART.road, lanes );
+				const deep = groundBy( i, 0.5, 0 ) - points[ i ][ 2 ];
+				if ( ! laid || deep > 0.35 ) for ( const s of [ - 1, 1 ] ) {
+
+					// (The walkway: not across the mouth of a slip road.)
+					const p = spot( i, 0.5, s * ( w + KERB / 2 ), 0 );
+					if ( find( - p[ 0 ], p[ 2 ], p[ 1 ] + 0.5, { not: tube, inset: 0.6 } ) ) { strip( solid, i, 0, 1, s * w, 0.19, s * half, 0.19, 0, 0, PART.road, 0 ); continue; }
+					strip( solid, i, 0, 1, s * w, 0.1, s * w, 0.4, 0, 0.3, PART.plain, 0 );
+					strip( solid, i, 0, 1, s * w, 0.4, s * half, 0.4, 0, KERB, PART.plain, 0 );
+
+				}
+
+			} else if ( kind === 'rail' ) {
+
+				strip( solid, i, 0, 1, - half, lift, half, lift, - half, half, PART.bed, 0 );
+				for ( const s of [ - 0.72, 0.72 ] ) { strip( seen, i, 0, 1, s - 0.04, 0.14, s + 0.04, 0.14, 0, 1, PART.rail, 0 ); strip( seen, i, 0, 1, s - 0.04, 0, s - 0.04, 0.14, 0, 1, PART.metal, 0 ); strip( seen, i, 0, 1, s + 0.04, 0, s + 0.04, 0.14, 0, 1, PART.metal, 0 ); }
+
+			} else if ( kind === 'hall' ) {
+
+				strip( solid, i, 0, 1, - half, lift, half, lift, - half, half, PART.bed, 0 );
+				platforms( tube, i, strip, solid, seen );
+
+			} else strip( solid, i, 0, 1, - half, 0.02 + lift, half, 0.02 + lift, 3, 3 + half * 2, PART.platform, 0 );
+
+			// --- its walls, but for where another tube comes in through them
+			for ( const s of [ - 1, 1 ] ) {
+
+				const bits = Math.max( 1, Math.round( long / 0.6 ) );
+				let run = null;
+				const flush = to => {
+
+					if ( ! run ) return;
+					const { t0, floor, ceiling } = run, wall = ( u0, u1 ) => { if ( over ) strip( solid, i, t0, to, s * half, u0, s * half, u1, u0, u1, wallPart, style ); else cutWall( t0, to, u0 ); };
+					const cutWall = ( a, b, u0 ) => {
+
+						// (An open cut's: concrete up to the street and a parapet over it, seen from both sides.)
+						const ga = groundBy( i, a, s * ( half + 0.6 ) ), gb = groundBy( i, b, s * ( half + 0.6 ) ), pa = spot( i, a, s * half, u0 ), pb = spot( i, b, s * half, u0 );
+						const da = ga - pa[ 1 ] + u0, db = gb - pb[ 1 ] + u0;
+						if ( Math.max( da, db ) < 0.12 ) return;
+						const rail = d => Math.max( 0.02, Math.min( 0.95, d * 0.9 ) ), ta = Math.max( ga + rail( da ), pa[ 1 ] ), tb = Math.max( gb + rail( db ), pb[ 1 ] );
+						const oa = spot( i, a, s * ( half + THICK ), 0 ), ob = spot( i, b, s * ( half + THICK ), 0 );
+						const up = ( p, h ) => [ p[ 0 ], h, p[ 2 ] ];
+						const joint = Math.floor( along[ i ] / 5 ) % 2 ? 1 : 0.965;
+						cuts.quad( pa, pb, up( pb, tb ), up( pa, ta ), CONCRETE, joint );
+						cuts.quad( up( pa, ta ), up( pb, tb ), up( ob, tb ), up( oa, ta ), CAP );
+						cuts.quad( up( oa, ga - 0.6 ), up( ob, gb - 0.6 ), up( ob, tb ), up( oa, ta ), DARK, joint );
+
+					};
+					if ( floor === null ) wall( 0, high );
+					else { if ( ceiling < high - 0.12 ) wall( ceiling, high ); if ( floor > 0.12 ) wall( 0, floor ); }
+					run = null;
+
+				};
+				for ( let k = 0; k < bits; k ++ ) {
+
+					const t = ( k + 0.5 ) / bits, p = spot( i, t, s * half, 0 ), y = p[ 1 ];
+					const other = find( - p[ 0 ], p[ 2 ], y + 1.3, { not: tube, inset: 0.12 } );
+					const floor = other ? Math.round( ( other.floor - y ) * 4 ) / 4 : null, ceiling = other ? Math.min( high, other.ceiling - y ) : 0, same = run && ( run.floor === null ) === ( floor === null ) && ( floor === null || Math.abs( run.floor - floor ) < 0.3 );
+					if ( ! same ) { flush( k / bits ); run = { t0: k / bits, floor, ceiling: Math.round( ceiling * 8 ) / 8 }; }
+
+				}
+
+				flush( 1 );
+
+			}
+
+			// --- what's over it
+			const p = kind === 'rail' ? spot( i, 0.5, 0, 0 ) : null;
+			// (A track through a station's under the station's roof.)
+			if ( p && find( - p[ 0 ], p[ 2 ], p[ 1 ] + 1, { only: t => t.kind === 'hall' } ) ) continue;
+			if ( over ) {
+
+				strip( roof, i, 0, 1, half, high, - half, high, half, - half, PART.roof, lamps );
+				const rows = kind === 'road' && tube.width > 6 ? [ - tube.width / 4, tube.width / 4 ] : kind === 'hall' ? [ - half + 1.6, half - 1.6 ] : kind === 'rail' ? [ half - 0.25 ] : [ 0 ];
+				for ( let k = Math.ceil( along[ i ] / lamps - 1e-6 ); k * lamps < along[ i + 1 ]; k ++ ) {
+
+					const wide = kind === 'rail' ? 0.09 : 0.16, size = kind === 'rail' ? 0.4 : kind === 'road' ? 1.1 : kind === 'hall' ? 1.6 : 0.6;
+					const t = ( k * lamps - along[ i ] ) / long, t0 = Math.max( 0, t - size / long ), t1 = Math.min( 1, t + size / long );
+					for ( const o of rows ) {
+
+						if ( kind === 'rail' ) { strip( seen, i, t0, t1, o, 2.9, o, 3.1, 0, 1, PART.lamp, 1 ); continue; }
+						strip( seen, i, t0, t1, o - wide, high - 0.12, o + wide, high - 0.12, 0, 1, PART.lamp, kind === 'road' ? 1 : 0 );
+						for ( const e of [ - wide, wide ] ) strip( seen, i, t0, t1, o + e, high - 0.12, o + e, high, 0, 1, PART.metal, 0 );
+
+					}
+
+				}
+
+			} else {
+
+				// The ground's open over it (not where it's only just begun to go down).
+				const deep = [ 0, 1 ].map( t => Math.max( groundBy( i, t, - half ), groundBy( i, t, 0 ), groundBy( i, t, half ) ) - points[ i + t ][ 2 ] );
+				if ( Math.max( ...deep ) > 0.12 ) {
+
+					const wide = half + ( Math.max( ...deep ) > 0.4 ? THICK * 0.5 : 0 ), ring = [ [ 0, - wide ], [ 1, - wide ], [ 1, wide ], [ 0, wide ] ].map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } );
+					openings.push( { ring, floor: Math.min( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ), top: points[ i ][ 2 ] + Math.max( ...deep ), deep: Math.max( ...deep ) } );
+
+				}
+
+			}
+
+		}
+
+		// --- the portals: a face of concrete from its roof to over the ground, with its name
+		const title = kind === 'road' ? nameAt( tube ) : kind === 'stair' ? city.under?.stairs?.find( s => Math.hypot( s.line[ 0 ] / 10 - points[ 0 ][ 0 ], s.line[ 1 ] / 10 - points[ 0 ][ 1 ] ) < 1 )?.name : null;
+		for ( let i = 1; i < n - 1; i ++ ) {
+
+			if ( roofed[ i - 1 ] === roofed[ i ] ) continue;
+			const outward = roofed[ i ] ? - 1 : 1, wide = half + THICK, bits = Math.max( 2, Math.ceil( wide / 1.5 ) );
+			const [ ex, ey ] = [ points[ i + 1 ][ 0 ] - points[ i - 1 ][ 0 ], points[ i + 1 ][ 1 ] - points[ i - 1 ][ 1 ] ], el = Math.hypot( ex, ey ) || 1, push = ( p, d ) => [ p[ 0 ] - ex / el * d * outward, p[ 1 ], p[ 2 ] + ey / el * d * outward ];
+			const topAt = off => { const p = spot( i, 0, off, 0 ), q = push( p, - 0.4 ); return Math.max( at( - q[ 0 ], q[ 2 ] ), points[ i ][ 2 ] + high + SLAB ) + 0.95; };
+			for ( let k = 0; k < bits; k ++ ) {
+
+				const o0 = - wide + wide * 2 * k / bits, o1 = - wide + wide * 2 * ( k + 1 ) / bits, a = spot( i, 0, o0, high ), b = spot( i, 0, o1, high ), h0 = topAt( o0 ), h1 = topAt( o1 ), up = ( p, h ) => [ p[ 0 ], h, p[ 2 ] ];
+				cuts.quad( push( a, 0.02 ), push( b, 0.02 ), push( up( b, h1 ), 0.02 ), push( up( a, h0 ), 0.02 ), CONCRETE, 1.05 );
+				cuts.quad( push( up( a, h0 ), 0.02 ), push( up( b, h1 ), 0.02 ), push( up( b, h1 ), - 0.35 ), push( up( a, h0 ), - 0.35 ), CAP );
+				cuts.quad( push( up( a, h0 - 1.6 ), - 0.35 ), push( up( b, h1 - 1.6 ), - 0.35 ), push( up( b, h1 ), - 0.35 ), push( up( a, h0 ), - 0.35 ), DARK );
+
+			}
+
+			// (From well inside, the daylight past it is a glare: below.js brings it up.)
+			{ const a = push( spot( i, 0, - half, 0 ), 0.05 ), b = push( spot( i, 0, half, 0 ), 0.05 ), up = p => [ p[ 0 ], p[ 1 ] + high, p[ 2 ] ]; if ( outward < 0 ) glows.quad( a, b, up( b ), up( a ), GLOW ); else glows.quad( b, a, up( a ), up( b ), GLOW ); }
+			if ( title ) {
+
+				const row = kind === 'road' ? signs.row( title.toUpperCase(), '#0b5d3b', '#ffffff' ) : signs.row( title, '#0a4c9b', '#ffffff' ), size = kind === 'road' ? Math.min( half * 0.75, 4.2 ) : 2, tall = size * 2 * 48 / 512, y = high + ( kind === 'road' ? 0.2 : 0.12 );
+				if ( row >= 0 ) { const l = - outward * size; signs.quad( push( spot( i, 0, - l, y ), 0.08 ), push( spot( i, 0, l, y ), 0.08 ), push( spot( i, 0, l, y + tall ), 0.08 ), push( spot( i, 0, - l, y + tall ), 0.08 ), row ); }
+
+			}
+
+		}
+
+		// --- its ends: closed off, or a station's round its tracks
+		for ( const end of [ 0, 1 ] ) {
+
+			const i = end ? n - 2 : 0, t = end, into = chunk( points[ i ] ).solid, k = end ? n - 1 : 0;
+			const face = ( o0, o1, u0, u1 ) => into.quad( spot( i, t, o0, u0 ), spot( i, t, o1, u0 ), spot( i, t, o1, u1 ), spot( i, t, o0, u1 ), [ o0, u0, out[ k ] ], [ o1, u0, out[ k ] ], [ o1, u1, out[ k ] ], [ o0, u1, out[ k ] ], kind === 'hall' ? PART.tile : PART.face, style );
+			if ( kind === 'hall' ) {
+
+				let from = - half;
+				for ( const track of tube.tracks ) { if ( track - RAIL_HALF > from + 0.02 ) face( from, track - RAIL_HALF, 0, high ); face( Math.max( from, track - RAIL_HALF ), track + RAIL_HALF, HIGH.rail, high ); from = track + RAIL_HALF; }
+				if ( from < half ) face( from, half, 0, high );
+
+			} else if ( tube.capped[ end ] ) face( - half, half, 0, high );
+			else if ( kind === 'stair' && ! end ) { /* (into the station) */ }
+
+		}
+
+		fittings( tube, strip, spot, tell, chunk, signs, find );
+
+	}
+
+	const lining = liningMaterial();
+	for ( const { solid, seen, roof } of chunks.values() ) {
+
+		if ( solid.index.length ) group.add( solid.mesh( lining, 'tunnel-lining' ) );
+		if ( seen.index.length ) cover.add( seen.mesh( lining, 'tunnel-fittings' ) );
+		// (Solid from under only: a look down for the ground goes through it.)
+		if ( roof.index.length ) group.add( roof.mesh( liningMaterial( FrontSide ), 'tunnel-roof' ) );
+
+	}
+
+	if ( cuts.position.length ) group.add( cuts.mesh( 'tunnel-cuts' ) );
+	const glare = [];
+	if ( glows.position.length ) {
+
+		const mesh = glows.mesh( 'tunnel-glare' );
+		mesh.material = new MeshBasicMaterial( { color: GLOW, transparent: true, opacity: 0, depthWrite: false, blending: AdditiveBlending, side: FrontSide, fog: false } );
+		mesh.renderOrder = 5;
+		glare.push( mesh.material );
+		cover.add( mesh );
+
+	}
+
+	const board = signs.mesh();
+	if ( board ) cover.add( board );
+	return { group, cover, glare, count: tubes.length, tubes, openings, zone: zoneOf( find ) };
+
+}
+
+function oneWay( city, { points: [ a, b ] } ) {
+
+	const key = [ a[ 0 ], a[ 1 ], b[ 0 ], b[ 1 ] ].map( v => Math.round( v * 10 ) ).join(), lanes = city.lanes?.[ key ];
+	return lanes ? !! ( lanes[ 3 ] & 16 ) : false;
+
+}
+
+// A station's two platforms along stretch i of it: their tops, faces and, at both ends, a slope down
+// to the tracks (a car's way off them).
+const SLOPE = 7;
+function platforms( tube, i, strip, solid ) {
+
+	const { along, half, tracks } = tube, whole = along[ along.length - 1 ], long = along[ i + 1 ] - along[ i ];
+	const rise = d => PLATFORM * Math.max( 0, Math.min( 1, d / SLOPE, ( whole - d ) / SLOPE ) );
+	const cutsAt = [ 0, 1 ];
+	for ( const d of [ SLOPE, whole - SLOPE ] ) if ( d > along[ i ] + 0.05 && d < along[ i + 1 ] - 0.05 ) cutsAt.push( ( d - along[ i ] ) / long );
+	cutsAt.sort( ( a, b ) => a - b );
+	for ( let k = 1; k < cutsAt.length; k ++ ) {
+
+		const t0 = cutsAt[ k - 1 ], t1 = cutsAt[ k ], h0 = rise( along[ i ] + long * t0 ), h1 = rise( along[ i ] + long * t1 );
+		for ( const s of [ - 1, 1 ] ) {
+
+			const edge = s < 0 ? tracks[ 0 ] - TRACK : tracks[ tracks.length - 1 ] + TRACK, wide = half - Math.abs( edge );
+			// (strip() lays a level strip: a slope's two ends are lifted here.)
+			strip( sloped( solid, h0, h1 ), i, t0, t1, edge, 0, s * half, 0, 0, wide, PART.platform, 0 );
+			strip( sloped( solid, h0, h1, true ), i, t0, t1, edge, - 0.02, edge, 0, 0, 0.9, PART.plain, 0 );
+
+		}
+
+		// (And one between two tracks with room for it.)
+		for ( let j = 1; j < tracks.length; j ++ ) {
+
+			const a = tracks[ j - 1 ] + TRACK, b = tracks[ j ] - TRACK, middle = ( a + b ) / 2;
+			if ( b - a < 3 ) continue;
+			strip( sloped( solid, h0, h1 ), i, t0, t1, a, 0, middle, 0, 0, middle - a, PART.platform, 0 );
+			strip( sloped( solid, h0, h1 ), i, t0, t1, b, 0, middle, 0, 0, middle - a, PART.platform, 0 );
+			for ( const edge of [ a, b ] ) strip( sloped( solid, h0, h1, true ), i, t0, t1, edge, - 0.02, edge, 0, 0, 0.9, PART.plain, 0 );
+
+		}
+
+	}
+
+}
+
+// A lining whose strips' two ends stand h0 and h1 higher (only their tops, with `foot`).
+const sloped = ( into, h0, h1, foot = false ) => ( { quad( a, b, c, d, ...rest ) {
+
+	const up = ( p, h ) => [ p[ 0 ], p[ 1 ] + h, p[ 2 ] ];
+	into.quad( foot ? a : up( a, h0 ), foot ? b : up( b, h1 ), up( c, h1 ), up( d, h0 ), ...rest );
+
+} } );
+
+// What hangs on the walls and under the roof: a road tunnel's fans and its green exit signs, a
+// station's name along its walls.
+function fittings( tube, strip, spot, tell, chunk, signs, find ) {
+
+	const { kind, high, half, points, along, roofed, out } = tube, whole = along[ along.length - 1 ];
+	const place = d => { let i = 0; while ( i < along.length - 2 && along[ i + 1 ] < d ) i ++; return [ i, Math.max( 0, Math.min( 1, ( d - along[ i ] ) / ( along[ i + 1 ] - along[ i ] || 1 ) ) ) ]; };
+	const board = ( d, side, up, long, tall, row, u0, u1 ) => {
+
+		const [ i, t ] = place( d );
+		if ( ! roofed[ i ] ) return;
+		const p = spot( i, t, side * half, up ), step = long / 2 / ( along[ i + 1 ] - along[ i ] || 1 );
+		if ( find( - p[ 0 ], p[ 2 ], p[ 1 ], { not: tube, inset: 0.05 } ) ) return;
+		// (Read from inside: left to right as it's looked at.)
+		const a = t - step * side, b = t + step * side, off = side * ( half - 0.06 );
+		signs.quad( spot( i, a, off, up ), spot( i, b, off, up ), spot( i, b, off, up + tall ), spot( i, a, off, up + tall ), row, u0, u1 );
+
+	};
+
+	if ( kind === 'hall' && tube.name ) {
+
+		const row = signs.row( tube.name, '#15243a', '#ffffff' );
+		if ( row >= 0 ) for ( let d = 12; d < whole - 8; d += 16 ) for ( const s of [ - 1, 1 ] ) board( d, s, PLATFORM + 1.9, 4.6, 0.43, row, 0, 1 );
+		return;
+
+	}
+
+	if ( kind !== 'road' ) return;
+	for ( let d = 25, k = 0; d < whole; d += 50, k ++ ) { board( d, k % 2 ? 1 : - 1, 2.1, 1.1, 0.41, 0, 0, 0.25 ); board( d + 3, k % 2 ? 1 : - 1, 1.4, 0.7, 0.26, 0, 0.25, 0.5 ); }
+	if ( whole < 220 ) return;
+	for ( let d = 60; d < whole - 40; d += 90 ) {
+
+		const [ i, t ] = place( d );
+		if ( ! roofed[ i ] || out[ i ] < 25 ) continue;
+		const { seen } = chunk( points[ i ] ), len = 3 / ( along[ i + 1 ] - along[ i ] ), r = 0.42, y = high - 0.56, rows = tube.width > 6 ? [ - 0.62, 0.62 ] : [ 0 ];
+		for ( const o of rows ) for ( let k = 0; k < 10; k ++ ) {
+
+			const a = k / 10 * Math.PI * 2, b = ( k + 1 ) / 10 * Math.PI * 2;
+			strip( seen, i, t - len / 2, t + len / 2, o + Math.cos( a ) * r, y + Math.sin( a ) * r, o + Math.cos( b ) * r, y + Math.sin( b ) * r, 0, 1, PART.metal, 0.5 + 0.5 * Math.sin( a ) );
+
+		}
+
+	}
+
+}
+
+// Where in the underground a spot is: { kind, floor, ceiling, roofed, out: m in from the daylight, cut }
+function zoneOf( find ) {
+
+	return ( x, y, h ) => {
+
+		const hit = find( x, y, h );
+		if ( ! hit ) return null;
+		const { tube, i, t, floor, ceiling } = hit;
+		return { kind: tube.kind, name: tube.name, floor, ceiling, roofed: tube.roofed[ i ], out: tube.out[ i ] + ( tube.out[ i + 1 ] - tube.out[ i ] ) * t, half: tube.half };
+
+	};
+
+}
+
+// --- the ground let open -----------------------------------------------------------------------
+
+/**
+ * What's cut out of the ground for the ramps (buildTunnels' openings), as a test of a spot: whether
+ * anything stood there would hang over one, with `margin` m to spare.
+ */
+export function openingTest( openings ) {
+
+	const cells = binned( openings, 3 );
+	return ( x, y, margin = 0 ) => ( cells.get( cellOf( x, y ) ) ?? [] ).some( ( { ring } ) => {
+
+		let least = Infinity;
+		const turn = Math.sign( ( ring[ 1 ][ 0 ] - ring[ 0 ][ 0 ] ) * ( ring[ 2 ][ 1 ] - ring[ 1 ][ 1 ] ) - ( ring[ 1 ][ 1 ] - ring[ 0 ][ 1 ] ) * ( ring[ 2 ][ 0 ] - ring[ 1 ][ 0 ] ) ) || 1;
+		ring.forEach( ( [ ax, ay ], k ) => { const [ bx, by ] = ring[ ( k + 1 ) % ring.length ], l = Math.hypot( bx - ax, by - ay ); if ( l > 0.01 ) least = Math.min( least, turn * ( ( bx - ax ) * ( y - ay ) - ( by - ay ) * ( x - ax ) ) / l ); } );
+		return least > - margin;
+
+	} );
+
+}
+
+function binned( openings, pad = 0 ) {
+
+	const cells = new Map();
+	for ( const o of openings ) {
+
+		const xs = o.ring.map( p => p[ 0 ] ), ys = o.ring.map( p => p[ 1 ] );
+		o.box = [ Math.min( ...xs ), Math.min( ...ys ), Math.max( ...xs ), Math.max( ...ys ) ];
+		for ( let x = Math.floor( ( o.box[ 0 ] - pad ) / C ); x <= Math.floor( ( o.box[ 2 ] + pad ) / C ); x ++ ) for ( let y = Math.floor( ( o.box[ 1 ] - pad ) / C ); y <= Math.floor( ( o.box[ 3 ] + pad ) / C ); y ++ ) {
+
+			const k = cellOf( x * C + 1, y * C + 1 );
+			if ( ! cells.has( k ) ) cells.set( k, [] );
+			cells.get( k ).push( o );
+
+		}
+
+	}
+
+	return cells;
+
+}
+
+/**
+ * Cuts the openings out of a mesh that lies on the ground (the land, the sidewalks, a paved square),
+ * exactly along their edges: every triangle over one is cut into the pieces outside it, whatever its
+ * points carry worked out for the new corners.
+ * @param over how far over the opening's floor a triangle has to be to go (a ramp's own road stays)
+ */
+export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat = false } = {} ) {
+
+	const position = geometry.attributes.position;
+	if ( ! openings.length || ! position ) return 0;
+	const cells = binned( openings ), index = geometry.index, corners = index ? index.count : position.count;
+	const names = Object.keys( geometry.attributes ), extra = Object.fromEntries( names.map( n => [ n, [] ] ) );
+	const kept = [];
+	let added = position.count, touched = 0;
+	const near = new Set();
+	for ( let t = 0; t < corners; t += 3 ) {
+
+		const ids = index ? [ index.getX( t ), index.getX( t + 1 ), index.getX( t + 2 ) ] : [ t, t + 1, t + 2 ];
+		const x = ids.map( i => - position.getX( i ) ), y = ids.map( i => position.getZ( i ) );
+		const x0 = Math.min( ...x ), x1 = Math.max( ...x ), y0 = Math.min( ...y ), y1 = Math.max( ...y );
+		near.clear();
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) for ( const o of cells.get( cellOf( cx * C + 1, cy * C + 1 ) ) ?? [] ) if ( o.box[ 0 ] < x1 && o.box[ 2 ] > x0 && o.box[ 1 ] < y1 && o.box[ 3 ] > y0 ) near.add( o );
+		const h = near.size ? ( position.getY( ids[ 0 ] ) + position.getY( ids[ 1 ] ) + position.getY( ids[ 2 ] ) ) / 3 : 0;
+		if ( near.size && flat ) {
+
+			// (Only what lies on the ground: not a wall.)
+			const [ a, b, c ] = ids, ux = position.getX( b ) - position.getX( a ), uy = position.getY( b ) - position.getY( a ), uz = position.getZ( b ) - position.getZ( a ), vx = position.getX( c ) - position.getX( a ), vy = position.getY( c ) - position.getY( a ), vz = position.getZ( c ) - position.getZ( a );
+			const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+			if ( Math.abs( ny ) < 0.4 * Math.hypot( nx, ny, nz ) ) near.clear();
+
+		}
+
+		// (Pieces as shares of the triangle's three corners.)
+		let pieces = [ [ [ 1, 0, 0 ], [ 0, 1, 0 ], [ 0, 0, 1 ] ] ], hit = false;
+		for ( const o of near ) {
+
+			if ( h < o.floor + over || h > o.top + above ) continue;
+			const next = [];
+			const ring = o.ring, turn = Math.sign( ( ring[ 1 ][ 0 ] - ring[ 0 ][ 0 ] ) * ( ring[ 2 ][ 1 ] - ring[ 1 ][ 1 ] ) - ( ring[ 1 ][ 1 ] - ring[ 0 ][ 1 ] ) * ( ring[ 2 ][ 0 ] - ring[ 1 ][ 0 ] ) ) || 1;
+			for ( const piece of pieces ) {
+
+				let rest = piece;
+				const outs = [];
+				for ( let k = 0; k < ring.length && rest.length; k ++ ) {
+
+					const [ ax, ay ] = ring[ k ], [ bx, by ] = ring[ ( k + 1 ) % ring.length ];
+					if ( Math.hypot( bx - ax, by - ay ) < 0.01 ) continue;
+					const side = w => turn * ( ( bx - ax ) * ( w[ 0 ] * y[ 0 ] + w[ 1 ] * y[ 1 ] + w[ 2 ] * y[ 2 ] - ay ) - ( by - ay ) * ( w[ 0 ] * x[ 0 ] + w[ 1 ] * x[ 1 ] + w[ 2 ] * x[ 2 ] - ax ) );
+					const inn = [], out = [];
+					rest.forEach( ( a, m ) => {
+
+						const b = rest[ ( m + 1 ) % rest.length ], sa = side( a ), sb = side( b );
+						( sa >= 0 ? inn : out ).push( a );
+						if ( sa >= 0 !== sb >= 0 ) { const f = sa / ( sa - sb ), c = a.map( ( v, q ) => v + ( b[ q ] - v ) * f ); inn.push( c ); out.push( c ); }
+
+					} );
+					if ( out.length > 2 ) outs.push( out );
+					rest = inn.length > 2 ? inn : [];
+
+				}
+
+				if ( ! rest.length ) { next.push( piece ); continue; }
+				hit = true;
+				next.push( ...outs );
+
+			}
+
+			pieces = next;
+
+		}
+
+		if ( ! hit ) { kept.push( ...ids ); continue; }
+		touched ++;
+		for ( const piece of pieces ) {
+
+			const first = added;
+			for ( const w of piece ) {
+
+				for ( const name of names ) { const a = geometry.attributes[ name ]; for ( let k = 0; k < a.itemSize; k ++ ) extra[ name ].push( w[ 0 ] * a.array[ ids[ 0 ] * a.itemSize + k ] + w[ 1 ] * a.array[ ids[ 1 ] * a.itemSize + k ] + w[ 2 ] * a.array[ ids[ 2 ] * a.itemSize + k ] ); }
+				added ++;
+
+			}
+
+			for ( let k = 1; k + 1 < piece.length; k ++ ) kept.push( first, first + k, first + k + 1 );
+
+		}
+
+	}
+
+	if ( ! touched ) return 0;
+	for ( const name of names ) {
+
+		const a = geometry.attributes[ name ], array = new a.array.constructor( a.array.length + extra[ name ].length ), whole = ! /Float/.test( a.array.constructor.name );
+		array.set( a.array );
+		extra[ name ].forEach( ( v, i ) => { array[ a.array.length + i ] = whole ? Math.round( v ) : v; } );
+		geometry.setAttribute( name, new BufferAttribute( array, a.itemSize, a.normalized ) );
+
+	}
+
+	geometry.setIndex( new BufferAttribute( new Uint32Array( kept ), 1 ) );
+	return touched;
 
 }
