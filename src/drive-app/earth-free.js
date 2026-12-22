@@ -1,13 +1,13 @@
 // What a player without the Supporter Pass gets of the real 3D Earth (Google's tiles, which cost
 // money a drive). THE ONE SWITCH, for the Worker (earth-try.js), the game and the site's pages:
 //
-//   false  one free drive a day (Tom's pick, 2026-12-22, until City Drive's fixes are in: playtime
-//          fell with the one try)
-//   true   one free try ever, then the pass (2026-12-21)
+//   true   one free try ever, then the pass (2026-12-21, and again since the evening of 2026-12-22,
+//          to cut what Google's map costs)
+//   false  one free drive a day (in between, for part of 2026-12-22: playtime fell with the one try)
 //
 // City Drive is free and the Earth's main button either way.
 
-export const EARTH_ONCE = false;
+export const EARTH_ONCE = true;
 
 // The site's pages and drive/index.html are written for the one try. With a drive a day they're
 // served with these in its place (driveSite and sitePages, drive/site/build.js), the longest first.
