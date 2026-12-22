@@ -22,7 +22,8 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-// The landmarks of icon-places.js, drawn in code: simple, solid shapes in the city's low-poly way,
+// The landmarks of icon-places.js, drawn in code (most have a Blender model too, scripts/blender/icons.py,
+// which landmarks.js puts up in their place unless it won't load): simple, solid shapes in the city's low-poly way,
 // true to their real size and outline (an Eiffel Tower is a lattice 330 m high on four legs 125 m
 // apart). Each is built facing +x (its front), +z to its right, standing on y = 0 at its middle.
 

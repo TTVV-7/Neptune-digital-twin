@@ -58,15 +58,15 @@ const boat = ( kind, far = false ) => async () => {
 // One of City Drive's landmarks (kit/landmarks.glb), or an icon drawn in code (city/icons.js).
 const landmark = name => async () => {
 
-	const { scene } = await new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( '/cities/kit/landmarks.glb' );
-	return new Group().add( scene.getObjectByName( name ) );
+	const { loadLandmarks } = await import( '/src/drive-app/city/landmarks.js' );
+	return new Group().add( ( await loadLandmarks( { landmarks: [ { id: name } ] } ) )[ name ] );
 
 };
 const icon = id => async () => {
 
-	const { buildIcon } = await import( '/src/drive-app/city/icons.js' );
-	const built = await buildIcon( id );
-	return built.group ?? built;
+	const { buildLandmarks, loadLandmarks } = await import( '/src/drive-app/city/landmarks.js' );
+	const city = { landmarks: [ { id, code: true, at: [ 0, 0 ], heading: - 90, size: [ 50, 40 ] } ] };
+	return buildLandmarks( city, await loadLandmarks( city ), { at: () => 0.5 } );
 
 };
 

@@ -10,6 +10,8 @@ import {
 	Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { dress } from './icon-art.js';
 import { buildIcon } from './icons.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
@@ -19,20 +21,25 @@ import { buildIcon } from './icons.js';
 // stiffening girders. Everything here is solid: drive onto Canada Place's roof, into a tower.
 
 // Blender's landmarks, and the ones made with hi3D (from our own prompts and pictures, shrunk by
-// scripts/blender/hi3d-prop.py), each file's nodes by name.
+// scripts/blender/hi3d-prop.py), each file's nodes by name; the world's best known have a file each
+// (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
-let loading = null;
+const ICONS = [ 'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty' ];
+const loading = {};
 
-export function loadLandmarks() {
+export async function loadLandmarks( city ) {
 
-	const loader = new GLTFLoader();
-	loading ??= Promise.all( URLS.map( url => loader.loadAsync( url ).then( gltf => gltf.scene.children, err => {
+	const landmarks = city.landmarks ?? [];
+	const urls = landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
+	for ( const { id, code } of landmarks ) if ( code && ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
 		console.warn( 'City Drive: no', url, err );
+		delete loading[ url ];
 		return [];
 
-	} ) ) ).then( lists => Object.fromEntries( lists.flat().map( node => [ node.name, node ] ) ) );
-	return loading;
+	} ) ) );
+	return Object.fromEntries( lists.flat().map( node => [ node.name, node ] ) );
 
 }
 
@@ -45,10 +52,10 @@ export function buildLandmarks( city, models, { at } ) {
 	group.name = 'landmarks';
 	for ( const landmark of city.landmarks ?? [] ) {
 
-		// (A famous one in a place built from the open map: drawn in code, icons.js.)
-		const model = landmark.code ? buildIcon( landmark.id ) : models[ landmark.id.replace( /-/g, '_' ) ];
-		if ( ! model ) continue;
-		const copy = landmark.code ? model : model.clone();
+		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
+		const model = models[ landmark.code ? landmark.id : landmark.id.replace( /-/g, '_' ) ];
+		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.id ) : null );
+		if ( ! copy ) continue;
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
