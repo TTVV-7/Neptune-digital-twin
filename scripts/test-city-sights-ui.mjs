@@ -152,7 +152,7 @@ test( 'the sights round you, offered as you set off: places to go only, best kno
 	assert.equal( names.length, 6 );
 	assert.ok( names.includes( 'Science World' ) && ! names.includes( 'Vancouver Canucks' ) );
 	await desk.waitForFunction( () => ! document.getElementById( 'sight-way' ).hidden );
-	assert.match( await text( desk, '#sight-way' ), /^\d sights? to drive to ?Look$/ );
+	assert.match( await text( desk, '#sight-way' ), /^\d sights? to drive to ?Show me$/ );
 	assert.equal( await text( desk, '#goal' ), null, 'the other goals wait' );
 	await shot( desk, 'desk-offer' );
 

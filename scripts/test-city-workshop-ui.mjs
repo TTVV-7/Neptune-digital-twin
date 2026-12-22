@@ -95,11 +95,12 @@ test( 'a plain car stops at a wall, and what it breaks is counted and shown', as
 	assert.ok( run, 'a building to drive at' );
 	console.log( 'the building', JSON.stringify( run.map( n => Math.round( n * 10 ) / 10 ) ) );
 	await put( desk, run, 16 );
+	// (Looked for from the start: a bin hit next has the line to itself.)
+	const told = desk.waitForFunction( () => ! document.getElementById( 'haul' ).hidden && document.getElementById( 'haul' ).textContent.includes( 'stone' ), null, { timeout: 60000 } );
 	await desk.keyboard.down( 'KeyW' );
 	await desk.waitForFunction( () => window.cityDrive.workshop.store.have.stone >= 4, null, { timeout: 60000 } );
-	await desk.waitForFunction( () => ! document.getElementById( 'haul' ).hidden, null, { timeout: 20000 } );
+	await told;
 	await desk.keyboard.up( 'KeyW' );
-	assert.match( await desk.evaluate( () => document.getElementById( 'haul' ).textContent ), /stone/ );
 	assert.ok( await along( desk, run ) < run[ 3 ], 'still outside' );
 	assert.equal( await desk.evaluate( () => window.cityDrive.workshop.holes ), 0 );
 

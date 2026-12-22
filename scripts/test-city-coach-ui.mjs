@@ -156,13 +156,7 @@ test( 'real key presses take the hints on, one at a time', async () => {
 	await hint( desk, 'steer', true );
 	await desk.keyboard.up( 'KeyA' );
 	await desk.keyboard.up( 'KeyW' );
-	assert.equal( await hint( desk, 'look' ), 'Drag with the mouse to look around' );
-	await desk.mouse.move( 640, 300 );
-	await desk.mouse.down();
-	await desk.mouse.move( 760, 300, { steps: 6 } );
-	await hint( desk, 'look', true );
-	await desk.mouse.up();
-	assert.deepEqual( await learnt( desk ), [ 'go', 'steer', 'look' ] );
+	assert.deepEqual( await learnt( desk ), [ 'go', 'steer' ] );
 
 } );
 
@@ -214,7 +208,29 @@ test( 'boost waits for some speed, and drifting unprompted is never taught', asy
 	await desk.keyboard.down( 'Space' );
 	await desk.waitForFunction( () => window.cityDrive.coach.lessons.learnt.includes( 'drift' ), null, { timeout: 10000 } );
 	for ( const key of [ 'Space', 'KeyD', 'KeyW' ] ) await desk.keyboard.up( key );
-	assert.deepEqual( ( await kept( desk ) ).done.slice( 0, 5 ), [ 'go', 'steer', 'look', 'boost', 'drift' ] );
+	// (Standing still over the keys card may have had its own hint.)
+	assert.deepEqual( ( await kept( desk ) ).done.filter( id => id !== 'still' ).slice( 0, 4 ), [ 'go', 'steer', 'boost', 'drift' ] );
+
+} );
+
+test( 'looking around is told only once it has been driven a while', async () => {
+
+	// Down the same bit of street over and over.
+	await desk.evaluate( () => {
+
+		const { driveAt, driver, city } = window.cityDrive, { at, heading } = city.data.starts[ 0 ];
+		const again = async () => { await driveAt( at[ 0 ], at[ 1 ], heading ); driver.speed = 8; };
+		again();
+		window.laps = setInterval( again, 3000 );
+
+	} );
+	assert.equal( await hint( desk, 'look', false, 90000 ), 'Drag with the mouse to look around' );
+	await desk.evaluate( () => clearInterval( window.laps ) );
+	await desk.mouse.move( 640, 300 );
+	await desk.mouse.down();
+	await desk.mouse.move( 760, 300, { steps: 6 } );
+	await hint( desk, 'look', true );
+	await desk.mouse.up();
 
 } );
 

@@ -7809,7 +7809,7 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   `npm run test:city-workshop-ui`.
 - **Sights** (since 2026-12-22, `src/drive-app/city/sights.js`): real places round the car, anywhere on
   Earth, each with its name, a fact and a way there. Once a drive has begun, a line at the top says how
-  many there are; I, or the Sights button, looks round them from over the car, one at a time. "Take me
+  many there are; I, or the Sights button, looks round them from over the car (and over any tall building in the way), one at a time. "Take me
   there" draws a pink line down the streets to it, with a beam of light over it and the distance left;
   "Jump there" sets the car down beside it. Arriving gives a stamp (500 points, and 3,000 for every
   sight there; a jump gives the stamp only), then offers the next nearest. The other goals wait while a

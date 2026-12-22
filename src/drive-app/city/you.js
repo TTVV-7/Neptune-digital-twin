@@ -471,7 +471,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		start, openSheet, openBoard, toGlobe, goals,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
-		built: () => events.push( { kind: 'built' } ),
+		// (Told at once: it's done with the Workshop's sheet open, when nothing's driven and events are let go.)
+		built: () => finish( goals.tell( { kind: 'built' } ) ),
 		stunt: () => events.push( { kind: 'stunt' } ),
 		pad: () => progress?.pad(),
 		// Each time points are won (the Driver's onScore), with the run so far.

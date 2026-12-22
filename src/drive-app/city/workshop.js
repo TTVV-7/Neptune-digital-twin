@@ -363,7 +363,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 
 		if ( e.code !== 'KeyO' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping( e ) ) return;
 		if ( sheet.open ) sheet.close();
-		else if ( driver.active && $( 'bigmap' ).hidden && $( 'uncover' ).hidden ) open();
+		else if ( driver.active && $( 'bigmap' ).hidden && $( 'uncover' ).hidden && $( 'sights' ).hidden ) open();
 
 	} );
 
