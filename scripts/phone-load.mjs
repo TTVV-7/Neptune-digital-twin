@@ -3,7 +3,7 @@
 // throttled connection and a slowed main thread.
 //
 //   node scripts/phone-load.mjs [--arm globe|galaxy] [--net 4g|slow|off] [--cpu 4] [--gpu]
-//     [--drive moon|mars...] [--profile out.cpuprofile] [--ios 18] [--runs 1] [--dist dist-drive] [--shots folder] [--json out.json]
+//     [--drive moon|mars...] [--tour] [--profile out.cpuprofile] [--ios 18] [--runs 1] [--dist dist-drive] [--shots folder] [--json out.json]
 //
 // It prints when things showed (loaded: what the play stats' load_time counts, stats.js's loaded();
 // picture: the globe's own picture on it; orrery: the galaxy view open), each file fetched till then
@@ -24,7 +24,7 @@ const { values: opts } = parseArgs( { options: {
 	arm: { type: 'string', default: 'globe' }, net: { type: 'string', default: '4g' }, cpu: { type: 'string', default: '4' },
 	gpu: { type: 'boolean', default: false }, drive: { type: 'string' }, runs: { type: 'string', default: '1' },
 	dist: { type: 'string', default: 'dist-drive' }, shots: { type: 'string' }, json: { type: 'string' }, port: { type: 'string', default: '5331' },
-	settle: { type: 'string', default: '6' }, path: { type: 'string', default: '/' }, quiet: { type: 'boolean', default: false }, serve: { type: 'boolean', default: false }, profile: { type: 'string' }, ios: { type: 'string', default: '18' },
+	tour: { type: 'boolean', default: false }, settle: { type: 'string', default: '6' }, path: { type: 'string', default: '/' }, quiet: { type: 'boolean', default: false }, serve: { type: 'boolean', default: false }, profile: { type: 'string' }, ios: { type: 'string', default: '18' },
 } } );
 const NETS = { '4g': { mbps: 9, latency: 85 }, slow: { mbps: 1.6, latency: 150 }, off: null };
 const ROOT = join( fileURLToPath( new URL( '..', import.meta.url ) ) );
@@ -266,6 +266,22 @@ async function measure( run ) {
 		if ( opts.profile ) writeFileSync( opts.profile, JSON.stringify( ( await cdp.send( 'Profiler.stop' ) ).profile ) );
 		await page.waitForTimeout( Number( opts.settle ) * 1000 );
 		const result = await snapshot( 'start' );
+		// --tour: every world of the galaxy view picked, one after another (Mars last), as someone looking round does.
+		if ( opts.tour ) {
+
+			const before = files.size;
+			const ids = await page.locator( '#orrery .orrery-worlds [data-world]' ).evaluateAll( all => all.map( el => el.dataset.world ) );
+			for ( const id of [ ...ids.filter( id => id !== 'mars' ), 'mars' ] ) {
+
+				await page.evaluate( id => document.querySelector( `#orrery .orrery-worlds [data-world="${ id }"]` ).click(), id );
+				await page.waitForTimeout( 5000 );
+
+			}
+
+			result.tour = await snapshot( 'tour', before );
+
+		}
+
 		if ( opts.drive ) {
 
 			// Unthrottled from here: the drive's weight is what's asked, not its time.
@@ -325,6 +341,7 @@ function print( r, name = `start, ${ opts.arm } half, ${ opts.net }` ) {
 		for ( const t of r.gpu.top ) console.log( '  ', t.mb, t.what );
 
 	}
+	if ( r.tour ) print( r.tour, 'every world picked' );
 	if ( r.drive ) {
 
 		console.log( `turned to ${ r.drive.world } in ${ r.drive.turned } ms, driving by ${ r.drive.driving } ms` );

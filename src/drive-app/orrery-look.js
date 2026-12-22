@@ -915,11 +915,13 @@ export function makeComet() {
 }
 
 // A picture for a surface, as it's to be read: its colours as sRGB, round and round it.
-export function asSurface( texture, { anisotropy = 1, colour = true } = {} ) {
+export function asSurface( texture, { anisotropy = 1, colour = true, format = null } = {} ) {
 
 	if ( colour ) texture.colorSpace = SRGBColorSpace;
 	texture.wrapS = RepeatWrapping;
 	texture.anisotropy = anisotropy;
+	// (One that's read as one or two numbers a pixel is kept as that, not as four.)
+	if ( format ) texture.format = format;
 	return texture;
 
 }
