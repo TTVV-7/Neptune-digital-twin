@@ -24,5 +24,9 @@
 {"id": "vancouver-post-tower", "name": "Vancouver Post tower", "at": [49.28162, -123.11417], "style": "glass_banded", "wall": "#4d727c", "glass": "teal", "floor": 4.0, "bay": 3.0},
 {"id": "hudsons-bay", "name": "Hudson's Bay", "at": [49.28262, -123.11805], "style": "heritage_stone", "wall": "#ece4d2", "glass": "smoke", "floor": 5.2, "bay": 4.4},
 {"id": "sylvia-hotel", "name": "Sylvia Hotel", "at": [49.288621, -123.142513], "style": "brick_red", "wall": "#8c4436", "glass": "smoke", "floor": 3.2, "bay": 3.2},
-{"id": "bentall-3", "name": "Bentall 3", "at": [49.286199, -123.119917], "style": "mies", "wall": "#39444d", "glass": "black", "floor": 3.9, "bay": 2.0}
+{"id": "bentall-3", "name": "Bentall 3", "at": [49.286199, -123.119917], "style": "mies", "wall": "#39444d", "glass": "black", "floor": 3.9, "bay": 2.0},
+	{"id": "the-arc", "name": "The Arc", "at": [49.27484, -123.11502], "style": "tower_rails", "wall": "#e9edee", "glass": "sky", "floor": 2.9, "bay": 3.2},
+	{"id": "cambie-bridgehead-flats", "name": "Cambie bridgehead flats", "at": [49.27494, -123.11367], "style": "point_tower", "wall": "#eef0ea", "glass": "aqua", "floor": 2.9, "bay": 3.2},
+	{"id": "one-pacific", "name": "One Pacific", "at": [49.275, -123.11414], "style": "balcony_bands", "wall": "#eceeeb", "glass": "smoke", "floor": 2.9, "bay": 3.2},
+	{"id": "coopers-lookout", "name": "Coopers Lookout", "at": [49.2747, -123.11239], "style": "point_tower", "wall": "#f0f1ee", "glass": "aqua", "floor": 2.9, "bay": 3.2}
 ]
