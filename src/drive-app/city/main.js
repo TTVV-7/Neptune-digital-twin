@@ -11,6 +11,7 @@ import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
 import { createCoach, createKeysCard } from './coach.js';
+import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -208,6 +209,8 @@ const view = {
 let outskirts = null, outskirtProps = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
+// (The pickup's paint alone is 96 MB at full size, on a phone.)
+if ( touch ) models.loader.register( phoneModels );
 plainGlass( models.loader );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
