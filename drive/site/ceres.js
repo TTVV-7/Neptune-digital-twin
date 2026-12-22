@@ -249,7 +249,7 @@ export const CERES_SITE = {
 	data: 'It\'s the whole of Ceres, from pole to pole, its heights from about 7 km under its level to about 9.4 km over it on Yamor Mons, near its north pole, made in your browser from a little over 9 MB of data, so it needs no map service: the globe\'s search knows every place on Ceres the IAU has named, its craters, bright spots, mountains and hills.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars, Mercury, Venus and Vesta',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/vesta/">Vesta</a>, the asteroid Dawn visited before Ceres.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/vesta/">Vesta</a>, the asteroid Dawn visited before Ceres.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'planetocentric latitude and longitude, north and east positive',

@@ -266,7 +266,7 @@ export const VENUS_SITE = {
 	data: 'It\'s the whole of Venus, from pole to pole, its heights from about 3 km under its mean radius to 10.6 km over it on Maxwell Montes, made in your browser from about 9 MB of data, so it needs no map service: the globe\'s search knows Venus\'s mountains, volcanoes, coronae, rifts and plains by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars, Vesta, Ceres and Mercury',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a> and <a href="/mercury/">Mercury</a> too.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a> and <a href="/mercury/">Mercury</a> too.',
 	},
 	coordinates: 'planetocentric latitude and longitude, north and east positive',
 	search: 'search for a volcano, a mountain or a crater by name',

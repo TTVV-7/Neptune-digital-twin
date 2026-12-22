@@ -281,6 +281,32 @@ export function archiveOf( version, theme ) {
 
 }
 
+// A map tile, with another go or two when the connection drops it or leaves it hanging: a place is a
+// dozen or more of them, and it can't be built with one missing. (Its archive is opened afresh for that:
+// it keeps a directory that failed.)
+const TRIES = 3, PATIENCE = 25000;
+export async function steadily( ask, { again = () => {}, tries = TRIES, patience = PATIENCE, pause = 700 } = {} ) {
+
+	for ( let n = 1; ; n ++ ) {
+
+		let timer;
+		try {
+
+			return await Promise.race( [ ask(), new Promise( ( _, reject ) => { timer = setTimeout( () => reject( new Error( 'the map took too long' ) ), patience ); } ) ] );
+
+		} catch ( err ) {
+
+			if ( n >= tries ) throw err;
+			again();
+			await new Promise( done => setTimeout( done, pause * n ) );
+
+		} finally { clearTimeout( timer ); }
+
+	}
+
+}
+const reopen = ( version, theme ) => archives.delete( `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles` );
+
 // The newest release of Overture's tiles (they keep a few months of them).
 export async function release( fetcher ) {
 
@@ -355,7 +381,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const tileOf = ( theme, z, x, y ) => {
 
 		const key = `${ theme }/${ z }/${ x }/${ y }`;
-		if ( ! tiles.has( key ) ) tiles.set( key, archiveOf( version, theme ).getZxy( z, x, y ) );
+		if ( ! tiles.has( key ) ) tiles.set( key, steadily( () => archiveOf( version, theme ).getZxy( z, x, y ), { again: () => reopen( version, theme ) } ) );
 		return tiles.get( key );
 
 	};
@@ -383,7 +409,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// polygons cut to their own tile so the halves of one that crosses a tile's edge meet without overlap.
 	async function read( theme, most, only = null ) {
 
-		const header = await archiveOf( version, theme ).getHeader();
+		const header = await steadily( () => archiveOf( version, theme ).getHeader(), { again: () => reopen( version, theme ) } );
 		const z = Math.min( header.maxZoom, most );
 		const layers = {};
 		let bytes = 0;
@@ -1680,7 +1706,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			try {
 
-				const picture = await decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` );
+				const picture = await steadily( () => decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` ), { tries: 2, patience: 12000 } );
 				tiles.set( `${ x },${ y }`, picture );
 				bytes += picture.bytes ?? 0;
 

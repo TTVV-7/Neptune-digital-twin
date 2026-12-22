@@ -1,0 +1,126 @@
+// npm run test:city-hold-up: what keeps City Drive on its feet: a frame's part that fails (hold-up.js),
+// a page the browser killed coming back to its spot, City Drive's address, map tiles asked for again
+// (place.js), how much of the next squares is held (outskirts.js), and walls packed small (tiles.js).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { BufferAttribute } from 'three';
+import { carryOn } from '../src/drive-app/city/graphics-lost.js';
+import { createGuard, keepSpot, lastSpot } from '../src/drive-app/city/hold-up.js';
+import { letGo } from '../src/drive-app/city/outskirts.js';
+import { steadily } from '../src/drive-app/city/place.js';
+import { pack } from '../src/drive-app/city/tiles.js';
+import { CITY_PROBLEMS } from '../src/drive-app/stats-protocol.js';
+
+const quietly = run => { const { error } = console; console.error = () => {}; try { return run(); } finally { console.error = error; } };
+const store = () => { const kept = new Map(); return { kept, getItem: k => kept.get( k ) ?? null, setItem: ( k, v ) => kept.set( k, String( v ) ), removeItem: k => kept.delete( k ) }; };
+
+test( 'a part of the frame that throws is told of once, and what comes after still runs', () => quietly( () => {
+
+	const told = [], guard = createGuard( name => told.push( name ) );
+	let drawn = 0;
+	for ( let i = 0; i < 5; i ++ ) { guard( 'traffic', () => { throw new Error( 'no cars' ); } ); guard( 'picture', () => { drawn ++; } ); }
+	assert.deepEqual( told, [ 'traffic' ] );
+	assert.equal( drawn, 5 );
+	assert.equal( guard.failed.get( 'traffic' ), 5 );
+	assert.equal( guard( 'answer', () => 7 ), 7 );
+
+} ) );
+
+const HREF = 'https://worlddrive.app/city/?place=40.71278,-74.00597&name=New+York&go=1';
+const HERE = { lat: 40.7, lon: - 74, heading: 90, east: 120.4, north: - 300, place: true, inside: true, ride: 'go-kart' };
+function tab( { hidden = false, here = HERE } = {} ) {
+
+	const doc = new EventTarget(), page = new EventTarget(), storage = store();
+	Object.defineProperty( doc, 'hidden', { get: () => hidden } );
+	page.location = { href: HREF };
+	const stop = keepSpot( { storage, where: () => here, every: 1e6, now: () => 1000, page, doc } );
+	doc.dispatchEvent( new Event( 'visibilitychange' ) );
+	stop();
+	return { storage, page };
+
+}
+
+test( 'a page killed mid-drive comes back to its spot, and is counted; one left the usual way isn\'t', () => {
+
+	const { storage } = tab();
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1 } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1 } );
+	const left = tab();
+	left.page.dispatchEvent( new Event( 'pagehide' ) );
+	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0 } );
+	// Let go of while another app was open: back to the spot, but no crash. Another place asked for: that one.
+	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0 } );
+	assert.equal( lastSpot( { storage: tab().storage, href: 'https://worlddrive.app/city/', now: 5000 } ).here, null );
+	assert.equal( lastSpot( { storage: tab().storage, href: HREF, now: 1e9 } ).here, null );
+	// Closed while it was still opening: which city it was, and no spot to go back to.
+	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1 } );
+	// No storage at all (private mode).
+	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0 } );
+	for ( const key of [ 'page_killed', 'script_failed' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
+
+} );
+
+test( 'carrying on opens City Drive, never the globe, whatever the address had become', () => {
+
+	const lost = 'https://worlddrive.app/?place=40.71278,-74.00597&name=New+York&go=1';
+	const inside = new URL( carryOn( new URL( lost ), HERE ) );
+	assert.equal( inside.pathname, '/city/' );
+	assert.deepEqual( [ 'place', 'at', 'go', 'ride' ].map( k => inside.searchParams.get( k ) ), [ '40.71278,-74.00597', '120,-300,90', '1', 'go-kart' ] );
+	const past = new URL( carryOn( new URL( lost ), { ...HERE, inside: false } ) );
+	assert.deepEqual( [ past.pathname, past.searchParams.get( 'place' ), past.searchParams.get( 'at' ) ], [ '/city/', '40.70000,-74.00000', '0,0,90' ] );
+	assert.equal( new URL( carryOn( new URL( lost ), null ) ).pathname, '/city/' );
+	assert.equal( carryOn( new URL( HREF ), null ), HREF );
+	// A whole listed city: the same spot in it, or on a phone that couldn't hold it, a small place round there.
+	const listed = new URL( 'https://worlddrive.app/city/?city=vancouver' ), downtown = { ...HERE, place: false, city: 'vancouver', name: 'Vancouver' };
+	const whole = new URL( carryOn( new URL( listed ), downtown ) ).searchParams, small = new URL( carryOn( new URL( listed ), downtown, { small: true } ) ).searchParams;
+	assert.deepEqual( [ whole.get( 'city' ), whole.get( 'at' ), whole.get( 'place' ) ], [ 'vancouver', '120,-300,90', null ] );
+	assert.deepEqual( [ small.get( 'city' ), small.get( 'at' ), small.get( 'place' ), small.get( 'name' ), small.get( 'go' ) ], [ null, '0,0,90', '40.70000,-74.00000', 'Vancouver', '1' ] );
+	assert.match( readFileSync( new URL( '../src/drive-app/city/main.js', import.meta.url ), 'utf8' ), /replaceState\( null, '', `\/city\/\?/ );
+
+} );
+
+test( 'a map tile that fails or hangs is asked for again, and given up on in the end', async () => {
+
+	let asked = 0, opened = 0;
+	assert.equal( await steadily( async () => { if ( ++ asked < 3 ) throw new Error( 'dropped' ); return 'tile'; }, { again: () => opened ++, pause: 1 } ), 'tile' );
+	assert.deepEqual( [ asked, opened ], [ 3, 2 ] );
+	let hung = 0;
+	assert.equal( await steadily( () => ++ hung < 2 ? new Promise( () => {} ) : Promise.resolve( 'late' ), { patience: 20, pause: 1 } ), 'late' );
+	await assert.rejects( steadily( async () => { throw new Error( 'gone' ); }, { pause: 1 } ), /gone/ );
+
+} );
+
+test( 'squares behind are let go, and over the room the furthest first, never what\'s near', () => {
+
+	const at = ( far, bytes = 10 ) => ( { far, bytes } );
+	assert.deepEqual( letGo( [ at( 0 ), at( 1200 ), at( 1500 ) ], 1000, 100 ).gone.map( s => s.far ), [ 1500 ] );
+	const full = letGo( [ at( 0, 60 ), at( 900, 50 ), at( 400, 30 ) ], 1000, 100 );
+	assert.deepEqual( full.gone.map( s => s.far ), [ 900 ] );
+	// (And not asked for again at once.)
+	assert.ok( full.limit < 900 );
+	assert.equal( letGo( [ at( 0, 90 ) ], 1000, 100, full.limit ).limit, full.limit );
+	assert.equal( letGo( [ at( 0, 20 ) ], 1000, 100, full.limit ).limit, Infinity );
+	assert.deepEqual( letGo( [ at( 0, 90 ), at( 200, 90 ) ], 1000, 100 ).gone, [] );
+
+} );
+
+test( 'a wall\'s colour and facade are packed small, and read back the same', () => {
+
+	const facade = [ 40000, 996, - 7, 64200, 3, 9, 512, 0, - 1 ], tint = [ 0, 0.5, 1, 0.2, 0.21, 0.22, 1, 1, 1 ];
+	const packed = pack( { position: new BufferAttribute( new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 1, 0 ] ), 3 ), facade: new BufferAttribute( new Float32Array( facade ), 3 ), tint: new BufferAttribute( new Float32Array( tint ), 3 ) }, new Uint32Array( [ 0, 1, 2 ] ) );
+	const { facade: f, tint: t } = packed.attributes;
+	assert.ok( f.array instanceof Uint16Array && t.array instanceof Uint8Array && t.normalized && ! f.normalized );
+	for ( let i = 0; i < 3; i ++ ) {
+
+		// (As walls.js's shader turns the third back.)
+		const z = f.getZ( i );
+		assert.deepEqual( [ f.getX( i ), f.getY( i ), z > 32767.5 ? z - 65536 : z ], facade.slice( i * 3, i * 3 + 3 ) );
+		for ( const [ k, v ] of [ t.getX( i ), t.getY( i ), t.getZ( i ) ].entries() ) assert.ok( Math.abs( v - tint[ i * 3 + k ] ) <= 0.5 / 255 + 1e-6 );
+
+	}
+
+	// Out of range, it's left as it was.
+	assert.ok( pack( { position: packed.attributes.position, facade: new BufferAttribute( new Float32Array( [ 0.5, 0, 0, 0, 0, 0, 0, 0, 0 ] ), 3 ) }, new Uint32Array( [ 0, 1, 2 ] ) ).attributes.facade.array instanceof Float32Array );
+
+} );

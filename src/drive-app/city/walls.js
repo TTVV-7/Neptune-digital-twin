@@ -257,7 +257,8 @@ varying vec3 vTint;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vCell = cell; vFacade = facade; vTint = tint;
+// (tiles.js keeps the facade in 16 bits, where a number below 0 comes round from the top.)
+vCell = cell; vFacade = vec3( facade.xy, facade.z > 32767.5 ? facade.z - 65536.0 : facade.z ); vTint = tint;
 vWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 		shader.fragmentShader = shader.fragmentShader

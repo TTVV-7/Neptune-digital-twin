@@ -284,7 +284,7 @@ export const MARS_SITE = {
 	data: 'It\'s a whole planet, from pole to pole, its heights from over 8 km below the areoid in Hellas to over 21 km above it on Olympus Mons, made in your browser from a little over 9 MB of data, so it needs no map service: the globe\'s search knows Mars\'s own places, its volcanoes, canyons, craters, plains and landing sites, by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mercury, Venus, Vesta and Ceres',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a> too, in a sixth of the Earth\'s gravity, with the Earth in its black sky, and to <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a>.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a> too, in a sixth of the Earth\'s gravity, with the Earth in its black sky, and to <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a>.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'areocentric latitude and longitude, north and east positive',

@@ -1,5 +1,6 @@
 import { fillHudIcons, watchHudIcons } from '../hud-icons.js';
 import { storage } from '../places.js';
+import { rideUnlock, unlockChip } from '../vehicles.js';
 
 // What City Drive has of its own on a touch screen (its look is the end of drive/city/index.html's
 // styles, under body.touch): the tray behind the "more" button, which walking, the horn, the weather
@@ -28,7 +29,8 @@ const SIDEWAYS_AFTER = 12000;
 const SIDEWAYS_KEPT = 'city-sideways-hint';
 
 // hud: the driving HUD; vehicles: the rides in the menu's list; toast( text, ms ).
-export function createTouchUi( { hud, vehicles, toast } ) {
+// locked(): the rides not to be had yet. onRide(): the tray's Ride button, to the menu, where the rides are first.
+export function createTouchUi( { hud, vehicles, toast, locked = () => [], onRide = () => {} } ) {
 
 	const menu = $( 'menu' ), tray = $( 'tray' ), rides = $( 'rides' ), ride = $( 'ride' ), credit = $( 'credit' );
 	const more = document.querySelector( '#side [data-do="more"]' );
@@ -107,6 +109,11 @@ export function createTouchUi( { hud, vehicles, toast } ) {
 
 		if ( dressed ) return;
 		dressed = true;
+		const swap = Object.assign( document.createElement( 'button' ), { type: 'button', title: 'Change your ride' } );
+		swap.dataset.do = 'ride';
+		swap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16v-3.5l2.4-5.2A2 2 0 0 1 7.7 6h8.6a2 2 0 0 1 1.8 1.3l2.4 5.2V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM4 12.5h16"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg><span class="word">Ride</span>';
+		swap.addEventListener( 'click', () => { swap.blur(); onRide(); } );
+		tray.append( swap );
 		for ( const name of [ 'out', 'horn' ] ) tray.append( document.querySelector( `[data-do="${ name }"]` ) );
 		tray.append( $( 'weather' ), $( 'time' ) );
 		// (The way back to the globe, where there's a button for it.)
@@ -124,7 +131,8 @@ export function createTouchUi( { hud, vehicles, toast } ) {
 
 		vehicles = list;
 		if ( ! dressed ) return;
-		rides.replaceChildren( ...vehicles.map( vehicle => {
+		// (Then the ones still to unlock, each saying how: three free rides on their own look like all there are.)
+		rides.replaceChildren( ...[ ...vehicles, ...locked() ].map( ( vehicle, i ) => {
 
 			const card = Object.assign( document.createElement( 'button' ), { type: 'button' } );
 			card.dataset.id = vehicle.id;
@@ -134,7 +142,14 @@ export function createTouchUi( { hud, vehicles, toast } ) {
 			if ( src ) card.append( Object.assign( document.createElement( 'img' ), { src, alt: '', loading: 'lazy', decoding: 'async' } ) );
 			else if ( vehicle.icon ) card.insertAdjacentHTML( 'beforeend', vehicle.icon );
 			card.append( Object.assign( document.createElement( 'span' ), { textContent: vehicle.name } ) );
-			card.addEventListener( 'click', () => pick( vehicle.id ) );
+			if ( i >= vehicles.length ) {
+
+				const how = rideUnlock( vehicle );
+				card.classList.add( 'locked' );
+				card.append( Object.assign( document.createElement( 'em' ), { textContent: unlockChip( how, true ) } ) );
+				card.addEventListener( 'click', () => toast( how.unlock ?? ( how.level === null ? `${ vehicle.name } comes with the Supporter Pass` : `${ vehicle.name } unlocks at level ${ how.level }${ how.pass ? ', or with the Supporter Pass' : '' }` ), 3500 ) );
+
+			} else card.addEventListener( 'click', () => pick( vehicle.id ) );
 			return card;
 
 		} ) );
