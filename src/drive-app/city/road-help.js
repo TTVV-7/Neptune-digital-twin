@@ -96,22 +96,15 @@ export function streetWay( lines, east, north, heading, within ) {
 // the way along nearest to how it faced ([ { east, north, heading } ]).
 export function backOnStreet( lines, east, north, heading, reach = 160 ) {
 
-	for ( const r of [ 24, 60, reach ] ) {
+	// (Well past the nearest few: a long ride may not fit in the lane right beside it.)
+	return lines.around( east, north, reach ).slice( 0, 24 ).map( street => {
 
-		const streets = lines.around( east, north, r );
-		if ( ! streets.length ) continue;
-		return streets.slice( 0, 12 ).map( street => {
+		const way = heading + alongside( heading, street.heading );
+		const rad = way * Math.PI / 180;
+		// (A lane's width over from the middle; a narrow lane, down the middle.)
+		const over = street.width >= 6 ? Math.min( street.width / 4, 3 ) : 0;
+		return { east: street.east + Math.cos( rad ) * over, north: street.north - Math.sin( rad ) * over, heading: ( way % 360 + 360 ) % 360 };
 
-			const way = heading + alongside( heading, street.heading );
-			const rad = way * Math.PI / 180;
-			// (A lane's width over from the middle; a narrow lane, down the middle.)
-			const over = street.width >= 6 ? Math.min( street.width / 4, 3 ) : 0;
-			return { east: street.east + Math.cos( rad ) * over, north: street.north - Math.sin( rad ) * over, heading: ( way % 360 + 360 ) % 360 };
-
-		} );
-
-	}
-
-	return [];
+	} );
 
 }
