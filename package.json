@@ -50,6 +50,7 @@
     "test:polygon-edit": "node --test scripts/test-polygon-edit.mjs",
     "test:poly-ui": "node --test scripts/test-poly-ui.mjs",
     "test:poly-sheet": "node --test scripts/test-poly-sheet.mjs",
+    "test:vancouver": "node --test scripts/test-vancouver.mjs",
     "test:excavation": "node --test scripts/test-excavation.mjs",
     "test:trench": "node --test scripts/test-trench.mjs",
     "test:trench-shoring": "node --test scripts/test-trench-shoring.mjs",

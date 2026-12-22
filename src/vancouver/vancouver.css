@@ -222,3 +222,12 @@
 #utilities .layers .base { background: #77746c; }
 #utilities .layers .subbase { background: #5e5140; }
 #utilities .note a { color: inherit; }
+
+/* Beside the Library, not under it. */
+@media ( min-width: 701px ) {
+
+	body.library-open #utilities {
+		left: 312px;
+	}
+
+}
