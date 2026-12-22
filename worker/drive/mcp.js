@@ -2,6 +2,7 @@ import { HttpError, json, randomToken } from '../http.js';
 import { bearerAccount } from './oauth.js';
 import { ACCOUNT_BYTES, LOG_KEEP_MS, blankColumn, countView, mayView, planOf, projectLimit, projectLimitMessage } from './build.js';
 import { salesOn } from './billing.js';
+import { exportLink, projectIfc } from './build-exports.js';
 import { search } from './search.js';
 import { VIEW_PIXELS, base64, siteView, tilesKey } from './site-view.js';
 import CATALOG from './build-catalog.json' with { type: 'json' };
@@ -481,6 +482,10 @@ const TOOLS = [
 	{
 		name: 'share_project', title: 'Share a project', description: 'A link anyone can open to see the project (read only).',
 		inputSchema: { type: 'object', properties: { ...project }, required: [ 'project_id' ] }, run: shareProject,
+	},
+	{
+		name: 'export_ifc', title: 'Export an IFC file', description: 'The project\'s concrete as an IFC4 file for BIM software (Revit, Tekla, Navisworks, Solibri), the same file as the editor\'s Export IFC: a download link that works for an hour for anyone who has it, and what\'s in the file. Real elements: footings, walls, slabs, columns and extruded pours, every bar, existing structures and what\'s demolished of them, anchor rods with their plates and grout; metres, x east and y north of the site point, z its EL with a datum set. Not in it: solids drawn in the editor (its own Export IFC has those), equipment, earthworks, trenches, markups, and anything hidden or on a layer that\'s off. phase: only what\'s there in that construction phase. Give the person the link: the file is written from the project as it\'s saved when it\'s opened.',
+		inputSchema: { type: 'object', properties: { ...project, phase: { type: [ 'string', 'number' ], description: 'a construction phase\'s name or number (set_phases)' } }, required: [ 'project_id' ] }, run: exportIfc,
 	},
 ];
 
@@ -4065,6 +4070,25 @@ async function shareProject( { env, account, url }, args ) {
 	siteInLink( link, row );
 	link.searchParams.set( 'view', token );
 	return text( { share: link.href, note: 'Anyone with the link sees the project, read only.' } );
+
+}
+
+// The project's IFC file (build-exports.js) as a link to download it: it's too big to send back here.
+async function exportIfc( context, args ) {
+
+	const { env, account, now } = context;
+	const row = await ownProject( env, account, args.project_id );
+	const phase = args.phase === undefined || args.phase === null || args.phase === '' ? null : phaseArg( normalisePhases( row.layout.extras?.phases ), args.phase, 'phase' );
+	const { counts, summary: said, skipped, hidden, file, text: ifc } = projectIfc( row, row.layout, { phase: phase?.id ?? null, now } );
+	if ( ! counts.elements && ! counts.rods ) throw new ToolError( `Nothing to export to IFC${ phase ? ` in ${ phase.name }` : '' }: no concrete pours, existing structures or anchor rods shown${ skipped.solid ? ' (its solids only go in the editor\'s own Export IFC)' : '' }.` );
+	const link = await exportLink( context, row, { format: 'ifc', phase: phase?.id ?? null } );
+	return text( {
+		download: link.url, file, size_kb: Math.ceil( ifc.length / 1024 ), works_until: new Date( link.expires ).toISOString(), contents: said,
+		...phase ? { phase: phase.name } : {},
+		...hidden ? { hidden_left_out: hidden } : {},
+		...skipped.solid ? { solids: 'The solids aren\'t in this file: Export IFC in the editor\'s library footer writes them too.' } : {},
+		note: 'Anyone with the link can download the file until then. A planning model: the structure is the engineer of record\'s.',
+	} );
 
 }
 
