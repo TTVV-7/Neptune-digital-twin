@@ -140,7 +140,15 @@ for ( const type of [ 'pointerup', 'pointercancel' ] ) $( 'drift' ).addEventList
 document.addEventListener( 'contextmenu', e => { if ( e.target === canvas || e.target === $( 'drift' ) ) e.preventDefault(); } );
 
 // Which way a stick points is which way the car should go: it's turned there.
-function toward( dx, dy, push ) { const you = game.you, off = Math.atan2( Math.sin( Math.atan2( dy, dx ) - you.a ), Math.cos( Math.atan2( dy, dx ) - you.a ) ), v = Math.hypot( you.vx, you.vy ); if ( Math.abs( off ) > 2.3 && v < 5 ) return { gas: - 1, steer: off > 0 ? - 1 : 1, brake: false }; return { gas: Math.abs( off ) > 1.9 ? - 0.6 : Math.min( 1, push * 1.25 ), steer: Math.max( - 1, Math.min( 1, off * 2.6 ) ), brake: Math.abs( off ) > 1.25 && v > 14 }; }
+function toward( dx, dy, push ) {
+
+	const you = game.you, to = Math.atan2( dy, dx ) - you.a, off = Math.atan2( Math.sin( to ), Math.cos( to ) ), v = Math.hypot( you.vx, you.vy ), back = ( you.f ?? 0 ) < - 0.5;
+	// Behind you, from slow: backed round till it's more or less ahead. (Rolling back, the wheels turn the other way.)
+	if ( Math.abs( off ) > 2.3 && v < 5 || back && Math.abs( off ) > 1.1 ) return { gas: - 1, steer: off > 0 ? - 1 : 1, brake: false };
+	const steer = Math.max( - 1, Math.min( 1, off * 2.6 ) );
+	return { gas: Math.abs( off ) > 1.9 ? - 0.6 : Math.min( 1, push * 1.25 ), steer: back ? - steer : steer, brake: Math.abs( off ) > 1.25 && v > 14 };
+
+}
 
 let robot = null;
 function hands() {
@@ -211,7 +219,7 @@ function advance( dt ) {
 		// In steps short enough that nothing goes through a wall.
 		const input = mode === 'play' ? hands() : { gas: 0, steer: 0, brake: true }, n = Math.max( 1, Math.ceil( dt / 0.0125 ) );
 		for ( let i = 0; i < n; i ++ ) game.step( dt / n, input );
-		const s = game.state, v = Math.hypot( you.vx, you.vy ), base = W > H ? 62 : Math.max( 80, 46 * H / W ), tall = base * ( 1 + Math.min( 1, v / 34 ) * 0.34 ), e = 1 - Math.exp( - 3.2 * dt );
+		const s = game.state, v = Math.hypot( you.vx, you.vy ), base = W > H ? 62 : Math.max( 64, 39 * H / W ), tall = base * ( 1 + Math.min( 1, v / 34 ) * 0.3 ), e = 1 - Math.exp( - 3.2 * dt );
 		cam.tall += ( tall - cam.tall ) * ( 1 - Math.exp( - 1.6 * dt ) );
 		cam.x += ( you.x + you.vx * 0.42 - cam.x ) * e * 1.6; cam.y += ( you.y + you.vy * 0.42 - cam.y ) * e * 1.6;
 		sound.run( { speed: v, gas: s.gas, slip: s.slip, chase: s.stars ? Math.max( 0, 1 - ( s.nearest ?? 999 ) / 90 ) : 0, time: clock, on: mode === 'play' } );

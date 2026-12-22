@@ -44,7 +44,9 @@ export function createGame( { world, view, sound, say = () => {} } ) {
 		f *= Math.exp( - ( gas ? 0.05 : 0.7 ) * dt );
 		if ( brake ) f *= Math.exp( - 0.75 * dt );
 		s *= Math.exp( - ( brake ? 1.5 : soft ? 3.6 : 6.8 ) * dt );
-		const turn = steer * ( brake ? 3.7 : 2.75 ) * clamp( f / 8, - 1, 1 ) / ( 1 + Math.max( 0, Math.abs( f ) - 14 ) / 46 );
+		// (Your own car turns a little even when it can't move, so it's never wedged across a narrow street.)
+		const roll = c === you && gas && Math.abs( f ) < 2.8 ? Math.sign( gas ) * 0.35 : clamp( f / 8, - 1, 1 );
+		const turn = steer * ( brake ? 3.7 : 2.75 ) * roll / ( 1 + Math.max( 0, Math.abs( f ) - 14 ) / 46 );
 		c.w += ( turn - c.w ) * Math.min( 1, 11 * dt );
 		c.a = wrap( c.a + c.w * dt );
 		c.vx = ca * f - sa * s; c.vy = sa * f + ca * s;

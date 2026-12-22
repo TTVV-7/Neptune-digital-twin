@@ -38,7 +38,7 @@ export function roofColour( roofs, h, top, own ) {
 		// (A mapped colour, warmed towards the paper so a black roof isn't a hole in the picture. The many
 		// mapped as some grey or beige get one of the town's paints instead, and a neon one is calmed.)
 		const c = rgb( parseInt( own.slice( 1 ), 16 ) ), most = Math.max( ...c ), loud = most - Math.min( ...c );
-		if ( loud > 60 ) { const calm = loud > 150 ? 0.4 : 0, grey = c[ 0 ] * 0.3 + c[ 1 ] * 0.6 + c[ 2 ] * 0.1; return [ 72, 62, 58 ].map( ( warm, i ) => ( c[ i ] + ( grey - c[ i ] ) * calm ) * 0.7 + warm ); }
+		if ( loud > 60 ) { const calm = loud > 200 ? 0.6 : loud > 150 ? 0.4 : 0, grey = c[ 0 ] * 0.3 + c[ 1 ] * 0.6 + c[ 2 ] * 0.1; return [ 72, 62, 58 ].map( ( warm, i ) => ( c[ i ] + ( grey - c[ i ] ) * calm ) * 0.7 + warm ); }
 
 	}
 	const from = top > 30 ? TOWERS : roofs;

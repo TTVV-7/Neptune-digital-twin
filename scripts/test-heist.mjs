@@ -105,3 +105,12 @@ test( 'a mapped grey roof gets a paint, a mapped red one stays red', () => {
 	assert.ok( r > g + 60 && r > b + 60 );
 
 } );
+
+test( 'nose against a wall, it can still turn itself out', () => {
+
+	const { game, run } = town();
+	game.reset( 37.6, 0, 0 );
+	run( 1.5, { gas: 1, steer: 1 } );
+	assert.ok( Math.abs( game.you.a ) > 0.4, `${ game.you.a }` );
+
+} );

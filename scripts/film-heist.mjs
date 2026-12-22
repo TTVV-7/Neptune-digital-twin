@@ -1,5 +1,6 @@
 // A few seconds of Hometown Heist (/heist/) as a tall film, frame by frame, the robot driving:
 // node scripts/film-heist.mjs <out.mp4> <lat,lon,name> <day|dusk|night> [seconds] [skip seconds] [seed]
+// It starts once the police are close behind and the car's moving well.
 // Needs the dev server: npm run dev:drive -- --port 5199
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -15,7 +16,7 @@ await page.goto( `http://localhost:${ process.env.SHOTS_PORT ?? 5199 }/heist/ind
 await page.waitForFunction( () => window.heist?.ready, null, { timeout: 40000 } );
 await page.evaluate( robot );
 await page.evaluate( () => { document.getElementById( 'pause' ).style.display = 'none'; window.heist.byHand(); window.heist.begin(); } );
-await page.evaluate( async skip => { for ( let t = 0; t < skip; ) { window.heist.frame( 1 / 30 ); if ( window.heist.mode !== 'loading' ) t += 1 / 30; await new Promise( r => setTimeout( r, window.heist.mode === 'loading' ? 20 : 4 ) ); } }, Number( skip ) );
+await page.evaluate( async skip => { for ( let t = 0; t < skip || t < 70 && ! ( window.heist.game.state.stars >= 2 && window.heist.game.state.nearest < 45 && Math.hypot( window.heist.game.you.vx, window.heist.game.you.vy ) > 14 ); ) { window.heist.frame( 1 / 30 ); if ( window.heist.mode !== 'loading' ) t += 1 / 30; await new Promise( r => setTimeout( r, window.heist.mode === 'loading' ? 20 : 4 ) ); } }, Number( skip ) );
 const film = spawn( 'ffmpeg', [ '-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', '30', '-i', '-', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-r', '30', out ], { stdio: [ 'pipe', 'inherit', 'inherit' ] } );
 for ( let n = 0; n < secs * 30; n ++ ) { await page.evaluate( () => window.heist.frame( 1 / 30 ) ); film.stdin.write( await page.screenshot( { type: 'jpeg', quality: 95 } ) ); }
 console.log( name, JSON.stringify( await page.evaluate( () => ( { cash: window.heist.game.state.cash, stars: window.heist.game.state.stars, over: window.heist.game.state.over } ) ) ) );
