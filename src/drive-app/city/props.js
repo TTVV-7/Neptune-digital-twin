@@ -164,7 +164,7 @@ for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.f
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, cut = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -183,6 +183,8 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
 		if ( ! spot ) return;
 		[ east, north ] = spot;
+		// (Nor anything over a ramp down to a tunnel.)
+		if ( cut?.( east, north ) ) return;
 		( placed[ kind ] ??= [] ).push( [ east, north, heading, scale, park ] );
 
 	};

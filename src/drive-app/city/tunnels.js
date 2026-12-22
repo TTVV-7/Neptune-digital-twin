@@ -64,6 +64,15 @@ export function tubesOf( city, at ) {
 
 		}
 
+		// (A dip in the ground a few metres long, that the roof still just clears, doesn't open a hole in it.)
+		for ( let i = 1; ! o.open && i < points.length - 1; i ++ ) if ( ! roofed[ i ] && roofed[ i - 1 ] ) {
+
+			let j = i, long = 0, least = Infinity;
+			for ( ; j < points.length - 1 && ! roofed[ j ]; j ++ ) { long += Math.hypot( points[ j + 1 ][ 0 ] - points[ j ][ 0 ], points[ j + 1 ][ 1 ] - points[ j ][ 1 ] ); least = Math.min( least, at( points[ j ][ 0 ], points[ j ][ 1 ] ) - points[ j ][ 2 ] ); }
+			if ( j < points.length - 1 && long < 12 && least > o.high - 0.4 ) roofed.fill( true, i, j );
+
+		}
+
 		const along = [ 0 ];
 		for ( let i = 1; i < points.length; i ++ ) along.push( along[ i - 1 ] + Math.hypot( points[ i ][ 0 ] - points[ i - 1 ][ 0 ], points[ i ][ 1 ] - points[ i - 1 ][ 1 ] ) );
 		const sides = points.map( ( _, i ) => {
@@ -88,7 +97,40 @@ export function tubesOf( city, at ) {
 
 	for ( const [ line, y, how, cap0, cap1 ] of city.under?.tracks ?? [] ) add( line, y, { kind: 'rail', high: HIGH.rail, half: RAIL_HALF, open: how === 2, capped: [ !! cap0, !! cap1 ] } );
 	for ( const { line, y, half, tracks, name } of city.under?.halls ?? [] ) add( line, y, { kind: 'hall', high: HIGH.hall, half, tracks, name } );
+	mitre( tubes );
 	return tubes;
+
+}
+
+// Where one tube's end is the next one's beginning, both end square to the bend between them, so
+// their walls meet.
+function mitre( tubes ) {
+
+	const spots = new Map();
+	for ( const tube of tubes ) if ( tube.kind !== 'hall' ) for ( const end of [ 0, tube.points.length - 1 ] ) {
+
+		// (The heights are to the decimetre too: by the nearest metre or two of them either way.)
+		const p = tube.points[ end ], x = Math.round( p[ 0 ] ), y = Math.round( p[ 1 ] );
+		let ends = null;
+		for ( let i = - 1; i <= 1 && ! ends; i ++ ) for ( let j = - 1; j <= 1 && ! ends; j ++ ) ends = spots.get( `${ tube.kind },${ x + i },${ y + j }` )?.find( e => { const q = e[ 0 ][ 0 ].points[ e[ 0 ][ 1 ] ]; return Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ) < 0.5 && Math.abs( q[ 2 ] - p[ 2 ] ) < 1; } ) ?? null;
+		if ( ends ) { ends.push( [ tube, end ] ); continue; }
+		const k = `${ tube.kind },${ x },${ y }`;
+		if ( ! spots.has( k ) ) spots.set( k, [] );
+		spots.get( k ).push( [ [ tube, end ] ] );
+
+	}
+
+	for ( const list of spots.values() ) for ( const ends of list ) {
+
+		if ( ends.length !== 2 ) continue;
+		const [ [ a, i ], [ b, j ] ] = ends, sa = a.sides[ i ], sb = b.sides[ j ], turn = ( i === 0 ) === ( j === 0 ) ? - 1 : 1;
+		const x = sa[ 0 ] + sb[ 0 ] * turn, y = sa[ 1 ] + sb[ 1 ] * turn, l = Math.hypot( x, y );
+		if ( l < 1.6 ) continue;	// (more than a bend: two ways side by side)
+		a.sides[ i ] = [ x / l, y / l ];
+		b.sides[ j ] = [ x / l * turn, y / l * turn ];
+		b.points[ j ] = a.points[ i ].slice();	// (to the decimetre, before)
+
+	}
 
 }
 
@@ -414,7 +456,7 @@ export function buildTunnels( city, at = () => 0 ) {
 	const none = { group, cover, glare: [], count: 0, tubes, openings: [], zone: () => null };
 	if ( ! tubes.length ) return none;
 	depths( tubes );
-	const find = lookup( tubes ), openings = [], signs = new Signs();
+	const find = lookup( tubes ), street = onStreets( city ), openings = [], signs = new Signs();
 	// (Chunks of the insides, so what's out of view or far off isn't drawn.)
 	const chunks = new Map();
 	const chunk = p => {
@@ -446,6 +488,8 @@ export function buildTunnels( city, at = () => 0 ) {
 		const strip = ( into, i, t0, t1, o0, u0, o1, u1, v0, v1, part, extra ) => into.quad( spot( i, t0, o0, u0 ), spot( i, t1, o0, u0 ), spot( i, t1, o1, u1 ), spot( i, t0, o1, u1 ), tell( i, t0, v0 ), tell( i, t1, v0 ), tell( i, t1, v1 ), tell( i, t0, v1 ), part, extra );
 		const wallPart = kind === 'road' ? PART.wall : kind === 'rail' ? PART.bore : PART.tile;
 		const groundBy = ( i, t, off ) => { const p = spot( i, t, off, 0 ); return at( - p[ 0 ], p[ 2 ] ); };
+		// (The most ground there is over its floor along a stretch.)
+		const depthOf = i => Math.max( ...[ 0, 1 ].map( t => Math.max( groundBy( i, t, - half ), groundBy( i, t, 0 ), groundBy( i, t, half ) ) - points[ i + t ][ 2 ] ) );
 		const lanes = kind === 'road' ? ( oneWay( city, tube ) ? - 1 : 1 ) * tube.width / 2 : 0;
 
 		for ( let i = 0; i < n - 1; i ++ ) {
@@ -456,14 +500,16 @@ export function buildTunnels( city, at = () => 0 ) {
 
 				const w = tube.width / 2;
 				if ( ! laid ) strip( solid, i, 0, 1, - w, 0.2 + lift, w, 0.2 + lift, - w, w, PART.road, lanes );
-				const deep = groundBy( i, 0.5, 0 ) - points[ i ][ 2 ];
-				if ( ! laid || deep > 0.35 ) for ( const s of [ - 1, 1 ] ) {
+				// (As soon as there's an opening in the ground, below: only a kerb, where it's barely begun to go down.)
+				const deep = depthOf( i ), kerb = laid && ! over ? Math.max( 0.2, Math.min( 0.4, deep ) ) : 0.4;
+				if ( ! laid || deep > 0.12 ) for ( const s of [ - 1, 1 ] ) {
 
 					// (The walkway: not across the mouth of a slip road.)
 					const p = spot( i, 0.5, s * ( w + KERB / 2 ), 0 );
+					if ( laid && deep < 1 && street( - p[ 0 ], p[ 2 ] ) ) continue;
 					if ( find( - p[ 0 ], p[ 2 ], p[ 1 ] + 0.5, { not: tube, inset: 0.6 } ) ) { strip( solid, i, 0, 1, s * w, 0.19, s * half, 0.19, 0, 0, PART.road, 0 ); continue; }
-					strip( solid, i, 0, 1, s * w, 0.1, s * w, 0.4, 0, 0.3, PART.plain, 0 );
-					strip( solid, i, 0, 1, s * w, 0.4, s * half, 0.4, 0, KERB, PART.plain, 0 );
+					strip( solid, i, 0, 1, s * w, - 0.1, s * w, kerb, 0, 0.3, PART.plain, 0 );
+					strip( solid, i, 0, 1, s * w, kerb, s * half, kerb, 0, KERB, PART.plain, 0 );
 
 				}
 
@@ -494,6 +540,8 @@ export function buildTunnels( city, at = () => 0 ) {
 						const ga = groundBy( i, a, s * ( half + 0.6 ) ), gb = groundBy( i, b, s * ( half + 0.6 ) ), pa = spot( i, a, s * half, u0 ), pb = spot( i, b, s * half, u0 );
 						const da = ga - pa[ 1 ] + u0, db = gb - pb[ 1 ] + u0;
 						if ( Math.max( da, db ) < 0.12 ) return;
+						// (Another street comes in level there: nothing across it.)
+						if ( Math.max( da, db ) < 0.6 && street( - ( pa[ 0 ] + pb[ 0 ] ) / 2, ( pa[ 2 ] + pb[ 2 ] ) / 2 ) ) return;
 						const rail = d => Math.max( 0.02, Math.min( 0.95, d * 0.9 ) ), ta = Math.max( ga + rail( da ), pa[ 1 ] ), tb = Math.max( gb + rail( db ), pb[ 1 ] );
 						const oa = spot( i, a, s * ( half + THICK ), 0 ), ob = spot( i, b, s * ( half + THICK ), 0 );
 						const up = ( p, h ) => [ p[ 0 ], h, p[ 2 ] ];
@@ -546,11 +594,11 @@ export function buildTunnels( city, at = () => 0 ) {
 			} else {
 
 				// The ground's open over it (not where it's only just begun to go down).
-				const deep = [ 0, 1 ].map( t => Math.max( groundBy( i, t, - half ), groundBy( i, t, 0 ), groundBy( i, t, half ) ) - points[ i + t ][ 2 ] );
-				if ( Math.max( ...deep ) > 0.12 ) {
+				const deep = depthOf( i );
+				if ( deep > 0.12 ) {
 
-					const wide = half + ( Math.max( ...deep ) > 0.4 ? THICK * 0.5 : 0 ), ring = [ [ 0, - wide ], [ 1, - wide ], [ 1, wide ], [ 0, wide ] ].map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } );
-					openings.push( { ring, floor: Math.min( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ), top: points[ i ][ 2 ] + Math.max( ...deep ), deep: Math.max( ...deep ) } );
+					const wide = half + ( deep > 0.4 ? THICK * 0.5 : 0 ), ring = [ [ 0, - wide ], [ 1, - wide ], [ 1, wide ], [ 0, wide ] ].map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } );
+					openings.push( { ring, floor: Math.min( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ), top: points[ i ][ 2 ] + deep, deep } );
 
 				}
 
@@ -598,7 +646,30 @@ export function buildTunnels( city, at = () => 0 ) {
 				if ( from < half ) face( from, half, 0, high );
 
 			} else if ( tube.capped[ end ] ) face( - half, half, 0, high );
-			else if ( kind === 'stair' && ! end ) { /* (into the station) */ }
+			else if ( kind === 'stair' && ! end ) { /* (into the station) */ } else {
+
+				// Into a wider one: a face from its own wall out to the wider one's, each side.
+				const out1 = ( off, d ) => { const p = spot( k, 0, off, 0 ), q = points[ end ? n - 2 : 1 ], l = Math.hypot( points[ k ][ 0 ] - q[ 0 ], points[ k ][ 1 ] - q[ 1 ] ) || 1; return find( - p[ 0 ] + ( points[ k ][ 0 ] - q[ 0 ] ) / l * d, p[ 2 ] + ( points[ k ][ 1 ] - q[ 1 ] ) / l * d, points[ k ][ 2 ] + 1.3, { not: tube } ); };
+				// (Where a ramp's cut begins: the ground's edge beside its road, down to its floor.)
+				if ( laid && ! find( ...( ( p, q ) => [ p[ 0 ] + ( p[ 0 ] - q[ 0 ] ) * 0.1, p[ 1 ] + ( p[ 1 ] - q[ 1 ] ) * 0.1 ] )( points[ k ], points[ end ? n - 2 : 1 ] ), points[ k ][ 2 ] + 1, { not: tube } ) ) for ( const s of [ - 1, 1 ] ) {
+
+					const a = spot( k, 0, s * tube.width / 2, 0 ), b = spot( k, 0, s * ( half + THICK / 2 ), 0 ), ga = at( - a[ 0 ], a[ 2 ] ), gb = at( - b[ 0 ], b[ 2 ] );
+					if ( Math.max( ga - a[ 1 ], gb - b[ 1 ] ) > 0.05 ) cuts.quad( [ a[ 0 ], a[ 1 ] - 0.3, a[ 2 ] ], [ b[ 0 ], b[ 1 ] - 0.3, b[ 2 ] ], [ b[ 0 ], Math.max( gb, b[ 1 ] ) + 0.05, b[ 2 ] ], [ a[ 0 ], Math.max( ga, a[ 1 ] ) + 0.05, a[ 2 ] ], DARK );
+
+				}
+
+				for ( const s of [ - 1, 1 ] ) {
+
+					let to = 0, over = high;
+					for ( let o = 0.08; o < 4; o += 0.12 ) { const wide = out1( s * ( half + o ), 0.35 ); if ( ! wide || out1( s * ( half + o ), - 0.35 ) ) break; to = o + 0.06; over = wide.ceiling === Infinity ? Infinity : wide.tube.high; }
+					if ( ! to ) continue;
+					if ( over !== Infinity ) { face( s * half, s * ( half + to ), 0, over ); continue; }
+					const a = spot( i, t, s * half, 0 ), b = spot( i, t, s * ( half + to ), 0 ), top = at( - b[ 0 ], b[ 2 ] ), up = top + Math.min( 0.95, Math.max( 0, top - b[ 1 ] ) * 0.9 );
+					if ( top - b[ 1 ] > 0.12 ) cuts.quad( a, b, [ b[ 0 ], up, b[ 2 ] ], [ a[ 0 ], up, a[ 2 ] ], CONCRETE );
+
+				}
+
+			}
 
 		}
 
@@ -631,6 +702,26 @@ export function buildTunnels( city, at = () => 0 ) {
 	const board = signs.mesh();
 	if ( board ) cover.add( board );
 	return { group, cover, glare, count: tubes.length, tubes, openings, zone: zoneOf( find ) };
+
+}
+
+// Whether a spot's on one of the streets on the ground.
+function onStreets( city ) {
+
+	const cells = new Map();
+	for ( const [ line, width, kind, heights, , , bored ] of city.roads ) {
+
+		if ( bored || heights || kind === 'path' ) continue;
+		for ( let i = 2; i < line.length; i += 2 ) {
+
+			const s = [ line[ i - 2 ] / 10, line[ i - 1 ] / 10, line[ i ] / 10, line[ i + 1 ] / 10, width / 2 ], [ ax, ay, bx, by, w ] = s;
+			for ( let x = Math.floor( ( Math.min( ax, bx ) - w ) / C ); x <= Math.floor( ( Math.max( ax, bx ) + w ) / C ); x ++ ) for ( let y = Math.floor( ( Math.min( ay, by ) - w ) / C ); y <= Math.floor( ( Math.max( ay, by ) + w ) / C ); y ++ ) { const k = cellOf( x * C + 1, y * C + 1 ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( s ); }
+
+		}
+
+	}
+
+	return ( x, y ) => ( cells.get( cellOf( x, y ) ) ?? [] ).some( ( [ ax, ay, bx, by, w ] ) => { const ex = bx - ax, ey = by - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ); return Math.hypot( ax + ex * t - x, ay + ey * t - y ) < w; } );
 
 }
 

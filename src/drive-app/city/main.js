@@ -910,11 +910,13 @@ async function openCity( id, { hold = false } = {} ) {
 		const roadsNear = roadGrid( data );
 		// (Kept for checking from outside that nothing's been put on a street.)
 		built.roadsNear = roadsNear;
-		let skip;
+		let skip, block;
 		{
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
-			skip = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
+			block = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
+			// (Nothing stands over a ramp down to a tunnel either.)
+			skip = built.under.openings.length ? ( e, n ) => !! block?.( e, n ) || onCut( e, n, 1 ) : block;
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
@@ -962,7 +964,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -999,7 +1001,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.walkers = buildWalkers( await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
-			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip } );
+			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );

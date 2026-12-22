@@ -46,6 +46,16 @@ export function startBelow( { find } ) {
 
 				const under = find( - position.x, position.z, state.zone.floor + 1.5 );
 				if ( under?.roofed ) eye = under;
+				// (Nor out through a wall: in along the line to what it follows, to the last spot inside.)
+				else for ( let t = 0.1; t < 1 && ! eye; t += 0.1 ) {
+
+					const e = - position.x + ( here.east + position.x ) * t, n = position.z + ( here.north - position.z ) * t, inside = find( e, n, state.zone.floor + 1.5 );
+					if ( ! inside?.roofed ) continue;
+					eye = inside;
+					position.x = - e;
+					position.z = n;
+
+				}
 
 			}
 

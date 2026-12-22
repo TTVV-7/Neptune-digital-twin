@@ -1,5 +1,5 @@
 // Looks at what's under a place in City Drive, and drives through it:
-//   node scripts/shots-under.mjs <out folder> "<query>" [road,rail,stair,hall,portal...]
+//   node scripts/shots-under.mjs <out folder> "<query>" [road,rail,stair,hall,mouth,park,train,drive...]
 // The query is the page's own (place=49.2830,-123.0310, or city=vancouver). For each kind asked for:
 // the ride put down in the longest of that kind, a picture; `drive` drives the longest road tunnel
 // from its ramp to the far end and says how it went. PORT, PHONE=1, HALF, TIME, QUERY as shots-city-looks.mjs.
@@ -50,6 +50,43 @@ said( await page.evaluate( () => JSON.stringify( { tubes: window.cityDrive.city.
 const put = ( kind, share, back = false, pick = 0 ) => page.evaluate( ( { kind, share, back, pick } ) => {
 
 	const { driver, city } = window.cityDrive;
+	const stand = ( e, n, y, heading ) => { Object.assign( driver, { east: e, north: n, y: y + 0.3, vy: 0, speed: 0, heading: heading * 180 / Math.PI, cameraCut: true } ); driver.setVelocity?.( 0, 0 ); };
+	// ( mouth: on the street before the way into the which-th longest tunnel, looking down its ramp. )
+	if ( kind === 'mouth' ) {
+
+		const t = city.under.tubes.filter( t => t.kind === 'road' && ! t.open ).sort( ( a, b ) => b.along.at( - 1 ) - a.along.at( - 1 ) )[ pick ], p = back ? t.points.at( - 1 ) : t.points[ 0 ], q = back ? t.points.at( - 6 ) : t.points[ 5 ], l = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), ux = ( q[ 0 ] - p[ 0 ] ) / l, uy = ( q[ 1 ] - p[ 1 ] ) / l;
+		const r = city.under.tubes.filter( o => o.open && o.kind === 'road' ).map( o => { const a = o.points[ 0 ], b = o.points.at( - 1 ), da = Math.hypot( a[ 0 ] - p[ 0 ], a[ 1 ] - p[ 1 ] ), db = Math.hypot( b[ 0 ] - p[ 0 ], b[ 1 ] - p[ 1 ] ); return [ Math.min( da, db ), da < db ? o.points : [ ...o.points ].reverse() ]; } ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ];
+		if ( r && r[ 0 ] < 4 ) { const k = Math.min( r[ 1 ].length - 1, Math.max( 1, Math.round( share * ( r[ 1 ].length - 1 ) ) ) ), a = r[ 1 ][ k ], b = r[ 1 ][ k - 1 ]; stand( a[ 0 ], a[ 1 ], a[ 2 ], Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) ); } else stand( p[ 0 ] - ux * 18, p[ 1 ] - uy * 18, city.heightAt( p[ 0 ] - ux * 18, p[ 1 ] - uy * 18 ), Math.atan2( ux, uy ) );
+		return { ramp: r?.[ 1 ].length, at: [ driver.east, driver.north, driver.y ].map( Math.round ) };
+
+	}
+
+	// ( park: the which-th car park, at its way in; with a share of 1 in its hall, with 2 by the way down to P2. )
+	if ( kind === 'park' ) {
+
+		const spots = city.parking.parkades.spots, p = spots.filter( p => share < 2 || p.well )[ pick ];
+		if ( ! p ) return null;
+		if ( share < 1 ) stand( p.out[ 0 ], p.out[ 1 ], p.ground, p.heading );
+		else if ( share < 2 ) stand( p.hall[ 0 ], p.hall[ 1 ], p.floor, p.heading );
+		else { const [ a, b ] = p.well, down = share > 2; stand( ...( down ? b : a ), down ? p.levels[ 1 ] : p.floor, Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) + ( down ? Math.PI : 0 ) ); }
+		return { of: spots.length, two: spots.filter( p => p.well ).length, levels: p.levels, at: [ driver.east, driver.north, driver.y ].map( Math.round ) };
+
+	}
+
+	// ( train: in a station, a train at its platform. )
+	if ( kind === 'train' ) {
+
+		const { run, lines } = city.metro, line = lines.filter( l => l.stops.length )[ pick ], d = line.stops[ Math.min( line.stops.length - 1, Math.floor( share * line.stops.length ) ) ], train = run.trains.find( t => t.line === line );
+		let i = 0;
+		while ( i < line.along.length - 2 && line.along[ i + 1 ] < d - 26 ) i ++;
+		const a = line.points[ i ], b = line.points[ i + 1 ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), ux = ( b[ 0 ] - a[ 0 ] ) / l, uy = ( b[ 1 ] - a[ 1 ] ) / l;
+		Object.assign( train, { front: Math.min( line.long, d + run.whole / 2 ), wait: 60, speed: 0, done: line.stops.indexOf( d ) } );
+		const side = [ 3.6, - 3.6 ].find( o => { const z = city.under.zone( a[ 0 ] - uy * o, a[ 1 ] + ux * o, a[ 2 ] + 1 ); return z?.kind === 'hall' && Math.abs( o ) < 9; } ) ?? 3.6;
+		stand( a[ 0 ] - uy * side, a[ 1 ] + ux * side, a[ 2 ] + 1, Math.atan2( ux, uy ) );
+		return { trains: run.trains.length, stops: line.stops.length, at: [ driver.east, driver.north, driver.y ].map( Math.round ) };
+
+	}
+
 	const tubes = city.under.tubes.filter( t => t.kind === kind && ( ! t.open ) ).sort( ( a, b ) => b.along.at( - 1 ) - a.along.at( - 1 ) ), t = tubes[ pick ];
 	if ( ! t ) return null;
 	const whole = t.along.at( - 1 ), d = Math.abs( share ) <= 1 ? share * whole : share;

@@ -12,7 +12,7 @@ export const HIGH = { road: 5.4, path: 2.9, rail: 5, stair: 3.1, hall: 5.8 };	//
 export const SLAB = 0.5;	// the least ground over a roof
 const GRADES = { road: [ 0.07, 0.1, 0.14 ], path: [ 0.12, 0.2 ], rail: [ 0.05, 0.09, 0.13 ] };
 const APPROACH = { road: 150, path: 40, rail: 160 };	// how far back from a mouth its ramp may begin
-const RAIL_DEPTH = { 1: 11.5, 2: 16, 3: 21, 4: 26 };	// by the map's level under the ground
+const RAIL_DEPTH = { 1: 9.6, 2: 15.9, 3: 22.2, 4: 28.5 };	// by the map's level under the ground (a station's fits between two)
 const STEP = 5;
 export const PLATFORM = 0.95, TRACK = 1.75;	// a platform's height, and how near a track's middle it comes
 const HALL = 44, SIDE = 4.4;	// half a station's length, and each platform's width
@@ -237,13 +237,15 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 	for ( const kind of [ 'road', 'path', 'rail' ] ) {
 
 		// --- the tunnels as one net: a node every STEP m, joined where the map joins them ----------
-		const X = [], Y = [], G = [], want = [], links = [], tunnel = [], spots = new Map();
-		const node = ( x, y, join ) => {
+		const X = [], Y = [], G = [], want = [], links = [], tunnel = [], ends = [], spots = new Map();
+		// (`end`: it's where a way ends. Two railways that only pass a point halfway along both are one over
+		// the other, not joined.)
+		const node = ( x, y, join, end = true ) => {
 
 			const cx = Math.round( x * 2 ), cy = Math.round( y * 2 );
-			if ( join ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) { const n = spots.get( ( cx + i ) * 4194304 + cy + j ); if ( n !== undefined && Math.hypot( X[ n ] - x, Y[ n ] - y ) < 0.45 ) return n; }
+			if ( join ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) { const n = spots.get( ( cx + i ) * 4194304 + cy + j ); if ( n !== undefined && Math.hypot( X[ n ] - x, Y[ n ] - y ) < 0.45 && ( kind !== 'rail' || end || ends[ n ] ) ) { ends[ n ] ||= end; return n; } }
 			const n = X.push( x ) - 1;
-			Y.push( y ); G.push( ground( x, y ) ); want.push( Infinity ); links.push( [] ); tunnel.push( false );
+			Y.push( y ); G.push( ground( x, y ) ); want.push( Infinity ); links.push( [] ); tunnel.push( false ); ends.push( end );
 			if ( join ) spots.set( cx * 4194304 + cy, n );
 			return n;
 
@@ -255,7 +257,7 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 
 			if ( t.kind !== kind || t.line.length < 2 ) return;
 			const own = new Set( t.line ), nodes = [];
-			for ( const p of dense( t.line, STEP ) ) { const n = node( ...p, own.has( p ) ); if ( nodes[ nodes.length - 1 ] !== n ) nodes.push( n ); }
+			for ( const p of dense( t.line, STEP ) ) { const n = node( ...p, own.has( p ), p === t.line[ 0 ] || p === t.line[ t.line.length - 1 ] ); if ( nodes[ nodes.length - 1 ] !== n ) nodes.push( n ); }
 			if ( nodes.length < 2 ) return;
 			for ( let i = 1; i < nodes.length; i ++ ) link( nodes[ i - 1 ], nodes[ i ] );
 			for ( const n of nodes ) { tunnel[ n ] = true; t.under = kind === 'rail' ? RAIL_DEPTH[ Math.min( 4, Math.max( 1, t.level ?? 1 ) ) ] : HIGH[ kind ] + SLAB + 0.45; want[ n ] = Math.min( want[ n ], lowest( X[ n ], Y[ n ], t.half ?? 2 ) - t.under - ( kind !== 'rail' && find.built( X[ n ], Y[ n ] ) ? 1.3 : 0 ) ); }
@@ -599,7 +601,7 @@ export function lowerStreets( roads, ramps, lanes = {} ) {
 		for ( const { a, b, ya, yb, ramp } of cells.get( cellOf( x, y ) ) ?? [] ) {
 
 			const ex = b[ 0 ] - a[ 0 ], ey = b[ 1 ] - a[ 1 ], l = Math.hypot( ex, ey ) || 1, f = ( ( x - a[ 0 ] ) * ex + ( y - a[ 1 ] ) * ey ) / ( l * l );
-			if ( ( ramp.kind === 'path' ) !== path || f < - 0.05 || f > 1.05 || Math.abs( ex * ux + ey * uy ) / l < 0.9 ) continue;
+			if ( ( ramp.kind === 'path' ) !== path || f < - Math.max( 0.05, 0.6 / l ) || f > 1 + Math.max( 0.05, 0.6 / l ) || Math.abs( ex * ux + ey * uy ) / l < 0.9 ) continue;
 			const t = Math.max( 0, Math.min( 1, f ) ), d = Math.hypot( a[ 0 ] + ex * t - x, a[ 1 ] + ey * t - y );
 			if ( d < best ) { best = d; h = ya + ( yb - ya ) * t; }
 
