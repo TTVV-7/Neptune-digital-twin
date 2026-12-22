@@ -3,12 +3,12 @@
 // loading card, the pause menu, the keys card and short messages.
 
 import { EARTH_ONCE } from './earth-free.js';
-import { EARTH, FREE_OFF_EARTH, listOf, MOON, onWorld, WORLDS } from './worlds.js';
+import { EARTH, freeWorlds, MOON, onWorld, WORLDS } from './worlds.js';
 import { artFor, artUrl, slideshow, SLIDE_MS } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
 // "the Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
-const FREE = listOf( FREE_OFF_EARTH );
+const FREE = freeWorlds();
 
 let toastTimer;
 let countdownTimer;

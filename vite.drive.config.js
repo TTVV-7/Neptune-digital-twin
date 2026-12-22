@@ -1,10 +1,11 @@
-import { cpSync, createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { constants, deflateSync, gzipSync } from 'node:zlib';
 import { build as viteBuild, defineConfig, loadEnv } from 'vite';
 import { GOOGLE_KEY_NAMES } from './vite.config.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './src/drive-app/catalog.js';
+import { CITY_CARDS } from './src/drive-app/city-cards.js';
 import { PACKED } from './src/drive-app/city/packed.js';
 import { foldHeights } from './src/drive-app/height-pack.js';
 import { OFF_EARTH, WORLDS } from './src/drive-app/worlds.js';
@@ -66,6 +67,7 @@ export default defineConfig( ( { command, mode } ) => {
 		server: api ? { proxy: { '/api': { target: api, ws: true } }, watch: { ignored: [ '**/.wrangler/**' ] } } : {},
 		define: {
 			__DEV_MAPS_KEY__: JSON.stringify( command === 'serve' ? envKey : '' ),
+			__CITY_CARDS__: JSON.stringify( readyCities( command ) ),
 		},
 		// driveSite: the places' pages, /drive/, the Moon's and Mars's pages (/moon/, /mars/: each world
 		// in worlds.js's OFF_EARTH, beside its files from drive/public/<world>/) and /sitemap.xml, for
@@ -74,6 +76,15 @@ export default defineConfig( ( { command, mode } ) => {
 	};
 
 } );
+
+// The rebuilt cities the galaxy view has a picture card for (city-cards.js): those whose looks and
+// picture are both here. The dev server takes a test's list in their place (TEST_CITY_CARDS).
+function readyCities( command ) {
+
+	if ( command === 'serve' && process.env.TEST_CITY_CARDS !== undefined ) return process.env.TEST_CITY_CARDS.split( ',' ).filter( Boolean );
+	return CITY_CARDS.filter( ( { id, picture } ) => existsSync( join( ROOT, 'src', 'drive-app', 'city', 'looks', `${ id }.js` ) ) && existsSync( join( ROOT, 'drive', 'public', picture ) ) ).map( ( { id } ) => id );
+
+}
 
 // The files the World Drive page loads from public/: the Google Maps logo, and the offered
 // vehicles' models and pictures with a library.json listing just them: the pickup, and the

@@ -7,8 +7,10 @@ import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
-import { buildPavement, builtUp, groundLook, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
+import { linesOf, sectionOf } from './street-section.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { layPlazas, plazaTest } from './plazas.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -367,10 +369,19 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( true ), 'paint-white': () => paintMaterial( false ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
 };
+MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( k );
+// (Where people walk: the sidewalks, and any plazas.)
+function walksOf( city, onWalk ) {
+
+	const onPlaza = plazaTest( city );
+	return onPlaza ? ( e, n ) => onWalk( e, n ) || onPlaza( e, n ) : onWalk;
+
+}
+
 export function materialOf( part, look = null ) {
 
 	const material = MATERIALS[ part ]( look );
@@ -494,7 +505,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? walksOf( city, pavementTest( city.roads, at, ground, made ) ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 
@@ -702,7 +713,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// just under the lowest street so every street crossing one shows on top.
 	const walks = new Builder();
 	const decks = new Builder();
-	const lines = { yellow: new Builder(), white: new Builder() };
+	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder() };
 	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
 	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
@@ -791,6 +802,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( kind === 'path' || width < 7 ) return specs;
 		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
 		if ( flags & 1 ) return specs;
+		const section = sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] );
+		if ( section ) return linesOf( section, between ).map( spec => ( { ...spec, j0: null, j1: null } ) );
 		const total = forward + backward;
 		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
 		if ( total ) {
@@ -948,6 +961,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		// What the map says of this street: its surface, lanes each way, paint and turn lanes.
 		const [ surfaceKind = 0, forward = 0, backward = 0, flags = 0, turnsAhead = '', turnsBack = '' ] = ( kind !== 'path' && mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) || [];
 		const bare = flags & 1, quiet = flags & 2, oneway = flags & 16;
+		// (What runs along it, where the city's own records say: street-section.js.)
+		const section = kind === 'path' ? null : sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ), driven = section?.filter( strip => strip.kind === 'lane' || strip.kind === 'bus' );
 		const total = forward + backward;
 		// Its lanes' width, and where the two directions part (m left of the middle).
 		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
@@ -989,7 +1004,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		let travelled = 0;
 		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
-		const lanes = total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
+		const lanes = driven?.length ? [ driven.reduce( ( sum, strip ) => sum + strip.wide, 0 ) / driven.length, Math.max( ...driven.map( strip => Math.max( - strip.x0, strip.x1 ) ) ) ] : total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
 		const wear = [ Math.min( 1, lanes[ 0 ] / 8 ), Math.min( 1, lanes[ 1 ] / 24 ), ( roadNumber * 0.381966 ) % 1 ];
 		// (How near a junction each point is.)
 		const meeting = close && target.road ? p.map( ( v, i ) => {
@@ -1168,12 +1183,46 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				};
 
+				// A bus lane's red and a kept bike lane's green, as far as the crossings.
+				const fill = ( strip, paint, edge = 0.12 ) => {
+
+					const pieces = Math.max( 1, Math.ceil( length / 2.5 ) ), l = - strip.x0 - edge, r = - strip.x1 + edge;
+					let from = 0;
+					for ( let k = 0; k <= pieces; k ++ ) {
+
+						const mid = length * ( k + 0.5 ) / pieces, off = ( l + r ) / 2;
+						const open = k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 );
+						if ( open && k - from < 3 ) continue;
+						if ( k > from ) {
+
+							const q = ( o, s ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, o ); return [ - v.x, surface( 0.5 - o / width, s / length ) - 0.012, v.y ]; };
+							const s0 = length * from / pieces, s1 = length * k / pieces;
+							lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
+
+						}
+
+						from = open ? k : k + 1;
+
+					}
+
+				};
+
+				for ( const strip of section ?? [] ) if ( strip.kind === 'bus' ) fill( strip, 'red' ); else if ( strip.kind === 'bike' ) fill( strip, 'green' );
 				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
 				if ( width >= ( region ? 7 : 9 ) ) for ( const j of near ) {
 
 					if ( ! j.bar || region && j.before === j.after && width < 9 ) continue;
 
 					const before = j.s - j.before + 0.3, after = j.s + j.after - 0.3;
+					if ( driven ) {
+
+						const ahead = driven.filter( strip => strip.way > 0 ), back = driven.filter( strip => strip.way < 0 );
+						if ( ahead.length && before >= 0 && before < length ) bar( before, - ahead[ 0 ].x0 - 0.2, - ahead.at( - 1 ).x1 + 0.1 );
+						if ( back.length && after >= 0 && after < length ) bar( after, - back[ 0 ].x0 - 0.1, - back.at( - 1 ).x1 + 0.2 );
+						continue;
+
+					}
+
 					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
 					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
 
@@ -1203,7 +1252,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( const [ i, letters ] of arrow.lanes.entries() ) {
 
 						if ( ! letters ) continue;
-						const off = from - arrow.sign * wide * ( i + 0.5 );
+						const off = arrow.offs ? arrow.offs[ i ] : from - arrow.sign * wide * ( i + 0.5 );
 						const origin = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off );
 						// A point x m to the lane's right and y m on along it, on the street's surface.
 						const q = ( [ x, y ] ) => {
@@ -1239,7 +1288,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
-			onWalk = made.test;
+			onWalk = walksOf( city, made.test );
+			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'sidewalks' );
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
@@ -1249,6 +1299,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
+		for ( const colour of [ 'red', 'green' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );
 		return { onWalk, crossings: plan?.crossings ?? null };
 
 	}

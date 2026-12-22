@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
 import { Numbers, taken } from './lists.js';
+import { middleOf, sectionOf } from './street-section.js';
 
 // Sidewalks for a place built from the open map (place.js), which has only its streets' middle lines and
 // widths: kerbs a hand high with a gutter, rounded at the corners, cut open wherever another street comes
@@ -469,7 +470,16 @@ export function planCrossings( city, field, built ) {
 			sides[ way < 0 ? 0 : 1 ] = c + 3.1;
 			clears.set( id, sides );
 			// Turn arrows in the lanes of a wide street coming up to lights.
-			const oneway = ( ( city.lanes ?? {} )[ line.slice( 0, 4 ).join() ]?.[ 3 ] ?? 0 ) & 16;
+			const said = ( city.lanes ?? {} )[ line.slice( 0, 4 ).join() ], oneway = ( said?.[ 3 ] ?? 0 ) & 16, section = sectionOf( said );
+			if ( section ) {
+
+				// (`way` leads away from the junction: the lanes that come up to it go the other way.)
+				const up = section.filter( strip => strip.kind === 'lane' && strip.way === - way ).map( middleOf ).sort( ( a, b ) => way * ( b - a ) );
+				if ( signal && up.length > 1 && c + 20 < ( way < 0 ? from : total - from ) ) arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, offs: up.map( x => - x ), lanes: up.map( ( _, i ) => i === 0 ? up.length > 2 ? 'l' : 'lt' : i === up.length - 1 ? 'tr' : 't' ) } );
+				continue;
+
+			}
+
 			if ( signal && width >= 13 && ! oneway && c + 20 < ( way < 0 ? from : total - from ) ) {
 
 				const lanes = width >= 21 ? 3 : 2;
@@ -487,7 +497,7 @@ export function planCrossings( city, field, built ) {
 }
 
 // Grows a geometry with the attributes named ([ name, size ]), a corner at a time.
-class Sheet {
+export class Sheet {
 
 	constructor( extra ) {
 
@@ -550,7 +560,7 @@ class Sheet {
 }
 
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
-function keep( ring, value, cut = null ) {
+export function keep( ring, value, cut = null ) {
 
 	const out = [], count = ring.length;
 	let first = null;

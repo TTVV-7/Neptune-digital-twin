@@ -36,6 +36,26 @@ test( 'only the street: not from the field beside it, nor across it, nor under a
 
 } );
 
+test( 'in the air: a jump lights the street along it, a plane every one near under it, and no tunnel', () => {
+
+	const s = streets( CROSS );
+	let m = 0;
+	for ( let n = - 100; n <= 100; n += 4 ) for ( const p of s.drive( 2, n, 0, 25, 0 ) ) m += p.length;
+	assert.ok( m > 199 && m < 201, `${ m }` );
+	// Over the cross from corner to corner, 300 m up: both streets where it's near them, not their ends.
+	const f = streets( CROSS );
+	for ( let k = - 100; k <= 100; k += 10 ) f.fly( k, k, 30, 300, 0 );
+	const share = shareOf( f.all );
+	assert.ok( share > 0.25 && share < 0.55, `${ share }` );
+	assert.equal( f.fly( 60, 60, 30, 300, 0 ).length, 0 );
+	const levels = height => streets( [ [ [ 0, - 1000, 0, 1000 ], 10, 'major', [ height, height ] ] ] );
+	assert.equal( levels( - 120 ).fly( 0, 0, 30, 300, 0 ).length, 0, 'a tunnel' );
+	assert.equal( levels( - 120 ).drive( 0, 0, 0, 5, 0 ).length, 0, 'a tunnel jumped over' );
+	assert.ok( levels( 400 ).fly( 0, 0, 30, 300, 0 ).length > 0, 'a bridge' );
+	assert.equal( levels( 400 ).fly( 0, 0, 30, 5, 0 ).length, 0, 'a bridge flown under' );
+
+} );
+
 test( 'kept: the same after a reload, and in another square that has the street too', () => {
 
 	const s = streets( CROSS );

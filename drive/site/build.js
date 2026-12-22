@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { earthWords } from '../../src/drive-app/earth-free.js';
 import { cityUrl, SPOTS } from '../../src/drive-app/places.js';
 import { SPOTS_ON } from '../../src/drive-app/world-places.js';
-import { FREE_OFF_EARTH, OFF_EARTH, onWorld, OnWorld, PASS_WORLDS, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
+import { FREE_OFF_EARTH, freeWorlds, OFF_EARTH, onWorld, OnWorld, PASS_WORLDS, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
 import { BUILD_PAGE_SOURCES, buildSeoPages } from './build-pages.js';
 import { GUIDES } from './build-guides.js';
 import { CERES_SITE } from './ceres.js';
@@ -375,7 +375,7 @@ function placePage( place, places ) {
 function spacePage() {
 
 	const title = 'Space Driving Game: Drive the Moon, Mars and Asteroids';
-	const description = 'A free space driving game in your browser: drive the real Moon, Mars, Mercury, Venus, Vesta and Ceres in 3D, and Pluto, Phobos and more with the Supporter Pass.';
+	const description = 'A free space driving game in your browser: drive the real Moon, Mars, Mercury, Venus, Pluto and seven more worlds in 3D, from NASA\'s own maps.';
 	const worlds = OFF_EARTH.map( id => ( { id, site: WORLD_SITES[ id ], places: worldPlaces( id ), gravity: Math.round( WORLDS[ id ].gravity * 1000 ) / 10 } ) );
 	const data = [
 		breadcrumbs( [ [ NAME, '/' ], [ 'Drive in space', '/space/' ] ] ),
@@ -408,7 +408,7 @@ function spacePage() {
 		<h1>${ esc( title ) }</h1>
 		<p class="lede">World Drive's globe turns to ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }: real worlds, built from NASA's own maps of their ground, that you drive in your browser with nothing to download. Every crater, canyon and mountain is where it really is, and on all but Venus the low gravity turns every bump into a long, slow jump.</p>
 		<p><a class="go" href="${ esc( worlds[ 0 ].places[ 0 ]?.play ?? '/' ) }">Drive on ${ esc( TheWorld( worlds[ 0 ].id ).replace( /^The /, 'the ' ) ) }</a></p>
-		<p class="note">${ esc( listed( FREE_OFF_EARTH.map( id => TheWorld( id ) ), 'and' ) ) } are free, with no daily limit. ${ esc( listed( PASS_WORLDS.map( id => TheWorld( id ) ), 'and' ) ) } come with the Supporter Pass. On a computer, a phone or a tablet.</p>
+		<p class="note">${ PASS_WORLDS.length ? `${ esc( listed( FREE_OFF_EARTH.map( id => TheWorld( id ) ), 'and' ) ) } are free, with no daily limit. ${ esc( listed( PASS_WORLDS.map( id => TheWorld( id ) ), 'and' ) ) } come with the Supporter Pass.` : 'All of them are free, with no daily limit.' } On a computer, a phone or a tablet.</p>
 	</section>
 	<ul class="cards">
 		${ worlds.map( ( { id, site, places, gravity } ) => `<li>
@@ -471,9 +471,9 @@ function multiplayerPage() {
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Drive with friends</span></nav>
 	<section class="hero">
 		<h1>${ esc( title ) }</h1>
-		<p class="lede">World Drive is an online driving game you play with others in your browser, with nothing to download and no account needed. Drop in on ${ listed( FREE_OFF_EARTH.map( id => WORLDS[ id ].the ), 'or' ) }, or on the real 3D Earth, and drive with whoever is there, or bring your friends with a link.</p>
+		<p class="lede">World Drive is an online driving game you play with others in your browser, with nothing to download and no account needed. Drop in on the Moon, Mars or any of the other worlds, or on the real 3D Earth, and drive with whoever is there, or bring your friends with a link.</p>
 		<p><a class="go" href="/">Play World Drive</a></p>
-		<p class="note">${ esc( listed( FREE_OFF_EARTH.map( id => TheWorld( id ) ), 'and' ) ) } are free, as often as you like. The real 3D Earth is one free try, then the Supporter Pass. <a href="/drive-anywhere/">City Drive</a>, the free way to drive the Earth, is for one player.</p>
+		<p class="note">${ esc( freeWorlds().replace( /^the /, 'The ' ) ) } are free, as often as you like. The real 3D Earth is one free try, then the Supporter Pass. <a href="/drive-anywhere/">City Drive</a>, the free way to drive the Earth, is for one player.</p>
 	</section>
 	<section>
 		<h2>Two ways to drive together</h2>

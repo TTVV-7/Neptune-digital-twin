@@ -1,8 +1,7 @@
 // npm run test:drive-phobos-ui: World Drive's Phobos (src/drive-app/body.js, worlds.js,
 // phobos-places.js, docs/world-drive.md) in a real browser, on the Vite dev server with no Maps key.
-// Phobos needs none, so it's the real Phobos here, as Venus is in test-drive-venus-ui.mjs: without the
-// Supporter Pass, picking it opens the pass's sheet and stays on the Earth; with it (?pro=1, this
-// computer only), the globe turned to it (its two files fetched only then, no other world's credit, no
+// Phobos needs none, so it's the real Phobos here, as Venus is in test-drive-venus-ui.mjs: picking it
+// without the Supporter Pass goes there (free for everyone since 2026-12-22); the globe turned to it (its two files fetched only then, no other world's credit, no
 // glow and no sky over it from space), its spots, its own search (its craters, Under Mars, the lowest
 // place, coordinates on Phobos, nothing found) and its recent places kept apart; a drop-in under Mars,
 // on its ground, driven in the Moon's gravity (its own is far too weak: worlds.js's realGravity), Mars
@@ -102,7 +101,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 }
 
-// The globe, with the Supporter Pass on for testing (?pro=1: Phobos is a supporter's world) unless
+// The globe, with the Supporter Pass on for testing (?pro=1: a supporter's, though Phobos is free) unless
 // `pro` is false.
 async function openGlobe( page, path = '/', { pro = true } = {} ) {
 
@@ -202,7 +201,7 @@ async function lookAtMars( page, up ) {
 
 describe( 'World Drive\'s Phobos without the Supporter Pass', () => {
 
-	test( 'picking Phobos opens the Supporter Pass\'s sheet, and the game stays on the Earth with nothing of Phobos\'s fetched', async () => {
+	test( 'picking Phobos goes there, with no pass asked for', async () => {
 
 		const page = await newPage();
 		try {
@@ -215,15 +214,13 @@ describe( 'World Drive\'s Phobos without the Supporter Pass', () => {
 
 				const drive = page.locator( `${ ORRERY } .orrery-drive` );
 				await drive.waitFor();
-				assert.match( await drive.textContent(), /^⭐ Drive on Phobos/ );
+				assert.match( await drive.textContent(), /^Drive on Phobos/ );
 				await drive.click();
 
 			}
 
-			await page.locator( 'dialog#pass[open]' ).waitFor( { timeout: 30000 } );
-			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
-			assert.equal( await worldShown( page ), 'earth' );
-			assert.deepEqual( page.worlds, [], 'nothing of Phobos\'s fetched' );
+			await page.waitForFunction( () => window.drive.world === 'phobos', null, { timeout: 90000 } );
+			assert.equal( await page.locator( 'dialog#pass[open]' ).count(), 0 );
 			assert.deepEqual( page.errors, [] );
 			assert.deepEqual( page.outside, [] );
 

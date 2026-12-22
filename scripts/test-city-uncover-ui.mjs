@@ -1,6 +1,7 @@
 // npm run test:city-uncover-ui: Uncover the Earth in City Drive (src/drive-app/city/uncover.js), in a
 // real browser against World Drive's dev server, on a computer and a phone: a street driven is lit and
-// counted and still is after a reload, a plane lights nothing, the switch takes the gold off, and the
+// counted and still is after a reload, a jump and a plane light
+// what's under them, the switch takes the gold off, and the
 // city from above opens over the drive, turns, and gives the drive back.
 //
 // The scene isn't drawn but where it says (a city takes a software renderer seconds a frame). Needs
@@ -42,8 +43,8 @@ async function open( options ) {
 
 	const page = await ( await browser.newContext( options ) ).newPage();
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	// (The stall is the test's own screenshots being read back.)
-	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex|GPU stall due to ReadPixels/.test( m.text() ) && errors.push( m.text() ) );
+	// (The stall is the test's own screenshots being read back; the missing extension is this browser's.)
+	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex|parallel_shader_compile|GPU stall due to ReadPixels/.test( m.text() ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( BASE ) ? route.continue() : route.abort() );
 	await load( page );
 	return page;
@@ -115,21 +116,47 @@ test( 'a street driven is lit, counted, shown, and kept', async () => {
 
 } );
 
-test( 'put down somewhere else lights nothing on the way, nor does a plane', async () => {
+test( 'put down somewhere else lights nothing on the way; a jump and a plane light what\'s under them', async () => {
 
+	const robson = () => desk.evaluate( () => { const s = window.cityDrive.city.data.starts.find( one => one.name === 'Robson Street' ); return window.cityDrive.driveAt( ...s.at, s.heading ); } );
 	await go( desk );
 	const before = await streets( desk );
-	await desk.evaluate( () => { const s = window.cityDrive.city.data.starts.find( one => one.name === 'Robson Street' ); return window.cityDrive.driveAt( ...s.at, s.heading ); } );
+	await robson();
 	await desk.waitForTimeout( 1500 );
 	assert.equal( ( await streets( desk ) ).lit, before.lit );
-	await desk.keyboard.press( 'KeyT' );
+	// Off the ground at speed: what lights between leaving it and landing.
 	await desk.keyboard.down( 'KeyW' );
-	await desk.waitForTimeout( 2500 );
-	assert.ok( await desk.evaluate( () => !! window.cityDrive.driver.aircraft?.on ) );
-	const flying = await streets( desk );
-	await desk.waitForTimeout( 2500 );
+	await desk.waitForFunction( () => window.cityDrive.driver.speed > 12, null, { timeout: 30000 } );
+	const jumped = await desk.evaluate( () => new Promise( done => {
+
+		const { driver, uncover } = window.cityDrive;
+		driver.vy = 14;
+		driver.grounded = false;
+		let from = null, frames = 0;
+		const look = () => {
+
+			if ( from === null ) from = uncover.lit.metres;
+			if ( driver.grounded || ++ frames > 400 ) return done( { lit: uncover.lit.metres - from, frames } );
+			requestAnimationFrame( look );
+
+		};
+		requestAnimationFrame( () => requestAnimationFrame( look ) );
+
+	} ) );
+	assert.ok( jumped.lit > 10, JSON.stringify( jumped ) );
 	await desk.keyboard.up( 'KeyW' );
-	assert.equal( ( await streets( desk ) ).lit, flying.lit );
+	await robson();
+	await desk.keyboard.press( 'KeyT' );
+	// (Space climbs, off over the roofs.)
+	await desk.keyboard.down( 'Space' );
+	await desk.keyboard.down( 'KeyW' );
+	await desk.waitForFunction( () => window.cityDrive.driver.aircraft?.on && window.cityDrive.driver.y - window.cityDrive.city.heightAt( window.cityDrive.driver.east, window.cityDrive.driver.north ) > 15, null, { timeout: 60000 } );
+	const flying = await streets( desk );
+	await desk.waitForFunction( from => window.cityDrive.uncover.lit.metres > from + 150, flying.metres, { timeout: 60000 } );
+	assert.ok( await desk.evaluate( () => window.cityDrive.driver.aircraft.on ) );
+	await shot( desk, 'desk-plane' );
+	await desk.keyboard.up( 'KeyW' );
+	await desk.keyboard.up( 'Space' );
 
 } );
 

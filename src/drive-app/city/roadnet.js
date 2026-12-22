@@ -5,6 +5,7 @@
 // Positions are metres east and north; a street is driven on the right.
 
 import { parkingSides, PARKED_IN } from './kerbside.js';
+import { middleOf, sectionOf } from './street-section.js';
 
 // Junction points this near each other along a street are one junction (a divided street's two, or
 // two with no room for a car to stop between).
@@ -134,7 +135,7 @@ export function buildNet( city, crossings = [] ) {
 		const [ , ahead = 0, back = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ?? [];
 		const oneway = !! ( flags & 16 );
 		if ( width < 6 && ! ( oneway && width >= 3.4 && ( kind === 'major' || city.graded ) ) ) return;
-		used.push( { line, width, kind, heights: heights || null, id, oneway, ahead, back, ramp, tunnel } );
+		used.push( { line, width, kind, heights: heights || null, id, oneway, ahead, back, ramp, tunnel, section: sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) } );
 		for ( let k = 0; k < line.length; k += 2 ) {
 
 			const key = `${ line[ k ] },${ line[ k + 1 ] }`;
@@ -161,7 +162,15 @@ export function buildNet( city, crossings = [] ) {
 	};
 
 	// How far right of the middle each lane's own middle runs, from the innermost out, going each way.
-	const lanesOf = ( { id, width, kind, oneway, ahead, back } ) => {
+	const lanesOf = ( { id, width, kind, oneway, ahead, back, section } ) => {
+
+		// (As the city's own records have them: street-section.js.)
+		if ( section ) {
+
+			const ways = [ 1, - 1 ].map( way => section.filter( strip => strip.kind === 'lane' && strip.way === way ).map( strip => way * middleOf( strip ) ).sort( ( a, b ) => a - b ) );
+			if ( ways[ 0 ].length && ( oneway || ways[ 1 ].length ) ) return ways;
+
+		}
 
 		const total = ahead + back;
 		if ( oneway ) {
