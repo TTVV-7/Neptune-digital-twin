@@ -41,7 +41,7 @@ import { createSeaIce } from './seaice.js';
 import { createFlightStick } from './flight-stick.js';
 import { createFinds } from './finds.js';
 import { RUSH, storedCounts } from './find-rewards.js';
-import { readWorn, withBuff, wornBuff } from './planet-buffs.js';
+import { rideTuning } from './ride-tuning.js';
 import { createWorldHardware } from './world-hardware.js';
 import { BOULDERS, createBoulders } from './boulders.js';
 import { createMarsWeather, DEVIL } from './mars-weather.js';
@@ -85,7 +85,7 @@ import { createMusic } from './music.js';
 import { createRideMode } from './ride-mode.js';
 import { createFinishArch } from './ride-arch.js';
 import { createEngineSound, engineSoundOn, engineVolume, setEngineSoundOn, setEngineVolume } from './engine-sound.js';
-import { NO_TUNING, tuningAt } from './levels.js';
+import { NO_TUNING } from './levels.js';
 import { balance, buy as buyWithCoins, chaseStorm as payChase, drivesWaiting, onCoinsChange, ownedItems, refreshCoins } from './coins.js';
 import { DRIVES_HELD, DRIVE_PRICE, EARTH_DRIVE, HOME, HOME_PLACE } from './coins-rules.js';
 import { createCoinShop } from './coin-shop.js';
@@ -502,29 +502,6 @@ const MUSIC = import.meta.env.DEV ? !! window.worldDriveMusicTest : true;
 // The one-time "get out and walk" hint (walkHint). On the dev server only when a test asks for it
 // (window.worldDriveWalkHintTest), as the other tests look at what the toast says.
 const WALK_HINT = import.meta.env.DEV ? !! window.worldDriveWalkHintTest : true;
-// The upgrades at a level (levels.js's tuningAt), worked out once a level: asked every frame.
-const tunings = new Map();
-const tuningFor = level => tunings.get( level ) ?? tunings.set( level, tuningAt( level ) ).get( level );
-// The planet buff worn (planet-buffs.js), looked at again every BUFF_LOOK s (it's kept in
-// localStorage, changed in the Discoveries book or unlocked by a find), and the upgrades with it on.
-const BUFF_LOOK = 0.5;
-let buffWorn = null;
-let buffLooked = Infinity;
-const buffed = new Map();
-function rideTuning( level, dt ) {
-
-	buffLooked += dt;
-	if ( buffLooked >= BUFF_LOOK ) {
-
-		buffLooked = 0;
-		buffWorn = wornBuff( readWorn(), storedCounts() );
-
-	}
-
-	const key = `${ level }:${ buffWorn?.id ?? '' }`;
-	return buffed.get( key ) ?? buffed.set( key, withBuff( tuningFor( level ), buffWorn ) ).get( key );
-
-}
 // The orrery opens on its own on a plain load (boot.js says so: start's orreryFirst, orrery-first.js),
 // and with ?worlds=1 in the address; on the dev server, a test's browser gets the plain Earth load
 // instead unless it asks, { first: true } (boot.js reads that), and { onLoad: true } opens it over

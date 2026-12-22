@@ -937,7 +937,7 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 		// or in it, { level: the surface's height (world), sinking, spray: 0..1 }, burnout: 0..1, how
 		// hard its rear tyres spin floored from a standstill, preview: on the Garage's turntable (a
 		// ribbon trail's drawn out there as if it drove on), dt }.
-		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, water: wet = null, burnout = 0, dusty = null, preview = false, dt } ) {
+		update( { pivot, size, wheels, velocity, flame: power, trail: trailPower = 0, drifting, level, scrape = null, grounded = true, supersonic = false, water: wet = null, burnout = 0, dusty = null, dustColour: thrown = null, preview = false, dt } ) {
 
 			flicker += dt;
 			setFrame( pivot, size, velocity, power, grounded, dt );
@@ -1079,7 +1079,9 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 				while ( dustDue <= 0 ) {
 
 					dustDue += DUST_STEP;
-					grains ??= createGrains( root, { size: GRAIN_POOL, colour: tyres ?? DUST, map: soft } );
+					// (Off a street onto grass or sand, `thrown` the ground's own colour: the haze alone, which
+					// costs next to nothing.)
+					if ( thrown === null ) grains ??= createGrains( root, { size: GRAIN_POOL, colour: tyres ?? DUST, map: soft } );
 					const g = GRAVITY * frame.gravity;
 					const many = Math.max( 1, Math.round( GRAINS * ( effects.detail ?? 1 ) * ( effects.calm ? 0.5 : 1 ) ) );
 					const fling = 0.5 + 0.5 * Math.min( 1, speed / DUST_FULL );
@@ -1090,11 +1092,11 @@ export function createDriveFx( world, { boost = 'classic', flame: flameName = 'o
 						if ( frame.air ) {
 
 							_v.set( ( Math.random() - 0.5 ) * 0.6, 0.2 + Math.random() * 0.3 + dusty * 0.5, ( Math.random() - 0.5 ) * 0.6 ).addScaledVector( frame.back, 0.6 ).addScaledVector( velocity, 0.3 );
-							emit( smoke, _p, _v, SMOKE_LIFE * ( 0.6 + 0.4 * dusty ), 0.25 + 0.35 * dusty, 1.2 + dusty, tyres ?? DUST );
+							emit( smoke, _p, _v, SMOKE_LIFE * ( 0.6 + 0.4 * dusty ), 0.25 + 0.35 * dusty, 1.2 + dusty, thrown ?? tyres ?? DUST );
 
 						}
 
-						for ( let i = 0; i < many; i ++ ) {
+						for ( let i = 0; thrown === null && i < many; i ++ ) {
 
 							// Up, back off the tyre and out to the sides a little, carried on with some of the car's own
 							// speed: a fan behind each wheel, higher and wider sliding.

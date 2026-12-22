@@ -249,6 +249,88 @@ test( 'pads that lay themselves lie on dry streets', async () => {
 
 } );
 
+test( 'the tyres leave rubber as they scrub on a street, and tracks wherever they roll on grass', async () => {
+
+	const marks = await desk.evaluate( async () => {
+
+		const { driver, city, driveAt, weather } = window.cityDrive;
+		const wait = ms => new Promise( done => setTimeout( done, ms ) );
+		const start = city.data.starts[ 0 ];
+		weather.pick( 'clear' );
+		weather.settle();
+		await driveAt( ...start.at, start.heading );
+		driver.clearTracks();
+		// Rolling along a street: none. Then hard on the brakes: two dark strips and the squeal.
+		driver.speed = 12;
+		await wait( 500 );
+		const rolling = driver.tracks.count;
+		driver.speed = 30;
+		driver.keys.add( 'KeyS' );
+		let squeal = 0;
+		for ( let i = 0; i < 20; i ++ ) { await wait( 50 ); squeal = Math.max( squeal, driver.scrub ); }
+		driver.keys.delete( 'KeyS' );
+		const braked = driver.tracks.count;
+		// Out on the grass, well away from any road.
+		const { ground } = city.data, green = ground.kinds_names.indexOf( 'green' );
+		let spot = null;
+		for ( let r = 2; r < ground.rows - 2 && ! spot; r ++ ) for ( let c = 2; c < ground.columns - 2 && ! spot; c ++ ) {
+
+			const at = [ ground.west + c * ground.spacing, ground.north - r * ground.spacing ];
+			const open = [ - 1, 0, 1 ].every( dr => [ - 1, 0, 1 ].every( dc => ground.kinds[ ( r + dr ) * ground.columns + c + dc ] === green ) );
+			if ( open && ! city.roadsNear( ...at, 14 ) && window.cityDrive.groundAt( ...at )?.what === 'land' ) spot = at;
+
+		}
+
+		await driveAt( ...spot, 0 );
+		driver.speed = 8;
+		let grass = 0;
+		for ( let i = 0; i < 10; i ++ ) { await wait( 60 ); grass = Math.max( grass, driver.groove?.count ?? 0 ); }
+		const kept = driver.tracks.count;
+		// Snow on the street takes them too, and a boat leaves none.
+		weather.pick( 'snow' );
+		weather.settle();
+		await wait( 100 );
+		const snow = driver.tyreGround();
+		weather.pick( 'clear' );
+		weather.settle();
+		return { rolling, braked, squeal, grass, kept, snow };
+
+	} );
+	assert.equal( marks.rolling, 0, 'none rolling along' );
+	assert.ok( marks.braked > 3, `rubber under the brakes (${ marks.braked })` );
+	assert.ok( marks.squeal > 0.3, `and the squeal (${ marks.squeal })` );
+	assert.ok( marks.grass > 2, `pressed into the grass (${ marks.grass })` );
+	assert.equal( marks.kept, marks.braked, 'the street\'s stay where they were' );
+	assert.equal( marks.snow?.soft, true );
+
+} );
+
+test( 'the wheel moves the camera, full boost smears the view, and your level tunes the ride', async () => {
+
+	const seen = await desk.evaluate( async () => {
+
+		const { driver, game, renderer, city, driveAt } = window.cityDrive;
+		const wait = ms => new Promise( done => setTimeout( done, ms ) );
+		const start = city.data.starts[ 0 ];
+		await driveAt( ...start.at, start.heading );
+		const zoom = driver.chaseZoom;
+		renderer.domElement.dispatchEvent( new WheelEvent( 'wheel', { deltaY: 200, cancelable: true } ) );
+		const out = driver.chaseZoom;
+		driver.chaseZoom = zoom;
+		const still = game.screenFx.rush;
+		driver.warp = 1;
+		let rush = 0;
+		for ( let i = 0; i < 15; i ++ ) { driver.warp = 1; await wait( 40 ); rush = Math.max( rush, game.screenFx.rush ); }
+		return { zoom, out, still, rush, tuned: driver.tuning.engine >= 1 };
+
+	} );
+	assert.ok( seen.out > seen.zoom, `farther (${ seen.zoom } to ${ seen.out })` );
+	assert.equal( seen.still, 0 );
+	assert.ok( seen.rush > 0.3, `the rush (${ seen.rush })` );
+	assert.ok( seen.tuned );
+
+} );
+
 test( 'G gets out to walk, and back in', async () => {
 
 	await desk.waitForFunction( () => window.cityDrive.driver.active && Math.abs( window.cityDrive.driver.speed ) < 1 );

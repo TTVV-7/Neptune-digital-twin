@@ -481,6 +481,14 @@ export class Driver {
 		// not dust), asked as it's put down: a key for the scene's frame (marks laid in one frame are
 		// kept while it's the same, cleared for a new one), or null for none.
 		this.skidsOf = skidsOf;
+		// And what's under its tyres there, asked each frame where it's set (City Drive, tyre-ground.js):
+		// null for hard ground, where they leave rubber as they scrub; `{ soft: true }` for grass, sand or
+		// snow, pressed into a track wherever they roll, with `dust` the colour thrown up off it, if any;
+		// `{ none: true }` for nothing left at all (afloat).
+		this.tyreGround = null;
+		this.groove = null;
+		// How far (m) off its tracks are seen, or null for as far as they go.
+		this.trackFade = null;
 		this.resetSurface();
 		// The wind, { east, north } (m/s), or null (see move).
 		this.wind = null;
@@ -1670,7 +1678,7 @@ export class Driver {
 		if ( this.firing ) this.cutBooster();
 		Object.assign( this, { boost: null, spaceTap: null, driftHop: false, pitch: 0, roll: 0, steer: 0, stuckTime: 0 } );
 		this.resetSurface();
-		this.tracks?.lift();
+		this.liftTracks();
 
 	}
 
@@ -1999,17 +2007,47 @@ export class Driver {
 		const root = this.models.group.parent ?? this.models.group;
 		if ( surface && this.tracks && this.tracksSurface === surface && this.tracksRoot === root ) {
 
-			this.tracks.lift();
+			this.liftTracks();
 			return;
 
 		}
 
 		this.tracks?.dispose();
-		this.tracks = null;
+		this.groove?.dispose();
+		this.tracks = this.groove = null;
 		this.tracksSurface = surface;
 		if ( ! surface ) return;
 		this.tracksRoot = root;
-		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, skid: !! surface.skid } );
+		this.tracks = createTyreTracks( this.tracksRoot, { life: surface.trackLife, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, skid: !! surface.skid, fade: this.trackFade } );
+
+	}
+
+	// The next track starts afresh where the tyres come down, on hard ground and soft.
+	liftTracks() {
+
+		this.tracks?.lift();
+		this.groove?.lift();
+
+	}
+
+	// None left of those laid (another city in the same scene).
+	clearTracks() {
+
+		this.tracks?.clear();
+		this.groove?.clear();
+
+	}
+
+	// How hard (0..1) the tyres scrub in City Drive's handling (`feel`) besides a drift: stood on the
+	// brakes at speed, and a fast corner held at all the tyres will take.
+	cityScrub() {
+
+		if ( ! this.feel || ! this.body || this.realistic ) return 0;
+		const speed = Math.abs( this.speed );
+		const { accel, lateral } = this.body;
+		const braking = this.pedal < 0 && this.speed > 0 ? MathUtils.smoothstep( - accel / this.spec.brake, 0.7, 0.95 ) * MathUtils.smoothstep( speed, 7, 14 ) : 0;
+		const cornering = MathUtils.smoothstep( Math.abs( lateral ) / ( this.feel.grip * GRAVITY ), 0.8, 1 ) * MathUtils.smoothstep( speed, 15, 24 );
+		return Math.max( braking * 0.7, cornering * 0.45 );
 
 	}
 
@@ -2596,7 +2634,7 @@ export class Driver {
 		if ( this.drifting ) this.endDrift( false );
 		// No spin or slide carried over, and its tracks start afresh where it's put.
 		this.resetSurface();
-		this.tracks?.lift();
+		this.liftTracks();
 		this.recentGood = this.lastGood = { east: this.east, north: this.north, y: this.y };
 		this.hud.flash( 'Back on the road' );
 
@@ -2639,7 +2677,7 @@ export class Driver {
 		Object.assign( this, { east, north, y: ground, heading, course: heading, view: heading, vy: 0, steer: 0, pitch: 0, roll: 0, grounded: true, airTime: 0, stuckTime: 0 } );
 		if ( this.air ) this.air = null;
 		this.resetSurface();
-		this.tracks?.lift();
+		this.liftTracks();
 		this.recentGood = this.lastGood = { east, north, y: ground };
 		return true;
 
@@ -2758,17 +2796,19 @@ export class Driver {
 		// How hard it's sliding on a far world's dust (on its own, or a Space drift), for its tracks and
 		// the dust its tyres throw up; null where there's no dust to throw.
 		const skids = !! this.tracksSurface?.skid;
-		const dusty = this.tracks && ! skids ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
+		const under = skids ? this.tyreGround?.() ?? null : null;
+		const soft = !! under?.soft;
+		const dusty = this.tracks && ! skids || under?.dust ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
 		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
-		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0 ) : 0;
+		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0, this.cityScrub() ) : 0;
 		// (Heard too: the tyres' squeal, World Drive's engine-sound.js.)
-		this.scrub = this.grounded && ! this.flying && ! this.air && ! this.floats ? scrub : 0;
+		this.scrub = this.grounded && ! this.flying && ! this.air && ! this.floats && ! soft && ! under?.none ? scrub : 0;
 		this.shadow?.update( this );
 		if ( this.tracks ) {
 
 			// Pressed into the dust behind its rear wheels while they're on it (not a hovercraft's skirt);
-			// on the Earth, rubber left only while they scrub.
-			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot && ( ! skids || ( scrub > SKID_FROM && Math.abs( this.speed ) > 1 ) ) ) {
+			// on the Earth, rubber left only while they scrub, but pressed into soft ground too.
+			if ( this.grounded && ! this.flying && ! this.air && ! this.floats && this.entry?.pivot && ! under?.none && ( ! skids || soft || ( scrub > SKID_FROM && Math.abs( this.speed ) > 1 ) ) ) {
 
 				const { pivot } = this.entry;
 				const root = this.tracksRoot;
@@ -2779,9 +2819,12 @@ export class Driver {
 				const left = root.worldToLocal( pivot.localToWorld( _trackL.set( - side, 0, wheel ) ) );
 				const right = bike ? null : root.worldToLocal( pivot.localToWorld( _trackR.set( side, 0, wheel ) ) );
 				const up = root.worldToLocal( pivot.localToWorld( _trackU.set( - side, 1, wheel ) ) ).sub( left ).normalize();
-				this.tracks.add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
+				if ( soft ) this.groove ??= createTyreTracks( root, { life: Infinity, colour: this.dust ?? 0x9a948a, detail: this.effects?.detail ?? 1, lift: 0.05, fade: this.trackFade } );
+				( soft ? this.groove : this.tracks ).add( left, right, up, bike ? 0.15 : Math.max( 0.15, this.width * 0.11 ), skids ? scrub : dusty );
+				// (Off one and onto the other: the next strip there starts afresh.)
+				( soft ? this.tracks : this.groove )?.lift();
 
-			} else this.tracks.lift();
+			} else this.liftTracks();
 			this.tracks.update( dt );
 
 		}
@@ -2808,6 +2851,7 @@ export class Driver {
 			// Floored from a standstill, smoke off the rear tyres (not a hovercraft's, on its skirt).
 			burnout: this.floats ? 0 : this.wheelspin,
 			dusty,
+			dustColour: under?.dust ?? null,
 			dt,
 		} );
 

@@ -78,6 +78,7 @@ import { createTouchUi, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { watchGraphics } from './graphics-lost.js';
 import { createYou } from './you.js';
+import { tyreGround } from './tyre-ground.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -311,7 +312,7 @@ const state = { vehicle: null, entry: null, start: null };
 // The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
 // walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
 const game = createMainGame( {
-	scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
+	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
 	ride: () => state,
 	onPad: () => you.pad(),
 	hideMenu: () => { $( 'menu' ).hidden = true; },
@@ -524,6 +525,10 @@ driver.gripOf = () => {
 	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
 
 };
+// The tracks they leave (tyre-ground.js), kept as long as it's the same city, and out of its haze.
+driver.trackFade = touch ? 160 : 260;
+driver.skidsOf = () => city;
+driver.tyreGround = () => tyreGround( { afloat: float.on, white: weather.white, kind: underTyres?.kind, above: underTyres ? driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) : 0 } );
 function showWeather() {
 
 	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather' } ), weather.name );
@@ -754,6 +759,7 @@ async function openCity( id, { hold = false } = {} ) {
 			city.lights?.dispose();
 			chase.reset();
 			scene.remove( city.group );
+			driver.clearTracks();
 			city.group.traverse( o => o.geometry?.dispose() );
 
 		}
@@ -1706,7 +1712,9 @@ renderer.setAnimationLoop( time => {
 	if ( view.hidden ) return;
 	if ( ! quality.drawing ) return;
 	shade.update( camera, city, outskirts );
-	if ( look ) look.render();
+	if ( look ) look.render( game.screenFx );
+	// (A phone keeping up has the rush too, through a picture of the screen's size made at its first boost.)
+	else if ( touch && quality.level < 2 ) game.screenFx.render( scene, camera );
 	else renderer.render( scene, camera );
 	view.drawn ++;
 
