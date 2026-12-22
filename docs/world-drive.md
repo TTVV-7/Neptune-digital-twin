@@ -7798,6 +7798,26 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 - Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
 - Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
 
+### Making a city look like itself (since 2026-12-22)
+
+There are two of each listed city: the one in `drive/public/cities/` (`/city/?city=vancouver`) and the one
+the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A fix belongs in both.
+
+- **Every building.** A building mapped in parts is drawn as its parts, and what its outline has that they
+  don't cover is drawn too (place.js's `leftOver`). For a listed city `scripts/patch-parts.py` adds the same
+  to its `.more.json`; run it after make-more-buildings.py.
+- **Bridges** (`decks.js`) get their heights from the whole road net: a deck clears what passes under it, two
+  roads that share a point are at one height there, and streets climb to a bridge no steeper than they
+  should. For a listed city, `scripts/extract-ways.py` then `scripts/patch-decks.mjs`, last of all.
+- **Landmarks**: `scripts/blender/vancouver.py` makes them, `icon-places.js` says where each stands and which
+  mapped buildings it takes the place of (`clear`), `landmarks.js`'s `ICONS` its file, fetched only where it
+  stands. A listed city gets them as it opens (`iconsIn`). They're made from the open map's outlines and
+  what's known of the buildings, never from Google's 3D tiles.
+- **The country beyond** (`far.js`'s `placeFar`): real hills and shores 30 km round, from the Terrarium
+  elevation pictures (a few hundred KB, after the city has opened). It stands aside wherever a finer square
+  is drawn. `?far=0` turns it off.
+- **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
+
 ### Places ready ahead of time (since 2026-12-22)
 
 City Drive builds a place in the browser from about 12 MB of open map tiles. For the places picked most

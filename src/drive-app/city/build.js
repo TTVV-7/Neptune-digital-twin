@@ -382,7 +382,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region );
+	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
@@ -667,11 +667,12 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const walks = new Builder();
 	const decks = new Builder();
 	const lines = { yellow: new Builder(), white: new Builder() };
-	// Where bridges' ways end: an end only one of them has is where the bridge meets the street.
+	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
+	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
 	for ( const [ line, , , heights ] of city.roads ) {
 
-		if ( heights ) for ( const k of [ 0, line.length - 2 ] ) joins.set( `${ line[ k ] },${ line[ k + 1 ] }`, ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) ?? 0 ) + 1 );
+		if ( heights ) for ( let k = 0; k < line.length; k += 2 ) joins.set( `${ line[ k ] },${ line[ k + 1 ] }`, ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) ?? 0 ) + 1 );
 
 	}
 
@@ -870,12 +871,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const level = heights ? heights.map( ( y, i ) => ramp ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
 		// clear of the ground, which would be a step to drive into): over the first metres from an
-		// end its clearance shrinks to nothing, further for a deck that ends high.
+		// end its clearance shrinks to nothing, further for a deck that ends high. (Where decks.js
+		// worked the heights out, in a built place, they come down to the street already.)
 		const clear = heights ? level.map( ( y, i ) => y - at( p[ i ].x, p[ i ].y ) ) : null;
 		if ( heights ) for ( const end of [ 0, p.length - 1 ] ) {
 
 			const k = end * 2;
-			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > 9 ) continue;
+			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > ( graded ? 1 : 9 ) ) continue;
 			const reach = Math.max( 10, clear[ end ] * 8 );
 			const step = end ? - 1 : 1;
 			let along = 0;

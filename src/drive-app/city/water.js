@@ -385,6 +385,11 @@ function skyNow( sky ) {
 // Each frame: the sea kept under the camera at the tide's height, the wind on it (weather.js's:
 // { east, north } or null), and the shore round about painted again as the camera moves on.
 // outskirts: the squares past a built place's own (outskirts.js), or null.
+// Whether the country past the square is drawn as itself (far.js): its water is all sea then, where
+// without it what lies past an edge of land is painted as land.
+let beyondDrawn = false;
+export function drawnBeyond( on ) { beyondDrawn = on; painted = null; }
+
 export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt = 0.016, sky = null ) {
 
 	if ( ! sea ) return;
@@ -437,7 +442,7 @@ function paintShore( ground, tiles ) {
 				const d = ( out[ i ] * ( 1 - fc ) + out[ i + 1 ] * fc ) * ( 1 - fr ) + ( out[ i + columns ] * ( 1 - fc ) + out[ i + columns + 1 ] * fc ) * fr;
 				const k = ( r * SPAN + c ) * 2;
 				data[ k ] = Math.max( 0, Math.min( 255, ( ( off ? REACH : d ) + SHALLOW ) / REACH * 255 ) );
-				data[ k + 1 ] = off && d < 0 ? 255 : 0;
+				data[ k + 1 ] = off && d < 0 && ! beyondDrawn ? 255 : 0;
 
 			}
 

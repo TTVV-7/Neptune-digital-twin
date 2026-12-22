@@ -54,6 +54,17 @@ export const REGIONS = {
 		paint: { deco: [ ...LIMESTONE, ...TAN_BRICK, ...RED_BRICK, ...BROWN_BRICK ], loft: [ ...LIMESTONE, ...RED_BRICK, '#c2a78a' ], tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK ], house_brick: [ ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK ] },
 		accents: [ '#1f3a34', '#1d1e20', '#6e2a26', '#2a3a52', '#e2dfd6', '#54606a', '#4a3a2e', '#7a7468' ], roof: { house: [ 6, 'gabled', 0.7, ASPHALT ] }, typical: 11, setback: true, tanks: 0.1, rows: true,
 	},
+	// Vancouver, Victoria and Seattle: slim towers of pale concrete, white balconies and green-grey glass,
+	// brick warehouses, wooden houses in soft colours.
+	northwest: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'glass_blue', 'tower_white', 'glass_banded', 'metal_panel', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'balcony_tower', 'tower_rails', 'concrete_office', 'tower_white', 'balcony_tower', 'glass_green', 'tower_rails' ],
+		mid: [ 'balcony_tower', 'stucco_apartments', 'concrete_office', 'lowrise_wood', 'tower_white', 'brick_brown', 'tower_rails' ], low: [ 'stucco_apartments', 'lowrise_wood', 'shopfront', 'concrete_office', 'stucco_apartments', 'brick_red' ],
+		shop: [ 'shopfront', 'brick_red', 'shopfront', 'masonry_cream' ], house: [ 'house_siding', 'house_shingle', 'house_stucco', 'house_special', 'house_siding', 'house_stucco' ], brick: [ 'brick_red', 'brick_brown', 'loft' ], stone: [ 'heritage_stone', 'masonry_cream' ], glass: [ 'balcony_tower', 'glass_banded', 'tower_rails', 'glass_fins', 'balcony_tower', 'tower_rails', 'glass_blue', 'glass_green' ],	// (Nearly every condo tower here is mapped as glass: pale slabs and balconies between it.)
+		paint: { balcony_tower: [ '#f4f4f1', '#eae9e4', '#dfe1df', '#efe9dd' ], tower_white: [ '#f2f1ec', '#e6e3da', '#d8d6cf', '#ede4d3', '#cfcfca' ], tower_rails: [ '#f1f1ee', '#e2e3e1', '#d5d8d8' ], concrete_office: [ '#dad7d0', '#c9c6be', '#e6e2d9', '#bcb9b1' ], loft: [ ...RED_BRICK, ...BROWN_BRICK, '#c9a98a' ],
+			house_siding: [ '#eeece4', '#cfd8d8', '#9fb0b8', '#7d8f86', '#c9c09a', '#4f6070', '#b9a58a', '#e6dcc4', '#8a6f5a', '#6d8494', '#a8b59f' ], stucco_apartments: [ '#efe9dc', '#e2dccf', '#d9d3c6', '#f2efe8', '#cdbfa8', '#c4cbcb', '#e8d9bf' ] },
+		panes: [ '#a9c2c2', '#b3c6cc', '#9fb9b4', '#a3b7c4', '#b9c5c6', '#8fa9ab' ],	// (Glass: pale sea green, grey and sky.)
+		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.35, porches: 0.45,
+	},
 	// The rest of the United States and Canada: siding and brick houses with shingle roofs, garages and porches.
 	us: {
 		offices: [ 'glass_fins', 'glass_blue', 'glass_dark', 'concrete_office', 'glass_banded', 'metal_panel' ], towers: [ 'glass_fins', 'concrete_office', 'balcony_tower', 'tower_white', 'glass_banded', 'deco' ],
@@ -205,8 +216,7 @@ const CITIES = [
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
-	// (As the game has always built them.)
-	[ null, [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
+	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between
@@ -256,8 +266,7 @@ const line = ( points, x ) => {
 
 };
 
-// The part of the world a spot's in (a name in REGIONS), or null where buildings are as the game's
-// first cities have them (the Pacific north-west).
+// The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
 
 	for ( const [ name, spots ] of CITIES ) for ( const [ la, lo, km ] of spots ) if ( Math.hypot( ( lat - la ) * 111.2, ( lon - lo ) * 111.2 * Math.cos( la * Math.PI / 180 ) ) < km ) return name;

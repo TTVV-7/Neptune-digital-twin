@@ -2,8 +2,10 @@
 // of solid floors), where they stand. A place built round one (place.js) leaves out the mapped
 // buildings within `reach` m of it and lists it in city.landmarks with `code: true`, and icons.js
 // draws it. heading: degrees from north that its front (the model's +x) faces. summit: it stands on
-// the ground at its middle, not on the lowest round it. Add one here and
-// its builder in icons.js.
+// the ground at its middle, not on the lowest round it. clear: [ x0, z0, x1, z1 ], in place of `reach`,
+// the box ( m along its heading, m to the right of that ) in which a mapped building's middle makes it
+// part of the landmark: for one among others in a city's middle. size: how long and wide it is.
+// Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
 	{ id: 'arc-de-triomphe', lat: 48.87378, lon: 2.29504, reach: 28, heading: 116 },
@@ -16,4 +18,71 @@ export const ICON_PLACES = [
 	{ id: 'gateway-arch', lat: 38.62470, lon: - 90.18478, reach: 20, heading: 110 },
 	{ id: 'red-steps', lat: 40.75897, lon: - 73.98513, reach: 6, heading: 209 },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, summit: true },
+	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
+	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },
+	{ id: 'canada-place', lat: 49.288632, lon: - 123.111035, reach: 70, heading: 61.5, size: [ 522, 109 ], clear: [ - 255, - 42, 262, 42 ], kit: true },
+	{ id: 'harbour-centre', lat: 49.284693, lon: - 123.111932, reach: 40, heading: 134.3, size: [ 83, 81 ], clear: [ - 34, - 34, 34, 34 ], kit: true },
+	{ id: 'science-world', lat: 49.273373, lon: - 123.103654, reach: 50, heading: 65.3, size: [ 100, 81 ], clear: [ - 42, - 38, 42, 38 ], kit: true },
+	{ id: 'steam-clock', lat: 49.284384, lon: - 123.108889, reach: 3, heading: 30, size: [ 2, 2 ], clear: [ - 2, - 2, 2, 2 ], kit: true },
+	{ id: 'public-library', lat: 49.279725, lon: - 123.115577, reach: 55, heading: 44.8, size: [ 148, 78 ], clear: [ - 76, - 42, 33, 42 ] },
+	{ id: 'rogers-arena', lat: 49.277786, lon: - 123.108774, reach: 70, heading: 127.2, size: [ 140, 115 ], clear: [ - 25, - 25, 40, 20 ] },
+	{ id: 'convention-centre', lat: 49.28909, lon: - 123.116013, reach: 100, heading: 113.1, size: [ 202, 141 ], clear: [ - 95, - 72, 95, 72 ] },
+	{ id: 'marine-building', lat: 49.287452, lon: - 123.117143, reach: 20, heading: 43.8, size: [ 26, 26 ], clear: [ - 10, - 10, 10, 10 ] },
+	{ id: 'sun-tower', lat: 49.281, lon: - 123.108474, reach: 20, heading: 36.5, size: [ 36, 23 ], clear: [ - 18, - 11, 18, 11 ] },
+	{ id: 'dominion-building', lat: 49.28298, lon: - 123.109698, reach: 20, heading: 15.4, size: [ 38, 27 ], clear: [ - 20, - 5, 3, 14 ] },
+	{ id: 'vancouver-city-hall', lat: 49.260888, lon: - 123.113957, reach: 38, heading: 91.3, size: [ 77, 38 ], clear: [ - 36, - 20, 36, 20 ] },
+	{ id: 'vancouver-house', lat: 49.274937, lon: - 123.131021, reach: 26, heading: 18.3, size: [ 52, 45 ], clear: [ - 12, - 6, 10, 4 ] },
+	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 24, heading: 154.7, size: [ 44, 44 ], clear: [ - 5, - 5, 5, 5 ] },
+	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
+	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
 ];
+
+// Whether a building whose middle is ( dx, dy ) m east and north of a landmark is part of it.
+export function partOf( icon, dx, dy ) {
+
+	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
+	const a = icon.heading * Math.PI / 180, x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+	const [ x0, z0, x1, z1 ] = icon.clear;
+	return x > x0 && x < x1 && z > z0 && z < z1;
+
+}
+
+// The famous ones in a city from the list (cities.js) that its own file hasn't got: what to add to its
+// `landmarks`, and which of its buildings (by index) stand where they do. Changes nothing itself.
+export function iconsIn( city ) {
+
+	const [ lat0, lon0 ] = city.origin, [ w, h ] = city.size, cos = Math.cos( lat0 * Math.PI / 180 ), had = new Set( ( city.landmarks ?? [] ).map( l => l.id ) );
+	const landmarks = [], replaced = new Set();
+	for ( const icon of ICON_PLACES ) {
+
+		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
+		if ( had.has( icon.id ) || icon.kit || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
+		landmarks.push( { id: icon.id, code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit } );
+		city.buildings.forEach( ( [ ring ], index ) => {
+
+			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;
+			const [ x, y ] = middleOf( ring );
+			if ( partOf( icon, x - e, y - n ) ) replaced.add( index );
+
+		} );
+
+	}
+
+	return { landmarks, replaced };
+
+}
+
+// The middle (m) of a ring's area (dm, flat).
+function middleOf( ring ) {
+
+	let area = 0, x = 0, y = 0;
+	for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) {
+
+		const cross = ( ring[ j ] - ring[ 0 ] ) * ( ring[ i + 1 ] - ring[ 1 ] ) - ( ring[ i ] - ring[ 0 ] ) * ( ring[ j + 1 ] - ring[ 1 ] );
+		area += cross; x += ( ring[ j ] + ring[ i ] - 2 * ring[ 0 ] ) * cross; y += ( ring[ j + 1 ] + ring[ i + 1 ] - 2 * ring[ 1 ] ) * cross;
+
+	}
+
+	return area ? [ ( ring[ 0 ] + x / area / 3 ) / 10, ( ring[ 1 ] + y / area / 3 ) / 10 ] : [ ring[ 0 ] / 10, ring[ 1 ] / 10 ];
+
+}
