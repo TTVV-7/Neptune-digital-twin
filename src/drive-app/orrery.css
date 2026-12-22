@@ -189,6 +189,13 @@ body.touch .orrery-hint-touch {
 	width: min( 520px, calc( 100% - var( --orrery-sheet ) - 48px ) );
 }
 
+/* The worlds, then the rest of the family (one row of both on a phone held upright). */
+.orrery-row {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
 /* The line under the title on what this is (orrery.js's intro): above the worlds, so the scene's room
    is measured below it. */
 .orrery-intro {
@@ -210,12 +217,11 @@ body.touch .orrery-hint-touch {
 	-webkit-backdrop-filter: blur( 10px );
 }
 
-/* The eleven in two rows of six, each its share and never more (a long name can't push the row wider):
-   ten across would leave "Mercury" under 52 px a button, cut short. */
+/* The thirteen in two rows of seven, each its share and never more (a long name can't push the row wider). */
 .orrery-worlds {
 	display: grid;
 	grid-auto-flow: row;
-	grid-template-columns: repeat( 6, minmax( 0, 1fr ) );
+	grid-template-columns: repeat( 7, minmax( 0, 1fr ) );
 	gap: 4px;
 }
 
@@ -282,9 +288,18 @@ body.touch .orrery-hint-touch {
 	outline-offset: -2px;
 }
 
+/* The world itself, a little ball (/orrery/thumbs.webp, thirteen side by side in worlds.js's order:
+   scripts/make-orrery-detail.mjs; --at, its place along them). */
 .orrery-icon {
-	display: grid;
-	line-height: 0;
+	width: 26px;
+	height: 26px;
+	background: url( '/orrery/thumbs.webp' ) calc( var( --at ) * -26px ) 0 / auto 26px no-repeat;
+	transition: transform 0.15s ease;
+}
+
+.orrery-worlds button:hover .orrery-icon,
+.orrery-worlds button[aria-checked='true'] .orrery-icon {
+	transform: scale( 1.14 );
 }
 
 .orrery-name {
@@ -645,9 +660,13 @@ body.touch .orrery-hint-touch {
 	display: none;
 }
 
-/* A phone held upright: the rows at the top, the sheet at the bottom (at most half the height), the
-   tags only for the picked body (orrery.js). */
+/* A phone held upright: the worlds in one row at the top that scrolls sideways, the sheet at the
+   bottom (at most half the height), a tag hidden where it would cover another (orrery.js). */
 @media ( max-width: 760px ) {
+
+	.orrery-row {
+		flex-direction: row;
+	}
 
 	#orrery-title {
 		font-size: 19px;
@@ -683,14 +702,65 @@ body.touch .orrery-hint-touch {
 		font-size: 30px;
 	}
 
-	/* On a phone held upright, rows of four (six across would cut "Enceladus" short; thirteen worlds
-	   are four rows), each a whole name and a full-size tap target. */
+	/* On a phone held upright the scene has the room: the worlds are one row that scrolls sideways
+	   within itself, the last one in view cut across so it's seen to go on, each a whole name and a
+	   full-size tap target. The rest of the family are after them in the same row (until 2026-12-21, four rows
+	   of four and one of theirs, which with a sheet up left the picked planet nowhere to be seen). */
+	.orrery-pick,
+	.orrery.has-sheet .orrery-pick {
+		left: 0;
+		right: 0;
+		width: auto;
+	}
+
+	.orrery-intro {
+		margin: 0 var( --orrery-edge );
+		font-size: 12px;
+	}
+
+	.orrery.has-sheet .orrery-intro {
+		display: none;
+	}
+
+	.orrery-row {
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		padding: 0 var( --orrery-edge );
+		scrollbar-width: none;
+		pointer-events: auto;
+	}
+
+	.orrery-row::-webkit-scrollbar {
+		display: none;
+	}
+
+	.orrery-worlds,
+	.orrery-others {
+		flex: none;
+	}
+
 	.orrery-worlds {
-		grid-template-columns: repeat( 4, minmax( 0, 1fr ) );
+		display: flex;
+		gap: 2px;
 	}
 
 	.orrery-worlds button {
-		min-height: 48px;
+		flex: none;
+		min-width: 66px;
+		min-height: 60px;
+		padding: 8px 9px 7px;
+	}
+
+	.orrery-icon {
+		width: 30px;
+		height: 30px;
+		background-position-x: calc( var( --at ) * -30px );
+		background-size: auto 30px;
+	}
+
+	.orrery-others {
+		align-items: center;
+		overflow: visible;
 	}
 
 	.orrery-lede {
@@ -722,6 +792,7 @@ body.touch .orrery-hint-touch {
 	.orrery-pick,
 	.orrery.has-sheet .orrery-pick {
 		top: calc( 50px + env( safe-area-inset-top, 0px ) );
+		left: var( --orrery-edge );
 		right: auto;
 		gap: 6px;
 		width: min( 520px, calc( 100% - 32px ) );
@@ -729,6 +800,32 @@ body.touch .orrery-hint-touch {
 
 	.orrery.has-sheet .orrery-pick {
 		width: calc( 100% - var( --orrery-sheet ) - 32px );
+	}
+
+	.orrery-row {
+		flex-direction: column;
+		gap: 6px;
+		overflow: visible;
+		padding: 0;
+	}
+
+	.orrery-intro {
+		margin: 0;
+	}
+
+	.orrery-worlds {
+		display: grid;
+	}
+
+	.orrery-others {
+		overflow-x: auto;
+	}
+
+	.orrery-icon {
+		width: 20px;
+		height: 20px;
+		background-position-x: calc( var( --at ) * -20px );
+		background-size: auto 20px;
 	}
 
 	/* Sideways the two rows of six are a little smaller and closer, every name whole ("Enceladus" the
@@ -739,7 +836,10 @@ body.touch .orrery-hint-touch {
 	}
 
 	.orrery-worlds button {
+		min-width: 0;
 		min-height: 44px;
+		padding-top: 4px;
+		padding-bottom: 4px;
 		padding-right: 1px;
 		padding-left: 1px;
 		font-size: 10.5px;
@@ -781,6 +881,10 @@ body.touch .orrery-hint-touch {
 
 	.orrery-tag {
 		will-change: auto;
+	}
+
+	.orrery-icon {
+		transition: none;
 	}
 
 }
