@@ -1,0 +1,162 @@
+// What stands along the streets of a square past a built place's first one (outskirts.js): the same
+// things main.js sets out in the first, by the same files, so the city goes on past its edge instead of
+// turning into bare streets and houses. In two goes, each a part at a time with a breath between
+// (`pause`), so the drive it's done under doesn't stall:
+// - plantSquare(), as the square's built: what's seen from far off. Its trees (the streets', the yards'
+//   and the wild ones), lamps, signals, benches and stops, the houses' yards, and its bridges' piers.
+// - furnishSquare(), as the ride comes near it, and let go again once it's left behind: parked cars,
+//   stop signs, bins and tables, shopfronts, flower beds, what's on the roofs, grass, people.
+// Every place here is in the square's own metres (its middle at 0, 0), and its groups hang in the
+// square's own.
+// Left out: the made-up traffic and police, the trains, car parks underground, and real shops' names
+// (a few MB a square to fetch: the names are made up here).
+import { Group } from 'three';
+import { buildBridges } from './bridges.js';
+import { roadGrid, roadIndex } from './build.js';
+import { buildDistrict, buildingTest } from './district.js';
+import { buildGardens } from './gardens.js';
+import { buildModels } from './models.js';
+import { buildProps } from './props.js';
+import { buildNet } from './roadnet.js';
+import { buildRooftops } from './rooftops.js';
+import { buildShops } from './shops.js';
+import { buildSignals, loneSignals, signalSpots } from './signals.js';
+import { smashWith, startSmash } from './smash.js';
+import { buildStreetLife } from './streetlife.js';
+import { walkTest } from './streets.js';
+import { openingTest } from './tunnels.js';
+import { buildWalkers } from './walkers.js';
+
+// The lists make-extras.py makes for a listed city, which a built place hasn't got.
+const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
+
+// The ride, as a square with its middle dx east and dy north sees it: what's asked of it and changed on
+// it (a knocked lamp slows it, a tree stops it) go to the ride itself.
+export function rideIn( driver, dx, dy ) {
+
+	const own = name => ( { get: () => driver[ name ], set: value => { driver[ name ] = value; } } );
+	return Object.defineProperties( {}, {
+		...Object.fromEntries( [ 'active', 'speed', 'heading', 'course', 'front', 'rear', 'width', 'length', 'y', 'grounded', 'aircraft' ].map( name => [ name, own( name ) ] ) ),
+		east: { get: () => driver.east - dx, set: value => { driver.east = value + dx; } },
+		north: { get: () => driver.north - dy, set: value => { driver.north = value + dy; } },
+	} );
+
+}
+
+// What's drawn of it that never moves: no matrices to walk every frame (set once, from the square's own).
+function settle( group, parent, shadows ) {
+
+	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) o.receiveShadow = o.castShadow = true; } );
+	parent.add( group );
+	group.traverse( o => o.updateWorldMatrix( false, false ) );
+
+}
+
+// A square's own tests and streets, made once for both goes.
+function groundwork( { city, footprints, onWalk, crossings, under, roadsNear } ) {
+
+	const streets = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ), cut = openingTest( under?.openings ?? [] );
+	return {
+		built: buildingTest( footprints ), onWalk: walkTest( onWalk ), roadsNear, nearestRoad: roadIndex( city ), nearestStreet: roadIndex( { roads: streets } ),
+		// (Nothing stands over a ramp down to a tunnel.)
+		cut, skip: under?.openings?.length ? ( e, n ) => cut( e, n, 1 ) : null,
+		net: buildNet( city, crossings ?? [] ),
+	};
+
+}
+
+/**
+ * @param square outskirts.js's: { city, footprints, at, onWalk, crossings, under, roadsNear }
+ * @param kinds loadProps()'s; look looks.js's; wild how thinly the first square's wild was planted
+ * @param pause a breath: resolves to false if the square's gone meanwhile
+ * @param parent the square's group; onHit( name, points ) for what's knocked over
+ */
+export async function plantSquare( square, { kinds, look, wild, trees = true, shadows = false, pause, parent, onHit } ) {
+
+	const { city, footprints, at } = square, took = {}, step = stopwatch( took );
+	const work = step( 'streets', () => groundwork( square ) );
+	const flung = new Group();
+	flung.name = 'flung';
+	parent.add( flung );
+	// (The city's own goes on being the one that's handed things.)
+	let smash;
+	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
+	if ( ! await pause() ) return null;
+	const yards = step( 'yards', () => smashWith( smash, () => buildDistrict( NONE, at, footprints, { skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ) ) );
+	settle( yards.group, parent, false );
+	if ( ! await pause() ) return null;
+	const props = step( 'props', () => smashWith( smash, () => buildProps( city, kinds, {
+		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ),
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
+	} ) ) );
+	const signals = buildSignals( props.signals );
+	if ( signals ) props.group.add( signals.mesh );
+	settle( props.group, parent, false );
+	if ( ! await pause() ) return null;
+	const bridges = step( 'bridges', () => buildBridges( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
+	settle( bridges.group, parent, shadows );
+	return {
+		work, smash, yards, props, signals, took, lamps: [ ...props.lamps, ...bridges.lamps ],
+		dispose() { smash.dispose(); props.dispose(); },
+	};
+
+}
+
+/**
+ * The rest, by the ride (see the top). `planted` is plantSquare()'s.
+ * @param models loadModels()'s, crowd loadCrowd()'s; small a phone; grass the first square's (grass.js), or null
+ */
+export async function furnishSquare( square, planted, { models, crowd, look, small = false, shadows = false, pause, parent, grass = null, dx = 0, dy = 0 } ) {
+
+	const { city, footprints, at, town } = square, { work, smash, yards } = planted, took = {}, step = stopwatch( took );
+	const group = new Group();
+	group.name = 'furnished';
+	const made = { group, took }, things = [];
+	// (The driveways' cars are the yards' own: its record of them starts afresh each time they're set out.)
+	const cars = yards.carCells.map( ( { cell, x, z, half, list } ) => ( { cell, x, z, half, list } ) );
+	const put = ( name, part, shade = false ) => { made[ name ] = part; settle( part.group, group, shade ); };
+	const { built, onWalk, roadsNear, nearestRoad, nearestStreet, skip, net } = work;
+	parent.add( group );
+	const steps = [
+		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, dx, dy } ) ) ],
+		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
+		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip } ) ) ],
+		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
+		[ 'gardens', () => {
+
+			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
+			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
+			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) } ) );
+
+		} ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: yards.paving, dx, dy } ) ?? null; } ],
+	];
+	made.dispose = () => {
+
+		made.lawn?.dispose();
+		// (Any that were knocked over stand again, and the driveways' cars are the yards' plain ones.)
+		for ( const item of things ) if ( item.down ) item.hide?.( false );
+		smash.forget( things );
+		for ( const car of cars ) car.cell.swapped = false;
+		group.removeFromParent();
+		made.shops?.dispose();
+		made.walkers?.dispose();
+		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
+		group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );
+
+	};
+	for ( const [ name, build ] of steps ) {
+
+		// (One that fails is left out, and the rest go on.)
+		smash.kept = things;
+		try { step( name, () => smashWith( smash, build ) ); } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); } finally { smash.kept = null; }
+		if ( ! await pause() ) { made.dispose(); return null; }
+
+	}
+
+	return made;
+
+}
+
+const stopwatch = took => ( name, fn ) => { const began = performance.now(); try { return fn(); } finally { took[ name ] = Math.round( performance.now() - began ); } };

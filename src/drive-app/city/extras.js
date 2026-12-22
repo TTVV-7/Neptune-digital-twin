@@ -154,7 +154,10 @@ class Faces {
 }
 
 // A parked car, plain: a body, a cabin and the dark under it (its paint is the instance's colour).
-export function carGeometry() {
+// (Made once: the squares past a built place's first, dress.js, use the same shapes.)
+let carGeometryMade = null;
+export const carGeometry = () => carGeometryMade ??= makeCarGeometry();
+function makeCarGeometry() {
 
 	const part = ( w, h, l, y, z, shade ) => {
 

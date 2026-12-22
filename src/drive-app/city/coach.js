@@ -392,7 +392,7 @@ export const KEYS = [
 		[ '{O}', '{Workshop}', null, 'the Workshop: build with what you smash' ],
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],
-		[ '{J}', '{Look}', null, 'how the city is drawn' ],
+		[ '{K}', '{Look}', null, 'how the city is drawn' ],
 		[ '{?}', null, null, 'this list' ],
 		[ '{Esc}', '{Menu}', '{Menu}', 'menu' ],
 	] ],

@@ -291,7 +291,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	line.querySelector( '.skip' ).addEventListener( 'click', e => {
 
 		e.currentTarget.blur();
-		// (With all it takes gathered, it's the way into the Workshop instead: K, or a tray and a tap.)
+		// (With all it takes gathered, it's the way into the Workshop instead: O, or a tray and a tap.)
 		if ( goals.goal?.item?.ready ) return void workshop()?.open();
 		goals.skip();
 		showGoal();
@@ -377,7 +377,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		line.querySelector( '.count' ).textContent = progressText( goal, away );
 		const button = line.querySelector( '.skip' ), ready = !! goal.item?.ready;
 		button.textContent = ready ? 'Build' : 'Skip';
-		button.title = ready ? 'Open the Workshop (K)' : 'Another goal';
+		button.title = ready ? 'Open the Workshop (O)' : 'Another goal';
 		button.setAttribute( 'aria-label', button.title );
 		button.classList.toggle( 'ready', ready );
 		line.classList.toggle( 'late', goal.left !== null && goal.left < 10 );
