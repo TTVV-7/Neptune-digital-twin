@@ -29,8 +29,9 @@ const loading = {};
 
 export async function loadLandmarks( city ) {
 
-	const landmarks = city.landmarks ?? [];
-	const urls = landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
+	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
+	const landmarks = city?.landmarks ?? [];
+	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
 	for ( const { id, code } of landmarks ) if ( code && ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
