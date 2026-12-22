@@ -270,7 +270,7 @@ export const MERCURY_SITE = {
 	data: 'It\'s the whole of Mercury, from pole to pole, its heights from 5.4 km under its reference sphere in Rachmaninoff to about 4.4 km over it, made in your browser from about 10 MB of data, so it needs no map service: the globe\'s search knows Mercury\'s great basins, craters, plains and cliffs by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars, Vesta, Ceres and Venus',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a> and <a href="/venus/">Venus</a> too.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a> and <a href="/venus/">Venus</a> too.',
 	},
 	coordinates: 'planetocentric latitude and longitude, north and east positive',
 	search: 'search for a basin, a crater or a cliff by name',

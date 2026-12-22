@@ -5,8 +5,9 @@
 //
 // where(): { lat, lon, heading, east, north, place (a built place, not a listed city), city (its id),
 // ride }, or null with nothing being driven. lighter(): called before the page opens again.
+// small: carryOn's.
 
-export function watchGraphics( canvas, { where, lighter = () => {} } ) {
+export function watchGraphics( canvas, { where, lighter = () => {}, small = false } ) {
 
 	canvas.addEventListener( 'webglcontextlost', event => {
 
@@ -15,7 +16,7 @@ export function watchGraphics( canvas, { where, lighter = () => {} } ) {
 		window.dispatchEvent( new CustomEvent( 'city-context-lost' ) );
 		if ( document.getElementById( 'graphics-lost' ) ) return;
 		let href = location.href;
-		try { href = carryOn( new URL( location.href ), where() ); } catch { /* the page as it is */ }
+		try { href = carryOn( new URL( location.href ), where(), { small } ); } catch { /* the page as it is */ }
 		const box = document.createElement( 'div' );
 		box.id = 'graphics-lost';
 		box.setAttribute( 'role', 'alertdialog' );
@@ -39,14 +40,24 @@ export function watchGraphics( canvas, { where, lighter = () => {} } ) {
 }
 
 // The page's address, back at the spot. (A listed city is put down at the spot in its own metres. A
-// built place is built round the spot, so driving on from its edge starts in its middle.)
-export function carryOn( url, here ) {
+// built place is built round the spot, so driving on from its edge starts in its middle. `small`: a phone
+// that couldn't hold a listed city, many times a built place's size, gets a place built round the spot.)
+export function carryOn( url, here, { small = false } = {} ) {
 
-	if ( ! here ) return url.href;
+	if ( ! here ) return url.href.replace( /^([a-z]+:\/\/[^/]+)\/(?=[?#]|$)/, '$1/city/' );
+	// (City Drive's own page, whatever the address has become: anywhere else opens the globe.)
+	url.pathname = '/city/';
 	const heading = Math.round( ( ( here.heading % 360 ) + 360 ) % 360 );
 	if ( here.ride ) url.searchParams.set( 'ride', here.ride );
-	if ( here.place ) {
+	if ( here.place && here.inside ) {
 
+		// (Still in the square it was built with: the same one again, quicker than another.)
+		url.searchParams.set( 'at', `${ Math.round( here.east ) },${ Math.round( here.north ) },${ heading }` );
+		url.searchParams.set( 'go', '1' );
+
+	} else if ( here.place || small ) {
+
+		if ( ! here.place ) { url.searchParams.delete( 'city' ); url.searchParams.set( 'name', here.name ?? 'Here' ); }
 		url.searchParams.set( 'place', `${ here.lat.toFixed( 5 ) },${ here.lon.toFixed( 5 ) }` );
 		url.searchParams.set( 'at', `0,0,${ heading }` );
 		url.searchParams.set( 'go', '1' );

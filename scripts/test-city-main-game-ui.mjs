@@ -331,11 +331,13 @@ test( 'on a phone, the menu has its rides to tap and Drive in reach, with nothin
 				keys: [ ...document.querySelectorAll( 'kbd' ) ].filter( k => k.offsetWidth ).length,
 				// (Under 16 px, iOS zooms the page in on the box and leaves it there.)
 				small: [ ...document.querySelectorAll( '#menu select, #menu input[type="search"]' ) ].filter( f => f.offsetWidth && parseFloat( getComputedStyle( f ).fontSize ) < 16 ).length,
-				rides: [ ...document.querySelectorAll( '#rides button' ) ].filter( b => b.offsetHeight >= 44 ).length,
+				// (The ones to be won come after these, marked locked.)
+				rides: [ ...document.querySelectorAll( '#rides button:not( .locked )' ) ].filter( b => b.offsetHeight >= 44 ).length,
+				short: [ ...document.querySelectorAll( '#rides button' ) ].filter( b => b.offsetHeight < 44 ).length,
 			};
 
 		} );
-		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3 }, `the menu at ${ size }` );
+		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3, short: 0 }, `the menu at ${ size }` );
 		await shot( phone, `phone-menu-${ size }` );
 
 	} );
@@ -415,6 +417,21 @@ test( 'on a phone, buttons for the menu, the horn and walking', async () => {
 	await phone.tap( '.walk-back' );
 	await phone.tap( '.walk-get-in' );
 	await phone.waitForFunction( () => window.cityDrive.driver.active );
+	// Another ride, from the tray: tapped, it's the one you're in, where you were, and kept for next time.
+	const where = () => phone.evaluate( () => ( { picked: document.getElementById( 'ride' ).value, kept: localStorage.getItem( 'world-drive.vehicle' ), at: [ window.cityDrive.driver.east, window.cityDrive.driver.north ], path: location.pathname } ) );
+	await phone.tap( '[data-do="more"]' );
+	await phone.tap( '[data-do="ride"]' );
+	await phone.waitForFunction( () => ! document.getElementById( 'menu' ).hidden );
+	const old = await where(), other = old.picked === 'go-kart' ? 'muscle-car' : 'go-kart';
+	// One that's not to be had yet says how to get it, and changes nothing.
+	await phone.locator( '#rides .locked' ).first().tap();
+	await phone.waitForFunction( () => /unlock|Pass/.test( document.getElementById( 'note' ).textContent ) );
+	assert.equal( ( await where() ).picked, old.picked );
+	await phone.tap( `#rides [data-id="${ other }"]` );
+	await phone.waitForFunction( () => window.cityDrive.driver.active && document.getElementById( 'menu' ).hidden );
+	const now = await where();
+	assert.deepEqual( [ now.picked, now.kept, now.path ], [ other, other, '/city/' ] );
+	assert.ok( Math.hypot( now.at[ 0 ] - old.at[ 0 ], now.at[ 1 ] - old.at[ 1 ] ) < 25, `${ old.at } to ${ now.at }` );
 	await phone.tap( '[data-do="menu"]' );
 	await phone.waitForFunction( () => ! document.getElementById( 'menu' ).hidden );
 

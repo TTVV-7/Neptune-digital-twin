@@ -63,8 +63,9 @@ export const LEFT_PROBLEM = 20;
 export const LEFT_IDLE = 30;
 export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < under )[ 1 ];
 // City Drive's: the place not opening, the ride not loading, the 3D graphics lost (a phone out of
-// memory); and what it was doing as its page went out of sight.
-export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost' ];
+// memory), its page killed by the browser (heard of as it opens again) and a part of its frames
+// failing in the script (once a visit); and what it was doing as its page went out of sight.
+export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost', 'page_killed', 'script_failed' ];
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).

@@ -196,7 +196,7 @@ export const DEIMOS_SITE = {
 	data: 'It\'s the whole of Deimos, from 4.1 km from its middle in its great hollow to 8.6 km by its far end, made in your browser from about 9 MB of data, so it needs no map service: the globe\'s search knows Deimos\'s craters by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars and the rest',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/phobos/">Phobos</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a>, <a href="/bennu/">Bennu</a>, <a href="/pluto/">Pluto</a>, <a href="/charon/">Charon</a> and <a href="/enceladus/">Enceladus</a> too.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/phobos/">Phobos</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/vesta/">Vesta</a>, <a href="/ceres/">Ceres</a>, <a href="/bennu/">Bennu</a>, <a href="/pluto/">Pluto</a>, <a href="/charon/">Charon</a> and <a href="/enceladus/">Enceladus</a> too.',
 	},
 	coordinates: 'planetocentric latitude and longitude, north and east positive',
 	search: 'search for a crater by name',
