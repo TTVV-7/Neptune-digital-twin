@@ -1,3 +1,4 @@
+import { EARTH_ONCE } from './earth-free.js';
 import './pro.css';
 import { BOOSTS } from './boosts.js';
 import { CARS } from './cars.js';
@@ -139,7 +140,7 @@ function build() {
 				<p class="why" role="status" hidden></p>
 				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 				<ul class="perks">
-					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's one free try with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ FREE_WORLDS[ 0 ].toLowerCase() + FREE_WORLDS.slice( 1 ) } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
+					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's ${ EARTH_ONCE ? 'one free try' : 'one free drive a day' } with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ FREE_WORLDS[ 0 ].toLowerCase() + FREE_WORLDS.slice( 1 ) } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
 					<li class="worlds"><span class="new">New</span><b>${ PASS_ONLY[ 0 ].toUpperCase() + PASS_ONLY.slice( 1 ) }</b><span>${ PASS_WORLDS.length === 1 ? 'A world' : 'Worlds' } only supporters drive on, from NASA's own maps: ${ PASS_WORLDS.map( id => WORLDS[ id ].blurb ?? WORLDS[ id ].name ).join( '; ' ) }.</span></li>` : '' }
 					<li class="weather">
 						<span class="new">New</span>

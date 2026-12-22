@@ -226,11 +226,6 @@ export function createEngineSound( { enabled = true } = {} ) {
 		const master = c.createGain();
 		master.gain.value = 0;
 		master.connect( c.destination );
-		// Back off a tunnel's walls: the lot again through a hall's worth of echo, let in by echo().
-		const hall = c.createConvolver(), wet = c.createGain();
-		hall.buffer = echoBuffer( c );
-		wet.gain.value = 0;
-		master.connect( hall ).connect( wet ).connect( c.destination );
 
 		// The engine: a sawtooth at its firing note, one an octave down (detuned, for the beat) and a
 		// square an octave up, clipped a little and through a low-pass that opens on the gas.
@@ -291,9 +286,27 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		const t = c.currentTime;
 		for ( const o of [ main, sub, high, noise ] ) o.start( t );
-		nodes = { master, hall, wet, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
+		nodes = { master, hall: null, wet: null, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
 		setProfile( profile );
 		return true;
+
+	}
+
+	// Back off a tunnel's walls: the lot again through a hall's worth of echo (made at the first
+	// tunnel: it's work for the phone's sound all the while it's there).
+	function echoes( amount ) {
+
+		if ( ! nodes?.hall ) {
+
+			if ( ! nodes || amount <= 0 || ! context.createConvolver ) return;
+			const hall = nodes.hall = context.createConvolver(), wet = nodes.wet = context.createGain();
+			hall.buffer = echoBuffer( context );
+			wet.gain.value = 0;
+			nodes.master.connect( hall ).connect( wet ).connect( context.destination );
+
+		}
+
+		ease( nodes.wet.gain, amount * 0.9, 0.15 );
 
 	}
 
@@ -316,8 +329,8 @@ export function createEngineSound( { enabled = true } = {} ) {
 		}
 
 		master.disconnect();
-		hall.disconnect();
-		wet.disconnect();
+		hall?.disconnect();
+		wet?.disconnect();
 		nodes = null;
 
 	}
@@ -379,7 +392,7 @@ export function createEngineSound( { enabled = true } = {} ) {
 		// ( echo: 0 in the open to 1 deep in a tunnel. )
 		update( dt, driver, { heard = true, air = 1, echo = 0 } = {} ) {
 
-			if ( nodes ) ease( nodes.wet.gain, echo * 0.9, 0.15 );
+			echoes( echo );
 
 			clock += dt;
 			const wanted = enabled && engineSoundOn() && heard && !! driver?.active && ! ( typeof document !== 'undefined' && document.hidden );

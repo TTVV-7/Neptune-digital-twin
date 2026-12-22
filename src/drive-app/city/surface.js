@@ -1,4 +1,5 @@
 import { BufferAttribute, DoubleSide } from 'three';
+import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 
 // City Drive's surfaces up close: weathering on walls (grime at the foot, rain streaks, faded
 // patches) and rooms behind the windows (an "interior mapping" shader: each window looks into a
@@ -132,6 +133,7 @@ function patchHeroMaterial( material, glass ) {
 
 	material.onBeforeCompile = shader => {
 
+		if ( ! glass ) Object.assign( shader.uniforms, litUniforms );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute float above;
@@ -147,7 +149,7 @@ vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 varying float vAbove;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-${ SURFACE_GLSL }` )
+${ glass ? '' : LIT_PARS }${ SURFACE_GLSL }` )
 			.replace( '#include <map_fragment>', glass ? `#include <map_fragment>
 vec3 roomLight;
 {
@@ -160,13 +162,18 @@ vec3 roomLight;
 	roomLight = roomColour( fract( room ), dir, floor( room ) );
 	diffuseColor.rgb *= 0.15;
 }` : `#include <map_fragment>
-diffuseColor.rgb = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vAbove, 0.0 );` )
+diffuseColor.rgb = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vAbove, 0.0 );
+// (The block's own street, gold once it's driven.)
+if ( vAbove < 0.6 && vWorldNormal.y > 0.9 ) {
+	vec2 at = vWorldPos.xz;
+	${ LIT_COLOUR }
+}` )
 			.replace( '#include <emissivemap_fragment>', glass ? `#include <emissivemap_fragment>
 {
 	vec3 view = normalize( vWorldPos - cameraPosition );
 	float facing = abs( dot( view, normalize( vWorldNormal ) ) );
 	totalEmissiveRadiance += roomLight * mix( 0.25, 0.85, facing );
-}` : '#include <emissivemap_fragment>' );
+}` : LIT_GLOW );
 
 	};
 
