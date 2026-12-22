@@ -1952,7 +1952,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
-		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
+		// raised part begins; `laid`, `hedges`: what's before its built-out fronts (fronts.js); `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
 		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
@@ -2005,6 +2005,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		}
 
 		// Its walls on a street, built out from the wall (fronts.js).
+		const mine = footprints[ footprints.length - 1 ];
 		const fronts = streets && ! raised && ! parkade && ! store && ! onWater && ! onWorks && hasFront( name ) ? new Map() : null;
 		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ] } );
 		for ( let i = 0; i < p.length; i ++ ) {
@@ -2032,7 +2033,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				const lean = roof ? ( ( b.x - a.x ) * box.dir.x + ( b.y - a.y ) * box.dir.y ) / length : 0, end = roof && roof[ 0 ] === 'gabled' && Math.abs( lean ) < 0.3;
 				// (A gable's own wall is the footprint's box's end, which can stand a little out from this one.)
 				const past = end ? Math.abs( ( box.middle.x - a.x ) * ( b.y - a.y ) - ( box.middle.y - a.y ) * ( b.x - a.x ) ) / length * - 1 + box.halfLength + Math.abs( lean ) * box.halfWidth : 0;
-				raiseFront( { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const yard = raiseFront( { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				( mine.laid ??= [] ).push( ...yard.laid );
+				( mine.hedges ??= [] ).push( ...yard.hedges );
 				continue;
 
 			}

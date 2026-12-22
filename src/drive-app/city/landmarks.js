@@ -28,6 +28,8 @@ const ICONS = [
 	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
+	// San Francisco's (scripts/blender/san-francisco.py).
+	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 ];
 const loading = {};
 

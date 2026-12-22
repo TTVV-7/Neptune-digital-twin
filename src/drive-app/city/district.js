@@ -563,6 +563,8 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 	for ( const f of footprints ?? [] ) {
 
 		if ( ++ turn % 8 === 0 ) yield;
+		if ( f.laid ) paving.push( ...f.laid );
+		for ( const [ x, y, foot, heading, thick, tall, length ] of f.hedges ?? [] ) if ( ! roadsNear( x, y ) && ! built( x, y, null, 0.2 ) ) panel( 'hedge', x, foot - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15, length, pick( FENCE_STYLES.hedge.colours, f.index, 19 ) );
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
 		const c = f.p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( f.p.length );
 		if ( skip?.( c.x, c.y ) ) continue;
@@ -614,14 +616,16 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 
 		const [ dx, dy ] = spot( front, door );
 		const g = at( dx, dy );
+		// (A front built out from the wall has its own steps, drive and hedge: fronts.js. It keeps its back yard.)
+		const plainFront = ! f.laid;
 		// Steps, and on some a porch over them.
 		const stoop = 0.3 + hash( id, 2 ) * 0.45;
 		const trim = pick( [ 0xe9e6dc, 0xd9d4c6, 0x8a6b4a, 0xb9b6ad ], id, 3 );
 		const [ sx, sy ] = spot( front + 0.6, door );
-		box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
+		if ( plainFront ) box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
 		const [ tx, ty ] = spot( front + 1.4, door );
-		if ( depth > 2 ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
-		if ( hash( id, 4 ) < 0.38 && depth > 2.4 ) {
+		if ( plainFront && depth > 2 ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
+		if ( plainFront && hash( id, 4 ) < 0.38 && depth > 2.4 ) {
 
 			const wide = 2.6 + hash( id, 5 ) * Math.min( 3, half );
 			const [ px, py ] = spot( front + 0.8, door );
@@ -637,10 +641,10 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 
 		// The front path.
 		const lane = pick( PATHS, id, 6 );
-		if ( depth > 1.8 ) strip( front + 1.5, edge + 0.6, door, 1.1 + hash( id, 7 ) * 0.3, lane );
+		if ( plainFront && depth > 1.8 ) strip( front + 1.5, edge + 0.6, door, 1.1 + hash( id, 7 ) * 0.3, lane );
 		// A driveway down one side, on some, with a car on most of those.
 		let drive = null;
-		if ( hash( id, 8 ) < 0.55 && depth > 5.5 ) {
+		if ( plainFront && hash( id, 8 ) < 0.55 && depth > 5.5 ) {
 
 			const s = ( hash( id, 9 ) < 0.5 ? - 1 : 1 ) * ( half + 1.9 );
 			const clear = [ front - 2, front + 2, edge - 1 ].every( d => {
@@ -668,7 +672,7 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 		// Along the front of the lot: a hedge, a fence or a low wall (or nothing), open at the path
 		// and the driveway.
 		const kind = hash( Math.floor( id / 3 ), 16 ) < 0.22 ? hash( Math.floor( id / 3 ), 17 ) : hash( id, 17 );
-		if ( kind > 0.3 && depth > 2.5 ) {
+		if ( plainFront && kind > 0.3 && depth > 2.5 ) {
 
 			const width = Math.min( half + 2.6, 9.5 );
 			const pieces = Math.max( 2, Math.round( width * 2 / 2.4 ) );
@@ -718,7 +722,7 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 		}
 
 		// Shrubs under the windows.
-		const bushes = Math.floor( hash( id, 20 ) * 4 );
+		const bushes = plainFront ? Math.floor( hash( id, 20 ) * 4 ) : 0;
 		for ( let i = 0; i < bushes; i ++ ) {
 
 			const s = ( hash( id, 21 + i ) - 0.5 ) * half * 1.9;
@@ -763,7 +767,7 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 			}
 
 			// A tree in the front yard of some, where it's deep enough.
-			if ( depth > 6 && hash( id, 97 ) < 0.35 ) {
+			if ( plainFront && depth > 6 && hash( id, 97 ) < 0.35 ) {
 
 				const s = ( door > 0 ? - 1 : 1 ) * ( 1.5 + hash( id, 98 ) * half * 0.7 );
 				const [ x, y ] = spot( front + depth * 0.55, s );

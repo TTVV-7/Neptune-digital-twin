@@ -35,6 +35,18 @@ export const ICON_PLACES = [
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 24, heading: 154.7, size: [ 44, 44 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
+	// San Francisco (models: scripts/blender/san-francisco.py).
+	{ id: 'transamerica-pyramid', lat: 37.795167, lon: - 122.402786, reach: 34, heading: 261, size: [ 55, 55 ], clear: [ - 24, - 24, 24, 24 ] },
+	{ id: 'coit-tower', lat: 37.802373, lon: - 122.405833, reach: 14, heading: 166, size: [ 22, 22 ], clear: [ - 8, - 8, 8, 8 ], summit: true },
+	{ id: 'ferry-building', lat: 37.795538, lon: - 122.393431, reach: 105, heading: 233.7, size: [ 57, 202 ], clear: [ - 30, - 70, 36, 70 ] },
+	{ id: 'palace-of-fine-arts', lat: 37.802919, lon: - 122.448403, reach: 80, heading: 82, size: [ 100, 160 ], clear: [ - 32, - 85, 40, 85 ] },
+	{ id: 'sf-city-hall', lat: 37.779273, lon: - 122.419257, reach: 66, heading: 80.9, size: [ 98, 128 ], clear: [ - 40, - 40, 40, 40 ] },
+	{ id: 'grace-cathedral', lat: 37.791851, lon: - 122.413503, reach: 50, heading: 81.2, size: [ 100, 46 ], clear: [ - 44, - 20, 44, 20 ] },
+	{ id: 'saints-peter-and-paul', lat: 37.801589, lon: - 122.410272, reach: 27, heading: 171, size: [ 49, 42 ], clear: [ - 18, - 12, 18, 12 ] },
+	{ id: 'salesforce-tower', lat: 37.789771, lon: - 122.396915, reach: 32, heading: 128.5, size: [ 58, 55 ], clear: [ - 20, - 20, 20, 20 ] },
+	{ id: 'sutro-tower', lat: 37.755205, lon: - 122.452826, reach: 26, heading: 90, size: [ 46, 46 ], clear: [ - 18, - 18, 18, 18 ], summit: true },
+	{ id: 'dragon-gate', lat: 37.79072, lon: - 122.40556, reach: 11, heading: 171, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'sentinel-building', lat: 37.796542, lon: - 122.405046, reach: 13, heading: 0, size: [ 17, 18 ], clear: [ - 7, - 7, 7, 8 ] },
 ];
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark is part of it.

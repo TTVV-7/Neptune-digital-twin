@@ -16,7 +16,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const GROUND = 0, WINDOW = 1, BLANK = 2, WAY_IN = 3, GARAGE = 4, TOP = 4, BAY_WINDOW = 5;
 // sf_trim's.
 const FRIEZE = 0, GABLE = 1, SHOP = 2, SHOP_DOOR = 3, TILES = 4;
-const WHITE = new Color( '#efede6' ), STEP = new Color( '#a39c92' ), CREAM = new Color( '#e9e1cf' );
+const WHITE = new Color( '#efede6' ), STEP = new Color( '#a39c92' ), CREAM = new Color( '#e9e1cf' ), PAVED = new Color( '#b1ada3' );
 const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43758.5453 ) % 1 + 1 ) % 1;
 
 // What each kind of house does with its front. bay: how deep, how much of that its slanting sides take (1: 45 degrees, 0.1:
@@ -31,6 +31,8 @@ export const hasFront = name => name in KINDS;
 
 // ctx: { walls, plain, roofs, kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
+// Returns what's in front of it, for district.js: what it paved ( laid: [ east, north, heading, across, along ] each ) and
+// where its hedges go ( [ east, north, foot, heading, thick, tall, length ] ).
 export function raiseFront( ctx, a, b, street ) {
 
 	const { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
@@ -121,6 +123,9 @@ export function raiseFront( ctx, a, b, street ) {
 
 	outline.push( [ L, 0 ] );
 	if ( ! roof ) edge(); else { if ( roof.gable ) gable(); eaves(); }
+	const laid = [], hedges = [];
+	if ( street.room > 0.9 && street.room < 14 ) yard();
+	return { laid, hedges };
 
 	// The false front over the eave: a frieze and a crown that go round the bays, and a top to look down on.
 	function edge() {
@@ -191,6 +196,45 @@ export function raiseFront( ctx, a, b, street ) {
 			if ( ! TOUCH ) plain.slab( spot( ...p, eave - 0.3 ), spot( ...q_, eave - 0.3 ), spot( ...s, eave - 0.12 ), spot( ...r, eave - 0.12 ), trim );
 			flat( ...r, ...s, eave - 0.12, eave + 0.1, trim );
 			plain.slab( spot( ...r, eave + 0.1 ), spot( ...s, eave + 0.1 ), spot( ...q_, eave + 0.2 ), spot( ...p, eave + 0.2 ), trim );
+
+		}
+
+	}
+
+	// Between it and the sidewalk: concrete up to the garage and the door, and a low clipped hedge behind a kerb
+	// along the rest.
+	function yard() {
+
+		const end = street.room + 0.5, parts = Math.max( 1, Math.round( end / 3 ) );
+		const high = ( u, o ) => at( a.x + ux * u + nx * o, a.y + uy * u + ny * o );
+		const ways = ground.flatMap( ( what, k ) => what === GARAGE || shop || street.room < 1.6 ? [ [ k * W, ( k + 1 ) * W ] ] : k === door ? [ [ ( k + 0.5 ) * W - 0.75, ( k + 0.5 ) * W + 0.75 ] ] : [] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
+		for ( const [ u0, u1 ] of ways ) {
+
+			for ( let i = 0; i < parts; i ++ ) {
+
+				const o0 = end * i / parts, o1 = end * ( i + 1 ) / parts, y = ( u, o ) => high( u, o ) + 0.07;
+				plain.slab( spot( u0, o1, y( u0, o1 ) ), spot( u1, o1, y( u1, o1 ) ), spot( u1, o0, y( u1, o0 ) ), spot( u0, o0, y( u0, o0 ) ), PAVED );
+
+			}
+			const u = ( u0 + u1 ) / 2, o = end / 2;
+			laid.push( [ a.x + ux * u + nx * o, a.y + uy * u + ny * o, Math.atan2( nx, ny ), u1 - u0, end ] );
+
+		}
+
+		if ( shop || street.room < 1.6 || TOUCH || chance( index, 5 ) < 0.35 ) return;
+		// (One hedge to each gap between the ways in, as deep as a metre and a bit.)
+		const back = street.room - 0.35, deep = Math.min( back, 1 );
+		let u0 = 0.15;
+		for ( const u1 of [ ...ways.map( way => way[ 0 ] - 0.1 ), L - 0.15 ] ) {
+
+			const next = ways.find( way => way[ 1 ] > u0 && way[ 0 ] >= u1 )?.[ 1 ] ?? L;
+			if ( u1 - u0 > 0.7 ) {
+
+				const u = ( u0 + u1 ) / 2, o = back - deep / 2, g = [ high( u0, o ), high( u1, o ) ];
+				hedges.push( [ a.x + ux * u + nx * o, a.y + uy * u + ny * o, Math.min( ...g ), Math.atan2( nx, ny ), deep, 0.55 + chance( index, 6 ) * 0.5 + Math.abs( g[ 0 ] - g[ 1 ] ), u1 - u0 ] );
+
+			}
+			u0 = next + 0.1;
 
 		}
 
