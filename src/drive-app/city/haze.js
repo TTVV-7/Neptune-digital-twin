@@ -80,6 +80,11 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
 		float toSun = max( dot( vFogRel / max( dist, 1e-3 ), hazeSun.xyz ), 0.0 );
 		vec3 air = fogColor * ${ AIR_TINT };
+	#ifdef TONE_MAPPING
+		// (A phone draws straight to the screen, and three.js adds fog after the picture's finish: so the
+		// haze gets it here, as the sky's foot does, or the far ground ends in a paler band.)
+		air = linearToOutputTexel( vec4( toneMapping( sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb * ${ AIR_TINT } ), 1.0 ) ).rgb;
+	#endif
 		gl_FragColor.rgb = mix( gl_FragColor.rgb, air, fogFactor );
 	}
 #endif
