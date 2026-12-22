@@ -1,4 +1,6 @@
 import './print-view.css';
+import { inUse } from './map-choice.js';
+import { CREDITS } from './vancouver/credits.js';
 import { Raycaster, Vector2, Vector3 } from 'three';
 import { SITE } from './config.js';
 import { enuToLocal, localToEnu } from './geo.js';
@@ -743,7 +745,7 @@ export function setUpPrintView( { scene, camera, renderer, canvas, models, layou
 	// A sheet as a page (print-sheet.js), with the plan's picture (at dpi) and the sections' pictures.
 	async function pageFor( s, number, count, dpi = DPI ) {
 
-		const page = sheetPage( s, { number, count, drawing: planDrawing( s ), key: layerKey() } );
+		const page = sheetPage( s, { number, count, drawing: planDrawing( s ), key: layerKey(), credits: inUse.own ? `Map: ${ CREDITS.map( c => c.text ).join( ', ' ) }` : '' } );
 		const picture = planPicture( s, dpi );
 		const { viewport: v } = page.layout;
 		page.images.push( { bytes: picture.bytes, url: picture.url, type: 'jpg', x: v.x, y: v.y, w: v.w, h: v.h } );

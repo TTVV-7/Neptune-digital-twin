@@ -72,11 +72,12 @@ def load_all():
 	city = move( city, CITY_SHIFT )
 	D[ 'footprints' ] = city, None, shapely.STRtree( city )
 
-	def lines( name, kind, props ):
+	def lines( name, kind, props, but = set() ):
 
 		for f in json.load( open( f'{ work }/{ name }.geojson' ) )[ 'features' ]:
 			if not f[ 'geometry' ]: continue
 			g, p = f[ 'geometry' ], f[ 'properties' ]
+			if course( g ) in but: continue
 			for c in { 'LineString': [ g[ 'coordinates' ] ], 'MultiLineString': g[ 'coordinates' ] }.get( g[ 'type' ], [] ):
 				a = np.array( [ q[ :2 ] for q in c ] )
 				a = np.column_stack( xy( a[ :, 0 ], a[ :, 1 ] ) ) + CITY_SHIFT
@@ -92,14 +93,16 @@ def load_all():
 
 	D[ 'pipes' ], D[ 'city' ], D[ 'street-trees' ] = defaultdict( list ), defaultdict( list ), defaultdict( list )
 	year = lambda p: int( p[ 'installation_date' ][ :4 ] ) if p.get( 'installation_date' ) else 0
-	known = lambda v: '' if not v or v.lower() in ( 'blank', 'unknown', 'none' ) else v
+	known = lambda v: '' if not v or v.lower() in ( 'blank', '<blank>', 'unknown', 'none' ) else v
 	water = lambda p: { 'mm': p.get( 'diameter_mm' ) or 0, 'mat': known( p.get( 'material' ) ), 'year': year( p ) }
 	sewer = lambda p: { 'type': known( p.get( 'effluent_type' ) ), 'mat': known( p.get( 'material' ) ) }
 	lines( 'water-distribution-mains', 'water', water )
 	lines( 'water-transmission-mains', 'transmission', water )
 	lines( 'dedicated-fire-protection-systems-dfps-water-mains', 'fire', water )
 	lines( 'abandoned-water-mains', 'dead-water', water )
-	lines( 'sewer-mains', 'sewer', sewer )
+	# The city lists nearly every Metro Vancouver trunk among its own sewers too: each drawn once, a trunk.
+	trunks = { course( f[ 'geometry' ] ) for f in json.load( open( f'{ work }/gvrd-sewer-trunk-mains.geojson' ) )[ 'features' ] if f[ 'geometry' ] }
+	lines( 'sewer-mains', 'sewer', sewer, trunks )
 	lines( 'gvrd-sewer-trunk-mains', 'trunk', sewer )
 	lines( 'street-lighting-conduits', 'duct', lambda p: { 'mat': known( p.get( 'wireset_type' ) ) } )
 	lines( 'street-lighting-abandoned-conduits', 'dead-duct', lambda p: { 'mat': known( p.get( 'wireset_type' ) ) } )
@@ -126,6 +129,14 @@ def load_all():
 		lots += [ p for p in ( g.geoms if g.geom_type == 'MultiPolygon' else [ g ] ) if p.area > 20 ]
 	lots = np.array( lots, dtype = object )
 	D[ 'lots' ] = lots, None, shapely.STRtree( lots )
+
+
+def course( g ):
+
+	"""Where a line runs, the same whichever way it was drawn."""
+
+	c = json.dumps( g[ 'coordinates' ] )
+	return min( c, json.dumps( g[ 'coordinates' ][ ::-1 ] ) )
 
 
 def put( index, x, y, what ):
@@ -480,6 +491,7 @@ def tile( job ):
 		xs = flat( a, x0, y0 )
 		if len( xs ) < 4: continue
 		by = t.get( 'by', 0 )
+		mark = [ t[ 'guessed' ] ] if t.get( 'guessed' ) else []
 		if kind in ( 'sewer', 'trunk', 'dead-sewer' ):
 			item = [ xs, t[ 'type' ], t[ 'mat' ] ]
 			if by:
@@ -490,10 +502,13 @@ def tile( job ):
 					g = bare( a[ [ 0, -1 ], 0 ], a[ [ 0, -1 ], 1 ] )
 					least = - 1.5 if t[ 'type' ] == 'Culvert' else 0.2
 					if not all( least < g[ k ] - ends[ k ] < 20 for k in ( 0, 1 ) ): ends = [ None, None ]
-				item += [ t[ 'mm' ], t[ 'year' ], *( None if e is None else round( e * 100 ) for e in ends ), by ]
+				item += [ t[ 'mm' ], t[ 'year' ], *( None if e is None else round( e * 100 ) for e in ends ), by, *mark ]
 			buried[ kind ].append( item )
-		elif kind in ( 'duct', 'dead-duct' ): buried[ kind ].append( [ xs, t[ 'mat' ] ] + ( [ t[ 'mm' ], by ] if by else [] ) )
-		else: buried[ kind ].append( [ xs, t[ 'mm' ], t[ 'mat' ], t[ 'year' ] ] + ( [ by ] if by else [] ) )
+		elif kind in ( 'duct', 'dead-duct' ): buried[ kind ].append( [ xs, t[ 'mat' ] ] + ( [ t[ 'mm' ], by, *mark ] if by else [] ) )
+		else: buried[ kind ].append( [ xs, t[ 'mm' ], t[ 'mat' ], t[ 'year' ] ] + ( [ by, *mark ] if by else [] ) )
+	# The city's copies of trunks that aren't drawn to quite the same figures are the same here.
+	trunk = [ item[ 0 ] for item in buried.get( 'trunk', [] ) ]
+	if trunk and 'sewer' in buried: buried[ 'sewer' ] = [ item for item in buried[ 'sewer' ] if len( item ) > 3 or item[ 0 ] not in trunk ]
 	for s, t in spots( 'power', more = lambda t: t[ 'kind' ] == 'cable' ):
 		c = s.interpolate( 0.5, normalized = True )
 		if inside( c.x, c.y ): buried[ 'power' ].append( [ flat( s.coords, x0, y0 ), t.get( 'voltage' ) or '', t.get( 'operator' ) or '' ] )

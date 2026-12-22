@@ -5,7 +5,7 @@ import { button, createLayoutsDialog, el } from './cloud-dialog.js';
 import { createPremium } from './premium.js';
 import { agreeNote, BUILD_APP } from './product.js';
 import { blankOf, slopeParam } from './blank-site.js';
-import { MAP } from './map-choice.js';
+import { MAP, inUse } from './map-choice.js';
 
 // Your account, when the site runs on its Cloudflare Worker (worker/index.js): sign in with
 // Google, save layouts to your account, open them on another computer, and share a read-only
@@ -142,9 +142,18 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 	const status = el( 'p', 'cloud-status' );
 	status.setAttribute( 'role', 'status' );
 	// Running without Google's tiles, but your account comes with a key: offer to reload.
+	const showGoogles = () => {
+
+		// (Said in the address where our own map might be what's chosen by now.)
+		const url = new URL( window.location.href );
+		if ( ! inUse.own ) return window.location.reload();
+		url.searchParams.set( 'map', 'google' );
+		window.location.assign( url.href );
+
+	};
 	const tilesNote = el( 'p', 'note tiles-note' );
 	tilesNote.hidden = true;
-	tilesNote.append( 'Your account comes with Google\'s 3D tiles.', button( 'Reload to show them', () => window.location.reload(), 'link' ) );
+	tilesNote.append( 'Your account comes with Google\'s 3D tiles.', button( 'Reload to show them', showGoogles, 'link' ) );
 	area.append( signedOut, signedIn, status, tilesNote );
 	document.querySelector( '#library footer' ).append( area );
 
@@ -341,7 +350,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 			}
 
-			tilesNote.hidden = ! res.hasMapsKey || !! tiles || !! SITE.blank;
+			// (Our own Vancouver standing in for Google's still leaves Google's to load.)
+			tilesNote.hidden = ! res.hasMapsKey || ( !! tiles && ! ( MAP === 'google' && inUse.own ) ) || !! SITE.blank;
 
 		} catch ( err ) {
 
@@ -677,7 +687,8 @@ export async function setUpCloud( { layout, models, sidebar, library, tiles, toa
 
 	function safe( data ) {
 
-		const empty = ! data || ( data.items.length === 0 && Object.keys( data.extras ?? {} ).length === 0 );
+		// (The origin's only where level 0 is: nothing anyone placed.)
+		const empty = ! data || ( data.items.length === 0 && Object.keys( data.extras ?? {} ).every( key => key === 'origin' ) );
 		return empty || ( link && fingerprint( data ) === link.fingerprint );
 
 	}

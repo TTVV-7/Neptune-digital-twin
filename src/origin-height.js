@@ -1,7 +1,7 @@
 import { Raycaster, Vector3 } from 'three';
 import { bareGround } from './bare-ground.js';
 import { rememberSiteHeight } from './product.js';
-import { sameOrigin, originOf, MEASURE } from './origin-design.js';
+import { fromGround, isOnGround, onGround, sameOrigin, originOf, MEASURE } from './origin-design.js';
 
 // World Drive Build on the map: level 0 is the ground at the site point, as on a blank site, so a
 // level typed from the drawings (a pour's bottom at EL 2.618 with the datum set to the site point's
@@ -21,22 +21,32 @@ import { sameOrigin, originOf, MEASURE } from './origin-design.js';
 // typed levels now sits that much lower relative to the map's ground than it did. Said once, when
 // it's opened.
 
-export function setUpOriginHeight( { site, tiles, layout, models, showBanner, toast, flushSaves = async () => {} } ) {
+//
+// Our own Vancouver (own) is always placed with level 0 on the ground there, so there's nothing to
+// measure; its projects keep { ground: true, lat, lon }, which on Google's map means the height is
+// still to be taken but the levels are already right.
+
+export function setUpOriginHeight( { site, tiles, own = false, layout, models, showBanner, toast, flushSaves = async () => {} } ) {
 
 	if ( ! tiles || site.blank ) return null;
+	if ( own ) return keepOrigin( { site, layout, models } );
 	// The height this page's tiles were placed with (null: the ellipsoid, nothing kept yet).
 	const placed = Number.isFinite( site.height ) ? site.height : null;
 	// Whether the layout now shown came with an origin (see load).
 	let carried = false;
+	// Whether it was laid out with level 0 on the ground, its height not known (our own map).
+	let grounded = false;
 	let measuring = null;
 
 	layout.registerExtra( 'origin', {
-		save: () => placed === null ? null : originOf( site, placed ),
+		save: () => placed !== null ? originOf( site, placed ) : grounded ? onGround( site ) : null,
 		load: ( data, { merge = false } = {} ) => {
 
 			// Imported from a file: the file's own origin says nothing about this site.
 			if ( merge ) return;
 			carried = true;
+			// (Moved here from another place, too: its height is to be taken here.)
+			grounded = fromGround( data ) && ! sameOrigin( data, site );
 			if ( ! sameOrigin( data, site ) ) return;
 			const height = Math.round( data.height * 100 ) / 100;
 			if ( placed !== null && Math.abs( height - placed ) < 0.01 ) return;
@@ -48,6 +58,7 @@ export function setUpOriginHeight( { site, tiles, layout, models, showBanner, to
 		clear: () => {
 
 			carried = false;
+			grounded = false;
 
 		},
 	} );
@@ -128,7 +139,7 @@ export function setUpOriginHeight( { site, tiles, layout, models, showBanner, to
 			const height = Math.round( ( ( placed ?? 0 ) + middle ) * 100 ) / 100;
 			rememberSiteHeight( site, height );
 			const empty = ! models.entries.some( e => e.params || e.library || e.url );
-			if ( empty ) {
+			if ( empty || grounded ) {
 
 				reloadOnce( 'Setting level 0 to the ground here…' );
 
@@ -191,6 +202,42 @@ export function setUpOriginHeight( { site, tiles, layout, models, showBanner, to
 		measure,
 		afterLoad,
 	};
+
+}
+
+// On our own Vancouver: what a project has kept is kept, and one with nothing is marked as laid out
+// from the ground, unless it's an old one with things at levels from who knows where.
+function keepOrigin( { site, layout, models } ) {
+
+	let kept = null;
+	let old = false;
+	let came = false; // with an origin, if another place's
+	layout.registerExtra( 'origin', {
+		save: () => kept ?? ( old ? null : onGround( site ) ),
+		load: ( data, { merge = false } = {} ) => {
+
+			if ( merge ) return;
+			came = fromGround( data );
+			kept = sameOrigin( data, site ) || isOnGround( data, site ) ? data : null;
+
+		},
+		clear: () => {
+
+			kept = null;
+			old = false;
+			came = false;
+
+		},
+	} );
+	function afterLoad() {
+
+		if ( layout.loading ) return setTimeout( afterLoad, 200 );
+		old = ! came && models.entries.some( typedLevel );
+
+	}
+
+	layout.onReplace?.( () => queueMicrotask( afterLoad ) );
+	return { height: null, measure: async () => null, afterLoad };
 
 }
 

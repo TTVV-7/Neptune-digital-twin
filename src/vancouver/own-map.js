@@ -9,6 +9,7 @@ import {
 	LineSegments,
 	LinearFilter,
 	LinearMipmapLinearFilter,
+	Matrix4,
 	Mesh,
 	MeshLambertMaterial,
 	NearestFilter,
@@ -19,6 +20,7 @@ import {
 	Vector4,
 } from 'three';
 import { useFastRaycast } from '../raycast.js';
+import { CREDITS } from './credits.js';
 import { TILE, frameOf, tileOf } from './frame.js';
 import { createMaterials } from './materials.js';
 
@@ -54,15 +56,6 @@ const LOOK = 0.15; // s between looks at what's wanted
 const FOG = [ 4000, 24000 ];
 const CELL = 250;
 
-export const CREDITS = [
-	{ text: 'City of Vancouver open data', href: 'https://opendata.vancouver.ca/pages/licence/' },
-	{ text: 'Burnaby', href: 'https://data.burnaby.ca/pages/open-government-licence' },
-	{ text: 'New Westminster', href: 'https://opendata.newwestcity.ca/' },
-	{ text: 'District of North Vancouver', href: 'https://geoweb.dnv.org/data/' },
-	{ text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
-	{ text: 'Lidar: Natural Resources Canada', href: 'https://open.canada.ca/en/open-government-licence-canada' },
-];
-
 export class OwnMap extends EventDispatcher {
 
 	// site: { lat, lon }; scene for its haze; base: where the tiles are; onError( error ) when none load.
@@ -73,6 +66,8 @@ export class OwnMap extends EventDispatcher {
 		this.camera = camera;
 		this.group = new Group();
 		this.group.name = 'our own Vancouver';
+		// (As 3d-tiles-renderer's group has: flatten.js presses the ground through it.)
+		this.group.matrixWorldInverse = new Matrix4();
 		this.root = null;
 		this.visibleTiles = new Set();
 		this.activeTiles = new Set();
@@ -88,11 +83,31 @@ export class OwnMap extends EventDispatcher {
 		this.anisotropy = Math.min( 8, renderer.capabilities.getMaxAnisotropy() );
 		this.wait = 0;
 		this.last = performance.now();
-		this.failures = 0;
+		this.failures = new Map(); // a piece's key -> how many times running it's failed
 		this.eye = new Vector3();
 		this.fog = scene ? scene.fog = new Fog( 0xc6d8e4, ...FOG ) : null;
 		this.crew = new Crew( Math.max( 1, Math.min( lite ? 2 : 4, ( navigator.hardwareConcurrency ?? 4 ) - 1 ) ) );
-		this.ready = this.open().catch( error => this.onError( { tile: null, error } ) );
+		this.ready = this.start();
+
+	}
+
+	// Opened, tried again a little later each time it can't be.
+	async start() {
+
+		for ( let tries = 1; ; tries ++ ) {
+
+			try {
+
+				return await this.open();
+
+			} catch ( error ) {
+
+				this.onError( { tile: null, error } );
+				await new Promise( resolve => setTimeout( resolve, Math.min( 12000, 4000 * tries ) ) );
+
+			}
+
+		}
 
 	}
 
@@ -116,6 +131,7 @@ export class OwnMap extends EventDispatcher {
 		// (+X west, +Z north: geo.js.)
 		this.group.position.set( this.site.x, - level, - this.site.y );
 		this.group.updateMatrixWorld( true );
+		this.group.matrixWorldInverse.copy( this.group.matrixWorld ).invert();
 		this.root = { own: true };
 		this.dispatchEvent( { type: 'load-root-tileset' } );
 		this.loadFar();
@@ -136,6 +152,7 @@ export class OwnMap extends EventDispatcher {
 		try {
 
 			const { blocks, towers, bridges } = await this.ask( { what: 'far', i: 0, j: 0 } );
+			piece.failed = false;
 			const scene = new Group();
 			for ( const block of blocks ) scene.add( new Mesh( geometryOf( block ), this.materials.far ) );
 			// A little lower than the tiles' own ground, which covers its ragged edge.
@@ -154,6 +171,7 @@ export class OwnMap extends EventDispatcher {
 
 				mesh.position.y = 1.2;
 				mesh.userData.standing = true;
+				mesh.userData.deck = true;
 				scene.add( mesh );
 
 			}
@@ -168,6 +186,10 @@ export class OwnMap extends EventDispatcher {
 
 		} catch ( error ) {
 
+			// The near map does without it meanwhile.
+			piece.failed = true;
+			piece.tries = ( piece.tries ?? 0 ) + 1;
+			setTimeout( () => this.loadFar(), Math.min( 12000, 3000 * piece.tries ) );
 			this.onError( { tile: piece, error } );
 
 		}
@@ -274,7 +296,7 @@ export class OwnMap extends EventDispatcher {
 			piece.request = null;
 			if ( this.pieces.get( piece.key ) !== piece ) return freed( made );
 			this.build( piece, made );
-			this.failures = 0;
+			this.failures.delete( piece.key );
 
 		} catch ( error ) {
 
@@ -282,8 +304,9 @@ export class OwnMap extends EventDispatcher {
 			if ( error === GIVEN_UP ) return;
 			// Tried again when it's next looked for, a little later each time it fails.
 			piece.failed = true;
-			this.failures ++;
-			setTimeout( () => this.pieces.get( piece.key ) === piece && this.pieces.delete( piece.key ), Math.min( 60000, 3000 * this.failures ) );
+			const failures = ( this.failures.get( piece.key ) ?? 0 ) + 1;
+			this.failures.set( piece.key, failures );
+			setTimeout( () => this.pieces.get( piece.key ) === piece && this.pieces.delete( piece.key ), Math.min( 12000, 3000 * failures ) );
 			this.onError( { tile: piece, error } );
 
 		}
@@ -320,7 +343,8 @@ export class OwnMap extends EventDispatcher {
 		} else if ( what === 'buildings' ) {
 
 			for ( const mesh of made.meshes ) add( mesh, materials.buildings, true );
-			add( made.decks, materials.buildings, true );
+			const decks = add( made.decks, materials.buildings, true );
+			if ( decks ) decks.userData.deck = true;
 
 		} else if ( what === 'trees' || what === 'near-trees' ) {
 
@@ -328,7 +352,7 @@ export class OwnMap extends EventDispatcher {
 			for ( const mesh of made.meshes ) {
 
 				const trees = add( mesh, materials.leaves, true );
-				if ( trees ) trees.userData.passable = true;
+				if ( trees ) Object.assign( trees.userData, { passable: true, trees: { ...mesh.trees, down: new Map() } } );
 
 			}
 
@@ -598,27 +622,47 @@ class Crew {
 		this.next = 1;
 		this.hands = Array.from( { length: size }, () => {
 
-			const hand = { worker: new Worker( new URL( './tile-worker.js', import.meta.url ), { type: 'module' } ), waiting: [], doing: null };
-			hand.worker.onmessage = ( { data: { result, error } } ) => {
-
-				const { resolve, reject } = hand.doing;
-				hand.doing = null;
-				if ( error ) reject( new Error( error ) );
-				else resolve( result );
-				this.give( hand );
-
-			};
-			hand.worker.onerror = event => {
-
-				const job = hand.doing;
-				hand.doing = null;
-				job?.reject( new Error( event.message || 'the map\'s worker failed' ) );
-				this.give( hand );
-
-			};
+			const hand = { worker: null, waiting: [], doing: null };
+			this.start( hand );
 			return hand;
 
 		} );
+
+	}
+
+	start( hand ) {
+
+		const worker = hand.worker = new Worker( new URL( './tile-worker.js', import.meta.url ), { type: 'module' } );
+		let answered = false;
+		worker.onmessage = ( { data: { result, error } } ) => {
+
+			answered = true;
+			const { resolve, reject } = hand.doing;
+			hand.doing = null;
+			if ( error ) reject( new Error( error ) );
+			else resolve( result );
+			this.give( hand );
+
+		};
+		worker.onerror = event => {
+
+			const error = new Error( event.message || 'the map\'s worker didn\'t load' );
+			const job = hand.doing;
+			hand.doing = null;
+			if ( ! answered ) {
+
+				// Its script never came: another is started for the next thing asked, and what was asked of
+				// this one is asked again by whoever wanted it.
+				worker.terminate();
+				hand.worker = null;
+				for ( const waiting of hand.waiting.splice( 0 ) ) waiting.reject( error );
+
+			}
+
+			job?.reject( error );
+			this.give( hand );
+
+		};
 
 	}
 
@@ -652,6 +696,7 @@ class Crew {
 		hand.waiting.forEach( ( job, k ) => job.rank < hand.waiting[ best ].rank && ( best = k ) );
 		const job = hand.waiting.splice( best, 1 )[ 0 ];
 		hand.doing = job;
+		if ( ! hand.worker ) this.start( hand );
 		hand.worker.postMessage( { id: this.next ++, ...job.ask } );
 
 	}

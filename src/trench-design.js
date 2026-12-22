@@ -569,6 +569,8 @@ export function trenchSurfaceAt( geom, u, v, cap = Infinity ) {
 
 }
 
+const NARROWEST = 0.72; // m: a little over a cell's diagonal
+
 // How far inside the top of the trench's sides (u, v) is, where the ground is at `ground`
 // (excavation-design.js insideAt).
 export function trenchInside( geom, u, v, ground ) {
@@ -578,7 +580,9 @@ export function trenchInside( geom, u, v, ground ) {
 	const profile = geom.profileAt( full );
 	const lift = ground - groundAlong( geom, s );
 	const run = profile.profile === 'vertical' ? 0 : runAt( profile, full );
-	const side = insideSide( profile, geom.width / 2 + run - d, lift );
+	// (Never opened narrower than the ground's half-metre grid can show without a break, NARROWEST:
+	// what's dug, and its volume, are still the width asked for.)
+	const side = insideSide( profile, Math.max( geom.width / 2 + run, NARROWEST / 2 ) - d, lift );
 	const along = past > 0 ? - past : Math.min( s, geom.path.length - s );
 	return Math.min( side, insideSide( profile, run + along, lift ) );
 

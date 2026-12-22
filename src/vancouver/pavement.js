@@ -109,9 +109,11 @@ export function setUpPavement( { tiles, scene, terrain, getRoads, onUpdate } ) {
 		for ( const chunk of terrain.chunks.values() ) {
 
 			if ( ! chunk.ready ) continue;
-			const { base, surface, drawn, flip } = chunk;
+			// From the ground as it was: a flatten area's floor may be under the street already. (Clipped
+			// to the cut's edge only where it's cut clean along it.)
+			const { h0: base, surface, drawn, flip } = chunk;
 			const cells = Math.sqrt( flip.length ), nodes = cells + 1;
-			const corner = k => [ chunk.x( k ), drawn?.[ k ] ?? surface[ k ], chunk.z( k ), Math.max( 0, base[ k ] - surface[ k ] ), terrain.insideNode( chunk, k ) ];
+			const corner = k => [ chunk.x( k ), drawn?.[ k ] ?? surface[ k ], chunk.z( k ), Math.max( 0, base[ k ] - surface[ k ] ), terrain.isClean( chunk, k ) ? terrain.insideNode( chunk, k ) : 5 ];
 			for ( let lj = 0; lj < cells; lj ++ ) for ( let li = 0; li < cells; li ++ ) {
 
 				const k = lj * nodes + li;

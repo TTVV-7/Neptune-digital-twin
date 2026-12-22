@@ -1287,7 +1287,7 @@ class AreaFlatteningPlugin extends TileFlatteningPlugin {
 			positionsMap.set( tile, geomMap );
 			scene.traverse( c => {
 
-				if ( c.geometry ) geomMap.set( c.geometry, c.geometry.attributes.position.array.slice() );
+				if ( c.geometry && ! c.userData.trees ) geomMap.set( c.geometry, c.geometry.attributes.position.array.slice() );
 
 			} );
 
@@ -1312,7 +1312,8 @@ class AreaFlatteningPlugin extends TileFlatteningPlugin {
 		scene.traverse( c => {
 
 			const { geometry } = c;
-			if ( ! geometry ) return;
+			// (Our own map's trees are taken down whole: clear-trees.js.)
+			if ( ! geometry || c.userData.trees ) return;
 			_matrix.copy( c.matrixWorld );
 			if ( scene.parent !== null ) _matrix.premultiply( tiles.group.matrixWorldInverse );
 			_invMatrix.copy( _matrix ).invert();

@@ -161,20 +161,22 @@ function cleanName( name ) {
 // Why there's no 3D map (build.js's mapsReason), as the page says it. hidden: buying Build Pro is
 // hidden (premium.billing.hidden), so nothing says to go and get it; the Supporter Pass, sold on
 // World Drive, always is. (Its 50 views: build-plans.js's LIMITS, not imported: it imports this.)
-export function noMapReason( reason, plan, hidden = false ) {
+// own: our own Vancouver is there in its place, not flat ground.
+export function noMapReason( reason, plan, hidden = false, own = false ) {
 
 	const free = plan?.views?.limit;
+	const flat = words => own ? '' : words;
 	switch ( reason ) {
 
 		case 'used-up': return plan?.tier && plan.tier !== 'free'
 			? `You've used this month's ${ free } 3D map views. They start again on the 1st.`
-			: `You've used this month's ${ free ?? '' } free 3D map views. World Drive's Supporter Pass gives you 50 a month${ hidden ? '' : ', Build Pro 300' }. You can still lay out on flat ground.`;
-		case 'busy': return 'Today\'s free 3D map views are all taken. Try again tomorrow, or get World Drive\'s Supporter Pass. You can still lay out on flat ground.';
-		case 'owner-used-up': return 'This shared project opens on flat ground: its owner has used this month\'s 3D map views.';
-		case 'owner-free': return 'This shared project opens on flat ground: the 3D map comes with its owner\'s Supporter Pass or Build Pro.';
-		case 'unreachable': return 'Couldn\'t reach the server for the 3D map. You can still lay out on flat ground; reload to try again.';
-		case 'off': return 'The 3D map is off just now. You can still lay out on flat ground.';
-		default: return 'Sign in (top right) to load the 3D map of your site: the free plan has 15 views a month. Until then, lay out on flat ground.';
+			: `You've used this month's ${ free ?? '' } free 3D map views. World Drive's Supporter Pass gives you 50 a month${ hidden ? '' : ', Build Pro 300' }.${ flat( ' You can still lay out on flat ground.' ) }`;
+		case 'busy': return 'Today\'s free 3D map views are all taken. Try again tomorrow, or get World Drive\'s Supporter Pass.' + flat( ' You can still lay out on flat ground.' );
+		case 'owner-used-up': return ( own ? 'Google\'s 3D map isn\'t to be had for this shared project: ' : 'This shared project opens on flat ground: ' ) + 'its owner has used this month\'s 3D map views.';
+		case 'owner-free': return ( own ? 'Google\'s 3D map isn\'t to be had for this shared project: it' : 'This shared project opens on flat ground: the 3D map' ) + ' comes with its owner\'s Supporter Pass or Build Pro.';
+		case 'unreachable': return 'Couldn\'t reach the server for the 3D map. ' + ( own ? 'Reload to try again.' : 'You can still lay out on flat ground; reload to try again.' );
+		case 'off': return 'The 3D map is off just now.' + flat( ' You can still lay out on flat ground.' );
+		default: return 'Sign in (top right) to load the 3D map of your site: the free plan has 15 views a month.' + flat( ' Until then, lay out on flat ground.' );
 
 	}
 

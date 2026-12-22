@@ -13,15 +13,17 @@ import {
 import './vancouver.css';
 import { TILE, tileOf } from './frame.js';
 import { geometryOf } from './own-map.js';
-import { CITIES, GROUPS, SYSTEMS } from './utility-shapes.js';
+import { describe, describeRoad } from './describe.js';
+import { GROUPS, SYSTEMS } from './utility-shapes.js';
 import { hitsUtility } from './utility-hits.js';
-import { CLASS_COLOURS, CLASS_NAMES, CONDITION, RoadIndex, rankOf } from './road-index.js';
-import { WATER_COVER, specOf, thickness } from './road-specs.js';
+import { CLASS_COLOURS, CLASS_NAMES, RoadIndex, rankOf } from './road-index.js';
 import { setUpPavement } from './pavement.js';
 import { setFromView, worldPerPixel } from '../view-ray.js';
-import { feetInches, formatLength, isImperial, onUnits } from '../units.js';
+import { isImperial, onUnits } from '../units.js';
 import { useFastRaycast } from '../raycast.js';
 import { hideUnderEarthworks } from '../terrain.js';
+import { getKind } from '../kinds.js';
+import { passesHitFilters } from '../walk.js';
 
 // What's buried under our own Vancouver (docs/vancouver.md): water mains, sewers and drains, street
 // lighting's ducts, trunk mains, tunnels and old mains, as pipes in the ground. They're always
@@ -41,13 +43,14 @@ const REACH = 420, REACH_LITE = 220; // m from the camera
 const LOOK = 0.5; // s between looks at what's near
 const KEY = 'world-drive-build.utilities';
 const CLICK = 5; // px a press may move and still be a click
+const BLOCKED = { blocked: true }; // under(): one of the project's own things is in front
 const NEAR = 9; // px from a main's paint still a click on it
-export const WARNING = 'For planning only, never to dig by. Anything marked assumed isn\'t in the city\'s data, and gas, telecom, BC Hydro\'s and private lines aren\'t here at all. Call BC 1 Call (1-800-474-6886) before you dig.';
-const HINT = 'Click a painted line, a pipe in a pit, or a street, to see what it is.';
-const MATERIALS = { CI: 'cast iron', DI: 'ductile iron', ST: 'steel', AC: 'asbestos cement', PVC: 'PVC', HDPE: 'HDPE', PE: 'polyethylene', CONC: 'concrete', RC: 'reinforced concrete', VC: 'vitrified clay', CU: 'copper', BR: 'brick', CMP: 'corrugated metal', GI: 'galvanized iron', RPVC: 'rigid PVC', WOOD: 'wood stave', FRP: 'fibreglass', CIPP: 'lined (CIPP)' };
+export const WARNING = 'For planning only, never to dig by. Anything marked assumed isn\'t in the city\'s data. Missing: nearly all gas and BC Hydro lines (only a few big ones are here, from OpenStreetMap), telecom and private lines, every main of the City of North Vancouver, West Vancouver and UBC, and New Westminster\'s lighting ducts. Call BC 1 Call (1-800-474-6886) before you dig.';
+const HINT = 'Click a painted line, a pipe in a pit, or a street, to see what it is. Drag with the right button to look round.';
+const NONE = 'No water or sewer mains are published for here. That doesn\'t mean there are none.';
 
 // tiles: the OwnMap. getSeeBelow(): see-below.js's, for its button and for clicks through the ground.
-export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpdate, getGround, getSeeBelow, terrain = null, isBusy = () => false } ) {
+export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpdate, getGround, getSeeBelow, models = null, terrain = null, isBusy = () => false } ) {
 
 	if ( ! tiles?.isOwnMap ) return null;
 	const reach = tiles.reach.finest ? REACH : REACH_LITE;
@@ -86,6 +89,9 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		const x = tiles.site.x - at.x, y = tiles.site.y + at.z;
 		const up = camera.userData.plan ? 0 : Math.max( 0, at.y );
 		const [ ci, cj ] = tileOf( x, y );
+		// Whether the tile in the middle has any water or sewers: said where it has none.
+		const middle = near.get( `${ ci }_${ cj }` );
+		none.hidden = ! tiles.known.has( `${ ci }_${ cj }` ) || ( tiles.known.get( `${ ci }_${ cj }` ).buried && ( ! middle || middle.meshes.some( mesh => mesh.userData.utility === 'water' || mesh.userData.utility === 'sewer' ) ) );
 		const seen = new Set();
 		for ( let j = cj - 1; j <= cj + 1; j ++ ) for ( let i = ci - 1; i <= ci + 1; i ++ ) {
 
@@ -130,7 +136,8 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		for ( const [ name, { mesh, items, starts } ] of Object.entries( made.groups ) ) {
 
 			const pipe = new Mesh( geometryOf( mesh ), pipes );
-			Object.assign( pipe.userData, { utility: name, items, starts } );
+			// (inOrder: starts counts triangles, so they have to stay where they are: raycast.js.)
+			Object.assign( pipe.userData, { utility: name, items, starts, inOrder: true } );
 			tile.meshes.push( pipe );
 			tile.group.add( pipe );
 
@@ -210,10 +217,13 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 	panel.innerHTML = `
 		<header><h2>Utilities and roads</h2><button type="button" class="close" title="Close" aria-label="Close">×</button></header>
 		<div class="utility-rows"></div>
+		<p class="note utility-none" hidden></p>
 		<button type="button" class="utility-below"></button>
 		<div class="utility-info" role="status"></div>
 		<p class="note utility-warning"></p>`;
 	panel.querySelector( '.utility-warning' ).textContent = WARNING;
+	const none = panel.querySelector( '.utility-none' );
+	none.textContent = NONE;
 	document.body.append( panel );
 	const rows = panel.querySelector( '.utility-rows' );
 	const info = panel.querySelector( '.utility-info' );
@@ -332,12 +342,22 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		ndc.set( ( clientX - box.left ) / box.width * 2 - 1, 1 - ( clientY - box.top ) / box.height * 2 );
 		setFromView( raycaster, ndc, camera );
 		const meshes = [ ...near.values() ].flatMap( tile => tile ? tile.meshes.filter( mesh => mesh.visible ) : [] );
-		const ground = raycaster.intersectObjects( [ ...getGround() ], true ).find( hit => hit.object.isMesh && ! hit.object.userData.standing );
+		// The first thing there, but for what a pit has taken away: a building or a tree in front hides
+		// what's behind it, unless the ground's being seen through.
+		const through = !! getSeeBelow?.()?.on;
+		const ground = raycaster.intersectObjects( [ ...getGround() ], true ).find( hit => hit.object.isMesh && passesHitFilters( hit ) && ! ( through && hit.object.userData.standing ) );
 		const direct = raycaster.intersectObjects( meshes, false )[ 0 ];
+		// Something of the project's in front: the click is that's.
+		const things = ( models?.entries ?? [] ).filter( entry => ! getKind( entry.kind )?.altersMap && entry.pivot?.visible ).map( entry => entry.pivot );
+		const thing = raycaster.intersectObjects( things, true ).find( hit => hit.object.isMesh );
+		if ( thing && thing.distance < Math.min( ground?.distance ?? Infinity, direct?.distance ?? Infinity ) ) return BLOCKED;
 		// A pipe itself: in a pit, or through the ground while that's see-through.
-		if ( direct && ( getSeeBelow?.()?.on || ! ground || direct.distance < ground.distance ) ) return hitsUtility( direct.object, direct.faceIndex );
+		if ( direct && ( through || ! ground || direct.distance < ground.distance ) ) return hitsUtility( direct.object, direct.faceIndex );
 		if ( ! ground ) return null;
+		// On a bridge the street is the deck's; on a roof or a tree there's nothing to tell.
+		if ( ground.object.userData.standing && ! ground.object.userData.deck ) return null;
 		groundAt = ground.point;
+		if ( ground.object.userData.deck ) return null;
 		// Else the main whose paint is nearest where the click met the ground: the pipe under it.
 		const most = Math.max( 0.35, worldPerPixel( camera, ground.point, box.height ) * NEAR );
 		let best = null;
@@ -366,11 +386,13 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 
 			if ( item.manhole ) return;
 			const first = starts[ k ] * 3, last = ( starts[ k + 1 ] ?? array.length / 3 ) * 3;
-			// Each length of pipe is 8 sides of 2 triangles: its first corner and the same a ring on.
+			// Each length of pipe is 8 sides of 2 triangles: its line runs between their middles.
 			for ( let t = first; t < last; t += 48 ) {
 
+				// (The middle of each ring is half way to the corner across from its first.)
 				const a = array[ t ], b = array[ t + 4 ];
-				const ax = position.getX( a ), az = position.getZ( a ), dx = position.getX( b ) - ax, dz = position.getZ( b ) - az;
+				const ax = ( position.getX( a ) + position.getX( a + 4 ) ) / 2, az = ( position.getZ( a ) + position.getZ( a + 4 ) ) / 2;
+				const dx = ( position.getX( b ) + position.getX( b + 4 ) ) / 2 - ax, dz = ( position.getZ( b ) + position.getZ( b + 4 ) ) / 2 - az;
 				const l2 = dx * dx + dz * dz;
 				const s = l2 ? Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( z - az ) * dz ) / l2 ) ) : 0;
 				const away = Math.hypot( ax + dx * s - x, az + dz * s - z );
@@ -420,7 +442,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		for ( const [ what, value, assumed ] of lines.rows ) {
 
 			const dd = Object.assign( document.createElement( 'dd' ), { textContent: value } );
-			if ( assumed ) dd.append( Object.assign( document.createElement( 'em' ), { textContent: ' assumed' } ) );
+			if ( assumed ) dd.append( Object.assign( document.createElement( 'em' ), { textContent: ` ${ assumed === true ? 'assumed' : assumed }` } ) );
 			list.append( Object.assign( document.createElement( 'dt' ), { textContent: what } ), dd );
 
 		}
@@ -503,6 +525,11 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 
 	}
 
+	// With the panel open a click asks what's there: it doesn't take the mouse to look round by, which
+	// would leave the next click with nothing to point at. (Always asked before: it notes the click.)
+	const before = controls.canLockPointer;
+	controls.canLockPointer = e => before( e ) && ! open;
+
 	let press = null;
 	canvas.addEventListener( 'pointerdown', e => {
 
@@ -515,6 +542,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		press = null;
 		if ( ! open || ! from || from.busy || isBusy() || Math.hypot( e.clientX - from.x, e.clientY - from.y ) > CLICK ) return;
 		const hit = under( e.clientX, e.clientY );
+		if ( hit === BLOCKED ) return;
 		mark( hit );
 		asked ++;
 		if ( ! hit && groundAt ) markRoad( groundAt );
@@ -560,76 +588,6 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		},
 
 	};
-
-}
-
-// What a main or a manhole is: { title, rows: [ [ what, value, assumed? ] ] }. level: the scene's level
-// 0 above the sea.
-export function describe( item, level = null ) {
-
-	const long = m => isImperial() ? feetInches( m, 1 ) : formatLength( m, 1 );
-	const rows = [];
-	if ( item.manhole ) {
-
-		if ( item.el !== null ) rows.push( [ 'Cover level', `${ item.el.toFixed( 2 ) } m (as published)` ] );
-		rows.push( [ 'Depth', long( item.deep ), ! item.told ], [ 'From', CITIES[ item.by ] ] );
-		return { title: item.manhole, rows };
-
-	}
-
-	const kind = SYSTEMS[ item.system ];
-	const title = item.name || ( item.duct ? 'Abandoned duct' : item.sewer ? 'Abandoned sewer' : kind.one );
-	if ( item.system === 'tunnel' ) return { title, rows: [ [ 'Kind', item.tunnel === 'rail' ? 'rail tunnel' : `${ item.tunnel } tunnel` ], [ 'Depth to its top', long( item.cover ), true ] ] };
-	if ( item.mm ) rows.push( [ 'Size', `${ item.mm } mm` ] );
-	else rows.push( [ 'Size', `${ item.assumedMm } mm`, true ] );
-	if ( item.mat ) rows.push( [ item.system === 'duct' ? 'Wires' : 'Material', MATERIALS[ item.mat ] ?? String( item.mat ) ] );
-	if ( item.year ) rows.push( [ 'Laid', String( item.year ) ] );
-	if ( item.voltage ) rows.push( [ 'Voltage', `${ Number( item.voltage ) / 1000 || item.voltage } kV` ] );
-	if ( item.substance ) rows.push( [ 'Carries', item.substance ] );
-	if ( item.by ) rows.push( [ 'Operator', item.by ] );
-	if ( item.up !== undefined ) {
-
-		rows.push( [ 'Invert', `${ item.up.toFixed( 2 ) } m to ${ item.down.toFixed( 2 ) } m (as published)` ] );
-		rows.push( [ 'Ground to invert', `${ long( item.deep[ 0 ] ) } to ${ long( item.deep[ 1 ] ) }` ] );
-
-	} else rows.push( [ 'Cover over it', long( item.cover ), true ] );
-	if ( item.system === 'water' && WATER_COVER[ item.by ] ) rows.push( [ 'New mains need', `${ long( WATER_COVER[ item.by ][ 0 ] ) } of cover (${ WATER_COVER[ item.by ][ 1 ] })` ] );
-	rows.push( [ 'Length', long( item.long ) ] );
-	if ( item.by !== undefined ) rows.push( [ 'From', CITIES[ item.by ] ] );
-	return { title, rows };
-
-}
-
-// What a street is, and what its city's standards ask such a one to be built of: { title, rows, builds,
-// notes, source }. out: what's been dug out of its pavement on this site (pavement.js).
-export function describeRoad( road, out = null ) {
-
-	const long = m => isImperial() ? feetInches( m, 1 ) : formatLength( m, 1 );
-	const spec = specOf( road.city, road.key );
-	const rows = [ [ 'Class', road.class ], [ 'City', road.cityName ] ];
-	if ( road.truck ) rows.push( [ 'Truck route', road.truck === 1 ? 'yes' : 'restricted' ] );
-	if ( road.lanes ) rows.push( [ 'Lanes', String( road.lanes ) ] );
-	if ( road.width ) rows.push( [ 'Paved width', long( road.width ) ] );
-	if ( road.year ) rows.push( [ 'Built', String( road.year ) ] );
-	if ( road.pci ) rows.push( [ 'Pavement in 2023', CONDITION[ road.pci ] ] );
-	if ( spec?.traffic && ! spec.instead ) rows.push( [ 'Meant for', spec.traffic ] );
-	if ( spec?.width && ! spec.instead ) rows.push( [ 'New ones are', spec.width ] );
-	const made = { title: road.name || road.class, rows, builds: [], notes: [] };
-	if ( ! spec ) {
-
-		made.notes.push( 'No published standard for what a street of this class is built of.' );
-		return made;
-
-	}
-
-	const total = layers => isImperial() ? `${ ( thickness( layers ) / 25.4 ).toFixed( 0 ) }″` : `${ thickness( layers ) } mm`;
-	if ( spec.instead ) made.notes.push( `${ spec.instead }'s own pavement standard isn't in here yet. This is its neighbour's for the same kind of street, assumed in its place.` );
-	made.builds.push( { what: `${ spec.instead ? 'Assumed' : 'Least for a new one' }${ spec.sub ? `, ${ spec.sub }` : '' } (${ total( spec.layers ) })`, layers: spec.layers } );
-	for ( const [ what, layers ] of spec.others ?? [] ) made.builds.push( { what: `If ${ what } (${ total( layers ) })`, layers } );
-	if ( out?.area > 0.5 ) made.notes.push( `Dug out of it on this site, at the first thickness above: about ${ out.area.toFixed( 0 ) } m² of pavement, ${ out.asphalt.toFixed( 1 ) } m³ of asphalt, ${ out.base.toFixed( 1 ) } m³ of base and ${ out.subbase.toFixed( 1 ) } m³ of subbase.` );
-	made.notes.push( 'What the standard asks of new work, not what\'s there: an older street can be thicker, thinner or on concrete. Core it to know.' );
-	made.source = spec.document;
-	return made;
 
 }
 

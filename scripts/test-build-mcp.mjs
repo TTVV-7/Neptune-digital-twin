@@ -596,6 +596,8 @@ test( 'the tools lay out a site', async () => {
 	// item's by name; what's on a locked layer isn't moved or removed from here, as a locked item
 	// isn't; its layer unlocked, it moves.
 	const layered = ( await call( `/build/api/layouts/${ project }`, { headers: { Cookie: proCookie } } ) ).json.data;
+	// (Made here, its levels are from the ground at its site point: said, for whichever map opens it.)
+	assert.deepEqual( layered.extras.origin, { ground: true, lat: 49.2827, lon: - 123.1207 } );
 	layered.items[ 0 ].layer = 'l1';
 	layered.extras = { ...layered.extras, cadLayers: { layers: [ { id: 'l1', name: 'Existing services', colour: '#34d06b', locked: true } ], current: 'l1' } };
 	assert.equal( ( await call( `/build/api/layouts/${ project }`, { method: 'PUT', body: { data: layered }, headers: { Cookie: proCookie, Origin: server.base } } ) ).status, 200 );

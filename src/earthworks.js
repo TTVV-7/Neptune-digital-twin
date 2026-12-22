@@ -25,6 +25,7 @@ import { spliceEdges } from './polygon-edit.js';
 import { HOIST, STAIR_TOWER, hoist, stairTower } from './pit-access.js';
 import { CELL, CUT, MATERIALS, SWELL, Terrain, coneRadius, findMaterial, hideUnderEarthworks, insideRect, materialIndex, rectBounds, rectFrame, spread } from './terrain.js';
 import { addHitFilter } from './walk.js';
+import { setUpClearTrees } from './vancouver/clear-trees.js';
 import { useFastRaycast } from './raycast.js';
 import { drawnAfterGround } from './models.js';
 import { createPourStream } from './pour.js';
@@ -137,7 +138,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			object.userData.googleTile = true;
 			[ object.material ].flat().forEach( material => {
 
-				hideUnderEarthworks( material, terrain.mask );
+				// (Our own map's trees are taken down whole instead: clear-trees.js.)
+				if ( ! object.userData.trees ) hideUnderEarthworks( material, terrain.mask );
 				// And cut away with a pit in its section view.
 				clipTileMaterial( material );
 
@@ -148,6 +150,8 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 		tiles.addEventListener( 'load-model', ( { scene } ) => hide( scene ) );
 
 	}
+
+	setUpClearTrees( { tiles, terrain, onUpdate } );
 
 	// (On the stand-in too: the tests' stand-in for an overpass is marked as Google's mesh.)
 	addHitFilter( hit => ! ( hit.object.userData.googleTile && terrain.covers( hit.point ) ) );

@@ -61,7 +61,8 @@ import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
 import { MAP, OWN_COVERS, asMapped, inUse, setUpMapChoice, takePose } from './map-choice.js';
-import { CREDITS, OwnMap } from './vancouver/own-map.js';
+import { CREDITS } from './vancouver/credits.js';
+import { OwnMap } from './vancouver/own-map.js';
 import { setUpUtilities } from './vancouver/utilities.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
@@ -89,7 +90,7 @@ async function boot() {
 		if ( SITE.blank ) return start( null, 'World Drive Build', null );
 		// Our own Vancouver (map-choice.js): no key was asked for that either.
 		if ( MAP === 'own' ) return start( null, 'World Drive Build', null );
-		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true ) );
+		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true, OWN_COVERS ) );
 		return;
 
 	}
@@ -240,14 +241,28 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	} else if ( OWN_COVERS ) {
 
 		// Google's was asked for and couldn't be had: say why, on ours rather than flat ground.
-		if ( MAP === 'google' ) showBanner( `${ noKeySaying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' ) } Meanwhile, this is our own map of Vancouver.`, 15000 );
+		if ( MAP === 'google' ) showBanner( `${ noKeySaying } Meanwhile, this is our own map of Vancouver.`, 15000 );
 		inUse.own = true;
 		document.body.classList.add( 'own-map' );
+		const NOT_LOADING = 'Our map of Vancouver isn\'t loading';
+		let failing = false;
 		tiles = new OwnMap( { site: SITE, camera, renderer, scene, onError: ( { tile, error } ) => {
 
 			console.warn( 'Our Vancouver map:', tile?.key ?? 'index', error );
-			if ( tile && tiles.visibleTiles.size ) return;
-			showBanner( `Our map of Vancouver isn't loading (${ error?.message ?? 'unknown error' }). Check your connection and reload.` );
+			// (The map from afar failing alone leaves the rest to come.)
+			if ( tile && ( tile.far || tiles.visibleTiles.size ) ) return;
+			showBanner( `${ NOT_LOADING } (${ error?.message ?? 'unknown error' }). Check your connection: it's tried again every few seconds.` );
+			if ( failing ) return;
+			failing = true;
+			// Taken back once it does.
+			tiles.addEventListener( 'tile-visibility-change', function onVisible( { visible } ) {
+
+				if ( ! visible ) return;
+				tiles.removeEventListener( 'tile-visibility-change', onVisible );
+				failing = false;
+				hideBanner( NOT_LOADING );
+
+			} );
 
 		} } );
 		ground = tiles.group;
@@ -436,7 +451,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		} ) );
 		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
 		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
-		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles: inUse.own ? null : tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
+		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles, own: inUse.own, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
@@ -474,7 +489,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
 		// What's buried under our own Vancouver.
-		const utilities = setUpUtilities( { ...features, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
+		const utilities = setUpUtilities( { ...features, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() || sidebar.isPlacing() } );
 		if ( window.twin ) window.twin.utilities = utilities;
 		// Existing structures joined into one solid (Join in the edit bar).
 		joins = setUpJoins( features );
@@ -521,7 +536,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	if ( BUILD_APP ) {
 
 		setUpSitePicker( SITE, { toast } );
-		setUpMapChoice( { toast, getPose: () => ( { position: camera.position.toArray(), heading: yawToHeading( controls.yaw ), pitch: controls.pitch * 180 / Math.PI } ) } );
+		setUpMapChoice( { toast, onSettled: () => MAP === 'google' && hideBanner( noKeySaying ), getPose: () => ( { position: camera.position.toArray(), heading: yawToHeading( controls.yaw ), pitch: controls.pitch * 180 / Math.PI } ) } );
 
 	}
 
@@ -745,6 +760,10 @@ function creditOwnMap( el ) {
 	const note = $( 'attribution-hybrid' );
 	note.hidden = false;
 	note.textContent = 'Our own model, made from open data: check anything that matters on site.';
+	// On a phone, where they'd be under the toolbar, they're behind a button (vancouver.css).
+	const button = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'map-credits', textContent: 'Map credits', ariaExpanded: 'false' } );
+	button.addEventListener( 'click', () => button.ariaExpanded = String( el.classList.toggle( 'open' ) ) );
+	el.querySelector( '.credits' ).prepend( button );
 
 }
 
@@ -880,12 +899,14 @@ function showBanner( message, timeout = 0 ) {
 	banner.textContent = message;
 	banner.hidden = false;
 	clearTimeout( bannerTimer );
-	if ( timeout ) bannerTimer = setTimeout( hideBanner, timeout );
+	if ( timeout ) bannerTimer = setTimeout( () => hideBanner(), timeout );
 
 }
 
-function hideBanner() {
+// (Only while it says something starting so, given that.)
+function hideBanner( saying = '' ) {
 
+	if ( ! $( 'banner' ).textContent.startsWith( saying ) ) return;
 	clearTimeout( bannerTimer );
 	$( 'banner' ).hidden = true;
 

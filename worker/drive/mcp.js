@@ -10,6 +10,7 @@ import { BLANK_AT, BLANK_NAME, MAX_SLOPE, blankOf, cleanSlope, describeSlope, sl
 import { DEFAULT_DEPTH, MAX_LENGTH, MIN_PATH, PIPES, normaliseTrench, pathOf, pathPlacement, pipeOf, saveTrench, trenchFlags, trenchGeometry, trenchVolumes, trenchWidth } from '../../src/trench-design.js';
 import { trenchShoring } from '../../src/trench-shoring.js';
 import { SHEETING } from '../../src/shoring-sizes.js';
+import { onGround } from '../../src/origin-design.js';
 import { SOILS, ratio, slopeOf } from '../../src/excavation-design.js';
 import { RAIL_POSTS, TYPES, isShoredPit, manholeLevels, manholePit, nextLabel, normaliseManhole, saveManhole, structureSize } from '../../src/manhole-design.js';
 import { manholeShoring } from '../../src/manhole-shoring.js';
@@ -755,7 +756,8 @@ async function createProject( context, args ) {
 	if ( given( args.datum ) && given( args.datum_el ) && Number( args.datum ) !== Number( args.datum_el ) ) throw new ToolError( 'datum and datum_el are the same thing: give one' );
 	const datumArg = given( args.datum ) ? args.datum : args.datum_el;
 	const datum = ! given( datumArg ) ? null : saveDatum( { el: number( datumArg, 'datum (the site point\'s EL, m)', { min: - DATUM_RANGE, max: DATUM_RANGE } ) } );
-	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: datum ? { datum } : {} };
+	// (Its levels are from the ground at the site point, whichever map it's opened on.)
+	const layout = { version: 2, site: place, lat, lon, ...blank ? { blank } : {}, items: [], extras: { ...datum ? { datum } : {}, ...blank ? {} : { origin: onGround( { lat, lon } ) } } };
 	const { count, bytes } = await env.DB.prepare( 'SELECT COUNT(*) AS count, COALESCE( SUM( LENGTH( data ) ), 0 ) AS bytes FROM build_layouts WHERE account_id = ?' ).bind( account.id ).first();
 	if ( count >= most ) throw new ToolError( projectLimitMessage( env, plan.tier ) );
 	if ( bytes + JSON.stringify( layout ).length > ACCOUNT_BYTES ) throw new ToolError( 'The account is full. Delete some projects in the editor first.' );

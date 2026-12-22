@@ -42,9 +42,32 @@ export const asMapped = () => inUse.own ? 'the site as our map of Vancouver has 
 
 // The two maps beside the site's name (setUpSitePicker's bar), the one in use pressed.
 // getPose(): { position: [ x, y, z ], heading, pitch }, where the camera is.
-export function setUpMapChoice( { getPose, toast } ) {
+// onSettled(): ours chosen while it stood in for Google's.
+export function setUpMapChoice( { getPose, toast, onSettled } ) {
 
 	if ( ! OWN_COVERS ) return null;
+	let asked = MAP;
+	function settle() {
+
+		asked = 'own';
+		try {
+
+			localStorage.setItem( KEY, 'own' );
+
+		} catch {
+
+			// No storage: the address says.
+
+		}
+
+		const url = new URL( window.location.href );
+		url.searchParams.set( 'map', 'own' );
+		window.history.replaceState( window.history.state, '', url.href );
+		onSettled?.();
+		toast?.( 'Our own Vancouver from now on.' );
+
+	}
+
 	const root = document.createElement( 'div' );
 	root.className = 'map-choice';
 	root.setAttribute( 'role', 'group' );
@@ -61,7 +84,14 @@ export function setUpMapChoice( { getPose, toast } ) {
 		button.setAttribute( 'aria-pressed', String( on ) );
 		button.addEventListener( 'click', () => {
 
-			if ( on ) return;
+			if ( on ) {
+
+				// Ours only stands in for Google's, which was asked for: ours from now on.
+				if ( map === 'own' && asked === 'google' ) settle();
+				return;
+
+			}
+
 			toast?.( map === 'own' ? 'Opening our own Vancouver…' : 'Opening Google\'s 3D map…' );
 			try {
 

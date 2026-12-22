@@ -162,7 +162,51 @@
 	pointer-events: auto;
 }
 
+#attribution .map-credits {
+	display: none;
+}
+
+/* Between the status block and the Show panel, in as many rows as that takes: not under them. */
+@media ( min-width: 900px ) {
+
+	.site-picker:has( .map-choice ) {
+		right: 312px;
+	}
+
+}
+
+@media ( min-width: 900px ) and ( max-width: 1240px ) {
+
+	body.has-site-picker:has( .map-choice ) #banner {
+		top: 92px;
+	}
+
+}
+
 @media ( max-width: 700px ) {
+
+	/* Above the toolbar and the hint, on the left: the other side has Controls. */
+	#attribution[data-own] {
+		right: auto;
+		bottom: 122px;
+		left: 8px;
+	}
+
+	#attribution[data-own] .map-credits {
+		display: block;
+		align-self: flex-start;
+		padding: 4px 2px;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		pointer-events: auto;
+		cursor: pointer;
+	}
+
+	#attribution[data-own]:not( .open ) .credits span {
+		display: none;
+	}
 
 	#utilities {
 		top: auto;

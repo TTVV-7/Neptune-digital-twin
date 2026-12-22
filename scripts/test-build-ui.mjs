@@ -328,6 +328,30 @@ test( 'signed out on our own Vancouver: the example site in 3D, no key, no sign-
 	assert.ok( state.utilities );
 	await shot( 'build-own-vancouver' );
 
+	// A flatten area and a pit on it: still drawing, the pit cut clean, no half trees left standing.
+	const dug = await page.evaluate( async () => {
+
+		const { twin } = window, { models, terrain, renderer } = twin;
+		const up = ( east, north ) => twin.flattening.originalHeight( - east, north, twin.ground );
+		await models.load( { kind: 'flatten-zone', name: 'F', east: 30, north: 0, up: up( 30, 0 ) - 0.4, params: { width: 8, length: 8 } } );
+		await models.load( { kind: 'excavation', name: 'P', east: - 30, north: 0, up: up( - 30, 0 ), params: { width: 6, length: 6, depth: 2, slope: 0 } } );
+		const until = async ( done, ms = 20000 ) => { for ( const end = performance.now() + ms; ! done() && performance.now() < end; ) await new Promise( r => setTimeout( r, 100 ) ); return done(); };
+		const cut = await until( () => terrain.rims.length > 20 );
+		const frame = renderer.info.render.frame;
+		const drawing = await until( () => renderer.info.render.frame > frame + 5 );
+		const lips = [ ...terrain.chunks.values() ].map( c => [ c.key, c.lip.some( v => v ), c.lip.every( v => v ) ] );
+		let left = 0;
+		twin.tiles.forEachLoadedModel( scene => scene.traverse( mesh => {
+
+			const { trees } = mesh.userData;
+			if ( trees ) for ( let k = 0; k < trees.starts.length; k ++ ) if ( terrain.takesTree( mesh.parent.position.x - trees.at[ k * 2 ] + twin.tiles.group.position.x, mesh.parent.position.z + trees.at[ k * 2 + 1 ] + twin.tiles.group.position.z ) && ! trees.down.has( k ) ) left ++;
+
+		} ) );
+		return { cut, drawing, lipped: lips.some( l => l[ 1 ] ), clean: lips.some( l => ! l[ 2 ] ), left };
+
+	} );
+	assert.deepEqual( dug, { cut: true, drawing: true, lipped: true, clean: true, left: 0 } );
+
 	// Google's wanted, but not to be had signed out: ours in its place, and why.
 	await open( '/build/app/?map=google' );
 	assert.match( await page.textContent( '#banner' ), /Sign in.*our own map of Vancouver/s );

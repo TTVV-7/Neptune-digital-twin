@@ -441,7 +441,7 @@ export function sectionTitle( label, fitted ) {
 // the key (north arrow, scale bar, layers' key) and the title block. The plan picture and the
 // sections' pictures are added by whoever has them (print-view.js), as images { x, y, w, h, ... }.
 // options: { number, count, drawing, key: [ { name, colour } ] (layers on the sheet) }.
-export function sheetPage( sheet, { number = 1, count = 1, drawing = null, key = [] } = {} ) {
+export function sheetPage( sheet, { number = 1, count = 1, drawing = null, key = [], credits = '' } = {} ) {
 
 	const layout = sheetLayout( sheet );
 	const { frame, viewport: v, strip, sectionArea: area } = layout;
@@ -464,6 +464,8 @@ export function sheetPage( sheet, { number = 1, count = 1, drawing = null, key =
 	if ( area ) lines.push( { points: [ [ area.x, area.y ], [ area.x, round( area.y + area.h ) ] ], width: WEIGHTS.title, colour: BLACK } );
 	// The plan's title in the viewport's bottom right corner.
 	texts.push( { text: `PLAN  1:${ sheet.scale }`, x: round( v.x + v.w - 3 ), y: round( v.y + 3 ), size: TEXT.medium, bold: true, align: 'right', colour: BLACK, halo: true } );
+	// Whose map is in the picture, along its foot, where that's to be said (our own Vancouver).
+	if ( credits ) texts.push( { text: credits, x: round( v.x + v.w - 3 ), y: round( v.y + 0.8 ), size: 1.4, align: 'right', colour: '#374151', halo: true, maxWidth: v.w - 6 } );
 	add( northArrow( sheet, layout ) );
 	add( scaleBarDrawing( sheet, layout ) );
 	// The layers on it, with their colours, under the scale bar.

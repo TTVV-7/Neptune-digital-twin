@@ -5,6 +5,7 @@ frame. A line runs the way its city drew it, which is downstream (measured: an e
 its neighbour's to a few centimetres that way round, and metres out the other). facts are:
   type, mat, mm, year   as published ( '' or 0 where not )
   up, down              a sewer's inverts at its first and last points, m above the sea, or None
+  guessed               which of them the city itself says it estimated: 1 mat, 2 year, 4 mm, 8 the inverts
   by                    whose data it is: 1 Burnaby, 2 New Westminster, 3 the District of North Vancouver
 The levels are used as they come: New Westminster's published manhole rims are the lidar's ground to
 1 cm in the middle of 3,515 of them.
@@ -49,6 +50,15 @@ def year( v ):
 	return int( n ) if 1901 <= n <= 2030 else 0
 
 
+def estimated( v ):
+
+	"""The District's AM_ESTIMAT names the facts it estimated, spelt several ways."""
+
+	v = str( v or '' ).upper()
+	if v == 'EVERYTHING': return 15
+	return ( 1 if 'MATERIAL' in v else 0 ) | ( 2 if 'DATE' in v else 0 ) | ( 4 if 'SIZE' in v else 0 ) | ( 8 if 'ELEV' in v or 'SLOPE' in v else 0 )
+
+
 def levels( a, b ):
 
 	"""Both inverts, or neither: 0 is what's put for not known."""
@@ -74,10 +84,10 @@ def read( work ):
 				# (Inverts are the whole line's: a line in pieces has none of its own.)
 				yield a, dict( p, whole = len( lines ) == 1 )
 
-	def pipe( city, kind, a, type_ = '', mat = '', mm = 0, laid = 0, up = None, down = None ):
+	def pipe( city, kind, a, type_ = '', mat = '', mm = 0, laid = 0, up = None, down = None, guessed = 0 ):
 
 		mm = number( mm, 9 ) or 0
-		return 'line', kind, a, { 'type': type_, 'mat': material( mat ), 'mm': round( mm ) if mm <= 6000 else 0, 'year': laid, 'up': up, 'down': down, 'by': BY[ city ] }
+		return 'line', kind, a, { 'type': type_, 'mat': material( mat ), 'mm': round( mm ) if mm <= 6000 else 0, 'year': laid, 'up': up, 'down': down, 'guessed': guessed, 'by': BY[ city ] }
 
 	# ---------- Burnaby ----------
 	for name, type_ in ( ( 'sanitary', 'Sanitary' ), ( 'storm', 'Storm' ), ( 'combined', 'Combined' ) ):
@@ -115,12 +125,12 @@ def read( work ):
 			up, down = levels( p[ 'UP_ELEV' ], p[ 'DN_ELEV' ] ) if p[ 'whole' ] else ( None, None )
 			regional = p[ 'AM_OWNER' ] == 'GVRD'
 			type_ = 'Forced' if p[ 'AM_TYPE_DE' ] == 'FORCE MAIN' else name.capitalize()
-			yield pipe( 'district', 'dead-sewer' if p[ 'dead' ] else 'trunk' if regional else 'sewer', a, type_, p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ], year( p[ 'AM_DATE' ] ), up, down )
+			yield pipe( 'district', 'dead-sewer' if p[ 'dead' ] else 'trunk' if regional else 'sewer', a, type_, p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ], year( p[ 'AM_DATE' ] ), up, down, guessed = estimated( p.get( 'AM_ESTIMAT' ) ) )
 	for a, p in features( 'district', 'culverts' ):
 		up, down = levels( p[ 'UP_ELEV' ], p[ 'DN_ELEV' ] )
-		if not p[ 'dead' ]: yield pipe( 'district', 'sewer', a, 'Culvert', p[ 'AM_MATERIA' ], p[ 'AM_DIAMETE' ], year( p[ 'AM_DATE' ] ), up, down )
-	for a, p in features( 'district', 'water' ): yield pipe( 'district', 'dead-water' if p[ 'dead' ] else 'transmission' if p[ 'AM_TYPE_DE' ] == 'SUPPLY MAIN' else 'water', a, '', p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ], year( p[ 'AM_DATE' ] ) )
-	for a, p in features( 'district', 'conduits' ): yield pipe( 'district', 'duct', a, '', p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ] )
+		if not p[ 'dead' ]: yield pipe( 'district', 'sewer', a, 'Culvert', p[ 'AM_MATERIA' ], p[ 'AM_DIAMETE' ], year( p[ 'AM_DATE' ] ), up, down, guessed = estimated( p.get( 'AM_ESTIMAT' ) ) )
+	for a, p in features( 'district', 'water' ): yield pipe( 'district', 'dead-water' if p[ 'dead' ] else 'transmission' if p[ 'AM_TYPE_DE' ] == 'SUPPLY MAIN' else 'water', a, '', p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ], year( p[ 'AM_DATE' ] ), guessed = estimated( p.get( 'AM_ESTIMAT' ) ) )
+	for a, p in features( 'district', 'conduits' ): yield pipe( 'district', 'duct', a, '', p[ 'AM_MATERIA' ], p[ 'AM_SIZE' ], guessed = estimated( p.get( 'AM_ESTIMAT' ) ) )
 	for name, rim in ( ( 'sanitary', 'RIM_ELEV' ), ( 'storm', 'MANHOLE_RI' ) ):
 		for a, p in features( 'district', f'{ name }-fittings' ):
 			if p[ 'AM_TYPE_DE' ] != 'MANHOLE' or p[ 'dead' ]: continue

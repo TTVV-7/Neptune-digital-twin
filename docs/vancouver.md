@@ -24,13 +24,14 @@ views left), gives way to ours with a notice saying so. Outside the model there'
 | Buried utilities, hydrants, lamps, signals | the four cities below | each city's OGL |
 | Street classes, truck routes, pavement condition | each city (`roads.py`) | each city's OGL |
 
-`CREDITS` in `src/vancouver/own-map.js` are the names on screen.
+`CREDITS` in `src/vancouver/credits.js` are the names on screen, and on a print of our map.
 
 ## Buried utilities
 
 **Utilities & roads** beside the map's buttons paints mains on the ground where a locator would, lists
 them with a tick each, and tells what's under a click. They're real pipes underground: seen in a
-pit, and through the ground (**I**).
+pit, and through the ground (**I**). A click is of the pipe seen in a pit, else of the main under the
+ground there; what's placed in the project, and buildings, are in the way as they look to be.
 
 | City | Published | Not published, so assumed |
 |---|---|---|
@@ -39,8 +40,14 @@ pit, and through the ground (**I**).
 | New Westminster | the same, inverts for 33 % | the same |
 | District of North Vancouver | the same, inverts for 55 % | the same |
 
-The City of North Vancouver's and West Vancouver's utilities aren't in it. **Gas, BC Hydro's, telecom
-and private lines aren't in it anywhere.** The panel says so, and to call BC 1 Call.
+The City of North Vancouver's, West Vancouver's and UBC's utilities aren't in it, nor New Westminster's
+lighting ducts. **Nearly all gas and BC Hydro lines are missing** (only the few OpenStreetMap has are
+drawn), **and all telecom and private ones.** The panel says so, says when there's no water or sewer
+where you're looking, and says to call BC 1 Call.
+
+The District marks what it estimated (a material, a year, a size, an invert): the panel says "estimated
+by the city" of those. Vancouver lists nearly every Metro Vancouver trunk sewer among its own too:
+each is drawn once, as a trunk.
 
 An invert that would put a sewer in the air or more than 20 m down is dropped as a slip in the books
 (`tiles.py`). New Westminster's published manhole rims match the lidar's ground within 1.2 cm in the
@@ -62,7 +69,7 @@ thinner or on concrete. `src/vancouver/road-specs.js` has them, each read from t
 | New Westminster (Design Criteria, June 2023, Table 7.11, p. 7-21) | 50+75 / 150 / 400; major 50+100 / 150 / 500 | 40+60 / 125 / 300 | 40+45 / 100 / 300 | 40+45 / 100 / 300 |
 | District of North Vancouver (Bylaw 8145, Table 5d, p. 83) | 65+85 / 150 / 300 | 50+80 / 150 / 300 | 40+60 / 150 / 200; commercial subbase 300 | as local |
 | City of North Vancouver (drawing R2S, May 2019) | 50+75 / 100 / 200 | 40+60 / 100 / 200; truck route as arterial | 40+40 / 100 / 200; truck route as arterial | 35+40 / 100 / 100; commercial 40+60 |
-| Highways (BC MoTI circular T-01/15) | 75 to 150 or more / 300 / 300 | | | |
+| Highways (BC MoTI circular T-01/15), typical ones rather than minimums | 75 to 150 or more / 300 / 300 | | | |
 
 **Two gaps:**
 
@@ -77,7 +84,14 @@ thinner or on concrete. `src/vancouver/road-specs.js` has them, each read from t
 On this map a pit is cut out of the ground along its true edge (`terrain.js` `cleanEdges`,
 `excavation-design.js` `insideAt`): each design tells how far inside its edge a place is, the ground's
 shader drops what's inside, and a face is drawn straight down the line. Google's mesh keeps its lip of
-earth, as its ground is too rough to cut to. So does ground in a flatten area.
+earth, as its ground is too rough to cut to. So does ground by a flatten area, and the whole of any
+cut that reaches one (`findLips`).
+
+The ground is on a half-metre grid, so a trench narrower than 0.72 m is drawn that wide
+(`trench-design.js` `NARROWEST`); its volumes are of its real width.
+
+A tree standing where it's dug or levelled is taken down whole (on a graded area's batters too, and even once filled back in), and one beside it left whole
+(`clear-trees.js`).
 
 ## Making it again
 
@@ -101,9 +115,11 @@ decimetres above sea level (CGVD2013), inverts and rims centimetres.
 - `i_j.gz`: `ground` (2 m heights), `trees` (x, y, height, crown + 256 × kind), `buildings`
   (`[ kind, ground, parts, about ]`), `areas`, `lots`, `sea`, `paths`, `rails`, `decks`, `wires`, `things`, and `roads`:
   `[ kind, line, width m, lanes, oneway, name, link, surface ]`.
-- `i_j.u.gz`: a list for each kind of pipe. Water: `[ line, mm, material, year, by ]`. Sewers:
-  `[ line, type, material, mm, year, invert up, invert down, by ]`, Vancouver's stopping after the material.
-  `by` is 1 Burnaby, 2 New Westminster, 3 the District; none is Vancouver.
+- `i_j.u.gz`: a list for each kind of pipe. Water: `[ line, mm, material, year, by, guessed ]`. Sewers:
+  `[ line, type, material, mm, year, invert up, invert down, by, guessed ]`, Vancouver's stopping after the
+  material. Ducts: `[ line, material, mm, by, guessed ]`.
+  `by` is 1 Burnaby, 2 New Westminster, 3 the District; none is Vancouver. `guessed` is
+  left out unless the city estimated something: 1 the material, 2 the year, 4 the size, 8 the inverts.
 - `roads.gz`: every street's class (`roads.py` says each field).
 - `far.gz`: the whole country at 20 m, with the tall buildings as blocks.
 

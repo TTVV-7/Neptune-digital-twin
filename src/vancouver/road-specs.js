@@ -9,7 +9,7 @@ const base = ( mm, what = 'crushed base' ) => [ 'base', mm, what ];
 const subbase = ( mm, what = 'subbase' ) => [ 'subbase', mm, what ];
 
 export const DOCUMENTS = {
-	burnaby: { title: 'City of Burnaby Design Criteria Manual, July 2026', at: 'Table 6-11, p. 160', url: 'https://www.burnaby.ca/sites/default/files/acquiadam/2021-08/Engineering%20Design%20Criteria.pdf' },
+	burnaby: { title: 'City of Burnaby Design Criteria Manual, July 2026', at: 'Table 6-11, p. 160', note: 'The table is for sandy or better ground (class SC and up). Silt and clay need more, and soft clay or peat its own design (6.16.5).', url: 'https://www.burnaby.ca/sites/default/files/acquiadam/2021-08/Engineering%20Design%20Criteria.pdf' },
 	westminster: { title: 'City of New Westminster Design Criteria (Bylaw 7142 Schedule B), section 7 revised June 2023', at: 'Table 7.11, p. 7-21', url: 'https://www.newwestcity.ca/media/file/design-criteria' },
 	district: { title: 'District of North Vancouver Development Servicing Bylaw 8145, consolidated to December 2025', at: 'Table 5d, p. 83', url: 'https://docs.dnv.org/documents/bylaw-8145.pdf' },
 	northvan: { title: 'City of North Vancouver drawing R2S, Road Specifications, May 2019', at: 'R2S', url: 'https://www.cnv.org/-/media/City-of-North-Vancouver/Documents/Development-Application-Resources/Engineering-Standards/General/R2S-Road-Structure-Specifications.ashx' },
@@ -54,7 +54,7 @@ const SPECS = {
 		lane: { called: 'Lane', layers: cnv( 35, 40, 100 ), sub: 'residential', others: [ [ 'commercial', cnv( 40, 60, 100 ) ] ] },
 	},
 	province: {
-		highway: { called: 'Highway', layers: [ asphalt( 150, 'asphalt, 75 to 150 mm, more on the busiest' ), base( 300, '25 mm crushed base course' ), subbase( 300, 'select granular subbase' ) ] },
+		highway: { called: 'Highway', typical: true, note: 'The circular gives asphalt as typical: 75 to 150 mm, and over 150 mm on the busiest highways. Its 300 mm of base and 300 mm of subbase are minimums.', layers: [ asphalt( 150, 'asphalt, typically 75 to 150 mm, more on the busiest' ), base( 300, '25 mm crushed base course' ), subbase( 300, 'select granular subbase' ) ] },
 	},
 };
 // Each city (roads.gz's `cities`, by number): the document its classes are in, or, where its own
@@ -76,7 +76,7 @@ export function specOf( city, key ) {
 	if ( key === 'highway' ) return { ...SPECS.province.highway, document: DOCUMENTS.province, instead: null };
 	const by = BY[ city ];
 	const spec = key && by ? SPECS[ by.from ][ by.as ? by.as[ key ] : key ] : null;
-	return spec ? { ...spec, document: DOCUMENTS[ by.from ], instead: by.instead ?? null } : null;
+	return spec ? { note: DOCUMENTS[ by.from ].note, ...spec, document: DOCUMENTS[ by.from ], instead: by.instead ?? null } : null;
 
 }
 

@@ -4,16 +4,21 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { TILE, covers, frameOf, latLonOf, tileOf } from '../src/vancouver/frame.js';
 import { groundOf, points, unpack } from '../src/vancouver/tile-data.js';
 import { CITIES, mainsOf, utilitiesOf } from '../src/vancouver/utility-shapes.js';
-import { itemAt } from '../src/vancouver/utility-hits.js';
+import { hitsUtility, itemAt } from '../src/vancouver/utility-hits.js';
+import { useFastRaycast } from '../src/raycast.js';
 import { RoadIndex, rankOf } from '../src/vancouver/road-index.js';
 import { specOf, thickness } from '../src/vancouver/road-specs.js';
 import { insideAt, normaliseExcavation, planExcavation } from '../src/excavation-design.js';
+import { noMapReason } from '../src/product.js';
 import { dugOf, slice } from '../src/vancouver/pavement.js';
+import { describe, describeRoad } from '../src/vancouver/describe.js';
+import { normaliseTrench, trenchGeometry, trenchInside } from '../src/trench-design.js';
 
 const FOLDER = new URL( '../drive/public/vancouver/', import.meta.url );
 const read = name => {
@@ -181,5 +186,108 @@ test( 'how far inside a pit\'s edge a place is changes sign on the edge, whichev
 	assert.ok( Math.abs( insideAt( slope, edge, 0, 0 ) ) < 1e-9 && Math.abs( insideAt( slope, edge + 0.5, 0, 0.5 ) ) < 1e-9 );
 	const drawn = box( { slope: 0, points: [ [ - 5, - 3 ], [ 5, - 3 ], [ 5, 3 ], [ 0, 5 ], [ - 5, 3 ] ] } );
 	assert.ok( insideAt( drawn, 0, 4.9, 0 ) > 0 && insideAt( drawn, 0, 5.2, 0 ) < 0 );
+
+} );
+
+test( 'what the panel says of a main is what its city says, and whose word it is', () => {
+
+	const rows = item => Object.fromEntries( describe( { long: 10, cover: 1, ...item } ).rows.map( ( [ what, ...said ] ) => [ what, said ] ) );
+	const water = rows( { system: 'water', mm: 200, mat: 'DI', year: 1990, by: 1 } );
+	assert.equal( water.Operator, undefined );
+	assert.equal( water.From[ 0 ], 'City of Burnaby' );
+	assert.equal( rows( { system: 'duct', mat: 'PVC', by: 1 } ).Material[ 0 ], 'PVC' );
+	assert.equal( rows( { system: 'duct', mat: '3-12', by: 0 } ).Wires[ 0 ], '3-12' );
+	assert.equal( rows( { system: 'dead', duct: true, mat: '3-10', by: 0 } ).Wires[ 0 ], '3-10' );
+	const gas = rows( { system: 'pipeline', substance: 'natural_gas', operator: 'FortisBC', assumedMm: 600 } );
+	assert.deepEqual( [ gas.Carries[ 0 ], gas.Operator[ 0 ] ], [ 'natural gas', 'FortisBC' ] );
+	assert.match( gas.From[ 0 ], /OpenStreetMap/ );
+	assert.equal( rows( { system: 'power', voltage: '69000;13000', assumedMm: 200 } ).Voltage[ 0 ], '69 kV and 13 kV' );
+	assert.equal( rows( { system: 'power', voltage: '600;600', assumedMm: 200 } ).Voltage[ 0 ], '0.6 kV' );
+	for ( const mat of [ '<blank>', 'ZZZ', '' ] ) assert.equal( rows( { system: 'water', mm: 150, mat, by: 0 } ).Material, undefined );
+	// What the District says it estimated isn't passed off as known.
+	const storm = rows( { system: 'storm', mm: 300, mat: 'CONC', year: 1967, by: 3, guessed: 1 } );
+	assert.match( storm.Material[ 1 ], /estimated/ );
+	assert.equal( storm.Laid[ 1 ], false );
+	assert.match( describeRoad( { city: 1, key: 'highway', class: 'Freeway', cityName: 'City of Burnaby' } ).builds[ 0 ].what, /^Typical/ );
+	assert.ok( describeRoad( { city: 0, key: 'local', class: 'Residential', cityName: 'City of Vancouver' } ).notes.some( note => /Silt and clay/.test( note ) ) );
+
+} );
+
+test( 'no Metro Vancouver trunk is drawn a second time as a city sewer', () => {
+
+	const { tiles } = JSON.parse( readFileSync( new URL( 'index.json', FOLDER ) ) );
+	let trunks = 0, estimated = 0;
+	for ( const [ i, j, , , buried ] of tiles ) {
+
+		if ( ! buried ) continue;
+		const { trunk = [], sewer = [] } = read( `${ i }_${ j }.u.gz` );
+		trunks += trunk.length;
+		estimated += sewer.filter( item => item[ 8 ] & 1 ).length;
+		const lines = new Set( trunk.map( item => String( item[ 0 ] ) ) );
+		assert.deepEqual( sewer.filter( item => ! item[ 7 ] && lines.has( String( item[ 0 ] ) ) ).length, 0, `${ i }_${ j }` );
+
+	}
+
+	assert.ok( trunks > 1500 && estimated > 5000, `${ trunks } trunks, ${ estimated } estimated materials` );
+
+} );
+
+test( 'a narrow trench opens on the half-metre grid without a break, whichever way it runs', () => {
+
+	for ( const width of [ 0.3, 0.45, 0.6 ] ) for ( const degrees of [ 0, 20, 45, 77 ] ) for ( const off of [ 0, 0.1, 0.25 ] ) {
+
+		const geom = trenchGeometry( normaliseTrench( { method: 'slope', slopeBy: 'custom', slope: 0, points: [ [ 0, 0 ], [ 12, 0 ] ], depth: 1.2, depthEnd: 1.2, width } ), { along: new Array( 14 ).fill( 0 ), step: 1 } );
+		const c = Math.cos( degrees * Math.PI / 180 ), s = Math.sin( degrees * Math.PI / 180 );
+		const node = ( i, j ) => { const x = i * 0.5, z = j * 0.5 + off; return trenchInside( geom, x * c + z * s + 6, - x * s + z * c, 0 ); };
+		for ( let u = 1; u < 11; u += 0.1 ) {
+
+			// The middle of the trench at u, on the grid, between the four nodes round it as the shader is.
+			const x = ( ( u - 6 ) * c ) / 0.5, z = ( ( u - 6 ) * s - off ) / 0.5;
+			const i = Math.floor( x ), j = Math.floor( z ), fx = x - i, fz = z - j;
+			const inside = ( node( i, j ) * ( 1 - fx ) + node( i + 1, j ) * fx ) * ( 1 - fz ) + ( node( i, j + 1 ) * ( 1 - fx ) + node( i + 1, j + 1 ) * fx ) * fz;
+			assert.ok( inside > 0, `${ width } m at ${ degrees }°, ${ off }: closed at ${ u.toFixed( 1 ) } m` );
+
+		}
+
+	}
+
+} );
+
+test( 'why Google\'s map isn\'t there says nothing of flat ground where our own map is', () => {
+
+	for ( const reason of [ 'used-up', 'busy', 'owner-used-up', 'owner-free', 'unreachable', 'off', 'signed-out' ] ) {
+
+		assert.match( noMapReason( reason, { views: { limit: 15 } } ), /flat ground|start again/, reason );
+		assert.doesNotMatch( noMapReason( reason, { views: { limit: 15 } }, false, true ), /flat ground/, reason );
+
+	}
+
+} );
+
+test( 'a click on a pipe finds that pipe, and leaves the list of them as it was', () => {
+
+	const { key } = at( 49.2230, - 123.0000 );
+	const { mesh, items, starts } = utilitiesOf( read( `${ key }.gz` ), read( `${ key }.u.gz` ) ).groups.water;
+	const geometry = new BufferGeometry().setAttribute( 'position', new BufferAttribute( mesh.position, 3 ) ).setIndex( new BufferAttribute( mesh.index, 1 ) );
+	const pipe = new Mesh( geometry, new MeshBasicMaterial() );
+	Object.assign( pipe.userData, { items, starts, inOrder: true } );
+	useFastRaycast( pipe );
+	const before = mesh.index.slice();
+	const { position } = geometry.attributes, raycaster = new Raycaster();
+	const point = new Vector3(), other = new Vector3();
+	let told = 0;
+	items.forEach( ( item, k ) => {
+
+		// Down onto the middle of its first length.
+		const t = starts[ k ] * 3;
+		point.set( 0, 0, 0 );
+		for ( const a of [ before[ t ], before[ t ] + 4, before[ t + 4 ], before[ t + 4 ] + 4 ] ) point.addScaledVector( other.fromBufferAttribute( position, a ), 0.25 );
+		raycaster.set( point.setY( point.y + 0.6 ), new Vector3( 0, - 1, 0 ) );
+		raycaster.far = 1;
+		if ( raycaster.intersectObject( pipe ).some( hit => hitsUtility( pipe, hit.faceIndex ).item === item ) ) told ++;
+
+	} );
+	assert.equal( told, items.length );
+	assert.deepEqual( geometry.index.array, before );
 
 } );

@@ -150,7 +150,8 @@ function lazyBvhRaycast( raycaster, intersects ) {
 
 		}
 
-		computeBoundsTree.call( geometry );
+		// (Building it sorts the triangles, unless something knows them by their place in the list.)
+		computeBoundsTree.call( geometry, { indirect: this.userData.inOrder === true } );
 		geometry.userData.bvhVersion = position.version;
 
 	}

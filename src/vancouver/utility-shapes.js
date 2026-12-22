@@ -48,8 +48,8 @@ export function mainsOf( buried ) {
 
 	const all = [];
 	const add = ( list, system, info ) => ( list ?? [] ).forEach( item => all.push( { system: typeof system === 'function' ? system( item ) : system, flat: item[ 0 ], ...info( item ) } ) );
-	const pipe = ( [ , mm, mat, year, by = 0 ] ) => ( { mm, mat, year, by } );
-	const sewer = ( [ , type, mat, mm, year, up = null, down = null, by = 0 ] ) => ( { mat, type, mm, year, by, ...up === null ? {} : { up: up / 100, down: down / 100 } } );
+	const pipe = ( [ , mm, mat, year, by = 0, guessed = 0 ] ) => ( { mm, mat, year, by, guessed } );
+	const sewer = ( [ , type, mat, mm, year, up = null, down = null, by = 0, guessed = 0 ] ) => ( { mat, type, mm, year, by, guessed, ...up === null ? {} : { up: up / 100, down: down / 100 } } );
 	add( buried.water, 'water', pipe );
 	add( buried.transmission, 'transmission', pipe );
 	add( buried.fire, 'fire', pipe );
@@ -57,10 +57,10 @@ export function mainsOf( buried ) {
 	add( buried.sewer, item => SEWER[ item[ 1 ] ] ?? 'sanitary', sewer );
 	add( buried.trunk, 'trunk', sewer );
 	add( buried[ 'dead-sewer' ], 'dead', item => ( { ...sewer( item ), sewer: true } ) );
-	add( buried.duct, 'duct', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by } ) );
+	add( buried.duct, 'duct', ( [ , mat, mm, by = 0, guessed = 0 ] ) => ( { mat, mm, by, guessed } ) );
 	add( buried[ 'dead-duct' ], 'dead', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by, duct: true } ) );
-	add( buried.power, 'power', ( [ , voltage, by ] ) => ( { voltage, by } ) );
-	add( buried.pipeline, 'pipeline', ( [ , substance, by ] ) => ( { substance, by } ) );
+	add( buried.power, 'power', ( [ , voltage, operator ] ) => ( { voltage, operator } ) );
+	add( buried.pipeline, 'pipeline', ( [ , substance, operator ] ) => ( { substance, operator } ) );
 	for ( const [ kind, flat, width, name ] of buried.tunnel ?? [] ) all.push( { system: 'tunnel', flat, width: kind === 'rail' ? 5.5 : Math.max( width, 3 ), name, tunnel: kind } );
 	return all;
 

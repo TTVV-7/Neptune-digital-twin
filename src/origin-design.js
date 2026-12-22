@@ -20,6 +20,28 @@ export function originOf( site, height ) {
 
 }
 
+// Laid out on our own Vancouver, whose level 0 is the ground at the site point: said without its
+// height over the ellipsoid, which that map has no use for.
+export function onGround( site ) {
+
+	return { ground: true, lat: site.lat, lon: site.lon };
+
+}
+
+export function isOnGround( data, site ) {
+
+	return data?.ground === true && ! site?.blank && near( Number( data.lat ), site?.lat ) && near( Number( data.lon ), site?.lon );
+
+}
+
+// Whether a project's levels were laid out from the ground at its site point, wherever that was: one
+// moved to another place still is, there.
+export function fromGround( data ) {
+
+	return !! data && typeof data === 'object' && ( data.ground === true || Number.isFinite( data.height ) );
+
+}
+
 // Whether a kept origin is for this site (its place, not moved since) and usable.
 export function sameOrigin( data, site ) {
 

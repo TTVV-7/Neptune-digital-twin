@@ -3070,6 +3070,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		cancelDrawing,
 		// The tool in use, if any (a markup's: markups.js).
 		getTool: () => drawing?.tool ?? null,
+		// Whether an item from the library is being put down.
+		isPlacing: () => !! placing,
 		get onGroundPress() {
 
 			return onGroundPress;

@@ -124,11 +124,13 @@ function conifer( out, x, y, z, h, r, colour, seed, near ) {
 
 }
 
-// near: whole trees; else from further off. In four meshes, as buildingsOf.
+// near: whole trees; else from further off. In four meshes, as buildingsOf, each with
+// `trees`: where each stands (at: x, y) and its first corner in the mesh (clear-trees.js).
 export function treesOf( data, near ) {
 
 	const ground = groundOf( data );
 	const quarters = [ 0, 1, 2, 3 ].map( () => new MeshBuilder() );
+	const stand = quarters.map( () => ( { at: [], starts: [] } ) );
 	const t = data.trees;
 	for ( let k = 0; k < t.length; k += 4 ) {
 
@@ -138,11 +140,19 @@ export function treesOf( data, near ) {
 		if ( ! near && h < 3.6 ) continue;
 		const seed = chance( t[ k ], t[ k + 1 ] );
 		const colour = shade( LEAVES[ kind ] ?? LEAVES[ 0 ], 0.82 + 0.36 * chance( t[ k + 1 ], t[ k ] ) );
-		const out = quarters[ ( x > 250 ? 1 : 0 ) + ( y > 250 ? 2 : 0 ) ];
+		const quarter = ( x > 250 ? 1 : 0 ) + ( y > 250 ? 2 : 0 );
+		const out = quarters[ quarter ];
+		stand[ quarter ].at.push( x, y );
+		stand[ quarter ].starts.push( out.count );
 		( kind === CONIFER ? conifer : broadleaf )( out, x, y, ground( x, y ), h, Math.max( kind === CONIFER ? Math.min( r, h * 0.17 ) : r, 0.6 ), colour, seed, near );
 
 	}
 
-	return quarters.map( q => q.done() );
+	return quarters.map( ( q, k ) => {
+
+		const mesh = q.done();
+		return mesh && { ...mesh, trees: { at: new Float32Array( stand[ k ].at ), starts: new Uint32Array( stand[ k ].starts ) } };
+
+	} );
 
 }
