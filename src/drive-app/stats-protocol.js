@@ -65,7 +65,7 @@ export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < 
 // City Drive's: the place not opening, the ride not loading, the 3D graphics lost (a phone out of
 // memory); and what it was doing as its page went out of sight.
 export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost' ];
-export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'idle', 'back' ];
+export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;

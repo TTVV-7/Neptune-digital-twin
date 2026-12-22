@@ -404,7 +404,7 @@
 	const PROBLEMS = [ [ 'no_ground', 'No ground at a drop-in' ], [ 'ride_failed', 'A ride didn\'t load' ], ...OFF_EARTH.map( world => [ `${ world }_failed`, `${ capital( WORLDS[ world ].the ) } didn't load` ] ), [ 'map_failed', 'Google\'s map didn\'t load' ], [ 'map_session_ended', 'Map session ended' ], [ 'drop_abandoned', 'Drop-in left for the globe' ] ];
 	// City Drive's own (stats-protocol.js's CITY_PROBLEMS, CITY_LEFT, city_load and city_from).
 	const CITY_PROBLEMS = [ [ 'place_failed', 'The place didn\'t open' ], [ 'ride_failed', 'The ride didn\'t load' ], [ 'graphics_lost', 'Graphics lost (out of memory)' ] ];
-	const CITY_LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'menu', 'On its menu' ], [ 'loading', 'Still loading' ] ];
+	const CITY_LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'walking', 'On foot' ], [ 'menu', 'On its menu' ], [ 'loading', 'Still loading' ] ];
 	// How visits end (stats-protocol.js's LEFT), and how long they'd driven by then (LEFT_DROVE).
 	const LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'flying', 'Flying' ], [ 'walking', 'On foot' ], [ 'challenge', 'In a challenge run' ], [ 'paused', 'Paused' ], [ 'globe', 'On the globe' ], [ 'globe_used_up', 'On the globe, Earth used up' ], [ 'dropping', 'Dropping in' ], [ 'problem', 'Just after a problem' ], [ 'pass', 'Pass sheet open' ], [ 'dialog', 'Another window open' ], [ 'other', 'Something else' ] ];
 	// The start test's halves (stats-protocol.js's START_ARMS), and its rows from the period's

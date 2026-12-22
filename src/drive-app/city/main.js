@@ -155,7 +155,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 
 		if ( away ) return;
 		away = true;
-		stats.add( 'city_left', window.cityLoad?.active || ! city ? 'loading' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
+		stats.add( 'city_left', window.cityLoad?.active || ! city ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
