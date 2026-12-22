@@ -1,4 +1,4 @@
-import { Mesh } from 'three';
+import { Box3, Mesh, Vector3 } from 'three';
 import { FrontCopies, frontMaterial, knockable, Shape } from './front-kit.js';
 import { chance, WALK_UP } from './front-walls.js';
 
@@ -6,7 +6,7 @@ import { chance, WALK_UP } from './front-walls.js';
 // number on the front and nothing else. Which houses have one is front-walls.js's.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const CELL = 120, CANOPIES_TO = TOUCH ? 80 : 190;
+const CANOPIES_TO = TOUCH ? 90 : 200;
 
 // As built, LONG metres out from the wall; y 0 is the sidewalk.
 const LONG = 5, HALF = 1.05, EAVES = 2.42, CROWN = 0.5, VALANCE = 0.3;
@@ -92,7 +92,7 @@ export function writeNumber( s, text, at, high, across, out, hex ) {
  */
 export function* canopyParts( footprints, at, { road, built, taken = () => false, group, cells } ) {
 
-	const copies = new FrontCopies( shape(), { size: CELL } ), numbers = new Map(), before = [], written = [];
+	const copies = new FrontCopies( shape() ), numbers = new Shape(), before = [], written = [];
 	let count = 0;
 	for ( const f of footprints ) {
 
@@ -108,35 +108,30 @@ export function* canopyParts( footprints, at, { road, built, taken = () => false
 		const luck = i => chance( e, n, 80 + i ), hex = CLOTHS[ Math.floor( luck( 1 ) * CLOTHS.length ) ], wide = 0.92 + 0.22 * luck( 2 );
 		copies.add( e, y, n, heading, 0, wide, 1, long / LONG, hex );
 		// Its number: made up, the same every visit; on its front, and small on the valance either side.
-		const text = String( Math.floor( luck( 4 ) < 0.7 ? 100 + luck( 5 ) * 880 : 10 + luck( 5 ) * 88 ) ), key = `${ Math.floor( e / 200 ) },${ Math.floor( n / 200 ) }`;
-		if ( ! numbers.has( key ) ) numbers.set( key, new Shape() );
+		const text = String( Math.floor( luck( 4 ) < 0.7 ? 100 + luck( 5 ) * 880 : 10 + luck( 5 ) * 88 ) );
 		// (In the scene's own frame: x is west.)
-		const s = numbers.get( key ), first = s.position.length, spot = ( x, z ) => [ - ( e + rx * x + ox * z ), n + ry * x + oy * z ], front = spot( 0, long );
+		const s = numbers, first = s.position.length, spot = ( x, z ) => [ - ( e + rx * x + ox * z ), n + ry * x + oy * z ], front = spot( 0, long );
 		writeNumber( s, text, [ front[ 0 ], y + EAVES + 0.07, front[ 1 ] ], 0.27, [ - rx, ry ], [ - ox, oy ], 0xe9e2cc );
 		if ( ! TOUCH ) for ( const k of [ - 1, 1 ] ) { const side = spot( k * HALF * wide, long - 0.55 ); writeNumber( s, text, [ side[ 0 ], y + EAVES - VALANCE * 0.74, side[ 1 ] ], 0.17, k > 0 ? [ ox, - oy ] : [ - ox, oy ], [ - rx * k, ry * k ], 0xe9e2cc ); }
-		written.push( { e, n, key, first, last: s.position.length, at: spot( 0, long - 0.12 ), hex } );
+		written.push( { e, n, first, last: s.position.length, at: spot( 0, long - 0.12 ), hex } );
 		before.push( [ e, n, heading, HALF * wide + 0.3, long ] );
 		count ++;
 
 	}
 
-	const from = cells.length, meshes = new Map();
+	if ( ! count ) return { count, before };
 	yield* copies.building( group, cells, ! TOUCH, CANOPIES_TO );
-	const drawn = cells.slice( from );
-	for ( const [ key, s ] of numbers ) {
-
-		const mesh = new Mesh( s.geometry(), frontMaterial() ), [ x, y ] = key.split( ',' ).map( Number );
-		mesh.visible = false;
-		cells.push( { mesh, range: TOUCH ? 40 : 80, half: 140, x: - ( x + 0.5 ) * 200, z: ( y + 0.5 ) * 200 } );
-		group.add( mesh );
-		meshes.set( key, mesh );
-
-	}
+	// (The numbers all in one: they're few.)
+	const mesh = new Mesh( numbers.geometry(), frontMaterial() ), box = new Box3().setFromBufferAttribute( mesh.geometry.attributes.position ), middle = box.getCenter( new Vector3() );
+	mesh.visible = false;
+	mesh.receiveShadow = true;
+	cells.push( { mesh, range: TOUCH ? 40 : 80, half: Math.max( box.max.x - box.min.x, box.max.z - box.min.z ) / 2, x: middle.x, z: middle.z } );
+	group.add( mesh );
 	// Hit a pole and the whole of it goes, number and all.
-	for ( const cell of drawn ) for ( let i = 0; i < cell.list.length / 9; i ++ ) {
+	for ( const [ i, one ] of written.entries() ) {
 
-		const one = written.find( w => w.e === cell.list[ i * 9 ] && w.n === cell.list[ i * 9 + 2 ] ), spots = meshes.get( one.key ).geometry.attributes.position, was = spots.array.slice( one.first, one.last );
-		knockable( { cell, i, name: 'canopypole', geometry: kit, e: - one.at[ 0 ], n: one.at[ 1 ], hex: one.hex, also( gone ) { if ( gone ) spots.array.fill( 0, one.first, one.last ); else spots.array.set( was, one.first ); spots.needsUpdate = true; } } );
+		const spots = mesh.geometry.attributes.position, was = spots.array.slice( one.first, one.last );
+		knockable( { cell: copies.cell, i, name: 'canopypole', geometry: kit, e: - one.at[ 0 ], n: one.at[ 1 ], hex: one.hex, also( gone ) { if ( gone ) spots.array.fill( 0, one.first, one.last ); else spots.array.set( was, one.first ); spots.needsUpdate = true; } } );
 
 	}
 	return { count, before };

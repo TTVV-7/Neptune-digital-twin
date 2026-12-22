@@ -11,13 +11,13 @@ export const FRONTS = {
 		// (`onBig`) most were turned into shops long ago.
 		stoops: { brownstone: 0.9, terrace: 0.75 }, onBig: 0.15,
 		// Old walk-ups with an iron fire escape down the front.
-		escapes: { tenement: 0.72, loft: 0.34, cast_iron: 0.42 },
+		escapes: { tenement: 0.72, loft: 0.38, cast_iron: 0.55 },
 		// Pressed tin cornices on brackets.
 		cornices: [ 'tenement', 'brownstone', 'loft', 'cast_iron' ],
 		// A cloth canopy from the door to the kerb.
 		canopies: { prewar: 0.8, white_brick: 0.5 },
 		// (Paved from the wall to the sidewalk, not grass.)
-		paved: [ 'tenement', 'brownstone', 'terrace', 'loft', 'cast_iron', 'prewar', 'white_brick' ],
+		paved: [ 'tenement', 'brownstone', 'terrace', 'loft', 'cast_iron', 'prewar', 'white_brick', 'deco', 'gothic', 'rockefeller', 'granite', 'theatre', 'ribbon', 'piers_glass', 'mies', 'eggcrate', 'glass_fins', 'glass_blue', 'glass_teal', 'glass_dark' ],
 	},
 	boroughs: {
 		stoops: { brownstone: 0.94, terrace: 0.85 }, onBig: 0.35,
@@ -33,7 +33,7 @@ const styles = new Map();
 export const frontStyles = region => {
 
 	const set = FRONTS[ region ];
-	if ( ! styles.has( region ) ) styles.set( region, new Set( set ? [ ...Object.keys( set.stoops ), ...Object.keys( set.escapes ), ...set.cornices, ...Object.keys( set.canopies ), ...set.paved ] : [] ) );
+	if ( ! styles.has( region ) ) styles.set( region, new Set( set ? [ ...Object.keys( set.stoops ), ...Object.keys( set.escapes ), ...set.cornices, ...Object.keys( set.canopies ) ] : [] ) );
 	return styles.get( region );
 
 };
@@ -41,14 +41,15 @@ export const frontStyles = region => {
 // The door in a style's pictures (scripts/make-walls.py), in a tile's own 3.6 by 3.2: which tile has it and which the
 // walls beside it, how far across, how high its sill is; and, for a wall too short for a whole tile (the
 // sides of a bay window), the parts of one that hold two windows, one, or none, and those that hold the door.
+//   more: what's put beside a whole tile on a wall too long for one and too short for two;
 //   tall: the ground floor's as high as this (m), for a tile with the garden floor and the parlour on it;
 //   lift: or the whole wall stands on a base this high.
 const WIDE = 3.6, HIGH = 3.2;
 export const DOORS = {
-	brownstone: { door: [ 2.5, 3.3 ], sill: 1.06 / HIGH, tile: 0, rest: 3, tall: 5, parts: [ [ 3.47, 3.73 ], [ 1.24, 2.37 ], [ 0.1, 2.37 ] ], ways: [ [ 2.2, 3.6 ], [ 1.24, 3.6 ], [ 0, 3.6 ] ] },
+	brownstone: { door: [ 2.5, 3.3 ], sill: 1.06 / HIGH, tile: 0, rest: 3, tall: 5, more: [ 1.24, 2.37 ], parts: [ [ 3.47, 3.73 ], [ 1.24, 2.37 ], [ 0.1, 2.37 ] ], ways: [ [ 2.2, 3.6 ], [ 1.24, 3.6 ], [ 0, 3.6 ] ] },
 	// (One whose steps were taken away, or never were high.)
-	low: { door: [ 2.5, 3.3 ], sill: 0, tile: 5, rest: 1, parts: [ [ 3.47, 3.73 ], [ 1.24, 2.37 ], [ 0.1, 2.37 ] ], ways: [ [ 2.2, 3.6 ], [ 1.24, 3.6 ], [ 0, 3.6 ] ] },
-	terrace: { door: [ 0.42, 1.42 ], sill: 0, tile: 3, rest: 1, lift: 0.78, parts: [ [ 1.5, 2.1 ], [ 1.8, 3.5 ], [ 0, 3.6 ] ], ways: [ [ 0.08, 1.8 ], [ 0, 3.6 ] ] },
+	low: { door: [ 2.5, 3.3 ], sill: 0, tile: 5, rest: 1, more: [ 1.24, 2.37 ], parts: [ [ 3.47, 3.73 ], [ 1.24, 2.37 ], [ 0.1, 2.37 ] ], ways: [ [ 2.2, 3.6 ], [ 1.24, 3.6 ], [ 0, 3.6 ] ] },
+	terrace: { door: [ 0.42, 1.42 ], sill: 0, tile: 3, rest: 1, lift: 0.78, more: [ 1.8, 3.5 ], parts: [ [ 1.5, 2.1 ], [ 1.8, 3.5 ], [ 0, 3.6 ] ], ways: [ [ 0.08, 1.8 ], [ 0, 3.6 ] ] },
 };
 // The bay with the fire escape on it (walls.js's layouts): the painted one far off, a plain bay near, where the real one is.
 export const ESCAPE_BAY = - 8;
@@ -160,8 +161,10 @@ function pieces( bays, wide, of ) {
 }
 
 // A row house: its door in one place, up a flight of steps where there's room for one.
-function housePlan( set, { name, p, front, foot, eave, bayOf, at }, room ) {
+function housePlan( set, { name, p, front, foot, eave, bayOf: given, at }, room ) {
 
+	// (New York's plain rows are narrower than London's, which the terrace's pictures were laid for.)
+	const bayOf = name === 'terrace' ? Math.min( given, 4.3 ) : given;
 	const { run, ux, uy, ox, oy, depth, facing } = frontRun( p, front ), n = p.length;
 	const wall = i => [ p[ i ], p[ ( i + 1 ) % n ] ];
 	const wide = run.reduce( ( sum, i ) => sum + facing( i )[ 1 ], 0 );
@@ -188,10 +191,10 @@ function housePlan( set, { name, p, front, foot, eave, bayOf, at }, room ) {
 		const mid = ( spec.door[ 0 ] + spec.door[ 1 ] ) / 2;
 		if ( best.l >= bayOf * 0.74 ) {
 
-			const bays = Math.max( 1, Math.round( best.l / bayOf ) ), w = best.l / bays;
 			// (A house one or two bays wide has it at the side, a wider one in the middle.)
-			const which = bays < 3 ? ( mid > WIDE / 2 ? bays - 1 : 0 ) : Math.floor( bays / 2 );
-			return { pieces: pieces( bays, w, j => ( { ground: j === which ? spec.tile : spec.rest, upper: null } ) ), s: ( which + mid / WIDE ) * w, w: ( spec.door[ 1 ] - spec.door[ 0 ] ) / WIDE * w };
+			const { bays, extra } = baysOf( spec, best.l, bayOf ), last = mid > WIDE / 2, which = bays < 3 ? ( last ? bays - 1 : 0 ) : Math.floor( bays / 2 );
+			const laid = whole( spec, best.l, bays, extra, last, which );
+			return { pieces: laid.pieces, s: laid.from + ( which + mid / WIDE ) * laid.w, w: ( spec.door[ 1 ] - spec.door[ 0 ] ) / WIDE * laid.w };
 
 		}
 		const [ u0, u1 ] = nearest( spec.ways, best.l, k ), scale = best.l / ( u1 - u0 );
@@ -239,7 +242,7 @@ function housePlan( set, { name, p, front, foot, eave, bayOf, at }, room ) {
 
 		const l = facing( i )[ 1 ];
 		if ( i === best.i ) { walls.set( i, door.pieces ); continue; }
-		if ( l >= bayOf * 0.74 ) { walls.set( i, pieces( Math.max( 1, Math.round( l / bayOf ) ), l / Math.max( 1, Math.round( l / bayOf ) ), () => ( { ground: spec.rest, upper: null } ) ) ); continue; }
+		if ( l >= bayOf * 0.74 ) { const { bays, extra } = baysOf( spec, l, bayOf ); walls.set( i, whole( spec, l, bays, extra, false ).pieces ); continue; }
 		const [ u0, u1 ] = nearest( spec.parts, l, k );
 		walls.set( i, [ { s0: 0, s1: l, u0: u0 / WIDE, u1: u1 / WIDE, ground: spec.rest, upper: null } ] );
 
@@ -252,6 +255,31 @@ function housePlan( set, { name, p, front, foot, eave, bayOf, at }, room ) {
 		split, ground: spec.rest, walls, escape: null, entrance: null,
 		door: { wall: best.i, s: door.s, e, n: n_, heading: Math.atan2( ox, oy ), sill, wide: door.w, steps, kind, out: Math.min( LANDING + ( steps - 1 ) * TREAD, space ), gap, side: Math.min( left, wide - left ), left, right: wide - left },
 	};
+
+}
+
+// How many whole tiles go on a wall, and whether a part of one beside them comes nearer its length.
+function baysOf( spec, l, bayOf ) {
+
+	const more = ( spec.more[ 1 ] - spec.more[ 0 ] ) / WIDE;
+	let best = null;
+	for ( const bays of [ Math.max( 1, Math.floor( l / bayOf ) ), Math.ceil( l / bayOf ) ] ) for ( const extra of [ 0, more ] ) {
+
+		const off = Math.abs( Math.log( l / bayOf / ( bays + extra ) ) ) + ( extra ? 0.04 : 0 );
+		if ( ! best || off < best.off ) best = { off, bays, extra };
+
+	}
+	return best;
+
+}
+
+// A wall's whole tiles, the one with the door among them (`which`), and the part of one before or after.
+function whole( spec, l, bays, extra, before, which = - 1 ) {
+
+	const w = l / ( bays + extra ), from = before ? extra * w : 0, out = pieces( bays, w, j => ( { ground: j === which ? spec.tile : spec.rest, upper: null } ) );
+	for ( const piece of out ) { piece.s0 += from; piece.s1 += from; }
+	if ( extra ) out[ before ? 'unshift' : 'push' ]( { s0: before ? 0 : bays * w, s1: before ? from : l, u0: spec.more[ 0 ] / WIDE, u1: spec.more[ 1 ] / WIDE, ground: spec.rest, upper: null } );
+	return { pieces: out, from, w };
 
 }
 

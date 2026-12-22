@@ -184,7 +184,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
-	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix };
+	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix }, and maybe
+	// `sample` ({ geometry, material }, for samples());
 	// `heading` and `long` (m, half its length) for a long one.
 	function add( item ) {
 
@@ -258,7 +259,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 	function samples() {
 
 		const found = new Map();
-		for ( const list of grid.values() ) for ( const { source } of list ) if ( source && ! found.has( source.geometry ) ) found.set( source.geometry, pieceOf( source.geometry, source.material, null, 0xffffff ) );
+		for ( const list of grid.values() ) for ( const { sample, source = sample } of list ) if ( source && ! found.has( source.geometry ) ) found.set( source.geometry, pieceOf( source.geometry, source.material, null, 0xffffff ) );
 		return [ ...found.values() ];
 
 	}

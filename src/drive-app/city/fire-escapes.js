@@ -9,7 +9,6 @@ import { FrontCopies, Shape } from './front-kit.js';
 // where these are drawn, and puts them back further off).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const CELL = 100;
 
 // --- the shape --------------------------------------------------------------------------------------
 // One floor of it, as built for a floor UP high and a bay with two windows: y 0 is the landing's floor, z 0 the wall.
@@ -91,8 +90,8 @@ const IRON = [ 0x1c1d1f, 0x1c1d1f, 0x1c1d1f, 0x232527, 0x26282a, 0x3b2621, 0x263
 /** The fire escapes of a square's houses, a part at a time (slices.js); footprints as stoops.js's. */
 export function* escapeParts( footprints, { group, cells } ) {
 
-	kit ??= { fine: floorOf( TOUCH ), plain: floorOf( true ) };
-	const count = { escapes: 0, floors: 0 }, copies = new FrontCopies( kit.fine, { plain: kit.plain, near: 45, size: CELL } );
+	kit ??= { fine: floorOf( TOUCH ), plain: TOUCH ? null : floorOf( true ) };
+	const count = { escapes: 0, floors: 0 }, copies = new FrontCopies( kit.fine, { plain: kit.plain, near: 50 } );
 	let k = 0;
 	for ( const f of footprints ) {
 
@@ -122,7 +121,8 @@ export function* escapeParts( footprints, { group, cells } ) {
 
 	}
 
-	yield* copies.building( group, cells, ! TOUCH, ESCAPES_TO );
+	// (A little past where the painted ones begin: never neither.)
+	yield* copies.building( group, cells, ! TOUCH, ESCAPES_TO + 6 );
 	return count;
 
 }

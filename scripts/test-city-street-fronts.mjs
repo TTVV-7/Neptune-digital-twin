@@ -15,6 +15,7 @@ const { buildingTest } = await import( '../src/drive-app/city/district.js' );
 const { whole } = await import( '../src/drive-app/city/slices.js' );
 const { frontParts } = await import( '../src/drive-app/city/street-fronts.js' );
 const { DOORS, ESCAPE_BAY, WALK_UP } = await import( '../src/drive-app/city/front-walls.js' );
+const { furnishSquare } = await import( '../src/drive-app/city/dress.js' );
 const { startSmash } = await import( '../src/drive-app/city/smash.js' );
 const { Group } = await import( 'three' );
 
@@ -44,14 +45,17 @@ function town( region ) {
 
 }
 
-const city = town( 'nyc' ), built = buildCity( city ), smash = startSmash( new Group(), built.heightAt ), fronts = whole( frontParts( city, built.footprints, built.heightAt ) );
+const city = town( 'nyc' ), built = buildCity( city ), smash = startSmash( new Group(), built.heightAt );
+// (Everything there is to knock over, for looking through.)
+smash.kept = [];
+const fronts = whole( frontParts( city, built.footprints, built.heightAt ) );
 const onRoad = roadGrid( city ), inBuilding = buildingTest( built.footprints ), doors = built.footprints.filter( f => f.front?.door );
 // Every copy of everything set out: [ its mesh, its shape's box's corners where they stand (east, up, north) ].
 const m = new Matrix4(), copies = [];
-for ( const { mesh, list, fine } of fronts.cells ) if ( list ) for ( let i = 0; i < mesh.count; i ++ ) {
+for ( const { mesh, list, count, matrices } of fronts.cells ) if ( list ) for ( let i = 0; i < count; i ++ ) {
 
-	mesh.getMatrixAt( i, m );
-	const shape = fine ?? mesh.geometry, p = shape.attributes.position, sort = list[ i * 9 + 8 ] >> 24, spots = [];
+	m.fromArray( matrices, i * 16 );
+	const shape = mesh.geometry, p = shape.attributes.position, sort = list[ i * 10 + 9 ], spots = [];
 	// (Only what's seen of this sort of copy: front-kit.js.)
 	for ( let k = 0; k < p.count; k ++ ) { const mask = shape.attributes.stone.array[ k * 2 + 1 ] % 128; if ( mask && ! ( mask >> sort & 1 ) ) continue; const v = new Vector3().fromBufferAttribute( p, k ).applyMatrix4( m ); spots.push( [ - v.x, v.y, v.z ] ); }
 	copies.push( { mesh, spots, range: list, i } );
@@ -116,7 +120,7 @@ test( 'the steps come up to the door that is drawn on the wall', () => {
 		seen ++;
 		assert.ok( best < 0.05, `the door's drawn ${ best.toFixed( 2 ) } m off` );
 		// And there are steps there, their top at its sill.
-		const steps = copies.find( c => Math.abs( c.range[ c.i * 9 ] - e ) < 1e-6 && Math.abs( c.range[ c.i * 9 + 2 ] - n ) < 1e-6 );
+		const steps = copies.find( c => Math.abs( c.range[ c.i * 10 ] - e ) < 1e-6 && Math.abs( c.range[ c.i * 10 + 2 ] - n ) < 1e-6 );
 		assert.ok( steps, `steps at ${ e.toFixed( 1 ) }` );
 		assert.ok( steps.spots.some( ( [ , y ] ) => Math.abs( y - sill ) < 0.03 ) );
 		const rise = sill - built.heightAt( e, n ) - WALK_UP;
@@ -154,6 +158,41 @@ test( 'bins, planters, fences and canopies are knocked over, and stand again', (
 
 } );
 
+test( 'only what is near is drawn, each once, the full shape close by and the plain one further off', () => {
+
+	const spots = [ new Vector3( 0, 23, - 150 ), new Vector3( 120, 25, 0 ), new Vector3( - 200, 18, 150 ), new Vector3( 5000, 0, 0 ) ];
+	for ( const eye of spots ) {
+
+		fronts.update( eye );
+		for ( const { mesh, far, list, count, matrices, range, near } of fronts.cells ) {
+
+			if ( ! list ) continue;
+			let fine = 0, plain = 0;
+			for ( let i = 0; i < count; i ++ ) { const d = eye.distanceTo( new Vector3( matrices[ i * 16 + 12 ], matrices[ i * 16 + 13 ], matrices[ i * 16 + 14 ] ) ); if ( d < range ) if ( ! far || d < near ) fine ++; else plain ++; }
+			assert.equal( mesh.count, fine );
+			assert.equal( far?.count ?? 0, plain );
+			assert.equal( mesh.visible, fine > 0 );
+
+		}
+
+	}
+	// One that's been knocked over isn't, till it stands again.
+	const things = smash.near( 0, - 150, 40 ).filter( thing => thing.name === 'areafence' );
+	assert.ok( things.length > 3 );
+	fronts.update( spots[ 0 ] );
+	const total = () => fronts.cells.reduce( ( sum, cell ) => sum + ( cell.list ? cell.mesh.count + ( cell.far?.count ?? 0 ) : 0 ), 0 ), all = total();
+	const cell = fronts.cells.find( cell => cell.list && cell.near === 28 );
+	const i = [ ...cell.order ].find( i => spots[ 0 ].distanceTo( new Vector3().fromArray( cell.matrices, i * 16 + 12 ) ) < 20 );
+	const item = smash.kept.find( item => item.e === cell.list[ i * 10 ] && item.n === cell.list[ i * 10 + 2 ] );
+	item.hide( true );
+	fronts.update( spots[ 0 ] );
+	assert.equal( total(), all - 1 );
+	item.hide( false );
+	fronts.update( spots[ 0 ] );
+	assert.equal( total(), all );
+
+} );
+
 test( 'the ground before the houses is paved, and grass and flower beds keep off it', () => {
 
 	assert.ok( fronts.paving.length > 100 );
@@ -168,6 +207,26 @@ test( 'a shop keeps its front: no steps over it', () => {
 	const f = doors.find( f => f.front.door.kind === 'high' ), { e, n, heading } = f.front.door, out = [ Math.sin( heading ), Math.cos( heading ) ];
 	const other = whole( frontParts( city, built.footprints, built.heightAt, { shops: [ { at: [ e, n ], out, right: [ - out[ 1 ], out[ 0 ] ], width: 4 } ] } ) );
 	assert.equal( other.count.stoops, fronts.count.stoops - 1 );
+
+} );
+
+test( 'the squares past the first have them too, and put them away', async () => {
+
+	const parent = new Group(), own = startSmash( new Group(), built.heightAt ), { warn, info } = console;
+	// (Only what this is about: the square's other things have no models here, are left out, and say so.)
+	console.warn = console.info = () => {};
+	const work = { built: inBuilding, onWalk: null, roadsNear: onRoad, nearestRoad: () => null, nearestStreet: () => null, skip: null, net: null };
+	const made = await furnishSquare( { city, footprints: built.footprints, at: built.heightAt, town: null }, { work, smash: own, yards: { carCells: [], paving: [] } }, { models: null, crowd: null, look: null, pause: async () => true, parent } );
+	Object.assign( console, { warn, info } );
+	assert.deepEqual( made.fronts.count, fronts.count );
+	assert.ok( made.fronts.solid && own.count > 100 );
+	made.fronts.update( new Vector3( 0, 23, - 150 ) );
+	let drawn = 0;
+	parent.traverse( o => { if ( o.isInstancedMesh && o.visible ) drawn ++; } );
+	assert.ok( drawn > 3 && drawn < 14, `${ drawn } drawn` );
+	made.dispose();
+	assert.equal( own.count, 0 );
+	assert.equal( parent.children.length, 0 );
 
 } );
 

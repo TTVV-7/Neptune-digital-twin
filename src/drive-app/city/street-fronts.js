@@ -16,7 +16,7 @@ import { stoopParts } from './stoops.js';
 // anywhere else. main.js builds it for the first square, dress.js for the ones past it.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const PAVED_TO = TOUCH ? 120 : 260, PATCH = 200;
+const PAVED_TO = TOUCH ? 120 : 260, PATCH = 400;
 
 /**
  * @param city the square's data ({ region, roads })
@@ -48,10 +48,11 @@ export function* frontParts( city, footprints, at, { shops = [], skip = null } =
 	const paving = yield* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } );
 	// (Squares of 20 m with what's in them, for before().)
 	const grid = new Map(), put = item => { const reach = 14; for ( let x = Math.floor( ( item[ 0 ] - reach ) / 20 ); x <= Math.floor( ( item[ 0 ] + reach ) / 20 ); x ++ ) for ( let y = Math.floor( ( item[ 1 ] - reach ) / 20 ); y <= Math.floor( ( item[ 1 ] + reach ) / 20 ); y ++ ) { const key = x * 4096 + y; if ( grid.has( key ) ) grid.get( key ).push( item ); else grid.set( key, [ item ] ); } };
+	yield;
 	for ( const rect of paving ) put( rect );
 	for ( const [ e, n, heading, half, out ] of canopies.before ) put( [ e + Math.sin( heading ) * out / 2, n + Math.cos( heading ) * out / 2, heading, half * 2, out ] );
 	// (Cut into squares already, for tiles.js; and only what's to cast a shadow does, for main.js.)
-	for ( const { mesh } of cells ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow } );
+	for ( const mesh of group.children ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow } );
 	return {
 		group, cells, count, paving, yards, solid: colliderOf( solid ),
 		before( e, n, margin = 0.3 ) {
@@ -118,7 +119,7 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 	for ( const f of footprints ) {
 
 		if ( ! f.lot ) continue;
-		if ( ++ k % 25 === 0 ) yield;
+		if ( ++ k % 10 === 0 ) yield;
 		const sides = [];
 		for ( const wall of wallsOf( f ).sort( ( p, q ) => q.long - p.long ) ) {
 
@@ -145,6 +146,7 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 			const line = [], step = ( s1 - s0 ) / Math.max( 1, Math.round( ( s1 - s0 ) / 2.6 ) );
 			for ( let s = s0; s < s1 + 0.01; s += step ) line.push( [ s, edge( s ) ] );
 			// (On past its ends while that's open ground, as far as it's deep.)
+			const ends = [ line[ 0 ], line[ line.length - 1 ] ];
 			for ( const way of [ - 1, 1 ] ) for ( let d = 0.7; d < 7; d += 0.9 ) {
 
 				const s = way < 0 ? s0 - d : s1 + d, z = edge( s );
@@ -152,8 +154,19 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 				if ( way < 0 ) line.unshift( [ s, z ] ); else line.push( [ s, z ] );
 
 			}
-			const deep = Math.max( ...line.map( ( [ , z ] ) => z ) ), from = line[ 0 ][ 0 ], to = line[ line.length - 1 ][ 0 ];
+			const inside = Math.min( inner, 0 ) - 0.12, deep = Math.max( ...line.map( ( [ , z ] ) => z ) ), from = line[ 0 ][ 0 ], to = line[ line.length - 1 ][ 0 ];
 			if ( deep < 0.25 ) continue;
+			// How it goes with the ground from the sidewalk (0) back to the wall (1): in as many strips as that takes, or it
+			// and the next house's would be a step apart where they meet.
+			const height = ( s, z, t ) => at( ...spot( s, z + ( inside - z ) * t ) ), rows = [ 0, 1 ];
+			for ( let pass = 0; pass < 3; pass ++ ) for ( let r = 0; r + 1 < rows.length; r ++ ) {
+
+				const t = rows[ r ], u = rows[ r + 1 ], mid = ( t + u ) / 2;
+				if ( ( u - t ) * ( deep - inside ) > 0.8 && line.some( ( [ s, z ] ) => Math.abs( height( s, z, mid ) - ( height( s, z, t ) + height( s, z, u ) ) / 2 ) > 0.02 ) ) rows.splice( ++ r, 0, mid );
+
+			}
+			// (Where it runs straight and even, only its ends are needed.)
+			even( line, ( [ s, z ] ) => [ z, ...rows.map( t => height( s, z, t ) * ( t ? 2 : 6 ) ) ], 0.04 );
 			const mid = spot( ( from + to ) / 2, deep / 2 ), key = `${ Math.floor( mid[ 0 ] / PATCH ) },${ Math.floor( mid[ 1 ] / PATCH ) }`;
 			paving.push( [ mid[ 0 ], mid[ 1 ], Math.atan2( ox, oy ), to - from, deep ] );
 			if ( ! patches.has( key ) ) patches.set( key, { position: [], normal: [], uv: [] } );
@@ -162,19 +175,32 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 			const set = ( s, z, down = 0 ) => { const [ e, n ] = spot( s, z ); return [ - e, at( e, n ) + WALK_UP + 0.012 - down, n ]; };
 			const quad = ( corners, normals, uvs ) => { for ( const c of [ 0, 1, 2, 0, 2, 3 ] ) { position.push( ...corners[ c ] ); normal.push( ...normals ); uv.push( ...uvs[ c ] ); } };
 			// (Where along the street it is, by the way the street runs: so the joints carry on from house to house.)
-			const along = s => ( a.x + ux * s ) * ux + ( a.y + uy * s ) * uy, back = Math.min( inner, 0 ) - 0.12, wide = z => WALK - 0.2 + deep - z;
+			const along = s => ( a.x + ux * s ) * ux + ( a.y + uy * s ) * uy, wide = z => WALK - 0.2 + deep - z;
+			const strip = ( [ p, y ], [ q, z ], down ) => {
+
+				for ( let r = 0; r + 1 < rows.length; r ++ ) {
+
+					const [ p0, q0, q1, p1 ] = [ [ p, y, rows[ r ] ], [ q, z, rows[ r ] ], [ q, z, rows[ r + 1 ] ], [ p, y, rows[ r + 1 ] ] ].map( ( [ s, z, t ] ) => [ s, z + ( inside - z ) * t ] );
+					quad( [ p0, q0, q1, p1 ].map( ( [ s, z ] ) => set( s, z, down ) ), [ 0, 1, 0 ], [ p0, q0, q1, p1 ].map( ( [ s, z ] ) => [ along( s ), wide( z ) ] ) );
+
+				}
+
+			};
 			for ( let j = 0; j + 1 < line.length; j ++ ) {
 
 				const [ p, y ] = line[ j ], [ q, z ] = line[ j + 1 ];
-				quad( [ set( p, y ), set( q, z ), set( q, back ), set( p, back ) ], [ 0, 1, 0 ], [ [ along( p ), wide( y ) ], [ along( q ), wide( z ) ], [ along( q ), wide( back ) ], [ along( p ), wide( back ) ] ] );
+				strip( line[ j ], line[ j + 1 ], 0 );
 				// (At a corner the sidewalk's bend stands further off: a lip under it, a little lower.)
 				if ( p < s0 - 0.1 || q > s1 + 0.1 ) quad( [ set( p, y + 1.1, 0.04 ), set( q, z + 1.1, 0.04 ), set( q, z - 0.05, 0.04 ), set( p, y - 0.05, 0.04 ) ], [ 0, 1, 0 ], [ [ along( p ), wide( y ) - 1.1 ], [ along( q ), wide( z ) - 1.1 ], [ along( q ), wide( z ) ], [ along( p ), wide( y ) ] ] );
 
 			}
-			// Its edges, where it ends at open ground.
-			for ( const [ s, z, way ] of [ [ ...line[ 0 ], 1 ], [ ...line[ line.length - 1 ], - 1 ] ] ) {
+			// Its edges, where it ends at open ground; and a little way under the next house's where there's one, as the street
+			// bends and leaves a crack between them.
+			for ( const [ i, way ] of [ [ 0, 1 ], [ line.length - 1, - 1 ] ] ) {
 
-				const corners = [ set( s, back, 0.5 ), set( s, z, 0.5 ), set( s, z ), set( s, back ) ];
+				const [ s, z ] = line[ i ];
+				if ( line[ i ] === ends[ way > 0 ? 0 : 1 ] ) { const next = [ s - way * 0.45, z ]; strip( ...way > 0 ? [ next, line[ i ] ] : [ line[ i ], next ], 0.01 ); }
+				const corners = [ set( s, inside, 0.5 ), set( s, z, 0.5 ), set( s, z ), set( s, inside ) ];
 				quad( way > 0 ? corners : [ corners[ 1 ], corners[ 0 ], corners[ 3 ], corners[ 2 ] ], [ ux * way, 0, - uy * way ], [ [ 0, 3 ], [ 1, 3 ], [ 1, 3.4 ], [ 0, 3.4 ] ] );
 
 			}
@@ -200,6 +226,27 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 
 	}
 	return paving;
+
+}
+
+// Takes out of a row of points ( [ how far along, ... ] ) those that the ones left give anyway: whose values, `of` each, are
+// within `off` of a straight line between them.
+function even( line, of, off ) {
+
+	const values = line.map( of ), kept = [ 0 ];
+	for ( let i = 0, j = 2; j <= line.length; j ++ ) {
+
+		let straight = j < line.length;
+		for ( let k = i + 1; straight && k < j; k ++ ) {
+
+			const t = ( line[ k ][ 0 ] - line[ i ][ 0 ] ) / ( line[ j ][ 0 ] - line[ i ][ 0 ] );
+			straight = values[ k ].every( ( v, q ) => Math.abs( values[ i ][ q ] + ( values[ j ][ q ] - values[ i ][ q ] ) * t - v ) < off );
+
+		}
+		if ( ! straight ) kept.push( i = j - 1 );
+
+	}
+	line.splice( 0, line.length, ...kept.map( k => line[ k ] ) );
 
 }
 
