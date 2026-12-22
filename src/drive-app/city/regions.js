@@ -13,7 +13,7 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
-//   fronts            its street fronts are built out from the wall (fronts.js); gables: { style: [ how many of ten, pitch ] },
+//   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
@@ -70,7 +70,7 @@ export const REGIONS = {
 			sf_flats: [ '#e6dcc6', '#d9c8a8', '#c9a27e', '#ddd3c0', '#b98a6c', '#efe8d8', '#a9705a', '#cfc4b0', '#e2d2b0', '#d6b894', '#9c6650' ],
 			loft: [ ...LIMESTONE, ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], deco: [ ...LIMESTONE, '#e9e2d2', '#d8ccb4', '#c9b79c', '#efe9dc' ], ribbon: [ '#e4e1da', '#d9d5cb', '#c9b79c', '#e9e9e6', '#cfcac0', '#a4a7a8' ],
 			granite: [ '#8f6f64', '#a8938a', '#8f8a86', '#c2a795', '#b7b1a8', '#77716e' ], mies: [ '#2a2724', '#33302c', '#23262a', '#5b5f62' ], piers_glass: [ '#e8e2d6', '#d8d0c0', '#efeae0', '#cfc6b6' ], concrete_office: [ '#dad7d0', '#e6e2d9', '#c9c6be' ] },
-		accents: [ '#7a2a26', '#24405a', '#2f4f40', '#3a2f2a', '#8a5a34', '#1f2226', '#5b6f7a', '#b98f3e' ], roof: {}, gables: { victorian: [ 4, 0.95 ] }, works: [ 'loft' ], wharf: [ [ 'loft' ], [ '#e9e4d6', '#ded8c8', '#efe9dc', '#d3cfc2', '#e6dcc4' ] ], typical: 10, eaves: 0.32, fronts: true,
+		accents: [ '#7a2a26', '#24405a', '#2f4f40', '#3a2f2a', '#8a5a34', '#1f2226', '#5b6f7a', '#b98f3e' ], roof: {}, gables: { victorian: [ 4, 0.95 ] }, works: [ 'loft' ], wharf: [ [ 'loft' ], [ '#e9e4d6', '#ded8c8', '#efe9dc', '#d3cfc2', '#e6dcc4' ] ], typical: 10, eaves: 0.32, fronts: [ 'victorian', 'edwardian', 'marina', 'sf_flats' ],
 		crooked: { name: 'Lombard Street', in: [ 37.8018, - 122.41975, 37.8025, - 122.41795 ], width: 4.6, deep: 8.5 },
 		shopStreets: /^(grant|stockton|columbus|haight|castro|valencia|mission|24th|market|polk|union|chestnut|fillmore|clement|irving|geary|powell|broadway|hayes|divisadero|judah|taraval|noriega|west portal|balboa|kearny|sutter|post|bush|ocean|san bruno|3rd|third|18th|16th|jackson|washington|waverly|ellis|eddy|turk|larkin|hyde|van ness|lombard|beach|jefferson|bay|green|vallejo) /i,
 	},
@@ -123,7 +123,7 @@ export const REGIONS = {
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
 		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ] },
-		accents: [ '#22382f', '#1f2c44', '#5a1f24', '#1d1f22', '#3a4a3f', '#73563a', '#2a4a5a', '#6d6a64' ], roof: { house: [ 8, 'mansard', 1, [ 'zinc', 'slate' ] ], low: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ], mid: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ] }, typical: 18, inTown: true, slates: true,
+		accents: [ '#22382f', '#1f2c44', '#5a1f24', '#1d1f22', '#3a4a3f', '#73563a', '#2a4a5a', '#6d6a64' ], roof: { house: [ 8, 'mansard', 1, [ 'zinc', 'slate' ] ], low: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ], mid: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ] }, typical: 18, inTown: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ],
 	},
 	// Provincial France north of the sun, Brussels, Luxembourg.
 	france: {

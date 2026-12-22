@@ -1,4 +1,5 @@
 import { hasFront, raiseFront } from './fronts.js';
+import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
@@ -2087,7 +2088,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				const lean = roof ? ( ( b.x - a.x ) * box.dir.x + ( b.y - a.y ) * box.dir.y ) / length : 0, end = roof && roof[ 0 ] === 'gabled' && Math.abs( lean ) < 0.3;
 				// (A gable's own wall is the footprint's box's end, which can stand a little out from this one.)
 				const past = end ? Math.abs( ( box.middle.x - a.x ) * ( b.y - a.y ) - ( box.middle.y - a.y ) * ( b.x - a.x ) ) / length * - 1 + box.halfLength + Math.abs( lean ) * box.halfWidth : 0;
-				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				// (How the line of the street turns at each end, where the next wall's on it too.)
+				const along = Math.atan2( b.y - a.y, b.x - a.x ), turnTo = ( j, way ) => { if ( ! fronts.has( j ) ) return null; const c = p[ j ], d = p[ ( j + 1 ) % p.length ], t = ( Math.atan2( d.y - c.y, d.x - c.x ) - along ) * way; return Math.atan2( Math.sin( t ), Math.cos( t ) ); };
+				const turns = [ turnTo( ( i + p.length - 1 ) % p.length, - 1 ), turnTo( ( i + 1 ) % p.length, 1 ) ];
+				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
 				continue;
@@ -2164,7 +2168,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( part && ! carRoof && ( ! house || ringed ) ) {
 
 			edge.copy( tint ).multiplyScalar( SHEER.has( name ) ? 0.55 : 0.95 );
-			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } );
+			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part, fronts } );
 			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name );
 
 		}
@@ -2382,7 +2386,7 @@ function flatTop( plain, p, eave, out, tint, accents, index, name ) {
 // slate with dormers in it, and flat on top) or a tiled one, sloped in from the eaves as far as it goes.
 function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 
-	const { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } = o;
+	const { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part, fronts } = o;
 	const steep = roof[ 0 ] === 'mansard', n = p.length;
 	let by = steep ? 1.25 : height / ( roof[ 4 ] || 0.45 ), I = null;
 	for ( let tries = 0; tries < 6 && ! ( I = flat2( p, by ) ); tries ++ ) by *= 0.66;
@@ -2419,7 +2423,10 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 
 			const bays = Math.max( 1, Math.round( length / bayOf ) ), offset = ( seed * 7 + i * 3 ) % 5;
 			const at = ccw ? [ offset, offset + bays ] : [ offset + bays, offset ];
-			walls.slab( A, B, top( I[ j ] ), top( I[ i ] ), WHITE, [ [ at[ 0 ], 0 ], [ at[ 1 ], 0 ], [ at[ 1 ], 1 ], [ at[ 0 ], 1 ] ], [ start, seed % 997, ( slate ? 0 : 2 ) + ( length > 3.2 && floors > 2 ? 0 : 1 ) ] );
+			// (On the street its dormers stand out of it: fronts-paris.js.)
+			const real = fronts?.has( i ) && name === 'haussmann' && ! TOUCH && length > 2.4 && floors > 2;
+			walls.slab( A, B, top( I[ j ] ), top( I[ i ] ), WHITE, [ [ at[ 0 ], 0 ], [ at[ 1 ], 0 ], [ at[ 1 ], 1 ], [ at[ 0 ], 1 ] ], [ start, seed % 997, ( slate ? 0 : 2 ) + ( ! real && length > 3.2 && floors > 2 ? 0 : 1 ) ] );
+			if ( real ) dormers( { walls, plain, kit, seed, index, face: tint }, a, b, lip, by, high - lip );
 
 		} else {
 

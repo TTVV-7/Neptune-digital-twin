@@ -830,7 +830,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		for ( const b of buildings ) {
 
 			const [ ring, floor, top, , style ] = b;
-			if ( floor > 0 || top < 35 || ! part_.house.concat( 'sf_flats' ).includes( styles[ style ] ) ) continue;
+			if ( floor > 0 || top < 35 || ! part_.fronts.includes( styles[ style ] ) ) continue;
 			let twice = 0;
 			for ( let i = 0; i < ring.length; i += 2 ) { const j = ( i + 2 ) % ring.length; twice += ring[ i ] * ring[ j + 1 ] - ring[ j ] * ring[ i + 1 ]; }
 			const turn = Math.sign( twice || 1 ), fronts = [], shops = hoodAt?.( ring[ 0 ] / 10, ring[ 1 ] / 10 )?.shops;	// (Some parts of a city have them on every street.)

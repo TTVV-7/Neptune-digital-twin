@@ -1863,6 +1863,103 @@ def sf_trim( col, rng ):
 		return
 
 
+def paris_trim( col, rng ):
+
+	"""Not a wall: what Paris's fronts are dressed with (fronts-paris.js). A painted wooden shopfront, the tall windows
+	behind a balcony, a dormer's face, a carriage door, a cafe's folding glass doors."""
+	stone, trim, ink = g[ 'trustic' ], g[ 'ttrim' ], g[ 'adoor' ]
+	if col in ( 'ground', 'top' ):
+		cafe = col == 'top'
+		hole_wall( stone, [ ( 0.1, 3.5, 0, 3.0 ) ], depth = 0.5 )
+		C.paint( g[ 'aflat' ], 0.1, 3.5, 2.42, 3.0, 0.02 )
+		for q in ( ( 0.1, 3.5, 0, 2.42 ), ) if cafe else ( ( 0.1, 1.3, 0, 2.42 ), ( 2.3, 3.5, 0, 2.42 ), ( 0.1, 3.5, 2.0, 2.42 ) ):
+			C.paint( ink, *q, - 0.14 )
+		if cafe:
+			# (Glass from a low panel to the top, in folding leaves, brass at hand height.)
+			for i in range( 5 ):
+				a = 0.32 + i * 0.592
+				frame( a + 0.02, a + 0.57, 0.42, 2.0, ink, g[ 'shopglass' ], 0.1, 0.05, 1 )
+				C.paint( g[ 'aflat' ], a + 0.08, a + 0.51, 0.1, 0.34, - 0.1 )
+				C.paint( g[ 'aflat' ], a + 0.13, a + 0.46, 0.15, 0.29, - 0.12 )
+				C.paint( k( 'brass', '#b08d4a' ), a + 0.1, a + 0.49, 0.98, 1.015, - 0.02 )
+			frame( 0.32, 3.28, 2.04, 2.4, ink, g[ 'shopglass' ], 0.1, 0.045, 10 )
+		else:
+			for a, b in ( ( 0.36, 1.27 ), ( 2.33, 3.24 ) ):
+				frame( a, b, 0.66, 1.98, ink, g[ 'shopglass' ], 0.12, 0.05, 1 )
+				C.paint( ink, a, b, 0.05, 0.6, - 0.06 )
+				C.paint( g[ 'aflat' ], a + 0.09, b - 0.09, 0.13, 0.52, - 0.1 )
+				C.paint( ink, a + 0.16, b - 0.16, 0.2, 0.45, - 0.07 )
+				C.paint( ink, a - 0.03, b + 0.03, 0.6, 0.67, 0.02 )
+			C.paint( g[ 'dark' ], 1.3, 2.3, 0, 2.02, - 0.48 )
+			frame( 1.36, 2.24, 0.0, 2.0, ink, g[ 'shopglass' ], 0.42, 0.09, 1, ( 0.5, ) )
+			C.paint( ink, 1.44, 2.16, 0.06, 0.48, - 0.38 )
+			C.paint( k( 'brass', '#b08d4a' ), 1.48, 1.52, 0.85, 1.3, - 0.3 )
+			frame( 0.36, 3.24, 2.04, 2.4, ink, g[ 'shopglass' ], 0.12, 0.045, 7 )
+		# Its fluted posts, the board for the name with a moulding round it, a little cornice.
+		for a in ( 0.1, 3.28 ):
+			C.paint( ink, a, a + 0.22, 0, 2.42, 0.05 )
+			C.paint( g[ 'aflat' ], a + 0.05, a + 0.17, 0.62, 2.2, 0.03 )
+			for x in ( 0.075, 0.11, 0.145 ):
+				C.paint( ink, a + x - 0.008, a + x + 0.008, 0.66, 2.16, 0.055 )
+			C.paint( ink, a - 0.01, a + 0.23, 0, 0.5, 0.075 )
+			C.paint( ink, a - 0.015, a + 0.235, 2.3, 2.42, 0.1 )
+			C.paint( ink, a, a + 0.22, 2.42, 2.86, 0.09 )
+		C.paint( ink, 0.1, 3.5, 2.42, 2.47, 0.06 )
+		C.paint( ink, 0.1, 3.5, 2.8, 2.86, 0.07 )
+		C.paint( ink, 0.05, 3.55, 2.86, 2.94, 0.14 )
+		C.paint( ink, 0.02, 3.58, 2.94, 3.02, 0.22 )
+		C.paint( trim, 0, W, 3.06, 3.2, 0.1 )
+		return
+	if col == 'upper':
+		# (As the wall's own floors, with nothing in front of the windows: they open on a balcony.)
+		hole_wall( g[ 'tashlar' ], [ ( 0.46, 1.34, 0.06, 2.56 ), ( 2.26, 3.14, 0.06, 2.56 ) ] )
+		for x0, x1 in ( ( 0.46, 1.34 ), ( 2.26, 3.14 ) ):
+			frame( x0, x1, 0.06, 2.56, g[ 'whiteframe' ], g[ 'pane' ], 0.22, 0.055, 2, ( 0.72, 1.98 ) )
+			C.paint( g[ 'whiteframe' ], x0 + 0.05, x1 - 0.05, 0.1, 0.68, - 0.185 )
+			surround( x0, x1, 0.06, 2.56, trim, 0.13, 0.05, 0, 0 )
+			# (A hood on two scrolled brackets, a keystone under it.)
+			for a in ( x0 - 0.13, x1 + 0.02 ):
+				C.paint( trim, a, a + 0.11, 2.42, 2.76, lambda u, v: 0.06 + 0.14 * np.clip( ( v - 2.42 ) / 0.3, 0, 1 ) )
+			C.paint( trim, x0 - 0.2, x1 + 0.2, 2.76, 2.84, 0.2 )
+			C.paint( trim, x0 - 0.24, x1 + 0.24, 2.84, 2.92, 0.27 )
+			C.paint( trim, ( x0 + x1 ) / 2 - 0.09, ( x0 + x1 ) / 2 + 0.09, 2.5, 2.76, 0.12 )
+		C.paint( trim, 0, W, 3.1, 3.2, 0.05 )
+		return
+	if col == 'upper2':
+		# A dormer's face, the whole tile: stone posts, a casement, a small pediment.
+		hole_wall( g[ 'stonewhite' ], [ ( 0.72, 2.88, 0.3, 2.5 ) ], depth = 0.3 )
+		frame( 0.72, 2.88, 0.3, 2.5, g[ 'whiteframe' ], g[ 'pane' ], 0.16, 0.13, 2, ( 0.95, 1.95 ) )
+		for a in ( 0.12, 3.0 ):
+			C.paint( g[ 'stonewhite' ], a, a + 0.48, 0.12, 2.56, 0.09 )
+			C.paint( g[ 'stonewhite' ], a + 0.12, a + 0.36, 0.36, 2.34, 0.05 )
+		C.paint( g[ 'stonewhite' ], 0, W, 0, 0.16, 0.16 )
+		C.paint( g[ 'stonewhite' ], 0, W, 2.56, 2.72, 0.2 )
+		C.paint( g[ 'stonewhite' ], 0, W, 2.72, 2.84, 0.32 )
+		C.paint( g[ 'zinc' ], 0, W, 2.84, 3.2, 0.36 )
+		return
+	# A carriage door: two tall panelled leaves under an arch, a head carved over it.
+	hole_wall( stone, [ ( 0.72, 2.88, 0, 2.82 ) ], depth = 0.5 )
+	arch( stone, 0.72, 2.88, 1.86, 2.82 )
+	C.paint( ink, 0.72, 2.88, 0, 2.02, - 0.3 )
+	frame( 0.72, 2.88, 2.02, 2.82, g[ 'iron' ], g[ 'panedark' ], 0.3, 0.05, 6 )
+	C.paint( ink, 0.72, 2.88, 1.98, 2.1, - 0.2 )
+	for a in ( 0.78, 1.84 ):
+		for c, d in ( ( 0.1, 0.62 ), ( 0.72, 1.42 ), ( 1.5, 1.92 ) ):
+			C.paint( ink, a, a + 0.98, c, d, - 0.25 )
+			C.paint( g[ 'aflat' ], a + 0.1, a + 0.88, c + 0.07, d - 0.07, - 0.28 )
+			C.paint( ink, a + 0.18, a + 0.8, c + 0.13, d - 0.13, - 0.24 )
+	C.paint( g[ 'dark' ], 1.79, 1.81, 0, 1.98, - 0.23 )
+	for x in ( 1.62, 1.98 ):
+		C.paint( k( 'brass', '#b08d4a' ), x - 0.05, x + 0.05, 0.98, 1.1, - 0.17, lambda u, v, x = x: np.abs( np.hypot( u - x, v - 1.04 ) - 0.04 ) < 0.013 )
+	for r, out in ( ( 1.2, 0.07 ), ( 1.12, 0.1 ) ):
+		C.paint( trim, 1.8 - r, 1.8 + r, 1.86, 3.0, out, lambda u, v, r = r: ( np.hypot( ( u - 1.8 ) / r, ( v - 1.86 ) / ( r * 0.89 ) ) < 1 ) & ( ( ( u - 1.8 ) / 1.08 ) ** 2 + ( ( v - 1.86 ) / 0.96 ) ** 2 > 1 ) )
+	for a in ( 0.6, 2.88 ):
+		C.paint( trim, a, a + 0.12, 0.5, 1.86, 0.07 )
+		C.paint( g[ 'plinth' ], a - 0.04, a + 0.16, 0, 0.5, 0.12 )
+	C.paint( trim, 1.62, 1.98, 2.62, 3.06, 0.2, lambda u, v: np.abs( u - 1.8 ) < 0.1 + ( v - 2.62 ) * 0.16 )
+	C.paint( trim, 0, W, 3.06, 3.2, 0.12 )
+
+
 NEW = {
 	'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
 	'georgian': lambda col, rng: terrace( col, rng, True ), 'tenement': tenement, 'deco': deco, 'loft': loft, 'japan_flats': japan_flats,
@@ -1870,7 +1967,7 @@ NEW = {
 	'house_timber': house_timber, 'chalet': chalet, 'glass_fins': glass_fins, 'rough_brick': rough_brick,
 	'mies': mies, 'piers_glass': piers_glass, 'ribbon': ribbon, 'white_brick': white_brick, 'granite': granite, 'brownstone': brownstone,
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
-	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim,
+	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -1885,6 +1982,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 	COLUMNS[ style ] += [ 'garage', 'bay' ]
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
+COLUMNS[ 'paris_trim' ].append( 'top' )
 
 
 def old( style, col, rng ):

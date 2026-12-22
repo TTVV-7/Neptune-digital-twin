@@ -42,6 +42,8 @@ const TILES = {
 	mies: 'guve', piers_glass: 'guve', ribbon: 'guve', white_brick: 'guve', granite: 'guve', brownstone: 'guvet', cast_iron: 'guvet', prewar: 'guvet', gothic: 'guvet', eggcrate: 'guve', rockefeller: 'guvet', theatre: 'guvet',
 	// (San Francisco's, b a bay window opened out flat; sf_trim no wall, but what fronts.js dresses them with.)
 	victorian: 'guverb', edwardian: 'guverb', marina: 'guverb', sf_flats: 'guvetb', sf_trim: 'xxxxx',
+	// (Paris's, for fronts-paris.js the same way.)
+	paris_trim: 'xxxxx',
 };
 // Metres of wall to a bay, and to a floor, where a style's aren't the usual.
 export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
@@ -89,7 +91,7 @@ export function openKit( styles, region = null, at = null ) {
 		key, names, region, map, face, accents, signs: seen ? genericSigns() : null, panes: REGIONS[ region ?? ( at ? regionAt( ...at ) : null ) ]?.panes ?? null, many: !! REGIONS[ region ]?.signs,
 		// A style that isn't here (the country past the city's edge can want one) gets the nearest that is.
 		has: name => base[ name ] !== undefined,
-		base( name ) { return base[ name ] ?? base[ HOMES.has( name ) ? names.find( n => HOMES.has( n ) ) : names.find( n => ! HOMES.has( n ) && n !== 'mansard' && n !== 'sf_trim' ) ] ?? 0; },
+		base( name ) { return base[ name ] ?? base[ HOMES.has( name ) ? names.find( n => HOMES.has( n ) ) : names.find( n => ! HOMES.has( n ) && n !== 'mansard' && ! n.endsWith( '_trim' ) ) ] ?? 0; },
 		dispose() { live = false; map?.dispose(); face?.dispose(); this.signs?.dispose(); },
 	};
 	// (The loading screen waits for this, or a city comes up in blank walls; main.js.)
