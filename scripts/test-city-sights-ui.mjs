@@ -46,7 +46,7 @@ const errors = [];
 
 async function load( page ) {
 
-	await page.goto( `${ BASE }/city/?trees=0&grass=0&wild=0&warmup=0` );
+	await page.goto( `${ BASE }/city/?trees=0&grass=0&wild=0&warmup=0&loan=0` );
 	await page.waitForFunction( () => window.cityDrive && ! document.getElementById( 'menu' ).hidden, null, { timeout: 240000 } );
 	await page.evaluate( () => {
 

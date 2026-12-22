@@ -106,7 +106,7 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 
 		} );
 		// (worldmap=0: the big map's own streets come from the network, which there's none of here.)
-		await page.goto( `${ BASE }/city/?${ process.env.TEST_QUERY ?? 'trees=0&grass=0&worldmap=0' }` );
+		await page.goto( `${ BASE }/city/?${ process.env.TEST_QUERY ?? 'trees=0&grass=0&worldmap=0&loan=0' }` );
 		await page.waitForFunction( () => window.cityDrive && ! document.getElementById( 'menu' ).hidden, null, { timeout: 400000 } );
 		await page.evaluate( () => { window.cityDrive.renderer.render = () => {}; } );
 

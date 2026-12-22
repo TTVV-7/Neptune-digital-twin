@@ -12,6 +12,7 @@ import { storage } from '../places.js';
 import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
 import { createGoals, KINDS, progressText } from './goals.js';
+import { createTargets, nearest, wantedBy } from './targets.js';
 
 // Who you are in World Drive, while in City Drive: the same level, XP, coins, nickname and account as
 // the main game's (its own files, kept under the same names, so what's earned here counts there and
@@ -40,9 +41,10 @@ const BLUE = 0x3ec1ff;
  * @param streets () => [ east, north, heading ] runs: spots on the streets
  * @param stats the play stats (../stats.js)
  * @param resume () => void, on with the drive
+ * @param workshop () => the Workshop (workshop.js), or null
  * @param quiet () => whether the goals wait: there's a sight being gone to (sights.js)
  */
-export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false } ) {
+export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
@@ -275,9 +277,10 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 	// --- goals --------------------------------------------------------------------------------------
 
-	const goals = createGoals( { has, pickPlace, saved: storage( () => JSON.parse( localStorage.getItem( GOALS_KEY ) ) ) } );
+	const goals = createGoals( { has, pickPlace, nextBuild: () => workshop()?.store.toward ?? null, saved: storage( () => JSON.parse( localStorage.getItem( GOALS_KEY ) ) ) } );
 	const beacon = makeBeacon();
 	scene.add( beacon );
+	const targets = createTargets( { scene, driver } );
 	const goalSwitch = $( 'goals' );
 	goalSwitch.checked = storage( () => localStorage.getItem( GOALS_ON_KEY ) ) !== 'off';
 	goalSwitch.addEventListener( 'change', () => {
@@ -289,6 +292,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	line.querySelector( '.skip' ).addEventListener( 'click', e => {
 
 		e.currentTarget.blur();
+		// (With all it takes gathered, it's the way into the Workshop instead: O, or a tray and a tap.)
+		if ( goals.goal?.item?.ready ) return void workshop()?.open();
 		goals.skip();
 		showGoal();
 
@@ -305,7 +310,10 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 		if ( need === 'police' ) return chase.on;
 		if ( need === 'stunts' ) return ( of?.stunts?.spots.length ?? 0 ) > 0;
-		if ( need === 'parked' ) return ( of?.smash?.near( driver.east, driver.north, 400 ).filter( item => item.name === 'car' && ! item.down ).length ?? 0 ) >= 8;
+		// (On the car's own level: the ones on roofs were counted once, on a street with none.)
+		if ( need === 'parked' || need === 'things' ) return nearest( of?.smash?.near( driver.east, driver.north, need === 'parked' ? 250 : 150 ) ?? [], wantedBy( { id: need === 'parked' ? 'parked' : 'street' } ), driver, 8 ).length >= 8;
+		if ( need === 'ram' ) return !! driver.power?.through;
+		if ( need === 'build' ) return !! workshop()?.store.toward && ! workshop().store.lent;
 		return true;
 
 	}
@@ -340,24 +348,39 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		const place = on ? goal.place : null;
 		beacon.visible = !! place;
 		if ( ! on ) return void ( shown = '' );
+		// (What the Workshop has gathered since.)
+		if ( goal.item ) goal.item = workshop()?.store.toward ?? goal.item;
 		const here = game.here();
 		const away = place ? Math.hypot( place.east - here.east, place.north - here.north ) : null;
 		const text = `${ goal.text }|${ progressText( goal, away ) }`;
+		// The way to it: the place, or the nearest thing to hit once it's not right there.
+		const thing = place ? null : targets.first;
+		const aim = place ?? ( thing?.away > 25 ? { east: thing.e, north: thing.n } : null );
 		if ( place ) {
 
 			beacon.position.set( - place.east, of.heightAt( place.east, place.north ), place.north );
+
+		}
+
+		line.querySelector( '.arrow' ).hidden = ! aim;
+		if ( aim ) {
+
 			// Which way it is from where you're looking.
 			camera.getWorldDirection( ahead );
-			const turn = Math.atan2( place.east - here.east, place.north - here.north ) - Math.atan2( - ahead.x, ahead.z );
+			const turn = Math.atan2( aim.east - here.east, aim.north - here.north ) - Math.atan2( - ahead.x, ahead.z );
 			line.querySelector( '.arrow' ).style.rotate = `${ Math.round( turn * 180 / Math.PI ) }deg`;
 
 		}
 
 		if ( text === shown ) return;
 		shown = text;
-		line.querySelector( '.arrow' ).hidden = ! place;
 		line.querySelector( '.what' ).textContent = goal.text;
 		line.querySelector( '.count' ).textContent = progressText( goal, away );
+		const button = line.querySelector( '.skip' ), ready = !! goal.item?.ready;
+		button.textContent = ready ? 'Build' : 'Skip';
+		button.title = ready ? 'Open the Workshop (O)' : 'Another goal';
+		button.setAttribute( 'aria-label', button.title );
+		button.classList.toggle( 'ready', ready );
 		line.classList.toggle( 'late', goal.left !== null && goal.left < 10 );
 
 	}
@@ -392,6 +415,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( ! of || ! goalSwitch.checked || ! driver.active || quiet() ) {
 
 			events.length = 0;
+			targets.update( dt, null, null );
 			return showGoal();
 
 		}
@@ -400,6 +424,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( Math.hypot( driver.east - last.east, driver.north - last.north ) > 90 && goals.goal?.place ) goals.clear();
 		// The police switched off: nothing to be asked about them.
 		if ( ! chase.on && KINDS[ goals.goal?.id ]?.needs === 'police' ) goals.clear();
+		// The ram gone back: no buildings to go through.
+		if ( goals.goal?.id === 'through' && ! driver.power?.through && ! driver.aircraft?.on ) goals.clear();
 		last.east = driver.east;
 		last.north = driver.north;
 		if ( ! goals.goal && ( wait -= dt ) <= 0 ) {
@@ -427,6 +453,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		for ( const event of events.splice( 0 ) ) finish( goals.tell( event ) );
 		// (Flown to doesn't count; the clock runs all the same.)
 		finish( goals.drive( dt, plane ? { east: Infinity, north: Infinity } : driver ) );
+		targets.update( dt, of.smash, plane ? null : wantedBy( goals.goal, workshop()?.store.toward?.short ) );
 		showGoal();
 
 	}
@@ -444,6 +471,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		start, openSheet, openBoard, toGlobe, goals,
 		// Something hit, by its name (main.js's scoreHit); a stunt spot jumped.
 		hit: name => events.push( { kind: 'hit', name } ),
+		// (Told at once: it's done with the Workshop's sheet open, when nothing's driven and events are let go.)
+		built: () => finish( goals.tell( { kind: 'built' } ) ),
 		stunt: () => events.push( { kind: 'stunt' } ),
 		pad: () => progress?.pad(),
 		// Each time points are won (the Driver's onScore), with the run so far.

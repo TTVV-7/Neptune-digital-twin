@@ -224,6 +224,11 @@ body.touch #you .bar {
 	min-width: 12px;
 }
 
+#goal .skip.ready {
+	background: var( --accent );
+	color: var( --accent-ink );
+}
+
 body.touch #goal {
 	left: var( --goal-left );
 	width: var( --goal-width );
