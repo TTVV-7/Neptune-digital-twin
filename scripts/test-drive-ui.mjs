@@ -8919,6 +8919,43 @@ describe( 'World Drive\'s admin page: where people drop in', () => {
 
 	}
 
+	test( 'City Drive\'s driving is in the totals: play time, visits that drove, the funnel and the worlds', async () => {
+
+		const rows = [
+			[ 'visit', 'all', 100 ], [ 'visit_kind', 'city', 10 ], [ 'play', 'go-kart', 5 * 3600 ], [ 'play_world', 'earth', 4 * 3600 ], [ 'play_world', 'moon', 3600 ],
+			[ 'funnel', 'globe', 90 ], [ 'funnel', 'pin', 70 ], [ 'funnel', 'dropin', 20 ], [ 'funnel', 'driving', 15 ], [ 'funnel', 'drove_1m', 8 ], [ 'funnel', 'drove_10m', 2 ], [ 'dropin', 'other', 25 ],
+			[ 'city', 'open', 50 ], [ 'city', 'driving', 45 ], [ 'city', 'both_dropin', 6 ], [ 'city', 'both_driving', 5 ], [ 'city', 'again', 4 ], [ 'city', 'drove_1m', 30 ], [ 'city', 'drove_10m', 8 ], [ 'city', 'play', 20 * 3600 ],
+			[ 'problem', 'no_ground', 3 ], [ 'city_problem', 'page_killed', 2 ],
+		].map( ( [ metric, key, n ] ) => [ TODAY, metric, key, n ] );
+		const page = await adminPage( { rows } );
+		try {
+
+			const tile = async label => ( await page.locator( '#tiles .tile', { has: page.getByText( label, { exact: true } ) } ).textContent() ).replace( /\s+/g, ' ' );
+			await page.locator( '#funnel' ).waitFor();
+			assert.match( await tile( 'Play time' ), /25 h.*City Drive 20 h · the rest 5\.0 h/ );
+			assert.match( await tile( 'Today so far (UTC)' ), /25 h played/ );
+			assert.match( await tile( 'Play per visit' ), /15\.0 min/ );
+			assert.match( await tile( 'Visits that drove' ), /55%/ );
+			assert.match( await tile( 'Drove 10 min or more' ), /10%/ );
+			assert.match( await tile( 'Drives started' ), /89/ );
+			assert.match( await tile( 'In City Drive' ), /80%/ );
+			assert.match( await tile( 'On the Moon' ), /4%/ );
+			assert.match( await tile( 'Problems' ), /City Drive 2 · the rest 3/ );
+			const funnel = await page.locator( '#funnel tr' ).allTextContents();
+			assert.deepEqual( funnel.map( text => Number( text.replace( /\s+/g, ' ' ).match( /(\d+)(?: ?\d+% · .*)?$/ )?.[ 1 ] ) ).length, 8 );
+			assert.match( funnel.find( text => text.includes( 'A drop-in started' ) ), /74/ );
+			assert.match( funnel.find( text => text.includes( 'Drove 1 min' ) ), /38/ );
+			assert.match( await page.locator( '#worlds' ).textContent(), /Play in City Drive \(the free Earth\)\s*20 h/ );
+			assert.deepEqual( page.errors, [] );
+
+		} finally {
+
+			await page.context().close();
+
+		}
+
+	} );
+
 	test( 'visits by country, by name, most first, unknown and Tor named', async () => {
 
 		const rows = [ [ 'visit', 'all', 100 ], [ 'country', 'US', 50 ], [ 'country', 'GB', 30 ], [ 'country', 'NZ', 12 ], [ 'country', 'XX', 5 ], [ 'country', 'T1', 3 ] ]

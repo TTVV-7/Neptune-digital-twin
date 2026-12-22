@@ -73,7 +73,8 @@ import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
 import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
-import { CITY_VISIT, readStored } from '../orrery-first.js';
+import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
+import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -245,7 +246,10 @@ camera.lookAt( 0, 0, 0 );
 let city = null; // { spec, group, colliders }
 // The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
 // CITY_VISIT). One opened straight here gets its own once the robot check's done (you.js).
-const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ), later: true } );
+const cityVisit = () => readStored( CITY_VISIT, globalThis.sessionStorage );
+// What the visit has counted here already, at the places before this one (each is a page).
+const inCity = countedHere( cityVisit );
+const stats = createStats( { visit: cityVisit(), later: true, inCity, startTest: cityVisit() ? startTabOf() : null } );
 {
 
 	// What the page was doing as it went out of sight, and back in sight after (the main game's `left`).
@@ -255,7 +259,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 		if ( away ) return;
 		away = true;
 		stats.add( 'city_left', window.cityLoad?.active || ( ! city && $( 'menu' ).hidden ) ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
-		stats.add( 'city_left_drove', leftDrove( droven ) );
+		stats.add( 'city_left_drove', leftDrove( inCity.driven ) );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
@@ -1910,12 +1914,13 @@ function afloat( dt ) {
 
 }
 
-let droven = 0, still = 0;
+let placed = false, still = 0;
 function countDriving( dt ) {
 
 	// (Where, too, as the main game's drop-ins are: its cell about a kilometre across, no closer.)
-	if ( ! droven && city?.data.origin ) {
+	if ( ! placed && city?.data.origin ) {
 
+		placed = true;
 		const { lat, lon } = whereIs( driver.east, driver.north );
 		stats.dropped( 'earth', lat, lon );
 
@@ -1924,9 +1929,9 @@ function countDriving( dt ) {
 	still = Math.abs( driver.speed ) > 0.5 ? 0 : still + dt;
 	stats.once( 'city', 'driving' );
 	stats.add( 'city', 'play', dt );
-	const before = droven;
-	droven += dt;
-	for ( const step of [ ...droveSteps( before, droven ), ...droveSteps( before, droven, CITY_DROVE ) ] ) stats.once( 'city', step );
+	const before = inCity.driven;
+	inCity.drove( dt );
+	for ( const step of [ ...droveSteps( before, inCity.driven ), ...droveSteps( before, inCity.driven, CITY_DROVE ) ] ) stats.once( 'city', step );
 
 }
 

@@ -8147,10 +8147,16 @@ own tables are always compared. On it:
   phones, and visits and play per visit against the period before. Five shown, the rest under
   **More**. A row of links under the title jumps to each part of the page.
 - **Tiles**, in groups (who's coming, are they having fun, is it working, money), each with a small
-  line of its days and what it means on hover: today so far (visits and play time), visits, play time, play per visit, drop-ins, the
+  line of its days and what it means on hover: today so far (visits and play time), visits, play time, play per visit, drives started, the
   share of visits that drove and that drove 10 minutes or more, the share of play with others and on
-  each other world (**On the Moon**, **On Mars**, **On Vesta**, **On Ceres**), searches, problems, the mean load time, new
+  City Drive (**In City Drive**) and each other world (**On the Moon**, **On Mars**, **On Vesta**, **On Ceres**), searches, problems, the mean load time, new
   players, new accounts, passes bought and the revenue.
+  **City Drive is in all of these** (since 2026-12-22): it's a page of its own with counts of its own
+  (the `city` metric), so the page adds them to the game's, in one place (`allPlay`, `stepVisits`
+  and `setOffs` in `drive/public/admin.html`). Play time is `play` (or `play_world`, where that has
+  more) and `city:play`. A step of the funnel is its own count and City Drive's, less the visits that
+  got to it in both (`city:both_...`, counted since 2026-12-23). **With others** and the two cards by
+  ride are the game's alone, and say so: City Drive is driven alone, and doesn't count its rides.
 - **Each day**: visits as bars and play time as a line; and **any count by day**, picked from what
   the period has (all of a metric's keys together, or one), today's bar paler.
 - **How far visits get** (the funnel): visits, then the globe shown, a place pinned, a drop-in
@@ -8192,7 +8198,7 @@ share), a day, as `metric:key`:
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `city_card` | `new-york`, `vancouver` | A rebuilt city's picture card tapped in the galaxy view ([Rebuilt cities](#rebuilt-cities-in-the-galaxy-view-since-2026-12-22)), since 2026-12-22 |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan`, `again`, `both_...` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Since 2026-12-23 once a visit means over every place it drives at (each a page: `src/drive-app/visit-counted.js`), `again` is driving begun at each place after the first, and `both_dropin`, `both_driving`, `both_drove_1m`, `both_drove_10m` and `both_drove_30m` are the visits that got to that step of the `funnel` in the game too. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
@@ -8241,7 +8247,8 @@ in](#where-people-drop-in)), every 3 minutes and as the page goes out of sight o
 (`keepalive`), keeping the fractions of a second for the next post and a post that didn't go for
 the next try; a 403 (the visit run out) stops it for the visit. What's once a visit (the funnel's
 steps, the device, the map problems) is remembered in the page's memory for the visit, and nowhere
-else. It counts nothing without a visit's token (the test pad, the dev server alone; on the dev
+else but for the way to City Drive and between its places, where the tab keeps which steps the visit has counted
+(`sessionStorage`, gone with the tab). It counts nothing without a visit's token (the test pad, the dev server alone; on the dev
 server only, `scripts/test-drive-ui.mjs` hands the page a test one, `worldDriveStatsTest`, to see
 its posts). The Worker (`worker/drive/stats.js`) takes only what `stats-protocol.js` says may be
 counted, each metric's keys checked (a ride, a start spot, a funnel step, a search's kind...) and
@@ -8299,7 +8306,7 @@ people drop in**:
 - **Earth**, **Moon**, **Mars**, **Vesta** and **Ceres**, each with its count in the period: the **drop-ins counted**,
   each visitor once a day in each cell (and once for each visit). That isn't a count of people: one
   visitor at Golden Gate, Times Square and Lyon on one day is three, and one at the same place every
-  day of a month is thirty. They're fewer than the **Drop-ins** tile above, which counts every
+  day of a month is thirty. They're fewer than the **Drives started** tile above, which counts every
   drop-in. The line over the map says "356 drop-ins counted in 86 cells (1 km)": cells, not places,
   as a start spot's cells are one place in the table but each a cell on the map. One place's count
   is its **visitors** over one day (Today: each counted once there) and its **visitor-days** over
