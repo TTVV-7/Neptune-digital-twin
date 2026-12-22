@@ -6,14 +6,15 @@ import { BufferGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, G
 // yellow till it's been jumped and green after. Made from what any city's map has, nothing by hand.
 // The ramps are solid (they go in the colliders); jumped() says when the car has taken one.
 
-const LENGTH = 7.5, WIDTH = 4.4, HEIGHT = 2.1, STEPS = 7;
+export const LENGTH = 7.5, WIDTH = 4.4;
+const HEIGHT = 2.1, STEPS = 7;
 // A neighbourhood, m: one spot in each square of the city that has room for one.
 const SQUARE = 650;
 const RUN = 30, LAND = 38;
 const hash = ( a, b ) => { const s = Math.sin( a * 127.1 + b * 311.7 ) * 43758.5453; return s - Math.floor( s ); };
 
 // The ramp's own shape: a curve up to its lip (x across, y up, z along), its sides and its back.
-function rampShape() {
+export function rampShape( light = 0xffc21a, dark = 0x2b2f36 ) {
 
 	const position = [], color = [];
 	const quad = ( a, b, c, d, hex ) => {
@@ -29,7 +30,7 @@ function rampShape() {
 
 		const t0 = i / STEPS, t1 = ( i + 1 ) / STEPS, z0 = t0 * LENGTH, z1 = t1 * LENGTH, y0 = rise( t0 ), y1 = rise( t1 );
 		// (Stripes up it: yellow and dark, as a works ramp.)
-		quad( [ - w, y0, z0 ], [ w, y0, z0 ], [ w, y1, z1 ], [ - w, y1, z1 ], i % 2 ? 0x2b2f36 : 0xffc21a );
+		quad( [ - w, y0, z0 ], [ w, y0, z0 ], [ w, y1, z1 ], [ - w, y1, z1 ], i % 2 ? dark : light );
 		for ( const s of [ - 1, 1 ] ) quad( [ s * w, - 0.6, z0 ], [ s * w, y0, z0 ], [ s * w, y1, z1 ], [ s * w, - 0.6, z1 ], 0x8a5a1c );
 
 	}

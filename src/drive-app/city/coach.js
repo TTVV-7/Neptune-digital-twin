@@ -387,6 +387,7 @@ export const KEYS = [
 		[ '{M}', '{Small map}', '{View}', 'map: go anywhere' ],
 		[ '{I}', '{Sights}', null, 'the sights round here, and the way to them' ],
 		[ '{U}', '{Percent on the map}', null, 'the city from above, your streets lit' ],
+		[ '{O}', '{Workshop}', null, 'the Workshop: build with what you smash' ],
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],
 		[ '{?}', null, null, 'this list' ],

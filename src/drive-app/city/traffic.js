@@ -149,7 +149,7 @@ export function buildTraffic( fleet, net, at ) {
 		if ( blaze ) crash.ignite( car.knocked.position, LIE + 2 );
 		smash?.score( heavy ? 'bus' : 'traffic' );
 		// (It costs the player some speed too.)
-		if ( Number.isFinite( driver.speed ) ) driver.speed *= heavy ? 0.2 : 0.55;
+		if ( Number.isFinite( driver.speed ) ) driver.speed *= 1 - ( heavy ? 0.8 : 0.45 ) * ( driver.power?.loss ?? 1 );
 
 	};
 

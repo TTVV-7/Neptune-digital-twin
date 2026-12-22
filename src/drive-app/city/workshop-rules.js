@@ -1,0 +1,91 @@
+// The Workshop's rules (workshop.js shows it, Tom 2026-12-22: "a bulldozer kind of upgrade... collect
+// a certain amount of trees and then it builds you something"): what each thing smashed in City Drive
+// gives, what that builds, and what the car can go through with it on. Plain data and small functions,
+// nothing of the page or three.js, so the tests run them in node.
+
+export const MATERIALS = [
+	{ id: 'wood', name: 'Wood', from: 'trees, fences and benches' },
+	{ id: 'metal', name: 'Metal', from: 'cars, lamps and signs' },
+	{ id: 'stone', name: 'Stone', from: 'walls, planters and bollards' },
+];
+
+// What a hit gives, by the name it scores under (smash.js, impacts.js, main.js): [ material, how many ].
+const GIVES = Object.create( null );
+const give = ( material, many, names ) => { for ( const name of names ) GIVES[ name ] = [ material, many ]; };
+give( 'wood', 8, [ 'Tree felled' ] );
+give( 'wood', 3, [ 'Sapling' ] );
+give( 'wood', 2, [ 'Picnic table', 'Fish crates', 'Fruit stall', 'Dock locker', 'Food cart', 'Power pole' ] );
+give( 'wood', 1, [ 'Bench', 'Fence', 'Picket fence', 'Hedge', 'Café table', 'Sign board', 'Dock post', 'Seat' ] );
+give( 'metal', 12, [ 'Bus' ] );
+give( 'metal', 8, [ 'Parked truck' ] );
+give( 'metal', 5, [ 'Car', 'Parked car' ] );
+give( 'metal', 3, [ 'Forklift', 'Dumpster', 'Billboard', 'Bus shelter', 'Motorbike' ] );
+give( 'metal', 2, [ 'Street lamp', 'Traffic light', 'Lamp', 'Flagpole', 'Gas pump', 'Price sign', 'Power box', 'Drinks machine', 'Bus stop', 'Swing set', 'Slide' ] );
+give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail' ] );
+give( 'stone', 6, [ 'Through a building' ] );
+give( 'stone', 4, [ 'Wall smashed' ] );
+give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub' ] );
+
+export const givenBy = name => GIVES[ name ] ?? null;
+
+// The fittings for the front of the car, each needing the one before and taking its place. Its
+// `power` is what the car's hits go by (impacts.js, smash.js, traffic.js, main.js):
+//   loss: the share of the speed a hit usually costs that it still does
+//   fell: the speed (m/s) that brings a grown tree down (25 with none)
+//   hurt: the share of the damage a hit usually does the car that it still does
+//   through: goes through buildings' walls
+export const FITTINGS = [
+	{ id: 'bar', name: 'Bull bar', does: 'Knock small things flying without slowing down, and bring trees down at 50 km/h.', cost: { wood: 10, metal: 20 }, power: { loss: 0.5, fell: 13, hurt: 0.5, through: false } },
+	{ id: 'blade', name: 'Bulldozer blade', does: 'Plow through trees, parked cars and traffic at almost any speed.', cost: { wood: 40, metal: 50 }, power: { loss: 0.12, fell: 2.5, hurt: 0.2, through: false } },
+	{ id: 'ram', name: 'Wrecking ram', does: 'Drive right through buildings and out the other side.', cost: { wood: 40, metal: 80, stone: 40 }, power: { loss: 0.08, fell: 2, hurt: 0.1, through: true } },
+];
+// What's put down in the street, as often as there's the stuff for it.
+export const RAMP = { id: 'ramp', name: 'Jump ramp', does: 'A wooden ramp, built on the ground ahead of you.', cost: { wood: 15 } };
+
+// The most of one kind kept.
+const MOST = 9999;
+const count = n => Math.min( MOST, Math.max( 0, Math.floor( Number( n ) || 0 ) ) );
+
+// saved: what save() gave, from an earlier visit.
+export function createStore( saved = null ) {
+
+	const have = {};
+	for ( const { id } of MATERIALS ) have[ id ] = count( saved?.have?.[ id ] );
+	// How many fittings are built (they come in order), and whether the best one's on the car.
+	let built = Math.min( FITTINGS.length, count( saved?.built ) ), on = saved?.on !== false;
+
+	const covers = cost => Object.entries( cost ).every( ( [ id, n ] ) => have[ id ] >= n );
+	const spend = cost => { for ( const [ id, n ] of Object.entries( cost ) ) have[ id ] -= n; };
+
+	return {
+		have,
+		// Something smashed, by name: { id, many } gained, or null.
+		gain( name ) {
+
+			const given = givenBy( name );
+			if ( ! given ) return null;
+			const [ id, many ] = given;
+			have[ id ] = count( have[ id ] + many );
+			return { id, many };
+
+		},
+		// The next fitting to build, or null with them all built.
+		get next() { return FITTINGS[ built ] ?? null; },
+		get built() { return built; },
+		get on() { return on; },
+		// The fitting on the car now, or null.
+		get fitted() { return on ? FITTINGS[ built - 1 ] ?? null : null; },
+		canBuild: item => covers( item.cost ) && ( item === RAMP || item === FITTINGS[ built ] ),
+		build( item ) {
+
+			if ( ! this.canBuild( item ) ) return false;
+			spend( item.cost );
+			if ( item !== RAMP ) { built ++; on = true; }
+			return true;
+
+		},
+		fit( wanted ) { on = !! wanted; },
+		save: () => ( { have: { ...have }, built, on } ),
+	};
+
+}
