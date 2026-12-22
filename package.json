@@ -130,6 +130,7 @@
     "test:flatten-points-ui": "node --test scripts/test-flatten-points-ui.mjs",
     "test:sides-ui": "node --test scripts/test-sides-ui.mjs",
     "test:earthworks-slope-ui": "node --test scripts/test-earthworks-slope-ui.mjs",
+    "test:city-day": "node --test scripts/test-city-day.mjs",
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",

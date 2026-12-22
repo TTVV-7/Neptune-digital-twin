@@ -127,8 +127,8 @@ float citySkyIn = 1.0;
 }
 
 // Keeps both maps up with the city, the view and the sun. renderer: three.js's; toward: toward the
-// sun (or the moon); night(): how dark it is, 0 to 1; near(): the middle of the sun's own shadow map, or null while it's off.
-export function startShade( { renderer, toward, near = () => null, night = () => 0 } ) {
+// sun (or the moon); night(): how dark it is, 0 to 1; sunny(): how much of the sun's not behind cloud; near(): the middle of the sun's own shadow map, or null while it's off.
+export function startShade( { renderer, toward, near = () => null, night = () => 0, sunny = () => 1 } ) {
 
 	renderer.toneMappingExposure = EXPOSURE;
 	if ( ! installed ) return { update() {}, lighter() {}, counts: null };
@@ -149,9 +149,10 @@ export function startShade( { renderer, toward, near = () => null, night = () =>
 			small.update( camera, city, outskirts );
 			if ( widely ) wide?.update( camera, city, outskirts );
 			// The eye gets used to it: down in the shade of a street of towers the picture's a little
-			// longer exposed, as anyone taking it would, and eases back out in the open.
-			const now = performance.now(), want = small.shaded( camera ) * ( 1 - night() );
-			eye = eye === null ? want : eye + ( want - eye ) * Math.min( 1, ( now - last ) / 900 );
+			// longer exposed, as anyone taking it would, and eases back out in the open: slowly, so a gap
+			// between two towers doesn't make it blink, and not under cloud, which leaves no such shade.
+			const now = performance.now(), want = small.shaded( camera ) * ( 1 - night() ) * sunny();
+			eye = eye === null ? want : eye + ( want - eye ) * Math.min( 1, ( now - last ) / 2500 );
 			last = now;
 			renderer.toneMappingExposure = EXPOSURE * ( 1 + 0.5 * eye );
 
