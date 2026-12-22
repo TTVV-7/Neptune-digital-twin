@@ -6,7 +6,7 @@ import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
-import { buildPavement, builtUp, groundLook, planCrossings, regionOf, streetField } from './pavement.js';
+import { buildPavement, builtUp, groundLook, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -31,7 +31,7 @@ import {
 	Vector2,
 	Vector3,
 } from 'three';
-import { taken } from './lists.js';
+import { Numbers, taken } from './lists.js';
 
 // A city drive's city (scripts/make-city.py's files) built in the page: the ground from its
 // elevation grid, coloured by what each spot is (land, park, beach, lake, the sea's bed), the sea at
@@ -81,10 +81,10 @@ class Builder {
 
 	constructor( { uv = false, colour = false } = {} ) {
 
-		this.position = [];
-		this.normal = [];
-		this.uv = uv ? [] : null;
-		this.colour = colour ? [] : null;
+		this.position = new Numbers();
+		this.normal = new Numbers();
+		this.uv = uv ? new Numbers() : null;
+		this.colour = colour ? new Numbers() : null;
 
 	}
 
@@ -97,12 +97,13 @@ class Builder {
 		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
 		const length = Math.hypot( nx, ny, nz ) || 1;
 		nx /= length; ny /= length; nz /= length;
-		for ( const [ i, p ] of [ a, b, c ].entries() ) {
+		for ( let i = 0; i < 3; i ++ ) {
 
-			this.position.push( p[ 0 ], p[ 1 ], p[ 2 ] );
-			this.normal.push( nx, ny, nz );
-			if ( this.uv ) this.uv.push( ...( uvs ? uvs[ i ] : [ 0, 0 ] ) );
-			if ( this.colour ) this.colour.push( rgb.r, rgb.g, rgb.b );
+			const p = i ? i === 1 ? b : c : a;
+			this.position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
+			this.normal.three( nx, ny, nz );
+			if ( this.uv ) if ( uvs ) this.uv.two( uvs[ i ][ 0 ], uvs[ i ][ 1 ] ); else this.uv.two( 0, 0 );
+			if ( this.colour ) this.colour.three( rgb.r, rgb.g, rgb.b );
 
 		}
 
@@ -359,7 +360,28 @@ export function groundHeight( ground, east, north ) {
 
 }
 
-export function buildCity( city, { trees = true, exclude, extras = null, look = null } = {} ) {
+// What a built place's meshes are made of, by name, so that ones shaped in the background (square-shapes.js)
+// can be given theirs on the page.
+const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
+const MATERIALS = {
+	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
+	'paint-yellow': () => paintMaterial( true ), 'paint-white': () => paintMaterial( false ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
+};
+for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
+for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( k );
+export function materialOf( part, look = null ) {
+
+	const material = MATERIALS[ part ]( look );
+	material.userData.part = part;
+	return material;
+
+}
+
+// The walls' styles for a city about to be built.
+export const openCityKit = city => openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
+
+// `bare`: only its ground, streets and buildings, for the page to put the rest to (square-shapes.js).
+export function buildCity( city, { trees = true, exclude, extras = null, look = null, bare = false } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -372,18 +394,17 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 
 	// The sea at sea level, out to the horizon (water.js).
-	const water = buildSea();
-	colliders.add( water );
+	if ( ! bare ) colliders.add( buildSea() );
 
 	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
-	addPonds( ground, group );
+	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
 	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
 	openUp( colliders, tunnels.openings );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
+	openCityKit( city );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
@@ -395,7 +416,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null, dressed: currentKit().ready };
 
 }
 
@@ -409,7 +430,7 @@ function addPonds( ground, group ) {
 
 // A square next to a place already built (outskirts.js): its ground, streets and buildings (what stands
 // along them is dress.js's), a part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
-export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
+export async function buildOutskirt( city, { look = null, pause = async () => {}, bare = false } = {} ) {
 
 	const group = new Group();
 	group.name = 'outskirt';
@@ -420,7 +441,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
-	addPonds( ground, group );
+	if ( ! bare ) addPonds( ground, group );
 	await pause();
 	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
 	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
@@ -438,8 +459,35 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	}
 
 	// Its famous landmarks and long suspension bridges.
+	if ( ! bare ) await addLandmarks( city, colliders, at );
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null };
+
+}
+
+export async function addLandmarks( city, colliders, at ) {
+
 	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null };
+
+}
+
+/**
+ * The rest of a square whose ground, streets and buildings were shaped in the background: what the page needs
+ * of it to drive on and to plant it, its tunnels and its ponds. As buildCity's and buildOutskirt's answers.
+ * @param made { footprints, crossings, walked, town, lived }: square-shapes.js's
+ */
+export function finishSquare( city, made, { sea = false } = {} ) {
+
+	const group = new Group(), colliders = new Group(), { ground } = city;
+	group.name = sea ? city.name : 'outskirt';
+	colliders.name = 'ground';
+	group.add( colliders );
+	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
+	if ( sea ) colliders.add( buildSea() );
+	addPonds( ground, group );
+	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
+	colliders.add( tunnels.group );
+	group.add( tunnels.cover );
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, lived: made.lived };
 
 }
 
@@ -448,7 +496,9 @@ export function openUp( root, openings ) {
 
 	if ( openings.length ) root.traverse( o => {
 
-		if ( ! o.isMesh || o.isInstancedMesh || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
+		// (Each mesh once: whatever's added later is gone over then.)
+		if ( ! o.isMesh || o.isInstancedMesh || o.userData.opened || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
+		o.userData.opened = true;
 		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
 		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|deck-walks|curbs|gutters)$/.test( o.name ) } );
 
@@ -543,7 +593,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 
 		// (What it's made of close up: ground-materials.js.)
 		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built ) };
-		close.material = landMaterial( look?.ground?.dry );
+		close.material = materialOf( 'land', look );
 		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
 		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;
 		const allSplat = new Uint8Array( ( own + extra ) * 4 ), allLay = new Float32Array( ( own + extra ) * 3 );
@@ -1179,19 +1229,19 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: walkMaterial( region.laid ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = made.test;
 
-		} else add( colliders, walks.mesh( new MeshLambertMaterial( { color: 0xa9a59a, side: DoubleSide } ) ), 'sidewalks' );
-		if ( region && walks.position.length ) add( colliders, walks.mesh( new MeshLambertMaterial( { color: 0xa9a59a, side: DoubleSide } ) ), 'deck-walks' );
-		add( colliders, roads.mesh( roadMaterial() ), 'roads' );
-		for ( const kind of [ 1, 2, 3 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( laidMaterial( kind ) ), 'roads' );
-		add( colliders, paths.mesh( pathMaterial() ), 'paths' );
-		add( colliders, decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), 'bridges' );
-		add( group, lines.yellow.mesh( paintMaterial( true ) ), 'lines' );
-		add( group, lines.white.mesh( paintMaterial( false ) ), 'lines' );
+		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
+		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
+		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
+		for ( const kind of [ 1, 2, 3 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
+		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
+		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
+		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
+		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
 		return { onWalk, crossings: plan?.crossings ?? null };
 
 	}
@@ -1220,7 +1270,7 @@ class RoadBuilder extends Builder {
 	constructor() {
 
 		super( { uv: true } );
-		this.road = [];
+		this.road = new Numbers( Uint8Array );
 		this.held = null;
 
 	}
@@ -1252,12 +1302,14 @@ class RoadBuilder extends Builder {
 
 	}
 
+	wear( a, b, c, d ) { this.road.four( Math.round( a * 255 ), Math.round( b * 255 ), Math.round( c * 255 ), Math.round( d * 255 ) ); }
+
 	flush() {
 
 		if ( ! this.held ) return;
 		const { corners, uvs, from, to } = this.held;
 		this.quad( ...corners, uvs );
-		this.road.push( ...from, ...from, ...to, ...from, ...to, ...to );
+		for ( const at of [ from, from, to, from, to, to ] ) this.wear( at[ 0 ], at[ 1 ], at[ 2 ], at[ 3 ] );
 		this.held = null;
 
 	}
@@ -1271,7 +1323,7 @@ class RoadBuilder extends Builder {
 			let [ a, b, c ] = [ ring[ 0 ], ring[ i ], ring[ i + 1 ] ];
 			if ( ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] ) < 0 ) [ b, c ] = [ c, b ];
 			this.tri( a, b, c, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ] );
-			for ( let k = 0; k < 3; k ++ ) this.road.push( 0.4, 0.2, 0.5, 1 );
+			for ( let k = 0; k < 3; k ++ ) this.wear( 0.4, 0.2, 0.5, 1 );
 
 		}
 
@@ -1281,8 +1333,7 @@ class RoadBuilder extends Builder {
 
 		this.flush();
 		const mesh = super.mesh( material );
-		mesh.geometry.setAttribute( 'road', new BufferAttribute( Uint8Array.from( this.road, v => Math.round( v * 255 ) ), 4, true ) );
-		this.road = [];
+		mesh.geometry.setAttribute( 'road', new BufferAttribute( taken( this, 'road' ), 4, true ) );
 		return mesh;
 
 	}
@@ -1409,7 +1460,7 @@ class Walls {
 
 	constructor() {
 
-		this.position = []; this.normal = []; this.cell = []; this.facade = []; this.tint = [];
+		this.position = new Numbers(); this.normal = new Numbers(); this.cell = new Numbers(); this.facade = new Numbers(); this.tint = new Numbers();
 
 	}
 
@@ -1441,12 +1492,12 @@ class Walls {
 		nx /= length; ny /= length; nz /= length;
 		for ( let i = 0; i < 3; i ++ ) {
 
-			const p = [ a, b, c ][ i ];
-			this.position.push( p[ 0 ], p[ 1 ], p[ 2 ] );
-			this.normal.push( nx, ny, nz );
-			this.cell.push( cells[ i ][ 0 ], cells[ i ][ 1 ] );
-			this.facade.push( facade[ 0 ], facade[ 1 ], facade[ 2 ] );
-			this.tint.push( tint.r, tint.g, tint.b );
+			const p = i ? i === 1 ? b : c : a;
+			this.position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
+			this.normal.three( nx, ny, nz );
+			this.cell.two( cells[ i ][ 0 ], cells[ i ][ 1 ] );
+			this.facade.three( facade[ 0 ], facade[ 1 ], facade[ 2 ] );
+			this.tint.three( tint.r, tint.g, tint.b );
 
 		}
 
@@ -1474,7 +1525,7 @@ class Roofs extends Builder {
 	constructor() {
 
 		super( { colour: true } );
-		this.roof = [];
+		this.roof = new Numbers();
 
 	}
 
@@ -1495,7 +1546,7 @@ class Roofs extends Builder {
 
 		const before = this.position.length;
 		this.flat( polygon, y, rgb );
-		for ( let i = before; i < this.position.length; i += 3 ) this.roof.push( - this.position[ i ] / 4, this.position[ i + 2 ] / 4, tile );
+		for ( let i = before; i < this.position.length; i += 3 ) this.roof.three( - this.position.list[ i ] / 4, this.position.list[ i + 2 ] / 4, tile );
 
 	}
 
@@ -2023,10 +2074,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
-	const facadeMat = facadeMaterial( kit );
+	const facadeMat = materialOf( 'facade' );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
-	colliders.add( Object.assign( roofs.mesh( roofMaterial() ), { name: 'roofs' } ) );
+	colliders.add( Object.assign( roofs.mesh( materialOf( 'roof' ) ), { name: 'roofs' } ) );
 	return footprints;
 
 }

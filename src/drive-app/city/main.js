@@ -50,7 +50,7 @@ import { cityLook } from './look.js';
 import { createStyles } from './styles.js';
 import { cityTone } from './grade.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
-import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime, openUp } from './build.js';
+import { buildCity, facadeSun, loadCity, openCityKit, roadGrid, roadIndex, waterTime, openUp } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
@@ -59,6 +59,8 @@ import { buildPlace, snowLineAt } from './place.js';
 import { loadReady } from './ready-spots.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
+import { makePlace, shapePlace, stopMaking } from './square-maker.js';
+import { raiseSquare } from './square-shapes.js';
 import { iconsIn } from './icon-places.js';
 import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
@@ -819,12 +821,33 @@ async function openCity( id, { hold = false } = {} ) {
 			crossings: later( loadCrossings( spec.file ) ), far: later( loadFar( spec.file ) ), trees: later( loadTrees( spec.file ) ),
 		};
 
-		let data, from = 'listed', shopsComing = null;
+		let data, from = 'listed', shopsComing = null, shapes = null;
 		if ( spec.place ) {
 
 			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
-			const made = ( params.get( 'ready' ) !== '0' ? await loadReady( { ...spec.place, name: spec.name } ) : null )
-				?? ( shopsComing = placeShops( spec.place, { small: touch } ), await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } ) );
+			// Its map, streets and buildings are made in the background (square-maker.js), so the page is free to
+			// get everything else ready and the loading game never stops; or on the page, where that can't be.
+			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => load?.progress( 0.04 + share * 0.08, label );
+			let made = params.get( 'ready' ) !== '0' ? await loadReady( place ) : null;
+			if ( made ) shapes = shapePlace( made.city, place );
+			else {
+
+				shopsComing = placeShops( spec.place, { small: touch } );
+				const making = makePlace( place, progress );
+				shapes = making.shapes;
+				made = await making.map.catch( err => {
+
+					if ( ! err.noWorker ) throw err;
+					shapes = null;
+					return buildPlace( { ...place, decodeElevation: elevationPicture, progress } );
+
+				} );
+
+			}
+
+			shapes = shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); return null; } ) ?? null;
+			// (The walls' pictures can be coming meanwhile.)
+			openCityKit( made.city );
 			spec.blurb = `Its real streets and buildings, from the open map. Drive on past the edge and the next part loads.`;
 			from = made.counts.ready ? 'ready' : 'built';
 			data = made.city;
@@ -945,7 +968,10 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings' );
 		if ( GROUND ) await loadGround();
-		const built = buildCity( data, { exclude: icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude, extras, look: lookOf( spec ) } );
+		const shaped = await shapes;
+		// (A phone hasn't the memory to keep the worker's: the next square starts another.)
+		if ( touch ) stopMaking();
+		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude: icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude, extras, look: lookOf( spec ) } );
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
