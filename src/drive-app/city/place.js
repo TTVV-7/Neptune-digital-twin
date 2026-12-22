@@ -7,6 +7,7 @@ import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
 import { matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
+import { frontStyles } from './front-walls.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -506,6 +507,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const styleIndex = name => { const i = styles.indexOf( name ); return i < 0 ? styles.push( name ) - 1 : i; };
 	const records = new Map();	// a building's, by its entry: what the map said of it (pylons() wants to know)
 	const homes = [];	// the houses' numbers: which way they face is worked out when the streets are in
+	const walkups = [], fronted = frontStyles( region );	// and other old buildings', where their fronts have something on them (front-walls.js)
 	const push = ( ring, p, part ) => {
 
 		let cx = 0, cy = 0;
@@ -667,6 +669,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 			if ( look.house && ! part ) homes.push( buildings.length );
+			else if ( fronted.has( look.style ) && ! part && ! ( floor > 0 ) ) walkups.push( buildings.length );
 			// A tall block of the old rules, stepped in toward its top.
 			const steps = part || roof || floor > 0 ? null : setbacks( region, look.style, top, area, h );
 			if ( steps ) {
@@ -701,6 +704,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const entry = ( ring_, from, to, roof, own ) => {
 
 			buildings.push( [ dm( ring_ ), Math.round( from * 10 ), Math.round( to * 10 ), mine?.[ 3 ] ?? hex( p.facade_color ) ?? '#9a9c9c', styleIndex( mine ? photographed.styles[ mine[ 2 ] ] : 'metal_panel' ), roof, - 1, own ] );
+			if ( mine && ! from && ! part && fronted.has( photographed.styles[ mine[ 2 ] ] ) ) walkups.push( buildings.length - 1 );
 			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
 
 		};
@@ -727,12 +731,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	function faceStreet() {
 
 		const C = 40, cells = new Map();
-		for ( const [ line, , cls ] of roads ) {
+		for ( const [ line, width, cls ] of roads ) {
 
 			if ( cls === 'path' ) continue;
 			for ( let i = 0; i + 3 < line.length; i += 2 ) {
 
-				const seg = [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10 ];
+				const seg = [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, width / 2, cls === 'major' ];
 				for ( let x = Math.floor( Math.min( seg[ 0 ], seg[ 2 ] ) / C ); x <= Math.floor( Math.max( seg[ 0 ], seg[ 2 ] ) / C ); x ++ ) for ( let y = Math.floor( Math.min( seg[ 1 ], seg[ 3 ] ) / C ); y <= Math.floor( Math.max( seg[ 1 ], seg[ 3 ] ) / C ); y ++ ) {
 
 					const key = x * 4096 + y;
@@ -769,6 +773,35 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			}
 
+			buildings[ n ][ 6 ] = front;
+
+		}
+
+		// The others: the wall right on a street, the nearest; a big apartment house's by a small one, if it has
+		// both. One with none (at the back of a yard) hasn't a front.
+		for ( const n of walkups ) {
+
+			const [ ring, , , , style ] = buildings[ n ], count = ring.length / 2, flats = /^(prewar|white_brick)$/.test( styles[ style ] );
+			let twice = 0, front = - 1, least = 17;
+			for ( let i = 0; i < ring.length; i += 2 ) { const j = ( i + 2 ) % ring.length; twice += ring[ i ] * ring[ j + 1 ] - ring[ j ] * ring[ i + 1 ]; }
+			for ( let i = 0; i < count; i ++ ) {
+
+				const j = ( i + 1 ) % count, ax = ring[ i * 2 ] / 10, ay = ring[ i * 2 + 1 ] / 10, ex = ring[ j * 2 ] / 10 - ax, ey = ring[ j * 2 + 1 ] / 10 - ay, long = Math.hypot( ex, ey );
+				if ( long < 3.4 ) continue;
+				const mx = ax + ex / 2, my = ay + ey / 2, ox = ey / long * Math.sign( twice || 1 ), oy = - ex / long * Math.sign( twice || 1 );
+				const gx = Math.floor( mx / C ), gy = Math.floor( my / C );
+				for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) for ( const [ x0, y0, x1, y1, half, big ] of cells.get( ( gx + dx ) * 4096 + gy + dy ) ?? [] ) {
+
+					const sx = x1 - x0, sy = y1 - y0, t = Math.max( 0, Math.min( 1, ( ( mx - x0 ) * sx + ( my - y0 ) * sy ) / ( sx * sx + sy * sy || 1 ) ) );
+					const wx = x0 + sx * t - mx, wy = y0 + sy * t - my, far = Math.hypot( wx, wy );
+					if ( far > 40 || ( wx * ox + wy * oy ) < 0.75 * far ) continue;
+					// (A longer wall before a shorter one as near.)
+					const score = far - half + ( flats && big ? 8 : 0 ) - Math.min( long, 20 ) * 0.1;
+					if ( far - half < 17 && score < least ) { least = score; front = i; }
+
+				}
+
+			}
 			buildings[ n ][ 6 ] = front;
 
 		}
