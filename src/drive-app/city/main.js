@@ -74,9 +74,10 @@ import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting
 import { startDaytime } from './daytime.js';
 import { longShade, startShade } from './shade.js';
 import { startChase } from './chase.js';
-import { createTouchUi, tapWord } from './touch-ui.js';
+import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
-import { watchGraphics } from './graphics-lost.js';
+import { carryOn, watchGraphics } from './graphics-lost.js';
+import { couldNotOpen, createGuard, keepSpot, lastSpot } from './hold-up.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
@@ -118,6 +119,17 @@ facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Haze that lies low (haze.js), on every device: before anything's drawn, as it changes three.js's
 // own fog code. ?haze=0 for the plain fog.
+// (Back from a page the browser killed, hold-up.js: at the same spot, before anything reads the address.)
+const tabStore = ( () => { try { return globalThis.sessionStorage; } catch { return null; } } )();
+const lastPage = lastSpot( { storage: tabStore, href: location.href } );
+if ( lastPage.here ) history.replaceState( null, '', carryOn( new URL( location.href ), lastPage.here, { small: touch && lastPage.killed } ) );
+else if ( touch && lastPage.killed && lastPage.waiting ) {
+
+	// (Closed while a whole listed city was opening: the phone can't hold it. A small one, round its first start.)
+	const big = CITIES.find( c => c.id === lastPage.waiting );
+	if ( big?.near ) history.replaceState( null, '', carryOn( new URL( location.href ), { lat: big.near[ 0 ], lon: big.near[ 1 ], heading: 0, city: big.id, name: big.name }, { small: true } ) );
+
+}
 const params = new URLSearchParams( location.search );
 if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: touch ? 0.55 : 0.75 } );
 // The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
@@ -354,7 +366,33 @@ const pickRide = () => {
 pickRide();
 // Till a ride's picked here, that one: it may be one that's only unlocked once they're signed in.
 let rideChosen = false;
-$( 'ride' ).addEventListener( 'change', () => { rideChosen = true; } );
+$( 'ride' ).addEventListener( 'change', () => {
+
+	rideChosen = true;
+	// (Kept for the next visit, and the main game, which keeps its own the same way.)
+	try { localStorage.setItem( 'world-drive.vehicle', $( 'ride' ).value ); } catch { /* nowhere kept */ }
+	// Paused, a ride tapped on a phone is what you drive on in, from where you are. With the list on a
+	// computer, the big button does it.
+	nameResume();
+	if ( onTouch() && swapping() ) swapRide();
+
+} );
+// Whether the menu's a pause in a drive, with another ride picked than the one that's out there.
+const swapping = () => ! $( 'menu' ).hidden && ! $( 'resume' ).hidden && !! state.entry && $( 'ride' ).value !== state.vehicle?.id;
+function nameResume() {
+
+	const ride = swapping() && vehicles.find( v => v.id === $( 'ride' ).value );
+	$( 'resume' ).textContent = ride ? `Drive the ${ ride.name }` : game.onFoot.active ? 'Keep walking' : 'Resume';
+
+}
+// The picked ride in place of the one out there, where you are (on foot too), and on with the drive.
+async function swapRide() {
+
+	const { onFoot } = game, [ east, north, heading ] = onFoot.active ? [ - onFoot.position.x, onFoot.position.z, onFoot.heading ] : [ driver.east, driver.north, driver.heading ];
+	$( 'resume' ).textContent = 'Bringing it over…';
+	try { await drive( { at: [ east, north ], heading } ); } finally { nameResume(); }
+
+}
 // (Those a level or the pass unlocks, once it's known who's driving: you.js.)
 function refreshRides() {
 
@@ -367,11 +405,11 @@ function refreshRides() {
 
 }
 // A touch screen's own things: the tray, the rides as pictures, and no zooming by accident.
-const touchUi = createTouchUi( { hud, vehicles, toast: game.toast } );
+const touchUi = createTouchUi( { hud, vehicles, toast: game.toast, locked: () => everyRide.filter( v => rideLocked( v ) ), onRide: () => game.pause() } );
 game.touchUi = touchUi;
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
-$( 'resume' ).addEventListener( 'click', () => resume() );
+$( 'resume' ).addEventListener( 'click', () => swapping() ? swapRide() : resume() );
 
 function fill( select, options ) {
 
@@ -386,7 +424,7 @@ function showMenu( paused = false ) {
 	$( 'menu' ).scrollTop = 0;
 	touchUi.showRide();
 	$( 'resume' ).hidden = ! paused || ! state.entry;
-	$( 'resume' ).textContent = game.onFoot.active ? 'Keep walking' : 'Resume';
+	nameResume();
 	$( 'go' ).textContent = paused ? 'Start again' : 'Drive';
 
 }
@@ -670,7 +708,7 @@ function placeSpec() {
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Built just now from the open map. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
+	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
 }
 
@@ -739,7 +777,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
 			const made = ( params.get( 'ready' ) !== '0' ? await loadReady( { ...spec.place, name: spec.name } ) : null )
 				?? ( shopsComing = placeShops( spec.place, { small: touch } ), await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } ) );
-			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
+			spec.blurb = `Its real streets and buildings, from the open map. Drive on past the edge and the next part loads.`;
 			from = made.counts.ready ? 'ready' : 'built';
 			data = made.city;
 			// Its trees and greens by where in the world it is (looks.js).
@@ -1085,13 +1123,14 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
-			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' ) {
+			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
 
+				// (lastPage: a page this browser has killed already holds less this time, and in the end only its square.)
 				const shared = {};
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
 				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
-				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
 
 			}
 
@@ -1103,7 +1142,8 @@ async function openCity( id, { hold = false } = {} ) {
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
-		history.replaceState( null, '', `?${ query }` );
+		// (In full: the page's <base> is the game's own address, where a reload opened the globe.)
+		history.replaceState( null, '', `/city/?${ query }` );
 		// A look over the city while the menu's up.
 		const [ w, h ] = data.size;
 		camera.position.set( w * 0.25, Math.max( w, h ) * 0.3, - h * 0.6 );
@@ -1113,7 +1153,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 		stats.add( 'city_problem', 'place_failed' );
 		console.error( 'City Drive: could not open', spec.id, err?.stack ?? err );
-		$( 'blurb' ).textContent = `Couldn't load ${ spec.name } (${ err.message }). Reload to try again.`;
+		$( 'blurb' ).textContent = `Couldn't load ${ spec.name }. Pick somewhere else, or try it again.`;
+		load?.leave?.();
+		couldNotOpen( spec.name, { again: () => location.reload(), elsewhere() { showMenu(); $( 'where' ).focus(); } } );
 
 	} finally {
 
@@ -1130,7 +1172,7 @@ async function openCity( id, { hold = false } = {} ) {
 async function drive( put = null ) {
 
 	if ( ! city ) return;
-	const vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
+	let vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
 	// (?at=east,north,heading in the address: put down there instead, the first time, for
 	// looking at one spot. heading in degrees from north.)
 	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
@@ -1147,7 +1189,17 @@ async function drive( put = null ) {
 		if ( state.entry ) models.remove( state.entry );
 		// (Its height is a ray down on all of this, which may not have been drawn yet.)
 		for ( const ground of grounds() ) ground.updateMatrixWorld();
-		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
+		// (Its model not arriving gets another go, then the first ride in its place: never none.)
+		state.entry = null;
+		const bring = ride => loadVehicle( models, ride, { east, north, heading: start.heading } );
+		state.entry = await bring( vehicle ).catch( () => bring( vehicle ) ).catch( err => {
+
+			stats.add( 'city_problem', 'ride_failed' );
+			console.error( 'City Drive: no ride', vehicle.id, err?.stack ?? err );
+			$( 'ride' ).value = ( vehicle = vehicles.find( v => v.id !== vehicle.id ) ?? vehicle ).id;
+			return bring( vehicle );
+
+		} );
 		shine.dress( state.entry.pivot );
 		if ( shadows ) state.entry.pivot.traverse( o => {
 
@@ -1171,6 +1223,8 @@ function resume() {
 
 	if ( ! state.entry || game.resumeWalk() ) return;
 	$( 'menu' ).hidden = true;
+	// (Back in the ride that's out there, whatever was looked at in the list.)
+	$( 'ride' ).value = state.vehicle.id;
 	driver.start( state.entry, specOf( state.vehicle ) );
 
 }
@@ -1489,16 +1543,27 @@ const quality = createQuality( {
 // (Not for the tests' software renderer, which is slow whatever's drawn.)
 quality.off = navigator.webdriver || params.get( 'quality' ) === 'high';
 if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
+else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) );
 
 // The 3D lost (graphics-lost.js): say so, and carry on from the same spot in a fresh page, a step or
 // two lighter.
+const spotNow = () => {
+
+	const here = game.here();
+	if ( ! here || ! city ) return { waiting: city?.spec.id ?? $( 'city' ).value };
+	return { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
+
+};
+keepSpot( { storage: tabStore, where: spotNow } );
+if ( lastPage.killed ) {
+
+	stats.once( 'city_problem', 'page_killed' );
+	console.warn( 'City Drive: the last page here was closed by the browser', lastPage.kills );
+
+}
 watchGraphics( renderer.domElement, {
-	where() {
-
-		const here = game.here();
-		return here && city ? { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, ride: state.vehicle?.id } : null;
-
-	},
+	where: () => { const here = spotNow(); return here.waiting ? null : here; },
+	small: touch,
 	lighter: () => { if ( touch ) try { localStorage.setItem( QUALITY_KEPT, Math.min( PHONE_STEPS.length, Math.max( 3, quality.level + 1 ) ) ); } catch { /* private mode */ } },
 } );
 
@@ -1604,6 +1669,8 @@ you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?
 
 const timer = new Timer();
 const ahead = new Vector3();
+// (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
+const guard = createGuard( () => stats.once( 'city_problem', 'script_failed' ) );
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
@@ -1612,13 +1679,13 @@ renderer.setAnimationLoop( time => {
 	quality.watch( raw, ! city || document.hidden || uncover.on );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
-	steerStick.update();
-	gamepad.update( dt );
-	feelGround();
+	guard( 'steering stick', () => steerStick.update() );
+	guard( 'gamepad', () => gamepad.update( dt ) );
+	guard( 'ground', () => feelGround() );
 	if ( driver.active ) {
 
-		driver.update( dt );
-		countDriving( dt );
+		guard( 'driver', () => driver.update( dt ) );
+		guard( 'count', () => countDriving( dt ) );
 
 	}
 
@@ -1629,48 +1696,56 @@ renderer.setAnimationLoop( time => {
 
 	}
 
-	models.update( dt );
-	game.update( dt );
-	if ( uncover.on ) uncover.look( dt );
-	updateWind( dt, driver.wind );
-	city?.grass?.update( camera );
-	city?.signs?.update( time / 1000 );
+	guard( 'models', () => models.update( dt ) );
+	guard( 'game', () => game.update( dt ) );
+	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
+	guard( 'wind', () => updateWind( dt, driver.wind ) );
+	guard( 'grass', () => city?.grass?.update( camera ) );
+	guard( 'signs', () => city?.signs?.update( time / 1000 ) );
 	if ( touch && city?.props ) city.props.reach.far = DRAW_RANGE * 0.73;
-	city?.props?.update( camera, driver, dt, east, north );
-	city?.smash?.update( driver, dt, east, north );
-	payHits();
+	guard( 'props', () => city?.props?.update( camera, driver, dt, east, north ) );
+	guard( 'smash', () => city?.smash?.update( driver, dt, east, north ) );
+	guard( 'hits', () => payHits() );
 	camera.getWorldDirection( ahead );
-	chase.update( dt, { e: - ahead.x, n: ahead.z } );
-	you.update( dt );
-	coach.update();
+	guard( 'police', () => chase.update( dt, { e: - ahead.x, n: ahead.z } ) );
+	guard( 'you', () => you.update( dt ) );
+	guard( 'coach', () => coach.update() );
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
-	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
-	if ( damage.state.wrecked > 0 ) driver.speed = 0;
-	if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom, city ? ( x, z ) => city.heightAt( - x, z ) : null ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
-	if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
+	guard( 'damage', () => {
 
-		damage.mend();
-		hud.flash?.( 'Fixed up at the gas station' );
-		showDamage();
+		if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
+		if ( damage.state.wrecked > 0 ) driver.speed = 0;
+		if ( damage.update( dt, driver, driver.active ? driver.middle( wallFrom ) : wallFrom, city ? ( x, z ) => city.heightAt( - x, z ) : null ) ) { hud.flash?.( 'Good as new' ); showDamage(); }
+		if ( damage.state.car > 0.05 && city?.pumps?.some( ( [ e, n ] ) => Math.abs( e - driver.east ) < 14 && Math.abs( n - driver.north ) < 14 ) ) {
 
-	}
-
-	// A stunt spot's ramp jumped: found, the first time, and worth more for it.
-	const jump = city?.stunts?.update( driver );
-	if ( jump ) {
-
-		if ( jump.first ) {
-
-			try { localStorage.setItem( `city-stunts-${ city.spec.id }`, JSON.stringify( city.stunts.keys() ) ); } catch ( err ) { /* private mode */ }
-			hud.flash?.( `Stunt spot found · ${ jump.found } of ${ jump.of }` );
+			damage.mend();
+			hud.flash?.( 'Fixed up at the gas station' );
+			showDamage();
 
 		}
 
-		you.stunt();
-		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
+	} );
 
-	}
-	showNear();
+	// A stunt spot's ramp jumped: found, the first time, and worth more for it.
+	guard( 'stunts', () => {
+
+		const jump = city?.stunts?.update( driver );
+		if ( jump ) {
+
+			if ( jump.first ) {
+
+				try { localStorage.setItem( `city-stunts-${ city.spec.id }`, JSON.stringify( city.stunts.keys() ) ); } catch ( err ) { /* private mode */ }
+				hud.flash?.( `Stunt spot found · ${ jump.found } of ${ jump.of }` );
+
+			}
+
+			you.stunt();
+			driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
+
+		}
+
+	} );
+	guard( 'near', () => showNear() );
 	waterTime.value += dt;
 	// The tide: the sea a little up and down every few minutes, and what floats with it.
 	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
@@ -1680,30 +1755,30 @@ renderer.setAnimationLoop( time => {
 		if ( city.sea?.isMesh ) {
 
 			// (The sea goes along with the camera, out to the horizon: its waves are drawn by where they are.)
-			seaMoves( camera, tide, city, outskirts, driver.wind, dt, sky );
+			guard( 'sea', () => seaMoves( camera, tide, city, outskirts, driver.wind, dt, sky ) );
 
 		}
 
 	}
 
-	city?.harbour?.update( camera.position, dt, tide );
-	afloat( dt );
-	showChart( dt );
-	uncover.update( dt );
-	holdAtEdge();
+	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, tide ) );
+	guard( 'boat', () => afloat( dt ) );
+	guard( 'map', () => showChart( dt ) );
+	guard( 'uncover', () => uncover.update( dt ) );
+	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
-	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE } );
-	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
-	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
-	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
-	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
-	animals( dt, here, tide );
-	city?.tiles?.update( camera.position, uncover.range || DRAW_RANGE );
-	city?.lateTiles?.update( camera.position, uncover.range || DRAW_RANGE );
-	weather.update( dt );
-	light( dt );
-	shine.update();
-	underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked );
+	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE } ) );
+	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
+	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
+	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
+	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
+	guard( 'animals', () => animals( dt, here, tide ) );
+	guard( 'tiles', () => city?.tiles?.update( camera.position, uncover.range || DRAW_RANGE ) );
+	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || DRAW_RANGE ) );
+	guard( 'weather', () => weather.update( dt ) );
+	guard( 'light', () => light( dt ) );
+	guard( 'shine', () => shine.update() );
+	guard( 'car shadows', () => underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked ) );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 
@@ -1725,18 +1800,34 @@ renderer.setAnimationLoop( time => {
 	}
 	if ( view.hidden ) return;
 	if ( ! quality.drawing ) return;
-	shade.update( camera, city, outskirts );
-	if ( uncover.on ) uncover.draw( daytime.state.night );
-	else if ( look ) look.render( game.screenFx );
-	// (A phone keeping up has the rush too, through a picture of the screen's size made at its first boost.)
-	else if ( touch && quality.level < 2 ) game.screenFx.render( scene, camera );
-	else renderer.render( scene, camera );
+	guard( 'shade', () => shade.update( camera, city, outskirts ) );
+	if ( uncover.on ) guard( 'uncover', () => uncover.draw( daytime.state.night ) );
+	else if ( look && guard( 'finishing', () => { look.render( game.screenFx ); return true; } ) !== true ) {
+
+		// (The finishing pass can't be drawn here: the plain picture from now on.)
+		look = null;
+		lookOff = true;
+		renderer.toneMapping = cityTone();
+
+	} else if ( ! look ) {
+
+		// (A phone keeping up has the rush too, through a picture of the screen's size made at its first
+		// boost. One whose page was killed for memory goes without, and so does one it fails on.)
+		const rush = touch && quality.level < 2 && ! lastPage.kills && ! guard.failed.has( 'rush' );
+		if ( ! rush || guard( 'rush', () => { game.screenFx.render( scene, camera ); return true; } ) !== true ) guard( 'picture', () => {
+
+			renderer.setRenderTarget( null );
+			renderer.render( scene, camera );
+
+		} );
+
+	}
 	view.drawn ++;
 
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, gamepad, coach, you, chase, damage, uncover, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, game, gamepad, coach, you, chase, damage, uncover, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

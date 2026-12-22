@@ -26,8 +26,8 @@ export const ORRERY_FILES = '/orrery/';
 const DRIVABLE = {
 	earth: {
 		orbit: 9.6, size: 0.82, tilt: 23.4, gain: 1.35, au: 1, spin: 1, start: 60, day: '24 h', e: 0.0167, i: 0, node: 0, peri: 102.9,
-		lede: 'Anywhere Google has photorealistic 3D: cities, mountain passes, coastlines. Pick a place and drop in.',
-		credit: 'In the game: Google\'s photorealistic 3D tiles. Here: NASA Blue Marble (NASA Visible Earth).',
+		lede: 'Pick almost any street on Earth and drive it free in City Drive, built in 3D from the open map. Google\'s real 3D Earth is the premium one, part of the Supporter Pass.',
+		credit: 'In the game: City Drive from © OpenStreetMap contributors and Overture Maps; the real 3D Earth is Google\'s photorealistic 3D tiles. Here: NASA Blue Marble (NASA Visible Earth).',
 	},
 	moon: {
 		parent: 'earth', orbit: 1.62, size: 0.23, tilt: 6.7, au: 1, spin: 0.04, start: 30, day: '29.5 days', e: 0.055, i: 5.1, node: 125, peri: 318, pace: 0.6,

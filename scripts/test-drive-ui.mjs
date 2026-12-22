@@ -6080,6 +6080,7 @@ describe( 'World Drive with its Worker', () => {
 		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
 		await go.waitFor();
 		assert.equal( await go.textContent(), '⭐ Real 3D Earth' );
+		assert.equal( await page.locator( '.pin-card.city-first' ).count(), 1 );
 		// Yesterday's, or the one try ever of 21 December (kept as '1'), is a new day's drive.
 		for ( const had of [ '1', '2026-12-20' ] ) {
 

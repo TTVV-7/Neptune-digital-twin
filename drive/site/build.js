@@ -342,9 +342,8 @@ function placePage( place, places ) {
 		<p class="region">${ esc( place.region ) }</p>
 		<h1>${ esc( place.title ) }</h1>
 		<p class="lede">${ esc( place.description ) }</p>
-		${ place.view ? `<p class="ways"><a class="go" href="${ esc( place.play ) }">Try it on the real 3D Earth</a> <a class="small-go" href="${ esc( place.city ) }">Drive the road free</a></p>
-		<p class="note"><b>Try it on the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass. <b>Drive the road free</b> opens City Drive, built from the open map, as often as you like: the road is there, but not the view.</p>` : `<p class="ways"><a class="go" href="${ esc( place.city ) }">Drive here free</a> <a class="small-go" href="${ esc( place.play ) }">Try the real 3D Earth</a></p>
-		<p class="note"><b>Drive here free</b> opens City Drive: the real streets here, built in 3D from the open map in your browser, as often as you like. <b>Try the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass.</p>` }
+		<p class="ways"><a class="go" href="${ esc( place.city ) }">Drive here free</a> <a class="small-go" href="${ esc( place.play ) }">Try the real 3D Earth</a></p>
+		<p class="note"><b>Drive here free</b> opens City Drive: the real streets here, built in 3D from the open map in your browser, as often as you like. <b>Try the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass.</p>
 	</section>
 	<section>
 		<h2>About ${ esc( place.called ?? place.name ) }</h2>
@@ -917,7 +916,7 @@ function hubPage( places ) {
 			<h2><a href="${ place.path }">${ esc( place.name ) }</a></h2>
 			<p class="region">${ esc( place.region ) }</p>
 			<p>${ esc( place.description ) }</p>
-			<p><a class="small-go" href="${ esc( place.view ? place.play : place.city ) }">${ place.view ? 'Try the real 3D Earth' : 'Drive here free' }</a></p>
+			<p><a class="small-go" href="${ esc( place.city ) }">Drive here free</a></p>
 		</li>` ).join( '\n\t\t' ) }
 	</ul>
 	<p>Or anywhere else: <a href="/drive-anywhere/">type any address, city or landmark</a>.</p>
