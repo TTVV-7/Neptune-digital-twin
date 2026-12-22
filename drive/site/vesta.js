@@ -253,7 +253,7 @@ export const VESTA_SITE = {
 	data: 'It\'s the whole of Vesta (the little round its north pole that Dawn couldn\'t map is filled in on its map), its heights from about 22 km under its level on Rheasilvia\'s floor to about 19.5 km over it on the basin\'s rim, made in your browser from about 8.7 MB of data, so it needs no map service: the globe\'s search knows every place on Vesta the IAU has named, its craters, troughs, scarps and hills.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars, Mercury, Venus and Ceres',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/ceres/">Ceres</a>, the dwarf planet Dawn visited after Vesta.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a> and <a href="/venus/">Venus</a> too, and to <a href="/ceres/">Ceres</a>, the dwarf planet Dawn visited after Vesta.',
 	},
 	// Where on it a place is, as its pages say.
 	coordinates: 'planetocentric latitude and longitude, north and east positive',

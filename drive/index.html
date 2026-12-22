@@ -77,6 +77,9 @@
 			// www.worlddrive.app is the same site. A redirect rule in Cloudflare sends it to worlddrive.app
 			// (301, the path kept) before it gets here; this is in case that rule is ever turned off.
 			if ( location.hostname === 'www.worlddrive.app' ) location.replace( 'https://worlddrive.app' + location.pathname + location.search + location.hash );
+			// City Drive's address without its /city/, as its page left it in the address bar until Dec 22, 2026
+			// (reloaded, shared or kept): on to City Drive, at the same place.
+			else if ( location.pathname === '/' && /[?&](place=-?[\d.]+(,|%2C)-?[\d.]+|city=[a-z-]+)(&|$)/i.test( location.search ) ) location.replace( '/city/' + location.search );
 			// Cloudflare Web Analytics (no cookies): visitors, countries, referrers, page speed. Only on
 			// worlddrive.app itself, so local development and tests aren't counted. There too, the
 			// connection the robot check (Turnstile) will need is opened now, while the game's code is

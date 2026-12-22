@@ -166,6 +166,13 @@ function share( attributes, list ) {
 // a quad repeat two corners, one right after the other. A corner is looked for among the last few
 // kept, and kept once if every one of its numbers is the same.
 const RECENT = 6;
+// What a wall's points say about it (build.js's Walls) in whole numbers: its colour in 255ths, and its
+// facade's three in 16 bits (the last can be below 0: walls.js turns it back). 12 bytes less a point,
+// and a dense square has millions. Only where every number fits.
+const SMALL = {
+	tint: { Type: Uint8Array, times: 255, normalized: true, fits: v => v >= 0 && v <= 1 },
+	facade: { Type: Uint16Array, times: 1, normalized: false, fits: v => Number.isInteger( v ) && v > - 1000 && v < 64536 },
+};
 export function pack( attributes, list ) {
 
 	const names = Object.keys( attributes ).map( name => ( { name, from: attributes[ name ], size: attributes[ name ].itemSize } ) );
@@ -206,6 +213,16 @@ export function pack( attributes, list ) {
 			}
 
 			part.setAttribute( name, new BufferAttribute( to, 4, true ) );
+			continue;
+
+		}
+
+		const less = size === 3 && from.array instanceof Float32Array ? SMALL[ name ] : null;
+		if ( less && kept.subarray( 0, count ).every( at => less.fits( from.array[ at * 3 ] ) && less.fits( from.array[ at * 3 + 1 ] ) && less.fits( from.array[ at * 3 + 2 ] ) ) ) {
+
+			const to = new less.Type( count * 4 );
+			for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < 3; k ++ ) to[ i * 4 + k ] = Math.round( from.array[ kept[ i ] * 3 + k ] * less.times );
+			part.setAttribute( name, new BufferAttribute( to, 4, less.normalized ) );
 			continue;
 
 		}
