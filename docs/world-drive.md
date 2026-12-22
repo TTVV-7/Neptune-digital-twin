@@ -7618,6 +7618,22 @@ Short addresses that open a mini game straight away, for Reels, bios and posts (
   from `drive/public/og/`. Tests: `npm run test:drive-play-links` (no browser) and
   `node --test scripts/test-drive-play-links-ui.mjs` (the real page on the dev server).
 
+## Rebuilt cities in the galaxy view (since 2026-12-22)
+
+New York and Vancouver, each a picture card that goes straight to driving there in City Drive (Tom,
+2026-12-22): over the whole Solar System above the mini games' bubbles, and at the top of the Earth's
+sheet. The browser's Back comes back to the galaxy view.
+
+- The cards are `CITY_CARDS` in `src/drive-app/city-cards.js`: name, where the drive starts, picture.
+- **A card shows only once its city's rebuild is in.** The site's build looks for both
+  `src/drive-app/city/looks/<id>.js` and the picture (`drive/public/art/cities/<id>.webp`) and gives the
+  page the ids that have them (`vite.drive.config.js`'s `readyCities`), so merging a rebuild turns its
+  card on, with nothing to switch.
+- The pictures are taken in the game (`scripts/shots-city-looks.mjs`), 640 x 360, never photos.
+- Vancouver's start is a [ready-made place](../src/drive-app/city/ready-spots.js), as Times Square is.
+- Counted as `city_card` (which city), and `city` `open` as any way into City Drive.
+- Tests: `npm run test:drive-city-cards`.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive
@@ -8182,6 +8198,7 @@ share), a day, as `metric:key`:
 | `load` | the referring site's host name, or `direct` | Where people come from (once a visit) |
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
+| `city_card` | `new-york`, `vancouver` | A rebuilt city's picture card tapped in the galaxy view ([Rebuilt cities](#rebuilt-cities-in-the-galaxy-view-since-2026-12-22)), since 2026-12-22 |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
 | `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan`, `again`, `both_...` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Since 2026-12-23 once a visit means over every place it drives at (each a page: `src/drive-app/visit-counted.js`), `again` is driving begun at each place after the first, and `both_dropin`, `both_driving`, `both_drove_1m`, `both_drove_10m` and `both_drove_30m` are the visits that got to that step of the `funnel` in the game too. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |

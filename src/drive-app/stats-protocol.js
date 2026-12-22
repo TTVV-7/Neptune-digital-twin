@@ -1,5 +1,6 @@
 import { LOOK_PARTS, checkVehicle } from './live-protocol.js';
 import { SPOTS } from './places.js';
+import { CITY_CARDS } from './city-cards.js';
 import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 
@@ -94,6 +95,8 @@ export const METRICS = {
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
 	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
 	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
+	// A rebuilt city's picture card tapped in the galaxy view (city-cards.js): which city.
+	city_card: { key: key => CITY_CARDS.some( card => card.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
