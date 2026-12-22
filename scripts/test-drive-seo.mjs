@@ -30,12 +30,17 @@ import { measureLoad, serveDist } from './drive-static.mjs';
 import { startVite } from './worker-harness.mjs';
 import { WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { PLACES } from '../drive/site/places.js';
+import { CITIES } from '../drive/site/cities.js';
+import { LANGUAGES } from '../drive/site/languages.js';
+import { TOPICS } from '../drive/site/topics.js';
+import { changed, KEY } from './indexnow.mjs';
 import { sitePages, WORLD_SITES } from '../drive/site/build.js';
 import { buildSeoPages } from '../drive/site/build-pages.js';
 import { contactDetails } from '../drive/site/legal.js';
 import { linkedPlace, SPOTS } from '../src/drive-app/places.js';
 import { SPOTS_ON } from '../src/drive-app/world-places.js';
-import { OFF_EARTH, onWorld, OnWorld, TheWorld } from '../src/drive-app/worlds.js';
+import { playLink } from '../src/drive-app/play-links.js';
+import { OFF_EARTH, onWorld, OnWorld, TheWorld, WORLDS } from '../src/drive-app/worlds.js';
 import { ORRERY_FIRST, START_TEST } from '../src/drive-app/orrery-first.js';
 
 const require = createRequire( import.meta.url );
@@ -279,7 +284,7 @@ describe( 'what search engines read', () => {
 		// (And World Drive Build's own page, /build/, its equipment library and its guides
 		// (build-pages.js, checked in full by test-build-seo.mjs): its editor, account and legal pages
 		// stay out of search.)
-		const expected = [ '/', '/build/', ...buildSeoPages().map( page => page.path ), '/drive/', '/space/', '/multiplayer/', '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
+		const expected = [ '/', '/build/', ...buildSeoPages().map( page => page.path ), '/drive/', '/space/', '/multiplayer/', ...TOPICS.map( topic => `/${ topic.slug }/` ), ...CITIES.length ? [ '/cities/', ...CITIES.map( city => `/cities/${ city.slug }/` ) ] : [], ...LANGUAGES.map( language => `/${ language.code }/` ), '/privacy/', '/terms/', '/refunds/', '/contact/', ...PLACES.map( place => `/drive/${ place.slug }/` ), ...OFF_EARTH.flatMap( id => [ `/${ id }/`, ...WORLD_SITES[ id ].pages.map( place => `/${ id }/${ place.slug }/` ) ] ) ].sort();
 		assert.deepEqual( paths, expected );
 		assert.ok( paths.includes( '/mars/olympus-mons/' ) && paths.includes( '/moon/tycho/' ) && paths.includes( '/vesta/' ) && paths.includes( '/ceres/' ) );
 		for ( const place of [ ...PLACES, ...OFF_EARTH.flatMap( id => WORLD_SITES[ id ].pages ) ] ) assert.match( place.slug, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${ place.slug } isn't a clean address` );
@@ -306,7 +311,8 @@ describe( 'what search engines read', () => {
 
 		const admin = hidden.find( page => page.path === '/admin.html' );
 		assert.ok( admin, 'no /admin.html in the build' );
-		for ( const { path, html } of hidden ) assert.equal( metaOf( html, 'robots' ), 'noindex, nofollow', path );
+		assert.equal( metaOf( admin.html, 'robots' ), 'noindex, nofollow' );
+		assert.ok( hidden.some( page => page.path === '/city/' ), 'City Drive\'s own page is out of search: /drive-anywhere/ is the one people find' );
 		// (The sitemap leaves it out: see below.)
 
 	} );
@@ -326,7 +332,8 @@ describe( 'what search engines read', () => {
 			assert.ok( description && description.length >= 100 && description.length <= 170, `${ path }: description "${ description }" (${ description?.length })` );
 			assert.ok( ! descriptions.has( description ), `${ path }: the same description as another page` );
 			descriptions.add( description );
-			assert.match( html, /<html lang="en">/ );
+			const language = LANGUAGES.find( one => path === `/${ one.code }/` );
+			assert.ok( html.includes( `<html lang="${ language?.code ?? 'en' }">` ), `${ path }: its language` );
 			assert.match( html, /<meta name="viewport" content="width=device-width, initial-scale=1/ );
 
 			const url = SITE + path;
@@ -494,10 +501,15 @@ describe( 'what search engines read', () => {
 			}
 
 			assert.ok( wordsOf( html ).length > 300, `${ place.slug }: only ${ wordsOf( html ).length } words` );
-			const go = html.match( /<a class="go" href="([^"]+)"/ );
-			assert.ok( go, `${ place.slug }: no Drive here` );
-			const linked = linkedPlace( new URL( decode( go[ 1 ] ), SITE ).search );
-			assert.equal( linked?.name, place.spot ? SPOTS.find( s => s.id === place.spot ).name : place.name, `${ place.slug }: Drive here pins ${ linked?.name }` );
+			// The big button is City Drive there, free; the small one beside it pins the place on the globe for
+			// the real 3D Earth. (The other way round where the view is what people come for.)
+			const [ , ways ] = html.match( /<p class="ways">([\s\S]*?)<\/p>/ ) ?? [];
+			assert.ok( ways, `${ place.slug }: no Drive here` );
+			const buttons = [ 'go', 'small-go' ].map( name => new URL( decode( ways.match( new RegExp( `<a class="${ name }" href="([^"]+)"` ) )[ 1 ] ), SITE ) );
+			const [ city, real ] = place.view ? buttons.reverse() : buttons;
+			const linked = linkedPlace( real.search );
+			assert.deepEqual( [ city.pathname, city.searchParams.get( 'go' ), city.searchParams.get( 'place' ) ], [ '/city/', '1', `${ linked.lat.toFixed( 5 ) },${ linked.lon.toFixed( 5 ) }` ], place.slug );
+			assert.equal( linked?.name, place.spot ? SPOTS.find( s => s.id === place.spot ).name : place.name, `${ place.slug }: the real Earth pins ${ linked?.name }` );
 			if ( place.at ) assert.deepEqual( [ linked.lat, linked.lon ], [ place.at.lat, place.at.lon ] );
 			const links = linksOf( html );
 			for ( const other of PLACES ) if ( other !== place ) assert.ok( links.includes( `/drive/${ other.slug }/` ), `${ place.slug } doesn't link to ${ other.slug }` );
@@ -591,6 +603,59 @@ describe( 'what search engines read', () => {
 
 	} );
 
+	test( 'the pages for what people search for, the cities and the other languages: one heading, enough words, their pictures, and a box that opens City Drive', () => {
+
+		const page = path => pages.find( one => one.path === path )?.html;
+		const own = [ ...TOPICS.map( topic => `/${ topic.slug }/` ), ...CITIES.length ? [ '/cities/', ...CITIES.map( city => `/cities/${ city.slug }/` ) ] : [], ...LANGUAGES.map( language => `/${ language.code }/` ) ];
+		for ( const path of own ) {
+
+			const html = page( path );
+			assert.equal( html.match( /<h1[\s>]/g )?.length, 1, `${ path }: one h1` );
+			assert.ok( wordsOf( html ).length > ( path === '/games/' ? 120 : 200 ), `${ path }: only ${ wordsOf( html ).length } words` );
+			assert.doesNotMatch( html, /undefined|\[object/, path );
+			for ( const [ , src, alt ] of html.matchAll( /<img class="shot" src="([^"]+)" width="1200" height="675" alt="([^"]*)"/g ) ) {
+
+				assert.ok( builtFile( src ), `${ path }: ${ src } isn't in the build` );
+				assert.ok( alt.length > 10, `${ path }: ${ src } has no words` );
+
+			}
+
+		}
+
+		// The box: a plain form to City Drive, which looks the words up (?find=).
+		for ( const path of [ '/drive-anywhere/', ...LANGUAGES.map( language => `/${ language.code }/` ) ] ) {
+
+			assert.match( page( path ), /<form class="find" action="\/city\/" method="get"[\s\S]*<input id="find" name="find"/, path );
+			// Every language names every other and English, or a search engine ignores them all.
+			const others = [ ...page( path ).matchAll( /<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g ) ].map( match => match.slice( 1 ) );
+			assert.deepEqual( others, [ [ 'en', `${ SITE }/drive-anywhere/` ], ...LANGUAGES.map( ( { code } ) => [ code, `${ SITE }/${ code }/` ] ), [ 'x-default', `${ SITE }/drive-anywhere/` ] ], path );
+
+		}
+
+		// Each game's button opens that game.
+		for ( const topic of TOPICS.filter( one => one.under === 'games' ) ) assert.equal( playLink( new URL( topic.go[ 1 ], SITE ).search )?.id, topic.slug.replace( 'games/', '' ) );
+		// What's free is said as it is: nothing promises Google's map free without the one try.
+		for ( const { path, html } of pages.filter( one => ! one.path.startsWith( '/build/' ) ) ) {
+
+			// (Without the footer, whose credit names Google's map on every page.)
+			const text = textOf( html.replace( /<footer>[\s\S]*?<\/footer>/g, '' ) );
+			if ( /photorealistic 3D/.test( text ) && ! LANGUAGES.some( ( { code } ) => path === `/${ code }/` ) && ( path === '/' || path.startsWith( '/drive' ) || own.includes( path ) ) ) assert.match( text, /one free try|Supporter Pass|One free try/, path );
+			assert.doesNotMatch( metaOf( html, 'description' ), /photorealistic 3D[^.]*\. Free/i, path );
+
+		}
+
+		for ( const id of OFF_EARTH ) assert.match( page( `/${ id }/` ), WORLDS[ id ].pass ? /It comes with the Supporter Pass/ : /Free, in your browser, with nothing to download/, id );
+
+	} );
+
+	test( 'IndexNow: the key is on the site, and only new pages and newly dated ones are sent', () => {
+
+		assert.equal( readFileSync( join( DIST, `${ KEY }.txt` ), 'utf8' ), KEY );
+		const map = entries => `<urlset>${ entries.map( ( [ loc, date ] ) => `<url>\n<loc>${ loc }</loc>\n${ date ? `<lastmod>${ date }</lastmod>` : '' }</url>` ).join( '\n' ) }</urlset>`;
+		assert.deepEqual( changed( map( [ [ 'a', '2026-12-22' ], [ 'b', '2026-12-01' ], [ 'c', '' ], [ 'd', '' ] ] ), map( [ [ 'a', '2026-12-20' ], [ 'b', '2026-12-01' ], [ 'c', '2026-12-01' ] ] ) ), [ 'a', 'd' ] );
+
+	} );
+
 	test( 'the legal pages: every page links to them, and the contact details come from the environment, never made up', () => {
 
 		for ( const { path, html } of pages.filter( page => page.path !== '/' && ! page.path.startsWith( '/build/' ) ) ) assert.match( html, /<footer>[\s\S]*<a href="\/privacy\/">Privacy<\/a> · <a href="\/terms\/">Terms<\/a> · <a href="\/refunds\/">Refunds<\/a> · <a href="\/contact\/">Contact<\/a>/, path );
@@ -658,7 +723,7 @@ describe( 'what search engines read', () => {
 		// policy, Google's, Stripe's and Canada's privacy commissioner's pages. (Build's library pages
 		// credit their models' makers, test-build-seo.mjs checks those.)
 		const outside = new Set( pages.filter( page => ! page.path.startsWith( '/build/library/' ) ).flatMap( ( { html } ) => linksOf( html ) ).filter( href => /^https?:/.test( href ) && ! href.startsWith( SITE ) ) );
-		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://creativecommons.org/licenses/by/4.0/', 'https://doi.org/10.17882/79489', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.digitraffic.fi/en/marine-traffic/', 'https://www.instagram.com/printyours.ca/', 'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
+		assert.deepEqual( [ ...outside ].sort(), [ 'https://adsb.lol', 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m', 'https://astrogeology.usgs.gov/search/map/mars_viking_colorized_global_mosaic_232m', 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m', 'https://celestrak.org', 'https://creativecommons.org/licenses/by/4.0/', 'https://doi.org/10.17882/79489', 'https://earthquake.usgs.gov/earthquakes/feed/', 'https://firms.modaps.eosdis.nasa.gov', 'https://github.com/shashwatak/satellite-js', 'https://opendatacommons.org/licenses/odbl/1-0/', 'https://openfreemap.org', 'https://openmaptiles.org/', 'https://planetarymaps.usgs.gov/mosaic/', 'https://policies.google.com/technologies/partner-sites', 'https://sbmt.jhuapl.edu/', 'https://ssd.jpl.nasa.gov/horizons/', 'https://stripe.com/privacy', 'https://svs.gsfc.nasa.gov/4720/', 'https://svs.gsfc.nasa.gov/4851/', 'https://thespacedevs.com/llapi', 'https://www.digitraffic.fi/en/marine-traffic/', 'https://www.instagram.com/printyours.ca/', 'https://www.jma.go.jp/bosai/map.html#contents=typhoon&lang=en', 'https://www.nhc.noaa.gov', 'https://www.openstreetmap.org/copyright', 'https://www.pacioos.hawaii.edu/waves/model-global/', 'https://www.priv.gc.ca/', 'https://www.swpc.noaa.gov/products/aurora-30-minute-forecast' ] );
 
 		// Each world's pages are beside the files the game fetches from /moon/ and /mars/, which are
 		// still there, whole.
@@ -967,7 +1032,7 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 		for ( const place of PLACES ) {
 
 			await page.goto( `${ server.base }/drive/${ place.slug }/` );
-			await page.locator( 'a.go' ).click();
+			await page.locator( place.view ? '.ways a.go' : '.ways a.small-go' ).click();
 			await pinned( page );
 			const pin = await page.evaluate( () => {
 
@@ -1018,6 +1083,34 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 		if ( SHOTS ) await page.screenshot( { path: join( SHOTS, `seo-${ world }-link.png` ) } );
 		assert.deepEqual( page.errors, [] );
 		assert.deepEqual( page.outside, [] );
+		await page.close();
+
+	} );
+
+	test( 'the box on /drive-anywhere/ opens City Drive with what was typed looked up, and no city built until one is picked; a name only one place has goes straight there', async () => {
+
+		const page = await newPage( { width: 390, height: 844 } );
+		let results = [ { name: 'Lisbon, Portugal', lat: 38.7139, lon: - 9.1334 }, { name: 'Lisbon, Ohio, USA', lat: 40.772, lon: - 80.768 } ];
+		const asked = [];
+		await page.route( '**/api/search?*', route => {
+
+			asked.push( new URL( route.request().url() ).searchParams.get( 'q' ) );
+			return route.fulfill( { json: { results, provider: 'osm' } } );
+
+		} );
+		await page.goto( `${ server.base }/drive-anywhere/` );
+		assert.ok( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), 'the page is wider than the phone' );
+		await page.fill( '#find', 'Lisbon & <b>' );
+		await page.locator( '.find button' ).click();
+		await page.waitForFunction( () => document.querySelectorAll( '#found button' ).length === 2, null, { timeout: 30000 } );
+		assert.deepEqual( asked, [ 'Lisbon & <b>' ] );
+		assert.equal( await page.inputValue( '#where' ), 'Lisbon & <b>' );
+		assert.deepEqual( await page.evaluate( () => [ document.querySelector( '#menu' ).hidden, document.querySelector( '#go' ).disabled, document.querySelector( '#loading' ).hidden ] ), [ false, true, true ] );
+		if ( SHOTS ) await page.screenshot( { path: join( SHOTS, 'seo-find.png' ) } );
+		results = results.slice( 0, 1 );
+		await page.goto( `${ server.base }/city/?find=Lisbon` );
+		await page.waitForURL( url => url.searchParams.get( 'place' ) === '38.71390,-9.13340' && url.searchParams.get( 'go' ) === '1' && url.searchParams.get( 'name' ) === 'Lisbon', { timeout: 30000, waitUntil: 'commit' } );
+		assert.deepEqual( page.errors, [] );
 		await page.close();
 
 	} );

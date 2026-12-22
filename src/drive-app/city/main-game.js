@@ -43,9 +43,9 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 
 // ride(): the ride's { entry, vehicle }; grounds(): what's driven and walked on; dry( east, north ):
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
-// closeMap(): true if it was open; walker: the Driver's stand-in walk controller, told where you
+// closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out.
-export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, showMenu, hideMenu, closeMap, resumeDrive } ) {
+export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -62,7 +62,8 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	let noteTimer = 0;
 	function toast( text, ms = 2500 ) {
 
-		note.textContent = text;
+		// (On a touch screen, R is the RIDE button.)
+		note.textContent = document.body.classList.contains( 'touch' ) ? text.replace( 'R takes you', 'RIDE takes you' ) : text;
 		note.hidden = false;
 		clearTimeout( noteTimer );
 		noteTimer = setTimeout( () => { note.hidden = true; }, ms );
@@ -103,6 +104,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		if ( driver.aircraft?.on || driver.flying || ! driver.grounded ) return toast( 'Land first to get out' );
 		if ( ! dry( driver.east, driver.north, 'foot' ) ) return toast( 'Get back to land to get out' );
 		if ( Math.abs( driver.speed ) > STEP_OUT_SPEED ) return toast( 'Slow down to get out', 2000 );
+		if ( chased() ) return toast( 'Lose the police first' );
 		stepOut = null;
 		gettingOut = true;
 		driver.stop();
@@ -268,6 +270,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		if ( next !== mode ) {
 
 			mode = next;
+			api.touchUi?.mode( mode );
 			document.body.dataset.mode = mode;
 			music.update( { mode, world: 'earth' } );
 
@@ -275,7 +278,13 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 		// (The HUD says if it's a touch screen: its own look at it, changed by the first touch.)
 		const touched = !! document.querySelector( '#hud .dhud.touch' );
-		if ( touched !== touch ) document.body.classList.toggle( 'touch', touch = touched );
+		if ( touched !== touch ) {
+
+			document.body.classList.toggle( 'touch', touch = touched );
+			if ( touch ) api.touchUi?.dress();
+
+		}
+
 		if ( shownHandbrake !== driver.handbrake ) hud.setRealistic?.( shownHandbrake = driver.handbrake );
 		engine.update( dt, driver, { heard: driver.active, air: 1 } );
 		pads.update( dt );
@@ -308,7 +317,9 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	const api = {
 		onFoot, pads, music, honks: 0,
-		getOut, leaveFoot, resumeWalk, stopped, update, pause,
+		getOut, leaveFoot, resumeWalk, stopped, update, pause, toast,
+		// A touch screen's tray and hints (touch-ui.js), once main.js has made them.
+		touchUi: null,
 
 		// A ride's been put down: its engine's sound, and no pads left from where it was.
 		put( vehicle ) {
