@@ -4,6 +4,7 @@
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 import { buildPlace } from '../src/drive-app/city/place.js';
+import { site } from './site-files.mjs';
 
 const [ at = '38.7139,-9.1394', half = 'auto', out ] = process.argv.slice( 2 );
 const [ lat, lon ] = at.split( ',' ).map( Number );
@@ -17,7 +18,7 @@ const decodeElevation = async url => {
 
 };
 
-const { city, took, counts } = await buildPlace( { lat, lon, half: Number( half ) || undefined, decodeElevation } );
+const { city, took, counts } = await buildPlace( { lat, lon, half: Number( half ) || undefined, decodeElevation, site } );
 const h = city.ground.heights;
 let low = Infinity, high = - Infinity;
 for ( const v of h ) { low = Math.min( low, v ); high = Math.max( high, v ); }

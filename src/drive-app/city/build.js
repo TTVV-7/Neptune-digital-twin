@@ -398,7 +398,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -418,7 +418,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, paving: close?.built.paving ?? null, lived: close?.built.lived ?? null, dressed: currentKit().ready };
 
 }
 
@@ -441,7 +441,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
@@ -464,7 +464,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	// Its famous landmarks and long suspension bridges.
 	if ( ! bare ) await addLandmarks( city, colliders, at );
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, paving: close?.built.paving ?? null, lived: close?.built.lived ?? null };
 
 }
 
@@ -477,7 +477,7 @@ export async function addLandmarks( city, colliders, at ) {
 /**
  * The rest of a square whose ground, streets and buildings were shaped in the background: what the page needs
  * of it to drive on and to plant it, its tunnels and its ponds, a part at a time (slices.js). As buildCity's and buildOutskirt's answers.
- * @param made { footprints, crossings, walked, town, lived }: square-shapes.js's
+ * @param made { footprints, crossings, walked, town, paving, lived }: square-shapes.js's
  */
 export function* finishSquare( city, made, { sea = false } = {} ) {
 
@@ -493,7 +493,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, lived: made.lived, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 
@@ -1870,10 +1870,11 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
-	// windows (walls.js's FINISH).)
+	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other.)
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
+		const real = own && ! own.r;
 		let roof = roofOf;
 		const p = own?.t ? points( ring ) : inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
@@ -1890,7 +1891,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
-		tint.set( ! own && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
+		tint.set( ! real && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		let name = part || styles[ made ] === 'plain' ? styles[ made ] : variantOf( styles[ made ], index, dm( top10 ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0, area = 0;
@@ -1908,10 +1909,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( area < 2500 && tanks.some( t => Math.hypot( t.x - mx, t.y - my ) < t.r * 0.7 && area < t.r * t.r * 6 ) ) continue;
 		const here = q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y );
 
-		const parkade = ! own && ! raised && top - foot > 5 && parkades.some( here );
-		const onWorks = ! own && ! raised && top - foot < 30 && !! works?.( mx, my );
-		const store = ! own && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
-		const onWater = ! own && ! raised && base10 === 0 && !! wet?.( mx, my );
+		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
+		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
+		const store = ! real && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );

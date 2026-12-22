@@ -175,7 +175,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			const kit = dress?.();
 			if ( kit?.kinds ) try {
 
-				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.town };
+				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.paving };
 				const planted = await plantSquare( square, { ...kit, look, shadows, parent: holder( group, 'planted' ), pause: still( tile ) } );
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );

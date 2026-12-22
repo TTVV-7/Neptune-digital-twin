@@ -5,7 +5,8 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
-import { matchLooks, realLooks } from './real-looks.js';
+import { matchLooks, realLooks, spotter } from './real-looks.js';
+import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -359,7 +360,7 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -469,10 +470,31 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation, photographed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks ) : null ] );
+	const [ built, ways, base, elevation, photographed, recorded ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null ] );
 	const fetched = Date.now() - t0;
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
+	// The city's own records of the buildings here (records.js): which is whose, the height of one the map measured before
+	// it stood there, and the ones it hasn't got.
+	const whole = photographed || recorded ? spotter( ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ) ) : null, onRecord = new Map(), higher = new Map();
+	for ( const r of recorded ?? [] ) {
+
+		const at = ( [ x, y ] ) => project( latOf( y, 14 ), lonOf( x, 14 ) );
+		if ( r.ring ) {
+
+			const ring = r.ring.map( at ), id = `record:${ r.x.toFixed( 4 ) },${ r.y.toFixed( 4 ) }`;
+			if ( area2( ring ) > 0 ) ring.reverse();
+			( built.layers.building ??= [] ).push( [ 3, ring, { id, height: r.height } ] );
+			onRecord.set( id, r );
+			continue;
+
+		}
+
+		for ( const id of whole( ...at( [ r.x, r.y ] ) ) ) if ( ! onRecord.has( id ) ) { onRecord.set( id, r ); if ( r.height ) higher.set( id, r.height ); }
+
+	}
+
+	if ( higher.size ) for ( const [ , , p ] of built.layers.building ) if ( higher.has( p.id ) ) { p.height = higher.get( p.id ); delete p.num_floors; }
 
 	// The famous landmarks here (icon-places.js): icons.js draws them, in place of what's mapped there.
 	const icons = ICON_PLACES.map( icon => { const [ e, n ] = project( icon.lat, icon.lon ); return { ...icon, e, n }; } )
@@ -590,7 +612,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
 		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
 		// its neighbourhood's ways for the rest.
-		const known = photographed ? matchLooks( photographed, ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ), project ) : null;
+		const known = photographed ? matchLooks( photographed, whole, project ) : null;
+		const ofRow = new Map();
+		if ( onRecord.size ) found.forEach( ( { p }, i ) => { const record = party[ i ] && onRecord.get( p.building_id ?? p.id ); if ( record?.style && ! ofRow.has( root( i ) ) ) ofRow.set( root( i ), { ...record, roof: 1 } ); } );
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
 
 			const whose = p.building_id ?? p.id, mine = known?.lookOf( whose ) ?? null;
@@ -602,8 +626,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			}
 
-			const wall = party[ i ];
-			const look = lookOf( region, { local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
+			// (What nobody keeps a record of, in a city that keeps them: a wing at the back of a row, as the row is; or a yard's shed.)
+			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 ) made = 'shed';
+			// (Its floors as many as it has.)
+			const own = record?.floor ? [ - 1, { f: record.floor, r: 1 } ] : [];
+			const look = lookOf( region, { record, local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			let roof = 0;
@@ -646,14 +674,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				const pieces = steps.map( ( [ by, from, to ] ) => [ by ? pullIn( ring, by ) : ring, from, to ] );
 				if ( pieces.every( piece => piece[ 0 ] ) ) {
 
-					for ( const [ shape_, from, to ] of pieces ) buildings.push( [ dm( shape_ ), Math.round( from * top * 10 ), Math.round( to * top * 10 ), fill, styleIndex( look.style ), 0 ] );
+					for ( const [ shape_, from, to ] of pieces ) buildings.push( [ dm( shape_ ), Math.round( from * top * 10 ), Math.round( to * top * 10 ), fill, styleIndex( look.style ), 0, ...own ] );
 					return;
 
 				}
 
 			}
 
-			buildings.push( [ dm( ring ), Math.round( floor * 10 ), Math.round( top * 10 ), fill, styleIndex( look.style ), roof ] );
+			buildings.push( [ dm( ring ), Math.round( floor * 10 ), Math.round( top * 10 ), fill, styleIndex( look.style ), roof, ...own ] );
 			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
 
 		} );
@@ -1766,7 +1794,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
 	const start = openStart( startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
+		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
 		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances,

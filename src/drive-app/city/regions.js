@@ -44,14 +44,24 @@ export const REGIONS = {
 		mid: [ 'loft', 'prewar', 'deco', 'loft', 'tenement', 'white_brick', 'prewar', 'ribbon', 'tenement', 'gothic' ],
 		low: [ 'tenement', 'tenement', 'tenement', 'loft', 'brownstone', 'prewar' ], shop: [ 'tenement', 'loft', 'tenement', 'ribbon' ],
 		house: [ 'brownstone', 'brownstone', 'tenement', 'brownstone' ], brick: [ 'tenement', 'prewar', 'tenement', 'loft' ], stone: [ 'loft', 'rockefeller', 'civic' ], glass: [ 'glass_fins', 'mies', 'glass_fins', 'glass_blue', 'mies' ],
-		// (A few kinds of building only real ones and some neighbourhoods have: scripts/new-york/.)
-		also: [ 'cast_iron', 'theatre', 'glass_dark' ], without: [ 'metal_panel', 'concrete_office' ],
+		// (A few kinds of building only real ones, some neighbourhoods and the city's records have: scripts/new-york/.)
+		also: [ 'cast_iron', 'theatre', 'glass_dark', 'house_siding' ], without: [ 'metal_panel', 'concrete_office' ],
 		paint: { deco: [ ...LIMESTONE, ...TAN_BRICK, ...RED_BRICK, ...BROWN_BRICK, '#c4b7a2' ], loft: [ ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK, '#e2d9c8' ],
 			rockefeller: [ ...LIMESTONE, '#e6e2d8', '#d8cdb8', '#c9ab84' ], ribbon: [ '#e4e1da', '#d9d5cb', '#c9b79c', '#b98a6c', '#a4a7a8', '#e9e9e6', '#a9785f', '#cfcac0' ], piers_glass: [ '#d8d0c0', '#cfc6b6', '#b9a58f', '#a39a90', '#e1dacb' ],
 			mies: [ '#2a2724', '#33302c', '#3a2e24', '#5b5f62', '#23262a', '#8d9295', '#1f2326' ], granite: [ '#b98f7f', '#a8938a', '#8f8a86', '#c2a795', '#9a7468', '#b7b1a8', '#77716e' ], prewar: [ ...RED_BRICK, ...TAN_BRICK, ...TAN_BRICK, ...BROWN_BRICK, '#d9cdb9' ],
 			white_brick: [ '#efeee9', '#e8e6df', '#e3dfd5', '#cdb99b', '#a8634c', '#8e5a45', '#ebe9e3', '#b9a184' ], eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa', '#e3dfd6' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#8c5a45', '#a4573f', '#7a4c3c', '#c4ad8c' ],
 			cast_iron: [ '#e9e4d6', '#d9d3c3', '#cfd0c8', '#f0ede4', '#b9b8ae', '#c9bda2', '#98a19b' ], gothic: [ '#e6dcc6', '#ddd2bd', '#efe8d8', '#cdbfa4' ], theatre: [ '#c9a27e', '#b98a6c', '#d9c3a0', '#a4573f', '#e0d2b6' ] },
-		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true,
+		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true, gardens: true,
+	},
+	// The rest of New York: rows of brick and brownstone, wooden houses, brick blocks of flats, a tower here and there.
+	// (What each of its buildings is comes from the city's records: records.js. These are for the ones not in them.)
+	boroughs: {
+		offices: [ 'ribbon', 'glass_fins', 'loft', 'ribbon', 'granite' ], towers: [ 'white_brick', 'white_brick', 'prewar', 'glass_fins', 'white_brick', 'eggcrate' ], mid: [ 'white_brick', 'prewar', 'white_brick', 'loft', 'ribbon' ], low: [ 'tenement', 'terrace', 'tenement', 'prewar' ], shop: [ 'tenement', 'tenement', 'ribbon' ],
+		house: [ 'house_siding', 'house_brick', 'house_siding', 'terrace', 'house_brick' ], brick: [ 'tenement', 'prewar', 'white_brick' ], stone: [ 'loft', 'civic' ], glass: [ 'glass_fins', 'glass_blue' ], also: [ 'brownstone', 'house_stucco' ], without: [ 'metal_panel', 'concrete_office' ],
+		paint: { tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK ], prewar: [ ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], white_brick: [ ...RED_BRICK, ...RED_BRICK, '#e8e6df', '#cdb99b', '#8e5a45', '#b9a184' ], loft: [ ...RED_BRICK, ...BROWN_BRICK, '#c2a78a' ], terrace: [ ...RED_BRICK, ...TAN_BRICK, ...LIMESTONE ],
+			house_brick: [ ...RED_BRICK, ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], house_siding: [ '#e6e3da', '#d8d6cc', '#c9cfd0', '#b8c2c4', '#e3dac2', '#cfc3a4', '#a9b4ae', '#9aa7b0', '#dcd2c0', '#b7a98e' ], house_stucco: CREAMS, ribbon: [ '#d9d5cb', '#c9b79c', '#b98a6c', '#a4a7a8', '#a9785f' ], granite: [ '#a8938a', '#8f8a86', '#c2a795', '#b7b1a8' ],
+			eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#a4573f' ] },
+		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#e2dfd6', '#2a3444', '#77736a' ], roof: { house: [ 7, 'gabled', 0.62, ASPHALT ] }, typical: 9, setback: true, tanks: 0.12, rows: true, porches: 0.35, garages: 0.12, gardens: true,
 	},
 	// Chicago, Boston, Philadelphia, Toronto and other old brick cities of the north and east.
 	brickcity: {
@@ -218,7 +228,8 @@ export function regionStyles( name ) {
 
 // Cities that aren't like the country round them: [ latitude, longitude, km ].
 const CITIES = [
-	[ 'nyc', [ [ 40.755, - 73.975, 11 ], [ 40.68, - 73.96, 8 ] ] ],
+	// (Manhattan, and what faces it across the East River.)
+	[ 'nyc', [ [ 40.755, - 73.975, 5.4 ], [ 40.71, - 74.005, 3.4 ], [ 40.8, - 73.955, 3 ], [ 40.832, - 73.945, 2.4 ], [ 40.858, - 73.932, 2 ] ] ],
 	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 42.353, - 71.075, 8 ], [ 39.95, - 75.165, 9 ], [ 38.905, - 77.035, 8 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
@@ -275,10 +286,15 @@ const line = ( points, x ) => {
 
 };
 
+// The five boroughs' own edge, near enough: [ latitude, longitude ].
+const NEW_YORK = [ [ 40.49, - 74.26 ], [ 40.555, - 74.22 ], [ 40.6, - 74.205 ], [ 40.645, - 74.19 ], [ 40.645, - 74.1 ], [ 40.66, - 74.052 ], [ 40.7, - 74.03 ], [ 40.76, - 74.01 ], [ 40.83, - 73.963 ], [ 40.915, - 73.918 ], [ 40.904, - 73.845 ], [ 40.887, - 73.82 ], [ 40.882, - 73.78 ],
+	[ 40.8, - 73.76 ], [ 40.772, - 73.7 ], [ 40.74, - 73.699 ], [ 40.722, - 73.727 ], [ 40.65, - 73.723 ], [ 40.61, - 73.735 ], [ 40.585, - 73.735 ], [ 40.53, - 73.94 ], [ 40.56, - 74.03 ] ];
+
 // The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
 
 	for ( const [ name, spots ] of CITIES ) for ( const [ la, lo, km ] of spots ) if ( Math.hypot( ( lat - la ) * 111.2, ( lon - lo ) * 111.2 * Math.cos( la * Math.PI / 180 ) ) < km ) return name;
+	if ( Math.abs( lat - 40.7 ) < 0.23 && Math.abs( lon + 73.98 ) < 0.3 && NEW_YORK.reduce( ( hit, [ a, b ], i ) => { const [ c, d ] = NEW_YORK.at( i - 1 ); return ( b > lon ) !== ( d > lon ) && lat < a + ( lon - b ) / ( d - b ) * ( c - a ) ? ! hit : hit; }, false ) ) return 'boroughs';
 	for ( const [ name, [ s, n, w, e ], under ] of BOXES ) if ( lat >= s && lat <= n && lon >= w && lon <= e && ( ! under || lat < line( under, lon ) ) ) return name;
 	return 'us';
 
@@ -294,7 +310,8 @@ const pick = ( list, h ) => list[ h % list.length ];
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
 //   local: what its neighbourhood does otherwise (real-looks.js).
-export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null } ) {
+//   record: the city's own word on it (records.js): its style, colour and roof.
+export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null, record = null } ) {
 
 	const r = local ? localRules( region, local ) : REGIONS[ region ];
 	const share = r.rows ? row : h;
@@ -303,6 +320,13 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	// (`seen`: its walls' colour in a photo. Of what it could be, the kind that comes nearest that colour.)
 	const likely = ( list, n ) => ! seen ? pick( list, n ) : [ ...new Set( list ) ].map( ( name, i ) => [ apart( seen, r.paint[ name ] ?? r.paint[ '*' ] ) + ( ( n >>> i % 7 ) % 8 ) * 0.01, name ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ][ 1 ];
 	let style, use;
+	if ( record?.style ) {
+
+		style = standIn( region, record.style );
+		const home = /^(house_|terrace|brownstone)/.test( style ), [ , , pitch, roofs ] = r.roof.house ?? [ 0, 0, 0.62, ASPHALT ];
+		return { style, colour: seen ?? colour ?? record.colour, house: home, pitched: record.roof > 1 ? [ record.roof === 3 ? 'hipped' : 'gabled', pitch, pick( roofs, h >>> 7 ) ] : null };
+
+	}
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
@@ -320,6 +344,17 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
+
+}
+
+// A style, or in a part of the world that doesn't load it the nearest thing it has.
+const STANDS = { house_brick: 'brownstone', terrace: 'brownstone', house_stucco: 'house_siding', deco: 'prewar', cast_iron: 'loft', gothic: 'loft', theatre: 'loft', rockefeller: 'prewar', piers_glass: 'ribbon', mies: 'glass_fins', glass_dark: 'glass_fins' };
+const loaded = new Map();
+export function standIn( region, style ) {
+
+	if ( ! loaded.has( region ) ) loaded.set( region, new Set( regionStyles( region ) ) );
+	const has = loaded.get( region );
+	return has.has( style ) || ! has.has( STANDS[ style ] ) ? style : STANDS[ style ];
 
 }
 

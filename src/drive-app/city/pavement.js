@@ -182,16 +182,21 @@ export function streetField( roads, at ) {
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
 const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125 };
 
+// What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
+const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
+
 /**
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
- * and sample( list, e, n ) between them.
+ * { paving } how much of a town's open ground there is paved, and sample( list, e, n ) between them.
+ * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  */
-export function builtUp( ground, buildings, landmarks = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
 	let cover = new Float32Array( n );
 	const big = new Uint8Array( n );
-	for ( const [ ring, base, top ] of buildings ?? [] ) {
+	for ( const [ ring, base, top, , style ] of buildings ?? [] ) {
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, area = 0;
 		for ( let i = 0; i + 1 < ring.length; i += 2 ) {
@@ -210,6 +215,12 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 		const share = area / spacing / spacing / Math.max( 1, ( c1 - c0 + 1 ) * ( r1 - r0 + 1 ) );
 		const tall = ( top - base ) / 10 >= 11 || area >= 700;
 		for ( let y = r0; y <= r1; y ++ ) for ( let x = c0; x <= c1; x ++ ) cover[ y * columns + x ] += share;
+		if ( gardens ) {
+
+			const of = HOUSE.test( gardens[ style ] ) ? homes : FLATS.test( gardens[ style ] ) ? flats : null;
+			for ( let y = r0; y <= r1; y ++ ) for ( let x = c0; x <= c1; x ++ ) { whole[ y * columns + x ] += share; if ( of ) of[ y * columns + x ] += share; }
+
+		}
 		if ( tall ) for ( let y = Math.max( 0, r0 - 1 ); y <= Math.min( rows - 1, r1 + 1 ); y ++ ) for ( let x = Math.max( 0, c0 - 1 ); x <= Math.min( columns - 1, c1 + 1 ); x ++ ) big[ y * columns + x ] = 1;
 
 	}
@@ -265,7 +276,10 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 
 	}
 
-	return { town, lived, ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, paving: town, ...samplerOf( ground ) };
+	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
+	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
+	return { town, lived, paving, ...samplerOf( ground ) };
 
 }
 
@@ -316,7 +330,7 @@ export function groundLook( ground, names, roads, built ) {
 
 		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
 		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
-		const open = name === 'land' ? 1 - built.town[ i ] : 1;
+		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
