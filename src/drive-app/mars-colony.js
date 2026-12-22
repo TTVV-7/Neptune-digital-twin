@@ -3,17 +3,17 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
+import { ORE_TRUCK, bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
-	id: 'colony-ore-truck', name: 'Mars ore hauler', topSpeed: 108,
+	...ORE_TRUCK, topSpeed: 108,
 	// (The chase camera half as far back again: the truck small in its base, not filling the screen.)
 	pull: 1.5,
-	item: { id: 'colony-ore-truck', drive: { topSpeed: 108, accel: 7, brake: 13, reverse: 24 } },
+	item: { id: ORE_TRUCK.id, drive: { topSpeed: 108, accel: 7, brake: 13, reverse: 24 } },
 	async build() {
 
-		const art = await loadArt( 'colony-ore-truck' );
+		const art = await loadArt( ORE_TRUCK.id );
 		if ( ! art ) throw new Error( 'Hauler unavailable' );
 		const truck = art.clone();
 		truck.rotation.y = Math.PI / 2;

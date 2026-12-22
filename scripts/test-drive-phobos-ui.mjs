@@ -94,7 +94,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );
@@ -358,7 +359,7 @@ describe( 'World Drive on Phobos', () => {
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'phobos', place: 'phobos', name: 'Go-kart', gravity: 0, water: null, none: true, sea: false,
 			above: 0, stars: true, sky: false, rules: 0.9, dust: 0x6a625a, ceiling: WORLDS.phobos.plane.ceiling, top: WORLDS.phobos.plane.top,
-			grounds: [ 'phobos-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ],
+			grounds: [ 'phobos-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-arena-colliders' ],
 		} );
 		const mars = await marsSeen( page );
 		assert.equal( mars.name, 'mars-in-the-sky' );

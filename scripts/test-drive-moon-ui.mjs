@@ -92,7 +92,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => new URL( request.url() ).pathname.startsWith( '/moon/' ) && page.moon.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );
@@ -235,7 +236,7 @@ describe( 'World Drive on the Moon', () => {
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'moon', place: 'moon', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
-			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ], body: true, levels: 16,
+			above: 0, stars: true, sky: true, rules: 0.9, grounds: [ 'moon-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-arena-colliders' ], body: true, levels: 16,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );

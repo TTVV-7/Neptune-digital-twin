@@ -3,7 +3,7 @@ import {
 	DAILY_KM, DISCOVERIES_MAX, DISCOVER_KM, REPORT_PLACES, SUPPORTER_XP, XP,
 	areaOf, dailyXp, dayBefore, dayOf, drivingXp, emptyReport, isEmptyReport as isEmpty, levelOf, progressOf, rewardsBetween, spotAt, titleOf, trickXp,
 } from './levels.js';
-import { ACHIEVEMENTS, CLAIM_TALLY, TALLY_KM, findCounts, mergeTallies, reached } from './achievement-rules.js';
+import { ACHIEVEMENTS, CLAIM_TALLY, RIDE_IDS, TALLY_KM, findCounts, mergeTallies, reached } from './achievement-rules.js';
 import { FIND_IDS } from './finds-data.js';
 import { setFeats } from './feats.js';
 import { storage } from './places.js';
@@ -294,7 +294,8 @@ export function createProgress( { worker, visit = () => null, player = () => nul
 
 		}
 
-		if ( ride && rideKm >= TALLY_KM && ! hasTried( ride ) ) {
+		// (Only a ride the Worker counts: it turns away the whole report for any other, the ore truck's.)
+		if ( RIDE_IDS.has( ride ) && rideKm >= TALLY_KM && ! hasTried( ride ) ) {
 
 			tally().rides.push( ride );
 			tried = { id: who(), list: [ ...tried.id === who() ? tried.list : [], ride ] };

@@ -5,6 +5,7 @@ import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
 import { CITY_BOARD } from './city-board.js';
+import { ORE_TRUCK } from './colony-rules.js';
 
 // The leaderboard (docs/world-drive.md): each player's best stunt score today, this week and all
 // time, kept by the Worker (worker/drive/scores.js). There's no sign-up: the first time you post,
@@ -477,7 +478,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		const li = document.createElement( 'li' );
 		li.classList.toggle( 'me', own );
-		const vehicle = vehicles.find( v => v.id === row.vehicle )?.name;
+		const vehicle = [ ...vehicles, ORE_TRUCK ].find( v => v.id === row.vehicle )?.name;
 		const when = period === 'today' ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
 		// The world the record was set on (the Worker's, from its place), so its place needn't say it
 		// again: "Tycho crater (Moon)" shows as "Tycho crater".
