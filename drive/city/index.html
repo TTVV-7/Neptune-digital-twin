@@ -172,7 +172,7 @@
 				   --row-top) and the goal beside it (#goal, --goal-width of it from --goal-left); with
 				   either on the page, the police and the messages go under it (--row, how much). */
 				--row: 0px;
-				--row-top: calc( var( --t ) + 110px );
+				--row-top: calc( var( --t ) + var( --map ) + 6px );
 				--goal-left: calc( var( --l ) + 138px );
 				--goal-width: 172px;
 				--glass: rgba( 9, 14, 23, 0.66 );
@@ -305,6 +305,9 @@
 			/* A tablet has room for a bigger map and stick. */
 			@media ( min-width: 700px ) and ( min-height: 600px ) {
 				body.touch { --map: 150px; --b: max( 34px, calc( env( safe-area-inset-bottom ) + 20px ) ); --l: max( 16px, env( safe-area-inset-left ) ); --r: max( 16px, env( safe-area-inset-right ) ); }
+				/* (The row's under the taller map; the police fit beside it, over the row.) */
+				body.touch:has( #you, #goal ) { --row: 50px; }
+				body.touch #wanted { top: calc( var( --t ) + 110px ); }
 				body.touch #steer-stick { width: 148px; height: 148px; }
 				body.touch #hud .dhud-touch :is( .gas, .drift, .brake, .booster ) { width: 88px; }
 				body.touch #hud .dhud-touch :is( .brake, .booster, .fly ) { right: calc( var( --r ) + 100px ); }
