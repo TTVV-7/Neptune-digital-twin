@@ -1,0 +1,479 @@
+// How high every bridge stands (place.js asks it once the ground is final). The bridges, and the
+// streets that lead up to them, are one net, joined only where the map joins them: two streets that
+// cross on the map without sharing a point pass over and under each other. Along that net a height
+// is found that
+// - meets the ground where a bridge meets a street on it (never where it merely passes over one),
+//   and is the same for every way that meets at a point, so a slip road leaves a bridge at the
+//   bridge's own height;
+// - rises over water, or along a viaduct, by how long it is;
+// - leaves room (CLEAR) over whatever passes under it, the higher `level` above the lower;
+// - never climbs steeper than a street can: where a short bridge can't get up in its own length,
+//   the street before it rises toward it on a ramp.
+// Plain JS, positions in metres, so it's tested in node (scripts/test-city-bridges.mjs).
+
+export const CLEAR = 5.8;	// m from a street up to the top of the deck over it (the deck is 1 m deep)
+const OVER_PATH = 3.6, OVER_RAIL = 6.8;
+const GRADE = 0.085, FOOT_GRADE = 0.16;
+const STEP = 8;	// a point at least every so many metres
+const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
+
+/**
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water } ]
+ * @param ground ( x, y ) => the ground's height, 0 on water
+ * @param wet ( x, y ) => whether that's sea
+ * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
+ * @returns { heights: [ per way: { line, y } or null where it lies on the ground ], tight: crossings with less than 4 m left }
+ */
+export function deckHeights( ways, { ground, wet = () => false, open = () => false } ) {
+
+	const none = { heights: ways.map( () => null ), tight: 0, crossings: 0 };
+	if ( ! ways.some( w => w.deck ) ) return none;
+	// --- the ways near a bridge, a point every STEP m -------------------------------------
+	const C = 100, by = new Set(), square = ( x, y ) => Math.floor( x / C ) * 65536 + Math.floor( y / C );
+	const reach = Math.ceil( NEAR / C );
+	for ( const w of ways ) if ( w.deck ) for ( const [ x, y ] of dense( w.line, C / 2 ) ) for ( let i = - reach; i <= reach; i ++ ) for ( let j = - reach; j <= reach; j ++ ) by.add( square( x + i * C, y + j * C ) );
+
+	const X = [], Y = [], G = [], deckAt = [], groundAt = [], links = [], chains = [];
+	const cells = new Map();
+	// (Joined where the map has the same point: the tiles round to a few centimetres. Never where two
+	// ways of different levels only happen to have a point over each other: ways are split where a
+	// bridge begins, so one of the two ends there if they really meet.)
+	const marks = [];
+	const node = ( x, y, w, kind ) => {
+
+		const cx = Math.round( x * 2 ), cy = Math.round( y * 2 );
+		const mark = kind === 'end' ? 'end' : `${ w.level }${ w.deck }`;
+		if ( kind ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const n of cells.get( ( cx + i ) * 1048576 + cy + j ) ?? [] ) if ( Math.hypot( X[ n ] - x, Y[ n ] - y ) < 0.35 && ( mark === 'end' || marks[ n ] === 'end' || marks[ n ] === mark ) ) return n;
+		const n = X.length;
+		marks.push( mark );
+		X.push( x ); Y.push( y ); G.push( Math.max( 0, ground( x, y ) ) ); deckAt.push( false ); groundAt.push( false ); links.push( [] );
+		if ( ! kind ) return n;
+		const key = cx * 1048576 + cy;
+		if ( ! cells.has( key ) ) cells.set( key, [] );
+		cells.get( key ).push( n );
+		return n;
+
+	};
+
+	const close = ways.map( w => ! w.rail && w.line.length > 1 && ( w.deck || w.line.some( ( [ x, y ], i ) => by.has( square( x, y ) ) || i && dense( [ w.line[ i - 1 ], [ x, y ] ], C ).some( p => by.has( square( ...p ) ) ) ) ) );
+	const whole = junctions( ways, close );
+	// (The ends first, for what runs through them to join.)
+	ways.forEach( ( w, id ) => { if ( close[ id ] ) for ( const p of [ whole[ id ][ 0 ], whole[ id ][ whole[ id ].length - 1 ] ] ) node( ...p, w, 'end' ); } );
+	ways.forEach( ( w, id ) => {
+
+		if ( ! close[ id ] ) return;
+		const own = new Set( whole[ id ] ), line = dense( whole[ id ], STEP ), nodes = [];
+		const last = line.length - 1;
+		for ( const [ i, p ] of line.entries() ) { const n = node( ...p, w, ! i || i === last ? 'end' : own.has( p ) ? 'point' : null ); if ( nodes[ nodes.length - 1 ] !== n ) nodes.push( n ); }
+		if ( nodes.length < 2 ) return;
+		const chain = { id, way: w, nodes };
+		chains.push( chain );
+		for ( let i = 0; i < nodes.length; i ++ ) {
+
+			( w.deck ? deckAt : groundAt )[ nodes[ i ] ] = true;
+			if ( ! i ) continue;
+			const a = nodes[ i - 1 ], b = nodes[ i ], edge = { long: Math.hypot( X[ a ] - X[ b ], Y[ a ] - Y[ b ] ), grade: w.path ? FOOT_GRADE : GRADE, deck: w.deck, way: w };
+			links[ a ].push( [ b, edge ] );
+			links[ b ].push( [ a, edge ] );
+
+		}
+
+	} );
+
+	const N = X.length;
+	// --- where bridges stand on the ground --------------------------------------------------
+	const tied = new Uint8Array( N );
+	for ( let n = 0; n < N; n ++ ) {
+
+		if ( ! deckAt[ n ] ) continue;
+		const own = links[ n ].filter( ( [ , e ] ) => e.deck ).length;
+		// (One way that joins a bridge part way along, not marked a bridge itself, climbs to it; where a
+		// street runs across from one side to the other, the bridges either side come down to it.)
+		if ( groundAt[ n ] && ( own < 2 || ! wet( X[ n ], Y[ n ] ) && links[ n ].filter( ( [ , e ] ) => ! e.deck && ! e.way.path ).length > 1 ) ) tied[ n ] = 1;
+		else if ( own < 2 && ! open( X[ n ], Y[ n ] ) ) tied[ n ] = 1;
+
+	}
+
+	// --- each bridge's own shape: from the ground at its ends, up by its length ---------------
+	const H = Float64Array.from( G ), away = new Float64Array( N ).fill( Infinity );
+	const heap = new Heap();
+	for ( let n = 0; n < N; n ++ ) if ( tied[ n ] ) { away[ n ] = 0; heap.push( 0, n ); }
+	for ( let top; ( top = heap.pop() ); ) {
+
+		const [ d, n ] = top;
+		if ( d > away[ n ] ) continue;
+		for ( const [ m, e ] of links[ n ] ) if ( e.deck && d + e.long < away[ m ] ) { away[ m ] = d + e.long; heap.push( away[ m ], m ); }
+
+	}
+
+	const seen = new Uint8Array( N );
+	for ( let s = 0; s < N; s ++ ) {
+
+		if ( ! deckAt[ s ] || seen[ s ] ) continue;
+		const part = [ s ];
+		seen[ s ] = 1;
+		for ( let i = 0; i < part.length; i ++ ) for ( const [ m, e ] of links[ part[ i ] ] ) if ( e.deck && ! seen[ m ] ) { seen[ m ] = 1; part.push( m ); }
+		let far = 0, water = 0, known = 0, foot = true;
+		for ( const n of part ) {
+
+			if ( away[ n ] < Infinity ) far = Math.max( far, away[ n ] );
+			if ( wet( X[ n ], Y[ n ] ) ) water ++;
+			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; }
+
+		}
+
+		const level = between( part, tied, links, G );
+		const long = far * 2, cap = known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
+		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
+		for ( const n of part ) {
+
+			const d = Math.min( away[ n ], far ), t = cap > 0 ? Math.min( 1, d * grade / cap ) : 1;
+			// (Easing off toward its top, as a road does over a crest.)
+			const up = cap * ( t < 0.7 ? t : 0.7 + 0.3 * Math.sin( ( t - 0.7 ) / 0.3 * Math.PI / 2 ) );
+			const over = known || water > 3 ? Math.max( level[ n ], Math.min( cap, level[ n ] + up ) ) : level[ n ] + up;
+			H[ n ] = Math.max( over, G[ n ] + Math.min( 0.5, d * 0.05 ) );
+
+		}
+
+	}
+
+	// A bridge's own sidewalks and bike lanes are often mapped as ways beside it that never touch it:
+	// they run at its height. [ the path's point, the roadway's stretch beside it, how far along that ]
+	const beside = [], roadway = new Map(), B = 20;
+	const near = ( n, visit ) => { const x = Math.floor( X[ n ] / B ), y = Math.floor( Y[ n ] / B ); for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const o of roadway.get( ( x + i ) * 65536 + y + j ) ?? [] ) visit( o ); };
+	for ( const c of chains ) if ( c.way.deck && ! c.way.path ) for ( let i = 1; i < c.nodes.length; i ++ ) {
+
+		const key = Math.floor( X[ c.nodes[ i ] ] / B ) * 65536 + Math.floor( Y[ c.nodes[ i ] ] / B );
+		if ( ! roadway.has( key ) ) roadway.set( key, [] );
+		roadway.get( key ).push( [ c.nodes[ i - 1 ], c.nodes[ i ], c.way ] );
+
+	}
+
+	for ( const c of chains ) if ( c.way.deck && c.way.path ) c.nodes.forEach( ( n, i ) => {
+
+		if ( tied[ n ] ) return;
+		const q = c.nodes[ i ? i - 1 : 1 ], px = X[ n ] - X[ q ], py = Y[ n ] - Y[ q ], long = Math.hypot( px, py ) || 1;
+		let best = null, least = Infinity;
+		near( n, ( [ a, b, way ] ) => {
+
+			const ex = X[ b ] - X[ a ], ey = Y[ b ] - Y[ a ], l = Math.hypot( ex, ey ) || 1, t = Math.max( 0, Math.min( 1, ( ( X[ n ] - X[ a ] ) * ex + ( Y[ n ] - Y[ a ] ) * ey ) / l / l ) );
+			const d = Math.hypot( X[ a ] + ex * t - X[ n ], Y[ a ] + ey * t - Y[ n ] );
+			if ( way.level !== c.way.level || d > way.width / 2 + 5 || d >= least || Math.abs( px * ex + py * ey ) / l / long < 0.95 ) return;
+			least = d; best = [ n, a, b, t ];
+
+		} );
+		if ( best ) beside.push( best );
+
+	} );
+	// (No higher than it can have climbed since it left the ground: one beside a bridge's foot may be
+	// on its own way somewhere else.)
+	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, G[ n ] + away[ n ] * FOOT_GRADE * 0.8 ) ); };
+
+	// --- what passes over what ----------------------------------------------------------------
+	const segments = new Map(), S = 24, crossings = [];
+	const under = chains.map( c => ( { way: c.way, id: c.id, at: c.nodes.map( n => [ X[ n ], Y[ n ] ] ), nodes: c.nodes } ) );
+	ways.forEach( ( w, id ) => { if ( w.rail && w.line.length > 1 ) under.push( { way: w, id, at: w.line, nodes: null } ); } );
+	for ( const c of under ) for ( let i = 1; i < c.at.length; i ++ ) {
+
+		const [ x0, y0 ] = c.at[ i - 1 ], [ x1, y1 ] = c.at[ i ];
+		if ( c.way.rail && ! by.has( square( x0, y0 ) ) && ! by.has( square( x1, y1 ) ) ) continue;
+		for ( let x = Math.floor( Math.min( x0, x1 ) / S ); x <= Math.floor( Math.max( x0, x1 ) / S ); x ++ ) for ( let y = Math.floor( Math.min( y0, y1 ) / S ); y <= Math.floor( Math.max( y0, y1 ) / S ); y ++ ) {
+
+			const key = x * 65536 + y;
+			if ( ! segments.has( key ) ) segments.set( key, [] );
+			segments.get( key ).push( { c, i } );
+
+		}
+
+	}
+
+	const met = new Set();
+	for ( const list of segments.values() ) for ( const p of list ) {
+
+		if ( ! p.c.way.deck ) continue;
+		for ( const q of list ) {
+
+			if ( p === q || p.c === q.c && Math.abs( p.i - q.i ) < 2 ) continue;
+			// (Two bridges: asked once, from the higher.)
+			if ( q.c.way.deck && ( q.c.way.level > p.c.way.level || q.c.way.level === p.c.way.level && ( q.c.id > p.c.id || q.c.id === p.c.id && q.i > p.i ) ) ) continue;
+			const key = `${ p.c.id }.${ p.i }/${ q.c.id }.${ q.i }`;
+			if ( met.has( key ) ) continue;
+			met.add( key );
+			const [ a, b, c, d ] = [ p.c.at[ p.i - 1 ], p.c.at[ p.i ], q.c.at[ q.i - 1 ], q.c.at[ q.i ] ];
+			const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], vx = d[ 0 ] - c[ 0 ], vy = d[ 1 ] - c[ 1 ], det = ux * vy - uy * vx;
+			if ( Math.abs( det ) < 1e-6 ) continue;
+			const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
+			if ( t < 0 || t > 1 || s < 0 || s > 1 ) continue;
+			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
+			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
+			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
+			crossings.push( cross );
+
+		}
+
+	}
+
+	const heightOf = c => H[ c.n0 ] + ( H[ c.n1 ] - H[ c.n0 ] ) * c.t;
+	const beneath = c => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : H[ c.m0 ] + ( H[ c.m1 ] - H[ c.m0 ] ) * c.s;
+	for ( const c of crossings ) {
+
+		// (The map says neither is higher: the one that is already.)
+		if ( c.same && beneath( c ) > heightOf( c ) ) [ c.n0, c.n1, c.t, c.m0, c.m1, c.s ] = [ c.m0, c.m1, c.s, c.n0, c.n1, c.t ];
+		if ( c.m0 === undefined ) continue;
+		// A loop that comes round under itself has only its own length to climb in: steeper where it
+		// must be, and no more room than that gives.
+		const long = apart( c.n0, c.m0, 160 );
+		if ( long === Infinity ) continue;
+		const steep = Math.min( 0.2, c.room / Math.max( 1, long - 12 ) * 1.1 );
+		c.room = Math.min( c.room, Math.max( 0, long - 12 ) * 0.18 );
+		if ( steep <= GRADE ) continue;
+		for ( const [ n ] of reached ) for ( const [ , e ] of links[ n ] ) e.grade = Math.max( e.grade, steep );
+
+	}
+
+	// --- lift each to clear what's under it, and everything joined to it by no more than its grade --
+	const spread = () => {
+
+		const heap = new Heap();
+		for ( let n = 0; n < N; n ++ ) if ( H[ n ] > G[ n ] + 0.05 ) heap.push( - H[ n ], n );
+		for ( let top; ( top = heap.pop() ); ) {
+
+			const h = - top[ 0 ], n = top[ 1 ];
+			if ( h < H[ n ] ) continue;
+			for ( const [ m, e ] of links[ n ] ) if ( h - e.long * e.grade > H[ m ] + 0.02 ) { H[ m ] = h - e.long * e.grade; heap.push( - H[ m ], m ); }
+
+		}
+
+	};
+
+	alongside();
+	spread();
+	for ( let pass = 0; pass < 8; pass ++ ) {
+
+		let lifted = 0;
+		for ( const c of crossings ) {
+
+			const short = beneath( c ) + c.room - heightOf( c );
+			if ( short < 0.1 ) continue;
+			const to = beneath( c ) + c.room;
+			H[ c.n0 ] = Math.max( H[ c.n0 ], to );
+			H[ c.n1 ] = Math.max( H[ c.n1 ], to );
+			lifted ++;
+
+		}
+
+		if ( ! lifted ) break;
+		spread();
+		alongside();
+		spread();
+
+	}
+
+	// --- each way's heights ---------------------------------------------------------------------
+	const heights = ways.map( () => null );
+	for ( const { id, way, nodes } of chains ) {
+
+		if ( ! way.deck && ! nodes.some( n => H[ n ] > G[ n ] + 0.3 ) ) continue;
+		heights[ id ] = { line: nodes.map( n => [ X[ n ], Y[ n ] ] ), y: nodes.map( n => H[ n ] ) };
+
+	}
+
+	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && heightOf( c ) - beneath( c ) < 4 ).length };
+
+	// How far apart two points of the net are along it, up to `most` m; what was passed is in `reached`.
+	function apart( from, to, most ) {
+
+		reached = new Map( [ [ from, 0 ] ] );
+		const heap = new Heap();
+		heap.push( 0, from );
+		for ( let top; ( top = heap.pop() ); ) {
+
+			const [ d, n ] = top;
+			if ( n === to ) return d;
+			if ( d > reached.get( n ) ) continue;
+			for ( const [ m, e ] of links[ n ] ) if ( d + e.long < Math.min( most, reached.get( m ) ?? Infinity ) ) { reached.set( m, d + e.long ); heap.push( d + e.long, m ); }
+
+		}
+
+		return Infinity;
+
+	}
+
+}
+
+let reached = new Map();
+
+// The ways' lines with a point added wherever two of them meet without one: the map's tiles thin a
+// street's points, the one where a lane joins it too. A way that ends on another meets it there, and
+// so do two streets on the ground that cross.
+function junctions( ways, close ) {
+
+	const S = 24, cells = new Map(), added = new Map();
+	ways.forEach( ( w, id ) => {
+
+		if ( close[ id ] ) for ( let i = 1; i < w.line.length; i ++ ) {
+
+			const [ x0, y0 ] = w.line[ i - 1 ], [ x1, y1 ] = w.line[ i ];
+			for ( let x = Math.floor( Math.min( x0, x1 ) / S ); x <= Math.floor( Math.max( x0, x1 ) / S ); x ++ ) for ( let y = Math.floor( Math.min( y0, y1 ) / S ); y <= Math.floor( Math.max( y0, y1 ) / S ); y ++ ) {
+
+				const key = x * 65536 + y;
+				if ( ! cells.has( key ) ) cells.set( key, [] );
+				cells.get( key ).push( [ id, i ] );
+
+			}
+
+		}
+
+	} );
+	const add = ( id, i, t, x, y ) => { if ( ! added.has( id ) ) added.set( id, [] ); added.get( id ).push( [ i + t, x, y ] ); };
+	const along = ( [ ax, ay ], [ bx, by ], x, y ) => { const ex = bx - ax, ey = by - ay; return ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ); };
+	ways.forEach( ( w, id ) => {
+
+		if ( close[ id ] ) for ( const [ x, y ] of [ w.line[ 0 ], w.line[ w.line.length - 1 ] ] ) for ( const [ other, i ] of cells.get( Math.floor( x / S ) * 65536 + Math.floor( y / S ) ) ?? [] ) {
+
+			if ( other === id || w.deck !== ways[ other ].deck || w.level !== ways[ other ].level ) continue;
+			const a = ways[ other ].line[ i - 1 ], b = ways[ other ].line[ i ], t = along( a, b, x, y );
+			if ( t > 0 && t < 1 && Math.hypot( a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t - x, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t - y ) < 0.35 ) add( other, i, t, x, y );
+
+		}
+
+	} );
+	for ( const list of cells.values() ) for ( let m = 0; m < list.length; m ++ ) for ( let n = 0; n < m; n ++ ) {
+
+		const [ p, i ] = list[ m ], [ q, j ] = list[ n ], v = ways[ p ], w = ways[ q ];
+		if ( p === q || v.deck || w.deck || v.level !== w.level ) continue;
+		const a = v.line[ i - 1 ], b = v.line[ i ], c = w.line[ j - 1 ], d = w.line[ j ];
+		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], vx = d[ 0 ] - c[ 0 ], vy = d[ 1 ] - c[ 1 ], det = ux * vy - uy * vx;
+		if ( Math.abs( det ) < 1e-6 ) continue;
+		const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
+		if ( t <= 0 || t >= 1 || s <= 0 || s >= 1 ) continue;
+		const x = a[ 0 ] + ux * t, y = a[ 1 ] + uy * t;
+		add( p, i, t, x, y );
+		add( q, j, s, x, y );
+
+	}
+
+	return ways.map( ( { line }, id ) => {
+
+		if ( ! added.has( id ) ) return line;
+		return [ ...line.map( ( [ x, y ], i ) => [ i + 1, x, y ] ), ...added.get( id ) ].sort( ( a, b ) => a[ 0 ] - b[ 0 ] ).map( ( [ , x, y ] ) => [ x, y ] );
+
+	} );
+
+}
+
+// The level a bridge runs at between the places it stands on the ground: straight from one to the
+// next, and shared out where three or more meet.
+function between( part, tied, links, G ) {
+
+	const level = {}, forks = [];
+	for ( const n of part ) {
+
+		const decks = links[ n ].filter( ( [ , e ] ) => e.deck );
+		if ( tied[ n ] ) level[ n ] = G[ n ]; else if ( decks.length !== 2 ) forks.push( n );
+
+	}
+
+	const ends = part.filter( n => tied[ n ] ), mean = ends.length ? ends.reduce( ( a, n ) => a + G[ n ], 0 ) / ends.length : 0;
+	for ( const n of forks ) level[ n ] = mean;
+	// The runs between them: [ from, to, [ nodes between ], their distances, length ].
+	const runs = [], from = n => runs.filter( r => r.a === n || r.b === n );
+	const done = new Set();
+	for ( const n of [ ...ends, ...forks ] ) for ( const [ first, e0 ] of links[ n ] ) {
+
+		if ( ! e0.deck ) continue;
+		const nodes = [], along = [];
+		let last = n, here = first, d = e0.long;
+		while ( level[ here ] === undefined && nodes.length < 1e5 ) {
+
+			nodes.push( here ); along.push( d );
+			const next = links[ here ].find( ( [ m, e ] ) => e.deck && m !== last );
+			if ( ! next ) break;
+			last = here; here = next[ 0 ]; d += next[ 1 ].long;
+
+		}
+
+		const key = [ n, here ].sort().join() + ':' + Math.round( d );
+		if ( done.has( key ) ) continue;
+		done.add( key );
+		runs.push( { a: n, b: here, nodes, along, long: d } );
+
+	}
+
+	const near = forks.map( n => from( n ) );
+	for ( let pass = 0; pass < 200; pass ++ ) {
+
+		let moved = 0;
+		forks.forEach( ( n, i ) => {
+
+			let sum = 0, weight = 0;
+			for ( const r of near[ i ] ) { const o = r.a === n ? r.b : r.a; if ( o === n || level[ o ] === undefined ) continue; sum += level[ o ] / r.long; weight += 1 / r.long; }
+			if ( ! weight ) return;
+			moved = Math.max( moved, Math.abs( sum / weight - level[ n ] ) );
+			level[ n ] = sum / weight;
+
+		} );
+		if ( moved < 0.01 ) break;
+
+	}
+
+	for ( const { a, b, nodes, along, long } of runs ) nodes.forEach( ( n, i ) => { level[ n ] = level[ a ] + ( ( level[ b ] ?? level[ a ] ) - level[ a ] ) * along[ i ] / long; } );
+	for ( const n of part ) level[ n ] ??= mean;
+	return level;
+
+}
+
+// A line with a point at least every `step` m.
+export function dense( line, step ) {
+
+	const out = [ line[ 0 ] ];
+	for ( let i = 1; i < line.length; i ++ ) {
+
+		const [ x0, y0 ] = line[ i - 1 ], [ x1, y1 ] = line[ i ], n = Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / step );
+		for ( let k = 1; k < n; k ++ ) out.push( [ x0 + ( x1 - x0 ) * k / n, y0 + ( y1 - y0 ) * k / n ] );
+		if ( n ) out.push( line[ i ] );
+
+	}
+
+	return out;
+
+}
+
+// The smallest first.
+class Heap {
+
+	constructor() { this.list = []; }
+
+	push( key, value ) {
+
+		const { list } = this;
+		let i = list.length;
+		list.push( [ key, value ] );
+		while ( i ) { const up = ( i - 1 ) >> 1; if ( list[ up ][ 0 ] <= key ) break; list[ i ] = list[ up ]; i = up; }
+		list[ i ] = [ key, value ];
+
+	}
+
+	pop() {
+
+		const { list } = this;
+		if ( ! list.length ) return null;
+		const top = list[ 0 ], last = list.pop();
+		if ( ! list.length ) return top;
+		let i = 0;
+		for ( ;; ) {
+
+			let k = i * 2 + 1;
+			if ( k >= list.length ) break;
+			if ( k + 1 < list.length && list[ k + 1 ][ 0 ] < list[ k ][ 0 ] ) k ++;
+			if ( list[ k ][ 0 ] >= last[ 0 ] ) break;
+			list[ i ] = list[ k ]; i = k;
+
+		}
+
+		list[ i ] = last;
+		return top;
+
+	}
+
+}

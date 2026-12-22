@@ -24,7 +24,11 @@ import { buildIcon } from './icons.js';
 // scripts/blender/hi3d-prop.py), each file's nodes by name; the world's best known have a file each
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
-const ICONS = [ 'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty' ];
+const ICONS = [
+	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
+	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
+	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
+];
 const loading = {};
 
 export async function loadLandmarks( city ) {
@@ -111,7 +115,7 @@ function suspensionBridge( bridge, models, at ) {
 	const top = bridge.tower_top;
 	// (A bridge found on the open map has towers drawn here, in its own paint; the Lions Gate has its model.)
 	const paint = bridge.code ? new MeshStandardMaterial( { color: bridge.colour ?? 0x8f9a9e, roughness: 0.6, metalness: 0.25, side: DoubleSide } ) : null;
-	const wide = bridge.wide ?? 8.5;
+	const wide = bridge.code ? bridge.wide ?? 8.5 : 8.5;
 	if ( bridge.code ) for ( const d of bridge.towers ) {
 
 		// Two legs a little outside the deck, from below the water to the top, tapering, joined by

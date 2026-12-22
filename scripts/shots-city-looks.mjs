@@ -44,6 +44,8 @@ const SPOTS = {
 	sydney: { query: 'place=-33.85700,151.21300&name=Sydney' },
 	rio: { query: 'place=-22.94900,-43.16500&name=Rio' },
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
+	vancouver: { query: 'place=49.28270,-123.12070&name=Vancouver' },
+	falsecreek: { query: 'place=49.27300,-123.12300&name=False%20Creek' },
 	palms: { query: 'place=34.07300,-118.40500&name=Beverly%20Hills' },
 };
 

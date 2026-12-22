@@ -241,5 +241,5 @@ export const BUILDS = {
 	'ship-work': ship( 'work' ),
 	'art-ship-work': ship( 'work', true ),
 	...Object.fromEntries( [ 'lions_gate_tower', 'harbour_centre', 'canada_place', 'science_world', 'bc_place' ].map( name => [ `landmark-${ name }`, landmark( name ) ] ) ),
-	...Object.fromEntries( ICON_IDS.map( id => [ `icon-${ id }`, icon( id ) ] ) ),
+	...Object.fromEntries( [ ...ICON_IDS, 'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house' ].map( id => [ `icon-${ id }`, icon( id ) ] ) ),
 };
