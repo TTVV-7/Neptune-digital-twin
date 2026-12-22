@@ -273,8 +273,26 @@ test( 'on a phone it opens from the tray, fits, and closes back to the drive', a
 	// (Its moment is over before a slow picture is taken.)
 	await phone.waitForFunction( () => document.getElementById( 'haul' ).hidden, null, { timeout: 20000 } );
 	await phone.evaluate( () => { document.getElementById( 'haul' ).hidden = false; } );
-	const line = await phone.evaluate( () => { const b = document.getElementById( 'haul' ).getBoundingClientRect(); return [ b.left, innerWidth - b.right, b.top, b.height ]; } );
-	assert.ok( line.every( n => n > 0 ), `the line's on the screen: ${ line }` );
+	for ( const size of [ { width: 750, height: 342 }, { width: 375, height: 553 }, { width: 390, height: 664 } ] ) {
+
+		await phone.setViewportSize( size );
+		await phone.waitForTimeout( 300 );
+		const over = await phone.evaluate( () => {
+
+			const p = document.getElementById( 'haul' ).getBoundingClientRect();
+			if ( ! p.width || p.left < 0 || p.right > innerWidth || p.top < 0 || p.bottom > innerHeight ) return [ 'off the screen' ];
+			return [ ...document.querySelectorAll( '#you, #goal, #coach, #side button, .dhud-touch button, #steer-stick, #map, .dhud-cluster' ) ].filter( b => {
+
+				const q = b.getBoundingClientRect();
+				return q.width && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+
+			} ).map( b => b.id || b.className );
+
+		} );
+		assert.deepEqual( over, [], `at ${ size.width } × ${ size.height }` );
+
+	}
+
 	await shot( phone, 'phone-haul' );
 
 } );

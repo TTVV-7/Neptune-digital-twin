@@ -21,12 +21,21 @@
 #haul span { color: var( --stuff ); }
 #haul small { font-size: 11px; color: rgba( 255, 255, 255, 0.72 ); }
 
-body.touch #haul {
-	top: calc( var( --row-top ) + 38px );
-	left: var( --goal-left );
+/* On a phone, down the left edge under what's said (the hints, the police), over the stick. */
+body.touch #haul:not( [hidden] ) {
+	top: calc( var( --say ) + 50px );
+	left: var( --l );
 	z-index: 1;
+	flex-direction: column;
+	gap: 2px;
+	border-radius: 12px;
 	font-size: 12px;
 	background: rgba( 10, 14, 22, 0.86 );
+}
+
+/* On its side, beside the stick and under the goal and the police. */
+@media ( max-height: 480px ) {
+	body.touch #haul:not( [hidden] ) { top: calc( var( --row-top ) + 82px ); left: calc( var( --goal-left ) + 8px ); }
 }
 
 #workshop {
