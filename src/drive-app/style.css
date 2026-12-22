@@ -954,6 +954,19 @@ body.no-webgl #about .credits {
 
 }
 
+/* (Closer together on a narrow one, so the place's name keeps its room.) */
+@media ( pointer: coarse ) and ( max-width: 480px ) {
+
+	#drive-ui .topbar {
+		gap: 6px;
+	}
+
+	#drive-ui .topbar :is( .to-globe, .live-chip ) {
+		padding: 0 10px;
+	}
+
+}
+
 #drive-ui .place .place-icon {
 	display: inline-block;
 	width: 1.5em;
