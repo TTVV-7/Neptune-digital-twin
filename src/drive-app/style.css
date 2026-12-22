@@ -1045,6 +1045,16 @@ body.touch #hud {
 	--drive-hud-bottom: calc( 28px + var( --safe-bottom ) );
 }
 
+/* A phone held upright: the level bar has a line of its own under the top bar (levels.css), so the
+   readouts, and the messages under them, start that much lower. */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch #hud :is( .dhud-cluster, .dhud-flash, .dhud-tricks ) {
+		--drive-hud-top: calc( 80px + env( safe-area-inset-top, 0px ) );
+	}
+
+}
+
 /* A phone on its side: the speed, boost and stunt score in one low row at the bottom in the middle,
    between the steering and the pedals, rather than a big card at the top over the road ahead
    (players said it covered what they were driving at). Its bar of speed goes (the number says
@@ -2310,7 +2320,25 @@ dialog#scoring form {
 	text-align: right;
 }
 
-/* How scoring works (scoring.js). */
+/* How scoring works (scoring.js). On a phone its button stays in reach at the foot as it scrolls. */
+@media ( pointer: coarse ) {
+
+	dialog#scoring {
+		padding-bottom: 0;
+		overscroll-behavior: contain;
+	}
+
+	dialog#scoring form {
+		position: sticky;
+		bottom: 0;
+		margin: 16px -24px 0;
+		padding: 10px 24px 12px;
+		border-top: 1px solid var( --line );
+		background: var( --panel-solid );
+	}
+
+}
+
 dialog#scoring .scoring-table {
 	width: 100%;
 	border-collapse: collapse;
@@ -2494,13 +2522,13 @@ dialog#scoring .scoring-rules li {
 	background: var( --muted );
 }
 
-/* On a phone, only the count (or only the light, connecting or busy): the place's name beside it
-   keeps its room. Its words are its aria-label either way. */
+/* On a phone, only the count (or only the light, connecting or busy): the place's name beside it, and
+   on its side the coins, keep their room. Its words are its aria-label either way. */
 #drive-ui .live-chip .short {
 	display: none;
 }
 
-@media ( max-width: 480px ) {
+@media ( max-width: 480px ), ( orientation: landscape ) and ( max-height: 520px ) {
 
 	#drive-ui .live-chip .long {
 		display: none;

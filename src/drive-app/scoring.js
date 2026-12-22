@@ -41,6 +41,8 @@ export function setUpScoring( dialog, openers, { onOpen = null } = {} ) {
 
 		onOpen?.();
 		if ( ! dialog.open ) dialog.showModal();
+		// (From the top: the button that takes the focus is at the very end, and scrolled it there.)
+		dialog.scrollTop = 0;
 
 	} );
 

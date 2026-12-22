@@ -2778,16 +2778,6 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
-	// And how far right of the middle: beside the panel on a phone on its side or a tablet, where the
-	// middle of the window is at the panel's edge. On a wider window, the middle.
-	function pinAside() {
-
-		const sheet = $( 'globe-ui' ).querySelector( '.panel' ).getBoundingClientRect();
-		const width = window.innerWidth;
-		return width > 1180 || sheet.top >= window.innerHeight * 0.3 ? 0 : MathUtils.clamp( sheet.right / width, 0, 0.6 );
-
-	}
-
 	function pinAt( place ) {
 
 		globe.setPin( place );
@@ -2812,7 +2802,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (Over our own Earth's picture, with a Worker to ask for the tiles, from further up.)
 		const distance = world === EARTH && ! tiles && earthVisit ? PICTURE_PIN_DISTANCE : PIN_DISTANCE;
 		const view = { lat: place.lat, lon: place.lon, height: height ?? 0, distance, heading: place.heading ?? 0, pitch: - 50 };
-		globe.flyTo( globe.lifted( view, pinLift(), GLOBE_FOV, pinAside() ) ).then( arrived => {
+		globe.flyTo( globe.lifted( view, pinLift(), GLOBE_FOV ) ).then( arrived => {
 
 			// Sharper tiles have loaded on the way down: sit the pin on them.
 			if ( arrived && globe.pin === pin ) pin.height = globe.surfaceHeight( pin.lat, pin.lon ) ?? pin.height;
@@ -2825,7 +2815,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// driving are, so they come apart.
 	function zoomTo( { lat, lon, distance } ) {
 
-		globe.flyTo( globe.lifted( { lat, lon, height: 0, distance, heading: globe.pose().heading, pitch: - 90 }, pinLift(), GLOBE_FOV, pinAside() ) );
+		globe.flyTo( globe.lifted( { lat, lon, height: 0, distance, heading: globe.pose().heading, pitch: - 90 }, pinLift(), GLOBE_FOV ) );
 
 	}
 
@@ -5114,6 +5104,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		camera.updateProjectionMatrix();
 		renderer.setSize( window.innerWidth, window.innerHeight );
 		tileResolution();
+		aside.wait = 0;
+		aside.jump = 1.5;
 
 	} );
 
@@ -5152,6 +5144,33 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	timer.connect( document );
 	// The field of view as eased toward the globe's or driving's (the camera's has a jolt on top).
 	const view = { fov: camera.fov };
+	// The globe in the middle of what the panel leaves, where it's down the left of a phone on its side
+	// or a tablet: how far right (px) the view is shifted now and how far the panel wants it,
+	// measured twice a second. Eased away as a drop-in starts; at once for `jump` seconds
+	// after the page opens or the phone is turned.
+	const aside = { now: 0, panel: 0, wait: 0, jump: 1.5 };
+	function setAside( dt ) {
+
+		if ( state.mode === 'globe' && ( aside.wait -= dt ) <= 0 ) {
+
+			const box = $( 'globe-ui' ).querySelector( '.panel' ).getBoundingClientRect();
+			const beside = window.innerWidth <= 1180 && box.top < window.innerHeight * 0.3;
+			aside.wait = 0.5;
+			aside.panel = beside ? Math.min( box.right / 2, window.innerWidth * 0.3 ) : 0;
+
+		}
+
+		const to = state.mode === 'globe' ? aside.panel : 0;
+		aside.now = aside.jump > 0 ? to : aside.now + ( to - aside.now ) * Math.min( 1, dt * 4 );
+		aside.jump -= dt;
+		if ( Math.abs( to - aside.now ) < 0.5 ) aside.now = to;
+		const { innerWidth: w, innerHeight: h } = window;
+		const { view: shifted } = camera;
+		if ( ! aside.now ) return shifted?.enabled && camera.clearViewOffset();
+		if ( ! shifted?.enabled || shifted.offsetX !== - aside.now || shifted.fullWidth !== w || shifted.fullHeight !== h ) camera.setViewOffset( w, h, - aside.now, 0, w, h );
+
+	}
+
 	let slow = 0;
 	const carto = {};
 	const sky = new Color();
@@ -5409,6 +5428,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (On a phone, its picture's memory goes to the world, or the tiles, up in its place.)
 		else if ( phoneScreen && ( offEarth() || tilesUp ) ) letGoPicture();
 		const driving = inScene();
+		setAside( dt );
 		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
 		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
 		const baseFov = driveFov( camera.aspect );
