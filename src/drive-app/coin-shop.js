@@ -43,7 +43,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 			</section>
 			<section class="drive-part">
 				<h3>Bonus Earth drive</h3>
-				<p class="small muted">One more drive on the real 3D Earth after today's free one is used. One bonus drive a day, and you can keep up to ${ DRIVES_HELD } waiting.</p>
+				<p class="small muted">One more drive on the real 3D Earth once your free try is used. One bonus drive a day, and you can keep up to ${ DRIVES_HELD } waiting.</p>
 				<div class="items drives"></div>
 			</section>
 			<section class="base-part">
@@ -194,7 +194,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 			}
 			say( kind === 'base' && item.mkOf ? `Upgraded: ${ item.name }. It makes more from now on.`
 				: kind === 'base' ? `${ item.name } built by your garage on the Moon.${ item.makes ? ' It starts making now.' : '' }`
-				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used once today\'s free drive is gone.'
+				: kind === 'drive' ? 'Bonus Earth drive bought. It\'s used the next time you pick the real 3D Earth after your free try.'
 				: kind === 'pet' ? `${ item.name } adopted! It lives by your garage on the Moon. Give it a name below.`
 					: kind === 'wear' ? `${ item.name } bought. Pick which pet wears it below.`
 						: kind === 'home' ? `Your ${ item.name } is built on the Moon. Go and see it!`

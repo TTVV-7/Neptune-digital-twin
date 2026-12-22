@@ -300,6 +300,101 @@ function visit( server, { ip = '198.51.100.1', time = EVENING, token = TOKEN } =
 
 }
 
+// --- one free try of the real Earth, then the pass (earth-try.js) ---------------------------
+
+describe( 'one free try of the real Earth for good (EARTH_TRY_ONCE, as wrangler.drive.jsonc has it)', () => {
+
+	let server;
+	let keys;
+	let google;
+	const COOKIE = '__Host-wd_earth_try';
+	const PLAYER = { id: 'EarthTryPlayer00', secret: 's'.repeat( 32 ) };
+	const post = ( path, body, { ip, time = EVENING, cookie } = {} ) => call( server, path, { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json', ...cookie ? { Cookie: cookie } : {} }, body: JSON.stringify( body ), ip, time } );
+	const earth = ( options, more = {} ) => post( '/api/visit', { token: TOKEN, fromGlobe: true, ...more }, options );
+	const cookieOf = res => /^([^;]+);/.exec( res.headers.get( 'Set-Cookie' ) ?? '' )?.[ 1 ] ?? null;
+
+	before( async () => {
+
+		google = await makeKey( 'try-key' );
+		keys = await serveKeys( [ google.jwk ] );
+		server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', vars: {
+			GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, GOOGLE_MAPS_API_KEY: MAPS_KEY, TURNSTILE_SECRET: PASS_SECRET, TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
+			SUPPORTER_EMAILS: 'fan@example.com', TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`, TEST_CLOCK: 'header',
+		} } );
+
+	} );
+
+	after( async () => {
+
+		await server?.stop();
+		await keys?.close?.();
+
+	} );
+
+	test( 'the first is free and kept in a cookie; with it, never again, on another day or address; everything free stays free', async () => {
+
+		const first = await earth( { ip: '192.0.2.1' } );
+		assert.equal( first.status, 200, first.text );
+		assert.deepEqual( [ first.json.mapsKey, first.json.left ], [ MAPS_KEY, 0 ] );
+		assert.match( first.headers.get( 'Set-Cookie' ), /^__Host-wd_earth_try=x{43}; Max-Age=34560000; Path=\/; HttpOnly; SameSite=Lax; Secure$/ );
+		const cookie = cookieOf( first );
+		for ( const at of [ { ip: '192.0.2.1' }, { ip: '192.0.2.2', time: NEXT_DAY } ] ) {
+
+			const again = await earth( { ...at, cookie } );
+			assert.equal( again.status, 429 );
+			assert.equal( again.json.reason, 'tried' );
+			assert.ok( ! again.text.includes( MAPS_KEY ) && again.json.visit && again.json.retryAfter > 0 );
+
+		}
+
+		for ( const body of [ { globe: true }, { world: 'moon' } ] ) assert.equal( ( await post( '/api/visit', { token: TOKEN, ...body }, { ip: '192.0.2.1', cookie } ) ).status, 200 );
+
+	} );
+
+	test( 'without the cookie, still one a day for an address, no cookie set for a visit turned away', async () => {
+
+		assert.equal( ( await earth( { ip: '192.0.2.10' } ) ).status, 200 );
+		const other = await earth( { ip: '192.0.2.10' } );
+		assert.deepEqual( [ other.status, other.json.reason, cookieOf( other ) ], [ 429, 'visitor', null ] );
+		assert.equal( ( await earth( { ip: '192.0.2.10', time: NEXT_DAY } ) ).status, 200 );
+
+	} );
+
+	test( 'an account\'s try is had on any browser; a supporter has their 30 a day whatever the cookie says', async () => {
+
+		const signIn = async claims => /(__Host-wd_session=[\w-]{43});/.exec( ( await post( '/api/session', { credential: await makeToken( google, claims ) }, { ip: '192.0.2.20' } ) ).headers.get( 'Set-Cookie' ) )[ 1 ];
+		const one = await signIn( { sub: '7001', email: 'one@example.com' } );
+		assert.equal( ( await earth( { ip: '192.0.2.21', cookie: one } ) ).status, 200 );
+		const elsewhere = await earth( { ip: '192.0.2.22', time: NEXT_DAY, cookie: one } );
+		assert.deepEqual( [ elsewhere.status, elsewhere.json.reason ], [ 429, 'tried' ] );
+		const fan = await signIn( { sub: '7002', email: 'fan@example.com' } );
+		for ( let i = 0; i < 3; i ++ ) {
+
+			const res = await earth( { ip: '192.0.2.23', cookie: `${ fan }; ${ COOKIE }=${ 'x'.repeat( 43 ) }` } );
+			assert.deepEqual( [ res.status, res.json.left, cookieOf( res ) ], [ 200, 29 - i, null ] );
+
+		}
+
+	} );
+
+	test( 'with the try had, drives bought with coins still open the Earth, one a day, and one not used is kept', async () => {
+
+		const hash = createHash( 'sha256' ).update( PLAYER.secret ).digest( 'hex' );
+		server.d1( `INSERT INTO players ( id, name, name_key, secret_hash, created_at, last_seen_at ) VALUES ( '${ PLAYER.id }', 'Trier', 'trier', '${ hash }', 0, 0 )` );
+		for ( const n of [ 1, 2 ] ) server.d1( `INSERT INTO coin_buys ( player_id, item, coins, at ) VALUES ( '${ PLAYER.id }', 'earth-drive', 3000, ${ n } )` );
+		const cookie = `${ COOKIE }=${ 'x'.repeat( 43 ) }`;
+		const drive = time => earth( { ip: '192.0.2.30', time, cookie }, { player: PLAYER } );
+		const first = await drive( EVENING );
+		assert.deepEqual( [ first.status, first.json.coinDrive, cookieOf( first ) ], [ 200, true, null ], first.text );
+		const second = await drive( EVENING );
+		assert.deepEqual( [ second.status, second.json.reason ], [ 429, 'tried' ] );
+		assert.equal( ( await drive( NEXT_DAY ) ).json.coinDrive, true );
+		assert.equal( ( await drive( NEXT_DAY ) ).status, 429 );
+
+	} );
+
+} );
+
 // --- the Worker with a passing Turnstile secret -------------------------------------------
 
 describe( 'World Drive Worker', () => {
@@ -319,6 +414,7 @@ describe( 'World Drive Worker', () => {
 				TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
 				DAILY_VISITS: String( DAILY ),
 				PER_VISITOR_DAILY: String( PER_VISITOR ),
+				EARTH_TRY_ONCE: 'off',
 				TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`,
 				SEARCH_UPSTREAM: `${ upstreamBase }/search`,
 				TEST_CLOCK: 'header',
@@ -672,6 +768,7 @@ describe( 'World Drive leaderboard', () => {
 				TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
 				DAILY_VISITS: '1000',
 				PER_VISITOR_DAILY: '100',
+				EARTH_TRY_ONCE: 'off',
 				NAMES_PER_VISITOR_DAILY: String( NAMES_DAILY ),
 				SCORES_PER_VISITOR_DAILY: String( SCORES_DAILY ),
 				TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`,
@@ -1434,6 +1531,7 @@ describe( 'World Drive Supporter Pass', () => {
 				// 8 Earth drives a visitor, not wrangler.drive.jsonc's 1, so an address here makes
 				// several visits (the drop-in places' tests).
 				PER_VISITOR_DAILY: '8',
+				EARTH_TRY_ONCE: 'off',
 				// PER_VISITOR_DAILY_SUPPORTER (30) and SUPPORTER_PRICE are wrangler.drive.jsonc's, and
 				// SUPPORTER_PAYMENT_LINK_ID isn't set: the account is World Drive's own, so any paid
 				// checkout on it counts.
@@ -5867,7 +5965,7 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
@@ -8869,6 +8967,7 @@ describe( 'World Drive challenges', () => {
 				TEST_CLOCK: 'header',
 				DAILY_VISITS: '1000',
 				PER_VISITOR_DAILY: '100',
+				EARTH_TRY_ONCE: 'off',
 				GOOGLE_CLIENT_ID: CLIENT_ID,
 				GOOGLE_JWKS_URL: keys.url,
 				// The owner's accounts: each test of the admin page's routes signs in as one of its own, as

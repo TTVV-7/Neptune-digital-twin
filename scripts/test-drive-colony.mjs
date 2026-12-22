@@ -1815,13 +1815,15 @@ describe( 'expanding: building sites, expeditions, events, colonists\' wishes, t
 		const r = R.replan( old, calm );
 		assert.ok( r.ok );
 		assert.equal( r.moved, 2 );
-		assert.equal( r.sold, 1 );
-		assert.deepEqual( R.offPlan( r.colony ), [] );
-		assert.deepEqual( r.colony.zones, {} );
+		// (A depot has no plot: it stays standing where it was, nothing taken down or refunded.)
+		assert.equal( r.stay, 1 );
+		assert.deepEqual( R.offPlan( r.colony ).map( place => [ place.k, place.x, place.y ] ), [ [ 'depot', 7, 3 ] ] );
+		assert.deepEqual( R.movable( r.colony ), [] );
+		assert.deepEqual( r.colony.zones, old.zones );
 		assert.ok( r.colony.places.some( place => place.k === 'solar' && place.mk === 2 && R.plotAt( place.x, place.y ).k === 'solar' ) );
 		assert.ok( r.colony.places.some( place => place.k === 'solar' && place.x === 3 && place.y === 3 ) );
-		assert.equal( new Set( r.colony.places.map( place => `${ place.x },${ place.y }` ) ).size, 4 );
-		assert.equal( r.colony.stock.cash, old.stock.cash + 50 );
+		assert.equal( new Set( r.colony.places.map( place => `${ place.x },${ place.y }` ) ).size, 5 );
+		assert.equal( r.colony.stock.cash, old.stock.cash );
 		assert.equal( r.colony.spent, old.spent );
 		assert.equal( R.replan( r.colony, calm ).reason, 'none' );
 		// Or a clean start.

@@ -7,6 +7,8 @@ import { arenaBoard, postArena } from './arenas.js';
 import { postProgress, progressPlaces, setTitle } from './progress.js';
 import { addressOf, adsense, clock, googleClientId, setting } from './settings.js';
 import { makeVisit } from './visits.js';
+import { hadTry, keepTry, tryOnce } from './earth-try.js';
+import { untilMidnight } from './limits.js';
 import { BONUS_A_DAY, giveBack, playerOf, takeBonus } from './find-bonus.js';
 import { buyWithCoins, giveBackCoinDrive, postCoins, takeCoinDrive } from './coins.js';
 import { claimLog, collectBase, postBase, sellBase } from './base.js';
@@ -70,6 +72,8 @@ export { DriveRoom } from './live.js';
 //   TURNSTILE_SITE_KEY    the widget's site key (public)
 //   DAILY_VISITS          visits a day for everyone together (500 if unset); 0 closes for the day. A
 //                         supporter's are neither held by it nor counted towards it
+//   EARTH_TRY_ONCE        "on": a free player has one Earth visit for good, not each day (earth-try.js),
+//                         still within the day's caps here
 //   PER_VISITOR_DAILY     Earth visits a day per visitor (1 if unset); past it, the page opens on the Moon
 //   NAMES_PER_VISITOR_DAILY, SCORES_PER_VISITOR_DAILY   the leaderboard's new names and renames
 //                         (20 if unset) and scores (1500) a day per visitor
@@ -550,14 +554,19 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	// may have PER_ADDRESS_DAILY such drives a day in all: on an address many share (a household's, a
 	// school's, a phone carrier's), one player's free drive doesn't use up everyone else's.
 	const free = ! supporter && account ? { account: `account:${ account.id }`, perAddress: Math.max( caps.perVisitor, setting( env.PER_ADDRESS_DAILY, 3 ) ) } : {};
-	let outcome = await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), { ...caps, ...free } );
+	// One free try of the real Earth a player, for good (earth-try.js), not a drive every day: with it
+	// had, only a bonus drive below. The day's caps still hold for a first try.
+	const once = tryOnce( env ) && ! supporter;
+	const tried = once && await hadTry( { request, env, url }, account );
+	const turnedAway = { ok: false, reason: 'tried', retryAfter: untilMidnight( now ) };
+	let outcome = tried ? turnedAway : await limits.visit( supporter ? `account:${ supporter.id }` : addressOf( request ), { ...caps, ...free } );
 	// Over the address's own cap, a player who has found every Discovery on a world (find-bonus.js)
 	// has a bonus drive for it, once; failing that, one bought with coins (coins.js) is taken: one
 	// more for the address today either way (BONUS_A_DAY), the day's cap for everyone still counted.
 	// Given back if the caps turn it away all the same.
 	let bonus = null;
 	let coinDrive = null;
-	const player = ! outcome.ok && outcome.reason === 'visitor' && ! supporter ? playerOf( body ) : null;
+	const player = ! outcome.ok && outcome.reason !== 'daily' && ! supporter ? playerOf( body ) : null;
 	if ( player && env.DB ) {
 
 		const db = database( env );
@@ -565,7 +574,11 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 		if ( ! bonus ) coinDrive = await takeCoinDrive( db, player, now );
 		if ( bonus || coinDrive ) {
 
-			outcome = await limits.visit( addressOf( request ), { ...caps, ...free, perVisitor: caps.perVisitor + BONUS_A_DAY, ...free.account ? { perAddress: free.perAddress + BONUS_A_DAY } : {} } );
+			// (With the free try once for good, the address may have had no drive today, so its bonus ones
+			// are counted by themselves: BONUS_A_DAY of them.)
+			const turn = once ? await limits.take( 'earth-bonus', addressOf( request ), { now, limit: BONUS_A_DAY } ) : { ok: true };
+			if ( turn.ok ) outcome = await limits.visit( addressOf( request ), { ...caps, ...free, perVisitor: caps.perVisitor + BONUS_A_DAY, ...free.account ? { perAddress: free.perAddress + BONUS_A_DAY } : {} } );
+			if ( tried && ! outcome.ok && outcome.reason === 'visitor' ) outcome = turnedAway;
 			if ( ! outcome.ok ) {
 
 				if ( bonus ) await giveBack( db, player, bonus );
@@ -585,13 +598,14 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 		// Counted all the same (the page opens on the Moon instead, or from its globe stays there), so
 		// the admin page shows every visit, not only the ones under the caps.
 		ctx?.waitUntil?.( countVisit( env, now, reason === 'daily' ? 'moon_daily_cap' : 'moon_visitor_cap', { ...again, country } ) );
-		const message = reason === 'daily' ? 'Today\'s free drives are used up' : 'You\'ve had today\'s free drives';
+		const message = reason === 'daily' ? 'Today\'s free drives are used up' : reason === 'tried' ? 'You\'ve had your free try of the real Earth' : 'You\'ve had today\'s free drives';
 		throw new HttpError( 429, message, { reason, retryAfter, visit: await makeVisit( env, now, 'free' ) }, { 'Retry-After': String( retryAfter ) } );
 
 	}
 
 	ctx?.waitUntil?.( countVisit( env, now, supporter ? 'earth_supporter' : bonus ? 'earth_bonus' : coinDrive ? 'earth_coins' : 'earth', { ...again, country } ) );
-	return json( { mapsKey: key, left: bonus || coinDrive ? 0 : outcome.left, visit: await makeVisit( env, now ), ...bonus ? { bonus } : {}, ...coinDrive ? { coinDrive: true } : {} } );
+	const kept = once && ! bonus && ! coinDrive ? await keepTry( { env, url, now }, account ) : {};
+	return json( { mapsKey: key, left: bonus || coinDrive || once ? 0 : outcome.left, visit: await makeVisit( env, now ), ...bonus ? { bonus } : {}, ...coinDrive ? { coinDrive: true } : {} }, 200, kept );
 
 }
 

@@ -1,7 +1,7 @@
 import { searchPlaces } from './api.js';
 import { STREET_ONLY_DRIVE, rankedPlaces, searchCredit, streetOnly } from '../search-results.js';
 import { DEFAULT_RIDE } from './catalog.js';
-import { formatLatLon, parseLatLon, recentPlaces, SPOTS, storage } from './places.js';
+import { cityCan, cityUrl, formatLatLon, parseLatLon, recentPlaces, SPOTS, storage } from './places.js';
 import { searchWorld, SPOTS_ON } from './world-places.js';
 import { pickSurprise } from './surprise-rules.js';
 import { EARTH, OnWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
@@ -50,10 +50,12 @@ const WORDS = {
 // found nothing; never what was typed.
 // onQuick( kind ): the quick row used, for the play stats: 'surprise' or 'featured' (one of its spots).
 // onAchievements(): open the Achievements grid (a locked construction ride's note links to it).
-// earthOut(): whether the Earth is out for the rest of the day (its free drives or drop-ins used up):
+// realEarth(): how the real 3D Earth stands here: 'mine' (the pass, or the owner), 'try' (the free try
+// not had), 'open' (being had on this page) or 'pass' (had). onCity(): off to City Drive from the pin.
+// earthOut(): whether the Earth is shut for this whole visit (boot.js's usedUp):
 // Surprise me sends to another world then. onSurprise( spot, { from, earthOut } ): its dice sent the
 // globe to a spot on another world than the one it was on (`from`).
-export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {}, earthOut = () => false, onSurprise = () => {} } ) {
+export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorlds = () => {}, onSearch = () => {}, onQuick = () => {}, onAchievements = () => {}, earthOut = () => false, onSurprise = () => {}, realEarth = () => 'mine', onCity = () => {} } ) {
 
 	const $ = selector => root.querySelector( selector );
 	const form = $( '.search' );
@@ -479,6 +481,26 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 	// --- the pin and its card ---
 
+	// The pin's ways to drive there. On the Earth that's City Drive first (free, as often as you like)
+	// and the real 3D Earth beside it (one free try, then the pass): realEarth() says how that stands.
+	// With the pass, where others are driving, and off the Earth, Drive here is the real one.
+	function showWays() {
+
+		const go = card.querySelector( '.go' );
+		const city = card.querySelector( '.city-here' );
+		const can = cityCan( pinned );
+		const how = can && ! pinned.drivers ? realEarth() : 'mine';
+		card.classList.toggle( 'city-first', how !== 'mine' );
+		go.textContent = how === 'mine' ? 'Drive here' : how === 'pass' ? '⭐ Real 3D Earth' : 'Real 3D Earth';
+		if ( how === 'try' ) go.append( ' ', Object.assign( document.createElement( 'i' ), { textContent: '1 free try' } ) );
+		go.title = how === 'try' ? 'Google\'s 3D map of the real place: one free try, then with the Supporter Pass' : how === 'pass' ? 'Google\'s 3D map of the real place, with the Supporter Pass' : '';
+		city.hidden = ! can;
+		if ( ! can ) return;
+		city.href = cityUrl( pinned );
+		city.replaceChildren( how === 'mine' ? 'City Drive' : 'Drive here', ' ', Object.assign( document.createElement( 'i' ), { textContent: 'free' } ) );
+
+	}
+
 	// A pin on an area where people are driving (online.js) says how many, place.drivers, and which
 	// start spot it's near, place.near.
 	function setPin( place ) {
@@ -486,14 +508,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		pinned = place;
 		card.hidden = ! place;
 		if ( ! place ) return;
-		// The same spot in City Drive, on the Earth.
-		const cityHere = card.querySelector( '.city-here' );
-		if ( cityHere ) {
-
-			cityHere.hidden = !! place.world && place.world !== EARTH;
-			cityHere.href = `/city/?place=${ place.lat.toFixed( 5 ) },${ place.lon.toFixed( 5 ) }&name=${ encodeURIComponent( String( place.near || place.name || '' ).split( ',' )[ 0 ].replace( /^.*°.*$/, '' ).slice( 0, 40 ) ) }&go=1`;
-
-		}
+		showWays();
 		const where = formatLatLon( place.lat, place.lon );
 		const count = place.drivers;
 		if ( count ) {
@@ -511,6 +526,8 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 	}
 
 	card.querySelector( '.go' ).addEventListener( 'click', () => pinned && onDrive( pinned ) );
+	card.querySelector( '.city-here' ).addEventListener( 'click', () => onCity() );
+	onProChange( () => pinned && showWays() );
 	card.querySelector( '.clear' ).addEventListener( 'click', () => onClearPin() );
 
 	return {
@@ -525,6 +542,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 			surpriseReady = true;
 			showSurprise();
+			if ( pinned ) showWays();
 
 		},
 		// The ride being driven (null: off driving), for the pickers to show.

@@ -43,6 +43,9 @@ import { startWeather } from './weather.js';
 import { buildPlace } from './place.js';
 import { createOutskirts } from './outskirts.js';
 import { buildStunts } from './stunts.js';
+import { createStats } from '../stats.js';
+import { droveSteps } from '../stats-protocol.js';
+import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -1337,6 +1340,20 @@ function afloat( dt ) {
 
 }
 
+// The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
+// CITY_VISIT). One opened straight here has none and counts nothing.
+const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ) } );
+let droven = 0;
+function countDriving( dt ) {
+
+	stats.once( 'city', 'driving' );
+	stats.add( 'city', 'play', dt );
+	const before = droven;
+	droven += dt;
+	for ( const step of droveSteps( before, droven ) ) stats.once( 'city', step );
+
+}
+
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
@@ -1348,7 +1365,13 @@ renderer.setAnimationLoop( time => {
 	const { east, north } = driver;
 	steerStick.update();
 	feelGround();
-	if ( driver.active ) driver.update( dt );
+	if ( driver.active ) {
+
+		driver.update( dt );
+		countDriving( dt );
+
+	}
+
 	if ( thrownBack ) {
 
 		if ( driver.active && driver.speed === 0 && driver.grounded && damage.state.wrecked <= 0 ) driver.setVelocity( thrownBack.east * thrownBack.speed, thrownBack.north * thrownBack.speed );

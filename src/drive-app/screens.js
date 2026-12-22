@@ -6,9 +6,8 @@ import { EARTH, FREE_OFF_EARTH, listOf, MOON, onWorld, WORLDS } from './worlds.j
 import { artFor, artUrl, slideshow, SLIDE_MS } from './wait-art.js';
 
 const $ = id => document.getElementById( id );
-// "The Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
+// "the Moon, Mars, Vesta and Ceres": every world but the Earth (all free), for the used-up notice.
 const FREE = listOf( FREE_OFF_EARTH );
-const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 
 let toastTimer;
 let countdownTimer;
@@ -31,22 +30,25 @@ export function hideSplash() {
 // options: retryAfter (s, for used-up), reason (used-up: 'visitor' for this visitor's own free
 // drive, else everyone's for the day), message (for error), onRetry, onTestPad, onMoon (used-up:
 // another world instead, `world` (the Moon unless it's said: the one the game is on), never limited,
-// as none but the Earth is), onPass (used-up: "Get more Earth drives", the pass's sheet, where a day
+// as none but the Earth is), onCity (used-up: City Drive at the same spot, free), onPass (used-up: "Get the Supporter Pass", the pass's sheet, where a day
 // pass or the pass for good gives more today, whichever cap it was).
 // passName (used-up): this browser was last signed in to an account with the Supporter Pass ('' when
 // its name isn't known, null when it wasn't): the notice asks them to sign in again to use it.
 // coins (used-up, the Earth's): coinPart's, the way to a bonus Earth drive bought with coins.
-export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onPass, world = MOON, passName = null, coins = null } = {} ) {
+export function notice( kind, { retryAfter = 0, reason = '', message = '', onRetry, onTestPad, onMoon, onCity, onPass, world = MOON, passName = null, coins = null } = {} ) {
 
 	hideSplash();
 	const root = $( 'notice' );
+	const passWords = onPass ? 'With the Supporter Pass you get 30 real Earth drives a day, for 24 hours, monthly or for good. ' : '';
 	const texts = {
 		'used-up': onMoon && passName !== null
-			? [ 'Sign in to use your Supporter Pass', `You're signed out, so this drive was counted as a free player's. Your Supporter Pass${ passName ? ` (${ passName })` : '' } stays with your account: sign in again below and press Drive here again for your Earth drives.` ]
+			? [ 'Sign in to use your Supporter Pass', `You're signed out, so this drive was counted as a free player's. Your Supporter Pass${ passName ? ` (${ passName })` : '' } stays with your account: sign in again below, then press Drive here again.` ]
 			: onMoon
-			? ( reason === 'visitor'
-				? [ 'You\'ve had today\'s free Earth drive', `World Drive streams the real 3D Earth, and each drive costs us a little, so everyone gets one free Earth drive a day. ${ FREE_WORLDS } are free and unlimited: drive there as much as you like, and come back tomorrow for another Earth drive. Sharing Wi-Fi or mobile data with others? Signing in gives you a free Earth drive of your own. Find every Discovery on one of them for a bonus Earth drive.${ onPass ? ' Or keep driving the Earth today with the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good.' : '' }` ]
-				: [ 'Today\'s free Earth drives are used up', `World Drive streams the real 3D Earth, and each drive costs us a little, so there's a daily limit for everyone together. ${ FREE_WORLDS } are free and unlimited: drive there as much as you like, and come back tomorrow for a fresh set of Earth drives.${ onPass ? ' Or keep driving the Earth today with the Supporter Pass: 30 Earth drives a day, for 24 hours, monthly or for good.' : '' }` ] )
+			? ( reason === 'tried'
+				? [ 'You\'ve had your free try of the real Earth', `The real 3D Earth is Google's map, streamed live, and each drive costs us a little, so everyone gets one free try. ${ passWords }City Drive goes to the same places for free, as often as you like, and ${ FREE } are free too.` ]
+				: reason === 'visitor'
+				? [ 'Today\'s free try here is taken', `Everyone gets one free try of the real 3D Earth, but only one a day on the same internet connection, and today's is used. Yours is still waiting: come back tomorrow, or sign in for one of your own. ${ passWords }City Drive is free, as often as you like, and ${ FREE } are free too.` ]
+				: [ 'Today\'s free tries are used up', `Each drive on the real 3D Earth costs us a little, so there's a daily limit on free tries for everyone together. Yours is still waiting: come back tomorrow. ${ passWords }City Drive is free, as often as you like, and ${ FREE } are free too.` ] )
 			: [ 'Today\'s free drives are used up', 'World Drive streams the real 3D world, and each drive costs us a little, so there\'s a daily limit. Come back tomorrow for a fresh set of drives.' ],
 		robot: [ 'We couldn\'t check you\'re a person', 'The quick robot check didn\'t go through. It can help to turn off a blocker for this site, or try another browser.' ],
 		resting: [ 'World Drive is getting ready', 'The 3D world is switched off for now. Check back soon.' ],
@@ -72,13 +74,14 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 		onRetry();
 
 	} );
-	if ( onPass ) button( 'Get more Earth drives', () => onPass() );
+	if ( onPass ) button( 'Get the Supporter Pass', () => onPass() );
+	if ( onCity ) button( 'City Drive (free)', () => onCity(), ! onPass );
 	if ( onMoon ) button( `Drive ${ onWorld( world ) }`, () => {
 
 		root.hidden = true;
 		onMoon();
 
-	}, ! onPass );
+	}, ! onPass && ! onCity );
 	if ( onTestPad ) button( 'Drive the test pad', () => {
 
 		root.hidden = true;
@@ -88,7 +91,7 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 
 	const countdown = root.querySelector( '.countdown' );
 	clearInterval( countdownTimer );
-	countdown.hidden = kind !== 'used-up' || ! retryAfter;
+	countdown.hidden = kind !== 'used-up' || ! retryAfter || reason === 'tried';
 	if ( ! countdown.hidden ) {
 
 		const until = Date.now() + retryAfter * 1000;
@@ -97,7 +100,7 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 			const left = Math.max( 0, until - Date.now() );
 			const hours = Math.floor( left / 3600000 );
 			const minutes = Math.ceil( ( left % 3600000 ) / 60000 );
-			countdown.textContent = left > 0 ? `Fresh ${ onMoon ? 'Earth ' : '' }drives in ${ hours ? `${ hours } h ` : '' }${ minutes } min` : `Fresh ${ onMoon ? 'Earth ' : '' }drives are ready: reload the page.`;
+			countdown.textContent = left > 0 ? `${ onMoon ? 'Free tries again' : 'Fresh drives' } in ${ hours ? `${ hours } h ` : '' }${ minutes } min` : `${ onMoon ? 'Free tries' : 'Fresh drives' } are ready: reload the page.`;
 
 		};
 
@@ -144,10 +147,10 @@ function coinPart( coins, reason ) {
 	const show = () => {
 
 		line.textContent = held > 0
-			? `You have ${ held } bonus Earth drive${ held > 1 ? 's' : '' } waiting. One opens each day after your free drive, so your next is ready tomorrow.`
+			? `You have ${ held } bonus Earth drive${ held > 1 ? 's' : '' } waiting. You can use one a day, so your next is ready tomorrow.`
 			: have >= price
 			? ( reason === 'daily'
-				? 'You have enough for a bonus Earth drive. Today\'s Earth drives for everyone are all taken, so one bought now is ready on a day you\'ve used your free drive.'
+				? 'You have enough for a bonus Earth drive. Today\'s Earth drives for everyone are all taken, so one bought now waits for another day.'
 				: 'You have enough for a bonus Earth drive: one more drive on the real 3D Earth today.' )
 			: `${ n( price - have ) } more to go. ${ earn }`;
 
@@ -176,7 +179,7 @@ function coinPart( coins, reason ) {
 			part.closest( '#notice' )?.querySelectorAll( '.buttons button.primary' ).forEach( b => b.classList.remove( 'primary' ) );
 			if ( reason === 'daily' || ! coins.onDrive ) {
 
-				line.textContent = 'Bought! It waits for a day you\'ve had your free drive: Drive here on the Earth then and it\'s used.';
+				line.textContent = 'Bought! It\'s used the next time you pick the real 3D Earth after your free try.';
 				return;
 
 			}
