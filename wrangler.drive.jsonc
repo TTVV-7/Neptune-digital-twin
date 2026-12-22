@@ -43,6 +43,8 @@
 		"PER_VISITOR_DAILY": "1",
 		// (Whether that is a free drive every day or one free try ever is EARTH_ONCE in
 		// src/drive-app/earth-free.js, for the Worker, the game and the pages together.)
+		// Kept here empty, not left out: keep_vars would leave the live Worker's old "on" in place.
+		"EARTH_TRY_ONCE": "",
 		// A free player signed in is counted by their account (PER_VISITOR_DAILY each), and an address
 		// may have this many such Earth drives a day in all (its signed-out one among them), so one
 		// player on a shared address (a household's, a school's, a phone carrier's) doesn't use up the
