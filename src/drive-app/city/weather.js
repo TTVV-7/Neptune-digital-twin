@@ -221,6 +221,12 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 			return road.wet * shown;
 
 		},
+		// How white with snow, 0 to 1.
+		get white() {
+
+			return road.white * shown;
+
+		},
 		// The road as the tyres find it: null when dry.
 		surface() {
 

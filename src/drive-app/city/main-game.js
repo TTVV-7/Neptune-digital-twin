@@ -13,10 +13,14 @@ import { Ground } from '../spawn.js';
 import { lookOf } from '../vehicles.js';
 import { fillHudIcons } from '../hud-icons.js';
 import { isTyping } from '../../walk.js';
+import { createScreenFx } from '../screen-fx.js';
+import { getLevel } from '../progress.js';
+import { rideTuning } from '../ride-tuning.js';
 
 // What the main game has around its driving, for City Drive: looking round by dragging the view, the
 // engine and tyre sounds, the music, the horn (H), getting out to walk with the jetpack (G), the
-// boost pads, the view widening with speed, the underglow, and the switches for all of it in the
+// boost pads, the view widening with speed and
+// smearing at full boost, the wheel's zoom, your level's upgrades, the underglow, and the switches for all of it in the
 // menu. The parts are the main game's own files; its switches are kept under the same names, so
 // what's picked there holds here and the other way about.
 
@@ -48,7 +52,7 @@ const keep = ( key, on ) => storage( () => localStorage.setItem( `world-drive.${
 // a street, not water; free(): nothing's open over the view; showMenu( paused ), hideMenu(),
 // closeMap(): true if it was open; chased(): the police are after you; walker: the Driver's stand-in walk controller, told where you
 // step out.
-export function createMainGame( { scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0 } ) {
+export function createMainGame( { renderer, scene, camera, canvas, driver, hud, walker, ride, grounds, dry, free, chased, showMenu, hideMenu, closeMap, resumeDrive, onPad = () => {}, echo = () => 0 } ) {
 
 	const root = document.getElementById( 'foot' );
 	const settings = document.getElementById( 'settings' );
@@ -58,6 +62,14 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	// --- looking round ---
 
 	createLook( { canvas, driver, driving: () => driver.active && free() } );
+	// The wheel brings the chase camera nearer or farther.
+	canvas.addEventListener( 'wheel', e => {
+
+		if ( ! driver.active || ! free() ) return;
+		e.preventDefault();
+		driver.zoomChase( MathUtils.clamp( e.deltaY / 100, - 3, 3 ) );
+
+	}, { passive: false } );
 
 	// --- words for a moment (the HUD's own are hidden on foot) ---
 
@@ -207,6 +219,9 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	const engine = createEngineSound( { enabled: SOUND } );
 	const pads = createBoostPads( { scene, driver, ground: new Ground( grounds ), water: { clear: ( east, north ) => dry( east, north ) }, onPad } );
 	const lessMotion = window.matchMedia?.( '(prefers-reduced-motion: reduce)' );
+	// The rush at full boost, overdrive's flash, the buffet and fewer sparks on a phone (screen-fx.js),
+	// with the menu's Camera effects switch.
+	const screenFx = createScreenFx( { renderer, driver, toggle: settings.querySelector( '[data-set="camera-fx"]' ), touch: () => document.body.classList.contains( 'touch' ), glows: false } );
 
 	const apply = {
 		tricks: on => { driver.walls = on ? 'bounce' : 'slide'; },
@@ -224,14 +239,6 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 		},
 		pads: on => { pads.enabled = on; },
-		'camera-fx': on => {
-
-			const calm = !! lessMotion?.matches;
-			driver.effects.calm = calm;
-			driver.motion = on && ! calm;
-			if ( ! driver.motion ) driver.shake = 0;
-
-		},
 		engine: setEngineSoundOn,
 		horn: setHornsOn,
 		music: on => music.setOn( on ),
@@ -239,7 +246,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	const now = {
 		tricks: kept( 'tricks' ), realistic: kept( 'realistic' ), physics: kept( 'physics' ), pads: pads.enabled,
 		'steer-help': kept( 'steer-help', true ),
-		'camera-fx': kept( 'camera-fx', true ), engine: engineSoundOn(), horn: hornsOn(), music: music.on,
+		engine: engineSoundOn(), horn: hornsOn(), music: music.on,
 	};
 	for ( const [ key, on ] of Object.entries( now ) ) {
 
@@ -254,9 +261,8 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	}
 
-	for ( const key of [ 'tricks', 'realistic', 'steer-help', 'camera-fx' ] ) apply[ key ]( now[ key ] );
+	for ( const key of [ 'tricks', 'realistic', 'steer-help' ] ) apply[ key ]( now[ key ] );
 	if ( now.physics ) apply.physics( true );
-	lessMotion?.addEventListener?.( 'change', () => apply[ 'camera-fx' ]( settings.querySelector( '[data-set="camera-fx"]' ).checked ) );
 	for ( const [ name, value, set ] of [ [ 'engine', engineVolume(), setEngineVolume ], [ 'music', music.volume, v => music.setVolume( v ) ] ] ) {
 
 		const level = settings.querySelector( `[data-level="${ name }"]` );
@@ -296,6 +302,9 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		}
 
 		if ( shownHandbrake !== driver.handbrake ) hud.setRealistic?.( shownHandbrake = driver.handbrake );
+		// What your level (and the planet buff you wear) does to the ride, as on every world.
+		driver.setTuning( rideTuning( getLevel(), dt ) );
+		screenFx.update( dt, driver.active );
 		engine.update( dt, driver, { heard: driver.active, air: 1, echo: echo() } );
 		pads.update( dt );
 		if ( entry ) {
@@ -328,7 +337,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	}
 
 	const api = {
-		onFoot, pads, music, honks: 0,
+		onFoot, pads, music, screenFx, honks: 0,
 		getOut, leaveFoot, resumeWalk, stopped, update, pause, honk, toast,
 		// A touch screen's tray and hints (touch-ui.js), once main.js has made them.
 		touchUi: null,

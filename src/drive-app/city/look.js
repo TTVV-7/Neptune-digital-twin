@@ -1,5 +1,6 @@
 import { waterMirror } from './water.js';
 import { GRADE } from './grade.js';
+import { rushParts } from '../screen-fx.js';
 import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
 // City Drive's finishing pass, on a computer (not a phone or tablet, whose graphics memory the main
@@ -64,6 +65,10 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			} };
 
 		}
+		// The rush at full boost: the edges of the view smeared outwards, as the main game's (screen-fx.js).
+		const smear = rushParts();
+		const smearPass = new pp.ShaderPass( smear.material, 'tView' );
+		composer.addPass( smearPass );
 		const grade = new pp.Effect( 'CityGrade', `uniform float exposure;
 ${ GRADE }
 void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) { outputColor = vec4( cityGrade( inputColor.rgb * exposure ), inputColor.a ); }`, { blendFunction: pp.BlendFunction.NORMAL, uniforms: new Map( [ [ 'exposure', new Uniform( 1 ) ] ] ) } );
@@ -79,12 +84,16 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 			ao,
 			mirror,
 			rays,
-			render() {
+			// fx: the page's screen-fx.js.
+			render( fx = null ) {
 
 				rays?.update();
 				mirror?.update( first );
 				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
 				bloom.enabled = first || dark() > 0.05;
+				// (On for the first picture too, doing nothing, so the first boost doesn't wait for its shader.)
+				smearPass.enabled = first || ( fx?.rush ?? 0 ) > 0;
+				if ( smearPass.enabled ) fx?.dress( smear.uniforms );
 				first = false;
 				composer.render();
 
