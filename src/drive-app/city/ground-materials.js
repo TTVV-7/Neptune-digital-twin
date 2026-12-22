@@ -1,4 +1,5 @@
 import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
+import { fetchAgain } from '../fetch-again.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 import { flatGround } from './styles.js';
 
@@ -44,7 +45,7 @@ export function loadGround() {
 
 	return loading ??= Promise.all( LAYERS.map( async ( name, layer ) => {
 
-		const res = await fetch( `/cities/ground/${ name }${ SIDE === 512 ? '-512' : '' }.webp` );
+		const res = await fetchAgain( `/cities/ground/${ name }${ SIDE === 512 ? '-512' : '' }.webp` );
 		if ( ! res.ok ) throw new Error( `ground ${ name }: ${ res.status }` );
 		const image = await createImageBitmap( await res.blob(), { colorSpaceConversion: 'none' } );
 		const canvas = document.createElement( 'canvas' );

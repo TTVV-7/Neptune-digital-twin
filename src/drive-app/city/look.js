@@ -40,7 +40,7 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		const GLOWS = 0.75, glows = new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: GLOWS, radius: 0.7, levels: 6 } );
 		const bloom = new pp.EffectPass( camera, glows );
 		// (On for the first picture, behind the loading screen, so its shaders are ready before dusk.)
-		let first = true;
+		let first = true, plain = false;
 		composer.addPass( bloom );
 		// God rays: the sun's light streaming out past the towers' edges and through the trees, done
 		// on the picture itself (sunRays below), only while the sun's near the view.
@@ -86,14 +86,26 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 			ao,
 			mirror,
 			rays,
+			// The graphics card's shaders are made for the kind of picture they're drawn into (compileAsync asks which).
+			get target() { return composer.inputBuffer; },
+			// A slow computer's: the picture's colours, vignette and smooth edges alone. (The pass itself stays: drawn
+			// straight to the screen, every material in the city would need another shader, seconds of a frozen page.)
+			lighter() {
+
+				plain = true;
+				ao.enabled = bloom.enabled = false;
+				if ( mirror ) mirror.off = true;
+				if ( rays ) rays.pass.enabled = false;
+
+			},
 			// fx: the page's screen-fx.js.
 			render( fx = null ) {
 
-				rays?.update();
+				if ( ! plain ) rays?.update();
 				mirror?.update( first );
 				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
 				const lamps = MathUtils.smoothstep( dark(), 0.02, 0.8 );
-				bloom.enabled = first || lamps > 0.001;
+				bloom.enabled = ! plain && ( first || lamps > 0.001 );
 				glows.intensity = GLOWS * lamps;
 				// (On for the first picture too, doing nothing, so the first boost doesn't wait for its shader.)
 				smearPass.enabled = first || ( fx?.rush ?? 0 ) > 0;

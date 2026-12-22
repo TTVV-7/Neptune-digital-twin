@@ -94,9 +94,12 @@ export function createQuality( { steps, start = 0, up = false, fewest = 45, stor
 			}
 
 			if ( level >= steps.length ) return;
+			// (Far too slow, on a computer: two at once, and it's smooth the sooner.)
+			const far = ! up && fps < fewest * 0.6 && level + 1 < steps.length;
 			if ( quality.tried === level ) strikes[ level ] = Math.min( 5, strikes[ level ] + 1 );
 			quality.tried = null;
 			steps[ level ++ ].down();
+			if ( far ) steps[ level ++ ].down();
 			settle = SETTLE;
 			store?.set( level );
 			say( `${ fps.toFixed( 0 ) } frames a second, quality step ${ level }${ steps[ level - 1 ].name ? ` (${ steps[ level - 1 ].name })` : '' }` );

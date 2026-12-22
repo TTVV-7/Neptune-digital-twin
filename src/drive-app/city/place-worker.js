@@ -62,7 +62,9 @@ self.onmessage = ( { data } ) => {
 
 		// (A worker can't tell that it's on a phone, which the builders go by as they load.)
 		Object.defineProperty( self.navigator, 'maxTouchPoints', { value: data.page.touch } );
+		// { up } once it's all here (square-maker.js gives up on one that never says so).
 		parts = Promise.all( [ import( './place.js' ), import( './build.js' ), import( './square-shapes.js' ), import( './looks.js' ) ] ).then( all => Object.assign( {}, ...all ) );
+		parts.then( () => self.postMessage( { up: true } ), err => self.postMessage( { up: false, error: String( err?.message ?? err ) } ) );
 		return;
 
 	}

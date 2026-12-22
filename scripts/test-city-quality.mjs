@@ -118,3 +118,13 @@ test( 'a computer only steps down, and takes the kept level from nobody', () => 
 	assert.equal( p.quality.level, at );
 
 } );
+
+test( 'a computer far too slow takes two steps at once', () => {
+
+	const slow = phone( { drawn: level => level >= 4 ? 16.7 : 50, up: false, start: 0 } ), little = phone( { drawn: level => level >= 1 ? 16.7 : 24, up: false, start: 0 } );
+	slow.run( 13 );
+	assert.equal( slow.quality.level, 4 );
+	little.run( 30 );
+	assert.equal( little.quality.level, 1 );
+
+} );

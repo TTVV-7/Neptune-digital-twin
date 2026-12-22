@@ -9,11 +9,14 @@ const TOUCH = navigator.maxTouchPoints;
 // the other (not on a phone, which hasn't the memory, nor a computer with few cores).
 const TWO = ! TOUCH && ( navigator.hardwareConcurrency ?? 4 ) >= 4;
 
+// How long a worker's files may take to come (ms).
+const COMING = 25000;
+
 let dead = ! GROUND, id = 0;
 
 function maker() {
 
-	let worker = null;
+	let worker = null, coming = 0;
 	const asked = new Map();
 
 	const own = {
@@ -21,6 +24,7 @@ function maker() {
 		// Lets go of the worker, and all it holds. (The next ask starts another.)
 		stop() {
 
+			clearTimeout( coming );
 			worker?.terminate();
 			worker = null;
 			const waiting = [ ...asked.values() ];
@@ -34,8 +38,18 @@ function maker() {
 			if ( ! worker && ! dead ) try {
 
 				worker = new Worker( new URL( './place-worker.js', import.meta.url ), { type: 'module' } );
+				const none = why => {
+
+					console.warn( 'City Drive: building on the page', why ?? '' );
+					dead = true;
+					own.stop();
+
+				};
+				// (Its files may never come, or be gone: a new version out since the page was opened.)
+				coming = setTimeout( () => none( 'the worker never came' ), COMING );
 				worker.onmessage = ( { data } ) => {
 
+					if ( data.up !== undefined ) { clearTimeout( coming ); if ( ! data.up ) none( data.error ); return; }
 					const waiting = asked.get( data.id );
 					if ( ! waiting ) return;
 					if ( data.progress ) { waiting.heard.progress?.( ...data.progress ); return; }
@@ -44,13 +58,7 @@ function maker() {
 					if ( data.error ) waiting.reject( new Error( data.error ) ); else waiting.resolve( data );
 
 				};
-				worker.onerror = event => {
-
-					console.warn( 'City Drive: building on the page', event.message ?? '' );
-					dead = true;
-					own.stop();
-
-				};
+				worker.onerror = event => none( event.message );
 				worker.postMessage( { page: { touch: TOUCH } } );
 
 			} catch { dead = true; worker = null; }
