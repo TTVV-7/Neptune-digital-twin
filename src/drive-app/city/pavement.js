@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { taken } from './lists.js';
 
 // Sidewalks for a place built from the open map (place.js), which has only its streets' middle lines and
 // widths: kerbs a hand high with a gutter, rounded at the corners, cut open wherever another street comes
@@ -450,7 +451,7 @@ class Sheet {
 		for ( const p of [ a, b, c ] ) {
 
 			this.position.push( p[ 0 ], p[ 1 ], p[ 2 ] );
-			this.normal.push( nx / long, ny / long, nz / long );
+			this.normal.push( nx / long, ny / long, nz / long, 0 );
 			let i = 3;
 			for ( const { size, list } of this.extra ) for ( let k = 0; k < size; k ++ ) list.push( p[ i ++ ] );
 
@@ -468,9 +469,11 @@ class Sheet {
 
 		if ( ! this.position.length ) return null;
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.from( this.normal, v => Math.round( v * 127 ) ), 3, true ) );
-		for ( const { name: key, size, list } of this.extra ) geometry.setAttribute( key, new BufferAttribute( new Float32Array( list ), size ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
+		geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.from( this.normal, v => Math.round( v * 127 ) ), 4, true ) );
+		this.normal = [];
+		for ( const extra of this.extra ) geometry.setAttribute( extra.name, new BufferAttribute( taken( extra, 'list' ), extra.size ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return Object.assign( new Mesh( geometry, material ), { name } );
@@ -825,6 +828,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 	}
 
+	const tiles = [ walks, verges ].map( sheet => sheet.position.length / 9 );
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
 		test: ( e, n ) => {
@@ -833,7 +837,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n );
 
 		},
-		count: { squares: dirty.size, walks: walks.position.length / 9, verges: verges.position.length / 9 },
+		count: { squares: dirty.size, walks: tiles[ 0 ], verges: tiles[ 1 ] },
 	};
 
 }

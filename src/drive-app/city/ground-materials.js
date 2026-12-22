@@ -12,9 +12,9 @@ import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, M
 export const GROUND = typeof location === 'undefined' || new URLSearchParams( location.search ).get( 'ground' ) !== '0';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const SIDE = TOUCH ? 512 : 1024;
-const LAYERS = [ 'asphalt', 'concrete', 'lawn', 'litter', 'rock', 'grit', 'setts', 'meadow', 'soil' ];
+const LAYERS = [ 'asphalt', 'concrete', 'lawn', 'litter', 'rock', 'grit', 'setts', 'meadow' ];
 // How steep each one's small bumps are drawn.
-const BUMPS = [ 0.6, 0.9, 0.55, 0.55, 1.1, 0.8, 0.7, 0.55, 0.9 ];
+const BUMPS = [ 0.6, 0.9, 0.55, 0.55, 1.1, 0.8, 0.7, 0.55 ];
 
 let tiles = null, loading = null;
 // The stack: red how light (0.5 as light as what's round it, 1 twice that), green and blue the lean across
@@ -63,9 +63,14 @@ export function loadGround() {
 
 		}
 
-		tiles.needsUpdate = true;
+	} ).map( one => one.catch( err => console.warn( 'City Drive: plainer ground', err?.message ?? err ) ) ) ).then( () => {
 
-	} ) ).catch( err => console.warn( 'City Drive: plain ground', err?.message ?? err ) );
+		tiles = groundTiles();
+		tiles.needsUpdate = true;
+		// Once it's on the graphics card, the page's own copy (as big again) isn't needed.
+		tiles.onUpdate = () => { tiles.image.data = null; };
+
+	} );
 
 }
 

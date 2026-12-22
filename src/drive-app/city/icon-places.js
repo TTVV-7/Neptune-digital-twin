@@ -13,5 +13,6 @@ export const ICON_PLACES = [
 	{ id: 'colosseum', lat: 41.89021, lon: 12.49223, reach: 98, heading: 70 },
 	{ id: 'leaning-tower', lat: 43.72299, lon: 10.39659, reach: 11, heading: 180 },
 	{ id: 'gateway-arch', lat: 38.62470, lon: - 90.18478, reach: 20, heading: 110 },
+	{ id: 'red-steps', lat: 40.75897, lon: - 73.98513, reach: 6, heading: 209 },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90 },
 ];

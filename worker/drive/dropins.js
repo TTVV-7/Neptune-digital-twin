@@ -109,17 +109,20 @@ let featured = null;
 
 // The places of a post to /api/stats (`places`: dropin-cells.js's checkPlaces, cells of drop-ins the
 // same post counts) from `visit` (readVisit's) at `now`: those DriveLimits says to count added to
-// today's rows. How many were. Never in the stats' way: a count that fails is only logged.
-export async function recordPlaces( { request, env, limits, now }, visit, places ) {
+// today's rows. How many were. Never in the stats' way: a count that fails is only logged. city: how
+// many starts of driving in City Drive the post counts.
+export async function recordPlaces( { request, env, limits, now }, visit, places, city = 0 ) {
 
 	const day = dayOf( now );
 	// An Earth place only from a visit the Earth's caps let through (a free world's visit's token,
 	// which costs nothing but the robot check, posts the free worlds' alone: worlds.js, every one but
-	// the Earth), none from the owner's (who opens the game at the admin page's places to look at
+	// the Earth), or, on any visit, where City Drive was driven, as many as the post counts of those
+	// (it's the free Earth, played on the globe's visit's token); none from the owner's (who opens the game at the admin page's places to look at
 	// them), and none on a world whose places today are all counted, nor from a visit that can add
 	// no more.
 	if ( visit.owner ) return 0;
-	const asking = places.filter( cell => ( visit.earth || WORLD_DATA[ cell.world ].free ) && fullDay[ cell.world ] !== day );
+	let free = city;
+	const asking = places.filter( cell => ( visit.earth || ( cell.world === 'earth' && free -- > 0 ) || WORLD_DATA[ cell.world ].free ) && fullDay[ cell.world ] !== day );
 	if ( ! asking.length || ! env.DB || doneVisits.get( visit.id ) > now ) return 0;
 	try {
 

@@ -195,15 +195,40 @@ function tidy( ring, least = 0.15 ) {
 }
 
 let latest = null;
+const RELEASE_KEY = 'world-drive.city-map-release';
+// Each theme's archive, kept so the next square over needn't read its directory again.
+const archives = new Map();
+function archiveOf( version, theme ) {
+
+	const url = `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles`;
+	if ( ! archives.has( url ) ) archives.set( url, new PMTiles( url ) );
+	return archives.get( url );
+
+}
+
 // The newest release of Overture's tiles (they keep a few months of them).
 async function release( fetcher ) {
 
 	if ( latest ) return latest;
+	// (Kept in the browser for a day: asking is a round trip to another continent for some, before a
+	// single map tile can be.)
+	try {
+
+		const [ kept, at ] = JSON.parse( localStorage.getItem( RELEASE_KEY ) );
+		if ( /^\d{4}-\d{2}-\d{2}\.\d+$/.test( kept ) && Math.abs( Date.now() - at ) < 86400000 ) return latest = kept;
+
+	} catch { /* none kept, or nowhere to keep it (a Worker, node) */ }
+
 	try {
 
 		const text = await ( await fetcher( `${ BUCKET }/?list-type=2&prefix=tiles/&delimiter=/` ) ).text();
 		const all = [ ...text.matchAll( /tiles\/(\d{4}-\d{2}-\d{2}\.\d+)\//g ) ].map( m => m[ 1 ] ).sort();
-		if ( all.length ) latest = all[ all.length - 1 ];
+		if ( all.length ) {
+
+			latest = all[ all.length - 1 ];
+			try { localStorage.setItem( RELEASE_KEY, JSON.stringify( [ latest, Date.now() ] ) ); } catch { /* nowhere to keep it */ }
+
+		}
 
 	} catch { /* the one known when this was written */ }
 
@@ -247,15 +272,26 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.02, 'Finding the map' );
 	const version = await release( fetcher );
+	// A map tile, asked for once a build: the ones the buildings were counted on below are the same
+	// ones they're read from.
+	const tiles = new Map();
+	const tileOf = ( theme, z, x, y ) => {
+
+		const key = `${ theme }/${ z }/${ x }/${ y }`;
+		if ( ! tiles.has( key ) ) tiles.set( key, archiveOf( version, theme ).getZxy( z, x, y ) );
+		return tiles.get( key );
+
+	};
+	// (The other themes' directories, read while the buildings are counted.)
+	for ( const theme of [ 'transportation', 'base' ] ) archiveOf( version, theme ).getHeader().catch( () => {} );
 	// A small town gets a wider square than a city's middle: about 11,000 buildings' worth, from
 	// 2.2 to 6 km across, by the most built-up of the nine map tiles around the spot.
 	if ( ! asked ) try {
 
-		const archive = new PMTiles( `${ BUCKET }/tiles/${ version }/buildings.pmtiles` );
 		const z = 14, x = Math.floor( tileX( lon, z ) ), y = Math.floor( tileY( lat, z ) );
 		const counts = await Promise.all( [ - 1, 0, 1 ].flatMap( dx => [ - 1, 0, 1 ].map( async dy => {
 
-			const tile = await archive.getZxy( z, x + dx, y + dy );
+			const tile = await tileOf( 'buildings', z, x + dx, y + dy );
 			return tile?.data ? new VectorTile( new Pbf( new Uint8Array( tile.data ) ) ).layers.building?.length ?? 0 : 0;
 
 		} ) ) );
@@ -270,14 +306,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// polygons cut to their own tile so the halves of one that crosses a tile's edge meet without overlap.
 	async function read( theme, most ) {
 
-		const archive = new PMTiles( `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles` );
-		const header = await archive.getHeader();
+		const header = await archiveOf( version, theme ).getHeader();
 		const z = Math.min( header.maxZoom, most );
 		const layers = {};
 		let bytes = 0;
 		await Promise.all( tilesOver( z ).map( async ( [ , x, y ] ) => {
 
-			const tile = await archive.getZxy( z, x, y );
+			const tile = await tileOf( theme, z, x, y );
 			if ( ! tile?.data ) return;
 			bytes += tile.data.byteLength;
 			const vt = new VectorTile( new Pbf( new Uint8Array( tile.data ) ) );

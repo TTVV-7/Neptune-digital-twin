@@ -293,7 +293,10 @@ float shopGlass; vec3 shopRoom;` )
 
 }
 
-export function buildShops( shops, footprints, at ) {
+// small: a phone: the names drawn at half the size (a quarter of the picture to keep and to send to
+// the graphics card each time one changes) and on the nearer shops only.
+export function buildShops( shops, footprints, at, { small = false } = {} ) {
+
 
 	const group = new Group();
 	group.name = 'shops';
@@ -358,9 +361,11 @@ export function buildShops( shops, footprints, at ) {
 
 	// The names' canvas.
 	const canvas = document.createElement( 'canvas' );
-	canvas.width = SLOT_W * 4;
-	canvas.height = SLOT_H * ( BOARD_SLOTS / 4 );
+	const share = small ? 0.5 : 1, reach = small ? 130 : 220;
+	canvas.width = SLOT_W * 4 * share;
+	canvas.height = SLOT_H * ( BOARD_SLOTS / 4 ) * share;
 	const ctx = canvas.getContext( '2d' );
+	ctx.scale( share, share );
 	const names = new CanvasTexture( canvas );
 	names.colorSpace = SRGBColorSpace;
 	names.anisotropy = 8;
@@ -490,7 +495,7 @@ export function buildShops( shops, footprints, at ) {
 		if ( ! boardMesh || now - last < 500 ) return;
 		last = now;
 		const near = centres.map( ( [ x, z ], i ) => [ ( x - position.x ) ** 2 + ( z - position.z ) ** 2, i ] )
-			.filter( ( [ d2 ] ) => d2 < 220 * 220 ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ).slice( 0, BOARD_SLOTS - 2 ).map( ( [ , i ] ) => fronts[ i ] );
+			.filter( ( [ d2 ] ) => d2 < reach * reach ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] ).slice( 0, BOARD_SLOTS - 2 ).map( ( [ , i ] ) => fronts[ i ] );
 		const wanted = new Set( near );
 		let changed = false;
 		for ( let s = 2; s < BOARD_SLOTS; s ++ ) {
