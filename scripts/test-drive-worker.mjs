@@ -2714,6 +2714,11 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( ( await post( moon.json.visit, { 'dropin:other': 1, 'dropin:moon': 1 }, [ CHAMPS, COPERNICUS ], HOUR ) ).status, 204 );
 		assert.deepEqual( [ placeRows( day )[ CHAMPS ], placeRows( day )[ COPERNICUS ] ], [ undefined, 1 ] );
 		assert.equal( dropins(), before + 1 );
+		// City Drive, the free Earth, driven on a free world's visit: where it was, one for its one start.
+		const free = await visitFor( nextIp(), 'moon' );
+		const [ SHIBUYA, SHINJUKU ] = [ cellOf( 'earth', 35.6595, 139.7005 ), cellOf( 'earth', 35.69, 139.7 ) ];
+		assert.equal( ( await post( free.json.visit, { 'city:driving': 1 }, [ SHIBUYA, SHINJUKU ], HOUR ) ).status, 204 );
+		assert.deepEqual( [ placeRows( day )[ SHIBUYA ], placeRows( day )[ SHINJUKU ] ], [ 1, undefined ] );
 		// A visit turned away by the caps (the address's 8 drives used): the Moon's too.
 		const ip = nextIp();
 		let over = null;

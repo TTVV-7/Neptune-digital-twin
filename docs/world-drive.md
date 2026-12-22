@@ -4516,7 +4516,8 @@ between those heights, with a bright dashed edge marching round its
 foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
 its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
 close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's
-"Drive to it") starts the car 2.5 km from it, facing it from the flattest of eight ways in. It's
+"Drive to it") starts the car 1.3 km from it, facing it from the flattest of eight ways in (2.5 km
+before 2026-12-22); on a landing site already found, 40 m east of the lander, facing it. It's
 collected within 150 m in a car, or within 250 m and no more than 2,000 m up in the air (a plane, a
 jump, falling, a parachute), tested along each frame's step so a fast plane on a slow phone can't
 skip over one; and only once the car has been a kilometre from it since it was put down (so a drop-in
@@ -4649,7 +4650,7 @@ what's kept and sent again, every start spot with a find within 80 km, and the a
 (eleven, every target from the list, real ids once, the caps, an account's union).
 `npm run test:drive-finds-ui` (`scripts/test-drive-finds-ui.mjs`, browser, on `TEST_VITE_PORT`, 5583
 if unset), six tests: the Moon's globe with a gold pin for each find in view and none on the Earth;
-a drop-in on Tranquility Base from the search starting about 2.5 km out, facing it; driven in, its
+a drop-in on Tranquility Base from the search starting about 1.3 km out, facing it; driven in, its
 card (the name, what you're looking at, its height in the map); the book at 1 / 21 and the orrery's
 sheet with the count and the Moon's data; a plane's pass 500 m over one collecting it, one at 2.5 km
 not; and a reload keeping them. The Worker's side is in `npm run test:drive-levels` (the claim, the
@@ -8230,7 +8231,9 @@ the precise place never leaves the browser.
   `dropin:mars` counted as room on the Earth). An **Earth** place only from a visit whose token says
   the Earth's caps let it through (`e`: the visit token, [above](#how-cheating-is-limited)); a free
   world's visit (`m`: any but the Earth's), one turned away by the caps and an old token post the
-  free worlds' places alone, and the owner's (`o`) none. Then **DriveLimits** says which to count
+  free worlds' places alone, and the owner's (`o`) none; but any visit's post counting City Drive's
+  start of driving (`city:driving`) brings its Earth place, as many as it counts, since City Drive is
+  the free Earth, driven on the globe's visit (since 2026-12-22). Then **DriveLimits** says which to count
   (`places` in `worker/drive/limits.js`), all in one go:
   - a cell counts **once a day for each visitor** (an address; an IPv6 address by its **/48**, not
     the /64 the visit caps count by: one free tunnel broker's /48 holds 65,536 /64s, which would
