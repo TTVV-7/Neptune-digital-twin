@@ -56,7 +56,7 @@ if __name__ == '__main__':
 	os.makedirs( f'{ work }/lidar', exist_ok = True )
 	i0, j0, i1, j1 = tile_range()
 	blocks = [ ( work, i, j ) for i in range( i0, i1 + 1, BLOCK ) for j in range( j0, j1 + 1, BLOCK ) ]
-	# The middle of the city first.
+	# The middle of Vancouver first.
 	blocks.sort( key = lambda b: ( b[ 1 ] + 1 ) ** 2 + ( b[ 2 ] - 3 ) ** 2 )
 	with ProcessPoolExecutor( 6 ) as pool:
 		for n, k in enumerate( pool.map( fetch, blocks ) ):

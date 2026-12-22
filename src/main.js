@@ -60,8 +60,8 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
-import { MAP, OWN_COVERS, asMapped, inUse, setUpMapChoice, takePose } from './map-choice.js';
-import { CREDITS, OwnMap } from './vancouver/own-map.js';
+import { MAP, OWN_COVERS, OWN_MAP, asMapped, inUse, setUpMapChoice, takePose } from './map-choice.js';
+import { OwnMap } from './vancouver/own-map.js';
 import { setUpUtilities } from './vancouver/utilities.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
@@ -87,7 +87,7 @@ async function boot() {
 		const config = await loadConfig();
 		// A blank site (blank-site.js) has no map at all: no key was asked for, and nothing to say about it.
 		if ( SITE.blank ) return start( null, 'World Drive Build', null );
-		// Our own Vancouver (map-choice.js): no key was asked for that either.
+		// Our own Vancouver or Surrey (map-choice.js): no key was asked for that either.
 		if ( MAP === 'own' ) return start( null, 'World Drive Build', null );
 		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true ) );
 		return;
@@ -184,8 +184,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	addLights( scene );
 
 	// The ground is either Google's photorealistic tiles or a flat stand-in, or for World Drive
-	// Build's blank site its own plain ground with a metre grid (blank-ground.js), or in Vancouver our
-	// own model of it (vancouver/own-map.js), which does as Google's tiles do.
+	// Build's blank site its own plain ground with a metre grid (blank-ground.js), or in Vancouver and
+	// Surrey our own model of the city (vancouver/own-map.js), which does as Google's tiles do.
 	let tiles = null;
 	let ground;
 	if ( apiKey ) {
@@ -240,14 +240,14 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	} else if ( OWN_COVERS ) {
 
 		// Google's was asked for and couldn't be had: say why, on ours rather than flat ground.
-		if ( MAP === 'google' ) showBanner( `${ noKeySaying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' ) } Meanwhile, this is our own map of Vancouver.`, 15000 );
+		if ( MAP === 'google' ) showBanner( `${ noKeySaying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' ) } Meanwhile, this is our own map of ${ OWN_MAP.name }.`, 15000 );
 		inUse.own = true;
 		document.body.classList.add( 'own-map' );
 		tiles = new OwnMap( { site: SITE, camera, renderer, scene, onError: ( { tile, error } ) => {
 
-			console.warn( 'Our Vancouver map:', tile?.key ?? 'index', error );
+			console.warn( `Our ${ OWN_MAP.name } map:`, tile?.key ?? 'index', error );
 			if ( tile && tiles.visibleTiles.size ) return;
-			showBanner( `Our map of Vancouver isn't loading (${ error?.message ?? 'unknown error' }). Check your connection and reload.` );
+			showBanner( `Our map of ${ OWN_MAP.name } isn't loading (${ error?.message ?? 'unknown error' }). Check your connection and reload.` );
 
 		} } );
 		ground = tiles.group;
@@ -473,7 +473,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
-		// What's buried under our own Vancouver.
+		// What's buried under our own cities.
 		const utilities = setUpUtilities( { ...features, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
 		if ( window.twin ) window.twin.utilities = utilities;
 		// Existing structures joined into one solid (Join in the edit bar).
@@ -701,7 +701,7 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 	else if ( layers && ! [ 'before', 'after' ].includes( layers.view ) ) lines.push( `PHASE: ${ layers.phases.phases.find( phase => phase.id === layers.view )?.name ?? '' }, only what's in it (B for the next)` );
 	if ( underground?.on ) lines.push( `UNDERGROUND: ${ groundIs } cut away over your models (U)` );
 	else if ( underground?.active ) lines.push( `Under the ground in your model: ${ groundIs } cut away over it` );
-	if ( underground?.mapHidden ) lines.push( `${ inUse.own ? 'Vancouver map' : 'Google 3D map' } hidden (Show panel)` );
+	if ( underground?.mapHidden ) lines.push( `${ inUse.own ? `${ OWN_MAP.name } map` : 'Google 3D map' } hidden (Show panel)` );
 	if ( tiles && tiles.loadProgress < 1 ) lines.push( `loading ${ inUse.own ? 'the map' : 'tiles' } ${ Math.round( tiles.loadProgress * 100 ) }%` );
 
 	const status = $( 'status' );
@@ -741,7 +741,7 @@ function creditOwnMap( el ) {
 
 	el.dataset.own = '1';
 	el.querySelector( 'img' ).remove();
-	$( 'attribution-credits' ).replaceChildren( ...CREDITS.flatMap( ( { text, href }, k ) => [ k ? ' · ' : '', Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } ) ] ) );
+	$( 'attribution-credits' ).replaceChildren( ...OWN_MAP.credits.flatMap( ( { text, href }, k ) => [ k ? ' · ' : '', Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } ) ] ) );
 	const note = $( 'attribution-hybrid' );
 	note.hidden = false;
 	note.textContent = 'Our own model, made from open data: check anything that matters on site.';

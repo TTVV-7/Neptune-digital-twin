@@ -19,11 +19,11 @@ import {
 	Vector4,
 } from 'three';
 import { useFastRaycast } from '../raycast.js';
-import { TILE, frameOf, tileOf } from './frame.js';
+import { MAPS, TILE, frameOf, mapAt, tileOf } from './frame.js';
 import { createMaterials } from './materials.js';
 
-// Our own Vancouver (docs/vancouver.md), as World Drive Build's map: made from the City of
-// Vancouver's open data, OpenStreetMap and Canada's 1 m lidar (scripts/vancouver/), and drawn here.
+// Our own Vancouver and Surrey (docs/vancouver.md), as World Drive Build's map: made from the cities'
+// open data, OpenStreetMap and Canada's 1 m lidar (scripts/vancouver/), and drawn here.
 //
 // It stands in for Google's tiles (world.js's createGoogleTiles) wherever the app takes `tiles`, and
 // answers to as much of 3d-tiles-renderer's TilesRenderer as the app uses: its group, root,
@@ -54,30 +54,23 @@ const LOOK = 0.15; // s between looks at what's wanted
 const FOG = [ 4000, 24000 ];
 const CELL = 250;
 
-export const CREDITS = [
-	{ text: 'City of Vancouver open data', href: 'https://opendata.vancouver.ca/pages/licence/' },
-	{ text: 'Burnaby', href: 'https://data.burnaby.ca/pages/open-government-licence' },
-	{ text: 'New Westminster', href: 'https://opendata.newwestcity.ca/' },
-	{ text: 'District of North Vancouver', href: 'https://geoweb.dnv.org/data/' },
-	{ text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' },
-	{ text: 'Lidar: Natural Resources Canada', href: 'https://open.canada.ca/en/open-government-licence-canada' },
-];
-
 export class OwnMap extends EventDispatcher {
 
-	// site: { lat, lon }; scene for its haze; base: where the tiles are; onError( error ) when none load.
-	constructor( { site, camera, renderer, scene = null, base = '/vancouver/', lite = isLite(), onError = () => {} } ) {
+	// site: { lat, lon }; scene for its haze; map: which city's (frame.js);
+	// base: where the tiles are; onError( error ) when none load.
+	constructor( { site, camera, renderer, scene = null, map = mapAt( site ) ?? MAPS.vancouver, base = map.base, lite = isLite(), onError = () => {} } ) {
 
 		super();
 		this.isOwnMap = true;
 		this.camera = camera;
 		this.group = new Group();
-		this.group.name = 'our own Vancouver';
+		this.map = map;
+		this.group.name = `our own ${ map.name }`;
 		this.root = null;
 		this.visibleTiles = new Set();
 		this.activeTiles = new Set();
 		this.plugins = [];
-		this.site = frameOf( site.lat, site.lon );
+		this.site = frameOf( site.lat, site.lon, map );
 		// The ground at the site point (m above sea level, CGVD2013), once it's read: the scene's level 0.
 		this.level = null;
 		this.base = new URL( base, document.baseURI ).href;
@@ -530,7 +523,7 @@ export class OwnMap extends EventDispatcher {
 
 	getAttributions() {
 
-		return CREDITS.map( ( { text } ) => ( { type: 'string', value: text } ) );
+		return this.map.credits.map( ( { text } ) => ( { type: 'string', value: text } ) );
 
 	}
 

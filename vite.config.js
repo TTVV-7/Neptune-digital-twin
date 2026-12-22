@@ -45,7 +45,7 @@ export default defineConfig( ( { command, mode } ) => {
 		// three.js alone is ~600 kB, so the default 500 kB warning is just noise here.
 		build: { chunkSizeWarningLimit: 1500 },
 		server,
-		plugins: mode === 'worlddrive' && command === 'serve' ? [ serveVancouver() ] : [],
+		plugins: mode === 'worlddrive' && command === 'serve' ? [ serveCities() ] : [],
 		define: {
 			'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify( googleKey ),
 		},
@@ -53,19 +53,18 @@ export default defineConfig( ( { command, mode } ) => {
 
 } );
 
-// World Drive Build's own Vancouver (docs/vancouver.md) is in drive/public/, which World Drive's
-// build publishes at the site's root: the dev server for the editor alone serves it from there.
-function serveVancouver() {
+// World Drive Build's own cities (docs/vancouver.md) are in drive/public/, which World Drive's
+// build publishes at the site's root: the dev server for the editor alone serves them from there.
+function serveCities() {
 
-	const folder = fileURLToPath( new URL( './drive/public/vancouver/', import.meta.url ) );
 	return {
-		name: 'own-vancouver',
+		name: 'own-cities',
 		configureServer( server ) {
 
-			server.middlewares.use( '/vancouver/', ( req, res, next ) => {
+			for ( const city of [ 'vancouver', 'surrey' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
 
 				const name = ( req.url ?? '' ).split( '?' )[ 0 ].replace( /^\//, '' );
-				const file = join( folder, name );
+				const file = join( fileURLToPath( new URL( `./drive/public/${ city }/`, import.meta.url ) ), name );
 				if ( ! /^[\w.-]+$/.test( name ) || ! existsSync( file ) ) return next();
 				res.setHeader( 'Content-Type', name.endsWith( '.json' ) ? 'application/json' : 'application/octet-stream' );
 				createReadStream( file ).pipe( res );

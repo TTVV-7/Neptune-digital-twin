@@ -187,12 +187,13 @@ export function wiresOf( data ) {
 
 // Where the suspension and truss spans are ( x, y, how far each way, m ): Lions Gate, the Ironworkers and
 // Burrard (landmarks.js draws what holds them up).
-const SPANS = [ [ - 2812, 6157, 425 ], [ 5364, 3880, 312 ], [ - 2715, 1708, 52 ] ];
+export const SPANS = [ [ - 2812, 6157, 425 ], [ 5364, 3880, 312 ], [ - 2715, 1708, 52 ] ];
 const THICK = { road: 1.3, rail: 1.8, path: 0.45 };
 
 // Bridges, elevated tracks and footbridges: the deck, its edges and its piers.
 // (The long ones are drawn with the map from afar, landmarks.js: a tile leaves those out.)
-export function decksOf( data, all = false ) {
+// spans: where no pier goes down to the water.
+export function decksOf( data, all = false, spans = [] ) {
 
 	const out = new MeshBuilder();
 	for ( const [ kind, flat, tops, grounds, width, , lanes, , what, long ] of data.decks ) {
@@ -241,7 +242,7 @@ export function decksOf( data, all = false ) {
 			const clear = z0 - thick - grounds[ k ] / 10;
 			const apart = Math.max( 26, Math.min( 60, clear * 1.8 ) );
 			// No piers out in the channel under the long spans.
-			const spanned = SPANS.some( ( [ x, y, r ] ) => all && Math.hypot( p[ k * 2 ] - x, p[ k * 2 + 1 ] - y ) < r );
+			const spanned = spans.some( ( [ x, y, r ] ) => Math.hypot( p[ k * 2 ] - x, p[ k * 2 + 1 ] - y ) < r );
 			if ( k > 0 && sincePier > apart && clear > 3 && ! spanned ) {
 
 				sincePier = 0;

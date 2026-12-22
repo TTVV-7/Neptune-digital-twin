@@ -13,29 +13,30 @@ import {
 import './vancouver.css';
 import { TILE, tileOf } from './frame.js';
 import { geometryOf } from './own-map.js';
-import { CITIES, GROUPS, SYSTEMS } from './utility-shapes.js';
+import { CITIES, GROUPS, SERVICES, SYSTEMS } from './utility-shapes.js';
 import { hitsUtility } from './utility-hits.js';
 import { CLASS_COLOURS, CLASS_NAMES, CONDITION, RoadIndex, rankOf } from './road-index.js';
 import { WATER_COVER, specOf, thickness } from './road-specs.js';
+import { rulesOf, speedOf } from './road-rules.js';
 import { setUpPavement } from './pavement.js';
 import { setFromView, worldPerPixel } from '../view-ray.js';
 import { feetInches, formatLength, isImperial, onUnits } from '../units.js';
 import { useFastRaycast } from '../raycast.js';
 import { hideUnderEarthworks } from '../terrain.js';
 
-// What's buried under our own Vancouver (docs/vancouver.md): water mains, sewers and drains, street
+// What's buried under our own cities (docs/vancouver.md): water mains, sewers and drains, street
 // lighting's ducts, trunk mains, tunnels and old mains, as pipes in the ground. They're always
 // there: dig a pit and the ones across it are in it, or look through the ground with I. The
 // Utilities button, beside the map's, also paints where they run on the ground above, as a locator
 // would, lists them with a tick for each, and tells what's under a click.
 //
 // Each city's open data says where its mains run, and a water main's size, material and year. Burnaby,
-// New Westminster and the District of North Vancouver give sewers' inverts and sizes too. What isn't
+// New Westminster, the District of North Vancouver and Surrey give sewers' inverts and sizes too. What isn't
 // given (any of Vancouver's depths, its sewers' sizes) is drawn as a usual one and said to be assumed.
 //
 // And the streets over them: a click on one tells its class, as its city publishes it, and what the
 // city's standards ask such a street to be built of (road-specs.js), which is also what shows in the
-// sides of a pit through it (pavement.js).
+// sides of a pit through it (pavement.js). In Surrey, the rules for it too (road-rules.js).
 
 const REACH = 420, REACH_LITE = 220; // m from the camera
 const LOOK = 0.5; // s between looks at what's near
@@ -44,7 +45,7 @@ const CLICK = 5; // px a press may move and still be a click
 const NEAR = 9; // px from a main's paint still a click on it
 export const WARNING = 'For planning only, never to dig by. Anything marked assumed isn\'t in the city\'s data, and gas, telecom, BC Hydro\'s and private lines aren\'t here at all. Call BC 1 Call (1-800-474-6886) before you dig.';
 const HINT = 'Click a painted line, a pipe in a pit, or a street, to see what it is.';
-const MATERIALS = { CI: 'cast iron', DI: 'ductile iron', ST: 'steel', AC: 'asbestos cement', PVC: 'PVC', HDPE: 'HDPE', PE: 'polyethylene', CONC: 'concrete', RC: 'reinforced concrete', VC: 'vitrified clay', CU: 'copper', BR: 'brick', CMP: 'corrugated metal', GI: 'galvanized iron', RPVC: 'rigid PVC', WOOD: 'wood stave', FRP: 'fibreglass', CIPP: 'lined (CIPP)' };
+const MATERIALS = { CI: 'cast iron', DI: 'ductile iron', ST: 'steel', AC: 'asbestos cement', PVC: 'PVC', HDPE: 'HDPE', PE: 'polyethylene', CONC: 'concrete', RC: 'reinforced concrete', VC: 'vitrified clay', CU: 'copper', BR: 'brick', CMP: 'corrugated metal', GI: 'galvanized iron', RPVC: 'rigid PVC', WOOD: 'wood stave', FRP: 'fibreglass', CIPP: 'lined (CIPP)', PP: 'polypropylene', CC: 'concrete cylinder', AL: 'aluminium', PVCO: 'oriented PVC' };
 
 // tiles: the OwnMap. getSeeBelow(): see-below.js's, for its button and for clicks through the ground.
 export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpdate, getGround, getSeeBelow, terrain = null, isBusy = () => false } ) {
@@ -53,7 +54,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 	const reach = tiles.reach.finest ? REACH : REACH_LITE;
 	const saved = read();
 	let open = saved.open === true;
-	const shown = Object.fromEntries( Object.keys( GROUPS ).map( name => [ name, saved.shown?.[ name ] ?? name !== 'dead' ] ) );
+	const shown = Object.fromEntries( Object.keys( GROUPS ).map( name => [ name, saved.shown?.[ name ] ?? ! [ 'dead', 'service' ].includes( name ) ] ) );
 
 	let classes = saved.classes === true;
 
@@ -213,7 +214,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		<button type="button" class="utility-below"></button>
 		<div class="utility-info" role="status"></div>
 		<p class="note utility-warning"></p>`;
-	panel.querySelector( '.utility-warning' ).textContent = WARNING;
+	panel.querySelector( '.utility-warning' ).textContent = [ WARNING, tiles.map.missing ].filter( Boolean ).join( ' ' );
 	document.body.append( panel );
 	const rows = panel.querySelector( '.utility-rows' );
 	const info = panel.querySelector( '.utility-info' );
@@ -413,7 +414,8 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 
 	}
 
-	// What's in the panel: { title, rows, layers?, note?, source? }.
+	// What's in the panel: { title, rows, builds?, notes?, source?, rules? }.
+	const unfolded = new Set(); // the kinds of rule left open, from street to street
 	function tell( lines ) {
 
 		const list = document.createElement( 'dl' );
@@ -451,6 +453,28 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 			info.append( from );
 
 		}
+
+		// The rules, a fold for each kind, each with a link to the clause it's from.
+		if ( lines.rules ) info.append( Object.assign( document.createElement( 'h4' ), { textContent: 'Rules for a street like this' } ) );
+		for ( const { title, rules } of lines.rules ?? [] ) {
+
+			const fold = Object.assign( document.createElement( 'details' ), { className: 'rules', open: unfolded.has( title ) } );
+			fold.addEventListener( 'toggle', () => fold.open ? unfolded.add( title ) : unfolded.delete( title ) );
+			const all = document.createElement( 'ul' );
+			for ( const [ text, from ] of rules ) {
+
+				const rule = Object.assign( document.createElement( 'li' ), { textContent: text } );
+				if ( from ) rule.append( ' ', Object.assign( document.createElement( 'a' ), { href: from[ 1 ], target: '_blank', rel: 'noopener', textContent: from[ 0 ] } ) );
+				all.append( rule );
+
+			}
+
+			fold.append( Object.assign( document.createElement( 'summary' ), { textContent: title } ), all );
+			info.append( fold );
+
+		}
+
+		if ( lines.rules ) info.append( Object.assign( document.createElement( 'p' ), { className: 'note', textContent: 'Shortened from the city\'s 2026 documents. They, and the signs on the street, are the rule: check them before you rely on one.' } ) );
 
 	}
 
@@ -578,43 +602,52 @@ export function describe( item, level = null ) {
 	}
 
 	const kind = SYSTEMS[ item.system ];
-	const title = item.name || ( item.duct ? 'Abandoned duct' : item.sewer ? 'Abandoned sewer' : kind.one );
+	const title = item.name || ( item.service ? SERVICES[ item.service ].one : item.duct ? 'Abandoned duct' : item.sewer ? 'Abandoned sewer' : kind.one );
 	if ( item.system === 'tunnel' ) return { title, rows: [ [ 'Kind', item.tunnel === 'rail' ? 'rail tunnel' : `${ item.tunnel } tunnel` ], [ 'Depth to its top', long( item.cover ), true ] ] };
+	if ( /[a-z] |^Siphon$/.test( item.type ?? '' ) && item.type !== kind.one ) rows.push( [ 'Kind', item.type.toLowerCase() ] );
 	if ( item.mm ) rows.push( [ 'Size', `${ item.mm } mm` ] );
 	else rows.push( [ 'Size', `${ item.assumedMm } mm`, true ] );
 	if ( item.mat ) rows.push( [ item.system === 'duct' ? 'Wires' : 'Material', MATERIALS[ item.mat ] ?? String( item.mat ) ] );
 	if ( item.year ) rows.push( [ 'Laid', String( item.year ) ] );
 	if ( item.voltage ) rows.push( [ 'Voltage', `${ Number( item.voltage ) / 1000 || item.voltage } kV` ] );
 	if ( item.substance ) rows.push( [ 'Carries', item.substance ] );
-	if ( item.by ) rows.push( [ 'Operator', item.by ] );
+	if ( typeof item.by === 'string' && item.by ) rows.push( [ 'Operator', item.by ] );
 	if ( item.up !== undefined ) {
 
 		rows.push( [ 'Invert', `${ item.up.toFixed( 2 ) } m to ${ item.down.toFixed( 2 ) } m (as published)` ] );
-		rows.push( [ 'Ground to invert', `${ long( item.deep[ 0 ] ) } to ${ long( item.deep[ 1 ] ) }` ] );
+		const [ up, down ] = item.deep;
+		if ( up !== null || down !== null ) rows.push( [ 'Ground to invert', up === null ? `${ long( down ) } at the lower end` : down === null ? `${ long( up ) } at the upper end` : `${ long( up ) } to ${ long( down ) }` ] );
 
 	} else rows.push( [ 'Cover over it', long( item.cover ), true ] );
 	if ( item.system === 'water' && WATER_COVER[ item.by ] ) rows.push( [ 'New mains need', `${ long( WATER_COVER[ item.by ][ 0 ] ) } of cover (${ WATER_COVER[ item.by ][ 1 ] })` ] );
 	rows.push( [ 'Length', long( item.long ) ] );
-	if ( item.by !== undefined ) rows.push( [ 'From', CITIES[ item.by ] ] );
+	if ( CITIES[ item.by ] ) rows.push( [ 'From', CITIES[ item.by ] ] );
 	return { title, rows };
 
 }
 
 // What a street is, and what its city's standards ask such a one to be built of: { title, rows, builds,
-// notes, source }. out: what's been dug out of its pavement on this site (pavement.js).
+// notes, source, rules }. out: what's been dug out of its pavement on this site (pavement.js).
 export function describeRoad( road, out = null ) {
 
 	const long = m => isImperial() ? feetInches( m, 1 ) : formatLength( m, 1 );
 	const spec = specOf( road.city, road.key );
 	const rows = [ [ 'Class', road.class ], [ 'City', road.cityName ] ];
-	if ( road.truck ) rows.push( [ 'Truck route', road.truck === 1 ? 'yes' : 'restricted' ] );
+	const rules = rulesOf( road ), speed = speedOf( road );
+	if ( speed || rules ) rows.push( [ 'Speed limit', speed ? `${ speed.kmh } km/h` : 'not published' ] );
+	if ( road.truck ) rows.push( [ 'Truck route', [ '', 'yes', 'restricted', 'yes, dangerous goods too', 'no heavy trucks' ][ road.truck ] ] );
+	if ( road.disaster ) rows.push( [ 'Disaster response', road.disaster === 1 ? 'primary route' : 'secondary route' ] );
+	if ( road.major ) rows.push( [ 'Major Road Network', 'yes' ] );
+	if ( road.gravel ) rows.push( [ 'Surface', 'gravel' ] );
 	if ( road.lanes ) rows.push( [ 'Lanes', String( road.lanes ) ] );
 	if ( road.width ) rows.push( [ 'Paved width', long( road.width ) ] );
+	if ( road.allowance || rules ) rows.push( [ 'Road allowance', road.allowance ? long( road.allowance ) : 'not published' ] );
 	if ( road.year ) rows.push( [ 'Built', String( road.year ) ] );
 	if ( road.pci ) rows.push( [ 'Pavement in 2023', CONDITION[ road.pci ] ] );
+	if ( road.score !== null && road.score !== undefined ) rows.push( [ 'Pavement quality', `${ road.score } of 100 (${ road.scored })` ] );
 	if ( spec?.traffic && ! spec.instead ) rows.push( [ 'Meant for', spec.traffic ] );
 	if ( spec?.width && ! spec.instead ) rows.push( [ 'New ones are', spec.width ] );
-	const made = { title: road.name || road.class, rows, builds: [], notes: [] };
+	const made = { title: road.name || road.class, rows, builds: [], notes: [], rules };
 	if ( ! spec ) {
 
 		made.notes.push( 'No published standard for what a street of this class is built of.' );

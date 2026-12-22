@@ -2,7 +2,7 @@
 // Each is set out along its bridge's own deck (far.gz's decks), at places and heights read off the
 // lidar where it has them. Seen from right across the city, so they're made with the map from afar.
 
-import { decksOf } from './street.js';
+import { SPANS, decksOf } from './street.js';
 import { pointsOf } from './paint.js';
 import { MeshBuilder, rgb, shade } from './mesh-builder.js';
 
@@ -195,6 +195,6 @@ export function bridgesOf( data ) {
 
 	}
 
-	return { decks: decksOf( { decks: data.decks ?? [] }, true ), frames: out.done() };
+	return { decks: decksOf( { decks: data.decks ?? [] }, true, seen.size ? SPANS : [] ), frames: out.done() };
 
 }

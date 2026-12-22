@@ -10,11 +10,11 @@ export class RoadIndex {
 	constructor( { cities, classes, names, roads } ) {
 
 		this.squares = new Map();
-		this.roads = roads.map( ( [ name, kind, truck, pci, lanes, width, year, flat ], id ) => {
+		this.roads = roads.map( ( [ name, kind, truck, pci, lanes, width, year, flat, speed = 0, allowance = 0, score = null, scored = 0, marks = 0 ], id ) => {
 
 			const [ city, called, key ] = classes[ kind ];
 			const line = points( flat );
-			const road = { id, name: names[ name ], city, cityName: cities[ city ], class: called, key, truck, pci, lanes, width: width / 10, year, line };
+			const road = { id, name: names[ name ], city, cityName: cities[ city ], class: called, key, truck, pci, lanes, width: width / 10, year, line, speed, allowance: allowance / 10, score, scored, disaster: marks & 3, major: !! ( marks & 4 ), gravel: !! ( marks & 8 ) };
 			for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
 				const [ ax, ay, bx, by ] = line.slice( k, k + 4 ), s = [ road, ax, ay, bx - ax, by - ay ];

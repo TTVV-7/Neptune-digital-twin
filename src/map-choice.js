@@ -1,9 +1,9 @@
 import { SITE } from './config.js';
 import { BUILD_APP } from './product.js';
-import { covers } from './vancouver/frame.js';
+import { mapAt } from './vancouver/frame.js';
 
-// Which map World Drive Build opens on. Inside Vancouver it's our own (src/vancouver/, docs/
-// vancouver.md), or Google's 3D tiles for whoever turns them on beside the site's name; everywhere
+// Which map World Drive Build opens on. Inside Vancouver or Surrey it's our own (src/vancouver/,
+// docs/vancouver.md), or Google's 3D tiles for whoever turns them on beside the site's name; everywhere
 // else only Google has one. Google's takes one of the month's 3D map views, ours takes none.
 //
 // ?map=own or ?map=google in the address says it for that page and from then on; otherwise it's
@@ -12,8 +12,9 @@ import { covers } from './vancouver/frame.js';
 const KEY = 'world-drive-build.map';
 const POSE_KEY = 'world-drive-build.map-pose';
 
-// Whether our own map has this page's site.
-export const OWN_COVERS = BUILD_APP && covers( SITE );
+// Which of our own maps has this page's site (vancouver/frame.js's MAPS), and whether one does.
+export const OWN_MAP = BUILD_APP ? mapAt( SITE ) : null;
+export const OWN_COVERS = OWN_MAP !== null;
 // 'own' or 'google': what this page is to open on.
 export const MAP = OWN_COVERS ? chosen() : 'google';
 // What it did open on, once main.js has: ours, too, if Google's was wanted and couldn't be had.
@@ -38,7 +39,7 @@ function chosen() {
 }
 
 // How the map's ground was come by, for "Before: ...".
-export const asMapped = () => inUse.own ? 'the site as our map of Vancouver has it' : 'the site as Google captured it';
+export const asMapped = () => inUse.own ? `the site as our map of ${ OWN_MAP.name } has it` : 'the site as Google captured it';
 
 // The two maps beside the site's name (setUpSitePicker's bar), the one in use pressed.
 // getPose(): { position: [ x, y, z ], heading, pitch }, where the camera is.
@@ -50,7 +51,7 @@ export function setUpMapChoice( { getPose, toast } ) {
 	root.setAttribute( 'role', 'group' );
 	root.setAttribute( 'aria-label', 'Map' );
 	const maps = [
-		[ 'own', 'Our Vancouver', 'Our own 3D model of Vancouver, with its water mains and sewers: uses none of your 3D map views' ],
+		[ 'own', `Our ${ OWN_MAP.name }`, `Our own 3D model of ${ OWN_MAP.name }, with its water mains and sewers: uses none of your 3D map views` ],
 		[ 'google', 'Google 3D', 'Google\'s 3D photo map: opening it uses one of the month\'s 3D map views' ],
 	];
 	for ( const [ map, name, title ] of maps ) {
@@ -62,7 +63,7 @@ export function setUpMapChoice( { getPose, toast } ) {
 		button.addEventListener( 'click', () => {
 
 			if ( on ) return;
-			toast?.( map === 'own' ? 'Opening our own Vancouver…' : 'Opening Google\'s 3D map…' );
+			toast?.( map === 'own' ? `Opening our own ${ OWN_MAP.name }…` : 'Opening Google\'s 3D map…' );
 			try {
 
 				localStorage.setItem( KEY, map );

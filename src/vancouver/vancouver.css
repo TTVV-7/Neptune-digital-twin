@@ -222,3 +222,32 @@
 #utilities .layers .base { background: #77746c; }
 #utilities .layers .subbase { background: #5e5140; }
 #utilities .note a { color: inherit; }
+
+#utilities .rules {
+	margin: 4px 0;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+#utilities .rules summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+#utilities .rules summary:focus-visible {
+	outline: 2px solid #ffd60a;
+}
+
+#utilities .rules ul {
+	margin: 4px 0 6px;
+	padding-left: 16px;
+}
+
+#utilities .rules li {
+	margin-bottom: 4px;
+}
+
+#utilities .rules a {
+	color: var( --muted );
+	font-size: 11px;
+}

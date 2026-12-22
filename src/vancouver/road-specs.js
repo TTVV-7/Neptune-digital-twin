@@ -13,6 +13,7 @@ export const DOCUMENTS = {
 	westminster: { title: 'City of New Westminster Design Criteria (Bylaw 7142 Schedule B), section 7 revised June 2023', at: 'Table 7.11, p. 7-21', url: 'https://www.newwestcity.ca/media/file/design-criteria' },
 	district: { title: 'District of North Vancouver Development Servicing Bylaw 8145, consolidated to December 2025', at: 'Table 5d, p. 83', url: 'https://docs.dnv.org/documents/bylaw-8145.pdf' },
 	northvan: { title: 'City of North Vancouver drawing R2S, Road Specifications, May 2019', at: 'R2S', url: 'https://www.cnv.org/-/media/City-of-North-Vancouver/Documents/Development-Application-Resources/Engineering-Standards/General/R2S-Road-Structure-Specifications.ashx' },
+	surrey: { title: 'City of Surrey Supplementary Standard Drawings, 2026', at: 'SSD-G.5, PDF p. 163', url: 'https://surrey.ca/sites/default/files/media/documents/Final-SMMCD-2026.pdf#page=163' },
 	province: { title: 'BC Ministry of Transportation Technical Circular T-01/15, Pavement Structure Design Guidelines', at: 'Tables 1 and 2, pp. 4 to 7', url: 'https://www2.gov.bc.ca/assets/gov/driving-and-transportation/transportation-infrastructure/engineering-standards-and-guidelines/technical-circulars/2015/t01-15.pdf' },
 };
 
@@ -23,6 +24,7 @@ const back = [ asphalt( 40, 'surface course' ), asphalt( 45, 'lower course' ), b
 const nw = ( top, low, b, s, what ) => [ asphalt( top, 'upper course' ), asphalt( low, 'lower course' ), base( b, '19 mm crushed base' ), subbase( s, `75 mm ${ what } subbase` ) ];
 const dnv = ( top, low, s ) => [ asphalt( top, 'surface course' ), asphalt( low, 'base course' ), base( 150, 'granular base' ), subbase( s, 'granular subbase' ) ];
 const cnv = ( top, low, s ) => [ asphalt( top, 'upper course' ), asphalt( low, 'lower course' ), base( 100, '19 mm crushed base' ), subbase( s, '75 mm crushed subbase' ) ];
+const srr = ( top, a, low, b, base1, sub, what ) => [ asphalt( top, `upper course, ${ a }` ), asphalt( low, `lower course, ${ b }` ), base( base1, 'crushed granular base, 19 mm stone' ), subbase( sub, `${ what }granular subbase, 75 mm stone` ) ];
 
 // By document, then by class: the layers, what else that class can be built as ([ for what, layers ]),
 // and what the document says of the class.
@@ -53,6 +55,12 @@ const SPECS = {
 		local: { called: 'Local', layers: cnv( 40, 40, 200 ), others: [ [ 'a truck route', cnv( 50, 75, 200 ) ] ] },
 		lane: { called: 'Lane', layers: cnv( 35, 40, 100 ), sub: 'residential', others: [ [ 'commercial', cnv( 40, 60, 100 ) ] ] },
 	},
+	surrey: {
+		arterial: { called: 'Arterial', layers: srr( 50, '12.5 mm Superpave', 75, '19 mm Superpave', 150, 250, 'crushed ' ) },
+		collector: { called: 'Collector', layers: srr( 40, 'UC#1', 60, 'LC#1', 100, 200, '' ) },
+		local: { called: 'Local', layers: srr( 35, 'UC#2', 50, 'LC#2', 100, 200, '' ) },
+		lane: { called: 'Lane', layers: srr( 35, 'UC#2', 40, 'LC#2', 100, 100, '' ) },
+	},
 	province: {
 		highway: { called: 'Highway', layers: [ asphalt( 150, 'asphalt, 75 to 150 mm, more on the busiest' ), base( 300, '25 mm crushed base course' ), subbase( 300, 'select granular subbase' ) ] },
 	},
@@ -66,6 +74,7 @@ const BY = [
 	{ from: 'district' },
 	{ from: 'northvan' },
 	{ from: 'district', instead: 'West Vancouver' },
+	{ from: 'surrey' },
 ];
 
 // What a street of a class ( `key`, one of `city`'s ) is to be built of: { layers, called, others, traffic,
@@ -87,4 +96,5 @@ export const WATER_COVER = {
 	1: [ 1.0, 'Burnaby Design Criteria Manual 3.10' ],
 	2: [ 1.0, 'New Westminster Design Criteria, section 5' ],
 	3: [ 1.2, 'District of North Vancouver Bylaw 8145, Schedule A' ],
+	4: [ 1.0, 'Surrey Design Criteria Manual 3.3.2.4' ],
 };

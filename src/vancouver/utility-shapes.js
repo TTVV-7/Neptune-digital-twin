@@ -1,11 +1,11 @@
 // What's buried under a tile, as pipes: water, sewers and drains, street lighting's ducts, tunnels
-// and what the open map has of pipelines and power cables, from the City of Vancouver's open data
+// and what the open map has of pipelines and power cables, from the cities' own open data
 // (scripts/vancouver/tiles.py).
 //
 // Vancouver publishes where each main runs, a water main's size, material and year, and a manhole
 // cover's level; not how deep anything is, nor a sewer's size. Burnaby, New Westminster and the
 // District of North Vancouver publish sewers' sizes and inverts too, so theirs are drawn at their own
-// levels. Whatever isn't published is drawn at a usual depth and size, and every one says so
+// levels; and Surrey those and each water and storm connection. Whatever isn't published is drawn at a usual depth and size, and every one says so
 // ("assumed"). They're for planning around, never for digging by.
 
 import { TILE } from './frame.js';
@@ -23,19 +23,31 @@ export const SYSTEMS = {
 	sanitary: { name: 'Sanitary sewers', one: 'Sanitary sewer', colour: 0x2f9e44, cover: 2.8, mm: 250, group: 'sewer' },
 	storm: { name: 'Storm sewers', one: 'Storm sewer', colour: 0x37b9a4, cover: 2.1, mm: 375, group: 'sewer' },
 	forced: { name: 'Sewage force mains', one: 'Sewage force main', colour: 0x5cb85c, cover: 1.5, mm: 200, group: 'sewer' },
+	stormforced: { name: 'Storm force mains', one: 'Storm force main', colour: 0x2f9d93, cover: 1.5, mm: 200, group: 'sewer' },
 	culvert: { name: 'Culverts', one: 'Culvert', colour: 0x6fd0c0, cover: 0.4, mm: 450, group: 'sewer' },
 	combined: { name: 'Combined sewers', one: 'Combined sewer', colour: 0x8a9a2c, cover: 2.7, mm: 450, group: 'sewer' },
 	trunk: { name: 'Metro Vancouver trunk sewers', one: 'Metro Vancouver trunk sewer', colour: 0x14662b, cover: 4.2, mm: 1200, group: 'sewer' },
 	duct: { name: 'Street lighting ducts', one: 'Street lighting duct', colour: 0xe0393e, cover: 0.6, mm: 53, group: 'electrical' },
 	power: { name: 'Power cables', one: 'Underground power cable', colour: 0xa8141c, cover: 1.1, mm: 200, group: 'electrical' },
 	pipeline: { name: 'Pipelines', one: 'Pipeline', colour: 0xf2c230, cover: 1.5, mm: 600, group: 'pipeline' },
+	service: { name: 'Connections', one: 'Connection', colour: 0x8ec5ff, cover: 1.0, mm: 25, group: 'service' },
 	dead: { name: 'Abandoned mains and ducts', one: 'Abandoned main', colour: 0x9a9a9a, cover: 1.2, mm: 150, group: 'dead' },
 	tunnel: { name: 'Tunnels', one: 'Tunnel', colour: 0xb9a58c, cover: 9, mm: 6000, group: 'tunnel' },
 };
-export const GROUPS = { water: 'Water', sewer: 'Sewers and drains', electrical: 'Electrical ducts', pipeline: 'Pipelines', dead: 'Abandoned', tunnel: 'Tunnels' };
-const SEWER = { Sanitary: 'sanitary', Storm: 'storm', Combined: 'combined', Forced: 'forced', Culvert: 'culvert' };
+export const GROUPS = { water: 'Water', sewer: 'Sewers and drains', electrical: 'Electrical ducts', pipeline: 'Pipelines', service: 'Connections to mains', dead: 'Abandoned', tunnel: 'Tunnels' };
+const SEWER = { Sanitary: 'sanitary', Storm: 'storm', Combined: 'combined', Forced: 'forced', Culvert: 'culvert',
+	// Surrey's other kinds, told by their own names.
+	'Low pressure sewer': 'forced', 'Vacuum sewer': 'forced', 'Storm force main': 'stormforced', 'Perforated drain': 'storm', 'Foundation drain': 'storm', 'Flood box': 'storm', 'Sea dam': 'storm', 'Irrigation line': 'stormforced',
+};
+// What a connection's type means: its name, and its usual cover (m) and size (mm) where it's not published.
+export const SERVICES = {
+	Water: { one: 'Water service', colour: 0x7fb6f2, cover: 1.0, mm: 19 },
+	Hydrant: { one: 'Hydrant connection', colour: 0x5a9be8, cover: 1.0, mm: 150 },
+	Storm: { one: 'Storm service', colour: 0x7fd4c6, cover: 1.2, mm: 150 },
+	Basin: { one: 'Catch basin lead', colour: 0x5fc2b2, cover: 0.9, mm: 200 },
+};
 // Whose data an item is, by its number in the file (none: Vancouver's own).
-export const CITIES = [ 'City of Vancouver', 'City of Burnaby', 'City of New Westminster', 'District of North Vancouver' ];
+export const CITIES = [ 'City of Vancouver', 'City of Burnaby', 'City of New Westminster', 'District of North Vancouver', 'City of Surrey' ];
 const COVERS = [ 'Manhole', 'Sanitary manhole', 'Storm manhole', 'Combined manhole' ];
 // Pipes thinner than this are drawn this thick (m), to be seen at all.
 const LEAST = 0.09;
@@ -57,6 +69,7 @@ export function mainsOf( buried ) {
 	add( buried.sewer, item => SEWER[ item[ 1 ] ] ?? 'sanitary', sewer );
 	add( buried.trunk, 'trunk', sewer );
 	add( buried[ 'dead-sewer' ], 'dead', item => ( { ...sewer( item ), sewer: true } ) );
+	add( buried.service, 'service', ( [ , service, mm, mat, year, by ] ) => ( { service, mm, mat, year, by } ) );
 	add( buried.duct, 'duct', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by } ) );
 	add( buried[ 'dead-duct' ], 'dead', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by, duct: true } ) );
 	add( buried.power, 'power', ( [ , voltage, by ] ) => ( { voltage, by } ) );
@@ -119,7 +132,7 @@ export function utilitiesOf( data, buried ) {
 	const group = name => made[ name ] ??= { out: new MeshBuilder(), marks: new MeshBuilder(), items: [], starts: [] };
 	for ( const { system, flat, ...info } of mainsOf( buried ) ) {
 
-		const kind = SYSTEMS[ system ];
+		const kind = info.service ? { ...SYSTEMS.service, ...SERVICES[ info.service ] } : SYSTEMS[ system ];
 		const { out, marks, items, starts } = group( kind.group );
 		const mm = info.mm || ( info.width ? info.width * 1000 : info.duct ? 53 : kind.mm );
 		const r = Math.max( LEAST, mm / 1000 ) / 2;
@@ -135,7 +148,8 @@ export function utilitiesOf( data, buried ) {
 			return [ x, y, info.up === undefined ? ground( x, y ) - cover - r : info.up + ( info.down - info.up ) * run / ( whole || 1 ) + r ];
 
 		} );
-		const deep = info.up === undefined ? null : [ placed[ 0 ], placed.at( - 1 ) ].map( ( [ x, y, z ] ) => Math.round( ( ground( x, y ) - z + r ) * 100 ) / 100 );
+		// How deep each end is, or null past this tile's edge, where its ground isn't known.
+		const deep = info.up === undefined ? null : [ placed[ 0 ], placed.at( - 1 ) ].map( ( [ x, y, z ] ) => Math.min( x, y ) < - 2 || Math.max( x, y ) > TILE + 2 ? null : Math.round( ( ground( x, y ) - z + r ) * 100 ) / 100 );
 		starts.push( out.index.length / 3 );
 		items.push( { system, ...info, ...info.mm ? {} : { assumedMm: mm }, ...deep ? { deep } : { cover }, long: Math.round( whole * 10 ) / 10 } );
 		tube( out, placed, r, rgb( kind.colour ) );

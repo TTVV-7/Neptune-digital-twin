@@ -1,12 +1,13 @@
-"""Every street's class as its own city publishes it, into one file for World Drive Build's Vancouver.
+"""Every street's class as its own city publishes it, into one file for each of World Drive Build's own cities.
 
-python3 roads.py <work> <out>: reads the downloads in <work> (fetch.sh, neighbours.py) and writes
+python3 roads.py <work> <out> (MAP_CITY=surrey for Surrey's): reads the downloads in <work> (fetch.sh, neighbours.py) and writes
 <out>/roads.gz (tiles.py's kind of file, docs/vancouver.md): { cities, classes, names, roads }, where
   classes   [ city, the class as the city names it, its key in src/vancouver/road-specs.js or '' ]
   roads     [ name, class, truck, pci, lanes, width, year, line ]: name and class by number; truck 1 for
             a truck route, 2 for one only some trucks may take; pci 1 (very poor) to 5 (very good), Vancouver's 2023
             survey; lanes; width the paved width (dm); year it was built; each 0 where not published.
-            line in dm from the frame's fixed point, first point then differences.
+            line in dm from the frame's fixed point, first point then differences. truck 3 is a dangerous
+            goods route too, 4 one no heavy truck may take. Surrey's have more after the line (surrey.py's streets).
 """
 
 import argparse
@@ -14,11 +15,11 @@ import json
 
 import numpy as np
 import shapely
-from frame import BOUNDS, xy
+from frame import BOUNDS, CITY, xy
 from pipes import SHIFT, number, year
 from tiles import CITY_SHIFT, pack
 
-CITIES = [ 'City of Vancouver', 'City of Burnaby', 'City of New Westminster', 'District of North Vancouver', 'City of North Vancouver', 'District of West Vancouver' ]
+CITIES = [ 'City of Vancouver', 'City of Burnaby', 'City of New Westminster', 'District of North Vancouver', 'City of North Vancouver', 'District of West Vancouver', 'City of Surrey' ]
 # Each class as published to the key its pavement is listed under; '' where no standard is.
 VANCOUVER = { 'Arterial': 'arterial', 'Secondary Arterial': 'secondary', 'Collector': 'collector', 'Residential': 'local', 'Lane': 'lane' }
 BURNABY = {
@@ -78,7 +79,7 @@ def main( work, out ):
 	roads, classes, names = [], [], { '': 0 }
 	( x0, y0 ), ( x1, y1 ) = xy( BOUNDS[ 1 ], BOUNDS[ 0 ] ), xy( BOUNDS[ 3 ], BOUNDS[ 2 ] )
 
-	def add( a, city, kind, key, name, truck = 0, pci = 0, lanes = 0, width = 0, built = 0 ):
+	def add( a, city, kind, key, name, truck = 0, pci = 0, lanes = 0, width = 0, built = 0, more = [] ):
 
 		if a[ :, 0 ].max() < x0 or a[ :, 0 ].min() > x1 or a[ :, 1 ].max() < y0 or a[ :, 1 ].min() > y1: return
 		c = [ city, kind, key ]
@@ -87,7 +88,22 @@ def main( work, out ):
 		q = q[ np.r_[ True, np.any( np.diff( q, axis = 0 ) != 0, axis = 1 ) ] ]
 		if len( q ) < 2: return
 		flat = np.vstack( [ q[ :1 ], np.diff( q, axis = 0 ) ] ).ravel().tolist()
-		roads.append( [ names.setdefault( named( name ), len( names ) ), classes.index( c ), truck, pci, int( lanes or 0 ), int( round( ( width or 0 ) * 10 ) ), built, flat ] )
+		roads.append( [ names.setdefault( named( name ), len( names ) ), classes.index( c ), truck, pci, int( lanes or 0 ), int( round( ( width or 0 ) * 10 ) ), built, flat, *more ] )
+
+	if CITY == 'surrey':
+		import surrey
+		for a, kind, key, name, truck, lanes, built, more in surrey.streets( work ): add( a, 6, kind, key, name, truck, 0, lanes, 0, year( built ), more )
+	else: vancouver( work, add )
+
+	size = pack( f'{ out }/roads.gz', { 'cities': CITIES, 'classes': classes, 'names': list( names ), 'roads': roads } )
+	print( len( roads ), 'streets', len( names ), 'names', size )
+	for k, c in enumerate( classes ): print( CITIES[ c[ 0 ] ], '|', c[ 1 ], '|', c[ 2 ], '|', sum( r[ 1 ] == k for r in roads ) )
+	print( 'truck', sum( r[ 2 ] > 0 for r in roads ), 'pci', sum( r[ 3 ] > 0 for r in roads ), 'width', sum( r[ 5 ] > 0 for r in roads ), 'year', sum( r[ 6 ] > 0 for r in roads ) )
+
+
+def vancouver( work, add ):
+
+	"""Vancouver's streets, and its neighbours'."""
 
 	truck = beside( work, [ 'truck-routes' ], lambda p: 1 if p[ 'type' ] == 'Truck Route' else 2 )
 	pci = beside( work, [ 'pavement-condition-rating-2023', 'pavement-condition-rating-major-road-network-2023' ], lambda p: PCI.get( p[ 'pci_rating' ], 0 ) )
@@ -122,11 +138,6 @@ def main( work, out ):
 		if p[ 'COMMUNITY' ] not in city: continue
 		kind = p[ 'TYPE_RESOL' ]
 		add( a, city[ p[ 'COMMUNITY' ] ], { 'MAJOR': 'Major arterial', 'MINOR': 'Minor arterial' }.get( kind, str( kind or 'No class published' ).capitalize() ), SHORE.get( kind, '' ), p[ 'DISPLAYNAM' ], 0, 0, number( p[ 'NUMLANES' ] ) )
-
-	size = pack( f'{ out }/roads.gz', { 'cities': CITIES, 'classes': classes, 'names': list( names ), 'roads': roads } )
-	print( len( roads ), 'streets', len( names ), 'names', size )
-	for k, c in enumerate( classes ): print( CITIES[ c[ 0 ] ], '|', c[ 1 ], '|', c[ 2 ], '|', sum( r[ 1 ] == k for r in roads ) )
-	print( 'truck', sum( r[ 2 ] > 0 for r in roads ), 'pci', sum( r[ 3 ] > 0 for r in roads ), 'width', sum( r[ 5 ] > 0 for r in roads ), 'year', sum( r[ 6 ] > 0 for r in roads ) )
 
 
 if __name__ == '__main__':

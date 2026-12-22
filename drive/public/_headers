@@ -26,6 +26,8 @@
 # aren't kept: only their two files are.)
 /vancouver/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/surrey/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /earth/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /orrery/*

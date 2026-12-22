@@ -1,6 +1,7 @@
-"""Cut World Drive Build's Vancouver into the tiles the editor streams (src/vancouver/, docs/vancouver.md).
+"""Cut World Drive Build's Vancouver, or another of its own cities (frame.py), into the tiles the editor streams (src/vancouver/, docs/vancouver.md).
 
     python scripts/vancouver/tiles.py <work folder> [--only i,j[,i,j...]] [--out drive/public/vancouver]
+    MAP_CITY=surrey python scripts/vancouver/tiles.py <work folder> --out drive/public/surrey
 
 Reads what lidar.py, osm.py and fetch.sh left in <work>. Writes, per 500 m tile:
   <i>_<j>.gz    the ground, buildings, roads, trees and what stands on the street
@@ -30,7 +31,7 @@ import pipes
 import rasterio.features
 import shapely
 from affine import Affine
-from frame import LAT0, LON0, MX, MY, TILE, tile_range, xy
+from frame import CITY, LAT0, LON0, MX, MY, TILE, tile_range, xy
 from roofs import shape_of
 from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon, box, shape as as_shape
@@ -68,6 +69,8 @@ def load_all():
 	D[ 'points' ] = defaultdict( list )
 	for kind, ( x, y ), more in osm[ 'points' ]: put( D[ 'points' ], x + OSM_SHIFT[ 0 ], y + OSM_SHIFT[ 1 ], ( kind, more ) )
 
+	D[ 'pipes' ], D[ 'city' ], D[ 'street-trees' ], D[ 'edge' ] = defaultdict( list ), defaultdict( list ), defaultdict( list ), None
+	if CITY == 'surrey': return load_surrey()
 	city = np.array( pickle.load( open( f'{ work }/city-buildings.pkl', 'rb' ) ), dtype = object )
 	city = move( city, CITY_SHIFT )
 	D[ 'footprints' ] = city, None, shapely.STRtree( city )
@@ -90,7 +93,6 @@ def load_all():
 			x, y = xy( *f[ 'geometry' ][ 'coordinates' ][ :2 ] )
 			put( D[ 'city' ], x + CITY_SHIFT[ 0 ], y + CITY_SHIFT[ 1 ], ( kind, props( f[ 'properties' ] ) ) )
 
-	D[ 'pipes' ], D[ 'city' ], D[ 'street-trees' ] = defaultdict( list ), defaultdict( list ), defaultdict( list )
 	year = lambda p: int( p[ 'installation_date' ][ :4 ] ) if p.get( 'installation_date' ) else 0
 	known = lambda v: '' if not v or v.lower() in ( 'blank', 'unknown', 'none' ) else v
 	water = lambda p: { 'mm': p.get( 'diameter_mm' ) or 0, 'mat': known( p.get( 'material' ) ), 'year': year( p ) }
@@ -111,9 +113,7 @@ def load_all():
 	points( 'street-lighting-junction-boxes', 'box' )
 	points( 'street-lighting-service-panels', 'panel' )
 	points( 'traffic-signals', 'signals' )
-	for what, kind, at, facts in pipes.read( work ):
-		if what == 'point': put( D[ 'city' ], *at, ( kind, facts ) )
-		else: put( D[ 'pipes' ], *( at[ len( at ) // 2 ] if len( at ) > 2 else at.mean( axis = 0 ) ), ( kind, at, facts ) )
+	put_all( pipes.read( work ) )
 	for f in json.load( open( f'{ work }/public-trees.geojson' ) )[ 'features' ]:
 		if not f[ 'geometry' ]: continue
 		p = f[ 'properties' ]
@@ -126,6 +126,26 @@ def load_all():
 		lots += [ p for p in ( g.geoms if g.geom_type == 'MultiPolygon' else [ g ] ) if p.area > 20 ]
 	lots = np.array( lots, dtype = object )
 	D[ 'lots' ] = lots, None, shapely.STRtree( lots )
+
+
+def load_surrey():
+
+	import surrey
+	shapes, heights = surrey.outlines( work )
+	shapes = np.array( shapes, dtype = object )
+	D[ 'footprints' ] = shapes, [ { 'height': h } for h in heights ], shapely.STRtree( shapes )
+	put_all( surrey.read( work ) )
+	lots = np.array( surrey.lots( work ), dtype = object )
+	D[ 'lots' ] = lots, None, shapely.STRtree( lots )
+	# Past the city by a little there's only the country from a distance.
+	D[ 'edge' ] = surrey.edge( work ).buffer( 200 )
+
+
+def put_all( read ):
+
+	for what, kind, at, facts in read:
+		if what == 'point': put( D[ 'city' ], *at, ( kind, facts ) )
+		else: put( D[ 'pipes' ], *( at[ len( at ) // 2 ] if len( at ) > 2 else at.mean( axis = 0 ) ), ( kind, at, facts ) )
 
 
 def put( index, x, y, what ):
@@ -282,7 +302,8 @@ def tile( job ):
 	tree = shapely.STRtree( [ s for s, _ in ways ] )
 	uses = [ ( s, t[ 'kind' ] ) for s, t in spots( 'ground', more = lambda t: t[ 'kind' ] in ( 'works', 'homes' ) ) ]
 	found = []
-	for s, _ in spots( 'footprints' ): found.append( ( s, None ) )
+	for s, t in spots( 'footprints' ): found.append( ( s, None ) )
+	published = { id( s ): t[ 'height' ] for s, t in spots( 'footprints' ) if t }
 	mine = shapely.STRtree( [ s for s, _ in found ] ) if found else None
 	for s, t in ways:
 		if mine is not None:
@@ -304,7 +325,7 @@ def tile( job ):
 		g = np.where( np.isfinite( g ), g, 0 )
 		ground, low = float( np.median( g ) ), float( g.min() ) - 0.6
 		floors = number( t.get( 'building:levels' ) )
-		told = number( t.get( 'height' ) ) or ( floors * 3.1 + 1 if floors else None )
+		told = number( t.get( 'height' ) ) or ( floors * 3.1 + 1 if floors else published.get( id( s ) ) or None )
 		parts = shape_of( s, surface, ground, low )
 		if parts is None or ( told and told > 12 and max( p[ 'top' ] for p in parts ) < ground + told * 0.45 ):
 			# Nothing there when the lidar was flown: newer, if the open map says how tall it is.
@@ -339,6 +360,32 @@ def tile( job ):
 		if floors: extra[ 'f' ] = floors
 		if extra: entry.append( extra )
 		buildings.append( entry )
+
+	def from_afar():
+
+		# From afar: every fourth height, what's there, and the bigger buildings as blocks.
+		step = 10  # 20 m
+		rough_kind = np.zeros( dtm.shape, np.uint8 )
+		for name, k in ( ( 'homes', 1 ), ( 'works', 2 ), ( 'grass', 3 ), ( 'scrub', 4 ), ( 'forest', 4 ), ( 'sand', 5 ), ( 'rock', 6 ), ( 'mud', 6 ), ( 'water', 7 ) ):
+			rough_kind[ paint( [ s for s, t in spots( 'ground', more = lambda t: t[ 'kind' ] == name and t[ 'layer' ] >= 0 ) ] ) ] = k
+		rough_kind[ wet ] = 8
+		far = nodes[ :-1:step, :-1:step ], rough_kind[ m + 10:m + TILE:20, m + 10:m + TILE:20 ]
+		blocks = []
+		for e in buildings:
+			for p in e[ 2 ]:
+				if p[ 2 ] - e[ 1 ] < 110: continue
+				ring = np.cumsum( np.array( p[ 0 ][ 0 ] if p[ 0 ] else np.diff( np.array( p[ 4 ] ).reshape( -1, 3 )[ :p[ 6 ], :2 ], axis = 0, prepend = 0 ).ravel() ).reshape( -1, 2 ), axis = 0 ) / 10
+				g = Polygon( ring )
+				if g.area < 120: continue
+				q = np.array( g.minimum_rotated_rectangle.exterior.coords )
+				a, b = q[ 1 ] - q[ 0 ], q[ 2 ] - q[ 1 ]
+				mid = q[ :4 ].mean( axis = 0 )
+				blocks.append( [ round( x0 + mid[ 0 ] ), round( y0 + mid[ 1 ] ), round( np.hypot( *a ) ), round( np.hypot( *b ) ), round( math.degrees( math.atan2( a[ 1 ], a[ 0 ] ) ) ), round( p[ 1 ] / 10 ), round( p[ 2 ] / 10 ), e[ 0 ] ] )
+		return far, blocks
+
+	top = lambda: max( [ p[ 2 ] / 10 for e in buildings for p in e[ 2 ] ] + [ float( nodes.max() ) + 20 ] )
+	# Outside the city: only what's seen of it from inside.
+	if D[ 'edge' ] is not None and not D[ 'edge' ].intersects( here ): return i, j, ( 0, 0, 0, 0, {}, *from_afar(), [] )
 
 	# ---------- roads, paths, rails and their decks ----------
 	streets = spots( 'roads' ) + spots( 'rails' ) + [ s for s in spots( 'paths' ) if s[ 1 ][ 'bridge' ] ]
@@ -462,9 +509,10 @@ def tile( job ):
 		if kind == 'manhole': things[ kind ].append( p + [ { 'Sanitary': 1, 'Storm': 2, 'Combined': 3 }.get( t[ 'type' ], 0 ), round( t[ 'el' ] * 100 ) if t[ 'el' ] else None ] + ( [ round( t[ 'deep' ] * 100 ) if t[ 'deep' ] and 0.3 < t[ 'deep' ] < 25 else None, t[ 'by' ] ] if t.get( 'by' ) else [] ) )
 		elif kind == 'valve': things[ kind ].append( p + [ ( 1 if t[ 'big' ] else 0 ) + ( 2 if t[ 'shut' ] else 0 ) ] )
 		elif kind == 'hydrant': things[ kind ].append( p + [ t[ 'colour' ], t[ 'id' ] or '' ] )
+		elif kind == 'pole': things[ kind ].append( p + [ round( t[ 'height' ] * 10 ) ] )
 		else: things[ kind ].append( p )
 	for x, y, ( kind, t ) in D[ 'points' ].get( ( i, j ), [] ):
-		if kind in listed and kind in ( 'lamp', 'hydrant' ): continue
+		if kind in listed and kind in ( 'lamp', 'hydrant', 'pole' ): continue
 		p = spot( x, y )
 		if kind in ( 'pylon', 'pole' ): p.append( round( ( t.get( 'height' ) or 0 ) * 10 ) )
 		elif kind == 'bus_stop': p.append( t.get( 'name' ) or '' )
@@ -492,6 +540,7 @@ def tile( job ):
 					if not all( least < g[ k ] - ends[ k ] < 20 for k in ( 0, 1 ) ): ends = [ None, None ]
 				item += [ t[ 'mm' ], t[ 'year' ], *( None if e is None else round( e * 100 ) for e in ends ), by ]
 			buried[ kind ].append( item )
+		elif kind == 'service': buried[ kind ].append( [ xs, t[ 'type' ], t[ 'mm' ], t[ 'mat' ], t[ 'year' ], by ] )
 		elif kind in ( 'duct', 'dead-duct' ): buried[ kind ].append( [ xs, t[ 'mat' ] ] + ( [ t[ 'mm' ], by ] if by else [] ) )
 		else: buried[ kind ].append( [ xs, t[ 'mm' ], t[ 'mat' ], t[ 'year' ] ] + ( [ by ] if by else [] ) )
 	for s, t in spots( 'power', more = lambda t: t[ 'kind' ] == 'cable' ):
@@ -503,7 +552,7 @@ def tile( job ):
 	if tunnels: buried[ 'tunnel' ] = tunnels
 
 	lots = []
-	if in_city or i < 4:
+	if in_city or CITY != 'vancouver' or i < 4:
 		city = shapely.STRtree( solid ) if solid else None
 		shops = shapely.STRtree( trade ) if trade else None
 		for s, _ in spots( 'lots' ):
@@ -522,27 +571,8 @@ def tile( job ):
 	size = pack( f'{ out }/{ i }_{ j }.gz', data, { 'ground': soft.ravel(), 'trees': np.array( trees, np.int16 ).reshape( -1, 4 ).ravel() } )
 	under = pack( f'{ out }/{ i }_{ j }.u.gz', { 'v': VERSION, 'i': i, 'j': j, **buried } ) if buried else 0
 
-	# From afar: every fourth height, what's there, and the bigger buildings as blocks.
-	step = 10  # 20 m
-	rough_kind = np.zeros( dtm.shape, np.uint8 )
-	for name, k in ( ( 'homes', 1 ), ( 'works', 2 ), ( 'grass', 3 ), ( 'scrub', 4 ), ( 'forest', 4 ), ( 'sand', 5 ), ( 'rock', 6 ), ( 'mud', 6 ), ( 'water', 7 ) ):
-		rough_kind[ paint( [ s for s, t in spots( 'ground', more = lambda t: t[ 'kind' ] == name and t[ 'layer' ] >= 0 ) ] ) ] = k
-	rough_kind[ wet ] = 8
-	far = nodes[ :-1:step, :-1:step ], rough_kind[ m + 10:m + TILE:20, m + 10:m + TILE:20 ]
-	blocks = []
-	for e in buildings:
-		for p in e[ 2 ]:
-			if p[ 2 ] - e[ 1 ] < 110: continue
-			ring = np.cumsum( np.array( p[ 0 ][ 0 ] if p[ 0 ] else np.diff( np.array( p[ 4 ] ).reshape( -1, 3 )[ :p[ 6 ], :2 ], axis = 0, prepend = 0 ).ravel() ).reshape( -1, 2 ), axis = 0 ) / 10
-			g = Polygon( ring )
-			if g.area < 120: continue
-			q = np.array( g.minimum_rotated_rectangle.exterior.coords )
-			a, b = q[ 1 ] - q[ 0 ], q[ 2 ] - q[ 1 ]
-			mid = q[ :4 ].mean( axis = 0 )
-			blocks.append( [ round( x0 + mid[ 0 ] ), round( y0 + mid[ 1 ] ), round( np.hypot( *a ) ), round( np.hypot( *b ) ), round( math.degrees( math.atan2( a[ 1 ], a[ 0 ] ) ) ), round( p[ 1 ] / 10 ), round( p[ 2 ] / 10 ), e[ 0 ] ] )
 	count = { 'buildings': len( buildings ), 'trees': len( trees ), 'pipes': sum( len( v ) for v in buried.values() ) }
-	top = max( [ p[ 2 ] / 10 for e in buildings for p in e[ 2 ] ] + [ float( nodes.max() ) + 20 ] )
-	return i, j, ( size, under, float( nodes.min() ), top, count, far, blocks, spans )
+	return i, j, ( size, under, float( nodes.min() ), top(), count, *from_afar(), spans )
 
 
 # Tree genera the editor draws apart: 1 a broad street tree, 2 a conifer, 3 a cherry or plum, 4 a maple,
@@ -605,7 +635,7 @@ if __name__ == '__main__':
 			if not got: continue
 			size, under, low, top, count, ( fz, fk ), big, long = got
 			total += size + under
-			listed.append( [ i, j, round( low ), round( top ), 1 if under else 0 ] )
+			if size: listed.append( [ i, j, round( low ), round( top ), 1 if under else 0 ] )
 			r, c = ( j1 - j ) * cells, ( i - i0 ) * cells
 			heights[ r:r + cells, c:c + cells ] = np.round( fz * 10 )
 			kinds[ r:r + cells, c:c + cells ] = fk
