@@ -21,6 +21,8 @@ export const KEY = 'a5dfba280f46672600d8440bb6632b30';
 const PLAN = join( tmpdir(), 'world-drive-indexnow.json' );
 // The most addresses IndexNow takes at once.
 const MOST = 10000;
+// Seconds before each try at sending.
+const WAITS = [ 5, 20, 60 ];
 
 // A sitemap's pages: address -> date ('' where it gives none).
 export function pagesOf( xml ) {
@@ -56,13 +58,21 @@ async function send() {
 	const urlList = JSON.parse( readFileSync( PLAN, 'utf8' ) );
 	rmSync( PLAN, { force: true } );
 	if ( ! urlList.length ) return;
-	const res = await fetch( 'https://api.indexnow.org/indexnow', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json; charset=utf-8' },
-		body: JSON.stringify( { host: HOST, key: KEY, keyLocation: `https://${ HOST }/${ KEY }.txt`, urlList } ),
-		signal: AbortSignal.timeout( 15000 ),
-	} );
-	console.log( `IndexNow: sent ${ urlList.length } pages, answered ${ res.status }` );
+	// IndexNow reads the key off the site before it takes anything, and says 403 where it can't: the
+	// first deploy with the key got that, sent the second it was out. So it's asked again.
+	for ( const wait of WAITS ) {
+
+		await new Promise( done => setTimeout( done, wait * 1000 ) );
+		const res = await fetch( 'https://api.indexnow.org/indexnow', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json; charset=utf-8' },
+			body: JSON.stringify( { host: HOST, key: KEY, keyLocation: `https://${ HOST }/${ KEY }.txt`, urlList } ),
+			signal: AbortSignal.timeout( 15000 ),
+		} );
+		console.log( `IndexNow: sent ${ urlList.length } pages, answered ${ res.status }${ res.ok ? '' : ` ${ ( await res.text() ).slice( 0, 300 ) }` }` );
+		if ( res.ok || res.status !== 403 ) return;
+
+	}
 
 }
 
