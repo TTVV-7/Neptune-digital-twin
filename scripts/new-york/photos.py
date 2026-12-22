@@ -307,6 +307,11 @@ def measure( photo, pose, name, when = None ):
 	city = City( eye )
 	f = w / 2 / math.tan( math.radians( pose[ 'fov' ] / 2 ) )
 	ids, depth = draw( city, eye, turn( pose[ 'heading' ], pose[ 'pitch' ], pose[ 'roll' ] ), f, w, h )
+	# (A photo cropped off its lens's middle is padded out to have it in the middle again: pose.json's `crop` says what of it is photo.)
+	if 'crop' in pose:
+		x0, y0, x1, y1 = pose[ 'crop' ]
+		out = np.ones( ids.shape, bool ); out[ y0:y1, x0:x1 ] = False
+		ids[ out ] = - 1; depth[ out ] = 0
 	np.save( f'{ name }.ids.npy', np.where( ids < 0, - 1, city.owner[ ids ] ).astype( np.int32 ) )
 	light = linear( full[ ..., ::-1 ] ).astype( np.float32 )
 	haze = air( light, depth )
@@ -316,7 +321,7 @@ def measure( photo, pose, name, when = None ):
 	order = np.argsort( flat, kind = 'stable' )
 	keys, starts = np.unique( flat[ order ], return_index = True )
 	groups = dict( zip( keys.tolist(), np.split( order, starts[ 1: ] ) ) )
-	sun = sun_at( when ) if when else None
+	sun = sun_at( when, LAT, LON ) if when else None
 	seen = {}
 	whole = np.where( ids < 0, - 1, city.owner[ ids ] )
 	count = np.bincount( whole[ whole >= 0 ].ravel(), minlength = len( city.buildings ) )
