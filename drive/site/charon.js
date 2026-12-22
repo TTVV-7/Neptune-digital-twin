@@ -23,7 +23,7 @@ export const CHARON_PAGES = [
 		called: 'the point under Pluto',
 		region: 'Pluto overhead, 7° across, for good',
 		title: 'Drive Under Pluto on Charon, with Pluto Overhead, in 3D',
-		description: 'Drive the point on Charon straight under Pluto, which hangs overhead about 7° across and never moves, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive the point on Charon straight under Pluto, which hangs overhead about 7° across and never moves, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Charon and Pluto always keep the same faces to each other, turning together once every 6.4 days. This point is in the middle of the face Charon turns to Pluto: Pluto is straight overhead, and never moves from there.',
 			'Pluto is about 2,380 km across and about 19,000 km above this point, so it looks about 7° across: fourteen times as wide as the full Moon from the Earth.',
@@ -41,7 +41,7 @@ export const CHARON_PAGES = [
 		name: 'Kubrick Mons',
 		region: 'A mountain standing in a moat',
 		title: 'Drive Kubrick Mons, Charon\'s Mountain in a Moat, in 3D',
-		description: 'Drive Kubrick Mons on Charon, a mountain standing in a moat in the southern plains, named after Stanley Kubrick, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Kubrick Mons on Charon, a mountain standing in a moat in the southern plains, named after Stanley Kubrick, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Kubrick Mons is a mountain a few kilometres high standing alone in Charon\'s southern plains, ringed by a moat sunk into the plain round it.',
 			'One idea is that it\'s a block of Charon\'s crust that was caught up as icy lava flooded the plains, its weight pressing the moat down round it.',
@@ -60,7 +60,7 @@ export const CHARON_PAGES = [
 		name: 'Butler Mons',
 		region: 'A mountain standing in a moat',
 		title: 'Drive Butler Mons, a Mountain in a Moat on Charon, in 3D',
-		description: 'Drive Butler Mons on Charon, a mountain standing in a moat, named after the writer Octavia E. Butler, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Butler Mons on Charon, a mountain standing in a moat, named after the writer Octavia E. Butler, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Butler Mons is one of the mountains standing alone in Charon\'s southern plains, each in a moat, like Kubrick Mons to its north-west.',
 			'It\'s named after Octavia E. Butler, the American writer of Kindred and the Xenogenesis books.',
@@ -78,7 +78,7 @@ export const CHARON_PAGES = [
 		name: 'Clarke Montes',
 		region: 'Mountains in the southern plains',
 		title: 'Drive Clarke Montes, Mountains on Charon, in 3D',
-		description: 'Drive Clarke Montes on Charon, mountains in its southern plains just under Pluto, named after Arthur C. Clarke, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Clarke Montes on Charon, mountains in its southern plains just under Pluto, named after Arthur C. Clarke, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Clarke Montes are a group of mountains in Charon\'s smooth southern plains, close to the point straight under Pluto.',
 			'They\'re named after Arthur C. Clarke, who wrote 2001: A Space Odyssey with Stanley Kubrick, after whom Kubrick Mons is named.',
@@ -96,7 +96,7 @@ export const CHARON_PAGES = [
 		name: 'Argo Chasma',
 		region: 'A great canyon · 355 km long',
 		title: 'Drive Argo Chasma, a Great Canyon on Charon, in 3D',
-		description: 'Drive Argo Chasma, a canyon 355 km long in Charon\'s belt of canyons, named after Jason\'s ship Argo, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Argo Chasma, a canyon 355 km long in Charon\'s belt of canyons, named after Jason\'s ship Argo, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Argo Chasma is a canyon 355 km long in the belt of canyons and cliffs that runs right round Charon, between its rough north and its smooth southern plains.',
 			'New Horizons saw it on Charon\'s edge, against the dark of space; the New Horizons team reckoned it may be as much as 9 km deep in places. Charon is thought to have cracked open like this as a sea under its crust froze and swelled.',
@@ -114,7 +114,7 @@ export const CHARON_PAGES = [
 		name: 'Mandjet Chasma',
 		region: 'A canyon 385 km long',
 		title: 'Drive Mandjet Chasma, a Canyon on Charon, in 3D',
-		description: 'Drive Mandjet Chasma, a canyon 385 km long on Charon, named after the boat of the Egyptian sun god Ra, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Mandjet Chasma, a canyon 385 km long on Charon, named after the boat of the Egyptian sun god Ra, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Mandjet Chasma is a canyon 385 km long in the belt of canyons that runs round Charon, on its western side.',
 			'It\'s named after Mandjet, the boat the Egyptian sun god Ra sailed across the sky in each morning.',
@@ -132,7 +132,7 @@ export const CHARON_PAGES = [
 		name: 'Caleuche Chasma',
 		region: 'The deepest canyon, by the north pole',
 		title: 'Drive Caleuche Chasma, Charon\'s Deepest Canyon, in 3D',
-		description: 'Drive Caleuche Chasma, Charon\'s deepest canyon, by its red north pole, named after a ghost ship of Chilean legend, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Caleuche Chasma, Charon\'s deepest canyon, by its red north pole, named after a ghost ship of Chilean legend, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Caleuche Chasma is a canyon near Charon\'s north pole, about 400 km long, and the deepest known on Charon: by the New Horizons team\'s measure, about 13 km at its deepest.',
 			'That\'s over seven times as deep as the Grand Canyon, on a world about a sixth the Earth\'s size.',
@@ -152,7 +152,7 @@ export const CHARON_PAGES = [
 		called: 'Dorothy crater',
 		region: 'The biggest crater · 260 km',
 		title: 'Drive Dorothy, Charon\'s Biggest Crater, in 3D',
-		description: 'Drive Dorothy, the biggest crater on Charon, about 260 km across, named after Dorothy Gale of The Wizard of Oz, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Dorothy, the biggest crater on Charon, about 260 km across, named after Dorothy Gale of The Wizard of Oz, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Dorothy is the biggest crater known on Charon, about 260 km across, on the edge of its red north polar region.',
 			'It\'s named after Dorothy Gale, who was carried off to Oz by a cyclone in L. Frank Baum\'s The Wonderful Wizard of Oz.',
@@ -171,7 +171,7 @@ export const CHARON_PAGES = [
 		called: 'Neverland Regio, Charon\'s red north pole',
 		region: 'The red north pole',
 		title: 'Drive Neverland Regio, Charon\'s Red North Pole, in 3D',
-		description: 'Drive Neverland Regio, the dark red cap on Charon\'s north pole, once nicknamed Mordor, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Neverland Regio, the dark red cap on Charon\'s north pole, once nicknamed Mordor, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Charon\'s north pole wears a dark red cap, nicknamed Mordor when New Horizons first saw it in 2015.',
 			'The New Horizons team think it\'s made of gas escaping from Pluto: methane drifts across to Charon and freezes at its pole in the long, cold winter night, and sunlight turns it red, into tholins, when spring comes.',
@@ -190,7 +190,7 @@ export const CHARON_PAGES = [
 		name: 'McCaffrey Dorsum',
 		region: 'A ridge 420 km long',
 		title: 'Drive McCaffrey Dorsum, a Ridge on Charon, in 3D',
-		description: 'Drive McCaffrey Dorsum, a ridge 420 km long in Charon\'s rough north, named after Anne McCaffrey, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive McCaffrey Dorsum, a ridge 420 km long in Charon\'s rough north, named after Anne McCaffrey, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'McCaffrey Dorsum is a ridge 420 km long in Charon\'s rough northern lands, near its north pole.',
 			'It\'s named after Anne McCaffrey, the writer of the Dragonriders of Pern books.',
@@ -209,7 +209,7 @@ export const CHARON_PAGES = [
 		called: 'Pirx crater',
 		region: 'A 90 km crater',
 		title: 'Drive Pirx Crater on Charon in 3D',
-		description: 'Drive Pirx, a crater about 90 km across in Charon\'s north, named after Stanisław Lem\'s space pilot Pirx, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Pirx, a crater about 90 km across in Charon\'s north, named after Stanisław Lem\'s space pilot Pirx, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Pirx is a crater about 90 km across in Charon\'s rough north.',
 			'It\'s named after Pirx, the space pilot of Stanisław Lem\'s stories.',
@@ -227,7 +227,7 @@ export const CHARON_PAGES = [
 		called: 'Nasreddin crater',
 		region: 'A 30 km crater',
 		title: 'Drive Nasreddin Crater on Charon in 3D',
-		description: 'Drive Nasreddin, a crater about 30 km across on Charon, named after the wandering wise fool of folk tales, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Nasreddin, a crater about 30 km across on Charon, named after the wandering wise fool of folk tales, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Nasreddin is a crater about 30 km across on Charon\'s western side.',
 			'It\'s named after Nasreddin, the wandering wise fool of folk tales told from Turkey to China.',
@@ -252,7 +252,7 @@ export const CHARON_DRIVING = [
 	'<b>Very low gravity.</b> Charon\'s pull is about 0.29 m/s², a thirty-fourth of the Earth\'s: a rise in the ice throws you very high, and a jump off a canyon\'s edge lasts a long time.',
 	'<b>Slippery ice.</b> Charon\'s ground is water ice: the tail swings out on a long hold, and your tracks stay for good.',
 	'<b>Pluto in the sky.</b> On the side that faces Pluto, Pluto hangs still in the sky, about 7° across at the point under it; on the far side it never rises. The Sun is a dazzling star, 34 times as far off as from the Earth.',
-	'<b>The Supporter Pass.</b> Charon is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Charon is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Charon, in Charon\'s own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 

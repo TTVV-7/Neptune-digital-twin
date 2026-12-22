@@ -112,14 +112,16 @@
 		"LIVE_CERES_DAILY_BUDGET": "3000",
 		"LIVE_MERCURY_DAILY_BUDGET": "3000",
 		"LIVE_VENUS_DAILY_BUDGET": "3000",
-		// Phobos's smaller: only the Supporter Pass drives there, and it's fourteen areas in all.
+		// Phobos's smaller: it's fourteen areas in all. (These eight, Mercury to Bennu, were the Supporter
+		// Pass's until 2026-12-22 and are free to all now: hardly driven, so their budgets stay. One that's
+		// spent only means driving alone there until midnight UTC.)
 		"LIVE_PHOBOS_DAILY_BUDGET": "2000",
-		// Pluto's and Charon's smaller still: Supporter Pass worlds, and new (added 2026-12-08).
+		// Pluto's and Charon's smaller still (added 2026-12-08).
 		"LIVE_PLUTO_DAILY_BUDGET": "1000",
 		"LIVE_CHARON_DAILY_BUDGET": "1000",
-		// Enceladus's the same: a Supporter Pass world, new (added 2026-12-08).
+		// Enceladus's the same (added 2026-12-08).
 		"LIVE_ENCELADUS_DAILY_BUDGET": "1000",
-		// Deimos's and Bennu's the same: Supporter Pass worlds, new (added 2026-12-09).
+		// Deimos's and Bennu's the same (added 2026-12-09).
 		"LIVE_DEIMOS_DAILY_BUDGET": "1000",
 		"LIVE_BENNU_DAILY_BUDGET": "1000",
 		"LIVE_ADDRESS_FLOOR": "1000",

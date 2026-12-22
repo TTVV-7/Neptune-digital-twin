@@ -354,8 +354,6 @@ export const WORLDS = {
 	},
 	mercury: {
 		id: MERCURY,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Mercury, its Caloris basin and cliffs 3 km high',
 		name: 'Mercury',
 		the: 'Mercury',
@@ -381,8 +379,6 @@ export const WORLDS = {
 	},
 	venus: {
 		id: VENUS,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Venus, Maxwell Montes and its volcanoes under an orange sky',
 		name: 'Venus',
 		the: 'Venus',
@@ -409,8 +405,6 @@ export const WORLDS = {
 	},
 	phobos: {
 		id: PHOBOS,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Phobos, the moon of Mars, with Mars filling its sky',
 		name: 'Phobos',
 		the: 'Phobos',
@@ -451,8 +445,6 @@ export const WORLDS = {
 	},
 	pluto: {
 		id: PLUTO,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Pluto, its icy heart and mountains of ice, with Charon in its sky',
 		name: 'Pluto',
 		the: 'Pluto',
@@ -477,8 +469,6 @@ export const WORLDS = {
 	},
 	charon: {
 		id: CHARON,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Charon, its great canyons and red pole, with Pluto hanging in its sky',
 		name: 'Charon',
 		the: 'Charon',
@@ -504,8 +494,6 @@ export const WORLDS = {
 	},
 	enceladus: {
 		id: ENCELADUS,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Enceladus, Saturn\'s icy moon, its tiger stripes spraying geysers, with Saturn in its sky',
 		name: 'Enceladus',
 		the: 'Enceladus',
@@ -534,8 +522,6 @@ export const WORLDS = {
 	},
 	deimos: {
 		id: DEIMOS,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Deimos, the smaller, farther moon of Mars, with Mars hanging in its sky',
 		name: 'Deimos',
 		the: 'Deimos',
@@ -572,8 +558,6 @@ export const WORLDS = {
 	},
 	bennu: {
 		id: BENNU,
-		// Only with the Supporter Pass (PASS_WORLDS): free to stream, but kept for supporters.
-		pass: true,
 		blurb: 'Bennu, the boulder-strewn asteroid NASA\'s OSIRIS-REx touched and brought home a piece of',
 		name: 'Bennu',
 		the: 'Bennu',
@@ -612,8 +596,10 @@ export const WORLDS = {
 export const WORLD_IDS = Object.keys( WORLDS );
 // The worlds made in the page, the free ones.
 export const OFF_EARTH = WORLD_IDS.filter( id => id !== EARTH );
-// The worlds only the Supporter Pass drives on (main.js's setWorld asks for it; the orrery shows a lock),
-// and those free for everyone, pass or not: what the free player's notices name.
+// The worlds only the Supporter Pass drives on (those with `pass: true`; main.js's setWorld asks for it,
+// the orrery shows a lock), and those free for everyone, pass or not: what the free player's notices
+// name. None needs the pass since 2026-12-22: the eight that did (Mercury, Venus, Phobos, Pluto, Charon,
+// Enceladus, Deimos and Bennu) were hardly driven, and cost nothing to stream.
 export const PASS_WORLDS = OFF_EARTH.filter( id => WORLDS[ id ].pass );
 export const FREE_OFF_EARTH = OFF_EARTH.filter( id => ! WORLDS[ id ].pass );
 // How many drop-ins on the Earth a page with a free Earth drive has (main.js): the Supporter Pass
@@ -675,5 +661,15 @@ export function listOf( ids, joiner = 'and' ) {
 
 	const words = ids.map( id => WORLDS[ id ].the );
 	return words.length < 2 ? words.join( '' ) : `${ words.slice( 0, - 1 ).join( ', ' ) } ${ joiner } ${ words.at( - 1 ) }`;
+
+}
+
+// The free worlds (but `here`, the one you're on) in the page's words: named one by one while some need
+// the pass, and once none does, the first two and "all the other worlds", as twelve names are too many
+// for a notice.
+export function freeWorlds( here = null ) {
+
+	const ids = FREE_OFF_EARTH.filter( id => id !== here );
+	return PASS_WORLDS.length ? listOf( ids ) : `${ ids.slice( 0, 2 ).map( id => WORLDS[ id ].the ).join( ', ' ) } and all the other worlds`;
 
 }

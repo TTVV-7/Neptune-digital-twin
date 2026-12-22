@@ -1,7 +1,7 @@
 import { EARTH, OFF_EARTH, WORLDS } from './worlds.js';
 
 // Surprise me (panel.js): where its dice land. Mostly a spot on the world the globe's on, but now and
-// then one on another world (the Moon, Mars, Vesta, Ceres; with the Supporter Pass, its worlds too),
+// then one on another world (any of them; one that needs the Supporter Pass, only with it),
 // so a player who only ever drives the Earth finds out the rest are there. Once the Earth is out for
 // the day (today's free drives or drop-ins used up), never the Earth: always another world, free to
 // drive, so the dice keep them playing rather than land on the pass's sheet.
