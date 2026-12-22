@@ -42,6 +42,8 @@ export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_
 // City Drive's steps between those: its first minutes are what's worked on (since 2026-12-22).
 export const CITY_DROVE = [ [ 30, 'drove_30s' ], [ 180, 'drove_3m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
+// The funnel's steps City Drive has too, as counted for a visit that got to them in both (METRICS.city).
+export const CITY_BOTH = FUNNEL.slice( 2 ).map( step => `both_${ step }` );
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
 // The start test's halves (orrery-first.js's ARMS).
 export const START_ARMS = [ 'globe', 'galaxy' ];
@@ -130,7 +132,11 @@ export const METRICS = {
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
 	// 'offer' and 'offer_open': City Drive offered where the real 3D Earth had no ground, and taken.
-	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
+	// Once a visit, however many places it drove at (visit-counted.js); 'again' is driving begun at each
+	// place after its first. 'both_...': a step of the funnel's the visit had got to in the game as well
+	// (for 'both_dropin', a drop-in there before City Drive was opened), so the two can be added up
+	// without counting that visit twice.
+	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.

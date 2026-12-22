@@ -374,7 +374,29 @@
 	const LOAD_ORDER = [ 'under 2 s', '2-5 s', '5-10 s', '10-20 s', 'over 20 s' ];
 	const DROPIN_ORDER = [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ];
 	// The funnel's steps after the visit itself (src/drive-app/stats-protocol.js, FUNNEL).
-	const FUNNEL = [ [ 'globe', 'Globe shown' ], [ 'pin', 'A place pinned' ], [ 'dropin', 'A drop-in started' ], [ 'driving', 'Driving' ], [ 'drove_1m', 'Drove 1 min' ], [ 'drove_10m', 'Drove 10 min' ], [ 'drove_30m', 'Drove 30 min' ] ];
+	const FUNNEL = [ [ 'globe', 'Globe or City Drive shown' ], [ 'pin', 'A place pinned' ], [ 'dropin', 'A drop-in started' ], [ 'driving', 'Driving' ], [ 'drove_1m', 'Drove 1 min' ], [ 'drove_10m', 'Drove 10 min' ], [ 'drove_30m', 'Drove 30 min' ] ];
+	// The game's counts and City Drive's put together. City Drive (/city/, the free Earth) is a page of
+	// its own with counts of its own (the city metric), so a total over the game's alone (play, funnel)
+	// leaves out most of the driving. Each takes a `count( metric, key )`: the period's, the one
+	// before's or a day's.
+	// - seconds driven in the game (by ride, or by world where that has more: a ride the count by ride
+	//   doesn't know is still on a world), in City Drive, and in all.
+	const gamePlay = count => Math.max( count( 'play' ), count( 'play_world' ) );
+	const cityPlay = count => count( 'city', 'play' );
+	const allPlay = count => gamePlay( count ) + cityPlay( count );
+	// - visits that got to a step of the funnel in either, one that got to it in both ('both_...', from
+	//   2026-12-23) once, and never more than the visits. A visit opened straight at City Drive had no
+	//   globe to see nor place to pin, so it's counted as past both.
+	const stepVisits = ( count, step ) => {
+
+		const straight = count( 'visit_kind', 'city' );
+		const here = step === 'globe' || step === 'pin' ? straight : step === 'dropin' ? count( 'city', 'open' ) + straight : count( 'city', step );
+		return Math.min( count( 'visit' ), count( 'funnel', step ) + here - count( 'city', `both_${ step }` ) );
+
+	};
+	// - times someone set off to drive somewhere: drop-ins, City Drive opened (from the game or
+	//   straight), and each other place gone to there.
+	const setOffs = count => count( 'dropin' ) + count( 'city', 'open' ) + count( 'visit_kind', 'city' ) + count( 'city', 'again' );
 	const DEVICES = [ [ 'phone', 'Phone' ], [ 'tablet', 'Tablet' ], [ 'computer', 'Computer' ] ];
 	// The worlds (src/drive-app/worlds.js, which this page, importing nothing, keeps its own copy of):
 	// each one's name as a label, in a sentence ("the Moon", but "Mars"), its radius (m, as
@@ -403,7 +425,7 @@
 	const SEARCHES = [ [ 'earth', 'Map searches' ], ...OFF_EARTH.map( world => [ world, `${ WORLDS[ world ].name } searches` ] ), [ 'coordinates', 'Coordinates typed' ], [ 'nothing', 'Found nothing' ] ];
 	const PROBLEMS = [ [ 'no_ground', 'No ground at a drop-in' ], [ 'ride_failed', 'A ride didn\'t load' ], ...OFF_EARTH.map( world => [ `${ world }_failed`, `${ capital( WORLDS[ world ].the ) } didn't load` ] ), [ 'map_failed', 'Google\'s map didn\'t load' ], [ 'map_session_ended', 'Map session ended' ], [ 'drop_abandoned', 'Drop-in left for the globe' ] ];
 	// City Drive's own (stats-protocol.js's CITY_PROBLEMS, CITY_LEFT, city_load and city_from).
-	const CITY_PROBLEMS = [ [ 'place_failed', 'The place didn\'t open' ], [ 'ride_failed', 'The ride didn\'t load' ], [ 'graphics_lost', 'Graphics lost (out of memory)' ] ];
+	const CITY_PROBLEMS = [ [ 'place_failed', 'The place didn\'t open' ], [ 'ride_failed', 'The ride didn\'t load' ], [ 'graphics_lost', 'Graphics lost (out of memory)' ], [ 'page_killed', 'The browser closed the page' ], [ 'load_stuck', 'Stuck while loading' ], [ 'script_failed', 'Part of the game broke' ] ];
 	const CITY_STEPS = [ [ 'driving', 'Driving' ], [ 'first_hit', 'Hit something' ], [ 'drove_30s', 'Drove 30 s' ], [ 'loan', 'Got the ram on loan' ], [ 'through', 'Went through a building' ], [ 'drove_1m', 'Drove 1 min' ], [ 'drove_3m', 'Drove 3 min' ], [ 'drove_10m', 'Drove 10 min' ] ];
 	const CITY_LEFT = [ [ 'driving', 'Driving' ], [ 'idle', 'Stopped (30 s not moving)' ], [ 'walking', 'On foot' ], [ 'menu', 'On its menu' ], [ 'loading', 'Still loading' ] ];
 	// How visits end (stats-protocol.js's LEFT), and how long they'd driven by then (LEFT_DROVE).
@@ -434,7 +456,7 @@
 	// What each metric is, for the chart of any metric by day.
 	const NAMES = {
 		visit: 'Visits', visit_kind: 'Visits by where they went (the globe, Earth, a link to another world, or over a cap)', visit_hour: 'Visits by UTC hour', country: 'Visits by country', load: 'Loads by referring site', source: 'Loads by link tag (?ref= or ?utm_source=)', from: 'Loads by where they came from (link tag, else referring site)', load_time: 'Load time (buckets)', load_ms: 'Load time (ms, all together)',
-		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world (s)',
+		dropin: 'Drop-ins by place', ride: 'Drop-ins by ride', play: 'Play time by ride, without City Drive (s)', play_with_others: 'Play with others (s)', play_world: 'Play time by world, without City Drive (s)', city: 'City Drive (play: seconds driven; the rest: times)',
 		garage_open: 'Garage opened', garage_edit: 'Garage changes', party: 'Parties', funnel: 'Funnel steps', device: 'Devices', world: 'Turns to the other worlds',
 		search: 'Searches', dropin_time: 'Drop-in time (buckets)', city_load: 'City Drive load time by device (buckets)', city_from: 'City Drive places, made ahead or built on the spot', city_problem: 'City Drive problems', city_left: 'How City Drive visits end', city_left_drove: 'How long City Drive visits had driven as they went out of sight', problem: 'Problems', left: 'How visits end (what the page was doing as it went out of sight; back: it came back)', left_drove: 'How long visits had driven as they went out of sight', start_test: 'Start test visits (globe or galaxy start)', start_test_earth: 'Start test Earth drives', start_test_play: 'Start test play time (s)', start_test_step: 'Start test funnel steps', start_test_buy: 'Start test checkout clicks', board: 'Leaderboard', pass: 'Supporter Pass', level_up: 'Level-ups', ad: 'Ads on the globe and the drop-in wait (visits they showed in, and blocked in)',
 		challenge: 'Challenges (opened, started, finished, posted; the word while driving said, and its button pressed; a friend\'s link shared, opened, and a run started from it)',
@@ -510,10 +532,14 @@
 		for ( let t = Date.parse( from ); t <= Date.parse( to ); t += DAY ) days.push( new Date( t ).toISOString().slice( 0, 10 ) );
 		const daily = metric => days.map( d => byDay.get( metric )?.get( d ) ?? 0 );
 		const today = metric => byDay.get( metric )?.get( to ) ?? 0;
+		// Each day's counts as total's are, and one of the sums above for each day.
+		const dayCount = d => ( metric, key ) => ( key === undefined ? byDay.get( metric ) : keyDay.get( `${ metric }:${ key }` ) )?.get( d ) ?? 0;
+		const todays = dayCount( to );
+		const eachDay = of => days.map( d => of( dayCount( d ) ) );
 		// Today's whole day at the pace it's gone so far (its share gone, UTC), once an hour's in: none
 		// for a period that doesn't end today.
 		const gone = ( Date.now() - Date.parse( to ) ) / DAY;
-		const projected = gone >= 1 / 24 && gone < 1 ? { visits: Math.round( today( 'visit' ) / gone ), play: today( 'play' ) / gone } : null;
+		const projected = gone >= 1 / 24 && gone < 1 ? { visits: Math.round( today( 'visit' ) / gone ), play: allPlay( todays ) / gone } : null;
 		// Whether the period before is counted from its first day, so it's fair to compare with: the
 		// play counts (begun with the visits), and the newer ones (begun with the funnel: worlds,
 		// searches, problems). A period before them, or only partly after, would show false rises.
@@ -526,12 +552,17 @@
 		const compared = label => TABLES.includes( label ) || ( NEWER.includes( label ) ? comparableNew : comparable );
 
 		const visits = total( 'visit' );
-		const play = total( 'play' );
+		const play = allPlay( total ), playBefore = allPlay( earlier ), playDaily = eachDay( allPlay );
+		const inCity = cityPlay( total ), inGame = gamePlay( total ), inGameBefore = gamePlay( earlier );
 		const loads = total( 'load_time' );
 		const garageOpens = total( 'garage_open' );
 		const searches = total( 'search' ) - total( 'search', 'nothing' );
 		const searchesBefore = earlier( 'search' ) - earlier( 'search', 'nothing' );
-		const worldPlay = total( 'play_world' );
+		// (The worlds' shares are of all the play, City Drive's too: it's on the Earth.)
+		const worldPlay = total( 'play_world' ) + inCity, worldPlayBefore = earlier( 'play_world' ) + cityPlay( earlier );
+		const worldPlayDaily = eachDay( count => count( 'play_world' ) + cityPlay( count ) );
+		const reached = step => stepVisits( total, step ), reachedBefore = step => stepVisits( earlier, step ), reachedDaily = step => eachDay( count => stepVisits( count, step ) );
+		const problems = count => count( 'problem' ) + count( 'city_problem' );
 		const moneyNow = money( keys( 'revenue' ) );
 		// The money less the tax in it (which Stripe collects as the merchant of record, so it was
 		// never World Drive's), by currency. Only the sales Stripe said the tax of have it taken off:
@@ -610,23 +641,23 @@
 				[ 'City Drive opened / driven', `${ num( total( 'city', 'open' ) ) } / ${ num( total( 'city', 'driving' ) ) }`, null, false, dailyKey( 'city', 'open' ), 'Opened from the game (the pin\'s card, the used-up notice), and how many got to driving, with those who opened /city/ straight.' ],
 				[ 'Opened straight at City Drive', num( total( 'visit_kind', 'city' ) ), null, false, dailyKey( 'visit_kind', 'city' ), 'Visits that opened /city/ from a link of its own, not from the game. Counted since 2026-12-22.' ],
 				[ 'City Drive goals done / leaderboard / back to the globe', `${ num( total( 'city', 'goal' ) ) } / ${ num( total( 'city', 'board' ) ) } / ${ num( total( 'city', 'globe' ) ) }`, null, false, dailyKey( 'city', 'goal' ), 'Goals finished while driving there, the leaderboard opened there, and trips back to the globe. Counted since 2026-12-22.' ],
-				[ 'Hours driven in City Drive', num( Math.round( total( 'city', 'play' ) / 3600 ) ), null, false, dailyKey( 'city', 'play' ), 'By every visit there (before 2026-12-22, only those that came from the game).' ],
 				[ 'Over a cap, no Earth drive', num( total( 'visit_kind', 'moon_daily_cap' ) + total( 'visit_kind', 'moon_visitor_cap' ) ), null, false, dailyKey( 'visit_kind', 'moon_daily_cap' ).map( ( n, i ) => n + dailyKey( 'visit_kind', 'moon_visitor_cap' )[ i ] ), 'Visits turned away from the Earth by the free-drive limit: the people most likely to want the pass.' ],
 				[ 'New players', num( total( 'players' ) ), [ total( 'players' ), earlier( 'players' ) ], false, daily( 'players' ), 'Nicknames picked for the leaderboard.' ],
 				[ 'New accounts', num( total( 'accounts' ) ), [ total( 'accounts' ), earlier( 'accounts' ) ], false, daily( 'accounts' ), 'Google or username sign-ups.' ],
 			] ],
 			[ 'Are they having fun?', [
-				[ 'Play time', hours( play ), [ play, earlier( 'play' ) ], false, daily( 'play' ), 'Time spent driving, not paused.' ],
-				[ 'Play per visit', visits ? hours( play / visits ) : '-', [ visits ? play / visits : 0, earlier( 'visit' ) ? earlier( 'play' ) / earlier( 'visit' ) : 0 ], false, ratio( daily( 'play' ), daily( 'visit' ) ), 'The best single number for "is the game fun": how long an average visit drives.' ],
-				[ 'Drop-ins', num( total( 'dropin' ) ), [ total( 'dropin' ), earlier( 'dropin' ) ], false, daily( 'dropin' ), 'Times someone pressed Drive here.' ],
-				[ 'Visits that drove', percent( total( 'funnel', 'driving' ), visits ), [ share( total( 'funnel', 'driving' ), visits ), share( earlier( 'funnel', 'driving' ), earlier( 'visit' ) ), 'points' ], false, ratio( dailyKey( 'funnel', 'driving' ), daily( 'visit' ) ), 'Of the visits, how many got as far as driving.' ],
-				[ 'Drove 10 min or more', percent( total( 'funnel', 'drove_10m' ), visits ), [ share( total( 'funnel', 'drove_10m' ), visits ), share( earlier( 'funnel', 'drove_10m' ), earlier( 'visit' ) ), 'points' ], false, ratio( dailyKey( 'funnel', 'drove_10m' ), daily( 'visit' ) ), 'Of the visits, how many were hooked for 10 minutes or more.' ],
-				[ 'With others', percent( total( 'play_with_others' ), play ), [ share( total( 'play_with_others' ), play ), share( earlier( 'play_with_others' ), earlier( 'play' ) ), 'points' ], false, ratio( daily( 'play_with_others' ), daily( 'play' ) ), 'Share of play time with another driver in the room.' ],
-				...ON.map( ( [ world, label ] ) => [ label, percent( total( 'play_world', world ), worldPlay ), [ share( total( 'play_world', world ), worldPlay ), share( earlier( 'play_world', world ), earlier( 'play_world' ) ), 'points' ], false, ratio( dailyKey( 'play_world', world ), daily( 'play_world' ) ), `Share of play time on ${ WORLDS[ world ].the }.` ] ),
+				[ 'Play time', hours( play ), [ play, playBefore ], false, playDaily, 'Time spent driving, not paused: City Drive and the rest of the game together.', `City Drive ${ hours( inCity ) } · the rest ${ hours( inGame ) }` ],
+				[ 'Play per visit', visits ? `${ ( play / visits / 60 ).toFixed( 1 ) } min` : '-', [ visits ? play / visits : 0, earlier( 'visit' ) ? playBefore / earlier( 'visit' ) : 0 ], false, ratio( playDaily, daily( 'visit' ) ), 'The best single number for "is the game fun": how long an average visit drives, City Drive included.' ],
+				[ 'Drives started', num( setOffs( total ) ), [ setOffs( total ), setOffs( earlier ) ], false, eachDay( setOffs ), 'Drop-ins, and City Drive opened or driven at another place.', `City Drive ${ num( setOffs( total ) - total( 'dropin' ) ) } · drop-ins ${ num( total( 'dropin' ) ) }` ],
+				[ 'Visits that drove', percent( reached( 'driving' ), visits ), [ share( reached( 'driving' ), visits ), share( reachedBefore( 'driving' ), earlier( 'visit' ) ), 'points' ], false, ratio( reachedDaily( 'driving' ), daily( 'visit' ) ), 'Of the visits, how many got as far as driving, in City Drive or anywhere else.' ],
+				[ 'Drove 10 min or more', percent( reached( 'drove_10m' ), visits ), [ share( reached( 'drove_10m' ), visits ), share( reachedBefore( 'drove_10m' ), earlier( 'visit' ) ), 'points' ], false, ratio( reachedDaily( 'drove_10m' ), daily( 'visit' ) ), 'Of the visits, how many were hooked for 10 minutes or more, in City Drive or anywhere else.' ],
+				[ 'With others', percent( total( 'play_with_others' ), inGame ), [ share( total( 'play_with_others' ), inGame ), share( earlier( 'play_with_others' ), inGameBefore ), 'points' ], false, ratio( daily( 'play_with_others' ), eachDay( gamePlay ) ), 'Share of play time outside City Drive (which is driven alone) with another driver in the room.' ],
+				[ 'In City Drive', percent( inCity, play ), [ share( inCity, play ), share( cityPlay( earlier ), playBefore ), 'points' ], false, ratio( eachDay( cityPlay ), playDaily ), 'Share of play time in City Drive.' ],
+				...ON.map( ( [ world, label ] ) => [ label, percent( total( 'play_world', world ), worldPlay ), [ share( total( 'play_world', world ), worldPlay ), share( earlier( 'play_world', world ), worldPlayBefore ), 'points' ], false, ratio( dailyKey( 'play_world', world ), worldPlayDaily ), `Share of play time on ${ WORLDS[ world ].the }.` ] ),
 				[ 'Searches', num( searches ), [ searches, searchesBefore ], false, daily( 'search' ).map( ( n, i ) => n - dailyKey( 'search', 'nothing' )[ i ] ), 'Place searches made (never what was typed).' ],
 			] ],
 			[ 'Is it working?', [
-				[ 'Problems', num( total( 'problem' ) ), [ total( 'problem' ), earlier( 'problem' ) ], true, daily( 'problem' ), 'Things that went wrong: no ground, a ride or a world not loading, Google\'s map failing, a drop-in given up.' ],
+				[ 'Problems', num( problems( total ) ), [ problems( total ), problems( earlier ) ], true, eachDay( problems ), 'Things that went wrong: no ground, a ride or a world not loading, Google\'s map failing, a drop-in given up, and City Drive\'s own.', `City Drive ${ num( total( 'city_problem' ) ) } · the rest ${ num( total( 'problem' ) ) }` ],
 				[ 'Mean load', loads ? `${ ( total( 'load_ms' ) / loads / 1000 ).toFixed( 1 ) } s` : '-', [ loads ? total( 'load_ms' ) / loads : 0, earlier( 'load_time' ) ? earlier( 'load_ms' ) / earlier( 'load_time' ) : 0 ], true, ratio( daily( 'load_ms' ), daily( 'load_time' ) ), 'From opening the page to the globe showing.' ],
 			] ],
 			[ 'Money', [
@@ -644,7 +675,7 @@
 		const renamed = metric => new Map( [ ...keys( metric ) ].map( ( [ k, v ] ) => [ metric === 'play' || metric === 'ride' ? rideName( k ) : pretty( k ), v ] ) );
 
 		// The funnel: the visits, then each step, with its share of the visits and of the step before.
-		const steps = [ [ 'Visits', visits ], ...FUNNEL.map( ( [ key, name ] ) => [ name, total( 'funnel', key ) ] ) ];
+		const steps = [ [ 'Visits', visits ], ...FUNNEL.map( ( [ key, name ] ) => [ name, reached( key ) ] ) ];
 		const funnelRows = steps.map( ( [ name, n ], i ) => [ name, n, i ? `${ percent( n, visits ) } · ${ percent( n, steps[ i - 1 ][ 1 ] ) }` : '' ] );
 		// The step where the most visits are lost (to Drove 10 min), called out on its row.
 		const worst = funnelLoss( steps );
@@ -667,9 +698,9 @@
 		// The start test (orrery-first.js's START_TEST): each half side by side. Earth drives are
 		// Google 3D tiles sessions, at about US$6 a thousand.
 		const armRows = startTestRows( total ).map( ( [ name, of ] ) => `<tr><td>${ esc( name ) }</td>${ START_ARMS.map( arm => `<td>${ esc( of( arm ) ) }</td>` ).join( '' ) }</tr>` ).join( '' );
-		const startTestCard = total( 'start_test' ) ? `<div class="card" id="start-test"><h2>Start test: Earth globe vs galaxy</h2><table class="rides"><tr><th></th>${ START_ARMS.map( arm => `<th>${ esc( START_ARM_NAMES[ arm ] ) }</th>` ).join( '' ) }</tr>${ armRows }</table><p class="note">Half of plain loads (no link to a place, challenge or party) open on the Earth's globe, half on the galaxy view; each browser keeps its half. A galaxy visit that picks the Earth reloads the page, and that reload counts as the same visit. Earth drives are Google 3D map sessions, about US$6 per 1,000. Checkout clicks are any pass Buy button followed to Stripe. Counted since 2026-12-17. From 2026-12-18 about 12:30 UTC the galaxy half opens zoomed in on the Earth (or the world last picked) with its Drive button, not the whole Solar System: pick days from the 19th on to see that alone.</p></div>` : '';
+		const startTestCard = total( 'start_test' ) ? `<div class="card" id="start-test"><h2>Start test: Earth globe vs galaxy</h2><table class="rides"><tr><th></th>${ START_ARMS.map( arm => `<th>${ esc( START_ARM_NAMES[ arm ] ) }</th>` ).join( '' ) }</tr>${ armRows }</table><p class="note">Half of plain loads (no link to a place, challenge or party) open on the Earth's globe, half on the galaxy view; each browser keeps its half. A galaxy visit that picks the Earth reloads the page, and that reload counts as the same visit. Earth drives are Google 3D map sessions, about US$6 per 1,000. Checkout clicks are any pass Buy button followed to Stripe. Driving in City Drive counts for its half from 2026-12-23 (none before, when most driving was already there). Counted since 2026-12-17. From 2026-12-18 about 12:30 UTC the galaxy half opens zoomed in on the Earth (or the world last picked) with its Drive button, not the whole Solar System: pick days from the 19th on to see that alone.</p></div>` : '';
 		// What the advice reads.
-		const ctx = { visits, visitsBefore: earlier( 'visit' ), play, playBefore: earlier( 'play' ), steps, worst, total, earlier, comparable, comparableNew, rideRows, worldPlay, loads, enough: visits >= 20 };
+		const ctx = { visits, visitsBefore: earlier( 'visit' ), play, playBefore, inGame, steps, worst, total, earlier, comparable, comparableNew, rideRows, loads, enough: visits >= 20 };
 
 		// The scores log goes back kept.scores days: this period's new bests are all there only if it's
 		// no longer, and the period before's only if both together are.
@@ -679,22 +710,23 @@
 		const firstDay = rows.find( ( [ , metric ] ) => metric === 'visit' )?.[ 0 ];
 		out.innerHTML = `
 			<div class="tiles" id="tiles">
-				${ groups.map( ( [ group, list ], g ) => `<h2 class="group">${ esc( group ) }</h2>${ g ? '' : `<div class="tile today"><div class="label" title="Visits and driving so far today (UTC).">Today so far (UTC)</div><div class="value">${ esc( num( today( 'visit' ) ) ) }</div><div class="change muted">visits · ${ esc( hours( today( 'play' ) ) ) } played</div>${ projected ? `<div class="change muted" title="Today so far at the pace it's gone, over the whole UTC day: so far ÷ the share of the day gone (${ esc( Math.round( gone * 100 ) ) }%). Rough early on, as the hours aren't all as busy.">Projected ${ esc( num( projected.visits ) ) } visits · ${ esc( hours( projected.play ) ) } played</div>` : '' }</div>` }` + list.map( ( [ label, value, change, fewerIsBetter, series, tip, detail ] ) => `<div class="tile"><div class="label" title="${ esc( tip ?? '' ) }">${ esc( label ) }</div><div class="value">${ esc( value ) }</div>${ detail ? `<div class="change muted">${ esc( detail ) }</div>` : '' }${ compared( label ) ? changeOf( change, fewerIsBetter ) : '' }${ spark( series ) }</div>` ).join( '' ) ).join( '' ) }
+				${ groups.map( ( [ group, list ], g ) => `<h2 class="group">${ esc( group ) }</h2>${ g ? '' : `<div class="tile today"><div class="label" title="Visits and driving so far today (UTC).">Today so far (UTC)</div><div class="value">${ esc( num( today( 'visit' ) ) ) }</div><div class="change muted">visits · ${ esc( hours( allPlay( todays ) ) ) } played</div>${ projected ? `<div class="change muted" title="Today so far at the pace it's gone, over the whole UTC day: so far ÷ the share of the day gone (${ esc( Math.round( gone * 100 ) ) }%). Rough early on, as the hours aren't all as busy.">Projected ${ esc( num( projected.visits ) ) } visits · ${ esc( hours( projected.play ) ) } played</div>` : '' }</div>` }` + list.map( ( [ label, value, change, fewerIsBetter, series, tip, detail ] ) => `<div class="tile"><div class="label" title="${ esc( tip ?? '' ) }">${ esc( label ) }</div><div class="value">${ esc( value ) }</div>${ detail ? `<div class="change muted">${ esc( detail ) }</div>` : '' }${ compared( label ) ? changeOf( change, fewerIsBetter ) : '' }${ spark( series ) }</div>` ).join( '' ) ).join( '' ) }
 			</div>
 			${ comparable ? comparableNew ? '' : '<p class="note" style="margin:-6px 0 12px">The newer counts (how far visits get, the other worlds, searches, problems) don\'t cover all of the period before this one, so they have no ▲ or ▼.</p>' : '<p class="note" style="margin:-6px 0 12px">The counts don\'t cover all of the period before this one (they start later), so the play figures have no ▲ or ▼.</p>' }
 			${ firstDay && firstDay > from ? `<p class="note" style="margin:-6px 0 12px">Counts start on ${ esc( firstDay ) }: nothing before it.</p>` : '' }
 			<div class="card wide" id="each-day">
 				<h2>Each day</h2>
 				<div class="legend"><span><i style="background:var(--accent)"></i>Visits</span><span><i style="background:var(--accent-2)"></i>Play time (hours, its own scale)</span></div>
-				<div class="scroll">${ dayChart( days, daily( 'visit' ), daily( 'play' ).map( s => s / 3600 ) ) }</div>
+				<div class="scroll">${ dayChart( days, daily( 'visit' ), playDaily.map( s => s / 3600 ) ) }</div>
 			</div>`;
 		// The rest under where people drop in.
 		more.innerHTML = `
 			<div class="grid">
-				<div class="card wide" id="funnel"><h2>How far visits get</h2>${ bars( new Map( funnelRows.map( ( [ name, n ] ) => [ name, n ] ) ), num, 8, false, new Map( funnelRows.map( ( [ name, , note ] ) => [ name, note ] ) ) ) }<p class="note">Each step's share of the visits, then of the step before. Each is counted once a visit, as it's reached, and the minutes are the visit's driving, not paused. A party's Join can drop in without a pin, so a step can be more than the one before.</p></div>
+				<div class="card wide" id="funnel"><h2>How far visits get</h2>${ bars( new Map( funnelRows.map( ( [ name, n ] ) => [ name, n ] ) ), num, 8, false, new Map( funnelRows.map( ( [ name, , note ] ) => [ name, note ] ) ) ) }<p class="note">Each step's share of the visits, then of the step before. Each is counted once a visit, as it's reached, and the minutes are the visit's driving, not paused. City Drive counts as well as the rest of the game: opening it is a drop-in, and one opened straight, with no globe, counts as past the first two steps. A party's Join can drop in without a pin, so a step can be more than the one before. On 2026-12-22 City Drive counted a visit again at each place it drove at, so that day's driving steps are a little high.</p></div>
 				<div class="card"><h2>Devices</h2>${ bars( named( 'device', DEVICES ), num, 3, false, shares( named( 'device', DEVICES ) ) ) }<p class="note">A fine pointer (a mouse, a trackpad) is a computer; a touch screen is a tablet when its shorter side is 600 px or more, else a phone.</p></div>
 				<div class="card" id="worlds"><h2>The worlds</h2>${ facts( [
-					[ 'Play on the Earth', hours( total( 'play_world', 'earth' ) ), percent( total( 'play_world', 'earth' ), worldPlay ) ],
+					[ 'Play in City Drive (the free Earth)', hours( inCity ), percent( inCity, worldPlay ) ],
+					[ 'Play on the real 3D Earth (Google\'s)', hours( total( 'play_world', 'earth' ) ), percent( total( 'play_world', 'earth' ), worldPlay ) ],
 					...OFF_EARTH.flatMap( world => [
 						[ `Play on ${ WORLDS[ world ].the }`, hours( total( 'play_world', world ) ), percent( total( 'play_world', world ), worldPlay ) ],
 						[ `Turns to ${ WORLDS[ world ].the }`, num( total( 'world', world ) ), comparableNew ? changeText( [ total( 'world', world ), earlier( 'world', world ) ] ) : '' ],
@@ -711,7 +743,7 @@
 					const times = new Map( DROPIN_ORDER.map( k => [ k, total( 'city_load', `${ device } ${ k }` ) ] ) );
 					return `<p class="note"><b>Opening to driving, ${ esc( name.toLowerCase() ) }</b></p>${ bars( times, num, 5, false, shares( times ) ) }`;
 
-				} ).join( '' ) }<p class="note"><b>The first minutes (once a visit; the ones after Driving as a share of it)</b></p>${ bars( named( 'city', CITY_STEPS ), num, CITY_STEPS.length, false, new Map( CITY_STEPS.map( ( [ k, name ] ) => [ name, percent( total( 'city', k ), total( 'city', 'driving' ) ) ] ) ) ) }<p class="note">Goals done: ${ esc( num( total( 'city', 'goal' ) ) ) }. Workshop opened: ${ esc( num( total( 'city', 'workshop' ) ) ) }. Fittings built: ${ esc( num( total( 'city', 'fitting' ) ) ) }.</p><p class="note"><b>Driven by the time it ends</b></p>${ bars( named( 'city_left_drove', LEFT_DROVE ), num, LEFT_DROVE.length, false, shares( named( 'city_left_drove', LEFT_DROVE ) ) ) }<p class="note"><b>How it ends</b></p>${ bars( named( 'city_left', CITY_LEFT ), num, CITY_LEFT.length, true, shares( named( 'city_left', CITY_LEFT ) ) ) }<p class="note"><b>Problems</b></p>${ bars( named( 'city_problem', CITY_PROBLEMS ), num, CITY_PROBLEMS.length ) }<p class="note">${ esc( num( total( 'city_left', 'back' ) ) ) } came back into sight. Places made ahead of time: ${ esc( num( total( 'city_from', 'ready' ) ) ) }, built on the spot: ${ esc( num( total( 'city_from', 'built' ) ) ) }. Offered where the 3D Earth had no ground: ${ esc( num( total( 'city', 'offer' ) ) ) }, taken: ${ esc( num( total( 'city', 'offer_open' ) ) ) }. Only visits that came from the game. Counted since 2026-12-22.</p></div>
+				} ).join( '' ) }<p class="note"><b>The first minutes (once a visit; the ones after Driving as a share of it)</b></p>${ bars( named( 'city', CITY_STEPS ), num, CITY_STEPS.length, false, new Map( CITY_STEPS.map( ( [ k, name ] ) => [ name, percent( total( 'city', k ), total( 'city', 'driving' ) ) ] ) ) ) }<p class="note">Goals done: ${ esc( num( total( 'city', 'goal' ) ) ) }. Workshop opened: ${ esc( num( total( 'city', 'workshop' ) ) ) }. Fittings built: ${ esc( num( total( 'city', 'fitting' ) ) ) }.</p><p class="note"><b>Driven by the time it ends</b></p>${ bars( named( 'city_left_drove', LEFT_DROVE ), num, LEFT_DROVE.length, false, shares( named( 'city_left_drove', LEFT_DROVE ) ) ) }<p class="note"><b>How it ends</b></p>${ bars( named( 'city_left', CITY_LEFT ), num, CITY_LEFT.length, true, shares( named( 'city_left', CITY_LEFT ) ) ) }<p class="note"><b>Problems</b></p>${ bars( named( 'city_problem', CITY_PROBLEMS ), num, CITY_PROBLEMS.length ) }<p class="note">${ esc( num( total( 'city_left', 'back' ) ) ) } came back into sight. Places made ahead of time: ${ esc( num( total( 'city_from', 'ready' ) ) ) }, built on the spot: ${ esc( num( total( 'city_from', 'built' ) ) ) }. Offered where the 3D Earth had no ground: ${ esc( num( total( 'city', 'offer' ) ) ) }, taken: ${ esc( num( total( 'city', 'offer_open' ) ) ) }. Every visit there, from the game or straight. Counted since 2026-12-22.</p></div>
 				<div class="card" id="problems"><h2>Problems</h2>${ bars( named( 'problem', PROBLEMS ), num, PROBLEMS.length ) }<p class="note">Map ones once a visit at most; the others each time.</p></div>
 				<div class="card"><h2>Leaderboard, pass and levels</h2>${ facts( [
 					[ 'Leaderboard opened', num( total( 'board', 'open' ) ), '' ],
@@ -757,10 +789,10 @@
 				<div class="card"><h2>When people load in <span class="muted">(your time)</span></h2>${ hourChart( byHour, offset ) }</div>
 				<div class="card" id="sources"><h2>Where they come from</h2>${ bars( cameFrom( rows ).counts, num, 10 ) }<p class="note">Each visit once: by its link's tag when it has one (?ref=<i>name</i> or ?utm_source=<i>name</i>, as ChatGPT adds utm_source=chatgpt.com to its links, or your worlddrive.app/?ref=instagram), else by the site that sent it; direct is neither. A tagged link opened in an app that sends no site (ChatGPT's, Instagram's) counts by its tag, not as direct.${ cameFrom( rows ).estimated ? ' Days before this count began (December 2026) are estimated from the sites and tags counted apart then.' : '' }</p></div>
 				<div class="card" id="countries"><h2>Countries</h2>${ bars( countries( keys( 'country' ) ), num, 15, true, shares( countries( keys( 'country' ) ) ) ) }<p class="note">Visits by the country Cloudflare says they came from (counted since 2026-12-06). Only a tally a day: no address, no cookie.</p></div>
-				<div class="card wide" id="rides"><h2>Rides compared</h2>${ ridesTable }</div>
+				<div class="card wide" id="rides"><h2>Rides compared <span class="muted">(without City Drive)</span></h2>${ ridesTable }</div>
 				<div class="card" id="ch-played"><h2>Challenges played</h2>${ challengeFacts }<p class="note">Each step's share of the one before: where it falls is where challenges lose people.</p></div>
 				<div class="card wide" id="board-finishes"><h2>Leaderboard finishes</h2>${ boardCard( days, { total, earlier, keys, dailyKey, daily }, boards ) }</div>
-				<div class="card"><h2>Play time by ride</h2>${ bars( renamed( 'play' ), hours, 12 ) }</div>
+				<div class="card"><h2>Play time by ride <span class="muted">(without City Drive)</span></h2>${ bars( renamed( 'play' ), hours, 12 ) }</div>
 				<div class="card"><h2>Rides dropped in with</h2>${ bars( renamed( 'ride' ), num, 12 ) }</div>
 				<div class="card"><h2>Start spots dropped in at</h2>${ bars( new Map( [ ...keys( 'dropin' ) ].map( ( [ k, v ] ) => [ k === 'other' ? 'Elsewhere (search or pin)' : OFF_EARTH.includes( k ) ? capital( WORLDS[ k ].the ) : pretty( k ), v ] ) ), num, 12 ) }</div>
 				<div class="card"><h2>Garage changes by part <span class="muted">(${ num( garageOpens ) } opens)</span></h2>${ bars( renamed( 'garage_edit' ), num, 10 ) }</div>
@@ -838,7 +870,7 @@
 	// What to work on, read from the period's counts: [ { level: 'fix' | 'watch' | 'good', title,
 	// why, action, weight } ], the most pressing first. Plain rules with thresholds, each only when
 	// there's enough behind it to mean something.
-	function advice( { visits, visitsBefore, play, playBefore, steps, worst, total, earlier, comparable, comparableNew, rideRows, worldPlay, loads, enough } ) {
+	function advice( { visits, visitsBefore, play, playBefore, inGame, steps, worst, total, earlier, comparable, comparableNew, rideRows, loads, enough } ) {
 
 		const list = [];
 		const add = ( level, weight, title, why, action ) => list.push( { level, weight, title, why, action } );
@@ -847,7 +879,7 @@
 
 		// Where the funnel loses the most.
 		const FUNNEL_ADVICE = {
-			'Globe shown': [ 'Visitors leave before the globe even shows', 'Loading is the first thing to speed up: see Load time. Show something to look at sooner (a picture of the globe), and load the rest after.' ],
+			'Globe or City Drive shown': [ 'Visitors leave before the globe even shows', 'Loading is the first thing to speed up: see Load time. Show something to look at sooner (a picture of the globe), and load the rest after.' ],
 			'A place pinned': [ 'Visitors see the globe but don\'t pick a place', 'Make the first pick easier: a big "Surprise me" or "Drive somewhere famous" button, featured spots on the globe, or drop first-time visitors straight into a start spot.' ],
 			'A drop-in started': [ 'People pin a place but don\'t press Drive here', 'Make Drive here bigger and brighter by the pin, or start the drop-in on its own after a pin. Check nothing (the free-drive limit, a sign-in) is in the way.' ],
 			'Driving': [ 'Drop-ins don\'t turn into driving', 'The ground is too slow to load or fails: see Drop-in time and Problems. A fun loading screen helps people wait; dropping in at a start spot with a known 3D map helps more.' ],
@@ -926,7 +958,7 @@
 		if ( capped >= 20 && opens < capped * 0.3 ) add( 'watch', 26, `${ num( capped ) } visits hit the free Earth limit`, `They got no Earth drive, but the pass's sheet was opened only ${ num( opens ) } times.`, 'This is the best moment to offer the pass: make "Get more Earth drives" the first button on the limit\'s notice, with the day pass\'s price.' );
 
 		// Playing together.
-		if ( play >= 3600 && total( 'play_with_others' ) / play < 0.05 ) add( 'watch', 18, 'Almost everyone drives alone', `Only ${ pc( total( 'play_with_others' ), play ) }% of play time had another driver in the room.`, 'Make Invite friends easy to find, show where others are driving now on the globe, and drop new players where others are.' );
+		if ( inGame >= 3600 && total( 'play_with_others' ) / inGame < 0.05 ) add( 'watch', 18, 'Almost everyone drives alone', `Only ${ pc( total( 'play_with_others' ), inGame ) }% of play time outside City Drive had another driver in the room.`, 'Make Invite friends easy to find, show where others are driving now on the globe, and drop new players where others are.' );
 
 		// Garage.
 		const opensGarage = total( 'garage_open' );
