@@ -245,7 +245,7 @@ describe( 'World Drive\'s screens on a phone', () => {
 
 	} );
 
-	test( 'the worlds, with one\'s sheet up: all thirteen and Drive in reach', async () => {
+	test( 'the worlds, with one\'s sheet up: all thirteen (in a row that scrolls, upright) and Drive in reach', async () => {
 
 		await newPage( { galaxy: true } );
 		await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 90000 } );

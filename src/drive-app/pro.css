@@ -582,6 +582,28 @@ dialog#pass {
 
 }
 
+/* A short phone (an iPhone in Safari): a lower picture, and the two smaller ways to buy side by side
+   under the main one, or there was no room left to read what the pass has. */
+@media ( max-width: 520px ) and ( max-height: 740px ) and ( orientation: portrait ) {
+
+	#pass .hero {
+		aspect-ratio: auto;
+		height: 128px;
+	}
+
+	#pass .buy-options .primary {
+		order: -1;
+		flex-basis: 100%;
+	}
+
+	#pass .buy-options .buy:not( .primary ) {
+		flex: 1 1 120px;
+		padding: 10px 6px;
+		font-size: 15px;
+	}
+
+}
+
 /* The Garage: the ride turning on the left, its choices on the right; on a phone, one above the
    other, filling the screen. */
 dialog#garage {
