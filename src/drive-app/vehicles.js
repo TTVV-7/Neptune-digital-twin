@@ -93,7 +93,7 @@ export async function loadVehicles() {
 
 // glTF's see-through glass (KHR_materials_transmission) left out of what `loader` loads: three.js draws
 // everything behind such a window a second time, the whole city or the whole of the Earth's tiles, for
-// as long as one's in view. The pickup, the muscle car and the racer have it, and all three made each
+// as long as one's in view. The pickup, the Cyber muscle and the Formula racer have it, and all three made each
 // frame cost twice as much. Their glass is part see-through without it (its opacity).
 export function plainGlass( loader ) {
 
