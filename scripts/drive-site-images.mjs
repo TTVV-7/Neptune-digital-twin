@@ -25,6 +25,10 @@
 //   for by name; `moon tycho plato` draws just those places' cards, `mars hub` just Mars's own, and
 //   `moon hub mars korolev` some of each (`vesta`, or `ceres`, alone draws all of that world's).
 //
+// - searches: og/<slug>.png for the pages for what people search for (drive/site/topics.js) and
+//   og/city-<slug>.png for City Drive's cities (drive/site/cities.js): each page's own picture
+//   (drive/public/site/, the game's own), or the game's hero where it has none, under its words.
+//
 // Run it after changing the places (a new page gets its card) or the look. Needs Playwright with
 // Chromium for the cards, as the tests do; it starts World Drive's dev server (with no Maps key) on
 // TEST_VITE_PORT or 5536 and loads nothing from anywhere else.
@@ -34,6 +38,8 @@ import { createRequire } from 'node:module';
 import sharp from 'sharp';
 import { WORLD_SITES } from '../drive/site/build.js';
 import { PLACES } from '../drive/site/places.js';
+import { CITIES } from '../drive/site/cities.js';
+import { TOPICS } from '../drive/site/topics.js';
 import { OFF_EARTH, onWorld, WORLDS } from '../src/drive-app/worlds.js';
 import { startVite } from './worker-harness.mjs';
 
@@ -297,13 +303,13 @@ for ( const word of asked ) {
 		naming = word;
 		if ( ! worldsAsked.has( word ) ) worldsAsked.set( word, [] );
 
-	} else if ( word === 'icons' || word === 'cards' || word === 'build' ) {
+	} else if ( word === 'icons' || word === 'cards' || word === 'build' || word === 'searches' ) {
 
 		naming = null;
 
 	} else if ( ! naming ) {
 
-		throw new Error( `${ word } isn't icons, cards, build or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
+		throw new Error( `${ word } isn't icons, cards, build, searches or a world (${ OFF_EARTH.join( ', ' ) }): name the world before its places` );
 
 	} else {
 
@@ -318,6 +324,7 @@ for ( const word of asked ) {
 if ( wanted( 'icons' ) ) await drawIcons();
 if ( wanted( 'cards' ) ) await drawCards();
 if ( wanted( 'build' ) ) await drawBuildCard();
+if ( wanted( 'searches' ) ) await drawSearchCards();
 for ( const [ world, named ] of worldsAsked ) await drawWorld( world, named.length ? named : [ 'hub', ...WORLD_SITES[ world ].pages.map( place => place.slug ) ] );
 
 async function drawIcons() {
@@ -480,6 +487,63 @@ function buildHtml( heroUrl ) {
 
 // In the page: the car alone, lit as World Drive lights it, on nothing (see-through), as a PNG's
 // data URL. three.js's classes come from the objects window.drive holds.
+// The cards of the pages for what people search for (topics.js) and of the cities (cities.js).
+async function drawSearchCards() {
+
+	const { chromium } = require( 'playwright' );
+	const browser = await chromium.launch();
+	try {
+
+		const card = await browser.newPage( { viewport: { width: CARD[ 0 ], height: CARD[ 1 ] } } );
+		await card.route( /^https?:\/\//, route => route.abort() );
+		const cards = [
+			...TOPICS.map( topic => ( { file: topic.slug.replace( /\//g, '-' ), title: topic.heading ?? topic.title, picture: topic.picture, chip: { 'virtual-cycling': 'With the Supporter Pass', 'google-maps-driving-simulator': 'One free try' }[ topic.slug ] ?? 'Free in your browser' } ) ),
+			...CITIES.length ? [ { file: 'cities', title: 'Drive a real city', picture: CITIES[ 0 ].picture, chip: 'Free in your browser' } ] : [],
+			...CITIES.map( city => ( { file: `city-${ city.slug }`, title: city.title, picture: city.picture, chip: 'Free in your browser' } ) ),
+		];
+		for ( const { file, title, picture, chip } of cards ) {
+
+			const from = picture ? new URL( `site/${ picture.file }`, PUBLIC ) : HERO;
+			const photo = await sharp( from.pathname ).resize( CARD[ 0 ], CARD[ 1 ], { fit: 'cover' } ).png().toBuffer();
+			await card.setContent( searchCardHtml( { title, chip, narrow: ! picture, photo: `data:image/png;base64,${ photo.toString( 'base64' ) }` } ) );
+			await card.evaluate( () => document.fonts.ready );
+			const shot = await card.screenshot( { type: 'png' } );
+			// (The hero is a photograph all over: drawn as og/world-drive.png is, to stay small.)
+			const png = picture ? await smallPng( shot ) : await sharp( shot ).png( { palette: true, compressionLevel: 9, colours: 96, quality: 60, dither: 0, effort: 10 } ).toBuffer();
+			writeFileSync( new URL( `og/${ file }.png`, PUBLIC ), png );
+			console.log( `Drew og/${ file }.png (${ Math.round( png.length / 1000 ) } kB)` );
+
+		}
+
+	} finally {
+
+		await browser.close();
+
+	}
+
+}
+
+// narrow: over the hero, whose car starts halfway across.
+function searchCardHtml( { title, chip, photo, narrow } ) {
+
+	return `<!doctype html><html><head><meta charset="utf-8"><style>
+		* { box-sizing: border-box; }
+		html, body { margin: 0; width: ${ CARD[ 0 ] }px; height: ${ CARD[ 1 ] }px; overflow: hidden; }
+		body { position: relative; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+			color: #f4f7fb; background: ${ NAVY } url( ${ photo } ) center / cover no-repeat; }
+		.shade { position: absolute; inset: 0; background: linear-gradient( 90deg, rgba( 4, 7, 14, 0.92 ) 0%, rgba( 4, 7, 14, 0.78 ) 42%, rgba( 4, 7, 14, 0.1 ) 78% ); }
+		${ WORDS_CSS }
+		.place { font-size: ${ narrow ? 56 : title.length > 40 ? 54 : 66 }px;${ narrow ? ' width: 500px;' : '' } }
+	</style></head><body>
+		<div class="shade"></div>
+		<div class="words"><p class="small-logo">World <b>Drive</b></p>
+			<h1 class="place">${ esc( title ) }</h1>
+			<p class="chips"><span>${ esc( chip ) }</span></p></div>
+		<p class="url">worlddrive.app</p>
+	</body></html>`;
+
+}
+
 async function drawCar( { id, size, view } ) {
 
 	const { renderer: shown, scene: world, camera: worldCamera, models } = window.drive;

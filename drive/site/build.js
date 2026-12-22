@@ -2,9 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SPOTS } from '../../src/drive-app/places.js';
+import { cityUrl, SPOTS } from '../../src/drive-app/places.js';
 import { SPOTS_ON } from '../../src/drive-app/world-places.js';
-import { OFF_EARTH, onWorld, OnWorld, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
+import { FREE_OFF_EARTH, OFF_EARTH, onWorld, OnWorld, PASS_WORLDS, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
 import { BUILD_PAGE_SOURCES, buildSeoPages } from './build-pages.js';
 import { GUIDES } from './build-guides.js';
 import { CERES_SITE } from './ceres.js';
@@ -20,6 +20,9 @@ import { BENNU_SITE } from './bennu.js';
 import { MOON_SITE } from './moon.js';
 import { PLACES } from './places.js';
 import { PLAY_PATHS, playPages } from './play-pages.js';
+import { CITIES } from './cities.js';
+import { TOPICS } from './topics.js';
+import { LANGUAGES } from './languages.js';
 import { VESTA_SITE } from './vesta.js';
 import { BUILD_LEGAL_LINKS, buildLegalPages, buildSalesOn, contactDetails, legalPages, missingContact } from './legal.js';
 
@@ -63,10 +66,13 @@ const SOURCES = {
 	places: [ 'drive/site/places.js', 'drive/site/build.js', 'drive/site/site.css', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
 	world: id => [ `drive/site/${ id }.js`, 'drive/site/build.js', 'drive/site/site.css', `src/drive-app/${ id }-places.js` ],
 	topics: [ 'drive/site/build.js', 'drive/site/site.css', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
+	searches: [ 'drive/site/topics.js' ],
+	cities: [ 'drive/site/cities.js' ],
+	languages: [ 'drive/site/languages.js' ],
 	legal: [ 'drive/site/legal.js' ],
 };
 // The footer's credit for the Earth's map and search (each other world's is its own: its `credit`).
-const EARTH_CREDIT = 'World Drive is a free arcade driving game on Google\'s photorealistic 3D map; it isn\'t made or endorsed by Google. Map data © Google and its data providers; place search from Google Maps or © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, as each result says.';
+const EARTH_CREDIT = 'World Drive is an independent arcade driving game; it isn\'t made or endorsed by Google. City Drive is built from open map data, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps. The real 3D Earth is Google\'s photorealistic 3D map. Map data © Google and its data providers; place search from Google Maps or OpenStreetMap, as each result says.';
 
 // Each place with where it is ({ lat, lon }, a start spot's from SPOTS), its page's path and its
 // "Drive here" link.
@@ -77,7 +83,7 @@ export function sitePlaces() {
 		const spot = place.spot ? SPOTS.find( s => s.id === place.spot ) : null;
 		if ( place.spot && ! spot ) throw new Error( `World Drive's page for ${ place.slug } names a start spot that isn't one: ${ place.spot }` );
 		const at = spot ? { lat: spot.lat, lon: spot.lon } : place.at;
-		return { ...place, ...at, path: `/drive/${ place.slug }/`, play: playLink( place ) };
+		return { ...place, ...at, path: `/drive/${ place.slug }/`, play: playLink( place ), city: cityUrl( { name: place.name, ...at } ) };
 
 	} );
 
@@ -135,6 +141,14 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 		{ path: '/space/', file: 'space/index.html', html: spacePage() },
 		{ path: '/multiplayer/', file: 'multiplayer/index.html', html: multiplayerPage() },
 	];
+	// What people search for that isn't a place or a world by name (topics.js), City Drive's cities
+	// (cities.js), and the drive-anywhere page in other languages (languages.js).
+	const searchPages = TOPICS.map( topic => ( { path: `/${ topic.slug }/`, file: `${ topic.slug }/index.html`, html: topicPage( topic ) } ) );
+	const cityPages = CITIES.length ? [
+		{ path: '/cities/', file: 'cities/index.html', html: citiesPage() },
+		...CITIES.map( city => ( { path: cityPath( city ), file: `cities/${ city.slug }/index.html`, html: cityPage( city ) } ) ),
+	] : [];
+	const languagePages = LANGUAGES.map( language => ( { path: `/${ language.code }/`, file: `${ language.code }/index.html`, html: languagePage( language ) } ) );
 	// The privacy policy, terms, refunds and contact pages (legal.js), with who runs World Drive from
 	// the environment.
 	const legal = legalPages( contact ).map( item => ( { path: `/${ item.slug }/`, file: `${ item.slug }/index.html`, html: legalPage( item ) } ) );
@@ -148,6 +162,9 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 		...buildSearchEntries( when ),
 		...earthPages.map( page => ( { path: page.path, date: placesDate } ) ),
 		...topicPages.map( page => ( { path: page.path, date: when( SOURCES.topics ) } ) ),
+		...searchPages.map( page => ( { path: page.path, date: when( SOURCES.searches ) } ) ),
+		...cityPages.map( page => ( { path: page.path, date: when( SOURCES.cities ) } ) ),
+		...languagePages.map( page => ( { path: page.path, date: when( SOURCES.languages ) } ) ),
 		...legal.map( page => ( { path: page.path, date: when( SOURCES.legal ) } ) ),
 		...OFF_EARTH.flatMap( ( id, i ) => {
 
@@ -156,7 +173,7 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 
 		} ),
 	] );
-	return { pages: [ ...earthPages, ...topicPages, ...legal, ...worldPages.flat() ], sitemap };
+	return { pages: [ ...earthPages, ...topicPages, ...searchPages, ...cityPages, ...languagePages, ...legal, ...worldPages.flat() ], sitemap };
 
 }
 
@@ -205,7 +222,7 @@ export const LEGAL_PATHS = [ 'privacy', 'terms', 'refunds', 'contact' ];
 // World Drive Build's own (legal.js's buildLegalPages): /build/terms/ and the rest.
 export const BUILD_LEGAL_PATHS = [ 'terms', 'privacy', 'refunds', 'acceptable-use', 'credits' ];
 // And Build's equipment library and guides (build-pages.js): /build/library/... and /build/<guide>/.
-const PAGES_AT = new RegExp( `^/(${ [ 'drive', 'space', 'multiplayer', ...LEGAL_PATHS, ...OFF_EARTH, ...[ ...BUILD_LEGAL_PATHS, 'library', ...GUIDES.map( guide => guide.slug ) ].map( slug => `build/${ slug }` ) ].join( '|' ) })(/|$)` );
+const PAGES_AT = new RegExp( `^/(${ [ 'drive', 'space', 'multiplayer', 'cities', ...TOPICS.map( topic => topic.slug ), ...LANGUAGES.map( language => language.code ), ...LEGAL_PATHS, ...OFF_EARTH, ...[ ...BUILD_LEGAL_PATHS, 'library', ...GUIDES.map( guide => guide.slug ) ].map( slug => `build/${ slug }` ) ].join( '|' ) })(/|$)` );
 
 // A Vite plugin (vite.drive.config.js): the places' pages, /drive/, each other world's pages and
 // /sitemap.xml in the build and from the dev server, and the home page's lists of places.
@@ -324,8 +341,8 @@ function placePage( place, places ) {
 		<p class="region">${ esc( place.region ) }</p>
 		<h1>${ esc( place.title ) }</h1>
 		<p class="lede">${ esc( place.description ) }</p>
-		<p><a class="go" href="${ esc( place.play ) }">Drive here</a></p>
-		<p class="note">Opens World Drive with ${ esc( place.called ?? place.name ) } pinned on the globe: pick your ride and press <b>Drive here</b> to drop in. Free, in your browser, with nothing to download.</p>
+		<p class="ways"><a class="go" href="${ esc( place.city ) }">Drive here free</a> <a class="small-go" href="${ esc( place.play ) }">Try the real 3D Earth</a></p>
+		<p class="note"><b>Drive here free</b> opens City Drive: the real streets here, built in 3D from the open map in your browser, as often as you like. <b>Try the real 3D Earth</b> pins ${ esc( place.called ?? place.name ) } on the globe, to drive it in Google's photorealistic 3D map: one free try, then it comes with the Supporter Pass.</p>
 	</section>
 	<section>
 		<h2>About ${ esc( place.called ?? place.name ) }</h2>
@@ -345,7 +362,7 @@ function placePage( place, places ) {
 			${ others.map( other => `<li><a href="${ other.path }">${ esc( other.name ) }<span>${ esc( other.region ) }</span></a></li>` ).join( '\n\t\t\t' ) }
 			${ OFF_EARTH.map( worldLink ).join( '\n\t\t\t' ) }
 		</ul>
-		<p>Or anywhere else: search for any city, landmark or address on the globe, type coordinates, or tap the globe to drop a pin.</p>
+		<p>Or anywhere else: <a href="/drive-anywhere/">type any address, city or landmark</a>, or tap the globe to drop a pin.</p>
 	</section>`,
 	} );
 
@@ -357,7 +374,7 @@ function placePage( place, places ) {
 function spacePage() {
 
 	const title = 'Space Driving Game: Drive the Moon, Mars and Asteroids';
-	const description = 'A free space driving game in your browser: drive the real Moon, Mars, Mercury, Venus, Phobos, Deimos, Pluto, Charon, Enceladus, Vesta, Ceres and Bennu in 3D.';
+	const description = 'A free space driving game in your browser: drive the real Moon, Mars, Mercury, Venus, Vesta and Ceres in 3D, and Pluto, Phobos and more with the Supporter Pass.';
 	const worlds = OFF_EARTH.map( id => ( { id, site: WORLD_SITES[ id ], places: worldPlaces( id ), gravity: Math.round( WORLDS[ id ].gravity * 1000 ) / 10 } ) );
 	const data = [
 		breadcrumbs( [ [ NAME, '/' ], [ 'Drive in space', '/space/' ] ] ),
@@ -382,7 +399,7 @@ function spacePage() {
 		description,
 		path: '/space/',
 		card: existsSync( join( PUBLIC, 'og', 'moon.png' ) ) ? '/og/moon.png' : CARD,
-		cardAlt: 'World Drive in space: drive the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu in 3D, free in your browser',
+		cardAlt: 'World Drive in space: drive the Moon, Mars, Mercury, Venus, Vesta, Ceres, Phobos, Deimos, Pluto, Charon, Enceladus and Bennu in 3D, in your browser',
 		data,
 		body: `
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Drive in space</span></nav>
@@ -390,7 +407,7 @@ function spacePage() {
 		<h1>${ esc( title ) }</h1>
 		<p class="lede">World Drive's globe turns to ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }: real worlds, built from NASA's own maps of their ground, that you drive in your browser with nothing to download. Every crater, canyon and mountain is where it really is, and on all but Venus the low gravity turns every bump into a long, slow jump.</p>
 		<p><a class="go" href="${ esc( worlds[ 0 ].places[ 0 ]?.play ?? '/' ) }">Drive on ${ esc( TheWorld( worlds[ 0 ].id ).replace( /^The /, 'the ' ) ) }</a></p>
-		<p class="note">Free, as much as you like: the other worlds have no daily limit. On a computer, a phone or a tablet.</p>
+		<p class="note">${ esc( listed( FREE_OFF_EARTH.map( id => TheWorld( id ) ), 'and' ) ) } are free, with no daily limit. ${ esc( listed( PASS_WORLDS.map( id => TheWorld( id ) ), 'and' ) ) } come with the Supporter Pass. On a computer, a phone or a tablet.</p>
 	</section>
 	<ul class="cards">
 		${ worlds.map( ( { id, site, places, gravity } ) => `<li>
@@ -413,7 +430,7 @@ function spacePage() {
 	</section>
 	<section>
 		<h2>And the Earth</h2>
-		<p>Back home, drive anywhere on Earth in Google's photorealistic 3D map: your own street, Times Square, a pass in the Alps. <a href="/drive/">Places to drive on Earth</a>.</p>
+		<p>Back home, <a href="/drive-anywhere/">drive almost anywhere on Earth free</a>: your own street, Times Square, a pass in the Alps. Or see <a href="/drive/">famous places to drive</a> and <a href="/games/">the games on Mars, the Moon and Ceres</a>.</p>
 	</section>
 	${ howToPlay() }`,
 	} );
@@ -427,7 +444,7 @@ function spacePage() {
 function multiplayerPage() {
 
 	const title = 'Multiplayer Driving Game in Your Browser';
-	const description = 'Drive with friends in World Drive, free in your browser: send a party link and drive together anywhere on Earth, on the Moon or Mars, and race each other\'s ghosts.';
+	const description = 'Drive with friends in your browser: send a party link and drive together on the Moon or Mars free, or on the real 3D Earth, and race each other\'s ghosts.';
 	const data = [
 		breadcrumbs( [ [ NAME, '/' ], [ 'Drive with friends', '/multiplayer/' ] ] ),
 		{
@@ -447,14 +464,15 @@ function multiplayerPage() {
 		description,
 		path: '/multiplayer/',
 		card: CARD,
-		cardAlt: 'World Drive: drive with friends anywhere on Earth or on the Moon, free in your browser',
+		cardAlt: 'World Drive: drive with friends on the Moon, Mars or the real 3D Earth, in your browser',
 		data,
 		body: `
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Drive with friends</span></nav>
 	<section class="hero">
 		<h1>${ esc( title ) }</h1>
-		<p class="lede">World Drive is a free online driving game you play with others in your browser, with nothing to download and no account needed. Drop in anywhere on Earth in photorealistic 3D, or on ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }, and drive with whoever is there, or bring your friends with a link.</p>
+		<p class="lede">World Drive is an online driving game you play with others in your browser, with nothing to download and no account needed. Drop in on ${ listed( FREE_OFF_EARTH.map( id => WORLDS[ id ].the ), 'or' ) }, or on the real 3D Earth, and drive with whoever is there, or bring your friends with a link.</p>
 		<p><a class="go" href="/">Play World Drive</a></p>
+		<p class="note">${ esc( listed( FREE_OFF_EARTH.map( id => TheWorld( id ) ), 'and' ) ) } are free, as often as you like. The real 3D Earth is one free try, then the Supporter Pass. <a href="/drive-anywhere/">City Drive</a>, the free way to drive the Earth, is for one player.</p>
 	</section>
 	<section>
 		<h2>Two ways to drive together</h2>
@@ -596,6 +614,257 @@ ${ css }${ BUILD_CSS }	</style>
 
 }
 
+// --- what people search for (topics.js), City Drive's cities (cities.js) and other languages ---
+
+// The card a page's links unfurl with: its own (scripts/drive-site-images.mjs), else World Drive's.
+function cardFor( name ) {
+
+	return existsSync( join( PUBLIC, 'og', `${ name }.png` ) ) ? `/og/${ name }.png` : CARD;
+
+}
+
+// A picture from drive/public/site/, all of them 1200 × 675 WebP. The one at the top of a page is
+// fetched with it, not lazily: it's what the page is judged as loaded by.
+function picture( { file, alt }, { lazy = false } = {} ) {
+
+	return `<img class="shot" src="/site/${ file }" width="1200" height="675" alt="${ esc( alt ) }"${ lazy ? ' loading="lazy"' : ' fetchpriority="high"' } />`;
+
+}
+
+// The box that takes an address and opens City Drive there: a plain form, so it works with no script
+// (/city/?find=, which City Drive's page searches for: src/drive-app/city/main.js).
+function findBox( { label = 'Where do you want to drive?', placeholder = 'An address, a city, a landmark', button = 'Drive' } = {} ) {
+
+	return `<form class="find" action="/city/" method="get" role="search">
+			<label for="find">${ esc( label ) }</label>
+			<div><input id="find" name="find" type="search" maxlength="120" required autocomplete="off" placeholder="${ esc( placeholder ) }" /><button class="go" type="submit">${ esc( button ) }</button></div>
+		</form>`;
+
+}
+
+function topicPage( topic ) {
+
+	const { slug, title, description, body } = topic;
+	const path = `/${ slug }/`;
+	const under = topic.under && TOPICS.find( other => other.slug === topic.under );
+	const card = cardFor( slug.replace( /\//g, '-' ) );
+	const trail = [ [ NAME, '/' ], ...under ? [ [ under.crumb, `/${ under.slug }/` ] ] : [], [ topic.crumb, path ] ];
+	const listing = ( topic.list ?? [] ).map( slug => TOPICS.find( other => other.slug === slug ) );
+	const data = [
+		breadcrumbs( trail ),
+		{
+			'@context': 'https://schema.org',
+			'@type': listing.length ? 'CollectionPage' : 'WebPage',
+			name: title,
+			description,
+			url: SITE + path,
+			inLanguage: 'en',
+			isPartOf: { '@type': 'WebSite', name: NAME, url: `${ SITE }/` },
+			primaryImageOfPage: SITE + card,
+			...listing.length ? { mainEntity: { '@type': 'ItemList', itemListElement: listing.map( ( item, i ) => ( { '@type': 'ListItem', position: i + 1, url: `${ SITE }/${ item.slug }/`, name: item.crumb } ) ) } } : {},
+		},
+	];
+	return page( {
+		title: `${ title } – ${ NAME }`,
+		social: title,
+		description,
+		path,
+		card,
+		cardAlt: `${ NAME }: ${ topic.heading ?? title }`,
+		data,
+		...slug === 'drive-anywhere' ? { alternates: languageAlternates() } : {},
+		body: `
+	${ crumbs( trail ) }
+	<section class="hero">
+		<h1>${ esc( topic.heading ?? title ) }</h1>
+		<p class="lede">${ topic.lede }</p>
+		${ topic.find ? findBox() : '' }${ topic.go ? `<p><a class="go" href="${ esc( topic.go[ 1 ] ) }">${ esc( topic.go[ 0 ] ) }</a></p>` : '' }
+		${ topic.picture ? picture( topic.picture ) : '' }
+	</section>
+	${ listing.length ? `<ul class="cards">
+		${ listing.map( item => `<li>
+			${ item.picture ? picture( item.picture ) : '' }
+			<h2><a href="/${ item.slug }/">${ esc( item.crumb ) }</a></h2>
+			<p>${ esc( item.blurb ) }</p>
+			<p><a class="small-go" href="${ esc( item.go[ 1 ] ) }">Play</a></p>
+		</li>` ).join( '\n\t\t' ) }
+	</ul>` : '' }
+	${ body.map( sectionHtml ).join( '\n\t' ) }
+	${ slug === 'drive-anywhere' ? `<section>
+		<h2>In other languages</h2>
+		<p>${ LANGUAGES.map( language => `<a href="/${ language.code }/" lang="${ language.code }" hreflang="${ language.code }">${ esc( language.name ) }</a>` ).join( ' · ' ) }</p>
+	</section>` : '' }`,
+	} );
+
+}
+
+function sectionHtml( { h, html } ) {
+
+	return `<section>
+		<h2>${ esc( h ) }</h2>
+		${ html }
+	</section>`;
+
+}
+
+function crumbs( trail ) {
+
+	return `<nav class="crumbs" aria-label="Breadcrumb">${ trail.map( ( [ name, path ], i ) => i === trail.length - 1 ? `<span aria-current="page">${ esc( name ) }</span>` : `<a href="${ path }">${ esc( name ) }</a>` ).join( ' <span aria-hidden="true">›</span> ' ) }</nav>`;
+
+}
+
+function cityPath( city ) {
+
+	return `/cities/${ city.slug }/`;
+
+}
+
+// A start in one of the cities: City Drive there, driving at once.
+function cityStart( { name, lat, lon } ) {
+
+	return cityUrl( { name, lat, lon } );
+
+}
+
+function citiesPage() {
+
+	const title = 'City Driving Game: Drive Real Cities Free';
+	const description = `Pick a real city and drive its streets in 3D, free in your browser: ${ listed( CITIES.slice( 0, 5 ).map( city => city.name ), 'and' ) } to start with, or any other city.`;
+	const trail = [ [ NAME, '/' ], [ 'Cities', '/cities/' ] ];
+	return page( {
+		title: `${ title } – ${ NAME }`,
+		social: title,
+		description,
+		path: '/cities/',
+		card: cardFor( 'cities' ),
+		cardAlt: `${ NAME }: drive real cities in 3D, free in your browser`,
+		data: [
+			breadcrumbs( trail ),
+			{
+				'@context': 'https://schema.org',
+				'@type': 'CollectionPage',
+				name: title,
+				description,
+				url: `${ SITE }/cities/`,
+				inLanguage: 'en',
+				isPartOf: { '@type': 'WebSite', name: NAME, url: `${ SITE }/` },
+				mainEntity: { '@type': 'ItemList', itemListElement: CITIES.map( ( city, i ) => ( { '@type': 'ListItem', position: i + 1, url: SITE + cityPath( city ), name: city.name } ) ) },
+			},
+		],
+		body: `
+	${ crumbs( trail ) }
+	<section class="hero">
+		<h1>Drive a real city</h1>
+		<p class="lede">City Drive builds a city's real streets in 3D, in your browser, and drops you on one of them with traffic, people and police about. Free, as often as you like.</p>
+		${ findBox( { label: 'Type any city, or pick one below', placeholder: 'A city, a street, an address' } ) }
+	</section>
+	<ul class="cards">
+		${ CITIES.map( ( city, i ) => `<li>
+			${ picture( city.picture, { lazy: i > 1 } ) }
+			<h2><a href="${ cityPath( city ) }">${ esc( city.name ) }</a></h2>
+			<p>${ esc( city.line ) }</p>
+			<p><a class="small-go" href="${ esc( cityStart( city.start ) ) }">Drive ${ esc( city.name ) }</a></p>
+		</li>` ).join( '\n\t\t' ) }
+	</ul>
+	<section>
+		<h2>Why these cities?</h2>
+		<p>Each one was opened and driven before it went on this list. The rest of the world works the same way, and is only as detailed as the open map there. <a href="/drive-anywhere/">More on driving anywhere</a>, or see <a href="/drive/">famous roads and landmarks</a>.</p>
+	</section>`,
+	} );
+
+}
+
+function cityPage( city ) {
+
+	const path = cityPath( city );
+	const trail = [ [ NAME, '/' ], [ 'Cities', '/cities/' ], [ city.name, path ] ];
+	const card = cardFor( `city-${ city.slug }` );
+	return page( {
+		title: `${ city.title } – ${ NAME }`,
+		social: city.title,
+		description: city.description,
+		path,
+		card,
+		cardAlt: `${ city.name } in World Drive's City Drive`,
+		data: [
+			breadcrumbs( trail ),
+			{
+				'@context': 'https://schema.org',
+				'@type': 'WebPage',
+				name: city.title,
+				description: city.description,
+				url: SITE + path,
+				inLanguage: 'en',
+				isPartOf: { '@type': 'WebSite', name: NAME, url: `${ SITE }/` },
+				primaryImageOfPage: SITE + card,
+				about: { '@type': 'City', name: city.name, geo: { '@type': 'GeoCoordinates', latitude: city.start.lat, longitude: city.start.lon } },
+			},
+		],
+		body: `
+	${ crumbs( trail ) }
+	<section class="hero">
+		<h1>${ esc( city.title ) }</h1>
+		<p class="lede">${ esc( city.lede ) }</p>
+		<p><a class="go" href="${ esc( cityStart( city.start ) ) }">Drive ${ esc( city.name ) } free</a></p>
+		<p class="note">Opens City Drive at ${ esc( city.start.name ) }. The city is built in your browser while you wait, a minute or so on most computers. Nothing to download, no account.</p>
+		${ picture( city.picture ) }
+	</section>
+	${ city.body.map( sectionHtml ).join( '\n\t' ) }
+	<section>
+		<h2>Somewhere else in ${ esc( city.name ) }?</h2>
+		${ findBox( { label: 'Type a street, an address or a landmark', placeholder: city.ask } ) }
+	</section>
+	<section>
+		<h2>More cities</h2>
+		<ul class="places">
+			${ CITIES.filter( other => other !== city ).map( other => `<li><a href="${ cityPath( other ) }">${ esc( other.name ) }<span>${ esc( other.country ) }</span></a></li>` ).join( '\n\t\t\t' ) }
+			<li><a href="/moon/">The Moon<span>Free, in a sixth of the gravity</span></a></li>
+		</ul>
+	</section>`,
+	} );
+
+}
+
+// The drive-anywhere page in each language and in English, each naming all the others (hreflang only
+// counts when both sides say so).
+function languageAlternates() {
+
+	return [ { lang: 'en', path: '/drive-anywhere/' }, ...LANGUAGES.map( ( { code } ) => ( { lang: code, path: `/${ code }/` } ) ), { lang: 'x-default', path: '/drive-anywhere/' } ];
+
+}
+
+function languagePage( language ) {
+
+	const { code, title, description, body } = language;
+	const path = `/${ code }/`;
+	const card = cardFor( 'drive-anywhere' );
+	return page( {
+		title: `${ title } – ${ NAME }`,
+		social: title,
+		description,
+		path,
+		card,
+		cardAlt: `${ NAME }: ${ title }`,
+		lang: code,
+		playWords: language.play,
+		alternates: languageAlternates(),
+		data: [
+			breadcrumbs( [ [ NAME, '/' ], [ language.name, path ] ] ),
+			{ '@context': 'https://schema.org', '@type': 'WebPage', name: title, description, url: SITE + path, inLanguage: code, isPartOf: { '@type': 'WebSite', name: NAME, url: `${ SITE }/` } },
+		],
+		body: `
+	${ crumbs( [ [ NAME, '/' ], [ language.name, path ] ] ) }
+	<section class="hero">
+		<h1>${ esc( title ) }</h1>
+		<p class="lede">${ esc( language.lede ) }</p>
+		${ findBox( language.find ) }
+		${ picture( { file: 'city-street.webp', alt: language.pictureAlt } ) }
+	</section>
+	${ body.map( sectionHtml ).join( '\n\t' ) }`,
+	} );
+
+}
+
 // Another world among the Earth's places, in each one's list of the others.
 function worldLink( id ) {
 
@@ -636,7 +905,7 @@ function hubPage( places ) {
 	<nav class="crumbs" aria-label="Breadcrumb"><a href="/">World Drive</a> <span aria-hidden="true">›</span> <span aria-current="page">Places to drive</span></nav>
 	<section class="hero">
 		<h1>Places to drive</h1>
-		<p class="lede">World Drive drops you into Google's photorealistic 3D map of the real world, anywhere on Earth. These are a few places to start: each opens the game with the place pinned on the globe.</p>
+		<p class="lede">Famous roads, bridges and squares to start with. Drive them free in City Drive, built in 3D from the open map, or in Google's photorealistic 3D map (one free try, then the Supporter Pass).</p>
 		<p><a class="go" href="/">Play World Drive</a></p>
 	</section>
 	<ul class="cards">
@@ -644,10 +913,10 @@ function hubPage( places ) {
 			<h2><a href="${ place.path }">${ esc( place.name ) }</a></h2>
 			<p class="region">${ esc( place.region ) }</p>
 			<p>${ esc( place.description ) }</p>
-			<p><a class="small-go" href="${ esc( place.play ) }">Drive here</a></p>
+			<p><a class="small-go" href="${ esc( place.city ) }">Drive here free</a></p>
 		</li>` ).join( '\n\t\t' ) }
 	</ul>
-	<p>Or anywhere else: search for any city, landmark or address on the globe, type coordinates, or tap the globe to drop a pin.</p>
+	<p>Or anywhere else: <a href="/drive-anywhere/">type any address, city or landmark</a>.</p>
 	<section>
 		<h2>And ${ listed( OFF_EARTH.map( id => WORLDS[ id ].the ), 'and' ) }</h2>
 		${ OFF_EARTH.map( id => `<p>${ WORLD_SITES[ id ].others }</p>` ).join( '\n\t\t' ) }
@@ -690,7 +959,7 @@ function worldPage( id, place, places ) {
 		description: place.description,
 		path: place.path,
 		card,
-		cardAlt: `${ place.name } ${ on } in World Drive: drive it in 3D, free in your browser`,
+		cardAlt: `${ place.name } ${ on } in World Drive: drive it in 3D, in your browser`,
 		data,
 		credit: site.credit,
 		body: `
@@ -700,7 +969,7 @@ function worldPage( id, place, places ) {
 		<h1>${ esc( place.title ) }</h1>
 		<p class="lede">${ esc( place.description ) }</p>
 		<p><a class="go" href="${ esc( place.play ) }">Drive here</a></p>
-		<p class="note">Opens World Drive ${ on } with ${ esc( called ) } pinned on the globe: pick your ride and press <b>Drive here</b> to drop in. Free, in your browser, with nothing to download.</p>
+		<p class="note">Opens World Drive ${ on } with ${ esc( called ) } pinned on the globe: pick your ride and press <b>Drive here</b> to drop in. ${ worldPrice( id ) }</p>
 	</section>
 	<section>
 		<h2>About ${ esc( called ) }</h2>
@@ -779,7 +1048,7 @@ function worldHubPage( id, places ) {
 		<h1>Drive ${ on }</h1>
 		<p class="lede">${ esc( site.lede ) }</p>
 		<p><a class="go" href="${ esc( first.play ) }">Drive ${ on }</a></p>
-		<p class="note">Opens World Drive ${ on } with ${ esc( first.called ?? first.name ) }, ${ esc( site.first ) }, pinned on the globe: press <b>Drive here</b> to drop in there, or pick anywhere else. Free, in your browser, with nothing to download.</p>
+		<p class="note">Opens World Drive ${ on } with ${ esc( first.called ?? first.name ) }, ${ esc( site.first ) }, pinned on the globe: press <b>Drive here</b> to drop in there, or pick anywhere else. ${ worldPrice( id ) }</p>
 	</section>
 	<section>
 		<h2>The real ${ esc( WORLDS[ id ].name ) }, from ${ esc( site.from ?? 'NASA\'s maps' ) }</h2>
@@ -818,6 +1087,14 @@ function latLon( { lat, lon } ) {
 
 }
 
+// What a world costs, for its pages: the free worlds are free and unlimited, the others (worlds.js's
+// PASS_WORLDS) come with the Supporter Pass.
+function worldPrice( id ) {
+
+	return WORLDS[ id ].pass ? 'It comes with the Supporter Pass, and runs in your browser with nothing to download.' : 'Free, in your browser, with nothing to download.';
+
+}
+
 function howToPlay() {
 
 	return `<section>
@@ -831,19 +1108,21 @@ function howToPlay() {
 // The page round `body`: the head every page has (title, description, canonical address, the
 // pictures links unfurl with, icons, structured data) and the header and footer, with the credits
 // for the Earth's map or, on another world's pages, that world's.
-function page( { title, social, description, path, card, cardAlt, data, body, credit = EARTH_CREDIT } ) {
+// lang and alternates: a page in another language, and the same page in the others ({ lang, path },
+// languages.js), for hreflang.
+function page( { title, social, description, path, card, cardAlt, data, body, credit = EARTH_CREDIT, lang = 'en', alternates = [], playWords = 'Play free' } ) {
 
 	const url = SITE + path;
 	const css = readFileSync( join( HERE, 'site.css' ), 'utf8' );
 	return `<!doctype html>
-<html lang="en">
+<html lang="${ lang }">
 <head>
 	<meta charset="utf-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
 	<title>${ esc( title ) }</title>
 	<meta name="description" content="${ esc( description ) }" />
 	<link rel="canonical" href="${ url }" />
-	<meta name="theme-color" content="#070c16" />
+${ alternates.map( other => `	<link rel="alternate" hreflang="${ other.lang }" href="${ SITE + other.path }" />\n` ).join( '' ) }	<meta name="theme-color" content="#070c16" />
 	<meta property="og:site_name" content="${ NAME }" />
 	<meta property="og:type" content="website" />
 	<meta property="og:title" content="${ esc( social ) }" />
@@ -871,13 +1150,14 @@ ${ css }	</style>
 <body>
 <header class="top">
 	<a class="brand" href="/"><img src="/icons/mark-64.png" width="32" height="32" alt="" />World <b>Drive</b></a>
-	<a class="play" href="/">Play free</a>
+	<a class="play" href="/">${ esc( playWords ) }</a>
 </header>
 <main>
 ${ body }
 </main>
 <footer>
 	<p><a href="/">Play World Drive</a> · <a href="/drive/">All places to drive</a> · ${ OFF_EARTH.map( id => `<a href="/${ id }/">Drive ${ onWorld( id ) }</a>` ).join( ' · ' ) }</p>
+	<p><a href="/drive-anywhere/">Drive anywhere</a>${ CITIES.length ? ' · <a href="/cities/">Cities</a>' : '' } · <a href="/google-maps-driving-simulator/">Google Maps driving simulator</a> · <a href="/games/">Space games</a> · <a href="/virtual-cycling/">Virtual cycling</a> · <a href="/multiplayer/">Drive with friends</a></p>
 	<p><a href="/privacy/">Privacy</a> · <a href="/terms/">Terms</a> · <a href="/refunds/">Refunds</a> · <a href="/contact/">Contact</a></p>
 	<p>${ credit }</p>
 </footer>

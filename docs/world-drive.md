@@ -11242,11 +11242,8 @@ other planets?") and from each other. The home page's title stays the Earth's.
 ### What a search engine reads
 
 - **The home page's head** (`drive/index.html`). A title that says what it is ("World Drive – Drive
-  Anywhere on Earth in 3D | Free Browser Driving Game"; with the Moon it would be over 70
-  characters, so the other worlds are in the description instead) and a description of about 160
-  characters, the most important first ("Drive anywhere on Earth in photorealistic 3D, or on the
-  Moon, Mars, Vesta and Ceres: ...", 166 characters, of the 170 the test allows; its old ", no
-  download" gone to make room for Mars) ([title
+  Anywhere on Earth, Free 3D Driving Game"; the other worlds are in the description instead) and a
+  description of about 160 characters, the most important first ([title
   links](https://developers.google.com/search/docs/appearance/title-link),
   [snippets](https://developers.google.com/search/docs/appearance/snippet)); the canonical address
   `https://worlddrive.app/`, so a party's link (`?party=`) or a place's (`?spot=`) counts as the
@@ -11291,6 +11288,41 @@ other planets?") and from each other. The home page's title stays the Earth's.
   6 s note then says the server couldn't be reached (the developer's "No Google 3D tiles here" note
   is only for other addresses), as it does for a visitor whose `/api/config` didn't answer.
 
+### Pages for what people search for
+
+In the three months to December 2026 nearly every Google click was someone typing "world drive": the
+pages told Google about places and worlds, and nothing about what the game is for. So since 2026-12-22
+there are pages for the searches themselves, each with its own words and checked against the game:
+
+- **`drive/site/topics.js`**: `/drive-anywhere/` (your own street, with a box that takes an address),
+  `/google-maps-driving-simulator/` (Google's 3D map beside City Drive, and that World Drive isn't
+  Google's), `/games/` with `/games/mars-tycoon/`, `/games/moon-base/` and `/games/ceres-ball/` (the
+  short addresses for Reels, `/mars-tycoon` and the rest, still send people straight in and stay out of
+  search), and `/virtual-cycling/` (which says first that it needs the Supporter Pass).
+- **`drive/site/cities.js`**: `/cities/` and a page a city. Only cities someone has opened in City Drive
+  and looked at, with a picture from the game and words true of what's there. A few that differ, never
+  one for every town (doorway pages, as below).
+- **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
+  `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
+
+`build.js` makes them (`topicPage`, `cityPage`, `languagePage`). Their pictures are in
+`drive/public/site/` (1200 x 675 WebP, the game's own, never Google's tiles) and their cards are drawn by
+`node scripts/drive-site-images.mjs searches`.
+
+**The box** is a plain form to `/city/?find=<words>`. City Drive looks the words up as if they'd been
+typed in its menu and shows what it found, building no city until one is picked; when there's only one
+place by that name it goes straight there. `/city/` itself stays out of search (it's the game, with
+nothing to read), and has a card and words of its own for links people share.
+
+**What's free** has to be said the same way everywhere: City Drive and the free worlds are free and
+unlimited; the real 3D Earth is one free try and then the Supporter Pass; the pass worlds come with the
+pass. The test fails a page that mentions Google's photorealistic map without saying so.
+
+**Telling Bing** (`scripts/indexnow.mjs`, in `npm run deploy:drive`): before a deploy it compares the
+build's sitemap with the live one, and after it sends the new and newly dated addresses to
+[IndexNow](https://www.indexnow.org), which Bing reads. It never fails a deploy. Google doesn't take
+part: it reads the sitemap, which was submitted in Search Console on 2026-12-21.
+
 ### The places' pages
 
 `/drive/` lists them; each place has its own at `/drive/<slug>/`: one for each start spot and five
@@ -11304,7 +11336,8 @@ makes them as they're asked for), with their styles in the page and no script, s
 Each has its canonical address, its own link card, breadcrumbs (`BreadcrumbList`, and a `WebPage`
 about the place with its coordinates), a big **Drive here**, links to every other place and home.
 
-**Drive here** opens the game with the place pinned: `/?spot=<id>` for a start spot,
+The big button, **Drive here free**, opens City Drive there (`cityUrl`). The one beside it, **Try the
+real 3D Earth**, opens the game with the place pinned: `/?spot=<id>` for a start spot,
 `/?at=<lat>,<lon>&name=...&region=...&heading=...` for the others (`linkedPlace` in
 `src/drive-app/places.js`, which works for any place). The visit and the robot check come first, as
 always; once the globe is up it flies there and pins it (on Google's tiles once their root has
