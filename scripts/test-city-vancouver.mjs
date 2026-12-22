@@ -108,3 +108,25 @@ test( 'the Gastown block takes the place of what the file has there, and nothing
 	}
 
 } );
+
+test( 'no building stands across a street', () => {
+
+	const read = name => JSON.parse( readFileSync( new URL( `../drive/public/cities/${ name }`, import.meta.url ) ) );
+	const city = read( 'vancouver.json' ), cells = new Map(), C = 400;
+	const inside = ( ring, x, y ) => { let hit = false; for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > y ) !== ( ring[ j + 1 ] > y ) && x < ( ring[ j ] - ring[ i ] ) * ( y - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) hit = ! hit; return hit; };
+	for ( const [ ring, base ] of [ ...city.buildings, ...read( 'vancouver.more.json' ), ...read( 'vancouver.infill.json' ) ] ) {
+
+		if ( base >= 30 ) continue;
+		const xs = ring.filter( ( v, i ) => i % 2 === 0 ), ys = ring.filter( ( v, i ) => i % 2 );
+		for ( let x = Math.floor( Math.min( ...xs ) / C ); x <= Math.floor( Math.max( ...xs ) / C ); x ++ ) for ( let y = Math.floor( Math.min( ...ys ) / C ); y <= Math.floor( Math.max( ...ys ) / C ); y ++ ) { const key = x * 65536 + y; if ( ! cells.has( key ) ) cells.set( key, [] ); cells.get( key ).push( ring ); }
+
+	}
+
+	const blocked = { major: 0, minor: 0 };
+	for ( const [ line, , kind, heights ] of city.roads ) if ( kind !== 'path' && ! Array.isArray( heights ) ) for ( let i = 0; i + 1 < line.length; i += 2 ) if ( ( cells.get( Math.floor( line[ i ] / C ) * 65536 + Math.floor( line[ i + 1 ] / C ) ) ?? [] ).some( ring => inside( ring, line[ i ], line[ i + 1 ] ) ) ) blocked[ kind ] ++;
+	assert.equal( blocked.major, 0 );
+	// (What's left are the lanes in and under car parks, which the map draws through their roofs.)
+	assert.ok( blocked.minor < 800, `${ blocked.minor } spots` );
+	console.log( '     ', JSON.stringify( blocked ) );
+
+} );

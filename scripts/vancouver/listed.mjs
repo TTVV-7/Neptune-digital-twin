@@ -63,7 +63,34 @@ const covered = ( ring, has ) => { const s = spots( ring ); return s.filter( ( [
 
 const listed = [ ...city.buildings, ...more, ...infill ], there = index( listed );
 const [ halfW, halfH ] = city.size.map( v => v * 5 );
-const kept = made.buildings.filter( b => Math.abs( b[ 0 ][ 0 ] ) < halfW && Math.abs( b[ 0 ][ 1 ] ) < halfH && ( b[ 7 ]?.n || covered( b[ 0 ], there ) >= 0.5 ) );
+const standing = made.buildings.filter( b => Math.abs( b[ 0 ][ 0 ] ) < halfW && Math.abs( b[ 0 ][ 1 ] ) < halfH && ( b[ 7 ]?.n || covered( b[ 0 ], there ) >= 0.5 ) );
+
+// One that would stand in a street the city's files leave open is left out too (they had moved or cut theirs), and theirs
+// put back; not one with its own shape, which may reach a metre or two into a lane.
+const low = index( listed.filter( b => b[ 1 ] < 42 ) ), streets = [];
+for ( const [ line, , kind, heights ] of city.roads ) if ( kind !== 'path' && ! Array.isArray( heights ) ) for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+	const long = Math.hypot( line[ i + 2 ] - line[ i ], line[ i + 3 ] - line[ i + 1 ] ), n = Math.max( 1, Math.round( long / 30 ) );
+	for ( let k = 0; k < n; k ++ ) {
+
+		const t = ( k + 0.5 ) / n, x = line[ i ] + t * ( line[ i + 2 ] - line[ i ] ), y = line[ i + 1 ] + t * ( line[ i + 3 ] - line[ i + 1 ] );
+		if ( ! low( x, y ) ) streets.push( [ x, y ] );
+
+	}
+
+}
+
+const spotsBy = new Map();
+for ( const at of streets ) { const key = Math.floor( at[ 0 ] / C ) * 65536 + Math.floor( at[ 1 ] / C ); if ( ! spotsBy.has( key ) ) spotsBy.set( key, [] ); spotsBy.get( key ).push( at ); }
+const inStreet = ring => {
+
+	const [ x0, y0, x1, y1 ] = boundsOf( ring );
+	for ( let x = Math.floor( x0 / C ); x <= Math.floor( x1 / C ); x ++ ) for ( let y = Math.floor( y0 / C ); y <= Math.floor( y1 / C ); y ++ ) if ( ( spotsBy.get( x * 65536 + y ) ?? [] ).some( at => inside( ring, ...at ) ) ) return true;
+	return false;
+
+};
+const kept = standing.filter( b => b[ 7 ]?.n || b[ 1 ] >= 42 || ! inStreet( b[ 0 ] ) );
+console.log( `${ standing.length - kept.length } left out of streets` );
 const ours = index( kept.filter( b => b[ 1 ] < 30 ) ), any = index( kept );
 
 // What's left of the city's own files, in its neighbourhood's look.
