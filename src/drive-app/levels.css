@@ -126,6 +126,24 @@
 	box-shadow: 0 1px 4px rgba( 0, 0, 0, 0.45 );
 }
 
+/* On a phone held upright, a line of its own under the top bar: the name between the bar's buttons is
+   too narrow for the level, its bar and the coins, which lay over the buttons. */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch #drive-ui .xp-hud {
+		top: calc( 59px + env( safe-area-inset-top, 0px ) );
+	}
+
+	body.touch #drive-ui .xp-hud .xp-bar {
+		width: min( 120px, 20vw );
+	}
+
+	body.touch #drive-ui .place {
+		transform: none;
+	}
+
+}
+
 #drive-ui .xp-count {
 	color: var( --ink );
 	font-variant-numeric: tabular-nums;
@@ -225,22 +243,31 @@ html body[data-mode='paused'] #toast {
 }
 
 /* On a phone the speed sits under the top bar: the count goes, and the pop-ups go to the left, under
-   the horn. */
+   the buttons and chips there (beside Get out on its side, where the steering's under them). */
 body.touch #drive-ui .xp-count {
 	display: none;
 }
 
 body.touch #drive-ui .xp-pops {
-	top: calc( 110px + env( safe-area-inset-top, 0px ) );
-	left: 12px;
+	top: calc( 256px + env( safe-area-inset-top, 0px ) );
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
 	max-width: 96px;
 	align-items: flex-start;
 	transform: none;
 }
 
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	body.touch #drive-ui .xp-pops {
+		top: calc( 64px + env( safe-area-inset-top, 0px ) );
+		left: calc( var( --side-left ) + 124px );
+	}
+
+}
+
 body.touch .xp-pop {
 	padding: 3px 7px;
-	font-size: 11px;
+	font-size: 12px;
 	white-space: normal;
 }
 
@@ -593,6 +620,7 @@ button.reward:hover {
 dialog#track {
 	width: min( 600px, calc( 100vw - 24px ) );
 	max-height: min( 86vh, 900px );
+	max-height: min( 86dvh, 900px );
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var( --line );
@@ -892,4 +920,32 @@ dialog#leaderboard .lvl {
 	width: 100%;
 	height: 100%;
 	border-radius: 50%;
+}
+
+/* Fingers, not a mouse: the profile card's rows and links full-size targets, its title's list big
+   enough that a phone doesn't zoom in on it. */
+@media ( pointer: coarse ) {
+
+	#globe-ui .profile :is( .achievements-open, .discoveries-open, .map-open, .coins-open, .track-open ) {
+		min-height: 44px;
+	}
+
+	#globe-ui .profile select {
+		min-height: 44px;
+		font-size: 16px;
+	}
+
+	#globe-ui .profile button.link {
+		min-height: 36px;
+	}
+
+	dialog#track .close {
+		width: 44px;
+		height: 44px;
+	}
+
+	.level-badge.tiny b {
+		font-size: 9px;
+	}
+
 }

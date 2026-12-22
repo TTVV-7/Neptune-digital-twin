@@ -1,6 +1,6 @@
 import './orrery.css';
 import {
-	AdditiveBlending, CanvasTexture, Color, Group, Mesh, PerspectiveCamera, Raycaster, SRGBColorSpace, Scene, SphereGeometry, Sprite,
+	AdditiveBlending, CanvasTexture, Color, Group, Mesh, PerspectiveCamera, Raycaster, RGFormat, RedFormat, SRGBColorSpace, Scene, SphereGeometry, Sprite,
 	SpriteMaterial, TextureLoader, Vector2, Vector3,
 } from 'three';
 import { BELT, BODIES, COMET, DRIVE_BODIES, KUIPER, ORRERY_FILES, OTHER_BODIES, SUN, bodyById, moonsOf, EARTH_GRAVITY } from './orrery-bodies.js';
@@ -979,10 +979,10 @@ export function createOrrery( {
 
 		const loader = new TextureLoader();
 		// A picture into one of a surface's uniforms (and `on`, if it has one, to 1), once it's in.
-		const into = ( url, uniforms, name, on = null, options = {} ) => loader.load( url, texture => {
+		const into = ( url, uniforms, name, on = null, { most = 1024, ...options } = {} ) => loader.load( url, texture => {
 
 			if ( loading.signal.aborted ) return texture.dispose();
-			if ( small ) halve( texture );
+			if ( small ) shrink( texture, most );
 			uniforms[ name ].value?.image?.width === 1 && name === 'map' && uniforms[ name ].value.dispose();
 			uniforms[ name ].value = asSurface( texture, { anisotropy, ...options } );
 			if ( on ) uniforms[ on ].value = 1;
@@ -1012,12 +1012,14 @@ export function createOrrery( {
 				colour: body.colour ?? STAND_IN[ body.id ], rings: rings && ! body.rings.faint ? rings : null,
 			} );
 			// (A giant's moons are specks from here: theirs wait till they're looked at, familyPictures.)
-			const picture = () => into( body.picture, material.uniforms, 'map' );
+			// (On a phone the worlds you can drive on are smaller still till they're picked: sharpen. Not the Earth,
+			// which it opens beside.)
+			const picture = () => into( body.picture, material.uniforms, 'map', null, { most: waitsSharp( body ) ? 512 : 1024 } );
 			const waits = body.parent && ! body.world ? picture : null;
 			if ( ! waits ) picture();
 			if ( body.id === 'earth' ) {
 
-				into( `${ ORRERY_FILES }earth-clouds.webp`, material.uniforms, 'clouds', 'cloudsOn', { colour: false } );
+				into( `${ ORRERY_FILES }earth-clouds.webp`, material.uniforms, 'clouds', 'cloudsOn', { colour: false, format: RedFormat } );
 				into( `${ ORRERY_FILES }earth-lights.webp`, material.uniforms, 'lights', 'lightsOn' );
 
 			}
@@ -1099,16 +1101,28 @@ export function createOrrery( {
 
 	}
 
-	// A phone's biggest pictures, half as big each way (a quarter of its memory).
-	function halve( texture ) {
+	// The worlds sharpen() gives a phone's finer picture to.
+	const waitsSharp = body => !! body.world && body.id !== 'earth';
+
+	// A phone's pictures, no wider than `most` (half as wide is a quarter of the memory).
+	function shrink( texture, most ) {
 
 		const { image } = texture;
-		if ( ! ( image?.width > 1024 ) ) return;
+		if ( ! ( image?.width > most ) ) return;
 		const canvas = document.createElement( 'canvas' );
-		canvas.width = image.width / 2;
-		canvas.height = image.height / 2;
-		canvas.getContext( '2d' ).drawImage( image, 0, 0, canvas.width, canvas.height );
+		canvas.width = most;
+		canvas.height = Math.round( image.height * most / image.width );
+		const context = canvas.getContext( '2d' );
+		context.imageSmoothingQuality = 'high';
+		context.drawImage( image, 0, 0, canvas.width, canvas.height );
 		texture.image = canvas;
+		// The canvas's own memory, given back once the graphics card has the picture.
+		texture.onUpdate = () => {
+
+			canvas.width = canvas.height = 0;
+			texture.onUpdate = null;
+
+		};
 
 	}
 
@@ -1140,8 +1154,8 @@ export function createOrrery( {
 	const smallScreen = () => matchMedia( '(pointer: coarse)' ).matches || Math.min( innerWidth, innerHeight ) <= 520;
 
 	// A picked world up close: how its ground slopes, so its mountains and craters catch the light, and on a
-	// computer its picture four times as fine (the game's own, which it'd fetch to drive there anyway). One world's
-	// at a time, let go as another's picked.
+	// computer its picture four times as fine (the game's own, which it'd fetch to drive there anyway), on a phone the
+	// orrery's at its full size. One world's at a time, let go as another's picked.
 	let fine = null;
 	function sharpen( id ) {
 
@@ -1151,7 +1165,7 @@ export function createOrrery( {
 		if ( ! gl || ! body?.world ) return;
 		const { uniforms } = gl.bodies[ id ].mesh.material;
 		const { loader, anisotropy } = gl;
-		const mine = fine = { id, uniforms, coarse: null, textures: [], timer: setTimeout( () => {
+		const mine = fine = { id, uniforms, flat: uniforms.relief.value, coarse: null, textures: [], timer: setTimeout( () => {
 
 			const take = ( url, options, use ) => loader.load( url, texture => {
 
@@ -1161,13 +1175,14 @@ export function createOrrery( {
 				dirty = true;
 
 			} );
-			if ( WORLDS[ id ].heights ) take( `${ ORRERY_FILES }${ id }-relief.webp`, { colour: false }, texture => {
+			if ( WORLDS[ id ].heights ) take( `${ ORRERY_FILES }${ id }-relief.webp`, { colour: false, format: RGFormat }, texture => {
 
 				uniforms.relief.value = texture;
 				uniforms.reliefOn.value = body.relief ?? 0.7;
 
 			} );
-			if ( ! smallScreen() && ! navigator.connection?.saveData ) take( id === 'earth' ? '/earth/colour.webp' : WORLDS[ id ].picture, {}, texture => {
+			const picture = smallScreen() ? waitsSharp( body ) && body.picture : ! navigator.connection?.saveData && ( id === 'earth' ? '/earth/colour.webp' : WORLDS[ id ].picture );
+			if ( picture ) take( picture, {}, texture => {
 
 				mine.coarse = uniforms.map.value;
 				uniforms.map.value = texture;
@@ -1183,6 +1198,8 @@ export function createOrrery( {
 		if ( ! fine ) return;
 		clearTimeout( fine.timer );
 		fine.uniforms.reliefOn.value = 0;
+		// (Not left holding a slope that's let go of: the next frame would put it back on the graphics card.)
+		fine.uniforms.relief.value = fine.flat;
 		if ( fine.coarse ) fine.uniforms.map.value = fine.coarse;
 		for ( const texture of fine.textures ) texture.dispose();
 		fine = null;

@@ -5,7 +5,7 @@
 
 .lens {
 	position: fixed;
-	right: 10px;
+	right: max( 10px, env( safe-area-inset-right, 0px ) );
 	bottom: var( --lens-bottom, calc( 26px + var( --safe-bottom, 0px ) ) );
 	z-index: 12;
 	display: flex;
@@ -75,6 +75,20 @@ body[data-orrery='open'] .lens {
 
 body.touch .lens-button kbd {
 	display: none;
+}
+
+@media ( pointer: coarse ) {
+
+	.lens-button {
+		min-height: 44px;
+		padding: 6px 14px;
+	}
+
+	.lens-range button {
+		min-height: 40px;
+		padding: 3px 14px;
+	}
+
 }
 
 
@@ -201,7 +215,7 @@ body.touch .lens-button kbd {
 /* A phone: narrower and smaller. On the globe the panel is a sheet over the bottom half, so the lens
    goes to the top right, level with the world's credit at the top left (the page can set --lens-top
    for the exact spot). */
-@media ( max-width: 760px ) {
+@media ( max-width: 760px ) and ( min-height: 521px ), ( max-width: 760px ) and ( orientation: portrait ) {
 
 	.lens {
 		top: var( --lens-top, calc( 84px + env( safe-area-inset-top, 0px ) ) );
@@ -225,11 +239,16 @@ body.touch .lens-button kbd {
 
 /* Driving on a touch screen (any size), the bottom is the driving buttons' and the top right reset
    and Cam: top left, under Globe, Get out and Rocket (it used to sit at Get out's height and cover it). */
-body.touch[data-mode='driving'] .lens {
+body.touch:is( [data-mode='driving'], [data-mode='walking'] ) .lens {
 	top: var( --lens-top-driving, calc( 170px + env( safe-area-inset-top, 0px ) ) );
 	bottom: auto;
-	left: 10px;
+	left: max( 10px, env( safe-area-inset-left, 0px ) );
 	right: auto;
 	flex-direction: column;
 	align-items: flex-start;
+}
+
+/* On foot there's only Globe up there: right under it (at the right it was over JUMP). */
+body.touch[data-mode='walking'] .lens {
+	top: calc( 62px + env( safe-area-inset-top, 0px ) );
 }

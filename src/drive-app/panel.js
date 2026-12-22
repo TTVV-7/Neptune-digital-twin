@@ -171,6 +171,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 			} ) ) );
 			results.hidden = found.length === 0;
+			searchToTop();
 			return;
 
 		}
@@ -190,6 +191,7 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 			say( ! found.length ? `Nothing found for "${ text }". ${ WORDS.earth.none }` : streetOnly( answer ) ? STREET_ONLY_DRIVE : '' );
 			credit( answer );
 			showResults( found );
+			searchToTop();
 
 		} catch ( err ) {
 
@@ -207,6 +209,17 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		if ( ! osm ) return;
 		if ( answer?.provider === 'google' ) osm.textContent = searchCredit( answer );
 		else osm.replaceChildren( ...osmCredit.cloneNode( true ).childNodes );
+
+	}
+
+	// What was found, in sight: on a phone the search is near the foot of the panel's short sheet, its
+	// answers under the edge of it. (The panel's own scroll, never the page's.)
+	function searchToTop() {
+
+		const sheet = root.querySelector( '.panel' );
+		const over = form.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 12;
+		if ( results.hidden || results.getBoundingClientRect().bottom <= sheet.getBoundingClientRect().bottom ) return;
+		sheet.scrollTop += over;
 
 	}
 

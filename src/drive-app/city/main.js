@@ -11,6 +11,7 @@ import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
 import { createCoach, createKeysCard } from './coach.js';
+import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -73,6 +74,7 @@ import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting
 import { startDaytime } from './daytime.js';
 import { longShade, startShade } from './shade.js';
 import { startChase } from './chase.js';
+import { createTouchUi, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { watchGraphics } from './graphics-lost.js';
 import { createYou } from './you.js';
@@ -218,6 +220,8 @@ const view = {
 let outskirts = null, outskirtProps = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
+// (The pickup's paint alone is 96 MB at full size, on a phone.)
+if ( touch ) models.loader.register( phoneModels );
 plainGlass( models.loader );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
@@ -247,7 +251,7 @@ function showCredit( text ) {
 	const credit = $( 'credit' );
 	const parts = text.split( ' · ' ).map( part => part.trim() ).filter( Boolean );
 	const makers = ( text.match( /Models: ([^(]*)/ )?.[ 1 ] ?? '' ).split( ',' ).filter( name => name.trim() ).length;
-	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
+	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: touch ? '© OpenStreetMap · credits' : `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
 	const all = Object.assign( document.createElement( 'div' ), { className: 'credit-all', hidden: true } );
 	all.append( Object.assign( document.createElement( 'b' ), { textContent: 'Who built this world' } ), document.createElement( 'i' ) );
 	for ( const part of parts ) {
@@ -357,9 +361,12 @@ function refreshRides() {
 	fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
 	if ( vehicles.some( v => v.id === picked ) ) $( 'ride' ).value = picked;
 	if ( ! rideChosen && ! driver.active ) pickRide();
+	touchUi.showRides( vehicles );
 
 }
-
+// A touch screen's own things: the tray, the rides as pictures, and no zooming by accident.
+const touchUi = createTouchUi( { hud, vehicles, toast: game.toast } );
+game.touchUi = touchUi;
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
 $( 'resume' ).addEventListener( 'click', () => resume() );
@@ -373,6 +380,9 @@ function fill( select, options ) {
 function showMenu( paused = false ) {
 
 	$( 'menu' ).hidden = false;
+	$( 'menu' ).classList.toggle( 'paused', paused && !! state.entry );
+	$( 'menu' ).scrollTop = 0;
+	touchUi.showRide();
 	$( 'resume' ).hidden = ! paused || ! state.entry;
 	$( 'resume' ).textContent = game.onFoot.active ? 'Keep walking' : 'Resume';
 	$( 'go' ).textContent = paused ? 'Start again' : 'Drive';
@@ -425,7 +435,7 @@ const moving = movingLights();
 scene.add( moving.points );
 function showTime() {
 
-	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time: ' } ), daytime.name );
+	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
 
 }
 
@@ -516,8 +526,7 @@ driver.gripOf = () => {
 };
 function showWeather() {
 
-	// (A narrow phone has room for its name only.)
-	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather: ' } ), weather.name );
+	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather' } ), weather.name );
 
 }
 
@@ -1333,7 +1342,7 @@ function showPick( pick ) {
 	world.pick = pick;
 	$( 'mapgo' ).hidden = ! pick;
 	$( 'mapgo' ).textContent = pick ? ( pick.name ? `Drive here · ${ pick.name }` : 'Drive here' ) : 'Drive here';
-	$( 'maphint' ).textContent = world.map ? ( pick ? '' : 'Scroll and zoom anywhere · click a spot to pick it' ) : 'Click anywhere to go there';
+	$( 'maphint' ).textContent = world.map ? ( pick ? '' : `${ tapWord() === 'Tap' ? 'Drag' : 'Scroll' } and zoom anywhere · ${ tapWord().toLowerCase() } a spot to pick it` ) : `${ tapWord() } anywhere to go there`;
 
 }
 

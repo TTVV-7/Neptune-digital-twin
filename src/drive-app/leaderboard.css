@@ -4,7 +4,7 @@
 #best-card {
 	position: fixed;
 	top: calc( 64px + env( safe-area-inset-top, 0px ) );
-	left: 12px;
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
 	z-index: 25;
 	width: min( 300px, calc( 100% - 24px ) );
 	padding: 12px 14px;
@@ -293,7 +293,7 @@ dialog#leaderboard .world-tag {
 	flex: none;
 	padding: 1px 7px;
 	border-radius: 999px;
-	font-size: 10.5px;
+	font-size: 11px;
 	font-weight: 800;
 	line-height: 1.5;
 	letter-spacing: 0.02em;
@@ -361,6 +361,79 @@ dialog#leaderboard .note {
 
 	dialog#leaderboard {
 		padding: 16px;
+	}
+
+}
+
+/* On a phone: the title and the cross stay as the rows scroll, and the worlds are one row that scrolls
+   sideways (four rows of them left two drivers on the screen). */
+@media ( max-width: 600px ), ( max-height: 520px ) {
+
+	dialog#leaderboard {
+		padding: 0 16px 16px;
+	}
+
+	dialog#leaderboard header {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		margin: 0 -16px;
+		padding: 12px 12px 8px 16px;
+		background: var( --panel-solid );
+	}
+
+	dialog#leaderboard .tabs {
+		margin-top: 4px;
+	}
+
+	dialog#leaderboard .worlds {
+		flex-wrap: nowrap;
+		margin: 0 -16px 10px;
+		padding: 0 16px;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
+	dialog#leaderboard .worlds button {
+		flex: none;
+	}
+
+}
+
+/* Fingers, not a mouse: full-size targets on the board. */
+@media ( pointer: coarse ) {
+
+	dialog#leaderboard .close {
+		width: 44px;
+		height: 44px;
+	}
+
+	dialog#leaderboard .tabs button,
+	dialog#leaderboard .field button,
+	dialog#leaderboard .field input,
+	dialog#leaderboard .here {
+		min-height: 44px;
+	}
+
+	dialog#leaderboard .worlds {
+		gap: 8px 6px;
+	}
+
+	dialog#leaderboard .worlds button {
+		min-height: 38px;
+		padding: 5px 13px;
+	}
+
+	/* (Any smaller and a phone zooms in on the box, and stays there.) */
+	dialog#leaderboard .field input,
+	#best-card .name-form input {
+		font-size: 16px;
+	}
+
+	dialog#leaderboard .here input {
+		width: 22px;
+		height: 22px;
 	}
 
 }

@@ -87,7 +87,7 @@ export function openPicker( { from, pro = false, onPick, onClose } ) {
 		},
 		el( 'img', { src: `${ ORRERY_FILES }${ world.id }.webp`, alt: '', width: '40', height: '40', loading: 'lazy', style: `background:${ STAND_IN[ world.id ] ?? '#777' }` } ),
 		el( 'b', { text: world.name } ),
-		el( 'small', { text: world.locked ? '🔒 Supporter Pass' : `${ kmText( world.km ) } · ~${ world.seconds } s` } ) ) ) ),
+		el( 'small', { text: world.locked ? '🔒\u00a0Supporter Pass' : `${ kmText( world.km ) } · ~${ world.seconds } s` } ) ) ) ),
 		el( 'button', { type: 'button', class: 'rocket-pick-cancel', text: 'Not now' } ),
 	);
 	let done = false;

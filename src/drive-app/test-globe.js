@@ -1,6 +1,7 @@
-import { CanvasTexture, Euler, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
+import { CanvasTexture, Euler, Group, MathUtils, Matrix4, Mesh, MeshBasicMaterial, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { OBJECT_FRAME, WGS84_ELLIPSOID } from '3d-tiles-renderer';
 import { levelFrame } from './level.js';
+import { loadPicture } from './pictures.js';
 
 // The Earth without Google's tiles: World Drive's own globe, an ellipsoid the size of the Earth with
 // NASA's Blue Marble on it (`picture`: drive/public/earth/colour.webp, scripts/make-earth.mjs), the
@@ -18,13 +19,19 @@ const _up = new Vector3();
 // north, +X west).
 const OBJECT_TURN = new Matrix4().makeRotationFromEuler( new Euler( - Math.PI / 2, 0, Math.PI, 'XYZ' ) );
 
-// picture: the Earth's picture's address (2:1, from 180° W), or none for the drawn one alone;
-// showPicture() fetches it.
-export function createTestGlobe( { picture = null } = {} ) {
+// The small picture's pixels across, and so how much of the ground (m) each covers at the equator.
+const SMALL = 2048;
+const SMALL_PIXEL = 2 * Math.PI * WGS84_ELLIPSOID.radius.x / SMALL;
+
+// picture: the Earth's picture's address (2:1, from 180° W), or none for the drawn one alone; small:
+// the same at SMALL pixels across, shown first, a quarter of the bytes (scripts/make-earth.mjs makes
+// both); showPicture() fetches them. thrifty (a phone): the big one, 45 MB of graphics memory, only
+// once the view is close enough for it to show, and letGo() lets go of both.
+export function createTestGlobe( { picture = null, small = null, thrifty = false } = {} ) {
 
 	const canvas = document.createElement( 'canvas' );
-	canvas.width = 2048;
-	canvas.height = 1024;
+	canvas.width = thrifty ? 1024 : 2048;
+	canvas.height = canvas.width / 2;
 	const ctx = canvas.getContext( '2d' );
 	const sea = ctx.createLinearGradient( 0, 0, 0, canvas.height );
 	sea.addColorStop( 0, '#cfe8ff' );
@@ -39,13 +46,13 @@ export function createTestGlobe( { picture = null } = {} ) {
 
 		const x = deg / 360 * canvas.width;
 		const y = deg / 180 * canvas.height;
-		ctx.lineWidth = deg === 180 ? 4 : 2;
+		ctx.lineWidth = ( deg === 180 ? 4 : 2 ) * canvas.width / 2048;
 		ctx.beginPath();
 		ctx.moveTo( x, 0 );
 		ctx.lineTo( x, canvas.height );
 		if ( deg < 180 ) {
 
-			ctx.lineWidth = deg === 90 ? 4 : 2;
+			ctx.lineWidth = ( deg === 90 ? 4 : 2 ) * canvas.width / 2048;
 			ctx.moveTo( 0, y );
 			ctx.lineTo( canvas.width, y );
 
@@ -64,34 +71,65 @@ export function createTestGlobe( { picture = null } = {} ) {
 	mesh.rotation.x = Math.PI / 2;
 	mesh.scale.set( x, z, y );
 	mesh.name = 'test-earth';
-	// The picture, fetched the first time showPicture() is called (main.js: the first time this Earth
-	// is shown), and never again.
-	let asked = ! picture;
-	const showPicture = () => {
+	// The pictures, fetched as showPicture() asks for them (main.js: every frame this Earth is shown,
+	// `pixel` the ground, m, a pixel of the screen covers at its nearest): the small one the first
+	// time, then the big one, at once or (thrifty) once the small one's pixels are bigger than the
+	// screen's. Each once; one that doesn't come leaves what's up.
+	let shown = null;
+	let asked = null;
+	let round = 0;
+	const ask = url => {
 
-		if ( asked ) return;
-		asked = true;
-		new TextureLoader().load( picture, map => {
+		asked = url;
+		const mine = round;
+		loadPicture( url, { colorSpace: SRGBColorSpace } ).then( map => {
 
-			map.colorSpace = SRGBColorSpace;
-			map.anisotropy = 4;
-			mesh.material.map = map;
-			mesh.material.needsUpdate = true;
-			mesh.userData.picture = picture;
-			texture.dispose();
+			// (Let go of meanwhile.)
+			if ( mine !== round ) return map.dispose();
+			show( map );
+			shown = mesh.userData.picture = url;
 
-		}, undefined, () => {
+		}, () => {
 
-			// Not come: the drawn one stays.
+			// Not come: what's up stays.
+			if ( mine === round ) shown ??= url;
 
 		} );
+
+	};
+
+	const show = map => {
+
+		mesh.material.map?.dispose();
+		mesh.material.map = map;
+		mesh.material.needsUpdate = true;
+
+	};
+
+	const showPicture = ( pixel = 0 ) => {
+
+		if ( ! picture || asked === picture ) return;
+		if ( ! asked ) ask( small ?? picture );
+		else if ( shown && ( ! thrifty || pixel < SMALL_PIXEL ) ) ask( picture );
+
+	};
+
+	// Back to the drawn one, the pictures' memory let go of (asked for again, from the browser's own
+	// store of them, if this Earth's shown again).
+	const letGo = () => {
+
+		if ( ! asked ) return;
+		round ++;
+		asked = shown = null;
+		delete mesh.userData.picture;
+		if ( mesh.material.map !== texture ) show( texture );
 
 	};
 
 	const group = new Group();
 	group.name = 'test-globe';
 	group.add( mesh );
-	return { group, mesh, ellipsoid: WGS84_ELLIPSOID, showPicture };
+	return { group, mesh, ellipsoid: WGS84_ELLIPSOID, showPicture, letGo };
 
 }
 

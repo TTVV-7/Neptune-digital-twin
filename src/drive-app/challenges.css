@@ -365,9 +365,6 @@ dialog.ch-dialog::backdrop {
 
 	.ch-card .ch-what {
 		grid-area: what;
-		overflow: hidden;
-		white-space: nowrap;
-		text-overflow: ellipsis;
 		font-size: 12px;
 	}
 
@@ -396,7 +393,7 @@ dialog.ch-dialog::backdrop {
 		grid-column: 1 / -1;
 		margin-top: 4px;
 		padding: 3px 8px;
-		font-size: 11px;
+		font-size: 12px;
 	}
 
 	.ch-card .ch-buttons {
@@ -549,7 +546,7 @@ dialog.ch-dialog::backdrop {
 #drive-ui .ch-hud {
 	position: fixed;
 	top: calc( 62px + env( safe-area-inset-top, 0px ) );
-	left: 12px;
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
 	z-index: 15;
 	display: grid;
 	grid-template-columns: auto auto;
@@ -923,6 +920,7 @@ button.ch-race {
 	border-radius: 10px;
 	background: rgba( 255, 255, 255, 0.08 );
 	font: inherit;
+	font-size: 16px; /* 16px stops phones zooming in on it. */
 	color: var( --ink );
 }
 
@@ -1126,4 +1124,40 @@ button.ch-race {
 
 .ch-finish .ch-f-missed.clean {
 	color: #5dff8a;
+}
+
+/* On a phone the title and the cross stay as the list scrolls. */
+@media ( max-width: 600px ), ( max-height: 520px ) {
+
+	dialog.ch-dialog {
+		padding: 0 14px 14px;
+	}
+
+	.ch-head {
+		position: sticky;
+		top: 0;
+		z-index: 2;
+		margin: 0 -14px;
+		padding: 10px 10px 8px 14px;
+		background: var( --panel-solid );
+	}
+
+}
+
+/* Fingers, not a mouse. */
+@media ( pointer: coarse ) {
+
+	.ch-head .close {
+		width: 44px;
+		height: 44px;
+	}
+
+	.ch-buttons button,
+	.ch-card .ch-buttons button,
+	.ch-f-buttons button:not( .link ),
+	.ch-f-name :is( input, button ),
+	#pause .ch-stopped .primary {
+		min-height: 44px;
+	}
+
 }

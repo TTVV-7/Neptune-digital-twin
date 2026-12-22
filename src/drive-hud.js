@@ -1036,10 +1036,16 @@ const CSS = `
 		height: 48px;
 	}
 
-	/* Plane mode's T beside CAM, not under it, where DRIFT's top reached. */
-	.dhud .dhud-touch .plane {
-		top: calc( var( --drive-hud-top, 12px ) + 52px );
+	/* CAM and plane mode's T in a row beside reset, not under it, where DRIFT's top reached (in
+	   Safari on its side, with its bar, a phone is about 340 high). */
+	.dhud .dhud-touch .camera {
+		top: var( --drive-hud-top, 12px );
 		right: calc( var( --drive-hud-side, 16px ) + 60px );
+	}
+
+	.dhud .dhud-touch .plane {
+		top: var( --drive-hud-top, 12px );
+		right: calc( var( --drive-hud-side, 16px ) + 120px );
 	}
 
 	/* Messages and tricks smaller, between the buttons rather than under them. */

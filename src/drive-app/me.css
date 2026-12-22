@@ -4,7 +4,7 @@
 #globe-ui .me-open {
 	position: fixed;
 	top: calc( 16px + env( safe-area-inset-top, 0px ) );
-	right: 16px;
+	right: var( --side-right );
 	z-index: 11;
 	width: 46px;
 	height: 46px;
@@ -15,7 +15,7 @@
 }
 
 #globe-ui:has( .board-open:not( [hidden] ) ) .me-open {
-	right: 70px;
+	right: calc( var( --side-right ) + 54px );
 }
 
 #globe-ui .me-open:hover {
@@ -56,7 +56,7 @@
 
 /* The panel. */
 dialog#me {
-	width: min( 460px, calc( 100% - 32px ) );
+	width: min( 460px, calc( 100% - 24px ) );
 	max-height: calc( 100% - 32px );
 	padding: 0;
 	border: 1px solid var( --line );
@@ -81,8 +81,9 @@ dialog#me::backdrop {
 	right: 14px;
 }
 
+/* (Its words short of the cross.) */
 #me h2 {
-	margin: 0 0 14px;
+	margin: 0 44px 14px 0;
 	font: 900 italic 26px/1 var( --font );
 	text-transform: uppercase;
 }
@@ -150,6 +151,67 @@ dialog#me::backdrop {
 	display: grid;
 	gap: 10px;
 	margin: 0;
+}
+
+/* On a phone the title on one line, and the cross stays in the corner as the settings scroll. */
+@media ( max-width: 760px ), ( max-height: 520px ) {
+
+	#me .sheet {
+		padding: 16px 16px 20px;
+	}
+
+	#me h2 {
+		font-size: 23px;
+		line-height: 36px;
+	}
+
+	#me .close {
+		position: sticky;
+		top: 8px;
+		right: auto;
+		z-index: 2;
+		float: right;
+		margin: -4px -4px 0 0;
+		background: #1c2434;
+	}
+
+}
+
+/* Fingers, not a mouse: each setting and each button a full-size target. */
+@media ( pointer: coarse ) {
+
+	#me .settings {
+		gap: 0;
+	}
+
+	#me .setting,
+	#pause .setting {
+		min-height: 44px;
+	}
+
+	#me .setting input[type='checkbox'],
+	#pause .setting input[type='checkbox'] {
+		flex: none;
+		width: 22px;
+		height: 22px;
+	}
+
+	#me .setting.music-volume input,
+	#pause .setting.music-volume input {
+		width: 150px;
+		height: 32px;
+	}
+
+	#me .progress-buttons button,
+	#me .panel-buttons button,
+	#me .account button:not( .link ) {
+		min-height: 44px;
+	}
+
+	#me button.link {
+		min-height: 40px;
+	}
+
 }
 
 /* Your Moon base (base-panel.js). */
