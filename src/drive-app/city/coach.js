@@ -385,6 +385,7 @@ export const KEYS = [
 		[ '{C}', '{CAM}', '{D-pad up}', 'camera' ],
 		[ '{H}', '{Horn}', '{LB}', 'horn' ],
 		[ '{M}', '{Small map}', '{View}', 'map: go anywhere' ],
+		[ '{I}', '{Sights}', null, 'the sights round here, and the way to them' ],
 		[ '{U}', '{Percent on the map}', null, 'the city from above, your streets lit' ],
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],

@@ -145,6 +145,7 @@ function privacy( contact ) {
 		<li><b>Google</b> (its Places and Geocoding services) and <b>OpenStreetMap</b> answer place searches through our server, so neither sees your IP address.</li>
 		<li><b>The Space Devs' Launch Library</b> gives the times of real rocket launches. When our server can't get them, your browser asks it directly, so it sees your IP address (nothing else about you).</li>
 		<li><b>OpenFreeMap</b> gives the road lines (from OpenStreetMap) that the made-up traffic drives on. Your browser asks it for the roads round where you're driving, so it sees your IP address and that area (nothing else about you).</li>
+		<li><b>Wikipedia</b> (the Wikimedia Foundation) says what the sights are round where you're driving in City Drive. Your browser asks it directly, so it sees your IP address and that area (nothing else about you).</li>
 	</ul>
 	<p>Nothing is sold or shared for anyone else's marketing. These services may keep data outside Canada (in the United States and elsewhere), where other laws apply.</p>
 	<h2>How long</h2>
