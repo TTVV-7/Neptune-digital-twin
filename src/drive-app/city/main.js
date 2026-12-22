@@ -13,7 +13,7 @@ import { createGamepad } from './gamepad.js';
 import { createCoach, createKeysCard } from './coach.js';
 import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
-import { loadHero } from './hero.js';
+import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { roomFor } from './under-roof.js';
@@ -1084,7 +1084,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings' );
 		if ( GROUND ) await loadGround();
-		const exclude = icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude;
+		const exclude = hero || icons?.replaced.size ? new Set( [ ...hero ? replacedBy( data.buildings ) : [], ...icons?.replaced ?? [] ] ) : undefined;
 		// (A listed city's a lot to hold twice over: not on a phone.)
 		if ( ! spec.place && ! touch ) shapes = orHere( shapeCity( { city: data, look: lookOf( spec ), exclude, extras } ) );
 		const shaped = await shapes;

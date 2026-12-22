@@ -11,6 +11,7 @@ const { compileLooks } = await import( './make-looks.mjs' );
 const { lookOf, regionAt, regionStyles } = await import( '../src/drive-app/city/regions.js' );
 const { matchLooks, realLooks } = await import( '../src/drive-app/city/real-looks.js' );
 const { GLASSES } = await import( '../src/drive-app/city/walls-names.js' );
+const { replacedBy } = await import( '../src/drive-app/city/hero.js' );
 const made = ( await import( '../src/drive-app/city/looks/vancouver.js' ) ).default, STYLES = regionStyles( 'vancouver' );
 const DOWNTOWN = { south: 49.274, north: 49.292, west: - 123.135, east: - 123.1 };
 
@@ -91,5 +92,19 @@ test( 'the listed city has the same looks: whole records, its own shapes, houses
 
 	assert.ok( shapes > 200, `${ shapes } pieces of real shapes` );
 	assert.ok( fronts > houses * 0.8, `${ fronts } of ${ houses } houses know their street` );
+
+} );
+
+test( 'the Gastown block takes the place of what the file has there, and nothing else', () => {
+
+	// (By number it took sixteen buildings anywhere in the city once the file was remade.)
+	const { buildings } = JSON.parse( readFileSync( new URL( '../drive/public/cities/vancouver.json', import.meta.url ) ) ), gone = replacedBy( buildings );
+	assert.ok( gone.size >= 14 && gone.size <= 22, `${ gone.size } buildings` );
+	for ( const index of gone ) {
+
+		const [ ring, base ] = buildings[ index ];
+		assert.ok( base <= 30 && ring[ 0 ] > - 8300 && ring[ 0 ] < - 6300 && ring[ 1 ] > - 21300 && ring[ 1 ] < - 19700, `building ${ index } at ${ ring.slice( 0, 2 ) }` );
+
+	}
 
 } );

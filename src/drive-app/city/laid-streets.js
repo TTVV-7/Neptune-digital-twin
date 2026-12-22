@@ -29,7 +29,7 @@ export function setLaid( own ) {
 
 }
 
-// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone. laidLook( kind, p, px ): its colour (px a pixel's size there, m).
+// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone. laidLook( kind, p, px ): its colour (px a pixel's size there, m); laidRoad(): that in the road.
 export const LAID = /* glsl */`
 uniform int laidCount;
 uniform vec4 laidWays[ ${ MOST } ];
@@ -65,4 +65,10 @@ vec3 laidLook( float kind, vec2 p, float px ) {
 	c *= mix( 1.0, 0.45, step( mod( floor( b.y ), 16.0 ), 0.5 ) );
 	c *= 1.0 - 0.5 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.005, px );
 	return c;
+}
+// The same in the road, darker and in worn reaches.
+vec3 laidRoad( float kind, vec2 p, float px ) {
+	vec2 at = p * 0.31 + 11.0, cell = floor( at ), in_ = smoothstep( 0.0, 1.0, at - cell );
+	float worn = mix( mix( laidHash( cell ), laidHash( cell + vec2( 1.0, 0.0 ) ), in_.x ), mix( laidHash( cell + vec2( 0.0, 1.0 ) ), laidHash( cell + 1.0 ), in_.x ), in_.y );
+	return laidLook( kind, p, px ) * 0.78 * ( 0.84 + 0.32 * worn );
 }`;
