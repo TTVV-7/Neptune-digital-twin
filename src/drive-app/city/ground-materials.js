@@ -1,0 +1,503 @@
+import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
+
+// What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
+// its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
+// stack of tileable pictures (drive/public/cities/ground/, made by scripts/make-ground-textures.py):
+// each says how light, how warm and which way it leans every few millimetres; the colours, the wide
+// variation, the joints and the wear are worked out here from where a spot is. So it's one texture for
+// all of it, and from far off (where the pictures' small detail averages out) no repeat shows.
+// A phone gets smaller pictures, fewer reads a pixel and no small shadows or shine.
+// ?ground=0: the plainer ground as it was.
+
+export const GROUND = typeof location === 'undefined' || new URLSearchParams( location.search ).get( 'ground' ) !== '0';
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+const SIDE = TOUCH ? 512 : 1024;
+const LAYERS = [ 'asphalt', 'concrete', 'lawn', 'litter', 'rock', 'grit', 'setts', 'meadow' ];
+// How steep each one's small bumps are drawn.
+const BUMPS = [ 0.6, 0.9, 0.55, 0.55, 1.1, 0.8, 0.7, 0.55 ];
+
+let tiles = null, loading = null;
+// The stack: red how light (0.5 as light as what's round it, 1 twice that), green and blue the lean across
+// and down (what's lighter taken as higher), alpha how warm its colour is (0.5 the middle).
+function groundTiles() {
+
+	if ( tiles ) return tiles;
+	const data = new Uint8Array( SIDE * SIDE * 4 * LAYERS.length ).fill( 128 );
+	tiles = new DataArrayTexture( data, SIDE, SIDE, LAYERS.length );
+	tiles.format = RGBAFormat;
+	tiles.type = UnsignedByteType;
+	tiles.wrapS = tiles.wrapT = RepeatWrapping;
+	tiles.magFilter = LinearFilter;
+	tiles.minFilter = LinearMipmapLinearFilter;
+	tiles.generateMipmaps = true;
+	tiles.anisotropy = TOUCH ? 4 : 8;
+	tiles.needsUpdate = true;
+	return tiles;
+
+}
+
+// Before the drive starts: the pictures, read and their leans worked out. (Without them the ground's
+// plain, not missing.)
+export function loadGround() {
+
+	return loading ??= Promise.all( LAYERS.map( async ( name, layer ) => {
+
+		const res = await fetch( `/cities/ground/${ name }${ SIDE === 512 ? '-512' : '' }.webp` );
+		if ( ! res.ok ) throw new Error( `ground ${ name }: ${ res.status }` );
+		const image = await createImageBitmap( await res.blob(), { colorSpaceConversion: 'none' } );
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = SIDE * 2;
+		canvas.height = SIDE;
+		const ctx = canvas.getContext( '2d', { willReadFrequently: true } );
+		ctx.drawImage( image, 0, 0, SIDE * 2, SIDE );
+		image.close();
+		const from = ctx.getImageData( 0, 0, SIDE * 2, SIDE ).data, to = groundTiles().image.data, start = layer * SIDE * SIDE * 4, k = BUMPS[ layer ] * SIDE / 1024;
+		const high = ( x, y ) => from[ ( ( y & ( SIDE - 1 ) ) * SIDE * 2 + ( x & ( SIDE - 1 ) ) ) * 4 ];
+		for ( let y = 0; y < SIDE; y ++ ) for ( let x = 0; x < SIDE; x ++ ) {
+
+			const o = start + ( y * SIDE + x ) * 4;
+			to[ o ] = from[ ( y * SIDE * 2 + x ) * 4 ];
+			to[ o + 1 ] = Math.max( 0, Math.min( 255, 128 + ( high( x - 1, y ) - high( x + 1, y ) ) * k ) );
+			to[ o + 2 ] = Math.max( 0, Math.min( 255, 128 + ( high( x, y - 1 ) - high( x, y + 1 ) ) * k ) );
+			to[ o + 3 ] = from[ ( y * SIDE * 2 + SIDE + x ) * 4 ];
+
+		}
+
+	} ).map( one => one.catch( err => console.warn( 'City Drive: plainer ground', err?.message ?? err ) ) ) ).then( () => {
+
+		tiles = groundTiles();
+		tiles.needsUpdate = true;
+		// Once it's on the graphics card, the page's own copy (as big again) isn't needed.
+		tiles.onUpdate = () => { tiles.image.data = null; };
+
+	} );
+
+}
+
+const GLSL = /* glsl */`
+${ TOUCH ? '#define GROUND_SMALL' : '' }
+uniform highp sampler2DArray groundTiles;
+varying vec3 vGroundAt;
+// (No sin() of big numbers: not every graphics card agrees on those.)
+float gHash( vec2 p ) {
+	vec3 q = fract( vec3( p.xyx ) * 0.1031 );
+	q += dot( q, q.yzx + 33.33 );
+	return fract( ( q.x + q.y ) * q.z );
+}
+float gNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p );
+	f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( gHash( i ), gHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( gHash( i + vec2( 0.0, 1.0 ) ), gHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
+}
+// The same noise with its slope: how far a spot is from its middle value's winding line, for cracks.
+float gLine( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p ), u = f * f * ( 3.0 - 2.0 * f ), du = 6.0 * f * ( 1.0 - f );
+	float a = gHash( i ), b = gHash( i + vec2( 1.0, 0.0 ) ), c = gHash( i + vec2( 0.0, 1.0 ) ), d = gHash( i + vec2( 1.0, 1.0 ) );
+	float n = a + ( b - a ) * u.x + ( c - a ) * u.y + ( a - b - c + d ) * u.x * u.y;
+	vec2 slope = du * vec2( b - a + ( a - b - c + d ) * u.y, c - a + ( a - b - c + d ) * u.x );
+	return abs( n - 0.5 ) / max( length( slope ), 0.25 );
+}
+// One of the pictures, \`size\` m to the tile, off a spot in metres.
+#define G_TILE( at, size, layer ) textureGrad( groundTiles, vec3( ( at ) / ( size ), layer ), gdx / ( size ), gdy / ( size ) )
+// Its light and dark on a colour, \`k\` of it (1: all), and its warm and cool.
+vec3 gLit( vec3 c, vec4 tile, float k, float warm ) {
+	float w = ( tile.a - 0.5 ) * 0.7 * warm;
+	return c * mix( 1.0, tile.r * 2.0, k ) * vec3( 1.0 + w, 1.0, 1.0 - w );
+}
+// A band's cover: 1 within \`half\` m of its middle, softened over a pixel, and thinner than a pixel, paler.
+float gBand( float off, float halfWide, float px ) {
+	return clamp( ( halfWide - abs( off ) ) / max( px, 0.004 ) + 0.5, 0.0, 1.0 ) * min( 1.0, halfWide * 2.0 / max( px, 0.0001 ) );
+}
+`;
+
+// Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
+// and z) and shine (what its roughness is multiplied by).
+function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {} } ) {
+
+	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
+	material.onBeforeCompile = shader => {
+
+		Object.assign( shader.uniforms, uniforms, { groundTiles: { value: groundTiles() } } );
+		shader.vertexShader = shader.vertexShader
+			.replace( '#include <common>', `#include <common>\nvarying vec3 vGroundAt;\n${ attributes }` )
+			.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvGroundAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n${ vertex }` );
+		shader.fragmentShader = shader.fragmentShader
+			.replace( '#include <common>', `#include <common>\n${ GLSL }\n${ pars }` )
+			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
+	vec2 bump = vec2( 0.0 );
+	float shine = 1.0;
+	{
+		vec2 at = vGroundAt.xz;
+		vec2 gdx = dFdx( at ), gdy = dFdy( at );
+		// (A pixel's size on the ground, m, and its longer side at a graze.)
+		float px = min( length( gdx ), length( gdy ) ) + 0.25 * max( length( gdx ), length( gdy ) );
+		${ colour }
+	}` )
+			.replace( '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = clamp( roughnessFactor * shine, 0.05, 1.0 );' )
+			.replace( '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+	#ifndef GROUND_SMALL
+	normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
+	#endif` );
+
+	};
+	material.customProgramCacheKey = () => `ground-${ name }`;
+	return material;
+
+}
+
+// How wet it is, from the roughness the weather gives the material (weather.js: 0.95 dry, 0.32 soaked),
+// and the puddles that stand in it.
+const WET = /* glsl */`
+	#ifndef GROUND_SMALL
+	{
+		float wet = clamp( ( 0.95 - roughness ) / 0.63, 0.0, 1.0 );
+		if ( wet > 0.02 ) {
+			float pool = smoothstep( 0.56, 0.66, gNoise( at * 0.33 ) * 0.7 + gNoise( at * 1.3 + 7.0 ) * 0.2 + 0.05 ) * wet;
+			diffuseColor.rgb *= 1.0 - 0.45 * pool;
+			bump *= 1.0 - 0.94 * pool;
+			shine = mix( shine, 0.18, pool );
+		}
+	}
+	#endif`;
+
+// The streets' asphalt. uv: m across from the middle and m along, over 6; road: a lane's width / 8,
+// how far the lanes reach either side of the middle / 24, the street's own number, and how near a
+// junction (1: in it, where streets lie over one another and so must look alike).
+export const roadMaterial = () => dressed( 'road', {}, {
+	attributes: 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vRoadAt;',
+	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',
+	pars: 'varying vec4 vRoad;\nvarying vec2 vRoadAt;',
+	colour: /* glsl */`
+		vec4 tile = G_TILE( at, 1.1, 0.0 );
+		// (Its number as a whole one: carried from corner to corner it's a hair off, either way.)
+		float own = floor( vRoad.z * 255.0 + 0.5 );
+		float meet = vRoad.w, street = 1.0 - meet;
+		// Laid at different times: a street of its own, and reaches of it; old asphalt's paler, its stones worn bare.
+		float reach = gNoise( at * 0.021 );
+		float age = clamp( mix( vRoad.z, 0.5, meet ) * 0.75 + reach * 0.45 - 0.1, 0.0, 1.0 );
+		vec3 c = mix( vec3( 0.058, 0.060, 0.064 ), vec3( 0.142, 0.138, 0.130 ), age );
+		float grain = tile.r * 2.0 - 1.0;
+		#ifndef GROUND_SMALL
+			vec4 wide = G_TILE( mat2( 0.8, 0.6, -0.6, 0.8 ) * at, 8.3, 0.0 );
+			grain += ( wide.r * 2.0 - 1.0 ) * 0.4;
+		#endif
+		c *= max( 0.1, 1.0 + grain * mix( 0.6, 1.0, age ) );
+		bump = tile.gb - 0.5;
+		// Broad blotches: damp, dust, spills.
+		c *= 0.84 + 0.32 * gNoise( at * 0.31 + 11.0 );
+		float lane = max( vRoad.x * 8.0, 2.0 ), lanes = vRoad.y * 24.0;
+		float across = vRoadAt.x, along = vRoadAt.y;
+		float inLane = ( fract( ( across + lanes ) / lane ) - 0.5 ) * lane;
+		float driven = street * ( 1.0 - smoothstep( lanes - 0.1, lanes + 0.2, abs( across ) ) );
+		// Wheel paths: polished smoother and a shade paler; between them, oil dripped down the lane's middle.
+		float wander = ( gNoise( vec2( along * 0.05, floor( ( across + lanes ) / lane ) + vRoad.z * 57.0 ) ) - 0.5 ) * 0.4;
+		float wheel = driven * ( 1.0 - smoothstep( 0.12, 0.5, abs( abs( inLane + wander ) - 0.82 ) ) );
+		float oil = driven * ( 1.0 - smoothstep( 0.05, 0.55, abs( inLane + wander ) ) ) * ( 0.35 + 0.65 * gNoise( vec2( along * 0.21, across * 0.4 ) ) );
+		c *= 1.0 + 0.04 * wheel - 0.15 * oil;
+		shine = 1.0 - 0.04 * wheel - 0.10 * smoothstep( 0.55, 0.8, tile.r ) - 0.12 * oil;
+		bump *= 1.0 - 0.45 * wheel;
+		// Dust and grit where no wheel goes: the kerbs' edge.
+		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
+		if ( street > 0.02 ) {
+			// Repairs cut square to the street, newer and blacker or older and paler, sealed round the edge.
+			vec2 cell = floor( vec2( ( across + lanes ) / lane, along / 13.0 ) ), in_ = vec2( fract( ( across + lanes ) / lane ) * lane, fract( along / 13.0 ) * 13.0 );
+			float pick = gHash( cell + own );
+			if ( pick > 0.8 ) {
+				float from = 1.0 + 5.0 * gHash( cell + 3.1 ), to = from + 1.6 + 5.0 * gHash( cell + 7.7 );
+				float side0 = pick > 0.91 ? lane * ( 0.15 + 0.4 * gHash( cell + 5.9 ) ) : 0.08, side1 = pick > 0.91 ? side0 + 0.7 : lane - 0.08;
+				float out_ = max( max( side0 - in_.x, in_.x - side1 ), max( from - in_.y, in_.y - to ) );
+				float inside = clamp( 0.5 - out_ / max( px, 0.01 ), 0.0, 1.0 ) * street;
+				c *= mix( 1.0, gHash( cell + 1.7 ) > 0.35 ? 0.66 : 1.18, inside );
+				float seal = gBand( out_ + 0.03 * tile.r, 0.035, px ) * street;
+				c *= 1.0 - 0.62 * seal;
+				shine *= 1.0 - 0.15 * seal;
+			}
+			// The joint the paver left between lanes.
+			c *= 1.0 - 0.4 * street * gBand( abs( inLane ) - lane * 0.5 + 0.02, 0.012, px ) * step( abs( across ), lanes - 0.5 );
+			// Cracks across, every 7 to 20 m of an older street, sealed with tar.
+			float row = floor( along / 14.0 );
+			float crossing = abs( along - ( row + 0.2 + 0.6 * gHash( vec2( row, own ) ) ) * 14.0 + ( gNoise( vec2( across * 0.7, row * 7.0 ) ) - 0.5 ) * 1.6 + ( gNoise( vec2( across * 4.0, row * 3.0 ) ) - 0.5 ) * 0.22 );
+			float tar = gBand( crossing, 0.024 + 0.014 * gNoise( at * 3.0 ), px ) * step( 0.42, age ) * street;
+			#ifndef GROUND_SMALL
+				// Ironwork: a manhole's cover now and then.
+				float run = floor( along / 37.0 ), which = gHash( vec2( run, own + 19.0 ) );
+				if ( which > 0.45 ) {
+					vec2 off = vec2( across - ( gHash( vec2( run, 4.0 ) ) - 0.5 ) * lanes, along - ( run + 0.2 + 0.6 * gHash( vec2( run, 8.0 ) ) ) * 37.0 );
+					float r = length( off );
+					if ( r < 0.6 ) {
+						float lid = clamp( ( 0.34 - r ) / max( px, 0.004 ) + 0.5, 0.0, 1.0 ) * street;
+						vec2 studs = abs( fract( off * 11.0 ) - 0.5 );
+						float stud = smoothstep( 0.2, 0.32, max( studs.x, studs.y ) ) * ( 1.0 - smoothstep( 0.02, 0.05, px ) );
+						c = mix( c * ( 1.0 - 0.5 * gBand( r - 0.38, 0.06, px ) * street ), vec3( 0.085, 0.080, 0.075 ) * ( 0.75 + 0.5 * stud ) * ( 1.0 - 0.6 * gBand( r - 0.30, 0.012, px ) ), lid );
+						shine = mix( shine, 0.5, lid );
+						bump *= 1.0 - 0.8 * lid;
+					}
+				}
+			#endif
+			c = mix( c, vec3( 0.022, 0.022, 0.024 ), tar * 0.85 );
+			shine *= 1.0 - 0.15 * tar;
+			bump *= 1.0 - tar;
+		}
+		#ifndef GROUND_SMALL
+			// Wandering cracks where it's old, some of them filled.
+			float worn = smoothstep( 0.55, 0.7, gNoise( at * 0.15 + 31.0 ) ) * smoothstep( 0.35, 0.6, age );
+			if ( worn > 0.01 ) {
+				float crack = gLine( at * 0.55 + gNoise( at * 2.1 ) * 0.25 ) / 0.55;
+				float open = gBand( crack, 0.003 + 0.009 * gNoise( at * 1.7 ), px ) * worn;
+				c *= 1.0 - 0.7 * open;
+				bump *= 1.0 - open;
+			}
+		#endif
+		diffuseColor.rgb *= max( c, vec3( 0.012 ) );
+		${ WET }`,
+} );
+
+// The other streets' surfaces OpenStreetMap maps (1 poured concrete, 2 setts and pavers, 3 gravel).
+export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
+	attributes: 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vRoadAt;',
+	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',
+	pars: 'varying vec4 vRoad;\nvarying vec2 vRoadAt;',
+	colour: surface === 1 ? /* glsl */`
+		vec4 tile = G_TILE( at, 1.5, 1.0 );
+		vec2 slab = vec2( 3.6, 4.6 ), cell = floor( vRoadAt / slab ), in_ = ( fract( vRoadAt / slab ) - 0.5 ) * slab;
+		vec3 c = vec3( 0.33, 0.325, 0.31 ) * ( 0.86 + 0.24 * gNoise( at * 0.07 ) ) * ( 0.94 + 0.12 * gHash( cell ) );
+		c = gLit( c, tile, 1.0, 1.0 );
+		bump = tile.gb - 0.5;
+		float joint = max( gBand( abs( in_.x ) - slab.x * 0.5, 0.012, px ), gBand( abs( in_.y ) - slab.y * 0.5, 0.012, px ) );
+		c *= 1.0 - 0.65 * joint;
+		c *= 1.0 - 0.2 * ( 1.0 - smoothstep( 0.0, 0.7, abs( in_.x ) ) ) * gNoise( at * 0.4 );
+		diffuseColor.rgb *= c;
+		${ WET }` : /* glsl */`
+		vec4 tile = G_TILE( ${ surface === 2 ? 'vRoadAt' : 'at' }, 1.1, ${ surface === 2 ? '6.0' : '5.0' } );
+		vec3 c = ${ surface === 2 ? 'mix( vec3( 0.17, 0.155, 0.14 ), vec3( 0.23, 0.215, 0.20 ), gNoise( at * 0.3 ) )' : 'vec3( 0.30, 0.265, 0.21 ) * ( 0.8 + 0.4 * gNoise( at * 0.4 ) )' };
+		c = gLit( c, tile, 0.9, 1.0 );
+		bump = tile.gb - 0.5;
+		shine = ${ surface === 2 ? '0.95 - 0.25 * smoothstep( 0.4, 0.6, tile.r )' : '1.0' };
+		diffuseColor.rgb *= c;
+		${ WET }`,
+} );
+
+// Sidewalks, a kerb's height up, with the kerb and its gutter. uv: m along the street and m out from the kerb's edge
+// (less than 0: in the gutter); pave: how much of a town it's in. style: what they're laid with there
+// (pavement.js's regions): 0 poured concrete, 1 stone slabs with a course of setts, 2 small blocks.
+export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
+	attributes: 'varying vec2 vWalk;\nvarying float vUp;',
+	vertex: 'vWalk = uv;\nvUp = normal.y;',
+	pars: 'varying vec2 vWalk;\nvarying float vUp;',
+	colour: /* glsl */`
+		float along = vWalk.x, out_ = vWalk.y;
+		vec2 spot = vWalk;
+		vec4 tile;
+		vec3 c;
+		float block = gHash( floor( at / 140.0 ) );
+		// Each run of them its own shade, stained and washed in patches.
+		float stain = gNoise( at * 0.55 ) * 0.6 + gNoise( at * 2.3 + 5.0 ) * 0.4;
+		${ style === 0 ? /* glsl */`
+		tile = G_TILE( at, 1.5, 1.0 );
+		float size = block < 0.6 ? 1.52 : 1.17;
+		vec2 slab = vec2( along, max( out_ - 0.16, 0.0 ) ) / size, cell = floor( slab ), in_ = ( fract( slab ) - 0.5 ) * size;
+		c = mix( vec3( 0.36, 0.352, 0.332 ), vec3( 0.41, 0.402, 0.385 ), block );
+		float own = gHash( cell + floor( block * 91.0 ) );
+		c *= own > 0.93 ? 1.13 : own < 0.06 ? 0.84 : 0.95 + 0.1 * own;
+		// The tooled joints: a dark line in a smooth pale margin; every fourth, open wider and filled with tar.
+		vec2 edge = abs( in_ ) - size * 0.5;
+		float tarred = step( abs( mod( cell.x + step( 0.0, in_.x ), 4.0 ) ), 0.1 );
+		float joint = max( gBand( edge.x, 0.005 + 0.004 * tarred, px ), gBand( edge.y, 0.005, px ) );
+		float margin = max( smoothstep( -0.055, -0.045, edge.x ), smoothstep( -0.055, -0.045, edge.y ) ) * ( 1.0 - smoothstep( 0.01, 0.03, px ) );
+		c *= 1.0 + 0.05 * margin;
+		c = gLit( c, tile, 1.0, 1.0 );
+		c *= 1.0 - 0.7 * joint;
+		bump = ( tile.gb - 0.5 ) * ( 1.0 - margin );
+		bump *= 1.0 - joint;`
+		: style === 1 ? /* glsl */`
+		vec4 setts = G_TILE( spot.yx, 1.1, 6.0 );
+		tile = G_TILE( at, 1.5, 1.0 );
+		// Slabs 60 by 40 cm, laid half over; next the kerb, a course of setts.
+		float row = floor( out_ / 0.4 );
+		vec2 slab = vec2( along / 0.6 + 0.5 * mod( row, 2.0 ), out_ / 0.4 ), cell = floor( slab ), in_ = ( fract( slab ) - 0.5 ) * vec2( 0.6, 0.4 );
+		c = mix( vec3( 0.275, 0.262, 0.240 ), vec3( 0.33, 0.318, 0.298 ), block );
+		c *= 0.86 + 0.28 * gHash( cell + floor( block * 91.0 ) );
+		c = gLit( c, tile, 1.0, 1.0 );
+		float joint = max( gBand( abs( in_.x ) - 0.3, 0.004, px ), gBand( abs( in_.y ) - 0.2, 0.004, px ) );
+		c *= 1.0 - 0.6 * joint;
+		bump = ( tile.gb - 0.5 ) * 0.9;
+		float course = clamp( ( 0.49 - out_ ) / max( px, 0.01 ) + 0.5, 0.0, 1.0 );
+		c = mix( c, gLit( vec3( 0.21, 0.20, 0.19 ), setts, 0.9, 1.0 ), course );
+		bump = mix( bump, vec2( setts.g, setts.b ) - 0.5, course );`
+		: /* glsl */`
+		tile = G_TILE( at, 1.5, 1.0 );
+		// Blocks 20 by 10 cm in greys and a warm one here and there, and the raised yellow line the blind follow.
+		vec2 slab = vec2( along / 0.2, out_ / 0.1 );
+		slab.x += 0.5 * mod( floor( slab.y ), 2.0 );
+		vec2 cell = floor( slab ), in_ = ( fract( slab ) - 0.5 ) * vec2( 0.2, 0.1 );
+		float own = gHash( cell );
+		float far = smoothstep( 0.03, 0.12, px );
+		vec3 warm = block > 0.45 ? vec3( 0.33, 0.215, 0.165 ) : vec3( 0.31, 0.285, 0.245 );
+		c = mix( vec3( 0.30, 0.292, 0.28 ) * ( 0.82 + 0.36 * own ), warm * ( 0.85 + 0.3 * own ), step( 0.66, fract( own * 7.3 ) ) );
+		c = mix( c, mix( vec3( 0.30, 0.292, 0.28 ), warm, 0.34 ), far );
+		c = gLit( c, tile, 1.0, 1.0 );
+		float joint = max( gBand( abs( in_.x ) - 0.1, 0.0035, px ), gBand( abs( in_.y ) - 0.05, 0.0035, px ) );
+		c *= 1.0 - 0.55 * joint;
+		bump = ( tile.gb - 0.5 ) * 0.7;
+		float guide = clamp( ( 0.15 - abs( out_ - 1.35 ) ) / max( px, 0.004 ) + 0.5, 0.0, 1.0 );
+		if ( guide > 0.0 ) {
+			float bar = abs( fract( ( out_ - 1.2 ) / 0.075 ) - 0.5 ), cut = abs( fract( along / 0.3 ) - 0.5 );
+			float raised = ( 1.0 - smoothstep( 0.16, 0.26, bar ) ) * ( 1.0 - smoothstep( 0.44, 0.47, cut ) ) * ( 1.0 - far );
+			vec3 yellow = vec3( 0.50, 0.33, 0.055 ) * ( 0.62 + 0.28 * stain + 0.35 * raised ) * ( 1.0 - 0.6 * gBand( cut - 0.5, 0.02, px ) );
+			c = mix( c, yellow, guide );
+		}` }
+		c *= 0.80 + 0.32 * stain;
+		// Old gum and drips, and cracks from slab to slab.
+		#ifndef GROUND_SMALL
+			vec2 gum = floor( at * 3.0 ), gumAt = at * 3.0 - gum - 0.25 - 0.5 * vec2( gHash( gum + 0.3 ), gHash( gum + 0.7 ) );
+			c *= 1.0 - 0.42 * step( 0.86, gHash( gum + 0.5 ) ) * ( 1.0 - smoothstep( 0.03, 0.09, length( gumAt ) ) ) * ( 1.0 - smoothstep( 0.02, 0.08, px ) );
+			${ style === 0 ? 'c *= 1.0 - 0.55 * gBand( gLine( at * 0.7 ) / 0.7, 0.005, px ) * step( 0.63, gNoise( at / 9.0 + 5.0 ) );' : '' }
+		#endif
+		shine = 0.97 - 0.12 * stain;
+		// The kerb: long stones, their edge worn round and scuffed; the gutter at its foot, darker, silted.
+		float kerb = clamp( ( 0.155 - out_ ) / max( px, 0.004 ) + 0.5, 0.0, 1.0 );
+		float face = 1.0 - smoothstep( 0.3, 0.7, vUp );
+		vec3 stone = ${ style === 0 ? 'vec3( 0.40, 0.392, 0.372 )' : 'vec3( 0.36, 0.355, 0.345 )' } * 2.0 * mix( tile.r, 0.5, face ) * ( 0.80 + 0.3 * stain );
+		stone *= 1.0 - 0.6 * gBand( ( fract( along / ${ style === 0 ? '3.04' : '1.0' } + 0.5 ) - 0.5 ) * ${ style === 0 ? '3.04' : '1.0' }, 0.006, px );
+		stone *= 1.0 - 0.6 * gBand( out_ - 0.155, 0.006, px );
+		stone *= 1.0 - 0.42 * face * ( 0.5 + gNoise( vec2( along * 1.9, 3.0 ) ) * 0.8 );
+		c = mix( c, stone, kerb );
+		float gutter = step( out_, -0.001 ) * ( 1.0 - face );
+		vec3 silt = ${ style === 0 ? 'vec3( 0.235, 0.228, 0.21 )' : 'vec3( 0.16, 0.156, 0.148 )' } * 2.0 * tile.r * ( 0.70 + 0.4 * stain );
+		silt = mix( silt, vec3( 0.085, 0.076, 0.062 ), 0.75 * smoothstep( -0.16, -0.01, out_ ) * ( 0.35 + 0.65 * gNoise( vec2( along * 0.8, 9.0 ) ) ) );
+		silt *= 1.0 - 0.5 * gBand( ( fract( along / 3.04 + 0.5 ) - 0.5 ) * 3.04, 0.006, px );
+		c = mix( c, silt, gutter );
+		diffuseColor.rgb *= max( c, vec3( 0.02 ) );
+		${ WET }`,
+} );
+
+// The open ground. splat: how much is grass, a wood's floor, rock and grit (sand, bare earth, snow); the rest
+// is a town's paving; lay: the way the nearest street runs (x, z), how wild the grass is. Where two meet, the
+// higher parts of one show through the other, so the edge is ragged, not a blur.
+export const landMaterial = ( dry = 0 ) => dressed( 'land', { vertexColors: true }, {
+	uniforms: { turfDry: { value: dry } },
+	attributes: 'attribute vec4 splat;\nattribute vec3 lay;\nvarying vec4 vSplat;\nvarying float vWild;\nflat varying vec2 vLay;\nvarying vec3 vSlope;',
+	vertex: 'vSplat = splat;\nvWild = lay.z;\nvLay = lay.xy;\nvSlope = normal;',
+	pars: `uniform float turfDry;
+varying vec4 vSplat;
+varying float vWild;
+flat varying vec2 vLay;
+varying vec3 vSlope;`,
+	colour: /* glsl */`
+		vec3 tint = vColor.rgb;
+		float n1 = gNoise( at / 23.0 + 3.0 ), n2 = gNoise( at / 5.3 + 11.0 ), n3 = gNoise( at / 1.1 );
+		vec4 w = vSplat;
+		float paved = max( 0.0, 1.0 - w.x - w.y - w.z - w.w );
+		// Too steep for soil: rock.
+		vec3 up = normalize( vSlope );
+		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
+		float steep = smoothstep( 0.24, 0.42, 1.0 - abs( up.y ) + ( n2 - 0.5 ) * 0.16 ) * ( 1.0 - paved );
+		w = mix( w, vec4( 0.0, 0.0, 1.0, 0.0 ), steep );
+		// Ragged edges between them.
+		vec4 ragged = w + ( vec4( n3, 1.0 - n3, n2, 1.0 - n2 ) - 0.5 ) * 0.55 * min( w, 1.0 - w ) * 2.0;
+		float ragPaved = paved + ( n2 * 0.5 + n3 * 0.5 - 0.5 ) * 0.5 * min( paved, 1.0 - paved ) * 2.0;
+		w = ragged;
+		vec4 tile = vec4( 0.5 );
+		vec3 c = vec3( 0.0 );
+		float total = 0.0, best = max( max( max( w.x, w.y ), max( w.z, w.w ) ), ragPaved );
+		vec2 lean = vec2( 0.0 );
+		if ( w.x > best - 0.35 ) {
+			tile = vWild > 0.5 ? G_TILE( at, 1.9, 7.0 ) : G_TILE( at, 0.6, 2.0 );
+			#ifndef GROUND_SMALL
+				vec4 broad = G_TILE( mat2( 0.6, 0.8, -0.8, 0.6 ) * at, 9.1, 7.0 );
+				tile.r += ( broad.r - 0.5 ) * 0.35;
+			#endif
+			// Lawns: greener and drier reaches, clover, and the mower's stripes; wilder grass in clumps.
+			vec3 turf = tint * vec3( 0.40, 0.42, 0.34 );
+			turf = mix( turf, turf * vec3( 1.45, 1.12, 0.72 ), smoothstep( 0.50 - 0.4 * turfDry, 0.85 - 0.3 * turfDry, n1 ) * ( 0.45 + 0.4 * turfDry ) );
+			turf = mix( turf, turf * vec3( 0.68, 0.84, 0.62 ), smoothstep( 0.5, 0.85, gNoise( at / 13.0 + 41.0 ) ) * 0.6 );
+			turf *= 0.86 + 0.28 * n2;
+			turf *= 1.0 + 0.07 * ( smoothstep( 0.42, 0.58, abs( fract( dot( at, vec2( - vLay.y, vLay.x ) ) / 1.9 ) * 2.0 - 1.0 ) ) - 0.5 ) * ( 1.0 - vWild ) * ( 1.0 - smoothstep( 0.3, 0.9, px ) );
+			turf = mix( turf, turf * ( 0.55 + 0.9 * n3 ) * vec3( 1.08, 1.0, 0.85 ), vWild * 0.8 );
+			turf = gLit( turf, tile, 0.5, 1.1 );
+			float s = max( w.x + tile.r * 0.3 - best + 0.05, 0.0 );
+			c += turf * s; lean += ( tile.gb - 0.5 ) * 1.3 * s; total += s;
+		}
+		if ( w.y > best - 0.35 ) {
+			tile = G_TILE( at, 1.9, 3.0 );
+			vec3 floor_ = mix( vec3( 0.105, 0.072, 0.043 ), vec3( 0.075, 0.078, 0.038 ), smoothstep( 0.45, 0.75, n2 ) );
+			#ifndef GROUND_SMALL
+				floor_ = mix( floor_, tint * 0.5, 0.25 );
+			#endif
+			floor_ = floor_ * ( 0.75 + 0.5 * n1 );
+			floor_ = gLit( floor_, tile, 0.85, 1.0 );
+			float s = max( w.y + tile.r * 0.3 - best + 0.05, 0.0 );
+			c += floor_ * s; lean += ( tile.gb - 0.5 ) * 1.4 * s; total += s;
+		}
+		if ( w.z > best - 0.35 ) {
+			// (On a cliff, laid down its face rather than stretched from above.)
+			vec2 face = abs( up.y ) > 0.62 ? at : abs( up.x ) > abs( up.z ) ? vec2( at.y, vGroundAt.y ) : vec2( at.x, vGroundAt.y );
+			vec2 fdx = abs( up.y ) > 0.62 ? gdx : abs( up.x ) > abs( up.z ) ? vec2( gdx.y, rise.x ) : vec2( gdx.x, rise.x );
+			vec2 fdy = abs( up.y ) > 0.62 ? gdy : abs( up.x ) > abs( up.z ) ? vec2( gdy.y, rise.y ) : vec2( gdy.x, rise.y );
+			tile = textureGrad( groundTiles, vec3( face / 5.3, 4.0 ), fdx / 5.3, fdy / 5.3 );
+			#ifndef GROUND_SMALL
+				vec4 broad = textureGrad( groundTiles, vec3( face.yx / 31.0 + 0.3, 4.0 ), fdx.yx / 31.0, fdy.yx / 31.0 );
+				tile.r += ( broad.r - 0.5 ) * 0.8;
+				tile.gb += ( broad.bg - 0.5 ) * 0.8;
+			#endif
+			vec3 stone = mix( vec3( 0.21, 0.20, 0.185 ), vec3( 0.32, 0.305, 0.28 ), n1 );
+			stone = mix( stone, tint * 0.8, 0.25 );
+			stone = mix( stone, vec3( 0.13, 0.135, 0.075 ), 0.5 * smoothstep( 0.55, 0.8, n2 ) * smoothstep( 0.6, 0.85, up.y ) );
+			stone = gLit( stone, tile, 1.0, 1.0 );
+			float s = max( w.z + tile.r * 0.4 - best, 0.0 );
+			c += stone * s; lean += ( tile.gb - 0.5 ) * 1.8 * s; total += s;
+		}
+		if ( w.w > best - 0.35 ) {
+			tile = G_TILE( at, 1.15, 5.0 );
+			float snowy = smoothstep( 0.6, 0.85, min( tint.r, tint.b ) );
+			vec3 grit = mix( tint * 0.62, tint * 0.95, snowy ) * ( 0.86 + 0.28 * n1 );
+			grit = gLit( grit, tile, mix( 1.0, 0.12, snowy ), 1.0 - snowy ) * ( 0.92 + 0.16 * n2 );
+			// (A river's or the sea's bed, coloured as the water: smooth, and it shines.)
+			float water = smoothstep( 0.04, 0.12, tint.b - tint.r );
+			grit = mix( grit, tint * 0.5, water );
+			tile.gb = mix( tile.gb, vec2( 0.5 ), water );
+			shine = mix( shine, 0.3, water * step( best, w.w + 0.01 ) );
+			float s = max( w.w + tile.r * 0.3 - best + 0.05, 0.0 );
+			c += grit * s; lean += ( tile.gb - 0.5 ) * mix( 1.2, 0.3, snowy ) * s; total += s;
+		}
+		if ( ragPaved > best - 0.35 ) {
+			// Between a town's buildings: concrete in big saw-cut bays along the street, and yards of asphalt.
+			vec2 bay = vec2( dot( at, vLay ), dot( at, vec2( - vLay.y, vLay.x ) ) );
+			vec2 cell = floor( bay / 2.4 ), in_ = abs( fract( bay / 2.4 ) - 0.5 ) * 2.4 - 1.2;
+			tile = G_TILE( at, 1.5, 1.0 );
+			float own = gHash( cell );
+			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
+			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
+			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
+			float s = max( ragPaved + tile.r * 0.1 - best + 0.15, 0.0 );
+			c += slab * s; lean += ( tile.gb - 0.5 ) * 0.8 * s; total += s;
+		}
+		c /= max( total, 0.001 );
+		bump = lean / max( total, 0.001 );
+		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
+} );
+
+// Paths: fine grit, trodden.
+export const pathMaterial = () => dressed( 'path', {}, {
+	colour: /* glsl */`
+		vec4 tile = G_TILE( at, 1.15, 5.0 );
+		vec3 c = mix( vec3( 0.27, 0.235, 0.18 ), vec3( 0.33, 0.30, 0.245 ), gNoise( at * 0.17 ) ) * ( 0.84 + 0.3 * gNoise( at * 0.9 ) );
+		c = gLit( c, tile, 0.9, 1.0 );
+		bump = tile.gb - 0.5;
+		diffuseColor.rgb *= c;`,
+} );
+
+// The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
+export const paintMaterial = yellow => dressed( yellow ? 'paint-yellow' : 'paint-white', { polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 }, {
+	colour: /* glsl */`
+		vec4 tile = G_TILE( at, 1.1, 0.0 );
+		float old = gNoise( at * 0.09 ) * 0.5 + gNoise( at * 1.3 ) * 0.32 + ( 1.0 - tile.r ) * 0.18 + ( gNoise( at * 9.0 ) - 0.5 ) * 0.12;
+		float gone = smoothstep( 0.60, 0.72, old );
+		vec3 c = ${ yellow ? 'vec3( 0.58, 0.36, 0.035 )' : 'vec3( 0.60, 0.60, 0.575 )' } * ( 0.55 + 0.9 * tile.r ) * ( 0.80 + 0.26 * gNoise( at * 0.5 + 3.0 ) );
+		c = mix( c, vec3( 0.10, 0.10, 0.10 ) * ( 0.4 + 1.2 * tile.r ), gone * 0.88 );
+		bump = ( tile.gb - 0.5 ) * 0.6;
+		shine = mix( 0.72, 1.0, gone );
+		diffuseColor.rgb *= c;
+		${ WET }`,
+} );
+

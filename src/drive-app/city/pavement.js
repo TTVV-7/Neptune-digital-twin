@@ -1,0 +1,853 @@
+import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { taken } from './lists.js';
+
+// Sidewalks for a place built from the open map (place.js), which has only its streets' middle lines and
+// widths: kerbs a hand high with a gutter, rounded at the corners, cut open wherever another street comes
+// in, dipped at the crossings, and the ground beside them brought up to meet them; out of town a gravel
+// shoulder instead. And what's painted where the streets meet: which junctions have crossings, where.
+//
+// It all comes from one question, asked of any spot: how far is it from the nearest street's edge
+// (`edge`: less than 0, on it), with the corner between two streets rounded as a kerb is? Along a plain
+// stretch the sidewalk is a strip beside the street; round junctions, dead ends and bends it's cut out of
+// a grid of small squares along the line where that distance is nothing, which works however streets meet.
+
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+// How wide sidewalks are (m), how high over the ground (streets lie 0.18 and 0.21 over it), how far out
+// the ground beside them takes to come down to itself, and the gutter's width.
+export const WALK = 2.5;
+const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
+// The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
+const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
+const LIFTS = { minor: 0.18, major: 0.21 };
+const BIN = 16, REACH = 10;
+
+// How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
+// yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m).
+export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
+
+	const americas = lon < - 30 && lon > - 172;
+	if ( americas ) return { laid: 0, yellow: true, bar: 0.6, gap: 0.62, long: 3, plain: lat > 24 };
+	if ( lat > 23 && lat < 46 && lon > 124 && lon < 147 ) return { laid: 2, yellow: lon < 129, bar: 0.45, gap: 0.45, long: 4 };
+	if ( lat > - 12 && lat < 54 && lon > 73 && lon < 150 ) return { laid: 2, yellow: lat > 18 && lon > 97, bar: 0.45, gap: 0.6, long: 4 };
+	if ( lat < - 10 && lon > 110 ) return { laid: 0, yellow: false, bar: 0.6, gap: 0.6, long: 3 };
+	return { laid: 1, yellow: false, bar: 0.5, gap: 0.5, long: 3.6 };
+
+}
+
+/**
+ * The streets as places to be near: near( e, n, ways ) and so on.
+ * @param roads the city's; at the ground's height
+ */
+export function streetField( roads, at ) {
+
+	const cells = new Map(), segments = [], short = [];
+	const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
+	const bin = s => {
+
+		const pad = s.half + REACH, steps = Math.max( 1, Math.ceil( s.long / 8 ) ), seen = new Set();
+		for ( let i = 0; i <= steps; i ++ ) {
+
+			const x = s.ax + s.ux * s.long * i / steps, y = s.ay + s.uy * s.long * i / steps;
+			for ( let cx = Math.floor( ( x - pad ) / BIN ); cx <= Math.floor( ( x + pad ) / BIN ); cx ++ ) for ( let cy = Math.floor( ( y - pad ) / BIN ); cy <= Math.floor( ( y + pad ) / BIN ); cy ++ ) {
+
+				const c = key( cx, cy );
+				if ( seen.has( c ) ) continue;
+				seen.add( c );
+				const list = cells.get( c );
+				if ( list ) list.push( s ); else cells.set( c, [ s ] );
+
+			}
+
+		}
+
+	};
+	// A bridge counts only where it comes down to the ground (its first few metres), so that no kerb's
+	// laid across the way onto it; it has no sidewalks of its own here.
+	// (One short enough is walked beside all along, like any street: `short`.)
+	const deck = ( line, width, heights, road ) => {
+
+		const last = line.length - 2;
+		for ( const [ k, j ] of [ [ 0, 2 ], [ last, last - 2 ] ] ) {
+
+			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ j ] / 10 - ax, dy = line[ j + 1 ] / 10 - ay, whole = Math.hypot( dx, dy );
+			if ( whole < 0.05 || heights[ k / 2 ] / 10 > at( ax, ay ) + 1.6 ) continue;
+			bin( { ax, ay, ux: dx / whole, uy: dy / whole, long: Math.min( whole, 12 ), half: width / 2, road, run: 0, kind: 'minor', walks: width >= 6, lift: LIFTS.minor, deck: true } );
+			if ( whole < 24 && last === 2 ) short.push( [ ax, ay, dx, dy, width / 2 ] );
+
+		}
+
+	};
+	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+
+		if ( kind === 'path' ) return;
+		if ( heights ) { deck( line, width, heights, road ); return; }
+		let run = ( ( road + 1 ) * 37.7 ) % 600;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
+			if ( long < 0.05 ) continue;
+			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! ( kind === 'major' && width >= 13 ), lift: LIFTS[ kind ] ?? LIFTS.minor };
+			run += long;
+			segments.push( s );
+			bin( s );
+
+		}
+
+	} );
+	const NONE = [];
+	const listAt = ( x, y ) => cells.get( key( Math.floor( x / BIN ), Math.floor( y / BIN ) ) ) ?? NONE;
+	const edgeOf = ( s, x, y ) => {
+
+		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, dx * s.ux + dy * s.uy ) );
+		return Math.hypot( dx - s.ux * t, dy - s.uy * t ) - s.half;
+
+	};
+	// { edge: m out from the kerb (less than 0: on a street), walk: m out from a street that has
+	// sidewalks, s: the nearest stretch } or null, nothing near.
+	const out = { edge: 0, walk: 0, s: null };
+	const near = ( x, y ) => {
+
+		const list = listAt( x, y );
+		let best = Infinity, s = null, walk = Infinity;
+		for ( const o of list ) {
+
+			const d = edgeOf( o, x, y );
+			if ( d < best ) { best = d; s = o; }
+			if ( o.walks && d < walk ) walk = d;
+
+		}
+
+		if ( ! s || best > REACH ) return null;
+		// The corner between it and a street running another way: rounded.
+		let edge = best;
+		if ( best < ROUND && best > - 1.5 ) for ( const o of list ) {
+
+			if ( o === s ) continue;
+			const across = Math.abs( o.ux * s.uy - o.uy * s.ux );
+			if ( across < 0.45 ) continue;
+			const r = ( o.half < 2.95 || s.half < 2.95 ? ROUND_ALLEY : ROUND ) * Math.min( 1, ( across - 0.45 ) / 0.35 );
+			const d = edgeOf( o, x, y );
+			if ( d < r && best < r && d > - 1.5 ) edge = Math.min( edge, r - Math.hypot( r - best, r - d ) );
+
+		}
+
+		out.edge = edge; out.walk = walk; out.s = s;
+		return out;
+
+	};
+
+	// How near another street's edge is to a spot of the stretch s: one crossing it (or, `beside`,
+	// running along with it), not itself carrying on.
+	const others = ( s, x, y ) => {
+
+		let crossing = Infinity, beside = Infinity;
+		for ( const o of listAt( x, y ) ) {
+
+			if ( o === s ) continue;
+			const along = o.ux * s.ux + o.uy * s.uy, across = Math.abs( o.ux * s.uy - o.uy * s.ux );
+			if ( o.road === s.road && along > 0.8 ) continue;
+			const d = edgeOf( o, x, y );
+			if ( across > 0.3 ) crossing = Math.min( crossing, d ); else beside = Math.min( beside, d );
+
+		}
+
+		return [ crossing, beside ];
+
+	};
+
+	// The street's own height at a spot (level across, as build.js lays it).
+	const height = ( s, x, y ) => {
+
+		const t = Math.min( s.long, Math.max( 0, ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ) );
+		return Math.max( at( s.ax + s.ux * t, s.ay + s.uy * t ), at( x, y ) ) + s.lift;
+
+	};
+
+	// Its surface there: straight across from one edge's height to the other's.
+	const surface = ( s, x, y ) => {
+
+		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, dx * s.ux + dy * s.uy ) ), off = Math.min( 1, Math.max( - 1, ( dy * s.ux - dx * s.uy ) / s.half ) );
+		const mx = s.ax + s.ux * t, my = s.ay + s.uy * t;
+		const left = height( s, mx - s.uy * s.half, my + s.ux * s.half ), right = height( s, mx + s.uy * s.half, my - s.ux * s.half );
+		return ( left + right + ( left - right ) * off ) / 2;
+
+	};
+
+	return { segments, short, near, others, height, surface, edgeOf, listAt };
+
+}
+
+/**
+ * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
+ * and sample( list, e, n ) between them.
+ */
+export function builtUp( ground, buildings ) {
+
+	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	let cover = new Float32Array( n );
+	const big = new Uint8Array( n );
+	for ( const [ ring, base, top ] of buildings ?? [] ) {
+
+		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, area = 0;
+		for ( let i = 0; i + 1 < ring.length; i += 2 ) {
+
+			const x = ring[ i ] / 10, y = ring[ i + 1 ] / 10, j = ( i + 2 ) % ring.length;
+			x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y );
+			area += x * ring[ j + 1 ] / 10 - ring[ j ] / 10 * y;
+
+		}
+
+		area = Math.abs( area / 2 );
+		const c = Math.round( ( ( x0 + x1 ) / 2 - west ) / spacing ), r = Math.round( ( north - ( y0 + y1 ) / 2 ) / spacing );
+		// (Its area, shared over the points of the box round it.)
+		const c0 = Math.max( 0, Math.min( c, Math.ceil( ( x0 - west ) / spacing ) ) ), c1 = Math.min( columns - 1, Math.max( c, Math.floor( ( x1 - west ) / spacing ) ) );
+		const r0 = Math.max( 0, Math.min( r, Math.ceil( ( north - y1 ) / spacing ) ) ), r1 = Math.min( rows - 1, Math.max( r, Math.floor( ( north - y0 ) / spacing ) ) );
+		const share = area / spacing / spacing / Math.max( 1, ( c1 - c0 + 1 ) * ( r1 - r0 + 1 ) );
+		const tall = ( top - base ) / 10 >= 11 || area >= 700;
+		for ( let y = r0; y <= r1; y ++ ) for ( let x = c0; x <= c1; x ++ ) cover[ y * columns + x ] += share;
+		if ( tall ) for ( let y = Math.max( 0, r0 - 1 ); y <= Math.min( rows - 1, r1 + 1 ); y ++ ) for ( let x = Math.max( 0, c0 - 1 ); x <= Math.min( columns - 1, c1 + 1 ); x ++ ) big[ y * columns + x ] = 1;
+
+	}
+
+	for ( let i = 0; i < n; i ++ ) cover[ i ] = Math.min( 1, cover[ i ] );
+	// (The average over a square, `across` m out each way: a running sum down it, then along.)
+	const average = ( cover, across ) => {
+
+		const reach = Math.max( 1, Math.round( across / spacing ) );
+		for ( const [ step, lines, count, next ] of [ [ 1, rows, columns, columns ], [ columns, columns, rows, 1 ] ] ) {
+
+			const from = cover;
+			cover = new Float32Array( n );
+			for ( let l = 0; l < lines; l ++ ) {
+
+				const start = l * next;
+				let sum = 0;
+				for ( let i = 0; i < Math.min( reach, count ); i ++ ) sum += from[ start + i * step ];
+				for ( let i = 0; i < count; i ++ ) {
+
+					if ( i + reach < count ) sum += from[ start + ( i + reach ) * step ];
+					if ( i - reach - 1 >= 0 ) sum -= from[ start + ( i - reach - 1 ) * step ];
+					cover[ start + i * step ] = sum / ( Math.min( count - 1, i + reach ) - Math.max( 0, i - reach ) + 1 );
+
+				}
+
+			}
+
+		}
+
+		return cover;
+
+	};
+	cover = average( cover, 45 );
+	const town = new Float32Array( n ), lived = new Float32Array( n );
+	const ease = ( v, a, b ) => { const t = Math.min( 1, Math.max( 0, ( v - a ) / ( b - a ) ) ); return t * t * ( 3 - 2 * t ); };
+	for ( let i = 0; i < n; i ++ ) {
+
+		town[ i ] = Math.max( ease( cover[ i ], 0.21, 0.31 ), big[ i ] ? ease( cover[ i ], 0.09, 0.17 ) : 0 );
+		lived[ i ] = ease( cover[ i ], 0.012, 0.035 );
+
+	}
+
+	// The open middle of a town (a great square, a wide junction) is the town's too.
+	const round = average( town.slice(), 150 );
+	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
+
+	const sample = ( list, e, y, size = 1, k = 0 ) => {
+
+		const c = Math.min( Math.max( ( e - west ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( north - y ) / spacing, 0 ), rows - 1.001 );
+		const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
+		const a = list[ i * size + k ], b = list[ ( i + 1 ) * size + k ], d = list[ ( i + columns ) * size + k ], g = list[ ( i + columns + 1 ) * size + k ];
+		return fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : g + ( d - g ) * ( 1 - fc ) + ( b - g ) * ( 1 - fr );
+
+	};
+
+	return { town, lived, sample };
+
+}
+
+// What each kind of ground is close up: how much grass, a wood's floor, rock and grit (0 to 1), and how
+// wild its grass is.
+const MADE = {
+	land: [ 1, 0, 0, 0, 0 ], green: [ 1, 0, 0, 0, 0.1 ], meadow: [ 0.85, 0.15, 0, 0, 1 ], scrub: [ 0.55, 0.3, 0, 0.15, 1 ], marsh: [ 0.7, 0.3, 0, 0, 1 ], tundra: [ 0.6, 0.2, 0.1, 0.1, 1 ],
+	crop: [ 0.6, 0.4, 0, 0, 0.7 ], forest: [ 0.18, 0.82, 0, 0, 1 ], rock: [ 0, 0, 1, 0, 1 ], sand: [ 0, 0, 0, 1, 0 ], bare: [ 0.05, 0.1, 0.1, 0.75, 1 ], snow: [ 0, 0, 0, 1, 1 ], frost: [ 0, 0, 0, 1, 1 ], sea: [ 0, 0, 0.2, 0.8, 0 ], lake: [ 0, 0, 0.2, 0.8, 0 ],
+};
+
+/** Each of the ground's points' look, for ground-materials.js: { splat (4 a point), lay (3) }. */
+export function groundLook( ground, names, roads, built ) {
+
+	const { columns, rows, spacing, west, north, kinds } = ground, n = columns * rows;
+	const splat = new Float32Array( n * 4 ), lay = new Float32Array( n * 3 ), least = new Float32Array( n ).fill( Infinity );
+	const made = names.map( name => MADE[ name ] ?? MADE.land );
+	for ( let i = 0; i < n; i ++ ) {
+
+		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
+		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
+		const open = name === 'land' ? 1 - built.town[ i ] : 1;
+		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
+		lay[ i * 3 ] = 1;
+		lay[ i * 3 + 2 ] = m[ 4 ];
+
+	}
+
+	// The way the nearest street runs, within 60 m.
+	for ( const [ line, width, kind ] of roads ) {
+
+		if ( kind === 'path' || width < 5 ) continue;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ k + 2 ] / 10 - ax, dy = line[ k + 3 ] / 10 - ay, l2 = dx * dx + dy * dy;
+			if ( l2 < 1 ) continue;
+			const long = Math.sqrt( l2 );
+			const c0 = Math.max( 0, Math.floor( ( Math.min( ax, ax + dx ) - 60 - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( ax, ax + dx ) + 60 - west ) / spacing ) );
+			const r0 = Math.max( 0, Math.floor( ( north - Math.max( ay, ay + dy ) - 60 ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - Math.min( ay, ay + dy ) + 60 ) / spacing ) );
+			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
+				if ( d >= least[ i ] || d > 60 ) continue;
+				least[ i ] = d;
+				lay[ i * 3 ] = - dx / long;
+				lay[ i * 3 + 1 ] = dy / long;
+
+			}
+
+		}
+
+	}
+
+	return { splat, lay };
+
+}
+
+/**
+ * The painted crossings of a built place: where the map has a crosswalk's own line over a street, else on
+ * the arms of the junctions with lights, and of a town's others: [ e, n (dm), heading (tenths of a degree),
+ * width (dm), 0, style, road, m along it ], as the traffic and the walkers take them (roadnet.js).
+ * clearOf( road, k ): how far short of the junction at that point of its line the street's paint stops,
+ * [ before it, after it ] (0: as it was).
+ */
+export function planCrossings( city, field, built ) {
+
+	const { roads } = city, crossings = [], clears = new Map(), arrows = [];
+	const signals = city.props?.signal ?? [], lit = new Set();
+	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
+	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
+	const taken = new Map();
+	const add = ( road, d, busy ) => {
+
+		const [ line, width ] = roads[ road ], run = lines[ road ], list = taken.get( road ) ?? [];
+		if ( list.some( o => Math.abs( o - d ) < 9 ) ) return false;
+		let k = 0;
+		while ( k < run.length - 2 && run[ k + 1 ] < d ) k ++;
+		const t = ( d - run[ k ] ) / Math.max( 0.01, run[ k + 1 ] - run[ k ] ), x = line[ k * 2 ] + ( line[ k * 2 + 2 ] - line[ k * 2 ] ) * t, y = line[ k * 2 + 1 ] + ( line[ k * 2 + 3 ] - line[ k * 2 + 1 ] ) * t;
+		const h = Math.atan2( line[ k * 2 + 2 ] - line[ k * 2 ], line[ k * 2 + 3 ] - line[ k * 2 + 1 ] );
+		list.push( d );
+		taken.set( road, list );
+		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, busy ? 1 : 0, road, d ] );
+		return true;
+
+	};
+
+	// The map's own.
+	for ( const line of city.crosswalks ?? [] ) for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+		const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
+		if ( long < 0.5 ) continue;
+		const vx = ( bx - ax ) / long, vy = ( by - ay ) / long;
+		for ( const s of new Set( [ ...field.listAt( ax, ay ), ...field.listAt( ( ax + bx ) / 2, ( ay + by ) / 2 ), ...field.listAt( bx, by ) ] ) ) {
+
+			const cross = s.ux * vy - s.uy * vx;
+			if ( Math.abs( cross ) < 0.7 || s.half < 2.9 || s.deck ) continue;
+			// Where the two lines meet.
+			const wx = ax - s.ax, wy = ay - s.ay, t = ( wx * vy - wy * vx ) / cross, u = ( wx * s.uy - wy * s.ux ) / cross;
+			if ( t < 0 || t > s.long || u < - 1 || u > long + 1 ) continue;
+			const x = s.ax + s.ux * t, y = s.ay + s.uy * t;
+			if ( field.others( s, x, y )[ 0 ] < 1.2 ) continue;
+			let d = 0;
+			for ( let i = 0; i < lines[ s.road ].length - 1; i ++ ) { const l = roads[ s.road ][ 0 ]; if ( Math.abs( l[ i * 2 ] / 10 - s.ax ) < 0.01 && Math.abs( l[ i * 2 + 1 ] / 10 - s.ay ) < 0.01 ) d = lines[ s.road ][ i ] + t; }
+			add( s.road, d, lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) );
+
+		}
+
+	}
+
+	// The junctions.
+	const nodes = new Map();
+	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+
+		if ( kind === 'path' || width < 6 || heights ) return;
+		for ( let k = 0; k < line.length; k += 2 ) {
+
+			const key = `${ line[ k ] },${ line[ k + 1 ] }`, node = nodes.get( key ) ?? { arms: 0, on: [], x: line[ k ] / 10, y: line[ k + 1 ] / 10, wide: 0 };
+			node.arms += k === 0 || k === line.length - 2 ? 1 : 2;
+			node.wide = Math.max( node.wide, width );
+			node.on.push( [ road, k / 2 ] );
+			nodes.set( key, node );
+
+		}
+
+	} );
+	for ( const node of nodes.values() ) {
+
+		if ( node.arms < 3 || node.on.length < 2 ) continue;
+		const signal = lit.has( `${ Math.floor( node.x / 22 ) },${ Math.floor( node.y / 22 ) }` );
+		const town = built.sample( built.town, node.x, node.y );
+		if ( ! signal && ! ( town > 0.4 && node.wide >= 8 ) ) continue;
+		for ( const [ road, k ] of node.on ) for ( const way of [ - 1, 1 ] ) {
+
+			const run = lines[ road ], [ line, width, kind ] = roads[ road ], total = run[ run.length - 1 ], from = run[ k ];
+			if ( way < 0 ? k === 0 : k === run.length - 1 ) continue;
+			// (Out along it to where the other streets' corners have ended.)
+			let d = 0, clear = false;
+			for ( d = 3; d < 26; d += 0.5 ) {
+
+				const m = from + way * d;
+				if ( m < 2 || m > total - 2 ) break;
+				let i = 0;
+				while ( i < run.length - 2 && run[ i + 1 ] < m ) i ++;
+				const t = ( m - run[ i ] ) / Math.max( 0.01, run[ i + 1 ] - run[ i ] ), x = ( line[ i * 2 ] + ( line[ i * 2 + 2 ] - line[ i * 2 ] ) * t ) / 10, y = ( line[ i * 2 + 1 ] + ( line[ i * 2 + 3 ] - line[ i * 2 + 1 ] ) * t ) / 10;
+				const long = Math.hypot( line[ i * 2 + 2 ] - line[ i * 2 ], line[ i * 2 + 3 ] - line[ i * 2 + 1 ] ) || 1, ux = ( line[ i * 2 + 2 ] - line[ i * 2 ] ) / long, uy = ( line[ i * 2 + 3 ] - line[ i * 2 + 1 ] ) / long;
+				if ( field.others( { ux, uy, road }, x, y )[ 0 ] > 1.1 ) { clear = true; break; }
+
+			}
+
+			if ( ! clear ) continue;
+			const middle = d + 1.9;
+			const mine = ( taken.get( road ) ?? [] ).filter( o => ( o - from ) * way > 2 && ( o - from ) * way < middle + 9 );
+			// (A street too short past the junction to stop on has none.)
+			let c = mine.length ? Math.max( ...mine.map( o => Math.abs( o - from ) ) ) : 0;
+			if ( ! c && from + way * ( middle + 5 ) > 0 && from + way * ( middle + 5 ) < total && add( road, from + way * middle, signal && width >= 9 ) ) c = middle;
+			if ( ! c ) continue;
+			const id = `${ road },${ k }`, sides = clears.get( id ) ?? [ 0, 0 ];
+			sides[ way < 0 ? 0 : 1 ] = c + 3.1;
+			clears.set( id, sides );
+			// Turn arrows in the lanes of a wide street coming up to lights.
+			const oneway = ( ( city.lanes ?? {} )[ line.slice( 0, 4 ).join() ]?.[ 3 ] ?? 0 ) & 16;
+			if ( signal && width >= 13 && ! oneway && c + 20 < ( way < 0 ? from : total - from ) ) {
+
+				const lanes = width >= 21 ? 3 : 2;
+				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 3 ? [ 'l', 't', 'tr' ] : [ 'lt', 'tr' ] } );
+
+			}
+
+		}
+
+	}
+
+	crossings.painted = true;
+	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows };
+
+}
+
+// Grows a geometry with the attributes named ([ name, size ]), a corner at a time.
+class Sheet {
+
+	constructor( extra ) {
+
+		this.position = [];
+		this.normal = [];
+		this.extra = extra.map( ( [ name, size ] ) => ( { name, size, list: [] } ) );
+
+	}
+
+	// Corners [ x, y, z, ...extras in order ]; `up` lights them as lying flat, else as they face, turned
+	// toward ( tx, tz ).
+	tri( a, b, c, face = null ) {
+
+		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ], vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
+		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+		const long = Math.hypot( nx, ny, nz );
+		if ( long < 1e-6 ) return;
+		if ( face ? nx * face[ 0 ] + nz * face[ 1 ] < 0 : ny < 0 ) { [ b, c ] = [ c, b ]; nx = - nx; ny = - ny; nz = - nz; }
+		for ( const p of [ a, b, c ] ) {
+
+			this.position.push( p[ 0 ], p[ 1 ], p[ 2 ] );
+			this.normal.push( nx / long, ny / long, nz / long, 0 );
+			let i = 3;
+			for ( const { size, list } of this.extra ) for ( let k = 0; k < size; k ++ ) list.push( p[ i ++ ] );
+
+		}
+
+	}
+
+	fan( ring, face = null ) {
+
+		for ( let i = 1; i + 1 < ring.length; i ++ ) this.tri( ring[ 0 ], ring[ i ], ring[ i + 1 ], face );
+
+	}
+
+	mesh( material, name ) {
+
+		if ( ! this.position.length ) return null;
+		const geometry = new BufferGeometry();
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
+		geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.from( this.normal, v => Math.round( v * 127 ) ), 4, true ) );
+		this.normal = [];
+		for ( const extra of this.extra ) geometry.setAttribute( extra.name, new BufferAttribute( taken( extra, 'list' ), extra.size ) );
+		geometry.computeBoundingBox();
+		geometry.computeBoundingSphere();
+		return Object.assign( new Mesh( geometry, material ), { name } );
+
+	}
+
+}
+
+// The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
+function keep( ring, value, cut = null ) {
+
+	const out = [];
+	let first = null;
+	for ( let i = 0; i < ring.length; i ++ ) {
+
+		const a = ring[ i ], b = ring[ ( i + 1 ) % ring.length ], va = value( a ), vb = value( b );
+		if ( va >= 0 ) out.push( a );
+		if ( va >= 0 !== vb >= 0 ) {
+
+			const t = va / ( va - vb ), p = a.map( ( v, k ) => v + ( b[ k ] - v ) * t );
+			out.push( p );
+			if ( cut ) if ( first ) cut.push( first, p ); else first = p;
+
+		}
+
+	}
+
+	return out;
+
+}
+
+/**
+ * The sidewalks, kerbs, gutters and verges.
+ * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
+ * @param fill( ring ) takes the bits of asphalt a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ]
+ * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
+ */
+export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
+
+	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
+	const lived = ( x, y ) => built.sample( built.lived, x, y ), town = ( x, y ) => built.sample( built.town, x, y );
+	// (A wide road has none, except right in a town.)
+	const paved = ( s, x, y ) => s.half >= 2.95 && ( s.walks ? lived( x, y ) > 0.5 : town( x, y ) > 0.6 );
+	const edge = size.map( v => v / 2 - 14 );
+
+	// The dips at crossings, by 16 m squares; and by street.
+	const dips = new Map(), across = new Map();
+	for ( const c of crossings ) { if ( ! across.has( c[ 6 ] ) ) across.set( c[ 6 ], [] ); across.get( c[ 6 ] ).push( c ); }
+	for ( const [ x, y, turn, width ] of crossings ) {
+
+		const h = turn / 1800 * Math.PI, dip = { x: x / 10, y: y / 10, ux: Math.sin( h ), uy: Math.cos( h ), half: width / 20 };
+		for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) {
+
+			const k = `${ Math.floor( x / 160 ) + dx },${ Math.floor( y / 160 ) + dy }`;
+			if ( ! dips.has( k ) ) dips.set( k, [] );
+			dips.get( k ).push( dip );
+
+		}
+
+	}
+
+	const dipAt = ( x, y, out ) => {
+
+		let most = 0;
+		for ( const d of dips.get( `${ Math.floor( x / 16 ) },${ Math.floor( y / 16 ) }` ) ?? [] ) {
+
+			const dx = x - d.x, dy = y - d.y, along = Math.abs( dx * d.ux + dy * d.uy ), across = Math.abs( dx * d.uy - dy * d.ux );
+			if ( along > 2.4 || across > d.half + 3.2 ) continue;
+			most = Math.max( most, Math.min( 1, ( 2.4 - along ) / 0.9 ) * Math.max( 0, 1 - Math.max( 0, out ) / 1.7 ) );
+
+		}
+
+		return most;
+
+	};
+	const topAt = ( s, x, y, out ) => {
+
+		const foot = field.height( s, x, y ), top = Math.max( at( x, y ) + TOP, foot + 0.11 );
+		const dip = dipAt( x, y, out );
+		return dip ? top + ( foot + 0.025 - top ) * dip : top;
+
+	};
+	// A verge's corner: the ground's look there (gravel at the edge of a street with no sidewalk).
+	const verge = ( x, y, h, s, gravel ) => {
+
+		const c = [ 0, 1, 2 ].map( k => built.sample( land.colour, x, y, 3, k ) ), w = [ 0, 1, 2, 3 ].map( k => built.sample( land.splat, x, y, 4, k ) );
+		if ( gravel ) { const hold = 1 - gravel; for ( let k = 0; k < 4; k ++ ) w[ k ] *= hold; w[ 3 ] += gravel; c[ 0 ] += ( 0.36 - c[ 0 ] ) * gravel; c[ 1 ] += ( 0.33 - c[ 1 ] ) * gravel; c[ 2 ] += ( 0.28 - c[ 2 ] ) * gravel; }
+		return [ - x, h, y, ...c, ...w, - s.ux, s.uy, built.sample( land.lay, x, y, 3, 2 ) ];
+
+	};
+
+	const dirty = new Set();
+	const cellKey = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
+	const mark = ( pts, pad ) => {
+
+		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
+		for ( const [ x, y ] of pts ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
+		for ( let cx = Math.floor( ( x0 - pad ) / CELL ); cx <= Math.floor( ( x1 + pad ) / CELL ); cx ++ ) for ( let cy = Math.floor( ( y0 - pad ) / CELL ); cy <= Math.floor( ( y1 + pad ) / CELL ); cy ++ ) dirty.add( cellKey( cx, cy ) );
+
+	};
+
+	// --- the plain stretches ---------------------------------------------------------------
+	// A cross section: from the gutter's edge out to the ground: [ x, y, height ] each.
+	const section = ( s, x, y, nx, ny, along, walked, bend ) => {
+
+		const p = out => [ x + nx * ( s.half + out ) * bend, y + ny * ( s.half + out ) * bend ];
+		const k = p( 0 ), foot = field.height( s, ...k );
+		if ( ! walked ) {
+
+			const a = p( 0.55 ), b = p( WALK );
+			return { along, walked, k, foot, a, b, ah: foot - 0.03, bh: at( ...b ) + 0.015, s };
+
+		}
+
+		const g = p( - GUTTER ), i = p( 0.02 ), m = p( 1.7 ), w = p( WALK ), v = p( WALK + VERGE );
+		return { along, walked, k, foot, g, i, w, v, m, ih: topAt( s, ...i, 0.02 ), mh: topAt( s, ...m, 1.7 ), wh: topAt( s, ...w, WALK ), vh: at( ...v ) + 0.01, s };
+
+	};
+	const join = ( a, b ) => {
+
+		const { s } = a;
+		if ( ! a.walked ) {
+
+			// Gravel at the asphalt's edge, then down to the ground.
+			const A = verge( ...a.k, a.foot - 0.004, s, 0.95 ), B = verge( ...b.k, b.foot - 0.004, s, 0.95 ), C = verge( ...b.a, b.ah, s, 0.8 ), D = verge( ...a.a, a.ah, s, 0.8 );
+			verges.tri( A, B, C ); verges.tri( A, C, D );
+			const E = verge( ...a.b, a.bh, s, 0 ), F = verge( ...b.b, b.bh, s, 0 );
+			verges.tri( D, C, F ); verges.tri( D, F, E );
+			return;
+
+		}
+
+		const c = ( q, y, along, out ) => [ - q[ 0 ], y, q[ 1 ], along, out ];
+		const strip = ( p0, h0, o0, p1, h1, o1, key0, key1 ) => {
+
+			const A = c( a[ p0 ], a[ h0 ] + key0, a.along, o0 ), B = c( b[ p0 ], b[ h0 ] + key0, b.along, o0 ), C = c( b[ p1 ], b[ h1 ] + key1, b.along, o1 ), D = c( a[ p1 ], a[ h1 ] + key1, a.along, o1 );
+			walks.tri( A, B, C ); walks.tri( A, C, D );
+
+		};
+		strip( 'g', 'foot', - GUTTER, 'k', 'foot', - 0.003, 0.012, 0.022 );
+		const face = [ a.k[ 0 ] - a.g[ 0 ], a.g[ 1 ] - a.k[ 1 ] ];
+		const A = c( a.k, a.foot, a.along, 0 ), B = c( b.k, b.foot, b.along, 0 ), C = c( b.i, b.ih, b.along, 0.02 ), D = c( a.i, a.ih, a.along, 0.02 );
+		walks.tri( A, B, C, face ); walks.tri( A, C, D, face );
+		strip( 'i', 'ih', 0.02, 'm', 'mh', 1.7, 0, 0 );
+		strip( 'm', 'mh', 1.7, 'w', 'wh', WALK, 0, 0 );
+		const E = verge( ...a.w, a.wh - 0.006, s, 0 ), F = verge( ...b.w, b.wh - 0.006, s, 0 ), G = verge( ...b.v, b.vh, s, 0 ), H = verge( ...a.v, a.vh, s, 0 );
+		verges.tri( E, F, G ); verges.tri( E, G, H );
+
+	};
+	// Runs of sections, the needless ones between left out.
+	const lay = list => {
+
+		let from = 0;
+		while ( from < list.length - 1 ) {
+
+			let to = from + 1;
+			while ( to + 1 < list.length && list[ to + 1 ].along - list[ from ].along < 26 ) {
+
+				const a = list[ from ], b = list[ to + 1 ], span = b.along - a.along;
+				let fits = true;
+				for ( let i = from + 1; i <= to && fits; i ++ ) {
+
+					const m = list[ i ], t = ( m.along - a.along ) / span;
+					for ( const key of a.walked ? [ 'k', 'w' ] : [ 'k', 'b' ] ) if ( Math.hypot( a[ key ][ 0 ] + ( b[ key ][ 0 ] - a[ key ][ 0 ] ) * t - m[ key ][ 0 ], a[ key ][ 1 ] + ( b[ key ][ 1 ] - a[ key ][ 1 ] ) * t - m[ key ][ 1 ] ) > 0.03 ) fits = false;
+					for ( const key of a.walked ? [ 'foot', 'ih', 'mh', 'wh', 'vh' ] : [ 'foot', 'ah', 'bh' ] ) if ( Math.abs( a[ key ] + ( b[ key ] - a[ key ] ) * t - m[ key ] ) > 0.015 ) fits = false;
+
+				}
+
+				if ( ! fits ) break;
+				to ++;
+
+			}
+
+			join( list[ from ], list[ to ] );
+			from = to;
+
+		}
+
+	};
+
+	const bySegment = new Map();
+	for ( const s of field.segments ) { if ( ! bySegment.has( s.road ) ) bySegment.set( s.road, [] ); bySegment.get( s.road ).push( s ); }
+	for ( const list of bySegment.values() ) for ( const side of [ - 1, 1 ] ) {
+
+		// Its stations: every 2.5 m, at its bends, and close together at a crossing's dip.
+		const stations = [];
+		list.forEach( ( s, i ) => {
+
+			const next = list[ i + 1 ], before = list[ i - 1 ];
+			const steps = Math.max( 1, Math.ceil( s.long / 2.5 ) ), at_ = [];
+			for ( let k = i ? 1 : 0; k <= steps; k ++ ) at_.push( s.long * k / steps );
+			for ( const [ x, y ] of across.get( s.road ) ?? [] ) {
+
+				const d = ( x / 10 - s.ax ) * s.ux + ( y / 10 - s.ay ) * s.uy;
+				if ( Math.abs( ( x / 10 - s.ax ) * s.uy - ( y / 10 - s.ay ) * s.ux ) < 0.5 ) for ( const o of [ - 2.4, - 1.5, 1.5, 2.4 ] ) if ( d + o > 0.05 && d + o < s.long - 0.05 ) at_.push( d + o );
+
+			}
+
+			at_.sort( ( a, b ) => a - b );
+			for ( const d of at_ ) {
+
+				// (Square to the way the street runs there: at a bend, halfway between its two parts.)
+				const other = d < 0.01 ? before : d > s.long - 0.01 ? next : null;
+				let ux = s.ux, uy = s.uy, bend = 1;
+				if ( other ) {
+
+					ux += other.ux; uy += other.uy;
+					const long = Math.hypot( ux, uy ) || 1;
+					ux /= long; uy /= long;
+					bend = 1 / Math.max( 0.5, ux * s.ux + uy * s.uy );
+
+				}
+
+				stations.push( { s, d, x: s.ax + s.ux * d, y: s.ay + s.uy * d, nx: - uy * side, ny: ux * side, bend, along: s.run + d, turn: other ? Math.abs( other.ux * s.uy - other.uy * s.ux ) > 0.5 || other.ux * s.ux + other.uy * s.uy < 0 : false } );
+
+			}
+
+		} );
+
+		let run = [];
+		const flush = () => { if ( run.length > 1 ) lay( run ); run = []; };
+		let last = null;
+		const total = stations.length;
+		stations.forEach( ( p, i ) => {
+
+			const { s, x, y, nx, ny, bend } = p;
+			const kx = x + nx * s.half, ky = y + ny * s.half, wx = x + nx * ( s.half + WALK ) * bend, wy = y + ny * ( s.half + WALK ) * bend;
+			const end = i === 0 || i === total - 1, inside = Math.abs( x ) < edge[ 0 ] && Math.abs( y ) < edge[ 1 ];
+			const [ c0, b0 ] = field.others( s, kx, ky ), [ c1, b1 ] = field.others( s, wx, wy );
+			let clean = ! p.turn && c0 > ROUND + 0.4 && c1 > ROUND + 0.4 && b1 > 0.4 && ( b0 > 0.4 || b1 > WALK - 0.4 );
+			// (A dead end: its corners rounded by the grid.)
+			if ( end && inside && clean && b0 > 1 ) clean = false;
+			const now = { p, clean, walked: paved( s, kx, ky ) };
+			if ( last && ( ! last.clean || ! clean ) ) {
+
+				flush();
+				const pad = s.half + WALK + VERGE;
+				if ( inside ) mark( [ [ last.p.x + last.p.nx * ( s.half - 0.6 ), last.p.y + last.p.ny * ( s.half - 0.6 ) ], [ kx - nx * 0.6, ky - ny * 0.6 ], [ last.p.x + last.p.nx * pad, last.p.y + last.p.ny * pad ], [ x + nx * pad, y + ny * pad ] ], ( end || i === 1 ) && ! ( last.clean && clean ) ? 1.2 : 0.2 );
+
+			}
+
+			if ( clean ) {
+
+				// (Where the houses begin or end: the two kinds meet here.)
+				if ( run.length && run[ 0 ].walked !== now.walked ) { run.push( section( s, x, y, nx, ny, p.along, run[ 0 ].walked, bend ) ); flush(); }
+				run.push( section( s, x, y, nx, ny, p.along, now.walked, bend ) );
+
+			}
+
+			last = now;
+
+		} );
+		flush();
+		// Past a dead end, all the way round it.
+		for ( const [ s, far ] of [ [ list[ 0 ], false ], [ list[ list.length - 1 ], true ] ] ) {
+
+			const x = s.ax + ( far ? s.ux * s.long : 0 ), y = s.ay + ( far ? s.uy * s.long : 0 );
+			if ( Math.abs( x ) > edge[ 0 ] || Math.abs( y ) > edge[ 1 ] ) continue;
+			const [ c, b ] = field.others( s, x, y );
+			if ( c > 0.5 && b > 0.5 ) mark( [ [ x, y ] ], s.half + WALK + VERGE );
+
+		}
+
+	}
+
+	// Over a stream, straight on along the bridge.
+	for ( const [ x, y, dx, dy, half ] of field.short ) {
+
+		const long = Math.hypot( dx, dy ), px = - dy / long, py = dx / long;
+		for ( let d = 0; d <= long; d += CELL / 2 ) for ( const side of [ - 1, 1 ] ) for ( let o = half - 0.8; o < half + WALK + CELL / 2; o += CELL / 2 ) dirty.add( cellKey( Math.floor( ( x + dx * d / long + px * o * side ) / CELL ), Math.floor( ( y + dy * d / long + py * o * side ) / CELL ) ) );
+
+	}
+
+	// --- round the junctions -----------------------------------------------------------------
+	// Every corner of the grid's squares there, asked once.
+	const corners = new Map();
+	const corner = ( cx, cy ) => {
+
+		const k = cellKey( cx, cy );
+		let c = corners.get( k );
+		if ( c === undefined ) {
+
+			const q = field.near( cx * CELL, cy * CELL );
+			corners.set( k, c = q ? { edge: q.edge, s: q.s } : null );
+
+		}
+
+		return c;
+
+	};
+	const inStrip = ( x, y ) => {
+
+		for ( const s of field.listAt( x, y ) ) {
+
+			const dx = x - s.ax, dy = y - s.ay, t = dx * s.ux + dy * s.uy;
+			if ( t > - 0.02 && t < s.long + 0.02 && Math.abs( dx * s.uy - dy * s.ux ) < s.half - 0.02 ) return true;
+
+		}
+
+		return false;
+
+	};
+	for ( const k of dirty ) {
+
+		const cx = Math.floor( k / 65536 ) - 32768, cy = k % 65536 - 32768;
+		const four = [ corner( cx, cy ), corner( cx + 1, cy ), corner( cx + 1, cy + 1 ), corner( cx, cy + 1 ) ];
+		if ( four.some( c => ! c ) ) continue;
+		if ( four.every( c => c.edge > WALK + VERGE ) ) continue;
+		if ( four.every( c => c.edge < - 1.2 ) && [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ].every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) ) continue;
+		// (One stretch's measure for all four, so the slabs' lines run straight through the square.)
+		const { s } = four.reduce( ( a, b ) => b.edge < a.edge ? b : a );
+		const mx = ( cx + 0.5 ) * CELL, my = ( cy + 0.5 ) * CELL;
+		const ring = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ].map( ( [ i, j ], q ) => {
+
+			const x = ( cx + i ) * CELL, y = ( cy + j ) * CELL;
+			return [ x, y, four[ q ].edge, s.run + ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ];
+
+		} );
+		const walked = paved( s, mx, my ) || field.listAt( mx, my ).some( o => field.edgeOf( o, mx, my ) < WALK && paved( o, mx, my ) );
+		const foot = ( x, y ) => field.height( s, x, y );
+		// The asphalt the streets' own strips leave out.
+		const road = keep( ring, p => - p[ 2 ] );
+		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ) );
+		if ( ! walked ) {
+
+			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
+			if ( out.length > 2 ) verges.fan( out.map( ( [ x, y, e ] ) => { const t = Math.min( 1, Math.max( 0, ( e - 0.4 ) / ( WALK - 0.4 ) ) ); return verge( x, y, foot( x, y ) - 0.004 + ( at( x, y ) + 0.015 - foot( x, y ) ) * t, s, 0.95 * ( 1 - t ) ); } ) );
+			continue;
+
+		}
+
+		const cut = [], over = keep( ring, p => p[ 2 ], cut );
+		if ( over.length > 2 ) {
+
+			const top = keep( over, p => WALK - p[ 2 ] ), beyond = keep( keep( over, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
+			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e ), y, along, Math.max( e, 0.02 ) ] ) );
+			if ( beyond.length > 2 ) verges.fan( beyond.map( ( [ x, y, e ] ) => { const t = ( e - WALK ) / VERGE, h = topAt( s, x, y, WALK ) - 0.006; return verge( x, y, h + ( at( x, y ) + 0.01 - h ) * t, s, 0 ); } ) );
+
+		}
+
+		if ( cut.length === 2 ) {
+
+			// The kerb's face along the line, toward the street.
+			const [ a, b ] = cut, low = ring.reduce( ( p, q ) => q[ 2 ] < p[ 2 ] ? q : p );
+			const mid = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ];
+			walks.fan( [ [ - a[ 0 ], foot( a[ 0 ], a[ 1 ] ), a[ 1 ], a[ 3 ], 0 ], [ - b[ 0 ], foot( b[ 0 ], b[ 1 ] ), b[ 1 ], b[ 3 ], 0 ], [ - b[ 0 ], topAt( s, b[ 0 ], b[ 1 ], 0 ), b[ 1 ], b[ 3 ], 0.02 ], [ - a[ 0 ], topAt( s, a[ 0 ], a[ 1 ], 0 ), a[ 1 ], a[ 3 ], 0.02 ] ], [ mid[ 0 ] - low[ 0 ], low[ 1 ] - mid[ 1 ] ] );
+
+		}
+
+		const gutter = keep( keep( ring, p => - p[ 2 ] ), p => p[ 2 ] + GUTTER );
+		if ( gutter.length > 2 ) walks.fan( gutter.map( ( [ x, y, e, along ] ) => [ - x, foot( x, y ) + 0.012 + 0.01 * ( e + GUTTER ) / GUTTER, y, along, Math.min( e, - 0.003 ) ] ) );
+
+	}
+
+	const tiles = [ walks, verges ].map( sheet => sheet.position.length / 9 );
+	return {
+		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
+		test: ( e, n ) => {
+
+			const q = field.near( e, n );
+			return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n );
+
+		},
+		count: { squares: dirty.size, walks: tiles[ 0 ], verges: tiles[ 1 ] },
+	};
+
+}

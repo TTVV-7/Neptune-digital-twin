@@ -28,6 +28,8 @@ const walkTests = new WeakMap();
 export function walkTest( data ) {
 
 	if ( ! data ) return null;
+	// (A built place's: pavement.js's own test.)
+	if ( typeof data === 'function' ) return data;
 	if ( ! walkTests.has( data ) ) walkTests.set( data, makeWalkTest( data ) );
 	return walkTests.get( data );
 
@@ -87,6 +89,8 @@ function makeWalkTest( data ) {
 // mapped, since the street between the kerbs is often wider than its centre line's width.
 export function buildCrossings( crossings, at, { onWalk = null, onStreet = null } = {} ) {
 
+	// (Painted already, as the streets were laid: build.js.)
+	if ( crossings.painted ) crossings = [];
 	const position = [];
 	const put = ( e, n, y ) => position.push( - e, y, n );
 	for ( const [ x10, y10, h10, w10, , style = 0 ] of crossings ) {

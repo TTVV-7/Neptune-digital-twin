@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DataTexture, LinearFilter, Points, RGBAFormat, ShaderChunk, ShaderLib, ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, LinearFilter, OneFactor, Points, RGBAFormat, ShaderChunk, ShaderLib, ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4, ZeroFactor } from 'three';
 
 // City Drive's own lights after dark: the street lamps and shopfronts lighting what's round them, the
 // ride's headlights, a police car's flashing, and all of it mirrored in a wet road. There are
@@ -164,7 +164,8 @@ void main() {
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }`,
-		transparent: true, depthWrite: false, blending: AdditiveBlending,
+		// (Added to the picture's colour, not to its alpha, which says where the water mirrors: water.js.)
+		transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
 	} );
 
 }

@@ -4,6 +4,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
+import { shoreFromRings } from './shore-line.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
@@ -756,7 +757,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	// The railways on the ground and the streetcar lines (not underground, over a bridge, disused, or
 	// a yard's), and the streets driven one way: as make-lanes.py's files have them.
-	const rails = [], trams = [], lanes = {};
+	const rails = [], trams = [], lanes = {}, crosswalks = [];
 	const onlyOneWay = p => {
 
 		if ( ! p.access_restrictions?.includes( 'denied' ) ) return 0;
@@ -795,6 +796,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// final, with points every 20 m so a long span can rise and fall.
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
+		if ( p.subclass === 'crosswalk' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) crosswalks.push( dm( piece ) );
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
 		const mapped = width;
 		for ( const whole of clipLine( bridge || tunnel ? densify( line, 20 ) : line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
@@ -908,13 +910,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	};
 
+	// (The waters' own outlines, for where exactly the shore runs: shore.js.)
+	const outlines = [];
 	const polygons = ( layer, test ) => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) );
 	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' ) ) paint( ring, SAND );
-	for ( const [ , ring ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) paint( ring, LAKE );
-	for ( const [ , ring ] of polygons( 'water', p => p.subtype === 'ocean' ) ) paint( ring, SEA );
+	for ( const [ , ring ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) { paint( ring, LAKE ); outlines.push( ring ); }
+	for ( const [ , ring ] of polygons( 'water', p => p.subtype === 'ocean' ) ) { paint( ring, SEA ); outlines.push( ring ); }
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'forest' ) ) paint( ring, 1, wood );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
 	// What covers the ground nobody mapped (the big patches first, so a clearing in a forest stays).
@@ -1440,8 +1444,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
-		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads, lanes, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
+		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };

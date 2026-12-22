@@ -1,3 +1,4 @@
+import { waterMirror } from './water.js';
 import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
 // City Drive's finishing pass, on a computer (not a phone or tablet, whose graphics memory the main
@@ -28,6 +29,9 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			halfRes: true, depthAwareUpsampling: true, gammaCorrection: false, transparencyAware: false,
 		} );
 		composer.addPass( ao );
+		// The shore, the skyline and boats mirrored in the water (water.js), only with water in view.
+		const mirror = waterMirror( pp, camera, scene );
+		if ( mirror ) composer.addPass( mirror.pass );
 		// After dark: what's brighter than the picture can show (lamps, lit windows, headlights) glows a
 		// little into what's round it. Off by day, when nothing needs it and it costs nothing.
 		const bloom = new pp.EffectPass( camera, new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: 0.75, radius: 0.7, levels: 6 } ) );
@@ -72,10 +76,12 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		return {
 			composer,
 			ao,
+			mirror,
 			rays,
 			render() {
 
 				rays?.update();
+				mirror?.update( first );
 				bloom.enabled = first || dark() > 0.05;
 				first = false;
 				composer.render();

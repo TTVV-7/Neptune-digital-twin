@@ -5,6 +5,7 @@
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
+// RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -38,6 +39,9 @@ const SPOTS = {
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
 	london: { query: 'place=51.51300,-0.20100&name=Notting%20Hill' },
 	cairo: { query: 'place=30.04900,31.24200&name=Cairo' },
+	lionsgate: { query: 'place=49.31260,-123.14150&name=Lions%20Gate' },
+	sydney: { query: 'place=-33.85700,151.21300&name=Sydney' },
+	rio: { query: 'place=-22.94900,-43.16500&name=Rio' },
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
 };
 
@@ -85,25 +89,43 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 	const began = Date.now();
 	await page.goto( `http://localhost:${ PORT }/city/?${ spot.query }&warmup=0&quality=high&outskirts=0&half=${ process.env.HALF ?? 480 }&time=${ process.env.TIME ?? 14.9 }&${ process.env.QUERY ?? '' }`, { timeout: 120000 } );
 	await page.waitForFunction( () => window.cityDrive?.city && ! document.getElementById( 'go' ).disabled, null, { timeout: 600000 } );
-	await page.evaluate( async start => {
+	await page.evaluate( async ( { start, ride, weather } ) => {
 
 		const d = window.cityDrive;
 		const index = d.city.data.starts.findIndex( s => s.name.includes( start ?? '!' ) );
 		if ( index >= 0 ) document.getElementById( 'start' ).value = String( index );
+		if ( ride && [ ...document.getElementById( 'ride' ).options ].some( o => o.value === ride ) ) document.getElementById( 'ride' ).value = ride;
 		await d.drive();
+		if ( weather ) d.weather.pick( weather );
 		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
 
-	}, spot.start );
+	}, { start: spot.start, ride: process.env.RIDE, weather: process.env.WEATHER } );
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
 	const cameras = await page.evaluate( () => {
 
-		const { driver } = window.cityDrive;
+		const { driver, city } = window.cityDrive;
+		// Low over the water, 45 m or so off the shore nearest the start, looking back at it (`water`), and along it (`shore`).
+		const water = () => {
+
+			const wet = ( x, y ) => city.heightAt( x, y ) < 0.81 && /^water$/.test( window.cityDrive.groundAt( x, y )?.what ?? '' );
+			for ( let r = 30; r < 460; r += 15 ) for ( let k = 0; k < 24; k ++ ) {
+
+				const x = driver.east + Math.cos( k * Math.PI / 12 ) * r, y = driver.north + Math.sin( k * Math.PI / 12 ) * r;
+				if ( Math.max( Math.abs( x ), Math.abs( y ) ) > city.data.size[ 0 ] / 2 - 60 || ! [ 0, 1, 2, 3, 4, 5, 6, 7 ].every( j => wet( x + Math.cos( j * Math.PI / 4 ) * 45, y + Math.sin( j * Math.PI / 4 ) * 45 ) ) || ! wet( x, y ) ) continue;
+				const back = Math.atan2( driver.east - x, driver.north - y ) * 180 / Math.PI;
+				return { water: [ x, y, 1.8, back, 1, 60 ], shore: [ x, y, 9, back + 50, 12, 60 ] };
+
+			}
+
+			return {};
+
+		};
 		const e = driver.east, n = driver.north, h = driver.heading ?? 0;
 		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
 		if ( window.__poses ) return window.__poses;
-		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ] };
+		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water() };
 
 	} );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {

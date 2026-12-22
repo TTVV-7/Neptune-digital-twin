@@ -1,3 +1,4 @@
+import { poolMaterial } from './water.js';
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Copies, Solid } from './district.js';
@@ -400,13 +401,14 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 
 	}
 
+	const pooled = [];
 	for ( const ring of features?.pools ?? [] ) {
 
 		const p = pairs( ring );
 		if ( p.length < 3 || p.some( v => built( v.x, v.y ) ) || built( p.reduce( ( s, v ) => s + v.x, 0 ) / p.length, p.reduce( ( s, v ) => s + v.y, 0 ) / p.length ) ) continue;
 		const y = Math.max( ...p.map( v => at( v.x, v.y ) ) ) + 0.12;
 		// The water level, a pale coping round it standing just proud of the ground.
-		for ( const [ a, b, c ] of ShapeUtils.triangulateShape( p, [] ) ) solid.quad( [ - p[ a ].x, y, p[ a ].y ], [ - p[ b ].x, y, p[ b ].y ], [ - p[ c ].x, y, p[ c ].y ], [ - p[ c ].x, y, p[ c ].y ], [ 0, 1, 0 ], 0x3f9bbd );
+		for ( const [ a, b, c ] of ShapeUtils.triangulateShape( p, [] ) ) pooled.push( - p[ a ].x, y, p[ a ].y, - p[ b ].x, y, p[ b ].y, - p[ c ].x, y, p[ c ].y );
 		p.forEach( ( a, i ) => {
 
 			const b = p[ ( i + 1 ) % p.length ], d = a.distanceTo( b );
@@ -655,6 +657,15 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	each( 'bikeshare', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) put( 'bikeshare', e, n, facing( e, n, i ) + Math.PI / 2 ); } );
 	each( 'memorial', ( e, n, i ) => { if ( open( e, n, 0.8 ) ) put( 'memorial', e, n, facing( e, n, i ) ); } );
 	each( 'billboard', ( e, n, i ) => { if ( open( e, n, 0.4 ) ) put( 'billboard', e, n, facing( e, n, i ), SIGNS[ i % SIGNS.length ] ); } );
+
+	if ( pooled.length ) {
+
+		const water = new BufferGeometry(), up = new Float32Array( pooled.length ).fill( 0 ).map( ( _, i ) => i % 3 === 1 ? 1 : 0 );
+		water.setAttribute( 'position', new BufferAttribute( new Float32Array( pooled ), 3 ) );
+		water.setAttribute( 'normal', new BufferAttribute( up, 3 ) );
+		group.add( Object.assign( new Mesh( water, poolMaterial() ), { name: 'pools' } ) );
+
+	}
 
 	if ( paved.position.length ) group.add( paved.mesh( new MeshLambertMaterial( { map: pavers(), vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 3, polygonOffsetUnits: - 3 } ), 'paving' ) );
 	if ( plain.position.length ) group.add( plain.mesh( new MeshLambertMaterial( { vertexColors: true, polygonOffset: true, polygonOffsetFactor: - 3, polygonOffsetUnits: - 3 } ), 'greens' ) );
