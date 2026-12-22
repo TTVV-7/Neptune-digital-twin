@@ -1,3 +1,4 @@
+import { hasFront, raiseFront } from './fronts.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
@@ -1871,7 +1872,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
 	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other.)
-	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null ] ] of city.buildings.entries() ) {
+	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null, streets = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		const real = own && ! own.r;
@@ -2003,6 +2004,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		}
 
+		// Its walls on a street, built out from the wall (fronts.js).
+		const fronts = streets && ! raised && ! parkade && ! store && ! onWater && ! onWorks && hasFront( name ) ? new Map() : null;
+		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ] } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -2023,6 +2027,15 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			}
 
+			if ( fronts?.has( i ) && ! openings.length ) {
+
+				const lean = roof ? ( ( b.x - a.x ) * box.dir.x + ( b.y - a.y ) * box.dir.y ) / length : 0, end = roof && roof[ 0 ] === 'gabled' && Math.abs( lean ) < 0.3;
+				// (A gable's own wall is the footprint's box's end, which can stand a little out from this one.)
+				const past = end ? Math.abs( ( box.middle.x - a.x ) * ( b.y - a.y ) - ( box.middle.y - a.y ) * ( b.x - a.x ) ) / length * - 1 + box.halfLength + Math.abs( lean ) * box.halfWidth : 0;
+				raiseFront( { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				continue;
+
+			}
 			const bays = Math.max( 1, Math.round( length / ( house && ! part ? BAY * 1.15 : bayOf ) ) );
 			const face = house && part && i === front ? frontOf( name, bays, seed, part ) : null;
 			const offset = ( seed * 7 + i * 3 ) % 5;

@@ -13,6 +13,8 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
+//   fronts            its street fronts are built out from the wall (fronts.js); gables: { style: [ how many of ten, pitch ] },
+//                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
@@ -52,6 +54,22 @@ export const REGIONS = {
 			white_brick: [ '#efeee9', '#e8e6df', '#e3dfd5', '#cdb99b', '#a8634c', '#8e5a45', '#ebe9e3', '#b9a184' ], eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa', '#e3dfd6' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#8c5a45', '#a4573f', '#7a4c3c', '#c4ad8c' ],
 			cast_iron: [ '#e9e4d6', '#d9d3c3', '#cfd0c8', '#f0ede4', '#b9b8ae', '#c9bda2', '#98a19b' ], gothic: [ '#e6dcc6', '#ddd2bd', '#efe8d8', '#cdbfa4' ], theatre: [ '#c9a27e', '#b98a6c', '#d9c3a0', '#a4573f', '#e0d2b6' ] },
 		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true, gardens: true,
+	},
+	// San Francisco: rows of painted wooden houses with bay windows, stucco ones over garages out west, apartment houses
+	// with big cornices on the hills, stone and glass downtown. Its fronts are built out from the wall (fronts.js).
+	sanfrancisco: {
+		offices: [ 'glass_fins', 'ribbon', 'granite', 'mies', 'loft', 'deco', 'glass_blue', 'piers_glass', 'ribbon' ], towers: [ 'balcony_tower', 'glass_fins', 'concrete_office', 'glass_blue', 'deco', 'ribbon', 'balcony_tower' ],
+		mid: [ 'sf_flats', 'loft', 'sf_flats', 'deco', 'ribbon', 'sf_flats' ], low: [ 'edwardian', 'sf_flats', 'edwardian', 'victorian', 'sf_flats', 'edwardian' ], shop: [ 'edwardian', 'sf_flats', 'loft', 'marina' ],
+		house: [ 'victorian', 'edwardian', 'victorian', 'marina', 'edwardian' ], brick: [ 'loft', 'sf_flats' ], stone: [ 'loft', 'deco' ], glass: [ 'glass_fins', 'glass_blue', 'mies' ],
+		also: [ 'sf_trim' ], without: [ 'metal_panel' ],
+		paint: { victorian: [ '#a9bcc4', '#d8c48f', '#b5c4a8', '#e6d5b4', '#8ea3b4', '#c9a08c', '#e9e2d0', '#94a89a', '#d6b1a2', '#7f93a6', '#cfc7ae', '#b98f7a', '#dcd8cc', '#a7a0b4', '#e2c49c', '#6f8f94', '#c6b48e', '#8c9c84' ],
+			edwardian: [ '#e4d9be', '#c9c0a8', '#d9c9a4', '#b9c0b4', '#e9e3d4', '#aeb8bb', '#d2b795', '#bfae94', '#ddd6c8', '#9fa9a4', '#cbb8a6', '#e6d2ac', '#a8a08e', '#c7cdc9', '#d8bfa8' ],
+			marina: [ '#efe4cc', '#e9d6b2', '#f1ead9', '#e2c8a8', '#dfd5c2', '#e8c9b2', '#d5d9cb', '#cfdad9', '#f0dfb8', '#d9b9a0', '#e6e0d2', '#c9d2c0', '#ecd0a4', '#d8cfd2', '#f3efe4' ],
+			sf_flats: [ '#e6dcc6', '#d9c8a8', '#c9a27e', '#ddd3c0', '#b98a6c', '#efe8d8', '#a9705a', '#cfc4b0', '#e2d2b0', '#d6b894', '#9c6650' ],
+			loft: [ ...LIMESTONE, ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], deco: [ ...LIMESTONE, '#e9e2d2', '#d8ccb4', '#c9b79c', '#efe9dc' ], ribbon: [ '#e4e1da', '#d9d5cb', '#c9b79c', '#e9e9e6', '#cfcac0', '#a4a7a8' ],
+			granite: [ '#8f6f64', '#a8938a', '#8f8a86', '#c2a795', '#b7b1a8', '#77716e' ], mies: [ '#2a2724', '#33302c', '#23262a', '#5b5f62' ], piers_glass: [ '#e8e2d6', '#d8d0c0', '#efeae0', '#cfc6b6' ], concrete_office: [ '#dad7d0', '#e6e2d9', '#c9c6be' ] },
+		accents: [ '#7a2a26', '#24405a', '#2f4f40', '#3a2f2a', '#8a5a34', '#1f2226', '#5b6f7a', '#b98f3e' ], roof: {}, gables: { victorian: [ 4, 0.95 ] }, typical: 10, eaves: 0.32, fronts: true,
+		shopStreets: /^(grant|stockton|columbus|haight|castro|valencia|mission|24th|market|polk|union|chestnut|fillmore|clement|irving|geary|powell|broadway|hayes|divisadero|judah|taraval|noriega|west portal|balboa|kearny|sutter|post|bush|ocean|san bruno|3rd|third|18th|16th|jackson|washington|waverly|ellis|eddy|turk|larkin|hyde|van ness|lombard|beach|jefferson|bay|green|vallejo) /i,
 	},
 	// The rest of New York: rows of brick and brownstone, wooden houses, brick blocks of flats, a tower here and there.
 	// (What each of its buildings is comes from the city's records: records.js. These are for the ones not in them.)
@@ -233,6 +251,7 @@ const CITIES = [
 	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 42.353, - 71.075, 8 ], [ 39.95, - 75.165, 9 ], [ 38.905, - 77.035, 8 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
+	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
@@ -343,6 +362,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
+	if ( house && r.gables?.[ style ] && ( h >>> 11 ) % 10 < r.gables[ style ][ 0 ] ) pitched = [ 'gabled', r.gables[ style ][ 1 ], pick( ASPHALT, h >>> 7 ) ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
 
 }

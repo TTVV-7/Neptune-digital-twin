@@ -645,7 +645,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				if ( shape === 'gabled' || shape === 'hipped' ) {
 
 					// (A row's: across from party wall to party wall, so the span is front to back.)
-					if ( wall && area < 320 ) {
+					if ( wall && area < 320 && ! part_.gables ) {
 
 						let u0 = Infinity, u1 = - Infinity, v0 = Infinity, v1 = - Infinity;
 						for ( const [ x, y ] of ring ) { const u = x * wall.ux + y * wall.uy, v = - x * wall.uy + y * wall.ux; u0 = Math.min( u0, u ); u1 = Math.max( u1, u ); v0 = Math.min( v0, v ); v1 = Math.max( v1, v ); }
@@ -775,6 +775,98 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// Which walls of each building stand on a street (the ninth of its record): [ which, how far from the wall to the back of
+	// the sidewalk (dm), 1 where there are shops along it, ... ]. fronts.js builds those out.
+	function findFronts() {
+
+		const C = 40, cells = new Map();
+		roads.forEach( ( [ line, width, cls, , , deck, depth ], n ) => {
+
+			if ( /^(path|service|track|motorway)$/.test( cls ) || gone.has( roads[ n ] ) || deck || depth ) return;
+			for ( let i = 0; i + 3 < line.length; i += 2 ) {
+
+				const seg = [ line[ i ] / 10, line[ i + 1 ] / 10, line[ i + 2 ] / 10, line[ i + 3 ] / 10, width / 2 + ( cls === 'pedestrian' ? 0 : 2.5 ), shopRoads.has( n ) ];
+				for ( let x = Math.floor( Math.min( seg[ 0 ], seg[ 2 ] ) / C ); x <= Math.floor( Math.max( seg[ 0 ], seg[ 2 ] ) / C ); x ++ ) for ( let y = Math.floor( Math.min( seg[ 1 ], seg[ 3 ] ) / C ); y <= Math.floor( Math.max( seg[ 1 ], seg[ 3 ] ) / C ); y ++ ) {
+
+					const key = x * 4096 + y;
+					if ( ! cells.has( key ) ) cells.set( key, [] );
+					cells.get( key ).push( seg );
+
+				}
+
+			}
+
+		} );
+		// (A wall in the way of the view from one spot to another.)
+		const hidden = ( x0, y0, x1, y1 ) => {
+
+			const steps = Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / CELL ) + 1, asked = new Set();
+			for ( let s = 0; s <= steps; s ++ ) {
+
+				const key = Math.floor( ( x0 + ( x1 - x0 ) * s / steps ) / CELL ) * 4096 + Math.floor( ( y0 + ( y1 - y0 ) * s / steps ) / CELL );
+				if ( asked.has( key ) ) continue;
+				asked.add( key );
+				for ( const [ ax, ay, bx, by ] of walls.get( key ) ?? [] ) {
+
+					const d1 = ( bx - ax ) * ( y0 - ay ) - ( by - ay ) * ( x0 - ax ), d2 = ( bx - ax ) * ( y1 - ay ) - ( by - ay ) * ( x1 - ax );
+					if ( d1 > 0 === d2 > 0 ) continue;
+					const d3 = ( x1 - x0 ) * ( ay - y0 ) - ( y1 - y0 ) * ( ax - x0 ), d4 = ( x1 - x0 ) * ( by - y0 ) - ( y1 - y0 ) * ( bx - x0 );
+					if ( d3 > 0 !== d4 > 0 ) return true;
+
+				}
+
+			}
+
+			return false;
+
+		};
+
+		for ( const b of buildings ) {
+
+			const [ ring, floor, top, , style ] = b;
+			if ( floor > 0 || top < 35 || ! part_.house.concat( 'sf_flats' ).includes( styles[ style ] ) ) continue;
+			let twice = 0;
+			for ( let i = 0; i < ring.length; i += 2 ) { const j = ( i + 2 ) % ring.length; twice += ring[ i ] * ring[ j + 1 ] - ring[ j ] * ring[ i + 1 ]; }
+			const turn = Math.sign( twice || 1 ), fronts = [];
+			for ( let i = 0; i < ring.length; i += 2 ) {
+
+				const j = ( i + 2 ) % ring.length, ax = ring[ i ] / 10, ay = ring[ i + 1 ] / 10, ex = ring[ j ] / 10 - ax, ey = ring[ j + 1 ] / 10 - ay, l = Math.hypot( ex, ey );
+				if ( l < 2.9 ) continue;
+				const nx = ey / l * turn, ny = - ex / l * turn, x = ax + ex / 2, y = ay + ey / 2;
+				let best = 24, found_ = null;
+				const gx = Math.floor( x / C ), gy = Math.floor( y / C );
+				for ( let dx = - 1; dx <= 1; dx ++ ) for ( let dy = - 1; dy <= 1; dy ++ ) for ( const seg of cells.get( ( gx + dx ) * 4096 + gy + dy ) ?? [] ) {
+
+					const [ x0, y0, x1, y1, half_ ] = seg, sx = x1 - x0, sy = y1 - y0, t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * sx + ( y - y0 ) * sy ) / ( sx * sx + sy * sy || 1 ) ) );
+					const qx = x0 + sx * t, qy = y0 + sy * t, d = Math.hypot( qx - x, qy - y ), room_ = d - half_;
+					if ( room_ > best || ( qx - x ) * nx + ( qy - y ) * ny < 0.8 * d ) continue;
+					best = room_; found_ = [ qx, qy, seg ];
+
+				}
+
+				if ( ! found_ || best > 14 || hidden( x + nx * 0.4, y + ny * 0.4, found_[ 0 ], found_[ 1 ] ) ) continue;
+				fronts.push( i / 2, Math.round( best * 10 ), found_[ 2 ][ 5 ] ? 1 : 0 );
+
+			}
+
+			if ( ! fronts.length ) continue;
+			while ( b.length < 8 ) b.push( b.length === 6 ? - 1 : null );
+			b[ 8 ] = fronts;
+			// A gable belongs at the street: with the ridge along the street instead, this house has a flat roof behind a false front.
+			if ( b[ 5 ] && b[ 5 ][ 0 ] === 'gabled' && part_.gables ) {
+
+				const i = ( b[ 6 ] >= 0 && fronts.some( ( v, k ) => k % 3 === 0 && v === b[ 6 ] ) ? b[ 6 ] : fronts[ 0 ] ) * 2, j = ( i + 2 ) % ring.length;
+				const l = Math.hypot( ring[ j ] - ring[ i ], ring[ j + 1 ] - ring[ i + 1 ] ), ux = ( ring[ j ] - ring[ i ] ) / l, uy = ( ring[ j + 1 ] - ring[ i + 1 ] ) / l;
+				let u0 = Infinity, u1 = - Infinity, v0 = Infinity, v1 = - Infinity;
+				for ( let k = 0; k < ring.length; k += 2 ) { const u = ring[ k ] * ux + ring[ k + 1 ] * uy, v = ring[ k ] * uy - ring[ k + 1 ] * ux; u0 = Math.min( u0, u ); u1 = Math.max( u1, u ); v0 = Math.min( v0, v ); v1 = Math.max( v1, v ); }
+				if ( u1 - u0 > ( v1 - v0 ) * 0.95 || l < ( u1 - u0 ) * 0.8 || fronts.length > 3 ) b[ 5 ] = 0;
+
+			}
+
+		}
+
+	}
+
 	// The walls that stand on the ground, by 20 m squares, to ask how far a street's middle is from the nearest.
 	const CELL = 20, walls = new Map();
 	for ( const [ ring, floor ] of buildings ) {
@@ -879,6 +971,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
+	const shopRoads = new Set();	// (Those with shops along them, by regions.js's shopStreets.)
 	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	const startSpots = [];
@@ -1038,6 +1131,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const oneway = path || kind === 'service' ? 0 : onlyOneWay( p );
 			if ( oneway < 0 ) piece.reverse();
 			pieceOf[ roads.length ] = way;
+			if ( part_?.shopStreets?.test( `${ nameOf( p ) } ` ) ) shopRoads.add( roads.length );
 			roads.push( [ dm( piece ), width, cls ] );
 			if ( oneway ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, 16 ];
 			// Where a drive could start: on the street nearest the middle, in the open (openStart, below).
@@ -1777,6 +1871,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	if ( region ) faceStreet();
+	if ( part_?.fronts ) findFronts();
 	progress( 0.82, 'Planting the trees' );
 	const props = { bench: [], hydrant: [], lamp: [], signal: [], stop: [], tree: [] };
 	const put = ( kind, [ x, y ] ) => inFrame( x, y ) && props[ kind ].push( Math.round( x * 10 ), Math.round( y * 10 ) );
