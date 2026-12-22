@@ -571,10 +571,14 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 		// (The listed city's shopping streets with shops side by side: its own where they're mapped, plain ones
 		// between them.)
 		const roads = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
-		fronts = streetFronts( shops.map( ( [ e, n, name, kind, room ], i ) => [ e, n, name, kind, room ?? roomFor( kind, name, i ) ] ), footprints, {
-			region, near: city.starts?.[ 0 ]?.at ?? [ 0, 0 ], reach: Infinity, most: small ? 3600 : 6500, built: buildingTest( footprints ),
+		const all = streetFronts( shops.map( ( [ e, n, name, kind, room ], i ) => [ e, n, name, kind, room ?? roomFor( kind, name, i ) ] ), footprints, {
+			region, reach: Infinity, most: Infinity, built: buildingTest( footprints ),
 			street: roadGrid( { roads } ), main: roadGrid( { roads: roads.filter( road => road[ 2 ] === 'major' ) } ),
 		} );
+		// (Every real one, and as many of the plain ones as there's room for, those nearest where a drive starts.)
+		const starts = ( city.starts ?? [] ).map( start => start.at ), off_ = ( { f } ) => Math.min( ...starts.map( ( [ e, n ] ) => Math.hypot( f.p[ 0 ].x - e, f.p[ 0 ].y - n ) ) );
+		const real = all.filter( front => front.real ), plain = all.filter( front => ! front.real ).map( front => [ off_( front ), front ] ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+		fronts = [ ...real, ...plain.slice( 0, Math.max( 0, ( small ? 3400 : 5600 ) - real.length ) ).map( ( [ , front ] ) => front ) ];
 
 	} else if ( ! off ) fronts = placeShops( shops ?? [], footprints );
 	// (No tall signs where the big screens hang: signs.js.)

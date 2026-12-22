@@ -5,7 +5,7 @@ the browser (src/drive-app/city).
     pip install osmium shapely rasterio
     curl -o vancouver.osm.pbf https://download.bbbike.org/osm/bbbike/Vancouver/Vancouver.osm.pbf
     python scripts/make-city.py vancouver.osm.pbf --id vancouver --name Vancouver \
-        --bbox 49.270,-123.160,49.335,-123.035 --dem canada --start "Robson Street:49.2846,-123.1225"
+        --bbox 49.270,-123.160,49.335,-123.035 --dem canada --start "Robson Street:49.2850,-123.1254"
 
 OpenStreetMap's data is open (ODbL): free to use, commercially too, crediting
 "(c) OpenStreetMap contributors", which the page shows. The ground is Natural Resources Canada's
