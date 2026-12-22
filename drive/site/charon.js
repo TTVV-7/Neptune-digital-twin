@@ -274,7 +274,7 @@ export const CHARON_SITE = {
 	data: 'It\'s the whole of Charon, made in your browser from about 8.5 MB of data, so it needs no map service: the globe\'s search knows Charon\'s canyons, mountains and craters by name.',
 	elsewhere: {
 		heading: 'And the Earth, the Moon, Mars and the rest',
-		html: 'On the Earth, World Drive drops you into Google\'s photorealistic 3D map of the real world, anywhere: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco. And the globe turns to <a href="/pluto/">Pluto</a>, <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/phobos/">Phobos</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a> too.',
+		html: 'On the Earth, City Drive builds the real streets of almost anywhere in 3D from the open map, free: your own street, or <a href="/drive/">famous roads, bridges and cities</a> like the Golden Gate Bridge, Times Square and Monaco (Google\'s photorealistic 3D map is there too, as part of the Supporter Pass). And the globe turns to <a href="/pluto/">Pluto</a>, <a href="/moon/">the Moon</a>, <a href="/mars/">Mars</a>, <a href="/mercury/">Mercury</a>, <a href="/venus/">Venus</a>, <a href="/phobos/">Phobos</a>, <a href="/vesta/">Vesta</a> and <a href="/ceres/">Ceres</a> too.',
 	},
 	coordinates: 'planetocentric latitude and longitude, north and east positive',
 	search: 'search for a canyon, a mountain or a crater by name',

@@ -496,21 +496,22 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 
 	// The pin's ways to drive there. On the Earth that's City Drive first (free, as often as you like)
 	// and the real 3D Earth beside it (one free try, then the pass): realEarth() says how that stands.
-	// With the pass, where others are driving, and off the Earth, Drive here is the real one.
+	// City Drive's the big one for everyone there, the pass or not, others driving there or not (Tom, Dec
+	// 22: it's the main game, Google's the premium one beside it). Off the Earth, Drive here is that world.
 	function showWays() {
 
 		const go = card.querySelector( '.go' );
 		const city = card.querySelector( '.city-here' );
 		const can = cityCan( pinned );
-		const how = can && ! pinned.drivers ? realEarth() : 'mine';
-		card.classList.toggle( 'city-first', how !== 'mine' );
-		go.textContent = how === 'mine' ? 'Drive here' : how === 'pass' ? '⭐ Real 3D Earth' : 'Real 3D Earth';
+		const how = can ? realEarth() : 'mine';
+		card.classList.toggle( 'city-first', can );
+		go.textContent = ! can ? 'Drive here' : how === 'pass' || how === 'mine' ? '⭐ Real 3D Earth' : 'Real 3D Earth';
 		if ( how === 'try' ) go.append( ' ', Object.assign( document.createElement( 'i' ), { textContent: '1 free try' } ) );
-		go.title = how === 'try' ? 'Google\'s 3D map of the real place: one free try, then with the Supporter Pass' : how === 'pass' ? 'Google\'s 3D map of the real place, with the Supporter Pass' : '';
+		go.title = how === 'try' ? 'Google\'s 3D map of the real place: one free try, then with the Supporter Pass' : how === 'pass' ? 'Google\'s 3D map of the real place, with the Supporter Pass' : can ? 'Google\'s 3D map of the real place' + ( pinned.drivers ? ', where the others are driving' : '' ) : '';
 		city.hidden = ! can;
 		if ( ! can ) return;
 		city.href = cityUrl( pinned );
-		city.replaceChildren( how === 'mine' ? 'City Drive' : 'Drive here', ' ', Object.assign( document.createElement( 'i' ), { textContent: 'free' } ) );
+		city.replaceChildren( 'Drive here', ' ', Object.assign( document.createElement( 'i' ), { textContent: 'free' } ) );
 
 	}
 

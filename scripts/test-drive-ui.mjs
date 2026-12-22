@@ -6080,6 +6080,7 @@ describe( 'World Drive with its Worker', () => {
 		await page.locator( '.spots button', { hasText: 'Golden Gate Bridge' } ).click();
 		await go.waitFor();
 		assert.equal( await go.textContent(), '⭐ Real 3D Earth' );
+		assert.equal( await page.locator( '.pin-card.city-first' ).count(), 1 );
 		// The Moon's pins have one way to drive.
 		await page.evaluate( () => window.drive.setWorld( 'moon' ) );
 		await page.waitForFunction( () => window.drive.world === 'moon' );

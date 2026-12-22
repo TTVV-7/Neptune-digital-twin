@@ -42,10 +42,18 @@ export function watchGraphics( canvas, { where, lighter = () => {} } ) {
 // built place is built round the spot, so driving on from its edge starts in its middle.)
 export function carryOn( url, here ) {
 
-	if ( ! here ) return url.href;
+	if ( ! here ) return url.href.replace( /^([a-z]+:\/\/[^/]+)\/(?=[?#]|$)/, '$1/city/' );
+	// (City Drive's own page, whatever the address has become: anywhere else opens the globe.)
+	url.pathname = '/city/';
 	const heading = Math.round( ( ( here.heading % 360 ) + 360 ) % 360 );
 	if ( here.ride ) url.searchParams.set( 'ride', here.ride );
-	if ( here.place ) {
+	if ( here.place && here.inside ) {
+
+		// (Still in the square it was built with: the same one again, quicker than another.)
+		url.searchParams.set( 'at', `${ Math.round( here.east ) },${ Math.round( here.north ) },${ heading }` );
+		url.searchParams.set( 'go', '1' );
+
+	} else if ( here.place ) {
 
 		url.searchParams.set( 'place', `${ here.lat.toFixed( 5 ) },${ here.lon.toFixed( 5 ) }` );
 		url.searchParams.set( 'at', `0,0,${ heading }` );
