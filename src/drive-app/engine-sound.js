@@ -328,7 +328,12 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		document.addEventListener( 'visibilitychange', () => {
 
-			if ( document.hidden && nodes ) nodes.master.gain.setValueAtTime( 0, context.currentTime );
+			if ( ! nodes ) return;
+			if ( ! document.hidden ) return context.resume?.().catch( () => {} );
+			nodes.master.gain.setValueAtTime( 0, context.currentTime );
+			// (And the whole page's sound stopped, which a phone would go on working out, silent, on its
+			// battery, till it's back.)
+			context.suspend?.().catch( () => {} );
 
 		} );
 

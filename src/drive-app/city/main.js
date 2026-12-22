@@ -15,6 +15,7 @@ import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
+import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
@@ -33,6 +34,7 @@ import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
+import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
@@ -58,6 +60,9 @@ import { buildGrass } from './grass.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
 import { startChase } from './chase.js';
+import { createTouchUi, tapWord } from './touch-ui.js';
+import { createQuality } from './quality.js';
+import { watchGraphics } from './graphics-lost.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -170,7 +175,7 @@ function showCredit( text ) {
 	const credit = $( 'credit' );
 	const parts = text.split( ' · ' ).map( part => part.trim() ).filter( Boolean );
 	const makers = ( text.match( /Models: ([^(]*)/ )?.[ 1 ] ?? '' ).split( ',' ).filter( name => name.trim() ).length;
-	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
+	const chip = Object.assign( document.createElement( 'button' ), { type: 'button', className: 'credit-chip', textContent: touch ? '© OpenStreetMap · credits' : `© OpenStreetMap${ makers ? ` and ${ makers } model makers` : ' and friends' } · credits` } );
 	const all = Object.assign( document.createElement( 'div' ), { className: 'credit-all', hidden: true } );
 	all.append( Object.assign( document.createElement( 'b' ), { textContent: 'Who built this world' } ), document.createElement( 'i' ) );
 	for ( const part of parts ) {
@@ -210,6 +215,7 @@ const game = createMainGame( {
 	ride: () => state,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden,
+	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 
 		const open = ! $( 'bigmap' ).hidden;
@@ -232,6 +238,9 @@ const vehicles = ( await loadVehicles() ).filter( v => ! rideLocked( v ) );
 // (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
 fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
 fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
+// A touch screen's own things: the tray, the rides as pictures, and no zooming by accident.
+const touchUi = createTouchUi( { hud, vehicles, toast: game.toast } );
+game.touchUi = touchUi;
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
 $( 'resume' ).addEventListener( 'click', () => resume() );
@@ -245,6 +254,9 @@ function fill( select, options ) {
 function showMenu( paused = false ) {
 
 	$( 'menu' ).hidden = false;
+	$( 'menu' ).classList.toggle( 'paused', paused && !! state.entry );
+	$( 'menu' ).scrollTop = 0;
+	touchUi.showRide();
 	$( 'resume' ).hidden = ! paused || ! state.entry;
 	$( 'resume' ).textContent = game.onFoot.active ? 'Keep walking' : 'Resume';
 	$( 'go' ).textContent = paused ? 'Start again' : 'Drive';
@@ -265,6 +277,30 @@ const weather = startWeather( {
 
 	},
 } );
+// The animals (wildlife.js): started once a drive has, so a place opens no slower for them. ?wild=0: none.
+let wildlife = null;
+function animals( dt, here, tide ) {
+
+	if ( ! city?.data?.ground || ( ! wildlife && ! here ) || params.get( 'wild' ) === '0' ) return;
+	if ( ! wildlife ) {
+
+		const [ lat, lon ] = city.data.origin;
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, onSpot( name, found, of ) {
+
+			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
+			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
+			else hud.flash?.( said );
+
+		} } );
+		scene.add( wildlife.group );
+		wildCredits().then( text => { if ( text ) showCredit( city.credit + text ); } );
+
+	}
+
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on, night: daytime.state.night, height: renderer.domElement.height } );
+
+}
+
 // The time of day (daytime.js): the clock runs while driving, or stays at the time picked from the chip
 // beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
@@ -273,7 +309,7 @@ const moving = movingLights();
 scene.add( moving.points );
 function showTime() {
 
-	$( 'time' ).textContent = `Time: ${ daytime.name }`;
+	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
 
 }
 
@@ -293,13 +329,13 @@ $( 'time' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyL' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextTime();
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
 
 } );
 
 function light( dt ) {
 
-	if ( daytime.update( dt, driver.active ) ) scene.environment = sky.refresh();
+	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
 	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
 	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
@@ -364,8 +400,7 @@ driver.gripOf = () => {
 };
 function showWeather() {
 
-	// (A narrow phone has room for its name only.)
-	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather: ' } ), weather.name );
+	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather' } ), weather.name );
 
 }
 
@@ -538,6 +573,8 @@ async function openCity( id ) {
 
 		outskirts?.dispose();
 		outskirts = null;
+		wildlife?.dispose();
+		wildlife = null;
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -670,7 +707,7 @@ async function openCity( id ) {
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
 		const shopList = await loadShops( spec.file );
-		built.shops = buildShops( shopList, built.footprints, built.heightAt );
+		built.shops = buildShops( shopList, built.footprints, built.heightAt, { small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -758,7 +795,7 @@ async function openCity( id ) {
 
 				built.grass = buildGrass( data, { look: lookOf( spec ) } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
-				if ( built.grass && quality.noGrass ) built.grass.mesh.visible = false;
+				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
 			} catch ( err ) {
 
@@ -875,6 +912,8 @@ async function openCity( id ) {
 
 		}
 
+		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass' ] ) } );
 		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -887,6 +926,8 @@ async function openCity( id ) {
 			console.warn( 'City Drive: no landmarks', err );
 
 		}
+		// (Rays from the car ask only the squares they pass over.)
+		fileSquares( built.colliders );
 
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
 		// Its lamps and shopfronts, for after dark.
@@ -912,7 +953,7 @@ async function openCity( id ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -1146,7 +1187,7 @@ function showPick( pick ) {
 	world.pick = pick;
 	$( 'mapgo' ).hidden = ! pick;
 	$( 'mapgo' ).textContent = pick ? ( pick.name ? `Drive here · ${ pick.name }` : 'Drive here' ) : 'Drive here';
-	$( 'maphint' ).textContent = world.map ? ( pick ? '' : 'Scroll and zoom anywhere · click a spot to pick it' ) : 'Click anywhere to go there';
+	$( 'maphint' ).textContent = world.map ? ( pick ? '' : `${ tapWord() === 'Tap' ? 'Drag' : 'Scroll' } and zoom anywhere · ${ tapWord().toLowerCase() } a spot to pick it` ) : `${ tapWord() } anywhere to go there`;
 
 }
 
@@ -1228,62 +1269,64 @@ window.addEventListener( 'keydown', e => {
 
 } );
 
-// Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
-// up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
-// ?quality=high keeps everything on.
-const quality = {
-	level: 0, frames: 0, time: 0, settle: 4,
-	steps: [
-		() => resize( 1.25 ),
-		() => {
+// Keeping it smooth (quality.js): what's given up, in order, when the frames come too slowly.
+// ?quality=high keeps everything on. A computer takes steps down only (under about 45 frames a
+// second); a phone starts one down (1.5 pixels a point), goes both ways and remembers.
+const drawTo = ( near, far ) => {
 
-			// The finishing pass (contact shading and the rest), the dearest thing after the walls.
-			look = null;
-			lookOff = true;
-			renderer.toneMapping = ACESFilmicToneMapping;
+	DRAW_RANGE = far;
+	fogBase.near = scene.fog.near = near;
+	fogBase.far = scene.fog.far = far;
 
-		},
-		() => {
+};
+const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
+const COMPUTER_STEPS = [
+	{ name: 'pixels', down: () => resize( 1.25 ) },
+	// The finishing pass (contact shading and the rest), the dearest thing after the walls.
+	{ name: 'look', down() {
 
-			// The grass round the camera.
-			quality.noGrass = true;
-			if ( city?.grass ) city.grass.mesh.visible = false;
+		look = null;
+		lookOff = true;
+		renderer.toneMapping = ACESFilmicToneMapping;
 
-		},
-		() => resize( 1 ),
-		() => {
+	} },
+	// The grass round the camera.
+	{ name: 'grass', down: () => showGrass( false ) },
+	{ name: 'plain', down: () => resize( 1 ) },
+	{ name: 'shadows', down: () => { lights.sun.castShadow = false; } },
+	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ) },
+];
+const PHONE_STEPS = [
+	{ name: 'sharp', down: () => resize( 1.5 ), up: () => resize( 2 ) },
+	{ name: 'pixels', down: () => resize( 1.25 ), up: () => resize( 1.5 ) },
+	{ name: 'grass', down: () => showGrass( false ), up: () => showGrass( true ) },
+	{ name: 'range', down: () => drawTo( 300, 750 ), up: () => drawTo( 450, 1100 ) },
+	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
+];
+const QUALITY_KEPT = 'world-drive.city-quality';
+const quality = createQuality( {
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, start: touch ? 1 : 0, fewest: touch ? 50 : 45,
+	store: {
+		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
+		set( level ) { try { localStorage.setItem( QUALITY_KEPT, level ); } catch { /* private mode */ } },
+	},
+	say: text => console.info( `City Drive: ${ text }` ),
+} );
+// (Not for the tests' software renderer, which is slow whatever's drawn.)
+quality.off = navigator.webdriver || params.get( 'quality' ) === 'high';
+if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 
-			lights.sun.castShadow = false;
+// The 3D lost (graphics-lost.js): say so, and carry on from the same spot in a fresh page, a step or
+// two lighter.
+watchGraphics( renderer.domElement, {
+	where() {
 
-		},
-		() => {
-
-			DRAW_RANGE = Math.min( DRAW_RANGE, 1200 );
-			fogBase.near = scene.fog.near = 450;
-			fogBase.far = scene.fog.far = DRAW_RANGE;
-
-		},
-	],
-	watch( dt ) {
-
-		if ( this.off || this.level >= this.steps.length ) return;
-		// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-		if ( ! city || document.hidden || dt > 0.5 ) return void ( this.settle = 2 );
-		if ( ( this.settle -= dt ) > 0 ) return;
-		this.frames ++;
-		this.time += dt;
-		if ( this.time < 2.5 ) return;
-		const fps = this.frames / this.time;
-		this.frames = this.time = 0;
-		if ( fps >= 45 ) return;
-		this.steps[ this.level ++ ]();
-		this.settle = 2;
-		console.info( `City Drive: ${ fps.toFixed( 0 ) } frames a second, quality step ${ this.level }` );
+		const here = game.here();
+		return here && city ? { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, ride: state.vehicle?.id } : null;
 
 	},
-};
-// (Not for the tests' software renderer, which is slow whatever's drawn.)
-quality.off = navigator.webdriver || new URLSearchParams( location.search ).get( 'quality' ) === 'high';
+	lighter: () => { if ( touch ) try { localStorage.setItem( QUALITY_KEPT, Math.min( PHONE_STEPS.length, Math.max( 3, quality.level + 1 ) ) ); } catch { /* private mode */ } },
+} );
 
 function resize( ratio ) {
 
@@ -1353,13 +1396,32 @@ function countDriving( dt ) {
 
 }
 
+// The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
+// thousands of little squares of them in a big city, so a part of them is looked through each frame,
+// in turn, and all of them at once when the camera's jumped (or something's been knocked about).
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams', 'greenery' ] ];
+const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
+function showNear() {
+
+	if ( ! city ) return;
+	const at = camera.position, knocked = city.smash?.version ?? 0;
+	const all = nearLast.of !== city || nearLast.at.distanceToSquared( at ) > 20 * 20 || nearLast.knocked !== knocked;
+	nearLast.of = city;
+	nearLast.knocked = knocked;
+	nearLast.at.copy( at );
+	const turn = nearLast.turn = ( nearLast.turn + 1 ) % NEAR_THINGS.length;
+	for ( const [ i, names ] of NEAR_THINGS.entries() ) if ( all || i === turn ) for ( const name of names ) city[ name ]?.update( at );
+
+}
+
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const raw = timer.getDelta();
-	quality.watch( raw );
+	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
+	quality.watch( raw, ! city || document.hidden );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
@@ -1382,6 +1444,7 @@ renderer.setAnimationLoop( time => {
 	game.update( dt );
 	updateWind( dt, driver.wind );
 	city?.grass?.update( camera );
+	if ( touch && city?.props ) city.props.reach.far = DRAW_RANGE * 0.73;
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();
@@ -1413,10 +1476,7 @@ renderer.setAnimationLoop( time => {
 		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
 
 	}
-	city?.shops?.update( camera.position );
-	city?.extras?.update( camera.position );
-	city?.district?.update( camera.position );
-	city?.greenery?.update( camera.position );
+	showNear();
 	waterTime.value += dt;
 	// The tide: the sea a little up and down every few minutes, and what floats with it.
 	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
@@ -1440,17 +1500,13 @@ renderer.setAnimationLoop( time => {
 	holdAtEdge();
 	const here = game.here();
 	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
-	city?.streetlife?.update( camera.position );
-	city?.features?.update( camera.position );
-	city?.streams?.update( camera.position );
-	city?.gardens?.update( camera.position );
-	city?.rooftops?.update( camera.position );
 	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
 	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
 	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
-	city?.models?.update( camera.position );
+	animals( dt, here, tide );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
+	city?.lateTiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
 	sky.dome.position.copy( camera.position );
@@ -1472,6 +1528,7 @@ renderer.setAnimationLoop( time => {
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
+	if ( ! quality.drawing ) return;
 	if ( look ) look.render();
 	else renderer.render( scene, camera );
 
@@ -1486,6 +1543,10 @@ window.cityDrive = { game, chase, damage, weather, daytime, scene, camera, drive
 
 	return outskirts;
 
+}, get wildlife() {
+
+	return wildlife;
+
 }, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
@@ -1497,6 +1558,10 @@ function groundAt( east, north, from = 1000 ) {
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }
+
+// ?find=<words>: what someone typed in the box on one of the site's own pages (/drive-anywhere/,
+// drive/site/topics.js), looked up here as if typed in the menu.
+const finding = placeSpec() ? '' : ( new URLSearchParams( location.search ).get( 'find' ) ?? '' ).trim().slice( 0, 120 );
 
 // "Go anywhere": a place by name (the main game's search) or as "lat, lon", built on the spot.
 {
@@ -1521,6 +1586,8 @@ function groundAt( east, north, from = 1000 ) {
 			if ( ! res?.ok || ! Array.isArray( body?.results ) ) throw new Error( 'Search isn\'t answering. Try a latitude and longitude, like 38.714, -9.139.' );
 			const { results, provider } = body;
 			if ( ! results.length ) return say( 'Nothing found by that name. Try a city or a street with its city.' );
+			// (Asked for by a page's box, ?find=, and only one place by that name: no need to pick it.)
+			if ( results.length === 1 && finding ) { say( 'Building it…' ); return goTo( results[ 0 ].lat, results[ 0 ].lon, String( results[ 0 ].name ).split( ',' )[ 0 ] ); }
 			const credit = Object.assign( document.createElement( 'p' ), { textContent: provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors' } );
 			$( 'found' ).replaceChildren( ...results.slice( 0, 5 ).map( r => {
 
@@ -1544,7 +1611,20 @@ if ( place ) {
 	$( 'city' ).value = 'place';
 
 } else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
-await openCity( $( 'city' ).value );
+if ( finding ) {
+
+	// The menu with what was found, and no city built behind it: building one takes a minute, and it
+	// isn't the one they asked for. Picking a city from the list still builds that.
+	const none = new Option( 'Pick a city', '' );
+	none.disabled = true;
+	$( 'city' ).prepend( none );
+	$( 'city' ).value = '';
+	$( 'loading' ).hidden = true;
+	$( 'where' ).value = finding;
+	showMenu();
+	$( 'anywhere' ).requestSubmit();
+
+} else await openCity( $( 'city' ).value );
 // (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
 const arriving = new URLSearchParams( location.search );
 if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {

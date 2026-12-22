@@ -7,7 +7,7 @@
 // same. A tap that reaches us late (the page was busy) is judged against where the thing was when
 // the finger came down, from a short history, so it still counts.
 //
-// The page talks to it with messages: { canvas, width, height, ratio, best, city }, { size },
+// The page talks to it with messages: { canvas, width, height, ratio, top, best, city }, { size },
 // { tap: [ x, y ], at }, { progress, label }, { ready }, { stop }. It answers { best } when the
 // record is beaten.
 ( function () {
@@ -18,7 +18,7 @@
 	function createGame( canvas, post ) {
 
 		const ctx = canvas.getContext( '2d' );
-		let W = 800, H = 600, ratio = 1;
+		let W = 800, H = 600, ratio = 1, notch = 0;
 		let best = 0, streak = 0, total = 0, city = 'the city';
 		// Which game: 'keepup' (tap things to keep them in the air), 'balloons' (pop them before they
 		// float away) or 'targets' (tap each before its ring runs out).
@@ -69,9 +69,10 @@
 
 		}
 
-		function size( width, height, r ) {
+		// (top: how much of the top is under a phone's notch.)
+		function size( width, height, r, top = notch ) {
 
-			W = width; H = height; ratio = r;
+			W = width; H = height; ratio = r; notch = top;
 			canvas.width = Math.round( W * ratio ); canvas.height = Math.round( H * ratio );
 
 		}
@@ -313,10 +314,10 @@
 			for ( const ring of rings ) { ctx.strokeStyle = ring.miss ? `rgba(255,255,255,${ 0.25 * ( 1 - ring.age / 0.4 ) })` : `rgba(255,214,10,${ 0.9 * ( 1 - ring.age / 0.4 ) })`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc( ring.x, ring.y, ( ring.miss ? 10 : 30 ) * u + ring.age * 160 * u, 0, 7 ); ctx.stroke(); }
 
 			// How the city's coming along, across the top.
-			const barW = Math.min( 420, W - 48 ), barX = ( W - barW ) / 2, barY = 54;
+			const barW = Math.min( 420, W - 48 ), barX = ( W - barW ) / 2, barY = 54 + notch;
 			ctx.fillStyle = 'rgba(255,255,255,0.92)';
 			ctx.font = '600 15px system-ui, sans-serif';
-			ctx.fillText( ready ? `${ city } is ready` : `Building ${ city }…  ${ Math.round( shown * 100 ) }%`, W / 2, 30 );
+			ctx.fillText( ready ? `${ city } is ready` : `Building ${ city }…  ${ Math.round( shown * 100 ) }%`, W / 2, 30 + notch );
 			ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect( barX, barY - 3, barW, 6 );
 			ctx.fillStyle = '#ffd60a'; ctx.fillRect( barX, barY - 3, barW * shown, 6 );
 			if ( label && ! ready ) { ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.font = '13px system-ui, sans-serif'; ctx.fillText( label, W / 2, barY + 20 ); }
@@ -337,7 +338,7 @@
 		return {
 			start( options ) {
 
-				size( options.width, options.height, options.ratio );
+				size( options.width, options.height, options.ratio, options.top );
 				best = options.best || 0; city = options.city || city;
 				if ( HINTS[ options.mode ] ) mode = options.mode;
 				spawn( 'ball' );

@@ -20,7 +20,7 @@
 //
 // --only= makes only those (say --only=pluto,charon for worlds just added), leaving the rest as they are.
 //
-// The other worlds (Venus and the giants) are drawn in the page (orrery.js), with no files.
+// The giants, their moons, the sky and what's seen up close are make-orrery-detail.mjs's.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';

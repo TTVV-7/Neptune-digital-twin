@@ -21,6 +21,11 @@ import { storage } from './places.js';
 //   shading: 60 fps.) Smooth for a while, a step back up is tried, and if that's slow again it's
 //   left longer before the next try. Where the browser can time the GPU (Chrome's
 //   EXT_disjoint_timer_query_webgl2), a step up is only tried when the GPU has plenty of room.
+// - Held back: some browsers draw at most 30 frames a second however little there is to draw (Safari
+//   in an iPhone's Low Power Mode, a phone saving its battery), which looks just like a GPU that's
+//   too slow. So where the frames are as slow and as even at the bottom step as at the one it came
+//   down from, fewer pixels weren't what it needed: it goes back up to that step, and from then on
+//   only frames slower than that pace count as slow, until they come faster again.
 //
 // The step it settles on is kept in this browser, so the next visit starts there rather than
 // stuttering for its first seconds. localStorage 'world-drive.quality' = 'high' turns the watching
@@ -44,6 +49,14 @@ const GPU_BUSY = 12;
 const WINDOW = 2;
 const SETTLE = 1;
 const HITCH_MS = 250;
+// A pace the frames are held to: between these (ms), with EVEN of them within EVEN_BY of the middle
+// one (a share). While held, slower than HELD_SLOW times the pace is slow, and under HELD_OVER times
+// it, they're held no longer.
+const HELD_MS = [ 22, 45 ];
+const EVEN = 0.85;
+const EVEN_BY = 0.12;
+const HELD_SLOW = 1.15;
+const HELD_OVER = 0.8;
 // Smooth for this long (s) before a step up is tried, doubled each time that step was too slow.
 const UP_AFTER = 12;
 // With the GPU timed: a step up only while it takes under this share of a 60 Hz frame.
@@ -68,12 +81,14 @@ export const multisample = ratio => ratio < NO_MSAA_RATIO;
 export const glowSamples = ( ratio, most ) => ratio >= NO_MSAA_RATIO ? 0 : ratio >= 1.4 ? Math.min( 2, most ) : most;
 
 // renderer: the world's. top: its pixels a point at the top step (the screen's, capped). apply(step):
-// sets the effects for a step ({ ao, glow }); the pixel ratio is set here.
-export function createQuality( { renderer, top, apply = () => {} } ) {
+// sets the effects for a step ({ ao, glow }); the pixel ratio is set here. effects: whether there's any
+// glow or contact shading here at all (none on a phone: screen-fx.js), so with none, a step that only
+// turns one off isn't one.
+export function createQuality( { renderer, top, apply = () => {}, effects = true } ) {
 
 	// The steps for this screen: none finer than it, and none the same as the one above.
 	const steps = [];
-	for ( const step of LADDER ) {
+	for ( const step of effects ? LADDER : LADDER.map( step => ( { ...step, ao: false, glow: false } ) ) ) {
 
 		const ratio = Math.min( step.ratio, top );
 		const last = steps.at( - 1 );
@@ -91,6 +106,13 @@ export function createQuality( { renderer, top, apply = () => {} } ) {
 	let windowTime = 0;
 	let settle = SETTLE;
 	let good = 0;
+	// The step it was on when the frames turned slow; the pace (ms) they're held to, once found (see the
+	// top); and for that, how many looks in a row at the bottom step found them slow and even, and how
+	// many it takes: twice as many each time, so a frame rate just at the edge isn't tried over and over.
+	let from = null;
+	let held = null;
+	let evenLooks = 0;
+	let looksToHold = 1;
 	// The GPU's time drawing the world, where the browser can say.
 	const gpu = gpuTimer( renderer );
 	set( level, false );
@@ -116,6 +138,16 @@ export function createQuality( { renderer, top, apply = () => {} } ) {
 		const sorted = [ ...list ].sort( ( a, b ) => a - b );
 		const kept = sorted.slice( 0, Math.max( 1, Math.ceil( sorted.length * ( 1 - TRIM ) ) ) );
 		return kept.reduce( ( a, b ) => a + b, 0 ) / kept.length;
+
+	}
+
+	// The pace the frames come at (ms), if it's an even one, else null.
+	function paceOf( list ) {
+
+		const sorted = [ ...list ].sort( ( a, b ) => a - b );
+		const middle = sorted[ Math.floor( sorted.length / 2 ) ];
+		if ( middle < HELD_MS[ 0 ] || middle > HELD_MS[ 1 ] ) return null;
+		return sorted.filter( ms => Math.abs( ms - middle ) <= middle * EVEN_BY ).length >= sorted.length * EVEN ? middle : null;
 
 	}
 
@@ -145,23 +177,48 @@ export function createQuality( { renderer, top, apply = () => {} } ) {
 			windowTime += dt;
 			if ( windowTime < WINDOW || intervals.length < 20 ) return;
 			const typical = typicalOf( intervals );
+			const pace = paceOf( intervals );
 			intervals.length = 0;
 			windowTime = 0;
-			const gpuMs = gpu?.median();
-			if ( typical > SLOW_MS && ( gpuMs == null || gpuMs > GPU_BUSY ) ) {
+			if ( held && typical < held * HELD_OVER ) {
 
-				if ( level < steps.length - 1 ) {
-
-					strikes[ level ] ++;
-					set( level + 1 );
-
-				}
-
+				// Held no longer (this look was part one pace, part the other: judged from the next).
+				held = null;
 				return;
 
 			}
 
-			good = typical < GOOD_MS ? good + WINDOW : 0;
+			const gpuMs = gpu?.median();
+			if ( typical > ( held ? held * HELD_SLOW : SLOW_MS ) && ( gpuMs == null || gpuMs > GPU_BUSY ) ) {
+
+				if ( level < steps.length - 1 ) {
+
+					from ??= level;
+					evenLooks = 0;
+					strikes[ level ] ++;
+					set( level + 1 );
+					return;
+
+				}
+
+				// At the bottom, no faster than it was: held to this pace, whatever's drawn. (A page that
+				// opened at the bottom, kept there by a visit before, goes to the top.)
+				if ( held ) return;
+				evenLooks = pace === null ? 0 : evenLooks + 1;
+				if ( evenLooks < looksToHold ) return;
+				held = pace;
+				evenLooks = 0;
+				looksToHold *= 2;
+				strikes.fill( 0 );
+				set( from ?? 0 );
+				from = null;
+				return;
+
+			}
+
+			from = null;
+			evenLooks = 0;
+			good = typical < ( held ? held * ( GOOD_MS / SLOW_MS ) * HELD_SLOW : GOOD_MS ) ? good + WINDOW : 0;
 			if ( level === 0 || good < UP_AFTER * 2 ** strikes[ level - 1 ] ) return;
 			if ( gpuMs != null && gpuMs > GPU_ROOM * 1000 / 60 ) return;
 			set( level - 1 );
@@ -190,6 +247,13 @@ export function createQuality( { renderer, top, apply = () => {} } ) {
 		get step() {
 
 			return steps[ level ];
+
+		},
+
+		// The pace (ms a frame) the browser holds the page to, once it's known to, else null.
+		get held() {
+
+			return held;
 
 		},
 

@@ -279,6 +279,31 @@ test( 'smashing enough brings the police; standing beside them, you\'re busted, 
 
 } );
 
+test( 'animals live round the drive: fish and orcas in the harbour, spotted and counted, their makers named', async () => {
+
+	const run = await page.evaluate( async () => {
+
+		const { driver, camera, city } = window.cityDrive, { wildlife } = window.cityDrive, out = {};
+		if ( ! wildlife ) return { none: true };
+		out.lives = wildlife.lives.sea.pods.map( one => one.id );
+		localStorage.removeItem( 'city-wildlife' );
+		const step = () => wildlife.update( 1 / 30, { camera, here: { east: - 1500, north: - 1000, y: 0, heading: 60, speed: 0 }, driver, afloat: true, tide: 0, height: 720 } );
+		const shoal = wildlife.wild.put( 'herring', - 1500, - 1000 );
+		out.shoal = shoal?.folk.length;
+		for ( let t = 0; t < 200 && ! wildlife.herds.get( 'herring' ); t ++ ) { step(); await new Promise( done => setTimeout( done, 100 ) ); }
+		for ( let t = 0; t < 30; t ++ ) step();
+		out.drawn = wildlife.herds.get( 'herring' )?.mesh.count;
+		out.wet = shoal.folk.every( fish => city.data.ground && fish.y < 3 );
+		return out;
+
+	} );
+	assert.ok( ! run.none, 'no wildlife started' );
+	assert.ok( run.lives.includes( 'orca' ), run.lives.join() );
+	assert.ok( run.shoal > 10 && run.drawn >= run.shoal && run.wet, JSON.stringify( run ) );
+	assert.match( await page.locator( '#credit' ).textContent(), /Animals: .*WildMesh/ );
+
+} );
+
 test( 'no page errors', () => {
 
 	assert.deepEqual( errors, [] );

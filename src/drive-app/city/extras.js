@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { convexHull } from './build.js';
+import { taken } from './lists.js';
 
 // City Drive's parking and piers (scripts/make-extras.py, <city>.extras.json, from OpenStreetMap):
 // - surface car parks: asphalt marked out in stalls and aisles along the lot's longest side, with
@@ -141,8 +142,8 @@ class Faces {
 	mesh( material, name ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'uv', new BufferAttribute( taken( this, 'uv' ), 2 ) );
 		geometry.computeVertexNormals();
 		const mesh = new Mesh( geometry, material );
 		mesh.name = name;

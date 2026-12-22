@@ -5,6 +5,7 @@ import { EARTH_TRIED, EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTe
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
+import { askEarly } from './early.js';
 
 // (Which loads open on the orrery, and the Earth's address from one: orrery-first.js's, kept apart from
 // this script, which starts the page as it's imported, so the tests can load them in node.)
@@ -52,6 +53,15 @@ const orreryFirst = orreryFirstFor( location.search, {
 const game = webgl ? import( './main.js' ) : null;
 // Caught where it's waited for (start, visit); this only keeps a failed load from being reported twice.
 game?.catch( () => {} );
+// Then, while the robot check and the visit are still going, what this load opens on: the orrery's
+// code, or the Earth's globe's first picture and its city lights (test-globe.js, daylight.js).
+// (Not on the dev server, where the tests count what's fetched and when.)
+if ( import.meta.env.PROD ) game?.then( () => {
+
+	if ( orreryFirst ) return import( './orrery.js' );
+	if ( ! opensOffEarth( location.search ) ) [ '/earth/colour-2048.webp', '/earth/lights.webp' ].forEach( askEarly );
+
+} ).catch( () => {} );
 
 boot();
 
@@ -315,6 +325,8 @@ function earthVisit( config, game ) {
 
 		}
 
+		// (The tiles' connection, opened while the check runs: fetch's, which has one of its own.)
+		if ( ! document.querySelector( 'link[ rel = preconnect ]' ) ) document.head.append( Object.assign( document.createElement( 'link' ), { rel: 'preconnect', href: 'https://tile.googleapis.com', crossOrigin: 'anonymous' } ) );
 		let token;
 		try {
 

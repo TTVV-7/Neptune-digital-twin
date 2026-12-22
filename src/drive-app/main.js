@@ -1,5 +1,7 @@
 import { Color, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { addLights, createGoogleTiles, createPlaceholderGround, recentreTiles } from '../world.js';
+import { phoneModels } from './phone-models.js';
+import { addressAt, startsAgain } from './lost-3d.js';
 import { ModelManager } from '../models.js';
 import { Driver } from '../drive.js';
 import { isTyping } from '../walk.js';
@@ -169,6 +171,7 @@ const PICTURE_PIN_DISTANCE = 1.2e6;
 // sinks once Google's tiles are there too, so the two don't fight where both are drawn (the coarsest
 // tiles from afar, as they load), till the tiles are up and it goes.
 const EARTH_PICTURE = '/earth/colour.webp';
+const EARTH_SMALL = '/earth/colour-2048.webp';
 const PICTURE_SINK = 3000;
 // Driving's field of view (degrees, up the screen), but never wider than DRIVE_ACROSS across it: a
 // wide screen at 70° up is about 100° across, a fish-eye that blew the car up and shrank the bridge
@@ -652,9 +655,36 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		event.preventDefault();
 		console.warn( 'World Drive: the 3D graphics were lost' );
-		screens.notice( 'error', { message: LOST_3D, onRetry: () => window.location.reload() } );
+		stopFrames();
+		// (Back to where it was driving, pinned on the globe: lost-3d.js.)
+		const again = () => {
+
+			const to = addressAt( location.href, drivingAt() );
+			if ( to === location.href ) location.reload();
+			else location.replace( to );
+
+		};
+
+		// Lost behind another tab or app: started again as it's back in sight, with no notice to press.
+		if ( startsAgain( { hidden: document.hidden, back: backAt } ) ) {
+
+			if ( ! document.hidden ) return again();
+			return document.addEventListener( 'visibilitychange', again, { once: true } );
+
+		}
+
+		screens.notice( 'error', { message: LOST_3D, onRetry: again } );
 
 	} );
+	let backAt = - Infinity;
+	document.addEventListener( 'visibilitychange', () => {
+
+		if ( ! document.hidden ) backAt = Date.now();
+
+	} );
+	// (Nothing more to draw with; and where the drive is, once there can be one: both set below.)
+	const stopFrames = () => renderer.setAnimationLoop( null );
+	let drivingAt = () => null;
 	renderer.setSize( window.innerWidth, window.innerHeight );
 	$( 'app' ).appendChild( renderer.domElement );
 	const canvas = renderer.domElement;
@@ -682,7 +712,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let tiles = null;
 	// (Its picture's fetched the first time it's shown: not for a plain load whose orrery picks another
 	// world. The test pad's globe, with no way to Google's tiles, keeps the drawn one.)
-	const { group: earth, mesh: testEarth, ellipsoid, showPicture } = createTestGlobe( { picture: key || earthVisit ? EARTH_PICTURE : null } );
+	const { group: earth, mesh: testEarth, ellipsoid, showPicture, letGo: letGoPicture } = createTestGlobe( { picture: key || earthVisit ? EARTH_PICTURE : null, small: EARTH_SMALL, thrifty: phoneScreen } );
 	placeEarth( earth, ellipsoid, home );
 	// Where the Earth's frame is now (placeEarth's place), where Google's tiles are centred as they come.
 	let earthAt = home;
@@ -691,7 +721,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// Day and night on the Earth by the real sun (daylight.js): its night side, and its cities' lights,
 	// on our own Earth and (useTiles) on each of Google's tiles; the sky and the light while driving.
 	patchNight( testEarth.material );
-	const daylight = createDaylight( { earth, lights, base: lightBase, earthLight, toggle: $( 'pause' ).querySelector( '.daylight-toggle' ) } );
+	const daylight = createDaylight( { earth, lights, base: lightBase, earthLight, toggle: $( 'pause' ).querySelector( '.daylight-toggle' ), thrifty: phoneScreen } );
 	// The real sky while on the Earth's ground (atmosphere-sky.js, Takram's three-geospatial).
 	const realSky = createAtmosphereSky( { renderer, earth } );
 	scene.add( realSky.mesh );
@@ -845,6 +875,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	const models = new ModelManager( { getGround: grounds, renderer } );
+	if ( phoneScreen ) models.loader.register( phoneModels );
 	scene.add( models.group );
 	const ground = new Ground( grounds );
 	const hud = createDriveHud( $( 'hud' ) );
@@ -892,7 +923,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
 	// How much the view costs to draw, kept to what this computer draws smoothly (quality.js): fewer
 	// pixels a point, then no contact shading, then no glow, as a slow frame rate asks.
-	const quality = createQuality( { renderer, top: topRatio, apply: step => screenFx.setQuality( step ) } );
+	// (A phone has no glow or contact shading to give up: screen-fx.js.)
+	const quality = createQuality( { renderer, top: topRatio, effects: ! phoneScreen, apply: step => screenFx.setQuality( step ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).
@@ -3506,6 +3538,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		lastLook[ world ] = { lat: pose.lat, lon: pose.lon };
 		// The world left lets go of all but its coarsest ground (built again when it's back).
 		body()?.release();
+		if ( phoneScreen ) body()?.letGo();
 		world = next;
 		screens.setLoadingWorld( world );
 		music.update( { mode: state.mode, world } );
@@ -5122,6 +5155,14 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	let slow = 0;
 	const carto = {};
 	const sky = new Color();
+	drivingAt = () => {
+
+		if ( ! [ 'driving', 'paused', 'walking' ].includes( state.mode ) || ! Number.isFinite( carto.lat ) ) return null;
+		const { name, region } = state.place ?? {};
+		return { lat: carto.lat * MathUtils.RAD2DEG, lon: carto.lon * MathUtils.RAD2DEG, heading: driver.heading, world, name, region };
+
+	};
+
 	renderer.setAnimationLoop( time => {
 
 		timer.update( time );
@@ -5364,7 +5405,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		// Our own Earth: on the globe, and from high up; never once Google's tiles are up.
 		testEarth.visible = ! offEarth() && ! tilesUp && ( state.mode === 'globe' || altitude > 20000 );
-		if ( testEarth.visible && earth.visible ) showPicture();
+		if ( testEarth.visible && earth.visible ) showPicture( 2 * altitude * Math.tan( view.fov * MathUtils.DEG2RAD / 2 ) / ( window.innerHeight * topRatio ) );
+		// (On a phone, its picture's memory goes to the world, or the tiles, up in its place.)
+		else if ( phoneScreen && ( offEarth() || tilesUp ) ) letGoPicture();
 		const driving = inScene();
 		// Driving, the view a little wider the faster it goes (with Camera effects), as speed feels.
 		const fast = driving && driver.active && driver.motion ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
