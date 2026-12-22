@@ -545,6 +545,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	let yards = 0;
 	// The yards' trees, for props.js to plant with the others: [ kind, east, north, heading, height (m) ].
 	const yardTrees = [];
+	// What's laid on the yards' ground, for grass.js to keep off: [ east, north, heading, across, along ].
+	const paving = [];
 	for ( const f of footprints ?? [] ) {
 
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
@@ -590,6 +592,7 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 				const ga = at( ax, ay ), gb = at( bx, by );
 				const run = Math.hypot( b - a, gb - ga );
 				box.add( ( ax + bx ) / 2, ( ga + gb ) / 2 - 0.07, ( ay + by ) / 2, heading, Math.atan2( gb - ga, b - a ), width, 0.12, run + 0.05, hex );
+				paving.push( [ ( ax + bx ) / 2, ( ay + by ) / 2, heading, width, run ] );
 
 			}
 
@@ -759,7 +762,12 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 			if ( patio ) {
 
 				const [ x, y ] = behind( 1.7, - door * 0.5 );
-				if ( open( x, y, 1.4 ) ) box.add( x, at( x, y ) - 0.06, y, heading, 0, 3.4 + hash( id, 101 ) * 1.5, 0.11, 3, pick( PATHS, id, 102 ) );
+				if ( open( x, y, 1.4 ) ) {
+
+					box.add( x, at( x, y ) - 0.06, y, heading, 0, 3.4 + hash( id, 101 ) * 1.5, 0.11, 3, pick( PATHS, id, 102 ) );
+					paving.push( [ x, y, heading, 3.4 + hash( id, 101 ) * 1.5, 3 ] );
+
+				}
 
 			}
 
@@ -932,7 +940,7 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	group.updateMatrixWorld = () => {};
 
 	return {
-		colliders, group, lanes, yardTrees,
+		colliders, group, lanes, yardTrees, paving,
 		// The cars on the driveways, a square at a time, for models.js to swap for its models near.
 		carCells: cells.filter( cell => cell.mesh.geometry === cars.geometry ).map( cell => {
 

@@ -828,7 +828,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ) } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
