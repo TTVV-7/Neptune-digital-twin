@@ -17,9 +17,12 @@
 		<style>
 			html, body { margin: 0; height: 100%; overflow: hidden; background: #070c16; font: 15px/1.4 system-ui, sans-serif; color: #eef2f5; }
 			#app, #app canvas { position: fixed; inset: 0; display: block; }
+			/* A drag over the view looks round (look.js): the page itself neither scrolls, zooms nor
+			   selects under it, and the HUD lets it through (its own buttons take their presses). */
+			#app canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+			body.looking #app canvas { cursor: grabbing; }
 			#hud { position: fixed; inset: 0; pointer-events: none; }
-			#hud > * { pointer-events: auto; }
-			#menu { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min( 400px, calc( 100vw - 32px ) ); padding: 22px; box-sizing: border-box;
+			#menu { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min( 400px, calc( 100vw - 32px ) ); padding: 22px; box-sizing: border-box; max-height: calc( 100dvh - 24px ); overflow: auto; z-index: 8;
 				background: rgba( 10, 16, 26, 0.88 ); border: 1px solid rgba( 255, 255, 255, 0.12 ); border-radius: 14px; backdrop-filter: blur( 8px ); }
 			#menu h1 { margin: 0 0 2px; font-size: 22px; }
 			#menu .sub { margin: 0 0 16px; color: #9fb0bf; font-size: 13px; }
@@ -39,6 +42,42 @@
 			#menu .keys { margin: 14px 0 0; color: #9fb0bf; font-size: 12px; }
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
+			#settings { margin-top: 14px; }
+			#settings summary { cursor: pointer; font-size: 13px; color: #9fd3ff; }
+			#menu #settings label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: #dbe5ec; }
+			#settings input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: #ffd60a; flex: none; }
+			#settings input[type="range"] { flex: 1; min-width: 0; accent-color: #ffd60a; }
+			/* Menu, Get out and Horn: under the small map; on a touch screen, with the HUD's small buttons
+			   at the top right, under them held upright and beside them on its side. */
+			#side { position: fixed; top: calc( 208px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; display: none; flex-direction: column; align-items: flex-start; gap: 6px; }
+			body[data-mode='driving'] #side, body[data-mode='walking'] #side { display: flex; }
+			body[data-mode='walking'] #side :is( [data-do='out'], [data-do='horn'] ) { display: none; }
+			#side button { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#side button:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			#side kbd { font: 700 10px ui-monospace, monospace; opacity: 0.7; }
+			body.touch #side { left: auto; right: calc( 76px + env( safe-area-inset-right ) ); top: 12px; gap: 8px; }
+			body.touch #side button { width: 52px; height: 44px; padding: 0; border: 2px solid rgba( 255, 255, 255, 0.35 ); border-radius: 18px; background: rgba( 12, 16, 24, 0.5 ); font-size: 12px; letter-spacing: 0; touch-action: manipulation; }
+			body.touch #side kbd { display: none; }
+			@media ( orientation: portrait ) { body.touch #side { right: 16px; top: 168px; } body.touch[data-mode='walking'] #side { top: 12px; } }
+			/* A phone held upright: the speed between the map and the buttons on the right, not over the map. */
+			@media ( orientation: portrait ) and ( max-width: 520px ) {
+				body.touch .dhud .dhud-cluster { right: calc( 50% - 24px ); box-sizing: border-box; max-width: calc( 100vw - 196px ); }
+				body.touch #weather { width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 8px; letter-spacing: 0; }
+				body.touch #weather span { display: none; }
+				body.touch #chips { flex-direction: column; }
+				body.touch #time { width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 6px; letter-spacing: 0; }
+				body.touch #map { top: calc( 86px + env( safe-area-inset-top ) ); }
+				body.touch #damage { top: calc( 198px + env( safe-area-inset-top ) ); }
+				body.touch #wanted { left: calc( 50% + 24px ); }
+			}
+			/* And on its side: in a row by them (the plane's is under it), and the map clear of the stick. */
+			@media ( max-height: 420px ) {
+				body.touch #side { flex-direction: row; }
+				body.touch #map { width: 104px; height: 104px; }
+				body.touch #damage { top: 162px; }
+			}
+			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 7; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
+			#note[hidden] { display: none; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
 			#map { position: fixed; top: calc( 50px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; width: 150px; height: 150px; border-radius: 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); background: #1c232b; cursor: pointer; }
@@ -97,11 +136,47 @@
 			#steer-stick[hidden] { display: none; }
 			#steer-stick i { position: absolute; left: 27%; top: 27%; width: 46%; height: 46%; border-radius: 50%; background: rgba( 255, 255, 255, 0.6 ); pointer-events: none; }
 			.dhud.steer-stick-on .dhud-touch .left, .dhud.steer-stick-on .dhud-touch .right { display: none !important; }
+			/* On foot (on-foot.js): the main game's (style.css), under #foot here. */
+			#foot .walk-ui[hidden] { display: none; }
+			#foot .walk-fuel { position: fixed; left: 50%; bottom: calc( 80px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); width: 180px; height: 10px; border-radius: 999px; background: rgba( 0, 0, 0, 0.45 ); border: 1px solid rgba( 255, 255, 255, 0.4 ); overflow: visible; transition: opacity 0.4s; }
+			#foot .walk-fuel.full { opacity: 0.35; }
+			#foot .walk-fuel i { display: block; height: 100%; width: 100%; border-radius: 999px; background: linear-gradient( 90deg, #ff8a2a, #ffd24a ); }
+			#foot .walk-fuel.low i { background: #ff4a3a; }
+			#foot .walk-fuel span { position: absolute; left: 0; right: 0; top: -18px; text-align: center; font: 700 11px/1 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba( 0, 0, 0, 0.7 ); }
+			#foot .walk-get-in { position: fixed; left: 50%; bottom: calc( 118px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); z-index: 5; min-height: 48px; padding: 0 20px; border: 1px solid rgba( 255, 255, 255, 0.12 ); border-radius: 999px; background: rgba( 9, 15, 27, 0.84 ); color: #f4f7fb; font: 700 17px/1 system-ui, sans-serif; cursor: pointer; }
+			#foot .walk-keys { position: fixed; left: 50%; bottom: calc( 32px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba( 0, 0, 0, 0.45 ); color: #fff; font: 500 12px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
+			#foot .walk-keys kbd { margin: 0 1px; }
+			#foot .walk-stick, #foot .walk-buttons { display: none; }
+			body.touch #foot .walk-keys { display: none; }
+			body.touch #foot .walk-stick { display: block; position: fixed; left: calc( 28px + env( safe-area-inset-left, 0px ) ); bottom: calc( 28px + env( safe-area-inset-bottom, 0px ) ); width: 130px; height: 130px; border-radius: 50%; background: rgba( 255, 255, 255, 0.12 ); border: 2px solid rgba( 255, 255, 255, 0.35 ); touch-action: none; z-index: 5; }
+			#foot .walk-stick-knob { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: rgba( 255, 255, 255, 0.55 ); pointer-events: none; }
+			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }
+			#foot .walk-buttons button { height: 56px; border-radius: 14px; border: 2px solid rgba( 255, 255, 255, 0.4 ); background: rgba( 0, 0, 0, 0.4 ); color: #fff; font: 800 12px/1 system-ui, sans-serif; letter-spacing: 0.04em; touch-action: none; user-select: none; -webkit-user-select: none; }
+			#foot .walk-buttons button.down { background: rgba( 255, 255, 255, 0.35 ); }
+			#foot .walk-buttons .walk-jump { grid-column: 2; grid-row: 2 / span 2; height: 122px; font-size: 15px; }
+			body.touch #foot .walk-fuel { bottom: calc( 36px + env( safe-area-inset-bottom, 0px ) ); }
+			body.touch #foot .walk-get-in { bottom: calc( 74px + env( safe-area-inset-bottom, 0px ) ); }
+			body.touch #foot .walk-get-in kbd { display: none; }
+			/* (Held upright there's no room between the stick and the buttons: over them.) */
+			@media ( orientation: portrait ) and ( max-width: 520px ) {
+				body.touch #foot .walk-fuel { left: 28px; width: 130px; transform: none; bottom: 186px; }
+				body.touch #foot .walk-get-in { bottom: 256px; }
+			}
+			#foot .walk-trick { position: fixed; left: 50%; top: 30%; transform: translateX( -50% ); margin: 0; color: #fff; font: 900 italic 28px/1 system-ui, sans-serif; text-shadow: 0 2px 8px rgba( 0, 0, 0, 0.6 ); pointer-events: none; opacity: 0; z-index: 5; }
+			#foot .walk-trick.on { animation: walk-trick 0.9s ease-out; }
+			@keyframes walk-trick { 0% { opacity: 0; transform: translate( -50%, 10px ) scale( 0.8 ); } 20% { opacity: 1; transform: translate( -50%, 0 ) scale( 1.05 ); } 70% { opacity: 1; transform: translate( -50%, -6px ) scale( 1 ); } 100% { opacity: 0; transform: translate( -50%, -16px ) scale( 1 ); } }
 		</style>
 	</head>
 	<body>
 		<div id="app"></div>
 		<div id="hud"></div>
+		<div id="foot"></div>
+		<div id="side">
+			<button type="button" data-do="menu" title="The menu (Esc)">Menu <kbd>Esc</kbd></button>
+			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)">Walk <kbd>G</kbd></button>
+			<button type="button" data-do="horn" title="Honk (H)">Horn <kbd>H</kbd></button>
+		</div>
+		<div id="note" role="status" hidden></div>
 		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
 		<div id="bigmap" hidden>
 			<div id="worldmap" hidden></div>
@@ -109,8 +184,8 @@
 			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/">the globe</a> · <button type="button" id="mapclose">Close</button></p>
 		</div>
 		<div id="chips">
-			<button id="weather" type="button" title="Change the weather (N)">Weather: Clear</button>
-			<button id="time" type="button" title="Change the time of day (L)">Time: Auto</button>
+			<button id="weather" type="button" title="Change the weather (N)"><span>Weather: </span>Clear</button>
+			<button id="time" type="button" title="Change the time of day (L)"><span>Time: </span>Auto</button>
 		</div>
 		<div id="wanted" hidden role="status"><b></b><span></span></div>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
@@ -134,7 +209,19 @@
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
 			</div>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<!-- The main game's own switches, kept with its (main-game.js). -->
+			<details id="settings">
+				<summary>Settings and sound</summary>
+				<label><input type="checkbox" data-set="music" /> Music <input type="range" data-level="music" min="0" max="100" step="5" aria-label="Music volume" /></label>
+				<label><input type="checkbox" data-set="engine" /> Engine sounds <input type="range" data-level="engine" min="0" max="100" step="5" aria-label="Engine volume" /></label>
+				<label><input type="checkbox" data-set="horn" /> Horn</label>
+				<label><input type="checkbox" data-set="camera-fx" /> Camera effects</label>
+				<label><input type="checkbox" data-set="pads" /> Boost pads on the road</label>
+				<label><input type="checkbox" data-set="tricks" /> Trick mode: bounce off walls</label>
+				<label><input type="checkbox" data-set="realistic" /> Realistic driving (beta)</label>
+				<label><input type="checkbox" data-set="physics" /> Real physics: suspension and crashes (beta)</label>
+			</details>
+			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
 			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>
