@@ -240,7 +240,8 @@ test( 'the streets are empty of traffic until the menu\'s switch is on', async (
 	await shot( 'traffic-on' );
 	await flick();
 	await page.waitForFunction( () => window.cityDrive.city.traffic.cars.every( car => ! car.on ), null, { timeout: 60000 } );
-	assert.equal( await page.evaluate( () => window.cityDrive.city.traffic.group.children.some( mesh => mesh.isInstancedMesh && mesh.visible ) ), false );
+	// (The cars' own meshes: a crash's bits have theirs in the group too.)
+	assert.equal( await page.evaluate( () => window.cityDrive.city.traffic.group.children.some( mesh => mesh.geometry?.attributes.drive && mesh.visible ) ), false );
 
 } );
 
