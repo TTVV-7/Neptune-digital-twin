@@ -47,7 +47,7 @@ Tags: **CAD**, **Shapr3D**, **MCP**, **Bug**. Reference model for checks: the C3
 - [~] in PR #233 **Bug** `print-sheet-ui` test 4 fails (it failed before PR 171). Find out why and fix it.
       (#233: saved items came back in download order after a reload, which renumbers items over MCP;
       src/load-order.js. Also fixes phases-ui 5 and cad-layers-ui 9.)
-- [~] in PR #NNN **MCP** (also found in the bug bash) `export_ifc`: a download link that works for an hour
+- [~] in PR #261 **MCP** (also found in the bug bash) `export_ifc`: a download link that works for an hour
       (worker/drive/build-exports.js; only the link is stored, the file is written when it's opened).
 - [ ] **MCP** `export_dxf` over the same link route: the plan's shapes come from the editor's scene
       (snaps.js), so they need working out from the saved items first (split from the item above).
