@@ -271,6 +271,20 @@
 		</dialog>
 		<div id="note" role="status" hidden></div>
 		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
+		<!-- Uncover the Earth (uncover.js): how much of where you are you've driven, on the small map, and
+		     the city from above with your streets lit and the rest dark. -->
+		<button type="button" id="lit" title="The city from above, with every street you've driven lit (U)" hidden><b></b><span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9.5 2H14v4.5M14 2 9 7M6.5 14H2V9.5M2 14l5-5" /></svg></button>
+		<div id="uncover" hidden>
+			<div class="tags"></div>
+			<header>
+				<p class="place"></p>
+				<p class="share"></p>
+				<p class="km"></p>
+				<p class="world"></p>
+			</header>
+			<ul class="areas"></ul>
+			<button type="button" class="close">Keep driving <kbd>U</kbd></button>
+		</div>
 		<div id="bigmap" hidden>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
@@ -299,6 +313,7 @@
 			<select id="ride"></select>
 			<label class="switch"><input type="checkbox" id="police" checked> Police chase you when you smash too much</label>
 			<label class="switch"><input type="checkbox" id="goals" checked> Goals to go for while you drive</label>
+			<label class="switch"><input type="checkbox" id="gold-streets" checked> Gold on the streets you've driven</label>
 			<div class="buttons">
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
