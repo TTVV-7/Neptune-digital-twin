@@ -2,13 +2,17 @@ import { ShaderChunk, ShaderLib, Vector4 } from 'three';
 
 // Toward the sun, and how warm the air is that way: shared by every material (each one's copy is
 // itself), so the time of day (daytime.js) can move it.
-const glow = new Vector4( 0, 1, 0, 0 );
+export const glow = new Vector4( 0, 1, 0, 0 );
 glow.clone = () => glow;
 export function hazeSun( toward, warmth ) {
 
 	glow.set( toward.x, toward.y, toward.z, warmth );
 
 }
+
+// The air's tint by how far off the sun one looks (`toSun`, `hazeSun`), here and at the sky's foot
+// (sky.js), so the furthest street melts into the sky behind it.
+export const AIR_TINT = 'mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), hazeSun.w * pow( toSun, 5.0 ) )';
 
 // Height fog for City Drive: on top of the plain distance fog (which still ends the city at its
 // draw range), a haze that lies thickest down low, by the water and in the valleys, and thins with
@@ -75,7 +79,12 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze );
 		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
 		float toSun = max( dot( vFogRel / max( dist, 1e-3 ), hazeSun.xyz ), 0.0 );
-		vec3 air = fogColor * mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.2, 1.06, 0.84 ), hazeSun.w * pow( toSun, 5.0 ) );
+		vec3 air = fogColor * ${ AIR_TINT };
+	#ifdef TONE_MAPPING
+		// (A phone draws straight to the screen, and three.js adds fog after the picture's finish: so the
+		// haze gets it here, as the sky's foot does, or the far ground ends in a paler band.)
+		air = linearToOutputTexel( vec4( toneMapping( sRGBTransferEOTF( vec4( fogColor, 1.0 ) ).rgb * ${ AIR_TINT } ), 1.0 ) ).rgb;
+	#endif
 		gl_FragColor.rgb = mix( gl_FragColor.rgb, air, fogFactor );
 	}
 #endif
