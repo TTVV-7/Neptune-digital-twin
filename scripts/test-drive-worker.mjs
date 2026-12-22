@@ -78,6 +78,7 @@ import { after, before, describe, test } from 'node:test';
 import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
 import { sessionCookies } from '../worker/sessions.js';
 import { MAX_SCORE, RATE, SCORING, maxRate } from '../worker/drive/scores.js';
+import { EARTH_ONCE } from '../src/drive-app/earth-free.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { ACHIEVEMENTS, PLACINGS, shownTo } from '../src/drive-app/achievement-rules.js';
 import { addressOf } from '../worker/drive/settings.js';
@@ -303,7 +304,7 @@ function visit( server, { ip = '198.51.100.1', time = EVENING, token = TOKEN } =
 
 // --- one free try of the real Earth, then the pass (earth-try.js) ---------------------------
 
-describe( 'one free try of the real Earth for good (EARTH_TRY_ONCE, as wrangler.drive.jsonc has it)', () => {
+describe( 'one free try of the real Earth for good (EARTH_TRY_ONCE "on")', () => {
 
 	let server;
 	let keys;
@@ -320,7 +321,7 @@ describe( 'one free try of the real Earth for good (EARTH_TRY_ONCE, as wrangler.
 		keys = await serveKeys( [ google.jwk ] );
 		server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', vars: {
 			GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, GOOGLE_MAPS_API_KEY: MAPS_KEY, TURNSTILE_SECRET: PASS_SECRET, TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
-			SUPPORTER_EMAILS: 'fan@example.com', TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`, TEST_CLOCK: 'header',
+			EARTH_TRY_ONCE: 'on', SUPPORTER_EMAILS: 'fan@example.com', TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`, TEST_CLOCK: 'header',
 		} } );
 
 	} );
@@ -391,6 +392,30 @@ describe( 'one free try of the real Earth for good (EARTH_TRY_ONCE, as wrangler.
 		assert.deepEqual( [ second.status, second.json.reason ], [ 429, 'tried' ] );
 		assert.equal( ( await drive( NEXT_DAY ) ).json.coinDrive, true );
 		assert.equal( ( await drive( NEXT_DAY ) ).status, 429 );
+
+	} );
+
+} );
+
+// --- a free drive of the real Earth every day, as the site has it now (earth-free.js) ---------
+
+describe( 'one free drive of the real Earth a day (earth-free.js\'s EARTH_ONCE off)', { skip: EARTH_ONCE && 'the site has the one try' }, () => {
+
+	let server;
+	before( async () => server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', vars: { GOOGLE_CLIENT_ID: '', GOOGLE_MAPS_API_KEY: MAPS_KEY, TURNSTILE_SECRET: PASS_SECRET, TURNSTILE_SITE_KEY: '1x00000000000000000000AA', TURNSTILE_VERIFY_URL: `${ upstreamBase }/siteverify`, TEST_CLOCK: 'header' } } ) );
+	after( () => server?.stop() );
+
+	test( 'someone who has had the one try has a drive today and tomorrow, one each day, and gets no cookie', async () => {
+
+		const drive = time => call( server, '/api/visit', { method: 'POST', headers: { Origin: server.base, 'Content-Type': 'application/json', Cookie: `__Host-wd_earth_try=${ 'x'.repeat( 43 ) }` }, body: JSON.stringify( { token: TOKEN, fromGlobe: true } ), ip: '192.0.2.40', time } );
+		for ( const day of [ EVENING, NEXT_DAY ] ) {
+
+			const first = await drive( day );
+			assert.deepEqual( [ first.status, first.json.mapsKey, first.json.left, first.headers.get( 'Set-Cookie' ) ], [ 200, MAPS_KEY, 0, null ], first.text );
+			const second = await drive( day );
+			assert.deepEqual( [ second.status, second.json.reason ], [ 429, 'visitor' ] );
+
+		}
 
 	} );
 

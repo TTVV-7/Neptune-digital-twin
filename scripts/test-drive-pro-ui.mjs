@@ -511,7 +511,7 @@ describe( 'Supporter Pass, without it', () => {
 		assert.equal( await panel.locator( '.vehicle.picked b' ).textContent(), 'Go-kart' );
 		const sheet = page.locator( '#pass' );
 		// The Earth drives first (since 2026-12-04, the owner's call), then live weather, new.
-		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free try[\s\S]*Live weather[\s\S]*44 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
+		assert.match( await sheet.textContent(), /30 real Earth drives a day[\s\S]*one free drive a day[\s\S]*Live weather[\s\S]*44 more rides[\s\S]*whole Garage[\s\S]*in gold on the leaderboard/ );
 		assert.match( ( await sheet.locator( '.perks > li' ).first().textContent() ).trim(), /^30 real Earth drives a day/ );
 		assert.match( await sheet.locator( '.rides' ).textContent(), /Eighteen cars, eighteen work vehicles and eight built rides; levels bring 21 of them too\./ );
 		// Each ride named by its picture, for a screen reader too.

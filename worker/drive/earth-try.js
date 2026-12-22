@@ -1,6 +1,7 @@
 // The one free try of the real 3D Earth (Tom's pick, 2026-12-21: City Drive free for everyone, the
 // real Earth one free drive a player, then the Supporter Pass; docs/world-drive.md, "What a visit
-// costs, and how it's capped"). On with EARTH_TRY_ONCE "on" (wrangler.drive.jsonc); anything else,
+// costs, and how it's capped"). On with EARTH_ONCE
+// (src/drive-app/earth-free.js, the one switch; EARTH_TRY_ONCE "on" or "off" goes over it); off,
 // and a free player has PER_VISITOR_DAILY drives every day, as before.
 //
 // Who has had theirs: this browser's cookie, and the account's row (earth_tries, migration 0037) if
@@ -8,6 +9,7 @@
 // shared. So someone who clears their cookies can have another, but the day's caps by address
 // (PER_VISITOR_DAILY) and for everyone (DAILY_VISITS) still hold: never more than a free drive a day.
 
+import { EARTH_ONCE } from '../../src/drive-app/earth-free.js';
 import { sessionCookies } from '../sessions.js';
 
 const cookies = sessionCookies( 'wd_earth_try' );
@@ -18,7 +20,7 @@ export const TRY_SECONDS = 400 * 24 * 60 * 60;
 
 export function tryOnce( env ) {
 
-	return env.EARTH_TRY_ONCE === 'on';
+	return env.EARTH_TRY_ONCE ? env.EARTH_TRY_ONCE === 'on' : EARTH_ONCE;
 
 }
 

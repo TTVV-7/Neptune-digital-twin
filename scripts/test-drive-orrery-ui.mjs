@@ -628,7 +628,7 @@ describe( 'World Drive\'s orrery: first, on a plain load', () => {
 			await page.locator( '.spots button' ).first().click();
 			await page.locator( '.pin-card .go' ).click();
 			await page.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
-			assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free try here is taken' );
+			assert.equal( await page.locator( '#notice .title' ).textContent(), 'You\'ve had today\'s free Earth drive' );
 			await page.locator( '#notice button', { hasText: 'Get the Supporter Pass' } ).waitFor();
 			await shot( page, 'orrery-first-4-used-up-drive-here' );
 			assert.deepEqual( page.visits, [ { token: TOKEN, world: 'moon', start: 'orrery' }, { token: TOKEN, fromGlobe: true } ] );
