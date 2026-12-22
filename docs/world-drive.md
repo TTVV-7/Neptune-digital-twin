@@ -7786,14 +7786,16 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   and "Police chase you when you smash too much" switch them on, kept in the browser (`city-traffic`,
   `city-police`). With no traffic the lights still change and people, trains and streetcars go by them;
   with no police their goals aren't asked for. Parked cars stay either way.
-- **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven stays
-  gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
+- **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven,
+  jumped or flown over stays gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
   driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the
   small map), where all the rest is dark. Kept in the browser (`world-drive.lit.*`) by where on Earth the
   street is (`uncover-rules.js`), so it holds in any built square. The percent counts streets 6 m wide and
   up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
-  quarters and all of one pay points. Driving only: not flying, sailing or walking. Tests:
-  `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
+  quarters and all of one pay points. A jump
+  counts as driving, along the street under it; from a plane or a flying car it's every street within
+  30 m of the spot below (`WING`), at any height. Not sailing, walking or tunnels under what's flown over.
+  Tests: `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
 - **The Workshop** (since 2026-12-22, `src/drive-app/city/workshop.js`; O, or its button, in the tray on a
   phone): what's smashed gives wood, metal or stone (`workshop-rules.js`: `GIVES`, by the name a hit scores
   under), and that builds fittings for the front of any ride, each after the one before: a bull bar, a
