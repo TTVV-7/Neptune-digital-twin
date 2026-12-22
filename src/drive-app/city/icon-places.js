@@ -46,3 +46,43 @@ export function partOf( icon, dx, dy ) {
 	return x > x0 && x < x1 && z > z0 && z < z1;
 
 }
+
+// The famous ones in a city from the list (cities.js) that its own file hasn't got: what to add to its
+// `landmarks`, and which of its buildings (by index) stand where they do. Changes nothing itself.
+export function iconsIn( city ) {
+
+	const [ lat0, lon0 ] = city.origin, [ w, h ] = city.size, cos = Math.cos( lat0 * Math.PI / 180 ), had = new Set( ( city.landmarks ?? [] ).map( l => l.id ) );
+	const landmarks = [], replaced = new Set();
+	for ( const icon of ICON_PLACES ) {
+
+		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
+		if ( had.has( icon.id ) || icon.kit || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
+		landmarks.push( { id: icon.id, code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit } );
+		city.buildings.forEach( ( [ ring ], index ) => {
+
+			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;
+			const [ x, y ] = middleOf( ring );
+			if ( partOf( icon, x - e, y - n ) ) replaced.add( index );
+
+		} );
+
+	}
+
+	return { landmarks, replaced };
+
+}
+
+// The middle (m) of a ring's area (dm, flat).
+function middleOf( ring ) {
+
+	let area = 0, x = 0, y = 0;
+	for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) {
+
+		const cross = ( ring[ j ] - ring[ 0 ] ) * ( ring[ i + 1 ] - ring[ 1 ] ) - ( ring[ i ] - ring[ 0 ] ) * ( ring[ j + 1 ] - ring[ 1 ] );
+		area += cross; x += ( ring[ j ] + ring[ i ] - 2 * ring[ 0 ] ) * cross; y += ( ring[ j + 1 ] + ring[ i + 1 ] - 2 * ring[ 1 ] ) * cross;
+
+	}
+
+	return area ? [ ( ring[ 0 ] + x / area / 3 ) / 10, ( ring[ 1 ] + y / area / 3 ) / 10 ] : [ ring[ 0 ] / 10, ring[ 1 ] / 10 ];
+
+}

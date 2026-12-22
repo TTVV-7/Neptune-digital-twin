@@ -382,7 +382,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region );
+	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
