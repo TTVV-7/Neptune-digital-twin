@@ -33,6 +33,7 @@ import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
+import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
@@ -892,6 +893,8 @@ async function openCity( id ) {
 			console.warn( 'City Drive: no landmarks', err );
 
 		}
+		// (Rays from the car ask only the squares they pass over.)
+		fileSquares( built.colliders );
 
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
 		// Its lamps and shopfronts, for after dark.
@@ -1408,6 +1411,7 @@ renderer.setAnimationLoop( time => {
 	game.update( dt );
 	updateWind( dt, driver.wind );
 	city?.grass?.update( camera );
+	if ( touch && city?.props ) city.props.reach.far = DRAW_RANGE * 0.73;
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();

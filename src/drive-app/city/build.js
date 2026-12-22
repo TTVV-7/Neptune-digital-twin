@@ -26,6 +26,7 @@ import {
 	Vector2,
 	Vector3,
 } from 'three';
+import { taken } from './lists.js';
 
 // A city drive's city (scripts/make-city.py's files) built in the page: the ground from its
 // elevation grid, coloured by what each spot is (land, park, beach, lake, the sea's bed), the sea at
@@ -133,10 +134,10 @@ class Builder {
 	mesh( material ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		if ( this.uv ) geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
-		if ( this.colour ) geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( this.colour ), 3 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		if ( this.uv ) geometry.setAttribute( 'uv', new BufferAttribute( taken( this, 'uv' ), 2 ) );
+		if ( this.colour ) geometry.setAttribute( 'color', new BufferAttribute( taken( this, 'colour' ), 3 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return new Mesh( geometry, material );
@@ -1577,11 +1578,11 @@ class Walls {
 	mesh( material ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		geometry.setAttribute( 'cell', new BufferAttribute( new Float32Array( this.cell ), 2 ) );
-		geometry.setAttribute( 'facade', new BufferAttribute( new Float32Array( this.facade ), 3 ) );
-		geometry.setAttribute( 'tint', new BufferAttribute( new Float32Array( this.tint ), 3 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		geometry.setAttribute( 'cell', new BufferAttribute( taken( this, 'cell' ), 2 ) );
+		geometry.setAttribute( 'facade', new BufferAttribute( taken( this, 'facade' ), 3 ) );
+		geometry.setAttribute( 'tint', new BufferAttribute( taken( this, 'tint' ), 3 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return new Mesh( geometry, material );
@@ -1624,7 +1625,7 @@ class Roofs extends Builder {
 	mesh( material ) {
 
 		const mesh = super.mesh( material );
-		mesh.geometry.setAttribute( 'roof', new BufferAttribute( new Float32Array( this.roof ), 3 ) );
+		mesh.geometry.setAttribute( 'roof', new BufferAttribute( taken( this, 'roof' ), 3 ) );
 		return mesh;
 
 	}
@@ -2350,9 +2351,10 @@ const squareKey = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
 
 function pointsOf( roads, paths ) {
 
+	if ( ! paths ) roads = roads.filter( road => road[ 2 ] !== 'path' );
 	if ( ! roads.length ) return { cells: new Map(), list: new Float32Array( 0 ), widest: 0 };
 	// (Which roads these are, in order: two lists of the same ones are one.)
-	let sum = 0, mix = paths ? 1 : 2;
+	let sum = 0, mix = 1;
 	for ( const road of roads ) {
 
 		let id = roadIds.get( road );
@@ -2362,15 +2364,14 @@ function pointsOf( roads, paths ) {
 
 	}
 
-	const name = `${ paths ? 'all' : 'streets' },${ roads.length },${ sum },${ mix }`;
+	const name = `${ roads.length },${ sum },${ mix }`;
 	let made = roadPoints.get( roads[ 0 ] );
 	if ( ! made ) roadPoints.set( roads[ 0 ], made = new Map() );
 	if ( made.has( name ) ) return made.get( name );
 
 	let loose = new Float32Array( 1 << 16 ), at = 0, keys = new Float64Array( 1 << 14 ), widest = 0;
-	for ( const [ line, width, kind ] of roads ) {
+	for ( const [ line, width ] of roads ) {
 
-		if ( ! paths && kind === 'path' ) continue;
 		const p = points( line );
 		widest = Math.max( widest, width / 2 );
 		for ( let i = 0; i < p.length - 1; i ++ ) {

@@ -49,6 +49,9 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 
 	}
 
+	// (`update` below keeps this function's names alive: without this, every mesh as it was whole.)
+	found.length = 0;
+
 	let last = - Infinity;
 	return {
 		tiles,
