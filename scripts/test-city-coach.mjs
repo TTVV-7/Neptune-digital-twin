@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { createLessons, createSenses, HINTS, hintText, KEYS } from '../src/drive-app/city/coach.js';
 
 const DT = 1 / 30;
-const BASICS = [ 'go', 'steer', 'look', 'boost', 'drift' ];
+const BASICS = [ 'go', 'steer', 'boost', 'look', 'drift' ];
 
 // A driver standing on a street, the clock and the hints, moved on together.
 function play( { done = [], off = false } = {} ) {
@@ -71,10 +71,6 @@ test( 'the first drive: each in its turn, done and on to the next', () => {
 	me.run( 0.5 );
 	me.driver.keys.delete( 'KeyA' );
 	me.run( 3 );
-	assert.equal( me.hint.id, 'look' );
-	me.driver.look.yaw = 30;
-	me.run( 0.1 );
-	assert.equal( me.hint.phase, 'done' );
 	assert.equal( me.run( 6 ), null, 'too slow to boost' );
 	me.driver.speed = 14;
 	assert.equal( me.run( 0.5 ), 'boost' );
@@ -82,6 +78,11 @@ test( 'the first drive: each in its turn, done and on to the next', () => {
 	me.run( 0.6 );
 	assert.equal( me.hint.phase, 'done' );
 	me.driver.firing = false;
+	assert.equal( me.run( 15 ), null, 'nothing more while it\'s new: the goal\'s to be seen' );
+	assert.equal( me.run( 20 ), 'look' );
+	me.driver.look.yaw = 30;
+	me.run( 0.1 );
+	assert.equal( me.hint.phase, 'done' );
 	assert.equal( me.run( 3.2 ), 'drift' );
 	me.driver.drifting = 1;
 	me.run( 0.5 );
@@ -173,10 +174,13 @@ test( 'stuck, upside down and off the road: R, once', () => {
 
 test( 'stuck comes before a lesson that\'s up', () => {
 
-	const me = play( { done: [ 'go', 'steer' ] } );
+	const me = play( { done: [ 'go', 'steer', 'boost' ] } );
+	me.driver.speed = 12;
+	me.run( 39 );
+	assert.equal( me.run( 3 ), 'look' );
+	me.driver.speed = 0;
 	me.press( 'KeyW' );
-	assert.equal( me.run( 1.5 ), 'look' );
-	assert.equal( me.run( 1 ), 'stuck' );
+	assert.equal( me.run( 3 ), 'stuck' );
 
 } );
 

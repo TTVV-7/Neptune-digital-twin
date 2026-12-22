@@ -41,8 +41,9 @@ const storageOf = ( where, key ) => ( {
  * @param named ( name ) => void, a place that had only its latitude and longitude for a name has one
  * @param resume () => void, on with the drive
  * @param stats the play stats
+ * @param later () => whether the offer of them waits: a new player's first minute is the ram's (workshop.js)
  */
-export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats } ) {
+export function createSights( { scene, camera, driver, hud, game, city, outskirts, whereIs, spotOf, streetsAt, afloat, goTo, named, resume, stats, later = () => false } ) {
 
 	const $ = id => document.getElementById( id );
 	const view = $( 'sights' ), line = $( 'sight-way' ), card = $( 'sight-card' );
@@ -532,7 +533,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		get guide() { return guide; },
 		get stamps() { return stamps; },
 		// While one's being gone to (or offered), the other goals wait their turn.
-		get busy() { return !! guide || offer > 0; },
+		get busy() { return !! guide || offer > 0 && ! later(); },
 		// Every frame, driving or not.
 		update( dt ) {
 
@@ -564,7 +565,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 			}
 
 			if ( guide ) follow( dt, here );
-			else if ( offer > 0 && list.length ) {
+			else if ( offer > 0 && list.length && ! later() ) {
 
 				offer -= dt;
 				const left = list.length - seenHere();

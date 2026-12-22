@@ -21,6 +21,11 @@
 #haul span { color: var( --stuff ); }
 #haul small { font-size: 11px; color: rgba( 255, 255, 255, 0.72 ); }
 
+/* The ram that's lent for a first minute, and what's left of it. */
+#loan { margin: 0; padding: 4px 12px; border-radius: 999px; background: #ff7a1a; color: #1a0d00; font: 800 13px/1.3 var( --font ); white-space: nowrap; }
+#loan[hidden] { display: none; }
+#loan b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+
 /* On a phone, down the left edge under what's said (the hints, the police), over the stick. */
 body.touch #haul:not( [hidden] ) {
 	top: calc( var( --say ) + 50px );
@@ -32,10 +37,13 @@ body.touch #haul:not( [hidden] ) {
 	font-size: 12px;
 	background: rgba( 10, 14, 22, 0.86 );
 }
+body.touch #loan:not( [hidden] ) { position: fixed; top: calc( var( --say ) + 50px ); left: var( --l ); z-index: 1; font-size: 12px; }
+body.touch #loan:not( [hidden] ) ~ #haul { translate: 0 30px; }
 
 /* On its side, beside the stick and under the goal and the police. */
 @media ( max-height: 480px ) {
 	body.touch #haul:not( [hidden] ) { top: calc( var( --row-top ) + 82px ); left: calc( var( --goal-left ) + 8px ); }
+	body.touch #loan:not( [hidden] ) { top: calc( var( --row-top ) + 82px ); left: calc( var( --goal-left ) + 8px ); }
 }
 
 #workshop {

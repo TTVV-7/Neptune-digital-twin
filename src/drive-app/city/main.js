@@ -68,7 +68,7 @@ import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
-import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
@@ -87,7 +87,7 @@ import { startChase } from './chase.js';
 import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { carryOn, watchGraphics } from './graphics-lost.js';
-import { couldNotOpen, createGuard, keepSpot, lastSpot } from './hold-up.js';
+import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
@@ -101,6 +101,8 @@ import { createSights } from './sights.js';
 // back to the menu. Rides locked in World Drive stay locked here.
 
 const $ = id => document.getElementById( id );
+// (For the page's own watch on its files, city/index.html: they all came.)
+window.cityArrived?.();
 const SKY = new Color( 0xdde8ef );
 
 // The city's drawn only as far as its fog (tiles.js), nearer on a phone or tablet, and never at more
@@ -129,6 +131,8 @@ lights.sun.color.set( 0xfff0dc );
 lights.sun.position.set( 0.32, 0.44, - 0.8 );
 // Keep the shadow pass local and leave touch devices their texture budget.
 const shadows = ! touch;
+// (Whether they're still drawn: quality, below.)
+let nearShadows = shadows;
 facadeSun.copy( lights.sun.position ).normalize();
 const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // Haze that lies low (haze.js), on every device: before anything's drawn, as it changes three.js's
@@ -150,7 +154,7 @@ if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: tou
 nightLights();
 // Whole blocks in a tower's shade, and less sky at the bottom of a street of them (shade.js).
 longShade();
-const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
+const shade = startShade( { renderer, toward: facadeSun, near: () => nearShadows ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
@@ -182,14 +186,37 @@ if ( underCars ) scene.add( underCars.mesh );
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 1, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
-let lookOff = false;
-cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
+let lookOff = false, lookPlain = false;
+const looking = cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
 	look?.setSize( window.innerWidth, window.innerHeight );
+	if ( lookPlain ) look?.lighter();
 
 } );
+// Every material's shader made ready side by side, before the first picture asks for them one after another
+// (that held the page for 3 s on an M4 Mac, and far longer on a first visit, with none kept by the browser).
+async function readyShaders( most = 15000 ) {
+
+	await Promise.race( [ looking, new Promise( done => setTimeout( done, 4000 ) ) ] );
+	const before = renderer.getRenderTarget();
+	try {
+
+		renderer.setRenderTarget( look?.target ?? null );
+		const ready = renderer.compileAsync( scene, camera );
+		renderer.setRenderTarget( before );
+		await Promise.race( [ ready, new Promise( done => setTimeout( done, most ) ) ] );
+
+	} catch ( err ) {
+
+		// (They're made as they're drawn, then.)
+		renderer.setRenderTarget( before );
+		console.warn( 'City Drive: shaders not readied', err?.message ?? err );
+
+	}
+
+}
 // The city in another look altogether, a comic or a poster say (styles.js): the Look chip, or ?style=comic.
 const styles = createStyles( { renderer, scene, camera, sun: facadeSun, touch, night: () => daytime.state.night, ride: () => driver.active ? { x: - driver.east, y: driver.y + 0.8, z: driver.north } : null } );
 camera.position.set( 0, 400, 600 );
@@ -208,6 +235,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 		if ( away ) return;
 		away = true;
 		stats.add( 'city_left', window.cityLoad?.active || ( ! city && $( 'menu' ).hidden ) ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
+		stats.add( 'city_left_drove', leftDrove( droven ) );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
@@ -375,7 +403,10 @@ const game = createMainGame( {
 
 // --- the menu ---------------------------------------------------------------------------
 
+// From here to the first picture: said, with a way on, if nothing's heard for too long (hold-up.js).
+const waiting = watchWait( { again: () => location.reload(), told: () => stats.add( 'city_problem', 'load_stuck' ) } );
 const everyRide = await loadVehicles();
+waiting.stop();
 let vehicles = everyRide.filter( v => ! rideLocked( v ) );
 // (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
 fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
@@ -521,7 +552,7 @@ function nextTime() {
 
 }
 
-// How the city's drawn (styles.js): the Look chip, or K.
+// How the city's drawn (styles.js): the Look chip, or J.
 function nextLook( step = true ) {
 
 	if ( step ) styles.next();
@@ -567,7 +598,7 @@ function light( dt ) {
 	scene.environmentIntensity *= mirrored.share;
 	hazeSun( facadeSun, daytime.state.warmth );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
-	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
+	if ( ! nearShadows ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
 	// (And in a tunnel.)
 	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0, 0.55 * below.state.dark );
@@ -747,6 +778,7 @@ function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
 	chase.heat( points );
+	stats.once( 'city', 'first_hit' );
 	you.hit( name );
 	workshop.hit( name );
 	// (Cars and the heavier things hurt the car a little too.)
@@ -809,8 +841,9 @@ async function openCity( id, { hold = false } = {} ) {
 	// Tell it how far along we are, and let the page breathe so its taps get through.
 	// (Not while it's out of sight, where a browser makes each breath a second long.)
 	const breathe = async () => { if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
-	const stage = async ( value, label ) => { load?.progress( value, label ); await breathe(); };
+	const stage = async ( value, label ) => { waiting.heard(); load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
+	waiting.start();
 	view.opening = true;
 	view.drawn = 0;
 	try {
@@ -852,7 +885,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
 			// Its map, streets and buildings are made in the background (square-maker.js), so the page is free to
 			// get everything else ready and the loading game never stops; or on the page, where that can't be.
-			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => load?.progress( 0.04 + share * 0.08, label );
+			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => { waiting.heard(); load?.progress( 0.04 + share * 0.08, label ); };
 			let made = params.get( 'ready' ) !== '0' ? await loadReady( place ) : null;
 			if ( made ) shapes = shapeCity( { city: made.city, look: placeLook( place.lat, place.lon, made.city.raised, made.city.dry ) } );
 			else {
@@ -1299,6 +1332,8 @@ async function openCity( id, { hold = false } = {} ) {
 		const [ w, h ] = data.size;
 		camera.position.set( w * 0.25, Math.max( w, h ) * 0.3, - h * 0.6 );
 		camera.lookAt( 0, 0, 0 );
+		// (Going straight in, once the ride's there too: below.)
+		if ( ! hold ) { await stage( 0.96, 'Getting the light ready' ); await readyShaders(); }
 
 	} catch ( err ) {
 
@@ -1310,6 +1345,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 	} finally {
 
+		waiting.stop();
 		view.opening = false;
 		$( 'loading' ).hidden = true;
 		$( 'go' ).disabled = false;
@@ -1696,19 +1732,25 @@ const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
 const COMPUTER_STEPS = [
 	{ name: 'pixels', down: () => resize( 1.25 ) },
 	// The city mirrored in the water (water.js): the sky alone is left in it.
-	{ name: 'mirror', down: () => { if ( look?.mirror ) look.mirror.off = true; } },
-	// The finishing pass (contact shading and the rest), the dearest thing after the walls.
+	// And the finishing pass's dear parts (contact shading, sun rays, the lamps' glow).
 	{ name: 'look', down() {
 
-		look = null;
-		lookOff = true;
-		renderer.toneMapping = cityTone();
+		lookPlain = true;
+		look?.lighter();
 
 	} },
 	// The grass round the camera.
 	{ name: 'grass', down: () => showGrass( false ) },
 	{ name: 'plain', down: () => resize( 1 ) },
-	{ name: 'shadows', down: () => { lights.sun.castShadow = false; } },
+	// (Not castShadow: without it every material needs another shader, all made at once in one long freeze.
+	// None of these steps may change what a material's shader is.)
+	{ name: 'shadows', down() {
+
+		nearShadows = false;
+		renderer.shadowMap.autoUpdate = false;
+		lights.sun.shadow.intensity = 0;
+
+	} },
 	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ) },
 	// The towers' long shade (shade.js), last: it's cheap, and does the most for the look.
 	{ name: 'shade', down: () => shade.lighter() },
@@ -1720,17 +1762,29 @@ const PHONE_STEPS = [
 	{ name: 'range', down: () => drawTo( 300, 750 ), up: () => drawTo( 450, 1100 ) },
 	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 ];
-const QUALITY_KEPT = 'world-drive.city-quality';
+// (A computer's is kept a week, so the next visit starts smooth and a faster one's found out in time.)
+const QUALITY_KEPT = touch ? 'world-drive.city-quality' : 'world-drive.city-quality-computer', WEEK = 7 * 86400000;
+const keptOnComputer = () => {
+
+	try {
+
+		const { level, at } = JSON.parse( localStorage.getItem( QUALITY_KEPT ) );
+		return Date.now() - at < WEEK && level > 0 ? Math.min( COMPUTER_STEPS.length, level ) : 0;
+
+	} catch { return 0; }
+
+};
+const plainlyHigh = navigator.webdriver || params.get( 'quality' ) === 'high';
 const quality = createQuality( {
-	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, start: touch ? 1 : 0, fewest: touch ? 50 : 45,
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
 	store: {
 		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
-		set( level ) { try { localStorage.setItem( QUALITY_KEPT, level ); } catch { /* private mode */ } },
+		set( level ) { try { localStorage.setItem( QUALITY_KEPT, touch ? level : JSON.stringify( { level, at: Date.now() } ) ); } catch { /* private mode */ } },
 	},
 	say: text => console.info( `City Drive: ${ text }` ),
 } );
 // (Not for the tests' software renderer, which is slow whatever's drawn.)
-quality.off = navigator.webdriver || params.get( 'quality' ) === 'high';
+quality.off = plainlyHigh;
 if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) );
 
@@ -1828,7 +1882,7 @@ function countDriving( dt ) {
 	stats.add( 'city', 'play', dt );
 	const before = droven;
 	droven += dt;
-	for ( const step of droveSteps( before, droven ) ) stats.once( 'city', step );
+	for ( const step of [ ...droveSteps( before, droven ), ...droveSteps( before, droven, CITY_DROVE ) ] ) stats.once( 'city', step );
 
 }
 
@@ -1851,7 +1905,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy, workshop: () => workshop } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -1866,10 +1920,11 @@ const workshop = createWorkshop( {
 		return out ? buildingTest( out.tile.footprints )( out.east, out.north ) : buildingTest( city.footprints )( east, north );
 
 	},
-	onWall: () => scoreHit( 'Through a building', 150 ),
+	onBuilt: () => you.built(),
+	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
 // The real places round you, a look at them (I), and the way there (sights.js).
-const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats } );
+const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1901,7 +1956,7 @@ renderer.setAnimationLoop( time => {
 
 	}
 
-	guard( 'workshop', () => workshop.update( camera ) );
+	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
 	guard( 'game', () => game.update( dt ) );
@@ -2006,7 +2061,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'shine', () => shine.update() );
 	guard( 'car shadows', () => underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked, outskirts?.parked ) );
 	sky.dome.position.copy( camera.position );
-	if ( shadows && lights.sun.castShadow ) {
+	if ( nearShadows ) {
 
 		// The shadow box follows what's in view: around the car when driving, else a little ahead of
 		// the camera on the ground, snapped to whole texels so shadow edges don't crawl as it moves.
@@ -2054,7 +2109,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, workshop, sights, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
@@ -2164,7 +2219,10 @@ if ( straightIn && city?.data?.id === 'place' ) {
 	// The cover's lifted on the car standing in a city that's already drawn, not on the first frame's wait.
 	window.cityLoad?.progress?.( 0.97, 'Starting the engine' );
 	view.opening = true;
+	waiting.start();
 	await drive().catch( () => stats.add( 'city_problem', 'ride_failed' ) );
+	await readyShaders();
+	waiting.stop();
 	view.opening = false;
 	view.drawn = 0;
 	await view.seen( 2 );

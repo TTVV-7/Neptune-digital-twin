@@ -4,6 +4,7 @@ import { specFor } from '../drive.js';
 import { makeKart } from '../kart.js';
 import { withArt } from './rides/art.js';
 import { dressKart } from './rides/go-kart-art.js';
+import { fetchAgain } from './fetch-again.js';
 import { loadCars } from './cars.js';
 import { RIDE_FEATS } from './achievement-rules.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './catalog.js';
@@ -51,7 +52,7 @@ export async function loadVehicles() {
 	const cars = loadCars();
 	try {
 
-		const res = await fetch( new URL( 'library/library.json', document.baseURI ) );
+		const res = await fetchAgain( new URL( 'library/library.json', document.baseURI ) );
 		if ( res.ok ) library = await res.json();
 
 	} catch {

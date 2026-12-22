@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CITY_HITS } from '../src/drive-app/city-board.js';
-import { FITTINGS, MATERIALS, RAMP, createStore, givenBy } from '../src/drive-app/city/workshop-rules.js';
+import { LOAN, FITTINGS, MATERIALS, RAMP, createStore, givenBy } from '../src/drive-app/city/workshop-rules.js';
 
 const rich = { have: { wood: 500, metal: 500, stone: 500 } };
 
@@ -82,5 +82,33 @@ test( 'kept from visit to visit, whatever was in the browser', () => {
 		assert.ok( mended.built <= FITTINGS.length );
 
 	}
+
+} );
+
+test( 'the ram is lent once, for a minute of driving, and not taken back inside a building', () => {
+
+	const store = createStore( null, { lend: true } );
+	assert.equal( store.fitted.id, 'ram' );
+	assert.equal( store.built, 0 );
+	assert.equal( store.next.id, 'bar' );
+	assert.equal( store.use( LOAN.seconds - 1 ), false );
+	const again = createStore( JSON.parse( JSON.stringify( store.save() ) ), { lend: true } );
+	assert.ok( again.lent && again.loan <= 1, 'a reload carries on with what was left' );
+	assert.equal( again.use( 5, true ), false, 'held while there are walls all round' );
+	assert.ok( again.lent );
+	assert.equal( again.use( 0.1 ), true );
+	assert.equal( again.fitted, null );
+	assert.equal( again.use( 1 ), false, 'it ends once' );
+	assert.equal( createStore( again.save(), { lend: true } ).lent, false );
+	assert.equal( createStore( null ).fitted, null );
+
+} );
+
+test( 'how far along the next fitting is', () => {
+
+	const store = createStore( { have: { wood: 50, metal: 5 } } );
+	assert.deepEqual( store.toward, { name: 'Bull bar', have: 15, need: 30, ready: false, short: [ 'metal' ] } );
+	assert.equal( createStore( rich ).toward.ready, true );
+	assert.equal( createStore( { built: 3 } ).toward, null );
 
 } );

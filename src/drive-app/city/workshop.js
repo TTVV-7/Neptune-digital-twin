@@ -33,13 +33,14 @@ const SHOWN = 2600;
  * @param built ( east, north ) => in a building
  * @param afloat () => it's a boat now
  * @param onWall ( into ) => void, a wall gone through
+ * @param onBuilt () => void, a fitting built
  * @param resume () => void, on with the drive
  */
-export function createWorkshop( { driver, hud, damage, game, stats, ride, city, colliders, outskirts, groundAt, built, afloat, onWall, resume } ) {
+export function createWorkshop( { driver, hud, damage, game, stats, ride, city, colliders, outskirts, groundAt, built, afloat, onWall, onBuilt = () => {}, resume } ) {
 
 	const $ = id => document.getElementById( id );
-	const sheet = $( 'workshop' ), line = $( 'haul' );
-	const store = createStore( storage( () => JSON.parse( localStorage.getItem( KEY ) ) ) );
+	const sheet = $( 'workshop' ), line = $( 'haul' ), loanLine = $( 'loan' );
+	const store = createStore( storage( () => JSON.parse( localStorage.getItem( KEY ) ) ), { lend: new URLSearchParams( location.search ).get( 'loan' ) !== '0' } );
 	const keep = () => storage( () => localStorage.setItem( KEY, JSON.stringify( store.save() ) ) );
 	const nameOf = id => MATERIALS.find( m => m.id === id ).name.toLowerCase();
 
@@ -146,6 +147,43 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 		return true;
 
 	};
+
+	// --- the loan ----------------------------------------------------------------------------------------
+
+	// The ram a new player has for a minute (workshop-rules.js's LOAN): its time runs as it's driven.
+	let loanShown = '', loanKept = 0;
+	function runLoan( dt ) {
+
+		const on = store.lent && driver.active && !! fitting.group;
+		if ( on ) {
+
+			stats.once( 'city', 'loan' );
+			if ( driver.power && Math.abs( driver.speed ) > 1 ) {
+
+				// (Never taken back inside a building.)
+				if ( store.use( dt, built( driver.east, driver.north ) ) ) {
+
+					keep();
+					hud.flash?.( 'Ram gone! Smash to build one' );
+
+				} else if ( ( loanKept += dt ) > 5 ) {
+
+					loanKept = 0;
+					keep();
+
+				}
+
+			}
+
+		}
+
+		const text = on && store.lent ? `0:${ String( Math.min( 59, Math.ceil( store.loan ) ) ).padStart( 2, '0' ) }` : '';
+		if ( text === loanShown ) return;
+		loanShown = text;
+		loanLine.hidden = ! text;
+		loanLine.lastElementChild.textContent = text;
+
+	}
 
 	// --- ramps ------------------------------------------------------------------------------------------
 
@@ -290,6 +328,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 
 		store.build( item );
 		stats.add( 'city', 'fitting' );
+		onBuilt();
 		keep();
 		readyWalls();
 		said.textContent = `${ item.name } built. It's on your car.`;
@@ -384,7 +423,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 		get fitting() { return fitting.group; },
 		get holes() { return holeCount(); },
 		get ramps() { return ramps.length; },
-		update( camera ) {
+		update( camera, dt = 0 ) {
 
 			// Another city: as it was built, and no ramps.
 			if ( of !== city() ) {
@@ -396,6 +435,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 			}
 
 			dress();
+			runLoan( dt );
 			readyWalls();
 			if ( holeCount() || fitting.id === 'ram' ) showHoles( camera.position );
 			tell( performance.now() );

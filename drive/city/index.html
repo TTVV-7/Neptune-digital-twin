@@ -4,6 +4,46 @@
 		<meta charset="utf-8" />
 		<!-- The rides and their files are found from the site's root, as on the game's page. -->
 		<base href="/" />
+		<script>
+			// Opened just as a new version goes out, this page can ask for files of the old one, which are gone
+			// by then, and nothing of it would ever run. So: open it again, a little later each time, and after
+			// three goes say so. (main.js calls cityArrived once they've all come.)
+			( function () {
+
+				const KEPT = 'world-drive.city-again', WAITS = [ 1500, 4000, 8000 ];
+				let done = false;
+				const failed = () => {
+
+					if ( done ) return;
+					done = true;
+					let tries = WAITS.length;
+					try {
+
+						const kept = JSON.parse( sessionStorage.getItem( KEPT ) );
+						tries = kept && Date.now() - kept.at < 120000 ? kept.tries : 0;
+						sessionStorage.setItem( KEPT, JSON.stringify( { tries: tries + 1, at: Date.now() } ) );
+
+					} catch ( e ) { /* private mode: no counting, so no opening it by itself */ }
+					if ( tries < WAITS.length ) { setTimeout( () => location.reload(), WAITS[ tries ] ); return; }
+					const say = () => {
+
+						const box = document.createElement( 'div' );
+						box.id = 'no-place';
+						box.setAttribute( 'role', 'alertdialog' );
+						box.innerHTML = '<div><b>City Drive didn\'t load</b><p>Some of its files didn\'t arrive. That\'s usually the connection, and another go often works.</p><button type="button" class="first">Try again</button></div>';
+						box.querySelector( 'button' ).addEventListener( 'click', () => location.reload() );
+						document.body.append( box );
+
+					};
+					if ( document.body ) say(); else addEventListener( 'DOMContentLoaded', say );
+
+				};
+				const heard = e => { const el = e.target; if ( el && el.tagName === 'SCRIPT' && el.type === 'module' ) failed(); };
+				addEventListener( 'error', heard, true );
+				window.cityArrived = () => { done = true; removeEventListener( 'error', heard, true ); try { sessionStorage.removeItem( KEPT ); } catch ( e ) { /* private mode */ } };
+
+			} )();
+		</script>
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>City Drive: Drive Any City on Earth, Free – World Drive</title>
 		<meta name="description" content="Drive the real streets of almost any city on Earth in 3D, free in your browser: traffic, people, police, night and weather. Type a place and go." />
@@ -91,6 +131,8 @@
 			#no-place p { margin: 0 0 16px; color: #b9c6d2; }
 			#no-place button { width: 100%; min-height: 48px; margin-top: 8px; border: 1px solid rgba( 255, 255, 255, 0.24 ); border-radius: 10px; background: none; color: inherit; font: 700 16px system-ui, sans-serif; cursor: pointer; }
 			#no-place button.first { border: 0; background: #ffd60a; color: #071018; }
+			#slow-place { position: fixed; z-index: 61; left: 50%; bottom: calc( 20px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc( 100vw - 24px ); padding: 8px 8px 8px 16px; border-radius: 14px; background: rgba( 10, 16, 26, 0.96 ); border: 1px solid rgba( 255, 255, 255, 0.14 ); font-size: 15px; }
+			#slow-place button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #ffd60a; color: #071018; font: 700 15px system-ui, sans-serif; cursor: pointer; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
 			/* (On a phone the menu reaches up under it.) */
@@ -452,6 +494,7 @@
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
 			<p id="gained" role="status" hidden></p>
+			<p id="loan" hidden>Ram on loan: smash buildings <b></b></p>
 			<p id="haul" role="status" hidden></p>
 		</div>
 		<div id="toast" role="status" hidden></div>

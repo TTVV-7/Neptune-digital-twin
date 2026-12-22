@@ -1,4 +1,5 @@
 import { Group, MathUtils } from 'three';
+import { fetchAgain } from './fetch-again.js';
 import { driver } from './rides/parts.js';
 import { dressDrivers } from './rides/figure.js';
 
@@ -306,7 +307,7 @@ export async function loadCars() {
 	let listed = [];
 	try {
 
-		const res = await fetch( new URL( `${ BASE }cars.json`, document.baseURI ) );
+		const res = await fetchAgain( new URL( `${ BASE }cars.json`, document.baseURI ) );
 		if ( res.ok ) listed = await res.json();
 
 	} catch {

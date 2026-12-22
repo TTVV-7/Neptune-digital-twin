@@ -67,7 +67,7 @@ const drawn = ( frames, on = page ) => on.evaluate( n => new Promise( done => { 
 const failed = ( on = page ) => on.evaluate( () => [ ...window.cityDrive.guard.failed.keys() ] );
 const open = async ( on, query = '' ) => {
 
-	await on.goto( `${ BASE }/city/?trees=0&city=vancouver${ query }` );
+	await on.goto( `${ BASE }/city/?trees=0&city=vancouver&loan=0${ query }` );
 	await on.waitForFunction( () => ! document.getElementById( 'menu' ).hidden, null, { timeout: 400000 } );
 	await on.evaluate( () => window.cityDrive.drive() );
 	await on.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 60000 } );

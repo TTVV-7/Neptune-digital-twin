@@ -42,17 +42,25 @@ export const FITTINGS = [
 // What's put down in the street, as often as there's the stuff for it.
 export const RAMP = { id: 'ramp', name: 'Jump ramp', does: 'A wooden ramp, built on the ground ahead of you.', cost: { wood: 15 } };
 
+// The ram's lent to everybody new, for this many seconds of driving, once: what
+// it's all for, before anybody's asked to collect for it.
+export const LOAN = { id: 'ram', seconds: 60 };
+
 // The most of one kind kept.
 const MOST = 9999;
 const count = n => Math.min( MOST, Math.max( 0, Math.floor( Number( n ) || 0 ) ) );
 
-// saved: what save() gave, from an earlier visit.
-export function createStore( saved = null ) {
+// saved: what save() gave, from an earlier visit; lend: whether there's the ram on loan.
+export function createStore( saved = null, { lend = false } = {} ) {
 
 	const have = {};
 	for ( const { id } of MATERIALS ) have[ id ] = count( saved?.have?.[ id ] );
 	// How many fittings are built (they come in order), and whether the best one's on the car.
 	let built = Math.min( FITTINGS.length, count( saved?.built ) ), on = saved?.on !== false;
+	// Seconds of the loan left.
+	const left = Number( saved?.loan ?? LOAN.seconds );
+	let loan = Number.isFinite( left ) ? Math.min( LOAN.seconds, Math.max( 0, left ) ) : 0;
+	const lent = () => lend && loan > 0;
 
 	const covers = cost => Object.entries( cost ).every( ( [ id, n ] ) => have[ id ] >= n );
 	const spend = cost => { for ( const [ id, n ] of Object.entries( cost ) ) have[ id ] -= n; };
@@ -74,7 +82,30 @@ export function createStore( saved = null ) {
 		get built() { return built; },
 		get on() { return on; },
 		// The fitting on the car now, or null.
-		get fitted() { return on ? FITTINGS[ built - 1 ] ?? null : null; },
+		get fitted() { return lent() ? FITTINGS.find( item => item.id === LOAN.id ) : on ? FITTINGS[ built - 1 ] ?? null : null; },
+		// The loan: whether it's on, what's left of it (s), and driven on with. use() is true as it ends;
+		// `hold` keeps the last of it (inside a building, with walls all round).
+		get lent() { return lent(); },
+		get loan() { return lent() ? loan : 0; },
+		use( dt, hold = false ) {
+
+			if ( ! lent() ) return false;
+			loan = Math.max( hold ? 0.01 : 0, loan - dt );
+			return loan === 0;
+
+		},
+		// How much of what the next fitting takes there is: { name, have, need, ready, short }, or null.
+		get toward() {
+
+			const next = FITTINGS[ built ];
+			if ( ! next ) return null;
+			const parts = Object.entries( next.cost );
+			return {
+				name: next.name, need: parts.reduce( ( sum, [ , n ] ) => sum + n, 0 ), have: parts.reduce( ( sum, [ id, n ] ) => sum + Math.min( n, have[ id ] ), 0 ),
+				ready: covers( next.cost ), short: parts.filter( ( [ id, n ] ) => have[ id ] < n ).map( ( [ id ] ) => id ),
+			};
+
+		},
 		canBuild: item => covers( item.cost ) && ( item === RAMP || item === FITTINGS[ built ] ),
 		build( item ) {
 
@@ -85,7 +116,7 @@ export function createStore( saved = null ) {
 
 		},
 		fit( wanted ) { on = !! wanted; },
-		save: () => ( { have: { ...have }, built, on } ),
+		save: () => ( { have: { ...have }, built, on, loan } ),
 	};
 
 }

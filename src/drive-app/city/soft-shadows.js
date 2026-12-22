@@ -47,6 +47,8 @@ export function softShadows( { width, depth, softness = 0.022, reach = 0.5, bloc
 
 		float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
 
+			// (Given up on a slow computer, quality.js: the same shader, and nothing worked out.)
+			if ( shadowIntensity < 0.004 ) return 1.0;
 			float shadow = 1.0;
 			shadowCoord.xyz /= shadowCoord.w;
 			// How the surface itself slopes across the map: a wall the sun only grazes is nearer the sun on one
@@ -86,7 +88,8 @@ export function softShadows( { width, depth, softness = 0.022, reach = 0.5, bloc
 					float apart = ( shadowCoord.z - sum / found ) * ${ f( depth ) };
 					float blur = clamp( apart * ${ f( softness / width ) }, shadowRadius / shadowMapSize.x, search );
 					float lit = 0.0;
-					for ( int i = 0; i < ${ taps }; i ++ ) {
+					// (Something between here and the sun whichever way it's looked: well inside a shadow, so there's no edge to soften.)
+					if ( found < ${ f( blockers - 0.5 ) } ) for ( int i = 0; i < ${ taps }; i ++ ) {
 
 						vec2 off = pcssDisk( i, ${ taps }, phi + 1.7 ) * blur;
 						float d = texture2D( shadowMap, shadowCoord.xy + off ).r;
