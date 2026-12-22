@@ -13,12 +13,19 @@
 	--sky: #3ec1ff;
 	--radius: 16px;
 	--font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--safe-top: env( safe-area-inset-top, 0px );
 	--safe-bottom: env( safe-area-inset-bottom, 0px );
+	/* In from the left and the right edge: 16px, or past the notch on a phone on its side. */
+	--side-left: max( 16px, env( safe-area-inset-left, 0px ) );
+	--side-right: max( 16px, env( safe-area-inset-right, 0px ) );
 	color-scheme: dark;
 }
 
 * {
 	box-sizing: border-box;
+	/* No double-tap zoom: two quick taps on a button (or a missed one) used to zoom the whole page in
+	   and leave it there. (The canvas and the sticks say none, below.) */
+	touch-action: manipulation;
 }
 
 html,
@@ -26,6 +33,10 @@ body {
 	margin: 0;
 	height: 100%;
 	overflow: hidden;
+	/* No pull to refresh mid-drive, and no bigger words by itself on a phone on its side (iOS). */
+	overscroll-behavior: none;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 	font: 15px/1.4 var( --font );
 	color: var( --ink );
 	/* Space, with a few stars, behind the globe (the canvas is see-through there). */
@@ -62,6 +73,33 @@ button {
 	font: inherit;
 	color: inherit;
 	cursor: pointer;
+}
+
+/* A button held down (GAS, the horn, a long press) never selects its words or brings up iOS's menu,
+   nor does anything over the drive. */
+button,
+#drive-ui,
+#hud {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* A dialog's end reached, the page behind it doesn't take the scroll. */
+dialog {
+	overscroll-behavior: contain;
+}
+
+/* On a phone every sheet sits between the notch and the home bar, its close button clear of both.
+   (The worlds' view and the Garage fill the screen and see to it themselves.) */
+@media ( pointer: coarse ) {
+
+	dialog[open]:not( #orrery, #garage ) {
+		top: var( --safe-top );
+		bottom: var( --safe-bottom );
+		max-height: calc( 100% - 24px - var( --safe-top ) - var( --safe-bottom ) );
+	}
+
 }
 
 button:focus-visible,
@@ -362,8 +400,8 @@ body[data-orrery='open'] :is( #globe-ui, #live-tags, #pin, #attribution, .world-
 
 /* On a touch screen, a small square button. */
 body.touch .rocket-launch {
-	left: max( 16px, env( safe-area-inset-left, 0px ) );
-	width: 52px;
+	left: var( --side-left );
+	width: 46px;
 	min-height: 44px;
 	height: 44px;
 	padding: 0;
@@ -421,16 +459,18 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 
 #globe-ui .quick-spots button {
 	width: 100%;
-	padding: 8px 6px;
+	height: 100%;
+	min-height: 44px;
+	padding: 5px 4px;
 	border: 1px solid var( --line );
 	border-radius: 10px;
 	background: var( --chip );
 	color: var( --ink );
 	font-size: 13px;
 	font-weight: 700;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	/* Two lines rather than a name cut short ("Grand Can..."). */
+	line-height: 1.2;
+	text-wrap: balance;
 }
 
 #globe-ui .quick-spots button:hover,
@@ -453,6 +493,7 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 	color: var( --ink );
 	font: inherit;
 	font-size: 16px; /* 16px stops phones zooming in on it. */
+	text-overflow: ellipsis;
 }
 
 .search input::placeholder {
@@ -460,6 +501,7 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 }
 
 .search button {
+	min-width: 52px;
 	padding: 0 16px;
 	border: 0;
 	border-radius: 12px;
@@ -476,8 +518,8 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 
 .osm {
 	margin: 6px 2px 0;
-	font-size: 11px;
-	color: rgba( 244, 247, 251, 0.5 );
+	font-size: 12px;
+	color: rgba( 244, 247, 251, 0.6 );
 }
 
 .list {
@@ -635,6 +677,23 @@ body.touch .rocket-launch :is( span:not( .hud-icon ), kbd ) {
 
 #globe-ui .site-info .site-places li {
 	margin: 0;
+}
+
+/* How to play: the buttons' words on a touch screen, the keys' on a computer. */
+.touch-how {
+	display: none;
+}
+
+@media ( pointer: coarse ) {
+
+	.touch-how {
+		display: block;
+	}
+
+	.keys-how {
+		display: none;
+	}
+
 }
 
 #globe-ui .site-info kbd {
@@ -824,6 +883,18 @@ body.no-webgl #about .credits {
 	.pin-card.city-first .go { flex: 0 1 auto; }
 }
 
+/* Taps, not clicks: every button of the card a full 44px, and the cross up beside the name rather
+   than on a row of its own under it. */
+@media ( pointer: coarse ) {
+	.pin-card .go,
+	.pin-card .city-here:not( [hidden] ),
+	.pin-card.city-first .go { display: inline-flex; align-items: center; justify-content: center; gap: 0.35em; min-height: 46px; }
+	.pin-card .where { padding-right: 40px; }
+	.pin-card.city-first .city-here { flex: 1 1 auto; padding: 12px; font-size: 16px; }
+	.pin-card.city-first .go { flex: 0 1 auto; padding: 9px 11px; }
+	.pin-card button.clear { position: absolute; top: 3px; right: 3px; width: 44px; height: 44px; background: none; }
+}
+
 .pin-card .clear {
 	flex: none;
 	width: 32px;
@@ -840,8 +911,8 @@ body.no-webgl #about .credits {
 #drive-ui .topbar {
 	position: fixed;
 	top: calc( 12px + env( safe-area-inset-top, 0px ) );
-	left: 12px;
-	right: 12px;
+	left: max( 12px, env( safe-area-inset-left, 0px ) );
+	right: max( 12px, env( safe-area-inset-right, 0px ) );
 	z-index: 15;
 	display: flex;
 	align-items: center;
@@ -872,6 +943,28 @@ body.no-webgl #about .credits {
 	justify-content: center;
 	width: 40px;
 	padding: 0;
+}
+
+@media ( pointer: coarse ) {
+
+	#drive-ui .topbar button {
+		height: 44px;
+		min-width: 44px;
+	}
+
+}
+
+/* (Closer together on a narrow one, so the place's name keeps its room.) */
+@media ( pointer: coarse ) and ( max-width: 480px ) {
+
+	#drive-ui .topbar {
+		gap: 6px;
+	}
+
+	#drive-ui .topbar :is( .to-globe, .live-chip ) {
+		padding: 0 10px;
+	}
+
 }
 
 #drive-ui .place .place-icon {
@@ -942,12 +1035,24 @@ body.no-webgl #about .credits {
    and camera buttons start under the top bar, and the buttons keep clear of the phone's own bar at
    the bottom. Its list of keys stays hidden: the keys card above has them all, M and Esc too. */
 #hud {
+	/* (The wider of the two sides, for both: a phone on its side has the same on each.) */
+	--drive-hud-side: max( 16px, env( safe-area-inset-left, 0px ), env( safe-area-inset-right, 0px ) );
 	--drive-hud-top: calc( 62px + env( safe-area-inset-top, 0px ) );
 	--drive-hud-bottom: calc( 40px + var( --safe-bottom ) );
 }
 
 body.touch #hud {
 	--drive-hud-bottom: calc( 28px + var( --safe-bottom ) );
+}
+
+/* A phone held upright: the level bar has a line of its own under the top bar (levels.css), so the
+   readouts, and the messages under them, start that much lower. */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch #hud :is( .dhud-cluster, .dhud-flash, .dhud-tricks ) {
+		--drive-hud-top: calc( 80px + env( safe-area-inset-top, 0px ) );
+	}
+
 }
 
 /* A phone on its side: the speed, boost and stunt score in one low row at the bottom in the middle,
@@ -980,7 +1085,7 @@ body.touch #hud {
 	}
 
 	body.touch #hud .dhud-unit {
-		font-size: 10px;
+		font-size: 11px;
 	}
 
 	body.touch #hud .dhud-speed-bar {
@@ -995,7 +1100,7 @@ body.touch #hud {
 	}
 
 	body.touch #hud .dhud-boost b {
-		font-size: 9px;
+		font-size: 11px;
 	}
 
 	body.touch #hud .dhud-boost .dhud-bar {
@@ -1004,7 +1109,7 @@ body.touch #hud {
 	}
 
 	body.touch #hud .dhud-badge {
-		font-size: 10px;
+		font-size: 11px;
 	}
 
 }
@@ -1086,7 +1191,8 @@ body.touch #pause kbd {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	padding: 16px;
+	/* Clear of a notch at the top or the side, and of the phone's bar at the bottom. */
+	padding: max( 16px, var( --safe-top ) ) var( --side-right ) max( 16px, var( --safe-bottom ) ) var( --side-left );
 }
 
 #pause {
@@ -1217,6 +1323,16 @@ body.touch #pause kbd {
 	accent-color: var( --accent );
 }
 
+/* A card taller than the screen (a phone on its side) scrolls, its top in reach. */
+#splash {
+	align-items: flex-start;
+	overflow-y: auto;
+}
+
+#splash .card {
+	margin: auto 0;
+}
+
 #splash .status {
 	margin: 18px 0 14px;
 	color: var( --muted );
@@ -1324,7 +1440,7 @@ body.touch #pause kbd {
 	border-radius: 999px;
 	background: rgba( 0, 0, 0, 0.5 );
 	color: #fff;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 700;
 	letter-spacing: 0.4px;
 	text-transform: uppercase;
@@ -1397,9 +1513,18 @@ body.touch #pause kbd {
 #loading .tip b {
 	margin-right: 4px;
 	color: var( --accent );
-	font-size: 11px;
+	font-size: 12px;
 	letter-spacing: 0.8px;
 	text-transform: uppercase;
+}
+
+/* (A button's name in a tip, on a touch screen, as a key's is on a computer.) */
+#splash .tip b.on,
+#loading .tip b.on {
+	margin: 0;
+	color: var( --ink );
+	letter-spacing: 0.3px;
+	text-transform: none;
 }
 
 #splash .tip.in,
@@ -1492,6 +1617,55 @@ body.touch #pause kbd {
 	transform: translateX( -50% );
 }
 
+/* On a phone the picture is a strip, the name goes, and what's said and its buttons have the room:
+   the used-up one's main button was a screen and a half down. */
+@media ( max-width: 760px ) and ( max-height: 740px ), ( orientation: landscape ) and ( max-height: 520px ) {
+
+	#notice .card {
+		padding: 18px;
+	}
+
+	#notice .logo {
+		display: none;
+	}
+
+	#notice .sunset {
+		height: 64px;
+		margin-top: 0;
+	}
+
+	#notice .sunset::before {
+		top: 14px;
+		width: 48px;
+		height: 48px;
+	}
+
+	#notice .sunset::after {
+		height: 26px;
+	}
+
+	#notice .sunset i {
+		height: 24px;
+	}
+
+	#notice .message {
+		font-size: 14px;
+	}
+
+}
+
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	#notice .card {
+		max-width: 600px;
+	}
+
+	#notice .sunset {
+		display: none;
+	}
+
+}
+
 #notice .title {
 	margin: 14px 0 8px;
 	font-size: 22px;
@@ -1570,7 +1744,7 @@ body.touch #pause kbd {
 
 #toast {
 	position: fixed;
-	top: 16px;
+	top: calc( 16px + var( --safe-top ) );
 	left: 50%;
 	z-index: 40;
 	/* (max-content: from the middle, a toast would otherwise only get half the screen's width before it
@@ -1589,7 +1763,7 @@ body.touch #pause kbd {
 
 body[data-mode='driving'] #toast,
 body[data-mode='paused'] #toast {
-	top: 64px;
+	top: calc( 64px + var( --safe-top ) );
 }
 
 /* Google's logo and the data providers, whenever their tiles show. */
@@ -1654,7 +1828,7 @@ body.touch[data-mode='driving'] #attribution {
 #globe-ui .board-open {
 	position: fixed;
 	top: calc( 16px + env( safe-area-inset-top, 0px ) );
-	right: 16px;
+	right: var( --side-right );
 	z-index: 11;
 	display: flex;
 	align-items: center;
@@ -1678,6 +1852,16 @@ body.touch[data-mode='driving'] #attribution {
 #globe-ui .board-open svg {
 	width: 22px;
 	height: 22px;
+}
+
+/* Fingers, not a mouse: full-size targets on the notices and in the pause menu. */
+@media ( pointer: coarse ) {
+
+	#notice button:not( .link ),
+	#pause :is( .to-globe, .board-open, .challenges-open ) {
+		min-height: 44px;
+	}
+
 }
 
 dialog#about,
@@ -1719,7 +1903,25 @@ dialog#scoring form {
 	text-align: right;
 }
 
-/* How scoring works (scoring.js). */
+/* How scoring works (scoring.js). On a phone its button stays in reach at the foot as it scrolls. */
+@media ( pointer: coarse ) {
+
+	dialog#scoring {
+		padding-bottom: 0;
+		overscroll-behavior: contain;
+	}
+
+	dialog#scoring form {
+		position: sticky;
+		bottom: 0;
+		margin: 16px -24px 0;
+		padding: 10px 24px 12px;
+		border-top: 1px solid var( --line );
+		background: var( --panel-solid );
+	}
+
+}
+
 dialog#scoring .scoring-table {
 	width: 100%;
 	border-collapse: collapse;
@@ -1903,13 +2105,13 @@ dialog#scoring .scoring-rules li {
 	background: var( --muted );
 }
 
-/* On a phone, only the count (or only the light, connecting or busy): the place's name beside it
-   keeps its room. Its words are its aria-label either way. */
+/* On a phone, only the count (or only the light, connecting or busy): the place's name beside it, and
+   on its side the coins, keep their room. Its words are its aria-label either way. */
 #drive-ui .live-chip .short {
 	display: none;
 }
 
-@media ( max-width: 480px ) {
+@media ( max-width: 480px ), ( orientation: landscape ) and ( max-height: 520px ) {
 
 	#drive-ui .live-chip .long {
 		display: none;
@@ -2022,21 +2224,26 @@ dialog#scoring .scoring-rules li {
 	color: var( --muted );
 }
 
-/* The horn, on a touch screen: top left, across from reset and the camera. */
+/* The horn, on a touch screen: top left, beside the rocket and under Get out (which it used to sit
+   right on top of whenever others were about), or in the rocket's place on a world without one. */
 #drive-ui .horn {
 	position: fixed;
-	top: calc( 62px + env( safe-area-inset-top, 0px ) );
-	left: 16px;
-	z-index: 15;
-	width: 52px;
+	top: calc( 116px + env( safe-area-inset-top, 0px ) );
+	left: calc( var( --side-left ) + 50px );
+	z-index: 5;
+	width: 46px;
 	height: 44px;
 	padding: 0;
-	border: 2px solid rgba( 255, 255, 255, 0.35 );
-	border-radius: 18px;
-	background: rgba( 12, 16, 24, 0.5 );
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --panel );
 	font-size: 22px;
 	line-height: 1;
 	touch-action: manipulation;
+}
+
+#drive-ui:has( > .rocket-launch[hidden] ) .horn {
+	left: var( --side-left );
 }
 
 body:not( .touch ) #drive-ui .horn {
@@ -2115,6 +2322,7 @@ body:not( .touch ) #drive-ui .horn {
 	color: var( --ink );
 	font: inherit;
 	font-size: 13px;
+	text-overflow: ellipsis;
 }
 
 .friends .link-row button {
@@ -2370,8 +2578,9 @@ body:not( .touch ) #drive-ui .horn {
 /* What the globe's live marks are. */
 #globe-ui .live-legend {
 	position: fixed;
-	right: 14px;
-	bottom: 14px;
+	right: max( 10px, env( safe-area-inset-right, 0px ) );
+	/* (Over the map's credit, which it lay across.) */
+	bottom: calc( 28px + var( --safe-bottom ) );
 	z-index: 3;
 	display: flex;
 	gap: 12px;
@@ -2503,6 +2712,7 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 
 /* A toast's button (a friend's "Join"). */
 #toast .toast-action {
+	min-height: 32px;
 	margin-left: 8px;
 	padding: 4px 12px;
 	border: 0;
@@ -2514,7 +2724,9 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 
 /* --- phones: the panel becomes a sheet along the bottom ------------------------------------ */
 
-@media ( max-width: 760px ) {
+/* (Not on its side: a sheet over 46% of 375px showed two buttons of the panel, the search out of
+   sight under them. There the panel stands down the left, as on a computer: below.) */
+@media ( max-width: 760px ) and ( min-height: 521px ), ( max-width: 760px ) and ( orientation: portrait ) {
 
 	#globe-ui .panel {
 		top: auto;
@@ -2550,9 +2762,12 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 		font-size: 28px;
 	}
 
+	/* (On one line, short of the two buttons at the top right, down to a 375px phone.) */
 	#globe-ui .tagline {
+		max-width: calc( 100% - 106px );
 		margin: 4px 0 0;
-		font-size: 13px;
+		font-size: clamp( 11.5px, 3.25vw, 13px );
+		line-height: 1.25;
 	}
 
 	#globe-ui h2 {
@@ -2588,13 +2803,6 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 		display: none;
 	}
 
-	#globe-ui .board-open {
-		top: calc( 12px + env( safe-area-inset-top, 0px ) );
-		right: 12px;
-		width: 42px;
-		height: 42px;
-	}
-
 	.pin-card {
 		bottom: calc( 46% + 12px );
 		gap: 10px;
@@ -2614,6 +2822,11 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 		max-width: 70%;
 	}
 
+	/* A word on the globe goes under the name and the two buttons, not over them. */
+	body[data-mode='globe'] #toast {
+		top: calc( 74px + var( --safe-top ) );
+	}
+
 	/* NASA's, on another world, as Google's: not over the sheet. */
 	body[data-mode='globe'] .world-credit {
 		top: calc( 84px + env( safe-area-inset-top, 0px ) );
@@ -2627,8 +2840,10 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 	}
 
 	#loading {
-		bottom: 30%;
+		top: 50%;
+		bottom: auto;
 		width: calc( 100% - 32px );
+		transform: translate( -50%, -50% );
 	}
 
 	#loading .card {
@@ -2652,13 +2867,177 @@ body[data-world]:not( [data-world='earth'] ) #globe-ui .live-legend {
 
 }
 
-/* On a phone on its side with a party's banner over the globe, the map's credit (Google's on the
-   Earth, NASA's on the Moon) goes just below the banner rather than behind it, where they'd meet.
-   It follows the banner's own offset from the bottom, --party-banner-bottom (above). */
-@media ( max-width: 760px ) and ( orientation: landscape ) {
+/* Beside the panel on a narrower window (a tablet, a phone on its side), what's over the globe goes
+   in the middle of what the panel leaves, not of the whole window, where the panel covered it.
+   --panel-end: the panel's right edge. */
+body {
+	--panel-end: calc( var( --side-left ) + 340px );
+}
 
-	body[data-mode='globe']:has( #globe-ui .party-banner:not( [hidden] ) ) :is( #earth-credit, #moon-credit, #attribution ) {
-		top: calc( 100% - var( --party-banner-bottom ) + 6px );
+@media ( min-width: 761px ) and ( max-width: 1180px ), ( orientation: landscape ) and ( max-height: 520px ) {
+
+	.pin-card {
+		left: calc( ( 100% + var( --panel-end ) - var( --side-right ) ) / 2 );
+		flex-wrap: wrap;
+		row-gap: 8px;
+		width: max-content;
+		max-width: calc( 100% - var( --panel-end ) - var( --side-right ) - 16px );
+	}
+
+	.pin-card .where {
+		flex: 1 1 100%;
+	}
+
+	.pin-card .go,
+	.pin-card.city-first .go {
+		flex: 1 1 auto;
+	}
+
+	/* (What the live marks are, under the card: away while there's a place picked.) */
+	#globe-ui:has( .pin-card:not( [hidden] ) ) .live-legend {
+		display: none;
+	}
+
+	#globe-ui .party-banner {
+		left: calc( var( --panel-end ) + 16px );
+		max-width: calc( 100% - var( --panel-end ) - var( --side-right ) - 16px );
+	}
+
+	body[data-mode='globe'] #toast {
+		top: calc( 74px + var( --safe-top ) );
+		left: calc( ( 100% + var( --panel-end ) - var( --side-right ) ) / 2 );
+		max-width: min( 520px, calc( 100% - var( --panel-end ) - var( --side-right ) - 16px ) );
+	}
+
+}
+
+/* (Safari's bars leave a phone on its side 340px or so: the search in sight, not the tagline.) */
+@media ( orientation: landscape ) and ( max-height: 365px ) {
+
+	#globe-ui .panel .tagline {
+		display: none;
+	}
+
+	#globe-ui .panel .logo {
+		margin-bottom: 10px;
+	}
+
+}
+
+/* A phone on its side: the panel down the left, narrower and closer to the edges, everything in it a
+   little nearer together. */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	body {
+		--panel-end: calc( max( 8px, env( safe-area-inset-left, 0px ) ) + 300px );
+	}
+
+	#globe-ui .panel {
+		top: 8px;
+		left: max( 8px, env( safe-area-inset-left, 0px ) );
+		width: 300px;
+		max-height: calc( 100% - 16px );
+		padding: 12px 14px calc( 12px + var( --safe-bottom ) );
+	}
+
+	#globe-ui .logo {
+		font-size: 26px;
+	}
+
+	#globe-ui .tagline {
+		margin: 4px 0 10px;
+		font-size: 13px;
+	}
+
+	#globe-ui :is( .worlds-open, .challenges-open ) {
+		margin-bottom: 8px;
+	}
+
+	#globe-ui .challenges-open {
+		padding-top: 6px;
+		padding-bottom: 6px;
+	}
+
+	#globe-ui .quick {
+		margin-bottom: 8px;
+	}
+
+	#globe-ui .live-legend {
+		display: none;
+	}
+
+	.pin-card {
+		bottom: calc( 22px + var( --safe-bottom ) );
+		padding: 10px 10px 10px 14px;
+	}
+
+	#splash .scene {
+		height: 76px;
+		margin-bottom: 10px;
+	}
+
+	#splash .card {
+		max-width: 660px;
+		padding-bottom: 14px;
+	}
+
+	#splash .logo {
+		font-size: 28px;
+	}
+
+	#splash .pitch {
+		margin-top: 8px;
+		font-size: 15px;
+	}
+
+	#splash .status {
+		margin: 10px 0 8px;
+	}
+
+	#splash .tip {
+		min-height: 1.5em;
+		margin-top: 8px;
+	}
+
+	#splash .follow {
+		margin-top: 8px;
+	}
+
+	/* The drop-in's card: its picture on the left and the words beside it, so all of it fits. */
+	#loading {
+		top: 50%;
+		bottom: auto;
+		width: min( 680px, calc( 100% - var( --side-left ) - var( --side-right ) ) );
+		transform: translate( -50%, -50% );
+	}
+
+	#loading .card {
+		display: grid;
+		grid-template-columns: minmax( 0, 2fr ) minmax( 0, 3fr );
+		column-gap: 18px;
+		align-items: center;
+		padding: 14px 18px 8px 14px;
+	}
+
+	#loading .scene {
+		grid-row: 1 / span 8;
+		width: 100%;
+		height: 100%;
+		min-height: 150px;
+		aspect-ratio: auto;
+		margin: 0;
+	}
+
+	#loading .card > :not( .scene ) {
+		grid-column: 2;
+	}
+
+	#loading .title {
+		margin-bottom: 6px;
+	}
+
+	#loading .follow {
+		margin-top: 4px;
 	}
 
 }
@@ -2738,15 +3117,42 @@ body.touch #drive-ui .weather-chip[hidden] + .feed-chips {
 }
 
 body.touch #drive-ui .feed-chips > span {
-	font-size: 11px;
+	font-size: 12px;
 	padding: 3px 9px;
+}
+
+/* A phone held upright has the speed there, over them: down the left under the rocket and the horn
+   instead, one to a line. (Placed from the top bar's own corner, which they're in.) */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch #drive-ui .weather-chip {
+		top: 158px;
+		left: 4px;
+		max-width: calc( 100vw - 104px );
+		overflow: hidden;
+		text-overflow: ellipsis;
+		transform: none;
+	}
+
+	body.touch #drive-ui .feed-chips {
+		top: 188px;
+		left: 4px;
+		flex-direction: column;
+		align-items: flex-start;
+		transform: none;
+	}
+
+	body.touch #drive-ui .weather-chip[hidden] + .feed-chips {
+		top: 158px;
+	}
+
 }
 
 .weather-lens {
 	position: fixed;
 	inset: 0;
-	width: 100vw;
-	height: 100vh;
+	width: 100%;
+	height: 100%;
 	pointer-events: none;
 }
 
@@ -2754,8 +3160,8 @@ body.touch #drive-ui .feed-chips > span {
    HUD's speed and TRICK on the right. */
 #drive-ui .flight-stick {
 	position: fixed;
-	left: 28px;
-	bottom: 28px;
+	left: calc( 28px + env( safe-area-inset-left, 0px ) );
+	bottom: calc( 28px + var( --safe-bottom ) );
 	width: 120px;
 	height: 120px;
 	border-radius: 50%;
@@ -2828,6 +3234,20 @@ body.touch #drive-ui .feed-chips > span {
 	font-weight: 800;
 }
 
+@media ( pointer: coarse ) {
+
+	.follow-ig,
+	#loading .cancel {
+		min-height: 44px;
+	}
+
+	#loading .cancel {
+		padding: 0 16px;
+		font-size: 14px;
+	}
+
+}
+
 #splash .follow {
 	margin: 14px 0 0;
 }
@@ -2877,13 +3297,20 @@ body[data-mode='driving'] #drive-ui .get-out {
 
 body.touch #drive-ui .get-out {
 	/* Labelled, not the walker alone, which read as decoration. */
-	left: max( 16px, env( safe-area-inset-left, 0px ) );
+	left: var( --side-left );
 	height: 44px;
 	padding: 0 12px;
 	border-radius: 12px;
 }
 
 body.touch #drive-ui .get-out kbd {
+	display: none;
+}
+
+/* A run's clock (challenges.css, arenas.css) takes their corner on a touch screen: they wait till it's
+   over (Rocket is in the pause menu too). */
+body.touch.ch-running #drive-ui :is( .get-out, .rocket-launch, .horn ),
+body.touch:has( #drive-ui .ar-hud:not( [hidden] ) ) #drive-ui :is( .get-out, .rocket-launch, .horn ) {
 	display: none;
 }
 
@@ -3045,12 +3472,22 @@ body.touch #drive-ui .walk-buttons {
 	font-size: 15px;
 }
 
+/* The fuel over the buttons (JUMP's what burns it) and Get in over the stick: in the middle, a phone
+   held upright had them across the stick and SLIDE and FLIP. */
 body.touch #drive-ui .walk-fuel {
-	bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) );
+	left: auto;
+	right: calc( 20px + env( safe-area-inset-right, 0px ) );
+	bottom: calc( 224px + env( safe-area-inset-bottom, 0px ) );
+	width: 138px;
+	transform: none;
 }
 
 body.touch #drive-ui .walk-get-in {
-	bottom: calc( 60px + env( safe-area-inset-bottom, 0px ) );
+	left: calc( 28px + env( safe-area-inset-left, 0px ) );
+	bottom: calc( 164px + env( safe-area-inset-bottom, 0px ) );
+	min-height: 44px;
+	padding: 0 16px;
+	transform: none;
 }
 
 /* A flip or a roll done (on-foot.js): its name, up and gone. */

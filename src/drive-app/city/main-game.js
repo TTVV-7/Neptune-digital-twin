@@ -65,7 +65,8 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	let noteTimer = 0;
 	function toast( text, ms = 2500 ) {
 
-		note.textContent = text;
+		// (On a touch screen, R is the RIDE button.)
+		note.textContent = document.body.classList.contains( 'touch' ) ? text.replace( 'R takes you', 'RIDE takes you' ) : text;
 		note.hidden = false;
 		clearTimeout( noteTimer );
 		noteTimer = setTimeout( () => { note.hidden = true; }, ms );
@@ -279,6 +280,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		if ( next !== mode ) {
 
 			mode = next;
+			api.touchUi?.mode( mode );
 			document.body.dataset.mode = mode;
 			music.update( { mode, world: 'earth' } );
 
@@ -286,7 +288,13 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 		// (The HUD says if it's a touch screen: its own look at it, changed by the first touch.)
 		const touched = !! document.querySelector( '#hud .dhud.touch' );
-		if ( touched !== touch ) document.body.classList.toggle( 'touch', touch = touched );
+		if ( touched !== touch ) {
+
+			document.body.classList.toggle( 'touch', touch = touched );
+			if ( touch ) api.touchUi?.dress();
+
+		}
+
 		if ( shownHandbrake !== driver.handbrake ) hud.setRealistic?.( shownHandbrake = driver.handbrake );
 		engine.update( dt, driver, { heard: driver.active, air: 1 } );
 		pads.update( dt );
@@ -322,6 +330,8 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	const api = {
 		onFoot, pads, music, honks: 0,
 		getOut, leaveFoot, resumeWalk, stopped, update, pause, honk, toast,
+		// A touch screen's tray and hints (touch-ui.js), once main.js has made them.
+		touchUi: null,
 
 		// A ride's been put down: its engine's sound, and no pads left from where it was.
 		put( vehicle ) {

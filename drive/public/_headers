@@ -15,5 +15,47 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /fx/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/library/*.glb
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/library/thumbs/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
+# Pictures, sounds and measured data, the same way: a page back within the hour asks for none of them
+# again, and one back within the week shows them at once. (Not /library/library.json, which has to be
+# the one the page's code was built with. The other worlds' folders have their pages in too, which
+# aren't kept: only their two files are.)
+/earth/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/orrery/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/sky/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/art/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/wait/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/finds/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/icons/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/works/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/places/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/pass/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/sea/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/tides/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/music/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/:world/height.bin
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/:world/height.pack
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/:world/colour.webp
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+
 /cities/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800

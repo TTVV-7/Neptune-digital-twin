@@ -322,3 +322,24 @@ dialog#account textarea {
 	resize: vertical;
 	min-height: 90px;
 }
+
+@media ( pointer: coarse ) {
+
+	dialog#account .close {
+		width: 44px;
+		height: 44px;
+	}
+
+	dialog#account button:not( .link ),
+	dialog#account input,
+	dialog#account .account-pass .account-manage {
+		min-height: 44px;
+	}
+
+	dialog#account .account-forgot summary,
+	dialog#account button.link {
+		min-height: 36px;
+		padding: 8px 0;
+	}
+
+}

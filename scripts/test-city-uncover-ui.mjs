@@ -18,8 +18,8 @@ const require = createRequire( import.meta.url );
 const PORT = Number( process.env.TEST_VITE_PORT ) || 5197;
 const BASE = `http://localhost:${ PORT }`;
 const SHOTS = process.env.TEST_SCREENSHOTS;
-// (On its own street, clear of the traffic: the port's road on the North Shore.)
-const START = 'Lonsdale Quay';
+// (On its own street, a straight one with room to drive.)
+const START = 'Gastown';
 
 let vite, browser, desk, phone;
 const errors = [];
@@ -104,7 +104,7 @@ test( 'a street driven is lit, counted, shown, and kept', async () => {
 	assert.match( words, /^\+\d+ mnew road$/ );
 	await desk.keyboard.up( 'KeyW' );
 	await desk.waitForFunction( () => /%/.test( document.getElementById( 'lit' ).textContent ), null, { timeout: 30000 } );
-	assert.match( await desk.evaluate( () => document.getElementById( 'lit' ).textContent ), /^[\d.]+%Lower Lonsdale$/ );
+	assert.match( await desk.evaluate( () => document.getElementById( 'lit' ).textContent ), /^[\d.]+%Gastown$/ );
 	await shot( desk, 'desk-drive' );
 	const before = await streets( desk );
 	await load( desk );

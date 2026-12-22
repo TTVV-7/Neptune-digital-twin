@@ -186,9 +186,8 @@ body:is( [data-mode='driving'], [data-mode='walking'] ) #top {
 	top: calc( 122px + env( safe-area-inset-top, 0px ) );
 }
 
-/* A touch screen has the speed at the top middle and buttons down the side, so each finds its own room:
-   the level under the speed, the goal under the map and the car's bar, and the Globe button with the
-   page's others. */
+/* A touch screen has the map, the speed and the buttons along its top: these two get the row kept for
+   them under the map (drive/city/index.html's --row-top), and the Globe button is in the "..." tray. */
 body.touch #top {
 	inset: 0;
 	width: auto;
@@ -198,113 +197,69 @@ body.touch #top {
 
 body.touch #top > * {
 	position: absolute;
+	top: var( --row-top );
 }
 
 body.touch #you {
-	gap: 8px;
-	padding: 5px 11px;
+	left: var( --l );
+	width: 130px;
+	height: 32px;
+	box-sizing: border-box;
+	justify-content: center;
+	gap: 7px;
+	padding: 5px 9px;
+	font-size: 12px;
+}
+
+/* (Pressed a thumb's height, though the pill's shorter.) */
+body.touch #you::after {
+	content: '';
+	position: absolute;
+	inset: -6px 0;
 }
 
 body.touch #you .bar {
-	width: 40px;
+	flex: 1;
+	width: auto;
+	min-width: 12px;
+}
+
+body.touch #goal {
+	left: var( --goal-left );
+	width: var( --goal-width );
+	max-width: none;
+	height: 32px;
+	gap: 6px;
+	padding: 3px 4px 3px 9px;
+	font-size: 11px;
+	line-height: 1.15;
+}
+
+body.touch #goal .what {
+	flex: 1;
+	min-width: 0;
+}
+
+/* (The whole row's height to press, the look as small as it is.) */
+body.touch #goal .skip {
+	position: relative;
+	padding: 6px 7px;
+	font-size: 10px;
+}
+
+body.touch #goal .skip::after {
+	content: '';
+	position: absolute;
+	inset: -10px -4px;
 }
 
 body.touch #gained {
+	top: calc( var( --row-top ) + 36px );
+	left: var( --l );
 	z-index: 1;
 	width: max-content;
 	max-width: 190px;
 	background: rgba( 10, 14, 22, 0.86 );
-}
-
-@media ( orientation: portrait ) {
-	body.touch #you {
-		top: calc( 136px + env( safe-area-inset-top, 0px ) );
-		left: 220px;
-		translate: -50% 0;
-	}
-
-	body.touch #gained {
-		top: calc( 171px + env( safe-area-inset-top, 0px ) );
-		left: 220px;
-		translate: -50% 0;
-	}
-
-	body.touch #goal {
-		top: calc( 230px + env( safe-area-inset-top, 0px ) );
-		left: 12px;
-		max-width: calc( 100% - 92px );
-	}
-
-	body.touch #wanted {
-		top: calc( 274px + env( safe-area-inset-top, 0px ) );
-	}
-
-	/* (Four down the side now, over the boost.) */
-	body.touch #side {
-		gap: 5px;
-	}
-
-	body.touch #side button {
-		height: 42px;
-	}
-}
-
-/* Too short for four under one another: in a row, under the speed. */
-@media ( orientation: portrait ) and ( max-height: 650px ) {
-	body.touch[data-mode='driving'] #side {
-		flex-direction: row;
-		gap: 4px;
-	}
-
-	body.touch #goal {
-		max-width: calc( 100% - 112px );
-	}
-}
-
-@media ( max-height: 420px ) {
-	body.touch #you {
-		top: 50px;
-		left: 126px;
-	}
-
-	body.touch #you .bar {
-		display: none;
-	}
-
-	body.touch #gained {
-		top: 88px;
-		left: 126px;
-		max-width: 150px;
-	}
-
-	body.touch #goal {
-		top: 138px;
-		left: 164px;
-		max-width: calc( 100% - 360px );
-	}
-
-	body.touch #wanted {
-		top: 176px;
-	}
-
-	/* The page's three in a row as they were, and the globe under them, beside the plane's. */
-	body.touch #side {
-		display: grid;
-		grid-template-columns: repeat( 3, 52px );
-	}
-
-	body.touch:not( [data-mode='driving'], [data-mode='walking'] ) #side {
-		display: none;
-	}
-
-	body.touch #side [data-do='globe'] {
-		grid-column: 2;
-	}
-
-	/* On foot there's only the menu's beside it. */
-	body.touch[data-mode='walking'] #side {
-		display: flex;
-	}
 }
 
 #toast {

@@ -3,6 +3,7 @@
 dialog#achievements {
 	width: min( 760px, calc( 100vw - 24px ) );
 	max-height: min( 88vh, 920px );
+	max-height: min( 88dvh, 920px );
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var( --line );
@@ -43,6 +44,15 @@ dialog#achievements h2 .count {
 	color: var( --muted );
 	font-style: normal;
 	font-weight: 700;
+}
+
+@media ( pointer: coarse ) {
+
+	dialog#achievements .close {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
 }
 
 dialog#achievements .close {

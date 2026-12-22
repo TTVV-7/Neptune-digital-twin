@@ -181,7 +181,7 @@ body.touch .orrery-hint-touch {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
-	width: min( 520px, calc( 100% - 32px ) );
+	width: min( 520px, calc( 100% - var( --orrery-edge ) - 16px ) );
 	pointer-events: none;
 }
 
@@ -799,7 +799,7 @@ body.touch .orrery-hint-touch {
 	}
 
 	.orrery.has-sheet .orrery-pick {
-		width: calc( 100% - var( --orrery-sheet ) - 32px );
+		width: calc( 100% - var( --orrery-sheet ) - var( --orrery-edge ) - 12px );
 	}
 
 	.orrery-row {
@@ -873,6 +873,15 @@ body.touch .orrery-hint-touch {
 
 	#orrery-sheet-name {
 		font-size: 26px;
+	}
+
+}
+
+/* A tablet held upright, a sheet beside the rows: five across, or "Enceladus" is cut short. */
+@media ( min-width: 761px ) and ( max-width: 920px ) and ( min-height: 521px ) {
+
+	.orrery.has-sheet .orrery-worlds {
+		grid-template-columns: repeat( 5, minmax( 0, 1fr ) );
 	}
 
 }

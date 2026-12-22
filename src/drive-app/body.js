@@ -36,6 +36,8 @@ import { moonGround } from './moon-height.js';
 import { MOON, WORLDS } from './worlds.js';
 import { bakeStars, makeSunSky, makeTwinkles, skyTurn, STAR_MAP } from './sky.js';
 import { drawRatio } from './pixels.js';
+import { fetchHeights } from './height-pack.js';
+import { loadPicture } from './pictures.js';
 
 // A world made in the page (docs/world-drive.md, "The Moon", "Mars", "Vesta" and "Ceres"): a whole
 // world to see from space, pick a spot on and drive, made here rather than streamed. Its shapes are
@@ -370,6 +372,9 @@ const OVERHEAD = {
 	saturn: { across: SATURN_ACROSS, picture: '/orrery/saturn.webp', colour: [ 216, 196, 154 ], glow: 0xe8d8a8, faces: false },
 };
 
+// Their shapes, one for each way round, shared: every world's are made as the page opens.
+const overheadShapes = {};
+
 const _cam = new Vector3();
 const _inverse = new Matrix4();
 const _a = new Vector3();
@@ -390,17 +395,16 @@ const grits = {};
 function loadStarMap() {
 
 	if ( starMap || ! skyRenderer ) return;
-	starMap = new TextureLoader().loadAsync( STAR_MAP ).then( map => {
+	starMap = loadPicture( STAR_MAP, { colorSpace: SRGBColorSpace } ).then( map => {
 
-		map.colorSpace = SRGBColorSpace;
 		map.generateMipmaps = false;
 		map.minFilter = LinearFilter;
+		// (The made-up ones' 32 MB let go of before the real ones take theirs, not after.)
+		stars?.userData.target?.dispose();
 		const real = bakeStars( skyRenderer, map );
 		map.dispose();
-		if ( ! real ) return;
-		stars?.userData.target?.dispose();
-		stars = real;
-		realSky = true;
+		stars = real ?? bakeStars( skyRenderer ) ?? starTexture();
+		realSky = !! real;
 
 	} ).catch( err => console.error( 'Star map', err?.message ) );
 
@@ -470,20 +474,18 @@ export function createBody( id ) {
 	function load() {
 
 		loading ??= Promise.all( [
-			fetch( world.heights.url ).then( response => response.ok ? response.arrayBuffer() : Promise.reject( new Error( `${ world.the }'s heights didn't load (${ response.status })` ) ) ),
-			// (An image that doesn't load rejects with its error event, which says nothing.)
-			new TextureLoader().loadAsync( world.picture ).catch( () => Promise.reject( new Error( `${ world.the }'s picture didn't load` ) ) ),
-		] ).then( ( [ buffer, picture ] ) => {
+			// (Kept once here, whatever letGo() lets go of.)
+			ground.hasHeights() ? null : fetchHeights( world.heights, { packed: import.meta.env?.PROD } ).catch( err => Promise.reject( new Error( `${ world.the }'s heights didn't load (${ err.message })` ) ) ),
+			loadPicture( world.picture, { colorSpace: SRGBColorSpace } ).catch( () => Promise.reject( new Error( `${ world.the }'s picture didn't load` ) ) ),
+		] ).then( ( [ heights, picture ] ) => {
 
-			ground.setHeights( new Int16Array( buffer ) );
-			picture.colorSpace = SRGBColorSpace;
-			picture.anisotropy = 4;
+			if ( heights ) ground.setHeights( heights );
 			material.uniforms.picture.value = picture;
 			const tile = look.variety?.tile ?? 'moon';
 			material.uniforms.grit.value = grits[ tile ] ??= gritTexture( tile );
 			stars ??= ( skyRenderer && bakeStars( skyRenderer ) ) || starTexture();
 			loadStarMap();
-			for ( const root of roots ) build( root );
+			for ( const root of roots ) if ( ! root.mesh ) build( root );
 			ready = true;
 
 		} ).catch( err => {
@@ -503,6 +505,18 @@ export function createBody( id ) {
 		for ( const root of roots ) if ( root.children ) root.join();
 		for ( const mesh of drawn ) terrain.remove( mesh );
 		drawn.clear();
+
+	}
+
+	// Its picture too (45 MB of graphics memory), on a phone: load() fetches it again, from the
+	// browser's own store of it, before the world's next shown.
+	function letGo() {
+
+		if ( ! ready ) return;
+		ready = false;
+		loading = null;
+		material.uniforms.picture.value.dispose();
+		material.uniforms.picture.value = blank();
 
 	}
 
@@ -630,6 +644,7 @@ export function createBody( id ) {
 		material,
 		load,
 		release,
+		letGo,
 		update,
 		get ready() {
 
@@ -1739,11 +1754,11 @@ function makeOverhead( id ) {
 	} );
 	// (A SphereGeometry's u runs from -X round by +Z: turned so its 0° E faces the frame's X, and its
 	// poles on Z, the frame's north.)
-	const geometry = new SphereGeometry( 1, 64, 32 );
-	geometry.rotateY( Math.PI / 2 );
-	geometry.rotateX( Math.PI / 2 );
+	const kept = overheadShapes[ faces ];
+	const geometry = kept ?? new SphereGeometry( 1, 64, 32 ).rotateY( Math.PI / 2 ).rotateX( Math.PI / 2 );
+	overheadShapes[ faces ] = geometry;
 	// (Seen from the world it hangs over, along the frame's -X: turned round, so that's its 0° E.)
-	if ( faces ) geometry.rotateZ( Math.PI );
+	if ( faces && ! kept ) geometry.rotateZ( Math.PI );
 	const mesh = new Mesh( geometry, material );
 	mesh.renderOrder = - 1;
 	mesh.name = `${ id }-in-the-sky`;

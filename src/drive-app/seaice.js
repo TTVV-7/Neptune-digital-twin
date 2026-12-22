@@ -27,7 +27,7 @@ export function createSeaIce( { earth, testEarth, patch = null, chip = null, fet
 	texture.flipY = false;
 	const material = new MeshBasicMaterial( { map: texture, transparent: true, depthWrite: false } );
 	patch?.( material );
-	const layer = new Mesh( new SphereGeometry( 1, 256, 128 ), material );
+	const layer = new Mesh( testEarth.geometry ?? new SphereGeometry( 1, 256, 128 ), material );
 	layer.name = 'sea-ice';
 	layer.rotation.copy( testEarth.rotation );
 	// (A hair over the Earth's picture, so it's always drawn on top of it.)

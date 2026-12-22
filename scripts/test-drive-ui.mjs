@@ -7013,7 +7013,7 @@ describe( 'World Drive leaderboard', () => {
 		await dialog.locator( '.rows li' ).first().waitFor();
 		const box = await dialog.boundingBox();
 		assert.ok( box.x >= 0 && box.x + box.width <= 390 && box.y >= 0 && box.y + box.height <= 844, JSON.stringify( box ) );
-		assert.ok( await page.evaluate( () => document.documentElement.scrollWidth <= 390 && [ ...document.querySelectorAll( '#leaderboard, #leaderboard *' ) ].every( element => element.scrollWidth <= element.clientWidth + 1 || getComputedStyle( element ).textOverflow === 'ellipsis' ) ), 'something is wider than the screen' );
+		assert.ok( await page.evaluate( () => document.documentElement.scrollWidth <= 390 && [ ...document.querySelectorAll( '#leaderboard, #leaderboard *' ) ].every( element => element.scrollWidth <= element.clientWidth + 1 || element.matches( '.worlds' ) || getComputedStyle( element ).textOverflow === 'ellipsis' ) ), 'something is wider than the screen' ); // (The worlds are one row that scrolls sideways.)
 		await shot( page, 'board-phone-1' );
 		await dialog.locator( '.close' ).tap();
 

@@ -531,3 +531,13 @@ body.riding .dhud-touch .plane {
 	}
 
 }
+
+/* Fingers, not a mouse. */
+@media ( pointer: coarse ) {
+
+	#ride-hud button {
+		min-height: 44px;
+		padding: 5px 16px;
+	}
+
+}
