@@ -44,14 +44,17 @@ function town( region ) {
 
 }
 
-const city = town( 'nyc' ), built = buildCity( city ), smash = startSmash( new Group(), built.heightAt ), fronts = whole( frontParts( city, built.footprints, built.heightAt ) );
+const city = town( 'nyc' ), built = buildCity( city ), smash = startSmash( new Group(), built.heightAt );
+// (Everything there is to knock over, for looking through.)
+smash.kept = [];
+const fronts = whole( frontParts( city, built.footprints, built.heightAt ) );
 const onRoad = roadGrid( city ), inBuilding = buildingTest( built.footprints ), doors = built.footprints.filter( f => f.front?.door );
 // Every copy of everything set out: [ its mesh, its shape's box's corners where they stand (east, up, north) ].
 const m = new Matrix4(), copies = [];
-for ( const { mesh, list, fine } of fronts.cells ) if ( list ) for ( let i = 0; i < mesh.count; i ++ ) {
+for ( const { mesh, list, count, matrices } of fronts.cells ) if ( list ) for ( let i = 0; i < count; i ++ ) {
 
-	mesh.getMatrixAt( i, m );
-	const shape = fine ?? mesh.geometry, p = shape.attributes.position, sort = list[ i * 9 + 8 ] >> 24, spots = [];
+	m.fromArray( matrices, i * 16 );
+	const shape = mesh.geometry, p = shape.attributes.position, sort = list[ i * 10 + 9 ], spots = [];
 	// (Only what's seen of this sort of copy: front-kit.js.)
 	for ( let k = 0; k < p.count; k ++ ) { const mask = shape.attributes.stone.array[ k * 2 + 1 ] % 128; if ( mask && ! ( mask >> sort & 1 ) ) continue; const v = new Vector3().fromBufferAttribute( p, k ).applyMatrix4( m ); spots.push( [ - v.x, v.y, v.z ] ); }
 	copies.push( { mesh, spots, range: list, i } );
@@ -116,7 +119,7 @@ test( 'the steps come up to the door that is drawn on the wall', () => {
 		seen ++;
 		assert.ok( best < 0.05, `the door's drawn ${ best.toFixed( 2 ) } m off` );
 		// And there are steps there, their top at its sill.
-		const steps = copies.find( c => Math.abs( c.range[ c.i * 9 ] - e ) < 1e-6 && Math.abs( c.range[ c.i * 9 + 2 ] - n ) < 1e-6 );
+		const steps = copies.find( c => Math.abs( c.range[ c.i * 10 ] - e ) < 1e-6 && Math.abs( c.range[ c.i * 10 + 2 ] - n ) < 1e-6 );
 		assert.ok( steps, `steps at ${ e.toFixed( 1 ) }` );
 		assert.ok( steps.spots.some( ( [ , y ] ) => Math.abs( y - sill ) < 0.03 ) );
 		const rise = sill - built.heightAt( e, n ) - WALK_UP;
@@ -151,6 +154,41 @@ test( 'bins, planters, fences and canopies are knocked over, and stand again', (
 	const found = [];
 	for ( let e = - 240; e < 240; e += 25 ) for ( const [ n ] of ROWS ) for ( const thing of smash.near( e, n / 10, 30 ) ) found.push( thing.name );
 	for ( const name of [ 'areafence', 'cans', 'planterbox', 'tub', 'canopypole' ] ) assert.ok( found.includes( name ), name );
+
+} );
+
+test( 'only what is near is drawn, each once, the full shape close by and the plain one further off', () => {
+
+	const spots = [ new Vector3( 0, 23, - 150 ), new Vector3( 120, 25, 0 ), new Vector3( - 200, 18, 150 ), new Vector3( 5000, 0, 0 ) ];
+	for ( const eye of spots ) {
+
+		fronts.update( eye );
+		for ( const { mesh, far, list, count, matrices, range, near } of fronts.cells ) {
+
+			if ( ! list ) continue;
+			let fine = 0, plain = 0;
+			for ( let i = 0; i < count; i ++ ) { const d = eye.distanceTo( new Vector3( matrices[ i * 16 + 12 ], matrices[ i * 16 + 13 ], matrices[ i * 16 + 14 ] ) ); if ( d < range ) if ( ! far || d < near ) fine ++; else plain ++; }
+			assert.equal( mesh.count, fine );
+			assert.equal( far?.count ?? 0, plain );
+			assert.equal( mesh.visible, fine > 0 );
+
+		}
+
+	}
+	// One that's been knocked over isn't, till it stands again.
+	const things = smash.near( 0, - 150, 40 ).filter( thing => thing.name === 'areafence' );
+	assert.ok( things.length > 3 );
+	fronts.update( spots[ 0 ] );
+	const total = () => fronts.cells.reduce( ( sum, cell ) => sum + ( cell.list ? cell.mesh.count + ( cell.far?.count ?? 0 ) : 0 ), 0 ), all = total();
+	const cell = fronts.cells.find( cell => cell.list && cell.near === 28 );
+	const i = [ ...cell.order ].find( i => spots[ 0 ].distanceTo( new Vector3().fromArray( cell.matrices, i * 16 + 12 ) ) < 20 );
+	const item = smash.kept.find( item => item.e === cell.list[ i * 10 ] && item.n === cell.list[ i * 10 + 2 ] );
+	item.hide( true );
+	fronts.update( spots[ 0 ] );
+	assert.equal( total(), all - 1 );
+	item.hide( false );
+	fronts.update( spots[ 0 ] );
+	assert.equal( total(), all );
 
 } );
 

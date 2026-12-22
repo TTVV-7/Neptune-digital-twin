@@ -1,5 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Matrix4, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking } from 'three';
-import { Copies } from './district.js';
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, Vector3 } from 'three';
 import { smashing } from './smash.js';
 
 // What the things on old street fronts are made with (stoops.js, fire-escapes.js, cornices.js, canopies.js): a
@@ -212,30 +211,102 @@ function depthMaterial() {
 
 }
 
-/** Copies of a shape (district.js's), of several sorts, and plainer past `near` m from where they're looked at. */
-export class FrontCopies extends Copies {
+// The squares copies are looked through by (m), and how far one goes before they're looked through again.
+const BIN = 30, AGAIN = 6;
+const m = new Matrix4(), q = new Quaternion(), size = new Vector3(), spot = new Vector3(), euler = new Euler( 0, 0, 0, 'YXZ' );
 
-	constructor( shape, { plain = null, near = 60, size } ) {
+/**
+ * Copies of a shape, of several sorts, all over a square, and drawn only round where it's looked at from: those near by in one go, and
+ * in one more the plainer shape for those further off. (A mesh to every hundred metres, as district.js's Copies has, would be thirty
+ * draw calls more here, and twice the triangles.) They're picked out afresh when the view has moved a few metres: showCells().
+ */
+export class FrontCopies {
 
-		super( shape, frontMaterial(), size );
-		this.plain = plain;
-		this.near = near;
+	/** @param opts plain: the shape past `near` m, or none; smash: what each is when it's knocked over (smash.js), or nothing */
+	constructor( shape, { plain = null, near = 60, smash = null } = {} ) {
+
+		Object.assign( this, { shape, plain, near, smash, list: [] } );
 
 	}
 
-	// (As Copies' own, and which sort it is.)
-	add( e, y, n, heading, pitch, sx, sy, sz, hex, sort = 0 ) { super.add( e, y, n, heading, pitch, sx, sy, sz, hex + sort * 0x1000000 ); }
+	get count() { return this.list.length / 10; }
 
-	* building( group, cells, shadow, range ) {
+	// Its place, heading (from north, clockwise), pitch (nose up), size across, up and along, colour, and which sort it is.
+	add( e, y, n, heading, pitch, sx, sy, sz, hex, sort = 0 ) { this.list.push( e, y, n, heading, pitch, sx, sy, sz, hex, sort ); }
 
-		const from = cells.length;
-		yield* super.building( group, cells, shadow, range );
-		for ( let i = from; i < cells.length; i ++ ) {
+	/**
+	 * @param shadow whether they cast one: true, or 'near' for only those near by
+	 * @param range how far off (m) they're drawn
+	 */
+	* building( group, cells, shadow = false, range = 100 ) {
 
-			const cell = cells[ i ], colours = cell.mesh.instanceColor.array;
-			for ( let k = 0; k < cell.list.length / 9; k ++ ) colours[ k * 3 ] += 2 * ( cell.list[ k * 9 + 8 ] >> 24 );
-			cell.mesh.customDepthMaterial = depthMaterial();
-			if ( this.plain ) Object.assign( cell, { fine: this.geometry, plain: this.plain, near: this.near } );
+		const { list, count } = this;
+		if ( ! count ) return;
+		const matrices = new Float32Array( count * 16 ), colours = new Float32Array( count * 3 );
+		let x0 = Infinity, z0 = Infinity, x1 = - Infinity, z1 = - Infinity;
+		for ( let i = 0; i < count; i ++ ) {
+
+			const at = i * 10;
+			// (The scene's x is west: a heading from north, clockwise, turns the other way.)
+			q.setFromEuler( euler.set( - list[ at + 4 ], - list[ at + 3 ], 0 ) );
+			m.compose( spot.set( - list[ at ], list[ at + 1 ], list[ at + 2 ] ), q, size.set( list[ at + 5 ], list[ at + 6 ], list[ at + 7 ] ) ).toArray( matrices, i * 16 );
+			c.setHex( list[ at + 8 ] ).toArray( colours, i * 3 );
+			colours[ i * 3 ] += 2 * list[ at + 9 ];
+			// (As they're kept, not as they were given: a hair apart, and one at the edge would be in no square.)
+			const x = matrices[ i * 16 + 12 ], z = matrices[ i * 16 + 14 ];
+			x0 = Math.min( x0, x ); z0 = Math.min( z0, z ); x1 = Math.max( x1, x ); z1 = Math.max( z1, z );
+			if ( i % 800 === 799 ) yield;
+
+		}
+
+		// Which are in each square: `order` has them square by square, `starts` where each one's begin.
+		const wide = Math.floor( ( x1 - x0 ) / BIN ) + 1, high = Math.floor( ( z1 - z0 ) / BIN ) + 1, starts = new Uint32Array( wide * high + 1 ), order = new Uint32Array( count );
+		const binOf = i => Math.floor( ( matrices[ i * 16 + 14 ] - z0 ) / BIN ) * wide + Math.floor( ( matrices[ i * 16 + 12 ] - x0 ) / BIN );
+		for ( let i = 0; i < count; i ++ ) starts[ binOf( i ) + 1 ] ++;
+		for ( let k = 0; k < wide * high; k ++ ) starts[ k + 1 ] += starts[ k ];
+		const next = starts.slice();
+		for ( let i = 0; i < count; i ++ ) order[ next[ binOf( i ) ] ++ ] = i;
+		// The most there can be within `far` of anywhere.
+		const most = far => {
+
+			const reach = Math.ceil( far / BIN );
+			let top = 0;
+			for ( let y = 0; y < high; y ++ ) for ( let x = 0; x < wide; x ++ ) {
+
+				let sum = 0;
+				for ( let b = Math.max( 0, y - reach ); b <= Math.min( high - 1, y + reach ); b ++ ) sum += starts[ b * wide + Math.min( wide - 1, x + reach ) + 1 ] - starts[ b * wide + Math.max( 0, x - reach ) ];
+				top = Math.max( top, sum );
+
+			}
+			return top;
+
+		};
+		const meshOf = ( shape, far, casts ) => {
+
+			const mesh = new InstancedMesh( shape, frontMaterial(), most( far ) );
+			mesh.instanceColor = new InstancedBufferAttribute( new Float32Array( mesh.count * 3 ), 3 );
+			for ( const a of [ mesh.instanceMatrix, mesh.instanceColor ] ) a.setUsage( DynamicDrawUsage );
+			mesh.customDepthMaterial = depthMaterial();
+			mesh.castShadow = casts;
+			mesh.receiveShadow = true;
+			// (They're all round the view.)
+			mesh.frustumCulled = false;
+			mesh.visible = false;
+			mesh.count = 0;
+			group.add( mesh );
+			return mesh;
+
+		};
+		yield;
+		const near = this.plain ? Math.min( this.near, range ) : range;
+		const cell = { mesh: meshOf( this.shape, near, !! shadow ), far: this.plain && range > near ? meshOf( this.plain, range, shadow === true ) : null, range, near, matrices, colours, list, count, x0, z0, wide, high, starts, order, gone: new Uint8Array( count ), seen: new Vector3( Infinity, 0, 0 ) };
+		cells.push( cell );
+		this.cell = cell;
+		if ( ! this.smash ) return;
+		for ( let i = 0; i < count; i ++ ) {
+
+			knockable( { cell, i, name: this.smash, geometry: this.shape, hex: list[ i * 10 + 8 ] } );
+			if ( i % 800 === 799 ) yield;
 
 		}
 
@@ -244,32 +315,54 @@ export class FrontCopies extends Copies {
 }
 
 /**
- * One copy that can be knocked over (smash.js) by itself, though it's drawn in one shape with others.
+ * One copy that can be knocked over (smash.js) by itself.
  * @param thing { cell, i (which of its copies), name (smash.js's), geometry (its own shape, on the same spot), e, n (where it's
  *   hit, if not where it stands), hex, also( gone ) (what else goes with it) }
  */
-const GONE = new Matrix4().makeScale( 0, 0, 0 );
-export function knockable( { cell: { mesh, list }, i, name, geometry, e = list[ i * 9 ], n = list[ i * 9 + 2 ], hex = 0xffffff, also = null } ) {
+export function knockable( { cell, i, name, geometry, e = cell.list[ i * 10 ], n = cell.list[ i * 10 + 2 ], hex = 0xffffff, also = null } ) {
 
-	const matrix = new Matrix4();
-	mesh.getMatrixAt( i, matrix );
 	smashing()?.add( {
-		e, n, y: list[ i * 9 + 1 ], name,
-		hide( gone ) { mesh.setMatrixAt( i, gone ? GONE : matrix ); mesh.instanceMatrix.needsUpdate = true; also?.( gone ); },
-		make: () => ( { geometry, material: frontMaterial(), hex, matrix } ),
+		e, n, y: cell.list[ i * 10 + 1 ], name, sample: { geometry, material: frontMaterial() },
+		hide( gone ) { cell.gone[ i ] = gone ? 1 : 0; cell.seen.x = Infinity; also?.( gone ); },
+		make: () => ( { geometry, material: frontMaterial(), hex, matrix: new Matrix4().fromArray( cell.matrices, i * 16 ) } ),
 	} );
 
 }
 
-// Which cells are drawn from here, and how finely.
+// What's drawn from here: { mesh, range, half, x, z } a mesh for a square of the ground, on or off; a FrontCopies', which of its copies.
 export function showCells( cells, camera ) {
 
-	for ( const cell of cells ) {
+	for ( const cell of cells ) if ( ! cell.order ) cell.mesh.visible = Math.hypot( camera.x - cell.x, camera.z - cell.z ) - cell.half < cell.range;
+	else if ( cell.seen.distanceToSquared( camera ) > AGAIN * AGAIN ) pick( cell, camera );
 
-		const off = Math.hypot( camera.x - cell.x, camera.z - cell.z ) - cell.half;
-		cell.mesh.visible = off < cell.range;
-		if ( cell.plain ) cell.mesh.geometry = off < cell.near ? cell.fine : cell.plain;
+}
+
+function pick( cell, camera ) {
+
+	const { mesh, far, range, near, matrices, colours, x0, z0, wide, high, starts, order, gone, seen } = cell, { x, y, z } = seen.copy( camera );
+	let close = 0, off = 0;
+	const left = Math.max( 0, Math.floor( ( x - range - x0 ) / BIN ) ), right = Math.min( wide - 1, Math.floor( ( x + range - x0 ) / BIN ) );
+	const foot = Math.max( 0, Math.floor( ( z - range - z0 ) / BIN ) ), head = Math.min( high - 1, Math.floor( ( z + range - z0 ) / BIN ) );
+	if ( right >= left ) for ( let b = foot; b <= head; b ++ ) for ( let k = starts[ b * wide + left ], last = starts[ b * wide + right + 1 ]; k < last; k ++ ) {
+
+		const i = order[ k ], at = i * 16, dx = matrices[ at + 12 ] - x, dy = matrices[ at + 13 ] - y, dz = matrices[ at + 14 ] - z, d = dx * dx + dy * dy + dz * dz;
+		if ( d > range * range || gone[ i ] ) continue;
+		const fine = ! far || d < near * near, to = fine ? mesh : far, slot = fine ? close ++ : off ++, a = to.instanceMatrix.array, b = to.instanceColor.array;
+		for ( let j = 0; j < 16; j ++ ) a[ slot * 16 + j ] = matrices[ at + j ];
+		for ( let j = 0; j < 3; j ++ ) b[ slot * 3 + j ] = colours[ i * 3 + j ];
 
 	}
+	fill( mesh, close );
+	if ( far ) fill( far, off );
+
+}
+
+// So many of a mesh's copies are used, and only those are sent to the graphics card.
+function fill( mesh, count ) {
+
+	mesh.count = count;
+	mesh.visible = count > 0;
+	if ( ! count ) return;
+	for ( const a of [ mesh.instanceMatrix, mesh.instanceColor ] ) { a.clearUpdateRanges(); a.addUpdateRange( 0, count * a.itemSize ); a.needsUpdate = true; }
 
 }

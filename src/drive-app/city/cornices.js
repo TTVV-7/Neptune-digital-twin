@@ -7,7 +7,7 @@ import { BAYS } from './walls.js';
 // of windows and little ones between. On the walls that face a street only, and near by.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const CELL = 100, CORNICES_TO = TOUCH ? 55 : 110;
+const CORNICES_TO = TOUCH ? 60 : 130;
 // How many lengths of it there are to a bay of a style's wall (its windows stand between the big brackets).
 const LENGTHS = { brownstone: 3 };
 const LENGTH = 1.8, UP = 3.2;
@@ -50,8 +50,8 @@ function lengthOf( plain ) {
  */
 export function* corniceParts( footprints, { wallsOf, group, cells } ) {
 
-	kit ??= { fine: lengthOf( TOUCH ), plain: lengthOf( true ) };
-	const copies = new FrontCopies( kit.fine, { plain: kit.plain, near: 45, size: CELL } );
+	kit ??= { fine: lengthOf( TOUCH ), plain: TOUCH ? null : lengthOf( true ) };
+	const copies = new FrontCopies( kit.fine, { plain: kit.plain, near: 50 } );
 	let k = 0, metres = 0;
 	for ( const f of footprints ) {
 

@@ -11,8 +11,8 @@ import { chance, WALK_UP } from './front-walls.js';
 // any, and how many) and gives each house its own.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-// How near they're drawn (m from the camera to a square's edge), and the squares' side.
-const STEPS_TO = TOUCH ? 70 : 180, STEPS_NEAR = TOUCH ? 12 : 40, YARDS_TO = TOUCH ? 40 : 90, THINGS_TO = TOUCH ? 25 : 60, CELL = 120;
+// How far off they're drawn (m), and how near the full shape is.
+const STEPS_TO = TOUCH ? 85 : 170, STEPS_NEAR = TOUCH ? 16 : 50, FEW_TO = TOUCH ? 55 : 110, YARDS_TO = TOUCH ? 45 : 95, THINGS_TO = TOUCH ? 32 : 55;
 
 // --- the shapes ----------------------------------------------------------------------------------
 // Each as built for one size, and stretched a little to fit its door: { rise, out (from the wall), half (its half width), clear (half the way up) }.
@@ -141,11 +141,12 @@ export const stepShapes = () => shapes ??= {
 /** Steps up to doors, anywhere: add() each, then building() them all (slices.js), and showCells() what it adds to `cells` as the view moves. */
 export class Steps {
 
-	/** @param cell the side of the squares they're drawn by; range how near (m) */
-	constructor( { cell = CELL, range = STEPS_TO, near = STEPS_NEAR } = {} ) {
+	/** @param range how far off they're drawn (m); near how near in full */
+	constructor( { range = STEPS_TO, near = STEPS_NEAR } = {} ) {
 
 		this.range = range;
-		this.copies = Object.fromEntries( Object.entries( stepShapes() ).map( ( [ name, { shape, plain } ] ) => [ name, new FrontCopies( shape, { plain, near, size: cell } ) ] ) );
+		// (Two or three steps are little enough to have one shape for near and far, and be gone sooner.)
+		this.copies = Object.fromEntries( Object.entries( stepShapes() ).map( ( [ name, { shape, plain } ] ) => [ name, new FrontCopies( shape, { plain: name === 'few' ? null : plain, near } ) ] ) );
 		// What a car runs into: [ east, north, heading, half its width, how far out, its foot, its top ].
 		this.solid = [];
 
@@ -164,7 +165,7 @@ export class Steps {
 
 	}
 
-	* building( group, cells ) { for ( const copies of Object.values( this.copies ) ) yield* copies.building( group, cells, ! TOUCH, this.range ); }
+	* building( group, cells ) { for ( const [ name, copies ] of Object.entries( this.copies ) ) yield* copies.building( group, cells, TOUCH ? false : 'near', name === 'few' ? Math.min( FEW_TO, this.range ) : this.range ); }
 
 }
 
@@ -218,8 +219,7 @@ const FENCES = [ 0x17181a, 0x17181a, 0x1d211e, 0x202326, 0x24201d ];
 export function* stoopParts( footprints, at, { road = () => false, built = () => false, taken = () => false, group, cells } ) {
 
 	const steps = new Steps(), kit = yardShapes(), count = { stoops: 0, few: 0, yards: 0 };
-	const fence = new FrontCopies( kit.fence, { plain: kit.far, near: 30, size: CELL } ), things = new FrontCopies( kit.things, { size: CELL } );
-	fence.smash = 'areafence';
+	const fence = new FrontCopies( kit.fence, { plain: kit.far, near: TOUCH ? 14 : 28, smash: 'areafence' } ), things = new FrontCopies( kit.things );
 	// Where each yard is: [ east, north, heading, across, out ] from the middle of its wall.
 	const yards = [];
 	let k = 0;
@@ -227,9 +227,11 @@ export function* stoopParts( footprints, at, { road = () => false, built = () =>
 
 		const door = f.front?.door;
 		if ( ! door ) continue;
-		if ( ++ k % 60 === 0 ) yield;
+		if ( ++ k % 30 === 0 ) yield;
 		const { e, n, heading } = door, ox = Math.sin( heading ), oy = Math.cos( heading ), rx = - oy, ry = ox;
 		if ( taken( e, n, door.wide / 2 + 0.3 ) ) continue;
+		// (Another building right before it: a wing the map has in front of the house, or one drawn twice.)
+		if ( built( e + ox * 1.2, n + oy * 1.2, f, 0 ) || built( e + ox * ( door.out + 0.8 ), n + oy * ( door.out + 0.8 ), f, 0 ) ) continue;
 		const luck = i => chance( e, n, 20 + i ), foot = Math.max( at( e + ox * door.out, n + oy * door.out ), at( e + ox * door.out * 0.5, n + oy * door.out * 0.5 ) ) + WALK_UP;
 		const rise = door.sill - foot, left = door.left >= door.right;
 		// (Seen from the street, right is + along r.)
@@ -293,10 +295,9 @@ export function* stoopParts( footprints, at, { road = () => false, built = () =>
 
 	yield* steps.building( group, cells );
 	yield* fence.building( group, cells, false, YARDS_TO );
-	const from = cells.length;
 	yield* things.building( group, cells, false, THINGS_TO );
 	// (Each can be knocked over by itself.)
-	for ( const cell of cells.slice( from ) ) for ( let i = 0; i < cell.list.length / 9; i ++ ) { const sort = cell.list[ i * 9 + 8 ] >> 24; knockable( { cell, i, name: KNOCKED[ sort ], geometry: kit.each[ sort ] } ); }
+	for ( let i = 0; i < things.count; i ++ ) { const sort = things.list[ i * 10 + 9 ]; knockable( { cell: things.cell, i, name: KNOCKED[ sort ], geometry: kit.each[ sort ] } ); }
 	return { solid: steps.solid, yards, count };
 
 }
