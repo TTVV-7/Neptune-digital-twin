@@ -453,8 +453,8 @@ if ( vPane > 0.5 ) {
 	vec3 own[ ${ GLASS_LIST.length } ] = vec3[]( ${ GLASS_LIST.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
 	diffuseColor.rgb = mix( diffuseColor.rgb, own[ int( min( vPane - 0.5, ${ GLASS_LIST.length - 0.5 } ) ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.8 );
 }
-${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes).
-{
+${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes), unless it has a real building's.
+if ( vPane < 0.5 ) {
 	vec3 panes[ ${ kit.panes.length } ] = vec3[]( ${ kit.panes.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
 	diffuseColor.rgb = mix( diffuseColor.rgb, panes[ int( kitHash( vec2( building, 9.1 ) ) * ${ kit.panes.length - 0.01 } ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.62 );
 }` : '' }
