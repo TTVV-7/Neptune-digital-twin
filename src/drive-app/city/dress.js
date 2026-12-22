@@ -24,6 +24,7 @@ import { buildShops } from './shops.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
+import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
@@ -142,16 +143,23 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
 		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
 		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
+		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
+		[ 'fronts', function* () {
+
+			const fronts = yield* frontParts( city, footprints, at, { shops: made.shops?.fronts, skip } );
+			if ( fronts ) put( 'fronts', fronts );
+
+		} ],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
 			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) } ) );
+			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
-		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: yards.paving, dx, dy } ) ?? null; } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
 
@@ -170,9 +178,15 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	for ( const [ name, build ] of steps ) {
 
 		// (One that fails is left out, and the rest go on.)
-		smash.kept = things;
-		try { step( name, () => smashWith( smash, build ) ); } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); } finally { smash.kept = null; }
-		if ( ! await pause() ) { made.dispose(); return null; }
+		const run = work => { smash.kept = things; try { return step( name, () => smashWith( smash, work ) ); } finally { smash.kept = null; } };
+		let here = true;
+		try {
+
+			const parts = run( build );
+			if ( parts?.next ) here = await slowly( parts, { run, pause } ) !== null;
+
+		} catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); }
+		if ( ! here || ! await pause() ) { made.dispose(); return null; }
 
 	}
 

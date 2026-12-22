@@ -2,6 +2,7 @@ import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
+import { FRONTS, frontPlan } from './front-walls.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
@@ -1885,6 +1886,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// listed cities' (make-city's styles) are varied here, with the kit's others.
 	const part = REGIONS[ city.region ] ?? null;
 	const kit = currentKit();
+	// (What's in front of an old house's door: how far the street is, and whether it's a big one. front-walls.js.)
+	const inFront = FRONTS[ city.region ] ? frontRoom( city.roads ) : null;
 	const flats = part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
@@ -1918,6 +1921,21 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		}
 
 	}
+
+	// The passages that might cross a building's walls.
+	const waysOf = p => {
+
+		let ways = null, x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
+		for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
+
+			for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
+
+		}
+
+		return ways;
+
+	};
 
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
@@ -1991,19 +2009,26 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const eave = top - roofHeight;
 		const floors = Math.max( 1, Math.round( ( eave - foot ) / ( own?.f ? dm( own.f ) : part && FLOORS[ name ] || FLOOR ) ) );
 		const storey = ( eave - foot ) / floors;
-		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, floors ), first0 = kit.base( name );
+		// Its old street front, if it has one (front-walls.js): where the door is and how high up, and the fire escape's bay.
+		const ways = through.size ? waysOf( p ) : null;
+		const plan = inFront && ! raised && ! parkade && ! store && ! onWater && ! onWorks && ! ways && ! own?.t && ! own?.m && ! ringed ? frontPlan( { region: city.region, name, p, front, foot, eave, storey, bayOf: own?.b ? dm( own.b ) : BAYS[ name ] ?? BAY, at }, inFront ) : null;
+		// (Where the ground floor stands, how high it is, and the floors over it.)
+		const split = plan?.split ?? { base: foot, first: storey, up: storey, floors };
+		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, split.floors ), first0 = kit.base( name );
 		// (Its style's first layer, and how many floors these walls have: walls.js.)
 		const pane = 32 * ( own?.g ?? 0 );
 		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column + pane ];
-		const facade = facadeOf( floors );
+		const facade = facadeOf( split.floors );
 		const bayOf = own?.b ? dm( own.b ) : parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
+		// (Whether it's of a sort that stands on paved ground: street-fronts.js.)
+		const lot = !! ( inFront && ! raised && ! onWater && ! onWorks && FRONTS[ city.region ].paved.includes( name ) );
 		// Each wall's bays run left to right as seen from outside, or the kit's tiles (shop signs' lettering) read mirrored.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
 		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
-		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 
@@ -2040,20 +2065,6 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		}
 
-		// The passages that might cross this building's walls.
-		let ways = null;
-		if ( through.size ) {
-
-			let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
-			for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
-			for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
-
-				for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
-
-			}
-
-		}
-
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -2076,6 +2087,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			const bays = Math.max( 1, Math.round( length / ( house && ! part ? BAY * 1.15 : bayOf ) ) );
 			const face = house && part && i === front ? frontOf( name, bays, seed, part ) : null;
+			const planned = plan?.walls.get( i ) ?? null;
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
 			if ( raised ) {
@@ -2092,9 +2104,28 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
 				const pieces = face ? bays : Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
 				const cuts = [];
-				for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
+				if ( ! planned ) for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
 				for ( const [ t0, t1 ] of openings ) cuts.push( t0 * bays, t1 * bays );
 				if ( openings.length ) cuts.sort( ( x, y ) => x - y );
+				for ( const { s0, s1, u0, u1, ground, upper } of planned ?? [] ) {
+
+					// (A bay or two at a time on a slope, as below; a house with steps up to its door stands level.)
+					const parts = plan.door || Math.abs( ga - gb ) < 0.4 ? 1 : Math.ceil( ( u1 - u0 ) / 2 );
+					for ( let s = 0; s < parts; s ++ ) {
+
+						const v0 = u0 + Math.round( ( u1 - u0 ) * s / parts ), v1 = s + 1 === parts ? u1 : u0 + Math.round( ( u1 - u0 ) * ( s + 1 ) / parts );
+						const pa = a.clone().lerp( b, ( s0 + ( s1 - s0 ) * ( v0 - u0 ) / ( u1 - u0 ) ) / length ), pb = a.clone().lerp( b, ( s0 + ( s1 - s0 ) * ( v1 - u0 ) / ( u1 - u0 ) ) / length );
+						const g0 = at( pa.x, pa.y ), g1 = at( pb.x, pb.y ), first = split.base + split.first;
+						const g = plan.door ? split.base + ( split.lift ?? 0 ) : Math.min( Math.max( g0, g1, at( ( pa.x + pb.x ) / 2, ( pa.y + pb.y ) / 2 ) ) - 0.06, first - split.first * 0.5 );
+						const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
+						walls.quad( A, B, g, first, null, null, cells( v0, v1, 0, 1 ), facadeOf( split.floors, ground ?? undefined ), tint );
+						walls.quad( A, B, first, eave, null, null, cells( v0, v1, 1, split.floors ), facadeOf( split.floors, upper ?? undefined ), tint );
+						edge.copy( tint ).lerp( FOUNDATION, split.lift ? 0.15 : 0.75 );
+						plain.quad( A, B, Math.min( g0, g1 ) - 1.5, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
+
+					}
+
+				}
 				for ( let s = 0; s + 1 < cuts.length; s ++ ) {
 
 					const u0 = cuts[ s ], u1 = cuts[ s + 1 ];
@@ -2106,9 +2137,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					const low = Math.min( g0, g1 ) - 1.5;
 					// Its ground floor's foot: the higher end's ground (so none of it is underground).
 					let g = Math.max( g0, g1, at( ( pa.x + pb.x ) / 2, ( pa.y + pb.y ) / 2 ) ) - 0.06;
-					const under = Math.min( floors - 1, Math.max( 0, Math.floor( ( g - foot ) / storey + 0.65 ) ) );
-					const first = foot + ( under + 1 ) * storey;
-					g = Math.min( g, first - storey * 0.5 );
+					const under = Math.min( split.floors - 1, Math.max( 0, Math.floor( ( g - split.base ) / split.up + 0.65 ) ) );
+					const first = split.base + split.first + under * split.up;
+					g = Math.min( g, first - split.first * 0.5 );
 					const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
 					if ( open ) {
 
@@ -2119,11 +2150,11 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					} else {
 
 						const own = face && ! openings.length ? face[ s ] : null;
-						walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), own === null ? facadeOf( floors - under ) : facadeOf( floors - under, own ), tint );
+						walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), own === null ? facadeOf( split.floors - under, plan?.ground ?? undefined ) : facadeOf( split.floors - under, own ), tint );
 						if ( own === 3 && ! TOUCH && ! roof?.[ 3 ] && rand( index, 31 ) < ( part.porches ?? 0 ) ) porch( plain, roofs, pa, pb, ccw, Math.min( g0, g1 ), first, roof ? roofTint.set( roof[ 2 ] ) : tint );
 
 					}
-					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facadeOf( floors - under ), tint );
+					if ( under + 1 < split.floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, split.floors - under ), facadeOf( split.floors - under ), tint );
 					if ( open ) continue;
 					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
 					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
@@ -2145,6 +2176,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( part && ! carRoof && ( ! house || ringed ) ) {
 
 			edge.copy( tint ).multiplyScalar( SHEER.has( name ) ? 0.55 : 0.95 );
+			// (Its cornice's colour, and how far that stands out: cornices.js.)
+			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } );
 			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name );
 
@@ -2329,13 +2362,20 @@ const TRIM = new Color();
 
 // A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
 // hand's breadth thick, so from the air a roof has a rim.
+function trimOf( colour, tint, accents, index, name ) {
+
+	colour.copy( tint );
+	if ( name === 'tenement' ) colour.set( accents[ index % accents.length ] ).lerp( tint, 0.25 );
+	return colour;
+
+}
+
 function flatTop( plain, p, eave, out, tint, accents, index, name ) {
 
 	const n = p.length, O = out ? flat2( p, - out ) : null, I = flat2( p, 0.32 );
 	const top = eave + PARAPET;
-	TRIM.copy( tint );
 	// (Tenements' cornices are painted tin.)
-	if ( name === 'tenement' ) TRIM.set( accents[ index % accents.length ] ).lerp( tint, 0.25 );
+	trimOf( TRIM, tint, accents, index, name );
 	for ( let i = 0; i < n; i ++ ) {
 
 		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ];
@@ -2695,6 +2735,22 @@ export function roadIndex( city ) {
 		}
 
 		return best < 0 ? null : [ list[ best ], list[ best + 1 ], list[ best + 2 ], list[ best + 3 ], list[ best + 4 ] ];
+
+	};
+
+}
+
+// What's in front of a spot on a wall (front-walls.js): how far off the edge of the nearest street is, and
+// whether that's a big one, with shops along it. Null where there's no street within 24 m.
+function frontRoom( roads ) {
+
+	const streets = roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5 && ! road[ 3 ] );
+	const nearest = roadIndex( { roads: streets } ), big = roadIndex( { roads: streets.filter( road => road[ 2 ] === 'major' ) } );
+	const edge = ( road, e, n ) => road ? Math.hypot( road[ 0 ] - e, road[ 1 ] - n ) - road[ 2 ] / 2 : Infinity;
+	return ( e, n ) => {
+
+		const gap = edge( nearest( e, n, 24, true ), e, n );
+		return gap < 24 ? { gap, big: edge( big( e, n, 24, true ), e, n ) < gap + 1.5 } : null;
 
 	};
 
