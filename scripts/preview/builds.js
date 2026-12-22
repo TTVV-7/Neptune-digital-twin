@@ -10,6 +10,7 @@ import { planeKind, liveryOf } from '/src/drive-app/feeds-rules.js';
 import { CARS, loadCar } from '/src/drive-app/cars.js';
 import * as HW from '/src/drive-app/hardware.js';
 import { loadArt } from '/src/drive-app/rides/art.js';
+import { ICON_IDS } from '/src/drive-app/city/icons.js';
 import { PAINT, shipModel } from '/src/drive-app/ships.js';
 
 // A Moon or Mars piece as the code draws it, or (art) with its Blender art once that's loaded in.
@@ -40,6 +41,32 @@ const ship = ( kind, art = false ) => async () => {
 	const g = new Group();
 	g.add( new Mesh( shape.geometry, new MeshStandardMaterial( { vertexColors: true, roughness: 0.6, metalness: 0.1 } ) ) );
 	return g;
+
+};
+
+// A boat or ship at its own model's size, in one of the harbour's paints, or its far one.
+const BOATS = { runabout: [ 6.2, 2.4 ], rib: [ 6.6, 2.5 ], pleasure: [ 11, 3.7 ], yacht: [ 26, 6.4 ], sailing: [ 12, 3.8 ], 'sailing-up': [ 12, 3.8 ], fishing: [ 13, 4.3 ], tug: [ 28, 10.4 ], pilot: [ 16, 5 ], ferry: [ 38, 11 ], fast: [ 34, 9.4 ], work: [ 44, 11 ], navy: [ 62, 10.4 ], icebreaker: [ 105, 24 ], cargo: [ 180, 28 ], tanker: [ 180, 30 ], passenger: [ 200, 29 ] };
+const BOAT_PAINT = { runabout: { hull: 0xf4f4f2, band: 0xb3261e, top: 0xf6f6f3 }, rib: { hull: 0xf4f4f2, band: 0xe8641c, top: 0xf6f6f3 }, yacht: { hull: 0x1d2f4a, band: 0xf4f4f2, top: 0xf6f6f3 } };
+const boat = ( kind, far = false ) => async () => {
+
+	const { loadShipArt, shipArt, shipMaterial } = await import( '/src/drive-app/ship-art.js' );
+	await loadShipArt();
+	const [ length, beam ] = BOATS[ kind ];
+	return new Group().add( new Mesh( shipArt( { kind, length, beam }, BOAT_PAINT[ kind ] ?? PAINT[ kind.split( '-' )[ 0 ] ], far ).geometry, shipMaterial() ) );
+
+};
+// One of City Drive's landmarks (kit/landmarks.glb), or an icon drawn in code (city/icons.js).
+const landmark = name => async () => {
+
+	const { loadLandmarks } = await import( '/src/drive-app/city/landmarks.js' );
+	return new Group().add( ( await loadLandmarks( { landmarks: [ { id: name } ] } ) )[ name ] );
+
+};
+const icon = id => async () => {
+
+	const { buildLandmarks, loadLandmarks } = await import( '/src/drive-app/city/landmarks.js' );
+	const city = { landmarks: [ { id, code: true, at: [ 0, 0 ], heading: - 90, size: [ 50, 40 ] } ] };
+	return buildLandmarks( city, await loadLandmarks( city ), { at: () => 0.5 } );
 
 };
 
@@ -184,6 +211,7 @@ export const BUILDS = {
 	'art-luna-17': hw( HW.lunaLunokhodLander, 'hw-luna-17' ),
 	'change-5': hw( HW.change5Lander ),
 	'art-change-5': hw( HW.change5Lander, 'hw-change-5' ),
+	...Object.fromEntries( Object.keys( BOATS ).flatMap( kind => [ [ `boat-${ kind }`, boat( kind ) ], [ `boat-${ kind }-far`, boat( kind, true ) ] ] ) ),
 	'ship-passenger': ship( 'passenger' ),
 	'art-ship-passenger': ship( 'passenger', true ),
 	'ship-ferry': ship( 'ferry' ),
@@ -212,4 +240,6 @@ export const BUILDS = {
 	'art-ship-navy': ship( 'navy', true ),
 	'ship-work': ship( 'work' ),
 	'art-ship-work': ship( 'work', true ),
+	...Object.fromEntries( [ 'lions_gate_tower', 'harbour_centre', 'canada_place', 'science_world', 'bc_place' ].map( name => [ `landmark-${ name }`, landmark( name ) ] ) ),
+	...Object.fromEntries( ICON_IDS.map( id => [ `icon-${ id }`, icon( id ) ] ) ),
 };

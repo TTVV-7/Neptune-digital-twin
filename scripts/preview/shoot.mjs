@@ -24,8 +24,9 @@ page.on( 'pageerror', err => console.error( err.message ) );
 page.on( 'console', m => { if ( m.type() === 'error' || m.type() === 'warning' ) console.error( m.text() ); } );
 for ( const shot of shots ) {
 
-	const [ what, view = '6,2,35', ground = 'grey', name = what, reach = 30 ] = shot.split( ':' );
-	await page.goto( `http://localhost:5199/scripts/preview/models.html?what=${ what }&view=${ view }&ground=${ ground }&reach=${ reach }` );
+	const [ what, view = '6,2,35', ground = 'grey', named, reach = 30 ] = shot.split( ':' );
+	const name = named || what;
+	await page.goto( `http://localhost:${ process.env.PORT ?? 5199 }/scripts/preview/models.html?what=${ what }&view=${ view }&ground=${ ground }&reach=${ reach }${ process.env.ENV ? '&env=1' : '' }` );
 	await page.waitForFunction( () => window.rendered, null, { timeout: 120000 } );
 	await page.screenshot( { path: join( out, `${ name }.png` ) } );
 	console.log( 'shot', name );

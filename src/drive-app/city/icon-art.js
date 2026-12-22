@@ -1,0 +1,114 @@
+import { Float32BufferAttribute } from 'three';
+
+// What a landmark's Blender model (scripts/blender/icons.py, city-landmarks.py) wears in the city: its
+// stone laid in courses, each block a little lighter or darker, and weather streaked down it, worked
+// out in the shader from where on the landmark it is (no textures to load).
+
+// By the material's name in Blender: a block's height and length (m), how dark its joints are, how much
+// one block differs from the next, and how weathered it is.
+const STONE = {
+	stone: [ 0.9, 2.0, 0.13, 0.04, 0.16 ],
+	carved: [ 9, 90, 0, 0, 0.16 ],
+	travertine: [ 1.1, 2.4, 0.3, 0.13, 0.3 ],
+	oldbrick: [ 0.5, 1.3, 0.28, 0.16, 0.34 ],
+	marble: [ 0.6, 1.5, 0.08, 0.05, 0.14 ],
+	granite: [ 0.75, 1.9, 0.26, 0.1, 0.18 ],
+	fortstone: [ 0.7, 1.5, 0.28, 0.1, 0.24 ],
+	soapstone: [ 0.55, 0.8, 0.03, 0.025, 0.14 ],
+	copper: [ 3.2, 4.2, 0.04, 0.02, 0.24 ],
+	cast: [ 3, 60, 0.1, 0.02, 0.2 ],
+	hc_concrete: [ 3.6, 3.2, 0.14, 0.03, 0.14 ],
+	pier: [ 1.5, 60, 0.12, 0.02, 0.24 ],
+};
+
+const VERTEX = `
+varying vec3 vStonePlace;
+varying vec3 vStoneFace;
+`;
+const FRAGMENT = `
+varying vec3 vStonePlace;
+varying vec3 vStoneFace;
+uniform vec2 stoneBlock;
+uniform vec3 stoneLook;
+float stoneChance( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x ); }
+float stoneNoise( vec2 p ) {
+	vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+	return mix( mix( stoneChance( i ), stoneChance( i + vec2( 1, 0 ) ), f.x ), mix( stoneChance( i + vec2( 0, 1 ) ), stoneChance( i + vec2( 1, 1 ) ), f.x ), f.y );
+}
+`;
+const LAID = `
+{
+	vec3 face = abs( vStoneFace );
+	bool flatOn = face.y > 0.75;
+	vec2 at = flatOn ? vStonePlace.xz : vec2( face.x > face.z ? vStonePlace.z : vStonePlace.x, vStonePlace.y );
+	float row = floor( at.y / stoneBlock.x );
+	vec2 cell = vec2( at.x / stoneBlock.y + fract( row * 0.5 ) + stoneChance( vec2( row, 3.0 ) ) * 0.2, at.y / stoneBlock.x );
+	// The joints 3 cm wide, never finer than a pixel, and gone before they'd shimmer.
+	vec2 fine = max( fwidth( at ), vec2( 1e-4 ) );
+	vec2 edge = min( fract( cell ), 1.0 - fract( cell ) ) * stoneBlock.yx;
+	vec2 joint = ( 1.0 - smoothstep( vec2( 0.012 ), vec2( 0.02 ) + fine * 1.2, edge ) ) * ( 1.0 - smoothstep( 0.12, 0.45, fine / stoneBlock.yx ) );
+	float shade = 1.0 - stoneLook.x * max( joint.x, joint.y );
+	shade *= 1.0 + stoneLook.y * ( stoneChance( floor( cell ) ) - 0.5 ) * 2.0 * ( 1.0 - smoothstep( 0.2, 0.7, max( fine.x / stoneBlock.y, fine.y / stoneBlock.x ) ) );
+	// Broad stains, and streaks that run down a wall.
+	float stain = stoneNoise( at * 0.13 ) * 0.6 + stoneNoise( at * 0.53 + 7.0 ) * 0.4;
+	float streak = flatOn ? 0.5 : stoneNoise( vec2( at.x * 1.7, at.y * 0.09 ) );
+	shade *= 1.0 - stoneLook.z * ( stain * 0.6 + streak * 0.4 );
+	diffuseColor.rgb *= shade * ( 1.0 + stoneLook.z * 0.4 );
+}
+`;
+
+export function lay( material ) {
+
+	const look = STONE[ material.name ];
+	if ( ! look || material.userData.laid ) return material;
+	material.userData.laid = true;
+	material.onBeforeCompile = shader => {
+
+		shader.uniforms.stoneBlock = { value: [ look[ 0 ], look[ 1 ] ] };
+		shader.uniforms.stoneLook = { value: [ look[ 2 ], look[ 3 ], look[ 4 ] ] };
+		shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
+		shader.fragmentShader = FRAGMENT + shader.fragmentShader.replace( '#include <color_fragment>', `#include <color_fragment>\n${ LAID }` );
+
+	};
+	material.customProgramCacheKey = () => 'landmark-stone';
+	return material;
+
+}
+
+// A loaded landmark made ready: its packed corners unpacked to metres (the stone is laid by them, and
+// what's solid is tested against them), its stone laid, its shade cast.
+export function dress( node ) {
+
+	node.updateMatrixWorld( true );
+	const back = node.matrixWorld.clone().invert();
+	node.traverse( mesh => {
+
+		if ( ! mesh.isMesh ) return;
+		const { geometry } = mesh;
+		for ( const name of [ 'position', 'normal' ] ) {
+
+			const from = geometry.attributes[ name ], array = new Float32Array( from.count * 3 );
+			for ( let i = 0; i < from.count; i ++ ) array.set( [ from.getX( i ), from.getY( i ), from.getZ( i ) ], i * 3 );
+			geometry.setAttribute( name, new Float32BufferAttribute( array, 3 ) );
+
+		}
+
+		geometry.applyMatrix4( back.clone().multiply( mesh.matrixWorld ) );
+		geometry.computeBoundingBox();
+		geometry.computeBoundingSphere();
+		mesh.castShadow = mesh.receiveShadow = true;
+		lay( mesh.material );
+
+	} );
+	node.traverse( child => {
+
+		if ( child === node ) return;
+		child.position.set( 0, 0, 0 );
+		child.quaternion.identity();
+		child.scale.set( 1, 1, 1 );
+		child.updateMatrix();
+
+	} );
+	return node;
+
+}
