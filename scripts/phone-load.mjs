@@ -3,7 +3,7 @@
 // throttled connection and a slowed main thread.
 //
 //   node scripts/phone-load.mjs [--arm globe|galaxy] [--net 4g|slow|off] [--cpu 4] [--gpu]
-//     [--drive moon|mars...] [--runs 1] [--dist dist-drive] [--shots folder] [--json out.json]
+//     [--drive moon|mars...] [--profile out.cpuprofile] [--ios 18] [--runs 1] [--dist dist-drive] [--shots folder] [--json out.json]
 //
 // It prints when things showed (loaded: what the play stats' load_time counts, stats.js's loaded();
 // picture: the globe's own picture on it; orrery: the galaxy view open), each file fetched till then
@@ -24,7 +24,7 @@ const { values: opts } = parseArgs( { options: {
 	arm: { type: 'string', default: 'globe' }, net: { type: 'string', default: '4g' }, cpu: { type: 'string', default: '4' },
 	gpu: { type: 'boolean', default: false }, drive: { type: 'string' }, runs: { type: 'string', default: '1' },
 	dist: { type: 'string', default: 'dist-drive' }, shots: { type: 'string' }, json: { type: 'string' }, port: { type: 'string', default: '5331' },
-	settle: { type: 'string', default: '6' }, path: { type: 'string', default: '/' }, quiet: { type: 'boolean', default: false }, serve: { type: 'boolean', default: false },
+	settle: { type: 'string', default: '6' }, path: { type: 'string', default: '/' }, quiet: { type: 'boolean', default: false }, serve: { type: 'boolean', default: false }, profile: { type: 'string' }, ios: { type: 'string', default: '18' },
 } } );
 const NETS = { '4g': { mbps: 9, latency: 85 }, slow: { mbps: 1.6, latency: 150 }, off: null };
 const ROOT = join( fileURLToPath( new URL( '..', import.meta.url ) ) );
@@ -101,7 +101,10 @@ async function measure( run ) {
 	const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--enable-precise-memory-info' ] } );
 	try {
 
-		const context = await browser.newContext( { ...devices[ 'iPhone 14' ], ignoreHTTPSErrors: true } );
+		const phone = devices[ 'iPhone 14' ];
+		// (Playwright's says it has iOS 16, which gets an older way of loading pictures: pictures.js.)
+		const userAgent = phone.userAgent.replace( /OS \d+_\d+/, `OS ${ opts.ios }_0` ).replace( /Version\/[\d.]+/, `Version/${ opts.ios }.0` );
+		const context = await browser.newContext( { ...phone, userAgent, ignoreHTTPSErrors: true } );
 		await context.addInitScript( ( { arm, gpu, token, check } ) => {
 
 			window.turnstile = { render( el, options ) { setTimeout( () => options.callback( token ), check ); return 'w1'; }, remove() {}, reset() {} };
@@ -195,6 +198,14 @@ async function measure( run ) {
 					t.what += ' mips';
 
 				} );
+				// (What a texture was filled from: a picture's address, or what kind of thing.)
+				wrap( 'texSubImage2D', ( gl, args ) => {
+
+					const from = args.at( - 1 );
+					const t = from && args.length < 9 ? held.textures.get( of( gl, args[ 0 ] ) ) : null;
+					if ( t ) t.from = String( from.src || from.__src || from.id || from.constructor.name ).replace( location.origin, '' );
+
+				} );
 				wrap( 'deleteTexture', ( gl, [ texture ] ) => held.textures.delete( texture ) );
 				const buffer = ( gl, target ) => gl.getParameter( { [ G.ARRAY_BUFFER ]: G.ARRAY_BUFFER_BINDING, [ G.ELEMENT_ARRAY_BUFFER ]: G.ELEMENT_ARRAY_BUFFER_BINDING, [ G.UNIFORM_BUFFER ]: G.UNIFORM_BUFFER_BINDING }[ target ] ?? G.ARRAY_BUFFER_BINDING );
 				wrap( 'bufferData', ( gl, [ target, data ] ) => held.buffers.set( buffer( gl, target ), typeof data === 'number' ? data : data?.byteLength ?? 0 ) );
@@ -212,9 +223,9 @@ async function measure( run ) {
 				window.__gpuSum = () => {
 
 					const mb = n => Math.round( n / 1e5 ) / 10;
-					const textures = [ ...held.textures.values() ].map( t => ( { mb: mb( [ ...t.levels.values() ].reduce( ( a, b ) => a + b, 0 ) ), what: t.what } ) ).sort( ( a, b ) => b.mb - a.mb );
+					const textures = [ ...held.textures.values() ].map( t => ( { mb: mb( [ ...t.levels.values() ].reduce( ( a, b ) => a + b, 0 ) ), what: `${ t.what } ${ t.from ?? '' }` } ) ).sort( ( a, b ) => b.mb - a.mb );
 					const sum = list => Math.round( list.reduce( ( a, b ) => a + b, 0 ) * 10 ) / 10;
-					return { textures: sum( textures.map( t => t.mb ) ), buffers: mb( [ ...held.buffers.values() ].reduce( ( a, b ) => a + b, 0 ) ), render: mb( [ ...held.render.values() ].reduce( ( a, b ) => a + b.bytes, 0 ) ), top: [ ...textures.slice( 0, 14 ), ...[ ...held.render.values() ].map( r => ( { mb: mb( r.bytes ), what: 'renderbuffer ' + r.what } ) ) ] };
+					return { textures: sum( textures.map( t => t.mb ) ), buffers: mb( [ ...held.buffers.values() ].reduce( ( a, b ) => a + b, 0 ) ), render: mb( [ ...held.render.values() ].reduce( ( a, b ) => a + b.bytes, 0 ) ), top: [ ...textures.filter( ( t, i ) => t.mb >= 0.7 || i < 6 ), ...[ ...held.render.values() ].map( r => ( { mb: mb( r.bytes ), what: 'renderbuffer ' + r.what } ) ) ] };
 
 				};
 
@@ -243,8 +254,16 @@ async function measure( run ) {
 			if ( file ) Object.assign( file, { end: Math.round( ( e.timestamp - origin ) * 1000 ), bytes: e.encodedDataLength } );
 
 		} );
+		if ( opts.profile ) {
+
+			await cdp.send( 'Profiler.enable' );
+			await cdp.send( 'Profiler.setSamplingInterval', { interval: 500 } );
+			await cdp.send( 'Profiler.start' );
+
+		}
 		await page.goto( BASE + opts.path, { waitUntil: 'commit' } );
 		await page.waitForFunction( arm => window.__marks?.loaded && ( arm === 'galaxy' ? window.__marks.orrery : window.__marks.picture ), opts.arm, { timeout: 240000, polling: 200 } );
+		if ( opts.profile ) writeFileSync( opts.profile, JSON.stringify( ( await cdp.send( 'Profiler.stop' ) ).profile ) );
 		await page.waitForTimeout( Number( opts.settle ) * 1000 );
 		const result = await snapshot( 'start' );
 		if ( opts.drive ) {
@@ -333,7 +352,7 @@ function send( req, res, status, type, body, headers, key = null ) {
 
 }
 
-// drive/public/_headers, as Workers static assets read it (the one * at a path's end).
+// drive/public/_headers, as Workers static assets read it (* for anything, :name for one folder or file).
 function headerRules() {
 
 	const list = [];
@@ -350,7 +369,8 @@ function headerRules() {
 
 	}
 
-	return path => Object.assign( {}, ...list.filter( r => r.path.endsWith( '*' ) ? path.startsWith( r.path.slice( 0, - 1 ) ) : r.path === path ).map( r => r.headers ) );
+	for ( const rule of list ) rule.match = new RegExp( `^${ rule.path.replace( /[.+?^$()[\]{}|\\]/g, '\\$&' ).replace( /\*/g, '.*' ).replace( /:[a-z]\w*/gi, '[^/]+' ) }$` );
+	return path => Object.assign( {}, ...list.filter( rule => rule.match.test( path ) ).map( rule => rule.headers ) );
 
 }
 

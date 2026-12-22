@@ -8,13 +8,15 @@
 // as the three-globe package's example has it (example/img/earth-blue-marble.jpg: the package's
 // tarball on npm, the same file scripts/make-orrery.mjs makes the orrery's small Earth from), or a
 // copy given with --earth=. It's kept at its own size (a texel about 10 km at the equator), as WebP at
-// QUALITY: about a megabyte, fetched once as the globe comes up.
+// QUALITY (about half a megabyte), and at SMALL as colour-2048.webp, a quarter of that, which the globe
+// comes up with first (and all a phone fetches until it's zoomed in).
 
 import { mkdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import sharp from 'sharp';
 
 const SIZE = [ 4096, 2048 ];
+const SMALL = [ 2048, 1024 ];
 const QUALITY = 78;
 // NASA's Blue Marble in three-globe 2.45.6 (MIT; the picture itself NASA's, public domain).
 const EARTH = {
@@ -25,11 +27,15 @@ const EARTH = {
 const given = Object.fromEntries( process.argv.slice( 2 ).map( arg => arg.replace( /^--/, '' ).split( '=' ) ) );
 const out = new URL( '../drive/public/earth/', import.meta.url );
 mkdirSync( out, { recursive: true } );
-const file = new URL( 'colour.webp', out ).pathname;
 const source = given.earth ? readFileSync( given.earth ) : await blueMarble();
-await sharp( source ).resize( SIZE[ 0 ], SIZE[ 1 ], { fit: 'fill', kernel: 'lanczos3' } ).webp( { quality: QUALITY, effort: 6 } ).toFile( file );
-const { width, height } = await sharp( file ).metadata();
-console.log( `earth/colour.webp: ${ width } × ${ height }, ${ ( readFileSync( file ).length / 1024 ).toFixed( 0 ) } KB` );
+for ( const [ name, size ] of [ [ 'colour.webp', SIZE ], [ 'colour-2048.webp', SMALL ] ] ) {
+
+	const file = new URL( name, out ).pathname;
+	await sharp( source ).resize( size[ 0 ], size[ 1 ], { fit: 'fill', kernel: 'lanczos3' } ).webp( { quality: QUALITY, effort: 6 } ).toFile( file );
+	const { width, height } = await sharp( file ).metadata();
+	console.log( `earth/${ name }: ${ width } × ${ height }, ${ ( readFileSync( file ).length / 1024 ).toFixed( 0 ) } KB` );
+
+}
 
 // The Blue Marble, out of three-globe's tarball on npm (a gzipped tar: 512-byte headers, the name in
 // the first 100 bytes, the size in octal at 124, each file padded to 512).

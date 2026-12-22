@@ -2,6 +2,7 @@
 // key after a Turnstile check, the place search, the leaderboard, and signing in for the Supporter
 // Pass.
 
+// (drive/index.html asks for this address early on worlddrive.app.)
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const TURNSTILE_TIMEOUT = 45000;
 
@@ -11,7 +12,10 @@ export async function getConfig() {
 
 	try {
 
-		const res = await fetch( '/api/config', { headers: { Accept: 'application/json' } } );
+		// (The built page asks as it opens, before this script's here: vite.drive.config.js's preloads.)
+		const early = globalThis.worldDriveConfig;
+		globalThis.worldDriveConfig = null;
+		const res = await ( early ?? fetch( '/api/config', { headers: { Accept: 'application/json' } } ) );
 		if ( ! res.ok || ! /json/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) return null;
 		return await res.json();
 
