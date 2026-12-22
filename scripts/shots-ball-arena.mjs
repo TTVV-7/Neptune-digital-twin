@@ -287,6 +287,23 @@ run: try {
 	say( 'boosted:', { full, tank: + s.tank.toFixed( 1 ), speed: carLine( s ).speed, gauge } );
 	check( full === CAR.tank && s.tank < full - 10, 'boosting burns the tank' );
 	check( gauge && ! gauge.hidden, 'the boost gauge is on the HUD' );
+	// The pads: an empty tank over a big one is full, and the pad's away for a while.
+	const bigPad = s.pads.find( pad => pad.big && pad.x > 0 && pad.y === 0 );
+	await place( page, { car: { p: [ bigPad.x - 12, 0, 0 ], v: [ 20, 0, 0 ], f: [ 1, 0, 0 ], u: [ 0, 0, 1 ], tank: 0 } } );
+	await hold( page, [], 6 );
+	s = await state( page );
+	say( 'over a big pad:', { tank: s.tank, pad: s.pads.find( pad => pad.x === bigPad.x && pad.y === 0 ) } );
+	check( s.tank === CAR.tank && s.pads.find( pad => pad.x === bigPad.x && pad.y === 0 ).wait > 0, 'a big pad fills the tank and is away' );
+	await page.screenshot( { path: join( OUT, '4c2-pads.png' ) } );
+	// The controls card, by the chip's ? button.
+	await page.locator( '.ball-chip .ball-keys' ).click();
+	await frames( page, 2 );
+	s = await state( page );
+	const card = await page.evaluate( () => { const r = document.querySelector( '.ball-help' ).getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, wide: innerWidth, high: innerHeight }; } );
+	check( s.helpUp && card.left >= 0 && card.right <= card.wide && card.top >= 0 && card.bottom <= card.high, `? puts the controls card up, on the screen (${ JSON.stringify( card ) })` );
+	await page.screenshot( { path: join( OUT, '4c3-controls.png' ) } );
+	await page.locator( '.ball-chip .ball-keys' ).click();
+	check( await page.evaluate( () => document.querySelector( '.ball-help' ).hidden ), '? again takes it down' );
 	await page.screenshot( { path: join( OUT, '4c-boost.png' ) } );
 
 	// A power slide: X held with a turn, the nose comes round while it keeps going.

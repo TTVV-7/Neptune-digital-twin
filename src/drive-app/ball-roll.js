@@ -1,8 +1,8 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, OctahedronGeometry, RingGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, stepBall, stepCamera, stepCar, vec } from './ball-arena.js';
+import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, newPads, stepBall, stepCamera, stepCar, stepPads, vec } from './ball-arena.js';
 import { MATCH, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, stepRival, tickMatch } from './ball-match.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
@@ -168,6 +168,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// what's drawn of that ({ group, shadow, turn }), and whether there's a rival at all (the
 	// chip's switch). `bannerOff`: when (tally.time) the banner's taken down; `counted`: the
 	// countdown's number as it's up.
+	// The boost pads on the floor (ball-arena.js's: each back a while after it's taken; all back
+	// at a kickoff), and what's drawn of them.
+	let pads = newPads();
+	let padsDrawn = null;
 	let match = null;
 	let rival = null;
 	let rivalDrawn = null;
@@ -177,7 +181,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// The arena's walls the car hits outside it (main.js adds this to what the Driver raycasts).
 	const colliders = new Group();
 	colliders.name = 'ball-arena-colliders';
-	const hud = makeHud( root, { cam: () => setCam( ! cam ), door: () => ( inside ? leave() : enter() ), rival: () => setRival( ! rivalOn ) } );
+	const hud = makeHud( root, { cam: () => setCam( ! cam ), door: () => ( inside ? leave() : enter() ), help: () => hud.help( document.body.classList.contains( 'touch' ), rivalOn, true ), rival: () => setRival( ! rivalOn ) } );
 
 	// The Driver hands the car to these while it's inside (see updateArena in drive.js).
 	const hooks = {
@@ -188,7 +192,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		reset() {
 
 			if ( ! inside ) return;
+			// (Its tank as it was: R isn't a way to fill it.)
+			const { tank } = car;
 			car = startCar();
+			car.tank = tank;
 			hud.flash( 'Back to the kickoff spot' );
 
 		},
@@ -238,7 +245,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		tally.kick = null;
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
 		car = startCar();
-		car.tank = CAR.tank;
+		pads = newPads();
 		counted = null;
 		bannerOff = null;
 		hud.goalDone();
@@ -347,8 +354,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const fresh = newCar( [ 0, - KICKOFF_BACK, 0 ], 0 );
 		fresh.size = carSize();
-		// (Its boost tank as it was: a kickoff doesn't fill it, a goal does.)
-		if ( car ) fresh.tank = car.tank;
+		// (A third of a tank at every kickoff: the rest is on the floor, the pads.)
+		fresh.tank = CAR.start;
 		view = newCamera();
 		shown = null;
 		return fresh;
@@ -435,6 +442,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				car.pop = 0;
 
 			}
+			const pad = stepPads( pads, car, h );
+			if ( pad ) padSound( pad.big );
 			if ( scored ) continue;
 			stepBall( ball, h );
 			const met = hit( ball, car );
@@ -470,8 +479,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		const tricks = hitTricks( tally, met, ! car.grounded, ball.p[ 2 ] - BALL.radius );
 		if ( ! tricks.length ) return;
-		// A real hit on the ball puts some boost back in the tank.
-		car.tank = Math.min( CAR.tank, car.tank + CAR.hitFill );
 		driver.payTricks?.( tricks );
 		stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
 		if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
@@ -557,7 +564,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		inside = true;
 		hooks.on = true;
 		car = startCar();
-		car.tank = CAR.tank;
 		arenaButtons( true );
 		if ( rivalOn ) startMatch();
 		// The first time in: the controls, on a card.
@@ -686,7 +692,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		bannerOff = tally.time + 2.4;
 		counted = null;
 		ball.v = [ 0, 0, 0 ];
-		if ( car && by === 'you' ) car.tank = CAR.tank;
 
 	}
 
@@ -696,6 +701,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		scored = null;
 		ball = kickoff( KICKOFF_BACK ).ball;
+		pads = newPads();
 		if ( inside ) {
 
 			car = startCar();
@@ -791,6 +797,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		body.group.add( colliders );
 		built = { group, walls };
 		buildBall();
+		padsDrawn = padShapes();
+		for ( const pad of padsDrawn ) group.add( pad.group );
 		rivalDrawn = rivalShape();
 		group.add( rivalDrawn.group, rivalDrawn.shadow );
 
@@ -818,6 +826,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		colliders.removeFromParent();
 		built = null;
 		drawn = null;
+		padsDrawn = null;
 		rivalDrawn = null;
 
 	}
@@ -873,9 +882,27 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 	}
 
+	// The pads: lit while they're there, dim while they're away; a big one's orb turning over it.
+	function drawPads( dt ) {
+
+		if ( ! padsDrawn ) return;
+		padsDrawn.forEach( ( shape, i ) => {
+
+			const there = ! ( pads[ i ].wait > 0 );
+			shape.look.opacity = there ? 0.95 : 0.14;
+			if ( ! shape.orb ) return;
+			shape.orb.visible = there;
+			shape.orb.rotation.y += dt * 1.6;
+			shape.orb.position.y = 2.3 + Math.sin( tally.time * 2.2 + i ) * 0.25;
+
+		} );
+
+	}
+
 	function draw( dt ) {
 
 		drawRival( dt );
+		drawPads( dt );
 		if ( ! drawn || ! ball ) return;
 		const { group, spinner, shadow } = drawn;
 		toGroup( ball.p, group.position );
@@ -962,6 +989,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
 				// (How far in from the arena's surface the car is: never below 0.)
 				carDepth: car ? depth( car.p ) : null,
+				pads: pads.map( pad => ( { x: pad.x, y: pad.y, big: pad.big, wait: pad.wait } ) ), helpUp: hud.helpUp,
 				// The match (null: free play) and the rival's car.
 				match: match && { ...match, clock: clockOf( match ) }, rivalOn,
 				rival: rival && { p: [ ...rival.p ], v: [ ...rival.v ], shown: !! rivalDrawn?.group.visible },
@@ -1448,6 +1476,61 @@ function rivalShape() {
 
 }
 
+// The boost pads as they're drawn (ball-arena.js's PADS, in its order): a lit disc flat on the
+// floor with a ring round it; a big one wider, with an orb over it. Each { group, look (the
+// disc's and ring's: its opacity is its state), orb }. Our own look.
+function padShapes() {
+
+	return newPads().map( pad => {
+
+		const group = new Group();
+		group.name = pad.big ? 'ball-pad-big' : 'ball-pad';
+		group.position.set( pad.x, 0.09, - pad.y );
+		const r = pad.big ? 3.2 : 1.5;
+		const look = new MeshBasicMaterial( { color: pad.big ? 0xffb52e : 0xffd86a, transparent: true, opacity: 0.95, depthWrite: false } );
+		const disc = new Mesh( new CircleGeometry( r * 0.62, 24 ).rotateX( - Math.PI / 2 ), look );
+		const ring = new Mesh( new RingGeometry( r * 0.82, r, 32 ).rotateX( - Math.PI / 2 ), look );
+		disc.raycast = ring.raycast = () => {};
+		group.add( disc, ring );
+		let orb = null;
+		if ( pad.big ) {
+
+			orb = new Mesh( new OctahedronGeometry( 1.25, 1 ), new MeshStandardMaterial( { color: 0xffc24a, emissive: 0xff8a1e, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.2, flatShading: true } ) );
+			orb.position.y = 2.3;
+			orb.raycast = () => {};
+			group.add( orb );
+
+		}
+		return { group, look, orb };
+
+	} );
+
+}
+
+// A pad taken: a quick rising chirp (a big one lower, longer and fuller).
+function padSound( big ) {
+
+	try {
+
+		audio ??= new AudioContext();
+		if ( audio.state === 'suspended' ) audio.resume();
+		const now = audio.currentTime;
+		const note = audio.createOscillator();
+		const gain = audio.createGain();
+		note.type = big ? 'sawtooth' : 'triangle';
+		note.frequency.setValueAtTime( big ? 220 : 620, now );
+		note.frequency.exponentialRampToValueAtTime( big ? 880 : 1240, now + ( big ? 0.32 : 0.09 ) );
+		gain.gain.setValueAtTime( 0.0001, now );
+		gain.gain.exponentialRampToValueAtTime( big ? 0.14 : 0.08, now + 0.015 );
+		gain.gain.exponentialRampToValueAtTime( 0.001, now + ( big ? 0.4 : 0.12 ) );
+		note.connect( gain ).connect( audio.destination );
+		note.start( now );
+		note.stop( now + 0.45 );
+
+	} catch {}
+
+}
+
 // The countdown's tick (and, higher and longer, its go).
 function beep( go ) {
 
@@ -1601,14 +1684,14 @@ function makeHud( root, on ) {
 	help.hidden = true;
 	root?.append( help );
 	let helpTimer = null;
-	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><button type="button" class="ball-rival" title="Rival: play a match against a car that drives itself, or turn it off for free play">Rival</button><button type="button" class="ball-door"></button><span class="ball-flash"></span>';
+	chip.innerHTML = '<span class="ball-dot"></span><span class="ball-text"></span><button type="button" class="ball-cam" title="Ball cam: the camera keeps the ball in view (Y)">Ball cam</button><button type="button" class="ball-rival" title="Rival: play a match against a car that drives itself, or turn it off for free play">Rival</button><button type="button" class="ball-door"></button><button type="button" class="ball-keys" title="Controls" aria-label="Controls">?</button><span class="ball-flash"></span>';
 	root?.append( chip );
 	const text = chip.querySelector( '.ball-text' );
 	const camButton = chip.querySelector( '.ball-cam' );
 	const doorButton = chip.querySelector( '.ball-door' );
 	const rivalButton = chip.querySelector( '.ball-rival' );
 	const narrow = matchMedia( '( max-width: 520px )' );
-	for ( const [ button, act ] of [ [ camButton, on.cam ], [ doorButton, on.door ], [ rivalButton, on.rival ] ] ) {
+	for ( const [ button, act ] of [ [ camButton, on.cam ], [ doorButton, on.door ], [ rivalButton, on.rival ], [ chip.querySelector( '.ball-keys' ), on.help ] ] ) {
 
 		button.addEventListener( 'click', event => {
 
@@ -1649,13 +1732,26 @@ function makeHud( root, on ) {
 
 		},
 		// The controls on a card, the first time in: for a touch screen or a keyboard.
-		help( touch, rival ) {
+		// (`toggle`: the chip's ? button, which also takes it down, and leaves it up longer.)
+		get helpUp() {
 
+			return ! help.hidden;
+
+		},
+		help( touch, rival, toggle = false ) {
+
+			if ( toggle && ! help.hidden ) {
+
+				clearTimeout( helpTimer );
+				help.hidden = true;
+				return;
+
+			}
 			const rows = touch
-				? [ [ '◀ ▶', 'steer' ], [ 'GAS', 'go' ], [ 'JUMP', 'again in the air to flip' ], [ 'BOOST', 'while the tank lasts' ], [ 'SLIDE', 'power slide' ] ]
-				: [ [ 'W A S D', 'drive' ], [ 'Space', 'jump; again in the air to flip' ], [ 'Shift', 'boost while the tank lasts' ], [ 'Q / E', 'power slide' ], [ 'Y', 'ball cam' ], [ 'G', 'exit' ] ];
+				? [ [ '◀ ▶', 'steer' ], [ 'GAS', 'go' ], [ 'JUMP', 'jump (hold: higher)' ], [ 'JUMP again + ◀ ▶ or GAS', 'flip that way' ], [ 'BOOST', 'fill it on the glowing pads' ], [ 'SLIDE', 'power slide' ] ]
+				: [ [ 'W A S D', 'drive' ], [ 'Space', 'jump (hold: higher)' ], [ 'Space again + W A S D', 'flip that way (A / D: a side dodge)' ], [ 'the other way in a flip', 'cancel it' ], [ 'Shift', 'boost; fill it on the glowing pads' ], [ 'Q / E', 'power slide on the ground, roll in the air' ], [ 'W S / A D in the air', 'tilt / turn' ], [ 'Y', 'ball cam' ], [ 'R', 'reset' ], [ 'G', 'exit' ], [ '?', 'this card' ] ];
 			help.innerHTML = '<b></b><div></div>';
-			help.firstChild.textContent = rival ? 'Ball match: score in the teal goal ahead, beat the amber rival' : 'Ball arena: put the ball in a goal';
+			help.firstChild.textContent = ! rival ? 'Ball arena: put the ball in a goal' : touch ? 'Score in the teal goal, beat the amber rival' : 'Ball match: score in the teal goal ahead, beat the amber rival';
 			for ( const [ key, does ] of rows ) {
 
 				const row = document.createElement( 'span' );
@@ -1668,7 +1764,7 @@ function makeHud( root, on ) {
 			}
 			help.hidden = false;
 			clearTimeout( helpTimer );
-			helpTimer = setTimeout( () => ( help.hidden = true ), 11000 );
+			helpTimer = setTimeout( () => ( help.hidden = true ), toggle ? 30000 : 12000 );
 
 		},
 		helpDone() {
