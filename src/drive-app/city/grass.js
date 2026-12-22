@@ -263,7 +263,10 @@ vGrass = green * mix( 0.86, 1.24, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( 
 	mesh.frustumCulled = false;
 	mesh.raycast = () => {};
 	mesh.receiveShadow = true;
-	mesh.renderOrder = - 1;
+	// (After the ground and leaving no depth: the soft shade in corners, worked out from depth, blackened odd
+	// blades.)
+	material.depthWrite = false;
+	mesh.renderOrder = 1;
 
 	return {
 		mesh,
