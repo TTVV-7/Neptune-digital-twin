@@ -77,6 +77,7 @@ import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
+import { startReflections } from './reflections.js';
 import { longShade, startShade } from './shade.js';
 import { startChase } from './chase.js';
 import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
@@ -141,7 +142,7 @@ if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: tou
 nightLights();
 // Whole blocks in a tower's shade, and less sky at the bottom of a street of them (shade.js).
 longShade();
-const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night } );
+const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
@@ -174,7 +175,7 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false;
-cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.height > - 2 ? sky.dome.material.uniforms.sunShare.value : 0 } ).then( made => {
+cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
@@ -486,11 +487,20 @@ function animals( dt, here, tide ) {
 // beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
+const reflections = startReflections( sky.dome.material.uniforms );
 const moving = movingLights();
 scene.add( moving.points );
 function showTime() {
 
 	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
+
+}
+
+// Changed by a key or a pad's button, which is easily pressed by mistake: said where the driver's looking.
+function sayChip( id ) {
+
+	const [ what, now ] = $( id ).childNodes;
+	hud.flash?.( `${ what.textContent }: ${ now.textContent }` );
 
 }
 
@@ -505,12 +515,13 @@ showTime();
 $( 'time' ).addEventListener( 'click', e => {
 
 	nextTime();
+	if ( ! e.detail ) sayChip( 'time' );
 	e.currentTarget.blur();
 
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime(), sayChip( 'time' );
 
 } );
 
@@ -519,8 +530,11 @@ const undergrounds = () => [ ...( city?.under ? [ { under: city.under } ] : [] )
 
 function light( dt ) {
 
-	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
-	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
+	daytime.update( dt, !! game.here() );
+	const mirrored = reflections.update( dt, daytime.state.hour, weather.flashing );
+	if ( mirrored.again ) scene.environment = sky.refresh();
+	scene.environmentIntensity *= mirrored.share;
+	hazeSun( facadeSun, daytime.state.warmth );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
 	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
@@ -605,12 +619,13 @@ function nextWeather() {
 $( 'weather' ).addEventListener( 'click', e => {
 
 	nextWeather();
+	if ( ! e.detail ) sayChip( 'weather' );
 	e.currentTarget.blur();
 
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyN' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextWeather();
+	if ( e.code === 'KeyN' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextWeather(), sayChip( 'weather' );
 
 } );
 showWeather();
