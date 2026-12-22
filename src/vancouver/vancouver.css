@@ -251,3 +251,12 @@
 	color: var( --muted );
 	font-size: 11px;
 }
+
+/* Beside the Library, not under it. */
+@media ( min-width: 701px ) {
+
+	body.library-open #utilities {
+		left: 312px;
+	}
+
+}

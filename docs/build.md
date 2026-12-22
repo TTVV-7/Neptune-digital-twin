@@ -223,6 +223,12 @@ aren't held to `BUILD_FREE_DAILY`. Keep `src/build-plans.js`'s `LIMITS.supporter
 - Left out of Build: the Neptune project's own models (`public/models`, `MODELS` in config.js), the
   race pieces, and the key prompt.
 
+## Our own Vancouver and Surrey
+
+Inside Vancouver or Surrey the editor opens on our own 3D model, with Google's a button away: buried
+utilities, street classes and the cities' pavement standards are in it, and in Surrey the rules by
+class of street. [vancouver.md](vancouver.md) and [surrey.md](surrey.md) have all of it.
+
 ## Finding your way round the library and the P panel
 
 - **Section links** under the Library's search (`src/library-nav.js`): All, Tools, Sets, then each
