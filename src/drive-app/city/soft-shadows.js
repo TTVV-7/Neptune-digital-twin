@@ -9,8 +9,10 @@ import { ShaderChunk } from 'three';
 //
 // width: the sun's shadow box across (m); depth: its near-to-far length (m); softness: how wide the
 // blur grows per metre from the caster to the ground (0.5 degrees of real sun is about 0.009; a
-// little more reads better on a screen); reach: the widest blur (m).
-export function softShadows( { width, depth, softness = 0.022, reach = 1.6, blockers = 10, taps = 16 } ) {
+// little more reads better on a screen); reach: the widest blur (m), and how far round is looked
+// for what casts: enough for a lamp post or a tree (towers' long shadows are shade.js's), as looking
+// much wider misses a thin post on most pixels and its shadow comes out as scattered specks.
+export function softShadows( { width, depth, softness = 0.022, reach = 0.5, blockers = 12, taps = 16 } ) {
 
 	const f = n => Number( n ).toFixed( 6 );
 	const chunk = ShaderChunk.shadowmap_pars_fragment;
@@ -84,6 +86,9 @@ export function softShadows( { width, depth, softness = 0.022, reach = 1.6, bloc
 
 					}
 					shadow = lit / ${ f( taps ) };
+					// (Fading out toward the box's edge: nothing's shadow pops in as the ride goes along.)
+					vec2 rim = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
+					shadow = mix( 1.0, shadow, smoothstep( 0.0, 0.07, min( rim.x, rim.y ) ) );
 
 				}
 

@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, BasicShadowMap, Box3, Color, Fog, Group, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { BasicShadowMap, Box3, Color, Fog, Group, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -33,6 +33,7 @@ import { buildShops, loadShops } from './shops.js';
 import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
 import { cityLook } from './look.js';
+import { cityTone } from './grade.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
@@ -56,6 +57,7 @@ import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
+import { longShade, startShade } from './shade.js';
 import { startChase } from './chase.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -76,8 +78,7 @@ let DRAW_RANGE = touch ? 1100 : 2200;
 const renderer = new WebGLRenderer( { antialias: true } );
 renderer.setPixelRatio( Math.min( window.devicePixelRatio, 1.5 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
-renderer.toneMapping = ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMapping = cityTone();
 $( 'app' ).append( renderer.domElement );
 
 const scene = new Scene();
@@ -100,6 +101,9 @@ const params = new URLSearchParams( location.search );
 if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: touch ? 0.55 : 0.75 } );
 // The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
 nightLights();
+// Whole blocks in a tower's shade, and less sky at the bottom of a street of them (shade.js).
+longShade();
+const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons' ] );
 if ( shadows ) {
@@ -131,7 +135,7 @@ let look = null;
 let lookOff = false;
 cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.height > - 2 ? sky.dome.material.uniforms.sunShare.value : 0 } ).then( made => {
 
-	if ( lookOff ) return void ( renderer.toneMapping = ACESFilmicToneMapping );
+	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
 	look?.setSize( window.innerWidth, window.innerHeight );
 
@@ -1231,7 +1235,7 @@ const quality = {
 			// The finishing pass (contact shading and the rest), the dearest thing after the walls.
 			look = null;
 			lookOff = true;
-			renderer.toneMapping = ACESFilmicToneMapping;
+			renderer.toneMapping = cityTone();
 
 		},
 		() => {
@@ -1461,6 +1465,7 @@ renderer.setAnimationLoop( time => {
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
+	shade.update( camera, city, outskirts );
 	if ( look ) look.render();
 	else renderer.render( scene, camera );
 
@@ -1479,7 +1484,7 @@ window.cityDrive = { chase, damage, weather, daytime, scene, camera, driver, mod
 
 	return look;
 
-}, sky, lights, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
+}, sky, lights, shade, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
 // (`from`: looked for down from that height, as under a roof or the ground.)

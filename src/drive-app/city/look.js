@@ -1,9 +1,10 @@
+import { GRADE } from './grade.js';
 import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
 // City Drive's finishing pass, on a computer (not a phone or tablet, whose graphics memory the main
 // game learned to spare, Dec 16): contact shading where walls meet the pavement, in corners and
-// under awnings (N8AO, ISC licence), the picture tone-mapped from HDR (AgX, so bright sky and sun on
-// pale walls don't clip), a touch more contrast and saturation, a faint vignette, and SMAA for the
+// under awnings (N8AO, ISC licence), the picture brought from HDR to the screen (grade.js, the same on a
+// phone, so bright sky and sun on pale walls don't clip), a faint vignette, and SMAA for the
 // jagged edges. Looking toward the sun, god rays: its light streaming out past the towers' edges and
 // through the trees (a radial blur of the picture's brightest sky toward the sun, so what's dark in
 // front of it cuts the rays into shafts), only drawn while the sun's near the view and faded as the
@@ -58,12 +59,12 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			} };
 
 		}
-		const tone = new pp.ToneMappingEffect( { mode: pp.ToneMappingMode.ACES_FILMIC } );
+		const grade = new pp.Effect( 'CityGrade', `uniform float exposure;
+${ GRADE }
+void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor ) { outputColor = vec4( cityGrade( inputColor.rgb * exposure ), inputColor.a ); }`, { blendFunction: pp.BlendFunction.NORMAL, uniforms: new Map( [ [ 'exposure', new Uniform( 1 ) ] ] ) } );
 		const effects = new pp.EffectPass( camera,
-			tone,
-			new pp.BrightnessContrastEffect( { brightness: 0.02, contrast: 0.1 } ),
-			new pp.HueSaturationEffect( { saturation: 0.15 } ),
-			new pp.VignetteEffect( { offset: 0.35, darkness: 0.35 } ),
+			grade,
+			new pp.VignetteEffect( { offset: 0.35, darkness: 0.28 } ),
 		);
 		composer.addPass( effects );
 		composer.addPass( new pp.EffectPass( camera, new pp.SMAAEffect() ) );
@@ -75,6 +76,7 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 			render() {
 
 				rays?.update();
+				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
 				bloom.enabled = dark() > 0.05;
 				composer.render();
 
