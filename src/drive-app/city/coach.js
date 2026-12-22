@@ -437,6 +437,8 @@ const CSS = `
 @media ( max-width: 760px ) { #coach { bottom: 210px; max-width: calc( 100vw - 32px ); } }
 /* A touch screen's buttons have the bottom: near the top there, in what room there is (place). */
 body.touch #coach { bottom: auto; top: 200px; max-width: min( 300px, calc( 100vw - 100px ) ); padding: 5px 4px 5px 14px; font-size: 15px; }
+/* (No room for both on a phone: the goal's back when the hint's done.) */
+body.touch:has( #coach:not( [hidden] ) ) #goal { visibility: hidden; }
 body.touch #coach.nice { padding: 8px 14px; }
 body.touch #coach button { width: 34px; height: 34px; }
 #coach-said { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset( 50% ); white-space: nowrap; }
@@ -528,7 +530,7 @@ export function createKeysCard( { keyOpens = () => true, handbrake = () => false
 		if ( event.ctrlKey || event.metaKey || event.altKey ) return;
 		const open = ! root.hidden;
 		const mark = event.key === '?' && ! event.repeat;
-		if ( open ? ! mark && event.code !== 'Escape' : ! mark || ! keyOpens() || window.cityLoad?.active || /^(INPUT|TEXTAREA|SELECT)$/.test( event.target?.tagName ) ) return;
+		if ( open ? ! mark && event.code !== 'Escape' : ! mark || ! keyOpens() || window.cityLoad?.active || document.querySelector( 'dialog[open]' ) || /^(INPUT|TEXTAREA|SELECT)$/.test( event.target?.tagName ) ) return;
 		event.preventDefault();
 		event.stopImmediatePropagation();
 		toggle( ! open );
@@ -593,11 +595,11 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 
 	// Nothing else is over the view or being said: the menu, the map, a message.
 	const flash = document.querySelector( '#hud .dhud-flash' );
-	const free = () => ! card.open && $( 'menu' ).hidden && $( 'bigmap' ).hidden && $( 'note' ).hidden && ( ! flash || flash.hidden ) && ! window.cityLoad?.active;
+	const free = () => ! card.open && $( 'menu' ).hidden && $( 'bigmap' ).hidden && $( 'note' ).hidden && ! document.querySelector( 'dialog[open], #best-card:not( [hidden] ), #toast:not( [hidden] )' ) && ( ! flash || flash.hidden ) && ! window.cityLoad?.active;
 
 	// On a touch screen, the first place under the chips at the top that's clear of the buttons and
 	// readouts, whatever their layout: in the middle if there's room, else off to a side.
-	const TAKEN = '#chips button, #side button, #map, #damage, #wanted, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
+	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
 	const MARGIN = 6;
 	function place() {
 
@@ -607,7 +609,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 		// (offsetWidth, not its rect: that's still moving as it comes in.)
 		const { offsetWidth: width, offsetHeight: height } = box;
 		const middle = ( innerWidth - width ) / 2;
-		for ( let top = 12; top < innerHeight * 0.75 - height; top += 6 ) for ( let aside = 0; aside < middle; aside += 8 ) for ( const left of [ middle - aside, middle + aside ] ) {
+		for ( let top = 12; top < innerHeight * 0.8 - height; top += 6 ) for ( let aside = 0; aside < middle; aside += 8 ) for ( const left of [ middle - aside, middle + aside ] ) {
 
 			if ( taken.some( rect => left < rect.right + MARGIN && rect.left < left + width + MARGIN && top < rect.bottom + MARGIN && rect.top < top + height + MARGIN ) ) continue;
 			box.style.left = `${ Math.round( left + width / 2 ) }px`;

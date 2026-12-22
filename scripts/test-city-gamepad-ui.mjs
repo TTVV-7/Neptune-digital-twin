@@ -157,10 +157,26 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 
 	} );
 
+	test( 'a dialog over the menu is gone through, and B shuts it, not the menu', async () => {
+
+		await page.click( '#menu .to-board' );
+		await page.waitForSelector( '#leaderboard[open]' );
+		await get( () => document.activeElement.blur() );
+		await tap( 13 );
+		assert.equal( await get( () => !! document.activeElement.closest( '#leaderboard' ) ), true );
+		await tap( 1 );
+		assert.equal( await get( () => document.getElementById( 'leaderboard' ).open ), false );
+		assert.ok( await page.isVisible( '#menu' ) );
+		await get( () => document.activeElement.blur() );
+
+	} );
+
 	test( 'the D-pad moves through the menu, a list steps, and A ticks', async () => {
 
 		await tap( 13 );
 		assert.equal( await get( () => document.activeElement.id ), 'go' );
+		await tap( 12 );
+		assert.equal( await get( () => document.activeElement.id ), 'goals' );
 		await tap( 12 );
 		assert.equal( await get( () => document.activeElement.id ), 'police' );
 		await tap( 0 );

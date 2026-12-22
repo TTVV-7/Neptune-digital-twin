@@ -104,7 +104,7 @@ async function shot( page, name ) {
 const over = page => page.evaluate( () => {
 
 	const box = document.getElementById( 'coach' ).getBoundingClientRect();
-	const hits = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #chips button, #damage, #wanted, #credit, #keys-chip, .dhud-cluster' ) ].filter( b => b.checkVisibility() ).filter( b => {
+	const hits = [ ...document.querySelectorAll( '#side button, #you, .dhud-touch button, #steer-stick, #map, #chips button, #damage, #wanted, #credit, #keys-chip, .dhud-cluster' ) ].filter( b => b.checkVisibility() ).filter( b => {
 
 		const q = b.getBoundingClientRect();
 		return box.left < q.right && q.left < box.right && box.top < q.bottom && q.top < box.bottom;

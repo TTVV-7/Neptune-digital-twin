@@ -461,10 +461,13 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 
 	const visible = el => el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null;
 	// (Not the box to type a place in, nor its button: there's nothing to type with.)
-	const controls = () => [ ...$( 'menu' ).querySelectorAll( 'button, select, summary, input' ) ]
+	// The leaderboard and your account (you.js) are dialogs over the menu: gone through as it is.
+	const dialog = () => document.querySelector( 'dialog[open]' );
+	const list = () => dialog() ?? $( 'menu' );
+	const controls = () => [ ...list().querySelectorAll( 'button, select, summary, input' ) ]
 		.filter( el => ! el.disabled && ! el.closest( '#anywhere' ) && ( el.matches( 'summary' ) || ! el.closest( 'details:not( [open] )' ) ) && visible( el ) );
-	const main = () => $( 'resume' ).hidden ? $( 'go' ) : $( 'resume' );
-	const focused = () => $( 'menu' ).contains( document.activeElement ) ? document.activeElement : null;
+	const main = () => dialog() ? controls()[ 0 ] : $( 'resume' ).hidden ? $( 'go' ) : $( 'resume' );
+	const focused = () => list().contains( document.activeElement ) && document.activeElement !== dialog() ? document.activeElement : null;
 
 	// A list stepped through says it's changed once it's left or A is pressed, not at every step: the
 	// city's is loaded when it changes, which takes a while.
@@ -500,9 +503,9 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 
 		const at = focused();
 		if ( x && at?.matches( 'select, input[type="range"]' ) ) return nudge( at, x );
-		const list = controls();
-		const i = list.indexOf( at );
-		const next = i < 0 ? main() : list[ Math.max( 0, Math.min( list.length - 1, i + ( x || y ) ) ) ];
+		const all = controls();
+		const i = all.indexOf( at );
+		const next = i < 0 ? main() : all[ Math.max( 0, Math.min( all.length - 1, i + ( x || y ) ) ) ];
 		next?.focus();
 
 	}
@@ -514,7 +517,9 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 		const enter = $( 'enter' );
 		const go = down.includes( BUTTON.start ), a = down.includes( BUTTON.a );
 		if ( $( 'warmup' ) ) return void ( enter && ( go || a ) && enter.click() );
-		if ( $( 'menu' ).hidden ) return;
+		const over = dialog();
+		if ( over && down.some( i => [ BUTTON.b, BUTTON.view, BUTTON.start ].includes( i ) ) ) return void over.close();
+		if ( ! over && $( 'menu' ).hidden ) return;
 		// The D-pad or the left stick, held to go on.
 		const left = deadZone( pad.axes[ 0 ] ?? 0, pad.axes[ 1 ] ?? 0 );
 		const name = Object.keys( STEPS ).find( key => now[ BUTTON[ key ] ] )
@@ -548,7 +553,7 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 
 	// --- each frame ---
 
-	const where = () => card.open ? 'card' : ! $( 'bigmap' ).hidden ? 'map' : driver.active ? 'drive' : game.walking ? 'foot' : 'menu';
+	const where = () => card.open ? 'card' : dialog() ? 'menu' : ! $( 'bigmap' ).hidden ? 'map' : driver.active ? 'drive' : game.walking ? 'foot' : 'menu';
 	let place = null;
 	function update( dt ) {
 
