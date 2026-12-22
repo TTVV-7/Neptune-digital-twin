@@ -132,6 +132,8 @@
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",
     "test:city-main-game-ui": "node --test scripts/test-city-main-game-ui.mjs",
+    "test:city-coach": "node --test scripts/test-city-coach.mjs",
+    "test:city-coach-ui": "node --test scripts/test-city-coach-ui.mjs",
     "test:build-worker": "node --test scripts/test-build-worker.mjs",
     "test:build-admin": "node --test scripts/test-build-admin.mjs",
     "test:build-ui": "node --test scripts/test-build-ui.mjs",
