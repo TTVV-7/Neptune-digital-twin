@@ -56,6 +56,8 @@ const MIX = {
 	boroughs: { deli: 17, pizza: 7, nails: 7, laundry: 8, cleaners: 4, barber: 8, pharmacy: 4, bank: 2, bar: 5, diner: 3, restaurant: 11, cafe: 5, hardware: 4, liquor: 4, phones: 4, discount: 5, florist: 2, boutique: 2, vacant: 5, shutter: 9 },
 };
 
+// (The map now and then puts another city's branch here, by its name.)
+const ELSEWHERE = /[\s-](miami|chicago|boston|los angeles|las vegas|san francisco|dallas|houston|atlanta|seattle|london|lisbon|dubai|toronto|philadelphia)\)?$/i;
 // The names of the made-up ones: words in one picture with the rest of the signs' (york-words.js).
 export const NAMES = {
 	deli: [ 'DELI & GROCERY', 'GOURMET DELI', 'STAR DELI', 'LUCKY DELI', 'CORNER GROCERY', 'FINEST DELI' ], market: [ 'FOOD MARKET', 'FRUIT & VEGETABLES' ], florist: [ 'FLOWERS' ],
@@ -275,7 +277,7 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 	yield;
 
 	// --- the real shops --------------------------------------------------------------------------------
-	const real = ( shops ?? [] ).map( ( [ x, y, name, kind, room ] ) => [ x / 10, y / 10, { name, kind, room } ] );
+	const real = ( shops ?? [] ).filter( shop => ! ELSEWHERE.test( shop[ 2 ] ) ).map( ( [ x, y, name, kind, room ] ) => [ x / 10, y / 10, { name, kind, room } ] );
 	const baysNear = spread( walls.flatMap( wall => wall.bays.filter( bay => ! bay.use ).map( bay => [ bay.x, bay.y, bay ] ) ) ), found = [];
 	for ( const [ s, [ x, y, shop ] ] of real.entries() ) {
 
