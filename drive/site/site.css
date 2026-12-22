@@ -205,3 +205,83 @@
 			margin: 0;
 			overflow-wrap: anywhere;
 		}
+		/* The pages for what people search for (topics.js), the cities' and the other languages': their
+		   pictures, the box that takes an address, and a table that scrolls on a phone. */
+		.shot {
+			display: block;
+			width: 100%;
+			height: auto;
+			margin: 26px 0 0;
+			border-radius: 14px;
+			background: var( --chip );
+		}
+		.cards .shot {
+			margin: 0 0 12px;
+			border-radius: 8px;
+		}
+		.ways {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 16px;
+		}
+		.find label {
+			display: block;
+			margin-bottom: 8px;
+			font-weight: 750;
+		}
+		.find div {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 12px;
+		}
+		.find input {
+			flex: 1 1 260px;
+			min-width: 0;
+			padding: 13px 16px;
+			border: 1px solid rgba( 255, 255, 255, 0.4 );
+			border-radius: 14px;
+			background: rgba( 0, 0, 0, 0.35 );
+			color: var( --ink );
+			font: 18px/1.2 var( --font );
+		}
+		.find button {
+			border: 0;
+			cursor: pointer;
+		}
+		.scroll {
+			overflow-x: auto;
+		}
+		table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: 15px;
+		}
+		th,
+		td {
+			padding: 10px 12px;
+			border-bottom: 1px solid var( --line );
+			text-align: left;
+			vertical-align: top;
+		}
+		.play {
+			white-space: nowrap;
+		}
+		@media ( max-width: 480px ) {
+			.top .brand {
+				white-space: nowrap;
+				font-size: 18px;
+			}
+			.top .brand img {
+				width: 26px;
+				height: 26px;
+				margin-right: 6px;
+			}
+			table {
+				font-size: 14px;
+			}
+			th,
+			td {
+				padding: 8px 8px 8px 0;
+			}
+		}
