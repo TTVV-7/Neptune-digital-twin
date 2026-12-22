@@ -84,7 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -5965,7 +5965,7 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
@@ -6061,6 +6061,9 @@ describe( 'Where people drop in: the cells', () => {
 		assert.equal( checkPlaces( golden, [] ), null );
 		assert.equal( checkPlaces( Array( PLACES_PER_POST + 1 ).fill( golden ), [ [ 'dropin', 'other', 20 ] ] ), null );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'golden-gate', 1 ] ] ) ), [ golden ] );
+		// City Drive's start of driving is a drop-in on the Earth; its other counts aren't.
+		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'city', 'driving', 1 ], [ 'city', 'play', 60 ] ] ) ), [ golden ] );
+		assert.deepEqual( checkPlaces( [ golden ], [ [ 'city', 'play', 60 ] ] ), [] );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'moon', 1 ] ] ) ), [ tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden, golden, tycho ], [ [ 'dropin', 'other', 2 ], [ 'dropin', 'moon', 1 ] ] ) ), [ golden, tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden ], [ [ 'play', 'go-kart', 60 ] ] ) ), [] );

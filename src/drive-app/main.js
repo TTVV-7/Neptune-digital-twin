@@ -69,7 +69,7 @@ import { createProgress, onLevelChange } from './progress.js';
 import { ACHIEVEMENTS, ridesOf } from './achievement-rules.js';
 import { onFeatsChange } from './feats.js';
 import { setUpProfile } from './profile.js';
-import { cityUrl, formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
+import { cityCan, cityUrl, formatLatLon, LINK_PARAMS, linkedPlace, rememberPlace, SPOTS, storage, worldOf } from './places.js';
 import { playLink } from './play-links.js';
 import { createLive, flagsOf, velocityOf, worldsOf } from './live.js';
 import { createStats } from './stats.js';
@@ -3760,7 +3760,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			}
 
 			stats.add( 'no_ground_why', floor === null ? 'nothing' : 'deep' );
-			noGround( drop.counted ? 'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.' : 'There\'s no 3D map at this spot yet. Try somewhere else.' );
+			noGround( drop.counted ? 'There\'s no 3D map at this spot yet, so that drop-in didn\'t count.' : 'There\'s no 3D map at this spot yet.', 'no_ground', { city: floor === null ? place : null } );
 			return;
 
 		}
@@ -4457,14 +4457,30 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	// A drop-in that can't go on: back to the globe, saying why, and counted as `problem` (none when
 	// it's counted already) for the play stats.
-	function noGround( message, problem = 'no_ground' ) {
+	function noGround( message, problem = 'no_ground', { city = null } = {} ) {
 
 		if ( problem ) stats.add( 'problem', problem );
 		state.drop = null;
 		removeVehicle();
 		screens.hideLoading();
-		screens.toast( message, 7000 );
+		if ( cityCan( city ) ) {
+
+			// City Drive builds its ground from the open map, which is there where Google's 3D isn't.
+			stats.add( 'city', 'offer' );
+			screens.toast( message, 20000, { label: 'Drive here in City Drive, free', onClick: () => { stats.add( 'city', 'offer_open' ); toCity( city ); } } );
+
+		} else screens.toast( message, 7000 );
 		toGlobe( { fromHere: true } );
+
+	}
+
+	// Off to City Drive at `place` (its own menu without one), counted, this visit's token left for
+	// its page to count its driving with.
+	function toCity( place ) {
+
+		stats.add( 'city', 'open' );
+		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
+		location.assign( cityUrl( place ) );
 
 	}
 
@@ -5761,9 +5777,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// City Drive at the pin (or its own menu), for the used-up notice (boot.js).
 		goCity: () => {
 
-			stats.add( 'city', 'open' );
-			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
-			location.assign( cityUrl( globe.pin && ! offEarth() ? globe.pin : null ) );
+			toCity( globe.pin && ! offEarth() ? globe.pin : null );
 
 		},
 		// The pass's sheet, opened from the used-up notice's pitch (boot.js), counted as that.
