@@ -10,6 +10,11 @@ const { Group } = await import( 'three' );
 const { rideIn } = await import( '../src/drive-app/city/dress.js' );
 const { smashing, smashWith, startSmash } = await import( '../src/drive-app/city/smash.js' );
 const { cityLights } = await import( '../src/drive-app/city/lighting.js' );
+const { kerbKit } = await import( '../src/drive-app/city/kerb-kit.js' );
+const { SMASH } = await import( '../src/drive-app/city/smash.js' );
+const { furnish } = await import( '../src/drive-app/city/street-things.js' );
+const { buildNet } = await import( '../src/drive-app/city/roadnet.js' );
+const { roadGrid } = await import( '../src/drive-app/city/build.js' );
 
 const thing = ( e, n, name = 'bin' ) => ( { e, n, y: 0, name, hide() {}, make: () => null } );
 
@@ -65,5 +70,54 @@ test( "a square's lamps join the city's lights and leave them", () => {
 	assert.ok( Math.abs( joined.heads.geometry.attributes.position.getX( 0 ) ) < 20 );
 	joined.leave();
 	assert.deepEqual( lights.glowing, [ lights.heads ] );
+
+} );
+
+test( "each of the kerb's things stands on the ground, can be hit, and is light enough to have many of", () => {
+
+	for ( const [ name, g ] of Object.entries( kerbKit() ) ) {
+
+		assert.ok( g?.attributes.position && g.attributes.color && g.attributes.leaf, name );
+		assert.ok( SMASH[ name ]?.[ 0 ], name );
+		g.computeBoundingBox();
+		const { min, max } = g.boundingBox;
+		assert.ok( Math.abs( min.y ) < 0.03 && max.y < 4.2, `${ name } ${ min.y } to ${ max.y }` );
+		assert.ok( g.attributes.position.count / 3 < 1300, `${ name }: ${ g.attributes.position.count / 3 } triangles` );
+		for ( const v of g.attributes.position.array ) assert.ok( Number.isFinite( v ), name );
+
+	}
+
+} );
+
+test( "a country's streets get its own things, off the road and out of the buildings", () => {
+
+	// A small town of blocks 80 m apart, shops along every street.
+	const roads = [];
+	for ( let k = - 4; k <= 4; k ++ ) for ( let i = - 4; i < 4; i ++ ) roads.push( [ [ i * 800, k * 800, i * 800 + 800, k * 800 ], 10, 'major' ], [ [ k * 800, i * 800, k * 800, i * 800 + 800 ], 10, 'major' ] );
+	const fronts = [];
+	for ( let e = - 300; e <= 300; e += 10 ) for ( let n = - 300; n <= 300; n += 20 ) fronts.push( { at: [ e, n ], out: [ 0, 1 ], right: [ 1, 0 ], width: 6, room: 'goods', kind: 'shop', door: 3, shut: true } );
+	const block = v => { const m = ( v % 80 + 80 ) % 80; return m > 11 && m < 69; };
+	const built = ( e, n ) => block( e ) && block( n );
+	const town = ( region, extra = {} ) => {
+
+		const city = { roads, props: { lamp: [ 90, 400 ] }, origin: [ 45, 0 ], ...extra }, placed = {}, road = roadGrid( { roads } );
+		furnish( { city, built, net: buildNet( city, [] ), coats: [ 0xffffff ], fronts: { region, fronts }, put: ( name, e, n ) => {
+
+			assert.ok( ! road( e, n, 0.1 ) && ! built( e, n ), `${ region } ${ name } at ${ e }, ${ n }` );
+			placed[ name ] = ( placed[ name ] ?? 0 ) + 1;
+			return true;
+
+		} } );
+		return placed;
+
+	};
+
+	const us = town( 'us' ), york = town( 'us', { region: 'nyc' } ), uk = town( 'uk' ), south = town( 'uk', { origin: [ - 34, 151 ] } ), fr = town( 'fr' ), jp = town( 'jp' );
+	assert.ok( us.nameblades > 40 && us.newsstand && us.bikehoops && ! us.phonebox && ! us.adcolumn && ! us.steamstack, JSON.stringify( us ) );
+	assert.ok( york.steamstack, JSON.stringify( york ) );
+	assert.ok( uk.phonebox && ! uk.nameblades && ! uk.newsstand, JSON.stringify( uk ) );
+	assert.ok( ! south.phonebox && south.bikehoops, JSON.stringify( south ) );
+	assert.ok( fr.adcolumn && fr.newsstand && ! fr.phonebox, JSON.stringify( fr ) );
+	assert.ok( jp.rail && jp.bikehoops && ! jp.phonebox && ! jp.newsstand, JSON.stringify( jp ) );
 
 } );

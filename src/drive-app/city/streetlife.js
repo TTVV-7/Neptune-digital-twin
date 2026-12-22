@@ -2,13 +2,15 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
+import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
 import { paint } from './models.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { furnish, streetKit } from './street-things.js';
 
 // The small things of the sidewalks and parks:
 // - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
-// - litter bins and newspaper boxes by the bus stops and lamps, the odd red mailbox;
+// - litter bins and newspaper boxes by the bus stops and lamps, the odd red mailbox, parked bikes,
+//   pay stations, maps and power cabinets, and a name sign at each corner (kerb-kit.js);
 // - outside the shops: sandwich boards, and tables and chairs outside the cafés and restaurants;
 // - buskers: a player with an open case and an amp, and a few people stopped to listen;
 // - in the parks: picnic tables, flower beds, benches and bins, shrubs, people, and playgrounds
@@ -114,7 +116,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const group = new Group();
 	group.name = 'streetlife';
 	const material = paintedMaterial();
-	const parts = fronts?.count ? { ...kit(), ...streetKit() } : kit();
+	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit() } : { ...kit(), ...kerbKit() };
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
@@ -193,8 +195,25 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		const roll = hash( i, 11 );
 		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
 		if ( spot ) put( roll < 0.07 ? 'mailbox' : 'bin', spot[ 0 ], spot[ 1 ], spot[ 3 ] + Math.PI );
+		// (On the lamp's other side. A built place's own are street-things.js's.)
+		if ( fronts || roll < 0.4 ) return;
+		const other = kerbside( e, n, 1.05, - 3, 14 );
+		if ( ! other || ! onWalk?.( other[ 0 ], other[ 1 ] ) || built( other[ 0 ] - Math.sin( other[ 3 ] ) * 1.4, other[ 1 ] - Math.cos( other[ 3 ] ) * 1.4 ) ) return;
+		const pick = ( hash( i, 12 ) * 100 ) | 0, away = other[ 3 ] + Math.PI;
+		if ( pick < 34 ) for ( const k of [ - 0.5, 0.5 ] ) put( hash( i, 13 + k ) < 0.5 ? 'bikehoops' : 'bikehoops2', other[ 0 ] + Math.sin( other[ 2 ] ) * k, other[ 1 ] + Math.cos( other[ 2 ] ) * k, away );
+		else if ( pick < 54 ) put( 'recycle', other[ 0 ], other[ 1 ], away );
+		else if ( pick < 74 ) put( 'paypost', other[ 0 ], other[ 1 ], away );
+		else if ( pick < 86 ) put( 'mapboard', other[ 0 ], other[ 1 ], other[ 2 ] + Math.PI / 2 );
+		else put( 'cabinet', other[ 0 ], other[ 1 ], away, CABINETS[ i % CABINETS.length ] );
 
 	} );
+	if ( ! fronts ) for ( const junction of net?.junctions ?? [] ) {
+
+		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ) );
+		if ( spot ) put( NAME_SIGNS.us, ...spot );
+
+	}
+
 
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
 
