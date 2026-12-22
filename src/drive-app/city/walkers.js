@@ -163,16 +163,16 @@ function crowdPaint( { bones, map } ) {
  * @param at the ground's height at (east, north)
  * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building; roadsNear
  *   whether it's on a road; region the place's (regions.js);
- *   stands where people stand about (plazas.js)
+ *   stands where people stand about (plazas.js), past( e, n ) how far from the kerb they keep there, to get by what's in the way (new-york-kerb.js)
  */
-export function buildWalkers( crowd, net, at, { onWalk = () => false, built = () => false, roadsNear = () => false, region = null, stands = [] } = {} ) {
+export function buildWalkers( crowd, net, at, { onWalk = () => false, built = () => false, roadsNear = () => false, region = null, stands = [], past = null } = {} ) {
 
 	const { count: most, apart, least = 0.18 } = THRONGS[ region ] ?? { count: COUNT };
 
 	const group = new Group();
 	group.name = 'walkers';
 	const { material, depth } = crowdPaint( crowd );
-	const strollers = createStrollers( net, most, REACH, ( e, n, leaping ) => built( e, n ) || ! leaping && roadsNear( e, n ), Math.random, apart, { stands, most: TOUCH ? 28 : 170 } );
+	const strollers = createStrollers( net, most, REACH, ( e, n, leaping ) => built( e, n ) || ! leaping && roadsNear( e, n ), Math.random, apart, { stands, most: TOUCH ? 28 : 170, past } );
 	const { folk } = strollers, kinds = Math.min( KINDS, crowd.kinds.length );
 	const meshes = Array.from( { length: kinds }, ( _, kind ) => {
 
