@@ -2055,8 +2055,8 @@ coming it reads "Loading Mars…" ("Loading the Moon…"), busy (`aria-busy`). I
 the Solar System, the Sun with Mercury, Venus, the Earth and the Moon, Mars and Phobos (on Mars's
 pivot, as the Moon is on the Earth's: `parent` in orrery-bodies.js), the asteroid belt with
 Vesta and Ceres, and Jupiter, Saturn (with its rings), Uranus and Neptune, not to scale, the planets
-going round and turning (none of it with the system asking for less motion), drawn over the page's
-stars. It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
+going round and turning (none of it with the system asking for less motion), drawn over the real
+sky (**Its look**, below). It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
 tag or its body in the scene, which a drag turns and a scroll or pinch zooms), **is driven to at
 once**: the orrery closes on that world's globe, where you pick a place, with no sheet in between
 (the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). But
@@ -2072,8 +2072,9 @@ spots (each flying the globe to it there), your party's friends there (**Join**,
 for one looking at it from its globe), and **Drive on Mars** (or **Back to the Earth** for the
 world you're on, which also stops a switch to another still loading). The giants have "no ground to
 drive on": their sheets say so, with no Drive (none is "not in the game yet" since Venus). On a phone
-held upright the eight worlds' buttons are two rows of four, each 48 px tall; on its side,
-one row. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the Earth's: `realGravity`)
+held upright the thirteen worlds' buttons, each a little picture of its world, are one row that
+scrolls sideways, the one picked kept in view, so the scene keeps most of the screen; on its side
+they're six across. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the Earth's: `realGravity`)
 and says it's driven in the Moon's. While
 this visit's Earth drives are spent the Earth's sheet says so ("The Earth is used up for today"),
 and its Drive shows the [used-up notice](#what-a-visit-costs-and-how-its-capped) as the Earth
@@ -2083,7 +2084,7 @@ the squeezed size, and each body goes round it by Kepler's equation, faster near
 is the most lopsided, Ceres's the most tilted). The giants carry their biggest moons, and Mars
 Deimos as well as Phobos: Io, Europa, Ganymede and Callisto round Jupiter, Titan round Saturn (in its
 rings' plane), and Triton round Neptune (backwards), each on its own drawn orbit round its planet,
-mottled in its colours (they've no pictures), "not in the game yet". A planet's sheet lists its moons
+with its own picture (fetched once its planet or it is picked), "not in the game yet". A planet's sheet lists its moons
 ("Its moons"), and a moon's its planet and sisters, each a button that picks it as the scene does;
 a moon's facts give what it goes round in place of its distance from the Sun. Over the whole family a
 moon's tag is hidden (its planet's would cover it) and only a direct hit picks it; once its planet's
@@ -2158,20 +2159,37 @@ Earth's says Discoveries are on the other four.
   half the height at most, its words scrolling and Drive kept in view; on its side (520 px tall or
   less) the sheet runs down the right, 42% of the width. A touch screen's hint says "Drag to turn,
   pinch to zoom".
+- **Its look (since 2026-12-22, `orrery-look.js`).** All of it is drawn straight to the page's one
+  canvas: no bloom or other pass, and no second render target, for phones' memory. The Sun boils, with
+  a corona; every planet has its real picture (the giants too), lit from the Sun with a soft dusk line and
+  its own air at the edge; the Earth has clouds that drift and shade the ground, the Sun's glint on the
+  sea, and its cities' lights at night; Saturn's rings are the real ones, and shade the planet and are
+  shaded by it; the belt is tumbling rocks and dust, with the Kuiper belt past Neptune and a comet
+  whose tails point away from the Sun. Behind is the real sky: the Milky Way with 6,000 real
+  stars, drawn as points so they're sharp at any size. A body's orbit is brightest just behind it. A
+  body picked is seen from its lit side, turned to show the dusk line, and after 0.45 s its ground's
+  relief is fetched (`<id>-relief.webp`), with a 4096 px picture on a computer from the world's own files,
+  for one world at a time (`sharpen`, `dull`). **On a small screen** (`smallScreen()`) every picture is
+  halved before it reaches the graphics chip, the 4096 px ones aren't fetched, and the scene is freed
+  when the orrery closes, to be built again the next time.
 - **Its files.** It's a chunk of its own, script and styles (`src/drive-app/orrery.js`,
-  `orrery.css`, its bodies' facts in `orrery-bodies.js`, the drivable ones' names, radii and
+  `orrery-look.js`, `orrery.css`, its bodies' facts in `orrery-bodies.js`, the drivable ones' names, radii and
   gravity from worlds.js), loaded the first time it's opened, so nothing of it is in the page's first
   load; its pictures are fetched then too, from `/orrery/`: `earth.webp`, `moon.webp`, `mars.webp`,
   `vesta.webp` and `ceres.webp`, 1024 × 512 each, and Vesta's and Ceres's shapes
   (`vesta-height.bin`, `ceres-height.bin`, 360 × 180 signed 16-bit heights a degree apart, 129,600
-  bytes each, in each world's own steps), about 640 kB in all, and none of any world's own files.
+  bytes each, in each world's own steps), and what `scripts/make-orrery-detail.mjs` makes: the giants, their
+  moons, the rings, the Earth's clouds and lights, the reliefs, the Milky Way and `stars.bin`, and the
+  worlds' buttons' pictures (`thumbs.webp`). Those are 3.6 MB in all, but the moons' and the reliefs wait
+  till they're needed.
   `node scripts/make-orrery.mjs` makes them: the Moon's, Mars's, Vesta's and Ceres's from the
   game's own pictures and heights (`drive/public/<world>/`, so the same NASA maps with the same
   credits), and the Earth's from NASA's Blue Marble (NASA Visible Earth, public domain) as the
   three-globe package (2.45.6, on npm) has it, fetched by the script, or a copy given with
   `--earth=`: in the game the Earth is Google's tiles, which can't be used as a picture like that.
-  The giants are drawn in the page. The scene is built the first time it opens
-  and kept for the visit (freed as the page goes, `pagehide`).
+  `make-orrery-detail.mjs`'s sources are listed at its top (Solar System Scope's pictures are
+  CC BY 4.0, and credited in the orrery's corner). The scene is built the first time it opens
+  and, on a computer, kept for the visit (freed as the page goes, `pagehide`).
 - **The world.** A Drive is main.js's `setWorld`, as the switch before it was: under reduced
   motion the globe's put at the world's orbit at once rather than flown in over 2.2 s.
   `window.drive.orrery` (`open()`, `close()`, `isOpen`) is there for the tests.
@@ -2278,9 +2296,9 @@ numbers in `rocket-rules.js`; it fetches nothing new but the two worlds' small o
 5. **The page**: its icon in `drive/index.html`'s **Worlds** button (`.worlds-open`, an
    `<svg data-icon="<id>">`), its credit (`#<id>-credit`, with the class `world-credit`), and a
    word of it in the panel's words, the FAQ and About. **The orrery**: its entry in
-   `orrery-bodies.js` (`DRIVE_BODIES` follows `WORLD_IDS`; its icon in `ICONS`, where it is in the
-   Solar System) and its picture, `drive/public/orrery/<id>.webp` (`scripts/make-orrery.mjs`, and a
-   `-height.bin` for a world far from round).
+   `orrery-bodies.js` (`DRIVE_BODIES` follows `WORLD_IDS`; where it is in the Solar System) and its picture, `drive/public/orrery/<id>.webp` (`scripts/make-orrery.mjs`, and a
+   `-height.bin` for a world far from round), its `<id>-relief.webp`
+   and the buttons' `thumbs.webp`, made again with it in (`scripts/make-orrery-detail.mjs`).
 6. **Its pages**: `drive/site/<id>.js` with its pages' words and its `<WORLD>_SITE`, in `build.js`'s
    `WORLD_SITES` (the build stops if a world in `OFF_EARTH` has none), a `<!-- <id> places -->`
    marker in `drive/index.html`, and its cards (`WORLD_CARDS` and its shots in
@@ -7666,6 +7684,15 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
   day an address, as before. Everyone starts with their try unused, past players too.
+- **Part of the main game** (src/drive-app/city/you.js, since 2026-12-22): the same level, XP, coins,
+  nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
+  or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
+  a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
+  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
+  find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
+  them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
+  `city`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -7981,7 +8008,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `goal`, `board`, `you`, `globe` | City Drive opened and driven, each once a visit, and seconds driven (`play`), since 2026-12-21; goals done, and its leaderboard, account sheet and way back to the globe opened, since 2026-12-22 |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |
@@ -11242,11 +11269,8 @@ other planets?") and from each other. The home page's title stays the Earth's.
 ### What a search engine reads
 
 - **The home page's head** (`drive/index.html`). A title that says what it is ("World Drive – Drive
-  Anywhere on Earth in 3D | Free Browser Driving Game"; with the Moon it would be over 70
-  characters, so the other worlds are in the description instead) and a description of about 160
-  characters, the most important first ("Drive anywhere on Earth in photorealistic 3D, or on the
-  Moon, Mars, Vesta and Ceres: ...", 166 characters, of the 170 the test allows; its old ", no
-  download" gone to make room for Mars) ([title
+  Anywhere on Earth, Free 3D Driving Game"; the other worlds are in the description instead) and a
+  description of about 160 characters, the most important first ([title
   links](https://developers.google.com/search/docs/appearance/title-link),
   [snippets](https://developers.google.com/search/docs/appearance/snippet)); the canonical address
   `https://worlddrive.app/`, so a party's link (`?party=`) or a place's (`?spot=`) counts as the
@@ -11291,6 +11315,43 @@ other planets?") and from each other. The home page's title stays the Earth's.
   6 s note then says the server couldn't be reached (the developer's "No Google 3D tiles here" note
   is only for other addresses), as it does for a visitor whose `/api/config` didn't answer.
 
+### Pages for what people search for
+
+In the three months to December 2026 nearly every Google click was someone typing "world drive": the
+pages told Google about places and worlds, and nothing about what the game is for. So since 2026-12-22
+there are pages for the searches themselves, each with its own words and checked against the game:
+
+- **`drive/site/topics.js`**: `/drive-anywhere/` (your own street, with a box that takes an address),
+  `/google-maps-driving-simulator/` (Google's 3D map beside City Drive, and that World Drive isn't
+  Google's), `/games/` with `/games/mars-tycoon/`, `/games/moon-base/` and `/games/ceres-ball/` (the
+  short addresses for Reels, `/mars-tycoon` and the rest, still send people straight in and stay out of
+  search), and `/virtual-cycling/` (which says first that it needs the Supporter Pass).
+- **`drive/site/cities.js`**: `/cities/` and a page a city. Only cities someone has opened in City Drive
+  and looked at, with a picture from the game and words true of what's there. A few that differ, never
+  one for every town (doorway pages, as below).
+  Their links start the car on the very spot and facing the way pictured (`&at=<m east>,<m north>,<heading>`):
+  left to itself City Drive picks the nearest road, which on the Champs-Élysées is a side street.
+- **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
+  `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
+
+`build.js` makes them (`topicPage`, `cityPage`, `languagePage`). Their pictures are in
+`drive/public/site/` (1200 x 675 WebP, the game's own, never Google's tiles) and their cards are drawn by
+`node scripts/drive-site-images.mjs searches`.
+
+**The box** is a plain form to `/city/?find=<words>`. City Drive looks the words up as if they'd been
+typed in its menu and shows what it found, building no city until one is picked; when there's only one
+place by that name it goes straight there. `/city/` itself stays out of search (it's the game, with
+nothing to read), and has a card and words of its own for links people share.
+
+**What's free** has to be said the same way everywhere: City Drive and the free worlds are free and
+unlimited; the real 3D Earth is one free try and then the Supporter Pass; the pass worlds come with the
+pass. The test fails a page that mentions Google's photorealistic map without saying so.
+
+**Telling Bing** (`scripts/indexnow.mjs`, in `npm run deploy:drive`): before a deploy it compares the
+build's sitemap with the live one, and after it sends the new and newly dated addresses to
+[IndexNow](https://www.indexnow.org), which Bing reads. It never fails a deploy. Google doesn't take
+part: it reads the sitemap, which was submitted in Search Console on 2026-12-21.
+
 ### The places' pages
 
 `/drive/` lists them; each place has its own at `/drive/<slug>/`: one for each start spot and five
@@ -11304,7 +11365,9 @@ makes them as they're asked for), with their styles in the page and no script, s
 Each has its canonical address, its own link card, breadcrumbs (`BreadcrumbList`, and a `WebPage`
 about the place with its coordinates), a big **Drive here**, links to every other place and home.
 
-**Drive here** opens the game with the place pinned: `/?spot=<id>` for a start spot,
+The big button, **Drive here free**, opens City Drive there (`cityUrl`). (On the Grand Canyon's and the
+Furka Pass's pages, `view: true`, the two swap: City Drive has the road there and not the view.) The one
+beside it, **Try the real 3D Earth**, opens the game with the place pinned: `/?spot=<id>` for a start spot,
 `/?at=<lat>,<lon>&name=...&region=...&heading=...` for the others (`linkedPlace` in
 `src/drive-app/places.js`, which works for any place). The visit and the robot check come first, as
 always; once the globe is up it flies there and pins it (on Google's tiles once their root has

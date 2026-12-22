@@ -10,7 +10,9 @@
 // in a sentence, where that's not just the name: "the Golden Gate Bridge"); title and
 // description: the page's <title> and meta description (about 150 characters, the most important
 // first); about: what the place is, a paragraph each; todo: what to do there in World Drive;
-// open: true where Google's 3D map is mostly the land itself, with few buildings modelled.
+// open: true where Google's 3D map is mostly the land itself, with few buildings modelled; view: true
+// where the view is what people come for and City Drive, driven there, hasn't got it: the page's big
+// button is then the real 3D Earth, and its description says one free try, not free.
 
 export const PLACES = [
 	{
@@ -20,7 +22,7 @@ export const PLACES = [
 		called: 'the Golden Gate Bridge',
 		region: 'San Francisco, USA',
 		title: 'Drive the Golden Gate Bridge in 3D',
-		description: 'Drive across San Francisco\'s Golden Gate Bridge in photorealistic 3D, then take on the city\'s hills with stunts, boosts and drifts. Free in your browser.',
+		description: 'Drive across San Francisco\'s Golden Gate Bridge in 3D, then take on the city\'s hills with stunts, boosts and drifts. Free in your browser.',
 		about: [
 			'The Golden Gate Bridge spans the strait at the mouth of San Francisco Bay, joining San Francisco to Marin County. When it opened in 1937 its 1,280 m (4,200 ft) main span was the longest of any suspension bridge in the world, a record it held until 1964.',
 			'Its two towers rise 227 m (746 ft) above the water, and its colour, International Orange, was picked partly so the bridge would stand out in the fog that rolls in through the Golden Gate. It carries US 101 and California State Route 1 across the strait.',
@@ -38,7 +40,7 @@ export const PLACES = [
 		name: 'Times Square',
 		region: 'Manhattan, New York',
 		title: 'Drive Times Square, New York, in 3D',
-		description: 'Drive through Times Square and Midtown Manhattan in photorealistic 3D: the avenues, the screens and the skyscrapers. A free arcade driving game in your browser.',
+		description: 'Drive through Times Square and Midtown Manhattan in 3D: Broadway, Seventh Avenue and the skyscrapers. A free arcade driving game in your browser.',
 		about: [
 			'Times Square is where Broadway crosses Seventh Avenue in Midtown Manhattan. It was Longacre Square until April 1904, when the city renamed it after The New York Times, which was finishing its new tower there.',
 			'Its walls of lit screens and billboards make it one of the most visited places in the world, and every New Year\'s Eve a ball drops from the top of One Times Square at midnight. The start spot is on Seventh Avenue, heading uptown.',
@@ -57,7 +59,7 @@ export const PLACES = [
 		called: 'Monaco\'s harbour',
 		region: 'Monte Carlo, Monaco',
 		title: 'Drive the Streets of Monaco in 3D',
-		description: 'Drive Monaco\'s harbour and the streets of its Grand Prix circuit in photorealistic 3D: the tunnel, the hairpin and Casino Square. Free in your browser.',
+		description: 'Drive Monaco\'s harbour and the streets of its Grand Prix circuit in 3D: the tunnel, the hairpin and Casino Square. Free in your browser.',
 		about: [
 			'Monaco\'s harbour, Port Hercule, lies below Monte Carlo on the French Riviera. Boulevard Albert 1er, along its edge, is the start and finish straight of the Monaco Grand Prix, which has been raced on the principality\'s own streets since 1929.',
 			'From there the circuit climbs past Sainte-Dévote to Casino Square, drops down to the tight hairpin by the Fairmont hotel, runs through the tunnel under it and comes back round the harbour past the swimming pool.',
@@ -75,7 +77,7 @@ export const PLACES = [
 		name: 'Shibuya Crossing',
 		region: 'Tokyo, Japan',
 		title: 'Drive Shibuya Crossing, Tokyo, in 3D',
-		description: 'Drive Tokyo\'s Shibuya Crossing and the city around it in photorealistic 3D, with stunts, boosts and drifts. A free driving game in your browser.',
+		description: 'Drive Tokyo\'s Shibuya Crossing and the city around it in 3D, with stunts, boosts and drifts. A free driving game in your browser.',
 		about: [
 			'Shibuya Crossing is the scramble crossing outside Shibuya Station in Tokyo: when the lights change, the traffic stops in every direction and people cross from all sides at once, a few thousand at a time at its busiest.',
 			'Big video screens and department stores stand round it, and by the station exit is the statue of Hachikō, the dog who came back to the station to wait for his owner every day for years after his owner died.',
@@ -93,7 +95,7 @@ export const PLACES = [
 		called: 'the Grand Canyon\'s rim road',
 		region: 'Arizona, USA',
 		title: 'Drive the Grand Canyon\'s Rim in 3D',
-		description: 'Drive Hermit Road on the Grand Canyon\'s South Rim in 3D whenever you like, and fly out over a canyon more than a mile deep. Free in your browser.',
+		description: 'Drive Hermit Road on the Grand Canyon\'s South Rim in 3D and fly out over a canyon more than a mile deep. In your browser, with one free try.',
 		about: [
 			'Hermit Road runs about 11 km (7 miles) west along the Grand Canyon\'s South Rim in Arizona, from Grand Canyon Village to Hermits Rest, past one viewpoint after another. For most of the year it\'s closed to private cars, and the park\'s shuttle buses drive it instead.',
 			'Below the rim, the canyon the Colorado River has cut is more than 1.6 km (a mile) deep in places.',
@@ -104,6 +106,7 @@ export const PLACES = [
 			'Coming down from that high takes a while: R puts you back on the road.',
 		],
 		open: true,
+		view: true,
 	},
 	{
 		slug: 'furka-pass',
@@ -112,7 +115,7 @@ export const PLACES = [
 		called: 'the Furka Pass',
 		region: 'Swiss Alps, Switzerland',
 		title: 'Drive the Furka Pass in the Swiss Alps in 3D',
-		description: 'Drive the Furka Pass, 2,429 m up in the Swiss Alps, in 3D: hairpins, glacier views and the road from Goldfinger. A free driving game in your browser.',
+		description: 'Drive the Furka Pass, 2,429 m up in the Swiss Alps, in 3D: hairpins, glacier views and the road from Goldfinger. In your browser, with one free try.',
 		about: [
 			'The Furka Pass crosses the Swiss Alps at 2,429 m, between Gletsch in Valais and Realp in Uri. On the Valais side its road climbs in tight hairpins past the Rhône Glacier, where the Rhône begins, and the old Hotel Belvédère on one of its bends.',
 			'In the 1964 James Bond film Goldfinger, Bond follows Goldfinger\'s Rolls-Royce up the pass in his Aston Martin DB5. The road is usually closed by snow from late autumn to early summer; the start spot is at the top of the pass.',
@@ -123,6 +126,7 @@ export const PLACES = [
 			'Fly off the edge and glide down the valley; R puts you back on the road.',
 		],
 		open: true,
+		view: true,
 	},
 	{
 		slug: 'arc-de-triomphe',
@@ -131,7 +135,7 @@ export const PLACES = [
 		called: 'the Arc de Triomphe',
 		region: 'Paris, France',
 		title: 'Drive Round the Arc de Triomphe in Paris in 3D',
-		description: 'Drive the big roundabout round the Arc de Triomphe and down the Champs-Élysées in photorealistic 3D. A free arcade driving game in your browser.',
+		description: 'Drive the big roundabout round the Arc de Triomphe and down the Champs-Élysées in 3D. A free arcade driving game in your browser.',
 		about: [
 			'The Arc de Triomphe stands at the centre of Place Charles de Gaulle in Paris, where twelve avenues meet, the Champs-Élysées among them. Napoleon ordered it in 1806 to honour his armies; it was finished in 1836, and France\'s Unknown Soldier has lain beneath it since 1921.',
 			'The traffic goes round it on a wide cobbled roundabout with no lanes marked on it.',
@@ -149,7 +153,7 @@ export const PLACES = [
 		called: 'the Las Vegas Strip',
 		region: 'Nevada, USA',
 		title: 'Drive the Las Vegas Strip in 3D',
-		description: 'Cruise the Las Vegas Strip in photorealistic 3D past the casinos, the Bellagio\'s lake and the half-size Eiffel Tower. Stunts and boosts, free in your browser.',
+		description: 'Cruise the Las Vegas Strip in 3D past the casinos, the Bellagio\'s lake and the half-size Eiffel Tower. Stunts and boosts, free in your browser.',
 		about: [
 			'The Las Vegas Strip is the stretch of Las Vegas Boulevard South lined with the city\'s biggest resorts and casinos, about 6.8 km (4.2 miles) long and mostly outside the city itself, in the town of Paradise.',
 			'The start spot is by the Bellagio\'s lake and fountains, across the boulevard from Paris Las Vegas and its half-size copy of the Eiffel Tower.',
@@ -168,7 +172,7 @@ export const PLACES = [
 		called: 'the Sydney Harbour Bridge',
 		region: 'Sydney, Australia',
 		title: 'Drive the Sydney Harbour Bridge in 3D',
-		description: 'Drive over the Sydney Harbour Bridge in photorealistic 3D, beside the Opera House and high over the harbour. A free arcade driving game in your browser.',
+		description: 'Drive over the Sydney Harbour Bridge in 3D, beside the Opera House and high over the harbour. A free arcade driving game in your browser.',
 		about: [
 			'The Sydney Harbour Bridge carries road and rail across Sydney Harbour between the city centre and the North Shore. The steel arch, known in Sydney as the Coathanger, opened in 1932; it spans 503 m and its top is 134 m above the water.',
 			'The Sydney Opera House stands on Bennelong Point, just east of the bridge\'s southern end.',
@@ -186,7 +190,7 @@ export const PLACES = [
 		called: 'the Lions Gate Bridge',
 		region: 'Vancouver, Canada',
 		title: 'Drive the Lions Gate Bridge in Vancouver in 3D',
-		description: 'Drive Vancouver\'s Lions Gate Bridge in photorealistic 3D, from Stanley Park across the First Narrows to the North Shore. Free in your browser.',
+		description: 'Drive Vancouver\'s Lions Gate Bridge in 3D, from Stanley Park across the First Narrows to the North Shore. Free in your browser.',
 		about: [
 			'The Lions Gate Bridge is a suspension bridge across the First Narrows of Burrard Inlet, joining Stanley Park in Vancouver to the North Shore. It opened in 1938, paid for by the Guinness family to reach the British Properties, the homes they were building on the slopes of West Vancouver, and it\'s named after the Lions, two peaks above the city.',
 			'It has three lanes, the middle one changing direction with the traffic, and a pair of lion statues at its southern end.',
@@ -240,7 +244,7 @@ export const PLACES = [
 		called: 'the Eiffel Tower',
 		region: 'Paris, France',
 		title: 'Drive to the Eiffel Tower in Paris in 3D',
-		description: 'Drive along the Seine past the Eiffel Tower in photorealistic 3D, then fly up for the view over Paris. A free arcade driving game in your browser.',
+		description: 'Drive along the Seine past the Eiffel Tower in 3D, then fly up for the view over Paris. A free arcade driving game in your browser.',
 		about: [
 			'The Eiffel Tower was built by Gustave Eiffel\'s company for the 1889 World\'s Fair in Paris, and it was the tallest structure in the world until 1930. With its antennas it\'s 330 m tall today.',
 			'It stands at the end of the Champ de Mars by the Seine, and the Pont d\'Iéna crosses the river from its foot to the Trocadéro. The pin is on the Quai Branly, the road along the river beside it.',
@@ -259,7 +263,7 @@ export const PLACES = [
 		called: 'the Colosseum',
 		region: 'Rome, Italy',
 		title: 'Drive to the Colosseum in Rome in 3D',
-		description: 'Drive the Via dei Fori Imperiali to the Colosseum in photorealistic 3D, past the ruins of ancient Rome. A free arcade driving game in your browser.',
+		description: 'Drive the Via dei Fori Imperiali to the Colosseum in 3D, past the ruins of ancient Rome. A free arcade driving game in your browser.',
 		about: [
 			'The Colosseum was finished in AD 80 under the emperor Titus. It held some 50,000 people, and it\'s still the largest amphitheatre ever built.',
 			'The Via dei Fori Imperiali runs straight to it from Piazza Venezia between the ruins of the imperial forums. The pin is on that road, with the Colosseum ahead.',
@@ -276,7 +280,7 @@ export const PLACES = [
 		name: 'Piccadilly Circus',
 		region: 'London, England',
 		title: 'Drive Piccadilly Circus in London in 3D',
-		description: 'Drive through Piccadilly Circus and London\'s West End in photorealistic 3D, with stunts, boosts and drifts. Free in your browser, nothing to download.',
+		description: 'Drive through Piccadilly Circus and London\'s West End in 3D, with stunts, boosts and drifts. Free in your browser, nothing to download.',
 		about: [
 			'Piccadilly Circus is a road junction in London\'s West End, laid out in 1819 to join Regent Street to Piccadilly. Lit advertising signs have shone over its traffic since the early 1900s.',
 			'The Shaftesbury Memorial Fountain, topped by the winged archer everyone calls Eros, has stood there since 1893. From the circus Regent Street curves away north, and Haymarket runs south toward Trafalgar Square.',
@@ -293,7 +297,7 @@ export const PLACES = [
 		name: 'Hollywood Boulevard',
 		region: 'Los Angeles, USA',
 		title: 'Drive Hollywood Boulevard in Los Angeles in 3D',
-		description: 'Drive Hollywood Boulevard past the Walk of Fame and the Chinese Theatre in photorealistic 3D, with the Hollywood Sign above. Free in your browser.',
+		description: 'Drive Hollywood Boulevard past the Walk of Fame and the Chinese Theatre in 3D, with the Hollywood Sign above. Free in your browser.',
 		about: [
 			'Hollywood Boulevard runs through the middle of Hollywood in Los Angeles. More than 2,700 stars of the Hollywood Walk of Fame are set in its pavements and those of Vine Street, and the TCL Chinese Theatre, opened in 1927 as Grauman\'s Chinese, has film stars\' handprints and footprints in its forecourt.',
 			'The Hollywood Sign looks down from Mount Lee in the hills to the north. The pin is on the boulevard outside the theatre.',
@@ -310,7 +314,7 @@ export const PLACES = [
 		name: 'Copacabana',
 		region: 'Rio de Janeiro, Brazil',
 		title: 'Drive Copacabana Beach in Rio de Janeiro in 3D',
-		description: 'Drive Avenida Atlântica along Copacabana Beach in photorealistic 3D, between the sea and Rio\'s hills. A free arcade driving game in your browser.',
+		description: 'Drive Avenida Atlântica along Copacabana Beach in 3D, between the sea and Rio\'s hills. A free arcade driving game in your browser.',
 		about: [
 			'Copacabana\'s beach curves for about 4 km along the Atlantic in Rio de Janeiro, and Avenida Atlântica follows it all the way, with a promenade paved in a black-and-white wave pattern between the road and the sand.',
 			'Sugarloaf Mountain rises a little beyond its north-east end, and every New Year\'s Eve millions of people gather on the beach for the fireworks.',
