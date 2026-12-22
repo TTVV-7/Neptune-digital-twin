@@ -147,6 +147,7 @@
     "test:city-gamepad-ui": "node --test scripts/test-city-gamepad-ui.mjs",
     "test:city-coach": "node --test scripts/test-city-coach.mjs",
     "test:city-coach-ui": "node --test scripts/test-city-coach-ui.mjs",
+    "test:city-styles-ui": "node --test scripts/test-city-styles-ui.mjs",
     "test:city-walk-ui": "node --test scripts/test-city-walk-ui.mjs",
     "test:foot-follow": "node --test scripts/test-foot-follow.mjs",
     "test:city-you-ui": "node --test scripts/test-city-you-ui.mjs",
