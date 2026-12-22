@@ -5,14 +5,17 @@ import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertM
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
+import { loadFoliage, Planting } from './foliage.js';
 import { swaying } from './wind.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
 // filling the parks and woods (firs and cedars in Stanley Park's forest, mostly maples elsewhere).
-// They're instanced, a few meshes per kind per 200 m square of the city, and each square shows its
-// detailed trees near the camera, plainer ones further off, and its street things only near (see
-// update). Only street props go into the smaller collision grid.
+// The trees and shrubs are foliage.js's. The street things are instanced, a few meshes per kind per
+// 200 m square of the city, each square's shown only near (see update). The plain trees here (the
+// kit's own, and the kinds made from them) are for when foliage.js's can't be had, and ?leaves=0:
+// each square's detailed ones near the camera, plainer ones further off. Only street props go into the
+// smaller collision grid.
 
 const URL = '/cities/kit/props.glb';
 const CELL = 200;
@@ -25,7 +28,7 @@ const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce' ];
+const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress' ];
 // More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
 // (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
 // broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
@@ -36,6 +39,10 @@ const VARIANTS = {
 	aspen: { from: 'maple', wide: 0.7, tall: 1.05, leaves: [ 0.26, 0.27, 0.05 ], bark: [ 0.45, 0.44, 0.38 ] },
 	pine: { from: 'fir', wide: 1.4, tall: 0.62, leaves: [ 0.06, 0.1, 0.06 ], bark: [ 0.16, 0.08, 0.05 ] },
 	spruce: { from: 'fir', wide: 0.72, tall: 0.9, leaves: [ 0.02, 0.055, 0.035 ] },
+	// Round the Mediterranean and other dry-summer coasts: olives, stone pines, Italian cypresses.
+	olive: { from: 'maple', wide: 0.72, tall: 0.61, leaves: [ 0.13, 0.17, 0.09 ] },
+	umbrella: { from: 'maple', wide: 1.3, tall: 1.33, leaves: [ 0.05, 0.1, 0.04 ], bark: [ 0.16, 0.08, 0.05 ] },
+	cypress: { from: 'cedar', wide: 0.3, tall: 0.54, leaves: [ 0.03, 0.07, 0.03 ] },
 };
 // The cone-shaped ones (their sizes are a fir's).
 const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
@@ -44,7 +51,7 @@ let loading = null;
 
 export function loadProps() {
 
-	loading ??= new GLTFLoader().loadAsync( URL ).then( gltf => {
+	loading ??= Promise.all( [ new GLTFLoader().loadAsync( URL ), loadFoliage() ] ).then( ( [ gltf, foliage ] ) => {
 
 		// Each node's meshes (one per material), in the node's own frame.
 		const kinds = {};
@@ -115,6 +122,7 @@ export function loadProps() {
 			for ( const { material } of parts ) swaying( material, { bend: 1, flutter: /bark/.test( material.name ) ? 0 : 1 } );
 
 		}
+		kinds.foliage = foliage;
 		return kinds;
 
 	} );
@@ -156,14 +164,14 @@ for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.f
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null } ) {
+export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
-	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, bench: 0.6, stop: 0.4, shrub: 0.5 };
+	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
 	// (No tree on a sports pitch: `clear`.)
@@ -366,11 +374,25 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	fixed.updateMatrixWorld = () => {};
 	group.add( fixed );
 	const cells = new Map();
-	// The trees' near meshes, for greenery.js to hide where its close-up trees stand instead.
-	const treeMeshes = [];
+	// (The houses' own trees, as tall as district.js says.)
+	if ( kinds.foliage && trees ) for ( const [ kind, e, n, heading, tall ] of yards ?? [] ) ( placed[ kind ] ??= [] ).push( [ e, n, heading, tall / ( TALL[ kind ] ?? 9 ), 1 ] );
 	const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), p = new Vector3(), up = new Vector3( 0, 1, 0 ), tint = new Color();
+	// The trees and shrubs: foliage.js's, a tree of a kind at each spot. (Every tree can be hit, in a park or a
+	// forest too: how hard by how tall it stands.)
+	const planting = kinds.foliage && trees ? new Planting( kinds.foliage ) : null;
 	for ( const [ kind, spots ] of Object.entries( placed ) ) {
 
+		if ( planting && Planting.has( kinds.foliage, kind ) ) {
+
+			for ( const [ e, n, heading, scale, park ] of spots ) {
+
+				const i = planting.add( kind, - e, at( e, n ) - 0.05 + ( ! park && onWalk?.( e, n ) ? 0.36 : 0 ), n, Math.PI + heading, scale );
+				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, [ planting.handle ], i, planting.partsOf( i ), ( TALL[ kind ] ?? 9 ) * scale );
+
+			}
+			continue;
+
+		}
 		if ( ! kinds[ kind ] ) continue;
 		const bySquare = new Map();
 		for ( const spot of spots ) {
@@ -421,7 +443,6 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 					} );
 					meshes.push( mesh );
-					if ( into === cell.near ) treeMeshes.push( mesh );
 					mesh.castShadow = into !== cell.far;
 					mesh.computeBoundingSphere();
 					mesh.frustumCulled = true;
@@ -468,11 +489,18 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	}
 
-	const list = [ ...cells.values() ], reach = { far: FAR };
+	if ( planting ) {
+
+		planting.build();
+		group.add( planting.group );
+
+	}
+	const list = [ ...cells.values() ], reach = { far: planting ? Infinity : FAR };
 	// Each square's level of detail by its distance from the camera.
 	const update = ( camera, driver, dt, east, north ) => {
 
 		impacts.update( driver, dt, east, north );
+		planting?.update( camera, reach.far );
 
 		const ce = - camera.position.x, cn = camera.position.z, cy = camera.position.y;
 		for ( const cell of list ) {
@@ -486,20 +514,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	};
 
-	// Every tree and shrub where it stands, for greenery.js's close-up models: [ kind, east, ground,
-	// north, heading, height (m), 0 street / 1 park / 2 forest ]. (Shrubs and grasses are only those.)
-	const standing = [];
-	for ( const [ kind, spots ] of Object.entries( placed ) ) {
-
-		const tall = TREE.find( ( [ k ] ) => k === kind )?.[ 1 ] ?? ( kind === 'shrub' || kind === 'grass' ? 1 : null );
-		if ( ! tall ) continue;
-		for ( const [ e, n, heading, scale, park ] of spots ) standing.push( [ kind, e, at( e, n ) - 0.05 + ( ! park && onWalk?.( e, n ) ? 0.36 : 0 ), n, heading, scale * tall, park ? park : 0 ] );
-
-	}
-
-	// (reach.far: how far (m) the plain trees show, less when a device can't keep up.)
+	// (reach.far: how far (m) the trees show, less when a device can't keep up.)
 	// (lamps: each one standing, `down` while it's knocked over: lighting.js lights them.)
-	return { group, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 

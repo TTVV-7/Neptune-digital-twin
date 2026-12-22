@@ -1,4 +1,6 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three';
+import { LEAVES } from './foliage.js';
+import { hedge as leafyHedge } from './bushes.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // The yards' fences, walls and hedges as real shapes (district.js placed them as plain boxes):
@@ -153,6 +155,9 @@ function lowWall() {
 // lower down, lighter where the sun gets at the new growth.
 function hedge( lumpy ) {
 
+	// (With leaves, bushes.js's: a unit across, up and along, so its fringe is let for how it's stretched.)
+	if ( LEAVES ) return leafyHedge( 1, 0.96, lumpy ? 0.92 : 1, 0xffffff, 0, 0, 0, 'z', { fringe: lumpy ? 0.26 : 0.15, across: lumpy ? 0.8 : 0.6, up: lumpy ? 1.6 : 1, cards: 4 } );
+
 	const g = new BoxGeometry( 1, 1, 1, 2, 3, 7 ).translate( 0, 0.5, 0 ).toNonIndexed();
 	g.deleteAttribute( 'uv' );
 	const p = g.attributes.position;
@@ -189,8 +194,8 @@ export const FENCE_STYLES = {
 	slat: { make: slatFence, colours: [ 0x9a6b45, 0x4a4d50, 0x3b3d40, 0xa98260 ], smash: 'slats' },
 	iron: { make: ironFence, colours: [ 0x232527, 0x26302a, 0x2b2b2e ], smash: 'railing' },
 	wall: { make: lowWall, colours: [ 0xa9a59b, 0x8f6a58, 0xc4bfb2, 0x9c5a44, 0xb7ad98 ], smash: null },
-	hedge: { make: () => hedge( false ), colours: [ 0x2b4a27, 0x33552d, 0x2f5029 ], smash: 'hedge' },
-	bush: { make: () => hedge( true ), colours: [ 0x3a5c30, 0x2b4a27, 0x44663a ], smash: 'hedge' },
+	hedge: { make: () => hedge( false ), colours: [ 0x43603a, 0x4c6b40, 0x47663c ], smash: 'hedge' },
+	bush: { make: () => hedge( true ), colours: [ 0x4f7042, 0x446539, 0x5a7a4c ], smash: 'hedge' },
 };
 
 // An attribute check for the tests: every style builds, with colours and normals.

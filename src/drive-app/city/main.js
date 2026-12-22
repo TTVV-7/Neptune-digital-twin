@@ -57,7 +57,6 @@ import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
-import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
@@ -834,7 +833,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ) } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -842,7 +841,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ) } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.town, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
@@ -852,18 +851,6 @@ async function openCity( id, { hold = false } = {} ) {
 
 			}
 			built.treeCredit = !! streetTrees;
-			// The trees and shrubs near the camera as real models: paused (they showed late, popping in
-			// over the plain ones as you drove up); ?greenery=1 brings them back.
-			if ( new URLSearchParams( location.search ).get( 'greenery' ) === '1' ) try {
-
-				built.greenery = buildGreenery( await loadGreenery(), [ ...props.trees, ...( built.district?.shrubs ?? [] ) ], [ ...props.treeMeshes, ...( built.district?.shrubMeshes ?? [] ) ] );
-				built.group.add( built.greenery.group );
-
-			} catch ( err ) {
-
-				console.warn( 'City Drive: no close-up trees', err );
-
-			}
 
 		} catch ( err ) {
 
@@ -1469,7 +1456,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams', 'greenery' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

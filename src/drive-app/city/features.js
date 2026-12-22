@@ -1,6 +1,7 @@
 import { poolMaterial } from './water.js';
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, RepeatWrapping, ShapeUtils, SRGBColorSpace, TorusGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hedge, paintedMaterial } from './bushes.js';
 import { Copies, Solid } from './district.js';
 import { box, bush, drum, part } from './rooftops.js';
 
@@ -156,7 +157,7 @@ function kit() {
 		// (3 m runs along z.)
 		fence: mergeGeometries( [ tube( 0.04, 1.7, 0x4a4f55, 0, 0, - 1.5, 5 ), box( 0.04, 0.04, 3, 0x4a4f55, 0, 1.55, 0 ), box( 0.04, 0.04, 3, 0x4a4f55, 0, 0.12, 0 ), ...[ - 1.25, - 0.75, - 0.25, 0.25, 0.75, 1.25 ].map( z => box( 0.02, 1.4, 0.02, 0x5a5f65, 0, 0.14, z ) ) ] ),
 		wall: mergeGeometries( [ box( 0.3, 1.3, 3, 0xa9a59c, 0, 0, 0 ), box( 0.38, 0.08, 3, 0xbdb9b0, 0, 1.3, 0 ) ] ),
-		hedge: mergeGeometries( [ box( 0.7, 1.1, 3, 0x356b33, 0, 0, 0 ), box( 0.66, 0.06, 2.96, 0x417a3b, 0, 1.1, 0 ) ] ),
+		hedge: hedge( 3, 1.1, 0.7, 0x4c6e40, 0, 0, 0 ),
 		bollard: mergeGeometries( [ drum( 0.09, 0.95, 0x2b2e31, 0, 0, 0, 8 ), drum( 0.1, 0.06, 0xd9dde0, 0, 0.78, 0, 8 ) ] ),
 		// (Public art: a plinth and a piece on it, three kinds, the instance's colour the piece's.)
 		art0: mergeGeometries( [ box( 1.2, 0.4, 1.2, 0x8f8b84, 0, 0, 0 ), part( new BoxGeometry( 0.5, 2.6, 0.5 ).rotateY( 0.5 ).rotateZ( 0.16 ), 0xffffff, 0, 1.7, 0 ), part( new BoxGeometry( 0.4, 1.6, 0.4 ).rotateY( 1.1 ).rotateZ( - 0.4 ), 0xffffff, 0.3, 1.5, 0.2 ) ] ),
@@ -262,7 +263,7 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 
 	const group = new Group();
 	group.name = 'features';
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = paintedMaterial();
 	const parts = kit();
 	const far = new Set( [ 'pole', 'billboard', 'flagpole', 'flag', 'rowTree', 'tub', 'crown', 'canopy', 'canopyBand', 'column', 'priceSign', 'priceBand', 'kiosk', 'kioskBand', 'motorhome', 'motorhomeStripe', 'trailer', 'trailerStripe', 'lamp' ] );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );

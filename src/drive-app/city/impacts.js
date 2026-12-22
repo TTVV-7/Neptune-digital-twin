@@ -134,6 +134,9 @@ export function streetImpacts( group, at, onHit = null ) {
 		for ( const { geometry, material } of prop.parts ) {
 
 			const mesh = new Mesh( geometry, material.clone() );
+			// (The tree's own green: foliage.js.)
+			const tint = prop.meshes[ 0 ].tintAt?.( prop.i );
+			if ( tint ) mesh.material.color.setRGB( ...tint );
 			mesh.castShadow = true;
 			body.add( mesh );
 

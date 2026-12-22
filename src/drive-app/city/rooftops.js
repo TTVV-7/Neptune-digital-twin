@@ -1,5 +1,6 @@
-import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, MeshLambertMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Group } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bush, paintedMaterial } from './bushes.js';
 import { footprintBox, insideRing } from './build.js';
 import { Copies } from './district.js';
 import { REGIONS } from './regions.js';
@@ -36,13 +37,16 @@ export function part( geometry, hex, x, y, z, tilt = 0 ) {
 
 	g.setAttribute( 'color', new BufferAttribute( colour, 3, true ) );
 	g.deleteAttribute( 'uv' );
+	// (Not a leaf: bushes.js.)
+	g.setAttribute( 'leaf', new BufferAttribute( new Uint8Array( g.attributes.position.count * 4 ), 4, true ) );
 	return g;
 
 }
 
 export const box = ( w, h, d, hex, x, y, z, tilt ) => part( new BoxGeometry( w, h, d ), hex, x, y + h / 2, z, tilt );
 export const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeometry( r, r, h, sides ), hex, x, y + h / 2, z );
-export const bush = ( r, hex, x, y, z ) => part( new IcosahedronGeometry( r, 0 ).scale( 1, 0.8, 1 ), hex, x, y, z );
+
+export { bush };
 
 // The models: each stands on y = 0 with its middle over the origin, its length along z.
 function kit() {
@@ -108,7 +112,7 @@ export function buildRooftops( footprints ) {
 
 	const group = new Group();
 	group.name = 'rooftops';
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = paintedMaterial();
 	const models = kit();
 	const copies = Object.fromEntries( Object.keys( models ).map( name => [ name, new Copies( models[ name ], material, CELL ) ] ) );
 	const count = { roofs: 0, gardens: 0, solar: 0, tanks: 0, hives: 0, things: 0 };

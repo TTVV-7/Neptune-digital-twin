@@ -394,7 +394,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, town: close?.built.town ?? null, dressed: currentKit().ready };
 
 }
 
