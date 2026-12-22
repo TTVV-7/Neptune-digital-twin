@@ -210,6 +210,16 @@ const inside = ( ring, x, y ) => {
 
 };
 
+// How high a building is, or a part of one, as the map says (null: it doesn't). Its height is often measured from the
+// air, and that can be from before it stood there: a tower of 35 floors 24 m high is as high as its floors then.
+export function heightOf( p ) {
+
+	const floors = Number.isFinite( p.num_floors ) ? p.num_floors * FLOOR + ( p.num_floors >= 1 ? 1 : 0 ) : null;
+	if ( ! Number.isFinite( p.height ) ) return floors;
+	return p.num_floors >= 8 && p.num_floors < 170 && p.height < p.num_floors * 2.2 ? floors : p.height;
+
+}
+
 // A building mapped as parts is drawn as its parts, but mappers often draw only some of it that way: a
 // tower's lift room, or two towers and not the three floors they stand on. What to draw of the
 // whole outline then ({ ring, p, under: whether parts stand up out of it }), or null where its
@@ -219,7 +229,6 @@ export function leftOver( ring, p, parts ) {
 	if ( ! parts.length ) return { ring, p, under: false };
 	const area = Math.abs( area2( ring ) );
 	const base = q => Number.isFinite( q.min_height ) ? q.min_height : Number.isFinite( q.min_floor ) ? q.min_floor * FLOOR : 0;
-	const topOf = q => Number.isFinite( q.height ) ? q.height : Number.isFinite( q.num_floors ) ? q.num_floors * FLOOR + 1 : null;
 	const low = parts.filter( ( [ , q ] ) => base( q ) < 4 && ! q.is_underground && TYPICAL[ q.class ] !== 0 );
 	let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
 	for ( const [ x, y ] of ring ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
@@ -237,11 +246,11 @@ export function leftOver( ring, p, parts ) {
 	if ( share < 0.1 || share * area < 25 ) return null;
 	// How high: as the outline itself says. But that is often the whole building's highest point, and
 	// where a good part of it is mapped the rest is the lower floors round it.
-	const tops = low.map( ( [ , q ] ) => topOf( q ) ).filter( v => v !== null ), highest = Math.max( 0, ...parts.map( ( [ , q ] ) => topOf( q ) ?? 0 ) );
-	const said = topOf( p );
+	const tops = low.map( ( [ , q ] ) => heightOf( q ) ).filter( v => v !== null ), highest = Math.max( 0, ...parts.map( ( [ , q ] ) => heightOf( q ) ?? 0 ) );
+	const said = heightOf( p );
 	let top = said;
 	if ( said === null ? tops.length : share < 0.7 && said > 20 && said >= highest * 0.8 ) top = Math.min( 14, ...tops );
-	const rest = { ...p, height: top ?? undefined };
+	const rest = { ...p, height: top ?? undefined, num_floors: undefined };
 	if ( top !== null && top < highest ) delete rest.roof_shape;
 	// (A hand's width inside its outline: a part's wall along the same line isn't fought over.)
 	return { ring: pullIn( ring, 0.12 ) ?? ring, p: rest, under: highest > ( top ?? 0 ) };
@@ -494,7 +503,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const h = hash( String( p.id ?? `${ cx.toFixed( 1 ) },${ cy.toFixed( 1 ) }` ) );
 		// (Where the map has no height: what's usual there for a building in town.)
 		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? part_.typical * ( 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
-		let top = Number.isFinite( p.height ) ? p.height : Number.isFinite( p.num_floors ) ? p.num_floors * FLOOR + ( p.num_floors >= 1 ? 1 : 0 ) : TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
+		let top = heightOf( p ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
 		const fact = known?.factOf( p.building_id ?? p.id ) ?? null;
 		if ( fact?.h && ! part ) top = fact.h;

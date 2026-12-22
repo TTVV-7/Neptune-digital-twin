@@ -1,6 +1,7 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
+import { CABINETS, NAME_SIGNS, nameSpot } from './kerb-kit.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
 
@@ -10,7 +11,9 @@ import { box, bush, drum, part } from './rooftops.js';
 // colour, and in the far east the white railing between the street and the sidewalk. Against the
 // shops' walls: a French café's tables under its awning, a greengrocer's crates, drinks machines,
 // a board by the door. Never on a street, near a junction or in a doorway. A street of houses gets a
-// hydrant now and then and no more. Drawn as the rest of streetlife.js is.
+// hydrant now and then and no more. The bigger things and the country's own (kerb-kit.js: phone boxes,
+// poster columns, newsstands, name signs at the corners) go only where there's the room for them.
+// Drawn as the rest of streetlife.js is.
 
 const WHITE = 0xffffff, DARK = 0x2b2e31, IRON = 0x1f2428;
 
@@ -46,12 +49,14 @@ function makeStreetKit() {
 
 // How often each thing comes at the kerb by a shop, a step of 9 m at a time.
 const KERB = {
-	us: { bin: 0.07, newsbox: 0.05, firehydrant: 0.08, usmail: 0.018, planterbox: 0.07, bench: 0.06 },
-	uk: { bin: 0.08, kerbpost: 0.12, pillarbox: 0.025, planterbox: 0.05, bench: 0.07 },
-	fr: { bin: 0.07, kerbpost: 0.24, letterbox: 0.02, planterbox: 0.05, bench: 0.08 },
-	jp: { rail: 0.75, letterbox: 0.012, planterbox: 0.05 },
-	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07 },
+	us: { bin: 0.07, newsbox: 0.05, firehydrant: 0.08, usmail: 0.018, planterbox: 0.07, bench: 0.06, paypost: 0.05, bikehoops: 0.07, recycle: 0.035, newsstand: 0.014, cabinet: 0.025, mapboard: 0.02 },
+	uk: { bin: 0.08, kerbpost: 0.12, pillarbox: 0.025, planterbox: 0.05, bench: 0.07, phonebox: 0.018, bikehoops: 0.07, paypost: 0.03, cabinet: 0.03, mapboard: 0.025, recycle: 0.02 },
+	fr: { bin: 0.07, kerbpost: 0.24, letterbox: 0.02, planterbox: 0.05, bench: 0.08, adcolumn: 0.022, newsstand: 0.014, bikehoops: 0.07, paypost: 0.03, cabinet: 0.02, mapboard: 0.015 },
+	jp: { rail: 0.62, letterbox: 0.012, planterbox: 0.05, bikehoops: 0.08, cabinet: 0.04, mapboard: 0.02 },
+	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07, bikehoops: 0.05, newsstand: 0.012, cabinet: 0.03, paypost: 0.03, mapboard: 0.015 },
 };
+// How deep a sidewalk the big ones need (m from the kerb to a wall), and how far in from it they stand.
+const BIG = { newsstand: [ 3.4, 1.05, 1.5 ], adcolumn: [ 3.2, 1.1, 0.9 ], phonebox: [ 2.6, 0.85, 0.6 ], recycle: [ 2, 0.6, 0.8 ], bikehoops: [ 2, 0.55, 1.1 ] };
 const TINT = { pillarbox: 0xc2201f, letterbox: 0xe8b818, firehydrant: 0xc0322a };
 
 /**
@@ -64,6 +69,8 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
 	const rules = KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
+	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
+	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );
 	const road = roadGrid( { roads: streets } );
 	// (Its sidewalk's strip is raised a little beside the street: build.js's LIFT.)
@@ -77,6 +84,11 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 	const corners = new Map();
 	for ( const node of net?.junctions ?? [] ) { const k = cell( node.e, node.n ); if ( ! corners.has( k ) ) corners.set( k, [] ); corners.get( k ).push( node ); }
 	const corner = ( e, n, reach ) => { for ( const dx of [ - 40, 0, 40 ] ) for ( const dy of [ - 40, 0, 40 ] ) if ( ( corners.get( cell( e + dx, n + dy ) ) ?? [] ).some( c => Math.hypot( c.e - e, c.n - n ) < reach ) ) return true; return false; };
+
+	// What the map (or props.js) has put at the kerb already: a big thing keeps off it.
+	const taken = new Set();
+	for ( const name of [ 'lamp', 'stop', 'signal', 'hydrant', 'bench', 'tree' ] ) for ( let list = city.props?.[ name ] ?? [], i = 0; i + 1 < list.length; i += 2 ) taken.add( `${ Math.floor( list[ i ] / 20 ) },${ Math.floor( list[ i + 1 ] / 20 ) }` );
+	const free = ( e, n ) => { const x = Math.floor( e / 2 ), y = Math.floor( n / 2 ); for ( let i = - 1; i < 2; i ++ ) for ( let j = - 1; j < 2; j ++ ) if ( taken.has( `${ x + i },${ y + j }` ) ) return false; return true; };
 
 	// --- at the kerb -------------------------------------------------------------------------
 	const STEP = 9;
@@ -110,8 +122,19 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 				for ( const [ name, share ] of Object.entries( rules ) ) {
 
 					if ( ( roll -= share ) >= 0 ) continue;
+					if ( name === 'phonebox' && south ) break;
 					if ( name === 'kerbpost' ) for ( let k = 0; k < 5; k ++ ) set( name, ...spot( ( k - 2 ) * 1.6, 0.45 ), way );
 					else if ( name === 'rail' ) { if ( width >= 8 ) for ( let k = 0; k < 4; k ++ ) set( name, ...spot( ( k - 1.5 ) * 2, 0.35 ), way ); }
+					else if ( BIG[ name ] ) {
+
+						// (Room behind it to walk by, both its ends off the street, and nothing there already.)
+						const [ deep, out, half ] = BIG[ name ];
+						if ( [ - half, 0, half ].some( a => built( ...spot( a, deep ) ) || built( ...spot( a, deep / 2 ) ) || road( ...spot( a, out ), 0.25 ) || road( ...spot( a, deep ), 0.2 ) ) || ! free( ...spot( 0, out ) ) ) break;
+						if ( name === 'bikehoops' ) for ( let k = 0, racks = 1 + Math.floor( hash( seed + 4 ) * 3 ); k < racks; k ++ ) set( hash( seed + 5 + k ) < 0.5 ? name : 'bikehoops2', ...spot( ( k - ( racks - 1 ) / 2 ) * 0.95, 1.15 ), away );
+						else set( name, ...spot( 0, out ), away );
+
+					} else if ( name === 'cabinet' ) set( name, ...spot( 0, 0.5 ), away, CABINETS[ Math.floor( hash( seed + 4 ) * CABINETS.length ) ] );
+					else if ( name === 'mapboard' ) set( name, ...spot( 0, 0.7 ), way + Math.PI / 2 );
 					else if ( name === 'newsbox' ) for ( let k = 0, boxes = 2 + Math.floor( hash( seed + 1 ) * 3 ); k < boxes; k ++ ) set( name, ...spot( k * 0.56, 0.6 ), away, [ 0x2f6f9f, 0xd9483b, 0xe0a030, 0x3a7a55, 0xf0f0ea ][ Math.floor( hash( seed + 2 + k ) * 5 ) ] );
 					// (Its back to the traffic; its seat's to its own +x.)
 					else if ( name === 'bench' ) { if ( set( name, ...spot( 0, 0.95 ), away + Math.PI / 2 ) && hash( seed + 3 ) < 0.6 ) set( 'bin', ...spot( 1.5, 0.75 ), away ); }
@@ -125,6 +148,25 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 			left -= length;
 
 		}
+
+	}
+
+	// --- the corners -------------------------------------------------------------------------
+	// Name signs on posts, where the country has them.
+	if ( NAME_SIGNS[ region ] ) for ( const junction of net?.junctions ?? [] ) {
+
+		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && ! built( e, n ) );
+		if ( spot ) set( NAME_SIGNS[ region ], ...spot );
+
+	}
+
+	// A steam stack now and then where New York's shops are, at the kerb's edge.
+	if ( city.region === 'nyc' ) for ( const [ i, junction ] of ( net?.junctions ?? [] ).entries() ) {
+
+		if ( hash( i * 17 + 5 ) > 0.12 || shops( junction.e, junction.n ) < 6 || ! junction.approaches.length ) continue;
+		const { edge, node, way, heading } = junction.approaches[ 0 ], ux = Math.sin( heading ), uy = Math.cos( heading );
+		const far = edge.trim[ way ? 0 : 1 ] + 14, out = edge.width / 2 + 0.55, at = [ node.e - ux * far + uy * out, node.n - uy * far - ux * out ];
+		if ( far < edge.length - 14 && free( ...at ) ) set( 'steamstack', ...at, heading );
 
 	}
 
