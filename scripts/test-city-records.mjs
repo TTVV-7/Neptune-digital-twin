@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { cityRecords, packRecords, unpackRecords } from '../src/drive-app/city/records.js';
+import { builtUp } from '../src/drive-app/city/pavement.js';
 import { lookOf, regionAt, regionStyles, standIn } from '../src/drive-app/city/regions.js';
 import tiles from '../src/drive-app/city/looks/new-york-records.js';
 import { kindOf } from './new-york/kinds.mjs';
@@ -101,5 +102,23 @@ test( 'a building on record looks as its record says, in its colour in a photo i
 	assert.equal( lookOf( 'boroughs', { ...some, record: { ...record, roof: 1 } } ).pitched, null );
 	assert.equal( lookOf( 'boroughs', { ...some, record, seen: '#c9ab84' } ).colour, '#c9ab84' );
 	assert.ok( lookOf( 'boroughs', { ...some, record: { style: null, floor: 0 } } ).style, 'one the records only give a height' );
+
+} );
+
+test( 'behind a row of houses, and round an estate\'s flats, are gardens; by shops and offices it\'s paved', () => {
+
+	const ground = { columns: 41, rows: 41, spacing: 10, west: - 200, north: 200 }, box = ( x, y, w, h ) => [ x, y, x + w, y, x + w, y + h, x, y + h ].map( v => v * 10 );
+	// Rows of houses 6 m by 14, back to back with 18 m between them.
+	const rows = Array.from( { length: 60 * 12 }, ( _, i ) => box( - 180 + ( i % 60 ) * 6, - 190 + Math.floor( i / 60 ) * 32, 6, 14 ) ), middle = 20 * 41 + 20;
+	const paved = ( list, styles ) => builtUp( ground, list, [], styles );
+	const houses = rows.map( ring => [ ring, 0, 90, '#a4573f', 0 ] );
+	assert.ok( paved( houses, null ).paving[ middle ] > 0.9, 'as anywhere else' );
+	assert.ok( paved( houses, [ 'terrace' ] ).paving[ middle ] < 0.1 );
+	assert.ok( paved( houses, [ 'terrace' ] ).town[ middle ] > 0.9, 'a town all the same: its streets keep their sidewalks' );
+	assert.ok( paved( houses, [ 'loft' ] ).paving[ middle ] > 0.9 );
+	assert.ok( paved( houses, [ 'tenement' ] ).paving[ middle ] > 0.9, 'flats as close as that' );
+	const estate = [ - 110, - 55, 0, 55, 110 ].flatMap( x => [ - 110, - 55, 0, 55, 110 ].map( y => [ box( x - 15, y - 14, 30, 28 ), 0, 400, '#a4573f', 0 ] ) );
+	assert.ok( paved( estate, null ).paving[ middle ] > 0.5 );
+	assert.ok( paved( estate, [ 'white_brick' ] ).paving[ middle ] < 0.2 );
 
 } );

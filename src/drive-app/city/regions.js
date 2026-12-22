@@ -51,7 +51,7 @@ export const REGIONS = {
 			mies: [ '#2a2724', '#33302c', '#3a2e24', '#5b5f62', '#23262a', '#8d9295', '#1f2326' ], granite: [ '#b98f7f', '#a8938a', '#8f8a86', '#c2a795', '#9a7468', '#b7b1a8', '#77716e' ], prewar: [ ...RED_BRICK, ...TAN_BRICK, ...TAN_BRICK, ...BROWN_BRICK, '#d9cdb9' ],
 			white_brick: [ '#efeee9', '#e8e6df', '#e3dfd5', '#cdb99b', '#a8634c', '#8e5a45', '#ebe9e3', '#b9a184' ], eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa', '#e3dfd6' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#8c5a45', '#a4573f', '#7a4c3c', '#c4ad8c' ],
 			cast_iron: [ '#e9e4d6', '#d9d3c3', '#cfd0c8', '#f0ede4', '#b9b8ae', '#c9bda2', '#98a19b' ], gothic: [ '#e6dcc6', '#ddd2bd', '#efe8d8', '#cdbfa4' ], theatre: [ '#c9a27e', '#b98a6c', '#d9c3a0', '#a4573f', '#e0d2b6' ] },
-		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true,
+		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true, gardens: true,
 	},
 	// The rest of New York: rows of brick and brownstone, wooden houses, brick blocks of flats, a tower here and there.
 	// (What each of its buildings is comes from the city's records: records.js. These are for the ones not in them.)
@@ -61,7 +61,7 @@ export const REGIONS = {
 		paint: { tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK ], prewar: [ ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], white_brick: [ ...RED_BRICK, ...RED_BRICK, '#e8e6df', '#cdb99b', '#8e5a45', '#b9a184' ], loft: [ ...RED_BRICK, ...BROWN_BRICK, '#c2a78a' ], terrace: [ ...RED_BRICK, ...TAN_BRICK, ...LIMESTONE ],
 			house_brick: [ ...RED_BRICK, ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], house_siding: [ '#e6e3da', '#d8d6cc', '#c9cfd0', '#b8c2c4', '#e3dac2', '#cfc3a4', '#a9b4ae', '#9aa7b0', '#dcd2c0', '#b7a98e' ], house_stucco: CREAMS, ribbon: [ '#d9d5cb', '#c9b79c', '#b98a6c', '#a4a7a8', '#a9785f' ], granite: [ '#a8938a', '#8f8a86', '#c2a795', '#b7b1a8' ],
 			eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#a4573f' ] },
-		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#e2dfd6', '#2a3444', '#77736a' ], roof: { house: [ 7, 'gabled', 0.62, ASPHALT ] }, typical: 9, setback: true, tanks: 0.12, rows: true, porches: 0.35, garages: 0.12,
+		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#e2dfd6', '#2a3444', '#77736a' ], roof: { house: [ 7, 'gabled', 0.62, ASPHALT ] }, typical: 9, setback: true, tanks: 0.12, rows: true, porches: 0.35, garages: 0.12, gardens: true,
 	},
 	// Chicago, Boston, Philadelphia, Toronto and other old brick cities of the north and east.
 	brickcity: {
