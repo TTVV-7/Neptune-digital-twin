@@ -225,6 +225,38 @@ export function paint( close ) {
 
 }
 
+// Whether a spot's within `margin` m of a thing stood at [ east, north, its long side's heading, width, length ].
+const onStand = ( [ e, n, heading, width, length ], x, y, margin ) => {
+
+	const a = x - e, b = y - n, s = Math.sin( heading ), c = Math.cos( heading );
+	return Math.abs( a * s + b * c ) < width / 2 + margin && Math.abs( a * c - b * s ) < length / 2 + margin;
+
+};
+
+// Where one of the street's things stands on the sidewalk: its long side (every one of these models' is
+// its width) along the kerb and all of it off the street, or null where it won't fit. A bike share
+// station's 9 m long: set across the sidewalk, it's most of the way over the road.
+//   along( out ): [ east, north, the street's heading ], `out` m in from the kerb
+//   taken( e, n ): whether a spot's on a road or in a building
+//   postsBy( e, n, r ): the trees and posts [ east, north ] within r m, none of which may come up through it
+export function kerbStand( { width, length }, along, taken, postsBy = null ) {
+
+	const spot = along( length / 2 + 0.35 );
+	if ( ! spot ) return null;
+	const [ e, n, heading ] = spot, ux = Math.sin( heading ), uy = Math.cos( heading );
+	for ( const a of [ - 0.5, - 0.25, 0, 0.25, 0.5 ] ) for ( const b of [ - 0.5, 0.5 ] ) {
+
+		const x = a * width, y = b * length;
+		if ( taken( e + ux * x + uy * y, n + uy * x - ux * y ) ) return null;
+
+	}
+
+	for ( const [ x, y ] of postsBy?.( e, n, Math.hypot( width, length ) / 2 + 0.3 ) ?? [] ) if ( onStand( [ e, n, heading, width, length ], x, y, 0.25 ) ) return null;
+
+	return [ e, n ];
+
+}
+
 /**
  * @param models loadModels()'s
  * @param extras make-extras.py's file (its rails)
@@ -235,7 +267,7 @@ export function paint( close ) {
  * @param dx, dy how far east and north the places given are of the scene's own (dress.js's squares)
  * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models;
 	const parkedAt = ( e, n ) => parkedAs( e, n, CABS[ city?.region ] );
@@ -246,6 +278,15 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const fleet = models.fleet?.kinds ?? {};
 	const carPaint = models.fleet ? fleetPaint( models.fleet.map, close ) : null;
 	const built = buildingTest( footprints );
+	// The long things stood along the kerbs, by 16 m squares: a sign or a parked bike isn't put in one (streetlife.js).
+	const stood16 = new Map(), square16 = ( e, n ) => `${ Math.floor( e / 16 ) },${ Math.floor( n / 16 ) }`;
+	const keepStand = stand => { const key = square16( stand[ 0 ], stand[ 1 ] ); if ( stood16.has( key ) ) stood16.get( key ).push( stand ); else stood16.set( key, [ stand ] ); };
+	const stands = ( e, n ) => {
+
+		for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) if ( stood16.get( square16( e + i * 16, n + j * 16 ) )?.some( stand => onStand( stand, e, n, 0.5 ) ) ) return true;
+		return false;
+
+	};
 	const beside = besideRoads( roadsNear );
 	const BESIDE = /^(meter|bikerack|planter|cart|bikeshare|picnic|scooters|transformer|dumpster|shelter)$/;
 	const copies = {};
@@ -502,11 +543,14 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( ! spot ) continue;
 					const [ x, y, heading ] = spot;
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
-					const kerbside = along( d, side * ( width / 2 + 0.75 ) );
-					const [ kx, ky ] = kerbside;
-					if ( built( kx, ky, null, 0.3 ) ) continue;
 					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
-					put( thing, kx, ky, heading + ( thing === 'meter' || thing === 'cart' ? ( side > 0 ? - Math.PI / 2 : Math.PI / 2 ) : 0 ), 0xffffff, 1, walkLift( kx, ky ) );
+					if ( ! kinds[ thing ] ) continue;
+					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
+					if ( ! stood ) continue;
+					if ( kinds[ thing ].width > 1 ) keepStand( [ ...stood, heading, kinds[ thing ].width, kinds[ thing ].length ] );
+					// (A meter and a cart face the street, a bike dock and the rest the sidewalk.)
+					const front = ( side > 0 ? 1 : - 1 ) * ( thing === 'meter' || thing === 'cart' ? - 1 : 1 ) * Math.PI / 2;
+					put( thing, stood[ 0 ], stood[ 1 ], heading + front, 0xffffff, 1, walkLift( stood[ 0 ], stood[ 1 ] ) );
 
 				}
 
@@ -845,7 +889,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	};
 
 	return {
-		group, used, parked: carCells,
+		group, used, stands, parked: carCells,
 		// More parked cars to swap for models close up (parkade.js's, built after these).
 		addCars( more ) {
 
