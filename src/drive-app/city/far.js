@@ -125,7 +125,7 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 const FOREST = new Color( 0x2c3d30 ), ROCK = new Color( 0x6b6a66 ), SNOW = new Color( 0xf2f4f7 ), SHORE = new Color( 0x56664f ), TOWN = new Color( 0x7d807b );
 
 // The most squares it can stand aside for at once.
-const SQUARES = 24;
+const SQUARES = 40;
 
 // squares: the finer ones standing over it just now, for each frame ({ side, range, list: [ { dx, dy } ] }, metres
 // east and north): it isn't drawn where they are, as near as they're drawn, or null.
