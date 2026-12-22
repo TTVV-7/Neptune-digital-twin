@@ -69,6 +69,37 @@ export function keepSpot( { storage, where, every = 4000, now = Date.now, page =
 
 }
 
+// Opening taking too long: `after` seconds with nothing heard while the page is in sight, and a bar says so and
+// offers another go. The opening carries on behind it, and the bar goes by itself once something's heard.
+export function watchWait( { again, told = () => {}, after = 40, every = 1000, doc = document } ) {
+
+	let quiet = 0, timer = null, bar = null, said = false;
+	const heard = () => { quiet = 0; bar?.remove(); bar = null; };
+	const look = () => {
+
+		// (Seconds counted by ticks, not the clock: a page held up by its own work isn't one that's stuck.)
+		if ( doc.hidden || bar || ++ quiet < after ) return;
+		if ( ! said ) told();
+		said = true;
+		bar = doc.createElement( 'div' );
+		bar.id = 'slow-place';
+		bar.setAttribute( 'role', 'status' );
+		const button = Object.assign( doc.createElement( 'button' ), { type: 'button', textContent: 'Try again' } );
+		button.addEventListener( 'click', again );
+		bar.append( Object.assign( doc.createElement( 'span' ), { textContent: 'This is taking longer than it should.' } ), button );
+		doc.body.append( bar );
+
+	};
+	const wait = {
+		heard,
+		start() { heard(); timer ??= setInterval( look, every ); },
+		stop() { clearInterval( timer ); timer = null; heard(); },
+	};
+	wait.start();
+	return wait;
+
+}
+
 // A place that didn't open: why, in plain words, with another go at it or somewhere else.
 export function couldNotOpen( name, { again, elsewhere, doc = document } ) {
 

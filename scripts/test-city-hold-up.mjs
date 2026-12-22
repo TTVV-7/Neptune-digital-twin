@@ -6,7 +6,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { BufferAttribute } from 'three';
 import { carryOn } from '../src/drive-app/city/graphics-lost.js';
-import { createGuard, keepSpot, lastSpot } from '../src/drive-app/city/hold-up.js';
+import { createGuard, keepSpot, lastSpot, watchWait } from '../src/drive-app/city/hold-up.js';
+import { fetchAgain } from '../src/drive-app/fetch-again.js';
 import { letGo } from '../src/drive-app/city/outskirts.js';
 import { steadily } from '../src/drive-app/city/place.js';
 import { pack } from '../src/drive-app/city/tiles.js';
@@ -57,7 +58,7 @@ test( 'a page killed mid-drive comes back to its spot, and is counted; one left 
 	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1 } );
 	// No storage at all (private mode).
 	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0 } );
-	for ( const key of [ 'page_killed', 'script_failed' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
+	for ( const key of [ 'page_killed', 'script_failed', 'load_stuck' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
 
 } );
 
@@ -122,5 +123,38 @@ test( 'a wall\'s colour and facade are packed small, and read back the same', ()
 
 	// Out of range, it's left as it was.
 	assert.ok( pack( { position: packed.attributes.position, facade: new BufferAttribute( new Float32Array( [ 0.5, 0, 0, 0, 0, 0, 0, 0, 0 ] ), 3 ) }, new Uint32Array( [ 0, 1, 2 ] ) ).attributes.facade.array instanceof Float32Array );
+
+} );
+
+test( 'an opening that goes quiet says so, once told, and stops saying it when something\'s heard', async () => {
+
+	const made = [], body = { append: el => made.push( el ) };
+	const doc = { hidden: false, body, createElement: () => ( { setAttribute() {}, addEventListener( _, run ) { this.click = run; }, append( ...parts ) { this.parts = parts; }, remove() { made.splice( made.indexOf( this ), 1 ); } } ) };
+	let told = 0, again = 0;
+	const waiting = watchWait( { again: () => again ++, told: () => told ++, after: 3, every: 5, doc } );
+	const rest = ms => new Promise( done => setTimeout( done, ms ) );
+	await rest( 60 );
+	assert.equal( made.length, 1 );
+	made[ 0 ].parts[ 1 ].click();
+	assert.equal( again, 1 );
+	waiting.heard();
+	assert.equal( made.length, 0 );
+	await rest( 60 );
+	assert.equal( made.length, 1 );
+	assert.equal( told, 1 );
+	waiting.stop();
+	await rest( 60 );
+	assert.equal( made.length, 0 );
+
+} );
+
+test( 'a file that never answers is asked for again, and given up on in the end', async () => {
+
+	let asked = 0;
+	const silent = ( url, { signal } ) => new Promise( ( _, reject ) => { asked ++; signal.addEventListener( 'abort', () => reject( new Error( 'aborted' ) ) ); } );
+	await assert.rejects( fetchAgain( '/a', { patience: 5, fetcher: silent } ) );
+	assert.equal( asked, 3 );
+	asked = 0;
+	assert.equal( await fetchAgain( '/a', { patience: 5, fetcher: ( url, options ) => asked ? 'here' : silent( url, options ) } ), 'here' );
 
 } );

@@ -1,3 +1,4 @@
+import { fetchAgain } from '../fetch-again.js';
 import { openStart } from './under-roof.js';
 
 // The places people pick most on the Earth, built ahead of time: the same city record place.js makes
@@ -112,7 +113,7 @@ export function startNear( { roads, buildings = [] }, east, north ) {
 
 // The place at ( lat, lon ) from its ready file, named `name`, as buildPlace would answer it; null
 // when there's none for it, or it's old, or this browser can't open it.
-export async function loadReady( { lat, lon, name }, { fetcher = ( ...args ) => fetch( ...args ), now = Date.now() } = {} ) {
+export async function loadReady( { lat, lon, name }, { fetcher = fetchAgain, now = Date.now() } = {} ) {
 
 	const found = readySpotAt( lat, lon );
 	if ( ! found || typeof DecompressionStream === 'undefined' ) return null;
