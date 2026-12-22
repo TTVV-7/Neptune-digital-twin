@@ -1334,7 +1334,7 @@ function paintCrossings( crossings, region, field, white ) {
 		const s = field.listAt( x, y ).filter( o => o.road === road ).sort( ( a, b ) => field.edgeOf( a, x, y ) - field.edgeOf( b, x, y ) )[ 0 ];
 		if ( ! s ) continue;
 		// (o m to its left, a m on along the street; over any other street that lies higher there.)
-		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = field.height( s, x + ux * a, y + uy * a ); for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.height( other, e, n ) ); return [ - e, up + 0.034, n ]; };
+		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = field.surface( s, e, n ); for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.surface( other, e, n ) ); return [ - e, up + 0.034, n ]; };
 		const piece = ( o0, o1, a0, a1 ) => { const steps = Math.ceil( ( a1 - a0 ) / 1.7 ); for ( let k = 0; k < steps; k ++ ) { const b0 = a0 + ( a1 - a0 ) * k / steps, b1 = a0 + ( a1 - a0 ) * ( k + 1 ) / steps; white.quad( q( o0, b0 ), q( o1, b0 ), q( o1, b1 ), q( o0, b1 ) ); } };
 		const lined = region.plain && ! busy && half < 4.6;
 		if ( ! lined ) {

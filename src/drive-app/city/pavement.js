@@ -163,7 +163,17 @@ export function streetField( roads, at ) {
 
 	};
 
-	return { segments, short, near, others, height, edgeOf, listAt };
+	// Its surface there: straight across from one edge's height to the other's.
+	const surface = ( s, x, y ) => {
+
+		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, dx * s.ux + dy * s.uy ) ), off = Math.min( 1, Math.max( - 1, ( dy * s.ux - dx * s.uy ) / s.half ) );
+		const mx = s.ax + s.ux * t, my = s.ay + s.uy * t;
+		const left = height( s, mx - s.uy * s.half, my + s.ux * s.half ), right = height( s, mx + s.uy * s.half, my - s.ux * s.half );
+		return ( left + right + ( left - right ) * off ) / 2;
+
+	};
+
+	return { segments, short, near, others, height, surface, edgeOf, listAt };
 
 }
 

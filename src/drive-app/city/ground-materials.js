@@ -193,8 +193,8 @@ export const roadMaterial = () => dressed( 'road', {}, {
 		float wander = ( gNoise( vec2( along * 0.05, floor( ( across + lanes ) / lane ) + vRoad.z * 57.0 ) ) - 0.5 ) * 0.4;
 		float wheel = driven * ( 1.0 - smoothstep( 0.12, 0.5, abs( abs( inLane + wander ) - 0.82 ) ) );
 		float oil = driven * ( 1.0 - smoothstep( 0.05, 0.55, abs( inLane + wander ) ) ) * ( 0.35 + 0.65 * gNoise( vec2( along * 0.21, across * 0.4 ) ) );
-		c *= 1.0 + 0.05 * wheel - 0.22 * oil;
-		shine = 1.0 - 0.07 * wheel - 0.10 * smoothstep( 0.55, 0.8, tile.r ) - 0.12 * oil;
+		c *= 1.0 + 0.04 * wheel - 0.15 * oil;
+		shine = 1.0 - 0.04 * wheel - 0.10 * smoothstep( 0.55, 0.8, tile.r ) - 0.12 * oil;
 		bump *= 1.0 - 0.45 * wheel;
 		// Dust and grit where no wheel goes: the kerbs' edge.
 		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
@@ -414,7 +414,7 @@ varying vec3 vSlope;`,
 			turf *= 0.86 + 0.28 * n2;
 			turf *= 1.0 + 0.07 * ( smoothstep( 0.42, 0.58, abs( fract( dot( at, vec2( - vLay.y, vLay.x ) ) / 1.9 ) * 2.0 - 1.0 ) ) - 0.5 ) * ( 1.0 - vWild ) * ( 1.0 - smoothstep( 0.3, 0.9, px ) );
 			turf = mix( turf, turf * ( 0.55 + 0.9 * n3 ) * vec3( 1.08, 1.0, 0.85 ), vWild * 0.8 );
-			turf = gLit( turf, tile, 0.62, 1.1 );
+			turf = gLit( turf, tile, 0.5, 1.1 );
 			float s = max( w.x + tile.r * 0.3 - best + 0.05, 0.0 );
 			c += turf * s; lean += ( tile.gb - 0.5 ) * 1.3 * s; total += s;
 		}
