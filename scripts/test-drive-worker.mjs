@@ -84,7 +84,8 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { GAMES } from '../src/drive-app/play-links.js';
+import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -2737,6 +2738,11 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( ( await post( moon.json.visit, { 'dropin:other': 1, 'dropin:moon': 1 }, [ CHAMPS, COPERNICUS ], HOUR ) ).status, 204 );
 		assert.deepEqual( [ placeRows( day )[ CHAMPS ], placeRows( day )[ COPERNICUS ] ], [ undefined, 1 ] );
 		assert.equal( dropins(), before + 1 );
+		// City Drive, the free Earth, driven on a free world's visit: where it was, one for its one start.
+		const free = await visitFor( nextIp(), 'moon' );
+		const [ SHIBUYA, SHINJUKU ] = [ cellOf( 'earth', 35.6595, 139.7005 ), cellOf( 'earth', 35.69, 139.7 ) ];
+		assert.equal( ( await post( free.json.visit, { 'city:driving': 1 }, [ SHIBUYA, SHINJUKU ], HOUR ) ).status, 204 );
+		assert.deepEqual( [ placeRows( day )[ SHIBUYA ], placeRows( day )[ SHINJUKU ] ], [ 1, undefined ] );
 		// A visit turned away by the caps (the address's 8 drives used): the Moon's too.
 		const ip = nextIp();
 		let over = null;
@@ -5988,8 +5994,9 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'goal', 'board', 'you', 'globe' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
+			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
@@ -6084,6 +6091,9 @@ describe( 'Where people drop in: the cells', () => {
 		assert.equal( checkPlaces( golden, [] ), null );
 		assert.equal( checkPlaces( Array( PLACES_PER_POST + 1 ).fill( golden ), [ [ 'dropin', 'other', 20 ] ] ), null );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'golden-gate', 1 ] ] ) ), [ golden ] );
+		// City Drive's start of driving is a drop-in on the Earth; its other counts aren't.
+		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'city', 'driving', 1 ], [ 'city', 'play', 60 ] ] ) ), [ golden ] );
+		assert.deepEqual( checkPlaces( [ golden ], [ [ 'city', 'play', 60 ] ] ), [] );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'moon', 1 ] ] ) ), [ tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden, golden, tycho ], [ [ 'dropin', 'other', 2 ], [ 'dropin', 'moon', 1 ] ] ) ), [ golden, tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden ], [ [ 'play', 'go-kart', 60 ] ] ) ), [] );
@@ -6332,6 +6342,36 @@ describe( 'Where people drop in: the page\'s posts', () => {
 		await stats.post();
 		assert.deepEqual( posts[ 3 ].places, failed );
 		assert.equal( posts[ 3 ].counts[ 'dropin:other' ], 2 + PLACES_PER_POST );
+
+	} );
+
+	test( 'a page whose token comes later (City Drive\'s, opened straight) posts nothing till then, and what it counted meanwhile after', async () => {
+
+		const posts = [];
+		const send = async ( url, init ) => ( posts.push( JSON.parse( init.body ) ), { status: 204 } );
+		const globals = [ 'setInterval', 'document', 'addEventListener' ];
+		const saved = Object.fromEntries( globals.map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
+		Object.assign( globalThis, { setInterval: () => 0, document: { addEventListener() {} }, addEventListener() {} } );
+		try {
+
+			const stats = createStats( { visit: null, fetch: send, later: true } );
+			stats.add( 'city_from', 'ready' );
+			await stats.post();
+			assert.deepEqual( posts, [] );
+			stats.setVisit( 'v1.city' );
+			await stats.post();
+			assert.deepEqual( posts, [ { visit: 'v1.city', counts: { 'city_from:ready': 1 } } ] );
+
+		} finally {
+
+			for ( const name of globals ) {
+
+				if ( saved[ name ] ) Object.defineProperty( globalThis, name, saved[ name ] );
+				else delete globalThis[ name ];
+
+			}
+
+		}
 
 	} );
 

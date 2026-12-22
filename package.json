@@ -130,6 +130,7 @@
     "test:sides-ui": "node --test scripts/test-sides-ui.mjs",
     "test:earthworks-slope-ui": "node --test scripts/test-earthworks-slope-ui.mjs",
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
+    "test:ready-spots": "node --test scripts/test-ready-spots.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-wildlife": "node --test scripts/test-city-wildlife.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",

@@ -111,11 +111,12 @@ export function metresBetween( latA, lonA, latB, lonB ) {
 // world's with its world: { ..., world: 'moon' }.
 // City Drive at `place` (/city/?place=, the free Earth: built on the spot from the open map), going
 // straight to driving, or its own menu without a place or by the poles, where it can't build.
-export function cityUrl( place ) {
+// (ride: the one to drive there, its id; else City Drive takes the one last picked in the game.)
+export function cityUrl( place, ride = null ) {
 
 	if ( ! cityCan( place ) ) return '/city/';
 	const name = String( place.near || place.name || '' ).split( ',' )[ 0 ].replace( /^.*°.*$/, '' ).slice( 0, 40 );
-	return `/city/?place=${ place.lat.toFixed( 5 ) },${ place.lon.toFixed( 5 ) }&name=${ encodeURIComponent( name ) }&go=1`;
+	return `/city/?place=${ place.lat.toFixed( 5 ) },${ place.lon.toFixed( 5 ) }&name=${ encodeURIComponent( name ) }&go=1${ ride ? `&ride=${ encodeURIComponent( ride ) }` : '' }`;
 
 }
 
