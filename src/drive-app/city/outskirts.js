@@ -28,7 +28,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops' ], [ 'gardens', 'rooftops' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops' ], [ 'gardens', 'rooftops', 'fronts' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
@@ -211,6 +211,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
 			if ( ! made ) return;
 			tile.near = made;
+			// (What a car runs into: the steps up to the doors.)
+			if ( made.fronts?.solid ) { tile.colliders.add( made.fronts.solid ); made.fronts.solid.updateWorldMatrix( true, false ); useFastRaycast( made.fronts.solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;
@@ -228,6 +230,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 		if ( ! tile.near ) return;
 		tile.shopLit?.leave();
+		tile.near.fronts?.solid?.removeFromParent();
+		tile.near.fronts?.solid?.geometry.dispose();
 		tile.near.dispose();
 		tile.hung.removeFromParent();
 		tile.bytes -= tile.dressed.bytes;

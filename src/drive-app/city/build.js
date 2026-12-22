@@ -1969,13 +1969,15 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column + pane ];
 		const facade = facadeOf( split.floors );
 		const bayOf = own?.b ? dm( own.b ) : parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
+		// (Whether it's of a sort that stands on paved ground: street-fronts.js.)
+		const lot = !! ( inFront && ! raised && ! onWater && ! onWorks && FRONTS[ city.region ].paved.includes( name ) );
 		// Each wall's bays run left to right as seen from outside, or the kit's tiles (shop signs' lettering) read mirrored.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
 		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
-		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 

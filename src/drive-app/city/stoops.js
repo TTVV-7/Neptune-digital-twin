@@ -1,9 +1,5 @@
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { bush, paintedMaterial } from './bushes.js';
-import { Copies } from './district.js';
-import { frontMaterial, Shape } from './front-kit.js';
-import { chance, frontStyles, WALK_UP } from './front-walls.js';
-import { box, drum } from './rooftops.js';
+import { FrontCopies, knockable, Shape } from './front-kit.js';
+import { chance, WALK_UP } from './front-walls.js';
 
 // The front steps of old row houses: a flight of stone up to a door a floor above the street, between
 // low walls with iron handrails on them, the little door to the garden floor under its landing, and in front of the
@@ -16,122 +12,154 @@ import { box, drum } from './rooftops.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How near they're drawn (m from the camera to a square's edge), and the squares' side.
-const STEPS_TO = TOUCH ? 70 : 170, YARDS_TO = TOUCH ? 45 : 95, CELL = 120;
+const STEPS_TO = TOUCH ? 70 : 180, STEPS_NEAR = TOUCH ? 12 : 40, YARDS_TO = TOUCH ? 40 : 90, THINGS_TO = TOUCH ? 25 : 60, CELL = 120;
 
 // --- the shapes ----------------------------------------------------------------------------------
 // Each as built for one size, and stretched a little to fit its door: { rise, out (from the wall), half (its half width), clear (half the way up) }.
-const IRON = 0x1b1c1e, STONE = 0xe9e4dc, EDGE = 0xffffff, SHADE = 0xa39c92, DIRT = 0x8b847b;
+const IRON = 0x1b1c1e, STONE = 0xe9e4dc, SOFT = 0xcfc8be, EDGE = 0xffffff, SHADE = 0xa39c92, DIRT = 0x8b847b;
 
-// steps: how many; tread, landing: how deep; cheek: how thick the walls either side are, and `up` how far over the steps.
-// rails: 'cast' (a rail on stout cast posts), 'bars' (a post at every step) or null; under: the door beneath.
-function flight( { steps, tread = 0.28, riser = 0.165, landing = 1.05, half = 0.93, cheek = 0.25, up = 0.14, rails = 'cast', newel = true, under = true, simple = TOUCH } ) {
+// steps: how many; landing: how deep the top one is; cheek: how thick the walls either side are, and `up` how far over the steps.
+// Two sorts in one: 0 has a stout post at the foot of each wall and a rail on cast ones; 1 slim iron, a bar to every step.
+// plain: as it's drawn far off.
+function flight( { steps, tread = 0.28, riser = 0.165, landing = 1.05, half = 0.93, cheek = 0.24, up = 0.12, under = true, sorts = [ 0, 1 ], plain = false } ) {
 
-	const s = new Shape(), rise = steps * riser, out = landing + ( steps - 1 ) * tread, w = half - cheek, stone = 1;
-	const slope = rise - riser > 0 ? ( rise - riser ) / ( out - landing ) : 0, foot = - 0.5;
+	const s = new Shape(), rise = steps * riser, out = landing + ( steps - 1 ) * tread, w = half - cheek, stone = 1, simple = plain || TOUCH;
+	const slope = ( rise - riser ) / ( out - landing ), foot = - 0.5;
 	// The steps, each with a pale worn edge; the landing.
 	s.face( [ [ - w, rise, landing ], [ w, rise, landing ], [ w, rise, 0 ], [ - w, rise, 0 ] ], STONE, stone );
 	for ( let i = 0; i < steps; i ++ ) {
 
 		const y = rise - ( i + 1 ) * riser, z = landing + i * tread;
-		s.face( [ [ - w, i === steps - 1 ? y - 0.3 : y, z ], [ w, i === steps - 1 ? y - 0.3 : y, z ], [ w, y + riser, z ], [ - w, y + riser, z ] ], [ SHADE, STONE ], stone );
+		s.face( [ [ - w, i === steps - 1 ? y - 0.3 : y, z ], [ w, i === steps - 1 ? y - 0.3 : y, z ], [ w, y + riser, z ], [ - w, y + riser, z ] ], [ SHADE, SOFT ], stone );
 		if ( i < steps - 1 ) s.face( [ [ - w, y, z + tread ], [ w, y, z + tread ], [ w, y, z ], [ - w, y, z ] ], [ EDGE, SHADE ], stone );
 
 	}
 
 	for ( const k of [ - 1, 1 ] ) {
 
-		// The wall up its side: level by the landing, then down with the steps to a post at the foot.
-		const x = k * half, i = k * w, end = out + 0.02, high = rise + up, low = high - slope * ( end - landing );
+		// The wall up its side: level by the landing, then down with the steps.
+		const x = k * half, i = k * w, m = ( x + i ) / 2, end = out + 0.02, high = rise + up, low = high - slope * ( end - landing ), t = 0.075;
+		s.only().own = false;
 		s.face( [ [ x, foot, 0 ], [ x, foot, landing ], [ x, high, landing ], [ x, high, 0 ] ], [ DIRT, STONE ], stone );
 		s.face( [ [ x, foot, landing ], [ x, foot, end ], [ x, low, end ], [ x, high, landing ] ], [ DIRT, STONE ], stone );
-		s.face( [ [ i, rise - 0.02, 0 ], [ i, rise - 0.02, landing ], [ i, high, landing ], [ i, high, 0 ] ], SHADE, stone );
-		s.face( [ [ i, high - riser - up - 0.05, landing ], [ i, low - riser - up - 0.05, end ], [ i, low, end ], [ i, high, landing ] ], SHADE, stone );
-		if ( ! newel ) s.face( [ [ i, foot, end ], [ x, foot, end ], [ x, low, end ], [ i, low, end ] ], [ DIRT, STONE ], stone );
+		s.face( [ [ i, foot, end ], [ x, foot, end ], [ x, low, end ], [ i, low, end ] ], [ DIRT, STONE ], stone );
 		// Its coping, a little wider than the wall.
-		const a = Math.min( x, i ) - 0.035, b = Math.max( x, i ) + 0.035, t = 0.075;
+		const a = Math.min( x, i ) - 0.035, b = Math.max( x, i ) + 0.035;
 		s.face( [ [ a, high + t, landing ], [ b, high + t, landing ], [ b, high + t, 0 ], [ a, high + t, 0 ] ], EDGE, stone );
 		s.face( [ [ a, low + t, end ], [ b, low + t, end ], [ b, high + t, landing ], [ a, high + t, landing ] ], EDGE, stone );
-		for ( const e of [ a, b ] ) {
+		if ( ! plain ) {
 
-			s.face( [ [ e, high, 0 ], [ e, high, landing ], [ e, high + t, landing ], [ e, high + t, 0 ] ], EDGE, stone );
-			s.face( [ [ e, high, landing ], [ e, low, end ], [ e, low + t, end ], [ e, high + t, landing ] ], EDGE, stone );
+			s.face( [ [ i, rise - 0.02, 0 ], [ i, rise - 0.02, landing ], [ i, high, landing ], [ i, high, 0 ] ], SHADE, stone );
+			s.face( [ [ i, high - riser - up - 0.05, landing ], [ i, low - riser - up - 0.05, end ], [ i, low, end ], [ i, high, landing ] ], SHADE, stone );
+			for ( const e of [ a, b ] ) {
 
-		}
-		const post = low + 0.62;
-		if ( newel ) {
-
-			const m = ( x + i ) / 2, n = cheek / 2 + 0.05, z0 = end - 0.06, z1 = z0 + n * 2;
-			s.block( m - n, m + n, foot, post, z0, z1, STONE, { sides: 'lrfn', stone, foot: DIRT } );
-			s.block( m - n - 0.05, m + n + 0.05, post, post + 0.09, z0 - 0.05, z1 + 0.05, EDGE, { sides: 'lrfntb', stone } );
-			if ( ! simple ) { const q = post + 0.09, zm = ( z0 + z1 ) / 2; for ( const [ p, r ] of [ [ [ m - n, z1 ], [ m + n, z1 ] ], [ [ m + n, z1 ], [ m + n, z0 ] ], [ [ m + n, z0 ], [ m - n, z0 ] ], [ [ m - n, z0 ], [ m - n, z1 ] ] ] ) s.face( [ [ p[ 0 ], q, p[ 1 ] ], [ r[ 0 ], q, r[ 1 ] ], [ m, q + 0.13, zm ] ], EDGE, stone ); }
-
-		}
-		if ( rails ) {
-
-			// An iron handrail on posts let into the coping, or a bar to a step.
-			const m = ( x + i ) / 2, r = 0.82, top = z => ( z <= landing ? high : high - slope * ( z - landing ) ) + t, last = newel ? end - 0.02 : end - 0.05;
-			s.bar( [ m, top( 0 ) + r, 0.03 ], [ m, top( 0 ) + r, landing + 0.05 ], 0.06, 0.05, IRON );
-			s.bar( [ m, top( 0 ) + r, landing + 0.05 ], [ m, newel ? post + 0.03 : top( last ) + r, last ], 0.06, 0.05, IRON );
-			if ( ! newel ) s.turned( m, last, [ [ 0.05, foot ], [ 0.05, top( last ) + r + 0.05 ], [ 0.085, top( last ) + r + 0.12 ], [ 0, top( last ) + r + 0.21 ] ], IRON, { sides: 5 } );
-			const span = last - 0.06, count = rails === 'cast' ? ( simple ? 2 : 4 ) : simple ? 4 : Math.max( 4, Math.round( span / 0.17 ) );
-			for ( let j = 0; j < count; j ++ ) {
-
-				const z = 0.08 + span * ( j + ( rails === 'cast' ? 0.15 : 0 ) ) / count, y = top( z ), h = z <= landing ? r : newel ? Math.max( 0.1, ( top( landing ) + r + ( post + 0.03 - top( landing ) - r ) * ( z - landing ) / ( last - landing ) ) - y ) : r;
-				if ( rails === 'cast' && ! simple ) s.turned( m, z, [ [ 0.05, y ], [ 0.02, y + h * 0.22 ], [ 0.055, y + h * 0.5 ], [ 0.02, y + h * 0.78 ], [ 0.045, y + h ] ], IRON, { sides: 4 } );
-				else s.bar( [ m, y, z ], [ m, y + h, z ], 0.03, 0.03, IRON );
+				s.face( [ [ e, high - 0.01, 0 ], [ e, high - 0.01, landing ], [ e, high + t, landing ], [ e, high + t, 0 ] ], SOFT, stone );
+				s.face( [ [ e, high - 0.01, landing ], [ e, low - 0.01, end ], [ e, low + t, end ], [ e, high + t, landing ] ], SOFT, stone );
 
 			}
-			if ( rails === 'bars' && ! simple ) { s.bar( [ m, top( 0 ) + 0.1, 0.03 ], [ m, top( 0 ) + 0.1, landing ], 0.03, 0.03, IRON ); s.bar( [ m, top( 0 ) + 0.1, landing ], [ m, top( last ) + 0.1, last ], 0.03, 0.03, IRON ); }
+
+		}
+		const top = z => ( z <= landing ? high : high - slope * ( z - landing ) ) + t, r = 0.8;
+		// (Iron's its own colour, whatever the stone's.)
+		const rail = ( last, y, size ) => { s.own = true; s.angle( [ m, top( 0 ) + r, 0.03 ], [ m, top( 0 ) + r, landing + 0.05 ], size, size, IRON ); s.angle( [ m, top( 0 ) + r, landing + 0.05 ], [ m, y, last ], size, size, IRON ); };
+		if ( sorts.includes( 0 ) ) {
+
+			// The post at its foot, capped; an iron rail coming down onto it, on cast posts.
+			s.only( ...sorts.length > 1 ? [ 0 ] : [] );
+			s.own = false;
+			const n = cheek / 2 + 0.03, z0 = end - 0.06, z1 = z0 + n * 2, post = low + 0.38, zm = ( z0 + z1 ) / 2, q = post + 0.075;
+			s.block( m - n, m + n, foot, post, z0, z1, STONE, { sides: 'lrfn', stone, foot: DIRT } );
+			s.block( m - n - 0.04, m + n + 0.04, post, q, z0 - 0.04, z1 + 0.04, EDGE, { sides: plain ? 'ft' : 'lrfnt', stone } );
+			if ( ! simple ) for ( const [ p, g ] of [ [ [ m - n, z1 ], [ m + n, z1 ] ], [ [ m + n, z1 ], [ m + n, z0 ] ], [ [ m + n, z0 ], [ m - n, z0 ] ], [ [ m - n, z0 ], [ m - n, z1 ] ] ] ) s.face( [ [ p[ 0 ], q, p[ 1 ] ], [ g[ 0 ], q, g[ 1 ] ], [ m, q + 0.09, zm ] ], EDGE, stone );
+			const last = z0 - 0.02, y1 = q + 0.3;
+			rail( last, y1, 0.065 );
+			s.angle( [ m, q, zm ], [ m, y1 + 0.02, zm ], 0.045, 0.045, IRON );
+			s.angle( [ m, y1, last ], [ m, y1, zm + 0.02 ], 0.065, 0.065, IRON );
+			const over = z => z <= landing ? top( 0 ) + r : top( 0 ) + r + ( y1 - top( 0 ) - r ) * ( z - landing - 0.05 ) / ( last - landing - 0.05 );
+			// (Two flat castings crossed, waisted: a turned one would be thirty triangles more.)
+			const count = plain ? 0 : simple ? 2 : 4;
+			for ( let j = 0; j < count; j ++ ) {
+
+				const z = 0.12 + ( last - 0.5 ) * j / ( count - 1 ), y = top( z ), h = over( z ) - y;
+				const line = simple ? [ [ 0.022, 0 ], [ 0.022, 1 ] ] : [ [ 0.05, 0 ], [ 0.016, 0.22 ], [ 0.055, 0.5 ], [ 0.016, 0.78 ], [ 0.05, 1 ] ];
+				for ( let l = 0; l + 1 < line.length; l ++ ) {
+
+					const [ w0, v0 ] = line[ l ], [ w1, v1 ] = line[ l + 1 ];
+					s.face( [ [ m, y + h * v0, z + w0 ], [ m, y + h * v0, z - w0 ], [ m, y + h * v1, z - w1 ], [ m, y + h * v1, z + w1 ] ], IRON );
+					if ( ! simple ) s.face( [ [ m - w0, y + h * v0, z ], [ m + w0, y + h * v0, z ], [ m + w1, y + h * v1, z ], [ m - w1, y + h * v1, z ] ], IRON );
+
+				}
+
+			}
+
+		}
+		if ( sorts.includes( 1 ) ) {
+
+			s.only( ...sorts.length > 1 ? [ 1 ] : [] );
+			const last = end - 0.05, y1 = top( last ) + r;
+			rail( last, y1, 0.05 );
+			s.angle( [ m, foot + 0.5, last ], [ m, y1 + 0.08, last ], 0.075, 0.075, IRON );
+			if ( ! plain ) {
+
+				s.turned( m, last, [ [ 0.001, y1 + 0.04 ], [ 0.07, y1 + 0.12 ], [ 0.001, y1 + 0.21 ] ], IRON, { sides: 4 } );
+				if ( ! simple ) { s.angle( [ m, top( 0 ) + 0.1, 0.03 ], [ m, top( 0 ) + 0.1, landing ], 0.03, 0.03, IRON ); s.angle( [ m, top( 0 ) + 0.1, landing ], [ m, top( last ) + 0.1, last ], 0.03, 0.03, IRON ); }
+				const count = simple ? 5 : Math.max( 5, Math.round( last / 0.2 ) );
+				for ( let j = 0; j < count; j ++ ) { const z = 0.05 + ( last - 0.05 ) * j / count, y = top( z ); s.face( [ [ m, y, z + 0.013 ], [ m, y, z - 0.013 ], [ m, y + r, z - 0.013 ], [ m, y + r, z + 0.013 ] ], IRON ); }
+
+			}
 
 		}
 
 	}
 
-	if ( under && rise > 1 ) {
+	s.only().own = true;
+	if ( under ) {
 
 		// The way in to the garden floor, under the landing: an arch in its left side with an iron gate.
-		const x = - half - 0.012, z0 = 0.14, z1 = landing - 0.08, top = rise - 0.3, m = ( z0 + z1 ) / 2, h = ( z1 - z0 ) / 2, arch = [];
-		for ( let j = 0; j <= 5; j ++ ) arch.push( [ x, top + Math.sin( j / 5 * Math.PI ) * 0.2, m - Math.cos( j / 5 * Math.PI ) * h ] );
+		const x = - half - 0.012, z0 = 0.14, z1 = landing - 0.08, top = rise - 0.3, m = ( z0 + z1 ) / 2, h = ( z1 - z0 ) / 2, arch = [], bends = plain ? 2 : 5;
+		for ( let j = 0; j <= bends; j ++ ) arch.push( [ x, top + Math.sin( j / bends * Math.PI ) * 0.2, m - Math.cos( j / bends * Math.PI ) * h ] );
 		s.face( [ [ x, foot, z0 ], [ x, foot, z1 ], ...arch.reverse() ], 0x141210 );
-		if ( ! simple ) for ( let j = 0; j < 5; j ++ ) { const z = z0 + ( z1 - z0 ) * ( j + 0.5 ) / 5; s.bar( [ x - 0.02, foot, z ], [ x - 0.02, top + 0.12, z ], 0.02, 0.02, 0x34363a ); }
+		if ( ! simple ) for ( let j = 0; j < 5; j ++ ) { const z = z0 + ( z1 - z0 ) * ( j + 0.5 ) / 5; s.face( [ [ x - 0.02, foot, z - 0.012 ], [ x - 0.02, foot, z + 0.012 ], [ x - 0.02, top + 0.12, z + 0.012 ], [ x - 0.02, top + 0.12, z - 0.012 ] ], 0x3a3c40 ); }
 
 	}
 	return { shape: s.geometry(), rise, out, half, clear: w };
 
 }
 
-// The kinds of steps there are, for whoever asks for them by name.
-let kinds = null;
-export const stepKinds = () => kinds ??= {
-	// Eight steps or so between solid stone walls, a carved post at the foot of each; or with a slim curb and
-	// a bar to every step; and three or four, for a door hardly off the street.
-	brownstone: flight( { steps: 8 } ),
-	ironwork: flight( { steps: 8, cheek: 0.17, up: 0.06, rails: 'bars', newel: false } ),
-	few: flight( { steps: 3, landing: 0.95, cheek: 0.15, up: 0.05, rails: 'bars', newel: false, under: false, half: 0.85 } ),
+// Both ways of drawing one.
+const both = given => ( { ...flight( given ), plain: flight( { ...given, plain: true } ).shape } );
+
+// The kinds of steps there are, for whoever asks for them by name: [ which shape, which sort of it ].
+export const KINDS = { brownstone: [ 'high', 0 ], ironwork: [ 'high', 1 ], few: [ 'few', 0 ] };
+let shapes = null;
+export const stepShapes = () => shapes ??= {
+	// Eight steps or so, up to a parlour floor; and three or four, for a door hardly off the street.
+	high: both( { steps: 8 } ),
+	few: both( { steps: 3, landing: 0.95, cheek: 0.15, up: 0.05, under: false, half: 0.85, sorts: [ 1 ] } ),
 };
 
-/** Steps up to doors, anywhere: add() each, then build() them all. */
+/** Steps up to doors, anywhere: add() each, then building() them all (slices.js), and showCells() what it adds to `cells` as the view moves. */
 export class Steps {
 
 	/** @param cell the side of the squares they're drawn by; range how near (m) */
-	constructor( { cell = CELL, range = STEPS_TO } = {} ) {
+	constructor( { cell = CELL, range = STEPS_TO, near = STEPS_NEAR } = {} ) {
 
 		this.range = range;
-		this.copies = Object.fromEntries( Object.entries( stepKinds() ).map( ( [ name, { shape } ] ) => [ name, new Copies( shape, frontMaterial(), cell ) ] ) );
-		// What a car runs into: [ east, north, heading, half its width, how far out, how high, how far the landing goes ].
+		this.copies = Object.fromEntries( Object.entries( stepShapes() ).map( ( [ name, { shape, plain } ] ) => [ name, new FrontCopies( shape, { plain, near, size: cell } ) ] ) );
+		// What a car runs into: [ east, north, heading, half its width, how far out, its foot, its top ].
 		this.solid = [];
 
 	}
 
 	/**
 	 * @param door { e, n (the middle of its sill, on the wall), y (how high the sidewalk is at the steps' foot), heading (which way it faces: from north,
-	 *   clockwise), rise (the sill over the sidewalk, m), wide (the way up, m), out (how far the steps may come), kind (stepKinds()'), hex (the stone's
-	 *   colour), left: whether the side you look at is the left one (its garden door's there) }
+	 *   clockwise), rise (the sill over the sidewalk, m), wide (the way up, m), out (how far the steps come, m), kind (KINDS'), hex (the stone's
+	 *   colour), left: whether the garden door under them is on the left as you look at the house }
 	 */
 	add( { e, n, y, heading, rise, wide = 1.36, out = null, kind = 'brownstone', hex = 0xb0a99e, left = true } ) {
 
-		const made = stepKinds()[ kind ], far = out ?? made.out, across = wide / 2 / made.clear;
-		this.copies[ kind ].add( e, y, n, heading, 0, left ? across : - across, rise / made.rise, far / made.out, hex );
+		const [ name, sort ] = KINDS[ kind ], made = stepShapes()[ name ], far = out ?? made.out, across = wide / 2 / made.clear;
+		this.copies[ name ].add( e, y, n, heading, 0, left ? across : - across, rise / made.rise, far / made.out, hex, sort );
 		this.solid.push( [ e, n, heading, made.half * across, far, y, y + rise ] );
 
 	}
@@ -146,35 +174,38 @@ let yardKit = null;
 function yardShapes() {
 
 	if ( yardKit ) return yardKit;
+	const h = PANEL / 2, WHITE = 0xffffff;
 	// A length of iron fence on a low stone curb.
-	const fence = new Shape(), h = PANEL / 2;
-	fence.block( - h, h, - 0.3, 0.13, - 0.08, 0.08, 0x9b968d, { sides: 'nft', stone: 1 } );
-	for ( const y of [ 0.26, 0.92 ] ) fence.bar( [ - h, y, 0 ], [ h, y, 0 ], 0.035, 0.03, 0xffffff );
-	const bars = TOUCH ? 4 : 8;
-	for ( let i = 0; i < bars; i ++ ) {
+	const fenceOf = ( bars, plain ) => {
 
-		const x = - h + PANEL * ( i + 0.5 ) / bars, top = i % 4 === 1 ? 1.12 : 1.04, w = i % 4 === 1 ? 0.022 : 0.013;
-		fence.face( [ [ x - w, 0.13, 0 ], [ x + w, 0.13, 0 ], [ x + w * 0.6, top, 0 ], [ x - w * 0.6, top, 0 ] ], 0xffffff );
-		if ( ! TOUCH ) fence.face( [ [ x, 0.13, - w ], [ x, 0.13, w ], [ x, top, w * 0.6 ], [ x, top, - w * 0.6 ] ], 0xe0e0e0 );
+		const s = new Shape();
+		s.own = true;
+		s.block( - h, h, - 0.3, 0.13, - 0.08, 0.08, 0x9b968d, { sides: plain ? 'ft' : 'nft', stone: 1 } );
+		s.own = false;
+		for ( const y of plain ? [ 0.92 ] : [ 0.26, 0.92 ] ) s.angle( [ - h, y, 0 ], [ h, y, 0 ], 0.035, 0.035, WHITE );
+		for ( let i = 0; i < bars; i ++ ) {
 
-	}
+			const tall = i % 4 === 1, x = - h + PANEL * ( i + 0.5 ) / bars, top = tall ? 1.12 : 1.04, w = plain ? 0.018 : tall ? 0.02 : 0.013;
+			s.face( [ [ x - w, 0.13, 0 ], [ x + w, 0.13, 0 ], [ x + w, top - 0.07, 0 ], [ x, top, 0 ], [ x - w, top - 0.07, 0 ] ], WHITE );
+			if ( tall && ! plain ) s.face( [ [ x, 0.13, - w ], [ x, 0.13, w ], [ x, top, w ], [ x, top, - w ] ], WHITE );
 
-	// Three trash cans, lids on.
-	const cans = new Shape();
-	for ( const [ x, z, r, tall, hex ] of [ [ - 0.62, 0, 0.27, 0.72, 0x3e4245 ], [ 0, 0.05, 0.27, 0.74, 0x2c4a63 ], [ 0.6, - 0.03, 0.26, 0.68, 0x26282a ] ] ) {
+		}
+		return s;
 
-		cans.turned( x, z, [ [ r * 0.82, 0 ], [ r, tall ], [ r * 1.1, tall + 0.02 ], [ r * 1.06, tall + 0.08 ], [ 0, tall + 0.14 ] ], hex, { sides: TOUCH ? 6 : 9 } );
-
-	}
-
-	return yardKit = {
-		fence: fence.geometry(), cans: cans.geometry(),
-		// A tub and a box with something growing in them.
-		tub: mergeGeometries( [ drum( 0.27, 0.42, 0x8a5a41, 0, 0, 0, 9 ), drum( 0.3, 0.06, 0x9a6a50, 0, 0.4, 0, 9 ), bush( 0.4, 0x4f7d3a, 0, 0.72, 0 ), bush( 0.12, 0xe07a94, 0.2, 0.9, 0.18 ), bush( 0.1, 0xf2ead8, - 0.2, 0.86, 0.14 ) ] ),
-		shrub: mergeGeometries( [ box( 1.7, 0.28, 0.75, 0x6f675d, 0, 0, 0 ), bush( 0.46, 0x3f6a34, - 0.45, 0.56, 0 ), bush( 0.56, 0x4b7a3b, 0.12, 0.66, - 0.03 ), bush( 0.4, 0x5d8a45, 0.6, 0.5, 0.03 ) ] ),
 	};
+	// What stands in the yard, a shape each: three trash cans, lids on; a big pot of hostas; a stone box with a bush and flowers in it.
+	const things = [
+		s => { for ( const [ x, z, r, tall, hex ] of [ [ - 0.62, 0, 0.27, 0.72, 0x4a4e51 ], [ 0, 0.05, 0.27, 0.74, 0x35567a ], [ 0.6, - 0.03, 0.26, 0.68, 0x2c2e30 ] ] ) s.turned( x, z, [ [ r * 0.82, 0 ], [ r, tall ], [ r * 1.1, tall + 0.02 ], [ r * 1.04, tall + 0.09 ], [ 0, tall + 0.15 ] ], hex, { sides: TOUCH ? 5 : 8 } ); },
+		s => { s.turned( 0, 0, [ [ 0.2, 0 ], [ 0.3, 0.36 ], [ 0.34, 0.38 ], [ 0.34, 0.46 ], [ 0.02, 0.44 ] ], 0x9a5f43, { sides: TOUCH ? 6 : 9, stone: 0.6 } ).leaves( 0, 0.42, 0, 0.3, 0.34, 0.26, TOUCH ? 10 : 26, [ 0x4f7d3a, 0x5d8a45, 0x3f6a34, 0x7a9a4e ], 3 ); },
+		s => { s.block( - 0.8, 0.8, 0, 0.34, - 0.34, 0.34, 0xa39b8f, { sides: 'lrnf', stone: 1, foot: DIRT } ).face( [ [ - 0.8, 0.3, 0.34 ], [ 0.8, 0.3, 0.34 ], [ 0.8, 0.3, - 0.34 ], [ - 0.8, 0.3, - 0.34 ] ], 0x3a2f27 );
+			s.leaves( - 0.36, 0.34, 0, 0.36, 0.62, 0.2, TOUCH ? 12 : 34, [ 0x3f6a34, 0x355c2d, 0x4b7a3b ], 5 ).leaves( 0.4, 0.3, 0.04, 0.32, 0.26, 0.17, TOUCH ? 8 : 22, [ 0x5d8a45, 0xd98aa0, 0xe9e0ea, 0x6d9a4a, 0xc9627e ], 8 ); },
+	];
+	const all = new Shape();
+	things.forEach( ( make, i ) => make( all.only( i ) ) );
+	return yardKit = { fence: fenceOf( TOUCH ? 4 : 8, false ).geometry(), far: fenceOf( 4, true ).geometry(), things: all.geometry(), each: things.map( make => { const s = new Shape(); make( s ); return s.geometry(); } ) };
 
 }
+const CANS = 0, POT = 1, BOX = 2, KNOCKED = [ 'cans', 'tub', 'planterbox' ];
 
 const FENCES = [ 0x17181a, 0x17181a, 0x1d211e, 0x202326, 0x24201d ];
 
@@ -182,13 +213,13 @@ const FENCES = [ 0x17181a, 0x17181a, 0x1d211e, 0x202326, 0x24201d ];
  * The steps and front yards of a square's houses, a part at a time (slices.js).
  * @param footprints build.js's, each with its `front` (front-walls.js)
  * @param at( e, n ) the ground's height
- * @param opts clear( e, n, margin ) whether a street's there; built( e, n, but, margin ) another building
+ * @param opts road( e, n, margin ) whether a street's there; built( e, n, but, margin ) another building; taken( e, n, margin ) a shop
  */
-export function* stoopParts( footprints, at, { road = () => false, built = () => false, group, cells } ) {
+export function* stoopParts( footprints, at, { road = () => false, built = () => false, taken = () => false, group, cells } ) {
 
 	const steps = new Steps(), kit = yardShapes(), count = { stoops: 0, few: 0, yards: 0 };
-	const fence = new Copies( kit.fence, frontMaterial(), CELL ), cans = new Copies( kit.cans, frontMaterial(), CELL ), tub = new Copies( kit.tub, paintedMaterial(), CELL ), shrub = new Copies( kit.shrub, paintedMaterial(), CELL );
-	fence.smash = 'railing'; cans.smash = 'bin'; tub.smash = 'tub'; shrub.smash = 'planterbox';
+	const fence = new FrontCopies( kit.fence, { plain: kit.far, near: 30, size: CELL } ), things = new FrontCopies( kit.things, { size: CELL } );
+	fence.smash = 'areafence';
 	// Where each yard is: [ east, north, heading, across, out ] from the middle of its wall.
 	const yards = [];
 	let k = 0;
@@ -198,6 +229,7 @@ export function* stoopParts( footprints, at, { road = () => false, built = () =>
 		if ( ! door ) continue;
 		if ( ++ k % 60 === 0 ) yield;
 		const { e, n, heading } = door, ox = Math.sin( heading ), oy = Math.cos( heading ), rx = - oy, ry = ox;
+		if ( taken( e, n, door.wide / 2 + 0.3 ) ) continue;
 		const luck = i => chance( e, n, 20 + i ), foot = Math.max( at( e + ox * door.out, n + oy * door.out ), at( e + ox * door.out * 0.5, n + oy * door.out * 0.5 ) ) + WALK_UP;
 		const rise = door.sill - foot, left = door.left >= door.right;
 		// (Seen from the street, right is + along r.)
@@ -247,12 +279,12 @@ export function* stoopParts( footprints, at, { road = () => false, built = () =>
 
 		// Something in it: the cans by the wall, a tub or a bed of green behind the fence.
 		const room = door.left - wide;
-		const put = ( copies, x, z, size, hex = 0xffffff ) => { if ( ! free( x, z ) ) return; const [ a, b ] = spot( x, z ); copies.add( a, at( a, b ) + WALK_UP, b, heading, 0, size, size, size, hex ); };
+		const put = ( sort, x, z, size ) => { if ( ! free( x, z ) ) return; const [ a, b ] = spot( x, z ); things.add( a, at( a, b ) + WALK_UP - 0.02, b, heading, 0, size, size, size, 0xffffff, sort ); };
 		if ( room > 2.1 && deep > 1.3 ) {
 
-			if ( luck( 7 ) < 0.42 ) put( cans, - wide - room * ( 0.35 + 0.3 * luck( 8 ) ), 0.45, 1 );
-			if ( luck( 9 ) < 0.5 ) put( shrub, - wide - room * 0.55, deep - 0.55, 0.8 + 0.25 * luck( 10 ) );
-			else if ( luck( 9 ) < 0.75 ) put( tub, - wide - 0.5, deep - 0.5, 0.8 + 0.4 * luck( 10 ) );
+			if ( luck( 7 ) < 0.42 ) put( CANS, - wide - room * ( 0.35 + 0.3 * luck( 8 ) ), 0.45, 1 );
+			if ( luck( 9 ) < 0.5 ) put( BOX, - wide - room * 0.55, deep - 0.55, 0.8 + 0.25 * luck( 10 ) );
+			else if ( luck( 9 ) < 0.75 ) put( POT, - wide - 0.5, deep - 0.5, 0.8 + 0.4 * luck( 10 ) );
 
 		}
 		yards.push( [ e, n, heading, door.left, door.right, deep ] );
@@ -260,7 +292,11 @@ export function* stoopParts( footprints, at, { road = () => false, built = () =>
 	}
 
 	yield* steps.building( group, cells );
-	for ( const [ copies, shadow ] of [ [ fence, false ], [ cans, false ], [ tub, false ], [ shrub, false ] ] ) yield* copies.building( group, cells, shadow, YARDS_TO );
+	yield* fence.building( group, cells, false, YARDS_TO );
+	const from = cells.length;
+	yield* things.building( group, cells, false, THINGS_TO );
+	// (Each can be knocked over by itself.)
+	for ( const cell of cells.slice( from ) ) for ( let i = 0; i < cell.list.length / 9; i ++ ) { const sort = cell.list[ i * 9 + 8 ] >> 24; knockable( { cell, i, name: KNOCKED[ sort ], geometry: kit.each[ sort ] } ); }
 	return { solid: steps.solid, yards, count };
 
 }
@@ -274,5 +310,3 @@ function stoneOf( f, luck ) {
 
 }
 
-// (Whether a part of the world has any: main.js and dress.js ask through street-fronts.js.)
-export const hasStoops = region => frontStyles( region ).size > 0;

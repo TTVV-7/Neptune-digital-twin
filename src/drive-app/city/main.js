@@ -27,6 +27,8 @@ import { buildNet } from './roadnet.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
+import { slowly } from './slices.js';
+import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
 import { buildParking, roofWays } from './parking.js';
@@ -750,7 +752,7 @@ function hurtCar( by ) {
 }
 
 let thrownBack = null;
-const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades' ] );
+const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades', 'front steps' ] );
 driver.onWall = ( into, wall ) => {
 
 	if ( into < HARD || ! city ) return;
@@ -1156,6 +1158,24 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		// The steps, fire escapes, cornices and canopies of New York's old street fronts (street-fronts.js); ?fronts=0 for none.
+		if ( params.get( 'fronts' ) !== '0' ) try {
+
+			const began = performance.now();
+			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip } ), { pause: async () => { await breathe(); return true; } } );
+			if ( built.fronts ) {
+
+				built.group.add( built.fronts.group );
+				console.info( 'City Drive: old street fronts', JSON.stringify( { ...built.fronts.count, ms: Math.round( performance.now() - began ) } ) );
+
+			}
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no steps or fire escapes', err );
+
+		}
+
 		// Painted crossings where OpenStreetMap maps them.
 		const crossings = built.crossings ?? await ( asked?.crossings ?? [] );
 		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
@@ -1181,7 +1201,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
-			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
+			if ( o.isMesh && ! FLAT.has( o.name ) && ! o.userData.flat ) o.castShadow = true;
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
@@ -1189,6 +1209,8 @@ async function openCity( id, { hold = false } = {} ) {
 		openUp( built.group, built.under.openings );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
+		// (After the cut, or it'd be cut and shown: it's only there to run into.)
+		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -1205,7 +1227,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
@@ -1248,7 +1270,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
@@ -1938,7 +1960,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops', 'fronts' ], [ 'streams' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 

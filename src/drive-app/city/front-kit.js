@@ -1,30 +1,39 @@
-import { BufferAttribute, BufferGeometry, Color, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Matrix4, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking } from 'three';
+import { Copies } from './district.js';
+import { smashing } from './smash.js';
 
 // What the things on old street fronts are made with (stoops.js, fire-escapes.js, cornices.js, canopies.js): a
-// way to put a small shape together out of slabs and bars, and the one material they all share.
+// way to put a small shape together out of slabs and bars, the one material they all share, and copies of
+// them that are plainer further off.
 
 const c = new Color();
 
 /**
  * Puts a shape together, a flat face at a time: x across, y up, z out from the wall toward the street.
  * Colours are laid on the points; `stone` (0 to 1) is how much a face is weathered as stone is.
+ * Several sorts of a thing can be one shape, so they're drawn in one go: what's added after only( 0, 2 ) is seen only on
+ * copies of sorts 0 and 2 (FrontCopies.add's `sort`, up to 6), after only() on all. A copy's colour goes over it all, but
+ * for what's added with `own` set: that keeps its own.
  */
 export class Shape {
 
-	constructor() { this.position = []; this.normal = []; this.colour = []; this.stone = []; }
+	constructor() { this.position = []; this.normal = []; this.colour = []; this.stone = []; this.mask = 0; this.own = false; }
 
-	// A face from its corners in order round it; hex one colour, or [ the first two corners', the others' ].
-	face( corners, hex, stone = 0 ) {
+	only( ...sorts ) { this.mask = sorts.reduce( ( sum, k ) => sum + 2 ** k, 0 ); return this; }
+
+	// A face from its corners in order round it; hex one colour, or [ the first two corners', the others' ]; `lit` the way it's
+	// lit from, where that isn't square to it (a leaf's, out from its bush).
+	face( corners, hex, stone = 0, lit = null ) {
 
 		const [ p, q, r ] = corners, ux = q[ 0 ] - p[ 0 ], uy = q[ 1 ] - p[ 1 ], uz = q[ 2 ] - p[ 2 ], vx = r[ 0 ] - p[ 0 ], vy = r[ 1 ] - p[ 1 ], vz = r[ 2 ] - p[ 2 ];
-		const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot( nx, ny, nz ) || 1;
+		const [ nx, ny, nz ] = lit ?? [ uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx ], l = Math.hypot( nx, ny, nz ) || 1;
 		const shades = ( Array.isArray( hex ) ? hex : [ hex, hex ] ).map( h => { c.set( h ); return [ c.r, c.g, c.b ]; } );
 		for ( let i = 1; i + 1 < corners.length; i ++ ) for ( const k of [ 0, i, i + 1 ] ) {
 
 			this.position.push( ...corners[ k ] );
 			this.normal.push( nx / l, ny / l, nz / l );
 			this.colour.push( ...shades[ k < 2 ? 0 : 1 ] );
-			this.stone.push( stone );
+			this.stone.push( stone, ( this.mask + ( this.own ? 128 : 0 ) ) / 255 );
 
 		}
 
@@ -60,6 +69,18 @@ export class Shape {
 
 	}
 
+	// The same of angle iron: two of its sides only, the one square to `w` and the one square to `h` (half the triangles, and thin
+	// things are all but the same).
+	angle( a, b, w, h, hex ) {
+
+		const at = this.position.length;
+		this.bar( a, b, w, h, hex );
+		// (Its first and third faces are across it, its second and fourth along: two of each, one kept.)
+		for ( const [ list, size ] of [ [ this.position, 3 ], [ this.normal, 3 ], [ this.colour, 3 ], [ this.stone, 2 ] ] ) list.length = ( at / 3 + 12 ) * size;
+		return this;
+
+	}
+
 	// A round post, or a ball on one: rings of [ radius, height ] up its middle.
 	turned( x, z, rings, hex, { sides = 6, stone = 0 } = {} ) {
 
@@ -75,21 +96,37 @@ export class Shape {
 
 	}
 
+	// Something green: leaves all round a middle ( x, y, z ), `r` across and `h` up, out from it and hanging over.
+	leaves( x, y, z, r, h, size, many, hexes, seed = 1 ) {
+
+		const luck = k => { const v = Math.sin( seed * 91.7 + k * 78.233 ) * 43758.5453; return v - Math.floor( v ); };
+		for ( let i = 0; i < many; i ++ ) {
+
+			const a = i * 2.39996 + luck( i ) * 0.7, up = 0.05 + 0.95 * ( ( i + 0.5 ) / many ), w = Math.sqrt( Math.max( 0, 1 - up * up * 0.9 ) ), sx = Math.cos( a ), sz = Math.sin( a );
+			const at = [ x + sx * w * r * 0.8, y + up * h, z + sz * w * r * 0.8 ], long = size * ( 0.8 + 0.5 * luck( i + 50 ) ), wide = long * 0.42, tip = [ at[ 0 ] + sx * long, at[ 1 ] + long * ( up - 0.35 ), at[ 2 ] + sz * long ];
+			const root = [ at[ 0 ] - sx * long * 0.5, at[ 1 ] - long * 0.25, at[ 2 ] - sz * long * 0.5 ], hex = hexes[ Math.floor( luck( i + 90 ) * hexes.length ) ];
+			this.face( [ root, [ at[ 0 ] + sz * wide, at[ 1 ] + long * 0.08, at[ 2 ] - sx * wide ], tip, [ at[ 0 ] - sz * wide, at[ 1 ] + long * 0.08, at[ 2 ] + sx * wide ] ], hex, 0, [ sx * w, up + 0.35, sz * w ] );
+
+		}
+		return this;
+
+	}
+
 	get triangles() { return this.position.length / 9; }
 
 	geometry() {
 
-		const g = new BufferGeometry(), n = this.position.length / 3, normal = new Int8Array( n * 4 ), colour = new Uint8Array( n * 3 ), stone = new Uint8Array( n );
+		const g = new BufferGeometry(), n = this.position.length / 3, normal = new Int8Array( n * 4 ), colour = new Uint8Array( n * 3 ), stone = new Uint8Array( n * 2 );
 		for ( let i = 0; i < n; i ++ ) {
 
 			for ( let k = 0; k < 3; k ++ ) { normal[ i * 4 + k ] = Math.round( this.normal[ i * 3 + k ] * 127 ); colour[ i * 3 + k ] = Math.round( Math.min( 1, this.colour[ i * 3 + k ] ) * 255 ); }
-			stone[ i ] = this.stone[ i ] * 255;
+			for ( let k = 0; k < 2; k ++ ) stone[ i * 2 + k ] = Math.round( this.stone[ i * 2 + k ] * 255 );
 
 		}
 		g.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
 		g.setAttribute( 'normal', new BufferAttribute( normal, 4, true ) );
 		g.setAttribute( 'color', new BufferAttribute( colour, 3, true ) );
-		g.setAttribute( 'stone', new BufferAttribute( stone, 1, true ) );
+		g.setAttribute( 'stone', new BufferAttribute( stone, 2, true ) );
 		return g;
 
 	}
@@ -98,11 +135,19 @@ export class Shape {
 
 // The one material: each point's colour times its copy's, lit from whichever side it's seen (a slat is one
 // face; and a copy may be the other way round), and stone mottled and stained as it is after a hundred years.
+// (A copy's sort is carried in its colour, two to the red for each: what isn't that sort's is folded away to nothing.)
+const SORT = /* glsl */`
+#ifdef USE_INSTANCING_COLOR
+	float sort = floor( instanceColor.r * 0.5 ), mask = mod( floor( stone.y * 255.0 + 0.5 ), 128.0 );
+	if ( mask > 0.5 && mod( floor( mask / exp2( sort ) + 0.001 ), 2.0 ) < 0.5 ) transformed = vec3( 0.0 );
+#endif`;
 const patch = shader => {
 
 	shader.vertexShader = shader.vertexShader
-		.replace( '#include <common>', '#include <common>\nattribute float stone;\nvarying float vStone;\nvarying vec3 vSpot;\nvarying vec3 vFacing;' )
+		.replace( '#include <common>', '#include <common>\nattribute vec2 stone;\nvarying float vStone;\nvarying vec3 vSpot;\nvarying vec3 vFacing;' )
+		.replace( '#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvColor.r = color.r * ( instanceColor.r - 2.0 * floor( instanceColor.r * 0.5 ) );\n\tif ( stone.y > 0.5 ) vColor.rgb = color;\n#endif' )
 		.replace( '#include <begin_vertex>', `#include <begin_vertex>
+${ SORT }
 {
 	vec4 spot = vec4( transformed, 1.0 );
 	vec3 facing = objectNormal;
@@ -110,7 +155,7 @@ const patch = shader => {
 		spot = instanceMatrix * spot;
 		facing = mat3( instanceMatrix ) * facing;
 	#endif
-	vSpot = ( modelMatrix * spot ).xyz; vFacing = facing; vStone = stone;
+	vSpot = ( modelMatrix * spot ).xyz; vFacing = facing; vStone = stone.x;
 }` );
 	shader.fragmentShader = shader.fragmentShader
 		.replace( '#include <common>', `#include <common>
@@ -149,3 +194,82 @@ const make = () => {
 
 };
 export const frontMaterial = () => material ??= make();
+
+let depth = null;
+function depthMaterial() {
+
+	if ( depth ) return depth;
+	depth = new MeshDepthMaterial( { depthPacking: RGBADepthPacking } );
+	depth.onBeforeCompile = shader => {
+
+		shader.vertexShader = shader.vertexShader
+			.replace( '#include <common>', '#include <common>\nattribute vec2 stone;' )
+			.replace( '#include <begin_vertex>', `#include <begin_vertex>\n${ SORT }` );
+
+	};
+	depth.customProgramCacheKey = () => 'street-fronts-depth';
+	return depth;
+
+}
+
+/** Copies of a shape (district.js's), of several sorts, and plainer past `near` m from where they're looked at. */
+export class FrontCopies extends Copies {
+
+	constructor( shape, { plain = null, near = 60, size } ) {
+
+		super( shape, frontMaterial(), size );
+		this.plain = plain;
+		this.near = near;
+
+	}
+
+	// (As Copies' own, and which sort it is.)
+	add( e, y, n, heading, pitch, sx, sy, sz, hex, sort = 0 ) { super.add( e, y, n, heading, pitch, sx, sy, sz, hex + sort * 0x1000000 ); }
+
+	* building( group, cells, shadow, range ) {
+
+		const from = cells.length;
+		yield* super.building( group, cells, shadow, range );
+		for ( let i = from; i < cells.length; i ++ ) {
+
+			const cell = cells[ i ], colours = cell.mesh.instanceColor.array;
+			for ( let k = 0; k < cell.list.length / 9; k ++ ) colours[ k * 3 ] += 2 * ( cell.list[ k * 9 + 8 ] >> 24 );
+			cell.mesh.customDepthMaterial = depthMaterial();
+			if ( this.plain ) Object.assign( cell, { fine: this.geometry, plain: this.plain, near: this.near } );
+
+		}
+
+	}
+
+}
+
+/**
+ * One copy that can be knocked over (smash.js) by itself, though it's drawn in one shape with others.
+ * @param thing { cell, i (which of its copies), name (smash.js's), geometry (its own shape, on the same spot), e, n (where it's
+ *   hit, if not where it stands), hex, also( gone ) (what else goes with it) }
+ */
+const GONE = new Matrix4().makeScale( 0, 0, 0 );
+export function knockable( { cell: { mesh, list }, i, name, geometry, e = list[ i * 9 ], n = list[ i * 9 + 2 ], hex = 0xffffff, also = null } ) {
+
+	const matrix = new Matrix4();
+	mesh.getMatrixAt( i, matrix );
+	smashing()?.add( {
+		e, n, y: list[ i * 9 + 1 ], name,
+		hide( gone ) { mesh.setMatrixAt( i, gone ? GONE : matrix ); mesh.instanceMatrix.needsUpdate = true; also?.( gone ); },
+		make: () => ( { geometry, material: frontMaterial(), hex, matrix } ),
+	} );
+
+}
+
+// Which cells are drawn from here, and how finely.
+export function showCells( cells, camera ) {
+
+	for ( const cell of cells ) {
+
+		const off = Math.hypot( camera.x - cell.x, camera.z - cell.z ) - cell.half;
+		cell.mesh.visible = off < cell.range;
+		if ( cell.plain ) cell.mesh.geometry = off < cell.near ? cell.fine : cell.plain;
+
+	}
+
+}
