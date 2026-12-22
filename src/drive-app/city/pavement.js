@@ -581,6 +581,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const verge = ( x, y, h, s, gravel ) => {
 
 		const c = [ 0, 1, 2 ].map( k => built.sample( land.colour, x, y, 3, k ) ), w = [ 0, 1, 2, 3 ].map( k => built.sample( land.splat, x, y, 4, k ) );
+		// (In the middle of a town the paving comes right up to it.)
+		gravel *= 1 - 0.9 * Math.max( 0, 1 - w[ 0 ] - w[ 1 ] - w[ 2 ] - w[ 3 ] );
 		if ( gravel ) { const hold = 1 - gravel; for ( let k = 0; k < 4; k ++ ) w[ k ] *= hold; w[ 3 ] += gravel; c[ 0 ] += ( 0.36 - c[ 0 ] ) * gravel; c[ 1 ] += ( 0.33 - c[ 1 ] ) * gravel; c[ 2 ] += ( 0.28 - c[ 2 ] ) * gravel; }
 		return [ - x, h, y, ...c, ...w, - s.ux, s.uy, built.sample( land.lay, x, y, 3, 2 ) ];
 

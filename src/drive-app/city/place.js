@@ -686,6 +686,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const roads = [], gone = new Set(), decked = [], bored = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	let nearest = null;
+	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
+	const sight = icons.find( icon => icon.reach > 10 && Math.hypot( icon.e, icon.n ) < Math.max( 60, icon.reach * 1.5 ) );
 	// A way flagged a tunnel or a bridge for only part of its length (a motorway with a tunnel in
 	// the middle): its tiles' pieces joined back up by id, then cut where the flags start and stop,
 	// so each part comes as its own way with { tunnel, bridge } set.
@@ -822,8 +824,18 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			// Where a drive starts: on the street nearest the middle.
 			if ( ! path && ! tunnel && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
-				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2, d = Math.hypot( mx, my ) + ( kind === 'unknown' ? 60 : 0 );
-				if ( ! nearest || d < nearest.d ) nearest = { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading: Math.round( Math.atan2( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] ) * 180 / Math.PI ) };
+				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2;
+				let d = Math.hypot( mx, my ) + ( kind === 'unknown' ? 60 : 0 );
+				let heading = Math.round( Math.atan2( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] ) * 180 / Math.PI );
+				// By a landmark: on a street that leads up to it, far enough off to see it whole.
+				if ( sight ) {
+
+					const away = Math.hypot( sight.e - mx, sight.n - my ), toward = Math.atan2( sight.e - mx, sight.n - my ), cos = Math.cos( toward - heading * Math.PI / 180 );
+					if ( ! oneway && cos < 0 ) heading += heading > 0 ? - 180 : 180;
+					d = 1.5 * Math.abs( away - Math.max( 70, sight.reach * 3.4 ) ) + 300 * ( 1 - ( oneway ? cos : Math.abs( cos ) ) ) + ( mapped >= 6 ? 0 : 150 );
+
+				}
+				if ( ! nearest || d < nearest.d ) nearest = { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading };
 
 			}
 
