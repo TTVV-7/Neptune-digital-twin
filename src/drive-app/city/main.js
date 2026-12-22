@@ -46,6 +46,9 @@ import { buildPlace } from './place.js';
 import { loadReady } from './ready-spots.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
+import { seaMoves } from './water.js';
+import { carShadows } from './car-shadows.js';
+import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
 import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol.js';
@@ -109,7 +112,7 @@ if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: tou
 // The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
 nightLights();
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths' ] );
+const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -133,6 +136,9 @@ const sky = skyEnvironment( renderer, { horizon: SKY, sun: sunOffset.toArray() }
 scene.environment = sky.texture;
 scene.add( sky.dome );
 scene.environmentIntensity = 0.55;
+// The ride's paint and glass (ride-shine.js), and the dark patches under the other cars (car-shadows.js).
+const shine = startShine( { renderer, scene, sky } ), underCars = carShadows();
+if ( underCars ) scene.add( underCars.mesh );
 const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight, touch ? 1.2 : 1, 30000 );
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
@@ -1043,6 +1049,7 @@ async function drive( put = null ) {
 		float.on = false;
 		if ( state.entry ) models.remove( state.entry );
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
+		shine.dress( state.entry.pivot );
 		if ( shadows ) state.entry.pivot.traverse( o => {
 
 			if ( o.isMesh ) o.castShadow = true;
@@ -1327,6 +1334,8 @@ const drawTo = ( near, far ) => {
 const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
 const COMPUTER_STEPS = [
 	{ name: 'pixels', down: () => resize( 1.25 ) },
+	// The city mirrored in the water (water.js): the sky alone is left in it.
+	{ name: 'mirror', down: () => { if ( look?.mirror ) look.mirror.off = true; } },
 	// The finishing pass (contact shading and the rest), the dearest thing after the walls.
 	{ name: 'look', down() {
 
@@ -1537,10 +1546,8 @@ renderer.setAnimationLoop( time => {
 		city.sea ??= city.colliders.getObjectByName( 'water' ) ?? null;
 		if ( city.sea?.isMesh ) {
 
-			city.sea.position.y = tide;
-			// (Past a built place's square the sea goes along: its waves are drawn by where they are.)
-			if ( outskirts ) city.sea.position.set( Math.round( camera.position.x / 500 ) * 500, tide, Math.round( camera.position.z / 500 ) * 500 );
-			city.sea.updateMatrixWorld();
+			// (The sea goes along with the camera, out to the horizon: its waves are drawn by where they are.)
+			seaMoves( camera, tide, city, outskirts, driver.wind, dt, sky );
 
 		}
 
@@ -1560,6 +1567,8 @@ renderer.setAnimationLoop( time => {
 	city?.lateTiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
+	shine.update();
+	underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 

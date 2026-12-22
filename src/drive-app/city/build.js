@@ -1,6 +1,8 @@
 import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { buildTunnels } from './tunnels.js';
+import { pondSurfaces, shoreline } from './shore.js';
+import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
 import { buildPavement, builtUp, groundLook, planCrossings, regionOf, streetField } from './pavement.js';
@@ -178,8 +180,8 @@ const windowTexture = () => canvasTexture( 64, ( ctx, n ) => {
 } );
 
 // Asphalt: dark, finely speckled.
-// The sea's clock (s), which main.js winds on.
-export const waterTime = { value: 0 };
+// (The sea's clock, water.js's: others have it from here.)
+export { waterTime };
 
 const NOISE = /* glsl */`
 	float cityHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
@@ -188,46 +190,6 @@ const NOISE = /* glsl */`
 		f = f * f * ( 3.0 - 2.0 * f );
 		return mix( mix( cityHash( i ), cityHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( cityHash( i + vec2( 0.0, 1.0 ) ), cityHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y );
 	}`;
-
-// The water moving: small ripples in its shine, and slow darker and lighter reaches.
-function rippled( material ) {
-
-	material.onBeforeCompile = shader => {
-
-		shader.uniforms.waterTime = waterTime;
-		shader.vertexShader = 'varying vec2 vSea;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvSea = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
-		shader.fragmentShader = 'varying vec2 vSea;\nuniform float waterTime;\n' + NOISE + '\n' + shader.fragmentShader
-			.replace( '#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
-				{
-					float t = waterTime;
-					vec2 p = vSea;
-					float fade = 1.0 / ( 1.0 + length( vViewPosition ) * 0.006 );
-					vec2 slope = vec2(
-						cos( p.x * 0.9 + t * 1.3 ) * 0.5 + cos( ( p.x * 0.6 + p.y * 0.8 ) * 2.3 - t * 2.1 ) * 0.35 + cos( ( p.x - p.y ) * 0.21 + t * 0.6 ) * 0.6,
-						cos( p.y * 1.1 - t * 1.1 ) * 0.5 + cos( ( p.x * 0.6 + p.y * 0.8 ) * 2.3 - t * 2.1 ) * 0.45 + cos( ( p.x + p.y ) * 0.17 - t * 0.5 ) * 0.6 ) * 0.16 * fade;
-					normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz );
-				}` )
-			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
-				diffuseColor.rgb *= 0.86 + 0.28 * cityNoise( vSea * 0.012 + vec2( waterTime * 0.01, 0.0 ) );
-				{
-					// Whitecaps: short streaks of foam where the wind's patches are, drifting with it,
-					// breaking and fading; none close inshore's calm, fewer far off.
-					vec2 wind = vec2( 0.8, 0.6 );
-					vec2 q = vec2( dot( vSea, wind ), dot( vSea, vec2( - wind.y, wind.x ) ) );
-					float gusts = smoothstep( 0.45, 0.75, cityNoise( vSea * 0.004 + waterTime * 0.006 ) );
-					float crest = cityNoise( vec2( q.x * 0.5 - waterTime * 0.6, q.y * 0.08 ) ) * 0.6 + cityNoise( vec2( q.x * 1.4 - waterTime * 1.1, q.y * 0.27 + 3.0 ) ) * 0.4;
-					float breaking = 0.5 + 0.5 * sin( waterTime * 0.7 + cityNoise( vSea * 0.03 ) * 12.0 );
-					float ragged = 0.55 + 0.45 * cityNoise( vSea * 1.7 - waterTime * 0.4 );
-					float caps = smoothstep( 0.7, 0.76, crest * ( 0.9 + 0.1 * ragged ) ) * gusts * breaking * ragged / ( 1.0 + length( vViewPosition ) * 0.0015 );
-					diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.95, 0.97, 0.98 ), caps * 0.8 );
-				}` );
-
-	};
-
-	material.customProgramCacheKey = () => 'city-water-caps2';
-	return material;
-
-}
 
 // The roads' wear: reaches of older, greyer and newer, blacker asphalt, squared-off repairs with
 // their sealed edges, and the odd sealed crack.
@@ -413,16 +375,13 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// over cells the sea fills, 3 m down, which would sink the buildings and streets on them).
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 
-	// The sea at sea level, well past the city's edge.
-	const [ width, height ] = city.size;
-	const reach = Math.max( width, height ) * 4;
-	const water = new Mesh( new PlaneGeometry( reach, reach ).rotateX( - Math.PI / 2 ), new MeshStandardMaterial( { color: 0x3f7392, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.92 } ) );
-	rippled( water.material );
-	water.name = 'water';
+	// The sea at sea level, out to the horizon (water.js).
+	const water = buildSea();
 	colliders.add( water );
 
 	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
+	addPonds( ground, group );
 	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
@@ -442,6 +401,14 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 
 }
 
+// The ponds' water over the ground's painted patches (none of it solid).
+function addPonds( ground, group ) {
+
+	const ponds = pondSurfaces( ground, pondMaterial() );
+	if ( ponds ) group.add( ponds );
+
+}
+
 // A square next to a place already built (outskirts.js): its ground, streets and buildings only, a
 // part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
 export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
@@ -455,6 +422,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
+	addPonds( ground, group );
 	await pause();
 	buildRoads( city, colliders, group, at, close );
 	const tunnels = buildTunnels( city );
@@ -565,19 +533,24 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	}
 
 	const index = [], mouths = tunnelMouths( ground, city?.roads ?? [] );
+	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ) );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
 		if ( kinds[ a ] === sea && kinds[ b ] === sea && kinds[ d ] === sea && kinds[ e ] === sea ) continue;
 		// (A tunnel's mouth: the hillside left open where the road goes in under it.)
 		if ( mouths.has( r * columns + c ) ) continue;
+		// (One across the shore is cut off along it, with its quay, beach or rocks: shore.js.)
+		if ( shore.mixed( r, c ) ) continue;
 		index.push( a, d, b, b, d, e );
 
 	}
 
 	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new BufferAttribute( position, 3 ) );
-	geometry.setAttribute( 'color', new BufferAttribute( colour, 3 ) );
+	const joined = ( list, more ) => { const all = new Float32Array( list.length + more.length ); all.set( list ); all.set( more, list.length ); return all; };
+	geometry.setAttribute( 'position', new BufferAttribute( joined( position, shore.position ), 3 ) );
+	geometry.setAttribute( 'color', new BufferAttribute( joined( colour, shore.colour ), 3 ) );
+	for ( const i of shore.index ) index.push( i );
 	geometry.setIndex( index );
 	geometry.computeVertexNormals();
 	// (Under the streets it's let down a little, so none of it shows through where they lie level across.)
@@ -595,8 +568,21 @@ function buildGround( ground, city = null, look = null, close = null ) {
 		// (What it's made of close up: ground-materials.js.)
 		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built ) };
 		close.material = landMaterial( look?.ground?.dry );
-		geometry.setAttribute( 'splat', new BufferAttribute( Uint8Array.from( close.land.splat, v => Math.round( v * 255 ) ), 4, true ) );
-		geometry.setAttribute( 'lay', new BufferAttribute( close.land.lay, 3 ) );
+		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
+		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;
+		const allSplat = new Uint8Array( ( own + extra ) * 4 ), allLay = new Float32Array( ( own + extra ) * 3 );
+		for ( let i = 0; i < own * 4; i ++ ) allSplat[ i ] = Math.round( splat[ i ] * 255 );
+		allLay.set( lay );
+		for ( let i = 0; i < extra; i ++ ) {
+
+			const c = Math.min( columns - 1, Math.max( 0, Math.round( ( - shore.position[ i * 3 ] - ground.west ) / ground.spacing ) ) ), r = Math.min( rows - 1, Math.max( 0, Math.round( ( ground.north - shore.position[ i * 3 + 2 ] ) / ground.spacing ) ) ), from = r * columns + c;
+			for ( let k = 0; k < 4; k ++ ) allSplat[ ( own + i ) * 4 + k ] = allSplat[ from * 4 + k ];
+			for ( let k = 0; k < 3; k ++ ) allLay[ ( own + i ) * 3 + k ] = allLay[ from * 3 + k ];
+
+		}
+
+		geometry.setAttribute( 'splat', new BufferAttribute( allSplat, 4, true ) );
+		geometry.setAttribute( 'lay', new BufferAttribute( allLay, 3 ) );
 
 	}
 	const mesh = new Mesh( geometry, close?.material ?? groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
