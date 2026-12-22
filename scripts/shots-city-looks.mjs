@@ -1,0 +1,150 @@
+// Pictures of City Drive from fixed spots, for before and after a change to how it looks:
+//   node scripts/shots-city-looks.mjs <out folder> [spot,spot...]
+// Each spot is a place (or the listed city) with a few cameras in it; the map's tiles are kept in
+// CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
+// PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
+// HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
+// Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire( import.meta.url )( 'playwright' );
+const REPO = resolve( process.env.REPO ?? join( dirname( fileURLToPath( import.meta.url ) ), '..' ) );
+const PORT = Number( process.env.PORT ) || 5301;
+const CACHE = process.env.CITY_TILE_CACHE ?? join( homedir(), '.cache', 'city-tiles' );
+const PHONE = process.env.PHONE === '1';
+
+// cameras: chase (the game's own, behind the car at a start: `start` its number or at: [e, n, heading])
+// or free ones as [ east, north, metres above the ground there, heading, pitch down, zoom fov ].
+const SPOTS = {
+	gastown: { query: 'city=vancouver', start: 'Gastown' },
+	robson: { query: 'city=vancouver', start: 'Robson' },
+	park: { query: 'city=vancouver', start: 'Stanley' },
+	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
+	goldengate: { query: 'place=37.80780,-122.47500&name=Golden%20Gate' },
+	paris: { query: 'place=48.87380,2.29500&name=Arc%20de%20Triomphe' },
+	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
+	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
+	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
+	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
+	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
+};
+
+const [ , , out, list ] = process.argv;
+if ( ! out ) throw new Error( 'Where to? node scripts/shots-city-looks.mjs <out folder> [spots]' );
+mkdirSync( out, { recursive: true } );
+mkdirSync( CACHE, { recursive: true } );
+const vite = spawn( process.execPath, [ join( REPO, 'node_modules/vite/bin/vite.js' ), '--config', 'vite.drive.config.js', '--port', String( PORT ), '--strictPort' ], { cwd: REPO, stdio: [ 'ignore', 'pipe', 'inherit' ], env: { ...process.env, TEST_VITE_CACHE: join( REPO, 'node_modules', `.vite-looks-${ PORT }` ) } } );
+await new Promise( ( done, fail ) => { vite.stdout.on( 'data', d => String( d ).includes( String( PORT ) ) && done() ); vite.on( 'exit', () => fail( new Error( 'no dev server' ) ) ); } );
+const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
+const numbers = existsSync( join( out, 'numbers.json' ) ) ? JSON.parse( readFileSync( join( out, 'numbers.json' ) ) ) : {};
+const views = process.env.VIEWS?.split( ',' );
+
+for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
+
+	const spot = SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
+	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
+	const page = await context.newPage();
+	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );
+	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: no|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );
+	await page.route( u => ! u.href.startsWith( `http://localhost:${ PORT }` ), async route => {
+
+		const request = route.request(), url = request.url();
+		if ( ! /overturemaps-extras|elevation-tiles-prod/.test( url ) ) return route.abort();
+		const range = request.headers().range ?? '';
+		const file = join( CACHE, createHash( 'sha1' ).update( `${ url } ${ range }` ).digest( 'hex' ) );
+		if ( ! existsSync( file + '.json' ) ) {
+
+			for ( let tries = 0; ; tries ++ ) try {
+
+				const res = await route.fetch( { timeout: 60000 } );
+				if ( res.status() >= 500 ) throw new Error( `status ${ res.status() }` );
+				writeFileSync( file, await res.body() );
+				writeFileSync( file + '.json', JSON.stringify( { status: res.status(), headers: res.headers() } ) );
+				break;
+
+			} catch ( err ) { if ( tries >= 3 ) return route.abort(); }
+
+		}
+		const { status, headers } = JSON.parse( readFileSync( file + '.json' ) );
+		delete headers[ 'content-encoding' ];
+		await route.fulfill( { status, headers: { ...headers, 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }, body: readFileSync( file ) } );
+
+	} );
+	const began = Date.now();
+	await page.goto( `http://localhost:${ PORT }/city/?${ spot.query }&warmup=0&quality=high&outskirts=0&half=${ process.env.HALF ?? 480 }&time=${ process.env.TIME ?? 14.9 }&${ process.env.QUERY ?? '' }`, { timeout: 120000 } );
+	await page.waitForFunction( () => window.cityDrive?.city && ! document.getElementById( 'go' ).disabled, null, { timeout: 600000 } );
+	await page.evaluate( async start => {
+
+		const d = window.cityDrive;
+		const index = d.city.data.starts.findIndex( s => s.name.includes( start ?? '!' ) );
+		if ( index >= 0 ) document.getElementById( 'start' ).value = String( index );
+		await d.drive();
+		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
+
+	}, spot.start );
+	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
+	await page.waitForTimeout( 6000 );
+	const cameras = await page.evaluate( () => {
+
+		const { driver } = window.cityDrive;
+		const e = driver.east, n = driver.north, h = driver.heading ?? 0;
+		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
+		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ] };
+
+	} );
+	for ( const [ view, pose ] of Object.entries( cameras ) ) {
+
+		if ( views && ! views.includes( view ) ) continue;
+		const got = await page.evaluate( async pose => {
+
+			const d = window.cityDrive, { camera, renderer, driver } = d;
+			// A free camera: the driving's own is overruled just before each frame's drawn.
+			window.__pose = pose;
+			if ( ! window.__hooked ) {
+
+				window.__hooked = true;
+				const update = driver.update.bind( driver );
+				driver.update = dt => {
+
+					if ( ! window.__pose ) return update( dt );
+					const [ e, n, up, heading, down, fov ] = window.__pose;
+					const r = heading * Math.PI / 180, p = down * Math.PI / 180;
+					const base = window.__pose.y ??= Math.max( d.city.heightAt( e, n ), up < 20 ? d.groundAt( e, n, d.city.heightAt( e, n ) + 3 )?.y ?? 0 : 0 );
+					camera.position.set( - e, base + up, n );
+					camera.lookAt( - e - Math.sin( r ) * Math.cos( p ), base + up - Math.sin( p ), n + Math.cos( r ) * Math.cos( p ) );
+					camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+
+				};
+
+			}
+			// (Enough frames for what's near the camera to be swapped in.)
+			let frames = 0;
+			await new Promise( done => { const start = renderer.info.render.frame; const tick = () => ( ++ frames, renderer.info.render.frame >= start + 14 && frames >= 6 ? done() : requestAnimationFrame( tick ) ); tick(); } );
+			const { memory, render } = renderer.info;
+			const auto = renderer.info.autoReset;
+			renderer.info.autoReset = false; renderer.info.reset();
+			await new Promise( done => requestAnimationFrame( () => requestAnimationFrame( done ) ) );
+			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2 };
+			renderer.info.autoReset = auto;
+			return one;
+
+		}, pose );
+		await page.screenshot( { path: join( out, `${ name }-${ view }.png` ), timeout: 120000 } );
+		numbers[ `${ name }-${ view }` ] = got;
+		writeFileSync( join( out, 'numbers.json' ), JSON.stringify( numbers, null, '\t' ) );
+		console.log( name, view, JSON.stringify( got ) );
+
+	}
+
+	await context.close();
+
+}
+
+await browser.close();
+vite.kill();

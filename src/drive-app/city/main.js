@@ -482,13 +482,14 @@ function payHits() {
 
 // A place built on the spot (place.js): /city/?place=<lat>,<lon>&name=<what to call it>. A trial of
 // building anywhere on demand: the map and the ground only, none of a listed city's side files.
+// (&half=500: a smaller square, for quicker pictures of one street.)
 function placeSpec() {
 
 	const query = new URLSearchParams( location.search );
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Built just now from the open map. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ] } };
+	return { id: 'place', name, blurb: 'Built just now from the open map. A trial: streets, buildings, trees and the ground only.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
 }
 
@@ -1474,7 +1475,11 @@ window.cityDrive = { chase, damage, weather, daytime, scene, camera, driver, mod
 
 	return outskirts;
 
-}, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
+}, get look() {
+
+	return look;
+
+}, sky, lights, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
 // (`from`: looked for down from that height, as under a roof or the ground.)
