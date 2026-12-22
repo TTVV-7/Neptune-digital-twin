@@ -148,7 +148,8 @@ function placeShops( shops, footprints ) {
 		for ( const i of grid.get( key( q.x, q.y ) ) ?? [] ) {
 
 			const f = footprints[ i ];
-			if ( f.top - f.foot < 3.6 ) continue;
+			// (Not one that only starts higher up, over what stands on the street.)
+			if ( f.top - f.foot < 3.6 || f.low - f.foot > 2 ) continue;
 			let inside = false;
 			for ( let j = 0, k = f.p.length - 1; j < f.p.length; k = j ++ ) {
 

@@ -5,7 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
-import { LOOKS_CREDIT, matchLooks, realLooks } from './real-looks.js';
+import { LOOKS_CREDIT, matchLooks, realLooks, readSite } from './real-looks.js';
 import { GLASSES } from './walls-names.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
@@ -360,7 +360,7 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -470,7 +470,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation, photographed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks ) : null ] );
+	const [ built, ways, base, elevation, photographed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null ] );
 	const fetched = Date.now() - t0;
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;

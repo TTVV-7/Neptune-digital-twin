@@ -2,8 +2,9 @@
 // and lidar say of each building (scripts/vancouver/facts.py's squares), and the listed city made from them (listed.mjs).
 // Run: npm run test:city-vancouver
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { site } from './site-files.mjs';
 
 process.env.CITY_LOOKS = 'vancouver';
 const { compileLooks } = await import( './make-looks.mjs' );
@@ -43,7 +44,7 @@ test( 'a tall building never looks like a low one, whatever the records say it i
 
 test( 'the records of a square: what each building is, how high, its roof and steps', async () => {
 
-	const real = await realLooks( 'vancouver', DOWNTOWN );
+	const real = await realLooks( 'vancouver', DOWNTOWN, null, site );
 	assert.ok( real.facts.length > 1500, `${ real.facts.length } buildings on record downtown` );
 	for ( const [ lat, lon, kind, h, roof, steps ] of real.facts ) {
 
@@ -61,7 +62,9 @@ test( 'the records of a square: what each building is, how high, its roof and st
 	assert.equal( known.factOf( 'it' ).h, fact[ 3 ] );
 	assert.equal( known.factOf( 'it' ).look, real.kinds[ fact[ 2 ] ] );
 	assert.equal( known.factOf( 'far' ), null );
-	assert.ok( readdirSync( new URL( '../src/drive-app/city/looks/vancouver-map/', import.meta.url ) ).length > 60 );
+	// (Without them, the photos' looks alone.)
+	const without = await realLooks( 'vancouver', DOWNTOWN, null, async () => { throw new Error( 'offline' ); } );
+	assert.ok( without.facts.length === 0 && without.looks.length === real.looks.length );
 
 } );
 

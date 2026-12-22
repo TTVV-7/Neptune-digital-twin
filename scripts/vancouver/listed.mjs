@@ -12,6 +12,7 @@ import { compileLooks } from '../make-looks.mjs';
 import { LOOKS_CREDIT, matchLooks, realLooks } from '../../src/drive-app/city/real-looks.js';
 import { lookOf } from '../../src/drive-app/city/regions.js';
 import { GLASSES } from '../../src/drive-app/city/walls-names.js';
+import { site } from '../site-files.mjs';
 
 const DRY = process.argv.includes( '--dry' ), REGION = 'vancouver', R = 6371008.8, RAD = Math.PI / 180;
 const file = name => new URL( `../../drive/public/cities/${ name }`, import.meta.url );
@@ -23,7 +24,7 @@ keepFetches();
 const { buildPlace } = await import( '../../src/drive-app/city/place.js' );
 const elevation = async url => { const { data, info } = await sharp( Buffer.from( await ( await fetch( url ) ).arrayBuffer() ) ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } ); return { width: info.width, height: info.height, data, bytes: 0 }; };
 const looks = await compileLooks();
-const { city: made } = await buildPlace( { lat, lon, half, name: 'Vancouver', decodeElevation: elevation, looks } );
+const { city: made } = await buildPlace( { lat, lon, half, name: 'Vancouver', decodeElevation: elevation, site, looks } );
 console.log( `place.js: ${ made.buildings.length } buildings, ${ made.styles.length } styles (${ made.region })` );
 
 // Buildings by 40 m squares, and spots spread over one.
@@ -68,7 +69,7 @@ const ours = index( kept.filter( b => b[ 1 ] < 30 ) ), any = index( kept );
 // What's left of the city's own files, in its neighbourhood's look.
 const styles = made.styles.slice(), styleIndex = name => { let i = styles.indexOf( name ); if ( i < 0 ) i = styles.push( name ) - 1; return i; };
 const cos = Math.cos( lat * RAD ), project = ( la, lo ) => [ ( lo - lon ) * RAD * R * cos, ( la - lat ) * RAD * R ];
-const known = matchLooks( await realLooks( REGION, { south: lat - 0.05, north: lat + 0.05, west: lon - 0.08, east: lon + 0.08 }, looks ), [], project );
+const known = matchLooks( await realLooks( REGION, { south: lat - 0.05, north: lat + 0.05, west: lon - 0.08, east: lon + 0.08 }, looks, site ), [], project );
 const hash = ( x, y ) => { let h = Math.imul( Math.round( x ), 374761393 ) ^ Math.imul( Math.round( y ), 668265263 ); h = Math.imul( h ^ h >>> 13, 1274126177 ); return ( h ^ h >>> 16 ) >>> 0; };
 const old = city.styles;
 const dressed = ( [ ring, base, top, colour, style, roof, front = - 1, own ] ) => {

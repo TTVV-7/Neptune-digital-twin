@@ -10,28 +10,44 @@
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
 //   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
-//   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files
+//   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const FILES = { nyc: () => import( './looks/new-york.js' ), vancouver: () => import( './looks/vancouver.js' ) };
 
-// Where the city's own records and lidar say what each building is (scripts/vancouver/facts.py): files of the
-// map's squares, `rows` by `columns` degrees each. One has { south, west, n, ny, data: base64 of columns of bytes
-// (each building's spot, half metres north of the last one's, 255 for more to come; and east; then its kind, its height
-// (half metres up to 120, then 60 more than its metres; 0 the map's own) and its roof (1 flat, or 4 for a ridge along it, 8 across, 12
-// a hip, plus how high)), steps: [ [ which, [ [ ring in dm from its spot, from, to ], ... ] ] ] }.
-const MAPS = { vancouver: { rows: 0.03, columns: 0.045, load: key => import( `./looks/vancouver-map/${ key }.js` ) } };
+// Where the city's own records and lidar say what each building is (scripts/vancouver/facts.py): a site file to each of
+// the map's squares, `rows` by `columns` degrees, asked for as a place needs it (the looks' own `squares` says which there
+// are: { row: [ columns ] }). How long its words are (4 bytes), its words (JSON: south, west, n, ny, steps: [ [ which, [ [ ring in dm
+// from its spot, from, to ], ... ] ] ]), then columns of bytes: each building's spot (half metres north of the last one's, 255 for more to
+// come: `ny` of them; and east, two columns), its kind, its height (half metres up to 120, then 60 more than its metres; 0 the
+// map's own) and its roof (1 flat, or 4 for a ridge along it, 8 across, 12 a hip, plus how high).
+const MAPS = { vancouver: { rows: 0.03, columns: 0.045, path: '/cities/records/vancouver/' } };
 // What those records ask to be said of them, wherever they're used.
 export const LOOKS_CREDIT = { vancouver: ' · Buildings: contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada' };
 const RISES = [ 0.8, 1.6, 2.7, 4 ], HALF = 180 / Math.PI / 6371008.8 / 2;
 
+// A site file's bytes, or null: asked for by the page or one of its workers. (In node, scripts/site-files.mjs reads it.)
+export async function readSite( path ) {
+
+	const res = await fetch( path );
+	return res.ok && ! /text\/html/.test( res.headers.get( 'content-type' ) ?? '' ) ? new Uint8Array( await res.arrayBuffer() ) : null;
+
+}
+
 // The facts in a box: [ lat, lon, kind, height (m, or 0), roof (0 not known, 1 flat, or [ turn, hipped, rise ]), steps ].
-async function factsOf( region, { south, north, west, east } ) {
+// (A square that doesn't come: its buildings are as the map alone has them.)
+async function factsOf( region, squares, { south, north, west, east }, site ) {
 
 	const map = MAPS[ region ], wanted = [], facts = [];
-	if ( ! map ) return facts;
-	for ( let r = Math.floor( south / map.rows ); r <= Math.floor( north / map.rows ); r ++ ) for ( let c = Math.floor( west / map.columns ); c <= Math.floor( east / map.columns ); c ++ ) wanted.push( map.load( `${ r }_${ c }` ).catch( () => null ) );
+	if ( ! map || ! squares ) return facts;
+	for ( let r = Math.floor( south / map.rows ); r <= Math.floor( north / map.rows ); r ++ ) for ( let c = Math.floor( west / map.columns ); c <= Math.floor( east / map.columns ); c ++ ) {
+
+		if ( squares[ r ]?.includes( c ) ) wanted.push( Promise.resolve( site( `${ map.path }${ r }_${ c }.bin` ) ).catch( err => { console.warn( 'City Drive: no records', err?.message ?? err ); return null; } ) );
+
+	}
+
 	for ( const file of ( await Promise.all( wanted ) ).filter( Boolean ) ) {
 
-		const { south: s, west: w, n, ny, data, steps } = file.default, bytes = Uint8Array.from( atob( data ), c => c.charCodeAt( 0 ) );
+		const long = 4 + new DataView( file.buffer, file.byteOffset ).getUint32( 0, true ), bytes = file.subarray( long );
+		const { south: s, west: w, n, ny, steps } = JSON.parse( new TextDecoder().decode( file.subarray( 4, long ) ) );
 		const cos = Math.cos( s * Math.PI / 180 ), stepped = new Map( steps );
 		for ( let i = 0, k = 0, y = 0; i < n; i ++ ) {
 
@@ -65,15 +81,14 @@ const inside = ( ring, x, y ) => {
 };
 
 // (`given`: a file in hand, as scripts/new-york/ has while it's being written.)
-export async function realLooks( region, { south, north, west, east }, given = null ) {
+export async function realLooks( region, { south, north, west, east }, given = null, site = readSite ) {
 
-	const box = { south, north, west, east }, facts = factsOf( region, box );
 	const file = given ?? ( await FILES[ region ]?.().catch( err => { console.warn( 'City Drive: no real looks', err?.message ?? err ); return null; } ) )?.default;
 	if ( ! file ) return null;
-	const { styles, hoods, looks, shapes, colours = [], kinds = [] } = file;
+	const { styles, hoods, looks, shapes, colours = [], kinds = [], squares = null } = file;
 	const near = ( [ lat, lon ] ) => lat > south && lat < north && lon > west && lon < east;
 	return {
-		styles, kinds, facts: kinds.length ? await facts : [], looks: looks.filter( near ), colours: colours.filter( near ), shapes: shapes.filter( s => near( s.at ) ),
+		styles, kinds, facts: kinds.length ? await factsOf( region, squares, { south, north, west, east }, site ) : [], looks: looks.filter( near ), colours: colours.filter( near ), shapes: shapes.filter( s => near( s.at ) ),
 		// (A neighbourhood's edge can be outside the square.)
 		hoods: hoods.map( ( { ring, look } ) => {
 

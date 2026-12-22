@@ -5,11 +5,10 @@ roof and its steps (measure.py's lidar). One of KINDS below for each, which scri
     sh scripts/vancouver/records.sh ~/.cache/vancouver-records      (the city's files)
     python3 scripts/vancouver/facts.py ~/.cache/vancouver-metro ~/.cache/vancouver-records
 
-Writes src/drive-app/city/looks/vancouver-map/<row>_<column>.js, a square of the map each, which real-looks.js reads,
+Writes drive/public/cities/records/vancouver/<row>_<column>.bin, a square of the map each, which real-looks.js reads,
 and <folder>/facts.jsonl to look through. Records: Open Government Licence - Vancouver; lidar: Open Government Licence - Canada.
 """
 
-import base64
 import collections
 import csv
 import json
@@ -137,7 +136,7 @@ def write( squares ):
 
 	"""Each square as columns of numbers, lowest first, so they pack small: how far on in y (half metres; 255 for more to come), x, kind, height, roof."""
 
-	folder = os.path.join( os.path.dirname( __file__ ), '../../src/drive-app/city/looks/vancouver-map' )
+	folder = os.path.join( os.path.dirname( __file__ ), '../../drive/public/cities/records/vancouver' )
 	os.makedirs( folder, exist_ok = True )
 	for f in os.listdir( folder ): os.remove( f'{ folder }/{ f }' )
 	total = 0
@@ -165,9 +164,9 @@ def write( squares ):
 				steps.append( [ i, [ [ [ round( v * 10 ) for q in ring for v in ( q[ 0 ] - cx, q[ 1 ] - cy ) ], round( a * 10 ), round( z * 10 ) ] for ring, a, z in r[ 'steps' ] ] ] )
 		xs = np.array( xs, '<u2' )
 		body = bytes( ys ) + ( xs & 255 ).astype( 'u1' ).tobytes() + ( xs >> 8 ).astype( 'u1' ).tobytes() + bytes( kinds ) + bytes( heights ) + bytes( roofs )
-		text = f'// Made by scripts/vancouver/facts.py: what\'s in here is in ../../real-looks.js.\nexport default { json.dumps( dict( south = round( south, 4 ), west = round( west, 4 ), n = len( dots ), ny = len( ys ), data = base64.b64encode( body ).decode(), steps = steps ), separators = ( ",", ":" ) ) };\n'
-		total += len( text )
-		open( f'{ folder }/{ row }_{ column }.js', 'w' ).write( text )
+		words = json.dumps( dict( south = round( south, 4 ), west = round( west, 4 ), n = len( dots ), ny = len( ys ), steps = steps ), separators = ( ',', ':' ) ).encode()
+		total += 4 + len( words ) + len( body )
+		open( f'{ folder }/{ row }_{ column }.bin', 'wb' ).write( len( words ).to_bytes( 4, 'little' ) + words + body )
 	print( len( os.listdir( folder ) ), 'squares,', total // 1024, 'KB' )
 
 

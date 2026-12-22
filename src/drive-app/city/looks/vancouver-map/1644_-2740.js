@@ -1,2 +1,0 @@
-// Made by scripts/vancouver/facts.py: what's in here is in ../../real-looks.js.
-export default {"south":49.32,"west":-123.3,"n":42,"ny":60,"data":"////////////////////////CnWLALwtQxsqDw9RLwIzRo8PHwwbAhIZDhgGNgdUGxx4BROtBzQkiQgVtqLDNFrBuvs3lbnjT+sc0ldu+HMepblEdUOcGECnYC1K3i96HbE+RrybGBgYGRkYGBgYGBgYGBgZGBgYGBgZGBgZGBkYGRgYGBkZGBkZGRgZGRgYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADQAREhEQExATFA4SDxIRDxUUERMOERETDxMQERUUFhUPDxEAEAARABISAAEPAAcLBwAADwAPCg8LDwsLCwcAAAYLAAsAAAsODwsPDw8KBgUADgUO","steps":[]};

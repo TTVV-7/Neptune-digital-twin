@@ -68,7 +68,10 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	// (Kinds of building, for a city whose records say what each one is. Their numbers count, so a wrong one is left empty.)
 	const kinds = ( await own( 'kinds.mjs' ) ).map( kind => kind && right( kind.name, kind.look ) ? kind.look : null );
 
-	return { styles, hoods, looks, colours, shapes, ...kinds.length && { kinds } };
+	// (And which squares of the map have those records.)
+	const squares = {};
+	if ( kinds.length ) for ( const [ , row, column ] of readdirSync( join( import.meta.dirname, '../drive/public/cities/records', CITY ) ).sort().map( f => /^(-?\d+)_(-?\d+)\.bin$/.exec( f ) ).filter( Boolean ) ) ( squares[ row ] ??= [] ).push( Number( column ) );
+	return { styles, hoods, looks, colours, shapes, ...kinds.length && { kinds, squares } };
 
 }
 
@@ -117,7 +120,7 @@ if ( import.meta.url === pathToFileURL( process.argv[ 1 ] ?? '' ).href ) {
 
 	const made = await compileLooks();
 	const lines = list => list.map( v => `\t\t${ JSON.stringify( v ) },` ).join( '\n' );
-	const text = `// Made by scripts/make-looks.mjs from scripts/${ CITY }/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n${ made.kinds ? `\tkinds: [\n${ lines( made.kinds ) }\n\t],\n` : '' }\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
+	const text = `// Made by scripts/make-looks.mjs from scripts/${ CITY }/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n${ made.kinds ? `\tkinds: [\n${ lines( made.kinds ) }\n\t],\n\tsquares: ${ JSON.stringify( made.squares ) },\n` : '' }\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
 	writeFileSync( join( import.meta.dirname, `../src/drive-app/city/looks/${ CITY }.js` ), text );
 	console.log( `${ made.looks.length } buildings, ${ made.colours.length } known by colour alone, ${ made.shapes.length } shapes (${ made.shapes.reduce( ( s, v ) => s + v.pieces.length, 0 ) } pieces), ${ made.hoods.length } neighbourhoods, ${ Math.round( text.length / 1024 ) } KB` );
 
