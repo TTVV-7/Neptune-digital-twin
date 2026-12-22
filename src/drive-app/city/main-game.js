@@ -25,6 +25,9 @@ import { isTyping } from '../../walk.js';
 const SPEED_FOV = 7;
 const SPEED_FOV_KMH = [ 40, 220 ];
 const SUPERSONIC_FOV = 9;
+// And running on foot: this much wider flat out, from a jog (m/s).
+const RUN_FOV = 5;
+const RUN_FOV_SPEED = [ 4, 6.5 ];
 // The least time between honks (s), and the fastest you can step out at (m/s).
 const HONK_GAP = 0.8;
 const STEP_OUT_SPEED = 4;
@@ -94,6 +97,9 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 		},
 		toast,
+		// Walked as a third-person game is, the camera its own (on-foot.js); City Drive's alone so far.
+		follow: true,
+		calm: () => !! lessMotion?.matches,
 	} );
 	fillHudIcons( root );
 
@@ -204,6 +210,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	const apply = {
 		tricks: on => { driver.walls = on ? 'bounce' : 'slide'; },
 		realistic: on => { driver.realistic = on; },
+		'steer-help': on => { driver.help = on; },
 		physics: on => {
 
 			const was = driver.physicsState;
@@ -230,6 +237,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	};
 	const now = {
 		tricks: kept( 'tricks' ), realistic: kept( 'realistic' ), physics: kept( 'physics' ), pads: pads.enabled,
+		'steer-help': kept( 'steer-help', true ),
 		'camera-fx': kept( 'camera-fx', true ), engine: engineSoundOn(), horn: hornsOn(), music: music.on,
 	};
 	for ( const [ key, on ] of Object.entries( now ) ) {
@@ -245,7 +253,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	}
 
-	for ( const key of [ 'tricks', 'realistic', 'camera-fx' ] ) apply[ key ]( now[ key ] );
+	for ( const key of [ 'tricks', 'realistic', 'steer-help', 'camera-fx' ] ) apply[ key ]( now[ key ] );
 	if ( now.physics ) apply.physics( true );
 	lessMotion?.addEventListener?.( 'change', () => apply[ 'camera-fx' ]( settings.querySelector( '[data-set="camera-fx"]' ).checked ) );
 	for ( const [ name, value, set ] of [ [ 'engine', engineVolume(), setEngineVolume ], [ 'music', music.volume, v => music.setVolume( v ) ] ] ) {
@@ -263,6 +271,8 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 	let touch = null;
 	function update( dt ) {
 
+		// (The mouse back for the map, when it's opened over the walk.)
+		if ( onFoot.active && ! free() ) onFoot.releaseMouse();
 		if ( onFoot.active ) onFoot.update( dt );
 		const { entry } = ride();
 		const next = driver.active ? 'driving' : onFoot.active && ! walkPaused ? 'walking' : entry ? 'paused' : 'globe';
@@ -298,8 +308,10 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 		const moving = driver.active && driver.motion;
 		const fast = moving ? MathUtils.smoothstep( Math.abs( driver.speed ) * 3.6, ...SPEED_FOV_KMH ) : 0;
-		const wanted = baseFov + SPEED_FOV * fast + ( moving ? SUPERSONIC_FOV * ( driver.warp ?? 0 ) : 0 );
-		if ( Math.abs( fov - wanted ) > 0.01 ) fov += ( wanted - fov ) * Math.min( 1, dt * 3 );
+		const { velocity } = onFoot;
+		const running = onFoot.active && ! walkPaused && driver.motion && onFoot.sprinting ? MathUtils.smoothstep( Math.hypot( velocity.x, velocity.z ), ...RUN_FOV_SPEED ) : 0;
+		const wanted = baseFov + SPEED_FOV * fast + ( moving ? SUPERSONIC_FOV * ( driver.warp ?? 0 ) : 0 ) + RUN_FOV * running;
+		if ( Math.abs( fov - wanted ) > 0.01 ) fov += ( wanted - fov ) * ( 1 - Math.exp( - dt * 3 ) );
 		const seen = fov + ( moving ? driver.punch ?? 0 : 0 );
 		if ( Math.abs( camera.fov - seen ) < 1e-3 ) return;
 		camera.fov = seen;
@@ -309,7 +321,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	const api = {
 		onFoot, pads, music, honks: 0,
-		getOut, leaveFoot, resumeWalk, stopped, update, pause,
+		getOut, leaveFoot, resumeWalk, stopped, update, pause, honk, toast,
 
 		// A ride's been put down: its engine's sound, and no pads left from where it was.
 		put( vehicle ) {

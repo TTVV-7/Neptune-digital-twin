@@ -922,7 +922,9 @@ sea bed under the water); buildings stand on the lowest ground round their footp
 mapped heights (or floors × 3.2 m), with windows; streets are draped over the ground with their
 widths and centre lines; bridges rise from the ground at their ends to decks over the water. The
 driving is World Drive's own (`drive.js`): boost, drift, stunts, **R** back on the road, **T** to
-fly, **Esc** to the menu; rides locked in World Drive stay locked. `?trees=0` leaves the trees out
+fly, **Esc** to the menu, **?** for all the keys; rides locked in World Drive stay locked. A first
+drive is taught by one small hint at a time (`coach.js`: `npm run test:city-coach` and
+`test:city-coach-ui`). `?trees=0` leaves the trees out
 on a slow computer. A city is made once, offline (the elevation is read over the internet for just
 its box):
 

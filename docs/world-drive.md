@@ -829,6 +829,18 @@ world's gravity:
 - Stats: `on_foot` `out` each time, and `jet`, `vault`, `ledge`, `wall`, `slide`, `fly`, `flip`,
   `roll` once a visit; `coins` `buy_outfit`.
 - Tested by `npm run test:drive-foot-ui`.
+- **In City Drive** (since 2026-12-21, `createOnFoot`'s `follow`; every other world keeps the above)
+  it's walked as a third-person game is. The camera looks its own way: drag or swipe, or click the
+  view to lock the mouse to it (Esc frees it and pauses). WASD and the stick go that way, back, left
+  or right of it, the body turning to face where it goes at up to 720 °/s (430 running), and after
+  1.5 s left alone the camera drifts round behind at up to 28 °/s, never when you walk toward it. A
+  key jogs (3.2 m/s), Shift or the stick's edge runs (6.5 m/s), a gentle push walks. A jump counts
+  0.12 s before landing and 0.1 s off an edge; vaults and wall runs start only at a run. The camera
+  eases over kerbs, comes in fast in front of a wall and out slowly, glides from the driving view
+  over 0.4 s (cut with reduced motion) and widens by 5° at a run with Camera effects on. **G** gets in
+  from 3.5 m past the ride. A gamepad writes `onFoot.pad` and calls `press( code )`, `release( code )`.
+  The numbers are in `foot-follow.js`; `npm run test:foot-follow` (node) and
+  `npm run test:city-walk-ui` test it.
 
 ### Water
 

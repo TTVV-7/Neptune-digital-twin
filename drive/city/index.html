@@ -56,6 +56,8 @@
 			#menu .keys { margin: 14px 0 0; color: #9fb0bf; font-size: 12px; }
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
+			/* A game controller's buttons (gamepad.js), listed while one's connected, and where its D-pad is. */
+			body[data-input='pad'] #menu :focus { outline: 3px solid #9fd3ff; outline-offset: 2px; }
 			#settings { margin-top: 14px; }
 			#settings summary { cursor: pointer; font-size: 13px; color: #9fd3ff; }
 			#menu #settings label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: #dbe5ec; }
@@ -90,7 +92,7 @@
 				body.touch #map { width: 104px; height: 104px; }
 				body.touch #damage { top: 162px; }
 			}
-			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 7; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
+			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 9; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
 			#note[hidden] { display: none; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
@@ -163,7 +165,7 @@
 			#foot .walk-keys { position: fixed; left: 50%; bottom: calc( 32px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba( 0, 0, 0, 0.45 ); color: #fff; font: 500 12px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 			#foot .walk-keys kbd { margin: 0 1px; }
 			#foot .walk-stick, #foot .walk-buttons { display: none; }
-			body.touch #foot .walk-keys { display: none; }
+			body.touch #foot .walk-keys, body[data-input='pad'] #foot .walk-keys { display: none; }
 			body.touch #foot .walk-stick { display: block; position: fixed; left: calc( 28px + env( safe-area-inset-left, 0px ) ); bottom: calc( 28px + env( safe-area-inset-bottom, 0px ) ); width: 130px; height: 130px; border-radius: 50%; background: rgba( 255, 255, 255, 0.12 ); border: 2px solid rgba( 255, 255, 255, 0.35 ); touch-action: none; z-index: 5; }
 			#foot .walk-stick-knob { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: rgba( 255, 255, 255, 0.55 ); pointer-events: none; }
 			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }
@@ -312,13 +314,15 @@
 				<label><input type="checkbox" data-set="music" /> Music <input type="range" data-level="music" min="0" max="100" step="5" aria-label="Music volume" /></label>
 				<label><input type="checkbox" data-set="engine" /> Engine sounds <input type="range" data-level="engine" min="0" max="100" step="5" aria-label="Engine volume" /></label>
 				<label><input type="checkbox" data-set="horn" /> Horn</label>
+				<label><input type="checkbox" data-set="steer-help" /> Steering help: straightens up along the street</label>
 				<label><input type="checkbox" data-set="camera-fx" /> Camera effects</label>
 				<label><input type="checkbox" data-set="pads" /> Boost pads on the road</label>
 				<label><input type="checkbox" data-set="tricks" /> Trick mode: bounce off walls</label>
 				<label><input type="checkbox" data-set="realistic" /> Realistic driving (beta)</label>
 				<label><input type="checkbox" data-set="physics" /> Real physics: suspension and crashes (beta)</label>
 			</details>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<!-- All the keys in a card of their own, and the first drive's hints again (coach.js). -->
+			<p class="keys"><button type="button" id="keys-open">All the controls</button><button type="button" id="tips-again">Show the tips again</button></p>
 			<p class="keys">Anywhere else: <b>Back to the globe</b>, drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>

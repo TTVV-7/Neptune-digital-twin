@@ -4,6 +4,7 @@ import { blocks, isTyping } from '../walk.js';
 import { headingToYaw } from '../geo.js';
 import { loadArt } from './rides/art.js';
 import { buildCharacter, buildPack, savedCharacter, wearOf } from './character.js';
+import { createJumpTimer, FOLLOW, gaitOf, paceFacing, paceOf, pushOf, shortest, swingBehind, trail, turnRate, turnToward, wayOf } from './foot-follow.js';
 
 // On foot (docs/world-drive.md, "On foot"): G (or GET OUT) while driving steps out of the ride, which
 // stays parked where it was; walked back to, G (or GET IN) gets back in. Walking in the scene's own
@@ -16,6 +17,12 @@ import { buildCharacter, buildPack, savedCharacter, wearOf } from './character.j
 // jumping running beside a wall runs along it (Space kicks off it); Ctrl (or Q) running slides.
 // R: back beside the ride. On a touch screen, a stick (pushed to its edge runs) and buttons.
 // Walking scores nothing and earns nothing (levels and coins are driving's).
+//
+// With `follow` (City Drive's, its only page so far) it's walked as a third-person game is instead:
+// the camera has a way of its own to look (the mouse, a finger, a gamepad), W A S D and the stick go
+// that way, back, left or right of it with the body turning to face where it goes, and the camera
+// drifts round behind. It jogs rather than walks. The rest (parkour, the jetpack, the ride) is the
+// same. foot-follow.js has its numbers.
 
 // m/s: walking, running, backing up; and how fast the feet turn the body (°/s).
 const WALK = 1.5;
@@ -74,8 +81,20 @@ const SLIDE = { time: 0.9, speed: 6.5, keep: 0.45, height: 0.9 };
 const CAM = { back: 2.8, up: 0.45, right: 0.4, zoom: [ 0.5, 3 ], clear: 0.3 };
 const EYE = 1.62;
 const HEAD = 1.55;
-// How near (m, past the ride's own size) GET IN shows.
+// How near (m, past the ride's own size) GET IN shows; with `follow` a bit further off, and not from
+// the air over it.
 const GET_IN = 2;
+const GET_IN_FOLLOW = { reach: 3.5, height: 4 };
+// With `follow`, the camera: how far behind (m), over the head and right of it; how far it keeps off
+// a wall; how fast (a second's share) it comes in when something's behind it and goes back out, comes
+// after the walker, eases over a kerb and settles into a crouch; how far up and down it looks (°);
+// within `hide` m of the head, the figure isn't drawn. The figure itself eases over a kerb faster.
+const FOLLOW_CAM = { back: 3.3, up: 0.3, right: 0.45, clear: 0.35, pull: 40, out: 2.5, after: 14, kerb: 9, crouch: 9, pitch: [ - 65, 50 ], start: - 9, hide: 0.7, figureKerb: 20 };
+// How far (°) a pixel turns it: dragged by a mouse, swiped by a finger (look.js's, as when driving),
+// and moved with the mouse locked to the view. A press that moves less than `click` px is a click.
+const TURN_VIEW = { mouse: 0.3, touch: 0.45, locked: 0.11, click: 5 };
+// Getting out, the camera's glide from where it was driving to behind the walker (s).
+const GLIDE = 0.4;
 
 const DOWN = new Vector3( 0, - 1, 0 );
 const UP = new Vector3( 0, 1, 0 );
@@ -102,8 +121,9 @@ const _push = new Vector3();
 // (#drive-ui); getColliders(): what's walked on and into (main.js's grounds); gravity(): the world's,
 // as a share of the Earth's; fuel(): the jetpack's seconds (JET.free or JET.pass); onGetIn(): G by
 // the ride; onPause(): Esc or the pause button; onMove( kind ): a move made ('jet', 'vault', 'ledge',
-// 'wall', 'slide'); toast( text ).
-export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {} } ) {
+// 'wall', 'slide'); toast( text ); follow: walked as a third-person game (above), and with it calm():
+// whether to cut the camera to the walker rather than glide it there (reduced motion).
+export function createOnFoot( { scene, camera, canvas, root, getColliders, gravity = () => 1, fuel = () => JET.free, onGetIn, onPause, onMove = () => {}, toast = () => {}, follow = false, calm = () => false } ) {
 
 	const raycaster = new Raycaster();
 	const keys = new Set();
@@ -141,6 +161,24 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	let dressed = {};
 	const stick = { x: 0, y: 0 };
 	const touchKeys = new Set();
+	// A gamepad's (whoever reads it writes this each frame): x, y how it moves (-1 to 1, y forward),
+	// lookX, lookY the degrees to turn the camera (right and up; taken and zeroed here), run.
+	const pad = { x: 0, y: 0, lookX: 0, lookY: 0, run: false };
+	const padKeys = new Set();
+
+	// With `follow`: the way the camera looks (°), and since when it hasn't been turned by hand (s);
+	// how far it is behind the walker (m); how much lower or higher than its feet the camera and the
+	// figure still are after a kerb (m); how far behind the head, and to its right; the head's height;
+	// and the glide from the driving camera.
+	const view = { yaw: 0, pitch: FOLLOW_CAM.start, idle: 0, lag: new Vector3(), was: new Vector3(), rise: 0, figureRise: 0, dist: FOLLOW_CAM.back, right: FOLLOW_CAM.right, head: HEAD, glide: null, from: new Vector3(), fromTurn: new Quaternion() };
+	const jumps = createJumpTimer();
+	// Where it's asked to go this frame ({ push 0 to 1, way ° }), whether that's at a run, how fast
+	// it's turning (°/s, for banking), and the walls it's up against ({ n, hold }: at most two).
+	let going = { push: 0, way: 0 };
+	let sprint = false;
+	let edgeRun = false;
+	let turning = 0;
+	const contacts = [];
 
 	// The figure: the Blender driver on its feet (character.js's buildCharacter, dressed as the
 	// Garage's "You" tab has it) once it's loaded, a plain capsule till then (or if it can't be had);
@@ -211,7 +249,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		<div class="walk-fuel" aria-label="Jetpack fuel"><i></i><span>Jetpack</span></div>
 		<p class="walk-trick" aria-live="polite"></p>
 		<button type="button" class="walk-get-in" hidden><span class="hud-icon" data-hud-icon="car">🚗</span> <span>Get in</span> <kbd>G</kbd></button>
-		<p class="walk-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, hold in the air for the jetpack · <kbd>W</kbd> with it flies forward · <kbd>F</kbd> flip (<kbd>S</kbd>+<kbd>F</kbd> backflip), <kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>Ctrl</kbd> slide · <kbd>R</kbd> back to your ride · <kbd>C</kbd> camera</p>
+		<p class="walk-keys">${ follow ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · click for mouse look (<kbd>Esc</kbd> stops), or drag · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, held in the air the jetpack · <kbd>Q</kbd> slide · <kbd>F</kbd> <kbd>Q</kbd> <kbd>E</kbd> tricks in the air · <kbd>R</kbd> to your ride · <kbd>C</kbd> camera' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump, hold in the air for the jetpack · <kbd>W</kbd> with it flies forward · <kbd>F</kbd> flip (<kbd>S</kbd>+<kbd>F</kbd> backflip), <kbd>Q</kbd> <kbd>E</kbd> roll · <kbd>Ctrl</kbd> slide · <kbd>R</kbd> back to your ride · <kbd>C</kbd> camera' }</p>
 		<div class="walk-stick"><div class="walk-stick-knob"></div></div>
 		<div class="walk-buttons">
 			<button type="button" class="walk-cam" data-key="cam">CAM</button>
@@ -233,7 +271,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			button.setPointerCapture?.( e.pointerId );
 			button.classList.add( 'down' );
 			if ( code === 'cam' ) toggleCamera();
-			else press( code, true );
+			else press( code, touchKeys );
 
 		};
 		const up = () => {
@@ -296,13 +334,27 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	canvas.addEventListener( 'pointerdown', e => {
 
 		if ( ! api.active || paused ) return;
-		dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
+		// (One finger looks at a time, and none while the mouse is locked to the view.)
+		if ( follow && ( dragging || locked() || e.button === 1 ) ) return;
+		dragging = { id: e.pointerId, x: e.clientX, y: e.clientY, kind: e.pointerType, button: e.button, moved: 0 };
 		look.held = true;
 
 	} );
 	window.addEventListener( 'pointermove', e => {
 
 		if ( ! dragging || e.pointerId !== dragging.id ) return;
+		if ( follow ) {
+
+			const dx = e.clientX - dragging.x, dy = e.clientY - dragging.y;
+			const rate = dragging.kind === 'mouse' ? TURN_VIEW.mouse : TURN_VIEW.touch;
+			dragging.moved += Math.hypot( dx, dy );
+			dragging.x = e.clientX;
+			dragging.y = e.clientY;
+			lookBy( dx * rate, - dy * rate );
+			return;
+
+		}
+
 		look.yaw = MathUtils.euclideanModulo( look.yaw - ( e.clientX - dragging.x ) * 0.3 + 180, 360 ) - 180;
 		look.pitch = MathUtils.clamp( look.pitch - ( e.clientY - dragging.y ) * 0.25, - 60, 40 );
 		dragging.x = e.clientX;
@@ -312,6 +364,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	const endDrag = e => {
 
 		if ( ! dragging || e.pointerId !== dragging.id ) return;
+		if ( follow && e.type === 'pointerup' && dragging.kind === 'mouse' && dragging.button === 0 && dragging.moved < TURN_VIEW.click ) lock();
 		dragging = null;
 		look.held = false;
 		look.idle = 0;
@@ -327,6 +380,84 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	}, { passive: false } );
 
+	// --- the mouse locked to the view (`follow`) ---
+
+	// The view turned by hand: right and up (°).
+	function lookBy( right, up ) {
+
+		if ( ! right && ! up ) return;
+		view.yaw = MathUtils.euclideanModulo( view.yaw + right, 360 );
+		view.pitch = MathUtils.clamp( view.pitch + up, ...FOLLOW_CAM.pitch );
+		view.idle = 0;
+
+	}
+
+	const locked = () => document.pointerLockElement === canvas;
+	// Whether it was let go of here, rather than by the browser; and whether to ask for it again when
+	// the walk's carried on.
+	let lettingGo = false;
+	let lockAgain = false;
+
+	// Asked for on a click. The browser can say no (a moment after Esc it does), and some have no such
+	// thing: dragging still looks round, so nothing's said.
+	function lock() {
+
+		if ( ! follow || locked() ) return;
+		try {
+
+			canvas.requestPointerLock?.()?.catch?.( () => {} );
+
+		} catch {
+
+			// (As above.)
+
+		}
+
+	}
+
+	function unlock() {
+
+		if ( ! follow || ! locked() ) return;
+		lettingGo = true;
+		document.exitPointerLock();
+
+	}
+
+	if ( follow ) {
+
+		document.addEventListener( 'pointerlockchange', () => {
+
+			if ( locked() ) {
+
+				lettingGo = false;
+				// (Given a moment after it was asked for: too late if the walk has stopped since.)
+				if ( ! api.active || paused ) unlock();
+				return;
+
+			}
+
+			// The browser keeps the Esc that frees the mouse to itself, so losing it is that Esc: pause,
+			// unless it was let go of here.
+			const ours = lettingGo;
+			lettingGo = false;
+			if ( ours || ! api.active || paused ) return;
+			lockAgain = true;
+			onPause?.();
+
+		} );
+		document.addEventListener( 'mousemove', e => {
+
+			if ( ! api.active || paused || ! locked() ) return;
+			// (Some browsers now and then report one huge jump that wasn't made.)
+			if ( Math.abs( e.movementX ) > 400 || Math.abs( e.movementY ) > 400 ) return;
+			lookBy( e.movementX * TURN_VIEW.locked, - e.movementY * TURN_VIEW.locked );
+
+		} );
+		// A right-button drag looks too, so no menu over the view.
+		canvas.addEventListener( 'contextmenu', e => api.active && ! paused && e.preventDefault() );
+
+	}
+
 	// --- keys ---
 
 	const KEYS = [ 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyQ', 'KeyE', 'KeyF', 'KeyR', 'KeyG', 'KeyC', 'Escape' ];
@@ -341,12 +472,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		if ( e.repeat ) return;
 		if ( e.code === 'Escape' ) onPause?.();
 		else if ( e.code === 'KeyC' ) toggleCamera();
-		else if ( e.code === 'KeyG' ) {
-
-			if ( near ) onGetIn?.();
-			else toast( 'Walk back to your ride to get in (R takes you to it)', 2500 );
-
-		} else press( e.code, false );
+		else if ( e.code === 'KeyG' ) getBackIn();
+		else press( e.code, keys );
 
 	}, true );
 	window.addEventListener( 'keyup', e => keys.delete( e.code ), true );
@@ -357,19 +484,27 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	} );
 
-	function press( code, touch ) {
+	function getBackIn() {
 
-		( touch ? touchKeys : keys ).add( code );
+		if ( near ) onGetIn?.();
+		else toast( 'Walk back to your ride to get in (R takes you to it)', 2500 );
+
+	}
+
+	// A key or button pressed, kept as held in `where` (whose it is).
+	function press( code, where ) {
+
+		where.add( code );
 		if ( code === 'Space' ) jump();
 		else if ( code === 'KeyR' ) backToRide();
 		else if ( code === 'ControlLeft' || code === 'ControlRight' ) slide();
 		else if ( code === 'KeyQ' ) grounded ? slide() : flip( 'roll', - 1 );
 		else if ( code === 'KeyE' ) flip( 'roll', 1 );
-		else if ( code === 'KeyF' ) flip( held( 'KeyS', 'ArrowDown' ) || stick.y < - 0.5 ? 'back' : 'flip' );
+		else if ( code === 'KeyF' ) flip( held( 'KeyS', 'ArrowDown' ) || stick.y < - 0.5 || pad.y < - 0.5 ? 'back' : 'flip' );
 
 	}
 
-	const held = ( ...codes ) => codes.some( c => keys.has( c ) || touchKeys.has( c ) );
+	const held = ( ...codes ) => codes.some( c => keys.has( c ) || touchKeys.has( c ) || padKeys.has( c ) );
 
 	function toggleCamera() {
 
@@ -449,8 +584,19 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		}
 
-		if ( move ) return;
-		if ( ! grounded ) return;
+		// (With `follow` it's jumped by leap(), which keeps one pressed a moment early or late.)
+		if ( follow ) jumps.ask();
+		else if ( grounded ) leap();
+
+	}
+
+	function leap() {
+
+		// (With `follow`, up out of a slide too, if there's room over it to stand.)
+		if ( follow && move?.kind === 'slide' && lowOver() ) return;
+		if ( move && ! ( follow && move.kind === 'slide' ) ) return;
+		move = null;
+		jumpHeld = 0;
 		// A low wall just ahead: over it.
 		if ( vault() ) return;
 		vel.y = JUMP;
@@ -481,12 +627,16 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 	}
 
+	// Something too low over it to stand up under.
+	const lowOver = () => !! cast( _a.copy( pos ).addScaledVector( UP, 0.3 ), UP, 1.5 );
+
 	function slide() {
 
 		if ( ! grounded || move ) return;
 		const speed = Math.hypot( vel.x, vel.z );
 		if ( speed < 2.5 ) return;
-		move = { kind: 'slide', t: 0, speed: Math.max( speed, SLIDE.speed ) };
+		// (With `follow` it runs as fast as a slide starts, so a slide's a little push on.)
+		move = { kind: 'slide', t: 0, speed: Math.max( speed + ( follow ? 1 : 0 ), SLIDE.speed ) };
 		onMove( 'slide' );
 
 	}
@@ -531,7 +681,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	function wallRun() {
 
 		const speed = Math.hypot( vel.x, vel.z );
-		if ( speed < 3 || wallCooldown > 0 || wallUsed ) return false;
+		if ( speed < ( follow ? FOLLOW.parkour : 3 ) || wallCooldown > 0 || wallUsed ) return false;
 		forwardOf( heading, _dir );
 		for ( const side of [ - 1, 1 ] ) {
 
@@ -570,7 +720,109 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		groundY = lastGround = pos.y;
 		heading = entry.state?.heading ?? heading;
 		haveCam = false;
+		behind();
 		if ( ! quiet ) toast( 'Back beside your ride', 1500 );
+
+	}
+
+	// With `follow`, the camera straight behind the way it faces, at once.
+	function behind() {
+
+		view.yaw = heading;
+		view.pitch = FOLLOW_CAM.start;
+		view.idle = 0;
+		contacts.length = 0;
+		jumps.clear();
+
+	}
+
+	// --- `follow`: where it's asked to go, and getting there ---
+
+	// The way the keys, the stick and the gamepad ask for, as the camera sees it: into `going`, and
+	// how fast (m/s) it returns.
+	const keyed = { x: 0, y: 0 };
+	function steer( dt ) {
+
+		if ( pad.lookX || pad.lookY ) lookBy( pad.lookX, pad.lookY );
+		pad.lookX = pad.lookY = 0;
+		keyed.x = ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 );
+		keyed.y = ( held( 'KeyW', 'ArrowUp' ) ? 1 : 0 ) - ( held( 'KeyS', 'ArrowDown' ) ? 1 : 0 );
+		const { x, y, push } = pushOf( keyed, stick, pad );
+		// The touch stick runs at its edge, and till it's well back from there.
+		edgeRun = Math.hypot( stick.x, stick.y ) > ( edgeRun ? 0.8 : 0.92 );
+		const pace = paceOf( push );
+		going.push = pace ? push : 0;
+		if ( pace ) going.way = wayOf( view.yaw, x, y );
+		sprint = pace > 0 && ( held( 'ShiftLeft', 'ShiftRight' ) || pad.run || edgeRun );
+		// The body round to it (not in a vault, a climb, a slide or along a wall).
+		const before = heading;
+		if ( pace && ! move ) {
+
+			const rate = grounded ? turnRate( Math.hypot( vel.x, vel.z ) ) : fly > 0.3 ? FOLLOW.turnFly : FOLLOW.turnAir;
+			heading = turnToward( heading, going.way, rate, dt );
+
+		}
+
+		turning += ( ( dt > 0 ? shortest( heading - before ) / dt : 0 ) - turning ) * ( 1 - Math.exp( - dt * 6 ) );
+		// And the camera, left alone a moment, round behind.
+		view.idle = look.held ? 0 : view.idle + dt;
+		if ( pace && ! move && cameraMode === 'chase' ) view.yaw = MathUtils.euclideanModulo( view.yaw + swingBehind( shortest( going.way - view.yaw ), view.idle ) * dt, 360 );
+		return sprint ? FOLLOW.run : pace;
+
+	}
+
+	// Whether it's running hard at what's in front of it, on purpose.
+	const charging = () => sprint && Math.hypot( vel.x, vel.z ) > FOLLOW.parkour && Math.abs( shortest( going.way - heading ) ) < 35;
+
+	// Toward `pace` the way it faces: `_b` the change (m/s) for this frame. Up against a wall it only
+	// asks for the way along it, so it stands still at the wall instead of bumping it every frame.
+	function gather( pace, dt ) {
+
+		const want = _a.copy( _dir ).multiplyScalar( grounded ? pace * paceFacing( shortest( going.way - heading ) ) : pace );
+		feelContacts( dt );
+		for ( const { n } of contacts ) want.addScaledVector( n, - Math.min( 0, want.dot( n ) ) );
+		if ( contacts.length === 2 && want.dot( contacts[ 0 ].n ) < - 1e-3 ) want.set( 0, 0, 0 );
+		_b.set( want.x - vel.x, 0, want.z - vel.z );
+		// (In the air, faster than it could run, off the jetpack say, it keeps most of that.)
+		if ( ! grounded ) return _b.clampLength( 0, ( vel.dot( _dir ) > pace + 0.5 ? AIR_ACCEL : FOLLOW.air ) * dt );
+		// Its speed one way, and the way it's going brought round by the ground's grip.
+		const wanted = want.length();
+		if ( wanted < 1e-3 ) return _b.clampLength( 0, FOLLOW.stop * dt );
+		want.divideScalar( wanted );
+		const on = _b.dot( want );
+		_b.addScaledVector( want, - on ).clampLength( 0, FOLLOW.grip * dt );
+		return _b.addScaledVector( want, MathUtils.clamp( on, - FOLLOW.stop * dt, FOLLOW.start * dt ) );
+
+	}
+
+	// A wall come up against (its level normal), kept while it's still there.
+	function touch( normal, hold = 0 ) {
+
+		const known = contacts.find( c => c.n.dot( normal ) > 0.9 );
+		if ( known ) {
+
+			known.n.copy( normal );
+			known.hold = Math.max( known.hold, hold );
+			return;
+
+		}
+
+		if ( contacts.length === 2 ) contacts.shift();
+		contacts.push( { n: normal.clone(), hold } );
+
+	}
+
+	function feelContacts( dt ) {
+
+		for ( let i = contacts.length - 1; i >= 0; i -- ) {
+
+			const contact = contacts[ i ];
+			contact.hold -= dt;
+			_side.copy( contact.n ).negate();
+			if ( contact.hold > 0 || wallAt( KNEE, _side, RADIUS + 0.06 ) || wallAt( CHEST, _side, RADIUS + 0.06 ) ) continue;
+			contacts.splice( i, 1 );
+
+		}
 
 	}
 
@@ -588,16 +840,24 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		const g = 9.81 * gravity();
 		wallCooldown = Math.max( 0, wallCooldown - dt );
-		const fwd = MathUtils.clamp( ( held( 'KeyW', 'ArrowUp' ) ? 1 : 0 ) - ( held( 'KeyS', 'ArrowDown' ) ? 1 : 0 ) + stick.y, - 1, 1 );
+		const pace = follow ? steer( dt ) : 0;
+		// (With `follow`, forward is whichever way it's asked to go: the body turns to face it.)
+		const fwd = follow ? going.push : MathUtils.clamp( ( held( 'KeyW', 'ArrowUp' ) ? 1 : 0 ) - ( held( 'KeyS', 'ArrowDown' ) ? 1 : 0 ) + stick.y, - 1, 1 );
 		const turnIn = MathUtils.clamp( ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ) + stick.x, - 1, 1 );
-		const running = held( 'ShiftLeft', 'ShiftRight' ) || Math.hypot( stick.x, stick.y ) > 0.85;
+		const running = follow ? sprint : held( 'ShiftLeft', 'ShiftRight' ) || Math.hypot( stick.x, stick.y ) > 0.85;
 		const space = held( 'Space' );
 		if ( space ) jumpHeld += dt;
 
 		// Turning (not in a vault, a climb or a slide; slowly on a wall).
-		if ( ! move || move.kind === 'wall' ) heading += turnIn * TURN * dt * ( move ? 0.2 : 1 ) * ( grounded || move ? 1 : 0.6 + fly * 0.2 );
+		if ( ! follow && ( ! move || move.kind === 'wall' ) ) heading += turnIn * TURN * dt * ( move ? 0.2 : 1 ) * ( grounded || move ? 1 : 0.6 + fly * 0.2 );
 		heading = MathUtils.euclideanModulo( heading, 360 );
 		forwardOf( heading, _dir );
+		if ( follow && jumps.update( dt, grounded && ( ! move || move.kind === 'slide' ) ) ) {
+
+			leap();
+			forwardOf( heading, _dir );
+
+		}
 
 		// Fuel back on the ground.
 		const tank = fuel();
@@ -652,7 +912,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			const still = wallAt( CHEST - 0.2, _side.copy( move.normal ).negate(), RADIUS + 1.0 );
 			step( _move.copy( vel ).multiplyScalar( dt ) );
 			pos.y += vel.y * dt;
-			if ( ! still || move.t > WALL_RUN.time || fwd <= 0 ) {
+			// (With `follow`, not while it's asked to go another way either.)
+			if ( ! still || move.t > WALL_RUN.time || fwd <= 0 || ( follow && Math.abs( shortest( going.way - heading ) ) > 100 ) ) {
 
 				move = null;
 				wallCooldown = 0.3;
@@ -671,19 +932,25 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				vel.x = _dir.x * speed;
 				vel.z = _dir.z * speed;
 				// Ends in time, but not under something low.
-				if ( move.t > SLIDE.time && ! cast( _a.copy( pos ).addScaledVector( UP, 0.3 ), UP, 1.5 ) ) move = null;
+				if ( move.t > SLIDE.time && ! lowOver() ) move = null;
 				if ( ! grounded ) move = null;
 
 			} else {
 
 				// Toward the speed asked for, along the way it faces.
-				const want = fwd >= 0 ? fwd * ( running ? RUN : WALK ) : fwd * BACK;
-				_a.set( _dir.x * want, 0, _dir.z * want );
-				const accel = grounded ? ACCEL : AIR_ACCEL;
-				_b.set( _a.x - vel.x, 0, _a.z - vel.z );
-				const l = _b.length();
-				const most = accel * dt;
-				if ( l > most ) _b.multiplyScalar( most / l );
+				if ( follow ) gather( pace, dt );
+				else {
+
+					const want = fwd >= 0 ? fwd * ( running ? RUN : WALK ) : fwd * BACK;
+					_a.set( _dir.x * want, 0, _dir.z * want );
+					const accel = grounded ? ACCEL : AIR_ACCEL;
+					_b.set( _a.x - vel.x, 0, _a.z - vel.z );
+					const l = _b.length();
+					const most = accel * dt;
+					if ( l > most ) _b.multiplyScalar( most / l );
+
+				}
+
 				// (In the air, no slowing down unless asked: a jump keeps its run. Flying, the jetpack
 				// alone sets the speed, below.)
 				const flyingNow = ! grounded && space && jumpHeld > 0.2 && fuelLeft > 0 && fwd > 0.3;
@@ -704,7 +971,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				const room = MathUtils.clamp( ( ceiling - above ) / 15, 0, 1 );
 				jetOn = 1;
 				onMove( 'jet' );
-				const burst = held( 'ShiftLeft', 'ShiftRight' ) || Math.hypot( stick.x, stick.y ) > 0.85;
+				const burst = follow ? sprint || held( 'ShiftLeft', 'ShiftRight' ) || pad.run : held( 'ShiftLeft', 'ShiftRight' ) || Math.hypot( stick.x, stick.y ) > 0.85;
 				fuelLeft = Math.max( 0, fuelLeft - dt * ( burst ? 2 : 1 ) );
 				if ( fwd > 0.3 ) {
 
@@ -738,7 +1005,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			}
 
 			// Running at something waist-high: over it.
-			if ( grounded && ! move && fwd > 0 && Math.hypot( vel.x, vel.z ) > VAULT.speed && vault() ) {
+			if ( grounded && ! move && ( follow ? charging() : fwd > 0 && Math.hypot( vel.x, vel.z ) > VAULT.speed ) && vault() ) {
 
 				// (vault() started it.)
 
@@ -749,7 +1016,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				fall( dt, g );
 				keepOnGround();
 				// In the air, going at a wall with its top in reach: grabbed. Beside one, running: on it.
-				if ( ! grounded && ! move && ! jetOn && fwd > 0 ) ledge() || ( space && wallRun() ) || wallRun();
+				if ( ! grounded && ! move && ! jetOn && fwd > 0 ) ledge() || ( ( ! follow || sprint ) && wallRun() );
 
 			}
 
@@ -761,7 +1028,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		// The stride.
 		const ground = Math.hypot( vel.x, vel.z );
 		const stride = Math.min( 0.55, 0.08 + ground * 0.13 );
-		if ( grounded || move?.kind === 'wall' ) phase += ground * dt / ( 4 * stride ) * Math.PI * 2;
+		if ( grounded || move?.kind === 'wall' ) phase += ( follow ? gaitOf( ground ).rate * dt : ground * dt / ( 4 * stride ) ) * Math.PI * 2;
 		airTime = grounded ? 0 : airTime + dt;
 
 		// Tipping flat to fly, upright again after; a flip or roll going round, said when it's done.
@@ -781,7 +1048,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		}
 
 		trickShown = Math.max( 0, trickShown - dt );
-		near = !! entry && entry.pivot.getWorldPosition( _a ).setY( pos.y ).distanceTo( pos ) < carSize + GET_IN;
+		near = !! entry && Math.hypot( entry.pivot.getWorldPosition( _a ).x - pos.x, _a.z - pos.z ) < carSize + ( follow ? GET_IN_FOLLOW.reach : GET_IN )
+			&& ! ( follow && Math.abs( _a.y - pos.y ) > GET_IN_FOLLOW.height );
 		getIn.hidden = ! near;
 		fuelBar.style.width = `${ 100 * fuelLeft / tank }%`;
 		ui.querySelector( '.walk-fuel' ).classList.toggle( 'low', fuelLeft < tank * 0.25 );
@@ -812,6 +1080,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 				if ( ! wall ) continue;
 				// Slid along it: the part of the move into it taken away (and of the velocity).
 				const into = move.dot( _normal );
+				if ( follow && into < 0 ) touch( _normal );
 				if ( into < 0 ) {
 
 					move.addScaledVector( _normal, - into );
@@ -936,6 +1205,8 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 		if ( l > SUBSTEP ) _push.multiplyScalar( SUBSTEP / l );
 		pos.add( _push );
 		_push.normalize();
+		// (What this finds a ray may miss, so it's taken as still there for a moment.)
+		if ( follow ) touch( _push, 0.15 );
 		const vin = vel.x * _push.x + vel.z * _push.z;
 		if ( vin < 0 ) {
 
@@ -980,13 +1251,14 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 	function placeFigure( dt ) {
 
 		holder.position.copy( pos );
+		if ( follow ) holder.position.y += view.figureRise;
 		holder.rotation.set( 0, headingToYaw( heading ), 0 );
 		holder.visible = cameraMode === 'chase';
 		// Tipped forward flying (banked into a turn), and over in a flip or a roll.
-		const turning = MathUtils.clamp( ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ) + stick.x, - 1, 1 );
+		const banked = follow ? MathUtils.clamp( turning / 120, - 1, 1 ) : MathUtils.clamp( ( held( 'KeyD', 'ArrowRight' ) ? 1 : 0 ) - ( held( 'KeyA', 'ArrowLeft' ) ? 1 : 0 ) + stick.x, - 1, 1 );
 		const k = spin ? spin.t * spin.t * ( 3 - 2 * spin.t ) : 0;
 		const round = k * Math.PI * 2;
-		tilt.rotation.set( - fly * FLY.pitch - ( spin?.kind === 'flip' ? round : 0 ) + ( spin?.kind === 'back' ? round : 0 ), 0, - turning * fly * 0.5 + ( spin?.kind === 'roll' ? - spin.side * round : 0 ) );
+		tilt.rotation.set( - fly * FLY.pitch - ( spin?.kind === 'flip' ? round : 0 ) + ( spin?.kind === 'back' ? round : 0 ), 0, - banked * fly * 0.5 + ( spin?.kind === 'roll' ? - spin.side * round : 0 ) );
 		const air = grounded || move?.kind === 'vault' ? 0 : Math.min( 1, airTime * 4 );
 		const speed = Math.hypot( vel.x, vel.z );
 		const tuck = spin && spin.kind !== 'roll' ? Math.sin( spin.t * Math.PI ) : 0;
@@ -996,14 +1268,104 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			climb: move?.kind === 'ledge' ? 1 - Math.min( 1, move.t / LEDGE.time ) : move?.kind === 'vault' ? 0.6 : 0,
 			wall: move?.kind === 'wall' ? move.side : 0,
 			fly, tuck, airSpeed: Math.hypot( vel.x, vel.y, vel.z ),
+			gait: follow ? gaitOf( speed ) : null,
 		}, dt );
 		if ( fallback ) fallback.scale.y = move?.kind === 'slide' ? 0.55 : 1;
 		pack.burn( jetOn > 0, clock );
 
 	}
 
+	// With `follow`: behind and over the right shoulder of a point that comes after the walker, the way
+	// `view` looks.
+	function placeView( dt ) {
+
+		// The step since the last frame: across, the camera comes smoothly after it; up or down, a kerb or
+		// a step taken on the ground is eased over, anything else (a jump, a fall) goes with it.
+		if ( ! haveCam || view.was.distanceToSquared( pos ) > 100 ) {
+
+			view.was.copy( pos );
+			view.lag.set( 0, 0, 0 );
+			view.rise = view.figureRise = 0;
+			view.dist = FOLLOW_CAM.back * zoom;
+			view.right = FOLLOW_CAM.right;
+
+		}
+
+		view.lag.x = trail( view.lag.x, pos.x - view.was.x, FOLLOW_CAM.after, dt );
+		view.lag.z = trail( view.lag.z, pos.z - view.was.z, FOLLOW_CAM.after, dt );
+		if ( grounded && ! move ) {
+
+			view.rise = MathUtils.clamp( view.rise - ( pos.y - view.was.y ), - 1.2, 1.2 );
+			view.figureRise = MathUtils.clamp( view.figureRise - ( pos.y - view.was.y ), - 0.4, 0.4 );
+
+		}
+
+		view.rise *= Math.exp( - dt * FOLLOW_CAM.kerb );
+		view.figureRise *= Math.exp( - dt * FOLLOW_CAM.figureKerb );
+		view.was.copy( pos );
+		haveCam = true;
+		const eyes = cameraMode === 'eyes';
+		const tall = ( move?.kind === 'slide' ? SLIDE.height : eyes ? EYE : HEAD ) * size;
+		view.head += ( tall - view.head ) * ( dt > 0 ? 1 - Math.exp( - dt * FOLLOW_CAM.crouch ) : 1 );
+		const head = _target.copy( pos );
+		head.y += view.head + view.rise;
+		const pitch = view.pitch * MathUtils.DEG2RAD;
+		forwardOf( view.yaw, _dir );
+		_side.set( - _dir.z, 0, _dir.x );
+		_dir.multiplyScalar( Math.cos( pitch ) );
+		_dir.y = Math.sin( pitch );
+		if ( eyes ) camera.position.copy( head );
+		else {
+
+			head.x -= view.lag.x;
+			head.z -= view.lag.z;
+			head.y += FOLLOW_CAM.up * size;
+			// Out over the shoulder, as far as there's room for; then back from there, in quickly in front
+			// of anything in the way, and slowly out again once it's gone.
+			const beside = cast( head, _side, FOLLOW_CAM.right + FOLLOW_CAM.clear );
+			reach( 'right', beside ? Math.max( 0, beside.distance - FOLLOW_CAM.clear ) : FOLLOW_CAM.right, dt );
+			head.addScaledVector( _side, view.right );
+			const back = FOLLOW_CAM.back * zoom * ( 1 + fly * 0.6 );
+			_look.copy( _dir ).negate();
+			const hit = cast( head, _look, back + FOLLOW_CAM.clear * 2 );
+			let room = back;
+			if ( hit ) {
+
+				// (As far off the wall itself, however slantwise it's looked along.)
+				normalOf( hit, _normal );
+				room = Math.min( back, Math.max( 0.2, hit.distance - FOLLOW_CAM.clear / Math.max( 0.4, Math.abs( _normal.dot( _look ) ) ) ) );
+
+			}
+
+			reach( 'dist', room, dt );
+			camera.position.copy( head ).addScaledVector( _dir, - view.dist );
+			// (With no room behind, it's as good as in the figure's head.)
+			if ( view.dist < FOLLOW_CAM.hide ) holder.visible = false;
+
+		}
+
+		camera.lookAt( _look.copy( camera.position ).add( _dir ) );
+		if ( ! view.glide ) return;
+		// Out of the ride: over from where the driving camera was.
+		// (Never by a long frame at once: getting out is just when one comes, dressing the figure.)
+		view.glide.t += Math.min( dt, 1 / 30 );
+		const k = MathUtils.smoothstep( view.glide.t, 0, GLIDE );
+		camera.position.lerpVectors( view.from, _a.copy( camera.position ), k );
+		camera.quaternion.slerpQuaternions( view.fromTurn, _q.copy( camera.quaternion ), k );
+		if ( k >= 1 ) view.glide = null;
+
+	}
+
+	// view.dist or view.right toward `room`: in fast, out slowly.
+	function reach( what, room, dt ) {
+
+		view[ what ] += ( room - view[ what ] ) * ( 1 - Math.exp( - dt * ( room < view[ what ] ? FOLLOW_CAM.pull : FOLLOW_CAM.out ) ) );
+
+	}
+
 	function placeCamera( dt ) {
 
+		if ( follow ) return placeView( dt );
 		// Swung back behind after a while of moving, unless being dragged.
 		const moving = Math.hypot( vel.x, vel.z ) > 0.5;
 		if ( ! look.held && moving ) {
@@ -1146,6 +1508,31 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			return spin?.kind ?? null;
 
 		},
+		// With `follow`: the camera's { yaw, pitch, dist }, and whether it's asked to run.
+		get view() {
+
+			return view;
+
+		},
+		get sprinting() {
+
+			return follow && sprint;
+
+		},
+		// A gamepad's sticks, written each frame (see `pad` above), and its buttons, by the code of the
+		// key each stands for.
+		pad,
+		press( code ) {
+
+			if ( ! api.active || paused ) return;
+			if ( code === 'KeyG' ) getBackIn();
+			else if ( code === 'KeyC' ) toggleCamera();
+			else press( code, padKeys );
+
+		},
+		release: code => { padKeys.delete( code ); },
+		// The mouse let go of, for something opened over the view.
+		releaseMouse: unlock,
 		// The Garage's "You" tab changed: dressed again as it now says.
 		redress() {
 
@@ -1178,6 +1565,12 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			grounded = !! g;
 			groundY = lastGround = pos.y;
 			haveCam = false;
+			behind();
+			lockAgain = false;
+			view.head = HEAD * size;
+			view.from.copy( camera.position );
+			view.fromTurn.copy( camera.quaternion );
+			view.glide = follow && ! calm() ? { t: 0 } : null;
 			hideDriver( true );
 			dress( dressed );
 			holder.visible = true;
@@ -1195,8 +1588,7 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			hideDriver( false );
 			holder.visible = false;
 			ui.hidden = true;
-			keys.clear();
-			touchKeys.clear();
+			letGoAll();
 			jetOn = 0;
 			sound( 0 );
 			entry = null;
@@ -1206,8 +1598,16 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 			paused = on;
 			ui.hidden = on || ! api.active;
-			keys.clear();
-			touchKeys.clear();
+			// (Carried on by a click, which is when the mouse can be had back.)
+			if ( on ) lockAgain ||= locked();
+			else if ( lockAgain ) {
+
+				lockAgain = false;
+				lock();
+
+			}
+
+			letGoAll();
 			jetOn = 0;
 			sound( 0 );
 
@@ -1224,7 +1624,10 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 			vel.applyQuaternion( _q );
 			camAt.applyMatrix4( matrix );
 			forwardOf( heading, _a ).applyQuaternion( _q );
+			view.yaw -= heading;
 			heading = MathUtils.euclideanModulo( Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG, 360 );
+			view.yaw += heading;
+			view.was.applyMatrix4( matrix );
 			if ( move?.normal ) move.normal.applyQuaternion( _q );
 			if ( move?.from?.isVector3 ) move.from.applyMatrix4( matrix );
 			if ( move?.to?.isVector3 ) move.to.applyMatrix4( matrix );
@@ -1232,6 +1635,23 @@ export function createOnFoot( { scene, camera, canvas, root, getColliders, gravi
 
 		},
 	};
+
+	// Nothing held, by keys, fingers, the mouse or a gamepad.
+	function letGoAll() {
+
+		keys.clear();
+		touchKeys.clear();
+		padKeys.clear();
+		pad.x = pad.y = pad.lookX = pad.lookY = 0;
+		pad.run = false;
+		if ( ! follow ) return;
+		if ( paused || ! api.active ) unlock();
+		dragging = null;
+		look.held = false;
+		sprint = edgeRun = false;
+		going.push = 0;
+
+	}
 
 	// The ride's own driver, out of its seat while you walk (figure.js's driver bodies).
 	function hideDriver( out ) {

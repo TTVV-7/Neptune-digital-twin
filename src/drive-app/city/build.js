@@ -4,7 +4,7 @@ import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, op
 import { buildTunnels } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
-import { buildLandmarks } from './landmarks.js';
+import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
 import { buildPavement, builtUp, groundLook, planCrossings, regionOf, streetField } from './pavement.js';
 import {
@@ -435,8 +435,8 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	}
 
-	// Its famous landmarks and long suspension bridges, drawn in code (no models out here).
-	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, {}, { at } ) );
+	// Its famous landmarks and long suspension bridges.
+	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 	return { group, colliders, heightAt: at, footprints };
 
 }
