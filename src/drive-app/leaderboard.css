@@ -425,6 +425,12 @@ dialog#leaderboard .note {
 		padding: 5px 13px;
 	}
 
+	/* (Any smaller and a phone zooms in on the box, and stays there.) */
+	dialog#leaderboard .field input,
+	#best-card .name-form input {
+		font-size: 16px;
+	}
+
 	dialog#leaderboard .here input {
 		width: 22px;
 		height: 22px;
