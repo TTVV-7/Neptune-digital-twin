@@ -113,12 +113,24 @@ async function clear( name ) {
 
 			}
 
-			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #damage, #wanted, .dhud-cluster, .credit-chip, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth && getComputedStyle( b ).visibility !== 'hidden' );
+			// The row kept for the level and the goal (--row-top and the rest, in the page's styles), held
+			// by stand-ins while there's none on the page.
+			for ( const [ id, left, width ] of [ [ 'you', '--l', '130px' ], [ 'goal', '--goal-left', 'var( --goal-width )' ] ] ) {
+
+				if ( $( `#${ id }` ) ) continue;
+				const stand = Object.assign( document.createElement( 'div' ), { id, className: 'stand-in' } );
+				stand.style.cssText = `position: fixed; top: var( --row-top ); left: var( ${ left } ); width: ${ width }; height: 32px;`;
+				document.body.append( stand );
+
+			}
+
+			const all = [ ...document.querySelectorAll( '#you, #goal, #side button, .dhud-touch button, #steer-stick, #map, #damage, #wanted, .dhud-cluster, .credit-chip, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth && getComputedStyle( b ).visibility !== 'hidden' );
 			const boxes = all.map( b => [ b.getAttribute( 'aria-label' ) || b.className || b.id || b.textContent.trim(), b.getBoundingClientRect(), b ] );
 			const hits = [];
 			for ( const [ i, [ a, p, element ] ] of boxes.entries() ) {
 
-				for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } over ${ b }` );
+				// (What's wrong with the car is shown on the map's foot.)
+				for ( const [ b, q, other ] of boxes.slice( i + 1 ) ) if ( ! ( element.id === 'map' && other.id === 'damage' ) && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } over ${ b }` );
 				// (The credits' chip may sit beside the home bar.)
 				const chip = element.matches( '.credit-chip' );
 				if ( p.left < inset.left || p.right > innerWidth - inset.right || p.top < inset.top || p.bottom > innerHeight - ( chip ? 0 : inset.bottom ) ) hits.push( `${ a } off the edge` );
@@ -128,6 +140,7 @@ async function clear( name ) {
 			}
 
 			for ( const s of shown ) $( s ).hidden = true;
+			for ( const stand of document.querySelectorAll( '.stand-in' ) ) stand.remove();
 			return hits;
 
 		}, inset );
@@ -233,6 +246,17 @@ test( 'pads that lay themselves lie on dry streets', async () => {
 test( 'G gets out to walk, and back in', async () => {
 
 	await desk.waitForFunction( () => window.cityDrive.driver.active && Math.abs( window.cityDrive.driver.speed ) < 1 );
+	// Not with the police after you.
+	assert.match( await desk.evaluate( () => {
+
+		const stars = document.getElementById( 'wanted' );
+		stars.hidden = false;
+		window.cityDrive.game.getOut();
+		stars.hidden = true;
+		return document.getElementById( 'note' ).textContent;
+
+	} ), /police/ );
+	assert.equal( await desk.evaluate( () => window.cityDrive.game.walking ), false );
 	await desk.keyboard.press( 'KeyG' );
 	await desk.waitForFunction( () => window.cityDrive.game.walking );
 	assert.equal( await hidden( desk, 'menu' ), true, 'no menu over the walk' );

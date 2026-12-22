@@ -220,7 +220,19 @@ export class Copies {
 
 // Whether a spot is in a building (or, with a margin, within that of its box), other than `but`:
 // ( east, north, but, margin ) => boolean, from build.js's footprints.
+// (Made once for a list of buildings, however many builders ask for it.)
+const buildingTests = new WeakMap();
 export function buildingTest( footprints ) {
+
+	const kept = footprints && buildingTests.get( footprints );
+	if ( kept?.count === footprints?.length && kept ) return kept.test;
+	const test = makeBuildingTest( footprints );
+	if ( footprints ) buildingTests.set( footprints, { count: footprints.length, test } );
+	return test;
+
+}
+
+function makeBuildingTest( footprints ) {
 
 	const grid = new Map();
 	for ( const f of footprints ?? [] ) {

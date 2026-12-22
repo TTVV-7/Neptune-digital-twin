@@ -59,6 +59,8 @@ import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting
 import { startDaytime } from './daytime.js';
 import { startChase } from './chase.js';
 import { createTouchUi, tapWord } from './touch-ui.js';
+import { createQuality } from './quality.js';
+import { watchGraphics } from './graphics-lost.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -211,6 +213,7 @@ const game = createMainGame( {
 	ride: () => state,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden,
+	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 
 		const open = ! $( 'bigmap' ).hidden;
@@ -300,13 +303,13 @@ $( 'time' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyL' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextTime();
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
 
 } );
 
 function light( dt ) {
 
-	if ( daytime.update( dt, driver.active ) ) scene.environment = sky.refresh();
+	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
 	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
 	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
@@ -676,7 +679,7 @@ async function openCity( id ) {
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
 		const shopList = await loadShops( spec.file );
-		built.shops = buildShops( shopList, built.footprints, built.heightAt );
+		built.shops = buildShops( shopList, built.footprints, built.heightAt, { small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -764,7 +767,7 @@ async function openCity( id ) {
 
 				built.grass = buildGrass( data, { look: lookOf( spec ) } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
-				if ( built.grass && quality.noGrass ) built.grass.mesh.visible = false;
+				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
 			} catch ( err ) {
 
@@ -881,6 +884,8 @@ async function openCity( id ) {
 
 		}
 
+		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass' ] ) } );
 		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -1234,62 +1239,64 @@ window.addEventListener( 'keydown', e => {
 
 } );
 
-// Keeping it smooth: if the frames come slower than about 45 a second for a couple of seconds, give
-// up the next thing down this list (and stay there: the city doesn't get lighter as you drive).
-// ?quality=high keeps everything on.
-const quality = {
-	level: 0, frames: 0, time: 0, settle: 4,
-	steps: [
-		() => resize( 1.25 ),
-		() => {
+// Keeping it smooth (quality.js): what's given up, in order, when the frames come too slowly.
+// ?quality=high keeps everything on. A computer takes steps down only (under about 45 frames a
+// second); a phone starts one down (1.5 pixels a point), goes both ways and remembers.
+const drawTo = ( near, far ) => {
 
-			// The finishing pass (contact shading and the rest), the dearest thing after the walls.
-			look = null;
-			lookOff = true;
-			renderer.toneMapping = ACESFilmicToneMapping;
+	DRAW_RANGE = far;
+	fogBase.near = scene.fog.near = near;
+	fogBase.far = scene.fog.far = far;
 
-		},
-		() => {
+};
+const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
+const COMPUTER_STEPS = [
+	{ name: 'pixels', down: () => resize( 1.25 ) },
+	// The finishing pass (contact shading and the rest), the dearest thing after the walls.
+	{ name: 'look', down() {
 
-			// The grass round the camera.
-			quality.noGrass = true;
-			if ( city?.grass ) city.grass.mesh.visible = false;
+		look = null;
+		lookOff = true;
+		renderer.toneMapping = ACESFilmicToneMapping;
 
-		},
-		() => resize( 1 ),
-		() => {
+	} },
+	// The grass round the camera.
+	{ name: 'grass', down: () => showGrass( false ) },
+	{ name: 'plain', down: () => resize( 1 ) },
+	{ name: 'shadows', down: () => { lights.sun.castShadow = false; } },
+	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ) },
+];
+const PHONE_STEPS = [
+	{ name: 'sharp', down: () => resize( 1.5 ), up: () => resize( 2 ) },
+	{ name: 'pixels', down: () => resize( 1.25 ), up: () => resize( 1.5 ) },
+	{ name: 'grass', down: () => showGrass( false ), up: () => showGrass( true ) },
+	{ name: 'range', down: () => drawTo( 300, 750 ), up: () => drawTo( 450, 1100 ) },
+	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
+];
+const QUALITY_KEPT = 'world-drive.city-quality';
+const quality = createQuality( {
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, start: touch ? 1 : 0, fewest: touch ? 50 : 45,
+	store: {
+		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
+		set( level ) { try { localStorage.setItem( QUALITY_KEPT, level ); } catch { /* private mode */ } },
+	},
+	say: text => console.info( `City Drive: ${ text }` ),
+} );
+// (Not for the tests' software renderer, which is slow whatever's drawn.)
+quality.off = navigator.webdriver || params.get( 'quality' ) === 'high';
+if ( touch && params.get( 'quality' ) === 'high' ) quality.set( 0 );
 
-			lights.sun.castShadow = false;
+// The 3D lost (graphics-lost.js): say so, and carry on from the same spot in a fresh page, a step or
+// two lighter.
+watchGraphics( renderer.domElement, {
+	where() {
 
-		},
-		() => {
-
-			DRAW_RANGE = Math.min( DRAW_RANGE, 1200 );
-			fogBase.near = scene.fog.near = 450;
-			fogBase.far = scene.fog.far = DRAW_RANGE;
-
-		},
-	],
-	watch( dt ) {
-
-		if ( this.off || this.level >= this.steps.length ) return;
-		// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-		if ( ! city || document.hidden || dt > 0.5 ) return void ( this.settle = 2 );
-		if ( ( this.settle -= dt ) > 0 ) return;
-		this.frames ++;
-		this.time += dt;
-		if ( this.time < 2.5 ) return;
-		const fps = this.frames / this.time;
-		this.frames = this.time = 0;
-		if ( fps >= 45 ) return;
-		this.steps[ this.level ++ ]();
-		this.settle = 2;
-		console.info( `City Drive: ${ fps.toFixed( 0 ) } frames a second, quality step ${ this.level }` );
+		const here = game.here();
+		return here && city ? { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, ride: state.vehicle?.id } : null;
 
 	},
-};
-// (Not for the tests' software renderer, which is slow whatever's drawn.)
-quality.off = navigator.webdriver || new URLSearchParams( location.search ).get( 'quality' ) === 'high';
+	lighter: () => { if ( touch ) try { localStorage.setItem( QUALITY_KEPT, Math.min( PHONE_STEPS.length, Math.max( 3, quality.level + 1 ) ) ); } catch { /* private mode */ } },
+} );
 
 function resize( ratio ) {
 
@@ -1359,13 +1366,32 @@ function countDriving( dt ) {
 
 }
 
+// The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
+// thousands of little squares of them in a big city, so a part of them is looked through each frame,
+// in turn, and all of them at once when the camera's jumped (or something's been knocked about).
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams', 'greenery' ] ];
+const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
+function showNear() {
+
+	if ( ! city ) return;
+	const at = camera.position, knocked = city.smash?.version ?? 0;
+	const all = nearLast.of !== city || nearLast.at.distanceToSquared( at ) > 20 * 20 || nearLast.knocked !== knocked;
+	nearLast.of = city;
+	nearLast.knocked = knocked;
+	nearLast.at.copy( at );
+	const turn = nearLast.turn = ( nearLast.turn + 1 ) % NEAR_THINGS.length;
+	for ( const [ i, names ] of NEAR_THINGS.entries() ) if ( all || i === turn ) for ( const name of names ) city[ name ]?.update( at );
+
+}
+
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const raw = timer.getDelta();
-	quality.watch( raw );
+	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
+	quality.watch( raw, ! city || document.hidden );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
@@ -1419,10 +1445,7 @@ renderer.setAnimationLoop( time => {
 		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
 
 	}
-	city?.shops?.update( camera.position );
-	city?.extras?.update( camera.position );
-	city?.district?.update( camera.position );
-	city?.greenery?.update( camera.position );
+	showNear();
 	waterTime.value += dt;
 	// The tide: the sea a little up and down every few minutes, and what floats with it.
 	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );
@@ -1446,17 +1469,12 @@ renderer.setAnimationLoop( time => {
 	holdAtEdge();
 	const here = game.here();
 	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
-	city?.streetlife?.update( camera.position );
-	city?.features?.update( camera.position );
-	city?.streams?.update( camera.position );
-	city?.gardens?.update( camera.position );
-	city?.rooftops?.update( camera.position );
 	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
 	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
 	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
-	city?.models?.update( camera.position );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
+	city?.lateTiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
 	sky.dome.position.copy( camera.position );
@@ -1478,6 +1496,7 @@ renderer.setAnimationLoop( time => {
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
+	if ( ! quality.drawing ) return;
 	if ( look ) look.render();
 	else renderer.render( scene, camera );
 
