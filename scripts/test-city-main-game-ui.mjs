@@ -75,7 +75,7 @@ async function clear( name ) {
 		await phone.waitForTimeout( 300 );
 		const over = await phone.evaluate( () => {
 
-			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #weather, .dhud-cluster, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth );
+			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #weather, #time, #damage:not( [hidden] ), .dhud-cluster, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth );
 			const boxes = all.map( b => [ b.className || b.id || b.textContent.trim(), b.getBoundingClientRect() ] );
 			const hits = [];
 			for ( const [ i, [ a, p ] ] of boxes.entries() ) for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } / ${ b }` );
@@ -183,6 +183,17 @@ test( 'pads that lay themselves lie on dry streets', async () => {
 test( 'G gets out to walk, and back in', async () => {
 
 	await desk.waitForFunction( () => window.cityDrive.driver.active && Math.abs( window.cityDrive.driver.speed ) < 1 );
+	// Not with the police after you.
+	assert.match( await desk.evaluate( () => {
+
+		const stars = document.getElementById( 'wanted' );
+		stars.hidden = false;
+		window.cityDrive.game.getOut();
+		stars.hidden = true;
+		return document.getElementById( 'note' ).textContent;
+
+	} ), /police/ );
+	assert.equal( await desk.evaluate( () => window.cityDrive.game.walking ), false );
 	await desk.keyboard.press( 'KeyG' );
 	await desk.waitForFunction( () => window.cityDrive.game.walking );
 	assert.equal( await hidden( desk, 'menu' ), true, 'no menu over the walk' );

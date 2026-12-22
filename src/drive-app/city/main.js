@@ -212,6 +212,7 @@ const game = createMainGame( {
 	ride: () => state,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden,
+	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 
 		const open = ! $( 'bigmap' ).hidden;
@@ -275,7 +276,7 @@ const moving = movingLights();
 scene.add( moving.points );
 function showTime() {
 
-	$( 'time' ).textContent = `Time: ${ daytime.name }`;
+	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time: ' } ), daytime.name );
 
 }
 
@@ -295,13 +296,13 @@ $( 'time' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyL' && ! e.repeat && driver.active && ! e.metaKey && ! e.ctrlKey ) nextTime();
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
 
 } );
 
 function light( dt ) {
 
-	if ( daytime.update( dt, driver.active ) ) scene.environment = sky.refresh();
+	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
 	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
 	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
