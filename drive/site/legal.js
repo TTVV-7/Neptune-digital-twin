@@ -33,7 +33,7 @@
 
 import { esc } from './build.js';
 
-export const UPDATED = '21 December 2026';
+export const UPDATED = '22 December 2026';
 export const CONTACT_VARS = { name: 'DRIVE_CONTACT_NAME', address: 'DRIVE_CONTACT_ADDRESS', phone: 'DRIVE_CONTACT_PHONE', email: 'DRIVE_CONTACT_EMAIL' };
 // What's shown unless the environment says otherwise: no address or phone in the repository.
 export const CONTACT_DEFAULTS = { name: 'Tom', address: '', phone: '', email: 'support@worlddrive.app' };

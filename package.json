@@ -136,6 +136,8 @@
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
+    "test:city-uncover": "node --test scripts/test-city-uncover.mjs",
+    "test:city-uncover-ui": "node --test scripts/test-city-uncover-ui.mjs",
     "test:city-wildlife": "node --test scripts/test-city-wildlife.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",
     "test:city-main-game-ui": "node --test scripts/test-city-main-game-ui.mjs",

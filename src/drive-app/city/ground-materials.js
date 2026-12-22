@@ -1,4 +1,5 @@
 import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
+import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 
 // What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
 // its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
@@ -111,18 +112,19 @@ float gBand( float off, float halfWide, float px ) {
 `;
 
 // Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
-// and z) and shine (what its roughness is multiplied by).
-function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {} } ) {
+// and z) and shine (what its roughness is multiplied by). street: one that keeps its gold once driven
+// (lit-road.js).
+function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {}, street = false } ) {
 
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, uniforms, { groundTiles: { value: groundTiles() } } );
+		Object.assign( shader.uniforms, uniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() } } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>\nvarying vec3 vGroundAt;\n${ attributes }` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvGroundAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n${ vertex }` );
 		shader.fragmentShader = shader.fragmentShader
-			.replace( '#include <common>', `#include <common>\n${ GLSL }\n${ pars }` )
+			.replace( '#include <common>', `#include <common>\n${ GLSL }\n${ street ? LIT_PARS : '' }${ pars }` )
 			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
 	vec2 bump = vec2( 0.0 );
 	float shine = 1.0;
@@ -131,8 +133,9 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 		vec2 gdx = dFdx( at ), gdy = dFdy( at );
 		// (A pixel's size on the ground, m, and its longer side at a graze.)
 		float px = min( length( gdx ), length( gdy ) ) + 0.25 * max( length( gdx ), length( gdy ) );
-		${ colour }
+		${ colour }${ street ? LIT_COLOUR : '' }
 	}` )
+			.replace( '#include <emissivemap_fragment>', street ? LIT_GLOW : '#include <emissivemap_fragment>' )
 			.replace( '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = clamp( roughnessFactor * shine, 0.05, 1.0 );' )
 			.replace( '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	#ifndef GROUND_SMALL
@@ -164,6 +167,7 @@ const WET = /* glsl */`
 // how far the lanes reach either side of the middle / 24, the street's own number, and how near a
 // junction (1: in it, where streets lie over one another and so must look alike).
 export const roadMaterial = () => dressed( 'road', {}, {
+	street: true,
 	attributes: 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vRoadAt;',
 	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',
 	pars: 'varying vec4 vRoad;\nvarying vec2 vRoadAt;',
@@ -254,6 +258,7 @@ export const roadMaterial = () => dressed( 'road', {}, {
 
 // The other streets' surfaces OpenStreetMap maps (1 poured concrete, 2 setts and pavers, 3 gravel).
 export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
+	street: true,
 	attributes: 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vRoadAt;',
 	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',
 	pars: 'varying vec4 vRoad;\nvarying vec2 vRoadAt;',
