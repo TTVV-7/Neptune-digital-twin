@@ -2,7 +2,7 @@ import { round } from '../shape.mjs';
 
 // Madison Square Garden: a great round drum of tan concrete with upright ribs all round it, a white rim,
 // and dark glass stair halls at its four corners.
-const X = 1.2, Z = 3.3, tan = { finish: 'stone', wall: '#c8b79b' }, dark = { style: 'glass_dark', wall: '#5a5852', glass: 'smoke', floor: 4.75, bay: 3 };
+const X = 1.2, Z = 3.3, tan = { finish: 'stone', wall: '#bdae96' }, dark = { style: 'glass_dark', wall: '#5a5852', glass: 'smoke', floor: 4.75, bay: 3 };
 const halls = [
 	[ [ 53.4, 56 ], [ 42.3, 64.6 ], [ 32, 58 ], [ 50, 42 ], [ 56, 52 ] ],
 	[ [ - 52.4, - 45.9 ], [ - 38.7, - 57.9 ], [ - 28, - 51 ], [ - 41.1, - 43 ], [ - 47, - 35 ] ],
@@ -13,7 +13,7 @@ const ribs = [];
 for ( let i = 0; i < 48; i ++ ) {
 
 	const a = ( i + 0.5 ) / 48 * 2 * Math.PI, c = Math.cos( a ), s = Math.sin( a ), at = ( r, w ) => [ X + c * r - s * w, Z + s * r + c * w ];
-	ribs.push( { ring: [ at( 63.4, - 0.55 ), at( 65.2, - 0.55 ), at( 65.2, 0.55 ), at( 63.4, 0.55 ) ], y: [ 9, 41 ], ...tan, wall: '#d6c7ad' } );
+	ribs.push( { ring: [ at( 63.4, - 0.55 ), at( 65.2, - 0.55 ), at( 65.2, 0.55 ), at( 63.4, 0.55 ) ], y: [ 9, 41 ], ...tan, wall: '#c4b69f' } );
 
 }
 
@@ -22,10 +22,11 @@ export default {
 		{ ring: round( X, Z, 66, 66, 32 ), y: [ 0, 0.3 ], ...tan, wall: '#a8a294' },
 		// Glass doors at the street, the ribbed drum, and its rim round a sunk roof.
 		{ ring: round( X, Z, 62.8, 62.8, 32 ), y: [ 0, 9 ], style: 'glass_dark', wall: '#b9ab92', glass: 'smoke', floor: 4.5, bay: 3 },
-		{ ring: round( X, Z, 64.4, 64.4, 32 ), y: [ 9, 41 ], ...tan, wall: '#b3a285' },
+		{ ring: round( X, Z, 64.4, 64.4, 32 ), y: [ 9, 41 ], ...tan, wall: '#a09079' },
 		{ ring: round( X, Z, 65.8, 65.8, 32 ), y: [ 7.8, 9.6 ], ...tan },
-		{ ring: round( X, Z, 65.8, 65.8, 32 ), y: [ 41, 45 ], ...tan, wall: '#e2dccd' },
-		{ ring: round( X, Z, 60, 60, 24 ), y: [ 45, 45.2 ], finish: 'stone', wall: '#8d8a83' },
+		{ ring: round( X, Z, 65.8, 65.8, 32 ), y: [ 41, 43.2 ], ...tan },
+		{ ring: round( X, Z, 66.2, 66.2, 32 ), y: [ 43.2, 45 ], ...tan, wall: '#dedcd6' },
+		{ ring: round( X, Z, 61, 61, 24 ), y: [ 45, 45.2 ], finish: 'stone', wall: '#8d8a83' },
 		{ ring: round( X, Z, 38, 38, 20 ), y: [ 45.2, 48 ], top: round( X, Z, 30, 30, 20 ), finish: 'metal', wall: '#b9bcbb' },
 		...ribs,
 		...halls.map( ring => ( { ring, y: [ 0, 38 ], ...dark } ) ),

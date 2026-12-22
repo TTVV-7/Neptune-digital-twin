@@ -3,7 +3,7 @@ import { box, cut, dome, move, round, shrink, spire } from '../shape.mjs';
 // Brookfield Place on the Hudson: four towers of pinkish grey granite whose windows grow with every setback until
 // the top is nearly all glass, each with its own green copper roof (a pyramid, a dome, a stepped pyramid and a
 // pyramid with its point cut off), two eight-sided gatehouses, and the glass vaults of the Winter Garden.
-const granite = '#b9a596', green = '#79a595';
+const granite = '#afa196', green = '#79a595';
 const low = { style: 'granite', wall: granite, glass: 'smoke', floor: 4, bay: 3 }, mid = { style: 'eggcrate', wall: granite, glass: 'smoke', floor: 4, bay: 3 };
 const high = { style: 'glass_blue', wall: '#a7a09a', glass: 'grey', floor: 4, bay: 3 }, copper = { finish: 'ribs', wall: green };
 const turn = ( ring, deg, [ cx, cz ] ) => { const a = deg * Math.PI / 180; return ring.map( ( [ x, z ] ) => [ cx + ( x - cx ) * Math.cos( a ) - ( z - cz ) * Math.sin( a ), cz + ( x - cx ) * Math.sin( a ) + ( z - cz ) * Math.cos( a ) ] ); };

@@ -2,8 +2,8 @@ import { box } from '../shape.mjs';
 
 // The Spiral (66 Hudson Boulevard): a dark blue glass tower that draws in as it rises, its setbacks a
 // stair of planted terraces winding round it from the street to the top, three times round.
-const glass = { style: 'glass_fins', wall: '#77858f', glass: 'deep', floor: 4.1, bay: 3 }, green = { finish: 'stone', wall: '#6f9440' };
-const X = 28.1, Z = 51.2, DX = 1.7, DZ = 8.2, FLOOR = 4.1, TURN = 24, FIRST = 18, TOP = 74;
+const glass = { style: 'glass_fins', wall: '#5f6b75', glass: 'grey', floor: 4.1, bay: 3 }, green = { finish: 'stone', wall: '#5c7340' };
+const X = 28.1, Z = 51.2, DX = 0.9, DZ = 8.2, FLOOR = 4.1, TURN = 24, FIRST = 18, TOP = 74;
 const pieces = [ { ring: box( - X, - Z, X, Z ), y: [ 0, FIRST * FLOOR - 0.5 ], ...glass } ];
 for ( let turn = 0; turn < 3; turn ++ ) {
 
@@ -21,7 +21,7 @@ for ( let turn = 0; turn < 3; turn ++ ) {
 		const r = part( i );
 		const up = Math.min( TOP, FIRST + turn * TURN + Math.round( ( step + 1 ) * TURN / 16 ) ), top = up * FLOOR;
 		pieces.push( { ring: r, y: [ FIRST * FLOOR - 0.5, top ], ...glass } );
-		if ( up < TOP ) pieces.push( { ring: r, y: [ top, top + 2.2 ], ...green } );
+		if ( up < TOP ) pieces.push( { ring: r, y: [ top, top + 1.4 ], ...green } );
 
 	}
 

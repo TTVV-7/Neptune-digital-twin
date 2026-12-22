@@ -2,7 +2,7 @@
 //   node scripts/new-york/join.mjs <sheets folder> <marks folder> [<more sheets> <their marks> ...]
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { STYLES } from '../make-looks.mjs';
+import { HERE, STYLES } from '../make-looks.mjs';
 import { buildings, spotOf } from './common.mjs';
 import { GLASSES } from '../../src/drive-app/city/walls-names.js';
 
@@ -30,5 +30,5 @@ for ( let i = 0; i < given.length; i += 2 ) for ( const file of readdirSync( giv
 
 }
 
-writeFileSync( join( import.meta.dirname, 'looks', 'seen.json' ), `[\n${ out.map( r => JSON.stringify( r ) ).join( ',\n' ) }\n]\n` );
+writeFileSync( join( HERE, 'looks', 'seen.json' ), `[\n${ out.map( r => JSON.stringify( r ) ).join( ',\n' ) }\n]\n` );
 console.log( `${ out.length } buildings from photos, ${ skipped } with nothing to say, ${ missing } sheets not marked yet` );

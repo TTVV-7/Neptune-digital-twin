@@ -1,9 +1,9 @@
 [
-	{ "id": "cc727d68-5670-4f27-8c61-168829895ad3", "name": "Barclay-Vesey Building (140 West Street)", "at": [40.713759,-74.012934], "style": "rockefeller", "wall": "#c6a47f", "glass": "smoke", "floor": 4.2, "bay": 4.4, "roof": "#8a7a66" },
+	{ "id": "cc727d68-5670-4f27-8c61-168829895ad3", "name": "Barclay-Vesey Building (140 West Street)", "at": [40.713759,-74.012934], "style": "rockefeller", "wall": "#aa9078", "glass": "smoke", "floor": 4.2, "bay": 4.4, "roof": "#8a7a66" },
 	{ "id": "6e664f4b-7018-43a8-9c80-474a68d1df79", "name": "200 West Street", "at": [40.714856,-74.014399], "style": "glass_fins", "wall": "#d3dadd", "glass": "silver", "floor": 4.6, "bay": 3 },
 	{ "id": "b595926c-7542-493e-b15a-a4e97b2e1c1e", "name": "Jacob K. Javits Federal Building", "at": [40.715428,-74.004243], "style": "eggcrate", "wall": "#cfc8b8", "glass": "smoke", "floor": 3.9, "bay": 1.9 },
 	{ "id": "aac224ed-7676-457c-8d11-0402be221245", "name": "30 Park Place", "at": [40.712786,-74.009178], "style": "rockefeller", "wall": "#ddd2bd", "glass": "smoke", "floor": 3.5, "bay": 4 },
 	{ "id": "80d48a16-fde2-4090-9067-20384064724f", "name": "One Liberty Plaza", "at": [40.709737,-74.010856], "style": "ribbon", "wall": "#26272a", "glass": "black", "floor": 4.1, "bay": 7 },
-	{ "id": "366b7a25-0d13-4d3d-bed8-323f0991c6aa", "name": "Equitable Building", "at": [40.708169,-74.010441], "style": "civic", "wall": "#d2c7b1", "glass": "smoke", "floor": 4, "bay": 3.2 },
+	{ "id": "366b7a25-0d13-4d3d-bed8-323f0991c6aa", "name": "Equitable Building", "at": [40.708169,-74.010441], "style": "civic", "wall": "#cfc8ba", "glass": "smoke", "floor": 4, "bay": 3.2 },
 	{ "id": "094d76e0-9d36-4e00-88d7-e481337ea1f6", "name": "Millenium Hilton", "at": [40.711175,-74.010253], "style": "glass_dark", "wall": "#2b2f33", "glass": "black", "floor": 3.2, "bay": 3 }
 ]

@@ -37,6 +37,6 @@ export default {
 		// The arched doorway, the steps and the four groups of figures.
 		{ ring: quad( - 5, - 2, 5, 1.2 ), y: [ 0, 8.4 ], style: 'gothic', wall: '#c8c2b4', floor: 8.4, bay: 10 },
 		...[ 0, 1, 2, 3 ].map( i => ( { ring: quad( - 8, 1.2 + i * 1.1, 8, 2.3 + i * 1.1 ), y: [ 0, 2.4 - i * 0.6 ], ...granite } ) ),
-		...[ - 23, - 11, 11, 23 ].flatMap( u => [ { ring: quad( u - 2, - 0.6, u + 2, 3.6 ), y: [ 0, 2.6 ], ...granite }, { ring: quad( u - 1.7, - 0.1, u + 1.7, 3.1 ), y: [ 2.6, 6.4 ], top: quad( u - 0.5, 1, u + 0.5, 1.8 ), finish: 'stone', wall: '#e0dccf' } ] ),
+		...[ - 23, - 11, 11, 23 ].flatMap( u => [ { ring: quad( u - 2, - 0.6, u + 2, 3.6 ), y: [ 0, 2.6 ], ...granite }, ...loft( [ [ 1.7, 1.5, 2.6 ], [ 1.4, 1.2, 4.2 ], [ 0.7, 0.6, 4.9 ], [ 0.75, 0.55, 6 ], [ 0.25, 0.25, 6.3 ], [ 0.3, 0.3, 6.9 ] ].map( ( [ ru, rv, y ] ) => [ round( ...P( u, 1.5 ), ru, rv, 6 ), y ] ), { finish: 'stone', wall: '#e0dccf' } ) ] ),
 	],
 };

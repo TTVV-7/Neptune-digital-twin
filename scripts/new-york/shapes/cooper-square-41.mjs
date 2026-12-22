@@ -19,7 +19,7 @@ export default {
 		at( box( - 18, - 6, 20, 11 ), 37.8, 41, { finish: 'metal', wall: '#8f9598' } ),
 		...skin.slice( 1 ).flatMap( ( up, i ) => [ at( left( skin[ i ] ), skin[ i ][ 0 ], up[ 0 ], mesh, left( up ) ), at( right( skin[ i ] ), skin[ i ][ 0 ], up[ 0 ], mesh, right( up ) ) ] ),
 		// The skin round the two ends and the back.
-		...[ - 1, 1 ].map( s => at( box( s * 25.8, Z + 0.7, s * 27.4, 14.9 ), 5.6, 38.6, { ...glass, style: 'ribbon', wall: '#c6cacc', glass: 'smoke' }, null ) ),
+		...[ - 1, 1 ].map( s => at( box( s * 24, Z + 3, s * 27.4, 14.4 ), 5.6, 38.6, { ...glass, style: 'ribbon', wall: '#c6cacc' } ) ),
 		at( box( - 25.8, 14, 25.8, 15.1 ), 5.6, 38.6, { ...glass, style: 'ribbon', wall: '#c6cacc' } ),
 		// The slanting legs.
 		...[ - 23, - 14, - 5, 6, 15, 24 ].map( ( x, i ) => at( box( x - 0.5, Z - 1.2, x + 0.5, Z + 0.4 ), 0, 5.7, leg, box( x + ( i % 2 ? 1.6 : - 1.6 ) - 0.5, Z - 0.7, x + ( i % 2 ? 1.6 : - 1.6 ) + 0.5, Z + 0.4 ) ) ),

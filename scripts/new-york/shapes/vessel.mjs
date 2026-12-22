@@ -2,7 +2,7 @@ import { round } from '../shape.mjs';
 
 // Vessel: an open copper-coloured basket of stairs, narrow at the foot and wide at the rim. Eight rings
 // of landings, each a half step round from the last, with a flight of stairs up to each side of every one.
-const N = 6, LEVELS = 8, RISE = 5.6, copper = { finish: 'metal', wall: '#c98a58' }, dark = { finish: 'metal', wall: '#a56a42' };
+const N = 6, LEVELS = 8, RISE = 5.6, copper = { finish: 'metal', wall: '#b5764a' }, dark = { finish: 'metal', wall: '#93593a' };
 const radius = k => 8 + 12.4 * ( k / ( LEVELS - 1 ) ) ** 0.8, y = k => 0.5 + k * RISE;
 // (A plate along the ring at an angle: half as long as `half` m each way, `deep` m through.)
 const plate = ( a, r, half, deep ) => { const c = Math.cos( a ), s = Math.sin( a ), at = ( out, along ) => [ c * ( r + out ) - s * along, s * ( r + out ) + c * along ]; return [ at( 0, - half ), at( deep, - half ), at( deep, half ), at( 0, half ) ]; };

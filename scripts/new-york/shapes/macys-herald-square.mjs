@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // Macy's Herald Square: a whole block of shop, the old stone-fronted store on Broadway (its end cut at the
 // avenue's slant) and behind it, toward Seventh Avenue, a taller brick one going up in steps.
-const old = { style: 'loft', wall: '#cdbb98', floor: 4.6, bay: 5.6 }, tall = { style: 'rockefeller', wall: '#c9b697', floor: 4.2, bay: 4.6 }, stone = { finish: 'stone', wall: '#d8cbb0' }, brick = { finish: 'stone', wall: '#7f6350' };
+const old = { style: 'loft', wall: '#c6b79d', floor: 4.6, bay: 5.6 }, tall = { style: 'rockefeller', wall: '#c0b098', floor: 4.2, bay: 4.6 }, stone = { finish: 'stone', wall: '#cec3ae' }, brick = { finish: 'stone', wall: '#6b574a' };
 const front = [ [ 29.8, 0 ], [ 30.8, 122.9 ], [ 31.3, 128.4 ], [ - 19.8, 148.1 ], [ - 24.9, 133.5 ], [ - 30.5, 133.5 ], [ - 30.4, 0 ] ];
 const out = d => [ [ 29.8 + d, 0 ], [ 30.8 + d, 122.9 ], [ 31.3 + d, 128.4 + d ], [ - 19.8 - d * 0.4, 148.1 + d ], [ - 24.9 - d * 0.5, 133.5 + d ], [ - 30.5 - d, 133.5 + d ], [ - 30.4 - d, 0 ] ];
 export default {
@@ -12,8 +12,8 @@ export default {
 		{ ring: out( 1.2 ), y: [ 41.4, 42.8 ], ...stone },
 		{ ring: out( 1.5 ), y: [ 5.2, 6 ], finish: 'metal', wall: '#3c4440' },
 		// Its sloping green-edged top storey, set back.
-		{ ring: box( - 26, 14, 26, 122 ), y: [ 42.8, 47 ], top: box( - 22, 16, 22, 118 ), finish: 'metal', wall: '#5f6462' },
-		{ ring: box( - 24, 60, 24, 72 ), y: [ 42.8, 50.8 ], finish: 'metal', wall: '#86a596' },
+		{ ring: box( - 26, 14, 26, 122 ), y: [ 42.8, 47 ], top: box( - 22, 16, 22, 118 ), finish: 'stone', wall: '#5a5d5f' },
+		{ ring: box( - 24, 60, 24, 72 ), y: [ 42.8, 50.8 ], finish: 'stone', wall: '#7f9a8d' },
 		// The Seventh Avenue store.
 		{ ring: [ [ 29.6, 8 ], [ - 30.4, 8 ], [ - 30.4, - 70.5 ], [ - 27.9, - 72 ], [ 22.9, - 71.8 ], [ 22.9, - 54.3 ], [ 29.6, - 54 ] ], y: [ 0, 46.2 ], ...tall },
 		{ ring: box( - 25.4, - 68, 28.6, 6 ), y: [ 46.2, 58.8 ], ...tall },

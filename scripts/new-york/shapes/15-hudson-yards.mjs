@@ -18,7 +18,7 @@ const lobes = [ [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ], [ - 1, - 1 ] ].flatMap( ( [ sx
 
 } );
 const box_ = lobes.map( v => v[ 1 ] ), round_ = lobes.map( v => v[ 0 ] ), at = k => box_.map( ( q, i ) => [ q[ 0 ] + ( round_[ i ][ 0 ] - q[ 0 ] ) * k, q[ 1 ] + ( round_[ i ][ 1 ] - q[ 1 ] ) * k ] );
-const glass = { style: 'glass_fins', wall: '#b9c4cb', glass: 'silver', floor: 3.7, bay: 2.8 };
+const glass = { style: 'glass_fins', wall: '#a4afb6', glass: 'grey', floor: 3.7, bay: 2.8 };
 export default {
 	id: '15-hudson-yards', at: [ 40.753563, - 74.003203 ], heading: 29.6, pieces: [
 		{ ring: box( - 44.9, - 13.6, - 27, 14 ), y: [ 0, 5.5 ], ...glass },

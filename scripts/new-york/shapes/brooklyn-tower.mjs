@@ -4,7 +4,7 @@ import { box, dome, round, shrink, stack } from '../shape.mjs';
 // top to bottom, its ribs standing up past every setback like organ pipes; at its foot the old Dime Savings Bank,
 // a white marble temple with a round dome.
 const six = [ [ 19.7, - 16.2 ], [ 32.6, - 15.3 ], [ 40.5, - 2.1 ], [ 29.7, 17.2 ], [ 14.9, 17.5 ], [ 7.3, 4 ] ], C = [ 24.1, 0.8 ];
-const dark = { style: 'piers_glass', wall: '#332b25', glass: 'bronze', floor: 3.5, bay: 1.7 }, rib = { finish: 'metal', wall: '#43362b' };
+const dark = { style: 'piers_glass', wall: '#332b25', glass: 'black', floor: 3.5, bay: 1.7 }, rib = { finish: 'metal', wall: '#43362b' };
 const marble = { finish: 'stone', wall: '#ded9cc' };
 const levels = [ [ 1, 214 ], [ 0.87, 258 ], [ 0.73, 292 ], [ 0.56, 314 ], [ 0.38, 322 ] ];
 // The ribs: at every corner and halfway between, up past the top of their own level.

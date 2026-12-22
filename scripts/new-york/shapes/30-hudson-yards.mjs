@@ -3,7 +3,7 @@ import { box, loft } from '../shape.mjs';
 // 30 Hudson Yards: a tall blue slab whose east wall leans back as it rises, a lower shoulder to the south
 // and a sloping foot on Tenth Avenue, its roof cut off at a slant (highest to the south) and the Edge, a
 // pointed deck sticking out over the city from its corner near the top.
-const glass = { style: 'glass_fins', wall: '#8fa6bd', glass: 'blue', floor: 4.6, bay: 3 }, steel = { finish: 'metal', wall: '#b9c0c6' };
+const glass = { style: 'glass_fins', wall: '#8fa6bd', glass: 'sky', floor: 4.6, bay: 3 }, steel = { finish: 'metal', wall: '#b9c0c6' };
 // (Its corners from the south-east round: south-east, north-east, north-west, south-west. e: how far east its leaning wall is y m up.)
 const e = y => 24.5 - 27.5 * y / 395, s = y => - 16.5 + 3 * y / 395;
 const shaft = ( y, k = null ) => [ [ s( y ), e( y ) ], [ k ?? 28, e( y ) ], [ 28, - 42 ], [ s( y ), - 42 ] ];

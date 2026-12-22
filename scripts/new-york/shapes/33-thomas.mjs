@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // 33 Thomas Street, the Long Lines building: a telephone exchange with no windows at all, tall slabs of rough
 // pink-brown granite with six square shafts running up it and huge dark air openings near the foot and the top.
-const granite = { finish: 'stone', wall: '#b3978a' }, darker = { finish: 'stone', wall: '#a2867a' }, vent = { finish: 'metal', wall: '#2a2624' };
+const granite = { finish: 'stone', wall: '#a38c7e' }, darker = { finish: 'stone', wall: '#957d70' }, vent = { finish: 'metal', wall: '#2a2624' };
 const core = [ - 13.4, - 42, 15.6, 27.4 ], shafts = [ [ - 40.4, - 31.9 ], [ - 4, 6 ], [ 18.4, 28.4 ] ], between = [ [ - 31.2, - 4.7 ], [ 6.7, 17.7 ] ];
 const side = s => s > 0 ? [ core[ 2 ], 21.4 ] : [ - 19.2, core[ 0 ] ];
 const across = ( s, z0, z1, a = 0 ) => { const [ x0, x1 ] = side( s ); return s > 0 ? box( x0 - 1, z0, x1 + a, z1 ) : box( x0 - a, z0, x1 + 1, z1 ); };

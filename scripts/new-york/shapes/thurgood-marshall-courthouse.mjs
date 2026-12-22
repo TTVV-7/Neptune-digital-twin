@@ -2,7 +2,7 @@ import { box, round, spire } from '../shape.mjs';
 
 // The Thurgood Marshall Courthouse: a low pale granite block with a row of tall columns on Foley Square, and out of
 // its middle a square tower of thirty floors ending in a gilded pyramid.
-const pale = '#dcd3c0', stone = { finish: 'stone', wall: '#e2dac9' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 4.4, bay: 3.8 };
+const pale = '#d7d1c5', stone = { finish: 'stone', wall: '#deD8cb' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 4.4, bay: 3.8 };
 const shaft = { style: 'rockefeller', wall: pale, glass: 'smoke', floor: 3.9, bay: 4 }, gold = { finish: 'ribs', wall: '#d0a544' };
 const c = [ - 15.9, - 2.8 ], square = r => box( c[ 0 ] - r, c[ 1 ] - r, c[ 0 ] + r, c[ 1 ] + r );
 export default {

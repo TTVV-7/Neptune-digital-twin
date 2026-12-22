@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 export const CACHE = process.env.CITY_NEW_YORK ?? join( homedir(), '.cache/new-york' );
 export const R = 6371008.8;
-const FROM = [ 40.745, - 73.985 ];	// (dump.mjs's middle)
+// (dump.mjs's middle. For another city: CITY_SPOT=49.283,-123.12, its own CITY_NEW_YORK folder, and CITY_LOOKS, make-looks.mjs's.)
+export const FROM = ( process.env.CITY_SPOT ?? '40.745,-73.985' ).split( ',' ).map( Number );
 export const buildings = () => JSON.parse( readFileSync( join( CACHE, 'buildings.json' ) ) );	// (`under`: the ones below the street, which the game doesn't draw)
 
 export const metres = ( [ lat0, lon0 ], [ lat, lon ] ) => [ ( lon - lon0 ) * Math.PI / 180 * R * Math.cos( lat0 * Math.PI / 180 ), ( lat - lat0 ) * Math.PI / 180 * R ];

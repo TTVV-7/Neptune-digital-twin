@@ -3,8 +3,8 @@ import { box, dome, loft, round, spire } from '../shape.mjs';
 // The Manhattan Municipal Building: a great pale stone block folded round a court, with a row of giant columns and
 // an arch across the court's foot, another row of columns under its roof, and a tower going up in round tiers
 // between four turrets to a gilded figure.
-const pale = '#ddd4c1', stone = { finish: 'stone', wall: '#e4dccb' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 4, bay: 3.6 };
-const rows = { style: 'piers_glass', wall: '#e4dccb', glass: 'smoke' }, gold = { finish: 'metal', wall: '#d0a544' };
+const pale = '#d8d2c5', stone = { finish: 'stone', wall: '#e0dacd' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 4, bay: 3.6 };
+const rows = { style: 'piers_glass', wall: '#e0dacd', glass: 'smoke' }, gold = { finish: 'metal', wall: '#d0a544' };
 const main = d => [ [ 23.3 - d, - 26.4 - d ], [ 50.5 + d, - 26.5 - d ], [ 50.4 + d, 0.4 + d ], [ 20.9 + d, 25.5 + d ], [ 8, 27.3 + d ], [ - 21, 27.9 + d ], [ - 33.3 - d, 25 + d ], [ - 68.9 - d, 1.1 + d ], [ - 69 - d, - 19 - d ], [ - 58.6 - d, - 26.4 - d ], [ - 41.4 + d, - 26.5 - d ], [ - 41.5 + d, - 15.8 - d ], [ - 32.8, - 9.9 - d ], [ 15.1, - 9.9 - d ], [ 23.3 - d, - 16.3 - d ] ];
 const c = [ - 8.2, 3 ], ring = ( r, n = 16 ) => round( ...c, r, r, n );
 const turrets = [ [ - 10.6, - 10 ], [ 10.6, - 10 ], [ 10.6, 10 ], [ - 10.6, 10 ] ].map( ( [ x, z ] ) => r => round( c[ 0 ] + x, c[ 1 ] + z, r, r, 8 ) );

@@ -7,7 +7,7 @@ const full = [ [ 25, - 29 ], [ 29.6, - 6.3 ], [ 30.1, 3.3 ], [ 26.7, 26.6 ], [ 1
 const at = k => full.map( ( [ x, z ] ) => [ x * k, - 1.3 + ( z + 1.3 ) * k ] );
 export default {
 	id: '30-hudson-st', at: [ 40.713013, - 74.033773 ], heading: 8.2, pieces: [
-		{ ring: box( - 28.9, - 66.6, 30.5, - 20 ), y: [ 0, 56 ], ...glass, wall: '#c9cdcc', glass: 'grey' },
+		{ ring: box( - 28.9, - 66.6, 30.5, - 20 ), y: [ 0, 56 ], ...glass, wall: '#cfd5d6', glass: 'silver' },
 		{ ring: full, y: [ 0, 145 ], ...glass },
 		{ ring: at( 0.965 ), y: [ 145, 180 ], ...glass },
 		{ ring: at( 0.93 ), y: [ 180, 210 ], ...glass },

@@ -2,8 +2,8 @@ import { box, loft, round } from '../shape.mjs';
 
 // The New York Times Building: a glass tower on a cross plan, a pale screen of rods hung in front of each
 // of its four faces and running on up past the roof, grey steel showing in the open corners, and a thin mast.
-const glass = { style: 'glass_fins', wall: '#a9b0b3', glass: 'grey', floor: 4.3, bay: 1.5 * 2 }, rods = { style: 'ribbon', wall: '#dfddd6', glass: 'silver', floor: 4.3, bay: 6 };
-const lace = { finish: 'ribs', wall: '#dcdcd7' }, steel = { finish: 'stone', wall: '#8f969a' };
+const glass = { style: 'glass_fins', wall: '#a9b0b3', glass: 'grey', floor: 4.3, bay: 1.5 * 2 }, rods = { style: 'ribbon', wall: '#c0bfb9', glass: 'silver', floor: 4.3, bay: 6 };
+const lace = { finish: 'ribs', wall: '#c3c3be' }, steel = { finish: 'stone', wall: '#8f969a' };
 // One screen: ring( a ) gives it drawn in by a m at each end; from the street door's height up.
 const screen = ( ring, from ) => [ { ring: ring( 0 ), y: [ from, 231 ], ...rods }, { ring: ring( 0 ), y: [ 231, 247 ], ...lace }, { ring: ring( 7 ), y: [ 247, 254 ], ...lace } ];
 export default {

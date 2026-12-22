@@ -5,13 +5,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import sharp from 'sharp';
-import { keepFetches, metres, place } from './common.mjs';
+import { FROM, keepFetches, metres, place } from './common.mjs';
 import { compileLooks } from '../make-looks.mjs';
 
 const words = process.argv.slice( 2 ), options = {}, files = [];
 for ( let i = 0; i < words.length; i ++ ) if ( words[ i ] === '--alone' || words[ i ] === '--plain' ) options[ words[ i ].slice( 2 ) ] = true; else if ( words[ i ].startsWith( '--' ) ) options[ words[ i ].slice( 2 ) ] = Number( words[ ++ i ] ); else files.push( words[ i ] );
 const [ poseFile, photo, out ] = files, pose = JSON.parse( readFileSync( poseFile ) ), { ahead = 900, half = 1100, wide = 1200, sun = 200 } = options;
-const FROM = [ 40.745, - 73.985 ], rad = Math.PI / 180, high = Math.round( wide * pose.size[ 1 ] / pose.size[ 0 ] );
+const rad = Math.PI / 180, high = Math.round( wide * pose.size[ 1 ] / pose.size[ 0 ] );
 keepFetches();
 const { buildPlace } = await import( '../../src/drive-app/city/place.js' );
 const elevation = async url => { const { data, info } = await sharp( Buffer.from( await ( await fetch( url ) ).arrayBuffer() ) ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } ); return { width: info.width, height: info.height, data, bytes: 0 }; };

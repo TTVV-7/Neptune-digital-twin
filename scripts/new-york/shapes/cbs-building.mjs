@@ -3,7 +3,7 @@ import { box } from '../shape.mjs';
 // The CBS Building, "Black Rock": a sheer slab of dark granite, all three-cornered piers as wide as the
 // windows between them, from the pavement to the roof with nothing in between.
 const X = 19.2, Z = 24.7, TOP = 150, OUT = 0.95;
-const granite = { finish: 'stone', wall: '#5b5b5f' };
+const granite = { finish: 'stone', wall: '#434347' };
 const pier = ( x, z, nx, nz ) => ( { ring: [ [ x + nz * 0.8 - nx * 0.3, z - nx * 0.8 - nz * 0.3 ], [ x - nz * 0.8 - nx * 0.3, z + nx * 0.8 - nz * 0.3 ], [ x + nx * OUT, z + nz * OUT ] ].reverse(), y: [ 0, TOP ], ...granite } );
 const row = ( half, n ) => Array.from( { length: n }, ( _, i ) => - half + ( i + 0.5 ) * 2 * half / n );
 const body = box( - X, - Z, X, Z );

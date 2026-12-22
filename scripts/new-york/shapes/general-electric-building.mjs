@@ -2,7 +2,7 @@ import { cut, round, spire, stack } from '../shape.mjs';
 
 // The General Electric Building (570 Lexington Avenue): salmon brick with gothic ribs, a rounded corner at the
 // street, a slim eight-sided tower, and on its top a crown of stone lace and spikes like radio waves, lit from inside.
-const brick = { style: 'gothic', wall: '#c09a7e', glass: 'bronze', floor: 3.7, bay: 3.7 }, lace = { finish: 'stone', wall: '#d6bd94' };
+const brick = { style: 'gothic', wall: '#b8957b', glass: 'bronze', floor: 3.7, bay: 3.7 }, lace = { finish: 'stone', wall: '#d6bd94' };
 const back = - 11.9, mid = [ - 0.3, - 8.9 ];
 const step = ( n, e, w, c ) => [ [ n, w ], [ n, e - c ], [ n - c * 0.3, e - c * 0.3 ], [ n - c, e ], [ - 17.6, e ], [ - 17.6, back ], [ - 11.6, back ], [ - 11.6, w ] ];
 const tower = cut( - 11.5, - 19.9, 10.9, 2.1, 5.4 ), ring8 = ( r, off = 0 ) => Array.from( { length: 8 }, ( _, i ) => { const a = ( i + 0.5 + off ) / 8 * 2 * Math.PI; return [ mid[ 0 ] + Math.cos( a ) * r, mid[ 1 ] + Math.sin( a ) * r ]; } );

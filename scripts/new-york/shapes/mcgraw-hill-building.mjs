@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // 330 West 42nd Street, the old McGraw-Hill Building: bands of blue-green terracotta and long rows of
 // windows, a flat front to 42nd Street that steps back again and again, and a top of heavy ribs.
-const bands = { style: 'ribbon', wall: '#6fa89b', glass: 'smoke', floor: 3.75, bay: 5 }, tile = { finish: 'stone', wall: '#5d998c' };
+const bands = { style: 'ribbon', wall: '#558c80', glass: 'smoke', floor: 3.75, bay: 5 }, tile = { finish: 'stone', wall: '#5d998c' };
 const step = ( x0, x1, to, i = 0 ) => ( { ring: box( x0, - 20.5 + i * 0.35, x1, 19.2 - i * 0.35 ), y: [ 0, to ], ...bands } );
 export default {
 	id: 'mcgraw-hill-building', at: [ 40.757508, - 73.991592 ], heading: 29.1, pieces: [

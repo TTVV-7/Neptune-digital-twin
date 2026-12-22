@@ -3,8 +3,8 @@ import { box, loft, round } from '../shape.mjs';
 // Bank of America Tower, One Bryant Park: two slabs of pale banded glass side by side, their corners cut
 // away in long slanting facets as they rise, each ending in a sloping blade of a crown (the southern one
 // high toward Sixth Avenue, the northern one the other way), and a white spire out of the southern one.
-const glass = { style: 'ribbon', wall: '#b9c7c9', glass: 'silver', floor: 4.35, bay: 6 };
-const crown = { ...glass, wall: '#ccd8d9' };
+const glass = { style: 'ribbon', wall: '#98a9ae', glass: 'silver', floor: 4.35, bay: 6 };
+const crown = { ...glass, wall: '#b0bec1' };
 // Each slab's corners at the foot, and where they end up. The southern: west, south and east sides ...
 const south = [ [ 3.5, - 11 ], [ - 23.5, - 11.6 ], [ - 24.2, 27.4 ], [ - 24.5, 57.8 ], [ 2.6, 59.6 ] ], southTop = [ [ 3.3, 2.5 ], [ - 12.6, 1 ], [ - 24, 44.6 ], [ - 24, 44.6 ], [ 2.3, 58.4 ] ];
 // ... the northern: west, east and north.

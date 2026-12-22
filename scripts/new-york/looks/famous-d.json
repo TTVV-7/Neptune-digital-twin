@@ -15,7 +15,7 @@
 	{ "id": "a8192599-c0b9-4f0b-b63b-77284d16145d", "name": "220 Central Park South", "at": [40.766973, -73.980815], "style": "civic", "wall": "#e2ddd0", "glass": "smoke", "floor": 4.1, "bay": 4.4 },
 	{ "id": "d2c22e79-ec32-4a2b-a9fb-34b6ee9717e9", "name": "Essex House", "at": [40.766173, -73.978511], "style": "deco", "wall": "#cbb692", "floor": 3.3, "bay": 4.2 },
 	{ "id": "437b4344-bf29-4e2c-a4d9-0cd600be0f15", "name": "Hampshire House", "at": [40.766053, -73.977945], "style": "prewar", "wall": "#dedad0", "floor": 3.3, "bay": 5.0, "roof": "#6fa08e" },
-	{ "id": "f9eab3cf-6e7f-4ecd-a769-69b48f41260f", "name": "Carnegie Hall Tower", "at": [40.764791, -73.979692], "style": "civic", "wall": "#b78f62", "floor": 3.7, "bay": 3.4 },
+	{ "id": "f9eab3cf-6e7f-4ecd-a769-69b48f41260f", "name": "Carnegie Hall Tower", "at": [40.764791, -73.979692], "style": "granite", "wall": "#b3895f", "floor": 3.7, "bay": 3.4 },
 	{ "id": "52274834-352e-43c7-b585-3f0cbb2671e9", "name": "Museum of Modern Art", "at": [40.761612, -73.97769], "style": "glass_dark", "wall": "#9aa0a3", "glass": "smoke", "floor": 4.6, "bay": 3.0 },
 	{ "id": "b2e9a616-46dd-4dc7-9c4c-6fcf0b14244e", "name": "Museum Tower", "at": [40.761323, -73.977369], "style": "glass_dark", "wall": "#6d6a66", "glass": "bronze", "floor": 3.1, "bay": 3.0 },
 	{ "id": "c8bdf53c-9637-43fe-81b3-97a5c8a13519", "name": "Trump International at Columbus Circle", "at": [40.76918, -73.981513], "style": "mies", "wall": "#77603f", "glass": "bronze", "floor": 3.6, "bay": 2.6 }

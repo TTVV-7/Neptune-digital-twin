@@ -2,7 +2,7 @@ import { box, round, spire } from '../shape.mjs';
 
 // Trinity Church: a dark brown sandstone gothic church, its square tower at the head of Wall Street going up into
 // a tall eight-sided stone point, with rows of buttresses and little pinnacles down its sides.
-const brown = '#7a5a45', stone = { finish: 'stone', wall: brown }, slate = { finish: 'stone', wall: '#62676a' };
+const brown = '#5e4636', stone = { finish: 'stone', wall: brown }, slate = { finish: 'stone', wall: '#62676a' };
 const wall = { style: 'gothic', wall: brown, glass: 'smoke' };
 const gable = ( x0, z0, x1, z1, y, look = slate ) => { const m = ( x0 + x1 ) / 2; return { ring: box( x0, z0, x1, z1 ), y, top: [ [ m - 0.1, z0 ], [ m + 0.1, z0 ], [ m + 0.1, z1 ], [ m - 0.1, z1 ] ], ...look }; };
 const pinnacle = ( x, z, h, r, to ) => [ { ring: box( x - r, z - r, x + r, z + r ), y: [ 0, h ], ...stone }, spire( box( x - r, z - r, x + r, z + r ), h, to, stone ) ];

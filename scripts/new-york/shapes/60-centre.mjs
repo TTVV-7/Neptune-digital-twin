@@ -2,7 +2,7 @@ import { box, loft, round } from '../shape.mjs';
 
 // The New York County Courthouse at 60 Centre Street: a six-sided granite building whose front is a wide temple,
 // ten tall columns and a carved gable at the top of a broad flight of steps, with a round hall rising in its middle.
-const pale = '#d6cebd', stone = { finish: 'stone', wall: '#ded7c8' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 5.4, bay: 4.2 };
+const pale = '#d1cbbf', stone = { finish: 'stone', wall: '#dad4c8' }, wall = { style: 'civic', wall: pale, glass: 'smoke', floor: 5.4, bay: 4.2 };
 // The front's own measures: u along it (to the right as you leave), v out from the wall.
 const front = ( u, v ) => [ - 21.6 + u * 0.865 - v * 0.502, - 37.7 - u * 0.502 - v * 0.865 ];
 const at = ( u0, v0, u1, v1 ) => box( u0, v0, u1, v1 ).map( q => front( ...q ) );

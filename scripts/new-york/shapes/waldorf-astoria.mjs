@@ -2,7 +2,7 @@ import { box, cut, loft, shrink } from '../shape.mjs';
 
 // The Waldorf Astoria: a whole block of pale limestone and grey brick stepping up from Park Avenue to two tall
 // towers side by side, each with a green copper cap and a lantern on it.
-const grey = { style: 'rockefeller', wall: '#e2d6bd', glass: 'smoke', floor: 3.6, bay: 4.4 }, copper = { finish: 'ribs', wall: '#7fa595' }, stone = { finish: 'stone', wall: '#e2d6bd' };
+const grey = { style: 'rockefeller', wall: '#d2c8b3', glass: 'smoke', floor: 3.6, bay: 4.4 }, copper = { finish: 'ribs', wall: '#7fa595' }, stone = { finish: 'stone', wall: '#d2c8b3' };
 const solid = ( x0, z0, x1, z1, to ) => ( { ring: box( x0, z0, x1, z1 ), y: [ 0, to ], ...grey } );
 // One tower with its shoulders; `s` which way its outside is.
 const tower = ( z, s ) => {

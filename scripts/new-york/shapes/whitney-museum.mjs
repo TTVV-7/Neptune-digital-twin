@@ -18,9 +18,9 @@ export default {
 		...[ - 28, - 10, 8, 26, 41 ].map( z => at( box( - 16.6, z - 0.4, - 15.8, z + 0.4 ), 0, 5.8, dark ) ),
 		// The lower block, its window to the river, and strips of windows north and south.
 		at( [ [ - 18.7, - 37.1 ], [ - 3.8, - 37.4 ], [ 19.6, - 22.7 ], [ 19.1, 20.6 ], [ 6.6, 20.5 ], [ 6.2, 45.2 ], [ - 18.8, 45.2 ] ], 5.8, 23.2, steel ),
-		at( box( - 17, - 37.7, - 5.2, - 34 ), 16.6, 22.4, { ...glass, bay: 3 } ),
-		at( box( - 19.1, - 20, - 16, 12 ), 12.6, 14.4, { ...glass, floor: 1.8 } ),
-		at( box( - 19.1, 18, - 16, 45.6 ), 7.4, 11.4, { ...glass, floor: 4 } ),
+		at( box( - 17, - 37.7, - 5.2, - 27 ), 16.6, 22.4, { ...glass, bay: 3 } ),
+		at( box( - 19.1, - 20, - 3, 12 ), 12.6, 14.4, { ...glass, floor: 1.8 } ),
+		at( box( - 19.1, 18, - 3, 45.6 ), 7.4, 11.4, { ...glass, floor: 4 } ),
 		at( box( - 14, 42, 4, 45.6 ), 17.4, 22.4, glass ),
 		// The upper floors, each shorter than the one under it, glass at the end toward its terrace.
 		floor( 31, - 16.6, 6.2, 23.2, 29.4, pale ), at( box( - 14, 28, 4, 31.4 ), 23.2, 28.4, glass ),

@@ -2,7 +2,7 @@ import { box, loft } from '../shape.mjs';
 
 // Five Manhattan West: a wide old concrete block whose lower floors slope in, now wrapped in glass that
 // is folded like a pleated skirt, a fold to every floor.
-const glass = { style: 'glass_fins', wall: '#c4cfd3', glass: 'sky', floor: 4.7, bay: 2.2 }, F = 4.7, N = 10;
+const glass = { style: 'glass_fins', wall: '#c4cfd3', glass: 'clear', floor: 4.7, bay: 2.2 }, F = 4.7, N = 10;
 // (k 0 at the pavement, 1 where the slope ends; out: how far a fold sticks out.)
 const ring = ( k, out ) => { const w = v => v * k; return [ [ 91.5 - w( 16.4 ) + out, 38 + out ], [ - 48.2 + w( 16.4 ) - out, 37.6 + out ], [ - 48.1 + w( 16.4 ) - out, - 42.3 + w( 8.4 ) - out ], [ 91.6 - w( 16.4 ) + out, - 42.4 + w( 8.4 ) - out ] ]; };
 const folds = [];

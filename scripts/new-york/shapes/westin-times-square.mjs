@@ -2,7 +2,7 @@ import { box, loft } from '../shape.mjs';
 
 // The Westin New York at Times Square: a tower split in two by a curved line of light that runs the whole
 // way up, copper brown on the east and blue on the west, the blue half higher with a slanted top; a coloured base.
-const blue = { style: 'glass_blue', wall: '#7d99b8', glass: 'deep', floor: 3.3, bay: 3.6 }, brown = { style: 'piers_glass', wall: '#8c5c4a', glass: 'bronze', floor: 3.3, bay: 2.9 };
+const blue = { style: 'glass_blue', wall: '#5f7690', glass: 'deep', floor: 3.3, bay: 3.6 }, brown = { style: 'piers_glass', wall: '#6d4739', glass: 'bronze', floor: 3.3, bay: 2.9 };
 const S = - 6.3, N = 23.7, line = [ [ 0, - 6.5 ], [ 60, - 6 ], [ 90, - 4.2 ], [ 115, - 1.6 ], [ 135, 1.4 ], [ 146, 3.6 ] ];	// (how high, and where the split is there)
 const beam = x => loft( [ ...line, [ 152, 4.6 ] ].slice( 1 ).map( ( [ y, z ] ) => [ box( x - 1.4, z - 0.45, x + 1.4, z + 0.45 ), y ] ), { finish: 'glow', wall: '#f3efe2' } );
 export default {

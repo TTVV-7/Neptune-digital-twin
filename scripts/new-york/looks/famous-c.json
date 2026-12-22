@@ -1,10 +1,10 @@
 [
 {"id":"68307cfe-1459-42a7-977c-6bc32977634b","name":"Trump Tower","at":[40.76235,-73.973939],"style":"glass_dark","wall":"#4a3e34","glass":"black","floor":3.5,"bay":3},
 {"id":"f92b63ba-c65e-4f84-9c5f-61b6a5f8614e","name":"Bloomberg Tower","at":[40.761731,-73.968014],"style":"glass_fins","wall":"#dfe5e4","glass":"silver","floor":4.1,"bay":3},
-{"id":"2e34d6c3-01d0-4fa6-9c85-50f93cbba0f5","name":"599 Lexington Avenue","at":[40.757834,-73.970664],"style":"ribbon","wall":"#bccac6","glass":"teal","floor":4,"bay":4.3},
-{"id":"4b30b801-1ad8-4990-9ea1-ca2c61224c68","name":"345 Park Avenue","at":[40.7578,-73.972371],"style":"piers_glass","wall":"#ddd2bf","glass":"smoke","floor":4.2,"bay":2.9},
-{"id":"6ea1cbad-6772-427a-a016-56311b066602","name":"399 Park Avenue","at":[40.758985,-73.971479],"style":"ribbon","wall":"#cdd0cc","glass":"smoke","floor":3.9,"bay":4.4},
-{"id":"ca51d3f5-13e2-49a3-acf9-33eed09d79d3","name":"Mutual of America (320 Park Avenue)","at":[40.757685,-73.974222],"style":"piers_glass","wall":"#d3d3c9","glass":"smoke","floor":3.9,"bay":3.4},
+{"id":"2e34d6c3-01d0-4fa6-9c85-50f93cbba0f5","name":"599 Lexington Avenue","at":[40.757834,-73.970664],"style":"ribbon","wall":"#a9b4b1","glass":"teal","floor":4,"bay":4.3},
+{"id":"4b30b801-1ad8-4990-9ea1-ca2c61224c68","name":"345 Park Avenue","at":[40.7578,-73.972371],"style":"piers_glass","wall":"#cfc5b3","glass":"smoke","floor":4.2,"bay":2.9},
+{"id":"6ea1cbad-6772-427a-a016-56311b066602","name":"399 Park Avenue","at":[40.758985,-73.971479],"style":"ribbon","wall":"#c0c4c1","glass":"smoke","floor":3.9,"bay":4.4},
+{"id":"ca51d3f5-13e2-49a3-acf9-33eed09d79d3","name":"Mutual of America (320 Park Avenue)","at":[40.757685,-73.974222],"style":"piers_glass","wall":"#c9c9c0","glass":"smoke","floor":3.9,"bay":3.4},
 {"id":"82a6d5d6-8861-42d5-acea-d8d780e17b90","name":"280 Park Avenue","at":[40.756423,-73.975094],"style":"eggcrate","wall":"#cbc3b2","glass":"smoke","floor":3.9,"bay":3},
 {"id":"0182f314-7b9d-4386-953c-26eafc1a142e","name":"280 Park Avenue, west","at":[40.756621,-73.975602],"style":"eggcrate","wall":"#cbc3b2","glass":"smoke","floor":3.9,"bay":3},
 {"id":"09e17f05-789b-45ac-9aa1-40808b28d5e6","name":"299 Park Avenue","at":[40.756024,-73.974182],"style":"mies","wall":"#4b4d50","glass":"black","floor":4.1,"bay":2.9},
@@ -22,5 +22,5 @@
 {"id":"ce325101-6af6-4078-8599-6c9a4b8cc938","name":"135 East 57th Street","at":[40.761366,-73.969507],"style":"ribbon","wall":"#a9aeab","glass":"teal","floor":4,"bay":4.4},
 {"id":"dc252142-ab39-45e9-9670-c3d1693103e1","name":"The Galleria","at":[40.761803,-73.969665],"style":"white_brick","wall":"#a59485","glass":"bronze","floor":3,"bay":5},
 {"id":"76042946-8913-438c-a2e4-65bad71136ef","name":"110 East 59th Street","at":[40.762361,-73.969392],"style":"piers_glass","wall":"#b7b2a8","glass":"smoke","floor":3.9,"bay":2.9},
-{"id":"319ec459-c135-4107-88e0-0936e9ee1f55","name":"245 Park Avenue","at":[40.754612,-73.97467],"style":"piers_glass","wall":"#968e81","glass":"smoke","floor":4.1,"bay":2.9}
+{"id":"319ec459-c135-4107-88e0-0936e9ee1f55","name":"245 Park Avenue","at":[40.754612,-73.97467],"style":"piers_glass","wall":"#8b8478","glass":"smoke","floor":4.1,"bay":2.9}
 ]

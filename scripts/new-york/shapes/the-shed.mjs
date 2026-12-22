@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // The Shed: a glass and steel building beside 15 Hudson Yards with a silver shell over it that rolls out
 // on big wheels to make a hall: puffed-up silver quilts in a net of steel.
-const steel = { finish: 'metal', wall: '#8f979c' }, quilt = { finish: 'metal', wall: '#f1f4f6' };
+const steel = { finish: 'metal', wall: '#8f979c' }, quilt = { finish: 'metal', wall: '#dfe4e7' };
 // The shell: x across, z along the way it rolls; its foot open below LIFT.
 const X0 = - 17.2, X1 = 25.2, Z0 = 11, Z1 = 57.8, LIFT = 7, TOP = 37, pieces = [
 	{ ring: box( - 35, - 24.4, - 17.9, 15.3 ), y: [ 0, 5.5 ], style: 'glass_fins', wall: '#a9b0b5', glass: 'grey', floor: 5.5, bay: 3 },

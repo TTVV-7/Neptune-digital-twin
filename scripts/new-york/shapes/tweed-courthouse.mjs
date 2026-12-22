@@ -2,7 +2,7 @@ import { box, round, spire } from '../shape.mjs';
 
 // The Tweed Courthouse: a white marble courthouse with a temple front of tall columns over a great flight of steps
 // on Chambers Street, a lower wing toward City Hall and an eight-sided skylight on top.
-const white = '#e3dccc', stone = { finish: 'stone', wall: '#e9e3d5' }, wall = { style: 'civic', wall: white, glass: 'smoke', floor: 6, bay: 4 }, roof = { finish: 'stone', wall: '#8b9093' };
+const white = '#e8e4da', stone = { finish: 'stone', wall: '#e8e4da' }, wall = { style: 'civic', wall: white, glass: 'smoke', floor: 6, bay: 4 }, roof = { finish: 'stone', wall: '#8b9093' };
 const body = d => [ [ 23.2 + d, - 38.6 - d ], [ 23.3 + d, - 20.5 + d ], [ 18 + d, - 20.5 + d ], [ 18.6 + d, 19.7 - d ], [ 24.3 + d, 19.7 - d ], [ 24.5 + d, 38.4 + d ], [ - 22.9 - d, 39 + d ], [ - 23.3 - d, 20.7 - d ], [ - 18 - d, 20.6 - d ], [ - 18.4 - d, - 19.8 + d ], [ - 24.3 - d, - 19.8 + d ], [ - 24.6 - d, - 38 - d ] ];
 export default {
 	id: 'tweed-courthouse', at: [ 40.713399, - 74.005543 ], heading: 32.4, pieces: [

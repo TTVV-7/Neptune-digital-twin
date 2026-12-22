@@ -1,6 +1,7 @@
 // New York's real buildings (scripts/new-york/: hoods.mjs, looks/*.json, shapes/*.mjs, all worked out
 // from photos) put into the one file the game reads, src/drive-app/city/looks/new-york.js (real-looks.js has what's in it):
 //   node scripts/make-looks.mjs
+// Another city: its folder under scripts/ and its part of regions.js in CITIES below, then CITY_LOOKS=<folder> for this and scripts/new-york/'s tools.
 // Says what's wrong with any that can't be used, and leaves those out.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,10 +9,11 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const HERE = join( import.meta.dirname, 'new-york' );
+const CITIES = { 'new-york': 'nyc' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
-// The styles New York loads (every place's are its region's).
-export const STYLES = regionStyles( 'nyc' );
+// The styles it loads (every place's are its region's).
+export const STYLES = regionStyles( CITIES[ CITY ] );
 const glassOf = name => name ? Object.keys( GLASSES ).indexOf( name ) + 1 : 0;
 
 export async function compileLooks( { folder = HERE, warn = console.warn } = {} ) {
@@ -110,8 +112,8 @@ if ( import.meta.url === pathToFileURL( process.argv[ 1 ] ?? '' ).href ) {
 
 	const made = await compileLooks();
 	const lines = list => list.map( v => `\t\t${ JSON.stringify( v ) },` ).join( '\n' );
-	const text = `// Made by scripts/make-looks.mjs from scripts/new-york/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
-	writeFileSync( join( import.meta.dirname, '../src/drive-app/city/looks/new-york.js' ), text );
+	const text = `// Made by scripts/make-looks.mjs from scripts/${ CITY }/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
+	writeFileSync( join( import.meta.dirname, `../src/drive-app/city/looks/${ CITY }.js` ), text );
 	console.log( `${ made.looks.length } buildings, ${ made.colours.length } known by colour alone, ${ made.shapes.length } shapes (${ made.shapes.reduce( ( s, v ) => s + v.pieces.length, 0 ) } pieces), ${ made.hoods.length } neighbourhoods, ${ Math.round( text.length / 1024 ) } KB` );
 
 }

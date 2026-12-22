@@ -10,6 +10,6 @@ export default {
 		{ ring: box( - 14.2, - 23.5, - 13.8, - 8 ), y: [ 0, 6.1 ], style: 'glass_fins', wall: '#8b8378', glass: 'gold', floor: 6, bay: 2 },
 		// The stair up under the corner.
 		{ ring: box( - 25, - 23.4, - 14, - 7.8 ), y: [ 0, 5 ], top: [ [ - 14.5, - 23.4 ], [ - 14, - 23.4 ], [ - 14, - 7.8 ], [ - 14.5, - 7.8 ] ], finish: 'stone', wall: '#8d8982' },
-		{ ring: shrink( ring, 1.004 ), y: [ 6.4, 42 ], finish: 'glow', wall: '#e6d3b4' },
+		{ ring: shrink( ring, 1.004 ), y: [ 6.4, 42 ], finish: 'glow', wall: '#ece2d2' },
 	],
 };

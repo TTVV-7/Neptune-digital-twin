@@ -2,7 +2,7 @@ import { box, cut, loft, round, shrink, spire } from '../shape.mjs';
 
 // The Woolworth Building: a cream terracotta gothic tower standing at the front of a U-shaped base, its piers
 // running unbroken from the pavement to a green copper pyramid with four pointed turrets round it.
-const cream = '#efe2c4', pale = '#f4ead2', green = '#86ad9c';
+const cream = '#e4dac6', pale = '#ebe3d2', green = '#7fa595';
 const look = { style: 'gothic', wall: cream, floor: 3.9, bay: 3.6 }, stone = { finish: 'stone', wall: pale }, copper = { finish: 'ribs', wall: green };
 // (Three more corners along Broadway keep the ring's middle off the light court.)
 const base = d => [ [ 28.3 + d, - 43.2 - d ], [ 28.3 + d, 14.6 + d ], ...[ 17, 6, - 5 ].map( x => [ x, 14.6 + d ] ), [ - 15.9 - d, 14.6 + d ], [ - 15.9 - d, - 43.2 - d ], [ 0.1 + d, - 43.2 - d ], [ 0.1 + d, - 14.7 - d ], [ 11.8 - d, - 14.7 - d ], [ 11.8 - d, - 43.2 - d ] ];

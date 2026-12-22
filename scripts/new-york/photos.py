@@ -25,7 +25,7 @@ import numpy as np, cv2, numba as nb, mapbox_earcut as earcut
 from scipy.optimize import minimize
 
 HOME = os.environ.get( 'CITY_NEW_YORK', os.path.expanduser( '~/.cache/new-york' ) )
-LAT, LON = 40.745, - 73.985  # (dump.mjs's spot.)
+LAT, LON = map( float, os.environ.get( 'CITY_SPOT', '40.745,-73.985' ).split( ',' ) )  # (dump.mjs's spot.)
 R = 6371008.8
 
 
