@@ -115,3 +115,27 @@ export function linesOf( section, between = 'yellow' ) {
 	return out;
 
 }
+
+/**
+ * What a street's laid with, where the map says (its road_surface): 2 stone setts (Belgian blocks, cobbles),
+ * 3 dirt or gravel, 0 asphalt.
+ */
+export function surfaceOf( { road_surface: said, class: kind } ) {
+
+	if ( ! said || kind === 'motorway' || kind === 'trunk' ) return 0;
+	try {
+
+		let stone = 0, loose = 0;
+		for ( const { value, between } of JSON.parse( said ) ) {
+
+			const part = between ? between[ 1 ] - between[ 0 ] : 1;
+			if ( value === 'paving_stones' ) stone += part;
+			else if ( value === 'gravel' || value === 'dirt' || value === 'unpaved' ) loose += part;
+
+		}
+
+		return stone > 0.5 ? 2 : loose > 0.5 ? 3 : 0;
+
+	} catch { return 0; }
+
+}

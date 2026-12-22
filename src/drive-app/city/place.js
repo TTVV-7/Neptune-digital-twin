@@ -8,7 +8,7 @@ import { letUnder, planUnderground, underRecord } from './underground.js';
 import { matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
-import { sectionFor } from './street-section.js';
+import { sectionFor, surfaceOf } from './street-section.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -1105,7 +1105,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			roads.push( [ dm( piece ), width, cls ] );
 			// (What runs along it: street-section.js. Its line's been turned round to run with a one-way street's traffic.)
 			const section = survey && width >= 6 ? sectionFor( survey.line, width, { along: oneway < 0 ? ! survey.along : survey.along, oneway: !! oneway } ) : null;
-			if ( oneway || section ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, oneway ? 16 : 0, ...section ? [ '', '', section ] : [] ];
+			// (Nothing painted on a dirt road, or on a small street of stone.)
+			const surface = path ? 0 : surfaceOf( p );
+			if ( oneway || section || surface ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ surface, 0, 0, ( oneway ? 16 : 0 ) + ( surface === 3 || surface === 2 && cls === 'minor' ? 1 : 0 ), ...section ? [ '', '', section ] : [] ];
 			// Where a drive could start: on the street nearest the middle, in the open (openStart, below).
 			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
