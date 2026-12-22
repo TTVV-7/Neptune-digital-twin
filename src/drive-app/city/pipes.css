@@ -94,3 +94,8 @@ body.touch #pipes-card :is( ul, .oldest ) {
 body:is( .uncovering, .sighting ) :is( #pipes-card, #below ) {
 	display: none !important;
 }
+
+/* The ram's clock and the haul (workshop.css) hang by the card on a phone: down past it. */
+body.touch:has( #pipes-card:not( [hidden] ) ) :is( #haul, #loan ):not( [hidden] ) {
+	margin-top: 16px;
+}
