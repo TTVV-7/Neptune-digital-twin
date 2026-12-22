@@ -19,7 +19,7 @@ const width = Number( params.get( 'w' ) ?? 900 ), tall = Number( params.get( 'h'
 const renderer = new THREE.WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
 renderer.setSize( width, tall );
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.append( renderer.domElement );
@@ -40,6 +40,27 @@ Object.assign( sun.shadow.camera, { left: - reach, right: reach, top: reach, bot
 sun.position.multiplyScalar( Math.max( 1, reach / 30 ) );
 sun.shadow.bias = - 0.0004;
 scene.add( sun, new THREE.HemisphereLight( 0xbfd4ee, 0x5a5348, moon ? 0.5 : 1.1 ) );
+
+// (&env=1: a plain sky to reflect, as City Drive's is, in place of the hemisphere's light.)
+if ( params.has( 'env' ) ) {
+
+	const sky = new THREE.Scene();
+	const ball = new THREE.Mesh( new THREE.SphereGeometry( 50, 32, 32 ), new THREE.MeshBasicMaterial( { side: THREE.BackSide, vertexColors: true } ) );
+	const p = ball.geometry.attributes.position, c = new Float32Array( p.count * 3 ), k = new THREE.Color();
+	for ( let i = 0; i < p.count; i ++ ) {
+
+		const y = p.getY( i ) / 50;
+		( y < 0 ? k.set( sea ? 0x35586b : 0x6d6a62 ) : k.set( 0xe6eef5 ).lerp( new THREE.Color( 0x4f86c6 ), Math.min( 1, y * 1.6 ) ) ).toArray( c, i * 3 );
+
+	}
+
+	ball.geometry.setAttribute( 'color', new THREE.BufferAttribute( c, 3 ) );
+	sky.add( ball );
+	scene.environment = new THREE.PMREMGenerator( renderer ).fromScene( sky ).texture;
+	scene.environmentIntensity = 0.8;
+	scene.children.find( o => o.isHemisphereLight ).intensity = 0.25;
+
+}
 
 // ?what=/some/file.glb shows a packed model as it is (scripts/pack-models.mjs before/afters).
 const model = what.endsWith( '.glb' ) ? await glb( what ) : await BUILDS[ what ]();

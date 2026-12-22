@@ -5,7 +5,8 @@
 //   node scripts/pack-ride-art.mjs out/go-kart.glb [more.glb ...]
 //
 // With --textures (art that keeps an image, such as the Mars colony's Sketchfab parts): its images
-// made WebP, at most 1024 px.
+// made WebP, at most 1024 px. With --light (the boats, whose many flat faces make many vertices): its
+// normals to 10 bits and its shade to 16 greys.
 
 import { mkdir } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -15,7 +16,8 @@ import { dedup, meshopt, prune, textureCompress, weld } from '@gltf-transform/fu
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const textures = process.argv.includes( '--textures' );
-const files = process.argv.slice( 2 ).filter( arg => arg !== '--textures' );
+const light = process.argv.includes( '--light' );
+const files = process.argv.slice( 2 ).filter( arg => ! arg.startsWith( '--' ) );
 if ( ! files.length ) throw new Error( 'Usage: node scripts/pack-ride-art.mjs ride.glb [...]' );
 await Promise.all( [ MeshoptEncoder.ready, MeshoptDecoder.ready ] );
 const io = new NodeIO()
@@ -29,6 +31,11 @@ for ( const file of files ) {
 	for ( const mesh of doc.getRoot().listMeshes() ) for ( const prim of mesh.listPrimitives() ) {
 
 		if ( ! prim.getMaterial()?.getBaseColorTexture() ) prim.setAttribute( 'TEXCOORD_0', null );
+		const shade = light && prim.getAttribute( 'COLOR_0' );
+		if ( ! shade ) continue;
+		const greys = new Uint8Array( shade.getCount() * 3 );
+		for ( let i = 0, el = []; i < shade.getCount(); i ++ ) greys.fill( Math.round( shade.getElement( i, el )[ 0 ] * 15 ) * 17, i * 3, i * 3 + 3 );
+		prim.setAttribute( 'COLOR_0', doc.createAccessor().setType( 'VEC3' ).setArray( greys ).setNormalized( true ).setBuffer( shade.getBuffer() ) );
 
 	}
 
@@ -47,7 +54,7 @@ for ( const file of files ) {
 	// (Each top node stays apart, by its name: they're the ride's parts.)
 	// (Normals kept to 12 bits: 8 bands smooth moulding into stripes in the light.)
 	if ( textures ) await doc.transform( textureCompress( { encoder: ( await import( 'sharp' ) ).default, targetFormat: 'webp', resize: [ 1024, 1024 ] } ) );
-	await doc.transform( dedup(), weld(), prune(), meshopt( { encoder: MeshoptEncoder, level: 'medium', quantizeNormal: 12, quantizePosition: 14 } ) );
+	await doc.transform( dedup(), weld(), prune(), meshopt( { encoder: MeshoptEncoder, level: light ? 'high' : 'medium', quantizeNormal: light ? 10 : 12, quantizePosition: 14 } ) );
 	const to = join( out, basename( file ) );
 	await io.write( to, doc );
 	let triangles = 0;
