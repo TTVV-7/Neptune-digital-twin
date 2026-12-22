@@ -1,6 +1,7 @@
 import { Box3, BufferAttribute, BufferGeometry, Color, Euler, Group, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, Vector2, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { packed } from './packed.js';
 import { Copies, Solid, buildingTest } from './district.js';
 import { besideRoads } from './build.js';
 import { Flats } from './features.js';
@@ -70,14 +71,16 @@ const inside = ( p, x, y ) => {
 
 };
 
-let loading = null;
+const loading = {};
 
 // { kinds: { name: { geometry, length, width, height } }, credits, fleet (loadFleet()'s) }: each model's one mesh, standing
 // on y = 0 with its middle over the origin, its front along +z.
-export function loadModels() {
+export function loadModels( { place = false } = {} ) {
 
-	loading ??= Promise.all( [
-		new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( URL ),
+	// (On a phone a built place's come without the ports' and building sites' machines: it has neither.)
+	const small = TOUCH && place;
+	loading[ small ] ??= Promise.all( [
+		packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), { small } ).loadAsync( URL ),
 		fetch( URL.replace( /glb$/, 'json' ) ).then( res => ( res.ok ? res.json() : [] ) ).catch( () => [] ),
 		loadFleet().catch( err => {
 
@@ -125,7 +128,7 @@ export function loadModels() {
 		return { kinds, credits: [ ...credits, ...( fleet?.credits ?? [] ) ], fleet };
 
 	} );
-	return loading;
+	return loading[ small ];
 
 }
 
@@ -774,10 +777,27 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		nearKinds = { ...loaded, ...nearKinds };
 		moved = null;
+		// (Made now, not as each kind's first come close to: what they need is readied with the rest, arrivals.js.)
+		for ( const name of new Set( [ ...standing.values() ].flat().map( one => one[ 0 ] ) ) ) if ( nearKinds[ name ] ) closeOf( name );
 
 	} ).catch( err => console.warn( 'City Drive: no close-up models', err ) );
 	const CAP = 96;
 	const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), scale = new Vector3(), euler = new Euler( 0, 0, 0, 'YXZ' ), colour = new Color();
+	const closeOf = name => closeUps[ name ] ??= { count: 0, meshes: nearKinds[ name ].map( part => {
+
+		const mesh = new InstancedMesh( part.geometry, part.material, CAP );
+		mesh.body = part.body;
+		if ( mesh.body ) mesh.setColorAt( 0, colour );
+		mesh.count = 0;
+		mesh.visible = false;
+		mesh.castShadow = true;
+		mesh.receiveShadow = true;
+		mesh.frustumCulled = false;
+		closeGroup.add( mesh );
+		mesh.updateWorldMatrix( false, false );
+		return mesh;
+
+	} ) };
 	const closeUp = ( cx, cz ) => {
 
 		// (Asked of a copy by where it is in the scene.)
@@ -789,24 +809,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			for ( const [ name, e, y, n, heading, pitch, size, hex ] of standing.get( `${ ce + dx },${ cn + dy }` ) ?? [] ) {
 
 				if ( Math.hypot( - e - cx, n - cz ) >= CLOSE || ! nearKinds[ name ] || smash?.isDown( e, n ) ) continue;
-				let entry = closeUps[ name ];
-				if ( ! entry ) {
-
-					entry = closeUps[ name ] = { count: 0, meshes: nearKinds[ name ].map( part => {
-
-						const mesh = new InstancedMesh( part.geometry, part.material, CAP );
-						mesh.body = part.body;
-						mesh.castShadow = true;
-						mesh.receiveShadow = true;
-						mesh.frustumCulled = false;
-						closeGroup.add( mesh );
-						mesh.updateWorldMatrix( false, false );
-						return mesh;
-
-					} ) };
-
-				}
-
+				const entry = closeOf( name );
 				if ( entry.count >= CAP ) continue;
 				q.setFromEuler( euler.set( - pitch, - heading, 0 ) );
 				m.compose( v.set( - e, y, n ), q, scale.setScalar( size ) );
