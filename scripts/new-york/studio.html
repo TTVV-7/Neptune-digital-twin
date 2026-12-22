@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8" /><base href="/" /><title>New York's buildings, a few at a time</title>
+<style>html, body { margin: 0; background: #000; } canvas { display: block; }</style></head>
+<body>
+<script type="module">
+// Pictures of buildings as City Drive draws them, without the rest of the city (scripts/new-york/studio.mjs
+// asks for them): the game's own walls, light, sky and haze, flat ground.
+import { BasicShadowMap, Color, Fog, Group, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildCity, facadeSun } from '/src/drive-app/city/build.js';
+import { addLights } from '/src/world.js';
+import { cityTone } from '/src/drive-app/city/grade.js';
+import { heightHaze } from '/src/drive-app/city/haze.js';
+import { nightLights, NIGHT } from '/src/drive-app/city/lighting.js';
+import { skyEnvironment } from '/src/drive-app/city/sky.js';
+import { dress } from '/src/drive-app/city/icon-art.js';
+import { buildIcon } from '/src/drive-app/city/icons.js';
+
+const SKY = new Color( 0xdde8ef );
+const renderer = new WebGLRenderer( { antialias: true, preserveDrawingBuffer: true } );
+renderer.toneMapping = cityTone();
+document.body.append( renderer.domElement );
+const scene = new Scene();
+scene.background = SKY;
+scene.fog = new Fog( SKY, 800, 6000 );
+const lights = addLights( scene );
+lights.hemisphere.intensity = 0.75;
+lights.sun.intensity = 3.4;
+lights.sun.color.set( 0xfff0dc );
+lights.sun.position.set( 0.32, 0.44, - 0.8 );
+facadeSun.copy( lights.sun.position ).normalize();
+heightHaze( { sun: facadeSun, thickness: 0.4 } );
+nightLights();
+renderer.shadowMap.enabled = lights.sun.castShadow = true;
+renderer.shadowMap.type = PCFShadowMap;
+scene.add( lights.sun.target );
+lights.sun.shadow.mapSize.set( 4096, 4096 );
+lights.sun.shadow.normalBias = 0.3;
+const sky = skyEnvironment( renderer, { horizon: SKY, sun: facadeSun.clone().multiplyScalar( 140 ).toArray() } );
+scene.environment = sky.texture;
+scene.environmentIntensity = 0.55;
+scene.add( sky.dome );
+const floor = new Mesh( new PlaneGeometry( 6000, 6000 ), new MeshStandardMaterial( { color: 0x6b6b69, roughness: 1 } ) );
+floor.rotation.x = - Math.PI / 2;
+floor.receiveShadow = true;
+scene.add( floor );
+const loader = new GLTFLoader().setMeshoptDecoder( MeshoptDecoder );
+let shown = null, last = '';
+
+// { key, city: { buildings, styles, region, origin }, models: [ { url | code, at: [ e, n ], heading } ],
+//   view: { from (degrees, where the camera stands from the middle), distance, up, at: [ e, n ], look, fov }, size: [ w, h ], sun: azimuth }
+window.show = async ( { key, city, models = [], view, size = [ 900, 900 ], sun = null } ) => {
+
+	if ( key !== last ) {
+
+		if ( shown ) { scene.remove( shown ); shown.traverse( o => o.geometry?.dispose() ); }
+		shown = new Group();
+		const n = 5, spacing = 1000, ground = { columns: n, rows: n, spacing, west: - 2000, north: 2000, heights: new Float32Array( n * n ).fill( 1 ), kinds: new Uint8Array( n * n ), kinds_names: [ 'land', 'sea', 'green' ] };
+		const made = buildCity( { name: 'studio', size: [ 4000, 4000 ], roads: [], ...city, ground }, { trees: false, bare: true, only: 'walls' } );
+		await made.dressed;
+		shown.add( made.group );
+		for ( const m of models ) {
+
+			const it = m.code ? buildIcon( m.code ) : dress( ( await loader.loadAsync( `${ m.url }?${ key }` ) ).scene );
+			const h = m.heading * Math.PI / 180;
+			it.position.set( - m.at[ 0 ], 1 - 0.5, m.at[ 1 ] );
+			it.rotation.y = Math.PI + Math.atan2( Math.cos( h ), Math.sin( h ) );
+			shown.add( it );
+
+		}
+
+		shown.traverse( o => { if ( o.isMesh ) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } } );
+		shown.updateMatrixWorld( true );
+		scene.add( shown );
+		last = key;
+
+	}
+
+	floor.position.y = 1;
+	const [ e, north ] = view.at, a = view.from * Math.PI / 180;
+	const target = new Vector3( - e, 1 + view.look, north );
+	renderer.setSize( ...size );
+	const camera = new PerspectiveCamera( view.fov, size[ 0 ] / size[ 1 ], 1, 20000 );
+	camera.position.set( - ( e + Math.sin( a ) * view.distance ), 1 + view.up, north + Math.cos( a ) * view.distance );
+	camera.lookAt( target );
+	// (The sun a little to the left of the camera, so the side that's looked at is lit, unless it's asked for.)
+	const s = ( sun ?? view.from + 35 ) * Math.PI / 180, way = new Vector3( - Math.sin( s ) * 0.86, 0.44, Math.cos( s ) * 0.86 ).normalize();
+	facadeSun.copy( way );
+	const reach = view.reach;
+	lights.sun.target.position.set( - e, reach * 0.4, north );
+	lights.sun.position.copy( lights.sun.target.position ).addScaledVector( way, reach * 3 );
+	Object.assign( lights.sun.shadow.camera, { left: - reach, right: reach, top: reach, bottom: - reach, near: 1, far: reach * 6 } );
+	lights.sun.shadow.camera.updateProjectionMatrix();
+	lights.sun.target.updateMatrixWorld();
+	NIGHT.value = view.night ? 1 : 0;
+	lights.sun.intensity = view.night ? 0.05 : 3.4;
+	lights.hemisphere.intensity = view.night ? 0.12 : 0.75;
+	scene.environmentIntensity = view.night ? 0.05 : 0.55;
+	// (Twice: textures of the walls go to the card on the first.)
+	renderer.render( scene, camera );
+	renderer.render( scene, camera );
+	return { triangles: renderer.info.render.triangles };
+
+};
+window.ready = true;
+</script>
+</body>
+</html>

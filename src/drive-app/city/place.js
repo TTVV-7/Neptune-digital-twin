@@ -5,6 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
+import { matchLooks, realLooks } from './real-looks.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -208,6 +209,16 @@ const inside = ( ring, x, y ) => {
 
 };
 
+// How high a building is, or a part of one, as the map says (null: it doesn't). Its height is often measured from the
+// air, and that can be from before it stood there: a tower of 35 floors 24 m high is as high as its floors then.
+export function heightOf( p ) {
+
+	const floors = Number.isFinite( p.num_floors ) ? p.num_floors * FLOOR + ( p.num_floors >= 1 ? 1 : 0 ) : null;
+	if ( ! Number.isFinite( p.height ) ) return floors;
+	return p.num_floors >= 8 && p.num_floors < 170 && p.height < p.num_floors * 2.2 ? floors : p.height;
+
+}
+
 // A building mapped as parts is drawn as its parts, but mappers often draw only some of it that way: a
 // tower's lift room, or two towers and not the three floors they stand on. What to draw of the
 // whole outline then ({ ring, p, under: whether parts stand up out of it }), or null where its
@@ -217,7 +228,6 @@ export function leftOver( ring, p, parts ) {
 	if ( ! parts.length ) return { ring, p, under: false };
 	const area = Math.abs( area2( ring ) );
 	const base = q => Number.isFinite( q.min_height ) ? q.min_height : Number.isFinite( q.min_floor ) ? q.min_floor * FLOOR : 0;
-	const topOf = q => Number.isFinite( q.height ) ? q.height : Number.isFinite( q.num_floors ) ? q.num_floors * FLOOR + 1 : null;
 	const low = parts.filter( ( [ , q ] ) => base( q ) < 4 && ! q.is_underground && TYPICAL[ q.class ] !== 0 );
 	let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
 	for ( const [ x, y ] of ring ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
@@ -235,11 +245,11 @@ export function leftOver( ring, p, parts ) {
 	if ( share < 0.1 || share * area < 25 ) return null;
 	// How high: as the outline itself says. But that is often the whole building's highest point, and
 	// where a good part of it is mapped the rest is the lower floors round it.
-	const tops = low.map( ( [ , q ] ) => topOf( q ) ).filter( v => v !== null ), highest = Math.max( 0, ...parts.map( ( [ , q ] ) => topOf( q ) ?? 0 ) );
-	const said = topOf( p );
+	const tops = low.map( ( [ , q ] ) => heightOf( q ) ).filter( v => v !== null ), highest = Math.max( 0, ...parts.map( ( [ , q ] ) => heightOf( q ) ?? 0 ) );
+	const said = heightOf( p );
 	let top = said;
 	if ( said === null ? tops.length : share < 0.7 && said > 20 && said >= highest * 0.8 ) top = Math.min( 14, ...tops );
-	const rest = { ...p, height: top ?? undefined };
+	const rest = { ...p, height: top ?? undefined, num_floors: undefined };
 	if ( top !== null && top < highest ) delete rest.roof_shape;
 	// (A hand's width inside its outline: a part's wall along the same line isn't fought over.)
 	return { ring: pullIn( ring, 0.12 ) ?? ring, p: rest, under: highest > ( top ?? 0 ) };
@@ -349,7 +359,7 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -459,7 +469,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation() ] );
+	const [ built, ways, base, elevation, photographed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks ) : null ] );
 	const fetched = Date.now() - t0;
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
@@ -489,7 +499,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const h = hash( String( p.id ?? `${ cx.toFixed( 1 ) },${ cy.toFixed( 1 ) }` ) );
 		// (Where the map has no height: what's usual there for a building in town.)
 		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? part_.typical * ( 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
-		let top = Number.isFinite( p.height ) ? p.height : Number.isFinite( p.num_floors ) ? p.num_floors * FLOOR + ( p.num_floors >= 1 ? 1 : 0 ) : TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
+		let top = heightOf( p ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
@@ -578,10 +588,22 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		} );
 		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
+		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
+		// its neighbourhood's ways for the rest.
+		const known = photographed ? matchLooks( photographed, ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ), project ) : null;
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
 
+			const whose = p.building_id ?? p.id, mine = known?.lookOf( whose ) ?? null;
+			if ( known?.replaced( whose ) ) return;
+			if ( mine || known && part && floor > 60 && area < 30 ) {
+
+				ownLook( { ring, area, top, floor, h, part, p, hex }, mine );
+				return;
+
+			}
+
 			const wall = party[ i ];
-			const look = lookOf( region, { made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), joined: !! wall } );
+			const look = lookOf( region, { local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			let roof = 0;
@@ -635,6 +657,41 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
 
 		} );
+		for ( const { x, y, pieces } of known?.shapes ?? [] ) for ( const [ ring, floor10, top10, colour, style, g, f, b, m, t ] of pieces ) {
+
+			const place = flat => flat.map( ( v, k ) => v + Math.round( ( k % 2 ? y : x ) * 10 ) );
+			buildings.push( [ place( ring ), floor10, top10, colour, styleIndex( style ), 0, - 1, { g, f, b, n: 1, ...m && { m }, ...t && { t: place( t ) } } ] );
+
+		}
+
+	}
+
+	// One of the buildings there are photos of: [ lat, lon, style, colour, glass, floor, bay, tiers, roof ]. And a mapped
+	// building's thin tops (masts, spires), which have no windows, whether or not there are.
+	function ownLook( { ring, area, top, floor, h, part, p, hex }, mine ) {
+
+		const entry = ( ring_, from, to, roof, own ) => {
+
+			buildings.push( [ dm( ring_ ), Math.round( from * 10 ), Math.round( to * 10 ), mine?.[ 3 ] ?? hex( p.facade_color ) ?? '#9a9c9c', styleIndex( mine ? photographed.styles[ mine[ 2 ] ] : 'metal_panel' ), roof, - 1, own ] );
+			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
+
+		};
+
+		if ( part && floor > 60 && area < 30 ) { entry( ring, floor, top, 0, { m: 10 } ); return; }
+		const own = { g: mine[ 4 ], f: mine[ 5 ], b: mine[ 6 ] };
+		const pieces = part || floor > 0 ? null : mine[ 7 ] && mine[ 7 ].map( ( [ by, to ], i, all ) => [ by ? pullIn( ring, by ) : ring, i ? all[ i - 1 ][ 1 ] * top : 0, to * top ] );
+		if ( pieces?.every( piece => piece[ 0 ] ) ) { for ( const [ ring_, from, to ] of pieces ) entry( ring_, from, to, 0, own ); return; }
+		// (Its roof as it's mapped, if that's a sloped one.)
+		const shape = ROOF_SHAPES[ p.roof_shape ];
+		let roof = 0;
+		if ( shape ) {
+
+			const [ , short, box ] = bounds( ring );
+			if ( shape === 'dome' || area >= 0.72 * box ) roof = [ shape, Math.round( Math.min( Number.isFinite( p.roof_height ) ? p.roof_height : short * 0.3, ( top - floor ) * ( part ? 1 : 0.55 ) ) * 10 ), mine[ 8 ] ?? hex( p.roof_color ) ?? ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ], 0, 0.7 ];
+
+		}
+
+		entry( ring, floor, top, roof, own );
 
 	}
 
