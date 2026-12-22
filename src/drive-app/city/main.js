@@ -79,6 +79,7 @@ import { createQuality } from './quality.js';
 import { carryOn, watchGraphics } from './graphics-lost.js';
 import { couldNotOpen, createGuard, keepSpot, lastSpot } from './hold-up.js';
 import { createYou } from './you.js';
+import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
@@ -324,7 +325,7 @@ const state = { vehicle: null, entry: null, start: null };
 // The main game's own things (main-game.js): looking round, sounds, music, the horn, getting out to
 // walk, boost pads and the switches for them in the menu, kept with the main game's in this browser.
 const game = createMainGame( {
-	scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
+	renderer, scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
 	ride: () => state,
 	onPad: () => you.pad(),
 	hideMenu: () => { $( 'menu' ).hidden = true; },
@@ -563,6 +564,10 @@ driver.gripOf = () => {
 	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
 
 };
+// The tracks they leave (tyre-ground.js), kept as long as it's the same city, and out of its haze.
+driver.trackFade = touch ? 160 : 260;
+driver.skidsOf = () => city;
+driver.tyreGround = () => tyreGround( { afloat: float.on, white: weather.white, kind: underTyres?.kind, above: underTyres ? driver.y - ( outskirts?.heightAt( driver.east, driver.north ) ?? city.heightAt( driver.east, driver.north ) ) : 0 } );
 function showWeather() {
 
 	$( 'weather' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Weather' } ), weather.name );
@@ -793,6 +798,7 @@ async function openCity( id, { hold = false } = {} ) {
 			city.lights?.dispose();
 			chase.reset();
 			scene.remove( city.group );
+			driver.clearTracks();
 			city.group.traverse( o => o.geometry?.dispose() );
 
 		}
@@ -1796,14 +1802,26 @@ renderer.setAnimationLoop( time => {
 	if ( ! quality.drawing ) return;
 	guard( 'shade', () => shade.update( camera, city, outskirts ) );
 	if ( uncover.on ) guard( 'uncover', () => uncover.draw( daytime.state.night ) );
-	else if ( look && guard( 'finishing', () => { look.render(); return true; } ) !== true ) {
+	else if ( look && guard( 'finishing', () => { look.render( game.screenFx ); return true; } ) !== true ) {
 
 		// (The finishing pass can't be drawn here: the plain picture from now on.)
 		look = null;
 		lookOff = true;
 		renderer.toneMapping = cityTone();
 
-	} else if ( ! look ) guard( 'picture', () => renderer.render( scene, camera ) );
+	} else if ( ! look ) {
+
+		// (A phone keeping up has the rush too, through a picture of the screen's size made at its first
+		// boost. One whose page was killed for memory goes without, and so does one it fails on.)
+		const rush = touch && quality.level < 2 && ! lastPage.kills && ! guard.failed.has( 'rush' );
+		if ( ! rush || guard( 'rush', () => { game.screenFx.render( scene, camera ); return true; } ) !== true ) guard( 'picture', () => {
+
+			renderer.setRenderTarget( null );
+			renderer.render( scene, camera );
+
+		} );
+
+	}
 	view.drawn ++;
 
 } );

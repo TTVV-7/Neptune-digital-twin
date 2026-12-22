@@ -1,4 +1,5 @@
 import { Mesh, MathUtils, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedByteType, Vector2, WebGLRenderTarget } from 'three';
+import './whiteout.css';
 import { storage } from './places.js';
 import { glowSamples, multisample } from './quality.js';
 
@@ -133,7 +134,9 @@ void main() {
 // renderer: what draws the world (render() draws it through the rush). driver: the Driver, whose
 // `motion`, `effects` and `buffet` this sets. toggle: the pause menu's checkbox. touch(): whether
 // this is a touch screen (now).
-export function createScreenFx( { renderer, driver, toggle = null, touch = () => false } ) {
+// glows: false for a page with a finishing pass of its own (City Drive's look.js), which takes the rush
+// into it with rushParts and dress.
+export function createScreenFx( { renderer, driver, toggle = null, touch = () => false, glows = true } ) {
 
 	const reduced = window.matchMedia?.( '(prefers-reduced-motion: reduce)' ) ?? null;
 	let chosen = storage( () => localStorage.getItem( KEY ) ) !== 'off';
@@ -151,7 +154,7 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 	// The pass, made the first time it's needed: its picture of the view, and a quad over the screen.
 	let pass = null;
 	// The glow (see the top): wanted now (in the scene, the switch on), asked for, and its composer.
-	const glowUsable = !! GLOW_TEST?.force || ! softwareGpu( renderer );
+	const glowUsable = glows && ( !! GLOW_TEST?.force || ! softwareGpu( renderer ) );
 	let glowWanted = false;
 	let glowAsked = false;
 	let glow = null;
@@ -202,22 +205,6 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		void whiteout.offsetWidth;
 		whiteout.classList.add( 'on' );
 		whiteoutTimer = setTimeout( () => whiteout.classList.remove( 'on' ), WHITEOUT_TIME );
-
-	}
-
-	function rushUniforms( view ) {
-
-		return {
-			tView: { value: view }, uFocus: { value: FOCUS }, uAspect: { value: 1 }, uReach: { value: 0 },
-			uFringe: { value: 0 }, uVignette: { value: 0 }, uBlur: { value: [ BLUR.clear, BLUR.edge, 0 ] },
-		};
-
-	}
-
-	function rushMaterials( uniforms ) {
-
-		const material = taps => new ShaderMaterial( { uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TAPS: taps }, depthTest: false, depthWrite: false } );
-		return { wide: material( BLUR.taps ), touch: material( BLUR.touchTaps ) };
 
 	}
 
@@ -435,6 +422,14 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 
 		setEnabled,
 
+		// The rush's uniforms (rushParts) as they are now, for a pass drawn elsewhere.
+		dress( uniforms ) {
+
+			renderer.getDrawingBufferSize( size );
+			setRush( uniforms );
+
+		},
+
 		// What quality.js's step allows: { ao, glow }.
 		setQuality( { ao = true, glow: glowOn = true } = {} ) {
 
@@ -511,6 +506,30 @@ export function createScreenFx( { renderer, driver, toggle = null, touch = () =>
 		},
 
 	};
+
+}
+
+function rushUniforms( view ) {
+
+	return {
+		tView: { value: view }, uFocus: { value: FOCUS }, uAspect: { value: 1 }, uReach: { value: 0 },
+		uFringe: { value: 0 }, uVignette: { value: 0 }, uBlur: { value: [ BLUR.clear, BLUR.edge, 0 ] },
+	};
+
+}
+
+function rushMaterials( uniforms ) {
+
+	const material = taps => new ShaderMaterial( { uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { TAPS: taps }, depthTest: false, depthWrite: false } );
+	return { wide: material( BLUR.taps ), touch: material( BLUR.touchTaps ) };
+
+}
+
+// Both, for a page's own finishing pass.
+export function rushParts() {
+
+	const uniforms = rushUniforms( null );
+	return { uniforms, material: rushMaterials( uniforms ).wide };
 
 }
 
