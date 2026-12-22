@@ -892,7 +892,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	const screenFx = createScreenFx( { renderer, driver, toggle: $( 'pause' ).querySelector( '.camera-toggle' ), touch: () => document.body.classList.contains( 'touch' ) } );
 	// How much the view costs to draw, kept to what this computer draws smoothly (quality.js): fewer
 	// pixels a point, then no contact shading, then no glow, as a slow frame rate asks.
-	const quality = createQuality( { renderer, top: topRatio, apply: step => screenFx.setQuality( step ) } );
+	// (A phone has no glow or contact shading to give up: screen-fx.js.)
+	const quality = createQuality( { renderer, top: topRatio, effects: ! phoneScreen, apply: step => screenFx.setQuality( step ) } );
 	// Trick mode (the pause menu's switch, kept in this browser): walls bounce the car off and throw it
 	// up, for stunts. Off (the default), it slides along walls; jumps off ramps, spins and flips still
 	// score either way (drive.js's walls).

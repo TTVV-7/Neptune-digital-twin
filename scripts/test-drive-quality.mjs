@@ -54,7 +54,7 @@ test( 'smooth frames keep the top step; slow ones step down, fewer pixels first'
 	assert.equal( quality.step.ao, true );
 	// Kept for the next visit.
 	assert.equal( store.get( 'world-drive.quality' ), '1' );
-	run( quality, 30, 30 );
+	for ( let i = 0; i < 1000; i ++ ) quality.frame( ( 22 + 5 * ( i % 4 ) ) / 1000, true );
 	assert.equal( quality.step.ratio, 1 );
 	assert.equal( quality.step.glow, false );
 
@@ -105,5 +105,117 @@ test( "'high' in this browser turns the watching off", () => {
 	run( quality, 40, 20 );
 	assert.equal( quality.level, 0 );
 	assert.equal( quality.watching, false );
+
+} );
+
+// A browser held to 30 frames a second (an iPhone's Low Power Mode), its frames a little early or late.
+const held = ( quality, seconds, ms = 33.3 ) => {
+
+	for ( let t = 0, i = 0; t < seconds; t += ms / 1000, i ++ ) quality.frame( ( ms + [ 0, 1.2, - 0.8, 0.4, - 1.1 ][ i % 5 ] ) / 1000, true );
+
+};
+
+test( 'a phone with no glow or contact shading steps down only in pixels', () => {
+
+	store.clear();
+	const quality = createQuality( { renderer: fakeRenderer( 1.5 ), top: 1.5, effects: false } );
+	assert.deepEqual( quality.steps.map( s => s.ratio ), [ 1.5, 1.25, 1 ] );
+
+} );
+
+test( 'held to 30 a second whatever is drawn, it goes back to the sharpness it had and stays there', () => {
+
+	store.clear();
+	const renderer = fakeRenderer( 1.5 );
+	const quality = createQuality( { renderer, top: 1.5, effects: false } );
+	held( quality, 12 );
+	assert.equal( quality.level, 0 );
+	assert.equal( renderer.ratio, 1.5 );
+	assert.ok( Math.abs( quality.held - 33.3 ) < 1.5 );
+	assert.equal( store.get( 'world-drive.quality' ), '0' );
+	const steps = new Set();
+	for ( let i = 0; i < 60; i ++ ) {
+
+		held( quality, 1 );
+		steps.add( quality.level );
+
+	}
+	assert.deepEqual( [ ...steps ], [ 0 ] );
+	// Out of Low Power Mode, 60 a second is what's wanted again.
+	run( quality, 16.7, 10 );
+	assert.equal( quality.held, null );
+	assert.equal( quality.level, 0 );
+	slowTillDown( quality );
+	assert.equal( quality.level, 1 );
+
+} );
+
+test( 'a phone kept at the bottom by an earlier visit held to 30 a second comes back up', () => {
+
+	store.clear();
+	store.set( 'world-drive.quality', '2' );
+	const quality = createQuality( { renderer: fakeRenderer( 1.5 ), top: 1.5, effects: false } );
+	assert.equal( quality.step.ratio, 1 );
+	held( quality, 5 );
+	assert.equal( quality.level, 0 );
+	held( quality, 30 );
+	assert.equal( quality.level, 0 );
+
+} );
+
+test( 'a GPU that fewer pixels do help keeps the step that is smooth', () => {
+
+	store.clear();
+	const renderer = fakeRenderer( 1.5 );
+	const quality = createQuality( { renderer, top: 1.5, effects: false } );
+	// 25 ms a frame at 1.5 pixels a point, by how many pixels there are, shown at the screen's next turn.
+	const draw = seconds => {
+
+		for ( let t = 0; t < seconds; ) {
+
+			const ms = Math.ceil( 25 * ( renderer.ratio / 1.5 ) ** 2 / 16.7 ) * 16.7;
+			quality.frame( ms / 1000, true );
+			t += ms / 1000;
+
+		}
+
+	};
+	draw( 10 );
+	assert.equal( quality.held, null );
+	// (17.4 ms at 1.25, still two turns; 11.1 at 1.)
+	assert.equal( quality.step.ratio, 1 );
+
+} );
+
+test( 'held to 30 a second and too slow even for that at the top, it settles where it keeps the pace', () => {
+
+	store.clear();
+	const renderer = fakeRenderer( 1.5 );
+	const quality = createQuality( { renderer, top: 1.5, effects: false } );
+	const draw = seconds => {
+
+		for ( let t = 0; t < seconds; ) {
+
+			const ms = renderer.ratio > 1.3 ? 50 : 33.3;
+			quality.frame( ms / 1000, true );
+			t += ms / 1000;
+
+		}
+
+	};
+	// (Down to the bottom, back up, and down one again; the next try of the top is later.)
+	draw( 25 );
+	assert.equal( quality.step.ratio, 1.25 );
+	assert.ok( quality.held );
+
+} );
+
+test( 'slow frames of every length are not a pace the browser holds to', () => {
+
+	store.clear();
+	const quality = createQuality( { renderer: fakeRenderer( 1.5 ), top: 1.5, effects: false } );
+	for ( let i = 0; i < 1500; i ++ ) quality.frame( ( 20 + 7 * ( i % 5 ) ) / 1000, true );
+	assert.equal( quality.held, null );
+	assert.equal( quality.step.ratio, 1 );
 
 } );
