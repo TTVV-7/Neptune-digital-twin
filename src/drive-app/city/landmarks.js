@@ -60,7 +60,8 @@ export function buildLandmarks( city, models, { at } ) {
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
-		const y = Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		// (One on a summit stands on the summit, its own footing going down the slope.)
+		const y = landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
 		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
 		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );

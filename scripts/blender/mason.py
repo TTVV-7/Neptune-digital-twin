@@ -238,7 +238,7 @@ class Kit:
     def mark(self):
         return {key: len(p[1]) for key, p in self.parts.items()}
 
-    def node(self, name, reach=6.0, floor=0.42, rays=20, ground=True):
+    def node(self, name, reach=6.0, floor=0.42, rays=20, ground=True, broad=False):
         objects = []
         for (_, angle), (m, verts, faces) in self.parts.items():
             me = bpy.data.meshes.new(name)
@@ -250,13 +250,14 @@ class Kit:
             objects.append(o)
         o = join(objects, name)
         if os.environ.get("AO") != "0":
-            shade(o, reach, floor, rays, ground)
+            shade(o, reach, floor, rays, ground, broad)
         return o
 
 
-def shade(o, reach, floor, rays, ground):
+def shade(o, reach, floor, rays, ground, broad=False):
     """How open to the sky and the street each corner is, into its vertex colour (on whichever side of its
-    face is the more open)."""
+    face is the more open). broad: a big plain face, its corners all tucked in behind mouldings, is lit
+    mostly as its middle is."""
     me = o.data
     tree = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons], epsilon=0.0)
     rnd = random.Random(7)
@@ -286,9 +287,14 @@ def shade(o, reach, floor, rays, ground):
     normals = [Vector(c.vector) for c in me.corner_normals]
     places = [v.co.copy() for v in me.vertices]
     corners = [c.vertex_index for c in me.loops]
-    faces = [(p.center.copy(), tuple(p.loop_indices)) for p in me.polygons]
+    faces = [(p.center.copy(), tuple(p.loop_indices), p.area, p.normal.copy()) for p in me.polygons]
     shades = [1.0] * (4 * len(corners))
-    for middle, loops in faces:
+    for middle, loops, area, flat in faces:
+        amid, much = 0.0, 0.0
+        if broad and area > 3:
+            much = min(0.75, area / 16)
+            amid = max(open_to(middle + flat * 0.03, flat), open_to(middle - flat * 0.03, -flat))
+            amid = floor + (1 - floor) * clamp(amid * 1.12)
         for i in loops:
             co, n = places[corners[i]], normals[i]
             key = (round(co.x, 2), round(co.y, 2), round(co.z, 2), round(abs(n.x), 1), round(abs(n.y), 1), round(abs(n.z), 1))
@@ -300,6 +306,7 @@ def shade(o, reach, floor, rays, ground):
                 # (One behind something else shows only as the wall round it does.)
                 v = 0.75 if v < 0.12 else v
                 v = known[key] = floor + (1 - floor) * clamp(v * 1.12)
+            v = mix(v, max(v, amid), much)
             shades[i * 4:i * 4 + 3] = (v, v, v)
     attr.data.foreach_set("color_srgb", shades)
 

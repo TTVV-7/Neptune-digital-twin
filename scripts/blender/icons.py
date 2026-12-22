@@ -227,7 +227,7 @@ def colosseum():
     for i in range(26):
         k.box(grass, (rnd.uniform(1, 4), 0.05, rnd.uniform(1, 3)), (rnd.uniform(-34, 12), 0.62, rnd.uniform(-17, 17)))
     k.box(m, (27, 0.5, 40), (28, 2.4, 0), taper=0.86)
-    return k.node("colosseum", 8.0, 0.38, 14)
+    return k.node("colosseum", 8.0, 0.45, 14, broad=True)
 
 
 def leaning_tower():
@@ -305,7 +305,8 @@ def christ_the_redeemer():
     m = mat("soapstone", 0xDEDBD0, 0.85)
     base = mat("granite", 0x8B8983, 0.8)
     dark = mat("shade", 0x3E3A34, 1.0)
-    k.turned(base, [(11.5, 0), (11.5, 0.6), (10.8, 0.6), (10.8, 1.0), (0, 1.0)], 40)
+    # (The terrace, and its retaining wall down the mountain.)
+    k.turned(base, [(12.2, -16), (11.5, -0.4), (11.8, -0.4), (11.8, 0.05), (11.5, 0.05), (11.5, 0.6), (10.8, 0.6), (10.8, 1.0), (0, 1.0)], 40)
     sq = lambda w: [(w, -w), (w, w), (-w, w), (-w, -w)]  # noqa: E731
     k.band(base, sq(4.6), [(0.5, 1.0), (0.5, 1.8), (0.1, 2.0), (0, 2.1), (-0.15, 7.6), (0.1, 7.7), (0.45, 8.1), (0.45, 8.6), (0, 8.7)])
     k.poly(base, *[(x, 8.7, z) for x, z in sq(4.6)])

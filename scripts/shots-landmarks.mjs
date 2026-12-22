@@ -19,7 +19,7 @@ const BASE = `http://localhost:${ PORT }`;
 // How far off the camera is, how high, which way round from the front (degrees), and how high it looks.
 const VIEWS = {
 	'arc-de-triomphe': [ 95, 9, 28, 22 ], colosseum: [ 190, 60, - 75, 14 ], 'leaning-tower': [ 75, 5, 60, 26 ], 'christ-the-redeemer': [ 60, 22, 25, 22 ],
-	'statue-of-liberty': [ 150, 30, 30, 48 ], 'space-needle': [ 210, 14, 20, 92 ], 'cn-tower': [ 520, 40, 20, 270 ],
+	'statue-of-liberty': [ 150, 30, 30, 48 ], 'space-needle': [ 210, 14, 20, 92 ], 'cn-tower': [ 560, 170, 20, 250 ],
 	'canada-place': [ 330, 90, 40, 25 ], 'science-world': [ 125, 22, 60, 22 ], 'bc-place': [ 260, 95, 40, 25 ], 'harbour-centre': [ 230, 60, 35, 80 ], 'lions-gate': [ 230, 45, 35, 70 ],
 };
 mkdirSync( folder, { recursive: true } );
