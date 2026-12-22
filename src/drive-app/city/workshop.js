@@ -1,0 +1,406 @@
+import { BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, DoubleSide, Raycaster, Vector3 } from 'three';
+import './workshop.css';
+import { isTyping } from '../../walk.js';
+import { useFastRaycast } from '../../raycast.js';
+import { storage } from '../places.js';
+import { dropFitting, makeFitting } from './fittings.js';
+import { breakable, clearHoles, holeCount, inHole, isBuilding, openHole, showHoles } from './holes.js';
+import { LENGTH, WIDTH, rampShape } from './stunts.js';
+import { FITTINGS, MATERIALS, RAMP, createStore } from './workshop-rules.js';
+
+// The Workshop (O, or its button): what you smash in City Drive gives wood, metal and stone, and that
+// builds a bull bar, then a bulldozer blade, then a wrecking ram for the front of whatever you drive
+// (workshop-rules.js), and jump ramps on the street ahead. With the ram on, buildings are gone
+// through: a hole is opened in the wall as it's hit (holes.js). Kept in this browser.
+
+const KEY = 'world-drive.city-workshop';
+// Into a building's wall at this (m/s) or more goes through it. Slower, the ram stops like any car,
+// except by a hole it's already made: caught on its edge, it breaks out more.
+const THROUGH = 7;
+// The share of the speed a wall costs the ram.
+const WALL_COST = 0.1;
+const RAMPS = 6, AHEAD = 16;
+// How long the word of what's been gained stays (ms).
+const SHOWN = 2600;
+
+/**
+ * @param driver, hud, damage, game, stats the page's
+ * @param ride () => { entry }, the ride that's out there
+ * @param city () => the city open, or null
+ * @param colliders () => what the car's rays may hit
+ * @param outskirts () => the squares past a built place's own, or null
+ * @param groundAt ( east, north, from ) => { y }, the ground looked for down from a height
+ * @param built ( east, north ) => in a building
+ * @param afloat () => it's a boat now
+ * @param onWall ( into ) => void, a wall gone through
+ * @param resume () => void, on with the drive
+ */
+export function createWorkshop( { driver, hud, damage, game, stats, ride, city, colliders, outskirts, groundAt, built, afloat, onWall, resume } ) {
+
+	const $ = id => document.getElementById( id );
+	const sheet = $( 'workshop' ), line = $( 'haul' );
+	const store = createStore( storage( () => JSON.parse( localStorage.getItem( KEY ) ) ) );
+	const keep = () => storage( () => localStorage.setItem( KEY, JSON.stringify( store.save() ) ) );
+	const nameOf = id => MATERIALS.find( m => m.id === id ).name.toLowerCase();
+
+	// --- what's on the car ---------------------------------------------------------------------------
+
+	const fitting = { group: null, id: null, entry: null };
+	function takeOff() {
+
+		if ( fitting.group ) dropFitting( fitting.group );
+		fitting.group = fitting.id = fitting.entry = null;
+
+	}
+
+	function dress() {
+
+		// (On it parked too: the menu open, or out on foot.)
+		const { entry } = ride(), wanted = entry && driver.width ? store.fitted?.id ?? null : null;
+		if ( wanted !== fitting.id || fitting.group && fitting.entry !== entry ) {
+
+			takeOff();
+			if ( wanted ) {
+
+				const { pivot, state } = entry, scale = state.scale || 1;
+				const group = fitting.group = makeFitting( wanted, { wide: driver.width, high: driver.height } );
+				group.scale.setScalar( 1 / scale );
+				group.position.z = - driver.front / scale;
+				pivot.add( group );
+				fitting.id = wanted;
+				fitting.entry = entry;
+
+			}
+
+		}
+
+		if ( fitting.group ) fitting.group.visible = ! afloat();
+		driver.power = fitting.group && ! afloat() && ! driver.aircraft?.on ? store.fitted.power : null;
+
+	}
+
+	// --- through buildings -----------------------------------------------------------------------------
+
+	// The walls' pictures learn to have holes only once there's something that makes them: it's a new
+	// program for the graphics card, and most drives never need it.
+	const ready = new WeakSet();
+	function readyWalls() {
+
+		if ( ! store.fitted?.power.through || ! city() ) return;
+		const groups = [ city().group, ...( outskirts()?.ready ?? [] ).map( tile => tile.group ) ];
+		for ( const group of groups ) {
+
+			if ( ready.has( group ) ) continue;
+			ready.add( group );
+			group.traverse( o => { if ( o.isMesh && isBuilding( o.name ) && ! Array.isArray( o.material ) ) breakable( o.material ); } );
+
+		}
+
+		// (Shopfronts stand before the walls. Past the first square they come and go with the ride.)
+		for ( const shops of [ city().shops, ...( outskirts()?.ready ?? [] ).map( tile => tile.near?.shops ) ] ) {
+
+			if ( ! shops || ready.has( shops ) ) continue;
+			ready.add( shops );
+			shops.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) breakable( o.material ); } );
+
+		}
+
+		if ( ! ready.has( city() ) ) {
+
+			ready.add( city() );
+			damage.group.traverse( o => { if ( /^wall-(marks|scuffs|holes|panes)$/.test( o.name ) ) breakable( o.material ); } );
+
+		}
+
+	}
+
+	const probe = new Raycaster(), normal = new Vector3(), from = new Vector3(), middle = new Vector3(), way = new Vector3();
+	driver.goesThrough = ( ve, vn, wall ) => {
+
+		if ( ! driver.power?.through || ! city() ) return false;
+		const into = - ( ve * wall.east + vn * wall.north ), speed = Math.hypot( ve, vn );
+		const point = driver.contact( wall ).point;
+		const again = inHole( point, 4 );
+		if ( into < ( again ? 0.5 : THROUGH ) ) return false;
+		// What it is, looked for from the car's side: a landmark, a bridge or a tunnel holds.
+		normal.set( - wall.east, 0, wall.north );
+		probe.set( from.copy( point ).addScaledVector( normal, 1.2 ), way.copy( normal ).negate() );
+		probe.far = 4;
+		const hit = probe.intersectObjects( colliders(), true ).find( found => ! inHole( found.point ) );
+		if ( ! hit || ! isBuilding( hit.object.name ) ) return false;
+		way.set( - ve / speed, 0, vn / speed );
+		// On the car's own line, where that meets the wall, and long enough for both its corners.
+		const half = driver.width / 2 + 0.55, slant = Math.min( 2.5, Math.sqrt( Math.max( 0, speed * speed - into * into ) ) / Math.max( 0.5, into ) );
+		middle.set( - driver.east, driver.y, driver.north );
+		middle.addScaledVector( way, from.copy( hit.point ).sub( middle ).dot( way ) );
+		openHole( { at: middle, ux: way.x, uz: way.z, long: 1.4 + half * slant * 2, half, top: driver.y + Math.max( 3.3, driver.height + 1.5 ) } );
+		if ( ! again ) {
+
+			damage.through( hit.point, way, into );
+			driver.speed *= 1 - WALL_COST;
+			driver.shake = Math.max( driver.shake ?? 0, 0.16 );
+			onWall( into );
+
+		}
+
+		return true;
+
+	};
+
+	// --- ramps ------------------------------------------------------------------------------------------
+
+	const ramps = [];
+	let rampPaint = null, of = null;
+	function clearRamp( mesh ) {
+
+		mesh.removeFromParent();
+		mesh.geometry.dispose();
+
+	}
+
+	// Built on the ground ahead, the way the car's facing. False (and why) if there's no room.
+	function buildRamp() {
+
+		const heading = driver.heading * Math.PI / 180, sin = Math.sin( heading ), cos = Math.cos( heading );
+		const at = ( across, along ) => [ driver.east + sin * along + cos * across, driver.north + cos * along - sin * across ];
+		const shape = rampShape( 0xc58a4a, 0xa9713a );
+		const position = [], heights = new Map();
+		for ( let along = 4; along <= AHEAD + LENGTH + 4; along += 2 ) for ( const across of [ - WIDTH / 2, 0, WIDTH / 2 ] ) if ( built( ...at( across, along ) ) ) return 'A building is in the way. Face down a street.';
+		const ground = ( x, z ) => {
+
+			const key = `${ x.toFixed( 2 ) },${ z.toFixed( 2 ) }`;
+			if ( ! heights.has( key ) ) heights.set( key, groundAt( ...at( x, AHEAD + z ), driver.y + 5 )?.y ?? null );
+			return heights.get( key );
+
+		};
+
+		for ( let i = 0; i < shape.position.length; i += 3 ) {
+
+			const x = shape.position[ i ], y = shape.position[ i + 1 ], z = shape.position[ i + 2 ], under = ground( x, z );
+			if ( under === null || Math.abs( under - driver.y ) > 4 ) return 'The ground ahead is too steep. Try somewhere flatter.';
+			const [ e, n ] = at( x, AHEAD + z );
+			position.push( - e, under + y, n );
+
+		}
+
+		const geometry = new BufferGeometry();
+		geometry.setAttribute( 'position', new Float32BufferAttribute( position, 3 ) );
+		geometry.setAttribute( 'color', new Float32BufferAttribute( shape.color, 3 ) );
+		geometry.computeVertexNormals();
+		rampPaint ??= new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
+		const mesh = new Mesh( geometry, rampPaint );
+		mesh.name = 'built-ramp';
+		mesh.castShadow = mesh.receiveShadow = true;
+		// (Solid, as the stunt spots' are.)
+		const group = new Group();
+		group.add( mesh );
+		city().colliders.add( group );
+		group.updateMatrixWorld( true );
+		useFastRaycast( group );
+		ramps.push( mesh );
+		if ( ramps.length > RAMPS ) clearRamp( ramps.shift() );
+		return null;
+
+	}
+
+	// --- the sheet ---------------------------------------------------------------------------------------
+
+	let wasDriving = false, atWheel = false, told = store.next && store.canBuild( store.next ) ? store.next.id : null;
+	const make = ( tag, props = {}, ...children ) => { const e = Object.assign( document.createElement( tag ), props ); e.append( ...children ); return e; };
+	const costOf = cost => {
+
+		const list = make( 'ul', { className: 'cost' } );
+		for ( const [ id, n ] of Object.entries( cost ) ) {
+
+			const have = Math.min( n, store.have[ id ] ), item = make( 'li', { className: have >= n ? 'enough' : '' }, make( 'span', { textContent: `${ nameOf( id ) } ${ have } / ${ n }` } ), make( 'i' ) );
+			item.dataset.material = id;
+			item.lastChild.append( make( 'b' ) );
+			item.lastChild.firstChild.style.width = `${ Math.round( have / n * 100 ) }%`;
+			list.append( item );
+
+		}
+
+		return list;
+
+	};
+
+	function render() {
+
+		$( 'workshop-have' ).replaceChildren( ...MATERIALS.map( ( { id, name, from: source } ) => {
+
+			const box = make( 'li', {}, make( 'b', { textContent: store.have[ id ] } ), make( 'span', { textContent: name } ), make( 'small', { textContent: source } ) );
+			box.dataset.material = id;
+			return box;
+
+		} ) );
+		const cards = FITTINGS.map( ( item, i ) => {
+
+			const done = i < store.built, next = i === store.built, best = i === store.built - 1;
+			const card = make( 'li', { className: done ? 'done' : next ? 'next' : 'later' }, make( 'h3', { textContent: item.name } ), make( 'p', { textContent: item.does } ) );
+			card.dataset.item = item.id;
+			if ( best ) {
+
+				const button = make( 'button', { type: 'button', textContent: store.on ? 'On your car' : 'Put it on' } );
+				button.setAttribute( 'aria-pressed', String( store.on ) );
+				button.title = store.on ? 'Take it off' : '';
+				button.addEventListener( 'click', () => { store.fit( ! store.on ); keep(); render(); } );
+				card.append( button );
+
+			} else if ( done ) card.append( make( 'em', { textContent: 'Built, and since replaced' } ) );
+			else {
+
+				card.append( costOf( item.cost ) );
+				if ( next ) {
+
+					const button = make( 'button', { type: 'button', className: 'primary', textContent: 'Build it', disabled: ! store.canBuild( item ) } );
+					button.addEventListener( 'click', () => build( item ) );
+					card.append( button );
+
+				} else card.append( make( 'em', { textContent: `After the ${ FITTINGS[ i - 1 ].name.toLowerCase() }` } ) );
+
+			}
+
+			return card;
+
+		} );
+		const ramp = make( 'li', { className: 'next' }, make( 'h3', { textContent: RAMP.name } ), make( 'p', { textContent: RAMP.does } ), costOf( RAMP.cost ) );
+		ramp.dataset.item = RAMP.id;
+		const button = make( 'button', { type: 'button', className: 'primary', textContent: atWheel ? 'Build it here' : 'Drive first', disabled: ! atWheel || ! store.canBuild( RAMP ) } );
+		button.addEventListener( 'click', () => build( RAMP ) );
+		ramp.append( button );
+		$( 'workshop-list' ).replaceChildren( ...cards, ramp );
+
+	}
+
+	function build( item ) {
+
+		const said = $( 'workshop-said' );
+		said.textContent = '';
+		if ( ! store.canBuild( item ) ) return;
+		if ( item === RAMP ) {
+
+			const why = buildRamp();
+			if ( why ) return void ( said.textContent = why );
+			store.build( RAMP );
+			stats.add( 'city', 'ramp' );
+			keep();
+			return sheet.close();
+
+		}
+
+		store.build( item );
+		stats.add( 'city', 'fitting' );
+		keep();
+		readyWalls();
+		said.textContent = `${ item.name } built. It's on your car.`;
+		render();
+
+	}
+
+	function open() {
+
+		if ( sheet.open || document.querySelector( 'dialog[open]' ) ) return;
+		atWheel = !! driver.active;
+		wasDriving = !! game.here();
+		if ( wasDriving ) game.pause();
+		$( 'workshop-said' ).textContent = '';
+		sheet.showModal();
+		stats.add( 'city', 'workshop' );
+		render();
+
+	}
+
+	// What opened over a drive (or a walk) goes back to it. From the menu, back to the menu.
+	sheet.addEventListener( 'close', () => { if ( wasDriving ) resume(); wasDriving = false; } );
+	sheet.querySelector( '.close' ).addEventListener( 'click', () => sheet.close() );
+	sheet.addEventListener( 'click', e => {
+
+		const box = sheet.getBoundingClientRect();
+		if ( e.target === sheet && ( e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom ) ) sheet.close();
+
+	} );
+	for ( const button of document.querySelectorAll( '.to-workshop' ) ) button.addEventListener( 'click', () => { button.blur(); open(); } );
+	window.addEventListener( 'keydown', e => {
+
+		if ( e.code !== 'KeyO' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping( e ) ) return;
+		if ( sheet.open ) sheet.close();
+		else if ( driver.active && $( 'bigmap' ).hidden && $( 'uncover' ).hidden && $( 'sights' ).hidden ) open();
+
+	} );
+
+	// --- what's gained --------------------------------------------------------------------------------------
+
+	const gained = {};
+	let since = 0, hideAt = 0;
+	function hit( name ) {
+
+		const got = store.gain( name );
+		if ( ! got ) return;
+		gained[ got.id ] = ( gained[ got.id ] ?? 0 ) + got.many;
+		since ||= performance.now();
+
+	}
+
+	// A moment's worth together, as the points are.
+	function tell( now ) {
+
+		if ( since && now - since > 280 ) {
+
+			since = 0;
+			keep();
+			line.replaceChildren( ...Object.entries( gained ).map( ( [ id, n ] ) => {
+
+				const item = make( 'span', { textContent: `+${ n } ${ nameOf( id ) }` } );
+				item.dataset.material = id;
+				const need = store.next?.cost[ id ];
+				if ( need ) item.append( make( 'small', { textContent: ` ${ Math.min( need, store.have[ id ] ) }/${ need }` } ) );
+				return item;
+
+			} ) );
+			for ( const id of Object.keys( gained ) ) delete gained[ id ];
+			line.hidden = false;
+			hideAt = now + SHOWN;
+			const { next } = store;
+			if ( next && told !== next.id && store.canBuild( next ) ) {
+
+				told = next.id;
+				hud.flash?.( document.body.classList.contains( 'touch' ) ? `${ next.name } ready: tap ••• then Workshop` : `${ next.name } ready to build: press O` );
+
+			}
+
+		} else if ( hideAt && now > hideAt ) {
+
+			hideAt = 0;
+			line.hidden = true;
+
+		}
+
+	}
+
+	return {
+		open, hit, store, buildRamp,
+		// Before the driver measures the car: it goes by the car's own size.
+		takeOff,
+		get fitting() { return fitting.group; },
+		get holes() { return holeCount(); },
+		get ramps() { return ramps.length; },
+		update( camera ) {
+
+			// Another city: as it was built, and no ramps.
+			if ( of !== city() ) {
+
+				of = city();
+				clearHoles();
+				ramps.splice( 0 ).forEach( clearRamp );
+
+			}
+
+			dress();
+			readyWalls();
+			if ( holeCount() || fitting.id === 'ram' ) showHoles( camera.position );
+			tell( performance.now() );
+
+		},
+	};
+
+}

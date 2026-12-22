@@ -2901,7 +2901,10 @@ export class Driver {
 		const v = Math.hypot( ve, vn );
 		if ( v * dt < 1e-6 ) return;
 
-		const wall = this.wallAhead( ve / v, vn / v, v * dt );
+		let wall = this.wallAhead( ve / v, vn / v, v * dt );
+		// (An app may have it go through what's there: City Drive's wrecking ram opens a hole in it, and
+		// what's behind is met in its turn.)
+		for ( let i = 0; wall && i < 3 && this.goesThrough?.( ownE, ownN, wall ); i ++ ) wall = this.wallAhead( ve / v, vn / v, v * dt );
 		const travel = wall ? wall.travel : v * dt;
 		this.east += ve / v * travel;
 		this.north += vn / v * travel;

@@ -400,6 +400,13 @@ export function startDamage() {
 			state.holes ++;
 
 		},
+		// A wall gone through at `into` m/s: only its pieces, thrown on ahead, and its glass.
+		through( at, normal, into ) {
+
+			throwChunks( at, normal, Math.max( SMASH, into ) );
+			throwGlass( at, normal, into, 1.2 );
+
+		},
 		// Scraped along one: a scuff every stride.
 		scrape( at, normal ) {
 
