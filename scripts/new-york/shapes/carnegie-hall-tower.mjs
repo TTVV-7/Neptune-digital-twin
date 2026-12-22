@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // Carnegie Hall Tower: a thin slab of the hall's own brown brick, with a band of darker brick every few floors and a wide
 // open cornice of dark green steel at the top. These are added to the mapped tower.
-const steel = { finish: 'metal', wall: '#2f3f3a' }, band = { finish: 'stone', wall: '#80644d' };
+const steel = { finish: 'metal', wall: '#2f3f3a' }, band = { finish: 'stone', wall: '#7d6a5a' };
 export default {
 	id: 'carnegie-hall-tower', at: [ 40.764791, - 73.979692 ], heading: 28.9, own: true, pieces: [
 		...[ 44, 62.5, 81, 99.5, 118, 136.5, 155, 173.5, 192, 210.5 ].map( y => ( { ring: box( - 11, - 4.6, 35.1, 12.7 ), y: [ y, y + 1.1 ], ...band } ) ),

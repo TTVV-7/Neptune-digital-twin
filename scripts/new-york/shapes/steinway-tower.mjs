@@ -4,7 +4,7 @@ import { box } from '../shape.mjs';
 // cream terracotta and bronze up the two sides, and a south face that steps back in ever shorter steps to nothing.
 const STEPS = [ [ - 7.1, 200 ], [ - 5.2, 248 ], [ - 3.6, 283 ], [ - 1.8, 308 ], [ 0, 328 ], [ 1.7, 343 ], [ 3.4, 358 ], [ 5, 373 ], [ 6.7, 383 ], [ 8.6, 393 ], [ 10.4, 405 ], [ 11.9, 417 ], [ 13.5, 435 ] ];
 const NORTH = 18, HALF = 9;
-const glass = { style: 'glass_fins', wall: '#a9a294', glass: 'sky', floor: 4.6, bay: 3 };
+const glass = { style: 'glass_fins', wall: '#a9a294', glass: 'smoke', floor: 4.6, bay: 3 };
 const ribs = { style: 'piers_glass', wall: '#ddd0ba', glass: 'bronze', floor: 4.6, bay: 1.65 }, bronze = { finish: 'metal', wall: '#8a6a43' };
 const upright = ( ring, y, look ) => ( { ring, y, top: ring, ...look } );
 

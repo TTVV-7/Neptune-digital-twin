@@ -3,7 +3,7 @@ import { box } from '../shape.mjs';
 // VIA 57 West: a pyramid with one corner pulled up. A block round a green court whose roof is one warped sheet,
 // low on three corners and 142 m high over the north-east one, so it sails up from the river.
 const X0 = - 29.4, X1 = 29.3, Z0 = - 74.8, Z1 = 75.3, LOW = 14, HIGH = 128, U = [ 0.31, 0.68 ], V = [ 0.127, 0.87 ];	// (the court's sides, as shares across and along)
-const steel = { style: 'eggcrate', wall: '#c9cfd2', glass: 'grey', floor: 3.55, bay: 3.6 };
+const steel = { style: 'eggcrate', wall: '#bdc4c7', glass: 'grey', floor: 3.55, bay: 3.6 };
 const at = ( [ u, v ] ) => [ X0 + ( X1 - X0 ) * u, Z0 + ( Z1 - Z0 ) * v ], y = t => LOW + HIGH * t;
 // (The sheet is LOW + HIGH u v metres up: at share t of its rise a wing is what's left of it where u v is over t.)
 const wing = ( u0, u1, v0, v1 ) => {

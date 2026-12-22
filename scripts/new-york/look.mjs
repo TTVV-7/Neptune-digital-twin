@@ -21,7 +21,6 @@ const { buildPlace } = await import( '../../src/drive-app/city/place.js' );
 const looks = await compileLooks( options.folder ? { folder: options.folder } : {} );
 const elevation = async url => { const { data, info } = await sharp( Buffer.from( await ( await fetch( url ) ).arrayBuffer() ) ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } ); return { width: info.width, height: info.height, data, bytes: 0 }; };
 const cells = [];
-console.log( 'look.mjs: the fault that put every sunny wall in shade is fixed in build.js since 18:58 (all clockwise rings are turned round there). Walls in the sun now come out about as light as their colour: check again any colour picked before then, and aim at the wall in full sun in the photo. For a last check, beside.mjs <name>.pose.json <photo> out.jpg --sun 225 draws the whole city from a skyline photo\'s spot (seen/ in the scratchpad: esb-000 to esb-330, wtc-gwb, wtc-hudson).' );	// TEMPORARY
 for ( const [ k, name ] of names.entries() ) {
 
 	const b = find( list, name );
@@ -29,8 +28,9 @@ for ( const [ k, name ] of names.entries() ) {
 	const at = spotOf( b ), ring = cornersOf( b ).map( q => metres( at, q ) ), around = Number( options.around ?? 0 );
 	const wide = Math.max( ...ring.map( q => Math.hypot( ...q ) ) );
 	const { city } = await buildPlace( { lat: at[ 0 ], lon: at[ 1 ], half: Math.ceil( wide + around + 60 ), name: 'studio', decodeElevation: elevation, looks } );
-	// (Its own pieces: those whose middle is over it; or all within `around` of it.)
-	const mine = city.buildings.filter( ( [ flat ] ) => { let x = 0, y = 0; for ( let i = 0; i < flat.length; i += 2 ) { x += flat[ i ] / 5 / flat.length; y += flat[ i + 1 ] / 5 / flat.length; } return inside( ring, x, y ) || ( around ? Math.hypot( x, y ) < wide + around : Math.hypot( x, y ) < 3 ); } );
+	// (Its own pieces: its shape's, those whose middle is over it, or all within `around` of it.)
+	const first = looks.shapes.flatMap( s => { const [ x, y ] = metres( at, s.at ); return inside( ring, x, y ) || Math.hypot( x, y ) < 3 ? s.pieces.map( ( [ [ e, n ] ] ) => [ x + e / 10, y + n / 10 ] ) : []; } );
+	const mine = city.buildings.filter( ( [ flat ] ) => { let x = 0, y = 0; for ( let i = 0; i < flat.length; i += 2 ) { x += flat[ i ] / 5 / flat.length; y += flat[ i + 1 ] / 5 / flat.length; } return inside( ring, x, y ) || first.some( ( [ e, n ] ) => Math.hypot( flat[ 0 ] / 10 - e, flat[ 1 ] / 10 - n ) < 0.3 ) || ( around ? Math.hypot( x, y ) < wide + around : Math.hypot( x, y ) < 3 ); } );
 	const own = mine.filter( ( [ flat ] ) => flat.some( ( v, i ) => i % 2 === 0 && inside( ring, v / 10, flat[ i + 1 ] / 10 ) ) ), top = Math.max( 8, ...own.map( e => e[ 2 ] / 10 ) );
 	const models = ( city.landmarks ?? [] ).filter( l => l.code && Math.hypot( ...l.at ) < wide + around + 10 ).map( l => ( { ...! existsSync( join( import.meta.dirname, `../../drive/public/cities/kit/icons/${ l.id }.glb` ) ) ? { code: l.id } : { url: `/cities/kit/icons/${ l.id }.glb` }, at: l.at, heading: l.heading } ) );
 	const fov = Number( options.fov ?? 40 ), high = Number( options.look ?? top * 0.5 ), span = Math.max( top, wide * 1.7 );

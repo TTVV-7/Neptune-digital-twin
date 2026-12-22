@@ -1,11 +1,12 @@
 [
-	{ "id": "7b4a9a6a-7c64-455f-9336-818c28b3b9dc", "name": "Metropolitan Life North Building", "at": [40.74151,-73.986488], "style": "rockefeller", "wall": "#fff3dc", "glass": "grey", "floor": 4.1, "bay": 4.6 },
+	{ "id": "7b4a9a6a-7c64-455f-9336-818c28b3b9dc", "name": "Metropolitan Life North Building", "at": [40.74151,-73.986488], "style": "rockefeller", "wall": "#eaddc6", "glass": "grey", "floor": 4.1, "bay": 4.6 },
 	{ "id": "b18449f2-96d4-420f-b1c9-55ff72adfab0", "name": "41 Madison", "at": [40.742343,-73.986225], "style": "mies", "wall": "#4a4440", "glass": "black", "floor": 3.9, "bay": 2.8 },
-	{ "id": "cfaf98fe-fbf7-4f8b-8b37-4dde795c70c9", "name": "B. Altman", "at": [40.748519,-73.98364], "style": "civic", "wall": "#fbf0da", "glass": "smoke", "floor": 5.2, "bay": 5.0 },
-	{ "id": "28009413-ed12-42d7-9a44-8de78c34df08", "name": "Gift Building", "at": [40.743583,-73.987566], "style": "loft", "wall": "#c9876a", "glass": "smoke", "floor": 3.9, "bay": 4.8 },
-	{ "id": "5f048dab-7c4e-4f4a-bc01-381d785f20c6", "name": "200 Fifth Avenue", "at": [40.742105,-73.989833], "style": "loft", "wall": "#fdf3df", "glass": "smoke", "floor": 4.1, "bay": 5.6 },
-	{ "id": "7412f3fd-40a2-4b50-adf6-f349bceaccd8", "name": "Cooper Union Foundation Building", "at": [40.729387,-73.990466], "style": "cast_iron", "wall": "#b88a70", "glass": "smoke", "floor": 5.4, "bay": 5.2 },
-	{ "id": "62576fbe-0cc3-4d66-a37d-1d7d7a5a54cb", "name": "Starrett-Lehigh Building", "at": [40.751515,-74.006385], "style": "ribbon", "wall": "#c2a588", "glass": "smoke", "floor": 4.7, "bay": 5.4 },
-	{ "id": "7e21060f-d4ae-4bc1-89f7-766cd0f965e8", "name": "111 Eighth Avenue", "at": [40.741541,-74.00363], "style": "loft", "wall": "#b57d62", "glass": "smoke", "floor": 4.6, "bay": 6.4 },
-	{ "id": "51b23753-d363-4411-b658-ad8d554c151e", "name": "Chelsea Market", "at": [40.742559,-74.006052], "style": "tenement", "wall": "#c07a60", "glass": "smoke", "floor": 4.2, "bay": 4.6 }
+	{ "id": "cfaf98fe-fbf7-4f8b-8b37-4dde795c70c9", "name": "B. Altman", "at": [40.748519,-73.98364], "style": "civic", "wall": "#e9dcc5", "glass": "smoke", "floor": 5.2, "bay": 5.0 },
+	{ "id": "28009413-ed12-42d7-9a44-8de78c34df08", "name": "Gift Building", "at": [40.743583,-73.987566], "style": "loft", "wall": "#b5806a", "glass": "smoke", "floor": 3.9, "bay": 4.8 },
+	{ "id": "5f048dab-7c4e-4f4a-bc01-381d785f20c6", "name": "200 Fifth Avenue", "at": [40.742105,-73.989833], "style": "loft", "wall": "#e6d9c2", "glass": "smoke", "floor": 4.1, "bay": 5.6 },
+	{ "id": "7412f3fd-40a2-4b50-adf6-f349bceaccd8", "name": "Cooper Union Foundation Building", "at": [40.729387,-73.990466], "style": "cast_iron", "wall": "#a87b63", "glass": "smoke", "floor": 5.4, "bay": 5.2 },
+	{ "id": "62576fbe-0cc3-4d66-a37d-1d7d7a5a54cb", "name": "Starrett-Lehigh Building", "at": [40.751515,-74.006385], "style": "ribbon", "wall": "#b3987f", "glass": "smoke", "floor": 4.7, "bay": 5.4 },
+	{ "id": "7e21060f-d4ae-4bc1-89f7-766cd0f965e8", "name": "111 Eighth Avenue", "at": [40.741541,-74.00363], "style": "loft", "wall": "#a9806a", "glass": "smoke", "floor": 4.6, "bay": 6.4 },
+	{ "id": "51b23753-d363-4411-b658-ad8d554c151e", "name": "Chelsea Market", "at": [40.742559,-74.006052], "style": "tenement", "wall": "#a0654f", "glass": "smoke", "floor": 4.2, "bay": 4.6 },
+	{ "id": "27d7a3ed-e3e9-429a-8e33-64e65e21d060", "name": "Mercantile Building (10 East 40th Street)", "at": [40.751539, -73.981212], "style": "deco", "wall": "#c4b499", "roof": "#8fc4a6" }
 ]

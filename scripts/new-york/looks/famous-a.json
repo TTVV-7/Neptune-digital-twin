@@ -1,3 +1,4 @@
 [
-	{"id": "94895c93-b3e9-47fa-b669-9c09e6a492e1", "name": "Eleven Times Square", "at": [40.756672, -73.989698], "style": "glass_dark", "wall": "#6f7a82", "glass": "smoke", "floor": 4.2, "bay": 3}
+	{"id": "94895c93-b3e9-47fa-b669-9c09e6a492e1", "name": "Eleven Times Square", "at": [40.756672, -73.989698], "style": "glass_dark", "wall": "#6f7a82", "glass": "smoke", "floor": 4.2, "bay": 3},
+	{"id": "41708550-5fac-4a41-bc0a-c255a6297e6c", "name": "One Astor Plaza (1515 Broadway)", "at": [40.757862, -73.986291], "style": "piers_glass", "wall": "#4a4744", "glass": "black", "floor": 3.9, "bay": 2.6}
 ]

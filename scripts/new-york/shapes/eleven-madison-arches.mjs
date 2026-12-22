@@ -2,7 +2,7 @@ import { box } from '../shape.mjs';
 
 // Eleven Madison (the Metropolitan Life North Building): the map's stepped stump stands as it is; these are the tall
 // arched porches cut in its four corners.
-const stone = { finish: 'stone', wall: '#ded5c3' }, dark = { finish: 'stone', wall: '#2f2f2f' };
+const stone = { finish: 'stone', wall: '#d5cab5' }, dark = { finish: 'stone', wall: '#2f2f2f' };
 const X = [ - 29.4, 29.7 ], Z = [ - 63.9, 63.8 ];
 // A piece on a wall that faces along x (or z), from u0 to u1 m along it.
 const on = ( along, wall, s, u0, u1, out ) => along ? box( wall - s, u0, wall + s * out, u1 ) : box( u0, wall - s, u1, wall + s * out );

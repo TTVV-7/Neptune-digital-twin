@@ -3,7 +3,7 @@ import { box, cut, loft, round } from '../shape.mjs';
 // Hearst Tower: glass in a web of big steel triangles, four floors to each, whose corners go in and out like a
 // row of beaks; it stands inside the six cast-stone storeys of 1928, with their tall columns.
 const X0 = - 20, X1 = 19.4, Z0 = - 26, Z1 = 24.8, FROM = 34, ROW = 16.4, ROWS = 9;
-const steel = { finish: 'metal', wall: '#ccd2d5' }, stone = '#d2c6aa';
+const steel = { finish: 'metal', wall: '#ccd2d5' }, stone = '#cfc6b2';
 const glass = { style: 'glass_fins', wall: '#7f8b90', glass: 'smoke', floor: 4.1, bay: 3.2 };
 const level = v => FROM + v * ROW;
 // (At every other level the corners are cut off by half a triangle.)
@@ -32,7 +32,7 @@ const web = ( a, b, n ) => {
 };
 const [ A, B, C, D ] = box( X0, Z0, X1, Z1 );
 const foot = [ [ - 30.8, - 27.9 ], [ 29.8, - 27.9 ], [ 29.6, 27.5 ], [ 25.3, 31 ], [ - 26.3, 31 ], [ - 30.8, 27.5 ] ];
-const column = ( x, z, to ) => ( { ring: round( x, z, 1.1, 1.1, 8 ), y: [ 0, to ], top: round( x, z, 0.9, 0.9, 8 ), finish: 'stone', wall: '#d8cdb4' } );
+const column = ( x, z, to ) => ( { ring: round( x, z, 1.1, 1.1, 8 ), y: [ 0, to ], top: round( x, z, 0.9, 0.9, 8 ), finish: 'stone', wall: '#d4ccba' } );
 
 export default {
 	id: 'hearst-tower', at: [ 40.766572, - 73.983634 ], heading: 29, pieces: [
