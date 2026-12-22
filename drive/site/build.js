@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { earthWords } from '../../src/drive-app/earth-free.js';
 import { cityUrl, SPOTS } from '../../src/drive-app/places.js';
 import { SPOTS_ON } from '../../src/drive-app/world-places.js';
 import { FREE_OFF_EARTH, OFF_EARTH, onWorld, OnWorld, PASS_WORLDS, TheWorld, WORLDS } from '../../src/drive-app/worlds.js';
@@ -62,14 +63,14 @@ for ( const id of OFF_EARTH ) if ( ! WORLD_SITES[ id ] ) throw new Error( `World
 // from its words, its places and the look; the Earth's places' pages from the other worlds' words
 // too (each lists them, with their lines).
 const SOURCES = {
-	home: [ 'drive/index.html', 'drive/site/places.js', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
-	places: [ 'drive/site/places.js', 'drive/site/build.js', 'drive/site/site.css', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
+	home: [ 'src/drive-app/earth-free.js', 'drive/index.html', 'drive/site/places.js', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
+	places: [ 'src/drive-app/earth-free.js', 'drive/site/places.js', 'drive/site/build.js', 'drive/site/site.css', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
 	world: id => [ `drive/site/${ id }.js`, 'drive/site/build.js', 'drive/site/site.css', `src/drive-app/${ id }-places.js` ],
 	topics: [ 'drive/site/build.js', 'drive/site/site.css', ...OFF_EARTH.map( id => `drive/site/${ id }.js` ) ],
-	searches: [ 'drive/site/topics.js' ],
-	cities: [ 'drive/site/cities.js' ],
-	languages: [ 'drive/site/languages.js' ],
-	legal: [ 'drive/site/legal.js' ],
+	searches: [ 'src/drive-app/earth-free.js', 'drive/site/topics.js' ],
+	cities: [ 'src/drive-app/earth-free.js', 'drive/site/cities.js' ],
+	languages: [ 'src/drive-app/earth-free.js', 'drive/site/languages.js' ],
+	legal: [ 'src/drive-app/earth-free.js', 'drive/site/legal.js' ],
 };
 // The footer's credit for the Earth's map and search (each other world's is its own: its `credit`).
 const EARTH_CREDIT = 'World Drive is an independent arcade driving game; it isn\'t made or endorsed by Google. City Drive is built from open map data, © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps. The real 3D Earth is Google\'s photorealistic 3D map. Map data © Google and its data providers; place search from Google Maps or OpenStreetMap, as each result says.';
@@ -173,7 +174,7 @@ export function sitePages( { when = lastChanged, contact = contactDetails() } = 
 
 		} ),
 	] );
-	return { pages: [ ...earthPages, ...topicPages, ...searchPages, ...cityPages, ...languagePages, ...legal, ...worldPages.flat() ], sitemap };
+	return { pages: [ ...earthPages, ...topicPages, ...searchPages, ...cityPages, ...languagePages, ...legal, ...worldPages.flat() ].map( page => ( { ...page, html: earthWords( page.html ) } ) ), sitemap };
 
 }
 
@@ -236,7 +237,7 @@ export function driveSite() {
 			if ( path?.startsWith( '/city/' ) || path?.startsWith( '/build/' ) ) return html;
 			const lists = [ [ '<!-- places -->', placesList ], ...OFF_EARTH.map( id => [ `<!-- ${ id } places -->`, () => worldPlacesList( id ) ] ) ];
 			for ( const [ list ] of lists ) if ( ! html.includes( list ) ) throw new Error( `drive/index.html has lost its ${ list } list` );
-			return lists.reduce( ( text, [ list, make ] ) => text.replace( list, make() ), html );
+			return earthWords( lists.reduce( ( text, [ list, make ] ) => text.replace( list, make() ), html ) );
 
 		},
 		configureServer( server ) {

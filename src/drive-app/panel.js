@@ -1,6 +1,7 @@
 import { searchPlaces } from './api.js';
 import { STREET_ONLY_DRIVE, rankedPlaces, searchCredit, streetOnly } from '../search-results.js';
 import { DEFAULT_RIDE } from './catalog.js';
+import { EARTH_ONCE } from './earth-free.js';
 import { cityCan, cityUrl, formatLatLon, parseLatLon, recentPlaces, SPOTS, storage } from './places.js';
 import { searchWorld, SPOTS_ON } from './world-places.js';
 import { pickSurprise } from './surprise-rules.js';
@@ -506,8 +507,8 @@ export function setUpPanel( { root, vehicles, flyTo, onDrive, onClearPin, onWorl
 		const how = can ? realEarth() : 'mine';
 		card.classList.toggle( 'city-first', can );
 		go.textContent = ! can ? 'Drive here' : how === 'pass' || how === 'mine' ? '⭐ Real 3D Earth' : 'Real 3D Earth';
-		if ( how === 'try' ) go.append( ' ', Object.assign( document.createElement( 'i' ), { textContent: '1 free try' } ) );
-		go.title = how === 'try' ? 'Google\'s 3D map of the real place: one free try, then with the Supporter Pass' : how === 'pass' ? 'Google\'s 3D map of the real place, with the Supporter Pass' : can ? 'Google\'s 3D map of the real place' + ( pinned.drivers ? ', where the others are driving' : '' ) : '';
+		if ( how === 'try' ) go.append( ' ', Object.assign( document.createElement( 'i' ), { textContent: EARTH_ONCE ? '1 free try' : '1 free today' } ) );
+		go.title = how === 'try' ? `Google's 3D map of the real place: ${ EARTH_ONCE ? 'one free try, then with' : 'one free drive a day, or 30 with' } the Supporter Pass` : how === 'pass' ? 'Google\'s 3D map of the real place, with the Supporter Pass' : can ? 'Google\'s 3D map of the real place' + ( pinned.drivers ? ', where the others are driving' : '' ) : '';
 		city.hidden = ! can;
 		if ( ! can ) return;
 		city.href = cityUrl( pinned );

@@ -28,6 +28,7 @@ import { fileURLToPath } from 'node:url';
 import { after, before, describe, test } from 'node:test';
 import { measureLoad, serveDist } from './drive-static.mjs';
 import { startVite } from './worker-harness.mjs';
+import { EARTH_ONCE } from '../src/drive-app/earth-free.js';
 import { WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { PLACES } from '../drive/site/places.js';
 import { CITIES } from '../drive/site/cities.js';
@@ -639,7 +640,9 @@ describe( 'what search engines read', () => {
 
 			// (Without the footer, whose credit names Google's map on every page.)
 			const text = textOf( html.replace( /<footer>[\s\S]*?<\/footer>/g, '' ) );
-			if ( /photorealistic 3D/.test( text ) && ! LANGUAGES.some( ( { code } ) => path === `/${ code }/` ) && ( path === '/' || path.startsWith( '/drive' ) || own.includes( path ) ) ) assert.match( text, /one free try|Supporter Pass|One free try/, path );
+			if ( /photorealistic 3D/.test( text ) && ! LANGUAGES.some( ( { code } ) => path === `/${ code }/` ) && ( path === '/' || path.startsWith( '/drive' ) || own.includes( path ) ) ) assert.match( text, EARTH_ONCE ? /one free try|Supporter Pass/i : /one free drive (?:on it )?a day|Supporter Pass/i, path );
+			// With a drive a day, no page still says there's one try (earth-free.js's DAILY_WORDS).
+			if ( ! EARTH_ONCE ) assert.doesNotMatch( text, /[Ff]ree tr(?:y|ies)\b(?! of the real 3D Earth on 21)|prueba gratis|zum Ausprobieren|un essai est offert|teste grátis|una prova è|jedna próba/, path );
 			assert.doesNotMatch( metaOf( html, 'description' ), /photorealistic 3D[^.]*\. Free/i, path );
 
 		}

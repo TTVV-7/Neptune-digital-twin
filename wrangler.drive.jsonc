@@ -41,10 +41,10 @@
 		// quota on 3D Tiles root tileset requests must stay above this and the supporters' together.
 		"DAILY_VISITS": "1200",
 		"PER_VISITOR_DAILY": "1",
-		// "on": a free player has one free try of the real Earth for good, then the Supporter Pass
-		// (worker/drive/earth-try.js; City Drive is the free Earth). The caps here still hold for each
-		// first try. "off": PER_VISITOR_DAILY free drives every day, as before 2026-12-21.
-		"EARTH_TRY_ONCE": "on",
+		// (Whether that is a free drive every day or one free try ever is EARTH_ONCE in
+		// src/drive-app/earth-free.js, for the Worker, the game and the pages together.)
+		// Kept here empty, not left out: keep_vars would leave the live Worker's old "on" in place.
+		"EARTH_TRY_ONCE": "",
 		// A free player signed in is counted by their account (PER_VISITOR_DAILY each), and an address
 		// may have this many such Earth drives a day in all (its signed-out one among them), so one
 		// player on a shared address (a household's, a school's, a phone carrier's) doesn't use up the
