@@ -8,6 +8,7 @@ import { FENCE_STYLES } from './fences.js';
 import { bush, paintedMaterial } from './bushes.js';
 import { LEAVES } from './foliage.js';
 import { taken } from './lists.js';
+import { whole } from './slices.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -196,7 +197,10 @@ export class Copies {
 
 	}
 
-	build( group, cells, shadow = false, range = undefined ) {
+	build( ...args ) { whole( this.building( ...args ) ); }
+
+	// (A square at a time: slices.js.)
+	* building( group, cells, shadow = false, range = undefined ) {
 
 		const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), v = new Vector3(), euler = new Euler( 0, 0, 0, 'YXZ' ), colour = new Color();
 		for ( const [ key, list ] of this.lists ) {
@@ -219,6 +223,7 @@ export class Copies {
 			register( this, mesh, list );
 			cells.push( { mesh, list, range, half: this.size * 0.7, x: - ( cx + 0.5 ) * this.size, z: ( cy + 0.5 ) * this.size } );
 			group.add( mesh );
+			yield;
 
 		}
 
@@ -290,7 +295,10 @@ function makeBuildingTest( footprints ) {
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
  */
-export function buildDistrict( extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
+export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* districtParts( extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -551,8 +559,10 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	const yardTrees = [];
 	// What's laid on the yards' ground, for grass.js to keep off: [ east, north, heading, across, along ].
 	const paving = [];
+	let turn = 0;
 	for ( const f of footprints ?? [] ) {
 
+		if ( ++ turn % 8 === 0 ) yield;
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
 		const c = f.p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( f.p.length );
 		if ( skip?.( c.x, c.y ) ) continue;
@@ -933,12 +943,12 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	}
 
 	const cells = [];
-	box.build( group, cells );
-	shrub.build( group, cells );
-	cars.build( group, cells, true );
-	for ( const copies of Object.values( styled ) ) copies.build( group, cells, false, FENCES_NEAR );
+	yield* box.building( group, cells );
+	yield* shrub.building( group, cells );
+	yield* cars.building( group, cells, true );
+	for ( const copies of Object.values( styled ) ) yield* copies.building( group, cells, false, FENCES_NEAR );
 	const before = cells.length;
-	plain.build( group, cells );
+	yield* plain.building( group, cells );
 	for ( const cell of cells.slice( before ) ) cell.from = FENCES_NEAR + cell.half;
 	// (Nothing here moves: no matrices to walk every frame.)
 	group.updateMatrixWorld = () => {};

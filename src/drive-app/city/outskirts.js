@@ -1,4 +1,4 @@
-// The country past a built place's square: the squares next to it, fetched and worked out in the
+// The country past a built place's square: the squares next to it, fetched, worked out and shaped in the
 // background (place-worker.js) as the car or the plane nears them, so the drive carries on over the edge
 // with no loading screen. Each is planted as it's built, and what's only seen from close by (parked cars,
 // shopfronts, flower beds) is set out as the ride comes near and put away behind it (dress.js).
@@ -6,9 +6,12 @@
 // joins; those far behind are let go.
 import { Vector3 } from 'three';
 import { useFastRaycast } from '../../raycast.js';
-import { buildOutskirt, roadGrid } from './build.js';
+import { addLandmarks, buildOutskirt, roadGrid } from './build.js';
 import { furnishSquare, plantSquare, rideIn } from './dress.js';
 import { buildPlace } from './place.js';
+import { makeBeside } from './square-maker.js';
+import { slowly } from './slices.js';
+import { raiseParts } from './square-shapes.js';
 import { tileCity } from './tiles.js';
 
 const R = 6371008.8;
@@ -82,44 +85,28 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	const g = data.ground;
 	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
-	let ready = [], colliders = [], busy = false, dressing = false, gone = false, last = - Infinity, id = 0, limit = Infinity;
+	let ready = [], colliders = [], busy = false, dressing = false, gone = false, last = - Infinity, limit = Infinity;
 	const room = ( small ? ROOM.small : ROOM.large ) * ( tight ? 0.5 : 1 ) * 1048576;
 	const local = new Vector3(), camera0 = new Vector3();
 
-	// The map's part, in a worker; on the page itself where that fails.
-	let worker = null, workerDead = false;
-	const asked = new Map();
-	const fetchSquare = ask => new Promise( ( resolve, reject ) => {
+	// Its map and its shapes, made in the background (square-maker.js); on the page itself where that can't be.
+	const core = { cos, shift, region: data.region, kit: { region: data.region, styles: data.styles, origin: data.origin }, look };
+	const makeSquare = async ask => {
 
-		if ( ! worker && ! workerDead ) try {
+		try {
 
-			worker = new Worker( new URL( './place-worker.js', import.meta.url ), { type: 'module' } );
-			worker.onmessage = ( { data: answer } ) => {
+			const { city, made } = await makeBeside( ask, core );
+			return { city, raise: () => slowly( raiseParts( city, made, { look } ), { pause: async () => { await pause(); return true; } } ) };
 
-				const waiting = asked.get( answer.id );
-				asked.delete( answer.id );
-				if ( answer.error ) waiting?.reject( new Error( answer.error ) ); else waiting?.resolve( answer.city );
+		} catch ( err ) {
 
-			};
-			worker.onerror = () => {
+			if ( ! err.noWorker ) throw err;
+			const { city } = await buildPlace( { lat: ask.lat, lon: ask.lon, half: ask.half, name: 'Outskirts', decodeElevation, cos, region: data.region, shift: { ...shift, dx: - ask.dx, dy: - ask.dy } } );
+			return { city, raise: null };
 
-				workerDead = true;
-				worker = null;
-				for ( const [ , waiting ] of asked ) waiting.retry();
-				asked.clear();
+		}
 
-			};
-			worker.postMessage( { core: { cos, shift, region: data.region } } );
-
-		} catch { workerDead = true; worker = null; }
-
-		const here = () => buildPlace( { lat: ask.lat, lon: ask.lon, half: ask.half, name: 'Outskirts', decodeElevation, cos, region: data.region, shift: { ...shift, dx: - ask.dx, dy: - ask.dy } } ).then( made => resolve( made.city ), reject );
-		if ( ! worker ) { here(); return; }
-		const n = ++ id;
-		asked.set( n, { resolve, reject, retry: here } );
-		worker.postMessage( { id: n, ...ask } );
-
-	} );
+	};
 
 	const pause = () => new Promise( resolve => setTimeout( resolve, 40 ) );
 	const centre = ( i, j ) => [ - H + ( i + 0.5 ) * S, - H + ( j + 0.5 ) * S ];
@@ -140,10 +127,11 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		const began = performance.now();
 		try {
 
-			const city = await fetchSquare( { lat: lat0 + tile.dy / R * 180 / Math.PI, lon: lon0 + tile.dx / ( R * cos ) * 180 / Math.PI, half: S / 2, dx: tile.dx, dy: tile.dy } );
+			const { city, raise } = await makeSquare( { lat: lat0 + tile.dy / R * 180 / Math.PI, lon: lon0 + tile.dx / ( R * cos ) * 180 / Math.PI, half: S / 2, dx: tile.dx, dy: tile.dy } );
 			if ( gone || tile.dropped ) return;
 			const fetched = performance.now() - began;
-			const built = await buildOutskirt( city, { look, pause } );
+			const built = raise ? await raise() : await buildOutskirt( city, { look, pause } );
+			if ( raise ) { await addLandmarks( city, built.colliders, built.heightAt ); await pause(); }
 			if ( gone || tile.dropped ) { built.group.traverse( o => o.geometry?.dispose() ); return; }
 			const { group } = built;
 			group.position.set( - tile.dx, 0, tile.dy );
@@ -358,7 +346,6 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		dispose() {
 
 			gone = true;
-			worker?.terminate();
 			for ( const [ key, tile ] of [ ...tiles ] ) drop( key, tile );
 			list();
 

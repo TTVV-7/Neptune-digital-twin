@@ -1,4 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three';
+import { Numbers } from './lists.js';
+import { whole } from './slices.js';
 import { HIGH, PLATFORM, SLAB, STAIR, TRACK } from './underground.js';
 
 // What's under the ground, built (underground.js works out where it is): the road tunnels, the ramps
@@ -447,7 +449,10 @@ class Signs {
  * @returns { group (solid), cover (only seen), count, tubes, openings (what's cut out of the ground),
  *   zone( x, y, h ) => where in the underground that is, or null }
  */
-export function buildTunnels( city, at = () => 0 ) {
+export const buildTunnels = ( ...args ) => whole( tunnelParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* tunnelParts( city, at = () => 0 ) {
 
 	const group = new Group(), cover = new Group();
 	group.name = 'tunnels';
@@ -472,6 +477,7 @@ export function buildTunnels( city, at = () => 0 ) {
 
 	for ( const tube of tubes ) {
 
+		yield;
 		const { kind, high, half, points, sides, along, out, roofed, laid } = tube, lamps = LAMPS[ kind ];
 		const n = points.length, style = kind === 'hall' ? [ ...tube.name ?? '' ].reduce( ( s, ch ) => s + ch.charCodeAt( 0 ), 0 ) % 4 : 0;
 		// (Two tubes that share a floor for a way: a hair apart, so they don't flicker.)
@@ -683,6 +689,7 @@ export function buildTunnels( city, at = () => 0 ) {
 	const lining = liningMaterial();
 	for ( const { solid, seen, roof } of chunks.values() ) {
 
+		yield;
 		if ( solid.index.length ) group.add( solid.mesh( lining, 'tunnel-lining' ) );
 		if ( seen.index.length ) cover.add( seen.mesh( lining, 'tunnel-fittings' ) );
 		// (Solid from under only: a look down for the ground goes through it.)
@@ -892,14 +899,25 @@ export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat
 	if ( ! openings.length || ! position ) return 0;
 	const cells = binned( openings ), index = geometry.index, corners = index ? index.count : position.count;
 	const names = Object.keys( geometry.attributes ), extra = Object.fromEntries( names.map( n => [ n, [] ] ) );
-	const kept = [];
+	// (Nearly every triangle of a city's is nowhere near an opening: those are only looked at, as plain
+	// numbers, and what's kept isn't written down till something's cut.)
+	const simple = ! position.isInterleavedBufferAttribute && ! position.normalized, step = simple ? position.itemSize : 3;
+	const from = simple ? position.array : Float32Array.from( { length: position.count * 3 }, ( _, i ) => position.getComponent( Math.floor( i / 3 ), i % 3 ) ), order = index?.array ?? null, ids = [ 0, 0, 0 ], x = [ 0, 0, 0 ], y = [ 0, 0, 0 ];
+	const all = [ Infinity, Infinity, - Infinity, - Infinity ];
+	for ( const { box } of openings ) { all[ 0 ] = Math.min( all[ 0 ], box[ 0 ] ); all[ 1 ] = Math.min( all[ 1 ], box[ 1 ] ); all[ 2 ] = Math.max( all[ 2 ], box[ 2 ] ); all[ 3 ] = Math.max( all[ 3 ], box[ 3 ] ); }
+	const kept = new Numbers( Uint32Array );
+	const start = upTo => { const at = kept.add( upTo ); for ( let i = 0; i < upTo; i ++ ) kept.list[ at + i ] = order ? order[ i ] : i; };
 	let added = position.count, touched = 0;
 	const near = new Set();
 	for ( let t = 0; t < corners; t += 3 ) {
 
-		const ids = index ? [ index.getX( t ), index.getX( t + 1 ), index.getX( t + 2 ) ] : [ t, t + 1, t + 2 ];
-		const x = ids.map( i => - position.getX( i ) ), y = ids.map( i => position.getZ( i ) );
-		const x0 = Math.min( ...x ), x1 = Math.max( ...x ), y0 = Math.min( ...y ), y1 = Math.max( ...y );
+		const i0 = order ? order[ t ] : t, i1 = order ? order[ t + 1 ] : t + 1, i2 = order ? order[ t + 2 ] : t + 2;
+		const xa = - from[ i0 * step ], xb = - from[ i1 * step ], xc = - from[ i2 * step ], ya = from[ i0 * step + 2 ], yb = from[ i1 * step + 2 ], yc = from[ i2 * step + 2 ];
+		const x0 = Math.min( xa, xb, xc ), x1 = Math.max( xa, xb, xc ), y0 = Math.min( ya, yb, yc ), y1 = Math.max( ya, yb, yc );
+		let by = false;
+		if ( x1 > all[ 0 ] && x0 < all[ 2 ] && y1 > all[ 1 ] && y0 < all[ 3 ] ) for ( let cx = Math.floor( x0 / C ), cx1 = Math.floor( x1 / C ), cy1 = Math.floor( y1 / C ); cx <= cx1 && ! by; cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= cy1 && ! by; cy ++ ) by = cells.has( ( cx + 32768 ) * 65536 + cy + 32768 );
+		if ( ! by ) { if ( touched ) kept.three( i0, i1, i2 ); continue; }
+		ids[ 0 ] = i0; ids[ 1 ] = i1; ids[ 2 ] = i2; x[ 0 ] = xa; x[ 1 ] = xb; x[ 2 ] = xc; y[ 0 ] = ya; y[ 1 ] = yb; y[ 2 ] = yc;
 		near.clear();
 		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) for ( const o of cells.get( cellOf( cx * C + 1, cy * C + 1 ) ) ?? [] ) if ( o.box[ 0 ] < x1 && o.box[ 2 ] > x0 && o.box[ 1 ] < y1 && o.box[ 3 ] > y0 ) near.add( o );
 		const h = near.size ? ( position.getY( ids[ 0 ] ) + position.getY( ids[ 1 ] ) + position.getY( ids[ 2 ] ) ) / 3 : 0;
@@ -951,8 +969,8 @@ export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat
 
 		}
 
-		if ( ! hit ) { kept.push( ...ids ); continue; }
-		touched ++;
+		if ( ! hit ) { if ( touched ) kept.three( i0, i1, i2 ); continue; }
+		if ( ! touched ++ ) start( t );
 		for ( const piece of pieces ) {
 
 			const first = added;
@@ -963,7 +981,7 @@ export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat
 
 			}
 
-			for ( let k = 1; k + 1 < piece.length; k ++ ) kept.push( first, first + k, first + k + 1 );
+			for ( let k = 1; k + 1 < piece.length; k ++ ) kept.three( first, first + k, first + k + 1 );
 
 		}
 
@@ -979,7 +997,7 @@ export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat
 
 	}
 
-	geometry.setIndex( new BufferAttribute( new Uint32Array( kept ), 1 ) );
+	geometry.setIndex( new BufferAttribute( kept.taken(), 1 ) );
 	return touched;
 
 }

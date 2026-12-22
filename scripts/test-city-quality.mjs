@@ -85,6 +85,18 @@ test( 'out of Low Power Mode and too slow: noticed, and stepped down', () => {
 
 } );
 
+test( 'the odd long frame costs a computer nothing: only slow drawing does', () => {
+
+	let n = 0;
+	const hitching = phone( { up: false, start: 0, drawn: () => ++ n % 40 ? 16.7 : 380 } );
+	hitching.run( 120 );
+	assert.equal( hitching.quality.level, 0 );
+	const slow = phone( { up: false, start: 0, drawn: level => level >= 2 ? 16.7 : ++ n % 20 ? 27 : 200 } );
+	slow.run( 60 );
+	assert.equal( slow.quality.level, 2 );
+
+} );
+
 test( 'loading isn\'t held against it', () => {
 
 	const p = phone( { drawn: () => 60 } );

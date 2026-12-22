@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
-import { taken } from './lists.js';
+import { Numbers, taken } from './lists.js';
 
 // Sidewalks for a place built from the open map (place.js), which has only its streets' middle lines and
 // widths: kerbs a hand high with a gutter, rounded at the corners, cut open wherever another street comes
@@ -99,7 +99,9 @@ export function streetField( roads, at ) {
 	const edgeOf = ( s, x, y ) => {
 
 		const dx = x - s.ax, dy = y - s.ay, t = Math.min( s.long, Math.max( 0, dx * s.ux + dy * s.uy ) );
-		return Math.hypot( dx - s.ux * t, dy - s.uy * t ) - s.half;
+		const ox = dx - s.ux * t, oy = dy - s.uy * t;
+		// (Not Math.hypot: this is asked millions of times, and that's ten times slower.)
+		return Math.sqrt( ox * ox + oy * oy ) - s.half;
 
 	};
 	// { edge: m out from the kerb (less than 0: on a street), walk: m out from a street that has
@@ -127,7 +129,7 @@ export function streetField( roads, at ) {
 			if ( across < 0.45 ) continue;
 			const r = ( o.half < 2.95 || s.half < 2.95 ? ROUND_ALLEY : ROUND ) * Math.min( 1, ( across - 0.45 ) / 0.35 );
 			const d = edgeOf( o, x, y );
-			if ( d < r && best < r && d > - 1.5 ) edge = Math.min( edge, r - Math.hypot( r - best, r - d ) );
+			if ( d < r && best < r && d > - 1.5 ) edge = Math.min( edge, r - Math.sqrt( ( r - best ) * ( r - best ) + ( r - d ) * ( r - d ) ) );
 
 		}
 
@@ -263,6 +265,13 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 
 	}
 
+	return { town, lived, ...samplerOf( ground ) };
+
+}
+
+// What any of the ground's lists says at a spot, between its points.
+function samplerOf( { columns, rows, spacing, west, north } ) {
+
 	const sample = ( list, e, y, size = 1, k = 0 ) => {
 
 		const c = Math.min( Math.max( ( e - west ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( north - y ) / spacing, 0 ), rows - 1.001 );
@@ -272,7 +281,21 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 
 	};
 
-	return { town, lived, sample };
+	// The first `size` of a list's numbers a point there, into `into` from `first` on.
+	const samples = ( list, e, y, size, into, first, only = size ) => {
+
+		const c = Math.min( Math.max( ( e - west ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( north - y ) / spacing, 0 ), rows - 1.001 );
+		const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = ( r0 * columns + c0 ) * size, down = columns * size, near = fc + fr <= 1;
+		for ( let k = 0; k < only; k ++ ) {
+
+			const a = list[ i + k ], b = list[ i + size + k ], d = list[ i + down + k ], g = list[ i + down + size + k ];
+			into[ first + k ] = near ? a + ( b - a ) * fc + ( d - a ) * fr : g + ( d - g ) * ( 1 - fc ) + ( b - g ) * ( 1 - fr );
+
+		}
+
+	};
+
+	return { sample, samples };
 
 }
 
@@ -454,9 +477,10 @@ class Sheet {
 
 	constructor( extra ) {
 
-		this.position = [];
-		this.normal = [];
-		this.extra = extra.map( ( [ name, size ] ) => ( { name, size, list: [] } ) );
+		this.position = new Numbers();
+		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
+		this.normal = new Numbers( Int8Array );
+		this.extra = extra.map( ( [ name, size ] ) => ( { name, size, list: new Numbers() } ) );
 
 	}
 
@@ -466,15 +490,25 @@ class Sheet {
 
 		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ], vx = c[ 0 ] - a[ 0 ], vy = c[ 1 ] - a[ 1 ], vz = c[ 2 ] - a[ 2 ];
 		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-		const long = Math.hypot( nx, ny, nz );
+		const long = Math.sqrt( nx * nx + ny * ny + nz * nz );
 		if ( long < 1e-6 ) return;
-		if ( face ? nx * face[ 0 ] + nz * face[ 1 ] < 0 : ny < 0 ) { [ b, c ] = [ c, b ]; nx = - nx; ny = - ny; nz = - nz; }
-		for ( const p of [ a, b, c ] ) {
+		if ( face ? nx * face[ 0 ] + nz * face[ 1 ] < 0 : ny < 0 ) { const d = b; b = c; c = d; nx = - nx; ny = - ny; nz = - nz; }
+		nx = Math.round( nx / long * 127 ); ny = Math.round( ny / long * 127 ); nz = Math.round( nz / long * 127 );
+		this.corner( a, nx, ny, nz );
+		this.corner( b, nx, ny, nz );
+		this.corner( c, nx, ny, nz );
 
-			this.position.push( p[ 0 ], p[ 1 ], p[ 2 ] );
-			this.normal.push( nx / long, ny / long, nz / long, 0 );
-			let i = 3;
-			for ( const { size, list } of this.extra ) for ( let k = 0; k < size; k ++ ) list.push( p[ i ++ ] );
+	}
+
+	corner( p, nx, ny, nz ) {
+
+		this.position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
+		this.normal.four( nx, ny, nz, 0 );
+		const { extra } = this;
+		for ( let e = 0, i = 3; e < extra.length; e ++ ) {
+
+			const { size, list } = extra[ e ], at = list.add( size );
+			for ( let k = 0; k < size; k ++ ) list.list[ at + k ] = p[ i ++ ];
 
 		}
 
@@ -491,9 +525,7 @@ class Sheet {
 		if ( ! this.position.length ) return null;
 		const geometry = new BufferGeometry();
 		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
-		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
-		geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.from( this.normal, v => Math.round( v * 127 ) ), 4, true ) );
-		this.normal = [];
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 4, true ) );
 		for ( const extra of this.extra ) geometry.setAttribute( extra.name, new BufferAttribute( taken( extra, 'list' ), extra.size ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
@@ -506,11 +538,12 @@ class Sheet {
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
 function keep( ring, value, cut = null ) {
 
-	const out = [];
+	const out = [], count = ring.length;
 	let first = null;
-	for ( let i = 0; i < ring.length; i ++ ) {
+	for ( let i = 0, vb = count ? value( ring[ 0 ] ) : 0; i < count; i ++ ) {
 
-		const a = ring[ i ], b = ring[ ( i + 1 ) % ring.length ], va = value( a ), vb = value( b );
+		const a = ring[ i ], b = ring[ i + 1 === count ? 0 : i + 1 ], va = vb;
+		vb = value( b );
 		if ( va >= 0 ) out.push( a );
 		if ( va >= 0 !== vb >= 0 ) {
 
@@ -578,21 +611,35 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	// A verge's corner: the ground's look there (gravel at the edge of a street with no sidewalk).
 	const verge = ( x, y, h, s, gravel ) => {
 
-		const c = [ 0, 1, 2 ].map( k => built.sample( land.colour, x, y, 3, k ) ), w = [ 0, 1, 2, 3 ].map( k => built.sample( land.splat, x, y, 4, k ) );
+		// (Its place, colour (3 on), splat (6 on), and which way the street runs.)
+		const v = [ - x, h, y, 0, 0, 0, 0, 0, 0, 0, - s.ux, s.uy, 0 ];
+		built.samples( land.colour, x, y, 3, v, 3 );
+		built.samples( land.splat, x, y, 4, v, 6 );
 		// (In the middle of a town the paving comes right up to it.)
-		gravel *= 1 - 0.9 * Math.max( 0, 1 - w[ 0 ] - w[ 1 ] - w[ 2 ] - w[ 3 ] );
-		if ( gravel ) { const hold = 1 - gravel; for ( let k = 0; k < 4; k ++ ) w[ k ] *= hold; w[ 3 ] += gravel; c[ 0 ] += ( 0.36 - c[ 0 ] ) * gravel; c[ 1 ] += ( 0.33 - c[ 1 ] ) * gravel; c[ 2 ] += ( 0.28 - c[ 2 ] ) * gravel; }
-		return [ - x, h, y, ...c, ...w, - s.ux, s.uy, built.sample( land.lay, x, y, 3, 2 ) ];
+		if ( gravel ) gravel *= 1 - 0.9 * Math.max( 0, 1 - v[ 6 ] - v[ 7 ] - v[ 8 ] - v[ 9 ] );
+		if ( gravel ) { const hold = 1 - gravel; for ( let k = 6; k < 10; k ++ ) v[ k ] *= hold; v[ 9 ] += gravel; v[ 3 ] += ( 0.36 - v[ 3 ] ) * gravel; v[ 4 ] += ( 0.33 - v[ 4 ] ) * gravel; v[ 5 ] += ( 0.28 - v[ 5 ] ) * gravel; }
+		v[ 12 ] = built.sample( land.lay, x, y, 3, 2 );
+		return v;
 
 	};
 
-	const dirty = new Set();
-	const cellKey = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
+	// (The grid's squares to fill in, each listed once: marked on a sheet the size of the place, as there
+	// are hundreds of thousands. Past the sheet's edges there are none.)
+	const over = Math.ceil( Math.max( ...size ) / 2 / CELL ) + 48, wide = over * 2 + 2;
+	const marked = new Uint8Array( wide * wide ), squares = new Numbers( Int32Array );
+	const add = ( cx, cy ) => {
+
+		const at = ( cx + over ) * wide + cy + over;
+		if ( cx < - over || cx > over || cy < - over || cy > over || marked[ at ] ) return;
+		marked[ at ] = 1;
+		squares.two( cx, cy );
+
+	};
 	const mark = ( pts, pad ) => {
 
 		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
 		for ( const [ x, y ] of pts ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
-		for ( let cx = Math.floor( ( x0 - pad ) / CELL ); cx <= Math.floor( ( x1 + pad ) / CELL ); cx ++ ) for ( let cy = Math.floor( ( y0 - pad ) / CELL ); cy <= Math.floor( ( y1 + pad ) / CELL ); cy ++ ) dirty.add( cellKey( cx, cy ) );
+		for ( let cx = Math.floor( ( x0 - pad ) / CELL ); cx <= Math.floor( ( x1 + pad ) / CELL ); cx ++ ) for ( let cy = Math.floor( ( y0 - pad ) / CELL ); cy <= Math.floor( ( y1 + pad ) / CELL ); cy ++ ) add( cx, cy );
 
 	};
 
@@ -764,27 +811,31 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	for ( const [ x, y, dx, dy, half ] of field.short ) {
 
 		const long = Math.hypot( dx, dy ), px = - dy / long, py = dx / long;
-		for ( let d = 0; d <= long; d += CELL / 2 ) for ( const side of [ - 1, 1 ] ) for ( let o = half - 0.8; o < half + WALK + CELL / 2; o += CELL / 2 ) dirty.add( cellKey( Math.floor( ( x + dx * d / long + px * o * side ) / CELL ), Math.floor( ( y + dy * d / long + py * o * side ) / CELL ) ) );
+		for ( let d = 0; d <= long; d += CELL / 2 ) for ( const side of [ - 1, 1 ] ) for ( let o = half - 0.8; o < half + WALK + CELL / 2; o += CELL / 2 ) add( Math.floor( ( x + dx * d / long + px * o * side ) / CELL ), Math.floor( ( y + dy * d / long + py * o * side ) / CELL ) );
 
 	}
 
 	// --- round the junctions -----------------------------------------------------------------
 	// Every corner of the grid's squares there, asked once.
-	const corners = new Map();
+	// (Which of the answers is each corner's, 0 not asked yet; how far from an edge, Infinity nothing near, and from which stretch.)
+	const asked = new Uint32Array( wide * wide ), edges = new Numbers( Float64Array ), nearest = [];
+	edges.push( Infinity );
+	nearest.push( null );
 	const corner = ( cx, cy ) => {
 
-		const k = cellKey( cx, cy );
-		let c = corners.get( k );
-		if ( c === undefined ) {
+		const at = ( cx + over ) * wide + cy + over;
+		if ( ! asked[ at ] ) {
 
 			const q = field.near( cx * CELL, cy * CELL );
-			corners.set( k, c = q ? { edge: q.edge, s: q.s } : null );
+			asked[ at ] = nearest.push( q ? q.s : null ) - 1;
+			edges.push( q ? q.edge : Infinity );
 
 		}
 
-		return c;
+		return asked[ at ];
 
 	};
+	const FOUR = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];
 	const inStrip = ( x, y ) => {
 
 		for ( const s of field.listAt( x, y ) ) {
@@ -797,22 +848,18 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		return false;
 
 	};
-	for ( const k of dirty ) {
+	for ( let n = 0; n < squares.length; n += 2 ) {
 
-		const cx = Math.floor( k / 65536 ) - 32768, cy = k % 65536 - 32768;
-		const four = [ corner( cx, cy ), corner( cx + 1, cy ), corner( cx + 1, cy + 1 ), corner( cx, cy + 1 ) ];
-		if ( four.some( c => ! c ) ) continue;
-		if ( four.every( c => c.edge > WALK + VERGE ) ) continue;
-		if ( four.every( c => c.edge < - 1.2 ) && [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ].every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) ) continue;
+		const cx = squares.list[ n ], cy = squares.list[ n + 1 ];
+		const c0 = corner( cx, cy ), c1 = corner( cx + 1, cy ), c2 = corner( cx + 1, cy + 1 ), c3 = corner( cx, cy + 1 );
+		const e0 = edges.list[ c0 ], e1 = edges.list[ c1 ], e2 = edges.list[ c2 ], e3 = edges.list[ c3 ], far = Math.max( e0, e1, e2, e3 ), least = Math.min( e0, e1, e2, e3 );
+		if ( far === Infinity || least > WALK + VERGE ) continue;
+		if ( far < - 1.2 && FOUR.every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) ) continue;
 		// (One stretch's measure for all four, so the slabs' lines run straight through the square.)
-		const { s } = four.reduce( ( a, b ) => b.edge < a.edge ? b : a );
+		const s = nearest[ e0 === least ? c0 : e1 === least ? c1 : e2 === least ? c2 : c3 ];
 		const mx = ( cx + 0.5 ) * CELL, my = ( cy + 0.5 ) * CELL;
-		const ring = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ].map( ( [ i, j ], q ) => {
-
-			const x = ( cx + i ) * CELL, y = ( cy + j ) * CELL;
-			return [ x, y, four[ q ].edge, s.run + ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ];
-
-		} );
+		const spot = ( i, j, edge ) => { const x = ( cx + i ) * CELL, y = ( cy + j ) * CELL; return [ x, y, edge, s.run + ( x - s.ax ) * s.ux + ( y - s.ay ) * s.uy ]; };
+		const ring = [ spot( 0, 0, e0 ), spot( 1, 0, e1 ), spot( 1, 1, e2 ), spot( 0, 1, e3 ) ];
 		const walked = paved( s, mx, my ) || field.listAt( mx, my ).some( o => field.edgeOf( o, mx, my ) < WALK && paved( o, mx, my ) );
 		const foot = ( x, y ) => field.height( s, x, y );
 		// The asphalt the streets' own strips leave out.
@@ -826,10 +873,10 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 		}
 
-		const cut = [], over = keep( ring, p => p[ 2 ], cut );
-		if ( over.length > 2 ) {
+		const cut = [], out = keep( ring, p => p[ 2 ], cut );
+		if ( out.length > 2 ) {
 
-			const top = keep( over, p => WALK - p[ 2 ] ), beyond = keep( keep( over, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
+			const top = keep( out, p => WALK - p[ 2 ] ), beyond = keep( keep( out, p => p[ 2 ] - WALK ), p => WALK + VERGE - p[ 2 ] );
 			if ( top.length > 2 ) walks.fan( top.map( ( [ x, y, e, along ] ) => [ - x, topAt( s, x, y, e ), y, along, Math.max( e, 0.02 ) ] ) );
 			if ( beyond.length > 2 ) verges.fan( beyond.map( ( [ x, y, e ] ) => { const t = ( e - WALK ) / VERGE, h = topAt( s, x, y, WALK ) - 0.006; return verge( x, y, h + ( at( x, y ) + 0.01 - h ) * t, s, 0 ); } ) );
 
@@ -853,13 +900,21 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
 		test: onPavement( field, paved ),
-		count: { squares: dirty.size, walks: tiles[ 0 ], verges: tiles[ 1 ] },
+		count: { squares: squares.length / 2, walks: tiles[ 0 ], verges: tiles[ 1 ] },
 	};
 
 }
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
 const pavedBy = built => ( s, x, y ) => s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
+
+/** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
+export function pavementTest( roads, at, ground, { town, lived } ) {
+
+	let test = null;
+	return ( e, n ) => ( test ??= onPavement( streetField( roads, at ), pavedBy( { town, lived, ...samplerOf( ground ) } ) ) )( e, n );
+
+}
 
 // Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
 // buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
