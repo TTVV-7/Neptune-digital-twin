@@ -154,14 +154,14 @@ export function buildTraffic( fleet, net, at ) {
 		count: cars.length,
 		get clock() { return drivers.clock; },
 		// `driver`: the player's car (its east, north), which the others stop for; `walkers`: walkers.js's; `trains`:
-		// trains.js's.
-		update( camera, dt, driver = null, walkers = null, trains = null ) {
+		// trains.js's; `afoot`: you, out of the car and walking ({ east, north }), whom they stop for too.
+		update( camera, dt, driver = null, walkers = null, trains = null, afoot = null ) {
 
 			if ( ! cars.length ) return;
 			clock += dt;
 			crash.update( dt );
 			const east = - camera.x, north = camera.z, player = driver && Number.isFinite( driver.east + driver.north ) ? driver : null;
-			drivers.update( Math.min( dt, 0.1 ), { ground: at, east, north, player, people: walkers?.crossing, folk: walkers?.near, rails: trains?.rails } );
+			drivers.update( Math.min( dt, 0.1 ), { ground: at, east, north, player, people: walkers?.crossing, folk: afoot ? [ ...walkers?.near ?? [], { e: afoot.east, n: afoot.north } ] : walkers?.near, rails: trains?.rails } );
 			for ( const name in meshes ) for ( const mesh of meshes[ name ] ) if ( mesh ) mesh.count = 0;
 			for ( const car of cars ) {
 

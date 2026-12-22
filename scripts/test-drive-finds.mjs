@@ -276,7 +276,7 @@ describe( 'reaching one', () => {
 
 describe( 'the approach spawn', () => {
 
-	test( '2.5 km from the find, facing it, from the flattest of eight ways', () => {
+	test( '1.3 km from the find, facing it, from the flattest of eight ways', () => {
 
 		const place = placeOf( 'mars-olympus-mons' );
 		const R = WORLDS.mars.radius;
