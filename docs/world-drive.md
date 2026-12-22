@@ -3600,6 +3600,13 @@ were set on the old handling), so neither changes at all.
   so no per-frame cost), the same 1,500 segments a wheel (fewer on a phone), kept across a pause, a
   new ride or R, and cleared when the scene's frame moves to a new place. No dust is thrown up off
   the Earth's roads. Tested in `npm run test:drive-surface` ("Skid marks on the Earth").
+- **City Drive's tracks** (since 2026-12-22). `city/tyre-ground.js` says what the tyres are on, and
+  the Driver's `tyreGround` lays rubber on streets and pressed tracks on grass, sand and snow (two
+  strips, the second made when first needed; both fade over the last stretch, 160 m on touch, 260 m
+  elsewhere). Hard braking and fast corners scrub there too (`cityScrub`), not just the drift, and
+  the scrub also drives the squeal. City Drive's computer picture is linear light and a phone's is
+  sRGB, so the strips' multiply is matched by a `gamma` uniform. City Drive also has the main game's
+  rush at full boost (`screen-fx.js`), the wheel's zoom and the level's upgrades (`ride-tuning.js`).
 - **Into the plane mid-slide.** A slide or spin is held while it's a plane and picks up again when
   it folds back into a car: kept on purpose, it's fun to land into a slide.
 - **Ground.** The fine grit's 4 m tile is read pushed about by the coarse grit (`body.js`'s WARP),

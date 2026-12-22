@@ -13,6 +13,7 @@ import { Group, Matrix4, Vector3 } from 'three';
 import { Driver, SCORING } from '../src/drive.js';
 import { WORLDS } from '../src/drive-app/worlds.js';
 import { createTyreTracks } from '../src/drive-tracks.js';
+import { tyreGround } from '../src/drive-app/city/tyre-ground.js';
 import { LOOKS } from '../src/drive-app/body.js';
 import { GROUND_TEXELS, SPREAD, groundTile, marsTile } from '../src/drive-app/moon-ground.js';
 import { createGround } from '../src/drive-app/body-height.js';
@@ -1025,6 +1026,22 @@ describe( 'Bumps felt on Mars, Vesta and Ceres (body-height.js, worlds.js\'s bum
 			assert.equal( ground.groundAt( Math.cos( a ), Math.sin( a ), 0, 4 ).height, plain.groundAt( Math.cos( a ), Math.sin( a ), 0, 4 ).height );
 
 		}
+
+	} );
+
+} );
+
+describe( 'City Drive: what the tyres are on', () => {
+
+	test( 'grass and sand take a track, a street and a bridge over a park don\'t, water none at all', () => {
+
+		assert.equal( tyreGround( {} ), null );
+		assert.deepEqual( tyreGround( { kind: 'green' } ), { soft: true, dust: null } );
+		assert.ok( tyreGround( { kind: 'sand' } ).dust );
+		assert.equal( tyreGround( { kind: 'green', above: 6 } ), null );
+		assert.equal( tyreGround( { kind: 'rock' } ), null );
+		assert.equal( tyreGround( { white: 0.8 } ).soft, true );
+		assert.deepEqual( tyreGround( { afloat: true, kind: 'sand', white: 1 } ), { none: true } );
 
 	} );
 

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, Matrix3, Mesh, ShaderMaterial, SrcColorFactor, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, DstColorFactor, HalfFloatType, Matrix3, Mesh, ShaderMaterial, SrcColorFactor, Vector3 } from 'three';
 
 // Tyre tracks on the far worlds' dust (World Drive's Moon, Mars, Vesta, Ceres: drive.js lays them
 // where worlds.js gives a `surface`): a strip pressed into the ground behind each rear wheel, a
@@ -62,24 +62,29 @@ varying float vAlong;
 varying float vStrength;
 varying vec3 vUp;
 varying vec3 vSide;
+varying float vFar;
 void main() {
 	vAcross = across;
 	vAlong = along;
 	vStrength = strength;
 	vUp = normalize( mat3( modelMatrix ) * up );
 	vSide = normalize( mat3( modelMatrix ) * side );
-	gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+	vec4 seen = modelViewMatrix * vec4( position, 1.0 );
+	vFar = - seen.z;
+	gl_Position = projectionMatrix * seen;
 	#include <logdepthbuf_vertex>
 }`;
 const FRAGMENT = `
 #include <common>
 #include <logdepthbuf_pars_fragment>
 uniform vec3 sun;
+uniform float gamma;
 varying float vAcross;
 varying float vAlong;
 varying float vStrength;
 varying vec3 vUp;
 varying vec3 vSide;
+varying float vFar;
 float lit( vec3 n ) {
 	return ( max( dot( normalize( n ), sun ), 0.0 ) + 0.25 ) / ( max( dot( vUp, sun ), 0.0 ) + 0.25 );
 }
@@ -94,7 +99,11 @@ float rise( float x ) {
 }
 void main() {
 	#include <logdepthbuf_fragment>
-	if ( vStrength <= 0.001 ) discard;
+	float strength = vStrength;
+	#ifdef FADE_F
+	strength *= 1.0 - smoothstep( FADE_F * 0.4, FADE_F, vFar );
+	#endif
+	if ( strength <= 0.001 ) discard;
 	float x = abs( vAcross );
 	#ifdef SKID
 	// Rubber: a band, soft at its edges, of fine streaks along it (where the tread's ribs scrubbed),
@@ -102,8 +111,8 @@ void main() {
 	float band = 1.0 - smoothstep( 0.6, 1.0, x );
 	float streaks = 0.75 + 0.25 * sin( vAcross * 23.0 + sin( vAcross * 7.0 ) * 2.0 );
 	float patchy = 0.8 + 0.2 * sin( vAlong * 1.7 + sin( vAlong * 0.43 ) * 3.0 );
-	float dark = clamp( vStrength * SKID_DARK_F * band * streaks * patchy, 0.0, 0.85 );
-	gl_FragColor = vec4( vec3( 0.5 * ( 1.0 - dark ) ), 1.0 );
+	float dark = clamp( strength * SKID_DARK_F * band * streaks * patchy, 0.0, 0.85 );
+	gl_FragColor = vec4( vec3( 0.5 * pow( 1.0 - dark, gamma ) ), 1.0 );
 	return;
 	#endif
 	float s = sign( vAcross );
@@ -114,14 +123,15 @@ void main() {
 	// The floor pressed firmer, a little darker, with a faint tread of chevrons.
 	float tread = smoothstep( 0.35, 0.5, abs( fract( vAlong * 3.0 + x * 1.2 ) - 0.5 ) * 2.0 );
 	shade *= 1.0 - sunk( x ) * ( 0.12 + 0.06 * tread );
-	shade = clamp( mix( 1.0, shade, vStrength ), 0.2, 1.7 );
-	gl_FragColor = vec4( vec3( 0.5 * shade ), 1.0 );
+	shade = clamp( mix( 1.0, shade, strength ), 0.2, 1.7 );
+	gl_FragColor = vec4( vec3( 0.5 * pow( shade, gamma ) ), 1.0 );
 }`;
 
 // root: the group to lay them in; life: s a track lasts; colour: the dust's, the track a shade of it;
 // detail: the share of MOST segments kept (fewer on a phone); skid: the Earth's skid marks (above),
-// not a groove in dust.
-export function createTyreTracks( root, { life, colour, detail = 1, skid = false } ) {
+// not a groove in dust; lift: how far (m) off the ground; fade: gone by
+// this far (m) from the camera (a city's haze, which they'd otherwise darken), or null.
+export function createTyreTracks( root, { life, colour, detail = 1, skid = false, lift: raised = skid ? SKID_LIFT : LIFT, fade = null } ) {
 
 	const most = Math.max( 1, Math.round( MOST * detail ) );
 	// Two wheels, each `most` segments of two triangles (6 points), with a colour and alpha each.
@@ -141,9 +151,12 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 	geometry.setAttribute( 'up', new BufferAttribute( ups, 3 ) );
 	geometry.setAttribute( 'side', new BufferAttribute( sides, 3 ) );
 	const material = new ShaderMaterial( {
-		uniforms: { sun: { value: new Vector3( 0.4, 0.8, 0.45 ).normalize() } },
+		uniforms: { gamma: { value: 1 }, sun: { value: new Vector3( 0.4, 0.8, 0.45 ).normalize() } },
 		vertexShader: VERTEX, fragmentShader: FRAGMENT,
-		defines: skid ? { SKID: '', SKID_DARK_F: SKID_DARK.toFixed( 3 ) } : {},
+		defines: {
+			...skid ? { SKID: '', SKID_DARK_F: SKID_DARK.toFixed( 3 ) } : {},
+			...fade ? { FADE_F: fade.toFixed( 1 ) } : {},
+		},
 		transparent: true, depthWrite: false, toneMapped: false,
 		blending: CustomBlending, blendSrc: DstColorFactor, blendDst: SrcColorFactor,
 		polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2,
@@ -155,6 +168,10 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 	// The sun: the scene's first DirectionalLight, found once, its direction read each frame.
 	let light;
 	mesh.onBeforeRender = ( renderer, scene ) => {
+
+		// (Multiplied over a picture still in linear light, City Drive's on a computer, a share looks much
+		// weaker than over the screen's own colours: raised to match.)
+		material.uniforms.gamma.value = renderer.getRenderTarget()?.texture.type === HalfFloatType ? 2.2 : 1;
 
 		if ( light === undefined ) {
 
@@ -188,9 +205,8 @@ export function createTyreTracks( root, { life, colour, detail = 1, skid = false
 	function edges( at, dir, up, width, left, right ) {
 
 		_side.crossVectors( dir, up ).normalize().multiplyScalar( width / 2 );
-		const lift = skid ? SKID_LIFT : LIFT;
-		left.copy( at ).addScaledVector( up, lift ).sub( _side );
-		right.copy( at ).addScaledVector( up, lift ).add( _side );
+		left.copy( at ).addScaledVector( up, raised ).sub( _side );
+		right.copy( at ).addScaledVector( up, raised ).add( _side );
 
 	}
 
