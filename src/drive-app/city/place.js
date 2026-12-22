@@ -6,6 +6,7 @@ import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
 import { matchLooks, realLooks } from './real-looks.js';
+import { GLASSES } from './walls-names.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -599,6 +600,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const look = lookOf( region, { local: fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
+			const own = look.sheen ? { g: Object.keys( GLASSES ).indexOf( look.sheen ) + 1 } : null;
 			let roof = 0;
 			let shape = p.roof_shape === 'mansard' ? 'mansard' : ROOF_SHAPES[ p.roof_shape ], pitch = 0.7, colour = hex( p.roof_color ) ?? ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ];
 			if ( look.pitched && p.roof_shape !== 'flat' ) { shape ??= look.pitched[ 0 ]; pitch = look.pitched[ 1 ]; colour = hex( p.roof_color ) ?? look.pitched[ 2 ]; }
@@ -637,7 +639,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 			if ( look.house && ! part ) homes.push( buildings.length );
-			if ( stepped( fact, { ring, area, top, p, part, floor }, fill, styleIndex( look.style ) ) ) return;
+			if ( stepped( fact, { ring, area, top, p, part, floor }, fill, styleIndex( look.style ), own ) ) return;
 			// A tall block of the old rules, stepped in toward its top.
 			const steps = part || roof || floor > 0 ? null : setbacks( region, look.style, top, area, h );
 			if ( steps ) {
@@ -652,7 +654,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			}
 
-			buildings.push( [ dm( ring ), Math.round( floor * 10 ), Math.round( top * 10 ), fill, styleIndex( look.style ), roof ] );
+			buildings.push( [ dm( ring ), Math.round( floor * 10 ), Math.round( top * 10 ), fill, styleIndex( look.style ), roof, ...own ? [ - 1, own ] : [] ] );
 			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
 
 		} );

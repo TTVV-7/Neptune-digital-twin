@@ -13,6 +13,7 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
+//   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
@@ -84,6 +85,7 @@ export const REGIONS = {
 			house_siding: [ '#eeece4', '#cfd8d8', '#9fb0b8', '#7d8f86', '#c9c09a', '#4f6070', '#b9a58a', '#e6dcc4', '#8a6f5a', '#6d8494', '#a8b59f' ], house_stucco: [ '#ece5d6', '#e2d9c8', '#d8d2c6', '#efeae0', '#dccfc0', '#cfc9bd', '#e6d6c6' ], house_special: [ '#eae4d6', '#ded6c5', '#e9e6df', '#d6cdbb', '#cfd2cf' ], house_shingle: [ '#8a7159', '#7a6350', '#96806a', '#6b6f68', '#5f6a63' ],
 			stucco_apartments: [ '#e6dfd0', '#d9d1c1', '#cfc7b8', '#ebe6dc', '#c7b8a0', '#bfc5c4', '#dfceb4' ], lowrise_wood: [ '#cfc9bd', '#b7b1a4', '#8f9893', '#a4543f', '#d8d4ca', '#6f7a80', '#c0a98a' ], shopfront: [ '#d8d2c6', '#c7c0b2', '#b9a994', '#e2ddd2', '#a79a88', '#8f9492' ] },
 		panes: [ '#a9c2c2', '#b3c6cc', '#9fb9b4', '#a3b7c4', '#b9c5c6', '#8fa9ab' ],
+		sheen: { balcony_tower: [ 'teal', 'sky', 'green', 'grey', 'teal', 'clear' ], tower_rails: [ 'teal', 'sky', 'clear', 'green', 'grey' ], glass_green: [ 'green', 'teal' ], glass_banded: [ 'sky', 'teal', 'blue', 'silver', 'grey' ], glass_fins: [ 'sky', 'silver', 'blue', 'teal' ] },
 		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.1, porches: 0.45,
 	},
 	// The rest of the United States and Canada: siding and brick houses with shingle roofs, garages and porches.
@@ -305,7 +307,7 @@ const SHOP_KINDS = new Set( [ 'retail', 'supermarket', 'kiosk' ] );
 const FIXED = new Set( [ 'shed', 'industrial', 'civic' ] );
 const pick = ( list, h ) => list[ h % list.length ];
 
-// One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null }.
+// One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null, sheen: its glass's name }.
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
 //   local: what its neighbourhood does otherwise, or its own kind (real-looks.js; `homes`: whether it's a house, where that's known).
@@ -334,7 +336,8 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
-	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
+	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
+	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
 }
 
