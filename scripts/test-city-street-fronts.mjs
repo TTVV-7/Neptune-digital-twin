@@ -15,6 +15,7 @@ const { buildingTest } = await import( '../src/drive-app/city/district.js' );
 const { whole } = await import( '../src/drive-app/city/slices.js' );
 const { frontParts } = await import( '../src/drive-app/city/street-fronts.js' );
 const { DOORS, ESCAPE_BAY, WALK_UP } = await import( '../src/drive-app/city/front-walls.js' );
+const { furnishSquare } = await import( '../src/drive-app/city/dress.js' );
 const { startSmash } = await import( '../src/drive-app/city/smash.js' );
 const { Group } = await import( 'three' );
 
@@ -206,6 +207,26 @@ test( 'a shop keeps its front: no steps over it', () => {
 	const f = doors.find( f => f.front.door.kind === 'high' ), { e, n, heading } = f.front.door, out = [ Math.sin( heading ), Math.cos( heading ) ];
 	const other = whole( frontParts( city, built.footprints, built.heightAt, { shops: [ { at: [ e, n ], out, right: [ - out[ 1 ], out[ 0 ] ], width: 4 } ] } ) );
 	assert.equal( other.count.stoops, fronts.count.stoops - 1 );
+
+} );
+
+test( 'the squares past the first have them too, and put them away', async () => {
+
+	const parent = new Group(), own = startSmash( new Group(), built.heightAt ), { warn, info } = console;
+	// (Only what this is about: the square's other things have no models here, are left out, and say so.)
+	console.warn = console.info = () => {};
+	const work = { built: inBuilding, onWalk: null, roadsNear: onRoad, nearestRoad: () => null, nearestStreet: () => null, skip: null, net: null };
+	const made = await furnishSquare( { city, footprints: built.footprints, at: built.heightAt, town: null }, { work, smash: own, yards: { carCells: [], paving: [] } }, { models: null, crowd: null, look: null, pause: async () => true, parent } );
+	Object.assign( console, { warn, info } );
+	assert.deepEqual( made.fronts.count, fronts.count );
+	assert.ok( made.fronts.solid && own.count > 100 );
+	made.fronts.update( new Vector3( 0, 23, - 150 ) );
+	let drawn = 0;
+	parent.traverse( o => { if ( o.isInstancedMesh && o.visible ) drawn ++; } );
+	assert.ok( drawn > 3 && drawn < 14, `${ drawn } drawn` );
+	made.dispose();
+	assert.equal( own.count, 0 );
+	assert.equal( parent.children.length, 0 );
 
 } );
 
