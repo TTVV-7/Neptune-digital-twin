@@ -22,6 +22,7 @@ import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
 import { buildParking, roofWays } from './parking.js';
 import { holed } from './parkade.js';
+import { GROUND, loadGround } from './ground-materials.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
 import { buildPassages, passageTest } from './passages.js';
@@ -101,7 +102,7 @@ if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: tou
 // The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
 nightLights();
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons' ] );
+const FLAT = new Set( [ 'land', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -652,6 +653,7 @@ async function openCity( id ) {
 		const onFeature = featureTest( features );
 
 		await stage( 0.3, 'Raising the buildings' );
+		if ( GROUND ) await loadGround();
 		const built = buildCity( data, { exclude: hero?.exclude, extras, look: lookOf( spec ) } );
 		const onStream = streamTest( streams );
 		const claimed = ( e, n ) => !! built.sports?.on( e, n ) || onFeature( e, n ) || onStream( e, n );
@@ -670,8 +672,8 @@ async function openCity( id ) {
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
 		await stage( 0.56, 'Laying the sidewalks' );
-		const walkData = await loadWalks( spec.file );
-		if ( walkData ) {
+		const walkData = built.onWalk ?? await loadWalks( spec.file );
+		if ( walkData && ! built.onWalk ) {
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
 			const { walks, curbs, gutters } = buildWalks( walkData, built.heightAt, { skip: box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined } );
@@ -717,7 +719,7 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		const crossings = await loadCrossings( spec.file );
+		const crossings = built.crossings ?? await loadCrossings( spec.file );
 		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The streets as the traffic and the people walking use them.
 		const net = buildNet( data, crossings );

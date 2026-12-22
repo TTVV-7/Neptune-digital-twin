@@ -605,7 +605,7 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 		if ( depth > 1.8 ) strip( front + 1.5, edge + 0.6, door, 1.1 + hash( id, 7 ) * 0.3, lane );
 		// A driveway down one side, on some, with a car on most of those.
 		let drive = null;
-		if ( hash( id, 8 ) < 0.24 && depth > 5.5 ) {
+		if ( hash( id, 8 ) < 0.55 && depth > 5.5 ) {
 
 			const s = ( hash( id, 9 ) < 0.5 ? - 1 : 1 ) * ( half + 1.9 );
 			const clear = [ front - 2, front + 2, edge - 1 ].every( d => {

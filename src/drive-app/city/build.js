@@ -2,6 +2,8 @@ import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { buildTunnels } from './tunnels.js';
 import { buildLandmarks } from './landmarks.js';
+import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
+import { buildPavement, builtUp, groundLook, planCrossings, regionOf, streetField } from './pavement.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -418,8 +420,9 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	water.name = 'water';
 	colliders.add( water );
 
-	colliders.add( buildGround( ground, city, look ) );
-	buildRoads( city, colliders, group, at );
+	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
+	colliders.add( buildGround( ground, city, look, close ) );
+	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
@@ -434,7 +437,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings };
 
 }
 
@@ -449,9 +452,10 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	colliders.add( buildGround( ground, city, look ) );
+	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
+	colliders.add( buildGround( ground, city, look, close ) );
 	await pause();
-	buildRoads( city, colliders, group, at );
+	buildRoads( city, colliders, group, at, close );
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
@@ -507,7 +511,7 @@ export function tunnelMouths( ground, roads ) {
 
 // The ground: one triangle pair per grid square, coloured by what each point is, leaving out
 // squares that are all sea bed (the sea's surface covers them).
-function buildGround( ground, city = null, look = null ) {
+function buildGround( ground, city = null, look = null, close = null ) {
 
 	// Plain land is grass (yards, verges, the gaps between things) except round the big buildings,
 	// where it's paved: each of those marks the ground's points within 14 m of its footprint's box.
@@ -546,7 +550,7 @@ function buildGround( ground, city = null, look = null ) {
 		position[ i * 3 + 1 ] = heights[ i ];
 		position[ i * 3 + 2 ] = north - r * spacing;
 		const land = names[ kinds[ i ] ] === 'land';
-		let tint = land && city && ! paved[ i ] ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
+		let tint = land && city && ( close || ! paved[ i ] ) ? yard : palette[ kinds[ i ] ] ?? palette[ 0 ];
 		if ( names[ kinds[ i ] ] === 'crop' ) {
 
 			const e = west + c * spacing, n = north - r * spacing;
@@ -575,9 +579,26 @@ function buildGround( ground, city = null, look = null ) {
 	geometry.setAttribute( 'color', new BufferAttribute( colour, 3 ) );
 	geometry.setIndex( index );
 	geometry.computeVertexNormals();
+	// (Under the streets it's let down a little, so none of it shows through where they lie level across.)
+	if ( close && city?.graded ) for ( let i = 0; i < columns * rows; i ++ ) {
+
+		const q = close.field.near( - position[ i * 3 ], position[ i * 3 + 2 ] );
+		if ( q && ! q.s.deck && q.edge < - 0.5 ) position[ i * 3 + 1 ] -= Math.min( 0.35, ( - 0.5 - q.edge ) * 0.2 );
+
+	}
+
 	geometry.computeBoundingBox();
 	geometry.computeBoundingSphere();
-	const mesh = new Mesh( geometry, groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
+	if ( close ) {
+
+		// (What it's made of close up: ground-materials.js.)
+		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built ) };
+		close.material = landMaterial( look?.ground?.dry );
+		geometry.setAttribute( 'splat', new BufferAttribute( Uint8Array.from( close.land.splat, v => Math.round( v * 255 ) ), 4, true ) );
+		geometry.setAttribute( 'lay', new BufferAttribute( close.land.lay, 3 ) );
+
+	}
+	const mesh = new Mesh( geometry, close?.material ?? groundMaterial( palette[ names.indexOf( 'land' ) ] ?? palette[ 0 ], look?.ground?.dry ) );
 	mesh.name = 'land';
 	return mesh;
 
@@ -637,7 +658,14 @@ diffuseColor.rgb *= 0.93 + 0.14 * groundNoise( vGround / 2.5 );` );
 
 // Streets: a strip each, mitred at the bends, at its kind's lift (bridges at their heights, with a
 // deck under them), and lines down the middle of the wider ones.
-function buildRoads( city, colliders, group, at ) {
+function buildRoads( city, colliders, group, at, close = null ) {
+
+	// How near anything is to the streets' edges, and in a place built from the open map, its region's
+	// ways and where its streets are crossed (pavement.js).
+	const field = close?.field ?? null;
+	const region = close && city.graded ? regionOf( city.origin ) : null;
+	const plan = region ? planCrossings( city, field, close.built ) : null;
+	const between = region && ! region.yellow ? 'white' : 'yellow';
 
 	// (Streets in a place built from the open map lie level across: place.js graded the ground to them.)
 	const graded = !! city.graded;
@@ -645,9 +673,9 @@ function buildRoads( city, colliders, group, at ) {
 	// Where the streets' own asphalt is (not the paths'), for the sidewalks to stop at.
 	const asphaltNear = roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } );
 
-	const roads = new Builder( { uv: true } );
+	const roads = close ? new RoadBuilder() : new Builder( { uv: true } );
 	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
-	const laid = [ roads, new Builder( { uv: true } ), new Builder( { uv: true } ), new Builder( { uv: true } ) ];
+	const laid = [ roads, ...[ 1, 2, 3 ].map( () => close ? new RoadBuilder() : new Builder( { uv: true } ) ) ];
 	const mapped = city.lanes ?? {};
 	const paths = new Builder();
 	// Sidewalks: a pale strip 2.5 m wider each side under streets (not alleys, paths or bridges),
@@ -749,7 +777,8 @@ function buildRoads( city, colliders, group, at ) {
 			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = each * ( forward - backward ) / 2;
 			if ( forward && backward ) {
 
-				if ( kind === 'major' || total >= 3 ) { add( 'yellow', parting + 0.13 ); add( 'yellow', parting - 0.13 ); } else add( 'yellow', parting, 3 );
+				if ( between === 'white' ) add( 'white', parting, 3 );
+				else if ( kind === 'major' || total >= 3 ) { add( 'yellow', parting + 0.13 ); add( 'yellow', parting - 0.13 ); } else add( 'yellow', parting, 3 );
 
 			}
 
@@ -766,7 +795,8 @@ function buildRoads( city, colliders, group, at ) {
 
 		} else {
 
-			if ( kind === 'major' || width >= 13 ) { add( 'yellow', 0.13 ); add( 'yellow', - 0.13 ); } else add( 'yellow', 0, 3 );
+			if ( between === 'white' ) { if ( width >= 13 ) { add( 'white', 0.13 ); add( 'white', - 0.13 ); } else add( 'white', 0, 3 ); }
+			else if ( kind === 'major' || width >= 13 ) { add( 'yellow', 0.13 ); add( 'yellow', - 0.13 ); } else add( 'yellow', 0, 3 );
 			if ( width >= 13 ) {
 
 				const lanes = width >= 21 ? 3 : 2, each = ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes;
@@ -838,14 +868,20 @@ function buildRoads( city, colliders, group, at ) {
 		if ( kind !== 'path' && width >= 7 && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
 
 			const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
-			if ( meet && meet.ways > 1 && meet.arms >= 3 ) junctions.push( { at: new Vector2( dm( line[ k ] ), dm( line[ k + 1 ] ) ), clear: meet.width / 2 + 1.2 } );
+			if ( meet && meet.ways > 1 && meet.arms >= 3 ) {
+
+				// (Behind its crossing, where it has one there.)
+				const [ before, after ] = plan?.clearOf( roadNumber - 1, k / 2 ) ?? [ 0, 0 ], clear = meet.width / 2 + 1.2;
+				junctions.push( { at: new Vector2( dm( line[ k ] ), dm( line[ k + 1 ] ) ), before: before || clear, after: after || clear } );
+
+			}
 
 		}
 
 		// Bridges at their decks' heights; the rest every DRAPE m along, over the ground there.
 		const p = heights ? points( line ) : drape( points( line ) );
 		if ( p.length < 2 ) continue;
-		const lift = LIFT[ kind ] ?? LIFT.minor;
+		const lift = region && ! heights && kind === 'major' ? 0.21 : LIFT[ kind ] ?? LIFT.minor;
 		// (A ramp's never under the ground it comes down to.)
 		const level = heights ? heights.map( ( y, i ) => ramp ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
@@ -915,6 +951,8 @@ function buildRoads( city, colliders, group, at ) {
 
 		}
 
+		for ( const { road, ...arrow } of plan?.arrows ?? [] ) if ( road === roadNumber - 1 && ! heights ) arrows.push( arrow );
+
 		// Where the ground's higher along a street's middle than at its edges (a ridge under it), both
 		// edges come up by the difference, so the ground doesn't show through the middle.
 		const crown = heights ? null : p.map( ( v, i ) => {
@@ -926,7 +964,28 @@ function buildRoads( city, colliders, group, at ) {
 		} );
 		let travelled = 0;
 		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
-		const walk = kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
+		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
+		const lanes = total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
+		const wear = [ Math.min( 1, lanes[ 0 ] / 8 ), Math.min( 1, lanes[ 1 ] / 24 ), ( roadNumber * 0.381966 ) % 1 ];
+		// (How near a junction each point is.)
+		const meeting = close && target.road ? p.map( ( v, i ) => {
+
+			if ( heights ) return 0;
+			const a = p[ Math.max( 0, i - 1 ) ], b = p[ Math.min( p.length - 1, i + 1 ) ], long = a.distanceTo( b ) || 1;
+			const way = { ux: ( b.x - a.x ) / long, uy: ( b.y - a.y ) / long, road: roadNumber - 1 };
+			// (From its middle and both its edges: a street running along over this one counts too.)
+			let least = Infinity;
+			for ( const o of [ - half, 0, half ] ) {
+
+				const [ across, beside ] = field.others( way, v.x - way.uy * o, v.y + way.ux * o );
+				least = Math.min( least, across, beside < - 0.2 ? beside : Infinity );
+
+			}
+
+			return Math.min( 1, Math.max( 0, 1.2 - least / 4 ) );
+
+		} ) : null;
+		const walk = ! region && kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
@@ -943,7 +1002,26 @@ function buildRoads( city, colliders, group, at ) {
 			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
 			const tile = 6;
-			target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
+			if ( target.road ) {
+
+				const u = width / 2 / tile, v0 = along / tile, v1 = ( along + length ) / tile;
+				target.strip( i > 0, corners, [ [ - u, v0 ], [ u, v0 ], [ u, v1 ], [ - u, v1 ] ], [ ...wear, meeting[ i ] ], [ ...wear, meeting[ i + 1 ] ], heights ? 0 : length );
+
+			} else if ( region && kind === 'path' && ! heights ) {
+
+				// (Not over a street: a footway's line runs on across it.)
+				const pieces = Math.max( 1, Math.ceil( length / 1.3 ) ), [ p0, p1, p2, p3 ] = corners, mix = ( q, r, t ) => q.map( ( v, k ) => v + ( r[ k ] - v ) * t );
+				let from = 0;
+				for ( let k = 0; k <= pieces; k ++ ) {
+
+					const t = ( k + 0.5 ) / pieces, open = k < pieces && ( field.near( a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t )?.edge ?? 9 ) > 0;
+					if ( open ) continue;
+					if ( k > from ) target.quad( mix( p0, p3, from / pieces ), mix( p1, p2, from / pieces ), mix( p1, p2, k / pieces ), mix( p0, p3, k / pieces ), null );
+					from = k + 1;
+
+				}
+
+			} else target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
 
 				// A strip down each side, from just under the asphalt's edge out to the ground there:
@@ -1020,7 +1098,7 @@ function buildRoads( city, colliders, group, at ) {
 
 						const from = s0 + ( s1 - s0 ) * k / pieces, to = s0 + ( s1 - s0 ) * ( k + 1 ) / pieces;
 						const mid = ( from + to ) / 2;
-						if ( near.some( j => Math.abs( mid - j.s ) < j.clear ) ) continue;
+						if ( near.some( j => mid > j.s - j.before && mid < j.s + j.after ) ) continue;
 						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
 						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
@@ -1037,11 +1115,14 @@ function buildRoads( city, colliders, group, at ) {
 				for ( const j of junctions ) {
 
 					const s = ( j.at.x - a.x ) * dir.x + ( j.at.y - a.y ) * dir.y;
-					if ( s < - j.clear - 1 || s > length + j.clear + 1 ) continue;
+					if ( s < - j.after - 1 || s > length + j.before + 1 ) continue;
 					if ( Math.abs( ( j.at.x - a.x ) * normal.x + ( j.at.y - a.y ) * normal.y ) > 2 ) continue;
-					near.push( { s, clear: j.clear } );
+					near.push( { s, before: j.before, after: j.after, bar: true } );
 
 				}
+
+				// (None across a crossing away from any junction.)
+				for ( const d of plan?.on( roadNumber - 1 ) ?? [] ) if ( d - travelled > - 4 && d - travelled < length + 4 ) near.push( { s: d - travelled, before: 3, after: 3 } );
 
 				// A stop line across the lanes coming up to each junction (they drive on the right).
 				const bar = ( s, off0, off1 ) => {
@@ -1064,9 +1145,11 @@ function buildRoads( city, colliders, group, at ) {
 				};
 
 				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
-				if ( width >= 9 ) for ( const j of near ) {
+				if ( width >= ( region ? 7 : 9 ) ) for ( const j of near ) {
 
-					const before = j.s - j.clear + 0.3, after = j.s + j.clear - 0.3;
+					if ( ! j.bar || region && j.before === j.after && width < 9 ) continue;
+
+					const before = j.s - j.before + 0.3, after = j.s + j.after - 0.3;
 					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
 					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
 
@@ -1091,7 +1174,7 @@ function buildRoads( city, colliders, group, at ) {
 					const s = arrow.at - travelled;
 					if ( s < 0 || s >= length ) continue;
 					const count = arrow.lanes.length;
-					const wide = each || Math.min( 3.6, ( width - 0.8 ) / ( ( oneway ? 1 : 2 ) * count ) );
+					const wide = arrow.wide || each || Math.min( 3.6, ( width - 0.8 ) / ( ( oneway ? 1 : 2 ) * count ) );
 					const from = total ? parting : oneway ? wide * count / 2 : 0;
 					for ( const [ i, letters ] of arrow.lanes.entries() ) {
 
@@ -1122,6 +1205,30 @@ function buildRoads( city, colliders, group, at ) {
 
 	}
 
+	if ( close ) {
+
+		const add = ( to, mesh, name ) => mesh && to.add( Object.assign( mesh, { name } ) );
+		let onWalk = null;
+		if ( region ) {
+
+			paintCrossings( plan.crossings, region, field, lines.white );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: walkMaterial( region.laid ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
+			add( colliders, made.walks, 'sidewalks' );
+			add( colliders, made.verges, 'land' );
+			onWalk = made.test;
+
+		} else add( colliders, walks.mesh( new MeshLambertMaterial( { color: 0xa9a59a, side: DoubleSide } ) ), 'sidewalks' );
+		if ( region && walks.position.length ) add( colliders, walks.mesh( new MeshLambertMaterial( { color: 0xa9a59a, side: DoubleSide } ) ), 'deck-walks' );
+		add( colliders, roads.mesh( roadMaterial() ), 'roads' );
+		for ( const kind of [ 1, 2, 3 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( laidMaterial( kind ) ), 'roads' );
+		add( colliders, paths.mesh( pathMaterial() ), 'paths' );
+		add( colliders, decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), 'bridges' );
+		add( group, lines.yellow.mesh( paintMaterial( true ) ), 'lines' );
+		add( group, lines.white.mesh( paintMaterial( false ) ), 'lines' );
+		return { onWalk, crossings: plan?.crossings ?? null };
+
+	}
+
 	const asphalt = asphaltTexture();
 	colliders.add( Object.assign( roads.mesh( worn( new MeshLambertMaterial( { map: asphalt, side: DoubleSide } ) ) ), { name: 'roads' } ) );
 	for ( const [ i, texture ] of [ concreteTexture(), paverTexture(), gravelTexture() ].entries() ) {
@@ -1136,6 +1243,107 @@ function buildRoads( city, colliders, group, at ) {
 	colliders.add( Object.assign( decks.mesh( new MeshLambertMaterial( { color: 0x9a9c9e, side: DoubleSide } ) ), { name: 'bridges' } ) );
 	group.add( Object.assign( lines.yellow.mesh( new MeshLambertMaterial( { color: 0xe8c547, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
 	group.add( Object.assign( lines.white.mesh( new MeshLambertMaterial( { color: 0xf1f1ec, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } ) ), { name: 'lines' } ) );
+
+}
+
+// Streets' strips with their wear (ground-materials.js): uv in metres across from the middle and along, over 6,
+// and `road`, four numbers a corner. Pieces that run straight on into one another are drawn as one.
+class RoadBuilder extends Builder {
+
+	constructor() {
+
+		super( { uv: true } );
+		this.road = [];
+		this.held = null;
+
+	}
+
+	// The next piece of a street (`on`: from where the last one ended): its corners, their uvs, and the
+	// wear at each end; `length` 0 for one to leave as it is.
+	strip( on, corners, uvs, from, to, length ) {
+
+		const held = this.held, [ , , c, d ] = corners;
+		if ( on && held && length && held.length && held.length + length < 24 && Math.abs( held.to[ 3 ] - to[ 3 ] ) < 0.004 && Math.abs( held.from[ 3 ] - to[ 3 ] ) < 0.004 ) {
+
+			const [ a, b ] = held.corners, whole = held.length + length;
+			const straight = held.passed.concat( [ [ held.length, held.corners[ 3 ], held.corners[ 2 ] ] ] ).every( ( [ at, l, r ] ) => [ [ a, d, l ], [ b, c, r ] ].every( ( [ p, q, m ] ) => Math.hypot( p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * at / whole - m[ 0 ], p[ 2 ] + ( q[ 2 ] - p[ 2 ] ) * at / whole - m[ 2 ] ) < 0.03 && Math.abs( p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * at / whole - m[ 1 ] ) < 0.012 ) );
+			if ( straight ) {
+
+				held.passed.push( [ held.length, held.corners[ 3 ], held.corners[ 2 ] ] );
+				held.corners = [ a, b, c, d ];
+				held.uvs = [ held.uvs[ 0 ], held.uvs[ 1 ], uvs[ 2 ], uvs[ 3 ] ];
+				held.to = to;
+				held.length = whole;
+				return;
+
+			}
+
+		}
+
+		this.flush();
+		this.held = { corners, uvs, from, to, length, passed: [] };
+
+	}
+
+	flush() {
+
+		if ( ! this.held ) return;
+		const { corners, uvs, from, to } = this.held;
+		this.quad( ...corners, uvs );
+		this.road.push( ...from, ...from, ...to, ...from, ...to, ...to );
+		this.held = null;
+
+	}
+
+	// A bit of asphalt between streets: a flat ring of [ x, y, z, east, north ], alike all over.
+	fill( ring ) {
+
+		this.flush();
+		for ( let i = 1; i + 1 < ring.length; i ++ ) {
+
+			let [ a, b, c ] = [ ring[ 0 ], ring[ i ], ring[ i + 1 ] ];
+			if ( ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] ) < 0 ) [ b, c ] = [ c, b ];
+			this.tri( a, b, c, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ] );
+			for ( let k = 0; k < 3; k ++ ) this.road.push( 0.4, 0.2, 0.5, 1 );
+
+		}
+
+	}
+
+	mesh( material ) {
+
+		this.flush();
+		const mesh = super.mesh( material );
+		mesh.geometry.setAttribute( 'road', new BufferAttribute( Uint8Array.from( this.road, v => Math.round( v * 255 ) ), 4, true ) );
+		return mesh;
+
+	}
+
+}
+
+// Crossings, painted the region's way on the streets' own surface: bars along the street, and at a busy
+// one a line either side of them.
+function paintCrossings( crossings, region, field, white ) {
+
+	const { bar, gap, long } = region;
+	for ( const [ x10, y10, turn, width10, , busy, road ] of crossings ) {
+
+		const h = turn / 1800 * Math.PI, x = x10 / 10, y = y10 / 10, ux = Math.sin( h ), uy = Math.cos( h ), half = width10 / 20 - 0.45;
+		const s = field.listAt( x, y ).filter( o => o.road === road ).sort( ( a, b ) => field.edgeOf( a, x, y ) - field.edgeOf( b, x, y ) )[ 0 ];
+		if ( ! s ) continue;
+		// (o m to its left, a m on along the street; over any other street that lies higher there.)
+		const q = ( o, a ) => { const e = x + ux * a - uy * o, n = y + uy * a + ux * o; let up = field.height( s, x + ux * a, y + uy * a ); for ( const other of field.listAt( e, n ) ) if ( other !== s && field.edgeOf( other, e, n ) < 0 ) up = Math.max( up, field.height( other, e, n ) ); return [ - e, up + 0.034, n ]; };
+		const piece = ( o0, o1, a0, a1 ) => { const steps = Math.ceil( ( a1 - a0 ) / 1.7 ); for ( let k = 0; k < steps; k ++ ) { const b0 = a0 + ( a1 - a0 ) * k / steps, b1 = a0 + ( a1 - a0 ) * ( k + 1 ) / steps; white.quad( q( o0, b0 ), q( o1, b0 ), q( o1, b1 ), q( o0, b1 ) ); } };
+		const lined = region.plain && ! busy && half < 4.6;
+		if ( ! lined ) {
+
+			const bars = Math.max( 2, Math.floor( ( half * 2 + gap ) / ( bar + gap ) ) ), from = - ( bars * ( bar + gap ) - gap ) / 2;
+			for ( let k = 0; k < bars; k ++ ) piece( from + k * ( bar + gap ), from + k * ( bar + gap ) + bar, - long / 2, long / 2 );
+
+		}
+		if ( lined || busy && region.plain ) for ( const a of [ - long / 2, long / 2 ] ) piece( - half, half, a - 0.15, a + 0.15 );
+
+	}
 
 }
 
