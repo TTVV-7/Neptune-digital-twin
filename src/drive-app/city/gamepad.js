@@ -101,19 +101,13 @@ export function kindOf( id = '' ) {
 
 }
 
-// What's printed on each, for the menu's list ([data-pad] in city/index.html, which has Xbox's).
-const NAMES = {
-	xbox: { a: 'A', b: 'B', x: 'X', y: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', start: 'Menu', view: 'View' },
-	playstation: { a: '✕', b: '○', x: '□', y: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', start: 'Options', view: 'Create' },
-	switch: { a: 'B', b: 'A', x: 'Y', y: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', start: '+', view: '−' },
-};
-
 const STEPS = { up: [ 0, - 1 ], down: [ 0, 1 ], left: [ - 1, 0 ], right: [ 1, 0 ] };
 const buttonName = Object.fromEntries( Object.entries( BUTTON ).map( ( [ name, i ] ) => [ i, name ] ) );
 
-// driver; game: main-game.js's (getOut, pause, walking, onFoot, honk, toast). The menu, the map and
+// driver; game: main-game.js's (getOut, pause, walking, onFoot, honk, toast); card: coach.js's card
+// of all the controls. The menu, the map and
 // the chips are the page's own, pressed as a click would.
-export function createGamepad( { driver, game } ) {
+export function createGamepad( { driver, game, card = { open: false } } ) {
 
 	const $ = id => document.getElementById( id );
 	const click = id => $( id )?.click();
@@ -254,9 +248,7 @@ export function createGamepad( { driver, game } ) {
 		index = pad.index;
 		// (The press that woke it isn't also a press of something.)
 		was = downOn( pad );
-		const kind = kindOf( pad.id );
-		document.body.dataset.pad = kind;
-		for ( const key of document.querySelectorAll( '[data-pad-key]' ) ) key.textContent = NAMES[ kind ][ key.dataset.padKey ];
+		document.body.dataset.pad = kindOf( pad.id );
 
 	}
 
@@ -457,6 +449,14 @@ export function createGamepad( { driver, game } ) {
 
 	}
 
+	// --- the card of all the controls ---
+
+	function shut( down ) {
+
+		if ( down.some( i => [ BUTTON.a, BUTTON.b, BUTTON.view, BUTTON.start ].includes( i ) ) ) card.toggle( false );
+
+	}
+
 	// --- the menu ---
 
 	const visible = el => el.checkVisibility ? el.checkVisibility() : el.offsetParent !== null;
@@ -548,7 +548,7 @@ export function createGamepad( { driver, game } ) {
 
 	// --- each frame ---
 
-	const where = () => ! $( 'bigmap' ).hidden ? 'map' : driver.active ? 'drive' : game.walking ? 'foot' : 'menu';
+	const where = () => card.open ? 'card' : ! $( 'bigmap' ).hidden ? 'map' : driver.active ? 'drive' : game.walking ? 'foot' : 'menu';
 	let place = null;
 	function update( dt ) {
 
@@ -581,8 +581,10 @@ export function createGamepad( { driver, game } ) {
 			// pressed again.
 			letGo();
 			if ( place === 'menu' ) document.activeElement?.blur?.();
+			// (The card gives the menu back its place in the list.)
+			const from = place;
 			place = next;
-			if ( place === 'menu' && input === 'pad' && ! $( 'menu' ).hidden ) main().focus();
+			if ( place === 'menu' && from !== 'card' && input === 'pad' && ! $( 'menu' ).hidden ) main().focus();
 			repeat.stale = true;
 
 		}
@@ -591,6 +593,7 @@ export function createGamepad( { driver, game } ) {
 		if ( place === 'drive' ) drive( pad, dt, down );
 		else if ( place === 'foot' ) walk( pad, dt, down );
 		else if ( place === 'map' ) map( down );
+		else if ( place === 'card' ) shut( down );
 		else menu( pad, dt, now, down );
 		// Paused or got out this very frame: let go before the Driver or the menu sees any of it.
 		if ( where() !== place ) letGo();

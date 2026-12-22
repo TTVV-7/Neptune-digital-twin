@@ -134,10 +134,26 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 		await frames( 10 );
 		assert.equal( await get( () => window.polls ), before );
 		assert.equal( await get( () => document.body.dataset.input ), 'keys' );
-		assert.equal( await page.isVisible( '.pad-keys' ), false );
 		await get( () => window.plug( true ) );
 		assert.equal( await get( () => document.getElementById( 'note' ).textContent ), 'Controller connected' );
-		assert.equal( await page.isVisible( '.pad-keys' ), true );
+
+	} );
+
+	test( 'the card of all the controls is the controller\'s, and B shuts it, not the menu', async () => {
+
+		await page.focus( '#keys-open' );
+		await tap( 0 );
+		assert.equal( await page.textContent( '#keys-title' ), 'Controller' );
+		assert.ok( await page.isVisible( '#keys-card' ) );
+		await tap( 1 );
+		assert.equal( await page.isVisible( '#keys-card' ), false );
+		assert.equal( await get( () => document.activeElement.id ), 'keys-open' );
+		await tap( 0 );
+		await tap( 0 );
+		// (A shut it, and didn't press the menu's button again behind it.)
+		assert.equal( await page.isVisible( '#keys-card' ), false );
+		assert.ok( await page.isVisible( '#menu' ) );
+		await get( () => document.activeElement.blur() );
 
 	} );
 
@@ -328,7 +344,6 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 		await frames();
 		const left = await get( () => ( { gas: window.cityDrive.driver.gasShare, active: window.cityDrive.driver.active, boost: window.cityDrive.driver.keys.has( 'KeyB' ), menu: ! document.getElementById( 'menu' ).hidden, pad: window.cityDrive.gamepad.connected } ) );
 		assert.deepEqual( left, { gas: 0, active: false, boost: false, menu: true, pad: false } );
-		assert.equal( await page.isVisible( '.pad-keys' ), false );
 
 	} );
 
