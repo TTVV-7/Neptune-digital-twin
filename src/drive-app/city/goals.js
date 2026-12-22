@@ -24,7 +24,7 @@ const s = n => n === 1 ? '' : 's';
 // or best: the most of one thing in one go), and what the city needs for it to be asked (needs).
 export const KINDS = {
 	parked: { steps: [ 5, 12, 25 ], text: n => `Smash ${ n } parked cars`, add: e => e.kind === 'hit' && ( e.name === 'Parked car' || e.name === 'Parked truck' ) ? 1 : 0, needs: 'parked' },
-	street: { steps: [ 15, 40, 90 ], text: n => `Knock over ${ n } things on the street`, add: e => e.kind === 'hit' && ! /^(Wall|Window)/.test( e.name ) ? 1 : 0 },
+	street: { steps: [ 15, 40, 90 ], text: n => `Knock over ${ n } things`, add: e => e.kind === 'hit' && ! /^(Wall|Window)/.test( e.name ) ? 1 : 0 },
 	air: { steps: [ 2, 3, 4.5 ], text: n => `Stay in the air for ${ n } seconds`, best: e => e.kind === 'air' ? e.seconds : 0, unit: 's' },
 	flip: { steps: [ 1, 3, 6 ], text: n => `Land ${ n === 1 ? 'a flip or a roll' : `${ n } flips or rolls` }`, add: e => e.kind === 'trick' ? turnsOver( e.name ) : 0 },
 	fast: { steps: [ 120, 160, 200 ], text: n => `Hit ${ n } km/h`, best: e => e.kind === 'speed' ? e.kmh : 0, unit: 'km/h' },
