@@ -28,6 +28,18 @@ const FLEET = [
 	'taxi', 'hatchback', 'sedan', 'offroad', 'garbage', 'minivan', 'compact', 'suv', 'citybus', 'sedan',
 	'sport', 'hatchback', 'pickup', 'wagon', 'schoolbus', 'sedan', 'coupe', 'suv', 'ambulance', 'firetruck',
 ];
+// Whether there's any: the menu's switch (#traffic), off until a player turns it on, and kept.
+const KEY = 'city-traffic';
+let wanted = false;
+try { wanted = localStorage.getItem( KEY ) === 'on'; } catch { /* private mode, or no browser */ }
+export const trafficOn = () => wanted;
+export function switchTraffic( yes ) {
+
+	wanted = yes;
+	try { localStorage.setItem( KEY, yes ? 'on' : 'off' ); } catch { /* private mode */ }
+
+}
+
 const BIG = new Set( [ 'citybus', 'garbage', 'schoolbus', 'ambulance', 'firetruck' ] );
 
 /**
@@ -160,6 +172,15 @@ export function buildTraffic( fleet, net, at ) {
 			if ( ! cars.length ) return;
 			clock += dt;
 			crash.update( dt );
+			if ( ! wanted ) {
+
+				// (Still ticking: the signals, the walkers and the streetcars go by its clock.)
+				drivers.rest( Math.min( dt, 0.1 ) );
+				for ( const name in meshes ) for ( const mesh of meshes[ name ] ) if ( mesh ) mesh.visible = false;
+				return;
+
+			}
+
 			const east = - camera.x, north = camera.z, player = driver && Number.isFinite( driver.east + driver.north ) ? driver : null;
 			drivers.update( Math.min( dt, 0.1 ), { ground: at, east, north, player, people: walkers?.crossing, folk: afoot ? [ ...walkers?.near ?? [], { e: afoot.east, n: afoot.north } ] : walkers?.near, rails: trains?.rails } );
 			for ( const name in meshes ) for ( const mesh of meshes[ name ] ) if ( mesh ) mesh.count = 0;

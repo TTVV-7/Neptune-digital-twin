@@ -335,6 +335,16 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 		cars,
 		get clock() { return clock; },
 		leave,
+		// None about (switched off): the streets empty, only the lights' clock going on. Back on, they're
+		// all round at once, as at the start.
+		rest( dt ) {
+
+			clock += dt;
+			for ( const car of cars ) if ( car.on ) leave( car ), car.on = false, car.knocked = null;
+			started = false;
+			budget = 0;
+
+		},
 		// { ground( e, n ), east, north (what the traffic's kept round), player: { active, east, north,
 		// heading (deg), speed, front, rear, width }, people( edge, end ) whether anyone's on the
 		// crossing at a stretch's start (0) or end (1), folk: [ { e, n } ] by the road,

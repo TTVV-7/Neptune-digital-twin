@@ -7781,6 +7781,10 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
   them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
   `city`.
+- **Traffic and police are off to start with** (since 2026-12-22): the menu's "Traffic on the streets"
+  and "Police chase you when you smash too much" switch them on, kept in the browser (`city-traffic`,
+  `city-police`). With no traffic the lights still change and people, trains and streetcars go by them;
+  with no police their goals aren't asked for. Parked cars stay either way.
 - **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven stays
   gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
   driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the

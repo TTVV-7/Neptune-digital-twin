@@ -119,8 +119,8 @@ export function startChase( { parent, camera, driver, hud, stars, ground, traffi
 	const cars = [];
 	const state = { heat: 0, level: 0, on: false, away: 0, held: 0, quiet: 0, wrecks: 0, escapes: 0, busts: 0, next: 0 };
 	let clock = 0, shown = '';
-	let enabled = true;
-	try { enabled = localStorage.getItem( KEY ) !== 'off'; } catch { /* private mode */ }
+	let enabled = false; // until a player switches them on (the menu's #police)
+	try { enabled = localStorage.getItem( KEY ) === 'on'; } catch { /* private mode */ }
 
 	const v = new Vector3(), q = new Quaternion(), euler = new Euler();
 
