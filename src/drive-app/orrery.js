@@ -1,10 +1,10 @@
 import './orrery.css';
 import {
-	AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, Line,
-	LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PointLight, Points, PointsMaterial,
-	Raycaster, RingGeometry, SRGBColorSpace, Scene, SphereGeometry, Sprite, SpriteMaterial, TextureLoader, Vector2, Vector3,
+	AdditiveBlending, CanvasTexture, Color, Group, Mesh, PerspectiveCamera, Raycaster, SRGBColorSpace, Scene, SphereGeometry, Sprite,
+	SpriteMaterial, TextureLoader, Vector2, Vector3,
 } from 'three';
-import { BELT, BODIES, DRIVE_BODIES, ICONS, OTHER_BODIES, SUN, bodyById, moonsOf, EARTH_GRAVITY } from './orrery-bodies.js';
+import { BELT, BODIES, COMET, DRIVE_BODIES, KUIPER, ORRERY_FILES, OTHER_BODIES, SUN, bodyById, moonsOf, EARTH_GRAVITY } from './orrery-bodies.js';
+import { CLOCK, airMesh, asSurface, freeTextures, makeBelt, makeComet, makeSky, makeSun, orbitLine, planetMaterial, ringMesh } from './orrery-look.js';
 import { PLACES_ON } from './world-places.js';
 import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
 import { isPro } from './pro.js';
@@ -60,16 +60,21 @@ import { GAMES } from './play-links.js';
 
 const FOV = 40;
 const HALF = Math.tan( FOV / 2 * Math.PI / 180 );
-// The light, as the prototype's (ambient 0.8, the Sun's 1.9 with no fall-off) in three's physical
-// units, which have a Lambert surface take a π less than its old ones did.
-const AMBIENT = 0.8 * Math.PI;
-const SUNLIGHT = 1.9 * Math.PI;
 // Where a picked body sits: this share of the room left beside (or above) the sheet across.
 const FILL = 0.55;
 // The camera eases this much of the way per second (as a share left after a second), and stops
 // within these of where it's going (scene units, radians).
 const EASE = 0.0015;
 const NEAR_ENOUGH = 1e-4;
+// It opens from farther off and higher up, gliding in for this long (s), as much slower as this (left
+// after a second); any touch, or a pick, and it's on its way as ever.
+const GLIDE = { time: 4, ease: 0.16, distance: 2.1, yaw: - 0.9, pitch: 0.55 };
+// How far round from the Sun a picked body's looked at from (radians): its lit side, with the edge of
+// night down one side of it.
+const ASIDE = 0.8;
+// A picked world's finer pictures are fetched once it's been looked at this long (ms), so running along
+// the list with the arrows doesn't fetch every one.
+const LINGER = 450;
 // A press that moves no more than this (px) is a tap; a small world within this of one (px) is hit.
 const TAP = 5;
 const REACH = 22;
@@ -162,7 +167,7 @@ export function createOrrery( {
 		for ( const body of DRIVE_BODIES ) {
 
 			radios[ body.id ] = el( 'button', { type: 'button', role: 'radio', 'data-world': body.id, 'aria-checked': 'false', tabindex: '-1' },
-				el( 'span', { class: 'orrery-icon', html: ICONS[ body.id ] } ),
+				el( 'span', { class: 'orrery-icon', 'aria-hidden': 'true', style: `--at: ${ DRIVE_BODIES.indexOf( body ) }` } ),
 				// A world only the Supporter Pass drives on: its name in gold, as a supporter's is.
 				el( 'span', { class: `orrery-name${ WORLDS[ body.id ]?.pass ? ' gold-name' : '' }`, text: body.name } ),
 				el( 'span', { class: 'orrery-n' } ),
@@ -180,7 +185,7 @@ export function createOrrery( {
 
 		}
 
-		const pick = el( 'div', { class: 'orrery-pick' }, intro, worlds, others );
+		const pick = el( 'div', { class: 'orrery-pick' }, intro, el( 'div', { class: 'orrery-row' }, worlds, others ) );
 		const sheet = {
 			kicker: el( 'p', { class: 'orrery-kicker' } ),
 			name: el( 'h3', { id: 'orrery-sheet-name' } ),
@@ -217,7 +222,7 @@ export function createOrrery( {
 			onPlay( game );
 
 		} );
-		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA (Blue Marble, LRO, MGS, Viking, Dawn, MESSENGER, Magellan, New Horizons, Cassini).' } );
+		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA, USGS, Solar System Scope (CC BY 4.0). The stars are the real ones.' } );
 
 		dialog.replaceChildren( stage, tags, bar, pick, games, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
@@ -337,6 +342,7 @@ export function createOrrery( {
 		let pinch = null;
 		stage.addEventListener( 'pointerdown', event => {
 
+			glide = 0;
 			pointers.set( event.pointerId, { x: event.clientX, y: event.clientY } );
 			stage.setPointerCapture?.( event.pointerId );
 			// The right or middle button, or Shift, moves the view across instead of turning it.
@@ -412,6 +418,7 @@ export function createOrrery( {
 		stage.addEventListener( 'wheel', event => {
 
 			event.preventDefault();
+			glide = 0;
 			setZoom( zoomOf() * Math.exp( event.deltaY * 0.001 ) );
 
 		}, { passive: false } );
@@ -472,6 +479,9 @@ export function createOrrery( {
 		// (Within a planet's family, framed whole, the view's left as it was turned.)
 		const moved = changed && ! ( systemOf( id ) && systemOf( id ) === systemOf( chosen ) );
 		chosen = id;
+		glide = 0;
+		sharpen( id );
+		familyPictures( id );
 		if ( moved ) {
 
 			near.turn = near.tilt = 0;
@@ -484,6 +494,8 @@ export function createOrrery( {
 		fill( id );
 		ui.sheet.root.hidden = false;
 		dialog.classList.add( 'has-sheet' );
+		// (On a phone the worlds are one row, scrolled along: the picked one brought into it.)
+		( ui.radios[ id ] ?? ui.buttons[ id ] )?.scrollIntoView?.( { inline: 'center', block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' } );
 		changed && ui.sheet.root.querySelector( '.orrery-sheet-body' ).scrollTo?.( 0, 0 );
 		relayout();
 
@@ -524,6 +536,7 @@ export function createOrrery( {
 	function overview() {
 
 		chosen = null;
+		sharpen( null );
 		for ( const button of Object.values( ui.buttons ) ) button.classList.remove( 'is-chosen' );
 		ui.sheet.root.hidden = true;
 		dialog.classList.remove( 'has-sheet' );
@@ -767,6 +780,8 @@ export function createOrrery( {
 	const ROAM = 44;
 	const near = { turn: 0, tilt: 0, zoom: 1 };
 	const look = { target: new Vector3(), distance: 58, yaw: - 0.5, pitch: 0.62 };
+	// How much of the opening glide is left (s: GLIDE).
+	let glide = 0;
 	// The room the scene has beside the sheet and above the dock: its middle's offset from the
 	// screen's middle, and its smaller side (px).
 	const room = { x: 0, y: 0, across: 1, aspect: 1 };
@@ -800,7 +815,13 @@ export function createOrrery( {
 	function setZoom( zoom ) {
 
 		if ( chosen ) near.zoom = Math.min( 9, Math.max( 0.4, zoom ) );
-		else view.zoom = Math.min( 2.6, Math.max( 0.06, zoom ) );
+		else {
+
+			view.zoom = Math.min( 2.6, Math.max( 0.06, zoom ) );
+			if ( view.zoom < 0.5 ) familyPictures( null );
+
+		}
+
 		dirty = true;
 
 	}
@@ -848,101 +869,6 @@ export function createOrrery( {
 
 	}
 
-	// A gas giant's bands, with a little turbulence along them.
-	function bandTexture( colours, seed ) {
-
-		const canvas = document.createElement( 'canvas' );
-		canvas.width = 512;
-		canvas.height = 256;
-		const context = canvas.getContext( '2d' );
-		const random = seeded( seed );
-		for ( let y = 0; y < 256; ) {
-
-			const h = 6 + random() * 26;
-			context.fillStyle = colours[ Math.floor( random() * colours.length ) ];
-			context.fillRect( 0, y, 512, h + 1 );
-			y += h;
-
-		}
-
-		context.globalAlpha = 0.18;
-		for ( let i = 0; i < 260; i ++ ) {
-
-			context.fillStyle = colours[ Math.floor( random() * colours.length ) ];
-			context.beginPath();
-			context.ellipse( random() * 512, random() * 256, 8 + random() * 40, 1.5 + random() * 3, 0, 0, Math.PI * 2 );
-			context.fill();
-
-		}
-
-		const texture = new CanvasTexture( canvas );
-		texture.colorSpace = SRGBColorSpace;
-		return texture;
-
-	}
-
-	// Saturn's rings, the Cassini Division in them.
-	// A moon with no picture of its own: its colours in soft blotches, a few craters' worth, seeded so
-	// it's the same each time.
-	function mottleTexture( colours, seed ) {
-
-		const canvas = document.createElement( 'canvas' );
-		canvas.width = 256;
-		canvas.height = 128;
-		const context = canvas.getContext( '2d' );
-		const random = seeded( seed );
-		context.fillStyle = colours[ 0 ];
-		context.fillRect( 0, 0, 256, 128 );
-		for ( let k = 0; k < 140; k ++ ) {
-
-			const [ x, y, r ] = [ random() * 256, 10 + random() * 108, 2 + Math.pow( random(), 2.5 ) * 14 ];
-			context.globalAlpha = 0.12 + random() * 0.25;
-			context.fillStyle = colours[ 1 + Math.floor( random() * ( colours.length - 1 ) ) ];
-			for ( const dx of [ - 256, 0, 256 ] ) {
-
-				context.beginPath();
-				context.ellipse( x + dx, y, r, r * ( 0.6 + random() * 0.4 ), 0, 0, Math.PI * 2 );
-				context.fill();
-
-			}
-
-		}
-
-		const texture = new CanvasTexture( canvas );
-		texture.colorSpace = SRGBColorSpace;
-		return texture;
-
-	}
-
-	function ringTexture() {
-
-		const canvas = document.createElement( 'canvas' );
-		canvas.width = 512;
-		canvas.height = 4;
-		const context = canvas.getContext( '2d' );
-		for ( let i = 0; i < 512; i ++ ) {
-
-			const f = i / 512;
-			const gap = f > 0.62 && f < 0.67 ? 0.08 : 1;
-			const a = ( 0.35 + 0.5 * Math.abs( Math.sin( f * 41 ) ) * ( 0.6 + 0.4 * Math.sin( f * 9 ) ) ) * gap * ( f < 0.05 ? f / 0.05 : 1 );
-			context.fillStyle = `rgba(222,205,170,${ a.toFixed( 3 ) })`;
-			context.fillRect( i, 0, 1, 4 );
-
-		}
-
-		const texture = new CanvasTexture( canvas );
-		texture.colorSpace = SRGBColorSpace;
-		return texture;
-
-	}
-
-	function seeded( seed ) {
-
-		let s = seed;
-		return () => ( s = ( s * 16807 ) % 2147483647 ) / 2147483647;
-
-	}
-
 	// A body's orbit, as orrery-bodies.js gives it: its ellipse's axes in the scene (P towards its
 	// nearest the Sun, or its planet, Q a quarter round ahead), so a point on it is P·x + Q·y. The
 	// ecliptic's x, y and north are the scene's x, -z and y.
@@ -965,15 +891,17 @@ export function createOrrery( {
 	// faster near the Sun, as it should.
 	function along( frame, M, out ) {
 
-		let E = M;
-		for ( let k = 0; k < 4; k ++ ) E -= ( E - frame.e * Math.sin( E ) - M ) / ( 1 - frame.e * Math.cos( E ) );
+		// (A comet's long thin one starts from the far end and takes a few more.)
+		let E = frame.e > 0.7 ? Math.PI : M;
+		for ( let k = frame.e > 0.7 ? 14 : 4; k > 0; k -- ) E -= ( E - frame.e * Math.sin( E ) - M ) / ( 1 - frame.e * Math.cos( E ) );
 		const x = frame.a * ( Math.cos( E ) - frame.e );
 		const y = frame.b * Math.sin( E );
+		frame.E = E;
 		return out.copy( frame.P ).multiplyScalar( x ).addScaledVector( frame.Q, y );
 
 	}
 
-	function orbitLine( frame, colour, opacity ) {
+	function orbitOf( frame, colour, opacity ) {
 
 		const points = new Float32Array( 257 * 3 );
 		for ( let i = 0; i <= 256; i ++ ) {
@@ -984,9 +912,7 @@ export function createOrrery( {
 
 		}
 
-		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( points, 3 ) );
-		return new Line( geometry, new LineBasicMaterial( { color: colour, transparent: true, opacity, depthWrite: false } ) );
+		return orbitLine( points, colour, opacity );
 
 	}
 
@@ -1030,86 +956,99 @@ export function createOrrery( {
 
 		const scene = new Scene();
 		const loading = new AbortController();
-		scene.add( new AmbientLight( 0x334055, AMBIENT ) );
-		scene.add( new PointLight( 0xfff4e0, SUNLIGHT, 0, 0 ) );
+		const pixelRatio = renderer.getPixelRatio();
+		const small = smallScreen();
 
-		// Stars, the Sun and its glow.
-		const stars = new Float32Array( 2400 * 3 );
-		const random = seeded( 7 );
-		for ( let i = 0; i < 2400; i ++ ) {
+		// The sky, the Sun, the asteroid belt and the comet (orrery-look.js).
+		const sky = makeSky( { pixelRatio } );
+		scene.add( sky.group );
+		fetch( `${ ORRERY_FILES }stars.bin`, { signal: loading.signal } )
+			.then( response => response.ok ? response.arrayBuffer() : Promise.reject( new Error( `stars.bin: ${ response.status }` ) ) )
+			.then( buffer => {
 
-			const u = random() * 2 - 1, t = random() * Math.PI * 2, r = 600 + random() * 300, s = Math.sqrt( 1 - u * u );
-			stars.set( [ r * s * Math.cos( t ), r * u, r * s * Math.sin( t ) ], i * 3 );
+				sky.addStars( buffer );
+				dirty = true;
 
-		}
-
-		const starGeometry = new BufferGeometry();
-		starGeometry.setAttribute( 'position', new BufferAttribute( stars, 3 ) );
-		scene.add( new Points( starGeometry, new PointsMaterial( { color: 0xbfcbe0, size: 1.3, sizeAttenuation: false } ) ) );
-		scene.add( new Mesh( new SphereGeometry( SUN.size, 48, 24 ), new MeshBasicMaterial( { color: 0xffe6a8 } ) ) );
-		const glow = new Sprite( new SpriteMaterial( { map: glowTexture( 'rgba(255,236,170,0.9)', 'rgba(255,170,60,0.25)' ), blending: AdditiveBlending, depthWrite: false } ) );
-		glow.scale.set( SUN.glow, SUN.glow, 1 );
-		scene.add( glow );
-
-		// The asteroid belt.
-		const rocks = new Float32Array( BELT.count * 3 );
-		const scatter = seeded( 11 );
-		for ( let i = 0; i < BELT.count; i ++ ) {
-
-			const a = scatter() * Math.PI * 2, r = BELT.inner + Math.pow( scatter(), 0.7 ) * BELT.depth, y = ( scatter() - 0.5 ) * 0.5;
-			rocks.set( [ Math.cos( a ) * r, y, Math.sin( a ) * r ], i * 3 );
-
-		}
-
-		const beltGeometry = new BufferGeometry();
-		beltGeometry.setAttribute( 'position', new BufferAttribute( rocks, 3 ) );
-		const belt = new Points( beltGeometry, new PointsMaterial( { color: 0x8a8578, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7, depthWrite: false } ) );
+			} ).catch( () => {} );
+		const sun = makeSun( SUN );
+		scene.add( sun );
+		const belt = makeBelt( { ...BELT, count: small ? BELT.count / 2 : BELT.count, rocks: small ? 300 : 900, outer: small ? { ...KUIPER, count: KUIPER.count / 2 } : KUIPER, pixelRatio } );
 		scene.add( belt );
+		const comet = { ...makeComet(), frame: frameOf( COMET ), angle: COMET.start * Math.PI / 180 };
+		scene.add( comet.group );
 
 		const loader = new TextureLoader();
+		// A picture into one of a surface's uniforms (and `on`, if it has one, to 1), once it's in.
+		const into = ( url, uniforms, name, on = null, options = {} ) => loader.load( url, texture => {
+
+			if ( loading.signal.aborted ) return texture.dispose();
+			if ( small ) halve( texture );
+			uniforms[ name ].value?.image?.width === 1 && name === 'map' && uniforms[ name ].value.dispose();
+			uniforms[ name ].value = asSurface( texture, { anisotropy, ...options } );
+			if ( on ) uniforms[ on ].value = 1;
+			dirty = true;
+
+		} );
+		loader.load( `${ ORRERY_FILES }milky-way.webp`, texture => {
+
+			if ( loading.signal.aborted ) return texture.dispose();
+			sky.addMap( texture );
+			dirty = true;
+
+		} );
 		const anisotropy = Math.min( 4, renderer.capabilities.getMaxAnisotropy() );
-		const halo = glowTexture( 'rgba(255,210,63,0.0)', 'rgba(255,210,63,0.22)' );
+		const halo = glowTexture( 'rgba(255,210,63,0.0)', 'rgba(255,210,63,0.13)' );
 		const bodies = {};
 		// Each planet before its moons, so a moon's orbit has its planet's pivot to go round (Enceladus is
 		// listed with the worlds you can drive on, before Saturn).
 		for ( const body of BODIES.toSorted( ( a, b ) => Boolean( a.parent ) - Boolean( b.parent ) ) ) {
 
 			const pivot = new Group();
-			const geometry = new SphereGeometry( body.size, ...( body.shape ? [ 192, 96 ] : [ 64, 32 ] ) );
-			const material = new MeshStandardMaterial( { roughness: 1, metalness: 0 } );
-			if ( body.bands ) material.map = bandTexture( body.bands, body.orbit * 1000 | 0 );
-			else if ( body.mottle ) material.map = mottleTexture( body.mottle, body.radius );
-			else material.color.set( body.colour ?? STAND_IN[ body.id ] ?? '#888888' );
-			if ( body.picture ) {
+			const geometry = new SphereGeometry( body.size, ...( body.shape ? [ 192, 96 ] : body.parent && ! body.world ? [ 48, 24 ] : [ 96, 48 ] ) );
+			// (Uranus's rings are too thin and dark to shade it.)
+			const rings = body.rings ? { inner: body.size * body.rings.inner, outer: body.size * body.rings.outer } : null;
+			const material = planetMaterial( {
+				id: body.id, kind: body.id === 'earth' ? 'earth' : body.gas ? 'gas' : 'rock', gain: body.gain,
+				colour: body.colour ?? STAND_IN[ body.id ], rings: rings && ! body.rings.faint ? rings : null,
+			} );
+			// (A giant's moons are specks from here: theirs wait till they're looked at, familyPictures.)
+			const picture = () => into( body.picture, material.uniforms, 'map' );
+			const waits = body.parent && ! body.world ? picture : null;
+			if ( ! waits ) picture();
+			if ( body.id === 'earth' ) {
 
-				loader.load( body.picture, texture => {
-
-					texture.colorSpace = SRGBColorSpace;
-					texture.anisotropy = anisotropy;
-					material.map = texture;
-					material.color.set( 0xffffff );
-					material.needsUpdate = true;
-					dirty = true;
-
-				} );
+				into( `${ ORRERY_FILES }earth-clouds.webp`, material.uniforms, 'clouds', 'cloudsOn', { colour: false } );
+				into( `${ ORRERY_FILES }earth-lights.webp`, material.uniforms, 'lights', 'lightsOn' );
 
 			}
 
 			if ( body.shape ) shape( geometry, body.shape, loading.signal ).then( () => dirty = true, () => {} );
 			const mesh = new Mesh( geometry, material );
 			mesh.userData.id = body.id;
-			pivot.add( mesh );
-			if ( body.rings ) {
+			// Leaning as it does (`tilt`), it turns about its own pole, its rings round its middle.
+			const lean = new Group();
+			lean.rotation.x = ( body.tilt ?? 0 ) * Math.PI / 180;
+			lean.add( mesh );
+			pivot.add( lean );
+			if ( rings ) {
 
-				const inner = body.size * 1.25, outer = body.size * 2.3;
-				const ringGeometry = new RingGeometry( inner, outer, 128, 1 );
-				const uv = ringGeometry.attributes.uv, position = ringGeometry.attributes.position;
-				for ( let i = 0; i < uv.count; i ++ ) uv.setXY( i, ( _v.fromBufferAttribute( position, i ).length() - inner ) / ( outer - inner ), 0.5 );
-				const rings = new Mesh( ringGeometry, new MeshBasicMaterial( { map: ringTexture(), transparent: true, side: DoubleSide, depthWrite: false } ) );
-				rings.rotation.x = - Math.PI / 2 + 0.47;
-				pivot.add( rings );
+				const ring = ringMesh( { ...rings, size: body.size, faint: body.rings.faint } );
+				lean.add( ring );
+				if ( ! body.rings.faint ) loader.load( `${ ORRERY_FILES }saturn-rings.webp`, texture => {
+
+					if ( loading.signal.aborted ) return texture.dispose();
+					texture.colorSpace = SRGBColorSpace;
+					texture.anisotropy = anisotropy;
+					ring.material.uniforms.map.value = material.uniforms.rings.value = texture;
+					ring.material.uniforms.on.value = material.uniforms.ringsOn.value = 1;
+					dirty = true;
+
+				} );
 
 			}
+
+			const air = airMesh( body.id, body.size );
+			if ( air ) pivot.add( air );
 
 			// The worlds you can drive on wear a faint yellow halo, so they read from far out.
 			let glowing = null;
@@ -1125,11 +1064,11 @@ export function createOrrery( {
 			const home = body.parent ? bodies[ body.parent ].pivot : scene;
 			home.add( pivot );
 			const frame = frameOf( body );
-			const line = orbitLine( frame, body.world ? 0xffd23f : 0x5a6a86, body.parent ? ( body.world ? 0.3 : 0.18 ) : body.world ? 0.35 : 0.22 );
+			const line = orbitOf( frame, body.world ? 0xffc23a : 0x6f8fd0, body.parent ? ( body.world ? 0.34 : 0.24 ) : body.world ? 0.4 : 0.32 );
 			home.add( line );
 			// Kepler's third law, squeezed: the further out, the slower round.
 			bodies[ body.id ] = {
-				body, pivot, mesh, halo: glowing, frame, line,
+				body, pivot, mesh, halo: glowing, frame, line, waits,
 				angle: ( body.start ?? 0 ) * Math.PI / 180,
 				pace: body.pace ?? 0.9 * Math.pow( 9.6 / body.orbit, 1.5 ),
 				screen: new Vector3(), shown: false, tagAt: [ NaN, NaN ],
@@ -1140,21 +1079,53 @@ export function createOrrery( {
 		const list = Object.values( bodies );
 		const meshes = list.map( entry => entry.mesh );
 		place( list, 0, 0 );
-		return { scene, bodies, list, meshes, belt, loading };
+		moveComet( comet, 0 );
+		const rank = ( { body } ) => ! body.world ? 1 : WORLDS[ body.id ]?.pass ? 2 : 0;
+		const byTag = list.toSorted( ( a, b ) => rank( a ) - rank( b ) );
+		return { scene, bodies, list, byTag, meshes, belt, sun, sky, comet, loading, loader, anisotropy };
+
+	}
+
+	// The giants' moons' pictures: `of`'s (a planet, or one of its moons), or everyone's (null).
+	function familyPictures( of ) {
+
+		const planet = of && ( bodyById[ of ].parent ?? of );
+		for ( const entry of gl?.list ?? [] ) if ( entry.waits && ( ! planet || entry.body.parent === planet ) ) {
+
+			entry.waits();
+			entry.waits = null;
+
+		}
+
+	}
+
+	// A phone's biggest pictures, half as big each way (a quarter of its memory).
+	function halve( texture ) {
+
+		const { image } = texture;
+		if ( ! ( image?.width > 1024 ) ) return;
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = image.width / 2;
+		canvas.height = image.height / 2;
+		canvas.getContext( '2d' ).drawImage( image, 0, 0, canvas.width, canvas.height );
+		texture.image = canvas;
 
 	}
 
 	function freeScene() {
 
 		if ( ! gl ) return;
+		dull();
 		gl.loading.abort();
 		const textures = new Set();
 		gl.scene.traverse( object => {
 
 			object.geometry?.dispose();
+			object.isInstancedMesh && object.dispose();
 			for ( const material of [ object.material ].flat().filter( Boolean ) ) {
 
 				if ( material.map ) textures.add( material.map );
+				freeTextures( material, textures );
 				material.dispose();
 
 			}
@@ -1165,6 +1136,68 @@ export function createOrrery( {
 
 	}
 
+	// A phone's screen (either way up): fewer rocks, and none of the biggest pictures (its memory).
+	const smallScreen = () => matchMedia( '(pointer: coarse)' ).matches || Math.min( innerWidth, innerHeight ) <= 520;
+
+	// A picked world up close: how its ground slopes, so its mountains and craters catch the light, and on a
+	// computer its picture four times as fine (the game's own, which it'd fetch to drive there anyway). One world's
+	// at a time, let go as another's picked.
+	let fine = null;
+	function sharpen( id ) {
+
+		if ( fine?.id === id ) return;
+		dull();
+		const body = id && bodyById[ id ];
+		if ( ! gl || ! body?.world ) return;
+		const { uniforms } = gl.bodies[ id ].mesh.material;
+		const { loader, anisotropy } = gl;
+		const mine = fine = { id, uniforms, coarse: null, textures: [], timer: setTimeout( () => {
+
+			const take = ( url, options, use ) => loader.load( url, texture => {
+
+				if ( fine !== mine ) return texture.dispose();
+				mine.textures.push( asSurface( texture, { anisotropy, ...options } ) );
+				use( texture );
+				dirty = true;
+
+			} );
+			if ( WORLDS[ id ].heights ) take( `${ ORRERY_FILES }${ id }-relief.webp`, { colour: false }, texture => {
+
+				uniforms.relief.value = texture;
+				uniforms.reliefOn.value = body.relief ?? 0.7;
+
+			} );
+			if ( ! smallScreen() && ! navigator.connection?.saveData ) take( id === 'earth' ? '/earth/colour.webp' : WORLDS[ id ].picture, {}, texture => {
+
+				mine.coarse = uniforms.map.value;
+				uniforms.map.value = texture;
+
+			} );
+
+		}, LINGER ) };
+
+	}
+
+	function dull() {
+
+		if ( ! fine ) return;
+		clearTimeout( fine.timer );
+		fine.uniforms.reliefOn.value = 0;
+		if ( fine.coarse ) fine.uniforms.map.value = fine.coarse;
+		for ( const texture of fine.textures ) texture.dispose();
+		fine = null;
+
+	}
+
+	function moveComet( comet, dt ) {
+
+		comet.angle = ( comet.angle + COMET.pace * dt ) % ( Math.PI * 2 );
+		along( comet.frame, comet.angle + 0.002, _v2 );
+		along( comet.frame, comet.angle, _v );
+		comet.place( _v, _v2.sub( _v ) );
+
+	}
+
 	// Each body along its orbit (and turning on its axis) after `dt` at `speed`.
 	function place( list, dt, speed ) {
 
@@ -1172,6 +1205,7 @@ export function createOrrery( {
 
 			entry.angle = ( entry.angle + entry.pace * speed * dt ) % ( Math.PI * 2 );
 			along( entry.frame, entry.angle, entry.pivot.position );
+			entry.line.userData.head.value = entry.frame.E / ( Math.PI * 2 );
 			entry.mesh.rotation.y += entry.body.spin * dt * speed * 5;
 
 		}
@@ -1196,6 +1230,14 @@ export function createOrrery( {
 			const sheet = ui.sheet.root.getBoundingClientRect();
 			if ( narrow && ! landscape ) box.bottom = Math.max( box.top + 80, sheet.top );
 			else box.right = Math.max( 80, sheet.left );
+
+		}
+
+		// On a wide screen a picked body goes beside the lists or below them, whichever has more room.
+		if ( chosen && ! narrow && Math.min( box.right - pick.right, h - 60 ) > Math.min( box.right, h - pick.bottom ) ) {
+
+			box.left = pick.right;
+			box.top = 60;
 
 		}
 
@@ -1230,9 +1272,9 @@ export function createOrrery( {
 			} ) );
 			const extent = Math.max( planet.body.size * 1.1, reach * 0.6 );
 			goal.distance = extent * size.y / ( FILL * room.across * HALF ) * near.zoom;
-			goal.yaw = Math.atan2( _target.z, _target.x ) - 0.55 + near.turn;
-			// From well above, so a moon close in (Phobos) is seen round its planet, not in front or behind.
-			goal.pitch = 0.95 + near.tilt;
+			goal.yaw = Math.atan2( _target.z, _target.x ) + Math.PI - ASIDE + near.turn;
+			// From above, so a moon close in (Phobos) is seen round its planet, not in front or behind.
+			goal.pitch = 0.6 + near.tilt;
 
 		} else if ( chosen ) {
 
@@ -1240,8 +1282,9 @@ export function createOrrery( {
 			entry.mesh.getWorldPosition( _target );
 			const extent = entry.body.size * ( entry.body.rings ? 2.4 : 1.1 );
 			goal.distance = extent * size.y / ( FILL * room.across * HALF ) * near.zoom;
-			goal.yaw = Math.atan2( _target.z, _target.x ) - 0.55 + near.turn;
-			goal.pitch = 0.28 + near.tilt;
+			goal.yaw = Math.atan2( _target.z, _target.x ) + Math.PI - ASIDE + near.turn;
+			// (A ringed one from higher, its rings open.)
+			goal.pitch = ( entry.body.rings && ! entry.body.rings.faint ? 0.62 : 0.28 ) + near.tilt;
 
 		} else {
 
@@ -1265,11 +1308,24 @@ export function createOrrery( {
 			// Slower once a body's picked, so it isn't chased round its orbit.
 			place( list, dt, chosen ? 0.012 : 0.05 );
 			gl.belt.rotation.y += dt * 0.004;
+			moveComet( gl.comet, dt * ( chosen ? 0.012 : 0.05 ) );
+			CLOCK.value += dt;
 
 		}
 
 		const goal = aim( bodies );
-		const ease = reduced || ! settledOnce ? 1 : 1 - Math.pow( EASE, dt );
+		if ( ! settledOnce && ! reduced && glide > 0 && ! chosen ) {
+
+			look.target.copy( _target );
+			look.distance = goal.distance * GLIDE.distance;
+			look.yaw = goal.yaw + GLIDE.yaw;
+			look.pitch = Math.min( 1.45, goal.pitch + GLIDE.pitch );
+			settledOnce = true;
+
+		}
+
+		glide = Math.max( 0, glide - dt );
+		const ease = reduced || ! settledOnce ? 1 : 1 - Math.pow( glide > 0 ? GLIDE.ease : EASE, dt );
 		settledOnce = true;
 		let turn = goal.yaw - look.yaw;
 		turn = Math.atan2( Math.sin( turn ), Math.cos( turn ) );
@@ -1296,6 +1352,9 @@ export function createOrrery( {
 		camera.position.copy( look.target ).add( _offset );
 		camera.lookAt( look.target );
 		camera.updateMatrixWorld();
+		const { glare } = gl.sun.userData;
+		glare.value += ( ( chosen ? 0.06 : 1 ) - glare.value ) * ease;
+		gl.sky.group.position.copy( camera.position );
 		for ( const entry of list ) if ( entry.halo ) entry.halo.visible = ! chosen;
 
 		// Drawn with the page's renderer, everything of its own put back after.
@@ -1311,16 +1370,19 @@ export function createOrrery( {
 		renderer.autoClear = autoClear;
 		renderer.setRenderTarget( target );
 
-		moveTags( list );
+		moveTags();
 
 	}
 
-	// The tags under the bodies: all of them (but the Moon, which would sit on the Earth's) over the
-	// whole family on a wide screen; only the picked body's on a phone or once one's picked.
-	function moveTags( list ) {
+	// The tags under the bodies: all of them with room (but the moons, which would sit on their
+	// planets') over the whole family; only the picked body's and its moons' once one's picked.
+	function moveTags() {
 
 		const narrow = size.x <= 760 || size.y <= 520;
-		for ( const entry of list ) {
+		// A tag that would sit on one already put down is left off: the picked body's comes first, then the worlds
+		// free to drive, then the giants, then the rest.
+		const put = [];
+		for ( const entry of chosen ? [ gl.bodies[ chosen ], ...gl.byTag.filter( entry => entry.body.id !== chosen ) ] : gl.byTag ) {
 
 			const { body } = entry;
 			entry.mesh.getWorldPosition( _v );
@@ -1330,12 +1392,24 @@ export function createOrrery( {
 			_v.project( camera );
 			// Over the whole family, the planets' (a moon's would sit on its planet's); once one's picked,
 			// its own, its moons' and its planet's (so a planet's moons are named round it).
-			const show = entry.shown && ! behindPlanet( entry ) && ( chosen ? body.id === chosen || body.parent === chosen || ( ! narrow && body.id === bodyById[ chosen ]?.parent ) : ! narrow && ! body.parent );
+			const show = entry.shown && ! behindPlanet( entry ) && ( chosen ? body.id === chosen || body.parent === chosen || ( ! narrow && body.id === bodyById[ chosen ]?.parent ) : ! body.parent );
 			const tag = ui.tagOf[ body.id ];
-			if ( tag.hidden === show ) tag.hidden = ! show;
-			if ( ! show ) continue;
 			const x = Math.round( ( _v.x + 1 ) / 2 * size.x );
 			const y = Math.round( ( 1 - _v.y ) / 2 * size.y + 2 );
+			let shown = show;
+			if ( show ) {
+
+				// (About as wide as its name is long, so nothing's measured each frame. One that's up stays up
+				// till it's well under another, so they don't flicker as they pass.)
+				const half = ( body.name.length * 7 + ( body.world ? 34 : 18 ) ) / 2 - ( tag.hidden ? 0 : 6 );
+				const high = tag.hidden ? 22 : 17;
+				shown = ! put.some( other => Math.abs( other.x - x ) < other.half + half && Math.abs( other.y - y ) < high );
+				if ( shown ) put.push( { x, y, half } );
+
+			}
+
+			if ( tag.hidden === shown ) tag.hidden = ! shown;
+			if ( ! shown ) continue;
 			if ( entry.tagAt[ 0 ] === x && entry.tagAt[ 1 ] === y ) continue;
 			entry.tagAt[ 0 ] = x;
 			entry.tagAt[ 1 ] = y;
@@ -1425,6 +1499,7 @@ export function createOrrery( {
 		window.addEventListener( 'keydown', guard, true );
 		relayout();
 		settledOnce = false;
+		glide = GLIDE.time;
 		// The world last picked here, its sheet up and Drive in focus (a plain load's first open); a
 		// first-timer's, the Earth's (since 2026-12-18, the owner's pick: framed close with the Moon,
 		// not the whole Solar System from far off, so the first view is a world to drive on).
@@ -1447,6 +1522,10 @@ export function createOrrery( {
 		isOpen = false;
 		window.removeEventListener( 'keydown', guard, true );
 		if ( dialog.open ) dialog.close();
+		// A phone has little memory for pictures, and the Earth's tiles want all of it (iOS stops a page that
+		// takes too much): this scene's go now, and are built again (from the browser's cache) if it's opened again.
+		sharpen( null );
+		if ( smallScreen() ) freeScene();
 		onClose();
 
 	}

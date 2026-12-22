@@ -2055,8 +2055,8 @@ coming it reads "Loading Mars…" ("Loading the Moon…"), busy (`aria-busy`). I
 the Solar System, the Sun with Mercury, Venus, the Earth and the Moon, Mars and Phobos (on Mars's
 pivot, as the Moon is on the Earth's: `parent` in orrery-bodies.js), the asteroid belt with
 Vesta and Ceres, and Jupiter, Saturn (with its rings), Uranus and Neptune, not to scale, the planets
-going round and turning (none of it with the system asking for less motion), drawn over the page's
-stars. It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
+going round and turning (none of it with the system asking for less motion), drawn over the real
+sky (**Its look**, below). It opens on the whole of it. **A world you can drive on, tapped or clicked** (its button, its
 tag or its body in the scene, which a drag turns and a scroll or pinch zooms), **is driven to at
 once**: the orrery closes on that world's globe, where you pick a place, with no sheet in between
 (the Earth too, unless this visit's Earth drives are spent: then its sheet opens, saying so). But
@@ -2072,8 +2072,9 @@ spots (each flying the globe to it there), your party's friends there (**Join**,
 for one looking at it from its globe), and **Drive on Mars** (or **Back to the Earth** for the
 world you're on, which also stops a switch to another still loading). The giants have "no ground to
 drive on": their sheets say so, with no Drive (none is "not in the game yet" since Venus). On a phone
-held upright the eight worlds' buttons are two rows of four, each 48 px tall; on its side,
-one row. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the Earth's: `realGravity`)
+held upright the thirteen worlds' buttons, each a little picture of its world, are one row that
+scrolls sideways, the one picked kept in view, so the scene keeps most of the screen; on its side
+they're six across. Phobos's sheet gives its own gravity (0.0057 m/s², about 0.06% of the Earth's: `realGravity`)
 and says it's driven in the Moon's. While
 this visit's Earth drives are spent the Earth's sheet says so ("The Earth is used up for today"),
 and its Drive shows the [used-up notice](#what-a-visit-costs-and-how-its-capped) as the Earth
@@ -2083,7 +2084,7 @@ the squeezed size, and each body goes round it by Kepler's equation, faster near
 is the most lopsided, Ceres's the most tilted). The giants carry their biggest moons, and Mars
 Deimos as well as Phobos: Io, Europa, Ganymede and Callisto round Jupiter, Titan round Saturn (in its
 rings' plane), and Triton round Neptune (backwards), each on its own drawn orbit round its planet,
-mottled in its colours (they've no pictures), "not in the game yet". A planet's sheet lists its moons
+with its own picture (fetched once its planet or it is picked), "not in the game yet". A planet's sheet lists its moons
 ("Its moons"), and a moon's its planet and sisters, each a button that picks it as the scene does;
 a moon's facts give what it goes round in place of its distance from the Sun. Over the whole family a
 moon's tag is hidden (its planet's would cover it) and only a direct hit picks it; once its planet's
@@ -2158,20 +2159,37 @@ Earth's says Discoveries are on the other four.
   half the height at most, its words scrolling and Drive kept in view; on its side (520 px tall or
   less) the sheet runs down the right, 42% of the width. A touch screen's hint says "Drag to turn,
   pinch to zoom".
+- **Its look (since 2026-12-22, `orrery-look.js`).** All of it is drawn straight to the page's one
+  canvas: no bloom or other pass, and no second render target, for phones' memory. The Sun boils, with
+  a corona; every planet has its real picture (the giants too), lit from the Sun with a soft dusk line and
+  its own air at the edge; the Earth has clouds that drift and shade the ground, the Sun's glint on the
+  sea, and its cities' lights at night; Saturn's rings are the real ones, and shade the planet and are
+  shaded by it; the belt is tumbling rocks and dust, with the Kuiper belt past Neptune and a comet
+  whose tails point away from the Sun. Behind is the real sky: the Milky Way with 6,000 real
+  stars, drawn as points so they're sharp at any size. A body's orbit is brightest just behind it. A
+  body picked is seen from its lit side, turned to show the dusk line, and after 0.45 s its ground's
+  relief is fetched (`<id>-relief.webp`), with a 4096 px picture on a computer from the world's own files,
+  for one world at a time (`sharpen`, `dull`). **On a small screen** (`smallScreen()`) every picture is
+  halved before it reaches the graphics chip, the 4096 px ones aren't fetched, and the scene is freed
+  when the orrery closes, to be built again the next time.
 - **Its files.** It's a chunk of its own, script and styles (`src/drive-app/orrery.js`,
-  `orrery.css`, its bodies' facts in `orrery-bodies.js`, the drivable ones' names, radii and
+  `orrery-look.js`, `orrery.css`, its bodies' facts in `orrery-bodies.js`, the drivable ones' names, radii and
   gravity from worlds.js), loaded the first time it's opened, so nothing of it is in the page's first
   load; its pictures are fetched then too, from `/orrery/`: `earth.webp`, `moon.webp`, `mars.webp`,
   `vesta.webp` and `ceres.webp`, 1024 × 512 each, and Vesta's and Ceres's shapes
   (`vesta-height.bin`, `ceres-height.bin`, 360 × 180 signed 16-bit heights a degree apart, 129,600
-  bytes each, in each world's own steps), about 640 kB in all, and none of any world's own files.
+  bytes each, in each world's own steps), and what `scripts/make-orrery-detail.mjs` makes: the giants, their
+  moons, the rings, the Earth's clouds and lights, the reliefs, the Milky Way and `stars.bin`, and the
+  worlds' buttons' pictures (`thumbs.webp`). Those are 3.6 MB in all, but the moons' and the reliefs wait
+  till they're needed.
   `node scripts/make-orrery.mjs` makes them: the Moon's, Mars's, Vesta's and Ceres's from the
   game's own pictures and heights (`drive/public/<world>/`, so the same NASA maps with the same
   credits), and the Earth's from NASA's Blue Marble (NASA Visible Earth, public domain) as the
   three-globe package (2.45.6, on npm) has it, fetched by the script, or a copy given with
   `--earth=`: in the game the Earth is Google's tiles, which can't be used as a picture like that.
-  The giants are drawn in the page. The scene is built the first time it opens
-  and kept for the visit (freed as the page goes, `pagehide`).
+  `make-orrery-detail.mjs`'s sources are listed at its top (Solar System Scope's pictures are
+  CC BY 4.0, and credited in the orrery's corner). The scene is built the first time it opens
+  and, on a computer, kept for the visit (freed as the page goes, `pagehide`).
 - **The world.** A Drive is main.js's `setWorld`, as the switch before it was: under reduced
   motion the globe's put at the world's orbit at once rather than flown in over 2.2 s.
   `window.drive.orrery` (`open()`, `close()`, `isOpen`) is there for the tests.
@@ -2278,9 +2296,9 @@ numbers in `rocket-rules.js`; it fetches nothing new but the two worlds' small o
 5. **The page**: its icon in `drive/index.html`'s **Worlds** button (`.worlds-open`, an
    `<svg data-icon="<id>">`), its credit (`#<id>-credit`, with the class `world-credit`), and a
    word of it in the panel's words, the FAQ and About. **The orrery**: its entry in
-   `orrery-bodies.js` (`DRIVE_BODIES` follows `WORLD_IDS`; its icon in `ICONS`, where it is in the
-   Solar System) and its picture, `drive/public/orrery/<id>.webp` (`scripts/make-orrery.mjs`, and a
-   `-height.bin` for a world far from round).
+   `orrery-bodies.js` (`DRIVE_BODIES` follows `WORLD_IDS`; where it is in the Solar System) and its picture, `drive/public/orrery/<id>.webp` (`scripts/make-orrery.mjs`, and a
+   `-height.bin` for a world far from round), its `<id>-relief.webp`
+   and the buttons' `thumbs.webp`, made again with it in (`scripts/make-orrery-detail.mjs`).
 6. **Its pages**: `drive/site/<id>.js` with its pages' words and its `<WORLD>_SITE`, in `build.js`'s
    `WORLD_SITES` (the build stops if a world in `OFF_EARTH` has none), a `<!-- <id> places -->`
    marker in `drive/index.html`, and its cards (`WORLD_CARDS` and its shots in

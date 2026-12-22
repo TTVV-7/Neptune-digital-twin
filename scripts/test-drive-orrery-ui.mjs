@@ -14,7 +14,7 @@
 // with the focus left on the scene), the focus back where it came from, and a drop-in closing it;
 // how many are driving on each world (a stand-in /api/online), in the radios' names, the total, the
 // sheet and the panel's button, and the "On other worlds" row opening it; a phone held upright
-// (360 × 640) and on its side (740 × 360): no sideways scroll, the thirteen in rows (of four upright, six on its side), every tap
+// (360 × 640) and on its side (740 × 360): no sideways scroll, the thirteen in one row that scrolls upright, rows of six on its side, every tap
 // target 44 px or more, Drive in view; reduced motion (no drawing while nothing changes); nothing of
 // it or of the other worlds fetched before it opens, and one WebGL context; and Google's ad, never
 // asked for under it and never taken away by it. Every request that isn't to the local server is
@@ -1030,8 +1030,8 @@ describe( 'World Drive\'s orrery: how many are driving', () => {
 
 describe( 'World Drive\'s orrery on a phone', () => {
 
-	// No sideways scroll, the thirteen inside the screen (each name whole, not cut short), in rows of
-	// four upright and of six on its side, upright or on its side; every tap target 44 px or more, the sheet's Drive in
+	// No sideways scroll of the page, the thirteen (each name whole, not cut short) in one row that scrolls
+	// upright and in rows of six on its side, upright or on its side; every tap target 44 px or more, the sheet's Drive in
 	// view (scrolling its words doesn't move it).
 	async function fits( page, viewport, why ) {
 
@@ -1045,9 +1045,20 @@ describe( 'World Drive\'s orrery on a phone', () => {
 
 		} ) );
 		assert.equal( radios.length, 13 );
-		assert.ok( radios.every( box => box.left >= 0 && box.right <= viewport.width && box.fits && box.width >= 44 && box.height >= 44 ), `${ why }: ${ JSON.stringify( radios ) }` );
-		// Upright, rows of four; on its side, of six.
-		const across = viewport.width > viewport.height ? 6 : 4;
+		assert.ok( radios.every( box => box.fits && box.width >= 44 && box.height >= 44 ), `${ why }: ${ JSON.stringify( radios ) }` );
+		// Upright, one row that scrolls within itself, the picked one in view, the scene's room under it; on
+		// its side, rows of six, all in view.
+		const upright = viewport.width < viewport.height;
+		const across = upright ? radios.length : 6;
+		if ( upright ) {
+
+			const picked = await page.locator( '#orrery .orrery-worlds [aria-checked="true"]' ).boundingBox();
+			assert.ok( picked.x >= 0 && picked.x + picked.width <= viewport.width, `${ why }: the picked world out of view ${ JSON.stringify( picked ) }` );
+			const row = await page.locator( '#orrery .orrery-row' ).boundingBox();
+			const sheet = await page.locator( '#orrery .orrery-sheet' ).boundingBox();
+			assert.ok( sheet.y - row.y - row.height > viewport.height * 0.2, `${ why }: no room for the scene between ${ JSON.stringify( [ row, sheet ] ) }` );
+
+		} else assert.ok( radios.every( box => box.left >= 0 && box.right <= viewport.width ), `${ why }: ${ JSON.stringify( radios ) }` );
 		const rows = Array.from( { length: Math.ceil( radios.length / across ) }, ( _, i ) => radios.slice( i * across, ( i + 1 ) * across ) );
 		assert.ok( rows.every( row => row.every( box => Math.abs( box.top - row[ 0 ].top ) < 1 ) ), `${ why }: rows ${ JSON.stringify( radios ) }` );
 		for ( let i = 1; i < rows.length; i ++ ) assert.ok( rows[ i ][ 0 ].top >= rows[ i - 1 ][ 0 ].top + 44, `${ why }: a row under the one before ${ JSON.stringify( radios ) }` );
@@ -1070,7 +1081,7 @@ describe( 'World Drive\'s orrery on a phone', () => {
 
 	for ( const viewport of [ { width: 360, height: 640 }, { width: 740, height: 360 } ] ) {
 
-		test( `${ viewport.width } × ${ viewport.height }: the Worlds button tapped; the thirteen in their rows; Mars's sheet with Drive in view; Mars tapped there`, async () => {
+		test( `${ viewport.width } × ${ viewport.height }: the Worlds button tapped; the thirteen in their row or rows; Mars's sheet with Drive in view; Mars tapped there`, async () => {
 
 			const page = await newPage( { viewport, touch: true } );
 			try {
