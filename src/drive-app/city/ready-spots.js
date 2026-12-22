@@ -125,6 +125,8 @@ export async function loadReady( { lat, lon, name }, { fetcher = ( ...args ) => 
 		if ( now - made > FRESH_DAYS * 86400000 ) return null;
 		const start = ( found.away > 25 ? startNear( city, found.east, found.north ) : null ) ?? city.starts[ 0 ];
 		city.name = name;
+		// (Where the asked for spot is in this square, m: a link's &at= is counted from it.)
+		city.asked = [ found.east, found.north ];
 		city.starts = [ { ...start, name } ];
 		return { city, counts: { ...counts, ready: found.spot.id }, took: { all: Date.now() - began } };
 

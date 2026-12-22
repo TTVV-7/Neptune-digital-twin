@@ -1279,9 +1279,11 @@ async function drive( put = null ) {
 	if ( ! city ) return;
 	let vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
 	// (?at=east,north,heading in the address: put down there instead, the first time, for
-	// looking at one spot. heading in degrees from north.)
+	// looking at one spot. heading in degrees from north. Counted from the place the address asks for,
+	// which isn't the middle of a square made ahead of time: ready-spots.js.)
+	const asked = city.data.asked ?? [ 0, 0 ];
 	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
-	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
+	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ] + asked[ 0 ], spot[ 1 ] + asked[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
 	const [ east, north ] = start.at;
 	$( 'go' ).disabled = true;
 	try {
@@ -1692,7 +1694,9 @@ const spotNow = () => {
 
 	const here = game.here();
 	if ( ! here || ! city ) return { waiting: city?.spec.id ?? $( 'city' ).value };
-	return { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
+	// (east, north: as the address's &at= counts them, from the place it asks for.)
+	const asked = city.data.asked ?? [ 0, 0 ];
+	return { ...whereIs( here.east, here.north ), east: here.east - asked[ 0 ], north: here.north - asked[ 1 ], heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
 
 };
 keepSpot( { storage: tabStore, where: spotNow } );

@@ -64,6 +64,9 @@ test( 'loadReady answers the place, and null for none, an old one, a page in its
 	assert.equal( made.city.name, 'Here' );
 	assert.equal( made.counts.ready, spot.id );
 	assert.deepEqual( made.city.starts, [ { name: 'Here', at: [ 0, 50 ], heading: 0 } ] );
+	// A link's own spot is counted from the place it asked for, which isn't the ready square's middle.
+	const north = await loadReady( { ...at, lat: spot.lat + 0.001 }, { fetcher: answer( file ), now } );
+	assert.deepEqual( [ made, north ].map( m => m.city.asked.map( Math.round ) ), [ [ 0, 0 ], [ 0, 111 ] ] );
 	assert.equal( await loadReady( at, { fetcher: answer( file ), now: now + 46 * 86400000 } ), null );
 	assert.equal( await loadReady( at, { fetcher: answer( file, 'text/html' ), now } ), null );
 	assert.equal( await loadReady( at, { fetcher: answer( file.subarray( 0, 40 ) ), now } ), null );
