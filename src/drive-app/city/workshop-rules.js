@@ -21,10 +21,11 @@ give( 'metal', 8, [ 'Parked truck' ] );
 give( 'metal', 5, [ 'Car', 'Parked car' ] );
 give( 'metal', 3, [ 'Forklift', 'Dumpster', 'Billboard', 'Bus shelter', 'Motorbike' ] );
 give( 'metal', 2, [ 'Street lamp', 'Traffic light', 'Lamp', 'Flagpole', 'Gas pump', 'Price sign', 'Power box', 'Drinks machine', 'Bus stop', 'Swing set', 'Slide', 'Phone box' ] );
-give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack' ] );
+give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack', 'Café chair' ] );
 give( 'stone', 6, [ 'Through a building' ] );
 give( 'stone', 4, [ 'Wall smashed' ] );
-give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub' ] );
+give( 'stone', 2, [ 'Stone bench' ] );
+give( 'stone', 1, [ 'Planter', 'Bollard', 'Flower tub', 'Stone block' ] );
 
 export const givenBy = name => GIVES[ name ] ?? null;
 
