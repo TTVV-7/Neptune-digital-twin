@@ -57,6 +57,5 @@
 /:world/colour.webp
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 
-# City Drive's cities: an hour, then checked before they're used (their lists go with its code).
 /cities/*
-  Cache-Control: public, max-age=3600
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800

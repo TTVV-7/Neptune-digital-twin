@@ -42,7 +42,8 @@ before( async () => {
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 760 } } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	page.on( 'console', m => m.type() === 'error' && errors.push( m.text() ) );
+	// (No Worker here: its /api/config isn't there, and the page does without.)
+	page.on( 'console', m => m.type() === 'error' && ! m.location().url.includes( '/api/' ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => {
 
 		const url = route.request().url();
@@ -99,6 +100,16 @@ test( 'a ride is put down on a street and drives along it', async () => {
 	} );
 	const start = await where();
 	assert.ok( Math.abs( start.y - start.ground ) < 0.5, `on the street, not under or over it (${ start.y.toFixed( 2 ) } m, the street at ${ start.ground?.toFixed( 2 ) } m)` );
+	// (The pickup, for a new player. Glass three.js sees through draws the whole city twice a frame:
+	// vehicles.js's plainGlass.)
+	const ride = await page.evaluate( () => {
+
+		const seeThrough = [];
+		window.cityDrive.models.group.traverse( o => { for ( const m of [ o.material ?? [] ].flat() ) if ( m.transmission > 0 ) seeThrough.push( m.name ); } );
+		return { id: document.getElementById( 'ride' ).value, seeThrough };
+
+	} );
+	assert.deepEqual( ride, { id: 'pickup-truck', seeThrough: [] } );
 	// Robson Street is on the downtown ridge, well above the sea: the ground's heights are in.
 	assert.ok( start.terrain > 15, `the ground has its real height there (${ start.terrain.toFixed( 1 ) } m above sea level)` );
 	// Held down till it's gone 20 m (software rendering can be slow, so by distance, not time: the

@@ -62,7 +62,7 @@ export async function postVisit( token, { world = 'earth', start = null, globe =
 	try {
 
 		const earth = world === 'earth' && ! globe;
-		const asked = world !== 'earth' ? { token, world, ...( start ? { start } : {} ) } : globe ? { token, globe: true } : fromGlobe ? { token, fromGlobe: true } : { token };
+		const asked = world !== 'earth' ? { token, world, ...( start ? { start } : {} ) } : globe ? { token, globe: true, ...( start ? { start } : {} ) } : fromGlobe ? { token, fromGlobe: true } : { token };
 		// An Earth drive says who's driving, if this browser has a player: one who has found every
 		// Discovery on a world has a bonus drive for it over the address's free one (find-bonus.js).
 		const player = earth ? keptPlayer() : null;

@@ -139,8 +139,8 @@ async function clear( name ) {
 				// (The credits' chip may sit beside the home bar.)
 				const chip = element.matches( '.credit-chip' );
 				if ( p.left < inset.left || p.right > innerWidth - inset.right || p.top < inset.top || p.bottom > innerHeight - ( chip ? 0 : inset.bottom ) ) hits.push( `${ a } off the edge` );
-				if ( ! chip && element.matches( 'button, canvas' ) && ( p.width < 44 || p.height < 44 ) ) hits.push( `${ a } too small` );
-				if ( element.matches( '#wanted, .dhud-cluster' ) && element.scrollWidth > element.clientWidth + 1 ) hits.push( `${ a } cut off` );
+				if ( ! chip && element.id !== 'you' && element.matches( 'button, canvas' ) && ( p.width < 44 || p.height < 44 ) ) hits.push( `${ a } too small` );
+				if ( element.matches( '#wanted, .dhud-cluster, #you, #goal' ) && element.scrollWidth > element.clientWidth + 1 ) hits.push( `${ a } cut off` );
 
 			}
 

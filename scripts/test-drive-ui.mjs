@@ -6172,6 +6172,8 @@ describe( 'World Drive with its Worker', () => {
 		await page.waitForFunction( () => /so that drop-in didn't count/.test( document.querySelector( '#toast' ).textContent ), null, { timeout: 60000 } );
 		await page.waitForFunction( () => window.drive.mode === 'globe' );
 		assert.deepEqual( await used(), { metered: true, used: 0 } );
+		// City Drive offered there in its place.
+		assert.equal( await page.locator( '#toast .toast-action' ).textContent(), 'Drive here in City Drive, free' );
 		await shot( page, 'limits-2b-no-map-given-back' );
 		// Three more, each counted as it starts and called off (Back to the globe) before the ground's
 		// looked for, so it stays counted; each said, the pass's sheet not shown. (Its toast's shot
@@ -6205,7 +6207,7 @@ describe( 'World Drive with its Worker', () => {
 		assert.equal( await page.locator( '#pass' ).evaluate( sheet => sheet.open ).catch( () => false ), false );
 		assert.deepEqual( ( await toasts() ).filter( text => /drop-in|free try/.test( text ) ), [
 			'This is your free try of the real 3D Earth: 3 drop-ins while this page stays open. After that it comes with the Supporter Pass, and City Drive stays free.',
-			'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Try somewhere else.',
+			'There\'s no 3D map at this spot yet, so that drop-in didn\'t count. Drive here in City Drive, free',
 			'1 free drop-in on the real 3D Earth left.',
 			'Your last free drop-in on the real 3D Earth.',
 		] );
@@ -6766,7 +6768,7 @@ describe( 'World Drive leaderboard', () => {
 		const dialog = page.locator( '#leaderboard' );
 		await dialog.locator( '.rows li' ).first().waitFor();
 		assert.deepEqual( asked.boards, [ { period: 'today' } ] );
-		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'Moon', 'Mars', 'Vesta', 'Ceres', 'Mercury', 'Venus', 'Phobos', 'Pluto', 'Charon', 'Enceladus', 'Deimos', 'Bennu' ] );
+		assert.deepEqual( await dialog.locator( '.worlds button' ).allTextContents(), [ 'All worlds', 'Earth', 'City Drive', 'Moon', 'Mars', 'Vesta', 'Ceres', 'Mercury', 'Venus', 'Phobos', 'Pluto', 'Charon', 'Enceladus', 'Deimos', 'Bennu' ] );
 		assert.equal( await dialog.locator( '.worlds [aria-pressed="true"]' ).textContent(), 'All worlds' );
 		// Each row's world; the place without its world said again.
 		const [ vesta, earth ] = [ dialog.locator( '.rows li' ).nth( 0 ), dialog.locator( '.rows li' ).nth( 1 ) ];

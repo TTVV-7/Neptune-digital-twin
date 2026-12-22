@@ -84,7 +84,8 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
-import { DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
+import { GAMES } from '../src/drive-app/play-links.js';
+import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
@@ -724,6 +725,7 @@ describe( 'A place\'s world', () => {
 		assert.equal( worldOfPlace( 'Mars, Pennsylvania' ), 'earth' );
 		assert.equal( worldOfPlace( 'Ceres, California' ), 'earth' );
 		assert.equal( worldOfPlace( 'Moonbeam Café' ), 'earth' );
+		assert.equal( worldOfPlace( 'Vancouver (City Drive)' ), 'city' );
 		assert.equal( worldOfPlace( 'Furka Pass' ), 'earth' );
 
 	} );
@@ -1383,6 +1385,26 @@ describe( 'World Drive leaderboard', () => {
 
 	} );
 
+	test( 'City Drive\'s scores go on its own board and its place\'s, never on the one for anywhere, and only there do its smashes count', async () => {
+
+		const smasher = await player( 'Smasher' );
+		const run = { score: 987654320, tricks: '3 × Parked car + Lost the police ★★ + Backflip!', place: 'Vancouver (City Drive)', runSeconds: 9000 };
+		const later = { after: 9000 * SECOND };
+		const posted = await score( smasher, run, later );
+		assert.equal( posted.status, 200, posted.text );
+		// Where it stands is on City Drive's board.
+		assert.deepEqual( [ posted.json.rank, posted.json.isNewBest, posted.json.today.rank ], [ 1, true, 1 ] );
+		const time = NOON + 3 * HOUR;
+		assert.deepEqual( await names( { period: 'all', world: 'city' }, time ), [ 'Smasher 987654320' ] );
+		assert.deepEqual( await names( { period: 'today', place: 'vancouver (city drive)' }, time ), [ 'Smasher 987654320' ] );
+		assert.equal( ( await board( { period: 'all', world: 'city' }, time ) ).json.rows[ 0 ].world, 'city' );
+		for ( const query of [ {}, { world: 'earth' } ] ) assert.ok( ! ( await names( { period: 'all', ...query }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
+		// A smash isn't a trick anywhere else, nor are words the game wouldn't write one in City Drive.
+		assert.equal( ( await score( smasher, { ...run, score: 500, place: 'Furka Pass' }, { after: 9020 * SECOND } ) ).status, 400 );
+		assert.equal( ( await score( smasher, { ...run, score: 500, tricks: 'Visit example' }, { after: 9040 * SECOND } ) ).status, 400 );
+
+	} );
+
 	test( 'a world that isn\'t one is turned away, and a place wins over a world', async () => {
 
 		const at = LATER + HOUR;
@@ -2011,6 +2033,8 @@ describe( 'World Drive Supporter Pass', () => {
 
 		}
 
+		// A page opened straight at City Drive: the same token, counted as that.
+		assert.match( ( await ask( { globe: true, start: 'city' } ) ).json.visit, /^v1\.[A-Za-z0-9_-]{21}m\./ );
 		// A free world's link wins over globe: true (its own kind).
 		assert.equal( ( await ask( { globe: true, world: 'moon' } ) ).json.world, 'moon' );
 		// Then the Earth's drives from the globe: the caps as ever (8 a visitor in this suite), the key,
@@ -2034,9 +2058,9 @@ describe( 'World Drive Supporter Pass', () => {
 
 		};
 		for ( let tries = 0; tries < 30 && added()[ 'visit_kind:moon_visitor_cap' ] !== 1; tries ++ ) await new Promise( resolve => setTimeout( resolve, 100 ) );
-		// Eleven pages (ten globes and the Moon's link), not twenty: the Earth drives and the one over
+		// Twelve pages (ten globes, City Drive and the Moon's link), not twenty-one: the Earth drives and the one over
 		// the cap were each a page already counted.
-		assert.deepEqual( added(), { 'visit:all': 11, 'visit_kind:globe': 10, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
+		assert.deepEqual( added(), { 'visit:all': 12, 'visit_kind:globe': 10, 'visit_kind:city': 1, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
 
 	} );
 
@@ -2714,6 +2738,11 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( ( await post( moon.json.visit, { 'dropin:other': 1, 'dropin:moon': 1 }, [ CHAMPS, COPERNICUS ], HOUR ) ).status, 204 );
 		assert.deepEqual( [ placeRows( day )[ CHAMPS ], placeRows( day )[ COPERNICUS ] ], [ undefined, 1 ] );
 		assert.equal( dropins(), before + 1 );
+		// City Drive, the free Earth, driven on a free world's visit: where it was, one for its one start.
+		const free = await visitFor( nextIp(), 'moon' );
+		const [ SHIBUYA, SHINJUKU ] = [ cellOf( 'earth', 35.6595, 139.7005 ), cellOf( 'earth', 35.69, 139.7 ) ];
+		assert.equal( ( await post( free.json.visit, { 'city:driving': 1 }, [ SHIBUYA, SHINJUKU ], HOUR ) ).status, 204 );
+		assert.deepEqual( [ placeRows( day )[ SHIBUYA ], placeRows( day )[ SHINJUKU ] ], [ 1, undefined ] );
 		// A visit turned away by the caps (the address's 8 drives used): the Moon's too.
 		const ip = nextIp();
 		let over = null;
@@ -5965,8 +5994,9 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
+			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
@@ -6061,6 +6091,9 @@ describe( 'Where people drop in: the cells', () => {
 		assert.equal( checkPlaces( golden, [] ), null );
 		assert.equal( checkPlaces( Array( PLACES_PER_POST + 1 ).fill( golden ), [ [ 'dropin', 'other', 20 ] ] ), null );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'golden-gate', 1 ] ] ) ), [ golden ] );
+		// City Drive's start of driving is a drop-in on the Earth; its other counts aren't.
+		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'city', 'driving', 1 ], [ 'city', 'play', 60 ] ] ) ), [ golden ] );
+		assert.deepEqual( checkPlaces( [ golden ], [ [ 'city', 'play', 60 ] ] ), [] );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'moon', 1 ] ] ) ), [ tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden, golden, tycho ], [ [ 'dropin', 'other', 2 ], [ 'dropin', 'moon', 1 ] ] ) ), [ golden, tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden ], [ [ 'play', 'go-kart', 60 ] ] ) ), [] );
@@ -6309,6 +6342,36 @@ describe( 'Where people drop in: the page\'s posts', () => {
 		await stats.post();
 		assert.deepEqual( posts[ 3 ].places, failed );
 		assert.equal( posts[ 3 ].counts[ 'dropin:other' ], 2 + PLACES_PER_POST );
+
+	} );
+
+	test( 'a page whose token comes later (City Drive\'s, opened straight) posts nothing till then, and what it counted meanwhile after', async () => {
+
+		const posts = [];
+		const send = async ( url, init ) => ( posts.push( JSON.parse( init.body ) ), { status: 204 } );
+		const globals = [ 'setInterval', 'document', 'addEventListener' ];
+		const saved = Object.fromEntries( globals.map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
+		Object.assign( globalThis, { setInterval: () => 0, document: { addEventListener() {} }, addEventListener() {} } );
+		try {
+
+			const stats = createStats( { visit: null, fetch: send, later: true } );
+			stats.add( 'city_from', 'ready' );
+			await stats.post();
+			assert.deepEqual( posts, [] );
+			stats.setVisit( 'v1.city' );
+			await stats.post();
+			assert.deepEqual( posts, [ { visit: 'v1.city', counts: { 'city_from:ready': 1 } } ] );
+
+		} finally {
+
+			for ( const name of globals ) {
+
+				if ( saved[ name ] ) Object.defineProperty( globalThis, name, saved[ name ] );
+				else delete globalThis[ name ];
+
+			}
+
+		}
 
 	} );
 

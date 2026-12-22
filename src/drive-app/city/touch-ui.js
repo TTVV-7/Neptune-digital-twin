@@ -115,6 +115,15 @@ export function createTouchUi( { hud, vehicles, toast } ) {
 		watchHudIcons( $( 'hud' ) );
 		fillHudIcons( tray );
 		fillHudIcons( $( 'touch-help' ) );
+		showRides( vehicles );
+
+	}
+
+	// The rides there are to pick, as cards (again when a level or the pass unlocks more).
+	function showRides( list ) {
+
+		vehicles = list;
+		if ( ! dressed ) return;
 		rides.replaceChildren( ...vehicles.map( vehicle => {
 
 			const card = Object.assign( document.createElement( 'button' ), { type: 'button' } );
@@ -152,7 +161,7 @@ export function createTouchUi( { hud, vehicles, toast } ) {
 
 	return {
 
-		dress, showRide, openTray,
+		dress, showRide, showRides, openTray,
 
 		// 'driving', 'walking', 'paused' or 'globe', as main-game.js has it, when it changes.
 		mode( now ) {
