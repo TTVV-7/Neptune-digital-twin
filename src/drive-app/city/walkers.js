@@ -13,7 +13,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const COUNT = TOUCH ? 22 : 80;
 const REACH = TOUCH ? 75 : 120;
 // Where the sidewalks are never empty: more people, and closer together (m of sidewalk each).
-const THRONGS = { nyc: { count: TOUCH ? 40 : 210, apart: 4 } };
+const THRONGS = { nyc: { count: TOUCH ? 40 : 260, apart: 3.4, least: 0.55 } };
 // (A phone draws half as many different ones, for half the draws.)
 const KINDS = TOUCH ? 9 : 18;
 const FRAMES = 24;
@@ -167,12 +167,12 @@ function crowdPaint( { bones, map } ) {
  */
 export function buildWalkers( crowd, net, at, { onWalk = () => false, built = () => false, roadsNear = () => false, region = null, stands = [] } = {} ) {
 
-	const { count: most, apart } = THRONGS[ region ] ?? { count: COUNT };
+	const { count: most, apart, least = 0.18 } = THRONGS[ region ] ?? { count: COUNT };
 
 	const group = new Group();
 	group.name = 'walkers';
 	const { material, depth } = crowdPaint( crowd );
-	const strollers = createStrollers( net, most, REACH, ( e, n, leaping ) => built( e, n ) || ! leaping && roadsNear( e, n ), Math.random, apart, { stands, most: TOUCH ? 24 : 110 } );
+	const strollers = createStrollers( net, most, REACH, ( e, n, leaping ) => built( e, n ) || ! leaping && roadsNear( e, n ), Math.random, apart, { stands, most: TOUCH ? 28 : 170 } );
 	const { folk } = strollers, kinds = Math.min( KINDS, crowd.kinds.length );
 	const meshes = Array.from( { length: kinds }, ( _, kind ) => {
 
@@ -200,7 +200,7 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 
 		let found = 0;
 		for ( const edge of net.near( east, north, 130 ) ) found += ( edge.a.junction?.control === 'signal' ? 0.05 : 0 ) + ( edge.width >= 11 ? 0.025 : 0.01 );
-		return Math.min( 1, 0.18 + found );
+		return Math.min( 1, least + found );
 
 	};
 
