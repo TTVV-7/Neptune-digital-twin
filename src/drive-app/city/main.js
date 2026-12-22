@@ -47,6 +47,7 @@ import { buildFar, loadFar, placeFar } from './far.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
+import { createStyles } from './styles.js';
 import { cityTone } from './grade.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, roadGrid, roadIndex, waterTime, openUp } from './build.js';
@@ -181,6 +182,8 @@ cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () 
 	look?.setSize( window.innerWidth, window.innerHeight );
 
 } );
+// The city in another look altogether, a comic or a poster say (styles.js): the Look chip, or ?style=comic.
+const styles = createStyles( { renderer, scene, camera, sun: facadeSun, touch, night: () => daytime.state.night, ride: () => driver.active ? { x: - driver.east, y: driver.y + 0.8, z: driver.north } : null } );
 camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
@@ -500,6 +503,27 @@ function nextTime() {
 	showTime();
 
 }
+
+// How the city's drawn (styles.js): the Look chip, or K.
+function nextLook( step = true ) {
+
+	if ( step ) styles.next();
+	$( 'look' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Look' } ), styles.name );
+
+}
+
+nextLook( false );
+$( 'look' ).addEventListener( 'click', e => {
+
+	nextLook();
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyK' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextLook();
+
+} );
 
 showTime();
 $( 'time' ).addEventListener( 'click', e => {
@@ -1882,6 +1906,7 @@ renderer.setAnimationLoop( time => {
 	if ( ! quality.drawing ) return;
 	guard( 'shade', () => shade.update( camera, city, outskirts ) );
 	if ( uncover.on ) guard( 'uncover', () => uncover.draw( daytime.state.night ) );
+	else if ( styles.on && ! guard.failed.has( 'style' ) && guard( 'style', () => { styles.render(); return true; } ) === true ) { /* drawn */ }
 	else if ( look && guard( 'finishing', () => { look.render( game.screenFx ); return true; } ) !== true ) {
 
 		// (The finishing pass can't be drawn here: the plain picture from now on.)
@@ -1907,7 +1932,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
