@@ -4,6 +4,7 @@
 // CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
+// POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
 import { spawn } from 'node:child_process';
@@ -28,11 +29,16 @@ const SPOTS = {
 	park: { query: 'city=vancouver', start: 'Stanley' },
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	goldengate: { query: 'place=37.80780,-122.47500&name=Golden%20Gate' },
+	goldengatebridge: { query: 'place=37.81990,-122.47830&name=Golden%20Gate%20Bridge' },
+	brooklynbridge: { query: 'place=40.70610,-73.99690&name=Brooklyn%20Bridge' },
+	ternes: { query: 'place=48.87830,2.29470&name=Avenue%20des%20Ternes' },
 	paris: { query: 'place=48.87380,2.29500&name=Arc%20de%20Triomphe' },
 	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
 	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
+	london: { query: 'place=51.51300,-0.20100&name=Notting%20Hill' },
+	cairo: { query: 'place=30.04900,31.24200&name=Cairo' },
 	lionsgate: { query: 'place=49.31260,-123.14150&name=Lions%20Gate' },
 	sydney: { query: 'place=-33.85700,151.21300&name=Sydney' },
 	rio: { query: 'place=-22.94900,-43.16500&name=Rio' },
@@ -94,6 +100,7 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
 
 	}, { start: spot.start, ride: process.env.RIDE, weather: process.env.WEATHER } );
+	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
 	const cameras = await page.evaluate( () => {
@@ -117,6 +124,7 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		};
 		const e = driver.east, n = driver.north, h = driver.heading ?? 0;
 		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
+		if ( window.__poses ) return window.__poses;
 		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water() };
 
 	} );

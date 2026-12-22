@@ -977,6 +977,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// (Rays from the car ask only the squares they pass over.)
 		fileSquares( built.colliders );
 
+		// (The walls' pictures, unless they take too long: then they come in when they do.)
+		await Promise.race( [ built.dressed, new Promise( done => setTimeout( done, 12000 ) ) ] );
+
 		// The lit screens of the squares known for them.
 		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch } );
 		if ( built.signs ) built.group.add( built.signs.group );

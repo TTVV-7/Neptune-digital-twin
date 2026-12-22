@@ -12,6 +12,9 @@ Writes into OUTDIR (drive/public/cities/kit):
   the building's colour tints it (its walls, 1) and where it keeps its own (glass, brick, frames, 0).
 - roofs.webp: four roof tiles 4 m square (gravel, shingles, standing-seam metal, clay tile).
 
+(The page now draws its walls from scripts/make-walls.py's pictures, which are made from this file's
+styles without Blender; these atlases are no longer loaded.)
+
 Lit by an even sky (and a little sun) so each tile carries its own contact shading; the page lights
 the result again.
 """

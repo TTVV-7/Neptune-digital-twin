@@ -2,6 +2,7 @@ import { BoxGeometry, BufferAttribute, Color, ConeGeometry, CylinderGeometry, Gr
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { footprintBox, insideRing } from './build.js';
 import { Copies } from './district.js';
+import { REGIONS } from './regions.js';
 
 // What's on the flat roofs, in 3D: air conditioners singly and in rows, big air handlers, vents and
 // skylights on most; on some a roof garden (planters, planted beds, a deck with a table and a
@@ -13,6 +14,8 @@ import { Copies } from './district.js';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const ROOFS_TO = TOUCH ? 150 : 300;
 const CELL = 120;
+// (Water tanks are a skyline's: seen from further.)
+const TANKS_TO = TOUCH ? 250 : 700;
 const SHADES = [ 0xd9483b, 0x2f6f9f, 0xe8e4d8, 0xe0a030, 0x3a7a55, 0xf0f0ea ];
 const HIVES = [ 0xf4f1e6, 0xf2dc8a, 0xbcd7e8, 0xf4f1e6, 0xcfe3c0, 0xf0c9b0 ];
 
@@ -110,6 +113,8 @@ export function buildRooftops( footprints ) {
 	const copies = Object.fromEntries( Object.keys( models ).map( name => [ name, new Copies( models[ name ], material, CELL ) ] ) );
 	const count = { roofs: 0, gardens: 0, solar: 0, tanks: 0, hives: 0, things: 0 };
 
+	// (How many roofs in this part of the world have a water tank on them.)
+	const tanks = REGIONS[ footprints.region ]?.tanks ?? 0;
 	for ( const f of footprints ) {
 
 		if ( f.roofY == null || f.area < 70 || f.p.length < 4 ) continue;
@@ -156,6 +161,7 @@ export function buildRooftops( footprints ) {
 		};
 
 		count.roofs ++;
+		if ( tanks && tall > 14 && tall < 110 && rand( id, 11 ) < tanks && somewhere( 'tank', 1.7, 1.7, 8, rand( id, 12 ) * 3, 0xffffff, 1.25 + 0.4 * rand( id, 13 ) ) ) count.tanks ++;
 		const theme = rand( id, 7 );
 		const plant = Math.max( 1, Math.min( 10, Math.round( f.area / 85 ) ) );
 		if ( theme < 0.16 && tall < 70 ) {
@@ -211,12 +217,12 @@ export function buildRooftops( footprints ) {
 	}
 
 	const cells = [];
-	for ( const list of Object.values( copies ) ) list.build( group, cells, false, ROOFS_TO );
+	for ( const list of Object.values( copies ) ) list.build( group, cells, false, list === copies.tank ? TANKS_TO : ROOFS_TO );
 	return {
 		group, count,
 		update( camera ) {
 
-			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ROOFS_TO + cell.half;
+			for ( const cell of cells ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < cell.range + cell.half;
 
 		},
 	};
