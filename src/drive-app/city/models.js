@@ -226,9 +226,10 @@ export function paint( close ) {
  * @param footprints build.js's
  * @param carCells extras.js's and district.js's parked cars, a square at a time
  * @param lanes district.js's spots in the terminals' lanes
+ * @param dx, dy how far east and north the places given are of the scene's own (dress.js's squares)
  * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, roads = [], stops = null, carCells = [], lanes = [], packed = false } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models;
 	const group = new Group();
@@ -689,8 +690,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			mesh.instanceMatrix.needsUpdate = true;
 			mesh.customDepthMaterial = carPaint.depth;
 			mesh.computeBoundingSphere();
-			mesh.updateMatrixWorld( true );
 			group.add( mesh );
+			mesh.updateWorldMatrix( false, false );
 			meshes.push( mesh );
 			byName[ name ] = mesh;
 
@@ -779,7 +780,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), scale = new Vector3(), euler = new Euler( 0, 0, 0, 'YXZ' ), colour = new Color();
 	const closeUp = ( cx, cz ) => {
 
-		close.value.set( cx, cz, CLOSE );
+		// (Asked of a copy by where it is in the scene.)
+		close.value.set( cx - dx, cz + dy, CLOSE );
 		for ( const entry of Object.values( closeUps ) ) entry.count = 0;
 		const ce = Math.floor( - cx / 24 ), cn = Math.floor( cz / 24 ), reach = Math.ceil( CLOSE / 24 );
 		for ( let dx = - reach; dx <= reach; dx ++ ) for ( let dy = - reach; dy <= reach; dy ++ ) {
@@ -798,6 +800,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 						mesh.receiveShadow = true;
 						mesh.frustumCulled = false;
 						closeGroup.add( mesh );
+						mesh.updateWorldMatrix( false, false );
 						return mesh;
 
 					} ) };

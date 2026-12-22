@@ -535,9 +535,7 @@ function keep( ring, value, cut = null ) {
 export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
 
 	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
-	const lived = ( x, y ) => built.sample( built.lived, x, y ), town = ( x, y ) => built.sample( built.town, x, y );
-	// (A wide road has none, except right in a town.)
-	const paved = ( s, x, y ) => s.half >= 2.95 && ( s.walks ? lived( x, y ) > 0.5 : town( x, y ) > 0.6 );
+	const paved = pavedBy( built );
 	const edge = size.map( v => v / 2 - 14 );
 
 	// The dips at crossings, by 16 m squares; and by street.
@@ -854,13 +852,20 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	const tiles = [ walks, verges ].map( sheet => sheet.position.length / 9 );
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
-		test: ( e, n ) => {
-
-			const q = field.near( e, n );
-			return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n );
-
-		},
+		test: onPavement( field, paved ),
 		count: { squares: dirty.size, walks: tiles[ 0 ], verges: tiles[ 1 ] },
 	};
 
 }
+
+// Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
+const pavedBy = built => ( s, x, y ) => s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
+
+// Whether a spot's on a sidewalk. (Made out here because it's kept as long as the city is: made in
+// buildPavement() it kept everything that was worked out there with it, 4 MB a square.)
+const onPavement = ( field, paved ) => ( e, n ) => {
+
+	const q = field.near( e, n );
+	return !! q && q.edge > 0 && q.edge < WALK && paved( q.s, e, n );
+
+};

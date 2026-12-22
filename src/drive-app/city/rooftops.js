@@ -49,7 +49,10 @@ export const drum = ( r, h, hex, x, y, z, sides = 12 ) => part( new CylinderGeom
 export { bush };
 
 // The models: each stands on y = 0 with its middle over the origin, its length along z.
-function kit() {
+// (Made once: the squares past a built place's first, dress.js, use the same shapes.)
+let kitMade = null;
+const kit = () => kitMade ??= makeKit();
+function makeKit() {
 
 	const STEEL = 0xc9ccce, DARK = 0x2b2e31, GRILLE = 0x8d9296, WOOD = 0x8a6a45;
 	return {

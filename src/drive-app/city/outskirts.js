@@ -1,11 +1,13 @@
 // The country past a built place's square: the squares next to it, fetched and worked out in the
-// background (place-worker.js) as the car or the plane nears them, and drawn lighter than the first
-// (the ground, the streets and the buildings; nothing planted or set out), so the drive carries on
-// over the edge with no loading screen. Each square is moved down exactly as the first one's nearest
-// spot was, so the ground meets at the joins; those far behind are let go.
+// background (place-worker.js) as the car or the plane nears them, so the drive carries on over the edge
+// with no loading screen. Each is planted as it's built, and what's only seen from close by (parked cars,
+// shopfronts, flower beds) is set out as the ride comes near and put away behind it (dress.js).
+// Each square is moved down exactly as the first one's nearest spot was, so the ground meets at the
+// joins; those far behind are let go.
 import { Vector3 } from 'three';
 import { useFastRaycast } from '../../raycast.js';
 import { buildOutskirt, roadGrid } from './build.js';
+import { furnishSquare, plantSquare, rideIn } from './dress.js';
 import { buildPlace } from './place.js';
 import { tileCity } from './tiles.js';
 
@@ -18,6 +20,12 @@ const KEEP = 350;
 const ROOM = { small: 170, large: 520 };
 // Never let go for room (m): what's this near is what you see and drive on.
 const NEAR = 250;
+// How near a square the ride has to be (m) for its close-up things to be set out, and how much further
+// off they're put away again.
+const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
+
+// The near things looked through each frame, in turn.
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops' ], [ 'gardens', 'rooftops' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
@@ -60,9 +68,10 @@ export function letGo( squares, reach, room, limit = Infinity ) {
 
 // data: the first square (place.js's city); shared: its ground materials by mesh name (the
 // weather's wet and snow reach the new squares through them); decodeElevation: for building on the
-// page where a worker can't be had; tight: hold half as much (the browser ran out of memory before); plant( city, heightAt, roadsNear ): its trees, shrubs and rocks
-// (props.js's, thinned as the first square's), or nothing.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, plant = null } ) {
+// page where a worker can't be had; tight: hold half as much (the browser ran out of memory before);
+// dress(): what the squares are dressed with, asked for as each is ({ kinds, wild, trees, models, crowd, grass, lights, onHit }: dress.js's, the
+// last ones null till they've loaded), or nothing.
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	// The squares' side: about 2 km (1.2 on a phone, so less is held that's out of sight), a whole share
@@ -73,9 +82,9 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	const g = data.ground;
 	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
-	let ready = [], colliders = [], busy = false, gone = false, last = - Infinity, id = 0, limit = Infinity;
+	let ready = [], colliders = [], busy = false, dressing = false, gone = false, last = - Infinity, id = 0, limit = Infinity;
 	const room = ( small ? ROOM.small : ROOM.large ) * ( tight ? 0.5 : 1 ) * 1048576;
-	const local = new Vector3();
+	const local = new Vector3(), camera0 = new Vector3();
 
 	// The map's part, in a worker; on the page itself where that fails.
 	let worker = null, workerDead = false;
@@ -150,24 +159,30 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await pause();
 			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water' ] ) } );
 			useFastRaycast( built.colliders );
-			tile.roads = city.roads;
-			tile.roadsNear = roadGrid( { roads: city.roads } );
+			const roadsNear = roadGrid( { roads: city.roads } );
 			await pause();
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
-			try {
+			// (Driven on from here: what's planted comes up along the streets a moment later.)
+			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length } } );
+			list();
+			const kit = dress?.();
+			if ( kit?.kinds ) try {
 
-				tile.props = plant?.( { ground: city.ground, origin: city.origin, props: {}, roads: [] }, built.heightAt, tile.roadsNear ) ?? null;
-				// (props.js keeps its squares' matrices still: set here once, each from its parent's.)
-				if ( tile.props ) { group.add( tile.props.group ); tile.props.group.traverse( o => o.updateWorldMatrix( false, false ) ); }
+				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.town };
+				const planted = await plantSquare( square, { ...kit, look, shadows, parent: group, pause: async () => { await pause(); return ! gone && ! tile.dropped; } } );
+				if ( ! planted ) return;
+				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
+				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
+				if ( tile.lit?.heads ) { group.add( tile.lit.heads ); tile.lit.heads.updateWorldMatrix( false, false ); }
+				Object.assign( tile.counts, { planted: planted.props.count, took: planted.took } );
 
 			} catch ( err ) { console.warn( 'City Drive: nothing planted', err?.message ?? err ); }
 
-			Object.assign( tile, { state: 'ready', group, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length, planted: tile.props?.count } } );
-			list();
 			console.info( 'City Drive: next area', JSON.stringify( { at: [ tile.i, tile.j ], side: S, fetched: Math.round( fetched ), all: Math.round( performance.now() - began ), ...tile.counts } ) );
 
 		} catch ( err ) {
 
+			if ( gone || tile.dropped ) return;
 			tile.state = 'failed';
 			tile.failed = performance.now();
 			console.warn( 'City Drive: no next area', tile.i, tile.j, err?.message ?? err );
@@ -176,15 +191,76 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 	}
 
+	// Its close-up things (dress.js's furnishSquare), set out while the ride's near.
+	async function furnish( tile ) {
+
+		const kit = dress();
+		dressing = true;
+		tile.dressing = 'on';
+		try {
+
+			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: tile.group, dx: tile.dx, dy: tile.dy, pause: async () => { await pause(); return ! gone && ! tile.dropped; } } );
+			if ( ! made ) return;
+			tile.near = made;
+			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
+			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
+			tile.bytes += tile.dressed.bytes;
+			tile.dressing = 'done';
+			list();
+
+		} catch ( err ) { tile.dressing = 'failed'; console.warn( 'City Drive: next area left plain', err?.message ?? err ); } finally { dressing = false; }
+
+	}
+
+	function unfurnish( tile ) {
+
+		if ( ! tile.near ) return;
+		tile.shopLit?.leave();
+		tile.near.dispose();
+		tile.bytes -= tile.dressed.bytes;
+		tile.near = tile.dressed = tile.shopLit = tile.dressing = null;
+
+	}
+
+	// What moves or comes and goes in the squares, by the camera and the ride in each one's own metres.
+	const eye = { position: local };
+	let turn = 0;
+	function tend( tile, { east, north, dt, clock, driver, reachFar } ) {
+
+		const { planted, near } = tile;
+		if ( ! planted ) return;
+		const ride = tile.ride ??= rideIn( driver, tile.dx, tile.dy ), e = east - tile.dx, n = north - tile.dy;
+		if ( reachFar ) planted.props.reach.far = reachFar;
+		planted.props.update( eye, ride, dt, e, n );
+		planted.smash.update( ride, dt, e, n );
+		planted.signals?.update( local, dt, clock );
+		// (The small things a part each frame, in turn, as main.js's showNear().)
+		const jumped = ! tile.eye || tile.eye.distanceToSquared( local ) > 20 * 20 || tile.knocked !== planted.smash.version;
+		( tile.eye ??= new Vector3() ).copy( local );
+		tile.knocked = planted.smash.version;
+		for ( const [ i, names ] of NEAR_THINGS.entries() ) if ( jumped || i === turn || tile.new !== near ) for ( const name of names ) ( name === 'yards' ? planted.yards : near?.[ name ] )?.update( local );
+		tile.new = near;
+		// (People only where the camera is: they'd not be seen from the next square.)
+		if ( near?.walkers ) {
+
+			near.walkers.group.visible = away( tile, - camera0.x, camera0.z ) < 60;
+			if ( near.walkers.group.visible ) near.walkers.update( local, dt, ride, { clock } );
+
+		}
+
+	}
+
 	function drop( key, tile ) {
 
 		tile.dropped = true;
 		tiles.delete( key );
 		if ( ! tile.group ) return;
+		unfurnish( tile );
+		tile.lit?.leave();
 		scene.remove( tile.group );
 		// (The planted things' shapes are the kit's own, shared: only their lists of places go.)
 		tile.group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );
-		tile.props?.dispose?.();
+		tile.planted?.dispose();
 
 	}
 
@@ -202,6 +278,10 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			return tile?.state === 'ready' ? { tile, east: east - tile.dx, north: north - tile.dy } : null;
 
 		},
+		// The grass plot under a spot, once it's set out.
+		lawn( east, north ) { return this.under( east, north )?.tile.near?.lawn ?? null; },
+		// The parked cars set out, for their shadows (car-shadows.js).
+		get parked() { return ready.filter( tile => tile.near?.models?.parked ).map( tile => ( { squares: tile.near.models.parked, dx: tile.dx, dy: tile.dy } ) ); },
 		heightAt( east, north ) {
 
 			const found = this.under( east, north );
@@ -217,15 +297,17 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		},
 		// Each frame: asks for the squares the ride is coming to (the nearest to where it's heading
 		// first, one at a time), lets go of those left far behind, and hides what's out of sight.
-		update( { east, north, heading = 0, speed = 0, flying = false, driving = true, camera, range = 2200 } ) {
+		update( { east, north, heading = 0, speed = 0, flying = false, driving = true, camera, range = 2200, driver = null, dt = 0, from = { east, north }, clock = 0, reachFar = 0 } ) {
 
+			camera0.copy( camera.position );
+			turn = ( turn + 1 ) % NEAR_THINGS.length;
 			for ( const tile of ready ) {
 
 				local.set( camera.position.x + tile.dx, camera.position.y, camera.position.z - tile.dy );
 				tile.group.visible = away( tile, - camera.position.x, camera.position.z ) < range + 200;
 				if ( ! tile.group.visible ) continue;
 				tile.cull.update( local, range );
-				tile.props?.update( { position: local }, { active: false }, 0, east - tile.dx, north - tile.dy );
+				if ( driver ) tend( tile, { ...from, dt, clock, driver, reachFar } );
 
 			}
 
@@ -240,6 +322,17 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			for ( const { key, tile } of cut.gone ) drop( key, tile );
 			// (So the frame's other parts, the car's rays among them, stop holding what's gone.)
 			if ( cut.gone.length ) list();
+			// The close-up things: put away behind, and set out in the nearest square that hasn't any.
+			// (Not flown over at speed: they'd be behind before they're out.)
+			const out = small ? FURNISH.small : FURNISH.large;
+			for ( const tile of ready ) if ( away( tile, east, north ) > out + UNFURNISH ) unfurnish( tile );
+			if ( ! dressing && ! ( flying && Math.abs( speed ) > 70 ) && dress?.()?.models ) {
+
+				const next = ready.filter( tile => tile.planted && ! tile.dressing && away( tile, east, north ) < out ).sort( ( a, b ) => away( a, east, north ) - away( b, east, north ) )[ 0 ];
+				if ( next ) furnish( next );
+
+			}
+
 			if ( busy ) return;
 			const h = heading * Math.PI / 180, ae = east + Math.sin( h ) * reach * 0.5, an = north + Math.cos( h ) * reach * 0.5;
 			const [ i0, j0 ] = indexOf( east, north ), span = Math.ceil( reach / S ) + 1;
