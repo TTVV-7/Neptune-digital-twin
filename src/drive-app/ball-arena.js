@@ -60,11 +60,53 @@ export const CAR = {
 	// Its steering eases in and out (1/s) rather than snapping hard over (Tom, Dec 19: "it's not
 	// smooth").
 	steerEase: 11,
-	// Its boost tank (ours: no pads to drive over): `tank` full, burnt `burn` a second while it
-	// boosts, filling itself `refill` a second from `refillWait` s after the boost's let go, and
-	// `hitFill` more for every real hit on the ball (ball-roll.js); a goal fills it.
-	tank: 100, burn: 30, refill: 14, refillWait: 0.5, hitFill: 15,
+	// Its boost tank: `tank` full, burnt `burn` a second while it boosts, `start` in it at every
+	// kickoff, and filled only from the pads on the floor (PAD, below; since 2026-12-22, Tom: "the
+	// boost pads are obviously different". Until then there were none: it filled itself and from
+	// hits on the ball).
+	tank: 100, burn: 30, start: 34,
 };
+
+// The boost pads on the floor: a small one gives `small` and is back in `smallWait` s, a big one
+// fills the tank and is back in `bigWait` s; taken by a car within `reach` (m, along the floor)
+// and under `high` m up, whose tank isn't full. Where they are (`at`: [ x, y, big? ]) is our own
+// layout: a big one in each corner and at each end of the halfway line, small ones between.
+export const PAD = { small: 12, smallWait: 4, big: 100, bigWait: 10, reach: 4, bigReach: 6, high: 4 };
+const quarter = [ [ 0, 32 ], [ 0, 82 ], [ 0, 126 ], [ 36, 56 ], [ 70, 26 ], [ 42, 0 ], [ 60, 96 ], [ 100, 62 ], [ 32, 128 ], [ 74, 124 ], [ 102, 0, true ], [ 92, 122, true ] ];
+export const PADS = quarter.flatMap( ( [ x, y, big = false ] ) => {
+
+	const all = [];
+	for ( const sx of x ? [ 1, - 1 ] : [ 1 ] ) for ( const sy of y ? [ 1, - 1 ] : [ 1 ] ) all.push( { x: x * sx, y: y * sy, big } );
+	return all;
+
+} );
+
+// The pads as a match has them: each { x, y, big, wait (s until it's back; 0: there) }.
+export const newPads = () => PADS.map( pad => ( { ...pad, wait: 0 } ) );
+
+// `h` s on for the pads, and the car over them: what it took goes in its tank. Returns the pad
+// taken just now (or null).
+export function stepPads( pads, car, h ) {
+
+	let taken = null;
+	for ( const pad of pads ) {
+
+		if ( pad.wait > 0 ) {
+
+			pad.wait = Math.max( 0, pad.wait - h );
+			continue;
+
+		}
+		if ( ! car || car.tank >= CAR.tank || car.p[ 2 ] > PAD.high ) continue;
+		if ( Math.hypot( car.p[ 0 ] - pad.x, car.p[ 1 ] - pad.y ) > ( pad.big ? PAD.bigReach : PAD.reach ) ) continue;
+		car.tank = Math.min( CAR.tank, car.tank + ( pad.big ? PAD.big : PAD.small ) );
+		pad.wait = pad.big ? PAD.bigWait : PAD.smallWait;
+		taken = pad;
+
+	}
+	return taken;
+
+}
 // A jump (Tom, Dec 19: "that double pop"): a tap's a small pop (`jump` m/s off what it's on), held
 // it lifts on for `jumpHold` s (`jumpLift` m/s² more); in the air a second press pops it again
 // (`doubleJump`), or with a way held dodges that way.
@@ -239,13 +281,7 @@ function carStep( car, input, h, first ) {
 	if ( car.boosting ) {
 
 		car.tank = Math.max( 0, car.tank - CAR.burn * h );
-		car.rest = 0;
 		if ( car.tank === 0 ) car.dry = true;
-
-	} else if ( ! input.boost ) {
-
-		car.rest = ( car.rest ?? 0 ) + h;
-		if ( car.rest > CAR.refillWait ) car.tank = Math.min( CAR.tank, car.tank + CAR.refill * h );
 
 	}
 	if ( car.settle > 0 ) car.settle -= h;
@@ -387,6 +423,15 @@ function carStep( car, input, h, first ) {
 				car.pop = 2;
 
 			}
+
+		}
+		// A flip cancel: the other way held (back in a front flip, forward in a back flip) stops it
+		// turning where it is, and the car's as it was shown (half way: on its roof, nose behind),
+		// to be turned in the air from there; what the dodge gave its speed stays. (Tom, Dec 22.)
+		if ( car.dodge && car.dodge.t > 0.08 && throttle * car.dodge.forward < - 0.5 ) {
+
+			const shown = flipped( car );
+			Object.assign( car, { f: shown.f, u: shown.u, p: shown.p, dodge: null, spin: [ 0, 0, 0 ], cancelled: true } );
 
 		}
 		if ( car.dodge ) {
