@@ -25,7 +25,10 @@ const GREENS = [ 0x3f7a35, 0x55913f, 0x2f6a3a, 0x6ba14e, 0x4a8548 ];
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
 // (Each a 3 m run along x, 1.1 m deep, its back at z = 0 against the wall and its front at z = 1.1.)
-function kit() {
+// (Made once: the squares past a built place's first, dress.js, use the same shapes.)
+let kitMade = null;
+const kit = () => kitMade ??= makeKit();
+function makeKit() {
 
 	const bed = box( 3, 0.07, 1.1, MULCH, 0, 0, 0.55 );
 	const edge = box( 3, 0.11, 0.07, 0x8f8b84, 0, 0, 1.12 );

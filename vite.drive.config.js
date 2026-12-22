@@ -69,7 +69,7 @@ export default defineConfig( ( { command, mode } ) => {
 		// driveSite: the places' pages, /drive/, the Moon's and Mars's pages (/moon/, /mars/: each world
 		// in worlds.js's OFF_EARTH, beside its files from drive/public/<world>/) and /sitemap.xml, for
 		// search engines (drive/site/).
-		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ heightPacks(), preloads(), cityDrive(), buildApp() ] : [] ],
+		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ heightPacks(), preloads(), cityDrive(), heist(), buildApp() ] : [] ],
 	};
 
 } );
@@ -266,6 +266,31 @@ function cityDrive() {
 				await makeReadySpots( join( ROOT, 'dist-drive' ) );
 
 			}
+
+		},
+	};
+
+}
+
+// Hometown Heist (/heist/, drive/heist/index.html: the 2D game, src/drive-app/heist/), in a build of its own into
+// dist-drive/heist/, as City Drive is.
+function heist() {
+
+	return {
+		name: 'world-drive-heist',
+		apply: 'build',
+		async closeBundle() {
+
+			await viteBuild( {
+				configFile: false,
+				root: join( ROOT, 'drive', 'heist' ),
+				base: '/heist/',
+				publicDir: false,
+				logLevel: 'warn',
+				resolve: { alias: [ { find: /^\/src\//, replacement: `${ join( ROOT, 'src' ) }/` } ] },
+				worker: { format: 'es' },
+				build: { outDir: join( ROOT, 'dist-drive', 'heist' ), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
+			} );
 
 		},
 	};

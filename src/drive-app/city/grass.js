@@ -1,4 +1,4 @@
-import { CanvasTexture, Color, DataTexture, DoubleSide, FloatType, InstancedBufferGeometry, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, RedFormat, Vector2, Float32BufferAttribute } from 'three';
+import { CanvasTexture, Color, DataTexture, DoubleSide, FloatType, InstancedBufferGeometry, LinearFilter, Mesh, MeshLambertMaterial, NearestFilter, RedFormat, Vector2, Vector4, Float32BufferAttribute } from 'three';
 import { WIND } from './wind.js';
 
 // Grass near the camera: tufts of blades over the parks, meadows, marshes and scrub, swaying in the
@@ -169,17 +169,46 @@ function pavedPoints( { ground, buildings } ) {
 
 }
 
-// lots: the car parks (rings, in decimetres); paving: district.js's paths, driveways and patios; town: how
-// paved each of the ground's points is, 0 to 1, if something has worked it out (else as build.js does).
-export function buildGrass( city, { look = null, lots = [], paving = [], town = null } = {} ) {
+// Where grass grows on a city's ground, and how high that is, as the blades read it. dx, dy: how far east
+// and north its middle is in the scene.
+function grassPlot( city, { look = null, lots = [], paving = [], town = null, dx = 0, dy = 0 } = {} ) {
 
 	const ground = city?.ground;
 	if ( ! ground?.heights || ! ground.kinds ) return null;
-	const { columns, rows, spacing, west, north } = ground;
+	const { columns, rows, spacing } = ground;
 	const map = growthMap( city, { look, lots, paving, town } );
 	const heights = new DataTexture( Float32Array.from( ground.heights ), columns, rows, RedFormat, FloatType );
 	heights.minFilter = heights.magFilter = NearestFilter;
 	heights.needsUpdate = true;
+	return {
+		map, heights, columns, rows, spacing, west: ground.west + dx, north: ground.north + dy, ground: ground.heights,
+		// What it holds (bytes): the map's picture here and on the graphics card, and the heights.
+		bytes: map.canvas.width * map.canvas.height * 8 + heights.image.data.byteLength * 2,
+		dispose() { map.texture.dispose(); heights.dispose(); map.canvas.width = map.canvas.height = 0; },
+	};
+
+}
+
+// lots: the car parks (rings, in decimetres); paving: district.js's paths, driveways and patios; town: how
+// paved each of the ground's points is, 0 to 1, if something has worked it out (else as build.js does).
+export function buildGrass( city, options = {} ) {
+
+	const first = grassPlot( city, options );
+	if ( ! first ) return null;
+	// The plot the ring's over: the city's own, or a square's past a built place's first (dress.js). One
+	// set of blades for them all: only the maps they read are changed.
+	let plot = first;
+	const grid = { value: new Vector4() }, corner = { value: new Vector4() }, grows = { value: null }, heightsAt = { value: null };
+	const stand = to => {
+
+		plot = to;
+		grows.value = to.map.texture;
+		heightsAt.value = to.heights;
+		corner.value.set( to.west, to.north, to.map.size.x, to.map.size.y );
+		grid.value.set( to.spacing, to.columns - 1.001, to.rows - 1.001, 0 );
+
+	};
+	stand( first );
 
 	// (Only what's ahead: a square three quarters of the ring's width, its middle pushed out in front.)
 	const across = Math.ceil( RADIUS * 1.5 / STEP );
@@ -190,7 +219,7 @@ export function buildGrass( city, { look = null, lots = [], paving = [], town = 
 	material.onBeforeCompile = shader => {
 
 		Object.assign( shader.uniforms, {
-			grassOrigin: origin, grassMap: { value: map.texture }, grassHeights: { value: heights },
+			grassOrigin: origin, grassMap: grows, grassHeights: heightsAt, grassCorner: corner, grassGrid: grid,
 			windTime: WIND.time, windPush: WIND.push, windSpeed: WIND.speed,
 		} );
 		shader.vertexShader = shader.vertexShader
@@ -198,6 +227,9 @@ export function buildGrass( city, { look = null, lots = [], paving = [], town = 
 uniform vec2 grassOrigin;
 uniform sampler2D grassMap;
 uniform sampler2D grassHeights;
+// (The plot's west and north edges and its map's size, m; its ground's spacing and last points.)
+uniform vec4 grassCorner;
+uniform vec4 grassGrid;
 uniform float windTime;
 uniform vec2 windPush;
 uniform float windSpeed;
@@ -213,7 +245,7 @@ float grassHash( vec2 p, uint salt ) {
 	return float( h & 0xffffffu ) / 16777216.0;
 }
 float groundAt( vec2 en ) {
-	vec2 g = clamp( vec2( ( en.x - ${ west.toFixed( 3 ) } ) / ${ spacing.toFixed( 3 ) }, ( ${ north.toFixed( 3 ) } - en.y ) / ${ spacing.toFixed( 3 ) } ), vec2( 0.0 ), vec2( ${ columns - 1.001 }, ${ rows - 1.001 } ) );
+	vec2 g = clamp( vec2( en.x - grassCorner.x, grassCorner.y - en.y ) / grassGrid.x, vec2( 0.0 ), grassGrid.yz );
 	ivec2 i = ivec2( floor( g ) );
 	vec2 f = g - vec2( i );
 	float a = texelFetch( grassHeights, i, 0 ).r, b = texelFetch( grassHeights, i + ivec2( 1, 0 ), 0 ).r;
@@ -227,7 +259,7 @@ float h1 = grassHash( square, 0u ), h2 = grassHash( square, 7919u ), h3 = grassH
 vec2 spot = ( square + 0.1 + 0.8 * vec2( h1, h2 ) ) * ${ STEP.toFixed( 3 ) };
 // (The scene's x is west: the map's east is -x.)
 vec2 en = vec2( - spot.x, spot.y );
-vec2 mapAt = vec2( en.x - ${ west.toFixed( 3 ) }, ${ north.toFixed( 3 ) } - en.y ) / vec2( ${ map.size.x.toFixed( 3 ) }, ${ map.size.y.toFixed( 3 ) } );
+vec2 mapAt = vec2( en.x - grassCorner.x, grassCorner.y - en.y ) / grassCorner.zw;
 vec4 grows = texture2D( grassMap, mapAt );
 float inside = step( 0.02, grows.b ) * step( 0.0, mapAt.x ) * step( mapAt.x, 1.0 ) * step( 0.0, mapAt.y ) * step( mapAt.y, 1.0 );
 float far = length( vec3( spot - cameraPosition.xz, 0.7 * max( 0.0, cameraPosition.y - groundAt( en ) - 3.0 ) ) ) / ${ RADIUS.toFixed( 1 ) };
@@ -259,7 +291,7 @@ vGrass = green * mix( 0.38, 0.66, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( 
 			.replace( '#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;' );
 
 	};
-	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }:5`;
+	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }:6`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'grass';
 	mesh.frustumCulled = false;
@@ -272,15 +304,19 @@ vGrass = green * mix( 0.38, 0.66, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( 
 
 	return {
 		mesh,
-		map,
+		map: first.map,
+		// A square's own plot of grass (its middle dx east and dy north), to be stood on with over().
+		plot: grassPlot,
+		// Which plot the camera's over: a square's, or none of them (the city's own).
+		over( square ) { if ( ( square ?? first ) !== plot ) stand( square ?? first ); },
 		// Each frame: the ring follows the camera (in whole grid squares, so each tuft keeps its spot).
 		update( camera ) {
 
 			const { x, y, z } = camera.position, m = camera.matrixWorld.elements, long = Math.hypot( m[ 8 ], m[ 10 ] ) || 1, ahead = RADIUS * 0.5 / long;
 			origin.value.set( Math.floor( ( x - m[ 8 ] * ahead ) / STEP ) - Math.floor( across / 2 ), Math.floor( ( z - m[ 10 ] * ahead ) / STEP ) - Math.floor( across / 2 ) );
 			// (None at all from up in the air.)
-			const c = Math.round( ( - x - west ) / spacing ), r = Math.round( ( north - z ) / spacing );
-			const floor = ground.heights[ Math.min( rows - 1, Math.max( 0, r ) ) * columns + Math.min( columns - 1, Math.max( 0, c ) ) ];
+			const c = Math.round( ( - x - plot.west ) / plot.spacing ), r = Math.round( ( plot.north - z ) / plot.spacing );
+			const floor = plot.ground[ Math.min( plot.rows - 1, Math.max( 0, r ) ) * plot.columns + Math.min( plot.columns - 1, Math.max( 0, c ) ) ];
 			geometry.instanceCount = y - floor > RADIUS * 1.5 ? 0 : across * across;
 
 		},
@@ -288,8 +324,7 @@ vGrass = green * mix( 0.38, 0.66, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( 
 
 			geometry.dispose();
 			material.dispose();
-			map.texture.dispose();
-			heights.dispose();
+			first.dispose();
 
 		},
 	};

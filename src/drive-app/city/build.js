@@ -407,8 +407,8 @@ function addPonds( ground, group ) {
 
 }
 
-// A square next to a place already built (outskirts.js): its ground, streets and buildings only, a
-// part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
+// A square next to a place already built (outskirts.js): its ground, streets and buildings (what stands
+// along them is dress.js's), a part at a time with a breath between (`pause`) so the drive it's built under doesn't stall for long.
 export async function buildOutskirt( city, { look = null, pause = async () => {} } = {} ) {
 
 	const group = new Group();
@@ -422,7 +422,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	colliders.add( buildGround( ground, city, look, close ) );
 	addPonds( ground, group );
 	await pause();
-	buildRoads( city, colliders, group, at, close );
+	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
 	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
 	openUp( colliders, tunnels.openings );
 	colliders.add( tunnels.group );
@@ -439,7 +439,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	// Its famous landmarks and long suspension bridges.
 	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
-	return { group, colliders, heightAt: at, footprints, under: tunnels };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null };
 
 }
 

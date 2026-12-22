@@ -200,6 +200,13 @@ const lampTint = ( e, n ) => {
 // been knocked over); shops: [ [ east, north, metres wide ] ]; at( east, north ): the ground's height.
 export function cityLights( { lamps = [], shops = [], at } ) {
 
+	const CELL = 64, grid = new Map(), joined = new Set();
+	let middle = null, near = [];
+	// More lamps and shops: the city's own, and each square's past a built place's first (dress.js), in
+	// that square's own metres, its middle dx east and dy north. Answers { heads (their glows, to stand in
+	// the square's group), leave() }.
+	function join( { lamps = [], shops = [], at, dx = 0, dy = 0 } ) {
+
 	const head = lamp => [ lamp.e + Math.cos( lamp.heading ) * ARM, lamp.n + Math.sin( lamp.heading ) * ARM ];
 	// Every lamp's glow, in one draw.
 	const heads = lamps.length ? glows( lamps.length, 2.6 ) : null;
@@ -211,11 +218,10 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 		heads.geometry.attributes.position.setXYZ( i, - e, lamp.top ?? y + HEAD, n );
 		heads.geometry.attributes.tint.setXYZ( i, ...tint );
 		heads.geometry.attributes.shine.setX( i, 1 );
-		return { e, n, y, tint, reach: POOL, strength: lamp.top === undefined ? 1 : 0.6, lamp, i, out: false };
+		return { e: e + dx, n: n + dy, y, tint, reach: POOL, strength: lamp.top === undefined ? 1 : 0.6, lamp, i, heads, out: false };
 
 	} );
-	for ( const [ e, n, wide ] of shops ) list.push( { e, n, y: at( e, n ), tint: [ 1, 0.84, 0.6 ], reach: SPILL + Math.min( 5, wide / 2 ), strength: 0.55 } );
-	const CELL = 64, grid = new Map();
+	for ( const [ e, n, wide ] of shops ) list.push( { e: e + dx, n: n + dy, y: at( e, n ), tint: [ 1, 0.84, 0.6 ], reach: SPILL + Math.min( 5, wide / 2 ), strength: 0.55 } );
 	for ( const light of list ) {
 
 		const key = `${ Math.floor( light.e / CELL ) },${ Math.floor( light.n / CELL ) }`;
@@ -224,9 +230,25 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 
 	}
 
+	const part = { heads, leave() {
+
+		const gone = new Set( list );
+		for ( const [ key, lights ] of grid ) { const left = lights.filter( light => ! gone.has( light ) ); if ( left.length ) grid.set( key, left ); else grid.delete( key ); }
+		joined.delete( part );
+		middle = null;
+		heads?.geometry.dispose();
+		heads?.material.dispose();
+
+	} };
+	joined.add( part );
+	// (The map's painted afresh, with them on it.)
+	middle = null;
+	return part;
+
+	}
+
 	const metre = SIDE / ACROSS;
 	const sum = new Float32Array( SIDE * SIDE * 3 ), high = new Float32Array( SIDE * SIDE ), weight = new Float32Array( SIDE * SIDE );
-	let middle = null, near = [];
 
 	// Paints the map round (x, z) (scene metres, on whole texels so nothing swims as it moves).
 	function paint( x, z, ground ) {
@@ -272,8 +294,11 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 	}
 
 	let check = 0;
+	const own = join( { lamps, shops, at } );
 	return {
-		heads,
+		heads: own.heads, join,
+		// Every one's glows, for setNight().
+		get glowing() { return [ ...joined ].map( part => part.heads ); },
 		count: { lamps: lamps.length, shops: shops.length },
 		// Each frame it's dark: the map kept round the camera's place, and a lamp knocked over out.
 		update( camera, dt ) {
@@ -287,8 +312,8 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 				for ( const light of near ) if ( light.lamp && !! light.lamp.down !== light.out ) {
 
 					light.out = !! light.lamp.down;
-					heads.geometry.attributes.shine.setX( light.i, light.out ? 0 : 1 );
-					heads.geometry.attributes.shine.needsUpdate = true;
+					light.heads.geometry.attributes.shine.setX( light.i, light.out ? 0 : 1 );
+					light.heads.geometry.attributes.shine.needsUpdate = true;
 					changed = true;
 
 				}
@@ -301,8 +326,7 @@ export function cityLights( { lamps = [], shops = [], at } ) {
 		},
 		dispose() {
 
-			heads?.geometry.dispose();
-			heads?.material.dispose();
+			for ( const part of joined ) { part.heads?.geometry.dispose(); part.heads?.material.dispose(); }
 			lampMap.image.data.fill( 0 );
 			lampMap.needsUpdate = true;
 
