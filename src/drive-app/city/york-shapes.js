@@ -103,6 +103,15 @@ export function lookOf( front ) {
 
 }
 
+// An advert painted on the side wall above the house next door, a hundred years of weather on it.
+const FADED = [ [ 0x5a5650, 0xd6cfbd ], [ 0x4b5560, 0xd8d3c4 ], [ 0xb9ae96, 0x5c4a3c ], [ 0x6b4438, 0xd9cdb6 ], [ 0x4c5a50, 0xd3ccb8 ], [ 0x8f8674, 0x3f3a36 ] ];
+function painted( { painted: { way, side, from, to, deep, k }, ground }, signs ) {
+
+	const [ bg, ink ] = FADED[ k * 5 % FADED.length ];
+	signs.end( { at: side + way * 0.05, way, o0: - deep, o1: - 0.8, y0: from - ground, y1: to - ground, word: pictureOf( 'painted', k ), bg, ink, glow: 0, picture: true, cut: k % 3 === 0 } );
+
+}
+
 const TALL_WORD = { liquor: '|LIQUORS', pizza: '|PIZZA', pharmacy: '|DRUGS', diner: '|DINER', bar: '|BAR', books: '|BOOKS', nails: '|NAILS', deli: '|DELI' };
 const TRADE_PICTURE = { cafe: 0, restaurant: 1, diner: 1, pizza: 1, bar: 2, liquor: 2, boutique: 3, flagship: 3, cleaners: 3, deli: 4, market: 4, pharmacy: 5, barber: 6, nails: 6, books: 7, bank: 5 };
 
@@ -115,6 +124,7 @@ export function drawFar( front, look, { solid, signs, glass }, words ) {
 	const { width: w, off } = front, { type } = look;
 	const name = front.word ?? words.word( ( NAMES[ type ] ?? [] )[ front.n % ( NAMES[ type ]?.length || 1 ) ] ?? '' ) ?? words.word( front.name );
 	const own = front.named ? name : words.word( front.name ) ?? name;
+	if ( front.painted ) painted( front, signs );
 	if ( type === 'doorway' ) return doorway( front, look, { solid, signs, glass }, words );
 	if ( type === 'lobby' ) return lobby( front, look, { solid, signs, glass }, words );
 	if ( type === 'theatre' ) return theatre( front, look, { solid, signs, glass }, words, own );
@@ -152,7 +162,7 @@ export function drawFar( front, look, { solid, signs, glass }, words ) {
 	solid.paint( look.iron ? face : body === 'wood' ? darker( frame, 1.1 ) : 0x77746d, FINISH.satin );
 	solid.box( - 0.02, w + 0.02, off, stand + deep, top - ( look.iron ? 0.2 : 0.08 ), top + 0.02, 'flrtb' );
 
-	const bh = top - 0.08 - high, mid = high + bh / 2;
+	const bh = top - 0.08 - high;
 	if ( look.awning ) awning( front, look, { solid, signs }, words, own );
 	else if ( look.letters ) {
 
@@ -164,9 +174,6 @@ export function drawFar( front, look, { solid, signs, glass }, words ) {
 
 		// A board the width of the shop: a lit box of coloured plastic, or painted.
 		signs.board( { a0: 0, a1: w, o: stand + 0.01, y0: high + 0.02, y1: top - 0.08, word: own, bg: look.board, ink: look.ink, glow: look.lit ? 0.55 : 0.08, most: 0.92 } );
-		const word = look.words.length && w > 5.4 ? words.word( look.words[ front.n % look.words.length ] ) : null;
-		// (What it sells, in smaller letters along the foot of a deep board.)
-		void word; void mid;
 
 	}
 
@@ -265,7 +272,7 @@ function awning( front, look, { solid, signs }, words, own ) {
 }
 
 // The narrow door up to the flats, between two shops: its step, a light over it, its number, the bells.
-function doorway( front, look, { solid, signs, glass }, words ) {
+function doorway( front, look, { solid, signs }, words ) {
 
 	const { width: w, off } = front, { high, body, paint } = look, out = off + 0.16;
 	const finish = bright( body ) < 110 ? FINISH.brick : FINISH.stone;
@@ -285,7 +292,6 @@ function doorway( front, look, { solid, signs, glass }, words ) {
 	solid.paint( 0x8a857b, FINISH.matte );
 	solid.box( 0.1, w - 0.1, off, off + 0.3, - 1.2, 0.11, 'ftlr' );
 	signs.board( { a0: w / 2 - 0.24, a1: w / 2 + 0.24, o: out + 0.012, y0: 2.8, y1: 3, word: words.word( look.number ), bg: body, ink: bright( body ) > 110 ? BLACK : GOLD, cut: true, glow: 0.05, most: 0.9 } );
-	void glass;
 
 }
 

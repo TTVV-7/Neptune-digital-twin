@@ -164,7 +164,7 @@ export function lowScreens( { a, long, ux, uy, nx, ny, foot, tall, from, seed, e
 
 		const low = from + 1.6, high = Math.min( 5.6 + ( seed + t | 0 ) % 4, room - low );
 		if ( high < 4.5 ) break;
-		fins.push( { x: a.x + ux * t, y: a.y + uy * t, ux, uy, nx, ny, low: foot + low, high, reach: 2.2, tile: ( seed + ( t | 0 ) * 5 ) % 16 } );
+		fins.push( { x: a.x + ux * t, y: a.y + uy * t, ux, uy, nx, ny, low: foot + low, high, reach: 2.2, tile: ( seed + ( t | 0 ) * 5 ) % 8 } );
 
 	}
 	return { screens, ribbons, fins, next: up };

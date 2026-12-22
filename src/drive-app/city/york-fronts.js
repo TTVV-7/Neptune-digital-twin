@@ -210,7 +210,7 @@ export function shareOut( length, { n, part, tall, doors = true } ) {
  * @param footprints build.js's, with each one's `style` and `storey` (its floors' height, m)
  * @param street( e, n ) whether a spot's on a street; main( e, n ) on an avenue or another big one; built( e, n ) in a building
  * @param origin the square's middle, [ lat, lon ], cos its east-west scale; near where the drive starts
- * @returns [ { f, j, a: { x, y }, dx, dy (its wall), ox, oy (out of it), t0, t1 (m along), off, name, kind, room, type, part, n, real, tall, deep (its sidewalk, m), round (the corner it's carried on round: the front it goes with) } ]
+ * @returns [ { f, j, a: { x, y }, dx, dy (its wall), ox, oy (out of it), t0, t1 (m along), off, name, kind, room, type, part, n, real, tall, deep (its sidewalk, m), round (the corner it's carried on round: the front it goes with), painted (an old advert on the side wall by it) } ]
  */
 export function* yorkFronts( shops, footprints, { region, street, main, built, origin, cos = Math.cos( origin[ 0 ] * Math.PI / 180 ), near = [ 0, 0 ], most = Infinity } ) {
 
@@ -449,6 +449,40 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 				frontOf( its, { name: first.name, kind: first.kind, room: first.room, type, real: false }, { round: first } );
 
 			}
+
+		}
+
+	}
+
+	yield;
+
+	// Old painted adverts, high on the side wall of a building that stands over the one next door: the front at
+	// that end of it carries it. `painted`: { end (0 the wall's start, 1 its end), k (which), from, to (m, the scene's heights), deep (how far back it runs) }.
+	const boxes = footprints.map( f => { let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity; for ( const { x, y } of f.p ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); } return [ x0, x1, y0, y1 ]; } );
+	const topAt = ( x, y ) => { let top = 0; for ( let i = 0; i < boxes.length; i ++ ) { const b = boxes[ i ]; if ( x > b[ 0 ] && x < b[ 1 ] && y > b[ 2 ] && y < b[ 3 ] && footprints[ i ].top > top && inRing( footprints[ i ].p, x, y ) ) top = footprints[ i ].top; } return top; };
+	let looked = 0;
+	for ( const wall of walls ) {
+
+		const { f, tall } = wall;
+		if ( ! wall.big || tall < 13 || tall > 70 || wall.part === 'square' || wall.part === 'fifth' || hash( wall.i * 11 + 7 ) > 0.45 ) continue;
+		if ( ++ looked % 6 === 0 ) yield;
+		for ( const end of [ 0, 1 ] ) {
+
+			const front = ( end ? wall.bays.at( - 1 ) : wall.bays[ 0 ] ).front, way = end ? 1 : - 1;
+			if ( ! front ) continue;
+			const cx = wall.x + wall.dx * wall.length * end, cy = wall.y + wall.dy * wall.length * end;
+			const side = straightWalls( f ).find( ( { x, y, dx, dy, ox, oy, length } ) => length > 7 && ( ox * wall.dx + oy * wall.dy ) * way > 0.985 && Math.min( Math.hypot( x - cx, y - cy ), Math.hypot( x + dx * length - cx, y + dy * length - cy ) ) < 0.4 );
+			if ( ! side ) continue;
+			// ( Not where a street runs beside it: that's a front too, with windows. )
+			let open = false, next = 0;
+			for ( let d = 1; d < 15 && ! open; d += 2 ) open = street( cx + wall.dx * way * d - wall.ox * 5, cy + wall.dy * way * d - wall.oy * 5 );
+			if ( open ) continue;
+			const deep = Math.min( side.length - 0.8, 13.5 );
+			for ( const d of [ 1.5, deep * 0.5, deep ] ) next = Math.max( next, topAt( cx + wall.dx * way * 1.2 - wall.ox * d, cy + wall.dy * way * 1.2 - wall.oy * d ) );
+			const from = Math.max( next, f.foot + 6 ) + 0.9, to = Math.min( f.top - 1.3, from + ( deep - 0.8 ) * 0.52 );
+			if ( to - from < 3 ) continue;
+			front.painted = { end, k: Math.floor( hash( wall.i * 13 + 5 ) * 8 ), from, to, deep: Math.min( deep, 0.8 + ( to - from ) * 2 ) };
+			break;
 
 		}
 

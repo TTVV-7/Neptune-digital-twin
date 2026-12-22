@@ -266,7 +266,8 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	group.name = 'shops';
 	const off = new URLSearchParams( location.search ).get( 'shops' ) === '0';
 	const roads = place.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
-	const built = buildingTest( footprints );
+	// ( What's before a wall down at the street: not the floors that jut out over it. )
+	const built = buildingTest( footprints.filter( f => ! f.raised || f.low - f.foot < 3 ) );
 	yield;
 	const street = roadGrid( { roads } ), main = roadGrid( { roads: bigRoads( roads ) } );
 	yield;
@@ -282,6 +283,8 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 		const right = [ - oy, ox ], flip = right[ 0 ] * dx + right[ 1 ] * dy < 0, s = flip ? t1 : t0, e = flip ? t0 : t1;
 		const w0 = [ a.x + dx * s, a.y + dy * s ], w1 = [ a.x + dx * e, a.y + dy * e ], mid = [ ( w0[ 0 ] + w1[ 0 ] ) / 2, ( w0[ 1 ] + w1[ 1 ] ) / 2 ];
 		Object.assign( front, { w0, right, out: [ ox, oy ], width: t1 - t0, at: mid, ground: Math.max( at( ...w0 ), at( ...w1 ), at( ...mid ), f.foot ), word: null, far: - 1, near: - 1 } );
+		// ( The side wall its old advert's on: `way` - 1 at its left, 1 at its right. )
+		if ( front.painted ) { const left = ( front.painted.end === 0 ) !== flip, gap = front.painted.end ? front.long - t1 : t0; Object.assign( front.painted, { way: left ? - 1 : 1, side: left ? - gap : front.width + gap } ); }
 
 	}
 	for ( const [ i, front ] of fronts.entries() ) {

@@ -103,6 +103,21 @@ test( 'what a shop is comes from its name, or else from what the map says', () =
 
 } );
 
+test( 'an old advert is painted only on a side wall that shows: over a lower house, never beside a street', () => {
+
+	let painted = 0;
+	for ( let k = 0; k < 40; k ++ ) {
+
+		const tall = house( 15, 40, 33, 48, 24 ), row = [ ...Array.from( { length: k }, () => house( 200, 200, 203, 203, 3 ) ), tall, house( 15, 48, 33, 56, 11 ), house( 15, 32, 33, 40, 24 ) ];
+		for ( const { painted: it, f } of place( null, row ) ) if ( it ) { painted ++; assert.equal( f, tall ); assert.ok( it.from > 11 && it.to < 24 && it.to - it.from >= 3 && it.deep < 18 ); }
+		// The same house on a corner: its side is a front.
+		for ( const it of place( null, [ ...Array.from( { length: k }, () => house( 200, 200, 203, 203, 3 ) ), house( 15, 9, 33, 17, 24 ), house( 15, 17, 33, 25, 24 ) ] ) ) assert.ok( ! it.painted || it.f.p[ 0 ].y > 10 );
+
+	}
+	assert.ok( painted > 5, `${ painted }` );
+
+} );
+
 const ground = () => 0;
 test( 'they are drawn round the ride, no more than there is room for, and let go of behind it', () => {
 
@@ -117,7 +132,8 @@ test( 'they are drawn round the ride, no more than there is room for, and let go
 	assert.deepEqual( [ drawn.missed.glass, drawn.missed.solid, drawn.missed.signs ], [ 0, 0, 0 ], 'room for all of each' );
 	// Every point of theirs: over the sidewalk or the wall, never out in the road, nor deep in the building.
 	const each = fn => shops.group.traverse( o => { const at = o.geometry?.attributes.position.array; if ( at ) for ( let i = 0; i < at.length; i += 3 ) if ( at[ i ] || at[ i + 1 ] || at[ i + 2 ] ) fn( - at[ i ], at[ i + 2 ], at[ i + 1 ], o.name ); } );
-	each( ( e, n, y ) => { assert.ok( e < 15.1 && e > AVENUE / 2 + 1, `${ e }` ); assert.ok( y < 14 && y > - 1.3 ); } );
+	// ( But for the old advert painted high on the side of the last house. )
+	each( ( e, n, y, name ) => { if ( name === 'shop signs' && y > 6 && ( n < 9 || n > 9 + 160 * 7.6 ) ) return; assert.ok( e < 15.1 && e > AVENUE / 2 + 1, `${ e }` ); assert.ok( y < 14 && y > - 1.3 ); } );
 	for ( let k = 0; k < 60; k ++ ) shops.update( near.set( 0, 3, 40 + k * 18 ), 2000 + k * 600 );
 	for ( let k = 0; k < 60; k ++ ) shops.update( near, 60000 + k * 600 );
 	// ( On an avenue they're drawn out to 520 / 0.62 = 839 m: down it you see far. The ride's 1102 m north now. )
@@ -161,6 +177,10 @@ test( 'Times Square\'s lowest screens and words hang from its shopfronts\' tops 
 	const screens = screensIn( data, { ...shape, shops } ), top = Math.max( ...shops.fronts.map( f => f.top ) );
 	assert.ok( screens.some( s => s.wideOne ) && screens.ribbons.length && screens.fins.length );
 	for ( const s of [ ...screens, ...screens.ribbons, ...screens.fins ] ) assert.ok( s.low >= 4.7 && s.low + s.high < 90, `${ s.low }` );
+	// Down the side street they stop a little way round the corner, and no two alike hang side by side.
+	for ( const s of [ ...screens, ...screens.ribbons, ...screens.fins ] ) if ( s.ny < - 0.9 ) assert.ok( s.x + ( s.wide ?? 0 ) / 2 < 15 + 33, `${ s.x }` );
+	const wides = screens.filter( s => s.wideOne ).map( ( s, i ) => [ s, ( s.tile + i % 2 * 3 ) % 8 ] );
+	for ( const [ s, kind ] of wides ) for ( const [ o, other ] of wides ) if ( o !== s && Math.hypot( o.x - s.x, o.y - s.y ) < 20 ) assert.notEqual( kind, other );
 	const avenue = screens.ribbons.find( s => s.nx < - 0.9 );
 	assert.ok( avenue.low >= Math.max( ...shops.fronts.filter( f => f.out[ 0 ] < - 0.9 ).map( f => f.top ) ) && avenue.low < top + 1.5 );
 	assert.ok( avenue.wide > 41 - 0.6, 'right along its wall' );

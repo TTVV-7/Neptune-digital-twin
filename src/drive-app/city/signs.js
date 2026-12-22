@@ -247,6 +247,7 @@ export function screensIn( data, { footprints, built, road, shops = null } ) {
 		const e = ( place.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( place.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( Math.abs( e ) > half || Math.abs( n ) > half ) continue;
 		for ( const f of footprints ) screens.push( ...f.finish === FINISH.glow ? litPanel( f, e, n, place, footprints ) : f.finish || f.leans ? [] : screensOn( f, e, n, place, built, road, fronts.get( f ), screens ) );
+		if ( place.low ) { apart( [ screens.filter( s => ! s.wideOne ) ], TILES * TILES, 3, 5 ); apart( [ screens.filter( s => s.wideOne ), screens.fins ], WIDE.across * WIDE.down, 2, 3 ); }
 
 	}
 
@@ -335,8 +336,8 @@ function screensOn( f, e, n, place, built, road, fronts = [], also = null ) {
 	for ( const [ i, wall ] of looks.entries() ) {
 
 		if ( ! wall ) continue;
-		const { a, long, ux, uy, nx, ny, seed } = wall;
-		let first = above;
+		const { ux, uy, nx, ny, seed } = wall;
+		let { a, long } = wall, first = above, most = place.full ? 6 : 3;
 		if ( place.low && also && base <= ground + 0.5 ) {
 
 			// ( Its shops' tops, where it has them; a side street has less of it than the avenues and the square. )
@@ -344,16 +345,30 @@ function screensOn( f, e, n, place, built, road, fronts = [], also = null ) {
 			for ( const { at: [ x, y ], out: o, top, type } of fronts ) if ( o[ 0 ] * nx + o[ 1 ] * ny > 0.9 && Math.abs( ( x - a.x ) * nx + ( y - a.y ) * ny ) < 1.5 && ( x - a.x ) * ux + ( y - a.y ) * uy > 0 && ( x - a.x ) * ux + ( y - a.y ) * uy < long ) { from = Math.max( from, top ); theatre ||= type === 'theatre'; }
 			// ( Round a corner that turns outward, the next wall's start where this one's end. )
 			const joins = [ looks.at( i - 1 ), looks[ ( i + 1 ) % ring.length ] ].map( ( next, end ) => !! next && ( end ? 1 : - 1 ) * ( next.nx * ux + next.ny * uy ) > 0.3 );
-			const low = lowScreens( { ...wall, foot: ground, tall, from: from || 5, ends: joins, quiet: theatre || Math.abs( ny ) > 0.8 } );
-			if ( ! theatre ) { out.push( ...low.screens ); also.ribbons.push( ...low.ribbons ); first = ground + low.next + 0.4; }
-			also.fins.push( ...low.fins );
+			// ( Down a side street they come round the corner from the avenue and stop: the theatres' lights take
+			// over from there, with a painted board here and there. )
+			const side = Math.abs( ny ) > 0.8;
+			if ( side ) {
+
+				const [ start, end ] = [ looks.at( i - 1 ), looks[ ( i + 1 ) % ring.length ] ].map( ( next, k ) => joins[ k ] && Math.abs( next.ny ) < 0.8 );
+				if ( ! start && ! end ) { if ( seed % 3 ) continue; first = ground + Math.max( from, 5 ) + 3; most = 1; }
+				else if ( long > ROUND + 6 && start !== end ) { if ( end ) a = { x: a.x + ux * ( long - ROUND ), y: a.y + uy * ( long - ROUND ) }; long = ROUND; joins[ end ? 0 : 1 ] = false; }
+
+			}
+			if ( most > 1 ) {
+
+				const low = lowScreens( { ...wall, a, long, foot: ground, tall, from: from || 5, ends: joins, quiet: theatre || side } );
+				if ( ! theatre ) { out.push( ...low.screens ); also.ribbons.push( ...low.ribbons ); first = ground + low.next + 0.4; }
+				also.fins.push( ...low.fins );
+
+			}
 
 		}
 		const across = Math.max( 1, Math.round( long / ( place.full ? 26 : 22 ) ) ), room = long / across;
 		for ( let k = 0; k < across; k ++ ) {
 
 			let low = first;
-			for ( let level = 0; level < ( place.full ? 6 : 3 ); level ++ ) {
+			for ( let level = 0; level < most; level ++ ) {
 
 				const pick = ( seed + k * 13 + level * 29 ) % 97;
 				const wide = Math.min( room - 1.2, place.full ? 26 : 20 ), high = Math.min( wide * [ 0.6, 1, 0.8, 1.35 ][ pick % 4 ], place.full ? 30 : 24, tall - low - 1 );
@@ -371,6 +386,27 @@ function screensOn( f, e, n, place, built, road, fronts = [], also = null ) {
 	}
 
 	return out;
+
+}
+
+// How far round a corner they go, down a side street (m).
+const ROUND = 32;
+
+// Gives each its advert, so that no two alike hang near one another: `kinds` pictures in `sets` meshes, which
+// take a list's in turn, each set `ahead` further on than the last (buildSigns).
+function apart( lists, kinds, sets, ahead ) {
+
+	const hung = [];
+	for ( const list of lists ) for ( const [ i, s ] of list.entries() ) {
+
+		const nearest = new Array( kinds ).fill( Infinity );
+		for ( const { x, y, low, kind } of hung ) { const d = ( x - s.x ) ** 2 + ( y - s.y ) ** 2 + ( low - s.low ) ** 2 * 2; if ( d < nearest[ kind ] ) nearest[ kind ] = d; }
+		let kind = s.tile % kinds;
+		for ( let k = 1; k < kinds; k ++ ) { const at = ( s.tile + k ) % kinds; if ( nearest[ at ] > nearest[ kind ] ) kind = at; }
+		hung.push( { x: s.x, y: s.y, low: s.low, kind } );
+		s.tile = ( ( kind - i % sets * ahead ) % kinds + kinds ) % kinds;
+
+	}
 
 }
 

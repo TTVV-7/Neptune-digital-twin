@@ -201,9 +201,8 @@ function drawPictures( c, line ) {
 
 		}
 
-		const path = points => { c.beginPath(); points.forEach( ( p, i ) => { const q = points[ ( i + 1 ) % points.length ], mx = ( p[ 0 ] + q[ 0 ] ) / 2, my = ( p[ 1 ] + q[ 1 ] ) / 2; if ( i ) c.quadraticCurveTo( p[ 0 ], p[ 1 ], mx, my ); else { const o = points[ points.length - 1 ]; c.moveTo( ( o[ 0 ] + p[ 0 ] ) / 2, ( o[ 1 ] + p[ 1 ] ) / 2 ); c.quadraticCurveTo( p[ 0 ], p[ 1 ], mx, my ); } } ); c.closePath(); };
 		c.globalCompositeOperation = 'source-over';
-		// (Painted over the black, so its edge isn't added to its filling. Nothing else is there yet but the words, which are kept: see below.)
+		// (On a canvas of its own first, so that its edge isn't added to its filling.)
 		const own = document.createElement( 'canvas' );
 		own.width = w; own.height = h;
 		const o = own.getContext( '2d' );
@@ -219,7 +218,6 @@ function drawPictures( c, line ) {
 
 		}
 
-		void path;
 		c.globalCompositeOperation = 'lighter';
 		c.drawImage( own, 0, 0 );
 
