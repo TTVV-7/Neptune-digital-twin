@@ -42,7 +42,8 @@ before( async () => {
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 760 } } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	page.on( 'console', m => m.type() === 'error' && errors.push( m.text() ) );
+	// (No Worker here: its /api/config isn't there, and the page does without.)
+	page.on( 'console', m => m.type() === 'error' && ! m.location().url.includes( '/api/' ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => {
 
 		const url = route.request().url();
@@ -99,6 +100,16 @@ test( 'a ride is put down on a street and drives along it', async () => {
 	} );
 	const start = await where();
 	assert.ok( Math.abs( start.y - start.ground ) < 0.5, `on the street, not under or over it (${ start.y.toFixed( 2 ) } m, the street at ${ start.ground?.toFixed( 2 ) } m)` );
+	// (The pickup, for a new player. Glass three.js sees through draws the whole city twice a frame:
+	// vehicles.js's plainGlass.)
+	const ride = await page.evaluate( () => {
+
+		const seeThrough = [];
+		window.cityDrive.models.group.traverse( o => { for ( const m of [ o.material ?? [] ].flat() ) if ( m.transmission > 0 ) seeThrough.push( m.name ); } );
+		return { id: document.getElementById( 'ride' ).value, seeThrough };
+
+	} );
+	assert.deepEqual( ride, { id: 'pickup-truck', seeThrough: [] } );
 	// Robson Street is on the downtown ridge, well above the sea: the ground's heights are in.
 	assert.ok( start.terrain > 15, `the ground has its real height there (${ start.terrain.toFixed( 1 ) } m above sea level)` );
 	// Held down till it's gone 20 m (software rendering can be slow, so by distance, not time: the
@@ -276,6 +287,31 @@ test( 'smashing enough brings the police; standing beside them, you\'re busted, 
 	assert.equal( run.again, true );
 	assert.ok( run.lost.escapes === 1 && ! run.lost.on && run.lost.paid >= 500, JSON.stringify( run.lost ) );
 	assert.equal( run.off, false );
+
+} );
+
+test( 'animals live round the drive: fish and orcas in the harbour, spotted and counted, their makers named', async () => {
+
+	const run = await page.evaluate( async () => {
+
+		const { driver, camera, city } = window.cityDrive, { wildlife } = window.cityDrive, out = {};
+		if ( ! wildlife ) return { none: true };
+		out.lives = wildlife.lives.sea.pods.map( one => one.id );
+		localStorage.removeItem( 'city-wildlife' );
+		const step = () => wildlife.update( 1 / 30, { camera, here: { east: - 1500, north: - 1000, y: 0, heading: 60, speed: 0 }, driver, afloat: true, tide: 0, height: 720 } );
+		const shoal = wildlife.wild.put( 'herring', - 1500, - 1000 );
+		out.shoal = shoal?.folk.length;
+		for ( let t = 0; t < 200 && ! wildlife.herds.get( 'herring' ); t ++ ) { step(); await new Promise( done => setTimeout( done, 100 ) ); }
+		for ( let t = 0; t < 30; t ++ ) step();
+		out.drawn = wildlife.herds.get( 'herring' )?.mesh.count;
+		out.wet = shoal.folk.every( fish => city.data.ground && fish.y < 3 );
+		return out;
+
+	} );
+	assert.ok( ! run.none, 'no wildlife started' );
+	assert.ok( run.lives.includes( 'orca' ), run.lives.join() );
+	assert.ok( run.shoal > 10 && run.drawn >= run.shoal && run.wet, JSON.stringify( run ) );
+	assert.match( await page.locator( '#credit' ).textContent(), /Animals: .*WildMesh/ );
 
 } );
 

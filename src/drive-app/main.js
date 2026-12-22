@@ -49,7 +49,7 @@ import { FINDS_ON } from './finds-data.js';
 import { cardOf, destination, distance as sphereDistance } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
-import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
+import { loadVehicle, loadVehicles, lookOf, plainGlass, specOf } from './vehicles.js';
 import { createSunShadow, patchTileShadow } from '../drive-sun-shadow.js';
 import { setUpPanel } from './panel.js';
 import { setUpGarage } from './garage.js';
@@ -847,6 +847,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	}
 
 	const models = new ModelManager( { getGround: grounds, renderer } );
+	plainGlass( models.loader );
 	scene.add( models.group );
 	const ground = new Ground( grounds );
 	const hud = createDriveHud( $( 'hud' ) );

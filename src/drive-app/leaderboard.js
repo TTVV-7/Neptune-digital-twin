@@ -1,8 +1,10 @@
+import './leaderboard.css';
 import { createPlayer, getBoard, postScore, renamePlayer } from './api.js';
 import { goldName } from './gold-name.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
+import { CITY_BOARD } from './city-board.js';
 
 // The leaderboard (docs/world-drive.md): each player's best stunt score today, this week and all
 // time, kept by the Worker (worker/drive/scores.js). There's no sign-up: the first time you post,
@@ -32,8 +34,9 @@ const NO_VISIT = 'Names are picked on drives on the real 3D map.';
 // server on its own); getPlace(): the place being driven or pinned, for "only here", or null;
 // onPlayer(): a new player was made here (to link it to the account signed in, supporter.js, and
 // to claim the XP driven before, progress.js); onName(): a player made or renamed here (driving
-// with others says hello again with it, live.js); onOpen(): the boards opened (for the play stats).
-export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, onPlayer = () => {}, onName = () => {}, onOpen = () => {} } ) {
+// with others says hello again with it, live.js); onOpen(): the boards opened (for the play stats);
+// world: the board shown first ('' for all the worlds' together).
+export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, onPlayer = () => {}, onName = () => {}, onOpen = () => {}, world: firstWorld = '' } ) {
 
 	const $ = selector => dialog.querySelector( selector );
 	const tabs = [ ...dialog.querySelectorAll( '.tabs button' ) ];
@@ -68,9 +71,9 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	let cardTimer = 0;
 	let period = 'today';
 	let onlyHere = false;
-	// The world whose board is shown ('earth', 'moon'...), or '' for all of them; kept as picked
+	// The world whose board is shown ('earth', 'moon'...), 'city' (City Drive's), or '' for all of the worlds; kept as picked
 	// while the page is open.
-	let world = '';
+	let world = firstWorld;
 	let renaming = false;
 	let loads = 0;
 
@@ -158,6 +161,8 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 			// Only when it's news: a best ever, or higher up today's board than before.
 			if ( isNewBest || day?.rank < ranks.today ) showCard( 'posted', isNewBest ? `New best! ${ points( score ) }` : `Today's best: ${ points( score ) }`, standing( answer.body ) );
 			ranks = { today: day?.rank ?? Infinity, all: rank ?? Infinity };
+			// Named with the board open: there it is on it.
+			if ( dialog.open ) load();
 
 		} else if ( answer.status === 429 ) {
 
@@ -457,7 +462,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		if ( onlyHere ) return 'No scores here yet. Be the first!';
 		if ( ! world ) return 'No scores yet. Be the first!';
 		const when = { today: ' today', week: ' this week', all: '' }[ period ];
-		return `No one's posted on ${ WORLDS[ world ].name }${ when } yet. Be the first.`;
+		return `No one's posted on ${ boardName( world ) }${ when } yet. Be the first.`;
 
 	}
 
@@ -476,7 +481,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const when = period === 'today' ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
 		// The world the record was set on (the Worker's, from its place), so its place needn't say it
 		// again: "Tycho crater (Moon)" shows as "Tycho crater".
-		const on = isWorld( row.world ) ? WORLDS[ row.world ].name : null;
+		const on = boardName( row.world );
 		const place = on && typeof row.place === 'string' && row.place.endsWith( ` (${ on })` ) ? row.place.slice( 0, - ` (${ on })`.length ) : row.place;
 		const what = [ row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
@@ -639,6 +644,13 @@ function loadPlayer() {
 function placeKey( place ) {
 
 	return String( place ?? '' ).normalize( 'NFKC' ).toLowerCase();
+
+}
+
+// A board's world by name: one of the worlds, or City Drive's; null for neither.
+function boardName( id ) {
+
+	return id === CITY_BOARD ? 'City Drive' : isWorld( id ) ? WORLDS[ id ].name : null;
 
 }
 

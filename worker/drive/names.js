@@ -11,6 +11,8 @@
 // are only refused as whole words so that Scunthorpe and Cassandra still can be; the owner renames
 // or removes anything that gets through (docs/world-drive.md).
 
+import { CITY_BOARD } from '../../src/drive-app/city-board.js';
+
 const NAME = /^[\p{L}\p{M}\p{N} _-]+$/u;
 const NAME_LENGTH = [ 3, 16 ];
 const PLACE = /^[\p{L}\p{M}\p{N} .,'’\-#&/()°]+$/u;
@@ -87,14 +89,16 @@ export function cleanPlace( value ) {
 
 }
 
-// The worlds with a leaderboard of their own (src/drive-app/worlds.js's ids).
-export const BOARD_WORLDS = [ 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ];
-const OFF_EARTH_NAMES = { Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury', Venus: 'venus', Phobos: 'phobos', Pluto: 'pluto', Charon: 'charon', Enceladus: 'enceladus', Deimos: 'deimos', Bennu: 'bennu' };
+// The worlds with a leaderboard of their own (src/drive-app/worlds.js's ids), and City Drive's ('city',
+// /city/), whose scores are for smashing things up as well as stunts, so they're on no other board.
+export const CITY = CITY_BOARD;
+export const BOARD_WORLDS = [ CITY, 'earth', 'moon', 'mars', 'vesta', 'ceres', 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ];
+const OFF_EARTH_NAMES = { 'City Drive': CITY, Moon: 'moon', Mars: 'mars', Vesta: 'vesta', Ceres: 'ceres', Mercury: 'mercury', Venus: 'venus', Phobos: 'phobos', Pluto: 'pluto', Charon: 'charon', Enceladus: 'enceladus', Deimos: 'deimos', Bennu: 'bennu' };
 const PIN = /^(Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos|Pluto|Charon|Enceladus|Deimos|Bennu), \d+(?:\.\d+)?° [NS], \d+(?:\.\d+)?° [EW]$/;
-const ENDING = / \((Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos|Pluto|Charon|Enceladus|Deimos|Bennu)\)$/;
+const ENDING = / \((City Drive|Moon|Mars|Vesta|Ceres|Mercury|Venus|Phobos|Pluto|Charon|Enceladus|Deimos|Bennu)\)$/;
 
 // The world a place is on, from its name as the page writes it (placeLabel, src/drive-app/main.js):
-// "Tycho crater (Moon)", a dropped pin "Mars, 4.59° S, 137.44° E", or no world for the Earth. Only
+// "Tycho crater (Moon)", "Vancouver (City Drive)", a dropped pin "Mars, 4.59° S, 137.44° E", or no world for the Earth. Only
 // that ending or a pin's exact shape counts, so a town such as "Mars, Pennsylvania" stays on the
 // Earth. (Migration 0026 sorts the old records by the same rules, in SQL.)
 export function worldOfPlace( place ) {
