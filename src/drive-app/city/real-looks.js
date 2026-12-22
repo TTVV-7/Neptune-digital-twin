@@ -10,7 +10,7 @@
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
 //   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
-const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK };
+const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, sanfrancisco: () => import( './looks/san-francisco.js' ) };
 
 const inside = ( ring, x, y ) => {
 

@@ -268,6 +268,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	};
 
+	const onStreet = kind => sized( kind, random ) * ( look.small ?? 1 );
 	if ( trees ) {
 
 		if ( streetTrees ) {
@@ -283,7 +284,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 			}
 
-		} else each( props.tree, kerb( ( e, n ) => { const kind = pickKind( look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, sized( kind, random ) ); } ) );
+		} else each( props.tree, kerb( ( e, n ) => { const kind = pickKind( look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
 		// Where the map has few street trees (fewer than one to 60 m of street) and the city
 		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
 		// kind to a street as a city plants them, on the sidewalk by the kerb.
@@ -293,7 +294,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		if ( ! streetTrees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
-			if ( hash < 0.22 ) return;	// a street with none
+			if ( hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
 			const kind = pickKind( look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
@@ -307,7 +308,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 					const e = ax + ux * left + uy * side * off, n = ay + uy * left - ux * side * off;
 					if ( onWalk && ! onWalk( e, n ) ) continue;
-					put( kind, e, n, random() * 6.28, sized( kind, random ) );
+					put( kind, e, n, random() * 6.28, onStreet( kind ) );
 
 				}
 				left -= length;

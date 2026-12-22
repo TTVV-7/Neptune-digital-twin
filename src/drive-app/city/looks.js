@@ -1,3 +1,5 @@
+import { regionAt } from './regions.js';
+
 // How a city's region looks: what the generator plants and paints where the map doesn't say. One
 // entry per region, picked by a city's `look` in cities.js; add a region here, not an `if` in the
 // code that draws. (Vancouver's own list of street trees and its lidar still win where they exist.)
@@ -5,7 +7,8 @@
 // trees: [ kind, share ] lists for a street, a park and a forest (kinds are props.js's models);
 // each: m² of park per tree, and per tree in a forest; forests: [ south, west, north, east ] boxes
 // where the parks are woods; gap: metres between the street trees made up where the map has
-// none; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
+// none; bare: how many of the streets have none at all (0.22 otherwise); small: how big a street's trees
+// are beside the models' own size; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
 export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
@@ -65,6 +68,16 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 )
 		|| ( lat > - 38 && lat < - 30 && lon > - 75 && lon < - 70 ) || ( lat > - 35 && lat < - 32 && lon > 17 && lon < 21 )
 		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
+	// San Francisco: small round trees well apart in the sidewalk (figs, bottlebrush, plums), half its streets
+	// with none, palms here and there; dark cypresses, pines and gums in the parks, their grass green all year.
+	if ( regionAt( lat, lon ) === 'sanfrancisco' ) return {
+		name: 'San Francisco',
+		street: [ [ 'maple', 0.44 ], [ 'olive', 0.3 ], [ 'cherry', 0.16 ], [ 'palm', 0.05 ], [ 'cypress', 0.05 ] ],
+		park: [ [ 'maple', 0.3 ], [ 'umbrella', 0.3 ], [ 'oak', 0.12 ], [ 'olive', 0.1 ], [ 'cedar', 0.1 ], [ 'palm', 0.08 ] ],
+		forest: [ [ 'umbrella', 0.45 ], [ 'oak', 0.2 ], [ 'cedar', 0.15 ], [ 'pine', 0.1 ], [ 'maple', 0.1 ] ],
+		each: { park: 340, forest: 170, shrub: 60 }, forests: [], gap: 13, bare: 0.45, small: 0.62, under: 0.2, short: 0.75,
+		ground: { yard: 0x8a9358, green: 0x6f9a4a, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.45 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {
