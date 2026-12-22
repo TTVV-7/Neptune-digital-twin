@@ -7851,7 +7851,8 @@ City Drive builds a place in the browser from about 12 MB of open map tiles. For
 (`READY_SPOTS` in `src/drive-app/city/ready-spots.js`, from `dropins_daily` and the start spots) the
 site's own build does it ahead (`scripts/make-ready-spots.mjs`, run by vite.drive.config.js with the
 same `buildPlace`) into `cities/ready/<id>.gz`, 0.3 to 1 MB each. A pick within 400 m of one starts on
-its nearest street there. A place that can't be made is left out with a warning, never failing a
+its nearest street there with no building over it (`under-roof.js`: a ride's put on the topmost thing at
+its spot, so on a street under a building it stood on the roof, as in Monaco and Rome). A place that can't be made is left out with a warning, never failing a
 deploy; a missing or unreadable file, or one over 45 days old, means the page builds it as before.
 `READY_SPOTS=off` skips them in a local build, `/city/?ready=0` skips them in the page.
 

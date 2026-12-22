@@ -1,3 +1,5 @@
+import { openStart } from './under-roof.js';
+
 // The places people pick most on the Earth, built ahead of time: the same city record place.js makes
 // in the browser, made by the site's own build with the same code (vite.drive.config.js's readySpots),
 // so it's never older than the builder. Built on the spot, a city's middle is about 12 MB of map tiles
@@ -86,23 +88,25 @@ export function unpackPlace( buffer ) {
 
 }
 
-// The street nearest ( east, north ) in a place's record, to start a drive on: { at, heading }, or null.
-export function startNear( { roads }, east, north ) {
+// The street nearest ( east, north ) in a place's record, to start a drive on, in the open: { at,
+// heading }, or null.
+export function startNear( { roads, buildings = [] }, east, north ) {
 
-	let best = null, least = Infinity;
+	const spots = [];
 	for ( const [ flat, width, kind, , , , bored ] of roads ) {
 
 		if ( bored || kind === 'path' || width < 5.5 ) continue;
 		for ( let i = 0; i + 3 < flat.length; i += 2 ) {
 
 			const mx = ( flat[ i ] + flat[ i + 2 ] ) / 20, my = ( flat[ i + 1 ] + flat[ i + 3 ] ) / 20, d = Math.hypot( mx - east, my - north );
-			if ( d < least ) { least = d; best = { at: [ mx, my ], heading: Math.round( Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI ) }; }
+			spots.push( { d, at: [ mx, my ], heading: Math.round( Math.atan2( flat[ i + 2 ] - flat[ i ], flat[ i + 3 ] - flat[ i + 1 ] ) * 180 / Math.PI ) } );
 
 		}
 
 	}
 
-	return best;
+	const start = openStart( spots, buildings );
+	return start && { at: start.at, heading: start.heading };
 
 }
 
@@ -121,6 +125,8 @@ export async function loadReady( { lat, lon, name }, { fetcher = ( ...args ) => 
 		if ( now - made > FRESH_DAYS * 86400000 ) return null;
 		const start = ( found.away > 25 ? startNear( city, found.east, found.north ) : null ) ?? city.starts[ 0 ];
 		city.name = name;
+		// (Where the asked for spot is in this square, m: a link's &at= is counted from it.)
+		city.asked = [ found.east, found.north ];
 		city.starts = [ { ...start, name } ];
 		return { city, counts: { ...counts, ready: found.spot.id }, took: { all: Date.now() - began } };
 
