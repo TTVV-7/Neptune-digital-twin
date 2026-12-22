@@ -55,6 +55,18 @@ for ( const [ line, , , , , , bored ] of record.roads ) if ( bored === 1 ) for (
 const by = ( x, y ) => spots.some( ( [ ax, ay, bx, by ] ) => { const ex = bx - ax, ey = by - ay, t = Math.max( 0, Math.min( 1, ( ( x - ax ) * ex + ( y - ay ) * ey ) / ( ex * ex + ey * ey || 1 ) ) ); return Math.hypot( ax + ex * t - x, ay + ey * t - y ) < 40; } );
 record.instead = passages.flatMap( ( [ line, , kind ], i ) => { let on = 0; for ( let k = 0; k < line.length; k += 2 ) on += by( line[ k ], line[ k + 1 ] ) ? 1 : 0; return kind === 0 && on > line.length / 2 * 0.7 ? [ i ] : []; } );
 delete record.shut;
+
+// Two more places to start from: on the street before the longest road tunnel's ramp, and before a
+// station's way down, facing it.
+const long = ( [ line ] ) => { let l = 0; for ( let i = 2; i < line.length; i += 2 ) l += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return l; };
+const before = ( [ ax, ay ], [ bx, by ], back ) => { const l = Math.hypot( bx - ax, by - ay ); return { at: [ ax + ( ax - bx ) / l * back, ay + ( ay - by ) / l * back ].map( v => Math.round( v * 10 ) / 10 ), heading: Math.round( ( Math.atan2( bx - ax, by - ay ) * 180 / Math.PI + 360 ) % 360 ) }; };
+const longest = record.roads.filter( r => r[ 6 ] === 1 && r[ 2 ] !== 'path' ).sort( ( a, b ) => long( b ) - long( a ) )[ 0 ];
+const ramp = longest && record.ramps.filter( r => r.kind === 'road' ).find( ( { line: [ [ x, y ] ] } ) => Math.hypot( x - longest[ 0 ][ 0 ] / 10, y - longest[ 0 ][ 1 ] / 10 ) < 2 );
+record.starts = [];
+if ( ramp ) record.starts.push( { name: `${ ( record.named.find( ( [ x, y ] ) => Math.hypot( x - longest[ 0 ][ 0 ], y - longest[ 0 ][ 1 ] ) < 200 )?.[ 2 ] ?? 'Road' ).replace( /^(West|East|North|South) | (Road|Street|Avenue)$/g, '' ) } Tunnel`, ...before( ramp.line.at( - 1 ), ramp.line.at( - 4 ), 14 ) } );
+const { line: down, name: station } = record.stairs[ 0 ] ?? {};
+if ( down ) record.starts.push( { name: `${ station } Station`, ...before( down.slice( - 2 ).map( v => v / 10 ), down.slice( - 8, - 6 ).map( v => v / 10 ), 12 ) } );
+console.log( JSON.stringify( record.starts ) );
 writeFileSync( `${ folder }${ name }.under.json`, JSON.stringify( record ) );
 
 const length = line => { let l = 0; for ( let i = 2; i < line.length; i += 2 ) l += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return Math.round( l ); };

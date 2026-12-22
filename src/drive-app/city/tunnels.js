@@ -653,7 +653,11 @@ export function buildTunnels( city, at = () => 0 ) {
 				if ( laid && ! find( ...( ( p, q ) => [ p[ 0 ] + ( p[ 0 ] - q[ 0 ] ) * 0.1, p[ 1 ] + ( p[ 1 ] - q[ 1 ] ) * 0.1 ] )( points[ k ], points[ end ? n - 2 : 1 ] ), points[ k ][ 2 ] + 1, { not: tube } ) ) for ( const s of [ - 1, 1 ] ) {
 
 					const a = spot( k, 0, s * tube.width / 2, 0 ), b = spot( k, 0, s * ( half + THICK / 2 ), 0 ), ga = at( - a[ 0 ], a[ 2 ] ), gb = at( - b[ 0 ], b[ 2 ] );
-					if ( Math.max( ga - a[ 1 ], gb - b[ 1 ] ) > 0.05 ) cuts.quad( [ a[ 0 ], a[ 1 ] - 0.3, a[ 2 ] ], [ b[ 0 ], b[ 1 ] - 0.3, b[ 2 ] ], [ b[ 0 ], Math.max( gb, b[ 1 ] ) + 0.05, b[ 2 ] ], [ a[ 0 ], Math.max( ga, a[ 1 ] ) + 0.05, a[ 2 ] ], DARK );
+					if ( Math.max( ga - a[ 1 ], gb - b[ 1 ] ) > 0.05 ) cuts.quad( [ a[ 0 ], a[ 1 ] - 2, a[ 2 ] ], [ b[ 0 ], b[ 1 ] - 2, b[ 2 ] ], [ b[ 0 ], Math.max( gb, b[ 1 ] ) + 0.05, b[ 2 ] ], [ a[ 0 ], Math.max( ga, a[ 1 ] ) + 0.05, a[ 2 ] ], DARK );
+					// (And a few metres on along the street before it, where the ground stands over its edge.)
+					const back = points[ end ? n - 2 : 1 ], here = points[ k ], l = Math.hypot( here[ 0 ] - back[ 0 ], here[ 1 ] - back[ 1 ] ) || 1, ux = ( here[ 0 ] - back[ 0 ] ) / l, uy = ( here[ 1 ] - back[ 1 ] ) / l;
+					const edge = d => { const x = here[ 0 ] + ux * d, y = here[ 1 ] + uy * d, ex = - a[ 0 ] + ux * d, ey = a[ 2 ] + uy * d; return [ ex, ey, at( x, y ), at( ex, ey ) ]; };
+					for ( let d = 0; d < 12; d += 3 ) { const p = edge( d ), q = edge( d + 3 ); if ( Math.max( p[ 3 ] - p[ 2 ], q[ 3 ] - q[ 2 ] ) > 0.2 ) cuts.quad( [ - p[ 0 ], p[ 2 ] - 2, p[ 1 ] ], [ - q[ 0 ], q[ 2 ] - 2, q[ 1 ] ], [ - q[ 0 ], Math.max( q[ 2 ], q[ 3 ] ) + 0.05, q[ 1 ] ], [ - p[ 0 ], Math.max( p[ 2 ], p[ 3 ] ) + 0.05, p[ 1 ] ], DARK ); }
 
 				}
 

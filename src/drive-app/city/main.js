@@ -827,6 +827,7 @@ async function openCity( id, { hold = false } = {} ) {
 			data.roads.push( ...below.roads );
 			data.lanes = Object.assign( data.lanes ?? {}, below.lanes );
 			data.under = letUnder( below, data.roads, extras?.rails ?? [], data.lanes );
+			data.starts = [ ...data.starts, ...below.starts ?? [] ];
 
 		}
 

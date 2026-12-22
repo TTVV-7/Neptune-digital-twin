@@ -450,7 +450,7 @@ export function openUp( root, openings ) {
 
 		if ( ! o.isMesh || o.isInstancedMesh || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
 		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
-		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|curbs|gutters)$/.test( o.name ) } );
+		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|deck-walks|curbs|gutters)$/.test( o.name ) } );
 
 	} );
 
