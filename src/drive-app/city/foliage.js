@@ -30,6 +30,8 @@ const FADE = 0.5;
 // How far off a tree's drawn at all: this many times its height, and no more than FAR (m).
 const SPAN = 170, FAR = TOUCH ? 900 : 2100;
 const GRID = 24, SQUARE = 400;
+// (How far they're drawn just now: less where a device can't keep up.)
+const REACH = { value: FAR };
 
 // What a kind of tree that's planted (props.js's, looks.js's) can be, with their shares.
 const SORTS = {
@@ -246,7 +248,7 @@ function farMaterial( map, { box, columns, rows } ) {
 	const f = n => Number( n ).toFixed( 4 );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, { treeBox: { value: box } } );
+		Object.assign( shader.uniforms, { treeBox: { value: box }, treeReach: REACH } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 // (place: where it stands and its scale; look: its tint, half its value, and its kind.)
@@ -254,6 +256,7 @@ attribute vec4 place;
 attribute vec4 look;
 // (How far its nearer self has faded in, in its place.)
 attribute float gone;
+uniform float treeReach;
 uniform vec2 treeBox[ ${ box.length / 2 } ];
 varying vec4 vFrames;
 varying float vFrame;
@@ -272,7 +275,7 @@ float halfTall = cos( rise ) * treeSize.y * 0.5 + sin( rise ) * treeSize.x;
 vec3 objectNormal = normalize( treeRight * position.x * 1.15 + treeUp * ( position.y - 0.15 ) * 1.05 + toEye * 0.55 );` )
 			.replace( '#include <begin_vertex>', `
 vec3 transformed = treeMid + treeRight * position.x * treeSize.x + treeUp * position.y * halfTall - modelMatrix[ 3 ].xyz;
-float lastSeen = min( ${ f( FAR ) }, treeSize.y * ${ f( SPAN ) } );
+float lastSeen = min( treeReach, treeSize.y * ${ f( SPAN ) } );
 vKeep = vec2( gone, 1.0 - smoothstep( lastSeen * 0.8, lastSeen, distance( treeFoot, cameraPosition ) ) );
 // Which of its two sides, and whether it's turned round: its own, by where it stands.
 float side = step( 0.5, fract( ( place.x + place.z ) * 0.37 ) ), turned = fract( ( place.x - place.z ) * 0.53 ) < 0.5 ? - 1.0 : 1.0;
@@ -433,12 +436,14 @@ export class Planting {
 
 	// Which trees are drawn near and mid, round the camera (its place in this square's own frame), looked
 	// over again when it's moved a little; then each fading toward how it should be; and the lists filled.
-	update( camera ) {
+	update( camera, reach = FAR ) {
 
+		// (Squares joined on don't say: the city's own does for them all.)
+		if ( Number.isFinite( reach ) ) REACH.value = Math.min( FAR, reach );
 		const eye = camera.position, e = camera.matrixWorld?.elements, now = performance.now();
 		const dt = Math.min( 0.1, ( now - ( this.at ?? now ) ) / 1000 );
 		this.at = now;
-		for ( const { mesh, middle, radius, seen } of this.squares ) mesh.visible = middle.distanceTo( eye ) - radius < seen;
+		for ( const { mesh, middle, radius, seen } of this.squares ) mesh.visible = middle.distanceTo( eye ) - radius < Math.min( seen, REACH.value );
 		const fx = e ? - e[ 8 ] : 0, fz = e ? - e[ 10 ] : 0, flat = Math.hypot( fx, fz );
 		const moved = this.was ? this.was.distanceTo( eye ) : Infinity;
 		let changed = this.stale || fx * this.fx + fz * this.fz < 0.985 * flat * Math.hypot( this.fx, this.fz ) - 1e-6;

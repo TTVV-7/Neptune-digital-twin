@@ -19,7 +19,8 @@ const BLADES = TOUCH ? 4 : 7;
 const LAWN = 0.75;
 const GROWS = { green: LAWN, meadow: 1, marsh: 0.95, scrub: 0.42, tundra: 0.38, crop: 0.28, forest: 0.24 };
 // The map of where it grows: this many metres a pixel at most, and no more pixels a side than this.
-const MAP_M = 2, MAP_MOST = 4096;
+// (A phone's is coarser: at 2 m Vancouver's is 51 MB of graphics memory.)
+const MAP_M = TOUCH ? 3.5 : 2, MAP_MOST = 4096;
 
 // One tuft: blades spread over the tuft's own patch, each a single leaning point, in the tuft's own frame
 // (foot at 0, about 0.5 m tall at scale 1). up: 0 at a blade's foot to 1 at its tip; which: the blade's

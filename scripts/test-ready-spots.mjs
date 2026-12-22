@@ -1,0 +1,58 @@
+// City Drive's places ready ahead of time (src/drive-app/city/ready-spots.js): node --test, no network.
+import assert from 'node:assert/strict';
+import { gzipSync } from 'node:zlib';
+import { test } from 'node:test';
+import { READY_SPOTS, loadReady, packPlace, readySpotAt, startNear, unpackPlace } from '../src/drive-app/city/ready-spots.js';
+
+const place = () => ( {
+	counts: { buildings: 1 },
+	city: {
+		name: 'x', roads: [ [ [ 0, 0, 0, 1000 ], 8, 'minor' ], [ [ 3000, 0, 4000, 0 ], 8, 'minor' ], [ [ 2990, 0, 2990, 10 ], 2, 'path' ] ],
+		starts: [ { name: 'x', at: [ 0, 50 ], heading: 0 } ],
+		ground: { columns: 2, rows: 2, spacing: 10, heights: [ 1.23456, - 3, 0, 812.75 ], moved: [ 0, 0.5, 0, 0 ], kinds: Uint8Array.of( 0, 1, 2, 14 ) },
+	},
+} );
+const answer = ( bytes, type = 'application/octet-stream' ) => async () => new Response( bytes, { headers: { 'Content-Type': type } } );
+const [ spot ] = READY_SPOTS;
+
+test( 'a place packs and reads back the same, its heights to 1/64 m', () => {
+
+	const back = unpackPlace( packPlace( place(), 5 ).buffer );
+	assert.equal( back.made, 5 );
+	assert.deepEqual( back.city.roads, place().city.roads );
+	assert.deepEqual( [ ...back.city.ground.kinds ], [ 0, 1, 2, 14 ] );
+	[ ...back.city.ground.heights ].forEach( ( h, i ) => assert.ok( Math.abs( h - place().city.ground.heights[ i ] ) <= 1 / 128 ) );
+	assert.throws( () => unpackPlace( packPlace( place() ).buffer.slice( 0, - 4 ) ) );
+
+} );
+
+test( 'a pick near a ready spot is driven in it, one further off isn\'t', () => {
+
+	assert.equal( readySpotAt( spot.lat, spot.lon ).spot.id, spot.id );
+	assert.equal( readySpotAt( spot.lat + 0.003, spot.lon ).spot.id, spot.id );
+	assert.equal( readySpotAt( spot.lat + 0.005, spot.lon ), null );
+	assert.equal( new Set( READY_SPOTS.map( s => s.id ) ).size, READY_SPOTS.length );
+
+} );
+
+test( 'a drive starts on the street nearest the pick, never a path', () => {
+
+	assert.deepEqual( startNear( place().city, 299, 0 ), { at: [ 350, 0 ], heading: 90 } );
+
+} );
+
+test( 'loadReady answers the place, and null for none, an old one, a page in its place, or a broken one', async () => {
+
+	const at = { lat: spot.lat, lon: spot.lon, name: 'Here' }, now = 1e12;
+	const file = gzipSync( packPlace( place(), now ) );
+	const made = await loadReady( at, { fetcher: answer( file ), now } );
+	assert.equal( made.city.name, 'Here' );
+	assert.equal( made.counts.ready, spot.id );
+	assert.deepEqual( made.city.starts, [ { name: 'Here', at: [ 0, 50 ], heading: 0 } ] );
+	assert.equal( await loadReady( at, { fetcher: answer( file ), now: now + 46 * 86400000 } ), null );
+	assert.equal( await loadReady( at, { fetcher: answer( file, 'text/html' ), now } ), null );
+	assert.equal( await loadReady( at, { fetcher: answer( file.subarray( 0, 40 ) ), now } ), null );
+	assert.equal( await loadReady( at, { fetcher: async () => new Response( '', { status: 404 } ), now } ), null );
+	assert.equal( await loadReady( { ...at, lat: 0 }, { fetcher: () => assert.fail( 'asked' ), now } ), null );
+
+} );
