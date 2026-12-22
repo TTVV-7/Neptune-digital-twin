@@ -157,7 +157,7 @@ test( 'the sheet builds each fitting in turn and puts it on the car', async () =
 
 	await desk.evaluate( () => Object.assign( window.cityDrive.workshop.store.have, { wood: 200, metal: 200, stone: 100 } ) );
 	await put( desk, run, 0 );
-	await desk.keyboard.press( 'KeyK' );
+	await desk.keyboard.press( 'KeyO' );
 	await desk.waitForFunction( () => document.getElementById( 'workshop' ).open );
 	await shot( desk, 'desk-sheet' );
 	for ( const id of [ 'bar', 'blade', 'ram' ] ) {
@@ -167,7 +167,7 @@ test( 'the sheet builds each fitting in turn and puts it on the car', async () =
 		await desk.click( '#workshop .close' );
 		await desk.waitForFunction( name => window.cityDrive.driver.active && window.cityDrive.workshop.fitting?.name === `fitting-${ name }`, id, { timeout: 20000 } );
 		await shot( desk, `desk-${ id }` );
-		await desk.keyboard.press( 'KeyK' );
+		await desk.keyboard.press( 'KeyO' );
 		await desk.waitForFunction( () => document.getElementById( 'workshop' ).open );
 
 	}
@@ -233,7 +233,7 @@ test( 'a ramp is built on the street ahead, and it is solid', async () => {
 
 	const at = await desk.evaluate( async () => { const { city, driveAt } = window.cityDrive, s = city.data.starts.find( one => one.name === 'Gastown' ) ?? city.data.starts[ 0 ]; await driveAt( ...s.at, s.heading ); return [ ...s.at, s.heading ]; } );
 	const wood = await desk.evaluate( () => window.cityDrive.workshop.store.have.wood );
-	await desk.keyboard.press( 'KeyK' );
+	await desk.keyboard.press( 'KeyO' );
 	await desk.click( '#workshop-list [data-item="ramp"] button' );
 	await desk.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 20000 } );
 	assert.equal( await desk.evaluate( () => window.cityDrive.workshop.ramps ), 1 );
@@ -261,6 +261,16 @@ test( 'on a phone it opens from the tray, fits, and closes back to the drive', a
 	await phone.evaluate( () => { const { city, driveAt } = window.cityDrive, s = city.data.starts[ 0 ]; return driveAt( ...s.at, s.heading ); } );
 	await phone.tap( '#side [data-do="more"]' );
 	await shot( phone, 'phone-tray' );
+	for ( const size of [ { width: 750, height: 342 }, { width: 390, height: 664 } ] ) {
+
+		await phone.setViewportSize( size );
+		await phone.waitForTimeout( 300 );
+		const tight = await phone.evaluate( () => [ ...document.querySelectorAll( '#tray button' ) ].filter( b => { const box = b.getBoundingClientRect(); return b.scrollWidth > b.clientWidth || box.left < 0 || box.right > innerWidth || box.bottom > innerHeight; } ).map( b => b.textContent.trim() ) );
+		assert.deepEqual( tight, [], `the tray's buttons at ${ size.width } × ${ size.height }` );
+		if ( size.width > size.height ) await shot( phone, 'phone-tray-side' );
+
+	}
+
 	await phone.tap( '#tray [data-do="workshop"]' );
 	await phone.waitForFunction( () => document.getElementById( 'workshop' ).open );
 	await shot( phone, 'phone-sheet' );
@@ -277,7 +287,7 @@ test( 'on a phone it opens from the tray, fits, and closes back to the drive', a
 
 		await phone.setViewportSize( size );
 		await phone.waitForTimeout( 300 );
-		const over = await phone.evaluate( () => {
+		const overlaps = () => phone.evaluate( () => {
 
 			const p = document.getElementById( 'haul' ).getBoundingClientRect();
 			if ( ! p.width || p.left < 0 || p.right > innerWidth || p.top < 0 || p.bottom > innerHeight ) return [ 'off the screen' ];
@@ -286,9 +296,12 @@ test( 'on a phone it opens from the tray, fits, and closes back to the drive', a
 				const q = b.getBoundingClientRect();
 				return q.width && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
 
-			} ).map( b => b.id || b.className );
+			} ).map( b => { const q = b.getBoundingClientRect(); return `${ b.id || b.className } (${ [ q.left, q.top, q.right, q.bottom ].map( Math.round ) }) over (${ [ p.left, p.top, p.right, p.bottom ].map( Math.round ) }): ${ b.textContent.trim().slice( 0, 60 ) }`; } );
 
 		} );
+		// (A hint may still be on its way to its new place.)
+		let over = await overlaps();
+		for ( let i = 0; i < 20 && over.length; i ++ ) { await phone.waitForTimeout( 300 ); over = await overlaps(); }
 		assert.deepEqual( over, [], `at ${ size.width } × ${ size.height }` );
 
 	}

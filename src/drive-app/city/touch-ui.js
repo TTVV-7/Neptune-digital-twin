@@ -115,7 +115,7 @@ export function createTouchUi( { hud, vehicles, toast, locked = () => [], onRide
 		swap.addEventListener( 'click', () => { swap.blur(); onRide(); } );
 		tray.append( swap );
 		for ( const name of [ 'out', 'horn', 'workshop' ] ) tray.append( document.querySelector( `[data-do="${ name }"]` ) );
-		tray.append( $( 'weather' ), $( 'time' ) );
+		tray.append( $( 'weather' ), $( 'time' ), $( 'look' ) );
 		// (The way back to the globe, where there's a button for it.)
 		const globe = document.querySelector( '#side [data-do="globe"]' );
 		if ( globe ) tray.append( globe );

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+		<title>Hometown Heist: rob your own town, from above – World Drive</title>
+		<meta name="description" content="A 2D getaway game on the real streets of any town on Earth. Type a town, grab the cash, lose the police. Free, in your browser." />
+		<!-- Out of search while it's a first version. -->
+		<meta name="robots" content="noindex, nofollow" />
+		<meta name="theme-color" content="#241d3d" />
+		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+		<link rel="stylesheet" href="/src/drive-app/heist/heist.css" />
+	</head>
+	<body>
+		<canvas id="town"></canvas>
+		<canvas id="ink"></canvas>
+		<div id="hud" hidden>
+			<div id="cash"><b>$0</b><span id="combo"></span></div>
+			<div id="stars" aria-label="Wanted level"></div>
+			<div id="health"><i></i></div>
+			<div id="where"></div>
+			<div id="say" role="status"></div>
+			<div id="held" hidden><span>GET MOVING</span><i></i></div>
+			<button id="pause" type="button" aria-label="Pause">II</button>
+			<button id="drift" type="button">DRIFT</button>
+			<div id="stick" hidden><i></i></div>
+		</div>
+		<main id="title">
+			<h1><span>HOMETOWN</span><span>HEIST</span></h1>
+			<p class="pitch">Your town. Real streets. Very bad driving.</p>
+			<form id="find">
+				<input id="where-to" type="search" placeholder="Type any town" autocomplete="off" enterkeyhint="go" aria-label="Any town or street" />
+				<button type="submit">GO</button>
+			</form>
+			<div id="found" aria-live="polite"></div>
+			<div id="places"></div>
+			<div class="row"><button id="play" type="button">PLAY</button><button id="hour" type="button">DAY</button><button id="mute" type="button">SOUND ON</button></div>
+			<p class="how"><b class="keys">Arrows or WASD to drive, Space to drift.</b><b class="thumbs">Drag anywhere to steer. Hold DRIFT to slide.</b> Follow the yellow arrow to the cash.</p>
+			<p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, Overture Maps, ESA WorldCover. <a href="/">World Drive</a></p>
+		</main>
+		<section id="end" hidden>
+			<h2></h2>
+			<p id="end-place"></p>
+			<div id="end-cash"></div>
+			<p id="end-best"></p>
+			<ul id="end-list"></ul>
+			<div class="row"><button id="again" type="button">AGAIN</button><button id="elsewhere" type="button">NEW TOWN</button><button id="share" type="button">SHARE</button></div>
+		</section>
+		<script type="module" src="/src/drive-app/heist/main.js"></script>
+	</body>
+</html>

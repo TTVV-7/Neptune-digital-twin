@@ -7793,7 +7793,7 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
   quarters and all of one pay points. Driving only: not flying, sailing or walking. Tests:
   `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
-- **The Workshop** (since 2026-12-22, `src/drive-app/city/workshop.js`; K, or its button, in the tray on a
+- **The Workshop** (since 2026-12-22, `src/drive-app/city/workshop.js`; O, or its button, in the tray on a
   phone): what's smashed gives wood, metal or stone (`workshop-rules.js`: `GIVES`, by the name a hit scores
   under), and that builds fittings for the front of any ride, each after the one before: a bull bar, a
   bulldozer blade (trees, parked cars and traffic at almost any speed), then a wrecking ram that drives

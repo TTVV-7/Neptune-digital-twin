@@ -8,7 +8,7 @@ import { breakable, clearHoles, holeCount, inHole, isBuilding, openHole, showHol
 import { LENGTH, WIDTH, rampShape } from './stunts.js';
 import { FITTINGS, MATERIALS, RAMP, createStore } from './workshop-rules.js';
 
-// The Workshop (K, or its button): what you smash in City Drive gives wood, metal and stone, and that
+// The Workshop (O, or its button): what you smash in City Drive gives wood, metal and stone, and that
 // builds a bull bar, then a bulldozer blade, then a wrecking ram for the front of whatever you drive
 // (workshop-rules.js), and jump ramps on the street ahead. With the ram on, buildings are gone
 // through: a hole is opened in the wall as it's hit (holes.js). Kept in this browser.
@@ -314,7 +314,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 	for ( const button of document.querySelectorAll( '.to-workshop' ) ) button.addEventListener( 'click', () => { button.blur(); open(); } );
 	window.addEventListener( 'keydown', e => {
 
-		if ( e.code !== 'KeyK' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping( e ) ) return;
+		if ( e.code !== 'KeyO' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping( e ) ) return;
 		if ( sheet.open ) sheet.close();
 		else if ( driver.active && $( 'bigmap' ).hidden && $( 'uncover' ).hidden ) open();
 
@@ -356,7 +356,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 			if ( next && told !== next.id && store.canBuild( next ) ) {
 
 				told = next.id;
-				hud.flash?.( document.body.classList.contains( 'touch' ) ? `${ next.name } ready: tap ••• then Workshop` : `${ next.name } ready to build: press K` );
+				hud.flash?.( document.body.classList.contains( 'touch' ) ? `${ next.name } ready: tap ••• then Workshop` : `${ next.name } ready to build: press O` );
 
 			}
 
