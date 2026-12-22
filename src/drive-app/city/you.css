@@ -1,0 +1,431 @@
+/* City Drive's level pill, goal line, "You" sheet and leaderboard (you.js), in the main game's look
+   (../style.css, which this page hasn't got: its colours and plain buttons are said again here). */
+
+:root {
+	--ink: #f4f7fb;
+	--muted: rgba( 244, 247, 251, 0.68 );
+	--panel-solid: #0b1322;
+	--line: rgba( 255, 255, 255, 0.12 );
+	--chip: rgba( 255, 255, 255, 0.07 );
+	--chip-hover: rgba( 255, 255, 255, 0.14 );
+	--accent: #ffd23f;
+	--accent-ink: #1d1500;
+	--sky: #3ec1ff;
+	--font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+	--safe-bottom: env( safe-area-inset-bottom, 0px );
+}
+
+:is( #you, #goal, #gained, #toast, #best-card, dialog )[hidden],
+:is( #goal, #best-card, dialog ) [hidden] {
+	display: none !important;
+}
+
+:is( #best-card, dialog ),
+:is( #best-card, dialog ) * {
+	box-sizing: border-box;
+}
+
+dialog {
+	font: 15px/1.4 var( --font );
+	color-scheme: dark;
+}
+
+:is( #best-card, dialog, #toast ) button {
+	font: inherit;
+	color: inherit;
+	cursor: pointer;
+}
+
+:is( #best-card, dialog ) .small {
+	font-size: 12px;
+	color: var( --muted );
+}
+
+:is( #best-card, dialog ) a {
+	color: var( --sky );
+}
+
+:is( #best-card, dialog ) button.link {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var( --sky );
+	text-decoration: underline;
+}
+
+:is( #best-card, dialog ) button.primary {
+	padding: 12px 22px;
+	border: 0;
+	border-radius: 12px;
+	background: var( --accent );
+	color: var( --accent-ink );
+	font-weight: 900;
+}
+
+/* --- while driving: the pill, the goal under it, and what's just been earned --------------------- */
+
+#top {
+	position: fixed;
+	top: calc( 12px + env( safe-area-inset-top, 0px ) );
+	left: 50%;
+	z-index: 6;
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	width: max-content;
+	max-width: calc( 100vw - 24px );
+	translate: -50% 0;
+	pointer-events: none;
+}
+
+body:is( [data-mode='driving'], [data-mode='walking'] ) #top {
+	display: flex;
+}
+
+#you {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	min-height: 32px;
+	padding: 5px 13px;
+	border: 0;
+	border-radius: 999px;
+	background: rgba( 10, 14, 22, 0.6 );
+	font: 700 13px/1 var( --font );
+	color: #fff;
+	white-space: nowrap;
+	cursor: pointer;
+	pointer-events: auto;
+	touch-action: manipulation;
+}
+
+#you:hover {
+	background: rgba( 10, 14, 22, 0.8 );
+}
+
+#you .level {
+	color: var( --accent );
+}
+
+:is( #you, #you-sheet ) .bar {
+	display: block;
+	width: 74px;
+	height: 6px;
+	border-radius: 3px;
+	background: rgba( 255, 255, 255, 0.22 );
+	overflow: hidden;
+}
+
+:is( #you, #you-sheet ) .bar i {
+	display: block;
+	width: 0;
+	height: 100%;
+	background: var( --accent );
+	transition: width 0.3s;
+}
+
+#goal {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	max-width: 100%;
+	box-sizing: border-box;
+	padding: 6px 7px 6px 13px;
+	border-radius: 12px;
+	background: rgba( 10, 14, 22, 0.66 );
+	box-shadow: inset 0 0 0 1px rgba( 62, 193, 255, 0.5 );
+	font: 600 13px/1.25 var( --font );
+	color: #fff;
+}
+
+#goal .count {
+	flex: none;
+	color: var( --sky );
+	font-variant-numeric: tabular-nums;
+}
+
+#goal.late .count {
+	color: #ff6b5e;
+}
+
+/* An arrow head, pointing up: turned to where the beam is. */
+#goal .arrow {
+	flex: none;
+	width: 15px;
+	height: 17px;
+	background: var( --sky );
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+}
+
+#goal .skip {
+	flex: none;
+	padding: 5px 9px;
+	border: 0;
+	border-radius: 8px;
+	background: rgba( 255, 255, 255, 0.13 );
+	font: 700 11px/1 var( --font );
+	color: rgba( 255, 255, 255, 0.8 );
+	cursor: pointer;
+	pointer-events: auto;
+	touch-action: manipulation;
+}
+
+#gained {
+	margin: 0;
+	padding: 3px 11px;
+	border-radius: 999px;
+	background: rgba( 10, 14, 22, 0.5 );
+	font: 700 12px/1.3 var( --font );
+	text-align: center;
+	color: var( --accent );
+}
+
+/* The police's stars go under these, and so does the page's note. */
+#wanted {
+	top: calc( 122px + env( safe-area-inset-top, 0px ) );
+}
+
+/* A touch screen has the speed at the top middle and buttons down the side, so each finds its own room:
+   the level under the speed, the goal under the map and the car's bar, and the Globe button with the
+   page's others. */
+body.touch #top {
+	inset: 0;
+	width: auto;
+	max-width: none;
+	translate: none;
+}
+
+body.touch #top > * {
+	position: absolute;
+}
+
+body.touch #you {
+	gap: 8px;
+	padding: 5px 11px;
+}
+
+body.touch #you .bar {
+	width: 40px;
+}
+
+body.touch #gained {
+	z-index: 1;
+	width: max-content;
+	max-width: 190px;
+	background: rgba( 10, 14, 22, 0.86 );
+}
+
+@media ( orientation: portrait ) {
+	body.touch #you {
+		top: calc( 136px + env( safe-area-inset-top, 0px ) );
+		left: 220px;
+		translate: -50% 0;
+	}
+
+	body.touch #gained {
+		top: calc( 171px + env( safe-area-inset-top, 0px ) );
+		left: 220px;
+		translate: -50% 0;
+	}
+
+	body.touch #goal {
+		top: calc( 230px + env( safe-area-inset-top, 0px ) );
+		left: 12px;
+		max-width: calc( 100% - 92px );
+	}
+
+	body.touch #wanted {
+		top: calc( 274px + env( safe-area-inset-top, 0px ) );
+	}
+
+	/* (Four down the side now, over the boost.) */
+	body.touch #side {
+		gap: 5px;
+	}
+
+	body.touch #side button {
+		height: 42px;
+	}
+}
+
+/* Too short for four under one another: in a row, under the speed. */
+@media ( orientation: portrait ) and ( max-height: 650px ) {
+	body.touch[data-mode='driving'] #side {
+		flex-direction: row;
+		gap: 4px;
+	}
+
+	body.touch #goal {
+		max-width: calc( 100% - 112px );
+	}
+}
+
+@media ( max-height: 420px ) {
+	body.touch #you {
+		top: 50px;
+		left: 126px;
+	}
+
+	body.touch #you .bar {
+		display: none;
+	}
+
+	body.touch #gained {
+		top: 88px;
+		left: 126px;
+		max-width: 150px;
+	}
+
+	body.touch #goal {
+		top: 138px;
+		left: 164px;
+		max-width: calc( 100% - 360px );
+	}
+
+	body.touch #wanted {
+		top: 176px;
+	}
+
+	/* The page's three in a row as they were, and the globe under them, beside the plane's. */
+	body.touch #side {
+		display: grid;
+		grid-template-columns: repeat( 3, 52px );
+	}
+
+	body.touch:not( [data-mode='driving'], [data-mode='walking'] ) #side {
+		display: none;
+	}
+
+	body.touch #side [data-do='globe'] {
+		grid-column: 2;
+	}
+
+	/* On foot there's only the menu's beside it. */
+	body.touch[data-mode='walking'] #side {
+		display: flex;
+	}
+}
+
+#toast {
+	position: fixed;
+	top: 64px;
+	left: 50%;
+	z-index: 40;
+	width: max-content;
+	max-width: min( 520px, calc( 100% - 32px ) );
+	box-sizing: border-box;
+	padding: 10px 16px;
+	border: 1px solid var( --line );
+	border-radius: 12px;
+	background: var( --panel-solid );
+	font-weight: 600;
+	text-align: center;
+	translate: -50% 0;
+}
+
+/* Cloudflare's robot check, only ever seen when it wants a click: over the loading game too. */
+#robot {
+	position: fixed;
+	left: 50%;
+	bottom: calc( 16px + var( --safe-bottom ) );
+	z-index: 60;
+	translate: -50% 0;
+}
+
+/* --- the sheet ----------------------------------------------------------------------------------- */
+
+#you-sheet {
+	width: min( 420px, calc( 100% - 24px ) );
+	max-height: calc( 100% - 24px );
+	padding: 20px;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+}
+
+#you-sheet::backdrop {
+	background: rgba( 4, 8, 16, 0.6 );
+}
+
+#you-sheet header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+#you-sheet h2 {
+	margin: 0;
+	font: 900 italic 22px/1.1 var( --font );
+	text-transform: uppercase;
+}
+
+#you-sheet .close {
+	width: 36px;
+	height: 36px;
+	border: 1px solid var( --line );
+	border-radius: 10px;
+	background: var( --chip );
+	font-size: 22px;
+	line-height: 1;
+}
+
+#you-sheet p {
+	margin: 10px 0 0;
+}
+
+#you-sheet .who .name {
+	font-size: 18px;
+}
+
+#you-sheet .level {
+	color: var( --accent );
+}
+
+#you-sheet .bar {
+	width: 100%;
+	height: 8px;
+	margin-top: 8px;
+}
+
+#you-sheet .buttons {
+	display: flex;
+	gap: 8px;
+	margin-top: 16px;
+}
+
+#you-sheet .buttons button {
+	flex: 1;
+	padding: 11px 8px;
+	border-radius: 12px;
+	font-weight: 800;
+}
+
+#you-sheet .buttons .globe {
+	border: 1px solid var( --line );
+	background: var( --chip-hover );
+}
+
+#you-sheet .account {
+	margin-top: 16px;
+	padding-top: 12px;
+	border-top: 1px solid var( --line );
+}
+
+/* The board's own title, and its close button, sit as in the game (leaderboard.css). */
+
+/* --- the menu's -------------------------------------------------------------------------------------- */
+
+#menu .buttons.more {
+	flex-wrap: wrap;
+	margin-top: 10px;
+}
+
+#menu .buttons.more button {
+	flex: 1 1 auto;
+	padding: 9px 10px;
+	font-size: 13px;
+	background: #23384c;
+	color: #eef2f5;
+}

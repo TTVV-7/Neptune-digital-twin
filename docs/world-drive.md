@@ -7666,6 +7666,15 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
   day an address, as before. Everyone starts with their try unused, past players too.
+- **Part of the main game** (src/drive-app/city/you.js, since 2026-12-22): the same level, XP, coins,
+  nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
+  or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
+  a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
+  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
+  find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
+  them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
+  `city`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -7981,7 +7990,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `goal`, `board`, `you`, `globe` | City Drive opened and driven, each once a visit, and seconds driven (`play`), since 2026-12-21; goals done, and its leaderboard, account sheet and way back to the globe opened, since 2026-12-22 |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |

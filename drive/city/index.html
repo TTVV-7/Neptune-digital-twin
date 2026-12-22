@@ -175,13 +175,88 @@
 			<button type="button" data-do="menu" title="The menu (Esc)">Menu <kbd>Esc</kbd></button>
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)">Walk <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)">Horn <kbd>H</kbd></button>
+			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot">Globe</button>
 		</div>
+		<!-- Who you are in World Drive and what to go for (you.js, you.css): the same level, coins, name
+		     and account as the main game's, and City Drive's own board. -->
+		<div id="top">
+			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
+			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
+			<p id="gained" role="status" hidden></p>
+		</div>
+		<div id="toast" role="status" hidden></div>
+		<div id="robot"></div>
+		<section id="best-card" hidden role="status" aria-live="polite">
+			<p class="title"></p>
+			<p class="message"></p>
+			<div class="buttons" hidden>
+				<button type="button" class="primary post">Post</button>
+				<button type="button" class="later">Not now</button>
+			</div>
+			<form class="name-form" hidden>
+				<input name="name" maxlength="16" placeholder="Your name" autocomplete="nickname" enterkeyhint="send" aria-label="Your name on the leaderboard" />
+				<button type="submit" class="primary">Post</button>
+			</form>
+			<p class="form-status" role="status"></p>
+		</section>
+		<dialog id="you-sheet" aria-labelledby="you-title">
+			<header>
+				<h2 id="you-title">You in World Drive</h2>
+				<button type="button" class="close" aria-label="Close">&times;</button>
+			</header>
+			<p class="who"><b class="name"></b> <button type="button" class="link rename"></button></p>
+			<p class="line"><b class="level"></b> <span class="xp"></span></p>
+			<div class="bar"><i></i></div>
+			<p class="line"><b class="coins"></b> <span class="goals"></span></p>
+			<p class="small">Driving here earns the same XP and coins as the rest of World Drive.</p>
+			<div class="buttons">
+				<button type="button" class="primary board">Leaderboard</button>
+				<button type="button" class="globe">Back to the globe</button>
+			</div>
+			<div class="account" hidden></div>
+		</dialog>
+		<dialog id="leaderboard" aria-labelledby="board-title">
+			<header>
+				<h2 id="board-title">Leaderboard</h2>
+				<button type="button" class="close" aria-label="Close">&times;</button>
+			</header>
+			<div class="tabs" role="tablist" aria-label="Which board">
+				<button type="button" role="tab" data-period="today">Today</button>
+				<button type="button" role="tab" data-period="week">This week</button>
+				<button type="button" role="tab" data-period="all">All time</button>
+			</div>
+			<div class="worlds" role="group" aria-label="Which world">
+				<button type="button" data-world="city" aria-pressed="true">City Drive</button>
+				<button type="button" data-world="" aria-pressed="false">All worlds</button>
+				<button type="button" data-world="earth" aria-pressed="false">Earth</button>
+				<button type="button" data-world="moon" aria-pressed="false">Moon</button>
+				<button type="button" data-world="mars" aria-pressed="false">Mars</button>
+			</div>
+			<label class="here" hidden><input type="checkbox" /> <span>Only <span class="here-name"></span></span></label>
+			<p class="status" role="status"></p>
+			<ol class="rows"></ol>
+			<p class="mine" hidden></p>
+			<div class="you">
+				<p class="named" hidden>Driving as <b class="name"></b> <button type="button" class="link rename">Rename</button></p>
+				<form class="name-form" hidden>
+					<label for="board-name">Your name on the board</label>
+					<div class="field">
+						<input id="board-name" name="name" maxlength="16" autocomplete="nickname" enterkeyhint="done" />
+						<button type="submit" class="primary">Save</button>
+					</div>
+					<p class="form-hint small"></p>
+					<p class="form-status" role="status"></p>
+				</form>
+				<p class="offline small" hidden>Scores aren't going up from this visit. Reload the page to post them.</p>
+			</div>
+			<p class="small note">Each driver's best run in City Drive: tricks, smashes, police chases and goals, until you change ride or place. Days start at midnight UTC, weeks on Monday.</p>
+		</dialog>
 		<div id="note" role="status" hidden></div>
 		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
 		<div id="bigmap" hidden>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
-			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/">the globe</a> · <button type="button" id="mapclose">Close</button></p>
+			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/" class="to-globe">Back to the globe</a> · <button type="button" id="mapclose">Close</button></p>
 		</div>
 		<div id="chips">
 			<button id="weather" type="button" title="Change the weather (N)"><span>Weather: </span>Clear</button>
@@ -205,9 +280,15 @@
 			<label for="ride">Ride</label>
 			<select id="ride"></select>
 			<label class="switch"><input type="checkbox" id="police" checked> Police chase you when you smash too much</label>
+			<label class="switch"><input type="checkbox" id="goals" checked> Goals to go for while you drive</label>
 			<div class="buttons">
 				<button type="button" id="resume" hidden>Resume</button>
 				<button type="button" id="go" disabled>Drive</button>
+			</div>
+			<div class="buttons more">
+				<button type="button" class="to-board">Leaderboard</button>
+				<button type="button" class="to-you">Your account</button>
+				<button type="button" class="to-globe">Back to the globe</button>
 			</div>
 			<!-- The main game's own switches, kept with its (main-game.js). -->
 			<details id="settings">
@@ -222,7 +303,7 @@
 				<label><input type="checkbox" data-set="physics" /> Real physics: suspension and crashes (beta)</label>
 			</details>
 			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
-			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
+			<p class="keys">Anywhere else: <b>Back to the globe</b>, drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>
 		<script>
