@@ -10,6 +10,8 @@ import { loadFoliage, Planting } from './foliage.js';
 import { TREES } from './street-records.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
+import { kerbKinds } from './new-york-kerb.js';
+import { SIGNAL } from './new-york-kit.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -174,6 +176,9 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	const group = new Group();
 	group.name = 'props';
+	// (New York's traffic lights and hydrants are its own.)
+	const own = kerbKinds( city );
+	kinds = { ...kinds, ...own };
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
@@ -338,15 +343,15 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
 	const signals = [];
-	const signal = ( e, n, heading, approach = null ) => {
+	const signal = ( e, n, heading, approach = null, left = false ) => {
 
-		const before = placed.signal?.length ?? 0;
-		put( 'signal', e, n, heading );
-		if ( ( placed.signal?.length ?? 0 ) > before ) signals.push( { spot: placed.signal[ before ], approach } );
+		const kind = left ? 'signalleft' : 'signal', before = placed[ kind ]?.length ?? 0;
+		put( kind, e, n, heading );
+		if ( ( placed[ kind ]?.length ?? 0 ) > before ) signals.push( { spot: placed[ kind ][ before ], approach, left, ...own.signal && { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } } );
 
 	};
 
-	for ( const { e, n, heading, approach } of spots ?? [] ) signal( e, n, heading, approach );
+	for ( const { e, n, heading, approach, left } of spots ?? [] ) signal( e, n, heading, approach, left );
 	yield;
 	each( spots ? lone : props.signal, kerb( ( e, n ) => signal( e, n, toward( e, n ) ) ) );
 	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
@@ -485,7 +490,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 			}
 
-			if ( kind === 'signal' ) for ( const signal of signals ) {
+			if ( kind === 'signal' || kind === 'signalleft' ) for ( const signal of signals ) {
 
 				const i = list.indexOf( signal.spot );
 				if ( i < 0 ) continue;
@@ -503,7 +508,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ], ( TALL[ kind ] ?? 9 ) * list[ i ][ 3 ] );
 				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) {
 
-					const thing = impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+					const thing = impacts.add( e, n, kind === 'signalleft' ? 'signal' : kind, meshes, i, kinds[ kind ] );
 					if ( kind === 'lamp' ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] } ) );
 
 				}

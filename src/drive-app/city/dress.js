@@ -17,6 +17,8 @@ import { buildingTest, districtParts } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
+import { KERBS, hasKerb } from './new-york-plan.js';
+import { kerbParts } from './new-york-kerb.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
@@ -104,7 +106,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const aloft = city.el ? planElevated( city.el, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
@@ -150,6 +152,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			if ( fronts ) put( 'fronts', fronts );
 
 		} ],
+		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
+		...hasKerb( city ) ? [ [ 'kerb', function* () {
+
+			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts } );
+			if ( kerb ) put( 'kerb', kerb );
+
+		} ] ] : [],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
 
@@ -158,7 +167,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
-		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
@@ -172,7 +181,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		made.shops?.dispose();
 		made.walkers?.dispose();
 		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
-		group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );
+		group.traverse( o => o.isInstancedMesh || o.isBatchedMesh ? o.dispose() : o.geometry?.dispose() );
 
 	};
 	for ( const [ name, build ] of steps ) {

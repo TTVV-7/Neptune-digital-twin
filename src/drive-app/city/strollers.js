@@ -24,13 +24,14 @@ const wrap = a => {
  * @param count how many people at most, reach how far (m) from the camera they're kept
  * @param blocked( e, n ) whether a spot's taken: a building, a road
  * @param apart so many metres of sidewalk a person, where it's at its busiest
+ * @param past( e, n ) how far out from the kerb (m) they have to keep to get by what stands there (new-york-kerb.js), 0 for nothing
  * @param stands spots where people stand about ([ e, n, heading ]: plazas.js's), and how many of them at once at most
  */
-export function createStrollers( net, count, reach, blocked = () => false, random = Math.random, apart = 11, { stands = [], most = 0 } = {} ) {
+export function createStrollers( net, count, reach, blocked = () => false, random = Math.random, apart = 11, { stands = [], most = 0, past = null } = {} ) {
 
 	const folk = Array.from( { length: count + Math.min( most, stands.length ) }, ( _, id ) => ( {
 		id, on: false, edge: null, side: 1, dir: 1, d: 0, mode: 'walk', from: null, to: null, t: 0, wait: 0, cross: null, inner: 0,
-		pace: PACE * ( 0.85 + random() * 0.35 ), stray: ( random() - 0.5 ) * 0.3, e: 0, n: 0, offE: 0, offN: 0, heading: 0, speed: 0, gone: 0, road: false,
+		pace: PACE * ( 0.85 + random() * 0.35 ), stray: ( random() - 0.5 ) * 0.3, e: 0, n: 0, offE: 0, offN: 0, heading: 0, speed: 0, gone: 0, road: false, aside: 0,
 	} ) );
 	const walks = new Map(), corners = new Map(), crossing = new Map(), near = [];
 	const p = {};
@@ -179,8 +180,10 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 		if ( ! near ) return;
 		const { edge, d } = near, side = random() < 0.5 ? 1 : - 1;
 		if ( d < reachOf( edge, 0 ) + 1 || d > edge.length - reachOf( edge, 1 ) - 1 || ! walkable( edge, side ) ) return;
-		Object.assign( walker, { on: true, edge, d, side, dir: random() < 0.5 ? 1 : - 1, mode: 'walk', crossed: null, offE: 0, offN: 0, gone: 0 } );
-		const at = spot( edge, d, side, outOf( walker ) );
+		Object.assign( walker, { on: true, edge, d, side, dir: random() < 0.5 ? 1 : - 1, mode: 'walk', aside: 0, crossed: null, offE: 0, offN: 0, gone: 0 } );
+		let at = spot( edge, d, side, outOf( walker ) );
+		walker.aside = Math.max( 0, ( past?.( at.e, at.n ) ?? 0 ) - outOf( walker ) );
+		if ( walker.aside ) at = spot( edge, d, side, outOf( walker ) + walker.aside );
 		if ( blocked( at.e, at.n ) || Math.hypot( at.e - east, at.n - north ) > reach || ! first && Math.hypot( at.e - east, at.n - north ) < reach * 0.45 || folk.filter( other => other !== walker && other.on && Math.abs( other.e - at.e ) + Math.abs( other.n - at.n ) < 9 ).length > Math.max( 2, 25 / apart ) ) { walker.on = false; return; }
 		walker.pe = walker.e = at.e;
 		walker.pn = walker.n = at.n;
@@ -274,7 +277,16 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 					const from = reachOf( edge, 0 ), to = edge.length - reachOf( edge, 1 );
 					const done = walker.dir > 0 ? walker.d >= to : walker.d <= from;
 					if ( done ) walker.d = walker.dir > 0 ? to : from;
-					const at = spot( edge, walker.d, walker.side, outOf( walker ) );
+					let at = spot( edge, walker.d, walker.side, outOf( walker ) );
+					// (Round whatever's in the way, on the side away from the road.)
+					if ( past ) {
+
+						const way = Math.max( 0, past( at.e, at.n ) - outOf( walker ) );
+						walker.aside += Math.max( - 1.1 * dt, Math.min( 1.1 * dt, way - walker.aside ) );
+						if ( walker.aside > 0.01 ) at = spot( edge, walker.d, walker.side, outOf( walker ) + walker.aside );
+
+					}
+
 					te = at.e;
 					tn = at.n;
 					if ( done ) { walker.pe = te; walker.pn = tn; choose( walker ); }
@@ -315,6 +327,7 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 					if ( t >= 1 ) {
 
 						walker.mode = 'walk';
+						walker.aside = 0;
 						const { then } = walker;
 						walker.pe = te;
 						walker.pn = tn;

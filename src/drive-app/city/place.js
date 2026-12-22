@@ -970,7 +970,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
-	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [];
+	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [], streetNames = new Map();
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	const startSpots = [];
 	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
@@ -1140,6 +1140,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( oneway < 0 ) piece.reverse();
 			pieceOf[ roads.length ] = way;
 			roads.push( [ dm( piece ), width, cls ] );
+			// (Its name, for the signs at New York's corners: new-york-kerb.js.)
+			if ( kept && ! path && kind !== 'service' ) { const said = nameOf( p ); if ( said ) streetNames.set( roads[ roads.length - 1 ], said ); }
 			// (What runs along it: street-section.js. Its line's been turned round to run with a one-way street's traffic.)
 			const section = survey && width >= 6 ? sectionFor( survey.line, width, { along: oneway < 0 ? ! survey.along : survey.along, oneway: !! oneway } ) : null;
 			// (Nothing painted on a dirt road, or on a small street of stone.)
@@ -1921,11 +1923,20 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const entrances = [];
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
 	const start = openStart( startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
+	const standing = gone.size ? roads.filter( road => ! gone.has( road ) ) : roads;
+	// The streets' names, each once, and which of them each road has: one more than its place in the list, 0 for none.
+	if ( kept && street.names ) {
+
+		const streets = [ ...new Set( streetNames.values() ) ], which = new Map( streets.map( ( said, i ) => [ said, i + 1 ] ) );
+		Object.assign( street.names, { streets, of: standing.map( road => which.get( streetNames.get( road ) ) ?? 0 ) } );
+
+	}
+
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances, ...kept && { trees, street },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances, ...kept && { trees, street },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };

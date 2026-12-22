@@ -515,7 +515,7 @@ export function openUp( root, openings ) {
 	if ( openings.length ) root.traverse( o => {
 
 		// (Each mesh once: whatever's added later is gone over then.)
-		if ( ! o.isMesh || o.isInstancedMesh || o.userData.opened || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
+		if ( ! o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.userData.opened || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
 		o.userData.opened = true;
 		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
 		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|deck-walks|curbs|gutters)$/.test( o.name ) } );

@@ -2,6 +2,7 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
 import { CABINETS, NAME_SIGNS, nameSpot } from './kerb-kit.js';
+import { hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { setGoods } from './york-goods.js';
@@ -54,6 +55,8 @@ const KERB = {
 	uk: { bin: 0.08, kerbpost: 0.12, pillarbox: 0.025, planterbox: 0.05, bench: 0.07, phonebox: 0.018, bikehoops: 0.07, paypost: 0.03, cabinet: 0.03, mapboard: 0.025, recycle: 0.02 },
 	fr: { bin: 0.07, kerbpost: 0.24, letterbox: 0.02, planterbox: 0.05, bench: 0.08, adcolumn: 0.022, newsstand: 0.014, bikehoops: 0.07, paypost: 0.03, cabinet: 0.02, mapboard: 0.015 },
 	jp: { rail: 0.62, letterbox: 0.012, planterbox: 0.05, bikehoops: 0.08, cabinet: 0.04, mapboard: 0.02 },
+	// (New York's own things are new-york-kerb.js's: only what those leave out.)
+	york: { planterbox: 0.03, cabinet: 0.015, mapboard: 0.012 },
 	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07, bikehoops: 0.05, newsstand: 0.012, cabinet: 0.03, paypost: 0.03, mapboard: 0.015 },
 };
 // How deep a sidewalk the big ones need (m from the kerb to a wall), and how far in from it they stand.
@@ -69,7 +72,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
-	const rules = KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
+	const york = hasKerb( city ), rules = york ? KERB.york : KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
 	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
 	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );
@@ -115,7 +118,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 				if ( corner( e, n, width / 2 + 9 ) ) continue;
 				if ( busy < 3 ) {
 
-					if ( region === 'us' && roll < 0.04 ) set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
+					if ( region === 'us' && ! york && roll < 0.04 ) set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
 					continue;
 
 				}
@@ -154,20 +157,10 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 
 	// --- the corners -------------------------------------------------------------------------
 	// Name signs on posts, where the country has them.
-	if ( NAME_SIGNS[ region ] ) for ( const junction of net?.junctions ?? [] ) {
+	if ( NAME_SIGNS[ region ] && ! york ) for ( const junction of net?.junctions ?? [] ) {
 
 		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && ! built( e, n ) );
 		if ( spot ) set( NAME_SIGNS[ region ], ...spot );
-
-	}
-
-	// A steam stack now and then where New York's shops are, at the kerb's edge.
-	if ( city.region === 'nyc' ) for ( const [ i, junction ] of ( net?.junctions ?? [] ).entries() ) {
-
-		if ( hash( i * 17 + 5 ) > 0.12 || shops( junction.e, junction.n ) < 6 || ! junction.approaches.length ) continue;
-		const { edge, node, way, heading } = junction.approaches[ 0 ], ux = Math.sin( heading ), uy = Math.cos( heading );
-		const far = edge.trim[ way ? 0 : 1 ] + 14, out = edge.width / 2 + 0.55, at = [ node.e - ux * far + uy * out, node.n - uy * far - ux * out ];
-		if ( far < edge.length - 14 && free( ...at ) ) set( 'steamstack', ...at, heading );
 
 	}
 
