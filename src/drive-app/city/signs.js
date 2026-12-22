@@ -4,60 +4,224 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicM
 // anywhere else): hung on the mapped buildings' own walls that face a street, with made-up adverts
 // drawn here (nobody's brand), changing every few seconds. Four draw calls in all.
 
-// lat, lon: the middle; reach: how far round it (m) walls carry screens; share: how many of the walls.
+// lat, lon: the middle; reach: how far round it (m) walls carry screens; share: how many of the walls;
+// full: every wall from over the shops up to that height (m), over a square's paving as well as a street.
 export const SIGN_PLACES = [
-	{ id: 'times-square', lat: 40.7578, lon: - 73.98565, reach: 270, share: 0.85 },
+	{ id: 'times-square', lat: 40.7580, lon: - 73.98555, reach: 300, share: 1, full: 72 },
 	{ id: 'shibuya', lat: 35.6595, lon: 139.7005, reach: 130, share: 0.7 },
 	{ id: 'dotonbori', lat: 34.66873, lon: 135.50135, reach: 120, share: 0.6 },
 	{ id: 'piccadilly', lat: 51.51, lon: - 0.1347, reach: 55, share: 0.6 },
 ];
 
-const WORDS = [
-	[ 'WORLD DRIVE', '#ff2d55', '#ffcf33' ], [ 'DRIFT', '#101018', '#36f1cd' ], [ 'BOOST', '#ff6a00', '#fff3d6' ], [ 'PIZZA', '#c81d25', '#fff1c9' ],
-	[ 'SHOWTIME', '#2b0a3d', '#ff9ff3' ], [ 'MOON TOURS', '#0b1b3a', '#dfe9ff' ], [ 'SODA', '#00a6fb', '#ffffff' ], [ 'OPEN LATE', '#111111', '#ffe600' ],
-	[ 'ENCORE', '#6a040f', '#ffba08' ], [ 'TACOS', '#0a9396', '#ffe8b6' ], [ 'NEW KICKS', '#f8f9fa', '#e5383b' ], [ 'JAZZ', '#1d3557', '#f1faee' ],
-	[ 'MARS OR BUST', '#9c2c13', '#ffdcc2' ], [ 'HOTEL', '#240046', '#c77dff' ], [ 'ARCADE', '#031d44', '#04e762' ], [ 'GO GO GO', '#f72585', '#ffffff' ],
+// Each: its words, its small print, the colours behind (top, bottom) and in front, and what's drawn on it.
+const ADVERTS = [
+	[ 'WORLD DRIVE', 'THE WHOLE EARTH. ONE TANK.', '#ff2d55', '#ff7a18', '#ffffff', 'car' ],
+	[ 'DRIFT', 'THE SCENT OF RUBBER', '#07070d', '#2b1055', '#36f1cd', 'bottle' ],
+	[ 'BOOST', 'ENERGY YOU CAN HEAR', '#ff6a00', '#ffd000', '#1a0b00', 'can' ],
+	[ 'SLICE KING', 'OPEN TILL SUNRISE', '#c81d25', '#7d0a12', '#fff1c9', 'pizza' ],
+	[ 'SHOWTIME', 'TONIGHT AT EIGHT', '#2b0a3d', '#8b1e8f', '#ffd9fb', 'mask' ],
+	[ 'MOON TOURS', 'ONE SMALL TICKET', '#0b1b3a', '#2a4b8d', '#eaf1ff', 'moon' ],
+	[ 'FIZZ', 'COLD. LOUD. LEMON.', '#00a6fb', '#0466c8', '#ffffff', 'can' ],
+	[ 'OPEN LATE', 'BURGERS & SHAKES', '#ffe600', '#ffb700', '#1b1300', 'burger' ],
+	[ 'ENCORE', 'THE MUSICAL', '#6a040f', '#d00000', '#ffd166', 'star' ],
+	[ 'TACO TOWN', 'TWO FOR TUESDAY', '#0a9396', '#005f73', '#ffe8b6', 'taco' ],
+	[ 'NEW KICKS', 'WALK LIKE YOU MEAN IT', '#f8f9fa', '#cfd8e3', '#e5383b', 'shoe' ],
+	[ 'THE LOW NOTE', 'LIVE JAZZ NIGHTLY', '#1d3557', '#0b132b', '#a8dadc', 'record' ],
+	[ 'MARS OR BUST', 'NOW BOARDING', '#d1491f', '#5b1a0c', '#ffe3cf', 'rocket' ],
+	[ 'GRAND HOTEL', 'ROOMS WITH A VIEW', '#240046', '#5a189a', '#f0d9ff', 'key' ],
+	[ 'ARCADE', 'ONE MORE GO', '#031d44', '#04395e', '#04e762', 'stick' ],
+	[ 'DAILY GRIND', 'COFFEE, PROPERLY', '#f1e3d3', '#d6a77a', '#3b1f0e', 'cup' ],
 ];
 const TILES = 4;
 
-// The adverts, 4 by 4 on one picture.
+// What's on an advert, drawn about ( 0, 0 ) in a box from -1 to 1: ink, the front colour; paper, the back.
+const PICTURES = {
+	car( c, ink, paper ) {
+
+		c.fillStyle = ink;
+		c.beginPath(); c.moveTo( - 1, 0.35 ); c.lineTo( - 0.95, 0 ); c.lineTo( - 0.5, - 0.08 ); c.lineTo( - 0.22, - 0.42 ); c.lineTo( 0.35, - 0.42 ); c.lineTo( 0.62, - 0.06 ); c.lineTo( 0.98, 0.04 ); c.lineTo( 1, 0.35 ); c.closePath(); c.fill();
+		c.fillStyle = paper;
+		c.beginPath(); c.moveTo( - 0.34, - 0.08 ); c.lineTo( - 0.16, - 0.33 ); c.lineTo( 0.03, - 0.33 ); c.lineTo( 0.03, - 0.08 ); c.closePath(); c.fill();
+		c.beginPath(); c.moveTo( 0.1, - 0.08 ); c.lineTo( 0.1, - 0.33 ); c.lineTo( 0.31, - 0.33 ); c.lineTo( 0.47, - 0.08 ); c.closePath(); c.fill();
+		for ( const x of [ - 0.58, 0.6 ] ) { disc( c, x, 0.36, 0.25, paper ); disc( c, x, 0.36, 0.2, '#14141a' ); disc( c, x, 0.36, 0.09, ink ); }
+
+	},
+	bottle( c, ink ) {
+
+		const glow = c.createLinearGradient( - 0.45, 0, 0.45, 0 );
+		glow.addColorStop( 0, ink ); glow.addColorStop( 0.5, '#ffffff' ); glow.addColorStop( 1, ink );
+		c.fillStyle = glow; round( c, - 0.45, - 0.3, 0.9, 1.15, 0.14 );
+		c.fillStyle = '#d9b45b'; round( c, - 0.17, - 0.86, 0.34, 0.5, 0.05 );
+		c.fillStyle = 'rgba( 0, 0, 0, 0.55 )'; round( c, - 0.28, 0.02, 0.56, 0.42, 0.04 );
+
+	},
+	can( c, ink, paper ) {
+
+		c.save(); c.rotate( 0.16 );
+		const metal = c.createLinearGradient( - 0.42, 0, 0.42, 0 );
+		metal.addColorStop( 0, '#8d99a6' ); metal.addColorStop( 0.3, '#ffffff' ); metal.addColorStop( 1, '#77838f' );
+		c.fillStyle = metal; round( c, - 0.42, - 0.92, 0.84, 1.84, 0.12 );
+		c.fillStyle = paper; c.fillRect( - 0.42, - 0.68, 0.84, 1.36 );
+		c.fillStyle = ink; c.beginPath(); c.moveTo( 0.12, - 0.55 ); c.lineTo( - 0.26, 0.08 ); c.lineTo( - 0.02, 0.08 ); c.lineTo( - 0.14, 0.56 ); c.lineTo( 0.27, - 0.1 ); c.lineTo( 0.03, - 0.1 ); c.closePath(); c.fill();
+		c.fillStyle = 'rgba( 255, 255, 255, 0.3 )'; c.fillRect( - 0.3, - 0.68, 0.1, 1.36 );
+		c.restore();
+
+	},
+	pizza( c ) {
+
+		c.fillStyle = '#c9803a'; c.beginPath(); c.moveTo( - 0.92, - 0.62 ); c.quadraticCurveTo( 0, - 1.08, 0.92, - 0.62 ); c.lineTo( 0.8, - 0.4 ); c.lineTo( - 0.8, - 0.4 ); c.closePath(); c.fill();
+		c.fillStyle = '#ffc94a'; c.beginPath(); c.moveTo( - 0.8, - 0.46 ); c.quadraticCurveTo( 0, - 0.82, 0.8, - 0.46 ); c.lineTo( 0, 1 ); c.closePath(); c.fill();
+		for ( const [ x, y, r ] of [ [ - 0.36, - 0.36, 0.17 ], [ 0.3, - 0.4, 0.18 ], [ 0.02, 0.02, 0.17 ], [ 0.06, 0.5, 0.1 ] ] ) { disc( c, x, y, r, '#b3261e' ); disc( c, x - 0.04, y - 0.04, r * 0.6, '#d4493c' ); }
+
+	},
+	mask( c, ink ) {
+
+		for ( const [ x, up, color ] of [ [ - 0.42, 1, ink ], [ 0.42, - 1, '#ffd166' ] ] ) {
+
+			c.save(); c.translate( x, up * - 0.08 ); c.rotate( up * - 0.14 );
+			c.fillStyle = color; c.beginPath(); c.moveTo( - 0.46, - 0.6 ); c.quadraticCurveTo( 0, - 0.44, 0.46, - 0.6 ); c.quadraticCurveTo( 0.5, 0.5, 0, 0.74 ); c.quadraticCurveTo( - 0.5, 0.5, - 0.46, - 0.6 ); c.fill();
+			c.fillStyle = c.strokeStyle = '#3a0c4e'; c.lineWidth = 0.09; c.lineCap = 'round';
+			for ( const e of [ - 0.19, 0.19 ] ) { c.beginPath(); c.ellipse( e, - 0.14, 0.11, 0.06, 0, 0, 7 ); c.fill(); }
+			c.beginPath(); c.arc( 0, up > 0 ? 0.16 : 0.52, 0.24, up > 0 ? 0.3 : Math.PI + 0.3, up > 0 ? Math.PI - 0.3 : - 0.3 ); c.stroke();
+			c.restore();
+
+		}
+
+	},
+	moon( c, ink ) {
+
+		disc( c, 0, 0, 0.9, ink );
+		for ( const [ x, y, r ] of [ [ - 0.3, - 0.35, 0.2 ], [ 0.35, - 0.1, 0.14 ], [ - 0.1, 0.32, 0.25 ], [ 0.42, 0.45, 0.12 ], [ - 0.58, 0.12, 0.1 ] ] ) disc( c, x, y, r, 'rgba( 90, 110, 150, 0.35 )' );
+		c.strokeStyle = '#ff5d8f'; c.lineWidth = 0.09; c.beginPath(); c.ellipse( 0, 0, 1.2, 0.34, - 0.35, 0.1, Math.PI - 0.1 ); c.stroke();
+
+	},
+	burger( c ) {
+
+		c.fillStyle = '#d98324'; c.beginPath(); c.moveTo( - 0.92, - 0.12 ); c.bezierCurveTo( - 0.9, - 1, 0.9, - 1, 0.92, - 0.12 ); c.closePath(); c.fill();
+		for ( const [ x, y ] of [ [ - 0.4, - 0.45 ], [ 0, - 0.6 ], [ 0.4, - 0.45 ], [ - 0.15, - 0.35 ], [ 0.2, - 0.32 ] ] ) disc( c, x, y, 0.045, '#fff3c4' );
+		c.fillStyle = '#5bb450'; round( c, - 1, - 0.14, 2, 0.16, 0.08 );
+		c.fillStyle = '#e63946'; round( c, - 0.88, 0, 1.76, 0.12, 0.06 );
+		c.fillStyle = '#5b2a12'; round( c, - 0.92, 0.1, 1.84, 0.26, 0.12 );
+		c.fillStyle = '#d98324'; round( c, - 0.88, 0.38, 1.76, 0.36, 0.16 );
+
+	},
+	star( c, ink ) {
+
+		c.fillStyle = ink; c.beginPath();
+		for ( let k = 0; k < 10; k ++ ) c.lineTo( Math.sin( k * Math.PI / 5 ) * ( k % 2 ? 0.42 : 1 ), - Math.cos( k * Math.PI / 5 ) * ( k % 2 ? 0.42 : 1 ) );
+		c.closePath(); c.fill();
+		for ( let k = 0; k < 10; k ++ ) disc( c, Math.sin( k * Math.PI / 5 ) * ( k % 2 ? 0.32 : 0.78 ), - Math.cos( k * Math.PI / 5 ) * ( k % 2 ? 0.32 : 0.78 ), 0.05, '#ffffff' );
+
+	},
+	taco( c ) {
+
+		for ( let k = 0; k < 9; k ++ ) disc( c, Math.cos( Math.PI * ( 1 + ( k + 0.5 ) / 9 ) ) * 0.78, 0.42 + Math.sin( Math.PI * ( 1 + ( k + 0.5 ) / 9 ) ) * 0.84, 0.2, [ '#6bbf59', '#e63946', '#ffd166' ][ k % 3 ] );
+		c.fillStyle = '#f4a93b'; c.beginPath(); c.arc( 0, 0.5, 0.84, Math.PI, 0 ); c.closePath(); c.fill();
+		for ( const [ x, y ] of [ [ - 0.4, 0.2 ], [ 0.1, - 0.06 ], [ 0.42, 0.24 ], [ - 0.08, 0.3 ] ] ) disc( c, x, y, 0.05, '#c97b1a' );
+
+	},
+	shoe( c, ink ) {
+
+		c.fillStyle = ink; c.beginPath(); c.moveTo( - 0.92, - 0.5 ); c.lineTo( - 0.34, - 0.56 ); c.quadraticCurveTo( - 0.1, - 0.1, 0.45, - 0.02 ); c.quadraticCurveTo( 1, 0.06, 0.98, 0.36 ); c.lineTo( - 0.95, 0.36 ); c.closePath(); c.fill();
+		c.fillStyle = '#ffffff'; round( c, - 1, 0.34, 2.02, 0.2, 0.1 );
+		c.strokeStyle = '#ffffff'; c.lineWidth = 0.06; c.lineCap = 'round';
+		for ( let k = 0; k < 4; k ++ ) { c.beginPath(); c.moveTo( - 0.2 + k * 0.15, - 0.32 + k * 0.1 ); c.lineTo( - 0.36 + k * 0.15, - 0.12 + k * 0.08 ); c.stroke(); }
+		c.lineWidth = 0.13; c.beginPath(); c.moveTo( - 0.75, 0.2 ); c.quadraticCurveTo( - 0.2, 0.28, 0.12, - 0.02 ); c.stroke();
+
+	},
+	record( c, ink ) {
+
+		disc( c, 0, 0, 0.94, '#08080c' );
+		c.strokeStyle = 'rgba( 255, 255, 255, 0.2 )'; c.lineWidth = 0.02;
+		for ( let k = 0; k < 6; k ++ ) { c.beginPath(); c.arc( 0, 0, 0.42 + k * 0.08, 0, 7 ); c.stroke(); }
+		disc( c, 0, 0, 0.33, '#e63946' ); disc( c, 0, 0, 0.06, ink );
+
+	},
+	rocket( c, ink ) {
+
+		c.save(); c.rotate( 0.6 );
+		c.fillStyle = '#ffba08'; c.beginPath(); c.moveTo( - 0.2, 0.55 ); c.lineTo( 0, 1.15 ); c.lineTo( 0.2, 0.55 ); c.fill();
+		c.fillStyle = '#e63946'; c.beginPath(); c.moveTo( - 0.24, 0.1 ); c.lineTo( - 0.56, 0.62 ); c.lineTo( 0.56, 0.62 ); c.lineTo( 0.24, 0.1 ); c.fill();
+		c.fillStyle = ink; c.beginPath(); c.moveTo( 0, - 1 ); c.quadraticCurveTo( 0.44, - 0.45, 0.3, 0.6 ); c.lineTo( - 0.3, 0.6 ); c.quadraticCurveTo( - 0.44, - 0.45, 0, - 1 ); c.fill();
+		disc( c, 0, - 0.24, 0.15, '#1d3557' );
+		c.restore();
+
+	},
+	key( c ) {
+
+		c.strokeStyle = '#ffd166'; c.lineWidth = 0.15; c.beginPath(); c.arc( - 0.55, 0, 0.3, 0, 7 ); c.stroke();
+		c.fillStyle = '#ffd166'; c.fillRect( - 0.25, - 0.075, 1.2, 0.15 ); c.fillRect( 0.55, 0, 0.13, 0.32 ); c.fillRect( 0.8, 0, 0.13, 0.26 );
+
+	},
+	stick( c, ink ) {
+
+		c.fillStyle = '#c9d6df'; c.fillRect( - 0.09, - 0.5, 0.18, 0.9 );
+		disc( c, 0, - 0.6, 0.34, '#ff3864' ); disc( c, - 0.1, - 0.71, 0.1, 'rgba( 255, 255, 255, 0.7 )' );
+		c.fillStyle = ink; round( c, - 0.9, 0.36, 1.8, 0.5, 0.14 );
+		for ( const [ x, color ] of [ [ 0.38, '#ffe600' ], [ 0.66, '#00a6fb' ] ] ) disc( c, x, 0.56, 0.1, color );
+
+	},
+	cup( c, ink ) {
+
+		c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo( - 0.6, - 0.5 ); c.lineTo( 0.6, - 0.5 ); c.lineTo( 0.42, 0.95 ); c.lineTo( - 0.42, 0.95 ); c.closePath(); c.fill();
+		c.fillStyle = ink; round( c, - 0.7, - 0.72, 1.4, 0.26, 0.08 );
+		c.fillStyle = '#b5713a'; c.beginPath(); c.moveTo( - 0.555, - 0.12 ); c.lineTo( 0.555, - 0.12 ); c.lineTo( 0.48, 0.48 ); c.lineTo( - 0.48, 0.48 ); c.closePath(); c.fill();
+		disc( c, 0, 0.18, 0.18, '#ffffff' );
+
+	},
+};
+function disc( c, x, y, r, color ) { c.fillStyle = color; c.beginPath(); c.arc( x, y, r, 0, 7 ); c.fill(); }
+function round( c, x, y, w, h, r ) { c.beginPath(); c.roundRect( x, y, w, h, r ); c.fill(); }
+
+// The adverts, 4 by 4 on one picture. What matters on each is within its middle 60%: a wide or a tall
+// screen shows no more of it than that.
 function advertPicture( size ) {
 
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = size;
 	const c = canvas.getContext( '2d' ), t = size / TILES;
-	WORDS.forEach( ( [ words, back, front ], i ) => {
+	ADVERTS.forEach( ( [ words, small, top, bottom, front, thing ], i ) => {
 
 		c.save();
 		c.translate( i % TILES * t, Math.floor( i / TILES ) * t );
 		c.beginPath(); c.rect( 0, 0, t, t ); c.clip();
+		const back = c.createLinearGradient( 0, 0, t * 0.3, t );
+		back.addColorStop( 0, top ); back.addColorStop( 1, bottom );
 		c.fillStyle = back; c.fillRect( 0, 0, t, t );
-		c.fillStyle = front;
-		c.globalAlpha = 0.16;
-		// A different pattern behind each: rays, dots, bars or rings.
+		// A light behind what's drawn, and a different pattern on each: rays, dots, bars or rings.
+		const light = c.createRadialGradient( t / 2, t * 0.4, 0, t / 2, t * 0.4, t * 0.5 );
+		light.addColorStop( 0, 'rgba( 255, 255, 255, 0.42 )' ); light.addColorStop( 1, 'rgba( 255, 255, 255, 0 )' );
+		c.fillStyle = light; c.fillRect( 0, 0, t, t );
+		c.fillStyle = front; c.globalAlpha = 0.1;
 		for ( let k = 0; k < 12; k ++ ) {
 
 			c.beginPath();
-			if ( i % 4 === 0 ) { c.moveTo( t / 2, t * 1.1 ); c.arc( t / 2, t * 1.1, t * 1.6, k * Math.PI / 6, k * Math.PI / 6 + 0.26 ); }
-			else if ( i % 4 === 1 ) c.arc( ( k % 4 + 0.5 ) * t / 4, ( Math.floor( k / 4 ) + 0.5 ) * t / 3, t * 0.09, 0, 7 );
-			else if ( i % 4 === 2 ) c.rect( k * t / 6 - t / 4, 0, t / 14, t );
-			else { c.arc( t / 2, t / 2, t * ( 0.08 + k * 0.07 ), 0, 7 ); c.lineWidth = t * 0.02; c.strokeStyle = front; c.stroke(); continue; }
+			if ( i % 4 === 0 ) { c.moveTo( t / 2, t * 0.4 ); c.arc( t / 2, t * 0.4, t, k * Math.PI / 6, k * Math.PI / 6 + 0.26 ); }
+			else if ( i % 4 === 1 ) c.arc( ( k % 4 + 0.5 ) * t / 4, ( Math.floor( k / 4 ) + 0.5 ) * t / 3, t * 0.05, 0, 7 );
+			else if ( i % 4 === 2 ) { c.moveTo( k * t / 6 - t / 2, t ); c.lineTo( k * t / 6 - t / 2 + t / 14, t ); c.lineTo( k * t / 6 + t / 14, 0 ); c.lineTo( k * t / 6, 0 ); }
+			else { c.arc( t / 2, t * 0.4, t * ( 0.08 + k * 0.07 ), 0, 7 ); c.lineWidth = t * 0.014; c.strokeStyle = front; c.stroke(); continue; }
 			c.fill();
 
 		}
 
 		c.globalAlpha = 1;
+		c.save();
+		c.translate( t / 2, t * 0.4 );
+		c.scale( t * 0.185, t * 0.185 );
+		PICTURES[ thing ]( c, front, bottom );
+		c.restore();
+		c.fillStyle = front;
 		c.textAlign = 'center'; c.textBaseline = 'middle';
-		const lines = words.split( ' ' );
-		const most = Math.min( t * 0.6 / lines.length, t * 0.32 );
-		lines.forEach( ( line, n ) => {
+		c.shadowColor = 'rgba( 0, 0, 0, 0.35 )'; c.shadowBlur = t * 0.012;
+		const say = ( text, y, high, wide, weight ) => {
 
-			c.font = `900 ${ most }px system-ui, sans-serif`;
-			const wide = c.measureText( line ).width, fit = Math.min( most, most * t * 0.74 / wide );
-			c.font = `900 ${ fit }px system-ui, sans-serif`;
-			c.fillText( line, t / 2, t / 2 + ( n - ( lines.length - 1 ) / 2 ) * most * 1.02 );
+			c.font = `${ weight } ${ high }px system-ui, sans-serif`;
+			c.font = `${ weight } ${ Math.min( high, high * wide / c.measureText( text ).width ) }px system-ui, sans-serif`;
+			c.fillText( text, t / 2, y );
 
-		} );
+		};
+		say( words, t * 0.675, t * 0.16, t * 0.74, 900 );
+		say( small, t * 0.768, t * 0.045, t * 0.6, 700 );
 		c.restore();
 
 	} );
@@ -131,24 +295,24 @@ function screensOn( f, e, n, place, built, road ) {
 		// Which side's outside, and whether it looks onto a street and not another wall.
 		let nx = uy, ny = - ux;
 		if ( built( mx + nx * 0.7, my + ny * 0.7 ) ) { nx = - nx; ny = - ny; }
-		if ( [ 0.7, 5, 9 ].some( d => built( mx + nx * d, my + ny * d ) ) || ! [ 6, 12, 18 ].some( d => road( mx + nx * d, my + ny * d, 0.5 ) ) ) continue;
+		if ( [ 0.7, 5, 9 ].some( d => built( mx + nx * d, my + ny * d ) ) || ! ( place.full ? [ 6, 12, 18, 26, 34 ] : [ 6, 12, 18 ] ).some( d => road( mx + nx * d, my + ny * d, 0.5 ) ) ) continue;
 		// (A wall's own number: the same screens there every time.)
 		const seed = Math.abs( Math.round( mx * 7.3 ) * 31 + Math.round( my * 5.1 ) * 17 );
 		if ( seed % 100 >= place.share * 100 ) continue;
-		const across = Math.max( 1, Math.round( long / 22 ) ), room = long / across;
+		const across = Math.max( 1, Math.round( long / ( place.full ? 26 : 22 ) ) ), room = long / across;
 		for ( let k = 0; k < across; k ++ ) {
 
 			let low = base + 5.5;
-			for ( let level = 0; level < 3; level ++ ) {
+			for ( let level = 0; level < ( place.full ? 6 : 3 ); level ++ ) {
 
 				const pick = ( seed + k * 13 + level * 29 ) % 97;
-				const wide = Math.min( room - 1.2, 20 ), high = Math.min( wide * [ 0.6, 1, 0.8, 1.35 ][ pick % 4 ], 24, tall - low - 1 );
-				if ( wide < 5 || high < 3.5 || low > base + 48 ) break;
+				const wide = Math.min( room - 1.2, place.full ? 26 : 20 ), high = Math.min( wide * [ 0.6, 1, 0.8, 1.35 ][ pick % 4 ], place.full ? 30 : 24, tall - low - 1 );
+				if ( wide < 5 || high < 3.5 || low > base + ( place.full ?? 48 ) ) break;
 				const at = ( k + 0.5 ) * room;
 				out.push( { x: a.x + ux * at, y: a.y + uy * at, ux, uy, nx, ny, wide, low, high, tile: pick % ( TILES * TILES ) } );
 				low += high + 1.4;
 				// (Not every wall is covered to the top.)
-				if ( pick % 5 === 0 ) break;
+				if ( place.full ? low > base + 30 && pick % 3 === 0 : pick % 5 === 0 ) break;
 
 			}
 
@@ -177,8 +341,9 @@ function quads( screens, off ) {
 		const us = [ 0, 1, 1, 0, 1, 0 ], vs = [ 0, 0, 1, 0, 1, 1 ];
 		corners.forEach( ( [ p, h ], i ) => {
 
-			position.push( p[ 0 ], h, - p[ 1 ] );
-			normal.push( s.nx, 0, - s.ny );
+			// (East is -x and north is z, as for the whole city.)
+			position.push( - p[ 0 ], h, p[ 1 ] );
+			normal.push( - s.nx, 0, s.ny );
 			uv.push( u0 + ( 0.5 + ( us[ i ] - 0.5 ) * cu * 0.98 ) / TILES, v0 + ( 0.5 + ( vs[ i ] - 0.5 ) * cv * 0.98 ) / TILES );
 
 		} );
@@ -201,13 +366,13 @@ function boxes( screens ) {
 	for ( const s of screens ) {
 
 		const flip = s.ux * s.ny - s.uy * s.nx < 0 ? 1 : - 1, ax = s.ux * flip, ay = s.uy * flip, w = s.wide / 2 + 0.25;
-		const at = ( along, out, h ) => [ s.x + ax * along + s.nx * out, h, - ( s.y + ay * along + s.ny * out ) ];
-		const lo = s.low - 0.25, hi = s.low + s.high + 0.25, o = 0.42, N = [ s.nx, 0, - s.ny ];
+		const at = ( along, out, h ) => [ - ( s.x + ax * along + s.nx * out ), h, s.y + ay * along + s.ny * out ];
+		const lo = s.low - 0.25, hi = s.low + s.high + 0.25, o = 0.42, N = [ - s.nx, 0, s.ny ];
 		face( at( - w, o, lo ), at( w, o, lo ), at( w, o, hi ), at( - w, o, hi ), N );
 		face( at( - w, 0, hi ), at( - w, o, hi ), at( w, o, hi ), at( w, 0, hi ), [ 0, 1, 0 ] );
 		face( at( - w, o, lo ), at( - w, 0, lo ), at( w, 0, lo ), at( w, o, lo ), [ 0, - 1, 0 ] );
-		face( at( w, o, lo ), at( w, 0, lo ), at( w, 0, hi ), at( w, o, hi ), [ ax, 0, - ay ] );
-		face( at( - w, 0, lo ), at( - w, o, lo ), at( - w, o, hi ), at( - w, 0, hi ), [ - ax, 0, ay ] );
+		face( at( w, o, lo ), at( w, 0, lo ), at( w, 0, hi ), at( w, o, hi ), [ - ax, 0, ay ] );
+		face( at( - w, 0, lo ), at( - w, o, lo ), at( - w, o, hi ), at( - w, 0, hi ), [ ax, 0, - ay ] );
 
 	}
 

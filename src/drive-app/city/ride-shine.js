@@ -36,6 +36,8 @@ export function startShine( { renderer, scene, sky } ) {
 	}
 
 	const colour = new Color(), warm = new Color( 1, 0.72, 0.42 );
+	// (One generator for good, as sky.js's: a new one each time made its shaders again, a moment's hitch.)
+	let pmrem = null;
 	const draw = () => {
 
 		const { horizon, sunDir, night } = sky.dome.material.uniforms;
@@ -49,9 +51,9 @@ export function startShine( { renderer, scene, sky } ) {
 		} );
 		fronts.instanceColor.needsUpdate = true;
 		road.material.color.copy( horizon.value ).multiplyScalar( 0.16 );
-		const old = around, pmrem = new PMREMGenerator( renderer );
+		const old = around;
+		pmrem ??= new PMREMGenerator( renderer );
 		around = pmrem.fromScene( street, 0, 0.1, 100, { size: 128 } );
-		pmrem.dispose();
 		old?.dispose();
 
 	};

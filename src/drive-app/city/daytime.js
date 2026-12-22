@@ -1,11 +1,12 @@
 import { Color, MathUtils, Vector3 } from 'three';
+import { visitNote } from './visit.js';
 
 // City Drive's time of day. The hour sets where the sun is, and that sets everything else: its light's
 // colour and strength, the sky's, the air's, how far the night's come on (lighting.js's lamps, the
 // lit windows, the headlights). Low in the west it goes gold, then red; after it the sky holds its
 // blue a while; then the moon, a thin cold light, and the stars. Left alone the clock runs, a whole
-// day in about a quarter of an hour (slower through the day than the night), from mid-afternoon; or
-// one time's picked and it stays.
+// day in some forty minutes (slower through the day than the night), from mid-afternoon, and carries on
+// from place to place through a visit (visit.js); or one time's picked, glided to, and it stays.
 //
 // The sun goes up to 47 degrees, as over a northern city in early autumn: high enough to reach down
 // into a street of towers, low enough for long shadows all day.
@@ -19,7 +20,10 @@ export const TIMES = [
 ];
 const START = 14.9;
 const HIGHEST = 47, LOWEST = 30, NOON = 13, HALF_DAY = 6.5;
-const STORAGE = 'city-time';
+// The clock's pace, in hours a second: the day in some 25 minutes, dusk and dawn over four each, the night eight.
+const PACE = { day: 11.2 / 1510, dusk: 2 / 260, night: 8.8 / 480 };
+// Seconds a picked time takes to come round, and between notes of the hour.
+const GLIDE = 2, NOTED = 10;
 
 // By the sun's height (degrees): the light it (or, under the horizon, the moon) gives, the sky's
 // light from above, the sky's colours, how much of the surroundings' reflections show, and the clouds.
@@ -53,13 +57,15 @@ export const darkness = height => 1 - MathUtils.smoothstep( height, - 4, 5 );
 // fog: the fog colour the weather starts from; air: another colour kept as it (the mountains').
 export function startDaytime( { lights, sky, toward, base, fog, air } ) {
 
-	let id = 'auto', hour = START, drawn = null, mirrored = null;
-	try { id = localStorage.getItem( STORAGE ) || 'auto'; } catch { /* private mode */ }
-	if ( ! TIMES.some( t => t.id === id ) ) id = 'auto';
+	const note = visitNote( 'time' ), kept = note.read();
+	let id = TIMES.some( t => t.id === kept?.id ) ? kept.id : 'auto', hour = START, drawn = null, glide = null, noted = 0;
 	const at = TIMES.find( t => t.id === id ).hour;
 	if ( at !== undefined ) hour = at;
+	else if ( Number.isFinite( kept?.hour ) ) hour = kept.hour;
+	const over = new Color();
+	const keep = () => { noted = 0; if ( id !== 'held' ) note.write( { id, hour } ); };
 	const sun = new Vector3(), moon = new Vector3( - 0.42, 0.72, 0.38 ).normalize();
-	const state = { hour, height: 0, night: 0, id };
+	const state = { hour, height: 0, night: 0, warmth: 0, sunlit: 1, id };
 	const mixed = ( key, a, b, t, target ) => target.copy( a[ key ] ).lerp( b[ key ], t );
 
 	function apply() {
@@ -77,7 +83,7 @@ export function startDaytime( { lights, sky, toward, base, fog, air } ) {
 		base.sun = MathUtils.lerp( a.power, b.power, t );
 		base.sky = MathUtils.lerp( a.hemi, b.hemi, t );
 		base.env = MathUtils.lerp( a.env, b.env, t );
-		mixed( 'over', a, b, t, lights.hemisphere.color );
+		mixed( 'over', a, b, t, over );
 		mixed( 'under', a, b, t, lights.hemisphere.groundColor );
 		mixed( 'zenith', a, b, t, base.zenith );
 		mixed( 'horizon', a, b, t, base.horizon );
@@ -88,6 +94,10 @@ export function startDaytime( { lights, sky, toward, base, fog, air } ) {
 		fog.copy( base.horizon );
 		air.copy( base.horizon );
 		state.night = darkness( height );
+		// How much of the sun's still there (its rays, its warmth in the haze): out before the light's way
+		// swings round to the moon, whose own glow comes up after.
+		state.sunlit = MathUtils.smoothstep( height, - 2.4, 2 );
+		state.warmth = 0.75 * state.sunlit + 0.12 * ( 1 - MathUtils.smoothstep( height, - 7, - 2.6 ) );
 		const u = sky.dome.material.uniforms;
 		u.sunDir.value.copy( sun );
 		u.moonDir.value.copy( moon );
@@ -98,24 +108,31 @@ export function startDaytime( { lights, sky, toward, base, fog, air } ) {
 	}
 
 	apply();
+	lights.hemisphere.color.copy( over );
 	return {
 		state,
-		// Each frame. `running`: driving (the clock stands still in the menu). Returns whether what the
-		// city mirrors should be drawn again (sky.refresh()): when it's moved on enough to see.
+		// Each frame. `running`: driving (the clock stands still in the menu).
 		update( dt, running ) {
 
-			if ( id === 'auto' && running ) {
+			if ( glide ) {
 
-				// Hours a second: the day in some six minutes, dusk and dawn two each, the night four.
+				glide.done = Math.min( 1, glide.done + dt / GLIDE );
+				hour = ( glide.from + glide.by * MathUtils.smoothstep( glide.done, 0, 1 ) ) % 24;
+				if ( glide.done === 1 ) { hour = glide.to; glide = null; drawn = null; }
+
+			} else if ( id === 'auto' && running ) {
+
 				const h = state.height;
-				hour = ( hour + dt * ( h > 10 ? 8 / 360 : h > - 8 ? 3 / 130 : 8.5 / 240 ) ) % 24;
+				hour = ( hour + dt * ( h > 10 ? PACE.day : h > - 8 ? PACE.dusk : PACE.night ) ) % 24;
 
 			}
 
+			if ( ( noted += dt ) > NOTED ) keep();
+
 			if ( drawn === null || Math.abs( hour - drawn ) > 0.002 ) apply();
+			// (Each frame: a tunnel's lamps tint it, below.js.)
+			lights.hemisphere.color.copy( over );
 			state.hour = hour;
-			if ( mirrored === null || Math.abs( hour - mirrored ) > ( state.height > 10 ? 1.2 : 0.3 ) ) { mirrored = hour; return true; }
-			return false;
 
 		},
 		set( next ) {
@@ -123,13 +140,13 @@ export function startDaytime( { lights, sky, toward, base, fog, air } ) {
 			const time = TIMES.find( t => t.id === next );
 			if ( ! time ) return;
 			state.id = id = next;
-			if ( time.hour !== undefined ) hour = time.hour;
-			drawn = null;
-			try { localStorage.setItem( STORAGE, id ); } catch { /* private mode */ }
+			// (Always forward, as a day goes.)
+			glide = time.hour === undefined || time.hour === hour ? null : { from: hour, by: ( time.hour - hour + 24 ) % 24, to: time.hour, done: 0 };
+			keep();
 
 		},
 		// (For looking: any hour, held.)
-		hold( at ) { state.id = id = 'held'; hour = at; drawn = null; },
+		hold( at ) { state.id = id = 'held'; hour = at; drawn = glide = null; },
 		next() {
 
 			this.set( TIMES[ ( TIMES.findIndex( t => t.id === id ) + 1 ) % TIMES.length ].id );
