@@ -178,7 +178,21 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 			return one;
 
 		}, pose );
-		await page.screenshot( { path: join( out, `${ name }-${ view }.png` ), timeout: 120000 } );
+		// LOOKS=real,comic,... : the same view in each of the city's looks (styles.js).
+		for ( const style of process.env.LOOKS?.split( ',' ) ?? [ null ] ) {
+
+			if ( style ) await page.evaluate( async id => {
+
+				const { styles, renderer, guard } = window.cityDrive, from = renderer.info.render.frame;
+				guard.failed.delete( 'style' );
+				styles.pick( id, false );
+				await new Promise( done => { let n = 0; const tick = () => ++ n > 3 && renderer.info.render.frame > from + 3 ? done() : requestAnimationFrame( tick ); tick(); } );
+
+			}, style );
+			await page.screenshot( { path: join( out, `${ name }-${ view }${ style ? `-${ style }` : '' }.png` ), timeout: 120000 } );
+
+		}
+
 		numbers[ `${ name }-${ view }` ] = got;
 		writeFileSync( join( out, 'numbers.json' ), JSON.stringify( numbers, null, '\t' ) );
 		console.log( name, view, JSON.stringify( got ) );
