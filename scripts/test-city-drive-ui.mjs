@@ -42,8 +42,8 @@ before( async () => {
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 760 } } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	// (No Worker here: its /api/config isn't there, and the page does without.)
-	page.on( 'console', m => m.type() === 'error' && ! m.location().url.includes( '/api/' ) && errors.push( m.text() ) );
+	// (No Worker here: its /api/config isn't there, nor Wikipedia for the sights, and the page does without.)
+	page.on( 'console', m => m.type() === 'error' && ! /\/api\/|wikipedia\.org/.test( m.location().url ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => {
 
 		const url = route.request().url();
@@ -82,7 +82,7 @@ test( 'the city loads with its menu, starts, free rides and credit', async () =>
 	assert.ok( menu.starts.includes( 'Robson Street' ) && menu.starts.includes( 'Stanley Park' ), menu.starts.join() );
 	assert.ok( menu.rides.includes( 'go-kart' ) && menu.rides.includes( 'pickup-truck' ), `the free rides, from the site's root: ${ menu.rides }` );
 	assert.match( menu.credit, /OpenStreetMap contributors/ );
-	assert.equal( menu.url, '?trees=0&city=vancouver' );
+	assert.equal( menu.url, '?trees=0&loan=0&city=vancouver' );
 	await shot( 'city-menu' );
 
 } );
