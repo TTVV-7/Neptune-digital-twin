@@ -388,3 +388,35 @@ export function stretch( way, { k, s }, length, step = 5 ) {
 	return spots;
 
 }
+
+// How high (m, as the roofs' own `top`) to stand at a spot to see over the buildings one way (°): over
+// the ones near and ahead, less so the farther off they are, never under `least` nor over `most`.
+// buildings: build.js's footprints, [ { p: [ { x: east, y: north } ], top } ], and how far off each
+// square of them is.
+export function heightOver( squares, { east, north }, way, least, most, reach = 260 ) {
+
+	const ue = Math.sin( way * Math.PI / 180 ), un = Math.cos( way * Math.PI / 180 );
+	let high = least;
+	for ( const { footprints, dx = 0, dy = 0 } of squares ) for ( const { p, top } of footprints ?? [] ) {
+
+		// (Its first corner's too far off for any of it to be in the way.)
+		if ( top <= high - 8 || Math.hypot( p[ 0 ].x + dx - east, p[ 0 ].y + dy - north ) > reach + 160 ) continue;
+		for ( let i = 0; i < p.length; i ++ ) {
+
+			const a = p[ i ], b = p[ ( i + 1 ) % p.length ], cuts = Math.max( 1, Math.ceil( Math.hypot( b.x - a.x, b.y - a.y ) / 8 ) );
+			for ( let n = 0; n < cuts; n ++ ) {
+
+				const e = a.x + ( b.x - a.x ) * n / cuts + dx - east, t = a.y + ( b.y - a.y ) * n / cuts + dy - north;
+				const ahead = e * ue + t * un, aside = Math.abs( e * un - t * ue );
+				if ( ahead < 0 || ahead > reach || aside > 8 + ahead * 0.3 ) continue;
+				high = Math.max( high, top + 8 - Math.max( 0, ahead - 60 ) * 0.12 );
+
+			}
+
+		}
+
+	}
+
+	return Math.min( high, Math.max( least, most ) );
+
+}

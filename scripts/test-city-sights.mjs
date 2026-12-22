@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { along, aroundUrl, awayText, createStamps, createWays, factOf, factsUrl, pick, placeName, readAround, readFacts, shortName, stretch, worth } from '../src/drive-app/city/sight-rules.js';
+import { along, aroundUrl, awayText, createStamps, createWays, factOf, factsUrl, heightOver, pick, placeName, readAround, readFacts, shortName, stretch, worth } from '../src/drive-app/city/sight-rules.js';
 
 const page = ( pageid, title, description, langlinkscount, lat, lon ) => ( { pageid, title, description, langlinkscount, coordinates: [ { lat, lon, primary: true, globe: 'earth' } ] } );
 const R = 6371008.8, spotOf = ( lat, lon ) => [ ( lon + 73.985 ) * Math.PI / 180 * R * Math.cos( 40.758 * Math.PI / 180 ), ( lat - 40.758 ) * Math.PI / 180 * R ];
@@ -112,5 +112,16 @@ test( 'Vancouver: from Gastown to Stanley Park, quickly', () => {
 	assert.ok( Math.hypot( end.east - to.east, end.north - to.north ) < 40 );
 	assert.ok( left > straight * 0.95 && left < straight * 1.8 );
 	assert.ok( made < 1500 && found < 500 );
+
+} );
+
+test( 'the look round goes up over what stands in the way, and only that way', () => {
+
+	const block = ( x, y, top ) => ( { p: [ [ - 20, - 20 ], [ 20, - 20 ], [ 20, 20 ], [ - 20, 20 ] ].map( ( [ a, b ] ) => ( { x: x + a, y: y + b } ) ), top } ), here = { east: 0, north: 0 };
+	const squares = [ { footprints: [ block( 0, 60, 120 ), block( 70, 0, 20 ) ] }, { footprints: [ block( 0, 0, 400 ) ], dx: - 80, dy: 0 } ];
+	assert.equal( heightOver( squares, here, 0, 42, 190 ), 128, 'over the tower to the north' );
+	assert.equal( heightOver( squares, here, 90, 42, 190 ), 42, 'a low one is seen over already' );
+	assert.equal( heightOver( squares, here, 180, 42, 190 ), 42, 'nothing to the south' );
+	assert.equal( heightOver( squares, here, 270, 42, 190 ), 190, 'the next square\'s is too tall: as high as it goes' );
 
 } );
