@@ -7789,6 +7789,17 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
   quarters and all of one pay points. Driving only: not flying, sailing or walking. Tests:
   `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
+- **The Workshop** (since 2026-12-22, `src/drive-app/city/workshop.js`; K, or its button, in the tray on a
+  phone): what's smashed gives wood, metal or stone (`workshop-rules.js`: `GIVES`, by the name a hit scores
+  under), and that builds fittings for the front of any ride, each after the one before: a bull bar, a
+  bulldozer blade (trees, parked cars and traffic at almost any speed), then a wrecking ram that drives
+  right through buildings. `FITTINGS` there holds the prices and what each does (`power`, read off
+  `driver.power` by impacts.js, smash.js, traffic.js, chase.js and main.js). A jump ramp can be built on the
+  ground ahead too, six at a time. Going through a wall opens a hole in it (`holes.js`: not drawn in the
+  walls' shaders, not hit by a filter on the rays, the 8 nearest shown and 60 kept until the city's left);
+  landmarks, bridges and tunnels hold, and buildings are hollow inside. Kept in the browser
+  (`world-drive.city-workshop`), not in the account. Tests: `npm run test:city-workshop`,
+  `npm run test:city-workshop-ui`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -8138,7 +8149,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `workshop`, `fitting`, `ramp` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |

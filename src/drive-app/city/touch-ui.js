@@ -114,7 +114,7 @@ export function createTouchUi( { hud, vehicles, toast, locked = () => [], onRide
 		swap.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 16v-3.5l2.4-5.2A2 2 0 0 1 7.7 6h8.6a2 2 0 0 1 1.8 1.3l2.4 5.2V16a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1zM4 12.5h16"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/></svg><span class="word">Ride</span>';
 		swap.addEventListener( 'click', () => { swap.blur(); onRide(); } );
 		tray.append( swap );
-		for ( const name of [ 'out', 'horn' ] ) tray.append( document.querySelector( `[data-do="${ name }"]` ) );
+		for ( const name of [ 'out', 'horn', 'workshop' ] ) tray.append( document.querySelector( `[data-do="${ name }"]` ) );
 		tray.append( $( 'weather' ), $( 'time' ) );
 		// (The way back to the globe, where there's a button for it.)
 		const globe = document.querySelector( '#side [data-do="globe"]' );

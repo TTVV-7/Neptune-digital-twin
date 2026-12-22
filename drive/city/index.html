@@ -438,6 +438,7 @@
 			<button type="button" data-do="menu" title="The menu (Esc)" aria-label="Menu"><span class="word">Menu</span> <kbd>Esc</kbd><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
+			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (K)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>K</kbd></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
 			<button type="button" class="for-touch" data-do="more" aria-label="More: change your ride, walk, horn, weather, time of day, the globe" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
@@ -449,6 +450,7 @@
 			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 			<p id="gained" role="status" hidden></p>
+			<p id="haul" role="status" hidden></p>
 		</div>
 		<div id="toast" role="status" hidden></div>
 		<div id="robot"></div>
@@ -480,6 +482,17 @@
 				<button type="button" class="globe">Back to the globe</button>
 			</div>
 			<div class="account" hidden></div>
+		</dialog>
+		<!-- What's smashed, and what it builds (workshop.js). -->
+		<dialog id="workshop" aria-labelledby="workshop-title">
+			<header>
+				<h2 id="workshop-title">Workshop</h2>
+				<button type="button" class="close" aria-label="Close">&times;</button>
+			</header>
+			<p class="intro">Smash things to collect what they're made of, then build something with it.</p>
+			<ul id="workshop-have"></ul>
+			<p id="workshop-said" role="status"></p>
+			<ul id="workshop-list"></ul>
 		</dialog>
 		<dialog id="leaderboard" aria-labelledby="board-title">
 			<header>
@@ -579,6 +592,7 @@
 			</div>
 			<div class="buttons more">
 				<button type="button" class="to-board">Leaderboard</button>
+				<button type="button" class="to-workshop">Workshop</button>
 				<button type="button" class="to-you">Your account</button>
 				<button type="button" class="to-globe">Back to the globe</button>
 			</div>
