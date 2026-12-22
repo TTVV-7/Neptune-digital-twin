@@ -59,7 +59,15 @@ export function startBelow( { find } ) {
 
 			}
 
-			if ( eye?.roofed && position.y > eye.ceiling - 0.3 ) position.y = eye.ceiling - 0.3;
+			// (As far under it as the camera sees through what's close to it; in a car park, under the hall's
+			// too from up its ramp.)
+			if ( eye?.roofed ) {
+
+				const low = eye.kind === 'parkade' && state.zone?.kind === 'parkade' ? Math.min( eye.ceiling, state.zone.ceiling ) : eye.ceiling;
+				position.y = Math.min( position.y, Math.max( low - 0.6, eye.floor + 0.8 ) );
+
+			}
+
 			state.eye = eye;
 			const { zone } = state, goal = zone?.roofed ? smooth( 2, 32, zone.out ) : 0;
 			state.share += ( goal - state.share ) * ( 1 - Math.exp( - dt * 5 ) );

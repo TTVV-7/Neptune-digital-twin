@@ -506,7 +506,6 @@ export function buildTunnels( city, at = () => 0 ) {
 
 					// (The walkway: not across the mouth of a slip road.)
 					const p = spot( i, 0.5, s * ( w + KERB / 2 ), 0 );
-					if ( laid && deep < 1 && street( - p[ 0 ], p[ 2 ] ) ) continue;
 					if ( find( - p[ 0 ], p[ 2 ], p[ 1 ] + 0.5, { not: tube, inset: 0.6 } ) ) { strip( solid, i, 0, 1, s * w, 0.19, s * half, 0.19, 0, 0, PART.road, 0 ); continue; }
 					strip( solid, i, 0, 1, s * w, - 0.1, s * w, kerb, 0, 0.3, PART.plain, 0 );
 					strip( solid, i, 0, 1, s * w, kerb, s * half, kerb, 0, KERB, PART.plain, 0 );
@@ -552,7 +551,7 @@ export function buildTunnels( city, at = () => 0 ) {
 
 					};
 					if ( floor === null ) wall( 0, high );
-					else { if ( ceiling < high - 0.12 ) wall( ceiling, high ); if ( floor > 0.12 ) wall( 0, floor ); }
+					else { if ( ceiling < high - 0.12 ) wall( ceiling, high ); if ( floor > 0.3 ) wall( 0, floor ); }
 					run = null;
 
 				};

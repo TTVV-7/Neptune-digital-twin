@@ -51,6 +51,8 @@ const put = ( kind, share, back = false, pick = 0 ) => page.evaluate( ( { kind, 
 
 	const { driver, city } = window.cityDrive;
 	const stand = ( e, n, y, heading ) => { Object.assign( driver, { east: e, north: n, y: y + 0.3, vy: 0, speed: 0, heading: heading * 180 / Math.PI, cameraCut: true } ); driver.setVelocity?.( 0, 0 ); };
+	// ( at:<east>:<north>:<heading, degrees>: anywhere on the ground. )
+	if ( kind === 'at' ) { stand( share, Number( back ), city.heightAt( share, Number( back ) ) + 0.5, pick * Math.PI / 180 ); return { at: [ driver.east, driver.north, driver.y ].map( Math.round ) }; }
 	// ( mouth: on the street before the way into the which-th longest tunnel, looking down its ramp. )
 	if ( kind === 'mouth' ) {
 
@@ -132,7 +134,7 @@ for ( const ask of kinds.split( ',' ) ) {
 
 	}
 
-	const got = await put( kind, Number( share ), back === 'back', Number( pick ) );
+	const got = await put( kind, Number( share ), kind === 'at' ? back : back === 'back', Number( pick ) );
 	if ( ! got ) { said( `no ${ ask }` ); continue; }
 	console.log( JSON.stringify( got ) );
 	await settle();

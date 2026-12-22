@@ -78,7 +78,9 @@ function finder( streets, buildings ) {
 		}
 
 	} );
-	for ( const [ ring ] of buildings ) {
+	for ( const [ ring, base ] of buildings ) {
+
+		if ( base > 30 ) continue;	// (only an upper part of one)
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
 		for ( let i = 0; i + 1 < ring.length; i += 2 ) { x0 = Math.min( x0, ring[ i ] ); x1 = Math.max( x1, ring[ i ] ); y0 = Math.min( y0, ring[ i + 1 ] ); y1 = Math.max( y1, ring[ i + 1 ] ); }
@@ -521,7 +523,7 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 		let best = null;
 		for ( const slope of [ 0.24, 0.32, 0.4 ] ) {
 
-			for ( const s of [ 0, 14, - 14, 28, - 28 ] ) for ( const side of [ 1, - 1 ] ) for ( let turn = - 75; turn <= 75; turn += 15 ) {
+			for ( const s of [ 0, 14, - 14, 28, - 28, 38, - 38 ] ) for ( const side of [ 1, - 1 ] ) for ( let turn = - 80; turn <= 80; turn += 10 ) {
 
 				const a = Math.atan2( ny * side, nx * side ) + turn * Math.PI / 180, dx = Math.cos( a ), dy = Math.sin( a );
 				const sx = cx + ux * s + nx * side * ( half - 1.2 ), sy = cy + uy * s + ny * side * ( half - 1.2 );
@@ -539,13 +541,13 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 					if ( deep < HIGH.stair + SLAB + 0.3 ) {
 
 						// Its opening, a metre clear each side of its walls (and something to drive in from).
-						for ( const o of [ - STAIR / 2 - 1.4, 0, STAIR / 2 + 1.4 ] ) { const qx = px - dy * o, qy = py + dx * o; if ( find.built( qx, qy ) || d < far + 5 && find.street( qx, qy ).edge < 0.4 ) { good = false; break; } if ( Math.abs( ground( qx, qy ) - g ) > 1.2 ) { good = false; break; } }
+						for ( const o of [ - STAIR / 2 - 0.8, 0, STAIR / 2 + 0.8 ] ) { const qx = px - dy * o, qy = py + dx * o; if ( find.built( qx, qy ) || d < far + 5 && find.street( qx, qy ).edge < 0.4 ) { good = false; break; } if ( Math.abs( ground( qx, qy ) - g ) > 1.2 ) { good = false; break; } }
 						if ( d > far - 4 ) near = Math.min( near, find.street( px, py ).edge );
 
 					} else {
 
 						// (Not through a building's own cellars and car park, nor another tunnel.)
-						if ( deep < 8.5 && find.built( px, py ) ) good = false;
+						if ( deep < 4.4 && find.built( px, py ) ) good = false;
 						if ( d > flat + 9 && railsBy( px, py, 5.5 ).some( r => v < r.h + HIGH.rail + 0.6 && v + HIGH.stair + 0.6 > r.h ) ) good = false;
 
 					}
