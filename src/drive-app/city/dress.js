@@ -134,7 +134,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	const steps = [
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, dx, dy } ) ) ],
 		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
-		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip } ) ) ],
+		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, canopies: made.shops?.canopies, net, skip } ) ) ],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
 

@@ -5,6 +5,7 @@
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
+// PLACE=<lat>,<lon> with the spot `place` for anywhere else.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
 import { spawn } from 'node:child_process';
@@ -51,6 +52,7 @@ const SPOTS = {
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
 	vancouver: { query: 'place=49.28270,-123.12070&name=Vancouver' },
 	falsecreek: { query: 'place=49.27300,-123.12300&name=False%20Creek' },
+	place: { query: `place=${ process.env.PLACE }&name=Here` },
 	palms: { query: 'place=34.07300,-118.40500&name=Beverly%20Hills' },
 };
 
@@ -70,7 +72,7 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );
-	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: no|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );
+	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: (no|shops)|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );
 	await page.route( u => ! u.href.startsWith( `http://localhost:${ PORT }` ), async route => {
 
 		const request = route.request(), url = request.url();

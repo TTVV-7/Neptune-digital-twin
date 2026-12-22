@@ -57,10 +57,10 @@ const inRing = ( p, x, y ) => {
  * @param shops the records, the surest first, or null where the map couldn't be asked
  * @param footprints build.js's
  * @param street( e, n ) whether a spot's on a street; built( e, n ) in a building; main( e, n ) on a big street
- * @param near where the drive starts, [ e, n ]; most: how many fronts at most, the nearest
+ * @param near where the drive starts, [ e, n ]; reach: how far from there (m); most: how many fronts at most, the nearest
  * @returns [ { f, j (its wall), t0, t1 (m along it), name, kind, room, n, real } ]
  */
-export function streetFronts( shops, footprints, { street, main, built, region = 'any', near = [ 0, 0 ], most = 900 } ) {
+export function streetFronts( shops, footprints, { street, main, built, region = 'any', near = [ 0, 0 ], reach = 900, most = 900 } ) {
 
 	const CELL = 50;
 	const spread = list => {
@@ -90,7 +90,6 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 	// The walls that look onto a street, with their bays.
 	const walls = [];
 	const byBuilding = new Map();
-	const reach = 900;
 	footprints.forEach( ( f, i ) => {
 
 		if ( f.raised || f.parkade || f.wet || f.top - f.foot < 3.6 ) return;

@@ -67,6 +67,8 @@ import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
+import { setLaid } from './laid-streets.js';
+import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
 import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
@@ -949,6 +951,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
 		await stage( 0.12, 'Reading the streets' );
+		// What its streets have of their own: canopies, lamp posts, trolley wires, brick (street-character.js).
+		const characterComing = loadCharacter( data.region );
+		setLaid( characterOf( data ) );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
@@ -1052,7 +1057,8 @@ async function openCity( id, { hold = false } = {} ) {
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
 		const shopList = await ( asked?.shops ?? data.shops ?? within( shopsComing, 2500 ) );
-		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, small: touch } );
+		await characterComing;
+		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -1190,7 +1196,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.

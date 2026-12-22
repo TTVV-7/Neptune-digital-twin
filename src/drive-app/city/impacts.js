@@ -9,6 +9,9 @@ const FELL = 25;
 // (What's on the front of the car changes that, and what a hit costs it: workshop-rules.js's power.)
 const kept = ( car, share ) => 1 - share * ( car.power?.loss ?? 1 );
 
+// (A material's own copy, with what's been added to its shader: three.js leaves that behind.)
+const ownCopy = material => Object.assign( material.clone(), { onBeforeCompile: material.onBeforeCompile, customProgramCacheKey: material.customProgramCacheKey } );
+
 function setInstance( prop, matrix ) {
 
 	for ( const mesh of prop.meshes ) {
@@ -135,7 +138,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		original.decompose( body.position, body.quaternion, body.scale );
 		for ( const { geometry, material } of prop.parts ) {
 
-			const mesh = new Mesh( geometry, material.clone() );
+			const mesh = new Mesh( geometry, ownCopy( material ) );
 			// (The tree's own green: foliage.js.)
 			const tint = prop.meshes[ 0 ].tintAt?.( prop.i );
 			if ( tint ) mesh.material.color.setRGB( ...tint );
@@ -156,7 +159,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		original.decompose( body.position, body.quaternion, body.scale );
 		for ( const { geometry, material } of prop.parts ) {
 
-			const mesh = new Mesh( geometry, material.clone() );
+			const mesh = new Mesh( geometry, ownCopy( material ) );
 			mesh.castShadow = true;
 			body.add( mesh );
 
