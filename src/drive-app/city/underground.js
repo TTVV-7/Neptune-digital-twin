@@ -330,7 +330,8 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 			const solve = grade => {
 
 				const open = mouths.filter( m => m.open );
-				const reach = open.map( m => spread( [ [ m.n, 0 ] ] ) );
+				// (The same whatever the grade is, so found once.)
+				const reach = open.map( m => m.reach ??= spread( [ [ m.n, 0 ] ] ) );
 				const y = new Map(), goal = [];
 				for ( const n of nodes ) {
 
@@ -367,19 +368,25 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 				for ( const [ n, v ] of low ) y.set( n, Math.max( v, high.has( n ) ? - high.get( n ) : - Infinity ) );
 				// Eased where the grade changes.
 				const fixed = new Set( held.map( h => h[ 0 ] ) );
+				const all = [ ...y.keys() ], place = new Map( all.map( ( n, i ) => [ n, i ] ) );
+				const beside = all.map( n => { const l = []; if ( ! fixed.has( n ) ) for ( const [ m ] of links[ n ] ) if ( place.has( m ) ) l.push( place.get( m ) ); return l; } );
+				let level = Float64Array.from( y.values() ), next = new Float64Array( all.length );
 				for ( let pass = 0; pass < 5; pass ++ ) {
 
-					const next = new Map();
-					for ( const [ n, v ] of y ) {
+					for ( let i = 0; i < all.length; i ++ ) {
 
-						const l = links[ n ].filter( ( [ m ] ) => y.has( m ) );
-						next.set( n, fixed.has( n ) || l.length < 2 ? v : v * 0.5 + 0.5 * l.reduce( ( s, [ m ] ) => s + y.get( m ), 0 ) / l.length );
+						const l = beside[ i ];
+						let s = 0;
+						for ( const m of l ) s += level[ m ];
+						next[ i ] = l.length < 2 ? level[ i ] : level[ i ] * 0.5 + 0.5 * s / l.length;
 
 					}
 
-					for ( const [ n, v ] of next ) y.set( n, v );
+					[ level, next ] = [ next, level ];
 
 				}
+
+				all.forEach( ( n, i ) => y.set( n, level[ i ] ) );
 
 				// What's wrong with it: an open cut across somebody else's street.
 				const bad = new Set();
