@@ -4,6 +4,7 @@
 // cut into tiles.js's squares; the page only gives them their materials.
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector2, Vector3 } from 'three';
 import { finishSquare, materialOf, openUp } from './build.js';
+import { whole } from './slices.js';
 import { tileCity } from './tiles.js';
 
 // In the worker: a built square ( buildCity's or buildOutskirt's answer, `bare` ) as { made, buffers }: what to
@@ -57,11 +58,17 @@ export function packSquare( built ) {
 
 }
 
+// A first square's two halves (buildCity's `only`: its ground and streets, its buildings), as one.
+export const joined = ( { made: ground }, { made: walls } ) => ( { ...walls, meshes: [ ...ground.meshes, ...walls.meshes ], crossings: ground.crossings, walked: ground.walked, town: ground.town, lived: ground.lived } );
+
 /**
  * On the page: what packSquare sent, as buildCity (`sea`: the first square) or buildOutskirt would answer it.
  * Its meshes' squares are filed with the rest by the next tileCity().
  */
-export function raiseSquare( city, made, { look = null, sea = false } = {} ) {
+export const raiseSquare = ( ...args ) => whole( raiseParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* raiseParts( city, made, { look = null, sea = false } = {} ) {
 
 	let at = 0;
 	const { corners } = made;
@@ -74,11 +81,12 @@ export function raiseSquare( city, made, { look = null, sea = false } = {} ) {
 	} );
 	if ( sea ) footprints.region = made.region;
 	if ( sea ) footprints.decks = made.decks.map( ( { of, ...rest } ) => ( { p: footprints[ of ].p, ...rest } ) );
-	const built = finishSquare( city, { ...made, footprints }, { sea } );
+	const built = yield* finishSquare( city, { ...made, footprints }, { sea } );
 
 	const materials = {};
 	for ( const { on, name, part, whole, shapes } of made.meshes ) {
 
+		yield;
 		const material = materials[ part ] ??= materialOf( part, look );
 		const meshes = shapes.map( ( { list, index, box, ball } ) => {
 

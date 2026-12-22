@@ -363,8 +363,23 @@ export function buildSports( pitches, groundAt, { built = () => false, roadsNear
 
 	}
 
-	// Whether a spot is on a pitch (no trees or park benches there).
-	const on = ( e, n ) => boxes.some( ( [ ce, cn, dx, dy, hl, hw ] ) => Math.abs( ( e - ce ) * dx + ( n - cn ) * dy ) < hl && Math.abs( ( e - ce ) * dy - ( n - cn ) * dx ) < hw );
+	// Whether a spot is on a pitch (no trees or park benches there). The pitches filed by 50 m square: a big
+	// city has hundreds, and everything set out in it asks.
+	const SQUARE = 50, squares = new Map(), keyOf = ( x, y ) => ( x + 32768 ) * 65536 + y + 32768;
+	for ( const box of boxes ) {
+
+		const [ ce, cn, dx, dy, hl, hw ] = box, w = Math.abs( dx ) * hl + Math.abs( dy ) * hw, h = Math.abs( dy ) * hl + Math.abs( dx ) * hw;
+		for ( let x = Math.floor( ( ce - w ) / SQUARE ); x <= Math.floor( ( ce + w ) / SQUARE ); x ++ ) for ( let y = Math.floor( ( cn - h ) / SQUARE ); y <= Math.floor( ( cn + h ) / SQUARE ); y ++ ) {
+
+			const key = keyOf( x, y );
+			if ( ! squares.has( key ) ) squares.set( key, [] );
+			squares.get( key ).push( box );
+
+		}
+
+	}
+
+	const on = ( e, n ) => !! squares.get( keyOf( Math.floor( e / SQUARE ), Math.floor( n / SQUARE ) ) )?.some( ( [ ce, cn, dx, dy, hl, hw ] ) => Math.abs( ( e - ce ) * dx + ( n - cn ) * dy ) < hl && Math.abs( ( e - ce ) * dy - ( n - cn ) * dx ) < hw );
 	return { group, count, on };
 
 }

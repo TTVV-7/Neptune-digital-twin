@@ -1,5 +1,6 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
+import { whole } from './slices.js';
 
 // What holds the bridges and overpasses up (build.js draws only their decks), a kind per bridge
 // from its size and what it crosses:
@@ -22,7 +23,10 @@ const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1
  * @param under (east, north) => true on or by a street that isn't a bridge (build.js's roadGrid of those)
  * @param built whether a spot is in a building
  */
-export function buildBridges( city, at, { under = () => false, built = () => false } = {} ) {
+export const buildBridges = ( ...args ) => whole( bridgeParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* bridgeParts( city, at, { under = () => false, built = () => false } = {} ) {
 
 	const group = new Group();
 	group.name = 'bridgeworks';
@@ -58,6 +62,7 @@ export function buildBridges( city, at, { under = () => false, built = () => fal
 		for ( let i = 0; i < line.length; i += 2 ) pts.push( new Vector2( line[ i ] / 10, line[ i + 1 ] / 10 ) );
 		for ( let i = 1; i < pts.length; i ++ ) along.push( along[ i - 1 ] + pts[ i ].distanceTo( pts[ i - 1 ] ) );
 		const length = along[ along.length - 1 ];
+		yield;
 		if ( length < 12 || nearOwn( pts[ pts.length >> 1 ].x, pts[ pts.length >> 1 ].y ) ) continue;
 		const where = s => {
 

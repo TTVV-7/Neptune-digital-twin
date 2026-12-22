@@ -10,7 +10,8 @@ import { addLandmarks, buildOutskirt, roadGrid } from './build.js';
 import { furnishSquare, plantSquare, rideIn } from './dress.js';
 import { buildPlace } from './place.js';
 import { makeBeside } from './square-maker.js';
-import { raiseSquare } from './square-shapes.js';
+import { slowly } from './slices.js';
+import { raiseParts } from './square-shapes.js';
 import { tileCity } from './tiles.js';
 
 const R = 6371008.8;
@@ -95,7 +96,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		try {
 
 			const { city, made } = await makeBeside( ask, core );
-			return { city, raise: () => raiseSquare( city, made, { look } ) };
+			return { city, raise: () => slowly( raiseParts( city, made, { look } ), { pause: async () => { await pause(); return true; } } ) };
 
 		} catch ( err ) {
 
@@ -129,7 +130,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			const { city, raise } = await makeSquare( { lat: lat0 + tile.dy / R * 180 / Math.PI, lon: lon0 + tile.dx / ( R * cos ) * 180 / Math.PI, half: S / 2, dx: tile.dx, dy: tile.dy } );
 			if ( gone || tile.dropped ) return;
 			const fetched = performance.now() - began;
-			const built = raise ? raise() : await buildOutskirt( city, { look, pause } );
+			const built = raise ? await raise() : await buildOutskirt( city, { look, pause } );
 			if ( raise ) { await addLandmarks( city, built.colliders, built.heightAt ); await pause(); }
 			if ( gone || tile.dropped ) { built.group.traverse( o => o.geometry?.dispose() ); return; }
 			const { group } = built;

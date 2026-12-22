@@ -1,7 +1,7 @@
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
-import { buildTunnels, cutOpenings } from './tunnels.js';
+import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -380,8 +380,9 @@ export function materialOf( part, look = null ) {
 // The walls' styles for a city about to be built.
 export const openCityKit = city => openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
 
-// `bare`: only its ground, streets and buildings, for the page to put the rest to (square-shapes.js).
-export function buildCity( city, { trees = true, exclude, extras = null, look = null, bare = false } = {} ) {
+// `bare`: only its ground, streets and buildings, for the page to put the rest to (square-shapes.js);
+// `only` 'ground' (and the streets) or 'walls' (the buildings) for half of those.
+export function buildCity( city, { trees = true, exclude, extras = null, look = null, bare = false, only = null } = {} ) {
 
 	const group = new Group();
 	group.name = city.name;
@@ -396,16 +397,16 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
-	colliders.add( buildGround( ground, city, look, close ) );
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
+	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
-	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
+	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
 	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
 	openUp( colliders, tunnels.openings );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
 	openCityKit( city );
-	const footprints = buildBuildings( city, colliders, at, exclude, {
+	const footprints = only === 'ground' ? [] : buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
 		wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1,
@@ -472,10 +473,10 @@ export async function addLandmarks( city, colliders, at ) {
 
 /**
  * The rest of a square whose ground, streets and buildings were shaped in the background: what the page needs
- * of it to drive on and to plant it, its tunnels and its ponds. As buildCity's and buildOutskirt's answers.
+ * of it to drive on and to plant it, its tunnels and its ponds, a part at a time (slices.js). As buildCity's and buildOutskirt's answers.
  * @param made { footprints, crossings, walked, town, lived }: square-shapes.js's
  */
-export function finishSquare( city, made, { sea = false } = {} ) {
+export function* finishSquare( city, made, { sea = false } = {} ) {
 
 	const group = new Group(), colliders = new Group(), { ground } = city;
 	group.name = sea ? city.name : 'outskirt';
@@ -483,11 +484,13 @@ export function finishSquare( city, made, { sea = false } = {} ) {
 	group.add( colliders );
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
 	if ( sea ) colliders.add( buildSea() );
+	yield;
 	addPonds( ground, group );
-	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
+	yield;
+	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, lived: made.lived };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 

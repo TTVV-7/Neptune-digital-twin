@@ -1,5 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three';
 import { Numbers } from './lists.js';
+import { whole } from './slices.js';
 import { HIGH, PLATFORM, SLAB, STAIR, TRACK } from './underground.js';
 
 // What's under the ground, built (underground.js works out where it is): the road tunnels, the ramps
@@ -448,7 +449,10 @@ class Signs {
  * @returns { group (solid), cover (only seen), count, tubes, openings (what's cut out of the ground),
  *   zone( x, y, h ) => where in the underground that is, or null }
  */
-export function buildTunnels( city, at = () => 0 ) {
+export const buildTunnels = ( ...args ) => whole( tunnelParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* tunnelParts( city, at = () => 0 ) {
 
 	const group = new Group(), cover = new Group();
 	group.name = 'tunnels';
@@ -473,6 +477,7 @@ export function buildTunnels( city, at = () => 0 ) {
 
 	for ( const tube of tubes ) {
 
+		yield;
 		const { kind, high, half, points, sides, along, out, roofed, laid } = tube, lamps = LAMPS[ kind ];
 		const n = points.length, style = kind === 'hall' ? [ ...tube.name ?? '' ].reduce( ( s, ch ) => s + ch.charCodeAt( 0 ), 0 ) % 4 : 0;
 		// (Two tubes that share a floor for a way: a hair apart, so they don't flicker.)
@@ -684,6 +689,7 @@ export function buildTunnels( city, at = () => 0 ) {
 	const lining = liningMaterial();
 	for ( const { solid, seen, roof } of chunks.values() ) {
 
+		yield;
 		if ( solid.index.length ) group.add( solid.mesh( lining, 'tunnel-lining' ) );
 		if ( seen.index.length ) cover.add( seen.mesh( lining, 'tunnel-fittings' ) );
 		// (Solid from under only: a look down for the ground goes through it.)

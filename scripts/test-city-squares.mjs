@@ -12,7 +12,7 @@ const page = { createElement: () => ( { getContext: () => ctx, style: {} } ), cr
 globalThis.document = page;
 const { buildCity, openUp } = await import( '../src/drive-app/city/build.js' );
 const { tileCity } = await import( '../src/drive-app/city/tiles.js' );
-const { packSquare, raiseSquare } = await import( '../src/drive-app/city/square-shapes.js' );
+const { joined, packSquare, raiseSquare } = await import( '../src/drive-app/city/square-shapes.js' );
 const { letUnder, planUnderground, underRecord } = await import( '../src/drive-app/city/underground.js' );
 const { slowly, whole } = await import( '../src/drive-app/city/slices.js' );
 
@@ -53,8 +53,20 @@ const finish = built => {
 
 test( 'what comes from the background is what the page would build', () => {
 
+	same( packSquare( buildCity( town(), { bare: true } ) ) );
+
+} );
+
+test( 'and so is what comes in two halves', () => {
+
+	const half = only => packSquare( buildCity( town(), { bare: true, only } ) ), ground = half( 'ground' ), walls = half( 'walls' );
+	same( { made: joined( ground, walls ), buffers: [ ...ground.buffers, ...walls.buffers ] } );
+
+} );
+
+function same( { made, buffers } ) {
+
 	const here = buildCity( town() ), city = town();
-	const { made, buffers } = packSquare( buildCity( city, { bare: true } ) );
 	// (Sent as a worker sends it: the arrays handed over.)
 	const there = raiseSquare( city, structuredClone( made, { transfer: buffers } ), { sea: true } );
 	const a = finish( here ), b = finish( there );
@@ -71,7 +83,7 @@ test( 'what comes from the background is what the page would build', () => {
 
 	}
 
-} );
+}
 
 test( 'work in slices ends the same, breathes between, and stops when it\'s told to', async () => {
 

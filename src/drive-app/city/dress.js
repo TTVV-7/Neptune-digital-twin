@@ -11,7 +11,7 @@
 // Left out: the made-up traffic and police, the trains, car parks underground, and real shops' names
 // (a few MB a square to fetch: the names are made up here).
 import { Group } from 'three';
-import { buildBridges } from './bridges.js';
+import { bridgeParts } from './bridges.js';
 import { roadGrid, roadIndex } from './build.js';
 import { buildingTest, districtParts } from './district.js';
 import { buildGardens } from './gardens.js';
@@ -106,7 +106,8 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( signals ) props.group.add( signals.mesh );
 	settle( props.group, parent, false );
 	if ( ! await pause() ) return null;
-	const bridges = step( 'bridges', () => buildBridges( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
+	const bridges = await slow( 'bridges', bridgeParts( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
+	if ( ! bridges ) return null;
 	settle( bridges.group, parent, shadows );
 	return {
 		work, smash, yards, props, signals, took, lamps: [ ...props.lamps, ...bridges.lamps ],

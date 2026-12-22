@@ -59,7 +59,7 @@ import { buildPlace, snowLineAt } from './place.js';
 import { loadReady } from './ready-spots.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
-import { makePlace, shapePlace, stopMaking } from './square-maker.js';
+import { makePlace, shapeCity, stopMaking } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
 import { iconsIn } from './icon-places.js';
 import { drawnBeyond, seaMoves } from './water.js';
@@ -805,7 +805,8 @@ async function openCity( id, { hold = false } = {} ) {
 	$( 'loading' ).hidden = !! load?.start( spec.name );
 	// Tell it how far along we are, and let the page breathe so its taps get through.
 	// (Not while it's out of sight, where a browser makes each breath a second long.)
-	const stage = async ( value, label ) => { load?.progress( value, label ); if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
+	const breathe = async () => { if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
+	const stage = async ( value, label ) => { load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
 	view.opening = true;
 	view.drawn = 0;
@@ -840,6 +841,8 @@ async function openCity( id, { hold = false } = {} ) {
 			crossings: later( loadCrossings( spec.file ) ), far: later( loadFar( spec.file ) ), trees: later( loadTrees( spec.file ) ),
 		};
 
+		// (What the background couldn't shape is shaped here.)
+		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); return null; } ) ?? null;
 		let data, from = 'listed', shopsComing = null, shapes = null;
 		if ( spec.place ) {
 
@@ -848,11 +851,11 @@ async function openCity( id, { hold = false } = {} ) {
 			// get everything else ready and the loading game never stops; or on the page, where that can't be.
 			const place = { ...spec.place, name: spec.name }, progress = ( share, label ) => load?.progress( 0.04 + share * 0.08, label );
 			let made = params.get( 'ready' ) !== '0' ? await loadReady( place ) : null;
-			if ( made ) shapes = shapePlace( made.city, place );
+			if ( made ) shapes = shapeCity( { city: made.city, look: placeLook( place.lat, place.lon, made.city.raised, made.city.dry ) } );
 			else {
 
 				shopsComing = placeShops( spec.place, { small: touch } );
-				const making = makePlace( place, progress );
+				const making = makePlace( place, progress, city => placeLook( place.lat, place.lon, city.raised, city.dry ) );
 				shapes = making.shapes;
 				made = await making.map.catch( err => {
 
@@ -864,7 +867,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			}
 
-			shapes = shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); return null; } ) ?? null;
+			shapes = orHere( shapes );
 			// (The walls' pictures can be coming meanwhile.)
 			openCityKit( made.city );
 			spec.blurb = `Its real streets and buildings, from the open map. Drive on past the edge and the next part loads.`;
@@ -874,7 +877,12 @@ async function openCity( id, { hold = false } = {} ) {
 			spec.lookMade = placeLook( spec.place.lat, spec.place.lon, made.city.raised, made.city.dry );
 			console.info( 'City Drive: place', JSON.stringify( { took: made.took, ...made.counts } ) );
 
-		} else data = await loadCity( spec.file );
+		} else {
+
+			data = await loadCity( spec.file );
+			openCityKit( data );
+
+		}
 
 		outskirts?.dispose();
 		outskirts = null;
@@ -987,10 +995,13 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings' );
 		if ( GROUND ) await loadGround();
+		const exclude = icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude;
+		// (A listed city's a lot to hold twice over: not on a phone.)
+		if ( ! spec.place && ! touch ) shapes = orHere( shapeCity( { city: data, look: lookOf( spec ), exclude, extras } ) );
 		const shaped = await shapes;
 		// (A phone hasn't the memory to keep the worker's: the next square starts another.)
 		if ( touch ) stopMaking();
-		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude: icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude, extras, look: lookOf( spec ) } );
+		const built = shaped ? raiseSquare( data, shaped, { look: lookOf( spec ), sea: true } ) : buildCity( data, { exclude, extras, look: lookOf( spec ) } );
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
@@ -1019,7 +1030,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( flat ) {
 
 				built.colliders.remove( flat );
-				flat.geometry.dispose();
+				// (One mesh, or a group of squares where it was made in the background.)
+				flat.traverse( o => o.geometry?.dispose() );
 
 			}
 
@@ -1044,10 +1056,12 @@ async function openCity( id, { hold = false } = {} ) {
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
+			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
 			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ) } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
+			await breathe();
 			// Boats, ships, the piers' handrails and the port's fences.
 			built.rooftops = buildRooftops( built.footprints );
 			built.sports = buildSports( extras.pitches, built.heightAt, { built: buildingTest( built.footprints ), roadsNear } );
@@ -1103,6 +1117,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
 			built.props = props;
+			await breathe();
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
@@ -1141,6 +1156,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( built.metro ) built.group.add( built.metro.group );
 			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
+			await breathe();
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
 
@@ -1150,6 +1166,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const ways = extras?.entrances ?? [];
 				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
+				await breathe();
 				// (No car park shutter across a street that runs through the building.)
 				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
