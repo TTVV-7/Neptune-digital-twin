@@ -1062,7 +1062,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Off to City Drive: counted, and this visit's token left for its page to count its driving with.
 		onCity: () => {
 
-			stats.add( 'city', 'open' );
+			stats.openedCity();
 			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
 
 		},
@@ -4495,7 +4495,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// its page to count its driving with.
 	function toCity( place ) {
 
-		stats.add( 'city', 'open' );
+		stats.openedCity();
 		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
 		location.assign( cityUrl( place ) );
 

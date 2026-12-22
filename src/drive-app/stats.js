@@ -1,6 +1,7 @@
-import { MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
+import { FUNNEL, MAX_COUNTS, METRICS, cameFrom, deviceOf, droveSteps, gameLinkOf, loadBucket, referrerOf, sourceOf } from './stats-protocol.js';
 import { PLACES_PER_POST, cellOf } from './dropin-cells.js';
 import { START_STEPS, readStored, writeStored } from './orrery-first.js';
+import { leaveCounted } from './visit-counted.js';
 
 // Play stats (docs/world-drive.md, "Play stats"): the page's counts for the owner's admin page,
 // added up here and posted to /api/stats (worker/drive/stats.js) every POST_MS and as the page goes
@@ -20,8 +21,10 @@ const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 // is counted for its half too (start_test_...), the half's visit once on its first page. tab: where
 // the test's funnel steps already counted in this tab are kept (sessionStorage: a galaxy half's page
 // and its Earth reload are one visit). later: the token's still to come (City Drive's page opened
-// straight, till its robot check's done): what's counted meanwhile is kept for setVisit's.
-export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false } ) {
+// straight, till its robot check's done): what's counted meanwhile is kept for setVisit's. inCity:
+// City Drive's page's, what its visit has counted there already (visit-counted.js's countedHere): its
+// once-a-visit counts are once over all the places it drives at, each a page.
+export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false, inCity = null } ) {
 
 	const arm = startTest?.arm ?? null;
 
@@ -65,12 +68,15 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		// steps once for the tab (a reload's first minute isn't the visit's second).
 		if ( ! arm ) return;
 		if ( metric === 'pass' && key.startsWith( 'buy' ) ) add( 'start_test_buy', arm, n );
-		if ( metric === 'funnel' && key !== 'globe' ) {
+		// (City Drive's are the half's too: opening it is the drop-in, and its driving is driving.)
+		if ( metric === 'city' && key === 'play' ) add( 'start_test_play', arm, n );
+		const step = metric === 'funnel' ? key : metric !== 'city' ? null : key === 'open' ? 'dropin' : key;
+		if ( FUNNEL.includes( step ) && step !== 'globe' ) {
 
 			const done = ( readStored( START_STEPS, tab ) ?? '' ).split( ',' );
-			if ( done.includes( key ) ) return;
-			writeStored( START_STEPS, [ ...done.filter( Boolean ), key ].join( ',' ), tab );
-			add( 'start_test_step', `${ arm }_${ key }`, n );
+			if ( done.includes( step ) ) return;
+			writeStored( START_STEPS, [ ...done.filter( Boolean ), step ].join( ',' ), tab );
+			add( 'start_test_step', `${ arm }_${ step }` );
 
 		}
 
@@ -83,7 +89,33 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		const name = `${ metric }:${ key }`;
 		if ( counted.has( name ) ) return;
 		counted.add( name );
+		if ( metric === 'city' && inCity ) {
+
+			if ( ! inCity.first( key ) ) {
+
+				if ( key === 'driving' ) add( 'city', 'again' );
+				return;
+
+			}
+
+			if ( inCity.inGame( key ) ) add( 'city', `both_${ key }` );
+
+		}
+
 		add( metric, key );
+
+	}
+
+	// Where the visit came from and what it's on, once: its referring site, its link's tag, the device.
+	function arrived( referrer = document.referrer, search = OPENED_ON ) {
+
+		const from = referrerOf( referrer, location.hostname );
+		if ( from ) add( 'load', from );
+		const tag = sourceOf( search );
+		if ( tag ) add( 'source', tag );
+		const came = cameFrom( referrer, location.hostname, search );
+		if ( came ) add( 'from', came );
+		once( 'device', deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } ) );
 
 	}
 
@@ -197,12 +229,7 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 		// (deviceOf: the main pointer and the screen's size).
 		loaded( ms, referrer = document.referrer, search = OPENED_ON ) {
 
-			const from = referrerOf( referrer, location.hostname );
-			if ( from ) add( 'load', from );
-			const tag = sourceOf( search );
-			if ( tag ) add( 'source', tag );
-			const came = cameFrom( referrer, location.hostname, search );
-			if ( came ) add( 'from', came );
+			arrived( referrer, search );
 			const game = gameLinkOf( search );
 			if ( game ) add( 'game_link', game );
 			add( 'load_time', loadBucket( ms ) );
@@ -215,7 +242,20 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 				once( 'start_test', arm );
 
 			}
-			once( 'device', deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } ) );
+
+		},
+
+		// The same for a visit that opened City Drive straight (city/you.js), with no globe to load.
+		arrived,
+
+		// Off to City Drive from the game: counted, with the steps this visit has got to here left for
+		// its page (visit-counted.js), so a visit that drove in both is known for one.
+		openedCity() {
+
+			if ( counted.has( 'funnel:dropin' ) || counted.has( 'city:open' ) ) add( 'city', 'both_dropin' );
+			counted.add( 'city:open' );
+			add( 'city', 'open' );
+			if ( visit ) leaveCounted( visit, FUNNEL.filter( step => counted.has( `funnel:${ step }` ) ), tab );
 
 		},
 

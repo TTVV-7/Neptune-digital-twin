@@ -169,7 +169,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 
 	};
 
-	const api = { add, update, score, near, isDown: ( e, n ) => down.has( e * 4096 + n ), version: 0, count: 0, hits: 0, kept: null, forget, dispose };
+	const api = { add, update, score, near, samples, isDown: ( e, n ) => down.has( e * 4096 + n ), version: 0, count: 0, hits: 0, kept: null, forget, dispose };
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
@@ -233,6 +233,25 @@ export function startSmash( group, at, onScore = () => {} ) {
 
 	}
 
+	// The mesh of a thing knocked loose.
+	function pieceOf( geometry, material, own, hex ) {
+
+		const mesh = new Mesh( geometry, own ?? material?.loose?.( hex ) ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
+		mesh.castShadow = true;
+		return mesh;
+
+	}
+
+	// One of each sort there is to knock loose, never drawn: their shaders are made from these beforehand
+	// (arrivals.js), not at the first hit.
+	function samples() {
+
+		const found = new Map();
+		for ( const list of grid.values() ) for ( const { source } of list ) if ( source && ! found.has( source.geometry ) ) found.set( source.geometry, pieceOf( source.geometry, source.material, null, 0xffffff ) );
+		return [ ...found.values() ];
+
+	}
+
 	function knock( item, car ) {
 
 		const [ label, points, , loss ] = SMASH[ item.name ];
@@ -250,8 +269,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 		// The thing itself, turning about its middle.
 		const box = boxOf( geometry );
 		const body = new Group();
-		const mesh = new Mesh( geometry, own ?? material?.loose?.( hex ) ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
-		mesh.castShadow = true;
+		const mesh = pieceOf( geometry, material, own, hex );
 		matrix.decompose( spot, quaternion, size );
 		mesh.scale.copy( size );
 		mesh.position.copy( box.centre ).multiply( size ).negate();

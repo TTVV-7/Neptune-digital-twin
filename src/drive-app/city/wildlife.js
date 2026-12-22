@@ -182,8 +182,9 @@ export function landOf( city, outskirtsNow = () => null ) {
  * @param place { lat, lon, raised, dry }
  * @param land wild-sim.js's
  * @param onSpot( name, found, of ) the first time a kind's seen near enough to tell what it is
+ * @param ready( mesh ) => a promise: its shaders are made (arrivals.js), before a kind's first seen
  */
-export function startWildlife( { place, land, small = false, onSpot = null } ) {
+export function startWildlife( { place, land, small = false, onSpot = null, ready = null } ) {
 
 	const group = new Group();
 	group.name = 'wildlife';
@@ -202,11 +203,13 @@ export function startWildlife( { place, land, small = false, onSpot = null } ) {
 		if ( ! waiting.has( id ) ) {
 
 			waiting.add( id );
-			loadCreature( id ).then( creature => {
+			loadCreature( id ).then( async creature => {
 
 				if ( gone ) return;
 				const spec = KINDS[ id ], most = { shoal: 5, pod: 2, soar: 2, flock: 4, skein: 1, herd: 5 }[ spec.does ] * spec.many;
 				const herd = buildCreatures( id, creature, id === 'goosefly' ? 40 : most, { small } );
+				await ready?.( herd.mesh );
+				if ( gone ) return;
 				group.add( herd.mesh );
 				wild.know( id, Object.fromEntries( Object.entries( herd.clips ).map( ( [ name, clip ] ) => [ name, clip.seconds ] ) ) );
 				herds.set( id, herd );

@@ -1,10 +1,11 @@
 import { cpSync, createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { constants, deflateSync } from 'node:zlib';
+import { constants, deflateSync, gzipSync } from 'node:zlib';
 import { build as viteBuild, defineConfig, loadEnv } from 'vite';
 import { GOOGLE_KEY_NAMES } from './vite.config.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './src/drive-app/catalog.js';
+import { PACKED } from './src/drive-app/city/packed.js';
 import { foldHeights } from './src/drive-app/height-pack.js';
 import { OFF_EARTH, WORLDS } from './src/drive-app/worlds.js';
 import { buildSitePages, driveSite } from './drive/site/build.js';
@@ -258,6 +259,8 @@ function cityDrive() {
 				define: { __DEV_MAPS_KEY__: '""' },
 				build: { outDir: join( ROOT, 'dist-drive', 'city' ), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
 			} );
+			// Its bigger models gzipped beside themselves (packed.js).
+			for ( const path of PACKED ) writeFileSync( join( ROOT, 'dist-drive', `${ path }.gz` ), gzipSync( readFileSync( join( ROOT, 'dist-drive', path ) ), { level: 9 } ) );
 			// The famous places it opens on, built ahead of time from the open map's servers (READY_SPOTS=off
 			// leaves them out, as a build with no network does by itself: the page then builds them).
 			if ( process.env.READY_SPOTS !== 'off' ) {

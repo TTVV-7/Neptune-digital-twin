@@ -178,6 +178,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 			const outcome = await postVisit( await robotCheck( config.turnstileSiteKey, $( 'robot' ) ), { globe: true, start: 'city' } );
 			if ( outcome.visit ) writeStored( CITY_VISIT, outcome.visit, globalThis.sessionStorage );
+			if ( outcome.visit ) stats.arrived();
 			return outcome.visit ?? null;
 
 		} catch ( err ) {
