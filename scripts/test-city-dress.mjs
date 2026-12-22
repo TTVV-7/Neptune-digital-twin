@@ -21,6 +21,9 @@ test( 'a square sees the ride in its own metres, and what it does to it is done 
 	ride.speed = 3;
 	ride.east = 190;
 	assert.deepEqual( [ driver.speed, driver.east ], [ 3, 1690 ] );
+	// (What the Workshop's put on its front counts out there too.)
+	driver.power = { loss: 0.1 };
+	assert.equal( ride.power, driver.power );
 
 } );
 

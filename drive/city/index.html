@@ -111,9 +111,9 @@
 			#bigmap a { color: #9fd0ff; }
 			#bigmap p button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
 			#chips { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; display: flex; gap: 6px; }
-			#weather span::after, #time span::after { content: ': '; }
-			#weather, #time { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
-			#weather:hover, #time:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			#weather span::after, #time span::after, #look span::after { content: ': '; }
+			#weather, #time, #look { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#weather:hover, #time:hover, #look:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			/* While the police are after you (chase.js): how wanted, and what to do about it. */
 			#wanted { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 50%; translate: -50% 0; z-index: 6; padding: 5px 16px 7px; border-radius: 12px; background: rgba( 10, 14, 22, 0.72 ); text-align: center; color: #fff; pointer-events: none; animation: wanted 0.9s steps( 2, jump-none ) infinite; }
 			#wanted[hidden] { display: none; }
@@ -237,7 +237,7 @@
 			body.touch :is( #side, #tray ) button:active, body.touch #hud .dhud-touch button.down, body.touch #foot .walk-buttons button.down { scale: 0.94; background: rgba( 255, 214, 10, 0.9 ); border-color: #fff; color: #08121a; }
 
 			/* The tray under "more": walking, the horn, the weather and the time. */
-			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
+			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
 			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
 			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
 			body.touch #tray span::after { content: none; }
@@ -299,7 +299,7 @@
 				body.touch #hud .dhud-cluster { width: auto; right: calc( var( --r ) + 56px ); }
 				body.touch #wanted { min-width: 0; right: calc( var( --r ) + 56px ); padding-inline: 4px; }
 				body.touch #wanted span { font-size: 10.5px; }
-				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
+				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-template-rows: none; grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
 				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
 				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
 				body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 206px ); }
@@ -438,6 +438,7 @@
 			<button type="button" data-do="menu" title="The menu (Esc)" aria-label="Menu"><span class="word">Menu</span> <kbd>Esc</kbd><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
+			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
 			<button type="button" data-do="sights" title="The sights round here, and the way to them (I)"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg><span class="word">Sights</span> <kbd>I</kbd></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
@@ -451,6 +452,7 @@
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
 			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
 			<p id="gained" role="status" hidden></p>
+			<p id="haul" role="status" hidden></p>
 		</div>
 		<div id="toast" role="status" hidden></div>
 		<div id="robot"></div>
@@ -482,6 +484,17 @@
 				<button type="button" class="globe">Back to the globe</button>
 			</div>
 			<div class="account" hidden></div>
+		</dialog>
+		<!-- What's smashed, and what it builds (workshop.js). -->
+		<dialog id="workshop" aria-labelledby="workshop-title">
+			<header>
+				<h2 id="workshop-title">Workshop</h2>
+				<button type="button" class="close" aria-label="Close">&times;</button>
+			</header>
+			<p class="intro">Smash things to collect what they're made of, then build something with it.</p>
+			<ul id="workshop-have"></ul>
+			<p id="workshop-said" role="status"></p>
+			<ul id="workshop-list"></ul>
 		</dialog>
 		<dialog id="leaderboard" aria-labelledby="board-title">
 			<header>
@@ -611,6 +624,7 @@
 			</div>
 			<div class="buttons more">
 				<button type="button" class="to-board">Leaderboard</button>
+				<button type="button" class="to-workshop">Workshop</button>
 				<button type="button" class="to-you">Your account</button>
 				<button type="button" class="to-globe">Back to the globe</button>
 			</div>

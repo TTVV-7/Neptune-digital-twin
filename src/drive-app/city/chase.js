@@ -285,7 +285,7 @@ export function startChase( { parent, camera, driver, hud, stars, ground, traffi
 		car.wreck = { velocity: push.clone().setY( 1 + Math.max( 0, fast - 20 ) * 0.12 ), spin: ( Math.random() < 0.5 ? - 1 : 1 ) * ( 1.2 + Math.random() * 1.8 ), roll: ( Math.random() - 0.5 ) * Math.max( 0, fast - 22 ) * 0.2, lying: 0 };
 		crash.burst( { at: new Vector3( - car.e, car.y + 0.9, car.n ), push, paint: new Color( 0xe8e8e8 ), floor: car.y, hard: fast > 38 } );
 		if ( fast > 38 ) crash.ignite( car.root.position, 8 );
-		driver.speed *= 0.6;
+		driver.speed *= 1 - 0.4 * ( driver.power?.loss ?? 1 );
 		state.wrecks ++;
 		state.heat = Math.min( state.heat + 350, STARS[ 2 ] * 1.2 );
 		state.next = clock + 5;

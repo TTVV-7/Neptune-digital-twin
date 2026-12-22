@@ -37,7 +37,7 @@ export function rideIn( driver, dx, dy ) {
 
 	const own = name => ( { get: () => driver[ name ], set: value => { driver[ name ] = value; } } );
 	return Object.defineProperties( {}, {
-		...Object.fromEntries( [ 'active', 'speed', 'heading', 'course', 'front', 'rear', 'width', 'length', 'y', 'grounded', 'aircraft' ].map( name => [ name, own( name ) ] ) ),
+		...Object.fromEntries( [ 'active', 'speed', 'heading', 'course', 'front', 'rear', 'width', 'length', 'y', 'grounded', 'aircraft', 'power' ].map( name => [ name, own( name ) ] ) ),
 		east: { get: () => driver.east - dx, set: value => { driver.east = value + dx; } },
 		north: { get: () => driver.north - dy, set: value => { driver.north = value + dy; } },
 	} );

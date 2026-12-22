@@ -46,7 +46,8 @@ float lum( vec3 c ) { return dot( c, LUMA ); }
 vec3 squash( vec3 c ) { c = min( max( c, 0.0 ), vec3( 60.0 ) ); return c / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
 vec3 unsquash( vec3 c ) { return c / max( 1.0 - max( c.r, max( c.g, c.b ) ), 0.004 ); }
 vec3 shown( vec3 c ) {
-	c = cityGrade( c * exposure );
+	// (A night as dark as the real look's is only murk once it's flat colours.)
+	c = cityGrade( c * exposure * ( 1.0 + 1.6 * dark ) );
 	return mix( c * 12.92, 1.055 * pow( max( c, vec3( 0.0031308 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( vec3( 0.0031308 ), c ) );
 }
 vec3 plain( vec2 uv ) { return shown( texture2D( picture, uv ).rgb ); }
@@ -169,7 +170,7 @@ const LOOKS = {
 		float sun = length( up - normalize( vec3( toSun.x, 0.0, toSun.z ) + vec3( 0.0, 0.16, 0.0 ) ) );
 		c = mix( c, vec3( 1.0, 0.95, 0.76 ), smoothstep( 0.085, 0.08, sun ) );
 	} else c = mix( c, mix( vec3( 1.0, 0.70, 0.45 ), air, 0.5 ), layer * 0.85 );
-	c *= mix( vec3( 1.0 ), vec3( 0.42, 0.44, 0.72 ), dark );`,
+	c *= mix( vec3( 1.0 ), vec3( 0.80, 0.80, 1.0 ), dark );`,
 
 	// A model on a table: sunny sweet colours, and a lens that only holds the ride's stretch sharp.
 	toy: /* glsl */`
@@ -199,7 +200,7 @@ const LOOKS = {
 	vec3 sweet = vivid( pow( c, vec3( 0.76 ) ), 1.6 );
 	c = mix( mix( walls, floor_, ground ), sweet, own );
 	if ( sky ) c = mix( vec3( 0.42, 0.78, 0.97 ), vec3( 1.0, 0.97, 0.93 ), smoothstep( 0.45, 0.85, l ) );
-	c *= mix( vec3( 1.0 ), vec3( 0.34, 0.38, 0.66 ), dark );`,
+	c *= mix( vec3( 1.0 ), vec3( 0.72, 0.76, 1.0 ), dark );`,
 
 	// The city as light: black glass, glowing edges, a grid on the ground. Signs and lamps stay lit.
 	neon: /* glsl */`
