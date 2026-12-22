@@ -118,16 +118,19 @@ const text = ( page, name ) => page.evaluate( at => { const box = document.query
 const box = ( page, name ) => page.evaluate( at => { const { left, top, right, bottom } = document.querySelector( at ).getBoundingClientRect(); return { left, top, right, bottom }; }, name );
 const apart = ( a, b ) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
 const ready = page => page.waitForFunction( () => window.cityDrive.sights.state === 'ready' && window.cityDrive.sights.busy, null, { timeout: 60000 } );
-// Put down on the street beside a sight, and driven a little.
+// Put down on the street a little short of a sight, and driven the last of the way.
 async function driveTo( page, name ) {
 
 	await page.evaluate( async at => {
 
 		const { sights, driveAt, driver } = window.cityDrive, sight = sights.list.find( s => s.name === at );
-		// (Its way ends on the street beside it.)
 		if ( sights.guide?.sight !== sight ) sights.start( sight );
-		const end = sights.guide.way.at( - 1 );
-		await driveAt( end.east, end.north, driver.heading );
+		// (Not right at its end, which may be up against a wall: a car held there isn't moving.)
+		const { way } = sights.guide, end = way.at( - 1 );
+		let k = way.length - 1;
+		while ( k > 0 && Math.hypot( way[ k ].east - end.east, way[ k ].north - end.north ) < 15 ) k --;
+		const from = way[ k ], to = way[ k + 1 ], length = Math.hypot( to.east - from.east, to.north - from.north ), back = Math.min( length, 12 ) / length;
+		await driveAt( to.east + ( from.east - to.east ) * back, to.north + ( from.north - to.north ) * back, Math.atan2( to.east - from.east, to.north - from.north ) * 180 / Math.PI );
 		driver.setVelocity( 3, 0 );
 
 	}, name );
