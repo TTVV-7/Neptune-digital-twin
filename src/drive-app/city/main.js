@@ -79,6 +79,7 @@ import { createQuality } from './quality.js';
 import { watchGraphics } from './graphics-lost.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
+import { createUncover } from './uncover.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -1074,6 +1075,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		stats.add( 'city_from', from );
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
+		uncover.opened();
 		// Its lamps and shopfronts, for after dark.
 		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
@@ -1230,6 +1232,7 @@ function drawChart() {
 	g.fillStyle = '#1c232b'; g.fillRect( 0, 0, side, side );
 	const points = [];
 	paintChart( g, ground, roads, chart.scale, points );
+	uncover.onMap( g, chart.west, chart.north, chart.scale );
 	chart.picture = canvas; chart.of = city; chart.points = points; chart.span = span;
 
 }
@@ -1237,7 +1240,13 @@ function drawChart() {
 // A square past the first one, painted the same for the small map the first time it's under it.
 function squareChart( tile ) {
 
-	if ( tile.chart ) return tile.chart;
+	if ( tile.chart ) {
+
+		uncover.onSquare( tile, tile.chart.getContext( '2d' ), outskirts.side, tile.chart.width / outskirts.side );
+		return tile.chart;
+
+	}
+
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = Math.max( 64, Math.min( 1024, Math.round( outskirts.side * chart.scale ) ) );
 	paintChart( canvas.getContext( '2d' ), tile.ground, tile.roads, canvas.width / outskirts.side );
@@ -1588,6 +1597,9 @@ function showNear() {
 // goals (you.js): the main game's own, and none of them in the way of driving.
 const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume() } );
 you.onRides( refreshRides );
+// Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
+// in the city from above (U).
+const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1597,7 +1609,7 @@ renderer.setAnimationLoop( time => {
 	timer.update( time );
 	const raw = timer.getDelta();
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-	quality.watch( raw, ! city || document.hidden );
+	quality.watch( raw, ! city || document.hidden || uncover.on );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
@@ -1619,6 +1631,7 @@ renderer.setAnimationLoop( time => {
 
 	models.update( dt );
 	game.update( dt );
+	if ( uncover.on ) uncover.look( dt );
 	updateWind( dt, driver.wind );
 	city?.grass?.update( camera );
 	city?.signs?.update( time / 1000 );
@@ -1676,16 +1689,17 @@ renderer.setAnimationLoop( time => {
 	city?.harbour?.update( camera.position, dt, tide );
 	afloat( dt );
 	showChart( dt );
+	uncover.update( dt );
 	holdAtEdge();
 	const here = game.here();
-	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: DRAW_RANGE } );
+	outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE } );
 	city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers );
 	city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains );
 	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
 	animals( dt, here, tide );
-	city?.tiles?.update( camera.position, DRAW_RANGE );
-	city?.lateTiles?.update( camera.position, DRAW_RANGE );
+	city?.tiles?.update( camera.position, uncover.range || DRAW_RANGE );
+	city?.lateTiles?.update( camera.position, uncover.range || DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
 	shine.update();
@@ -1712,7 +1726,8 @@ renderer.setAnimationLoop( time => {
 	if ( view.hidden ) return;
 	if ( ! quality.drawing ) return;
 	shade.update( camera, city, outskirts );
-	if ( look ) look.render( game.screenFx );
+	if ( uncover.on ) uncover.draw( daytime.state.night );
+	else if ( look ) look.render( game.screenFx );
 	// (A phone keeping up has the rush too, through a picture of the screen's size made at its first boost.)
 	else if ( touch && quality.level < 2 ) game.screenFx.render( scene, camera );
 	else renderer.render( scene, camera );
@@ -1721,7 +1736,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, gamepad, coach, you, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, gamepad, coach, you, chase, damage, uncover, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

@@ -1,0 +1,267 @@
+/* Uncover the Earth (uncover.js): the percent on the small map, and the words over the city from above. */
+
+:is( #lit, #uncover, #uncover p )[hidden] {
+	display: none !important;
+}
+
+/* On the small map's top edge (uncover.js puts it there); pressed a thumb's height on a touch screen. */
+#lit {
+	position: fixed;
+	z-index: 7;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 8px;
+	border: 0;
+	border-radius: 11px 11px 0 0;
+	background: rgba( 9, 14, 23, 0.82 );
+	font: 700 12px/1 system-ui, sans-serif;
+	color: #fff;
+	white-space: nowrap;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#lit:hover {
+	background: rgba( 30, 34, 40, 0.95 );
+}
+
+#lit b {
+	color: #ffc531;
+	font-variant-numeric: tabular-nums;
+}
+
+#lit span {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	text-align: left;
+	opacity: 0.86;
+}
+
+#lit svg {
+	flex: none;
+	width: 12px;
+	height: 12px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.4;
+	opacity: 0.7;
+}
+
+#lit.fresh {
+	background: #ffc531;
+	color: #1d1500;
+}
+
+#lit.fresh :is( b, span ) {
+	color: inherit;
+	opacity: 1;
+}
+
+body.touch #lit::after {
+	content: '';
+	position: absolute;
+	inset: -8px 0 -10px;
+}
+
+/* --- from above ---------------------------------------------------------------------------------- */
+
+/* Only the city, its credits and these words. */
+body.uncovering :is( #hud, #top, #side, #tray, #map, #lit, #chips, #menu, #damage, #wanted, #note, #foot, #keys-chip, #steer-stick, #coach ) {
+	display: none !important;
+}
+
+#uncover {
+	position: fixed;
+	inset: 0;
+	z-index: 8;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	padding: max( 22px, env( safe-area-inset-top ) ) max( 24px, env( safe-area-inset-right ) ) max( 34px, env( safe-area-inset-bottom ) ) max( 24px, env( safe-area-inset-left ) );
+	font: 15px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	color: #f4f7fb;
+	cursor: grab;
+	touch-action: none;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+}
+
+#uncover:active {
+	cursor: grabbing;
+}
+
+#uncover > :is( header, .areas, .close ) {
+	position: relative;
+	z-index: 1;
+}
+
+#uncover header {
+	text-shadow: 0 1px 10px rgba( 0, 0, 0, 0.75 );
+	pointer-events: none;
+}
+
+#uncover header p {
+	margin: 0;
+}
+
+#uncover .place {
+	font-size: 19px;
+	font-weight: 700;
+}
+
+#uncover .share {
+	margin: 1px 0 3px;
+	font: 900 italic 62px/1 system-ui, sans-serif;
+	color: #ffc531;
+	font-variant-numeric: tabular-nums;
+}
+
+#uncover .km {
+	font-weight: 600;
+}
+
+#uncover .world {
+	font-size: 13px;
+	color: rgba( 244, 247, 251, 0.72 );
+}
+
+#uncover .areas {
+	width: min( 270px, 100% );
+	margin: 18px 0 0;
+	padding: 0;
+	list-style: none;
+	pointer-events: none;
+	text-shadow: 0 1px 6px rgba( 0, 0, 0, 0.8 );
+}
+
+#uncover .areas li {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 4px 10px;
+	margin-bottom: 10px;
+	font-weight: 600;
+}
+
+#uncover .areas b {
+	color: #ffc531;
+	font-variant-numeric: tabular-nums;
+}
+
+#uncover .areas i {
+	grid-column: 1 / -1;
+	height: 5px;
+	border-radius: 3px;
+	background: linear-gradient( #ffc531, #ffc531 ) 0 / calc( var( --share ) * 100% ) 100% no-repeat rgba( 255, 255, 255, 0.2 );
+}
+
+#uncover .tags {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+#uncover .tags p {
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.15;
+	white-space: nowrap;
+	color: rgba( 220, 230, 245, 0.62 );
+	text-shadow: 0 0 5px #000, 0 1px 3px #000;
+	will-change: transform;
+}
+
+#uncover .tags b {
+	font-size: 15px;
+}
+
+#uncover .tags .some {
+	color: #fff;
+}
+
+#uncover .tags .some b {
+	font-size: 21px;
+	font-weight: 900;
+	color: #ffc531;
+}
+
+#uncover .tags .you {
+	padding: 4px 9px;
+	border-radius: 999px;
+	background: #ffc531;
+	font-size: 12px;
+	font-weight: 800;
+	color: #1d1500;
+	text-shadow: none;
+}
+
+#uncover .close {
+	align-self: center;
+	margin-top: auto;
+	min-height: 50px;
+	padding: 0 30px;
+	border: 0;
+	border-radius: 14px;
+	background: #ffc531;
+	font: 800 17px/1 system-ui, sans-serif;
+	color: #1d1500;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+#uncover .close:hover {
+	background: #ffd566;
+}
+
+#uncover .close kbd {
+	margin-left: 6px;
+	font: 700 12px ui-monospace, monospace;
+	opacity: 0.6;
+}
+
+body.touch #uncover .close kbd {
+	display: none;
+}
+
+@media ( max-width: 520px ) {
+
+	#uncover .areas {
+		display: none;
+	}
+
+	#uncover .close {
+		width: 100%;
+	}
+
+}
+
+@media ( max-height: 480px ) {
+
+	#uncover .share {
+		font-size: 44px;
+	}
+
+	#uncover .areas {
+		display: none;
+	}
+
+	#uncover .close {
+		align-self: flex-end;
+		min-height: 44px;
+	}
+
+}

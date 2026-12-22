@@ -17,7 +17,8 @@ import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
 import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
-import { CITY_VISIT, EARTH_TRIED, earthUrl, readStored, writeStored } from './orrery-first.js';
+import { CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
+import { EARTH_ONCE } from './earth-free.js';
 import { createWeather, patchGround } from './weather.js';
 import { createDaylight, now as dayNow, patchNight } from './daylight.js';
 import { createAtmosphereSky } from './atmosphere-sky.js';
@@ -1057,7 +1058,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Worker to ask), the free try had on this page, one to have, or had.
 		realEarth: () => isPro() || seenPro() || tiles && ! earthMetered ? 'mine'
 			: earthMetered && earthDrops < FREE_EARTH_DROPS ? 'open'
-				: earthMetered || earthVisit?.refused?.() || readStored( EARTH_TRIED ) ? 'pass' : 'try',
+				: earthMetered || earthVisit?.refused?.() || hadEarth() ? 'pass' : 'try',
 		// Off to City Drive: counted, and this visit's token left for its page to count its driving with.
 		onCity: () => {
 
@@ -3626,7 +3627,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	function drivesLeft( left ) {
 
 		if ( left !== null ) earthMetered = true;
-		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is your free try of the real 3D Earth: ${ FREE_EARTH_DROPS } drop-ins while this page stays open. After that it comes with the Supporter Pass, and City Drive stays free.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
+		if ( left !== null && left <= 2 ) screens.toast( left === 0 ? `This is ${ EARTH_ONCE ? 'your free try of' : 'today\'s free drive on' } the real 3D Earth: ${ FREE_EARTH_DROPS } drop-ins while this page stays open. ${ EARTH_ONCE ? 'After that it comes with the Supporter Pass' : 'You get another tomorrow, or 30 a day with the Supporter Pass' }, and City Drive stays free.` : `${ left } more Earth drive${ left === 1 ? '' : 's' } today after this one.`, left === 0 ? 8000 : 5000 );
 
 	}
 

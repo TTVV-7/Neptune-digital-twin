@@ -1,3 +1,5 @@
+import { EARTH_ONCE } from './earth-free.js';
+
 // Which loads open on the orrery, and the address that goes to the Earth from one that did
 // (docs/world-drive.md, "The orrery", "Opening it"). Plain functions and the two small things kept in
 // the browser, with no imports, so the page's first script (boot.js), the orrery (orrery.js) and the
@@ -178,7 +180,15 @@ export const EARTH_USED_UP = 'world-drive.earth-used-up';
 
 // This browser has had its one free try of the real 3D Earth (the Worker decides, by its own cookie and
 // the account: worker/drive/earth-try.js; this is only for the pin's card to say so).
+// '1' for the one try ever; with a free drive a day (earth-free.js), the UTC day it was last had.
 export const EARTH_TRIED = 'world-drive.earth-tried';
+export const earthHad = () => EARTH_ONCE ? '1' : utcDay();
+// Whether this browser has had its free one (today's, or its only one), or been told the day's are gone.
+export function hadEarth() {
+
+	return readStored( EARTH_TRIED ) === earthHad() || ! EARTH_ONCE && readStored( EARTH_USED_UP ) === utcDay();
+
+}
 
 // This visit's token, left in the tab (sessionStorage) on the way to City Drive, whose page has no
 // robot check of its own: what it counts (stats.js) goes with it (city/main.js).

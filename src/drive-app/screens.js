@@ -2,6 +2,7 @@
 // full-screen notices (today's drives used up, the robot check, maps off, errors), the drop-in's
 // loading card, the pause menu, the keys card and short messages.
 
+import { EARTH_ONCE } from './earth-free.js';
 import { EARTH, FREE_OFF_EARTH, listOf, MOON, onWorld, WORLDS } from './worlds.js';
 import { artFor, artUrl, slideshow, SLIDE_MS } from './wait-art.js';
 
@@ -43,6 +44,10 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 	const texts = {
 		'used-up': onMoon && passName !== null
 			? [ 'Sign in to use your Supporter Pass', `You're signed out, so this drive was counted as a free player's. Your Supporter Pass${ passName ? ` (${ passName })` : '' } stays with your account: sign in again below, then press Drive here again.` ]
+			: onMoon && ! EARTH_ONCE
+			? ( reason === 'visitor'
+				? [ 'You\'ve had today\'s free Earth drive', `The real 3D Earth is Google's map, streamed live, and each drive costs us a little, so everyone gets one free drive a day. Come back tomorrow for another. Sharing Wi-Fi or mobile data with others? Signing in gives you a free drive of your own. ${ passWords }City Drive goes to the same places for free, as often as you like, and ${ FREE } are free too.` ]
+				: [ 'Today\'s free Earth drives are used up', `Each drive on the real 3D Earth costs us a little, so there's a daily limit for everyone together. Come back tomorrow for a fresh set. ${ passWords }City Drive goes to the same places for free, as often as you like, and ${ FREE } are free too.` ] )
 			: onMoon
 			? ( reason === 'tried'
 				? [ 'You\'ve had your free try of the real Earth', `The real 3D Earth is Google's map, streamed live, and each drive costs us a little, so everyone gets one free try. ${ passWords }City Drive goes to the same places for free, as often as you like, and ${ FREE } are free too.` ]
@@ -100,7 +105,7 @@ export function notice( kind, { retryAfter = 0, reason = '', message = '', onRet
 			const left = Math.max( 0, until - Date.now() );
 			const hours = Math.floor( left / 3600000 );
 			const minutes = Math.ceil( ( left % 3600000 ) / 60000 );
-			countdown.textContent = left > 0 ? `${ onMoon ? 'Free tries again' : 'Fresh drives' } in ${ hours ? `${ hours } h ` : '' }${ minutes } min` : `${ onMoon ? 'Free tries' : 'Fresh drives' } are ready: reload the page.`;
+			countdown.textContent = left > 0 ? `${ onMoon ? ( EARTH_ONCE ? 'Free tries again' : 'Fresh Earth drives' ) : 'Fresh drives' } in ${ hours ? `${ hours } h ` : '' }${ minutes } min` : `${ onMoon ? ( EARTH_ONCE ? 'Free tries' : 'Fresh Earth drives' ) : 'Fresh drives' } are ready: reload the page.`;
 
 		};
 
@@ -179,7 +184,7 @@ function coinPart( coins, reason ) {
 			part.closest( '#notice' )?.querySelectorAll( '.buttons button.primary' ).forEach( b => b.classList.remove( 'primary' ) );
 			if ( reason === 'daily' || ! coins.onDrive ) {
 
-				line.textContent = 'Bought! It\'s used the next time you pick the real 3D Earth after your free try.';
+				line.textContent = `Bought! It's used the next time you pick the real 3D Earth after ${ EARTH_ONCE ? 'your free try' : 'the day\'s free drive' }.`;
 				return;
 
 			}

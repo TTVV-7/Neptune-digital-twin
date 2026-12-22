@@ -72,7 +72,7 @@ export { DriveRoom } from './live.js';
 //   TURNSTILE_SITE_KEY    the widget's site key (public)
 //   DAILY_VISITS          visits a day for everyone together (500 if unset); 0 closes for the day. A
 //                         supporter's are neither held by it nor counted towards it
-//   EARTH_TRY_ONCE        "on": a free player has one Earth visit for good, not each day (earth-try.js),
+//   EARTH_TRY_ONCE        (over earth-free.js's EARTH_ONCE) "on": a free player has one Earth visit for good, not each day (earth-try.js),
 //                         still within the day's caps here
 //   PER_VISITOR_DAILY     Earth visits a day per visitor (1 if unset); past it, the page opens on the Moon
 //   NAMES_PER_VISITOR_DAILY, SCORES_PER_VISITOR_DAILY   the leaderboard's new names and renames

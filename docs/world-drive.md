@@ -6677,7 +6677,7 @@ and times on every device, and driving and the leaderboard never need it.
 | `DAY_PASS_PAYMENT_LINK_ID` | `vars` | Its `plink_...` id, `plink_1UdfbbCEvam6zTiEHMlUr66T`: how a checkout is known to be a day pass. Without it the day pass isn't offered |
 | `DAY_PASS_PRICE` | `vars` | Its price as the page shows it: `CA$0.99` |
 | `SUPPORTER_MANAGE_LINK` | `vars` or dashboard text, optional | Stripe's customer portal login link, `https://billing.stripe.com/p/login/...`: where subscribers cancel or change their card |
-| `EARTH_TRY_ONCE` | `vars` | `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. Anything else: `PER_VISITOR_DAILY` free drives every day, as before |
+| `EARTH_TRY_ONCE` | `vars`, unset | Goes over `EARTH_ONCE` (src/drive-app/earth-free.js), for tests. `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. `off`: `PER_VISITOR_DAILY` free drives every day, as before |
 | `PER_VISITOR_DAILY_SUPPORTER` | `vars` | A supporter's Earth drives a day, a day pass's too (30) |
 | `STRIPE_WEBHOOK_SECRET` | secret | The webhook endpoint's signing secret, `whsec_...`: the live endpoint's while the link is live |
 | `SUPPORTER_EMAILS` | secret, optional | Comma-separated: people who have the pass without paying (you, testers) |
@@ -7757,12 +7757,17 @@ never more than one, however much you fly about:
 
 ### One free try of the real Earth (since 2026-12-21)
 
+**Off for now (Tom's pick, 2026-12-22): everyone has one free real Earth drive a day again**, those who
+had their try too, until City Drive's fixes are in, as playtime fell with the one try. City Drive is
+still the main button. The switch is `EARTH_ONCE` in `src/drive-app/earth-free.js`: the Worker, the
+game's words and the site's pages (whose text is written for the one try; `DAILY_WORDS` there swaps it)
+all follow it, so set it to `true` and deploy to go back. The rest of this section is how it is with it on.
+
 Tom's pick: City Drive is free for everyone with no limit and is the Earth's main button; the real
 Earth (Google's 3D tiles, which cost money a drive) is one free drive a player, ever, then the
 Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 
-- **The Worker** (`worker/drive/earth-try.js`, on with `EARTH_TRY_ONCE` `"on"` in
-  wrangler.drive.jsonc): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
+- **The Worker** (`worker/drive/earth-try.js`): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
   value for everyone, so it identifies no one), and by the account if signed in (`earth_tries`,
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
@@ -7776,6 +7781,14 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
   them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
   `city`.
+- **Uncover the Earth** (since 2026-12-22, `src/drive-app/city/uncover.js`): every street driven stays
+  gold, on the road (`lit-road.js`: `STRENGTH` is how much, and the menu's "Gold on the streets you've
+  driven" takes it off), on the small map, and in the city from above (U, or a tap on the percent on the
+  small map), where all the rest is dark. Kept in the browser (`world-drive.lit.*`) by where on Earth the
+  street is (`uncover-rules.js`), so it holds in any built square. The percent counts streets 6 m wide and
+  up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
+  quarters and all of one pay points. Driving only: not flying, sailing or walking. Tests:
+  `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -8105,7 +8118,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
@@ -11463,7 +11476,7 @@ place by that name it goes straight there. `/city/` itself stays out of search (
 nothing to read), and has a card and words of its own for links people share.
 
 **What's free** has to be said the same way everywhere: City Drive and the free worlds are free and
-unlimited; the real 3D Earth is one free try and then the Supporter Pass; the pass worlds come with the
+unlimited; the real 3D Earth is one free drive a day, or 30 with the Supporter Pass (written as one free try; earth-free.js swaps the words); the pass worlds come with the
 pass. The test fails a page that mentions Google's photorealistic map without saying so.
 
 **Telling Bing** (`scripts/indexnow.mjs`, in `npm run deploy:drive`): before a deploy it compares the
