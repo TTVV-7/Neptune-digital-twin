@@ -7779,7 +7779,8 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
   globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
   find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
-  them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
+  them off. The first ones (`FIRST`) are to drive through a building, knock things over and build the
+  Workshop's next fitting, and yellow arrows (`targets.js`) hang over the nearest things that count. A page opened straight at `/city/` does its own robot check and counts as the visit kind
   `city`.
 - **Traffic and police are off to start with** (since 2026-12-22): the menu's "Traffic on the streets"
   and "Police chase you when you smash too much" switch them on, kept in the browser (`city-traffic`,
@@ -7802,7 +7803,9 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   ground ahead too, six at a time. Going through a wall opens a hole in it (`holes.js`: not drawn in the
   walls' shaders, not hit by a filter on the rays, the 8 nearest shown and 60 kept until the city's left);
   landmarks, bridges and tunnels hold, and buildings are hollow inside. Kept in the browser
-  (`world-drive.city-workshop`), not in the account. Tests: `npm run test:city-workshop`,
+  (`world-drive.city-workshop`), not in the account. A new player is lent the ram for their first minute
+  of driving, once (`LOAN`; the time only runs while the car moves, and never ends inside a building).
+  `?loan=0` leaves it out, which the browser tests that need a plain car do. Tests: `npm run test:city-workshop`,
   `npm run test:city-workshop-ui`.
 - **Sights** (since 2026-12-22, `src/drive-app/city/sights.js`): real places round the car, anywhere on
   Earth, each with its name, a fact and a way there. Once a drive has begun, a line at the top says how
@@ -8167,11 +8170,12 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `workshop`, `fitting`, `ramp`, `sights`, `sight_go`, `sight` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
+| `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |

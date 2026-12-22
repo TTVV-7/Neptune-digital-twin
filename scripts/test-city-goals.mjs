@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { nearest, wantedBy } from '../src/drive-app/city/targets.js';
 import { KINDS, PAY, RACE, createGoals, progressText } from '../src/drive-app/city/goals.js';
 import { CITY_HITS, TRICK, boardPlace, boardTricks, isCityTrick } from '../src/drive-app/city-board.js';
 import { SMASH } from '../src/drive-app/city/smash.js';
@@ -10,10 +11,44 @@ import { cleanPlace, worldOfPlace } from '../worker/drive/names.js';
 
 const PLACE = { name: 'Stanley Park', east: 1000, north: 0, away: 1000 };
 
-test( 'the first goal is parked cars, counted one by one, paid, and the next is another kind', () => {
+const BAR = { name: 'Bull bar', have: 4, need: 30, ready: false };
+
+test( 'a new player goes through a building, knocks things over, builds the bull bar, in that order', () => {
+
+	const goals = createGoals( { pickPlace: () => PLACE, nextBuild: () => BAR } );
+	assert.equal( goals.next().text, 'Drive through a building' );
+	assert.equal( goals.tell( { kind: 'hit', name: 'Wall smashed' } ), null );
+	assert.equal( goals.tell( { kind: 'hit', name: 'Through a building' } ).done.id, 'through' );
+	assert.equal( goals.next().text, 'Knock over 8 things' );
+	for ( let i = 0; i < 7; i ++ ) goals.tell( { kind: 'hit', name: 'Bin' } );
+	assert.equal( goals.tell( { kind: 'hit', name: 'Through a building' } ), null, 'a wall is no thing knocked over' );
+	assert.ok( goals.tell( { kind: 'hit', name: 'Bench' } ) );
+	assert.equal( goals.next().text, 'Build a bull bar' );
+	assert.equal( progressText( goals.goal ), '4 / 30' );
+	assert.equal( goals.tell( { kind: 'built' } ).done.id, 'build' );
+	// Nothing left to build: not asked for.
+	const none = createGoals();
+	for ( let i = 0; i < 40; i ++ ) assert.notEqual( none.skip().id, 'build' );
+
+} );
+
+test( 'what a goal\'s arrows point at: the nearest standing things for it, on the car\'s own level', () => {
+
+	const thing = ( name, e, more = {} ) => ( { name, e, n: 0, y: 0, down: false, ...more } );
+	const all = [ thing( 'car', 50 ), thing( 'car', 20 ), thing( 'car', 5, { y: 12 } ), thing( 'car', 8, { down: true } ), thing( 'bin', 10 ), thing( 'shrub', 2 ), thing( 'bench', 30 ) ];
+	const at = { east: 0, north: 0, y: 0 }, for_ = ( goal, short ) => nearest( all, wantedBy( goal, short ), at ).map( item => `${ item.name } ${ item.away }` );
+	assert.deepEqual( for_( { id: 'parked' } ), [ 'car 20', 'car 50' ] );
+	assert.deepEqual( for_( { id: 'street' } ), [ 'bin 10', 'car 20', 'bench 30', 'car 50' ] );
+	assert.deepEqual( for_( { id: 'build' }, [ 'wood' ] ), [ 'bench 30' ] );
+	assert.deepEqual( for_( { id: 'build' }, [ 'metal' ] ), [ 'bin 10', 'car 20', 'car 50' ] );
+	for ( const goal of [ null, { id: 'reach' }, { id: 'through' } ] ) assert.equal( wantedBy( goal ), null );
+
+} );
+
+test( 'parked cars are counted one by one, paid, and the next is another kind', () => {
 
 	const goals = createGoals( { pickPlace: () => PLACE } );
-	assert.equal( goals.next().id, 'parked' );
+	while ( goals.goal?.id !== 'parked' ) goals.next();
 	assert.equal( goals.goal.text, 'Smash 5 parked cars' );
 	for ( let i = 0; i < 4; i ++ ) assert.equal( goals.tell( { kind: 'hit', name: 'Parked car' } ), null );
 	assert.equal( goals.tell( { kind: 'hit', name: 'Bench' } ), null );
@@ -28,11 +63,11 @@ test( 'each kind can be done, asks for more the next time, and is kept', () => {
 
 	const events = {
 		parked: { kind: 'hit', name: 'Parked car' }, street: { kind: 'hit', name: 'Bin' }, air: { kind: 'air', seconds: 9 }, flip: { kind: 'trick', name: 'Backflip!' },
-		fast: { kind: 'speed', kmh: 230 }, stunt: { kind: 'stunt' }, lose: { kind: 'lost', level: 3 }, wreck: { kind: 'wreck' }, drive: { kind: 'drove', km: 0.7 },
+		fast: { kind: 'speed', kmh: 230 }, stunt: { kind: 'stunt' }, lose: { kind: 'lost', level: 3 }, wreck: { kind: 'wreck' }, through: { kind: 'hit', name: 'Through a building' }, build: { kind: 'built' }, drive: { kind: 'drove', km: 0.7 },
 	};
-	const goals = createGoals( { pickPlace: () => PLACE } );
+	const goals = createGoals( { pickPlace: () => PLACE, nextBuild: () => BAR } );
 	const asked = {};
-	for ( let i = 0; i < 80; i ++ ) {
+	for ( let i = 0; i < 100; i ++ ) {
 
 		const goal = goals.next();
 		( asked[ goal.id ] ??= [] ).push( goal.target );
@@ -45,7 +80,7 @@ test( 'each kind can be done, asks for more the next time, and is kept', () => {
 	assert.deepEqual( Object.keys( asked ).sort(), Object.keys( KINDS ).sort(), 'every kind came up' );
 	assert.deepEqual( asked.parked.slice( 0, 4 ), [ 5, 12, 25, 25 ] );
 	const again = createGoals( { saved: goals.save() } );
-	assert.equal( again.total, 80 );
+	assert.equal( again.total, 100 );
 	assert.equal( createGoals( { saved: { done: { parked: 'x' } } } ).total, 0 );
 
 } );

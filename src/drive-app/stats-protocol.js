@@ -39,6 +39,8 @@ const names = buckets => buckets.map( ( [ , name ] ) => name );
 // a place pinned, a drop-in started, driving, and its driving (not paused) passing each of DROVE's
 // seconds.
 export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_30m' ] ];
+// City Drive's steps between those: its first minutes are what's worked on (since 2026-12-22).
+export const CITY_DROVE = [ [ 30, 'drove_30s' ], [ 180, 'drove_3m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
 // The start test's halves (orrery-first.js's ARMS).
@@ -128,7 +130,7 @@ export const METRICS = {
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
 	// 'offer' and 'offer_open': City Drive offered where the real 3D Earth had no ground, and taken.
-	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'workshop', 'fitting', 'ramp', 'sights', 'sight_go', 'sight' ] ), most: 600 },
+	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.
@@ -137,6 +139,8 @@ export const METRICS = {
 	// What went wrong there, and what its page was doing as it went out of sight (as `left` is).
 	city_problem: { key: oneOf( CITY_PROBLEMS ), most: 10 },
 	city_left: { key: oneOf( CITY_LEFT ), most: 20 },
+	// How long the visit had driven there by then, as left_drove (its backs aren't counted).
+	city_left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 20 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and
@@ -232,9 +236,9 @@ function bucketOf( buckets, ms ) {
 }
 
 // The funnel's steps (DROVE) a visit's driving passes going from `before` to `after` seconds.
-export function droveSteps( before, after ) {
+export function droveSteps( before, after, steps = DROVE ) {
 
-	return DROVE.filter( ( [ seconds ] ) => before < seconds && after >= seconds ).map( ( [ , step ] ) => step );
+	return steps.filter( ( [ seconds ] ) => before < seconds && after >= seconds ).map( ( [ , step ] ) => step );
 
 }
 

@@ -68,7 +68,7 @@ import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
-import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
@@ -208,6 +208,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 		if ( away ) return;
 		away = true;
 		stats.add( 'city_left', window.cityLoad?.active || ( ! city && $( 'menu' ).hidden ) ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
+		stats.add( 'city_left_drove', leftDrove( droven ) );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
@@ -521,7 +522,7 @@ function nextTime() {
 
 }
 
-// How the city's drawn (styles.js): the Look chip, or K.
+// How the city's drawn (styles.js): the Look chip, or J.
 function nextLook( step = true ) {
 
 	if ( step ) styles.next();
@@ -747,6 +748,7 @@ function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
 	chase.heat( points );
+	stats.once( 'city', 'first_hit' );
 	you.hit( name );
 	workshop.hit( name );
 	// (Cars and the heavier things hurt the car a little too.)
@@ -1828,7 +1830,7 @@ function countDriving( dt ) {
 	stats.add( 'city', 'play', dt );
 	const before = droven;
 	droven += dt;
-	for ( const step of droveSteps( before, droven ) ) stats.once( 'city', step );
+	for ( const step of [ ...droveSteps( before, droven ), ...droveSteps( before, droven, CITY_DROVE ) ] ) stats.once( 'city', step );
 
 }
 
@@ -1851,7 +1853,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy, workshop: () => workshop } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -1866,10 +1868,11 @@ const workshop = createWorkshop( {
 		return out ? buildingTest( out.tile.footprints )( out.east, out.north ) : buildingTest( city.footprints )( east, north );
 
 	},
-	onWall: () => scoreHit( 'Through a building', 150 ),
+	onBuilt: () => you.built(),
+	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
 // The real places round you, a look at them (I), and the way there (sights.js).
-const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats } );
+const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1901,7 +1904,7 @@ renderer.setAnimationLoop( time => {
 
 	}
 
-	guard( 'workshop', () => workshop.update( camera ) );
+	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
 	guard( 'game', () => game.update( dt ) );
@@ -2054,7 +2057,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, workshop, sights, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

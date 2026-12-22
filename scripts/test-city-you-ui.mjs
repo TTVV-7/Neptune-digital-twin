@@ -36,7 +36,7 @@ async function open( options, port = PORT, visit = null ) {
 	page.on( 'console', m => m.type() === 'error' && ! /ERR_FAILED|Failed to load resource/.test( m.text() ) && errors.push( m.text() ) );
 	page.on( 'response', async res => /\/api\/(score|player)/.test( res.url() ) && res.status() >= 400 && errors.push( `${ res.url() } ${ res.status() } ${ res.request().postData() } ${ await res.text().catch( () => '' ) }` ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( base ) ? route.continue() : route.abort() );
-	await page.goto( `${ base }/city/?${ process.env.TEST_QUERY ?? 'trees=0&grass=0' }` );
+	await page.goto( `${ base }/city/?${ process.env.TEST_QUERY ?? 'trees=0&grass=0&loan=0' }` );
 	await page.waitForFunction( () => window.cityDrive && ! document.getElementById( 'menu' ).hidden, null, { timeout: 240000 } );
 	await page.evaluate( () => {
 
