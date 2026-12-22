@@ -40,10 +40,13 @@ import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildPlace } from './place.js';
+import { loadReady } from './ready-spots.js';
+import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
 import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
-import { droveSteps } from '../stats-protocol.js';
+import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol.js';
+import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
 import { buildGreenery, loadGreenery } from './greenery.js';
@@ -140,6 +143,56 @@ camera.position.set( 0, 400, 600 );
 camera.lookAt( 0, 0, 0 );
 
 let city = null; // { spec, group, colliders }
+// The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
+// CITY_VISIT). One opened straight here has none and counts nothing.
+const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ) } );
+{
+
+	// What the page was doing as it went out of sight, and back in sight after (the main game's `left`).
+	let away = false;
+	stats.onLeave( () => {
+
+		if ( away ) return;
+		away = true;
+		stats.add( 'city_left', window.cityLoad?.active || ! city ? 'loading' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
+
+	} );
+	document.addEventListener( 'visibilitychange', () => {
+
+		if ( document.visibilityState !== 'visible' || ! away ) return;
+		away = false;
+		stats.add( 'city_left', 'back' );
+
+	} );
+	renderer.domElement.addEventListener( 'webglcontextlost', () => stats.once( 'city_problem', 'graphics_lost' ) );
+
+}
+
+// How long opening the page took, once its cover's lifted (not a wait spent in another tab).
+let hiddenWhile = document.hidden;
+document.addEventListener( 'visibilitychange', () => { hiddenWhile ||= document.hidden; } );
+function countLoad() {
+
+	if ( hiddenWhile ) return;
+	const device = deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } );
+	stats.once( 'city_load', `${ device } ${ dropinBucket( performance.now() ) }` );
+
+}
+
+// Whether there's anything to draw for. Not while a city's being put together: drawing each half of it
+// behind the loading cover took longer than building it. Once it's whole a few frames are drawn there
+// (the graphics card gets its shaders ready), and no more until the cover's lifted.
+const view = {
+	opening: false, drawn: 0,
+	get hidden() { return this.opening || ( !! window.cityLoad?.active && this.drawn >= 3 ); },
+	// Settles when `frames` have been drawn (or after `most` ms: a tab in the background draws none).
+	async seen( frames, most = 8000 ) {
+
+		const until = performance.now() + most;
+		while ( this.drawn < frames && performance.now() < until ) await new Promise( resolve => setTimeout( resolve, 30 ) );
+
+	},
+};
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
 let outskirts = null, outskirtProps = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
@@ -229,6 +282,16 @@ const vehicles = ( await loadVehicles() ).filter( v => ! rideLocked( v ) );
 // (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
 fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
 fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
+// The ride picked in the main game (panel.js keeps it in this browser), else its first pick for anyone.
+{
+
+	let picked = null;
+	try { picked = localStorage.getItem( 'world-drive.vehicle' ); } catch { /* nowhere kept */ }
+	const ride = [ picked, DEFAULT_RIDE ].find( id => vehicles.some( v => v.id === id ) );
+	if ( ride ) $( 'ride' ).value = ride;
+
+}
+
 $( 'city' ).addEventListener( 'change', () => openCity( $( 'city' ).value ) );
 $( 'go' ).addEventListener( 'click', () => drive() );
 $( 'resume' ).addEventListener( 'click', () => resume() );
@@ -507,7 +570,10 @@ async function elevationPicture( url ) {
 
 }
 
-async function openCity( id ) {
+// hold: the cover stays up when it's done, with no word that it's ready (the arrival below lifts it once
+// the car's there and drawn).
+async function openCity( id, { hold = false } = {} ) {
+
 
 	const spec = ( id === 'place' ? placeSpec() : null ) ?? CITIES.find( c => c.id === id ) ?? CITIES[ 0 ];
 	// The keep-it-up game (city/index.html) covers the wait where it can; else the small note does.
@@ -516,15 +582,47 @@ async function openCity( id ) {
 	// Tell it how far along we are, and let the page breathe so its taps get through.
 	const stage = async ( value, label ) => { load?.progress( value, label ); if ( load?.active ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	$( 'go' ).disabled = true;
+	view.opening = true;
+	view.drawn = 0;
 	try {
 
 		await stage( 0.04, 'Fetching the map' );
 
-		let data;
+		// Everything that's fetched, asked for at once and side by side with the map, not one after
+		// another as each is come to below (each is kept, so asking here only starts it): the models,
+		// and a listed city's own side files, null for one it hasn't got. A built place has none.
+		for ( const start of [ loadModels, loadProps, loadCrowd, ...( spec.place ? [] : [ loadLandmarks ] ) ] ) start().catch( () => {} );
+		const side = async name => {
+
+			if ( spec.place ) return null;
+			try {
+
+				const res = await fetch( spec.file.replace( /\.json$/, `.${ name }.json` ) );
+				return res.ok ? await res.json() : null;
+
+			} catch {
+
+				return null;
+
+			}
+
+		};
+		const sides = Object.fromEntries( [ 'infill', 'more', 'lanes', 'passages', 'features', 'wires', 'streams' ].map( name => [ name, side( name ) ] ) );
+		// (loadShops and the rest answer for a missing file themselves.)
+		const later = promise => ( promise.catch( () => {} ), promise );
+		const asked = spec.place ? null : {
+			extras: later( loadExtras( spec.file ) ), shops: later( loadShops( spec.file ) ), walks: later( loadWalks( spec.file ) ),
+			crossings: later( loadCrossings( spec.file ) ), far: later( loadFar( spec.file ) ), trees: later( loadTrees( spec.file ) ),
+		};
+
+		let data, from = 'listed';
 		if ( spec.place ) {
 
-			const made = await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
+			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
+			const made = ( params.get( 'ready' ) !== '0' ? await loadReady( { ...spec.place, name: spec.name } ) : null )
+				?? await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
 			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
+			from = made.counts.ready ? 'ready' : 'built';
 			data = made.city;
 			// Its trees and greens by where in the world it is (looks.js).
 			spec.lookMade = placeLook( spec.place.lat, spec.place.lon, made.city.raised, made.city.dry );
@@ -560,58 +658,40 @@ async function openCity( id ) {
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
-		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' ? data.rails ?? [] : [] ] ) ) : await loadExtras( spec.file );
+		const extras = spec.place ? Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, key === 'rails' ? data.rails ?? [] : [] ] ) ) : await asked.extras;
 		// The houses made up along residential streets that OpenStreetMap has no buildings on
 		// (scripts/make-infill.py): more of the city's buildings, drawn as the mapped ones are.
-		try {
-
-			const res = await fetch( spec.file.replace( /\.json$/, '.infill.json' ) );
-			if ( res.ok ) data.buildings.push( ...await res.json() );
-
-		} catch { /* a city without them */ }
+		for ( const record of await sides.infill ?? [] ) data.buildings.push( record );
 		// The buildings OpenStreetMap hasn't got and other open maps have (Overture Maps: Microsoft's
 		// footprints, the city's own; scripts/make-more-buildings.py).
-		try {
+		{
 
-			const res = await fetch( spec.file.replace( /\.json$/, '.more.json' ) );
-			if ( res.ok ) {
+			const more = await sides.more;
+			if ( more ) {
 
-				for ( const record of await res.json() ) data.buildings.push( record );
+				for ( const record of more ) data.buildings.push( record );
 				data.moreCredit = ` · More buildings: Overture Maps Foundation (${ spec.moreSources ?? 'Microsoft' }), ODbL`;
 
 			}
 
-		} catch { /* a city without them */ }
+		}
+
 		// What the map says of each street's surface, lanes and turn lanes (scripts/make-lanes.py).
-		try {
-
-			const res = await fetch( spec.file.replace( /\.json$/, '.lanes.json' ) );
-			if ( res.ok ) data.lanes = await res.json();
-
-		} catch { /* streets as they were: asphalt, lines by their width */ }
+		// (Without them, streets as they were: asphalt, lines by their width.)
+		data.lanes = await sides.lanes ?? data.lanes;
 		// The streets that run through buildings and under roofs (scripts/make-passages.py): laid as
 		// streets, with the walls they cross left open (build.js) and the way inside lined (passages.js).
-		try {
+		const passages = await sides.passages;
+		if ( passages ) {
 
-			const res = await fetch( spec.file.replace( /\.json$/, '.passages.json' ) );
-			if ( res.ok ) {
+			data.passages = passages;
+			data.roads.push( ...passages.map( ( [ flat, width ] ) => [ flat, width, 'minor' ] ) );
 
-				data.passages = await res.json();
-				data.roads.push( ...data.passages.map( ( [ flat, width ] ) => [ flat, width, 'minor' ] ) );
-
-			}
-
-		} catch { /* a city without them */ }
+		}
 
 		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
 		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
-		let features = null;
-		try {
-
-			const res = await fetch( spec.file.replace( /\.json$/, '.features.json' ) );
-			if ( res.ok ) features = await res.json();
-
-		} catch { /* a city without them */ }
+		const features = await sides.features;
 		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
 		// walls: any building wholly under one is left out.
 		const canopies = ( features?.fuel ?? [] ).filter( f => f[ 5 ] === 1 );
@@ -630,22 +710,10 @@ async function openCity( id ) {
 
 		} ) );
 		// The overhead wires the map has (scripts/make-wires.py).
-		let wires = null;
-		try {
-
-			const res = await fetch( spec.file.replace( /\.json$/, '.wires.json' ) );
-			if ( res.ok ) wires = await res.json();
-
-		} catch ( err ) { /* a city without them */ }
+		const wires = await sides.wires;
 
 		// The running water the map has as lines (scripts/make-streams.py).
-		let streams = null;
-		try {
-
-			const res = await fetch( spec.file.replace( /\.json$/, '.streams.json' ) );
-			if ( res.ok ) streams = ( await res.json() ).streams;
-
-		} catch { /* a city without them */ }
+		const streams = ( await sides.streams )?.streams ?? null;
 		// What overrides what: a road, then a building, then what the map says a piece of ground is (a
 		// pitch, a green, a pool, a courtyard). Nothing loose (a park's tree, a table, a flower bed, a
 		// bin) is put on any of those; `claimed` is the last of them, for whatever scatters things.
@@ -664,13 +732,13 @@ async function openCity( id ) {
 		built.smash = startSmash( flung, built.heightAt, scoreHit );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
-		const shopList = await loadShops( spec.file );
+		const shopList = await ( asked?.shops ?? [] );
 		built.shops = buildShops( shopList, built.footprints, built.heightAt );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
 		await stage( 0.56, 'Laying the sidewalks' );
-		const walkData = await loadWalks( spec.file );
+		const walkData = await ( asked?.walks ?? null );
 		if ( walkData ) {
 
 			const box = hero ? new Box3().setFromObject( hero.scene ).expandByScalar( 2 ) : null;
@@ -717,13 +785,13 @@ async function openCity( id ) {
 		}
 
 		// Painted crossings where OpenStreetMap maps them.
-		const crossings = await loadCrossings( spec.file );
+		const crossings = await ( asked?.crossings ?? [] );
 		built.group.add( buildCrossings( crossings, built.heightAt, { onWalk: walkTest( walkData ), onStreet: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) );
 		// The streets as the traffic and the people walking use them.
 		const net = buildNet( data, crossings );
 		// The mountains and shores round it, out to the horizon.
 		await stage( 0.66, 'Shaping the mountains' );
-		const far = await loadFar( spec.file );
+		const far = await ( asked?.far ?? null );
 		if ( far ) built.group.add( buildFar( far, { haze: AIR } ) );
 		built.farCredit = far?.credit;
 		if ( shadows ) built.group.traverse( o => {
@@ -741,7 +809,7 @@ async function openCity( id ) {
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
 
-			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
+			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
 			outskirtProps = kinds;
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ) } );
 			built.group.add( props.group );
@@ -874,7 +942,7 @@ async function openCity( id ) {
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
-			built.colliders.add( buildLandmarks( data, await loadLandmarks(), { at: built.heightAt } ) );
+			built.colliders.add( buildLandmarks( data, data.landmarks?.every( l => l.code ) ? {} : await loadLandmarks(), { at: built.heightAt } ) );
 			useFastRaycast( built.colliders );
 
 		} catch ( err ) {
@@ -883,6 +951,11 @@ async function openCity( id ) {
 
 		}
 
+		// The lit screens of the squares known for them.
+		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch } );
+		if ( built.signs ) built.group.add( built.signs.group );
+
+		stats.add( 'city_from', from );
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
 		// Its lamps and shopfronts, for after dark.
 		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
@@ -919,14 +992,16 @@ async function openCity( id ) {
 
 	} catch ( err ) {
 
+		stats.add( 'city_problem', 'place_failed' );
 		console.error( 'City Drive: could not open', spec.id, err?.stack ?? err );
 		$( 'blurb' ).textContent = `Couldn't load ${ spec.name } (${ err.message }). Reload to try again.`;
 
 	} finally {
 
+		view.opening = false;
 		$( 'loading' ).hidden = true;
 		$( 'go' ).disabled = false;
-		load?.ready();
+		if ( ! hold ) load?.ready();
 
 	}
 
@@ -1330,12 +1405,18 @@ function afloat( dt ) {
 
 }
 
-// The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
-// CITY_VISIT). One opened straight here has none and counts nothing.
-const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ) } );
-let droven = 0;
+let droven = 0, still = 0;
 function countDriving( dt ) {
 
+	// (Where, too, as the main game's drop-ins are: its cell about a kilometre across, no closer.)
+	if ( ! droven && city?.data.origin ) {
+
+		const { lat, lon } = whereIs( driver.east, driver.north );
+		stats.dropped( 'earth', lat, lon );
+
+	}
+
+	still = Math.abs( driver.speed ) > 0.5 ? 0 : still + dt;
 	stats.once( 'city', 'driving' );
 	stats.add( 'city', 'play', dt );
 	const before = droven;
@@ -1372,6 +1453,7 @@ renderer.setAnimationLoop( time => {
 	models.update( dt );
 	updateWind( dt, driver.wind );
 	city?.grass?.update( camera );
+	city?.signs?.update( time / 1000 );
 	city?.props?.update( camera, driver, dt, east, north );
 	city?.smash?.update( driver, dt, east, north );
 	payHits();
@@ -1461,8 +1543,10 @@ renderer.setAnimationLoop( time => {
 		lights.sun.position.copy( target ).add( sunOffset );
 
 	}
+	if ( view.hidden ) return;
 	if ( look ) look.render();
 	else renderer.render( scene, camera );
+	view.drawn ++;
 
 } );
 
@@ -1537,15 +1621,24 @@ if ( place ) {
 	$( 'city' ).value = 'place';
 
 } else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
-await openCity( $( 'city' ).value );
 // (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
 const arriving = new URLSearchParams( location.search );
-if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {
+const straightIn = !! place && arriving.get( 'go' ) === '1';
+if ( straightIn && vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) $( 'ride' ).value = arriving.get( 'ride' );
+await openCity( $( 'city' ).value, { hold: straightIn } );
+if ( straightIn && city?.data?.id === 'place' ) {
 
-	if ( vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) $( 'ride' ).value = arriving.get( 'ride' );
-	window.cityLoad?.leave?.();
-	await drive().catch( () => {} );
+	// The cover's lifted on the car standing in a city that's already drawn, not on the first frame's wait.
+	window.cityLoad?.progress?.( 0.97, 'Starting the engine' );
+	view.opening = true;
+	await drive().catch( () => stats.add( 'city_problem', 'ride_failed' ) );
+	view.opening = false;
+	view.drawn = 0;
+	await view.seen( 2 );
 
 }
+
+if ( straightIn ) window.cityLoad?.leave?.();
+if ( city ) countLoad();
 
 if ( ! driver.active ) showMenu();

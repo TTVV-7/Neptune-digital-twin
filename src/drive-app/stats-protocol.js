@@ -62,6 +62,10 @@ export const LEFT_DROVE = [ [ 1, 'none' ], [ 60, 'under_1m' ], [ 600, '1_10m' ],
 export const LEFT_PROBLEM = 20;
 export const LEFT_IDLE = 30;
 export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < under )[ 1 ];
+// City Drive's: the place not opening, the ride not loading, the 3D graphics lost (a phone out of
+// memory); and what it was doing as its page went out of sight.
+export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost' ];
+export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
 const TABLET = 600;
@@ -122,7 +126,16 @@ export const METRICS = {
 	// City Drive (/city/, the free Earth): opened from the game (a pin's card, the used-up notice), and
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
-	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ] ), most: 600 },
+	// 'offer' and 'offer_open': City Drive offered where the real 3D Earth had no ground, and taken.
+	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open' ] ), most: 600 },
+	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
+	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
+	// open map on the spot, or one of its own listed cities.
+	city_load: { key: oneOf( DEVICES.flatMap( device => names( DROPIN_BUCKETS ).map( name => `${ device } ${ name }` ) ) ), most: 4 },
+	city_from: { key: oneOf( [ 'ready', 'built', 'listed' ] ), most: 10 },
+	// What went wrong there, and what its page was doing as it went out of sight (as `left` is).
+	city_problem: { key: oneOf( CITY_PROBLEMS ), most: 10 },
+	city_left: { key: oneOf( CITY_LEFT ), most: 20 },
 	// Searches made, by kind (SEARCHES), never what was typed.
 	search: { key: oneOf( SEARCHES ), most: 40 },
 	// The globe panel's quick row used (panel.js): Surprise me, or one of its famous spots; and

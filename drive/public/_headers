@@ -15,3 +15,5 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /fx/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/cities/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
