@@ -7789,6 +7789,18 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   up, not back lanes; Vancouver's is by neighbourhood, any other place is one. A quarter, a half, three
   quarters and all of one pay points. Driving only: not flying, sailing or walking. Tests:
   `npm run test:city-uncover`, `npm run test:city-uncover-ui`.
+- **Sights** (since 2026-12-22, `src/drive-app/city/sights.js`): real places round the car, anywhere on
+  Earth, each with its name, a fact and a way there. Once a drive has begun, a line at the top says how
+  many there are; I, or the Sights button, looks round them from over the car, one at a time. "Take me
+  there" draws a pink line down the streets to it, with a beam of light over it and the distance left;
+  "Jump there" sets the car down beside it. Arriving gives a stamp (500 points, and 3,000 for every
+  sight there; a jump gives the stamp only), then offers the next nearest. The other goals wait while a
+  sight is on. The places and facts are asked of English Wikipedia by the player's own browser (up to 12
+  within 3.5 km, or 10 km where there are few), sorted by how many languages write about each, and with
+  companies, events and places long gone left out, schools and stations last (`sight-rules.js`). With no answer the rest
+  of the game goes on without them. Stamps are kept in the browser (`world-drive.sights`). A place opened
+  by its numbers alone takes its name from the same answer. Tests: `npm run test:city-sights`,
+  `npm run test:city-sights-ui`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -7831,6 +7843,7 @@ deploy; a missing or unreadable file, or one over 45 days old, means the page bu
 City Drive also takes the ride last picked in the game (`world-drive.vehicle`), draws nothing while its
 cover is up but the last frames, and hangs made-up lit adverts on the walls of the squares known for them
 (`src/drive-app/city/signs.js`'s `SIGN_PLACES`: Times Square, Shibuya, Dotonbori, Piccadilly Circus).
+Times Square has a list of its own size: every front near the middle, up to six screens high.
 
 A visitor is a hash of their IP address with a random salt made each day (for IPv6, the address's
 first half, its /64: the block a home or a phone is given, so the billions of addresses in it are one
@@ -8138,7 +8151,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |

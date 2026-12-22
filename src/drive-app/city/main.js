@@ -86,6 +86,7 @@ import { couldNotOpen, createGuard, keepSpot, lastSpot } from './hold-up.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
+import { createSights } from './sights.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -1408,6 +1409,9 @@ function showChart( dt ) {
 
 	}
 
+	// The sights, and the way to the one being gone to.
+	sights.onMap( g, ( east, north ) => [ ( ( east - chart.west ) * chart.scale - left ) / reach * side, ( ( chart.north - north ) * chart.scale - top ) / reach * side ], side );
+
 	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = here.heading * Math.PI / 180;
 	g.save(); g.translate( cx, cy ); g.rotate( h );
 	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
@@ -1480,20 +1484,46 @@ function goToPick() {
 
 	const pick = world.pick;
 	if ( ! pick || ! city ) return;
-	const [ east, north ] = spotOf( pick.lat, pick.lon ), half = city.data.size[ 0 ] / 2;
-	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	toggleChart( false );
+	goTo( pick );
+
+}
+
+// (reach: how far off a street may be, m. A sight's middle can be a long way into its park.)
+function goTo( { lat, lon, name }, reach = 120 ) {
+
+	const [ east, north ] = spotOf( lat, lon ), half = city.data.size[ 0 ] / 2;
+	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	if ( inside || outskirts?.under( east, north ) ) {
 
-		const street = inside ? streetNear( east, north, 120 ) : null;
-		drive( { at: street ? [ street[ 0 ], street[ 1 ] ] : [ east, north ], heading: street ? street[ 2 ] : driver.heading } );
+		const at = streetsAt( east, north ), near = at?.lines.around( at.east, at.north, reach ) ?? [], street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
+		drive( { at: street ? [ street.east + east - at.east, street.north + north - at.north ] : [ east, north ], heading: street ? street.heading : driver.heading } );
 		return;
 
 	}
 
 	hud.flash?.( 'Building it…' );
-	const query = new URLSearchParams( { place: `${ pick.lat.toFixed( 5 ) },${ pick.lon.toFixed( 5 ) }`, name: pick.name ? pick.name[ 0 ].toUpperCase() + pick.name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
+	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: name ? name[ 0 ].toUpperCase() + name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
 	location.href = `/city/?${ query }`;
+
+}
+
+// A spot picked off the map, or by its latitude and longitude, is called what's round it once that's
+// known (sights.js): at the top of the menu, on the board, and in the address, for a link to it.
+function named( name ) {
+
+	const { spec } = city;
+	if ( ! spec.place || spec.named || ! /^(?:Somewhere|-?[\d.]+, -?[\d.]+)$/.test( spec.name ) ) return;
+	spec.named = true;
+	spec.name = name.slice( 0, 40 );
+	for ( const option of $( 'city' ).options ) if ( option.value === 'place' ) option.textContent = spec.name;
+	document.title = `${ spec.name } · City Drive · World Drive`;
+	const query = new URLSearchParams( location.search );
+	query.set( 'name', spec.name );
+	history.replaceState( null, '', `/city/?${ query }` );
+	uncover.lit.save();
+	uncover.opened();
+	hud.flash?.( spec.name );
 
 }
 
@@ -1719,11 +1749,13 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume() } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
 const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
+// The real places round you, a look at them (I), and the way there (sights.js).
+const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1735,7 +1767,7 @@ renderer.setAnimationLoop( time => {
 	timer.update( time );
 	const raw = timer.getDelta();
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-	quality.watch( raw, ! city || document.hidden || uncover.on );
+	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	guard( 'steering stick', () => steerStick.update() );
@@ -1759,6 +1791,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
+	guard( 'sights', () => { if ( sights.on ) sights.look( dt ); } );
 	guard( 'wind', () => updateWind( dt, driver.wind ) );
 	guard( 'grass', () => city?.grass?.update( camera ) );
 	guard( 'signs', () => city?.signs?.update( time / 1000 ) );
@@ -1826,6 +1859,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
+	guard( 'sights', () => sights.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE } ) );
@@ -1904,7 +1938,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, sights, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

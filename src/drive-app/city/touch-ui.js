@@ -116,9 +116,8 @@ export function createTouchUi( { hud, vehicles, toast, locked = () => [], onRide
 		tray.append( swap );
 		for ( const name of [ 'out', 'horn' ] ) tray.append( document.querySelector( `[data-do="${ name }"]` ) );
 		tray.append( $( 'weather' ), $( 'time' ) );
-		// (The way back to the globe, where there's a button for it.)
-		const globe = document.querySelector( '#side [data-do="globe"]' );
-		if ( globe ) tray.append( globe );
+		// (The sights, and the way back to the globe, where there's a button for it.)
+		for ( const name of [ 'sights', 'globe' ] ) { const button = document.querySelector( `#side [data-do="${ name }"]` ); if ( button ) tray.append( button ); }
 		watchHudIcons( $( 'hud' ) );
 		fillHudIcons( tray );
 		fillHudIcons( $( 'touch-help' ) );
