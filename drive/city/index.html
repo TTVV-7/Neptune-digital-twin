@@ -67,6 +67,8 @@
 			#menu a { color: #9fd3ff; }
 			/* (A touch screen's own parts of the page: see the end.) */
 			#rides, #tray, #touch-help, #menu-credits, .for-touch { display: none; }
+			/* A game controller's buttons (gamepad.js), listed while one's connected, and where its D-pad is. */
+			body[data-input='pad'] #menu :focus { outline: 3px solid #9fd3ff; outline-offset: 2px; }
 			#settings { margin-top: 14px; }
 			#settings summary { cursor: pointer; font-size: 13px; color: #9fd3ff; }
 			#menu #settings label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: #dbe5ec; }
@@ -80,7 +82,7 @@
 			#side button { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
 			#side button:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			#side kbd { font: 700 10px ui-monospace, monospace; opacity: 0.7; }
-			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 7; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
+			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 9; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
 			#note[hidden] { display: none; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
@@ -151,7 +153,7 @@
 			#foot .walk-keys { position: fixed; left: 50%; bottom: calc( 32px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba( 0, 0, 0, 0.45 ); color: #fff; font: 500 12px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 			#foot .walk-keys kbd { margin: 0 1px; }
 			#foot .walk-stick, #foot .walk-buttons { display: none; }
-			body.touch #foot .walk-keys { display: none; }
+			body.touch #foot .walk-keys, body[data-input='pad'] #foot .walk-keys { display: none; }
 			body.touch #foot .walk-stick { display: block; position: fixed; left: calc( 28px + env( safe-area-inset-left, 0px ) ); bottom: calc( 28px + env( safe-area-inset-bottom, 0px ) ); width: 130px; height: 130px; border-radius: 50%; background: rgba( 255, 255, 255, 0.12 ); border: 2px solid rgba( 255, 255, 255, 0.35 ); touch-action: none; z-index: 5; }
 			#foot .walk-stick-knob { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: rgba( 255, 255, 255, 0.55 ); pointer-events: none; }
 			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }
@@ -348,8 +350,13 @@
 			body.touch #touch-help { order: 7; display: block; }
 			body.touch #menu .globe { order: 8; font-size: 13px; }
 			body.touch #menu #menu-credits { order: 9; display: block; min-height: 44px; margin: -8px 0 0; padding: 0; background: none; color: #9fd3ff; font-weight: 400; font-size: 13px; text-align: left; }
-			body.touch #menu .buttons { order: 10; position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px 16px; background: linear-gradient( rgba( 11, 18, 29, 0 ), rgb( 11, 18, 29 ) 14px ); }
-			body.touch #menu .buttons button { min-height: 54px; font-size: 18px; font-weight: 700; border-radius: 14px; }
+			/* (The leaderboard, your account and the globe: smaller, over the credits.) */
+			body.touch #menu .more { order: 8; flex-wrap: wrap; margin: 0; }
+			body.touch #menu .more button { flex: 1 1 28%; min-height: 48px; padding: 6px 8px; border-radius: 12px; font-size: 14px; line-height: 1.15; }
+			body.touch #menu .controls { order: 7; display: flex; gap: 8px; }
+			body.touch #menu .controls button { min-height: 44px; }
+			body.touch #menu .buttons:not( .more ) { order: 10; position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px 16px; background: linear-gradient( rgba( 11, 18, 29, 0 ), rgb( 11, 18, 29 ) 14px ); }
+			body.touch #menu .buttons:not( .more ) button { min-height: 54px; font-size: 18px; font-weight: 700; border-radius: 14px; }
 			body.touch #menu.paused #go { background: #2c3b49; color: #eef2f5; font-size: 16px; }
 			body.touch #menu.paused #resume { flex: 1.6; background: #ffd60a; color: #071018; }
 			body.touch #menu button:active:not( :disabled ) { filter: brightness( 0.85 ); }
@@ -374,11 +381,12 @@
 			@media ( max-height: 480px ) {
 				body.touch #menu:not( [hidden] ) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; align-items: start; }
 				body.touch #menu { max-width: 760px; padding: 0 16px 10px; }
-				body.touch #menu :is( header, .buttons ) { order: 0; position: sticky; top: 0; bottom: auto; z-index: 2; box-sizing: border-box; height: 72px; background: rgb( 11, 18, 29 ); }
+				body.touch #menu :is( header, .buttons:not( .more ) ) { order: 0; position: sticky; top: 0; bottom: auto; z-index: 2; box-sizing: border-box; height: 72px; background: rgb( 11, 18, 29 ); }
 				body.touch #menu header { align-content: center; margin-left: -16px; padding-left: 16px; margin-right: -18px; }
 				body.touch #menu .sub { font-size: 12px; -webkit-line-clamp: 1; padding-right: 18px; }
-				body.touch #menu .buttons { margin: 0 -16px 0 0; padding: 11px 16px 11px 0; }
-				body.touch #menu .buttons button { min-height: 0; padding: 0 8px; }
+				body.touch #menu .more { grid-column: 1 / -1; }
+				body.touch #menu .buttons:not( .more ) { margin: 0 -16px 0 0; padding: 11px 16px 11px 0; }
+				body.touch #menu .buttons:not( .more ) button { min-height: 0; padding: 0 8px; }
 				body.touch #menu .for-ride { grid-column: 1 / -1; }
 				body.touch #menu #rides button { height: 88px; }
 				body.touch #rides :is( img, svg ) { height: 52px; }
@@ -554,6 +562,7 @@
 				<label><input type="checkbox" data-set="music" /> Music <input type="range" data-level="music" min="0" max="100" step="5" aria-label="Music volume" /></label>
 				<label><input type="checkbox" data-set="engine" /> Engine sounds <input type="range" data-level="engine" min="0" max="100" step="5" aria-label="Engine volume" /></label>
 				<label><input type="checkbox" data-set="horn" /> Horn</label>
+				<label><input type="checkbox" data-set="steer-help" /> Steering help: straightens up along the street</label>
 				<label><input type="checkbox" data-set="camera-fx" /> Camera effects</label>
 				<label><input type="checkbox" data-set="pads" /> Boost pads on the road</label>
 				<label><input type="checkbox" data-set="tricks" /> Trick mode: bounce off walls</label>
@@ -574,7 +583,8 @@
 					<dt><svg viewBox="0 0 24 24" aria-label="More"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></dt><dd>Walk with a jetpack, horn, weather, time of day</dd>
 				</dl>
 			</details>
-			<p class="keys for-keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<!-- All the keys in a card of their own, and the first drive's hints again (coach.js). -->
+			<p class="keys controls"><button type="button" id="keys-open">All the controls</button><button type="button" id="tips-again">Show the tips again</button></p>
 			<p class="keys globe">Or <a href="/" class="to-globe">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
 			<button type="button" id="menu-credits">Map data and credits</button>
 		</div>
