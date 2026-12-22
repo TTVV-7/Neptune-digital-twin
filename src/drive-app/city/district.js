@@ -169,6 +169,10 @@ export class Solid {
 }
 
 // Many copies of one shape, a mesh per 200 m square.
+// (The yards' shapes, each made once, however many squares have yards: dress.js.)
+const shapes = new Map();
+const shapeOf = ( name, make ) => { if ( ! shapes.has( name ) ) shapes.set( name, make() ); return shapes.get( name ); };
+
 export class Copies {
 
 	constructor( geometry, material, size = CELL ) {
@@ -518,9 +522,9 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	if ( track.size ) group.add( track.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'rails' ) );
 
 	// --- the houses' yards ---------------------------------------------------------------
-	const box = new Copies( new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new MeshLambertMaterial() );
-	const shrub = LEAVES ? new Copies( bush( 1, 0xffffff, 0, 0.55, 0 ), paintedMaterial() )
-		: new Copies( new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ), new MeshLambertMaterial( { flatShading: true } ) );
+	const box = new Copies( shapeOf( 'box', () => new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ) ), new MeshLambertMaterial() );
+	const shrub = LEAVES ? new Copies( shapeOf( 'shrub', () => bush( 1, 0xffffff, 0, 0.55, 0 ) ), paintedMaterial() )
+		: new Copies( shapeOf( 'shrub', () => new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ) ), new MeshLambertMaterial( { flatShading: true } ) );
 	const cars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ) );
 	// The fences, walls and hedges: their real shapes near (fences.js), plain boxes further out.
 	const plain = new Copies( box.geometry, box.material, FENCE_CELL );
@@ -531,7 +535,7 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 		if ( ! styled[ style ] ) {
 
 			const leafy = LEAVES && ( style === 'hedge' || style === 'bush' );
-			styled[ style ] = new Copies( FENCE_STYLES[ style ].make(), leafy ? paintedMaterial() : new MeshLambertMaterial( { vertexColors: true } ), FENCE_CELL );
+			styled[ style ] = new Copies( shapeOf( style, FENCE_STYLES[ style ].make ), leafy ? paintedMaterial() : new MeshLambertMaterial( { vertexColors: true } ), FENCE_CELL );
 			styled[ style ].smash = FENCE_STYLES[ style ].smash;
 
 		}

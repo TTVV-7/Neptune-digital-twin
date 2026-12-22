@@ -239,7 +239,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let outskirts = null, outskirtProps = null, hillsFor = null;
+let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
@@ -550,7 +550,7 @@ function light( dt ) {
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
 	// (And in a tunnel.)
 	const night = Math.max( daytime.state.night, weather.state.kind === 'storm' ? 0.35 * weather.state.shown : 0, 0.55 * below.state.dark );
-	setNight( { night, wet: weather.wet, renderer, reach: scene.fog.far, glowing: [ city?.lights?.heads, moving.points ] } );
+	setNight( { night, wet: weather.wet, renderer, reach: scene.fog.far, glowing: [ ...city?.lights?.glowing ?? [], moving.points ] } );
 	for ( const material of city?.glowing ?? [] ) material.emissiveIntensity = night * 1.6;
 	moving.begin( camera );
 	if ( night > 0.01 ) {
@@ -1083,11 +1083,11 @@ async function openCity( id, { hold = false } = {} ) {
 		// machines, trains.
 		try {
 
-			const models = await loadModels();
+			const models = outskirtModels = await loadModels();
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
-			built.walkers = buildWalkers( await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
+			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
@@ -1214,7 +1214,9 @@ async function openCity( id, { hold = false } = {} ) {
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
 				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
-				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture, plant: ( square, at, near ) => outskirtProps && city?.props?.thin ? buildProps( square, outskirtProps, { at, roadsNear: near, nearestRoad: () => null, look: lookOf( spec ), wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } } } ) : null } );
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
+					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
+					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
 
 			}
 
@@ -1787,7 +1789,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
 	guard( 'wind', () => updateWind( dt, driver.wind ) );
-	guard( 'grass', () => city?.grass?.update( camera ) );
+	guard( 'grass', () => { city?.grass?.over( outskirts?.lawn( - camera.position.x, camera.position.z ) ?? null ); city?.grass?.update( camera ); } );
 	guard( 'signs', () => city?.signs?.update( time / 1000 ) );
 	if ( touch && city?.props ) city.props.reach.far = DRAW_RANGE * 0.73;
 	guard( 'props', () => city?.props?.update( camera, driver, dt, east, north ) );
@@ -1855,7 +1857,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'uncover', () => uncover.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
-	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE } ) );
+	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'car park doors', () => { if ( city?.parking ) openNear( city.parking.parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {
@@ -1882,7 +1884,7 @@ renderer.setAnimationLoop( time => {
 	} );
 	guard( 'light', () => light( dt ) );
 	guard( 'shine', () => shine.update() );
-	guard( 'car shadows', () => underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked ) );
+	guard( 'car shadows', () => underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked, outskirts?.parked ) );
 	sky.dome.position.copy( camera.position );
 	if ( shadows && lights.sun.castShadow ) {
 

@@ -892,6 +892,9 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 	const list = fronts.map( ( { at: spot, out, right, t0, t1, room, kind, door, real, shut } ) => ( { at: spot, out, right, width: t1 - t0, room, kind, door, real, shut } ) );
 	if ( place ) console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length } ) );
 	return {
+		// (The signs' picture and the fronts' shapes, let go of: the pictures inside are every shop's.)
+		bytes: canvas.width * canvas.height * 4 * 2.3,
+		dispose() { names.dispose(); group.traverse( o => o.geometry?.dispose() ); },
 		group, update, count: fronts.length, fronts: list, region, before,
 		// Where each one's light falls: the sidewalk a metre and a half before it.
 		lights: list.map( ( { at: [ e, n ], out: [ x, y ], width } ) => [ e + x * 1.5, n + y * 1.5, width ] ),

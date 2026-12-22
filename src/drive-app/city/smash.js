@@ -102,6 +102,16 @@ let current = null;
 // The city's, while it's being built and driven (models.js asks).
 export const smashing = () => current;
 
+// Runs `build` with what it places going to `smash`, not to the city's own (dress.js: a square past the
+// first has its own places, in its own metres).
+export function smashWith( smash, build ) {
+
+	const was = current;
+	current = smash;
+	try { return build(); } finally { current = was; }
+
+}
+
 // district.js's Copies.build() hands every mesh it makes here: its copies are things to hit if
 // the Copies has a `smash` name that's in the table.
 export function register( copies, mesh, list ) {
@@ -136,7 +146,8 @@ function boxOf( geometry ) {
 export function startSmash( group, at, onScore = () => {} ) {
 
 	const grid = new Map(), flying = new Set(), down = new Set();
-	const crash = createCrashFx( { parent: group } );
+	// (Made at the first car hit: every square past a built place's first has a smash of its own.)
+	let crash = null;
 	// (For the tests and for looking: the things within `reach` m of a spot.)
 	const near = ( e, n, reach = 30 ) => {
 
@@ -146,7 +157,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 
 	};
 
-	const api = { add, update, score, near, isDown: ( e, n ) => down.has( e * 4096 + n ), version: 0, count: 0, hits: 0, dispose };
+	const api = { add, update, score, near, isDown: ( e, n ) => down.has( e * 4096 + n ), version: 0, count: 0, hits: 0, kept: null, forget, dispose };
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
@@ -159,6 +170,24 @@ export function startSmash( group, at, onScore = () => {} ) {
 		if ( ! list ) grid.set( key, list = [] );
 		list.push( item );
 		api.count ++;
+		api.kept?.push( item );
+
+	}
+
+	// (Those of things put away again: dress.js. kept: while it's a list, whatever's added is put on it too.)
+	function forget( items ) {
+
+		const gone = new Set( items );
+		for ( const key of new Set( items.map( item => `${ tile( item.e ) },${ tile( item.n ) }` ) ) ) {
+
+			const left = ( grid.get( key ) ?? [] ).filter( item => ! gone.has( item ) );
+			if ( left.length ) grid.set( key, left ); else grid.delete( key );
+
+		}
+
+		for ( const piece of flying ) if ( gone.has( piece.item ) ) { clear( piece ); flying.delete( piece ); }
+		for ( const item of items ) if ( item.down ) down.delete( item.e * 4096 + item.n );
+		api.count -= items.length;
 
 	}
 
@@ -244,7 +273,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 		flying.add( { item, body, mesh, velocity, spin, rest, age: 0, lying: false } );
 		if ( flying.size > MOST ) for ( const piece of flying ) if ( piece.body ) { clear( piece ); break; }
 
-		if ( vehicle ) crash.burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 40, bus: item.name === 'truck' } );
+		if ( vehicle ) ( crash ??= createCrashFx( { parent: group } ) ).burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 40, bus: item.name === 'truck' } );
 		if ( Number.isFinite( car.speed ) ) car.speed *= 1 - loss;
 		if ( points ) onScore( label, points ), api.hits ++;
 
@@ -301,7 +330,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 
 		}
 
-		crash.update?.( dt );
+		crash?.update?.( dt );
 		for ( const piece of flying ) {
 
 			const { item, body, velocity, spin } = piece;
@@ -378,7 +407,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 	function dispose() {
 
 		flying.forEach( clear );
-		crash.clear?.();
+		crash?.clear?.();
 		if ( current === api ) current = null;
 
 	}

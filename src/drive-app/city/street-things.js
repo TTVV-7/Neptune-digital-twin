@@ -14,7 +14,10 @@ import { box, bush, drum, part } from './rooftops.js';
 
 const WHITE = 0xffffff, DARK = 0x2b2e31, IRON = 0x1f2428;
 
-export function streetKit() {
+// (Made once: the squares past a built place's first, dress.js, use the same shapes.)
+let streetKitMade = null;
+export const streetKit = () => streetKitMade ??= makeStreetKit();
+function makeStreetKit() {
 
 	const fruit = [ 0xc8301e, 0xe8862a, 0x7aa83a, 0xe8c838, 0x5a2a4a, 0xd8483a, 0x4f8f3f, 0xf0d060 ];
 	const crate = ( x, y, z, k ) => [ part( new BoxGeometry( 0.52, 0.16, 0.4 ), 0xb08a58, x, y, z, 0.32 ), part( new BoxGeometry( 0.44, 0.1, 0.33 ), fruit[ k % 8 ], x, y + 0.08, z + 0.02, 0.32 ),

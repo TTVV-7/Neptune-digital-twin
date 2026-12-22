@@ -55,19 +55,21 @@ export function carShadows() {
 	return {
 		mesh,
 		// Each frame: under the traffic (traffic.js's cars), and the parked cars (models.js's squares of them),
-		// which are looked through again only as the camera's moved on.
-		update( camera, cars = [], squares = [] ) {
+		// which are looked through again only as the camera's moved on. more: [ { squares, dx, dy } ], the
+		// parked cars of the squares past a built place's first (dress.js), in their own metres.
+		update( camera, cars = [], squares = [], more = [] ) {
 
 			const east = - camera.x, north = camera.z;
-			if ( ! from || Math.hypot( from.x - camera.x, from.z - camera.z ) > 8 || from.squares !== squares.length ) {
+			if ( ! from || Math.hypot( from.x - camera.x, from.z - camera.z ) > 8 || from.squares !== squares.length || from.more !== more.length ) {
 
-				from = { x: camera.x, z: camera.z, squares: squares.length };
+				from = { x: camera.x, z: camera.z, squares: squares.length, more: more.length };
 				parked = [];
-				for ( const square of squares ) {
+				for ( const { squares: list, dx, dy } of [ { squares, dx: 0, dy: 0 }, ...more ] ) for ( const square of list ) {
 
-					if ( Math.max( Math.abs( square.x - camera.x ), Math.abs( square.z - camera.z ) ) > REACH + square.half ) continue;
-					square.list.forEach( ( [ e, y, n, heading, , size = 1, pitch = 0 ], i ) => {
+					if ( Math.max( Math.abs( square.x - dx - camera.x ), Math.abs( square.z + dy - camera.z ) ) > REACH + square.half ) continue;
+					square.list.forEach( ( [ le, y, ln, heading, , size = 1, pitch = 0 ], i ) => {
 
+						const e = le + dx, n = ln + dy;
 						const far = Math.hypot( e - east, n - north );
 						if ( far < REACH ) parked.push( { far, e, y, n, heading, pitch, size, square, i } );
 
