@@ -1,8 +1,9 @@
 import { HttpError, isObject, json, readJson } from '../http.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../../src/drive-app/catalog.js';
+import { TRICK, isCityTrick } from '../../src/drive-app/city-board.js';
 import { checkRide } from './achievements.js';
 import { BOARD_CACHE, PERIODS, boardKey, dateOf, forgetBoards } from './boards.js';
-import { BOARD_WORLDS, cleanPlace, placeKey, worldOfPlace } from './names.js';
+import { BOARD_WORLDS, CITY, cleanPlace, placeKey, worldOfPlace } from './names.js';
 import { PLAYER_ID, authenticate, credentials, database, takeTurn } from './players.js';
 import { setting } from './settings.js';
 import { hasPass, supporterEmails } from './supporter.js';
@@ -64,13 +65,8 @@ const SCORES_DAILY = 1500;
 // A UTC day (ms): DriveLimits' days end at its midnights.
 const DAY = 24 * 60 * 60 * 1000;
 export const VEHICLES = new Set( [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDES, ...DRIVE_CARS, ...PASS_RIDES ] );
-// The tricks of a run's best jump, as drive.js names them (tricksOf), joined with " + "; and a
-// plane's (src/plane-tricks.js): its rolls are barrel rolls, and its loops "Loop!" or "Outside
-// loop!", two at most in a pass (×2), which is all the page scores. (Its other limits, three rolls
-// a pass, repeats worth less and height worth less, are the page's: a plane's barrel roll can't be
-// told from a car's here, the same trust as every car trick.) And the giant ball's on Ceres (src/
-// drive-app/ball-rules.js's TRICKS): a hit, an air touch, a big kick, a goal.
-export const TRICK = /^(?:(\d{3,5}) Spin!|(?:Back|Front)flip(?:!| ×\d{1,3})|Barrel roll(?:!| ×\d{1,3})|(?:Outside loop|Loop)(?:!| ×2)|Dash(?:!| ×2)|Wall bounce(?: ×\d{1,3})?|Big air \d{1,3}\.\d s|Ball hit|Air touch|Big kick|Goal)$/;
+// The car's tricks a run may name (city-board.js, which the page's City Drive shares).
+export { TRICK };
 const MAX_TRICKS = 120;
 // Kept: the log, and the day and week boards, for this long (ms). (The admin page's scores a day
 // come from the log, so go back this far: stats.js.)
@@ -78,7 +74,7 @@ export const KEEP = 35 * 24 * 60 * 60 * 1000;
 const TOP = 20;
 
 // POST /api/score { id, secret, score, tricks, place, vehicle, airTime, runSeconds, visit }:
-// { best, rank, isNewBest } for the all-time board, and the same as `today` and `week`. (A run's XP
+// { best, rank, isNewBest } for the all-time board (City Drive's own, for a run there), and the same as `today` and `week`. (A run's XP
 // comes with the page's reports, progress.js, whether the leaderboard takes it or not.)
 export async function postScore( { request, env, url, limits, now } ) {
 
@@ -134,8 +130,11 @@ export async function postScore( { request, env, url, limits, now } ) {
 
 	// The player's best on each board it's on: this period anywhere, at its place, and on its world
 	// ('@moon': no place's key starts with @, names.js's PLACE).
+	// City Drive's go on its own board and its place's only: smashing up a street is worth more than any
+	// stunt elsewhere, so on the board for anywhere they'd bury everyone else's.
 	const world = `@${ worldOfPlace( run.place ) }`;
-	const boards = Object.values( PERIODS ).flatMap( period => [ [ period( now ), '' ], [ period( now ), run.placeKey ], [ period( now ), world ] ] );
+	const main = world === `@${ CITY }` ? world : '';
+	const boards = Object.values( PERIODS ).flatMap( period => [ ...main ? [] : [ [ period( now ), '' ] ], [ period( now ), run.placeKey ], [ period( now ), world ] ] );
 	const results = await db.batch( [
 		...boards.map( ( [ period, place ] ) => db.prepare( `INSERT INTO best_scores ( player_id, period, place_key, score, tricks, place, vehicle, air_time, created_at ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ? )
 			ON CONFLICT ( player_id, period, place_key ) DO UPDATE SET score = excluded.score, tricks = excluded.tricks, place = excluded.place,
@@ -158,12 +157,12 @@ export async function postScore( { request, env, url, limits, now } ) {
 	}
 
 	const standing = await db.prepare( `SELECT b.period, b.score, ( SELECT COUNT(*) FROM best_scores o WHERE ${ ahead( 'o', 'b' ) } ) + 1 AS rank
-		FROM best_scores b WHERE b.player_id = ? AND b.place_key = '' AND b.period IN ( ?, ?, ? )` ).bind( id, ...boards.filter( ( [ , place ] ) => ! place ).map( ( [ period ] ) => period ) ).all();
+		FROM best_scores b WHERE b.player_id = ? AND b.place_key = ? AND b.period IN ( ?, ?, ? )` ).bind( id, main, ...boards.filter( ( [ , place ] ) => place === main ).map( ( [ period ] ) => period ) ).all();
 	const answer = {};
 	for ( const [ name, period ] of Object.entries( PERIODS ) ) {
 
 		const row = standing.results.find( r => r.period === period( now ) );
-		answer[ name ] = { best: row?.score ?? 0, rank: row?.rank ?? null, isNewBest: changed.some( ( [ p, place ] ) => p === period( now ) && ! place ) };
+		answer[ name ] = { best: row?.score ?? 0, rank: row?.rank ?? null, isNewBest: changed.some( ( [ p, place ] ) => p === period( now ) && place === main ) };
 
 	}
 
@@ -268,20 +267,22 @@ function checkRun( body ) {
 	if ( typeof runSeconds !== 'number' || ! ( runSeconds > 0 ) || runSeconds > VISIT_HOURS * 3600 ) throw bad();
 	if ( typeof airTime !== 'number' || ! ( airTime >= 0 ) || airTime > Math.min( runSeconds, MAX_AIR ) ) throw bad();
 	if ( typeof vehicle !== 'string' || ! VEHICLES.has( vehicle ) ) throw bad();
-	const tricks = checkTricks( body.tricks );
 	const place = cleanPlace( body.place );
+	const tricks = place && checkTricks( body.tricks, worldOfPlace( place ) === CITY );
 	if ( ! tricks || ! place ) throw bad();
 	return { score, runSeconds: Math.ceil( runSeconds ), airTime: Math.round( airTime * 10 ) / 10, vehicle, tricks, place, placeKey: placeKey( place ) };
 
 }
 
-function checkTricks( value ) {
+// (city: a run in City Drive, where what's knocked over counts too, city-board.js.)
+function checkTricks( value, city = false ) {
 
 	if ( typeof value !== 'string' || ! value || value.length > MAX_TRICKS ) return null;
 	const parts = value.split( ' + ' );
 	if ( parts.length > 5 ) return null;
 	const good = parts.every( part => {
 
+		if ( city && isCityTrick( part ) ) return true;
 		const match = part.match( TRICK );
 		return match && ( ! match[ 1 ] || Number( match[ 1 ] ) % 180 === 0 );
 

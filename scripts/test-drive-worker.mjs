@@ -724,6 +724,7 @@ describe( 'A place\'s world', () => {
 		assert.equal( worldOfPlace( 'Mars, Pennsylvania' ), 'earth' );
 		assert.equal( worldOfPlace( 'Ceres, California' ), 'earth' );
 		assert.equal( worldOfPlace( 'Moonbeam Café' ), 'earth' );
+		assert.equal( worldOfPlace( 'Vancouver (City Drive)' ), 'city' );
 		assert.equal( worldOfPlace( 'Furka Pass' ), 'earth' );
 
 	} );
@@ -1383,6 +1384,26 @@ describe( 'World Drive leaderboard', () => {
 
 	} );
 
+	test( 'City Drive\'s scores go on its own board and its place\'s, never on the one for anywhere, and only there do its smashes count', async () => {
+
+		const smasher = await player( 'Smasher' );
+		const run = { score: 987654320, tricks: '3 × Parked car + Lost the police ★★ + Backflip!', place: 'Vancouver (City Drive)', runSeconds: 9000 };
+		const later = { after: 9000 * SECOND };
+		const posted = await score( smasher, run, later );
+		assert.equal( posted.status, 200, posted.text );
+		// Where it stands is on City Drive's board.
+		assert.deepEqual( [ posted.json.rank, posted.json.isNewBest, posted.json.today.rank ], [ 1, true, 1 ] );
+		const time = NOON + 3 * HOUR;
+		assert.deepEqual( await names( { period: 'all', world: 'city' }, time ), [ 'Smasher 987654320' ] );
+		assert.deepEqual( await names( { period: 'today', place: 'vancouver (city drive)' }, time ), [ 'Smasher 987654320' ] );
+		assert.equal( ( await board( { period: 'all', world: 'city' }, time ) ).json.rows[ 0 ].world, 'city' );
+		for ( const query of [ {}, { world: 'earth' } ] ) assert.ok( ! ( await names( { period: 'all', ...query }, time ) ).some( row => row.startsWith( 'Smasher' ) ) );
+		// A smash isn't a trick anywhere else, nor are words the game wouldn't write one in City Drive.
+		assert.equal( ( await score( smasher, { ...run, score: 500, place: 'Furka Pass' }, { after: 9020 * SECOND } ) ).status, 400 );
+		assert.equal( ( await score( smasher, { ...run, score: 500, tricks: 'Visit example' }, { after: 9040 * SECOND } ) ).status, 400 );
+
+	} );
+
 	test( 'a world that isn\'t one is turned away, and a place wins over a world', async () => {
 
 		const at = LATER + HOUR;
@@ -2011,6 +2032,8 @@ describe( 'World Drive Supporter Pass', () => {
 
 		}
 
+		// A page opened straight at City Drive: the same token, counted as that.
+		assert.match( ( await ask( { globe: true, start: 'city' } ) ).json.visit, /^v1\.[A-Za-z0-9_-]{21}m\./ );
 		// A free world's link wins over globe: true (its own kind).
 		assert.equal( ( await ask( { globe: true, world: 'moon' } ) ).json.world, 'moon' );
 		// Then the Earth's drives from the globe: the caps as ever (8 a visitor in this suite), the key,
@@ -2034,9 +2057,9 @@ describe( 'World Drive Supporter Pass', () => {
 
 		};
 		for ( let tries = 0; tries < 30 && added()[ 'visit_kind:moon_visitor_cap' ] !== 1; tries ++ ) await new Promise( resolve => setTimeout( resolve, 100 ) );
-		// Eleven pages (ten globes and the Moon's link), not twenty: the Earth drives and the one over
+		// Twelve pages (ten globes, City Drive and the Moon's link), not twenty-one: the Earth drives and the one over
 		// the cap were each a page already counted.
-		assert.deepEqual( added(), { 'visit:all': 11, 'visit_kind:globe': 10, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
+		assert.deepEqual( added(), { 'visit:all': 12, 'visit_kind:globe': 10, 'visit_kind:city': 1, 'visit_kind:moon_link': 1, 'visit_kind:earth': 8, 'visit_kind:moon_visitor_cap': 1 } );
 
 	} );
 
@@ -5965,7 +5988,7 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'goal', 'board', 'you', 'globe' ], quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),

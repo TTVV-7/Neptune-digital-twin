@@ -520,7 +520,8 @@ async function visit( { request, env, url, ctx, limits, now } ) {
 	// the globe's visit asks for it).
 	if ( body.globe === true ) {
 
-		ctx?.waitUntil?.( countVisit( env, now, 'globe', { country } ) );
+		// (One opened straight at City Drive, which has no globe: counted as that.)
+		ctx?.waitUntil?.( countVisit( env, now, body.start === 'city' ? 'city' : 'globe', { country } ) );
 		const { admin } = await whoIsVisiting( { request, env, url, now }, { supporter: false } );
 		return json( { free: true, globe: true, world: EARTH, visit: await makeVisit( env, now, admin ? 'owner' : 'free' ) } );
 
