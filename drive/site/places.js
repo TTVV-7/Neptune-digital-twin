@@ -10,7 +10,9 @@
 // in a sentence, where that's not just the name: "the Golden Gate Bridge"); title and
 // description: the page's <title> and meta description (about 150 characters, the most important
 // first); about: what the place is, a paragraph each; todo: what to do there in World Drive;
-// open: true where Google's 3D map is mostly the land itself, with few buildings modelled.
+// open: true where Google's 3D map is mostly the land itself, with few buildings modelled; view: true
+// where the view is what people come for and City Drive, driven there, hasn't got it: the page's big
+// button is then the real 3D Earth, and its description says one free try, not free.
 
 export const PLACES = [
 	{
@@ -93,7 +95,7 @@ export const PLACES = [
 		called: 'the Grand Canyon\'s rim road',
 		region: 'Arizona, USA',
 		title: 'Drive the Grand Canyon\'s Rim in 3D',
-		description: 'Drive Hermit Road on the Grand Canyon\'s South Rim in 3D whenever you like, and fly out over a canyon more than a mile deep. Free in your browser.',
+		description: 'Drive Hermit Road on the Grand Canyon\'s South Rim in 3D and fly out over a canyon more than a mile deep. In your browser, with one free try.',
 		about: [
 			'Hermit Road runs about 11 km (7 miles) west along the Grand Canyon\'s South Rim in Arizona, from Grand Canyon Village to Hermits Rest, past one viewpoint after another. For most of the year it\'s closed to private cars, and the park\'s shuttle buses drive it instead.',
 			'Below the rim, the canyon the Colorado River has cut is more than 1.6 km (a mile) deep in places.',
@@ -104,6 +106,7 @@ export const PLACES = [
 			'Coming down from that high takes a while: R puts you back on the road.',
 		],
 		open: true,
+		view: true,
 	},
 	{
 		slug: 'furka-pass',
@@ -112,7 +115,7 @@ export const PLACES = [
 		called: 'the Furka Pass',
 		region: 'Swiss Alps, Switzerland',
 		title: 'Drive the Furka Pass in the Swiss Alps in 3D',
-		description: 'Drive the Furka Pass, 2,429 m up in the Swiss Alps, in 3D: hairpins, glacier views and the road from Goldfinger. A free driving game in your browser.',
+		description: 'Drive the Furka Pass, 2,429 m up in the Swiss Alps, in 3D: hairpins, glacier views and the road from Goldfinger. In your browser, with one free try.',
 		about: [
 			'The Furka Pass crosses the Swiss Alps at 2,429 m, between Gletsch in Valais and Realp in Uri. On the Valais side its road climbs in tight hairpins past the Rhône Glacier, where the Rhône begins, and the old Hotel Belvédère on one of its bends.',
 			'In the 1964 James Bond film Goldfinger, Bond follows Goldfinger\'s Rolls-Royce up the pass in his Aston Martin DB5. The road is usually closed by snow from late autumn to early summer; the start spot is at the top of the pass.',
@@ -123,6 +126,7 @@ export const PLACES = [
 			'Fly off the edge and glide down the valley; R puts you back on the road.',
 		],
 		open: true,
+		view: true,
 	},
 	{
 		slug: 'arc-de-triomphe',

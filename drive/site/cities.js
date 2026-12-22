@@ -4,9 +4,11 @@
 // something of its own to say: search engines drop pages that are one text with the name changed.
 //
 // slug, name, country; title (its <h1> too) and description (100 to 170 characters); lede; line: what
-// the list says of it; ask: the search box's example; start: a point on a road there, { name, lat, lon };
-// picture: one in drive/public/site/, { file, alt }, taken in City Drive (never of Google's map); body:
-// sections of { h, html }, the html trusted.
+// the list says of it; ask: the search box's example; start: a point on a road there and which way to
+// face (degrees from north), { name, lat, lon, heading }, with at for
+// metres east and north of it where the point itself is in the way; picture: one in drive/public/site/,
+// { file, alt }, taken in City Drive (never of Google's map); body: sections of { h, html }, the html
+// trusted.
 //
 // City Drive draws few landmarks as themselves (src/drive-app/city/landmarks.js); the rest are the open
 // map's outline and height with made-up walls. Promise only what's there.
@@ -20,7 +22,7 @@ export const CITIES = [
 		lede: 'Start on the Champs-Élysées with the Arc de Triomphe at the top of the road, and go wherever you like from there.',
 		line: 'Up the Champs-Élysées to the Arc de Triomphe.',
 		ask: 'Rue de Rivoli, Montmartre',
-		start: { name: 'the Champs-Élysées', lat: 48.87315, lon: 2.2971 },
+		start: { name: 'the Champs-Élysées', lat: 48.87315, lon: 2.2971, heading: 296 },
 		picture: { file: 'city-paris.webp', alt: 'City Drive in Paris: driving up the tree-lined Champs-Élysées towards the Arc de Triomphe' },
 		body: [
 			{ h: 'A first drive', html: `<p>Keep going uphill between the trees and you come to the Arc de Triomphe and its roundabout, where twelve avenues meet. Go round once, or several times, then leave by any of them: Avenue Kléber takes you down to the Trocadéro, and across the river from there is the Eiffel Tower.</p>
@@ -38,7 +40,7 @@ export const CITIES = [
 		lede: 'Start on Westminster Bridge with the Thames on both sides, the London Eye behind you and Westminster ahead.',
 		line: 'Over Westminster Bridge and along the Thames.',
 		ask: 'Abbey Road, Tower Bridge',
-		start: { name: 'Westminster Bridge', lat: 51.50087, lon: -0.1215 },
+		start: { name: 'Westminster Bridge', lat: 51.50087, lon: -0.1215, heading: 273 },
 		picture: { file: 'city-london.webp', alt: 'City Drive in London: crossing Westminster Bridge at sunset towards the towers of Westminster' },
 		body: [
 			{ h: 'A first drive', html: `<p>Cross the bridge, turn right at the far end and you're on Victoria Embankment, with the river on one side and trees on the other. Follow it as far as you like: it's one of the longest easy runs in the middle of London. Turn left instead and you're among the towers of Westminster.</p>
@@ -56,11 +58,11 @@ export const CITIES = [
 		lede: 'Start on the Golden Gate Bridge, with the red cables going up beside you and the hills of Marin ahead.',
 		line: 'Across the Golden Gate Bridge, under the red towers.',
 		ask: 'Lombard Street, Fisherman\'s Wharf',
-		start: { name: 'the Golden Gate Bridge', lat: 37.8165, lon: -122.4782 },
+		start: { name: 'the Golden Gate Bridge', lat: 37.8165, lon: -122.4782, at: [ 4, 0 ], heading: 354 },
 		picture: { file: 'city-san-francisco.webp', alt: 'City Drive on the Golden Gate Bridge: red cables and a tower over the traffic, with the hills of Marin ahead' },
 		body: [
 			{ h: 'A first drive', html: `<p>The bridge has its towers, its cables and its real length, a little under three kilometres from end to end with the approaches. Drive north for the Marin hills, or turn round for the city. Take off as a plane and you can fly round the towers.</p>` },
-			{ h: 'The hills are real', html: '<p>City Drive lays its streets on the measured shape of the ground, and San Francisco is the city that shows it best. Type "Lombard Street" or "Filbert Street" in the box below for some of the steepest. Cars slow down going up and pick up speed going down.</p>' },
+			{ h: 'The hills are real', html: '<p>City Drive lays its streets on the measured shape of the ground, and San Francisco has some of the steepest there are. Type "Lombard Street" or "Filbert Street" in the box below to try them. Cars slow down going up and pick up speed going down.</p>' },
 			{ h: 'The bridge with real photographs', html: '<p>World Drive also has Google\'s photorealistic 3D map of the bridge: one free try, then the Supporter Pass. See <a href="/drive/golden-gate-bridge/">the Golden Gate Bridge</a>.</p>' },
 		],
 	},
@@ -73,7 +75,7 @@ export const CITIES = [
 		lede: 'Start on the waterfront beside the streetcar tracks, with the glass towers of downtown on both sides.',
 		line: 'Beside the streetcars on the waterfront, then up into downtown.',
 		ask: 'Yonge Street, Kensington Market',
-		start: { name: 'Queens Quay', lat: 43.64028, lon: -79.37917 },
+		start: { name: 'Queens Quay', lat: 43.64028, lon: -79.37917, heading: 246 },
 		picture: { file: 'city-toronto.webp', alt: 'City Drive in Toronto: driving beside a streetcar on the waterfront, with glass towers behind' },
 		body: [
 			{ h: 'A first drive', html: `<p>Streetcars run on the tracks beside you here, as they do in the real city. Go along the water, then turn up any street into downtown, where the towers close in.</p>
@@ -90,7 +92,7 @@ export const CITIES = [
 		lede: 'Start on Fifth Avenue in Midtown Manhattan, with a wall of towers on both sides and miles of avenue ahead.',
 		line: 'Down Fifth Avenue between the towers of Midtown.',
 		ask: 'Wall Street, Brooklyn Bridge',
-		start: { name: 'Fifth Avenue and 42nd Street', lat: 40.75347, lon: -73.98092 },
+		start: { name: 'Fifth Avenue and 42nd Street', lat: 40.75347, lon: -73.98092, heading: 210 },
 		picture: { file: 'city-new-york.webp', alt: 'City Drive in New York: driving down Fifth Avenue in Midtown Manhattan, with traffic lights, blossom and towers on both sides' },
 		body: [
 			{ h: 'A first drive', html: `<p>Manhattan's grid is the easiest city there is to drive without a map: avenues run up and down the island, streets cross it. Pick an avenue and see how many green lights you can catch, or run the reds and weave through the cross traffic.</p>
@@ -108,7 +110,7 @@ export const CITIES = [
 		lede: 'Start high above the Tagus on the Ponte 25 de Abril, between its red cables, with Lisbon behind you.',
 		line: 'High over the Tagus on the Ponte 25 de Abril.',
 		ask: 'Alfama, Praça do Comércio',
-		start: { name: 'the Ponte 25 de Abril', lat: 38.69293, lon: -9.17781 },
+		start: { name: 'the Ponte 25 de Abril', lat: 38.692, lon: -9.1775, at: [ -27.1, 103.5 ], heading: 170 },
 		picture: { file: 'city-lisbon.webp', alt: 'City Drive in Lisbon: driving the Ponte 25 de Abril between its red suspension cables, high over the Tagus' },
 		body: [
 			{ h: 'A first drive', html: `<p>The bridge has its red towers, its cables and its height over the river. Drive south to Almada, or turn round and come down into the city. It looks a lot like the Golden Gate, and City Drive has <a href="/cities/san-francisco/">that one too</a>, if you want to compare them.</p>` },
@@ -125,7 +127,7 @@ export const CITIES = [
 		lede: 'Start downtown among the glass towers, with the harbour a few blocks away and the mountains behind it.',
 		line: 'Downtown, the harbour and the mountains behind.',
 		ask: 'Granville Island, Kitsilano',
-		start: { name: 'West Georgia Street', lat: 49.28335, lon: -123.11939 },
+		start: { name: 'West Georgia Street', lat: 49.28335, lon: -123.11939, heading: 315 },
 		picture: { file: 'city-vancouver.webp', alt: 'City Drive in Vancouver: driving West Georgia Street behind a bus, with a lawn on one side and glass towers ahead' },
 		body: [
 			{ h: 'A first drive', html: `<p>City Drive started as a drive round downtown Vancouver before it could build anywhere else. Head for the water, then follow it west to Stanley Park and the <a href="/drive/lions-gate-bridge/">Lions Gate Bridge</a>.</p>` },

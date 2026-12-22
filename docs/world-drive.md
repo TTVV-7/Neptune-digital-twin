@@ -11302,6 +11302,8 @@ there are pages for the searches themselves, each with its own words and checked
 - **`drive/site/cities.js`**: `/cities/` and a page a city. Only cities someone has opened in City Drive
   and looked at, with a picture from the game and words true of what's there. A few that differ, never
   one for every town (doorway pages, as below).
+  Their links start the car on the very spot and facing the way pictured (`&at=<m east>,<m north>,<heading>`):
+  left to itself City Drive picks the nearest road, which on the Champs-Élysées is a side street.
 - **`drive/site/languages.js`**: the drive-anywhere page at `/es/`, `/de/`, `/fr/`, `/pt/`, `/it/` and
   `/pl/`, tied to the English one with `hreflang`. The game is in English, and each says so.
 
@@ -11336,8 +11338,9 @@ makes them as they're asked for), with their styles in the page and no script, s
 Each has its canonical address, its own link card, breadcrumbs (`BreadcrumbList`, and a `WebPage`
 about the place with its coordinates), a big **Drive here**, links to every other place and home.
 
-The big button, **Drive here free**, opens City Drive there (`cityUrl`). The one beside it, **Try the
-real 3D Earth**, opens the game with the place pinned: `/?spot=<id>` for a start spot,
+The big button, **Drive here free**, opens City Drive there (`cityUrl`). (On the Grand Canyon's and the
+Furka Pass's pages, `view: true`, the two swap: City Drive has the road there and not the view.) The one
+beside it, **Try the real 3D Earth**, opens the game with the place pinned: `/?spot=<id>` for a start spot,
 `/?at=<lat>,<lon>&name=...&region=...&heading=...` for the others (`linkedPlace` in
 `src/drive-app/places.js`, which works for any place). The visit and the robot check come first, as
 always; once the globe is up it flies there and pins it (on Google's tiles once their root has

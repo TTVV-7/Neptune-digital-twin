@@ -502,12 +502,12 @@ describe( 'what search engines read', () => {
 
 			assert.ok( wordsOf( html ).length > 300, `${ place.slug }: only ${ wordsOf( html ).length } words` );
 			// The big button is City Drive there, free; the small one beside it pins the place on the globe for
-			// the real 3D Earth.
+			// the real 3D Earth. (The other way round where the view is what people come for.)
 			const [ , ways ] = html.match( /<p class="ways">([\s\S]*?)<\/p>/ ) ?? [];
 			assert.ok( ways, `${ place.slug }: no Drive here` );
-			const city = new URL( decode( ways.match( /<a class="go" href="([^"]+)"/ )[ 1 ] ), SITE );
-			const real = ways.match( /<a class="small-go" href="([^"]+)"/ );
-			const linked = linkedPlace( new URL( decode( real[ 1 ] ), SITE ).search );
+			const buttons = [ 'go', 'small-go' ].map( name => new URL( decode( ways.match( new RegExp( `<a class="${ name }" href="([^"]+)"` ) )[ 1 ] ), SITE ) );
+			const [ city, real ] = place.view ? buttons.reverse() : buttons;
+			const linked = linkedPlace( real.search );
 			assert.deepEqual( [ city.pathname, city.searchParams.get( 'go' ), city.searchParams.get( 'place' ) ], [ '/city/', '1', `${ linked.lat.toFixed( 5 ) },${ linked.lon.toFixed( 5 ) }` ], place.slug );
 			assert.equal( linked?.name, place.spot ? SPOTS.find( s => s.id === place.spot ).name : place.name, `${ place.slug }: the real Earth pins ${ linked?.name }` );
 			if ( place.at ) assert.deepEqual( [ linked.lat, linked.lon ], [ place.at.lat, place.at.lon ] );
@@ -1032,7 +1032,7 @@ describe( 'Drive here: a place\'s link opens the game with it pinned', () => {
 		for ( const place of PLACES ) {
 
 			await page.goto( `${ server.base }/drive/${ place.slug }/` );
-			await page.locator( '.ways a.small-go' ).click();
+			await page.locator( place.view ? '.ways a.go' : '.ways a.small-go' ).click();
 			await pinned( page );
 			const pin = await page.evaluate( () => {
 
