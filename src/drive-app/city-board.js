@@ -34,6 +34,7 @@ export const CITY_HITS = new Set( [
 	'Flower tub', 'Seat', 'Gas pump', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Fruit stall', 'Drinks machine', 'Street sign', 'Phone box', 'Poster column', 'Newsstand', 'Steam stack', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
 	'Bus shelter', 'Parked car', 'Parked truck', 'Motorbike', 'Street lamp', 'Traffic light', 'Bus stop', 'Hydrant', 'Car', 'Bus', 'Tree hit', 'Tree felled', 'Sapling', 'Window smashed',
 	'Wall smashed', 'Through a building', 'Police car wrecked', 'Lost the police', 'Stunt spot', 'Stunt spot found', 'Goal done', 'Streets uncovered', 'Café chair', 'Stone bench', 'Stone block',
+	'Sidewalk shed', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Litter basket', 'Parked bike', 'Rubbish bags',
 ] );
 const HIT = /^(?:(\d{1,3}) × )?(.+?)(?: ★{1,3})?$/;
 const MOST = 5, LONG = 120;

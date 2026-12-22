@@ -11,6 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetPaint, loadFleet } from './fleet.js';
+import { hasKerb } from './new-york-plan.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -526,7 +527,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		const side = Math.sign( ( x - rx ) * uy - ( y - ry ) * ux ) || 1;
 		const heading = Math.atan2( ux, uy );
 		const place = ( out, back ) => [ rx + uy * side * out + ux * back, ry - ux * side * out + uy * back ];
-		if ( hash( i, 1 ) < 0.6 ) {
+		// (New York's are its own, where the city lists them: new-york-kerb.js.)
+		if ( ! hasKerb( city ) && hash( i, 1 ) < 0.6 ) {
 
 			const [ sx, sy ] = place( width / 2 + 2.6, 4 );
 			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? - 1 : 1 ) * Math.PI / 2, 0xffffff, 1, walkLift( sx, sy ) );

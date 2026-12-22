@@ -113,8 +113,9 @@ test( "a country's streets get its own things, off the road and out of the build
 	};
 
 	const us = town( 'us' ), york = town( 'us', { region: 'nyc' } ), uk = town( 'uk' ), south = town( 'uk', { origin: [ - 34, 151 ] } ), fr = town( 'fr' ), jp = town( 'jp' );
-	assert.ok( us.nameblades > 40 && us.newsstand && us.bikehoops && ! us.phonebox && ! us.adcolumn && ! us.steamstack, JSON.stringify( us ) );
-	assert.ok( york.steamstack, JSON.stringify( york ) );
+	assert.ok( us.nameblades > 40 && us.newsstand && us.bikehoops && ! us.phonebox && ! us.adcolumn, JSON.stringify( us ) );
+	// (New York's own things are new-york-kerb.js's: none of the plain ones twice.)
+	assert.ok( york.planterbox && ! york.nameblades && ! york.newsbox && ! york.bin && ! york.bikehoops && ! york.newsstand && ! york.usmail && ! york.firehydrant, JSON.stringify( york ) );
 	assert.ok( uk.phonebox && ! uk.nameblades && ! uk.newsstand, JSON.stringify( uk ) );
 	assert.ok( ! south.phonebox && south.bikehoops, JSON.stringify( south ) );
 	assert.ok( fr.adcolumn && fr.newsstand && ! fr.phonebox, JSON.stringify( fr ) );
