@@ -401,7 +401,7 @@ const PAD_NAMES = {
 };
 // On a phone, walking, the horn, the weather and the time can be in a drawer behind a "..." button,
 // and the rest be icons: said so where they are.
-const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time' };
+const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time', Look: '#look' };
 function named( text, input ) {
 
 	if ( input === 'keys' ) return text;
