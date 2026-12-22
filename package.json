@@ -217,7 +217,7 @@
     "test:drive-lens-ui": "node --test scripts/test-drive-lens-ui.mjs",
     "deploy": "vite build --mode cloudflare && wrangler deploy",
     "deploy:cloudflare": "wrangler d1 migrations apply DB --remote && npm run deploy",
-    "deploy:drive": "wrangler d1 migrations apply DB --remote -c wrangler.drive.jsonc && vite build --config vite.drive.config.js && wrangler deploy -c wrangler.drive.jsonc",
+    "deploy:drive": "wrangler d1 migrations apply DB --remote -c wrangler.drive.jsonc && vite build --config vite.drive.config.js && node scripts/indexnow.mjs plan && wrangler deploy -c wrangler.drive.jsonc && node scripts/indexnow.mjs send",
     "test:solids": "node --test scripts/test-solids.mjs",
     "test:solids-ui": "node --test scripts/test-solids-ui.mjs",
     "test:step-export": "node --test scripts/test-step-export.mjs"
