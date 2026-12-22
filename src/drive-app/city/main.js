@@ -240,7 +240,7 @@ const game = createMainGame( {
 	scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
 	ride: () => state,
 	hideMenu: () => { $( 'menu' ).hidden = true; },
-	free: () => $( 'bigmap' ).hidden,
+	free: () => $( 'bigmap' ).hidden && ! keysCard.open,
 	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 

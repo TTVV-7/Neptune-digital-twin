@@ -149,7 +149,7 @@
 			#foot .walk-keys { position: fixed; left: 50%; bottom: calc( 32px + env( safe-area-inset-bottom, 0px ) ); transform: translateX( -50% ); margin: 0; padding: 6px 12px; border-radius: 10px; background: rgba( 0, 0, 0, 0.45 ); color: #fff; font: 500 12px/1.4 system-ui, sans-serif; white-space: nowrap; pointer-events: none; }
 			#foot .walk-keys kbd { margin: 0 1px; }
 			#foot .walk-stick, #foot .walk-buttons { display: none; }
-			body.touch #foot .walk-keys { display: none; }
+			body.touch #foot .walk-keys, body[data-input='pad'] #foot .walk-keys { display: none; }
 			body.touch #foot .walk-stick { display: block; position: fixed; left: calc( 28px + env( safe-area-inset-left, 0px ) ); bottom: calc( 28px + env( safe-area-inset-bottom, 0px ) ); width: 130px; height: 130px; border-radius: 50%; background: rgba( 255, 255, 255, 0.12 ); border: 2px solid rgba( 255, 255, 255, 0.35 ); touch-action: none; z-index: 5; }
 			#foot .walk-stick-knob { position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%; background: rgba( 255, 255, 255, 0.55 ); pointer-events: none; }
 			body.touch #foot .walk-buttons { display: grid; grid-template-columns: repeat( 2, 64px ); gap: 10px; position: fixed; right: calc( 20px + env( safe-area-inset-right, 0px ) ); bottom: calc( 24px + env( safe-area-inset-bottom, 0px ) ); z-index: 5; }

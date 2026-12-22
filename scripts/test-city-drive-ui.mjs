@@ -69,7 +69,7 @@ test( 'the city loads with its menu, starts, free rides and credit', async () =>
 
 	// Without the parks' trees: software rendering (no GPU here) is slow enough without them.
 	await page.goto( `${ BASE }/city/?trees=0` );
-	await page.waitForFunction( () => ! document.getElementById( 'menu' ).hidden, null, { timeout: 120000 } );
+	await page.waitForFunction( () => ! document.getElementById( 'menu' ).hidden, null, { timeout: 400000 } );
 	const menu = await page.evaluate( () => ( {
 		cities: [ ...document.querySelectorAll( '#city option' ) ].map( o => o.value ),
 		starts: [ ...document.querySelectorAll( '#start option' ) ].map( o => o.textContent ),

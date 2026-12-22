@@ -373,9 +373,12 @@ export const KEYS = [
 	[ 'On foot', [
 		[ '{G}', '{Walk}', '{Y}', 'get out, and back in' ],
 		[ '{W} {A} {S} {D}', '{Round stick}', '{Left stick}', 'walk' ],
-		[ '{Shift}', null, '{RB}', 'run' ],
+		[ '{Drag}', '{Swipe}', '{Right stick}', 'look around' ],
+		[ '{Click}', null, null, 'look by moving the mouse (Esc stops)' ],
+		[ '{Shift}', '{Stick to its edge}', '{RB}', 'run' ],
 		[ '{Space}', '{JUMP}', '{A}', 'jump, hold for the jetpack' ],
 		[ '{F}', '{FLIP}', '{X}', 'flip' ],
+		[ '{Q}', '{SLIDE}', '{B}', 'slide, at a run' ],
 		[ '{R}', '{RIDE}', '{LB}', 'back to your ride' ],
 	] ],
 	[ 'Other', [
@@ -395,7 +398,22 @@ const PAD_NAMES = {
 	playstation: { A: '✕', B: '○', X: '□', Y: '△', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', Menu: 'Options', View: 'Create' },
 	switch: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR', Menu: '+', View: '−' },
 };
-const named = ( text, input ) => input === 'pad' ? text.replace( /\{(\w+)\}/g, ( all, name ) => `{${ PAD_NAMES[ document.body.dataset.pad ]?.[ name ] ?? name }}` ) : text;
+// On a phone, walking, the horn, the weather and the time can be in a drawer behind a "..." button,
+// and the rest be icons: said so where they are.
+const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time' };
+function named( text, input ) {
+
+	if ( input === 'keys' ) return text;
+	const tray = input === 'touch' && document.getElementById( 'tray' );
+	return text.replace( /\{(\w+)\}/g, ( all, name ) => {
+
+		if ( input === 'pad' ) return `{${ PAD_NAMES[ document.body.dataset.pad ]?.[ name ] ?? name }}`;
+		if ( tray && name === 'CAM' ) return '{Camera}';
+		return tray && IN_TRAY[ name ] && tray.querySelector( IN_TRAY[ name ] ) ? `{•••} {${ name }}` : all;
+
+	} );
+
+}
 
 // "Hold {W} to drive" into an element, its keys drawn as keys.
 function write( element, text ) {
