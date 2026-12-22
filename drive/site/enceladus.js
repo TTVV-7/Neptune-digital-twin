@@ -24,7 +24,7 @@ export const ENCELADUS_PAGES = [
 		called: 'the point under Saturn',
 		region: 'Saturn overhead, 29° across, for good',
 		title: 'Drive Under Saturn on Enceladus, with Saturn Overhead, in 3D',
-		description: 'Drive the point on Enceladus straight under Saturn, which hangs overhead about 29° across and never moves, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive the point on Enceladus straight under Saturn, which hangs overhead about 29° across and never moves, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Enceladus keeps the same face to Saturn, going round it once every 33 hours. This point is in the middle of that face: Saturn is straight overhead, and never moves from there.',
 			'Saturn is about 120,000 km across and about 180,000 km above its cloud tops here, so it looks about 29° across: nearly sixty times as wide as the full Moon from the Earth. Enceladus goes round in the rings\' plane, so from here the rings are seen edge-on, a thin line.',
@@ -42,7 +42,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Baghdad Sulcus',
 		region: 'A tiger stripe, where the geysers spray',
 		title: 'Drive Baghdad Sulcus, a Tiger Stripe on Enceladus, in 3D',
-		description: 'Drive Baghdad Sulcus, one of the tiger stripes at Enceladus\'s south pole where geysers spray its hidden ocean into space, from NASA Cassini\'s maps, in 3D. With the Pass.',
+		description: 'Drive Baghdad Sulcus, one of the tiger stripes at Enceladus\'s south pole where geysers spray its hidden ocean into space, from NASA Cassini\'s maps, in 3D. It\'s free.',
 		about: [
 			'Baghdad Sulcus is one of the four "tiger stripes", long parallel cracks across Enceladus\'s south pole, warmer than the ice round them.',
 			'Cassini found jets of water vapour and ice grains spraying from the stripes, fed by an ocean under the ice; the spray feeds Saturn\'s faint E ring, in which Enceladus goes round.',
@@ -61,7 +61,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Damascus Sulcus',
 		region: 'A tiger stripe · 125 km',
 		title: 'Drive Damascus Sulcus, a Tiger Stripe on Enceladus, in 3D',
-		description: 'Drive Damascus Sulcus, a tiger stripe 125 km long at Enceladus\'s south pole, one of the cracks its geysers spray from, from NASA Cassini\'s maps, in 3D. With the Pass.',
+		description: 'Drive Damascus Sulcus, a tiger stripe 125 km long at Enceladus\'s south pole, one of the cracks its geysers spray from, from NASA Cassini\'s maps, in 3D. It\'s free.',
 		about: [
 			'Damascus Sulcus is one of the four tiger stripes at Enceladus\'s south pole, about 125 km long by the gazetteer.',
 			'Cassini flew through the plumes from the stripes several times between 2008 and 2015, tasting water, salt and simple organic molecules from the ocean under the ice.',
@@ -81,7 +81,7 @@ export const ENCELADUS_PAGES = [
 		called: 'the south pole',
 		region: 'The tiger stripes\' warm ice',
 		title: 'Drive Enceladus\'s South Pole, Home of Its Geysers, in 3D',
-		description: 'Drive Enceladus\'s south pole, its youngest ground, crossed by the tiger stripes its geysers spray from, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Enceladus\'s south pole, its youngest ground, crossed by the tiger stripes its geysers spray from, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Enceladus\'s south pole has almost no craters: its ice is among the youngest ground in the Solar System, kept fresh by the heat from below that drives its geysers.',
 			'Cassini found the pole far warmer than expected in 2005, and the plumes spraying from it soon after.',
@@ -99,7 +99,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Samarkand Sulci',
 		region: 'Grooves 383 km long',
 		title: 'Drive Samarkand Sulci, Enceladus\'s Grooved Belt, in 3D',
-		description: 'Drive Samarkand Sulci on Enceladus, a belt of parallel grooves 383 km long where the ice was pulled apart, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Samarkand Sulci on Enceladus, a belt of parallel grooves 383 km long where the ice was pulled apart, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Samarkand Sulci is a belt of parallel grooves and ridges about 383 km long, on the side of Enceladus that leads as it goes round Saturn.',
 			'Grooved ground like this is younger than the cratered plains round it: the ice was pulled apart and folded, wiping out older craters.',
@@ -118,7 +118,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Harran Sulci',
 		region: 'Grooves 276 km long',
 		title: 'Drive Harran Sulci, Grooves on Enceladus, in 3D',
-		description: 'Drive Harran Sulci on Enceladus, grooves 276 km long on the side that trails round Saturn, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Harran Sulci on Enceladus, grooves 276 km long on the side that trails round Saturn, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Harran Sulci are grooves about 276 km long on the side of Enceladus that trails as it goes round Saturn.',
 			'It\'s named after Harran, a city of the Arabian Nights.',
@@ -136,7 +136,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Labtayt Sulci',
 		region: 'A canyon a kilometre deep',
 		title: 'Drive Labtayt Sulci, a Canyon on Enceladus, in 3D',
-		description: 'Drive Labtayt Sulci on Enceladus, a canyon about 160 km long and a kilometre deep, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Labtayt Sulci on Enceladus, a canyon about 160 km long and a kilometre deep, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Labtayt Sulci is a canyon about 160 km long, 4 km wide and about a kilometre deep, in Enceladus\'s southern hemisphere.',
 			'It\'s named after a city of the Arabian Nights.',
@@ -154,7 +154,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Sarandib Planitia',
 		region: 'A smooth plain · 200 km',
 		title: 'Drive Sarandib Planitia, a Smooth Plain on Enceladus, in 3D',
-		description: 'Drive Sarandib Planitia, a smooth plain about 200 km across on Enceladus, with few craters, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Sarandib Planitia, a smooth plain about 200 km across on Enceladus, with few craters, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Sarandib Planitia is a smooth plain about 200 km across near Enceladus\'s equator, with few craters: younger ground than the cratered north.',
 			'It\'s named after Sarandib, the Arabian Nights\' name for Sri Lanka, where Sindbad lands on his sixth voyage.',
@@ -172,7 +172,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Diyar Planitia',
 		region: 'A smooth plain · 311 km',
 		title: 'Drive Diyar Planitia, a Plain on Enceladus, in 3D',
-		description: 'Drive Diyar Planitia, a smooth plain about 311 km across on Enceladus\'s equator, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Diyar Planitia, a smooth plain about 311 km across on Enceladus\'s equator, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Diyar Planitia is a smooth plain about 311 km across on Enceladus\'s equator, on the side that trails round Saturn.',
 		],
@@ -188,7 +188,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Ali Baba',
 		region: 'A 39 km crater in the old north',
 		title: 'Drive Ali Baba Crater on Enceladus in 3D',
-		description: 'Drive Ali Baba, a crater 39 km across in Enceladus\'s old cratered north, named after Ali Baba of the Forty Thieves, from NASA Cassini\'s maps, in 3D. With the Pass.',
+		description: 'Drive Ali Baba, a crater 39 km across in Enceladus\'s old cratered north, named after Ali Baba of the Forty Thieves, from NASA Cassini\'s maps, in 3D. It\'s free.',
 		about: [
 			'Ali Baba is a crater about 39 km across in Enceladus\'s cratered northern plains, some of its oldest ground.',
 			'It\'s named after Ali Baba, of Ali Baba and the Forty Thieves.',
@@ -206,7 +206,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Aladdin',
 		region: 'A 37 km crater',
 		title: 'Drive Aladdin Crater on Enceladus in 3D',
-		description: 'Drive Aladdin, a crater 37 km across beside Ali Baba in Enceladus\'s cratered north, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Aladdin, a crater 37 km across beside Ali Baba in Enceladus\'s cratered north, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Aladdin is a crater about 37 km across, beside Ali Baba in Enceladus\'s cratered north.',
 			'It\'s named after Aladdin, of Aladdin and the Wonderful Lamp.',
@@ -223,7 +223,7 @@ export const ENCELADUS_PAGES = [
 		name: 'Dunyazad',
 		region: 'A 31 km crater, Shahrazad\'s sister',
 		title: 'Drive Dunyazad Crater on Enceladus in 3D',
-		description: 'Drive Dunyazad, a crater 31 km across on Enceladus beside Shahrazad, named after the storyteller\'s sister, from NASA Cassini\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Dunyazad, a crater 31 km across on Enceladus beside Shahrazad, named after the storyteller\'s sister, from NASA Cassini\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Dunyazad is a crater about 31 km across in Enceladus\'s northern plains, beside the smaller crater Shahrazad.',
 			'It\'s named after Dunyazad, the sister of Shahrazad, who tells the tales of the Arabian Nights.',
@@ -248,7 +248,7 @@ export const ENCELADUS_DRIVING = [
 	'<b>Very low gravity.</b> Enceladus\'s pull is about 0.11 m/s², under a ninetieth of the Earth\'s: a rise in the ice throws you very high, and a jump lasts a long time.',
 	'<b>Slippery snow.</b> Enceladus\'s ground is water ice under fresh snow from its plumes: the tail swings out on a long hold, and your tracks stay for good.',
 	'<b>Saturn in the sky.</b> On the side that faces Saturn, Saturn hangs still in the sky, about 29° across at the point under it; on the far side it never rises. The Sun is a small, bright disc, nine and a half times as far off as from the Earth.',
-	'<b>The Supporter Pass.</b> Enceladus is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Enceladus is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Enceladus, in its own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 

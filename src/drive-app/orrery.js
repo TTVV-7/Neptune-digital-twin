@@ -163,8 +163,10 @@ export function createOrrery( {
 		// world's highlight.
 		const free = DRIVE_BODIES.filter( body => ! WORLDS[ body.id ]?.pass ).map( body => body.name );
 		const intro = el( 'p', { id: 'orrery-intro', class: 'orrery-intro' },
-			el( 'span', { text: `Free to drive: ${ free.slice( 0, - 1 ).join( ', ' ) } and ${ free.at( - 1 ) }. ` } ),
-			el( 'span', { class: 'orrery-intro-pass' }, el( 'span', { class: 'orrery-lock', html: LOCK } ), el( 'span', { text: ' Gold worlds come with the Supporter Pass. ' } ) ),
+			...free.length === DRIVE_BODIES.length ? [ el( 'span', { text: 'Every world here is free to drive. ' } ) ] : [
+				el( 'span', { text: `Free to drive: ${ free.slice( 0, - 1 ).join( ', ' ) } and ${ free.at( - 1 ) }. ` } ),
+				el( 'span', { class: 'orrery-intro-pass' }, el( 'span', { class: 'orrery-lock', html: LOCK } ), el( 'span', { text: ' Gold worlds come with the Supporter Pass. ' } ) ),
+			],
 			el( 'span', { text: 'Every surface is built from real spacecraft maps.' } ) );
 		const bar = el( 'header', { class: 'orrery-bar' },
 			el( 'h2', { id: 'orrery-title', text: 'Where will you drive?' } ),
