@@ -375,7 +375,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const water = buildSea();
 	colliders.add( water );
 
-	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	addPonds( ground, group );
 	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
@@ -417,7 +417,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	addPonds( ground, group );
 	await pause();

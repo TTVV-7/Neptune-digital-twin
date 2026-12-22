@@ -683,7 +683,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
-	const roads = [], decked = [], bored = [], deckNames = new Map(), suspended = [];
+	const roads = [], gone = new Set(), decked = [], bored = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	let nearest = null;
 	// A way flagged a tunnel or a bridge for only part of its length (a motorway with a tunnel in
@@ -820,9 +820,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			roads.push( [ dm( piece ), width, cls ] );
 			if ( oneway ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, 16 ];
 			// Where a drive starts: on the street nearest the middle.
-			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
+			if ( ! path && ! tunnel && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
-				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2, d = Math.hypot( mx, my );
+				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2, d = Math.hypot( mx, my ) + ( kind === 'unknown' ? 60 : 0 );
 				if ( ! nearest || d < nearest.d ) nearest = { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading: Math.round( Math.atan2( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] ) * 180 / Math.PI ) };
 
 			}
@@ -1135,6 +1135,21 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 		} );
+		// A tunnel with no hill over it (an underpass in a flat town, a tunnel under a river: the map has
+		// no depth for either) would stand on the ground as a long bare box.
+		const shallow = run => {
+
+			let over = - Infinity;
+			for ( const k of run ) {
+
+				const [ line, , , base ] = roads[ list[ k ] ];
+				for ( let i = 0; i < line.length; i += 2 ) over = Math.max( over, ground( line[ i ] / 10, line[ i + 1 ] / 10 ) - base[ i / 2 ] / 10 );
+
+			}
+
+			return over < 5.5;
+
+		};
 		const groups = new Map();
 		list.forEach( ( _, k ) => { const r = root( k ); if ( ! groups.has( r ) ) groups.set( r, [] ); groups.get( r ).push( k ); } );
 		let made = 0;
@@ -1177,6 +1192,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 				road[ 3 ] = out;
 				if ( tunnel ) { road[ 4 ] = null; road[ 5 ] = 0; road[ 6 ] = 1; }
+
+			}
+
+			if ( tunnel && shallow( run ) ) {
+
+				// (A short one stays as a street across; a long one, or a footpath's, isn't drawn.)
+				for ( const k of run ) { const road = roads[ list[ k ] ]; road.length = 3; if ( length > 90 || road[ 2 ] === 'path' ) gone.add( road ); }
+				continue;
 
 			}
 
@@ -1445,7 +1468,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, code: true, at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, size: [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };

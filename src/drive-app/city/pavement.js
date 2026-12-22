@@ -177,11 +177,14 @@ export function streetField( roads, at ) {
 
 }
 
+// How far (m) from its middle the ground's paved, by landmark (icon-places.js).
+const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125 };
+
 /**
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
  * and sample( list, e, n ) between them.
  */
-export function builtUp( ground, buildings ) {
+export function builtUp( ground, buildings, landmarks = [] ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
 	let cover = new Float32Array( n );
@@ -251,6 +254,14 @@ export function builtUp( ground, buildings ) {
 	// The open middle of a town (a great square, a wide junction) is the town's too.
 	const round = average( town.slice(), 150 );
 	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
+
+	// (And the stone round the landmarks that stand in the middle of a square: the Arc de Triomphe's island.)
+	for ( const { id, at: [ e, y ] } of landmarks ) if ( PAVED_ROUND[ id ] ) for ( let i = 0; i < n; i ++ ) {
+
+		const far = Math.hypot( west + ( i % columns ) * spacing - e, north - Math.floor( i / columns ) * spacing - y );
+		if ( far < PAVED_ROUND[ id ] ) town[ i ] = lived[ i ] = 1;
+
+	}
 
 	const sample = ( list, e, y, size = 1, k = 0 ) => {
 
