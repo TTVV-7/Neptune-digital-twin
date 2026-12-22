@@ -14,6 +14,7 @@ import { Group } from 'three';
 import { bridgeParts } from './bridges.js';
 import { roadGrid, roadIndex } from './build.js';
 import { buildingTest, districtParts } from './district.js';
+import { elevatedParts, planElevated } from './elevated.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
 import { propsParts } from './props.js';
@@ -98,8 +99,10 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
+	// (Nothing tall under a railway up on its structure.)
+	const aloft = city.el ? planElevated( city.el, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
-		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ),
+		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ),
 		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
 	} ), listed );
 	if ( ! props ) return null;
@@ -110,8 +113,11 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const bridges = await slow( 'bridges', bridgeParts( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
 	if ( ! bridges ) return null;
 	settle( bridges.group, parent, shadows );
+	const elevated = aloft && await slow( 'elevated', elevatedParts( aloft, at, { built: work.built, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad } ) );
+	if ( aloft && ! elevated ) return null;
+	if ( elevated ) settle( elevated.group, parent, shadows );
 	return {
-		work, smash, yards, props, signals, took, lamps: [ ...props.lamps, ...bridges.lamps ],
+		work, smash, yards, props, signals, elevated, took, lamps: [ ...props.lamps, ...bridges.lamps ],
 		dispose() { smash.dispose(); props.dispose(); },
 	};
 

@@ -21,6 +21,7 @@ import { buildHarbour } from './harbour.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
+import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
@@ -750,6 +751,9 @@ function hurtCar( by ) {
 
 }
 
+// Into a steel column of a raised railway (elevated.js), so fast (m/s).
+function struckColumn( into ) { if ( into > HARD ) hurtCar( ( into - HARD ) / 85 ); }
+
 let thrownBack = null;
 const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades' ] );
 driver.onWall = ( into, wall ) => {
@@ -1197,7 +1201,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			// (Nothing tall under a railway up on its structure: elevated.js.)
+			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -1239,6 +1245,17 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
+			// The railways over the streets, and the trains on them.
+			if ( built.aloft ) {
+
+				built.elevated = buildElevated( built.aloft, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( data ) } );
+				built.group.add( built.elevated.group );
+				built.elevatedTrains = buildMetro( elevatedRails( built.aloft ), elevatedTrains( built.aloft ) );
+				if ( built.elevatedTrains ) built.group.add( built.elevatedTrains.group );
+				console.info( 'City Drive: elevated', JSON.stringify( built.elevated.count ) );
+				await breathe();
+
+			}
 			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
@@ -1361,7 +1378,7 @@ async function openCity( id, { hold = false } = {} ) {
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
 				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
-				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
 
@@ -1939,7 +1956,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams', 'elevated' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
@@ -2092,6 +2109,14 @@ renderer.setAnimationLoop( time => {
 		// (A train going by is felt as well as heard.)
 		city.metro.update( camera.position, dt, { below: !! ( below.state.eye || below.state.zone ), ride: here && ! game.walking ? driver : null } );
 		driver.rumble = city.metro.state.near * 0.7;
+
+	} );
+	guard( 'elevated', () => {
+
+		if ( ! city?.elevated ) return;
+		if ( here && ! game.walking && ! driver.aircraft?.on ) struckColumn( city.elevated.hold( driver ) );
+		city.elevatedTrains?.update( camera.position, dt, { below: ! below.state.eye } );
+		driver.rumble = Math.max( city.metro?.state.near ?? 0, city.elevatedTrains?.state.near ?? 0 ) * 0.7;
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
