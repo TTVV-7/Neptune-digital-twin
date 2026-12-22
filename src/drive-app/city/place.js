@@ -687,7 +687,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	let nearest = null;
 	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
-	const sight = icons.find( icon => icon.reach > 10 && Math.hypot( icon.e, icon.n ) < Math.max( 60, icon.reach * 1.5 ) );
+	const sight = icons.find( icon => icon.reach > 10 && Math.hypot( icon.e, icon.n ) < Math.max( 110, icon.reach * 1.5 ) );
 	// A way flagged a tunnel or a bridge for only part of its length (a motorway with a tunnel in
 	// the middle): its tiles' pieces joined back up by id, then cut where the flags start and stop,
 	// so each part comes as its own way with { tunnel, bridge } set.

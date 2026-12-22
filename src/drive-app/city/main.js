@@ -1128,6 +1128,8 @@ async function drive( put = null ) {
 		float.boat?.mesh.removeFromParent();
 		float.on = false;
 		if ( state.entry ) models.remove( state.entry );
+		// (Its height is a ray down on all of this, which may not have been drawn yet.)
+		for ( const ground of grounds() ) ground.updateMatrixWorld();
 		state.entry = await loadVehicle( models, vehicle, { east, north, heading: start.heading } );
 		shine.dress( state.entry.pivot );
 		if ( shadows ) state.entry.pivot.traverse( o => {
