@@ -226,8 +226,9 @@ export function paint( close ) {
  * @param footprints build.js's
  * @param carCells extras.js's and district.js's parked cars, a square at a time
  * @param lanes district.js's spots in the terminals' lanes
+ * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, roads = [], stops = null, carCells = [], lanes = [] } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, roads = [], stops = null, carCells = [], lanes = [], packed = false } = {} ) {
 
 	const { kinds } = models;
 	const group = new Group();
@@ -433,10 +434,18 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 				for ( let d = 14; d < total - 14; d += 6.3 ) {
 
 					const n = id * 131 + Math.round( d / 6.3 ) * 7 + side;
-					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 || hash( n, 1 ) > 0.25 ) continue;
+					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 && ! packed || hash( n, 1 ) > ( packed ? 0.62 : 0.25 ) ) continue;
 					if ( works && side === works.side && d > works.from - 7 && d < works.from + works.length + 7 ) continue;
 					const spot = along( d, side * ( width / 2 - PARKED_IN ) );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
+					if ( packed && ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 || hash( n, 1 ) > 0.25 ) ) {
+
+						// (Where a wall's near the kerb, as in the middle of a town.)
+						const wall = along( d, side * ( width / 2 + 7 ) );
+						if ( ! wall || ! built( wall[ 0 ], wall[ 1 ], null, 1 ) ) continue;
+
+					}
+
 					const [ x, y, heading ] = spot;
 					const ahead = along( Math.min( total, d + 2 ), side * ( width / 2 - PARKED_IN ) ) ?? spot;
 					const slope = Math.atan2( at( ahead[ 0 ], ahead[ 1 ] ) - at( x, y ), 2 );

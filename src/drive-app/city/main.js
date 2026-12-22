@@ -32,6 +32,7 @@ import { buildStreams, streamTest } from './streams.js';
 import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
+import { placeShops, within } from './place-shops.js';
 import { buildFar, loadFar } from './far.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
@@ -635,12 +636,12 @@ async function openCity( id, { hold = false } = {} ) {
 			crossings: later( loadCrossings( spec.file ) ), far: later( loadFar( spec.file ) ), trees: later( loadTrees( spec.file ) ),
 		};
 
-		let data, from = 'listed';
+		let data, from = 'listed', shopsComing = null;
 		if ( spec.place ) {
 
 			// (A famous one's ready ahead of time: one small file. ?ready=0 builds it here all the same.)
 			const made = ( params.get( 'ready' ) !== '0' ? await loadReady( { ...spec.place, name: spec.name } ) : null )
-				?? await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } );
+				?? ( shopsComing = placeShops( spec.place, { small: touch } ), await buildPlace( { ...spec.place, name: spec.name, decodeElevation: elevationPicture, progress: ( share, label ) => load?.progress( 0.04 + share * 0.08, label ) } ) );
 			spec.blurb = `Built just now from the open map, a square about ${ Math.round( made.city.size[ 0 ] / 100 ) / 10 } km across. A trial: streets, buildings, trees and the ground only.`;
 			from = made.counts.ready ? 'ready' : 'built';
 			data = made.city;
@@ -754,8 +755,8 @@ async function openCity( id, { hold = false } = {} ) {
 		built.smash = startSmash( flung, built.heightAt, scoreHit );
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
-		const shopList = await ( asked?.shops ?? [] );
-		built.shops = buildShops( shopList, built.footprints, built.heightAt, { small: touch } );
+		const shopList = await ( asked?.shops ?? data.shops ?? within( shopsComing, 2500 ) );
+		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -876,7 +877,7 @@ async function openCity( id, { hold = false } = {} ) {
 		try {
 
 			const models = await loadModels();
-			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes } );
+			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
 			built.walkers = buildWalkers( await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
@@ -884,7 +885,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip } );
 			built.group.add( built.trains.group );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
@@ -893,7 +894,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				// (No car park shutter across a street that runs through the building.)
 				const onPassage = passageTest( data.passages );

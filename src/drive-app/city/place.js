@@ -214,7 +214,7 @@ let latest = null;
 const RELEASE_KEY = 'world-drive.city-map-release';
 // Each theme's archive, kept so the next square over needn't read its directory again.
 const archives = new Map();
-function archiveOf( version, theme ) {
+export function archiveOf( version, theme ) {
 
 	const url = `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles`;
 	if ( ! archives.has( url ) ) archives.set( url, new PMTiles( url ) );
@@ -223,7 +223,7 @@ function archiveOf( version, theme ) {
 }
 
 // The newest release of Overture's tiles (they keep a few months of them).
-async function release( fetcher ) {
+export async function release( fetcher ) {
 
 	if ( latest ) return latest;
 	// (Kept in the browser for a day: asking is a round trip to another continent for some, before a
