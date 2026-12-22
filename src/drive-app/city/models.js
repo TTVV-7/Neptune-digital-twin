@@ -823,7 +823,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	};
 
 	return {
-		group, used,
+		group, used, parked: carCells,
 		// More parked cars to swap for models close up (parkade.js's, built after these).
 		addCars( more ) {
 

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshLambertMaterial, MeshStandardMaterial } from 'three';
 import { Copies } from './district.js';
-import { waterTime } from './build.js';
+import { waterPicture, waterTime } from './water.js';
 
 // Streams: the running water the map has as lines (scripts/make-streams.py), each a ribbon of
 // water over the ground that flows the way the line runs, on a bed of gravel a little wider, with
@@ -19,9 +19,11 @@ function flowing( material ) {
 	material.onBeforeCompile = shader => {
 
 		shader.uniforms.waterTime = waterTime;
+		shader.uniforms.waterSurface = waterPicture();
 		shader.vertexShader = 'varying vec2 vFlow;\n' + shader.vertexShader.replace( '#include <uv_vertex>', '#include <uv_vertex>\n\tvFlow = uv;' );
 		shader.fragmentShader = /* glsl */`varying vec2 vFlow;
 uniform float waterTime;
+uniform sampler2D waterSurface;
 float flowHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float flowNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( flowHash( i ), flowHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( flowHash( i + vec2( 0.0, 1.0 ) ), flowHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
 ` + shader.fragmentShader.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
@@ -34,11 +36,18 @@ float flowNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3
 				float foam = smoothstep( 0.7 - edge * 0.16, 0.84, streak );
 				diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.93, 0.96, 0.97 ), foam * 0.65 );
 				diffuseColor.a = mix( diffuseColor.a, 1.0, foam ) * smoothstep( 1.0, 0.86, edge );
+			}` )
+			// (Ripples in its shine, going the way it flows: the sky broken up in it.)
+			.replace( '#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+			{
+				vec2 p = vec2( vFlow.x * 3.0, vFlow.y - waterTime * 1.5 );
+				vec2 slope = texture2D( waterSurface, p / 2.3 ).rg + texture2D( waterSurface, p.yx / 5.1 + 0.3 ).gr - 1.0;
+				normal = normalize( normal + ( viewMatrix * vec4( slope.x, 0.0, slope.y, 0.0 ) ).xyz * 0.55 );
 			}` );
 
 	};
 
-	material.customProgramCacheKey = () => 'city-stream';
+	material.customProgramCacheKey = () => 'city-stream2';
 	return material;
 
 }
@@ -173,7 +182,7 @@ export function buildStreams( streams, at, { built = () => false, roadsNear = ()
 
 	if ( bed.position.length ) mesh( bed, new MeshLambertMaterial( { vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ), 'stream-beds', 0 );
 	// (A map so the material carries uv's: a white pixel would do, the shader does the rest.)
-	if ( water.position.length ) mesh( water, flowing( new MeshStandardMaterial( { color: 0x2f6f88, roughness: 0.3, metalness: 0.05, transparent: true, opacity: 0.88, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2, defines: { USE_UV: '' } } ) ), 'stream-water', 1 );
+	if ( water.position.length ) mesh( water, flowing( new MeshStandardMaterial( { color: 0x2c5a62, roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.88, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2, defines: { USE_UV: '' } } ) ), 'stream-water', 1 );
 	const cells = [];
 	rocks.build( group, cells, ! TOUCH, SEEN );
 	group.updateMatrixWorld = () => {};
