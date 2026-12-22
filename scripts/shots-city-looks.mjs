@@ -1,5 +1,6 @@
 // Pictures of City Drive from fixed spots, for before and after a change to how it looks:
 //   node scripts/shots-city-looks.mjs <out folder> [spot,spot...]
+// (A spot of your own: name@latitude:longitude.)
 // Each spot is a place (or the listed city) with a few cameras in it; the map's tiles are kept in
 // CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
@@ -64,9 +65,9 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 const numbers = existsSync( join( out, 'numbers.json' ) ) ? JSON.parse( readFileSync( join( out, 'numbers.json' ) ) ) : {};
 const views = process.env.VIEWS?.split( ',' );
 
-for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
+for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
-	const spot = SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
+	const own = /^(\w+)@([-.\d]+):([-.\d]+)$/.exec( given ), name = own?.[ 1 ] ?? given, spot = own ? { query: `place=${ own[ 2 ] },${ own[ 3 ] }&name=${ name }` } : SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );

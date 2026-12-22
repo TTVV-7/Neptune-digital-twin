@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import { buildPlace } from '../src/drive-app/city/place.js';
 import { findShops } from '../src/drive-app/city/place-shops.js';
 import { READY_SPOTS, packPlace, readyFile } from '../src/drive-app/city/ready-spots.js';
+import { site } from './site-files.mjs';
 
 // A place that takes longer than this (ms) is left out.
 const WAIT = 45000;
@@ -40,7 +41,7 @@ export async function makeReadySpots( folder, spots = READY_SPOTS ) {
 		try {
 
 			const late = new Promise( ( _, reject ) => { timer = setTimeout( () => reject( new Error( 'took too long' ) ), WAIT ); } );
-			const [ place, shops ] = await Promise.race( [ Promise.all( [ buildPlace( { lat: spot.lat, lon: spot.lon, name: spot.id, decodeElevation } ), findShops( { lat: spot.lat, lon: spot.lon, reach: 1100, most: 1200 } ).catch( () => null ) ] ), late ] );
+			const [ place, shops ] = await Promise.race( [ Promise.all( [ buildPlace( { lat: spot.lat, lon: spot.lon, name: spot.id, decodeElevation, site } ), findShops( { lat: spot.lat, lon: spot.lon, reach: 1100, most: 1200 } ).catch( () => null ) ] ), late ] );
 			// (Its shops too: a city's middle has megabytes of them, mostly offices.)
 			if ( shops ) place.city.shops = shops;
 			// (A square with no streets is the map not answering, not a place: every one of these has some.)

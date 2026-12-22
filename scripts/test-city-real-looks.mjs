@@ -9,7 +9,7 @@ registerHooks( { resolve: ( specifier, context, next ) => /\?(url|worker)$|\.(gl
 const ctx = new Proxy( {}, { get: ( t, k ) => k in t ? t[ k ] : /ImageData$/.test( String( k ) ) ? ( ...at ) => ( { data: new Uint8ClampedArray( at.at( - 2 ) * at.at( - 1 ) * 4 ) } ) : k === 'measureText' ? () => ( { width: 10 } ) : /Gradient$/.test( String( k ) ) ? () => ( { addColorStop() {} } ) : () => {}, set: ( t, k, v ) => ( t[ k ] = v, true ) } );
 globalThis.document = { createElement: () => ( { getContext: () => ctx, style: {} } ), createElementNS: () => ( { addEventListener() {}, removeEventListener() {}, style: {} } ) };
 const { buildCity } = await import( '../src/drive-app/city/build.js' );
-const { matchLooks, realLooks } = await import( '../src/drive-app/city/real-looks.js' );
+const { matchLooks, realLooks, spotter } = await import( '../src/drive-app/city/real-looks.js' );
 const { compileLooks } = await import( './make-looks.mjs' );
 const made = ( await import( '../src/drive-app/city/looks/new-york.js' ) ).default;
 
@@ -78,7 +78,7 @@ test( 'a building gets its own look, its colour or its shape by where it stands'
 	const real = await realLooks( 'nyc', { south: 40.7, north: 40.71, west: - 74.02, east: - 74 }, { styles: [ 'deco' ], hoods: [ { ring: [ 40.69, - 74.03, 40.72, - 74.03, 40.72, - 73.99, 40.69, - 73.99 ], look: { low: [ 'tenement' ] } } ], looks: [ [ 40.705, - 74.01, 0, '#c8b8a0', 0, 0, 0 ], [ 41, - 74.01, 0, '#ffffff', 0, 0, 0 ] ], colours: [ [ 40.706, - 74.01, '#80604a' ] ], shapes: [ { at: [ 40.704, - 74.01 ], pieces: [] } ] } );
 	assert.equal( real.looks.length, 1, 'only what is in the square' );
 	const project = ( lat, lon ) => [ ( lon + 74.01 ) * 84000, ( lat - 40.705 ) * 111000 ], box = y => [ [ - 10, y - 10 ], [ 10, y - 10 ], [ 10, y + 10 ], [ - 10, y + 10 ] ];
-	const found = matchLooks( real, [ [ box( 0 ), 'look' ], [ box( 111 ), 'colour' ], [ box( - 111 ), 'shape' ], [ box( 300 ), 'none' ] ], project );
+	const found = matchLooks( real, spotter( [ [ box( 0 ), 'look' ], [ box( 111 ), 'colour' ], [ box( - 111 ), 'shape' ], [ box( 300 ), 'none' ] ] ), project );
 	assert.equal( found.lookOf( 'look' )?.[ 3 ], '#c8b8a0' );
 	assert.equal( found.colourOf( 'colour' ), '#80604a' );
 	assert.ok( found.replaced( 'shape' ) && ! found.replaced( 'look' ) );
