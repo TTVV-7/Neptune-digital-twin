@@ -366,13 +366,15 @@ export class GlobeView {
 
 	// A pose like `to` (see pose()) but looking a little short of its point, so that the point shows
 	// `lift` above the middle of the view (in the view's half-heights, 0 to 1) with a field of view of
-	// `fov` degrees: on a phone the panel covers the bottom of the screen. Ground taken as flat.
-	lifted( to, lift, fov ) {
+	// `fov` degrees: on a phone the panel covers the bottom of the screen. `aside`: how far right of
+	// the middle, in half-widths, beside a panel down the left. Ground taken as flat.
+	lifted( to, lift, fov, aside = 0 ) {
 
 		const down = - to.pitch * DEG;
 		const above = Math.atan( lift * Math.tan( fov * DEG / 2 ) );
-		if ( ! lift || down - above < 5 * DEG ) return to;
+		if ( ! lift && ! aside || down - above < 5 * DEG ) return to;
 		const shift = to.distance * ( Math.sin( down ) / Math.tan( down - above ) - Math.cos( down ) );
+		const across = aside * to.distance * Math.tan( fov * DEG / 2 ) * this.camera.aspect;
 		const heading = to.heading * DEG;
 		// Metres in a degree of latitude and of longitude at the equator: on the Earth as geo.js has
 		// them, on a round body (the Moon) the same.
@@ -381,8 +383,8 @@ export class GlobeView {
 		const east = earth ? 111320 : north;
 		return {
 			...to,
-			lat: to.lat - shift * Math.cos( heading ) / north,
-			lon: to.lon - shift * Math.sin( heading ) / ( east * Math.max( 0.01, Math.cos( to.lat * DEG ) ) ),
+			lat: to.lat - ( shift * Math.cos( heading ) - across * Math.sin( heading ) ) / north,
+			lon: to.lon - ( shift * Math.sin( heading ) + across * Math.cos( heading ) ) / ( east * Math.max( 0.01, Math.cos( to.lat * DEG ) ) ),
 		};
 
 	}

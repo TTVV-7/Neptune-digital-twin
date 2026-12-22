@@ -93,6 +93,24 @@ body[data-rocket='on'] :is( #globe-ui, #drive-ui, #hud, #live-tags, #pin, #attri
 	cursor: pointer;
 }
 
+/* On a phone, Cancel stays in reach at the foot of the list as it scrolls. */
+@media ( pointer: coarse ) {
+
+	.rocket-pick {
+		max-height: calc( 100dvh - 24px );
+		padding-bottom: 0;
+		overscroll-behavior: contain;
+	}
+
+	.rocket-pick-cancel {
+		position: sticky;
+		bottom: 10px;
+		margin-bottom: 14px;
+		background: var( --panel-solid );
+	}
+
+}
+
 /* --- the flight --- */
 
 .rocket-hud {

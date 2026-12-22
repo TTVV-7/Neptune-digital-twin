@@ -213,7 +213,7 @@ dialog#pass {
 	display: flex;
 	flex-direction: column;
 	max-height: min( 860px, calc( 100vh - 34px ) );
-	max-height: min( 860px, calc( 100dvh - 34px ) );
+	max-height: min( 860px, calc( 100dvh - 34px - var( --safe-top ) - var( --safe-bottom ) ) );
 }
 
 #pass .scroll {
@@ -573,6 +573,13 @@ dialog#pass {
 		padding: 12px 14px 14px;
 	}
 
+	/* The small print closer, leaving more of the sheet for what's in the pass. */
+	#pass .buy-area .small {
+		margin-top: 6px;
+		font-size: 12px;
+		line-height: 1.35;
+	}
+
 }
 
 /* The Garage: the ride turning on the left, its choices on the right; on a phone, one above the
@@ -587,6 +594,7 @@ dialog#garage {
 	display: flex;
 	flex-direction: column;
 	max-height: calc( 100vh - 34px );
+	max-height: calc( 100dvh - 34px );
 }
 
 #garage header {
@@ -939,7 +947,7 @@ dialog#garage {
 	min-width: 140px;
 }
 
-@media ( max-width: 760px ) {
+@media ( max-width: 760px ), ( orientation: landscape ) and ( max-height: 520px ) {
 
 	dialog#garage {
 		width: 100%;
@@ -958,7 +966,7 @@ dialog#garage {
 	}
 
 	#garage header {
-		padding-top: calc( 12px + env( safe-area-inset-top, 0px ) );
+		padding: calc( 8px + env( safe-area-inset-top, 0px ) ) 14px 6px;
 	}
 
 	#garage .body {
@@ -969,10 +977,11 @@ dialog#garage {
 		padding: 0 14px;
 	}
 
+	/* (A quarter of a short screen, not a third: the choices under it had a sliver.) */
 	#garage .stage {
 		flex: none;
-		height: 34vh;
-		min-height: 200px;
+		height: 26dvh;
+		min-height: 150px;
 	}
 
 	#garage .options {
@@ -994,13 +1003,61 @@ dialog#garage {
 	}
 
 	#garage footer {
-		padding: 10px 14px 14px;
+		padding: 8px 14px 10px;
 	}
 
 	#garage .done {
 		min-width: 0;
 		flex: 1;
 	}
+
+}
+
+/* The Garage on a phone on its side: the ride on the left, its choices on the right, all of the
+   height; clear of the notch. (One above the other, the choices were off the screen.) */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	#garage .sheet {
+		padding-right: env( safe-area-inset-right, 0px );
+		padding-left: env( safe-area-inset-left, 0px );
+	}
+
+	#garage header {
+		padding-top: 6px;
+		padding-bottom: 2px;
+	}
+
+	/* The rides in the header's own row, between its name and its close button. */
+	#garage .rides {
+		margin: -48px 66px 0 138px;
+		padding: 0 0 10px;
+		align-items: center;
+	}
+
+	#garage .body {
+		display: grid;
+		grid-template-rows: minmax( 0, 1fr );
+	}
+
+	#garage .stage {
+		height: auto;
+		min-height: 0;
+	}
+
+	#garage footer {
+		padding: 6px 14px 8px;
+	}
+
+	#garage .done {
+		min-height: 44px;
+		padding-top: 6px;
+		padding-bottom: 6px;
+	}
+
+}
+
+/* On the globe's sheet along a phone's bottom, and the pause menu there. */
+@media ( max-width: 760px ) and ( min-height: 521px ), ( max-width: 760px ) and ( orientation: portrait ) {
 
 	/* A pass ride's drawing as small as the other cards' pictures. */
 	.vehicle .ride-icon {
@@ -1028,6 +1085,92 @@ dialog#garage {
 
 }
 
+/* The pause menu under a thumb: Keep driving stays at the top as it scrolls, the ways out are two
+   to a row, and the settings are rows across the menu, not a ragged column in the middle. */
+@media ( pointer: coarse ) {
+
+	#pause .resume {
+		position: sticky;
+		top: -10px; /* (From the card's padding, so just under its edge.) */
+		z-index: 2;
+	}
+
+	#pause .settings {
+		width: 100%;
+		gap: 0 18px;
+	}
+
+	#pause .setting {
+		text-align: left;
+	}
+
+}
+
+@media ( pointer: coarse ) and ( max-width: 760px ) and ( orientation: portrait ) {
+
+	#pause .card {
+		padding: 20px 18px;
+	}
+
+	#pause .more {
+		display: grid;
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+
+	#pause .more button {
+		justify-content: center;
+		padding: 8px 6px;
+		font-size: 14px;
+	}
+
+	#pause .more :is( .ride-open, .rocket-open, .to-globe ) {
+		grid-column: 1 / -1;
+	}
+
+	#pause .setting {
+		width: 100%;
+	}
+
+}
+
+/* On its side: wider and lower, so more than the first row of rides shows. */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	#pause {
+		padding-top: 8px;
+		padding-bottom: max( 8px, var( --safe-bottom ) );
+	}
+
+	#pause .card {
+		max-width: 660px;
+		padding: 14px 20px;
+	}
+
+	#pause h2 {
+		margin-bottom: 8px;
+		font-size: 20px;
+	}
+
+	#pause .resume {
+		padding: 10px;
+	}
+
+	#pause h3 {
+		margin: 12px 0 4px;
+	}
+
+	#pause .vehicles {
+		grid-auto-columns: 17%;
+		margin-right: 0;
+	}
+
+	#pause .settings {
+		display: grid;
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+
+}
+
 /* The Garage's "You" tab (character.js): the character on the turntable, its own choices only. */
 #garage .you-tab {
 	border-color: var( --accent );
@@ -1048,4 +1191,94 @@ dialog#garage {
 
 #garage .character-options .note {
 	margin: 0 0 8px;
+}
+
+/* The pass on a phone on its side: what's in it on the left, scrolling, and the buying down the
+   right, all of it in view (under it there was no room left to read a word). */
+@media ( orientation: landscape ) and ( max-height: 520px ) {
+
+	dialog#pass {
+		max-height: calc( 100% - 16px );
+	}
+
+	#pass .sheet {
+		flex-direction: row;
+		max-height: calc( 100dvh - 26px - var( --safe-top ) - var( --safe-bottom ) );
+	}
+
+	#pass .hero {
+		aspect-ratio: auto;
+		height: 104px;
+		margin-bottom: 10px;
+	}
+
+	#pass .hero-text {
+		bottom: 14px;
+	}
+
+	/* (Its top clear of the close button, over the corner there.) */
+	#pass .buy-area {
+		width: 250px;
+		padding: 60px 14px 10px;
+		overflow-y: auto;
+		border-top: 0;
+		border-left: 1px solid var( --line );
+	}
+
+	#pass .buy-area button {
+		font-size: 16px;
+	}
+
+	#pass .buy-area .small {
+		margin-top: 6px;
+		font-size: 12px;
+		line-height: 1.35;
+	}
+
+}
+
+/* Fingers, not a mouse: full-size targets. */
+@media ( pointer: coarse ) {
+
+	dialog .close {
+		width: 44px;
+		height: 44px;
+		font-size: 24px;
+	}
+
+	.ride-actions button,
+	#pause .more button,
+	#garage .factory,
+	#garage .choice.word {
+		min-height: 44px;
+	}
+
+	#garage .ride-tab {
+		min-height: 40px;
+	}
+
+	#garage .jump button {
+		min-height: 36px;
+	}
+
+	#garage .choices {
+		gap: 10px;
+	}
+
+	#garage .choice.swatch {
+		width: 42px;
+		height: 42px;
+	}
+
+	#garage .demo {
+		min-height: 40px;
+		padding: 6px 16px;
+		font-size: 13px;
+	}
+
+	.vehicle .pro-badge {
+		top: -8px;
+		font-size: 9px;
+	}
+
 }

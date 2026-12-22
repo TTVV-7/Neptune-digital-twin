@@ -741,6 +741,9 @@ export function createFinds( { root = document.body, camera, bodyOf = () => null
 
 		} ) );
 		if ( focused ) tabs.querySelector( `[data-world="${ CSS.escape( focused ) }"]` )?.focus();
+		// (On a phone they're one row that scrolls sideways: the world shown in sight.)
+		const shown = tabs.querySelector( '[aria-pressed="true"]' );
+		if ( shown ) tabs.scrollLeft = shown.offsetLeft - tabs.offsetLeft - ( tabs.clientWidth - shown.offsetWidth ) / 2;
 		const { have, of } = countIn( all, bookWorld );
 		book.querySelector( '.finds-progress i' ).style.width = `${ ( have / of * 100 ).toFixed( 1 ) }%`;
 		const empty = book.querySelector( '.finds-empty' );

@@ -22,8 +22,8 @@ body.ad-on {
 /* Along the bottom, beside the panel (which is 340 px wide, 16 px in), in the middle of what's left. */
 #globe-ui .ad-slot {
 	position: fixed;
-	left: 372px;
-	right: 16px;
+	left: calc( var( --panel-end ) + 16px );
+	right: var( --side-right );
 	bottom: calc( 8px + var( --safe-bottom ) );
 	z-index: 9;
 	display: flex;
@@ -64,13 +64,18 @@ body.ad-on #globe-ui .pin-card {
 	bottom: calc( 28px + var( --safe-bottom ) + var( --ad-space ) );
 }
 
+body.ad-on #globe-ui .live-legend {
+	bottom: calc( 28px + var( --safe-bottom ) + var( --ad-space ) );
+}
+
 body.ad-on[data-mode='globe'] #attribution,
 body.ad-on[data-mode='globe'] .world-credit {
 	bottom: calc( 8px + var( --safe-bottom ) + var( --ad-space ) );
 }
 
-/* On a phone, over the sheet along the bottom (46 % of the screen, style.css), in the middle. */
-@media ( max-width: 760px ) {
+/* On a phone held upright, over the sheet along the bottom (46 % of the screen, style.css), in the
+   middle. */
+@media ( max-width: 760px ) and ( min-height: 521px ), ( max-width: 760px ) and ( orientation: portrait ) {
 
 	#globe-ui .ad-slot {
 		left: 0;

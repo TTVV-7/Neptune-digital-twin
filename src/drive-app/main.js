@@ -2736,12 +2736,23 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		const sheet = $( 'globe-ui' ).querySelector( '.panel' ).getBoundingClientRect();
 		const height = window.innerHeight;
-		if ( sheet.top < height * 0.3 ) return 0;
+		// (On a phone on its side the pin's card takes the lower half beside the panel: over it.)
+		if ( sheet.top < height * 0.3 ) return height <= 420 ? 0.3 : 0;
 		const top = $( 'globe-ui' ).querySelector( '.intro' ).getBoundingClientRect().bottom;
 		// (An ad over the sheet (ads.js) is part of it here: the pin's card is above that.)
 		const ad = $( 'globe-ui' ).querySelector( '.ad-slot' )?.getBoundingClientRect();
 		const middle = ( top + Math.min( sheet.top, ad?.height ? ad.top : Infinity ) - PIN_CARD ) / 2;
 		return MathUtils.clamp( 1 - 2 * middle / height, 0, 0.8 );
+
+	}
+
+	// And how far right of the middle: beside the panel on a phone on its side or a tablet, where the
+	// middle of the window is at the panel's edge. On a wider window, the middle.
+	function pinAside() {
+
+		const sheet = $( 'globe-ui' ).querySelector( '.panel' ).getBoundingClientRect();
+		const width = window.innerWidth;
+		return width > 1180 || sheet.top >= window.innerHeight * 0.3 ? 0 : MathUtils.clamp( sheet.right / width, 0, 0.6 );
 
 	}
 
@@ -2769,7 +2780,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// (Over our own Earth's picture, with a Worker to ask for the tiles, from further up.)
 		const distance = world === EARTH && ! tiles && earthVisit ? PICTURE_PIN_DISTANCE : PIN_DISTANCE;
 		const view = { lat: place.lat, lon: place.lon, height: height ?? 0, distance, heading: place.heading ?? 0, pitch: - 50 };
-		globe.flyTo( globe.lifted( view, pinLift(), GLOBE_FOV ) ).then( arrived => {
+		globe.flyTo( globe.lifted( view, pinLift(), GLOBE_FOV, pinAside() ) ).then( arrived => {
 
 			// Sharper tiles have loaded on the way down: sit the pin on them.
 			if ( arrived && globe.pin === pin ) pin.height = globe.surfaceHeight( pin.lat, pin.lon ) ?? pin.height;
@@ -2782,7 +2793,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// driving are, so they come apart.
 	function zoomTo( { lat, lon, distance } ) {
 
-		globe.flyTo( globe.lifted( { lat, lon, height: 0, distance, heading: globe.pose().heading, pitch: - 90 }, pinLift(), GLOBE_FOV ) );
+		globe.flyTo( globe.lifted( { lat, lon, height: 0, distance, heading: globe.pose().heading, pitch: - 90 }, pinLift(), GLOBE_FOV, pinAside() ) );
 
 	}
 
@@ -4565,7 +4576,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			localStorage.setItem( 'world-drive.walk-hint', '1' );
 
 		} catch { return; }
-		setTimeout( () => state.mode === 'driving' && screens.toast( document.body.classList.contains( 'touch' ) ? 'New: tap 🚶 Get out (top left) to walk, with a jetpack and parkour' : 'New: press G (or 🚶 Get out, top left) to walk, with a jetpack and parkour', 6000 ), 2500 );
+		setTimeout( () => state.mode === 'driving' && screens.toast( document.body.classList.contains( 'touch' ) ? 'New: tap Get out (top left) to walk, with a jetpack and parkour' : 'New: press G (or Get out, top left) to walk, with a jetpack and parkour', 6000 ), 2500 );
 
 	}
 

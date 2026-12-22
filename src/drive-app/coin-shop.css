@@ -33,6 +33,15 @@ dialog#coin-shop h3 {
 	font-size: 15px;
 }
 
+@media ( pointer: coarse ) {
+
+	dialog#coin-shop .close {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+}
+
 dialog#coin-shop .close {
 	width: 36px;
 	height: 36px;

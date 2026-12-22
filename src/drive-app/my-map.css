@@ -28,6 +28,15 @@ dialog#my-map h2 {
 	text-transform: uppercase;
 }
 
+@media ( pointer: coarse ) {
+
+	dialog#my-map .close {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+}
+
 dialog#my-map .close {
 	width: 36px;
 	height: 36px;
@@ -74,8 +83,8 @@ dialog#my-map .my-map-tools {
 
 dialog#my-map .my-map-tools button,
 dialog#my-map .my-map-bar button {
-	min-width: 36px;
-	min-height: 36px;
+	min-width: 44px;
+	min-height: 40px;
 	padding: 6px 12px;
 	border: 1px solid var( --line );
 	border-radius: 10px;

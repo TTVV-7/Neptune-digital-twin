@@ -5,7 +5,7 @@
 
 .finds-card {
 	position: fixed;
-	left: 16px;
+	left: max( 16px, env( safe-area-inset-left, 0px ) );
 	bottom: 96px;
 	z-index: 30;
 	width: min( 420px, calc( 100vw - 32px ) );
@@ -130,7 +130,7 @@
 		right: 8px;
 		bottom: 8px;
 		width: auto;
-		max-height: 46vh;
+		max-height: 46dvh;
 	}
 
 }
@@ -142,14 +142,14 @@
    just above the steering (the right-hand buttons are clear of it at 420 px wide or less). */
 body.touch .finds-card {
 	bottom: calc( 28px + var( --safe-bottom, 0px ) + 88px );
-	max-height: calc( 100vh - 28px - var( --safe-bottom, 0px ) - 88px - 70px );
+	max-height: calc( 100dvh - 28px - var( --safe-bottom, 0px ) - 88px - 70px );
 }
 
 @media ( max-width: 600px ) {
 
 	body.touch .finds-card {
 		bottom: calc( 28px + var( --safe-bottom, 0px ) + 220px );
-		max-height: calc( 100vh - 28px - var( --safe-bottom, 0px ) - 220px - 70px );
+		max-height: calc( 100dvh - 28px - var( --safe-bottom, 0px ) - 220px - 70px );
 	}
 
 }
@@ -159,6 +159,7 @@ body.touch .finds-card {
 dialog.finds-book {
 	width: min( 820px, calc( 100vw - 24px ) );
 	max-height: min( 88vh, 940px );
+	max-height: min( 88dvh, 940px );
 	padding: 0;
 	overflow: hidden;
 	border: 1px solid var( --line, rgba( 255, 255, 255, 0.14 ) );
@@ -193,6 +194,15 @@ dialog.finds-book h2 {
 	text-transform: uppercase;
 }
 
+@media ( pointer: coarse ) {
+
+	dialog.finds-book .close {
+		min-width: 44px;
+		min-height: 44px;
+	}
+
+}
+
 dialog.finds-book .close {
 	width: 34px;
 	height: 34px;
@@ -220,6 +230,31 @@ dialog.finds-book .close {
 	color: var( --muted, #9fb0c8 );
 	font: 700 13px/1.2 var( --font );
 	font-variant-numeric: tabular-nums;
+}
+
+/* On a phone the worlds go in one row that scrolls sideways: six rows of them left the cards a sliver. */
+@media ( max-width: 600px ), ( max-height: 520px ) {
+
+	.finds-tabs {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scrollbar-width: none;
+	}
+
+	.finds-tab {
+		flex: none;
+	}
+
+}
+
+@media ( pointer: coarse ) {
+
+	.finds-tab,
+	.finds-buff .finds-buff-wear {
+		min-height: 44px;
+	}
+
 }
 
 .finds-tab[aria-pressed="true"] {
