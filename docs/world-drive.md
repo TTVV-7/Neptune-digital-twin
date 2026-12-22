@@ -7685,6 +7685,15 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
   day an address, as before. Everyone starts with their try unused, past players too.
+- **Part of the main game** (src/drive-app/city/you.js, since 2026-12-22): the same level, XP, coins,
+  nickname and account as everywhere else show at the top (tap them for the sheet), and rides a level
+  or the pass unlocks can be driven. City Drive has its own leaderboard (`world=city`, city-board.js):
+  a run there is posted as "Vancouver (City Drive)", counts on that board and its place's, and never
+  on the one for all worlds or the Earth, as smashes score far more there. **Globe** goes back to the
+  globe at the spot you're at. A goal at a time comes up while driving (city/goals.js: smash, jump,
+  find a place under a blue beam, race there, lose the police), paid in points; a menu switch turns
+  them off. A page opened straight at `/city/` does its own robot check and counts as the visit kind
+  `city`.
 - **The pin card** (panel.js's `showWays`): without the pass, **Drive here free** opens City Drive at
   the pin (`/city/?place=`, places.js's `cityUrl`), and under it is **Real 3D Earth**, "1 free try"
   until it's had and "⭐" after (then the Worker turns it away, unless a bonus drive is there, and the used-up notice offers the
@@ -8014,7 +8023,7 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, since 2026-12-22. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |

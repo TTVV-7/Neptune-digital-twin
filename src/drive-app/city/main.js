@@ -62,6 +62,7 @@ import { buildGrass } from './grass.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
 import { startChase } from './chase.js';
+import { createYou } from './you.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -146,8 +147,8 @@ camera.lookAt( 0, 0, 0 );
 
 let city = null; // { spec, group, colliders }
 // The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
-// CITY_VISIT). One opened straight here has none and counts nothing.
-const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ) } );
+// CITY_VISIT). One opened straight here gets its own once the robot check's done (you.js).
+const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ), later: true } );
 {
 
 	// What the page was doing as it went out of sight, and back in sight after (the main game's `left`).
@@ -205,7 +206,8 @@ const hud = createDriveHud( $( 'hud' ) );
 // drive.js hands the view back to a walk controller when you get out; there's none here.
 const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
 const driver = new Driver( {
-	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { if ( ! game.stopped() ) showMenu( true ); },
+	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
+	onScore: run => you.scored( run ),
 	fly: false, booster: true, drift: true, crash: 'launch', walls: 'slide', plane: true, effects: { detail: 1, calm: false },
 } );
 
@@ -263,6 +265,7 @@ const state = { vehicle: null, entry: null, start: null };
 const game = createMainGame( {
 	scene, camera, canvas: renderer.domElement, driver, hud, walker, grounds, showMenu, resumeDrive: () => resume(),
 	ride: () => state,
+	onPad: () => you.pad(),
 	hideMenu: () => { $( 'menu' ).hidden = true; },
 	free: () => $( 'bigmap' ).hidden,
 	chased: () => ! $( 'wanted' ).hidden,
@@ -284,17 +287,32 @@ const game = createMainGame( {
 
 // --- the menu ---------------------------------------------------------------------------
 
-const vehicles = ( await loadVehicles() ).filter( v => ! rideLocked( v ) );
+const everyRide = await loadVehicles();
+let vehicles = everyRide.filter( v => ! rideLocked( v ) );
 // (A trial city is listed only for whoever opens it by its link, ?city=<id>.)
 fill( $( 'city' ), CITIES.filter( c => ! c.trial || c.id === new URLSearchParams( location.search ).get( 'city' ) ).map( c => [ c.id, c.name ] ) );
 fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
 // The ride picked in the main game (panel.js keeps it in this browser), else its first pick for anyone.
-{
+const pickRide = () => {
 
 	let picked = null;
 	try { picked = localStorage.getItem( 'world-drive.vehicle' ); } catch { /* nowhere kept */ }
 	const ride = [ picked, DEFAULT_RIDE ].find( id => vehicles.some( v => v.id === id ) );
 	if ( ride ) $( 'ride' ).value = ride;
+
+};
+pickRide();
+// Till a ride's picked here, that one: it may be one that's only unlocked once they're signed in.
+let rideChosen = false;
+$( 'ride' ).addEventListener( 'change', () => { rideChosen = true; } );
+// (Those a level or the pass unlocks, once it's known who's driving: you.js.)
+function refreshRides() {
+
+	const picked = $( 'ride' ).value;
+	vehicles = everyRide.filter( v => ! rideLocked( v ) );
+	fill( $( 'ride' ), vehicles.map( v => [ v.id, v.name ] ) );
+	if ( vehicles.some( v => v.id === picked ) ) $( 'ride' ).value = picked;
+	if ( ! rideChosen && ! driver.active ) pickRide();
 
 }
 
@@ -554,6 +572,7 @@ function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
 	chase.heat( points );
+	you.hit( name );
 	// (Cars and the heavier things hurt the car a little too.)
 	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( points >= 200 ? 0.07 : 0.035 );
 	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
@@ -1068,6 +1087,7 @@ async function drive( put = null ) {
 		} );
 		state.vehicle = vehicle;
 		game.put( vehicle );
+		you.dropped();
 		resume();
 
 	} finally {
@@ -1185,6 +1205,17 @@ function showChart( dt ) {
 		const x = ( ( tile.dx - s / 2 - chart.west ) * chart.scale - left ) / reach * side, y = ( ( chart.north - tile.dy - s / 2 ) * chart.scale - top ) / reach * side, w = s * k;
 		if ( x > side || y > side || x + w < 0 || y + w < 0 ) continue;
 		g.drawImage( squareChart( tile ), x, y, w, w );
+
+	}
+
+	// The goal's place, a blue dot: at the edge, on its side, when it's off the map.
+	const goal = you.target;
+	if ( goal ) {
+
+		const most = side / 2 - 12, x = ( ( goal.east - chart.west ) * chart.scale - left ) / reach * side - side / 2, y = ( ( chart.north - goal.north ) * chart.scale - top ) / reach * side - side / 2;
+		const pull = big ? 1 : Math.min( 1, most / Math.max( Math.abs( x ), Math.abs( y ), 1 ) );
+		g.beginPath(); g.arc( side / 2 + x * pull, side / 2 + y * pull, 11, 0, Math.PI * 2 );
+		g.fillStyle = '#3ec1ff'; g.strokeStyle = '#11161c'; g.lineWidth = 3; g.fill(); g.stroke();
 
 	}
 
@@ -1463,6 +1494,12 @@ function countDriving( dt ) {
 
 }
 
+// Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
+// goals (you.js): the main game's own, and none of them in the way of driving.
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume() } );
+you.onRides( refreshRides );
+you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
+
 const timer = new Timer();
 const ahead = new Vector3();
 renderer.setAnimationLoop( time => {
@@ -1498,6 +1535,7 @@ renderer.setAnimationLoop( time => {
 	payHits();
 	camera.getWorldDirection( ahead );
 	chase.update( dt, { e: - ahead.x, n: ahead.z } );
+	you.update( dt );
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
 	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
 	if ( damage.state.wrecked > 0 ) driver.speed = 0;
@@ -1521,6 +1559,7 @@ renderer.setAnimationLoop( time => {
 
 		}
 
+		you.stunt();
 		driver.payTricks( [ { name: jump.first ? 'Stunt spot found' : 'Stunt spot', points: jump.first ? 500 : 100 } ] );
 
 	}
@@ -1592,7 +1631,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, you, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
@@ -1685,7 +1724,13 @@ if ( finding ) {
 // (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
 const arriving = new URLSearchParams( location.search );
 const straightIn = !! place && arriving.get( 'go' ) === '1';
-if ( straightIn && vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) $( 'ride' ).value = arriving.get( 'ride' );
+if ( straightIn && vehicles.some( v => v.id === arriving.get( 'ride' ) ) ) {
+
+	$( 'ride' ).value = arriving.get( 'ride' );
+	rideChosen = true;
+
+}
+
 if ( ! finding ) await openCity( $( 'city' ).value, { hold: straightIn } );
 if ( straightIn && city?.data?.id === 'place' ) {
 

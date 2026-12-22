@@ -42,7 +42,8 @@ before( async () => {
 	browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 	page = await browser.newPage( { viewport: { width: 1280, height: 760 } } );
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	page.on( 'console', m => m.type() === 'error' && errors.push( m.text() ) );
+	// (No Worker here: its /api/config isn't there, and the page does without.)
+	page.on( 'console', m => m.type() === 'error' && ! m.location().url.includes( '/api/' ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => {
 
 		const url = route.request().url();

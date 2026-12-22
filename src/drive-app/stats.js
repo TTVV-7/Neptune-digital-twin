@@ -19,8 +19,9 @@ const OPENED_ON = typeof location === 'undefined' ? '' : location.search;
 // test's { arm, first } for this page (orrery-first.js's startTestOf), or null: what this page counts
 // is counted for its half too (start_test_...), the half's visit once on its first page. tab: where
 // the test's funnel steps already counted in this tab are kept (sessionStorage: a galaxy half's page
-// and its Earth reload are one visit).
-export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage } ) {
+// and its Earth reload are one visit). later: the token's still to come (City Drive's page opened
+// straight, till its robot check's done): what's counted meanwhile is kept for setVisit's.
+export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...args ), startTest = null, tab = globalThis.sessionStorage, later = false } ) {
 
 	const arm = startTest?.arm ?? null;
 
@@ -34,7 +35,7 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 	// Worker would only count once a day anyway.
 	const places = [];
 	const placed = new Set();
-	let off = typeof visit !== 'string' || ! visit;
+	let off = ! later && ( typeof visit !== 'string' || ! visit );
 	let posting = false;
 	// What to count as the page goes out of sight (onLeave's), before that post.
 	let leaving = null;
@@ -90,7 +91,7 @@ export function createStats( { visit, fetch: send = ( ...args ) => fetch( ...arg
 	// 204 that may go later) is added back.
 	async function post() {
 
-		if ( off || posting ) return;
+		if ( off || posting || ! visit ) return;
 		const sent = {};
 		for ( const [ name, n ] of counts ) {
 
