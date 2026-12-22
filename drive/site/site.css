@@ -269,7 +269,13 @@
 		}
 		@media ( max-width: 480px ) {
 			.top .brand {
-				font-size: 21px;
+				white-space: nowrap;
+				font-size: 18px;
+			}
+			.top .brand img {
+				width: 26px;
+				height: 26px;
+				margin-right: 6px;
 			}
 			table {
 				font-size: 14px;

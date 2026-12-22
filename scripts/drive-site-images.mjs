@@ -509,7 +509,7 @@ async function drawSearchCards() {
 			await card.evaluate( () => document.fonts.ready );
 			const shot = await card.screenshot( { type: 'png' } );
 			// (The hero is a photograph all over: drawn as og/world-drive.png is, to stay small.)
-			const png = picture ? await smallPng( shot ) : await sharp( shot ).png( { palette: true, compressionLevel: 9, colours: 96, quality: 60, dither: 0, effort: 10 } ).toBuffer();
+			const png = picture ? await smallPng( shot, 245000 ) : await sharp( shot ).png( { palette: true, compressionLevel: 9, colours: 96, quality: 60, dither: 0, effort: 10 } ).toBuffer();
 			writeFileSync( new URL( `og/${ file }.png`, PUBLIC ), png );
 			console.log( `Drew og/${ file }.png (${ Math.round( png.length / 1000 ) } kB)` );
 
@@ -774,13 +774,14 @@ async function frameWorld( { world, look, fov, rideAt: [ rideX, rideY ], earthAt
 }
 
 // A card as a palette PNG under WORLD_CARD_BYTES: fewer colours until it fits.
-async function smallPng( shot ) {
+async function smallPng( shot, limit = WORLD_CARD_BYTES ) {
 
 	let png;
-	for ( const colours of [ 256, 192, 128, 96, 64 ] ) {
+	// (Undithered, then rougher, last: a street full of leaves and windows may not fit otherwise.)
+	for ( const [ colours, dither, quality ] of [ [ 256, 0.8, 90 ], [ 192, 0.8, 90 ], [ 128, 0.8, 90 ], [ 96, 0.8, 90 ], [ 64, 0.8, 90 ], [ 64, 0, 90 ], [ 64, 0, 50 ], [ 64, 0, 45 ], [ 64, 0, 40 ] ] ) {
 
-		png = await sharp( shot ).png( { palette: true, colours, quality: 90, dither: 0.8, compressionLevel: 9, effort: 10 } ).toBuffer();
-		if ( png.length < WORLD_CARD_BYTES ) break;
+		png = await sharp( shot ).png( { palette: true, colours, quality, dither, compressionLevel: 9, effort: 10 } ).toBuffer();
+		if ( png.length < limit ) break;
 
 	}
 
