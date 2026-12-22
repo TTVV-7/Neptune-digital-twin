@@ -15,6 +15,7 @@ import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
+import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
@@ -266,6 +267,30 @@ const weather = startWeather( {
 
 	},
 } );
+// The animals (wildlife.js): started once a drive has, so a place opens no slower for them. ?wild=0: none.
+let wildlife = null;
+function animals( dt, here, tide ) {
+
+	if ( ! city?.data?.ground || ( ! wildlife && ! here ) || params.get( 'wild' ) === '0' ) return;
+	if ( ! wildlife ) {
+
+		const [ lat, lon ] = city.data.origin;
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, onSpot( name, found, of ) {
+
+			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
+			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
+			else hud.flash?.( said );
+
+		} } );
+		scene.add( wildlife.group );
+		wildCredits().then( text => { if ( text ) showCredit( city.credit + text ); } );
+
+	}
+
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on, night: daytime.state.night, height: renderer.domElement.height } );
+
+}
+
 // The time of day (daytime.js): the clock runs while driving, or stays at the time picked from the chip
 // beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
@@ -539,6 +564,8 @@ async function openCity( id ) {
 
 		outskirts?.dispose();
 		outskirts = null;
+		wildlife?.dispose();
+		wildlife = null;
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -913,7 +940,7 @@ async function openCity( id ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -1451,6 +1478,7 @@ renderer.setAnimationLoop( time => {
 	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
 	city?.models?.update( camera.position );
+	animals( dt, here, tide );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
@@ -1486,6 +1514,10 @@ window.cityDrive = { game, chase, damage, weather, daytime, scene, camera, drive
 }, get outskirts() {
 
 	return outskirts;
+
+}, get wildlife() {
+
+	return wildlife;
 
 }, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
