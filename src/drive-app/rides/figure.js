@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, MathUtils, Matrix4, Mesh, Quaternion, Vector3 } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { empty, loadArt } from './art.js';
+import { footAt } from '../foot-follow.js';
 
 // The rides' drivers in their Blender art (scripts/blender/figure.py): one smooth figure on a
 // skeleton, posed for each ride as parts.js's driver() sat its own (hips at `at`, hands on the wheel,
@@ -277,12 +278,14 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 
 	// fly: flying flat on the jetpack (character.js tips the whole body), legs straight out behind
 	// and arms back along the sides; tuck: curled up in a flip, knees to the chest.
-	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0, fly = 0, tuck = 0 } = {} ) => {
+	// gait: the feet's stride at this speed ({ half, stance }: foot-follow.js's gaitOf), planted while
+	// they're on the ground; without it, the plain swing back and forth.
+	const pose = ( { phase = 0, speed = 0, air = 0, jet = 0, slide = 0, climb = 0, wall = 0, fly = 0, tuck = 0, gait = null } = {} ) => {
 
 		for ( const [ b, q ] of bones ) b.quaternion.copy( q );
 		const run = Math.min( 1, speed / 4 );
 		// The stride's half-length and the foot's lift, longer and higher running.
-		const stride = Math.min( 0.55, 0.08 + speed * 0.13 );
+		const stride = gait ? gait.half : Math.min( 0.55, 0.08 + speed * 0.13 );
 		const lift = speed > 0.1 ? 0.04 + 0.16 * run : 0;
 		const down = slide ? 0.45 * slide : 0;
 		// A bob at each step, and a lean into the run (back on a slide, forward on a climb).
@@ -310,6 +313,12 @@ export function walker( art, { suit, helmet, visor, cap, head = cap ? 'cap' : 'h
 
 				y = - hip + ANKLE + air * ( s < 0 ? 0.4 : 0.22 );
 				z = air * ( s < 0 ? - 0.25 : 0.15 ) + ( 1 - air ) * - Math.sin( p ) * stride;
+
+			} else if ( gait ) {
+
+				const foot = footAt( p, gait.stance );
+				z = foot.z * stride;
+				y += foot.up * lift + bob;
 
 			} else {
 
