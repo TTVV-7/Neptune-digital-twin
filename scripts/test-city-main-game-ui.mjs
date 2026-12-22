@@ -28,7 +28,9 @@ async function open( options ) {
 
 	const context = await browser.newContext( options );
 	const page = await context.newPage();
-	page.on( 'pageerror', e => errors.push( String( e ) ) );
+	// (Vite's dev server answers the street map's `?url` import with the worker itself, not its address,
+	// so MapLibre can't start it here. The built site has the address.)
+	page.on( 'pageerror', e => ! ( /endsWith is not a function/.test( e.message ) && /maplibre/.test( e.stack ) ) && errors.push( String( e ) ) );
 	page.on( 'console', m => m.type() === 'error' && ! /ERR_FAILED|Failed to load resource/.test( m.text() ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( BASE ) ? route.continue() : route.abort() );
 	await page.goto( `${ BASE }/city/?${ process.env.TEST_QUERY ?? 'trees=0&grass=0' }` );
@@ -105,11 +107,14 @@ async function clear( name ) {
 
 			const $ = s => document.querySelector( s );
 			const driving = document.body.dataset.mode === 'driving';
-			const shown = [];
+			const shown = [], said = [];
 			if ( driving ) {
 
 				for ( const s of [ '#damage', '#wanted', '.dhud-score', '.dhud-sonic', '.dhud-boost' ] ) if ( $( s ).hidden ) { $( s ).hidden = false; shown.push( s ); }
 				$( '#wanted b' ).textContent = '★★★'; $( '#wanted span' ).textContent = 'Losing them… 10';
+				for ( const [ s, text ] of [ [ '.dhud-points', '128,450' ], [ '.dhud-mult', '×8' ] ] ) { said.push( [ s, $( s ).textContent ] ); $( s ).textContent = text; }
+				// (OVERDRIVE slams in from nearly twice its size: measured once it's landed.)
+				for ( const a of $( '.dhud-sonic' ).getAnimations() ) if ( a.effect.getTiming().iterations !== Infinity ) a.finish();
 
 			}
 
@@ -140,6 +145,7 @@ async function clear( name ) {
 			}
 
 			for ( const s of shown ) $( s ).hidden = true;
+			for ( const [ s, text ] of said ) $( s ).textContent = text;
 			for ( const stand of document.querySelectorAll( '.stand-in' ) ) stand.remove();
 			return hits;
 
