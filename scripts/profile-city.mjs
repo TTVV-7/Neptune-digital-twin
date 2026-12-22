@@ -3,7 +3,9 @@
 // Nothing is drawn (software drawing says nothing about a real computer), so this is the main thread's
 // own work: what freezes the page. The map's tiles are kept in CITY_TILE_CACHE, as
 // shots-city-looks.mjs's, so the network isn't in it either. PHONE=1 for a phone's page, PORT, REPO=<folder>
-// another checkout, QUERY=ready=0 more for the address, CITY=vancouver a listed city, SLOW=4 a slower processor.
+// another checkout, QUERY=ready=0 more for the address, CITY=vancouver a listed city, SLOW=4 a slower processor,
+// FLY=60 moved north at so many m/s whatever's in the way (with drawing's own work on the page, but for the
+// draws): what new squares cost at speed.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,6 +18,7 @@ const { chromium } = createRequire( import.meta.url )( 'playwright' );
 const REPO = resolve( process.env.REPO ?? join( dirname( fileURLToPath( import.meta.url ) ), '..' ) );
 const PORT = Number( process.env.PORT ) || 5321;
 const CACHE = process.env.CITY_TILE_CACHE ?? join( homedir(), '.cache', 'city-tiles' );
+const FLY = Number( process.env.FLY ) || 0;
 const PHONE = process.env.PHONE === '1', CITY = process.env.CITY;
 const [ , , spot = '47.6097,-122.3331', seconds = '40', out ] = process.argv;
 mkdirSync( CACHE, { recursive: true } );
@@ -96,9 +99,15 @@ try {
 	if ( CITY ) { await page.evaluate( () => document.getElementById( 'go' ).click() ); await page.waitForFunction( () => window.cityDrive.driver.active, null, { timeout: 120000 } ); }
 	const loaded = ( Date.now() - began ) / 1000;
 	const load = read( ( await client.send( 'Profiler.stop' ) ).profile );
-	await page.evaluate( () => { const { renderer, look } = window.cityDrive; renderer.render = () => {}; if ( look ) look.render = () => {}; } );
+	if ( ! FLY ) await page.evaluate( () => { const { renderer, look } = window.cityDrive; renderer.render = () => {}; if ( look ) look.render = () => {}; } );
 	await client.send( 'Profiler.start' );
-	await page.keyboard.down( 'KeyW' );
+	if ( FLY ) await page.evaluate( speed => {
+
+		const { driver } = window.cityDrive, { east, north } = driver, from = performance.now();
+		setInterval( () => Object.assign( driver, { east, north: north + speed * ( performance.now() - from ) / 1000, heading: 0, speed } ), 30 );
+
+	}, FLY );
+	else await page.keyboard.down( 'KeyW' );
 	const frames = await page.evaluate( ms => new Promise( done => { const all = []; let last = performance.now(); const end = last + ms; const tick = () => { const now = performance.now(); all.push( now - last ); last = now; now < end ? requestAnimationFrame( tick ) : done( all ); }; tick(); } ), Number( seconds ) * 1000 );
 	const drive = read( ( await client.send( 'Profiler.stop' ) ).profile );
 	const sorted = [ ...frames ].sort( ( a, b ) => a - b ), at = q => Math.round( sorted[ Math.floor( ( sorted.length - 1 ) * q ) ] * 10 ) / 10;

@@ -78,7 +78,7 @@ describe( 'in the browser', () => {
 		await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort() );
 		await page.route( `${ base }/api/stats`, route => route.fulfill( { status: 204 } ) );
 		// (City Drive itself is another page, tested by its own suites: only where the card goes matters.)
-		await page.route( /\/city\//, route => route.fulfill( { contentType: 'text/html', body: '<h1>City Drive</h1>' } ) );
+		await page.route( /\/city\/\?/, route => route.fulfill( { contentType: 'text/html', body: '<h1>City Drive</h1>' } ) );
 		await page.goto( base );
 		await page.locator( '#orrery[open] .orrery-worlds [role=radio]' ).first().waitFor( { timeout: 60000 } );
 		return page;

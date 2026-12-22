@@ -176,6 +176,9 @@ function wideMap( renderer, toward ) {
 	const drawnSun = new Vector3(), drawnAt = new Vector3( Infinity, 0, 0 ), middle = new Vector3(), ahead = new Vector3();
 	const bias = new Matrix4().set( 0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1 );
 	const roots = [];
+	// How many shapes the graphics card hasn't been sent yet (tiles.js, a few a frame): left out till it has.
+	let missing = 0;
+	const unsent = () => scene.children.reduce( ( sum, copy ) => sum + ( copy.userData.of.unsent ? 1 : 0 ), 0 );
 	// (Cleared once at the start: a graphics card won't draw what reads a shadow map that's never been drawn.)
 	{
 
@@ -206,6 +209,7 @@ function wideMap( renderer, toward ) {
 				const copy = new Mesh( o.geometry, material );
 				copy.matrixAutoUpdate = copy.matrixWorldAutoUpdate = false;
 				copy.matrixWorld.copy( o.matrixWorld );
+				copy.userData.of = o.userData;
 				scene.add( copy );
 
 			} );
@@ -229,7 +233,8 @@ function wideMap( renderer, toward ) {
 			const moved = Math.hypot( middle.x - drawnAt.x, middle.z - drawnAt.z ) > 140 || Math.abs( middle.y - drawnAt.y ) > 60;
 			const turned = toward.dot( drawnSun ) < 0.9999992; // (0.07 degrees)
 			const now = performance.now();
-			if ( ! changed && ! ( ( moved || turned ) && now - last > 120 ) ) return;
+			const came = missing > 0 && now - last > 500 && unsent() < missing;
+			if ( ! changed && ! came && ! ( ( moved || turned ) && now - last > 120 ) ) return;
 			last = now;
 			drawnSun.copy( toward );
 			drawnAt.copy( middle );
@@ -252,6 +257,8 @@ function wideMap( renderer, toward ) {
 			renderer.autoClear = true;
 			renderer.setRenderTarget( target );
 			const was = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+			for ( const copy of scene.children ) copy.visible = ! copy.userData.of.unsent;
+			missing = unsent();
 			renderer.render( scene, camera );
 			if ( renderer.info.autoReset ) was.calls = was.triangles = 0;
 			counts.calls = renderer.info.render.calls - was.calls;

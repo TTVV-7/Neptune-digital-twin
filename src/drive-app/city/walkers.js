@@ -1,6 +1,7 @@
 import { AnimationMixer, BufferGeometry, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { packed } from './packed.js';
 import { createStrollers } from './strollers.js';
 
 // The people walking the city's sidewalks, only ever near the camera: strollers.js walks them, and
@@ -23,7 +24,7 @@ let loading = null;
 // { kinds: [ geometry ], bones (the picture), map, credits }: each standing on y = 0, facing +z.
 export function loadCrowd() {
 
-	loading ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( 'cities/kit/crowd.glb' ).then( gltf => {
+	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) ).loadAsync( 'cities/kit/crowd.glb' ).then( gltf => {
 
 		const { scene, animations } = gltf, meshes = [];
 		scene.traverse( node => { if ( node.isSkinnedMesh ) meshes.push( node ); } );

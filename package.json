@@ -132,6 +132,8 @@
     "test:earthworks-slope-ui": "node --test scripts/test-earthworks-slope-ui.mjs",
     "test:city-day": "node --test scripts/test-city-day.mjs",
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
+    "test:city-arrivals": "node --test scripts/test-city-arrivals.mjs",
+    "test:city-packed": "node --test scripts/test-city-packed.mjs",
     "test:city-squares": "node --test scripts/test-city-squares.mjs",
     "test:city-real-looks": "node --test scripts/test-city-real-looks.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
