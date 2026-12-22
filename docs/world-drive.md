@@ -3056,9 +3056,22 @@ only; `library.json` and the pages not at all).
 `node scripts/phone-load.mjs` (after `npm run build:drive`) opens the built site as an iPhone 14 on a
 throttled connection and a slowed main thread: when things showed, every file with its bytes, the long
 tasks and, with `--gpu`, what the graphics card holds and where each texture came from. `--drive moon`
-goes on into a drive.
+goes on into a drive; `--tour` picks every world of the galaxy view first.
 
-@@TABLE@@
+Medians of three on 2026-12-22, main thread slowed four times ("before" is main at 91c95327; the
+graphics memory is counted, not timed, so it's exact):
+
+| | before | after |
+|---|---|---|
+| The Earth's globe on show, 9 Mbps | 4.7 s | 4.0 s |
+| The Earth's globe on show, 1.6 Mbps | 12.2 s | 8.5 s |
+| The galaxy view open, 9 Mbps | 3.7 s | 4.8 s (its new look: more pictures and shaders) |
+| The galaxy view open, 1.6 Mbps | 7.8 s | 8.6 s (the same) |
+| Fetched for the globe | 1752 KB | 1355 KB |
+| Graphics memory, the globe | 91 MB | 24 MB |
+| Graphics memory, a Moon drive | 327 MB | 124 MB |
+| Graphics memory, every world picked in the galaxy view (`--tour`) | 184 MB (the new look, uncut) | 42 MB |
+
 What it does about it:
 
 - **Asked for at once** (`preloads()` in vite.drive.config.js, built pages only): the page's head asks for
@@ -3080,6 +3093,9 @@ What it does about it:
   Tests: `node --test scripts/test-drive-height-pack.mjs`.
 - **A world left** lets go of its picture on a phone (its heights stay); NASA's stars are baked after the
   made-up ones are freed, not beside them.
+- **The galaxy view** (`orrery.js`): the worlds not picked have their pictures at 512 pixels on a phone, the
+  picked one at 1024 with its slopes (`sharpen`), let go of as another's picked. A let-go texture mustn't
+  stay in a material's uniform: three.js puts it back on the graphics card at the next frame.
 - **Vehicles on a phone** (`phone-models.js`, a plugin on the models' glTF loader): glass with
   `KHR_materials_transmission` (the pickup everyone starts in has it) is plain tinted glass, as three.js
   otherwise draws the whole scene a second time for it, into 40 MB of buffers; and a model with more
