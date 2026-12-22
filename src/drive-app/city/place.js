@@ -613,6 +613,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
 		// its neighbourhood's ways for the rest.
 		const known = photographed ? matchLooks( photographed, whole, project ) : null;
+		const ofRow = new Map();
+		if ( onRecord.size ) found.forEach( ( { p }, i ) => { const record = party[ i ] && onRecord.get( p.building_id ?? p.id ); if ( record?.style && ! ofRow.has( root( i ) ) ) ofRow.set( root( i ), { ...record, roof: 1 } ); } );
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
 
 			const whose = p.building_id ?? p.id, mine = known?.lookOf( whose ) ?? null;
@@ -624,7 +626,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			}
 
-			const wall = party[ i ], record = part ? null : onRecord.get( whose ) ?? null;
+			// (What nobody keeps a record of, in a city that keeps them: a wing at the back of a row, as the row is; or a yard's shed.)
+			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 ) made = 'shed';
 			// (Its floors as many as it has.)
 			const own = record?.floor ? [ - 1, { f: record.floor, r: 1 } ] : [];
 			const look = lookOf( region, { record, local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
