@@ -8,6 +8,7 @@
 import { BUILD_APP } from './product.js';
 import { getKind, resizeShape } from './kinds.js';
 import { SITE } from './config.js';
+import { asMapped, inUse } from './map-choice.js';
 
 const STORAGE_KEY = 'neptune-twin.legend';
 // Narrower than this (px) counts as a phone: the panel starts folded away.
@@ -157,7 +158,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 		const layers = getLayers();
 		// With construction phases, B steps Before, each phase, All.
 		if ( layers?.phases?.phases.length ) return [ [ 'B' ], 'Step: before, each phase, all (Shift+B back)' ];
-		return [ [ 'B' ], layers?.before ? 'After: show your changes again' : SITE.blank ? 'Before: the blank ground' : 'Before: the site as Google captured it' ];
+		return [ [ 'B' ], layers?.before ? 'After: show your changes again' : SITE.blank ? 'Before: the blank ground' : `Before: ${ asMapped() }` ];
 
 	}
 
@@ -166,7 +167,7 @@ export function createLegend( { controls, driver, player, models, getSidebar, ge
 
 		const underground = getUnderground?.();
 		if ( ! underground ) return [];
-		return [ [ [ 'U' ], underground.on ? 'Underground is on: U puts Google\'s ground back' : 'See underground: into your own models' ] ];
+		return [ [ [ 'U' ], underground.on ? `Underground is on: U puts ${ inUse.own ? 'the' : 'Google\'s' } ground back` : 'See underground: into your own models' ] ];
 
 	}
 

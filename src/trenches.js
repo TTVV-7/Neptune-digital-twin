@@ -66,6 +66,7 @@ import {
 	trenchBounds,
 	trenchFlags,
 	trenchGeometry,
+	trenchInside,
 	trenchSurfaceAt,
 	trenchVolumes,
 	trenchWidth,
@@ -565,6 +566,7 @@ export function setUpTrenches( { scene, camera, canvas, models, sidebar, panel, 
 					return trenchSurfaceAt( design.geom, u, v );
 
 				},
+				inside: ( x, z, ground ) => trenchInside( design.geom, ...toPit( frame, x, z ), ground ),
 			};
 			return p;
 

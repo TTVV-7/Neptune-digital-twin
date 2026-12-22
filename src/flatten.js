@@ -1930,6 +1930,8 @@ export function setUpFlattening( { tiles, models, camera = null } ) {
 			for ( const h of raycaster.intersectObject( ground, true ) ) {
 
 				if ( ! h.object.isMesh ) continue;
+				// Our own map (vancouver/own-map.js) knows its buildings and bridges from its ground.
+				if ( h.object.userData.standing ) continue;
 				if ( ! hit || ( h.object.userData.tile?.geometricError ?? 0 ) < ( hit.object.userData.tile?.geometricError ?? 0 ) ) hit = h;
 
 			}
