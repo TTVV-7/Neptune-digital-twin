@@ -23,7 +23,7 @@ export const PHOBOS_PAGES = [
 		name: 'Stickney',
 		region: 'The great crater · 9 km across',
 		title: 'Drive Stickney, the Giant Crater on Phobos, in 3D',
-		description: 'Drive Stickney, the crater about 9 km across on Phobos, the moon of Mars, a third of the way round its middle, with Mars in the sky, in 3D. With the Supporter Pass.',
+		description: 'Drive Stickney, the crater about 9 km across on Phobos, the moon of Mars, a third of the way round its middle, with Mars in the sky, in 3D. Free in your browser.',
 		about: [
 			'Stickney is by far the biggest crater on Phobos, about 9 km across on a moon only about 26 km long: a third of the way round its middle.',
 			'It\'s named after Angeline Stickney, the wife of Asaph Hall, the American astronomer who discovered Phobos and Deimos.',
@@ -43,7 +43,7 @@ export const PHOBOS_PAGES = [
 		called: 'the point under Mars',
 		region: 'Mars overhead, 42° across',
 		title: 'Drive Under Mars on Phobos, with Mars Filling the Sky',
-		description: 'Drive the point on Phobos straight under Mars, where Mars hangs overhead about 42° across, some 80 times as wide as the full Moon, in 3D. With the Supporter Pass.',
+		description: 'Drive the point on Phobos straight under Mars, where Mars hangs overhead about 42° across, some 80 times as wide as the full Moon, in 3D. Free in your browser.',
 		about: [
 			'Phobos always keeps the same face toward Mars, and this point is in the middle of it: Mars is straight overhead, and never moves from there.',
 			'Phobos goes round Mars every 7 hours 39 minutes, about 6,000 km over its ground, closer than any other moon to its planet. From here Mars fills about 42° of the sky, some 80 times as wide as the full Moon looks from the Earth.',
@@ -61,7 +61,7 @@ export const PHOBOS_PAGES = [
 		name: 'Limtoc',
 		region: 'A crater inside Stickney',
 		title: 'Drive Limtoc, the Crater Inside Stickney on Phobos, in 3D',
-		description: 'Drive Limtoc, a 2 km crater inside the giant crater Stickney on Phobos, the moon of Mars, named after a general in Gulliver\'s Travels, in 3D. With the Pass.',
+		description: 'Drive Limtoc, a 2 km crater inside the giant crater Stickney on Phobos, the moon of Mars, named after a general in Gulliver\'s Travels, in 3D. It\'s free.',
 		about: [
 			'Limtoc is a crater about 2 km across inside Stickney: a crater in a crater.',
 			'It\'s named after Limtoc, a general in Lilliput in Jonathan Swift\'s Gulliver\'s Travels, as most of Phobos\'s craters are named after its people and places.',
@@ -78,7 +78,7 @@ export const PHOBOS_PAGES = [
 		name: 'Hall',
 		region: 'A 5 km crater near the south pole',
 		title: 'Drive Hall Crater by the South Pole of Phobos, in 3D',
-		description: 'Drive Hall, a 5 km crater by the south pole of Phobos, named after the astronomer who found the moons of Mars, in 3D. With the Supporter Pass.',
+		description: 'Drive Hall, a 5 km crater by the south pole of Phobos, named after the astronomer who found the moons of Mars, in 3D. Free in your browser.',
 		about: [
 			'Hall is a crater about 5.4 km across near Phobos\'s south pole, about as big as Gulliver in the north.',
 			'It\'s named after Asaph Hall, the American astronomer who discovered both of Mars\'s moons, Phobos and Deimos.',
@@ -96,7 +96,7 @@ export const PHOBOS_PAGES = [
 		name: 'Kepler Dorsum',
 		region: 'A ridge 15 km long',
 		title: 'Drive Kepler Dorsum, the Ridge on Phobos, in 3D',
-		description: 'Drive Kepler Dorsum, a ridge about 15 km long on Phobos, the moon of Mars, named after Johannes Kepler, with Mars in the sky, in 3D. With the Supporter Pass.',
+		description: 'Drive Kepler Dorsum, a ridge about 15 km long on Phobos, the moon of Mars, named after Johannes Kepler, with Mars in the sky, in 3D. Free in your browser.',
 		about: [
 			'Kepler Dorsum is a ridge about 15 km long in Phobos\'s southern half, on the side that faces Mars.',
 			'It\'s named after Johannes Kepler, the German astronomer who worked out how the planets move.',
@@ -114,7 +114,7 @@ export const PHOBOS_PAGES = [
 		name: 'Laputa Regio',
 		region: 'A region named for the flying island',
 		title: 'Drive Laputa Regio on Phobos, in 3D',
-		description: 'Drive Laputa Regio on Phobos, named after the flying island in Gulliver\'s Travels, whose astronomers knew of two moons of Mars, in 3D. With the Supporter Pass.',
+		description: 'Drive Laputa Regio on Phobos, named after the flying island in Gulliver\'s Travels, whose astronomers knew of two moons of Mars, in 3D. Free in your browser.',
 		about: [
 			'Laputa Regio is a region on Phobos\'s leading side, about 14 km across.',
 			'It\'s named after Laputa, the flying island in Jonathan Swift\'s Gulliver\'s Travels of 1726, whose astronomers had found two moons of Mars, long before anyone really had.',
@@ -132,7 +132,7 @@ export const PHOBOS_PAGES = [
 		name: 'Lagado Planitia',
 		region: 'A small plain',
 		title: 'Drive Lagado Planitia, the Little Plain on Phobos, in 3D',
-		description: 'Drive Lagado Planitia, a little plain on Phobos, the moon of Mars, named after a city in Gulliver\'s Travels, in 3D. With the Supporter Pass.',
+		description: 'Drive Lagado Planitia, a little plain on Phobos, the moon of Mars, named after a city in Gulliver\'s Travels, in 3D. Free in your browser.',
 		about: [
 			'Lagado Planitia is a small plain on Phobos, about 4 km across: the only plain the IAU has named on it.',
 			'It\'s named after Lagado, the capital of Balnibarbi, under the flying island of Laputa, in Gulliver\'s Travels.',
@@ -150,7 +150,7 @@ export const PHOBOS_PAGES = [
 		name: 'Gulliver',
 		region: 'A 5.5 km crater',
 		title: 'Drive Gulliver Crater on Phobos, in 3D',
-		description: 'Drive Gulliver, a crater about 5.5 km across in the north of Phobos, the moon of Mars, named after Swift\'s Lemuel Gulliver, in 3D. With the Supporter Pass.',
+		description: 'Drive Gulliver, a crater about 5.5 km across in the north of Phobos, the moon of Mars, named after Swift\'s Lemuel Gulliver, in 3D. Free in your browser.',
 		about: [
 			'Gulliver is a crater about 5.5 km across in Phobos\'s north, about as big as Hall.',
 			'It\'s named after Lemuel Gulliver, who travels to Lilliput and Laputa in Jonathan Swift\'s Gulliver\'s Travels.',
@@ -168,7 +168,7 @@ export const PHOBOS_PAGES = [
 		name: 'Roche',
 		region: 'A crater on the far side',
 		title: 'Drive Roche Crater on Phobos, in 3D',
-		description: 'Drive Roche, a crater on the side of Phobos away from Mars, named after the French astronomer Édouard Roche, in 3D. With the Supporter Pass.',
+		description: 'Drive Roche, a crater on the side of Phobos away from Mars, named after the French astronomer Édouard Roche, in 3D. Free in your browser.',
 		about: [
 			'Roche is a crater about 2.3 km across in the north of Phobos, on the side away from Mars.',
 			'It\'s named after Édouard Roche, the French astronomer.',
@@ -185,7 +185,7 @@ export const PHOBOS_PAGES = [
 		name: 'Drunlo',
 		region: 'A 4 km crater',
 		title: 'Drive Drunlo Crater on Phobos, in 3D',
-		description: 'Drive Drunlo, a crater about 4 km across on Phobos, the moon of Mars, named after a lord of Lilliput in Gulliver\'s Travels, in 3D. With the Supporter Pass.',
+		description: 'Drive Drunlo, a crater about 4 km across on Phobos, the moon of Mars, named after a lord of Lilliput in Gulliver\'s Travels, in 3D. Free in your browser.',
 		about: [
 			'Drunlo is a crater about 4.2 km across in Phobos\'s north, west of Stickney.',
 			'It\'s named after Drunlo, a lord in Lilliput in Gulliver\'s Travels.',
@@ -203,7 +203,7 @@ export const PHOBOS_PAGES = [
 		name: 'Grildrig',
 		region: 'A crater by the north pole',
 		title: 'Drive Grildrig, by the North Pole of Phobos, in 3D',
-		description: 'Drive Grildrig, a crater by the north pole of Phobos, the moon of Mars, named after Gulliver\'s name in Brobdingnag, in 3D. With the Supporter Pass.',
+		description: 'Drive Grildrig, a crater by the north pole of Phobos, the moon of Mars, named after Gulliver\'s name in Brobdingnag, in 3D. Free in your browser.',
 		about: [
 			'Grildrig is a crater about 2.6 km across by Phobos\'s north pole.',
 			'It\'s named after Grildrig, the name the giant girl Glumdalclitch gives Gulliver in Brobdingnag in Gulliver\'s Travels.',
@@ -222,7 +222,7 @@ export const PHOBOS_PAGES = [
 		called: 'the far side of Phobos',
 		region: 'Where Mars never rises',
 		title: 'Drive the Far Side of Phobos, Where Mars Never Rises, in 3D',
-		description: 'Drive the far side of Phobos, the moon of Mars, the point straight away from Mars, where Mars never rises, by its highest ground, in 3D. With the Supporter Pass.',
+		description: 'Drive the far side of Phobos, the moon of Mars, the point straight away from Mars, where Mars never rises, by its highest ground, in 3D. Free in your browser.',
 		about: [
 			'Phobos always keeps one face toward Mars, so from this point, in the middle of the other face, Mars is never seen: it\'s always under the horizon.',
 			'It\'s the other end of Phobos\'s long axis, about 13 km from its middle.',
@@ -247,7 +247,7 @@ export const PHOBOS_DRIVING = [
 	'<b>Not its own gravity.</b> Phobos\'s real pull is about 0.0057 m/s², a 1,700th of the Earth\'s: anything going faster than about 41 km/h (11 m/s) would leave it for good, so a car couldn\'t really drive there. World Drive drives it in the Moon\'s gravity instead, a sixth of the Earth\'s, so you can.',
 	'<b>Mars in the sky.</b> On the side that faces Mars, Mars hangs still in the sky, about 42° across at the point under it; on the far side it never rises.',
 	'<b>A tiny world.</b> Phobos is about 26 km long and 18 km across its short axis, and you can drive round it in minutes: the horizon is close and the ground curves away under you.',
-	'<b>The Supporter Pass.</b> Phobos is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Phobos is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Phobos, in Phobos\'s own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 

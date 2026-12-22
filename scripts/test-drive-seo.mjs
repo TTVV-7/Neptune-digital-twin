@@ -116,7 +116,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than the model is made up/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
-		phrases: [ 'DLR', 'Mars Express', 'Viking', 'USGS', 'made up', 'Not its own gravity', '0.0057 m/s²', 'the Moon\'s gravity', 'Mars in the sky', '42°', 'Supporter Pass', 'With others', 'Phobos\'s own rooms' ],
+		phrases: [ 'DLR', 'Mars Express', 'Viking', 'USGS', 'made up', 'Not its own gravity', '0.0057 m/s²', 'the Moon\'s gravity', 'Mars in the sky', '42°', 'is free to drive', 'With others', 'Phobos\'s own rooms' ],
 		files: { '/phobos/height.bin': 8294400, '/phobos/colour.webp': 719868 },
 	},
 	pluto: {
@@ -124,7 +124,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than the grid is made up/,
 		credit: 'https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_dem_300m',
-		phrases: [ 'New Horizons', 'USGS', 'made up', 'winter\'s night', '0.62 m/s²', 'Charon in the sky', '3.5°', 'Supporter Pass', 'With others', 'Pluto\'s own rooms' ],
+		phrases: [ 'New Horizons', 'USGS', 'made up', 'winter\'s night', '0.62 m/s²', 'Charon in the sky', '3.5°', 'is free to drive', 'With others', 'Pluto\'s own rooms' ],
 		files: { '/pluto/height.bin': 8294400, '/pluto/colour.webp': 539856 },
 	},
 	charon: {
@@ -132,7 +132,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than the grid is made up/,
 		credit: 'https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_dem_300m',
-		phrases: [ 'New Horizons', 'USGS', 'made up', 'winter\'s night', '0.29 m/s²', 'Pluto in the sky', '7°', 'Supporter Pass', 'With others', 'Charon\'s own rooms' ],
+		phrases: [ 'New Horizons', 'USGS', 'made up', 'winter\'s night', '0.29 m/s²', 'Pluto in the sky', '7°', 'is free to drive', 'With others', 'Charon\'s own rooms' ],
 		files: { '/charon/height.bin': 8294400, '/charon/colour.webp': 258148 },
 	},
 	enceladus: {
@@ -140,7 +140,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than the shape model\'s grid, about 2 km, is made up/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
-		phrases: [ 'Cassini', 'USGS', 'made up', 'tiger stripes', '0.11 m/s²', 'Saturn in the sky', '29°', 'Supporter Pass', 'With others', 'its own rooms' ],
+		phrases: [ 'Cassini', 'USGS', 'made up', 'tiger stripes', '0.11 m/s²', 'Saturn in the sky', '29°', 'is free to drive', 'With others', 'its own rooms' ],
 		files: { '/enceladus/height.bin': 8294400, '/enceladus/colour.webp': 2178196 },
 	},
 	deimos: {
@@ -148,7 +148,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than the model is made up/,
 		credit: 'https://sbmt.jhuapl.edu/',
-		phrases: [ 'Mars Reconnaissance Orbiter', 'Viking', 'made up', 'Not its own gravity', 'Mars in the sky', '17°', 'Supporter Pass', 'With others', 'Deimos\'s own rooms' ],
+		phrases: [ 'Mars Reconnaissance Orbiter', 'Viking', 'made up', 'Not its own gravity', 'Mars in the sky', '17°', 'is free to drive', 'With others', 'Deimos\'s own rooms' ],
 		files: { '/deimos/height.bin': 8294400, '/deimos/colour.webp': 303204 },
 	},
 	bennu: {
@@ -156,7 +156,7 @@ const WORLD_CHECKS = {
 		coordinates: 'planetocentric latitude and longitude',
 		honest: /Everything smaller than about half a metre is made up/,
 		credit: 'https://planetarymaps.usgs.gov/mosaic/',
-		phrases: [ 'OSIRIS-REx', 'USGS', 'made up', 'Not its own gravity', 'spinning top', 'Hokioi', 'Supporter Pass', 'With others', 'Bennu\'s own rooms' ],
+		phrases: [ 'OSIRIS-REx', 'USGS', 'made up', 'Not its own gravity', 'spinning top', 'Hokioi', 'is free to drive', 'With others', 'Bennu\'s own rooms' ],
 		files: { '/bennu/height.bin': 8294400, '/bennu/colour.webp': 2417504 },
 	},
 };

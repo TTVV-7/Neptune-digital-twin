@@ -29,6 +29,8 @@ export const READY_SPOTS = [
 	{ id: 'miami', lat: 25.77467, lon: - 80.19307 },
 	{ id: 'hollywood', lat: 34.10142, lon: - 118.32604 },
 	{ id: 'toronto', lat: 43.65326, lon: - 79.38318 },
+	// (The galaxy view's Vancouver card: city-cards.js.)
+	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];
 
 // How far (m) from a ready spot's middle a pick is still driven in its square (each is at least

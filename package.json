@@ -197,6 +197,7 @@
     "test:drive-venus-ui": "node --test scripts/test-drive-venus-ui.mjs",
     "test:drive-phobos-ui": "node --test scripts/test-drive-phobos-ui.mjs",
     "test:drive-asteroids-ui": "node --test scripts/test-drive-asteroids-ui.mjs",
+    "test:drive-city-cards": "node --test scripts/test-drive-city-cards.mjs",
     "test:drive-orrery-ui": "node --test scripts/test-drive-orrery-ui.mjs",
     "test:drive-rocket": "node --test scripts/test-drive-rocket.mjs",
     "test:drive-orrery-first": "node --test scripts/test-drive-orrery-first.mjs",

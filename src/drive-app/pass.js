@@ -7,7 +7,7 @@ import { PRO_RIDES } from './rides/index.js';
 import { rideThumb } from './catalog.js';
 import { RIDE_FEATS } from './achievement-rules.js';
 import { WORKS } from './works.js';
-import { FREE_EARTH_DROPS, FREE_OFF_EARTH, listOf, PASS_WORLDS, WORLDS } from './worlds.js';
+import { FREE_EARTH_DROPS, freeWorlds, listOf, PASS_WORLDS, WORLDS } from './worlds.js';
 import { FINISHES, SWATCHES } from './paint.js';
 import { chipOf, lookOf } from './weather-rules.js';
 import { JET } from './on-foot.js';
@@ -16,7 +16,7 @@ import { JET } from './on-foot.js';
 const PASS_SWATCHES = SWATCHES.filter( swatch => ! swatch.find );
 
 // The Supporter Pass sheet: what the pass is and what comes with it (more Earth drives a day, first;
-// live weather on the Earth; the rides, every Garage look at once, +50% XP for levels, a name in gold), each
+// the rides, which City Drive takes too; live weather on the Earth; every Garage look at once, +50% XP for levels, a name in gold), each
 // shown as the game shows it (since 2026-12-04): the weather's real chip and each condition's sky in the game's
 // own colours (weather-rules.js), the rides' thumbnails, the Garage's paint, a leaderboard row. Only
 // the picture at the top is an illustration (drive/public/pass/hero.webp, made with hi3D), and it
@@ -41,11 +41,8 @@ const PASS_CARS = CARS.filter( car => car.pro || LEVEL_CARS.includes( car ) );
 const PASS_WORKS = WORKS.filter( work => ! RIDE_FEATS[ work.id ] );
 const WORKS_ONLY = PASS_WORKS.filter( work => work.pro );
 const LEVEL_WORKS = PASS_WORKS.filter( work => RIDES.some( reward => reward.id === work.id ) );
-// "The Moon, Mars, Vesta and Ceres": the worlds free for everyone, pass or not.
-const FREE = listOf( FREE_OFF_EARTH );
-// "Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu": the worlds only the pass drives on.
+// The worlds only the pass drives on, if any (none since 2026-12-22: the sheet leaves their perk out).
 const PASS_ONLY = listOf( PASS_WORLDS );
-const FREE_WORLDS = FREE[ 0 ].toUpperCase() + FREE.slice( 1 );
 // How many of the Garage's boost styles the pass adds to the free ones (boosts.js).
 const PASS_BOOSTS = BOOSTS.filter( style => ! style.free ).length;
 // Live weather's example chip (as the game writes it: chipOf), and a tile for each condition in its
@@ -140,8 +137,9 @@ function build() {
 				<p class="why" role="status" hidden></p>
 				<p class="lead">World Drive streams the real 3D world, and every drive costs us a little. The pass helps keep it running: <b>${ MONTHLY_PRICE }</b>, <b class="pass-price">${ PRICE }</b> once for good, or try it for a day. It comes with:</p>
 				<ul class="perks">
-					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's ${ EARTH_ONCE ? 'one free try' : 'one free drive a day' } with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ FREE_WORLDS[ 0 ].toLowerCase() + FREE_WORLDS.slice( 1 ) } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
+					<li class="drives"><b>30 real Earth drives a day, drop in anywhere</b><span>Google's 3D map of the real world. Without the pass it's ${ EARTH_ONCE ? 'one free try' : 'one free drive a day' } with ${ FREE_EARTH_DROPS } drop-ins. City Drive, ${ freeWorlds() } are free for everyone.</span></li>${ PASS_WORLDS.length ? `
 					<li class="worlds"><span class="new">New</span><b>${ PASS_ONLY[ 0 ].toUpperCase() + PASS_ONLY.slice( 1 ) }</b><span>${ PASS_WORLDS.length === 1 ? 'A world' : 'Worlds' } only supporters drive on, from NASA's own maps: ${ PASS_WORLDS.map( id => WORLDS[ id ].blurb ?? WORLDS[ id ].name ).join( '; ' ) }.</span></li>` : '' }
+					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; drive them in City Drive and on every world. Levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 					<li class="weather">
 						<span class="new">New</span>
 						<b>Live weather on the real Earth</b>
@@ -151,7 +149,6 @@ function build() {
 					</li>
 					<li class="ride"><span class="new">New</span><b>Ride mode: your bike on the real Earth</b><span>Pair a smart trainer or power meter and a heart rate strap over Bluetooth, and ride the real roads: your watts set your speed, the real hills come back through the trainer, and every ride saves as a .FIT file for Strava or Garmin.</span></li>
 					<li class="build"><span class="new">New</span><b>World Drive Build, unlocked</b><span>Plan real construction sites on the 3D map at worlddrive.app/build. ${ BUILD_PERK }.</span><a class="build-link" href="/build/" target="_blank" rel="noopener">Open World Drive Build</a></li>
-					<li class="rides"><b>${ count( PASS_CARS.length + PASS_WORKS.length + PRO_RIDES.length ) } more rides</b><span>${ count( PASS_CARS.length ) } cars, ${ count( PASS_WORKS.length ).toLowerCase() } work vehicles and ${ count( PRO_RIDES.length ).toLowerCase() } built rides; levels bring ${ count( LEVEL_CARS.length + LEVEL_WORKS.length ).toLowerCase() } of them too.</span><div class="ride-icons"></div></li>
 					<li class="garage"><b>The whole Garage, now</b><span>Every look at once: ${ count( PASS_SWATCHES.length ).toLowerCase() } colours, finishes up to chrome, eight decals, rims, underglow, horns, ${ count( PASS_BOOSTS ).toLowerCase() } more boost styles (a galaxy, dragon fire...), flame colours and trails. Levels unlock some as you drive; the pass doesn't wait.</span><div class="swatches"></div><div class="finishes"></div></li>
 					<li class="jetpack"><span class="new">New</span><b>The big jetpack tank</b><span>Get out and walk anywhere (G), free for everyone: run, vault, climb, wall-run and fly a jetpack. With the pass the jetpack flies for ${ JET.pass } seconds instead of ${ JET.free }.</span></li>
 					<li class="xp"><b>+50% XP</b><span>Every level sooner, with its titles and level-only colours.</span><p class="xp-sample"><s>+46 XP</s> <b>+69 XP</b> · 1.4 km</p></li>
