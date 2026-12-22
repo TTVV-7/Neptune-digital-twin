@@ -79,7 +79,8 @@ export function nightLights() {
 		vec4 lamps = texture2D( cityLamps, lampUv );
 		float lampGround = cityLampAt.z + ( lamps.a - 0.5 ) * ${ ( RISE * 2 ).toFixed( 1 ) };
 		float inPool = lampEdge.x * lampEdge.y;
-		cityGlow += lamps.rgb * lamps.rgb * 5.0 * inPool * ( 0.42 + 0.58 * max( cityN.y, 0.0 ) ) * ( 1.0 - smoothstep( 5.5, 10.5, cityP.y - lampGround ) );
+		// (Coming on with the dark, as the headlights do: all at once, the street jumped a third brighter at sunset.)
+		cityGlow += lamps.rgb * lamps.rgb * 5.0 * min( 1.0, cityNight.x * 1.6 ) * inPool * ( 0.42 + 0.58 * max( cityN.y, 0.0 ) ) * ( 1.0 - smoothstep( 5.5, 10.5, cityP.y - lampGround ) );
 
 		// The headlights: two beams' worth in one, wide and flat, dipped a little.
 		if ( cityNight.z > 0.01 ) {

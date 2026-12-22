@@ -1,7 +1,7 @@
 import { waterMirror } from './water.js';
 import { GRADE } from './grade.js';
 import { rushParts } from '../screen-fx.js';
-import { HalfFloatType, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
+import { HalfFloatType, MathUtils, NoToneMapping, Uniform, Vector2, Vector3 } from 'three';
 
 // City Drive's finishing pass, on a computer (not a phone or tablet, whose graphics memory the main
 // game learned to spare, Dec 16): contact shading where walls meet the pavement, in corners and
@@ -36,7 +36,9 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		if ( mirror ) composer.addPass( mirror.pass );
 		// After dark: what's brighter than the picture can show (lamps, lit windows, headlights) glows a
 		// little into what's round it. Off by day, when nothing needs it and it costs nothing.
-		const bloom = new pp.EffectPass( camera, new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: 0.75, radius: 0.7, levels: 6 } ) );
+		// (It comes on little by little: all at once, over a sunset sky, the whole picture jumped a third brighter.)
+		const GLOWS = 0.75, glows = new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: GLOWS, radius: 0.7, levels: 6 } );
+		const bloom = new pp.EffectPass( camera, glows );
 		// (On for the first picture, behind the loading screen, so its shaders are ready before dusk.)
 		let first = true;
 		composer.addPass( bloom );
@@ -90,7 +92,9 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 				rays?.update();
 				mirror?.update( first );
 				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
-				bloom.enabled = first || dark() > 0.05;
+				const lamps = MathUtils.smoothstep( dark(), 0.02, 0.8 );
+				bloom.enabled = first || lamps > 0.001;
+				glows.intensity = GLOWS * lamps;
 				// (On for the first picture too, doing nothing, so the first boost doesn't wait for its shader.)
 				smearPass.enabled = first || ( fx?.rush ?? 0 ) > 0;
 				if ( smearPass.enabled ) fx?.dress( smear.uniforms );

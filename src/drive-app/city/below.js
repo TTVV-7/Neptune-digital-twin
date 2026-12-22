@@ -19,9 +19,7 @@ export function startBelow( { find } ) {
 		eye: null, dark: 0,
 	};
 
-	// (The sky's own colour, put back when it's out again.)
-	const LAMPS = new Color( 0xffe6bd ), sky = new Color();
-	let tinted = false;
+	const LAMPS = new Color( 0xffe6bd );
 	addHitFilter( hit => {
 
 		const { zone } = state;
@@ -96,10 +94,8 @@ export function startBelow( { find } ) {
 			const { dark } = state;
 			tunnelLight.day.value = base.dim ?? 1;
 			for ( const material of glare ) { material.opacity = 0.75 * smooth( 0.35, 1, dark ) * ( 1 - night ); material.visible = material.opacity > 0.01; }
-			if ( tinted ) { lights.hemisphere.color.copy( sky ); tinted = false; }
 			if ( dark <= 0 ) return;
-			sky.copy( lights.hemisphere.color );
-			tinted = true;
+			// (The clock sets the sky's own colour again each frame, daytime.js.)
 			lights.hemisphere.color.lerp( LAMPS, dark );
 			lights.sun.intensity *= 1 - smooth( 0, 0.5, dark );
 			lights.hemisphere.intensity = MathUtils.lerp( lights.hemisphere.intensity, 1.1, dark * 0.9 );

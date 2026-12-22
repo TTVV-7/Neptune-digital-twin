@@ -78,6 +78,7 @@ import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
 import { AIR, cityLights, movingLights, nightLights, setNight } from './lighting.js';
 import { startDaytime } from './daytime.js';
+import { startReflections } from './reflections.js';
 import { longShade, startShade } from './shade.js';
 import { startChase } from './chase.js';
 import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
@@ -88,6 +89,7 @@ import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
 import { createWorkshop } from './workshop.js';
+import { createSights } from './sights.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -143,7 +145,7 @@ if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: tou
 nightLights();
 // Whole blocks in a tower's shade, and less sky at the bottom of a street of them (shade.js).
 longShade();
-const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night } );
+const shade = startShade( { renderer, toward: facadeSun, near: () => shadows && lights.sun.castShadow ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
 const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
@@ -176,7 +178,7 @@ const camera = new PerspectiveCamera( 60, window.innerWidth / window.innerHeight
 // The finishing pass (look.js), on a computer, once it's loaded.
 let look = null;
 let lookOff = false;
-cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.height > - 2 ? sky.dome.material.uniforms.sunShare.value : 0 } ).then( made => {
+cityLook( renderer, scene, camera, { small: ! shadows, sun: facadeSun, dark: () => daytime.state.night, sunShare: () => daytime.state.sunlit * sky.dome.material.uniforms.sunShare.value } ).then( made => {
 
 	if ( lookOff ) return void ( renderer.toneMapping = cityTone() );
 	look = made;
@@ -491,11 +493,20 @@ function animals( dt, here, tide ) {
 // beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
 if ( Number.isFinite( parseFloat( params.get( 'time' ) ) ) ) daytime.hold( parseFloat( params.get( 'time' ) ) );
+const reflections = startReflections( sky.dome.material.uniforms );
 const moving = movingLights();
 scene.add( moving.points );
 function showTime() {
 
 	$( 'time' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Time' } ), daytime.name );
+
+}
+
+// Changed by a key or a pad's button, which is easily pressed by mistake: said where the driver's looking.
+function sayChip( id ) {
+
+	const [ what, now ] = $( id ).childNodes;
+	hud.flash?.( `${ what.textContent }: ${ now.textContent }` );
 
 }
 
@@ -531,12 +542,13 @@ showTime();
 $( 'time' ).addEventListener( 'click', e => {
 
 	nextTime();
+	if ( ! e.detail ) sayChip( 'time' );
 	e.currentTarget.blur();
 
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime();
+	if ( e.code === 'KeyL' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextTime(), sayChip( 'time' );
 
 } );
 
@@ -545,8 +557,11 @@ const undergrounds = () => [ ...( city?.under ? [ { under: city.under } ] : [] )
 
 function light( dt ) {
 
-	if ( daytime.update( dt, !! game.here() ) ) scene.environment = sky.refresh();
-	hazeSun( facadeSun, daytime.state.height > - 2 ? 0.75 : 0.12 );
+	daytime.update( dt, !! game.here() );
+	const mirrored = reflections.update( dt, daytime.state.hour, weather.flashing );
+	if ( mirrored.again ) scene.environment = sky.refresh();
+	scene.environmentIntensity *= mirrored.share;
+	hazeSun( facadeSun, daytime.state.warmth );
 	sunOffset.copy( facadeSun ).multiplyScalar( 140 );
 	if ( ! ( shadows && lights.sun.castShadow ) ) lights.sun.position.copy( lights.sun.target.position ).add( sunOffset );
 	// (Lamps come on under a black sky too: a storm's afternoon is half a dusk.)
@@ -631,12 +646,13 @@ function nextWeather() {
 $( 'weather' ).addEventListener( 'click', e => {
 
 	nextWeather();
+	if ( ! e.detail ) sayChip( 'weather' );
 	e.currentTarget.blur();
 
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyN' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextWeather();
+	if ( e.code === 'KeyN' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextWeather(), sayChip( 'weather' );
 
 } );
 showWeather();
@@ -1442,6 +1458,9 @@ function showChart( dt ) {
 
 	}
 
+	// The sights, and the way to the one being gone to.
+	sights.onMap( g, ( east, north ) => [ ( ( east - chart.west ) * chart.scale - left ) / reach * side, ( ( chart.north - north ) * chart.scale - top ) / reach * side ], side );
+
 	const cx = ( px - left ) / reach * side, cy = ( py - top ) / reach * side, r = big ? 13 : 15, h = here.heading * Math.PI / 180;
 	g.save(); g.translate( cx, cy ); g.rotate( h );
 	g.beginPath(); g.moveTo( 0, - r ); g.lineTo( r * 0.72, r * 0.8 ); g.lineTo( 0, r * 0.4 ); g.lineTo( - r * 0.72, r * 0.8 ); g.closePath();
@@ -1514,20 +1533,46 @@ function goToPick() {
 
 	const pick = world.pick;
 	if ( ! pick || ! city ) return;
-	const [ east, north ] = spotOf( pick.lat, pick.lon ), half = city.data.size[ 0 ] / 2;
-	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	toggleChart( false );
+	goTo( pick );
+
+}
+
+// (reach: how far off a street may be, m. A sight's middle can be a long way into its park.)
+function goTo( { lat, lon, name }, reach = 120 ) {
+
+	const [ east, north ] = spotOf( lat, lon ), half = city.data.size[ 0 ] / 2;
+	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	if ( inside || outskirts?.under( east, north ) ) {
 
-		const street = inside ? streetNear( east, north, 120 ) : null;
-		drive( { at: street ? [ street[ 0 ], street[ 1 ] ] : [ east, north ], heading: street ? street[ 2 ] : driver.heading } );
+		const at = streetsAt( east, north ), near = at?.lines.around( at.east, at.north, reach ) ?? [], street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
+		drive( { at: street ? [ street.east + east - at.east, street.north + north - at.north ] : [ east, north ], heading: street ? street.heading : driver.heading } );
 		return;
 
 	}
 
 	hud.flash?.( 'Building it…' );
-	const query = new URLSearchParams( { place: `${ pick.lat.toFixed( 5 ) },${ pick.lon.toFixed( 5 ) }`, name: pick.name ? pick.name[ 0 ].toUpperCase() + pick.name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
+	const query = new URLSearchParams( { place: `${ lat.toFixed( 5 ) },${ lon.toFixed( 5 ) }`, name: name ? name[ 0 ].toUpperCase() + name.slice( 1 ) : 'Somewhere', go: '1', ride: state.vehicle?.id ?? '' } );
 	location.href = `/city/?${ query }`;
+
+}
+
+// A spot picked off the map, or by its latitude and longitude, is called what's round it once that's
+// known (sights.js): at the top of the menu, on the board, and in the address, for a link to it.
+function named( name ) {
+
+	const { spec } = city;
+	if ( ! spec.place || spec.named || ! /^(?:Somewhere|-?[\d.]+, -?[\d.]+)$/.test( spec.name ) ) return;
+	spec.named = true;
+	spec.name = name.slice( 0, 40 );
+	for ( const option of $( 'city' ).options ) if ( option.value === 'place' ) option.textContent = spec.name;
+	document.title = `${ spec.name } · City Drive · World Drive`;
+	const query = new URLSearchParams( location.search );
+	query.set( 'name', spec.name );
+	history.replaceState( null, '', `/city/?${ query }` );
+	uncover.lit.save();
+	uncover.opened();
+	hud.flash?.( spec.name );
 
 }
 
@@ -1753,7 +1798,7 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), workshop: () => workshop } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), quiet: () => sights.busy, workshop: () => workshop } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
@@ -1771,6 +1816,8 @@ const workshop = createWorkshop( {
 	onBuilt: () => you.built(),
 	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
 } );
+// The real places round you, a look at them (I), and the way there (sights.js).
+const sights = createSights( { scene, camera, driver, hud, game, city: () => city, outskirts: () => outskirts, whereIs, spotOf, streetsAt, afloat: () => float.on, goTo, named, resume: () => resume(), stats, later: () => workshop.store.lent } );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1782,7 +1829,7 @@ renderer.setAnimationLoop( time => {
 	timer.update( time );
 	const raw = timer.getDelta();
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-	quality.watch( raw, ! city || document.hidden || uncover.on );
+	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	guard( 'steering stick', () => steerStick.update() );
@@ -1807,6 +1854,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
+	guard( 'sights', () => { if ( sights.on ) sights.look( dt ); } );
 	guard( 'wind', () => updateWind( dt, driver.wind ) );
 	guard( 'grass', () => { city?.grass?.over( outskirts?.lawn( - camera.position.x, camera.position.z ) ?? null ); city?.grass?.update( camera ); } );
 	guard( 'signs', () => city?.signs?.update( time / 1000 ) );
@@ -1874,6 +1922,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
+	guard( 'sights', () => sights.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
@@ -1953,7 +2002,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

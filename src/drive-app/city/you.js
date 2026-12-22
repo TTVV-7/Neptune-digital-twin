@@ -42,8 +42,9 @@ const BLUE = 0x3ec1ff;
  * @param stats the play stats (../stats.js)
  * @param resume () => void, on with the drive
  * @param workshop () => the Workshop (workshop.js), or null
+ * @param quiet () => whether the goals wait: there's a sight being gone to (sights.js)
  */
-export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, workshop = () => null } ) {
+export function createYou( { scene, camera, driver, hud, chase, game, ride, city, vehicles, whereIs, streets, stats, resume, quiet = () => false, workshop = () => null } ) {
 
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
@@ -342,7 +343,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	function showGoal() {
 
 		const { goal } = goals;
-		const on = goalSwitch.checked && !! goal && !! game.here();
+		const on = goalSwitch.checked && !! goal && !! game.here() && ! quiet();
 		if ( line.hidden === on ) line.hidden = ! on;
 		const place = on ? goal.place : null;
 		beacon.visible = !! place;
@@ -411,7 +412,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 		}
 
-		if ( ! of || ! goalSwitch.checked || ! driver.active ) {
+		if ( ! of || ! goalSwitch.checked || ! driver.active || quiet() ) {
 
 			events.length = 0;
 			targets.update( dt, null, null );

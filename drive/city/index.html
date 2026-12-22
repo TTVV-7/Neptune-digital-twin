@@ -439,6 +439,7 @@
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
 			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
+			<button type="button" data-do="sights" title="The sights round here, and the way to them (I)"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/></svg><span class="word">Sights</span> <kbd>I</kbd></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
 			<button type="button" class="for-touch" data-do="more" aria-label="More: change your ride, walk, horn, weather, time of day, the globe" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
@@ -449,6 +450,7 @@
 		<div id="top">
 			<button type="button" id="you" title="Your level, coins, account and the leaderboard" hidden><b class="level"></b><span class="bar"><i></i></span><span class="coins"></span></button>
 			<div id="goal" hidden><i class="arrow" hidden aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button" class="skip" title="Another goal" aria-label="Another goal">Skip</button></div>
+			<div id="sight-way" hidden><i class="arrow" aria-hidden="true"></i><span class="what"></span><b class="count"></b><button type="button"></button></div>
 			<p id="gained" role="status" hidden></p>
 			<p id="loan" hidden>Ram on loan: smash buildings <b></b></p>
 			<p id="haul" role="status" hidden></p>
@@ -547,6 +549,34 @@
 			</header>
 			<ul class="areas"></ul>
 			<button type="button" class="close">Keep driving <kbd>U</kbd></button>
+		</div>
+		<!-- The sights round you (sights.js): the one just reached, and the look round them all. -->
+		<section id="sight-card" hidden role="status">
+			<b></b><span class="stamp" aria-hidden="true">Seen</span>
+			<p class="fact"></p>
+			<p class="tally"></p>
+			<p class="from"><a target="_blank" rel="noopener">From Wikipedia</a> · CC BY-SA</p>
+			<button type="button" class="shut" aria-label="Close">×</button>
+		</section>
+		<div id="sights" hidden>
+			<div class="tags"></div>
+			<header>
+				<p class="place"></p>
+				<p class="tally"></p>
+			</header>
+			<section class="card">
+				<p class="which"></p>
+				<h2></h2>
+				<p class="fact"></p>
+				<p class="from"><a target="_blank" rel="noopener">From Wikipedia</a> · CC BY-SA</p>
+				<div class="buttons">
+					<button type="button" class="prev" aria-label="The one before">‹</button>
+					<button type="button" class="take">Take me there <kbd>Enter</kbd></button>
+					<button type="button" class="jump">Jump there</button>
+					<button type="button" class="next" aria-label="The next one">›</button>
+				</div>
+			</section>
+			<button type="button" class="close">Keep driving <kbd>I</kbd></button>
 		</div>
 		<div id="bigmap" hidden>
 			<div id="worldmap" hidden></div>
