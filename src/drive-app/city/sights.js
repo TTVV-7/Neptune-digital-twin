@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, MathUtils, Mesh, MeshBasicMaterial, RepeatWrapping, RingGeometry, SRGBColorSpace, Vector3 } from 'three';
 import './sights.css';
 import { isTyping } from '../../walk.js';
-import { BESIDE, FAR, NEAR, PAY, PAY_ALL, THERE, along, aroundUrl, awayText, createStamps, createWays, factsUrl, pageUrl, pick, placeName, readAround, readFacts, stretch } from './sight-rules.js';
+import { BESIDE, FAR, NEAR, PAY, PAY_ALL, THERE, along, aroundUrl, awayText, createStamps, createWays, factsUrl, heightOver, pageUrl, pick, placeName, readAround, readFacts, stretch } from './sight-rules.js';
 
 // City Drive's sights: the real places round you, wherever on Earth you are (sight-rules.js, from
 // Wikipedia), each with a fact, and a way there.
@@ -22,8 +22,8 @@ const ASK_AFTER = 1.5, ASK_AGAIN = 2600;
 const AHEAD = 340, EVERY = 4, HALF = 1.15, LIFT = 0.16;
 // Off the way by this much (m), it's found again, but no more often than this (s).
 const OFF = 32, AGAIN = 1.6;
-// How high over the ride the look round is from (m).
-const OVER = 42;
+// How high over the ride the look round is from (m), and at most, over tall buildings.
+const OVER = 42, OVER_MOST = 190;
 const OFFER_FOR = 24, CARD_FOR = 13;
 
 const storageOf = ( where, key ) => ( {
@@ -299,7 +299,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		line.querySelector( '.what' ).textContent = what;
 		line.querySelector( '.count' ).textContent = count;
 		const button = line.querySelector( 'button' );
-		button.textContent = kind !== 'guide' ? 'Look' : document.body.classList.contains( 'touch' ) ? '✕' : 'Stop';
+		button.textContent = kind !== 'guide' ? 'Show me' : document.body.classList.contains( 'touch' ) ? '✕' : 'Stop';
 		button.setAttribute( 'aria-label', kind === 'guide' ? 'Stop taking me there' : 'The sights round here' );
 		button.title = kind === 'guide' ? 'Stop taking me there' : 'The sights round here (I)';
 
@@ -338,7 +338,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		Object.assign( looking, { on: true, since: 0, order, k: Math.max( 0, order.findIndex( sight => sight.id === best.id ) ), here: { east: here.east, north: here.north }, held: false, ground: Math.max( here.y ?? - Infinity, of.heightAt( here.east, here.north ) ) } );
 		camera.getWorldDirection( facing );
 		looking.yaw = Math.atan2( - facing.x, facing.z ) * 180 / Math.PI;
-		looking.pitch = 0;
+		looking.pitch = looking.tall = 0;
 		looking.from.copy( camera.position );
 		game.pause();
 		$( 'menu' ).hidden = true;
@@ -368,6 +368,7 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 
 		looking.k = MathUtils.euclideanModulo( k, looking.order.length );
 		looking.to = bearing( looking.order[ looking.k ], looking.here );
+		looking.high = heightOver( [ of, ...outskirts()?.ready ?? [] ], looking.here, looking.to, looking.ground + OVER, looking.ground + OVER_MOST );
 		looking.held = false;
 		looking.labels.forEach( ( label, i ) => label.box.classList.toggle( 'on', i === looking.k ) );
 		fillCard();
@@ -431,7 +432,9 @@ export function createSights( { scene, camera, driver, hud, game, city, outskirt
 		}
 
 		const up = MathUtils.smootherstep( looking.since, 0, 1.3 ), yaw = looking.yaw * Math.PI / 180, { east, north } = looking.here;
-		camera.position.set( - east, looking.ground + OVER, north );
+		// (Up over the buildings that way, and down again where there are none.)
+		looking.tall = looking.tall ? looking.tall + ( looking.high - looking.tall ) * ( 1 - Math.exp( - dt * 3.2 ) ) : looking.high;
+		camera.position.set( - east, looking.tall, north );
 		if ( up < 1 ) camera.position.lerpVectors( looking.from, camera.position, up );
 		aim.set( - ( east + Math.sin( yaw ) * 100 ), camera.position.y - 9 + looking.pitch, north + Math.cos( yaw ) * 100 );
 		camera.up.set( 0, 1, 0 );
