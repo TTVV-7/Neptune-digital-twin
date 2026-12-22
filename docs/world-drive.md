@@ -8918,6 +8918,22 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   goal counts). Leaving the arena ends the match; coming in starts one. The first time in, the
   controls are on a **card** for 11 s (`hud.help`: the keys, or the touch buttons), in place of
   the long toast.
+- **Boost pads, flip cancels and the ? card** (since 2026-12-22; Tom after playing the match: "the
+  boost pads are obviously different, and then a lot of the flip cancels. And I also don't know
+  where the power slide button is"). The tank no longer fills itself or from hits on the ball
+  (what the bullets above say of that is how it was): it's 34 at every kickoff and filled only
+  from **pads** on the floor (`PAD`, `PADS`, `stepPads` in `ball-arena.js`; our own layout, the
+  same for both ends): 6 big ones (a corner each and the two ends of the halfway line; a full
+  tank, back in 10 s, a turning orb over them) and 32 small ones (12 each, back in 4 s). A car
+  within 4 m (6 m for a big one) and under 4 m up takes one, unless its tank's full; all are back
+  at a kickoff; the rival doesn't use them. A **flip cancel**: the other way held during a front
+  or back flip (S in a front flip) stops the flip where it is and makes the car's real turn what
+  was shown (half way: on its roof, nose behind), the dodge's push kept, to be turned in the air
+  from there; landing keeps its nose, so a cancelled back flip is a half flip. The chip's **?**
+  puts the controls card up any time (30 s, or ? again), and the card now lists everything: the
+  side dodge (Space again with A or D), the cancel, Q/E as slide on the ground and roll in the
+  air, the air's tilt and turn, R and G. (Tom couldn't find the slide, the roll or the side dodge:
+  all three were there, only on a card shown once.)
 - **Points** are stunt tricks (`driver.payTricks`, `ball-rules.js`), so they take the multiplier and
   go on the run's score and the stunt boards: **Ball hit** 100 (at 4 m/s or more, at most every
   0.8 s), **Big kick** 600 (20 m/s or more), **Air touch** 400 (the car in the air, the ball over

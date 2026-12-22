@@ -7,37 +7,38 @@ import { Color, MathUtils, Vector3 } from 'three';
 // day in about a quarter of an hour (slower through the day than the night), from mid-afternoon; or
 // one time's picked and it stays.
 //
-// The sun goes up to 30 degrees, as over a northern city in autumn: long shadows all day. At START
-// it stands where City Drive's sun always stood.
+// The sun goes up to 47 degrees, as over a northern city in early autumn: high enough to reach down
+// into a street of towers, low enough for long shadows all day.
 
 export const TIMES = [
 	{ id: 'auto', name: 'Auto' },
 	{ id: 'day', name: 'Day', hour: 14.9 },
-	{ id: 'sunset', name: 'Sunset', hour: 19.05 },
+	{ id: 'sunset', name: 'Sunset', hour: 19.2 },
 	{ id: 'night', name: 'Night', hour: 22.5 },
-	{ id: 'dawn', name: 'Dawn', hour: 7.1 },
+	{ id: 'dawn', name: 'Dawn', hour: 6.85 },
 ];
 const START = 14.9;
-const HIGHEST = 30, NOON = 13, HALF_DAY = 6.5;
+const HIGHEST = 47, LOWEST = 30, NOON = 13, HALF_DAY = 6.5;
 const STORAGE = 'city-time';
 
 // By the sun's height (degrees): the light it (or, under the horizon, the moon) gives, the sky's
 // light from above, the sky's colours, how much of the surroundings' reflections show, and the clouds.
 const c = hex => new Color( hex );
 const KEYS = [
-	{ at: - 14, sun: c( 0x9db6ff ), power: 0.42, hemi: 0.2, over: c( 0x6f86c4 ), under: c( 0x20242e ), zenith: c( 0x03060f ), horizon: c( 0x121a2c ), env: 0.2, cloud: c( 0x1c2436 ), shade: c( 0x0b101c ), glow: 0 },
+	{ at: - 14, sun: c( 0x9db6ff ), power: 0.42, hemi: 0.2, over: c( 0x6f86c4 ), under: c( 0x20242e ), zenith: c( 0x0a1226 ), horizon: c( 0x1d2740 ), env: 0.2, cloud: c( 0x1c2436 ), shade: c( 0x0b101c ), glow: 0 },
 	{ at: - 7, sun: c( 0x9db6ff ), power: 0.18, hemi: 0.3, over: c( 0x8291cf ), under: c( 0x2b2c36 ), zenith: c( 0x0b1430 ), horizon: c( 0x3a3f66 ), env: 0.28, cloud: c( 0x4a4668 ), shade: c( 0x1f2440 ), glow: 0.35 },
 	{ at: - 2.5, sun: c( 0xff7a45 ), power: 0, hemi: 0.5, over: c( 0xb9a8cf ), under: c( 0x4a4046 ), zenith: c( 0x23386c ), horizon: c( 0xa8788c ), env: 0.42, cloud: c( 0xd98a7c ), shade: c( 0x5b4a6e ), glow: 0.85 },
-	{ at: 2, sun: c( 0xff8648 ), power: 1.9, hemi: 0.62, over: c( 0xd8c0c8 ), under: c( 0x5f5148 ), zenith: c( 0x3a5a94 ), horizon: c( 0xe8a680 ), env: 0.5, cloud: c( 0xffc19a ), shade: c( 0x94708a ), glow: 1 },
-	{ at: 9, sun: c( 0xffbe82 ), power: 3.2, hemi: 0.7, over: c( 0xf4e6dc ), under: c( 0x5d5f50 ), zenith: c( 0x4f7fb8 ), horizon: c( 0xeed3b6 ), env: 0.54, cloud: c( 0xfff0dc ), shade: c( 0xc4b0b0 ), glow: 0.5 },
-	{ at: 24, sun: c( 0xfff0dc ), power: 3.4, hemi: 0.75, over: c( 0xffffff ), under: c( 0x556655 ), zenith: c( 0x5b8fc7 ), horizon: c( 0xdde8ef ), env: 0.55, cloud: c( 0xffffff ), shade: c( 0xc7ccd6 ), glow: 0 },
+	{ at: 2, sun: c( 0xff8648 ), power: 2.2, hemi: 0.62, over: c( 0xd8c0c8 ), under: c( 0x5f5148 ), zenith: c( 0x3a5a94 ), horizon: c( 0xe8a680 ), env: 0.5, cloud: c( 0xffc19a ), shade: c( 0x94708a ), glow: 1 },
+	{ at: 9, sun: c( 0xffbe82 ), power: 4.2, hemi: 0.72, over: c( 0xeee4e4 ), under: c( 0x625f50 ), zenith: c( 0x4274b4 ), horizon: c( 0xeed3b6 ), env: 0.58, cloud: c( 0xfff0dc ), shade: c( 0xb8a6ac ), glow: 0.5 },
+	{ at: 24, sun: c( 0xffecd2 ), power: 5, hemi: 0.95, over: c( 0xe9f1ff ), under: c( 0x6a665a ), zenith: c( 0x3f7cc0 ), horizon: c( 0xd3e2ef ), env: 0.58, cloud: c( 0xffffff ), shade: c( 0xa9b4c6 ), glow: 0.03 },
+	{ at: 42, sun: c( 0xfff3e2 ), power: 5.2, hemi: 1, over: c( 0xe6f0ff ), under: c( 0x6e6a5e ), zenith: c( 0x3a78bf ), horizon: c( 0xcfe0f0 ), env: 0.58, cloud: c( 0xffffff ), shade: c( 0xa9b4c6 ), glow: 0 },
 ];
 
 // Toward the sun at an hour (scene: x west, z north), and its height in degrees.
 export function sunAtHour( hour, target = new Vector3() ) {
 
 	const off = ( ( hour - NOON + 36 ) % 24 ) - 12;
-	const height = HIGHEST * Math.cos( off / HALF_DAY * Math.PI / 2 );
+	const swing = Math.cos( off / HALF_DAY * Math.PI / 2 ), height = swing * ( swing > 0 ? HIGHEST : LOWEST );
 	const az = off * 11.4 * Math.PI / 180, up = height * Math.PI / 180;
 	target.set( Math.sin( az ) * Math.cos( up ), Math.sin( up ), - Math.cos( az ) * Math.cos( up ) );
 	return Math.max( height, - 30 );

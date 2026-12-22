@@ -215,6 +215,23 @@ body.ball-arena .dhud .dhud-touch .ball-slide {
 
 #drive-ui .ball-chip .ball-rival[hidden] { display: none; }
 
+/* The controls card's button (?): there inside and out. */
+#drive-ui .ball-chip .ball-keys {
+	pointer-events: auto;
+	margin: -2px -8px -2px 2px;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: 1px solid rgba( 255, 255, 255, 0.5 );
+	border-radius: 50%;
+	background: rgba( 255, 255, 255, 0.12 );
+	font: inherit;
+	color: var( --ink );
+	cursor: pointer;
+}
+
+#drive-ui .ball-chip.outside .ball-keys { display: none; }
+
 #drive-ui .ball-chip .ball-rival.on {
 	background: #ffa63d;
 	border-color: #ffa63d;
@@ -243,15 +260,15 @@ body.ball-arena .dhud .dhud-touch .ball-slide {
    the countdown runs, gone by itself. Never takes a tap. */
 #drive-ui .ball-help {
 	position: fixed;
-	left: 50%;
-	bottom: calc( 150px + env( safe-area-inset-bottom, 0px ) );
-	transform: translateX( -50% );
+	/* (Bottom left on a computer: clear of the car in the middle and the speed card on the right.) */
+	left: 16px;
+	bottom: calc( 16px + env( safe-area-inset-bottom, 0px ) );
 	z-index: 15;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 8px;
-	max-width: min( 680px, 92vw );
+	max-width: min( 470px, 92vw );
 	padding: 10px 16px 12px;
 	border: 1px solid rgba( 47, 230, 200, 0.45 );
 	border-radius: 14px;
@@ -290,12 +307,15 @@ body.ball-arena .dhud .dhud-touch .ball-slide {
 }
 
 @keyframes ball-help {
-	from { opacity: 0; transform: translateX( -50% ) translateY( 10px ); }
-	to { opacity: 1; transform: translateX( -50% ) translateY( 0 ); }
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
 /* On a touch screen the bottom is the controls': the card goes under the chip instead. */
 body.touch #drive-ui .ball-help {
+	left: 50%;
+	transform: translateX( -50% );
+	max-width: 92vw;
 	bottom: auto;
 	top: calc( 262px + env( safe-area-inset-top, 0px ) );
 	width: max-content;
@@ -309,4 +329,9 @@ body.touch #drive-ui .ball-help {
 
 @media ( prefers-reduced-motion: reduce ) {
 	#drive-ui .ball-help { animation: none; }
+}
+
+/* A phone held upright: the countdown under the controls card, not through it. */
+@media ( orientation: portrait ) and ( max-width: 600px ) {
+	body.touch #drive-ui .ball-goal.count { top: 57%; }
 }

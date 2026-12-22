@@ -1,5 +1,6 @@
 import { BoxGeometry, ConeGeometry, Group, MeshLambertMaterial, ShapeUtils, Vector2 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { hedge, paintedMaterial } from './bushes.js';
 import { Copies, Solid } from './district.js';
 import { insideRing, zones } from './build.js';
 import { box, bush, part } from './rooftops.js';
@@ -31,12 +32,12 @@ function kit() {
 	const blade = ( x, z, h, lean ) => part( new ConeGeometry( 0.2, h, 5 ).rotateZ( lean ), 0xa9b36a, x, h / 2 + 0.05, z );
 	const rock = ( r, x, z ) => part( new BoxGeometry( r * 1.5, r, r * 1.2 ).rotateY( x * 3 ), 0x8d8a84, x, r * 0.4, z );
 	return {
-		hedge: mergeGeometries( [ bed, box( 3, 0.85, 0.7, 0x356b33, 0, 0.05, 0.5 ), box( 2.96, 0.06, 0.66, 0x417a3b, 0, 0.9, 0.5 ) ] ),
+		hedge: mergeGeometries( [ bed, hedge( 3, 0.88, 0.7, 0x4c6e40, 0, 0.05, 0.5, 'x' ) ] ),
 		shrubs: mergeGeometries( [ bed, edge, bush( 0.52, GREENS[ 0 ], - 1.0, 0.42, 0.5 ), bush( 0.4, GREENS[ 3 ], - 0.2, 0.34, 0.62 ), bush( 0.6, GREENS[ 2 ], 0.6, 0.48, 0.48 ), bush( 0.36, GREENS[ 1 ], 1.25, 0.3, 0.64 ) ] ),
 		flowers: mergeGeometries( [ bed, edge, ...Array.from( { length: 11 }, ( _, i ) => bush( 0.17 + ( i % 3 ) * 0.04, 0xffffff, - 1.35 + i * 0.27, 0.2 + ( i % 2 ) * 0.05, 0.3 + ( i * 7 % 5 ) * 0.14 ) ), bush( 0.34, GREENS[ 2 ], - 0.7, 0.3, 0.3 ), bush( 0.3, GREENS[ 0 ], 0.8, 0.28, 0.32 ) ] ),
 		grasses: mergeGeometries( [ box( 3, 0.07, 1.1, 0x9a968c, 0, 0, 0.55 ), edge, blade( - 1.1, 0.5, 0.9, 0.12 ), blade( - 1.0, 0.62, 0.8, - 0.2 ), blade( - 0.2, 0.4, 1.0, 0.1 ), blade( - 0.1, 0.55, 0.85, - 0.15 ), blade( 0.9, 0.5, 0.95, 0.18 ), blade( 1.0, 0.64, 0.8, - 0.1 ), rock( 0.38, 0.35, 0.72 ), rock( 0.26, - 0.65, 0.8 ) ] ),
 		// (A garden's own: a hedge run with no bed, a flower clump, a shrub, a bench.)
-		wall: mergeGeometries( [ box( 3, 0.95, 0.6, 0x356b33, 0, 0, 0 ), box( 2.96, 0.06, 0.56, 0x417a3b, 0, 0.95, 0 ) ] ),
+		wall: hedge( 3, 0.98, 0.6, 0x4c6e40, 0, 0, 0, 'x' ),
 		clump: mergeGeometries( Array.from( { length: 7 }, ( _, i ) => bush( 0.2 + ( i % 3 ) * 0.05, 0xffffff, Math.cos( i * 2.4 ) * ( 0.15 + ( i % 4 ) * 0.16 ), 0.24, Math.sin( i * 2.4 ) * ( 0.15 + ( i % 4 ) * 0.16 ) ) ) ),
 		shrub: mergeGeometries( [ bush( 0.6, 0xffffff, 0, 0.45, 0 ), bush( 0.4, 0xdfe8d8, 0.5, 0.32, 0.25 ) ] ),
 		seat: mergeGeometries( [ box( 0.45, 0.06, 1.6, 0x8a6a45, 0, 0.42, 0 ), box( 0.06, 0.42, 1.6, 0x8a6a45, - 0.22, 0.5, 0 ), box( 0.4, 0.42, 0.06, 0x2b2e31, 0, 0, - 0.7 ), box( 0.4, 0.42, 0.06, 0x2b2e31, 0, 0, 0.7 ) ] ),
@@ -56,7 +57,7 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 
 	const group = new Group();
 	group.name = 'gardens';
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = paintedMaterial();
 	const parts = kit();
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
 	// (What's hit and knocked over: smash.js.)

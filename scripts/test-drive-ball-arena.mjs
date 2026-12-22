@@ -2,7 +2,7 @@
 // them, the ball in it and the car's hits.   npm run test:drive-arena
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA, BALL, CAM, CAR, GOAL, LINE, clearOf, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
+import { ARENA, BALL, CAM, CAR, GOAL, LINE, PAD, PADS, newPads, stepPads, clearOf, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
 
 const FRAME = 1 / 60;
 const run = ( car, input, seconds, each = () => {} ) => {
@@ -143,21 +143,53 @@ describe( 'the car', () => {
 		assert.ok( roll.v[ 0 ] > CAR.dodge - 1 && rolled[ 4 ].u[ 0 ] > 0.05 && rolled[ 4 ].f[ 1 ] > 0.95, 'a side dodge rolls it to the right' );
 	} );
 
-	test( 'a boost tank: burnt while it boosts, out when it is empty, filling itself', () => {
+	test( 'a boost tank: burnt while it boosts, out when it is empty, not filling itself', () => {
 		const car = newCar( [ 0, - 100, 0 ], 0 );
 		let ran = 0;
 		run( car, { throttle: 1, boost: true }, 6, c => { if ( c.boosting ) ran += FRAME; } );
 		assert.ok( Math.abs( ran - CAR.tank / CAR.burn ) < 0.1, `boosted ${ ran.toFixed( 2 ) } s` );
 		assert.ok( car.tank === 0 && ! car.boosting, 'empty, and off while it is still held' );
-		// Let go: it fills (after a moment), and boosts again.
-		const stopped = newCar( [ 0, 0, 0 ], 0 );
-		stopped.tank = 0;
-		run( stopped, {}, CAR.refillWait + 2 );
-		assert.ok( Math.abs( stopped.tank - 2 * CAR.refill ) < 1, `filled to ${ stopped.tank.toFixed( 1 ) }` );
-		run( stopped, { boost: true }, 0.2 );
-		assert.ok( stopped.boosting && vec.dot( stopped.v, stopped.f ) > 4 );
-		run( stopped, {}, 20 );
-		assert.equal( stopped.tank, CAR.tank );
+		run( car, {}, 10 );
+		assert.equal( car.tank, 0, 'only the pads fill it' );
+	} );
+
+	test( 'boost pads: a small one gives a little, a big one fills it, each is back after a while', () => {
+		assert.equal( PADS.filter( pad => pad.big ).length, 6 );
+		assert.ok( PADS.every( pad => Math.abs( pad.x ) < ARENA.width / 2 - ARENA.curve && Math.abs( pad.y ) < LINE - ARENA.curve ), 'all on the flat floor' );
+		assert.ok( PADS.every( pad => PADS.some( other => other.x === - pad.x && other.y === - pad.y && other.big === pad.big ) ), 'the same for both ends' );
+		const pads = newPads();
+		const small = pads.find( pad => ! pad.big );
+		const car = newCar( [ small.x, small.y, 0 ], 0 );
+		car.tank = 50;
+		assert.equal( stepPads( pads, car, FRAME ), small );
+		assert.equal( car.tank, 50 + PAD.small );
+		assert.equal( stepPads( pads, car, FRAME ), null, 'gone for now' );
+		for ( let t = 0; t < PAD.smallWait + 0.1; t += FRAME ) stepPads( pads, null, FRAME );
+		assert.equal( stepPads( pads, car, FRAME ), small, 'back' );
+		const big = pads.find( pad => pad.big );
+		Object.assign( car, { p: [ big.x + 3, big.y, 0 ], tank: 0 } );
+		stepPads( pads, car, FRAME );
+		assert.equal( car.tank, CAR.tank );
+		// A full tank leaves a pad where it is; so does a car high over it.
+		for ( let t = 0; t < PAD.bigWait + 0.1; t += FRAME ) stepPads( pads, null, FRAME );
+		assert.equal( stepPads( pads, car, FRAME ), null );
+		Object.assign( car, { p: [ big.x, big.y, PAD.high + 2 ], tank: 0 } );
+		assert.equal( stepPads( pads, car, FRAME ), null );
+	} );
+
+	test( 'a flip cancel: the other way held stops the flip where it is, its push kept', () => {
+		const car = newCar( [ 0, - 60, 0 ], 0 );
+		car.v = [ 0, 20, 0 ];
+		// A front flip, and from 0.2 s into it, back held.
+		run( car, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), throttle: t > 0.25 && t < 0.5 ? 1 : t >= 0.5 ? - 1 : 0, pitch: 0 } ), 0.56 );
+		assert.equal( car.dodge, null, 'the flip is over early' );
+		assert.ok( car.cancelled && ! car.grounded );
+		assert.ok( car.f[ 2 ] < - 0.3 || car.u[ 2 ] < 0.6, `left part way over (${ car.f.map( n => n.toFixed( 2 ) ) } / ${ car.u.map( n => n.toFixed( 2 ) ) })` );
+		assert.ok( car.v[ 1 ] > 20 + CAR.dodge - 2, 'still going as the dodge sent it' );
+		// And a flip left alone runs its whole second.
+		const whole = newCar( [ 0, - 60, 0 ], 0 );
+		run( whole, t => ( { jump: t < 0.05 || ( t > 0.3 && t < 0.35 ), throttle: t > 0.25 ? 1 : 0 } ), 0.7 );
+		assert.ok( whole.dodge, 'not cancelled by the way it flipped' );
 	} );
 
 	test( 'its steering eases in and out', () => {

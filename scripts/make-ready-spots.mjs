@@ -9,6 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import sharp from 'sharp';
 import { buildPlace } from '../src/drive-app/city/place.js';
+import { findShops } from '../src/drive-app/city/place-shops.js';
 import { READY_SPOTS, packPlace, readyFile } from '../src/drive-app/city/ready-spots.js';
 
 // A place that takes longer than this (ms) is left out.
@@ -39,7 +40,9 @@ export async function makeReadySpots( folder, spots = READY_SPOTS ) {
 		try {
 
 			const late = new Promise( ( _, reject ) => { timer = setTimeout( () => reject( new Error( 'took too long' ) ), WAIT ); } );
-			const place = await Promise.race( [ buildPlace( { lat: spot.lat, lon: spot.lon, name: spot.id, decodeElevation } ), late ] );
+			const [ place, shops ] = await Promise.race( [ Promise.all( [ buildPlace( { lat: spot.lat, lon: spot.lon, name: spot.id, decodeElevation } ), findShops( { lat: spot.lat, lon: spot.lon, reach: 1100, most: 1200 } ).catch( () => null ) ] ), late ] );
+			// (Its shops too: a city's middle has megabytes of them, mostly offices.)
+			if ( shops ) place.city.shops = shops;
 			// (A square with no streets is the map not answering, not a place: every one of these has some.)
 			if ( ! place.city.roads.length ) throw new Error( 'no streets came' );
 			const file = join( folder, readyFile( spot.id ) );

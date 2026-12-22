@@ -81,11 +81,12 @@ export function loadCrowd() {
 }
 
 // `walk`: which row of the picture its kind starts at, how far through its step it is (0 to 1), and
-// how much it's walking (0 standing still).
+// how much it's walking (0 standing still), and a number of its own for its clothes (WEAR).
 const SKIN = /* glsl */`
 attribute vec4 skinIndex;
 attribute vec4 skinWeight;
-attribute vec3 walk;
+attribute vec4 walk;
+varying vec2 worn;
 uniform highp sampler2D bonePicture;
 mat4 boneAt( int bone, int row ) {
 	vec4 a = texelFetch( bonePicture, ivec2( bone * 3, row ), 0 ), b = texelFetch( bonePicture, ivec2( bone * 3 + 1, row ), 0 ), c = texelFetch( bonePicture, ivec2( bone * 3 + 2, row ), 0 );
@@ -104,6 +105,22 @@ mat4 pose() {
 }
 `;
 
+// The eighteen are dressed nearly all in black, so a street of them looked like shadows: whatever's
+// dark cloth is dyed, tops and bottoms each their own colour, a different pair on everyone. (Hair,
+// skin, shoes and anything with a colour already stay as they are, and one in five keeps the black.)
+const WEAR = /* glsl */`
+varying vec2 worn;
+vec3 dye( float pick ) {
+	pick = fract( pick ) * 10.0;
+	return pick < 1.0 ? vec3( 0.52, 0.48, 0.42 ) : pick < 2.0 ? vec3( 0.13, 0.20, 0.33 ) : pick < 3.0 ? vec3( 0.42, 0.10, 0.08 ) : pick < 4.0 ? vec3( 0.16, 0.22, 0.12 )
+		: pick < 5.0 ? vec3( 0.46, 0.30, 0.12 ) : pick < 6.0 ? vec3( 0.62, 0.62, 0.61 ) : pick < 7.0 ? vec3( 0.22, 0.34, 0.42 ) : pick < 8.0 ? vec3( 0.30, 0.31, 0.33 ) : pick < 9.0 ? vec3( 0.50, 0.33, 0.33 ) : vec3( 0.05, 0.05, 0.06 );
+}
+vec3 bottoms( float pick ) {
+	pick = fract( pick ) * 5.0;
+	return pick < 1.0 ? vec3( 0.10, 0.16, 0.28 ) : pick < 2.0 ? vec3( 0.36, 0.29, 0.19 ) : pick < 3.0 ? vec3( 0.20, 0.20, 0.22 ) : pick < 4.0 ? vec3( 0.20, 0.29, 0.42 ) : vec3( 0.05, 0.05, 0.06 );
+}
+`;
+
 function crowdPaint( { bones, map } ) {
 
 	const material = new MeshLambertMaterial( { map } );
@@ -112,12 +129,24 @@ function crowdPaint( { bones, map } ) {
 		shader.uniforms.bonePicture = { value: bones };
 		shader.vertexShader = SKIN + shader.vertexShader
 			.replace( '#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n\tobjectNormal = normalize( mat3( pose() ) * objectNormal );' )
-			.replace( '#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed = ( pose() * vec4( transformed, 1.0 ) ).xyz;' );
+			.replace( '#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed = ( pose() * vec4( transformed, 1.0 ) ).xyz;\n\tworn = vec2( transformed.y, walk.w );' );
 
 	};
 
-	material.onBeforeCompile = dress;
-	material.customProgramCacheKey = () => 'crowd';
+	material.onBeforeCompile = shader => {
+
+		dress( shader );
+		shader.fragmentShader = WEAR + shader.fragmentShader.replace( '#include <map_fragment>', `#include <map_fragment>
+	{
+		float light = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), least = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
+		float cloth = ( 1.0 - smoothstep( 0.045, 0.11, light ) ) * ( 1.0 - smoothstep( 0.012, 0.04, diffuseColor.r - diffuseColor.b ) ) * smoothstep( 0.1, 0.16, worn.x ) * ( 1.0 - smoothstep( 1.4, 1.46, worn.x ) );
+		vec3 dyed = worn.x > 0.98 ? dye( worn.y * 7.13 ) : bottoms( worn.y * 3.71 );
+		diffuseColor.rgb = mix( diffuseColor.rgb * 1.35, dyed * ( 0.36 + ( light + least ) * 4.5 ), cloth );
+	}` );
+
+	};
+
+	material.customProgramCacheKey = () => 'crowd-dyed';
 	const depth = new MeshDepthMaterial( { depthPacking: RGBADepthPacking } );
 	depth.onBeforeCompile = dress;
 	depth.customProgramCacheKey = () => 'crowd-depth';
@@ -143,7 +172,7 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 
 		const total = folk.filter( walker => walker.id % kinds === kind ).length;
 		const geometry = crowd.kinds[ kind ].clone();
-		geometry.setAttribute( 'walk', new InstancedBufferAttribute( new Float32Array( total * 3 ), 3 ).setUsage( DynamicDrawUsage ) );
+		geometry.setAttribute( 'walk', new InstancedBufferAttribute( new Float32Array( total * 4 ), 4 ).setUsage( DynamicDrawUsage ) );
 		const mesh = new InstancedMesh( geometry, material, total );
 		mesh.customDepthMaterial = depth;
 		mesh.castShadow = ! TOUCH;
@@ -194,7 +223,7 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 				walker.stir = ( walker.stir ?? 1 ) + ( ( walker.speed > 0.25 ? 1 : 0 ) - ( walker.stir ?? 1 ) ) * Math.min( 1, dt * 7 );
 				const kind = walker.id % kinds, mesh = meshes[ kind ], i = mesh.count ++;
 				mesh.setMatrixAt( i, m.compose( v.set( - walker.e, walker.y, walker.n ), q.setFromAxisAngle( up, - walker.heading ), one ) );
-				mesh.geometry.attributes.walk.setXYZ( i, kind * FRAMES, walker.phase, walker.stir );
+				mesh.geometry.attributes.walk.setXYZW( i, kind * FRAMES, walker.phase, walker.stir, walker.id * 0.618 % 1 );
 
 			}
 

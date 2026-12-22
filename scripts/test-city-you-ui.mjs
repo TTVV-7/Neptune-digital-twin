@@ -192,6 +192,8 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 
 	phone = await open( { ...require( 'playwright' ).devices[ 'iPhone 14' ], defaultBrowserType: undefined }, PORT, visit );
 	await go( phone );
+	// (A beginner's hint takes the goal's place on a phone until it's done or closed, coach.js.)
+	await phone.evaluate( () => window.cityDrive.coach.lessons.dismiss() );
 	await phone.waitForSelector( '#goal:visible' );
 	await goalOf( phone, 'street' );
 	for ( const size of [ { width: 390, height: 664 }, { width: 375, height: 553 }, { width: 750, height: 342 } ] ) {
