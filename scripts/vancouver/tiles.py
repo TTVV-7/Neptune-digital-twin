@@ -543,6 +543,7 @@ def tile( job ):
 		elif kind == 'service': buried[ kind ].append( [ xs, t[ 'type' ], t[ 'mm' ], t[ 'mat' ], t[ 'year' ], by ] )
 		elif kind in ( 'duct', 'dead-duct' ): buried[ kind ].append( [ xs, t[ 'mat' ] ] + ( [ t[ 'mm' ], by ] if by else [] ) )
 		else: buried[ kind ].append( [ xs, t[ 'mm' ], t[ 'mat' ], t[ 'year' ] ] + ( [ by ] if by else [] ) )
+		if t.get( 'more' ): buried[ kind ][ -1 ].append( t[ 'more' ] )
 	for s, t in spots( 'power', more = lambda t: t[ 'kind' ] == 'cable' ):
 		c = s.interpolate( 0.5, normalized = True )
 		if inside( c.x, c.y ): buried[ 'power' ].append( [ flat( s.coords, x0, y0 ), t.get( 'voltage' ) or '', t.get( 'operator' ) or '' ] )

@@ -7,12 +7,14 @@ export const TILE = 500;
 // Each city we have a map of: where its tiles are, its fixed point, what they cover ( south, west, north,
 // east ), the city's own edge ( [ lon, lat ], within 100 m or so ) where they stop short of filling that,
 // who its data is from, and what the
-// warning over its pipes says is missing from it.
+// warning over its pipes says is missing from it, and which kinds of pipe (utility-shapes.js's SYSTEMS)
+// it has none of.
 const LIDAR = { text: 'Lidar: Natural Resources Canada', href: 'https://open.canada.ca/en/open-government-licence-canada' };
 const OPEN_MAP = { text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' };
 export const MAPS = {
 	vancouver: {
 		name: 'Vancouver', base: '/vancouver/', lat0: 49.26, lon0: - 123.1, bounds: [ 49.195, - 123.28, 49.345, - 122.89 ],
+		without: [ 'stormforced', 'service' ],
 		credits: [
 			{ text: 'City of Vancouver open data', href: 'https://opendata.vancouver.ca/pages/licence/' },
 			{ text: 'Burnaby', href: 'https://data.burnaby.ca/pages/open-government-licence' },
@@ -23,7 +25,8 @@ export const MAPS = {
 	},
 	surrey: {
 		name: 'Surrey', base: '/surrey/', lat0: 49.11, lon0: - 122.8, bounds: [ 49.0015, - 122.928, 49.2215, - 122.6745 ],
-		missing: 'Sanitary connections aren\'t here either: the city lists them without where they run.',
+		missing: 'Nor are sanitary connections (the city lists them without where they run) or street lighting and signal ducts.',
+		without: [ 'fire', 'combined', 'duct' ],
 		// (Round White Rock, whose own pipes and streets aren't in Surrey's data.)
 		edge: [ [ - 122.9569, 49.0021 ], [ - 122.9569, 49.0094 ], [ - 122.8904, 49.0625 ], [ - 122.8901, 49.1771 ], [ - 122.9228, 49.1771 ], [ - 122.9117, 49.1957 ], [ - 122.8956, 49.2059 ], [ - 122.8841, 49.2176 ], [ - 122.8668, 49.2208 ], [ - 122.8036, 49.2204 ], [ - 122.7955, 49.2169 ], [ - 122.7713, 49.2135 ], [ - 122.7509, 49.2153 ], [ - 122.7311, 49.2116 ], [ - 122.7264, 49.2018 ], [ - 122.7227, 49.1885 ], [ - 122.7204, 49.1866 ], [ - 122.7076, 49.1829 ], [ - 122.6794, 49.1871 ], [ - 122.6801, 49.0021 ], [ - 122.7903, 49.0021 ], [ - 122.7902, 49.0159 ], [ - 122.793, 49.0166 ], [ - 122.7793, 49.0166 ], [ - 122.7793, 49.031 ], [ - 122.8454, 49.0312 ], [ - 122.8454, 49.0021 ] ],
 		credits: [ { text: 'City of Surrey open data', href: 'https://www.surrey.ca/services-payments/online-services/open-data' }, OPEN_MAP, LIDAR ],

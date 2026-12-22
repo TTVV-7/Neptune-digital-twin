@@ -11,6 +11,8 @@ import { groundOf, unpack } from '../src/vancouver/tile-data.js';
 import { CITIES, GROUPS, SERVICES, SYSTEMS, mainsOf, utilitiesOf } from '../src/vancouver/utility-shapes.js';
 import { RoadIndex } from '../src/vancouver/road-index.js';
 import { WATER_COVER, specOf, thickness } from '../src/vancouver/road-specs.js';
+import { BufferAttribute, BufferGeometry, DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
+import { useFastRaycast } from '../src/raycast.js';
 import { rulesOf, speedOf } from '../src/vancouver/road-rules.js';
 
 const FOLDER = new URL( '../drive/public/surrey/', import.meta.url );
@@ -97,11 +99,21 @@ test( 'City Hall\'s own tile: ground, buildings and pipes at the levels publishe
 test( 'levels that can\'t be true aren\'t told, over the whole city', () => {
 
 	let told = 0, all = 0;
-	const types = new Set(), services = new Set();
+	const types = new Set(), services = new Set(), found = new Set(), owned = new Set();
+	let boxes = 0;
 	for ( const [ i, j, , , buried ] of index.tiles ) {
 
 		if ( ! buried ) continue;
 		const data = read( `${ i }_${ j }.u.gz` );
+		for ( const { system, also, shape, owner } of mainsOf( data ) ) {
+
+			found.add( system );
+			if ( owner ) owned.add( owner );
+			if ( also ) assert.match( shape, /^(box|arch|ellipse)$/, String( also ) );
+			if ( also ) boxes ++;
+
+		}
+
 		for ( const [ , type, , mm, year, up, down, by ] of [ ...data.sewer ?? [], ...data.trunk ?? [] ] ) {
 
 			all ++;
@@ -124,6 +136,10 @@ test( 'levels that can\'t be true aren\'t told, over the whole city', () => {
 	// Each kind of main is one that's drawn by its own name.
 	for ( const type of types ) assert.notEqual( mainsOf( { sewer: [ [ [ 0, 0, 1, 1 ], type, '', 0, 0, null, null, 4 ] ] } )[ 0 ].system === 'sanitary', type !== 'Sanitary' && type !== 'Siphon', type );
 	for ( const { group } of Object.values( SYSTEMS ) ) assert.ok( GROUPS[ group ], group );
+	// Boxes and arches have both their sizes, and private mains say so.
+	assert.ok( boxes > 400 && owned.has( 'Private' ) && ! owned.has( 'Surrey' ), `${ boxes }` );
+	// The panel leaves out just the kinds there are none of.
+	assert.deepEqual( Object.keys( SYSTEMS ).filter( system => ! found.has( system ) ).sort(), [ ...map.without ].sort() );
 
 } );
 
@@ -182,6 +198,8 @@ test( 'rules by class, each with where it\'s from', () => {
 	assert.match( text( street( 'arterial' ) ), /fill with 75 mm crushed granular subbase, packed to 95%/ );
 	for ( const key of [ 'arterial', 'collector', 'local', 'lane' ] ) assert.match( text( street( key ) ), /25% or more of it.*72 hours|72 hours[^]*25% or more of it/ );
 	assert.match( text( street( 'local' ) ), /24 hours for anything but a passenger vehicle/ );
+	assert.match( text( street( 'arterial' ) ), /for 14 days at most/ );
+	assert.match( text( street( 'lane' ) ), /WorkSafeBC/ );
 	assert.match( text( street( 'local' ) ), /No permit lets you over a limit signed/ );
 	assert.match( text( street( 'lane' ) ), /20 km\/h in any lane/ );
 	assert.doesNotMatch( text( street( 'lane' ) ), /50 km\/h/ );
@@ -193,5 +211,32 @@ test( 'rules by class, each with where it\'s from', () => {
 	assert.equal( rulesOf( { cityName: 'City of Surrey', key: '', truck: 0 } ).length, 1 );
 	// Nobody else's streets are told Surrey's.
 	for ( const cityName of [ 'City of Vancouver', 'City of Burnaby', 'City of New Westminster' ] ) assert.equal( rulesOf( { cityName, key: 'local', truck: 0 } ), null );
+
+} );
+
+test( 'a ray to a pipe finds that pipe, however many have been cast', () => {
+
+	const { x, y } = frameOf( HALL.lat, HALL.lon, map );
+	const [ i, j ] = tileOf( x, y );
+	const { mesh, items, starts } = utilitiesOf( read( `${ i }_${ j }.gz` ), read( `${ i }_${ j }.u.gz` ) ).groups.water;
+	const array = name => mesh[ name ];
+	const geometry = new BufferGeometry().setAttribute( 'position', new BufferAttribute( array( 'position' ), 3 ) ).setIndex( new BufferAttribute( array( 'index' ), 1 ) );
+	const order = geometry.index.array.slice();
+	const pipe = new Mesh( geometry, new MeshBasicMaterial( { side: DoubleSide } ) );
+	pipe.userData.keepOrder = true;
+	useFastRaycast( pipe );
+	const ray = new Raycaster(), a = new Vector3(), b = new Vector3(), c = new Vector3();
+	items.forEach( ( item, k ) => {
+
+		// Straight at the middle of one of its own triangles, from a hair in front.
+		[ a, b, c ].forEach( ( v, n ) => v.fromBufferAttribute( geometry.attributes.position, order[ starts[ k ] * 3 + n ] ) );
+		const middle = a.clone().add( b ).add( c ).divideScalar( 3 );
+		const out = b.clone().sub( a ).cross( c.clone().sub( a ) ).normalize();
+		ray.set( middle.clone().addScaledVector( out, 0.001 ), out.negate() );
+		const [ hit ] = ray.intersectObject( pipe );
+		assert.ok( hit && hit.faceIndex >= starts[ k ] && hit.faceIndex < ( starts[ k + 1 ] ?? order.length / 3 ), `${ k }: ${ hit?.faceIndex }` );
+
+	} );
+	assert.deepEqual( geometry.index.array, order );
 
 } );

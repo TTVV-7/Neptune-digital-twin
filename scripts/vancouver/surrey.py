@@ -34,7 +34,7 @@ LAYERS = {
 	'valves': ( 74, 'VALVE_TYPE2 VALVE_SIZE STATUS OPERATING_STATUS' ),
 	'sanitary': ( 41, 'MAIN_TYPE2 MAIN_SIZE MATERIAL UP_ELEVATION DOWN_ELEVATION STATUS YR OWNER' ),
 	'sanitary-manholes': ( 46, 'MANHOLE_TYPE2 RIM_ELEVATION OUTFLOW_ELEVATION DEPTH STATUS' ),
-	'storm': ( 18, 'MAIN_TYPE2 MAIN_SIZE MATERIAL MAIN_SHAPE UP_ELEVATION DOWN_ELEVATION STATUS YR OWNER' ),
+	'storm': ( 18, 'MAIN_TYPE2 MAIN_SIZE MAIN_SIZE_2 MATERIAL MAIN_SHAPE UP_ELEVATION DOWN_ELEVATION STATUS YR OWNER' ),
 	'storm-services': ( 22, 'LATERAL_TYPE2 LATERAL_SIZE MATERIAL IC_DEPTH INVERT STATUS YR' ),
 	'storm-leads': ( 20, 'LATERAL_TYPE2 LATERAL_SIZE MATERIAL INVERT STATUS YR' ),
 	'storm-manholes': ( 23, 'MANHOLE_TYPE2 RIM_ELEVATION OUTFLOW_ELEVATION DEPTH STATUS' ),
@@ -98,6 +98,7 @@ STORM = { 'Gravity': 'Storm', 'Stub': 'Storm', 'Culvert': 'Culvert', 'Perforated
 PRESSED = { 'Forced', 'Siphon', 'Low pressure sewer', 'Vacuum sewer', 'Storm force main', 'Irrigation line' }
 MANHOLES = { 'Regular', 'Inside Drop', 'Outside Drop', 'Inside Outside Drop', 'Inside Ramp', 'Outside Ramp', 'Manhole Chamber', 'Terminal', 'Sump', 'Catch Basin Manhole', 'Box', 'Overflow', 'Riser' }
 THERE = { 'In Service', 'Open' }
+SHAPES = { 'Rectangular': 'box', 'Arch': 'arch', 'Elliptical': 'ellipse' }
 
 
 def features( work, name ):
@@ -153,7 +154,14 @@ def read( work ):
 	def facts( p, size, type_ = '', up = None, down = None ):
 
 		mm = number( p[ size ], 9 ) or 0
-		return { 'type': type_, 'mat': material( p[ 'MATERIAL' ] ), 'mm': round( mm ) if mm <= 6000 else 0, 'year': laid( p.get( 'YR' ) ), 'up': up, 'down': down, 'by': BY }
+		# What few have: a shape that isn't round, with a second size ( which is the width isn't said ), and an owner who isn't the city.
+		more = {}
+		if p.get( 'MAIN_SHAPE' ) in SHAPES:
+			more[ 'shape' ] = SHAPES[ p[ 'MAIN_SHAPE' ] ]
+			also = round( number( p[ 'MAIN_SIZE_2' ], 9 ) or 0 )
+			if mm and 0 < also <= 6000: more[ 'also' ] = also
+		if p.get( 'OWNER' ) not in ( None, '', 'Surrey', 'Metro Vancouver' ): more[ 'owner' ] = p[ 'OWNER' ]
+		return { 'type': type_, 'mat': material( p[ 'MATERIAL' ] ), 'mm': round( mm ) if mm <= 6000 else 0, 'year': laid( p.get( 'YR' ) ), 'up': up, 'down': down, 'by': BY, 'more': more }
 
 	for a, p in lines( work, 'water' ):
 		dead = p[ 'STATUS' ] == 'Abandoned'
@@ -163,10 +171,11 @@ def read( work ):
 			dead, type_ = p[ 'STATUS' ] == 'Abandoned', kinds.get( p[ 'MAIN_TYPE2' ], name.capitalize() )
 			if not type_ or not ( dead or p[ 'STATUS' ] in THERE ): continue
 			up, down = levels( p[ 'UP_ELEVATION' ], p[ 'DOWN_ELEVATION' ] ) if p[ 'whole' ] and type_ not in PRESSED else ( None, None )
-			yield 'line', 'dead-sewer' if dead else 'trunk' if p[ 'OWNER' ] == 'Metro Vancouver' else 'sewer', a, facts( p, 'MAIN_SIZE', type_, up, down )
+			yield 'line', 'dead-sewer' if dead else 'trunk' if name == 'sanitary' and p[ 'OWNER' ] == 'Metro Vancouver' else 'sewer', a, facts( p, 'MAIN_SIZE', type_, up, down )
 	for name, size, type_ in ( ( 'water-services', 'CONNECTION_SIZE', 'Water' ), ( 'hydrant-leads', 'CONNECTION_SIZE', 'Hydrant' ), ( 'storm-services', 'LATERAL_SIZE', 'Storm' ), ( 'storm-leads', 'LATERAL_SIZE', 'Basin' ) ):
 		for a, p in lines( work, name ):
 			if p[ 'STATUS' ] in THERE: yield 'line', 'service', a, facts( p, size, type_ )
+			elif p[ 'STATUS' ] == 'Abandoned': yield 'line', 'dead-water' if type_ in ( 'Water', 'Hydrant' ) else 'dead-sewer', a, facts( p, size, 'Storm' )
 	for name in ( 'sanitary', 'storm' ):
 		for at, p in spots( work, f'{ name }-manholes' ):
 			if p[ 'STATUS' ] not in THERE or p[ 'MANHOLE_TYPE2' ] not in MANHOLES: continue

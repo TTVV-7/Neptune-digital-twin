@@ -26,7 +26,7 @@ Our own 3D map of Surrey, as Vancouver already has: ground, buildings, trees, st
 
 - Levels are the city's as published. One that can't be true (above ground, 20 m down) isn't used, and the pipe is drawn at a usual depth and marked "assumed". A water main's depth is never published.
 - Gas, power, telecom and private lines aren't in the data. The "never to dig by" warning stays.
-- Proposed pipes aren't drawn: they aren't there.
+- Proposed pipes are in the city's data and left out: they aren't in the ground.
 - Pavement layers are what the city asks of new work, not what's under an old street.
 
 ## Out of scope

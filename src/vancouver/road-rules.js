@@ -43,7 +43,7 @@ const SHAPE = {
 		[ 'Sidewalks: both sides, none in the Agricultural Land Reserve and rural areas (RA, R1).', TABLE ],
 	],
 	local: [
-		[ 'Traffic to design for: 3,000 vehicles a day for a through local, 1,000 for a limited local.', TABLE ],
+		[ 'Traffic to design for: 3,000 vehicles a day for a through local, 1,000 for a limited local, or the city\'s latest count if that\'s more.', TABLE ],
 		[ 'Road allowance, through local: 18 m (R2, R2-O and R3 zones) or 20 m. Limited local: 17 m (those zones) or 16.5 m (the Agricultural Land Reserve and rural areas).', TABLE ],
 		[ 'Pavement: 11.0 m wide by industry and shops, 8.5 m in R2, R2-O and R3 zones, 10.5 m in other residential zones, 6.0 m in the Agricultural Land Reserve and rural areas. Lanes 3 m.', TABLE_2 ],
 		[ 'But the drawing has 11.0 m on any 20 m allowance, and the manual says the drawing holds: ask the city.', manual( 'drawing DCMD-R.3', 172 ) ],
@@ -55,7 +55,7 @@ const PARKING = {
 	arterial: [ 'Designed with no parking lanes, except in designated transit-oriented development areas: 2.2 m wide, 3.3 m on rapid bus corridors.', TABLE_2 ],
 	collector: [ 'Designed with a 2.2 m parking lane each side.', TABLE_2 ],
 	local: [ 'Designed with a 2.0 m parking lane each side. The narrow ones haven\'t room for that and two lanes: 8.5 m of pavement leaves 4.5 m between parked cars, and 6.0 m leaves 2.0 m.', TABLE_2 ],
-	lane: [ 'Nothing over 6 m long may stop or park in a lane. Nor park across from a driveway, or within 1.5 m either side of that.', bylaw( 'ss. 69, 88(1)' ) ],
+	lane: [ 'Nothing over 6 m long may stop or park in a lane. Nor stop or park across from a driveway, or within 1.5 m either side of that.', bylaw( 'ss. 69, 88(1)' ) ],
 };
 const SPACING = manual( 'Table 6.5.1', 127 );
 const ACCESS = {
@@ -125,7 +125,7 @@ export function rulesOf( road ) {
 	if ( ACCESS[ key ].length ) list.push( { title: 'Driveways and calming', rules: ACCESS[ key ] } );
 	list.push( { title: 'Parking', rules: [
 		PARKING[ key ],
-		[ 'Not within 5 m of a hydrant; 1.5 m of a driveway or lane entrance; 3 m of a walkway\'s; 6 m of the end of a corner\'s curb; 6 m before a stop sign, signal or flashing beacon; 15 m before or 6 m after a crosswalk away from a corner; 20 m before or 10 m after a bus stop sign; 15 m of a railway crossing. Nor beside or across from a dig, where it blocks traffic.', bylaw( 's. 69' ) ],
+		[ 'No stopping or parking, even to unload, within 5 m of a hydrant; 1.5 m of a driveway or lane entrance; 3 m of a walkway\'s; 6 m of the end of a corner\'s curb; 6 m before a stop sign, signal or flashing beacon; 15 m before or 6 m after a crosswalk away from a corner; 20 m before or 10 m after a bus stop sign; 15 m of a railway crossing. Nor beside or across from a dig, where it blocks traffic.', bylaw( 's. 69' ) ],
 		[ '72 hours at most in one place. 24 hours for anything but a passenger vehicle up to 2.2 m high and 6.4 m long, unless the city permits more.', bylaw( 'ss. 70, 88.1' ) ],
 		[ 'Commercial vehicles over 5,000 kg licensed weight: not from 7 pm to 7 am, and not at all in a residential district, without the city\'s parking permit ($110 a month each). No trailer left without its truck.', bylaw( 'ss. 88, 88.2, Schedule B' ) ],
 	] } );
@@ -138,12 +138,12 @@ export function rulesOf( road ) {
 	] } );
 	list.push( { title: 'Digging it up', rules: [
 		[ 'A City Road and Right-of-Way Use Permit first: $95, plus $350 for up to 3 inspections and $150 for each re-inspection, before tax. The city may ask for a deposit.', bylaw( 'ss. 84 to 86, Schedule B' ) ],
-		OBSTRUCT[ key ] ? [ `A traffic obstruction permit to hold up traffic: ${ OBSTRUCT[ key ][ 0 ] }, or ${ OBSTRUCT[ key ][ 1 ] } under a servicing agreement; closing one direction is $500 and $350 a day. Work that reaches a bigger class of road pays that road's. Starting without one doubles it.`, bylaw( 's. 86.1, Schedule B' ) ] : [ 'It takes a traffic obstruction permit to hold up traffic. What that costs on a lane isn\'t published.', bylaw( 's. 86.1' ) ],
+		OBSTRUCT[ key ] ? [ `A traffic obstruction permit to hold up traffic: ${ OBSTRUCT[ key ][ 0 ] }, or ${ OBSTRUCT[ key ][ 1 ] } under a servicing agreement; closing one direction is $500 and $350 a day, for 14 days at most. Work that reaches a bigger class of road pays that road's. Starting without one doubles it.`, bylaw( 's. 86.1, Schedule B' ) ] : [ 'It takes a traffic obstruction permit to hold up traffic. What that costs on a lane isn\'t published.', bylaw( 's. 86.1' ) ],
 		...LANE_FEE[ key ] ? [ [ `Taking up a travel lane to build on a site beside it: ${ LANE_FEE[ key ] } a m² a week, double after 8 weeks.`, FEES ] ] : [],
 		[ 'Pavement cut fee on the trench\'s width: $150 a m² if the city repairs it, $40 if you do, $800 at least.', FEES ],
 		[ 'Pipe cover 1.0 m at least.', TRENCH ],
 		[ 'New storm sewers under a roadway or driveway: 1.2 m, unless the city\'s engineer approves less.', manual( '5.3.2.3', 91 ) ],
-		[ 'Trench as wide as the pipe plus 450 to 600 mm, 300 mm above it, and plus 1,000 mm at most at the top.', TRENCH ],
+		[ 'Trench as wide as the pipe plus 450 to 600 mm, 300 mm above it, and plus 1,000 mm at most at the top. Shored or sloped as WorkSafeBC requires.', TRENCH ],
 		[ `From 300 mm above the pipe up to the road's own layers, fill with 75 mm ${ BACKFILL[ key ] }, packed to 95% Modified Proctor.`, TRENCH ],
 	] } );
 	list.push( { title: 'Putting it back', rules: [

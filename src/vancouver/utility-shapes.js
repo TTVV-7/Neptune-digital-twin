@@ -60,8 +60,9 @@ export function mainsOf( buried ) {
 
 	const all = [];
 	const add = ( list, system, info ) => ( list ?? [] ).forEach( item => all.push( { system: typeof system === 'function' ? system( item ) : system, flat: item[ 0 ], ...info( item ) } ) );
-	const pipe = ( [ , mm, mat, year, by = 0 ] ) => ( { mm, mat, year, by } );
-	const sewer = ( [ , type, mat, mm, year, up = null, down = null, by = 0 ] ) => ( { mat, type, mm, year, by, ...up === null ? {} : { up: up / 100, down: down / 100 } } );
+	// more: { shape: 'box', 'arch' or 'ellipse', also: its other size (mm), owner } where a city's says so.
+	const pipe = ( [ , mm, mat, year, by = 0, more ] ) => ( { mm, mat, year, by, ...more } );
+	const sewer = ( [ , type, mat, mm, year, up = null, down = null, by = 0, more ] ) => ( { mat, type, mm, year, by, ...more, ...up === null ? {} : { up: up / 100, down: down / 100 } } );
 	add( buried.water, 'water', pipe );
 	add( buried.transmission, 'transmission', pipe );
 	add( buried.fire, 'fire', pipe );
@@ -69,7 +70,7 @@ export function mainsOf( buried ) {
 	add( buried.sewer, item => SEWER[ item[ 1 ] ] ?? 'sanitary', sewer );
 	add( buried.trunk, 'trunk', sewer );
 	add( buried[ 'dead-sewer' ], 'dead', item => ( { ...sewer( item ), sewer: true } ) );
-	add( buried.service, 'service', ( [ , service, mm, mat, year, by ] ) => ( { service, mm, mat, year, by } ) );
+	add( buried.service, 'service', ( [ , service, mm, mat, year, by, more ] ) => ( { service, mm, mat, year, by, ...more } ) );
 	add( buried.duct, 'duct', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by } ) );
 	add( buried[ 'dead-duct' ], 'dead', ( [ , mat, mm, by = 0 ] ) => ( { mat, mm, by, duct: true } ) );
 	add( buried.power, 'power', ( [ , voltage, by ] ) => ( { voltage, by } ) );
@@ -95,8 +96,9 @@ export function stepped( p, run ) {
 
 }
 
-// A tube along [ x, y, z ] points: rings square to the way it runs there.
-function tube( out, line, r, colour ) {
+// A tube along [ x, y, z ] points: rings square to the way it runs there, half this wide and high, a
+// box's with its corners pulled out square.
+function tube( out, line, wide, high, box, colour ) {
 
 	const first = out.count;
 	const n = line.length;
@@ -108,7 +110,8 @@ function tube( out, line, r, colour ) {
 		for ( let s = 0; s <= SIDES; s ++ ) {
 
 			const [ c, t ] = [ Math.cos( s / SIDES * 2 * Math.PI ), Math.sin( s / SIDES * 2 * Math.PI ) ];
-			out.corner( p[ 0 ] + sx * c * r, p[ 1 ] + sy * c * r, p[ 2 ] + t * r, sx * c, sy * c, t, colour );
+			const f = box ? 1 / Math.max( Math.abs( c ), Math.abs( t ) ) : 1;
+			out.corner( p[ 0 ] + sx * c * wide * f, p[ 1 ] + sy * c * wide * f, p[ 2 ] + t * high * f, sx * c, sy * c, t, colour );
 
 		}
 
@@ -135,7 +138,9 @@ export function utilitiesOf( data, buried ) {
 		const kind = info.service ? { ...SYSTEMS.service, ...SERVICES[ info.service ] } : SYSTEMS[ system ];
 		const { out, marks, items, starts } = group( kind.group );
 		const mm = info.mm || ( info.width ? info.width * 1000 : info.duct ? 53 : kind.mm );
-		const r = Math.max( LEAST, mm / 1000 ) / 2;
+		// Not round: the wider side across, as most are laid (which is its width isn't published).
+		const r = Math.max( LEAST, Math.min( mm, info.also || mm ) / 1000 ) / 2;
+		const wide = Math.max( r, mm / 2000, ( info.also || 0 ) / 2000 );
 		const line = stepped( pointsOf( flat ), RUN );
 		const cover = info.duct ? SYSTEMS.duct.cover : info.sewer ? SYSTEMS.sanitary.cover : kind.cover;
 		const whole = length( line );
@@ -152,7 +157,7 @@ export function utilitiesOf( data, buried ) {
 		const deep = info.up === undefined ? null : [ placed[ 0 ], placed.at( - 1 ) ].map( ( [ x, y, z ] ) => Math.min( x, y ) < - 2 || Math.max( x, y ) > TILE + 2 ? null : Math.round( ( ground( x, y ) - z + r ) * 100 ) / 100 );
 		starts.push( out.index.length / 3 );
 		items.push( { system, ...info, ...info.mm ? {} : { assumedMm: mm }, ...deep ? { deep } : { cover }, long: Math.round( whole * 10 ) / 10 } );
-		tube( out, placed, r, rgb( kind.colour ) );
+		tube( out, placed, wide, r, info.shape === 'box', rgb( kind.colour ) );
 		if ( system !== 'tunnel' && system !== 'dead' ) ribbon( marks, stepped( pointsOf( flat ), 4 ), ground, rgb( kind.colour ) );
 
 	}

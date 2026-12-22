@@ -43,7 +43,7 @@ const LOOK = 0.5; // s between looks at what's near
 const KEY = 'world-drive-build.utilities';
 const CLICK = 5; // px a press may move and still be a click
 const NEAR = 9; // px from a main's paint still a click on it
-export const WARNING = 'For planning only, never to dig by. Anything marked assumed isn\'t in the city\'s data, and gas, telecom, BC Hydro\'s and private lines aren\'t here at all. Call BC 1 Call (1-800-474-6886) before you dig.';
+export const WARNING = 'For planning only, never to dig by. Anything marked assumed isn\'t in the city\'s data, and gas, telecom and BC Hydro\'s lines aren\'t here at all, nor most private ones. Call BC 1 Call (1-800-474-6886) before you dig.';
 const HINT = 'Click a painted line, a pipe in a pit, or a street, to see what it is.';
 const MATERIALS = { CI: 'cast iron', DI: 'ductile iron', ST: 'steel', AC: 'asbestos cement', PVC: 'PVC', HDPE: 'HDPE', PE: 'polyethylene', CONC: 'concrete', RC: 'reinforced concrete', VC: 'vitrified clay', CU: 'copper', BR: 'brick', CMP: 'corrugated metal', GI: 'galvanized iron', RPVC: 'rigid PVC', WOOD: 'wood stave', FRP: 'fibreglass', CIPP: 'lined (CIPP)', PP: 'polypropylene', CC: 'concrete cylinder', AL: 'aluminium', PVCO: 'oriented PVC' };
 
@@ -131,7 +131,7 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		for ( const [ name, { mesh, items, starts } ] of Object.entries( made.groups ) ) {
 
 			const pipe = new Mesh( geometryOf( mesh ), pipes );
-			Object.assign( pipe.userData, { utility: name, items, starts } );
+			Object.assign( pipe.userData, { utility: name, items, starts, keepOrder: true } );
 			tile.meshes.push( pipe );
 			tile.group.add( pipe );
 
@@ -220,6 +220,9 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 	const info = panel.querySelector( '.utility-info' );
 	for ( const [ name, title ] of Object.entries( GROUPS ) ) {
 
+		// Only what this city's map has some of. ( Connections are drawn in a colour for each kind. )
+		const kinds = Object.entries( SYSTEMS ).filter( ( [ system, { group } ] ) => group === name && ! tiles.map.without.includes( system ) ).flatMap( ( [ system, kind ] ) => system === 'service' ? Object.values( SERVICES ) : kind );
+		if ( ! kinds.length ) continue;
 		const label = document.createElement( 'label' );
 		const tick = Object.assign( document.createElement( 'input' ), { type: 'checkbox', checked: shown[ name ] } );
 		tick.addEventListener( 'change', () => {
@@ -231,10 +234,10 @@ export function setUpUtilities( { tiles, scene, camera, canvas, controls, onUpda
 		} );
 		const colours = document.createElement( 'span' );
 		colours.className = 'swatches';
-		for ( const system of Object.values( SYSTEMS ) ) if ( system.group === name ) {
+		for ( const kind of kinds ) {
 
-			const swatch = Object.assign( document.createElement( 'i' ), { title: system.name } );
-			swatch.style.background = `#${ system.colour.toString( 16 ).padStart( 6, '0' ) }`;
+			const swatch = Object.assign( document.createElement( 'i' ), { title: kind.name ?? kind.one } );
+			swatch.style.background = `#${ kind.colour.toString( 16 ).padStart( 6, '0' ) }`;
 			colours.append( swatch );
 
 		}
@@ -605,17 +608,21 @@ export function describe( item, level = null ) {
 	const title = item.name || ( item.service ? SERVICES[ item.service ].one : item.duct ? 'Abandoned duct' : item.sewer ? 'Abandoned sewer' : kind.one );
 	if ( item.system === 'tunnel' ) return { title, rows: [ [ 'Kind', item.tunnel === 'rail' ? 'rail tunnel' : `${ item.tunnel } tunnel` ], [ 'Depth to its top', long( item.cover ), true ] ] };
 	if ( /[a-z] |^Siphon$/.test( item.type ?? '' ) && item.type !== kind.one ) rows.push( [ 'Kind', item.type.toLowerCase() ] );
-	if ( item.mm ) rows.push( [ 'Size', `${ item.mm } mm` ] );
+	else if ( item.system === 'trunk' && item.type === 'Forced' ) rows.push( [ 'Kind', 'force main' ] );
+	if ( item.also ) rows.push( [ 'Size', `${ item.mm } × ${ item.also } mm, ${ item.shape }` ], [ 'Wider side', 'across', true ] );
+	else if ( item.mm ) rows.push( [ 'Size', `${ item.mm } mm${ item.shape ? `, ${ item.shape }: its other side isn't published` : '' }` ] );
 	else rows.push( [ 'Size', `${ item.assumedMm } mm`, true ] );
 	if ( item.mat ) rows.push( [ item.system === 'duct' ? 'Wires' : 'Material', MATERIALS[ item.mat ] ?? String( item.mat ) ] );
 	if ( item.year ) rows.push( [ 'Laid', String( item.year ) ] );
 	if ( item.voltage ) rows.push( [ 'Voltage', `${ Number( item.voltage ) / 1000 || item.voltage } kV` ] );
 	if ( item.substance ) rows.push( [ 'Carries', item.substance ] );
+	if ( item.owner ) rows.push( [ 'Owner', item.owner === 'Private' ? 'private' : item.owner ] );
 	if ( typeof item.by === 'string' && item.by ) rows.push( [ 'Operator', item.by ] );
 	if ( item.up !== undefined ) {
 
 		rows.push( [ 'Invert', `${ item.up.toFixed( 2 ) } m to ${ item.down.toFixed( 2 ) } m (as published)` ] );
-		const [ up, down ] = item.deep;
+		// ( A culvert's open end, or an outfall's, can stand clear of the ground drawn there.)
+		const [ up, down ] = item.deep.map( d => d === null || d < 0 ? null : d );
 		if ( up !== null || down !== null ) rows.push( [ 'Ground to invert', up === null ? `${ long( down ) } at the lower end` : down === null ? `${ long( up ) } at the upper end` : `${ long( up ) } to ${ long( down ) }` ] );
 
 	} else rows.push( [ 'Cover over it', long( item.cover ), true ] );
