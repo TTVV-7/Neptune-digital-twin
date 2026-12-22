@@ -19,11 +19,14 @@ export function seaDistance( ground, name = 'sea' ) {
 
 	let kept = known.get( ground );
 	if ( ! kept ) known.set( ground, kept = {} );
-	return kept[ name ] ??= measure( ground, kindOf( ground, name ), ground.shores?.[ name ] );
+	return kept[ name ] ??= measure( ground, kindOf( ground, name ), ground.shores );
 
 }
 
-function measure( { columns, rows, spacing, kinds }, kind, exact ) {
+function measure( { columns, rows, spacing, kinds }, kind, shores ) {
+
+	const exact = shores ? new Float32Array( columns * rows ) : null;
+	if ( shores ) for ( let k = 0; k + 1 < shores.length; k += 2 ) exact[ shores[ k ] ] = shores[ k + 1 ] / 100;
 
 	const n = columns * rows, far = 1e5, out = new Float32Array( n ).fill( far );
 	const wet = i => kinds[ i ] === kind;

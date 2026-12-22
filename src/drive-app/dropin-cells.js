@@ -103,7 +103,14 @@ export function checkPlaces( places, counts ) {
 	if ( places === undefined || places === null ) return [];
 	if ( ! Array.isArray( places ) || places.length > PLACES_PER_POST ) return null;
 	const room = Object.fromEntries( WORLDS.map( world => [ world, 0 ] ) );
-	for ( const [ metric, key, n ] of counts ) if ( metric === 'dropin' ) room[ OFF_EARTH.includes( key ) ? key : EARTH ] += n;
+	for ( const [ metric, key, n ] of counts ) {
+
+		if ( metric === 'dropin' ) room[ OFF_EARTH.includes( key ) ? key : EARTH ] += n;
+		// (City Drive's start of driving is one too, on the Earth.)
+		if ( metric === 'city' && key === 'driving' ) room[ EARTH ] += n;
+
+	}
+
 	const clean = new Map();
 	for ( const text of places ) {
 

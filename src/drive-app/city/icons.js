@@ -43,6 +43,7 @@ const MATS = {
 	shadow: material( 0x4b3f31 ),
 	marble: material( 0xede7d8 ),
 	soapstone: material( 0xdcd8cc ),
+	red: material( 0xd3122a, { roughness: 0.45, emissive: 0x5c0410 } ),
 };
 
 // Pieces by material, merged into one mesh each.
@@ -448,6 +449,22 @@ const BUILDERS = {
 		kit.add( 'soapstone', new LatheGeometry( [ [ 3.6, 0 ], [ 3.2, 8 ], [ 2.8, 15 ], [ 3, 19 ], [ 3.2, 21 ], [ 1.6, 22.5 ], [ 0.1, 22.6 ] ].map( ( [ r, y ] ) => new Vector2( r, y ) ), 12 ), new Matrix4().makeTranslation( 0, 9, 0 ) );
 		kit.box( 'soapstone', 2.4, 2.2, 28, 0, 9 + 18.5, 0 );
 		kit.add( 'soapstone', new SphereGeometry( 1.7, 10, 8 ), new Matrix4().makeTranslation( 0.2, 9 + 24.4, 0 ) );
+
+	},
+
+	// Times Square's glowing red steps over the ticket booth, facing down Broadway (+x).
+	'red-steps'( kit ) {
+
+		const steps = 27, high = 4.9, long = 13, wide = 11;
+		for ( let i = 0; i < steps; i ++ ) {
+
+			const top = ( i + 1 ) * high / steps;
+			kit.box( 'red', long / steps, top, wide, long / 2 - ( i + 0.5 ) * long / steps, 0, 0 );
+
+		}
+
+		kit.box( 'red', 3, high, wide, - long / 2 - 1.5, 0, 0 );
+		for ( const side of [ - 1, 1 ] ) for ( let i = 0; i <= 6; i ++ ) kit.box( 'glass', 0.08, i * high / 6 + 1.1, 0.08, long / 2 - i * long / 6, 0, side * ( wide / 2 + 0.1 ) );
 
 	},
 

@@ -493,7 +493,8 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 	vec2 gx = dFdx( p ), gy = dFdy( p );
 	float share = 1.0 - inputColor.a;
 	if ( share < 0.012 || look.y > - 1e-4 ) return;
-	vec4 waves = waterWaves( p, gx, gy );
+	// (Read a little smoother than the water's own shine: ripples of a pixel or two only speckle the edges of what's mirrored.)
+	vec4 waves = waterWaves( p, gx * 1.8, gy * 1.8 );
 	vec3 r = waterBounce( look, normalize( vec3( - waves.x, 1.0, - waves.y ) ), waves.z );
 	vec3 from = ( waterView * vec4( p.x, waterEye.w, p.y, 1.0 ) ).xyz, way = mat3( waterView ) * r;
 	// The mirrored ray across the picture: to 2.5 km off, or where it'd pass the camera.
@@ -550,12 +551,14 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 	return {
 		pass,
 		effect,
-		// Each frame, before the scene's drawn.
-		update( on = true ) {
+		// Given up for good on a slow computer (main.js).
+		off: false,
+		// Each frame, before the scene's drawn. first: run it whatever's in view, so it's ready before the shore.
+		update( first = false ) {
 
 			const sky = scene.environment;
 			if ( wait -- <= 0 ) { wait = 12; ahead = waterAhead( camera ); }
-			pass.enabled = on && ahead && !! sky?.image?.height && camera.position.y > ( sea?.position.y ?? 0 ) + 0.05;
+			pass.enabled = ! this.off && ( ahead || first ) && !! sky?.image?.height && camera.position.y > ( sea?.position.y ?? 0 ) + 0.05;
 			if ( sea ) sea.material.userData.mirrored.value = pass.enabled ? 1 : 0;
 			if ( ! pass.enabled ) return;
 			if ( sky.image.height !== tall ) {

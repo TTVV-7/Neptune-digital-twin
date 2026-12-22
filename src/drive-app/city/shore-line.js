@@ -1,5 +1,6 @@
 // How far each point beside a water's line is from it, by where the outlines cross the grid's own lines (place.js):
-// rings of [ east, north ] in a square 2 `half` m across. Only told for points an outline passes within a square of.
+// rings of [ east, north ] in a square 2 `half` m across. Only told for points an outline passes within a square of:
+// a plain list of a point's number and its distance (cm), one after the other, which a ready place's file holds as it is (ready-spots.js).
 export function shoreFromRings( rings, { columns, rows, spacing, half } ) {
 
 	// Along the rows and up the columns: where between a point and the next the line crosses (0 to 1).
@@ -25,7 +26,7 @@ export function shoreFromRings( rings, { columns, rows, spacing, half } ) {
 
 	}
 
-	const out = new Float32Array( n );
+	const out = [];
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		const i = r * columns + c;
@@ -33,7 +34,7 @@ export function shoreFromRings( rings, { columns, rows, spacing, half } ) {
 		const dy = Math.min( down[ i ] >= 0 ? down[ i ] : 9, r > 0 && down[ i - columns ] >= 0 ? 1 - down[ i - columns ] : 9 );
 		if ( dx === 9 && dy === 9 ) continue;
 		// (The way straight to a line that crosses at dx one way and dy the other.)
-		out[ i ] = Math.max( 0.12, dx === 9 ? dy : dy === 9 ? dx : dx * dy / Math.max( 1e-4, Math.hypot( dx, dy ) ) ) * spacing;
+		out.push( i, Math.round( Math.max( 0.12, dx === 9 ? dy : dy === 9 ? dx : dx * dy / Math.max( 1e-4, Math.hypot( dx, dy ) ) ) * spacing * 100 ) );
 
 	}
 

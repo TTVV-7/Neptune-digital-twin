@@ -28,6 +28,7 @@ import {
 	Vector2,
 	Vector3,
 } from 'three';
+import { taken } from './lists.js';
 
 // A city drive's city (scripts/make-city.py's files) built in the page: the ground from its
 // elevation grid, coloured by what each spot is (land, park, beach, lake, the sea's bed), the sea at
@@ -135,10 +136,10 @@ class Builder {
 	mesh( material ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		if ( this.uv ) geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
-		if ( this.colour ) geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( this.colour ), 3 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		if ( this.uv ) geometry.setAttribute( 'uv', new BufferAttribute( taken( this, 'uv' ), 2 ) );
+		if ( this.colour ) geometry.setAttribute( 'color', new BufferAttribute( taken( this, 'colour' ), 3 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return new Mesh( geometry, material );
@@ -1550,11 +1551,11 @@ class Walls {
 	mesh( material ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		geometry.setAttribute( 'cell', new BufferAttribute( new Float32Array( this.cell ), 2 ) );
-		geometry.setAttribute( 'facade', new BufferAttribute( new Float32Array( this.facade ), 3 ) );
-		geometry.setAttribute( 'tint', new BufferAttribute( new Float32Array( this.tint ), 3 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		geometry.setAttribute( 'cell', new BufferAttribute( taken( this, 'cell' ), 2 ) );
+		geometry.setAttribute( 'facade', new BufferAttribute( taken( this, 'facade' ), 3 ) );
+		geometry.setAttribute( 'tint', new BufferAttribute( taken( this, 'tint' ), 3 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return new Mesh( geometry, material );
@@ -1597,7 +1598,7 @@ class Roofs extends Builder {
 	mesh( material ) {
 
 		const mesh = super.mesh( material );
-		mesh.geometry.setAttribute( 'roof', new BufferAttribute( new Float32Array( this.roof ), 3 ) );
+		mesh.geometry.setAttribute( 'roof', new BufferAttribute( taken( this, 'roof' ), 3 ) );
 		return mesh;
 
 	}
@@ -2312,27 +2313,52 @@ function buildTrees( city, at ) {
 
 }
 
-// The roads' points every 2 m, in 8 m squares: the nearest one to a spot (within `reach` m), as
-// [ east, north ], or null.
-export function roadIndex( city ) {
+// The roads' points every 2 m, in 8 m squares: a list of numbers, `size` to a point, sorted by the
+// square they're in, and where each square's start and end. The city's builders ask for the same
+// ones over and over (all the roads, the wide ones, those with no paths), so each is made once and
+// shared: a WeakMap by the roads' first line, so a city's go when it does.
+const roadPoints = new WeakMap();
+const roadIds = new WeakMap();
+let roadCount = 0;
+const squareKey = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
 
-	const cells = new Map();
-	const key = ( x, y ) => `${ Math.floor( x / 8 ) },${ Math.floor( y / 8 ) }`;
-	for ( const [ line, width, kind ] of city.roads ) {
+function pointsOf( roads, paths ) {
 
-		if ( kind === 'path' ) continue;
+	if ( ! paths ) roads = roads.filter( road => road[ 2 ] !== 'path' );
+	if ( ! roads.length ) return { cells: new Map(), list: new Float32Array( 0 ), widest: 0 };
+	// (Which roads these are, in order: two lists of the same ones are one.)
+	let sum = 0, mix = 1;
+	for ( const road of roads ) {
+
+		let id = roadIds.get( road );
+		if ( ! id ) roadIds.set( road, id = ++ roadCount );
+		sum += id;
+		mix = Math.imul( mix ^ id, 16777619 );
+
+	}
+
+	const name = `${ roads.length },${ sum },${ mix }`;
+	let made = roadPoints.get( roads[ 0 ] );
+	if ( ! made ) roadPoints.set( roads[ 0 ], made = new Map() );
+	if ( made.has( name ) ) return made.get( name );
+
+	let loose = new Float32Array( 1 << 16 ), at = 0, keys = new Float64Array( 1 << 14 ), widest = 0;
+	for ( const [ line, width ] of roads ) {
+
 		const p = points( line );
+		widest = Math.max( widest, width / 2 );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
-			const len = p[ i ].distanceTo( p[ i + 1 ] ) || 1;
-			const ux = ( p[ i + 1 ].x - p[ i ].x ) / len, uy = ( p[ i + 1 ].y - p[ i ].y ) / len;
-			const steps = Math.ceil( len / 2 );
+			const a = p[ i ], b = p[ i + 1 ], len = a.distanceTo( b ), steps = Math.ceil( len / 2 );
+			const ux = ( b.x - a.x ) / ( len || 1 ), uy = ( b.y - a.y ) / ( len || 1 );
 			for ( let s = 0; s <= steps; s ++ ) {
 
-				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
-				const k = key( v.x, v.y );
-				if ( ! cells.has( k ) ) cells.set( k, [] );
-				cells.get( k ).push( v.x, v.y, width, ux, uy );
+				const t = steps ? s / steps : 0, x = a.x + ( b.x - a.x ) * t, y = a.y + ( b.y - a.y ) * t;
+				if ( ( at + 1 ) * 5 > loose.length ) { const more = new Float32Array( loose.length * 2 ); more.set( loose ); loose = more; }
+				if ( at + 1 > keys.length ) { const more = new Float64Array( keys.length * 2 ); more.set( keys ); keys = more; }
+				keys[ at ] = squareKey( Math.floor( x / 8 ), Math.floor( y / 8 ) );
+				loose[ at * 5 ] = x; loose[ at * 5 + 1 ] = y; loose[ at * 5 + 2 ] = width; loose[ at * 5 + 3 ] = ux; loose[ at * 5 + 4 ] = uy;
+				at ++;
 
 			}
 
@@ -2340,26 +2366,49 @@ export function roadIndex( city ) {
 
 	}
 
+	// Square by square, each square's points in the order they came.
+	const cells = new Map();
+	for ( let i = 0; i < at; i ++ ) { const c = cells.get( keys[ i ] ); if ( c ) c[ 1 ] ++; else cells.set( keys[ i ], [ 0, 1 ] ); }
+	let start = 0;
+	for ( const c of cells.values() ) { const n = c[ 1 ]; c[ 0 ] = c[ 1 ] = start * 5; start += n; }
+	const list = new Float32Array( at * 5 );
+	for ( let i = 0; i < at; i ++ ) {
+
+		const c = cells.get( keys[ i ] );
+		for ( let k = 0; k < 5; k ++ ) list[ c[ 1 ] ++ ] = loose[ i * 5 + k ];
+
+	}
+
+	const found = { cells, list, widest };
+	made.set( name, found );
+	return found;
+
+}
+
+// The nearest point of a road (not a path) to a spot, within `reach` m: [ east, north, the road's
+// width, its direction there (east, north) ], or null.
+export function roadIndex( city ) {
+
+	const { cells, list } = pointsOf( city.roads, false );
 	// (`byEdge`: the road whose edge is nearest, not whose middle is: the street a thing at a kerb
 	// stands on, where a lane or a narrower street's middle is nearer.)
 	return ( x, y, reach = 20, byEdge = false ) => {
 
-		let best = null, bestD = byEdge ? reach : reach * reach;
+		let best = - 1, bestD = byEdge ? reach : reach * reach;
 		const r = Math.ceil( reach / 8 );
 		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
 		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
 
-			const list = cells.get( `${ cx + dx },${ cy + dy }` );
-			if ( ! list ) continue;
-			for ( let i = 0; i < list.length; i += 5 ) {
+			const cell = cells.get( squareKey( cx + dx, cy + dy ) );
+			if ( ! cell ) continue;
+			for ( let i = cell[ 0 ]; i < cell[ 1 ]; i += 5 ) {
 
 				let d = ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2;
 				if ( byEdge ) d = d > reach * reach ? Infinity : Math.abs( Math.sqrt( d ) - list[ i + 2 ] / 2 );
 				if ( d < bestD ) {
 
 					bestD = d;
-					// The road's nearest point, its width and its direction there.
-					best = [ list[ i ], list[ i + 1 ], list[ i + 2 ], list[ i + 3 ], list[ i + 4 ] ];
+					best = i;
 
 				}
 
@@ -2367,7 +2416,7 @@ export function roadIndex( city ) {
 
 		}
 
-		return best;
+		return best < 0 ? null : [ list[ best ], list[ best + 1 ], list[ best + 2 ], list[ best + 3 ], list[ best + 4 ] ];
 
 	};
 
@@ -2375,44 +2424,20 @@ export function roadIndex( city ) {
 
 // Whether a point is on a road: within `margin` m of its edge, by the road's own width (the one
 // rule for what gives way to a road: trees, furniture, pitches, gardens and yards all ask this).
-// The roads' points every 2 m, in 8 m squares.
 export function roadGrid( city ) {
 
-	const cells = new Map();
-	const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
-	let widest = 0;
-	for ( const [ line, width ] of city.roads ) {
-
-		const p = points( line );
-		widest = Math.max( widest, width / 2 );
-		for ( let i = 0; i < p.length - 1; i ++ ) {
-
-			const steps = Math.ceil( p[ i ].distanceTo( p[ i + 1 ] ) / 2 );
-			for ( let s = 0; s <= steps; s ++ ) {
-
-				const v = p[ i ].clone().lerp( p[ i + 1 ], s / steps );
-				const k = key( Math.floor( v.x / 8 ), Math.floor( v.y / 8 ) );
-				let list = cells.get( k );
-				if ( ! list ) cells.set( k, list = [] );
-				list.push( v.x, v.y, width / 2 );
-
-			}
-
-		}
-
-	}
-
+	const { cells, list, widest } = pointsOf( city.roads, true );
 	return ( x, y, margin = 0.3 ) => {
 
 		const r = Math.ceil( ( widest + margin ) / 8 );
 		const cx = Math.floor( x / 8 ), cy = Math.floor( y / 8 );
 		for ( let dx = - r; dx <= r; dx ++ ) for ( let dy = - r; dy <= r; dy ++ ) {
 
-			const list = cells.get( key( cx + dx, cy + dy ) );
-			if ( ! list ) continue;
-			for ( let i = 0; i < list.length; i += 3 ) {
+			const cell = cells.get( squareKey( cx + dx, cy + dy ) );
+			if ( ! cell ) continue;
+			for ( let i = cell[ 0 ]; i < cell[ 1 ]; i += 5 ) {
 
-				const reach = list[ i + 2 ] + margin;
+				const reach = list[ i + 2 ] / 2 + margin;
 				if ( ( list[ i ] - x ) ** 2 + ( list[ i + 1 ] - y ) ** 2 < reach * reach ) return true;
 
 			}

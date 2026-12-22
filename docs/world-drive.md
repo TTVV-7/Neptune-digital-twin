@@ -4516,7 +4516,8 @@ between those heights, with a bright dashed edge marching round its
 foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
 its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
 close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's
-"Drive to it") starts the car 2.5 km from it, facing it from the flattest of eight ways in. It's
+"Drive to it") starts the car 1.3 km from it, facing it from the flattest of eight ways in (2.5 km
+before 2026-12-22); on a landing site already found, 40 m east of the lander, facing it. It's
 collected within 150 m in a car, or within 250 m and no more than 2,000 m up in the air (a plane, a
 jump, falling, a parachute), tested along each frame's step so a fast plane on a slow phone can't
 skip over one; and only once the car has been a kilometre from it since it was put down (so a drop-in
@@ -4649,7 +4650,7 @@ what's kept and sent again, every start spot with a find within 80 km, and the a
 (eleven, every target from the list, real ids once, the caps, an account's union).
 `npm run test:drive-finds-ui` (`scripts/test-drive-finds-ui.mjs`, browser, on `TEST_VITE_PORT`, 5583
 if unset), six tests: the Moon's globe with a gold pin for each find in view and none on the Earth;
-a drop-in on Tranquility Base from the search starting about 2.5 km out, facing it; driven in, its
+a drop-in on Tranquility Base from the search starting about 1.3 km out, facing it; driven in, its
 card (the name, what you're looking at, its height in the map); the book at 1 / 21 and the orrery's
 sheet with the count and the Moon's data; a plane's pass 500 m over one collecting it, one at 2.5 km
 not; and a reload keeping them. The Worker's side is in `npm run test:drive-levels` (the claim, the
@@ -7675,6 +7676,20 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 - Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
 - Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
 
+### Places ready ahead of time (since 2026-12-22)
+
+City Drive builds a place in the browser from about 12 MB of open map tiles. For the places picked most
+(`READY_SPOTS` in `src/drive-app/city/ready-spots.js`, from `dropins_daily` and the start spots) the
+site's own build does it ahead (`scripts/make-ready-spots.mjs`, run by vite.drive.config.js with the
+same `buildPlace`) into `cities/ready/<id>.gz`, 0.3 to 1 MB each. A pick within 400 m of one starts on
+its nearest street there. A place that can't be made is left out with a warning, never failing a
+deploy; a missing or unreadable file, or one over 45 days old, means the page builds it as before.
+`READY_SPOTS=off` skips them in a local build, `/city/?ready=0` skips them in the page.
+
+City Drive also takes the ride last picked in the game (`world-drive.vehicle`), draws nothing while its
+cover is up but the last frames, and hangs made-up lit adverts on the walls of the squares known for them
+(`src/drive-app/city/signs.js`'s `SIGN_PLACES`: Times Square, Shibuya, Dotonbori, Piccadilly Circus).
+
 A visitor is a hash of their IP address with a random salt made each day (for IPv6, the address's
 first half, its /64: the block a home or a phone is given, so the billions of addresses in it are one
 visitor); addresses are never stored, and each day's salt and counts are deleted when the next day
@@ -7981,7 +7996,11 @@ share), a day, as `metric:key`:
 | `source` | the link's `?ref=` (else `?utm_source=`) tag, lower case, up to 32 letters, digits, `.`, `-` or `_` | Which tagged link people opened (once a visit), such as `worlddrive.app/?ref=instagram`: counted even when the app it's opened in sends no referring site |
 | `game_link` | `mars-tycoon`, `moon-base`, `ceres-ball` | The page was opened on a mini game's link (once a visit: [Links to the mini games](#links-to-the-mini-games-since-2026-12-17)), whatever `?ref=` it had too |
 | `load_time`, `load_ms` | a bucket (under 2 s to over 20 s); `total` | From asking for the page to the globe showing, and the milliseconds together for the mean |
-| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted |
+| `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. A visit opened straight at `/city/` has no token to post with and isn't counted. `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
+| `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
+| `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
+| `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
+| `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |
@@ -8212,7 +8231,9 @@ the precise place never leaves the browser.
   `dropin:mars` counted as room on the Earth). An **Earth** place only from a visit whose token says
   the Earth's caps let it through (`e`: the visit token, [above](#how-cheating-is-limited)); a free
   world's visit (`m`: any but the Earth's), one turned away by the caps and an old token post the
-  free worlds' places alone, and the owner's (`o`) none. Then **DriveLimits** says which to count
+  free worlds' places alone, and the owner's (`o`) none; but any visit's post counting City Drive's
+  start of driving (`city:driving`) brings its Earth place, as many as it counts, since City Drive is
+  the free Earth, driven on the globe's visit (since 2026-12-22). Then **DriveLimits** says which to count
   (`places` in `worker/drive/limits.js`), all in one go:
   - a cell counts **once a day for each visitor** (an address; an IPv6 address by its **/48**, not
     the /64 the visit caps count by: one free tunnel broker's /48 holds 65,536 /64s, which would
