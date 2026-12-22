@@ -4,10 +4,11 @@
 
 const asked = new Map();
 
-export function askEarly( url ) {
+// priority: 'low' for one that may wait for the rest.
+export function askEarly( url, priority = 'auto' ) {
 
 	if ( asked.has( url ) ) return;
-	const answer = fetch( url );
+	const answer = fetch( url, { priority } );
 	// (A failure is whoever takes it's to see; nobody may.)
 	answer.catch( () => {} );
 	asked.set( url, answer );

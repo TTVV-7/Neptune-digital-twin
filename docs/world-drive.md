@@ -2999,6 +2999,12 @@ contact shading ~40, mostly the pixel count (3840 x 1916) times the composer's 4
   (`EXT_disjoint_timer_query_webgl2`) only with the GPU under half a frame, and a slow frame rate only
   counts as the GPU's if it's busy. The step is kept in localStorage `world-drive.quality` ('high' turns
   the watching off). The M4 settles on 1.5 without contact shading: 60 fps, ~17.5 ms GPU.
+- A phone's steps are only its pixels (1.5, 1.25, 1): the glow and contact shading are never on there.
+- Low Power Mode (an iPhone's, below 20 % charge or by hand) shows every page 30 frames a second however
+  little there is to draw. That used to read as slow, and took the phone down to its worst picture and
+  kept it there. Now, when the bottom step is as slow as the ones above and perfectly even (22 to 45 ms,
+  85 % of frames within 12 %), it's taken as the phone's own pace: back up to where it was, and only a
+  frame rate worse than that pace steps it down again (`HELD_*` in quality.js; `quality.held`).
 - Google's tiles keep the top step's resolution (`tileResolution` in main.js), so a lower step is a cheaper
   frame, not coarser buildings.
 - Not watched on a software GPU (the tests) unless `window.worldDriveQualityTest = { watch: true }`.
@@ -3023,8 +3029,48 @@ and caps are times the effects' detail (0.6 on a touch screen). The boost's flam
 meshopt's filters (level 'high': octahedral normals in the same int8 layout as before) and simplifies
 any mesh over 160k triangles (the hi3D garages were ~690k). Run it after adding or remaking a model.
 KTX2 textures were tried and dropped: ETC1S/UASTC made every car bigger to download than its WebP
-textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models an hour,
-then stale-while-revalidate for a week.
+textures. `drive/public/_headers` keeps built `/assets/*` for a year (hashed names) and models, pictures,
+sounds and measured data an hour, then stale-while-revalidate for a week (City Drive's cities the hour
+only; `library.json` and the pages not at all).
+
+### Loading on a phone, and its graphics memory (since 2026-12-21)
+
+`node scripts/phone-load.mjs` (after `npm run build:drive`) opens the built site as an iPhone 14 on a
+throttled connection and a slowed main thread: when things showed, every file with its bytes, the long
+tasks and, with `--gpu`, what the graphics card holds and where each texture came from. `--drive moon`
+goes on into a drive.
+
+@@TABLE@@
+What it does about it:
+
+- **Asked for at once** (`preloads()` in vite.drive.config.js, built pages only): the page's head asks for
+  the game's chunks and styles, `/api/config` (an inline fetch that api.js's `getConfig` takes) and the
+  vehicles' two lists; on worlddrive.app, Turnstile's script. Nothing without WebGL 2, as search
+  engines' renderers are. While the robot check runs, boot.js asks
+  for what the load opens on: the orrery's code, or the Earth's small picture and city lights
+  (`early.js`, whose answers pictures.js takes).
+- **The big pictures** (`pictures.js`): unpacked off the main thread (`createImageBitmap`; an older Safari
+  than 17, as an image's `decode()`), and the unpacked copy freed once it's on the graphics card.
+- **The Earth's globe** opens with `earth/colour-2048.webp`; the 4096 one follows at once on a computer,
+  and on a phone only once the globe's close enough for the small one's pixels to show. The city lights
+  are one byte a pixel (only their red is read), and neither is fetched for an Earth behind the orrery.
+  On a phone both are let go of when another world, or Google's tiles, take the Earth's place.
+- **The other worlds' heights** (`height-pack.js`): the build puts a `height.pack` beside each
+  `height.bin`, the same numbers in about half the bytes (each height kept as how far it is off what its
+  neighbours make it, deflated), which nothing else on the way compresses. The page unpacks it in slices
+  of 6 ms. The dev server, a browser without `DecompressionStream` and the Worker use `height.bin`.
+  Tests: `node --test scripts/test-drive-height-pack.mjs`.
+- **A world left** lets go of its picture on a phone (its heights stay); NASA's stars are baked after the
+  made-up ones are freed, not beside them.
+- **Vehicles on a phone** (`phone-models.js`, a plugin on the models' glTF loader): glass with
+  `KHR_materials_transmission` (the pickup everyone starts in has it) is plain tinted glass, as three.js
+  otherwise draws the whole scene a second time for it, into 40 MB of buffers; and a model with more
+  than 24 MB of pictures has them at 512 pixels.
+- **3D graphics lost** (`lost-3d.js`): Safari takes them from a page left behind another tab or app. The
+  page then starts again by itself as it's back in sight, with the place that was being driven pinned
+  (its `?at=` link), at most once in two minutes; lost while playing, the notice says what helps, and its
+  button goes to the same place. Tests: `node --test scripts/test-drive-lost-3d.mjs`.
+- Out of sight, no frames are drawn (the browser's own doing) and the page's sound is stopped.
 
 ## Walls: slide, or Trick mode
 
@@ -7549,7 +7595,8 @@ never more than one, however much you fly about:
 
 - **The globe is our own Earth.** The globe a place is picked on is an ellipsoid the Earth's size with
   NASA's Blue Marble on it (`createTestGlobe` in `src/drive-app/test-globe.js`, its picture
-  `drive/public/earth/colour.webp`, 4096 × 2048, 527 KB, public domain: `npm run make-earth` makes it,
+  `drive/public/earth/colour.webp`, 4096 × 2048, 527 KB, public domain (and `colour-2048.webp`, 168 KB, which
+  shows first): `npm run make-earth` makes them,
   `scripts/make-earth.mjs`, from the copy in the three-globe package on npm, the one the orrery's small
   Earth comes from), which costs nothing to show. Its credit, "Earth: NASA Blue Marble", is where
   Google's would be (`#earth-credit`) while it's shown. Everything the globe does is done on it: a tap
@@ -11961,6 +12008,11 @@ src/drive-app/lens.js        the data lens: L and the Heights button, the scale 
                              under the car (lens.css its look); lens-heights.js the height texture,
                              ranges and labels; body.js's shader colours the ground with it
 src/drive-app/screens.js     start screen, notices, loading card, pause, keys, messages
+src/drive-app/pictures.js    the big pictures (the Earth's, its lights, the other worlds'), unpacked off
+                             the main thread; early.js the files boot.js asks for ahead of them
+src/drive-app/height-pack.js a world's heights packed (the build) and unpacked (the page)
+src/drive-app/phone-models.js  vehicles as a phone can carry them: plain glass, smaller pictures
+src/drive-app/lost-3d.js     what to do when the browser takes the page's 3D graphics away
 src/drive-app/test-globe.js  the Earth without Google's tiles, for working without a key
 src/drive-app/stats.js       the play stats in the page: counting, posting with the visit's token;
                              stats-protocol.js what may be counted (the page and the Worker share
