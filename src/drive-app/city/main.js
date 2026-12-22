@@ -108,6 +108,8 @@ const SKY = new Color( 0xdde8ef );
 const touch = navigator.maxTouchPoints > 0;
 let DRAW_RANGE = touch ? 1100 : 2200;
 const renderer = new WebGLRenderer( { antialias: true } );
+// (Asking the graphics card if each shader is all right makes the page wait for it. Asked while developing.)
+renderer.debug.checkShaderErrors = !! import.meta.env?.DEV;
 renderer.setPixelRatio( Math.min( window.devicePixelRatio, 1.5 ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.toneMapping = cityTone();
@@ -802,7 +804,8 @@ async function openCity( id, { hold = false } = {} ) {
 	const load = window.cityLoad;
 	$( 'loading' ).hidden = !! load?.start( spec.name );
 	// Tell it how far along we are, and let the page breathe so its taps get through.
-	const stage = async ( value, label ) => { load?.progress( value, label ); if ( load?.active ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
+	// (Not while it's out of sight, where a browser makes each breath a second long.)
+	const stage = async ( value, label ) => { load?.progress( value, label ); if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	$( 'go' ).disabled = true;
 	view.opening = true;
 	view.drawn = 0;

@@ -3,7 +3,7 @@
 // page it froze the drive each time the next square was built. The arrays are handed over, not copied, already
 // cut into tiles.js's squares; the page only gives them their materials.
 import { Box3, BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector2, Vector3 } from 'three';
-import { finishSquare, materialOf } from './build.js';
+import { finishSquare, materialOf, openUp } from './build.js';
 import { tileCity } from './tiles.js';
 
 // In the worker: a built square ( buildCity's or buildOutskirt's answer, `bare` ) as { made, buffers }: what to
@@ -11,6 +11,8 @@ import { tileCity } from './tiles.js';
 export function packSquare( built ) {
 
 	const buffers = new Set();
+	// (The painted lines and the roofs too, not only what's driven on, let open over a tunnel's ramps.)
+	openUp( built.group, built.under.openings );
 	tileCity( built.group );
 	const shape = mesh => {
 
