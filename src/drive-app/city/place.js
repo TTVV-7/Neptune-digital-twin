@@ -475,6 +475,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const styleIndex = name => { const i = styles.indexOf( name ); return i < 0 ? styles.push( name ) - 1 : i; };
 	const records = new Map();	// a building's, by its entry: what the map said of it (pylons() wants to know)
 	const homes = [];	// the houses' numbers: which way they face is worked out when the streets are in
+	// Where there are photos or records to go by: a building's own walls, a well-known one's own shape, what kind of
+	// building each other one is, and its neighbourhood's ways for the rest.
+	const known = photographed ? matchLooks( photographed, ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ), project ) : null;
 	const push = ( ring, p, part ) => {
 
 		let cx = 0, cy = 0;
@@ -492,11 +495,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? part_.typical * ( 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
 		let top = Number.isFinite( p.height ) ? p.height : Number.isFinite( p.num_floors ) ? p.num_floors * FLOOR + ( p.num_floors >= 1 ? 1 : 0 ) : TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
+		const fact = known?.factOf( p.building_id ?? p.id ) ?? null;
+		if ( fact?.h && ! part ) top = fact.h;
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
 		const material = { brick: 'brick', glass: 'glass', stone: 'stone', metal: 'metal', wood: 'wood', concrete: '' }[ p.facade_material ] ?? '';
 		const style = styleOf( kind, p.subtype ?? '', material, top, area, h );
-		if ( region ) { found.push( { ring, area, kind, subtype: p.subtype ?? '', material, top, floor, h, made: style, part, p } ); return; }
+		if ( region ) { found.push( { ring, area, kind, subtype: p.subtype ?? '', material, top, floor, h, made: style, part, p, fact } ); return; }
 		const tints = TINTS[ style ];
 		const fill = /^#[0-9a-f]{6}$/i.test( p.facade_color ?? '' ) ? p.facade_color.toLowerCase() : tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ];
 		// A pitched roof where it's mapped, or on a house whose footprint is near enough a rectangle.
@@ -579,22 +584,19 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		} );
 		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
-		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
-		// its neighbourhood's ways for the rest.
-		const known = photographed ? matchLooks( photographed, ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ), project ) : null;
-		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
+		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p, fact }, i ) => {
 
 			const whose = p.building_id ?? p.id, mine = known?.lookOf( whose ) ?? null;
 			if ( known?.replaced( whose ) ) return;
 			if ( mine || known && part && floor > 60 && area < 30 ) {
 
-				ownLook( { ring, area, top, floor, h, part, p, hex }, mine );
+				ownLook( { ring, area, top, floor, h, part, p, hex, fact }, mine );
 				return;
 
 			}
 
 			const wall = party[ i ];
-			const look = lookOf( region, { local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
+			const look = lookOf( region, { local: fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			let roof = 0;
@@ -602,9 +604,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( look.pitched && p.roof_shape !== 'flat' ) { shape ??= look.pitched[ 0 ]; pitch = look.pitched[ 1 ]; colour = hex( p.roof_color ) ?? look.pitched[ 2 ]; }
 			if ( ! look.pitched && ! shape && made === 'shed' && h % 3 === 0 ) shape = 'gabled';
 			if ( part && shape !== 'mansard' ) shape = ROOF_SHAPES[ p.roof_shape ];
+			// (As it's been measured: flat, or its ridge along the building or across it, or a hip, and how far it rises.)
+			const measured = ! part && Array.isArray( fact?.roof ) ? fact.roof : null;
+			if ( measured && ( look.house || shape || area < 260 ) ) { shape = measured[ 1 ] ? 'hipped' : 'gabled'; if ( ! look.pitched ) colour = ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ]; }
+			else if ( ! part && fact?.roof === 1 && ! ROOF_SHAPES[ p.roof_shape ] ) shape = null;
 			if ( shape ) {
 
-				let [ , short, box ] = bounds( ring ), turn = 0;
+				let [ , short, box ] = bounds( ring ), turn = measured?.[ 0 ] ?? 0;
 				if ( shape === 'gabled' || shape === 'hipped' ) {
 
 					// (A row's: across from party wall to party wall, so the span is front to back.)
@@ -624,12 +630,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				if ( shape === 'skirt' && short > 26 && ! ROOF_SHAPES[ p.roof_shape ] ) shape = null;
 				if ( shape === 'mansard' && ( top - floor < 9 || colour[ 0 ] === '#' && ! hex( p.roof_color ) && region !== 'paris' && region !== 'france' ) ) { shape = 'hipped'; if ( area < 0.72 * box ) shape = 'skirt'; }
 				let high = ! shape ? 0 : shape === 'mansard' ? 3 : shape === 'skirt' ? Math.min( 3.8, pitch * Math.min( 5, short * 0.42 ) ) : Number.isFinite( p.roof_height ) ? p.roof_height : shape === 'dome' ? short * 0.5 : shape === 'skillion' ? Math.min( 2.5, short * 0.2 ) : Math.min( 6, short * 0.5 * pitch );
+				if ( measured && ( shape === 'gabled' || shape === 'hipped' ) ) high = measured[ 2 ];
 				high = Math.min( high, ( top - floor ) * ( part && Number.isFinite( p.roof_height ) ? 1 : 0.55 ) );
 				if ( shape && ( shape === 'dome' || shape === 'skirt' || shape === 'mansard' || area >= 0.72 * box ) ) roof = [ shape, Math.round( high * 10 ), shape === 'mansard' ? ( colour === 'zinc' || colour === 'slate' ? colour : h % 3 ? 'zinc' : 'slate' ) : colour[ 0 ] === '#' ? colour : '#5a5f66', turn, pitch ];
 
 			}
 
 			if ( look.house && ! part ) homes.push( buildings.length );
+			if ( stepped( fact, { ring, area, top, p, part, floor }, fill, styleIndex( look.style ) ) ) return;
 			// A tall block of the old rules, stepped in toward its top.
 			const steps = part || roof || floor > 0 ? null : setbacks( region, look.style, top, area, h );
 			if ( steps ) {
@@ -657,9 +665,25 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// A big building the map has as one block, in the steps the lidar found: what it stands on, its tower, the plant on top.
+	function stepped( fact, { ring, area, top, p, part, floor }, fill, style, own = null ) {
+
+		if ( ! fact?.steps || part || floor > 0 ) return false;
+		const [ x, y ] = fact.at, k = top * 10 / Math.max( ...fact.steps.map( s => s[ 2 ] ) );
+		for ( const [ flat, from, to ] of fact.steps ) {
+
+			buildings.push( [ flat.map( ( v, i ) => v + Math.round( ( i % 2 ? y : x ) * 10 ) ), Math.round( from * k ), Math.round( to * k ), fill, style, 0, ...own ? [ - 1, own ] : [] ] );
+			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
+
+		}
+
+		return true;
+
+	}
+
 	// One of the buildings there are photos of: [ lat, lon, style, colour, glass, floor, bay, tiers, roof ]. And a mapped
 	// building's thin tops (masts, spires), which have no windows, whether or not there are.
-	function ownLook( { ring, area, top, floor, h, part, p, hex }, mine ) {
+	function ownLook( { ring, area, top, floor, h, part, p, hex, fact }, mine ) {
 
 		const entry = ( ring_, from, to, roof, own ) => {
 
@@ -672,6 +696,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const own = { g: mine[ 4 ], f: mine[ 5 ], b: mine[ 6 ] };
 		const pieces = part || floor > 0 ? null : mine[ 7 ] && mine[ 7 ].map( ( [ by, to ], i, all ) => [ by ? pullIn( ring, by ) : ring, i ? all[ i - 1 ][ 1 ] * top : 0, to * top ] );
 		if ( pieces?.every( piece => piece[ 0 ] ) ) { for ( const [ ring_, from, to ] of pieces ) entry( ring_, from, to, 0, own ); return; }
+		if ( stepped( fact, { ring, area, top, p, part, floor }, mine[ 3 ], styleIndex( photographed.styles[ mine[ 2 ] ] ), own ) ) return;
 		// (Its roof as it's mapped, if that's a sloped one.)
 		const shape = ROOF_SHAPES[ p.roof_shape ];
 		let roof = 0;

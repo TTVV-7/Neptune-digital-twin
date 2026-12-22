@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).
@@ -54,16 +54,21 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	}
 
 	const hoods = [];
+	const own = async file => existsSync( join( folder, file ) ) ? ( await import( pathToFileURL( join( folder, file ) ).href ) ).default : [];
 	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass' ];
-	for ( const { name, ring, look } of existsSync( join( folder, 'hoods.mjs' ) ) ? ( await import( pathToFileURL( join( folder, 'hoods.mjs' ) ).href ) ).default : [] ) {
+	const right = ( name, look ) => {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! lists.includes( k ) && k !== 'paint' );
-		if ( odd.length || other.length ) { bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` ); continue; }
-		hoods.push( { ring: ring.flat().map( v => + v.toFixed( 5 ) ), look } );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical' ].includes( k ) );
+		if ( odd.length || other.length ) bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` );
+		return ! odd.length && ! other.length;
 
-	}
+	};
 
-	return { styles, hoods, looks, colours, shapes };
+	for ( const { name, ring, look } of await own( 'hoods.mjs' ) ) if ( right( name, look ) ) hoods.push( { ring: ring.flat().map( v => + v.toFixed( 5 ) ), look } );
+	// (Kinds of building, for a city whose records say what each one is. Their numbers count, so a wrong one is left empty.)
+	const kinds = ( await own( 'kinds.mjs' ) ).map( kind => kind && right( kind.name, kind.look ) ? kind.look : null );
+
+	return { styles, hoods, looks, colours, shapes, ...kinds.length && { kinds } };
 
 }
 
@@ -112,7 +117,7 @@ if ( import.meta.url === pathToFileURL( process.argv[ 1 ] ?? '' ).href ) {
 
 	const made = await compileLooks();
 	const lines = list => list.map( v => `\t\t${ JSON.stringify( v ) },` ).join( '\n' );
-	const text = `// Made by scripts/make-looks.mjs from scripts/${ CITY }/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
+	const text = `// Made by scripts/make-looks.mjs from scripts/${ CITY }/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n${ made.kinds ? `\tkinds: [\n${ lines( made.kinds ) }\n\t],\n` : '' }\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
 	writeFileSync( join( import.meta.dirname, `../src/drive-app/city/looks/${ CITY }.js` ), text );
 	console.log( `${ made.looks.length } buildings, ${ made.colours.length } known by colour alone, ${ made.shapes.length } shapes (${ made.shapes.reduce( ( s, v ) => s + v.pieces.length, 0 ) } pieces), ${ made.hoods.length } neighbourhoods, ${ Math.round( text.length / 1024 ) } KB` );
 

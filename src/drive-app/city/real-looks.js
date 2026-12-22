@@ -10,7 +10,43 @@
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
 //   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
-const FILES = { nyc: () => import( './looks/new-york.js' ) };
+//   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files
+const FILES = { nyc: () => import( './looks/new-york.js' ), vancouver: () => import( './looks/vancouver.js' ) };
+
+// Where the city's own records and lidar say what each building is (scripts/vancouver/facts.py): files of the
+// map's squares, `rows` by `columns` degrees each. One has { south, west, n, ny, data: base64 of columns of bytes
+// (each building's spot, half metres north of the last one's, 255 for more to come; and east; then its kind, its height
+// (half metres up to 120, then 60 more than its metres; 0 the map's own) and its roof (1 flat, or 4 for a ridge along it, 8 across, 12
+// a hip, plus how high)), steps: [ [ which, [ [ ring in dm from its spot, from, to ], ... ] ] ] }.
+const MAPS = { vancouver: { rows: 0.03, columns: 0.045, load: key => import( `./looks/vancouver-map/${ key }.js` ) } };
+const RISES = [ 0.8, 1.6, 2.7, 4 ], HALF = 180 / Math.PI / 6371008.8 / 2;
+
+// The facts in a box: [ lat, lon, kind, height (m, or 0), roof (0 not known, 1 flat, or [ turn, hipped, rise ]), steps ].
+async function factsOf( region, { south, north, west, east } ) {
+
+	const map = MAPS[ region ], wanted = [], facts = [];
+	if ( ! map ) return facts;
+	for ( let r = Math.floor( south / map.rows ); r <= Math.floor( north / map.rows ); r ++ ) for ( let c = Math.floor( west / map.columns ); c <= Math.floor( east / map.columns ); c ++ ) wanted.push( map.load( `${ r }_${ c }` ).catch( () => null ) );
+	for ( const file of ( await Promise.all( wanted ) ).filter( Boolean ) ) {
+
+		const { south: s, west: w, n, ny, data, steps } = file.default, bytes = Uint8Array.from( atob( data ), c => c.charCodeAt( 0 ) );
+		const cos = Math.cos( s * Math.PI / 180 ), stepped = new Map( steps );
+		for ( let i = 0, k = 0, y = 0; i < n; i ++ ) {
+
+			while ( bytes[ k ] === 255 ) { y += 255; k ++; }
+			y += bytes[ k ++ ];
+			const lat = s + y * HALF, lon = w + ( bytes[ ny + i ] + bytes[ ny + n + i ] * 256 ) * HALF / cos;
+			if ( lat < south || lat > north || lon < west || lon > east ) continue;
+			const h = bytes[ ny + n * 3 + i ], roof = bytes[ ny + n * 4 + i ];
+			facts.push( [ lat, lon, bytes[ ny + n * 2 + i ], h > 120 ? h - 60 : h / 2, roof < 4 ? roof : [ roof >> 2 === 2 ? 2 : 0, roof >> 2 === 3, RISES[ roof & 3 ] ], stepped.get( i ) ?? null ] );
+
+		}
+
+	}
+
+	return facts;
+
+}
 
 const inside = ( ring, x, y ) => {
 
@@ -29,12 +65,13 @@ const inside = ( ring, x, y ) => {
 // (`given`: a file in hand, as scripts/new-york/ has while it's being written.)
 export async function realLooks( region, { south, north, west, east }, given = null ) {
 
+	const box = { south, north, west, east }, facts = factsOf( region, box );
 	const file = given ?? ( await FILES[ region ]?.().catch( err => { console.warn( 'City Drive: no real looks', err?.message ?? err ); return null; } ) )?.default;
 	if ( ! file ) return null;
-	const { styles, hoods, looks, shapes, colours = [] } = file;
+	const { styles, hoods, looks, shapes, colours = [], kinds = [] } = file;
 	const near = ( [ lat, lon ] ) => lat > south && lat < north && lon > west && lon < east;
 	return {
-		styles, looks: looks.filter( near ), colours: colours.filter( near ), shapes: shapes.filter( s => near( s.at ) ),
+		styles, kinds, facts: kinds.length ? await facts : [], looks: looks.filter( near ), colours: colours.filter( near ), shapes: shapes.filter( s => near( s.at ) ),
 		// (A neighbourhood's edge can be outside the square.)
 		hoods: hoods.map( ( { ring, look } ) => {
 
@@ -51,7 +88,7 @@ export async function realLooks( region, { south, north, west, east }, given = n
 // building's whole outline; project: ( lat, lon ) => [ east, north ].
 export function matchLooks( real, outlines, project ) {
 
-	const C = 50, cells = new Map(), looks = new Map(), colours = new Map(), shapes = new Map();
+	const C = 50, cells = new Map(), looks = new Map(), colours = new Map(), shapes = new Map(), facts = new Map();
 	outlines.forEach( ( [ ring ], i ) => {
 
 		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
@@ -68,6 +105,7 @@ export function matchLooks( real, outlines, project ) {
 	const at = ( x, y ) => ( cells.get( Math.floor( x / C ) * 65536 + Math.floor( y / C ) ) ?? [] ).filter( i => inside( outlines[ i ][ 0 ], x, y ) ).map( i => outlines[ i ][ 1 ] );
 	for ( const look of real.looks ) for ( const id of at( ...project( look[ 0 ], look[ 1 ] ) ) ) if ( ! looks.has( id ) ) looks.set( id, look );
 	for ( const [ lat, lon, colour ] of real.colours ) for ( const id of at( ...project( lat, lon ) ) ) colours.set( id, colour );
+	for ( const fact of real.facts ?? [] ) for ( const id of at( ...project( fact[ 0 ], fact[ 1 ] ) ) ) if ( ! facts.has( id ) ) facts.set( id, { look: real.kinds[ fact[ 2 ] ] ?? null, h: fact[ 3 ], roof: fact[ 4 ], steps: fact[ 5 ], at: fact[ 5 ] && project( fact[ 0 ], fact[ 1 ] ) } );
 	const placed = real.shapes.map( shape => {
 
 		const [ x, y ] = project( ...shape.at );
@@ -87,6 +125,7 @@ export function matchLooks( real, outlines, project ) {
 	return {
 		lookOf: id => looks.get( id ) ?? null,
 		colourOf: id => colours.get( id ) ?? null,
+		factOf: id => facts.get( id ) ?? null,
 		replaced: id => shapes.has( id ),
 		shapes: placed,
 		hoodAt: ( x, y ) => hoods.find( h => x > h.x0 && x < h.x1 && y > h.y0 && y < h.y1 && inside( h.ring, x, y ) )?.look ?? null,
