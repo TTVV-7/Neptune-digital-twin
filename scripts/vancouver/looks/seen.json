@@ -70,7 +70,7 @@
 {"id":"f67e015b-aa0e-4056-a818-3061433a84c8","name":"Cosmo","at":[49.278779,-123.111687],"style":"point_tower","wall":"#efefe9","glass":"aqua","floor":2.7,"bay":3.4},
 {"id":"38e7eba5-d193-4f96-8dd5-8ae001404a2d","at":[49.278252,-123.11353],"style":"brick_brown","wall":"#a9745c","glass":"smoke","floor":2.8,"bay":3},
 {"id":"9df9a2a0-946f-4e6c-93c9-edc163795fea","name":"Hotel Blu & Residences","at":[49.27845,-123.114092],"style":"tower_rails","wall":"#d8eae6","glass":"aqua","floor":2.9,"bay":3},
-{"id":"83556a7f-f93d-4d51-b7c2-c4ebee180723","name":"Espana","at":[49.279331,-123.108285],"style":"tower_rails","wall":"#e7eded","glass":"aqua","floor":2.8,"bay":3.2},
+{"id":"83556a7f-f93d-4d51-b7c2-c4ebee180723","name":"Espana","at":[49.279331,-123.108285],"style":"tower_rails","wall":"#f1f4f4","glass":"sky","floor":2.8,"bay":3.2},
 {"id":"cdf44fd3-0172-4ffe-b5c9-9a5183ddcf6e","name":"Aquilini Centre West","at":[49.277836,-123.109808],"style":"point_tower","wall":"#f2f6f2","glass":"clear","floor":2.9,"bay":3.4},
 {"id":"1991001f-fbaa-4bb8-892e-26752de74b10","name":"Firenze","at":[49.279198,-123.106946],"style":"tower_rails","wall":"#ecf0ee","glass":"clear","floor":2.8,"bay":3.2},
 {"id":"32cb1475-2de4-4f26-9338-9220e9143a47","name":"Viva Tower","at":[49.27676,-123.129327],"style":"tower_white","wall":"#f0eee6","glass":"steel","floor":2.7,"bay":3.4},

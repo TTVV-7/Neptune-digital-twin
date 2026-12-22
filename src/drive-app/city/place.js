@@ -5,7 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
-import { matchLooks, realLooks } from './real-looks.js';
+import { LOOKS_CREDIT, matchLooks, realLooks } from './real-looks.js';
 import { GLASSES } from './walls-names.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
@@ -1793,7 +1793,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
 	const start = openStart( startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
+		id: 'place', name, credit: PLACE_CREDIT + ( photographed?.facts.length ? LOOKS_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
 		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances,

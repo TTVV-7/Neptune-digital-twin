@@ -19,6 +19,8 @@ const FILES = { nyc: () => import( './looks/new-york.js' ), vancouver: () => imp
 // (half metres up to 120, then 60 more than its metres; 0 the map's own) and its roof (1 flat, or 4 for a ridge along it, 8 across, 12
 // a hip, plus how high)), steps: [ [ which, [ [ ring in dm from its spot, from, to ], ... ] ] ] }.
 const MAPS = { vancouver: { rows: 0.03, columns: 0.045, load: key => import( `./looks/vancouver-map/${ key }.js` ) } };
+// What those records ask to be said of them, wherever they're used.
+export const LOOKS_CREDIT = { vancouver: ' · Buildings: contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada' };
 const RISES = [ 0.8, 1.6, 2.7, 4 ], HALF = 180 / Math.PI / 6371008.8 / 2;
 
 // The facts in a box: [ lat, lon, kind, height (m, or 0), roof (0 not known, 1 flat, or [ turn, hipped, rise ]), steps ].
