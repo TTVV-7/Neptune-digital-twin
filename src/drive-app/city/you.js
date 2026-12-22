@@ -11,7 +11,7 @@ import { CITY_VISIT, earthUrl, readStored, writeStored } from '../orrery-first.j
 import { storage } from '../places.js';
 import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
-import { createGoals, progressText } from './goals.js';
+import { createGoals, KINDS, progressText } from './goals.js';
 
 // Who you are in World Drive, while in City Drive: the same level, XP, coins, nickname and account as
 // the main game's (its own files, kept under the same names, so what's earned here counts there and
@@ -398,6 +398,8 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 
 		// Put down somewhere else (the map): that's no way to reach a place, so another goal.
 		if ( Math.hypot( driver.east - last.east, driver.north - last.north ) > 90 && goals.goal?.place ) goals.clear();
+		// The police switched off: nothing to be asked about them.
+		if ( ! chase.on && KINDS[ goals.goal?.id ]?.needs === 'police' ) goals.clear();
 		last.east = driver.east;
 		last.north = driver.north;
 		if ( ! goals.goal && ( wait -= dt ) <= 0 ) {
