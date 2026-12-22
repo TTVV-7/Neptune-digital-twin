@@ -1228,7 +1228,7 @@ async function openCity( id, { hold = false } = {} ) {
 		try {
 
 			const models = outskirtModels = await loadModels( { place: !! spec.place } );
-			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
+			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
 			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
@@ -1238,7 +1238,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.

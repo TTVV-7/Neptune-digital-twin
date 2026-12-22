@@ -291,6 +291,22 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 		return road ? Math.atan2( road[ 0 ] - e, road[ 1 ] - n ) : hash( seed, 3 ) * Math.PI * 2;
 
 	};
+	// Something wide by a street, its bikes away from it: [ east, north, heading to the street ] where all of
+	// it's off the road and out of the buildings, moved back from the street a little if need be; or null.
+	// half: its half length along the street; front, back: how far it reaches to the street and away.
+	const offRoad = ( e, n, turn, half, front, back ) => {
+
+		const fx = Math.sin( turn ), fy = Math.cos( turn );
+		for ( let move = 0; move < 3; move += 0.5 ) {
+
+			const x = e - fx * move, y = n - fy * move;
+			if ( [ front, - back ].every( f => [ - half, - half / 2, 0, half / 2, half ].every( s => { const a = x + fx * f + fy * s, b = y + fy * f - fx * s; return ! roadsNear( a, b, 0.1 ) && ! built( a, b ); } ) ) ) return [ x, y, turn ];
+
+		}
+
+		return null;
+
+	};
 	const inside = ( p, x, y ) => {
 
 		let hit = false;
@@ -653,9 +669,9 @@ export function buildFeatures( features, at, { built = () => false, walled = bui
 	each( 'artwork', ( e, n, i ) => { if ( open( e, n, 0.8 ) ) { put( `art${ i % 3 }`, e, n, hash( e, n ) * 6, [ 0xb08d57, 0x8d9298, 0xc2452f, 0x2f6fb5, 0xe9e6df, 0x3f6f5b ][ i % 6 ], 1, 0.8 + hash( n, e ) * 0.6, 1 ); spots.push( [ 'art', e, n, 3 ] ); } } );
 	each( 'flagpole', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) { const turn = hash( e, n ) * 6; put( 'flagpole', e, n, turn ); put( 'flag', e, n, turn, [ 0xd8343a, 0xf4f0ea, 0x2f6fb5 ][ i % 3 ] ); } } );
 	each( 'postbox', ( e, n, i ) => { if ( open( e, n, 0.2 ) ) put( 'postbox', e, n, facing( e, n, i ) ); } );
-	each( 'bikes', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) put( 'bikes', e, n, facing( e, n, i ) ); } );
+	each( 'bikes', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) { const spot = offRoad( e, n, facing( e, n, i ), 0.85, 0.42, 0.42 ); if ( spot ) put( 'bikes', ...spot ); } } );
 	each( 'bin', ( e, n ) => { if ( open( e, n, 0.2 ) ) put( 'bin', e, n ); } );
-	each( 'bikeshare', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) put( 'bikeshare', e, n, facing( e, n, i ) + Math.PI / 2 ); } );
+	each( 'bikeshare', ( e, n, i ) => { if ( open( e, n, 0.3 ) ) { const spot = offRoad( e, n, facing( e, n, i ), 3.1, 0.25, 1.65 ); if ( spot ) put( 'bikeshare', spot[ 0 ], spot[ 1 ], spot[ 2 ] - Math.PI / 2 ); } } );
 	each( 'memorial', ( e, n, i ) => { if ( open( e, n, 0.8 ) ) put( 'memorial', e, n, facing( e, n, i ) ); } );
 	each( 'billboard', ( e, n, i ) => { if ( open( e, n, 0.4 ) ) put( 'billboard', e, n, facing( e, n, i ), SIGNS[ i % SIGNS.length ] ); } );
 
