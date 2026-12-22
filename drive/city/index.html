@@ -153,9 +153,9 @@
 			#bigmap a { color: #9fd0ff; }
 			#bigmap p button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
 			#chips { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; display: flex; gap: 6px; }
-			#weather span::after, #time span::after, #look span::after { content: ': '; }
-			#weather, #time, #look { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
-			#weather:hover, #time:hover, #look:hover { background: rgba( 10, 14, 22, 0.8 ); }
+			#weather span::after, #time span::after, #look span::after, #below span::after { content: ': '; }
+			#weather, #time, #look, #below { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
+			#weather:hover, #time:hover, #look:hover, #below:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			/* While the police are after you (chase.js): how wanted, and what to do about it. */
 			#wanted { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 50%; translate: -50% 0; z-index: 6; padding: 5px 16px 7px; border-radius: 12px; background: rgba( 10, 14, 22, 0.72 ); text-align: center; color: #fff; pointer-events: none; animation: wanted 0.9s steps( 2, jump-none ) infinite; }
 			#wanted[hidden] { display: none; }
@@ -629,7 +629,10 @@
 			<button id="weather" type="button" title="Change the weather (N)"><span>Weather</span>Clear</button>
 			<button id="time" type="button" title="Change the time of day (L)"><span>Time</span>Auto</button>
 			<button id="look" type="button" title="Change how the city's drawn (K)"><span>Look</span>Real</button>
+			<button id="below" type="button" title="See the real pipes under the street (J)" hidden><span>Below</span>Off</button>
 		</div>
+		<!-- What's under the street, where the city says (pipes.js). -->
+		<section id="pipes-card" hidden aria-label="Under the street"><b></b><p class="what"></p><p class="oldest"></p><ul></ul></section>
 		<div id="wanted" hidden role="status"><b></b><span></span></div>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
 		<div id="loading">Building the city…</div>
