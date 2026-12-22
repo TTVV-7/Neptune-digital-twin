@@ -4,7 +4,7 @@ import { besideRoads } from './build.js';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { packed } from './packed.js';
-import { LOOKS, pickKind } from './looks.js';
+import { avenueTest, LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
 import { TREES } from './street-records.js';
@@ -269,7 +269,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	};
 
-	const onStreet = kind => sized( kind, random ) * ( look.small ?? 1 );
+	const onStreet = kind => sized( kind, random ) * ( look.small ?? 1 ), avenue = avenueTest( look, city );
 	if ( trees ) {
 
 		if ( city.trees ) {
@@ -295,7 +295,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 			}
 
-		} else each( props.tree, kerb( ( e, n ) => { const kind = pickKind( look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
+		} else each( props.tree, kerb( ( e, n ) => { const kind = pickKind( avenue( e, n ) ?? look.street, random() ); put( kind, ...boulevard( e, n ), random() * 6.28, onStreet( kind ) ); } ) );
 		// Where the map has few street trees (fewer than one to 60 m of street) and the city
 		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
 		// kind to a street as a city plants them, on the sidewalk by the kerb.
@@ -305,8 +305,9 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
-			if ( hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
-			const kind = pickKind( look.street, ( hash * 7.31 ) % 1 );
+			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
+			if ( ! own && hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
+			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
 			for ( let i = 2; i + 1 < line.length; i += 2 ) {

@@ -8,7 +8,8 @@ import { regionAt } from './regions.js';
 // each: m² of park per tree, and per tree in a forest; forests: [ south, west, north, east ] boxes
 // where the parks are woods; gap: metres between the street trees made up where the map has
 // none; bare: how many of the streets have none at all (0.22 otherwise); small: how big a street's trees
-// are beside the models' own size; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
+// are beside the models' own size; avenues: streets with trees of their own ([ latitude, longitude, ... ] along the
+// middle, metres to each side, a [ kind, share ] list), planted from end to end; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
 export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
@@ -72,10 +73,17 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	// with none, palms here and there; dark cypresses, pines and gums in the parks, their grass green all year.
 	if ( regionAt( lat, lon ) === 'sanfrancisco' ) return {
 		name: 'San Francisco',
-		street: [ [ 'maple', 0.44 ], [ 'olive', 0.3 ], [ 'cherry', 0.18 ], [ 'palm', 0.08 ] ],
+		street: [ [ 'maple', 0.54 ], [ 'olive', 0.31 ], [ 'cherry', 0.07 ], [ 'palm', 0.08 ] ],
 		park: [ [ 'maple', 0.3 ], [ 'umbrella', 0.3 ], [ 'oak', 0.12 ], [ 'olive', 0.1 ], [ 'cedar', 0.1 ], [ 'palm', 0.08 ] ],
 		forest: [ [ 'umbrella', 0.45 ], [ 'oak', 0.2 ], [ 'cedar', 0.15 ], [ 'pine', 0.1 ], [ 'maple', 0.1 ] ],
 		each: { park: 340, forest: 170, shrub: 60 }, forests: [], gap: 13, bare: 0.5, small: 0.62, under: 0.2, short: 0.75,
+		avenues: [
+			// (The Embarcadero, Dolores Street and upper Market Street: palms. Market Street downtown: planes.)
+			{ line: [ 37.7793, - 122.3900, 37.7835, - 122.3880, 37.7905, - 122.3886, 37.7950, - 122.3934, 37.7990, - 122.3975, 37.8035, - 122.4025, 37.8075, - 122.4066, 37.8086, - 122.4140 ], reach: 38, street: [ [ 'palm', 1 ] ] },
+			{ line: [ 37.7694, - 122.4270, 37.7425, - 122.4243 ], reach: 20, street: [ [ 'palm', 0.8 ], [ 'olive', 0.2 ] ] },
+			{ line: [ 37.7726, - 122.4232, 37.7624, - 122.4353 ], reach: 26, street: [ [ 'palm', 0.7 ], [ 'plane', 0.3 ] ] },
+			{ line: [ 37.7943, - 122.3950, 37.7750, - 122.4190 ], reach: 26, street: [ [ 'plane', 1 ] ] },
+		],
 		ground: { yard: 0x8a9358, green: 0x6f9a4a, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.45 },
 	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
@@ -119,5 +127,26 @@ export function pickKind( list, pick ) {
 	let sum = 0;
 	for ( const [ kind, share ] of list ) if ( ( sum += share ) > pick ) return kind;
 	return list[ list.length - 1 ][ 0 ];
+
+}
+
+// Which of a look's avenues a spot is on: ( east, north ) => its trees, or null.
+export function avenueTest( { avenues = [] } = {}, { origin, cos } = {} ) {
+
+	if ( ! avenues.length || ! origin ) return () => null;
+	const D = 111195, across = cos ?? Math.cos( origin[ 0 ] * Math.PI / 180 );
+	const near = avenues.map( ( { line, reach, street } ) => ( { reach, street, p: line.map( ( v, i ) => ( i % 2 ? ( v - origin[ 1 ] ) * D * across : ( v - origin[ 0 ] ) * D ) ) } ) );
+	return ( e, n ) => near.find( ( { p, reach } ) => {
+
+		for ( let i = 0; i + 3 < p.length; i += 2 ) {
+
+			const [ n0, e0, n1, e1 ] = p.slice( i, i + 4 ), de = e1 - e0, dn = n1 - n0, t = Math.max( 0, Math.min( 1, ( ( e - e0 ) * de + ( n - n0 ) * dn ) / ( de * de + dn * dn || 1 ) ) );
+			if ( Math.hypot( e0 + de * t - e, n0 + dn * t - n ) < reach ) return true;
+
+		}
+
+		return false;
+
+	} )?.street ?? null;
 
 }

@@ -1,4 +1,5 @@
 import { hasFront, raiseFront } from './fronts.js';
+import { ironMaterial } from './ironwork.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
@@ -369,7 +370,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
@@ -420,6 +421,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	group.add( tunnels.cover );
 	openCityKit( city );
 	const footprints = only === 'ground' ? [] : buildBuildings( city, colliders, at, exclude, {
+		group,
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
 		wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1,
@@ -469,7 +471,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	const grade = buildingGrades( city, at );
 	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
 
-		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ) } ) );
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ), group } ) );
 		await pause();
 
 	}
@@ -1879,7 +1881,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ) } = {} ) {
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ), group = colliders } = {} ) {
 
 	const styles = city.styles ?? [];
 	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
@@ -1889,7 +1891,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	const flats = part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
-	const plain = new Walls();
+	const plain = new Walls(), iron = new Builder( { uv: true, colour: true } );
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
@@ -1970,8 +1972,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( parkade ) tint.copy( CONCRETE );
 		else if ( onWater && top - foot < 16 && ! part?.inTown && name !== 'plain' ) {
 
-			name = pick( WHARF_STYLES.filter( kit.has ), index * 2.3 + 0.7 );
-			tint.set( pick( WHARF_PAINT, index * 3.1 + 0.2 ) );
+			// (`wharf`: a city whose piers have buildings of their own kind: its styles and colours.)
+			name = pick( ( part?.wharf?.[ 0 ] ?? WHARF_STYLES ).filter( kit.has ), index * 2.3 + 0.7 );
+			tint.set( pick( part?.wharf?.[ 1 ] ?? WHARF_PAINT, index * 3.1 + 0.2 ) );
 
 		}
 
@@ -2084,7 +2087,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				const lean = roof ? ( ( b.x - a.x ) * box.dir.x + ( b.y - a.y ) * box.dir.y ) / length : 0, end = roof && roof[ 0 ] === 'gabled' && Math.abs( lean ) < 0.3;
 				// (A gable's own wall is the footprint's box's end, which can stand a little out from this one.)
 				const past = end ? Math.abs( ( box.middle.x - a.x ) * ( b.y - a.y ) - ( box.middle.y - a.y ) * ( b.x - a.x ) ) / length * - 1 + box.halfLength + Math.abs( lean ) * box.halfWidth : 0;
-				const yard = raiseFront( { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
 				continue;
@@ -2200,6 +2203,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	const facadeMat = materialOf( 'facade' );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
+	// (Railings and fire escapes: only looked at, never run into.)
+	if ( iron.position.length ) group.add( Object.assign( iron.mesh( materialOf( 'iron' ) ), { name: 'ironwork' } ) );
 	colliders.add( Object.assign( roofs.mesh( materialOf( 'roof' ) ), { name: 'roofs' } ) );
 	return footprints;
 

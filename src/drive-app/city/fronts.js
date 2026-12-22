@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { PLAIN } from './walls.js';
+import { fireEscape } from './ironwork.js';
 
 // A street front built out from the wall (regions.js's `fronts`), where a flat picture of one isn't enough
 // from the driver's seat: San Francisco's bay windows, the cornice that follows them round, false fronts and gables,
@@ -16,7 +17,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const GROUND = 0, WINDOW = 1, BLANK = 2, WAY_IN = 3, GARAGE = 4, TOP = 4, BAY_WINDOW = 5;
 // sf_trim's.
 const FRIEZE = 0, GABLE = 1, SHOP = 2, SHOP_DOOR = 3, TILES = 4;
-const WHITE = new Color( '#efede6' ), STEP = new Color( '#a39c92' ), CREAM = new Color( '#e9e1cf' ), PAVED = new Color( '#b1ada3' );
+const WHITE = new Color( '#efede6' ), STEP = new Color( '#a39c92' ), CREAM = new Color( '#e9e1cf' ), PAVED = new Color( '#b1ada3' ), IRON = new Color();
 const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43758.5453 ) % 1 + 1 ) % 1;
 
 // What each kind of house does with its front. bay: how deep, how much of that its slanting sides take (1: 45 degrees, 0.1:
@@ -29,13 +30,13 @@ const KINDS = {
 };
 export const hasFront = name => name in KINDS;
 
-// ctx: { walls, plain, roofs, kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
+// ctx: { walls, plain, iron (ironwork.js's), kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
 // Returns what's in front of it, for district.js: what it paved ( laid: [ east, north, heading, across, along ] each ) and
 // where its hedges go ( [ east, north, foot, heading, thick, tall, length ] ).
 export function raiseFront( ctx, a, b, street ) {
 
-	const { walls, plain, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
+	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
 	const L = a.distanceTo( b ), ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, nx = uy, ny = - ux;
 	const spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
 	const own = kit.base( name ), dressing = kit.base( 'sf_trim' );
@@ -58,6 +59,9 @@ export function raiseFront( ctx, a, b, street ) {
 	if ( n > 5 && kind.garage && ! shop && chance( index, 3 ) < 0.5 ) ground[ order( 1 ) ] = GARAGE;
 	const both = chance( index, 4 ) < ( kind.both ?? 0 );
 	for ( let k = 0; k < n; k ++ ) bays[ k ] = has && ( n < 3 ? order( k ) === 0 || both && W > 3.2 : house ? k !== door || both : ( k + ( n % 2 ? 0 : flip ? 1 : 0 ) ) % 2 === 0 );
+	// Which parts have a fire escape down them: of those with no bay the nearest to the door, and on a long front one more far from it.
+	const flush = [ ...bays.keys() ].filter( k => ! bays[ k ] ).sort( ( p, q ) => Math.abs( p - door ) - Math.abs( q - door ) );
+	const escapes = floors > 3 && n > 1 && W > 2.6 && ( ! house || chance( index, 7 ) < 0.5 ) ? [ ...new Set( [ flush[ 0 ], ...n > 7 ? [ flush.at( - 1 ) ] : [] ] ) ] : [];
 	// (Too little sidewalk to hang over.)
 	const out = Math.min( kind.depth, street.room + 1.6 );
 	const outline = [ [ 0, 0 ] ];
@@ -110,12 +114,12 @@ export function raiseFront( ctx, a, b, street ) {
 			if ( column !== null ) { if ( left > from ) face( walls, u0, 0, u1, 0, y0, eave, [ [ k, from ], [ k + 1, from ], [ k + 1, left ], [ k, left ] ], tile( left, column ), tint ); }
 			else {
 
-				// (A fire escape down one part of the front, the top floor under the cornice.)
-				const escape = floors > 3 && k === ( door + 1 ) % n && n > 2 ? BLANK : WINDOW;
-				if ( left > 2 ) face( walls, u0, 0, u1, 0, first, eave - storey, [ [ k, 1 ], [ k + 1, 1 ], [ k + 1, left - 1 ], [ k, left - 1 ] ], tile( left, escape ), tint );
+				// (The top floor under the cornice. On a phone a fire escape's in the picture.)
+				if ( left > 2 ) face( walls, u0, 0, u1, 0, first, eave - storey, [ [ k, 1 ], [ k + 1, 1 ], [ k + 1, left - 1 ], [ k, left - 1 ] ], tile( left, TOUCH && escapes.includes( k ) ? BLANK : WINDOW ), tint );
 				face( walls, u0, 0, u1, 0, eave - storey, eave, box( 0, 1, k ), tile( left, TOP ), tint );
 
 			}
+			if ( escapes.includes( k ) && ! TOUCH && ! up && left > 2 ) fireEscape( { iron, spot }, mid - Math.min( 1.4, W / 2 - 0.2 ), mid + Math.min( 1.4, W / 2 - 0.2 ), Array.from( { length: left - 1 }, ( _, i ) => first + 0.12 + i * ( eave - first ) / ( left - 1 ) ), house ? IRON.copy( tint ).multiplyScalar( 0.35 ) : undefined );
 
 		}
 
