@@ -6,9 +6,10 @@ import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
+import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
-import { buildPavement, builtUp, groundLook, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { layPlazas, plazaTest } from './plazas.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -369,8 +370,17 @@ const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
 };
+MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( k );
+// (Where people walk: the sidewalks, and any plazas.)
+function walksOf( city, onWalk ) {
+
+	const onPlaza = plazaTest( city );
+	return onPlaza ? ( e, n ) => onWalk( e, n ) || onPlaza( e, n ) : onWalk;
+
+}
+
 export function materialOf( part, look = null ) {
 
 	const material = MATERIALS[ part ]( look );
@@ -494,7 +504,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? walksOf( city, pavementTest( city.roads, at, ground, made ) ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 
@@ -1277,7 +1287,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
-			onWalk = made.test;
+			onWalk = walksOf( city, made.test );
+			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'sidewalks' );
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );

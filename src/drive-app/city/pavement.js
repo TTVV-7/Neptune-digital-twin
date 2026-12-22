@@ -497,7 +497,7 @@ export function planCrossings( city, field, built ) {
 }
 
 // Grows a geometry with the attributes named ([ name, size ]), a corner at a time.
-class Sheet {
+export class Sheet {
 
 	constructor( extra ) {
 
@@ -560,7 +560,7 @@ class Sheet {
 }
 
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
-function keep( ring, value, cut = null ) {
+export function keep( ring, value, cut = null ) {
 
 	const out = [], count = ring.length;
 	let first = null;

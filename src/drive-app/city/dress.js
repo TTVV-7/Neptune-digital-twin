@@ -26,6 +26,7 @@ import { smashWith, startSmash } from './smash.js';
 import { buildStreetLife } from './streetlife.js';
 import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
+import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
@@ -143,7 +144,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) } ) );
 
 		} ],
-		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: yards.paving, dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {

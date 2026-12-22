@@ -893,6 +893,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The squares it's made out of street (plazas.js), and whether a line runs on one: what the map has as a street there is walked, not driven.
+	const plazas = ( kept?.plazas ?? [] ).map( ring => ring.map( ( [ la, lo ] ) => project( la, lo ) ) ).filter( ring => ring.some( ( [ x, y ] ) => Math.abs( x ) < half && Math.abs( y ) < half ) );
+	const onPlaza = line => { let on = 0, all = 0; for ( let i = 1; i < line.length; i ++ ) for ( const t of [ 0.2, 0.5, 0.8 ] ) { const long = Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ), x = line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * t, y = line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * t; all += long; if ( plazas.some( ring => inside( ring, x, y ) ) ) on += long; } return on > all * 0.4; };
+
 	const surveyOf = piece => {
 
 		if ( ! surveyed.size ) return null;
@@ -1067,6 +1071,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
+		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
 		if ( p.subclass === 'crosswalk' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) crosswalks.push( dm( piece ) );
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
@@ -1865,6 +1870,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		street.subway = [];
 		for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'subway_station' && inFrame( ...at ) ) { street.subway.push( Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ) ); names.push( nameOf( p ) ); }
 		street.names = { subway: names };
+		// (Dark stone at Times Square, pale gravel at the rest.)
+		street.plazas = plazas.map( ring => { const [ la, lo ] = unproject( ...ring[ 0 ] ), cut = clipRing( ring, - half, - half, half, half ); return cut.length ? [ la > 40.7552 && la < 40.7632 && lo > - 73.9882 && lo < - 73.9815 ? 0 : 1, ...cut.flatMap( p => p.map( v => Math.round( v * 10 ) ) ) ] : null; } ).filter( Boolean );
 		if ( street.hydrants.length ) props.hydrant = [];
 
 	}

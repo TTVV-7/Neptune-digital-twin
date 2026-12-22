@@ -26,6 +26,7 @@ const SETS = {
 	racks: [ '592z-n7dk', 'latitude,longitude', 50000 ],
 	hydrants: [ '5bgh-vtsn', 'latitude,longitude', 100000 ],
 	benches: [ 'esmy-s8q5', 'latitude,longitude', 10000 ],
+	plazas: [ 'k5k6-6jex', 'the_geom', 1000 ],
 	sheds: [ 'rbx6-tga4', 'bin', 50000, `work_type='Sidewalk Shed' and permit_status='Permit Issued' and expired_date > '${ today }'` ],
 };
 if ( process.argv[ 2 ] === 'fetch' ) { await fetchSets( RAW, process.argv[ 3 ] ? { [ process.argv[ 3 ] ]: SETS[ process.argv[ 3 ] ] } : SETS ); process.exit(); }
@@ -179,6 +180,33 @@ let up = 0;
 for ( const r of rows( 'points' ) ) if ( wanted.delete( r.bin ) ) { const at = /\(([-.\d]+) ([-.\d]+)\)/.exec( r.the_geom ); if ( at ) { add( 'sheds', + at[ 2 ], + at[ 1 ] ); up ++; } }
 say( up, 'buildings with scaffolding over the sidewalk,', wanted.size, 'not found' );
 
+// The squares made out of street (Broadway's at Times Square and on down to Union Square, and some ninety more): each one's
+// outline to the nearest 30 cm, in millionths of a degree north and east of 40, -75, the first whole and the rest from the one before.
+const plazas = [];
+const thinned = ( line, most ) => {
+
+	if ( line.length < 3 ) return line;
+	const [ a, b ] = [ line[ 0 ], line.at( - 1 ) ], ax = X( a[ 0 ] ), ay = Y( a[ 1 ] ), dx = X( b[ 0 ] ) - ax, dy = Y( b[ 1 ] ) - ay, long = Math.hypot( dx, dy );
+	let far = 0, at = 0;
+	for ( let i = 1; i < line.length - 1; i ++ ) { const x = X( line[ i ][ 0 ] ) - ax, y = Y( line[ i ][ 1 ] ) - ay, d = long > 0.01 ? Math.abs( x * dy - y * dx ) / long : Math.hypot( x, y ); if ( d > far ) far = d, at = i; }
+	return far < most ? [ a, b ] : [ ...thinned( line.slice( 0, at + 1 ), most ).slice( 0, - 1 ), ...thinned( line.slice( at ), most ) ];
+
+};
+for ( const r of rows( 'plazas' ) ) for ( const polygon of r.the_geom.split( /\)\s*\)\s*,\s*\(\s*\(/ ) ) {
+
+	const [ line ] = linesOf( `(${ polygon.replace( /^[^\d-]*/, '' ).replace( /\)[\s\S]*$/, '' ) })` );
+	if ( ! line ) continue;
+	const ring = thinned( line, 0.3 ).slice( 0, - 1 );
+	let area = 0;
+	for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) area += X( ring[ j ][ 0 ] ) * Y( ring[ i ][ 1 ] ) - X( ring[ i ][ 0 ] ) * Y( ring[ j ][ 1 ] );
+	if ( ring.length < 3 || Math.abs( area / 2 ) < 60 ) continue;
+	const whole = ring.map( ( [ lon, lat ] ) => [ Math.round( ( lat - 40 ) * 1e6 ), Math.round( ( lon + 75 ) * 1e6 ) ] );
+	plazas.push( whole.flatMap( ( p, i ) => i ? [ p[ 0 ] - whole[ i - 1 ][ 0 ], p[ 1 ] - whole[ i - 1 ][ 1 ] ] : p ) );
+
+}
+
+say( plazas.length, 'plazas,', plazas.reduce( ( sum, p ) => sum + p.length / 2, 0 ), 'corners' );
+
 rmSync( OUT, { recursive: true, force: true } );
 mkdirSync( OUT, { recursive: true } );
 const has = {}, sums = {};
@@ -197,5 +225,5 @@ for ( const [ key, lists ] of [ ...tiles ].sort() ) {
 
 }
 
-writeFileSync( join( REPO, 'src/drive-app/city/looks/new-york-streets.js' ), `// Written by scripts/new-york/streets.mjs: the map tiles (zoom 14, by x) there are New York's street records for.\nexport default ${ JSON.stringify( has ) };\n` );
+writeFileSync( join( REPO, 'src/drive-app/city/looks/new-york-streets.js' ), `// Written by scripts/new-york/streets.mjs: the map tiles (zoom 14, by x) there are New York's street records for, and the outlines of its plazas (street-records.js's plazaRing).\nexport default ${ JSON.stringify( has ) };\nexport const plazas = [\n${ plazas.map( p => `\t${ JSON.stringify( p ) },\n` ).join( '' ) }];\n` );
 say( Object.values( has ).flat().length, 'tiles,', Math.round( bytes / 1024 ), 'KB, the biggest', Math.round( most / 1024 ), 'KB;', JSON.stringify( sums ) );

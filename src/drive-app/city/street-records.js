@@ -12,7 +12,7 @@ import { readSite } from './records.js';
 
 const WHERE = { nyc: 'new-york', boroughs: 'new-york' };
 const TILES = { 'new-york': () => import( './looks/new-york-streets.js' ) };
-const NEW_YORK = ' · New York\'s streets and street trees: NYC Open Data (Parks Forestry Tree Points, OTI Street Centerline and LinkNYC, DOT Bus Lanes, Bike Routes, Bus Stop Shelters, Newsstands, Bicycle Parking and Seating, DEP Hydrants, DOB NOW permits), Dec 2026, reworked for the game';
+const NEW_YORK = ' · New York\'s streets and street trees: NYC Open Data (Parks Forestry Tree Points, OTI Street Centerline and LinkNYC, DOT Bus Lanes, Bike Routes, Pedestrian Plazas, Bus Stop Shelters, Newsstands, Bicycle Parking and Seating, DEP Hydrants, DOB NOW permits), Dec 2026, reworked for the game';
 export const STREETS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK };
 
 const Z = 14;
@@ -88,6 +88,15 @@ export function unpackStreets( bytes, tx = 0, ty = 0 ) {
 
 }
 
+// A plaza's outline as the list has it (scripts/new-york/streets.mjs): [ [ lat, lon ] ... ].
+function plazaRing( flat ) {
+
+	const out = [];
+	for ( let i = 0, lat = 0, lon = 0; i < flat.length; i += 2 ) out.push( [ 40 + ( lat += flat[ i ] ) / 1e6, - 75 + ( lon += flat[ i + 1 ] ) / 1e6 ] );
+	return out;
+
+}
+
 // The records of the tiles a square touches, or null (nobody keeps any there, or they didn't come: the place is built
 // without). `tiles`: [ [ z, x, y ] ] at zoom 14; `read( path )`: a site file's bytes, or null.
 export async function cityStreets( region, tiles, read = readSite ) {
@@ -96,7 +105,7 @@ export async function cityStreets( region, tiles, read = readSite ) {
 	if ( ! city || ! read ) return null;
 	try {
 
-		const has = ( await TILES[ city ]() ).default, all = Object.fromEntries( ORDER.map( name => [ name, [] ] ) );
+		const known = await TILES[ city ](), has = known.default, all = Object.fromEntries( ORDER.map( name => [ name, [] ] ) );
 		const lists = await Promise.all( tiles.filter( ( [ z, x, y ] ) => z === Z && has[ x ]?.includes( y ) ).map( async ( [ , x, y ] ) => {
 
 			const bytes = await read( `/cities/streets/${ city }/${ x }-${ y }.bin` );
@@ -104,6 +113,7 @@ export async function cityStreets( region, tiles, read = readSite ) {
 
 		} ) );
 		if ( ! lists.some( Boolean ) ) return null;
+		all.plazas = ( known.plazas ?? [] ).map( plazaRing );
 		for ( const list of lists ) for ( const name of ORDER ) for ( const o of list?.[ name ] ?? [] ) all[ name ].push( o );
 		return all;
 

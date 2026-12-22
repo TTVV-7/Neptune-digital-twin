@@ -4,6 +4,7 @@ import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
 import { paint } from './models.js';
+import { planPlazas, plazaKit } from './plazas.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { furnish, streetKit } from './street-things.js';
 
@@ -117,6 +118,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	group.name = 'streetlife';
 	const material = paintedMaterial();
 	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit() } : { ...kit(), ...kerbKit() };
+	if ( city.street?.plazas?.length ) Object.assign( parts, plazaKit() );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
@@ -222,6 +224,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		return true;
 
 	} } );
+
+	// --- the squares made out of street ------------------------------------------------------
+	for ( const [ i, [ name, e, n, heading, hex, size ] ] of planPlazas( city, { built, roadsNear } ).things.entries() ) put( name, e, n, heading, name === 'sitter' ? COATS[ i % COATS.length ] : hex, size );
 
 	// --- outside the shops; buskers ----------------------------------------------------------
 	for ( const [ i, shop ] of ( fronts ? [] : shops ).entries() ) {

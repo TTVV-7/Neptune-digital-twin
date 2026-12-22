@@ -285,6 +285,49 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 		${ WET }`,
 } );
 
+// A square made out of street (plazas.js). uv: m along it and across; laid: 0 long planks of dark stone with steel studs let into some,
+// 1 pale gravel set in resin; its edge, where it faces out, a kerb of granite.
+export const plazaMaterial = () => dressed( 'plaza', {}, {
+	attributes: 'attribute float laid;\nvarying vec3 vPlaza;\nvarying float vUp;',
+	vertex: 'vPlaza = vec3( uv, laid );\nvUp = normal.y;',
+	pars: 'varying vec3 vPlaza;\nvarying float vUp;',
+	colour: /* glsl */`
+		vec4 tile = G_TILE( at, 1.5, 1.0 );
+		float stain = gNoise( at * 0.55 ) * 0.6 + gNoise( at * 2.3 + 5.0 ) * 0.4;
+		vec3 c;
+		if ( vPlaza.z < 0.5 ) {
+			// Planks 1.5 by 0.3 m, each row begun a third further on: three greys, in drifts.
+			float row = floor( vPlaza.y / 0.3 );
+			vec2 plank = vec2( vPlaza.x / 1.5 + row * 0.37, vPlaza.y / 0.3 ), cell = floor( plank ), in_ = ( fract( plank ) - 0.5 ) * vec2( 1.5, 0.3 );
+			float own = gHash( cell ), drift = gNoise( cell * vec2( 0.19, 0.045 ) );
+			float pale = step( 0.72, own * 0.55 + drift * 0.6 ), mid = step( 0.45, own * 0.55 + drift * 0.6 );
+			c = mix( mix( vec3( 0.108, 0.110, 0.116 ), vec3( 0.150, 0.152, 0.156 ), mid ), vec3( 0.225, 0.224, 0.220 ), pale ) * ( 0.9 + 0.2 * own );
+			c = gLit( c, tile, 1.0, 1.0 );
+			bump = ( tile.gb - 0.5 ) * 0.6;
+			float joint = max( gBand( abs( in_.x ) - 0.75, 0.004, px ), gBand( abs( in_.y ) - 0.15, 0.004, px ) );
+			c *= 1.0 - 0.6 * joint;
+			shine = 0.82 - 0.12 * stain;
+			#ifndef GROUND_SMALL
+				// (Studs the size of a coin.)
+				vec2 studs = vPlaza.xy / vec2( 0.3, 0.3 ), at_ = ( fract( studs ) - 0.5 ) * 0.3;
+				float lit = step( 0.86, gHash( floor( studs ) + 7.0 ) ) * ( 1.0 - smoothstep( 0.02, 0.026 + px, length( at_ ) ) ) * ( 1.0 - smoothstep( 0.015, 0.05, px ) );
+				c = mix( c, vec3( 0.62, 0.60, 0.56 ), lit );
+				shine = mix( shine, 0.3, lit );
+			#endif
+		} else {
+			float grit = gNoise( at * 38.0 ) * ( 1.0 - smoothstep( 0.01, 0.05, px ) );
+			c = mix( vec3( 0.43, 0.365, 0.275 ), vec3( 0.36, 0.31, 0.235 ), stain ) * ( 0.86 + 0.28 * grit );
+			c = gLit( c, tile, 1.0, 1.0 );
+			bump = ( tile.gb - 0.5 ) * 1.2;
+		}
+		float face = 1.0 - smoothstep( 0.3, 0.7, vUp );
+		vec3 stone = vec3( 0.40, 0.392, 0.372 ) * ( 0.7 + 0.3 * stain ) * ( 1.0 - 0.6 * gBand( ( fract( vPlaza.x / 1.5 ) - 0.5 ) * 1.5, 0.006, px ) );
+		c = mix( c, stone, face );
+		c *= 0.86 + 0.24 * stain;
+		diffuseColor.rgb *= c;
+		${ WET }`,
+} );
+
 // Sidewalks, a kerb's height up, with the kerb and its gutter. uv: m along the street and m out from the kerb's edge
 // (less than 0: in the gutter); pave: how much of a town it's in. style: what they're laid with there
 // (pavement.js's regions): 0 poured concrete, 1 stone slabs with a course of setts, 2 small blocks.
