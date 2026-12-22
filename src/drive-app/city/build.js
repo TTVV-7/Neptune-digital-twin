@@ -2027,8 +2027,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
-		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
-		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright;
+		// `style`, `storey`: its walls' style and its floors' height, for the shopfronts.)
+		footprints.push( { p, foot, style: name, storey, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 

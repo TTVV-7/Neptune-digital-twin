@@ -4,6 +4,7 @@ import { roadGrid } from './build.js';
 import { CABINETS, NAME_SIGNS, nameSpot } from './kerb-kit.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
+import { setGoods } from './york-goods.js';
 
 // What stands along the streets of a built place, where the map says little: by the rules of the kerb
 // and of the country. At the kerb, where there are shops: bins, benches with their backs to the
@@ -171,8 +172,9 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 	}
 
 	// --- against the shops -------------------------------------------------------------------
-	for ( const [ i, { at: [ e, n ], out: [ ox, oy ], right: [ rx, ry ], width, room, kind, door, shut } ] of fronts.fronts.entries() ) {
+	for ( const [ i, front ] of fronts.fronts.entries() ) {
 
+		const { at: [ e, n ], out: [ ox, oy ], right: [ rx, ry ], width, room, kind, door, shut } = front;
 		if ( shut ) continue;
 		const roll = hash( i * 7 + 3 ), street = Math.atan2( ox, oy );
 		// m along the front from its left end, m out from its wall.
@@ -181,6 +183,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 		// How deep the sidewalk is here.
 		let deep = 0;
 		while ( deep < 6 && ! road( ...spot( width / 2, deep + 0.5 ), 0.2 ) && ! built( ...spot( width / 2, deep + 0.5 ) ) ) deep += 0.5;
+		if ( front.type && setGoods( front, i, deep, ( name, along, o ) => set( name, ...spot( along, o ), street ) ) ) continue;
 		if ( ( room === 'cafe' || room === 'food' ) && deep > 2.2 && ( europe ? roll < 0.75 : roll < 0.14 ) ) {
 
 			const rows = deep > 4.4 && roll < 0.35 ? 2 : 1, cloth = coats[ Math.floor( hash( i ) * coats.length ) ];

@@ -20,7 +20,7 @@ import { buildModels } from './models.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
-import { buildShops } from './shops.js';
+import { shopParts } from './shops.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
@@ -50,7 +50,7 @@ export function rideIn( driver, dx, dy ) {
 // What's drawn of it that never moves: no matrices to walk every frame (set once, from the square's own).
 function settle( group, parent, shadows ) {
 
-	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) o.receiveShadow = o.castShadow = true; } );
+	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) { o.receiveShadow = true; o.castShadow = ! o.userData.flat; } } );
 	parent.add( group );
 	group.traverse( o => o.updateWorldMatrix( false, false ) );
 
@@ -141,7 +141,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	parent.add( group );
 	const steps = [
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
-		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
+		[ 'shops', function* () { put( 'shops', yield* shopParts( null, footprints, at, { place: city, small } ), shadows ); } ],
 		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
 		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
 		[ 'fronts', function* () {
@@ -177,7 +177,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	};
 	for ( const [ name, build ] of steps ) {
 
-		// (One that fails is left out, and the rest go on.)
+		// (One that fails is left out, and the rest go on. One that's a generator is worked out a few milliseconds at a time.)
 		const run = work => { smash.kept = things; try { return step( name, () => smashWith( smash, work ) ); } finally { smash.kept = null; } };
 		let here = true;
 		try {

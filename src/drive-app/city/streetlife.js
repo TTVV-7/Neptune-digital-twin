@@ -7,6 +7,7 @@ import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { furnish, streetKit } from './street-things.js';
+import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
 // - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
@@ -117,7 +118,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const group = new Group();
 	group.name = 'streetlife';
 	const material = paintedMaterial();
-	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit() } : { ...kit(), ...kerbKit() };
+	// (New York's shops have goods of their own to set out.)
+	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit(), ...( fronts.fronts[ 0 ].type ? goodsKit() : null ) } : { ...kit(), ...kerbKit() };
 	if ( city.street?.plazas?.length ) Object.assign( parts, plazaKit() );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
