@@ -3,8 +3,8 @@
 // - an avenue's ground floor is one shop after another, each wall split into fronts of its own widths
 //   from end to end, with the narrow door up to the flats between two of them, an office tower's lobby in
 //   its middle, and the corner shop carried on round the corner;
-// - a side street has the shops the map gives it, runs of them where it gives many, and is left to the
-//   houses' stoops where it gives few;
+// - a side street has the shops the map gives it, runs of them round where it gives many, and is left to
+//   the houses' stoops where it gives few;
 // - the real shops (place-shops.js) come first, each in its own building's nearest front; the fronts
 //   between them get made-up ones, by what that part of town has: bodegas, pizza by the slice, nail
 //   salons, banks, a shutter down, a front with paper over its windows; big glass ones on Fifth Avenue and
@@ -91,6 +91,8 @@ export function typeOf( name, kind, room, part, wide = 6 ) {
 
 const R = 6371008.8;
 const CELL = 50;
+// The parts of town whose side streets people live in.
+const TOWN = new Set( [ 'village', 'midtown', 'boroughs' ] );
 
 // The big streets of a square: the map's own, and (Brooklyn's 7th Avenue is a "minor" road to it) those a
 // good deal wider than most round them.
@@ -388,6 +390,8 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 			const between = ! share ? false : hash( wall.n * 3 + Math.floor( k / 4 ) ) < share;
 			const linked = wall.real && [ - 1, 1 ].some( s => bays[ k + s ]?.shop ) && wall.along > 2;
 			if ( ! between && ! linked ) continue;
+			// (Down a side street only hard by a real one: the rest of the block's houses.)
+			if ( ! wall.big && shops && TOWN.has( part ) && ! linked && ! taken( bay.x, bay.y, 22, found ).some( ( [ , , { wall: other } ] ) => other.ox * wall.ox + other.oy * wall.oy > 0.85 ) ) continue;
 			// (Its own middle has to look onto the street too: not into a nook, nor at a stair.)
 			if ( wall.length > 12 && ! wall.looks( ( bay.t0 + bay.t1 ) / 2 ) ) continue;
 			if ( bay.use ) { frontOf( bay, { name: '', kind: 'door', room: 'office', type: bay.use, real: false } ); continue; }
