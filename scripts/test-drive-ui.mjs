@@ -6150,7 +6150,7 @@ describe( 'World Drive with its Worker', () => {
 
 	} );
 
-	test( 'a free Earth drive: three drop-ins this page (a challenge\'s start not counted), then the Supporter Pass\'s sheet; the next page over the visitor\'s cap; Mercury for supporters; the pass, as many as you like', async () => {
+	test( 'a free Earth drive: three drop-ins this page (a challenge\'s start not counted), then the Supporter Pass\'s sheet; the next page over the visitor\'s cap; Mercury free; the pass, as many as you like', async () => {
 
 		const asked = [];
 		const page = await newPage( { api: { config: WORKER, turnstile: true, visit: visits( asked ) } } );
@@ -6233,7 +6233,7 @@ describe( 'World Drive with its Worker', () => {
 		await page.evaluate( () => window.drive.toGlobe() );
 		await driveAt( page, 'Furka Pass' );
 		await page.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
-		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used your 3 free drop-ins on the real 3D Earth\. .*City Drive, the Moon, Mars, Vesta and Ceres are free/ );
+		assert.match( await page.locator( '#pass .why' ).textContent(), /You've used your 3 free drop-ins on the real 3D Earth\. .*City Drive, the Moon, Mars and all the other worlds are free/ );
 		assert.equal( await page.evaluate( () => window.drive.mode ), 'globe' );
 		assert.deepEqual( await used(), { metered: true, used: 3 } );
 		await shot( page, 'limits-5-fourth-drop-in-pass' );
@@ -6263,12 +6263,11 @@ describe( 'World Drive with its Worker', () => {
 		await next.waitForFunction( () => window.drive.world === 'moon', null, { timeout: 60000 } );
 		await next.waitForTimeout( 1500 );
 		await shot( next, 'limits-7-moon-free' );
-		// Mercury, Venus and Phobos are the pass's: picked without it, its sheet.
+		// Mercury too, without the pass.
 		await next.evaluate( () => window.drive.setWorld( 'mercury' ) );
-		await next.locator( '#pass[open] .why' ).waitFor( { timeout: 30000 } );
-		assert.match( await next.locator( '#pass .why' ).textContent(), /Mercury is for supporters/ );
-		assert.equal( await next.evaluate( () => window.drive.world ), 'moon' );
-		await shot( next, 'limits-8-mercury-pass' );
+		await next.waitForFunction( () => window.drive.world === 'mercury', null, { timeout: 60000 } );
+		assert.equal( await next.locator( '#pass[open]' ).count(), 0 );
+		await shot( next, 'limits-8-mercury-free' );
 		assert.deepEqual( next.errors, [] );
 		await next.context().close();
 
@@ -6307,7 +6306,7 @@ describe( 'World Drive with its Worker', () => {
 			await driveAt( page, 'Golden Gate Bridge' );
 			await page.locator( '#notice[data-kind="used-up"]' ).waitFor( { timeout: 30000 } );
 			assert.equal( await page.locator( '#notice .title' ).textContent(), reason === 'visitor' ? 'You\'ve had today\'s free Earth drive' : 'Today\'s free Earth drives are used up' );
-			assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive goes to the same places for free, as often as you like, and the Moon, Mars, Vesta and Ceres are free too/ );
+			assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive goes to the same places for free, as often as you like, and the Moon, Mars and all the other worlds are free too/ );
 			assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Fresh Earth drives in 2 h 2 min' );
 			if ( reason === 'visitor' ) await shot( page, 'drive-notice-used-up-drive-here' );
 			// Back on the globe of the Earth, the pin still there, no tiles and nothing of Google's.
@@ -6360,7 +6359,7 @@ describe( 'World Drive with its Worker', () => {
 		await pickWorld( page, 'earth' );
 		await page.locator( '#notice[data-kind="used-up"]' ).waitFor();
 		assert.equal( await page.locator( '#notice .title' ).textContent(), 'Today\'s free Earth drives are used up' );
-		assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive goes to the same places for free, as often as you like, and the Moon, Mars, Vesta and Ceres are free too/ );
+		assert.match( await page.locator( '#notice .message' ).textContent(), /City Drive goes to the same places for free, as often as you like, and the Moon, Mars and all the other worlds are free too/ );
 		assert.equal( await page.locator( '#notice .countdown' ).textContent(), 'Fresh Earth drives in 5 h 2 min' );
 		await shot( page, 'drive-notice-used-up' );
 		assert.equal( await page.evaluate( () => window.drive.world ), 'moon' );

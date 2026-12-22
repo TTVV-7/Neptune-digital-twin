@@ -25,7 +25,7 @@ export const BENNU_PAGES = [
 		called: 'Hokioi crater, where OSIRIS-REx took its sample',
 		region: 'Where OSIRIS-REx took its sample, in 2020',
 		title: 'Drive Hokioi on Bennu, Where OSIRIS-REx Took Its Sample, in 3D',
-		description: 'Drive Hokioi, the crater on the asteroid Bennu where NASA\'s OSIRIS-REx touched down in 2020 to take the sample it brought home, from its own maps, in 3D. With the Pass.',
+		description: 'Drive Hokioi, the crater on the asteroid Bennu where NASA\'s OSIRIS-REx touched down in 2020 to take the sample it brought home, from its own maps, in 3D. It\'s free.',
 		about: [
 			'Hokioi is a crater high in Bennu\'s northern hemisphere. Inside it is Nightingale, the patch of fine rubble NASA\'s OSIRIS-REx chose for its sample.',
 			'On 20 October 2020 the spacecraft came down on Nightingale for a few seconds, fired a burst of nitrogen into the ground and caught what flew up. Its arm met so little resistance that it sank in, as if into a ball pit: had it not fired its thrusters to back away, it would have kept sinking.',
@@ -45,7 +45,7 @@ export const BENNU_PAGES = [
 		name: 'Roc Saxum',
 		region: 'Bennu\'s biggest boulder · 96 m',
 		title: 'Drive Roc Saxum, the Biggest Boulder on Bennu, in 3D',
-		description: 'Drive Roc Saxum, the biggest boulder on the asteroid Bennu, nearly a hundred metres across, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Roc Saxum, the biggest boulder on the asteroid Bennu, nearly a hundred metres across, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Roc Saxum is the biggest boulder on Bennu, about 96 m across by the gazetteer, on an asteroid only about half a kilometre wide. It sits in the southern hemisphere, and could be seen from far off as OSIRIS-REx came in.',
 			'Bennu is a rubble pile: a heap of boulders and gravel held together by its own faint pull, left over from a bigger body broken apart long ago. Boulders like Roc may be older than Bennu itself.',
@@ -64,7 +64,7 @@ export const BENNU_PAGES = [
 		name: 'Benben Saxum',
 		region: 'The tallest boulder',
 		title: 'Drive Benben Saxum, Bennu\'s Tallest Boulder, in 3D',
-		description: 'Drive Benben Saxum, the boulder that stands highest above the ground on the asteroid Bennu, in its southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. With the Pass.',
+		description: 'Drive Benben Saxum, the boulder that stands highest above the ground on the asteroid Bennu, in its southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. It\'s free.',
 		about: [
 			'Benben Saxum stands higher above the ground round it than any other boulder on Bennu: it was one of the first things OSIRIS-REx\'s cameras made out on approach, sticking up from the southern hemisphere.',
 			'It\'s named after the benben, the mound in Egyptian myth on which the Bennu bird first alighted.',
@@ -82,7 +82,7 @@ export const BENNU_PAGES = [
 		name: 'Simurgh Saxum',
 		region: 'The boulder Bennu\'s maps start from',
 		title: 'Drive Simurgh Saxum, Bennu\'s Prime Meridian, in 3D',
-		description: 'Drive Simurgh Saxum, the boulder on the asteroid Bennu its longitudes are counted from, as Greenwich is on the Earth, from NASA OSIRIS-REx\'s maps. With the Pass.',
+		description: 'Drive Simurgh Saxum, the boulder on the asteroid Bennu its longitudes are counted from, as Greenwich is on the Earth, from NASA OSIRIS-REx\'s maps. It\'s free.',
 		about: [
 			'Simurgh Saxum is a boulder in Bennu\'s southern hemisphere that its prime meridian runs through: Bennu\'s longitudes are counted from it, as the Earth\'s are from Greenwich.',
 			'It\'s named after the Simurgh, the great bird of Persian legend.',
@@ -100,7 +100,7 @@ export const BENNU_PAGES = [
 		name: 'Minokawa',
 		region: 'Bennu\'s biggest crater · 181 m',
 		title: 'Drive Minokawa, the Biggest Crater on Bennu, in 3D',
-		description: 'Drive Minokawa, the biggest crater on the asteroid Bennu, 181 m across on a world half a kilometre wide, from NASA OSIRIS-REx\'s maps. With the Supporter Pass.',
+		description: 'Drive Minokawa, the biggest crater on the asteroid Bennu, 181 m across on a world half a kilometre wide, from NASA OSIRIS-REx\'s maps. Free in your browser.',
 		about: [
 			'Minokawa is the biggest crater on Bennu, about 181 m across by the gazetteer: over a third of the way across the asteroid. Its rim is low and worn, and it\'s full of boulders, as all of Bennu is.',
 			'It\'s named after the Minokawa, a giant bird of Philippine myth said to swallow the Moon.',
@@ -118,7 +118,7 @@ export const BENNU_PAGES = [
 		name: 'Tlanuwa Regio',
 		region: 'A field of big dark boulders',
 		title: 'Drive Tlanuwa Regio, Bennu\'s Field of Dark Boulders, in 3D',
-		description: 'Drive Tlanuwa Regio, a field of big dark boulders in the asteroid Bennu\'s southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Tlanuwa Regio, a field of big dark boulders in the asteroid Bennu\'s southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Tlanuwa Regio is a region in Bennu\'s southern hemisphere crowded with big, dark boulders, some tens of metres across.',
 			'Bennu has hardly anywhere smooth: before OSIRIS-REx got there, its team expected beaches of fine sand, and found boulders almost everywhere, which made picking a place to take the sample much harder.',
@@ -137,7 +137,7 @@ export const BENNU_PAGES = [
 		name: 'Huhuk',
 		region: 'A 75 m crater on the equator',
 		title: 'Drive Huhuk Crater on the Asteroid Bennu, in 3D',
-		description: 'Drive Huhuk, a crater about 75 m across on the asteroid Bennu\'s equatorial ridge, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Huhuk, a crater about 75 m across on the asteroid Bennu\'s equatorial ridge, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Huhuk is a crater about 75 m across by the gazetteer, on Bennu\'s equator. Bennu is shaped like a spinning top, with a ridge round its middle, and Huhuk sits on it.',
 			'Bennu spins once every 4.3 hours. On the ridge that spin almost cancels its pull: loose rubble can creep downhill from the poles to the equator, and OSIRIS-REx saw pebbles thrown off into space.',
@@ -155,7 +155,7 @@ export const BENNU_PAGES = [
 		name: 'Bralgah',
 		region: 'A 69 m crater in the south',
 		title: 'Drive Bralgah Crater in Bennu\'s South, in 3D',
-		description: 'Drive Bralgah, a crater about 69 m across in the asteroid Bennu\'s southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Bralgah, a crater about 69 m across in the asteroid Bennu\'s southern hemisphere, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Bralgah is a crater about 69 m across by the gazetteer, in Bennu\'s southern hemisphere: one of its deepest hollows.',
 			'It\'s named after the brolga, the crane of Aboriginal Australian legend.',
@@ -173,7 +173,7 @@ export const BENNU_PAGES = [
 		name: 'Alicanto',
 		region: 'A 61 m crater on the equator',
 		title: 'Drive Alicanto Crater on Bennu\'s Equator, in 3D',
-		description: 'Drive Alicanto, a crater about 61 m across on the asteroid Bennu\'s equatorial ridge, its highest ground, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Alicanto, a crater about 61 m across on the asteroid Bennu\'s equatorial ridge, its highest ground, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Alicanto is a crater about 61 m across by the gazetteer, on the ridge round Bennu\'s equator, which is the farthest of its ground from its middle.',
 			'It\'s named after the Alicanto, a bird of Chilean legend whose wings shine with the metal it eats.',
@@ -191,7 +191,7 @@ export const BENNU_PAGES = [
 		name: 'Thorondor Saxum',
 		region: 'A 61 m boulder',
 		title: 'Drive Thorondor Saxum, a Great Boulder on Bennu, in 3D',
-		description: 'Drive Thorondor Saxum, a boulder about 61 m across in the asteroid Bennu\'s southern hemisphere, named after an eagle, from NASA OSIRIS-REx\'s maps, in 3D. With the Pass.',
+		description: 'Drive Thorondor Saxum, a boulder about 61 m across in the asteroid Bennu\'s southern hemisphere, named after an eagle, from NASA OSIRIS-REx\'s maps, in 3D. It\'s free.',
 		about: [
 			'Thorondor Saxum is a boulder about 61 m across by the gazetteer, in Bennu\'s southern hemisphere, one of its biggest after Roc Saxum.',
 			'It\'s named after Thorondor, the king of the eagles in J. R. R. Tolkien\'s stories.',
@@ -209,7 +209,7 @@ export const BENNU_PAGES = [
 		name: 'Gullinkambi Saxum',
 		region: 'A 31 m boulder',
 		title: 'Drive Gullinkambi Saxum on the Asteroid Bennu, in 3D',
-		description: 'Drive Gullinkambi Saxum, a boulder about 31 m across just north of the asteroid Bennu\'s equator, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Gullinkambi Saxum, a boulder about 31 m across just north of the asteroid Bennu\'s equator, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Gullinkambi Saxum is a boulder about 31 m across by the gazetteer, just north of Bennu\'s equator.',
 			'It\'s named after Gullinkambi, the golden rooster of Norse myth whose crowing wakes the gods.',
@@ -227,7 +227,7 @@ export const BENNU_PAGES = [
 		name: 'Wuchowsen',
 		region: 'A 20 m crater',
 		title: 'Drive Wuchowsen, a Small Crater on Bennu, in 3D',
-		description: 'Drive Wuchowsen, a crater about 20 m across just north of the asteroid Bennu\'s equator, from NASA OSIRIS-REx\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Wuchowsen, a crater about 20 m across just north of the asteroid Bennu\'s equator, from NASA OSIRIS-REx\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Wuchowsen is a crater about 20 m across by the gazetteer, just north of Bennu\'s equator, one of the smallest Bennu\'s named.',
 			'It\'s named after Wuchowsen, the giant bird of Wabanaki legend whose wings make the wind.',
@@ -252,7 +252,7 @@ export const BENNU_DRIVING = [
 	'<b>Not its own gravity.</b> Bennu\'s real pull is about 0.00006 m/s², a 160,000th of the Earth\'s: anything going faster than about 20 cm/s, a slow walk, would leave it for good. World Drive drives it in the Moon\'s gravity instead, a sixth of the Earth\'s, so you can.',
 	'<b>A tiny world.</b> Bennu is about half a kilometre across: you can drive round it in under a minute, the horizon is a stone\'s throw away and the ground curves away under you. It\'s shaped like a spinning top, with a ridge round its equator.',
 	'<b>Rubble everywhere.</b> Bennu is a pile of boulders and gravel, loosely held together, with hardly anywhere smooth: the grip is low and your tracks stay for good.',
-	'<b>The Supporter Pass.</b> Bennu is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Bennu is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Bennu, in Bennu\'s own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 
