@@ -1,7 +1,7 @@
 import './style.css';
 import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
-import { EARTH_TRIED, EARTH_USED_UP, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
+import { EARTH_TRIED, EARTH_USED_UP, earthHad, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
 import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
@@ -346,7 +346,7 @@ function earthVisit( config, game ) {
 
 			writeStored( EARTH_USED_UP, null );
 			// (A free player's try, now had: `left` is null for the pass's and the owner's.)
-			if ( outcome.left != null && ! outcome.bonus && ! outcome.coinDrive ) writeStored( EARTH_TRIED, '1' );
+			if ( outcome.left != null && ! outcome.bonus && ! outcome.coinDrive && outcome.left === 0 ) writeStored( EARTH_TRIED, earthHad() );
 			if ( outcome.bonus ) screens.toast( bonusWords( outcome.bonus ), 9000 );
 			if ( outcome.coinDrive ) coinDriveTaken();
 			return outcome;
@@ -355,7 +355,7 @@ function earthVisit( config, game ) {
 
 		if ( outcome.usedUp ) {
 
-			if ( outcome.reason === 'tried' ) writeStored( EARTH_TRIED, '1' );
+			if ( outcome.reason === 'tried' ) writeStored( EARTH_TRIED, earthHad() );
 			else writeStored( EARTH_USED_UP, utcDay() );
 			turnedAway( outcome );
 			return null;

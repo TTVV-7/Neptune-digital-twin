@@ -6670,7 +6670,7 @@ and times on every device, and driving and the leaderboard never need it.
 | `DAY_PASS_PAYMENT_LINK_ID` | `vars` | Its `plink_...` id, `plink_1UdfbbCEvam6zTiEHMlUr66T`: how a checkout is known to be a day pass. Without it the day pass isn't offered |
 | `DAY_PASS_PRICE` | `vars` | Its price as the page shows it: `CA$0.99` |
 | `SUPPORTER_MANAGE_LINK` | `vars` or dashboard text, optional | Stripe's customer portal login link, `https://billing.stripe.com/p/login/...`: where subscribers cancel or change their card |
-| `EARTH_TRY_ONCE` | `vars` | `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. Anything else: `PER_VISITOR_DAILY` free drives every day, as before |
+| `EARTH_TRY_ONCE` | `vars`, unset | Goes over `EARTH_ONCE` (src/drive-app/earth-free.js), for tests. `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. `off`: `PER_VISITOR_DAILY` free drives every day, as before |
 | `PER_VISITOR_DAILY_SUPPORTER` | `vars` | A supporter's Earth drives a day, a day pass's too (30) |
 | `STRIPE_WEBHOOK_SECRET` | secret | The webhook endpoint's signing secret, `whsec_...`: the live endpoint's while the link is live |
 | `SUPPORTER_EMAILS` | secret, optional | Comma-separated: people who have the pass without paying (you, testers) |
@@ -7750,12 +7750,17 @@ never more than one, however much you fly about:
 
 ### One free try of the real Earth (since 2026-12-21)
 
+**Off for now (Tom's pick, 2026-12-22): everyone has one free real Earth drive a day again**, those who
+had their try too, until City Drive's fixes are in, as playtime fell with the one try. City Drive is
+still the main button. The switch is `EARTH_ONCE` in `src/drive-app/earth-free.js`: the Worker, the
+game's words and the site's pages (whose text is written for the one try; `DAILY_WORDS` there swaps it)
+all follow it, so set it to `true` and deploy to go back. The rest of this section is how it is with it on.
+
 Tom's pick: City Drive is free for everyone with no limit and is the Earth's main button; the real
 Earth (Google's 3D tiles, which cost money a drive) is one free drive a player, ever, then the
 Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 
-- **The Worker** (`worker/drive/earth-try.js`, on with `EARTH_TRY_ONCE` `"on"` in
-  wrangler.drive.jsonc): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
+- **The Worker** (`worker/drive/earth-try.js`): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
   value for everyone, so it identifies no one), and by the account if signed in (`earth_tries`,
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
@@ -11456,7 +11461,7 @@ place by that name it goes straight there. `/city/` itself stays out of search (
 nothing to read), and has a card and words of its own for links people share.
 
 **What's free** has to be said the same way everywhere: City Drive and the free worlds are free and
-unlimited; the real 3D Earth is one free try and then the Supporter Pass; the pass worlds come with the
+unlimited; the real 3D Earth is one free drive a day, or 30 with the Supporter Pass (written as one free try; earth-free.js swaps the words); the pass worlds come with the
 pass. The test fails a page that mentions Google's photorealistic map without saying so.
 
 **Telling Bing** (`scripts/indexnow.mjs`, in `npm run deploy:drive`): before a deploy it compares the
