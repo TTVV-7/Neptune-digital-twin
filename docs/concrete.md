@@ -752,6 +752,13 @@ left off its tier. Opened in IfcOpenShell, the C32 take-up model validates clean
 and every shape builds (`npm run test:ifc-export`, with `IFC_PYTHON` set to a python that has
 ifcopenshell; `npm run test:ifc-export-ui` clicks the button).
 
+**Claude (MCP):** `export_ifc` (`worker/drive/build-exports.js`) answers with a download link and what's
+in the file, all of it or one `phase`: the same file, but for solids drawn in the editor (their meshes
+need its solid modeller), which the answer says. The link works for an hour for whoever has it
+(`GET /build/api/exports/:token`, signed out too). Only the link is kept (`build_exports`, its token
+hashed): the file is written from the project as it's saved when the link is opened, and a deleted
+project's links stop working (`npm run test:build-mcp-shapes`).
+
 ## Claude (`add_concrete`)
 
 Element `extrude` (`worker/drive/mcp-shapes.js`): `points` or `outline_from` (an underlay layer's

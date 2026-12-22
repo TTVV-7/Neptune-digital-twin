@@ -8,7 +8,8 @@
 // a trench's path off its layers; import_underlay from a vector PDF (pdf-fixtures.mjs: the DXF plotted
 // at 1:100) at its scale and by two reference points, traced likewise, and a scanned page refused; a
 // picture as an image underlay (get_project's image, view_site's outline, too big refused); and the project opened in the real editor (/build/app/) with the
-// extrudes and the cut pedestal loaded and saved as stored.
+// extrudes and the cut pedestal loaded and saved as stored. export_ifc's download link gives the C32
+// take-up model's IFC as the editor writes it, and stops working after an hour or with the project.
 //
 // Needs Playwright with Chromium and the built site (npm run build:drive; built if missing).
 // TEST_BUILD_MCP_SHAPES_PORT (7511 by default); TEST_SCREENSHOTS=<dir> keeps the pictures.
@@ -22,6 +23,7 @@ import { join, relative } from 'node:path';
 import { after, before, test } from 'node:test';
 import { CLIENT_ID, ROOT, makeKey, makeToken, serveKeys, startWorker, stripeSignature } from './worker-harness.mjs';
 import { parseDxf } from '../src/dxf.js';
+import { ifcOf } from '../src/ifc-export.js';
 import { dxfAsPdf, rasterPdf } from './pdf-fixtures.mjs';
 
 const require = createRequire( import.meta.url );
@@ -36,6 +38,7 @@ let server;
 let keys;
 let googleKey;
 let tokens;
+let cookie;
 let project;
 let browser;
 
@@ -142,11 +145,11 @@ before( async () => {
 	server = await startWorker( { port: PORT, config: 'wrangler.drive.jsonc', assets: assetsOf(), vars: {
 		GOOGLE_MAPS_API_KEY: 'test-maps-key-not-real', GOOGLE_CLIENT_ID: CLIENT_ID, GOOGLE_JWKS_URL: keys.url, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET,
 		SUPPORTER_PAYMENT_LINK: 'https://buy.stripe.com/test_pass', SUPPORTER_PAYMENT_LINK_ID: '', BUILD_PAYMENT_LINK: 'https://buy.stripe.com/test_build', BUILD_PAYMENT_LINK_ID: BUILD_LINK_ID,
-		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', BUILD_LAYOUT_LIMIT: '5',
+		ADMIN_EMAILS: 'boss@example.com', MCP_HOURLY: '200', TEST_CLOCK: 'header', BUILD_LAYOUT_LIMIT: '5',
 	} } );
 	// Signed in on Build Pro, Claude connected.
 	const signed = await call( '/build/api/session', { method: 'POST', body: { credential: await makeToken( googleKey, { sub: 'shapes-pro', email: 'shapes@example.com', name: 'Sam Shapes' } ) }, headers: { Origin: server.base } } );
-	const cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( signed.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
+	cookie = `__Host-wd_session=${ /^__Host-wd_session=([\w-]{43});/.exec( signed.headers.get( 'Set-Cookie' ) ?? '' )[ 1 ] }`;
 	const me = await call( '/build/api/me', { headers: { Cookie: cookie } } );
 	const event = { id: 'evt_shapes_pro', object: 'event', type: 'checkout.session.completed', livemode: false, data: { object: {
 		id: 'cs_test_shapes', object: 'checkout.session', mode: 'subscription', payment_status: 'paid', amount_total: 500, currency: 'usd',
@@ -241,6 +244,78 @@ test( 'an extruded notched block cast against an existing pedestal, which is the
 	assert.deepEqual( x1.against, [ 2 ] );
 	assert.deepEqual( e2.adjacent, [ 1 ] );
 	assert.equal( e2.steps.length, 2 );
+
+} );
+
+test( 'export_ifc: a link to the C32 model\'s IFC as the editor writes it, for an hour, for that project only', async () => {
+
+	const c32 = JSON.parse( readFileSync( new URL( './fixtures/c32-pedestals.json', import.meta.url ), 'utf8' ) );
+	const phases = c32.phases.map( ( name, i ) => ( { id: `p${ i + 1 }`, name } ) );
+	// Its items' phases by id, as they're saved (the fixture has them by name, as get_project gives them).
+	const idOf = name => phases.find( p => p.name === name ).id;
+	for ( const item of c32.items ) if ( item.phases ) item.phases = Object.fromEntries( Object.entries( item.phases ).map( ( [ end, name ] ) => [ end, idOf( name ) ] ) );
+	const signedIn = { Cookie: cookie, Origin: server.base };
+	const layout = { version: 2, site: 'Blank site', lat: 0, lon: 0, blank: { slope: 0, toward: 0 }, items: c32.items, extras: { datum: { el: c32.datum }, phases } };
+	const made = await call( '/build/api/layouts', { method: 'POST', body: { site: 'Blank site', name: c32.name, data: layout }, headers: signedIn } );
+	assert.equal( made.status, 201, made.text );
+	const { id } = made.json;
+	const put = async data => {
+
+		const saved = await call( `/build/api/layouts/${ id }`, { method: 'PUT', body: { data }, headers: signedIn } );
+		assert.equal( saved.status, 200, saved.text );
+
+	};
+	// The file less its time stamp.
+	const body = text => text.replace( /^FILE_NAME\(.*$/m, '' );
+	const editors = ( items, more = {} ) => body( ifcOf( items, { name: c32.name, datum: c32.datum, phases, ...more } ).text );
+
+	const out = await tool( 'export_ifc', { project_id: id } );
+	assert.equal( out.error, false, out.text );
+	assert.match( out.value.download, /\/build\/api\/exports\/[\w-]{32}$/ );
+	assert.equal( out.value.file, 'b2d2-c32-take-up-pedestals-anchor-block-existing.ifc' );
+	assert.match( out.value.contents, /concrete elements, \d+ bars \([\d,]+ kg\), \d+ anchor rods/ );
+	const path = new URL( out.value.download ).pathname;
+	// Opened from a chat (another site), signed out.
+	const file = await call( path, { headers: { 'Sec-Fetch-Site': 'cross-site' } } );
+	assert.equal( file.status, 200, file.text );
+	assert.match( file.headers.get( 'Content-Disposition' ), /^attachment; filename="b2d2-c32-take-up-pedestals-anchor-block-existing\.ifc"$/ );
+	assert.match( file.headers.get( 'Cache-Control' ), /no-store/ );
+	assert.match( file.text, /^ISO-10303-21;/ );
+	assert.equal( body( file.text ), editors( c32.items ) );
+	assert.ok( file.text.length > 1000 && Math.abs( file.text.length / 1024 - out.value.size_kb ) < 2 );
+	if ( SHOTS ) writeFileSync( join( SHOTS, 'c32-mcp.ifc' ), file.text );
+
+	// Wrong, over the hour, and by another method: nothing. The other routes still refuse other sites.
+	assert.equal( ( await call( `/build/api/exports/${ 'x'.repeat( 32 ) }` ) ).status, 404 );
+	assert.equal( ( await call( path, { headers: { 'X-Test-Time': String( Date.now() + 59 * 60000 ) } } ) ).status, 200 );
+	const late = await call( path, { headers: { 'X-Test-Time': String( Date.now() + 61 * 60000 ) } } );
+	assert.equal( late.status, 404 );
+	assert.match( late.text, /expired/ );
+	assert.equal( ( await call( path, { method: 'POST', body: {} } ) ).status, 405 );
+	assert.equal( ( await call( '/build/api/layouts', { headers: { Cookie: cookie, 'Sec-Fetch-Site': 'cross-site' } } ) ).status, 403 );
+
+	// One phase; and what's hidden, or on a layer that's off, left out. The first link has the
+	// project as it's saved now.
+	const items = c32.items.map( ( item, i ) => ( { ...item, ...i === 0 ? { hidden: true } : i === 1 ? { layer: 'off' } : i === 10 ? { phases: { from: 'p3' } } : {} } ) );
+	await put( { ...layout, items, extras: { ...layout.extras, cadLayers: { layers: [ { id: 'off', name: 'Off', colour: '#ff0000', shown: false } ] } } } );
+	const shown = items.slice( 2 );
+	assert.equal( body( ( await call( path ) ).text ), editors( shown ) );
+	const demo = await tool( 'export_ifc', { project_id: id, phase: 'Demo & prep' } );
+	assert.equal( demo.value.phase, 'Demo & prep', demo.text );
+	assert.equal( demo.value.hidden_left_out, 2 );
+	const inDemo = shown.filter( item => ! item.phases?.from || item.phases.from === 'p1' );
+	assert.ok( inDemo.length && inDemo.length < shown.length );
+	assert.equal( body( ( await call( new URL( demo.value.download ).pathname ) ).text ), editors( inDemo ) );
+	assert.match( ( await tool( 'export_ifc', { project_id: id, phase: 'Paving' } ) ).text, /no phase "Paving"/ );
+
+	// Nothing to export says so, a solid's left out said; a deleted project's links go with it.
+	await put( { ...layout, items: [ { kind: 'solid', id: 's1', east: 0, north: 0, up: 0, heading: 0, params: {} } ] } );
+	const none = await tool( 'export_ifc', { project_id: id } );
+	assert.equal( none.error, true );
+	assert.match( none.text, /Nothing to export to IFC: .*its solids only go in the editor's own Export IFC/ );
+	assert.equal( ( await tool( 'export_ifc', { project_id: 'nope' } ) ).error, true );
+	assert.equal( ( await call( `/build/api/layouts/${ id }`, { method: 'DELETE', body: {}, headers: signedIn } ) ).status, 204 );
+	assert.equal( ( await call( path ) ).status, 404 );
 
 } );
 

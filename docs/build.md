@@ -1846,7 +1846,8 @@ in a drawing set (`src/print-view.js`; the layout in `src/print-sheet.js`, the P
   [cad-import.md](cad-import.md#claude-mcp)) and images (`import_underlay`'s `image`; [Images](#images-png-jpeg-webp)) and markups
   (`add_markup`: dimensions, aligned or linear, arrows, notes, and lines, polylines, arcs, circles and rectangles), construction
   phases (`set_phases`, and `phases` on what's added; [Phases](#phases)), move and remove things (not those locked in the
-  editor) and share a project; each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
+  editor), share a project and export its concrete as IFC (`export_ifc`: a link to the file, for an
+  hour; [concrete.md](concrete.md#export-ifc-srcifc-exportjs-december-2026)); each answer has the editor link. `MCP_HOURLY` (default 300) caps an account's tool calls an hour.
   **Versions:** a tool naming `get_project` indexes takes the `version` they're from. A stale one
   still passes while every save since only appended (nothing removed, moved, edited or reordered,
   so the indexes hold): each change that only appends is logged in the layout's
