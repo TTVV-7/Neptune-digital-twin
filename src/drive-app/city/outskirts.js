@@ -162,7 +162,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			} catch ( err ) { console.warn( 'City Drive: nothing planted', err?.message ?? err ); }
 
-			Object.assign( tile, { state: 'ready', group, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length, planted: tile.props?.count } } );
+			Object.assign( tile, { state: 'ready', group, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length, planted: tile.props?.count } } );
 			list();
 			console.info( 'City Drive: next area', JSON.stringify( { at: [ tile.i, tile.j ], side: S, fetched: Math.round( fetched ), all: Math.round( performance.now() - began ), ...tile.counts } ) );
 

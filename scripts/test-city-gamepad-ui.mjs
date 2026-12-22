@@ -176,6 +176,8 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 		await tap( 13 );
 		assert.equal( await get( () => document.activeElement.id ), 'go' );
 		await tap( 12 );
+		assert.equal( await get( () => document.activeElement.id ), 'gold-streets' );
+		await tap( 12 );
 		assert.equal( await get( () => document.activeElement.id ), 'goals' );
 		await tap( 12 );
 		assert.equal( await get( () => document.activeElement.id ), 'police' );

@@ -189,6 +189,22 @@ function noiseBuffer( context ) {
 }
 
 // The sounds. `enabled` false (a test) makes none.
+// A tunnel's echo: noise dying away over a second and a half, its highs first.
+function echoBuffer( c ) {
+
+	const long = Math.round( c.sampleRate * 1.5 ), buffer = c.createBuffer( 2, long, c.sampleRate );
+	for ( let channel = 0; channel < 2; channel ++ ) {
+
+		const data = buffer.getChannelData( channel );
+		let low = 0;
+		for ( let i = 0; i < long; i ++ ) { const t = i / long; low += ( Math.random() * 2 - 1 - low ) * ( 0.7 - 0.6 * t ); data[ i ] = low * ( 1 - t ) ** 3; }
+
+	}
+
+	return buffer;
+
+}
+
 export function createEngineSound( { enabled = true } = {} ) {
 
 	let context = null;
@@ -270,16 +286,34 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		const t = c.currentTime;
 		for ( const o of [ main, sub, high, noise ] ) o.start( t );
-		nodes = { master, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
+		nodes = { master, hall: null, wet: null, engine, filter, main, sub, high, mainGain, subGain, highGain, squeal, squealHigh, road, wind, roar, clatter, rumble, gale, noise };
 		setProfile( profile );
 		return true;
+
+	}
+
+	// Back off a tunnel's walls: the lot again through a hall's worth of echo (made at the first
+	// tunnel: it's work for the phone's sound all the while it's there).
+	function echoes( amount ) {
+
+		if ( ! nodes?.hall ) {
+
+			if ( ! nodes || amount <= 0 || ! context.createConvolver ) return;
+			const hall = nodes.hall = context.createConvolver(), wet = nodes.wet = context.createGain();
+			hall.buffer = echoBuffer( context );
+			wet.gain.value = 0;
+			nodes.master.connect( hall ).connect( wet ).connect( context.destination );
+
+		}
+
+		ease( nodes.wet.gain, amount * 0.9, 0.15 );
 
 	}
 
 	function tearDown() {
 
 		if ( ! nodes ) return;
-		const { master, main, sub, high, noise } = nodes;
+		const { master, hall, wet, main, sub, high, noise } = nodes;
 		for ( const o of [ main, sub, high, noise ] ) {
 
 			try {
@@ -295,6 +329,8 @@ export function createEngineSound( { enabled = true } = {} ) {
 		}
 
 		master.disconnect();
+		hall?.disconnect();
+		wet?.disconnect();
 		nodes = null;
 
 	}
@@ -353,7 +389,10 @@ export function createEngineSound( { enabled = true } = {} ) {
 
 		// Each frame: the Driver (or null when nothing's driven), whether it's heard now (driving, not
 		// paused), and the share of the air there (0 none, 1 the Earth's).
-		update( dt, driver, { heard = true, air = 1 } = {} ) {
+		// ( echo: 0 in the open to 1 deep in a tunnel. )
+		update( dt, driver, { heard = true, air = 1, echo = 0 } = {} ) {
+
+			echoes( echo );
 
 			clock += dt;
 			const wanted = enabled && engineSoundOn() && heard && !! driver?.active && ! ( typeof document !== 'undefined' && document.hidden );

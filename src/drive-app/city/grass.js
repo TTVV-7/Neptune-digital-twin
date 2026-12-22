@@ -120,8 +120,10 @@ function growthMap( city, { look = null, lots = [], paving = [], town = null } )
 	}
 	// The streets and their sidewalks (2.5 m a side under the wider streets) and paths: none.
 	g.lineCap = g.lineJoin = 'round';
-	for ( const [ line, width, kind ] of city.roads ?? [] ) {
+	for ( const [ line, width, kind, , , , bored ] of city.roads ?? [] ) {
 
+		// (Grass grows over a tunnel.)
+		if ( bored === 1 || bored === 3 ) continue;
 		g.lineWidth = ( width + ( kind === 'path' ? 0.8 : width < 6 ? 1.2 : 5.8 ) ) / per;
 		g.beginPath();
 		for ( let i = 0; i < line.length; i += 2 ) {

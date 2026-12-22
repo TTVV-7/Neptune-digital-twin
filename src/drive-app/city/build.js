@@ -1,7 +1,7 @@
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
-import { buildTunnels } from './tunnels.js';
+import { buildTunnels, cutOpenings } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
@@ -379,7 +379,8 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	colliders.add( buildGround( ground, city, look, close ) );
 	addPonds( ground, group );
 	const { onWalk = null, crossings = null } = buildRoads( city, colliders, group, at, close ) ?? {};
-	const tunnels = buildTunnels( city );
+	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
+	openUp( colliders, tunnels.openings );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
 	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region, city.origin );
@@ -394,7 +395,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, town: close?.built.town ?? null, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, dressed: currentKit().ready };
 
 }
 
@@ -422,7 +423,8 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	addPonds( ground, group );
 	await pause();
 	buildRoads( city, colliders, group, at, close );
-	const tunnels = buildTunnels( city );
+	const tunnels = buildTunnels( city, ( east, north ) => groundHeight( ground, east, north ) );
+	openUp( colliders, tunnels.openings );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
 	await pause();
@@ -437,41 +439,20 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	// Its famous landmarks and long suspension bridges.
 	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
-	return { group, colliders, heightAt: at, footprints };
+	return { group, colliders, heightAt: at, footprints, under: tunnels };
 
 }
 
-// The grid squares over a tunnel's mouths: where its road is 1.5 to 9 m under the ground, the first
-// stretch in from a portal (tunnels.js lines it from there on).
-export function tunnelMouths( ground, roads ) {
+// The ground, and what lies on it, let open where a tunnel's ramps go down (tunnels.js).
+export function openUp( root, openings ) {
 
-	const { columns, rows, spacing, west, north } = ground;
-	const open = new Set();
-	for ( const [ line, width, , heights, , , bored ] of roads ) {
+	if ( openings.length ) root.traverse( o => {
 
-		if ( ! bored || ! heights ) continue;
-		// (Looked at every 2.5 m or so: a hillside can rise from nothing to 9 m over the road in 10 m.)
-		const points = [];
-		for ( let i = 0; i + 3 < line.length; i += 2 ) {
+		if ( ! o.isMesh || o.isInstancedMesh || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
+		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
+		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|deck-walks|curbs|gutters)$/.test( o.name ) } );
 
-			const x0 = line[ i ] / 10, y0 = line[ i + 1 ] / 10, x1 = line[ i + 2 ] / 10, y1 = line[ i + 3 ] / 10;
-			const h0 = heights[ i / 2 ] / 10, h1 = heights[ i / 2 + 1 ] / 10, steps = Math.max( 1, Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / 2.5 ) );
-			for ( let k = 0; k <= steps; k ++ ) points.push( [ x0 + ( x1 - x0 ) * k / steps, y0 + ( y1 - y0 ) * k / steps, h0 + ( h1 - h0 ) * k / steps ] );
-
-		}
-
-		for ( const [ x, y, h ] of points ) {
-
-			const under = groundHeight( ground, x, y ) - h;
-			if ( under < 1.5 || under > 9 ) continue;
-			const reach = width / 2 + 2;
-			for ( let cx = Math.floor( ( x - reach - west ) / spacing ); cx <= Math.floor( ( x + reach - west ) / spacing ); cx ++ ) for ( let cy = Math.floor( ( north - y - reach ) / spacing ); cy <= Math.floor( ( north - y + reach ) / spacing ); cy ++ ) if ( cx >= 0 && cy >= 0 && cx < columns - 1 && cy < rows - 1 ) open.add( cy * columns + cx );
-
-		}
-
-	}
-
-	return open;
+	} );
 
 }
 
@@ -529,14 +510,12 @@ function buildGround( ground, city = null, look = null, close = null ) {
 
 	}
 
-	const index = [], mouths = tunnelMouths( ground, city?.roads ?? [] );
+	const index = [];
 	const shore = shoreline( ground, columns * rows, i => ( { r: colour[ i * 3 ], g: colour[ i * 3 + 1 ], b: colour[ i * 3 + 2 ] } ) );
 	for ( let r = 0; r < rows - 1; r ++ ) for ( let c = 0; c < columns - 1; c ++ ) {
 
 		const a = r * columns + c, b = a + 1, d = a + columns, e = d + 1;
 		if ( kinds[ a ] === sea && kinds[ b ] === sea && kinds[ d ] === sea && kinds[ e ] === sea ) continue;
-		// (A tunnel's mouth: the hillside left open where the road goes in under it.)
-		if ( mouths.has( r * columns + c ) ) continue;
 		// (One across the shore is cut off along it, with its quay, beach or rocks: shore.js.)
 		if ( shore.mixed( r, c ) ) continue;
 		index.push( a, d, b, b, d, e );
@@ -845,9 +824,11 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	};
 
 	let roadNumber = 0;
-	for ( const [ line, width, kind, heights, deckWalks, ramp ] of city.roads ) {
+	for ( const [ line, width, kind, heights, deckWalks, ramp, bored ] of city.roads ) {
 
 		roadNumber ++;
+		// (A tunnel's own road is laid with its walls: tunnels.js.)
+		if ( bored === 1 || bored === 3 ) continue;
 		// This street's junctions: where, and how far from each its lines stop.
 		const junctions = [];
 		if ( kind !== 'path' && width >= 7 && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
@@ -2520,11 +2501,15 @@ function pointsOf( roads, paths ) {
 
 }
 
+// (Not the tunnels: what's over one stands on the ground there. The very same roads, not copies of
+// them: pointsOf knows a list it's made before by its roads, and each one is 25 MB in Vancouver.)
+const overground = roads => roads.filter( road => road[ 6 ] !== 1 && road[ 6 ] !== 3 );
+
 // The nearest point of a road (not a path) to a spot, within `reach` m: [ east, north, the road's
 // width, its direction there (east, north) ], or null.
 export function roadIndex( city ) {
 
-	const { cells, list } = pointsOf( city.roads, false );
+	const { cells, list } = pointsOf( overground( city.roads ), false );
 	// (`byEdge`: the road whose edge is nearest, not whose middle is: the street a thing at a kerb
 	// stands on, where a lane or a narrower street's middle is nearer.)
 	return ( x, y, reach = 20, byEdge = false ) => {
@@ -2561,7 +2546,7 @@ export function roadIndex( city ) {
 // rule for what gives way to a road: trees, furniture, pitches, gardens and yards all ask this).
 export function roadGrid( city ) {
 
-	const { cells, list, widest } = pointsOf( city.roads, true );
+	const { cells, list, widest } = pointsOf( overground( city.roads ), true );
 	return ( x, y, margin = 0.3 ) => {
 
 		const r = Math.ceil( ( widest + margin ) / 8 );

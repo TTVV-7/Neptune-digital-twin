@@ -1,6 +1,6 @@
 import { DoubleSide, Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
-import { buildParkades, fitParkade, MAX } from './parkade.js';
+import { buildParkades, fitParkade, MOST } from './parkade.js';
 
 // The ways into the car parks:
 // - at each car park entrance OpenStreetMap has (make-extras.py's `entrances`), on the wall of the
@@ -93,7 +93,7 @@ export function roofWays( footprints, at, { built = () => false, roadsNear = () 
  * @param footprints build.js's footprints
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; onWalk streets.js's walkTest
  */
-export function buildParking( extras, at, footprints, { built = () => false, roadsNear = () => false, nearestRoad = () => null, onWalk = null, skip = null, near = [ 0, 0 ] } = {} ) {
+export function buildParking( extras, at, footprints, { built = () => false, roadsNear = () => false, nearestRoad = () => null, onWalk = null, skip = null, near = [ 0, 0 ], below = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'parking';
@@ -152,11 +152,21 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 	const under = [];
 	for ( const entry of [ ...found ].sort( ( a, b ) => Math.hypot( a.best.qx - near[ 0 ], a.best.qy - near[ 1 ] ) - Math.hypot( b.best.qx - near[ 0 ], b.best.qy - near[ 1 ] ) ) ) {
 
-		if ( under.length >= MAX ) break;
+		if ( under.length >= MOST ) break;
 		const { best, ox, oy } = entry;
 		// (Not two under one building, where their halls would cross.)
 		if ( under.some( u => u.f === best.f ) ) continue;
 		const hall = fitParkade( { ...best, ox, oy, half: best.wide / 2 } );
+		// (Nor through a tunnel or a station: every few metres of it, down both its levels.)
+		if ( hall && below ) {
+
+			const deep = 17 + hall.deep, ground = at( best.qx, best.qy );
+			let hit = false;
+			for ( let w = 2; w <= deep && ! hit; w += 3 ) for ( let l = w < 17 ? - 3 : hall.shift - hall.wide / 2; l <= ( w < 17 ? 3 : hall.shift + hall.wide / 2 ) && ! hit; l += 3 ) for ( const h of [ - 1, - 4, - 7 ] ) if ( below( best.qx + best.ux * l - ox * w, best.qy + best.uy * l - oy * w, ground + h ) ) hit = true;
+			if ( hit ) continue;
+
+		}
+
 		if ( hall ) under.push( entry.under = { qx: best.qx, qy: best.qy, ux: best.ux, uy: best.uy, ox, oy, half: best.wide / 2, hall, f: best.f } );
 
 	}

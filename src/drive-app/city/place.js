@@ -4,6 +4,7 @@ import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
+import { letUnder, planUnderground, underRecord } from './underground.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 
@@ -56,6 +57,8 @@ const PATHS = { footway: 2.5, cycleway: 3, path: 2.5, bridleway: 2.5, steps: 2.5
 const TYPICAL = { house: 7, detached: 7, semidetached_house: 7, terrace: 8, garage: 3, garages: 3, shed: 3, hut: 3, kiosk: 3, cabin: 4, roof: 0, carport: 0, canopy: 0, apartments: 12, commercial: 12, retail: 8, office: 20, hotel: 25, industrial: 9, warehouse: 9, church: 15, school: 10 };
 const STYLES = [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'concrete_office', 'stucco_apartments', 'brick_red', 'brick_brown', 'shopfront', 'house_siding', 'house_stucco', 'industrial', 'civic', 'shed', 'plain' ];
 // ?walls=0: buildings as they were before the world's parts had their own (regions.js).
+// ?under=0: nothing under the ground.
+const UNDER = /[?&]under=0/.test( globalThis.location?.search ?? '' );
 const PLAIN = /[?&]walls=0/.test( globalThis.location?.search ?? '' );
 // ('plain': bare stone or steel with no windows, a bridge's towers: pylons.)
 const TINTS = {
@@ -345,7 +348,7 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ) } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -790,7 +793,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
-	const roads = [], gone = new Set(), decked = [], bored = [], deckNames = new Map(), suspended = [];
+	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	let nearest = null;
 	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
@@ -878,6 +881,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		try { return JSON.parse( p.level_rules ).find( r => ! r.between || r.between[ 0 ] <= mid && mid <= r.between[ 1 ] )?.value ?? null; } catch { return null; }
 
 	};
+	// (A tunnel's own name, where its road has a name as well.)
+	const tunnelName = p => {
+
+		try { return JSON.parse( p.names ?? '{}' ).rules?.map( rule => rule.value ).find( v => /tunnel|underpass|unterführung/i.test( v ?? '' ) ) ?? nameOf( p ); } catch { return nameOf( p ); }
+
+	};
 	const onlyOneWay = p => {
 
 		if ( ! p.access_restrictions?.includes( 'denied' ) ) return 0;
@@ -896,9 +905,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( type === 2 && p.subtype === 'rail' ) {
 
 			const kind = p.class ?? 'unknown', own = p.rail_flags ?? '';
-			if ( ! ( kind === 'tram' || kind === 'standard_gauge' || kind === 'light_rail' || kind === 'narrow_gauge' || kind === 'unknown' ) ) continue;
-			if ( flags ? flags.tunnel || flags.bridge : share( own, 'is_tunnel' ) > 0.3 || share( own, 'is_bridge' ) > 0.3 ) continue;
+			if ( ! ( kind === 'tram' || kind === 'subway' || kind === 'standard_gauge' || kind === 'light_rail' || kind === 'narrow_gauge' || kind === 'unknown' ) ) continue;
 			if ( /is_abandoned|is_disused|is_under_construction/.test( own ) ) continue;
+			// (Underground: underground.js. Not a freight yard's or a mine's nameless sidings.)
+			if ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
+			if ( flags ? flags.bridge : share( own, 'is_bridge' ) > 0.3 ) continue;
 			net.push( { line, deck: false, level: 0, path: false, rail: true, width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
 			continue;
@@ -920,9 +931,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( p.subclass === 'crosswalk' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) crosswalks.push( dm( piece ) );
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
 		const mapped = width;
-		if ( ! tunnel ) net.push( { line, deck: bridge, level: levelOf( p, flags?.mid ?? 0.5 ) ?? ( bridge ? 1 : 0 ), path: !! path, rail: false, width, rise: bridge ? riseOf( nameOf( p ) ) : 0 } );
-		const way = tunnel ? - 1 : net.length - 1;
-		for ( const whole of clipLine( bridge || tunnel ? densify( line, 20 ) : line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
+		if ( tunnel ) { tunnels.push( { line, kind: path ? 'path' : 'road', half: path ? 2 : width / 2 + 1.2, width, cls: path ? 'path' : /^(motorway|trunk|primary|secondary)$/.test( kind ) ? 'major' : 'minor', oneway: path || kind === 'service' ? 0 : onlyOneWay( p ), level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: tunnelName( p ) } ); continue; }
+		net.push( { line, deck: bridge, level: levelOf( p, flags?.mid ?? 0.5 ) ?? ( bridge ? 1 : 0 ), path: !! path, rail: false, width, rise: bridge ? riseOf( nameOf( p ) ) : 0 } );
+		const way = net.length - 1;
+		for ( const whole of clipLine( bridge ? densify( line, 20 ) : line, - half, - half, half, half ) ) for ( const piece of runs( whole ) ) {
 
 			// An old town's lane is as wide as its houses leave it, whatever its class says: with
 			// sidewalks (2.5 m a side from 6 m up) where they fit, without where they don't.
@@ -936,15 +948,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			for ( let i = 1; i < piece.length; i ++ ) length += Math.hypot( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] );
 			if ( length < 1 ) continue;
 			const cls = path ? 'path' : kind === 'motorway' || kind === 'trunk' || kind === 'primary' || kind === 'secondary' ? 'major' : 'minor';
-			if ( tunnel ) bored.push( roads.length );
-			else if ( bridge ) { decked.push( roads.length ); deckNames.set( roads.length, nameOf( p ) ); }
+			if ( bridge ) { decked.push( roads.length ); deckNames.set( roads.length, nameOf( p ) ); }
 			const oneway = path || kind === 'service' ? 0 : onlyOneWay( p );
 			if ( oneway < 0 ) piece.reverse();
 			pieceOf[ roads.length ] = way;
 			roads.push( [ dm( piece ), width, cls ] );
 			if ( oneway ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, 16 ];
 			// Where a drive starts: on the street nearest the middle.
-			if ( ! path && ! tunnel && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
+			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
 				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2;
 				let d = Math.hypot( mx, my ) + ( kind === 'unknown' ? 60 : 0 );
@@ -965,6 +976,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The stations of the trains (underground.js).
+	const stations = [];
+	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && /^(subway_station|railway_station|railway_halt)$/.test( p.class ?? '' ) ) stations.push( { x: at[ 0 ], y: at[ 1 ], name: nameOf( p ) } );
+	// (All a listed city wants of this: scripts/make-under.mjs.)
+	if ( mapped ) return mapped( { tunnels, stations, streets: net, read: read14 } );
 	// (A track along in a street is a streetcar's, whatever it's called.)
 	const paved = inStreet( rails, roads );
 	trams.push( ...rails.filter( ( _, i ) => paved[ i ] ) );
@@ -1182,7 +1198,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	raiseBridges();
 	counts.bridges = deckBridges();
 	const notHere = pylons();
-	counts.tunnels = deckBridges( bored, true );
+	const under = goUnder();
 
 	// Streets cut level across, as they're built: the ground within a street's width and sidewalks
 	// of its middle is brought to the height of its middle there, and eased back to the hillside
@@ -1199,7 +1215,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			return top + ( low - top ) * fr;
 
 		};
-		const skip = new Set( [ ...decked, ...bored ] );
+		const skip = new Set( decked );
 		roads.forEach( ( [ line, width, cls ], index ) => {
 
 			if ( cls === 'path' || skip.has( index ) ) return;
@@ -1248,7 +1264,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const more = new Map();
 			for ( const [ type, line, p ] of ways.layers.segment ?? [] ) {
 
-				if ( type !== 2 || p.subtype !== 'road' || PATHS[ p.class ] || ! /is_bridge/.test( p.road_flags ?? '' ) ) continue;
+				if ( type !== 2 || p.subtype !== 'road' || PATHS[ p.class ] || ! /is_bridge|is_tunnel/.test( p.road_flags ?? '' ) ) continue;
 				for ( const [ [ x, y ], [ bx, by ] ] of [ [ line[ 0 ], line[ 1 ] ], [ line[ line.length - 1 ], line[ line.length - 2 ] ] ] ) {
 
 					// (The tile a step on from its end.)
@@ -1274,9 +1290,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
-	// The bridges' heights (decks.js), and the ramps up to them: each piece of a bridge takes its deck's
-	// height at its points, and a street that has to climb to one becomes a deck on walls (road[ 5 ]).
-	function raiseBridges() {
+	// The ground's height anywhere the map was read, in this square or past it.
+	function groundOf() {
 
 		const cell = ( x, y ) => Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) );
 		const within = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
@@ -1289,11 +1304,25 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			return top + ( low - top ) * fr;
 
 		};
-		const made = deckHeights( net, {
-			ground: lie,
-			wet: ( x, y ) => within( x, y ) ? kinds[ cell( x, y ) ] === SEA : lie( x, y ) < 0.6,
-			open: ( x, y ) => [ [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].some( ( [ dx, dy ] ) => { const [ la, lo ] = unproject( x + dx, y + dy ); return ! seen.has( `14,${ Math.floor( tileX( lo, 14 ) ) },${ Math.floor( tileY( la, 14 ) ) }` ); } ),
-		} );
+		return { lie, wet: ( x, y ) => within( x, y ) ? kinds[ cell( x, y ) ] === SEA : lie( x, y ) < 0.6 };
+
+	}
+
+	// Whether the map was read there at all.
+	function read14( x, y ) {
+
+		const [ la, lo ] = unproject( x, y );
+		return seen.has( `14,${ Math.floor( tileX( lo, 14 ) ) },${ Math.floor( tileY( la, 14 ) ) }` );
+
+	}
+
+	// The bridges' heights (decks.js), and the ramps up to them: each piece of a bridge takes its deck's
+	// height at its points, and a street that has to climb to one becomes a deck on walls (road[ 5 ]).
+	function raiseBridges() {
+
+		const { lie, wet } = groundOf();
+		const made = deckHeights( net, { ground: lie, wet, open: ( x, y ) => [ [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].some( ( [ dx, dy ] ) => ! read14( x + dx, y + dy ) ) } );
+		made.heights.forEach( ( whole, id ) => { net[ id ].raised = whole; } );
 		counts.crossings = made.crossings;
 		counts.tight = made.tight;
 		counts.ramps = 0;
@@ -1330,8 +1359,38 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
-	// The tunnels' heights, and which bridges are hung (their heights are raiseBridges' already).
-	function deckBridges( list = decked, tunnel = false ) {
+	// The tunnels and the subway (underground.js): the roads through them go in with the others, at their
+	// own depths (road[ 6 ]: 1), and so do the ramps let into the streets that lead down to them (2);
+	// the tracks, the stations and the ways down to those come back for tunnels.js.
+	function goUnder() {
+
+		if ( UNDER ) return null;
+		const { lie, wet } = groundOf();
+		const plan = planUnderground( {
+			tunnels, stations, buildings, ground: lie, wet, inside: read14,
+			streets: net.map( way => ( { ...way, raised: way.raised ? ( x, y ) => { let d = Infinity, h = 0; way.raised.line.forEach( ( [ px, py ], i ) => { const v = Math.hypot( px - x, py - y ); if ( v < d ) { d = v; h = way.raised.y[ i ]; } } ); return h - lie( x, y ); } : null } ) ),
+		} );
+		counts.under = plan.count;
+		const made = underRecord( plan, tunnels, half, half );
+		roads.push( ...made.roads );
+		Object.assign( lanes, made.lanes );
+		// (No room for a tunnel there. A short road's stays as a street across; a long one, or a
+		// footpath's, isn't drawn.)
+		for ( const id of made.shut ) {
+
+			const { line, kind, width, cls } = tunnels[ id ];
+			let length = 0;
+			for ( let i = 1; i < line.length; i ++ ) length += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
+			if ( length <= 90 && kind === 'road' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) roads.push( [ dm( piece ), width, cls ] );
+
+		}
+
+		return letUnder( made, roads, rails, lanes );
+
+	}
+
+	// Which bridges are hung (their heights are raiseBridges' already).
+	function deckBridges( list = decked ) {
 
 		const ground = ( x, y ) => {
 
@@ -1358,21 +1417,6 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 		} );
-		// A tunnel with no hill over it (an underpass in a flat town, a tunnel under a river: the map has
-		// no depth for either) would stand on the ground as a long bare box.
-		const shallow = run => {
-
-			let over = - Infinity;
-			for ( const k of run ) {
-
-				const [ line, , , base ] = roads[ list[ k ] ];
-				for ( let i = 0; i < line.length; i += 2 ) over = Math.max( over, ground( line[ i ] / 10, line[ i + 1 ] / 10 ) - base[ i / 2 ] / 10 );
-
-			}
-
-			return over < 5.5;
-
-		};
 		const groups = new Map();
 		list.forEach( ( _, k ) => { const r = root( k ); if ( ! groups.has( r ) ) groups.set( r, [] ); groups.get( r ).push( k ); } );
 		let made = 0;
@@ -1396,34 +1440,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 			if ( ! ends.length ) continue;
-			if ( tunnel ) for ( const k of run ) {
-
-				const road = roads[ list[ k ] ], line = road[ 0 ], out = [];
-				for ( let i = 0; i < line.length; i += 2 ) {
-
-					const x = line[ i ] / 10, y = line[ i + 1 ] / 10;
-					const near = ends.map( ( [ ex, ey, g ] ) => [ Math.hypot( x - ex, y - ey ), g ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] );
-					const base = near.length > 1 && near[ 0 ][ 0 ] + near[ 1 ][ 0 ] > 0 ? ( near[ 0 ][ 1 ] * near[ 1 ][ 0 ] + near[ 1 ][ 1 ] * near[ 0 ][ 0 ] ) / ( near[ 0 ][ 0 ] + near[ 1 ][ 0 ] ) : near[ 0 ][ 1 ];
-					// (Straight from portal to portal, under whatever's over it.)
-					out.push( Math.round( base * 10 ) );
-
-				}
-
-				road[ 3 ] = out;
-				road[ 4 ] = null; road[ 5 ] = 0; road[ 6 ] = 1;
-
-			}
-
-			if ( tunnel && shallow( run ) ) {
-
-				// (A short one stays as a street across; a long one, or a footpath's, isn't drawn.)
-				for ( const k of run ) { const road = roads[ list[ k ] ]; road.length = 3; if ( length > 90 || road[ 2 ] === 'path' ) gone.add( road ); }
-				continue;
-
-			}
-
 			made ++;
-			if ( ! tunnel ) hang( run, ends, length );
+			hang( run, ends, length );
 
 		}
 
@@ -1685,12 +1703,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The ways into car parks (parking.js).
+	const entrances = [];
+	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
 	const start = nearest ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended,
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances,
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
