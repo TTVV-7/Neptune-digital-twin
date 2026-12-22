@@ -175,6 +175,16 @@ function wideMap( renderer, toward ) {
 	const drawnSun = new Vector3(), drawnAt = new Vector3( Infinity, 0, 0 ), middle = new Vector3(), ahead = new Vector3();
 	const bias = new Matrix4().set( 0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1 );
 	const roots = [];
+	// (Cleared once at the start: a graphics card won't draw what reads a shadow map that's never been drawn.)
+	{
+
+		const before = renderer.getRenderTarget();
+		renderer.setRenderTarget( target );
+		renderer.clear();
+		renderer.setRenderTarget( before );
+
+	}
+
 	let last = - Infinity;
 	const counts = { redraws: 0, meshes: 0, calls: 0, triangles: 0 };
 

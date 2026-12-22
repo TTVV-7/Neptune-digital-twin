@@ -1585,6 +1585,7 @@ renderer.setAnimationLoop( time => {
 	}
 	if ( view.hidden ) return;
 	if ( ! quality.drawing ) return;
+	shade.update( camera, city, outskirts );
 	if ( look ) look.render();
 	else renderer.render( scene, camera );
 	view.drawn ++;
