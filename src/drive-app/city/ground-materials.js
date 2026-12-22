@@ -1,5 +1,6 @@
 import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
+import { flatGround } from './styles.js';
 
 // What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
 // its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
@@ -78,6 +79,7 @@ export function loadGround() {
 const GLSL = /* glsl */`
 ${ TOUCH ? '#define GROUND_SMALL' : '' }
 uniform highp sampler2DArray groundTiles;
+uniform float flatGround;
 varying vec3 vGroundAt;
 // (No sin() of big numbers: not every graphics card agrees on those.)
 float gHash( vec2 p ) {
@@ -99,7 +101,7 @@ float gLine( vec2 p ) {
 	return abs( n - 0.5 ) / max( length( slope ), 0.25 );
 }
 // One of the pictures, \`size\` m to the tile, off a spot in metres.
-#define G_TILE( at, size, layer ) textureGrad( groundTiles, vec3( ( at ) / ( size ), layer ), gdx / ( size ), gdy / ( size ) )
+#define G_TILE( at, size, layer ) textureGrad( groundTiles, vec3( ( at ) / ( size ), layer ), gdx * flatGround / ( size ), gdy * flatGround / ( size ) )
 // Its light and dark on a colour, \`k\` of it (1: all), and its warm and cool.
 vec3 gLit( vec3 c, vec4 tile, float k, float warm ) {
 	float w = ( tile.a - 0.5 ) * 0.7 * warm;
@@ -119,7 +121,7 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, uniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() } } );
+		Object.assign( shader.uniforms, uniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() }, flatGround } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>\nvarying vec3 vGroundAt;\n${ attributes }` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvGroundAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n${ vertex }` );
