@@ -89,6 +89,16 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 	const bump = Math.min( 40, Math.max( 0, above[ Math.floor( above.length * 0.9 ) ] ?? 0 ) );
 	const columns = Math.round( 2 * reach / spacing ) + 1, rows = columns, raw = new Float32Array( columns * rows );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) raw[ r * columns + c ] = real( latAt( reach - r * spacing ), lonAt( - reach + c * spacing ) );
+	// (Here and there a picture has a needle standing in it: no spot is far above the third highest round it.)
+	const given = raw.slice(), round = new Float32Array( 8 );
+	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
+
+		const i = r * columns + c;
+		[ i - columns - 1, i - columns, i - columns + 1, i - 1, i + 1, i + columns - 1, i + columns, i + columns + 1 ].forEach( ( j, k ) => { round[ k ] = given[ j ]; } );
+		raw[ i ] = Math.min( given[ i ], round.sort()[ 5 ] + spacing * 0.6 );
+
+	}
+
 	const heights = new Float32Array( columns * rows );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
