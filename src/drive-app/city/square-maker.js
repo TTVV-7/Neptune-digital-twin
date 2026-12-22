@@ -92,6 +92,8 @@ export function makePlace( place, progress, lookFor ) {
 	const first = main.ask( { open: { ...place, only: TWO ? 'ground' : null } }, { progress, city: hear } );
 	first.catch( refuse );
 	const shapes = TWO ? Promise.all( [ first, map.then( ( { city } ) => wallsOf( { city, look: lookFor( city ) } ) ) ] ).then( halves => joined( ...halves ) ) : first.then( ( { made } ) => made );
+	// (Where the map fails too, that's the one heard of.)
+	shapes.catch( () => {} );
 	return { map, shapes };
 
 }
