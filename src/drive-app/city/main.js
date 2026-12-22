@@ -17,7 +17,7 @@ import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { buildHarbour } from './harbour.js';
-import { buildTraffic } from './traffic.js';
+import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
@@ -678,7 +678,7 @@ driver.onWall = ( into, wall ) => {
 // A game controller (gamepad.js): after the above, whose onWall it adds its rumble to.
 const gamepad = createGamepad( { driver, game, card: keysCard } );
 
-// Smash enough and the police come after you (chase.js), unless the menu's switch is off.
+// Smash enough and the police come after you (chase.js), if the menu's switch is on.
 const chase = startChase( {
 	parent: scene, camera, driver, hud, stars: $( 'wanted' ), small: touch, shadows, hurt: hurtCar,
 	ground: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, traffic: () => city?.traffic?.cars ?? [], afloat: () => float.on,
@@ -690,6 +690,9 @@ const coach = createCoach( {
 } );
 $( 'police' ).checked = chase.on;
 $( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
+// Other cars on the streets (traffic.js), if they're wanted.
+$( 'traffic' ).checked = trafficOn();
+$( 'traffic' ).addEventListener( 'change', e => switchTraffic( e.currentTarget.checked ) );
 
 // Things knocked over (smash.js) pay as landed tricks do, a moment's worth together: a row of bins
 // is one line, and a bin, a table and a parked car at once are a combo.

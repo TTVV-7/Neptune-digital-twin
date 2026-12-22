@@ -182,8 +182,10 @@ describe( 'in the city', { skip: process.env.TEST_SUMS_ONLY === '1' }, () => {
 		await tap( 12 );
 		assert.equal( await get( () => document.activeElement.id ), 'police' );
 		await tap( 0 );
-		assert.equal( await get( () => document.getElementById( 'police' ).checked ), false );
+		assert.equal( await get( () => document.getElementById( 'police' ).checked ), true );
 		await tap( 0 );
+		await tap( 12 );
+		assert.equal( await get( () => document.activeElement.id ), 'traffic' );
 		await tap( 12 );
 		assert.equal( await get( () => document.activeElement.id ), 'ride' );
 		const ride = await get( () => document.activeElement.selectedIndex );

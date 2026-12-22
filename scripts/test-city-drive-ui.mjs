@@ -223,6 +223,28 @@ test( 'the time of day changes, and the city lights up at night', async () => {
 
 } );
 
+// Traffic's off until it's switched on in the menu, and off again it's gone at once.
+test( 'the streets are empty of traffic until the menu\'s switch is on', async () => {
+
+	const count = () => page.evaluate( () => window.cityDrive.city.traffic.cars.filter( car => car.on ).length );
+	const clock = () => page.evaluate( () => window.cityDrive.city.traffic.clock );
+	const flick = () => page.evaluate( () => document.getElementById( 'traffic' ).click() );
+	const was = await clock();
+	assert.equal( await page.evaluate( () => document.getElementById( 'traffic' ).checked ), false );
+	assert.equal( await count(), 0 );
+	await page.waitForFunction( was => window.cityDrive.city.traffic.clock > was, was, { timeout: 60000 } );
+	assert.equal( await count(), 0, 'the lights go on without it' );
+	await flick();
+	await page.waitForFunction( () => window.cityDrive.city.traffic.cars.filter( car => car.on ).length > 5, null, { timeout: 60000 } );
+	assert.equal( await page.evaluate( () => localStorage.getItem( 'city-traffic' ) ), 'on' );
+	await shot( 'traffic-on' );
+	await flick();
+	await page.waitForFunction( () => window.cityDrive.city.traffic.cars.every( car => ! car.on ), null, { timeout: 60000 } );
+	// (The cars' own meshes: a crash's bits have theirs in the group too.)
+	assert.equal( await page.evaluate( () => window.cityDrive.city.traffic.group.children.some( mesh => mesh.geometry?.attributes.drive && mesh.visible ) ), false );
+
+} );
+
 // The police (chase.js), stepped by hand along Robson Street: software rendering is too slow to be
 // chased in.
 test( 'smashing enough brings the police; standing beside them, you\'re busted, and far off, they\'re lost', async () => {
@@ -246,7 +268,13 @@ test( 'smashing enough brings the police; standing beside them, you\'re busted, 
 
 		};
 
-		const out = {};
+		// Nobody comes until they're switched on, in the menu.
+		const out = { first: chase.on };
+		chase.heat( 3000 );
+		go( 10, 1 );
+		out.unasked = chase.state.on;
+		document.getElementById( 'police' ).click();
+		along = - 150;
 		chase.reset();
 		go( 15, 8 );
 		chase.heat( 300 );
@@ -282,6 +310,7 @@ test( 'smashing enough brings the police; standing beside them, you\'re busted, 
 		return out;
 
 	} );
+	assert.deepEqual( [ run.first, run.unasked ], [ false, false ], 'off to start with' );
 	assert.equal( run.little, false, 'a bin or two is nobody\'s business' );
 	assert.ok( run.chased.on && run.chased.cars >= 1 && run.chased.shown, JSON.stringify( run.chased ) );
 	assert.deepEqual( run.busted, { busts: 1, on: false, mult: 1 } );
