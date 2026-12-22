@@ -10,7 +10,7 @@ const key = ( cx, cy ) => ( cx + 32768 ) * 65536 + cy + 32768;
 export function streetLines( roads ) {
 
 	const cells = new Map();
-	for ( const [ flat, width, kind ] of roads ) {
+	for ( const [ flat, width, kind, , , , bored ] of roads ) {
 
 		// (Footpaths aren't driven along, nor lanes too narrow to be a street.)
 		if ( kind === 'path' || width < 3 ) continue;
@@ -19,7 +19,7 @@ export function streetLines( roads ) {
 			const ax = flat[ i ] / 10, ay = flat[ i + 1 ] / 10, bx = flat[ i + 2 ] / 10, by = flat[ i + 3 ] / 10;
 			const length = Math.hypot( bx - ax, by - ay );
 			if ( length < 0.05 ) continue;
-			const piece = { ax, ay, ux: ( bx - ax ) / length, uy: ( by - ay ) / length, length, width };
+			const piece = { ax, ay, ux: ( bx - ax ) / length, uy: ( by - ay ) / length, length, width, bored: bored ?? 0 };
 			let last = null;
 			for ( let s = 0; ; s = Math.min( length, s + CELL / 2 ) ) {
 
@@ -43,7 +43,8 @@ export function streetLines( roads ) {
 
 	// The streets within `reach` m of ( x, y ), each { east, north, distance, heading, width }: the
 	// nearest spot on its middle line and the way it runs there (°, either way round).
-	function around( x, y, reach ) {
+	// (`under`: the ride's in a tunnel, or on a ramp down to one: those only; else, all but the tunnels.)
+	function around( x, y, reach, under = false ) {
 
 		const found = [], seen = new Set();
 		const r = Math.ceil( reach / CELL ), cx = Math.floor( x / CELL ), cy = Math.floor( y / CELL );
@@ -51,6 +52,7 @@ export function streetLines( roads ) {
 
 			if ( seen.has( piece ) ) continue;
 			seen.add( piece );
+			if ( under ? ! piece.bored : piece.bored === 1 ) continue;
 			const { ax, ay, ux, uy, length, width } = piece;
 			const s = Math.min( length, Math.max( 0, ( x - ax ) * ux + ( y - ay ) * uy ) );
 			const east = ax + ux * s, north = ay + uy * s;
@@ -77,10 +79,10 @@ export function alongside( heading, street ) {
 
 // How far off (°) the street under the car runs from the way it faces, or null: of the streets it's
 // on, the one it's lined up with best, so crossing another at a junction doesn't turn it.
-export function streetWay( lines, east, north, heading, within ) {
+export function streetWay( lines, east, north, heading, within, under = false ) {
 
 	let best = null;
-	for ( const street of lines.around( east, north, 14 ) ) {
+	for ( const street of lines.around( east, north, 14, under ) ) {
 
 		if ( street.distance > street.width / 2 + 1 ) continue;
 		const off = alongside( heading, street.heading );
@@ -94,10 +96,10 @@ export function streetWay( lines, east, north, heading, within ) {
 
 // Where R could put the car: on the streets round it, nearest first, on the right-hand side, facing
 // the way along nearest to how it faced ([ { east, north, heading } ]).
-export function backOnStreet( lines, east, north, heading, reach = 160 ) {
+export function backOnStreet( lines, east, north, heading, under = false, reach = 160 ) {
 
 	// (Well past the nearest few: a long ride may not fit in the lane right beside it.)
-	return lines.around( east, north, reach ).slice( 0, 24 ).map( street => {
+	return lines.around( east, north, reach, under ).slice( 0, 24 ).map( street => {
 
 		const way = heading + alongside( heading, street.heading );
 		const rad = way * Math.PI / 180;

@@ -90,9 +90,9 @@ export function unpackPlace( buffer ) {
 export function startNear( { roads }, east, north ) {
 
 	let best = null, least = Infinity;
-	for ( const [ flat, width, kind ] of roads ) {
+	for ( const [ flat, width, kind, , , , bored ] of roads ) {
 
-		if ( kind === 'path' || width < 5.5 ) continue;
+		if ( bored || kind === 'path' || width < 5.5 ) continue;
 		for ( let i = 0; i + 3 < flat.length; i += 2 ) {
 
 			const mx = ( flat[ i ] + flat[ i + 2 ] ) / 20, my = ( flat[ i + 1 ] + flat[ i + 3 ] ) / 20, d = Math.hypot( mx - east, my - north );

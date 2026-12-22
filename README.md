@@ -947,6 +947,22 @@ that covers its box; outside southern BC and Alberta, `--dem` takes another elev
 file or URL (USGS 3DEP in the US, Copernicus GLO-30 anywhere), or leave it out for flat ground.
 `npm run test:city-drive-ui` drives it in a browser.
 
+What's under the ground is there to drive too, wherever the map has it: road tunnels with the ramps
+down to them, ways under a street on foot, the subway's tunnels (its trains stop at each platform, and
+short of you if you're on their track), its stations, each with a way down from the street, and
+car parks, a second level under the bigger ones. The map only says which stretches are tunnels, so
+`underground.js` works out how deep each runs and where its ramps go, `tunnels.js` builds them and
+cuts the ground open for the ramps, `below.js` is the light, the camera and what the car can hit in
+there, `metro.js` the trains and `parkade.js` the car parks. A place built in the browser works its
+own out as it's built; a listed city has it in a file, made once from Overture's map (about 12 s):
+
+```bash
+node scripts/make-under.mjs vancouver
+```
+
+`?under=0` leaves it all out, `npm run test:city-underground` tests it, and
+`node scripts/shots-under.mjs <folder> "city=vancouver" mouth,road,hall,train,park` takes pictures of it.
+
 **Driving with others**: everyone else driving the same area (about 11 km across) shows up live as a
 ghost car you pass straight through, with their nickname, ride and Garage look (underglow too);
 **Invite friends** makes a party link (`/?party=CODE`) that brings friends to you anywhere, on any world,
