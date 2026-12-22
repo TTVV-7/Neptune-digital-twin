@@ -109,7 +109,16 @@ test( 'an old advert is painted only on a side wall that shows: over a lower hou
 	for ( let k = 0; k < 40; k ++ ) {
 
 		const tall = house( 15, 40, 33, 48, 24 ), row = [ ...Array.from( { length: k }, () => house( 200, 200, 203, 203, 3 ) ), tall, house( 15, 48, 33, 56, 11 ), house( 15, 32, 33, 40, 24 ) ];
-		for ( const { painted: it, f } of place( null, row ) ) if ( it ) { painted ++; assert.equal( f, tall ); assert.ok( it.from > 11 && it.to < 24 && it.to - it.from >= 3 && it.deep < 18 ); }
+		for ( const { painted: it, f } of place( null, row ) ) if ( it ) {
+
+			// ( The tall one's shows over the lower house's roof. The last house's other side has nothing by it. )
+			if ( f === tall ) { painted ++; assert.ok( it.from > 11, 'over the lower roof' ); } else assert.ok( f.p[ 0 ].y === 32 && it.from < 11, 'on its open side' );
+			assert.ok( it.to < 24 && it.to - it.from >= 3 && it.deep < 18 );
+
+		}
+		// Between two as high as each other there's no wall to see.
+		const level = place( null, [ ...row.slice( 0, k ), house( 15, 24, 33, 32, 24 ), tall, house( 15, 32, 33, 40, 24 ), house( 15, 48, 33, 56, 24 ) ] );
+		assert.ok( level.every( ( { painted: it, f } ) => ! it || ( f !== tall && f.p[ 0 ].y !== 32 ) ) );
 		// The same house on a corner: its side is a front.
 		for ( const it of place( null, [ ...Array.from( { length: k }, () => house( 200, 200, 203, 203, 3 ) ), house( 15, 9, 33, 17, 24 ), house( 15, 17, 33, 25, 24 ) ] ) ) assert.ok( ! it.painted || it.f.p[ 0 ].y > 10 );
 
