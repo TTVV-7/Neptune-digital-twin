@@ -208,7 +208,8 @@ test( 'the time of day changes, and the city lights up at night', async () => {
 	const names = [];
 	for ( let i = 0; i < 5; i ++ ) {
 
-		await page.click( '#time' );
+		// (Pressed by the page itself: a mouse's click waits on frames, which software draws too slowly.)
+		await page.evaluate( () => document.getElementById( 'time' ).click() );
 		names.push( ( await sky() ).name );
 
 	}
