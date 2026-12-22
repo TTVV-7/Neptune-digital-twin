@@ -91,7 +91,7 @@ export function lookOf( front ) {
 	return {
 		type, top, awning: awning ? mine?.awning ?? pick( [ ...kind.shapes ], r( 11 ) ) : null, body, frame, board, ink, cloth, clothInk: cloths, glass, lit, post, hall, iron,
 		// The glass goes up to the board, or under an awning to about the same height.
-		high: top - ( iron ? 0.62 : boardHigh + 0.12 ), boardHigh,
+		high: top - ( iron ? 0.96 : boardHigh + 0.12 ), boardHigh,
 		face: body === 'iron' ? pick( IRON, hash( f.index * 5 + f.p.length * 3 + 1 ) ) : body === 'tile' ? pick( TILES, r( 12 ) ) : body === 'brick' ? pick( BRICKS, r( 12 ) ) : body === 'stone' ? pick( STONES, r( 12 ) ) : body === 'wood' ? frame : body === 'dark' ? 0x1b1d20 : body === 'chrome' ? 0xc9ced2 : pick( [ 0x8e8b84, 0x6f6a62, 0x3a3c3e, 0xa9a395, 0xc4bca9 ], r( 12 ) ),
 		sill: glass === GLASS.shut ? 0 : hall ? 0.1 : iron ? 0.45 : kind.sill, door: width > 5.2 && r( 13 ) < 0.45 ? width / 2 : r( 13 ) < 0.72 ? post + 0.75 : width - post - 0.75,
 		letters: ! awning && ( iron || hall || type === 'boutique' || type === 'bank' || type === 'bar' ) && r( 14 ) < 0.75, words: TRADES[ type ] ?? [], hang: ! front.round && ! fancy && r( 15 ) < ( kind.hang ?? 0.12 ),
@@ -168,7 +168,8 @@ export function drawFar( front, look, { solid, signs, glass }, words ) {
 
 		// Letters standing on the wall itself, lit from behind on some.
 		const tone = bright( band ) > 120 ? ( bright( look.ink ) > 150 ? BLACK : look.ink ) : bright( look.ink ) < 110 ? WHITE : look.ink;
-		signs.board( { a0: 0.1, a1: w - 0.1, o: stand + 0.04, y0: high + bh * 0.08, y1: top - 0.12, word: own, bg: band, ink: tone, cut: true, glow: look.hall ? 0.75 : look.iron ? 0.15 : 0.3, most: look.hall ? 0.8 : 0.62 } );
+		// ( On iron, below the cornice and its blocks: they'd hide it from the street. )
+		signs.board( { a0: 0.1, a1: w - 0.1, o: stand + 0.04, y0: look.iron ? high + 0.03 : high + bh * 0.08, y1: top - ( look.iron ? 0.42 : 0.12 ), word: own, bg: band, ink: tone, cut: true, glow: look.hall ? 0.75 : look.iron ? 0.15 : 0.3, most: look.hall ? 0.8 : look.iron ? 0.8 : 0.62 } );
 
 	} else {
 
@@ -446,8 +447,8 @@ export function drawNear( front, look, { solid } ) {
 	if ( look.iron ) {
 
 		// Cast iron: round columns with flutes, a base and a spread capital, before each post and between the panes.
-		const many = Math.max( 1, Math.round( w / 2.1 ) );
-		for ( let k = 0; k <= many && k < 7; k ++ ) {
+		const many = Math.min( 5, Math.max( 1, Math.round( w / 2.3 ) ) );
+		for ( let k = 0; k <= many; k ++ ) {
 
 			const a = Math.min( w - 0.17, Math.max( 0.17, w * k / many ) );
 			if ( Math.abs( a - door ) < 0.75 && k > 0 && k < many ) continue;
@@ -456,8 +457,8 @@ export function drawNear( front, look, { solid } ) {
 		}
 		// Small blocks under the cornice.
 		solid.paint( darker( face, 0.94 ), FINISH.satin );
-		const blocks = Math.min( 12, Math.floor( w / 0.62 ) );
-		for ( let k = 0; k < blocks; k ++ ) { const a = ( k + 0.5 ) * w / blocks; solid.box( a - 0.06, a + 0.06, out + 0.05, out + 0.36, top - 0.36, top - 0.2, 'flrb' ); }
+		const blocks = Math.min( 8, Math.floor( w / 0.7 ) );
+		for ( let k = 0; k < blocks; k ++ ) { const a = ( k + 0.5 ) * w / blocks; solid.box( a - 0.07, a + 0.07, out + 0.05, out + 0.36, top - 0.34, top - 0.2, 'flrb' ); }
 
 	} else if ( body === 'chrome' ) {
 
@@ -481,12 +482,12 @@ export function drawNear( front, look, { solid } ) {
 	if ( look.lamps && ! look.hall ) {
 
 		// Lamps on bent arms, over the sign.
-		const many = Math.min( 5, Math.max( 2, Math.round( w / 1.7 ) ) ), dark = r( 4 ) < 0.6 ? 0x1b1c1e : 0x9aa0a4;
+		const many = Math.min( look.iron ? 3 : 5, Math.max( 2, Math.round( w / 1.7 ) ) ), dark = r( 4 ) < 0.6 ? 0x1b1c1e : 0x9aa0a4;
 		for ( let k = 0; k < many; k ++ ) {
 
 			const a = ( k + 0.5 ) * w / many, y = top + 0.32, x = out + 0.62;
 			solid.paint( dark, FINISH.satin );
-			solid.box( a - 0.015, a + 0.015, off, x, y, y + 0.03, 'flrtb' );
+			solid.box( a - 0.015, a + 0.015, off, x, y, y + 0.03, 'lrb' );
 			solid.cone( a, x, y - 0.2, 0.15, y, 0.05 );
 			solid.paint( 0xffe2ae, FINISH.nightglow );
 			solid.quad( a - 0.1, x - 0.1, y - 0.19, a + 0.1, x - 0.1, y - 0.19, a + 0.1, x + 0.1, y - 0.19, a - 0.1, x + 0.1, y - 0.19, 0, 0, - 1, 0.2, 0.2 );
@@ -540,7 +541,7 @@ export function drawNear( front, look, { solid } ) {
 function column( solid, a, o, high, face ) {
 
 	solid.paint( face, FINISH.flutes );
-	const r = 0.115, sides = 5, foot = 0.42, head = high - 0.3;
+	const r = 0.12, sides = 4, foot = 0.42, head = high - 0.26;
 	for ( let k = 0; k < sides; k ++ ) {
 
 		const t0 = Math.PI * k / sides, t1 = Math.PI * ( k + 1 ) / sides, m = ( t0 + t1 ) / 2;
@@ -550,8 +551,11 @@ function column( solid, a, o, high, face ) {
 	}
 	solid.paint( face, FINISH.satin );
 	solid.box( a - 0.16, a + 0.16, o - 0.05, o + 0.17, - 0.4, foot, 'flrt' );
-	solid.box( a - 0.15, a + 0.15, o - 0.05, o + 0.16, head, head + 0.12, 'flrb' );
-	solid.box( a - 0.19, a + 0.19, o - 0.05, o + 0.2, head + 0.12, high, 'flrb' );
+	// ( Its capital spreads as it goes up. )
+	const [ a0, a1, o1 ] = [ a - 0.13, a + 0.13, o + 0.13 ], [ b0, b1, o2 ] = [ a - 0.21, a + 0.21, o + 0.21 ];
+	solid.quad( a0, o1, head, a1, o1, head, b1, o2, high, b0, o2, high, 0, 1, - 0.4, 0.3, 0.26 );
+	solid.quad( a0, o - 0.05, head, a0, o1, head, b0, o2, high, b0, o - 0.05, high, - 1, 0, - 0.4, 0.2, 0.26 );
+	solid.quad( a1, o1, head, a1, o - 0.05, head, b1, o - 0.05, high, b1, o2, high, 1, 0, - 0.4, 0.2, 0.26 );
 
 }
 
@@ -559,9 +563,9 @@ function column( solid, a, o, high, face ) {
 function inlet( solid, a, o ) {
 
 	solid.paint( 0xb08d3e, FINISH.chrome );
-	solid.box( a - 0.05, a + 0.05, o - 0.02, o + 0.08, 0.42, 0.62, 'flrtb' );
-	for ( const s of [ - 0.12, 0.03 ] ) solid.box( a + s, a + s + 0.09, o + 0.06, o + 0.17, 0.48, 0.58, 'flrtb' );
+	solid.box( a - 0.05, a + 0.05, o - 0.02, o + 0.08, 0.42, 0.62, 'flrt' );
+	for ( const s of [ - 0.12, 0.03 ] ) solid.box( a + s, a + s + 0.09, o + 0.06, o + 0.17, 0.48, 0.58, 'lrt' );
 	solid.paint( 0xa81e1e, FINISH.satin );
-	for ( const s of [ - 0.125, 0.025 ] ) solid.box( a + s, a + s + 0.1, o + 0.17, o + 0.2, 0.475, 0.585, 'flrtb' );
+	for ( const s of [ - 0.125, 0.025 ] ) solid.box( a + s, a + s + 0.1, o + 0.17, o + 0.2, 0.475, 0.585, 'flrt' );
 
 }

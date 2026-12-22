@@ -17,9 +17,9 @@ import { whole } from './slices.js';
 
 const SMALL = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How many fronts are drawn, how many of those with their small things, and how far off a real shop has its own name.
-const KEPT = SMALL ? 230 : 640, CLOSE = SMALL ? 34 : 84, NAMED = SMALL ? 70 : 110;
+const KEPT = SMALL ? 210 : 640, CLOSE = SMALL ? 28 : 84, NAMED = SMALL ? 70 : 110;
 // The four-sided pieces there's room for in each front.
-const SOLID = 30, SIGNS = 14, SMALLS = SMALL ? 70 : 128;
+const SOLID = 30, SIGNS = 14, SMALLS = SMALL ? 96 : 136;
 const CHUNK = 320; // fronts to a mesh of the solid parts: about a megabyte goes to the graphics card at once, no more
 
 // Room for `slots` fronts of `quads` pieces each, in meshes of `size` slots.
@@ -312,6 +312,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 		pools.signs = new Pool( 'shop signs', signMaterial(), kept, SIGNS, LAYOUT.signs );
 		yield;
 		pools.near = new Pool( 'shop details', solid, close, SMALLS, LAYOUT.solid );
+		yield;
 		pens = { glass: new GlassPen( pools.glass ), solid: new SolidPen( pools.solid ), signs: new SignPen( pools.signs ), near: new SolidPen( pools.near ) };
 		for ( const pool of Object.values( pools ) ) for ( const { mesh } of pool.chunks ) group.add( mesh );
 
@@ -327,6 +328,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	}
 	function detail( front ) { pens.near.on( front, front.near ); drawNear( front, front.look, { solid: pens.near } ); pools.near.done(); }
 
+	yield;
 	// The slots nobody's in.
 	const spare = Array.from( { length: kept }, ( _, i ) => kept - 1 - i ), spareNear = Array.from( { length: close }, ( _, i ) => close - 1 - i );
 	let last = - Infinity, first = ! bits;
@@ -395,6 +397,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	const cells = new Set(), key = ( e, n ) => `${ Math.round( e / 5 ) },${ Math.round( n / 5 ) }`;
 	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) cells.add( key( e + x * o, n + y * o ) );
 	const before = ( e, n ) => { for ( let x = - 5; x <= 5; x += 5 ) for ( let y = - 5; y <= 5; y += 5 ) if ( cells.has( key( e + x, n + y ) ) ) return true; return false; };
+	yield;
 	const list = fronts.map( ( { at: spot, out, right, width, room, kind, door, real, shut, type, deep, look, off: bulge, f, ground } ) => ( { at: spot, out, right, width, room, kind, door, real, shut, type, deep, off: bulge, reach: look.reach ?? 0, top: ground - f.foot + look.top, f } ) );
 	console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length } ) );
 	return {
