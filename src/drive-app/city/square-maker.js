@@ -21,19 +21,7 @@ function maker() {
 
 	const own = {
 		get busy() { return asked.size > 0; },
-		// Lets go of the worker, and all it holds. (The next ask starts another.)
-		stop() {
-
-			clearTimeout( coming );
-			worker?.terminate();
-			worker = null;
-			const waiting = [ ...asked.values() ];
-			asked.clear();
-			// (noWorker: there's none to be had, so build on the page.)
-			for ( const { reject } of waiting ) reject( Object.assign( new Error( 'stopped' ), { noWorker: dead } ) );
-
-		},
-		ask: ( message, heard = {} ) => new Promise( ( resolve, reject ) => {
+		start() {
 
 			if ( ! worker && ! dead ) try {
 
@@ -63,6 +51,22 @@ function maker() {
 
 			} catch { dead = true; worker = null; }
 
+		},
+		// Lets go of the worker, and all it holds. (The next ask starts another.)
+		stop() {
+
+			clearTimeout( coming );
+			worker?.terminate();
+			worker = null;
+			const waiting = [ ...asked.values() ];
+			asked.clear();
+			// (noWorker: there's none to be had, so build on the page.)
+			for ( const { reject } of waiting ) reject( Object.assign( new Error( 'stopped' ), { noWorker: dead } ) );
+
+		},
+		ask: ( message, heard = {} ) => new Promise( ( resolve, reject ) => {
+
+			own.start();
 			if ( dead ) { reject( Object.assign( new Error( 'no worker' ), { noWorker: true } ) ); return; }
 			asked.set( ++ id, { resolve, reject, heard } );
 			worker.postMessage( { id, ...message } );
@@ -81,6 +85,10 @@ export function stopMaking() {
 	helper.stop();
 
 }
+
+// The worker and its code fetched before there's anything to ask it, so they aren't waited for in the crowd
+// of everything else the page fetches.
+export const warmUp = () => main.start();
 
 // (What's still being made beside the last place isn't wanted any more.)
 const afresh = () => { if ( main.busy || helper.busy ) stopMaking(); };

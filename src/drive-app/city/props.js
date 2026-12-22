@@ -3,6 +3,7 @@ import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { packed } from './packed.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
@@ -54,7 +55,7 @@ let loading = null;
 
 export function loadProps() {
 
-	loading ??= Promise.all( [ new GLTFLoader().loadAsync( URL ), loadFoliage() ] ).then( ( [ gltf, foliage ] ) => {
+	loading ??= Promise.all( [ packed( new GLTFLoader() ).loadAsync( URL ), loadFoliage() ] ).then( ( [ gltf, foliage ] ) => {
 
 		// Each node's meshes (one per material), in the node's own frame.
 		const kinds = {};

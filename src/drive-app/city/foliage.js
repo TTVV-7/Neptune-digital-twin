@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Material, Mesh, MeshLambertMaterial, Quaternion, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { packed } from './packed.js';
 import { SWAY_GLSL, WIND } from './wind.js';
 
 // The city's trees and shrubs: real branches with cards of leaves on them (kit/foliage.glb, grown by
@@ -46,7 +47,7 @@ export function loadFoliage() {
 
 	if ( ! LEAVES ) return Promise.resolve( null );
 	loading ??= Promise.all( [
-		new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `${ KIT }.glb` ),
+		packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), { small: TOUCH } ).loadAsync( `${ KIT }.glb` ),
 		new TextureLoader().loadAsync( `${ KIT }${ TOUCH ? '-small' : '' }.webp` ),
 		new TextureLoader().loadAsync( `${ KIT }-far${ TOUCH ? '-small' : '' }.webp` ),
 	] ).then( ( [ gltf, leaves, far ] ) => {

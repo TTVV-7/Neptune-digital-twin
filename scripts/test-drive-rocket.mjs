@@ -232,20 +232,14 @@ describe( 'Rocket mode in the page', () => {
 
 	} );
 
-	test( 'a Supporter Pass world without the pass: the pass\'s sheet, no flight; with it, a flight', async () => {
+	test( 'Venus without the pass: a flight, as to any world', async () => {
 
 		const page = await testPad();
-		assert.equal( await page.evaluate( () => window.drive.launchRocket( 'venus' ) ), false );
-		await page.locator( '#pass[open]' ).waitFor( { timeout: 10000 } );
-		assert.match( await page.locator( '#pass .why' ).textContent(), /Venus is for supporters/ );
-		assert.equal( await page.evaluate( () => window.drive.rocket ), null );
+		assert.equal( await page.evaluate( () => window.drive.launchRocket( 'venus' ) ), true );
+		await flying( page );
+		assert.equal( await page.locator( '.rocket-route' ).textContent(), 'Earth → Venus' );
+		assert.equal( await page.locator( '#pass[open]' ).count(), 0 );
 		await page.context().close();
-
-		const supporter = await testPad( { supporter: true } );
-		assert.equal( await supporter.evaluate( () => window.drive.launchRocket( 'venus' ) ), true );
-		await flying( supporter );
-		assert.equal( await supporter.locator( '.rocket-route' ).textContent(), 'Earth → Venus' );
-		await supporter.context().close();
 
 	} );
 

@@ -40,7 +40,7 @@ import { buildPassages, passageTest } from './passages.js';
 import { letUnder } from './underground.js';
 import { buildFeatures, featureTest } from './features.js';
 import { buildStreams, streamTest } from './streams.js';
-import { buildModels, loadModels } from './models.js';
+import { buildModels, loadModels, loadNearModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { placeShops, within } from './place-shops.js';
@@ -58,9 +58,12 @@ import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
 import { buildPlace, snowLineAt } from './place.js';
 import { loadReady } from './ready-spots.js';
+import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
-import { makePlace, shapeCity, stopMaking } from './square-maker.js';
+import { compile, createArrivals } from './arrivals.js';
+import { sendPartsWith } from './part-send.js';
+import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
 import { iconsIn } from './icon-places.js';
 import { drawnBeyond, seaMoves } from './water.js';
@@ -72,7 +75,8 @@ import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
 import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
-import { CITY_VISIT, readStored } from '../orrery-first.js';
+import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
+import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
@@ -206,7 +210,7 @@ async function readyShaders( most = 15000 ) {
 	try {
 
 		renderer.setRenderTarget( look?.target ?? null );
-		const ready = renderer.compileAsync( scene, camera );
+		const ready = Promise.all( [ compile( renderer, scene, camera ), arrivals.shadows( scene ) ] );
 		renderer.setRenderTarget( before );
 		await Promise.race( [ ready, new Promise( done => setTimeout( done, most ) ) ] );
 
@@ -219,6 +223,23 @@ async function readyShaders( most = 15000 ) {
 	}
 
 }
+// The shaders of what came after that, or isn't there till something happens (things knocked loose, cars seen
+// close up), made while driving, a few at a time.
+async function readyRest() {
+
+	const of = city;
+	await new Promise( done => setTimeout( done, 2500 ) );
+	if ( ! touch ) await loadNearModels().catch( () => {} );
+	if ( ! of || of !== city ) return;
+	const loose = of.smash?.samples() ?? [];
+	await arrivals.ready( { traverse( fn ) { scene.traverse( fn ); loose.forEach( fn ); } }, async () => await breath() && of === city, { shadersOnly: true } )
+		.catch( err => console.warn( 'City Drive: shaders not readied', err?.message ?? err ) );
+
+}
+// What comes into view on the way, a little a frame.
+sendPartsWith( renderer );
+const breath = async () => { await new Promise( done => setTimeout( done, 60 ) ); return true; };
+const arrivals = createArrivals( { renderer, scene, camera, into: () => look?.target ?? null, small: touch } );
 // The city in another look altogether, a comic or a poster say (styles.js): the Look chip, or ?style=comic.
 const styles = createStyles( { renderer, scene, camera, sun: facadeSun, touch, night: () => daytime.state.night, ride: () => driver.active ? { x: - driver.east, y: driver.y + 0.8, z: driver.north } : null } );
 camera.position.set( 0, 400, 600 );
@@ -227,7 +248,10 @@ camera.lookAt( 0, 0, 0 );
 let city = null; // { spec, group, colliders }
 // The play stats, for a visit that came from the game (its token, left in this tab: orrery-first.js's
 // CITY_VISIT). One opened straight here gets its own once the robot check's done (you.js).
-const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionStorage ), later: true } );
+const cityVisit = () => readStored( CITY_VISIT, globalThis.sessionStorage );
+// What the visit has counted here already, at the places before this one (each is a page).
+const inCity = countedHere( cityVisit );
+const stats = createStats( { visit: cityVisit(), later: true, inCity, startTest: cityVisit() ? startTabOf() : null } );
 {
 
 	// What the page was doing as it went out of sight, and back in sight after (the main game's `left`).
@@ -237,7 +261,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 		if ( away ) return;
 		away = true;
 		stats.add( 'city_left', window.cityLoad?.active || ( ! city && $( 'menu' ).hidden ) ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
-		stats.add( 'city_left_drove', leftDrove( droven ) );
+		stats.add( 'city_left_drove', leftDrove( inCity.driven ) );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
@@ -283,6 +307,7 @@ const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
 plainGlass( models.loader );
+packed( models.loader, { small: touch } );
 scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
 // drive.js hands the view back to a walk controller when you get out; there's none here.
@@ -510,7 +535,7 @@ function animals( dt, here, tide ) {
 	if ( ! wildlife ) {
 
 		const [ lat, lon ] = city.data.origin;
-		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, onSpot( name, found, of ) {
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, ready: mesh => arrivals.ready( mesh, breath ).catch( () => {} ), onSpot( name, found, of ) {
 
 			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
 			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
@@ -833,6 +858,8 @@ async function elevationPicture( url ) {
 
 // hold: the cover stays up when it's done, with no word that it's ready (the arrival below lifts it once
 // the car's there and drawn).
+// A phone whose map took longer than this (ms) goes without the shops' real names.
+const SLOW_MAP = 9000;
 async function openCity( id, { hold = false } = {} ) {
 
 
@@ -855,7 +882,20 @@ async function openCity( id, { hold = false } = {} ) {
 		// Everything that's fetched, asked for at once and side by side with the map, not one after
 		// another as each is come to below (each is kept, so asking here only starts it): the models,
 		// and a listed city's own side files, null for one it hasn't got. A built place has none.
-		for ( const start of [ loadModels, loadProps, loadCrowd, ...( GROUND ? [ loadGround ] : [] ), ...( spec.place ? [] : [ loadLandmarks ] ) ] ) start().catch( () => {} );
+		// (On a phone's thinner line a built place's map comes first, alone: nothing starts without it, and the
+		// rest has the time its streets and buildings are being shaped in.)
+		const fetchRest = () => {
+
+			// (Going straight in: the ride too, else it's only asked for once everything else is there.)
+			const ride = hold && vehicles.find( v => v.id === $( 'ride' ).value )?.item?.file;
+			if ( ride ) askAhead( `${ vehicles.find( v => v.id === $( 'ride' ).value ).load ? 'cars' : 'library' }/${ ride }`, { small: touch } );
+			for ( const start of [ () => loadModels( { place: !! spec.place } ), loadProps, loadCrowd, ...( GROUND ? [ loadGround ] : [] ), ...( spec.place ? [] : [ loadLandmarks ] ) ] ) start().catch( () => {} );
+
+		};
+		const mapFirst = touch && spec.place;
+		if ( ! mapFirst ) fetchRest();
+		if ( spec.place ) warmUp();
+		const asking = performance.now();
 		const side = async name => {
 
 			if ( spec.place ) return null;
@@ -892,7 +932,7 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( made ) shapes = shapeCity( { city: made.city, look: placeLook( place.lat, place.lon, made.city.raised, made.city.dry ) } );
 			else {
 
-				shopsComing = placeShops( spec.place, { small: touch } );
+				if ( ! mapFirst ) shopsComing = placeShops( spec.place, { small: touch } );
 				const making = makePlace( place, progress, city => placeLook( place.lat, place.lon, city.raised, city.dry ) );
 				shapes = making.shapes;
 				made = await making.map.catch( err => {
@@ -902,6 +942,14 @@ async function openCity( id, { hold = false } = {} ) {
 					return buildPlace( { ...place, decodeElevation: elevationPicture, progress } );
 
 				} );
+
+			}
+
+			if ( mapFirst ) {
+
+				fetchRest();
+				// (3 MB more: not on a line this slow, and the shops' names are made up, as past the first square.)
+				if ( ! made.counts.ready && performance.now() - asking < SLOW_MAP ) shopsComing = placeShops( spec.place, { small: touch } );
 
 			}
 
@@ -1145,7 +1193,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// Cut into squares, so only what's in view and near is drawn.
 		await stage( 0.72, 'Planting the trees' );
 		openUp( built.group, built.under.openings );
-		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ) } );
+		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
 		built.group.add( flung );
 		scene.add( built.group );
@@ -1185,7 +1233,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// machines, trains.
 		try {
 
-			const models = outskirtModels = await loadModels();
+			const models = outskirtModels = await loadModels( { place: !! spec.place } );
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
@@ -1276,7 +1324,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		// What's been added since the first cut (squares' paving, car parks, bridges, wires) in squares too.
 		openUp( built.group, built.under.openings );
-		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass' ] ) } );
+		built.lateTiles = tileCity( built.group, { skip: new Set( [ 'far', 'water', 'grass' ] ), purse: arrivals.purse } );
 		await stage( 0.92, 'Placing the landmarks' );
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
@@ -1318,7 +1366,7 @@ async function openCity( id, { hold = false } = {} ) {
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
 				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
-				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
 
@@ -1872,12 +1920,13 @@ function afloat( dt ) {
 
 }
 
-let droven = 0, still = 0;
+let placed = false, still = 0;
 function countDriving( dt ) {
 
 	// (Where, too, as the main game's drop-ins are: its cell about a kilometre across, no closer.)
-	if ( ! droven && city?.data.origin ) {
+	if ( ! placed && city?.data.origin ) {
 
+		placed = true;
 		const { lat, lon } = whereIs( driver.east, driver.north );
 		stats.dropped( 'earth', lat, lon );
 
@@ -1886,9 +1935,9 @@ function countDriving( dt ) {
 	still = Math.abs( driver.speed ) > 0.5 ? 0 : still + dt;
 	stats.once( 'city', 'driving' );
 	stats.add( 'city', 'play', dt );
-	const before = droven;
-	droven += dt;
-	for ( const step of [ ...droveSteps( before, droven ), ...droveSteps( before, droven, CITY_DROVE ) ] ) stats.once( 'city', step );
+	const before = inCity.driven;
+	inCity.drove( dt );
+	for ( const step of [ ...droveSteps( before, inCity.driven ), ...droveSteps( before, inCity.driven, CITY_DROVE ) ] ) stats.once( 'city', step );
 
 }
 
@@ -2038,6 +2087,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'sights', () => sights.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
+	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'car park doors', () => { if ( city?.parking ) openNear( city.parking.parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
@@ -2237,5 +2287,6 @@ if ( straightIn && city?.data?.id === 'place' ) {
 
 if ( straightIn ) window.cityLoad?.leave?.();
 if ( city ) countLoad();
+readyRest();
 
 if ( ! driver.active ) showMenu();

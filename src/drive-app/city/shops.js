@@ -4,6 +4,7 @@ import { taken } from './lists.js';
 import { roadGrid } from './build.js';
 import { planCanopies } from './canopies.js';
 import { buildingTest } from './district.js';
+import { sendParts } from './part-send.js';
 import { hash, regionOf, streetFronts } from './shop-fronts.js';
 import { SIGN_PLACES } from './signs.js';
 import { characterOf } from './street-character.js';
@@ -835,6 +836,7 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 	// Slot 0 is plain white, slot 1 clear: a board too far off for its name is its own colour
 	// (white times the board's colour), letters on a wall nothing.
 	const tint = new Color();
+	let settled = false;
 	function setUv( label, slot ) {
 
 		if ( slot === 0 && label.style.bare ) slot = 1;
@@ -850,6 +852,8 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 			color.setXYZ( label.start + k, tint.r, tint.g, tint.b );
 
 		} );
+		// (Past the first time, only its own points are sent.)
+		if ( settled ) for ( const a of [ uv, color ] ) a.addUpdateRange( label.start * a.itemSize, 6 * a.itemSize );
 		uv.needsUpdate = color.needsUpdate = true;
 
 	}
@@ -870,47 +874,56 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 	const drawn = labels.filter( label => ! label.twin );
 	const show = ( label, slot ) => { setUv( label, slot ); label.slot = slot; if ( twins.has( label ) ) setUv( twins.get( label ), slot ); };
 
-	let last = - Infinity;
-	// Names on the boards nearest `position` (a Vector3 in the scene), checked a couple of times a
-	// second, a few drawn at a time (all of them the first time).
+	let last = - Infinity, drew = 0, coming = [];
+	// Names on the boards nearest `position` (a Vector3 in the scene), looked for a couple of times a
+	// second, and drawn a few at a time (all of them the first time).
 	function update( position, now = performance.now() ) {
 
-		if ( ! boardMesh || now - last < 500 ) return;
-		let left = last < 0 ? Infinity : 14;
-		last = now;
-		const near = [];
-		for ( const label of drawn ) {
+		if ( ! boardMesh ) return;
+		const first = last < 0;
+		if ( now - last >= 500 ) {
 
-			const d2 = ( label.at[ 0 ] - position.x ) ** 2 + ( label.at[ 1 ] - position.z ) ** 2;
-			if ( d2 < reach * reach ) near.push( [ d2, label ] );
+			last = now;
+			const near = [];
+			for ( const label of drawn ) {
+
+				const d2 = ( label.at[ 0 ] - position.x ) ** 2 + ( label.at[ 1 ] - position.z ) ** 2;
+				if ( d2 < reach * reach ) near.push( [ d2, label ] );
+
+			}
+
+			near.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+			near.length = Math.min( near.length, LAST - FIRST );
+			const wanted = new Set( near.map( ( [ , label ] ) => label ) );
+			for ( let s = FIRST; s < LAST; s ++ ) if ( slots[ s ] && ! wanted.has( slots[ s ] ) ) {
+
+				show( slots[ s ], 0 );
+				slots[ s ] = null;
+
+			}
+
+			coming = near.map( ( [ , label ] ) => label ).filter( label => ! label.slot );
 
 		}
 
-		near.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
-		near.length = Math.min( near.length, LAST - FIRST );
-		const wanted = new Set( near.map( ( [ , label ] ) => label ) );
-		for ( let s = FIRST; s < LAST; s ++ ) if ( slots[ s ] && ! wanted.has( slots[ s ] ) ) {
+		// (Three, or on a slow device as many as keep up 28 a second.)
+		const parts = [], most = first ? Infinity : Math.max( 3, Math.min( 14, Math.ceil( ( now - drew ) * 0.028 ) ) );
+		drew = now;
+		while ( coming.length && parts.length < most ) {
 
-			show( slots[ s ], 0 );
-			slots[ s ] = null;
-
-		}
-
-		let changed = false;
-		for ( const [ , label ] of near ) {
-
-			if ( label.slot || left <= 0 ) continue;
 			const s = slots.indexOf( null, FIRST );
-			if ( s < 0 || s >= LAST ) break;
+			if ( s < 0 || s >= LAST ) { coming = []; break; }
+			const label = coming.shift();
 			slots[ s ] = label;
 			draw( s, label );
 			show( label, s );
-			changed = true;
-			left --;
+			parts.push( [ ( s % COLUMNS ) * SLOT_W, Math.floor( s / COLUMNS ) * SLOT_H, SLOT_W, SLOT_H ].map( v => v * SCALE ) );
 
 		}
 
-		if ( changed ) names.needsUpdate = true;
+		if ( first ) names.needsUpdate = true;
+		else sendParts( names, parts );
+		settled = true;
 
 	}
 

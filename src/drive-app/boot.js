@@ -3,7 +3,7 @@ import { getConfig, postVisit, robotCheck, send } from './api.js';
 import * as screens from './screens.js';
 import { EARTH_TRIED, EARTH_USED_UP, earthHad, earthUrl, orreryFirstFor, passHere, startTestOf, utcDay, writeStored } from './orrery-first.js';
 import { seenPro } from './pro.js';
-import { EARTH, FALLBACK, FREE_OFF_EARTH, listOf, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
+import { EARTH, FALLBACK, freeWorlds, OFF_EARTH, onWorld, spotWorld, WORLDS } from './worlds.js';
 import { playLink } from './play-links.js';
 import { askEarly } from './early.js';
 
@@ -482,8 +482,7 @@ async function usedUp( config, outcome, main, link = null ) {
 		onceOffEarth( game, () => {
 
 			const here = game.world;
-			const others = FREE_OFF_EARTH.filter( id => id !== here );
-			const free = `so you're ${ onWorld( here ) }: free and unlimited, as ${ listOf( others ) } ${ others.length > 1 ? 'are' : 'is' }. The Earth opens again tomorrow.`;
+			const free = `so you're ${ onWorld( here ) }: free and unlimited, as ${ freeWorlds( here ) } are. The Earth opens again tomorrow.`;
 			const more = accounts && game.pitchPass ? { label: 'Get more Earth drives', onClick: () => game.pitchPass() } : null;
 			screens.toast( reason === 'daily' ? `Today's free Earth drives are all taken, ${ free }` : `You've had today's free Earth drive, ${ free }`, more ? 15000 : 10000, more );
 

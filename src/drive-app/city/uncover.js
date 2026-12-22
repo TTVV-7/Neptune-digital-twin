@@ -5,7 +5,7 @@ import { STRENGTH, litUniforms } from './lit-road.js';
 import { areasOf, createLit, createStreets, kmText, passed, percent, shareOf } from './uncover-rules.js';
 import { isTyping } from '../../walk.js';
 
-// Uncover the Earth, in City Drive: every street you drive turns gold and stays that way, in this
+// Uncover the Earth, in City Drive: every street you drive, jump or fly over turns gold and stays that way, in this
 // browser, wherever on Earth it is (uncover-rules.js says what counts). Three things show it:
 //
 // - the street itself, while you drive (lit-road.js's gold, from a picture of the streets round you
@@ -22,6 +22,9 @@ const PATCH = 720, MOVED = 130;
 const RAMP = 2.5;
 // Looked for under the car every so often (m); a longer jump than that is the map's doing.
 const STEP = 4, JUMP = 60;
+// Flying, the streets this near under you light up, whichever way they run: a street's worth to a
+// pass, so a whole neighbourhood is still a few turns over it. Looked for this often (m).
+const WING = 30, FLOWN = 10;
 // The city from above: the nearest it's looked at from (m).
 const NEAREST = 450;
 const GOLD = '#ffc531';
@@ -78,22 +81,25 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 	const last = { east: 0, north: 0, known: false };
 	function mark( dt ) {
 
-		const on = driver.active && driver.grounded && ! driver.aircraft?.on && ! driver.flying && ! afloat();
-		if ( ! on || ! own ) return void ( last.known = false );
+		const flying = driver.flying || !! driver.aircraft?.on, jumping = ! flying && ! driver.grounded;
+		if ( ! driver.active || ! own || ! flying && afloat() ) return void ( last.known = false );
 		const { east, north, heading, y } = driver;
 		const gone = last.known ? Math.hypot( east - last.east, north - last.north ) : Infinity;
-		if ( gone < STEP ) return;
+		if ( gone < ( flying ? FLOWN : STEP ) ) return;
+		// (A jet goes a long way in one slow frame.)
+		const near = gone < JUMP + Math.abs( driver.speed ) * dt * 2;
 		// (The way it's going, not the way it's pointing: a drift is still down the street.)
-		const steps = gone < JUMP ? Math.ceil( gone / STEP ) : 1;
-		const way = gone < JUMP ? Math.atan2( east - last.east, north - last.north ) * 180 / Math.PI : heading;
-		for ( let k = 1; k <= steps && gone < JUMP; k ++ ) {
+		const steps = near ? Math.ceil( gone / ( flying ? FLOWN : STEP ) ) : 0;
+		const way = near ? Math.atan2( east - last.east, north - last.north ) * 180 / Math.PI : heading;
+		for ( let k = 1; k <= steps; k ++ ) {
 
 			const e = last.east + ( east - last.east ) * k / steps, n = last.north + ( north - last.north ) * k / steps;
 			const here = under( e, n );
 			if ( ! here ) continue;
 			const area = here === own ? own.streets.areas : null, before = area && new Map( [ ...area.values() ].map( a => [ a.name, shareOf( a ) ] ) );
-			const lighted = here.streets.drive( e - here.dx, n - here.dy, way, y );
-			if ( lighted.length ) light( here, lighted, before );
+			const floor = flying || jumping ? outskirts()?.heightAt( e, n ) ?? of.heightAt( e, n ) : null;
+			const lighted = flying ? here.streets.fly( e - here.dx, n - here.dy, WING, y, floor ) : here.streets.drive( e - here.dx, n - here.dy, way, y, floor );
+			if ( lighted.length ) light( here, lighted, before, flying ? 0.4 : 0.12 );
 
 		}
 
@@ -101,7 +107,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	}
 
-	function light( here, lighted, before ) {
+	// (`wait`: how soon, in seconds, the road's gold is drawn afresh: from the air there's more, further off.)
+	function light( here, lighted, before, wait ) {
 
 		let length = 0;
 		for ( const piece of lighted ) length += piece.length;
@@ -109,7 +116,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		unsaved ||= 3;
 		fresh += length;
 		freshFor = 3;
-		patch.late ||= 0.12;
+		patch.late ||= wait;
 		if ( here === own ) paint?.( lighted );
 		else here.fresh = true;
 		for ( const [ name, was ] of before ?? [] ) {

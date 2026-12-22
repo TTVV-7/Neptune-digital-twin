@@ -1,4 +1,4 @@
-// Uncover the Earth: every street you drive stays lit for good. These are its rules, with no picture
+// Uncover the Earth: every street you drive, jump or fly over stays lit for good. These are its rules, with no picture
 // and no page in them (uncover.js draws it; npm run test:city-uncover checks it in node).
 //
 // A square's streets are cut into short pieces. What's remembered isn't the pieces but where on
@@ -158,52 +158,80 @@ export function createStreets( { roads, whereIs, lit, areaOf } ) {
 
 	}
 
+	// The pieces in the grid's squares round a spot, `r` of them each way.
+	function round( east, north, r ) {
+
+		const found = [], i0 = Math.floor( east / NEAR ), j0 = Math.floor( north / NEAR );
+		for ( let i = i0 - r; i <= i0 + r; i ++ ) for ( let j = j0 - r; j <= j0 + r; j ++ ) for ( const piece of grid.get( key( i, j ) ) ?? [] ) found.push( piece );
+		return found;
+
+	}
+
+	// How far (m) a spot is from a piece's middle line.
+	function awayFrom( piece, east, north ) {
+
+		const dx = piece.bx - piece.ax, dy = piece.by - piece.ay;
+		const s = Math.min( 1, Math.max( 0, ( ( east - piece.ax ) * dx + ( north - piece.ay ) * dy ) / ( piece.length * piece.length ) ) );
+		return Math.hypot( piece.ax + dx * s - east, piece.ay + dy * s - north );
+
+	}
+
+	function light( under ) {
+
+		const lighted = [];
+		for ( const piece of under ) {
+
+			if ( piece.on || ! lit.add( piece ) ) continue;
+			for ( const same of byCell.get( cellKey( piece ) ) ) {
+
+				same.on = true;
+				lighted.push( same );
+				if ( ! counts( same ) ) continue;
+				areas.get( same.area ).lit += same.length;
+				all.lit += same.length;
+
+			}
+
+		}
+
+		return lighted;
+
+	}
+
 	return {
 		pieces, areas, all,
-		// Driven over ( east, north ) facing `heading` (°) at height y (m, or null): the pieces that
-		// lights, new ones only.
-		drive( east, north, heading, y = null ) {
+		// Driven over ( east, north ) facing `heading` (°) at height y (m, or null), or jumped over with
+		// the ground at `floor`: the pieces that lights, new ones only.
+		drive( east, north, heading, y = null, floor = null ) {
 
-			const under = [], i0 = Math.floor( east / NEAR ), j0 = Math.floor( north / NEAR );
-			for ( let i = i0 - 2; i <= i0 + 2; i ++ ) for ( let j = j0 - 2; j <= j0 + 2; j ++ ) for ( const piece of grid.get( key( i, j ) ) ?? [] ) {
+			const under = [];
+			for ( const piece of round( east, north, 2 ) ) {
 
-				// (A street over or under the one you're on isn't driven.)
-				if ( y !== null && piece.y !== null && Math.abs( piece.y - y ) > 6 ) continue;
+				// (A street over or under the one you're on isn't driven. In the air there's no such one:
+				// every street from you down to the ground is, but no tunnel under that.)
+				if ( piece.y !== null && ( y !== null && piece.y > y + 6 || ( floor !== null ? piece.y < floor - 4 : y !== null && piece.y < y - 6 ) ) ) continue;
 				const off = Math.abs( ( ( heading - piece.heading ) % 180 + 270 ) % 180 - 90 );
 				if ( off > 50 ) continue;
-				const dx = piece.bx - piece.ax, dy = piece.by - piece.ay;
-				const s = Math.min( 1, Math.max( 0, ( ( east - piece.ax ) * dx + ( north - piece.ay ) * dy ) / ( piece.length * piece.length ) ) );
-				const away = Math.hypot( piece.ax + dx * s - east, piece.ay + dy * s - north );
-				if ( away <= piece.width / 2 + 2 ) under.push( piece );
+				if ( awayFrom( piece, east, north ) <= piece.width / 2 + 2 ) under.push( piece );
 
 			}
 
-			const lighted = [];
-			for ( const piece of under ) {
+			return light( under );
 
-				if ( piece.on || ! lit.add( piece ) ) continue;
-				for ( const same of byCell.get( cellKey( piece ) ) ) {
+		},
+		// Flown over ( east, north ), at height y with the ground at `floor` (m): the pieces within `reach`
+		// m that lights, whichever way they run, new ones only.
+		fly( east, north, reach, y, floor ) {
 
-					same.on = true;
-					lighted.push( same );
-					if ( ! counts( same ) ) continue;
-					areas.get( same.area ).lit += same.length;
-					all.lit += same.length;
-
-				}
-
-			}
-
-			return lighted;
+			return light( round( east, north, Math.ceil( ( reach + PIECE / 2 ) / NEAR ) ).filter( piece => ! ( piece.y !== null && ( piece.y > y + 6 || piece.y < floor - 4 ) ) && awayFrom( piece, east, north ) <= reach ) );
 
 		},
 		// The pieces by the spot's grid within `reach` m.
 		near( east, north, reach ) {
 
-			const found = [], r = Math.ceil( reach / NEAR ), i0 = Math.floor( east / NEAR ), j0 = Math.floor( north / NEAR );
+			const r = Math.ceil( reach / NEAR );
 			if ( r * r * 4 > grid.size ) return pieces.filter( p => Math.abs( p.ax - east ) < reach && Math.abs( p.ay - north ) < reach );
-			for ( let i = i0 - r; i <= i0 + r; i ++ ) for ( let j = j0 - r; j <= j0 + r; j ++ ) for ( const piece of grid.get( key( i, j ) ) ?? [] ) found.push( piece );
-			return found;
+			return round( east, north, r );
 
 		},
 	};

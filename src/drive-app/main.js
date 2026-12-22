@@ -15,7 +15,7 @@ import { Ground } from './spawn.js';
 import { createTestGlobe, placeBody, placeEarth } from './test-globe.js';
 import { levelFrame, levelled } from './level.js';
 import { createBody, LOOKS, setSkyRenderer } from './body.js';
-import { EARTH, FALLBACK, FREE_EARTH_DROPS, FREE_OFF_EARTH, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
+import { EARTH, FALLBACK, FREE_EARTH_DROPS, freeWorlds, MOON, OFF_EARTH, isWorld, listOf, onWorld, TheWorld, WORLD_IDS, WORLDS } from './worlds.js';
 import { PLACES_ON, SPOTS_ON, worldSpot } from './world-places.js';
 import { CITY_VISIT, earthUrl, hadEarth, writeStored } from './orrery-first.js';
 import { EARTH_ONCE } from './earth-free.js';
@@ -1062,7 +1062,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// Off to City Drive: counted, and this visit's token left for its page to count its driving with.
 		onCity: () => {
 
-			stats.add( 'city', 'open' );
+			stats.openedCity();
 			if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
 
 		},
@@ -3225,6 +3225,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.id === place.id && dropIn( place ) );
 
 			},
+			// A rebuilt city's picture card: straight to driving there, in City Drive.
+			onCity: card => {
+
+				stats.add( 'city_card', card.id );
+				toCity( card.place );
+
+			},
 			onClose: orreryClosed,
 		} ) );
 		try {
@@ -3653,7 +3660,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 		stats.add( 'pass', 'pitch' );
 		stats.add( 'problem', 'drops_used' );
-		openPass( `You've used your ${ FREE_EARTH_DROPS } free drop-ins on the real 3D Earth. Keep driving it with the Supporter Pass. City Drive, ${ listOf( FREE_OFF_EARTH ) } are free.` );
+		openPass( `You've used your ${ FREE_EARTH_DROPS } free drop-ins on the real 3D Earth. Keep driving it with the Supporter Pass. City Drive, ${ freeWorlds() } are free.` );
 		return false;
 
 	}
@@ -4495,7 +4502,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	// its page to count its driving with.
 	function toCity( place ) {
 
-		stats.add( 'city', 'open' );
+		stats.openedCity();
 		if ( visit ) writeStored( CITY_VISIT, visit, globalThis.sessionStorage );
 		location.assign( cityUrl( place ) );
 
