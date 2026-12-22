@@ -28,6 +28,8 @@ const SPOTS = {
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	goldengate: { query: 'place=37.80780,-122.47500&name=Golden%20Gate' },
 	paris: { query: 'place=48.87380,2.29500&name=Arc%20de%20Triomphe' },
+	ternes: { query: 'place=48.87830,2.29470&name=Avenue%20des%20Ternes' },
+	market: { query: 'place=35.66160,139.69850&name=Center%20Gai' },
 	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
 	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
@@ -94,8 +96,17 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 		const { driver } = window.cityDrive;
 		const e = driver.east, n = driver.north, h = driver.heading ?? 0;
+		// Straight at the nearest shopfronts, from across the sidewalk and along it.
+		const shopViews = () => {
+
+			const list = [ ...window.cityDrive.city.shops?.fronts ?? [] ].filter( f => f.real ).sort( ( a, b ) => Math.hypot( a.at[ 0 ] - e, a.at[ 1 ] - n ) - Math.hypot( b.at[ 0 ] - e, b.at[ 1 ] - n ) );
+			const look = ( f, out, along, turn ) => [ f.at[ 0 ] + f.out[ 0 ] * out + f.right[ 0 ] * along, f.at[ 1 ] + f.out[ 1 ] * out + f.right[ 1 ] * along, 1.7, Math.atan2( - f.out[ 0 ], - f.out[ 1 ] ) * 180 / Math.PI + turn, 0, 60 ];
+			return list.length ? { shop: look( list[ 0 ], 6.5, 2, - 12 ), shops: look( list[ Math.min( 6, list.length - 1 ) ], 3.6, - 5, 52 ), shop2: look( list[ Math.min( 25, list.length - 1 ) ], 7.5, 0, 0 ) } : {};
+
+		};
+
 		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
-		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ] };
+		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], ...shopViews(), high: [ ...on( - 700, 0 ), 420, h, 24, 55 ] };
 
 	} );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {

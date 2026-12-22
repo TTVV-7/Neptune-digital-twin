@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Copies } from './district.js';
 import { paint } from './models.js';
 import { box, bush, drum, part } from './rooftops.js';
+import { furnish, streetKit } from './street-things.js';
 
 // The small things of the sidewalks and parks:
 // - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
@@ -100,15 +101,17 @@ function kit() {
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
  * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
  * @param shops make-shops.py's list
+ * @param fronts a built place's shopfronts (shops.js): what stands before them and along the kerb is
+ *   street-things.js's, in place of the patios and boards here
  * @param net roadnet.js's streets (their stop signs)
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
 	const material = new MeshLambertMaterial( { vertexColors: true } );
-	const parts = kit();
-	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
+	const parts = fronts?.count ? { ...kit(), ...streetKit() } : kit();
+	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
@@ -189,8 +192,16 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	} );
 
+	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
+
+		if ( skip?.( e, n ) ) return false;
+		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		return true;
+
+	} } );
+
 	// --- outside the shops; buskers ----------------------------------------------------------
-	for ( const [ i, shop ] of shops.entries() ) {
+	for ( const [ i, shop ] of ( fronts ? [] : shops ).entries() ) {
 
 		const e0 = shop[ 0 ] / 10, n0 = shop[ 1 ] / 10, kind = shop[ 3 ], roll = hash( i, 21 );
 		if ( ( kind === 'cafe' || kind === 'food' || kind === 'bar' ) && roll < 0.6 ) {

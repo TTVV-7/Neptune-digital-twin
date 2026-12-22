@@ -556,10 +556,10 @@ def shoot( kind, layer, out ):
 	pick = rnd.choice
 	scene = bpy.context.scene
 	scene.render.engine = 'CYCLES'
-	scene.cycles.samples = 72
+	scene.cycles.samples = 40
 	scene.cycles.use_denoising = True
-	scene.cycles.max_bounces = 5
-	scene.render.resolution_x, scene.render.resolution_y = W * 2, H * 2
+	scene.cycles.max_bounces = 3
+	scene.render.resolution_x, scene.render.resolution_y = W, H
 	scene.render.film_transparent = layer in ( 'middle', 'window' )
 	scene.view_settings.view_transform = 'Standard'
 	scene.view_settings.exposure = - 0.1
@@ -569,12 +569,14 @@ def shoot( kind, layer, out ):
 	b.make()
 	shell = Build()
 	wall = mat( walls, 0.9 )
-	shell.box( 0, DEEP + 0.05, - 0.1, WIDE + 0.4, 0.1, HIGH + 0.2, wall )
+	shell.box( 0, DEEP + 0.05, - 0.1, WIDE + 0.4, 0.1, HIGH + 1.2, wall )
 	for x in ( X0 - 0.05, X1 + 0.05 ): shell.box( x, DEEP / 2, 0, 0.1, DEEP, HIGH, wall )
 	shell.box( 0, DEEP / 2, - 0.1, WIDE, DEEP, 0.1, mat( floor, 0.6 ) )
-	shell.box( 0, DEEP / 2, HIGH, WIDE, DEEP, 0.1, mat( WHITE, 0.9 ) )
+	lid = mat( ( 0.8, 0.79, 0.78 ), 0.9 )
+	shell.box( 0, DEEP / 2, HIGH, WIDE, DEEP, 0.1, lid )
+	# (The camera, tipped, starts over the ceiling: it sees through it.)
 	for o in shell.make():
-		if scene.render.film_transparent: o.visible_camera = False
+		if scene.render.film_transparent or o.name.startswith( lid.name ): o.visible_camera = False
 	dim = { 'bar': 0.5, 'food': 0.75, 'cafe': 0.9 }.get( kind, 1.05 )
 	for y in ( 1.2, 3.0, 4.6 ):
 		for x in ( - 1.6, 1.6 ): lamp( x, y, HIGH - 0.05, ( 0.9, 0.5 ), 46 * dim, light )
@@ -620,12 +622,38 @@ def main():
 def pack( folder ):
 	import numpy as np
 	from PIL import Image
+
+	# A back wall may be a picture instead, shop-walls/<kind>.webp beside this, straight on and floor to ceiling:
+	# a square one is 2.8 m of wall, set beside its own mirror image.
+	wall = lambda kind: os.path.join( os.path.dirname( os.path.abspath( __file__ ) ), 'shop-walls', f'{ kind }.webp' )
+
+	def photo( kind ):
+		im = Image.open( wall( kind ) ).convert( 'RGB' )
+		if im.width < im.height * 1.5:
+			half = im.resize( ( W, H * 2 ), Image.LANCZOS )
+			im = Image.new( 'RGB', ( W * 2, H * 2 ) )
+			im.paste( half, ( 0, 0 ) )
+			im.paste( half.transpose( Image.FLIP_LEFT_RIGHT ), ( W, 0 ) )
+		return im.resize( ( W * 2, H * 2 ), Image.LANCZOS ).convert( 'RGBA' )
+
+	# The side wall in the back wall's light.
+	def match( im, to ):
+		a, b = ( np.asarray( v.convert( 'RGB' ) ).astype( np.float32 ) for v in ( im, to ) )
+		by = np.clip( b.mean( ( 0, 1 ) ) / a.mean( ( 0, 1 ) ), 0.55, 1.3 )
+		a = a * by
+		grey = a.mean( 2, keepdims = True )
+		a = grey + ( a - grey ) * 0.72
+		return Image.fromarray( np.clip( a, 0, 255 ).astype( np.uint8 ), 'RGB' ).convert( 'RGBA' )
+
 	sheet = Image.new( 'RGBA', ( W * 4, H * 8 ) )
 	for row, kind in enumerate( KINDS ):
 		for col, layer in enumerate( LAYERS ):
 			file = os.path.join( folder, f'{ kind }-{ layer }.png' )
 			if not os.path.exists( file ): continue
 			im = Image.open( file ).convert( 'RGBA' )
+			if col in ( 0, 3 ) and os.path.exists( wall( kind ) ): im = photo( kind ) if col == 0 else match( im, photo( kind ) )
+			# (A lace curtain in full light reads as a lamp from the street.)
+			if col == 2 and kind == 'food': im = Image.merge( 'RGBA', [ c.point( lambda v: int( v * 0.62 ) ) for c in im.split()[ :3 ] ] + [ im.getchannel( 'A' ) ] )
 			a = np.asarray( im ).astype( np.float32 ) / 255
 			if col in ( 0, 3 ): a[ ..., 3 ] = 1
 			else:
