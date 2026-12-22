@@ -135,6 +135,8 @@
     "test:city-gamepad-ui": "node --test scripts/test-city-gamepad-ui.mjs",
     "test:city-coach": "node --test scripts/test-city-coach.mjs",
     "test:city-coach-ui": "node --test scripts/test-city-coach-ui.mjs",
+    "test:city-walk-ui": "node --test scripts/test-city-walk-ui.mjs",
+    "test:foot-follow": "node --test scripts/test-foot-follow.mjs",
     "test:build-worker": "node --test scripts/test-build-worker.mjs",
     "test:build-admin": "node --test scripts/test-build-admin.mjs",
     "test:build-ui": "node --test scripts/test-build-ui.mjs",
