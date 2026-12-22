@@ -132,6 +132,7 @@
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
     "test:ready-spots": "node --test scripts/test-ready-spots.mjs",
+    "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-wildlife": "node --test scripts/test-city-wildlife.mjs",
     "test:city-drive-ui": "node --test scripts/test-city-drive-ui.mjs",

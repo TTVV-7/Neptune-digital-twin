@@ -72,6 +72,9 @@ export function buildLandmarks( city, models, { at } ) {
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( suspensionBridge( bridge, models, at ) );
+	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
+	// the raw model, thousands of units tall over the middle of the map.)
+	group.updateMatrixWorld( true );
 	return group;
 
 }
