@@ -150,3 +150,18 @@ test( 'a car park has two levels, with a floor all the way down', () => {
 	assert.ok( Math.abs( h - spot.levels[ 1 ] ) < 0.05, 'down on the second level' );
 
 } );
+
+test( 'the streets are looked up without the tunnels, and one lookup is made for them all', async () => {
+
+	const { roadGrid } = await import( '../src/drive-app/city/build.js' );
+	const city = cityOf( flatCity() ), near = roadGrid( city );
+	assert.ok( near( 0, 50 ), 'the street over it' );
+	assert.ok( ! near( 40, 0 ), 'over the tunnel is ground' );
+	// (Made anew for each of the city's builders, it held 130 MB more of a phone's memory.)
+	const { Float32Array: made } = globalThis;
+	let lists = 0;
+	globalThis.Float32Array = class extends made { constructor( ...given ) { super( ...given ); lists ++; } };
+	try { roadGrid( city ); roadGrid( city ); } finally { globalThis.Float32Array = made; }
+	assert.equal( lists, 0 );
+
+} );

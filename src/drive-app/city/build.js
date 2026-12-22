@@ -2501,8 +2501,9 @@ function pointsOf( roads, paths ) {
 
 }
 
-// (Not the tunnels: what's over one stands on the ground there. A list with none is given back as it is.)
-const overground = roads => roads.some( road => road[ 6 ] === 1 || road[ 6 ] === 3 ) ? roads.map( road => road[ 6 ] === 1 || road[ 6 ] === 3 ? [ [], road[ 1 ], road[ 2 ] ] : road ) : roads;
+// (Not the tunnels: what's over one stands on the ground there. The very same roads, not copies of
+// them: pointsOf knows a list it's made before by its roads, and each one is 25 MB in Vancouver.)
+const overground = roads => roads.filter( road => road[ 6 ] !== 1 && road[ 6 ] !== 3 );
 
 // The nearest point of a road (not a path) to a spot, within `reach` m: [ east, north, the road's
 // width, its direction there (east, north) ], or null.
