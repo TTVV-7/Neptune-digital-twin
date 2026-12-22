@@ -83,7 +83,8 @@ export function openKit( styles, region = null ) {
 		base( name ) { return base[ name ] ?? base[ HOMES.has( name ) ? names.find( n => HOMES.has( n ) ) : names.find( n => ! HOMES.has( n ) && n !== 'mansard' ) ] ?? 0; },
 		dispose() { live = false; map.dispose(); face.dispose(); this.signs.dispose(); },
 	};
-	fill();
+	// (The loading screen waits for this, or a city comes up in blank walls; main.js.)
+	kit.ready = fill();
 	return kit;
 
 	async function fill() {

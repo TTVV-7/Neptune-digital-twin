@@ -198,6 +198,17 @@ function tidy( ring, least = 0.15 ) {
 
 }
 
+// Mappers write a wall's colour as 'red' or 'blue': paint that weathers is never so pure. Its strength
+// is brought down to what brick and render have, and neither black nor white stays quite that.
+function calmed( hex ) {
+
+	const c = [ 1, 3, 5 ].map( i => parseInt( hex.slice( i, i + 2 ), 16 ) / 255 ), most = Math.max( ...c ), least = Math.min( ...c );
+	const grey = c[ 0 ] * 0.3 + c[ 1 ] * 0.59 + c[ 2 ] * 0.11, keep = Math.min( 1, 0.42 / Math.max( 0.01, most - least ) );
+	const light = Math.max( 0.16, Math.min( 0.93, grey ) );
+	return '#' + c.map( v => Math.round( Math.max( 0, Math.min( 1, light + ( v - grey ) * keep ) ) * 255 ).toString( 16 ).padStart( 2, '0' ) ).join( '' );
+
+}
+
 let latest = null;
 const RELEASE_KEY = 'world-drive.city-map-release';
 // Each theme's archive, kept so the next square over needn't read its directory again.
@@ -455,7 +466,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 		} );
-		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? c.toLowerCase() : null;
+		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
 
 			const wall = party[ i ];
@@ -484,10 +495,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 					if ( area < 0.72 * box || short > 17 ) shape = 'skirt';
 
 				}
+				// (Too wide for a roof of tiles round it to be more than a rim: flat, as such blocks are.)
+				if ( shape === 'skirt' && short > 26 && ! ROOF_SHAPES[ p.roof_shape ] ) shape = null;
 				if ( shape === 'mansard' && ( top - floor < 9 || colour[ 0 ] === '#' && ! hex( p.roof_color ) && region !== 'paris' && region !== 'france' ) ) { shape = 'hipped'; if ( area < 0.72 * box ) shape = 'skirt'; }
-				let high = shape === 'mansard' ? 3 : shape === 'skirt' ? Math.min( 3.8, pitch * Math.min( 5, short * 0.42 ) ) : Number.isFinite( p.roof_height ) ? p.roof_height : shape === 'dome' ? short * 0.5 : shape === 'skillion' ? Math.min( 2.5, short * 0.2 ) : Math.min( 6, short * 0.5 * pitch );
+				let high = ! shape ? 0 : shape === 'mansard' ? 3 : shape === 'skirt' ? Math.min( 3.8, pitch * Math.min( 5, short * 0.42 ) ) : Number.isFinite( p.roof_height ) ? p.roof_height : shape === 'dome' ? short * 0.5 : shape === 'skillion' ? Math.min( 2.5, short * 0.2 ) : Math.min( 6, short * 0.5 * pitch );
 				high = Math.min( high, ( top - floor ) * 0.55 );
-				if ( shape === 'dome' || shape === 'skirt' || shape === 'mansard' || area >= 0.72 * box ) roof = [ shape, Math.round( high * 10 ), shape === 'mansard' ? ( colour === 'zinc' || colour === 'slate' ? colour : h % 3 ? 'zinc' : 'slate' ) : colour[ 0 ] === '#' ? colour : '#5a5f66', turn, pitch ];
+				if ( shape && ( shape === 'dome' || shape === 'skirt' || shape === 'mansard' || area >= 0.72 * box ) ) roof = [ shape, Math.round( high * 10 ), shape === 'mansard' ? ( colour === 'zinc' || colour === 'slate' ? colour : h % 3 ? 'zinc' : 'slate' ) : colour[ 0 ] === '#' ? colour : '#5a5f66', turn, pitch ];
 
 			}
 
@@ -1208,7 +1221,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			const [ ax, ay, bx, by ] = bridge.line, l = Math.hypot( bx - ax, by - ay ), ux = ( bx - ax ) / l, uy = ( by - ay ) / l;
 			const d = ( x - ax ) * ux + ( y - ay ) * uy;
-			return d > 0 && d < l && Math.abs( ( y - ay ) * ux - ( x - ax ) * uy ) < bridge.wide + 6 ? d : null;
+			return d > 0 && d < l && Math.abs( ( y - ay ) * ux - ( x - ax ) * uy ) < bridge.wide + 50 ? d : null;
 
 		};
 		for ( const [ entry, { ring, area, top, p } ] of records ) {
@@ -1234,7 +1247,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 				const d = along( suspended[ i ], x, y );
 				if ( d === null ) continue;
-				if ( top > clear + 30 && mapped ) spots[ i ].push( [ d, ground + top ] );
+				if ( top > clear + 30 && mapped ) spots[ i ].push( [ d, ground + top, x, y ] );
 				if ( top > clear + 4 ) { gone.add( entry ); if ( p.building_id && top > clear + 30 ) whole.add( p.building_id ); }
 
 			}
@@ -1256,8 +1269,47 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			const ds = spots[ i ].map( s => s[ 0 ] ).sort( ( a, b ) => a - b ), l = bridge.length;
 			if ( ds.length < 2 || ds[ ds.length - 1 ] - ds[ 0 ] < l * 0.25 ) return;
-			const mid = ( ds[ 0 ] + ds[ ds.length - 1 ] ) / 2, mean = list => Math.round( list.reduce( ( s, v ) => s + v, 0 ) / list.length );
-			bridge.towers = [ mean( ds.filter( d => d < mid ) ), mean( ds.filter( d => d >= mid ) ) ];
+			// Its middle line is the one through them (hang()'s, end to end, can be a carriageway off), its
+			// deck's height and width what the roads along that have.
+			const mid = ( ds[ 0 ] + ds[ ds.length - 1 ] ) / 2, [ ax, ay, bx, by ] = bridge.line;
+			const [ p, q ] = [ spots[ i ].filter( s => s[ 0 ] < mid ), spots[ i ].filter( s => s[ 0 ] >= mid ) ].map( list => [ 2, 3 ].map( k => ( Math.min( ...list.map( s => s[ k ] ) ) + Math.max( ...list.map( s => s[ k ] ) ) ) / 2 ) );
+			const apart = Math.hypot( q[ 0 ] - p[ 0 ], q[ 1 ] - p[ 1 ] ), ux = ( q[ 0 ] - p[ 0 ] ) / apart, uy = ( q[ 1 ] - p[ 1 ] ) / apart;
+			const from = ( ax - p[ 0 ] ) * ux + ( ay - p[ 1 ] ) * uy, to = ( bx - p[ 0 ] ) * ux + ( by - p[ 1 ] ) * uy;
+			const start = [ p[ 0 ] + ux * from, p[ 1 ] + uy * from ], points = [];
+			let reach = 0;
+			for ( const k of decked ) {
+
+				const [ line, width, cls, deck ] = roads[ k ];
+				if ( ! deck ) continue;
+				for ( let n = 0; n < line.length; n += 2 ) {
+
+					const x = line[ n ] / 10 - start[ 0 ], y = line[ n + 1 ] / 10 - start[ 1 ], d = x * ux + y * uy, side = Math.abs( - x * uy + y * ux );
+					if ( side > 16 || d < 0 || d > to - from ) continue;
+					reach = Math.max( reach, side + width / 2 );
+					if ( cls === 'major' ) points.push( [ d, deck[ n / 2 ] / 10 ] );
+
+				}
+
+			}
+
+			bridge.towers = [ Math.round( - from ), Math.round( apart - from ) ];
+			if ( points.length > 3 ) {
+
+				points.sort( ( m, n ) => m[ 0 ] - n[ 0 ] );
+				bridge.line = [ start[ 0 ], start[ 1 ], start[ 0 ] + ux * ( to - from ), start[ 1 ] + uy * ( to - from ) ].map( v => + v.toFixed( 1 ) );
+				bridge.length = Math.round( to - from );
+				bridge.wide = Math.max( 9, Math.min( 20, reach + 1 ) );
+				// (Straight between the points the map has.)
+				bridge.deck = bridge.deck.filter( ( [ d ] ) => d <= to - from ).map( ( [ d ] ) => {
+
+					const n = points.findIndex( v => v[ 0 ] >= d ), next = points[ n < 0 ? points.length - 1 : n ], last = points[ Math.max( 0, ( n < 0 ? points.length : n ) - 1 ) ];
+					const t = next[ 0 ] > last[ 0 ] ? Math.max( 0, Math.min( 1, ( d - last[ 0 ] ) / ( next[ 0 ] - last[ 0 ] ) ) ) : 0;
+					return [ d, + ( last[ 1 ] + ( next[ 1 ] - last[ 1 ] ) * t ).toFixed( 1 ) ];
+
+				} );
+
+			}
+
 			bridge.tower_top = Math.round( Math.max( ...spots[ i ].map( s => s[ 1 ] ) ) );
 
 		} );

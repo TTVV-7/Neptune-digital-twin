@@ -432,7 +432,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints };
+	return { group, colliders, heightAt: at, footprints, dressed: currentKit().ready };
 
 }
 
@@ -1501,7 +1501,7 @@ const FLAT_ROOFS = [ [ 0.30, 0.29, 0.27, GRAVEL ], [ 0.36, 0.34, 0.31, GRAVEL ],
 const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.22, 0.13, 0.10, PAVED ] ];
 const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
 const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
-const ZINC = new Color( 0x9aa4ab ), SLATE = new Color( 0x5a626b );
+const ZINC = new Color( 0x868f95 ), SLATE = new Color( 0x5a626b );
 // Buildings standing over the water (boathouses, net lofts, wharf sheds): their looks and paint.
 const WHARF_STYLES = [ 'industrial', 'shed', 'lowrise_wood', 'house_shingle', 'house_siding' ];
 const WHARF_PAINT = [ '#e9e5db', '#9db3bf', '#a8483c', '#6f8fa3', '#d8c8a2', '#5d7a6c', '#c9d2d4' ];
@@ -1821,7 +1821,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		} else if ( roof && box ) {
 
-			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, chimneys: part?.chimneys } );
+			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, home: ! part || HOMES.has( name ), chimneys: part?.chimneys } );
 
 		} else {
 
@@ -1857,7 +1857,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 // building's facade (column `facade[2]`: a plain bit of wall).
 // `turn`: a house in a row, its party walls across the box's long side (2) or its short one (1): the
 // ridge runs from party wall to party wall, with no overhang there. `tin`: sheet metal.
-function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint, storey, foot, { turn = 0, over = 0.35, tin = false, slates = false, chimneys = null } = {} ) {
+function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint, storey, foot, { turn = 0, over = 0.35, tin = false, slates = false, home = true, chimneys = null } = {} ) {
 
 	if ( turn === 2 ) box = { middle: box.middle, dir: box.across, across: box.dir.clone().negate(), halfLength: box.halfWidth, halfWidth: box.halfLength };
 	const { middle, dir, across } = box;
@@ -1894,7 +1894,7 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 	const hip = shape === 'hipped' ? Math.min( Wd, L * 0.8 ) : 0;
 	const r0 = at( - L + hip, 0, ridge ), r1 = at( L - hip, 0, ridge );
 	if ( turn && chimneys ) partyChimneys( walls, roofs, at, { L: box.halfLength, eave, height, Wd, seed: facade[ 1 ], share: chimneys } );
-	else if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
+	else if ( home && shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
 	for ( const v of [ - Wd, Wd ] ) {
 
 		const a = at( - L, v, e ), b = at( L, v, e );
@@ -1944,14 +1944,14 @@ function standing( walls, corner, y0, y1, colour, cap = null, roofs = null ) {
 }
 
 // Chimney stacks on the walls a terrace's houses share, a row of clay pots along each.
-const POTS = new Color( 0xa8593c );
+const POTS = new Color( 0x875444 );
 function partyChimneys( walls, roofs, at, { L, eave, height, Wd, seed, share } ) {
 
 	if ( ( seed * 7919 % 1009 ) / 1009 > share || Wd < 2 ) return;
 	const colour = CHIMNEYS[ seed % 3 ], v = ( seed % 5 - 2 ) * 0.14 * Wd, top = eave + height + 0.7;
-	const spot = ( hu, hv ) => ( a, b ) => { const q = at( L - 0.3 + a * hu, v + b * hv, 0 ); return [ q[ 0 ], q[ 2 ] ]; };
+	const spot = ( hu, hv, along = 0 ) => ( a, b ) => { const q = at( L - 0.3 + a * hu, v + along + b * hv, 0 ); return [ q[ 0 ], q[ 2 ] ]; };
 	standing( walls, spot( 0.28, 0.85 ), eave + height * ( 1 - ( Math.abs( v ) + 0.85 ) / Wd ) - 0.2, top, colour );
-	standing( walls, spot( 0.13, 0.62 ), top, top + 0.32, POTS );
+	if ( ! TOUCH ) for ( const along of [ - 0.55, 0, 0.55 ] ) standing( walls, spot( 0.12, 0.12, along ), top, top + 0.36, POTS );
 
 }
 
@@ -2073,18 +2073,18 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 
 	}
 
-	roofs.flatRoof( [ I.flatMap( q => [ q[ 0 ] * 10, q[ 1 ] * 10 ] ) ], high, steep ? ZINC : rgb, steep ? ROOFING.metal : tile === ROOFING.tile ? ROOFING.tile : ROOFING.gravel );
+	roofs.flatRoof( [ I.flatMap( q => [ q[ 0 ] * 10, q[ 1 ] * 10 ] ) ], high, steep ? TRIM.copy( ZINC ).multiplyScalar( 0.72 + 0.4 * rand( index, 19 ) ) : rgb, steep ? ROOFING.metal : tile === ROOFING.tile ? ROOFING.tile : ROOFING.gravel );
 	// Chimney stacks: long ones across, a row of pots on each.
 	const count = steep ? 1 + Math.floor( rand( index, 21 ) * 3 ) : rand( index, 21 ) < 0.5 ? 1 : 0;
 	const box = count ? footprintBox( I.map( q => new Vector2( q[ 0 ], q[ 1 ] ) ) ) : null;
 	if ( box && box.halfWidth > 2 ) for ( let k = 0; k < count; k ++ ) {
 
 		const u = ( rand( index, 22 + k ) - 0.5 ) * 1.6 * box.halfLength, v = ( rand( index, 25 + k ) - 0.5 ) * box.halfWidth, long = Math.min( 1.6, box.halfWidth * 0.5 );
-		const corner = ( hu, hv ) => ( i, j ) => { const e = box.middle.x + box.dir.x * ( u + i * hu ) + box.across.x * ( v + j * hv ), m = box.middle.y + box.dir.y * ( u + i * hu ) + box.across.y * ( v + j * hv ); return [ - e, m ]; };
+		const corner = ( hu, hv, along = 0 ) => ( i, j ) => { const e = box.middle.x + box.dir.x * ( u + i * hu ) + box.across.x * ( v + along + j * hv ), m = box.middle.y + box.dir.y * ( u + i * hu ) + box.across.y * ( v + along + j * hv ); return [ - e, m ]; };
 		const q = corner( 0, 0 )( 0, 0 );
 		if ( ! insideRing( p, - q[ 0 ], q[ 1 ] ) ) continue;
 		standing( plain, corner( 0.32, long ), high - 0.1, high + 1.35, edge );
-		standing( plain, corner( 0.14, long - 0.2 ), high + 1.35, high + 1.75, POTS );
+		if ( ! TOUCH ) for ( const along of [ - 0.62, 0, 0.62 ] ) standing( plain, corner( 0.12, 0.12, along * long ), high + 1.35, high + 1.72, POTS );
 
 	}
 
@@ -2093,7 +2093,7 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 // What tells one house from the next: a chimney through the slope, and on a long enough roof a
 // cross gable (a smaller roof at right angles, its own gable wall flush with the house's) or a
 // dormer. All picked by the house's own number, so a street is a mix that never changes.
-const CHIMNEYS = [ new Color( 0x8a4a3a ), new Color( 0x9a5a48 ), new Color( 0x77706a ), new Color( 0xb9b2a6 ) ];
+const CHIMNEYS = [ new Color( 0x7c5042 ), new Color( 0x856252 ), new Color( 0x77706a ), new Color( 0xb9b2a6 ) ];
 function houseRoofExtras( roofs, walls, box, at, slope, o ) {
 
 	const { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } = o;

@@ -22,11 +22,11 @@ const LIMESTONE = [ '#ddd2bd', '#d3c7b0', '#e4dbc9', '#cbbfa9', '#d9cdb9' ];
 const CREAMS = [ '#efe6d3', '#e9dcc2', '#f2ece0', '#e2d5bd' ];
 const PASTELS = [ '#ecd9b0', '#e6c9a0', '#dfe0cf', '#e8d0c0', '#cfd9d6', '#efe6cf', '#e3c4a4', '#d7dcc4' ];
 const OCHRES = [ '#e8c48a', '#e2b077', '#dd9f78', '#eccf9e', '#e6b79a', '#f0dfbd', '#d98f6c', '#f1e4cb', '#e9c3ab', '#dfa565' ];
-const SLATE = [ '#565c64', '#4c5259', '#626870', '#5a5d63' ];
-const CLAY = [ '#b86a48', '#a85c40', '#c67a55', '#b5714f', '#9d5a42', '#c98862' ];
-const CLAY_OLD = [ '#c08a63', '#b57a56', '#c99872', '#ab7354', '#bd8f6d' ];
+const SLATE = [ '#5f6164', '#535558', '#6a6b6e', '#5e5d5f' ];
+const CLAY = [ '#a97459', '#9b6a53', '#b38064', '#a47a63', '#916350', '#b68b70' ];
+const CLAY_OLD = [ '#b38c6c', '#a87c60', '#bd977a', '#a07762', '#b2917a' ];
 const CLAY_DARK = [ '#8d4b3a', '#7e4538', '#9c5542', '#6d4038' ];
-const ASPHALT = [ '#6a6560', '#55565a', '#7a6f64', '#4d4f54', '#75706c', '#5f564d', '#676c70' ];
+const ASPHALT = [ '#6a635b', '#5a5651', '#7a6d60', '#524d48', '#756d66', '#63564b', '#6d6964' ];
 // (Sheet metal, painted or bare: build.js lays these as standing seams, not tiles.)
 export const TIN = [ '#9aa3a6', '#8c9698', '#7d6a5c', '#a4543f', '#5f7f86', '#b0b4b2' ];
 const GLASS = [ 'glass_fins', 'glass_fins', 'glass_blue', 'glass_dark', 'glass_banded', 'metal_panel' ];
@@ -133,8 +133,8 @@ export const REGIONS = {
 	},
 	// North Africa, Arabia, Persia: flat roofs, pale render.
 	desert: {
-		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'pale' ], towers: [ 'pale', 'glass_fins', 'slabs', 'tower_white', 'glass_blue' ], mid: [ 'pale', 'pale', 'slabs', 'pale' ], low: [ 'pale' ], shop: [ 'pale' ], house: [ 'pale' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
-		paint: { '*': [ '#e6d5b5', '#d9c49e', '#ecdfc6', '#e2cba6', '#cfb893', '#efe6d4', '#dcc7ab' ], rough_brick: [ '#a8694e', '#9a6048' ] }, accents: [ '#4a6a72', '#7a4a32', '#3f6b57', '#a8864a', '#5a5a58', '#e0d6c0', '#6b3a2a', '#8a9a90' ], roof: {}, typical: 12, dusty: true, inTown: true,
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'pale' ], towers: [ 'pale', 'glass_fins', 'slabs', 'tower_white', 'glass_blue' ], mid: [ 'pale', 'pale', 'slabs', 'stucco_apartments' ], low: [ 'pale', 'pale', 'pale', 'stucco_apartments', 'rough_brick' ], shop: [ 'pale' ], house: [ 'pale', 'pale', 'pale', 'rough_brick' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
+		paint: { '*': [ '#e6d5b5', '#d9c49e', '#ecdfc6', '#e2cba6', '#cfb893', '#efe6d4', '#dcc7ab', '#c4ab8c', '#d9b093', '#f3efe6', '#c9bfae', '#d2a582', '#e9e2d3' ], rough_brick: [ '#a8694e', '#9a6048' ] }, accents: [ '#4a6a72', '#7a4a32', '#3f6b57', '#a8864a', '#5a5a58', '#e0d6c0', '#6b3a2a', '#8a9a90' ], roof: {}, typical: 12, dusty: true, inTown: true,
 	},
 	africa: {
 		offices: [ 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'pale', 'tower_white' ], mid: [ 'pale', 'slabs', 'concrete_office' ], low: [ 'pale', 'pale', 'stucco_apartments', 'rough_brick' ], shop: [ 'pale' ], house: [ 'pale', 'house_stucco', 'pale', 'rough_brick' ], brick: [ 'rough_brick' ], stone: [ 'pale' ], glass: GLASS,
