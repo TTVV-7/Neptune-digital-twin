@@ -1,7 +1,7 @@
 // npm run test:drive-finds-ui: the Discoveries (src/drive-app/finds.js, docs/world-drive.md,
 // "Discoveries") in a real browser, on the Vite dev server with no Maps key: on the Moon's globe its
 // finds are pins (gold, cyan once found); a drop-in on Tranquility Base from the search starts the car
-// about 2.5 km out, facing it; driving in to it (the frames' positions stepped toward it, under a
+// about 1.3 km out, facing it; driving in to it (the frames' positions stepped toward it, under a
 // live room's TELEPORT a step, through finds.update as main.js calls it each frame) opens its card,
 // with its name, what you're looking at and its height in the map; the book says 1 / 21, the orrery's
 // sheet "1 / 21 discovered" and the Moon's data line; while driving the pointer names the nearest one
@@ -116,7 +116,7 @@ describe( 'World Drive Discoveries', () => {
 
 	} );
 
-	test( 'a drop-in on Tranquility Base from the search starts the car about 2.5 km out, facing it', async () => {
+	test( 'a drop-in on Tranquility Base from the search starts the car about 1.3 km out, facing it', async () => {
 
 		const search = page.locator( '#globe-ui .search input' );
 		await search.fill( 'Apollo 11' );
