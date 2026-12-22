@@ -208,7 +208,8 @@ test( 'the time of day changes, and the city lights up at night', async () => {
 	const names = [];
 	for ( let i = 0; i < 5; i ++ ) {
 
-		await page.click( '#time' );
+		// (A click waits for a few frames, and one takes ~5 s here in software.)
+		await page.click( '#time', { timeout: 90000 } );
 		names.push( ( await sky() ).name );
 
 	}

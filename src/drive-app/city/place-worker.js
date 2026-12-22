@@ -1,6 +1,6 @@
 // Builds a neighbouring area's map (place.js) off the page's own thread, so the drive carries on
 // while the next square over is fetched and worked out. Asked by outskirts.js:
-//   { core }                                  the first square's east-west scale and how its ground was moved down
+//   { core }                                  the first square's east-west scale, how its ground was moved down, and its part of the world
 //   { id, lat, lon, half, dx, dy }            build the square with its middle dx east, dy north of the first's
 // and answers { id, city } (its ground's arrays handed over, not copied) or { id, error }.
 import { buildPlace } from './place.js';
@@ -25,7 +25,7 @@ self.onmessage = async ( { data } ) => {
 	const { id, lat, lon, half, dx, dy } = data;
 	try {
 
-		const { city, took } = await buildPlace( { lat, lon, half, name: 'Outskirts', decodeElevation: elevationPicture, cos: core.cos, shift: { ...core.shift, dx: - dx, dy: - dy } } );
+		const { city, took } = await buildPlace( { lat, lon, half, name: 'Outskirts', decodeElevation: elevationPicture, cos: core.cos, region: core.region, shift: { ...core.shift, dx: - dx, dy: - dy } } );
 		const { heights, kinds, moved } = city.ground;
 		self.postMessage( { id, city, took }, [ heights.buffer, kinds.buffer, moved.buffer ] );
 

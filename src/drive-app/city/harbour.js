@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshLambertMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector2 } from 'three';
 import { Copies, frame } from './district.js';
 import { loadPlaneArt, planeArt } from '../plane-art.js';
 import { loadShipArt, shipArt, shipMaterial } from '../ship-art.js';
@@ -6,6 +6,7 @@ import { loadArt } from '../rides/art.js';
 import { sit } from '../rides/figure.js';
 import { createMoorings } from './moorings.js';
 import { buildDocks } from './docks.js';
+import { wakeMaterial as foamWake } from './water.js';
 
 // The harbour's own things, made up from what OpenStreetMap says of it (scripts/make-extras.py):
 // - boats in the marinas: a sailing boat, a cruiser, a speedboat, an inflatable or a fishing boat moored bow-out at most of the
@@ -49,35 +50,6 @@ const HELM = {
 	rib: { at: [ 0, 1.13, 0.55 ], hands: [ 0.15, 1.3, - 0.02 ], feet: 0.02, feetY: 0.55 },
 };
 const JACKETS = [ 0xd8412f, 0x2363a8, 0xf0a020, 0x2b3a4a ];
-
-// A wake: white foam in a V that widens and thins away from the stern (the top of the picture).
-function wakeTexture() {
-
-	const canvas = document.createElement( 'canvas' );
-	canvas.width = 64;
-	canvas.height = 128;
-	const c = canvas.getContext( '2d' );
-	for ( let y = 0; y < 128; y ++ ) {
-
-		const t = y / 127, half = 6 + t * 26, fade = ( 1 - t ) ** 1.5;
-		for ( let x = 0; x < 64; x ++ ) {
-
-			const d = Math.abs( x - 31.5 ) / half;
-			if ( d > 1 ) continue;
-			// (Foam down the middle near the stern, and along the two arms further back.)
-			const arms = Math.max( 0, 1 - Math.abs( d - 0.82 ) * 5 ), middle = Math.max( 0, 1 - d * 1.4 ) * ( 1 - t ) ** 3;
-			c.fillStyle = `rgba(255,255,255,${ ( Math.min( 1, arms * 0.75 + middle ) * fade * 0.85 ).toFixed( 3 ) })`;
-			c.fillRect( x, y, 1, 1 );
-
-		}
-
-	}
-
-	const texture = new CanvasTexture( canvas );
-	texture.colorSpace = SRGBColorSpace;
-	return texture;
-
-}
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 const points = ring => {
@@ -427,7 +399,7 @@ export function buildHarbour( extras, at, footprints, { skip = null, nearestRoad
 
 		}
 
-		const wakeMaterial = new MeshBasicMaterial( { map: wakeTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 2, polygonOffsetUnits: - 2 } );
+		const wakeMaterial = foamWake();
 		const wakeGeometry = new PlaneGeometry( 1, 1 ).rotateX( - Math.PI / 2 ).translate( 0, 0, - 0.5 );
 		// (Someone at its wheel, once the figure's art is in.)
 		const crew = ( mesh, how, suit ) => loadArt( 'figure' ).then( figure => {
