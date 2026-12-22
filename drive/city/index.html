@@ -237,7 +237,7 @@
 			body.touch :is( #side, #tray ) button:active, body.touch #hud .dhud-touch button.down, body.touch #foot .walk-buttons button.down { scale: 0.94; background: rgba( 255, 214, 10, 0.9 ); border-color: #fff; color: #08121a; }
 
 			/* The tray under "more": walking, the horn, the weather and the time. */
-			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
+			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-template-rows: auto auto; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
 			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
 			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
 			body.touch #tray span::after { content: none; }
@@ -299,7 +299,7 @@
 				body.touch #hud .dhud-cluster { width: auto; right: calc( var( --r ) + 56px ); }
 				body.touch #wanted { min-width: 0; right: calc( var( --r ) + 56px ); padding-inline: 4px; }
 				body.touch #wanted span { font-size: 10.5px; }
-				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
+				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-template-rows: none; grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
 				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
 				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
 				body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 206px ); }
@@ -438,7 +438,7 @@
 			<button type="button" data-do="menu" title="The menu (Esc)" aria-label="Menu"><span class="word">Menu</span> <kbd>Esc</kbd><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
 			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
 			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
-			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (K)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>K</kbd></button>
+			<button type="button" data-do="workshop" class="to-workshop" title="The Workshop: build with what you smash (O)"><span class="hud-icon for-touch" data-hud-icon="build"></span><span class="word">Workshop</span> <kbd>O</kbd></button>
 			<button type="button" data-do="globe" title="Back to World Drive's globe, at this spot"><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.5c-5 5-5 12 0 17"/></svg><span class="word">Globe</span></button>
 			<!-- On a touch screen: opens the tray, which walking, the horn, the globe, the weather and the time are moved to (touch-ui.js). -->
 			<button type="button" class="for-touch" data-do="more" aria-label="More: change your ride, walk, horn, weather, time of day, the globe" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
