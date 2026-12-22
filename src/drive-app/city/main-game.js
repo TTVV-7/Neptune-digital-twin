@@ -310,7 +310,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 
 	const api = {
 		onFoot, pads, music, honks: 0,
-		getOut, leaveFoot, resumeWalk, stopped, update, pause,
+		getOut, leaveFoot, resumeWalk, stopped, update, pause, honk, toast,
 
 		// A ride's been put down: its engine's sound, and no pads left from where it was.
 		put( vehicle ) {
