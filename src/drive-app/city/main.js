@@ -15,6 +15,7 @@ import { buildHarbour } from './harbour.js';
 import { buildTraffic } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
+import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
@@ -280,6 +281,30 @@ const weather = startWeather( {
 
 	},
 } );
+// The animals (wildlife.js): started once a drive has, so a place opens no slower for them. ?wild=0: none.
+let wildlife = null;
+function animals( dt, here, tide ) {
+
+	if ( ! city?.data?.ground || ( ! wildlife && ! here ) || params.get( 'wild' ) === '0' ) return;
+	if ( ! wildlife ) {
+
+		const [ lat, lon ] = city.data.origin;
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, onSpot( name, found, of ) {
+
+			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
+			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
+			else hud.flash?.( said );
+
+		} } );
+		scene.add( wildlife.group );
+		wildCredits().then( text => { if ( text ) showCredit( city.credit + text ); } );
+
+	}
+
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on, night: daytime.state.night, height: renderer.domElement.height } );
+
+}
+
 // The time of day (daytime.js): the clock runs while driving, or stays at the time picked from the chip
 // beside the weather's (or L); ?time=22.5 holds an hour. After dark the city's lights come on.
 const daytime = startDaytime( { lights, sky, toward: facadeSun, base: weather.base, fog: fogBase.colour, air: AIR } );
@@ -554,6 +579,8 @@ async function openCity( id ) {
 
 		outskirts?.dispose();
 		outskirts = null;
+		wildlife?.dispose();
+		wildlife = null;
 		if ( city ) {
 
 			city.smash?.dispose();
@@ -928,7 +955,7 @@ async function openCity( id ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -1486,6 +1513,7 @@ renderer.setAnimationLoop( time => {
 	city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null );
 	city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 );
 	city?.models?.update( camera.position );
+	animals( dt, here, tide );
 	city?.tiles?.update( camera.position, DRAW_RANGE );
 	weather.update( dt );
 	light( dt );
@@ -1522,6 +1550,10 @@ window.cityDrive = { game, you, chase, damage, weather, daytime, scene, camera, 
 
 	return outskirts;
 
+}, get wildlife() {
+
+	return wildlife;
+
 }, drive, driveAt: ( east, north, heading = 0 ) => drive( { at: [ east, north ], heading } ), openCity, groundAt, quality };
 
 // The height of what's driven on at (east, north): the top of a bridge's deck over the water, say.
@@ -1533,6 +1565,10 @@ function groundAt( east, north, from = 1000 ) {
 	return hit ? { y: hit.point.y, what: hit.object.name } : null;
 
 }
+
+// ?find=<words>: what someone typed in the box on one of the site's own pages (/drive-anywhere/,
+// drive/site/topics.js), looked up here as if typed in the menu.
+const finding = placeSpec() ? '' : ( new URLSearchParams( location.search ).get( 'find' ) ?? '' ).trim().slice( 0, 120 );
 
 // "Go anywhere": a place by name (the main game's search) or as "lat, lon", built on the spot.
 {
@@ -1557,6 +1593,8 @@ function groundAt( east, north, from = 1000 ) {
 			if ( ! res?.ok || ! Array.isArray( body?.results ) ) throw new Error( 'Search isn\'t answering. Try a latitude and longitude, like 38.714, -9.139.' );
 			const { results, provider } = body;
 			if ( ! results.length ) return say( 'Nothing found by that name. Try a city or a street with its city.' );
+			// (Asked for by a page's box, ?find=, and only one place by that name: no need to pick it.)
+			if ( results.length === 1 && finding ) { say( 'Building it…' ); return goTo( results[ 0 ].lat, results[ 0 ].lon, String( results[ 0 ].name ).split( ',' )[ 0 ] ); }
 			const credit = Object.assign( document.createElement( 'p' ), { textContent: provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors' } );
 			$( 'found' ).replaceChildren( ...results.slice( 0, 5 ).map( r => {
 
@@ -1580,7 +1618,20 @@ if ( place ) {
 	$( 'city' ).value = 'place';
 
 } else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
-await openCity( $( 'city' ).value );
+if ( finding ) {
+
+	// The menu with what was found, and no city built behind it: building one takes a minute, and it
+	// isn't the one they asked for. Picking a city from the list still builds that.
+	const none = new Option( 'Pick a city', '' );
+	none.disabled = true;
+	$( 'city' ).prepend( none );
+	$( 'city' ).value = '';
+	$( 'loading' ).hidden = true;
+	$( 'where' ).value = finding;
+	showMenu();
+	$( 'anywhere' ).requestSubmit();
+
+} else await openCity( $( 'city' ).value );
 // (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
 const arriving = new URLSearchParams( location.search );
 if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {
