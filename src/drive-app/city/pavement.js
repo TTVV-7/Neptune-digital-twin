@@ -792,7 +792,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const four = [ corner( cx, cy ), corner( cx + 1, cy ), corner( cx + 1, cy + 1 ), corner( cx, cy + 1 ) ];
 		if ( four.some( c => ! c ) ) continue;
 		if ( four.every( c => c.edge > WALK + VERGE ) ) continue;
-		if ( four.every( c => c.edge < - 1.2 ) && inStrip( ( cx + 0.5 ) * CELL, ( cy + 0.5 ) * CELL ) ) continue;
+		if ( four.every( c => c.edge < - 1.2 ) && [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ].every( ( [ i, j ] ) => inStrip( ( cx + i ) * CELL, ( cy + j ) * CELL ) ) ) continue;
 		// (One stretch's measure for all four, so the slabs' lines run straight through the square.)
 		const { s } = four.reduce( ( a, b ) => b.edge < a.edge ? b : a );
 		const mx = ( cx + 0.5 ) * CELL, my = ( cy + 0.5 ) * CELL;
