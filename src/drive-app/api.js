@@ -2,7 +2,7 @@
 // key after a Turnstile check, the place search, the leaderboard, and signing in for the Supporter
 // Pass.
 
-// (drive/index.html asks for this address early on worlddrive.app.)
+// (vite.drive.config.js's preloads ask for this address early on worlddrive.app.)
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 const TURNSTILE_TIMEOUT = 45000;
 

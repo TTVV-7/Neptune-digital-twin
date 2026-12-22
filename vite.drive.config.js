@@ -158,9 +158,10 @@ function heightPacks() {
 }
 
 // The game's page asks at once for everything its start waits on, which its scripts would only get
-// round to one after another (each a trip over a phone's connection): the Worker's settings (api.js),
-// the game's own code and styles (main.js, which boot.js imports) and the vehicles' two lists
-// (vehicles.js). Only the game's page: City Drive's and Build's are built by themselves.
+// round to one after another (each a trip over a phone's connection): the Worker's settings and
+// the robot check's script (api.js), the game's own code and styles (main.js, which boot.js
+// imports) and the vehicles' two lists (vehicles.js). Only the game's page: City Drive's and
+// Build's are built by themselves.
 function preloads() {
 
 	return {
@@ -186,16 +187,27 @@ function preloads() {
 				const already = new Set( [ ...html.matchAll( /(?:src|href)="\/([^"]+)"/g ) ].map( match => match[ 1 ] ) );
 				const files = [ ...wanted ].filter( name => ! already.has( name ) );
 				const styles = [ ...new Set( [ ...wanted ].flatMap( name => [ ...bundle[ name ].viteMetadata?.importedCss ?? [] ] ) ) ].filter( name => ! already.has( name ) );
-				const link = attrs => ( { tag: 'link', attrs, injectTo: 'head' } );
-				// (The settings' answer, which api.js's getConfig takes. Before the styles, which a script
-				// after them would wait for.)
-				const settings = '<script>window.worldDriveConfig=fetch("/api/config",{headers:{Accept:"application/json"}});window.worldDriveConfig.catch(()=>{})</script>';
+				const links = [
+					...files.map( name => [ 'modulepreload', `/${ name }`, '' ] ),
+					...styles.map( name => [ 'preload', `/${ name }`, 'style' ] ),
+					...[ '/library/library.json', '/cars/cars.json' ].map( href => [ 'preload', href, 'fetch' ] ),
+				];
+				// Before the styles, which a script after them would wait for. Not without WebGL 2, as
+				// search engines' renderers are: no game to load then, nor anything to ask the Worker
+				// (boot.js's hasWebGL takes what it found, and api.js's getConfig the settings' answer).
+				const script = `( () => {
+	const gl = document.createElement( 'canvas' ).getContext( 'webgl2' );
+	window.worldDriveWebGL = !! gl;
+	if ( ! gl ) return;
+	gl.getExtension( 'WEBGL_lose_context' )?.loseContext();
+	window.worldDriveConfig = fetch( '/api/config', { headers: { Accept: 'application/json' } } );
+	window.worldDriveConfig.catch( () => {} );
+	const ask = ( rel, href, as, crossOrigin = '' ) => document.head.append( Object.assign( document.createElement( 'link' ), { rel, as, crossOrigin, href } ) );
+	for ( const link of ${ JSON.stringify( links ) } ) ask( ...link );
+	if ( location.hostname === 'worlddrive.app' ) ask( 'preload', 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', 'script', null );
+} )();`;
 				const at = html.indexOf( '<script type="module"' );
-				return { html: `${ html.slice( 0, at ) }${ settings }\n\t\t${ html.slice( at ) }`, tags: [
-					...files.map( name => link( { rel: 'modulepreload', crossorigin: true, href: `/${ name }` } ) ),
-					...styles.map( name => link( { rel: 'preload', as: 'style', crossorigin: true, href: `/${ name }` } ) ),
-					...[ '/library/library.json', '/cars/cars.json' ].map( href => link( { rel: 'preload', as: 'fetch', crossorigin: true, href } ) ),
-				] };
+				return `${ html.slice( 0, at ) }<script>${ script.replace( /\n\t*/g, ' ' ) }</script>\n\t\t${ html.slice( at ) }`;
 
 			},
 		},

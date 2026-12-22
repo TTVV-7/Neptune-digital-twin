@@ -79,11 +79,11 @@
 			if ( location.hostname === 'www.worlddrive.app' ) location.replace( 'https://worlddrive.app' + location.pathname + location.search + location.hash );
 			// Cloudflare Web Analytics (no cookies): visitors, countries, referrers, page speed. Only on
 			// worlddrive.app itself, so local development and tests aren't counted. There too, the
-			// robot check's script (Turnstile, api.js's) is asked for now, while the game's code is still
-			// on its way. (Google's tiles' connection is opened when an Earth drive's asked for: boot.js.)
+			// connection the robot check (Turnstile) will need is opened now, while the game's code is
+			// still on its way. (Google's tiles' is opened when an Earth drive's asked for: boot.js.)
 			if ( location.hostname === 'worlddrive.app' ) {
 
-				document.head.append( Object.assign( document.createElement( 'link' ), { rel: 'preload', as: 'script', href: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit' } ) );
+				document.head.append( Object.assign( document.createElement( 'link' ), { rel: 'preconnect', href: 'https://challenges.cloudflare.com' } ) );
 
 				const beacon = document.createElement( 'script' );
 				beacon.defer = true;

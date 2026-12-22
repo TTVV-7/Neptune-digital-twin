@@ -59,7 +59,9 @@ game?.catch( () => {} );
 if ( import.meta.env.PROD ) game?.then( () => {
 
 	if ( orreryFirst ) return import( './orrery.js' );
-	if ( ! opensOffEarth( location.search ) ) [ '/earth/colour-2048.webp', '/earth/lights.webp' ].forEach( askEarly );
+	if ( opensOffEarth( location.search ) ) return;
+	askEarly( '/earth/colour-2048.webp' );
+	askEarly( '/earth/lights.webp', 'low' );
 
 } ).catch( () => {} );
 
@@ -557,6 +559,9 @@ function markAskedAgain() {
 // Whether this browser can draw the game: WebGL 2, which three.js needs. The context made to find
 // out is let go of at once.
 function hasWebGL() {
+
+	// The built page has found out already (vite.drive.config.js's preloads).
+	if ( typeof globalThis.worldDriveWebGL === 'boolean' ) return globalThis.worldDriveWebGL;
 
 	try {
 
