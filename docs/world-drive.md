@@ -5924,7 +5924,11 @@ on falls back to the pickup, or to the free choices, without it (a level's car, 
 Nothing comes up by itself: the
 sheet only opens when something locked, or one of those buttons, is picked.
 
-**The pass's worlds** (Mercury, Venus, Phobos, Pluto, Charon, Enceladus, Deimos and Bennu, `PASS_WORLDS`) have their names in gold, as a
+**No world needs the pass** since 2026-12-22: `PASS_WORLDS` is empty, and Mercury, Venus, Phobos, Pluto,
+Charon, Enceladus, Deimos and Bennu, which did, are free for everyone (where this page still calls one
+a Supporter Pass world, that's how it was before). `pass: true` on a world in worlds.js makes it the
+pass's again: its perk in the pass's sheet and the site's price lines follow, its own page's words
+don't. Such a world has its name in gold, as a
 supporter's name is (supporter.css's `.gold-name`). The gold shows for everyone, pass or not, in the
 orrery's list of worlds, on its tags in the scene, and on the Worlds button while you're on one.
 

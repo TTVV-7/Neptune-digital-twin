@@ -23,7 +23,7 @@ export const DEIMOS_PAGES = [
 		called: 'the point under Mars',
 		region: 'Mars overhead, 17° across',
 		title: 'Drive Under Mars on Deimos, with Mars Overhead, in 3D',
-		description: 'Drive the point on Deimos straight under Mars, which hangs overhead about 17° across and never moves, from NASA\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive the point on Deimos straight under Mars, which hangs overhead about 17° across and never moves, from NASA\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Deimos, the smaller and farther of Mars\'s two moons, keeps the same face to Mars, going round it once every 30 hours and 18 minutes. This point is in the middle of that face: Mars is straight overhead, and never moves from there.',
 			'Mars is about 6,780 km across and about 23,460 km from Deimos\'s middle, so from here it looks about 17° across: over thirty times as wide as the full Moon from the Earth.',
@@ -41,7 +41,7 @@ export const DEIMOS_PAGES = [
 		name: 'Voltaire',
 		region: 'A 1.9 km crater',
 		title: 'Drive Voltaire Crater on Deimos, the Moon of Mars, in 3D',
-		description: 'Drive Voltaire, the bigger of the only two named craters on Deimos, the small moon of Mars, about 1.9 km across, with Mars in the sky, in 3D. With the Supporter Pass.',
+		description: 'Drive Voltaire, the bigger of the only two named craters on Deimos, the small moon of Mars, about 1.9 km across, with Mars in the sky, in 3D. Free in your browser.',
 		about: [
 			'Voltaire is the bigger of the only two craters the IAU has named on Deimos, about 1.9 km across by the gazetteer, on the side that faces Mars.',
 			'It\'s named after the French writer Voltaire, whose story Micromégas (1752) has a giant from Sirius pass two moons of Mars, 125 years before Asaph Hall found them in 1877.',
@@ -59,7 +59,7 @@ export const DEIMOS_PAGES = [
 		name: 'Swift',
 		region: 'A 1 km crater',
 		title: 'Drive Swift Crater on Deimos, in 3D',
-		description: 'Drive Swift, a crater about a kilometre across on Deimos, named after the writer who gave Mars two moons in Gulliver\'s Travels, with Mars overhead, in 3D. With the Pass.',
+		description: 'Drive Swift, a crater about a kilometre across on Deimos, named after the writer who gave Mars two moons in Gulliver\'s Travels, with Mars overhead, in 3D. It\'s free.',
 		about: [
 			'Swift is the smaller of Deimos\'s two named craters, about a kilometre across, close to the point under Mars.',
 			'It\'s named after Jonathan Swift, whose Gulliver\'s Travels (1726) has the astronomers of Laputa find two moons of Mars, a century and a half before they were really found.',
@@ -77,7 +77,7 @@ export const DEIMOS_PAGES = [
 		name: 'The leading side',
 		region: 'Facing the way Deimos goes round Mars',
 		title: 'Drive the Leading Side of Deimos, in 3D',
-		description: 'Drive the leading side of Deimos, the small moon of Mars, the face it turns the way it goes round Mars, with Mars low on the horizon, in 3D. With the Supporter Pass.',
+		description: 'Drive the leading side of Deimos, the small moon of Mars, the face it turns the way it goes round Mars, with Mars low on the horizon, in 3D. Free in your browser.',
 		about: [
 			'Deimos always turns the same side forward as it goes round Mars, as the Moon does round the Earth. This is the middle of that leading side, a quarter of the way round from the point under Mars.',
 			'From here Mars sits on the horizon, and stays there.',
@@ -95,7 +95,7 @@ export const DEIMOS_PAGES = [
 		name: 'The trailing side',
 		region: 'Facing back along its orbit',
 		title: 'Drive the Trailing Side of Deimos, in 3D',
-		description: 'Drive the trailing side of Deimos, the small moon of Mars, the face it turns back along its orbit, with Mars low on the horizon, in 3D. With the Supporter Pass.',
+		description: 'Drive the trailing side of Deimos, the small moon of Mars, the face it turns back along its orbit, with Mars low on the horizon, in 3D. Free in your browser.',
 		about: [
 			'This is the middle of Deimos\'s trailing side, the face it turns back along its orbit as it goes round Mars, a quarter of the way round from the point under Mars.',
 			'Mars never climbs or sets here: it sits half over the horizon for good, as Deimos keeps the same face to it.',
@@ -114,7 +114,7 @@ export const DEIMOS_PAGES = [
 		called: 'the far side of Deimos',
 		region: 'Where Mars never rises',
 		title: 'Drive the Far Side of Deimos, Where Mars Never Rises, in 3D',
-		description: 'Drive the far side of Deimos, the small moon of Mars, the point that always faces away from Mars, where Mars never rises, from NASA\'s maps, in 3D. With the Pass.',
+		description: 'Drive the far side of Deimos, the small moon of Mars, the point that always faces away from Mars, where Mars never rises, from NASA\'s maps, in 3D. It\'s free.',
 		about: [
 			'This point always faces straight away from Mars: from here Mars never rises, and the sky is only the Sun and the stars.',
 			'It\'s the other end of Deimos\'s long axis, which runs through it to the point under Mars, about 15 km away through the middle.',
@@ -131,7 +131,7 @@ export const DEIMOS_PAGES = [
 		name: 'The great hollow',
 		region: 'A basin 11 km across by the south pole',
 		title: 'Drive the Great Hollow by the South Pole of Deimos, in 3D',
-		description: 'Drive the great hollow by Deimos\'s south pole, a basin about 11 km across on a moon about 15 km long, perhaps the scar of a giant impact, in 3D. With the Supporter Pass.',
+		description: 'Drive the great hollow by Deimos\'s south pole, a basin about 11 km across on a moon about 15 km long, perhaps the scar of a giant impact, in 3D. Free in your browser.',
 		about: [
 			'By Deimos\'s south pole is a great hollow about 11 km across, most of the way across this side of the moon: the biggest feature on it.',
 			'It\'s most likely the scar of a giant impact, one that came close to breaking Deimos apart.',
@@ -149,7 +149,7 @@ export const DEIMOS_PAGES = [
 		called: 'Deimos\'s north pole',
 		region: 'Deimos\'s north pole',
 		title: 'Drive the North Pole of Deimos, the Moon of Mars, in 3D',
-		description: 'Drive the north pole of Deimos, the small moon of Mars, its smooth dusty ground, with Mars on the horizon, from NASA\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive the north pole of Deimos, the small moon of Mars, its smooth dusty ground, with Mars on the horizon, from NASA\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Deimos spins as it goes round Mars, once every 30 hours, about this pole. From here Mars sits on the horizon in the direction of the point under it.',
 			'Deimos looks smoother than Phobos: a blanket of dust, perhaps tens of metres deep, fills in all but its biggest craters.',
@@ -174,7 +174,7 @@ export const DEIMOS_DRIVING = [
 	'<b>Not its own gravity.</b> Deimos\'s real pull is about 0.003 m/s², a 3,300th of the Earth\'s: anything going faster than about 20 km/h (5.6 m/s) would leave it for good, so a car couldn\'t really drive there. World Drive drives it in the Moon\'s gravity instead, a sixth of the Earth\'s, so you can.',
 	'<b>Mars in the sky.</b> On the side that faces Mars, Mars hangs still in the sky, about 17° across at the point under it; on the far side it never rises.',
 	'<b>A tiny world.</b> Deimos is about 15 km long and 11 km across its short axis, smaller than Phobos: you can drive round it in minutes, the horizon is close and the ground curves away under you.',
-	'<b>The Supporter Pass.</b> Deimos is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Deimos is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Deimos, in Deimos\'s own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 

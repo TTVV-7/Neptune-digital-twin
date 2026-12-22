@@ -32,6 +32,14 @@ function tally( options, n = 4000 ) {
 
 }
 
+test( 'every world is free: Surprise me may send a free player to any of them', () => {
+
+	assert.deepEqual( PASS_WORLDS, [] );
+	const counts = tally( { here: EARTH, earthOut: true } );
+	for ( const id of [ 'mercury', 'venus', 'phobos', 'pluto', 'charon', 'enceladus', 'deimos', 'bennu' ] ) assert.ok( counts[ id ] > 0, id );
+
+} );
+
 test( 'a free player is never sent to a pass world', () => {
 
 	for ( const here of [ EARTH, 'moon', 'mars' ] ) for ( const earthOut of [ false, true ] ) {
@@ -50,7 +58,7 @@ test( 'on the Earth with drives left: mostly the Earth, sometimes the free world
 	const counts = tally( { here: EARTH } );
 	const share = counts[ EARTH ] / 4000;
 	assert.ok( Math.abs( share - STAY ) < 0.04, `Earth share ${ share }` );
-	for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.ok( counts[ id ] > 100, `${ id } ${ counts[ id ] }` );
+	for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.ok( counts[ id ] > 40, `${ id } ${ counts[ id ] }` );
 
 } );
 
@@ -65,7 +73,7 @@ test( 'once the Earth is out for the day, never the Earth, from anywhere', () =>
 
 	// From the Earth's globe: every press goes to another world, spread over the free ones.
 	const counts = tally( { here: EARTH, earthOut: true } );
-	for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.ok( counts[ id ] > 600, `${ id } ${ counts[ id ] }` );
+	for ( const id of [ 'moon', 'mars', 'vesta', 'ceres' ] ) assert.ok( counts[ id ] > 200, `${ id } ${ counts[ id ] }` );
 
 } );
 
@@ -78,7 +86,7 @@ test( 'the Supporter Pass adds its worlds', () => {
 
 test( 'on another world, the Earth is one of the others while it is open', () => {
 
-	assert.ok( tally( { here: 'moon' } )[ EARTH ] > 100 );
+	assert.ok( tally( { here: 'moon' } )[ EARTH ] > 40 );
 	assert.ok( tally( { here: 'moon' } ).moon > 2500 );
 
 } );

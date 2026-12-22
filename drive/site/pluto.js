@@ -22,7 +22,7 @@ export const PLUTO_PAGES = [
 		name: 'Sputnik Planitia',
 		region: 'The heart\'s plain of nitrogen ice',
 		title: 'Drive Sputnik Planitia, Pluto\'s Heart of Ice, in 3D',
-		description: 'Drive Sputnik Planitia, the plain of nitrogen ice in Pluto\'s bright heart, about 1,000 km across, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Sputnik Planitia, the plain of nitrogen ice in Pluto\'s bright heart, about 1,000 km across, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Sputnik Planitia is a great plain of nitrogen ice about 1,000 km across, the left half of the bright "heart" New Horizons saw on Pluto as it flew past in July 2015.',
 			'No craters have been found on it: its ice slowly churns in cells tens of kilometres across, so its face is young. It lies in a basin a few kilometres deep, ringed by mountains of water ice.',
@@ -42,7 +42,7 @@ export const PLUTO_PAGES = [
 		called: 'Tombaugh Regio, Pluto\'s heart',
 		region: 'Pluto\'s bright heart · 2,300 km across',
 		title: 'Drive Tombaugh Regio, the Heart of Pluto, in 3D',
-		description: 'Drive Tombaugh Regio, Pluto\'s bright heart, about 2,300 km across, named after Clyde Tombaugh who discovered Pluto, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Tombaugh Regio, Pluto\'s bright heart, about 2,300 km across, named after Clyde Tombaugh who discovered Pluto, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Tombaugh Regio is Pluto\'s bright "heart", about 2,300 km across: the first thing everyone noticed as New Horizons came in in July 2015.',
 			'Its left half is Sputnik Planitia\'s smooth nitrogen ice; its right half is brighter, frost-covered uplands.',
@@ -61,7 +61,7 @@ export const PLUTO_PAGES = [
 		name: 'Wright Mons',
 		region: 'A mountain with a deep pit in its top',
 		title: 'Drive Wright Mons, the Ice Volcano on Pluto, in 3D',
-		description: 'Drive Wright Mons on Pluto, a mountain about 150 km across with a deep pit in its top that may be a volcano of ice, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Wright Mons on Pluto, a mountain about 150 km across with a deep pit in its top that may be a volcano of ice, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Wright Mons is a broad mountain about 150 km across, south of Sputnik Planitia, with a deep pit in its top.',
 			'It may be a volcano of ice: a cryovolcano, which erupted icy slush rather than molten rock. Few craters mark it, so it may be young.',
@@ -80,7 +80,7 @@ export const PLUTO_PAGES = [
 		name: 'Tenzing Montes',
 		region: 'Mountains of water ice',
 		title: 'Drive Tenzing Montes, Pluto\'s Mountains of Ice, in 3D',
-		description: 'Drive Tenzing Montes on Pluto, some of its highest mountains, made of water ice, on the edge of its heart, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Tenzing Montes on Pluto, some of its highest mountains, made of water ice, on the edge of its heart, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Tenzing Montes are some of Pluto\'s highest mountains, on the south-west edge of Sputnik Planitia.',
 			'They\'re made of water ice, which in Pluto\'s cold, about -230 °C, is as hard as rock: soft nitrogen ice couldn\'t stand so tall.',
@@ -99,7 +99,7 @@ export const PLUTO_PAGES = [
 		name: 'Hillary Montes',
 		region: 'Mountains of ice on the heart\'s edge',
 		title: 'Drive Hillary Montes on the Edge of Pluto\'s Heart, in 3D',
-		description: 'Drive Hillary Montes on Pluto, mountains of water ice on the edge of Sputnik Planitia, the heart\'s ice plain, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Hillary Montes on Pluto, mountains of water ice on the edge of Sputnik Planitia, the heart\'s ice plain, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Hillary Montes are mountains of water ice on the south-west edge of Sputnik Planitia, the ice plain in Pluto\'s heart.',
 			'They\'re named after Edmund Hillary, the New Zealand mountaineer who with Tenzing Norgay first climbed Everest.',
@@ -117,7 +117,7 @@ export const PLUTO_PAGES = [
 		name: 'Al-Idrisi Montes',
 		region: 'Jumbled blocks of ice',
 		title: 'Drive Al-Idrisi Montes on Pluto, Jumbled Blocks of Ice, in 3D',
-		description: 'Drive Al-Idrisi Montes on Pluto, huge blocks of water ice jumbled together on the edge of Sputnik Planitia, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Al-Idrisi Montes on Pluto, huge blocks of water ice jumbled together on the edge of Sputnik Planitia, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Al-Idrisi Montes are huge blocks of water ice, kilometres across, jumbled together on the north-west edge of Sputnik Planitia, as if they had broken off and floated on its nitrogen ice.',
 			'They\'re named after al-Idrisi, the Arab mapmaker and geographer of the 1100s.',
@@ -135,7 +135,7 @@ export const PLUTO_PAGES = [
 		name: 'Tartarus Dorsa',
 		region: 'Ridges of bladed methane ice',
 		title: 'Drive Tartarus Dorsa, Pluto\'s Bladed Ridges, in 3D',
-		description: 'Drive Tartarus Dorsa on Pluto, high ridges of methane ice standing in blades up to about 500 m tall, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Tartarus Dorsa on Pluto, high ridges of methane ice standing in blades up to about 500 m tall, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Tartarus Dorsa are ridges east of Pluto\'s heart covered in blades of methane ice, up to about 500 m tall and a few kilometres apart, like a forest of skyscrapers.',
 			'It\'s some of the highest ground on Pluto, and the blades may have grown as methane froze out of Pluto\'s air and wore away again.',
@@ -154,7 +154,7 @@ export const PLUTO_PAGES = [
 		called: 'Belton Regio, "the whale"',
 		region: 'The long dark "whale", once called Cthulhu',
 		title: 'Drive Belton Regio, Pluto\'s Dark "Whale", in 3D',
-		description: 'Drive Belton Regio on Pluto, the long dark red band along its equator first called Cthulhu, or the whale, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Belton Regio on Pluto, the long dark red band along its equator first called Cthulhu, or the whale, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Belton Regio is the dark band some 3,000 km long along Pluto\'s equator, west of its heart. The New Horizons team first called it Cthulhu, and from afar it looked like a whale.',
 			'Its dark red comes from tholins: stuff made when sunlight works on the methane and nitrogen of Pluto\'s air, which settles out over its ground.',
@@ -173,7 +173,7 @@ export const PLUTO_PAGES = [
 		called: 'Burney crater',
 		region: 'A 300 km crater',
 		title: 'Drive Burney Crater on Pluto, Named by a Schoolgirl, in 3D',
-		description: 'Drive Burney, a crater about 300 km across on Pluto, named after Venetia Burney, who named Pluto as a girl in 1930, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Burney, a crater about 300 km across on Pluto, named after Venetia Burney, who named Pluto as a girl in 1930, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Burney is a worn old crater about 300 km across in Pluto\'s north.',
 			'It\'s named after Venetia Burney, the English schoolgirl who suggested the name Pluto in 1930, after the Roman god of the underworld.',
@@ -191,7 +191,7 @@ export const PLUTO_PAGES = [
 		name: 'Virgil Fossae',
 		region: 'Long troughs west of the heart',
 		title: 'Drive Virgil Fossae, Pluto\'s Long Troughs, in 3D',
-		description: 'Drive Virgil Fossae on Pluto, troughs and faults some 700 km long west of its heart, from NASA New Horizons\'s maps, in 3D. With the Supporter Pass.',
+		description: 'Drive Virgil Fossae on Pluto, troughs and faults some 700 km long west of its heart, from NASA New Horizons\'s maps, in 3D. Free in your browser.',
 		about: [
 			'Virgil Fossae are troughs and faults running some 700 km across Pluto\'s ground west of its heart, where the crust has pulled apart.',
 			'They\'re named after Virgil, Dante\'s guide through hell in the Divine Comedy.',
@@ -208,7 +208,7 @@ export const PLUTO_PAGES = [
 		name: 'Lowell Regio',
 		region: 'Pluto\'s north polar region',
 		title: 'Drive Lowell Regio, the North Pole of Pluto, in 3D',
-		description: 'Drive Lowell Regio, Pluto\'s north polar region, named after Percival Lowell, who hunted for a planet past Neptune, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive Lowell Regio, Pluto\'s north polar region, named after Percival Lowell, who hunted for a planet past Neptune, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Lowell Regio is Pluto\'s north polar region, about 1,200 km across, in summer daylight when New Horizons flew past.',
 			'It\'s named after Percival Lowell, who searched for a planet beyond Neptune from 1906 to 1916: Pluto was found at his observatory in 1930, after his death.',
@@ -226,7 +226,7 @@ export const PLUTO_PAGES = [
 		called: 'the point under Charon',
 		region: 'Charon overhead, for good',
 		title: 'Drive Under Charon on Pluto, with Charon in the Sky, in 3D',
-		description: 'Drive the point on Pluto straight under Charon, its biggest moon, hanging overhead 3.5° across and never moving, from NASA New Horizons\'s maps, in 3D. With the Pass.',
+		description: 'Drive the point on Pluto straight under Charon, its biggest moon, hanging overhead 3.5° across and never moving, from NASA New Horizons\'s maps, in 3D. It\'s free.',
 		about: [
 			'Pluto and Charon always keep the same faces to each other, turning together once every 6.4 days. This point is in the middle of the face Pluto turns to Charon: Charon is straight overhead, and never moves from there.',
 			'Charon is about 19,600 km from Pluto\'s middle and about 1,200 km across, so it looks about 3.5° across: seven times as wide as the full Moon from the Earth.',
@@ -251,7 +251,7 @@ export const PLUTO_DRIVING = [
 	'<b>Low gravity.</b> Pluto\'s pull is about 0.62 m/s², a sixteenth of the Earth\'s, less than half the Moon\'s: a rise in the ice throws you high, and a jump lasts many seconds.',
 	'<b>Slippery ice.</b> Pluto\'s ground is nitrogen and methane ice, the slipperiest in the game: the tail swings out on a long hold.',
 	'<b>Charon in the sky.</b> On the side that faces Charon, Charon hangs still in the sky, about 3.5° across at the point under it; on the side with the heart it never rises. The Sun is a dazzling star, 34 times as far off as from the Earth.',
-	'<b>The Supporter Pass.</b> Pluto is one of the worlds that come with the Supporter Pass.',
+	'<b>Free.</b> Pluto is free to drive, as often as you like, like every world here.',
 	'<b>With others.</b> See who\'s driving near you on Pluto, in Pluto\'s own rooms, or bring friends in a party, wherever each of you is. Driving, air, drifts and tricks earn XP, and your best runs go on the leaderboard (the bonuses for new start spots and areas are the Earth\'s).',
 ];
 

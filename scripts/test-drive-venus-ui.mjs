@@ -1,8 +1,8 @@
 // npm run test:drive-venus-ui: World Drive's Venus (src/drive-app/body.js, worlds.js,
 // venus-places.js, docs/world-drive.md) in a real browser, on the Vite dev server with no Maps key.
 // Venus needs none, so it's the real Venus here, as Mercury is in test-drive-mercury-ui.mjs, and with
-// air, as Mars is in test-drive-mars-ui.mjs: without the Supporter Pass, picking it opens the pass's
-// sheet and stays on the Earth; with it (?pro=1, this computer only), the globe turned to it (its two
+// air, as Mars is in test-drive-mars-ui.mjs: picking it without the Supporter Pass goes there (free for
+// everyone since 2026-12-22); the globe turned to it (its two
 // files fetched only then, no other world's credit, the pale glow of its clouds from space, no sky over
 // it from there), its spots, its own search (its mountains, volcanoes, the Venera landers, the lowest
 // place, coordinates on Venus, nothing found) and its recent places kept apart; a drop-in at Venera
@@ -100,7 +100,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 }
 
-// The globe, with the Supporter Pass on for testing (?pro=1: Venus is a supporter's world) unless
+// The globe, with the Supporter Pass on for testing (?pro=1: a supporter's, though Venus is free) unless
 // `pro` is false.
 async function openGlobe( page, path = '/', { pro = true } = {} ) {
 
@@ -126,7 +126,7 @@ async function toVenus( page ) {
 
 describe( 'World Drive\'s Venus without the Supporter Pass', () => {
 
-	test( 'picking Venus opens the Supporter Pass\'s sheet, and the game stays on the Earth with nothing of Venus\'s fetched', async () => {
+	test( 'picking Venus goes there, with no pass asked for', async () => {
 
 		const page = await newPage();
 		try {
@@ -139,15 +139,13 @@ describe( 'World Drive\'s Venus without the Supporter Pass', () => {
 
 				const drive = page.locator( `${ ORRERY } .orrery-drive` );
 				await drive.waitFor();
-				assert.match( await drive.textContent(), /^⭐ Drive on Venus/ );
+				assert.match( await drive.textContent(), /^Drive on Venus/ );
 				await drive.click();
 
 			}
 
-			await page.locator( 'dialog#pass[open]' ).waitFor( { timeout: 30000 } );
-			assert.equal( await page.evaluate( () => window.drive.world ), 'earth' );
-			assert.equal( await worldShown( page ), 'earth' );
-			assert.deepEqual( page.worlds, [], 'nothing of Venus\'s fetched' );
+			await page.waitForFunction( () => window.drive.world === 'venus', null, { timeout: 90000 } );
+			assert.equal( await page.locator( 'dialog#pass[open]' ).count(), 0 );
 			assert.deepEqual( page.errors, [] );
 			assert.deepEqual( page.outside, [] );
 

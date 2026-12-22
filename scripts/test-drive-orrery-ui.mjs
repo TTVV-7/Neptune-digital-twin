@@ -758,8 +758,7 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 	before( async () => {
 
 		page = await newPage();
-		// With the Supporter Pass on for testing (?pro=1): Mercury, Venus, Phobos, Pluto, Charon and Enceladus are supporters' worlds.
-		await openGlobe( page, '/?pro=1' );
+		await openGlobe( page );
 
 	} );
 
@@ -772,10 +771,9 @@ describe( 'World Drive\'s orrery: the worlds', () => {
 		assert.equal( await page.locator( '#orrery .orrery-worlds' ).getAttribute( 'aria-label' ), 'Worlds you can drive on' );
 		assert.deepEqual( await page.locator( '#orrery .orrery-worlds [role=radio]' ).evaluateAll( radios => radios.map( r => [ r.dataset.world, r.getAttribute( 'aria-label' ) ?? r.textContent.trim() ] ) ),
 			[ [ 'earth', 'Earth' ], [ 'moon', 'Moon' ], [ 'mars', 'Mars' ], [ 'vesta', 'Vesta' ], [ 'ceres', 'Ceres' ], [ 'mercury', 'Mercury' ], [ 'venus', 'Venus' ], [ 'phobos', 'Phobos' ], [ 'pluto', 'Pluto' ], [ 'charon', 'Charon' ], [ 'enceladus', 'Enceladus' ], [ 'deimos', 'Deimos' ], [ 'bennu', 'Bennu' ] ] );
-		// The Supporter Pass's worlds by name in gold, as a supporter's name is; in the list and on the scene's tags.
-		assert.deepEqual( await page.locator( '#orrery .orrery-worlds .orrery-name.gold-name' ).evaluateAll( names => names.map( n => n.textContent ) ), [ 'Mercury', 'Venus', 'Phobos', 'Pluto', 'Charon', 'Enceladus', 'Deimos', 'Bennu' ] );
-		assert.deepEqual( await page.locator( '#orrery .orrery-tag .gold-name' ).evaluateAll( names => names.map( n => n.textContent ).sort() ), [ 'Bennu', 'Charon', 'Deimos', 'Enceladus', 'Mercury', 'Phobos', 'Pluto', 'Venus' ] );
-		assert.equal( await page.locator( '#orrery .orrery-worlds [data-world="mercury"] .orrery-name' ).evaluate( n => getComputedStyle( n ).color ), 'rgba(0, 0, 0, 0)' );
+		// Every world is free for everyone (since 2026-12-22): none in gold, no lock, and the intro says so.
+		assert.equal( await page.locator( '#orrery .gold-name, #orrery .orrery-lock' ).count(), 0 );
+		assert.match( await page.locator( '#orrery .orrery-intro' ).textContent(), /^Every world here is free to drive\. / );
 		// (None of the rest is solid ground left for later: each is a giant.)
 		assert.deepEqual( await page.locator( '#orrery .orrery-others [data-body]' ).evaluateAll( buttons => buttons.map( b => [ b.dataset.body, b.getAttribute( 'aria-label' ) ] ) ), [
 			[ 'jupiter', 'Jupiter, no ground to drive on' ], [ 'saturn', 'Saturn, no ground to drive on' ],
