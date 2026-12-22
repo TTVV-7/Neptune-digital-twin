@@ -1181,7 +1181,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
-			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
+			if ( o.isMesh && ! FLAT.has( o.name ) && ! o.userData.flat ) o.castShadow = true;
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
@@ -1338,7 +1338,7 @@ async function openCity( id, { hold = false } = {} ) {
 		await Promise.race( [ built.dressed, new Promise( done => setTimeout( done, 12000 ) ) ] );
 
 		// The lit screens of the squares known for them.
-		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch } );
+		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch, shops: built.shops } );
 		if ( built.signs ) built.group.add( built.signs.group );
 
 		stats.add( 'city_from', from );

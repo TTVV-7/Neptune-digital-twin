@@ -1,11 +1,14 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader, Vector2 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector2 } from 'three';
 import { NIGHT } from './lighting.js';
 import { taken } from './lists.js';
 import { roadGrid } from './build.js';
 import { buildingTest } from './district.js';
 import { sendParts } from './part-send.js';
 import { hash, regionOf, streetFronts } from './shop-fronts.js';
+import { blank, ready, roomPictures } from './shop-rooms.js';
 import { SIGN_PLACES } from './signs.js';
+import { FRONT_RULES } from './york-fronts.js';
+import { buildYorkShops } from './york-shops.js';
 
 // Shopfronts at street level: each named shop, cafe, restaurant or bar (a listed city's from
 // OpenStreetMap: scripts/make-shops.py, <city>.shops.json, on the wall nearest to it; a built place's
@@ -253,27 +256,6 @@ class Quads {
 }
 
 const CORNERS = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];
-
-let rooms = null;
-function roomPictures() {
-
-	if ( rooms ) return rooms;
-	rooms = { value: null };
-	new TextureLoader().load( `/cities/kit/shop-rooms${ SMALL ? '-small' : '' }.webp`, texture => {
-
-		texture.colorSpace = SRGBColorSpace;
-		texture.minFilter = LinearMipmapLinearFilter;
-		texture.anisotropy = 1;
-		rooms.value = texture;
-		ready.value = 1;
-
-	} );
-	return rooms;
-
-}
-
-const ready = { value: 0 };
-const blank = new CanvasTexture( typeof document === 'undefined' ? null : Object.assign( document.createElement( 'canvas' ), { width: 4, height: 4 } ) );
 
 // The windows. `shop`: the front's width, a number of its own, its room (and 16 more with its
 // shutter down), and where its door's middle is; its colour is the frames'.
@@ -536,8 +518,11 @@ function drawPicture( c, room, x, y, s, light ) {
  *   city's shops go on the walls nearest to them instead
  * @param small a phone: the names on the nearer shops only, at half the size
  * Afterwards `shops.fronts` says where each front is, for the tables outside (streetlife.js).
+ * New York's are its own (york-shops.js), with all the same to say of them.
  */
 export function buildShops( shops, footprints, at, { place = null, small = SMALL } = {} ) {
+
+	if ( FRONT_RULES[ place?.region ] ) return buildYorkShops( shops, footprints, at, { place, small } );
 
 	const reach = small ? 130 : 220;
 

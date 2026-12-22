@@ -47,7 +47,7 @@ export function rideIn( driver, dx, dy ) {
 // What's drawn of it that never moves: no matrices to walk every frame (set once, from the square's own).
 function settle( group, parent, shadows ) {
 
-	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) o.receiveShadow = o.castShadow = true; } );
+	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) { o.receiveShadow = true; o.castShadow = ! o.userData.flat; } } );
 	parent.add( group );
 	group.traverse( o => o.updateWorldMatrix( false, false ) );
 
