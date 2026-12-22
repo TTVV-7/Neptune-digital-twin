@@ -22,7 +22,7 @@ const PATCH = 720, MOVED = 130;
 const RAMP = 2.5;
 // Looked for under the car every so often (m); a longer jump than that is the map's doing.
 const STEP = 4, JUMP = 60;
-// The city from above: how much of it is pictured (m), how near and far it's looked at from.
+// The city from above: the nearest it's looked at from (m).
 const NEAREST = 450;
 const GOLD = '#ffc531';
 
@@ -118,7 +118,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 			// (A square of a few streets has no quarters worth a word.)
 			if ( ! done || area.total < 2000 ) continue;
 			hud.flash?.( now >= 1 ? `${ name } uncovered!` : `${ name } ${ Math.round( done[ 0 ] * 100 ) }% uncovered` );
-			driver.payTricks( [ { name: 'Streets uncovered', points: done[ 1 ] } ] );
+			driver.payTricks( [ { name: 'Streets uncovered', points: done[ 1 ] } ], { boost: false } );
 
 		}
 
@@ -128,7 +128,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 	addEventListener( 'pagehide', save );
 	document.addEventListener( 'visibilitychange', () => { if ( document.hidden ) save(); } );
 
-	// Lit pieces as lines on a canvas: put( piece ) is told each, `spot` says where in the picture.
+	// Lit pieces as lines on a canvas whose corner is at ( x, y ), `scale` px to the metre.
 	function lines( g, pieces, x, y, scale ) {
 
 		g.beginPath();
@@ -252,7 +252,8 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 	// --- the city from above -------------------------------------------------------------------------
 
 	const above = { on: false, since: 0, yaw: 0, tilt: 34, far: 1500, still: 0, near: 1, from: new Vector3(), look: new Vector3(), ground: 0, east: 0, north: 0 };
-	const reach = small ? 2600 : 5200;
+	// (A phone's graphics memory holds only what's been seen: not the whole city for one look.)
+	const reach = small ? 1900 : 5200;
 	const whole = { side: small ? 1536 : 3072, span: small ? 3600 : 6400, of: null, made: null, texture: null, x: 0, y: 0 };
 	const tags = view.querySelector( '.tags' );
 	let labels = [], pass = null;
@@ -383,13 +384,19 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		for ( const label of labels ) {
 
 			at.set( - label.east, label.y, label.north ).project( camera );
-			const seen = at.z < 1 && Math.abs( at.x ) < 0.96 && Math.abs( at.y ) < 0.94 && above.since > 1.2;
+			const x = ( at.x + 1 ) / 2 * innerWidth, y = ( 1 - at.y ) / 2 * innerHeight;
+			const seen = at.z < 1 && Math.abs( at.x ) < 0.96 && Math.abs( at.y ) < 0.94 && above.since > 1.2 && ! words.some( box => x > box.left - 50 && x < box.right + 50 && y > box.top - 4 && y < box.bottom + 44 );
 			if ( label.box.hidden === seen ) label.box.hidden = ! seen;
-			if ( seen ) label.box.style.transform = `translate( ${ ( ( at.x + 1 ) / 2 * innerWidth ).toFixed( 1 ) }px, ${ ( ( 1 - at.y ) / 2 * innerHeight ).toFixed( 1 ) }px ) translate( -50%, -100% )`;
+			if ( seen ) label.box.style.transform = `translate( ${ x.toFixed( 1 ) }px, ${ y.toFixed( 1 ) }px ) translate( -50%, -100% )`;
 
 		}
 
 	}
+
+	// Where the words, the list and the button are, so that no name on the city is drawn under them.
+	let words = [];
+	const measure = () => { words = [ 'header', '.areas', '.close' ].map( part => view.querySelector( part ).getBoundingClientRect() ).filter( box => box.width > 0 ); };
+	addEventListener( 'resize', () => above.on && measure() );
 
 	const at = new Vector3();
 	function fill() {
@@ -430,6 +437,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 		labels.push( { box: you, east: above.east, north: above.north, y: above.ground + 12 } );
 		for ( const { box } of labels ) box.hidden = true;
 		tags.replaceChildren( ...labels.map( label => label.box ) );
+		measure();
 
 	}
 
@@ -484,7 +492,7 @@ export function createUncover( { renderer, scene, camera, driver, hud, game, sma
 
 	// Turned by a drag, nearer and further by the wheel or two fingers.
 	const fingers = new Map();
-	const zoom = by => { above.far = MathUtils.clamp( above.far * by, NEAREST, small ? 1900 : 3400 ); };
+	const zoom = by => { above.far = MathUtils.clamp( above.far * by, NEAREST, small ? 1500 : 3400 ); };
 	const apart = () => { const [ a, b ] = [ ...fingers.values() ]; return Math.hypot( a.x - b.x, a.y - b.y ); };
 	view.addEventListener( 'pointerdown', e => {
 

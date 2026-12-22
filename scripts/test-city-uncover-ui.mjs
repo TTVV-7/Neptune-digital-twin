@@ -42,7 +42,8 @@ async function open( options ) {
 
 	const page = await ( await browser.newContext( options ) ).newPage();
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex/.test( m.text() ) && errors.push( m.text() ) );
+	// (The stall is the test's own screenshots being read back.)
+	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex|GPU stall due to ReadPixels/.test( m.text() ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( BASE ) ? route.continue() : route.abort() );
 	await load( page );
 	return page;
@@ -146,7 +147,14 @@ for ( const name of [ 'computer', 'phone' ] ) test( `the city from above, on a $
 	} ) );
 	assert.deepEqual( [ seen.menu, seen.hud, seen.driving ], [ 0, 0, false ] );
 	assert.match( seen.words, /^Vancouver\s+[\d.]+%\s/ );
-	assert.ok( seen.high > 400 && seen.tags >= 3, JSON.stringify( seen ) );
+	assert.ok( seen.high > 400 && seen.tags >= 2, JSON.stringify( seen ) );
+	// No name on the city under the words, the list or the button.
+	assert.deepEqual( await page.evaluate( () => {
+
+		const boxes = [ 'header', '.areas', '.close' ].map( part => document.querySelector( `#uncover ${ part }` ).getBoundingClientRect() ).filter( box => box.width );
+		return [ ...document.querySelectorAll( '#uncover .tags p:not( [hidden] )' ) ].filter( tag => { const t = tag.getBoundingClientRect(); return boxes.some( b => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top ); } ).map( tag => tag.innerText );
+
+	} ), [] );
 	// Drawn for real, once: its shaders and pictures are good ones.
 	await page.evaluate( () => new Promise( done => { window.drawing = true; let n = 3; const next = () => n -- ? requestAnimationFrame( next ) : done(); next(); } ) );
 	await shot( page, `${ name }-above` );
