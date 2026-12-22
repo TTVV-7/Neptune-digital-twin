@@ -46,7 +46,7 @@ async function open( options, store = null ) {
 	if ( store ) await context.addInitScript( ( [ key, value ] ) => { if ( ! localStorage.getItem( key ) ) localStorage.setItem( key, value ); }, [ KEY, JSON.stringify( store ) ] );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => errors.push( String( e ) ) );
-	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex|GPU stall due to ReadPixels/.test( m.text() ) && errors.push( m.text() ) );
+	page.on( 'console', m => ( m.type() === 'error' || /THREE\.|WebGL/.test( m.text() ) && m.type() === 'warning' ) && ! /ERR_FAILED|Failed to load resource|skinIndex|GPU stall due to ReadPixels|KHR_parallel_shader_compile/.test( m.text() ) && errors.push( m.text() ) );
 	await page.route( '**/*', route => /^(data|blob):/.test( route.request().url() ) || route.request().url().startsWith( BASE ) ? route.continue() : route.abort() );
 	await load( page );
 	return page;

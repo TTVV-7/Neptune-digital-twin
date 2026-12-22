@@ -1,0 +1,6 @@
+[
+	{"id": "eced29ae-439a-4d7c-ae47-f00c0e007806", "name": "55 Water Street", "at": [40.703229, -74.008946], "style": "ribbon", "wall": "#cbc5b6", "glass": "smoke", "floor": 3.9, "bay": 5.4},
+	{"id": "d49ee741-8d5b-4720-8186-ae228e7a91c2", "name": "180 Maiden Lane", "at": [40.705258, -74.005461], "style": "glass_dark", "wall": "#4c625c", "glass": "green", "floor": 3.9, "bay": 3},
+	{"id": "3176d0c3-f470-4598-8bd8-65e9f303006b", "name": "Whitehall Building", "at": [40.705181, -74.015807], "style": "granite", "wall": "#b98a75", "floor": 3.8, "bay": 3},
+	{"id": "653e6844-f397-4439-84b5-830eec0b7677", "name": "Whitehall Building Annex", "at": [40.705467, -74.016055], "style": "granite", "wall": "#cdb293", "floor": 4, "bay": 3}
+]
