@@ -16,6 +16,7 @@ import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../ve
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
+import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
@@ -1502,13 +1503,15 @@ const spotOf = ( lat, lon ) => {
 
 };
 // The nearest street point of the built area to a spot, within `reach` m: [ east, north, heading ].
+// (Not under a building: the ride would be put on its roof.)
 function streetNear( east, north, reach = Infinity ) {
 
+	const clear = roomFor( buildingTest( city?.footprints ) );
 	let best = null, least = reach;
 	for ( let i = 0; i < ( chart.points?.length ?? 0 ); i += 3 ) {
 
 		const d = Math.hypot( chart.points[ i ] - east, chart.points[ i + 1 ] - north );
-		if ( d < least ) { least = d; best = i; }
+		if ( d < least && clear( [ chart.points[ i ], chart.points[ i + 1 ] ], chart.points[ i + 2 ] ) ) { least = d; best = i; }
 
 	}
 
@@ -1543,7 +1546,9 @@ function goTo( { lat, lon, name }, reach = 120 ) {
 	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	if ( inside || outskirts?.under( east, north ) ) {
 
-		const at = streetsAt( east, north ), near = at?.lines.around( at.east, at.north, reach ) ?? [], street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
+		// (Not one under a building, where the ride would be put on its roof, unless they all are.)
+		const at = streetsAt( east, north ), clear = roomFor( buildingTest( ( outskirts?.under( east, north )?.tile ?? city ).footprints ) );
+		const all = at?.lines.around( at.east, at.north, reach ) ?? [], open = all.filter( s => clear( [ s.east, s.north ], s.heading ) ), near = open.length ? open : all, street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
 		drive( { at: street ? [ street.east + east - at.east, street.north + north - at.north ] : [ east, north ], heading: street ? street.heading : driver.heading } );
 		return;
 

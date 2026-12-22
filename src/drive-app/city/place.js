@@ -7,6 +7,7 @@ import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
+import { openStart } from './under-roof.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
@@ -795,7 +796,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	progress( 0.62, 'Laying the streets' );
 	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
-	let nearest = null;
+	const startSpots = [];
 	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
 	const sight = icons.find( icon => icon.reach > 10 && Math.hypot( icon.e, icon.n ) < Math.max( 110, icon.reach * 1.5 ) );
 	// A way flagged a tunnel or a bridge for only part of its length (a motorway with a tunnel in
@@ -954,7 +955,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			pieceOf[ roads.length ] = way;
 			roads.push( [ dm( piece ), width, cls ] );
 			if ( oneway ) lanes[ roads[ roads.length - 1 ][ 0 ].slice( 0, 4 ).join() ] = [ 0, 0, 0, 16 ];
-			// Where a drive starts: on the street nearest the middle.
+			// Where a drive could start: on the street nearest the middle, in the open (openStart, below).
 			if ( ! path && kind !== 'motorway' && kind !== 'service' ) for ( let i = 1; i < piece.length; i ++ ) {
 
 				const mx = ( piece[ i ][ 0 ] + piece[ i - 1 ][ 0 ] ) / 2, my = ( piece[ i ][ 1 ] + piece[ i - 1 ][ 1 ] ) / 2;
@@ -968,7 +969,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 					d = 1.5 * Math.abs( away - Math.max( 70, sight.reach * 3.4 ) ) + 300 * ( 1 - ( oneway ? cos : Math.abs( cos ) ) ) + ( mapped >= 6 ? 0 : 150 );
 
 				}
-				if ( ! nearest || d < nearest.d ) nearest = { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading };
+				startSpots.push( { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading } );
 
 			}
 
@@ -1706,7 +1707,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// The ways into car parks (parking.js).
 	const entrances = [];
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
-	const start = nearest ?? { at: [ 0, 0 ], heading: 0 };
+	const start = openStart( startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT, origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],

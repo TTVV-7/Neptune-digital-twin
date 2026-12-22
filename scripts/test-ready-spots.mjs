@@ -41,6 +41,21 @@ test( 'a drive starts on the street nearest the pick, never a path', () => {
 
 } );
 
+test( 'a drive never starts on a street under a building, where it would land on the roof', () => {
+
+	// (Monaco: a block over the nearest street's middle; the ride's put on the next one.)
+	const block = ( x0, y0, x1, y1 ) => [ [ x0, y0, x1, y0, x1, y1, x0, y1 ], 0, 90, '#fff', 0, 0 ];
+	const covered = { ...place().city, buildings: [ block( 3300, - 100, 3700, 100 ) ] };
+	assert.deepEqual( startNear( covered, 299, 0 ), { at: [ 0, 50 ], heading: 0 } );
+	// A roof that only its nose or one side would be under counts; one beside the street doesn't.
+	assert.deepEqual( startNear( { ...covered, buildings: [ block( 3520, - 100, 3700, 100 ) ] }, 299, 0 ).at, [ 0, 50 ] );
+	assert.deepEqual( startNear( { ...covered, buildings: [ block( 3300, 6, 3700, 300 ) ] }, 299, 0 ).at, [ 0, 50 ] );
+	assert.deepEqual( startNear( { ...covered, buildings: [ block( 3300, 40, 3700, 300 ) ] }, 299, 0 ).at, [ 350, 0 ] );
+	// Every street under one: the nearest, rather than nowhere.
+	assert.deepEqual( startNear( { ...covered, buildings: [ block( - 100, - 100, 4100, 1100 ) ] }, 299, 0 ).at, [ 350, 0 ] );
+
+} );
+
 test( 'loadReady answers the place, and null for none, an old one, a page in its place, or a broken one', async () => {
 
 	const at = { lat: spot.lat, lon: spot.lon, name: 'Here' }, now = 1e12;
