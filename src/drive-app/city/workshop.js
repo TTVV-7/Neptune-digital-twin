@@ -97,10 +97,18 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 
 		}
 
+		// (Shopfronts stand before the walls. Past the first square they come and go with the ride.)
+		for ( const shops of [ city().shops, ...( outskirts()?.ready ?? [] ).map( tile => tile.near?.shops ) ] ) {
+
+			if ( ! shops || ready.has( shops ) ) continue;
+			ready.add( shops );
+			shops.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) breakable( o.material ); } );
+
+		}
+
 		if ( ! ready.has( city() ) ) {
 
 			ready.add( city() );
-			city().shops?.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) breakable( o.material ); } );
 			damage.group.traverse( o => { if ( /^wall-(marks|scuffs|holes|panes)$/.test( o.name ) ) breakable( o.material ); } );
 
 		}
