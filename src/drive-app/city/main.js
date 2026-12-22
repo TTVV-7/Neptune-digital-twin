@@ -651,7 +651,7 @@ function light( dt ) {
 
 	chase.light( moving, night );
 	moving.end();
-	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ) } );
+	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
 
 }
 
@@ -1323,7 +1323,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
-			built.colliders.add( buildLandmarks( data, await loadLandmarks( data ), { at: built.heightAt } ) );
+			built.colliders.add( built.marks = buildLandmarks( data, await loadLandmarks( data ), { at: built.heightAt } ) );
 			useFastRaycast( built.colliders );
 
 		} catch ( err ) {
@@ -2007,7 +2007,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
-	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
+	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
 	guard( 'sights', () => { if ( sights.on ) sights.look( dt ); } );

@@ -3,13 +3,14 @@ import { railcars } from './railcars.js';
 
 // The subway's trains, in the tunnels tunnels.js built: one or more on every track that has a
 // station or is long enough, stopping at each platform, windows and headlamps lit. Drawn only while
-// somebody's down there, or by a mouth they come out of. One that finds your ride on its track stops
-// short of it; from the side it pushes you off.
+// somebody's down there, or by a mouth they come out of. One that finds your ride on its track keeps
+// out of its way, backing off before it or hurrying on ahead of it: a tunnel has no room to pass.
 
 const REACH = 420;
 const TOP = 0.14;	// the rails' tops over the track's floor
 const FAST = 17, BRAKE = 1.1, PICK = 1, WAIT = 9;	// m/s, m/s², and s at a platform
 const SPACING = 1300;
+const CLEAR = 17;	// m it keeps from your ride
 const FORM = [ [ 'trainend', false ], [ 'trainmiddle', false ], [ 'trainend', true ] ];
 const LIVERIES = [ 0x1b62a8, 0xe4e8ea, 0x1b62a8, 0x2a8a6a ];
 
@@ -92,11 +93,11 @@ export function runMetro( lines, lengths ) {
 
 				const { line } = train;
 				// The next place it has to stand at: a platform, or short of somebody on its track.
-				let gap = Infinity, platform = - 1;
+				let gap = Infinity, platform = - 1, flee = 0;
 				line.stops.forEach( ( d, i ) => { const to = Math.min( line.long, d + whole / 2 ) - train.front; if ( i !== train.done && to > - 1.5 && to < gap ) { gap = to; platform = i; } } );
 				if ( car ) {
 
-					let best = 2.6, at = null;
+					let best = 3, at = null;
 					line.points.forEach( ( p, i ) => {
 
 						if ( ! i || Math.abs( p[ 2 ] - car.y ) > 3 ) return;
@@ -104,11 +105,35 @@ export function runMetro( lines, lengths ) {
 						if ( off < best ) { best = off; at = line.along[ i - 1 ] + Math.sqrt( ex * ex + ey * ey ) * t; }
 
 					} );
-					if ( at !== null && at > train.front - 1 && at - 7 - train.front < gap ) { gap = at - 7 - train.front; platform = - 1; }
+					if ( at !== null && at > train.front - 1 ) {
+
+						// (Its lamps in your face, no nearer than leaves the camera behind you some room.)
+						if ( at - CLEAR - train.front < gap ) { gap = at - CLEAR - train.front; platform = - 1; }
+						if ( gap < 0 ) flee = Math.max( - 32, gap * 1.6 - 1 );
+
+					} else if ( at !== null ) {
+
+						// (Behind it, or under it where two tracks come together.)
+						const behind = Math.max( 0, train.front - whole - at );
+						if ( behind < 40 ) flee = Math.max( FAST * 0.6, Math.abs( car.speed ?? 0 ) + ( 40 - behind ) * 0.4 );
+
+					}
 
 				}
 
 				for ( const other of trains ) if ( other !== train && other.line === line && other.front > train.front && other.front - whole - 25 - train.front < gap ) { gap = other.front - whole - 25 - train.front; platform = - 1; }
+				train.flees = !! flee;
+				if ( flee ) {
+
+					train.wait = 0;
+					train.speed += Math.max( - 30 * dt, Math.min( 30 * dt, flee - train.speed ) );
+					train.front = Math.max( - 1, train.front + train.speed * dt );
+					if ( train.front - whole > line.long ) { train.front = 0; train.done = - 1; }
+					continue;
+
+				}
+
+				if ( train.speed < 0 ) train.speed = 0;
 				if ( train.wait > 0 ) { train.wait -= dt; train.speed = 0; continue; }
 				if ( platform >= 0 && gap < 0.6 ) { train.wait = WAIT; train.done = platform; train.speed = 0; continue; }
 				const most = Math.min( FAST, gap < 200 ? Math.sqrt( 2 * BRAKE * Math.max( 0, gap ) ) + ( gap > 0.6 ? 0.3 : 0 ) : FAST );
@@ -191,7 +216,7 @@ export function buildMetro( under ) {
 						q.setFromEuler( euler.set( turned ? pitch : - pitch, - heading + ( turned ? Math.PI : 0 ), 0 ) );
 						mesh.setMatrixAt( i, m.compose( v.set( - e, h, n ), q, one ) );
 						mesh.setColorAt( i, colour.setHex( LIVERIES[ train.id % LIVERIES.length ] ) );
-						if ( ride && Math.abs( ride.y - h ) < 3 ) bump( ride, e, n, heading, length, train.speed );
+						if ( ride && ! train.flees && Math.abs( ride.y - h ) < 3 ) bump( ride, e, n, heading, length, train.speed );
 
 					}
 
@@ -215,7 +240,7 @@ export function buildMetro( under ) {
 		if ( Math.abs( ahead ) > long || Math.abs( across ) > half ) return;
 		const end = long - Math.abs( ahead ), side = half - Math.abs( across );
 		if ( end < side + 1 ) { const s = Math.sign( ahead ) || 1; ride.east += ue * s * ( end + 0.05 ); ride.north += un * s * ( end + 0.05 ); ride.speed = s > 0 ? Math.max( - 3, Math.min( 3, ride.speed * - 0.2 ) ) + ( Math.cos( turn - heading ) * speed ) * 0.6 : ride.speed * - 0.2; }
-		else { const s = across < 0 ? - 1 : 1; ride.east += un * s * ( side + 0.05 ); ride.north -= ue * s * ( side + 0.05 ); ride.speed *= 0.6; }
+		else { const s = across < 0 ? - 1 : 1; ride.east += un * s * ( side + 0.05 ); ride.north -= ue * s * ( side + 0.05 ); ride.speed *= 0.97; }	// (a scrape along it)
 
 	}
 

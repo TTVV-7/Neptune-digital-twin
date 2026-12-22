@@ -15,7 +15,7 @@ const GENTLE = 0.05, NEAR = 300, FAR = 700;	// a railway's own grade, but this n
 const APPROACH = { road: 150, path: 40, rail: 160 };	// how far back from a mouth its ramp may begin
 const RAIL_DEPTH = { 1: 9.6, 2: 15.9, 3: 22.2, 4: 28.5 };	// by the map's level under the ground (a station's fits between two)
 const STEP = 5;
-export const PLATFORM = 0.95, TRACK = 1.75;	// a platform's height, and how near a track's middle it comes
+export const PLATFORM = 0.95, TRACK = 1.95;	// a platform's height, and how near a track's middle it comes
 const APART = 6.3;	// from one track's bed down to one's that goes under it: a station's height, and a slab
 const HALL = 44, SIDE = 4.4;	// half a station's length, and each platform's width
 export const STAIR = 5;
@@ -214,7 +214,7 @@ function crossings( { chains, X, Y, want, links, stations, level, half = null } 
 }
 
 // Whether a spot's on a street or in a building.
-function finder( streets, buildings ) {
+export function finder( streets, buildings ) {
 
 	const near = new Map(), rings = new Map();
 	const put = ( map, k, v ) => { const list = map.get( k ); if ( ! list ) map.set( k, [ v ] ); else if ( list[ list.length - 1 ] !== v ) list.push( v ); };

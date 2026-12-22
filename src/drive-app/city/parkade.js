@@ -37,7 +37,8 @@ const inHole = ( h, x, y, z ) => {
 	return w >= h.w1 && w < h.w2 && l > h.l0 && l < h.l1 && y < h.roof;
 
 };
-addHitFilter( hit => holes.length === 0 || hit.object.userData.parkade || ! holes.some( h => inHole( h, hit.point.x, hit.point.y, hit.point.z ) ) );
+// (A tunnel's own floor stays: a subway deep under a hall is still there to stand on.)
+addHitFilter( hit => holes.length === 0 || hit.object.userData.parkade || hit.object.name.startsWith( 'tunnel' ) || ! holes.some( h => inHole( h, hit.point.x, hit.point.y, hit.point.z ) ) );
 
 /**
  * The hall that fits under a building in from a way in on its wall, or null.
