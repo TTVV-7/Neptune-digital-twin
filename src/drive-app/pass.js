@@ -129,7 +129,7 @@ function build() {
 			<button type="button" class="close" aria-label="Close">&times;</button>
 			<div class="scroll">
 				<header class="hero">
-					<img src="${ new URL( 'pass/hero.webp', document.baseURI ).href }" alt="" width="1200" height="670" />
+					<img src="${ new URL( 'pass/hero.webp', document.baseURI ).href }" alt="" width="1200" height="670" loading="lazy" />
 					<div class="hero-text">
 						<p class="pro-badge">⭐ Support World Drive</p>
 						<h2 id="pass-title">Supporter Pass</h2>

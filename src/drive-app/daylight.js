@@ -1,4 +1,5 @@
-import { Color, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix3, Matrix4, TextureLoader, Vector3, Vector4 } from 'three';
+import { Color, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix3, Matrix4, Vector3, Vector4 } from 'three';
+import { loadPicture } from './pictures.js';
 import { dayShare, goldenShare, sunDirection, TWILIGHT } from './sun-rules.js';
 
 // Day and night on the Earth, by the real sun (sun-rules.js) at this moment (2026-12-10). On the globe
@@ -199,8 +200,9 @@ const _q = new Vector3();
 // earth: the object whose world matrix is the Earth's frame (main.js's); lights ({ sun, hemisphere });
 // base: their Earth strengths ({ sun, sky }), which the weather scales (weather.js): set here to the
 // time of day's, with `shade`, how bright the day is (0..1), for the weather's sky; earthLight: the
-// Earth's lights as addLights made them (main.js); toggle: the pause menu's switch.
-export function createDaylight( { earth, lights, base, earthLight, toggle } ) {
+// Earth's lights as addLights made them (main.js); toggle: the pause menu's switch; thrifty (a phone):
+// the lights' picture is let go of while another world is up.
+export function createDaylight( { earth, lights, base, earthLight, toggle, thrifty = false } ) {
 
 	let on = read() !== 'off';
 	if ( toggle ) {
@@ -215,7 +217,7 @@ export function createDaylight( { earth, lights, base, earthLight, toggle } ) {
 
 	}
 
-	let asked = false;
+	let asked = null;
 	const sky = new Color();
 	const state = { height: 90, day: 1 };
 
@@ -235,17 +237,19 @@ export function createDaylight( { earth, lights, base, earthLight, toggle } ) {
 
 		}
 
-		if ( ! asked ) {
+		// (Not for an Earth out of sight, behind a plain load's orrery.)
+		if ( ! asked && earth.visible ) {
 
-			asked = true;
-			new TextureLoader().load( LIGHTS, map => {
+			const mine = asked = {};
+			// (Only its red is read, dnLights in the shader: a quarter of the memory.)
+			loadPicture( LIGHTS, { grey: true } ).then( map => {
 
+				if ( asked !== mine ) return map.dispose();
 				map.minFilter = LinearMipmapLinearFilter;
 				map.magFilter = LinearFilter;
-				map.anisotropy = 4;
 				uniforms.dnLights.value = map;
 
-			} );
+			}, err => console.warn( 'City lights', err?.message ) );
 
 		}
 
@@ -322,6 +326,13 @@ export function createDaylight( { earth, lights, base, earthLight, toggle } ) {
 		uniforms.dnBeam.value.w = 0;
 		lights.sun.color.copy( WHITE );
 		base.shade = 1;
+		if ( thrifty && asked ) {
+
+			asked = null;
+			uniforms.dnLights.value?.dispose();
+			uniforms.dnLights.value = null;
+
+		}
 
 	}
 

@@ -1,9 +1,12 @@
 import { cpSync, createReadStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { constants, deflateSync } from 'node:zlib';
 import { build as viteBuild, defineConfig, loadEnv } from 'vite';
 import { GOOGLE_KEY_NAMES } from './vite.config.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from './src/drive-app/catalog.js';
+import { foldHeights } from './src/drive-app/height-pack.js';
+import { OFF_EARTH, WORLDS } from './src/drive-app/worlds.js';
 import { buildSitePages, driveSite } from './drive/site/build.js';
 import { buildSeoPages } from './drive/site/build-pages.js';
 import { CONTACT_VARS, contactDetails } from './drive/site/legal.js';
@@ -66,7 +69,7 @@ export default defineConfig( ( { command, mode } ) => {
 		// driveSite: the places' pages, /drive/, the Moon's and Mars's pages (/moon/, /mars/: each world
 		// in worlds.js's OFF_EARTH, beside its files from drive/public/<world>/) and /sitemap.xml, for
 		// search engines (drive/site/).
-		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ cityDrive(), buildApp() ] : [] ],
+		plugins: [ publishFromLibrary(), driveSite(), keyStaysOut( envKey ), ...command === 'build' ? [ heightPacks(), preloads(), cityDrive(), buildApp() ] : [] ],
 	};
 
 } );
@@ -127,6 +130,74 @@ function publishFromLibrary() {
 
 			}
 
+		},
+	};
+
+}
+
+// Each other world's heights packed to send (src/drive-app/height-pack.js): <world>/height.pack beside
+// its height.bin, about half the size.
+function heightPacks() {
+
+	return {
+		name: 'world-drive-height-packs',
+		generateBundle() {
+
+			for ( const id of OFF_EARTH ) {
+
+				const { url, columns } = WORLDS[ id ].heights;
+				const raw = readFileSync( join( ROOT, 'drive', 'public', url ) );
+				const heights = new Int16Array( raw.buffer.slice( raw.byteOffset, raw.byteOffset + raw.length ) );
+				this.emitFile( { type: 'asset', fileName: url.slice( 1 ).replace( /\.bin$/, '.pack' ), source: deflateSync( foldHeights( heights, columns ), { level: 7, memLevel: 9, strategy: constants.Z_FILTERED } ) } );
+
+			}
+
+		},
+	};
+
+}
+
+// The game's page asks at once for everything its start waits on, which its scripts would only get
+// round to one after another (each a trip over a phone's connection): the Worker's settings (api.js),
+// the game's own code and styles (main.js, which boot.js imports) and the vehicles' two lists
+// (vehicles.js). Only the game's page: City Drive's and Build's are built by themselves.
+function preloads() {
+
+	return {
+		name: 'world-drive-preloads',
+		transformIndexHtml: {
+			order: 'post',
+			handler( html, { bundle, path } ) {
+
+				if ( ! bundle || path !== '/index.html' ) return;
+				const chunks = Object.values( bundle ).filter( file => file.type === 'chunk' );
+				const main = chunks.find( chunk => chunk.facadeModuleId?.endsWith( '/src/drive-app/main.js' ) );
+				if ( ! main ) this.error( 'World Drive: no chunk of main.js\'s to preload' );
+				const wanted = new Set();
+				const want = name => {
+
+					if ( wanted.has( name ) || ! bundle[ name ] ) return;
+					wanted.add( name );
+					bundle[ name ].imports?.forEach( want );
+
+				};
+
+				want( main.fileName );
+				const already = new Set( [ ...html.matchAll( /(?:src|href)="\/([^"]+)"/g ) ].map( match => match[ 1 ] ) );
+				const files = [ ...wanted ].filter( name => ! already.has( name ) );
+				const styles = [ ...new Set( [ ...wanted ].flatMap( name => [ ...bundle[ name ].viteMetadata?.importedCss ?? [] ] ) ) ].filter( name => ! already.has( name ) );
+				const link = attrs => ( { tag: 'link', attrs, injectTo: 'head' } );
+				// (The settings' answer, which api.js's getConfig takes. Before the styles, which a script
+				// after them would wait for.)
+				const settings = '<script>window.worldDriveConfig=fetch("/api/config",{headers:{Accept:"application/json"}});window.worldDriveConfig.catch(()=>{})</script>';
+				const at = html.indexOf( '<script type="module"' );
+				return { html: `${ html.slice( 0, at ) }${ settings }\n\t\t${ html.slice( at ) }`, tags: [
+					...files.map( name => link( { rel: 'modulepreload', crossorigin: true, href: `/${ name }` } ) ),
+					...styles.map( name => link( { rel: 'preload', as: 'style', crossorigin: true, href: `/${ name }` } ) ),
+					...[ '/library/library.json', '/cars/cars.json' ].map( href => link( { rel: 'preload', as: 'fetch', crossorigin: true, href } ) ),
+				] };
+
+			},
 		},
 	};
 

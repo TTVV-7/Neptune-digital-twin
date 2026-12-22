@@ -44,6 +44,11 @@ import {
 // are measured in. 6 × 1024² pixels, 32 MB with their mipmaps.
 const FACE = 1024;
 
+// The sun's sphere and the twinkling stars' points, shared by every world's: a dozen of each are made
+// as the page opens.
+let sunShape = null;
+let twinkleShape = null;
+
 // The real sky, NASA's (bakeStars's `map`): the Deep Star Maps 2020 of NASA's Scientific Visualization
 // Studio (svs.gsfc.nasa.gov/4851), 1.7 billion stars from ESA's Gaia, Hipparcos and Tycho-2 and the
 // Milky Way's glow between, all round in the sky's own frame (J2000 right ascension and declination,
@@ -435,7 +440,7 @@ export function makeSunSky( { size, glow } ) {
 		depthWrite: false,
 		depthTest: false,
 	} );
-	const mesh = new Mesh( new SphereGeometry( 1, 48, 24 ), material );
+	const mesh = new Mesh( sunShape ??= new SphereGeometry( 1, 48, 24 ), material );
 	// After a world's own sky (-2), before what hangs in it (-1), so the Earth or Mars goes over it.
 	mesh.renderOrder = - 1.5;
 	mesh.name = 'sun-in-the-sky';
@@ -452,7 +457,7 @@ export function makeSunSky( { size, glow } ) {
 // are, under the sun (whose glare and dazzle hide them near it) and faded out by a day sky (`day`).
 const TWINKLES = 900;
 
-export function makeTwinkles() {
+function twinklePoints() {
 
 	let seed = 20261208;
 	const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
@@ -471,6 +476,13 @@ export function makeTwinkles() {
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( at, 3 ) );
 	geometry.setAttribute( 'look', new BufferAttribute( look, 4 ) );
+	return geometry;
+
+}
+
+export function makeTwinkles() {
+
+	twinkleShape ??= twinklePoints();
 	const material = new ShaderMaterial( {
 		uniforms: { time: { value: 0 }, night: { value: 1 }, scale: { value: 1 } },
 		vertexShader: /* glsl */ `
@@ -507,7 +519,7 @@ export function makeTwinkles() {
 		// transparent ones, after the ground, they were drawn over it.
 		transparent: false,
 	} );
-	const points = new Points( geometry, material );
+	const points = new Points( twinkleShape, material );
 	// Over the stars (the background) and a world's own sky (-2), under the sun (-1.5).
 	points.renderOrder = - 1.8;
 	points.name = 'twinkling-stars';
