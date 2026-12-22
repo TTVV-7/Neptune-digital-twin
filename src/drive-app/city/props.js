@@ -537,7 +537,23 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	// (reach.far: how far (m) the trees show, less when a device can't keep up.)
 	// (lamps: each one standing, `down` while it's knocked over: lighting.js lights them.)
-	return { group, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	// Every trunk and post within r m of a spot, for what's stood on the sidewalk after them (models.js).
+	const cellsOf = new Map(), SIDE = 8, LOW = /grass|shrub|rock|flower/;
+	for ( const [ kind, spots ] of Object.entries( placed ) ) if ( ! LOW.test( kind ) ) for ( const [ e, n ] of spots ) {
+
+		const key = `${ Math.floor( e / SIDE ) },${ Math.floor( n / SIDE ) }`;
+		if ( cellsOf.has( key ) ) cellsOf.get( key ).push( [ e, n ] ); else cellsOf.set( key, [ [ e, n ] ] );
+
+	}
+	const postsBy = ( e, n, r ) => {
+
+		const found = [];
+		for ( let i = Math.floor( ( e - r ) / SIDE ); i <= Math.floor( ( e + r ) / SIDE ); i ++ ) for ( let j = Math.floor( ( n - r ) / SIDE ); j <= Math.floor( ( n + r ) / SIDE ); j ++ ) for ( const p of cellsOf.get( `${ i },${ j }` ) ?? [] ) if ( Math.hypot( p[ 0 ] - e, p[ 1 ] - n ) <= r ) found.push( p );
+		return found;
+
+	};
+
+	return { group, postsBy, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 
