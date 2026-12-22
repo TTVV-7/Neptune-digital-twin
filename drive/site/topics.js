@@ -19,8 +19,8 @@ const FREE = 'City Drive is free, as often as you like, with nothing to download
 // What City Drive has, for the pages that send people there.
 const IN_CITY = `<ul>
 			<li><b>Real streets.</b> Roads, buildings, parks, bridges and tunnels where the open map has them, on the real shape of the ground.</li>
-			<li><b>Traffic and people.</b> Cars that stop for red lights and stop signs, people on the pavements, and trains where there are tracks.</li>
-			<li><b>Things that break.</b> Knock over street furniture, smash windows and find the stunt ramps. Do too much damage and the police come after you, unless you switch them off.</li>
+			<li><b>People and traffic.</b> People on the pavements, trains where there are tracks and, if you switch them on in the menu, cars that stop for red lights and stop signs.</li>
+			<li><b>Things that break.</b> Knock over street furniture, smash windows and find the stunt ramps. Switch the police on in the menu, and they come after you when you do too much damage.</li>
 			<li><b>Any hour, any weather.</b> Midday, sunset or midnight with the street lamps lit, in sun, rain, snow or fog.</li>
 			<li><b>More than driving.</b> Take off and fly over the roofs, or get out and walk.</li>
 		</ul>`;
@@ -60,7 +60,7 @@ export const TOPICS = [
 				<tr><th>The map</th><td>Google's photorealistic 3D map</td><td>Open map data, OpenStreetMap's included</td></tr>
 				<tr><th>What it looks like</th><td>Like flying low over the real city: real walls, real trees</td><td>A clean 3D town with the real streets and building shapes</td></tr>
 				<tr><th>Price</th><td>One free try, then the Supporter Pass</td><td>Free, as often as you like</td></tr>
-				<tr><th>Traffic, people, police</th><td>Made-up traffic</td><td>All three</td></tr>
+				<tr><th>Traffic, people, police</th><td>Made-up traffic</td><td>All three (traffic and police are switches in the menu)</td></tr>
 				<tr><th>Friends, challenges, leaderboards</th><td>Yes</td><td>No</td></tr>
 				<tr><th>Best for</th><td>Seeing a famous place as it is</td><td>Driving streets for as long as you want</td></tr>
 			</tbody>
