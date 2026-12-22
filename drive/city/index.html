@@ -67,6 +67,11 @@
 				body.touch .dhud .dhud-cluster { right: calc( 50% - 24px ); box-sizing: border-box; max-width: calc( 100vw - 196px ); }
 				body.touch #weather { width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 8px; letter-spacing: 0; }
 				body.touch #weather span { display: none; }
+				body.touch #chips { flex-direction: column; }
+				body.touch #time { width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 6px; letter-spacing: 0; }
+				body.touch #map { top: calc( 86px + env( safe-area-inset-top ) ); }
+				body.touch #damage { top: calc( 198px + env( safe-area-inset-top ) ); }
+				body.touch #wanted { left: calc( 50% + 24px ); }
 			}
 			/* And on its side: in a row by them (the plane's is under it), and the map clear of the stick. */
 			@media ( max-height: 420px ) {
@@ -183,7 +188,7 @@
 		</div>
 		<div id="chips">
 			<button id="weather" type="button" title="Change the weather (N)"><span>Weather: </span>Clear</button>
-			<button id="time" type="button" title="Change the time of day (L)">Time: Auto</button>
+			<button id="time" type="button" title="Change the time of day (L)"><span>Time: </span>Auto</button>
 		</div>
 		<div id="wanted" hidden role="status"><b></b><span></span></div>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
