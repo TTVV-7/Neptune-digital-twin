@@ -26,7 +26,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive de noche: un kart rojo en una calle iluminada, con dos coches de policía detrás',
 		find: { label: '¿Por dónde quieres conducir?', placeholder: 'Una dirección, una ciudad, un monumento', button: 'Conducir' },
 		body: page( {
-			how: { h: 'Qué puedes hacer', html: list( [ 'Conducir por calles reales, con los edificios, parques y puentes que aparecen en el mapa abierto.', 'Cruzarte con tráfico que respeta los semáforos, con peatones y con trenes.', 'Escapar de la policía si rompes demasiadas cosas. También puedes desactivarla.', 'Elegir la hora y el tiempo: mediodía, atardecer, noche, lluvia o nieve.', 'Volar sobre los tejados o bajarte y caminar.' ] ) },
+			how: { h: 'Qué puedes hacer', html: list( [ 'Conducir por calles reales, con los edificios, parques y puentes que aparecen en el mapa abierto.', 'Cruzarte con tráfico que respeta los semáforos, con peatones y con trenes.', 'Escapar de la policía si rompes demasiadas cosas. La activas en el menú.', 'Elegir la hora y el tiempo: mediodía, atardecer, noche, lluvia o nieve.', 'Volar sobre los tejados o bajarte y caminar.' ] ) },
 			street: '¿Puedo conducir por mi propia calle?',
 			streetText: 'Sí. Escribe la dirección y la ciudad. El detalle depende del mapa abierto: en casi todas las ciudades están todos los edificios, pero en algunos pueblos faltan casas. La forma y la posición de los edificios son reales; los colores, las puertas y las ventanas son inventados.',
 			real: '¿Es gratis?',
@@ -47,7 +47,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive bei Nacht: ein rotes Kart auf einer beleuchteten Straße, dahinter zwei Polizeiautos',
 		find: { label: 'Wo möchtest du fahren?', placeholder: 'Eine Adresse, eine Stadt, ein Wahrzeichen', button: 'Losfahren' },
 		body: page( {
-			how: { h: 'Was du machen kannst', html: list( [ 'Durch echte Straßen fahren, mit den Gebäuden, Parks und Brücken aus der offenen Karte.', 'Verkehr begegnen, der an roten Ampeln hält, dazu Fußgängern und Zügen.', 'Der Polizei entkommen, wenn du zu viel kaputt machst. Du kannst sie auch abschalten.', 'Uhrzeit und Wetter wählen: Mittag, Sonnenuntergang, Nacht, Regen oder Schnee.', 'Über die Dächer fliegen oder aussteigen und zu Fuß gehen.' ] ) },
+			how: { h: 'Was du machen kannst', html: list( [ 'Durch echte Straßen fahren, mit den Gebäuden, Parks und Brücken aus der offenen Karte.', 'Verkehr begegnen, der an roten Ampeln hält, dazu Fußgängern und Zügen.', 'Der Polizei entkommen, wenn du zu viel kaputt machst. Du schaltest sie im Menü ein.', 'Uhrzeit und Wetter wählen: Mittag, Sonnenuntergang, Nacht, Regen oder Schnee.', 'Über die Dächer fliegen oder aussteigen und zu Fuß gehen.' ] ) },
 			street: 'Kann ich durch meine eigene Straße fahren?',
 			streetText: 'Ja. Gib die Adresse mit dem Ort ein. Wie viel zu sehen ist, hängt von der offenen Karte ab: In den meisten Städten ist jedes Gebäude eingetragen, in manchen Dörfern fehlen Häuser. Lage und Form der Gebäude stimmen, Farben, Türen und Fenster sind erfunden.',
 			real: 'Ist das kostenlos?',
@@ -68,7 +68,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive la nuit : un kart rouge dans une rue éclairée, suivi de deux voitures de police',
 		find: { label: 'Où voulez-vous conduire ?', placeholder: 'Une adresse, une ville, un monument', button: 'Conduire' },
 		body: page( {
-			how: { h: 'Ce que vous pouvez faire', html: list( [ 'Conduire dans de vraies rues, avec les bâtiments, les parcs et les ponts de la carte libre.', 'Croiser des voitures qui s\'arrêtent au feu rouge, des piétons et des trains.', 'Échapper à la police si vous cassez trop de choses. Vous pouvez aussi la désactiver.', 'Choisir l\'heure et la météo : midi, coucher de soleil, nuit, pluie ou neige.', 'Voler au-dessus des toits, ou descendre et marcher.' ] ) },
+			how: { h: 'Ce que vous pouvez faire', html: list( [ 'Conduire dans de vraies rues, avec les bâtiments, les parcs et les ponts de la carte libre.', 'Croiser des voitures qui s\'arrêtent au feu rouge, des piétons et des trains.', 'Échapper à la police si vous cassez trop de choses. Elle s\'active dans le menu.', 'Choisir l\'heure et la météo : midi, coucher de soleil, nuit, pluie ou neige.', 'Voler au-dessus des toits, ou descendre et marcher.' ] ) },
 			street: 'Puis-je conduire dans ma propre rue ?',
 			streetText: 'Oui. Tapez l\'adresse avec la ville. Le niveau de détail dépend de la carte libre : dans la plupart des villes, tous les bâtiments y sont, mais il manque des maisons dans certains villages. La position et la forme des bâtiments sont réelles ; les couleurs, les portes et les fenêtres sont inventées.',
 			real: 'Est-ce gratuit ?',
@@ -89,7 +89,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive à noite: um kart vermelho em uma rua iluminada, com dois carros de polícia atrás',
 		find: { label: 'Onde você quer dirigir?', placeholder: 'Um endereço, uma cidade, um ponto turístico', button: 'Dirigir' },
 		body: page( {
-			how: { h: 'O que dá para fazer', html: list( [ 'Dirigir por ruas reais, com os prédios, parques e pontes que estão no mapa aberto.', 'Encontrar trânsito que para no sinal vermelho, pedestres e trens.', 'Fugir da polícia se você quebrar coisas demais. Também dá para desligá-la.', 'Escolher a hora e o clima: meio-dia, pôr do sol, noite, chuva ou neve.', 'Voar sobre os telhados ou descer e andar a pé.' ] ) },
+			how: { h: 'O que dá para fazer', html: list( [ 'Dirigir por ruas reais, com os prédios, parques e pontes que estão no mapa aberto.', 'Encontrar trânsito que para no sinal vermelho, pedestres e trens.', 'Fugir da polícia se você quebrar coisas demais. Você a liga no menu.', 'Escolher a hora e o clima: meio-dia, pôr do sol, noite, chuva ou neve.', 'Voar sobre os telhados ou descer e andar a pé.' ] ) },
 			street: 'Posso dirigir na minha própria rua?',
 			streetText: 'Sim. Digite o endereço com a cidade. O nível de detalhe depende do mapa aberto: na maioria das grandes cidades os prédios estão lá, mas em alguns lugares faltam casas. A posição e o formato dos prédios são reais; as cores, portas e janelas são inventadas.',
 			real: 'É grátis?',
@@ -110,7 +110,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive di notte: un kart rosso in una strada illuminata, con due auto della polizia dietro',
 		find: { label: 'Dove vuoi guidare?', placeholder: 'Un indirizzo, una città, un monumento', button: 'Guida' },
 		body: page( {
-			how: { h: 'Cosa puoi fare', html: list( [ 'Guidare in strade vere, con gli edifici, i parchi e i ponti della mappa aperta.', 'Incontrare traffico che si ferma al semaforo rosso, pedoni e treni.', 'Sfuggire alla polizia se rompi troppe cose. Puoi anche disattivarla.', 'Scegliere l\'ora e il tempo: mezzogiorno, tramonto, notte, pioggia o neve.', 'Volare sopra i tetti, oppure scendere e camminare.' ] ) },
+			how: { h: 'Cosa puoi fare', html: list( [ 'Guidare in strade vere, con gli edifici, i parchi e i ponti della mappa aperta.', 'Incontrare traffico che si ferma al semaforo rosso, pedoni e treni.', 'Sfuggire alla polizia se rompi troppe cose. Si attiva dal menu.', 'Scegliere l\'ora e il tempo: mezzogiorno, tramonto, notte, pioggia o neve.', 'Volare sopra i tetti, oppure scendere e camminare.' ] ) },
 			street: 'Posso guidare nella mia via?',
 			streetText: 'Sì. Scrivi l\'indirizzo con la città. Il dettaglio dipende dalla mappa aperta: in quasi tutte le città ci sono tutti gli edifici, in alcuni paesi manca qualche casa. La posizione e la forma degli edifici sono reali; colori, porte e finestre sono inventati.',
 			real: 'È gratis?',
@@ -131,7 +131,7 @@ export const LANGUAGES = [
 		pictureAlt: 'City Drive nocą: czerwony gokart na oświetlonej ulicy, za nim dwa radiowozy',
 		find: { label: 'Gdzie chcesz jechać?', placeholder: 'Adres, miasto, znane miejsce', button: 'Jedź' },
 		body: page( {
-			how: { h: 'Co możesz robić', html: list( [ 'Jeździć prawdziwymi ulicami, z budynkami, parkami i mostami z otwartej mapy.', 'Mijać samochody, które stają na czerwonym świetle, pieszych i pociągi.', 'Uciekać policji, gdy zniszczysz za dużo. Możesz ją też wyłączyć.', 'Wybrać porę dnia i pogodę: południe, zachód słońca, noc, deszcz albo śnieg.', 'Latać nad dachami albo wysiąść i iść pieszo.' ] ) },
+			how: { h: 'Co możesz robić', html: list( [ 'Jeździć prawdziwymi ulicami, z budynkami, parkami i mostami z otwartej mapy.', 'Mijać samochody, które stają na czerwonym świetle, pieszych i pociągi.', 'Uciekać policji, gdy zniszczysz za dużo. Włączysz ją w menu.', 'Wybrać porę dnia i pogodę: południe, zachód słońca, noc, deszcz albo śnieg.', 'Latać nad dachami albo wysiąść i iść pieszo.' ] ) },
 			street: 'Czy mogę przejechać swoją ulicą?',
 			streetText: 'Tak. Wpisz adres razem z miejscowością. Szczegóły zależą od otwartej mapy: w większości miast są na niej wszystkie budynki, w niektórych wsiach brakuje domów. Położenie i kształt budynków są prawdziwe, a kolory, drzwi i okna są zmyślone.',
 			real: 'Czy to jest za darmo?',
