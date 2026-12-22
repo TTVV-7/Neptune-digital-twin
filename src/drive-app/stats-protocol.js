@@ -1,5 +1,6 @@
 import { LOOK_PARTS, checkVehicle } from './live-protocol.js';
 import { SPOTS } from './places.js';
+import { CITY_CARDS } from './city-cards.js';
 import { GAMES, playLink } from './play-links.js';
 import { OFF_EARTH, WORLD_IDS } from './worlds.js';
 
@@ -42,6 +43,8 @@ export const DROVE = [ [ 60, 'drove_1m' ], [ 600, 'drove_10m' ], [ 1800, 'drove_
 // City Drive's steps between those: its first minutes are what's worked on (since 2026-12-22).
 export const CITY_DROVE = [ [ 30, 'drove_30s' ], [ 180, 'drove_3m' ] ];
 export const FUNNEL = [ 'globe', 'pin', 'dropin', 'driving', ...names( DROVE ) ];
+// The funnel's steps City Drive has too, as counted for a visit that got to them in both (METRICS.city).
+export const CITY_BOTH = FUNNEL.slice( 2 ).map( step => `both_${ step }` );
 export const DEVICES = [ 'phone', 'tablet', 'computer' ];
 // The start test's halves (orrery-first.js's ARMS).
 export const START_ARMS = [ 'globe', 'galaxy' ];
@@ -92,6 +95,8 @@ export const METRICS = {
 	game_link: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 1 },
 	// A mini game's picture bubble tapped on the galaxy start (orrery.js): which game.
 	game_bubble: { key: key => GAMES.some( game => game.id === key ) ? key : null, most: 10 },
+	// A rebuilt city's picture card tapped in the galaxy view (city-cards.js): which city.
+	city_card: { key: key => CITY_CARDS.some( card => card.id === key ) ? key : null, most: 10 },
 	// How long from opening the page to the globe showing: how many in each bucket, and the
 	// milliseconds all together (for the mean).
 	load_time: { key: oneOf( names( LOAD_BUCKETS ) ), most: 1 },
@@ -130,7 +135,11 @@ export const METRICS = {
 	// on its own page, for a visit that came that way: driving begun, seconds driven, and 1, 10 and 30
 	// minutes passed.
 	// 'offer' and 'offer_open': City Drive offered where the real 3D Earth had no ground, and taken.
-	city: { key: oneOf( [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
+	// Once a visit, however many places it drove at (visit-counted.js); 'again' is driving begun at each
+	// place after its first. 'both_...': a step of the funnel's the visit had got to in the game as well
+	// (for 'both_dropin', a drop-in there before City Drive was opened), so the two can be added up
+	// without counting that visit twice.
+	city: { key: oneOf( [ ...CITY_BOTH, 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', ...names( CITY_DROVE ), 'first_hit', 'through', 'loan' ] ), most: 600 },
 	// How long City Drive took from opening its page to its cover lifted ('phone 10-20 s': the device,
 	// then the drop-ins' buckets); and where the city came from: a file made ahead (ready-spots.js), the
 	// open map on the spot, or one of its own listed cities.

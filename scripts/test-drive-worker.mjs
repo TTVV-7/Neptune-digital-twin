@@ -85,6 +85,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
+import { CITY_CARDS } from '../src/drive-app/city-cards.js';
 import { GAMES } from '../src/drive-app/play-links.js';
 import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
@@ -92,6 +93,7 @@ import { SPOTS } from '../src/drive-app/places.js';
 import { CELL, PLACES_PER_POST, cellMiddle, cellOf, checkCell, checkPlaces, metresOn } from '../src/drive-app/dropin-cells.js';
 import { VISITOR_PREFIX, nameCell, readTowns, topCells, topPlaces, townsFor } from '../worker/drive/dropins.js';
 import { createStats } from '../src/drive-app/stats.js';
+import { countedHere, leaveCounted } from '../src/drive-app/visit-counted.js';
 import {
 	BOOSTED, COURSE, COURSES, COURSE_FASTEST, FASTEST, GRACE, HOOP_FEEL, HOOP_MISS, HOOP_NEAR, hoopNear, HOOP_STYLES, HOOP_WORLDS, KINDS, LEG_SLACK, TRICK_UP, describe as describeChallenge, fastestFor, hoopStyle, LINK_PATH, MAX_RUN, RANK_MOST, SHAPES, START_SLACK, TOP_SPEED,
 	WORLDS as CHALLENGE_WORLDS, bearingTo, checkPasses, destination, kindFor, leastTime, legMinimum, makeRoute, nextPeriod, parsePeriod, periodKindsOn, periodOf, periodsAt, PERIODS, PERIOD_KINDS, randomFrom, rankText, formatTime,
@@ -6019,9 +6021,9 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
-			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ),
+			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ), city_card: CITY_CARDS.map( card => card.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
@@ -6118,6 +6120,7 @@ describe( 'Where people drop in: the cells', () => {
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'golden-gate', 1 ] ] ) ), [ golden ] );
 		// City Drive's start of driving is a drop-in on the Earth; its other counts aren't.
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'city', 'driving', 1 ], [ 'city', 'play', 60 ] ] ) ), [ golden ] );
+		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'city', 'again', 1 ] ] ) ), [ golden ] );
 		assert.deepEqual( checkPlaces( [ golden ], [ [ 'city', 'play', 60 ] ] ), [] );
 		assert.deepEqual( keys( checkPlaces( [ golden, tycho ], [ [ 'dropin', 'moon', 1 ] ] ) ), [ tycho ] );
 		assert.deepEqual( keys( checkPlaces( [ golden, golden, tycho ], [ [ 'dropin', 'other', 2 ], [ 'dropin', 'moon', 1 ] ] ) ), [ golden, tycho ] );
@@ -6397,6 +6400,75 @@ describe( 'Where people drop in: the page\'s posts', () => {
 			}
 
 		}
+
+	} );
+
+} );
+
+describe( 'City Drive\'s once-a-visit counts', () => {
+
+	const tabOf = () => { const map = new Map(); return { getItem: k => map.get( k ) ?? null, setItem: ( k, v ) => map.set( k, v ), removeItem: k => map.delete( k ) }; };
+	const statsOf = options => {
+
+		const globals = [ 'setInterval', 'document', 'addEventListener' ];
+		const saved = Object.fromEntries( globals.map( name => [ name, Object.getOwnPropertyDescriptor( globalThis, name ) ] ) );
+		Object.assign( globalThis, { setInterval: () => 0, document: { addEventListener() {} }, addEventListener() {} } );
+		try {
+
+			return createStats( { visit: 'v1.a', ...options } );
+
+		} finally {
+
+			for ( const name of globals ) if ( saved[ name ] ) Object.defineProperty( globalThis, name, saved[ name ] ); else delete globalThis[ name ];
+
+		}
+
+	};
+
+	test( 'a visit that drove in the game and at two places in City Drive is one that drove, and is marked as in both', () => {
+
+		const tab = tabOf();
+		const game = statsOf( { tab } );
+		game.once( 'funnel', 'dropin' );
+		game.once( 'funnel', 'driving' );
+		game.openedCity();
+		assert.deepEqual( game.counts, { 'funnel:dropin': 1, 'funnel:driving': 1, 'city:both_dropin': 1, 'city:open': 1 } );
+		const place = () => { const inCity = countedHere( () => 'v1.a', tab ); return { inCity, stats: statsOf( { tab, inCity } ) }; };
+		const first = place();
+		first.stats.once( 'city', 'driving' );
+		first.stats.once( 'city', 'driving' );
+		first.inCity.drove( 50 );
+		first.stats.once( 'city', 'drove_1m' );
+		assert.deepEqual( first.stats.counts, { 'city:both_driving': 1, 'city:driving': 1, 'city:drove_1m': 1 } );
+		// The next place is a page of its own: the seconds go on, and nothing's counted a second time.
+		const second = place();
+		assert.equal( second.inCity.driven, 50 );
+		second.stats.once( 'city', 'driving' );
+		second.stats.once( 'city', 'drove_1m' );
+		assert.deepEqual( second.stats.counts, { 'city:again': 1 } );
+		for ( const counts of [ game.counts, first.stats.counts, second.stats.counts ] ) assert.equal( checkCounts( counts ).length, Object.keys( counts ).length, 'the Worker takes them all' );
+		// Another visit in the same tab starts from nothing; so does one with nowhere to keep it.
+		assert.equal( countedHere( () => 'v1.b', tab ).first( 'driving' ), true );
+		assert.equal( countedHere( () => null, null ).driven, 0 );
+		// Opened from the game without a drive there: only City Drive's.
+		leaveCounted( 'v1.c', [ 'globe', 'pin' ], tab );
+		const only = statsOf( { tab, inCity: countedHere( () => 'v1.c', tab ) } );
+		only.once( 'city', 'driving' );
+		assert.deepEqual( only.counts, { 'city:driving': 1 } );
+
+	} );
+
+	test( 'the start test\'s half gets City Drive\'s drop-in, play and driving, each step once', () => {
+
+		const tab = tabOf(), startTest = { arm: 'globe', first: false };
+		const game = statsOf( { tab, startTest } );
+		game.openedCity();
+		assert.equal( game.counts[ 'start_test_step:globe_dropin' ], 1 );
+		const city = statsOf( { tab, startTest, inCity: countedHere( () => 'v1.a', tab ) } );
+		city.once( 'city', 'driving' );
+		city.add( 'city', 'play', 30 );
+		city.add( 'city', 'globe' );
+		assert.deepEqual( city.counts, { 'start_test_step:globe_driving': 1, 'city:driving': 1, 'start_test_play:globe': 30, 'city:play': 30, 'city:globe': 1 } );
 
 	} );
 

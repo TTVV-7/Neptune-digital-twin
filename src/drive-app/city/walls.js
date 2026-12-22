@@ -1,6 +1,7 @@
 import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { REGIONS, regionAt, regionStyles } from './regions.js';
+import { GLASSES } from './walls-names.js';
 import {
 	CanvasTexture, Color, DataArrayTexture, DefaultLoadingManager, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
 	NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3,
@@ -38,14 +39,18 @@ const TILES = {
 	haussmann: 'guvetn', mansard: 'guve', shuttered: 'guvetn', ornate: 'guvetn', terrace: 'guvet', georgian: 'guvetn', tenement: 'guvetn', deco: 'guvetn', loft: 'guvet',
 	japan_flats: 'guvet', japan_office: 'guvet', slabs: 'guve', pale: 'guvet', shophouse: 'guvet', house_brick: 'guver', house_japan: 'guve', house_timber: 'guve', chalet: 'guve',
 	glass_fins: 'guve', rough_brick: 'guve',
+	mies: 'guve', piers_glass: 'guve', ribbon: 'guve', white_brick: 'guve', granite: 'guve', brownstone: 'guvet', cast_iron: 'guvet', prewar: 'guvet', gothic: 'guvet', eggcrate: 'guve', rockefeller: 'guvet', theatre: 'guvet',
 };
 // Metres of wall to a bay, and to a floor, where a style's aren't the usual.
-export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6 };
-export const FLOORS = { haussmann: 3.35, ornate: 3.5, deco: 3.5, loft: 3.9, glass_fins: 3.9, glass_blue: 3.6, glass_dark: 3.6, glass_banded: 3.6, glass_teal: 3.4, concrete_office: 3.5, metal_panel: 3.6, terrace: 2.9, japan_flats: 3, house_brick: 2.9, house_siding: 2.9, house_stucco: 2.9, house_japan: 2.8, house_timber: 2.8, chalet: 2.8 };
+export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
+	mies: 3, piers_glass: 2.9, ribbon: 5.4, white_brick: 5.2, granite: 3, brownstone: 5.6, cast_iron: 3.8, prewar: 5.2, gothic: 4, eggcrate: 2.9, rockefeller: 4.4, theatre: 6 };
+export const FLOORS = { haussmann: 3.35, ornate: 3.5, deco: 3.5, loft: 3.9, glass_fins: 3.9, glass_blue: 3.6, glass_dark: 3.6, glass_banded: 3.6, glass_teal: 3.4, concrete_office: 3.5, metal_panel: 3.6, terrace: 2.9, japan_flats: 3, house_brick: 2.9, house_siding: 2.9, house_stucco: 2.9, house_japan: 2.8, house_timber: 2.8, chalet: 2.8,
+	mies: 3.8, piers_glass: 3.9, ribbon: 3.7, white_brick: 2.85, granite: 3.9, brownstone: 3.5, cast_iron: 4.1, prewar: 3.1, gothic: 3.8, eggcrate: 3.5, rockefeller: 3.6, theatre: 4.5 };
 // Styles whose top floor has a cornice under the parapet, built out from the wall (build.js): how far (m).
-export const CORNICES = { haussmann: 0.55, ornate: 0.55, tenement: 0.6, deco: 0.3, loft: 0.8, brick_red: 0.4, brick_brown: 0.4, civic: 0.45, masonry_cream: 0.45, heritage_stone: 0.5, georgian: 0.25, shuttered: 0.45 };
-export const SHEER = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails', 'glass_fins' ] );
+export const CORNICES = { haussmann: 0.55, ornate: 0.55, tenement: 0.6, deco: 0.3, loft: 0.8, brick_red: 0.4, brick_brown: 0.4, civic: 0.45, masonry_cream: 0.45, heritage_stone: 0.5, georgian: 0.25, shuttered: 0.45, brownstone: 0.5, cast_iron: 0.8, prewar: 0.5, gothic: 0.4, theatre: 0.6 };
+export const SHEER = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails', 'glass_fins', 'mies' ] );
 export const HOMES = new Set( [ 'house_siding', 'house_stucco', 'shed', 'house_shingle', 'house_special', 'house_brick', 'house_japan', 'house_timber', 'chalet' ] );
+const GLASS_LIST = Object.values( GLASSES );
 // A wall with no tile: just its colour (parapets, plant rooms).
 export const PLAIN = [ 0, 0, 9 ];
 
@@ -255,12 +260,15 @@ attribute vec3 facade;
 attribute vec3 tint;
 varying vec2 vCell;
 varying vec3 vFacade;
+varying float vPane;
 varying vec3 vTint;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>
 // (tiles.js keeps the facade in 16 bits, where a number below 0 comes round from the top.)
 vCell = cell; vFacade = vec3( facade.xy, facade.z > 32767.5 ? facade.z - 65536.0 : facade.z ); vTint = tint;
+// (Its glass is counted in 32s over that: GLASSES.)
+vPane = floor( ( vFacade.z + 8.0 ) / 32.0 ); vFacade.z -= 32.0 * vPane;
 vWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
 vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 		shader.fragmentShader = shader.fragmentShader
@@ -274,6 +282,7 @@ uniform float cityDark;
 uniform sampler2D facadeSigns;
 varying vec2 vCell;
 varying vec3 vFacade;
+varying float vPane;
 varying vec3 vTint;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
@@ -388,6 +397,11 @@ if ( tiled ) {
 	vec2 e = min( fract( q ), 1.0 - fract( q ) ) * vec2( 2.25, 1.07 );
 	float close = 1.0 - smoothstep( 0.1, 0.4, max( abs( kitDx.y ), abs( kitDy.y ) ) + max( abs( kitDx.x ), abs( kitDy.x ) ) );
 	kit.rgb = vec3( 0.93 ) * mix( 1.0, ( 0.92 + 0.16 * kitHash( floor( q ) ) ) * ( 1.0 - 0.3 * step( min( e.x, e.y ), 0.025 ) ), close );
+} else if ( layout_ > 9.5 ) {
+	// A real building's crown, spire or dome: sheet metal in seams (12), plain polished (10), or lit up at night (11).
+	kit.rgb = vec3( 0.92 );
+	if ( layout_ > 11.5 ) kit.rgb *= mix( 0.62 + 0.38 * smoothstep( 0.0, 0.12, abs( fract( vCell.x * 5.0 ) - 0.5 ) ), 0.95, smoothstep( 0.05, 0.25, abs( kitDx.x ) + abs( kitDy.x ) ) );
+	else if ( layout_ < 10.5 ) kit.rgb *= mix( 1.0 - 0.18 * step( fract( vCell.y * 1.2 ), 0.03 ) - 0.12 * step( fract( vCell.x ), 0.02 ), 1.0, kitFar );
 } else if ( vCell.y > 0.82 && vCell.y < 1.0 ) {
 	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
 	kit.rgb = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
@@ -414,7 +428,7 @@ float glassy = kit.a;
 // Each building a touch lighter or darker than its colour says, so a row of the same isn't one slab.
 diffuseColor.rgb *= 0.93 + 0.14 * kitHash( vec2( building, 1.3 ) );` )
 			.replace( '#include <roughnessmap_fragment>', `
-float roughnessFactor = mix( 0.88, 0.06, glassy );
+float roughnessFactor = layout_ > 9.5 && layout_ < 10.5 ? 0.34 : mix( 0.88, 0.06, glassy );
 // Blinds and curtains: in about one window in four, a building's all one colour and drawn to one of a
 // few heights; from far off, their average.
 float kitBlind = 0.0;
@@ -425,12 +439,19 @@ if ( tiled && glassy > 0.02 && ground < 0.5 ) {
 	kitBlind = mix( smoothstep( hem - 0.004, hem + 0.004, kitAt.y ), 0.1, max( kitFar, smoothstep( 300.0, 600.0, kitDist ) ) );
 	float slat = 0.9 + 0.1 * step( 0.3, fract( kitAt.y * 42.0 ) ) * ( 1.0 - smoothstep( 15.0, 40.0, kitDist ) );
 	vec3 cloth = mix( vec3( 0.52, 0.51, 0.48 ), vec3( 0.46, 0.42, 0.36 ), kitHash( vec2( building, 7.7 ) ) ) * slat;
+	// (Behind a real building's tinted glass they hardly show.)
+	if ( vPane > 0.5 ) kitBlind *= 0.22;
 	diffuseColor.rgb = mix( diffuseColor.rgb, cloth * ( 0.55 + 0.45 * kitShade ), kitBlind * glassy * 0.8 );
 }
 float mirror = glassy * ( 1.0 - 0.72 * kitBlind );
 // Glass: seen into square on, a mirror of the sky aslant (a metal of the glass's own dark colour, which
 // three.js brightens toward the edge-on as glass does).
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 1.9 + 0.07, vec3( 1.0 ) ), mirror );
+// A real building's own glass (GLASSES).
+if ( vPane > 0.5 ) {
+	vec3 own[ ${ GLASS_LIST.length } ] = vec3[]( ${ GLASS_LIST.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
+	diffuseColor.rgb = mix( diffuseColor.rgb, own[ int( min( vPane - 0.5, ${ GLASS_LIST.length - 0.5 } ) ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.8 );
+}
 ${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes).
 {
 	vec3 panes[ ${ kit.panes.length } ] = vec3[]( ${ kit.panes.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
@@ -456,7 +477,7 @@ if ( glassy > 0.1 && layout_ < 5.5 && kitDist < 110.0 ) {
 roomLamp = mix( roomLamp, mix( 0.2, 0.4, cityDark ), kitFar );
 vec3 lampColour = fract( building * 0.37 ) > 0.45 ? vec3( 1.0, 0.8, 0.52 ) : vec3( 0.86, 0.93, 1.0 );` )
 			.replace( '#include <metalnessmap_fragment>', `
-float metalnessFactor = mirror * 0.94;` )
+float metalnessFactor = layout_ > 9.5 && layout_ < 10.5 ? 0.85 : mirror * 0.94;` )
 			.replace( '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if ( tiled && kitDist < 400.0 ) {
 	// Mouldings, sills and bricks catch the light as they stand; and no two panes hang quite true, so
@@ -470,6 +491,7 @@ if ( tiled && kitDist < 400.0 ) {
 			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
 	float facing = abs( dot( view, wallN ) );
+	if ( layout_ > 10.5 && layout_ < 11.5 ) totalEmissiveRadiance += vTint * mix( 0.05, 1.5, cityDark );
 	totalEmissiveRadiance += roomLight * roomy * kitShade * mix( 0.1, 0.62, facing ) * mix( 0.5, mix( 0.04, 1.1, roomLamp ), cityDark );
 	// (From far off: a soft glow in the window, brighter toward its ceiling, each room its own
 	// strength, so a tower reads as lit rooms and not as a chequerboard.)
@@ -484,7 +506,7 @@ if ( tiled && kitDist < 400.0 ) {
 
 	};
 
-	material.customProgramCacheKey = () => `walls1-${ kit.key }`;
+	material.customProgramCacheKey = () => `walls2-${ kit.key }`;
 	return material;
 
 }

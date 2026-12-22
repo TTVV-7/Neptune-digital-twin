@@ -90,7 +90,7 @@ class Builder {
 	}
 
 	// A triangle from three [ x, y, z ] points (the scene's frame), facing whichever way its
-	// winding says (materials are double-sided, so either way lights right).
+	// winding says (materials are double-sided, so either way is lit; but only one facing out is out of its own shadow).
 	tri( a, b, c, uvs = null, rgb = null ) {
 
 		const ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], uz = b[ 2 ] - a[ 2 ];
@@ -453,9 +453,11 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	await pause();
 	// (A dense square's buildings a thousand or so at a time.)
 	const footprints = [];
+	// (What each stands on is worked out over them all: a tower's upper part can be in the next thousand.)
+	const grade = buildingGrades( city, at );
 	for ( let i = 0; i < city.buildings.length; i += 1200 ) {
 
-		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1 } ) );
+		footprints.push( ...buildBuildings( { ...city, buildings: city.buildings.slice( i, i + 1200 ) }, colliders, at, undefined, { wet: ( east, north ) => groundHeight( ground, east, north ) < 0.1, grade: ( index, p ) => grade( i + index, p ) } ) );
 		await pause();
 
 	}
@@ -1724,6 +1726,27 @@ function buildingGrades( city, at ) {
 
 }
 
+// Walls from a ring `p` up to another, `T`, of as many points (two of either can be in one place: a square can
+// turn into another as One World Trade Center's does, or come to a point): in floors and bays by how
+// high and how far along each corner is.
+function leaning( walls, p, T, y0, y1, { ccw, facade, tint, across, up, foot, offset } ) {
+
+	for ( let i = 0; i < p.length; i ++ ) {
+
+		const j = ( i + 1 ) % p.length, a = p[ i ], b = p[ j ], c = T[ j ], d = T[ i ];
+		const low = a.distanceTo( b ), high = d.distanceTo( c ), length = Math.max( low, high );
+		if ( length < 0.05 ) continue;
+		const [ from, to ] = low >= high ? [ a, b ] : [ d, c ], ux = ( to.x - from.x ) / length, uy = ( to.y - from.y ) / length;
+		const bays = Math.max( 1, Math.round( length / across ) );
+		const cell = ( q, y ) => { const u = ( ( q.x - from.x ) * ux + ( q.y - from.y ) * uy ) / length * bays; return [ offset + ( ccw ? u : bays - u ), ( y - foot ) / up ]; };
+		const A = [ - a.x, y0, a.y ], B = [ - b.x, y0, b.y ], C = [ - c.x, y1, c.y ], D = [ - d.x, y1, d.y ];
+		if ( low > 0.05 ) walls.tri( A, B, C, [ cell( a, y0 ), cell( b, y0 ), cell( c, y1 ) ], facade, tint );
+		if ( high > 0.05 ) walls.tri( A, C, D, [ cell( a, y0 ), cell( c, y1 ), cell( d, y1 ) ], facade, tint );
+
+	}
+
+}
+
 // Flat roofs' finishes (the gravel tile's tint): gravel, dark membrane, white membrane, tan ballast,
 // and now and then a planted roof or red-brown felt. Picked per building.
 // (Each its colour and roofMaterial's finish.)
@@ -1731,7 +1754,7 @@ const { gravel: GRAVEL, membrane: FELT, terrace: PAVED, dust: DUST } = ROOFING;
 const FLAT_ROOFS = [ [ 0.30, 0.29, 0.27, GRAVEL ], [ 0.36, 0.34, 0.31, GRAVEL ], [ 0.075, 0.08, 0.09, FELT ], [ 0.12, 0.125, 0.13, FELT ], [ 0.58, 0.58, 0.56, FELT ], [ 0.46, 0.46, 0.45, FELT ],
 	[ 0.35, 0.29, 0.21, GRAVEL ], [ 0.21, 0.21, 0.21, FELT ], [ 0.14, 0.21, 0.09, GRAVEL ], [ 0.19, 0.11, 0.09, FELT ] ];
 // Old American cities' (tar, silver paint, gravel), the south's walked-on ones, and dry places' bare concrete.
-const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.22, 0.13, 0.10, PAVED ] ];
+const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.17, 0.14, 0.12, FELT ] ];
 const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
 const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
 const ZINC = new Color( 0x868f95 ), SLATE = new Color( 0x5a626b );
@@ -1804,7 +1827,7 @@ function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 
 }
 
-function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [] } = {} ) {
+function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [], grade = buildingGrades( city, at ) } = {} ) {
 
 	const styles = city.styles ?? [];
 	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
@@ -1822,7 +1845,6 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	footprints.region = city.region ?? null;
 	// Parkades' top decks (their footprints and heights), for extras.js to park cars on.
 	footprints.decks = [];
-	const grade = buildingGrades( city, at );
 	// The streets that run through buildings (scripts/make-passages.py): where one crosses a wall,
 	// the wall's ground floor is left open its width, so it can be driven through (passages.js
 	// lines the way inside). Their stretches, by 50 m square.
@@ -1846,12 +1868,19 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
-	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, front = - 1 ] ] of city.buildings.entries() ) {
+	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
+	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
+	// windows (walls.js's FINISH).)
+	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		let roof = roofOf;
-		const p = inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
+		const p = own?.t ? points( ring ) : inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
+		// The open map's rings all run clockwise. Turned round, so the walls' normals face the street: the sun's shadow
+		// is looked up a hand's width along them, and with them facing in every sunny wall was in its own shade.
+		const turned = ShapeUtils.area( p ) < 0, front = turned && facing >= 0 ? ( 2 * p.length - 2 - facing ) % p.length : facing;
+		if ( turned ) p.reverse();
 		seed ++;
 		// Its walls go down into the ground at its lowest corner; its height counts from its ground
 		// (the middle of its slope), so a building on a hill isn't shorter for it. A raised part (a
@@ -1861,7 +1890,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
-		tint.set( WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
+		tint.set( ! own && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		let name = part || styles[ made ] === 'plain' ? styles[ made ] : variantOf( styles[ made ], index, dm( top10 ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0, area = 0;
@@ -1879,10 +1908,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( area < 2500 && tanks.some( t => Math.hypot( t.x - mx, t.y - my ) < t.r * 0.7 && area < t.r * t.r * 6 ) ) continue;
 		const here = q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y );
 
-		const parkade = ! raised && top - foot > 5 && parkades.some( here );
-		const onWorks = ! raised && top - foot < 30 && !! works?.( mx, my );
-		const store = ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
-		const onWater = ! raised && base10 === 0 && !! wet?.( mx, my );
+		const parkade = ! own && ! raised && top - foot > 5 && parkades.some( here );
+		const onWorks = ! own && ! raised && top - foot < 30 && !! works?.( mx, my );
+		const store = ! own && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const onWater = ! own && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
@@ -1908,20 +1937,42 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const box = roof ? footprintBox( p ) : null;
 		const roofHeight = box ? Math.min( dm( roof[ 1 ] ), ( top - foot ) * 0.6 ) : 0;
 		const eave = top - roofHeight;
-		const floors = Math.max( 1, Math.round( ( eave - foot ) / ( part && FLOORS[ name ] || FLOOR ) ) );
+		const floors = Math.max( 1, Math.round( ( eave - foot ) / ( own?.f ? dm( own.f ) : part && FLOORS[ name ] || FLOOR ) ) );
 		const storey = ( eave - foot ) / floors;
 		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, floors ), first0 = kit.base( name );
 		// (Its style's first layer, and how many floors these walls have: walls.js.)
-		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column ];
+		const pane = 32 * ( own?.g ?? 0 );
+		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column + pane ];
 		const facade = facadeOf( floors );
-		const bayOf = parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
-		// OpenStreetMap rings go either way round: run each wall's bays left to right as seen from
-		// outside, or the kit's tiles (shop signs' lettering) read mirrored on half the buildings.
+		const bayOf = own?.b ? dm( own.b ) : parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
+		// Each wall's bays run left to right as seen from outside, or the kit's tiles (shop signs' lettering) read mirrored.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
-		footprints.push( { p, foot, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
+		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
+		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
+		if ( own?.t || own?.m ) {
+
+			const T = own.t ? points( own.t ) : p, facade_ = own.m ? [ 0, seed % 997, own.m ] : facade;
+			if ( turned && own.t ) T.reverse();
+			leaning( own.m ? plain : walls, p, T, raised ? base : foot, eave, { ccw, facade: facade_, tint, across: own.m ? BAY : bayOf, up: own.m ? FLOOR : storey, foot, offset: ( seed * 7 ) % 5 } );
+			if ( ! raised ) for ( let i = 0; i < p.length; i ++ ) {
+
+				const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
+				if ( a.distanceTo( b ) > 0.05 ) plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, foot, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge.copy( tint ).lerp( FOUNDATION, 0.75 ) );
+
+			}
+
+			const cap = T.filter( ( v, i ) => v.distanceTo( T[ ( i + 1 ) % T.length ] ) > 0.05 );
+			if ( cap.length > 2 ) roofs.flatRoof( [ cap.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave, own.m ? roofTint.copy( tint ).multiplyScalar( 0.85 ) : roofTint.setRGB( 0.3, 0.3, 0.3 ), ROOFING.membrane );
+			if ( raised ) roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], base, roofTint.setRGB( 0.5, 0.5, 0.5 ), 0 );
+			footprints[ footprints.length - 1 ].roofY = null;
+			continue;
+
+		}
+
 		// A bridge's tower or pier: big blocks of stone or plates of steel, and no windows.
 		if ( name === 'plain' ) {
 
@@ -2063,7 +2114,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			const [ red, green, blue, finish ] = parkade || carRoof ? [ 0.12, 0.12, 0.125, ROOFING.gravel ] : pick( flats, index * 1.37 + 0.11 );
 			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint.setRGB( red, green, blue ), finish );
 			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
-			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
+			else if ( ! house && top - foot > 45 && p.length >= 4 && ! own?.n ) {
 
 				const plant = footprintBox( p );
 				plantRoom( walls, plant, eave, PLAIN, roofs, part && ! SHEER.has( name ) ? edge.copy( tint ).multiplyScalar( 0.8 ) : part ? edge.setRGB( ...pick( [ [ 0.42, 0.43, 0.44 ], [ 0.2, 0.21, 0.22 ], [ 0.55, 0.55, 0.54 ] ], index * 2.1 ) ) : PLANT );
