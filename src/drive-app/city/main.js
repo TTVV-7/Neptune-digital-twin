@@ -43,7 +43,7 @@ import { buildModels, loadModels } from './models.js';
 import { buildExtras, loadExtras } from './extras.js';
 import { buildShops, loadShops } from './shops.js';
 import { placeShops, within } from './place-shops.js';
-import { buildFar, loadFar } from './far.js';
+import { buildFar, loadFar, placeFar } from './far.js';
 import { tileCity } from './tiles.js';
 import { fileSquares } from './nearby.js';
 import { cityLook } from './look.js';
@@ -54,11 +54,12 @@ import { buildProps, loadProps, loadTrees } from './props.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
-import { buildPlace } from './place.js';
+import { buildPlace, snowLineAt } from './place.js';
 import { loadReady } from './ready-spots.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
-import { seaMoves } from './water.js';
+import { iconsIn } from './icon-places.js';
+import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -222,7 +223,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let outskirts = null, outskirtProps = null;
+let outskirts = null, outskirtProps = null, hillsFor = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
@@ -856,6 +857,9 @@ async function openCity( id, { hold = false } = {} ) {
 			return true;
 
 		} ) );
+		// Famous buildings modelled since the city's file was made (icon-places.js), in place of its plain ones.
+		const icons = spec.place ? null : iconsIn( data );
+		if ( icons?.landmarks.length ) data.landmarks = [ ...data.landmarks ?? [], ...icons.landmarks ];
 		// The overhead wires the map has (scripts/make-wires.py).
 		const wires = await sides.wires;
 
@@ -868,7 +872,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings' );
 		if ( GROUND ) await loadGround();
-		const built = buildCity( data, { exclude: hero?.exclude, extras, look: lookOf( spec ) } );
+		const built = buildCity( data, { exclude: icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude, extras, look: lookOf( spec ) } );
 		const onStream = streamTest( streams );
 		// (Nor over a ramp down to a tunnel.)
 		const onCut = openingTest( built.under.openings );
@@ -945,6 +949,18 @@ async function openCity( id, { hold = false } = {} ) {
 		await stage( 0.66, 'Shaping the mountains' );
 		const far = await ( asked?.far ?? null );
 		if ( far ) built.group.add( buildFar( far, { haze: AIR } ) );
+		drawnBeyond( false );
+		hillsFor = built;
+		// (A built place's come when they come: nobody waits for them. ?far=0 for none.)
+		if ( spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
+
+			if ( ! far || hillsFor !== built ) return;
+			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
+				snowLine: snowLineAt( spec.place.lat ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
+				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.ready } } ) );
+			drawnBeyond( true );
+
+		} ).catch( err => console.warn( 'City Drive: no hills beyond', err?.message ?? err ) );
 		built.farCredit = far?.credit;
 		if ( shadows ) built.group.traverse( o => {
 

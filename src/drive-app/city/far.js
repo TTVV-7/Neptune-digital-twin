@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Vector2 } from 'three';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
@@ -23,11 +23,120 @@ export async function loadFar( cityFile ) {
 
 }
 
-const FOREST = new Color( 0x2c3d30 ), ROCK = new Color( 0x6b6a66 ), SNOW = new Color( 0xf2f4f7 ), SHORE = new Color( 0x56664f );
+const R = 6371008.8;
+const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 
-export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050 } = {} ) {
+// The same for a place built from the open map (place.js), worked out in the page: a few small
+// pictures of heights (Terrarium tiles, 100 to 200 m a point, a few hundred KB in all) round its
+// square, moved down as the square's nearest edge was, as the squares next to it are (outskirts.js).
+// data: place.js's city; decode: a picture's address to { width, data }. Null where there are none.
+export async function placeFar( data, { decode, reach = 30000, spacing = 200 } = {} ) {
 
-	const { columns, rows, spacing, west, north, heights } = far;
+	const { ground } = data, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+	if ( ! ground.moved || Math.abs( lat0 ) > 80 ) return null;
+	const half = data.size[ 0 ] / 2, z = Math.abs( lat0 ) > 60 ? 9 : 10, across = 2 ** z;
+	const tileX = lon => ( lon + 180 ) / 360 * across, tileY = lat => ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * across;
+	const lonAt = east => lon0 + east / ( R * cos ) * 180 / Math.PI, latAt = north => lat0 + north / R * 180 / Math.PI;
+	const pictures = new Map(), asks = [];
+	for ( let x = Math.floor( tileX( lonAt( - reach ) ) ); x <= Math.floor( tileX( lonAt( reach ) ) ); x ++ ) for ( let y = Math.floor( tileY( latAt( reach ) ) ); y <= Math.floor( tileY( latAt( - reach ) ) ); y ++ ) {
+
+		asks.push( decode( `${ ELEVATION }/${ z }/${ ( x + across ) % across }/${ y }.png` ).then( picture => pictures.set( `${ x },${ y }`, picture ), () => {} ) );
+
+	}
+
+	await Promise.all( asks );
+	if ( ! pictures.size ) return null;
+	const point = ( px, py ) => {
+
+		const tx = Math.floor( px / 256 ), ty = Math.floor( py / 256 ), picture = pictures.get( `${ tx },${ ty }` );
+		if ( ! picture ) return null;
+		const i = ( ( py - ty * 256 ) * picture.width + px - tx * 256 ) * 4, d = picture.data, h = d[ i ] * 256 + d[ i + 1 ] + d[ i + 2 ] / 256 - 32768;
+		// (Some tiles carry a row of nonsense, kilometres down.)
+		return h < - 450 || h > 8900 ? null : h;
+
+	};
+	const real = ( lat, lon ) => {
+
+		const fx = tileX( lon ) * 256 - 0.5, fy = tileY( lat ) * 256 - 0.5, x = Math.floor( fx ), y = Math.floor( fy ), ax = fx - x, ay = fy - y;
+		const a = point( x, y ), b = point( x + 1, y ), c = point( x, y + 1 ), d = point( x + 1, y + 1 ), some = a ?? b ?? c ?? d;
+		// (No picture there: open sea.)
+		if ( some === null ) return - 1;
+		return ( ( a ?? some ) * ( 1 - ax ) + ( b ?? some ) * ax ) * ( 1 - ay ) + ( ( c ?? some ) * ( 1 - ax ) + ( d ?? some ) * ax ) * ay;
+
+	};
+	// Where the town itself is under the sea's level (the Netherlands, New Orleans), low ground isn't sea.
+	const sea = ( ground.kinds_names ?? [] ).indexOf( 'sea' );
+	let land = 0, under = 0;
+	for ( let i = 0; i < ground.heights.length; i += 7 ) if ( ground.kinds[ i ] !== sea ) { land ++; if ( ground.heights[ i ] + ground.moved[ i ] < 0.5 ) under ++; }
+	const seaUnder = under > land * 0.3 ? - 8 : 0.3;
+	const moved = ( east, north ) => {
+
+		const c = Math.min( ground.columns - 1, Math.max( 0, Math.round( ( east + half ) / ground.spacing ) ) ), r = Math.min( ground.rows - 1, Math.max( 0, Math.round( ( half - north ) / ground.spacing ) ) );
+		return ground.moved[ r * ground.columns + c ];
+
+	};
+	// These pictures take in what stands on the ground (Manhattan is a 20 m hill), which the square's own ground
+	// was cleared of: how much too high they mostly are here, taken off nearby and less and less further out.
+	const above = [];
+	for ( let r = 0; r < ground.rows; r += 9 ) for ( let c = 0; c < ground.columns; c += 9 ) {
+
+		const i = r * ground.columns + c;
+		if ( ground.kinds[ i ] !== sea ) above.push( real( latAt( half - r * ground.spacing ), lonAt( c * ground.spacing - half ) ) - ground.heights[ i ] - ground.moved[ i ] );
+
+	}
+
+	above.sort( ( a, b ) => a - b );
+	const bump = Math.min( 40, Math.max( 0, above[ Math.floor( above.length * 0.9 ) ] ?? 0 ) );
+	const columns = Math.round( 2 * reach / spacing ) + 1, rows = columns, raw = new Float32Array( columns * rows );
+	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) raw[ r * columns + c ] = real( latAt( reach - r * spacing ), lonAt( - reach + c * spacing ) );
+	// (Here and there a picture has a needle standing in it: no spot is far above the third highest round it.)
+	const given = raw.slice(), round = new Float32Array( 8 );
+	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
+
+		const i = r * columns + c;
+		[ i - columns - 1, i - columns, i - columns + 1, i - 1, i + 1, i + columns - 1, i + columns, i + columns + 1 ].forEach( ( j, k ) => { round[ k ] = given[ j ]; } );
+		raw[ i ] = Math.min( given[ i ], round.sort()[ 5 ] + spacing * 0.6 );
+
+	}
+
+	const heights = new Float32Array( columns * rows );
+	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+		const i = r * columns + c, east = - reach + c * spacing, north = reach - r * spacing;
+		// Out of sight under the square itself.
+		if ( Math.max( Math.abs( east ), Math.abs( north ) ) < half - spacing ) { heights[ i ] = - 80; continue; }
+		if ( raw[ i ] < seaUnder ) { heights[ i ] = - 4; continue; }
+		// So coarse a shape cuts across the hollows: let down by half its rise from the lowest spot
+		// beside it, it stays under the finer ground of the squares built over it. (Less so further off, where
+		// it would only take the tops off the mountains.)
+		let low = raw[ i ];
+		for ( let dr = - 1; dr <= 1; dr ++ ) for ( let dc = - 1; dc <= 1; dc ++ ) if ( raw[ ( r + dr ) * columns + c + dc ] < low && c + dc >= 0 && c + dc < columns ) low = raw[ ( r + dr ) * columns + c + dc ];
+		const out = Math.hypot( east, north );
+		heights[ i ] = Math.max( 0.25, raw[ i ] - moved( east, north ) - 1 - bump * Math.min( 1, Math.max( 0, ( 14000 - out ) / 8000 ) ) - ( out < 7000 ? 0.5 : 0.15 ) * ( raw[ i ] - low ) );
+
+	}
+
+	// How much of a city this is (0 to 1): the flat land round a big one is more of it, not meadows.
+	const town = Math.min( 1, Math.max( 0, ( data.buildings?.length ?? 0 ) / ( 4 * half * half / 1e6 ) / 350 - 0.3 ) );
+	return { columns, rows, spacing, west: - reach, north: reach, heights, town };
+
+}
+
+const FOREST = new Color( 0x2c3d30 ), ROCK = new Color( 0x6b6a66 ), SNOW = new Color( 0xf2f4f7 ), SHORE = new Color( 0x56664f ), TOWN = new Color( 0x7d807b );
+
+// The most squares it can stand aside for at once.
+const SQUARES = 24;
+
+// squares: the finer ones standing over it just now, for each frame ({ side, range, list: [ { dx, dy } ] }, metres
+// east and north): it isn't drawn where they are, as near as they're drawn, or null.
+export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, look = null, squares = null } = {} ) {
+
+	// (A dry place's hills by its own greens, looks.js: scrub and straw, not a rain forest.)
+	const { ground } = look ?? {}, dry = ground?.dry ?? 0;
+	const forest = ground?.forest || dry ? FOREST.clone().lerp( new Color( ground.forest ?? ground.yard ), Math.min( 0.9, dry * 1.1 ) ) : FOREST;
+	const shore = dry ? SHORE.clone().lerp( new Color( ground.yard ), 0.8 ) : SHORE;
+
+	const { columns, rows, spacing, west, north, heights, town = 0 } = far;
 	const position = new Float32Array( columns * rows * 3 );
 	const colour = new Float32Array( columns * rows * 3 );
 	const c = new Color();
@@ -40,7 +149,8 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050 }
 			const y = heights[ i ];
 			position.set( [ - ( west + col * spacing ), y, north - row * spacing ], i * 3 );
 			const slope = Math.hypot( h( col + 1, row ) - h( col - 1, row ), h( col, row + 1 ) - h( col, row - 1 ) ) / ( 2 * spacing );
-			c.copy( y < 40 ? SHORE : FOREST ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
+			c.copy( y < 40 ? shore : forest ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
+			if ( town ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
 			// Snow above the snow line, thinner on cliffs.
 			c.lerp( SNOW, Math.min( 1, Math.max( 0, ( y - snowLine ) / 220 ) ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
 			colour.set( [ c.r, c.g, c.b ], i * 3 );
@@ -70,9 +180,10 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050 }
 	geometry.computeVertexNormals();
 	geometry.computeBoundingSphere();
 	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 0.95, metalness: 0, fog: false } );
+	const aside = { count: { value: 0 }, at: { value: Array.from( { length: SQUARES }, () => new Vector2() ) }, size: { value: new Vector2() } };
 	material.onBeforeCompile = shader => {
 
-		shader.uniforms.hazeColour = { value: haze };
+		Object.assign( shader.uniforms, { hazeColour: { value: haze }, asideCount: aside.count, asideAt: aside.at, asideSize: aside.size } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 varying vec3 vFarPos;` )
@@ -81,6 +192,9 @@ vFarPos = transformed;` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
 uniform vec3 hazeColour;
+uniform int asideCount;
+uniform vec2 asideAt[ ${ SQUARES } ];
+uniform vec2 asideSize;
 varying vec3 vFarPos;
 float farHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float farNoise( vec2 p ) {
@@ -89,26 +203,39 @@ float farNoise( vec2 p ) {
 	return mix( mix( farHash( i ), farHash( i + vec2( 1, 0 ) ), f.x ), mix( farHash( i + vec2( 0, 1 ) ), farHash( i + vec2( 1, 1 ) ), f.x ), f.y );
 }` )
 			.replace( '#include <color_fragment>', `#include <color_fragment>
+if ( distance( vFarPos.xz, cameraPosition.xz ) < asideSize.y ) for ( int i = 0; i < asideCount; i ++ ) {
+	vec2 from = abs( vFarPos.xz - asideAt[ i ] );
+	if ( max( from.x, from.y ) < asideSize.x ) discard;
+}
 {
 	// Forest: where it's green, a canopy of crowns and clearings rather than a smooth colour.
 	float forest = smoothstep( 0.0, 0.02, diffuseColor.g - diffuseColor.r );
 	float crowns = farNoise( vFarPos.xz / 14.0 ) * 0.55 + farNoise( vFarPos.xz / 90.0 ) * 0.45;
-	diffuseColor.rgb *= mix( 1.0, 0.62 + 0.7 * crowns, forest );
+	diffuseColor.rgb *= mix( 0.72 + 0.56 * farNoise( vFarPos.xz / 38.0 ), 0.62 + 0.7 * crowns, forest );
 }` )
 			.replace( '#include <fog_fragment>', `
 {
 	// Aerial haze: thin close by, the far ranges a pale blue-grey silhouette.
 	float dist = length( vViewPosition );
-	float haze = 1.0 - exp( - dist / 16000.0 );
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColour, clamp( haze * 0.9 + 0.08, 0.0, 0.92 ) );
+	float haze = 1.0 - exp( - dist / 26000.0 );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColour, clamp( haze * 0.9 + 0.05, 0.0, 0.92 ) );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => 'cityfar';
+	material.customProgramCacheKey = () => 'cityfar2';
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'far';
 	mesh.raycast = () => {};
+	if ( squares ) mesh.onBeforeRender = () => {
+
+		const now = squares();
+		aside.count.value = Math.min( SQUARES, now?.list.length ?? 0 );
+		for ( let i = 0; i < aside.count.value; i ++ ) aside.at.value[ i ].set( - now.list[ i ].dx, now.list[ i ].dy );
+		if ( now ) aside.size.value.set( now.side / 2, now.range );
+		material.uniformsNeedUpdate = true;
+
+	};
 	return mesh;
 
 }

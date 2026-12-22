@@ -1,6 +1,6 @@
 import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
-import { REGIONS, regionStyles } from './regions.js';
+import { REGIONS, regionAt, regionStyles } from './regions.js';
 import {
 	CanvasTexture, Color, DataArrayTexture, DefaultLoadingManager, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
 	NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3,
@@ -64,10 +64,10 @@ export function layoutOf( style, floors ) {
 let kit = null;
 
 // The styles' layers for a city about to be built, and its textures (filled in when they've loaded).
-export function openKit( styles, region = null ) {
+export function openKit( styles, region = null, at = null ) {
 
 	const names = [ ...new Set( region ? [ ...regionStyles( region ), ...styles ] : styles ) ].filter( name => TILES[ name ] );
-	const key = `${ region }:${ names.join() }`;
+	const key = `${ region }:${ names.join() }:${ at ? regionAt( ...at ) : "" }`;
 	if ( kit?.key === key ) return kit;
 	kit?.dispose();
 	const base = {};
@@ -77,7 +77,7 @@ export function openKit( styles, region = null ) {
 	const accents = ( REGIONS[ region ]?.accents ?? [ '#e9e6df', '#2c3034', '#5a3a2c', '#2f4a40', '#33485c', '#7a7f82', '#b9ab92', '#6a2f2a' ] ).map( hex => new Color( hex ) );
 	let live = true;
 	kit = {
-		key, names, region, map, face, accents, signs: genericSigns(), many: !! REGIONS[ region ]?.signs,
+		key, names, region, map, face, accents, signs: genericSigns(), panes: REGIONS[ region ?? ( at ? regionAt( ...at ) : null ) ]?.panes ?? null, many: !! REGIONS[ region ]?.signs,
 		// A style that isn't here (the country past the city's edge can want one) gets the nearest that is.
 		has: name => base[ name ] !== undefined,
 		base( name ) { return base[ name ] ?? base[ HOMES.has( name ) ? names.find( n => HOMES.has( n ) ) : names.find( n => ! HOMES.has( n ) && n !== 'mansard' ) ] ?? 0; },
@@ -428,6 +428,11 @@ float mirror = glassy * ( 1.0 - 0.72 * kitBlind );
 // Glass: seen into square on, a mirror of the sky aslant (a metal of the glass's own dark colour, which
 // three.js brightens toward the edge-on as glass does).
 diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 1.9 + 0.07, vec3( 1.0 ) ), mirror );
+${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes).
+{
+	vec3 panes[ ${ kit.panes.length } ] = vec3[]( ${ kit.panes.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
+	diffuseColor.rgb = mix( diffuseColor.rgb, panes[ int( kitHash( vec2( building, 9.1 ) ) * ${ kit.panes.length - 0.01 } ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.62 );
+}` : '' }
 // Weathering on the walls (not the glass), up close only: past a couple of hundred metres it's its average.
 if ( kitDist < 260.0 ) {
 	vec3 worn = applyWear( diffuseColor.rgb, vWorldPos, wallN, vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( building * 0.137 ) * 9.0 );
