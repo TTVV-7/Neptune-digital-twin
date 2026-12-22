@@ -60,7 +60,7 @@ export function createQuality( { steps, start = 0, up = false, fewest = 45, stor
 			intervals.push( dt * 1000 );
 			time += dt;
 			if ( time < LOOK ) return;
-			const looked = intervals, fps = looked.length / time;
+			const looked = intervals, fps = pace( looked );
 			const span = time;
 			intervals = [];
 			time = 0;
@@ -125,6 +125,16 @@ export function createQuality( { steps, start = 0, up = false, fewest = 45, stor
 	quality.set( Number.isFinite( saved ) ? Math.max( 0, Math.min( steps.length, saved ) ) : start );
 	settle = 4;
 	return quality;
+
+}
+
+// Frames a second, but for the odd long one: a wait for the next part of the city to be set out isn't what
+// the picture costs, and nothing given up here would make it shorter.
+function pace( intervals ) {
+
+	const middle = [ ...intervals ].sort( ( a, b ) => a - b )[ intervals.length >> 1 ];
+	const usual = intervals.filter( ms => ms <= Math.max( 100, middle * 3 ) );
+	return usual.length * 1000 / usual.reduce( ( sum, ms ) => sum + ms, 0 );
 
 }
 

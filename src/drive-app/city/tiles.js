@@ -22,9 +22,10 @@ const LET_GO = 250;
 // changes by their place in the whole (shops.js's signs): their squares share them, as they are.
 export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop signs' ] ) } = {} ) {
 
-	const found = [];
+	const found = [], cutAlready = [];
 	root.traverse( o => {
 
+		if ( o.userData.cut === 'new' ) cutAlready.push( o );
 		if ( ! o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has( o.name ) || o.userData.square ) return;
 		if ( ! o.geometry?.attributes.position || o.geometry.attributes.position.count < BIG ) return;
 		if ( o.geometry.groups.length > 1 || Array.isArray( o.material ) ) return;
@@ -33,6 +34,18 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 	} );
 
 	const tiles = [];
+	// The squares never move: their matrices are worked out once, not walked every frame.
+	const settle = group => {
+
+		group.parent.updateWorldMatrix( true, false );
+		group.updateMatrixWorld( true );
+		group.updateMatrixWorld = () => {};
+		group.userData.cut = 'done';
+		group.children.forEach( tile => tiles.push( tile ) );
+
+	};
+	// (Those cut in the background: square-shapes.js.)
+	cutAlready.forEach( settle );
 	for ( const mesh of found ) {
 
 		const own = ! shared.has( mesh.name );
@@ -41,16 +54,12 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 		mesh.removeFromParent();
 		// (Whole, it's only been in the page: nothing of it is on the graphics card.)
 		if ( own ) mesh.geometry.dispose();
-		// The squares never move: their matrices are worked out once, not walked every frame.
-		group.parent.updateWorldMatrix( true, false );
-		group.updateMatrixWorld( true );
-		group.updateMatrixWorld = () => {};
-		group.children.forEach( tile => tiles.push( tile ) );
+		settle( group );
 
 	}
 
 	// (`update` below keeps this function's names alive: without this, every mesh as it was whole.)
-	found.length = 0;
+	found.length = cutAlready.length = 0;
 
 	let last = - Infinity;
 	return {
@@ -86,23 +95,25 @@ function cut( mesh, own ) {
 	const position = geometry.attributes.position;
 	const index = geometry.index;
 	const triangles = index ? index.count / 3 : position.count / 3;
-	const corner = index ? ( t, k ) => index.getX( t * 3 + k ) : ( t, k ) => t * 3 + k;
+	const order = index?.array ?? null, plain = ! position.isInterleavedBufferAttribute && ! position.normalized, spots = plain ? position.array : null, step = position.itemSize;
 	mesh.updateMatrix();
 	// Which square each triangle is in, then the triangles square by square.
+	// (One triangle's is mostly the last one's.)
 	const squares = new Map(), square = new Uint16Array( triangles ), counts = [];
+	let lastKey = - 1, lastN = 0;
 	for ( let t = 0; t < triangles; t ++ ) {
 
 		let x = 0, z = 0;
-		for ( let k = 0; k < 3; k ++ ) {
+		for ( let k = t * 3; k < t * 3 + 3; k ++ ) {
 
-			const i = corner( t, k );
-			x += position.getX( i );
-			z += position.getZ( i );
+			const i = order ? order[ k ] : k;
+			x += plain ? spots[ i * step ] : position.getX( i );
+			z += plain ? spots[ i * step + 2 ] : position.getZ( i );
 
 		}
 
 		const key = ( Math.floor( x / 3 / SIZE ) + 32768 ) * 65536 + Math.floor( z / 3 / SIZE ) + 32768;
-		let n = squares.get( key );
+		let n = key === lastKey ? lastN : squares.get( key );
 		if ( n === undefined ) {
 
 			squares.set( key, n = counts.length );
@@ -110,6 +121,8 @@ function cut( mesh, own ) {
 
 		}
 
+		lastKey = key;
+		lastN = n;
 		square[ t ] = n;
 		counts[ n ] ++;
 
@@ -119,7 +132,9 @@ function cut( mesh, own ) {
 	for ( let t = 0; t < triangles; t ++ ) {
 
 		const n = square[ t ], list = lists[ n ];
-		for ( let k = 0; k < 3; k ++ ) list[ filled[ n ] ++ ] = corner( t, k );
+		let at = filled[ n ];
+		for ( let k = t * 3; k < t * 3 + 3; k ++ ) list[ at ++ ] = order ? order[ k ] : k;
+		filled[ n ] = at;
 
 	}
 
@@ -132,7 +147,22 @@ function cut( mesh, own ) {
 	for ( const [ n, list ] of lists.entries() ) {
 
 		box.makeEmpty();
-		for ( const i of list ) box.expandByPoint( p.fromBufferAttribute( position, i ) );
+		if ( plain ) {
+
+			let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = - Infinity, y1 = - Infinity, z1 = - Infinity;
+			for ( let k = 0; k < list.length; k ++ ) {
+
+				const i = list[ k ] * step, x = spots[ i ], y = spots[ i + 1 ], z = spots[ i + 2 ];
+				if ( x < x0 ) x0 = x; if ( x > x1 ) x1 = x;
+				if ( y < y0 ) y0 = y; if ( y > y1 ) y1 = y;
+				if ( z < z0 ) z0 = z; if ( z > z1 ) z1 = z;
+
+			}
+
+			box.min.set( x0, y0, z0 );
+			box.max.set( x1, y1, z1 );
+
+		} else for ( const i of list ) box.expandByPoint( p.fromBufferAttribute( position, i ) );
 		const part = own ? pack( geometry.attributes, list ) : share( geometry.attributes, list );
 		lists[ n ] = null;
 		part.boundingBox = box.clone();
@@ -145,6 +175,7 @@ function cut( mesh, own ) {
 		tile.frustumCulled = true;
 		tile.userData.square = true;
 		tile.userData.own = own;
+		if ( mesh.userData.opened ) tile.userData.opened = true;
 		group.add( tile );
 
 	}
@@ -179,19 +210,43 @@ export function pack( attributes, list ) {
 	const plain = names.every( ( { from } ) => ! from.isInterleavedBufferAttribute );
 	const kept = new Uint32Array( list.length ), index = new Uint32Array( list.length );
 	let count = 0;
-	const same = ( a, b ) => {
+	// (Where it is first: nearly always enough to tell two corners apart.)
+	const where = plain ? names.find( ( { name } ) => name === 'position' ) ?? names[ 0 ] : null, spots = where?.from.array, wide = where?.size;
+	const others = names.filter( o => o !== where ).map( ( { from, size } ) => ( { array: from.array, size } ) );
+	const alike = ( a, b ) => {
 
-		if ( a === b ) return true;
-		if ( ! plain ) return false;
-		for ( const { from, size } of names ) for ( let k = 0; k < size; k ++ ) if ( from.array[ a * size + k ] !== from.array[ b * size + k ] ) return false;
+		for ( let o = 0; o < others.length; o ++ ) {
+
+			const { array, size } = others[ o ];
+			for ( let k = 0, i = a * size, j = b * size; k < size; k ++ ) if ( array[ i + k ] !== array[ j + k ] ) return false;
+
+		}
+
 		return true;
 
 	};
 	for ( let i = 0; i < list.length; i ++ ) {
 
+		const b = list[ i ];
 		let at = - 1;
-		for ( let back = count - 1; back >= 0 && back >= count - RECENT; back -- ) if ( same( kept[ back ], list[ i ] ) ) { at = back; break; }
-		if ( at < 0 ) kept[ at = count ++ ] = list[ i ];
+		for ( let back = count - 1, last = Math.max( 0, count - RECENT ); back >= last; back -- ) {
+
+			const a = kept[ back ];
+			if ( a !== b ) {
+
+				if ( ! plain ) continue;
+				let k = 0;
+				while ( k < wide && spots[ a * wide + k ] === spots[ b * wide + k ] ) k ++;
+				if ( k < wide || ! alike( a, b ) ) continue;
+
+			}
+
+			at = back;
+			break;
+
+		}
+
+		if ( at < 0 ) kept[ at = count ++ ] = b;
 		index[ i ] = at;
 
 	}
@@ -204,13 +259,7 @@ export function pack( attributes, list ) {
 		if ( direction ) {
 
 			const to = new Int8Array( count * 4 );
-			for ( let i = 0; i < count; i ++ ) {
-
-				to[ i * 4 ] = Math.round( from.getX( kept[ i ] ) * 127 );
-				to[ i * 4 + 1 ] = Math.round( from.getY( kept[ i ] ) * 127 );
-				to[ i * 4 + 2 ] = Math.round( from.getZ( kept[ i ] ) * 127 );
-
-			}
+			for ( let i = 0, { array } = from; i < count; i ++ ) for ( let k = 0, at = kept[ i ] * 3; k < 3; k ++ ) to[ i * 4 + k ] = Math.round( ( plain ? array[ at + k ] : from.getComponent( kept[ i ], k ) ) * 127 );
 
 			part.setAttribute( name, new BufferAttribute( to, 4, true ) );
 			continue;
@@ -229,7 +278,7 @@ export function pack( attributes, list ) {
 
 		const to = new ( from.isInterleavedBufferAttribute ? Float32Array : from.array.constructor )( count * size );
 		if ( from.isInterleavedBufferAttribute ) for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < size; k ++ ) to[ i * size + k ] = from.getComponent( kept[ i ], k );
-		else for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < size; k ++ ) to[ i * size + k ] = from.array[ kept[ i ] * size + k ];
+		else for ( let i = 0, { array } = from; i < count; i ++ ) for ( let k = 0, at = kept[ i ] * size; k < size; k ++ ) to[ i * size + k ] = array[ at + k ];
 		part.setAttribute( name, new BufferAttribute( to, size, from.isInterleavedBufferAttribute ? false : from.normalized ) );
 
 	}

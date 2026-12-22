@@ -11,16 +11,17 @@
 // Left out: the made-up traffic and police, the trains, car parks underground, and real shops' names
 // (a few MB a square to fetch: the names are made up here).
 import { Group } from 'three';
-import { buildBridges } from './bridges.js';
+import { bridgeParts } from './bridges.js';
 import { roadGrid, roadIndex } from './build.js';
-import { buildDistrict, buildingTest } from './district.js';
+import { buildingTest, districtParts } from './district.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
-import { buildProps } from './props.js';
+import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
 import { buildShops } from './shops.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
+import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
 import { buildStreetLife } from './streetlife.js';
 import { walkTest } from './streets.js';
@@ -53,11 +54,17 @@ function settle( group, parent, shadows ) {
 }
 
 // A square's own tests and streets, made once for both goes.
-function groundwork( { city, footprints, onWalk, crossings, under, roadsNear } ) {
+function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } ) {
 
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ), cut = openingTest( under?.openings ?? [] );
+	const built = buildingTest( footprints );
+	yield;
+	const nearestRoad = roadIndex( city );
+	yield;
+	const nearestStreet = roadIndex( { roads: streets } );
+	yield;
 	return {
-		built: buildingTest( footprints ), onWalk: walkTest( onWalk ), roadsNear, nearestRoad: roadIndex( city ), nearestStreet: roadIndex( { roads: streets } ),
+		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
 		cut, skip: under?.openings?.length ? ( e, n ) => cut( e, n, 1 ) : null,
 		net: buildNet( city, crossings ?? [] ),
@@ -74,26 +81,33 @@ function groundwork( { city, footprints, onWalk, crossings, under, roadsNear } )
 export async function plantSquare( square, { kinds, look, wild, trees = true, shadows = false, pause, parent, onHit } ) {
 
 	const { city, footprints, at } = square, took = {}, step = stopwatch( took );
-	const work = step( 'streets', () => groundwork( square ) );
+	// (Each a few milliseconds at a time: slices.js.)
+	const slow = ( name, parts, run = work => work() ) => slowly( parts, { run: work => step( name, () => run( work ) ), pause } );
+	const work = await slow( 'streets', groundwork( square ) );
+	if ( ! work ) return null;
 	const flung = new Group();
 	flung.name = 'flung';
 	parent.add( flung );
 	// (The city's own goes on being the one that's handed things.)
 	let smash;
 	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
+	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
-	const yards = step( 'yards', () => smashWith( smash, () => buildDistrict( NONE, at, footprints, { skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ) ) );
+	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
+	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
-	const props = step( 'props', () => smashWith( smash, () => buildProps( city, kinds, {
+	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ),
 		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
-	} ) ) );
+	} ), listed );
+	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
 	if ( signals ) props.group.add( signals.mesh );
 	settle( props.group, parent, false );
 	if ( ! await pause() ) return null;
-	const bridges = step( 'bridges', () => buildBridges( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
+	const bridges = await slow( 'bridges', bridgeParts( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
+	if ( ! bridges ) return null;
 	settle( bridges.group, parent, shadows );
 	return {
 		work, smash, yards, props, signals, took, lamps: [ ...props.lamps, ...bridges.lamps ],
@@ -159,4 +173,4 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 }
 
-const stopwatch = took => ( name, fn ) => { const began = performance.now(); try { return fn(); } finally { took[ name ] = Math.round( performance.now() - began ); } };
+const stopwatch = took => ( name, fn ) => { const began = performance.now(); try { return fn(); } finally { took[ name ] = Math.round( ( took[ name ] ?? 0 ) + performance.now() - began ); } };

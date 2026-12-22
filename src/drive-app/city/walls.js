@@ -73,18 +73,20 @@ export function openKit( styles, region = null, at = null ) {
 	const base = {};
 	let depth = 0;
 	for ( const name of names ) { base[ name ] = depth; depth += TILES[ name ].length; }
-	const map = blank( [ 150, 146, 138, 0 ], true ), face = blank( [ 128, 128, 200, 0 ], false );
+	// (In the background worker only its styles' layers matter: no pictures.)
+	const seen = typeof document !== 'undefined';
+	const map = seen ? blank( [ 150, 146, 138, 0 ], true ) : null, face = seen ? blank( [ 128, 128, 200, 0 ], false ) : null;
 	const accents = ( REGIONS[ region ]?.accents ?? [ '#e9e6df', '#2c3034', '#5a3a2c', '#2f4a40', '#33485c', '#7a7f82', '#b9ab92', '#6a2f2a' ] ).map( hex => new Color( hex ) );
 	let live = true;
 	kit = {
-		key, names, region, map, face, accents, signs: genericSigns(), panes: REGIONS[ region ?? ( at ? regionAt( ...at ) : null ) ]?.panes ?? null, many: !! REGIONS[ region ]?.signs,
+		key, names, region, map, face, accents, signs: seen ? genericSigns() : null, panes: REGIONS[ region ?? ( at ? regionAt( ...at ) : null ) ]?.panes ?? null, many: !! REGIONS[ region ]?.signs,
 		// A style that isn't here (the country past the city's edge can want one) gets the nearest that is.
 		has: name => base[ name ] !== undefined,
 		base( name ) { return base[ name ] ?? base[ HOMES.has( name ) ? names.find( n => HOMES.has( n ) ) : names.find( n => ! HOMES.has( n ) && n !== 'mansard' ) ] ?? 0; },
-		dispose() { live = false; map.dispose(); face.dispose(); this.signs.dispose(); },
+		dispose() { live = false; map?.dispose(); face?.dispose(); this.signs?.dispose(); },
 	};
 	// (The loading screen waits for this, or a city comes up in blank walls; main.js.)
-	kit.ready = fill();
+	kit.ready = seen ? fill() : null;
 	return kit;
 
 	async function fill() {

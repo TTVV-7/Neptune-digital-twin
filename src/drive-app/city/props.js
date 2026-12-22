@@ -7,6 +7,7 @@ import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
 import { swaying } from './wind.js';
+import { whole } from './slices.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -164,7 +165,10 @@ for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.f
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
-export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, cut = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
+export const buildProps = ( ...args ) => whole( propsParts( ...args ) );
+
+// The same, a part at a time (slices.js).
+export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestStreet = nearestRoad, onWalk = null, trees = true, streetTrees = null, clear = null, cut = null, spots = null, lone = null, look = LOOKS[ 'pacific-northwest' ], wild = null, yards = null } ) {
 
 	const group = new Group();
 	group.name = 'props';
@@ -310,10 +314,12 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 			}
 
 		} );
+		yield;
 		thinned = parkTrees( city, at, roadsNear, random, ( kind, e, n, heading, scale, forest ) => put( kind, e, n, heading, scale, forest ? 2 : 1 ), look, wild );
 
 	}
 
+	yield;
 	each( props.lamp, kerb( ( e, n ) => put( 'lamp', e, n, toward( e, n ) ) ) );
 	streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( 'lamp', e, n, heading ); } );
 	const lamps = [];
@@ -329,6 +335,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	};
 
 	for ( const { e, n, heading, approach } of spots ?? [] ) signal( e, n, heading, approach );
+	yield;
 	each( spots ? lone : props.signal, kerb( ( e, n ) => signal( e, n, toward( e, n ) ) ) );
 	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
 	// direction to that street, and for the last two a place at its kerb, since OpenStreetMap has
@@ -368,6 +375,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 	each( props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
+	yield;
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
 	const smash = smashing();
 	const impacts = streetImpacts( group, at, kind => smash?.score( kind ) );
@@ -386,8 +394,10 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 		if ( planting && Planting.has( kinds.foliage, kind ) ) {
 
+			let turn = 0;
 			for ( const [ e, n, heading, scale, park ] of spots ) {
 
+				if ( ++ turn % 50 === 0 ) yield;
 				const i = planting.add( kind, - e, at( e, n ) - 0.05 + ( ! park && onWalk?.( e, n ) ? 0.36 : 0 ), n, Math.PI + heading, scale );
 				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, [ planting.handle ], i, planting.partsOf( i ), ( TALL[ kind ] ?? 9 ) * scale );
 
@@ -410,6 +420,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 		const tree = WOODS.includes( kind );
 		for ( const [ key, list ] of bySquare ) {
 
+			yield;
 			if ( ! cells.has( key ) ) {
 
 				const [ cx, cy ] = key.split( ',' ).map( Number );
@@ -493,6 +504,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	if ( planting ) {
 
+		yield;
 		planting.build();
 		group.add( planting.group );
 
