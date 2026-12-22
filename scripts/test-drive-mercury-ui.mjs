@@ -99,7 +99,7 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 
 }
 
-// With the Supporter Pass on for testing (?pro=1: Mercury is a supporter's world).
+// With the Supporter Pass on for testing (?pro=1: a supporter's, though Mercury is free).
 async function openGlobe( page, path = '/' ) {
 
 	const url = new URL( path, BASE );

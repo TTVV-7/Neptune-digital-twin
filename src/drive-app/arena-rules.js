@@ -99,7 +99,7 @@ export const ARENAS = [
 		width: 22,
 		surface: { grip: 0.12, oversteer: 1.3, trackLife: 900 },
 		points: [ [ 0, - 110 ], [ 0, 100 ], [ 45, 175 ], [ 130, 170 ], [ 165, 95 ], [ 120, 35 ], [ 165, - 30 ], [ 210, - 105 ], [ 165, - 180 ], [ 80, - 200 ], [ 25, - 170 ] ],
-		pass: true,
+		pass: false,
 	},
 ];
 
