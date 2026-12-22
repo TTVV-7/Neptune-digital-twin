@@ -1531,6 +1531,10 @@ function groundAt( east, north, from = 1000 ) {
 
 }
 
+// ?find=<words>: what someone typed in the box on one of the site's own pages (/drive-anywhere/,
+// drive/site/topics.js), looked up here as if typed in the menu.
+const finding = placeSpec() ? '' : ( new URLSearchParams( location.search ).get( 'find' ) ?? '' ).trim().slice( 0, 120 );
+
 // "Go anywhere": a place by name (the main game's search) or as "lat, lon", built on the spot.
 {
 
@@ -1554,6 +1558,8 @@ function groundAt( east, north, from = 1000 ) {
 			if ( ! res?.ok || ! Array.isArray( body?.results ) ) throw new Error( 'Search isn\'t answering. Try a latitude and longitude, like 38.714, -9.139.' );
 			const { results, provider } = body;
 			if ( ! results.length ) return say( 'Nothing found by that name. Try a city or a street with its city.' );
+			// (Asked for by a page's box, ?find=, and only one place by that name: no need to pick it.)
+			if ( results.length === 1 && finding ) { say( 'Building it…' ); return goTo( results[ 0 ].lat, results[ 0 ].lon, String( results[ 0 ].name ).split( ',' )[ 0 ] ); }
 			const credit = Object.assign( document.createElement( 'p' ), { textContent: provider === 'google' ? 'Search results from Google Maps' : 'Search © OpenStreetMap contributors' } );
 			$( 'found' ).replaceChildren( ...results.slice( 0, 5 ).map( r => {
 
@@ -1577,7 +1583,20 @@ if ( place ) {
 	$( 'city' ).value = 'place';
 
 } else $( 'city' ).value = CITIES.some( c => c.id === wanted ) ? wanted : CITIES[ 0 ].id;
-await openCity( $( 'city' ).value );
+if ( finding ) {
+
+	// The menu with what was found, and no city built behind it: building one takes a minute, and it
+	// isn't the one they asked for. Picking a city from the list still builds that.
+	const none = new Option( 'Pick a city', '' );
+	none.disabled = true;
+	$( 'city' ).prepend( none );
+	$( 'city' ).value = '';
+	$( 'loading' ).hidden = true;
+	$( 'where' ).value = finding;
+	showMenu();
+	$( 'anywhere' ).requestSubmit();
+
+} else await openCity( $( 'city' ).value );
 // (&go=1: a spot picked on the globe, in the search or at a square's edge goes straight to driving.)
 const arriving = new URLSearchParams( location.search );
 if ( place && arriving.get( 'go' ) === '1' && city?.data?.id === 'place' ) {
