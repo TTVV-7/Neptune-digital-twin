@@ -20,7 +20,9 @@ export const REACH = { CAR: 150, AIR: 250, CEILING: 2000 };
 // drop-in, a reset, a respawn, a world changed to): dropping in right on top of one isn't finding it.
 // The approach spawn puts the car APPROACH m off, which meets that by itself.
 export const ARM = 1000;
-export const APPROACH = 2500;
+// (1.3 km since 2026-12-22, 2.5 before: half of all visits end in their first minute, and at that the
+// first find, its card and its XP come inside it.)
+export const APPROACH = 1300;
 // On the smallest worlds, all of them smaller: Bennu is under 800 m round its middle, so a find
 // there is reached within 12 m and armed 30 m off, and Deimos's two craters are 1.2 km apart.
 const SMALL = {

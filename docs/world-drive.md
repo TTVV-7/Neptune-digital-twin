@@ -4516,7 +4516,8 @@ between those heights, with a bright dashed edge marching round its
 foot, streaks of light rising up it lane by lane and a band sweeping up now and then, fading toward
 its top; quicker and brighter from 600 m in, at its brightest inside, and faded where the camera is
 close to it, so driving through it doesn't fill the screen (`makeRing`, `placeRing`). A drop-in on one not yet found (the search, a spot, a pin, the book's
-"Drive to it") starts the car 2.5 km from it, facing it from the flattest of eight ways in. It's
+"Drive to it") starts the car 1.3 km from it, facing it from the flattest of eight ways in (2.5 km
+before 2026-12-22); on a landing site already found, 40 m east of the lander, facing it. It's
 collected within 150 m in a car, or within 250 m and no more than 2,000 m up in the air (a plane, a
 jump, falling, a parachute), tested along each frame's step so a fast plane on a slow phone can't
 skip over one; and only once the car has been a kilometre from it since it was put down (so a drop-in
@@ -4649,7 +4650,7 @@ what's kept and sent again, every start spot with a find within 80 km, and the a
 (eleven, every target from the list, real ids once, the caps, an account's union).
 `npm run test:drive-finds-ui` (`scripts/test-drive-finds-ui.mjs`, browser, on `TEST_VITE_PORT`, 5583
 if unset), six tests: the Moon's globe with a gold pin for each find in view and none on the Earth;
-a drop-in on Tranquility Base from the search starting about 2.5 km out, facing it; driven in, its
+a drop-in on Tranquility Base from the search starting about 1.3 km out, facing it; driven in, its
 card (the name, what you're looking at, its height in the map); the book at 1 / 21 and the orrery's
 sheet with the count and the Moon's data; a plane's pass 500 m over one collecting it, one at 2.5 km
 not; and a reload keeping them. The Worker's side is in `npm run test:drive-levels` (the claim, the
@@ -7999,7 +8000,7 @@ share), a day, as `metric:key`:
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
-| `city_left` | `loading`, `menu`, `driving`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
+| `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
 | `device` | `phone`, `tablet`, `computer` | What the visit's on (once): a fine main pointer (a mouse, a trackpad) is a computer's, whatever its screen; a coarse one (a finger, `pointer: coarse`) is a tablet's when the screen's shorter side is 600 CSS px or more, else a phone's. A laptop with a touch screen is a computer, and so is a tablet with a trackpad |
 | `dropin`, `ride` | a start spot's id, `other`, or a world's id off the Earth (`moon`, `mars`, `vesta`, `ceres`); a ride | Where drop-ins are and in what: this key never says where off a start spot; the drop-in's cell, to about a kilometre, goes to [where people drop in](#where-people-drop-in) |
@@ -8230,7 +8231,9 @@ the precise place never leaves the browser.
   `dropin:mars` counted as room on the Earth). An **Earth** place only from a visit whose token says
   the Earth's caps let it through (`e`: the visit token, [above](#how-cheating-is-limited)); a free
   world's visit (`m`: any but the Earth's), one turned away by the caps and an old token post the
-  free worlds' places alone, and the owner's (`o`) none. Then **DriveLimits** says which to count
+  free worlds' places alone, and the owner's (`o`) none; but any visit's post counting City Drive's
+  start of driving (`city:driving`) brings its Earth place, as many as it counts, since City Drive is
+  the free Earth, driven on the globe's visit (since 2026-12-22). Then **DriveLimits** says which to count
   (`places` in `worker/drive/limits.js`), all in one go:
   - a cell counts **once a day for each visitor** (an address; an IPv6 address by its **/48**, not
     the /64 the visit caps count by: one free tunnel broker's /48 holds 65,536 /64s, which would

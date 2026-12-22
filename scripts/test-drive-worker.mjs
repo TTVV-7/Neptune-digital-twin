@@ -84,6 +84,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
+import { GAMES } from '../src/drive-app/play-links.js';
 import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
 import { SPOTS } from '../src/drive-app/places.js';
@@ -2714,6 +2715,11 @@ describe( 'World Drive Supporter Pass', () => {
 		assert.equal( ( await post( moon.json.visit, { 'dropin:other': 1, 'dropin:moon': 1 }, [ CHAMPS, COPERNICUS ], HOUR ) ).status, 204 );
 		assert.deepEqual( [ placeRows( day )[ CHAMPS ], placeRows( day )[ COPERNICUS ] ], [ undefined, 1 ] );
 		assert.equal( dropins(), before + 1 );
+		// City Drive, the free Earth, driven on a free world's visit: where it was, one for its one start.
+		const free = await visitFor( nextIp(), 'moon' );
+		const [ SHIBUYA, SHINJUKU ] = [ cellOf( 'earth', 35.6595, 139.7005 ), cellOf( 'earth', 35.69, 139.7 ) ];
+		assert.equal( ( await post( free.json.visit, { 'city:driving': 1 }, [ SHIBUYA, SHINJUKU ], HOUR ) ).status, 204 );
+		assert.deepEqual( [ placeRows( day )[ SHIBUYA ], placeRows( day )[ SHINJUKU ] ], [ 1, undefined ] );
 		// A visit turned away by the caps (the address's 8 drives used): the Moon's too.
 		const ip = nextIp();
 		let over = null;
@@ -5967,6 +5973,7 @@ describe( 'Play stats\' counts', () => {
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
+			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};
