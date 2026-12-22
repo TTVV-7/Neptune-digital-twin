@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { FINISH } from './walls-names.js';
 
 // The big lit screens of the few squares known for them (Times Square, where more people drop in than
 // anywhere else): hung on the mapped buildings' own walls that face a street, with made-up adverts
@@ -229,10 +230,9 @@ function advertPicture( size ) {
 
 }
 
-// The screens for a city record: null where it's not one of the places. footprints: build.js's (each
-// building's ring and heights); built( east, north ): in a building; road( east, north, margin ): on
-// a street; small: a phone's (a smaller picture). Answers { group, count, update( seconds ) }.
-export function buildSigns( data, { footprints, built, road, small = false } ) {
+// Where the screens hang in a city record: none where it's not one of the places. footprints: build.js's (each
+// building's ring and heights); built( east, north ): in a building; road( east, north, margin ): on a street.
+export function screensIn( data, { footprints, built, road } ) {
 
 	const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	const half = data.size[ 0 ] / 2, screens = [];
@@ -240,10 +240,18 @@ export function buildSigns( data, { footprints, built, road, small = false } ) {
 
 		const e = ( place.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( place.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( Math.abs( e ) > half || Math.abs( n ) > half ) continue;
-		for ( const f of footprints ) screens.push( ...screensOn( f, e, n, place, built, road ) );
+		for ( const f of footprints ) screens.push( ...f.finish === FINISH.glow ? litPanel( f, e, n, place, footprints ) : f.finish || f.leans ? [] : screensOn( f, e, n, place, built, road ) );
 
 	}
 
+	return screens;
+
+}
+
+// The screens themselves (small: a phone's, a smaller picture): null for none, or { group, count, update( seconds ) }.
+export function buildSigns( data, { small = false, ...city } ) {
+
+	const screens = screensIn( data, city );
 	if ( ! screens.length ) return null;
 	const picture = advertPicture( small ? 1024 : 2048 );
 	const group = new Group();
@@ -284,7 +292,8 @@ export function buildSigns( data, { footprints, built, road, small = false } ) {
 // The screens on one building's walls: { x, y (its middle, m), ux, uy (along), nx, ny (out), wide, low, high, tile }.
 function screensOn( f, e, n, place, built, road ) {
 
-	const out = [], ring = f.p, base = f.foot ?? 0, tall = f.top;
+	// (A tower's upper part has its own from where it begins; the street's have shops under them.)
+	const out = [], ring = f.p, ground = f.foot ?? 0, base = f.low ?? ground, tall = f.top, first = base > ground ? base + 1.4 : base + 5.5;
 	if ( ! ( tall - base > 7 ) || Math.hypot( ring[ 0 ].x - e, ring[ 0 ].y - n ) > place.reach + 60 ) return out;
 	for ( let i = 0; i < ring.length; i ++ ) {
 
@@ -302,17 +311,17 @@ function screensOn( f, e, n, place, built, road ) {
 		const across = Math.max( 1, Math.round( long / ( place.full ? 26 : 22 ) ) ), room = long / across;
 		for ( let k = 0; k < across; k ++ ) {
 
-			let low = base + 5.5;
+			let low = first;
 			for ( let level = 0; level < ( place.full ? 6 : 3 ); level ++ ) {
 
 				const pick = ( seed + k * 13 + level * 29 ) % 97;
 				const wide = Math.min( room - 1.2, place.full ? 26 : 20 ), high = Math.min( wide * [ 0.6, 1, 0.8, 1.35 ][ pick % 4 ], place.full ? 30 : 24, tall - low - 1 );
-				if ( wide < 5 || high < 3.5 || low > base + ( place.full ?? 48 ) ) break;
+				if ( wide < 5 || high < 3.5 || low > ground + ( place.full ?? 48 ) ) break;
 				const at = ( k + 0.5 ) * room;
 				out.push( { x: a.x + ux * at, y: a.y + uy * at, ux, uy, nx, ny, wide, low, high, tile: pick % ( TILES * TILES ) } );
 				low += high + 1.4;
 				// (Not every wall is covered to the top.)
-				if ( place.full ? low > base + 30 && pick % 3 === 0 : pick % 5 === 0 ) break;
+				if ( place.full ? low > ground + 30 && pick % 3 === 0 : pick % 5 === 0 ) break;
 
 			}
 
@@ -321,6 +330,36 @@ function screensOn( f, e, n, place, built, road ) {
 	}
 
 	return out;
+
+}
+
+// A real building's own lit panels (One Times Square's, one over another): an advert that fits each just so.
+function litPanel( f, e, n, place, footprints ) {
+
+	const out = [], ring = f.p, high = f.top - f.low - 0.6, h = ( f.top + f.low ) / 2;
+	if ( high < 3.5 || f.leans || Math.hypot( ring[ 0 ].x - e, ring[ 0 ].y - n ) > place.reach ) return out;
+	for ( let i = 0; i < ring.length; i ++ ) {
+
+		const a = ring[ i ], b = ring[ ( i + 1 ) % ring.length ], long = Math.hypot( b.x - a.x, b.y - a.y );
+		if ( long < 5 ) continue;
+		const ux = ( b.x - a.x ) / long, uy = ( b.y - a.y ) / long, side = f.ccw ? 1 : - 1, nx = uy * side, ny = - ux * side;
+		const x = ( a.x + b.x ) / 2, y = ( a.y + b.y ) / 2, at = { x: x + nx * 0.8, y: y + ny * 0.8 };
+		// (Its back's against the building.)
+		if ( footprints.some( o => o !== f && ( o.low ?? o.foot ) < h && o.top > h && holds( o.p, at ) ) ) continue;
+		const across = Math.max( 1, Math.round( long / high / 1.6 ) ), room = long / across;
+		for ( let k = 0; k < across; k ++ ) out.push( { x: a.x + ux * ( k + 0.5 ) * room, y: a.y + uy * ( k + 0.5 ) * room, ux, uy, nx, ny, wide: room - 0.6, low: f.low + 0.3, high, tile: Math.abs( Math.round( f.low * 7 + x * 3 ) + ( i + k ) * 5 ) % ( TILES * TILES ) } );
+
+	}
+
+	return out;
+
+}
+
+function holds( ring, { x, y } ) {
+
+	let hit = false;
+	for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) if ( ( ring[ i ].y > y ) !== ( ring[ j ].y > y ) && x < ( ring[ j ].x - ring[ i ].x ) * ( y - ring[ i ].y ) / ( ring[ j ].y - ring[ i ].y ) + ring[ i ].x ) hit = ! hit;
+	return hit;
 
 }
 

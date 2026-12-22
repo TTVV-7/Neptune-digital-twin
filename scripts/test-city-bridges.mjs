@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { ICON_PLACES, iconsIn, partOf } from '../src/drive-app/city/icon-places.js';
-import { leftOver } from '../src/drive-app/city/place.js';
+import { heightOf, leftOver } from '../src/drive-app/city/place.js';
 
 const flat = { ground: () => 5 };
 const way = ( line, more = {} ) => ( { line, deck: false, level: 0, path: false, rail: false, width: 10, rise: 0, ...more } );
@@ -68,6 +68,21 @@ test( 'a building mapped only in part is drawn whole', () => {
 	assert.ok( podium.p.height <= 14, `${ podium.p.height } m` );
 	// Parts that fill it: nothing left.
 	assert.equal( leftOver( whole, { height: 30 }, [ [ box( 0, 0, 30, 40 ), { height: 30 } ], [ box( 30, 0, 60, 40 ), { height: 20 } ] ] ), null );
+
+} );
+
+test( 'a tower measured before it was built is as high as its floors', () => {
+
+	assert.equal( heightOf( { height: 24.1, num_floors: 35 } ), 113 );
+	assert.equal( heightOf( { height: 106, num_floors: 35 } ), 106 );
+	assert.equal( heightOf( { num_floors: 4 } ), 13.8 );
+	// (A shed or a church says little about its floors.)
+	assert.equal( heightOf( { height: 6, num_floors: 3 } ), 6 );
+	assert.equal( heightOf( {} ), null );
+	// The low floors round two towers stay low, whatever the whole says of its floors.
+	const box = ( x0, x1 ) => [ [ x0, 0 ], [ x1, 0 ], [ x1, 40 ], [ x0, 40 ] ];
+	const podium = leftOver( box( 0, 60 ), { height: 90, num_floors: 28 }, [ [ box( 0, 25 ), { height: 90 } ], [ box( 35, 60 ), { height: 80 } ] ] );
+	assert.ok( heightOf( podium.p ) <= 14 );
 
 } );
 
