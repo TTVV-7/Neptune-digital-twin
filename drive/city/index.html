@@ -212,7 +212,7 @@
 			body.touch :is( #side, #tray ) button:active, body.touch #hud .dhud-touch button.down, body.touch #foot .walk-buttons button.down { scale: 0.94; background: rgba( 255, 214, 10, 0.9 ); border-color: #fff; color: #08121a; }
 
 			/* The tray under "more": walking, the horn, the weather and the time. */
-			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-auto-flow: column; grid-auto-columns: 78px; gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
+			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-auto-flow: column; grid-auto-columns: minmax( 0, 78px ); max-width: calc( 100vw - var( --l ) - var( --r ) - var( --map ) - 206px ); gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
 			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
 			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
 			body.touch #tray span::after { content: none; }
@@ -273,7 +273,7 @@
 				body.touch #hud .dhud-cluster { width: auto; right: calc( var( --r ) + 56px ); }
 				body.touch #wanted { min-width: 0; right: calc( var( --r ) + 56px ); padding-inline: 4px; }
 				body.touch #wanted span { font-size: 10.5px; }
-				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-auto-flow: row; grid-template-columns: 84px 84px; }
+				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-auto-flow: row; grid-template-columns: 84px 84px; max-width: none; }
 				body.touch #tray [data-do='globe'] { grid-column: 1 / -1; }
 				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
 				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
