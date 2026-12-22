@@ -87,3 +87,18 @@ test( 'a building gets its own look, its colour or its shape by where it stands'
 	assert.equal( await realLooks( 'no such part', { south: 0, north: 1, west: 0, east: 1 } ), null );
 
 } );
+
+test( 'Times Square\'s adverts hang on a real building where they should: over its shops, up from a setback, and one to a lit panel', async () => {
+
+	const { screensIn } = await import( '../src/drive-app/city/signs.js' ), { FINISH } = await import( '../src/drive-app/city/walls-names.js' );
+	const box = ( x0, y0, x1, y1, more ) => ( { p: [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ].map( ( [ x, y ] ) => ( { x, y } ) ), ccw: true, foot: 10, low: 10, finish: 0, leans: false, ...more } );
+	const base = box( - 10, 0, 10, 20, { top: 40 } ), tower = box( - 10, 0, 10, 20, { low: 40, top: 200 } ), panel = box( - 6, - 1, 6, 1, { low: 50, top: 70, finish: FINISH.glow } ), spire = box( - 9, 1, 9, 19, { low: 200, top: 260, finish: FINISH.metal } ), dome = box( - 9, 1, 9, 19, { low: 200, top: 220, leans: true } );
+	const on = ( ...footprints ) => screensIn( { origin: [ 40.7580, - 73.98555 ], size: [ 1000, 1000 ] }, { footprints, built: ( x, y ) => x > - 10 && x < 10 && y > 0 && y < 20, road: ( x, y ) => y < - 5 } );
+	assert.ok( on( base ).length && on( base ).every( s => s.low >= 15 && s.low + s.high <= 40 ) );
+	assert.ok( on( tower ).length && on( tower ).every( s => s.low > 41 && s.low + s.high <= 200 ), 'none down over the building it stands on' );
+	assert.deepEqual( on( spire, dome ), [] );
+	const [ lit, ...others ] = on( base, tower, panel ).filter( s => s.wide < 12 && s.low === 50.3 );
+	assert.deepEqual( others, [], 'none on its back, against the wall' );
+	assert.deepEqual( [ lit.wide, lit.high, lit.ny ].map( v => + v.toFixed( 3 ) ), [ 11.4, 19.4, - 1 ] );
+
+} );

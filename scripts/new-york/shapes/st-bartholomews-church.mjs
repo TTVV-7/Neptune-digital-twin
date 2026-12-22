@@ -2,8 +2,8 @@ import { box, dome, loft, round, spire } from '../shape.mjs';
 
 // Saint Bartholomew's Church: a wide round-arched church of salmon brick and pale stone, a carved stone porch with
 // three arches on Park Avenue, a gable over it, and a low tiled dome where its arms cross.
-const brick = { style: 'gothic', wall: '#c3a087', glass: 'bronze', floor: 6.6, bay: 5 }, wall = { finish: 'stone', wall: '#bd9880' }, stone = { finish: 'stone', wall: '#d3c9b6' };
-const tiles = { finish: 'ribs', wall: '#9c7159' }, dark = { finish: 'stone', wall: '#3f3129' };
+const brick = { style: 'gothic', wall: '#b89d89', glass: 'bronze', floor: 6.6, bay: 5 }, wall = { finish: 'stone', wall: '#b1967f' }, stone = { finish: 'stone', wall: '#d3c9b6' };
+const tiles = { finish: 'ribs', wall: '#8a6957' }, dark = { finish: 'stone', wall: '#3f3129' };
 const front = - 43.4, C = 2.1;	// (its middle, across)
 // A roof with its ridge along the church (z), or across it (x).
 const along = ( x0, z0, x1, z1, from, to, look = tiles ) => { const m = ( x0 + x1 ) / 2; return { ring: box( x0, z0, x1, z1 ), y: [ from, to ], top: [ [ m, z0 ], [ m, z0 ], [ m, z1 ], [ m, z1 ] ], ...look }; };
@@ -37,7 +37,7 @@ export default {
 		{ ring: box( - 9.2, - 16.4, 12, 3.2 ), y: [ 21.5, 28 ], ...wall },
 		{ ring: round( 1.4, - 6.6, 9.6, 9.6, 16 ), top: round( 1.4, - 6.6, 9.6, 9.6, 16 ), y: [ 28, 32 ], ...brick, floor: 4, bay: 3.7 },
 		{ ring: round( 1.4, - 6.6, 10, 10, 16 ), y: [ 32, 32.6 ], ...stone },
-		...dome( round( 1.4, - 6.6, 9.4, 9.4, 16 ), 32.6, 6.4, { finish: 'stone', wall: '#b98f62' }, 4 ),
+		...dome( round( 1.4, - 6.6, 9.4, 9.4, 16 ), 32.6, 6.4, { finish: 'stone', wall: '#a88c6c' }, 4 ),
 		{ ring: round( 1.4, - 6.6, 1.3, 1.3, 8 ), y: [ 38.6, 40.6 ], ...stone },
 		spire( round( 1.4, - 6.6, 1.6, 1.6, 8 ), 40.6, 42.2, { finish: 'stone', wall: '#c9a24a' } ),
 		// The parish house behind the terrace.

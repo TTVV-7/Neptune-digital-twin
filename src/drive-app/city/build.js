@@ -1754,7 +1754,7 @@ const { gravel: GRAVEL, membrane: FELT, terrace: PAVED, dust: DUST } = ROOFING;
 const FLAT_ROOFS = [ [ 0.30, 0.29, 0.27, GRAVEL ], [ 0.36, 0.34, 0.31, GRAVEL ], [ 0.075, 0.08, 0.09, FELT ], [ 0.12, 0.125, 0.13, FELT ], [ 0.58, 0.58, 0.56, FELT ], [ 0.46, 0.46, 0.45, FELT ],
 	[ 0.35, 0.29, 0.21, GRAVEL ], [ 0.21, 0.21, 0.21, FELT ], [ 0.14, 0.21, 0.09, GRAVEL ], [ 0.19, 0.11, 0.09, FELT ] ];
 // Old American cities' (tar, silver paint, gravel), the south's walked-on ones, and dry places' bare concrete.
-const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.22, 0.13, 0.10, PAVED ] ];
+const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.17, 0.14, 0.12, FELT ] ];
 const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
 const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
 const ZINC = new Color( 0x868f95 ), SLATE = new Color( 0x5a626b );
@@ -1949,8 +1949,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
-		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
-		footprints.push( { p, foot, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
+		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
+		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 

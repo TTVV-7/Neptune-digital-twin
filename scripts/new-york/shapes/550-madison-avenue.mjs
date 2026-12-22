@@ -2,7 +2,7 @@ import { box, loft } from '../shape.mjs';
 
 // 550 Madison Avenue (the old AT&T Building): a pink granite slab with a tall round-headed arch at its foot and a
 // broken pediment on its top, a round bite out of the middle, like the top of an old cabinet.
-const pink = '#d0a493', stone = { finish: 'stone', wall: pink };
+const pink = '#d8b19b', stone = { finish: 'stone', wall: pink };
 const S = - 44.7, N = 15.6, back = - 15.4, front = 15.5, mid = ( S + N ) / 2;
 const eave = 185, top = 197, base = 38, R = 7.6, spring = 27.6;
 // The pediment: its slopes, and the round bite.
@@ -28,7 +28,7 @@ export default {
 		{ ring: box( S, back, N, front ), y: [ eave, 187.6 ], top: box( S + slope( 187.6 ), back, N - slope( 187.6 ), front ), ...stone },
 		...[ - 1, 1 ].flatMap( side => [ ...half( side, back, back + 2.2 ), ...half( side, front - 2.2, front ) ] ),
 		// Its copper roof between them.
-		{ ring: box( S + 7.4, back + 2.2, mid - 4.9, front - 2.2 ), y: [ 187.6, 196.2 ], top: box( S + 26, back + 2.2, mid - 3.6, front - 2.2 ), finish: 'ribs', wall: '#8fbfa4' },
-		{ ring: box( mid + 4.9, back + 2.2, N - 7.4, front - 2.2 ), y: [ 187.6, 196.2 ], top: box( mid + 3.6, back + 2.2, N - 26, front - 2.2 ), finish: 'ribs', wall: '#8fbfa4' },
+		{ ring: box( S + 7.4, back + 2.2, mid - 4.9, front - 2.2 ), y: [ 187.6, 196.2 ], top: box( S + 26, back + 2.2, mid - 3.6, front - 2.2 ), finish: 'ribs', wall: '#9ccab0' },
+		{ ring: box( mid + 4.9, back + 2.2, N - 7.4, front - 2.2 ), y: [ 187.6, 196.2 ], top: box( mid + 3.6, back + 2.2, N - 26, front - 2.2 ), finish: 'ribs', wall: '#9ccab0' },
 	],
 };

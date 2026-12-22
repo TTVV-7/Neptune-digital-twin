@@ -1,7 +1,7 @@
 import { box } from '../shape.mjs';
 
 // 50 Hudson Yards: a big dark glass block ruled into squares by thin pale stone lines, with a lower block to the west.
-const glass = { style: 'glass_fins', wall: '#5d6870', glass: 'smoke', floor: 4.2, bay: 3 }, line = { finish: 'stone', wall: '#9ba1a4' };
+const glass = { style: 'glass_fins', wall: '#5d6870', glass: 'steel', floor: 4.2, bay: 3 }, line = { finish: 'stone', wall: '#9ba1a4' };
 const X = 27, W = - 26.9, E = 48.7, LOW = - 45.3, P = 0.5;
 const bands = ( x0, z0, x1, z1, from, to, step ) => { const out = []; for ( let y = from; y <= to + 0.1; y += step ) out.push( { ring: box( x0 - P, z0 - P, x1 + P, z1 + P ), y: [ y - 0.7, y ], ...line } ); return out; };
 export default {

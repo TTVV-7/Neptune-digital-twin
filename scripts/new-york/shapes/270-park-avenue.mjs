@@ -2,7 +2,7 @@ import { box, move } from '../shape.mjs';
 
 // 270 Park Avenue: a bronze tower that steps in toward both avenues to a thin crown, zigzags of bronze over its
 // end walls, and all of it held 24 m over the street on columns that spread out like fans round a glass hall.
-const bronze = { style: 'glass_fins', wall: '#a88158', glass: 'bronze', floor: 5, bay: 3 }, bar = { finish: 'stone', wall: '#a57e55' };
+const bronze = { style: 'glass_fins', wall: '#7d654c', glass: 'bronze', floor: 5, bay: 3 }, bar = { finish: 'stone', wall: '#8a6d4e' };
 const lift = 24.4;
 // Its five tiers: half its width across the avenue, half its length along the street, how high.
 const tiers = [ [ 22.1, 54.6, 130 ], [ 23.8, 42.4, 250 ], [ 25.9, 30.5, 330 ], [ 27.5, 18.4, 382 ], [ 28.7, 6.1, 423 ] ];
@@ -23,7 +23,7 @@ export default {
 	id: '270-park-avenue', at: [ 40.755978, - 73.975968 ], heading: 28.6, pieces: [
 		// The pavement of its two squares, and the glass hall.
 		{ ring: [ [ - 22.6, - 55.4 ], [ 22.6, - 55.4 ], [ 28.9, - 12 ], [ 28.9, 12 ], [ 22.6, 55.4 ], [ - 22.6, 55.4 ], [ - 28.9, 12 ], [ - 28.9, - 12 ] ], y: [ 0, 0.2 ], finish: 'stone', wall: '#8d857b' },
-		{ ring: box( - 19.5, - 36, 19.5, 36 ), y: [ 0, lift ], style: 'glass_fins', wall: '#b8976b', glass: 'clear', floor: 12.2, bay: 4 },
+		{ ring: box( - 19.5, - 36, 19.5, 36 ), y: [ 0, lift ], style: 'glass_fins', wall: '#8a745a', glass: 'clear', floor: 12.2, bay: 4 },
 		...fans,
 		...tiers.map( ( [ hx, hz, top ] ) => ( { ring: box( - hx, - hz, hx, hz ), y: [ lift, top ], ...bronze } ) ),
 		...zigzags,

@@ -2,7 +2,7 @@ import { box, loft } from '../shape.mjs';
 
 // Carnegie Hall: a brown brick palace, with a row of tall round-arched windows over the doors on 57th Street, heavy bands
 // and a deep cornice, and the two blocks of studios that were built up behind it.
-const brown = '#b18d69', clay = { finish: 'stone', wall: '#b4926f' }, trim = { finish: 'stone', wall: '#987a5c' }, dark = { finish: 'stone', wall: '#333940' };
+const brown = '#a68d78', clay = { finish: 'stone', wall: '#a99280' }, trim = { finish: 'stone', wall: '#8f7b69' }, dark = { finish: 'stone', wall: '#333940' };
 const wall = { style: 'granite', wall: brown, glass: 'smoke' };
 const pane = ( [ x, z ], [ nx, nz ], w, from, to ) => [ [ - w / 2, from ], [ w / 2, from ], [ w / 2, to ], [ - w / 2, to ] ].map( ( [ t, o ] ) => [ x + nz * t + nx * o, z - nx * t + nz * o ] );
 // A round-arched window with its surround.
