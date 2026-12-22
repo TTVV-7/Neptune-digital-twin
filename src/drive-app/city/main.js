@@ -5,8 +5,12 @@ import { ModelManager } from '../../models.js';
 import { Driver } from '../../drive.js';
 import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
+import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
+import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
+import { createGamepad } from './gamepad.js';
+import { createCoach, createKeysCard } from './coach.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -205,6 +209,8 @@ scene.add( models.group );
 const hud = createDriveHud( $( 'hud' ) );
 // drive.js hands the view back to a walk controller when you get out; there's none here.
 const walker = { keys: new Set(), enabled: false, yaw: 0, pitch: 0, setPose() {}, setMode() {} };
+// (All the keys, on ?. Before the Driver, whose Esc pauses: the Esc that closes the card is only its own.)
+const keysCard = createKeysCard( { keyOpens: () => ! driver.aircraft?.on, handbrake: () => driver.handbrake } );
 const driver = new Driver( {
 	camera, models, controls: walker, getColliders: grounds, hud, onStop: () => { you.stopped(); if ( ! game.stopped() ) showMenu( true ); },
 	onScore: run => you.scored( run ),
@@ -257,6 +263,30 @@ function showCredit( text ) {
 
 // Hills pull the car.
 driver.slopes = true;
+// Steering, coasting and the chase view made for city streets (drive-feel.js), with the streets' own
+// ways (road-help.js) for the steering help and for R, which puts the car back on the nearest one.
+driver.feel = CITY_FEEL;
+// The streets of the square a spot's on, and the spot in that square's own metres.
+function streetsAt( east, north ) {
+
+	const out = outskirts?.under( east, north );
+	if ( out ) return { lines: out.tile.lines ??= streetLines( out.tile.roads ), east: out.east, north: out.north };
+	return city?.data?.roads ? { lines: city.lines ??= streetLines( city.data.roads ), east, north } : null;
+
+}
+
+driver.streetWay = ( east, north, heading ) => {
+
+	const at = streetsAt( east, north );
+	return at && ! float.on ? streetWay( at.lines, at.east, at.north, heading, CITY_FEEL.help.within ) : null;
+
+};
+driver.backOnRoad = ( east, north, heading ) => {
+
+	const at = streetsAt( east, north );
+	return at ? backOnStreet( at.lines, at.east, at.north, heading ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
+
+};
 
 const state = { vehicle: null, entry: null, start: null };
 
@@ -267,7 +297,7 @@ const game = createMainGame( {
 	ride: () => state,
 	onPad: () => you.pad(),
 	hideMenu: () => { $( 'menu' ).hidden = true; },
-	free: () => $( 'bigmap' ).hidden,
+	free: () => $( 'bigmap' ).hidden && ! keysCard.open && ! document.querySelector( 'dialog[open]' ),
 	chased: () => ! $( 'wanted' ).hidden,
 	closeMap() {
 
@@ -557,10 +587,18 @@ driver.onWall = ( into, wall ) => {
 
 };
 
+// A game controller (gamepad.js): after the above, whose onWall it adds its rumble to.
+const gamepad = createGamepad( { driver, game, card: keysCard } );
+
 // Smash enough and the police come after you (chase.js), unless the menu's switch is off.
 const chase = startChase( {
 	parent: scene, camera, driver, hud, stars: $( 'wanted' ), small: touch, shadows, hurt: hurtCar,
 	ground: ( e, n, from ) => groundAt( e, n, from )?.y ?? null, traffic: () => city?.traffic?.cars ?? [], afloat: () => float.on,
+} );
+// A hint at a time for somebody new (coach.js). (On the water it's a boat, and off the road is fine.)
+const coach = createCoach( {
+	driver, card: keysCard, walking: () => game.walking, police: () => chase.state.on,
+	onRoad: ( e, n ) => ! city || float.on || !! ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ),
 } );
 $( 'police' ).checked = chase.on;
 $( 'police' ).addEventListener( 'change', e => { chase.on = e.currentTarget.checked; } );
@@ -1510,6 +1548,7 @@ renderer.setAnimationLoop( time => {
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
+	gamepad.update( dt );
 	feelGround();
 	if ( driver.active ) {
 
@@ -1536,6 +1575,7 @@ renderer.setAnimationLoop( time => {
 	camera.getWorldDirection( ahead );
 	chase.update( dt, { e: - ahead.x, n: ahead.z } );
 	you.update( dt );
+	coach.update();
 	// Walls scraped along leave scuffs; the car smokes as it's hurt, and a gas station mends it.
 	if ( driver.active && driver.scraping > 0 ) damage.scrape( driver.scrapeAt.at, driver.scrapeAt.normal );
 	if ( damage.state.wrecked > 0 ) driver.speed = 0;
@@ -1631,7 +1671,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, you, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, gamepad, coach, you, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
