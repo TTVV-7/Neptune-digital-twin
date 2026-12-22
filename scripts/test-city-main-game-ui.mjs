@@ -183,6 +183,17 @@ test( 'pads that lay themselves lie on dry streets', async () => {
 test( 'G gets out to walk, and back in', async () => {
 
 	await desk.waitForFunction( () => window.cityDrive.driver.active && Math.abs( window.cityDrive.driver.speed ) < 1 );
+	// Not with the police after you.
+	assert.match( await desk.evaluate( () => {
+
+		const stars = document.getElementById( 'wanted' );
+		stars.hidden = false;
+		window.cityDrive.game.getOut();
+		stars.hidden = true;
+		return document.getElementById( 'note' ).textContent;
+
+	} ), /police/ );
+	assert.equal( await desk.evaluate( () => window.cityDrive.game.walking ), false );
 	await desk.keyboard.press( 'KeyG' );
 	await desk.waitForFunction( () => window.cityDrive.game.walking );
 	assert.equal( await hidden( desk, 'menu' ), true, 'no menu over the walk' );

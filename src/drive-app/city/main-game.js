@@ -103,6 +103,7 @@ export function createMainGame( { scene, camera, canvas, driver, hud, walker, ri
 		if ( driver.aircraft?.on || driver.flying || ! driver.grounded ) return toast( 'Land first to get out' );
 		if ( ! dry( driver.east, driver.north, 'foot' ) ) return toast( 'Get back to land to get out' );
 		if ( Math.abs( driver.speed ) > STEP_OUT_SPEED ) return toast( 'Slow down to get out', 2000 );
+		if ( chased() ) return toast( 'Lose the police first' );
 		stepOut = null;
 		gettingOut = true;
 		driver.stop();
