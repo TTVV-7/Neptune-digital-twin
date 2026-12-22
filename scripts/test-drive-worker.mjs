@@ -85,6 +85,7 @@ import { addressOf } from '../worker/drive/settings.js';
 import { worldOfPlace } from '../worker/drive/names.js';
 import { purchaseFor, purchaseSettings } from '../worker/drive/supporter.js';
 import { VISIT_HOURS, makeVisit } from '../worker/drive/visits.js';
+import { CITY_CARDS } from '../src/drive-app/city-cards.js';
 import { GAMES } from '../src/drive-app/play-links.js';
 import { CITY_LEFT, CITY_PROBLEMS, DEVICES, FUNNEL, LEFT, LEFT_DROVE, MAX_COUNTS, METRICS, PROBLEMS, SEARCHES, START_ARMS, cameFrom, checkCounts, deviceOf, dropinBucket, droveSteps, loadBucket, referrerOf, sourceOf } from '../src/drive-app/stats-protocol.js';
 import { LOOK_PARTS, checkLook } from '../src/drive-app/live-protocol.js';
@@ -6021,7 +6022,7 @@ describe( 'Play stats\' counts', () => {
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
 			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'sights', 'sight_go', 'sight', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
-			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ),
+			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ), city_card: CITY_CARDS.map( card => card.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
 			start_test_step: START_ARMS.flatMap( arm => FUNNEL.slice( 1 ).map( step => `${ arm }_${ step }` ) ),
 		};

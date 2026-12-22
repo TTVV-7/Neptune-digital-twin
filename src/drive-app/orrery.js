@@ -11,6 +11,7 @@ import { WORLDS, WORLD_IDS, onWorld } from './worlds.js';
 import { isPro } from './pro.js';
 import { LAST_WORLD, readStored, writeStored } from './orrery-first.js';
 import { GAMES } from './play-links.js';
+import { cityCards } from './city-cards.js';
 
 // The orrery: the Sun's family, the worlds you can drive on picked from it (docs/world-drive.md,
 // "The orrery"). A lazy chunk of its own (main.js imports it the first time it opens), with its styles
@@ -50,6 +51,9 @@ import { GAMES } from './play-links.js';
 //   onDrive: id => …, onPlace: place => …, onJoin: pid => …,   each after it's closed
 //   onPlay: game => …,                     a mini game's picture bubble tapped (play-links.js's GAMES:
 //                                          straight into it, as its short link goes), after it's closed
+//   onCity: card => …,                     a rebuilt city's picture card tapped (city-cards.js): off to City
+//                                          Drive there. It stays open behind, so the browser's Back
+//                                          comes back to it
 //   onClose: () => …,                      called by close() before it returns
 // } ) → { open( opener, { last } ), close(), render( dt ), update(), isOpen, dispose() }
 //
@@ -99,6 +103,7 @@ export function createOrrery( {
 	onPlace = () => {},
 	onJoin = () => {},
 	onPlay = () => {},
+	onCity = () => {},
 	onClose = () => {},
 } ) {
 
@@ -139,6 +144,11 @@ export function createOrrery( {
 
 	// A small padlock: a Supporter Pass world's mark (decorative: the name and its sheet say it).
 	const LOCK = '<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.8" rx="1.3" fill="currentColor"/><path d="M3.9 5.4V3.9a2.1 2.1 0 0 1 4.2 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+
+	// The rebuilt cities' picture cards (city-cards.js), as the mini games' bubbles are.
+	const cityButtons = () => cityCards().map( card => el( 'button', { type: 'button', class: 'orrery-game', 'data-city': card.id, 'aria-label': `Drive in ${ card.name }` },
+		el( 'img', { src: card.picture, alt: '', decoding: 'async', draggable: 'false' } ),
+		el( 'span', { class: 'orrery-game-name', text: card.name } ) ) );
 
 	function buildUi() {
 
@@ -195,6 +205,8 @@ export function createOrrery( {
 			lede: el( 'p', { class: 'orrery-lede' } ),
 			facts: el( 'dl', { class: 'orrery-facts' } ),
 			spots: el( 'div', { class: 'orrery-spots' } ),
+			// The Earth's: the rebuilt cities' picture cards.
+			cities: el( 'div', { class: 'orrery-sheet-cities', role: 'group', 'aria-label': 'Cities to drive in', hidden: true }, ...cityButtons() ),
 			// A planet's moons (or a moon's planet and sisters), each picked from here as from the scene.
 			moons: el( 'div', { class: 'orrery-moons' } ),
 			party: el( 'div', { class: 'orrery-party' } ),
@@ -205,7 +217,7 @@ export function createOrrery( {
 			source: el( 'p', { class: 'orrery-source' } ),
 			drive: el( 'button', { type: 'button', class: 'orrery-drive' } ),
 		};
-		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
+		const content = el( 'div', { class: 'orrery-sheet-body' }, sheet.kicker, sheet.name, sheet.count, sheet.cities, sheet.lede, sheet.facts, sheet.extra, sheet.spots, sheet.moons, sheet.party, sheet.note, sheet.hint, sheet.counted, sheet.source );
 		sheet.root = el( 'section', { class: 'orrery-sheet', 'aria-labelledby': 'orrery-sheet-name', hidden: true }, content, el( 'div', { class: 'orrery-go' }, sheet.drive ) );
 		// The mini games, each a small picture bubble at the side (Tom, 2026-12-18: "a mini game map on
 		// the side ... it doesn't even need a description ... just in the picture with like Mars colony"):
@@ -223,11 +235,20 @@ export function createOrrery( {
 			onPlay( game );
 
 		} );
+		// The cities rebuilt from photos, above the mini games in the same bubbles, once they're in.
+		const side = el( 'div', { class: 'orrery-side' }, games );
+		if ( cityCards().length ) side.prepend( el( 'nav', { class: 'orrery-cities', 'aria-label': 'Cities to drive in' }, el( 'p', { class: 'orrery-games-title', text: 'Drive a city' } ), ...cityButtons() ) );
 		const credit = el( 'p', { class: 'orrery-credit', text: 'Not to scale. Pictures: NASA, USGS, Solar System Scope (CC BY 4.0). The stars are the real ones.' } );
 
-		dialog.replaceChildren( stage, tags, bar, pick, games, sheet.root, credit );
+		dialog.replaceChildren( stage, tags, bar, pick, side, sheet.root, credit );
 		dialog.classList.add( 'orrery' );
 		dialog.setAttribute( 'aria-describedby', 'orrery-intro' );
+		dialog.addEventListener( 'click', event => {
+
+			const card = cityCards().find( one => one.id === event.target.closest?.( '[data-city]' )?.dataset.city );
+			if ( card ) onCity( card );
+
+		} );
 
 		// The worlds you can drive on: a radiogroup, the arrows moving along it (and round), Home and
 		// End to its ends, the sheet following; Enter drives there. A click (or Space) only picks.
@@ -434,7 +455,7 @@ export function createOrrery( {
 
 		}
 
-		return { stage, tags, tagOf, total, close, worlds, radios, others, buttons, pick, sheet, credit };
+		return { stage, tags, tagOf, total, close, worlds, radios, others, buttons, pick, side, sheet, credit };
 
 	}
 
@@ -592,6 +613,7 @@ export function createOrrery( {
 			el( 'dt', { text: name } ),
 			el( 'dd', {}, value, unit ? ' ' : '', unit ? el( 'small', { text: unit } ) : '' ) ) ) );
 
+		sheet.cities.hidden = id !== 'earth' || ! cityCards().length;
 		shownSpots = drivable ? ( spots( id ) ?? [] ).slice( 0, 4 ) : [];
 		const many = drivable && id !== 'earth' ? PLACES_ON[ id ]?.length : 0;
 		sheet.spots.hidden = ! shownSpots.length;
@@ -1248,6 +1270,11 @@ export function createOrrery( {
 			const sheet = ui.sheet.root.getBoundingClientRect();
 			if ( narrow && ! landscape ) box.bottom = Math.max( box.top + 80, sheet.top );
 			else box.right = Math.max( 80, sheet.left );
+
+		} else if ( narrow && ! landscape ) {
+
+			// (The bubbles are along the bottom there: the family's between them and the worlds.)
+			box.bottom = Math.max( box.top + 80, ui.side.getBoundingClientRect().top );
 
 		}
 

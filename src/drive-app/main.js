@@ -3225,6 +3225,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 				flyToPlace( place ).then( () => state.mode === 'globe' && globe.pin?.id === place.id && dropIn( place ) );
 
 			},
+			// A rebuilt city's picture card: straight to driving there, in City Drive.
+			onCity: card => {
+
+				stats.add( 'city_card', card.id );
+				toCity( card.place );
+
+			},
 			onClose: orreryClosed,
 		} ) );
 		try {
