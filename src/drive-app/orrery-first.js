@@ -102,6 +102,15 @@ export function startTestOf( search = '', { path = '/', skip = false, storage = 
 
 }
 
+// The half of the start test this tab is in, for City Drive's page (its driving is the half's too), or
+// null for one that came from outside the test.
+export function startTabOf( tab = globalThis.sessionStorage ) {
+
+	const arm = START_TEST && ! ORRERY_FIRST ? readStored( START_TAB, tab ) : null;
+	return ARMS.includes( arm ) ? { arm, first: false } : null;
+
+}
+
 // The address that goes to the Earth from this page (`href`), as a path and query: one that asks for
 // the Earth's visit as it loads, never the orrery again. `target`:
 // - null: this page as it is, the Earth asked for again (a supporter's pass come: boot.js's usedUp),

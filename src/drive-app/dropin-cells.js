@@ -106,8 +106,8 @@ export function checkPlaces( places, counts ) {
 	for ( const [ metric, key, n ] of counts ) {
 
 		if ( metric === 'dropin' ) room[ OFF_EARTH.includes( key ) ? key : EARTH ] += n;
-		// (City Drive's start of driving is one too, on the Earth.)
-		if ( metric === 'city' && key === 'driving' ) room[ EARTH ] += n;
+		// (City Drive's start of driving is one too, on the Earth, at its first place or another.)
+		if ( metric === 'city' && ( key === 'driving' || key === 'again' ) ) room[ EARTH ] += n;
 
 	}
 

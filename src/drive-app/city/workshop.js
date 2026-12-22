@@ -85,26 +85,33 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 	// The walls' pictures learn to have holes only once there's something that makes them: it's a new
 	// program for the graphics card, and most drives never need it.
 	const ready = new WeakSet();
-	function readyWalls() {
+	// (A new square's, before it's seen: a program made then holds nothing up.)
+	function prepare( group, shops = null ) {
 
-		if ( ! store.fitted?.power.through || ! city() ) return;
-		const groups = [ city().group, ...( outskirts()?.ready ?? [] ).map( tile => tile.group ) ];
-		for ( const group of groups ) {
+		if ( ! store.fitted?.power.through ) return;
+		if ( group && ! ready.has( group ) ) {
 
-			if ( ready.has( group ) ) continue;
 			ready.add( group );
 			group.traverse( o => { if ( o.isMesh && isBuilding( o.name ) && ! Array.isArray( o.material ) ) breakable( o.material ); } );
 
 		}
 
-		// (Shopfronts stand before the walls. Past the first square they come and go with the ride.)
-		for ( const shops of [ city().shops, ...( outskirts()?.ready ?? [] ).map( tile => tile.near?.shops ) ] ) {
+		if ( shops && ! ready.has( shops ) ) {
 
-			if ( ! shops || ready.has( shops ) ) continue;
 			ready.add( shops );
 			shops.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) breakable( o.material ); } );
 
 		}
+
+	}
+
+	function readyWalls() {
+
+		if ( ! store.fitted?.power.through || ! city() ) return;
+		const groups = [ city().group, ...( outskirts()?.ready ?? [] ).map( tile => tile.group ) ];
+		for ( const group of groups ) prepare( group );
+		// (Shopfronts stand before the walls. Past the first square they come and go with the ride.)
+		for ( const shops of [ city().shops, ...( outskirts()?.ready ?? [] ).map( tile => tile.near?.shops ) ] ) prepare( null, shops );
 
 		if ( ! ready.has( city() ) ) {
 
@@ -417,7 +424,7 @@ export function createWorkshop( { driver, hud, damage, game, stats, ride, city, 
 	}
 
 	return {
-		open, hit, store, buildRamp,
+		open, hit, store, buildRamp, prepare,
 		// Before the driver measures the car: it goes by the car's own size.
 		takeOff,
 		get fitting() { return fitting.group; },

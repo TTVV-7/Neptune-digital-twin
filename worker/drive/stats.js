@@ -209,7 +209,7 @@ export async function postStats( context ) {
 
 	await add( database( env ), dayOf( now ), counts );
 	// (City Drive is the free Earth: its start of driving, counted in this post, carries its place.)
-	const city = counts.reduce( ( sum, [ metric, key, n ] ) => metric === 'city' && key === 'driving' ? sum + n : sum, 0 );
+	const city = counts.reduce( ( sum, [ metric, key, n ] ) => metric === 'city' && ( key === 'driving' || key === 'again' ) ? sum + n : sum, 0 );
 	await recordPlaces( context, visit, places, city );
 	return new Response( null, { status: 204 } );
 

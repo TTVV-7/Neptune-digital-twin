@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshLambertMaterial, RGBADepthPacking, SRGBColorSpace, TextureLoader } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { packed } from './packed.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -19,7 +20,7 @@ let loading = null;
 export function loadFleet() {
 
 	loading ??= Promise.all( [
-		new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( `${ KIT }traffic.glb` ),
+		packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ), { small: TOUCH } ).loadAsync( `${ KIT }traffic.glb` ),
 		new TextureLoader().loadAsync( `${ KIT }traffic${ TOUCH ? '-small' : '' }.webp` ),
 		fetch( `${ KIT }traffic.json` ).then( res => ( res.ok ? res.json() : [] ) ).catch( () => [] ),
 	] ).then( ( [ gltf, map, credits ] ) => {
