@@ -14,6 +14,14 @@
 		<link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
 		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
 		<link rel="icon" href="/icons/favicon-32.png?v=2" type="image/png" sizes="32x32" />
+		<!-- Added to an iPhone's home screen it opens on its own, without Safari's bars, under the status
+		     bar (the page keeps clear of it: env( safe-area-inset-* ) below). No manifest: the site's
+		     would open the globe instead of here. -->
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+		<meta name="mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-capable" content="yes" />
+		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+		<meta name="apple-mobile-web-app-title" content="City Drive" />
 		<style>
 			html, body { margin: 0; height: 100%; overflow: hidden; background: #070c16; font: 15px/1.4 system-ui, sans-serif; color: #eef2f5; }
 			#app, #app canvas { position: fixed; inset: 0; display: block; }
@@ -24,8 +32,9 @@
 			#hud { position: fixed; inset: 0; pointer-events: none; }
 			#menu { position: fixed; left: 50%; top: 50%; translate: -50% -50%; width: min( 400px, calc( 100vw - 32px ) ); padding: 22px; box-sizing: border-box; max-height: calc( 100dvh - 24px ); overflow: auto; z-index: 8;
 				background: rgba( 10, 16, 26, 0.88 ); border: 1px solid rgba( 255, 255, 255, 0.12 ); border-radius: 14px; backdrop-filter: blur( 8px ); }
+			#menu header { margin-bottom: 16px; }
 			#menu h1 { margin: 0 0 2px; font-size: 22px; }
-			#menu .sub { margin: 0 0 16px; color: #9fb0bf; font-size: 13px; }
+			#menu .sub { margin: 0; color: #9fb0bf; font-size: 13px; }
 			#menu label { display: block; margin: 10px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: #9fb0bf; }
 			#menu .row { display: flex; gap: 8px; }
 			#menu .row input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: inherit; background: #17222e; border: 1px solid #2c3b49; border-radius: 8px; }
@@ -42,6 +51,8 @@
 			#menu .keys { margin: 14px 0 0; color: #9fb0bf; font-size: 12px; }
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
+			/* (A touch screen's own parts of the page: see the end.) */
+			#rides, #tray, #touch-help, #menu-credits, .for-touch { display: none; }
 			#settings { margin-top: 14px; }
 			#settings summary { cursor: pointer; font-size: 13px; color: #9fd3ff; }
 			#menu #settings label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: #dbe5ec; }
@@ -55,31 +66,13 @@
 			#side button { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
 			#side button:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			#side kbd { font: 700 10px ui-monospace, monospace; opacity: 0.7; }
-			body.touch #side { left: auto; right: calc( 76px + env( safe-area-inset-right ) ); top: 12px; gap: 8px; }
-			body.touch #side button { width: 52px; height: 44px; padding: 0; border: 2px solid rgba( 255, 255, 255, 0.35 ); border-radius: 18px; background: rgba( 12, 16, 24, 0.5 ); font-size: 12px; letter-spacing: 0; touch-action: manipulation; }
-			body.touch #side kbd { display: none; }
-			@media ( orientation: portrait ) { body.touch #side { right: 16px; top: 168px; } body.touch[data-mode='walking'] #side { top: 12px; } }
-			/* A phone held upright: the speed between the map and the buttons on the right, not over the map. */
-			@media ( orientation: portrait ) and ( max-width: 520px ) {
-				body.touch .dhud .dhud-cluster { right: calc( 50% - 24px ); box-sizing: border-box; max-width: calc( 100vw - 196px ); }
-				body.touch #weather { width: 104px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-inline: 8px; letter-spacing: 0; }
-				body.touch #weather span { display: none; }
-			}
-			/* And on its side: in a row by them (the plane's is under it), and the map clear of the stick. */
-			@media ( max-height: 420px ) {
-				body.touch #side { flex-direction: row; }
-				body.touch #map { width: 104px; height: 104px; }
-				body.touch #damage { top: 162px; }
-			}
 			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 7; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
 			#note[hidden] { display: none; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
 			#map { position: fixed; top: calc( 50px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; width: 150px; height: 150px; border-radius: 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); background: #1c232b; cursor: pointer; }
+			#damage[hidden] { display: none; }
 			@media ( max-width: 700px ) { #map { width: 104px; height: 104px; } }
-			/* A touch screen has the HUD's buttons at the top right: the car's bar goes under the map. */
-			@media ( pointer: coarse ) { #damage { right: auto; left: 12px; top: calc( 208px + env( safe-area-inset-top ) ); } }
-			@media ( pointer: coarse ) and ( max-width: 700px ) { #damage { top: calc( 162px + env( safe-area-inset-top ) ); } }
 			#bigmap { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba( 6, 10, 16, 0.72 ); }
 			#bigmap[hidden] { display: none; }
 			#bigchart { width: min( 86vw, 78vh ); height: min( 86vw, 78vh ); border-radius: 14px; border: 1px solid rgba( 255, 255, 255, 0.3 ); cursor: crosshair; background: #1c232b; }
@@ -93,6 +86,7 @@
 			#bigmap a { color: #9fd0ff; }
 			#bigmap p button { padding: 5px 12px; font: inherit; color: inherit; background: #23384c; border: 1px solid #3a4c5e; border-radius: 8px; cursor: pointer; }
 			#chips { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); left: 12px; z-index: 6; display: flex; gap: 6px; }
+			#weather span::after, #time span::after { content: ': '; }
 			#weather, #time { padding: 7px 11px; border: 0; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #fff; cursor: pointer; }
 			#weather:hover, #time:hover { background: rgba( 10, 14, 22, 0.8 ); }
 			/* While the police are after you (chase.js): how wanted, and what to do about it. */
@@ -101,15 +95,13 @@
 			#wanted b { display: block; font-size: 20px; line-height: 1.1; letter-spacing: 0.12em; color: #ffd60a; }
 			#wanted span { font: 700 11px system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
 			@keyframes wanted { from { box-shadow: 0 0 0 2px #2f6bff, 0 0 22px rgba( 47, 107, 255, 0.55 ); } to { box-shadow: 0 0 0 2px #ff3b30, 0 0 22px rgba( 255, 59, 48, 0.55 ); } }
-			/* (Under the speed on a touch screen, which has it at the top; one line, to keep the road in view.) */
-			@media ( pointer: coarse ) { #wanted { top: calc( 140px + env( safe-area-inset-top ) ); padding: 3px 12px; white-space: nowrap; } #wanted b { display: inline; margin-right: 8px; font-size: 14px; } }
 			@media ( prefers-reduced-motion: reduce ) { #wanted { animation: none; } }
 			#menu label.switch { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 13px; text-transform: none; letter-spacing: 0; color: #eef2f5; cursor: pointer; }
 			#damage i { display: block; width: 90px; height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.22 ); overflow: hidden; }
 			#damage b { display: block; height: 100%; width: 100%; background: #35d07f; transition: width 0.2s, background 0.2s; }
 			#damage.bad b { background: #ff9f1a; }
 			#damage.worst b { background: #ff453a; }
-			#warmup { position: fixed; inset: 0; z-index: 50; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
+			#warmup { position: fixed; inset: 0; box-sizing: border-box; padding-top: env( safe-area-inset-top ); z-index: 50; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
 			#warmup canvas, #warmup iframe { border: 0; position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 			#warmup .enter { position: absolute; left: 50%; bottom: calc( 84px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 			#warmup .enter button { padding: 14px 34px; font: 700 18px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.45 ); animation: warmup-pop 0.35s ease-out; }
@@ -118,6 +110,7 @@
 			/* The credits: a small chip at the bottom, opened into a card by a click and closed again (main.js). */
 			#credit { position: fixed; left: 0; right: 0; bottom: 5px; margin: 0 auto; width: fit-content; max-width: min( 94vw, 560px ); z-index: 6; font: 11px system-ui, sans-serif; }
 			#credit .credit-chip { display: block; margin: 0 auto; border: 0; padding: 3px 10px; border-radius: 11px; font: inherit; font-size: 10.5px; color: #fff; background: rgba( 10, 20, 30, 0.42 ); cursor: pointer; }
+			#credit .credit-chip[hidden] { display: none; }
 			#credit .credit-chip:hover { background: rgba( 10, 20, 30, 0.7 ); }
 			#credit .credit-all { margin-bottom: 6px; padding: 12px 14px 10px; border-radius: 12px; background: rgba( 255, 255, 255, 0.96 ); color: #263544; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.25 ); max-height: 46vh; overflow: auto; }
 			#credit .credit-all[hidden] { display: none; }
@@ -160,6 +153,244 @@
 			#foot .walk-trick { position: fixed; left: 50%; top: 30%; transform: translateX( -50% ); margin: 0; color: #fff; font: 900 italic 28px/1 system-ui, sans-serif; text-shadow: 0 2px 8px rgba( 0, 0, 0, 0.6 ); pointer-events: none; opacity: 0; z-index: 5; }
 			#foot .walk-trick.on { animation: walk-trick 0.9s ease-out; }
 			@keyframes walk-trick { 0% { opacity: 0; transform: translate( -50%, 10px ) scale( 0.8 ); } 20% { opacity: 1; transform: translate( -50%, 0 ) scale( 1.05 ); } 70% { opacity: 1; transform: translate( -50%, -6px ) scale( 1 ); } 100% { opacity: 0; transform: translate( -50%, -16px ) scale( 1 ); } }
+
+			/* --- A touch screen (body.touch, set once the HUD says so) -------------------------------
+
+			   Along the top: the map, the speed beside it, and small buttons at the right (menu, camera,
+			   back on the road, plane, more), in a row, or down the edge on a phone held upright. Under
+			   the map what's wrong with the car, under the speed the police. The bottom corners are the
+			   thumbs': the stick, and GAS with the rest round it. The middle's the road's.
+
+			   --l, --r, --t, --b: how far in from each edge, clear of the notch and the home bar. */
+			body.touch {
+				--l: max( 12px, calc( env( safe-area-inset-left ) + 2px ) );
+				--r: max( 12px, calc( env( safe-area-inset-right ) + 2px ) );
+				--t: max( 10px, calc( env( safe-area-inset-top ) + 4px ) );
+				--b: max( 26px, calc( env( safe-area-inset-bottom ) + 12px ) );
+				--map: 104px;
+				/* The row under the map and the readouts is kept for your level (#you, 130 x 32 at --l,
+				   --row-top) and the goal beside it (#goal, --goal-width of it from --goal-left); with
+				   either on the page, the police and the messages go under it (--row, how much). */
+				--row: 0px;
+				--row-top: calc( var( --t ) + 110px );
+				--goal-left: calc( var( --l ) + 138px );
+				--goal-width: 172px;
+				--glass: rgba( 9, 14, 23, 0.66 );
+				--edge: rgba( 255, 255, 255, 0.32 );
+				--drive-hud-top: var( --t );
+				--drive-hud-side: var( --r );
+				--drive-hud-bottom: var( --b );
+			}
+			body.touch:has( #you, #goal ) { --row: 38px; }
+			/* Nothing here zooms, scrolls, selects or bounces but what should. */
+			body.touch { position: fixed; inset: 0; height: auto; overscroll-behavior: none; touch-action: manipulation; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+			body.touch :is( #hud, #foot, #side, #tray, #map, #steer-stick, #damage, #wanted, #note, #credit, #menu ) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+			body.touch #menu input { -webkit-user-select: text; user-select: text; }
+			body.touch :is( #hud, #foot, #side, #map ) { touch-action: none; }
+			body.touch kbd { display: none; }
+
+			/* The small buttons: --slot along from the corner. */
+			body.touch #side, body.touch #chips { display: contents; }
+			body.touch:not( [data-mode='driving'], [data-mode='walking'] ) #side { display: none; }
+			body.touch #side button, body.touch #hud .dhud-touch :is( .camera, .reset, .plane ) {
+				position: fixed; top: var( --t ); right: calc( var( --r ) + var( --slot, 0 ) * 54px ); bottom: auto; z-index: 6; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 48px; height: 44px; padding: 0;
+				border: 1.5px solid var( --edge ); border-radius: 14px; background: var( --glass ); color: #fff; touch-action: manipulation;
+			}
+			body.touch #hud .dhud-touch :is( .camera, .reset, .plane ) { position: absolute; }
+			body.touch #hud .dhud-touch button[hidden] { display: none; }
+			body.touch #hud .dhud-touch .camera { --slot: 1; }
+			body.touch #hud .dhud-touch .reset { --slot: 2; }
+			body.touch #hud .dhud-touch .plane { --slot: 3; background: rgba( 18, 92, 112, 0.78 ); }
+			body.touch #side [data-do='more'] { --slot: 4; }
+			body.touch[data-mode='walking'] #side [data-do='more'] { --slot: 1; }
+			body.touch #side .word { display: none; }
+			body.touch #side svg.for-touch { display: block; }
+			body.touch :is( #side, #touch-help ) svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+			body.touch #side [aria-expanded='true'] { background: #ffd60a; border-color: #fff; color: #08121a; }
+			/* Pressed, a button says so at once. */
+			body.touch :is( #side, #tray, #hud .dhud-touch, #foot .walk-buttons ) button { transition: scale 0.12s, background 0.12s; }
+			body.touch :is( #side, #tray ) button:active, body.touch #hud .dhud-touch button.down, body.touch #foot .walk-buttons button.down { scale: 0.94; background: rgba( 255, 214, 10, 0.9 ); border-color: #fff; color: #08121a; }
+
+			/* The tray under "more": walking, the horn, the weather and the time. */
+			body.touch #tray:not( [hidden] ) { position: fixed; z-index: 7; top: calc( var( --t ) + 52px ); right: var( --r ); display: grid; grid-auto-flow: column; grid-auto-columns: 78px; gap: 6px; padding: 6px; border-radius: 18px; border: 1.5px solid var( --edge ); background: rgba( 9, 14, 23, 0.86 ); }
+			body.touch #tray button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0; height: 54px; padding: 0 4px; border: 0; border-radius: 12px; background: rgba( 255, 255, 255, 0.11 ); color: #fff; font: 700 13px/1.15 system-ui, sans-serif; letter-spacing: 0; text-transform: none; touch-action: manipulation; }
+			body.touch #tray span:not( .word, .hud-icon ) { font-size: 11px; font-weight: 600; color: #b9c6d2; }
+			body.touch #tray span::after { content: none; }
+			body.touch #tray button:active span { color: inherit; }
+			body.touch #tray .hud-icon { display: inline-block; width: 22px; height: 22px; }
+			body.touch[data-mode='walking'] #tray :is( [data-do='out'], [data-do='horn'] ) { display: none; }
+
+			/* The map, and the readouts beside it: as tall as it, so the two are one strip. */
+			body.touch #map { top: var( --t ); left: var( --l ); width: var( --map ); height: var( --map ); box-sizing: border-box; border: 1.5px solid var( --edge ); border-radius: 14px; }
+			body.touch #hud .dhud-cluster { top: var( --t ); left: calc( var( --l ) + var( --map ) + 8px ); right: auto; transform: none; box-sizing: border-box; width: 178px; height: 104px; min-width: 0; max-width: none; padding: 9px 12px; gap: 0; align-items: stretch; justify-content: space-between; border-radius: 14px; background: var( --glass ); box-shadow: none; }
+			body.touch #hud .dhud-number { font-size: 38px; }
+			body.touch #hud .dhud-speed { gap: 5px; }
+			body.touch #hud .dhud-score { font-size: 13px; justify-content: space-between; }
+			body.touch #hud .dhud-points { font-size: 15px; }
+			body.touch #hud .dhud-boost { gap: 6px; }
+			/* (OVERDRIVE and FLYING beside the number, where they don't push it down; the DRIFT button lights up itself.) */
+			body.touch #hud .dhud-badges { position: absolute; top: 7px; right: 8px; }
+			body.touch #hud .dhud-badge { padding: 2px 7px; font-size: 10px; line-height: 13px; letter-spacing: 0.02em; }
+			body.touch #hud .dhud-badge.dhud-drift { display: none; }
+			/* (What's wrong with the car, along the foot of the map.) */
+			body.touch #damage { top: calc( var( --t ) + var( --map ) - 27px ); left: calc( var( --l ) + 4px ); right: auto; box-sizing: border-box; width: calc( var( --map ) - 8px ); height: 23px; gap: 6px; padding: 0 8px; background: rgba( 9, 14, 23, 0.86 ); letter-spacing: 0.04em; }
+			body.touch #damage i { flex: 1; width: auto; }
+			body.touch #wanted { top: calc( var( --t ) + 110px + var( --row ) ); left: calc( var( --l ) + var( --map ) + 8px ); translate: none; box-sizing: border-box; min-width: 178px; padding: 4px 10px 5px; white-space: nowrap; }
+			body.touch #wanted b { display: inline; margin-right: 7px; font-size: 14px; letter-spacing: 0.06em; }
+			body.touch #wanted span { letter-spacing: 0.02em; }
+
+			/* What's said for a moment: under all that, between the buttons. */
+			body.touch { --say: calc( var( --t ) + 144px + var( --row ) ); }
+			body.touch #note { top: var( --say ); width: max-content; max-width: min( 440px, calc( 100vw - 152px ) ); box-sizing: border-box; border-radius: 16px; font-size: 14px; background: rgba( 9, 14, 23, 0.86 ); }
+			body.touch #hud .dhud-flash { top: var( --say ); padding: 0 66px; line-height: 1.15; text-wrap: balance; }
+			body.touch #hud .dhud-tricks { top: calc( var( --say ) + 54px ); padding: 0 68px; }
+
+			/* The thumbs' corners. */
+			body.touch #steer-stick { left: calc( var( --l ) + 8px ); bottom: var( --b ); background: rgba( 9, 14, 23, 0.3 ); }
+			body.touch #steer-stick i { background: rgba( 255, 255, 255, 0.72 ); }
+			body.touch #steer-stick.held { border-color: rgba( 255, 214, 10, 0.9 ); }
+			body.touch #hud .dhud-touch :is( .gas, .brake, .booster, .drift, .fly ) { border-width: 1.5px; border-color: rgba( 255, 255, 255, 0.45 ); text-shadow: 0 1px 2px rgba( 0, 0, 0, 0.45 ); }
+			body.touch #hud .dhud-touch button.down { text-shadow: none; }
+			body.touch #foot .walk-stick { left: calc( var( --l ) + 8px ); bottom: var( --b ); background: rgba( 9, 14, 23, 0.3 ); }
+			body.touch #foot .walk-buttons { right: var( --r ); bottom: var( --b ); }
+			body.touch #foot .walk-buttons button { border-width: 1.5px; background: rgba( 9, 14, 23, 0.6 ); -webkit-touch-callout: none; }
+			body.touch #foot .walk-fuel { bottom: calc( var( --b ) + 10px ); }
+			body.touch #foot .walk-fuel.full { opacity: 0.6; }
+			body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 46px ); }
+			body.touch #credit { bottom: max( 4px, calc( env( safe-area-inset-bottom ) - 13px ) ); width: fit-content; }
+			body.touch #credit .credit-chip { position: relative; padding: 2px 9px; font-size: 11px; line-height: 15px; background: rgba( 9, 14, 23, 0.55 ); }
+			/* (Small to look at, a little bigger to hit.) */
+			body.touch #credit .credit-chip::after { content: ''; position: absolute; inset: -6px -4px; }
+			body.touch #credit.open { z-index: 10; bottom: var( --b ); width: min( 100vw - var( --l ) - var( --r ), 560px ); }
+			body.touch #credit .credit-all { margin: 0; padding: 14px 16px; max-height: calc( 100dvh - var( --t ) - var( --b ) ); box-sizing: border-box; font-size: 13px; overscroll-behavior: contain; }
+			body.touch #credit .credit-all button { position: sticky; bottom: 0; display: block; width: 100%; min-height: 44px; margin-top: 10px; font-size: 15px; }
+			body.touch #loading { top: calc( var( --t ) + 4px ); }
+
+			/* A phone held upright: the small buttons down the edge, the readouts up to them. */
+			@media ( orientation: portrait ) and ( max-width: 520px ) {
+				body.touch #side button, body.touch #hud .dhud-touch :is( .camera, .reset, .plane ) { right: var( --r ); top: calc( var( --t ) + var( --slot, 0 ) * 50px ); }
+				body.touch { --goal-width: calc( 100vw - var( --goal-left ) - var( --r ) - 56px ); }
+				body.touch #hud .dhud-cluster { width: auto; right: calc( var( --r ) + 56px ); }
+				body.touch #wanted { min-width: 0; right: calc( var( --r ) + 56px ); padding-inline: 4px; }
+				body.touch #wanted span { font-size: 10.5px; }
+				body.touch #tray:not( [hidden] ) { top: calc( var( --t ) + 144px ); right: calc( var( --r ) + 56px ); grid-auto-flow: row; grid-template-columns: 84px 84px; }
+				body.touch #tray [data-do='globe'] { grid-column: 1 / -1; }
+				body.touch[data-mode='walking'] #tray:not( [hidden] ) { top: calc( var( --t ) + 50px ); }
+				body.touch #foot .walk-fuel { left: calc( var( --l ) + 8px ); width: 130px; transform: none; bottom: calc( var( --b ) + 146px ); }
+				body.touch #foot .walk-get-in { bottom: calc( var( --b ) + 206px ); }
+			}
+			/* A small one, or with Safari's bars showing: shorter buttons, so they don't meet. */
+			@media ( orientation: portrait ) and ( max-width: 520px ) and ( max-height: 640px ) {
+				body.touch #hud .dhud-touch .gas { height: 104px; }
+				body.touch #hud .dhud-touch .drift { bottom: calc( var( --b ) + 114px ); height: 62px; }
+				body.touch #hud .dhud-touch .booster { bottom: calc( var( --b ) + 186px ); height: 48px; }
+				body.touch #hud .dhud-touch .fly { bottom: calc( var( --b ) + 244px ); height: 48px; }
+			}
+			/* On its side: what's said is smaller, and goes under the small buttons, between the readouts
+			   and the edge: over the car and the road it was in the way of both. */
+			@media ( max-height: 480px ) {
+				body.touch { --say: calc( var( --t ) + 54px ); --beside: calc( var( --l ) + var( --map ) + 194px ); }
+				body.touch #note { left: calc( ( 100vw + var( --beside ) - var( --r ) ) / 2 ); max-width: calc( 100vw - var( --beside ) - var( --r ) ); }
+				body.touch #hud :is( .dhud-flash, .dhud-tricks ) { padding: 0; left: var( --beside ); right: var( --r ); }
+				body.touch #hud .dhud-flash { font-size: 24px; }
+				body.touch #hud .dhud-flash.long { font-size: 18px; }
+				body.touch #hud .dhud-tricks { top: calc( var( --say ) + 28px ); gap: 0; }
+				body.touch #hud .dhud-tricks b { font-size: 16px; line-height: 1.3; }
+				body.touch #hud .dhud-tricks .points { font-size: 15px; }
+				/* (Clear of the stick's corner, a row down.) */
+				body.touch:has( #you, #goal ) #wanted { left: var( --goal-left ); }
+				/* (Beside you, not on you.) */
+				body.touch #foot .walk-get-in { left: 38%; }
+			}
+			/* A tablet has room for a bigger map and stick. */
+			@media ( min-width: 700px ) and ( min-height: 600px ) {
+				body.touch { --map: 150px; --b: max( 34px, calc( env( safe-area-inset-bottom ) + 20px ) ); --l: max( 16px, env( safe-area-inset-left ) ); --r: max( 16px, env( safe-area-inset-right ) ); }
+				body.touch #steer-stick { width: 148px; height: 148px; }
+				body.touch #hud .dhud-touch :is( .gas, .drift, .brake, .booster ) { width: 88px; }
+				body.touch #hud .dhud-touch :is( .brake, .booster, .fly ) { right: calc( var( --r ) + 100px ); }
+			}
+
+			/* The menu: the ride by its picture, where to start, and Drive always in reach at the bottom;
+			   the rest is under them, to scroll to. */
+			body.touch #menu:not( [hidden] ) { display: flex; flex-direction: column; gap: 14px; }
+			body.touch #menu { translate: none; top: var( --t ); bottom: calc( env( safe-area-inset-bottom ) + 10px ); left: var( --l ); right: var( --r ); width: auto; max-width: 520px; height: fit-content; max-height: calc( 100dvh - var( --t ) - env( safe-area-inset-bottom ) - 10px ); margin: auto; padding: 16px 16px 0; background: rgba( 11, 18, 29, 0.96 ); border-radius: 18px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+			body.touch #menu > * { flex: none; margin: 0; }
+			body.touch #menu .sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; }
+			body.touch #menu label { margin: 0 0 6px; color: #b3c1cd; }
+			body.touch #menu :is( select, .row input ) { box-sizing: border-box; height: 48px; font-size: 16px; border-radius: 12px; }
+			body.touch #menu .row button { min-width: 64px; font-size: 16px; border-radius: 12px; }
+			body.touch #found button { min-height: 44px; font-size: 15px; }
+			body.touch .for-ride { order: 1; }
+			body.touch .for-start { order: 2; }
+			body.touch .for-city { order: 3; }
+			body.touch #anywhere { order: 4; }
+			body.touch #menu .switch { order: 5; }
+			body.touch #settings { order: 6; }
+			body.touch #touch-help { order: 7; display: block; }
+			body.touch #menu .globe { order: 8; font-size: 13px; }
+			body.touch #menu #menu-credits { order: 9; display: block; min-height: 44px; margin: -8px 0 0; padding: 0; background: none; color: #9fd3ff; font-weight: 400; font-size: 13px; text-align: left; }
+			body.touch #menu .buttons { order: 10; position: sticky; bottom: 0; z-index: 2; margin: 0 -16px; padding: 12px 16px 16px; background: linear-gradient( rgba( 11, 18, 29, 0 ), rgb( 11, 18, 29 ) 14px ); }
+			body.touch #menu .buttons button { min-height: 54px; font-size: 18px; font-weight: 700; border-radius: 14px; }
+			body.touch #menu.paused #go { background: #2c3b49; color: #eef2f5; font-size: 16px; }
+			body.touch #menu.paused #resume { flex: 1.6; background: #ffd60a; color: #071018; }
+			body.touch #menu button:active:not( :disabled ) { filter: brightness( 0.85 ); }
+			body.touch :is( .for-keys, #ride ) { display: none; }
+			/* (A list of one city isn't a choice.) */
+			body.touch .for-city:not( :has( option + option ) ) { display: none; }
+			body.touch #rides { display: grid; grid-auto-flow: column; grid-auto-columns: minmax( 100px, 1fr ); gap: 8px; margin: 0 -16px; padding: 2px 16px; scroll-padding: 0 16px; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x pan-y; }
+			body.touch #rides::-webkit-scrollbar { display: none; }
+			body.touch #menu #rides button { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; height: 96px; padding: 4px 4px 8px; scroll-snap-align: start; border: 2px solid #2c3b49; border-radius: 14px; background: #17222e; color: #dbe5ec; font: 600 13px/1.15 system-ui, sans-serif; }
+			body.touch #menu #rides button[aria-checked='true'] { border-color: #ffd60a; background: #2b2d1f; color: #fff; }
+			body.touch #rides :is( img, svg ) { width: 84px; height: 58px; object-fit: contain; pointer-events: none; }
+			body.touch #menu .switch, body.touch #menu #settings label { min-height: 44px; margin: 0; gap: 12px; font-size: 15px; }
+			body.touch #menu input[type='checkbox'] { flex: none; width: 26px; height: 26px; margin: 0; accent-color: #ffd60a; }
+			body.touch #settings input[type='range'] { height: 44px; margin: 0 4px 0 6px; }
+			body.touch #menu summary { min-height: 44px; align-content: center; font-size: 15px; color: #9fd3ff; cursor: pointer; }
+			body.touch :is( #settings, #touch-help ) { margin-block: -6px; }
+			body.touch #touch-help dl { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; margin: 2px 0 8px; font-size: 14px; }
+			body.touch #touch-help dt { font-weight: 700; color: #ffd60a; }
+			body.touch #touch-help dd { margin: 0; color: #dbe5ec; }
+			body.touch #touch-help svg { display: block; }
+			/* A phone on its side: the title with Drive beside it along the top, the rest in two columns. */
+			@media ( max-height: 480px ) {
+				body.touch #menu:not( [hidden] ) { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; align-items: start; }
+				body.touch #menu { max-width: 760px; padding: 0 16px 10px; }
+				body.touch #menu :is( header, .buttons ) { order: 0; position: sticky; top: 0; bottom: auto; z-index: 2; box-sizing: border-box; height: 72px; background: rgb( 11, 18, 29 ); }
+				body.touch #menu header { align-content: center; margin-left: -16px; padding-left: 16px; margin-right: -18px; }
+				body.touch #menu .sub { font-size: 12px; -webkit-line-clamp: 1; padding-right: 18px; }
+				body.touch #menu .buttons { margin: 0 -16px 0 0; padding: 11px 16px 11px 0; }
+				body.touch #menu .buttons button { min-height: 0; padding: 0 8px; }
+				body.touch #menu .for-ride { grid-column: 1 / -1; }
+				body.touch #menu #rides button { height: 88px; }
+				body.touch #rides :is( img, svg ) { height: 52px; }
+			}
+
+			/* (The credits' chip would only peep out from under it on a phone: the menu has a line for them.) */
+			@media ( max-width: 520px ), ( max-height: 480px ) { body.touch #menu:not( [hidden] ) ~ #credit:not( .open ) { visibility: hidden; } }
+
+			/* The big map: all the screen but a strip for its buttons, by the thumbs. */
+			body.touch #bigmap:not( [hidden] ) { box-sizing: border-box; gap: 10px; padding: var( --t ) var( --r ) calc( env( safe-area-inset-bottom ) + 12px ) var( --l ); background: rgba( 6, 10, 16, 0.94 ); }
+			body.touch #worldmap { width: 100%; height: auto; flex: 1; min-height: 0; }
+			body.touch #bigmap p { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+			body.touch #bigmap p i { display: none; }
+			body.touch :is( #maphint, #mapgo ) { grid-area: 1 / 1 / 2 / -1; }
+			body.touch #maphint { display: grid; place-content: center; height: 50px; font-size: 15px; text-align: center; color: #dbe5ec; }
+			body.touch #bigmap p :is( a, button ) { display: block; box-sizing: border-box; min-width: 0; height: 50px; padding: 0 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; text-decoration: none; font: 600 16px/47px system-ui, sans-serif; color: #eef2f5; background: #23384c; border: 1px solid #3a4c5e; border-radius: 14px; }
+			body.touch #bigmap p #mapgo[hidden] { display: none; }
+			body.touch #bigmap p a::first-letter { text-transform: uppercase; }
+			body.touch #bigmap p :is( a, button ):active { filter: brightness( 0.8 ); }
+			/* (Square, as where it's tapped is worked out from.) */
+			body.touch #bigchart { --side: min( 100vw - var( --l ) - var( --r ), 100dvh - var( --t ) - env( safe-area-inset-bottom ) - 134px ); width: var( --side ); height: var( --side ); }
+			body.touch #worldmap .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+			@media ( max-height: 480px ) {
+				body.touch #bigmap:not( [hidden] ) { flex-direction: row; gap: 12px; }
+				body.touch #worldmap { height: 100%; }
+				body.touch #bigmap p { flex: none; align-content: end; grid-template-columns: 1fr; width: 176px; }
+				body.touch :is( #maphint, #mapgo ) { grid-area: 1 / 1; }
+				body.touch #maphint { height: auto; padding-bottom: 6px; }
+				body.touch #bigmap p #mapgo { height: auto; min-height: 50px; padding: 12px 10px; white-space: normal; font-size: 15px; line-height: 1.25; }
+				body.touch #bigchart { --side: calc( 100dvh - var( --t ) - env( safe-area-inset-bottom ) - 12px ); }
+			}
 		</style>
 	</head>
 	<body>
@@ -167,38 +398,51 @@
 		<div id="hud"></div>
 		<div id="foot"></div>
 		<div id="side">
-			<button type="button" data-do="menu" title="The menu (Esc)">Menu <kbd>Esc</kbd></button>
-			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)">Walk <kbd>G</kbd></button>
-			<button type="button" data-do="horn" title="Honk (H)">Horn <kbd>H</kbd></button>
+			<button type="button" data-do="menu" title="The menu (Esc)" aria-label="Menu"><span class="word">Menu</span> <kbd>Esc</kbd><svg class="for-touch" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+			<button type="button" data-do="out" title="Get out and walk, with a jetpack (G)"><span class="hud-icon for-touch" data-hud-icon="walk"></span><span class="word">Walk</span> <kbd>G</kbd></button>
+			<button type="button" data-do="horn" title="Honk (H)"><span class="hud-icon for-touch" data-hud-icon="horn"></span><span class="word">Horn</span> <kbd>H</kbd></button>
+			<!-- On a touch screen: opens the tray, which walking, the horn, the weather and the time are moved to (touch-ui.js). -->
+			<button type="button" class="for-touch" data-do="more" aria-label="More: walk, horn, weather, time of day" aria-expanded="false" aria-controls="tray"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></button>
 		</div>
+		<div id="tray" hidden></div>
 		<div id="note" role="status" hidden></div>
-		<canvas id="map" width="300" height="300" hidden title="Map (M): click to open, then click anywhere to go there"></canvas>
+		<canvas id="map" width="300" height="300" hidden role="button" aria-label="Open the map" title="Map (M): click to open, then click anywhere to go there"></canvas>
 		<div id="bigmap" hidden>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
-			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button> · <a href="/">the globe</a> · <button type="button" id="mapclose">Close</button></p>
+			<p><span id="maphint">Click anywhere to go there</span> <button type="button" id="mapgo" hidden>Drive here</button><i> · </i><a href="/">the globe</a><i> · </i><button type="button" id="mapclose">Close</button></p>
 		</div>
 		<div id="chips">
-			<button id="weather" type="button" title="Change the weather (N)"><span>Weather: </span>Clear</button>
-			<button id="time" type="button" title="Change the time of day (L)"><span>Time: </span>Auto</button>
+			<button id="weather" type="button" title="Change the weather (N)"><span>Weather</span>Clear</button>
+			<button id="time" type="button" title="Change the time of day (L)"><span>Time</span>Auto</button>
 		</div>
 		<div id="wanted" hidden role="status"><b></b><span></span></div>
 		<div id="damage" hidden><span>CAR</span><i><b></b></i></div>
 		<div id="loading">Building the city…</div>
 		<div id="menu" hidden>
-			<h1>City Drive</h1>
-			<p class="sub" id="blurb"></p>
-			<label for="city">City</label>
-			<select id="city"></select>
+			<header>
+				<h1>City Drive</h1>
+				<p class="sub" id="blurb"></p>
+			</header>
+			<div class="field for-city">
+				<label for="city">City</label>
+				<select id="city"></select>
+			</div>
 			<form id="anywhere">
 				<label for="where">Or go anywhere</label>
-				<div class="row"><input id="where" type="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
-				<div id="found"></div>
+				<div class="row"><input id="where" type="search" enterkeyhint="search" maxlength="120" autocomplete="off" placeholder="A city, a street, a landmark"><button type="submit">Find</button></div>
+				<div id="found" aria-live="polite"></div>
 			</form>
-			<label for="start">Start at</label>
-			<select id="start"></select>
-			<label for="ride">Ride</label>
-			<select id="ride"></select>
+			<div class="field for-start">
+				<label for="start">Start at</label>
+				<select id="start"></select>
+			</div>
+			<div class="field for-ride">
+				<label for="ride" id="ride-label">Ride</label>
+				<select id="ride"></select>
+				<!-- The same rides as pictures to tap, on a touch screen (touch-ui.js). -->
+				<div id="rides" role="radiogroup" aria-labelledby="ride-label"></div>
+			</div>
 			<label class="switch"><input type="checkbox" id="police" checked> Police chase you when you smash too much</label>
 			<div class="buttons">
 				<button type="button" id="resume" hidden>Resume</button>
@@ -216,8 +460,23 @@
 				<label><input type="checkbox" data-set="realistic" /> Realistic driving (beta)</label>
 				<label><input type="checkbox" data-set="physics" /> Real physics: suspension and crashes (beta)</label>
 			</details>
-			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
-			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
+			<!-- How to play with thumbs, on a touch screen, in place of the keys. -->
+			<details id="touch-help">
+				<summary>How to drive</summary>
+				<dl>
+					<dt>Stick</dt><dd>Steer. In the air, spin</dd>
+					<dt>Drift</dt><dd>Tap to hop, hold and steer to drift</dd>
+					<dt>Boost</dt><dd>Hold it. Tricks and drifts fill the gauge</dd>
+					<dt><span class="hud-icon" data-hud-icon="reset">Reset</span></dt><dd>Back on the road</dd>
+					<dt><span class="hud-icon" data-hud-icon="plane">Plane</span></dt><dd>Turn into a plane, and back</dd>
+					<dt>Swipe</dt><dd>Over the view, to look around</dd>
+					<dt>Map</dt><dd>Tap it to go somewhere else</dd>
+					<dt><svg viewBox="0 0 24 24" aria-label="More"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.6"/></svg></dt><dd>Walk with a jetpack, horn, weather, time of day</dd>
+				</dl>
+			</details>
+			<p class="keys for-keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<p class="keys globe">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
+			<button type="button" id="menu-credits">Map data and credits</button>
 		</div>
 		<div id="credit"></div>
 		<script>
@@ -262,7 +521,10 @@
 						const bestKey = mode === 'keepup' ? 'city-warmup-best' : 'city-warmup-best-' + mode;
 						let bestSoFar = 0;
 						try { bestSoFar = Number( localStorage.getItem( bestKey ) ) || 0; } catch ( e ) { /* private mode */ }
-						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), best: bestSoFar, city, mode };
+						// (How far down the notch or the status bar comes, for the bar along the top: this overlay's own
+						// padding, as a worker can't ask the page's styles.)
+						const top = () => parseFloat( getComputedStyle( overlay ).paddingTop ) || 0;
+						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), top: top(), best: bestSoFar, city, mode };
 						const heard = message => { if ( message.best ) try { localStorage.setItem( bestKey, message.best ); } catch ( e ) { /* private mode */ } };
 						let worker = null, frame = null;
 						if ( framed ) {
@@ -331,7 +593,7 @@
 							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + performance.now() - ( late > 0 && late < 3000 ? late : 0 ) } );
 
 						} );
-						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ) ] } );
+						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ), top() ] } );
 						addEventListener( 'resize', onSize );
 						onKey = e => { if ( e.key === 'Enter' && overlay?.querySelector( '.enter' ) ) leave(); };
 						addEventListener( 'keydown', onKey );

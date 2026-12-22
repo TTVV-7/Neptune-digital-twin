@@ -66,26 +66,75 @@ async function shot( page, name ) {
 
 }
 
-// None of the phone's buttons and readouts lies over another, held upright or on its side.
-async function clear( name ) {
+// Small and big iPhones and an iPad, both ways up, in Safari (whose bars take from the height) and
+// from the home screen, with the insets iOS gives for the notch and the home bar.
+const SIZES = {
+	se: [ 375, 667 ], 'se-safari': [ 375, 553 ], i14: [ 390, 664 ], promax: [ 430, 932, { top: 59, bottom: 34 } ],
+	'se-side': [ 667, 375 ], 'se-side-safari': [ 667, 325 ], 'i14-side-safari': [ 750, 342, { left: 47, right: 47, bottom: 21 } ], 'i14-side': [ 844, 390, { left: 47, right: 47, bottom: 21 } ],
+	ipad: [ 820, 1180, { bottom: 20 } ], 'ipad-side': [ 1180, 820, { bottom: 20 } ],
+};
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+let phoneCdp;
 
-	for ( const size of [ { width: 390, height: 664 }, { width: 750, height: 342 } ] ) {
+async function atEachSize( check ) {
 
-		await phone.setViewportSize( size );
+	for ( const [ name, [ width, height, insets ] ] of Object.entries( SIZES ) ) {
+
+		const inset = { ...NO_INSETS, ...insets };
+		await phoneCdp.send( 'Emulation.setSafeAreaInsetsOverride', { insets: inset } );
+		await phone.setViewportSize( { width, height } );
 		await phone.waitForTimeout( 300 );
-		const over = await phone.evaluate( () => {
-
-			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #weather, .dhud-cluster, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth );
-			const boxes = all.map( b => [ b.className || b.id || b.textContent.trim(), b.getBoundingClientRect() ] );
-			const hits = [];
-			for ( const [ i, [ a, p ] ] of boxes.entries() ) for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } / ${ b }` );
-			return hits;
-
-		} );
-		assert.deepEqual( over, [], `${ name } at ${ size.width } × ${ size.height }` );
-		await shot( phone, `${ name }-${ size.width }` );
+		await check( name, inset );
 
 	}
+
+	await phoneCdp.send( 'Emulation.setSafeAreaInsetsOverride', { insets: NO_INSETS } );
+	await phone.setViewportSize( { width: 390, height: 664 } );
+	await phone.waitForTimeout( 300 );
+
+}
+
+// None of the phone's buttons and readouts lies over another, off the screen or under the notch, and
+// every button's big enough for a thumb. (The police, what's wrong with the car, OVERDRIVE and the
+// score are all shown for it, as they'd be at the busiest.)
+async function clear( name ) {
+
+	await atEachSize( async ( size, inset ) => {
+
+		const wrong = await phone.evaluate( inset => {
+
+			const $ = s => document.querySelector( s );
+			const driving = document.body.dataset.mode === 'driving';
+			const shown = [];
+			if ( driving ) {
+
+				for ( const s of [ '#damage', '#wanted', '.dhud-score', '.dhud-sonic', '.dhud-boost' ] ) if ( $( s ).hidden ) { $( s ).hidden = false; shown.push( s ); }
+				$( '#wanted b' ).textContent = '★★★'; $( '#wanted span' ).textContent = 'Losing them… 10';
+
+			}
+
+			const all = [ ...document.querySelectorAll( '#side button, .dhud-touch button, #steer-stick, #map, #damage, #wanted, .dhud-cluster, .credit-chip, .walk-stick, .walk-buttons button, .walk-get-in, .walk-fuel' ) ].filter( b => b.offsetWidth && getComputedStyle( b ).visibility !== 'hidden' );
+			const boxes = all.map( b => [ b.getAttribute( 'aria-label' ) || b.className || b.id || b.textContent.trim(), b.getBoundingClientRect(), b ] );
+			const hits = [];
+			for ( const [ i, [ a, p, element ] ] of boxes.entries() ) {
+
+				for ( const [ b, q ] of boxes.slice( i + 1 ) ) if ( p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1 ) hits.push( `${ a } over ${ b }` );
+				// (The credits' chip may sit beside the home bar.)
+				const chip = element.matches( '.credit-chip' );
+				if ( p.left < inset.left || p.right > innerWidth - inset.right || p.top < inset.top || p.bottom > innerHeight - ( chip ? 0 : inset.bottom ) ) hits.push( `${ a } off the edge` );
+				if ( ! chip && element.matches( 'button, canvas' ) && ( p.width < 44 || p.height < 44 ) ) hits.push( `${ a } too small` );
+				if ( element.matches( '#wanted, .dhud-cluster' ) && element.scrollWidth > element.clientWidth + 1 ) hits.push( `${ a } cut off` );
+
+			}
+
+			for ( const s of shown ) $( s ).hidden = true;
+			return hits;
+
+		}, inset );
+		assert.deepEqual( wrong, [], `${ name } at ${ size }` );
+		await shot( phone, `${ name }-${ size }` );
+
+	} );
 
 }
 
@@ -106,6 +155,7 @@ before( async () => {
 	// (One at a time: two cities building at once starve each other of the processor.)
 	desk = await open( { viewport: { width: 1280, height: 760 } } );
 	phone = await open( { ...devices[ 'iPhone 14' ], defaultBrowserType: undefined } );
+	phoneCdp = await phone.context().newCDPSession( phone );
 
 } );
 
@@ -238,6 +288,34 @@ test( 'the menu\'s switches are the main game\'s, and kept', async () => {
 
 } );
 
+test( 'on a phone, the menu has its rides to tap and Drive in reach, with nothing for a keyboard', async () => {
+
+	await atEachSize( async size => {
+
+		const seen = await phone.evaluate( () => {
+
+			const go = document.getElementById( 'go' ).getBoundingClientRect(), menu = document.getElementById( 'menu' ).getBoundingClientRect();
+			return {
+				drive: document.elementFromPoint( go.x + go.width / 2, go.y + go.height / 2 )?.id === 'go' && go.height >= 44,
+				menu: menu.top >= 0 && menu.bottom <= innerHeight && menu.left >= 0 && menu.right <= innerWidth,
+				keys: [ ...document.querySelectorAll( 'kbd' ) ].filter( k => k.offsetWidth ).length,
+				// (Under 16 px, iOS zooms the page in on the box and leaves it there.)
+				small: [ ...document.querySelectorAll( '#menu select, #menu input[type="search"]' ) ].filter( f => f.offsetWidth && parseFloat( getComputedStyle( f ).fontSize ) < 16 ).length,
+				rides: [ ...document.querySelectorAll( '#rides button' ) ].filter( b => b.offsetHeight >= 44 ).length,
+			};
+
+		} );
+		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3 }, `the menu at ${ size }` );
+		await shot( phone, `phone-menu-${ size }` );
+
+	} );
+	await phone.tap( '#rides [data-id="muscle-car"]' );
+	assert.equal( await phone.evaluate( () => document.getElementById( 'ride' ).value ), 'muscle-car' );
+	assert.equal( await phone.getAttribute( '#rides [data-id="muscle-car"]', 'aria-checked' ), 'true' );
+	await phone.tap( '#rides [data-id="go-kart"]' );
+
+} );
+
 test( 'on a phone, a swipe looks round while the stick steers and GAS is held', async () => {
 
 	await go( phone );
@@ -268,16 +346,38 @@ test( 'on a phone, buttons for the menu, the horn and walking', async () => {
 	await phone.waitForFunction( () => Math.abs( window.cityDrive.driver.speed ) < 3, null, { timeout: 30000 } );
 	// None of the buttons lies over another, upright or on its side.
 	await clear( 'phone' );
-	await phone.setViewportSize( { width: 390, height: 664 } );
+	// The horn, the weather, the time and walking are in the tray, which stays for another honk.
+	assert.equal( await phone.isVisible( '[data-do="horn"]' ), false );
+	await phone.tap( '[data-do="more"]' );
 	await phone.tap( '[data-do="horn"]' );
 	assert.equal( await phone.evaluate( () => window.cityDrive.game.honks ), 1 );
+	const weather = await phone.textContent( '#weather' );
+	await phone.tap( '#weather' );
+	assert.notEqual( await phone.textContent( '#weather' ), weather );
+	assert.ok( await phone.isVisible( '#time' ) );
+	await phone.touchscreen.tap( 100, 330 );
+	assert.equal( await hidden( phone, 'tray' ), true, 'a tap on the view puts it away' );
+	// The map's buttons are on the screen and apart, at every size.
+	await phone.tap( '#map' );
+	await atEachSize( async size => {
+
+		const out = await phone.evaluate( () => [ '#mapclose', '#bigmap a', '#bigchart' ].filter( s => {
+
+			const box = document.querySelector( s ).getBoundingClientRect();
+			return box.width && ( box.top < 0 || box.bottom > innerHeight || box.left < 0 || box.right > innerWidth || box.height < 44 );
+
+		} ) );
+		assert.deepEqual( out, [], `the map at ${ size }` );
+
+	} );
+	await phone.tap( '#mapclose' );
+	await phone.tap( '[data-do="more"]' );
 	await phone.tap( '[data-do="out"]' );
 	await phone.waitForFunction( () => window.cityDrive.game.walking );
 	assert.ok( await phone.isVisible( '.walk-stick' ) && await phone.isVisible( '.walk-jump' ) );
 	assert.equal( await hidden( phone, 'steer-stick' ), true );
 	await phone.waitForFunction( () => window.cityDrive.game.onFoot.near );
 	await clear( 'phone-walk' );
-	await phone.setViewportSize( { width: 390, height: 664 } );
 	await phone.tap( '[data-do="menu"]' );
 	assert.equal( await hidden( phone, 'menu' ), false );
 	await phone.tap( '#resume' );
