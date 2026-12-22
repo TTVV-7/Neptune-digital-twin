@@ -163,7 +163,9 @@ export function buildParkades( list ) {
 			wall( [ l1, w0 ], [ l1, w1 ], floor, roof, 0.84 );
 			// The way out, signed in green over the ramp's foot; a lift's doors on the back wall.
 			if ( ! lower ) deco.quad( P( - 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.5 ), P( 0.8, w0 + 0.06, roof - 0.1 ), P( - 0.8, w0 + 0.06, roof - 0.1 ), up, 0x1f9d55 );
-			if ( ! lower ) deco.quad( P( - 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.36 ), P( 0.45, w0 + 0.08, roof - 0.24 ), P( - 0.45, w0 + 0.08, roof - 0.24 ), up, 0xf4f4f0 );
+			// (Its back plain, as it's driven in under; EXIT on its front, read from in the hall.)
+			if ( ! lower ) deco.quad( P( - 0.82, w0 + 0.03, roof - 0.52 ), P( 0.82, w0 + 0.03, roof - 0.52 ), P( 0.82, w0 + 0.03, roof ), P( - 0.82, w0 + 0.03, roof ), up, 0x8d8b85 );
+			if ( ! lower ) [ [ 7, 4, 7, 4, 7 ], [ 5, 5, 2, 5, 5 ], [ 7, 2, 2, 2, 7 ], [ 7, 2, 2, 2, 2 ] ].forEach( ( rows, g ) => rows.forEach( ( bits, r ) => { for ( let c = 0; c < 3; c ++ ) if ( bits >> 2 - c & 1 ) { const l = ( ux * iy - uy * ix > 0 ? - 1 : 1 ) * ( ( g * 4 + c ) * 0.07 - 0.525 ), n = ux * iy - uy * ix > 0 ? - 0.07 : 0.07, h = roof - 0.19 - r * 0.055; deco.quad( P( l, w0 + 0.08, h ), P( l + n, w0 + 0.08, h ), P( l + n, w0 + 0.08, h + 0.055 ), P( l, w0 + 0.08, h + 0.055 ), up, 0xf4f4f0 ); } } ) );
 			for ( const s of [ - 1, 1 ] ) deco.quad( P( s * 0.06, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor ), P( s * 1.0, w1 - 0.06, floor + 2.1 ), P( s * 0.06, w1 - 0.06, floor + 2.1 ), up, 0x8f979e, 0.9 );
 			deco.quad( P( - 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor ), P( 1.25, w1 - 0.05, floor + 2.3 ), P( - 1.25, w1 - 0.05, floor + 2.3 ), up, 0x3b4046 );
 			// Which level it is, in big figures beside the lift.

@@ -44,13 +44,15 @@ export function startBelow( { find } ) {
 			// (Following somebody in under a roof, never up through it. Low roofs pull it in closer.)
 			if ( ! eye && state.zone?.roofed ) {
 
-				const under = find( - position.x, position.z, state.zone.floor + 1.5 );
-				if ( under?.roofed ) eye = under;
+				// (On a slope the floor there is lower than the ride's, or higher.)
+				const near = ( e, n ) => { for ( const up of [ 1.5, 0, 3, - 1.5, 4.5, - 3 ] ) { const at = find( e, n, state.zone.floor + up ); if ( at?.roofed ) return at; } return null; };
+				const under = near( - position.x, position.z );
+				if ( under ) eye = under;
 				// (Nor out through a wall: in along the line to what it follows, to the last spot inside.)
 				else for ( let t = 0.1; t < 1 && ! eye; t += 0.1 ) {
 
-					const e = - position.x + ( here.east + position.x ) * t, n = position.z + ( here.north - position.z ) * t, inside = find( e, n, state.zone.floor + 1.5 );
-					if ( ! inside?.roofed ) continue;
+					const e = - position.x + ( here.east + position.x ) * t, n = position.z + ( here.north - position.z ) * t, inside = near( e, n );
+					if ( ! inside ) continue;
 					eye = inside;
 					position.x = - e;
 					position.z = n;

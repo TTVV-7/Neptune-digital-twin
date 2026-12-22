@@ -69,7 +69,7 @@ const put = ( kind, share, back = false, pick = 0 ) => page.evaluate( ( { kind, 
 		const spots = city.parking.parkades.spots, p = spots.filter( p => share < 2 || p.well )[ pick ];
 		if ( ! p ) return null;
 		if ( share < 1 ) stand( p.out[ 0 ], p.out[ 1 ], p.ground, p.heading );
-		else if ( share < 2 ) stand( p.hall[ 0 ], p.hall[ 1 ], p.floor, p.heading );
+		else if ( share < 2 ) stand( p.hall[ 0 ], p.hall[ 1 ], p.floor, p.heading + ( back ? Math.PI : 0 ) );
 		else { const [ a, b ] = p.well, down = share > 2; stand( ...( down ? b : a ), down ? p.levels[ 1 ] : p.floor, Math.atan2( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) + ( down ? Math.PI : 0 ) ); }
 		return { of: spots.length, two: spots.filter( p => p.well ).length, levels: p.levels, at: [ driver.east, driver.north, driver.y ].map( Math.round ) };
 
