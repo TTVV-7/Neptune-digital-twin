@@ -1,11 +1,13 @@
 import { Color, MathUtils, Vector3 } from 'three';
 import { lookOf, windOf } from '../weather-rules.js';
 import { flakes, splashes, streaks } from '../weather.js';
+import { visitNote } from './visit.js';
 
 // City Drive's weather: the main game's looks (weather-rules.js: the same skies, fog, light, rain
 // and snow, and the same falling streaks and flakes from weather.js) on a city we light ourselves,
 // so here the sun really dims, the clouds close over, the streets darken when wet or whiten under
-// snow, and the tyres hold less (`surface`, read by drive.js's gripOf). Picked by hand from WEATHERS;
+// snow, and the tyres hold less (`surface`, read by drive.js's gripOf). Picked by hand from WEATHERS,
+// for the visit (visit.js: a new one starts clear);
 // Live asks the Worker what it's doing there now (/api/weather, which answers only who may have it).
 
 // grip: the share of the ride's own it holds; oversteer: how readily a held turn swings the tail
@@ -36,7 +38,6 @@ export function roadOf( answer ) {
 }
 
 const EASE = 2.5;
-const STORAGE = 'city-weather';
 const LIGHTNING = [ 6, 16 ];
 const SNOW = new Color( 0xf2f5fa );
 const _c = new Color();
@@ -48,8 +49,8 @@ const _centre = new Vector3();
 export function startWeather( { scene, camera, lights, sky, driver, fog, where, small = false, onNone = null } ) {
 
 	const base = { sun: lights.sun.intensity, sky: lights.hemisphere.intensity, env: scene.environmentIntensity, zenith: sky.dome.material.uniforms.zenith.value.clone(), horizon: sky.dome.material.uniforms.horizon.value.clone(), cloud: new Color( 0xffffff ), shade: new Color( 0xc7ccd6 ), dim: 1 };
-	let id = 'clear';
-	try { id = localStorage.getItem( STORAGE ) || 'clear'; } catch { /* private mode */ }
+	const note = visitNote( 'weather' );
+	let id = note.read() ?? 'clear', noted = 0;
 	if ( ! WEATHERS.some( w => w.id === id ) || id === 'live' ) id = 'clear';
 	let live = null;
 	// The answer wanted, and the one drawn (it fades out before the next fades in).
@@ -89,9 +90,12 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 	}
 
+	const keep = () => { noted = 0; note.write( id === 'live' ? 'clear' : id ); };
+
 	function update( dt ) {
 
 		time += dt;
+		if ( ( noted += dt ) > 10 ) keep();
 		const want = wanted();
 		// One weather fades out before the next comes in.
 		const same = want === drawn;
@@ -191,6 +195,15 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 	}
 
+	function settle() {
+
+		drawn = wanted();
+		look = lookOf( drawn );
+		road = roadOf( drawn );
+		shown = drawn ? 1 : 0;
+
+	}
+
 	// The ground: darker wet, whiter under snow.
 	let painted = '';
 	function paint( wet, white ) {
@@ -209,12 +222,20 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 	}
 
+	// (Already there as a place opens, when it carries on from the last.)
+	if ( id !== 'clear' ) settle();
 	return {
 		update,
 		// In a tunnel, or out of it.
 		shelter( yes ) { sheltered = yes; },
 		// The clear sky's numbers, for the time of day (daytime.js) to change.
 		base,
+		// Whether lightning's lighting the sky just now.
+		get flashing() {
+
+			return shown > 0 && flash > 0;
+
+		},
 		// How wet the streets are, 0 to 1.
 		get wet() {
 
@@ -254,7 +275,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 			if ( ! WEATHERS.some( w => w.id === next ) ) return;
 			id = next;
-			try { localStorage.setItem( STORAGE, id === 'live' ? 'clear' : id ); } catch { /* private mode */ }
+			keep();
 			if ( id === 'live' ) ask();
 
 		},
@@ -265,14 +286,7 @@ export function startWeather( { scene, camera, lights, sky, driver, fog, where, 
 
 		},
 		// At once, without the fade (the pictures' and tests' way in).
-		settle() {
-
-			drawn = wanted();
-			look = lookOf( drawn );
-			road = roadOf( drawn );
-			shown = drawn ? 1 : 0;
-
-		},
+		settle,
 		get id() {
 
 			return id;
