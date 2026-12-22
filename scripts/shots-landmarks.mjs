@@ -86,7 +86,8 @@ try {
 		const ok = await page.evaluate( async ( { name, view: [ far, high, turn, look ] } ) => {
 
 			const { chase, camera, city, renderer } = window.cityDrive;
-			const it = city.colliders.getObjectByName( name );
+			// (A bridge is drawn from the middle of the map: its first tower, then.)
+			const found = city.colliders.getObjectByName( name ), it = found?.position.lengthSq() === 0 ? found.children.find( c => c.position.lengthSq() ) : found;
 			if ( ! it ) return false;
 			it.updateMatrixWorld( true );
 			// (The model's front, +x, and what stands round its middle.)
