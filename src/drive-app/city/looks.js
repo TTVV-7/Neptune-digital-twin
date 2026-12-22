@@ -65,10 +65,13 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	const drySummer = ( lat > 34.6 && lat < 42.5 && lon > - 125 && lon < - 117.5 ) || ( lat > 30 && lat < 45.5 && lon > - 10 && lon < 37 )
 		|| ( lat > - 38 && lat < - 30 && lon > - 75 && lon < - 70 ) || ( lat > - 35 && lat < - 32 && lon > 17 && lon < 21 )
 		|| ( lat > - 36 && lat < - 30 && lon > 114 && lon < 119 ) || ( lat > - 36 && lat < - 33.5 && lon > 136 && lon < 140.5 );
+	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
+	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {
 		name: 'Dry-summer coast',
-		street: [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ], park: [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
-		forest: [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
+		street: olives ? [ [ 'maple', 0.6 ], [ 'umbrella', 0.12 ], [ 'cypress', 0.08 ], [ 'olive', 0.08 ], [ 'palm', 0.12 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
+		park: olives ? [ [ 'maple', 0.28 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.14 ], [ 'oak', 0.08 ], [ 'palm', 0.08 ] ] : [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
+		forest: olives ? [ [ 'oak', 0.4 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.08 ], [ 'pine', 0.1 ] ] : [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
 		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62,
 		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7 },
 	};

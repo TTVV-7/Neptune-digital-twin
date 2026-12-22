@@ -1,5 +1,6 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, MeshLambertMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { paint } from './models.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -106,7 +107,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const group = new Group();
 	group.name = 'streetlife';
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = paintedMaterial();
 	const parts = kit();
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, CELL ) ] ) );
 	const kinds = models?.kinds ?? {};

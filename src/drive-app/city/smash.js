@@ -199,7 +199,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 		// The thing itself, turning about its middle.
 		const box = boxOf( geometry );
 		const body = new Group();
-		const mesh = new Mesh( geometry, own ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
+		const mesh = new Mesh( geometry, own ?? material?.loose?.( hex ) ?? new MeshLambertMaterial( { color: hex, vertexColors: !! geometry.attributes.color, map: material?.map ?? null, flatShading: !! material?.flatShading } ) );
 		mesh.castShadow = true;
 		matrix.decompose( spot, quaternion, size );
 		mesh.scale.copy( size );

@@ -46,7 +46,6 @@ import { createStats } from '../stats.js';
 import { droveSteps } from '../stats-protocol.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
-import { buildGreenery, loadGreenery } from './greenery.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
@@ -743,7 +742,7 @@ async function openCity( id ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), loadTrees( spec.file ) ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ) } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -761,18 +760,6 @@ async function openCity( id ) {
 
 			}
 			built.treeCredit = !! streetTrees;
-			// The trees and shrubs near the camera as real models: paused (they showed late, popping in
-			// over the plain ones as you drove up); ?greenery=1 brings them back.
-			if ( new URLSearchParams( location.search ).get( 'greenery' ) === '1' ) try {
-
-				built.greenery = buildGreenery( await loadGreenery(), [ ...props.trees, ...( built.district?.shrubs ?? [] ) ], [ ...props.treeMeshes, ...( built.district?.shrubMeshes ?? [] ) ] );
-				built.group.add( built.greenery.group );
-
-			} catch ( err ) {
-
-				console.warn( 'City Drive: no close-up trees', err );
-
-			}
 
 		} catch ( err ) {
 
@@ -1406,7 +1393,6 @@ renderer.setAnimationLoop( time => {
 	city?.shops?.update( camera.position );
 	city?.extras?.update( camera.position );
 	city?.district?.update( camera.position );
-	city?.greenery?.update( camera.position );
 	waterTime.value += dt;
 	// The tide: the sea a little up and down every few minutes, and what floats with it.
 	const tide = - 0.05 + 0.2 * Math.sin( waterTime.value * Math.PI * 2 / 200 );

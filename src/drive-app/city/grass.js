@@ -11,47 +11,40 @@ import { WIND } from './wind.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // The tufts' spacing (m), the ring's radius (m) and how many blades a tuft has.
-const STEP = TOUCH ? 0.8 : 0.6;
-const RADIUS = TOUCH ? 26 : 48;
-const BLADES = TOUCH ? 3 : 4;
-// How thick grass grows on each kind of ground (0 none).
-const GROWS = { green: 1, meadow: 1, marsh: 0.85, scrub: 0.55, tundra: 0.5, crop: 0.35, forest: 0.3 };
+const STEP = TOUCH ? 0.75 : 0.5;
+const RADIUS = TOUCH ? 26 : 44;
+const BLADES = TOUCH ? 4 : 7;
+// How thick grass grows on each kind of ground (0 none). LAWN is mown: thick and short; what's over it
+// grows long, what's under it is thin and long.
+const LAWN = 0.75;
+const GROWS = { green: LAWN, meadow: 1, marsh: 0.95, scrub: 0.42, tundra: 0.38, crop: 0.28, forest: 0.24 };
 // The map of where it grows: this many metres a pixel at most, and no more pixels a side than this.
 const MAP_M = 2, MAP_MOST = 4096;
 
-// One tuft: blades fanned round its middle, each leaning out, a quad up to a point, in the tuft's own
-// frame (foot at 0, about 0.5 m tall at scale 1). up: 0 at a blade's foot to 1 at its tip.
+// One tuft: blades spread over the tuft's own patch, each a single leaning point, in the tuft's own frame
+// (foot at 0, about 0.5 m tall at scale 1). up: 0 at a blade's foot to 1 at its tip; which: the blade's
+// own number, for its shade.
 function tuft() {
 
-	const position = [], up = [], index = [];
+	const position = [], up = [], which = [], index = [];
 	let seed = 11;
 	const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
 	for ( let b = 0; b < BLADES; b ++ ) {
 
-		const turn = ( b / BLADES + random() * 0.2 ) * Math.PI * 2, c = Math.cos( turn ), s = Math.sin( turn );
-		const tall = 0.38 + random() * 0.24, wide = 0.05 + random() * 0.025, lean = 0.12 + random() * 0.12;
-		// (Each blade a little off the middle, along its own lean.)
-		const ox = c * 0.06, oz = s * 0.06;
-		const at = ( side, t ) => {
-
-			const w = wide * ( 1 - t * 0.85 ) * side;
-			const out = lean * t * t;
-			return [ ox + c * out - s * w, tall * t, oz + s * out + c * w ];
-
-		};
-		const first = position.length / 3;
-		for ( const [ side, t ] of [ [ - 1, 0 ], [ 1, 0 ], [ - 1, 0.55 ], [ 1, 0.55 ], [ 0, 1 ] ] ) {
-
-			position.push( ...at( side, t ) );
-			up.push( t );
-
-		}
-		index.push( first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4 );
+		const turn = ( b / BLADES + random() * 0.2 ) * Math.PI * 2, out = Math.sqrt( ( b + 0.4 ) / BLADES ) * STEP * 0.55, facing = random() * Math.PI * 2;
+		const tall = 0.34 + random() * 0.3, wide = 0.04 + random() * 0.02, lean = ( 0.1 + random() * 0.2 ) * ( random() < 0.5 ? - 1 : 1 );
+		const x = Math.cos( turn ) * out, z = Math.sin( turn ) * out, c = Math.cos( facing ), s = Math.sin( facing ), first = position.length / 3;
+		position.push( x - c * wide, 0, z - s * wide, x + c * wide, 0, z + s * wide, x - s * lean, tall, z + c * lean );
+		up.push( 0, 0, 1 );
+		const own = random();
+		which.push( own, own, own );
+		index.push( first, first + 1, first + 2 );
 
 	}
 	const geometry = new InstancedBufferGeometry();
 	geometry.setAttribute( 'position', new Float32BufferAttribute( position, 3 ) );
 	geometry.setAttribute( 'up', new Float32BufferAttribute( up, 1 ) );
+	geometry.setAttribute( 'which', new Float32BufferAttribute( which, 1 ) );
 	geometry.setIndex( index );
 	return geometry;
 
@@ -146,6 +139,7 @@ uniform float windTime;
 uniform vec2 windPush;
 uniform float windSpeed;
 attribute float up;
+attribute float which;
 varying vec3 vGrass;
 // (A whole-number hash: sin() of big numbers isn't to be trusted on every graphics card.)
 float grassHash( vec2 p, uint salt ) {
@@ -175,25 +169,30 @@ float inside = step( 0.02, grows.b ) * step( 0.0, mapAt.x ) * step( mapAt.x, 1.0
 float far = distance( spot, cameraPosition.xz ) / ${ RADIUS.toFixed( 1 ) };
 // Clumps and gaps (a slow noise), thinner toward the ring's edge, where what's left grows a touch bigger.
 float clump = 0.55 + 0.45 * sin( spot.x * 0.23 + sin( spot.y * 0.17 ) * 2.0 ) * sin( spot.y * 0.19 + spot.x * 0.05 );
-float keep = step( h3, grows.b * clump * ( 1.0 - 0.45 * smoothstep( 0.35, 1.0, far ) ) ) * inside;
-float size = keep * ( 1.0 - smoothstep( 0.78, 1.0, far ) ) * ( 0.65 + 0.7 * h4 ) * ( 1.0 + 0.5 * far );
+// (Mown or long: by how thick the map says it is.)
+float longer = max( smoothstep( 0.8, 0.92, grows.b ), 1.0 - smoothstep( 0.45, 0.6, grows.b ) );
+float thick = min( 1.0, grows.b * 1.34 );
+float keep = step( h3, thick * mix( 0.72 + 0.28 * clump, clump, longer ) * ( 1.0 - 0.45 * smoothstep( 0.35, 1.0, far ) ) ) * inside;
+float size = keep * ( 1.0 - smoothstep( 0.78, 1.0, far ) ) * ( 0.65 + 0.7 * h4 );
+float tall = mix( 0.3 + 0.12 * clump, 1.0, longer ) * ( 1.0 + 0.4 * far );
 float turn = h4 * 6.2832 + h1 * 3.0;
-vec3 transformed = vec3( position.x * cos( turn ) - position.z * sin( turn ), position.y, position.x * sin( turn ) + position.z * cos( turn ) ) * size;
+// (A tuft's blades stay spread as far apart whatever their height; further off fewer, so a little wider.)
+vec3 transformed = vec3( position.x * cos( turn ) - position.z * sin( turn ), position.y * tall, position.x * sin( turn ) + position.z * cos( turn ) ) * size;
 // In the wind: pushed over by how high up the blade it is, rippling across the field.
 float gust = 0.6 + 0.4 * sin( windTime * 0.5 + dot( spot, vec2( 0.05, 0.04 ) ) );
 float wave = sin( windTime * 2.2 - dot( spot, windPush ) * 0.35 + h1 * 1.5 ) * 0.5 + 0.5;
-transformed.xz += windPush * up * up * size * ( 0.04 + 0.018 * windSpeed ) * gust * ( 0.4 + 0.6 * wave );
+transformed.xz += windPush * up * up * size * tall * ( 0.04 + 0.018 * windSpeed ) * gust * ( 0.4 + 0.6 * wave );
 transformed += vec3( spot.x, groundAt( en ) - 0.02, spot.y );
 // Darker down in the tuft, lighter and a little yellower at the tips, no two tufts quite alike.
 // (The map's colours are as written, sRGB; lit in linear.)
 vec3 green = pow( vec3( grows.r, grows.g, grows.r * 0.45 + 0.02 ), vec3( 2.2 ) );
-vGrass = green * mix( 0.68, 1.4, up ) * vec3( 1.0 + ( h2 - 0.5 ) * 0.16, 1.0 + ( h1 - 0.5 ) * 0.1, 0.9 + up * 0.12 );` );
+vGrass = green * mix( 0.62, 1.32, up ) * ( 0.82 + 0.36 * which ) * vec3( 1.0 + ( h2 - 0.5 ) * 0.16, 1.0 + ( h1 - 0.5 ) * 0.1, 0.9 + up * 0.12 );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nvarying vec3 vGrass;' )
 			.replace( '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vGrass;' );
 
 	};
-	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }`;
+	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }:2`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'grass';
 	mesh.frustumCulled = false;

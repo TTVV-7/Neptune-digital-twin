@@ -5,6 +5,8 @@ import {
 import { PAINTS, carGeometry } from './extras.js';
 import { register } from './smash.js';
 import { FENCE_STYLES } from './fences.js';
+import { bush, paintedMaterial } from './bushes.js';
+import { LEAVES } from './foliage.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -503,7 +505,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 
 	// --- the houses' yards ---------------------------------------------------------------
 	const box = new Copies( new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 ), new MeshLambertMaterial() );
-	const shrub = new Copies( new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ), new MeshLambertMaterial( { flatShading: true } ) );
+	const shrub = LEAVES ? new Copies( bush( 1, 0xffffff, 0, 0.55, 0 ), paintedMaterial() )
+		: new Copies( new IcosahedronGeometry( 1, 0 ).translate( 0, 0.55, 0 ), new MeshLambertMaterial( { flatShading: true } ) );
 	const cars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ) );
 	// The fences, walls and hedges: their real shapes near (fences.js), plain boxes further out.
 	const plain = new Copies( box.geometry, box.material, FENCE_CELL );
@@ -513,7 +516,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 		plain.add( x, y, z, heading, 0, thick, tall, length, hex );
 		if ( ! styled[ style ] ) {
 
-			styled[ style ] = new Copies( FENCE_STYLES[ style ].make(), new MeshLambertMaterial( { vertexColors: true } ), FENCE_CELL );
+			const leafy = LEAVES && ( style === 'hedge' || style === 'bush' );
+			styled[ style ] = new Copies( FENCE_STYLES[ style ].make(), leafy ? paintedMaterial() : new MeshLambertMaterial( { vertexColors: true } ), FENCE_CELL );
 			styled[ style ].smash = FENCE_STYLES[ style ].smash;
 
 		}
@@ -525,8 +529,8 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	};
 
 	let yards = 0;
-	// The shrubs, for greenery.js's close-up ones (as props.js's trees).
-	const shrubs = [];
+	// The yards' trees, for props.js to plant with the others: [ kind, east, north, heading, height (m) ].
+	const yardTrees = [];
 	for ( const f of footprints ?? [] ) {
 
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
@@ -693,7 +697,6 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 			const r = 0.45 + hash( id, 41 + i ) * 0.5;
 			const tall = r * ( 0.8 + hash( id, 61 + i ) * 0.5 );
 			shrub.add( x, at( x, y ) - 0.1, y, hash( id, 51 + i ) * 6, 0, r, tall, r, pick( SHRUBS, id * 3 + i, hash( id, 71 + i ) < 0.8 ? 1 : 2 ) );
-			shrubs.push( [ 'shrub', x, at( x, y ) - 0.1, y, hash( id, 51 + i ) * 6, tall * 1.4, 0 ] );
 
 		}
 
@@ -708,6 +711,12 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 			const tree = ( x, y, n ) => {
 
 				const tall = 3.2 + hash( id, 80 + n ) * 3.4, r = 1.5 + hash( id, 83 + n ) * 1.5, g = at( x, y );
+				if ( LEAVES ) {
+
+					yardTrees.push( [ pick( [ 'maple', 'maple', 'birch', 'oak', 'maple', 'cherry', 'cherry' ], id + n, 86 ), x, y, hash( id, 87 + n ) * 6, tall * 1.3 ] );
+					return;
+
+				}
 				const leaf = pick( [ 0x4f8a3c, 0x3f7a35, 0x5d9a48, 0x2f6a3a, 0x7aa64a, 0xd98fb0 ], id + n, 86 );
 				box.add( x, g - 0.2, y, hash( id, 87 + n ) * 6, 0, 0.26, tall * 0.62 + 0.2, 0.26, 0x5a4634 );
 				shrub.add( x, g + tall * 0.5, y, hash( id, 88 + n ) * 6, 0, r, tall * 0.62, r, leaf );
@@ -909,8 +918,7 @@ export function buildDistrict( extras, at, footprints, { skip = null, roadsNear 
 	group.updateMatrixWorld = () => {};
 
 	return {
-		colliders, group, lanes, shrubs,
-		shrubMeshes: cells.filter( cell => cell.mesh.geometry === shrub.geometry ).map( cell => cell.mesh ),
+		colliders, group, lanes, yardTrees,
 		// The cars on the driveways, a square at a time, for models.js to swap for its models near.
 		carCells: cells.filter( cell => cell.mesh.geometry === cars.geometry ).map( cell => {
 

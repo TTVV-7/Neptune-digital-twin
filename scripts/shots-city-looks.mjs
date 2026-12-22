@@ -33,6 +33,7 @@ const SPOTS = {
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
+	palms: { query: 'place=34.07300,-118.40500&name=Beverly%20Hills' },
 };
 
 const [ , , out, list ] = process.argv;
