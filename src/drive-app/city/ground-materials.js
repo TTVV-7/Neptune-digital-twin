@@ -414,9 +414,9 @@ varying vec3 vSlope;`,
 			turf *= 0.86 + 0.28 * n2;
 			turf *= 1.0 + 0.07 * ( smoothstep( 0.42, 0.58, abs( fract( dot( at, vec2( - vLay.y, vLay.x ) ) / 1.9 ) * 2.0 - 1.0 ) ) - 0.5 ) * ( 1.0 - vWild ) * ( 1.0 - smoothstep( 0.3, 0.9, px ) );
 			turf = mix( turf, turf * ( 0.55 + 0.9 * n3 ) * vec3( 1.08, 1.0, 0.85 ), vWild * 0.8 );
-			turf = gLit( turf, tile, 0.5, 1.1 );
+			turf = gLit( turf, tile, mix( 0.24, 0.5, vWild ), 1.1 );
 			float s = max( w.x + tile.r * 0.3 - best + 0.05, 0.0 );
-			c += turf * s; lean += ( tile.gb - 0.5 ) * 1.3 * s; total += s;
+			c += turf * s; lean += ( tile.gb - 0.5 ) * mix( 0.6, 1.3, vWild ) * s; total += s;
 		}
 		if ( w.y > best - 0.35 ) {
 			tile = G_TILE( at, 1.9, 3.0 );

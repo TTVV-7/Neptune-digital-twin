@@ -191,7 +191,7 @@ void main() {
 		float lod = clamp( log2( near / 9000.0 ), 0.0, 3.0 );
 		float grain = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
 		for ( int i = 0; i < ${ STEPS }; i ++ ) {
-			float share = ( float( i ) + 0.15 + 0.7 * grain ) / ${ STEPS.toFixed( 1 ) };
+			float share = ( float( i ) + 0.3 + 0.4 * grain ) / ${ STEPS.toFixed( 1 ) };
 			float t = mix( near, far, share );
 			highp vec2 p = d.xz * t + drift;
 			float h = clamp( ( t * d.y + t * t / 840000.0 - ${ FOOT.toFixed( 1 ) } ) / ${ THICK.toFixed( 1 ) }, 0.0, 1.0 );
@@ -200,7 +200,7 @@ void main() {
 			// The billows eat into it, more toward its top and its edge: a cauliflower, not a cushion.
 			float bite = textureLod( noise, p / 3100.0 + h * 0.16, lod ).g * 0.62 + textureLod( noise, p / 1150.0 - h * 0.27, lod ).g * 0.38;
 			float dense = tall * 1.35 - ( 1.0 - bite ) * 0.55 - h * 0.85;
-			dense = clamp( dense * 2.6, 0.0, 1.0 ) * smoothstep( 0.0, 0.07, h );
+			dense = clamp( dense * 1.8, 0.0, 1.0 ) * smoothstep( 0.0, 0.07, h );
 			if ( dense < 0.01 ) continue;
 			// What stands between it and the sun: the heap's own height a way toward it.
 			float shade = max( heap( p + sunStep, lod + 1.0 ) * 1.1 - h, 0.0 ) + max( heap( p + sunStep * 2.4, lod + 1.0 ) - h - 0.25, 0.0 ) * 0.6;

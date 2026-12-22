@@ -34,7 +34,7 @@ function tuft() {
 	for ( let b = 0; b < BLADES; b ++ ) {
 
 		const turn = ( b / BLADES + random() * 0.2 ) * Math.PI * 2, out = Math.sqrt( ( b + 0.4 ) / BLADES ) * STEP * 0.55, facing = random() * Math.PI * 2;
-		const tall = 0.34 + random() * 0.3, wide = 0.016 + random() * 0.012, lean = ( 0.1 + random() * 0.2 ) * ( random() < 0.5 ? - 1 : 1 );
+		const tall = 0.34 + random() * 0.3, wide = 0.008 + random() * 0.007, lean = ( 0.1 + random() * 0.2 ) * ( random() < 0.5 ? - 1 : 1 );
 		const x = Math.cos( turn ) * out, z = Math.sin( turn ) * out, c = Math.cos( facing ), s = Math.sin( facing ), first = position.length / 3;
 		position.push( x, 0, z, x, 0, z, x - s * lean, tall, z + c * lean );
 		edge.push( - c * wide, - s * wide, c * wide, s * wide, 0, 0 );
@@ -236,7 +236,7 @@ float longer = smoothstep( 0.8, 0.92, grows.b );
 float thick = min( 1.0, grows.b * 1.34 );
 float keep = step( h3, thick * mix( 0.72 + 0.28 * clump, clump, longer ) * ( 1.0 - 0.45 * smoothstep( 0.35, 1.0, far ) ) ) * inside;
 float size = keep * ( 1.0 - smoothstep( 0.78, 1.0, far ) ) * ( 0.65 + 0.7 * h4 );
-float tall = mix( 0.22 + 0.12 * clump, 1.0, longer ) * ( 1.0 + 0.4 * far );
+float tall = mix( 0.15 + 0.08 * clump, 1.0, longer ) * ( 1.0 + 0.4 * far );
 float turn = h4 * 6.2832 + h1 * 3.0;
 // (A tuft's blades stay spread as far apart whatever their height; further off fewer, so a little wider.)
 vec2 across = position.xz + edge * ( 1.0 + 3.0 * far ) * mix( 0.75, 1.5, longer );
@@ -249,7 +249,7 @@ transformed += vec3( spot.x, groundAt( en ) - 0.02, spot.y );
 // Darker down in the tuft, lighter and a little yellower at the tips, no two tufts quite alike.
 // (The map's colours are as written, sRGB; lit in linear.)
 vec3 green = pow( vec3( grows.r, grows.g, grows.r * 0.72 ), vec3( 2.2 ) );
-vGrass = green * mix( 0.86, 1.24, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( h2 - 0.5 ) * 0.16, 1.0 + ( h1 - 0.5 ) * 0.1, 0.9 + up * 0.12 );` );
+vGrass = green * mix( 0.38, 0.66, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( h2 - 0.5 ) * 0.16, 1.0 + ( h1 - 0.5 ) * 0.1, 0.9 + up * 0.12 );` );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nvarying vec3 vGrass;' )
 			.replace( '#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vGrass;' )
@@ -257,7 +257,7 @@ vGrass = green * mix( 0.86, 1.24, up ) * ( 0.84 + 0.3 * which ) * vec3( 1.0 + ( 
 			.replace( '#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;' );
 
 	};
-	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }:4`;
+	material.customProgramCacheKey = () => `grass:${ across }:${ BLADES }:5`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'grass';
 	mesh.frustumCulled = false;

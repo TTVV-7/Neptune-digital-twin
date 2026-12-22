@@ -49,25 +49,35 @@ export function softShadows( { width, depth, softness = 0.022, reach = 0.5, bloc
 
 			float shadow = 1.0;
 			shadowCoord.xyz /= shadowCoord.w;
+			// How the surface itself slopes across the map: a wall the sun only grazes is nearer the sun on one
+			// side of the patch looked at than on the other, and mustn't shade itself (a fine hatching).
+			vec3 alongX = dFdx( shadowCoord.xyz ), alongY = dFdy( shadowCoord.xyz );
+			float turned = alongX.x * alongY.y - alongX.y * alongY.x;
+			vec2 slope = abs( turned ) < 1e-14 ? vec2( 0.0 ) : vec2( alongY.y * alongX.z - alongX.y * alongY.z, alongX.x * alongY.z - alongY.x * alongX.z ) / turned;
+			const float MOST = ${ f( 1.2 / depth ) };
+			float own = min( ( abs( slope.x ) + abs( slope.y ) ) * 0.75 / shadowMapSize.x, MOST * 0.5 );
 			#ifdef USE_REVERSED_DEPTH_BUFFER
 				shadowCoord.z = 1.0 - shadowCoord.z + shadowBias;
+				slope = - slope;
 			#else
 				shadowCoord.z += shadowBias;
 			#endif
 			bool inFrustum = shadowCoord.x >= 0.0 && shadowCoord.x <= 1.0 && shadowCoord.y >= 0.0 && shadowCoord.y <= 1.0;
 			if ( inFrustum && shadowCoord.z <= 1.0 ) {
 
+				shadowCoord.z -= own;
 				float phi = pcssNoise( gl_FragCoord.xy ) * PI2;
 				// What's between here and the sun, round about: how far up it is, on average.
 				float search = ${ f( reach / width ) };
 				float sum = 0.0, found = 0.0;
 				for ( int i = 0; i < ${ blockers }; i ++ ) {
 
-					float d = texture2D( shadowMap, shadowCoord.xy + pcssDisk( i, ${ blockers }, phi ) * search ).r;
+					vec2 off = pcssDisk( i, ${ blockers }, phi ) * search;
+					float d = texture2D( shadowMap, shadowCoord.xy + off ).r;
 					#ifdef USE_REVERSED_DEPTH_BUFFER
 						d = 1.0 - d;
 					#endif
-					if ( d < shadowCoord.z ) { sum += d; found += 1.0; }
+					if ( d < shadowCoord.z + clamp( dot( slope, off ), - MOST, MOST ) ) { sum += d; found += 1.0; }
 
 				}
 				if ( found > 0.0 ) {
@@ -78,11 +88,12 @@ export function softShadows( { width, depth, softness = 0.022, reach = 0.5, bloc
 					float lit = 0.0;
 					for ( int i = 0; i < ${ taps }; i ++ ) {
 
-						float d = texture2D( shadowMap, shadowCoord.xy + pcssDisk( i, ${ taps }, phi + 1.7 ) * blur ).r;
+						vec2 off = pcssDisk( i, ${ taps }, phi + 1.7 ) * blur;
+						float d = texture2D( shadowMap, shadowCoord.xy + off ).r;
 						#ifdef USE_REVERSED_DEPTH_BUFFER
 							d = 1.0 - d;
 						#endif
-						lit += step( shadowCoord.z, d );
+						lit += step( shadowCoord.z + clamp( dot( slope, off ), - MOST, MOST ), d );
 
 					}
 					shadow = lit / ${ f( taps ) };
