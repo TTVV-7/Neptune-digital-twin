@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { labelTexture } from './planes.js';
-import { loadShipArt, shipArt } from './ship-art.js';
+import { loadShipArt, shipArt, shipMaterial } from './ship-art.js';
 import { inShipsBox, shipBearing, shipDetail, shipKind, shipName, shipNow, shipWords } from './ships-rules.js';
 import { seaLevelNow, waterAt, waterAtNow } from './sea.js';
 import { madeUpBoats } from './made-up-rules.js';
@@ -37,6 +37,8 @@ const MOST_AGE = 120;
 const FAR = 25000;
 const NEAR = 15000;
 const MOST = 120;
+// Within this of the camera (m), and 6 of its lengths more, a ship is drawn with its whole model.
+const WHOLE = 250;
 const LABELS = 3;
 const LABEL_FAR = 6000;
 const LABEL_SIZE = 0.085;
@@ -288,16 +290,21 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 	const group = new Group();
 	group.name = 'real-ships';
-	const shipMaterial = new MeshStandardMaterial( { vertexColors: true, roughness: 0.6, metalness: 0.1 } );
+	// (Drawn in code, until the art's in, they've no finish of their own; the art's metal would be black
+	// out here, with no sky for it to shine with.)
+	const plainMaterial = new MeshStandardMaterial( { vertexColors: true, roughness: 0.6, metalness: 0.1 } );
+	const artMaterial = shipMaterial( { metalness: 0.2 } );
 	const shapes = new Map();
 	const shapeOf = ( row, seed ) => {
 
 		const spec = shipKind( row );
-		const key = `${ spec.kind }|${ Math.round( spec.length ) }|${ Math.round( spec.beam ) }`;
+		// (Under way, a sailing boat has its sails set.)
+		const drawn = spec.kind === 'sailing' && ! row[ 12 ] ? { ...spec, kind: 'sailing-up' } : spec;
+		const key = `${ drawn.kind }|${ Math.round( spec.length ) }|${ Math.round( spec.beam ) }`;
 		if ( ! shapes.has( key ) ) {
 
-			const art = shipArt( spec, PAINT[ spec.kind ] );
-			shapes.set( key, art ? { ...art, windows: art.windows.slice( 0, PER_SHIP - 5 ), dot: PAINT[ spec.kind ].dot, spec } : { ...shipModel( spec, seed ), spec } );
+			const art = shipArt( drawn, PAINT[ spec.kind ] );
+			shapes.set( key, art ? { ...art, light: shipArt( drawn, PAINT[ spec.kind ], true ).geometry, windows: art.windows.slice( 0, PER_SHIP - 5 ), dot: PAINT[ spec.kind ].dot, spec } : { ...shipModel( spec, seed ), spec } );
 
 		}
 
@@ -313,6 +320,7 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 				ship.shape = shapeOf( ship.row, ship.seed );
 				ship.mesh.geometry = ship.shape.geometry;
+				ship.mesh.material = ship.shape.light ? artMaterial : plainMaterial;
 
 			}
 
@@ -418,7 +426,7 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 
 				const seed = ( id % 997 ) / 997;
 				const shape = shapeOf( row, seed );
-				const mesh = new Mesh( shape.geometry, shipMaterial );
+				const mesh = new Mesh( shape.geometry, shape.light ? artMaterial : plainMaterial );
 				mesh.matrixAutoUpdate = false;
 				const wake = new Mesh( wakeShape, wakeMaterial );
 				wake.matrixAutoUpdate = false;
@@ -549,6 +557,8 @@ export function createShips( { scene, earth, ellipsoid, camera, daylight, pause,
 				ship.far = far;
 				const shown = far < FAR;
 				ship.mesh.visible = shown;
+				// (Its light model once it's too far off to tell.)
+				if ( ship.shape.light ) ship.mesh.geometry = far > WHOLE + ship.shape.spec.length * 6 ? ship.shape.light : ship.shape.geometry;
 				if ( ! shown ) {
 
 					ship.wake.visible = false;

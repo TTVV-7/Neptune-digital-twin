@@ -1044,7 +1044,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
-			built.colliders.add( buildLandmarks( data, data.landmarks?.every( l => l.code ) ? {} : await loadLandmarks(), { at: built.heightAt } ) );
+			built.colliders.add( buildLandmarks( data, await loadLandmarks( data ), { at: built.heightAt } ) );
 			useFastRaycast( built.colliders );
 
 		} catch ( err ) {

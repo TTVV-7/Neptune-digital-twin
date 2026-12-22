@@ -1,7 +1,7 @@
 import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { buildTunnels } from './tunnels.js';
-import { buildLandmarks } from './landmarks.js';
+import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -466,8 +466,8 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	}
 
-	// Its famous landmarks and long suspension bridges, drawn in code (no models out here).
-	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, {}, { at } ) );
+	// Its famous landmarks and long suspension bridges.
+	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 	return { group, colliders, heightAt: at, footprints };
 
 }
