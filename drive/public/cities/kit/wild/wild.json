@@ -1,0 +1,144 @@
+{
+	"licence": "CC BY 4.0, https://creativecommons.org/licenses/by/4.0/",
+	"changes": "thinned, their pictures made smaller, and only some movements kept",
+	"models": [
+		{
+			"id": "elk",
+			"name": "Realistic Animated Elk 3D Model",
+			"author": "WildMesh 3D",
+			"url": "https://sketchfab.com/3d-models/787834f9caa2474d9f1814b807c072d7"
+		},
+		{
+			"id": "bear",
+			"name": "Realistic Animated Bear 3D Model",
+			"author": "WildMesh 3D",
+			"url": "https://sketchfab.com/3d-models/bffc3c87d2d148ff8533e1cc8a11c9f1"
+		},
+		{
+			"id": "cow",
+			"name": "Farm Cow Animated Dairy cattle",
+			"author": "Rukh3D",
+			"url": "https://sketchfab.com/3d-models/0e780cb5ab6d457198ded7d4e191a03e"
+		},
+		{
+			"id": "elephant",
+			"name": "Elephant",
+			"author": "Rukh3D",
+			"url": "https://sketchfab.com/3d-models/4ae161372d6a4219a87340339d1ffe03"
+		},
+		{
+			"id": "giraffe",
+			"name": "girafe",
+			"author": "Erina eka syaharani",
+			"url": "https://sketchfab.com/3d-models/bcdf8a1419e74e6093df6ce21387cf74"
+		},
+		{
+			"id": "zebra",
+			"name": "Zebra - Rigged",
+			"author": "Noa Seller",
+			"url": "https://sketchfab.com/3d-models/5d6ff2749afc438b9989f91ecb242574"
+		},
+		{
+			"id": "camel",
+			"name": "Camel",
+			"author": "eb78",
+			"url": "https://sketchfab.com/3d-models/99af7daa5baf450ea7b809937937e6d5"
+		},
+		{
+			"id": "hare",
+			"name": "Hare (animated)",
+			"author": "bluekiwi.dog",
+			"url": "https://sketchfab.com/3d-models/948938cd237d49a9868662213fa05543"
+		},
+		{
+			"id": "gull",
+			"name": "Seagull",
+			"author": "Dayvable",
+			"url": "https://sketchfab.com/3d-models/dc42ffc81c86480e9e7f7752fa134174"
+		},
+		{
+			"id": "pigeon",
+			"name": "Pigeon",
+			"author": "FourthGreen",
+			"url": "https://sketchfab.com/3d-models/5884a0f5200c44ceaa7d0399bea577f9"
+		},
+		{
+			"id": "goose",
+			"name": "Canada Goose",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/d32e8f0c49a04dccbfdeb3593649197d"
+		},
+		{
+			"id": "goosefly",
+			"name": "Canada Goose - in Flight",
+			"author": "osuecampus",
+			"url": "https://sketchfab.com/3d-models/25fbbb9e607a4bccb05ae05c08fd0039"
+		},
+		{
+			"id": "dolphin",
+			"name": "Game-Ready dolphin (Swimming)",
+			"author": "Allie2k",
+			"url": "https://sketchfab.com/3d-models/b621ec8894734bc79c04338edff3cd0d"
+		},
+		{
+			"id": "orca",
+			"name": "ORCA",
+			"author": "Cenker Turhan",
+			"url": "https://sketchfab.com/3d-models/db32f6164828462eaf8d3fe87c0aad85"
+		},
+		{
+			"id": "humpback",
+			"name": "Humpback Whale (Swimming)",
+			"author": "Connlan_Immure",
+			"url": "https://sketchfab.com/3d-models/f4912be9163a4f45b2480df8ccb8b2c6"
+		},
+		{
+			"id": "shark",
+			"name": "Great White Shark",
+			"author": "Mateus Schwaab",
+			"url": "https://sketchfab.com/3d-models/e4f107a6d87b424fb165aba9a53d0665"
+		},
+		{
+			"id": "turtle",
+			"name": "Sea Turtle",
+			"author": "Eloi",
+			"url": "https://sketchfab.com/3d-models/23dcb315dea44f5082b020b04710bd31"
+		},
+		{
+			"id": "seal",
+			"name": "Aniamted Seal",
+			"author": "igor-lir",
+			"url": "https://sketchfab.com/3d-models/28d9c15e455b4bbca3843ca1a3629b76"
+		},
+		{
+			"id": "tuna",
+			"name": "Tuna Fish",
+			"author": "GoldenZtuff",
+			"url": "https://sketchfab.com/3d-models/642c6515d893474a8fc8f129491efcac"
+		},
+		{
+			"id": "perch",
+			"name": "Fish",
+			"author": "rkuhlf",
+			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
+		},
+		{
+			"id": "clownfish",
+			"name": "Fish",
+			"author": "rkuhlf",
+			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
+		},
+		{
+			"id": "herring",
+			"name": "Fish",
+			"author": "rkuhlf",
+			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
+		},
+		{
+			"id": "tang",
+			"name": "Fish",
+			"author": "rkuhlf",
+			"url": "https://sketchfab.com/3d-models/5a2b7976ef5c44658de22e98bf381277"
+		}
+	]
+}
