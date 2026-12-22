@@ -70,6 +70,9 @@ const icon = id => async () => {
 
 };
 
+// A streetcar a city's known by (city/streetcars.js), in one of its colours.
+const streetcar = ( name, colour = 0xffffff ) => async () => new Group().add( new Mesh( ( await import( '/src/drive-app/city/streetcars.js' ) ).streetcar( name ).geometry, new MeshStandardMaterial( { vertexColors: true, color: colour, roughness: 0.7 } ) ) );
+
 const pets = ( level, wear, art = false ) => async () => {
 
 	const { petsArt } = await import( '/src/drive-app/pets.js' );
@@ -146,6 +149,7 @@ const codeRocket = () => {
 };
 
 export const BUILDS = {
+	'cable-car': streetcar( 'cable' ), 'pcc': streetcar( 'pcc', 0x2f6b45 ),
 	'rocket-code': codeRocket,
 	'art-rocket': async () => {
 

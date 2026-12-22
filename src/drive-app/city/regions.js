@@ -15,6 +15,7 @@
 //   typical           height (m) where the map has none, for a building that isn't a house
 //   fronts            its street fronts are built out from the wall (fronts.js); gables: { style: [ how many of ten, pitch ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
+//   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
@@ -68,7 +69,8 @@ export const REGIONS = {
 			sf_flats: [ '#e6dcc6', '#d9c8a8', '#c9a27e', '#ddd3c0', '#b98a6c', '#efe8d8', '#a9705a', '#cfc4b0', '#e2d2b0', '#d6b894', '#9c6650' ],
 			loft: [ ...LIMESTONE, ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], deco: [ ...LIMESTONE, '#e9e2d2', '#d8ccb4', '#c9b79c', '#efe9dc' ], ribbon: [ '#e4e1da', '#d9d5cb', '#c9b79c', '#e9e9e6', '#cfcac0', '#a4a7a8' ],
 			granite: [ '#8f6f64', '#a8938a', '#8f8a86', '#c2a795', '#b7b1a8', '#77716e' ], mies: [ '#2a2724', '#33302c', '#23262a', '#5b5f62' ], piers_glass: [ '#e8e2d6', '#d8d0c0', '#efeae0', '#cfc6b6' ], concrete_office: [ '#dad7d0', '#e6e2d9', '#c9c6be' ] },
-		accents: [ '#7a2a26', '#24405a', '#2f4f40', '#3a2f2a', '#8a5a34', '#1f2226', '#5b6f7a', '#b98f3e' ], roof: {}, gables: { victorian: [ 4, 0.95 ] }, typical: 10, eaves: 0.32, fronts: true,
+		accents: [ '#7a2a26', '#24405a', '#2f4f40', '#3a2f2a', '#8a5a34', '#1f2226', '#5b6f7a', '#b98f3e' ], roof: {}, gables: { victorian: [ 4, 0.95 ] }, works: [ 'loft' ], typical: 10, eaves: 0.32, fronts: true,
+		crooked: { name: 'Lombard Street', in: [ 37.8018, - 122.41975, 37.8025, - 122.41795 ], width: 4.6, deep: 8.5 },
 		shopStreets: /^(grant|stockton|columbus|haight|castro|valencia|mission|24th|market|polk|union|chestnut|fillmore|clement|irving|geary|powell|broadway|hayes|divisadero|judah|taraval|noriega|west portal|balboa|kearny|sutter|post|bush|ocean|san bruno|3rd|third|18th|16th|jackson|washington|waverly|ellis|eddy|turk|larkin|hyde|van ness|lombard|beach|jefferson|bay|green|vallejo) /i,
 	},
 	// The rest of New York: rows of brick and brownstone, wooden houses, brick blocks of flats, a tower here and there.
@@ -351,6 +353,8 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
 	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
+	// (`works`: what a city's garages and warehouses are in its streets, in place of tin sheds.)
+	else if ( made === 'industrial' && r.works ) style = pick( r.works, h >>> 3 );
 	else if ( FIXED.has( made ) ) return { style: made, colour: null, house: false, pitched: null };
 	else if ( top >= 40 ) style = likely( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
 	else if ( top >= 22 ) style = likely( r.mid, h >>> 3 );

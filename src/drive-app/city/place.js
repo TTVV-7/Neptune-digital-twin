@@ -507,6 +507,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	icons.splice( 0, icons.length, ...icons.filter( icon => inFrame( icon.e, icon.n ) ) );
 	// Buildings: a building mapped as parts is drawn as its parts.
 	const buildings = [], styles = region ? [] : STYLES, part_ = REGIONS[ region ];
+	let hoodAt = null;	// (What a spot's neighbourhood does its own way: real-looks.js.)
 	const styleIndex = name => { const i = styles.indexOf( name ); return i < 0 ? styles.push( name ) - 1 : i; };
 	const records = new Map();	// a building's, by its entry: what the map said of it (pylons() wants to know)
 	const homes = [];	// the houses' numbers: which way they face is worked out when the streets are in
@@ -617,6 +618,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
 		// its neighbourhood's ways for the rest.
 		const known = photographed ? matchLooks( photographed, whole, project ) : null;
+		hoodAt = known?.hoodAt;
 		const ofRow = new Map();
 		if ( onRecord.size ) found.forEach( ( { p }, i ) => { const record = party[ i ] && onRecord.get( p.building_id ?? p.id ); if ( record?.style && ! ofRow.has( root( i ) ) ) ofRow.set( root( i ), { ...record, roof: 1 } ); } );
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
@@ -831,7 +833,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( floor > 0 || top < 35 || ! part_.house.concat( 'sf_flats' ).includes( styles[ style ] ) ) continue;
 			let twice = 0;
 			for ( let i = 0; i < ring.length; i += 2 ) { const j = ( i + 2 ) % ring.length; twice += ring[ i ] * ring[ j + 1 ] - ring[ j ] * ring[ i + 1 ]; }
-			const turn = Math.sign( twice || 1 ), fronts = [];
+			const turn = Math.sign( twice || 1 ), fronts = [], shops = hoodAt?.( ring[ 0 ] / 10, ring[ 1 ] / 10 )?.shops;	// (Some parts of a city have them on every street.)
 			for ( let i = 0; i < ring.length; i += 2 ) {
 
 				const j = ( i + 2 ) % ring.length, ax = ring[ i ] / 10, ay = ring[ i + 1 ] / 10, ex = ring[ j ] / 10 - ax, ey = ring[ j + 1 ] / 10 - ay, l = Math.hypot( ex, ey );
@@ -849,7 +851,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				}
 
 				if ( ! found_ || best > 14 || hidden( x + nx * 0.4, y + ny * 0.4, found_[ 0 ], found_[ 1 ] ) ) continue;
-				fronts.push( i / 2, Math.round( best * 10 ), found_[ 2 ][ 5 ] ? 1 : 0 );
+				fronts.push( i / 2, Math.round( best * 10 ), found_[ 2 ][ 5 ] || shops ? 1 : 0 );
 
 			}
 
@@ -1029,6 +1031,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 
 	progress( 0.62, 'Laying the streets' );
+	const crooked = [];	// (A street that winds between flowerbeds: regions.js's `crooked`.)
+	const winds = ( p, piece ) => {
+
+		if ( ! part_?.crooked || nameOf( p ) !== part_.crooked.name ) return false;
+		const [ s, w, n, e ] = part_.crooked.in, [ lat, lon ] = unproject( ...piece[ piece.length >> 1 ] );
+		return lat > s && lat < n && lon > w && lon < e;
+
+	};
 	const shopRoads = new Set();	// (Those with shops along them, by regions.js's shopStreets.)
 	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [];
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
@@ -1196,6 +1206,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( oneway < 0 ) piece.reverse();
 			pieceOf[ roads.length ] = way;
 			if ( part_?.shopStreets?.test( `${ nameOf( p ) } ` ) ) shopRoads.add( roads.length );
+			if ( winds( p, piece ) ) { width = part_.crooked.width; crooked.push( dm( piece ) ); }
 			roads.push( [ dm( piece ), width, cls ] );
 			// (What runs along it: street-section.js. Its line's been turned round to run with a one-way street's traffic.)
 			const section = survey && width >= 6 ? sectionFor( survey.line, width, { along: oneway < 0 ? ! survey.along : survey.along, oneway: !! oneway } ) : null;
@@ -1211,7 +1222,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 					const away = Math.hypot( sight.e - mx, sight.n - my ), toward = Math.atan2( sight.e - mx, sight.n - my ), cos = Math.cos( toward - heading * Math.PI / 180 );
 					if ( ! oneway && cos < 0 ) heading += heading > 0 ? - 180 : 180;
-					d = 1.5 * Math.abs( away - Math.max( 70, sight.reach * 3.4 ) ) + 300 * ( 1 - ( oneway ? cos : Math.abs( cos ) ) ) + ( mapped >= 6 ? 0 : 150 );
+					d = 1.5 * Math.abs( away - Math.max( 70, sight.far ?? sight.reach * 3.4 ) ) + 300 * ( 1 - ( oneway ? cos : Math.abs( cos ) ) ) + ( mapped >= 6 ? 0 : 150 );
 
 				}
 				startSpots.push( { d, at: [ + mx.toFixed( 1 ), + my.toFixed( 1 ) ], heading } );
@@ -1979,7 +1990,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ) },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances, ...kept && { trees, street },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: gone.size ? roads.filter( road => ! gone.has( road ) ) : roads, lanes, crosswalks, rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ] } ) ), props, named_roads: {}, bridges: suspended, under, entrances, ...kept && { trees, street },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };

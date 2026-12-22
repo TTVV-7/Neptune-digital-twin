@@ -54,10 +54,10 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	}
 
 	const hoods = [];
-	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass' ];
+	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass', 'works' ];
 	for ( const { name, ring, look } of existsSync( join( folder, 'hoods.mjs' ) ) ? ( await import( pathToFileURL( join( folder, 'hoods.mjs' ) ).href ) ).default : [] ) {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! lists.includes( k ) && k !== 'paint' );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! lists.includes( k ) && ! [ 'paint', 'gables', 'shops' ].includes( k ) );
 		if ( odd.length || other.length ) { bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` ); continue; }
 		hoods.push( { ring: ring.flat().map( v => + v.toFixed( 5 ) ), look } );
 

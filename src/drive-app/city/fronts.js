@@ -221,7 +221,7 @@ export function raiseFront( ctx, a, b, street ) {
 
 		}
 
-		if ( shop || street.room < 1.6 || TOUCH || chance( index, 5 ) < 0.35 ) return;
+		if ( shop || ! house || street.room < 2 || TOUCH || chance( index, 5 ) < 0.35 ) return;
 		// (One hedge to each gap between the ways in, as deep as a metre and a bit.)
 		const back = street.room - 0.35, deep = Math.min( back, 1 );
 		let u0 = 0.15;

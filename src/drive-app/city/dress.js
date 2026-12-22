@@ -94,7 +94,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
-	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
+	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { crooked: city.crooked, skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;

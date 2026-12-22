@@ -8,6 +8,7 @@ import { FENCE_STYLES } from './fences.js';
 import { bush, paintedMaterial } from './bushes.js';
 import { LEAVES } from './foliage.js';
 import { taken } from './lists.js';
+import { flowerbeds } from './flowerbeds.js';
 import { whole } from './slices.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
@@ -291,6 +292,7 @@ function makeBuildingTest( footprints ) {
  * @param extras make-extras.py's file
  * @param at the ground's height at (east, north)
  * @param footprints build.js's footprints (`house` ones get a yard)
+ * @param shopBy (east, north) => true right before a shop, crooked place.js's (flowerbeds.js)
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
@@ -298,7 +300,7 @@ function makeBuildingTest( footprints ) {
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, shopBy = null, skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -559,12 +561,22 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 	const yardTrees = [];
 	// What's laid on the yards' ground, for grass.js to keep off: [ east, north, heading, across, along ].
 	const paving = [];
+	// The beds a street winds between (flowerbeds.js).
+	if ( crooked ) {
+
+		const beds = flowerbeds( crooked, { roadsNear, built: ( x, y ) => built( x, y, null, 0.3 ), few: TOUCH } );
+		for ( const [ x, y, heading, thick, tall, length ] of beds.hedges ) panel( 'hedge', x, at( x, y ) - 0.25, y, heading, thick, tall + 0.25, length, FENCE_STYLES.hedge.colours[ Math.abs( Math.round( x / 9 ) ) % 3 ] );
+		for ( const [ x, y, r, tall, hex ] of beds.shrubs ) shrub.add( x, at( x, y ) - 0.12, y, x * 7, 0, r, tall, r, hex );
+		yield;
+
+	}
+
 	let turn = 0;
 	for ( const f of footprints ?? [] ) {
 
 		if ( ++ turn % 8 === 0 ) yield;
 		if ( f.laid ) paving.push( ...f.laid );
-		for ( const [ x, y, foot, heading, thick, tall, length ] of f.hedges ?? [] ) if ( ! roadsNear( x, y ) && ! built( x, y, null, 0.2 ) ) panel( 'hedge', x, foot - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15, length, pick( FENCE_STYLES.hedge.colours, f.index, 19 ) );
+		for ( const [ x, y, foot, heading, thick, tall, length ] of f.hedges ?? [] ) if ( ! shopBy?.( x, y ) && ! roadsNear( x, y ) && ! built( x, y, null, 0.2 ) ) panel( 'hedge', x, foot - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15, length, pick( FENCE_STYLES.hedge.colours, f.index, 19 ) );
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
 		const c = f.p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( f.p.length );
 		if ( skip?.( c.x, c.y ) ) continue;
