@@ -29,7 +29,8 @@ export function createGuard( told = () => {} ) {
 
 // Where the ride is, kept every few seconds in the tab while driving and let go when the page is left the
 // usual way. Still there as the page opens: the last one didn't leave, it was killed. An iPhone's Safari
-// does that when a page takes too much memory, and opens it again by itself.
+// does that when a page takes too much memory, and opens it again by itself. (With nothing driven yet,
+// `where` says only { waiting: the city's id }: opening a big one is when most memory's taken.)
 const SPOT = 'world-drive.city-spot', KILLS = 'world-drive.city-killed';
 // Older than this (ms), it's a tab come back to much later: from the start, as asked for.
 const FRESH = 30 * 60000;
@@ -48,8 +49,8 @@ export function lastSpot( { storage, href, now = Date.now() } ) {
 
 	} catch { /* private mode */ }
 
-	const back = !! kept && now - kept.at < FRESH && kept.href === href && !! kept.here;
-	return { here: back ? kept.here : null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills };
+	const same = !! kept && now - kept.at < FRESH && kept.href === href, waiting = kept?.here?.waiting;
+	return { here: same && Number.isFinite( kept.here?.lat ) ? kept.here : null, waiting: same && waiting || null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills };
 
 }
 

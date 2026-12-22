@@ -120,7 +120,14 @@ const sunOffset = lights.sun.position.clone().normalize().multiplyScalar( 140 );
 // (Back from a page the browser killed, hold-up.js: at the same spot, before anything reads the address.)
 const tabStore = ( () => { try { return globalThis.sessionStorage; } catch { return null; } } )();
 const lastPage = lastSpot( { storage: tabStore, href: location.href } );
-if ( lastPage.here ) history.replaceState( null, '', carryOn( new URL( location.href ), lastPage.here ) );
+if ( lastPage.here ) history.replaceState( null, '', carryOn( new URL( location.href ), lastPage.here, { small: touch && lastPage.killed } ) );
+else if ( touch && lastPage.killed && lastPage.waiting ) {
+
+	// (Closed while a whole listed city was opening: the phone can't hold it. A small one, round its first start.)
+	const big = CITIES.find( c => c.id === lastPage.waiting );
+	if ( big?.near ) history.replaceState( null, '', carryOn( new URL( location.href ), { lat: big.near[ 0 ], lon: big.near[ 1 ], heading: 0, city: big.id, name: big.name }, { small: true } ) );
+
+}
 const params = new URLSearchParams( location.search );
 if ( params.get( 'haze' ) !== '0' ) heightHaze( { sun: facadeSun, thickness: touch ? 0.55 : 0.75 } );
 // The lamps', shopfronts' and headlights' light after dark (lighting.js), on every device too.
@@ -1528,7 +1535,8 @@ else if ( touch && lastPage.killed ) quality.set( Math.max( 3, quality.level ) )
 const spotNow = () => {
 
 	const here = game.here();
-	return here && city ? { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 } : null;
+	if ( ! here || ! city ) return { waiting: city?.spec.id ?? $( 'city' ).value };
+	return { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
 
 };
 keepSpot( { storage: tabStore, where: spotNow } );
@@ -1539,7 +1547,8 @@ if ( lastPage.killed ) {
 
 }
 watchGraphics( renderer.domElement, {
-	where: spotNow,
+	where: () => { const here = spotNow(); return here.waiting ? null : here; },
+	small: touch,
 	lighter: () => { if ( touch ) try { localStorage.setItem( QUALITY_KEPT, Math.min( PHONE_STEPS.length, Math.max( 3, quality.level + 1 ) ) ); } catch { /* private mode */ } },
 } );
 

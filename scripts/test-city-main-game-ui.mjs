@@ -331,11 +331,13 @@ test( 'on a phone, the menu has its rides to tap and Drive in reach, with nothin
 				keys: [ ...document.querySelectorAll( 'kbd' ) ].filter( k => k.offsetWidth ).length,
 				// (Under 16 px, iOS zooms the page in on the box and leaves it there.)
 				small: [ ...document.querySelectorAll( '#menu select, #menu input[type="search"]' ) ].filter( f => f.offsetWidth && parseFloat( getComputedStyle( f ).fontSize ) < 16 ).length,
-				rides: [ ...document.querySelectorAll( '#rides button' ) ].filter( b => b.offsetHeight >= 44 ).length,
+				// (The ones to be won come after these, marked locked.)
+				rides: [ ...document.querySelectorAll( '#rides button:not( .locked )' ) ].filter( b => b.offsetHeight >= 44 ).length,
+				short: [ ...document.querySelectorAll( '#rides button' ) ].filter( b => b.offsetHeight < 44 ).length,
 			};
 
 		} );
-		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3 }, `the menu at ${ size }` );
+		assert.deepEqual( seen, { drive: true, menu: true, keys: 0, small: 0, rides: 3, short: 0 }, `the menu at ${ size }` );
 		await shot( phone, `phone-menu-${ size }` );
 
 	} );

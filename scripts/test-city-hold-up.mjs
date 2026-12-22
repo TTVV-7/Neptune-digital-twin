@@ -29,12 +29,12 @@ test( 'a part of the frame that throws is told of once, and what comes after sti
 
 const HREF = 'https://worlddrive.app/city/?place=40.71278,-74.00597&name=New+York&go=1';
 const HERE = { lat: 40.7, lon: - 74, heading: 90, east: 120.4, north: - 300, place: true, inside: true, ride: 'go-kart' };
-function tab( { hidden = false } = {} ) {
+function tab( { hidden = false, here = HERE } = {} ) {
 
 	const doc = new EventTarget(), page = new EventTarget(), storage = store();
 	Object.defineProperty( doc, 'hidden', { get: () => hidden } );
 	page.location = { href: HREF };
-	const stop = keepSpot( { storage, where: () => HERE, every: 1e6, now: () => 1000, page, doc } );
+	const stop = keepSpot( { storage, where: () => here, every: 1e6, now: () => 1000, page, doc } );
 	doc.dispatchEvent( new Event( 'visibilitychange' ) );
 	stop();
 	return { storage, page };
@@ -44,17 +44,19 @@ function tab( { hidden = false } = {} ) {
 test( 'a page killed mid-drive comes back to its spot, and is counted; one left the usual way isn\'t', () => {
 
 	const { storage } = tab();
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, killed: true, kills: 1 } );
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, killed: false, kills: 1 } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1 } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1 } );
 	const left = tab();
 	left.page.dispatchEvent( new Event( 'pagehide' ) );
-	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0 } );
 	// Let go of while another app was open: back to the spot, but no crash. Another place asked for: that one.
-	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0 } );
 	assert.equal( lastSpot( { storage: tab().storage, href: 'https://worlddrive.app/city/', now: 5000 } ).here, null );
 	assert.equal( lastSpot( { storage: tab().storage, href: HREF, now: 1e9 } ).here, null );
+	// Closed while it was still opening: which city it was, and no spot to go back to.
+	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1 } );
 	// No storage at all (private mode).
-	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0 } );
 	for ( const key of [ 'page_killed', 'script_failed' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
 
 } );
@@ -69,6 +71,11 @@ test( 'carrying on opens City Drive, never the globe, whatever the address had b
 	assert.deepEqual( [ past.pathname, past.searchParams.get( 'place' ), past.searchParams.get( 'at' ) ], [ '/city/', '40.70000,-74.00000', '0,0,90' ] );
 	assert.equal( new URL( carryOn( new URL( lost ), null ) ).pathname, '/city/' );
 	assert.equal( carryOn( new URL( HREF ), null ), HREF );
+	// A whole listed city: the same spot in it, or on a phone that couldn't hold it, a small place round there.
+	const listed = new URL( 'https://worlddrive.app/city/?city=vancouver' ), downtown = { ...HERE, place: false, city: 'vancouver', name: 'Vancouver' };
+	const whole = new URL( carryOn( new URL( listed ), downtown ) ).searchParams, small = new URL( carryOn( new URL( listed ), downtown, { small: true } ) ).searchParams;
+	assert.deepEqual( [ whole.get( 'city' ), whole.get( 'at' ), whole.get( 'place' ) ], [ 'vancouver', '120,-300,90', null ] );
+	assert.deepEqual( [ small.get( 'city' ), small.get( 'at' ), small.get( 'place' ), small.get( 'name' ), small.get( 'go' ) ], [ null, '0,0,90', '40.70000,-74.00000', 'Vancouver', '1' ] );
 	assert.match( readFileSync( new URL( '../src/drive-app/city/main.js', import.meta.url ), 'utf8' ), /replaceState\( null, '', `\/city\/\?/ );
 
 } );
