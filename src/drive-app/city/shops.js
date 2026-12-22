@@ -8,7 +8,7 @@ import { hash, regionOf, streetFronts } from './shop-fronts.js';
 import { blank, ready, roomPictures } from './shop-rooms.js';
 import { SIGN_PLACES } from './signs.js';
 import { FRONT_RULES } from './york-fronts.js';
-import { buildYorkShops } from './york-shops.js';
+import { buildYorkShops, yorkShops } from './york-shops.js';
 
 // Shopfronts at street level: each named shop, cafe, restaurant or bar (a listed city's from
 // OpenStreetMap: scripts/make-shops.py, <city>.shops.json, on the wall nearest to it; a built place's
@@ -897,5 +897,12 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 		// Where each one's light falls: the sidewalk a metre and a half before it.
 		lights: list.map( ( { at: [ e, n ], out: [ x, y ], width } ) => [ e + x * 1.5, n + y * 1.5, width ] ),
 	};
+
+}
+
+// The same a part at a time, for a square set out under a drive (slices.js): New York's, with thousands to place.
+export function* shopParts( shops, footprints, at, options ) {
+
+	return FRONT_RULES[ options.place?.region ] ? yield* yorkShops( shops, footprints, at, { ...options, bits: true } ) : buildShops( shops, footprints, at, options );
 
 }

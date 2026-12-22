@@ -19,7 +19,7 @@ import { buildModels } from './models.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
-import { buildShops } from './shops.js';
+import { shopParts } from './shops.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
@@ -133,7 +133,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	parent.add( group );
 	const steps = [
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, dx, dy } ) ) ],
-		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
+		[ 'shops', shops => put( 'shops', shops, shadows ), shopParts( null, footprints, at, { place: city, small } ) ],
 		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip } ) ) ],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
@@ -160,11 +160,13 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );
 
 	};
-	for ( const [ name, build ] of steps ) {
+	for ( const [ name, build, parts ] of steps ) {
 
-		// (One that fails is left out, and the rest go on.)
+		// (One that fails is left out, and the rest go on. `parts`: what takes a few goes to work out, a few milliseconds at a time.)
+		let ready = null;
+		if ( parts ) try { ready = await slowly( parts, { run: work => step( name, work ), pause } ); if ( ! ready ) { made.dispose(); return null; } } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); continue; }
 		smash.kept = things;
-		try { step( name, () => smashWith( smash, build ) ); } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); } finally { smash.kept = null; }
+		try { step( name, () => smashWith( smash, () => build( ready ) ) ); } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); } finally { smash.kept = null; }
 		if ( ! await pause() ) { made.dispose(); return null; }
 
 	}

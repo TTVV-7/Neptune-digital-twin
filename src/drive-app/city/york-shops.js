@@ -258,7 +258,8 @@ class GlassPen extends Pen {
 /** As shops.js's buildShops, all at once; yorkShops is the same a part at a time (slices.js). */
 export const buildYorkShops = ( ...of ) => whole( yorkShops( ...of ) );
 
-export function* yorkShops( shops, footprints, at, { place, small = SMALL } = {} ) {
+// ( `bits`: the first of them too are drawn a few at a time, the ride being under way. )
+export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits = false } = {} ) {
 
 	const { region } = place, rules = FRONT_RULES[ region ];
 	const group = new Group();
@@ -325,7 +326,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL } = {}
 
 	// The slots nobody's in.
 	const spare = Array.from( { length: kept }, ( _, i ) => kept - 1 - i ), spareNear = Array.from( { length: close }, ( _, i ) => close - 1 - i );
-	let last = - Infinity, first = true;
+	let last = - Infinity, first = ! bits;
 	const coming = [], closer = [];
 	const near = [], sphere = new Sphere();
 	// The fronts nearest `position` (a Vector3 in the scene): looked for twice a second, and drawn a few at a
