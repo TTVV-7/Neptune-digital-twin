@@ -30,6 +30,8 @@ const OFF_ROAD_FOR = 10;
 const JUMP_FOR = 0.6;
 const STILL_FOR = 10;
 const PLANE_AFTER = 120;
+// Only what's needed to get going is told before this much driving (s): the goal's to be seen.
+const SETTLED = 40;
 
 // The hints. text: by what's played with, a {key} drawn as a key or a button; text.why has another
 // opening for each reason. ready( s ): it's useful now; keep( s ): still useful while it's up;
@@ -47,14 +49,15 @@ export const HINTS = [
 		ready: s => s.speed > 3 && ! s.plane, keep: s => s.speed > 1 && ! s.plane, done: s => s.steer > 0.3 && s.speed > 2,
 	},
 	{
-		id: 'look', need: 0, stay: 10,
-		text: { keys: 'Drag with the mouse to look around', touch: 'Swipe the view to look around', pad: 'Look around with the right stick' },
-		ready: () => true, keep: () => true, done: s => s.looked,
-	},
-	{
 		id: 'boost', need: 0.4, stay: 10,
 		text: { keys: 'Hold {Shift} to boost', touch: 'Hold {BOOST} to go faster', pad: 'Hold {B} to boost' },
 		ready: s => s.speed > 8 && s.gauge > 0.3 && s.air === 0 && ! s.plane, keep: s => s.speed > 4 && ! s.plane, done: s => s.boosting && ! s.plane,
+	},
+	{
+		id: 'look', need: 0, stay: 10,
+		text: { keys: 'Drag with the mouse to look around', touch: 'Swipe the view to look around', pad: 'Look around with the right stick' },
+		// (Not in the first moments: there's something to smash.)
+		ready: s => s.driven > SETTLED, keep: () => true, done: s => s.looked,
 	},
 	{
 		id: 'drift', need: 0.3, stay: 14,
@@ -386,8 +389,10 @@ export const KEYS = [
 		[ '{H}', '{Horn}', '{LB}', 'horn' ],
 		[ '{M}', '{Small map}', '{View}', 'map: go anywhere' ],
 		[ '{U}', '{Percent on the map}', null, 'the city from above, your streets lit' ],
+		[ '{K}', '{Workshop}', null, 'the Workshop: build with what you smash' ],
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],
+		[ '{J}', '{Look}', null, 'how the city is drawn' ],
 		[ '{?}', null, null, 'this list' ],
 		[ '{Esc}', '{Menu}', '{Menu}', 'menu' ],
 	] ],
@@ -401,7 +406,7 @@ const PAD_NAMES = {
 };
 // On a phone, walking, the horn, the weather and the time can be in a drawer behind a "..." button,
 // and the rest be icons: said so where they are.
-const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time' };
+const IN_TRAY = { Look: '#look', Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time' };
 function named( text, input ) {
 
 	if ( input === 'keys' ) return text;

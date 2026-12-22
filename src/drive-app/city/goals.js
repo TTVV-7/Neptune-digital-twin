@@ -24,7 +24,11 @@ const s = n => n === 1 ? '' : 's';
 // or best: the most of one thing in one go), and what the city needs for it to be asked (needs).
 export const KINDS = {
 	parked: { steps: [ 5, 12, 25 ], text: n => `Smash ${ n } parked cars`, add: e => e.kind === 'hit' && ( e.name === 'Parked car' || e.name === 'Parked truck' ) ? 1 : 0, needs: 'parked' },
-	street: { steps: [ 15, 40, 90 ], text: n => `Knock over ${ n } things`, add: e => e.kind === 'hit' && ! /^(Wall|Window)/.test( e.name ) ? 1 : 0 },
+	street: { steps: [ 8, 40, 90 ], text: n => `Knock over ${ n } things`, add: e => e.kind === 'hit' && ! /^(Wall|Window|Through)/.test( e.name ) ? 1 : 0, needs: 'things' },
+	// With the wrecking ram on, lent or built (workshop.js).
+	through: { steps: [ 1, 3, 8 ], text: n => n === 1 ? 'Drive through a building' : `Drive through ${ n } buildings`, add: e => e.kind === 'hit' && e.name === 'Through a building' ? 1 : 0, needs: 'ram' },
+	// The Workshop's next fitting: `item` is { name, have, need, ready }, looked at as it's shown.
+	build: { steps: [ 1, 1, 1 ], item: true, text: ( n, place, item ) => `Build a ${ item.name.toLowerCase() }`, add: e => e.kind === 'built' ? 1 : 0, needs: 'build' },
 	air: { steps: [ 2, 3, 4.5 ], text: n => `Stay in the air for ${ n } seconds`, best: e => e.kind === 'air' ? e.seconds : 0, unit: 's' },
 	flip: { steps: [ 1, 3, 6 ], text: n => `Land ${ n === 1 ? 'a flip or a roll' : `${ n } flips or rolls` }`, add: e => e.kind === 'trick' ? turnsOver( e.name ) : 0 },
 	fast: { steps: [ 120, 160, 200 ], text: n => `Hit ${ n } km/h`, best: e => e.kind === 'speed' ? e.kmh : 0, unit: 'km/h' },
@@ -35,13 +39,14 @@ export const KINDS = {
 	reach: { steps: [ 1, 1, 1 ], place: true, text: ( n, place ) => place.name ? `Find ${ place.name }` : 'Drive to the blue beam', add: e => e.kind === 'there' ? 1 : 0, needs: 'places' },
 	race: { steps: [ 1, 1, 1 ], place: true, timed: true, text: ( n, place ) => `Race to ${ place.name || 'the blue beam' }`, add: e => e.kind === 'there' ? 1 : 0, needs: 'places' },
 };
-// The order they come in the first time: something to hit first, then somewhere to go.
-const FIRST = [ 'parked', 'reach', 'air', 'street', 'race', 'fast', 'lose' ];
+// The order they come in the first time, which is what City Drive is: go through a wall with the ram
+// that's lent, knock things over, build your own from them, and then somewhere to go.
+const FIRST = [ 'through', 'street', 'build', 'parked', 'reach', 'air', 'race', 'fast', 'lose' ];
 
 // has( need ): whether the city here has what a kind needs ('parked', 'stunts', 'police',
-// 'places'); pickPlace( { timed } ): somewhere to go, { name, east, north, away (m) }, or null;
+// 'places', 'things', 'ram', 'build'); nextBuild(): what 'build' is for, or null; pickPlace( { timed } ): somewhere to go, { name, east, north, away (m) }, or null;
 // saved: what save() gave, from an earlier visit; random: 0 to 1.
-export function createGoals( { has = () => true, pickPlace = () => null, saved = null, random = Math.random } = {} ) {
+export function createGoals( { has = () => true, pickPlace = () => null, nextBuild = () => null, saved = null, random = Math.random } = {} ) {
 
 	const done = {};
 	for ( const id of Object.keys( KINDS ) ) done[ id ] = Math.max( 0, Math.floor( Number( saved?.done?.[ id ] ) || 0 ) );
@@ -58,9 +63,11 @@ export function createGoals( { has = () => true, pickPlace = () => null, saved =
 		const step = Math.min( 3, done[ id ] + 1 );
 		const place = kind.place ? pickPlace( { timed: !! kind.timed } ) : null;
 		if ( kind.place && ! place ) return null;
+		const item = kind.item ? nextBuild() : null;
+		if ( kind.item && ! item ) return null;
 		const target = kind.steps[ step - 1 ];
 		return {
-			id, step, target, place, count: 0, pay: PAY[ step ], unit: kind.unit ?? '', text: kind.text( target, place ),
+			id, step, target, place, item, count: 0, pay: PAY[ step ], unit: kind.unit ?? '', text: kind.text( target, place, item ),
 			left: kind.timed ? Math.max( RACE.least, Math.round( place.away * RACE.each ) ) : null,
 		};
 
@@ -155,6 +162,7 @@ export function progressText( goal, away = null ) {
 
 	}
 
+	if ( goal.item ) return goal.item.ready ? 'ready' : `${ goal.item.have } / ${ goal.item.need }`;
 	// (Once is once: no count.)
 	if ( goal.target === 1 ) return '';
 	const shown = Number.isInteger( goal.target ) && goal.unit !== 'km' ? Math.floor( goal.count ) : Math.floor( goal.count * 10 ) / 10;

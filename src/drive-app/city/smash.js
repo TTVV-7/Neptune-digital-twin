@@ -245,7 +245,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 		if ( flying.size > MOST ) for ( const piece of flying ) if ( piece.body ) { clear( piece ); break; }
 
 		if ( vehicle ) crash.burst( { at: body.position.clone(), push: velocity.clone().setY( 0 ), paint: new Color( hex ), floor: spot.y, hard: fast > 40, bus: item.name === 'truck' } );
-		if ( Number.isFinite( car.speed ) ) car.speed *= 1 - loss;
+		if ( Number.isFinite( car.speed ) ) car.speed *= 1 - loss * ( car.power?.loss ?? 1 );
 		if ( points ) onScore( label, points ), api.hits ++;
 
 	}

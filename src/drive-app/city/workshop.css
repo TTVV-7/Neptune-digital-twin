@@ -1,0 +1,98 @@
+/* The Workshop (workshop.js): its sheet, in the "You" sheet's look (you.css has the colours), and the
+   line under the goal that says what's just been picked up. */
+
+[data-material='wood'] { --stuff: #d9a066; }
+[data-material='metal'] { --stuff: #a9bccb; }
+[data-material='stone'] { --stuff: #d4c7ae; }
+
+#haul {
+	display: flex;
+	gap: 12px;
+	margin: 0;
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: rgba( 10, 14, 22, 0.66 );
+	font: 700 13px/1.3 var( --font );
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+
+#haul[hidden] { display: none; }
+#haul span { color: var( --stuff ); }
+#haul small { font-size: 11px; color: rgba( 255, 255, 255, 0.72 ); }
+
+/* The ram that's lent for a first minute, and what's left of it. */
+#loan { margin: 0; padding: 4px 12px; border-radius: 999px; background: #ff7a1a; color: #1a0d00; font: 800 13px/1.3 var( --font ); white-space: nowrap; }
+#loan[hidden] { display: none; }
+#loan b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+
+/* On a phone, down the left edge under what's said (the hints, the police), over the stick. */
+body.touch #haul:not( [hidden] ) {
+	top: calc( var( --say ) + 50px );
+	left: var( --l );
+	z-index: 1;
+	flex-direction: column;
+	gap: 2px;
+	border-radius: 12px;
+	font-size: 12px;
+	background: rgba( 10, 14, 22, 0.86 );
+}
+body.touch #loan:not( [hidden] ) { position: fixed; top: calc( var( --say ) + 50px ); left: var( --l ); z-index: 1; font-size: 12px; }
+body.touch #loan:not( [hidden] ) ~ #haul { translate: 0 30px; }
+
+/* On its side, beside the stick and under the goal and the police. */
+@media ( max-height: 480px ) {
+	body.touch #haul:not( [hidden] ) { top: calc( var( --row-top ) + 82px ); left: calc( var( --goal-left ) + 8px ); }
+	body.touch #loan:not( [hidden] ) { top: calc( var( --row-top ) + 82px ); left: calc( var( --goal-left ) + 8px ); }
+}
+
+#workshop {
+	width: min( 780px, calc( 100% - 24px ) );
+	max-height: calc( 100% - 24px );
+	padding: 20px;
+	border: 1px solid var( --line );
+	border-radius: 20px;
+	background: var( --panel-solid );
+	color: var( --ink );
+}
+
+#workshop::backdrop { background: rgba( 4, 8, 16, 0.6 ); }
+#workshop header { display: flex; align-items: center; justify-content: space-between; }
+#workshop h2 { margin: 0; font: 900 italic 22px/1.1 var( --font ); text-transform: uppercase; }
+#workshop .close { width: 44px; height: 44px; border: 1px solid var( --line ); border-radius: 10px; background: var( --chip ); font-size: 22px; line-height: 1; }
+#workshop .intro { margin: 6px 0 14px; color: var( --muted ); }
+#workshop ul { margin: 0; padding: 0; list-style: none; }
+
+#workshop-have { display: grid; grid-template-columns: repeat( 3, 1fr ); gap: 8px; }
+#workshop-have li { padding: 10px 12px; border-radius: 12px; background: var( --chip ); border-left: 4px solid var( --stuff ); }
+#workshop-have b { margin-right: 7px; font-size: 22px; line-height: 1; font-variant-numeric: tabular-nums; }
+#workshop-have span { font-weight: 700; color: var( --stuff ); }
+#workshop-have small { display: block; margin-top: 3px; font-size: 12px; color: var( --muted ); }
+
+#workshop-said { min-height: 1.4em; margin: 10px 0; font-weight: 700; color: var( --accent ); }
+#workshop-list { display: grid; grid-template-columns: repeat( 2, 1fr ); gap: 10px; }
+#workshop-list > li { display: flex; flex-direction: column; gap: 9px; padding: 14px; border: 1px solid var( --line ); border-radius: 14px; background: var( --chip ); }
+#workshop-list > .later { opacity: 0.62; }
+#workshop-list h3 { margin: 0; font: 800 17px/1.2 var( --font ); }
+#workshop-list p { flex: 1; margin: 0; color: var( --muted ); }
+#workshop-list em { font-style: normal; font-size: 13px; color: var( --muted ); }
+#workshop-list button { min-height: 44px; padding: 9px 14px; border-radius: 12px; font-weight: 800; }
+#workshop-list button:not( .primary ) { border: 1px solid var( --line ); background: var( --chip-hover ); }
+#workshop-list button[aria-pressed='true'] { border-color: #35d07f; color: #7df0b1; }
+#workshop-list button:disabled { background: var( --chip-hover ); color: var( --muted ); cursor: default; }
+#workshop .cost { display: grid; gap: 6px; font-size: 13px; }
+#workshop .cost li { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+#workshop .cost i { height: 7px; border-radius: 4px; background: rgba( 255, 255, 255, 0.15 ); overflow: hidden; }
+#workshop .cost i b { display: block; height: 100%; background: var( --stuff ); }
+#workshop .cost .enough span::first-letter, #workshop .cost span::first-letter { text-transform: uppercase; }
+#workshop .cost .enough span { color: #7df0b1; }
+#workshop .cost span { display: block; }
+
+@media ( max-width: 560px ) {
+
+	#workshop { padding: 14px; }
+	#workshop-list { grid-template-columns: 1fr; }
+	#workshop-have li { padding: 8px 9px; }
+	#workshop-have small { display: none; }
+
+}

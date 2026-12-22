@@ -6,6 +6,8 @@ const hidden = new Matrix4().makeScale( 0, 0, 0 );
 const loss = { signal: 0.16, lamp: 0.13, bench: 0.04, stop: 0.08, hydrant: 0.07 };
 // How fast (m/s) a car has to be going to bring a grown tree down.
 const FELL = 25;
+// (What's on the front of the car changes that, and what a hit costs it: workshop-rules.js's power.)
+const kept = ( car, share ) => 1 - share * ( car.power?.loss ?? 1 );
 
 function setInstance( prop, matrix ) {
 
@@ -89,7 +91,7 @@ export function streetImpacts( group, at, onHit = null ) {
 	function tree( prop, car, original ) {
 
 		const fast = Math.abs( car.speed ), grown = prop.tall >= 8;
-		if ( grown && fast < FELL ) {
+		if ( grown && fast < ( car.power?.fell ?? FELL ) ) {
 
 			// (Only going toward it: backing away from a tree it's stopped against is free.)
 			const h = car.heading * Math.PI / 180;
@@ -119,7 +121,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		const body = copyOf( prop, original );
 		const angle = car.course * Math.PI / 180;
 		const direction = new Vector3( - Math.sin( angle ), 0, Math.cos( angle ) ).multiplyScalar( Math.sign( car.speed ) || 1 );
-		car.speed *= grown ? 0.45 : 0.66;
+		car.speed *= kept( car, grown ? 0.55 : 0.34 );
 		broken.add( { prop, original, body, fall: grown ? 2.4 : 1.1, axis: new Vector3( direction.z, 0, - direction.x ), age: 0 } );
 		prop.down = true;
 		onHit?.( grown ? 'treeFelled' : 'sapling' );
@@ -166,7 +168,7 @@ export function streetImpacts( group, at, onHit = null ) {
 		const axis = new Vector3( direction.z, 0, - direction.x );
 		const drag = loss[ prop.kind ] ?? 0.14;
 		const travel = Math.min( 12, Math.abs( car.speed ) * ( 0.4 - drag ) );
-		car.speed *= 1 - drag;
+		car.speed *= kept( car, drag );
 		const spray = prop.kind === 'hydrant' ? fountain( body.position ) : null;
 		if ( spray ) group.add( spray );
 		broken.add( { prop, original, body, spray, axis, direction, travel, age: 0 } );

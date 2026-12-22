@@ -65,7 +65,7 @@ import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
 import { createStats } from '../stats.js';
-import { LEFT_IDLE, deviceOf, dropinBucket, droveSteps } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored } from '../orrery-first.js';
 import { buildWires, planWires } from './wires.js';
@@ -87,6 +87,7 @@ import { couldNotOpen, createGuard, keepSpot, lastSpot } from './hold-up.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
+import { createWorkshop } from './workshop.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -200,6 +201,7 @@ const stats = createStats( { visit: readStored( CITY_VISIT, globalThis.sessionSt
 		if ( away ) return;
 		away = true;
 		stats.add( 'city_left', window.cityLoad?.active || ( ! city && $( 'menu' ).hidden ) ? 'loading' : game.walking ? 'walking' : ! driver.active ? 'menu' : still > LEFT_IDLE ? 'idle' : 'driving' );
+		stats.add( 'city_left_drove', leftDrove( droven ) );
 
 	} );
 	document.addEventListener( 'visibilitychange', () => {
@@ -504,7 +506,7 @@ function nextTime() {
 
 }
 
-// How the city's drawn (styles.js): the Look chip, or K.
+// How the city's drawn (styles.js): the Look chip, or J.
 function nextLook( step = true ) {
 
 	if ( step ) styles.next();
@@ -521,7 +523,7 @@ $( 'look' ).addEventListener( 'click', e => {
 } );
 window.addEventListener( 'keydown', e => {
 
-	if ( e.code === 'KeyK' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextLook();
+	if ( e.code === 'KeyJ' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextLook();
 
 } );
 
@@ -725,9 +727,11 @@ function scoreHit( name, points ) {
 
 	if ( hits.kinds.size === 0 ) hits.since = performance.now();
 	chase.heat( points );
+	stats.once( 'city', 'first_hit' );
 	you.hit( name );
+	workshop.hit( name );
 	// (Cars and the heavier things hurt the car a little too.)
-	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( points >= 200 ? 0.07 : 0.035 );
+	if ( points >= 100 && name !== 'Wall smashed' ) hurtCar( ( points >= 200 ? 0.07 : 0.035 ) * ( driver.power?.hurt ?? 1 ) );
 	const kind = hits.kinds.get( name ) ?? { count: 0, points: 0 };
 	kind.count ++;
 	kind.points += points;
@@ -1309,6 +1313,7 @@ function resume() {
 	$( 'menu' ).hidden = true;
 	// (Back in the ride that's out there, whatever was looked at in the list.)
 	$( 'ride' ).value = state.vehicle.id;
+	workshop.takeOff();
 	driver.start( state.entry, specOf( state.vehicle ) );
 
 }
@@ -1723,7 +1728,7 @@ function countDriving( dt ) {
 	stats.add( 'city', 'play', dt );
 	const before = droven;
 	droven += dt;
-	for ( const step of droveSteps( before, droven ) ) stats.once( 'city', step );
+	for ( const step of [ ...droveSteps( before, droven ), ...droveSteps( before, droven, CITY_DROVE ) ] ) stats.once( 'city', step );
 
 }
 
@@ -1746,11 +1751,24 @@ function showNear() {
 }
 // Your level, coins, name and account, City Drive's leaderboard, the way back to the globe and the
 // goals (you.js): the main game's own, and none of them in the way of driving.
-const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume() } );
+const you = createYou( { scene, camera, driver, hud, chase, game, ride: () => state, city: () => city, vehicles: () => everyRide, whereIs, streets: () => chart.of === city ? chart.points : null, stats, resume: () => resume(), workshop: () => workshop } );
 you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
 const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
+// The Workshop (workshop.js): what's smashed builds a bull bar, a bulldozer blade, a ram that goes
+// through buildings, and ramps.
+const workshop = createWorkshop( {
+	driver, hud, damage, game, stats, ride: () => state, city: () => city, colliders: grounds, outskirts: () => outskirts, groundAt, afloat: () => float.on, resume: () => resume(),
+	built( east, north ) {
+
+		const out = outskirts?.under( east, north );
+		return out ? buildingTest( out.tile.footprints )( out.east, out.north ) : buildingTest( city.footprints )( east, north );
+
+	},
+	onBuilt: () => you.built(),
+	onWall: () => { stats.once( 'city', 'through' ); scoreHit( 'Through a building', 150 ); },
+} );
 you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?? err ) );
 
 const timer = new Timer();
@@ -1782,6 +1800,7 @@ renderer.setAnimationLoop( time => {
 
 	}
 
+	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
 	guard( 'game', () => game.update( dt ) );
@@ -1932,7 +1951,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
