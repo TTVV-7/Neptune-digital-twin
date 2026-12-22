@@ -25,7 +25,10 @@ const COATS = [ 0xffffff, 0xd8d0c0, 0x9fb0c8, 0xc9a9a0, 0xb8c8a8 ];
 
 const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
-function kit() {
+// (Made once: the squares past a built place's first, dress.js, use the same shapes.)
+let kitMade = null;
+const kit = () => kitMade ??= makeKit();
+function makeKit() {
 
 	const DARK = 0x2b2e31, WOOD = 0x8a6a45, POST = 0x8d9296;
 	const octagon = ( r, t, hex, z ) => part( new CylinderGeometry( r, r, t, 8 ).rotateY( Math.PI / 8 ).rotateX( Math.PI / 2 ), hex, 0, 2.2, z );

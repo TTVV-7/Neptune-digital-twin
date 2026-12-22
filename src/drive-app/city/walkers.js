@@ -1,4 +1,4 @@
-import { AnimationMixer, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
+import { AnimationMixer, BufferGeometry, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, NearestFilter, Quaternion, RGBADepthPacking, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { createStrollers } from './strollers.js';
@@ -171,7 +171,10 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 	const meshes = Array.from( { length: kinds }, ( _, kind ) => {
 
 		const total = folk.filter( walker => walker.id % kinds === kind ).length;
-		const geometry = crowd.kinds[ kind ].clone();
+		// (The person's own points, shared: only who walks how is this crowd's.)
+		const geometry = Object.assign( new BufferGeometry(), { boundingSphere: crowd.kinds[ kind ].boundingSphere } );
+		for ( const [ name, attribute ] of Object.entries( crowd.kinds[ kind ].attributes ) ) geometry.setAttribute( name, attribute );
+		geometry.setIndex( crowd.kinds[ kind ].index );
 		geometry.setAttribute( 'walk', new InstancedBufferAttribute( new Float32Array( total * 4 ), 4 ).setUsage( DynamicDrawUsage ) );
 		const mesh = new InstancedMesh( geometry, material, total );
 		mesh.customDepthMaterial = depth;
@@ -196,6 +199,18 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 	};
 
 	return {
+		// Who walks how let go of, and not the people's own shapes, which other crowds share.
+		dispose() {
+
+			for ( const { geometry } of meshes ) {
+
+				for ( const name of Object.keys( geometry.attributes ) ) if ( name !== 'walk' ) geometry.deleteAttribute( name );
+				geometry.setIndex( null );
+				geometry.dispose();
+
+			}
+
+		},
 		group, folk, strollers, crossing: strollers.crossing, near: strollers.near, count: folk.length,
 		update( camera, dt, driver = null, traffic = null, trains = null ) {
 

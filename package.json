@@ -132,6 +132,7 @@
     "test:city-quality": "node --test scripts/test-city-quality.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",
+    "test:city-dress": "node --test scripts/test-city-dress.mjs",
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
     "test:ready-spots": "node --test scripts/test-ready-spots.mjs",
     "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
