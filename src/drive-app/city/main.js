@@ -16,6 +16,7 @@ import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../ve
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
+import { roomFor } from './under-roof.js';
 import { buildHarbour } from './harbour.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
@@ -1280,9 +1281,11 @@ async function drive( put = null ) {
 	if ( ! city ) return;
 	let vehicle = vehicles.find( v => v.id === $( 'ride' ).value ) ?? vehicles[ 0 ];
 	// (?at=east,north,heading in the address: put down there instead, the first time, for
-	// looking at one spot. heading in degrees from north.)
+	// looking at one spot. heading in degrees from north. Counted from the place the address asks for,
+	// which isn't the middle of a square made ahead of time: ready-spots.js.)
+	const asked = city.data.asked ?? [ 0, 0 ];
 	const spot = state.entry ? null : new URLSearchParams( location.search ).get( 'at' )?.split( ',' ).map( Number );
-	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ], spot[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
+	const start = put ? put : spot?.length >= 2 && spot.every( Number.isFinite ) ? { at: [ spot[ 0 ] + asked[ 0 ], spot[ 1 ] + asked[ 1 ] ], heading: spot[ 2 ] ?? 0 } : city.data.starts[ Number( $( 'start' ).value ) || 0 ];
 	const [ east, north ] = start.at;
 	$( 'go' ).disabled = true;
 	try {
@@ -1504,13 +1507,15 @@ const spotOf = ( lat, lon ) => {
 
 };
 // The nearest street point of the built area to a spot, within `reach` m: [ east, north, heading ].
+// (Not under a building: the ride would be put on its roof.)
 function streetNear( east, north, reach = Infinity ) {
 
+	const clear = roomFor( buildingTest( city?.footprints ) );
 	let best = null, least = reach;
 	for ( let i = 0; i < ( chart.points?.length ?? 0 ); i += 3 ) {
 
 		const d = Math.hypot( chart.points[ i ] - east, chart.points[ i + 1 ] - north );
-		if ( d < least ) { least = d; best = i; }
+		if ( d < least && clear( [ chart.points[ i ], chart.points[ i + 1 ] ], chart.points[ i + 2 ] ) ) { least = d; best = i; }
 
 	}
 
@@ -1545,7 +1550,9 @@ function goTo( { lat, lon, name }, reach = 120 ) {
 	const inside = Math.abs( east ) < half - 5 && Math.abs( north ) < half - 5;
 	if ( inside || outskirts?.under( east, north ) ) {
 
-		const at = streetsAt( east, north ), near = at?.lines.around( at.east, at.north, reach ) ?? [], street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
+		// (Not one under a building, where the ride would be put on its roof, unless they all are.)
+		const at = streetsAt( east, north ), clear = roomFor( buildingTest( ( outskirts?.under( east, north )?.tile ?? city ).footprints ) );
+		const all = at?.lines.around( at.east, at.north, reach ) ?? [], open = all.filter( s => clear( [ s.east, s.north ], s.heading ) ), near = open.length ? open : all, street = near.find( s => s.width >= 5 ) ?? near[ 0 ];
 		drive( { at: street ? [ street.east + east - at.east, street.north + north - at.north ] : [ east, north ], heading: street ? street.heading : driver.heading } );
 		return;
 
@@ -1689,7 +1696,9 @@ const spotNow = () => {
 
 	const here = game.here();
 	if ( ! here || ! city ) return { waiting: city?.spec.id ?? $( 'city' ).value };
-	return { ...whereIs( here.east, here.north ), east: here.east, north: here.north, heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
+	// (east, north: as the address's &at= counts them, from the place it asks for.)
+	const asked = city.data.asked ?? [ 0, 0 ];
+	return { ...whereIs( here.east, here.north ), east: here.east - asked[ 0 ], north: here.north - asked[ 1 ], heading: here.heading, place: city.data.id === 'place', city: city.spec.id, name: city.spec.name, ride: state.vehicle?.id, inside: Math.max( Math.abs( here.east ), Math.abs( here.north ) ) < city.data.size[ 0 ] / 2 - 60 };
 
 };
 keepSpot( { storage: tabStore, where: spotNow } );
