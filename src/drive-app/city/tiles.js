@@ -28,7 +28,7 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 	root.traverse( o => {
 
 		if ( o.userData.cut === 'new' ) cutAlready.push( o );
-		if ( ! o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || skip.has( o.name ) || o.userData.square ) return;
+		if ( ! o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || skip.has( o.name ) || o.userData.square ) return;
 		if ( ! o.geometry?.attributes.position || o.geometry.attributes.position.count < BIG ) return;
 		if ( o.geometry.groups.length > 1 || Array.isArray( o.material ) ) return;
 		found.push( o );
