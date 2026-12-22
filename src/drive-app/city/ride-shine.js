@@ -84,7 +84,7 @@ export function startShine( { renderer, scene, sky } ) {
 				if ( glass ) { made.roughness = Math.min( made.roughness, 0.06 ); made.color.multiplyScalar( 0.6 ); if ( made.transparent ) made.opacity = Math.max( made.opacity, 0.42 ); } else if ( made.metalness > 0.6 ) made.roughness = Math.min( made.roughness, 0.3 );
 				else if ( body && ! material.isMeshPhysicalMaterial ) made.roughness = Math.min( made.roughness, 0.42 );
 				// (What's dull takes a little less light than what shines.)
-				const share = material.envMap ? material.envMapIntensity : glass ? 1.25 : 1, dull = made.roughness > 0.55 && ! made.clearcoat;
+				const share = material.envMap ? material.envMapIntensity : glass ? 1.25 : body ? 0.8 : 1, dull = made.roughness > 0.55 && ! made.clearcoat;
 				worn.push( { material: made, share: dull ? 0.85 * share : share } );
 				copies.set( key, made );
 				return made;

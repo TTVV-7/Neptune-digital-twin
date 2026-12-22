@@ -35,7 +35,7 @@ export function carShadows() {
 
 	if ( new URLSearchParams( location.search ).get( 'carshadows' ) === '0' ) return null;
 	const geometry = new PlaneGeometry( 1.32, 1.2 ).rotateX( - Math.PI / 2 );
-	const material = new MeshBasicMaterial( { color: 0x05070a, map: patch(), transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 3, polygonOffsetUnits: - 4 } );
+	const material = new MeshBasicMaterial( { color: 0x05070a, map: patch(), transparent: true, opacity: 0.78, depthWrite: false, polygonOffset: true, polygonOffsetFactor: - 3, polygonOffsetUnits: - 4 } );
 	const mesh = new InstancedMesh( geometry, material, MOST );
 	mesh.name = 'car-shadows';
 	mesh.instanceMatrix.setUsage( DynamicDrawUsage );

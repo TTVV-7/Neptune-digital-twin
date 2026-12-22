@@ -1545,7 +1545,7 @@ renderer.setAnimationLoop( time => {
 		if ( city.sea?.isMesh ) {
 
 			// (The sea goes along with the camera, out to the horizon: its waves are drawn by where they are.)
-			seaMoves( camera, tide, city, outskirts, driver.wind, dt );
+			seaMoves( camera, tide, city, outskirts, driver.wind, dt, sky );
 
 		}
 

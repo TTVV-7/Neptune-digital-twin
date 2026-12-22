@@ -99,6 +99,8 @@ const shared = {
 	waterShallow: { value: new Color( 0x2f4a3c ) },
 	waterBed: { value: new Color( 0x6d6350 ) },
 	waterGround: { value: new Color( 0x56663c ) },
+	// The sky now against the one drawn for the reflections: the weather's darker clouds (and lightning) aren't in that.
+	waterSkyNow: { value: new Color( 1, 1, 1 ) },
 };
 
 function textures() {
@@ -177,6 +179,7 @@ uniform vec3 waterDeep;
 uniform vec3 waterShallow;
 uniform vec3 waterBed;
 uniform vec3 waterGround;
+uniform vec3 waterSkyNow;
 uniform float waterMirrored;
 ${ WAVES }` )
 			.replace( '#include <color_fragment>', /* glsl */`
@@ -228,6 +231,7 @@ ${ WAVES }` )
 	#else
 		vec3 waterSky = vec3( 0.6, 0.7, 0.8 );
 	#endif
+	waterSky *= waterSkyNow;
 	vec3 waterGlints = min( reflectedLight.directSpecular * 0.35 * ( 1.0 - max( waterFoam, inland ) ), vec3( 6.0 ) );
 	#ifdef CITY_LIGHTS
 		if ( cityNight.x > 0.01 ) {
@@ -265,7 +269,7 @@ ${ WAVES }` )
 
 	};
 
-	made.customProgramCacheKey = () => `city-water3${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }`;
+	made.customProgramCacheKey = () => `city-water4${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }`;
 	return made;
 
 }
@@ -360,12 +364,31 @@ function waterLook( lat, lon, fresh ) {
 const _look = new Vector3();
 let painted = null;
 
+// How the sky's colours have changed since its reflection was drawn (sky.js's refresh).
+const drawnWith = { texture: null, zenith: new Color(), horizon: new Color() };
+function skyNow( sky ) {
+
+	const { zenith, horizon } = sky.dome.material.uniforms, then = drawnWith;
+	if ( then.texture !== sky.texture ) {
+
+		then.texture = sky.texture;
+		then.zenith.copy( zenith.value );
+		then.horizon.copy( horizon.value );
+
+	}
+
+	const now = c => Math.min( 2, Math.max( 0.08, ( zenith.value[ c ] + horizon.value[ c ] ) / Math.max( 0.004, then.zenith[ c ] + then.horizon[ c ] ) ) );
+	shared.waterSkyNow.value.setRGB( now( 'r' ), now( 'g' ), now( 'b' ) );
+
+}
+
 // Each frame: the sea kept under the camera at the tide's height, the wind on it (weather.js's:
 // { east, north } or null), and the shore round about painted again as the camera moves on.
 // outskirts: the squares past a built place's own (outskirts.js), or null.
-export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt = 0.016 ) {
+export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt = 0.016, sky = null ) {
 
 	if ( ! sea ) return;
+	if ( sky ) skyNow( sky );
 	sea.position.set( Math.round( camera.position.x / 50 ) * 50, tide, Math.round( camera.position.z / 50 ) * 50 );
 	sea.updateMatrixWorld();
 	// (The finishing pass turns this on again, each frame it's run.)
@@ -461,7 +484,7 @@ export function waterMirror( pp, camera, scene ) {
 	if ( new URLSearchParams( location.search ).get( 'water' ) === '0' ) return null;
 	textures();
 	const uniforms = new Map( [
-		...[ 'waterTime', 'waterSurface', 'waterAt' ].map( key => [ key, shared[ key ] ] ),
+		...[ 'waterTime', 'waterSurface', 'waterAt', 'waterSkyNow' ].map( key => [ key, shared[ key ] ] ),
 		[ 'waterSkyMap', new Uniform( null ) ],
 		[ 'waterEye', new Uniform( new Vector4() ) ],
 		[ 'waterRays', new Uniform( new Matrix4() ) ],
@@ -471,6 +494,7 @@ export function waterMirror( pp, camera, scene ) {
 	const STEPS = 44;
 	const effect = new pp.Effect( 'WaterMirror', /* glsl */`
 uniform sampler2D waterSkyMap;
+uniform vec3 waterSkyNow;
 uniform vec4 waterEye;
 uniform mat4 waterRays;
 uniform mat4 waterView;
@@ -494,7 +518,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 	float share = 1.0 - inputColor.a;
 	if ( share < 0.012 || look.y > - 1e-4 ) return;
 	// (Read a little smoother than the water's own shine: ripples of a pixel or two only speckle the edges of what's mirrored.)
-	vec4 waves = waterWaves( p, gx * 1.8, gy * 1.8 );
+	vec4 waves = waterWaves( p, gx * ( 1.6 + 2.2 * waterAt.w ), gy * ( 1.6 + 2.2 * waterAt.w ) );
 	vec3 r = waterBounce( look, normalize( vec3( - waves.x, 1.0, - waves.y ) ), waves.z );
 	vec3 from = ( waterView * vec4( p.x, waterEye.w, p.y, 1.0 ) ).xyz, way = mat3( waterView ) * r;
 	// The mirrored ray across the picture: to 2.5 km off, or where it'd pass the camera.
@@ -538,7 +562,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 	}
 	mirrored *= 0.2;
 	float sure = smoothstep( 0.0, 0.05, hit.x ) * smoothstep( 0.0, 0.05, 1.0 - hit.x ) * smoothstep( 0.0, 0.07, 1.0 - hit.y );
-	vec3 sky = textureCubeUV( waterSkyMap, r, waterBlur( waves.z ) ).rgb;
+	vec3 sky = textureCubeUV( waterSkyMap, r, waterBlur( waves.z ) ).rgb * waterSkyNow;
 	outputColor.rgb = max( inputColor.rgb + ( mirrored - sky ) * share * sure, vec3( 0.0 ) );
 }
 `, {
