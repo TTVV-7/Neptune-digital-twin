@@ -31,7 +31,7 @@ export const OTHER = 'Smash';
 export const CITY_HITS = new Set( [
 	OTHER, 'Bin', 'News box', 'Post box', 'Mail box', 'Sign board', 'Café table', 'Umbrella', 'Patio rail', 'Planter', 'Stop sign', 'Bench', 'Picnic table', 'Flower bed', 'Bollard',
 	'Dock post', 'Dock locker', 'Life ring', 'Crab pots', 'Fish crates', 'Bike rack', 'Bike share dock', 'Parking meter', 'Scooters', 'Food cart', 'Power box', 'Lamp', 'Flagpole', 'Golf flag',
-	'Flower tub', 'Seat', 'Gas pump', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Fruit stall', 'Drinks machine', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
+	'Flower tub', 'Seat', 'Gas pump', 'Price sign', 'Swing set', 'Slide', 'Sandbox', 'Bush', 'Hedge', 'Picket fence', 'Fence', 'Railings', 'Railing', 'Fruit stall', 'Drinks machine', 'Street sign', 'Phone box', 'Poster column', 'Newsstand', 'Steam stack', 'Billboard', 'Power pole', 'Dumpster', 'Forklift',
 	'Bus shelter', 'Parked car', 'Parked truck', 'Motorbike', 'Street lamp', 'Traffic light', 'Bus stop', 'Hydrant', 'Car', 'Bus', 'Tree hit', 'Tree felled', 'Sapling', 'Window smashed',
 	'Wall smashed', 'Through a building', 'Police car wrecked', 'Lost the police', 'Stunt spot', 'Stunt spot found', 'Goal done', 'Streets uncovered',
 ] );

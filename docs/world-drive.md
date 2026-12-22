@@ -7807,6 +7807,11 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   of driving, once (`LOAN`; the time only runs while the car moves, and never ends inside a building).
   `?loan=0` leaves it out, which the browser tests that need a plain car do. Tests: `npm run test:city-workshop`,
   `npm run test:city-workshop-ui`.
+- **The kerb's own things** (since 2026-12-22, `src/drive-app/city/kerb-kit.js`): name signs at the corners,
+  parked bikes, pay stations, recycling bins, power cabinets and neighbourhood maps, and those a country's
+  known by (red phone boxes in Britain, poster columns in France, newsstands, New York's steam stacks). How
+  often each comes is `KERB` in `street-things.js`, by region; the listed Vancouver's go by its lamps
+  (`streetlife.js`). All can be knocked over. Tests: `npm run test:city-dress`.
 - **Sights** (since 2026-12-22, `src/drive-app/city/sights.js`): real places round the car, anywhere on
   Earth, each with its name, a fact and a way there. Once a drive has begun, a line at the top says how
   many there are; I, or the Sights button, looks round them from over the car (and over any tall building in the way), one at a time. "Take me
