@@ -1,5 +1,6 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { packed } from '../city/packed.js';
 import { getEnvironment } from '../reflection.js';
 
 // The rides drawn in code, modelled again in Blender (scripts/blender/<id>.py, packed by
@@ -20,7 +21,7 @@ export function loadArt( id ) {
 
 	if ( ! loads.has( id ) ) {
 
-		loader ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder );
+		loader ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) );
 		const url = new URL( `/rides/${ id }.glb`, globalThis.document?.baseURI ?? 'http://localhost/' ).href;
 		loads.set( id, loader.loadAsync( url ).then( gltf => {
 

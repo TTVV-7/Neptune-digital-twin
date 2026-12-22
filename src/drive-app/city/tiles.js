@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, Sphere, Vector3, Box3 } from 'three';
+import { bytesOf } from './arrivals.js';
 
 // Drawing only what's near: the city's big meshes (the ground, every street, sidewalk, building,
 // roof and shopfront, each one mesh for the whole city as build.js makes them) cut into squares of
@@ -20,7 +21,8 @@ const LET_GO = 250;
 
 // skip: names of meshes to leave whole. shared: names of meshes whose points something still
 // changes by their place in the whole (shops.js's signs): their squares share them, as they are.
-export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop signs' ] ) } = {} ) {
+// purse: how much may be sent to the graphics card this frame (arrivals.js); no limit without one.
+export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop signs' ] ), purse = null } = {} ) {
 
 	const found = [], cutAlready = [];
 	root.traverse( o => {
@@ -41,7 +43,15 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 		group.updateMatrixWorld( true );
 		group.updateMatrixWorld = () => {};
 		group.userData.cut = 'done';
-		group.children.forEach( tile => tiles.push( tile ) );
+		group.children.forEach( tile => {
+
+			tiles.push( tile );
+			if ( ! purse ) return;
+			// (What's really been drawn, not only near enough to be. `unsent`: for shade.js, which draws them too.)
+			tile.userData.unsent = true;
+			tile.onBeforeRender = tile.onBeforeShadow = () => { tile.userData.held = true; tile.userData.unsent = false; };
+
+		} );
 
 	};
 	// (Those cut in the background: square-shapes.js.)
@@ -61,26 +71,58 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 	// (`update` below keeps this function's names alive: without this, every mesh as it was whole.)
 	found.length = cutAlready.length = 0;
 
-	let last = - Infinity;
+	let last = - Infinity, waiting = false, shown = [];
+	const about = new Sphere();
 	return {
 		tiles,
 		// Hide the squares further than `range` m from `at` (a camera's position), a few times a second.
 		update( at, range, now = performance.now() ) {
 
-			if ( now - last < 250 ) return;
+			for ( const tile of shown ) tile.frustumCulled = true;
+			shown = [];
+			if ( now - last < 250 && ! waiting ) return;
 			last = now;
+			waiting = false;
+			const coming = [];
 			for ( const tile of tiles ) {
 
 				const s = tile.geometry.boundingSphere, away = s.center.distanceTo( at ) - s.radius;
 				tile.visible = away < range;
-				if ( tile.visible ) tile.userData.held = true;
+				if ( tile.visible ) {
+
+					if ( ! purse ) tile.userData.held = true;
+					else if ( ! tile.userData.held && purse.left < Infinity ) {
+
+						// (With a view, those out of it are asked about again next frame. A little beyond it counts.)
+						if ( ! purse.view || purse.view.intersectsSphere( about.copy( s ).applyMatrix4( tile.matrixWorld ).set( about.center, about.radius + 15 ) ) ) coming.push( { tile, away } );
+						else { tile.visible = false; waiting = true; }
+
+					}
+
+				}
 				else if ( tile.userData.held && tile.userData.own && away > range + LET_GO ) {
 
 					// (Its points stay in the page, for rays and for the next time it's drawn.)
 					tile.geometry.dispose();
 					tile.userData.held = false;
+					if ( purse ) tile.userData.unsent = true;
 
 				}
+
+			}
+
+			// The ones the graphics card hasn't got: the nearest first, as many as this frame can send.
+			// (Each drawn once wherever it is, so it isn't left to be sent with the rest when you look round.)
+			coming.sort( ( a, b ) => a.away - b.away );
+			for ( const { tile } of coming ) {
+
+				tile.visible = purse.left > 0;
+				if ( ! tile.visible ) { waiting = true; continue; }
+				purse.left -= tile.userData.bytes ??= bytesOf( tile.geometry );
+				tile.userData.held = true;
+				if ( purse.view ) continue;
+				tile.frustumCulled = false;
+				shown.push( tile );
 
 			}
 

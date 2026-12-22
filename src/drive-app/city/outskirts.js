@@ -4,7 +4,7 @@
 // shopfronts, flower beds) is set out as the ride comes near and put away behind it (dress.js).
 // Each square is moved down exactly as the first one's nearest spot was, so the ground meets at the
 // joins; those far behind are let go.
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { useFastRaycast } from '../../raycast.js';
 import { addLandmarks, buildOutskirt, roadGrid } from './build.js';
 import { furnishSquare, plantSquare, rideIn } from './dress.js';
@@ -73,8 +73,10 @@ export function letGo( squares, reach, room, limit = Infinity ) {
 // weather's wet and snow reach the new squares through them); decodeElevation: for building on the
 // page where a worker can't be had; tight: hold half as much (the browser ran out of memory before);
 // dress(): what the squares are dressed with, asked for as each is ({ kinds, wild, trees, models, crowd, grass, lights, onHit }: dress.js's, the
-// last ones null till they've loaded), or nothing.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null } ) {
+// last ones null till they've loaded), or nothing; arrivals: arrivals.js's, which brings each square into view a
+// little at a time (all at once without it); prepare( group, shops ): a last
+// change to a square's materials, before their shaders are made.
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	// The squares' side: about 2 km (1.2 on a phone, so less is held that's out of sight), a whole share
@@ -109,6 +111,19 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	};
 
 	const pause = () => new Promise( resolve => setTimeout( resolve, 40 ) );
+	// The same, false once the square's been let go of.
+	const still = tile => async () => { await pause(); return ! gone && ! tile.dropped; };
+	// Somewhere to put a square's things together, out of sight till they're all there.
+	const holder = ( group, name ) => {
+
+		const own = new Group();
+		own.name = name;
+		own.visible = ! arrivals;
+		group.add( own );
+		own.updateWorldMatrix( true, false );
+		return own;
+
+	};
 	const centre = ( i, j ) => [ - H + ( i + 0.5 ) * S, - H + ( j + 0.5 ) * S ];
 	const inCore = ( i, j ) => i >= 0 && i < k && j >= 0 && j < k;
 	const indexOf = ( east, north ) => [ Math.floor( ( east + H ) / S ), Math.floor( ( north + H ) / S ) ];
@@ -142,13 +157,17 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				if ( shadows ) { o.receiveShadow = true; o.castShadow = ! flat.has( o.name ); }
 
 			} );
+			// (Not seen till it's ready to be, below.)
+			group.visible = false;
 			scene.add( group );
 			group.updateMatrixWorld( true );
 			await pause();
-			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water' ] ) } );
+			tile.cull = tileCity( group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals?.purse } );
 			useFastRaycast( built.colliders );
 			const roadsNear = roadGrid( { roads: city.roads } );
 			await pause();
+			prepare?.( group );
+			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
 			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length } } );
@@ -157,12 +176,13 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			if ( kit?.kinds ) try {
 
 				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.paving };
-				const planted = await plantSquare( square, { ...kit, look, shadows, parent: group, pause: async () => { await pause(); return ! gone && ! tile.dropped; } } );
+				const planted = await plantSquare( square, { ...kit, look, shadows, parent: holder( group, 'planted' ), pause: still( tile ) } );
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
 				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 				if ( tile.lit?.heads ) { group.add( tile.lit.heads ); tile.lit.heads.updateWorldMatrix( false, false ); }
 				Object.assign( tile.counts, { planted: planted.props.count, took: planted.took } );
+				await arrivals?.unveil( group.getObjectByName( 'planted' ), still( tile ) );
 
 			} catch ( err ) { console.warn( 'City Drive: nothing planted', err?.message ?? err ); }
 
@@ -185,16 +205,20 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		const kit = dress();
 		dressing = true;
 		tile.dressing = 'on';
+		const hung = holder( tile.group, 'near things' );
 		try {
 
-			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: tile.group, dx: tile.dx, dy: tile.dy, pause: async () => { await pause(); return ! gone && ! tile.dropped; } } );
+			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
 			if ( ! made ) return;
 			tile.near = made;
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;
 			tile.dressing = 'done';
+			tile.hung = hung;
 			list();
+			prepare?.( null, made.shops );
+			await arrivals?.unveil( hung, async () => await still( tile )() && tile.near === made );
 
 		} catch ( err ) { tile.dressing = 'failed'; console.warn( 'City Drive: next area left plain', err?.message ?? err ); } finally { dressing = false; }
 
@@ -205,6 +229,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		if ( ! tile.near ) return;
 		tile.shopLit?.leave();
 		tile.near.dispose();
+		tile.hung.removeFromParent();
 		tile.bytes -= tile.dressed.bytes;
 		tile.near = tile.dressed = tile.shopLit = tile.dressing = null;
 

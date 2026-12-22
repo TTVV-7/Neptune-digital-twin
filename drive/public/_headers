@@ -17,6 +17,8 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /library/*.glb
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/library/*.glb.gz
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /library/thumbs/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 
