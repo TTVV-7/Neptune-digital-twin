@@ -1,0 +1,7 @@
+[
+	{ "id": "7b4a9a6a-7c64-455f-9336-818c28b3b9dc", "name": "Metropolitan Life North Building", "at": [40.74151,-73.986488], "style": "rockefeller", "wall": "#fff3dc", "glass": "grey", "floor": 4.1, "bay": 4.6 },
+	{ "id": "b18449f2-96d4-420f-b1c9-55ff72adfab0", "name": "41 Madison", "at": [40.742343,-73.986225], "style": "mies", "wall": "#4a4440", "glass": "black", "floor": 3.9, "bay": 2.8 },
+	{ "id": "cfaf98fe-fbf7-4f8b-8b37-4dde795c70c9", "name": "B. Altman", "at": [40.748519,-73.98364], "style": "civic", "wall": "#fbf0da", "glass": "smoke", "floor": 5.2, "bay": 5.0 },
+	{ "id": "28009413-ed12-42d7-9a44-8de78c34df08", "name": "Gift Building", "at": [40.743583,-73.987566], "style": "loft", "wall": "#c9876a", "glass": "smoke", "floor": 3.9, "bay": 4.8 },
+	{ "id": "5f048dab-7c4e-4f4a-bc01-381d785f20c6", "name": "200 Fifth Avenue", "at": [40.742105,-73.989833], "style": "loft", "wall": "#fdf3df", "glass": "smoke", "floor": 4.1, "bay": 5.6 }
+]

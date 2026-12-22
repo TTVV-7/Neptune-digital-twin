@@ -13,6 +13,7 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
+//   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
 const RED_BRICK = [ '#a4573f', '#96503c', '#8a4a3a', '#b0644a', '#7c4335', '#a35f4a' ];
@@ -38,12 +39,18 @@ const SIGNS = [ '#c93a34', '#2f63a8', '#e0b13a', '#efeeea', '#2f8a5b', '#d9702e'
 export const REGIONS = {
 	// Manhattan, Brooklyn and downtowns of the same age: masonry with cornices and setbacks, some glass.
 	nyc: {
-		offices: [ 'deco', 'deco', 'deco', 'glass_fins', 'glass_blue', 'glass_dark', 'loft', 'glass_banded', 'deco' ],
-		towers: [ 'deco', 'deco', 'deco', 'deco', 'tenement', 'glass_fins', 'concrete_office', 'brick_brown', 'glass_banded', 'deco' ],
-		mid: [ 'deco', 'deco', 'tenement', 'loft', 'loft', 'tenement', 'brick_brown', 'heritage_stone', 'concrete_office', 'deco' ],
-		low: [ 'tenement', 'tenement', 'tenement', 'loft', 'brick_red', 'brick_brown' ], shop: [ 'tenement', 'loft', 'tenement', 'brick_red' ],
-		house: [ 'tenement', 'tenement', 'brick_brown', 'tenement' ], brick: [ 'tenement', 'deco' ], stone: [ 'loft', 'heritage_stone' ], glass: GLASS,
-		paint: { deco: [ ...LIMESTONE, ...TAN_BRICK, ...RED_BRICK, ...BROWN_BRICK, '#c4b7a2' ], loft: [ ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK, '#e2d9c8' ], concrete_office: [ '#cfcac0', '#d9d5cb', '#e4e1da' ] },
+		offices: [ 'rockefeller', 'ribbon', 'piers_glass', 'mies', 'deco', 'glass_fins', 'granite', 'mies', 'glass_blue', 'gothic', 'rockefeller', 'ribbon', 'loft' ],
+		towers: [ 'prewar', 'white_brick', 'deco', 'white_brick', 'prewar', 'glass_fins', 'eggcrate', 'white_brick', 'glass_blue', 'deco' ],
+		mid: [ 'loft', 'prewar', 'deco', 'loft', 'tenement', 'white_brick', 'prewar', 'ribbon', 'tenement', 'gothic' ],
+		low: [ 'tenement', 'tenement', 'tenement', 'loft', 'brownstone', 'prewar' ], shop: [ 'tenement', 'loft', 'tenement', 'ribbon' ],
+		house: [ 'brownstone', 'brownstone', 'tenement', 'brownstone' ], brick: [ 'tenement', 'prewar', 'tenement', 'loft' ], stone: [ 'loft', 'rockefeller', 'civic' ], glass: [ 'glass_fins', 'mies', 'glass_fins', 'glass_blue', 'mies' ],
+		// (A few kinds of building only real ones and some neighbourhoods have: scripts/new-york/.)
+		also: [ 'cast_iron', 'theatre', 'glass_dark' ], without: [ 'metal_panel', 'concrete_office' ],
+		paint: { deco: [ ...LIMESTONE, ...TAN_BRICK, ...RED_BRICK, ...BROWN_BRICK, '#c4b7a2' ], loft: [ ...LIMESTONE, '#c2a78a', '#b8876a', '#e6e0d4', '#a9775f' ], tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK, '#e2d9c8' ],
+			rockefeller: [ ...LIMESTONE, '#e6e2d8', '#d8cdb8', '#c9ab84' ], ribbon: [ '#e4e1da', '#d9d5cb', '#c9b79c', '#b98a6c', '#a4a7a8', '#e9e9e6', '#a9785f', '#cfcac0' ], piers_glass: [ '#d8d0c0', '#cfc6b6', '#b9a58f', '#a39a90', '#e1dacb' ],
+			mies: [ '#2a2724', '#33302c', '#3a2e24', '#5b5f62', '#23262a', '#8d9295', '#1f2326' ], granite: [ '#b98f7f', '#a8938a', '#8f8a86', '#c2a795', '#9a7468', '#b7b1a8', '#77716e' ], prewar: [ ...RED_BRICK, ...TAN_BRICK, ...TAN_BRICK, ...BROWN_BRICK, '#d9cdb9' ],
+			white_brick: [ '#efeee9', '#e8e6df', '#e3dfd5', '#cdb99b', '#a8634c', '#8e5a45', '#ebe9e3', '#b9a184' ], eggcrate: [ '#cfc8bb', '#d9d4c9', '#c2b9aa', '#e3dfd6' ], brownstone: [ '#6b4636', '#7a5140', '#5f4034', '#84604c', '#8c5a45', '#a4573f', '#7a4c3c', '#c4ad8c' ],
+			cast_iron: [ '#e9e4d6', '#d9d3c3', '#cfd0c8', '#f0ede4', '#b9b8ae', '#c9bda2', '#98a19b' ], gothic: [ '#e6dcc6', '#ddd2bd', '#efe8d8', '#cdbfa4' ], theatre: [ '#c9a27e', '#b98a6c', '#d9c3a0', '#a4573f', '#e0d2b6' ] },
 		accents: [ '#2b3a33', '#3a2a24', '#1f2124', '#59473a', '#6f2f28', '#77736a', '#2a3444', '#b9ab92' ], roof: {}, typical: 15, setback: true, tanks: 0.45, inTown: true,
 	},
 	// Chicago, Boston, Philadelphia, Toronto and other old brick cities of the north and east.
@@ -202,6 +209,8 @@ export function regionStyles( name ) {
 	if ( ! r ) return [];
 	const all = new Set( [ 'civic', 'industrial', 'shed', 'metal_panel', 'concrete_office' ] );
 	for ( const key of [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass' ] ) for ( const style of r[ key ] ) all.add( style );
+	for ( const style of r.also ?? [] ) all.add( style );
+	for ( const style of r.without ?? [] ) all.delete( style );
 	if ( Object.values( r.roof ).some( roof => roof[ 1 ] === 'mansard' ) ) all.add( 'mansard' );
 	return [ ...all ];
 
@@ -284,30 +293,49 @@ const pick = ( list, h ) => list[ h % list.length ];
 // One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null }.
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
-export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false } ) {
+//   local: what its neighbourhood does otherwise (real-looks.js).
+export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null } ) {
 
-	const r = REGIONS[ region ];
+	const r = local ? localRules( region, local ) : REGIONS[ region ];
 	const share = r.rows ? row : h;
 	const small = ( ! kind || kind === 'residential' ) && top <= 11 && area < 260;
 	const house = HOUSE_KINDS.has( kind ) || ( small && ! ( r.inTown && joined ) );
+	// (`seen`: its walls' colour in a photo. Of what it could be, the kind that comes nearest that colour.)
+	const likely = ( list, n ) => ! seen ? pick( list, n ) : [ ...new Set( list ) ].map( ( name, i ) => [ apart( seen, r.paint[ name ] ?? r.paint[ '*' ] ) + ( ( n >>> i % 7 ) % 8 ) * 0.01, name ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ][ 1 ];
 	let style, use;
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
-	if ( house ) { style = pick( r.house, share >>> 3 ); use = 'house'; }
-	else if ( material === 'brick' && top < 60 ) style = pick( r.brick, share >>> 3 );
-	else if ( material === 'stone' && top < 60 ) style = pick( r.stone, share >>> 3 );
-	else if ( material === 'glass' ) style = pick( r.glass, h >>> 3 );
+	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
+	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
+	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
+	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
 	else if ( FIXED.has( made ) ) return { style: made, colour: null, house: false, pitched: null };
-	else if ( top >= 40 ) style = pick( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
-	else if ( top >= 22 ) style = pick( r.mid, h >>> 3 );
-	else if ( SHOP_KINDS.has( kind ) || ( subtype === 'commercial' && top <= 16 ) ) style = pick( r.shop, h >>> 3 );
-	else style = pick( r.low, h >>> 3 );
+	else if ( top >= 40 ) style = likely( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
+	else if ( top >= 22 ) style = likely( r.mid, h >>> 3 );
+	else if ( SHOP_KINDS.has( kind ) || ( subtype === 'commercial' && top <= 16 ) ) style = likely( r.shop, h >>> 3 );
+	else style = likely( r.low, h >>> 3 );
 	use ??= top >= 40 ? 'tall' : top >= 22 ? 'mid' : 'low';
 	const paints = r.paint[ style ] ?? ( /^(house_|stucco|pale|shuttered|ornate|shophouse|slabs|tower_white|concrete|shopfront|japan|loft|deco|haussmann|georgian|terrace|tenement|rough)/.test( style ) ? r.paint[ '*' ] : null );
 	const own = r.ownPaint || ! r.rows ? h : ( row + ( h % 5 === 0 ? h : 0 ) );
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
-	return { style, colour: colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
+	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
+
+}
+
+// How far a colour is from the nearest of a list (0 the same, 1 black from white).
+function apart( hex, list ) {
+
+	const rgb = c => [ 1, 3, 5 ].map( i => parseInt( c.slice( i, i + 2 ), 16 ) / 255 ), a = rgb( hex );
+	return Math.min( 0.6, ...( list ?? [] ).map( c => Math.hypot( ...rgb( c ).map( ( v, i ) => v - a[ i ] ) ) / 1.732 ) );
+
+}
+
+const locals = new Map();
+function localRules( region, local ) {
+
+	if ( ! locals.has( local ) ) locals.set( local, { ...REGIONS[ region ], ...local, paint: { ...REGIONS[ region ].paint, ...local.paint } } );
+	return locals.get( local );
 
 }
 
@@ -315,7 +343,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 // pieces as [ how far in (m), from (share of its height), to ].
 export function setbacks( region, style, top, area, h ) {
 
-	if ( ! REGIONS[ region ]?.setback || ! /^(deco|loft|tenement)$/.test( style ) || top < 48 || area < 420 ) return null;
+	if ( ! REGIONS[ region ]?.setback || ! /^(deco|loft|tenement|rockefeller|gothic|prewar|ribbon)$/.test( style ) || top < 48 || area < 420 ) return null;
 	if ( h % 4 === 0 ) return null;
 	const a = 0.52 + ( h >>> 4 ) % 5 * 0.04, b = a + 0.16 + ( h >>> 7 ) % 3 * 0.03;
 	return top > 85 ? [ [ 0, 0, a ], [ 3.2, a, b ], [ 6.6, b, 1 ] ] : [ [ 0, 0, a + 0.12 ], [ 3.2, a + 0.12, 1 ] ];

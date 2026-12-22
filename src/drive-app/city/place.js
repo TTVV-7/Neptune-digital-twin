@@ -5,6 +5,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
+import { matchLooks, realLooks } from './real-looks.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks } from './regions.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
@@ -349,7 +350,7 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null } ) {
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -459,7 +460,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	progress( 0.06, 'Reading the map' );
 	const t0 = Date.now();
-	const [ built, ways, base, elevation ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation() ] );
+	const [ built, ways, base, elevation, photographed ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks ) : null ] );
 	const fetched = Date.now() - t0;
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
@@ -578,10 +579,22 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		} );
 		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
+		// Where there are photos to go by: a building's own walls, a well-known one's own shape, and
+		// its neighbourhood's ways for the rest.
+		const known = photographed ? matchLooks( photographed, ( built.layers.building ?? [] ).map( ( [ , ring, p ] ) => [ ring, p.id ] ), project ) : null;
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p }, i ) => {
 
+			const whose = p.building_id ?? p.id, mine = known?.lookOf( whose ) ?? null;
+			if ( known?.replaced( whose ) ) return;
+			if ( mine || known && part && floor > 60 && area < 30 ) {
+
+				ownLook( { ring, area, top, floor, h, part, p, hex }, mine );
+				return;
+
+			}
+
 			const wall = party[ i ];
-			const look = lookOf( region, { made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), joined: !! wall } );
+			const look = lookOf( region, { local: known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			let roof = 0;
@@ -635,6 +648,41 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
 
 		} );
+		for ( const { x, y, pieces } of known?.shapes ?? [] ) for ( const [ ring, floor10, top10, colour, style, g, f, b, m, t ] of pieces ) {
+
+			const place = flat => flat.map( ( v, k ) => v + Math.round( ( k % 2 ? y : x ) * 10 ) );
+			buildings.push( [ place( ring ), floor10, top10, colour, styleIndex( style ), 0, - 1, { g, f, b, n: 1, ...m && { m }, ...t && { t: place( t ) } } ] );
+
+		}
+
+	}
+
+	// One of the buildings there are photos of: [ lat, lon, style, colour, glass, floor, bay, tiers, roof ]. And a mapped
+	// building's thin tops (masts, spires), which have no windows, whether or not there are.
+	function ownLook( { ring, area, top, floor, h, part, p, hex }, mine ) {
+
+		const entry = ( ring_, from, to, roof, own ) => {
+
+			buildings.push( [ dm( ring_ ), Math.round( from * 10 ), Math.round( to * 10 ), mine?.[ 3 ] ?? hex( p.facade_color ) ?? '#9a9c9c', styleIndex( mine ? photographed.styles[ mine[ 2 ] ] : 'metal_panel' ), roof, - 1, own ] );
+			records.set( buildings[ buildings.length - 1 ], { ring, area, top, p } );
+
+		};
+
+		if ( part && floor > 60 && area < 30 ) { entry( ring, floor, top, 0, { m: 10 } ); return; }
+		const own = { g: mine[ 4 ], f: mine[ 5 ], b: mine[ 6 ] };
+		const pieces = part || floor > 0 ? null : mine[ 7 ] && mine[ 7 ].map( ( [ by, to ], i, all ) => [ by ? pullIn( ring, by ) : ring, i ? all[ i - 1 ][ 1 ] * top : 0, to * top ] );
+		if ( pieces?.every( piece => piece[ 0 ] ) ) { for ( const [ ring_, from, to ] of pieces ) entry( ring_, from, to, 0, own ); return; }
+		// (Its roof as it's mapped, if that's a sloped one.)
+		const shape = ROOF_SHAPES[ p.roof_shape ];
+		let roof = 0;
+		if ( shape ) {
+
+			const [ , short, box ] = bounds( ring );
+			if ( shape === 'dome' || area >= 0.72 * box ) roof = [ shape, Math.round( Math.min( Number.isFinite( p.roof_height ) ? p.roof_height : short * 0.3, ( top - floor ) * ( part ? 1 : 0.55 ) ) * 10 ), mine[ 8 ] ?? hex( p.roof_color ) ?? ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ], 0, 0.7 ];
+
+		}
+
+		entry( ring, floor, top, roof, own );
 
 	}
 

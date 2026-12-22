@@ -1,0 +1,21 @@
+[
+	{ "id": "2ec9093a-15f6-4c33-8016-4b745f595ad0", "name": "35 Hudson Yards", "at": [40.754651, -74.002243], "style": "piers_glass", "wall": "#cdbfa8", "glass": "grey", "floor": 3.8, "bay": 3 },
+	{ "id": "23d95035-8cee-4e9b-a680-0c1c70880c9e", "name": "55 Hudson Yards", "at": [40.755232, -74.001763], "style": "eggcrate", "wall": "#4a4b4c", "glass": "smoke", "floor": 4.2, "bay": 4.8 },
+	{ "id": "777b00f2-db2a-4530-b2ec-a2897518fd28", "name": "Moynihan Train Hall (James A. Farley Building)", "at": [40.751292, -73.99532], "style": "civic", "wall": "#d6cdba", "floor": 6.7, "bay": 5.4, "roof": "#77756e" },
+	{ "id": "397edb85-395e-4c40-a62d-a61ab0fd6fd9", "name": "PENN 1 (One Penn Plaza)", "at": [40.751098, -73.991913], "style": "mies", "wall": "#2c2a26", "glass": "black", "floor": 3.9, "bay": 3 },
+	{ "id": "74c38655-df5f-44c4-9472-eac18c21354b", "name": "PENN 2", "at": [40.749838, -73.992123], "style": "glass_fins", "wall": "#b9c1c6", "glass": "silver", "floor": 4.2, "bay": 3 },
+	{ "id": "e87ee0f1-9134-4c81-8df3-03b1d56b7976", "name": "New Yorker Hotel", "at": [40.752743, -73.993668], "style": "deco", "wall": "#bb9f7e", "floor": 3.2, "bay": 4 },
+	{ "id": "fb7448f4-5c34-4b61-8300-559e18e6b580", "name": "One River Place", "at": [40.761438, -74.000931], "style": "ribbon", "wall": "#c9a98c", "floor": 2.9, "bay": 4.6 },
+	{ "id": "c2df86e0-1542-4e13-8ce7-41923278d5eb", "name": "London Terrace west end", "at": [40.747897, -74.003555], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "25d032d0-78c4-407a-9a97-0d5533855e3d", "name": "London Terrace east end", "at": [40.746999, -74.00142], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "eb931587-856e-4ae0-935d-19fa8ec345c9", "name": "London Terrace house 1", "at": [40.747873, -74.003086], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "b57f4541-920a-480a-9c1d-df5fa9623f38", "name": "London Terrace house 2", "at": [40.747418, -74.002018], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "f0008e74-ae8e-4f3f-8243-790bb1aea936", "name": "London Terrace house 3", "at": [40.74758, -74.002391], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "fa065110-7390-46e6-aeed-1a430c04efca", "name": "London Terrace house 4", "at": [40.747003, -74.00194], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "94a63fb5-57e5-40cf-b9a8-e5f6a9a1dbcf", "name": "London Terrace house 5", "at": [40.747287, -74.001696], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "d770374b-1c40-410e-aecc-0658c6e22aaa", "name": "London Terrace house 6", "at": [40.747442, -74.002984], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "9a605630-3090-4ddf-babc-1c5fa5cd05e0", "name": "London Terrace house 7", "at": [40.74771, -74.002713], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "24200290-6a59-4f84-a95d-0e090c8e11aa", "name": "London Terrace house 8", "at": [40.747279, -74.002608], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "94ba6f18-a50c-4a14-8cd8-f5910bf2c857", "name": "London Terrace house 9", "at": [40.747588, -74.003332], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 },
+	{ "id": "6784165a-9973-49a1-90ba-09ec3f52587e", "name": "London Terrace house 10", "at": [40.747149, -74.002289], "style": "prewar", "wall": "#8a644d", "floor": 3.1, "bay": 5.2 }
+]

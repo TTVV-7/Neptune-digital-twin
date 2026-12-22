@@ -1,0 +1,117 @@
+// New York's real buildings (scripts/new-york/: hoods.mjs, looks/*.json, shapes/*.mjs, all worked out
+// from photos) put into the one file the game reads, src/drive-app/city/looks/new-york.js (real-looks.js has what's in it):
+//   node scripts/make-looks.mjs
+// Says what's wrong with any that can't be used, and leaves those out.
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { regionStyles } from '../src/drive-app/city/regions.js';
+import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
+
+const HERE = join( import.meta.dirname, 'new-york' );
+const HEX = /^#[0-9a-f]{6}$/i;
+// The styles New York loads (every place's are its region's).
+export const STYLES = regionStyles( 'nyc' );
+const glassOf = name => name ? Object.keys( GLASSES ).indexOf( name ) + 1 : 0;
+
+export async function compileLooks( { folder = HERE, warn = console.warn } = {} ) {
+
+	const styles = [], styleOf = name => { const i = styles.indexOf( name ); return i < 0 ? styles.push( name ) - 1 : i; };
+	const list = sub => { try { return readdirSync( join( folder, sub ) ).sort(); } catch { return []; } };
+	const bad = ( what, why ) => warn( `left out ${ what }: ${ why }` );
+	const wrong = r => ! STYLES.includes( r.style ) ? `no style ${ r.style }` : [ r.wall, r.roof ].some( c => c && ! HEX.test( c ) ) ? `colour ${ r.wall } ${ r.roof }` : r.glass && ! glassOf( r.glass ) ? `glass ${ r.glass }` : null;
+	const looks = [], colours = [], seen = new Set();
+	for ( const file of list( 'looks' ).filter( f => f.endsWith( '.json' ) ) ) {
+
+		let records = [];
+		try { records = JSON.parse( readFileSync( join( folder, 'looks', file ) ) ); } catch ( err ) { bad( file, err.message ); }
+		for ( const r of records ) {
+
+			if ( ! r.style && r.wall && Array.isArray( r.at ) && HEX.test( r.wall ) ) { colours.push( [ + r.at[ 0 ].toFixed( 6 ), + r.at[ 1 ].toFixed( 6 ), r.wall.toLowerCase() ] ); continue; }
+			const why = ! Array.isArray( r.at ) || ! Number.isFinite( r.at[ 0 ] ) ? 'no place' : wrong( r ) ?? null;
+			if ( why ) { bad( `${ file } ${ r.name ?? r.id }`, why ); continue; }
+			// (The first file that has a building wins: famous-*.json before seen.json.)
+			if ( seen.has( r.id ) ) continue;
+			if ( r.id ) seen.add( r.id );
+			const entry = [ + r.at[ 0 ].toFixed( 6 ), + r.at[ 1 ].toFixed( 6 ), styleOf( r.style ), ( r.wall ?? '#d8d4cc' ).toLowerCase(), glassOf( r.glass ), Math.round( ( r.floor ?? 0 ) * 10 ), Math.round( ( r.bay ?? 0 ) * 10 ) ];
+			if ( r.tiers?.length > 1 || r.roof ) entry.push( r.tiers ?? 0 );
+			if ( r.roof ) entry.push( r.roof.toLowerCase() );
+			looks.push( entry );
+
+		}
+
+	}
+
+	const shapes = [];
+	for ( const file of list( 'shapes' ).filter( f => f.endsWith( '.mjs' ) ) ) {
+
+		let shape;
+		try { shape = ( await import( `${ pathToFileURL( join( folder, 'shapes', file ) ).href }?${ process.hrtime.bigint() }` ) ).default; } catch ( err ) { bad( file, err.message ); continue; }
+		for ( const one of [ shape ].flat() ) try { shapes.push( shapeOf( one ) ); } catch ( err ) { bad( `${ file } ${ one?.id ?? '' }`, err.message ); }
+
+	}
+
+	const hoods = [];
+	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass' ];
+	for ( const { name, ring, look } of existsSync( join( folder, 'hoods.mjs' ) ) ? ( await import( pathToFileURL( join( folder, 'hoods.mjs' ) ).href ) ).default : [] ) {
+
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! lists.includes( k ) && k !== 'paint' );
+		if ( odd.length || other.length ) { bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` ); continue; }
+		hoods.push( { ring: ring.flat().map( v => + v.toFixed( 5 ) ), look } );
+
+	}
+
+	return { styles, hoods, looks, colours, shapes };
+
+}
+
+// One shape (shape.mjs's pieces) in dm east and north of its spot.
+function shapeOf( { id, at, heading = 0, own = false, over = [], pieces } ) {
+
+	if ( ! Array.isArray( at ) || ! pieces?.length ) throw new Error( 'no place or no pieces' );
+	const a = heading * Math.PI / 180, sin = Math.sin( a ), cos = Math.cos( a );
+	const turn = ( [ x, z ] ) => [ x * sin + z * cos, x * cos - z * sin ];
+	const flat = ring => ring.map( turn ).flatMap( ( [ e, n ] ) => [ Math.round( e * 10 ), Math.round( n * 10 ) ] );
+	const ground = pieces.filter( p => ! ( p.y[ 0 ] > 0 ) );
+	return { at: at.map( v => + v.toFixed( 6 ) ), ...own && { own: 1 }, ...over.length && { over: over.map( q => turn( q ).map( v => + v.toFixed( 1 ) ) ) }, pieces: pieces.map( ( p, i ) => {
+
+		const { ring, top, y, style, wall = '#d8d4cc', glass, floor = 0, bay = 0, finish } = p, name = `${ id } piece ${ i }`;
+		if ( ! ring || ring.length < 3 || ring.flat().some( v => ! Number.isFinite( v ) ) ) throw new Error( `${ name }: its ring` );
+		if ( top && top.length !== ring.length ) throw new Error( `${ name }: ${ ring.length } points at the foot, ${ top.length } at the top` );
+		if ( ! ( y?.[ 1 ] > y[ 0 ] ) ) throw new Error( `${ name }: its heights ${ y }` );
+		if ( ! HEX.test( wall ) ) throw new Error( `${ name }: wall ${ wall }` );
+		if ( glass && ! glassOf( glass ) ) throw new Error( `${ name }: glass ${ glass }` );
+		if ( finish ? ! FINISH[ finish ] : ! STYLES.includes( style ) ) throw new Error( `${ name }: no ${ finish ? `finish ${ finish }` : `style ${ style }` }` );
+		// (A piece off the ground stands on what's under its middle: with nothing there it would be drawn down to the street.)
+		if ( y[ 0 ] > 0 && ! own ) {
+
+			const x = ring.reduce( ( s, q ) => s + q[ 0 ], 0 ) / ring.length, z = ring.reduce( ( s, q ) => s + q[ 1 ], 0 ) / ring.length;
+			if ( ! ground.some( g => inside( g.ring, x, z ) ) ) throw new Error( `${ name }: nothing on the ground under its middle (${ x.toFixed( 1 ) }, ${ z.toFixed( 1 ) })` );
+
+		}
+
+		const out = [ flat( ring ), Math.round( y[ 0 ] * 10 ), Math.round( y[ 1 ] * 10 ), wall.toLowerCase(), finish ? 'metal_panel' : style, glassOf( glass ), Math.round( floor * 10 ), Math.round( bay * 10 ), finish ? FINISH[ finish ] : 0 ];
+		if ( top ) out.push( flat( top ) );
+		return out;
+
+	} ) };
+
+}
+
+function inside( ring, x, y ) {
+
+	let hit = false;
+	for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) if ( ( ring[ i ][ 1 ] > y ) !== ( ring[ j ][ 1 ] > y ) && x < ( ring[ j ][ 0 ] - ring[ i ][ 0 ] ) * ( y - ring[ i ][ 1 ] ) / ( ring[ j ][ 1 ] - ring[ i ][ 1 ] ) + ring[ i ][ 0 ] ) hit = ! hit;
+	return hit;
+
+}
+
+if ( import.meta.url === pathToFileURL( process.argv[ 1 ] ?? '' ).href ) {
+
+	const made = await compileLooks();
+	const lines = list => list.map( v => `\t\t${ JSON.stringify( v ) },` ).join( '\n' );
+	const text = `// Made by scripts/make-looks.mjs from scripts/new-york/: change those and run it again. What's in here: ../real-looks.js.\nexport default {\n\tstyles: ${ JSON.stringify( made.styles ) },\n\thoods: [\n${ lines( made.hoods ) }\n\t],\n\tlooks: [\n${ lines( made.looks ) }\n\t],\n\tcolours: [\n${ lines( made.colours ) }\n\t],\n\tshapes: [\n${ lines( made.shapes ) }\n\t],\n};\n`;
+	writeFileSync( join( import.meta.dirname, '../src/drive-app/city/looks/new-york.js' ), text );
+	console.log( `${ made.looks.length } buildings, ${ made.colours.length } known by colour alone, ${ made.shapes.length } shapes (${ made.shapes.reduce( ( s, v ) => s + v.pieces.length, 0 ) } pieces), ${ made.hoods.length } neighbourhoods, ${ Math.round( text.length / 1024 ) } KB` );
+
+}

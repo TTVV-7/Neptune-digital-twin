@@ -1,0 +1,6 @@
+[
+	{ "id": "576275e4-8a00-43f3-bbe7-76e223bed927", "name": "Daily News Building", "at": [40.749801,-73.973281], "style": "piers_glass", "wall": "#ece8dc", "glass": "bronze", "floor": 3.6, "bay": 2.7 },
+	{ "id": "46cf57d0-b3dd-4637-8db2-31f8af0de066", "name": "Trump World Tower", "at": [40.752552,-73.967672], "style": "glass_dark", "wall": "#4a3d31", "glass": "black", "floor": 3.65, "bay": 3.6 },
+	{ "id": "fd49279f-e6b6-4571-b69a-a87f2f92a3da", "name": "Socony-Mobil Building", "at": [40.750754,-73.975526], "style": "granite", "wall": "#8f999d", "glass": "grey", "floor": 3.9, "bay": 2.9 },
+	{ "id": "aed3a2e9-7c16-4c5c-abad-3f567bc3654b", "name": "Woodstock Tower", "at": [40.749234,-73.971465], "style": "prewar", "wall": "#8d6f5f", "glass": "smoke", "floor": 2.95, "bay": 5 }
+]
