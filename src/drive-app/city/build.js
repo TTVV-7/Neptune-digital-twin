@@ -1,5 +1,6 @@
 import { NIGHT } from './lighting.js';
-import { SURFACE_GLSL } from './surface.js';
+import { pullIn, REGIONS, TIN } from './regions.js';
+import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { buildTunnels } from './tunnels.js';
 import { buildLandmarks } from './landmarks.js';
 import {
@@ -57,12 +58,7 @@ const CROPS = [ 0xbfb56c, 0xa7bd69, 0xd4c588, 0x8eac5f, 0xc9a964 ].map( hex => n
 const YARD = new Color( 0x86ab6c );
 const FLOOR = 3.2;
 const BAY = 3.6;
-// How deep the rooms seen through windows are (surface.js), in metres.
-const ROOM_DEPTH = 4.0;
-// How far the glass sits back from the wall's face: windows have reveals, and the sun's shadow in them.
-const RECESS = 0.24;
-// The sun's direction (toward it, world space), which main.js sets; the reveals' shadows use it.
-export const facadeSun = new Vector3( 0.32, 0.44, - 0.8 ).normalize();
+export { facadeSun } from './walls.js';
 
 const dm = v => v / 10;
 
@@ -423,6 +419,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	const tunnels = buildTunnels( city );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
+	openKit( city.region ? city.styles : [ ...city.styles ?? [], ...KIT_VARIANTS ], city.region );
 	const footprints = buildBuildings( city, colliders, at, exclude, {
 		parkades: ( extras?.parkades ?? [] ).map( ( [ x, y ] ) => ( { x: x / 10, y: y / 10 } ) ),
 		// Over the water: where the sea's cells are (a few metres down).
@@ -1174,44 +1171,14 @@ function drape( p ) {
 
 }
 
-// Buildings, dressed in the facade kit (scripts/blender/city-kit.py: a bay of a floor of each
-// style, modelled and lit in Blender): every wall gets a whole number of bays and floors so no window
+// Buildings, dressed in the walls' kit (walls.js: a bay of a floor of each style): every wall gets a whole number of bays and floors so no window
 // is cut at a corner, the ground floor gets shopfronts, lobbies and doors, and glass reflects the
 // sky. Houses and sheds get pitched roofs (gabled, hipped or pyramidal, from OSM or picked), flat
 // roofs gravel and a parapet, and towers a plant room on top. Each stands on the lowest ground round
 // its footprint (its heights are from there), its walls reaching a little below so a slope never
 // shows under it. All the walls are one mesh and all the roofs another.
 
-// The kit's atlases: a row per style (city.styles), four tiles per row.
-const KIT = '/cities/kit/';
-const KIT_COLUMNS = 4;
 const PARAPET = 0.9;
-// Styles whose walls are the building's own colour where the kit says (houses, stucco, concrete);
-// glass and brick keep theirs. A wall's tint is the building's colour, lifted toward white a little
-// (the kit's walls are near white already).
-const PITCHED_TILES = { shingles: 1, metal: 2, tile: 3 };
-
-let kitTextures = null;
-
-function loadKit() {
-
-	if ( kitTextures ) return kitTextures;
-	const loader = new TextureLoader();
-	const load = ( file, colour ) => {
-
-		const texture = loader.load( KIT + file );
-		texture.colorSpace = colour ? SRGBColorSpace : NoColorSpace;
-		texture.anisotropy = 8;
-		texture.generateMipmaps = true;
-		texture.minFilter = LinearMipmapLinearFilter;
-		return texture;
-
-	};
-
-	kitTextures = { facades: load( 'facades.webp', true ), pbr: load( 'facades-pbr.webp', false ), roofs: load( 'roofs.webp', true ), signs: genericSigns() };
-	return kitTextures;
-
-}
 
 // Wall colours: make-city.py's palettes for walls OpenStreetMap gives no colour are near-white and
 // near-beige, so whole districts read as one pale block. Those (only those: a colour OSM maps stays)
@@ -1257,283 +1224,6 @@ function variantOf( style, index, height ) {
 
 const pick = ( list, i ) => list[ Math.floor( ( Math.sin( i * 12.9898 ) * 43758.5453 % 1 + 1 ) % 1 * list.length ) ];
 
-// The kit's shopfront tiles were modelled with COFFEE, BAKERY and MARKET on their signs, the same three
-// down every street. Where OpenStreetMap names no shop, each sign gets one of these instead, picked per
-// shop (the facade shader writes it over the kit's lettering): the trades a high street has.
-const TRADES = [ 'DELI', 'FLOWERS', 'BOOKS', 'NOODLE HOUSE', 'BARBER', 'PHARMACY', 'SUSHI', 'PIZZA',
-	'BAKERY', 'COFFEE', 'MARKET', 'TAILOR', 'SHOES', 'WINE & SPIRITS', 'THAI KITCHEN', 'HARDWARE',
-	'OPTICAL', 'CYCLES', 'RECORDS', 'GALLERY', 'TEA HOUSE', 'NAILS', 'DIM SUM', 'CAFE', 'ANTIQUES', 'PHO',
-	'JEWELLERS', 'FRAMING', 'GROCERY', 'LAUNDROMAT', 'TATTOO', 'PRINT SHOP' ];
-
-function genericSigns() {
-
-	// 2 across by 16 down, 512 by 64 px: the lettering alone (white on clear).
-	const canvas = document.createElement( 'canvas' );
-	canvas.width = 1024;
-	canvas.height = 1024;
-	const ctx = canvas.getContext( '2d' );
-	ctx.fillStyle = '#ffffff';
-	ctx.textAlign = 'center';
-	ctx.textBaseline = 'middle';
-	TRADES.forEach( ( name, i ) => {
-
-		const x = ( i % 2 ) * 512 + 256, y = Math.floor( i / 2 ) * 64 + 33;
-		let size = 40;
-		do {
-
-			ctx.font = `500 ${ size }px "Helvetica Neue", Arial, sans-serif`;
-			ctx.letterSpacing = `${ Math.round( size / 5 ) }px`;
-			size -= 2;
-
-		} while ( ctx.measureText( name ).width > 470 );
-		ctx.fillText( name, x, y );
-
-	} );
-	const texture = new CanvasTexture( canvas );
-	texture.anisotropy = 8;
-	return texture;
-
-}
-
-// The walls' material: MeshStandardMaterial whose colour, roughness and metalness come from the
-// kit's tile for each spot (picked in the shader from the wall's bay and floor, `cell`, and its
-// style, `facade`), tinted by the building's colour where the kit says (facades-pbr's blue).
-function facadeMaterial( rows ) {
-
-	const { facades, pbr } = loadKit();
-	const material = new MeshStandardMaterial( { side: DoubleSide, roughness: 1, metalness: 0, envMapIntensity: 1 } );
-	material.onBeforeCompile = shader => {
-
-		shader.uniforms.facadeMap = { value: facades };
-		shader.uniforms.facadePbr = { value: pbr };
-		shader.uniforms.facadeSun = { value: facadeSun };
-		shader.uniforms.cityDark = NIGHT;
-		shader.uniforms.facadeSigns = { value: loadKit().signs };
-		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', `#include <common>
-attribute vec2 cell;
-attribute vec3 facade;
-attribute vec3 tint;
-varying vec2 vCell;
-varying vec3 vFacade;
-varying vec3 vTint;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;` )
-			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vCell = cell; vFacade = facade; vTint = tint;
-vWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
-vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
-		shader.fragmentShader = shader.fragmentShader
-			.replace( '#include <common>', `#include <common>
-uniform sampler2D facadeMap;
-uniform sampler2D facadePbr;
-uniform vec3 facadeSun;
-uniform float cityDark;
-uniform sampler2D facadeSigns;
-varying vec2 vCell;
-varying vec3 vFacade;
-varying vec3 vTint;
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-${ SURFACE_GLSL }
-float kitHash( vec2 p ) { p = mod( p, 289.0 ); return fract( sin( dot( p, vec2( 12.9898, 4.1414 ) ) ) * 43758.5453 ); }
-float kitDist; vec2 kitUv; vec2 kitDx; vec2 kitDy; float kitBuilding; vec2 kitOrigin; vec2 kitScale; float kitReveal; float kitShade;` )
-			.replace( '#include <map_fragment>', `
-{
-	float floorIndex = floor( vCell.y + 0.001 );
-	float bay = floor( vCell.x );
-	// (Rounded: a varying's value wobbles a little across a triangle, and the hash mustn't see it.)
-	float building = floor( vFacade.y + 0.5 );
-	kitBuilding = building;
-	float row = floor( vFacade.x + 0.5 );
-	float column;
-	if ( vFacade.z >= 0.0 ) column = floor( vFacade.z + 0.5 );
-	else if ( floorIndex < 0.5 ) column = kitHash( vec2( bay, building ) ) < 0.2 ? 3.0 : 0.0;
-	else column = kitHash( vec2( bay * 0.37 + floorIndex, building ) ) < 0.55 ? 1.0 : 2.0;
-	vec2 f = clamp( fract( vCell ), 0.004, 0.996 );
-	vec2 scale = vec2( 1.0 / ${ KIT_COLUMNS }.0, 1.0 / ${ rows }.0 );
-	kitOrigin = vec2( column, ${ rows }.0 - row - 1.0 );
-	kitScale = scale;
-	kitUv = ( kitOrigin + f ) * scale;
-	kitDx = dFdx( vCell ) * scale;
-	kitDy = dFdy( vCell ) * scale;
-	kitReveal = 0.0;
-	kitShade = 1.0;
-	// Window depth: the glass sits ${ RECESS } m back. Where this pixel is in a window, follow the view
-	// in to the glass: if it lands on wall, this pixel sees the window's reveal (its side or sill);
-	// else it sees the glass there, shifted (parallax). Then, from that spot on the glass, toward the
-	// sun: if that way out is blocked by wall, the glass is in the reveal's shadow.
-	float camDist = length( vWorldPos - cameraPosition );
-	kitDist = camDist;
-	if ( vFacade.z < 5.5 && camDist < 80.0 ) {
-		float open = textureGrad( facadePbr, kitUv, kitDx * 3.0, kitDy * 3.0 ).r;
-		if ( open > 0.4 ) {
-			vec3 n = normalize( vWorldNormal );
-			vec3 view = normalize( vWorldPos - cameraPosition );
-			if ( dot( view, n ) > 0.0 ) n = - n;
-			vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
-			vec2 perM = vec2( 1.0 / ${ BAY.toFixed( 2 ) }, 1.0 / ${ FLOOR.toFixed( 2 ) } );
-			float into = max( dot( view, - n ), 0.08 );
-			vec2 shift = clamp( vec2( dot( view, across ), view.y ) * perM * ${ RECESS.toFixed( 2 ) } / into, - 0.4, 0.4 );
-			vec2 g = f + shift;
-			float fade = 1.0 - smoothstep( 45.0, 80.0, camDist );
-			bool inside = g.x > 0.004 && g.x < 0.996 && g.y > 0.004 && g.y < 0.996;
-			float back = inside ? textureGrad( facadePbr, ( kitOrigin + g ) * scale, kitDx * 3.0, kitDy * 3.0 ).r : 0.0;
-			kitReveal = fade * ( 1.0 - smoothstep( 0.3, 0.6, back ) );
-			if ( inside && back > 0.4 ) {
-				kitUv = mix( kitUv, ( kitOrigin + g ) * scale, fade );
-				float sunIn = dot( facadeSun, n );
-				if ( sunIn > 0.02 ) {
-					vec2 out2 = g + clamp( vec2( dot( facadeSun, across ), facadeSun.y ) * perM * ${ RECESS.toFixed( 2 ) } / max( sunIn, 0.08 ), - 0.4, 0.4 );
-					bool lit = out2.x > 0.004 && out2.x < 0.996 && out2.y > 0.004 && out2.y < 0.996
-						&& textureGrad( facadePbr, ( kitOrigin + out2 ) * scale, kitDx * 3.0, kitDy * 3.0 ).r > 0.4;
-					kitShade = mix( 1.0, lit ? 1.0 : 0.55, fade );
-				}
-			}
-		}
-	}
-	vec3 kit = vFacade.z > 5.5 ? vec3( 0.92 ) : textureGrad( facadeMap, kitUv, kitDx, kitDy ).rgb;
-	// A parkade (column 7), drawn here rather than from the kit: open decks between concrete
-	// spandrels and columns, dark inside, with the odd car's roof showing over the spandrel.
-	if ( vFacade.z > 6.5 && vFacade.z < 7.5 ) {
-		float solid = clamp( step( f.y, 0.34 ) + step( 0.92, f.y ) + step( f.x, 0.06 ) + step( 0.94, f.x ), 0.0, 1.0 );
-		vec3 concrete = vec3( 0.80, 0.79, 0.76 ) * ( 0.9 + 0.1 * kitHash( vec2( bay, floorIndex * 3.0 + building ) ) );
-		concrete *= 1.0 - 0.25 * step( f.y, 0.34 ) * step( 0.30, f.y );
-		float car = step( 0.34, f.y ) * step( f.y, 0.5 ) * step( 0.14, f.x ) * step( f.x, 0.86 ) * step( 0.5, kitHash( vec2( bay + 0.5, floorIndex + building * 0.7 ) ) );
-		vec3 paint = 0.5 + 0.5 * cos( 6.2832 * ( kitHash( vec2( bay * 1.3, floorIndex + 3.1 ) ) + vec3( 0.0, 0.33, 0.67 ) ) );
-		paint = mix( vec3( dot( paint, vec3( 0.333 ) ) ), paint, 0.45 ) * 0.3;
-		kit = mix( mix( vec3( 0.05, 0.055, 0.06 ) * ( 1.0 + 2.0 * f.y ), paint, car ), concrete, solid );
-	}
-	// The reveal: the wall's own colour (the tile's average), in its own shade, darker deeper in.
-	vec3 revealColour = vFacade.z > 5.5 ? kit : textureGrad( facadeMap, kitUv, kitDx * 40.0, kitDy * 40.0 ).rgb * 0.62;
-	kit = mix( kit, revealColour, kitReveal ) * kitShade;
-	// A mall, supermarket or other big store (column 6), also drawn here: long blank walls of pale
-	// panels with a coloured band over the ground floor, and glazed entrances every so often.
-	if ( vFacade.z > 5.5 && vFacade.z < 6.5 ) {
-		vec3 accent = 0.5 + 0.5 * cos( 6.2832 * ( kitHash( vec2( building, 5.5 ) ) + vec3( 0.0, 0.33, 0.67 ) ) );
-		accent = mix( vec3( dot( accent, vec3( 0.333 ) ) ), accent, 0.7 ) * 0.6;
-		kit = vec3( 0.9, 0.88, 0.84 ) * ( 0.95 + 0.05 * kitHash( vec2( bay, floorIndex + building ) ) );
-		kit *= 1.0 - 0.2 * clamp( step( f.x, 0.012 ) + step( 0.988, f.x ) + step( f.y, 0.01 ), 0.0, 1.0 );
-		if ( floorIndex < 0.5 ) {
-			float entrance = step( kitHash( vec2( floor( bay / 3.0 ), building ) ), 0.3 );
-			float frame = clamp( step( f.x, 0.04 ) + step( 0.96, f.x ) + step( f.y, 0.05 ) + step( 0.62, f.y ) * step( f.y, 0.66 ), 0.0, 1.0 );
-			vec3 front = mix( mix( vec3( 0.07, 0.10, 0.12 ), vec3( 0.2, 0.27, 0.31 ), f.y ), vec3( 0.2 ), frame );
-			kit = mix( kit, front, entrance * step( f.y, 0.8 ) );
-			if ( f.y > 0.8 ) kit = accent * ( 0.9 + 0.1 * step( 0.97, f.y ) );
-		}
-	}
-	// A trade on the kit's shop signs (brick rows 6 and 7, shopfront row 8; columns 0 and 3) in place of
-	// their own lettering: the sign's board colour (sampled beside the lettering) with a name on it.
-	if ( vFacade.z < 0.0 && floorIndex < 0.5 && row > 5.5 && row < 8.5 && ( column < 0.5 || column > 2.5 ) ) {
-		vec4 rect = row > 7.5 ? vec4( 0.2422, 0.8066, 0.7578, 0.8672 ) : vec4( 0.2422, 0.8496, 0.7578, 0.9102 );
-		if ( f.x > rect.x && f.x < rect.z && f.y > rect.y && f.y < rect.w ) {
-			vec2 l = ( f - rect.xy ) / ( rect.zw - rect.xy );
-			float id = floor( kitHash( vec2( bay * 1.73 + 0.5, building + 0.25 ) ) * ${ 32 }.0 );
-			vec2 suv = vec2( ( mod( id, 2.0 ) + l.x ) / 2.0, 1.0 - ( floor( id / 2.0 ) + 1.0 - l.y ) / 16.0 );
-			float ink = textureGrad( facadeSigns, suv, dFdx( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ), dFdy( vCell ) * vec2( 0.5 / ( rect.z - rect.x ), 1.0 / 16.0 / ( rect.w - rect.y ) ) ).a;
-			vec3 board = textureGrad( facadeMap, ( kitOrigin + vec2( rect.x + 0.006, f.y ) ) * scale, kitDx, kitDy ).rgb;
-			kit = mix( board, vec3( 0.93, 0.9, 0.82 ), ink ) * kitShade;
-		}
-	}
-	// Parapets carry height in cell.y. The coping casts a narrow shadow below its lip.
-	if ( vFacade.z > 8.5 && vCell.y > 0.82 && vCell.y < 1.0 ) {
-		kit = vCell.y < 0.88 ? vec3( 0.32 ) : ( vCell.y < 0.97 ? vec3( 0.65, 0.69, 0.72 ) : vec3( 1.25 ) );
-	}
-	float tinted = vFacade.z > 5.5 ? 1.0 : textureGrad( facadePbr, kitUv, kitDx, kitDy ).b;
-	diffuseColor.rgb *= kit * mix( vec3( 1.0 ), vTint, tinted );
-}` )
-			.replace( '#include <roughnessmap_fragment>', `
-vec4 kitPbr = vFacade.z > 5.5 ? vec4( 0.0, 0.9, 0.0, 1.0 ) : textureGrad( facadePbr, kitUv, kitDx, kitDy );
-kitPbr.r *= 1.0 - kitReveal;
-kitPbr.g = mix( kitPbr.g, 0.9, kitReveal );
-float roughnessFactor = clamp( kitPbr.g, 0.04, 1.0 );
-// Glass: a tinted mirror of the sky (as a metal whose colour is the glass's, lightened).
-diffuseColor.rgb = mix( diffuseColor.rgb, min( diffuseColor.rgb * 2.6 + 0.12, vec3( 1.0 ) ), kitPbr.r );
-// Weathering on the walls (not the glass), heavier on older styles' brick and stone than on towers.
-// (From a blurrier mip of the glass mask: the full-size one is speckled, and rooms would sparkle.)
-float glassy = smoothstep( 0.35, 0.65, vFacade.z > 5.5 ? 0.0 : textureGrad( facadePbr, kitUv, kitDx * 6.0, kitDy * 6.0 ).r ) * ( 1.0 - kitReveal );
-// (Up close only: past a couple of hundred metres it's its average, which costs nothing.)
-if ( kitDist < 260.0 ) {
-	vec3 worn = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vCell.y * ${ FLOOR.toFixed( 2 ) }, fract( kitBuilding * 0.137 ) * 9.0 );
-	vec3 plainWall = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), 0.18 ) * 0.93;
-	diffuseColor.rgb = mix( mix( worn, plainWall, smoothstep( 180.0, 260.0, kitDist ) ), diffuseColor.rgb, glassy );
-} else {
-	diffuseColor.rgb = mix( mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) ) ), 0.18 ) * 0.93, diffuseColor.rgb, glassy );
-}
-// Rooms behind the windows, looked into from where the camera is: the room is the bay and floor the
-// window's in, ${ BAY } m by ${ FLOOR } m and ${ ROOM_DEPTH } m deep.
-vec3 roomLight = vec3( 0.0 );
-float roomy = 0.0;
-if ( glassy > 0.0 && vFacade.z < 8.5 && kitDist < 110.0 ) {
-	vec3 n = normalize( vWorldNormal );
-	vec3 view = normalize( vWorldPos - cameraPosition );
-	if ( dot( view, n ) > 0.0 ) n = - n;
-	vec3 across = normalize( cross( vec3( 0.0, 1.0, 0.0 ), n ) + 1e-5 );
-	// (Bays run left to right as seen from outside, buildBuildings's ccw, which is across.)
-	vec3 dir = vec3( dot( view, across ) / ${ BAY.toFixed( 2 ) }, view.y / ${ FLOOR.toFixed( 2 ) }, dot( view, - n ) / ${ ROOM_DEPTH.toFixed( 2 ) } );
-	roomLight = kitShade * roomColour( clamp( ( kitUv / kitScale ) - kitOrigin, 0.0, 1.0 ), dir, floor( vCell ) + kitBuilding * 1.618 );
-	// Fade out with distance: far off, rooms only add shimmer.
-	roomy = glassy * ( 1.0 - smoothstep( 40.0, 110.0, length( vWorldPos - cameraPosition ) ) );
-	diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.2, roomy );
-}
-// The rooms with their lights on: brighter close up, and from further off than the rooms are
-// drawn their windows still glow, warm in some buildings and cool white in others.
-float roomLamp = glassy > 0.0 && vFacade.z < 5.5 && kitDist < mix( 900.0, 2400.0, cityDark ) ? roomLit( floor( vCell ) + kitBuilding * 1.618 ) : 0.0;
-vec3 lampColour = fract( kitBuilding * 0.37 ) > 0.45 ? vec3( 1.0, 0.8, 0.52 ) : vec3( 0.86, 0.93, 1.0 );` )
-			.replace( '#include <metalnessmap_fragment>', `
-float metalnessFactor = kitPbr.r * mix( 0.85, 0.45, roomy );` )
-			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-{
-	float facing = abs( dot( normalize( vWorldPos - cameraPosition ), normalize( vWorldNormal ) ) );
-	totalEmissiveRadiance += roomLight * roomy * mix( 0.07, 0.24, facing ) * ( 1.0 + 1.8 * roomLamp ) * mix( 1.0, mix( 0.05, 1.5, roomLamp ), cityDark );
-	// (From far off: a soft glow in the window, brighter toward its ceiling, each room its own
-	// strength, so a tower reads as lit rooms and not as a chequerboard.)
-	vec2 pane = fract( vCell );
-	float glow = smoothstep( 0.0, 0.18, pane.x ) * smoothstep( 1.0, 0.82, pane.x ) * smoothstep( 0.1, 0.75, pane.y ) * smoothstep( 1.0, 0.9, pane.y );
-	float strength = mix( 0.45, 1.0, kitHash( floor( vCell ) * 1.31 + kitBuilding ) );
-	totalEmissiveRadiance += lampColour * roomLamp * glassy * ( 1.0 - roomy ) * glow * strength * mix( 0.1, 0.7, cityDark ) * ( 1.0 - smoothstep( mix( 600.0, 1800.0, cityDark ), mix( 900.0, 2400.0, cityDark ), kitDist ) );
-}` );
-
-	};
-
-	material.customProgramCacheKey = () => `facade6-${ rows }`;
-	return material;
-
-}
-
-// The roofs' material: the kit's roof tiles (gravel, shingles, metal, clay tile) every 4 m, tinted.
-function roofMaterial() {
-
-	const { roofs } = loadKit();
-	const material = new MeshStandardMaterial( { side: DoubleSide, roughness: 0.85, metalness: 0, vertexColors: true } );
-	material.onBeforeCompile = shader => {
-
-		shader.uniforms.roofMap = { value: roofs };
-		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', `#include <common>
-attribute vec3 roof;
-varying vec3 vRoof;` )
-			.replace( '#include <begin_vertex>', `#include <begin_vertex>
-vRoof = roof;` );
-		shader.fragmentShader = shader.fragmentShader
-			.replace( '#include <common>', `#include <common>
-uniform sampler2D roofMap;
-varying vec3 vRoof;` )
-			.replace( '#include <map_fragment>', `
-{
-	vec2 f = clamp( fract( vRoof.xy ), 0.004, 0.996 );
-	vec2 uv = vec2( ( vRoof.z + f.x ) / 4.0, f.y );
-	vec4 tile = textureGrad( roofMap, uv, dFdx( vRoof.xy ) / vec2( 4.0, 1.0 ), dFdy( vRoof.xy ) / vec2( 4.0, 1.0 ) );
-	diffuseColor.rgb *= tile.rgb * 1.25;
-}` );
-
-	};
-
-	material.customProgramCacheKey = () => 'cityroof';
-	return material;
-
-}
-
 // Grows the walls' arrays: position, normal, cell (bay, floor), facade (row, seed, column or -1),
 // tint.
 class Walls {
@@ -1551,6 +1241,15 @@ class Walls {
 		const p = [ [ ax, y0, az ], [ bx, ya ?? y0, bz ], [ bx, yb ?? y1, bz ], [ ax, y1, az ] ];
 		this.tri( p[ 0 ], p[ 1 ], p[ 2 ], [ cells[ 0 ], cells[ 1 ], cells[ 2 ] ], facade, tint );
 		this.tri( p[ 0 ], p[ 2 ], p[ 3 ], [ cells[ 0 ], cells[ 2 ], cells[ 3 ] ], facade, tint );
+
+	}
+
+	// Any flat quad, four [ x, y, z ] corners: plain, or with cells for its corners.
+	slab( a, b, c, d, tint, cells = null, facade = PLAIN ) {
+
+		const at = cells ?? [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ];
+		this.tri( a, b, c, [ at[ 0 ], at[ 1 ], at[ 2 ] ], facade, tint );
+		this.tri( a, c, d, [ at[ 0 ], at[ 2 ], at[ 3 ] ], facade, tint );
 
 	}
 
@@ -1793,8 +1492,15 @@ function buildingGrades( city, at ) {
 
 // Flat roofs' finishes (the gravel tile's tint): gravel, dark membrane, white membrane, tan ballast,
 // and now and then a planted roof or red-brown felt. Picked per building.
-const FLAT_ROOFS = [ [ 0.62, 0.61, 0.59 ], [ 0.62, 0.61, 0.59 ], [ 0.33, 0.34, 0.36 ], [ 0.33, 0.34, 0.36 ], [ 0.84, 0.84, 0.82 ], [ 0.84, 0.84, 0.82 ],
-	[ 0.70, 0.64, 0.54 ], [ 0.50, 0.50, 0.49 ], [ 0.38, 0.50, 0.30 ], [ 0.47, 0.35, 0.31 ] ];
+// (Each its colour and roofMaterial's finish.)
+const { gravel: GRAVEL, membrane: FELT, terrace: PAVED, dust: DUST } = ROOFING;
+const FLAT_ROOFS = [ [ 0.30, 0.29, 0.27, GRAVEL ], [ 0.36, 0.34, 0.31, GRAVEL ], [ 0.075, 0.08, 0.09, FELT ], [ 0.12, 0.125, 0.13, FELT ], [ 0.58, 0.58, 0.56, FELT ], [ 0.46, 0.46, 0.45, FELT ],
+	[ 0.35, 0.29, 0.21, GRAVEL ], [ 0.21, 0.21, 0.21, FELT ], [ 0.14, 0.21, 0.09, GRAVEL ], [ 0.19, 0.11, 0.09, FELT ] ];
+// Old American cities' (tar, silver paint, gravel), the south's walked-on ones, and dry places' bare concrete.
+const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.22, 0.13, 0.10, PAVED ] ];
+const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
+const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
+const ZINC = new Color( 0x9aa4ab ), SLATE = new Color( 0x5a626b );
 // Buildings standing over the water (boathouses, net lofts, wharf sheds): their looks and paint.
 const WHARF_STYLES = [ 'industrial', 'shed', 'lowrise_wood', 'house_shingle', 'house_siding' ];
 const WHARF_PAINT = [ '#e9e5db', '#9db3bf', '#a8483c', '#6f8fa3', '#d8c8a2', '#5d7a6c', '#c9d2d4' ];
@@ -1867,18 +1573,19 @@ function roofUnits( plain, roofs, p, box, y, index, tall, units ) {
 function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = null, works = null, stores = [], tanks = [] } = {} ) {
 
 	const styles = city.styles ?? [];
-	// The kit's rows: make-city's styles, then the variants.
-	const kit = [ ...styles, ...KIT_VARIANTS ];
-	const style = name => Math.max( 0, kit.indexOf( name ) );
-	const glassy = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails' ].map( style ) );
+	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
+	// listed cities' (make-city's styles) are varied here, with the kit's others.
+	const part = REGIONS[ city.region ] ?? null;
+	const kit = currentKit();
+	const flats = part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
 	const plain = new Walls();
 	const tint = new Color(), roofTint = new Color(), edge = new Color();
-	const houses = new Set( [ 'house_siding', 'house_stucco', 'shed', 'house_shingle', 'house_special' ].map( style ) );
 	let seed = 0;
 	// Each building's footprint (east, north, inset as drawn), lowest ground and top, for shops.js.
 	const footprints = [];
+	footprints.region = city.region ?? null;
 	// Parkades' top decks (their footprints and heights), for extras.js to park cars on.
 	footprints.decks = [];
 	const grade = buildingGrades( city, at );
@@ -1905,7 +1612,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
-	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0 ] ] of city.buildings.entries() ) {
+	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, front = - 1 ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
 		let roof = roofOf;
@@ -1921,7 +1628,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
 		tint.set( WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
-		let styleIndex = style( variantOf( styles[ made ], index, dm( top10 ) ) );
+		let name = part || styles[ made ] === 'plain' ? styles[ made ] : variantOf( styles[ made ], index, dm( top10 ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0, area = 0;
 		for ( const [ i, v ] of p.entries() ) {
@@ -1945,9 +1652,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
-		else if ( onWater && top - foot < 16 ) {
+		else if ( onWater && top - foot < 16 && ! part?.inTown && name !== 'plain' ) {
 
-			styleIndex = style( pick( WHARF_STYLES.filter( name => kit.includes( name ) ), index * 2.3 + 0.7 ) );
+			name = pick( WHARF_STYLES.filter( kit.has ), index * 2.3 + 0.7 );
 			tint.set( pick( WHARF_PAINT, index * 3.1 + 0.2 ) );
 
 		}
@@ -1955,20 +1662,25 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		else if ( store ) tint.set( pick( STORE_PAINT, index * 1.9 + 0.4 ) );
 		else if ( onWorks ) {
 
-			styleIndex = style( pick( WORKS_STYLES.filter( name => kit.includes( name ) ), index * 2.9 + 0.3 ) );
+			name = pick( WORKS_STYLES.filter( kit.has ), index * 2.9 + 0.3 );
 			tint.set( pick( WORKS_PAINT, index * 1.7 + 0.6 ) );
 
 		}
 
-		const house = ! parkade && ! store && houses.has( styleIndex );
+		const house = ! parkade && ! store && HOMES.has( name );
 		if ( parkade || store ) roof = 0;
 		// Floors: a whole number between the ground and the top (so the top floor isn't cut).
+		const ringed = roof && ( roof[ 0 ] === 'skirt' || roof[ 0 ] === 'mansard' );
 		const box = roof ? footprintBox( p ) : null;
 		const roofHeight = box ? Math.min( dm( roof[ 1 ] ), ( top - foot ) * 0.6 ) : 0;
 		const eave = top - roofHeight;
-		const floors = Math.max( 1, Math.round( ( eave - foot ) / FLOOR ) );
+		const floors = Math.max( 1, Math.round( ( eave - foot ) / ( part && FLOORS[ name ] || FLOOR ) ) );
 		const storey = ( eave - foot ) / floors;
-		const facade = [ styleIndex, seed % 997, parkade ? 7 : store ? 6 : - 1 ];
+		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, floors ), first0 = kit.base( name );
+		// (Its style's first layer, and how many floors these walls have: walls.js.)
+		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column ];
+		const facade = facadeOf( floors );
+		const bayOf = parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
 		// OpenStreetMap rings go either way round: run each wall's bays left to right as seen from
 		// outside, or the kit's tiles (shop signs' lettering) read mirrored on half the buildings.
 		let twice = 0;
@@ -1976,6 +1688,21 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there.)
 		footprints.push( { p, foot, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// A bridge's tower or pier: big blocks of stone or plates of steel, and no windows.
+		if ( name === 'plain' ) {
+
+			for ( let i = 0; i < p.length; i ++ ) {
+
+				const a = p[ i ], b = p[ ( i + 1 ) % p.length ], u = a.distanceTo( b ) / BAY;
+				if ( u > 0.01 ) walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], base, top, null, null, [ [ 0, base / FLOOR ], [ u, base / FLOOR ], [ u, top / FLOOR ], [ 0, top / FLOOR ] ], [ 0, seed % 997, 8 ], tint );
+
+			}
+
+			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], top, roofTint.copy( tint ).multiplyScalar( 0.8 ), ROOFING.gravel );
+			continue;
+
+		}
+
 		// The passages that might cross this building's walls.
 		let ways = null;
 		if ( through.size ) {
@@ -2010,7 +1737,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			}
 
-			const bays = Math.max( 1, Math.round( length / ( house ? BAY * 1.15 : BAY ) ) );
+			const bays = Math.max( 1, Math.round( length / ( house && ! part ? BAY * 1.15 : bayOf ) ) );
+			const face = house && part && i === front ? frontOf( name, bays, seed, part ) : null;
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
 			if ( raised ) {
@@ -2025,7 +1753,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// taller or shorter to meet the floors above (which stay level right round), with a
 				// foundation wall under it down into the slope. So no shopfront is half buried uphill.
 				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
-				const pieces = Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
+				const pieces = face ? bays : Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
 				const cuts = [];
 				for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
 				for ( const [ t0, t1 ] of openings ) cuts.push( t0 * bays, t1 * bays );
@@ -2051,8 +1779,14 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 						const head = Math.min( g0, g1 ) + HEADROOM;
 						if ( head < first - 0.05 ) plain.quad( A, B, head, first, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, tint );
 
-					} else walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), facade, tint );
-					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facade, tint );
+					} else {
+
+						const own = face && ! openings.length ? face[ s ] : null;
+						walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), own === null ? facadeOf( floors - under ) : facadeOf( floors - under, own ), tint );
+						if ( own === 3 && ! TOUCH && ! roof?.[ 3 ] && rand( index, 31 ) < ( part.porches ?? 0 ) ) porch( plain, roofs, pa, pb, ccw, Math.min( g0, g1 ), first, roof ? roofTint.set( roof[ 2 ] ) : tint );
+
+					}
+					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facadeOf( floors - under ), tint );
 					if ( open ) continue;
 					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
 					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
@@ -2060,32 +1794,45 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				}
 
 			}
-			if ( ! roof && ! house && ! carRoof ) {
+			if ( ! roof && ! house && ! carRoof && ! part ) {
 
 				// A parapet round the flat roof (parking.js's own round a roof cars drive up to), the wall's colour, a shade darker on top.
-				edge.copy( tint ).multiplyScalar( glassy.has( styleIndex ) ? 0.55 : 0.92 );
+				edge.copy( tint ).multiplyScalar( SHEER.has( name ) ? 0.55 : 0.92 );
 				plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, eave + PARAPET, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, edge );
 
 			}
 
 		}
 
-		roofTint.set( roof ? roof[ 2 ] : colour );
-		if ( roof && box ) {
+		// A cornice, a parapet with some thickness to it, or a mansard or tiled roof following the walls round.
+		if ( part && ! carRoof && ( ! house || ringed ) ) {
 
-			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ styleIndex, seed % 997, 2 ], tint, storey, foot );
+			edge.copy( tint ).multiplyScalar( SHEER.has( name ) ? 0.55 : 0.95 );
+			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } );
+			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name );
+
+		}
+
+		roofTint.set( roof && roof[ 2 ][ 0 ] === '#' ? roof[ 2 ] : colour );
+		if ( ringed ) {
+
+			// (Built above.)
+
+		} else if ( roof && box ) {
+
+			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, chimneys: part?.chimneys } );
 
 		} else {
 
 			// Its finish picked per building, whatever the walls; a parkade's top deck is asphalt (and
 			// extras.js parks cars on it).
-			roofTint.setRGB( ...( parkade || carRoof ? [ 0.3, 0.3, 0.31 ] : pick( FLAT_ROOFS, index * 1.37 + 0.11 ) ) );
-			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint, 0 );
+			const [ red, green, blue, finish ] = parkade || carRoof ? [ 0.12, 0.12, 0.125, ROOFING.gravel ] : pick( flats, index * 1.37 + 0.11 );
+			roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + ( house ? 0 : 0.15 ), roofTint.setRGB( red, green, blue ), finish );
 			if ( parkade || carRoof ) footprints.decks.push( { p, y: eave + 0.17, index } );
 			else if ( ! house && top - foot > 45 && p.length >= 4 ) {
 
 				const plant = footprintBox( p );
-				plantRoom( walls, plant, eave, PLAIN, roofs );
+				plantRoom( walls, plant, eave, PLAIN, roofs, part && ! SHEER.has( name ) ? edge.copy( tint ).multiplyScalar( 0.8 ) : part ? edge.setRGB( ...pick( [ [ 0.42, 0.43, 0.44 ], [ 0.2, 0.21, 0.22 ], [ 0.55, 0.55, 0.54 ] ], index * 2.1 ) ) : PLANT );
 				if ( plant ) footprints[ footprints.length - 1 ].units.push( [ plant.middle.x, plant.middle.y, Math.max( plant.halfLength, plant.halfWidth ) * 0.62 ] );
 
 			}
@@ -2097,7 +1844,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
-	const facadeMat = facadeMaterial( kit.length );
+	const facadeMat = facadeMaterial( kit );
 	colliders.add( Object.assign( walls.mesh( facadeMat ), { name: 'buildings' } ) );
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
 	colliders.add( Object.assign( roofs.mesh( roofMaterial() ), { name: 'roofs' } ) );
@@ -2107,11 +1854,13 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 // A pitched roof over a footprint's box (overhanging a little), its gable ends walled in the
 // building's facade (column `facade[2]`: a plain bit of wall).
-function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint, storey, foot ) {
+// `turn`: a house in a row, its party walls across the box's long side (2) or its short one (1): the
+// ridge runs from party wall to party wall, with no overhang there. `tin`: sheet metal.
+function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint, storey, foot, { turn = 0, over = 0.35, tin = false, slates = false, chimneys = null } = {} ) {
 
+	if ( turn === 2 ) box = { middle: box.middle, dir: box.across, across: box.dir.clone().negate(), halfLength: box.halfWidth, halfWidth: box.halfLength };
 	const { middle, dir, across } = box;
-	const over = 0.35;
-	const L = box.halfLength + over, Wd = box.halfWidth + over;
+	const L = box.halfLength + ( turn ? 0.02 : over ), Wd = box.halfWidth + over;
 	const at = ( u, v, y ) => {
 
 		const q = middle.clone().addScaledVector( dir, u ).addScaledVector( across, v );
@@ -2120,8 +1869,7 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 	};
 
 	const ridge = eave + height;
-	const tile = rgb.r > rgb.g * 1.3 && rgb.r > 0.25 ? PITCHED_TILES.tile : shape === 'skillion' || shape === 'dome' ? PITCHED_TILES.metal : PITCHED_TILES.shingles;
-	if ( tile === PITCHED_TILES.tile ) rgb.setRGB( 1, 1, 1 );
+	const tile = roofingOf( rgb, tin || shape === 'skillion' || shape === 'dome', slates );
 	// Tiles run along the eaves (u) and up the slope (v), 4 m each.
 	const slope = ( p, origin, along, up ) => {
 
@@ -2144,7 +1892,8 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 
 	const hip = shape === 'hipped' ? Math.min( Wd, L * 0.8 ) : 0;
 	const r0 = at( - L + hip, 0, ridge ), r1 = at( L - hip, 0, ridge );
-	if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
+	if ( turn && chimneys ) partyChimneys( walls, roofs, at, { L: box.halfLength, eave, height, Wd, seed: facade[ 1 ], share: chimneys } );
+	else if ( shape !== 'skillion' && box.halfWidth < 7.5 && box.halfWidth > 2.2 && height > 1 ) houseRoofExtras( roofs, walls, box, at, slope, { L, Wd, hip, eave, e, height, tile, rgb, facade, tint, storey, foot } );
 	for ( const v of [ - Wd, Wd ] ) {
 
 		const a = at( - L, v, e ), b = at( L, v, e );
@@ -2172,6 +1921,169 @@ function pitchedRoof( roofs, walls, box, shape, eave, height, rgb, facade, tint,
 			walls.tri( a, b, r, [ [ 0, v0 ], [ 2 * hw / BAY, v0 ], [ hw / BAY, v1 ] ], facade, tint );
 
 		}
+
+	}
+
+}
+
+const roofingOf = ( rgb, tin, slates ) => tin ? ROOFING.metal : rgb.r > rgb.g * 1.3 && rgb.r > 0.06 ? ROOFING.tile : slates ? ROOFING.slate : ROOFING.shingles;
+
+// A box standing on a roof: four plain walls and a cap. `corner( u, v )` gives its corners from -1 to 1.
+function standing( walls, corner, y0, y1, colour, cap = null, roofs = null ) {
+
+	const c = [ [ - 1, - 1 ], [ 1, - 1 ], [ 1, 1 ], [ - 1, 1 ] ].map( ( [ u, v ] ) => corner( u, v ) );
+	for ( let i = 0; i < 4; i ++ ) {
+
+		const a = c[ i ], b = c[ ( i + 1 ) % 4 ];
+		walls.slab( [ a[ 0 ], y0, a[ 1 ] ], [ b[ 0 ], y0, b[ 1 ] ], [ b[ 0 ], y1, b[ 1 ] ], [ a[ 0 ], y1, a[ 1 ] ], colour );
+
+	}
+	walls.slab( ...c.map( q => [ q[ 0 ], y1, q[ 1 ] ] ), cap ?? colour );
+
+}
+
+// Chimney stacks on the walls a terrace's houses share, a row of clay pots along each.
+const POTS = new Color( 0xa8593c );
+function partyChimneys( walls, roofs, at, { L, eave, height, Wd, seed, share } ) {
+
+	if ( ( seed * 7919 % 1009 ) / 1009 > share || Wd < 2 ) return;
+	const colour = CHIMNEYS[ seed % 3 ], v = ( seed % 5 - 2 ) * 0.14 * Wd, top = eave + height + 0.7;
+	const spot = ( hu, hv ) => ( a, b ) => { const q = at( L - 0.3 + a * hu, v + b * hv, 0 ); return [ q[ 0 ], q[ 2 ] ]; };
+	standing( walls, spot( 0.28, 0.85 ), eave + height * ( 1 - ( Math.abs( v ) + 0.85 ) / Wd ) - 0.2, top, colour );
+	standing( walls, spot( 0.13, 0.62 ), top, top + 0.32, POTS );
+
+}
+
+// What a house's front has on its ground floor, a tile to a bay: its door, in many places its garage
+// (at one end), windows for the rest.
+function frontOf( name, bays, seed, part ) {
+
+	const out = new Array( bays ).fill( 0 ), left = seed % 2 === 0;
+	const spot = k => left ? k : bays - 1 - k;
+	if ( bays >= 3 && /^house_(siding|stucco|brick)$/.test( name ) && ( seed * 31 % 100 ) / 100 < ( part.garages ?? 0 ) ) {
+
+		const wide = bays >= 4 && seed % 3 ? 2 : 1;
+		for ( let k = 0; k < wide; k ++ ) out[ spot( k ) ] = 4;
+		out[ spot( wide ) ] = 3;
+
+	} else out[ bays === 1 ? 0 : name === 'terrace' ? spot( 0 ) : Math.floor( bays / 2 ) ] = 3;
+	return out;
+
+}
+
+// A porch over a front door: a lean-to roof on two white posts, a step under it.
+const POST = new Color( 0xe9e7e0 ), STEP = new Color( 0x9d9a92 );
+function porch( plain, roofs, a, b, ccw, ground, first, rgb ) {
+
+	const l = a.distanceTo( b ) || 1, ux = ( b.x - a.x ) / l, uy = ( b.y - a.y ) / l, s = ccw ? 1 : - 1, nx = uy * s, ny = - ux * s;
+	const spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
+	const u0 = - 0.15, u1 = l + 0.15, D = 1.7, low = Math.min( first - 0.35, ground + 2.6 ), high = low + 0.5;
+	const lid = [ spot( u0, 0, high ), spot( u1, 0, high ), spot( u1, D, low ), spot( u0, D, low ) ];
+	roofs.face( lid, ROOFING.shingles, rgb, q => [ ( ( - q[ 0 ] - a.x ) * ux + ( q[ 2 ] - a.y ) * uy ) / 4, ( ( - q[ 0 ] - a.x ) * nx + ( q[ 2 ] - a.y ) * ny ) / 4 ] );
+	plain.slab( spot( u0, D, low - 0.22 ), spot( u1, D, low - 0.22 ), spot( u1, D, low ), spot( u0, D, low ), POST );
+	for ( const [ u, o ] of [ [ u0, 1 ], [ u1, 1 ] ] ) plain.slab( spot( u, 0, low - 0.22 ), spot( u, D, low - 0.22 ), spot( u, D * o, low ), spot( u, 0, high ), POST );
+	for ( const u of [ u0 + 0.12, u1 - 0.12 ] ) standing( plain, ( i, j ) => { const q = spot( u + i * 0.07, D - 0.14 + j * 0.07, 0 ); return [ q[ 0 ], q[ 2 ] ]; }, ground - 0.4, low - 0.1, POST );
+	standing( plain, ( i, j ) => { const q = spot( ( u0 + u1 ) / 2 + i * ( u1 - u0 ) / 2, D / 2 + j * D / 2, 0 ); return [ q[ 0 ], q[ 2 ] ]; }, ground - 0.8, ground + 0.16, STEP );
+
+}
+
+const flat2 = ( ring, by ) => pullIn( ring.map( v => [ v.x, v.y ] ), by );
+const TRIM = new Color();
+
+// A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
+// hand's breadth thick, so from the air a roof has a rim.
+function flatTop( plain, p, eave, out, tint, accents, index, name ) {
+
+	const n = p.length, O = out ? flat2( p, - out ) : null, I = flat2( p, 0.32 );
+	const top = eave + PARAPET;
+	TRIM.copy( tint );
+	// (Tenements' cornices are painted tin.)
+	if ( name === 'tenement' ) TRIM.set( accents[ index % accents.length ] ).lerp( tint, 0.25 );
+	for ( let i = 0; i < n; i ++ ) {
+
+		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ];
+		if ( O ) {
+
+			const low = eave - 0.28, mid = eave - 0.02, high = eave + 0.32;
+			plain.slab( [ - a.x, low, a.y ], [ - b.x, low, b.y ], [ - O[ j ][ 0 ], mid, O[ j ][ 1 ] ], [ - O[ i ][ 0 ], mid, O[ i ][ 1 ] ], TRIM );
+			plain.slab( [ - O[ i ][ 0 ], mid, O[ i ][ 1 ] ], [ - O[ j ][ 0 ], mid, O[ j ][ 1 ] ], [ - O[ j ][ 0 ], high, O[ j ][ 1 ] ], [ - O[ i ][ 0 ], high, O[ i ][ 1 ] ], TRIM );
+			plain.slab( [ - O[ i ][ 0 ], high, O[ i ][ 1 ] ], [ - O[ j ][ 0 ], high, O[ j ][ 1 ] ], [ - b.x, high + 0.12, b.y ], [ - a.x, high + 0.12, a.y ], TRIM );
+
+		}
+
+		plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, tint );
+		if ( ! I ) continue;
+		plain.slab( [ - a.x, top, a.y ], [ - b.x, top, b.y ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], tint );
+		plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
+
+	}
+
+}
+
+// A roof that follows the walls round, whatever the shape of the building: a mansard (steep zinc or
+// slate with dormers in it, and flat on top) or a tiled one, sloped in from the eaves as far as it goes.
+function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
+
+	const { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } = o;
+	const steep = roof[ 0 ] === 'mansard', n = p.length;
+	let by = steep ? 1.25 : height / ( roof[ 4 ] || 0.45 ), I = null;
+	for ( let tries = 0; tries < 6 && ! ( I = flat2( p, by ) ); tries ++ ) by *= 0.66;
+	if ( ! I ) {
+
+		flatTop( plain, p, eave, 0, edge, part.accents, index, name );
+		roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], eave + 0.15, TRIM.setRGB( 0.2, 0.2, 0.2 ), ROOFING.membrane );
+		return;
+
+	}
+
+	const slate = roof[ 2 ] === 'slate', high = steep ? eave + height : eave + Math.min( height, by * ( roof[ 4 ] || 0.45 ) );
+	const rgb = steep ? new Color().copy( slate ? SLATE : ZINC ) : new Color( roof[ 2 ] );
+	const tile = steep ? ROOFING.metal : roofingOf( rgb, TIN.includes( roof[ 2 ] ), part.slates );
+	const out = steep ? CORNICES[ name ] ?? 0.3 : 0.5, O = flat2( p, - out );
+	const top = q => [ - q[ 0 ], high, q[ 1 ] ];
+	const start = kit.base( 'mansard' ) + 256;
+	for ( let i = 0; i < n; i ++ ) {
+
+		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ], length = a.distanceTo( b );
+		if ( length < 0.05 ) continue;
+		const lip = eave + 0.12;
+		if ( O ) {
+
+			const oa = [ - O[ i ][ 0 ], O[ i ][ 1 ] ], ob = [ - O[ j ][ 0 ], O[ j ][ 1 ] ];
+			plain.slab( [ - a.x, eave - 0.3, a.y ], [ - b.x, eave - 0.3, b.y ], [ ob[ 0 ], eave - 0.08, ob[ 1 ] ], [ oa[ 0 ], eave - 0.08, oa[ 1 ] ], edge );
+			plain.slab( [ oa[ 0 ], eave - 0.08, oa[ 1 ] ], [ ob[ 0 ], eave - 0.08, ob[ 1 ] ], [ ob[ 0 ], lip, ob[ 1 ] ], [ oa[ 0 ], lip, oa[ 1 ] ], edge );
+			if ( steep ) plain.slab( [ oa[ 0 ], lip, oa[ 1 ] ], [ ob[ 0 ], lip, ob[ 1 ] ], [ - b.x, lip, b.y ], [ - a.x, lip, a.y ], edge );
+
+		}
+
+		const A = steep || ! O ? [ - a.x, lip, a.y ] : [ - O[ i ][ 0 ], lip, O[ i ][ 1 ] ], B = steep || ! O ? [ - b.x, lip, b.y ] : [ - O[ j ][ 0 ], lip, O[ j ][ 1 ] ];
+		if ( steep ) {
+
+			const bays = Math.max( 1, Math.round( length / bayOf ) ), offset = ( seed * 7 + i * 3 ) % 5;
+			const at = ccw ? [ offset, offset + bays ] : [ offset + bays, offset ];
+			walls.slab( A, B, top( I[ j ] ), top( I[ i ] ), WHITE, [ [ at[ 0 ], 0 ], [ at[ 1 ], 0 ], [ at[ 1 ], 1 ], [ at[ 0 ], 1 ] ], [ start, seed % 997, ( slate ? 0 : 2 ) + ( length > 3.2 && floors > 2 ? 0 : 1 ) ] );
+
+		} else {
+
+			const ux = ( b.x - a.x ) / length, uy = ( b.y - a.y ) / length;
+			roofs.face( [ A, B, top( I[ j ] ), top( I[ i ] ) ], tile, rgb, q => { const x = - q[ 0 ] - a.x, y = q[ 2 ] - a.y; return [ ( x * ux + y * uy ) / 4, Math.hypot( x * uy - y * ux, q[ 1 ] - lip ) / 4 ]; } );
+
+		}
+
+	}
+
+	roofs.flatRoof( [ I.flatMap( q => [ q[ 0 ] * 10, q[ 1 ] * 10 ] ) ], high, steep ? ZINC : rgb, steep ? ROOFING.metal : tile === ROOFING.tile ? ROOFING.tile : ROOFING.gravel );
+	// Chimney stacks: long ones across, a row of pots on each.
+	const count = steep ? 1 + Math.floor( rand( index, 21 ) * 3 ) : rand( index, 21 ) < 0.5 ? 1 : 0;
+	const box = count ? footprintBox( I.map( q => new Vector2( q[ 0 ], q[ 1 ] ) ) ) : null;
+	if ( box && box.halfWidth > 2 ) for ( let k = 0; k < count; k ++ ) {
+
+		const u = ( rand( index, 22 + k ) - 0.5 ) * 1.6 * box.halfLength, v = ( rand( index, 25 + k ) - 0.5 ) * box.halfWidth, long = Math.min( 1.6, box.halfWidth * 0.5 );
+		const corner = ( hu, hv ) => ( i, j ) => { const e = box.middle.x + box.dir.x * ( u + i * hu ) + box.across.x * ( v + j * hv ), m = box.middle.y + box.dir.y * ( u + i * hu ) + box.across.y * ( v + j * hv ); return [ - e, m ]; };
+		const q = corner( 0, 0 )( 0, 0 );
+		if ( ! insideRing( p, - q[ 0 ], q[ 1 ] ) ) continue;
+		standing( plain, corner( 0.32, long ), high - 0.1, high + 1.35, edge );
+		standing( plain, corner( 0.14, long - 0.2 ), high + 1.35, high + 1.75, POTS );
 
 	}
 
@@ -2208,7 +2120,7 @@ function houseRoofExtras( roofs, walls, box, at, slope, o ) {
 			walls.quad( [ a[ 0 ], a[ 2 ] ], [ b[ 0 ], b[ 2 ] ], y0, y1, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, colour );
 
 		}
-		roofs.face( up( c ), PITCHED_TILES.metal, colour, flatUv );
+		roofs.face( up( c ), ROOFING.metal, colour, flatUv );
 
 	};
 
@@ -2270,7 +2182,7 @@ function houseRoofExtras( roofs, walls, box, at, slope, o ) {
 }
 
 // A tower's plant room: a box on its roof, a third of its footprint, 5 m tall.
-function plantRoom( walls, box, roofY, facade, roofs ) {
+function plantRoom( walls, box, roofY, facade, roofs, tint = PLANT ) {
 
 	if ( ! box ) return;
 	const { middle, dir, across } = box;
@@ -2282,18 +2194,17 @@ function plantRoom( walls, box, roofY, facade, roofs ) {
 
 		const a = c[ i ], b = c[ ( i + 1 ) % 4 ];
 		const bays = Math.max( 1, Math.round( a.distanceTo( b ) / BAY ) );
-		walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], roofY, top, null, null, [ [ 0, 1 ], [ bays, 1 ], [ bays, 2.7 ], [ 0, 2.7 ] ], facade, PLANT );
+		walls.quad( [ - a.x, a.y ], [ - b.x, b.y ], roofY, top, null, null, [ [ 0, 1 ], [ bays, 1 ], [ bays, 2.7 ], [ 0, 2.7 ] ], facade, tint );
 
 	}
 
-	roofs.flatRoof( [ c.flatMap( q => [ q.x * 10, q.y * 10 ] ) ], top, new Color( 0.55, 0.55, 0.55 ), 2 );
+	roofs.flatRoof( [ c.flatMap( q => [ q.x * 10, q.y * 10 ] ) ], top, new Color( 0.3, 0.3, 0.3 ), ROOFING.membrane );
 
 }
 
 const WHITE = new Color( 1, 1, 1 );
 const PLANT = new Color( 0.78, 0.79, 0.79 );
-// A wall with no kit tile: just its colour (parapets, plant rooms).
-const PLAIN = [ 0, 0, 9 ];
+const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // The room left over a street that runs through a building (passages.js lines it to the same height).
 export const HEADROOM = 4.4;
 const FOUNDATION = new Color( 0x8d8a84 );

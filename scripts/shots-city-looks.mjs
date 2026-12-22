@@ -27,11 +27,16 @@ const SPOTS = {
 	park: { query: 'city=vancouver', start: 'Stanley' },
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	goldengate: { query: 'place=37.80780,-122.47500&name=Golden%20Gate' },
+	goldengatebridge: { query: 'place=37.81990,-122.47830&name=Golden%20Gate%20Bridge' },
+	brooklynbridge: { query: 'place=40.70610,-73.99690&name=Brooklyn%20Bridge' },
+	ternes: { query: 'place=48.87830,2.29470&name=Avenue%20des%20Ternes' },
 	paris: { query: 'place=48.87380,2.29500&name=Arc%20de%20Triomphe' },
 	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
 	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
+	london: { query: 'place=51.51300,-0.20100&name=Notting%20Hill' },
+	cairo: { query: 'place=30.04900,31.24200&name=Cairo' },
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
 };
 

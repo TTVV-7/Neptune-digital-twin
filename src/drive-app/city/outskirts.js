@@ -51,11 +51,11 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				asked.clear();
 
 			};
-			worker.postMessage( { core: { cos, shift } } );
+			worker.postMessage( { core: { cos, shift, region: data.region } } );
 
 		} catch { workerDead = true; worker = null; }
 
-		const here = () => buildPlace( { lat: ask.lat, lon: ask.lon, half: ask.half, name: 'Outskirts', decodeElevation, cos, shift: { ...shift, dx: - ask.dx, dy: - ask.dy } } ).then( made => resolve( made.city ), reject );
+		const here = () => buildPlace( { lat: ask.lat, lon: ask.lon, half: ask.half, name: 'Outskirts', decodeElevation, cos, region: data.region, shift: { ...shift, dx: - ask.dx, dy: - ask.dy } } ).then( made => resolve( made.city ), reject );
 		if ( ! worker ) { here(); return; }
 		const n = ++ id;
 		asked.set( n, { resolve, reject, retry: here } );
