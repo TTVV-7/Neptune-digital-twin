@@ -42,6 +42,9 @@
 			#menu .keys { margin: 14px 0 0; color: #9fb0bf; font-size: 12px; }
 			#menu kbd { padding: 1px 5px; border: 1px solid #3a4b5b; border-radius: 4px; font: 11px ui-monospace, monospace; }
 			#menu a { color: #9fd3ff; }
+			/* A game controller's buttons (gamepad.js), listed while one's connected, and where its D-pad is. */
+			body:not( [data-pad] ) #menu .pad-keys { display: none; }
+			body[data-input='pad'] #menu :focus { outline: 3px solid #9fd3ff; outline-offset: 2px; }
 			#settings { margin-top: 14px; }
 			#settings summary { cursor: pointer; font-size: 13px; color: #9fd3ff; }
 			#menu #settings label { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; text-transform: none; letter-spacing: 0; color: #dbe5ec; }
@@ -71,7 +74,7 @@
 				body.touch #map { width: 104px; height: 104px; }
 				body.touch #damage { top: 162px; }
 			}
-			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 7; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
+			#note { position: fixed; left: 50%; top: 24%; translate: -50% 0; z-index: 9; max-width: 80vw; padding: 9px 16px; border-radius: 999px; background: rgba( 10, 14, 22, 0.8 ); font-weight: 600; text-align: center; pointer-events: none; }
 			#note[hidden] { display: none; }
 			#loading { position: fixed; top: 16px; left: 50%; translate: -50% 0; padding: 6px 14px; background: rgba( 10, 16, 26, 0.85 ); border-radius: 999px; font-size: 13px; }
 			#damage { position: fixed; top: calc( 12px + env( safe-area-inset-top ) ); right: 12px; z-index: 6; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: rgba( 10, 14, 22, 0.6 ); font: 700 11px system-ui, sans-serif; letter-spacing: 0.08em; color: #fff; pointer-events: none; }
@@ -217,6 +220,7 @@
 				<label><input type="checkbox" data-set="physics" /> Real physics: suspension and crashes (beta)</label>
 			</details>
 			<p class="keys"><kbd>W A S D</kbd> drive · <kbd>Shift</kbd> boost · <kbd>Space</kbd> drift and hop · <kbd>R</kbd> back on the road · <kbd>T</kbd> fly · <kbd>C</kbd> camera · drag to look around · <kbd>G</kbd> get out and walk · <kbd>H</kbd> horn · <kbd>N</kbd> weather · <kbd>L</kbd> time of day · <kbd>M</kbd> map · <kbd>Esc</kbd> menu</p>
+			<p class="keys pad-keys"><b>Controller</b> · <kbd data-pad-key="rt">RT</kbd> gas · <kbd data-pad-key="lt">LT</kbd> brake · left stick steer, fly and walk · right stick look · <kbd data-pad-key="a">A</kbd> drift and hop · <kbd data-pad-key="b">B</kbd> boost · <kbd data-pad-key="x">X</kbd> back on the road · <kbd data-pad-key="y">Y</kbd> get out or in · <kbd data-pad-key="lb">LB</kbd> horn · in the air <kbd data-pad-key="lb">LB</kbd> <kbd data-pad-key="rb">RB</kbd> roll · D-pad: up camera, right fly, left weather, down time · <kbd data-pad-key="view">View</kbd> map · <kbd data-pad-key="start">Menu</kbd> pause</p>
 			<p class="keys">Or <a href="/">pick a spot on the globe</a> in World Drive: drop a pin, then <b>City Drive</b> on its card.</p>
 		</div>
 		<div id="credit"></div>

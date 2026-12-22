@@ -7,6 +7,7 @@ import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { createSteerStick } from './steer-stick.js';
 import { createMainGame } from './main-game.js';
+import { createGamepad } from './gamepad.js';
 import { loadVehicle, loadVehicles, rideLocked, specOf } from '../vehicles.js';
 import { loadHero } from './hero.js';
 import { weatherHero } from './surface.js';
@@ -448,6 +449,9 @@ driver.onWall = ( into, wall ) => {
 	hurtCar( ( into - HARD ) / 85 );
 
 };
+
+// A game controller (gamepad.js): after the above, whose onWall it adds its rumble to.
+const gamepad = createGamepad( { driver, game } );
 
 // Smash enough and the police come after you (chase.js), unless the menu's switch is off.
 const chase = startChase( {
@@ -1363,6 +1367,7 @@ renderer.setAnimationLoop( time => {
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	steerStick.update();
+	gamepad.update( dt );
 	feelGround();
 	if ( driver.active ) {
 
@@ -1478,7 +1483,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { game, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { game, gamepad, chase, damage, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
