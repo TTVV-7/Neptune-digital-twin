@@ -239,14 +239,15 @@ void main() {
 		if ( ! uniforms.mirrored.value ) uniforms.drift.value.set( camera.position.x + performance.now() * 0.009, camera.position.z + performance.now() * 0.004 );
 
 	};
-	// What's mirrored: the sky as it is now, prefiltered.
+	// What's mirrored: the sky as it is now, prefiltered. One generator is kept for good, so its shaders
+	// are only made once: a new one each time the hour's changed held the picture up a moment. (128 across
+	// is plenty for what's mirrored, and a quarter of 256's work.)
+	const pmrem = new PMREMGenerator( renderer );
 	const mirrored = () => {
 
-		const pmrem = new PMREMGenerator( renderer );
 		uniforms.mirrored.value = 1;
-		const made = pmrem.fromScene( scene, 0, 0.1, 100 );
+		const made = pmrem.fromScene( scene, 0, 0.1, 100, { size: 128 } );
 		uniforms.mirrored.value = 0;
-		pmrem.dispose();
 		return made;
 
 	};

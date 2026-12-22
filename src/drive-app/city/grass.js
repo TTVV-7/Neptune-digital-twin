@@ -17,7 +17,8 @@ const BLADES = TOUCH ? 3 : 4;
 // How thick grass grows on each kind of ground (0 none).
 const GROWS = { green: 1, meadow: 1, marsh: 0.85, scrub: 0.55, tundra: 0.5, crop: 0.35, forest: 0.3 };
 // The map of where it grows: this many metres a pixel at most, and no more pixels a side than this.
-const MAP_M = 2, MAP_MOST = 4096;
+// (A phone's is coarser: at 2 m Vancouver's is 51 MB of graphics memory.)
+const MAP_M = TOUCH ? 3.5 : 2, MAP_MOST = 4096;
 
 // One tuft: blades fanned round its middle, each leaning out, a quad up to a point, in the tuft's own
 // frame (foot at 0, about 0.5 m tall at scale 1). up: 0 at a blade's foot to 1 at its tip.

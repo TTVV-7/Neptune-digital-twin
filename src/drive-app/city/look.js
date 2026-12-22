@@ -32,7 +32,8 @@ export async function cityLook( renderer, scene, camera, { small = false, sun = 
 		// After dark: what's brighter than the picture can show (lamps, lit windows, headlights) glows a
 		// little into what's round it. Off by day, when nothing needs it and it costs nothing.
 		const bloom = new pp.EffectPass( camera, new pp.BloomEffect( { mipmapBlur: true, luminanceThreshold: 0.85, luminanceSmoothing: 0.4, intensity: 0.75, radius: 0.7, levels: 6 } ) );
-		bloom.enabled = false;
+		// (On for the first picture, behind the loading screen, so its shaders are ready before dusk.)
+		let first = true;
 		composer.addPass( bloom );
 		// God rays: the sun's light streaming out past the towers' edges and through the trees, done
 		// on the picture itself (sunRays below), only while the sun's near the view.
@@ -77,7 +78,8 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
 
 				rays?.update();
 				grade.uniforms.get( 'exposure' ).value = renderer.toneMappingExposure;
-				bloom.enabled = dark() > 0.05;
+				bloom.enabled = first || dark() > 0.05;
+				first = false;
 				composer.render();
 
 			},

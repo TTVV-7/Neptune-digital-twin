@@ -1,0 +1,63 @@
+// The 3D lost while driving: a phone out of graphics memory, or a long spell in the background.
+// Says so over the frozen picture, with one button that opens the page again where you were, in the
+// same ride and drawn a little lighter. The page hears of it as the window's `city-context-lost`
+// event (the play stats count it).
+//
+// where(): { lat, lon, heading, east, north, place (a built place, not a listed city), city (its id),
+// ride }, or null with nothing being driven. lighter(): called before the page opens again.
+
+export function watchGraphics( canvas, { where, lighter = () => {} } ) {
+
+	canvas.addEventListener( 'webglcontextlost', event => {
+
+		event.preventDefault();
+		console.warn( 'City Drive: the 3D graphics were lost' );
+		window.dispatchEvent( new CustomEvent( 'city-context-lost' ) );
+		if ( document.getElementById( 'graphics-lost' ) ) return;
+		let href = location.href;
+		try { href = carryOn( new URL( location.href ), where() ); } catch { /* the page as it is */ }
+		const box = document.createElement( 'div' );
+		box.id = 'graphics-lost';
+		box.setAttribute( 'role', 'alertdialog' );
+		box.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(6,10,16,0.72);';
+		const card = document.createElement( 'div' );
+		card.style.cssText = 'max-width:340px;padding:20px;border-radius:14px;background:rgba(10,16,26,0.96);border:1px solid rgba(255,255,255,0.14);text-align:center;font:15px/1.45 system-ui,sans-serif;color:#eef2f5;';
+		const title = Object.assign( document.createElement( 'b' ), { textContent: 'The graphics stopped' } );
+		title.style.cssText = 'display:block;margin-bottom:6px;font-size:18px;';
+		const why = Object.assign( document.createElement( 'p' ), { textContent: 'Your browser ran low on memory. You can carry on from this spot, drawn a little lighter. If it happens again, close some other tabs.' } );
+		why.style.cssText = 'margin:0 0 16px;color:#b9c6d2;';
+		const go = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: 'Carry on' } );
+		go.style.cssText = 'width:100%;min-height:48px;border:0;border-radius:10px;background:#ffd60a;color:#071018;font:700 16px system-ui,sans-serif;cursor:pointer;';
+		go.addEventListener( 'click', () => { lighter(); location.assign( href ); } );
+		card.append( title, why, go );
+		box.append( card );
+		document.body.append( box );
+		go.focus();
+
+	} );
+
+}
+
+// The page's address, back at the spot. (A listed city is put down at the spot in its own metres. A
+// built place is built round the spot, so driving on from its edge starts in its middle.)
+export function carryOn( url, here ) {
+
+	if ( ! here ) return url.href;
+	const heading = Math.round( ( ( here.heading % 360 ) + 360 ) % 360 );
+	if ( here.ride ) url.searchParams.set( 'ride', here.ride );
+	if ( here.place ) {
+
+		url.searchParams.set( 'place', `${ here.lat.toFixed( 5 ) },${ here.lon.toFixed( 5 ) }` );
+		url.searchParams.set( 'at', `0,0,${ heading }` );
+		url.searchParams.set( 'go', '1' );
+
+	} else {
+
+		url.searchParams.set( 'city', here.city );
+		url.searchParams.set( 'at', `${ Math.round( here.east ) },${ Math.round( here.north ) },${ heading }` );
+
+	}
+
+	return url.href;
+
+}

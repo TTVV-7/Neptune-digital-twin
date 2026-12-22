@@ -175,6 +175,14 @@ function cityDrive() {
 				define: { __DEV_MAPS_KEY__: '""' },
 				build: { outDir: join( ROOT, 'dist-drive', 'city' ), emptyOutDir: true, chunkSizeWarningLimit: 1500 },
 			} );
+			// The famous places it opens on, built ahead of time from the open map's servers (READY_SPOTS=off
+			// leaves them out, as a build with no network does by itself: the page then builds them).
+			if ( process.env.READY_SPOTS !== 'off' ) {
+
+				const { makeReadySpots } = await import( './scripts/make-ready-spots.mjs' );
+				await makeReadySpots( join( ROOT, 'dist-drive' ) );
+
+			}
 
 		},
 	};

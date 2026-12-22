@@ -130,7 +130,8 @@ float citySkyIn = 1.0;
 // sun (or the moon); night(): how dark it is, 0 to 1; near(): the middle of the sun's own shadow map, or null while it's off.
 export function startShade( { renderer, toward, near = () => null, night = () => 0 } ) {
 
-	if ( ! installed ) return { update() {}, counts: null };
+	renderer.toneMappingExposure = EXPOSURE;
+	if ( ! installed ) return { update() {}, lighter() {}, counts: null };
 	const wide = TOUCH ? null : wideMap( renderer, toward );
 	const small = smallMap( toward );
 	let eye = null, last = 0, widely = true;

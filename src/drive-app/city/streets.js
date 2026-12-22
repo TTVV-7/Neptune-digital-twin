@@ -22,16 +22,27 @@ export async function loadCrossings( cityFile ) {
 
 }
 
-// Whether a point (east, north) is on the pavement: a 6 m grid of walks.bin's triangles.
+// Whether a point (east, north) is on the pavement: a 6 m grid of walks.bin's triangles, made once
+// for a city however many builders ask for it.
+const walkTests = new WeakMap();
 export function walkTest( data ) {
 
 	if ( ! data ) return null;
+	if ( ! walkTests.has( data ) ) walkTests.set( data, makeWalkTest( data ) );
+	return walkTests.get( data );
+
+}
+
+function makeWalkTest( data ) {
+
 	const [ count, triangles ] = data;
 	const xy = data.subarray( 2, 2 + count * 2 );
 	const tris = data.subarray( 2 + count * 2, 2 + count * 2 + triangles * 3 );
-	const cells = new Map();
 	const C = 6;
-	for ( let t = 0; t < triangles; t ++ ) {
+	// The squares each triangle's box touches; counted first, then filled in, so each square's
+	// triangles are a run of one list.
+	const cells = new Map();
+	const over = ( t, see ) => {
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
 		for ( let k = 0; k < 3; k ++ ) {
@@ -41,24 +52,24 @@ export function walkTest( data ) {
 
 		}
 
-		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) {
+		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) see( cx * 100003 + cy );
 
-			const key = cx * 100003 + cy;
-			if ( ! cells.has( key ) ) cells.set( key, [] );
-			cells.get( key ).push( t );
-
-		}
-
-	}
+	};
+	let total = 0;
+	for ( let t = 0; t < triangles; t ++ ) over( t, key => { total ++; const c = cells.get( key ); if ( c ) c[ 1 ] ++; else cells.set( key, [ 0, 1 ] ); } );
+	let start = 0;
+	for ( const c of cells.values() ) { const n = c[ 1 ]; c[ 0 ] = c[ 1 ] = start; start += n; }
+	const list = new Uint32Array( total );
+	for ( let t = 0; t < triangles; t ++ ) over( t, key => { list[ cells.get( key )[ 1 ] ++ ] = t; } );
 
 	return ( e, n ) => {
 
-		const list = cells.get( Math.floor( e / C ) * 100003 + Math.floor( n / C ) );
-		if ( ! list ) return false;
-		for ( const t of list ) {
+		const cell = cells.get( Math.floor( e / C ) * 100003 + Math.floor( n / C ) );
+		if ( ! cell ) return false;
+		for ( let j = cell[ 0 ]; j < cell[ 1 ]; j ++ ) {
 
-			const p = [ 0, 1, 2 ].map( k => tris[ t * 3 + k ] );
-			const [ ax, ay, bx, by, cx, cy ] = p.flatMap( i => [ xy[ i * 2 ] / 10, xy[ i * 2 + 1 ] / 10 ] );
+			const t = list[ j ] * 3, a = tris[ t ] * 2, b = tris[ t + 1 ] * 2, c = tris[ t + 2 ] * 2;
+			const ax = xy[ a ] / 10, ay = xy[ a + 1 ] / 10, bx = xy[ b ] / 10, by = xy[ b + 1 ] / 10, cx = xy[ c ] / 10, cy = xy[ c + 1 ] / 10;
 			const d1 = ( e - bx ) * ( ay - by ) - ( ax - bx ) * ( n - by );
 			const d2 = ( e - cx ) * ( by - cy ) - ( bx - cx ) * ( n - cy );
 			const d3 = ( e - ax ) * ( cy - ay ) - ( cx - ax ) * ( n - ay );
