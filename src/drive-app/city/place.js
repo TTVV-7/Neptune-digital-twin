@@ -1792,7 +1792,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			} catch { /* flat there */ }
 
 		} ) );
-		const sample = ( px, py ) => {
+		const pixel = ( px, py ) => {
 
 			const tx = Math.floor( px / 256 ), ty = Math.floor( py / 256 );
 			const t = tiles.get( `${ tx },${ ty }` );
@@ -1801,6 +1801,23 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const h = t.data[ i ] * 256 + t.data[ i + 1 ] + t.data[ i + 2 ] / 256 - 32768;
 			// (Some tiles carry a row of nonsense, kilometres down: no land is below the Dead Sea's shore.)
 			return h < - 450 || h > 8900 ? null : h;
+
+		};
+
+		// (And beside that row, ones it was mixed into, hundreds of metres down: Lower Manhattan's subway
+		// was 300 m deep for one. A strip that much under the ground both sides of it is no ground.)
+		const sample = ( px, py ) => {
+
+			const h = pixel( px, py );
+			if ( h === null || h > - 30 ) return h;
+			for ( const [ dx, dy ] of [ [ 0, 4 ], [ 4, 0 ] ] ) {
+
+				const a = pixel( px - dx, py - dy ), b = pixel( px + dx, py + dy );
+				if ( ( a !== null || b !== null ) && h < Math.min( a ?? Infinity, b ?? Infinity ) - 25 ) return null;
+
+			}
+
+			return h;
 
 		};
 

@@ -1209,7 +1209,7 @@ async function openCity( id, { hold = false } = {} ) {
 				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
-				built.models?.addCars( built.parking.parkades.carCells );
+				if ( built.models ) built.parking.parkades.cars( built.models.addCars, built.models.dropCars );
 				// (The ground, the walls, modelled buildings among them, and the shopfronts open where the
 				// car parks' ramps go down through them.)
 				{
@@ -1217,7 +1217,7 @@ async function openCity( id, { hold = false } = {} ) {
 					const materials = new Set();
 					built.colliders.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) && ( o.name === 'land' || o.name === 'buildings' || o.geometry.attributes.above ) ) materials.add( o.material ); } );
 					built.shops?.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) materials.add( o.material ); } );
-					if ( built.parking.parkades.cuts.length ) for ( const material of materials ) holed( material );
+					if ( built.parking.count.parkades ) for ( const material of materials ) holed( material );
 
 				}
 				// The squares, courtyards and the rest of what the map has (features.js).
@@ -2033,7 +2033,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
-	guard( 'car park doors', () => { if ( city?.parking ) openNear( city.parking.parkades.cuts, camera.position.x, camera.position.z ); } );
+	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {
 
