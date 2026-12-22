@@ -77,15 +77,11 @@ void main() {
 	} );
 	const dome = new Mesh( new SphereGeometry( 10, 32, 16 ), material );
 	scene.add( dome );
-	// What's mirrored: the sky as it is now, prefiltered.
-	const mirrored = () => {
-
-		const pmrem = new PMREMGenerator( renderer );
-		const made = pmrem.fromScene( scene, 0, 0.1, 100 );
-		pmrem.dispose();
-		return made;
-
-	};
+	// What's mirrored: the sky as it is now, prefiltered. One generator is kept for good, so its shaders
+	// are only made once: a new one each time the hour's changed held the picture up a moment. (128 across
+	// is plenty for a sky with no detail in it, and a quarter of 256's work.)
+	const pmrem = new PMREMGenerator( renderer );
+	const mirrored = () => pmrem.fromScene( scene, 0, 0.1, 100, { size: 128 } );
 	let target = mirrored();
 	// Draw at far depth after opaque objects so only open sky needs shading.
 	dome.renderOrder = 1000;

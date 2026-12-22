@@ -46,7 +46,7 @@ import { createMarsWeather, DEVIL } from './mars-weather.js';
 import { createMoonStrikes, STRIKE } from './moon-strikes.js';
 import { createQuarksFx } from './quarks-fx.js';
 import { FINDS_ON } from './finds-data.js';
-import { cardOf, distance as sphereDistance } from './finds-rules.js';
+import { cardOf, destination, distance as sphereDistance } from './finds-rules.js';
 import { putIcon } from './icons.js';
 import { createLens } from './lens.js';
 import { loadVehicle, loadVehicles, lookOf, specOf } from './vehicles.js';
@@ -532,6 +532,8 @@ const ORRERY_TEST = import.meta.env.DEV ? window.worldDriveOrreryTest ?? null : 
 // (scripts/test-drive-finds-ui.mjs), since the other tests drop in on those same places (Tranquility
 // Base, Bradbury Landing, Occator...) and look for the car on them.
 const FINDS_APPROACH = import.meta.env.DEV ? !! window.worldDriveFindsTest?.approach : true;
+// How far (m) from a lander already found its drop-in is, east of it and facing it.
+const LANDER_CLEAR = 40;
 
 const $ = id => document.getElementById( id );
 const frame = () => new Promise( resolve => requestAnimationFrame( resolve ) );
@@ -3655,6 +3657,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// ahead, rather than on top of it (where it wouldn't count yet). One already found: on it.
 		const approach = place.id && FINDS_APPROACH ? finds.approachFor( place.id ) : null;
 		if ( approach ) place = { ...place, lat: approach.lat, lon: approach.lon, heading: approach.heading, near: `Near ${ place.name }` };
+		// One found before, with a lander on it: LANDER_CLEAR m off, facing it, not jammed against its leg.
+		else if ( place.id && FINDS_APPROACH && cardOf( place.id )?.kindId === 'landing' ) place = { ...place, ...destination( place, 90, LANDER_CLEAR, WORLDS[ place.world ].radius ), heading: 270 };
 		stayPut();
 		stats.once( 'funnel', 'dropin' );
 		// (A drop-in anywhere but a challenge's start ends a run that's going, if there's one.)

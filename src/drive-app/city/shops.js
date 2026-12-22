@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader, Vector2 } from 'three';
 import { NIGHT } from './lighting.js';
+import { taken } from './lists.js';
 import { roadGrid } from './build.js';
 import { buildingTest } from './district.js';
 import { hash, regionOf, streetFronts } from './shop-fronts.js';
@@ -238,11 +239,11 @@ class Quads {
 	mesh( material, name ) {
 
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( this.uv ), 2 ) );
-		geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( this.colour ), 3 ) );
-		geometry.setAttribute( 'shop', new BufferAttribute( new Float32Array( this.extra ), 4 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		geometry.setAttribute( 'uv', new BufferAttribute( taken( this, 'uv' ), 2 ) );
+		geometry.setAttribute( 'color', new BufferAttribute( taken( this, 'colour' ), 3 ) );
+		geometry.setAttribute( 'shop', new BufferAttribute( taken( this, 'extra' ), 4 ) );
 		geometry.computeBoundingSphere();
 		return Object.assign( new Mesh( geometry, material ), { name } );
 
@@ -532,9 +533,12 @@ function drawPicture( c, room, x, y, s, light ) {
  * @param footprints, at build.js's
  * @param place a built place's record (its roads, its middle, where the drive starts); a listed
  *   city's shops go on the walls nearest to them instead
+ * @param small a phone: the names on the nearer shops only, at half the size
  * Afterwards `shops.fronts` says where each front is, for the tables outside (streetlife.js).
  */
-export function buildShops( shops, footprints, at, place = null ) {
+export function buildShops( shops, footprints, at, { place = null, small = SMALL } = {} ) {
+
+	const reach = small ? 130 : 220;
 
 	const group = new Group();
 	group.name = 'shops';
@@ -849,7 +853,7 @@ export function buildShops( shops, footprints, at, place = null ) {
 		for ( const label of drawn ) {
 
 			const d2 = ( label.at[ 0 ] - position.x ) ** 2 + ( label.at[ 1 ] - position.z ) ** 2;
-			if ( d2 < 220 * 220 ) near.push( [ d2, label ] );
+			if ( d2 < reach * reach ) near.push( [ d2, label ] );
 
 		}
 
@@ -881,9 +885,9 @@ export function buildShops( shops, footprints, at, place = null ) {
 
 	}
 
-	// Whether a spot's right before a built place's shop (no flower bed goes there).
+	// Whether a spot's right before a shop (no flower bed goes there).
 	const cells = new Map();
-	if ( place ) for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) { const k = `${ Math.round( ( e + x * o ) / 5 ) },${ Math.round( ( n + y * o ) / 5 ) }`; cells.set( k, true ); }
+	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) { const k = `${ Math.round( ( e + x * o ) / 5 ) },${ Math.round( ( n + y * o ) / 5 ) }`; cells.set( k, true ); }
 	const before = ( e, n ) => { for ( let x = - 1; x <= 1; x ++ ) for ( let y = - 1; y <= 1; y ++ ) if ( cells.has( `${ Math.round( e / 5 ) + x },${ Math.round( n / 5 ) + y }` ) ) return true; return false; };
 	const list = fronts.map( ( { at: spot, out, right, t0, t1, room, kind, door, real, shut } ) => ( { at: spot, out, right, width: t1 - t0, room, kind, door, real, shut } ) );
 	if ( place ) console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length } ) );

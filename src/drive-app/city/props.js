@@ -21,7 +21,7 @@ const CELL = 200;
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // (The detailed trees are 700 triangles each and a city has tens of thousands: only the nearest few
 // squares get them, or they're most of what the graphics card draws.)
-const NEAR = TOUCH ? 170 : 240;
+const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
@@ -468,7 +468,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	}
 
-	const list = [ ...cells.values() ];
+	const list = [ ...cells.values() ], reach = { far: FAR };
 	// Each square's level of detail by its distance from the camera.
 	const update = ( camera, driver, dt, east, north ) => {
 
@@ -479,7 +479,7 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 			const d = Math.hypot( cell.east - ce, cell.north - cn, ( cell.y - cy ) * 0.5 );
 			cell.near.visible = d < NEAR;
-			cell.far.visible = d >= NEAR && d < FAR;
+			cell.far.visible = d >= NEAR && d < Math.min( FAR, reach.far );
 			cell.street.visible = d < STREET;
 
 		}
@@ -497,8 +497,9 @@ export function buildProps( city, kinds, { at, roadsNear, nearestRoad, nearestSt
 
 	}
 
+	// (reach.far: how far (m) the plain trees show, less when a device can't keep up.)
 	// (lamps: each one standing, `down` while it's knocked over: lighting.js lights them.)
-	return { group, update, lamps, signals: signals.filter( signal => signal.matrix ), trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
+	return { group, update, reach, lamps, signals: signals.filter( signal => signal.matrix ), trees: standing, treeMeshes, thin: thinned, dispose: impacts.dispose, count: Object.fromEntries( Object.entries( placed ).map( ( [ k, v ] ) => [ k, v.length ] ) ) };
 
 }
 

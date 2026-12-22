@@ -5,6 +5,7 @@ import {
 import { PAINTS, carGeometry } from './extras.js';
 import { register } from './smash.js';
 import { FENCE_STYLES } from './fences.js';
+import { taken } from './lists.js';
 
 // What makes a port a port and a street of houses a neighbourhood. None of it is mapped building by
 // building: it's made up from what OpenStreetMap does say (scripts/make-extras.py), the same way
@@ -146,16 +147,17 @@ export class Solid {
 
 	get size() {
 
-		return this.position.length / 9;
+		return this.made ?? this.position.length / 9;
 
 	}
 
 	mesh( material, name ) {
 
+		this.made = this.size;
 		const geometry = new BufferGeometry();
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( this.position ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( this.normal ), 3 ) );
-		geometry.setAttribute( 'color', new BufferAttribute( new Uint8Array( this.color ), 3, true ) );
+		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 3 ) );
+		geometry.setAttribute( 'color', new BufferAttribute( taken( this, 'color', Uint8Array ), 3, true ) );
 		const mesh = new Mesh( geometry, material );
 		mesh.name = name;
 		return mesh;
@@ -220,7 +222,19 @@ export class Copies {
 
 // Whether a spot is in a building (or, with a margin, within that of its box), other than `but`:
 // ( east, north, but, margin ) => boolean, from build.js's footprints.
+// (Made once for a list of buildings, however many builders ask for it.)
+const buildingTests = new WeakMap();
 export function buildingTest( footprints ) {
+
+	const kept = footprints && buildingTests.get( footprints );
+	if ( kept?.count === footprints?.length && kept ) return kept.test;
+	const test = makeBuildingTest( footprints );
+	if ( footprints ) buildingTests.set( footprints, { count: footprints.length, test } );
+	return test;
+
+}
+
+function makeBuildingTest( footprints ) {
 
 	const grid = new Map();
 	for ( const f of footprints ?? [] ) {
