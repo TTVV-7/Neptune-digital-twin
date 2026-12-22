@@ -5,6 +5,7 @@
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
+// SCALE=2 for a sharper picture, to show (slow).
 // PLACE=<lat>,<lon> with the spot `place` for anywhere else.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
@@ -28,6 +29,7 @@ const SPOTS = {
 	gastown: { query: 'city=vancouver', start: 'Gastown' },
 	robson: { query: 'city=vancouver', start: 'Robson' },
 	park: { query: 'city=vancouver', start: 'Stanley' },
+	lionsgatestart: { query: 'city=vancouver', start: 'Lions Gate' },
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	empirestate: { query: 'place=40.74844,-73.98566&name=Empire%20State' },
 	flatiron: { query: 'place=40.74200,-73.98930&name=Flatiron' },
@@ -69,7 +71,7 @@ const views = process.env.VIEWS?.split( ',' );
 for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 	const spot = SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
-	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
+	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number( process.env.SCALE ) || 1 } );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );
 	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: (no|shops)|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );

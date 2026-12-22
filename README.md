@@ -966,6 +966,13 @@ npm run test:city-vancouver
 So `make-city.py` above gives the listed city its streets and ground, and `listed.mjs` then its buildings:
 run it again after `make-city.py`.
 
+What makes a real city's *streets* its own is `street-character.js`, a switch to each by the city's region:
+canopies of glass or steel over the shops (`canopies.js`), lamp posts by quarter (`lamp-posts.js`),
+trolleybus wires (`trolley-wires.js`; `scripts/vancouver/trolley.mjs` writes the lines), brick and stone
+streets (`laid-streets.js`), and a listed city's shopping streets filled with shops side by side. A city
+that isn't in it has the plain streets every place has. For another city, add an entry beside Vancouver's;
+for a new lamp post, its parts under a name in `lamp-posts.js`'s KIT. `npm run test:city-streets-own` checks it.
+
 What's under the ground is there to drive too, wherever the map has it: road tunnels with the ramps
 down to them, ways under a street on foot, the subway's tunnels (its trains stop at each platform, and
 short of you if you're on their track), its stations, each with a way down from the street, and
