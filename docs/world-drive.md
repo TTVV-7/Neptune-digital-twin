@@ -7686,6 +7686,25 @@ sheet. The browser's Back comes back to the galaxy view.
 - Counted as `city_card` (which city), and `city` `open` as any way into City Drive.
 - Tests: `npm run test:drive-city-cards`.
 
+## City Drive's wonders (since 2026-12-23)
+
+Five famous natural and ancient places made to look like themselves: the Grand Canyon, Niagara Falls,
+Yosemite Valley, the Pyramids of Giza and Machu Picchu. The list is `src/drive-app/city/wonders.js`: where
+each is, where its drives start (a pick within 1.5 km of a start begins there), its trees, and what's left out.
+
+- **The land** is each place's real heights and ground colours, 83 km across and finer in the middle,
+  made once into `drive/public/cities/wonders/<id>-*` (`-small` for phones). Heights are the open elevation
+  tiles the rest of City Drive uses; colours are measured from Copernicus Sentinel-2 satellite passes (open
+  licence, credited on the page) and only tint our own drawn ground. No photo is used as a texture.
+- **Drawn** by `wonder-land.js` out to the horizon, coloured by `wonder-ground.js`, which the driven squares
+  use too, so there's no seam. `wonder-sights.js` has the falling water and mist, `wonder-models.js` the
+  pyramids, the Sphinx, Machu Picchu's houses and terraces, `wonder-woods.js` the far forests (computers only).
+- **Redo or add one**: `scripts/wonders/places.json`, then `python3 scripts/wonders/bake.py <id>` (about a
+  minute and a half; `--more <id>` for the outlines alone). `mend.py` puts right what the free height map gets
+  wrong (Niagara's river levels, the pyramids' melted tops). A new one also needs a line in `ready-spots.js`
+  and `node scripts/make-skylines.mjs <id>`.
+- Tests: `npm run test:city-wonders`.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive
@@ -7990,6 +8009,16 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **Park Avenue's viaduct** (`viaducts.js`, `viaduct-parts.js`): level round Grand Central, and three steel arches and a café
   over 42nd Street. A shape's piece with `road: true` (`scripts/new-york/shape.mjs`) is one a street runs over the top of. Test:
   `npm run test:city-viaduct`.
+- **Rio, Toronto, Mexico City and Buenos Aires** (`scripts/rio`, `toronto`, `mexico`, `buenos-aires`): their neighbourhoods
+  (`hoods.mjs`, then `CITY_LOOKS=<city> node scripts/make-looks.mjs`), house fronts (`fronts-americas.js`), shop and street signs
+  (`scripts/americas/signs.mjs`), sidewalk things (`americas-plan.js`, `americas-kit.js`), streetcars, and landmarks
+  (`scripts/blender/rio.py` and so on, with `americas.py`). Test: `npm run test:city-americas`.
+- **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
+  Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
+  colour at every house.
+- **Rocks the height pictures have too low** (`peaks.js`): Sugarloaf, Corcovado, Dois Irmãos and the Pedra da Gávea have their real
+  summits and shapes, in the squares and in the country beyond.
+- **`hills`** in `regions.js`: a city whose flat middle is made level (`even`), but whose hills are left as they are.
 - **Landmarks with ground of their own**: `scripts/blender/new-york.py` makes the Met's front, Columbus Circle, the Charging Bull,
   the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
   `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there.
@@ -8357,7 +8386,7 @@ share), a day, as `metric:key`:
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
-| `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
+| `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |

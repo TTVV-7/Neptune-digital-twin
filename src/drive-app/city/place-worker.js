@@ -3,7 +3,7 @@
 // loading game while the first place is made, the drive while the squares next to it are. Asked by
 // square-maker.js:
 //   { page }                                  what the page is ({ touch, noLand }), before anything else
-//   { id, open: { lat, lon, name, only } }    the place to open (`only`: as buildCity's)
+//   { id, open: { lat, lon, name, only } }    the place to open (`only`: as buildCity's, or 'map' for its map alone)
 //   { id, shape: { city, look, exclude, extras, only } }   one whose map is made already: as buildCity takes them
 //   { id, beside: { lat, lon, half, dx, dy }, core }   the square dx east, dy north of the first's middle; core: the first one's
 //                                             scale, how its ground was moved down, its part of the world, its walls' styles, its look
@@ -64,6 +64,8 @@ async function answer( { id, open, shape, beside, core, blocks } ) {
 		shape = { city, look: placeLook( open.lat, open.lon, city.raised, city.dry ), only: open.only };
 		// (The map first: the page has things to do with it meanwhile.)
 		self.postMessage( { id, city, took: built.took, counts: built.counts } );
+		// (On a phone that's all: its shapes are asked for next, of another worker.)
+		if ( open.only === 'map' ) return;
 
 	}
 

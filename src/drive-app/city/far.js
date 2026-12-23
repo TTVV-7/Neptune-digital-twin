@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { AIR_COLOUR, CLOSED } from './haze.js';
 import * as SPACE from './land-cover.js';
+import { PEAKS, peaked } from './peaks.js';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
@@ -124,7 +125,33 @@ export async function placeFar( data, { decode, space = false, reach = 30000, sp
 
 	// How much of a city this is (0 to 1): the flat land round a big one is more of it, not meadows.
 	const town = Math.min( 1, Math.max( 0, ( data.buildings?.length ?? 0 ) / ( 4 * half * half / 1e6 ) / 350 - 0.3 ) );
-	return { columns, rows, spacing, west: - reach, north: reach, heights, town, cover: ( await seen )?.cover };
+	return { columns, rows, spacing, west: - reach, north: reach, heights, town, cover: ( await seen )?.cover, fine: PEAKS.map( peakAt ).filter( Boolean ) };
+
+	// The coarse heights between their points, their needles taken out.
+	function cleared( east, north ) {
+
+		const fx = ( east + reach ) / spacing, fy = ( reach - north ) / spacing, x = Math.floor( fx ), y = Math.floor( fy ), ax = fx - x, ay = fy - y, i = y * columns + x;
+		return ( raw[ i ] * ( 1 - ax ) + raw[ i + 1 ] * ax ) * ( 1 - ay ) + ( raw[ i + columns ] * ( 1 - ax ) + raw[ i + columns + 1 ] * ax ) * ay;
+
+	}
+
+	// A famous rock (peaks.js) is lost between points this far apart: a finer piece of its own, its rim under the rest.
+	function peakAt( peak ) {
+
+		const step = 25, n = 41, side = ( n - 1 ) * step;
+		const east = ( peak.lon - lon0 ) * Math.PI / 180 * R * cos, north = ( peak.lat - lat0 ) * Math.PI / 180 * R;
+		if ( Math.max( Math.abs( east ), Math.abs( north ) ) > reach - side ) return null;
+		const piece = { columns: n, rows: n, spacing: step, west: east - side / 2, north: north + side / 2, heights: new Float32Array( n * n ) };
+		for ( let r = 0; r < n; r ++ ) for ( let c = 0; c < n; c ++ ) {
+
+			const e = piece.west + c * step, v = piece.north - r * step, h = peaked( latAt( v ), lonAt( e ), cleared( e, v ) ), rim = Math.min( r, c, n - 1 - r, n - 1 - c );
+			piece.heights[ r * n + c ] = Math.max( Math.abs( e ), Math.abs( v ) ) < half - step ? - 80 : h < seaUnder ? - 4 : h - moved( e, v ) - 2 - Math.max( 0, 5 - rim ) * 12;
+
+		}
+
+		return piece;
+
+	}
 
 }
 
@@ -144,44 +171,51 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, 
 	const forest = ground?.forest || dry ? FOREST.clone().lerp( new Color( ground.forest ?? ground.yard ), Math.min( 0.9, dry * 1.1 ) ) : FOREST;
 	const shore = dry ? SHORE.clone().lerp( new Color( ground.yard ), 0.8 ) : SHORE;
 
-	const { columns, rows, spacing, west, north, heights, town = 0, cover = null } = far;
+	const { town = 0 } = far, grids = [ far, ...( far.fine ?? [] ) ], points = grids.reduce( ( sum, g ) => sum + g.columns * g.rows, 0 );
+	const position = new Float32Array( points * 3 );
+	const colour = new Float32Array( points * 3 );
 	const covered = new Map( Object.entries( COVERED ).map( ( [ k, hex ] ) => [ Number( k ), new Color( hex ) ] ) );
 	if ( ground?.meadow ) covered.get( SPACE.GRASS ).lerp( new Color( ground.meadow ), 0.6 );
 	if ( ground?.scrub ) covered.get( SPACE.SHRUBS ).lerp( new Color( ground.scrub ), 0.6 );
-	const position = new Float32Array( columns * rows * 3 );
-	const colour = new Float32Array( columns * rows * 3 );
-	const c = new Color();
-	const h = ( col, row ) => heights[ Math.min( rows - 1, Math.max( 0, row ) ) * columns + Math.min( columns - 1, Math.max( 0, col ) ) ];
-	for ( let row = 0; row < rows; row ++ ) {
-
-		for ( let col = 0; col < columns; col ++ ) {
-
-			const i = row * columns + col;
-			const y = heights[ i ];
-			position.set( [ - ( west + col * spacing ), y, north - row * spacing ], i * 3 );
-			const slope = Math.hypot( h( col + 1, row ) - h( col - 1, row ), h( col, row + 1 ) - h( col, row - 1 ) ) / ( 2 * spacing );
-			const on = cover?.[ i ], seen = covered.get( on );
-			c.copy( seen ?? ( on === SPACE.TREES || on === SPACE.MANGROVE ? forest : y < 40 ? shore : forest ) ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
-			if ( town && ! on ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
-			// Snow above the snow line, thinner on cliffs.
-			c.lerp( SNOW, Math.min( 1, Math.max( 0, ( y - snowLine ) / 220 ) ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
-			colour.set( [ c.r, c.g, c.b ], i * 3 );
-
-		}
-
-	}
-
 	const index = [];
-	for ( let row = 0; row < rows - 1; row ++ ) {
+	const c = new Color();
+	let first = 0;
+	for ( const { columns, rows, spacing, west, north, heights, cover = null } of grids ) {
 
-		for ( let col = 0; col < columns - 1; col ++ ) {
+		const h = ( col, row ) => heights[ Math.min( rows - 1, Math.max( 0, row ) ) * columns + Math.min( columns - 1, Math.max( 0, col ) ) ];
+		for ( let row = 0; row < rows; row ++ ) {
 
-			const a = row * columns + col, b = a + 1, d = a + columns, e = d + 1;
-			// Skip cells wholly sunk under the city or the sea.
-			if ( Math.max( heights[ a ], heights[ b ], heights[ d ], heights[ e ] ) < 0 ) continue;
-			index.push( a, d, b, b, d, e );
+			for ( let col = 0; col < columns; col ++ ) {
+
+				const i = row * columns + col;
+				const y = heights[ i ];
+				position.set( [ - ( west + col * spacing ), y, north - row * spacing ], ( first + i ) * 3 );
+				const slope = Math.hypot( h( col + 1, row ) - h( col - 1, row ), h( col, row + 1 ) - h( col, row - 1 ) ) / ( 2 * spacing );
+				const on = cover?.[ i ], seen = covered.get( on );
+				c.copy( seen ?? ( on === SPACE.TREES || on === SPACE.MANGROVE ? forest : y < 40 ? shore : forest ) ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
+				if ( town && ! on ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
+				// Snow above the snow line, thinner on cliffs.
+				c.lerp( SNOW, Math.min( 1, Math.max( 0, ( y - snowLine ) / 220 ) ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
+				colour.set( [ c.r, c.g, c.b ], ( first + i ) * 3 );
+
+			}
 
 		}
+
+		for ( let row = 0; row < rows - 1; row ++ ) {
+
+			for ( let col = 0; col < columns - 1; col ++ ) {
+
+				const a = row * columns + col, b = a + 1, d = a + columns, e = d + 1;
+				// Skip cells wholly sunk under the city or the sea.
+				if ( Math.max( heights[ a ], heights[ b ], heights[ d ], heights[ e ] ) < 0 ) continue;
+				index.push( first + a, first + d, first + b, first + b, first + d, first + e );
+
+			}
+
+		}
+
+		first += columns * rows;
 
 	}
 
