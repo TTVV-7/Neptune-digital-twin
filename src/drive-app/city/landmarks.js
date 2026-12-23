@@ -25,7 +25,7 @@ import { buildIcon } from './icons.js';
 // scripts/blender/hi3d-prop.py), each file's nodes by name; the world's best known have a file each
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
-const ICONS = [
+export const ICONS = [
 	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
