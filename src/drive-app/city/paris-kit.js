@@ -168,7 +168,7 @@ function morris( far = false, first = 0 ) {
 }
 
 // A newspaper kiosk: a green cabin open to the sidewalk (+z), magazines on its shutters, a scalloped edge and a small dome.
-function presse( far = false ) {
+export function presse( far = false, said = 'JOURNAUX', long = 1.5 ) {
 
 	return made( m => {
 
@@ -196,7 +196,7 @@ function presse( far = false ) {
 
 		}
 
-		m.words( 'JOURNAUX', [ 0, h + 0.2, d / 2 + 0.565 ], [ 1, 0, 0 ], 0.2, CREAM, { wide: 1.5, ink: 0.6 } );
+		m.words( said, [ 0, h + 0.2, d / 2 + 0.565 ], [ 1, 0, 0 ], 0.2, CREAM, { wide: long, ink: 0.6 } );
 		// (Eight-sided, with a dome like a little tent and a knob on it.)
 		m.turned( 0, 0, far ? [ [ h + 0.3, 1.0 ], [ h + 1, 0.05 ] ] : [ [ h + 0.3, 1.12 ], [ h + 0.42, 1.0 ], [ h + 0.7, 0.74 ], [ h + 0.94, 0.34 ], [ h + 1.02, 0.1 ], [ h + 1.12, 0.12 ], [ h + 1.24, 0.03 ], [ h + 1.42, 0.01 ] ], DEEP, 8, { flat: true } );
 
@@ -310,8 +310,23 @@ function feu() {
 
 KIT.feu = feu;
 
+/** A street's name on the wall at its corner: white on blue enamel with a green edge, the arrondissement's number over it. (Its back at z = 0.) */
+export function plaque( name, part = '' ) {
+
+	return made( m => {
+
+		const words = name.normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).replace( /’/g, '\'' ).toUpperCase().slice( 0, 34 ), tall = 0.22, squeeze = Math.min( 0.9, 1.8 / ( words.length * tall * 0.52 ) );
+		const across = m.words( words, [ 0, - 0.045, 0.045 ], [ 1, 0, 0 ], tall, 0x1d3a78, { wide: 0.95, squeeze: Math.max( 0.46, squeeze ) } );
+		m.words( part || ' ', [ 0, 0.115, 0.045 ], [ 1, 0, 0 ], 0.1, 0x1d3a78, { wide: across } );
+		m.box( 0, 0.005, 0.02, across + 0.05, 0.37, 0.045, 0x2f6b4a, 'xXyYZ' );
+
+	} );
+
+}
+
 const both = ( name, make ) => { KIT[ name ] = () => make( false ); KIT[ `${ name }-far` ] = () => make( true ); };
 for ( const [ name, make ] of Object.entries( { guimard, dervaux, wallace, presse, poubelle, potelets, bacs } ) ) both( name, make );
 for ( const k of [ 0, 1, 2 ] ) both( `morris${ k }`, far => morris( far, k ) );
 KIT.davioud = davioud;
+WORDED.plaque = plaque;
 WORDED.metro = ( stone, name ) => parisSign( name, { stone: stone === '1' } );
