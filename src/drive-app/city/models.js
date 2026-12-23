@@ -576,7 +576,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( hash( id * 17 + d, 3 ) > 0.3 ) continue;
 					const spot = along( d, ( hash( id, d ) < 0.5 ? 1 : - 1 ) * ( width / 2 + 0.9 ) );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || built( spot[ 0 ], spot[ 1 ], null, 0.3 ) || crossing( spot[ 0 ], spot[ 1 ], id, 7 ) ) continue;
-					put( 'dumpster', spot[ 0 ], spot[ 1 ], spot[ 2 ] + Math.PI / 2 + ( hash( id, d + 1 ) - 0.5 ) * 0.3 );
+					if ( ! indian( city?.region ) ) put( 'dumpster', spot[ 0 ], spot[ 1 ], spot[ 2 ] + Math.PI / 2 + ( hash( id, d + 1 ) - 0.5 ) * 0.3 );
 
 				}
 
@@ -597,8 +597,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					const [ x, y, heading ] = spot;
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
 					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
-					// (Tokyo's kerbs have its own things, tokyo-plan.js's: no meters, no hot dogs, no tables.)
-					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) ) continue;
+					// (Tokyo's and India's kerbs have their own things: no meters, no hot dogs, no tables.)
+					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) ) continue;
 					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
 					if ( ! stood ) continue;
 					if ( kinds[ thing ].width > 1 ) keepStand( [ ...stood, heading, kinds[ thing ].width, kinds[ thing ].length ] );

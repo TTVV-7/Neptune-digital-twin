@@ -168,6 +168,7 @@ both( 'chai', chai );
 both( 'paan', paan );
 both( 'bikerow0', far => bikes( [ 0x16181b, 0xa3231d, 0x1d3f78 ], far ) );
 both( 'bikerow1', far => bikes( [ 0x8b1f1c, 0x17191c, 0x5b6063 ], far ) );
-both( 'kerbblocks', blocks );
+// (Plain already, near or far.)
+KIT.kerbblocks = () => blocks( false );
 both( 'barricade', barrier );
 both( 'matka', matka );

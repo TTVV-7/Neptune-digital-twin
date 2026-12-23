@@ -12,7 +12,7 @@ import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf } from './street-section.js';
-import { lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { indian, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
@@ -2451,7 +2451,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 1 ) continue;
 		const kind = { street_lamp: 'lamp', traffic_signals: 'signal', bus_stop: 'stop', bench: 'bench', picnic_table: 'bench', fire_hydrant: 'hydrant' }[ p.class ];
-		if ( kind ) put( kind, at );
+		// (Nobody's put a red hydrant on an Indian street, whatever the map says of its fire mains.)
+		if ( kind && ! ( kind === 'hydrant' && indian( region ) ) ) put( kind, at );
 
 	}
 

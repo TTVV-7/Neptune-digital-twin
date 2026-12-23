@@ -137,7 +137,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		street: [ [ 'oak', 0.3 ], [ 'banyan', 0.2 ], [ 'ashoka', 0.2 ], [ 'coconut', 0.24 ], [ 'olive', 0.06 ] ],
 		park: [ [ 'banyan', 0.24 ], [ 'oak', 0.26 ], [ 'coconut', 0.24 ], [ 'royal', 0.12 ], [ 'ashoka', 0.14 ] ],
 		forest: [ [ 'oak', 0.3 ], [ 'banyan', 0.2 ], [ 'coconut', 0.25 ], [ 'maple', 0.25 ] ],
-		each: { park: 300, forest: 120, shrub: 60 }, forests: [], gap: 16, bare: 0.62, small: 0.66, under: 0.25,
+		each: { park: 300, forest: 120, shrub: 60 }, forests: [], gap: 16, bare: 0.42, small: 0.66, under: 0.25,
 		avenues: [
 			// (Marine Drive and Chowpatty: palms along the sea. The Oval: royal palms. D N Road: hardly a tree before its arcades.)
 			{ line: [ 18.9270, 72.8222, 18.9340, 72.8232, 18.9430, 72.8234, 18.9510, 72.8195, 18.9548, 72.8140 ], reach: 34, street: [ [ 'coconut', 0.85 ], [ 'royal', 0.15 ] ] },

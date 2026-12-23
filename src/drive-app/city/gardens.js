@@ -56,7 +56,7 @@ function makeKit() {
  * @param kindAt the ground's kind at a spot ('land', 'green', 'sea', ...)
  * @param skip (east, north) => true where nothing should be put
  */
-export function buildGardens( extras, at, footprints, { built = () => false, roadsNear = () => false, onWalk = null, kindAt = () => 'land', skip = null } = {} ) {
+export function buildGardens( extras, at, footprints, { built = () => false, roadsNear = () => false, onWalk = null, kindAt = () => 'land', skip = null, dusty = false } = {} ) {
 
 	const group = new Group();
 	group.name = 'gardens';
@@ -168,8 +168,8 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 
 		if ( f.house || f.wet || f.parkade || f.area < 140 || f.p.length < 3 ) continue;
 		const seed = f.index ?? 0;
-		if ( hash( seed, 11 ) < 0.22 ) continue;
-		const kind = KINDS[ Math.floor( hash( seed, 12 ) * KINDS.length ) ];
+		if ( hash( seed, 11 ) < ( dusty ? 0.88 : 0.22 ) ) continue;
+		const kind = dusty ? 'shrubs' : KINDS[ Math.floor( hash( seed, 12 ) * KINDS.length ) ];
 		const tone = kind === 'flowers' ? BLOOMS[ Math.floor( hash( seed, 13 ) * BLOOMS.length ) ] : 0xffffff;
 		let any = false;
 		f.p.forEach( ( a, i ) => {

@@ -48,7 +48,7 @@ const SIGNS = [ '#c93a34', '#2f63a8', '#e0b13a', '#efeeea', '#2f8a5b', '#d9702e'
 // India's, the same in every city of it.
 const INDIAN = {
 	paint: {
-		india_flats: [ '#efd9a8', '#e9bf98', '#d9e0c8', '#e6b39a', '#c9d9dc', '#f0e6d0', '#e8cbb8', '#e3cb8f', '#d8cbb8', '#c4d4c4', '#f2ede2', '#d9c4a8' ], rough_brick: [ '#a35a42', '#b56a4c' ], haveli: [ '#d9b08c', '#e6cfa8', '#c98d6e', '#ead9bc', '#d6c3a4', '#cfa58a' ],
+		india_flats: [ '#efd9a8', '#e8b377', '#d9e0c8', '#de9a80', '#a9cbd3', '#f0e6d0', '#e8b9b0', '#e3c274', '#d8cbb8', '#b5d0b8', '#f2ede2', '#d3a98a', '#e9d6b4', '#c7b6d2' ], rough_brick: [ '#a35a42', '#b56a4c' ], haveli: [ '#d9b08c', '#e6cfa8', '#c98d6e', '#ead9bc', '#d6c3a4', '#cfa58a' ],
 		bombay_stone: [ '#c9b48c', '#b8a582', '#d6c6a4', '#a99a80', '#cdb794', '#b59a78' ], cp_white: [ '#f3f0e8', '#efeadf', '#f6f4ee' ], '*': [ '#efd9a8', '#e9bf98', '#d9e0c8', '#c9d9dc', '#f0e6d0', '#e8c5b8', '#d8cbb8', '#b9cfc0' ],
 	},
 	accents: [ '#2f7a8a', '#a8433a', '#d99a3a', '#3f7a55', '#5a3a62', '#e6dfd0', '#7a4a32', '#345a8a' ], roof: {}, typical: 10, dusty: true, signs: true, inTown: true, sheet: 'india-signs', also: [ 'india_trim', 'haveli' ], fronts: [ 'india_flats', 'haveli' ],
