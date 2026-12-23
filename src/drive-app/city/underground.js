@@ -793,8 +793,9 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
  * a ramp runs along cut where the ramp begins and ends, and the ramp's own part at its heights
  * (road[ 6 ] 2: an open cut).
  * @param lanes the streets' lanes, by their first two points: kept for each part
+ * @param named which name each street has (corner-rules.js's `of`), by its place in the list: kept in step with it
  */
-export function lowerStreets( roads, ramps, lanes = {} ) {
+export function lowerStreets( roads, ramps, lanes = {}, named = null ) {
 
 	const cells = new Map();
 	for ( const ramp of ramps ) for ( let i = 1; i < ramp.line.length; i ++ ) {
@@ -860,6 +861,8 @@ export function lowerStreets( roads, ramps, lanes = {} ) {
 
 		} );
 		roads.splice( id, 1, ...made );
+		// (Which name each road has goes by its number: every piece keeps its street's.)
+		if ( named && id < named.length ) named.splice( id, 1, ...made.map( () => named[ id ] ) );
 
 	}
 
@@ -945,9 +948,9 @@ export function underRecord( plan, tunnels, halfX, halfY ) {
  * roads are the caller's to add first).
  * @returns the city's `under`, for tunnels.js
  */
-export function letUnder( { ramps, tracks, named, halls, stairs }, roads, rails, lanes ) {
+export function letUnder( { ramps, tracks, named, halls, stairs }, roads, rails, lanes, names = null ) {
 
-	lowerStreets( roads, ramps.filter( r => r.kind !== 'rail' ), lanes );
+	lowerStreets( roads, ramps.filter( r => r.kind !== 'rail' ), lanes, names?.of );
 	// The tracks: a railway's own ramp down is taken off the ones on the ground.
 	const all = [ ...tracks ], ground = rails.map( line => [ line, 3, 'rail' ] );
 	if ( lowerStreets( ground, ramps.filter( r => r.kind === 'rail' ) ) ) {
