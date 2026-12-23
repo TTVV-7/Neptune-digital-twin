@@ -231,8 +231,8 @@ export function bricked( material ) {
 			float course = floor( on.y / 0.085 ), wide = max( fwidth( on.x ), fwidth( on.y ) );
 			vec2 cell = vec2( on.x / 0.24 + 0.5 * mod( course, 2.0 ), on.y / 0.085 ), in_ = fract( cell );
 			float joint = max( step( in_.x, 0.05 ), step( in_.y, 0.14 ) ), near = 1.0 - smoothstep( 0.02, 0.06, wide );
-			float patchy = brickOwn( floor( on / vec2( 1.9, 1.1 ) ) ) * 0.12 + sin( on.x * 0.7 + sin( on.y * 1.3 ) ) * 0.05;
-			diffuseColor.rgb *= 0.95 + patchy + near * ( brickOwn( floor( cell ) ) - 0.5 ) * 0.45;
+			float patchy = brickOwn( floor( on / vec2( 1.92, 1.105 ) ) ) * 0.2 + sin( on.x * 0.7 + sin( on.y * 1.3 ) ) * 0.05;
+			diffuseColor.rgb *= 0.78 + patchy + near * ( brickOwn( floor( cell ) ) - 0.5 ) * 0.45;
 			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.27, 0.23 ), joint * near * 0.6 );
 		}
 	}` );

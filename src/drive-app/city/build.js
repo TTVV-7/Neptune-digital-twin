@@ -23,7 +23,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, LIFTS, TOP } from './pavement.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
@@ -1377,6 +1377,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				};
 
 				// A bus lane's red and a kept bike lane's green, as far as the crossings.
+				// (A cycleway that isn't clear of a street's kerb, all of its width, isn't drawn there.)
+				const onStreet = s => ( field?.near( a.x + dir.x * s, a.y + dir.y * s )?.edge ?? 9 ) < width / 2 + 0.2;
 				const fill = ( strip, paint, edge = 0.12 ) => {
 
 					const pieces = Math.max( 1, Math.ceil( length / ( cycles ? 1.5 : 2.5 ) ) ), l = - strip.x0 - edge, r = - strip.x1 + edge;
@@ -1384,14 +1386,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( let k = 0; k <= pieces; k ++ ) {
 
 						const mid = length * ( k + 0.5 ) / pieces, off = ( l + r ) / 2;
-						const open = k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 );
+						const open = k < pieces && ! ( cycles && onStreet( mid ) ) && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 );
 						if ( open && k - from < ( cycles ? 1 : 3 ) ) continue;
 						if ( k > from ) {
 
 							const q = ( o, s ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, o ); return [ - v.x, surface( 0.5 - o / width, s / length ) - 0.012, v.y ]; };
 							const s0 = length * from / pieces, s1 = length * k / pieces;
-							const four = [ q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) ];
-							if ( cycles ) cycling.push( [ paint, four ] ); else lines[ paint ].quad( ...four );
+							if ( ! cycles ) lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
+							// (In narrow pieces near a street, to lie on its sidewalk's slope.)
+							else for ( let c = 0, many = field && field.near( a.x + dir.x * s0, a.y + dir.y * s0 )?.edge < width + 5 ? Math.max( 1, Math.round( width / 0.8 ) ) : 1; c < many; c ++ ) { const [ o0, o1 ] = [ c, c + 1 ].map( i => l + ( r - l ) * i / many ); cycling.push( [ paint, [ q( o0, s0 ), q( o1, s0 ), q( o1, s1 ), q( o0, s1 ) ] ] ); }
 
 						}
 
@@ -1404,7 +1407,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				for ( const strip of section ?? [] ) if ( strip.kind === 'bus' ) fill( strip, marked.bus ); else if ( strip.kind === 'bike' ) fill( strip, cycles ? marked.path : marked.bike, cycles ? 0.02 : 0.12 );
 				if ( section && close ) laying.push( {
 					from: travelled, length,
-					open: ( off, s ) => ! near.some( j => s > j.s - j.before && s < j.s + j.after ) && ! crossed( a.x + dir.x * s + normal.x * off, a.y + dir.y * s + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ),
+					open: ( off, s ) => ! ( cycles && onStreet( s ) ) && ! near.some( j => s > j.s - j.before && s < j.s + j.after ) && ! crossed( a.x + dir.x * s + normal.x * off, a.y + dir.y * s + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ),
 					spot: ( off, s, up = 0 ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off ); return [ - v.x, surface( 0.5 - off / width, s / length ) + 0.004 + up, v.y ]; },
 				} );
 
@@ -1541,7 +1544,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
-		for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, onWalk?.( - x, z ) ? Math.max( y, at( - x, z ) + TOP + ( paint === 'white' ? 0.035 : 0.02 ) ) : y, z ] ) );
+		if ( cycling.length ) { const over = onWalk && field ? overWalks( field, at, onWalk ) : ( e, n, y ) => y; for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, over( - x, z, y, paint === 'white' ? 0.035 : 0.02 ), z ] ) ); }
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
