@@ -248,7 +248,7 @@ export const REGIONS = {
 	// flats of four floors for miles round. What stands where: scripts/delhi/hoods.mjs.
 	delhi: {
 		offices: [ 'glass_blue', 'glass_banded', 'concrete_office', 'concrete_office' ], towers: [ 'concrete_office', 'slabs', 'glass_banded', 'india_flats' ], mid: [ 'india_flats', 'concrete_office', 'india_flats' ], low: [ 'india_flats' ], shop: [ 'india_flats' ], house: [ 'india_flats' ], brick: [ 'rough_brick' ], stone: [ 'haveli' ], glass: [ 'glass_blue', 'glass_banded' ],
-		...INDIAN, typical: 11, even: 80, lows: 0.25, also: [ 'india_trim', 'haveli', 'cp_white' ], fronts: [ 'india_flats', 'haveli', 'cp_white' ],
+		...INDIAN, typical: 11, even: 80, lows: 0.25, pools: 6000, also: [ 'india_trim', 'haveli', 'cp_white' ], fronts: [ 'india_flats', 'haveli', 'cp_white' ],
 	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {

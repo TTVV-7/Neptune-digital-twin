@@ -102,7 +102,7 @@ export const ICON_PLACES = [
 	{ id: 'india-gate', lat: 28.612932, lon: 77.229491, reach: 17, heading: 271, size: [ 19, 34 ], clear: [ - 12, - 17, 12, 17 ], stand: [ 150, 5 ], open: 16, flat: true },
 	{ id: 'red-fort', lat: 28.656216, lon: 77.240151, reach: 59, heading: 273, size: [ 26, 118 ], clear: [ - 14, - 60, 16, 60 ], stand: [ 100, 0 ], open: 16 },
 	{ id: 'jama-masjid', lat: 28.65069, lon: 77.233473, reach: 62, heading: 88, size: [ 124, 124 ], clear: [ - 64, - 62, 64, 62 ], stand: [ 128, 0, - 20, 0 ], open: 14, flat: true },
-	{ id: 'qutub-minar', lat: 28.52449, lon: 77.18552, reach: 10, heading: 273, size: [ 20, 20 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 124, 20, 0, 0 ], open: 12, flat: true },
+	{ id: 'qutub-minar', lat: 28.52449, lon: 77.18552, reach: 10, heading: 273, size: [ 20, 20 ], clear: [ - 110, - 110, 105, 110 ], stand: [ 124, 20, 0, 0 ], open: 12, flat: true },
 	{ id: 'humayuns-tomb', lat: 28.593288, lon: 77.250645, reach: 49, heading: 269, size: [ 98, 98 ], clear: [ - 50, - 50, 50, 50 ], stand: [ 130, 0 ], open: 14, flat: true },
 	{ id: 'lotus-temple', lat: 28.553369, lon: 77.258634, reach: 58, heading: 66, size: [ 116, 116 ], clear: [ - 36, - 36, 36, 36 ], stand: [ 10, 158, 0, 0 ], open: 20, flat: true },
 	{ id: 'rashtrapati-bhavan', lat: 28.614382, lon: 77.199528, reach: 99, heading: 92, size: [ 199, 198 ], clear: [ - 100, - 99, 100, 99 ], stand: [ 190, 0 ], open: 20, flat: true },
