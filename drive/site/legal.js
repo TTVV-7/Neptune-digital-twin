@@ -271,6 +271,8 @@ export const BUILD_LIMITS = { freeItems: 35, freeViews: 15, freeProjects: 1, pro
 export const BUILD_COOKIE = { name: '__Host-wd_session', days: 30 };
 export const BUILD_STORAGE = [
 	[ 'world-drive-build.site', 'the site the editor last opened (its name and where it is), so it opens there again' ],
+	[ 'world-drive-build.site-heights', 'the height of the ground at the sites you\'ve opened, so each opens at the same level again' ],
+	[ 'world-drive-build.units', 'whether you work in metres or in feet and inches' ],
 	[ 'neptune-twin.cloud.<site>', 'which of your saved projects this browser has open at that site, and which account it\'s saved to' ],
 	[ 'neptune-twin.layout.<site>', 'your layout at that site as you work, so nothing is lost if the page closes' ],
 	[ 'world-drive-build.clipboard', 'what you last copied or cut in the editor (the items and how they were laid out), so you can paste it in another project or tab' ],
@@ -283,6 +285,9 @@ export const BUILD_STORAGE = [
 	[ 'neptune-twin.player-view', 'first or third person, when walking round the site' ],
 	[ 'neptune-twin.player-character', 'which worker you walk as' ],
 	[ 'drive.stunt-best', 'your best score driving a machine round the site' ],
+	[ 'world-drive-build.map', 'which map of Vancouver or Surrey you last chose, ours or Google\'s' ],
+	[ 'world-drive-build.map-pose', 'where you were looking from, while the page opens again on the other map (session storage, gone once it has)' ],
+	[ 'world-drive-build.utilities', 'which buried utilities you show there, and whether their panel is open' ],
 	[ 'twin.siteSection', 'the scale and vertical exaggeration you last chose for a section drawing' ],
 	[ 'twin.snaps', 'whether object snaps are turned off' ],
 	[ 'twin.snaps.grid', 'the snap grid spacing you last chose' ],

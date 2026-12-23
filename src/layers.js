@@ -6,6 +6,7 @@ import { toast } from './placement.js';
 import { SITE } from './config.js';
 import { addPhase as addPhaseTo, emptyPhases, inPhase, MAX_PHASES, movePhase, normalisePhases, normaliseRange, phaseById, phaseCounts, phaseIndex, rangeText, removePhase, renamePhase, savePhases } from './phases.js';
 import { addLayer as addCadLayer, emptyLayers, itemLocked, itemShown, layerById, layerColour, normaliseLayers, OTHER_CATEGORY, PRECISIONS, removeLayer, rowCategories, saveLayers, setKindLocked, showRowOf, updateLayer, YOUR_MODELS as OWN_MODELS } from './cad-layers.js';
+import { asMapped, inUse } from './map-choice.js';
 
 // The Show panel, on the right on top of the Controls panel (legend.js places the two together):
 // what's drawn. Each layer has an eye to hide it: the flatten areas' red boxes, the excavations'
@@ -109,6 +110,11 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 
 		beforeNote.textContent = 'The blank ground, without anything you flattened, dug, piled or placed.';
 		panel.querySelector( '[data-view="before"]' ).title = 'The blank ground: nothing flattened, dug, piled or placed (B)';
+
+	} else if ( inUse.own ) {
+
+		beforeNote.textContent = 'The map as it is, without anything you flattened, dug, piled or placed.';
+		panel.querySelector( '[data-view="before"]' ).title = 'The map as it is: nothing flattened, dug, piled or placed (B)';
 
 	}
 
@@ -219,7 +225,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		flattening.setEnabled( ! on );
 		for ( const fn of beforeAfter ) fn( on );
 		apply();
-		if ( say ) toast( on ? `Before: ${ SITE.blank ? 'the blank ground' : 'the site as Google captured it' }. B shows your changes` : 'After: with your changes' );
+		if ( say ) toast( on ? `Before: ${ SITE.blank ? 'the blank ground' : asMapped() }. B shows your changes` : 'After: with your changes' );
 
 	}
 
@@ -258,7 +264,7 @@ export function createLayers( { models, layout, library, flattening, isDriving, 
 		if ( phaseChanged ) for ( const fn of phaseListeners ) fn( phases );
 		if ( ! say ) return;
 		if ( phase ) toast( `${ phase.name } (${ phaseIndex( phases, phase.id ) + 1 } of ${ phases.phases.length }): only what's in it. B for the next` );
-		else if ( nextBefore ) toast( `Before: ${ SITE.blank ? 'the blank ground' : 'the site as Google captured it' }. B shows ${ phases.phases.length ? phases.phases[ 0 ].name : 'your changes' }` );
+		else if ( nextBefore ) toast( `Before: ${ SITE.blank ? 'the blank ground' : asMapped() }. B shows ${ phases.phases.length ? phases.phases[ 0 ].name : 'your changes' }` );
 		else toast( phases.phases.length ? 'All phases: everything you placed. B for before' : 'After: with your changes' );
 
 	}
