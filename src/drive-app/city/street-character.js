@@ -37,6 +37,14 @@ export const CHARACTER = {
 		along: [ { line: [ 37.7947, - 122.3950, 37.7750, - 122.4190 ], reach: 24, lamp: 'lamp_gold' } ],
 	},
 	// Paris: iron lanterns, in threes along the avenues, the quays and the big squares.
+	london: {
+		lamp: 'lamp_london',
+		along: [
+			{ line: [ 51.5010, - 0.1246, 51.5063, - 0.1218, 51.5098, - 0.1160, 51.5110, - 0.1065 ], reach: 26, lamp: 'lamp_dolphin' },	// the Victoria Embankment
+			{ line: [ 51.4990, - 0.1208, 51.5030, - 0.1198, 51.5062, - 0.1165, 51.5082, - 0.1090 ], reach: 16, lamp: 'lamp_dolphin' },	// the walk along the other bank, past the wheel
+			{ line: [ 51.4865, - 0.1290, 51.4925, - 0.1240, 51.4985, - 0.1240 ], reach: 14, lamp: 'lamp_dolphin' },	// Millbank
+		],
+	},
 	paris: {
 		lamp: 'lamp_paris',
 		along: [

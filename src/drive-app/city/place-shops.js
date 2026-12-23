@@ -22,7 +22,10 @@ const SORTS = [
 	[ /pharmacy|drug_store|optic|vision_or_eye|personal_care_and_beauty_store|cosmetic/, 'health', 'health', 0.3 ],
 	[ /convenience|grocery|supermarket|food_and_beverage_store|butcher|deli$|greengrocer|market$/, 'food_shop', 'grocery', 0.3 ],
 	[ /apparel|fashion|clothing|shoe|jewel|second_hand|sporting_goods|sportswear|boutique/, 'shop', 'fashion', 0.2 ],
-	[ /flowers|gifts|book|music_and_video|toy|hobby|arts_crafts|electronics_store|hardware|home_and_garden|furniture|specialty_store|musical_instrument|art_gallery|souvenir|stationery|pet_store|shopping$|department_store/, 'shop', 'goods', 0.12 ],
+	// (The office's room is the one with plants in its window, pictures on its walls and screens on its desks; the goods' is all books and vases.)
+	[ /flowers|electronics_store|art_gallery|musical_instrument/, 'shop', 'office', 0.12 ],
+	[ /shopping$|department_store/, 'shop', 'fashion', 0.12 ],
+	[ /gifts|book|music_and_video|toy|hobby|arts_crafts|hardware|home_and_garden|furniture|specialty_store|souvenir|stationery|pet_store/, 'shop', 'goods', 0.12 ],
 	[ /bank_or_credit|^bank$/, 'bank', 'office', 0.15 ],
 	[ /personal_or_beauty|hair_salon|barber|nail_salon|laundr|dry_clean|tailor/, 'shop', 'health', 0 ],
 	[ /printing_service|shipping_or_delivery|travel_agen/, 'shop', 'office', - 0.15 ],

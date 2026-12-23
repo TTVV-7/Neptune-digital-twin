@@ -99,7 +99,7 @@ export function highwayGrid( roads, heightAt ) {
  * @param decked( i ) whether it's up on a deck with sides of its own there (point i to the next)
  * @returns { barriers, rails }: lists of runs, each of [ x, y, foot, top ]
  */
-export function besideHighway( { points, half, kind, road }, { grid, ground, street, decked = () => false } ) {
+export function besideHighway( { points, half, kind, road }, { grid, ground, street, decked = () => false, hand = 1 } ) {
 
 	const STEP = 4, stations = [];
 	for ( let i = 0; i + 1 < points.length; i ++ ) {
@@ -121,14 +121,14 @@ export function besideHighway( { points, half, kind, road }, { grid, ground, str
 	const between = new Set();
 	if ( kind === HIGHWAY ) runs( barriers, 10, s => {
 
-		// (Left of it, the carriageway that comes the other way: the barrier's halfway between their edges, once for the two.)
+		// (Left of it, or right where they drive on the left, the carriageway that comes the other way: the barrier's halfway between their edges, once for the two.)
 		let other = null, gap = Infinity;
-		const lx = - s.uy, ly = s.ux, px = s.x + lx * ( half + 1 ), py = s.y + ly * ( half + 1 );
+		const lx = - s.uy * hand, ly = s.ux * hand, px = s.x + lx * ( half + 1 ), py = s.y + ly * ( half + 1 );
 		for ( const o of grid.at( px, py, road ) ) {
 
 			if ( o.kind !== HIGHWAY || o.ux * s.ux + o.uy * s.uy > - 0.9 || Math.abs( o.up - s.h ) > 2.2 ) continue;
-			// (Both see the other on their left.)
-			const g = o.off - o.half + 1;
+			// (Both see the other on the same side.)
+			const g = o.off * hand - o.half + 1;
 			if ( g > - 1.5 && g < gap ) { gap = g; other = o; }
 
 		}
@@ -145,7 +145,7 @@ export function besideHighway( { points, half, kind, road }, { grid, ground, str
 	} );
 	for ( const side of [ - 1, 1 ] ) runs( rails, 14, s => {
 
-		if ( s.deck || side > 0 && between.has( s ) ) return null;
+		if ( s.deck || side * hand > 0 && between.has( s ) ) return null;
 		const out = m => [ s.x - s.uy * side * ( half + m ), s.y + s.ux * side * ( half + m ) ], [ x, y ] = out( 0.55 );
 		if ( Math.min( ground( ...out( 4 ) ), ground( ...out( 7 ) ) ) > s.h - 1.5 || street( x, y, 0.4 ) || street( ...out( 5 ), 0 ) ) return null;
 		return [ x, y, Math.min( s.h, ground( x, y ) ) - 0.3, s.h + 0.78 ];

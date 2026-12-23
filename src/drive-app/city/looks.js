@@ -95,6 +95,19 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		each: { park: 230, forest: 110 }, forests: [], gap: 10, bare: 0.3, under: 0.2,
 		ground: { yard: 0x7f9a55, green: 0x6f9f4c, dry: 0.15 },
 	};
+	// London: planes above all, limes and maples, a cherry here and there; no conifers to speak of. Great planes line the Embankment and the Mall.
+	if ( regionAt( lat, lon ) === 'london' ) return {
+		name: 'London',
+		street: [ [ 'plane', 0.56 ], [ 'linden', 0.22 ], [ 'maple', 0.12 ], [ 'birch', 0.06 ], [ 'cherry', 0.04 ] ],
+		park: [ [ 'plane', 0.4 ], [ 'linden', 0.2 ], [ 'oak', 0.18 ], [ 'maple', 0.16 ], [ 'birch', 0.04 ], [ 'cherry', 0.02 ] ],
+		forest: [ [ 'oak', 0.46 ], [ 'maple', 0.26 ], [ 'birch', 0.18 ], [ 'linden', 0.1 ] ],
+		each: { park: 260, forest: 105 }, forests: [], gap: 15, bare: 0.42, under: 0.22,
+		avenues: [
+			{ line: [ 51.5016, - 0.1238, 51.5050, - 0.1233, 51.5077, - 0.1213, 51.5100, - 0.1172, 51.5108, - 0.1120, 51.5110, - 0.1052 ], reach: 24, street: [ [ 'plane', 1 ] ] },
+			{ line: [ 51.5021, - 0.1396, 51.5064, - 0.1297 ], reach: 30, street: [ [ 'plane', 1 ] ] },
+		],
+		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {
@@ -113,7 +126,9 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	};
 	if ( far > 35 ) return {
 		name: 'Temperate',
-		street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.55 ], [ 'oak', 0.15 ], [ 'birch', 0.1 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ],
+		// (Europe's towns plant planes and limes.)
+		...( lon > - 11 && lon < 32 ? { street: [ [ 'plane', 0.34 ], [ 'linden', 0.36 ], [ 'maple', 0.24 ], [ 'cherry', 0.06 ] ], park: [ [ 'linden', 0.26 ], [ 'maple', 0.3 ], [ 'oak', 0.2 ], [ 'plane', 0.1 ], [ 'birch', 0.08 ], [ 'cherry', 0.03 ], [ 'fir', 0.03 ] ] }
+			: { street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.55 ], [ 'oak', 0.15 ], [ 'birch', 0.1 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ] } ),
 		forest: raised > 900 ? [ [ 'fir', 0.35 ], [ 'spruce', 0.2 ], [ 'pine', 0.1 ], [ 'maple', 0.2 ], [ 'birch', 0.1 ], [ 'cedar', 0.05 ] ]
 			: [ [ 'maple', 0.35 ], [ 'oak', 0.25 ], [ 'birch', 0.12 ], [ 'aspen', 0.06 ], [ 'fir', 0.12 ], [ 'pine', 0.08 ], [ 'cherry', 0.02 ] ],
 		each: { park: 240, forest: 100 }, forests: [], gap: 15, under: 0.35,

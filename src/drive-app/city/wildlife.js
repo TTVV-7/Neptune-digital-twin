@@ -4,6 +4,7 @@ import { createWild } from './wild-sim.js';
 import { KINDS, livesAt, NAMES } from './wild-kinds.js';
 import { buildingTest } from './district.js';
 import { groundHeight } from './build.js';
+import { REGIONS, regionAt } from './regions.js';
 
 // City Drive's wildlife: fish, dolphins, whales, seals and turtles in the sea and the lakes, gulls and
 // geese, pigeons on the squares, and herds out in the country, by where in the world the place is.
@@ -188,7 +189,7 @@ export function startWildlife( { place, land, small = false, onSpot = null, read
 
 	const group = new Group();
 	group.name = 'wildlife';
-	const lives = livesAt( place.lat, place.lon, place ), wild = createWild( { lives, land, small } );
+	const lives = livesAt( place.lat, place.lon, { ...place, river: !! REGIONS[ regionAt( place.lat, place.lon ) ]?.bank } ), wild = createWild( { lives, land, small } );
 	const water = buildWater( small ), herds = new Map(), waiting = new Set(), ahead = new Vector3();
 	group.add( water.group );
 	let gone = false, look = 0, still = 0;

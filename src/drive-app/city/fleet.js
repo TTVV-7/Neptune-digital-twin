@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshLambertM
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
+import { britishKinds } from './fleet-british.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -65,6 +66,10 @@ export function loadFleet() {
 	return loading;
 
 }
+
+// The kinds there are in a place: London's with its own cab and bus (made the first time they're asked for).
+let british = null;
+export const fleetFor = ( kinds, region ) => kinds && region === 'london' ? { ...kinds, ...( british ??= britishKinds() ) } : kinds;
 
 // A copy's `drive` attribute: how far its wheels have rolled (rad), how far the front ones are
 // turned (rad), 1 for its brake lamps, and its indicators (0 left, 1 none, 2 right). Copies without
