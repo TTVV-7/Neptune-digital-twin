@@ -8010,6 +8010,16 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **Park Avenue's viaduct** (`viaducts.js`, `viaduct-parts.js`): level round Grand Central, and three steel arches and a café
   over 42nd Street. A shape's piece with `road: true` (`scripts/new-york/shape.mjs`) is one a street runs over the top of. Test:
   `npm run test:city-viaduct`.
+- **Rio, Toronto, Mexico City and Buenos Aires** (`scripts/rio`, `toronto`, `mexico`, `buenos-aires`): their neighbourhoods
+  (`hoods.mjs`, then `CITY_LOOKS=<city> node scripts/make-looks.mjs`), house fronts (`fronts-americas.js`), shop and street signs
+  (`scripts/americas/signs.mjs`), sidewalk things (`americas-plan.js`, `americas-kit.js`), streetcars, and landmarks
+  (`scripts/blender/rio.py` and so on, with `americas.py`). Test: `npm run test:city-americas`.
+- **What a sidewalk is laid with** (`laid-streets.js`): along a line (`laid` in `street-character.js`: brick, stone, boards,
+  Copacabana's waves, setts), or a whole city's (`paving`): Rio's black and white stones, Buenos Aires' grooved tiles, another
+  colour at every house.
+- **Rocks the height pictures have too low** (`peaks.js`): Sugarloaf, Corcovado, Dois Irmãos and the Pedra da Gávea have their real
+  summits and shapes, in the squares and in the country beyond.
+- **`hills`** in `regions.js`: a city whose flat middle is made level (`even`), but whose hills are left as they are.
 - **Landmarks with ground of their own**: `scripts/blender/new-york.py` makes the Met's front, Columbus Circle, the Charging Bull,
   the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
   `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there. The ballparks, museums,
