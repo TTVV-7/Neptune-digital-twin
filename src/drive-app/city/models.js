@@ -424,7 +424,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	for ( const [ id, road ] of roads.entries() ) {
 
 		const [ , width, kind, decks ] = road;
-		if ( kind === 'path' || decks ) continue;
+		if ( kind === 'path' || decks || road[ 7 ] ) continue;
 		const p = lines[ id ];
 		const lane = kind === 'minor' && width <= 5.5, street = kind === 'minor' && width >= 7 && width <= 15, main = width >= 10 && width <= 18;
 		const kerbs = sectionOf( city?.lanes?.[ road[ 0 ].slice( 0, 4 ).join() ] )?.filter( strip => strip.kind === 'park' ) ?? null;
