@@ -422,7 +422,7 @@ export function groundLook( ground, names, roads, built ) {
 	// Along a river's walls (shore.js) a town is paved to the edge: there's nothing built on the water to say it's one.
 	if ( ground.walled ) {
 
-		const sea = names.indexOf( 'sea' ), land = names.indexOf( 'land' );
+		const sea = names.indexOf( 'sea' ), land = names.indexOf( 'land' ), paving = built.paving.slice();
 		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 			const i = r * columns + c;
@@ -437,9 +437,13 @@ export function groundLook( ground, names, roads, built ) {
 			}
 
 			if ( ! shore || ! town ) continue;
+			if ( kinds[ i ] === land ) paving[ i ] = Math.max( paving[ i ], Math.min( 1, town * 2.5 ) );
 			for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = kinds[ i ] === sea ? 0 : splat[ i * 4 + k ] * Math.min( 1, Math.max( 0, 1 - town * 2.5 ) );
 
 		}
+
+		// (And whoever plants the grass is told, or it'd come up through the stone.)
+		built.paving = paving;
 
 	}
 

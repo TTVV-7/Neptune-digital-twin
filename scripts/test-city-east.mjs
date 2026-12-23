@@ -1,6 +1,7 @@
 // Shanghai, Beijing, Bangkok and Cairo in City Drive: their landmarks' models and places (icon-places.js), their street things
 // (east-plan.js, east-kit.js), what's driven there (fleet-east.js), their regions, their trees and their signs.
 // node --test scripts/test-city-east.mjs
+import { groundLook } from '../src/drive-app/city/pavement.js';
 import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
@@ -139,5 +140,18 @@ test( 'their taxis and tuk-tuks are drawn right, for these cities alone', () => 
 		}
 
 	}
+
+} );
+
+test( 'no grass comes up through the stone along a walled river', () => {
+
+	// A strip of land by the water, a town two points in from the edge.
+	const names = [ 'land', 'sea' ], columns = 8, rows = 3, n = columns * rows, at = c => columns + c;
+	const kinds = Uint8Array.from( { length: n }, ( _, i ) => i % columns < 2 ? 1 : 0 ), paving = Float32Array.from( { length: n }, ( _, i ) => i % columns >= 4 && i % columns < 6 ? 1 : 0 );
+	const built = { paving: paving.slice() }, ground = { columns, rows, spacing: 10, west: 0, north: 0, kinds, walled: true };
+	const { splat } = groundLook( ground, names, [], built );
+	for ( const c of [ 2, 3, 4 ] ) { assert.equal( splat[ at( c ) * 4 ], 0, `${ c }: stone` ); assert.ok( built.paving[ at( c ) ] > 0.3, `${ c }: grass on the stone` ); }
+	assert.equal( built.paving[ at( 7 ) ], 0, 'the lawn inland stays a lawn' );
+	assert.equal( built.paving[ at( 0 ) ], 0, 'the water is left alone' );
 
 } );
