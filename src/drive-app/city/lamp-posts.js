@@ -15,6 +15,8 @@ import { box, drum, part } from './rooftops.js';
 //   lamp_tricolore  a green, white and red band round a steel post (North Beach)
 //   lamp_paris    a dark green iron column with a four-sided lantern on top (most of Paris)
 //   lamp_paris_grand  a taller one with three lanterns on scrolled arms (its avenues, squares and quays)
+//   lamp_london   a black column with a ladder rest and a four-sided glass lantern (most of London's middle)
+//   lamp_dolphin  a big opal globe on an iron column with two fish wound round its foot (the Thames embankments)
 // To add one: its parts in KIT, and in TOPS how high its light is if that's over the post itself.
 // Each stands on y = 0, +x the way to the road (props.js's lamps). Drawn as the rest of the street's
 // painted things are; made once.
@@ -121,6 +123,31 @@ const KIT = {
 		...column( 4.6, 1.25 ), ...lantern( 0, 5.3, 0, 1.1 ), taper( 0.05, 0.04, 0.55, VERT, 4.75, 8 ),
 		...[ - 1, 1 ].flatMap( s => [ pipe( 0.036, VERT, [ [ 0, 4.3, 0 ], [ 0, 4.12, s * 0.34 ], [ 0, 4.3, s * 0.68 ], [ 0, 4.58, s * 0.74 ] ], 10, 6 ), pipe( 0.02, VERT, [ [ 0, 4.66, s * 0.05 ], [ 0, 4.62, s * 0.32 ], [ 0, 4.42, s * 0.4 ], [ 0, 4.36, s * 0.26 ] ], 8, 5 ), ...lantern( 0, 4.62, s * 0.74 ) ] ),
 	],
+	lamp_london: () => {
+
+		const BLACK = 0x15181a, GOLD = 0xb08d3e;
+		return [
+			drum( 0.21, 0.14, BLACK, 0, 0, 0, 8 ), taper( 0.17, 0.13, 0.8, BLACK, 0.12, 8 ), ring( 0.14, 0.035, BLACK, 0.95 ), ring( 0.125, 0.018, GOLD, 1.02 ), taper( 0.075, 0.05, 3.3, BLACK, 0.95, 8 ),
+			ring( 0.075, 0.025, BLACK, 1.7 ), ring( 0.07, 0.025, BLACK, 3.75 ), box( 0.045, 0.045, 0.84, BLACK, 0, 3.86, 0 ), ball( 0.04, BLACK, 0, 3.88, 0.42, 1 ), ball( 0.04, BLACK, 0, 3.88, - 0.42, 1 ),
+			// The lantern: wider at the top, its corners black, a vented cap and a finial over it.
+			part( new CylinderGeometry( 0.09, 0.04, 0.14, 6 ), BLACK, 0, 4.3, 0 ), part( new CylinderGeometry( 0.31, 0.17, 0.52, 4, 1, true ).rotateY( Math.PI / 4 ), MILK, 0, 4.62, 0 ),
+			...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ].map( ( [ a, b ] ) => pipe( 0.017, BLACK, [ [ a * 0.122, 4.36, b * 0.122 ], [ a * 0.222, 4.88, b * 0.222 ] ], 1, 4 ) ),
+			part( new CylinderGeometry( 0.13, 0.36, 0.2, 4 ).rotateY( Math.PI / 4 ), BLACK, 0, 4.97, 0 ), part( new CylinderGeometry( 0.12, 0.1, 0.13, 8 ), BLACK, 0, 5.13, 0 ), part( new CylinderGeometry( 0.02, 0.13, 0.1, 8 ), BLACK, 0, 5.24, 0 ), ball( 0.04, GOLD, 0, 5.32, 0, 1 ),
+		];
+
+	},
+	lamp_dolphin: () => {
+
+		const BLACK = 0x14181a, wind = turn => Array.from( { length: 9 }, ( _, i ) => { const a = turn + i * 0.72, r = 0.3 - i * 0.02; return [ Math.cos( a ) * r, 0.62 + i * 0.13, Math.sin( a ) * r ]; } );
+		return [
+			box( 0.86, 0.5, 0.86, 0xb7b2a4, 0, 0, 0 ), drum( 0.36, 0.14, BLACK, 0, 0.5, 0, 10 ),
+			// (Each fish head down on the plinth, its tail up the column.)
+			...[ 0, Math.PI ].flatMap( turn => { const [ x, , z ] = wind( turn )[ 0 ]; return [ pipe( 0.085, BLACK, wind( turn ), 18, 6 ), part( new IcosahedronGeometry( 0.15, 1 ).scale( 1.25, 0.8, 1 ), BLACK, x * 1.05, 0.68, z * 1.05 ), part( new CylinderGeometry( 0.14, 0.03, 0.2, 5 ), BLACK, ...( ( [ a, b, c ] ) => [ a, b + 0.1, c ] )( wind( turn )[ 8 ] ) ) ]; } ),
+			taper( 0.15, 0.075, 2.5, BLACK, 0.6, 10 ), ring( 0.12, 0.035, BLACK, 1.95 ), ring( 0.095, 0.03, BLACK, 3.05 ), part( new CylinderGeometry( 0.2, 0.08, 0.16, 10 ), BLACK, 0, 3.18, 0 ),
+			ball( 0.37, MILK, 0, 3.58, 0, 2 ), ring( 0.375, 0.016, BLACK, 3.58 ), part( new CylinderGeometry( 0.05, 0.17, 0.11, 8 ), BLACK, 0, 3.96, 0 ), ball( 0.06, BLACK, 0, 4.07, 0, 1 ),
+		];
+
+	},
 	lamp_crook: () => [
 		drum( 0.25, 0.14, IRON, 0, 0, 0, 8 ), taper( 0.21, 0.13, 0.95, IRON, 0.12, 8 ), ring( 0.14, 0.035, IRON, 1.08 ), taper( 0.08, 0.055, 5.1, IRON, 1.05, 8 ), ring( 0.08, 0.025, IRON, 4.3 ),
 		// Up and over and back under itself, a scroll in the bend.
@@ -131,7 +158,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

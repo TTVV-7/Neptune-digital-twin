@@ -8,13 +8,16 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
+// deck: [ how far either way from its middle (m) it carries the road, how high over the water ], for a bridge: the road there is level,
+// and everything beside it is the model's (place.js's layAcross).
 // flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
 	{ id: 'arc-de-triomphe', lat: 48.87378, lon: 2.29504, reach: 28, heading: 116 },
 	{ id: 'statue-of-liberty', lat: 40.68925, lon: - 74.04450, reach: 48, heading: 135 },
-	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10 },
+	// (Seen whole from the far bank, or from Westminster Bridge, driving east: the start.)
+	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10, size: [ 135, 90 ], clear: [ - 70, - 24, 70, 25 ], stand: [ - 303, - 236, - 120, - 40 ] },
 	{ id: 'space-needle', lat: 47.62051, lon: - 122.34928, reach: 26, heading: 0 },
 	{ id: 'cn-tower', lat: 43.64256, lon: - 79.38706, reach: 34, heading: 0 },
 	{ id: 'colosseum', lat: 41.89021, lon: 12.49223, reach: 98, heading: 70 },
@@ -65,7 +68,7 @@ export const ICON_PLACES = [
 	{ id: 'grand-palais', lat: 48.86612, lon: 2.31252, far: 190, reach: 115, heading: 94.5, size: [ 160, 226 ], clear: [ - 140, - 110, 60, 110 ], stand: [ 96, 165, 52, 10 ], flat: true },
 	// London (models: scripts/blender/london.py).
 	{ id: 'big-ben', lat: 51.500703, lon: - 0.124572, far: 190, reach: 14, heading: 7, size: [ 15, 15 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 36, 190 ], flat: true },
-	{ id: 'parliament', lat: 51.499399, lon: - 0.124567, far: 200, reach: 140, heading: 9, size: [ 276, 140 ], clear: [ - 142, - 92, 138, 56 ], stand: [ 190, 270, 0, 30 ], flat: true },
+	{ id: 'parliament', lat: 51.499399, lon: - 0.124567, far: 200, reach: 140, heading: 9, size: [ 276, 140 ], clear: [ - 142, - 92, 138, 56 ], stand: [ 186.5, 205, 100, 0 ], flat: true },
 	{ id: 'st-pauls', lat: 51.51378, lon: - 0.09843, far: 190, reach: 80, heading: 266, size: [ 164, 80 ], clear: [ - 82, - 44, 82, 44 ], stand: [ 210, 39 ], flat: true },
 	{ id: 'buckingham-palace', lat: 51.500889, lon: - 0.142515, far: 260, reach: 80, heading: 56, size: [ 150, 122 ], clear: [ - 60, - 76, 78, 48 ], stand: [ 300, - 13, 70, - 15 ], open: 14, flat: true },
 	{ id: 'victoria-memorial', lat: 51.501838, lon: - 0.140587, far: 120, reach: 18, heading: 54, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], stand: [ 120, 0 ] },
@@ -83,14 +86,23 @@ export const ICON_PLACES = [
 	{ id: 'battersea', lat: 51.481813, lon: - 0.144563, far: 260, reach: 90, heading: 13, size: [ 164, 114 ], clear: [ - 90, - 60, 90, 60 ] },
 	{ id: 'white-tower', lat: 51.508083, lon: - 0.076053, far: 150, reach: 24, heading: 6, size: [ 40, 38 ], clear: [ - 22, - 21, 22, 21 ] },
 	{ id: 'marble-arch', lat: 51.513185, lon: - 0.158905, far: 80, reach: 12, heading: 347, size: [ 10, 18 ], clear: [ - 7, - 10, 7, 10 ] },
+	{ id: 'tower-bridge', lat: 51.505516, lon: - 0.075366, far: 190, reach: 32, heading: 22.8, size: [ 286, 58 ], clear: [ - 146, - 26, 146, 23 ], stand: [ - 187, - 3, 0, - 3 ], deck: [ 143, 9 ] },
 ];
+
+// ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.
+export function ownAxes( icon, dx, dy ) {
+
+	const a = icon.heading * Math.PI / 180;
+	return [ dx * Math.sin( a ) + dy * Math.cos( a ), dx * Math.cos( a ) - dy * Math.sin( a ) ];
+
+}
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
 export function partOf( icon, dx, dy, area = 0 ) {
 
 	if ( area > icon.most ) return false;
 	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
-	const a = icon.heading * Math.PI / 180, x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+	const [ x, z ] = ownAxes( icon, dx, dy );
 	const [ x0, z0, x1, z1 ] = icon.clear;
 	return x > x0 && x < x1 && z > z0 && z < z1;
 

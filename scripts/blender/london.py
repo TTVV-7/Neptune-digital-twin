@@ -1812,10 +1812,366 @@ def royal_exchange():
     return k.node("royal-exchange", 6.0, 0.48, 10)
 
 
+# ------------------------------------------------------------------------------ Tower Bridge
+
+def tower_bridge():
+    # +x runs north along the road, which is the game's own (13 m wide, 9.24 m over the water): this is
+    # everything round it. Two granite towers on piers in the river, open arches through them; walkways
+    # 42 m up between them; side spans hung from chains made as trusses; a gatehouse on each bank.
+    k = Kit()
+    stone, trim = mat("stone", 0xB9B09C, 0.92), mat("carved", 0xD8D1BE, 0.88)
+    granite = mat("tb_granite", 0x9D978B, 0.95)
+    pane, slate = glass(0x333C44), mat("tb_slate", 0x59636D, 0.72, 0.1)
+    gold = mat("tb_gold", 0xDDAF40, 0.3, 0.78)
+    blue, pale = mat("tb_blue", 0x3F86B8, 0.5, 0.15), mat("tb_pale", 0xA9D2E6, 0.5, 0.1)
+    white, red = mat("tb_white", 0xEEF2F3, 0.55, 0.05), mat("tb_red", 0xB4262C, 0.55)
+    walk = mat("tb_walk", 0x8E8D88, 0.95)
+    start = k.mark()
+    R = 9.05                                  # the slab the road lies on
+    C, HX, HZ = 41.5, 5.0, 9.2                # a tower's middle, half its body along and across
+
+    def lancet(F, s, y0, y1, half, n=1, w=0.3):
+        """Pointed lights side by side in a stone frame, on a wall."""
+        W = n * 2 * half + (n - 1) * w
+        for i in range(n):
+            c = s - W / 2 + half + i * (2 * half + w)
+            k.poly(pane, F(c - half, y0, 0.06), F(c + half, y0, 0.06), F(c + half, y1 - half * 1.2, 0.06), F(c, y1, 0.06), F(c - half, y1 - half * 1.2, 0.06))
+            for e in (-1, 1):
+                k.add(trim, [F(c + e * half, y1 - half * 1.2, 0.07), F(c + e * half, y1 + 0.25, 0.07), F(c, y1 + 0.25, 0.07), F(c, y1, 0.07)], [(0, 1, 2, 3)], 20)
+        for i in range(n + 1):
+            upright(k, trim, F, s - W / 2 - w / 2 + i * (2 * half + w), y0 - 0.2, y1 + 0.4, w, 0, 0.3)
+        ledge(k, trim, F, s - W / 2 - w * 1.5, s + W / 2 + w * 1.5, y1 + 0.2, 0.36, 0, 0.42)
+        ledge(k, trim, F, s - W / 2 - w * 1.5, s + W / 2 + w * 1.5, y0 - 0.45, 0.36, 0, 0.5)
+
+    def spire(x, z, r, y0, y1, tip, bands):
+        """An eight-sided corner turret with a stone spire and a gilded end."""
+        o = (x, 0, z)
+        k.turned(stone, [(r, y0), (r, y1)], 8, o, turn=TAU / 16, angle=20)
+        for y in bands:
+            k.turned(trim, [(r, y), (r * 1.16, y + 0.25), (r * 1.16, y + 0.75), (r, y + 1.0)], 8, o, turn=TAU / 16, angle=20)
+        top = min(5.2, (y1 - y0) * 0.14)
+        for i in range(8):
+            a = TAU * i / 8
+            F = facing(x + math.cos(a) * r * 0.925, z + math.sin(a) * r * 0.925, math.cos(a), math.sin(a))
+            k.box(pane, (r * 0.3, top * 0.62, 0.1), (0, y1 - top * 0.85, 0.02), F)
+        k.turned(trim, [(r, y1 - 0.3), (r * 1.24, y1 + 0.2), (r * 1.24, y1 + 0.9), (r * 0.9, y1 + 1.1)], 8, o, turn=TAU / 16, angle=20)
+        k.turned(stone, [(r * 0.94, y1 + 0.9), (r * 0.2, tip - 1.4), (0.1, tip - 0.9)], 8, o, turn=TAU / 16, angle=20)
+        for i in range(0, 8, 2):
+            a = TAU * (i + 1) / 8
+            k.box(trim, (r * 0.3, 2.0, r * 0.3), (x + math.cos(a) * r * 1.05, y1 + 0.8, z + math.sin(a) * r * 1.05), None, 0.1)
+        k.ball(gold, r * 0.19, (x, tip - 0.7, z), segs=8, rings=6)
+        k.pipe(gold, [(x, tip - 0.8, z), (x, tip + 1.3, z)], [r * 0.09, 0.03], 5)
+
+    def body(x, hx, hz, arch, y1, tiers, r, tips):
+        """A tower or a gatehouse: an arch over the road through it, tiers of windows, turrets."""
+        half, spring, rise, over = arch
+        n = 14
+        for e in (-1, 1):
+            F = facing(x + e * hx, 0, e, 0)
+            k.arch(stone, F, -hz, hz, R, over, 0, half, spring, R, 0.9, n, (0.9, 0.35), rise=rise)
+            k.arch(trim, facing(x + e * (hx + 0.14), 0, e, 0), -half - 0.7, half + 0.7, R, spring + half * rise + 0.7, 0, half, spring, R, 0.4, n, rise=rise)
+            k.poly(stone, F(-hz, over), F(hz, over), F(hz, y1), F(-hz, y1))
+            G = facing(x, e * hz, 0, e)
+            k.poly(stone, G(-hx, R - 1), G(hx, R - 1), G(hx, y1), G(-hx, y1))
+        head = [(-half * math.cos(math.pi * i / n), spring + half * rise * math.sin(math.pi * i / n)) for i in range(n + 1)]
+        ring = [(-half, R)] + head + [(half, R)]
+        k.grid(granite, [[(x + a, y, s) for s, y in ring] for a in (-hx + 0.8, hx - 0.8)], angle=40)
+        for a in (-hx * 0.5, 0, hx * 0.5):
+            k.grid(trim, [[(x + a + b, y - q * (0.25 if abs(s) < half else 0), s - q * (0.25 if s > half * 0.98 else -0.25 if s < -half * 0.98 else 0)) for s, y in ring] for b, q in ((-0.4, 0), (-0.4, 1), (0.4, 1), (0.4, 0))], angle=20)
+        for e in (-1, 1):
+            for f in (-1, 1):
+                spire(x + e * (hx - 0.5), f * hz, r, R - 1, y1 + 1.5, tips, tiers)
+            for y in tiers:
+                ledge(k, trim, facing(x + e * hx, 0, e, 0), -hz, hz, y + 0.1, 0.7, 0, 0.6)
+                ledge(k, trim, facing(x, e * hz, 0, e), -hx, hx, y + 0.1, 0.7, 0, 0.6)
+
+    def bracket(F, half, y, d=1.5):
+        """A balcony on corbels."""
+        k.box(trim, (2 * half, 0.4, d), (0, y, d / 2), F)
+        for i in range(round(half * 2 / 1.1) + 1):
+            k.box(trim, (0.3, 0.9, d * 0.7), (-half + i * 2 * half / round(half * 2 / 1.1), y - 0.85, d * 0.35), F)
+        rail(k, trim, F, -half, half, y + 0.4, 1.2, d - 0.15, 0.55)
+
+    for e in (-1, 1):
+        x = e * C
+        # The pier: granite, its two ends pointed against the stream, and its top a pavement round the tower.
+        plan = [(10.5, -19)] + [(10.5 * math.cos(a), -19 - 9.8 * math.sin(a) ** 0.85) for a in [math.pi * i / 10 for i in range(1, 10)]] + [(-10.5, -19)]
+        plan = plan + [(-px, -pz) for px, pz in plan]
+        for m, rows in ((granite, ((1.05, -3.0), (1.02, 1.0), (1.0, 1.6), (1.0, R - 1.4))), (trim, ((1.0, R - 1.4), (1.045, R - 1.0), (1.045, R - 0.2), (1.0, R)))):
+            k.grid(m, [[(x + px * q, y, pz * q) for px, pz in plan] for q, y in rows], True, 25)
+        for sg in (-1, 1):
+            # (Not where the road crosses it.)
+            half = [(px, pz) for px, pz in plan if pz * sg > 0]
+            k.poly(walk, *[(x + px, R + 0.32, pz) for px, pz in half], (x + half[-1][0], R + 0.32, sg * 6.55), (x + half[0][0], R + 0.32, sg * 6.55))
+            k.box(trim, (21, 0.3, 0.3), (x, R + 0.04, sg * 6.6))
+        k.poly(walk, *[(x + a, R, b) for a, b in oblong(-10.5, 10.5, -6.6, 6.6)])
+        for sg in (-1, 1):
+            # (Its wall stops where the walkways come on.)
+            edge = [(x + px * 0.97, sg * abs(pz) * 0.985) for px, pz in plan[:11]]
+            k.grid(trim, [[(px + a, R + 0.3 + b, pz + sg * a) for px, pz in edge] for a, b in ((0.0, 0), (0.0, 1.25), (-0.0, 1.25))], angle=40)
+            k.pipe(trim, [(px, R + 1.6, pz) for px, pz in edge], 0.24, 5)
+            for q in (-1, 1):
+                k.grid(trim, [[(x + q * 10.2, R + 0.3 + b, sg * z) for z in (9.6, 18.8)] for b in (0, 1.25)], angle=20)
+                k.box(trim, (0.45, 0.24, 9.4), (x + q * 10.2, R + 1.5, sg * 14.2))
+            # The engine drivers' cabins, one at each end of the pier.
+            k.box(stone, (4.4, 3.2, 3.6), (x, R + 0.3, sg * 15.4))
+            for ax, az in SIDES:
+                G = facing(x + ax * 2.2, sg * 15.4 + az * 1.8, ax, az)
+                k.box(pane, (2.0, 1.4, 0.1), (0, R + 1.5, 0.03), G)
+            k.box(trim, (4.9, 0.35, 4.1), (x, R + 3.4, sg * 15.4))
+            slated(k, slate, x - 2.4, x + 2.4, sg * 15.4 - 2.0, sg * 15.4 + 2.0, R + 3.7, R + 5.4, 1.6)
+        # The tower.
+        body(x, HX, HZ, (7.2, R + 5.4, 0.56, 21.4), 47.0, (21.0, 31.2, 40.6), 1.95, 62.0)
+        for f in (-1, 1):
+            F = facing(x + f * HX, 0, f, 0)
+            out = f == e
+            bracket(F, 4.4, 21.9)
+            lancet(F, 0, 24.6, 30.0, 0.85, 3)
+            for s in (-5.5, 5.5):
+                lancet(F, s, 24.4, 28.6, 0.5, 1)
+                lancet(F, s, 34.2, 38.2, 0.5, 1)
+            lancet(F, 0, 34.0, 39.2, 0.8, 3)
+            if out:
+                bracket(F, 3.2, 32.0, 1.2)
+            for s in (-5.2, -2.6, 0, 2.6, 5.2) if out else (0,):
+                lancet(F, s, 42.8, 45.8, 0.55, 1)
+            # The crest: battlements, and a tall gabled dormer over the middle.
+            k.cornice(trim, F, -HZ, HZ, [(0, 46.2), (0.7, 46.8), (0.7, 47.5), (0, 47.6)], False)
+            rail(k, trim, F, -HZ + 1.8, HZ - 1.8, 47.4, 1.5, 0.3, 0.9)
+            k.box(stone, (6.0, 5.0, 2.6), (0, 47.0, -1.1), F)
+            lancet(facing(x + f * (HX + 0.2), 0, f, 0), 0, 48.4, 51.6, 0.6, 2)
+            k.add(stone, [F(-3.0, 52, 0.2), F(3.0, 52, 0.2), F(0, 57.6, 0.2), F(-3.0, 52, -4.2), F(3.0, 52, -4.2), F(0, 57.6, -4.2)], [(0, 1, 2)], 20)
+            k.add(slate, [F(-3.3, 51.8, 0.1), F(3.3, 51.8, 0.1), F(0, 57.8, 0.1), F(-3.3, 51.8, -4.6), F(3.3, 51.8, -4.6), F(0, 57.8, -4.6)], [(0, 2, 5, 3), (1, 4, 5, 2)], 20)
+            for q in (-1, 1):
+                k.pipe(trim, [F(q * 3.3, 51.8, 0.3), F(0, 58.0, 0.3)], 0.22, 4)
+                spike(k, trim, F, q * 3.1, 51.6, 0.2, 0.7, 4.2)
+            k.pipe(gold, [F(0, 57.8, 0.3), F(0, 59.8, 0.3)], [0.16, 0.04], 5)
+            G = facing(x, f * HZ, 0, f)
+            for y0, y1, n in ((24.6, 29.4, 2), (34.2, 38.6, 2), (42.6, 45.6, 2)):
+                lancet(G, 0, y0, y1, 0.62, n)
+            lancet(G, 0, R + 3.0, R + 7.6, 0.6, 2)
+            k.cornice(trim, G, -HX, HX, [(0, 46.2), (0.7, 46.8), (0.7, 47.5), (0, 47.6)], False)
+            k.box(stone, (4.2, 3.6, 2.4), (0, 47.0, -1.0), G)
+            lancet(facing(x, f * (HZ + 0.2), 0, f), 0, 48.0, 50.2, 0.5, 2)
+            k.add(stone, [G(-2.1, 50.6, 0.2), G(2.1, 50.6, 0.2), G(0, 54.6, 0.2)], [(0, 1, 2)], 20)
+            k.add(slate, [G(-2.4, 50.4, 0.1), G(2.4, 50.4, 0.1), G(0, 54.8, 0.1), G(-2.4, 50.4, -4.0), G(2.4, 50.4, -4.0), G(0, 54.8, -4.0)], [(0, 2, 5, 3), (1, 4, 5, 2)], 20)
+            k.pipe(gold, [G(0, 54.6, 0.2), G(0, 56.4, 0.2)], [0.13, 0.04], 5)
+        # Its roof: steep, four-sided, ending in a gilded crest and a lantern.
+        lo, hi = ((HX - 0.4, HZ - 0.8, 47.2), (0.9, 2.6, 61.0))
+        k.grid(slate, [[(x + a * w, y, b * l) for a, b in ((1, -1), (1, 1), (-1, 1), (-1, -1))] for w, l, y in (lo, hi)], True, 20)
+        k.box(trim, (2.2, 0.5, 5.6), (x, 60.8, 0))
+        for i in range(9):
+            for q in (-1, 1):
+                k.box(gold, (0.1, 1.1, 0.24), (x + q * 0.95, 61.3, -2.4 + i * 0.6))
+        k.turned(slate, [(0.75, 61.2), (0.75, 63.0), (0.95, 63.1), (0.1, 66.2)], 8, (x, 0, 0), angle=20)
+        k.pipe(gold, [(x, 66.0, 0), (x, 68.4, 0)], [0.14, 0.04], 5)
+        k.ball(gold, 0.34, (x, 66.4, 0), segs=8, rings=6)
+
+    # The walkways high between the towers: two lattice boxes of steel and glass.
+    X = C - HX
+    for z in (-6.6, 6.6):
+        for y, h, m in ((41.4, 0.7, blue), (45.9, 0.6, blue)):
+            k.box(m, (2 * X, h, 3.9), (0, y, z))
+        k.box(pale, (2 * X, 0.2, 4.4), (0, 46.5, z))
+        for q in (-1, 1):
+            F = facing(0, z + q * 1.86, 0, q)
+            k.poly(pane, F(-X, 42.1, -0.2), F(X, 42.1, -0.2), F(X, 45.9, -0.2), F(-X, 45.9, -0.2))
+            n = 20
+            for i in range(n + 1):
+                k.box(white, (0.24, 3.8, 0.3), (mix(-X, X, i / n), 42.1, 0), F)
+            for i in range(n):
+                a, b = mix(-X, X, i / n), mix(-X, X, (i + 1) / n)
+                for u, v in ((42.1, 45.9), (45.9, 42.1)):
+                    k.pipe(pale, [F(a, u, 0.02), F(b, v, 0.02)], 0.13, 4, caps=False)
+            # The great tie that joins the chains, over the roof of each.
+            if q == (1 if z > 0 else -1):
+                k.box(blue, (2 * X, 0.7, 0.55), (0, 46.6, 0.3), F)
+        k.box(gold, (3.2, 2.0, 0.3), (0, 43.0, z + (2.0 if z > 0 else -2.0)))
+        k.box(red, (2.4, 1.4, 0.36), (0, 43.3, z + (2.0 if z > 0 else -2.0)))
+
+    def parapet(x0, x1, z, y=R + 0.3, bay=1.9):
+        """The bridge's own railing: blue panels with white tracery and red bosses, between posts."""
+        F = facing((x0 + x1) / 2, z, 0, 1)
+        h = (x1 - x0) / 2
+        k.box(blue, (2 * h, 0.2, 0.34), (0, y, 0), F)
+        k.box(blue, (2 * h, 0.16, 0.4), (0, y + 1.16, 0), F)
+        n = max(1, round(2 * h / bay))
+        g = 2 * h / n
+        for q in (-0.04, 0.04):
+            k.poly(pale, F(-h, y + 0.2, q), F(h, y + 0.2, q), F(h, y + 1.16, q), F(-h, y + 1.16, q))
+        for i in range(n + 1):
+            k.box(blue, (0.22, 1.5, 0.3), (-h + i * g, y, 0), F)
+        for i in range(n):
+            c = -h + (i + 0.5) * g
+            for u, v in ((0.24, 1.12), (1.12, 0.24)):
+                k.pipe(white, [F(c - g * 0.42, y + u, 0), F(c + g * 0.42, y + v, 0)], 0.075, 4, caps=False)
+            k.box(red, (0.24, 0.24, 0.24), (c, y + 0.56, 0), F)
+
+    def fascia(x0, x1, z, sg, y0, y1, bay=5.6):
+        """The girder under the edge of a deck, in panels."""
+        F = facing((x0 + x1) / 2, z, 0, sg)
+        h = (x1 - x0) / 2
+        k.box(blue, (2 * h, y1 - y0, 0.4), (0, y0, -0.2), F)
+        for y in (y0, y1 - 0.28):
+            k.box(pale, (2 * h, 0.28, 0.3), (0, y, 0.1), F)
+        n = max(1, round(2 * h / bay))
+        for i in range(n + 1):
+            k.box(pale, (0.3, y1 - y0, 0.24), (-h + i * 2 * h / n, y0, 0.08), F)
+
+    # The bascules, which lift: a footway each side of the road, and girders deep at the piers, slight at the middle.
+    a = C - 10.5
+    under = lambda x: R - 0.9 - 4.3 * (abs(x) / a) ** 2.2  # noqa: E731
+    xs = [mix(-a, a, i / 24) for i in range(25)]
+    k.box(blue, (2 * a, 0.35, 15.6), (0, R - 0.35, 0))
+    for z in (-7.6, -2.6, 2.6, 7.6):
+        for d in (-0.22, 0.22):
+            k.grid(blue, [[(x, R - 0.3, z + d) for x in xs], [(x, under(x), z + d) for x in xs]], angle=20)
+        k.grid(pale, [[(x, under(x) - 0.02, z + d) for x in xs] for d in (-0.4, 0.4)], angle=40)
+        if abs(z) > 5:
+            for i in range(1, 24):
+                x = xs[i]
+                k.box(pale, (0.22, R - 0.3 - under(x), 0.2), (x, under(x), z + math.copysign(0.3, z)))
+    for sg in (-1, 1):
+        k.box(walk, (2 * a, 0.3, 1.25), (0, R, sg * 7.14))
+        parapet(-a, a, sg * 7.75)
+    k.box(granite, (0.5, 0.5, 15.0), (0, R - 0.42, 0))
+
+    # The side spans: deck, footways, the chains and what hangs from them.
+    x0, x1 = C + 10.5, 134.0
+    for e in (-1, 1):
+        lo, hi = sorted((e * x0, e * x1))
+        k.box(blue, (x1 - x0, 0.45, 18.4), ((lo + hi) / 2, R - 0.45, 0))
+        for i in range(15):
+            k.box(blue, (0.5, 0.9, 18.0), (e * mix(x0 + 2, x1 - 2, i / 14), R - 1.3, 0))
+        for sg in (-1, 1):
+            k.box(walk, (x1 - x0, 0.3, 2.5), ((lo + hi) / 2, R, sg * 7.76))
+            fascia(lo, hi, sg * 9.2, sg, R - 1.7, R + 0.3)
+            parapet(lo, hi, sg * 9.0, bay=2.8)
+            z = sg * 9.2
+            # A chain: two booms, meeting where it's pinned, and N-shaped bracing between them.
+            low = 105.0
+
+            def link(xa, ya, xb, yb, sag, deep, n):
+                top, bot = [], []
+                for i in range(n + 1):
+                    t = i / n
+                    y = mix(ya, yb, t) - sag * 4 * t * (1 - t)
+                    top.append((e * mix(xa, xb, t), y + deep * 0.36 * math.sin(math.pi * t), z))
+                    bot.append((e * mix(xa, xb, t), y - deep * 0.64 * math.sin(math.pi * t), z))
+                for row in (top, bot):
+                    for d in (-0.32, 0.32):
+                        k.pipe(blue, [(p[0], p[1], p[2] + d) for p in row], 0.3, 4)
+                    k.grid(pale, [[(p[0], p[1] + 0.3, p[2] + d) for p in row] for d in (-0.45, 0.45)], angle=40)
+                for i in range(1, n):
+                    k.pipe(white, [top[i], bot[i]], 0.17, 4, caps=False)
+                for i in range(1, n - 1):
+                    k.pipe(white, [top[i], bot[i + 1]] if i % 2 else [bot[i], top[i + 1]], 0.13, 4, caps=False)
+                for i in range(1, n):
+                    x, y, _ = bot[i]
+                    if y > R + 1.8:
+                        k.pipe(white, [(x, y, z), (x, R + 0.2, z)], 0.1, 5, caps=False)
+                return top, bot
+            link(C + HX + 0.6, 41.6, low, R + 3.0, 5.4, 5.6, 14)
+            link(low, R + 3.0, x1 + 0.6, 22.0, 1.0, 2.6, 6)
+            for xx, y in ((C + HX + 0.6, 41.6), (low, R + 3.0), (x1 + 0.4, 22.0)):
+                k.pipe(blue, [(e * xx, y, z - 0.7), (e * xx, y, z + 0.7)], 0.95, 12)
+            k.box(blue, (0.5, 2.8, 0.7), (e * low, R + 0.2, z))
+        # The gatehouse where it comes ashore, on its own block of stone.
+        gx = e * 138.2
+        k.box(granite, (9.0, R + 3 - 0.45, 25), (gx, -3, 0))
+        k.box(trim, (9.4, 0.7, 25.4), (gx, R - 0.75, 0))
+        body(gx, 4.0, HZ, (7.3, R + 3.6, 0.5, 18.2), 22.0, (17.6,), 1.7, 31.0)
+        for f in (-1, 1):
+            F = facing(gx + f * 4.0, 0, f, 0)
+            for s in (-4.4, 0, 4.4):
+                lancet(F, s, 19.4, 21.2, 0.5, 1 if s else 2)
+            k.cornice(trim, F, -HZ, HZ, [(0, 21.6), (0.6, 22.0), (0.6, 22.6), (0, 22.7)], False)
+            rail(k, trim, F, -HZ + 1.6, HZ - 1.6, 22.6, 1.2, 0.3, 0.9)
+            G = facing(gx, f * HZ, 0, f)
+            lancet(G, 0, R + 3.0, R + 6.4, 0.55, 2)
+            lancet(G, 0, 19.2, 21.0, 0.45, 2)
+            k.cornice(trim, G, -4, 4, [(0, 21.6), (0.6, 22.0), (0.6, 22.6), (0, 22.7)], False)
+            k.box(walk, (8.6, 0.34, 3.0), (gx, R - 0.02, f * 11.2))
+            k.box(trim, (9.0, 1.3, 0.4), (gx, R, f * 12.5))
+        slated(k, slate, gx - 3.8, gx + 3.8, -HZ + 0.6, HZ - 0.6, 22.6, 30.0, 4.4, "z")
+        k.box(gold, (0.12, 0.8, 7.2), (gx, 30.0, 0))
+        for q in (-3.7, 3.7):
+            k.pipe(gold, [(gx, 29.8, q), (gx, 32.0, q)], [0.12, 0.04], 5)
+    k.bent(start, lambda x, y, z: (x, y + 0.5, z))
+    return k.node("tower-bridge", 6.0, 0.5, 8, broad=True)
+
+
+# --------------------------------------------------------------------------- the London Eye
+
+def london_eye():
+    # The wheel stands in the plane of x, over the river (-z); its legs lean out from the bank to hold it.
+    k = Kit()
+    white, cable = mat("le_white", 0xEFF2F3, 0.4, 0.15), mat("le_cable", 0xC9D1D5, 0.5, 0.4)
+    pod, floor = glass(0x7FA3B5), mat("le_floor", 0x4A5259, 0.8)
+    deck, grey = mat("le_deck", 0x9A9C98, 0.95), mat("le_steel", 0x8D979D, 0.55, 0.3)
+    canopy = glass(0xA9C6D2)
+    cx, cy, cz, R, n = 3.0, 72.0, -11.0, 57.0, 64
+
+    def at(i, r, d, m=n):
+        a = TAU * i / m
+        return (cx + math.sin(a) * r, cy + math.cos(a) * r, cz + d)
+    # The rim: two tubes outside and one within, laced together.
+    for r, d, t in ((R, -2.4, 0.42), (R, 2.4, 0.42), (R - 4.6, 0, 0.5)):
+        k.grid(white, [[tuple(Vec(at(i, r + math.cos(TAU * j / 6) * t, d + math.sin(TAU * j / 6) * t, 96))) for j in range(6)] for i in range(97)], True, 60)
+    for i in range(n):
+        k.pipe(white, [at(i, R, -2.4), at(i, R, 2.4)], 0.2, 4, caps=False)
+        for d in (-2.4, 2.4):
+            k.pipe(white, [at(i, R, d), at(i + 0.5, R - 4.6, 0), at(i + 1, R, d)], 0.17, 4, caps=False)
+        # Its spokes: cables from the inner tube to either end of the hub.
+        k.pipe(cable, [at(i, R - 4.6, 0), at(i, 1.8, 4.2 if i % 2 else -4.2)], 0.09, 3, caps=False)
+    # The thirty-two capsules, each an egg of glass turning in two white rings.
+    for i in range(32):
+        o = at(i + 0.5, R + 3.1, 0, 32)
+        rows = []
+        for d, r in ((-4.0, 0.25), (-3.6, 1.05), (-2.6, 1.72), (-1.2, 2.02), (1.2, 2.02), (2.6, 1.72), (3.6, 1.05), (4.0, 0.25)):
+            rows.append([(o[0] + math.cos(TAU * j / 12) * r, o[1] + math.sin(TAU * j / 12) * r, o[2] + d) for j in range(12)])
+        k.grid(pod, rows, True, 60)
+        k.box(floor, (3.0, 0.5, 5.6), (o[0], o[1] - 1.75, o[2]))
+        for d in (-1.5, 1.5):
+            k.grid(white, [[(o[0] + math.cos(TAU * j / 12) * r, o[1] + math.sin(TAU * j / 12) * r, o[2] + d + e) for j in range(12)] for r, e in ((2.04, -0.16), (2.28, -0.16), (2.28, 0.16), (2.04, 0.16))], True, 40)
+            k.pipe(white, [at(i + 0.5, R + 1.0, d, 32), at(i + 0.5, R - 0.2, d * 1.5, 32)], 0.24, 4, caps=False)
+    # The hub on its spindle, held from one side only.
+    hub = lambda d, r, m=20: [(cx + math.cos(TAU * j / m) * r, cy + math.sin(TAU * j / m) * r, cz + d) for j in range(m)]  # noqa: E731
+    k.grid(white, [hub(d, r) for d, r in ((-5.0, 0.2), (-5.0, 2.3), (-3.9, 2.3), (-3.7, 1.6), (3.7, 1.6), (3.9, 2.3), (5.0, 2.3), (5.2, 1.5), (13.0, 1.5), (13.4, 0.2))], True, 30)
+    for e in (-1, 1):
+        foot, top = Vec((cx + 1.5 + e * 13.5, 0.4, 28.5)), Vec((cx + e * 1.2, cy - 0.4, cz + 9.6))
+        pts = [tuple(foot.lerp(top, t)) for t in (0, 0.08, 0.3, 0.55, 0.8, 1)]
+        k.pipe(white, pts, [0.5, 1.0, 1.75, 1.85, 1.45, 0.95], 14)
+        k.box(deck, (4.4, 1.4, 5.0), (foot.x, 0, foot.z))
+        # The stays, back to the ground behind.
+        for q in (0, 2.2):
+            k.pipe(cable, [tuple(top), (cx + 1.5 + e * (7.0 + q), 1.2, 56.0)], 0.16, 4, caps=False)
+        k.box(deck, (4.4, 2.2, 6.0), (cx + 1.5 + e * 8.0, 0, 56.5))
+    k.pipe(white, [tuple(Vec((cx + 1.5 - 13.5, 0.4, 28.5)).lerp(Vec((cx - 1.2, cy - 0.4, cz + 9.6)), 0.3)), tuple(Vec((cx + 1.5 + 13.5, 0.4, 28.5)).lerp(Vec((cx + 1.2, cy - 0.4, cz + 9.6)), 0.3))], 0.7, 8)
+    # The landing it's boarded from, stepped out over the river, with glass canopies.
+    k.box(deck, (62, 1.1, 14), (2, 4.2, -3))
+    k.box(deck, (30, 0.8, 9), (3, 5.0, -10.5))
+    for x in range(-26, 33, 7):
+        for z in (-8, 1):
+            k.turned(grey, [(0.55, -3), (0.55, 4.4)], 8, (x, 0, z))
+    rail(k, grey, facing(2, -10, 0, -1), -31, -13, 5.3, 1.1, 0, 1.6)
+    rail(k, grey, facing(2, -10, 0, -1), 16, 31, 5.3, 1.1, 0, 1.6)
+    for e in (-1, 1):
+        for z in (-15, -6):
+            x = 2.5 + e * 24
+            k.poly(canopy, (x - 6, 9.0, z - 2.4), (x + 6, 9.0, z - 2.4), (x + 6, 13.6, z + 2.4), (x - 6, 13.6, z + 2.4))
+            for a in (-6, 0, 6):
+                k.pipe(white, [(x + a, 5.2, z), (x + a, 11.2, z)], 0.14, 5)
+                k.pipe(white, [(x + a, 9.0, z - 2.4), (x + a, 13.6, z + 2.4)], 0.13, 4)
+        # The guard rails and the drive's towers either side of the lowest capsule.
+        k.box(grey, (3.2, 9.4, 3.0), (3 + e * 15.5, 4.8, -11))
+        k.box(white, (3.6, 0.5, 3.4), (3 + e * 15.5, 14.2, -11))
+    return k.node("london-eye", 5.0, 0.6, 8, broad=True)
+
 
 BUILD = {f.__name__.replace("_", "-"): f for f in (big_ben, parliament, st_pauls, buckingham_palace, victoria_memorial, westminster_abbey,
                                                             gherkin, shard, walkie_talkie, cheesegrater, bt_tower, nelsons_column, national_gallery, st_martins,
-                                                            albert_hall, battersea, white_tower, marble_arch, royal_exchange)}
+                                                            albert_hall, battersea, white_tower, marble_arch, royal_exchange, tower_bridge, london_eye)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]
