@@ -1,11 +1,12 @@
 // The far city's plain blocks (skyline.js): a building's box, which ones are worth one, and a square's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { PerspectiveCamera, Scene } from 'three';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { READY_SPOTS } from '../src/drive-app/city/ready-spots.js';
 import { AROUND, blocksWithin, packSkyline, readySkyline, skylineFile, skylineSpot, unpackSkyline } from '../src/drive-app/city/skyline-files.js';
-import { PER, blocksIn, blocksOf, boxed } from '../src/drive-app/city/skyline.js';
+import { PER, blocksIn, blocksOf, boxed, createSkyline } from '../src/drive-app/city/skyline.js';
 
 const near = ( a, b, off = 1e-6 ) => assert.ok( Math.abs( a - b ) <= off, `${ a } is not ${ b }` );
 const closed = ring => [ ...ring, ring[ 0 ] ];
@@ -124,5 +125,36 @@ test( 'every ready place has its files, whole and small enough for a phone', () 
 		for ( let i = 0; i < blocks.length; i += PER ) assert.ok( Math.abs( blocks[ i ] ) <= around && Math.abs( blocks[ i + 1 ] ) <= around && blocks[ i + 5 ] < 1000 );
 
 	}
+
+} );
+
+test( 'the blocks come once their shaders are made, and are left out and put back as asked', async () => {
+
+	const scene = new Scene(), camera = new PerspectiveCamera(), sorts = [];
+	let make;
+	const shaders = new Promise( done => { make = done; } );
+	const sky = createSkyline( { scene, half: 600, side: 1200, small: true, ground: () => 0, shown: () => [], ready: them => { them.traverse( o => sorts.push( o.material ) ); return shaders; },
+		ask: async ( { dx, dy } ) => ( { blocks: Float32Array.from( [ dx, dy, 20, 20, 0, 60, 0 ] ), bytes: 1 } ) } );
+	const look = () => sky.update( { east: 0, north: 0, camera, range: 1100 } ), rest = ( ms = 5 ) => new Promise( done => setTimeout( done, ms ) );
+	look();
+	await rest();
+	assert.deepEqual( sorts, sky.materials );
+	assert.equal( scene.children.length, 0 );
+	make();
+	await rest( 210 );
+	look();
+	await rest();
+	look();
+	assert.equal( scene.children.length, 2 );
+	const seen = () => scene.children.filter( mesh => mesh.visible ).length;
+	assert.ok( seen() >= 1 );
+	sky.off = true;
+	look();
+	assert.equal( seen(), 0 );
+	sky.off = false;
+	look();
+	assert.ok( seen() >= 1 );
+	sky.dispose();
+	assert.equal( scene.children.length, 0 );
 
 } );

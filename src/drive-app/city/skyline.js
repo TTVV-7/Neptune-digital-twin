@@ -1,9 +1,10 @@
 // The city further off than its streets are drawn: every building worth seeing from there as a plain block of
 // its size and colour, out to a few km, so there's always a skyline ahead and a square's real buildings
-// (outskirts.js) come up out of what already stood there. On trial (?skyline=1).
-// Its blocks are read from the open map's own building tiles, off the page's thread (place-worker.js
-// calls blocksIn), a cell of the outskirts' grid at a time, and each cell is one instanced box: 76
-// bytes a building, against some 26,000 for a real one.
+// (outskirts.js) come up out of what already stood there.
+// Its blocks come from the open map's building tiles: made ahead of time into small files
+// (skyline-files.js), or read here off the page's thread (?skyline=1: place-worker.js calls blocksIn).
+// They're drawn a cell of the outskirts' grid at a time, and each cell is one instanced box: 76 bytes a
+// building, against some 26,000 for a real one.
 import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 
 const R = 6371008.8, Z = 14;
@@ -107,9 +108,10 @@ const PLAIN = [ 0x8d8a85, 0xa39d94, 0x7c7f84, 0x8f7a6b, 0xb0aaa0, 0x6f7780 ];
  * @param half, side the first square's half side and the outskirts' squares' side (m)
  * @param ask( { dx, dy, side } ) => { blocks, bytes } (square-maker.js)
  * @param ground( east, north ) => the far country's height there (m), or null while there's none
+ * @param ready( { traverse } ) => their shaders made, before they're drawn: a promise
  * @param shown() => outskirts.js's squares in view
  */
-export function createSkyline( { scene, half, side, small = false, ask, ground, shown } ) {
+export function createSkyline( { scene, half, side, small = false, ask, ground, shown, ready = async () => {} } ) {
 
 	const reach = small ? REACH.small : REACH.large;
 	const box = new BoxGeometry( 1, 1, 1 ).translate( 0, 0.5, 0 );
@@ -134,7 +136,7 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 	};
 	const all = material( false ), past = material( true );
 	const cells = new Map(), count = { bytes: 0, blocks: 0, cells: 0 };
-	let busy = false, gone = false, last = - Infinity;
+	let readied = null, busy = false, gone = false, last = - Infinity;
 	const m = new Matrix4(), q = new Quaternion(), up = new Vector3( 0, 1, 0 ), at = new Vector3(), size = new Vector3(), colour = new Color();
 	const away = ( cell, east, north ) => Math.hypot( Math.max( 0, Math.abs( east - cell.dx ) - side / 2 ), Math.max( 0, Math.abs( north - cell.dy ) - side / 2 ) );
 
@@ -149,7 +151,7 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 			cell.made = true;
 			const n = blocks.length / PER;
 			if ( ! n ) return;
-			const mesh = cell.mesh = new InstancedMesh( box, all, n );
+			const mesh = new InstancedMesh( box, all, n );
 			for ( let i = 0; i < n; i ++ ) {
 
 				const [ e, north, along, across, turn, high, hex ] = blocks.subarray( i * PER, i * PER + PER ), y = ground( e, north ) ?? 0;
@@ -166,7 +168,11 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 			mesh.matrixAutoUpdate = false;
 			mesh.computeBoundingSphere();
 			mesh.visible = false;
+			// (Both materials' shaders, with the first of them.)
+			await ( readied ??= Promise.resolve( ready( { traverse: fn => [ mesh, Object.create( mesh, { material: { value: past } } ) ].forEach( fn ) } ) ).catch( () => {} ) );
+			if ( gone || cell.dropped ) { mesh.dispose(); return; }
 			scene.add( mesh );
+			cell.mesh = mesh;
 			count.blocks += n;
 			count.cells ++;
 
@@ -192,9 +198,18 @@ export function createSkyline( { scene, half, side, small = false, ask, ground, 
 	}
 
 	return {
+		// Set while they're left out ( a slow phone or computer: main.js's steps ).
+		off: false,
 		reach, count, materials: [ all, past ],
 		// Each frame: range, how far the real buildings are drawn (m).
 		update( { east, north, heading = 0, camera, range } ) {
+
+			if ( this.off ) {
+
+				for ( const cell of cells.values() ) if ( cell.mesh ) cell.mesh.visible = false;
+				return;
+
+			}
 
 			from.value = range;
 			const real = new Set( shown().filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), ce = - camera.position.x, cn = camera.position.z;
