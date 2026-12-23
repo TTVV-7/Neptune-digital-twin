@@ -29,7 +29,7 @@ import { slowly } from './slices.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
-import { buildSignals, loneSignals, signalSpots } from './signals.js';
+import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
@@ -1165,7 +1165,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.extras.group );
 			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { crooked: data.crooked, skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1244,7 +1244,7 @@ async function openCity( id, { hold = false } = {} ) {
 			outskirtProps = kinds;
 			// (Nothing tall under a railway up on its structure: elevated.js.)
 			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -1284,7 +1284,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
-			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
+			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );

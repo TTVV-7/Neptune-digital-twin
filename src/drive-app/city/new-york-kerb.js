@@ -1,12 +1,13 @@
 import { BatchedMesh, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3 } from 'three';
 import { NIGHT } from './lighting.js';
-import { BAY, CORNER, DEPTHS, WELL, KIT, shapeOf } from './new-york-kit.js';
+import { BAY, CORNER, DEPTHS, SIGNAL, WELL, KIT, shapeOf } from './new-york-kit.js';
 import { kerbPaint } from './new-york-paint.js';
-import { hasKerb, planKerb, streetNames } from './new-york-plan.js';
+import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
+import { POST_LAMPS } from './paris-kit.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { lightOf } from './roadnet.js';
-import { NOW } from './signals.js';
+import { NOW, kerbside } from './signals.js';
 import { whole } from './slices.js';
 import { smashing } from './smash.js';
 
@@ -20,11 +21,14 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far (m) the big things show, the small ones, and the finer shapes. Squares of so many metres at a time.
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
-const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench)/;
-const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm)/;
+const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs)/;
+const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse)/;
 
-/** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. ({} elsewhere.) */
-export const kerbKinds = city => ( hasKerb( city ) ? Object.fromEntries( [ 'signal', 'signalleft', 'hydrant' ].map( name => [ name, [ { geometry: shapeOf( name ), material: kerbPaint() } ] ] ) ) : {} );
+/** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
+export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
+	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
+/** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
+export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a
 // square paved a kerb's height up, or on the road.
@@ -58,7 +62,7 @@ export const buildKerb = ( ...args ) => whole( kerbParts( ...args ) );
  */
 export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [] } ) {
 
-	if ( ! hasKerb( city ) || ! net ) return null;
+	if ( ! hasThings( city ) || ! net ) return null;
 	// (Streets proper: the kerb of an alley isn't one to stand a kiosk at. Those keep their places in the list, left empty.)
 	const field = streetField( city.roads.map( road => ( road[ 1 ] >= 5.9 && road[ 2 ] !== 'path' ? road : [ [], 0, 'path' ] ) ), at );
 	yield;
@@ -73,7 +77,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 
 	// --- the lights' own: the crossing street's name on each arm, and the walking man or the hand -----------------
 	const things = plan.things, lights = [], m = new Matrix4(), q = new Quaternion(), v = new Vector3(), s = new Vector3(), up = new Vector3( 0, 1, 0 ), side = new Vector3( 0, 0, 1 ), tilt = new Quaternion();
-	for ( const signal of signals ) {
+	if ( hasKerb( city ) ) for ( const signal of signals ) {
 
 		const { approach, matrix } = signal, light = { signal, at: things.length, count: 0, now: '' };
 		const other = approach?.junction.approaches.find( a => a.group !== approach.group && names( a.edge.road ) ) ?? null, name = other ? names( other.edge.road ) : '';

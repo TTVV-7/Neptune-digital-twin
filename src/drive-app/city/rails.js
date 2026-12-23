@@ -119,9 +119,11 @@ export function joinTracks( lines, oneway = false ) {
  * @param net roadnet.js's streets
  * @param rails, trams the city's tracks ([ east, north, ... ] in dm)
  * @param sets { rail, tram }: the cars of a train and of a streetcar, front to back: [ { name, length } ]
+ * @param own what else runs on some of the streetcars' lines (streetcars.js): { kindAt( e, n ) => name or null, run: { name: { fast, every } } },
+ *            its cars in `sets` by that name
  * @param blocked( e, n ) whether a train can't be there (a building)
  */
-export function createRails( net, { rails = [], trams = [], sets, blocked = () => false, random = Math.random } ) {
+export function createRails( net, { rails = [], trams = [], sets, own = null, blocked = () => false, random = Math.random } ) {
 
 	const lines = [], taken = new Map(), at = {}, back = {};
 	const cell = ( e, n ) => `${ Math.floor( e / 3 ) },${ Math.floor( n / 3 ) }`;
@@ -148,11 +150,21 @@ export function createRails( net, { rails = [], trams = [], sets, blocked = () =
 	const flip = right > left * 1.5;
 	for ( const kind of [ 'rail', 'tram' ] ) {
 
-		const long = lengthOf( sets[ kind ] );
 		const source = kind === 'rail' ? rails : flip ? trams.map( line => { const out = []; for ( let i = line.length - 2; i >= 0; i -= 2 ) out.push( line[ i ], line[ i + 1 ] ); return out; } ) : trams;
 		for ( const p of joinTracks( source, kind === 'tram' ) ) {
 
 			const way = track( Float32Array.from( p ) );
+			// (What runs on most of it.)
+			let make = kind;
+			if ( own && kind === 'tram' ) {
+
+				const count = {};
+				for ( let d = 0; d < way.length; d += 15 ) { along( way, d, at ); const name = own.kindAt( at.e, at.n ) ?? kind; count[ name ] = ( count[ name ] ?? 0 ) + 1; }
+				make = Object.keys( count ).sort( ( a, b ) => count[ b ] - count[ a ] )[ 0 ] ?? kind;
+
+			}
+
+			const long = lengthOf( sets[ make ] );
 			if ( way.length < long + ( kind === 'rail' ? 140 : 90 ) ) continue;
 			// (Trains only where no other runs: two lines through the same switches are one's.)
 			let clear = true;
@@ -170,7 +182,7 @@ export function createRails( net, { rails = [], trams = [], sets, blocked = () =
 			for ( let d = 0; d < way.length; d += 20 ) { along( way, d, at ); if ( blocked( at.e, at.n ) ) hidden ++; }
 			if ( hidden * 20 > way.length * 0.15 && kind === 'rail' ) continue;
 			if ( kind === 'rail' ) for ( const k of cells ) taken.set( k, true );
-			const line = { kind, way, crossings: [], lights: [], box: [ Infinity, Infinity, - Infinity, - Infinity ], near: false };
+			const line = { kind, make, way, crossings: [], lights: [], box: [ Infinity, Infinity, - Infinity, - Infinity ], near: false };
 			for ( let i = 0; i < way.p.length; i += 2 ) line.box = [ Math.min( line.box[ 0 ], way.p[ i ] ), Math.min( line.box[ 1 ], way.p[ i + 1 ] ), Math.max( line.box[ 2 ], way.p[ i ] ), Math.max( line.box[ 3 ], way.p[ i + 1 ] ) ];
 			if ( kind === 'rail' ) {
 
@@ -216,12 +228,12 @@ export function createRails( net, { rails = [], trams = [], sets, blocked = () =
 		// (Of a yard's many tracks a few have a train standing on them, the long lines one that runs.)
 		const standing = line.kind === 'rail' && ( line.way.length < 320 || running ++ >= 12 );
 		if ( standing && random() > 0.22 ) continue;
-		const cars = sets[ line.kind ], long = lengthOf( cars );
-		const many = line.kind === 'rail' ? 1 : Math.max( 1, Math.min( 5, Math.floor( line.way.length / 420 ) ) );
+		const cars = sets[ line.make ], long = lengthOf( cars ), every = own?.run[ line.make ]?.every ?? 420;
+		const many = line.kind === 'rail' ? 1 : Math.max( 1, Math.min( 5, Math.floor( line.way.length / every ) ) );
 		for ( let k = 0; k < many; k ++ ) {
 
 			const room = line.way.length - long;
-			trains.push( { id: trains.length, line, kind: line.kind, standing, long, d: long + room * ( ( k + 0.2 + random() * 0.6 ) / many ), dir: 1, speed: 0, wait: 0, held: 0, near: false, cars: cars.map( car => ( { ...car, e: 0, n: 0, y: 0, heading: 0, pitch: 0 } ) ) } );
+			trains.push( { id: trains.length, line, kind: line.kind, make: line.make, fast: own?.run[ line.make ]?.fast ?? FAST[ line.kind ], standing, long, d: long + room * ( ( k + 0.2 + random() * 0.6 ) / many ), dir: 1, speed: 0, wait: 0, held: 0, near: false, cars: cars.map( car => ( { ...car, e: 0, n: 0, y: 0, heading: 0, pitch: 0 } ) ) } );
 
 		}
 
@@ -283,7 +295,7 @@ export function createRails( net, { rails = [], trams = [], sets, blocked = () =
 				}
 
 				const end = train.dir > 0 ? way.length - front < 2 : front < 2;
-				const want = Math.min( FAST[ kind ], Math.sqrt( 2 * BRAKE * Math.max( 0, room - 0.4 ) ) );
+				const want = Math.min( train.fast, Math.sqrt( 2 * BRAKE * Math.max( 0, room - 0.4 ) ) );
 				if ( train.standing ) train.speed = 0;
 				else if ( want >= train.speed ) train.speed = Math.min( want, train.speed + PICK_UP * dt );
 				else train.speed = Math.max( want, train.speed - ( BRAKE * 1.6 + ( room < 4 ? 4 : 0 ) ) * dt );

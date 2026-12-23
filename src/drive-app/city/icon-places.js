@@ -4,7 +4,11 @@
 // draws it. heading: degrees from north that its front (the model's +x) faces. summit: it stands on
 // the ground at its middle, not on the lowest round it. clear: [ x0, z0, x1, z1 ], in place of `reach`,
 // the box ( m along its heading, m to the right of that ) in which a mapped building's middle makes it
-// part of the landmark: for one among others in a city's middle. size: how long and wide it is.
+// part of the landmark: for one among others in a city's middle. most: the largest (m2) that can be. size: how long and wide it is. far: how
+// far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
+// stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
+// begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
+// flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
@@ -35,15 +39,72 @@ export const ICON_PLACES = [
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 24, heading: 154.7, size: [ 44, 44 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
+	// San Francisco (models: scripts/blender/san-francisco.py).
+	{ id: 'transamerica-pyramid', lat: 37.795167, lon: - 122.402786, far: 330, reach: 34, heading: 261, size: [ 55, 55 ], clear: [ - 24, - 24, 24, 24 ] },
+	{ id: 'coit-tower', lat: 37.802373, lon: - 122.405833, reach: 14, heading: 166, size: [ 22, 22 ], clear: [ - 8, - 8, 8, 8 ], summit: true },
+	{ id: 'ferry-building', lat: 37.795538, lon: - 122.393431, far: 200, reach: 105, heading: 233.7, size: [ 57, 202 ], clear: [ - 30, - 70, 36, 70 ] },
+	{ id: 'palace-of-fine-arts', lat: 37.802919, lon: - 122.448403, far: 120, reach: 80, heading: 82, size: [ 100, 160 ], clear: [ - 32, - 85, 40, 85 ] },
+	{ id: 'sf-city-hall', lat: 37.779273, lon: - 122.419257, reach: 66, heading: 80.9, size: [ 98, 128 ], clear: [ - 40, - 40, 40, 40 ] },
+	{ id: 'grace-cathedral', lat: 37.791851, lon: - 122.413503, far: 100, reach: 50, heading: 81.2, size: [ 100, 46 ], clear: [ - 44, - 20, 44, 20 ] },
+	{ id: 'saints-peter-and-paul', lat: 37.801589, lon: - 122.410272, reach: 27, heading: 171, size: [ 49, 42 ], clear: [ - 18, - 12, 18, 12 ] },
+	{ id: 'salesforce-tower', lat: 37.789771, lon: - 122.396915, far: 330, reach: 32, heading: 128.5, size: [ 58, 55 ], clear: [ - 20, - 20, 20, 20 ] },
+	{ id: 'sutro-tower', lat: 37.755205, lon: - 122.452826, reach: 26, heading: 90, size: [ 46, 46 ], clear: [ - 18, - 18, 18, 18 ], summit: true },
+	{ id: 'dragon-gate', lat: 37.79072, lon: - 122.40556, reach: 11, heading: 171, size: [ 3, 21 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'sentinel-building', lat: 37.796542, lon: - 122.405046, reach: 13, heading: 0, size: [ 17, 18 ], clear: [ - 7, - 7, 7, 8 ] },
+	// Paris (models: scripts/blender/paris.py).
+	{ id: 'notre-dame', lat: 48.853131, lon: 2.349529, far: 150, reach: 70, heading: 296, size: [ 140, 54 ], clear: [ - 100, - 55, 40, 28 ], stand: [ 250, - 97, 30, 0 ], flat: true },
+	{ id: 'sacre-coeur', lat: 48.886687, lon: 2.343027, far: 170, reach: 60, heading: 175.7, size: [ 100, 50 ], clear: [ - 60, - 26, 38, 26 ], summit: true, stand: [ 268, - 3 ], open: 24 },
+	{ id: 'opera-garnier', lat: 48.872029, lon: 2.331727, far: 170, reach: 80, heading: 163.8, size: [ 148, 100 ], clear: [ - 76, - 50, 76, 50 ], stand: [ 270, 3 ], flat: true },
+	{ id: 'louvre-pyramid', lat: 48.861013, lon: 2.335856, far: 90, reach: 50, heading: 20.6, size: [ 100, 90 ], clear: [ - 54, - 22, 54, 54 ], most: 3000, stand: [ 0, - 100 ], flat: true },
+	{ id: 'vendome-column', lat: 48.867473, lon: 2.329437, far: 90, reach: 8, heading: 33.2, size: [ 10, 10 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 118, 0 ] },
+	{ id: 'luxor-obelisk', lat: 48.865477, lon: 2.32113, far: 90, reach: 9, heading: 29.1, size: [ 13, 13 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 105, 0 ] },
+	{ id: 'july-column', lat: 48.85318, lon: 2.36915, far: 100, reach: 10, heading: 17, size: [ 20, 20 ], clear: [ - 10, - 10, 10, 10 ], stand: [ - 80, - 87 ] },
+	{ id: 'paris-pantheon', lat: 48.84622, lon: 2.34611, far: 160, reach: 62, heading: 287.5, size: [ 116, 88 ], clear: [ - 50, - 45, 60, 42 ], stand: [ 190, 0 ], flat: true },
+	{ id: 'invalides-dome', lat: 48.85504, lon: 2.31255, far: 190, reach: 40, heading: 184.5, size: [ 66, 56 ], clear: [ - 26, - 27, 36, 28 ], stand: [ 330, - 28 ], open: 16, flat: true },
+	{ id: 'madeleine', lat: 48.87005, lon: 2.32455, far: 150, reach: 66, heading: 206, size: [ 130, 46 ], clear: [ - 62, - 20, 72, 28 ], flat: true },
+	{ id: 'grand-palais', lat: 48.86612, lon: 2.31252, far: 190, reach: 115, heading: 94.5, size: [ 160, 226 ], clear: [ - 140, - 110, 60, 110 ], stand: [ 96, 165, 52, 10 ], flat: true },
 ];
 
-// Whether a building whose middle is ( dx, dy ) m east and north of a landmark is part of it.
-export function partOf( icon, dx, dy ) {
+// Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
+export function partOf( icon, dx, dy, area = 0 ) {
 
+	if ( area > icon.most ) return false;
 	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
 	const a = icon.heading * Math.PI / 180, x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
 	const [ x0, z0, x1, z1 ] = icon.clear;
 	return x > x0 && x < x1 && z > z0 && z < z1;
+
+}
+
+// Where a drive to see a landmark at ( e, n ) begins, if it says: what openStart (under-roof.js) wants of a spot, the best of them.
+export function standOf( icon, e, n ) {
+
+	if ( ! icon.stand ) return null;
+	const a = icon.heading * Math.PI / 180, [ x, z, tx = 0, tz = 0 ] = icon.stand;
+	const at = [ + ( e + x * Math.sin( a ) + z * Math.cos( a ) ).toFixed( 1 ), + ( n + x * Math.cos( a ) - z * Math.sin( a ) ).toFixed( 1 ) ];
+	return { d: - 1, at, heading: Math.round( icon.heading + Math.atan2( tz - z, tx - x ) * 180 / Math.PI + 540 ) % 360 - 180 };
+
+}
+
+// The line a landmark's own view is kept open along ( `open`): [ from east, north, to east, north, m each side ] or null.
+export function viewOf( icon, e, n ) {
+
+	const from = icon.open && standOf( icon, e, n );
+	return from ? [ ...from.at, + e.toFixed( 1 ), + n.toFixed( 1 ), icon.open ] : null;
+
+}
+
+// Whether a spot is in the way of one of a city's landmarks' views.
+export function inView( landmarks, east, north ) {
+
+	for ( const { view } of landmarks ?? [] ) if ( view ) {
+
+		const [ e0, n0, e1, n1, wide ] = view, dx = e1 - e0, dy = n1 - n0, length = Math.hypot( dx, dy ) || 1;
+		const along = ( ( east - e0 ) * dx + ( north - n0 ) * dy ) / length;
+		if ( along > - 10 && along < length && Math.abs( ( east - e0 ) * dy - ( north - n0 ) * dx ) / length < wide ) return true;
+
+	}
+	return false;
 
 }
 
@@ -61,8 +122,8 @@ export function iconsIn( city ) {
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;
-			const [ x, y ] = middleOf( ring );
-			if ( partOf( icon, x - e, y - n ) ) replaced.add( index );
+			const [ x, y, area ] = middleOf( ring );
+			if ( partOf( icon, x - e, y - n, area ) ) replaced.add( index );
 
 		} );
 
@@ -72,7 +133,7 @@ export function iconsIn( city ) {
 
 }
 
-// The middle (m) of a ring's area (dm, flat).
+// The middle (m) of a ring's area (dm, flat), and that area (m2).
 function middleOf( ring ) {
 
 	let area = 0, x = 0, y = 0;
@@ -83,6 +144,6 @@ function middleOf( ring ) {
 
 	}
 
-	return area ? [ ( ring[ 0 ] + x / area / 3 ) / 10, ( ring[ 1 ] + y / area / 3 ) / 10 ] : [ ring[ 0 ] / 10, ring[ 1 ] / 10 ];
+	return area ? [ ( ring[ 0 ] + x / area / 3 ) / 10, ( ring[ 1 ] + y / area / 3 ) / 10, Math.abs( area ) / 200 ] : [ ring[ 0 ] / 10, ring[ 1 ] / 10, 0 ];
 
 }
