@@ -135,7 +135,7 @@ const chari = ( far = false ) => made( m => { cycle( m, - 0.62, 0x9fb3b8, far, 0
 const chari2 = ( far = false ) => made( m => { cycle( m, - 0.3, 0x2c3f66, far, 0.05 ); cycle( m, 0.32, 0xd8d2c2, far, 0.05 ); if ( ! far ) { m.box( - 0.28, 1.0, - 0.55, 0.32, 0.36, 0.3, 0x2b2d30, 'xXyYzZ' ); } } );
 
 // The way down to the subway: pale walls to the hip, glass over them, a flat roof on steel, the lit blue board over the way in.
-const chika = ( far = false ) => made( m => {
+const chika = ( far = false, board = 'chika' ) => made( m => {
 
 	const { long, wide } = WELL, z = wide / 2 + 0.16, x0 = - long / 2 - 0.1, x1 = long / 2 + 0.16, GLASS = 0x9db8bd;
 	for ( const s of [ 1, - 1 ] ) {
@@ -152,8 +152,8 @@ const chika = ( far = false ) => made( m => {
 
 		// (The board across the front, and one along each side.)
 		const y0 = 2.3, y1 = 2.86, x = x0 - 0.42, w = wide / 2 + 0.44;
-		m.quad( [ x, y0, - w ], [ x, y0, w ], [ x, y1, w ], [ x, y1, - w ], 0xffffff, 'chika' );
-		for ( const s of [ 1, - 1 ] ) m.quad( [ s * - 0.9 - 0.2, 2.5, s * ( wide / 2 + 0.47 ) ], [ s * 0.9 - 0.2, 2.5, s * ( wide / 2 + 0.47 ) ], [ s * 0.9 - 0.2, 2.76, s * ( wide / 2 + 0.47 ) ], [ s * - 0.9 - 0.2, 2.76, s * ( wide / 2 + 0.47 ) ], 0xffffff, 'chika' );
+		m.quad( [ x, y0, - w ], [ x, y0, w ], [ x, y1, w ], [ x, y1, - w ], 0xffffff, board );
+		for ( const s of [ 1, - 1 ] ) m.quad( [ s * - 0.9 - 0.2, 2.5, s * ( wide / 2 + 0.47 ) ], [ s * 0.9 - 0.2, 2.5, s * ( wide / 2 + 0.47 ) ], [ s * 0.9 - 0.2, 2.76, s * ( wide / 2 + 0.47 ) ], [ s * - 0.9 - 0.2, 2.76, s * ( wide / 2 + 0.47 ) ], 0xffffff, board );
 
 	} );
 	if ( far ) return;
@@ -253,5 +253,7 @@ const both = ( name, make ) => { KIT[ name ] = () => make( false ); KIT[ `${ nam
 for ( const [ name, make ] of Object.entries( { mirror, tomare, chari, chika, hachi } ) ) both( name, make );
 both( 'charib', chari2 );
 for ( const k of [ 0, 1, 2 ] ) both( `hei${ k }`, far => hei( k, far ) );
+// (The same with its board in English alone, for Hong Kong, Singapore and Seoul.)
+both( 'chikaen', far => chika( far, 'chikaen' ) );
 for ( const k of [ 0, 1, 2, 3, 4, 5 ] ) both( `denchu${ k }`, far => pole( far, k > 2, k % 3 === 2 ? null : k % 3 ) );
 for ( const k of [ 0, 1, 2, 3, 4 ] ) both( `nobori${ k }`, far => nobori( k, far ) );

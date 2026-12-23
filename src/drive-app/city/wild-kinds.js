@@ -54,7 +54,7 @@ const WOODS = [ 'forest', 'meadow', 'scrub', 'tundra' ], OPEN = [ 'meadow', 'scr
  * ground it keeps to; a sea or lake one's in the water). Rough ranges, not a survey.
  * @param raised how high the place lies (m); dry: how much of it is bare ground (0 to 1); river: its water's a river, with no whales in it
  */
-export function livesAt( lat, lon, { raised = 0, dry = 0, river = false } = {} ) {
+export function livesAt( lat, lon, { raised = 0, dry = 0, river = false, farms = true } = {} ) {
 
 	const far = Math.abs( lat ), north = lat > 0;
 	const america = lon > - 170 && lon < - 30;
@@ -78,7 +78,7 @@ export function livesAt( lat, lon, { raised = 0, dry = 0, river = false } = {} )
 			: list(
 				north && far > 34 && far < 66 && ! mediterranean && [ 'elk', 3, WOODS ],
 				( ( lat > 36 && lat < 70 && lon > - 170 && lon < - 100 ) || ( lat > 43 && lat < 70 && lon > 13 && lon < 180 ) ) && [ 'bear', 1.2, [ 'forest', 'tundra' ] ],
-				far < 63 && raised < 2200 && [ 'cow', 2.5, [ 'meadow', 'crop' ] ],
+				farms && far < 63 && raised < 2200 && [ 'cow', 2.5, [ 'meadow', 'crop' ] ],
 				far > 28 && far < 68 && [ 'hare', 1.2, [ ...park, 'scrub', 'crop' ] ],
 			);
 	const sky = list( [ 'gull', 3, [ 'sea' ] ], ! desert && far < 62 && [ 'pigeon', 3, [ 'land' ] ], geese && [ 'goose', 2, [ 'lake', 'green', 'sea' ] ], geese && [ 'goosefly', 0.6, null ] );
