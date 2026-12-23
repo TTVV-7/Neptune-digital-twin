@@ -102,9 +102,9 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 
 	// --- at the kerb -------------------------------------------------------------------------
 	const STEP = 9;
-	for ( const [ id, [ line, width, , decks ] ] of streets.entries() ) {
+	for ( const [ id, [ line, width, , decks, , , , highway ] ] of streets.entries() ) {
 
-		if ( decks || width < 6.5 ) continue;
+		if ( decks || highway || width < 6.5 ) continue;
 		let left = 5 + hash( id ) * 5;
 		for ( let i = 2; i + 1 < line.length; i += 2 ) {
 

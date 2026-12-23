@@ -15,6 +15,8 @@ export const CLEAR = 5.8;	// m from a street up to the top of the deck over it (
 const OVER_PATH = 3.6, OVER_RAIL = 6.8;
 const GRADE = 0.085, FOOT_GRADE = 0.16;
 const STEP = 8;	// a point at least every so many metres
+const OVERPASS = 320;	// a bridge over land shorter than this is an overpass: level but for what it crosses
+const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to how high one had to be: to one over another, and to an overpass itself
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
@@ -97,31 +99,33 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	// --- each bridge's own shape: from the ground at its ends, up by its length ---------------
 	const H = Float64Array.from( G ), away = new Float64Array( N ).fill( Infinity ), stands = Float64Array.from( G );	// stands: how high the end nearest along it is
 	const heap = new Heap();
+	const root = Int32Array.from( { length: N }, ( _, n ) => n );	// (the point it leaves the ground at, which a road's ramp may have lifted)
 	for ( let n = 0; n < N; n ++ ) if ( tied[ n ] ) { away[ n ] = 0; heap.push( 0, n ); }
 	for ( let top; ( top = heap.pop() ); ) {
 
 		const [ d, n ] = top;
 		if ( d > away[ n ] ) continue;
-		for ( const [ m, e ] of links[ n ] ) if ( e.deck && d + e.long < away[ m ] ) { away[ m ] = d + e.long; stands[ m ] = stands[ n ]; heap.push( away[ m ], m ); }
+		for ( const [ m, e ] of links[ n ] ) if ( e.deck && d + e.long < away[ m ] ) { away[ m ] = d + e.long; stands[ m ] = stands[ n ]; root[ m ] = root[ n ]; heap.push( away[ m ], m ); }
 
 	}
 
-	const seen = new Uint8Array( N );
+	const seen = new Uint8Array( N ), plain = [], fixed = new Uint8Array( N );	// (plain: the overpasses, whose shape is only what passes under them)
 	for ( let s = 0; s < N; s ++ ) {
 
 		if ( ! deckAt[ s ] || seen[ s ] ) continue;
 		const part = [ s ];
 		seen[ s ] = 1;
 		for ( let i = 0; i < part.length; i ++ ) for ( const [ m, e ] of links[ part[ i ] ] ) if ( e.deck && ! seen[ m ] ) { seen[ m ] = 1; part.push( m ); }
-		let far = 0, water = 0, known = 0, foot = true;
+		let far = 0, water = 0, known = 0, foot = true, pinned = false;
 		for ( const n of part ) {
 
 			if ( away[ n ] < Infinity ) far = Math.max( far, away[ n ] );
 			if ( wet( X[ n ], Y[ n ] ) ) water ++;
-			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; }
+			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; if ( e.way.pin ) pinned = true; }
 
 		}
 
+		if ( ! foot && ! known && ! pinned && water <= 3 && far > 0 && far * 2 < OVERPASS ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
 		const level = between( part, tied, links, G );
 		const long = far * 2, cap = known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
@@ -167,7 +171,9 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	} );
 	// (No higher than it can have climbed since it left the ground: one beside a bridge's foot may be
 	// on its own way somewhere else.)
-	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, Math.max( G[ n ], stands[ n ] ) + away[ n ] * FOOT_GRADE * 0.8 ) ); };
+	// (Once the overpasses are rounded off, `last`: from as high as the ramp it starts on has been lifted.)
+	let last = false;
+	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, Math.max( G[ n ], stands[ n ], last ? H[ root[ n ] ] : 0 ) + away[ n ] * FOOT_GRADE * 0.8 ) ); };
 
 	// --- what passes over what ----------------------------------------------------------------
 	const segments = new Map(), S = 24, crossings = [];
@@ -269,6 +275,19 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 	}
 
+	if ( plain.length ) {
+
+		const before = Float64Array.from( H );
+		easeOver();
+		last = true;
+		// (What another bridge over one of them needs is still so, as near as it can be: where streets
+		// lie on streets, each lifting the next would carry the whole town up.)
+		for ( const c of crossings ) { const to = Math.min( beneath( c ) + c.room, Math.max( before[ c.n0 ], before[ c.n1 ] ) + MOST ); if ( to - heightOf( c ) > 0.25 ) { H[ c.n0 ] = Math.max( H[ c.n0 ], to ); H[ c.n1 ] = Math.max( H[ c.n1 ], to ); } }
+		spread();
+		alongside();
+
+	}
+
 	// --- each way's heights ---------------------------------------------------------------------
 	const heights = ways.map( () => null );
 	for ( const { id, way, nodes } of chains ) {
@@ -279,6 +298,65 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	return { heights, crossings: crossings.length, tight: crossings.filter( c => ! c.foot && heightOf( c ) - beneath( c ) < 4 ).length };
+
+	// An overpass is a level road carried over another, not a hump: the ways up to it climb evenly, it runs
+	// straight on over what it crosses, and one eases into the other. So each overpass, with the streets it lifts, is
+	// drawn tight like a string over only what it has to clear (floor), then rounded off.
+	function easeOver() {
+
+		const inside = new Set(), reach = [];
+		for ( const part of plain ) for ( const n of part ) { inside.add( n ); reach.push( [ n, 0 ] ); }
+		for ( let i = 0; i < reach.length; i ++ ) {
+
+			const [ n, past ] = reach[ i ];
+			for ( const [ m, e ] of links[ n ] ) {
+
+				if ( inside.has( m ) || fixed[ m ] || e.way.path ) continue;
+				// (A few points out along the street past where it's down, for it to ease off the ground.)
+				const down = H[ m ] <= G[ m ] + 0.05 ? past + 1 : 0;
+				if ( down > 3 ) continue;
+				inside.add( m );
+				reach.push( [ m, down ] );
+
+			}
+
+		}
+
+		const list = [ ...inside ].filter( n => links[ n ].every( ( [ m, e ] ) => inside.has( m ) || e.way.path ) ), floor = new Map();
+		const from = Float64Array.from( H ), taut = list.filter( n => deckAt[ n ] || H[ n ] > G[ n ] + 0.05 ), apron = list.filter( n => ! deckAt[ n ] && H[ n ] <= G[ n ] + 0.05 );
+		for ( const n of list ) floor.set( n, tied[ n ] || ! deckAt[ n ] ? G[ n ] : G[ n ] + Math.min( 0.5, ( away[ n ] < Infinity ? away[ n ] : 10 ) * 0.05 ) );
+		const needs = crossings.map( c => [ c, beneath( c ) + c.room ] ).filter( ( [ c ] ) => floor.has( c.n0 ) || floor.has( c.n1 ) );
+		for ( const [ c, to ] of needs ) for ( const n of [ c.n0, c.n1 ] ) if ( floor.has( n ) ) floor.set( n, Math.max( floor.get( n ), to ) );
+		const back = taut.slice().reverse();
+		const about = n => {
+
+			let sum = 0, weight = 0;
+			for ( const [ m, e ] of links[ n ] ) { if ( e.way.path && ! links[ n ].every( ( [ , o ] ) => o.way.path ) ) continue; const w = 1 / Math.max( 0.5, e.long ); sum += H[ m ] * w; weight += w; }
+			return weight ? sum / weight : H[ n ];
+
+		};
+		for ( let turn = 0; turn < 9; turn ++ ) {
+
+			for ( const n of apron ) H[ n ] = G[ n ];
+			for ( let pass = 0; pass < 160; pass ++ ) {
+
+				let moved = 0;
+				for ( const n of pass % 2 ? taut : back ) { const to = Math.max( floor.get( n ), H[ n ] + ( about( n ) - H[ n ] ) * 1.6 ); moved = Math.max( moved, Math.abs( to - H[ n ] ) ); H[ n ] = to; }
+				if ( moved < 0.01 ) break;
+
+			}
+
+			for ( let pass = 0; pass < 7; pass ++ ) { const next = list.map( n => H[ n ] + ( about( n ) - H[ n ] ) * 0.5 ); list.forEach( ( n, i ) => { H[ n ] = Math.max( G[ n ], next[ i ] ); } ); }
+			let short = false;
+			for ( const [ c, to ] of needs ) { const by = to - heightOf( c ); if ( by > 0.08 ) { short = true; for ( const n of [ c.n0, c.n1 ] ) if ( floor.has( n ) ) floor.set( n, floor.get( n ) + by ); } }
+			if ( ! short ) break;
+
+		}
+
+		// (Never higher than the steepest way up would have it.)
+		for ( const n of list ) H[ n ] = Math.min( H[ n ], from[ n ] + CREST );
+
+	}
 
 	// How far apart two points of the net are along it, up to `most` m; what was passed is in `reached`.
 	function apart( from, to, most ) {
