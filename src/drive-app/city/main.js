@@ -2074,6 +2074,8 @@ renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const raw = timer.getDelta();
+	// A run of the loading game being finished before the cover's lifted: it all waits.
+	if ( window.cityLoad?.holding ) return;
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
 	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
 	const dt = Math.min( raw, 0.1 );
@@ -2378,7 +2380,8 @@ if ( straightIn && city?.data?.id === 'place' ) {
 
 }
 
-if ( straightIn ) window.cityLoad?.leave?.();
+// (In the middle of a run of the loading game, the run's finished first; a tap goes in at once.)
+if ( straightIn ) await window.cityLoad?.finish?.();
 if ( city ) countLoad();
 readyRest();
 

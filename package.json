@@ -158,6 +158,8 @@
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "bridges:check": "node scripts/bridge-holes.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
+    "test:loading-games": "node --test scripts/test-loading-games.mjs",
+    "test:loading-games-ui": "node --test scripts/test-loading-games-ui.mjs",
     "test:city-skyline": "node --test scripts/test-city-skyline.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
