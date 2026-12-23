@@ -131,7 +131,7 @@ def machu_picchu_tint(c, half, step):
     if step > 30: return c
     n = len(c); x = ((np.arange(n) + .5) * step - half)[None, :]; y = (half - (np.arange(n) + .5) * step)[:, None]
     k = np.clip((1.25 - np.hypot((x - 30 - (y + 80) * -.25) / 215, (y + 80) / 300)) / .4, 0, 1)[..., None] * .8
-    return c * (1 - k) + np.array([.165, .27, .06]) * (.75 + .25 * np.clip(c.mean(-1, keepdims=True) / .08, .4, 1.6)) * k
+    return c * (1 - k) + np.array([.165, .235, .075]) * (.75 + .25 * np.clip(c.mean(-1, keepdims=True) / .08, .4, 1.6)) * k
 
 def machu_picchu_extras(at, heights_at):
     from skimage import measure

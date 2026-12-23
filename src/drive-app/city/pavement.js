@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -224,8 +224,9 @@ const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_b
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
  * { paving } how much of a town's open ground there is paved, and sample( list, e, n ) between them.
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
+ * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, roads = [], calm = false ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [], calm = false ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
 	// (Out in the country no street has a sidewalk, whatever stands by it.)
@@ -310,6 +311,15 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, road
 
 		const far = Math.hypot( west + ( i % columns ) * spacing - e, north - Math.floor( i / columns ) * spacing - y );
 		if ( far < PAVED_ROUND[ id ] ) town[ i ] = lived[ i ] = 1;
+
+	}
+
+	for ( const ring of hard ?? [] ) for ( let r = 0; r < rows; r ++ ) {
+
+		const y = ( north - r * spacing ) * 10, cuts = [];
+		for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ring[ i + 1 ] > y !== ring[ j + 1 ] > y ) cuts.push( ring[ j ] + ( y - ring[ j + 1 ] ) / ( ring[ i + 1 ] - ring[ j + 1 ] ) * ( ring[ i ] - ring[ j ] ) );
+		cuts.sort( ( a, b ) => a - b );
+		for ( let k = 0; k + 1 < cuts.length; k += 2 ) for ( let c = Math.max( 0, Math.ceil( ( cuts[ k ] / 10 - west ) / spacing ) ); c <= Math.min( columns - 1, Math.floor( ( cuts[ k + 1 ] / 10 - west ) / spacing ) ); c ++ ) town[ r * columns + c ] = lived[ r * columns + c ] = 1;
 
 	}
 
@@ -566,15 +576,25 @@ export function planCrossings( city, field, built ) {
 
 }
 
-// Grows a geometry with the attributes named ([ name, size ]), a corner at a time.
+// Grows a geometry with the attributes named ([ name, size ]), a triangle at a time. Corners that meet are one
+// point, lit by all the triangles round it: a place's kerbs and verges are millions of small triangles, and a
+// point to each corner of each was 200 MB in the middle of a big city, which a phone hasn't got.
+// (How near is the same: position, and everything else a point has.)
+const SAME = 0.001;
 export class Sheet {
 
 	constructor( extra ) {
 
 		this.position = new Numbers();
-		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
-		this.normal = new Numbers( Int8Array );
+		// (Each point's triangles' directions, by their size, added up.)
+		this.lean = new Numbers();
+		// (Which way a point of a kerb's face looks, or 0 for one of the flat: the two aren't joined.)
+		this.side = new Numbers( Int32Array );
+		this.index = new Numbers( Uint32Array );
 		this.extra = extra.map( ( [ name, size ] ) => ( { name, size, list: new Numbers() } ) );
+		// The points by what they are: a table of their numbers + 1, and each point's place in it before it's cut to size.
+		this.table = new Uint32Array( 4096 );
+		this.hashes = new Numbers( Int32Array );
 
 	}
 
@@ -587,24 +607,72 @@ export class Sheet {
 		const long = Math.sqrt( nx * nx + ny * ny + nz * nz );
 		if ( long < 1e-6 ) return;
 		if ( face ? nx * face[ 0 ] + nz * face[ 1 ] < 0 : ny < 0 ) { const d = b; b = c; c = d; nx = - nx; ny = - ny; nz = - nz; }
-		nx = Math.round( nx / long * 127 ); ny = Math.round( ny / long * 127 ); nz = Math.round( nz / long * 127 );
-		this.corner( a, nx, ny, nz );
-		this.corner( b, nx, ny, nz );
-		this.corner( c, nx, ny, nz );
+		// (A kerb's face by eighths of a turn, so a round corner's is smooth and a square one's is not.)
+		const side = face ? 1 + Math.round( ( Math.atan2( nz, nx ) / Math.PI + 1 ) * 4 ) % 8 : 0;
+		const i = this.corner( a, side, nx, ny, nz ), j = this.corner( b, side, nx, ny, nz ), k = this.corner( c, side, nx, ny, nz );
+		if ( i !== j && j !== k && i !== k ) this.index.three( i, j, k );
 
 	}
 
-	corner( p, nx, ny, nz ) {
+	corner( p, side, nx, ny, nz ) {
 
-		this.position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
-		this.normal.four( nx, ny, nz, 0 );
-		const { extra } = this;
-		for ( let e = 0, i = 3; e < extra.length; e ++ ) {
+		const { extra, position, lean } = this;
+		let hash = side;
+		for ( let k = 0; k < p.length; k ++ ) hash = Math.imul( hash ^ Math.round( p[ k ] / SAME ), 0x9e3779b1 ) ^ ( hash >>> 15 );
+		let at = ( hash ^ ( hash >>> 16 ) ) & ( this.table.length - 1 ), i;
+		for ( ; ( i = this.table[ at ] - 1 ) >= 0; at = ( at + 1 ) & ( this.table.length - 1 ) ) if ( this.hashes.list[ i ] === hash && this.side.list[ i ] === side && this.same( i, p ) ) break;
+		if ( i < 0 ) {
 
-			const { size, list } = extra[ e ], at = list.add( size );
-			for ( let k = 0; k < size; k ++ ) list.list[ at + k ] = p[ i ++ ];
+			i = this.side.length;
+			position.three( p[ 0 ], p[ 1 ], p[ 2 ] );
+			lean.three( 0, 0, 0 );
+			this.side.list[ this.side.add( 1 ) ] = side;
+			this.hashes.list[ this.hashes.add( 1 ) ] = hash;
+			for ( let e = 0, n = 3; e < extra.length; e ++ ) {
+
+				const { size, list } = extra[ e ], to = list.add( size );
+				for ( let k = 0; k < size; k ++ ) list.list[ to + k ] = p[ n ++ ];
+
+			}
+
+			this.table[ at ] = i + 1;
+			if ( i * 2 > this.table.length ) this.grow();
 
 		}
+
+		lean.list[ i * 3 ] += nx; lean.list[ i * 3 + 1 ] += ny; lean.list[ i * 3 + 2 ] += nz;
+		return i;
+
+	}
+
+	same( i, p ) {
+
+		const { extra } = this, at = this.position.list;
+		// (A little over: these are kept rounded.)
+		for ( let k = 0; k < 3; k ++ ) if ( Math.abs( at[ i * 3 + k ] - p[ k ] ) > SAME * 1.5 ) return false;
+		for ( let e = 0, n = 3; e < extra.length; e ++ ) {
+
+			const { size, list } = extra[ e ];
+			for ( let k = 0; k < size; k ++ ) if ( Math.abs( list.list[ i * size + k ] - p[ n ++ ] ) > SAME * 1.5 ) return false;
+
+		}
+
+		return true;
+
+	}
+
+	grow() {
+
+		const table = new Uint32Array( this.table.length * 2 ), last = table.length - 1, { list, length } = this.hashes;
+		for ( let i = 0; i < length; i ++ ) {
+
+			let at = ( list[ i ] ^ ( list[ i ] >>> 16 ) ) & last;
+			while ( table[ at ] ) at = ( at + 1 ) & last;
+			table[ at ] = i + 1;
+
+		}
+
+		this.table = table;
 
 	}
 
@@ -616,11 +684,23 @@ export class Sheet {
 
 	mesh( material, name ) {
 
-		if ( ! this.position.length ) return null;
-		const geometry = new BufferGeometry();
+		if ( ! this.index.length ) return null;
+		const geometry = new BufferGeometry(), points = this.side.length, lean = this.lean.list;
+		// (Whole numbers of 1/127, four to a point, as tiles.js packs them.)
+		const normal = new Int8Array( points * 4 );
+		for ( let i = 0; i < points; i ++ ) {
+
+			const long = Math.hypot( lean[ i * 3 ], lean[ i * 3 + 1 ], lean[ i * 3 + 2 ] ) || 1;
+			for ( let k = 0; k < 3; k ++ ) normal[ i * 4 + k ] = Math.round( lean[ i * 3 + k ] / long * 127 );
+
+		}
+
+		this.table = new Uint32Array( 4096 );
+		for ( const list of [ this.lean, this.side, this.hashes ] ) list.empty();
 		geometry.setAttribute( 'position', new BufferAttribute( taken( this, 'position' ), 3 ) );
-		geometry.setAttribute( 'normal', new BufferAttribute( taken( this, 'normal' ), 4, true ) );
+		geometry.setAttribute( 'normal', new BufferAttribute( normal, 4, true ) );
 		for ( const extra of this.extra ) geometry.setAttribute( extra.name, new BufferAttribute( taken( extra, 'list' ), extra.size ) );
+		geometry.setIndex( new BufferAttribute( taken( this, 'index' ), 1 ) );
 		geometry.computeBoundingBox();
 		geometry.computeBoundingSphere();
 		return Object.assign( new Mesh( geometry, material ), { name } );
@@ -998,7 +1078,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 
 	}
 
-	const tiles = [ walks, verges ].map( sheet => sheet.position.length / 9 );
+	const tiles = [ walks, verges ].map( sheet => sheet.index.length / 3 );
 	return {
 		walks: walks.mesh( walkMaterial, 'sidewalks' ), verges: verges.mesh( landMaterial, 'land' ),
 		test: onPavement( field, paved ),

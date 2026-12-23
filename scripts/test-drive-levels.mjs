@@ -40,6 +40,7 @@ import {
 } from '../src/drive-app/achievement-rules.js';
 import { LIBRARY_VEHICLES, WORKS_RIDES } from '../src/drive-app/catalog.js';
 import { WORKS } from '../src/drive-app/works.js';
+import { ORE_TRUCK } from '../src/drive-app/colony-rules.js';
 import { checkVehicle } from '../src/drive-app/live-protocol.js';
 import { RIDE_IDS } from '../src/drive-app/achievement-rules.js';
 import { VEHICLES as SCORE_VEHICLES } from '../worker/drive/scores.js';
@@ -118,6 +119,9 @@ describe( 'Levels: the curve and the unlock track', () => {
 			assert.doesNotMatch( work.name, /CAT|Caterpillar|Volvo|Kenworth|Genie|JCB|Chevrolet|Ford|Yanmar/i, id );
 
 		}
+
+		// The colony's ore truck: the boards take its runs, the rides tried don't count it.
+		assert.ok( SCORE_VEHICLES.has( ORE_TRUCK.id ) && ! RIDE_IDS.has( ORE_TRUCK.id ) );
 
 		// Every works ride is one of: an achievement's, a level's, or the pass's.
 		for ( const id of WORKS_RIDES ) assert.equal( [ !! RIDE_FEATS[ id ], rideLevel( id ) !== null, !! WORKS.find( w => w.id === id )?.pro ].filter( Boolean ).length, 1, id );
