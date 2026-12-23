@@ -135,6 +135,19 @@ def tiananmen():
     for s in (-1, 1):
         k.turned(P["marble"], [(1.5, 0), (1.5, 1.0), (0.55, 1.2), (0.5, 8.6), (0.8, 8.8), (0.8, 9.1), (0.3, 9.6), (0.1, 10)], 12, (33, 0, s * 34))
         k.box(P["marble"], (0.25, 0.8, 3.0), (33, 7.2, s * 34 + 0.8))
+    # The red wall that runs on to either side under yellow tiles, and before it the stands the parades are watched from.
+    for s in (-1, 1):
+        z0, z1 = sorted((s * 58, s * 250))
+        solid(k, P["wall"], 14.6, 16.4, z0, z1, 0, 5.4)
+        k.grid(P["tile"], [[(x, y, z) for z in ((z0, z1) if s else ())] for x, y in ((14, 5.3), (15.5, 6.6), (17, 5.3))], False, 10)
+        k.poly(P["red"], (14, 5.3, z0), (17, 5.3, z0), (17, 5.3, z1), (14, 5.3, z1))
+        for p, q in ((44, 146), (156, 238)):
+            z0, z1 = sorted((s * p, s * q))
+            for i in range(9):
+                solid(k, P["wall"] if i == 8 else P["trim"], 25 + i * 1.75, 25 + (i + 1) * 1.75, z0, z1, 0, 6.2 - i * 0.6)
+            solid(k, P["wall"], 24.4, 25, z0 - 0.4, z1 + 0.4, 0, 7.2)
+            for z in (z0 - 0.2, z1 + 0.2):
+                k.poly(P["wall"], (24.6, 0, z), (41, 0, z), (41, 2.0, z), (24.6, 7.2, z))
     return k.node("tiananmen", 6.0, 0.45, 8)
 
 
@@ -190,7 +203,7 @@ def corner_tower():
     # The palace's corner towers: three eaves, a cross of gables, seventy-two ridges, on the wall's corner over the moat. 27.5 m.
     k = Kit()
     P = paints()
-    base(k, P["wall"], P["trim"], 10, 10, 10, [], parapet=1.0)
+    base(k, P["brick"], P["trim"], 10, 10, 10, [], parapet=1.0)
     y = 10
     hall(k, P["red"], P["white"], P["dark"], 5.2, 5.2, y, y + 3.8, 3, 3, r=0.28, lattice=P["red"])
     for ax, az in SIDES:
@@ -212,6 +225,40 @@ def corner_tower():
         k.box(P["tile"], (0.5, 0.5, 4.6), (0, y1 + rise - 0.1, -2.2), F)
     k.turned(P["gold"], [(0.7, 0), (0.9, 0.5), (0.45, 1.0), (0.65, 1.5), (0.4, 2.0), (0.05, 2.5)], 12, (0, y1 + rise, 0))
     return k.node("palace-corner-tower", 5.0, 0.45, 10)
+
+
+def palace_wall(L=300, thin=0.0):
+    # The wall round the palace, 1420: grey brick, 8.6 m thick at its foot and 6.7 m at its top, 10 m high, its battlements over the moat ( +x ).
+    k = Kit()
+    P = paints()
+    m = P["brick"]
+    b, top = L / 2, 9.0
+    foot, high = 4.9 - thin, 3.7 - thin
+    n = round(L / 25)
+    zs = [mix(-b, b, i / n) for i in range(n + 1)]
+    for s in (-1, 1):
+        k.grid(m, [[(s * x, y, z) for z in (zs if s < 0 else zs[::-1])] for x, y in ((foot, -4), (mix(foot, high, 0.3), 0), (high, top))], False, 20)
+        k.poly(P["trim"], *[(x, y, s * b) for x, y in ((-foot, -4), (foot, -4), (high, top), (-high, top))])
+    k.poly(P["trim"], (-high, top, -b), (-high, top, b), (high, top, b), (high, top, -b))
+    k.box(m, (0.5, 0.8, L), (-high + 0.25, top, 0))
+    k.box(m, (0.6, 0.7, L), (high - 0.3, top, 0))
+    n = round(L / 2.5)
+    for i in range(n):
+        k.box(m, (0.6, 0.8, 1.7), (high - 0.3, top + 0.7, mix(-b, b, (i + 0.5) / n)))
+    return k.node("palace-wall" if L == 300 else "palace-wall-short", 6.0, 0.45, 8)
+
+
+def palace_wall_short():
+    return palace_wall(100, 0.06)
+
+
+def side_gate():
+    # The palace's east and west gates ( Donghuamen, Xihuamen ): the north one's sisters, a size smaller.
+    k = Kit()
+    P = paints()
+    base(k, P["wall"], P["marble"], 11.5, 25, 10.5, [(0, 2.4, 6.8), (-10, 2.2, 6.2), (10, 2.2, 6.2)], parapet=1.0)
+    palace(k, P, 8.4, 18.5, 10.5, 5.2, 1.7, 7.4, 3, 5, roof=hipped)
+    return k.node("palace-side-gate", 6.0, 0.45, 8)
 
 
 def zhengyangmen():
@@ -882,10 +929,10 @@ def station():
     return k.node("beijing-railway-station", 6.0, 0.45, 8)
 
 
-NAMES = {"supreme_harmony": "hall-of-supreme-harmony", "shenwumen": "gate-of-divine-might", "corner_tower": "palace-corner-tower", "arrow_tower": "zhengyangmen-arrow-tower", "drum_tower": "beijing-drum-tower", "bell_tower": "beijing-bell-tower",
+NAMES = {"supreme_harmony": "hall-of-supreme-harmony", "shenwumen": "gate-of-divine-might", "corner_tower": "palace-corner-tower", "side_gate": "palace-side-gate", "arrow_tower": "zhengyangmen-arrow-tower", "drum_tower": "beijing-drum-tower", "bell_tower": "beijing-bell-tower",
          "great_hall": "great-hall-of-the-people", "national_museum": "national-museum-of-china", "monument": "peoples-heroes-monument", "mausoleum": "mausoleum-of-mao-zedong", "egg": "beijing-egg", "cctv": "cctv-headquarters", "citic": "citic-tower",
          "galaxy": "galaxy-soho", "station": "beijing-railway-station"}
-BUILD = {NAMES.get(f.__name__, f.__name__.replace("_", "-")): f for f in (tiananmen, meridian_gate, supreme_harmony, shenwumen, corner_tower, zhengyangmen, arrow_tower, drum_tower, bell_tower, hall_of_prayer, white_dagoba, great_hall, national_museum, monument, mausoleum, egg, cctv, citic, birds_nest, water_cube, galaxy, station)}
+BUILD = {NAMES.get(f.__name__, f.__name__.replace("_", "-")): f for f in (tiananmen, meridian_gate, supreme_harmony, shenwumen, corner_tower, palace_wall, palace_wall_short, side_gate, zhengyangmen, arrow_tower, drum_tower, bell_tower, hall_of_prayer, white_dagoba, great_hall, national_museum, monument, mausoleum, egg, cctv, citic, birds_nest, water_cube, galaxy, station)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]

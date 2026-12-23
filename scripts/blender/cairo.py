@@ -26,7 +26,7 @@ LIME, PALE = 0xC9B48C, 0xDDCCA8
 
 
 def S():
-    return {"m": stone("cairo_lime", LIME), "pale": stone("cairo_pale", PALE), "red": stone("cairo_course", 0xA9664C), "dark": mat("cn_dark", 0x2A1D17, 0.9), "lead": mat("cairo_lead", 0x9CA3A6, 0.5, 0.35),
+    return {"m": stone("cairo_lime", LIME), "pale": stone("cairo_pale", PALE), "red": stone("cairo_course", 0xA98368), "dark": mat("cn_dark", 0x2A1D17, 0.9), "lead": mat("cairo_lead", 0x9CA3A6, 0.5, 0.35),
             "wood": mat("cairo_wood", 0x5A3B26, 0.8), "gold": mat("cn_gold", 0xD2A23C, 0.35, 0.7), "glass": glass(0x47535A), "white": stone("cairo_white", 0xEDE7DA)}
 
 
@@ -730,9 +730,9 @@ def hussein():
         for i in range(n):
             s = mix(-h, h, (i + 0.5) / n)
             k.pipe(P["white"], [F(s, 3, -0.6), F(s, 9, -0.6)], 0.16, 4)
-            k.box(P["red"], (0.8, 12, 0.5), (mix(-h, h, i / n), 0, 0.1), F)
+            k.box(P["pale"], (0.8, 12, 0.5), (mix(-h, h, i / n), 0, 0.1), F)
         for y in (0.9, 12.2):
-            k.box(P["red"], (2 * h, 0.6, 0.3), (0, y, 0), F)
+            k.box(P["pale"], (2 * h, 0.6, 0.3), (0, y, 0), F)
         battlements(k, m, F, -h, h, H, 1.3, 1.7, 0.4)
     k.turned(m, [(7.4, H), (7.4, H + 5), (7.8, H + 5.2), (7.8, H + 5.8)], 24, (30, 0, -12), angle=20)
     dome(k, m, (30, H + 5.8, -12), 7.4, 10, 1.0, 0.1, 28, P["gold"], 3.5)

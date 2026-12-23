@@ -9,7 +9,7 @@ const palace = { homes: false, shops: false, typical: 6, mid: [ 'hutong' ], low:
 
 export default [
 	{ name: 'The Forbidden City', ring: [ [ 39.9232, 116.3850 ], [ 39.9232, 116.3970 ], [ 39.9122, 116.3970 ], [ 39.9075, 116.3930 ], [ 39.9075, 116.3892 ], [ 39.9122, 116.3850 ] ], look: palace },
-	{ name: 'Tiananmen Square', ring: [ [ 39.9075, 116.3835 ], [ 39.9075, 116.3985 ], [ 39.9000, 116.3985 ], [ 39.9000, 116.3835 ] ], look: { homes: false, shops: false, typical: 24, mid: [ 'heritage_stone', 'concrete_office' ], low: [ 'heritage_stone' ], roof: {} } },
+	{ name: 'Tiananmen Square', ring: [ [ 39.9075, 116.3835 ], [ 39.9075, 116.3985 ], [ 39.9000, 116.3985 ], [ 39.9000, 116.3835 ] ], look: { homes: false, shops: false, typical: 6, mid: [ 'heritage_stone', 'concrete_office' ], low: [ 'heritage_stone' ], roof: {} } },
 	{ name: 'Temple of Heaven', ring: [ [ 39.8905, 116.3990 ], [ 39.8905, 116.4165 ], [ 39.8740, 116.4165 ], [ 39.8740, 116.3990 ] ], look: { ...palace, typical: 5, paint: { hutong: [ '#a8382c', '#8f9190' ] }, roof: { house: [ 10, 'hipped', 0.7, [ '#2f5a7a', '#2f6a5a' ] ], low: [ 10, 'hipped', 0.7, [ '#2f5a7a', '#2f6a5a' ] ] } } },
 	{ name: 'Lama Temple', ring: [ [ 39.9505, 116.4095 ], [ 39.9505, 116.4140 ], [ 39.9438, 116.4140 ], [ 39.9438, 116.4095 ] ], look: palace },
 	// Shopping streets of the old city.

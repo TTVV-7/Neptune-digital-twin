@@ -88,7 +88,7 @@ def chedi(k, m, at, r, y, h, sides=28):
 
 def chofa(k, gold, F, y, s=1.0):
     """The horn at a gable's tip."""
-    k.pipe(gold, [F(0, y - 0.2 * s, 0), F(0, y + 0.7 * s, 0.75 * s), F(0, y + 1.5 * s, 0.5 * s), F(0, y + 2.6 * s, 0.75 * s)], 0.17 * s, 5, 0.04 * s)
+    k.pipe(gold, [F(0, y - 0.2 * s, -0.1 * s), F(0, y + 0.5 * s, 0.5 * s), F(0, y + 1.0 * s, 0.42 * s), F(0, y + 1.5 * s, 0.22 * s), F(0, y + 2.3 * s, 0.4 * s)], 0.17 * s, 5, 0.03 * s)
 
 
 def thai_roof(k, P, at, L, a, y, rise, steps=3, tile="orange", edge="green", pediment="gold", along=0, drop=None, over=1.6):
@@ -127,13 +127,21 @@ def thai_roof(k, P, at, L, a, y, rise, steps=3, tile="orange", edge="green", ped
                 for (d0, h0), (d1, h1) in laps:
                     k.pipe(gold, [V(e * half, y + dy + mix(h0, h1, t) - math.sin(math.pi * t) * rise * 0.025 + 0.1, sg * mix(d0, d1, t) * A) for t in (0, 0.5, 1)], max(0.12, rise * 0.018), 4)
                     k.pipe(gold, [V(e * half, y + dy + h1 + 0.05, sg * d1 * A), V(e * half, y + dy + h1 + rise * 0.05, sg * (d1 * A + rise * 0.05)), V(e * half, y + dy + h1 + rise * 0.14, sg * (d1 * A + rise * 0.045))], max(0.1, rise * 0.014), 4, 0.03)
-            chofa(k, gold, F, y + dy + rise, rise * 0.15)
+            chofa(k, gold, F, y + dy + rise, rise * 0.11)
 
 
-def wall_hall(k, P, at, L, a, y0, y1, bays, along=0, posts=True, wall="white", ends=3, fall=0.0):
-    """The walls under one: windows in gilded frames, square posts round it."""
+def wall_hall(k, P, at, L, a, y0, y1, bays, along=0, posts=True, wall="white", ends=3, fall=None):
+    """The walls under one: windows in gilded frames, square posts round it. fall: that roof's own half length, lengths and
+    drop, so that walls and posts step down under it."""
+    def low(s):
+        return 0 if not fall else fall[2] * sum(abs(s) > fall[0] * (1 - i * 0.2) - 1.2 for i in range(1, fall[1]))
     x0, x1, z0, z1 = (at[0] - L, at[0] + L, at[1] - a, at[1] + a) if not along else (at[0] - a, at[0] + a, at[1] - L, at[1] + L)
-    solid(k, P[wall], x0, x1, z0, z1, y0, y1)
+    cuts = [0] + ([fall[0] * (1 - i * 0.2) - 1.2 for i in range(fall[1] - 1, 0, -1)] if fall else []) + [L]
+    for p, q in zip(cuts, cuts[1:]):
+        q = min(q, L)
+        for e in (-1, 1) if q > p else ():
+            a0, a1 = sorted((e * p, e * q))
+            solid(k, P[wall], *((at[0] + a0, at[0] + a1, z0, z1) if not along else (x0, x1, at[1] + a0, at[1] + a1)), y0, y1 - low((p + q) / 2))
     cx, cz, hx, hz = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2
     for ax, az in SIDES:
         F = facing(cx + ax * hx, cz + az * hz, ax, az)
@@ -147,10 +155,9 @@ def wall_hall(k, P, at, L, a, y0, y1, bays, along=0, posts=True, wall="white", e
             G = facing(cx + ax * (hx + posts), cz + az * (hz + posts), ax, az)
             for i in range(n + 1):
                 s = mix(-h - posts, h + posts, i / n)
-                # ( Shorter under the roof's lower lengths, at its ends. )
-                low = fall * (1 if bool(ax) != bool(along) else max(0, (abs(s) / (h + posts) - 0.55) / 0.45))
-                k.box(P[wall], (0.9, y1 - low - y0 + 0.4, 0.9), (s, y0, 0), G)
-                k.box(P["gold"], (1.1, 0.7, 1.1), (s, y1 - low - 0.5, 0), G)
+                down = low(L + posts if bool(ax) != bool(along) else s)
+                k.box(P[wall], (0.9, y1 - down - y0 + 0.2, 0.9), (s, y0, 0), G)
+                k.box(P["gold"], (1.1, 0.7, 1.1), (s, y1 - down - 0.5, 0), G)
 
 
 def spire(k, P, at, r, y, h, n=7, m="gold"):
@@ -176,7 +183,7 @@ def wat_arun():
     # The Temple of Dawn: a prang 82 m high on steep terraces, set all over with broken china, four small ones at its corners, stairs up each side.
     k = Kit()
     P = T()
-    m, pale = stone("arun", 0xD8D3C6, 0.8), stone("arun_trim", 0xB9B7AE, 0.8)
+    m, pale = stone("arun", 0xC6BEAC, 0.8), stone("arun_trim", 0xA8A498, 0.8)
     tiers(k, pale, [(33, 0), (33, 2.6), (32.4, 2.8), (32.4, 3.6), (31, 3.6)], n=1, cut=0.08)
     tiers(k, m, [(22, 3.6), (22, 4.6), (20.6, 5), (19.8, 10), (20.4, 10.4), (20.4, 11.4), (18.8, 11.4)], n=3, cut=0.1)
     for i, (r, y) in enumerate(((16.8, 11.4), (14.6, 18.4), (12.6, 25))):
@@ -288,7 +295,7 @@ def phra_kaew():
     # The hall of the Emerald Buddha.
     at = (0, 27)
     k.box(w, (58, 1.8, 30), (at[0], 0, at[1]))
-    wall_hall(k, P, at, 24, 9.4, 1.8, 13.2, 9, posts=2.4, wall="gold")
+    wall_hall(k, P, at, 24, 9.4, 1.8, 13.2, 9, posts=2.4, wall="gold", fall=(28.5, 4, 1.6))
     thai_roof(k, P, at, 28.5, 13.6, 13.6, 16.5, 4, "orange", "blue", "gold", 0, 1.6)
     # The terrace, with its three.
     k.box(w, (96, 2.6, 26), (-2, 0, -14))
@@ -306,7 +313,7 @@ def phra_kaew():
     B = (14, -14)
     k.box(w, (22, 1.6, 22), (B[0], 2.8, B[1]))
     for along in (0, 1):
-        wall_hall(k, P, B, 11, 5.0, 4.4, 13.0, 4, along, 1.4, "blue", 1)
+        wall_hall(k, P, B, 11, 5.0, 4.4, 13.0, 4, along, 1.4, "blue", 1, (14.5, 3, 1.2))
         thai_roof(k, P, B, 14.5, 7.4, 13.4, 9.5, 3, "orange", "green", "gold", along, 1.2)
     prang(k, P["green"], B, 4.0, 20, 24, P["gold"], 6)
     # The porcelain spire behind, and the row of eight.
@@ -338,7 +345,7 @@ def loha_prasat():
                 s = mix(-a, a, (i + 0.5) / n)
                 q = a / n * 0.5
                 pts = [(s - q, y0 + 0.2), (s + q, y0 + 0.2), (s + q, y0 + (y1 - y0) * 0.5), (s, y0 + (y1 - y0) * 0.78), (s - q, y0 + (y1 - y0) * 0.5)]
-                k.poly(P["dark"], *[F(*p, 0.05) for p in pts])
+                k.poly(P["red"], *[F(*p, 0.05) for p in pts])
             k.box(P["red"], (2 * a + 1.0, 0.4, 1.0), (0, y1 - 0.4, 0.2), F)
 
     def turret(x, z, y, s=1.0):
@@ -457,13 +464,13 @@ def benchamabophit():
     P = T()
     P["white"] = stone("marble", 0xE3E0D6, 0.6)
     k.box(P["white"], (52, 1.4, 34), (-2, 0, 0))
-    wall_hall(k, P, (4, 0), 15, 6.2, 1.4, 11.2, 5, 0, 1.8, "white", 1, 5.2)
-    wall_hall(k, P, (-8, 0), 14, 5.6, 1.4, 10.6, 5, 1, False, "white", 1)
+    wall_hall(k, P, (4, 0), 15, 6.2, 1.4, 11.2, 5, 0, 1.8, "white", 1, (21, 4, 1.8))
+    wall_hall(k, P, (-8, 0), 14, 5.6, 1.4, 10.6, 5, 1, False, "white", 1, (18.5, 3, 1.8))
     thai_roof(k, P, (3, 0), 21, 9.4, 11.6, 11.5, 4, "orange", "orange", "gold", 0, 1.8)
     thai_roof(k, P, (-8, 0), 18.5, 7.6, 11.0, 10.0, 3, "orange", "orange", "gold", 1, 1.8)
     for z in (-5.6, -1.9, 1.9, 5.6):
-        k.column(P["white"], facing(22, 0, 1, 0), z, 0, 1.4, 9.4, 0.62, 12)
-        k.column(P["white"], facing(18.6, 0, 1, 0), z, 0, 1.4, 9.4, 0.62, 12)
+        for x in (22, 18.6):
+            k.column(P["white"], facing(x, 0, 1, 0), z, 0, 1.4, 6.0 if abs(z) > 5 else 8.4, 0.62, 12)
     for s in (-1, 1):
         # Marble lions, sitting.
         k.box(P["white"], (2.6, 1.2, 1.7), (25.4, 0, s * 4.6))
@@ -490,8 +497,8 @@ def suthat():
                 for i in range(5):
                     s = mix(-h + 2, h - 2, i / 4)
                     k.turned(P["grey"], [(0.9, 1.4), (0.9, 2.2), (0.6, 2.4), (0.6, 3.2), (0.95, 3.4), (0.5, 3.7), (0.5, 4.3), (0.85, 4.5), (0.4, 4.8), (0.4, 5.4), (0.7, 5.6), (0.05, 7)], 8, F(s, 0, -1.6))
-    wall_hall(k, P, (0, 0), 17, 11, 2.8, 16, 5, 0, 2.6, "white", 3, 3.6)
-    thai_roof(k, P, (0, 0), 23.5, 15.4, 16.4, 14, 3, "orange", "green", "gold", 0, 2.0)
+    wall_hall(k, P, (0, 0), 17, 11, 2.8, 17.6, 5, 0, 2.6, "white", 3, (23.5, 3, 2.0))
+    thai_roof(k, P, (0, 0), 23.5, 15.4, 18.0, 14, 3, "orange", "green", "gold", 0, 2.0)
     for ax, az, half, far in ((1, 0, 45, 49), (-1, 0, 45, 49), (0, 1, 52, 42.5), (0, -1, 52, 42.5)):
         F = facing(ax * far, az * far, ax, az)
         for p, q in ((-half, -5), (5, half)) if ax else ((-half, half),):
@@ -537,7 +544,7 @@ def traimit():
         k.pipe(P["gold"], [F(s * 4.8, 1.2, 14), F(s * 4.8, 13.4, 0)], 0.3, 6)
     for along in (0, 1):
         thai_roof(k, P, (0, 0), 14.6, 8.6, 18.2, 8.6, 3, "orange", "green", "gold", along, 1.4)
-        wall_hall(k, P, (0, 0), 11, 6, 18, 19, 3, along, False, "white", 1)
+        wall_hall(k, P, (0, 0), 11, 6, 18, 19, 3, along, False, "white", 1, (14.6, 3, 1.4))
     spire(k, P, (0, 0), 5.4, 24.6, 22, 8)
     return k.node("golden-buddha-temple", 5.0, 0.45, 8)
 
@@ -609,18 +616,18 @@ def ananta():
 def democracy():
     # 1940: four concrete wings 24 m high round a turret that carries the constitution in gold on two bowls.
     k = Kit()
-    m, P = stone("demo", 0xD9CBA9), T()
+    m, P = stone("demo", 0xE2DAC6), T()
     k.turned(m, [(20, 0), (20, 0.5), (18.8, 0.5), (18.8, 1.0), (17.6, 1.0), (17.6, 1.5), (0.1, 1.5)], 48)
     for i in range(4):
         t = TAU * (i + 0.5) / 4
         F = facing(math.cos(t) * 12.4, math.sin(t) * 12.4, math.cos(t), math.sin(t))
         # Each wing: tall, thin, its outer edge curving in to the top like a blade.
-        prof = [(3.2, 1.5), (3.4, 6), (3.1, 12), (2.2, 18), (0.6, 22.6), (-0.9, 24), (-1.9, 24), (-2.3, 20), (-2.4, 1.5)]
+        prof = [(3.6, 1.5), (3.6, 9), (3.3, 12.5), (2.6, 16), (1.5, 19.6), (-0.1, 22.8), (-1.9, 25), (-2.3, 24.6), (-2.4, 1.5)]
         for s in (-0.85, 0.85):
             k.poly(m, *[F(s, y, d) for d, y in prof])
         k.grid(m, [[F(s, y, d) for d, y in prof] for s in (-0.85, 0.85)], True, 30)
         for q in (0.5, 1.5, 2.3):
-            k.box(P["grey"], (1.84, 13, 0.16), (0, 5, q), F)
+            k.box(P["grey"], (1.84, 11 - q * 1.6, 0.16), (0, 4, q), F)
         k.box(m, (7.2, 3.0, 1.2), (0, 1.5, -3.2), F)
         k.box(P["grey"], (6.0, 1.8, 0.2), (0, 2.1, -2.5), F)
     k.turned(m, [(5.4, 1.5), (5.4, 2.6), (3.6, 2.8), (3.4, 6.2), (3.9, 6.4), (3.9, 6.9), (1.3, 7.0)], 6, angle=10)
