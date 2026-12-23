@@ -23,7 +23,7 @@ const ASKED_KEY = 'world-drive.loading-asked';
 export function createLoadingBests( { board, visit, load = window.cityLoad } ) {
 
 	const runs = storage( () => JSON.parse( localStorage.getItem( RUNS_KEY ) ) ) ?? {};
-	let boards = null, sending = false, timer = 0, stopped = false, offered = false;
+	let boards = null, sending = false, timer = 0, wait = 0, stopped = false, offered = false;
 	// What this page's runs came to, to say once the city's up: { game, best, rank }.
 	let news = null;
 
@@ -52,11 +52,15 @@ export function createLoadingBests( { board, visit, load = window.cityLoad } ) {
 
 	}
 
+	const again = ms => { wait = Date.now() + ms; timer = setTimeout( () => { wait = 0; flush(); }, ms ); };
+
 	// The runs waiting, one after another.
 	async function flush() {
 
+		// (Told to wait: a game ending or being picked meanwhile doesn't ask again before then.)
+		if ( sending || stopped || Date.now() < wait || ! board.player || ! visit() ) return;
 		clearTimeout( timer );
-		if ( sending || stopped || ! board.player || ! visit() ) return;
+		timer = 0;
 		sending = true;
 		let posted = false;
 		for ( const [ game, run ] of waiting() ) {
@@ -73,9 +77,9 @@ export function createLoadingBests( { board, visit, load = window.cityLoad } ) {
 				if ( answer.body.isNewBest && ( ! news || answer.body.rank <= news.rank ) ) news = answer.body;
 
 			} else if ( answer.status === 400 ) run.by = id;	// (one the board won't take: not tried again)
-			else if ( answer.status === 429 && answer.retryAfter <= 60 ) { timer = setTimeout( flush, answer.retryAfter * 1000 ); break; }
+			else if ( answer.status === 429 && answer.retryAfter <= 60 ) { again( answer.retryAfter * 1000 ); break; }
 			else if ( answer.status === 403 || answer.status === 429 ) { stopped = true; break; }
-			else { timer = setTimeout( flush, 30000 ); break; }
+			else { again( 30000 ); break; }
 
 		}
 
@@ -176,7 +180,7 @@ export function createLoadingBests( { board, visit, load = window.cityLoad } ) {
 	fetchBoards();
 	return {
 		// There's a visit now, or a player (or another one).
-		changed() { stopped = false; showForm(); flush(); fetchBoards(); },
+		changed() { stopped = false; wait = 0; showForm(); flush(); fetchBoards(); },
 		get runs() { return runs; },
 	};
 

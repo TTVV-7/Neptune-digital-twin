@@ -41,6 +41,9 @@ export const HOUR = 3600 * 1000;
 // Drift course (arena-rules.js), searched on the game's own heights (body-height.js): no step
 // steeper than 1.4°, 2 m from its lowest to highest.
 export const COLONY = { world: 'mars', lat: 18.4812, lon: 77.56142 };
+// The ride you haul ore in there (mars-colony.js's COLONY_TRUCK). Not one the pickers offer, so not in
+// catalog.js: the boards take its runs (worker/drive/scores.js), the rooms show another in its place.
+export const ORE_TRUCK = { id: 'colony-ore-truck', name: 'Mars ore hauler' };
 // The grid: SIZE cells a side, each CELL m square, the colony's middle at its middle; x counts east,
 // y north, from its south-west cell (0, 0).
 export const GRID = { size: 10, cell: 14 };
