@@ -2142,6 +2142,123 @@ def tokyo_trim( col, rng ):
 	C.paint( steel, 0, W, 0.02, 0.05, 0.004 )
 
 
+def south_beach( col, rng ):
+
+	"""Miami Beach's hotels of the thirties: smooth painted stucco, wide steel casements with bars across, a ledge over them
+	to shade them (an "eyebrow"), three stripes. (Its street fronts are built out by fronts-miami.js.)"""
+	c, white = g[ 'render' ], g[ 'whiteframe' ]
+	if col in ( 'ground', 'entrance' ):
+		o = ( 0.5, 3.1, 0 if col == 'entrance' else 0.55, 2.55 )
+		hole_wall( c, [ o ] )
+		frame( *o, white, g[ 'shopglass' ], 0.22, 0.06, 4 if col == 'entrance' else 3, ( 0.75, 1.35, 1.95 ) if col != 'entrance' else ( 2.1, ) )
+		C.paint( white, 0.2, 3.4, 2.68, 2.84, 0.75 )
+		if col == 'entrance':
+			for x in ( 0.36, 3.24 ):
+				C.paint( g[ 'aflat' ], x - 0.12, x + 0.12, 0, 2.68, 0.1 )
+		C.paint( g[ 'aflat' ], 0, W, 0, 0.32, 0.05 )
+		return
+	if col == 'upper2':
+		# A round window between three flutes, on some bays.
+		hole_wall( c, [ ( 0.45, 1.35, 0.95, 2.45 ) ] )
+		frame( 0.45, 1.35, 0.95, 2.45, white, g[ 'pane' ], 0.14, 0.05, 1, ( 1.32, 1.7, 2.08 ) )
+		mid, at, r = 2.55, 1.72, 0.44
+		s = C.span( mid - r, mid + r, at - r, at + r )
+		C.paint( g[ 'pane' ], mid - r, mid + r, at - r, at + r, 0.02, lambda u, v: np.hypot( u - mid, v - at ) < r )
+		C.paint( white, mid - r - 0.12, mid + r + 0.12, at - r - 0.12, at + r + 0.12, 0.08, lambda u, v: np.abs( np.hypot( u - mid, v - at ) - r - 0.03 ) < 0.075 )
+		C.paint( white, mid - 0.025, mid + 0.025, at - r, at + r, 0.05 )
+		C.paint( white, mid - r, mid + r, at - 0.025, at + 0.025, 0.05 )
+		C.paint( white, 0.3, 1.5, 2.55, 2.68, 0.5 )
+	else:
+		o = ( 0.5, 3.1, 0.9, 2.42 )
+		hole_wall( c, [ o ] )
+		frame( *o, white, g[ 'pane' ], 0.14, 0.05, 3, ( 1.28, 1.66, 2.04 ) )
+		block( 0.42, 3.18, 0.84, 0.91, - 0.08, 0, white, 'drip' )
+		C.paint( white, 0, W, 2.54, 2.67, 0.55 )
+	for i in range( 3 ):
+		C.paint( g[ 'aflat' ], 0, W, 0.14 + i * 0.15, 0.21 + i * 0.15, 0.03 )
+	if col == 'top':
+		C.paint( c, 0, W, 2.86, H, 0.06 )
+		C.paint( white, 0, W, 3.08, H, 0.14 )
+
+
+def miami_condo( col, rng ):
+
+	"""The towers along the bay and the beach: a white balcony right across every floor, a rail of clear glass, glass from
+	floor to ceiling in its shade. Below, the garage floors behind their screens."""
+	c = k( 'tpaint', '#f6f5f1', pattern = 'render', tint = 1 )
+	pane, clear = k( 'baypane', '#46626c', glass = 1 ), k( 'bayrail', '#a9c9cf', glass = 0.5 )
+	if col == 'ground':
+		C.paint( c, 0, W, 0, H, 0 )
+		s = C.span( 0.15, 3.45, 0.5, 2.85 )
+		C.h[ s ] = - 0.5
+		C.paint( g[ 'dark' ], 0.15, 3.45, 0.5, 2.85, - 0.45 )
+		for i in range( 12 ):
+			C.paint( c, 0.2 + i * 0.275, 0.32 + i * 0.275, 0.5, 2.85, 0.02 )
+		return
+	if col == 'entrance':
+		hole_wall( c, [ ( 0.2, 3.4, 0, 2.9 ) ], depth = 0.6 )
+		frame( 0.2, 3.4, 0, 2.9, g[ 'steel' ], g[ 'shopglass' ], 0.4, 0.06, 4, ( 2.3, ) )
+		C.paint( c, 0, W, 2.72, 2.94, 1.5 )
+		return
+	C.paint( g[ 'render' ], 0, W, 0, H, - 1.3 )
+	C.paint( pane, 0.1, 3.5, 0.14, 2.86, - 1.28 )
+	for x in ( 0.1, 0.95, 1.8, 2.65, 3.44 ):
+		C.paint( g[ 'whiteframe' ], x, x + 0.055, 0.14, 2.86, - 1.23 )
+	C.paint( c, 0, W, 2.9, H, 0.06 )
+	C.paint( c, 0, W, 0, 0.12, 0.06 )
+	C.paint( clear, 0, W, 0.14, 1.14, 0.0 )
+	C.paint( g[ 'steel' ], 0, W, 1.14, 1.19, 0.03 )
+	for x in ( 0.02, 1.2, 2.4 ):
+		C.paint( g[ 'steel' ], x, x + 0.03, 0.12, 1.16, 0.025 )
+	if col == 'upper2':
+		C.paint( c, - 0.12, 0.12, 0, H, 0.05 )
+		C.paint( c, 3.48, 3.72, 0, H, 0.05 )
+
+
+def miami_trim( col, rng ):
+
+	"""Not a wall: what Miami's street fronts are dressed with (fronts-miami.js). A hotel's bar open to its terrace, a shop
+	with a striped blind, a warehouse's roller door, a hotel's lit lobby, a screen of pierced blocks."""
+	c, white = g[ 'render' ], g[ 'whiteframe' ]
+	if col == 'ground':
+		hole_wall( c, [ ( 0.12, 3.48, 0, 2.75 ) ], depth = 0.6 )
+		frame( 0.12, 3.48, 0, 2.75, white, g[ 'shopglass' ], 0.3, 0.06, 4, ( 2.1, ) )
+		for i in range( 4 ):
+			C.paint( g[ 'aflat' ], 0.3 + i * 0.84, 0.32 + i * 0.84 + 0.3, 0.12, 1.0, - 0.2 )
+		C.paint( white, 0, W, 2.85, 3.0, 0.06 )
+		return
+	if col == 'upper':
+		hole_wall( c, [ ( 0.2, 3.4, 0, 2.7 ) ] )
+		C.paint( g[ 'dark_trim' ], 0.2, 3.4, 0, 0.35, - 0.06 )
+		frame( 0.2, 3.4, 0.35, 2.7, white, g[ 'shopglass' ], 0.2, 0.06, 3, ( 2.2, ) )
+		for i in range( 11 ):
+			awning( 0.08 + i * 0.313, 0.08 + ( i + 1 ) * 0.313, 2.2, 2.72, 0.9, g[ 'aflat' ] if i % 2 else g[ 'white' ] )
+		return
+	if col == 'upper2':
+		hole_wall( c, [ ( 0.25, 3.35, 0, 2.9 ) ], depth = 0.35 )
+		for i in range( 19 ):
+			C.paint( g[ 'steel' ], 0.25, 3.35, i * 0.152, i * 0.152 + 0.14, lambda u, v, z = i * 0.152: - 0.2 + 0.03 * np.sin( ( v - z ) / 0.14 * 3.14 ) )
+		C.paint( g[ 'dark_trim' ], 0.2, 0.28, 0, 2.95, 0.03 )
+		C.paint( g[ 'dark_trim' ], 3.32, 3.4, 0, 2.95, 0.03 )
+		return
+	if col == 'entrance':
+		lamp = k( 'lobby', '#ffd9a0' )
+		hole_wall( c, [ ( 0.3, 3.3, 0, 2.85 ) ], depth = 0.9 )
+		frame( 0.3, 3.3, 0, 2.85, white, g[ 'shopglass' ], 0.5, 0.07, 4, ( 2.25, ) )
+		for x in ( 0.75, 2.75 ):
+			C.paint( lamp, x, x + 0.1, 1.2, 1.9, - 0.1 )
+		for i in range( 3 ):
+			C.paint( g[ 'aflat' ], 0, W, 2.92 + i * 0.09, 2.96 + i * 0.09, 0.05 )
+		return
+	C.paint( g[ 'dark' ], 0, W, 0, H, - 0.4 )
+	n = 9
+	step = W / n
+	for i in range( - 1, n + 1 ):
+		for j in range( 9 ):
+			x, z = ( i + 0.5 ) * step, ( j + 0.5 ) * H / 8
+			C.paint( c, x - step / 2, x + step / 2, z - 0.2, z + 0.2, 0.0, lambda u, v, x = x, z = z: ( np.abs( u - x ) > 0.165 ) | ( np.abs( v - z ) > 0.165 ) | ( np.abs( np.hypot( u - x, v - z ) - 0.13 ) < 0.025 ) )
+
+
 NEW = {
 	'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
 	'georgian': lambda col, rng: terrace( col, rng, True ), 'tenement': tenement, 'deco': deco, 'loft': loft, 'japan_flats': japan_flats,
@@ -2151,6 +2268,7 @@ NEW = {
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
 	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
 	'point_tower': point_tower, 'balcony_bands': balcony_bands, 'tokyo_office': tokyo_office, 'tokyo_trim': tokyo_trim,
+	'south_beach': south_beach, 'miami_condo': miami_condo, 'miami_trim': miami_trim,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -2167,7 +2285,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
-for style in ( 'tokyo_office', 'tokyo_trim' ):
+for style in ( 'tokyo_office', 'tokyo_trim', 'south_beach', 'miami_trim' ):
 	COLUMNS[ style ].append( 'top' )
 
 

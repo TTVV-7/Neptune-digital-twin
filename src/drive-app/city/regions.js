@@ -240,7 +240,7 @@ export const REGIONS = {
 		offices: [ 'glass_fins', 'glass_banded', 'concrete_office', 'glass_blue', 'tokyo_office' ], towers: [ 'japan_flats', 'japan_flats', 'glass_fins', 'japan_flats' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office', 'japan_flats' ], low: [ 'japan_flats', 'japan_flats', 'tokyo_office', 'japan_flats' ],
 		shop: [ 'tokyo_office', 'tokyo_office', 'japan_flats' ], house: [ 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_banded', 'glass_blue' ],
 		paint: { japan_flats: [ '#e8e3d9', '#d9cdb8', '#a9745c', '#dcdad4', '#bfae98', '#928c86', '#f0ede5', '#9c8574', '#e3d6c3', '#c7c4be', '#8a5a48', '#efe9dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#bdb4a7', '#ebe8e2', '#93979a', '#ab9f90', '#7d6a5e', '#e2ddd0', '#6e7377', '#d2cfc8' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580', '#f0ede6', '#6f665e' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
-		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 7.6, broad: 1.55, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
+		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 7.6, broad: 1.55, pools: 900, ramps: false, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
 	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {

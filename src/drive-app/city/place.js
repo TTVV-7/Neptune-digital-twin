@@ -1310,6 +1310,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
+		// (Down to a garage under a building: where the ground's hardly over the sea, its ramp would be full of it.)
+		if ( tunnel && kind === 'service' && part_?.ramps === false ) continue;
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)

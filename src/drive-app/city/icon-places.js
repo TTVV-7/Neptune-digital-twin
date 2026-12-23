@@ -69,7 +69,7 @@ export const ICON_PLACES = [
 	{ id: 'sensoji', lat: 35.714736, lon: 139.79675, far: 100, reach: 40, heading: 185.8, size: [ 56, 46 ], clear: [ - 24, - 24, 30, 24 ], stand: [ 75, 0 ], open: 14, flat: true },
 	{ id: 'sensoji-pagoda', lat: 35.714102, lon: 139.796035, far: 90, reach: 14, heading: 96.2, size: [ 18, 18 ], clear: [ - 9, - 9, 9, 9 ] },
 	{ id: 'hozomon', lat: 35.713934, lon: 139.796656, far: 80, reach: 19, heading: 184.4, size: [ 14, 26 ], clear: [ - 9, - 14, 9, 14 ] },
-	{ id: 'kaminarimon', lat: 35.711133, lon: 139.796369, far: 60, reach: 12, heading: 184.9, size: [ 9, 15 ], clear: [ - 7, - 9, 7, 9 ], stand: [ 34, - 4 ], open: 12 },
+	{ id: 'kaminarimon', lat: 35.711133, lon: 139.796369, far: 60, reach: 12, heading: 184.9, size: [ 9, 15 ], clear: [ - 7, - 9, 7, 24 ], stand: [ 34, - 4 ], open: 12 },
 	{ id: 'tokyo-station', lat: 35.681245, lon: 139.765976, far: 200, reach: 160, heading: 287.1, size: [ 50, 320 ], clear: [ - 20, - 150, 20, 150 ], stand: [ 165, 6 ], open: 30, flat: true },
 	{ id: 'tocho', lat: 35.689502, lon: 139.691711, far: 260, reach: 62, heading: 78.9, size: [ 54, 118 ], clear: [ - 26, - 58, 26, 58 ] },
 	{ id: 'cocoon-tower', lat: 35.691594, lon: 139.696941, far: 240, reach: 26, heading: 0, size: [ 48, 48 ], clear: [ - 16, - 16, 16, 16 ] },

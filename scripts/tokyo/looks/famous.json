@@ -1139,5 +1139,37 @@
 "style": "glass_fins",
 "wall": "#c9d4d8",
 "glass": "silver"
+},
+{
+"id": "184eb749-9383-4810-b4b6-5939ff0ded39",
+"name": "Marunouchi ventilation tower, south",
+"at": [
+35.680926,
+139.765309
+],
+"style": "concrete_office",
+"wall": "#8a7566",
+"height": 12
+},
+{
+"id": "1ee8d52a-13af-4e20-8d44-cd2dc7d1f013",
+"name": "Marunouchi ventilation tower, north",
+"at": [
+35.682084,
+139.765377
+],
+"style": "concrete_office",
+"wall": "#8a7566",
+"height": 12
+},
+{
+"id": "c41f72f3-b873-486e-9de4-df04b3cfe94d",
+"name": "Marunouchi plaza pavilion",
+"at": [
+35.680659,
+139.764703
+],
+"style": "glass_banded",
+"height": 5
 }
 ]
