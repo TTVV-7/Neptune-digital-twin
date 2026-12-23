@@ -743,13 +743,17 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 						shape = 'gabled';
 
 					}
-					if ( area < 0.72 * box || short > 17 && ! part ) shape = part ? null : 'skirt';
+					// (A hip over a whole block's courtyards would be a great tent: it goes round the edge.)
+					if ( area < 0.72 * box || short > 17 && ! part ) shape = part ? null : 'skirt'; else if ( shape === 'hipped' && short > 55 ) shape = 'tent';
 
 				}
 				// (Too wide for a roof of tiles round it to be more than a rim: flat, as such blocks are.)
 				if ( shape === 'skirt' && short > 26 && ! ROOF_SHAPES[ p.roof_shape ] ) shape = null;
+				const tent = shape === 'tent';
+				if ( tent ) shape = 'skirt';
 				if ( shape === 'mansard' && ( top - floor < 9 || colour[ 0 ] === '#' && ! roofHex( p.roof_color ) && region !== 'paris' && region !== 'france' ) ) { shape = 'hipped'; if ( area < 0.72 * box ) shape = 'skirt'; }
 				let high = ! shape ? 0 : shape === 'mansard' ? 3 : shape === 'skirt' ? Math.min( 3.8, pitch * Math.min( 5, short * 0.42 ) ) : Number.isFinite( p.roof_height ) ? p.roof_height : shape === 'dome' ? short * 0.5 : shape === 'skillion' ? Math.min( 2.5, short * 0.2 ) : Math.min( 6, short * 0.5 * pitch );
+				if ( tent ) high = Math.min( 7, p.roof_height || 5 );
 				if ( measured && ( shape === 'gabled' || shape === 'hipped' ) ) high = measured[ 2 ];
 				high = Math.min( high, ( top - floor ) * ( part && Number.isFinite( p.roof_height ) ? 1 : 0.55 ) );
 				if ( shape && ( shape === 'dome' || shape === 'skirt' || shape === 'mansard' || area >= 0.72 * box ) ) roof = [ shape, Math.round( high * 10 ), shape === 'mansard' ? ( colour === 'zinc' || colour === 'slate' ? colour : h % 3 ? 'zinc' : 'slate' ) : colour[ 0 ] === '#' ? colour : '#5a5f66', turn, pitch ];

@@ -156,7 +156,7 @@ export const REGIONS = {
 	london: {
 		bank: 4.6, even: 50, clearance: 8.5, short: true, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'glass_fins' ], towers: [ 'slabs', 'balcony_tower', 'slabs', 'tower_rails', 'concrete_office' ], mid: [ 'ldn_mansion', 'concrete_office', 'loft', 'slabs', 'ldn_mansion' ],
 		low: [ 'ldn_villa', 'ldn_brick', 'ldn_villa', 'ldn_mansion', 'ldn_villa' ], shop: [ 'ldn_brick', 'ldn_villa', 'ldn_brick' ], house: [ 'ldn_villa', 'ldn_villa', 'ldn_villa', 'ldn_villa', 'house_stucco' ], brick: [ 'ldn_brick', 'ldn_villa' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
-		also: [ 'ldn_trim', 'ldn_stucco', 'portland', 'granite', 'glass_dark', 'house_brick' ], without: [ 'metal_panel' ],
+		also: [ 'ldn_trim', 'ldn_stucco', 'portland', 'granite', 'glass_dark', 'house_brick', 'castle' ], without: [ 'metal_panel' ],
 		paint: { ldn_stucco: [ '#f4f0e6', '#f1ecdf', '#f6f3ea', '#ede7d8', '#f3eee2' ], ldn_brick: [ '#c0a273', '#b3956a', '#a98c66', '#c8ab7d', '#9f8763', '#b89a72', '#8a6a50', '#a4503a' ], ldn_villa: [ '#b3956a', '#a4503a', '#c0a273', '#97462f', '#a98c66', '#b05c43', '#b89a72', '#8f5a48' ],
 			ldn_mansion: [ '#a4503a', '#97462f', '#b05c43', '#9c4a36', '#a85540', '#b3956a' ], portland: [ '#e6dfcf', '#ddd6c6', '#ece6d8', '#d6cebc', '#e2dac8' ], loft: [ '#b3956a', '#a98c66', '#a4503a', '#8a6a50', '#e2dac8', '#c0a273' ], house_stucco: [ '#efeae0', '#e6dfd0', '#dcd8d0', '#f2efe8' ], house_brick: [ '#a85f48', '#b3956a', '#9a5642' ],
 			slabs: [ '#cdc8be', '#b9907a', '#d5d2ca', '#a98c72' ], concrete_office: [ '#d3cdc1', '#c4beb2', '#dcd8ce' ], granite: [ '#b7ab9a', '#a8938a', '#c9bfae', '#8f8a86' ] },
