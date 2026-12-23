@@ -103,10 +103,10 @@ export const ICON_PLACES = [
 	{ id: 'colosseum', lat: 41.890257, lon: 12.492357, reach: 98, heading: 113.8 },
 	{ id: 'st-peters', lat: 41.90220, lon: 12.453714, reach: 105, heading: 90, size: [ 246, 164 ], clear: [ - 114, - 84, 112, 84 ], flat: true, stand: [ 390, - 7 ] },
 	{ id: 'st-peters-square', lat: 41.90224, lon: 12.457259, reach: 100, heading: 90, size: [ 176, 236 ], clear: [ - 92, - 122, 90, 122 ], most: 5200, flat: true, stand: [ 152, - 8 ] },
-	{ id: 'rome-pantheon', lat: 41.898629, lon: 12.476829, reach: 42, heading: 356, size: [ 88, 64 ], clear: [ - 40, - 32, 46, 32 ], stand: [ 91, - 13 ] },
+	{ id: 'rome-pantheon', lat: 41.898629, lon: 12.476829, reach: 42, heading: 356, size: [ 88, 64 ], clear: [ - 40, - 32, 46, 32 ], stand: [ 91, - 13 ], open: 11 },
 	{ id: 'castel-sant-angelo', lat: 41.903072, lon: 12.466364, reach: 62, heading: 176, size: [ 126, 122 ], clear: [ - 66, - 64, 66, 64 ], stand: [ 213, 28 ] },
 	{ id: 'vittoriano', lat: 41.89469, lon: 12.483015, reach: 70, heading: 341.6, size: [ 150, 136 ], clear: [ - 62, - 70, 84, 70 ], flat: true, stand: [ 265, 5 ] },
-	{ id: 'trevi-fountain', lat: 41.901221, lon: 12.483194, reach: 26, heading: 160, size: [ 72, 54 ], clear: [ - 19, - 27, 19, 27 ], stand: [ - 41, - 46 ] },
+	{ id: 'trevi-fountain', lat: 41.901221, lon: 12.483194, reach: 26, heading: 160, size: [ 72, 54 ], clear: [ - 19, - 27, 19, 27 ], stand: [ 38, 8, 0, 0 ] },
 	{ id: 'arch-of-constantine', lat: 41.889763, lon: 12.490666, reach: 13, heading: 193, size: [ 10, 28 ], clear: [ - 6, - 14, 6, 14 ], stand: [ 67, 0 ] },
 	{ id: 'arch-of-severus', lat: 41.892834, lon: 12.484738, reach: 12, heading: 126.5, size: [ 14, 25 ], clear: [ - 7, - 13, 7, 13 ] },
 	{ id: 'arch-of-titus', lat: 41.890673, lon: 12.488585, reach: 8, heading: 112, size: [ 8, 15 ], clear: [ - 5, - 9, 5, 9 ] },
@@ -150,6 +150,20 @@ export const ICON_PLACES = [
 	{ id: 'milan-duomo', lat: 45.464186, lon: 9.191612, reach: 78, heading: 0.5, size: [ 90, 157 ], clear: [ - 46, - 80, 46, 80 ], stand: [ - 64, - 258 ] },
 	{ id: 'puerta-de-alcala', lat: 40.419985, lon: - 3.688727, reach: 22, heading: 80, size: [ 13, 44 ], clear: [ - 7, - 22, 7, 22 ], stand: [ - 81, - 3 ] },
 	{ id: 'rua-augusta-arch', lat: 38.708434, lon: - 9.136814, reach: 10, heading: 72.5, size: [ 21, 17 ], clear: [ - 9, - 8, 9, 8 ], stand: [ 0, 74 ] },
+	// More of them (europe_west.py).
+	{ id: 'san-marco', lat: 45.434573, lon: 12.339884, reach: 46, heading: 73, size: [ 92, 64 ], clear: [ - 46, - 27, 30, 33 ], stand: [ - 150, 0 ] },
+	{ id: 'doges-palace', lat: 45.434211, lon: 12.340244, reach: 74, heading: 76.5, size: [ 79, 148 ], clear: [ - 40, - 74, 41, 74 ], stand: [ - 67, - 5, - 34, 36 ] },
+	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 30, - 79 ] },
+	{ id: 'st-stephens-basilica', lat: 47.500814, lon: 19.054025, reach: 46, heading: 81, size: [ 90, 62 ], clear: [ - 45, - 32, 46, 32 ], stand: [ - 189, - 2 ] },
+	{ id: 'vienna-opera', lat: 48.203248, lon: 16.369108, reach: 61, heading: 18.5, size: [ 122, 100 ], clear: [ - 61, - 50, 61, 50 ], stand: [ - 95, 62 ] },
+	{ id: 'riesenrad', lat: 48.216682, lon: 16.395865, reach: 36, heading: 12.5, size: [ 74, 30 ], clear: [ - 34, - 16, 40, 20 ], stand: [ - 34, - 270 ] },
+	{ id: 'metropolis-madrid', lat: 40.418826, lon: - 3.697487, reach: 22, heading: 66.5, size: [ 43, 30 ], clear: [ - 22, - 15, 22, 15 ], stand: [ 119, 36 ] },
+	{ id: 'santa-justa-lift', lat: 38.712118, lon: - 9.139376, reach: 28, heading: 254, size: [ 56, 12 ], clear: [ - 9, - 6, 9, 6 ], stand: [ - 93, 2 ] },
+	{ id: 'dancing-house', lat: 50.075422, lon: 14.414168, reach: 19, heading: 89, size: [ 22, 38 ], clear: [ - 12, - 19, 12, 19 ], stand: [ 2, - 98 ] },
+	{ id: 'st-vitus', lat: 50.090848, lon: 14.400597, reach: 64, heading: 69.5, size: [ 128, 58 ], clear: [ - 64, - 31, 62, 29 ], stand: [ - 130, - 139 ] },
+	{ id: 'amsterdam-centraal', lat: 52.378837, lon: 4.901166, reach: 185, heading: 30, size: [ 184, 370 ], clear: [ - 93, - 190, 93, 180 ], stand: [ - 163, - 48 ], most: 45000 },
+	{ id: 'dam-palace', lat: 52.373145, lon: 4.891335, reach: 41, heading: 1.5, size: [ 82, 68 ], clear: [ - 41, - 35, 41, 35 ], stand: [ - 51, 139 ] },
+	{ id: 'siegessaeule', lat: 52.514543, lon: 13.350119, reach: 15, heading: 265, size: [ 30, 30 ], clear: [ - 16, - 16, 16, 16 ], stand: [ 232, - 6 ] },
 ];
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.

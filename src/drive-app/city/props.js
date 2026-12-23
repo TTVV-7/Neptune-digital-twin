@@ -356,11 +356,17 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
-		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+		const bareMap = mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60;
+		// Where the map has trees enough but not on every street, a street known for them ( `avenues` ), and in towns that line
+		// their wide streets with them ( `lined`, how wide, m ) each of those, still gets its rows wherever none of the map's own stands near.
+		const own_ = new Set(), cellOf = ( e, n ) => Math.floor( e / 9 ) * 8192 + Math.floor( n / 9 );
+		if ( ! bareMap ) each( props.tree, ( e, n ) => own_.add( cellOf( e, n ) ) );
+		const stands = ( e, n ) => { for ( let i = - 9; i < 10; i += 9 ) for ( let k = - 9; k < 10; k += 9 ) if ( own_.has( cellOf( e + i, n + k ) ) ) return true; return false; };
+		if ( ! streetTrees && ! city.trees && look.gap ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
-			if ( ! own && hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
+			if ( ! own && ( bareMap ? hash < ( look.bare ?? 0.22 ) : ! ( width >= look.lined ) ) ) return;	// a street with none
 			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
@@ -373,7 +379,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				for ( ; left < length; left += gap * ( 0.85 + random() * 0.3 ) ) for ( const side of [ - 1, 1 ] ) {
 
 					const e = ax + ux * left + uy * side * off, n = ay + uy * left - ux * side * off;
-					if ( onWalk && ! onWalk( e, n ) || known( e, n ) ) continue;
+					if ( onWalk && ! onWalk( e, n ) || known( e, n ) || own_.size && stands( e, n ) ) continue;
 					put( kind, e, n, random() * 6.28, onStreet( kind ) );
 
 				}

@@ -9,7 +9,7 @@ import { regionAt } from './regions.js';
 // where the parks are woods; gap: metres between the street trees made up where the map has
 // none; bare: how many of the streets have none at all (0.22 otherwise); small: how big a street's trees
 // are beside the models' own size; avenues: streets with trees of their own ([ latitude, longitude, ... ] along the
-// middle, metres to each side, a [ kind, share ] list), planted from end to end; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
+// middle, metres to each side, a [ kind, share ] list), planted from end to end; lined: how wide a street has to be (m) to have its rows even where the map has trees, but none on it; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
 export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
@@ -142,10 +142,10 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {
 		name: 'Dry-summer coast',
-		street: olives ? [ [ 'maple', 0.6 ], [ 'umbrella', 0.12 ], [ 'cypress', 0.08 ], [ 'olive', 0.08 ], [ 'palm', 0.12 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
+		street: olives ? [ [ 'plane', 0.62 ], [ 'umbrella', 0.1 ], [ 'cypress', 0.05 ], [ 'olive', 0.09 ], [ 'palm', 0.14 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
 		park: olives ? [ [ 'maple', 0.28 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.14 ], [ 'oak', 0.08 ], [ 'palm', 0.08 ] ] : [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
 		forest: olives ? [ [ 'oak', 0.4 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.08 ], [ 'pine', 0.1 ] ] : [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
-		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62,
+		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62, ...( olives ? { gap: 14, lined: 9 } : {} ),
 		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7 },
 	};
 	if ( far > 56 || high ) return {
@@ -157,7 +157,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	if ( far > 35 ) return {
 		name: 'Temperate',
 		// (Europe's towns plant planes and limes.)
-		...( lon > - 11 && lon < 32 ? { street: [ [ 'plane', 0.34 ], [ 'linden', 0.36 ], [ 'maple', 0.24 ], [ 'cherry', 0.06 ] ], park: [ [ 'linden', 0.26 ], [ 'maple', 0.3 ], [ 'oak', 0.2 ], [ 'plane', 0.1 ], [ 'birch', 0.08 ], [ 'cherry', 0.03 ], [ 'fir', 0.03 ] ] }
+		...( lon > - 11 && lon < 32 ? { street: [ [ 'plane', 0.34 ], [ 'linden', 0.36 ], [ 'maple', 0.24 ], [ 'cherry', 0.06 ] ], park: [ [ 'linden', 0.26 ], [ 'maple', 0.3 ], [ 'oak', 0.2 ], [ 'plane', 0.1 ], [ 'birch', 0.08 ], [ 'cherry', 0.03 ], [ 'fir', 0.03 ] ], lined: 11 }
 			: { street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.55 ], [ 'oak', 0.15 ], [ 'birch', 0.1 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ] } ),
 		forest: raised > 900 ? [ [ 'fir', 0.35 ], [ 'spruce', 0.2 ], [ 'pine', 0.1 ], [ 'maple', 0.2 ], [ 'birch', 0.1 ], [ 'cedar', 0.05 ] ]
 			: [ [ 'maple', 0.35 ], [ 'oak', 0.25 ], [ 'birch', 0.12 ], [ 'aspen', 0.06 ], [ 'fir', 0.12 ], [ 'pine', 0.08 ], [ 'cherry', 0.02 ] ],
