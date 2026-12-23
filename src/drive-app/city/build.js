@@ -5,6 +5,7 @@ import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
 import { signsMaterial as miamiSigns } from './miami-signs.js';
 import { signsMaterial as indiaSigns } from './india-signs.js';
+import { ASIA_SIGNS } from './asia-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
@@ -392,7 +393,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...ASIA_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );

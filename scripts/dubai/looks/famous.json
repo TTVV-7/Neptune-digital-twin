@@ -1,0 +1,62 @@
+[
+{
+"id": "dubai-0",
+"name": "Address Downtown",
+"at": [
+25.194331,
+55.278629
+],
+"style": "miami_condo",
+"wall": "#e9e0cc"
+},
+{
+"id": "dubai-1",
+"name": "Princess Tower",
+"at": [
+25.088645,
+55.14677
+],
+"style": "miami_condo",
+"wall": "#e3d2b0"
+},
+{
+"id": "dubai-2",
+"name": "Atlantis The Royal",
+"at": [
+25.138252,
+55.127774
+],
+"style": "miami_condo",
+"wall": "#efe9dc"
+},
+{
+"id": "dubai-3",
+"name": "Rolex Tower",
+"at": [
+25.209843,
+55.275382
+],
+"style": "glass_dark",
+"wall": "#2f4a48"
+},
+{
+"id": "dubai-4",
+"name": "Almas Tower",
+"at": [
+25.069118,
+55.141111
+],
+"style": "glass_blue",
+"wall": "#9fb4bf"
+},
+{
+"id": "dubai-5",
+"name": "Marriott Harbour",
+"at": [
+25.087928,
+55.145992
+],
+"style": "miami_condo",
+"wall": "#e6d9c0"
+}
+]
