@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DoubleSide, HalfFloatType, DataUtils, LinearFilter, MathUtils, Matrix4, Mesh, NearestFilter, NoBlending, NoToneMapping, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DepthTexture, DoubleSide, HalfFloatType, DataUtils, LinearFilter, MathUtils, Matrix4, Mesh, NearestFilter, NoBlending, NoToneMapping, OrthographicCamera, PlaneGeometry, RedFormat, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import './pipes.css';
 import { GRADE } from './grade.js';
 import { KINDS, awayFrom, covers, fromSpot, readPipes, squaresNear, widthOf, wordsOf } from './pipes-data.js';
@@ -311,7 +311,7 @@ export function createPipes( { renderer, scene, camera, driver, game, hud, small
 		const target = new WebGLRenderTarget( 4, 4, { type: HalfFloatType, samples, depthTexture: new DepthTexture( 4, 4, UnsignedIntType ) } );
 		target.depthTexture.minFilter = target.depthTexture.magFilter = NearestFilter;
 		const under = new WebGLRenderTarget( 4, 4, { type: HalfFloatType, samples: small ? 2 : 4 } );
-		const uniforms = { picture: { value: target.texture }, depth: { value: target.depthTexture }, pipes: { value: under.texture }, heights: { value: null }, box: { value: ground.box }, back: { value: new Matrix4() }, eye: { value: new Vector3() }, exposure: { value: 1 }, share: { value: 0 } };
+		const uniforms = { picture: { value: target.texture }, depth: { value: target.depthTexture }, pipes: { value: under.texture }, heights: { value: null }, box: { value: ground.box }, back: { value: new Matrix4() }, eye: { value: new Vector3() }, exposure: { value: 1 }, share: { value: 0 }, lens: { value: new Vector2() } };
 		const quad = new Scene();
 		const mesh = new Mesh( new PlaneGeometry( 2, 2 ), new ShaderMaterial( {
 			uniforms, depthTest: false, depthWrite: false, toneMapped: false,
@@ -324,7 +324,9 @@ export function createPipes( { renderer, scene, camera, driver, game, hud, small
 				uniform mat4 back;
 				uniform vec3 eye;
 				uniform float exposure, share;
+				uniform vec2 lens;
 				${ GRADE }
+				float greyAt( vec2 where ) { return dot( cityGrade( texture2D( picture, where ).rgb * exposure ), vec3( 0.2126, 0.7152, 0.0722 ) ); }
 				void main() {
 					float d = texture2D( depth, at ).r;
 					vec4 w = back * vec4( vec3( at, d ) * 2.0 - 1.0, 1.0 );
@@ -339,7 +341,16 @@ export function createPipes( { renderer, scene, camera, driver, game, hud, small
 					float grey = dot( day, vec3( 0.2126, 0.7152, 0.0722 ) );
 					// What stands on it goes quiet; the ground turns to dark glass, its paint still there to steer by.
 					vec3 quiet = mix( vec3( grey ) * vec3( 0.62, 0.76, 1.0 ), day, 0.45 ) * 0.62;
-					vec3 glass = vec3( 0.006, 0.012, 0.027 ) + vec3( 0.42, 0.55, 0.78 ) * ( 0.07 * grey + 0.55 * smoothstep( 0.42, 0.8, grey ) );
+					// (Paint's a thin bright line, darker 35 cm to both sides: a sunny sidewalk's as bright, and isn't.)
+					float paint = 0.0;
+					if ( open > 0.0 && grey > 0.3 ) {
+
+						vec2 side = vec2( 0.35 * lens.x / away, 0.0 ), ahead = vec2( 0.0, 0.35 * lens.y * clamp( ( eye.y - w.y ) / away, 0.05, 1.0 ) / away );
+						float around = min( max( greyAt( at + side ), greyAt( at - side ) ), max( greyAt( at + ahead ), greyAt( at - ahead ) ) );
+						paint = smoothstep( 0.3, 0.6, grey ) * smoothstep( 0.08, 0.25, grey - around );
+
+					}
+					vec3 glass = vec3( 0.006, 0.012, 0.027 ) + vec3( 0.42, 0.55, 0.78 ) * ( 0.07 * grey + 0.5 * paint );
 					vec4 below = texture2D( pipes, at );
 					glass = glass * ( 1.0 - 0.82 * below.a ) + below.rgb;
 					gl_FragColor = vec4( mix( day, mix( quiet, glass, open ), share ), 1.0 );
@@ -371,6 +382,7 @@ export function createPipes( { renderer, scene, camera, driver, game, hud, small
 			uniforms.heights.value = ground.texture;
 			uniforms.back.value.multiplyMatrices( camera.matrixWorld, camera.projectionMatrixInverse );
 			uniforms.eye.value.copy( camera.position );
+			uniforms.lens.value.set( camera.projectionMatrix.elements[ 0 ], camera.projectionMatrix.elements[ 5 ] ).multiplyScalar( 0.5 );
 			uniforms.exposure.value = renderer.toneMappingExposure;
 			uniforms.share.value = MathUtils.smoothstep( shown, 0, 1 );
 			renderer.setRenderTarget( null );
