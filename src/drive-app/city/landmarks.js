@@ -41,6 +41,8 @@ const ICONS = [
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 	// Sydney's (scripts/blender/sydney.py).
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
+	// Rome's (scripts/blender/rome.py).
+	'arch-of-constantine', 'arch-of-severus', 'arch-of-titus', 'castel-sant-angelo', 'lateran', 'marcus-aurelius-column', 'pyramid-of-cestius', 'rome-pantheon', 'santa-maria-maggiore', 'st-peters', 'st-peters-square', 'trajans-column', 'trevi-fountain', 'vittoriano',
 ];
 const loading = {};
 

@@ -20,7 +20,6 @@ export const ICON_PLACES = [
 	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10, size: [ 135, 90 ], clear: [ - 70, - 24, 70, 25 ], stand: [ - 309, - 236, - 130, - 40 ] },
 	{ id: 'space-needle', lat: 47.62051, lon: - 122.34928, reach: 26, heading: 0 },
 	{ id: 'cn-tower', lat: 43.64256, lon: - 79.38706, reach: 34, heading: 0 },
-	{ id: 'colosseum', lat: 41.89021, lon: 12.49223, reach: 98, heading: 70 },
 	{ id: 'leaning-tower', lat: 43.72299, lon: 10.39659, reach: 11, heading: 180 },
 	{ id: 'gateway-arch', lat: 38.62470, lon: - 90.18478, reach: 20, heading: 110 },
 	{ id: 'red-steps', lat: 40.75897, lon: - 73.98513, reach: 6, heading: 209 },
@@ -100,6 +99,22 @@ export const ICON_PLACES = [
 	{ id: 'sydney-tower', lat: - 33.870495, lon: 151.208937, far: 420, reach: 14, heading: 0, size: [ 32, 32 ], clear: [ - 13, - 13, 13, 13 ], most: 900, stand: [ - 178, 723 ] },
 	{ id: 'sydney-town-hall', lat: - 33.873209, lon: 151.206177, far: 120, reach: 50, heading: 6.5, size: [ 58, 98 ], clear: [ - 29, - 49, 29, 49 ], stand: [ 32, 130 ] },
 	{ id: 'st-marys-cathedral', lat: - 33.871243, lon: 151.213406, far: 150, reach: 56, heading: 6.5, size: [ 110, 52 ], clear: [ - 55, - 27, 55, 27 ], stand: [ - 285, 120 ] },
+	// Rome's (scripts/blender/rome.py, but the Colosseum, which is icons.py's).
+	{ id: 'colosseum', lat: 41.890257, lon: 12.492357, reach: 98, heading: 113.8 },
+	{ id: 'st-peters', lat: 41.90220, lon: 12.453714, reach: 105, heading: 90, size: [ 246, 164 ], clear: [ - 114, - 84, 112, 84 ], flat: true },
+	{ id: 'st-peters-square', lat: 41.90224, lon: 12.457259, reach: 100, heading: 90, size: [ 176, 236 ], clear: [ - 92, - 122, 90, 122 ], most: 5200, flat: true },
+	{ id: 'rome-pantheon', lat: 41.898629, lon: 12.476829, reach: 42, heading: 356, size: [ 88, 64 ], clear: [ - 40, - 32, 46, 32 ] },
+	{ id: 'castel-sant-angelo', lat: 41.903072, lon: 12.466364, reach: 62, heading: 176, size: [ 126, 122 ], clear: [ - 66, - 64, 66, 64 ] },
+	{ id: 'vittoriano', lat: 41.89469, lon: 12.483015, reach: 70, heading: 341.6, size: [ 150, 136 ], clear: [ - 62, - 70, 84, 70 ], flat: true },
+	{ id: 'trevi-fountain', lat: 41.901221, lon: 12.483194, reach: 26, heading: 160, size: [ 72, 54 ], clear: [ - 19, - 27, 19, 27 ] },
+	{ id: 'arch-of-constantine', lat: 41.889763, lon: 12.490666, reach: 13, heading: 193, size: [ 10, 28 ], clear: [ - 6, - 14, 6, 14 ] },
+	{ id: 'arch-of-severus', lat: 41.892834, lon: 12.484738, reach: 12, heading: 126.5, size: [ 14, 25 ], clear: [ - 7, - 13, 7, 13 ] },
+	{ id: 'arch-of-titus', lat: 41.890673, lon: 12.488585, reach: 8, heading: 112, size: [ 8, 15 ], clear: [ - 5, - 9, 5, 9 ] },
+	{ id: 'trajans-column', lat: 41.895809, lon: 12.484272, reach: 5, heading: 126, size: [ 9, 9 ], clear: [ - 5, - 5, 5, 5 ], far: 90 },
+	{ id: 'marcus-aurelius-column', lat: 41.90088, lon: 12.48000, reach: 5, heading: 90, size: [ 9, 9 ], clear: [ - 5, - 5, 5, 5 ], far: 90 },
+	{ id: 'santa-maria-maggiore', lat: 41.897613, lon: 12.498437, reach: 52, heading: 130.5, size: [ 106, 86 ], clear: [ - 55, - 45, 55, 45 ] },
+	{ id: 'lateran', lat: 41.885727, lon: 12.505623, reach: 70, heading: 77, size: [ 152, 118 ], clear: [ - 77, - 62, 77, 62 ] },
+	{ id: 'pyramid-of-cestius', lat: 41.876449, lon: 12.480853, reach: 17, heading: 24.5, size: [ 32, 32 ], clear: [ - 17, - 17, 17, 17 ] },
 ];
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.
