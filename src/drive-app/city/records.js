@@ -9,17 +9,20 @@
 //   style     and its roof, times 64: 0 as its part of the world has it, 1 flat, 2 gabled, 3 hipped
 //   colour    of `colours`
 //   floor     its floors' height, dm (0 not known)
-const WHERE = { nyc: 'new-york', boroughs: 'new-york' };
-const TILES = { 'new-york': () => import( './looks/new-york-records.js' ) };
+// Where a city says what each building's for and how high it is, not what it looks like (Tokyo), its words have `uses` in
+// place of styles, and it's seven bytes a building: its use for its style, and its height in dm for its colour and a seventh.
+const WHERE = { nyc: 'new-york', boroughs: 'new-york', tokyo: 'tokyo' };
+const TILES = { 'new-york': () => import( './looks/new-york-records.js' ), tokyo: () => import( './looks/tokyo-records.js' ) };
 // (As the city asks: whose they are, which ones, and that they've been worked on.)
 const NEW_YORK = ' · New York\'s records: NYC Open Data (OTI Building Footprints, City Planning PLUTO 26v3, LPC Individual Landmark and Historic District Building Database), Dec 2026, reworked for the game';
-export const RECORDS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK };
-const Z = 14, EACH = 6, NONE = 63;
+const TOKYO = ' · Tokyo\'s building heights, floors and uses: 3D City Model (Project PLATEAU) of Tokyo\'s 23 wards, 2025, Ministry of Land, Infrastructure, Transport and Tourism of Japan (www.mlit.go.jp/plateau), reworked for the game';
+export const RECORDS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK, tokyo: TOKYO };
+const Z = 14, NONE = 63;
 
-// records: [ { x, y (0 to 1), style, colour, roof, floor (m), height (m, 0 as mapped), ring } ]
+// records: [ { x, y (0 to 1), style, colour, roof, floor (m), height (m, 0 as mapped), ring } ], or with `use` for a style and a colour
 export function packRecords( records ) {
 
-	const styles = [], colours = [], heights = [], more = [], at = ( list, v ) => { const i = list.indexOf( v ); return i < 0 ? list.push( v ) - 1 : i; };
+	const uses = records.some( r => r.use ), EACH = uses ? 7 : 6, styles = [], colours = [], heights = [], more = [], at = ( list, v ) => { const i = list.indexOf( v ); return i < 0 ? list.push( v ) - 1 : i; };
 	// (Its commonest colours have a number each; past 256 the rest take the nearest one's.)
 	const often = new Map();
 	for ( const r of records ) if ( r.colour ) often.set( r.colour, ( often.get( r.colour ) ?? 0 ) + 1 );
@@ -29,12 +32,13 @@ export function packRecords( records ) {
 	records.sort( ( a, b ) => twelve( a.y ) - twelve( b.y ) || a.x - b.x ).forEach( ( r, i ) => {
 
 		const x = twelve( r.x ), y = twelve( r.y );
-		body.set( [ x & 255, x >> 8 | ( y & 15 ) << 4, y >> 4, r.style ? at( styles, r.style ) + 64 * ( r.roof ?? 0 ) : NONE, r.colour ? nearest( r.colour ) : 0, Math.round( ( r.floor ?? 0 ) * 10 ) ], i * EACH );
-		if ( r.height ) heights.push( [ i, Math.round( r.height * 10 ) ] );
+		if ( uses ) { const high = Math.round( ( r.height || 0 ) * 10 ); body.set( [ x & 255, x >> 8 | ( y & 15 ) << 4, y >> 4, r.use ? at( styles, r.use ) : NONE, high & 255, Math.round( ( r.floor ?? 0 ) * 10 ), high >> 8 ], i * EACH ); }
+		else body.set( [ x & 255, x >> 8 | ( y & 15 ) << 4, y >> 4, r.style ? at( styles, r.style ) + 64 * ( r.roof ?? 0 ) : NONE, r.colour ? nearest( r.colour ) : 0, Math.round( ( r.floor ?? 0 ) * 10 ) ], i * EACH );
+		if ( r.height && ! uses ) heights.push( [ i, Math.round( r.height * 10 ) ] );
 		if ( r.ring ) more.push( [ i, r.ring.flatMap( q => q.map( v => Math.round( v * 16384 ) ) ) ] );
 
 	} );
-	const words = new TextEncoder().encode( JSON.stringify( { styles, colours, heights, more } ) ), out = new Uint8Array( 4 + words.length + body.length );
+	const words = new TextEncoder().encode( JSON.stringify( { [ uses ? 'uses' : 'styles' ]: styles, colours, heights, more } ) ), out = new Uint8Array( 4 + words.length + body.length );
 	new DataView( out.buffer ).setUint32( 0, words.length, true );
 	out.set( words, 4 );
 	out.set( body, 4 + words.length );
@@ -44,11 +48,12 @@ export function packRecords( records ) {
 
 export function unpackRecords( bytes, tx = 0, ty = 0 ) {
 
-	const long = new DataView( bytes.buffer, bytes.byteOffset ).getUint32( 0, true ), { styles, colours, heights, more } = JSON.parse( new TextDecoder().decode( bytes.subarray( 4, 4 + long ) ) );
-	const out = [];
+	const long = new DataView( bytes.buffer, bytes.byteOffset ).getUint32( 0, true ), { styles, uses, colours, heights, more } = JSON.parse( new TextDecoder().decode( bytes.subarray( 4, 4 + long ) ) );
+	const out = [], EACH = uses ? 7 : 6;
 	for ( let k = 4 + long; k + EACH <= bytes.length; k += EACH ) {
 
 		const style = bytes[ k + 3 ], known = ( style & 63 ) !== NONE;
+		if ( uses ) { out.push( { x: tx + ( bytes[ k ] + ( ( bytes[ k + 1 ] & 15 ) << 8 ) + 0.5 ) / 4096, y: ty + ( ( bytes[ k + 1 ] >> 4 ) + ( bytes[ k + 2 ] << 4 ) + 0.5 ) / 4096, use: known ? uses[ style ] : null, floor: bytes[ k + 5 ], height: ( bytes[ k + 4 ] + ( bytes[ k + 6 ] << 8 ) ) / 10, ring: null } ); continue; }
 		out.push( { x: tx + ( bytes[ k ] + ( ( bytes[ k + 1 ] & 15 ) << 8 ) + 0.5 ) / 4096, y: ty + ( ( bytes[ k + 1 ] >> 4 ) + ( bytes[ k + 2 ] << 4 ) + 0.5 ) / 4096, style: known ? styles[ style & 63 ] : null, colour: known ? colours[ bytes[ k + 4 ] ] : null, roof: style >> 6, floor: bytes[ k + 5 ], height: 0, ring: null } );
 
 	}
