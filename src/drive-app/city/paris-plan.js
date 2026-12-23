@@ -1,3 +1,4 @@
+import { hangPlates, partsOf } from './name-plates.js';
 import { hash } from './new-york-plan.js';
 
 // Where Paris's own street things go (paris-kit.js is what they look like, new-york-kerb.js stands them there):
@@ -7,10 +8,14 @@ import { hash } from './new-york-plan.js';
 
 const RUN = 6.2;	// A run of four posts (paris-kit.js).
 
+// The arrondissements' middles.
+const PARTS = [ [ 48.8626, 2.3363 ], [ 48.8679, 2.3441 ], [ 48.8630, 2.3601 ], [ 48.8543, 2.3576 ], [ 48.8445, 2.3498 ], [ 48.8491, 2.3329 ], [ 48.8563, 2.3121 ], [ 48.8727, 2.3126 ], [ 48.8770, 2.3375 ], [ 48.8760, 2.3607 ],
+	[ 48.8594, 2.3790 ], [ 48.8400, 2.3880 ], [ 48.8283, 2.3625 ], [ 48.8331, 2.3264 ], [ 48.8412, 2.3003 ], [ 48.8637, 2.2769 ], [ 48.8874, 2.3070 ], [ 48.8925, 2.3445 ], [ 48.8871, 2.3822 ], [ 48.8635, 2.4012 ] ].map( ( [ lat, lon ], i ) => [ lat, lon, i ? `${ i + 1 }e Arr` : '1er Arr' ] );
+
 /**
  * @param at new-york-plan.js's own: { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, half, skip, small }
  */
-export function* planParis( { net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, small } ) {
+export function* planParis( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, shop, named } ) {
 
 	const { fountains = [] } = lists;
 	for ( let i = 0; i + 1 < fountains.length; i += 2 ) {
@@ -31,9 +36,13 @@ export function* planParis( { net, corners, rules, lists, listed, put, stand, cl
 	}
 
 	yield;
+	const part = partsOf( city, PARTS ), plates = new Set();
+	let turn = 0;
 	for ( const { sides: [ one, two ], junction, ...corner } of corners ) {
 
+		if ( ++ turn % 24 === 0 ) yield;
 		const main = one.edge.width >= two.edge.width ? one : two, avenue = main.edge.width >= 10.5, r = k => hash( corner.seed, k ), at = { ...corner, sides: [ one, two ], junction };
+		hangPlates( { corner, sides: [ one, two ], share: i => r( 21 + i ) > rules.plates, kind: 'plaque', done: plates, part, named, built, put, shop, high: 3 } );
 		if ( r( 2 ) < rules.bins * ( avenue ? 1 : 0.55 ) ) stand( 'poubelle', at, main, [ 4.4, 5.6, 7 ], 0.65, 0.4, { room: 1.5 } );
 		if ( ! avenue ) continue;
 		if ( r( 11 ) < rules.columns ) stand( `morris${ Math.floor( r( 12 ) * 3 ) }`, at, main, [ 8, 10.5, 13.5 ], 1.25, 1, { room: 3.3 } );
@@ -42,7 +51,6 @@ export function* planParis( { net, corners, rules, lists, listed, put, stand, cl
 	}
 
 	yield;
-	let turn = 0;
 	for ( const edge of net.edges ) {
 
 		if ( edge.bridge || edge.tunnel || edge.length < 26 || edge.width < 3.5 ) continue;

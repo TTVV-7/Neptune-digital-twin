@@ -17,6 +17,7 @@ from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Kit, mix  # noqa: E402
 from mathutils import Vector as Vec  # noqa: E402
 from paris import SIDES, disc, facing, pinnacle, rail, rose, statue, temple_front  # noqa: E402
+from sculpt import someone, steed  # noqa: E402
 from vancouver import glass, oblong, wall  # noqa: E402
 
 
@@ -281,7 +282,7 @@ def parliament():
                 top = [(-q * math.cos(math.pi * j / 12), 11.4 + q * 1.35 * math.sin(math.pi * j / 12)) for j in range(13)]
                 k.pipe(trim, [F(-q, 0, 0.3)] + [F(s, y, 0.3) for s, y in top] + [F(q, 0, 0.3)], 0.16, 4, caps=False)
             for i in range(9):
-                statue(k, trim, F(mix(-6.2, 6.2, i / 8), 19.4, 0.5), 2.6)
+                statue(k, trim, F(mix(-6.2, 6.2, i / 8), 19.4, 0.5), 2.6, triangles=130)
         else:
             k.poly(stone, F(-h, 0), F(h, 0), F(h, 24), F(-h, 24))
         k.box(trim, (2 * h, 0.6, 0.9), (0, 23.4, 0.3), F)
@@ -650,7 +651,7 @@ def buckingham_palace():
     # +x is the east front, down the Mall: 108 m of Portland stone, a rusticated ground floor under tall flat
     # columns, a pediment at its middle over the balcony and one at each end; ranges round a courtyard behind.
     k = Kit()
-    stone, trim = mat("stone", 0xDDD5C3, 0.9), mat("carved", 0xE8E2D3, 0.88)
+    stone, trim = mat("stone", 0xD6CBB7, 0.9), mat("carved", 0xE3DAC8, 0.88)
     old = mat("bp_bath", 0xD9C69C, 0.9)
     pane = glass(0x3B444B)
     lead = mat("bp_roof", 0x7F868B, 0.75, 0.12)
@@ -684,7 +685,18 @@ def buckingham_palace():
         ledge(k, trim, F, s0 - half - 0.3, s0 + half + 0.3, tall - 0.4, 0.5, -0.4, 0.4)
 
     X = 71.5
-    front(facing(X, zc, 1, 0), 54, 23)
+    front(facing(X, zc, 1, 0), 54, 23, tall=21.4)
+    # (As a photo has it: a balustrade along the top between the pediments, an attic of stone behind each of them.)
+    for z0, z1 in ((zc - 40.4, zc - 9.8), (zc + 9.8, zc + 40.4)):
+        G = facing(X, (z0 + z1) / 2, 1, 0)
+        rail(k, trim, G, -(z1 - z0) / 2, (z1 - z0) / 2, 21.4, 1.9, -0.1, 0.62)
+        for i in range(9):
+            k.box(trim, (1.1, 2.3, 0.9), (mix(-(z1 - z0) / 2, (z1 - z0) / 2, i / 8), 21.3, -0.1), G)
+    for z, half, y in ((zc, 11.5, 28.4), (zc - 47, 7.4, 26.2), (zc + 47, 7.4, 26.2)):
+        G = facing(X - 1.2, z, 1, 0)
+        k.box(stone, (2 * half, y - 21, 10), (0, 21, -5), G)
+        k.cornice(trim, G, -half - 0.3, half + 0.3, [(0, y - 1.3), (0.5, y - 0.9), (0.5, y - 0.3), (0, y - 0.2)])
+        k.box(trim, (2 * half - 3, 0.9, 8), (0, y - 0.1, -5), G)
     # The pediments, on columns standing clear of the wall.
     for z, w, n in ((zc, 9.6, 4), (zc - 47, 6.4, 2), (zc + 47, 6.4, 2)):
         F = facing(X + 1.6, z, 1, 0)
@@ -700,8 +712,7 @@ def buckingham_palace():
             for e in (-0.75, 0.75):
                 k.turned(trim, [(0.72, 7.6), (0.62, 8.1), (0.55, 16.9), (0.8, 18.3)], 10, F(s + e, 0, -0.2), angle=40)
         k.cornice(trim, F, -w - 0.3, w + 0.3, [(-1.6, 18.3), (0.7, 18.3), (0.8, 19.4), (1.6, 20.0), (1.6, 20.6), (-1.6, 20.9)], True)
-        k.box(stone, (2 * w, 3.0, 1.8), (0, 20.7, -0.9), F)
-        temple_front(k, stone, trim, F, w - 0.8, 23.2, w * 0.36, 2.6, 0.7)
+        temple_front(k, stone, trim, F, w - 0.4, 20.9, w * 0.44, 2.6, 0.7)
         if n == 4:
             # The balcony, with its red cloth put away.
             k.box(trim, (19, 0.5, 3.2), (0, 7.2, 1.2), F)
@@ -709,12 +720,12 @@ def buckingham_palace():
             for i in range(7):
                 k.box(trim, (0.6, 1.2, 1.8), (mix(-8.8, 8.8, i / 6), 6.0, 0.9), F)
         for e in (-1, 1):
-            statue(k, trim, F(e * w, 23.0, 0), 2.8)
+            k.turned(trim, [(0.5, 20.9), (0.32, 21.6), (0.62, 22.6), (0.3, 23.3), (0.05, 23.9)], 8, F(e * (w + 0.4), 0, 0.4), angle=50) if n == 4 else None
     k.poly(lead, (X, 22.6, zc - 54), (X, 22.6, zc + 54), (49, 22.6, zc + 54), (49, 22.6, zc - 54))
-    slated(k, lead, 51, 69, zc - 52, zc + 52, 22.7, 26.4, 5, "z")
-    for i in range(9):
-        z = zc + (i - 4) * 12
-        k.box(stone, (4.4, 4.2, 1.6), (60, 24.8, z))
+    slated(k, lead, 50, 67, zc - 52, zc + 52, 22.7, 24.6, 5, "z")
+    for i in (-1, 1):
+        z = zc + i * 30
+        k.box(stone, (4.4, 5.0, 3.6), (60, 23.4, z))
         for q in range(5):
             k.turned(mat("bp_pots", 0xB58A5E, 0.9), [(0.26, 29.0), (0.22, 29.9)], 6, (58.4 + q * 0.8, 0, z))
     for s in (-1, 1):
@@ -756,7 +767,8 @@ def buckingham_palace():
 
 
 def victoria_memorial():
-    # White marble at the head of the Mall: the Queen on her throne facing down it, Victory gilded on top.
+    # White marble at the head of the Mall: the Queen on her throne facing down it, Victory gilded on top. A round
+    # podium with basins, a pedestal thick with carved groups, four bronze ones out at the corners.
     k = Kit()
     marble, trim = mat("stone", 0xE9E6DE, 0.75), mat("carved", 0xF1EEE7, 0.72)
     gold = mat("vm_gold", 0xDDAE42, 0.28, 0.8)
@@ -764,24 +776,38 @@ def victoria_memorial():
     water = mat("vm_water", 0x6E99A6, 0.12, 0.1)
     for i in range(4):
         k.turned(marble, [(17.0 - i * 0.6, i * 0.3), (17.0 - i * 0.6, (i + 1) * 0.3), (16.4 - i * 0.6, (i + 1) * 0.3)], 40)
-    k.turned(marble, [(15.2, 1.2), (15.2, 2.2), (14.6, 2.3), (14.6, 1.6)], 40)
-    k.turned(water, [(14.6, 1.9), (9.5, 1.9)], 40)
-    k.turned(marble, [(9.5, 1.2), (9.5, 3.6), (8.9, 3.9), (7.6, 3.9)], 40)
+    k.turned(trim, [(15.4, 1.2), (15.4, 1.5), (15.0, 1.6), (15.0, 2.7), (15.4, 2.8), (15.4, 3.1), (14.5, 3.1), (14.5, 1.6)], 40)
+    k.turned(water, [(14.6, 2.3), (9.5, 2.3)], 40)
+    k.turned(marble, [(9.6, 1.2), (9.6, 1.7), (9.3, 1.8), (9.3, 3.4), (9.7, 3.6), (9.7, 3.9), (7.6, 3.9)], 40)
     k.poly(marble, *[(math.cos(TAU * i / 40) * 7.6, 3.9, math.sin(TAU * i / 40) * 7.6) for i in range(40)])
-    k.box(marble, (6.4, 1.6, 6.4), (0, 3.9, 0))
-    k.box(marble, (4.6, 11.0, 4.6), (0, 5.5, 0), taper=0.86)
-    k.box(trim, (5.2, 0.8, 5.2), (0, 16.3, 0))
-    k.box(marble, (3.2, 1.8, 3.2), (0, 17.1, 0), taper=0.8)
+    for w, y0, y1 in ((9.4, 3.9, 4.5), (8.6, 4.5, 5.1), (7.6, 5.1, 6.6), (7.9, 6.6, 7.0)):
+        k.box(marble, (w, y1 - y0, w), (0, y0, 0))
+    k.box(marble, (4.8, 11.4, 4.8), (0, 7.0, 0), taper=0.88)
+    for w, y0, y1 in ((4.7, 17.6, 18.0), (5.4, 18.0, 18.5), (5.9, 18.5, 19.0), (3.6, 19.0, 21.2), (3.9, 21.2, 21.6)):
+        k.box(trim, (w, y1 - y0, w), (0, y0, 0))
     for ax, az in SIDES:
-        F = facing(ax * 2.4, az * 2.4, ax, az)
-        k.arch(trim, F, -1.5, 1.5, 6.4, 13.4, 0, 1.1, 10.4, 6.8, 0.5, 8, (0.25, 0.3), marble)
-        statue(k, trim, F(0, 6.4, 1.1), 5.2 if ax > 0 else 4.2, wings=ax < 0)
-        statue(k, gold, F(0, 17.2, 0.1), 2.2)
+        F = facing(ax * 2.3, az * 2.3, ax, az)
+        k.arch(trim, F, -1.6, 1.6, 7.0, 14.6, 0, 1.15, 11.4, 7.4, 0.5, 8, (0.25, 0.3), marble)
+        # (A group on each side: one high in the middle, one lower at each hand.)
+        k.box(marble, (3.2, 1.5, 2.2), (0, 6.9, 1.2), F)
+        someone(k, trim, F(0, 8.3, 1.3), 4.6 if ax > 0 else 4.0, triangles=300)
+        for e in (-1, 1):
+            someone(k, trim, F(e * 1.75, 6.9, 1.35), 3.3, triangles=300)
+        for e in (-1, 1):
+            k.turned(trim, [(0.35, 15.4), (0.16, 15.9), (0.42, 16.6), (0.05, 17.4)], 7, F(e * 1.75, 0, 0.1), angle=50)
+        someone(k, gold, F(0, 19.0, 0.5), 2.7, triangles=300)
+        # A bow at each basin's edge, water running from under it.
+        k.box(trim, (2.4, 1.1, 1.6), (0, 2.9, 7.0), F, 0.7)
         a = math.atan2(az, ax) + math.pi / 4
-        k.box(marble, (3.4, 2.8, 3.4), (math.cos(a) * 12.0, 1.2, math.sin(a) * 12.0))
-        statue(k, bronze, (math.cos(a) * 12.0, 4.0, math.sin(a) * 12.0), 3.6)
-    k.ball(gold, 1.0, (0, 19.6, 0))
-    statue(k, gold, (0, 20.4, 0), 5.0, wings=True)
+        x, z = math.cos(a) * 12.6, math.sin(a) * 12.6
+        G = facing(x, z, math.cos(a), math.sin(a))
+        k.box(marble, (4.6, 0.5, 4.2), (0, 1.2, 0), G)
+        k.box(marble, (4.0, 2.7, 3.6), (0, 1.7, 0), G)
+        k.box(trim, (4.5, 0.4, 4.1), (0, 4.4, 0), G)
+        someone(k, bronze, G(-0.75, 4.8, 0.2), 3.7, triangles=300)
+        steed(k, bronze, G(0.95, 4.8, 0.0), 3.1)
+    k.ball(gold, 1.0, (0, 22.4, 0))
+    statue(k, gold, (0, 23.2, 0), 5.2, wings=True)
     return k.node("victoria-memorial", 5.0, 0.5, 24)
 
 
@@ -910,7 +936,7 @@ def westminster_abbey():
         ledge(k, trim, F, -4.4, 4.4, y, 0.24, -0.9, -0.55)
     k.poly(stone, F(-5.6, 33.4), F(5.6, 33.4), F(0, 43.4))
     for i in range(10):
-        statue(k, trim, F(mix(-4.8, 4.8, i / 9), 10.6, 0.5), 1.9)
+        statue(k, trim, F(mix(-4.8, 4.8, i / 9), 10.6, 0.5), 1.9, triangles=150)
     k.box(trim, (11.2, 0.5, 1.3), (0, 10.1, 0.4), F)
     for side in (-1, 1):
         cx, cz, h = X - 5.4, zc + side * 10.4, 5.1
@@ -1282,14 +1308,24 @@ def lion(k, m, at, turn, long=6.2):
     q = long / 6.2
     body = [(-2.7, 0.7, 0.55), (-2.2, 1.0, 0.95), (-1.0, 1.05, 0.95), (0.4, 1.25, 1.0), (1.2, 1.75, 1.05), (1.7, 2.5, 0.95), (2.1, 3.1, 0.7)]
     k.pipe(m, [P(x * q, y * q, 0) for x, y, _ in body], [r * q for *_, r in body], 10)
-    k.ball(m, 0.86 * q, P(2.25 * q, 3.35 * q, 0), (1, 1.05, 0.95), 10, 7)
-    k.ball(m, 0.46 * q, P(2.95 * q, 3.2 * q, 0), (1, 0.8, 0.9), 8, 6)
-    k.ball(m, 1.12 * q, P(1.75 * q, 2.85 * q, 0), (0.8, 1.15, 1.1), 10, 7)
+    # (The mane: a ruff of tufts round the face, thick down the neck and chest. The muzzle long and square under it.)
+    k.ball(m, 1.12 * q, P(1.72 * q, 2.85 * q, 0), (0.85, 1.15, 1.08), 10, 7)
+    for i in range(12):
+        a = i / 12 * math.tau
+        k.ball(m, 0.44 * q, P((2.08 + 0.16 * math.cos(a)) * q, (3.28 + 0.8 * math.cos(a)) * q, 0.78 * math.sin(a) * q), (0.8, 1, 1), 6, 4)
+    for i in range(7):
+        k.ball(m, 0.4 * q, P((2.3 - 0.14 * abs(i - 3)) * q, (2.1 + 0.1 * abs(i - 3)) * q, (i - 3) * 0.27 * q), (0.8, 1.5, 0.9), 6, 4)
+    k.ball(m, 0.68 * q, P(2.45 * q, 3.34 * q, 0), (0.95, 1.05, 0.88), 10, 7)
+    k.ball(m, 0.4 * q, P(2.98 * q, 3.14 * q, 0), (1.05, 0.78, 0.95), 8, 6)
+    k.ball(m, 0.2 * q, P(2.95 * q, 2.86 * q, 0), (1.1, 0.8, 1.2), 6, 4)
+    k.ball(m, 0.13 * q, P(3.32 * q, 3.3 * q, 0), (0.8, 0.7, 1.4), 6, 4)
     for e in (-1, 1):
         k.pipe(m, [P(1.0 * q, 0.9 * q, e * 0.8 * q), P(1.8 * q, 0.42 * q, e * 0.85 * q), P(3.5 * q, 0.34 * q, e * 0.8 * q)], [0.55 * q, 0.42 * q, 0.34 * q], 7)
+        k.ball(m, 0.66 * q, P(0.95 * q, 1.0 * q, e * 0.72 * q), (1, 1.2, 0.8), 8, 6)
         k.ball(m, 0.42 * q, P(3.6 * q, 0.36 * q, e * 0.8 * q), (1.2, 0.8, 1), 7, 5)
         k.ball(m, 0.95 * q, P(-1.7 * q, 0.95 * q, e * 0.75 * q), (1.3, 1.0, 0.6), 8, 6)
-        k.ball(m, 0.2 * q, P(2.0 * q, 4.15 * q, e * 0.55 * q), (0.6, 1, 1), 6, 4)
+        k.ball(m, 0.17 * q, P(2.38 * q, 3.88 * q, e * 0.55 * q), (0.6, 1, 1), 6, 4)
+        k.ball(m, 0.17 * q, P(2.92 * q, 3.58 * q, e * 0.27 * q), (0.8, 0.6, 1.1), 6, 4)
     k.pipe(m, [P(-2.6 * q, 0.6 * q, 0), P(-3.1 * q, 0.3 * q, 0.7 * q), P(-2.4 * q, 0.25 * q, 1.5 * q)], 0.15 * q, 5)
 
 

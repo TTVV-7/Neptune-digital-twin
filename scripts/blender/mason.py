@@ -55,6 +55,10 @@ def table(rows, at):
     return out
 
 
+class Spot(tuple):
+    """A point worked out in a wall's frame, that knows which way ( x, z ) the wall faces."""
+
+
 class Frame:
     """A flat wall: o its foot's middle, along its direction ( x, z ), out where it faces ( x, z )."""
 
@@ -62,7 +66,9 @@ class Frame:
         self.o, self.t, self.n = o, along, out
 
     def __call__(self, s, y, d=0.0):
-        return (self.o[0] + self.t[0] * s + self.n[0] * d, self.o[1] + y, self.o[2] + self.t[1] * s + self.n[1] * d)
+        spot = Spot((self.o[0] + self.t[0] * s + self.n[0] * d, self.o[1] + y, self.o[2] + self.t[1] * s + self.n[1] * d))
+        spot.out = self.n
+        return spot
 
 
 def around(angle, r, y=0.0, x=0.0, z=0.0):
