@@ -565,7 +565,7 @@ export function buildNet( city, crossings = [] ) {
 
 	}
 
-	return { hand, nodes: list, edges, junctions, posts, near, nearest, laneOf, turnOf, onward, clash, headingFrom, lone: signals };
+	return { hand, nodes: list, edges, junctions, posts, near, nearest, laneOf, turnOf, onward, clash, headingFrom, lone: signals, crossings };
 
 }
 

@@ -6,6 +6,7 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
@@ -22,6 +23,8 @@ export const KERBS = {
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	// (london-plan.js's. plates: the streets' names, on the walls at so many of the corners.)
+	london: { beside: 'london', plan: planLondon, subway: [ 'tubestairs', 'tubestone', 0.3, 'tube' ], bins: 0.62, phones: 0.2, post: 0.2, maps: 0.2, fingers: 0.1, plates: 0.7, posts: 0.3, out: 0.16, stops: 0.42, hire: 0.1, bikes: 0.2, benches: 0.14 },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
@@ -38,6 +41,7 @@ const SHORT = [ [ /^avenue of the americas$/i, '6 Av' ], [ /^west /i, 'W ' ], [ 
 export const signName = ( name, most = 22 ) => SHORT.reduce( ( text, [ from, to ] ) => text.replace( from, to ), ( name ?? '' ).trim() ).slice( 0, most );
 /** A street's name as its signs have it, by its number in the city's roads ('' if it has none). */
 export const streetNames = city => { const names = city.street?.names, list = ( names?.streets ?? [] ).map( name => signName( name ) ); return road => list[ ( names?.of?.[ road ] ?? 0 ) - 1 ] ?? ''; };
+const wholeNames = city => { const names = city.street?.names; return road => names?.streets?.[ ( names.of?.[ road ] ?? 0 ) - 1 ] ?? ''; };
 
 // What's been stood where, so that nothing's put on anything else: circles, by 4 m squares.
 function takenList() {
@@ -407,7 +411,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
-	if ( rules.plan ) yield* rules.plan( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } );
+	if ( rules.plan ) yield* rules.plan( { city, net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, named: wholeNames( city ) } );
 	const signed = new Map();
 	for ( const corner of corners ) {
 
