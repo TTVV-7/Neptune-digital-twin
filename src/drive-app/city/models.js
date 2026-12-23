@@ -11,7 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, HIRED, loadFleet } from './fleet.js';
-import { asian, european, indian } from './regions.js';
+import { asian, carless, european, indian } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -283,7 +283,9 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
 export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models, hand = drivesOn( city?.origin );
-	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region );
+	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
+	// (Where a drive begins: no car stands parked there.)
+	const begins = ( city?.starts ?? [] ).map( start => start.at ).filter( Array.isArray );
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
@@ -422,6 +424,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	// (Bins as big as a car stand down the back lanes of America and Australia; elsewhere a street that narrow is just a street.)
+	const [ south = 0, east = - 100 ] = city?.origin ?? [], alleys = east < - 50 || south < - 25 && east > 110;
 	// The road works' digging: trenches, their shoring and spoil.
 	const digs = new Solid();
 	for ( const [ id, road ] of roads.entries() ) {
@@ -538,7 +542,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			// (Where the city says what runs along it, in the strips kept for them: street-section.js.)
 			const strip = kerbs?.find( one => Math.sign( middleOf( one ) ) === side ), out = strip ? middleOf( strip ) : side * ( width / 2 - PARKED_IN );
-			if ( kerbs ? strip : street && parks.includes( side ) ) {
+			if ( kerbs ? strip : street && parks.includes( side ) && ! nobody ) {
 
 				// A few cars parked along a residential street, in ones and twos with long gaps, tight to
 				// the kerb: the lanes are for driving.
@@ -564,7 +568,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					const on = strip ? strip.way > 0 : side * hand > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
 					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
-					if ( buses.some( bus => Math.hypot( bus.e - x, bus.n - y ) < 9.5 ) ) continue;
+					if ( buses.some( bus => Math.hypot( bus.e - x, bus.n - y ) < 9.5 ) || begins.some( spot => Math.hypot( spot[ 0 ] - x, spot[ 1 ] - y ) < 9.5 ) ) continue;
 					atCurb( x, y, way, pitch, size, hex );
 
 				}
@@ -574,7 +578,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			if ( lane && side > 0 ) {
 
 				// A back lane: bins against the fences.
-				for ( let d = 12; d < total - 12; d += 19 ) {
+				for ( let d = 12; alleys && d < total - 12; d += 19 ) {
 
 					if ( hash( id * 17 + d, 3 ) > 0.3 ) continue;
 					const spot = along( d, ( hash( id, d ) < 0.5 ? 1 : - 1 ) * ( width / 2 + 0.9 ) );
@@ -599,7 +603,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( ! spot ) continue;
 					const [ x, y, heading ] = spot;
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
-					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
+					// (Europe's streets have no meters, hot dog carts or transformers in green boxes: bicycles, planters and scooters.)
+					const thing = european( city?.region ) ? roll < 0.4 ? 'bikerack' : roll < 0.45 ? 'planter' : roll < 0.46 ? 'bikeshare' : roll < 0.47 ? 'scooters' : null : roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
 					// (Tokyo's and India's kerbs have their own things: no meters, no hot dogs, no tables.)
 					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) || asian( city?.region ) && thing !== 'planter' ) continue;
 					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
