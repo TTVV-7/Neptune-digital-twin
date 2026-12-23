@@ -2,6 +2,7 @@ import { CLEAR, deckHeights, dense } from './decks.js';
 import { OWN_BRIDGES, layBridge, layWay } from './own-bridges.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { isCableway, planCableways } from './cableways.js';
+import { isFerry, planFerries } from './ferries.js';
 import { joinTracks } from './coasters.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
 import { ICON_PLACES, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, viewOf, yardOf } from './icon-places.js';
@@ -2657,12 +2658,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
-	const fair = fairground(), cableways = await cablesOver(), hard = paving();
+	const fair = fairground(), cableways = await cablesOver(), ferries = sailed(), hard = paving();
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( cableways ? { cableways } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.ride && { ride: icon.ride }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), ...( cableways ? { cableways } : {} ), ...( ferries.length ? { ferries } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.pits && { pits: icon.pits }, ...icon.deck && { deck: true }, ...icon.ride && { ride: icon.ride }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
@@ -2680,6 +2681,16 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		} ).map( ( { name, closed, line } ) => [ name, closed ? 1 : 0, dm( line ) ] );
 		return rings.length || coasters.length ? { rings, coasters } : null;
+
+	}
+
+	// The ferry routes over the sea, a harbour or a river here (ferries.js).
+	function sailed() {
+
+		const pieces = ( ways.layers.segment ?? [] ).filter( ( [ type, , p ] ) => type === 2 && isFerry( p ) ).map( ( [ , line, p ] ) => ( { name: p[ '@name' ] ?? '', line } ) );
+		if ( ! pieces.length ) return [];
+		const wet = ( x, y ) => kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) ) ] === SEA;
+		return planFerries( pieces, { half, wet } ).map( ( { name, line, ...rest } ) => ( { ...rest, line: line.map( p => p.map( v => + v.toFixed( 1 ) ) ) } ) );
 
 	}
 

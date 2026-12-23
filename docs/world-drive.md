@@ -8003,6 +8003,10 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   is in the square: towers where it has them (or spaced along the line), tall enough to clear the ground, with cabins on the move
   (`turning.js`'s `runs`). `KNOWN` has the heights and paint of ones that are known, as the Roosevelt Island tram's, whose two
   stations are landmarks. Test: `npm run test:city-cableways`.
+- **Ferries** (`ferries.js`, `ferry-boats.js`), anywhere in the world the open map has a ferry route over open water in the square: a
+  boat sails each one there and back, slowing into its landing, or out of sight past the edge. Known by the route's name: New York's
+  big orange ones, Vancouver's harbour ferry, Hong Kong's green and white ones; any other is a fast catamaran, or a small boat on a
+  narrow river. At most 12 boats (5 on a phone), one mesh each, not solid. Test: `npm run test:city-ferries`.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
