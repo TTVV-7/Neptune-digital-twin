@@ -181,7 +181,7 @@ def blue_house():
     # The Blue House: a wide hall of white granite under a great hip-and-gable roof of blue tiles, a smaller one on either hand. ( Front +z. )
     k = Kit()
     p = paint()
-    tile = mat("se_bluetile", 0x4F86A0, 0.45, 0.15)
+    tile = mat("se_bluetile", 0x41707F, 0.45, 0.15)
     wall = mat("se_granite", 0xE6E2D8, 0.9)
     p["red"], p["green"], p["white"] = wall, mat("se_eave", 0xD8D0BE, 0.9), wall
     # ( Made facing +x, its ridge along z, then turned a quarter. )
@@ -306,8 +306,8 @@ def n_seoul_tower():
 def building_63():
     # The golden slab on the river: its faces folded down the middle, its ends sweeping out to the ground.
     k = Kit()
-    gold = mat("63_glass", 0xD2A353, 0.14, 0.72)
-    seam = mat("63_seam", 0xA87C3A, 0.35, 0.55)
+    gold = mat("63_glass", 0xB99663, 0.16, 0.6)
+    seam = mat("63_seam", 0x94764A, 0.35, 0.55)
     stone = mat("63_stone", 0xC9B48F, 0.85)
     wide = lambda y: table([(0, 32.0), (14, 28.6), (40, 26.4), (110, 25.0), (240, 24.2)], y)[0]  # noqa: E731
     deep = lambda y: table([(0, 15.4), (40, 14.2), (240, 12.6)], y)[0]  # noqa: E731
@@ -346,24 +346,59 @@ def trade_tower():
 
 
 def jongno_tower():
-    # Jongno's floating ring: a tall curved block between three round cores, and thirty metres above its roof a ring of glass, held up on them.
+    # Jongno's floating ring: a glass block bowed out in front between lattice masts, a third mast behind, and thirty metres
+    # above its roof a ring of trusses and glass with a hole through its middle, held up on the three of them. ( The front is -x. )
     k = Kit()
-    pane = mat("jo_glass", 0x7F9DAC, 0.12, 0.5)
-    skin = mat("jo_skin", 0xCBD0D1, 0.4, 0.35)
-    dark = mat("jo_dark", 0x556068, 0.5, 0.2)
-    cores = [(-15.5, -25.5), (-15.5, 25.5), (17.0, 0.0)]
-    body = ccw([(-21, -25), (-21, 25), (-9, 30), (4, 27), (15, 18), (20.5, 6), (20.5, -6), (15, -18), (4, -27), (-9, -30)])
-    banded(k, skin, pane, body, 0, 84, 4.2, 0.24, 0.15, dark, 40, 1.0)
-    fins(k, skin, body, 10, 84, 5.0, 0.3, 0.5)
-    for x, z in cores:
-        k.turned(skin, [(5.4, 0), (5.4, 114)], 20, (x, 0, z))
-        for y in range(6, 104, 6):
-            k.turned(dark, [(5.45, y), (5.45, y + 0.25)], 20, (x, 0, z))
-    ring = ccw(oval(23, 34.5, 36, 2.3))
-    k.grid(skin, [[(x * q, y, z * q) for x, z in ring] for q, y in ((0.62, 112.5), (0.94, 113.5), (1.0, 116))], True, 40)
-    k.poly(skin, *[(x * 0.62, 112.5, z * 0.62) for x, z in ring][::-1])
-    banded(k, skin, pane, ring, 116, 128, 4, 0.26, 0.2, skin, 40, 1.0)
-    prism(k, dark, [(x * 0.6, z * 0.6) for x, z in ring], 128, 133, skin, 40)
+    pane = mat("jo_glass", 0x6F9FB4, 0.12, 0.5)
+    green = mat("jo_green", 0x5E8C86, 0.15, 0.45)
+    steel = mat("jo_steel", 0xD3D7D8, 0.4, 0.35)
+    skin = mat("jo_skin", 0xB4C4C6, 0.5, 0.2)
+    under = mat("jo_under", 0x6E817F, 0.7, 0.1)
+    dark = mat("jo_dark", 0x4A545A, 0.5, 0.2)
+    # The tall block, and the lower one bowed out before it.
+    banded(k, skin, pane, ccw([(-15, -22), (-15, 22), (-4, 25), (6, 22), (13, 10), (13, -10), (6, -22), (-4, -25)]), 0, 86, 4.2, 0.14, 0.12, dark, 40, 1.0)
+    bow = [(-14 - 11.5 * math.cos(math.radians(a)), 24 * math.sin(math.radians(a))) for a in range(-80, 81, 16)]
+    front = ccw(bow + [(-8, 23), (-8, -23)])
+    banded(k, skin, green, front, 0, 56, 1.75, 0.3, 0.3, skin, 40, 0.8)
+    # The curved brow over it, on its struts.
+    brow = [(-14 - 16 * math.cos(math.radians(a)), 27.5 * math.sin(math.radians(a))) for a in range(-80, 81, 16)]
+    for (a, b) in zip(brow, brow[1:]):
+        k.pipe(steel, [(a[0], 64, a[1]), (b[0], 64, b[1])], 0.75, 5)
+    for i, ((a, b), (c, d)) in enumerate(zip(brow, bow)):
+        k.pipe(steel, [(a, 64, b), (c, 56, d)], 0.34, 4, caps=False)
+        if i:
+            k.pipe(steel, [(a, 64, b), (bow[i - 1][0], 56, bow[i - 1][1])], 0.3, 4, caps=False)
+    # The masts: a dark lift shaft in an eight-sided cage of struts.
+    for x, z in ((-15.5, -27), (-15.5, 27), (17.5, 0.0)):
+        k.turned(dark, [(3.3, 0), (3.3, 122), (0, 122)], 12, (x, 0, z))
+        at = lambda i: (x + math.cos(TAU * (i + 0.5) / 8) * 5.2, z + math.sin(TAU * (i + 0.5) / 8) * 5.2)  # noqa: E731
+        for i in range(8):
+            (a, b), (c, d) = at(i), at(i + 1)
+            k.pipe(steel, [(a, 0, b), (a, 127, b)], 0.34, 4, caps=False)
+            for r in range(16):
+                y0, y1 = r * 7.94, (r + 1) * 7.94
+                k.pipe(steel, [(a, y0, b), (c, y1, d)] if (i + r) % 2 else [(c, y0, d), (a, y1, b)], 0.24, 3, caps=False)
+                k.pipe(steel, [(a, y1, b), (c, y1, d)], 0.24, 3, caps=False)
+    # The ring: fourteen sides, trussed glass outside and in, its underside in triangles sloping in to the hole.
+    n = 14
+    out = [(math.cos(TAU * i / n) * 23 + 1, math.sin(TAU * i / n) * 32) for i in range(n)]
+    mid = [(math.cos(TAU * (i + 0.5) / n) * 9 + 1, math.sin(TAU * (i + 0.5) / n) * 14) for i in range(n)]
+    k.grid(pane, [[(x * 0.985, y, z * 0.985) for x, z in out] for y in (116, 125)], True, 20)
+    k.grid(pane, [[(x, y, z) for x, z in mid[::-1]] for y in (112.5, 125)], True, 20)
+    k.grid(skin, [[(x, 125, z) for x, z in q] for q in (out, mid)], True, 20)
+    for i in range(n):
+        a, b, c, d = out[i], out[(i + 1) % n], mid[i], mid[i - 1]
+        for q in (((a[0], 116, a[1]), (b[0], 116, b[1]), (c[0], 112.5, c[1])), ((a[0], 116, a[1]), (c[0], 112.5, c[1]), (d[0], 112.5, d[1]))):
+            k.poly(under, *q)
+            k.poly(under, *q[::-1])
+        for y in (116, 125.3):
+            k.pipe(steel, [(a[0], y, a[1]), (b[0], y, b[1])], 0.55, 5, caps=False)
+        k.pipe(steel, [(a[0], 116, a[1]), (a[0], 125.3, a[1])], 0.4, 4, caps=False)
+        k.pipe(steel, [(a[0], 116, a[1]), (b[0], 125.3, b[1])] if i % 2 else [(b[0], 116, b[1]), (a[0], 125.3, a[1])], 0.36, 4, caps=False)
+        for y in (112.4, 125.3):
+            k.pipe(steel, [(c[0], y, c[1]), (d[0], y, d[1])], 0.42, 4, caps=False)
+        k.pipe(steel, [(a[0], 115.8, a[1]), (c[0], 112.3, c[1])], 0.36, 4, caps=False)
+        k.pipe(steel, [(b[0], 115.8, b[1]), (c[0], 112.3, c[1])], 0.36, 4, caps=False)
     return k.node("jongno-tower", 8.0, 0.5, 10)
 
 
@@ -456,37 +491,66 @@ def city_hall_library():
 
 
 def city_hall():
-    # The new City Hall behind it: a wave of glass that rears up and curls over toward the old one ( +z ).
+    # The new City Hall behind it: a long wave of glass, level along its top, its front leaning out over the old one ( +z ) in
+    # triangles of dark panes with a paler belly under them; its west end ( -x ) pale panels round a great eye of a window.
     k = Kit()
-    pane = mat("ch_glass", 0x8FB0B8, 0.12, 0.5)
-    skin = mat("ch_skin", 0xCDD5D6, 0.4, 0.35)
-    dark = mat("ch_dark", 0x4E5D64, 0.5, 0.2)
-    # ( Its section from the foot at the front, up under the curl, over the top and down its back: z, y as parts of its height. )
-    sec = [(6, 0), (6.5, 0.2), (9.5, 0.42), (15, 0.62), (21, 0.79), (24.2, 0.9), (22.5, 0.985), (15, 1.0), (4, 0.985), (-9, 0.92), (-18, 0.78), (-22.5, 0.55), (-24.2, 0.28), (-24.4, 0)]
-    n = 40
+    pane = mat("ch_glass", 0x56757C, 0.12, 0.5)
+    belly = mat("ch_belly", 0x9DB4B6, 0.14, 0.5)
+    roof = mat("ch_roof", 0x8FA3AA, 0.3, 0.45)
+    skin = mat("ch_skin", 0xC9D1D2, 0.4, 0.35)
+    panel = mat("ch_panel", 0xC4CCCC, 0.45, 0.15)
+    dark = mat("ch_dark", 0x46545A, 0.5, 0.2)
+    # ( Its section from the foot at the front, up under the lean, round the lip, over the top and down its back: z, y as parts of its height. )
+    sec = [(8.5, 0), (9, 0.16), (10.5, 0.31), (13.5, 0.46), (17.5, 0.6), (21.5, 0.74), (24.0, 0.86), (24.4, 0.92), (23.2, 0.975), (20, 1.0), (6, 1.0), (-10, 0.985), (-21, 0.96), (-24, 0.92), (-24.4, 0.84), (-24.4, 0)]
+    n, tip = 30, lambda u: mix(46, 41, u)
     rows = []
     for i in range(n + 1):
         u = i / n
-        x = mix(-53, 53, u)
-        h = 36 + 13 * math.sin(math.pi * min(1, u * 1.15)) ** 1.3 - 5 * u
-        curl = 0.5 + 0.5 * math.sin(math.pi * u) ** 0.7
-        rows.append([(x, y * h, mix(4, z, curl) if z > 4 else z) for z, y in sec])
-    k.grid(pane, rows, False, 40)
+        out = 7.0 * math.sin(math.pi * min(1, max(0, (u - 0.3) / 0.62))) ** 1.2
+        rows.append([(mix(-53, 53, u), y * tip(u), z + (out * math.cos(math.pi / 2 * min(1, y / 0.6)) if j < 5 else 0)) for j, (z, y) in enumerate(sec)])
+    for m, a, b in ((pane, 0, 7), (roof, 6, 14), (pane, 13, 15)):
+        k.grid(m, [r[a:b + 1] for r in rows], False, 40)
+    for i in range(n):
+        for j in range(6):
+            a, b, c, d = rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]
+            o = lambda p, q=0.12: (p[0], p[1] - q * 0.5, p[2] + q)  # noqa: E731
+            u = (i + 0.5) / n
+            if j < 3 and 0.32 < u < 0.9:
+                # ( The belly: every pane folded its own way, some bright. )
+                if (i * 7 + j * 5) % 4:
+                    k.poly(belly, *[o(p, 0.06) for p in ((a, b, c) if (i + j) % 2 else (a, b, d))])
+            k.pipe(skin, [o(a), o(c)] if (i + j) % 2 else [o(b), o(d)], 0.13, 3, caps=False)
+    for j in range(1, 8):
+        k.pipe(skin, [r[j] for r in rows], 0.12, 3, caps=False)
+    for j in (8, 9):
+        k.pipe(skin, [r[j] for r in rows], 0.22, 4, caps=False)
+    for r in rows[1:-1]:
+        k.pipe(skin, r[6:10], 0.12, 3, caps=False)
+    for i in range(3):
+        k.box(dark, (24, 1.8, 9), (-28 + i * 28, tip(0.5) - 1.2, -9))
+    # Its ends: glass one way, the eye the other, in a pale rim.
+    k.poly(pane, *rows[-1])
+    k.poly(pane, *rows[0][::-1])
     for r in (rows[0], rows[-1]):
-        k.poly(pane, *r)
-    for r in rows[::2]:
-        k.pipe(skin, r, 0.24, 4, caps=False)
-    for j in range(1, len(sec) - 1):
-        k.pipe(skin, [r[j] for r in rows], 0.2, 4, caps=False)
-        if j < 8:
-            k.pipe(dark, [tuple(mix(a, b, 0.5) for a, b in zip(r[j - 1], r[j])) for r in rows], 0.14, 3, caps=False)
+        k.pipe(skin, r, 0.7, 6, caps=False)
+    x, h = -53.15, tip(0)
+    k.poly(panel, *[(x, y * h, z) for z, y in ((3, 0), (-4, 0.45), (-12, 0.97), (-23.5, 0.93), (-24.2, 0))])
+    k.poly(panel, *[(x, y * h, z) for z, y in ((3, 0), (-4, 0.45), (-12, 0.97), (-23.5, 0.93), (-24.2, 0))][::-1])
+    eye = [(x - 0.2, h * 0.74 + math.sin(TAU * i / 28) * 6.2 - math.cos(TAU * i / 28) * 2.4, 6.5 + math.cos(TAU * i / 28) * 14.5) for i in range(28)]
+    k.poly(belly, *eye)
+    k.poly(belly, *eye[::-1])
+    k.pipe(skin, eye + [eye[0]], 0.55, 5, caps=False)
+    for t in (-0.6, -0.25, 0.1, 0.45):
+        k.pipe(skin, [(x - 0.3, h * 0.74 + t * 6 + 1.6, 6.5 - 12.5 * math.sqrt(1 - t * t)), (x - 0.3, h * 0.74 + t * 6 - 1.6, 6.5 + 12.5 * math.sqrt(1 - t * t))], 0.16, 3, caps=False)
+    for a, b in ((-20, -14), (-14, -20), (-8, -2), (12, 17)):
+        k.pipe(panel, [(x - 0.2, 0, a), (x - 0.2, h * (0.9 if a < 0 and b < -10 else 0.6), b)], 0.3, 4, caps=False)
     return k.node("seoul-city-hall", 8.0, 0.5, 10)
 
 
 def seoul_station():
     # The old station: red brick banded with white stone, a green dome on a square drum with four little towers round it. ( Front +x. )
     k = Kit()
-    brick = mat("ss_brick", 0x96493A, 0.9)
+    brick = mat("ss_brick", 0xB5735C, 0.9)
     stone = mat("ss_stone", 0xD8D2C4, 0.9)
     dark = mat("ss_dark", 0x37414A, 0.35)
     slate = mat("ss_slate", 0x5A6066, 0.75)
@@ -524,7 +588,6 @@ def seoul_station():
     for x, ax in ((A, 1), (-A, -1)):
         F = Frame((x, 0, Z), (0, ax), (ax, 0))
         k.box(stone, (22.4, 1.4, 0.5), (0, 0, 0), F)
-        k.poly(dark, *[F(math.cos(math.pi * i / 16) * 6.2, 9.4 + math.sin(math.pi * i / 16) * 6.2, 0.12) for i in range(17)])
         k.pipe(stone, [F(math.cos(math.pi * i / 16) * 6.6, 9.4 + math.sin(math.pi * i / 16) * 6.6, 0.15) for i in range(17)], 0.5, 6)
         for i in range(1, 6):
             t = math.pi * i / 6
@@ -541,8 +604,21 @@ def seoul_station():
             for i in range(4):
                 k.column(stone, F, -7.2 + i * 4.8, 4.0, 0, 7.4, 0.45, 8)
         k.cornice(stone, F, -11.6, 11.6, [(0, 17.6), (0.6, 18.2), (1.0, 18.8), (1.0, 19.4), (0, 19.4)], False)
-        k.poly(stone, F(-7.5, 19.4, 0.1), F(7.5, 19.4, 0.1), F(0, 22.6, 0.1))
+        # ( The stone round the great window, and the round gable over it. )
+        k.box(stone, (15.6, 13, 0.22), (0, 6.6, -0.06), F)
+        gable = [F(math.cos(math.pi * i / 18) * 8.6, 13.6 + math.sin(math.pi * i / 18) * 8.6, 0.5) for i in range(19)]
+        k.poly(stone, *[F(math.cos(math.pi * i / 18) * 8.4, 13.6 + math.sin(math.pi * i / 18) * 8.4, 0.04) for i in range(19)])
+        k.poly(stone, *[F(math.cos(math.pi * i / 18) * 8.4, 13.6 + math.sin(math.pi * i / 18) * 8.4, -0.9) for i in range(19)][::-1])
+        k.pipe(stone, gable, 0.62, 6)
+        k.poly(dark, *[F(math.cos(math.pi * i / 16) * 6.2, 9.4 + math.sin(math.pi * i / 16) * 6.2, 0.2) for i in range(17)])
+        k.ball(stone, 1.0, F(0, 13.2, 0.5), (1, 1, 1), 12, 8)
     k.box(stone, (17, 3.6, 17), (0, 19, Z))
+    for ax, az in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        F = Frame((ax * 8.0, 0, Z + az * 8.0), (-az, ax), (ax, az))
+        k.poly(dark, *[F(math.cos(math.pi * i / 12) * 5, 22.7 + math.sin(math.pi * i / 12) * 4.2, 0.5) for i in range(13)])
+        k.pipe(stone, [F(math.cos(math.pi * i / 12) * 5.3, 22.7 + math.sin(math.pi * i / 12) * 4.5, 0.2) for i in range(13)], 0.55, 6)
+        for i in (3, 6, 9):
+            k.pipe(stone, [F(0, 22.7, 0.55), F(math.cos(math.pi * i / 12) * 5, 22.7 + math.sin(math.pi * i / 12) * 4.2, 0.55)], 0.12, 4, caps=False)
     k.grid(green, [[(math.copysign(abs(math.cos(TAU * i / 32)) ** 0.6, math.cos(TAU * i / 32)) * q, y, Z + math.copysign(abs(math.sin(TAU * i / 32)) ** 0.6, math.sin(TAU * i / 32)) * q) for i in range(32)] for q, y in ((8.4, 22.6), (8.0, 24.6), (7.0, 26.8), (5.3, 28.8), (3.2, 30.2), (1.4, 30.8))], True, 50)
     k.turned(stone, [(1.5, 30.6), (1.5, 33), (1.9, 33.2), (0.3, 35)], 10, (0, 0, Z))
     k.pipe(stone, [(0, 34.6, Z), (0, 38, Z)], 0.1, 5)
@@ -665,31 +741,84 @@ def assembly():
 
 
 def sejong():
-    # King Sejong on his throne in the square, gilded bronze, a book open on his knee and a hand out. ( He looks along -x, south. )
+    # King Sejong on his throne in the square, in bronze: a high sloping plinth, a carved throne, his robe spread over his knees,
+    # one hand out ( his right, -z ) and a book open on the other knee. ( He looks along -x, south. )
     k = Kit()
-    stone = mat("sj_stone", 0xCFC8BA, 0.92)
-    gold = mat("sj_gold", 0xB8862F, 0.4, 0.75)
-    k.box(stone, (9.4, 0.8, 9.4), (0, 0, 0))
-    k.box(stone, (6.6, 3.4, 6.2), (0, 0.8, 0))
-    k.box(stone, (7.2, 0.4, 6.8), (0, 4.0, 0))
-    y = 4.4
-    k.box(gold, (3.2, 1.9, 4.0), (0.6, y, 0))
-    k.box(gold, (0.5, 5.0, 3.8), (2.0, y, 0))
-    k.ball(gold, 0.6, (2.0, y + 4.95, 0), (0.4, 0.5, 3.0), 12, 6)
+    stone = mat("sj_stone", 0xC9C5BB, 0.9)
+    joint = mat("sj_joint", 0x97938A, 0.95)
+    ink = mat("sj_ink", 0x23262A, 0.6)
+    gold = mat("sj_gold", 0x9A7142, 0.45, 0.55)
+    deep = mat("sj_deep", 0x7A5630, 0.55, 0.5)
+    k.box(joint, (12.6, 0.35, 12.6), (0, 0, 0))
+    k.box(stone, (12.2, 4.0, 12.2), (0, 0.35, 0), taper=0.7)
+    for f in (0.36, 0.68):
+        q = 6.1 * mix(1, 0.7, f) + 0.015
+        k.pipe(joint, [(-q, 0.35 + 4 * f, -q), (q, 0.35 + 4 * f, -q), (q, 0.35 + 4 * f, q), (-q, 0.35 + 4 * f, q), (-q, 0.35 + 4 * f, -q)], 0.03, 4, caps=False)
+    k.box(stone, (7.2, 0.9, 7.2), (0, 4.35, 0))
+    # His name on the front of it, each stroke a bar: ( across, up ) in a letter a metre and a bit square.
+    names = (((0.05, 0.1, 0.3, 0.85), (0.3, 0.85, 0.5, 0.1), (0.5, 0.5, 0.7, 0.5), (0.7, 0, 0.7, 1), (0.92, 0, 0.92, 1)),
+             ((0.15, 0.95, 0.85, 0.95), (0.5, 0.95, 0.15, 0.6), (0.5, 0.95, 0.85, 0.6), (0, 0.45, 1, 0.45), (0.5, 0.6, 0.5, 0.45), (0.3, 0.05, 0.7, 0.05), (0.3, 0.3, 0.7, 0.3), (0.3, 0.05, 0.3, 0.3), (0.7, 0.05, 0.7, 0.3)),
+             ((0.1, 0.85, 0.5, 0.85), (0.1, 0.85, 0.1, 0.2), (0.1, 0.2, 0.55, 0.2), (0.7, 0, 0.7, 1), (0.7, 0.5, 0.92, 0.5), (0.92, 0, 0.92, 1)),
+             ((0.15, 0.95, 0.5, 0.95), (0.15, 0.7, 0.5, 0.7), (0.15, 0.95, 0.15, 0.7), (0.5, 0.95, 0.5, 0.7), (0, 0.5, 0.65, 0.5), (0.33, 0.7, 0.33, 0.5), (0.8, 0.4, 0.8, 1), (0.8, 0.7, 1, 0.7), (0.35, 0.05, 0.75, 0.05), (0.35, 0.3, 0.75, 0.3), (0.35, 0.05, 0.35, 0.3), (0.75, 0.05, 0.75, 0.3)))
+    for n, name in enumerate(names):
+        for a, b, c, d in name:
+            P = lambda u, v: (-(6.1 - (2.0 + v * 1.1) * 0.4575 / 1.0) - 0.03 + 0.0, 0.35 + 2.0 + v * 1.1, (n - 2) * 1.5 + 0.22 + u * 1.05)  # noqa: E731
+            k.pipe(ink, [P(a, b), P(c, d)], 0.065, 4)
+    y = 5.25
+    # The throne: a panelled seat and footstep, high sides and back with rails that curl at their ends.
+    k.box(deep, (4.4, 0.75, 4.3), (0, y, 0))
+    for i in range(4):
+        k.box(gold, (0.08, 0.5, 0.8), (-2.2, y + 0.12, -1.5 + i))
+    k.box(deep, (2.6, 2.3, 4.3), (0.9, y + 0.7, 0))
+    k.box(gold, (0.4, 4.0, 3.6), (2.0, y + 0.7, 0))
+    k.pipe(gold, [(2.0, y + 4.8, -2.3), (2.0, y + 4.6, -1.9), (2.0, y + 5.0, -0.9), (2.0, y + 5.0, 0.9), (2.0, y + 4.6, 1.9), (2.0, y + 4.8, 2.3)], [0.16, 0.2, 0.2, 0.2, 0.2, 0.16], 8)
     for s in (-1, 1):
-        k.box(gold, (2.6, 0.35, 0.4), (0.7, y + 2.9, s * 1.8))
-        k.pipe(gold, [(-0.6, y, s * 1.8), (-0.6, y + 3.0, s * 1.8)], 0.2, 6)
-        # The robe over each knee, and each sleeve.
-        k.pipe(gold, [(0.6, y + 2.2, s * 0.75), (-1.2, y + 2.25, s * 0.95), (-1.55, y + 0.2, s * 1.05)], [0.95, 0.85, 0.8], 12)
-        k.pipe(gold, [(0.5, y + 4.35, s * 1.0), (0.15, y + 3.4, s * 1.6), (-1.0, y + (3.5 if s > 0 else 3.0), s * (1.5 if s > 0 else 0.7))], [0.55, 0.6, 0.62], 10)
-        k.ball(gold, 0.24, (-1.35, y + (3.55 if s > 0 else 3.05), s * (1.5 if s > 0 else 0.65)), (1.2, 0.8, 1), 8, 6)
-    k.grid(gold, [[(0.45 + math.cos(TAU * i / 16) * a, h, math.sin(TAU * i / 16) * b) for i in range(16)] for a, b, h in ((1.15, 1.35, y + 1.9), (1.0, 1.2, y + 3.0), (0.95, 1.3, y + 4.0), (0.75, 1.1, y + 4.6), (0.4, 0.45, y + 4.9))], True, 60)
-    k.box(gold, (0.9, 0.16, 1.3), (-1.0, y + 3.15, -0.1))
-    k.ball(gold, 0.62, (0.25, y + 5.55, 0), (0.95, 1.2, 0.88), 14, 10)
-    k.pipe(gold, [(-0.2, y + 5.1, 0), (-0.35, y + 4.35, 0)], [0.28, 0.06], 6)
-    k.turned(gold, [(0.68, y + 5.8), (0.68, y + 6.25), (0.52, y + 6.35), (0.5, y + 6.85), (0.05, y + 7.0)], 14, (0.3, 0, 0))
+        k.box(gold, (2.7, 1.5, 0.22), (0.9, y + 2.6, s * 2.05))
+        for u in (0.25, 1.55):
+            k.box(deep, (1.05, 1.0, 0.1), (u, y + 2.85, s * 2.17))
+            k.box(gold, (1.05, 1.3, 0.1), (u, y + 1.1, s * 2.17))
+        k.pipe(gold, [(2.2, y + 4.3, s * 2.05), (0.6, y + 4.2, s * 2.05), (-0.5, y + 4.0, s * 2.05), (-0.95, y + 4.25, s * 2.05), (-0.85, y + 4.5, s * 2.05)], [0.2, 0.2, 0.2, 0.2, 0.12], 8)
+    # The robe: from his lap over both knees to the footstep, in folds.
+    rows, side = [], 26
+    for x, h, w, knee in ((0.7, 3.0, 1.15, 0), (-0.2, 2.9, 1.35, 0.1), (-1.0, 2.75, 1.5, 0.22), (-1.5, 2.35, 1.6, 0.26), (-1.68, 1.7, 1.68, 0.2), (-1.8, 1.1, 1.78, 0.14), (-1.95, 0.76, 1.85, 0.12)):
+        row = []
+        for i in range(side + 1):
+            t = i / side * 2 - 1
+            lift = knee * math.cos(t * math.pi * 1.0 - math.pi) if abs(t) < 1 else -knee
+            fold = 0.05 * math.sin(t * 21) * (1 if h < 2 else 0.4)
+            drop = 0.9 * max(0, abs(t) - 0.72) ** 1.2 / 0.28 ** 0.2
+            row.append((x - lift * (1 if h < 2.6 else 0.2) - fold + max(0, abs(t) - 0.8) * 2.4, y + h + (lift if h > 2 else 0) - (drop if h > 2 else 0), t * w))
+        rows.append(row)
+    k.grid(gold, rows, False, 60)
     for s in (-1, 1):
-        k.ball(gold, 0.3, (0.62, y + 6.55, s * 0.28), (0.35, 1.2, 0.8), 8, 6)
+        k.ball(gold, 0.36, (-2.05, y + 0.92, s * 0.95), (1.25, 0.6, 0.85), 10, 6)
+    # His chest and shoulders, the collar, the belt.
+    k.grid(gold, [[(0.55 + math.cos(TAU * i / 20) * a, y + h, math.sin(TAU * i / 20) * b) for i in range(20)] for a, b, h in ((0.95, 1.15, 2.4), (0.98, 1.12, 3.2), (0.92, 1.15, 4.0), (0.85, 1.28, 4.7), (0.7, 1.15, 5.15), (0.5, 0.7, 5.42), (0.36, 0.38, 5.55))], True, 60)
+    k.turned(deep, [(1.02, y + 3.3), (1.06, y + 3.42), (1.02, y + 3.54)], 20, (0.55, 0, 0), (0.96, 1.1))
+    k.turned(gold, [(0.42, y + 5.45), (0.3, y + 5.7), (0.26, y + 5.9)], 12, (0.45, 0, 0))
+    # The right arm, out and up, its wide sleeve hanging; the left on the book.
+    k.pipe(gold, [(0.55, y + 4.95, -1.0), (0.2, y + 4.3, -1.7), (-0.6, y + 4.35, -2.0), (-1.2, y + 4.75, -2.05)], [0.5, 0.56, 0.56, 0.5], 12)
+    k.pipe(gold, [(0.1, y + 4.1, -1.7), (-0.7, y + 3.9, -1.95), (-1.1, y + 4.2, -2.0)], [0.4, 0.5, 0.3], 10)
+    k.pipe(gold, [(-1.1, y + 4.75, -2.05), (-1.5, y + 5.05, -2.06)], [0.22, 0.2], 8)
+    k.ball(gold, 0.25, (-1.65, y + 5.22, -2.06), (0.7, 1.0, 1.0), 8, 6)
+    for i in range(4):
+        k.pipe(gold, [(-1.68, y + 5.35, -2.2 + i * 0.1), (-1.8 - 0.02 * i, y + 5.68, -2.24 + i * 0.13)], [0.06, 0.045], 5)
+    k.pipe(gold, [(0.55, y + 4.95, 1.0), (0.3, y + 4.0, 1.6), (-0.5, y + 3.5, 1.45), (-1.0, y + 3.45, 1.15)], [0.5, 0.56, 0.56, 0.42], 12)
+    k.grid(gold, [[(-1.75 + 0.95 * u, y + 3.25 + 0.42 * u + 0.16 * math.sin(math.pi * v * 2) ** 2, 0.25 + 1.6 * v) for v in (0, 0.12, 0.25, 0.4, 0.5, 0.6, 0.75, 0.88, 1)] for u in (0, 1)], False, 60)
+    k.grid(deep, [[(-1.75 + 0.95 * u, y + 3.2 + 0.42 * u + 0.16 * math.sin(math.pi * v * 2) ** 2, 1.85 - 1.6 * v) for v in (0, 0.12, 0.25, 0.4, 0.5, 0.6, 0.75, 0.88, 1)] for u in (0, 1)], False, 60)
+    # His face: brow, nose, cheeks, a beard; the king's cap in two steps, its two wings standing up behind.
+    X = 0.42
+    k.ball(gold, 0.6, (X, y + 6.35, 0), (0.92, 1.22, 0.82), 18, 12)
+    k.pipe(gold, [(X - 0.52, y + 6.55, 0), (X - 0.66, y + 6.24, 0)], [0.06, 0.1], 6)
+    for s in (-1, 1):
+        k.ball(gold, 0.13, (X - 0.44, y + 6.22, s * 0.22), (0.8, 0.8, 1), 8, 5)
+        k.pipe(gold, [(X - 0.56, y + 6.6, s * 0.08), (X - 0.5, y + 6.64, s * 0.3)], 0.045, 5)
+        k.ball(gold, 0.15, (X + 0.02, y + 6.3, s * 0.5), (0.7, 1.3, 0.45), 8, 5)
+        k.pipe(deep, [(X - 0.57, y + 6.1, s * 0.03), (X - 0.46, y + 6.02, s * 0.24)], 0.045, 5)
+    k.pipe(deep, [(X - 0.4, y + 5.86, 0), (X - 0.5, y + 5.6, 0), (X - 0.46, y + 5.25, 0)], [0.24, 0.17, 0.03], 8)
+    k.turned(gold, [(0.58, y + 6.66), (0.6, y + 6.72), (0.58, y + 7.05), (0.52, y + 7.1), (0.42, y + 7.42), (0.2, y + 7.6), (0, y + 7.64)], 18, (X, 0, 0), (1.0, 0.92))
+    for s in (-1, 1):
+        k.ball(gold, 0.2, (X + 0.42, y + 7.5, s * 0.2), (0.4, 2.1, 0.8), 8, 7)
     return k.node("king-sejong", 4.0, 0.5, 14)
 
 
