@@ -26,7 +26,7 @@ export const AMERICAN_PLACES = [
 	{ id: 'faneuil-hall', lat: 42.360033, lon: - 71.056233, far: 100, reach: 20, heading: 80.25, size: [ 32, 26 ], clear: [ - 17, - 13, 17, 13 ], stand: [ 60, 18 ], open: 16 },
 	{ id: 'quincy-market', lat: 42.360219, lon: - 71.054799, far: 120, reach: 84, heading: 81, size: [ 165, 24 ], clear: [ - 84, - 22, 84, 22 ], stand: [ 110, 27 ], open: 16 },
 	{ id: 'trinity-church-boston', lat: 42.35006, lon: - 71.075506, far: 140, reach: 42, heading: 249.25, size: [ 68, 62 ], clear: [ - 35, - 31, 35, 31 ], stand: [ 120, 20 ], open: 16 },
-	{ id: 'old-north-church', lat: 42.366322, lon: - 71.054461, far: 100, reach: 18, heading: 209.25, size: [ 16, 30 ], clear: [ - 9, - 16, 9, 17 ], stand: [ 5, 80 ], open: 16 },
+	{ id: 'old-north-church', lat: 42.366322, lon: - 71.054461, far: 100, reach: 18, heading: 209.25, size: [ 16, 30 ], clear: [ - 9, - 16, 9, 17 ], stand: [ 7, 115 ], open: 16 },
 	{ id: 'custom-house-tower', lat: 42.359046, lon: - 71.053567, far: 190, reach: 26, heading: 75.5, size: [ 27, 43 ], clear: [ - 14, - 22, 14, 22 ], stand: [ 262, - 268 ], open: 16 },
 	{ id: '200-clarendon', lat: 42.349276, lon: - 71.075134, far: 330, reach: 46, heading: 339, size: [ 82, 76 ], clear: [ - 42, - 38, 42, 38 ], stand: [ 610, 58 ], open: 16 },
 	{ id: 'prudential-tower', lat: 42.347171, lon: - 71.082506, far: 330, reach: 34, heading: 338.5, size: [ 57, 52 ], clear: [ - 28, - 26, 28, 26 ], most: 6000, stand: [ 484, - 39 ], open: 16 },

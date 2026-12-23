@@ -304,7 +304,7 @@ def trinity_church():
 def old_north_church():
     # 1723: a plain brick box and a tower, the white steeple the two lanterns hung in.
     k = Kit()
-    M = stone, trim, pane, roof = paint("onc", 0x9E5640, 0xF2EEE3, 0x2A3238, 0x5A5E60)
+    M = stone, trim, pane, roof = paint("onc", 0x8A4A3A, 0xF2EEE3, 0x2A3238, 0x5A5E60)
     X, Z = 7.6, 10.6
     for e in (-1, 1):
         F = facing(e * X, -1.4, e, 0)
@@ -314,7 +314,7 @@ def old_north_church():
         k.cornice(trim, F, -Z, Z, [(0, 12), (0.5, 12.4), (0.5, 12.9), (0, 12.9)], False)
         G = facing(0, -1.4 + e * Z, 0, e)
         k.poly(stone, G(-X, 0), G(X, 0), G(X, 12.6), G(0, 18.4), G(-X, 12.6))
-    pitched(k, roof, -X, X, -1.4 - Z, -1.4 + Z, 12.7, 18.5, "z", 0, None, 0.4)
+    pitched(k, roof, -X, X, -1.4 - Z, -1.4 + Z, 12.7, 18.5, "z", 0, stone, 0.4)
     z, h = 11.6, 3.3
     for ax, az in SIDES:
         F = facing(ax * h, z + az * h, ax, az)
@@ -322,7 +322,7 @@ def old_north_church():
         for y in (5.8, 12.4, 19, 28.2):
             k.box(trim, (2 * h + 0.3, 0.35, 0.4), (0, y, 0), F)
         for y in (7.4, 14, 21.5):
-            k.arch(trim, F, -1.3, 1.3, y - 0.3, y + 4, 0, 0.8, y + 2.6, y, 0.05, 8, (0.2, 0.12), pane)
+            k.arch(trim, facing(ax * (h + 0.14), z + az * (h + 0.14), ax, az), -1.3, 1.3, y - 0.3, y + 4, 0, 0.8, y + 2.6, y, 0.05, 8, (0.2, 0.12), pane)
         # The steeple: a square stage with its balustrade, an arched one, the lantern, the spire.
         k.poly(trim, F(-h, 28.6), F(h, 28.6), F(h, 30), F(-h, 30))
         for q, y0, y1 in ((2.6, 30, 36.6), (1.95, 36.6, 41.4)):
