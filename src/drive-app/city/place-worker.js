@@ -7,9 +7,12 @@
 //   { id, shape: { city, look, exclude, extras, only } }   one whose map is made already: as buildCity takes them
 //   { id, beside: { lat, lon, half, dx, dy }, core }   the square dx east, dy north of the first's middle; core: the first one's
 //                                             scale, how its ground was moved down, its part of the world, its walls' styles, its look
+//   { id, blocks: { dx, dy, side, lat0, lon0, cos, small } }   the plain blocks of the buildings of a square far off (skyline.js)
 // and answers { id, progress }, { id, city, took, counts }, and last { id, city, made } (its arrays handed over, not
 // copied: square-shapes.js) or { id, error }.
 let parts = null;
+// Map tiles' blocks, read once each.
+const blocksKept = new Map();
 
 async function elevationPicture( url ) {
 
@@ -24,7 +27,21 @@ async function elevationPicture( url ) {
 
 }
 
-async function answer( { id, open, shape, beside, core } ) {
+async function answer( { id, open, shape, beside, core, blocks } ) {
+
+	if ( blocks ) {
+
+		const { archiveOf, blocksIn, heightOf, layersOf, release, steadily } = await parts, version = await release( fetch );
+		const made = await blocksIn( { ...blocks, heightOf }, async ( z, x, y ) => {
+
+			const tile = await steadily( () => archiveOf( version, 'buildings' ).getZxy( z, x, y ) );
+			return tile?.data ? { layers: layersOf( tile.data ), bytes: tile.data.byteLength } : null;
+
+		}, blocksKept );
+		self.postMessage( { id, ...made }, [ made.blocks.buffer ] );
+		return;
+
+	}
 
 	const { buildPlace, buildCity, buildOutskirt, openCityKit, packSquare, placeLook } = await parts;
 	if ( beside ) {
@@ -63,7 +80,7 @@ self.onmessage = ( { data } ) => {
 		// (A worker can't tell that it's on a phone, which the builders go by as they load.)
 		Object.defineProperty( self.navigator, 'maxTouchPoints', { value: data.page.touch } );
 		// { up } once it's all here (square-maker.js gives up on one that never says so).
-		parts = Promise.all( [ import( './place.js' ), import( './build.js' ), import( './square-shapes.js' ), import( './looks.js' ) ] ).then( all => Object.assign( {}, ...all ) );
+		parts = Promise.all( [ import( './place.js' ), import( './build.js' ), import( './square-shapes.js' ), import( './looks.js' ), import( './skyline.js' ) ] ).then( all => Object.assign( {}, ...all ) );
 		parts.then( () => self.postMessage( { up: true } ), err => self.postMessage( { up: false, error: String( err?.message ?? err ) } ) );
 		return;
 

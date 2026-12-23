@@ -67,6 +67,8 @@ import { loadReady } from './ready-spots.js';
 import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
+import { createSkyline } from './skyline.js';
+import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
@@ -87,7 +89,7 @@ import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
-import { hazeSun, heightHaze } from './haze.js';
+import { closing, hazeSun, heightHaze } from './haze.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
@@ -307,6 +309,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let skyline = null, farLand = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
@@ -982,6 +985,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 		outskirts?.dispose();
 		outskirts = null;
+		skyline?.dispose();
+		skyline = farLand = null;
+		closing.set( 1, 1 );
 		wildlife?.dispose();
 		wildlife = null;
 		if ( city ) {
@@ -1210,7 +1216,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( ! far || hillsFor !== built ) return;
 			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
 				snowLine: snowLineAt( spec.place.lat ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
-				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.ready } } ) );
+				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } } ) );
+			farLand = far;
 			drawnBeyond( true );
 
 		} ).catch( err => console.warn( 'City Drive: no hills beyond', err?.message ?? err ) );
@@ -1429,6 +1436,23 @@ async function openCity( id, { hold = false } = {} ) {
 				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
+				// Plain blocks for the buildings past where the real ones are drawn: on trial, only with ?skyline=1.
+				if ( new URLSearchParams( location.search ).get( 'skyline' ) === '1' ) {
+
+					const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
+						ask: square => askBlocks( { ...square, lat0, lon0, cos, small: touch } ),
+						ground( east, north ) {
+
+							if ( ! farLand ) return null;
+							const { columns, rows, spacing, west, north: top, heights } = farLand;
+							const own = city?.heightAt && Math.max( Math.abs( east ), Math.abs( north ) ) < data.size[ 0 ] / 2 ? city.heightAt( east, north ) : null;
+							return own ?? Math.max( 0, heights[ Math.max( 0, Math.min( rows - 1, Math.round( ( top - north ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( east - west ) / spacing ) ) ) ] );
+
+						} } );
+					closing.set( 0.68, skyline.reach / DRAW_RANGE );
+
+				}
 
 			}
 
@@ -2151,6 +2175,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
+	guard( 'skyline', () => { if ( ! skyline ) return; closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {
@@ -2239,7 +2264,7 @@ window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, unc
 
 	return city;
 
-}, get outskirts() {
+}, get skyline() { return skyline; }, get outskirts() {
 
 	return outskirts;
 
