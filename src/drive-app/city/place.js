@@ -12,6 +12,7 @@ import { sectionFor, surfaceOf } from './street-section.js';
 import { lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
+import { KERBS } from './new-york-plan.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
 
@@ -2047,6 +2048,21 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// (Dark stone at Times Square, pale gravel at the rest.)
 		street.plazas = plazas.map( ring => { const [ la, lo ] = unproject( ...ring[ 0 ] ), cut = clipRing( ring, - half, - half, half, half ); return cut.length ? [ la > 40.7552 && la < 40.7632 && lo > - 73.9882 && lo < - 73.9815 ? 0 : 1, ...cut.flatMap( p => p.map( v => Math.round( v * 10 ) ) ) ] : null; } ).filter( Boolean );
 		if ( street.hydrants.length ) props.hydrant = [];
+
+	} else if ( KERBS[ region ]?.subway ) {
+
+		// (A city with things of its own at the kerb, but no list of them: what the map has. paris-plan.js.)
+		const names = [], found = { subway: [], fountains: [] };
+		for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) {
+
+			const list = type === 1 && inFrame( ...at ) ? { subway_station: found.subway, drinking_water: found.fountains }[ p.class ] : null;
+			if ( ! list ) continue;
+			list.push( Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ) );
+			if ( list === found.subway ) names.push( nameOf( p ) );
+
+		}
+
+		street = { ...found, names: { subway: names } };
 
 	}
 

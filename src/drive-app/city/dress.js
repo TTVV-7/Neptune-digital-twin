@@ -17,7 +17,7 @@ import { buildingTest, districtParts } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
-import { KERBS, hasKerb } from './new-york-plan.js';
+import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
@@ -155,7 +155,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		} ],
 		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, canopies: made.shops?.canopies, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
-		...hasKerb( city ) ? [ [ 'kerb', function* () {
+		...hasThings( city ) ? [ [ 'kerb', function* () {
 
 			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts } );
 			if ( kerb ) put( 'kerb', kerb );

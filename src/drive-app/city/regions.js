@@ -16,6 +16,7 @@
 //   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
+//   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
@@ -139,7 +140,7 @@ export const REGIONS = {
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
 		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ] },
-		accents: [ '#22382f', '#1f2c44', '#5a1f24', '#1d1f22', '#3a4a3f', '#73563a', '#2a4a5a', '#6d6a64' ], roof: { house: [ 8, 'mansard', 1, [ 'zinc', 'slate' ] ], low: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ], mid: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ] }, typical: 18, inTown: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ],
+		accents: [ '#22382f', '#1f2c44', '#5a1f24', '#1d1f22', '#3a4a3f', '#73563a', '#2a4a5a', '#6d6a64' ], roof: { house: [ 8, 'mansard', 1, [ 'zinc', 'slate' ] ], low: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ], mid: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ] }, typical: 18, inTown: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ], works: [ 'haussmann', 'haussmann', 'shuttered' ], sheds: [ 'shuttered' ],
 	},
 	// Provincial France north of the sun, Brussels, Luxembourg.
 	france: {
@@ -374,13 +375,16 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 		return { style, colour: seen ?? colour ?? record.colour, house: home, pitched: record.roof > 1 ? [ record.roof === 3 ? 'hipped' : 'gabled', pitch, pick( roofs, h >>> 7 ) ] : null };
 
 	}
+	// (A town whose yards are built in stone and plaster, not boards: `sheds`. A kiosk on its street is a green cabin.)
+	if ( made === 'shed' && r.sheds && kind === 'kiosk' ) return { style: made, colour: '#24473a', house: false, pitched: null };
+	if ( made === 'shed' && r.sheds && ( area < 90 || ! r.works ) ) { const style = pick( r.sheds, h >>> 3 ); return { style, colour: pick( r.paint[ style ] ?? r.paint[ '*' ], h >>> 5 ), house: false, pitched: null }; }
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
 	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
 	// (`works`: what a city's garages and warehouses are in its streets, in place of tin sheds.)
-	else if ( made === 'industrial' && r.works ) style = pick( r.works, h >>> 3 );
+	else if ( ( made === 'industrial' || made === 'shed' && r.sheds ) && r.works ) style = pick( r.works, h >>> 3 );
 	else if ( FIXED.has( made ) && r.homes === undefined ) return { style: made, colour: null, house: false, pitched: null };
 	else if ( top >= 40 ) style = likely( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
 	else if ( top >= 22 ) style = likely( r.mid, h >>> 3 );

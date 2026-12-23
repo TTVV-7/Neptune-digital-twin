@@ -86,6 +86,15 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x8a9358, green: 0x6f9a4a, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.45 },
 	};
+	// Paris: planes and limes in rows, clipped all to a height, chestnuts and planes in the gardens; hardly a conifer, and cherries only in ones and twos.
+	if ( regionAt( lat, lon ) === 'paris' ) return {
+		name: 'Paris',
+		street: [ [ 'plane', 0.56 ], [ 'linden', 0.3 ], [ 'maple', 0.12 ], [ 'cherry', 0.02 ] ],
+		park: [ [ 'linden', 0.32 ], [ 'plane', 0.34 ], [ 'maple', 0.2 ], [ 'oak', 0.09 ], [ 'cherry', 0.02 ], [ 'cedar', 0.03 ] ],
+		forest: [ [ 'oak', 0.42 ], [ 'linden', 0.22 ], [ 'maple', 0.26 ], [ 'birch', 0.1 ] ],
+		each: { park: 230, forest: 110 }, forests: [], gap: 10, bare: 0.3, under: 0.2,
+		ground: { yard: 0x7f9a55, green: 0x6f9f4c, dry: 0.15 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {

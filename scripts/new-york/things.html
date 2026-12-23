@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- The page things.mjs takes its pictures of. -->
+<base href="/"><style>body{margin:0}</style>
+<script type="module">
+import { Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+import { shapeOf, KIT } from '/src/drive-app/city/new-york-kit.js';
+import '/src/drive-app/city/paris-kit.js';
+import { kerbPaint } from '/src/drive-app/city/new-york-paint.js';
+import { lampParts } from '/src/drive-app/city/lamp-posts.js';
+const renderer = new WebGLRenderer( { antialias: true } ); renderer.setSize( 1500, 800 ); renderer.shadowMap.enabled = true; document.body.append( renderer.domElement );
+const scene = new Scene(); scene.background = new Color( 0xc9dbe8 );
+const sun = new DirectionalLight( 0xfff0dc, 3 ); sun.position.set( - 6, 14, 12 ); sun.castShadow = true; sun.shadow.mapSize.set( 2048, 2048 ); Object.assign( sun.shadow.camera, { left: - 25, right: 25, top: 12, bottom: - 12 } );
+scene.add( sun, new HemisphereLight( 0xdfeaf5, 0x8a867c, 1.6 ) );
+const floor = new Mesh( new PlaneGeometry( 200, 200 ).rotateX( - Math.PI / 2 ), new MeshLambertMaterial( { color: 0x8f8d88 } ) ); floor.receiveShadow = true; scene.add( floor );
+let x = 0; const list = new URLSearchParams( location.search ).get( 'names' ).split( ',' ), spots = [];
+for ( const name of list ) {
+	const [ kind, turn = 0 ] = name.split( '@' ), one = KIT[ kind.split( ':' )[ 0 ] ] || kind.includes( ':' ) ? { geometry: shapeOf( kind ), material: kerbPaint() } : lampParts( kind )[ 0 ];
+	one.geometry.computeBoundingBox(); const b = one.geometry.boundingBox, mesh = new Mesh( one.geometry, one.material ); mesh.rotation.y = turn * Math.PI / 180;
+	const w = Math.max( b.max.x - b.min.x, b.max.z - b.min.z ); x += w / 2 + 0.4; mesh.position.x = x; x += w / 2 + 0.4; mesh.castShadow = mesh.receiveShadow = true; scene.add( mesh ); spots.push( [ name, one.geometry.attributes.position.count ] );
+}
+const camera = new PerspectiveCamera( 26, 1500 / 800, 0.1, 300 ), far = Math.max( 9, x / 0.92 ); camera.position.set( x / 2 - far * 0.18, 2.6, far ); camera.lookAt( x / 2, 1.7, 0 );
+renderer.render( scene, camera ); window.done = spots;
+</script>

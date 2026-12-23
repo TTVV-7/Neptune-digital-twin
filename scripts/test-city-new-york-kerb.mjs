@@ -165,14 +165,37 @@ test( 'none of it anywhere else, and none where the lists are missing', () => {
 	const plan = whole( planKerb( city, { net, field, road, built, rings: [], sizes: { BAY, DEPTHS, CORNER, WELL } } ) );
 	assert.ok( plan.things.length && plan.things.every( t => ! /shed|iron|steel|kiosk|stop|stand\d|rack|citybench/.test( t.kind ) ) );
 	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
-	assert.deepEqual( Object.keys( KERBS ), [ 'nyc', 'boroughs' ] );
+	assert.deepEqual( Object.keys( KERBS ).filter( region => KERBS[ region ].whole ), [ 'nyc', 'boroughs' ] );
+
+} );
+
+test( 'Paris has its own, among the plain ones', () => {
+
+	const { city, net, footprints, field, road, built } = planned( 'paris' );
+	assert.equal( hasKerb( city ), false );
+	assert.deepEqual( kerbKinds( city ), {} );
+	city.street = { subway: city.street.subway, fountains: dm( [ 9, 45 ], [ 40, 20 ] ), names: { subway: [ 'Châtelet – Les Halles' ] } };
+	const { things, wells } = whole( planKerb( city, { net, field, road, built, stood: [ [ ...out( 9, 45 ), 0.7 ] ], sizes: { BAY, DEPTHS, CORNER, WELL }, rings: [] } ) ), count = {};
+	for ( const { kind, e, n } of things ) {
+
+		const name = sort( kind );
+		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		assert.ok( ! road( e, n, 0 ) && ! built( e, n, null, 0 ), `${ kind } on a road or in a wall` );
+		assert.ok( shapeOf( kind ), kind );
+
+	}
+
+	assert.ok( ( count.guimard ?? 0 ) + ( count.dervaux ?? 0 ) === wells.length && wells.length > 1 && count.metro === wells.length, JSON.stringify( count ) );
+	for ( const name of [ 'potelets', 'poubelle', 'davioud' ] ) assert.ok( count[ name ] > 3, `${ name }: ${ JSON.stringify( count ) }` );
+	assert.ok( ! things.some( t => /shed|iron|steel|signal|walk|hand|basket|bags/.test( t.kind ) ) );
+	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
 
 } );
 
 test( 'its shapes are sound and light', () => {
 
 	let all = 0;
-	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av' ] ) {
+	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av', 'metro:0:Châtelet', 'metro:1:Opéra' ] ) {
 
 		const { position, normal, color, pic } = shapeOf( name ).attributes, triangles = position.count / 3;
 		all += triangles;
@@ -185,7 +208,7 @@ test( 'its shapes are sound and light', () => {
 
 	}
 
-	assert.ok( all < 22000, `${ all } triangles in all` );
+	assert.ok( all < 30000, `${ all } triangles in all` );
 	// (The lamps signals.js lights are where the model's are: in front of its heads, on its arm.)
 	const box = shapeOf( 'signal' ); box.computeBoundingBox();
 	for ( const along of SIGNAL.heads ) assert.ok( along < box.boundingBox.max.x && along > 2 );

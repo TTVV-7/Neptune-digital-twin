@@ -10,12 +10,44 @@
 //   trolley   the streets with trolleybus wires over them: a file of lines of [ lat, lon, ... ]
 //   laid      streets laid with something of their own: [ kind (laid-streets.js), metres either side, lat, lon, ... ]
 //   areas     quarters with a lamp or canopies of their own, the first that holds a spot: in: [ south, west, north, east ]
+//   along     streets with a lamp of their own: [ { line: [ lat, lon, ... ], reach (m either side), lamp } ], before any quarter's
 //
 // By `city.region` (regions.js): the same for a city in the list and one built on demand.
 export const CHARACTER = {
 	// New York: steel posts with an arm, and the old bishop's crooks downtown and in the Village.
 	nyc: { lamp: 'lamp_cobra', areas: [ { in: [ 40.7000, - 74.0190, 40.7255, - 73.9945 ], lamp: 'lamp_crook' }, { in: [ 40.7255, - 74.0085, 40.7365, - 73.9930 ], lamp: 'lamp_crook' } ] },
 	boroughs: { lamp: 'lamp_cobra' },
+	// San Francisco: steel posts with an arm, but for its streets with lamps everyone knows; the trolleybuses' wires, and the old streetcars' along Market Street.
+	sanfrancisco: {
+		lamp: 'lamp_cobra', trolley: () => import( './looks/san-francisco-trolley.js' ),
+		areas: [
+			// Grant Avenue and Stockton Street through Chinatown.
+			{ in: [ 37.7903, - 122.4090, 37.7978, - 122.4051 ], lamp: 'lamp_dragon' },
+			// North Beach: Columbus Avenue, Washington Square and round it.
+			{ in: [ 37.7978, - 122.4125, 37.8026, - 122.4050 ], lamp: 'lamp_tricolore' },
+			// The Castro, and Market Street up to it.
+			{ in: [ 37.7588, - 122.4370, 37.7638, - 122.4330 ], lamp: 'lamp_pride' },
+			{ in: [ 37.7638, - 122.4345, 37.7672, - 122.4290 ], lamp: 'lamp_pride' },
+			// Union Square, the waterfront and Fisherman's Wharf, Hayes Valley.
+			{ in: [ 37.7866, - 122.4090, 37.7890, - 122.4060 ], lamp: 'lamp_acorn' },
+			{ in: [ 37.8052, - 122.4240, 37.8100, - 122.4080 ], lamp: 'lamp_acorn' },
+			{ in: [ 37.7757, - 122.4275, 37.7775, - 122.4205 ], lamp: 'lamp_acorn' },
+		],
+		// Market Street, from the Ferry Building to Van Ness Avenue.
+		along: [ { line: [ 37.7947, - 122.3950, 37.7750, - 122.4190 ], reach: 24, lamp: 'lamp_gold' } ],
+	},
+	// Paris: iron lanterns, in threes along the avenues, the quays and the big squares.
+	paris: {
+		lamp: 'lamp_paris',
+		along: [
+			{ line: [ 48.8738, 2.2950, 48.8656, 2.3212 ], reach: 45, lamp: 'lamp_paris_grand' },	// the Champs-Elysees to the Concorde
+			{ line: [ 48.8656, 2.3212, 48.8606, 2.3410, 48.8556, 2.3600 ], reach: 30, lamp: 'lamp_paris_grand' },	// the Rue de Rivoli
+			{ line: [ 48.8700, 2.3320, 48.8640, 2.3340 ], reach: 28, lamp: 'lamp_paris_grand' },	// the Avenue de l'Opera
+			{ line: [ 48.8637, 2.3135, 48.8600, 2.3270, 48.8585, 2.3420, 48.8545, 2.3530 ], reach: 30, lamp: 'lamp_paris_grand' },	// the quays
+			{ line: [ 48.8583, 2.2945, 48.8530, 2.3030 ], reach: 120, lamp: 'lamp_paris_grand' },	// the Champ de Mars
+			{ line: [ 48.8738, 2.2950, 48.8739, 2.2951 ], reach: 160, lamp: 'lamp_paris_grand' },	// the Etoile
+		],
+	},
 	vancouver: {
 		canopies: 0.35, solid: 0.35, fill: true,
 		trolley: () => import( './looks/vancouver-trolley.js' ),
@@ -65,9 +97,11 @@ export function characterOf( city ) {
 		return own.areas?.find( ( { in: [ s, w, north, east ] } ) => lat >= s && lat <= north && lon >= w && lon <= east ) ?? own;
 
 	};
+	const along = ( own.along ?? [] ).map( way => ( { ...way, line: metres( way.line ) } ) );
+	const alongAt = ( e, n ) => along.find( ( { line, reach } ) => { for ( let i = 2; i + 1 < line.length; i += 2 ) { const x = line[ i - 2 ], y = line[ i - 1 ], u = line[ i ] - x, v = line[ i + 1 ] - y, t = Math.max( 0, Math.min( 1, ( ( e - x ) * u + ( n - y ) * v ) / ( u * u + v * v || 1 ) ) ); if ( Math.hypot( e - x - u * t, n - y - v * t ) < reach ) return true; } return false; } );
 	const made = {
 		fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
-		lampAt: ( e, n ) => areaAt( e, n ).lamp ?? own.lamp ?? 'lamp',
+		lampAt: ( e, n ) => alongAt( e, n )?.lamp ?? areaAt( e, n ).lamp ?? own.lamp ?? 'lamp',
 		canopiesAt: ( e, n ) => { const area = areaAt( e, n ); return [ area.canopies ?? own.canopies ?? 0, area.solid ?? own.solid ?? 0 ]; },
 		get trolley() { return ( lines.get( city.region ) ?? [] ).map( metres ); },
 		laid: ( own.laid ?? [] ).map( ( [ kind, wide, ...line ] ) => ( { kind, wide, line: metres( line ) } ) ),

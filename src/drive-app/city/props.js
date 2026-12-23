@@ -588,7 +588,7 @@ function streetLamps( city, props, put, own = null ) {
 		// (Not along lanes and paths, nor on a bridge, whose lamps are bridges.js's own.)
 		if ( kind === 'path' || width < 7 || ( Array.isArray( deck ) && deck.length ) ) continue;
 		// (Closer in a quarter with low posts of its own, and down both sides.)
-		const middle = Math.floor( line.length / 4 ) * 2, dense = own && ! /^lamp(_cobra)?$/.test( own.lampAt( line[ middle ] / 10, line[ middle + 1 ] / 10 ) );
+		const middle = Math.floor( line.length / 4 ) * 2, dense = own && ! /^lamp(_cobra|_gold|_pride|_tricolore)?$/.test( own.lampAt( line[ middle ] / 10, line[ middle + 1 ] / 10 ) );
 		const gap = dense ? 14 : width > 11 ? 24 : 38, both = dense || width > 11;
 		let side = index % 2 ? 1 : - 1, left = gap * 0.45;
 		for ( let i = 2; i + 1 < line.length; i += 2 ) {
