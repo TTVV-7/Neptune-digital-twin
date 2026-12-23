@@ -60,6 +60,65 @@ export const CHARACTER = {
 			{ line: [ 48.8738, 2.2950, 48.8739, 2.2951 ], reach: 160, lamp: 'lamp_paris_grand' },	// the Etoile
 		],
 	},
+	// Rio: Copacabana's black and white waves underfoot, white stone with black diamonds along Ipanema and in the middle, setts up in Santa Teresa and Lapa; iron lanterns there.
+	// (paving: what the whole city's sidewalks are laid with, laid-streets.js.)
+	rio: {
+		paving: 'mosaic',
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 22.9155, - 43.1870, - 22.9080, - 43.1740 ], lamp: 'lamp_globes' },
+			{ in: [ - 22.9330, - 43.2050, - 22.9155, - 43.1790 ], lamp: 'lamp_lantern' },
+		],
+		laid: [
+			[ 'waves', 42, - 22.96360, - 43.17080, - 22.96550, - 43.17450, - 22.96760, - 43.17850, - 22.96910, - 43.18080, - 22.97120, - 43.18380, - 22.97300, - 43.18560, - 22.97500, - 43.18720, - 22.97750, - 43.18860, - 22.98000, - 43.18950, - 22.98300, - 43.18975, - 22.98530, - 43.18920 ],
+			[ 'calcada', 45, - 22.98760, - 43.19360, - 22.98690, - 43.20600, - 22.98740, - 43.22400 ],
+			[ 'calcada', 30, - 22.90150, - 43.17810, - 22.90650, - 43.17740, - 22.91280, - 43.17600 ],
+			[ 'setts', 8, - 22.91560, - 43.18000, - 22.91800, - 43.18130, - 22.92000, - 43.18500 ],
+		],
+	},
+	// Toronto: steel posts with an arm, the old acorns in Yorkville, Cabbagetown and by the market; brick lanes at the Distillery; the streetcars' wires.
+	toronto: {
+		lamp: 'lamp_cobra', trolley: () => import( './looks/toronto-trolley.js' ),
+		areas: [
+			{ in: [ 43.6495, - 79.3620, 43.6515, - 79.3560 ], lamp: 'lamp_lantern' },
+			{ in: [ 43.6470, - 79.3760, 43.6500, - 79.3690 ], lamp: 'lamp_acorn' },
+			{ in: [ 43.6690, - 79.3970, 43.6725, - 79.3870 ], lamp: 'lamp_acorn' },
+			{ in: [ 43.6620, - 79.3720, 43.6700, - 79.3630 ], lamp: 'lamp_acorn' },
+		],
+		laid: [ [ 'brick', 45, 43.65050, - 79.36110, 43.65010, - 79.35750 ] ],
+	},
+	// Mexico City: stone underfoot in the old middle, iron lamps there, in Coyoacan and round Condesa's parks.
+	mexico: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 19.4280, - 99.1420, 19.4400, - 99.1280 ], lamp: 'lamp_globes' },
+			{ in: [ 19.4335, - 99.1480, 19.4375, - 99.1420 ], lamp: 'lamp_globes' },
+			{ in: [ 19.3440, - 99.1700, 19.3540, - 99.1580 ], lamp: 'lamp_lantern' },
+			{ in: [ 19.4080, - 99.1760, 19.4160, - 99.1660 ], lamp: 'lamp_acorn' },
+		],
+		laid: [
+			[ 'stone', 8, 19.43360, - 99.14080, 19.43290, - 99.13400 ],
+			[ 'stone', 95, 19.43260, - 99.13400, 19.43270, - 99.13220 ],
+			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
+		],
+	},
+	// Buenos Aires: the old lanterns along Avenida de Mayo and in San Telmo and La Boca, and granite setts in their streets.
+	buenosaires: {
+		paving: 'tiles',
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 34.6280, - 58.3790, - 34.6135, - 58.3660 ], lamp: 'lamp_lantern' },
+			{ in: [ - 34.6420, - 58.3680, - 34.6350, - 58.3580 ], lamp: 'lamp_lantern' },
+			{ in: [ - 34.6105, - 58.3930, - 34.6070, - 58.3700 ], lamp: 'lamp_globes' },
+			{ in: [ - 34.5920, - 58.3960, - 34.5830, - 58.3850 ], lamp: 'lamp_acorn' },
+		],
+		laid: [
+			[ 'setts', 9, - 34.61280, - 58.37130, - 34.62200, - 58.37180, - 34.62800, - 58.37020 ],
+			[ 'setts', 60, - 34.62080, - 58.37300, - 34.62080, - 58.37000 ],
+			[ 'setts', 70, - 34.63980, - 58.36310, - 34.63840, - 58.36190 ],
+			[ 'setts', 9, - 34.58800, - 58.43060, - 34.58400, - 58.42600 ],
+		],
+	},
 	vancouver: {
 		canopies: 0.35, solid: 0.35, fill: true,
 		trolley: () => import( './looks/vancouver-trolley.js' ),
@@ -122,7 +181,7 @@ export function characterOf( city ) {
 	const along = ( own.along ?? [] ).map( way => ( { ...way, line: metres( way.line ) } ) );
 	const alongAt = ( e, n ) => along.find( ( { line, reach } ) => { for ( let i = 2; i + 1 < line.length; i += 2 ) { const x = line[ i - 2 ], y = line[ i - 1 ], u = line[ i ] - x, v = line[ i + 1 ] - y, t = Math.max( 0, Math.min( 1, ( ( e - x ) * u + ( n - y ) * v ) / ( u * u + v * v || 1 ) ) ); if ( Math.hypot( e - x - u * t, n - y - v * t ) < reach ) return true; } return false; } );
 	const made = {
-		fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
+		paving: own.paving, fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
 		lampAt: ( e, n ) => alongAt( e, n )?.lamp ?? areaAt( e, n ).lamp ?? own.lamp ?? 'lamp',
 		canopiesAt: ( e, n ) => { const area = areaAt( e, n ); return [ area.canopies ?? own.canopies ?? 0, area.solid ?? own.solid ?? 0 ]; },
 		get trolley() { return ( lines.get( city.region ) ?? [] ).map( metres ); },

@@ -129,7 +129,7 @@ def cabildo():
     slits(k, pane, 0, 0, 1.87, 8, 21.2, 23.2, 0.8)
     k.turned(roof, [(2.3, 24.2), (2.0, 25.4), (1.0, 26.4), (0.1, 27)], 12, angle=50)
     k.pipe(iron, [(0, 26.8, 0), (0, 29, 0)], 0.06, 4)
-    return k.node("cabildo", 4.0, 0.52, 14)
+    return k.node("cabildo-new-orleans", 4.0, 0.52, 14)
 
 
 def superdome():
@@ -579,7 +579,7 @@ def crescent_city_connection(w=9.5, name="crescent-city-connection"):
 
 
 BUILD = {
-    "st-louis-cathedral": st_louis_cathedral, "cabildo": cabildo, "superdome": superdome, "jackson-statue": jackson_statue, "poydras-tower": poydras_tower, "paddle-steamer": steamboat,
+    "st-louis-cathedral": st_louis_cathedral, "cabildo-new-orleans": cabildo, "superdome": superdome, "jackson-statue": jackson_statue, "poydras-tower": poydras_tower, "paddle-steamer": steamboat,
     "war-museum-new-orleans": war_museum, "armstrong-arch": armstrong_arch, "pontalba-building": pontalba, "french-market-cafe": french_market, "plaza-tower": plaza_tower,
     "charity-hospital": charity_hospital, "gallier-hall": gallier_hall, "custom-house-new-orleans": custom_house, "crescent-city-connection": crescent_city_connection,
     "crescent-city-connection-wide": lambda: crescent_city_connection(15.6, "crescent-city-connection-wide"),

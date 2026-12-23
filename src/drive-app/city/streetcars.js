@@ -8,6 +8,10 @@ import { bogie, body, box, coloured } from './railcars.js';
 
 // By region (regions.js). `kinds`: the first whose outline ([ lat, lon ] corners) has most of a line in it.
 const LINES = {
+	// (Toronto's red ones.)
+	toronto: { livery: 0xc4202b, kinds: [] },
+	// (Rio's little yellow open ones, up over the arches into Santa Teresa; the new silver ones downtown.)
+	rio: { livery: 0xb9c2c8, kinds: [ { name: 'bonde', in: [ [ - 22.9088, - 43.1806 ], [ - 22.9088, - 43.1786 ], [ - 22.9130, - 43.1785 ], [ - 22.9200, - 43.1790 ], [ - 22.9340, - 43.1850 ], [ - 22.9340, - 43.2010 ], [ - 22.9160, - 43.1960 ], [ - 22.9130, - 43.1822 ] ] } ] },
 	sanfrancisco: {
 		livery: 0xc3c8ca,
 		kinds: [
@@ -29,7 +33,7 @@ const LINES = {
 // Other cities' old colours: Chicago's green, Los Angeles's yellow, and so on.
 export const HERITAGE = [ 0x2f6b45, 0xe2a92c, 0x2c5b96, 0xa9282c, 0x3b928c, 0xc4632a, 0x7a2230 ];
 // What a kind runs at (m/s), and between which rails (m).
-export const RUN = { cable: { fast: 4.3, gauge: 1.067, slot: true, every: 260 }, pcc: { fast: 9, gauge: 1.435 }, perley: { fast: 7, gauge: 1.588, hex: 0x4d5f41 }, canal: { fast: 7, gauge: 1.588, hex: 0xa52c25 } };
+export const RUN = { cable: { fast: 4.3, gauge: 1.067, slot: true, every: 260 }, pcc: { fast: 9, gauge: 1.435 }, perley: { fast: 7, gauge: 1.588, hex: 0x4d5f41 }, canal: { fast: 7, gauge: 1.588, hex: 0xa52c25 }, bonde: { fast: 5, gauge: 1.1, every: 420 } };
 
 const DEGREE = 111195;
 /** What runs on this city's street rails: { livery, kindAt( e, n ) => a name of MAKE's or null }, or null for the usual. */
@@ -188,7 +192,67 @@ function perley() {
 
 }
 
-const MAKE = { cable: cablecar, pcc, perley, canal: perley };
+
+// Santa Teresa's yellow tram: 8.6 m, open sides, a bench right across between each pair of posts, running boards, a pole to the wire.
+function bonde() {
+
+	const parts = [], put = ( ...a ) => parts.push( box( ...a ) ), YELLOW = 0xf0b51e, BLUE = 0x24508c, W = 1.04;
+	put( 1.7, 0.26, 7.8, DARK, 0, 0.34, 0 );
+	parts.push( ...bogie( 2.3, 1.1 ), ...bogie( - 2.3, 1.1 ) );
+	put( 2.1, 0.09, 8.3, WOOD, 0, 0.62, 0 );
+	for ( const s of [ - 1, 1 ] ) {
+
+		put( 0.32, 0.05, 6.8, WOOD, s * 1.2, 0.36, 0 );
+		put( 0.03, 0.24, 6.8, YELLOW, s * W, 0.42, 0 );
+		put( 0.05, 0.26, 8.5, YELLOW, s * 1.08, 2.56, 0 );
+		put( 0.02, 0.04, 8.4, BLUE, s * 1.11, 2.6, 0 );
+		put( 0.02, 0.04, 8.4, BLUE, s * 1.11, 2.74, 0 );
+		for ( let i = 0; i < 8; i ++ ) put( 0.08, 1.92, 0.09, YELLOW, s * ( W - 0.02 ), 0.7, - 3.36 + i * 0.96 );
+
+	}
+
+	// Its benches and who's on them, all facing the way it goes.
+	for ( let i = 0; i < 7; i ++ ) {
+
+		const z = - 2.95 + i * 0.96;
+		put( 1.94, 0.06, 0.4, WOOD, 0, 1.06, z );
+		put( 1.94, 0.36, 0.05, WOOD, 0, 0.7, z - 0.1 );
+		for ( const y of [ 1.24, 1.42 ] ) put( 1.94, 0.13, 0.04, WOOD, 0, y, z - 0.2 );
+		for ( const [ x, k ] of [ [ - 0.62, i * 3 ], [ 0.05, i * 3 + 1 ], [ 0.66, i * 3 + 2 ] ] ) {
+
+			if ( ( k * 7 ) % 5 > 2 ) continue;
+			const coat = [ 0xd8443a, 0xf2efe6, 0x3f7fb0, 0x5f9a58, 0xe2a63a, 0x31343a ][ k % 6 ], skin = [ 0x8d5b3e, 0xd2a07c, 0x5f3b28, 0xe0b594 ][ k % 4 ];
+			put( 0.4, 0.56, 0.24, coat, x, 1.12, z );
+			put( 0.34, 0.14, 0.42, 0x2f3947, x, 1.1, z + 0.22 );
+			parts.push( coloured( new SphereGeometry( 0.12, 7, 5 ).translate( x, 1.86, z ), skin ), coloured( new SphereGeometry( 0.13, 7, 3, 0, Math.PI * 2, 0, 1.5 ).translate( x, 1.88, z - 0.02 ), 0x21170f ) );
+
+		}
+
+	}
+
+	// Its two ends alike: a yellow dash with a blue band, three panes, one lamp, a board over them.
+	for ( const [ z, out ] of [ [ 4.1, 1 ], [ - 4.1, - 1 ] ] ) {
+
+		put( 2.0, 0.92, 0.08, YELLOW, 0, 0.6, z );
+		put( 2.02, 0.09, 0.02, BLUE, 0, 1.3, z + out * 0.045 );
+		put( 1.8, 0.94, 0.03, GLASS, 0, 1.54, z );
+		for ( const x of [ - 0.98, - 0.33, 0.33, 0.98 ] ) put( 0.08, 1.08, 0.08, YELLOW, x, 1.5, z );
+		put( 2.1, 0.3, 0.07, YELLOW, 0, 2.54, z );
+		put( 0.9, 0.18, 0.02, CREAM, 0, 2.6, z + out * 0.045 );
+		put( 1.8, 0.14, 0.14, DARK, 0, 0.42, z + out * 0.08 );
+		parts.push( coloured( new CylinderGeometry( 0.17, 0.14, 0.14, 12 ).rotateX( Math.PI / 2 ).translate( 0, 1.0, z + out * 0.1 ), STEEL ), coloured( new CylinderGeometry( 0.13, 0.13, 0.02, 12 ).rotateX( Math.PI / 2 ).translate( 0, 1.0, z + out * 0.18 ), 0xfff3cf ) );
+
+	}
+
+	put( 2.3, 0.06, 8.9, CREAM, 0, 2.82, 0 );
+	put( 1.9, 0.06, 8.7, CREAM, 0, 2.88, 0 );
+	put( 1.2, 0.05, 8.3, ROOF, 0, 2.94, 0 );
+	parts.push( coloured( new CylinderGeometry( 0.025, 0.035, 4, 5 ).rotateX( - 1.05 ).translate( 0, 3.9, - 1.8 ), DARK ) );
+	return { geometry: mergeGeometries( parts ), length: 8.6, width: 2.5, height: 3 };
+
+}
+
+const MAKE = { cable: cablecar, pcc, perley, canal: perley, bonde };
 const made = {};
 /** A kind's car, shaped the first time it's asked for. */
 export const streetcar = name => made[ name ] ??= MAKE[ name ]();
