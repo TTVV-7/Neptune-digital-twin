@@ -170,7 +170,7 @@ ${ laid ? 'float laidPx = min( length( dFdx( vWorldPos.xz ) ), length( dFdy( vWo
 // (The block's own street, gold once it's driven.)
 if ( vAbove < 0.6 && ${ laid ? 'abs( vWorldNormal.y )' : 'vWorldNormal.y' } > 0.9 ) {
 	vec2 at = vWorldPos.xz;
-	${ laid ? `float kind = laidCount > 0 ? laidAt( at ) : 0.0;
+	${ laid ? `float kind = laidCount > 0 ? ${ laid === 'laidLook' ? 'abs( laidAt( at ) )' : 'laidAt( at )' } : 0.0;
 	if ( kind > 0.5 ) diffuseColor.rgb = ${ laid }( kind, at, laidPx );` : '' }
 	${ LIT_COLOUR }
 }` )

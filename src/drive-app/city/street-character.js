@@ -6,9 +6,10 @@
 //   lamp      the lamp post by name (lamp-posts.js); none: the plain one with an arm (props.glb's)
 //   canopies  how many of the walls with shops have a canopy over the sidewalk, 0 to 1
 //   solid     how many of those are plain steel ones, not glass
+//   deep      how far out they reach (m; 1.9 left out)
 //   fill      the listed city's shopping streets with shops side by side, as a built place's (shops.js)
 //   trolley   the streets with trolleybus wires over them: a file of lines of [ lat, lon, ... ]
-//   laid      streets laid with something of their own: [ kind (laid-streets.js), metres either side, lat, lon, ... ]
+//   laid      streets laid with something of their own: [ kind (laid-streets.js), metres either side, lat, lon, ... ]; the first of them that's there
 //   areas     quarters with a lamp or canopies of their own, the first that holds a spot: in: [ south, west, north, east ]
 //   along     streets with a lamp of their own: [ { line: [ lat, lon, ... ], reach (m either side), lamp } ], before any quarter's
 //
@@ -55,6 +56,160 @@ export const CHARACTER = {
 			{ line: [ 48.8637, 2.3135, 48.8600, 2.3270, 48.8585, 2.3420, 48.8545, 2.3530 ], reach: 30, lamp: 'lamp_paris_grand' },	// the quays
 			{ line: [ 48.8583, 2.2945, 48.8530, 2.3030 ], reach: 120, lamp: 'lamp_paris_grand' },	// the Champ de Mars
 			{ line: [ 48.8738, 2.2950, 48.8739, 2.2951 ], reach: 160, lamp: 'lamp_paris_grand' },	// the Etoile
+		],
+	},
+	// Sydney: nearly every row of shops has a deep awning over the footpath, held by rods from the wall.
+	sydney: {
+		canopies: 0.86, solid: 1, deep: 2.9,
+		areas: [
+			// The Rocks and Macquarie Street: old iron lanterns, few awnings.
+			{ in: [ - 33.8625, 151.2030, - 33.8545, 151.2108 ], lamp: 'lamp_paris', canopies: 0.35 },
+			{ in: [ - 33.8705, 151.2112, - 33.8585, 151.2150 ], lamp: 'lamp_acorn', canopies: 0.1 },
+			// Barangaroo's glass towers.
+			{ in: [ - 33.8690, 151.2000, - 33.8580, 151.2030 ], canopies: 0.4, solid: 0.2 },
+		],
+	},
+	// Rome: iron lanterns and black cobbles in the old middle, plain steel posts and asphalt round it.
+	rome: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 41.8850, 12.4660, 41.9125, 12.4870 ], lamp: 'lamp_paris' },	// the old middle, both sides of the Corso, and Trastevere
+			{ in: [ 41.8990, 12.4500, 41.9065, 12.4660 ], lamp: 'lamp_paris' },	// the Borgo and St Peter's
+			{ in: [ 41.8900, 12.4870, 41.9000, 12.4960 ], lamp: 'lamp_paris' },	// Monti
+		],
+		along: [
+			{ line: [ 41.9022, 12.4590, 41.9023, 12.4655 ], reach: 40, lamp: 'lamp_paris_grand' },	// the Via della Conciliazione
+			{ line: [ 41.8955, 12.4835, 41.8908, 12.4912 ], reach: 40, lamp: 'lamp_paris_grand' },	// the Via dei Fori Imperiali
+		],
+		laid: [
+			[ 'sett', 520, 41.9075, 12.4785, 41.8965, 12.4755 ],	// the Tridente down to the Campo de' Fiori
+			[ 'sett', 300, 41.8965, 12.4755, 41.8925, 12.4785 ],	// the Ghetto and the Capitol's foot
+			[ 'sett', 270, 41.8915, 12.4690, 41.8865, 12.4735 ],	// Trastevere
+			[ 'sett', 190, 41.9022, 12.4560, 41.9028, 12.4650 ],	// St Peter's Square and the Borgo
+			[ 'sett', 250, 41.8965, 12.4905, 41.8935, 12.4925 ],	// Monti
+			[ 'sett', 60, 41.8955, 12.4835, 41.8908, 12.4912, 41.8893, 12.4925 ],	// the Via dei Fori Imperiali, and round the Colosseum
+			[ 'sett', 16, 41.8965, 12.4870, 41.9020, 12.4960 ],	// the Via Nazionale
+		],
+	},
+	// Amsterdam: crowned lanterns along the canals, brown brick underfoot inside the last of them.
+	amsterdam: { lamp: 'lamp_crown', laid: [ [ 'klinker', 950, 52.3790, 4.9010, 52.3665, 4.8930 ], [ 'klinker', 420, 52.3790, 4.8830, 52.3650, 4.8790 ], [ 'klinker walks', 2600, 52.3850, 4.8700, 52.3560, 4.9100 ] ] },
+	// Prague: lanterns everywhere in the old towns, granite setts in the road and little grey and white ones in figures on the sidewalks.
+	prague: {
+		lamp: 'lamp_paris',
+		along: [ { line: [ 50.0868, 14.4205, 50.0884, 14.4222 ], reach: 70, lamp: 'lamp_paris_grand' }, { line: [ 50.0795, 14.4305, 50.0840, 14.4235 ], reach: 45, lamp: 'lamp_paris_grand' } ],	// the Old Town's square, Wenceslas Square
+		laid: [ [ 'mozaika', 560, 50.0895, 14.4190, 50.0835, 14.4200 ], [ 'mozaika', 430, 50.0905, 14.3990, 50.0850, 14.4045 ], [ 'granite', 30, 50.0862, 14.4080, 50.0866, 14.4145 ], [ 'mozaika walks', 3500, 50.0900, 14.4000, 50.0750, 14.4400 ] ],
+	},
+	// Vienna: threes of lanterns along the Ring, granite in the inner city's lanes and slabs along its shopping streets.
+	vienna: {
+		lamp: 'lamp_paris',
+		along: [ { line: [ 48.2115, 16.3850, 48.2055, 16.3800, 48.2025, 16.3700, 48.2045, 16.3620, 48.2100, 16.3600, 48.2155, 16.3640, 48.2165, 16.3720 ], reach: 45, lamp: 'lamp_paris_grand' }, { line: [ 48.2040, 16.3712, 48.2085, 16.3725, 48.2095, 16.3695 ], reach: 25, lamp: 'lamp_paris_grand' } ],
+		laid: [ [ 'flag', 24, 48.2040, 16.3712, 48.2085, 16.3725, 48.2095, 16.3695 ], [ 'granite', 330, 48.2110, 16.3740, 48.2070, 16.3690 ] ],
+	},
+	budapest: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 47.4930, 19.0270, 47.5060, 19.0400 ], lamp: 'lamp_paris' },	// the Castle Hill
+			{ in: [ 47.4900, 19.0400, 47.5180, 19.0680 ], lamp: 'lamp_three' },	// Pest inside its boulevard
+		],
+		laid: [ [ 'granite', 300, 47.5040, 19.0310, 47.4965, 19.0385 ], [ 'flag', 22, 47.4965, 19.0505, 47.4885, 19.0565 ], [ 'flag', 75, 47.5005, 19.0535, 47.5000, 19.0525 ] ],	// Castle Hill, the Vaci utca, St Stephen's square
+	},
+	berlin: {
+		lamp: 'lamp_berlin',
+		areas: [ { in: [ 52.5130, 13.3760, 52.5220, 13.4020 ], lamp: 'lamp_paris_grand' } ],	// Unter den Linden and the Museum Island
+		along: [ { line: [ 52.5145, 13.3500, 52.5163, 13.3777 ], reach: 60, lamp: 'lamp_three' } ],
+		laid: [ [ 'granite', 95, 52.5163, 13.3777, 52.5163, 13.3785 ], [ 'granite', 110, 52.5137, 13.3925, 52.5130, 13.3930 ], [ 'granite', 190, 52.5215, 13.3965, 52.5180, 13.3995 ] ],	// Pariser Platz, the Gendarmenmarkt, the Museum Island
+	},
+	// Florence and Venice: big flagstones from wall to wall.
+	florence: { lamp: 'lamp_paris', along: [ { line: [ 43.7695, 11.2555, 43.7730, 11.2560 ], reach: 60, lamp: 'lamp_paris_grand' } ], laid: [ [ 'flag', 640, 43.7740, 11.2560, 43.7670, 11.2510 ] ] },
+	venice: { lamp: 'lamp_venice', laid: [ [ 'masegni', 62, 45.4338, 12.3370, 45.4344, 12.3390 ], [ 'flag', 2600, 45.4400, 12.3200, 45.4320, 12.3500 ] ] },
+	// Spain's: Barcelona's grey tiles with a flower in each and the great lamps of the Passeig de Gracia, Madrid's granite.
+	iberia: {
+		areas: [
+			{ in: [ 41.3750, 2.1690, 41.3880, 2.1860 ], lamp: 'lamp_paris' },	// Barcelona's old town
+			{ in: [ 41.3700, 2.1300, 41.4150, 2.2050 ], lamp: 'lamp_paris_grand' },
+			{ in: [ 40.4060, - 3.7160, 40.4270, - 3.6900 ], lamp: 'lamp_paris' },	// Madrid's middle
+		],
+		along: [ { line: [ 41.3880, 2.1690, 41.3985, 2.1575 ], reach: 32, lamp: 'lamp_gracia' }, { line: [ 40.4185, - 3.6970, 40.4205, - 3.7065, 40.4235, - 3.7115 ], reach: 26, lamp: 'lamp_paris_grand' } ],
+		laid: [
+			[ 'flag', 420, 41.3850, 2.1760, 41.3815, 2.1790 ], [ 'panot walks', 3600, 41.4000, 2.1500, 41.3950, 2.1850 ],
+			[ 'granite', 130, 40.4155, - 3.7074, 40.4168, - 3.7038 ], [ 'flag walks', 1500, 40.4180, - 3.7100, 40.4170, - 3.6950 ],
+		],
+	},
+	// Portugal's: Lisbon's black and white mosaics, granite setts up its hills, waves on the Rossio.
+	med: {
+		areas: [ { in: [ 38.7000, - 9.1600, 38.7250, - 9.1250 ], lamp: 'lamp_paris' }, { in: [ 41.1350, - 8.6250, 41.1500, - 8.6000 ], lamp: 'lamp_paris' } ],
+		along: [ { line: [ 38.7065, - 9.1365, 38.7150, - 9.1400, 38.7255, - 9.1500 ], reach: 50, lamp: 'lamp_paris_grand' } ],
+		laid: [ [ 'wave', 62, 38.7145, - 9.1397, 38.7134, - 9.1392 ], [ 'calcada', 620, 38.7140, - 9.1430, 38.7110, - 9.1310 ], [ 'calcada walks', 5000, 38.7250, - 9.1500, 38.7000, - 9.1900 ], [ 'calcada', 700, 41.1450, - 8.6130, 41.1420, - 8.6110 ] ],
+	},
+	milan: {
+		areas: [ { in: [ 45.4580, 9.1750, 45.4760, 9.2000 ], lamp: 'lamp_paris_grand' } ],	// inside its ring
+		laid: [ [ 'flag', 330, 45.4655, 9.1890, 45.4640, 9.1910 ] ],	// round the cathedral
+	},
+	italy: { laid: [ [ 'flag', 500, 45.4400, 10.9930, 45.4420, 10.9980 ] ] },	// Verona
+	riviera: {
+		lamp: 'lamp_three',
+		areas: [ { in: [ 43.6930, 7.2720, 43.6990, 7.2790 ], lamp: 'lamp_paris' }, { in: [ 43.7290, 7.4180, 43.7325, 7.4260 ], lamp: 'lamp_paris' } ],	// Nice's old town, Monaco's rock
+		laid: [ [ 'flag', 260, 43.6975, 7.2755, 43.6955, 7.2760 ], [ 'flag', 170, 43.7306, 7.4240, 43.7312, 7.4200 ], [ 'flag', 60, 43.7392, 7.4280, 43.7396, 7.4270 ] ],
+	},
+	aegean: { areas: [ { in: [ 37.9680, 23.7180, 37.9780, 23.7380 ], lamp: 'lamp_paris' } ], laid: [ [ 'flag', 360, 37.9735, 23.7290, 37.9700, 23.7250 ] ] },	// Athens' Plaka
+	turkey: { areas: [ { in: [ 41.0030, 28.9700, 41.0130, 28.9830 ], lamp: 'lamp_paris_grand' }, { in: [ 41.0220, 28.9700, 41.0380, 28.9870 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 330, 41.0065, 28.9770, 41.0100, 28.9800 ], [ 'granite', 260, 41.0255, 28.9740, 41.0340, 28.9780 ] ] },	// Sultanahmet; Galata and Istiklal
+	// Rio: Copacabana's black and white waves underfoot, white stone with black diamonds along Ipanema and in the middle, setts up in Santa Teresa and Lapa; iron lanterns there.
+	// (paving: what the whole city's sidewalks are laid with, laid-streets.js.)
+	rio: {
+		paving: 'mosaic',
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 22.9155, - 43.1870, - 22.9080, - 43.1740 ], lamp: 'lamp_globes' },
+			{ in: [ - 22.9330, - 43.2050, - 22.9155, - 43.1790 ], lamp: 'lamp_lantern' },
+		],
+		laid: [
+			[ 'waves', 42, - 22.96360, - 43.17080, - 22.96550, - 43.17450, - 22.96760, - 43.17850, - 22.96910, - 43.18080, - 22.97120, - 43.18380, - 22.97300, - 43.18560, - 22.97500, - 43.18720, - 22.97750, - 43.18860, - 22.98000, - 43.18950, - 22.98300, - 43.18975, - 22.98530, - 43.18920 ],
+			[ 'diamonds', 45, - 22.98760, - 43.19360, - 22.98690, - 43.20600, - 22.98740, - 43.22400 ],
+			[ 'diamonds', 30, - 22.90150, - 43.17810, - 22.90650, - 43.17740, - 22.91280, - 43.17600 ],
+			[ 'setts', 8, - 22.91560, - 43.18000, - 22.91800, - 43.18130, - 22.92000, - 43.18500 ],
+		],
+	},
+	// Toronto: steel posts with an arm, the old acorns in Yorkville, Cabbagetown and by the market; brick lanes at the Distillery; the streetcars' wires.
+	toronto: {
+		lamp: 'lamp_cobra', trolley: () => import( './looks/toronto-trolley.js' ),
+		areas: [
+			{ in: [ 43.6495, - 79.3620, 43.6515, - 79.3560 ], lamp: 'lamp_lantern' },
+			{ in: [ 43.6470, - 79.3760, 43.6500, - 79.3690 ], lamp: 'lamp_acorn' },
+			{ in: [ 43.6690, - 79.3970, 43.6725, - 79.3870 ], lamp: 'lamp_acorn' },
+			{ in: [ 43.6620, - 79.3720, 43.6700, - 79.3630 ], lamp: 'lamp_acorn' },
+		],
+		laid: [ [ 'brick', 45, 43.65050, - 79.36110, 43.65010, - 79.35750 ] ],
+	},
+	// Mexico City: stone underfoot in the old middle, iron lamps there, in Coyoacan and round Condesa's parks.
+	mexico: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 19.4280, - 99.1420, 19.4400, - 99.1280 ], lamp: 'lamp_globes' },
+			{ in: [ 19.4335, - 99.1480, 19.4375, - 99.1420 ], lamp: 'lamp_globes' },
+			{ in: [ 19.3440, - 99.1700, 19.3540, - 99.1580 ], lamp: 'lamp_lantern' },
+			{ in: [ 19.4080, - 99.1760, 19.4160, - 99.1660 ], lamp: 'lamp_acorn' },
+		],
+		laid: [
+			[ 'stone', 8, 19.43360, - 99.14080, 19.43290, - 99.13400 ],
+			[ 'stone', 95, 19.43260, - 99.13400, 19.43270, - 99.13220 ],
+			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
+		],
+	},
+	// Buenos Aires: the old lanterns along Avenida de Mayo and in San Telmo and La Boca, and granite setts in their streets.
+	buenosaires: {
+		paving: 'tiles',
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 34.6280, - 58.3790, - 34.6135, - 58.3660 ], lamp: 'lamp_lantern' },
+			{ in: [ - 34.6420, - 58.3680, - 34.6350, - 58.3580 ], lamp: 'lamp_lantern' },
+			{ in: [ - 34.6105, - 58.3930, - 34.6070, - 58.3700 ], lamp: 'lamp_globes' },
+			{ in: [ - 34.5920, - 58.3960, - 34.5830, - 58.3850 ], lamp: 'lamp_acorn' },
+		],
+		laid: [
+			[ 'setts', 9, - 34.61280, - 58.37130, - 34.62200, - 58.37180, - 34.62800, - 58.37020 ],
+			[ 'setts', 60, - 34.62080, - 58.37300, - 34.62080, - 58.37000 ],
+			[ 'setts', 70, - 34.63980, - 58.36310, - 34.63840, - 58.36190 ],
+			[ 'setts', 9, - 34.58800, - 58.43060, - 34.58400, - 58.42600 ],
 		],
 	},
 	// Chicago: steel posts with an arm, and State Street's green ones with two lanterns through the Loop and up Michigan Avenue; low ones by the old shops.
@@ -138,11 +293,13 @@ export function characterOf( city ) {
 	const along = ( own.along ?? [] ).map( way => ( { ...way, line: metres( way.line ) } ) );
 	const alongAt = ( e, n ) => along.find( ( { line, reach } ) => { for ( let i = 2; i + 1 < line.length; i += 2 ) { const x = line[ i - 2 ], y = line[ i - 1 ], u = line[ i ] - x, v = line[ i + 1 ] - y, t = Math.max( 0, Math.min( 1, ( ( e - x ) * u + ( n - y ) * v ) / ( u * u + v * v || 1 ) ) ); if ( Math.hypot( e - x - u * t, n - y - v * t ) < reach ) return true; } return false; } );
 	const made = {
-		fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
+		paving: own.paving, fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
 		lampAt: ( e, n ) => alongAt( e, n )?.lamp ?? areaAt( e, n ).lamp ?? own.lamp ?? 'lamp',
 		canopiesAt: ( e, n ) => { const area = areaAt( e, n ); return [ area.canopies ?? own.canopies ?? 0, area.solid ?? own.solid ?? 0 ]; },
+		deep: own.deep,
 		get trolley() { return ( lines.get( city.region ) ?? [] ).map( metres ); },
-		laid: ( own.laid ?? [] ).map( ( [ kind, wide, ...line ] ) => ( { kind, wide, line: metres( line ) } ) ),
+		// (Only what's near: a region can have several cities.)
+		laid: ( own.laid ?? [] ).map( ( [ kind, wide, ...line ] ) => ( { kind, wide, line: metres( line ) } ) ).filter( ( { line } ) => line.some( ( v, i ) => i % 2 === 0 && Math.hypot( v, line[ i + 1 ] ) < 30000 ) ),
 	};
 	known.set( city, made );
 	return made;

@@ -3,6 +3,7 @@ import { fetchAgain } from '../fetch-again.js';
 import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 import { flatGround } from './styles.js';
+import { WONDER, wonderLit, wonderUniforms } from './wonder-ground.js';
 
 // What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
 // its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
@@ -118,7 +119,7 @@ float gBand( float off, float halfWide, float px ) {
 // Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
 // and z) and shine (what its roughness is multiplied by). street: one that keeps its gold once driven
 // (lit-road.js).
-function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {}, street = false } ) {
+function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {}, street = false, after = null } ) {
 
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
@@ -145,6 +146,7 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 	#ifndef GROUND_SMALL
 	normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
 	#endif` );
+		after?.( shader );
 
 	};
 	material.customProgramCacheKey = () => `ground-${ name }`;
@@ -206,7 +208,7 @@ export const roadMaterial = ( options = {} ) => dressed( 'road', options, {
 		bump *= 1.0 - 0.45 * wheel;
 		// (Brick in the road too, where the street's laid with it: laid-streets.js.)
 		float laid = laidCount > 0 ? laidAt( at ) : 0.0;
-		if ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
+		if ( laidUnder( laid ) ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
 		// Dust and grit where no wheel goes: the kerbs' edge.
 		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
 		if ( street > 0.02 ) {
@@ -285,7 +287,7 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 		c = gLit( c, tile, 0.9, 1.0 );
 		bump = tile.gb - 0.5;
 		shine = ${ surface === 2 ? '0.95 - 0.25 * smoothstep( 0.4, 0.6, tile.r )' : '1.0' };
-		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
+		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laidUnder( laid ) ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
 		diffuseColor.rgb *= c;
 		${ WET }`,
 } );
@@ -402,10 +404,11 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 			vec3 yellow = vec3( 0.50, 0.33, 0.055 ) * ( 0.62 + 0.28 * stain + 0.35 * raised ) * ( 1.0 - 0.6 * gBand( cut - 0.5, 0.02, px ) );
 			c = mix( c, yellow, guide );
 		}` }
-		if ( laidCount > 0 ) {
-			// (A street laid with its own brick or stone: laid-streets.js.)
-			float laid = laidAt( at );
-			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
+		if ( laidCount > 0 || laidCity > 0.5 ) {
+			// (A street laid with its own brick or stone, or a whole city: laid-streets.js.)
+			float laid = laidCount > 0 ? laidAt( at ) : 0.0;
+			if ( abs( laid ) < 0.5 ) { laid = laidCity; laidFrame = vec2( along, out_ ); }
+			if ( abs( laid ) > 0.5 ) { c = gLit( laidLook( abs( laid ), at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
 		}
 		c *= 0.80 + 0.32 * stain;
 		// Old gum and drips, and cracks from slab to slab.
@@ -529,7 +532,13 @@ varying vec3 vSlope;`,
 			float own = gHash( cell );
 			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
+			if ( laidCount > 0 && abs( up.y ) >= 0.4 ) {
+				// (A square laid as the streets round it are: laid-streets.js.)
+				float laid = laidAt( at );
+				if ( laid > 2.5 ) slab = laidSquare( laid, at, px ) * mix( 1.0, tile.r * 2.0, 0.7 );
+			}
 			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
+			if ( laidCity > 0.5 ) { laidFrame = bay + vec2( 0.0, 2000.4 ); slab = laidLook( laidCity, at, px ) * 2.0 * tile.r * ( 0.84 + 0.13 * n2 + 0.12 * n3 ); }
 			// A quay's wall: courses of cut stone, green and dark near the water.
 			if ( abs( up.y ) < 0.4 ) {
 				float y = vGroundAt.y, wpx = max( length( rise ), px * 0.5 );
@@ -551,6 +560,50 @@ varying vec3 vSlope;`,
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
 } );
 
+// The same in a wonder's country (wonders.js): coloured as that is, with stones, grit and what's fallen from the trees close to.
+export const wonderMaterial = () => dressed( 'land-wonder', { vertexColors: true }, {
+	uniforms: wonderUniforms,
+	after( shader ) {
+
+		wonderLit( shader );
+		shader.fragmentShader = shader.fragmentShader.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = wonderLean( normal, - vViewPosition, wonderRelief );' );
+
+	},
+	attributes: 'varying vec3 vSlope;', vertex: 'vSlope = normal;',
+	pars: `varying vec3 vSlope;
+vec2 wonderSees;
+float wonderRelief;
+${ WONDER }`,
+	colour: /* glsl */`
+		vec3 up = normalize( vSlope );
+		if ( up.y < 0.0 ) up = - up;
+		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
+		float wet, wood;
+		vec3 c = wonderGround( at, vGroundAt.y, up, max( px, length( fwidth( vGroundAt ) ) * 0.4 ), wet, wood, wonderRelief );
+		wonderSees = wonderLight( wonderSpot( at ) );
+		float n2 = gNoise( at / 5.3 + 11.0 ), steep = smoothstep( 0.12, 0.3, 1.0 - up.y + ( n2 - 0.5 ) * 0.12 );
+		vec4 tile = wood > 0.5 ? G_TILE( at, 1.9, 3.0 ) : G_TILE( at, 1.15, 5.0 );
+		float k = 0.8;
+		if ( steep > 0.02 ) {
+			vec2 face = up.y > 0.62 ? at : abs( up.x ) > abs( up.z ) ? vec2( at.y, vGroundAt.y ) : vec2( at.x, vGroundAt.y );
+			vec2 fdx = up.y > 0.62 ? gdx : abs( up.x ) > abs( up.z ) ? vec2( gdx.y, rise.x ) : vec2( gdx.x, rise.x );
+			vec2 fdy = up.y > 0.62 ? gdy : abs( up.x ) > abs( up.z ) ? vec2( gdy.y, rise.y ) : vec2( gdy.x, rise.y );
+			vec4 stone = textureGrad( groundTiles, vec3( face / 5.3, 4.0 ), fdx / 5.3, fdy / 5.3 );
+			#ifndef GROUND_SMALL
+				vec4 broad = textureGrad( groundTiles, vec3( face.yx / 31.0 + 0.3, 4.0 ), fdx.yx / 31.0, fdy.yx / 31.0 );
+				stone.r += ( broad.r - 0.5 ) * 0.7;
+				stone.gb += ( broad.bg - 0.5 ) * 0.7;
+			#endif
+			tile = mix( tile, stone, steep );
+			k = mix( k, 0.45, steep );
+		}
+		tile = mix( tile, vec4( 0.5 ), wet );
+		c = gLit( c, tile, k, 0.15 );
+		bump = ( tile.gb - 0.5 ) * mix( 1.2, 0.8, steep );
+		shine = mix( 1.0, 0.25, wet );
+		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
+} );
+
 // Paths: fine grit, trodden; in a town (uv.x), asphalt and pale slabs' grey.
 export const pathMaterial = () => dressed( 'path', {}, {
 	attributes: 'varying float vInTown;',
@@ -562,9 +615,10 @@ export const pathMaterial = () => dressed( 'path', {}, {
 		c = mix( c, vec3( 0.265, 0.26, 0.248 ) * ( 0.88 + 0.2 * gNoise( at * 0.6 ) ), smoothstep( 0.3, 0.75, vInTown ) );
 		c = gLit( c, tile, 0.9, 1.0 - vInTown );
 		bump = tile.gb - 0.5;
-		if ( laidCount > 0 ) {
-			// (One laid with boards or brick of its own: laid-streets.js.)
-			float laid = laidAt( at );
+		if ( laidCount > 0 || laidCity > 0.5 ) {
+			// (One laid with boards or brick of its own, or as the city's sidewalks are: laid-streets.js.)
+			float laid = laidCount > 0 ? laidAt( at ) : 0.0;
+			if ( laid < 0.5 && vInTown > 0.6 ) { laid = laidCity; laidFrame = at + vec2( 0.0, 2000.4 ); }
 			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 0.5, 1.0 ); bump *= 0.4; }
 		}
 		diffuseColor.rgb *= c;`,

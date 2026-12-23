@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo', miami: 'miami', london: 'london', mumbai: 'mumbai', delhi: 'delhi', chicago: 'chicago', 'los-angeles': 'losangeles', 'las-vegas': 'vegas' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo', miami: 'miami', london: 'london', sydney: 'sydney', rome: 'rome', mumbai: 'mumbai', delhi: 'delhi', rio: 'rio', toronto: 'toronto', mexico: 'mexico', 'buenos-aires': 'buenosaires', dubai: 'dubai', 'hong-kong': 'hongkong', singapore: 'singapore', seoul: 'seoul', chicago: 'chicago', 'los-angeles': 'losangeles', 'las-vegas': 'vegas' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).
@@ -36,8 +36,9 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 			if ( seen.has( r.id ) ) continue;
 			if ( r.id ) seen.add( r.id );
 			const entry = [ + r.at[ 0 ].toFixed( 6 ), + r.at[ 1 ].toFixed( 6 ), styleOf( r.style ), ( r.wall ?? '#d8d4cc' ).toLowerCase(), glassOf( r.glass ), Math.round( ( r.floor ?? 0 ) * 10 ), Math.round( ( r.bay ?? 0 ) * 10 ) ];
-			if ( r.tiers?.length > 1 || r.roof ) entry.push( r.tiers ?? 0 );
-			if ( r.roof ) entry.push( r.roof.toLowerCase() );
+			if ( r.tiers?.length > 1 || r.roof || r.high ) entry.push( r.tiers ?? 0 );
+			if ( r.roof || r.high ) entry.push( r.roof?.toLowerCase() ?? 0 );
+			if ( r.high ) entry.push( r.high );
 			looks.push( entry );
 
 		}
@@ -59,7 +60,7 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass', 'works' ];
 	const right = ( name, look ) => {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops', 'busy' ].includes( k ) );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'broad', 'sheen', 'gables', 'shops', 'busy' ].includes( k ) );
 		if ( odd.length || other.length ) bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` );
 		return ! odd.length && ! other.length;
 

@@ -209,7 +209,7 @@ test( 'its shapes are sound and light', () => {
 	}
 
 	// (Every city's together, so it grows with each new one; a place draws only its own city's.)
-	assert.ok( all < 90000, `${ all } triangles in all` );
+	assert.ok( all < 110000, `${ all } triangles in all` );
 	// (The lamps signals.js lights are where the model's are: in front of its heads, on its arm.)
 	const box = shapeOf( 'signal' ); box.computeBoundingBox();
 	for ( const along of SIGNAL.heads ) assert.ok( along < box.boundingBox.max.x && along > 2 );

@@ -13,6 +13,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
+import sculpt  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Frame, Kit, around, ease, mix  # noqa: E402
 from vancouver import block, glass, oblong, wall  # noqa: E402
@@ -56,18 +57,9 @@ def rail(k, m, F, a, b, y, h=1.1, d=0.0, step=0.9):
         k.box(m, (0.16, h - 0.2, 0.16), (mix(a, b, i / n), y + 0.1, d), F)
 
 
-def statue(k, m, at, tall, turn=0.0, wings=False):
+def statue(k, m, at, tall, turn=None, wings=False, pose=None, triangles=None):
     """Someone standing in stone or bronze, seen from the street."""
-    x, y, z = at
-    r = tall * 0.13
-    k.turned(m, [(r * 1.25, 0), (r * 1.1, tall * 0.3), (r * 0.8, tall * 0.52), (r * 1.15, tall * 0.74), (r * 0.9, tall * 0.82), (r * 0.36, tall * 0.85)], 8, at, (0.75, 1), turn=turn, angle=70)
-    k.ball(m, tall * 0.072, (x, y + tall * 0.92, z), (1, 1.15, 1), 8, 6)
-    c, s = math.cos(turn), math.sin(turn)
-    for e in (-1, 1):
-        arm = [(x - s * e * r * 1.1, y + tall * 0.79, z + c * e * r * 1.1), (x - s * e * r * 1.7 + c * r * 0.5, y + tall * 0.6, z + c * e * r * 1.7 + s * r * 0.5)]
-        k.pipe(m, arm, tall * 0.035, 5)
-        if wings:
-            k.add(m, [(x - c * r * 0.8, y + tall * 0.75, z), (x - c * r * 1.8 - s * e * tall * 0.42, y + tall * 1.12, z + c * e * tall * 0.42), (x - c * r * 1.4 - s * e * tall * 0.2, y + tall * 0.5, z + c * e * tall * 0.2)], [(0, 1, 2)], 60)
+    sculpt.someone(k, m, at, tall, turn, "victory" if wings else pose, triangles or (460 if tall > 5 or wings else 300))
 
 
 def temple_front(k, stone, trim, F, w, y, rise, deep, proud=1.0, carving=True):
@@ -181,7 +173,7 @@ def notre_dame():
         s = mix(-w + 0.7, w - 0.7, i / 28)
         k.column(trim, F, s, 1.35, 15.1, 19.0, 0.14, 5, False)
         if i < 28:
-            statue(k, trim, F(s + 0.7, 15.1, 0.75), 3.4)
+            statue(k, trim, F(s + 0.7, 15.1, 0.75), 3.4, triangles=150)
     k.box(trim, (2 * w, 0.9, 1.9), (0, 19.0, 0.9), F)
     rail(k, trim, F, -w, w, 19.9, 1.2, 1.6, 1.1)
     k.box(trim, (2 * w, 0.8, 1.5), (0, 34.0, 0.8), F)
@@ -591,8 +583,8 @@ def opera_garnier():
     k.turned(stone, [(18.4, 19), (18.4, 30.5), (19.0, 31.0), (19.0, 32.0), (17.6, 32.2), (17.6, 39.0), (18.4, 39.6), (18.4, 40.8), (17.4, 41.0)], 40, c)
     for i in range(20):
         F = around(TAU * (i + 0.5) / 20, 17.62, 0, c[0], c[2])
-        k.grid(trim, [disc(F, r, d, 0, 35.6, 14) for r, d in ((1.35, 0), (1.35, 0.3), (1.05, 0.3), (1.05, 0.04))], True, 25)
-        k.poly(dark, *disc(F, 1.06, 0.05, 0, 35.6, 14))
+        k.grid(trim, [disc(F, r, d, 0, 35.6, 10) for r, d in ((1.35, 0), (1.35, 0.3), (1.05, 0.3), (1.05, 0.04))], True, 25)
+        k.poly(dark, *disc(F, 1.06, 0.05, 0, 35.6, 10))
         k.box(trim, (0.8, 6.6, 0.5), (0, 32.2, 0), around(TAU * i / 20, 17.6, 0, c[0], c[2]))
     curve = [(17.4, 40.9), (17.0, 43.0), (15.4, 45.8), (12.4, 48.4), (8.6, 50.2), (4.6, 51.0)]
     k.turned(green, curve, 48, c)
@@ -1154,7 +1146,7 @@ def grand_palais():
         for e in (-0.9, 0.9):
             k.column(trim, P, q + e, 2.8, 2.4, 16.6, 0.7, 10)
         k.box(trim, (3.8, 2.4, 3.4), (q, 0, 2.6), P)
-        statue(k, trim, P(q, 20.4, 2.6), 3.8)
+        statue(k, trim, P(q, 20.4, 2.6), 3.8, triangles=220)
     for e in (-1, 1):
         k.poly(stone, P(e * 12, 0), P(e * 15.5, 0), P(e * 15.5, 20), P(e * 12, 20))
         k.poly(stone, P(e * 15.5, 0, 0), P(e * 15.5, 0, -6), P(e * 15.5, 20, -6), P(e * 15.5, 20, 0))
@@ -1173,7 +1165,7 @@ def grand_palais():
         for e in (-0.95, 0.95):
             k.column(trim, F, q + e, 1.3, 2.4, 17.6, 0.72, 10)
         k.box(trim, (4.0, 2.4, 2.8), (q, 0, 1.0), F)
-        statue(k, trim, F(q, 20.8, 1.2), 4.6)
+        statue(k, trim, F(q, 20.8, 1.2), 4.6, triangles=220)
     for e in (-1, 1):
         k.poly(stone, F(e * 17.1, 0), F(e * w, 0), F(e * w, 21), F(e * 17.1, 21))
         G = facing(X1, zc + e * w, 0, e)

@@ -162,6 +162,60 @@ const KIT = {
 		];
 
 	},
+	// Amsterdam's: a plain dark post, a six-sided lantern wider at the top, and a crown on it.
+	lamp_crown: () => {
+
+		const DARK = 0x1c2b26, GOLD = 0xb8923e;
+		return [
+			drum( 0.2, 0.12, DARK, 0, 0, 0, 8 ), taper( 0.16, 0.1, 0.8, DARK, 0.1, 8 ), ring( 0.115, 0.03, DARK, 0.92 ), taper( 0.066, 0.045, 2.75, DARK, 0.9, 8 ), ring( 0.07, 0.022, DARK, 3.05 ), box( 0.04, 0.04, 0.5, DARK, 0, 3.2, 0 ),
+			part( new CylinderGeometry( 0.12, 0.05, 0.14, 6 ), DARK, 0, 3.7, 0 ), part( new CylinderGeometry( 0.27, 0.16, 0.5, 6, 1, true ), MILK, 0, 4.02, 0 ),
+			...Array.from( { length: 6 }, ( _, i ) => { const a = i / 6 * Math.PI * 2, x = Math.sin( a ), z = Math.cos( a ); return pipe( 0.014, DARK, [ [ x * 0.163, 3.77, z * 0.163 ], [ x * 0.274, 4.27, z * 0.274 ] ], 1, 4 ); } ),
+			part( new CylinderGeometry( 0.1, 0.31, 0.14, 6 ), DARK, 0, 4.34, 0 ),
+			// (The crown: eight points on a band, a ball in the middle.)
+			part( new CylinderGeometry( 0.12, 0.1, 0.09, 8 ), GOLD, 0, 4.45, 0 ), ...Array.from( { length: 5 }, ( _, i ) => { const a = i / 5 * Math.PI * 2; return part( new CylinderGeometry( 0.005, 0.034, 0.13, 4 ), GOLD, Math.sin( a ) * 0.105, 4.55, Math.cos( a ) * 0.105 ); } ), ball( 0.055, DARK, 0, 4.55, 0, 1 ),
+		];
+
+	},
+	// Barcelona's Passeig de Gracia: a curved bench of white broken tiles, and out of it an iron whiplash of a post with its lamp over the road.
+	lamp_gracia: () => {
+
+		const TILE = 0xe9e6dc, BLACK = 0x1b1f22;
+		return [
+			drum( 0.95, 0.42, TILE, 0, 0, 0, 14 ), drum( 1.02, 0.09, 0xd8d3c4, 0, 0.42, 0, 14 ), drum( 0.42, 0.85, TILE, 0, 0.5, 0, 10 ), part( new SphereGeometry( 0.42, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2 ).scale( 1, 0.7, 1 ), TILE, 0, 1.35, 0 ),
+			taper( 0.1, 0.06, 5.2, BLACK, 1.5, 8 ), ring( 0.12, 0.04, BLACK, 1.72 ), ring( 0.095, 0.03, BLACK, 4.0 ),
+			pipe( 0.045, BLACK, [ [ 0, 6.6 ], [ 0.12, 7.25 ], [ 0.6, 7.62 ], [ 1.25, 7.62 ], [ 1.72, 7.3 ], [ 1.76, 6.98 ] ], 16 ), pipe( 0.03, BLACK, [ [ 0.02, 5.2 ], [ 0.5, 5.7 ], [ 0.95, 6.5 ], [ 0.85, 7.1 ], [ 0.45, 7.05 ], [ 0.42, 6.7 ], [ 0.62, 6.66 ] ], 20, 5 ),
+			pipe( 0.028, BLACK, [ [ 0, 5.9 ], [ - 0.4, 6.3 ], [ - 0.5, 6.9 ], [ - 0.2, 7.2 ], [ - 0.02, 6.95 ], [ - 0.16, 6.78 ] ], 16, 5 ),
+			part( new CylinderGeometry( 0.08, 0.27, 0.2, 10 ), BLACK, 1.76, 6.88, 0 ), part( new SphereGeometry( 0.24, 10, 7 ).scale( 1, 1.15, 1 ), MILK, 1.76, 6.64, 0 ),
+		];
+
+	},
+	// Venice's: three lanterns of pink glass.
+	lamp_venice: () => {
+
+		const PINK = 0xf0a9b4, DARK = 0x243330, one = ( x, y, z, k ) => [
+			part( new CylinderGeometry( 0.07 * k, 0.03 * k, 0.12 * k, 6 ), DARK, x, y - 0.05 * k, z ), part( new CylinderGeometry( 0.24 * k, 0.15 * k, 0.46 * k, 6 ), PINK, x, y + 0.24 * k, z ), part( new CylinderGeometry( 0.04 * k, 0.28 * k, 0.17 * k, 6 ), DARK, x, y + 0.55 * k, z ), ball( 0.045 * k, DARK, x, y + 0.67 * k, z, 1 ),
+		];
+		return [
+			drum( 0.42, 0.18, 0xe4dfd2, 0, 0, 0, 8 ), drum( 0.32, 0.16, 0xe4dfd2, 0, 0.18, 0, 8 ), taper( 0.17, 0.1, 0.7, DARK, 0.34, 8 ), ring( 0.12, 0.035, DARK, 1.06 ), taper( 0.075, 0.05, 2.35, DARK, 1.04, 8 ), ring( 0.08, 0.025, DARK, 3.3 ),
+			...[ - 1, 1 ].flatMap( s => [ pipe( 0.03, DARK, [ [ 0, 2.95, 0 ], [ 0, 2.84, s * 0.32 ], [ 0, 2.98, s * 0.6 ], [ 0, 3.2, s * 0.62 ] ], 10, 5 ), ...one( 0, 3.28, s * 0.62, 0.9 ) ] ), ...one( 0, 3.55, 0, 1.05 ),
+		];
+
+	},
+	// Berlin's: a slim grey-green post and a round lantern under a flat enamelled hat, as when they burned gas.
+	lamp_berlin: () => {
+
+		const GREEN = 0x4b574f;
+		return [
+			drum( 0.17, 0.1, GREEN, 0, 0, 0, 8 ), taper( 0.13, 0.1, 0.95, GREEN, 0.08, 8 ), ring( 0.1, 0.025, GREEN, 1.04 ), taper( 0.06, 0.042, 2.65, GREEN, 1.0, 8 ), ring( 0.062, 0.02, GREEN, 2.9 ), box( 0.035, 0.035, 0.56, GREEN, 0, 3.3, 0 ),
+			part( new CylinderGeometry( 0.12, 0.05, 0.12, 10 ), GREEN, 0, 3.7, 0 ), part( new CylinderGeometry( 0.17, 0.11, 0.36, 10 ), MILK, 0, 3.94, 0 ), part( new CylinderGeometry( 0.2, 0.4, 0.09, 14 ), GREEN, 0, 4.16, 0 ), part( new CylinderGeometry( 0.07, 0.19, 0.16, 10 ), GREEN, 0, 4.28, 0 ), ball( 0.05, GREEN, 0, 4.38, 0, 1 ),
+		];
+
+	},
+	// Along the sea at Nice and Monaco, and in Budapest: three milk-white globes on an iron post.
+	lamp_three: () => [
+		...column( 3.7, 1.1 ), ...[ - 1, 1 ].flatMap( s => [ pipe( 0.032, VERT, [ [ 0, 3.45, 0 ], [ 0, 3.28, s * 0.3 ], [ 0, 3.42, s * 0.56 ], [ 0, 3.62, s * 0.6 ] ], 10, 6 ), part( new CylinderGeometry( 0.11, 0.05, 0.09, 8 ), VERT, 0, 3.66, s * 0.6 ), ball( 0.215, MILK, 0, 3.9, s * 0.6 ), ball( 0.035, VERT, 0, 4.12, s * 0.6, 1 ) ] ),
+		taper( 0.05, 0.04, 0.45, VERT, 3.65, 6 ), part( new CylinderGeometry( 0.13, 0.05, 0.1, 8 ), VERT, 0, 4.13, 0 ), ball( 0.255, MILK, 0, 4.41, 0 ), ball( 0.045, VERT, 0, 4.68, 0, 1 ),
+	],
 	lamp_dolphin: () => {
 
 		const BLACK = 0x14181a, wind = turn => Array.from( { length: 9 }, ( _, i ) => { const a = turn + i * 0.72, r = 0.3 - i * 0.02; return [ Math.cos( a ) * r, 0.62 + i * 0.13, Math.sin( a ) * r ]; } );
@@ -190,7 +244,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_state: 6.9, lamp_twin: 5.7 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_crown: 4.0, lamp_gracia: 6.6, lamp_venice: 3.8, lamp_berlin: 3.95, lamp_three: 4.4, lamp_state: 6.9, lamp_twin: 5.7 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

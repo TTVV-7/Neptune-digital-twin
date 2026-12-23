@@ -77,7 +77,7 @@ const row = ( list, gap ) => {
 async function kerb( names ) {
 
 	const { shapeOf } = await import( '/src/drive-app/city/new-york-kit.js' ), { kerbPaint } = await import( '/src/drive-app/city/new-york-paint.js' );
-	for ( const more of [ 'paris', 'london', 'tokyo', 'miami', 'india', 'usa' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
+	for ( const more of [ 'paris', 'london', 'rome', 'tokyo', 'miami', 'india', 'usa' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
 	const paint = kerbPaint();
 	return row( names.map( name => new THREE.Mesh( shapeOf( name.replaceAll( '~', ':' ) ), paint ) ), 0.6 );
 
