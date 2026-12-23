@@ -1,20 +1,18 @@
 import { DoubleSide, Group, MeshLambertMaterial, Vector2 } from 'three';
 import { Solid } from './district.js';
-import { buildParkades, fitParkade, MOST } from './parkade.js';
+import { buildParkades, fitParkade } from './parkade.js';
 
 // The ways into the car parks:
 // - at each car park entrance OpenStreetMap has (make-extras.py's `entrances`), on the wall of the
-//   building it leads into or under: a dark opening in a concrete frame, a striped height bar hung
-//   across it, a blue P sign, an asphalt apron out from it, and one of three kinds by the
-//   building: low walls either side of a ramp going down with a roller shutter half up; a barrier
-//   arm and a ticket machine; or the plain opening;
+//   building it leads into or under: an opening in a concrete frame, a striped height bar hung
+//   across it, a blue P sign, an asphalt apron out from it;
 // - up to the stores with cars on their roofs (build.js's `carRoof`): a ramp along the longest
 //   wall with room beside it, from the ground to the roof, a parapet on its open side.
-// The ramps up are driven on; so are the first few ways in under the buildings that have the room
-// (parkade.js: a ramp down to a hall of stalls), nearest `near` first. The rest are a look.
+// The ramps up are driven on, and so is every way in with room for a hall under it (parkade.js: a
+// ramp down to a hall of stalls). One without (a subway's in the way, or another hall) has its
+// shutter down: nothing looks open that isn't.
 
-const CONCRETE = 0xb4b2ac, DARK = 0x0c0d0e, ASPHALT = 0x3a3b3e;
-const hash = ( a, b ) => ( Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
+const CONCRETE = 0xb4b2ac, ASPHALT = 0x3a3b3e;
 
 // The way up to each roof that cars park on (a store's `carRoof`, a parkade's top deck), set as its
 // footprint's `way`: a straight ramp along a wall long enough with the room beside it; failing
@@ -117,73 +115,65 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 
 	}
 
-	const found = [];
-	for ( const [ index, [ e10, n10, storeys ] ] of ( extras?.entrances ?? [] ).entries() ) {
+	const found = [], under = [], taken = [];
+	for ( const [ index, [ e10, n10 ] ] of ( extras?.entrances ?? [] ).entries() ) {
 
 		const e = e10 / 10, n = n10 / 10;
 		if ( skip?.( e, n ) ) continue;
-		// The nearest wall long enough for a way in.
-		let best = null;
+		// The walls near it long enough for a way in, the likeliest first: near the spot, and with a
+		// street to drive in from in front of it, not a courtyard or the next building's wall.
+		const walls = [];
 		for ( const f of grid.get( `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }` ) ?? [] ) {
 
-			if ( f.house || f.wet || f.top - f.foot < 3.2 ) continue;
+			if ( f.house || f.wet || f.raised || f.top - f.foot < 3.2 ) continue;
 			f.p.forEach( ( a, i ) => {
 
 				const b = f.p[ ( i + 1 ) % f.p.length ], d = a.distanceTo( b );
-				if ( d < 5 ) return;
-				const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d;
-				const t = Math.min( d - 2.4, Math.max( 2.4, ( e - a.x ) * ux + ( n - a.y ) * uy ) );
+				if ( d < 4.8 || f.way?.i === i ) return;
+				const ux = ( b.x - a.x ) / d, uy = ( b.y - a.y ) / d, side = f.ccw ? 1 : - 1, ox = uy * side, oy = - ux * side, edge = Math.min( 3.4, d / 2 );
+				const t = Math.min( d - edge, Math.max( edge, ( e - a.x ) * ux + ( n - a.y ) * uy ) );
 				const qx = a.x + ux * t, qy = a.y + uy * t, gap = Math.hypot( e - qx, n - qy );
-				if ( gap < 12 && ( ! best || gap < best.gap ) ) best = { gap, qx, qy, ux, uy, side: f.ccw ? 1 : - 1, wide: Math.min( 6, d - 0.8, t * 2 - 0.4, ( d - t ) * 2 - 0.4 ), f };
+				if ( gap > 14 || built( qx + ox * 2.5, qy + oy * 2.5, f ) ) return;
+				const road = nearestRoad( qx + ox * 4, qy + oy * 4, 40 ), far = road ? Math.hypot( road[ 0 ] - qx - ox * 4, road[ 1 ] - qy - oy * 4 ) : 40;
+				let shut = 0;
+				// (Nor a way down to a tunnel or a station, open in front of it.)
+				for ( const w of [ 2, 5, 8 ] ) { const px = qx + ox * w, py = qy + oy * w; if ( w > 2 && built( px, py, f ) || below?.( px, py, at( px, py ) - 0.5 ) ) shut += 12; }
+				walls.push( { cost: gap + far * 0.4 + shut, qx, qy, ux, uy, ox, oy, half: Math.min( 6, d - 0.8 ) / 2, f } );
 
 			} );
 
 		}
 
-		if ( ! best || best.wide < 3.2 ) continue;
-		const { qx, qy, ux, uy, side, f } = best;
-		const ox = uy * side, oy = - ux * side;
-		if ( built( qx + ox * 2.5, qy + oy * 2.5, f ) ) continue;
-		found.push( { index, storeys, best, ox, oy } );
+		if ( ! walls.length ) continue;
+		walls.sort( ( a, b ) => a.cost - b.cost );
+		// The first of them with room for a hall behind it.
+		for ( const w of walls ) w.y = Math.min( at( w.qx - w.ux * w.half, w.qy - w.uy * w.half ), at( w.qx + w.ux * w.half, w.qy + w.uy * w.half ) ) + ( onWalk?.( w.qx + w.ox, w.qy + w.oy ) ? 0.36 : 0 );
+		let down = null;
+		for ( const w of walls.slice( 0, 4 ) ) {
 
-	}
-
-	// The halls under the nearest of them that have room for one.
-	const under = [];
-	for ( const entry of [ ...found ].sort( ( a, b ) => Math.hypot( a.best.qx - near[ 0 ], a.best.qy - near[ 1 ] ) - Math.hypot( b.best.qx - near[ 0 ], b.best.qy - near[ 1 ] ) ) ) {
-
-		if ( under.length >= MOST ) break;
-		const { best, ox, oy } = entry;
-		// (Not two under one building, where their halls would cross.)
-		if ( under.some( u => u.f === best.f ) ) continue;
-		const hall = fitParkade( { ...best, ox, oy, half: best.wide / 2 } );
-		// (Nor through a tunnel or a station: every few metres of it, down both its levels.)
-		if ( hall && below ) {
-
-			const deep = 17 + hall.deep, ground = at( best.qx, best.qy );
-			let hit = false;
-			for ( let w = 2; w <= deep && ! hit; w += 3 ) for ( let l = w < 17 ? - 3 : hall.shift - hall.wide / 2; l <= ( w < 17 ? 3 : hall.shift + hall.wide / 2 ) && ! hit; l += 3 ) for ( const h of [ - 1, - 4, - 7 ] ) if ( below( best.qx + best.ux * l - ox * w, best.qy + best.uy * l - oy * w, ground + h ) ) hit = true;
-			if ( hit ) continue;
+			if ( w.cost > walls[ 0 ].cost + 15 ) break;
+			const hall = fitParkade( w, { at, built, below, taken } );
+			if ( hall ) { down = { ...w, hall }; taken.push( ...hall.boxes ); under.push( down ); break; }
 
 		}
 
-		if ( hall ) under.push( entry.under = { qx: best.qx, qy: best.qy, ux: best.ux, uy: best.uy, ox, oy, half: best.wide / 2, hall, f: best.f } );
+		// (Two of the map's at one door.)
+		const best = down ?? walls[ 0 ];
+		if ( ! down && found.some( o => Math.hypot( o.best.qx - best.qx, o.best.qy - best.qy ) < 9 ) ) continue;
+		found.push( { index, best, down } );
 
 	}
 
-	for ( const { index, storeys, best, ox, oy, under: down } of found ) {
+	for ( const { index, best, down } of found ) {
 
-		const { qx, qy, ux, uy, f } = best;
+		const { qx, qy, ux, uy, ox, oy, half, y, f } = best;
 		count.entrances ++;
 		if ( index % 45 === 7 ) spots.push( [ 'in', Math.round( qx + ox * 14 ), Math.round( qy + oy * 14 ), Math.round( Math.atan2( - ox, - oy ) * 100 ) / 100 ] );
 		const along = new Vector2( ux, uy ), out = new Vector2( ox, oy );
-		const half = best.wide / 2, y = Math.min( at( qx - ux * half, qy - uy * half ), at( qx + ux * half, qy + uy * half ) ) + ( onWalk?.( qx + ox, qy + oy ) ? 0.36 : 0 );
 		const high = 2.7;
-		if ( down ) down.y = y;
 		const spot = ( l, w ) => [ qx + ux * l + ox * w, qy + uy * l + oy * w ];
 		const put = ( l, w, y0, y1, dir, hl, hw, hex ) => { const [ pe, pn ] = spot( l, w ); solid.box( pe, pn, y + y0, y + y1, dir, hl, hw, hex ); };
 		// The opening, its frame, the floor running in.
-		if ( ! down ) put( 0, 0.05, - 0.4, high, along, half, 0.05, DARK );
 		put( 0, 0.12, high, high + 0.45, along, half + 0.35, 0.16, CONCRETE );
 		for ( const s of [ - 1, 1 ] ) put( s * ( half + 0.18 ), 0.12, - 0.4, high, along, 0.18, 0.16, CONCRETE );
 		// The height bar: yellow and black, hung on two chains.
@@ -197,24 +187,11 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 		const lift = 0.05, reach = 5.5;
 		const corner = ( l, w ) => { const [ pe, pn ] = spot( l, w ); return [ - pe, Math.max( y, at( pe, pn ) + ( onWalk?.( pe, pn ) ? 0.36 : 0 ) ) + lift, pn ]; };
 		if ( ! built( ...spot( 0, reach ), f ) ) flat.quad( corner( - half, 0 ), corner( half, 0 ), corner( half + 0.8, reach ), corner( - half - 0.8, reach ), up, ASPHALT );
-		const kind = down ? 3 : storeys ? 1 : hash( index, 1 ) < 0.55 ? 0 : hash( index, 1 ) < 0.85 ? 1 : 2;
-		if ( kind === 0 ) {
-
-			// Down under the building: the ramp's side walls, a shutter half up.
-			for ( const s of [ - 1, 1 ] ) put( s * ( half + 0.18 ), 2.4, - 0.4, 0.95, out, 2.3, 0.13, CONCRETE );
-			put( 0, 0.1, 1.75, high, along, half, 0.04, 0x8c9094 );
-			for ( let k = 0; k < 4; k ++ ) put( 0, 0.15, 1.8 + k * 0.22, 1.83 + k * 0.22, along, half, 0.02, 0x6f7377 );
-
-		} else if ( kind === 1 ) {
-
-			// A barrier arm and a ticket machine.
-			put( - half + 0.1, 2.6, 0, 1.05, along, 0.14, 0.14, 0xf0c020 );
-			const pieces = 6, arm = half * 2 - 0.9;
-			for ( let k = 0; k < pieces; k ++ ) put( - half + 0.25 + ( k + 0.5 ) * arm / pieces, 2.6, 0.93, 1.03, along, arm / pieces / 2, 0.04, k % 2 ? 0xc0252b : 0xf4f4f0 );
-			put( half + 0.1, 2.9, 0, 1.25, along, 0.17, 0.14, 0xf0c020 );
-			put( half + 0.1, 2.75, 0.85, 1.1, along, 0.1, 0.02, 0x18181a );
-
-		}
+		if ( down ) continue;
+		// Shut: a roller shutter right down.
+		count.shut = ( count.shut ?? 0 ) + 1;
+		put( 0, 0.05, - 0.4, high, along, half, 0.05, 0x8c9094 );
+		for ( let k = 0; k < 11; k ++ ) put( 0, 0.11, 0.1 + k * 0.24, 0.13 + k * 0.24, along, half, 0.015, 0x6f7377 );
 
 	}
 
@@ -359,10 +336,12 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 	}
 
 	const colliders = new Group();
-	const parkades = buildParkades( under );
+	const off = ( { qx, qy } ) => Math.hypot( qx - near[ 0 ], qy - near[ 1 ] );
+	const parkades = buildParkades( under.sort( ( a, b ) => off( a ) - off( b ) ), near );
 	group.add( parkades.group );
 	colliders.add( parkades.colliders );
-	Object.assign( count, parkades.count );
+	count.parkades = under.length;
+	Object.defineProperty( count, 'cars', { enumerable: true, get: () => parkades.count.cars } );
 	if ( hard.position.length ) {
 
 		const mesh = hard.mesh( new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } ), 'ramps' );
@@ -387,6 +366,6 @@ export function buildParking( extras, at, footprints, { built = () => false, roa
 
 	}
 
-	return { group, colliders, count, spots, parkades };
+	return { group, colliders, count, spots, parkades, ways: found.map( ( { best: { qx, qy, ox, oy, half }, down } ) => ( { at: [ qx, qy ], out: [ ox, oy ], half, open: !! down } ) ) };
 
 }
