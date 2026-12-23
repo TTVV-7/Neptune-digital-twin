@@ -6,7 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { groundHeight } from '../src/drive-app/city/build.js';
-import { ICON_PLACES, iconsIn, partOf, standOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, iconsIn, inView, partOf, standOf, viewOf } from '../src/drive-app/city/icon-places.js';
 import { shoreline, toTheWall } from '../src/drive-app/city/shore.js';
 
 const PARIS = [ 'notre-dame', 'sacre-coeur', 'opera-garnier', 'louvre-pyramid', 'vendome-column', 'luxor-obelisk', 'july-column', 'paris-pantheon', 'invalides-dome', 'madeleine', 'grand-palais' ];
@@ -58,6 +58,17 @@ test( 'a drive to see one begins where its best-known view is, facing it', () =>
 
 } );
 
+test( 'no tree stands in the way of a view that is kept open', () => {
+
+	const from = { heading: 90, stand: [ 200, 0 ], open: 20 }, landmarks = [ { view: viewOf( from, 10, 20 ) } ];
+	assert.deepEqual( landmarks[ 0 ].view, [ 210, 20, 10, 20, 20 ] );
+	assert.ok( inView( landmarks, 100, 35 ) && inView( landmarks, 100, 5 ) );
+	assert.ok( ! inView( landmarks, 100, 45 ) && ! inView( landmarks, 0, 20 ) && ! inView( landmarks, 230, 20 ) );
+	assert.equal( viewOf( { heading: 90, stand: [ 200, 0 ] }, 10, 20 ), null );
+	assert.ok( ! inView( undefined, 0, 0 ) && ! inView( [ {} ], 0, 0 ) );
+
+} );
+
 // A city 5 m over a river that runs north down the middle, its west bank's line 4 m short of the river's first points.
 function banks( walled ) {
 
@@ -85,6 +96,8 @@ test( 'the city is level to the river\'s wall, and the wall goes straight down',
 	assert.ok( groundHeight( banks( false ), - 26, 3 ) < 3 );
 	const shore = shoreline( ground, 0, () => ( { r: 1, g: 1, b: 1 } ) );
 	for ( let r = 0; r < 20; r ++ ) for ( let c = 0; c < 20; c ++ ) shore.mixed( r, c );
+	assert.equal( shore.walls.length, shore.position.length / 3 );
+	assert.ok( shore.walls.includes( 1 ) && shore.walls.includes( 0 ), 'its stone is told from the ground' );
 	const line = [];
 	for ( let i = 0; i < shore.position.length; i += 3 ) if ( Math.abs( - shore.position[ i ] + 24 ) < 0.2 ) line.push( shore.position[ i + 1 ] );
 	assert.ok( Math.abs( Math.max( ...line ) - 5 ) < 1e-4 && Math.min( ...line ) < - 2, `from ${ Math.max( ...line ) } to ${ Math.min( ...line ) }` );

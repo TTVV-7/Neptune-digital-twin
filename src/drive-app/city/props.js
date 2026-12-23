@@ -1,3 +1,4 @@
+import { inView } from './icon-places.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
@@ -188,11 +189,11 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const character = characterOf( city );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
-	// (No tree on a sports pitch: `clear`.)
+	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
 	const WOOD = new Set( WOODS );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
-		if ( clear && WOOD.has( kind ) && clear( east, north ) ) return;
+		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( city.landmarks, east, north ) ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
 		if ( ! spot ) return;

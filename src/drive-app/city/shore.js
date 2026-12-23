@@ -141,12 +141,13 @@ const jitter = ( x, z, k ) => { const v = Math.sin( x * 12.9898 + z * 78.233 + k
  * quay's wall, a beach running down into the water, or rocks.
  * @param mixed( r, c ) is called for buildGround's squares: true when it's done here.
  * @param tint( i ): a point's colour
+ * What it returns has a 1 in `walls` for each point of a quay's wall (ground-materials.js lays it in courses of stone).
  */
 export function shoreline( ground, first, tint ) {
 
 	const { columns, rows, spacing, west, north, kinds, walled } = ground, heights = walled ? toTheWall( ground ) : ground.heights;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ], sea = names.indexOf( 'sea' );
-	const s = seaDistance( ground ), position = [], colour = [], index = [];
+	const s = seaDistance( ground ), position = [], colour = [], index = [], walls = [];
 	const slope = ( i, r, c ) => {
 
 		const gx = - ( ( c < columns - 1 ? s[ i + 1 ] : s[ i ] ) - ( c > 0 ? s[ i - 1 ] : s[ i ] ) ), gz = - ( ( r < rows - 1 ? s[ i + columns ] : s[ i ] ) - ( r > 0 ? s[ i - columns ] : s[ i ] ) );
@@ -159,7 +160,7 @@ export function shoreline( ground, first, tint ) {
 		return { x: - ( west + c * spacing ), z: north - r * spacing, h: heights[ i ], s: s[ i ] || - 0.01, gx, gz, kind: walled || kind === 'land' || kind === 'lake' ? 0 : kind === 'sand' ? 1 : 2, colour: kinds[ i ] === sea ? null : tint( i ) };
 
 	};
-	const push = ( x, y, z, c ) => { position.push( x, y, z ); colour.push( c.r, c.g, c.b ); return first + position.length / 3 - 1; };
+	const push = ( x, y, z, c, wall = 0 ) => { position.push( x, y, z ); colour.push( c.r, c.g, c.b ); walls.push( wall ); return first + position.length / 3 - 1; };
 	const c0 = new Color();
 	// A point's height on the cut ground: never under the shore's own, and a beach or a bank lower at the water.
 	const top = p => p.line ? Math.max( p.h, p.kind === 0 ? EDGE : p.kind === 1 ? 0.34 : 0.6 ) : Math.max( p.h, Math.min( EDGE, p.own ?? EDGE ) );
@@ -175,7 +176,7 @@ export function shoreline( ground, first, tint ) {
 
 		const y = top( p ), k = Math.hypot( p.gx, p.gz ) || 1, ox = p.gx / k, oz = p.gz / k;
 		const at = ( out, down, c ) => [ p.x + ox * out, down, p.z + oz * out, c ];
-		if ( p.kind === 0 && ( walled || y < 5 ) ) return [ at( 0, y, STONE ), at( 0.05, 0.3, STONE ), at( 0.06, 0.12, WEED ), at( 0.1, - 3, DEEP ) ];
+		if ( p.kind === 0 && ( walled || y < 5 ) ) return [ at( 0, y, STONE ), at( 0.05, 0.3, STONE ), at( 0.06, 0.12, WEED ), at( 0.1, - 3, DEEP ) ].map( v => [ ...v, 1 ] );
 		if ( p.kind === 1 && y < 2 ) return [ at( 0, y, SAND ), at( 2.4, Math.min( y, 0.08 ), DAMP ), at( 5, - 0.3, DAMP ), at( 12, - 1.4, DEEP ) ];
 		const wide = Math.min( 7, 1.2 + y * 0.45 ), j = jitter( Math.round( p.x * 4 ), Math.round( p.z * 4 ), 1 ), q = jitter( Math.round( p.x * 4 ), Math.round( p.z * 4 ), 2 );
 		return [ at( 0, y, ROCK ), at( wide * ( 0.3 + 0.4 * j ), y * ( 0.45 + 0.3 * q ), ROCK ), at( wide * ( 0.8 + 0.5 * q ), 0.18 + 0.2 * j, SLICK ), at( wide * 1.2 + 1.8 + 1.4 * j, - 2, DEEP ) ];
@@ -183,7 +184,7 @@ export function shoreline( ground, first, tint ) {
 	};
 
 	return {
-		position, colour, index,
+		position, colour, index, walls,
 		mixed( r, c ) {
 
 			const a = r * columns + c, ids = [ a, a + 1, a + columns, a + columns + 1 ];

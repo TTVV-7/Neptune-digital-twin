@@ -635,7 +635,8 @@ function buildGround( ground, city = null, look = null, close = null ) {
 		for ( let i = 0; i < extra; i ++ ) {
 
 			const c = Math.min( columns - 1, Math.max( 0, Math.round( ( - shore.position[ i * 3 ] - ground.west ) / ground.spacing ) ) ), r = Math.min( rows - 1, Math.max( 0, Math.round( ( ground.north - shore.position[ i * 3 + 2 ] ) / ground.spacing ) ) ), from = r * columns + c;
-			for ( let k = 0; k < 4; k ++ ) allSplat[ ( own + i ) * 4 + k ] = allSplat[ from * 4 + k ];
+			// (A quay's wall is stone, whatever grows at the top of it.)
+			for ( let k = 0; k < 4; k ++ ) allSplat[ ( own + i ) * 4 + k ] = shore.walls[ i ] ? 0 : allSplat[ from * 4 + k ];
 			for ( let k = 0; k < 3; k ++ ) allLay[ ( own + i ) * 3 + k ] = allLay[ from * 3 + k ];
 
 		}

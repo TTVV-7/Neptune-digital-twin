@@ -8,7 +8,7 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
-// flat: the ground in its `clear` is made level.
+// flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
@@ -53,14 +53,14 @@ export const ICON_PLACES = [
 	{ id: 'sentinel-building', lat: 37.796542, lon: - 122.405046, reach: 13, heading: 0, size: [ 17, 18 ], clear: [ - 7, - 7, 7, 8 ] },
 	// Paris (models: scripts/blender/paris.py).
 	{ id: 'notre-dame', lat: 48.853131, lon: 2.349529, far: 150, reach: 70, heading: 296, size: [ 140, 54 ], clear: [ - 100, - 55, 40, 28 ], stand: [ 250, - 97, 30, 0 ], flat: true },
-	{ id: 'sacre-coeur', lat: 48.886687, lon: 2.343027, far: 170, reach: 60, heading: 175.7, size: [ 100, 50 ], clear: [ - 60, - 26, 38, 26 ], summit: true, stand: [ 300, - 9 ] },
+	{ id: 'sacre-coeur', lat: 48.886687, lon: 2.343027, far: 170, reach: 60, heading: 175.7, size: [ 100, 50 ], clear: [ - 60, - 26, 38, 26 ], summit: true, stand: [ 268, - 3 ], open: 24 },
 	{ id: 'opera-garnier', lat: 48.872029, lon: 2.331727, far: 170, reach: 80, heading: 163.8, size: [ 148, 100 ], clear: [ - 76, - 50, 76, 50 ], stand: [ 270, 3 ], flat: true },
 	{ id: 'louvre-pyramid', lat: 48.861013, lon: 2.335856, far: 90, reach: 50, heading: 20.6, size: [ 100, 90 ], clear: [ - 54, - 22, 54, 54 ], most: 3000, stand: [ 0, - 100 ], flat: true },
 	{ id: 'vendome-column', lat: 48.867473, lon: 2.329437, far: 90, reach: 8, heading: 33.2, size: [ 10, 10 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 118, 0 ] },
 	{ id: 'luxor-obelisk', lat: 48.865477, lon: 2.32113, far: 90, reach: 9, heading: 29.1, size: [ 13, 13 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 105, 0 ] },
 	{ id: 'july-column', lat: 48.85318, lon: 2.36915, far: 100, reach: 10, heading: 17, size: [ 20, 20 ], clear: [ - 10, - 10, 10, 10 ], stand: [ - 80, - 87 ] },
 	{ id: 'paris-pantheon', lat: 48.84622, lon: 2.34611, far: 160, reach: 62, heading: 287.5, size: [ 116, 88 ], clear: [ - 50, - 45, 60, 42 ], stand: [ 190, 0 ], flat: true },
-	{ id: 'invalides-dome', lat: 48.85504, lon: 2.31255, far: 190, reach: 40, heading: 184.5, size: [ 66, 56 ], clear: [ - 26, - 27, 36, 28 ], stand: [ 196, 0 ], flat: true },
+	{ id: 'invalides-dome', lat: 48.85504, lon: 2.31255, far: 190, reach: 40, heading: 184.5, size: [ 66, 56 ], clear: [ - 26, - 27, 36, 28 ], stand: [ 330, - 28 ], open: 16, flat: true },
 	{ id: 'madeleine', lat: 48.87005, lon: 2.32455, far: 150, reach: 66, heading: 206, size: [ 130, 46 ], clear: [ - 62, - 20, 72, 28 ], flat: true },
 	{ id: 'grand-palais', lat: 48.86612, lon: 2.31252, far: 190, reach: 115, heading: 94.5, size: [ 160, 226 ], clear: [ - 140, - 110, 60, 110 ], stand: [ 96, 165, 52, 10 ], flat: true },
 ];
@@ -83,6 +83,28 @@ export function standOf( icon, e, n ) {
 	const a = icon.heading * Math.PI / 180, [ x, z, tx = 0, tz = 0 ] = icon.stand;
 	const at = [ + ( e + x * Math.sin( a ) + z * Math.cos( a ) ).toFixed( 1 ), + ( n + x * Math.cos( a ) - z * Math.sin( a ) ).toFixed( 1 ) ];
 	return { d: - 1, at, heading: Math.round( icon.heading + Math.atan2( tz - z, tx - x ) * 180 / Math.PI + 540 ) % 360 - 180 };
+
+}
+
+// The line a landmark's own view is kept open along ( `open`): [ from east, north, to east, north, m each side ] or null.
+export function viewOf( icon, e, n ) {
+
+	const from = icon.open && standOf( icon, e, n );
+	return from ? [ ...from.at, + e.toFixed( 1 ), + n.toFixed( 1 ), icon.open ] : null;
+
+}
+
+// Whether a spot is in the way of one of a city's landmarks' views.
+export function inView( landmarks, east, north ) {
+
+	for ( const { view } of landmarks ?? [] ) if ( view ) {
+
+		const [ e0, n0, e1, n1, wide ] = view, dx = e1 - e0, dy = n1 - n0, length = Math.hypot( dx, dy ) || 1;
+		const along = ( ( east - e0 ) * dx + ( north - n0 ) * dy ) / length;
+		if ( along > - 10 && along < length && Math.abs( ( east - e0 ) * dy - ( north - n0 ) * dx ) / length < wide ) return true;
+
+	}
+	return false;
 
 }
 
