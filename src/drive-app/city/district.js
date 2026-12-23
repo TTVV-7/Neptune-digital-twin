@@ -293,11 +293,12 @@ function makeBuildingTest( footprints ) {
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
+ * @param shop (east, north) => true right before a shop (shops.js's `before`)
  */
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
+export function* districtParts( extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -617,10 +618,12 @@ export function* districtParts( extras, at, footprints, { skip = null, roadsNear
 		const stoop = 0.3 + hash( id, 2 ) * 0.45;
 		const trim = pick( [ 0xe9e6dc, 0xd9d4c6, 0x8a6b4a, 0xb9b6ad ], id, 3 );
 		const [ sx, sy ] = spot( front + 0.6, door );
-		box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
+		// (None before a shop on its ground floor.)
+		const trade = !! shop?.( sx, sy );
+		if ( ! trade ) box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
 		const [ tx, ty ] = spot( front + 1.4, door );
-		if ( depth > 2 ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
-		if ( hash( id, 4 ) < 0.38 && depth > 2.4 ) {
+		if ( depth > 2 && ! trade ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
+		if ( hash( id, 4 ) < 0.38 && depth > 2.4 && ! trade ) {
 
 			const wide = 2.6 + hash( id, 5 ) * Math.min( 3, half );
 			const [ px, py ] = spot( front + 0.8, door );

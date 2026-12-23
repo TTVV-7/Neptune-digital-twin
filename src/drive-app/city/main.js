@@ -1152,7 +1152,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.extras.group );
 			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ) } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();

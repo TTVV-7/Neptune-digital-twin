@@ -7889,6 +7889,18 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   anywhere else. The city lets anyone use them and asks to be named (`RECORDS_CREDIT`). Manhattan is the region
   `nyc`; the rest of the five boroughs is `boroughs`. Another city's records: an entry in `WHERE` and `TILES`.
   Test: `npm run test:city-records`.
+- **Its streets** go by the city's own lists too (`street-records.js`): how wide each is, its lanes, bus and bike lanes,
+  street trees, hydrants, shelters, scaffolding, subway entrances and car-free plazas. `node scripts/new-york/streets.mjs
+  fetch` gets them and `node scripts/new-york/streets.mjs` makes `drive/public/cities/streets/new-york/` (46 KB a tile at
+  most). `street-section.js` says what runs along a street, `plazas.js` sets the plazas out. Named in the game as
+  `STREETS_CREDIT`. Tests: `npm run test:city-streets`, `test:city-plazas`.
+- **Its street level**, each part with a table that says which cities have it (a city with no line keeps its own look):
+  the fronts (`front-walls.js` `FRONTS`, put together by `street-fronts.js` from `stoops.js`, `fire-escapes.js`,
+  `cornices.js` and `front-canopies.js`), the shops (`york-fronts.js` `FRONT_RULES`, `york-shops.js`) and the things on the
+  sidewalk (`new-york-plan.js` `KERBS`, `new-york-kerb.js`, `new-york-kit.js`). `?fronts=0`, `?shops=0` and `?kerb=0` turn
+  them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
+- **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
+  cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
