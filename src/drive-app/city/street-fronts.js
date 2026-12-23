@@ -16,6 +16,8 @@ import { stoopParts } from './stoops.js';
 // anywhere else. main.js builds it for the first square, dress.js for the ones past it.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
+// (Where nobody says what the sidewalks are made of.)
+let spare = null;
 const PAVED_TO = TOUCH ? 120 : 260, PATCH = 400;
 
 /**
@@ -24,10 +26,12 @@ const PAVED_TO = TOUCH ? 120 : 260, PATCH = 400;
  * @param at( e, n ) the ground's height
  * @param shops where the shops' fronts are (shops.js's list: { at, right, out, width }): no steps or canopy over one
  * @param skip( e, n ) whether nothing's to stand there (a ramp down to a tunnel)
- * @returns { group, update( camera ), paving (for grass.js: [ east, north, heading, across, out ]), before( e, n ) (gardens.js keeps off it),
- *   solid (a mesh for the colliders, or null), count, ms }, or null where there's none
+ * @param walk what the sidewalks are made of, for the paving that carries on from them
+ * @returns { group, update( camera ), paving (for grass.js: [ east, north, heading, across, out ]), paved( e, n ) whether a spot's on that (as high as the
+ *   sidewalk: streetlife.js, walkers.js), before( e, n ) the same with what else stands there (gardens.js keeps off it),
+ *   solid (for the colliders: what's driven on and into, never drawn), count }, or null where there's none
  */
-export function* frontParts( city, footprints, at, { shops = [], skip = null } = {} ) {
+export function* frontParts( city, footprints, at, { shops = [], skip = null, walk = null } = {} ) {
 
 	if ( ! FRONTS[ city.region ] || ! footprints.some( f => f.front ) ) return null;
 	const group = new Group(), cells = [];
@@ -45,20 +49,22 @@ export function* frontParts( city, footprints, at, { shops = [], skip = null } =
 	Object.assign( count, yield* corniceParts( footprints, { wallsOf, group, cells } ) );
 	const canopies = yield* canopyParts( footprints, at, { road, built, taken, group, cells } );
 	count.canopies = canopies.count;
-	const paving = yield* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } );
+	const paving = yield* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells, skip, walk: walk ?? ( spare ??= walkMaterial( 0 ) ) } );
 	// (Squares of 20 m with what's in them, for before().)
 	const grid = new Map(), put = item => { const reach = 14; for ( let x = Math.floor( ( item[ 0 ] - reach ) / 20 ); x <= Math.floor( ( item[ 0 ] + reach ) / 20 ); x ++ ) for ( let y = Math.floor( ( item[ 1 ] - reach ) / 20 ); y <= Math.floor( ( item[ 1 ] + reach ) / 20 ); y ++ ) { const key = x * 4096 + y; if ( grid.has( key ) ) grid.get( key ).push( item ); else grid.set( key, [ item ] ); } };
 	yield;
 	for ( const rect of paving ) put( rect );
-	for ( const [ e, n, heading, half, out ] of canopies.before ) put( [ e + Math.sin( heading ) * out / 2, n + Math.cos( heading ) * out / 2, heading, half * 2, out ] );
+	for ( const [ e, n, heading, half, out ] of canopies.before ) put( [ e + Math.sin( heading ) * out / 2, n + Math.cos( heading ) * out / 2, heading, half * 2, out, true ] );
 	// (Cut into squares already, for tiles.js; and only what's to cast a shadow does, for main.js.)
 	for ( const mesh of group.children ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow } );
 	return {
-		group, cells, count, paving, yards, solid: colliderOf( solid ),
-		before( e, n, margin = 0.3 ) {
+		group, cells, count, paving, yards, solid: colliderOf( solid, cells ),
+		paved( e, n ) { return this.before( e, n, 0, true ); },
+		before( e, n, margin = 0.3, bare = false ) {
 
-			for ( const [ x, y, heading, across, out ] of grid.get( Math.floor( e / 20 ) * 4096 + Math.floor( n / 20 ) ) ?? [] ) {
+			for ( const [ x, y, heading, across, out, over ] of grid.get( Math.floor( e / 20 ) * 4096 + Math.floor( n / 20 ) ) ?? [] ) {
 
+				if ( bare && over ) continue;
 				const s = Math.sin( heading ), c = Math.cos( heading ), u = ( e - x ) * s + ( n - y ) * c, v = ( n - y ) * s - ( e - x ) * c;
 				if ( Math.abs( u ) < out / 2 + margin && Math.abs( v ) < across / 2 + margin ) return true;
 
@@ -112,7 +118,7 @@ export function streetWalls( f, gapOf, built ) {
 
 // The ground in front of the houses, poured like the sidewalk it carries on from: along each side of a house that
 // faces a street, from behind its walls (whatever bays they have) out to the sidewalk, and round the corner.
-function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } ) {
+function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells, skip, walk } ) {
 
 	const patches = new Map(), paving = [];
 	let k = 0;
@@ -138,6 +144,7 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 			// How far out the sidewalk's inner edge is, at one place along it.
 			const edge = s => {
 
+				if ( skip?.( ...spot( s, 1 ) ) ) return 0;
 				let z = 0.6, gap = gapOf( ...spot( s, z ) );
 				for ( let i = 0; i < 4 && gap < 12; i ++ ) { const more = gap - WALK + 0.2; z += more; if ( Math.abs( more ) < 0.06 || z < 0 ) break; gap = gapOf( ...spot( s, z ) ); }
 				return gap < 12 && z < 10 ? z : 0;
@@ -217,7 +224,7 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells } )
 		g.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
 		g.setAttribute( 'normal', new BufferAttribute( small, 4, true ) );
 		g.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
-		const mesh = new Mesh( g, walkMaterial( 0 ) ), [ x, y ] = key.split( ',' ).map( Number );
+		const mesh = new Mesh( g, walk ), [ x, y ] = key.split( ',' ).map( Number );
 		mesh.name = 'front paving';
 		mesh.receiveShadow = true;
 		mesh.visible = false;
@@ -250,11 +257,21 @@ function even( line, of, off ) {
 
 }
 
-// What a car runs into: a plain box round each flight of steps, sloped as they are, never drawn. [ east, north, heading,
-// half its width, how far out, its foot, its top ] each.
-function colliderOf( solid ) {
+// What a car rides on and runs into, never drawn: the paving, a hand over the ground the city has there; and a plain box
+// round each flight of steps, sloped as they are ( [ east, north, heading, half its width, how far out, its foot, its top ] each).
+function colliderOf( solid, cells ) {
 
-	if ( ! solid.length ) return null;
+	const group = new Group();
+	group.name = 'front steps';
+	group.visible = false;
+	for ( const { mesh } of cells ) if ( mesh.name === 'front paving' ) group.add( Object.assign( new Mesh( mesh.geometry ), { name: group.name } ) );
+	if ( solid.length ) group.add( stepBoxes( solid ) );
+	return group.children.length ? group : null;
+
+}
+
+function stepBoxes( solid ) {
+
 	const position = new Float32Array( solid.length * 24 ), index = new Uint32Array( solid.length * 24 );
 	solid.forEach( ( [ e, n, heading, half, out, y0, y1 ], k ) => {
 
@@ -269,9 +286,6 @@ function colliderOf( solid ) {
 	g.setAttribute( 'position', new BufferAttribute( position, 3 ) );
 	g.setIndex( new BufferAttribute( index, 1 ) );
 	g.computeVertexNormals();
-	const mesh = new Mesh( g );
-	mesh.name = 'front steps';
-	mesh.visible = false;
-	return mesh;
+	return Object.assign( new Mesh( g ), { name: 'front steps' } );
 
 }
