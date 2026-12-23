@@ -23,7 +23,7 @@ import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
-import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, LIFTS } from './pavement.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, LIFTS, TOP } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
@@ -754,6 +754,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const decks = new Builder();
 	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
 	const marked = { ...lanePaint( city.origin ), hand };
+	// (A cycleway's, till the sidewalks are laid: it runs over them.)
+	const cycling = [];
 	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
 	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
@@ -1377,18 +1379,19 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				// A bus lane's red and a kept bike lane's green, as far as the crossings.
 				const fill = ( strip, paint, edge = 0.12 ) => {
 
-					const pieces = Math.max( 1, Math.ceil( length / 2.5 ) ), l = - strip.x0 - edge, r = - strip.x1 + edge;
+					const pieces = Math.max( 1, Math.ceil( length / ( cycles ? 1.5 : 2.5 ) ) ), l = - strip.x0 - edge, r = - strip.x1 + edge;
 					let from = 0;
 					for ( let k = 0; k <= pieces; k ++ ) {
 
 						const mid = length * ( k + 0.5 ) / pieces, off = ( l + r ) / 2;
 						const open = k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 );
-						if ( open && k - from < 3 ) continue;
+						if ( open && k - from < ( cycles ? 1 : 3 ) ) continue;
 						if ( k > from ) {
 
 							const q = ( o, s ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, o ); return [ - v.x, surface( 0.5 - o / width, s / length ) - 0.012, v.y ]; };
 							const s0 = length * from / pieces, s1 = length * k / pieces;
-							lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
+							const four = [ q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) ];
+							if ( cycles ) cycling.push( [ paint, four ] ); else lines[ paint ].quad( ...four );
 
 						}
 
@@ -1478,7 +1481,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		}
 
 		// (A bicycle or BUS in its lanes, and the posts beside a bike lane.)
-		if ( laying.length ) layMarks( laying, section, marked, ( ...corners ) => lines.white.quad( ...corners ) );
+		if ( laying.length ) layMarks( laying, section, marked, ( ...corners ) => cycles ? cycling.push( [ 'white', corners ] ) : lines.white.quad( ...corners ) );
 
 	}
 
@@ -1538,6 +1541,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
+		for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, onWalk?.( - x, z ) ? Math.max( y, at( - x, z ) + TOP + ( paint === 'white' ? 0.035 : 0.02 ) ) : y, z ] ) );
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );

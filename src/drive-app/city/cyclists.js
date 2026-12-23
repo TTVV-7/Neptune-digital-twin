@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, Vector3 } from 'three';
+import { TOP } from './pavement.js';
 import { createRiders, cyclewaysOf } from './riders.js';
 
 // The people on bicycles, only ever near the camera: riders.js rides them, and this draws them. One shape, bicycle and rider, drawn once for all of
@@ -162,9 +163,9 @@ function paints() {
 /**
  * @param city the place's file; net roadnet.js's streets of it
  * @param at the ground's height at (east, north)
- * @param built whether a spot's in a building
+ * @param built whether a spot's in a building; onWalk whether it's on a sidewalk, as many a cycleway is
  */
-export function buildCyclists( city, net, at, { built = () => false } = {} ) {
+export function buildCyclists( city, net, at, { built = () => false, onWalk = null } = {} ) {
 
 	const riding = createRiders( net, cyclewaysOf( city ), COUNT, REACH, built ), { riders } = riding, { material, depth } = paints();
 	const geometry = new BufferGeometry(), own = bicycle();
@@ -219,6 +220,6 @@ export function buildCyclists( city, net, at, { built = () => false } = {} ) {
 		},
 	};
 
-	function heightOf( rider, e, n ) { return rider.y ?? at( e, n ) + ( rider.leg?.lift ?? 0.2 ) + 0.02; }
+	function heightOf( rider, e, n ) { return rider.y ?? at( e, n ) + ( rider.leg?.kind === 'path' && onWalk?.( e, n ) ? TOP : rider.leg?.lift ?? 0.2 ) + 0.02; }
 
 }

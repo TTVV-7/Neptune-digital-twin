@@ -160,7 +160,9 @@ def pack():
 	for i, three, t in wanted():
 		spots = [ at[ n ] for n in three if n in at ]
 		if not spots: lost += 1; continue
-		said = lanes_of( t, left( *spots[ 0 ] ) ); total += 1
+		said = lanes_of( t, left( *spots[ 0 ] ) )
+		if said is None: continue
+		total += 1
 		for x, y in { tile( *s ) for s in spots }: tiles.setdefault( ( x, y ), {} )[ i ] = said
 	# ( Four tiles make one, as long as that isn't too much for a file. One may lie over smaller ones, without what's in them: the
 	# reader asks for a spot's at every zoom. )

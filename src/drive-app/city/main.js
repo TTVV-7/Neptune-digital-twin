@@ -23,6 +23,7 @@ import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
+import { shellOf } from './guideway.js';
 import { planPlazas } from './plazas.js';
 import { kerbParts } from './new-york-kerb.js';
 import { KERBS } from './new-york-plan.js';
@@ -1128,6 +1129,8 @@ async function openCity( id, { hold = false } = {} ) {
 		// What else the map has (scripts/make-features.py): squares, fountains, pools, gas stations,
 		// golf greens, poles, fences, steps, public art, and courtyards among big buildings.
 		const features = await sides.features;
+		// (A raised station's shell stands open: its platforms are elevated.js's.)
+		if ( data.el ) { const shell = shellOf( data.el.halls ); data.buildings = data.buildings.filter( ( [ ring ] ) => ! shell( ring ) ); }
 		// A gas station's canopy the map has as a building is drawn as a canopy (features.js), not as
 		// walls: any building wholly under one is left out.
 		const canopies = ( features?.fuel ?? [] ).filter( f => f[ 5 ] === 1 );
@@ -1368,7 +1371,7 @@ async function openCity( id, { hold = false } = {} ) {
 			const walked = walkTest( walkData ), onWalk = walked && built.fronts ? ( e, n ) => walked( e, n ) || built.fronts.paved( e, n ) : walked;
 			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
-			built.cyclists = buildCyclists( data, net, built.heightAt, { built: buildingTest( built.footprints ) } );
+			built.cyclists = buildCyclists( data, net, built.heightAt, { built: buildingTest( built.footprints ), onWalk } );
 			built.group.add( built.cyclists.group );
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );

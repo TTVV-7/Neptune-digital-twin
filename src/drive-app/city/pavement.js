@@ -17,7 +17,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How wide sidewalks are (m), how high over the ground (streets lie 0.18 and 0.21 over it), how far out
 // the ground beside them takes to come down to itself, and the gutter's width.
 export const WALK = 2.5;
-const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
+export const TOP = 0.33;
+const VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)

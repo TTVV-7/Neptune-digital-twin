@@ -173,7 +173,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
-		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built } ) ); } ],
+		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built, onWalk: raised } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {

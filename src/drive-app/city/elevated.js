@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, MeshLambertMaterial } from 'three';
 import { Copies, Solid } from './district.js';
 import { whole } from './slices.js';
-import { GUIDEWAYS, guidewayParts } from './guideway.js';
+import { GUIDEWAYS, guidewayParts, bricked } from './guideway.js';
 
 // The railways that run over the streets on a steel structure, as New York's El and Chicago's L do: place.js
 // brings where their tracks run, their platforms and how many storeys up (city.el), and this works out the
@@ -551,7 +551,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 	}
 
-	const material = new MeshLambertMaterial( { vertexColors: true } );
+	const material = style.arches ? bricked( new MeshLambertMaterial( { vertexColors: true } ) ) : new MeshLambertMaterial( { vertexColors: true } );
 	for ( const part of solids.values() ) {
 
 		if ( ! part.position.length ) continue;

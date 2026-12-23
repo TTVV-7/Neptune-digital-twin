@@ -10,7 +10,7 @@ export const GUIDEWAYS = {
 	concrete: { steel: 0xb4b1a8, dark: 0x8f8d86, roof: 0x6f7a80, wall: 0xc8d2d6, train: 0xe6e9ec, cars: 4, guideway: true },
 	skytrain: { steel: 0xb7b4ab, dark: 0x8f8d86, roof: 0x50667a, wall: 0xc4d2da, train: 0xe9ecee, trains: [ 0xe9ecee, 0x2b62a8 ], cars: 4, guideway: true },
 	docklands: { steel: 0xaaa79e, dark: 0x85837c, roof: 0x3d5a86, wall: 0xc4ccd4, train: 0xc92a2a, cars: 4, guideway: true },
-	brick: { steel: 0x8a6a55, dark: 0x6b5344, roof: 0x55606a, wall: 0xb9b2a6, train: 0xd9dcde, cars: 6, guideway: true, arches: true },
+	brick: { steel: 0x7d6857, dark: 0x5a4a3e, girder: 0x59635c, roof: 0x55606a, wall: 0xb9b2a6, train: 0xd9dcde, cars: 6, guideway: true, arches: true },
 	metropolitan: { steel: 0x8f948c, dark: 0x6a6f68, roof: 0x57626a, wall: 0xc9ccc4, train: 0x8fcab4, cars: 5, guideway: true },
 };
 
@@ -56,7 +56,8 @@ export function longEnough( pieces, least = 260 ) {
  */
 export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad } ) {
 
-	const { steel, dark, arches } = style;
+	const { arches } = style;
+	let { steel, dark } = style;
 	for ( const run of plan.runs ) for ( let k = 1; k < run.length; k ++ ) {
 
 		const a = run[ k - 1 ], b = run[ k ];
@@ -65,6 +66,10 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 		count.metres += Math.hypot( b.e - a.e, b.n - a.n );
 		const A = ( lat, y ) => up( a, lat, a.h + y ), B = ( lat, y ) => up( b, lat, b.h + y ), la = a.lo - EDGE, ra = a.hi + EDGE, lb = b.lo - EDGE, rb = b.hi + EDGE;
 		const wall = ( p, q, a0, a1, b0, b1, hex, shade ) => sheet( A( p, 0 ), B( q, 0 ), a.h + a0, a.h + a1, b.h + b0, b.h + b1, hex, shade );
+		// (Between the arches it crosses a street on iron.)
+		const iron = arches && overStreet( a, b );
+		steel = iron ? style.girder : style.steel;
+		dark = iron ? style.girder : style.dark;
 		const low = a.h - Math.max( a.g, 0 ) < 3.4 || b.h - Math.max( b.g, 0 ) < 3.4;
 		// The trough the tracks lie in: its floor, and a parapet each side but at a platform.
 		floor( A( la, - 0.3 ), A( ra, - 0.3 ), B( rb, - 0.3 ), B( lb, - 0.3 ), arches ? 0x6f6a61 : 0x9b988f, 0 );
@@ -80,7 +85,7 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 		}
 
 		if ( low ) continue;
-		if ( arches && ! overStreet( a, b ) ) { brick( a, b, A, B ); continue; }
+		if ( arches && ! iron ) { brick( a, b, A, B ); continue; }
 
 		// Under it a box, narrower at its foot, between the slab's thin edges.
 		const inset = s => Math.min( 1.5, ( s.hi - s.lo + 2 * EDGE ) * 0.2 ), ia = inset( a ), ib = inset( b ), y0 = - 0.3 - SLAB, y1 = - 0.3 - DEEP;
@@ -191,5 +196,49 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 		count.bents += many;
 
 	}
+
+}
+
+/**
+ * Whether a building (its ring, dm, flat) is only the shell of a raised station: one of the platforms (elevated.js's halls) is in it. A
+ * ready-made city's file has those as blocks down to the ground, and across the street below.
+ */
+export function shellOf( halls ) {
+
+	const middles = halls.map( hall => { let x = 0, y = 0; for ( let i = 0; i < hall.length; i += 2 ) { x += hall[ i ]; y += hall[ i + 1 ]; } return [ x * 2 / hall.length, y * 2 / hall.length ]; } );
+	return ring => middles.some( ( [ x, y ] ) => {
+
+		let inside = false;
+		for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > y ) !== ( ring[ j + 1 ] > y ) && x < ( ring[ j ] - ring[ i ] ) * ( y - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) inside = ! inside;
+		return inside;
+
+	} );
+
+}
+
+// Courses of brick on the viaducts that are of it (the brown of their points' colours), as it's drawn: each brick a little its own shade, soot from
+// the parapets down, all of it gone to a plain wall far off.
+export function bricked( material ) {
+
+	material.onBeforeCompile = shader => {
+
+		shader.vertexShader = shader.vertexShader.replace( '#include <common>', '#include <common>\nvarying vec3 vBrickAt;' ).replace( '#include <project_vertex>', '#include <project_vertex>\n\tvBrickAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' );
+		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', '#include <common>\nvarying vec3 vBrickAt;\nfloat brickOwn( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }' ).replace( '#include <color_fragment>', `#include <color_fragment>
+	if ( diffuseColor.r > diffuseColor.g * 1.28 ) {
+		vec3 face = normalize( cross( dFdx( vBrickAt ), dFdy( vBrickAt ) ) );
+		if ( abs( face.y ) < 0.75 ) {
+			vec2 on = vec2( dot( vBrickAt.xz, normalize( vec2( - face.z, face.x ) + 1e-5 ) ), vBrickAt.y );
+			float course = floor( on.y / 0.085 ), wide = max( fwidth( on.x ), fwidth( on.y ) );
+			vec2 cell = vec2( on.x / 0.24 + 0.5 * mod( course, 2.0 ), on.y / 0.085 ), in_ = fract( cell );
+			float joint = max( step( in_.x, 0.05 ), step( in_.y, 0.14 ) ), near = 1.0 - smoothstep( 0.02, 0.06, wide );
+			float patchy = brickOwn( floor( on / vec2( 1.9, 1.1 ) ) ) * 0.12 + sin( on.x * 0.7 + sin( on.y * 1.3 ) ) * 0.05;
+			diffuseColor.rgb *= 0.95 + patchy + near * ( brickOwn( floor( cell ) ) - 0.5 ) * 0.45;
+			diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.30, 0.27, 0.23 ), joint * near * 0.6 );
+		}
+	}` );
+
+	};
+	material.customProgramCacheKey = () => 'brick viaduct';
+	return material;
 
 }
