@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL, CAR, depth, goalIn, hit, kickoff, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
 import { ASSIST, MATCH, RIVAL, SPOTS, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, rivalInput, rivalTop, stepRival, tickMatch } from '../src/drive-app/ball-match.js';
+import { REPLAY, createReplay } from '../src/drive-app/ball-replay.js';
 
 const STEP = 1 / 120;
 
@@ -171,6 +172,47 @@ describe( 'the rival', () => {
 			least = Math.min( least, vec.length( vec.sub( you.p, it.p ) ) );
 		}
 		assert.ok( least > RIVAL.reach * 2 - 0.3 && you.p[ 1 ] < it.p[ 1 ] );
+	} );
+
+} );
+
+describe( 'a goal seen again', () => {
+
+	const frame = ( x, y ) => ( { ball: { p: [ x, y, 2.6 ], v: [ 0, 30, 0 ] }, car: { p: [ 0, y - 8, 0 ], v: [ 0, 30, 0 ], f: [ 0, 1, 0 ], u: [ 0, 0, 1 ] } } );
+
+	test( 'keeps the last few seconds only, and plays them in order to the goal', () => {
+
+		const replay = createReplay();
+		for ( let t = 0; t <= 10; t += 1 / 60 ) replay.keep( t, frame( 0, t * 10 ) );
+		assert.ok( replay.worth );
+		assert.ok( replay.long <= REPLAY.keep + 0.05 && replay.long > REPLAY.keep - 0.1 );
+		assert.equal( replay.at( REPLAY.after - 0.1 ), null );
+		let was = - Infinity;
+		for ( let t = REPLAY.after; t < replay.until; t += 0.05 ) {
+
+			const { ball, car, done } = replay.at( t );
+			assert.ok( ball.p[ 1 ] >= was, 'never backwards' );
+			assert.ok( Math.abs( ball.p[ 1 ] - car.p[ 1 ] - 8 ) < 1e-6, 'the car with the ball' );
+			was = ball.p[ 1 ];
+			assert.equal( done, t >= REPLAY.after + replay.long / REPLAY.pace - 1e-9 );
+
+		}
+		assert.ok( Math.abs( was - 100 ) < 0.5, 'ends where the goal was' );
+
+	} );
+
+	test( 'what is kept is not changed by the play going on, and a short play is not shown', () => {
+
+		const replay = createReplay();
+		const one = frame( 5, 0 );
+		replay.keep( 0, one );
+		one.ball.p[ 0 ] = 99;
+		replay.keep( 0.5, frame( 5, 5 ) );
+		assert.equal( replay.at( REPLAY.after ).ball.p[ 0 ], 5 );
+		assert.equal( replay.worth, false );
+		replay.clear();
+		assert.equal( replay.long, 0 );
+
 	} );
 
 } );
