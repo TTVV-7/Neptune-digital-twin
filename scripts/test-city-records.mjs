@@ -4,10 +4,11 @@
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { cityRecords, packRecords, unpackRecords } from '../src/drive-app/city/records.js';
+import { RECORDS_CREDIT, cityRecords, packRecords, unpackRecords } from '../src/drive-app/city/records.js';
 import { builtUp } from '../src/drive-app/city/pavement.js';
 import { lookOf, regionAt, regionStyles, standIn } from '../src/drive-app/city/regions.js';
 import tiles from '../src/drive-app/city/looks/new-york-records.js';
+import tokyo from '../src/drive-app/city/looks/tokyo-records.js';
 import { kindOf } from './new-york/kinds.mjs';
 import { site } from './site-files.mjs';
 
@@ -120,5 +121,35 @@ test( 'behind a row of houses, and round an estate\'s flats, are gardens; by sho
 	const estate = [ - 110, - 55, 0, 55, 110 ].flatMap( x => [ - 110, - 55, 0, 55, 110 ].map( y => [ box( x - 15, y - 14, 30, 28 ), 0, 400, '#a4573f', 0 ] ) );
 	assert.ok( paved( estate, null ).paving[ middle ] > 0.5 );
 	assert.ok( paved( estate, [ 'white_brick' ] ).paving[ middle ] < 0.2 );
+
+} );
+
+test( 'Tokyo\'s say how high each building is and what it\'s for, and every file of them is there', async () => {
+
+	const some = [ { x: 0.25, y: 0.1, use: 'flats', floor: 2.9, height: 41.3 }, { x: 0.9, y: 0.4, height: 634 }, { x: 0.5, y: 0.7, use: 'shop_home', floor: 0, height: 0 } ], back = unpackRecords( packRecords( some.map( r => ( { ...r } ) ) ), 7, 9 );
+	some.forEach( ( r, i ) => assert.deepEqual( [ back[ i ].use, back[ i ].floor, back[ i ].height ], [ r.use ?? null, Math.round( ( r.floor ?? 0 ) * 10 ), r.height ] ) );
+	const own = Object.entries( tokyo ).flatMap( ( [ x, ys ] ) => ys.map( y => [ 14, + x, y ] ) ), all = await cityRecords( 'tokyo', own, site );
+	assert.deepEqual( readdirSync( new URL( '../drive/public/cities/records/tokyo/', import.meta.url ) ).sort(), own.map( ( [ , x, y ] ) => `${ x }-${ y }.bin` ).sort() );
+	assert.ok( all.length > 1.4e6 && all.filter( r => r.height ).length / all.length > 0.9 );
+	assert.ok( all.every( r => r.height < 330 && ( r.floor === 0 || r.floor >= 26 && r.floor <= 46 ) ) );
+	const uses = new Set( all.map( r => r.use ) );
+	for ( const use of [ 'home', 'flats', 'office', 'shop', 'civic', 'works', 'hotel', 'shop_home' ] ) assert.ok( uses.has( use ), use );
+	assert.ok( RECORDS_CREDIT.tokyo.includes( 'PLATEAU' ) && RECORDS_CREDIT.tokyo.includes( 'reworked' ), 'its licence asks for both' );
+
+} );
+
+test( 'in Tokyo flats look like flats, offices don\'t, and a house is one whatever its street', () => {
+
+	const styles = ( use, b, local = null ) => [ ...new Set( Array.from( { length: 60 }, ( _, i ) => lookOf( 'tokyo', { made: 'plain', kind: '', subtype: '', material: '', h: i * 7919 * 131, area: 150, top: 25, local, record: { use }, ...b } ).style ) ) ];
+	const lit = { homes: false, mid: [ 'tokyo_office', 'concrete_office' ], low: [ 'tokyo_office' ], shop: [ 'tokyo_office' ] };
+	for ( const top of [ 6, 25, 70 ] ) for ( const local of [ null, lit ] ) {
+
+		assert.deepEqual( styles( 'flats', { top }, local ), [ 'japan_flats' ] );
+		for ( const use of [ 'office', 'shop', 'hotel', 'civic' ] ) assert.ok( styles( use, { top }, local ).every( name => ! /flats|house/.test( name ) ), `${ use } ${ top }` );
+
+	}
+
+	assert.deepEqual( styles( 'home', { top: 8, area: 80 }, lit ), [ 'house_japan' ] );
+	assert.deepEqual( styles( 'works', { top: 9, area: 900 } ), [ 'industrial' ] );
 
 } );

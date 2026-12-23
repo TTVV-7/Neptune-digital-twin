@@ -424,13 +424,14 @@ const pick = ( list, h ) => list[ h % list.length ];
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
 //   local: what its neighbourhood does otherwise, or its own kind (real-looks.js; `homes`: whether it's a house, where that's known).
-//   record: the city's own word on it (records.js): its style, colour and roof.
+//   record: the city's own word on it (records.js): its style, colour and roof, or what it's used for (`use`).
 export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null, record = null } ) {
 
 	const r = local ? localRules( region, local ) : REGIONS[ region ];
 	const share = r.rows ? row : h;
 	const small = ( ! kind || kind === 'residential' ) && top <= 11 && area < 260;
-	const house = r.homes ?? ( HOUSE_KINDS.has( kind ) || ( small && ! ( r.inTown && joined ) ) );
+	const used = record?.use ?? null;
+	const house = used ? used === 'home' && top <= 13 && area < 420 : r.homes ?? ( HOUSE_KINDS.has( kind ) || ( small && ! ( r.inTown && joined ) ) );
 	// (`seen`: its walls' colour in a photo. Of what it could be, the kind that comes nearest that colour.)
 	const likely = ( list, n ) => ! seen ? pick( list, n ) : [ ...new Set( list ) ].map( ( name, i ) => [ apart( seen, r.paint[ name ] ?? r.paint[ '*' ] ) + ( ( n >>> i % 7 ) % 8 ) * 0.01, name ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ][ 1 ];
 	let style, use;
@@ -445,17 +446,20 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	if ( made === 'shed' && r.sheds && kind === 'kiosk' ) return { style: made, colour: '#24473a', house: false, pitched: null };
 	if ( made === 'shed' && r.sheds && ( area < 90 || ! r.works ) ) { const style = pick( r.sheds, h >>> 3 ); return { style, colour: pick( r.paint[ style ] ?? r.paint[ '*' ], h >>> 5 ), house: false, pitched: null }; }
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
+	// (Flats look like flats and offices don't, where it's known which it is. Over a shop there can be either.)
+	const lived = /flats|^house_/, fit = list => { if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
+	else if ( used === 'works' && top < 18 && area > 150 ) style = r.works ? pick( r.works, h >>> 3 ) : 'industrial';
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
 	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
 	// (`works`: what a city's garages and warehouses are in its streets, in place of tin sheds.)
 	else if ( ( made === 'industrial' || made === 'shed' && r.sheds ) && r.works ) style = pick( r.works, h >>> 3 );
 	else if ( FIXED.has( made ) && r.homes === undefined ) return { style: made, colour: null, house: false, pitched: null };
-	else if ( top >= 40 ) style = likely( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
-	else if ( top >= 22 ) style = likely( r.mid, h >>> 3 );
-	else if ( SHOP_KINDS.has( kind ) || ( subtype === 'commercial' && top <= 16 ) ) style = likely( r.shop, h >>> 3 );
-	else style = likely( r.low, h >>> 3 );
+	else if ( top >= 40 ) style = likely( fit( WORKS.has( kind ) || subtype === 'commercial' || /^(office|shop|hotel)$/.test( used ) ? r.offices : r.towers ), h >>> 3 );
+	else if ( top >= 22 ) style = likely( fit( r.mid ), h >>> 3 );
+	else if ( SHOP_KINDS.has( kind ) || ( subtype === 'commercial' && top <= 16 ) || used === 'shop' ) style = likely( fit( r.shop ), h >>> 3 );
+	else style = likely( fit( r.low ), h >>> 3 );
 	use ??= top >= 40 ? 'tall' : top >= 22 ? 'mid' : 'low';
 	const paints = r.paint[ style ] ?? ( /^(house_|stucco|pale|shuttered|ornate|shophouse|slabs|tower_white|concrete|shopfront|japan|loft|deco|haussmann|georgian|terrace|tenement|rough)/.test( style ) ? r.paint[ '*' ] : null );
 	const own = r.ownPaint || ! r.rows ? h : ( row + ( h % 5 === 0 ? h : 0 ) );
