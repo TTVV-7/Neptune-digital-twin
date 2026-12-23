@@ -75,10 +75,14 @@ export function loadFleet() {
 // auto-rickshaws and taxis (and Mumbai's double-deckers, red as London's);
 // and four cities of Asia's with their own (fleet-asia.js).
 let british = null;
+// (Taxis, `hired`: Rio's yellow, Toronto's orange, Mexico City's pink, Buenos Aires's black with a yellow roof.)
+export const HIRED = { rio: { hex: 0xf0c019 }, toronto: { hex: 0xe4702a }, mexico: { hex: 0xd61f69 }, buenosaires: { black: true } };
 export function fleetFor( kinds, region ) {
 
 	if ( ! kinds ) return kinds;
 	if ( region === 'london' ) return { ...kinds, ...( british ??= britishKinds() ) };
+	const own = HIRED[ region ];
+	if ( own ) return { ...kinds, hired: own.black ? { ...indianKinds( region ).kaalipeeli } : { ...kinds.sedan, hex: own.hex } };
 	if ( indian( region ) ) return { ...kinds, ...indianKinds( region ), ...( region === 'mumbai' ? { doubledecker: ( british ??= britishKinds() ).doubledecker } : {} ) };
 	if ( eastern( region ) ) return { ...kinds, ...easternKinds( kinds, region ) };
 	return asian( region ) ? { ...kinds, ...asianKinds( kinds, region ) } : kinds;

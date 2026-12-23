@@ -377,11 +377,22 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const own_ = new Set(), cellOf = ( e, n ) => Math.floor( e / 9 ) * 8192 + Math.floor( n / 9 );
 		if ( ! bareMap ) each( props.tree, ( e, n ) => own_.add( cellOf( e, n ) ) );
 		const stands = ( e, n ) => { for ( let i = - 9; i < 10; i += 9 ) for ( let k = - 9; k < 10; k += 9 ) if ( own_.has( cellOf( e + i, n + k ) ) ) return true; return false; };
+		// (`look.fill`: a city whose trees are mapped in some streets only has them made up in the others.)
+		const cells = new Map(), blockOf = ( e, n ) => Math.floor( e / 30 ) * 8192 + Math.floor( n / 30 );
+		if ( look.fill ) each( props.tree, ( e, n ) => cells.set( blockOf( e, n ), ( cells.get( blockOf( e, n ) ) ?? 0 ) + 1 ) );
+		const wooded = line => {
+
+			let seen = 0, asked = 0;
+			for ( let i = 0; i + 3 < line.length; i += 2 ) for ( let k = 0, steps = Math.max( 1, Math.round( Math.hypot( line[ i + 2 ] - line[ i ], line[ i + 3 ] - line[ i + 1 ] ) / 300 ) ); k < steps; k ++, asked ++ ) seen += cells.has( blockOf( ( line[ i ] + ( line[ i + 2 ] - line[ i ] ) * k / steps ) / 10, ( line[ i + 1 ] + ( line[ i + 3 ] - line[ i + 1 ] ) * k / steps ) / 10 ) ) ? 1 : 0;
+			return seen > asked * 0.4;
+
+		};
 		if ( ! streetTrees && ! city.trees && look.gap ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
-			if ( ! own && ( bareMap ? hash < ( look.bare ?? 0.22 ) : ! ( width >= look.lined ) ) ) return;	// a street with none
+			if ( ! own && ( bareMap || look.fill ? hash < ( look.bare ?? 0.22 ) : ! ( width >= look.lined ) ) ) return;	// a street with none
+			if ( look.fill && wooded( line ) ) return;
 			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
