@@ -71,6 +71,22 @@ export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < 
 // memory), its page killed by the browser (heard of as it opens again) and a part of its frames
 // failing in the script (once a visit); and what it was doing as its page went out of sight.
 export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost', 'page_killed', 'script_failed', 'load_stuck' ];
+// Why a place didn't open (whyFailed): no connection, the map's servers too slow, a file that wouldn't come or
+// was answered with an error, or something in the page itself.
+export const CITY_WHY = [ 'offline', 'slow', 'connection', 'server', 'page' ];
+export function whyFailed( err, online = true ) {
+
+	const said = String( err?.message ?? err );
+	if ( ! online ) return 'offline';
+	if ( /took too long|timed? ?out/i.test( said ) ) return 'slow';
+	if ( /answered \d|elevation \d|bad response code|status/i.test( said ) ) return 'server';
+	if ( /failed to fetch|load failed|networkerror|network|connection|dynamically imported|importing a module/i.test( said ) ) return 'connection';
+	return 'page';
+
+}
+// A part of the world as City Drive has them (city/regions.js's regionAt: a rebuilt city, or a region of many
+// countries such as 'latin'), never nearer than that.
+const REGION = /^[a-z]{2,16}$/, inRegion = key => typeof key === 'string' && REGION.test( key );
 export const CITY_LEFT = [ 'loading', 'menu', 'driving', 'walking', 'idle', 'back' ];
 export const PROBLEMS = [ 'no_ground', 'ride_failed', ...OFF_EARTH.map( world => `${ world }_failed` ), 'map_failed', 'map_session_ended', 'drop_abandoned' ];
 // A touch screen whose shorter side is at least this (CSS px) is a tablet's (deviceOf).
@@ -147,6 +163,14 @@ export const METRICS = {
 	city_from: { key: oneOf( [ 'ready', 'built', 'listed' ] ), most: 10 },
 	// What went wrong there, and what its page was doing as it went out of sight (as `left` is).
 	city_problem: { key: oneOf( CITY_PROBLEMS ), most: 10 },
+	// The same again by what it was on ('phone page_killed') and by the part of the world ('page_killed
+	// vancouver': apart from the device, and never nearer), with how many places were opened in each to go by;
+	// why a place didn't open; and whether a page killed was still opening its place or driving in it.
+	city_problem_on: { key: oneOf( DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ) ), most: 10 },
+	city_problem_in: { key: key => { const [ problem, region, ...more ] = String( key ).split( ' ' ); return CITY_PROBLEMS.includes( problem ) && inRegion( region ) && ! more.length ? key : null; }, most: 10 },
+	city_in: { key: key => inRegion( key ) ? key : null, most: 10 },
+	city_failed_why: { key: oneOf( CITY_WHY ), most: 10 },
+	city_killed_while: { key: oneOf( [ 'opening', 'driving' ] ), most: 2 },
 	city_left: { key: oneOf( CITY_LEFT ), most: 20 },
 	// How long the visit had driven there by then, as left_drove (its backs aren't counted).
 	city_left_drove: { key: oneOf( LEFT_DROVE.map( ( [ , name ] ) => name ) ), most: 20 },
