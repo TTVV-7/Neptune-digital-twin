@@ -214,7 +214,7 @@ export const ICON_PLACES = [
 	{ id: 'jardine-house', lat: 22.282999, lon: 114.159154, far: 240, reach: 32, heading: 32, size: [ 36, 54 ], clear: [ - 16, - 25, 16, 25 ], stand: [ - 155, 415 ], open: 15 },
 	{ id: 'hopewell-centre', lat: 22.27467, lon: 114.171587, far: 280, reach: 30, heading: 81.5, size: [ 46, 46 ], clear: [ - 20, - 20, 20, 20 ], stand: [ - 482, 317 ], open: 15 },
 	{ id: 'lippo-centre', lat: 22.279345, lon: 114.1635, far: 260, reach: 55, heading: 38, size: [ 52, 98 ], clear: [ - 24, - 46, 24, 46 ], stand: [ - 427, 119 ], open: 15 },
-	{ id: 'hsbc-building', lat: 22.280288, lon: 114.159533, far: 240, reach: 40, heading: 14.5, size: [ 58, 68 ], clear: [ - 27, - 31, 27, 31 ], flat: true, stand: [ 420, 69 ], open: 15 },
+	{ id: 'hsbc-building', lat: 22.280288, lon: 114.159533, far: 240, reach: 40, heading: 14.5, size: [ 58, 68 ], clear: [ - 27, - 31, 27, 31 ], flat: true, stand: [ 318, 9 ], open: 15 },
 	{ id: 'old-supreme-court', lat: 22.280911, lon: 114.160357, far: 130, reach: 40, heading: 16, size: [ 72, 40 ], clear: [ - 33, - 18, 33, 18 ], flat: true, stand: [ 154, - 21 ], open: 15 },
 	{ id: 'hk-wheel', lat: 22.28535, lon: 114.16185, far: 160, reach: 34, heading: 28.5, size: [ 24, 56 ], clear: [ - 12, - 17, 12, 17 ], flat: true, stand: [ - 26, 147 ], open: 15 },
 	{ id: 'tst-clock-tower', lat: 22.293592, lon: 114.169537, far: 110, reach: 10, heading: 42.5, size: [ 9, 9 ], clear: [ - 4, - 4, 4, 4 ], flat: true, stand: [ 116, - 110 ], open: 15 },

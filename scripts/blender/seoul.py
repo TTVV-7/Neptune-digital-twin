@@ -574,6 +574,19 @@ def seoul_station():
                     k.box(stone, (2.9, 0.45, 0.3), (s, y + t, 0.05), F)
                     k.box(stone, (0.12, t, 0.16), (s, y, 0.07), F)
             k.cornice(stone, F, -h - 0.4, h + 0.4, [(0, tall - 1.0), (0.5, tall - 0.6), (0.9, tall - 0.2), (0.9, tall + 0.2), (0, tall + 0.2)], False)
+        # ( The end wall that stands free: the same windows and bands, and a stone gable. )
+        e = 1 if z0 > 0 else -1
+        F = Frame((0, 0, z1 if e > 0 else z0), (-e, 0), (0, e))
+        k.box(stone, (2 * a + 0.2, 1.4, 0.4), (0, 0, 0), F)
+        for y in (5.6, 6.4, 10.4):
+            k.box(stone, (2 * a, 0.35, 0.18), (0, y, 0.03), F)
+        for s in (-6.6, -2.2, 2.2, 6.6):
+            for y, t in ((1.9, 3.2), (6.9, 3.0)):
+                k.box(dark, (1.9, t, 0.12), (s, y, 0.05), F)
+                k.box(stone, (2.9, 0.45, 0.3), (s, y + t, 0.05), F)
+                for w in (-1, 1):
+                    k.box(stone, (0.35, t + 0.4, 0.25), (s + w * 1.15, y - 0.2, 0.05), F)
+        k.cornice(stone, F, -a - 0.4, a + 0.4, [(0, tall - 1.0), (0.5, tall - 0.6), (0.9, tall - 0.2), (0.9, tall + 0.2), (0, tall + 0.2)], False)
         k.grid(slate, [[(-a - 0.4, tall + 0.2, z0 - 0.4), (a + 0.4, tall + 0.2, z0 - 0.4), (a + 0.4, tall + 0.2, z1 + 0.4), (-a - 0.4, tall + 0.2, z1 + 0.4)], [(-a * 0.3, tall + 4.6, z0 + a * 0.7), (a * 0.3, tall + 4.6, z0 + a * 0.7), (a * 0.3, tall + 4.6, z1 - a * 0.7), (-a * 0.3, tall + 4.6, z1 - a * 0.7)]], True, 25)
         k.poly(slate, (-a * 0.3, tall + 4.6, z0 + a * 0.7), (-a * 0.3, tall + 4.6, z1 - a * 0.7), (a * 0.3, tall + 4.6, z1 - a * 0.7), (a * 0.3, tall + 4.6, z0 + a * 0.7))
         for z in range(int(z0 + 5), int(z1 - 3), 9):

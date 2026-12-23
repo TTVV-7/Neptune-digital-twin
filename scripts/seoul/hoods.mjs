@@ -15,6 +15,8 @@ export default [
 	{ name: 'The palaces and Jongmyo', ring: [ [ 37.5900, 126.9740 ], [ 37.5900, 126.9990 ], [ 37.5735, 126.9970 ], [ 37.5755, 126.9910 ], [ 37.5785, 126.9890 ], [ 37.5785, 126.9810 ], [ 37.5758, 126.9800 ], [ 37.5758, 126.9740 ] ], look: { ...hanok, typical: 6.5, broad: 1.3 } },
 	{ name: 'Myeongdong', ring: [ [ 37.5665, 126.9810 ], [ 37.5665, 126.9880 ], [ 37.5600, 126.9880 ], [ 37.5600, 126.9810 ] ], look: { ...lit, typical: 19, broad: 1.4 } },
 	{ name: 'Insadong and Jongno', ring: [ [ 37.5785, 126.9800 ], [ 37.5740, 127.0100 ], [ 37.5680, 127.0100 ], [ 37.5690, 126.9800 ] ], look: { ...lit, typical: 14, broad: 1.4 } },
+	// (Its lift houses and stair heads are small, and nothing says how low they are.)
+	{ name: 'Gwanghwamun Square', ring: [ [ 37.5757, 126.9766 ], [ 37.5757, 126.9773 ], [ 37.5703, 126.9773 ], [ 37.5703, 126.9766 ] ], look: { homes: false, typical: 4, broad: 1 } },
 	{ name: 'Gwanghwamun, City Hall and Euljiro', ring: [ [ 37.5758, 126.9700 ], [ 37.5740, 126.9830 ], [ 37.5690, 126.9930 ], [ 37.5640, 126.9930 ], [ 37.5560, 126.9780 ], [ 37.5560, 126.9700 ] ], look: { homes: false, typical: 26, broad: 2, offices: [ 'glass_blue', 'glass_fins', 'glass_banded', 'concrete_office' ], towers: [ 'glass_banded', 'concrete_office', 'glass_fins' ], mid: [ 'concrete_office', 'tokyo_office', 'glass_banded' ], low: [ 'tokyo_office' ] } },
 	{ name: 'Dongdaemun', ring: [ [ 37.5740, 126.9930 ], [ 37.5740, 127.0160 ], [ 37.5620, 127.0160 ], [ 37.5620, 126.9930 ] ], look: { ...lit, typical: 15, broad: 1.7 } },
 	{ name: 'Itaewon and Haebangchon', ring: [ [ 37.5470, 126.9830 ], [ 37.5430, 127.0060 ], [ 37.5310, 127.0060 ], [ 37.5310, 126.9850 ] ], look: { shops: true, typical: 11.5, broad: 1.4, ...villas } },
