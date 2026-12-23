@@ -2,7 +2,7 @@
 // them, the ball in it and the car's hits.   npm run test:drive-arena
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ARENA, BALL, CAM, CAR, GOAL, LINE, PAD, PADS, newPads, stepPads, clearOf, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
+import { ARENA, BALL, BLAST, blast, headedFor, landing, CAM, CAR, GOAL, LINE, PAD, PADS, newPads, stepPads, clearOf, depth, flipped, newCamera, stepCamera, goalIn, hit, inward, kickoff, newBall, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
 
 const FRAME = 1 / 60;
 const run = ( car, input, seconds, each = () => {} ) => {
@@ -418,6 +418,41 @@ describe( 'the car\'s hits', () => {
 			got = hit( ball, car );
 		}
 		assert.ok( got?.speed > 0 && ball.v[ 1 ] > 20 && ball.v[ 0 ] <= 0.5 );
+	} );
+
+} );
+
+describe( 'what a hit leads to', () => {
+
+	test( 'a ball on its way into a goal is known before it is in', () => {
+		const ball = newBall( [ 0, LINE - 40, BALL.radius ] );
+		assert.equal( headedFor( ball ), 0 );
+		ball.v = [ 0, 40, 0 ];
+		assert.equal( headedFor( ball ), 1 );
+		assert.equal( ball.p[ 1 ], LINE - 40, 'the ball itself is left alone' );
+		ball.v = [ 0, - 60, 0 ];
+		assert.equal( headedFor( ball ), 0, 'too far off' );
+		assert.equal( headedFor( { p: [ 60, LINE - 40, BALL.radius ], v: [ 0, 40, 0 ] } ), 0, 'wide' );
+	} );
+
+	test( 'where a ball in the air lands', () => {
+		assert.equal( landing( newBall( [ 0, 0, BALL.radius ] ) ), null );
+		const ball = newBall( [ 0, 0, BALL.radius ] );
+		ball.v = [ 10, 5, 18 ];
+		const { x, y, wait } = landing( ball );
+		for ( let t = 0; t < wait - 0.05; t += 1 / 60 ) stepBall( ball, 1 / 60 );
+		assert.ok( Math.hypot( ball.p[ 0 ] - x, ball.p[ 1 ] - y ) < 2 && ball.p[ 2 ] < BALL.radius + 2 );
+	} );
+
+	test( 'a goal throws the cars near it back, and they land on their wheels', () => {
+		const near = newCar( [ 0, LINE - 15, 0 ], 0 );
+		const far = newCar( [ 0, LINE - BLAST.reach - 30, 0 ], 0 );
+		blast( near, [ 0, LINE + 3, 3 ] );
+		blast( far, [ 0, LINE + 3, 3 ] );
+		assert.ok( near.v[ 1 ] < - 15 && near.v[ 2 ] > 5 && ! near.grounded );
+		assert.deepEqual( far.v, [ 0, 0, 0 ] );
+		for ( let t = 0; t < 3; t += 1 / 120 ) stepCar( near, {}, 1 / 120 );
+		assert.ok( near.grounded && near.u[ 2 ] > 0.9 && depth( near.p ) > - 0.1 );
 	} );
 
 } );

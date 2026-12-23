@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
-import { BASE, CRATERS, HOLD_HOURS, HOUR, LEVELS, LOG, MK_OF, boostOf, levelOf, logDone, logProgress, mkOf, rankOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
+import { BASE, CRATERS, HOLD_HOURS, HOUR, LEVELS, LOG, MK_OF, PRODUCERS, STARTERS, firstClock, nextBuild, boostOf, levelOf, logDone, logProgress, mkOf, rankOf, worthOf, clockAfter, harvest, haulMs, metresHome, producerOf, stockOf } from '../src/drive-app/base-rules.js';
 import { canBuy, itemOf } from '../src/drive-app/coins-rules.js';
 import { buyWithCoins, stateOf } from '../worker/drive/coins.js';
 import { claimLog, collectBase, postBase, sellBase } from '../worker/drive/base.js';
@@ -57,6 +57,9 @@ const ask = async ( handler, base, body, now ) => {
 	}
 
 };
+// Building `id`'s first store (a starter's comes full) taken at T0, as if it had been: what it
+// makes from then on is what's tested.
+const taken = ( base, me, id ) => base.db.prepare( 'INSERT INTO base_takes ( player_id, building, at, took, units, coins, day, sold_at ) VALUES ( ?, ?, ?, ?, 0, 0, \'2026-12-10\', ? )' ).run( me.id, id, T0, T0, T0 );
 const buy = ( base, me, item, now = T0 ) => ask( buyWithCoins, base, { ...me, item }, now );
 const collect = ( base, me, building, now ) => ask( collectBase, base, { ...me, building }, now );
 const sell = ( base, me, building, now ) => ask( sellBase, base, { ...me, building }, now );
@@ -187,6 +190,7 @@ describe( 'Moon base', () => {
 		const me = player( base, 5 * 1000 );
 		assert.equal( ( await buy( base, me, 'base-greenhouse' ) ).status, 200 );
 		assert.equal( ( await buy( base, me, 'base-dome' ) ).status, 200, 'the dome after the greenhouse' );
+		taken( base, me, 'base-greenhouse' );
 		let answer = await collect( base, me, 'base-greenhouse', T0 + 5 * 60 * 1000 );
 		assert.equal( answer.status, 409 );
 		assert.equal( answer.body.reason, 'empty' );
@@ -204,11 +208,44 @@ describe( 'Moon base', () => {
 
 	} );
 
+	test( 'the two starters come with one full store, once; the rest fill from empty', async () => {
+
+		const base = d1();
+		const me = player( base, 5 * 5000 );
+		for ( const item of [ 'base-greenhouse', 'base-drill-near', 'base-solar', 'base-helium' ] ) await buy( base, me, item );
+		let answer = await collect( base, me, 'base-greenhouse', T0 + 1000 );
+		assert.equal( answer.status, 200 );
+		assert.equal( answer.body.got.coins, 45 );
+		assert.equal( ( await collect( base, me, 'base-greenhouse', T0 + 2000 ) ).body.reason, 'empty' );
+		// The drill: its tanks, one after the other, each driven home; then no more.
+		for ( const at of [ 1000, 200000 ] ) {
+
+			assert.equal( ( await collect( base, me, 'base-drill-near', T0 + at ) ).status, 200 );
+			assert.equal( ( await sell( base, me, 'base-drill-near', T0 + at + 120000 ) ).body.got.coins, 30 );
+
+		}
+		assert.equal( ( await collect( base, me, 'base-drill-near', T0 + 400000 ) ).body.reason, 'empty' );
+		assert.equal( ( await collect( base, me, 'base-helium', T0 + 1000 ) ).body.reason, 'empty' );
+		for ( const id of PRODUCERS ) assert.equal( firstClock( { id, hold: 6, rate: 3 }, T0 ), STARTERS.includes( id ) ? T0 - 2 * HOUR : T0 );
+
+	} );
+
+	test( 'the next build: something that makes coins first, then the best that can be bought', () => {
+
+		assert.deepEqual( [ nextBuild( new Set(), 90 ).item.id, nextBuild( new Set(), 90 ).need ], [ 'base-greenhouse', 160 ] );
+		assert.equal( nextBuild( new Set(), 450 ).item.id, 'base-greenhouse' );
+		assert.deepEqual( [ nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).item.id, nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).need ], [ 'base-drill-near', 0 ] );
+		assert.equal( nextBuild( new Set( [ 'base-greenhouse' ] ), 100 ).need, 200 );
+		assert.equal( nextBuild( new Set( BASE.map( item => item.id ) ), 1e6 ), null );
+
+	} );
+
 	test( 'no day\'s cap: the base pays all it makes, past the old 300', async () => {
 
 		const base = d1();
 		const me = player( base, 5 * 10000 );
 		for ( const item of [ 'base-greenhouse', 'base-dome', 'base-solar', 'base-solar-farm', 'base-helium' ] ) assert.equal( ( await buy( base, me, item ) ).status, 200, item );
+		taken( base, me, 'base-greenhouse' );
 		// 12 h: the greenhouse holds 108 (9 an hour), the harvester 144 (12 an hour).
 		const noon = T0 + 12 * HOUR - 1;
 		let answer = await collect( base, me, 'base-helium', noon );
@@ -232,6 +269,7 @@ describe( 'Moon base', () => {
 		const base = d1();
 		const me = player( base, 5 * 2000 );
 		assert.equal( ( await buy( base, me, 'base-drill-near' ) ).status, 200 );
+		taken( base, me, 'base-drill-near' );
 		assert.equal( ( await collect( base, me, 'base-drill-near', T0 + HOUR ) ).body.reason, 'empty' );
 		let answer = await collect( base, me, 'base-drill-near', T0 + 3 * HOUR );
 		assert.equal( answer.status, 200 );
@@ -287,6 +325,7 @@ describe( 'Moon base', () => {
 		const me = player( base, 5 * 5000 );
 		assert.equal( ( await buy( base, me, 'base-greenhouse-mk2' ) ).body.reason, 'needs' );
 		assert.equal( ( await buy( base, me, 'base-greenhouse' ) ).status, 200 );
+		taken( base, me, 'base-greenhouse' );
 		assert.equal( ( await buy( base, me, 'base-greenhouse-mk2' ) ).status, 200 );
 		assert.equal( ( await buy( base, me, 'base-greenhouse-mk3' ) ).body.reason, 'level' );
 		const answer = await ask( postBase, base, me, T0 + 4 * HOUR );
@@ -337,6 +376,7 @@ describe( 'Moon base', () => {
 		assert.equal( answer.status, 200 );
 		assert.deepEqual( answer.body.moonBase.producers.map( one => one.id ), [ 'base-greenhouse' ] );
 		assert.equal( answer.body.coins, 1000 - 250 );
+		taken( base, me, 'base-greenhouse' );
 		// A look's doesn't, and a refused build has none (its coins only).
 		assert.equal( ( await buy( base, me, 'base-dome' ) ).body.moonBase.owned.includes( 'base-dome' ), true );
 		answer = await buy( base, me, 'base-dome' );

@@ -60,6 +60,7 @@ import { cityTone } from './grade.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, openCityKit, roadGrid, roadIndex, waterTime, openUp } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
+import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
@@ -68,6 +69,9 @@ import { loadReady } from './ready-spots.js';
 import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
+import { createSkyline } from './skyline.js';
+import { readySkyline } from './skyline-files.js';
+import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
@@ -88,7 +92,7 @@ import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
-import { hazeSun, heightHaze } from './haze.js';
+import { closing, hazeSun, heightHaze } from './haze.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
@@ -308,6 +312,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
+let skyline = null, farLand = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
@@ -983,6 +988,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 		outskirts?.dispose();
 		outskirts = null;
+		skyline?.dispose();
+		skyline = farLand = null;
+		closing.set( 1, 1 );
 		wildlife?.dispose();
 		wildlife = null;
 		if ( city ) {
@@ -1211,7 +1219,8 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( ! far || hillsFor !== built ) return;
 			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
 				snowLine: snowLineAt( spec.place.lat ) - ( data.raised ?? 0 ) - ( lookOf( spec ).name === 'Rain coast' ? 300 : 0 ), look: lookOf( spec ),
-				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.ready } } ) );
+				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } } ) );
+			farLand = far;
 			drawnBeyond( true );
 
 		} ).catch( err => console.warn( 'City Drive: no hills beyond', err?.message ?? err ) );
@@ -1234,11 +1243,13 @@ async function openCity( id, { hold = false } = {} ) {
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
 
-			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
+			// (A built place has its own real trees already: place.js.)
+			const [ kinds, streetTrees, woods ] = await Promise.all( [ loadProps(), asked?.trees ?? null, asked && trees ? realTrees( data.region, data ) : null ] );
+			if ( woods ) data.woods = woods;
 			outskirtProps = kinds;
 			// (Nothing tall under a railway up on its structure: elevated.js.)
 			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -1293,7 +1304,7 @@ async function openCity( id, { hold = false } = {} ) {
 				await breathe();
 
 			}
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
@@ -1430,6 +1441,24 @@ async function openCity( id, { hold = false } = {} ) {
 				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
+				// Plain blocks for the buildings past where the real ones are drawn: on trial, only with ?skyline=1.
+				if ( new URLSearchParams( location.search ).get( 'skyline' ) === '1' ) {
+
+					const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
+						// (From its ready file. Anywhere else, a computer reads the map's own building tiles, megabytes a phone isn't asked to.)
+						ask: readySkyline( { lat0, lon0, small: touch } ) ?? ( touch ? async () => ( { blocks: new Float32Array( 0 ), bytes: 0 } ) : square => askBlocks( { ...square, lat0, lon0, cos } ) ),
+						ground( east, north ) {
+
+							if ( ! farLand ) return null;
+							const { columns, rows, spacing, west, north: top, heights } = farLand;
+							const own = city?.heightAt && Math.max( Math.abs( east ), Math.abs( north ) ) < data.size[ 0 ] / 2 ? city.heightAt( east, north ) : null;
+							return own ?? Math.max( 0, heights[ Math.max( 0, Math.min( rows - 1, Math.round( ( top - north ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( east - west ) / spacing ) ) ) ] );
+
+						} } );
+					closing.set( 0.68, skyline.reach / DRAW_RANGE );
+
+				}
 
 			}
 
@@ -1437,7 +1466,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -2051,6 +2080,8 @@ renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const raw = timer.getDelta();
+	// A run of the loading game being finished before the cover's lifted: it all waits.
+	if ( window.cityLoad?.holding ) return;
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
 	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
 	const dt = Math.min( raw, 0.1 );
@@ -2150,6 +2181,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
+	guard( 'skyline', () => { if ( ! skyline ) return; closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {
@@ -2238,7 +2270,7 @@ window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, unc
 
 	return city;
 
-}, get outskirts() {
+}, get skyline() { return skyline; }, get outskirts() {
 
 	return outskirts;
 
@@ -2354,7 +2386,8 @@ if ( straightIn && city?.data?.id === 'place' ) {
 
 }
 
-if ( straightIn ) window.cityLoad?.leave?.();
+// (In the middle of a run of the loading game, the run's finished first; a tap goes in at once.)
+if ( straightIn ) await window.cityLoad?.finish?.();
 if ( city ) countLoad();
 readyRest();
 

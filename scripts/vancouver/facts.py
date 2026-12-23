@@ -1,12 +1,12 @@
 """What each building in Greater Vancouver is, from open records: when it was built and what its land is
 zoned for (City of Vancouver's property tax report, parcels, zoning and heritage register), and how high it stands, its
-roof and its steps (measure.py's lidar). One of KINDS below for each, which scripts/vancouver/kinds.mjs says the look of.
+roof and its steps (measure.py's lidar). North of the inlet: the District of North Vancouver's records (shore.py). One of KINDS below for each, which scripts/vancouver/kinds.mjs says the look of.
 
     sh scripts/vancouver/records.sh ~/.cache/vancouver-records      (the city's files)
     python3 scripts/vancouver/facts.py ~/.cache/vancouver-metro ~/.cache/vancouver-records
 
 Writes drive/public/cities/records/vancouver/<row>_<column>.bin, a square of the map each, which real-looks.js reads,
-and <folder>/facts.jsonl to look through. Records: Open Government Licence - Vancouver; lidar: Open Government Licence - Canada.
+and <folder>/facts.jsonl to look through. Records: Open Government Licence - Vancouver, Open Government Licence - North Vancouver; lidar: Open Government Licence - Canada.
 """
 
 import collections
@@ -21,8 +21,10 @@ import numpy as np
 import shapely
 from shapely.geometry import Point, Polygon, shape
 
+import shore
+
 # What a building can be, by number (kinds.mjs has the same names, in the same order).
-KINDS = [ None, 'old-house', 'bungalow', 'special', 'nineties-house', 'new-house', 'walk-up', 'old-apartments', 'wood-condo', 'new-lowrise', 'slab-tower', 'green-tower', 'glass-tower', 'old-office', 'modern-office', 'glass-office', 'warehouse', 'old-shops', 'plain-shops', 'shops-and-homes', 'works', 'chinatown' ]
+KINDS = [ None, 'old-house', 'bungalow', 'special', 'nineties-house', 'new-house', 'walk-up', 'old-apartments', 'wood-condo', 'new-lowrise', 'slab-tower', 'green-tower', 'glass-tower', 'old-office', 'modern-office', 'glass-office', 'warehouse', 'old-shops', 'plain-shops', 'shops-and-homes', 'works', 'chinatown', 'shore-bungalow', 'shore-cedar', 'shore-big', 'shore-modern', 'shore-rows' ]
 R = 6371008.8
 # A square of the map (degrees): about 3.3 km a side.
 ROWS, COLUMNS = 0.03, 0.045
@@ -81,6 +83,9 @@ def main():
 		if x[ 'category' ] == 'Buildings' and x[ 'geo_point_2d' ]: old.append( Point( *map( float, reversed( x[ 'geo_point_2d' ].split( ',' ) ) ) ) )
 	print( len( old ), 'on the heritage register' )
 
+	north = shore.Shore( records )
+	print( len( north.lots ), 'buildings of the District of North Vancouver' )
+
 	lat0, lon0 = 49.245, -123.03
 	cos = math.cos( math.radians( lat0 ) )
 	place = lambda e, n: ( lat0 + math.degrees( n / R ), lon0 + math.degrees( e / ( R * cos ) ) )
@@ -112,6 +117,12 @@ def main():
 		year, zone, units = about[ lot ] if lot is not None else ( None, '', 0 )
 		now = give or known or h
 		kind = kind_of( year, zone, m[ 'area' ], now, units, None, lon, lat )
+		if lot is None and shore.on_shore( lat, lon ):
+			told = north.at( lon, lat )
+			# (Its floors, where neither the map nor the lidar has a height: what's gone up since.)
+			if told and told[ 3 ] and not give and not known and h < 2.4: give = now = told[ 3 ] * 3 + 1.5
+			year, zone = told[ 0 ] if told else None, 'shore'
+			kind = shore.kind_of( told, m[ 'area' ], now, m[ 'roof' ][ :3 ] if fits else None, m[ 'hi' ] - m[ 'lo' ] < 1.5, lat, lon, m[ 'cls' ] )
 		# (Lidar older than the building says nothing about it.)
 		if year and year >= 2018 and known: give, fits = None, False
 		roof = 0
