@@ -57,7 +57,7 @@ export const AMERICAN_PLACES = [
 	{ id: 'cabildo', lat: 29.957663, lon: - 90.063891, far: 100, reach: 22, heading: 127.5, size: [ 28, 36 ], clear: [ - 14, - 18, 14, 18 ], stand: [ 40, - 10 ], open: 16 },
 	{ id: 'presbytere', lat: 29.958224, lon: - 90.063444, far: 100, reach: 22, heading: 127, size: [ 28, 36 ], clear: [ - 15, - 18, 15, 18 ], as: 'cabildo', stand: [ 40, 10 ], open: 16 },
 	{ id: 'superdome', lat: 29.950995, lon: - 90.081117, far: 330, reach: 140, heading: 23, size: [ 240, 240 ], clear: [ - 134, - 138, 134, 138 ], stand: [ 222, - 28 ], open: 16 },
-	{ id: 'jackson-statue', lat: 29.957460, lon: - 90.062940, far: 70, reach: 12, heading: 127, size: [ 24, 24 ], stand: [ 26, 6 ], open: 16 },
+	{ id: 'jackson-statue', lat: 29.957460, lon: - 90.062940, far: 70, reach: 12, heading: 127, size: [ 24, 24 ], stand: [ 46, 0 ], open: 16 },
 	{ id: 'poydras-tower', lat: 29.950277, lon: - 90.070796, far: 300, reach: 38, heading: 102.5, size: [ 60, 44 ], clear: [ - 31, - 23, 31, 23 ], stand: [ 455, - 157 ], open: 16 },
 	{ id: 'paddle-steamer', lat: 29.955372, lon: - 90.062119, far: 130, reach: 38, heading: 35, size: [ 74, 16 ], stand: [ 4, - 45 ], open: 16 },
 	{ id: 'war-museum-new-orleans', lat: 29.943421, lon: - 90.070442, far: 160, reach: 64, heading: 14.75, size: [ 106, 106 ], clear: [ - 53, - 53, 53, 53 ], stand: [ 20, - 80 ], open: 16 },
