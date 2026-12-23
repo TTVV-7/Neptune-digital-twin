@@ -1,8 +1,8 @@
-import { Vector2, Vector4 } from 'three';
+import { Vector3, Vector4 } from 'three';
 
 // Streets laid with something of their own in a city whose streets are known (street-character.js's `laid`):
 // Gastown's red brick, Granville Street's grey stone, the old middle of Rome's black cobbles, Lisbon's black and white
-// mosaics, Amsterdam's clinkers, Coney Island's boardwalk. Each is a line and how far either side of it; the sidewalks', the roads' and the squares'
+// mosaics, Amsterdam's clinkers, Coney Island's boardwalk, Copacabana's waves. Each is a line and how far either side of it; the sidewalks', the roads' and the squares'
 // shaders (ground-materials.js, streets.js) ask what's laid at a spot and draw that in place of their concrete or asphalt.
 // The same shader everywhere: where there are none, one look at a number.
 //
@@ -12,32 +12,38 @@ import { Vector2, Vector4 } from 'three';
 //   mozaika  Prague's: the same in greys           flag     big flagstones laid every way (Florence, Venice)
 //   masegni  St Mark's Square: flagstones between lines of white marble
 //   klinker  Amsterdam's brown bricks on edge      panot    Barcelona's grey tiles, a flower in each
-//   boards   a boardwalk (Coney Island)
+//   boards   a boardwalk (Coney Island)       setts    grey granite blocks in rows (San Telmo)
+//   waves    Copacabana's: black and white waves along the line; diamonds: white stones with black diamonds (Ipanema); the sidewalks only
+//   mosaic   a whole city's sidewalks (street-character.js's `paving`): Rio's Portuguese stone, each reach with its own figure in black
+//   tiles    the same: Buenos Aires' grooved tiles, each house front its own colour
 //
 // ' walks' after its name: its sidewalks only, the roads between asphalt.
 
-const MOST = 20;
-export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12 };
+const MOST = 28;
+export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12, waves: 13, setts: 14, diamonds: 15, mosaic: 16, tiles: 17 };
 export const kindOf = name => { const [ kind, walks ] = name.split( ' ' ); return walks ? - KINDS[ kind ] : KINDS[ kind ]; };
 export const laidUniforms = {
 	laidCount: { value: 0 },
+	laidCity: { value: 0 },
 	laidWays: { value: Array.from( { length: MOST }, () => new Vector4() ) },
-	laidHow: { value: Array.from( { length: MOST }, () => new Vector2() ) },
+	laidHow: { value: Array.from( { length: MOST }, () => new Vector3() ) },
 };
 
 // own: street-character.js's characterOf(), or null for a city with none.
 export function setLaid( own ) {
 
 	let i = 0;
-	for ( const { kind, wide, line } of own?.laid ?? [] ) for ( let k = 2; k + 1 < line.length && i < MOST; k += 2, i ++ ) {
+	for ( const { kind, wide, line } of own?.laid ?? [] ) for ( let k = 2, along = 0; k + 1 < line.length && i < MOST; k += 2, i ++ ) {
 
 		// (The scene's x is west.)
 		laidUniforms.laidWays.value[ i ].set( - line[ k - 2 ], line[ k - 1 ], - line[ k ], line[ k + 1 ] );
-		laidUniforms.laidHow.value[ i ].set( wide, kindOf( kind ) );
+		laidUniforms.laidHow.value[ i ].set( wide, kindOf( kind ), along );
+		along += Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] );
 
 	}
 
 	laidUniforms.laidCount.value = i;
+	laidUniforms.laidCity.value = own?.paving ? kindOf( own.paving ) : 0;
 
 }
 
@@ -45,15 +51,23 @@ export function setLaid( own ) {
 // in the road; laidSquare(): that on open paved ground.
 export const LAID = /* glsl */`
 uniform int laidCount;
+uniform float laidCity;
 uniform vec4 laidWays[ ${ MOST } ];
-uniform vec2 laidHow[ ${ MOST } ];
+uniform vec3 laidHow[ ${ MOST } ];
+vec2 laidFrame = vec2( 0.0 );
 float laidAt( vec2 p ) {
 	for ( int i = 0; i < laidCount; i ++ ) {
 		vec2 way = laidWays[ i ].zw - laidWays[ i ].xy, q = p - laidWays[ i ].xy;
-		if ( length( q - way * clamp( dot( q, way ) / dot( way, way ), 0.0, 1.0 ) ) < laidHow[ i ].x ) return laidHow[ i ].y;
+		if ( length( q - way * clamp( dot( q, way ) / dot( way, way ), 0.0, 1.0 ) ) < laidHow[ i ].x ) {
+			way = normalize( way );
+			laidFrame = vec2( laidHow[ i ].z + dot( q, way ), dot( q, vec2( - way.y, way.x ) ) );
+			return laidHow[ i ].y;
+		}
 	}
 	return 0.0;
 }
+// Whether the road itself is laid with it, not the sidewalks alone.
+bool laidUnder( float kind ) { return kind > 0.5 && abs( kind - 2.0 ) > 0.5 && ( kind < 12.5 || abs( kind - 14.0 ) < 0.5 ); }
 float laidHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float laidJoint( vec2 in_, vec2 size, float wide, float px ) {
 	vec2 d = abs( in_ ) - size * 0.5 + wide;
@@ -83,7 +97,51 @@ vec3 laidFlags( vec2 p, float px ) {
 	c *= 1.0 - 0.6 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.007, px );
 	return c * ( 0.9 + 0.2 * laidHash( floor( p / 3.7 ) ) );
 }
+// The Americas'.
+vec3 laidAmericas( float kind, vec2 p, float px ) {
+	float far = smoothstep( 0.03, 0.14, px );
+	if ( kind > 15.5 && kind < 16.5 ) {
+		// Portuguese stone the length of a city: worn white cubes, a black line in from the kerb, and in black by turns diamonds, a grid, a lattice or nothing.
+		vec2 s = laidFrame, cube = floor( p / 0.065 );
+		float turn = laidHash( floor( p / 130.0 ) + 3.0 ), d = 9.0;
+		if ( turn < 0.34 ) d = ( abs( mod( s.x, 2.2 ) - 1.1 ) + abs( mod( s.y, 2.2 ) - 1.1 ) - 0.42 ) * 0.7;
+		else if ( turn < 0.58 ) d = min( abs( mod( s.x, 1.7 ) - 0.85 ), abs( mod( s.y + 0.5, 1.7 ) - 0.85 ) ) - 0.06;
+		else if ( turn < 0.8 ) d = min( abs( mod( s.x + s.y, 2.0 ) - 1.0 ), abs( mod( s.x - s.y, 2.0 ) - 1.0 ) ) * 0.7 - 0.05;
+		d = max( d, 0.62 - s.y );
+		d = min( d, abs( s.y - 0.44 ) - 0.09 );
+		float black = smoothstep( 0.02 + px * 0.5, - 0.02 - px * 0.5, d );
+		vec3 c = mix( vec3( 0.43, 0.418, 0.39 ), vec3( 0.062, 0.063, 0.067 ), black );
+		c *= mix( 0.80 + 0.40 * laidHash( cube ), 1.0, far );
+		return c * ( 1.0 - 0.28 * laidJoint( ( fract( p / 0.065 ) - 0.5 ) * 0.065, vec2( 0.065 ), 0.005, px ) * ( 1.0 - far ) );
+	}
+	if ( kind > 16.5 ) {
+		// Cement tiles 20 cm square, seven grooves in each, laid by whoever owns the house behind: another colour every front.
+		vec2 s = laidFrame, b = s / 0.2, in_ = ( fract( b ) - 0.5 ) * 0.2;
+		float front = floor( s.x / 8.6 + 0.35 * laidHash( vec2( floor( s.x / 8.6 ), 5.0 ) ) ), own = s.y > 1000.0 ? 0.0 : laidHash( vec2( front, floor( p.x / 260.0 ) ) ), old = laidHash( floor( b ) );
+		vec3 c = own < 0.42 ? vec3( 0.330, 0.322, 0.300 ) : own < 0.70 ? vec3( 0.385, 0.340, 0.245 ) : own < 0.89 ? vec3( 0.255, 0.252, 0.245 ) : vec3( 0.285, 0.178, 0.138 );
+		c *= mix( 0.86 + 0.24 * old, 0.98, far ) * ( old > 0.975 ? 0.62 : 1.0 );
+		float groove = own > 0.70 ? 0.0 : ( 1.0 - smoothstep( 0.10, 0.22, abs( fract( in_.x / 0.0286 ) - 0.5 ) ) ) * ( 1.0 - smoothstep( 0.004, 0.012, px ) );
+		return c * ( 1.0 - 0.3 * groove ) * ( 1.0 - 0.5 * laidJoint( in_, vec2( 0.2 ), 0.004, px ) );
+	}
+	if ( kind < 13.5 || kind > 14.5 ) {
+		// Portuguese stone, 6 cm cubes of limestone and basalt: waves two and a half metres deep and five long, or white with black diamonds.
+		vec2 s = laidFrame, cube = floor( p / 0.06 );
+		float d = kind < 13.5 ? ( abs( fract( ( s.y + 1.3 * sin( s.x * 1.2566 ) ) / 2.4 ) - 0.5 ) * 2.4 - 0.6 ) * 0.7
+			: ( abs( mod( s.x, 3.2 ) - 1.6 ) + abs( mod( s.y, 3.2 ) - 1.6 ) - 0.75 ) * 0.7;
+		float black = smoothstep( 0.02 + px * 0.5, - 0.02 - px * 0.5, d );
+		vec3 c = mix( vec3( 0.50, 0.485, 0.45 ), vec3( 0.045, 0.046, 0.05 ), black );
+		c *= mix( 0.84 + 0.32 * laidHash( cube ), 1.0, far );
+		return c * ( 1.0 - 0.25 * laidJoint( ( fract( p / 0.06 ) - 0.5 ) * 0.06, vec2( 0.06 ), 0.004, px ) * ( 1.0 - far ) ) * ( 0.92 + 0.14 * laidHash( floor( p / 3.1 ) ) );
+	}
+	// Granite setts, 20 by 12 cm, no two quite the same grey.
+	vec2 size = vec2( 0.2, 0.125 ), b = p / size;
+	b.x += 0.5 * mod( floor( b.y ), 2.0 ) + 0.2 * laidHash( vec2( floor( b.y ), 3.0 ) );
+	vec3 c = mix( vec3( 0.13, 0.128, 0.125 ), vec3( 0.27, 0.262, 0.25 ), laidHash( floor( b ) ) );
+	c = mix( c, vec3( 0.20, 0.195, 0.187 ), far );
+	return c * ( 1.0 - 0.6 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.009, px ) * ( 1.0 - 0.6 * far ) ) * ( 0.86 + 0.28 * laidHash( floor( p / 2.3 ) ) );
+}
 vec3 laidLook( float kind, vec2 p, float px ) {
+	if ( kind > 12.5 ) return laidAmericas( kind, p, px );
 	if ( kind > 3.5 ) {
 		float far = smoothstep( 0.03, 0.14, px );
 		if ( kind > 11.5 ) {
