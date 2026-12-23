@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
 import { roadGrid, roadIndex } from './build.js';
-import { canopyParts } from './canopies.js';
+import { canopyParts } from './front-canopies.js';
 import { corniceParts } from './cornices.js';
 import { buildingTest } from './district.js';
 import { escapeParts } from './fire-escapes.js';

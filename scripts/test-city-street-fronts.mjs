@@ -1,5 +1,5 @@
 // What stands out from New York's old street fronts (src/drive-app/city/street-fronts.js: stoops.js, fire-escapes.js,
-// cornices.js, canopies.js; laid out by front-walls.js): on the sidewalk's side of the kerb, on the right wall and in line with
+// cornices.js, front-canopies.js; laid out by front-walls.js): on the sidewalk's side of the kerb, on the right wall and in line with
 // the door and windows drawn there, clear of the houses beside, and nowhere but in the parts of the world that ask for it.
 // Run: npm run test:city-street-fronts
 import assert from 'node:assert/strict';

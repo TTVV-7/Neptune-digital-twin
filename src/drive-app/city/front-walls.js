@@ -2,7 +2,7 @@
 // in the page or its worker: plain sums only, no shapes): which of a house's walls is its front, where its door
 // is and how high up, which bay has the fire escape, where a big apartment house is gone into. The walls'
 // pictures are laid to match (the door's tile only where the door is), and stoops.js, fire-escapes.js,
-// cornices.js and canopies.js build the real thing on the same spots later, from each footprint's `front`.
+// cornices.js and front-canopies.js build the real thing on the same spots later, from each footprint's `front`.
 
 // Which parts of the world have them, and how many. (A share of 1 is all of them.) Left out: none at all.
 export const FRONTS = {
