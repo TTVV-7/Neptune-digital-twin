@@ -952,7 +952,7 @@ own shapes come from online photos (Wikimedia Commons; looked at and measured, n
 the City of Vancouver's open records (when it was built, its zoning, its heritage register) and the
 government's laser survey from the air. `scripts/vancouver/` has it, on the photo tools of
 `scripts/new-york/`: `hoods.mjs` says what 23 neighbourhoods are like, `kinds.mjs` what a kind of
-building looks like, `looks/` single buildings, `shapes/` the 28 with a shape of their own, and `facts.py`
+building looks like, `looks/` single buildings, `shapes/` the 39 with a shape of their own, and `facts.py`
 writes what the records and the laser say of 213,000 buildings to
 `drive/public/cities/records/vancouver/`, a file to a square of the map, asked for as a place needs it.
 After changing any of it:
@@ -965,6 +965,14 @@ npm run test:city-vancouver
 
 So `make-city.py` above gives the listed city its streets and ground, and `listed.mjs` then its buildings:
 run it again after `make-city.py`.
+(And `node scripts/make-under.mjs vancouver` after either: what's underground is worked out from the same file.)
+
+**The North Shore** goes by the same tools. Its houses' ages come from the District of North Vancouver's open
+records (`scripts/vancouver/shore.py`; Lonsdale and West Vancouver give out none, so theirs are told by size and
+roof), and its trees are the real ones: every fir, cedar and maple the laser survey saw, 515,000 of them,
+found by `trees.py`, packed by `trees.mjs` into `drive/public/cities/trees/vancouver/` and planted by
+`real-trees.js`. Inside its ring no other tree is made up. `trees.mjs` also says what the laser takes for
+trees and isn't: the port's cranes and trains, the two bridges, and what stands on a roof.
 
 What makes a real city's *streets* its own is `street-character.js`, a switch to each by the city's region:
 canopies of glass or steel over the shops (`canopies.js`), lamp posts by quarter (`lamp-posts.js`),
