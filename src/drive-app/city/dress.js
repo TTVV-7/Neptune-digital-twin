@@ -155,7 +155,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			if ( fronts ) put( 'fronts', fronts );
 
 		} ],
-		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, canopies: made.shops?.canopies, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
+		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, canopies: made.shops?.canopies, net, signals: planted.props.signals, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
 		...hasThings( city ) ? [ [ 'kerb', function* () {
 

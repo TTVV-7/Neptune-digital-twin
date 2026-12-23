@@ -3,13 +3,17 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { paintedMaterial } from './bushes.js';
 import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
-import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
-import { hasThings } from './new-york-plan.js';
+import { BLUE, GREEN, buildCornerNames } from './corner-names.js';
+import { crossingOf, nameWriter } from './corner-rules.js';
+import { CABINETS, NAME_SIGNS, bladesFit, kerbKit, nameSpot } from './kerb-kit.js';
+import { hasKerb, hasThings } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { eastern, indian } from './regions.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { characterOf } from './street-character.js';
+import { regionOf } from './shop-fronts.js';
+import { smashing } from './smash.js';
 import { furnish, streetKit } from './street-things.js';
 import { buildTrolleyWires } from './trolley-wires.js';
 import { goodsKit } from './york-goods.js';
@@ -123,8 +127,9 @@ const ROOMY = { bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recy
  *   street-things.js's, in place of the patios and boards here
  * @param canopies buildShops()'s: where they are
  * @param net roadnet.js's streets (their stop signs)
+ * @param signals props.js's, for the crossing street's name on their arms
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null, signals = [] } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
@@ -138,11 +143,22 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
 	// (What's hit and knocked over: smash.js.)
 	for ( const name in copies ) copies[ name ].smash = name;
-	const count = {}, spots = [], stood = [];
+	const count = {}, spots = [], stood = [], smash = smashing();
+	// The corners' signs and the names on them (corner-names.js). A corner of streets with no names has none.
+	const named = !! city.names?.streets?.length, written = nameWriter( city ), corners = [];
+	let foot = 0;
+	const sign = ( kind, { at: [ e, n, heading ], approach }, stand ) => {
+
+		const own = written( approach.edge.road ), cross = crossingOf( approach, written );
+		if ( named && ! own && ! cross || ! stand() ) return;
+		corners.push( { e, n, y: foot, heading, own, cross, hex: kind === NAME_SIGNS.us ? GREEN : BLUE } );
+
+	};
+
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 
 		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) ) return false;
-		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, foot = at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
 		count[ name ] = ( count[ name ] ?? 0 ) + 1;
 		// (What's put down after it keeps off it: new-york-kerb.js.)
 		if ( ! /^walker|^picnic/.test( name ) ) stood.push( [ e, n, ROOMY[ name ] ?? 0.6 ] );
@@ -228,16 +244,16 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	} );
 	if ( ! fronts && ! things ) for ( const junction of net?.junctions ?? [] ) {
 
-		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ), net.hand );
-		if ( spot ) put( NAME_SIGNS.us, ...spot );
+		const spot = nameSpot( junction, ( e, n ) => bladesFit( built, e, n ) && ! roadsNear( e, n, 0.3 ), net.hand );
+		if ( spot ) sign( NAME_SIGNS.us, spot, () => put( NAME_SIGNS.us, ...spot.at ) );
 
 	}
 
 
-	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
+	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, sign, put: ( name, e, n, heading, hex, size, lift ) => {
 
 		if ( skip?.( e, n ) ) return false;
-		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, foot = at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );
@@ -360,6 +376,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
+	// (New York's lights have names of their own on them: new-york-kerb.js.)
+	const names = named ? buildCornerNames( city, { posts: corners, signals: regionOf( city.origin ) === 'us' && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
+	if ( names ) group.add( names.mesh ), count.names = names.count;
 	const own = characterOf( city );
 	if ( own ) {
 
@@ -369,10 +388,12 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	}
 
 	return {
-		group, count, spots, stood,
+		// (corners: the name signs and what's on them, for looking at.)
+		group, count, spots, stood, corners,
 		update( camera ) {
 
 			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;
+			names?.update( camera );
 
 		},
 	};
