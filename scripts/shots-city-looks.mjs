@@ -177,6 +177,8 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 			// (Enough frames for what's near the camera to be swapped in.)
 			let frames = 0;
 			await new Promise( done => { const start = renderer.info.render.frame; const tick = () => ( ++ frames, renderer.info.render.frame >= start + 14 && frames >= 6 ? done() : requestAnimationFrame( tick ) ); tick(); } );
+			// (And for the shopfronts to be drawn, a few a frame in the game: a frame takes long here.)
+			for ( let i = 0, had = - 1; i < 3000 && d.city.shops?.drawn; i ++ ) { d.city.shops.update( camera.position ); if ( i % 100 === 99 ) { const now = d.city.shops.drawn.far + d.city.shops.drawn.near; if ( now === had ) break; had = now; } }
 			const { memory, render } = renderer.info;
 			const auto = renderer.info.autoReset;
 			renderer.info.autoReset = false; renderer.info.reset();

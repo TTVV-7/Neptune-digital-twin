@@ -331,16 +331,20 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	yield;
 	// The slots nobody's in.
 	const spare = Array.from( { length: kept }, ( _, i ) => kept - 1 - i ), spareNear = Array.from( { length: close }, ( _, i ) => close - 1 - i );
-	let last = - Infinity, first = ! bits;
+	let last = - Infinity, first = ! bits, seen = false;
 	const coming = [], closer = [];
-	const near = [], sphere = new Sphere();
+	const near = [], sphere = new Sphere(), seenFrom = new Vector3();
 	// The fronts nearest `position` (a Vector3 in the scene): looked for twice a second, and drawn a few at a
-	// time (all of them the first time, before the ride's begun).
+	// time (all of them the first time, before the ride's begun; as many as a longer frame has room for when
+	// the camera's jumped, at the start of a ride or one put back on the road, so no street's seen blank).
 	function update( position, now = performance.now() ) {
 
 		CLOCK.value = now / 1000 % 1000;
 		if ( ! pools ) return;
-		if ( now - last >= 500 || first ) {
+		const jumped = first || ( seen && seenFrom.distanceToSquared( position ) > 60 * 60 );
+		seenFrom.copy( position );
+		seen = true;
+		if ( now - last >= 500 || jumped ) {
 
 			last = now;
 			near.length = 0;
@@ -377,8 +381,8 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 
 		}
 
-		const began = performance.now();
-		while ( coming.length && ( first || performance.now() - began < 1.2 ) ) {
+		const began = performance.now(), most = jumped ? 30 : coming.length > 80 ? 3 : 1.2;
+		while ( coming.length && ( first || performance.now() - began < most ) ) {
 
 			const front = coming.pop();
 			if ( front.far < 0 ) front.far = spare.pop() ?? - 1;
@@ -387,7 +391,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 			draw( front );
 
 		}
-		while ( closer.length && ( first || performance.now() - began < 1.6 ) ) { const front = closer.pop(); front.near = spareNear.pop() ?? - 1; if ( front.near >= 0 ) detail( front ); }
+		while ( closer.length && ( first || performance.now() - began < most + 0.4 ) ) { const front = closer.pop(); front.near = spareNear.pop() ?? - 1; if ( front.near >= 0 ) detail( front ); }
 		words.send();
 		first = false;
 
