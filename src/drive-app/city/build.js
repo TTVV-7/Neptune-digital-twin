@@ -2374,7 +2374,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// (How the line of the street turns at each end, where the next wall's on it too.)
 				const along = Math.atan2( b.y - a.y, b.x - a.x ), turnTo = ( j, way ) => { if ( ! fronts.has( j ) ) return null; const c = p[ j ], d = p[ ( j + 1 ) % p.length ], t = ( Math.atan2( d.y - c.y, d.x - c.x ) - along ) * way; return Math.atan2( Math.sin( t ), Math.cos( t ) ); };
 				const turns = [ turnTo( ( i + p.length - 1 ) % p.length, - 1 ), turnTo( ( i + 1 ) % p.length, 1 ) ];
-				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: FLUSH.has( name ) ? 0.02 : part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
 				continue;
@@ -2485,7 +2485,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		} else if ( roof && box ) {
 
-			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, home: ! part || HOMES.has( name ), chimneys: part?.chimneys } );
+			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: FLUSH.has( name ) ? 0.02 : part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, home: ! part || HOMES.has( name ), chimneys: part?.chimneys } );
 
 		} else {
 
@@ -2518,6 +2518,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	return footprints;
 
 }
+
+// (Styles whose roofs stop behind a gable of brick, with nothing hanging over the wall.)
+const FLUSH = new Set( [ 'gracht' ] );
 
 // A pitched roof over a footprint's box (overhanging a little), its gable ends walled in the
 // building's facade (column `facade[2]`: a plain bit of wall).

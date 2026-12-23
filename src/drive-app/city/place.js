@@ -578,6 +578,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	icons.splice( 0, icons.length, ...icons.filter( icon => inFrame( icon.e, icon.n ) ) );
 	// Buildings: a building mapped as parts is drawn as its parts.
 	const buildings = [], styles = region ? [] : STYLES, part_ = REGIONS[ region ];
+	// (Whether houses of a style stand gable end to the street: where rows' ridges run along it, only the styles that say so.)
+	const gableTo = style => part_.gables && ( ! part_.rows || part_.gables[ style ] );
 	const styleIndex = name => { const i = styles.indexOf( name ); return i < 0 ? styles.push( name ) - 1 : i; };
 	const records = new Map();	// a building's, by its entry: what the map said of it (pylons() wants to know)
 	const homes = [];	// the houses' numbers: which way they face is worked out when the streets are in
@@ -741,7 +743,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				if ( shape === 'gabled' || shape === 'hipped' ) {
 
 					// (A row's: across from party wall to party wall, so the span is front to back.)
-					if ( wall && area < 320 && ! part_.gables ) {
+					if ( wall && area < 320 && ! gableTo( look.style ) ) {
 
 						let u0 = Infinity, u1 = - Infinity, v0 = Infinity, v1 = - Infinity;
 						for ( const [ x, y ] of ring ) { const u = x * wall.ux + y * wall.uy, v = - x * wall.uy + y * wall.ux; u0 = Math.min( u0, u ); u1 = Math.max( u1, u ); v0 = Math.min( v0, v ); v1 = Math.max( v1, v ); }
@@ -1005,7 +1007,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			while ( b.length < 8 ) b.push( b.length === 6 ? - 1 : null );
 			b[ 8 ] = fronts;
 			// A gable belongs at the street: with the ridge along the street instead, this house has a flat roof behind a false front.
-			if ( b[ 5 ] && b[ 5 ][ 0 ] === 'gabled' && part_.gables ) {
+			if ( b[ 5 ] && b[ 5 ][ 0 ] === 'gabled' && gableTo( styles[ b[ 4 ] ] ) ) {
 
 				const i = ( b[ 6 ] >= 0 && fronts.some( ( v, k ) => k % 3 === 0 && v === b[ 6 ] ) ? b[ 6 ] : fronts[ 0 ] ) * 2, j = ( i + 2 ) % ring.length;
 				const l = Math.hypot( ring[ j ] - ring[ i ], ring[ j + 1 ] - ring[ i + 1 ] ), ux = ( ring[ j ] - ring[ i ] ) / l, uy = ( ring[ j + 1 ] - ring[ i + 1 ] ) / l;

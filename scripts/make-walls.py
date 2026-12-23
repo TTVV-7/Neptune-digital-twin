@@ -2930,6 +2930,346 @@ def roma_trim( col, rng ):
 		C.paint( g[ 'trav' ], 2.75, W, 0, H, 0.02 )
 
 
+def euro_kinds():
+
+	rome_kinds()
+	# (Painted plaster with its mouldings in white, windows painted white or left brown; canal houses' dark brick, sandstone and green doors.)
+	k( 'putz', '#f3efe6', pattern = 'render', tint = 1 )
+	k( 'putzrust', '#ebe6da', pattern = 'rustic', tint = 1 )
+	k( 'stuck', '#f4efe2', pattern = 'render', tint = 0.22 )
+	k( 'kasten', '#f0ece2' )
+	k( 'nut', '#6a4a30', pattern = 'grain' )
+	k( 'bluestone', '#8d9294', pattern = 'render' )
+	k( 'zandsteen', '#dcd3bf', pattern = 'render', tint = 0.06 )
+	k( 'lijst', '#f1eee4' )
+	k( 'gdoor', '#e8e8e8', pattern = 'grain', accent = 1 )
+	k( 'blind', '#d8d3c6', accent = 0.75 )
+
+
+def boxed( q, kind = None, at = 0.68, back = 0.17 ):
+
+	"""A double casement with two small lights over it: a window of Vienna, Prague, Berlin and Budapest."""
+	frame( *q, kind or g[ 'kasten' ], g[ 'pane' ], back, 0.055, 2, ( q[ 2 ] + ( q[ 3 ] - q[ 2 ] ) * at, ) )
+	C.paint( kind or g[ 'kasten' ], q[ 0 ], q[ 1 ], q[ 2 ] + ( q[ 3 ] - q[ 2 ] ) * at - 0.045, q[ 2 ] + ( q[ 3 ] - q[ 2 ] ) * at + 0.045, - back + 0.08 )
+
+
+def garland( x0, x1, z0, z1, kind, y = 0.03 ):
+
+	"""A panel of plaster relief: a frame, a swag of leaves hung from its corners, a boss in the middle."""
+	mid, half, tall = ( x0 + x1 ) / 2, ( x1 - x0 ) / 2, z1 - z0
+	panel( x0, x1, z0, z1, kind, kind, y, 0.035 )
+	sag = lambda u: z1 - 0.07 - tall * 0.5 * ( 1 - ( ( u - mid ) / half ) ** 2 )
+	C.paint( kind, x0 + 0.06, x1 - 0.06, z0 + 0.04, z1 - 0.03, lambda u, v: y + 0.045 * ( 0.75 + 0.25 * np.sin( u * 60 ) ), lambda u, v: np.abs( v - sag( u ) ) < 0.035 + 0.035 * ( 1 - ( ( u - mid ) / half ) ** 2 ) )
+	C.paint( kind, mid - 0.09, mid + 0.09, z0 + 0.03, z1 - 0.02, y + 0.075, lambda u, v: np.hypot( u - mid, v - ( z0 + z1 ) / 2 ) < min( 0.085, tall * 0.4 ) )
+
+
+def wien( col, rng ):
+
+	"""An apartment house of the 1870s to 1900s from Berlin to Budapest: a ground floor cut like stone blocks, plaster mouldings in white on
+	a painted wall, a window with a gable or a round top over it on the first floor, plainer ones above, a deep cornice on brackets."""
+	euro_kinds()
+	s, r, t = g[ 'putz' ], g[ 'putzrust' ], g[ 'stuck' ]
+	two = ( ( 0.5, 1.3 ), ( 2.3, 3.1 ) )
+	if col == 'ground':
+		o = [ ( a, b, 0.86, 2.42 ) for a, b in two ]
+		hole_wall( r, o )
+		for q in o:
+			mid = ( q[ 0 ] + q[ 1 ] ) / 2
+			boxed( q, None, 0.7 )
+			C.paint( t, q[ 0 ] - 0.12, q[ 1 ] + 0.12, 0.74, 0.86, 0.12 )
+			C.paint( r, q[ 0 ] - 0.05, q[ 1 ] + 0.05, 0.3, 0.74, 0.03 )
+			# (Its head: wedge-shaped stones, the middle one carved.)
+			for i in range( - 2, 3 ):
+				C.paint( t, mid - 0.7, mid + 0.7, 2.42, 2.86, 0.05 if i else 0.12, lambda u, v, i = i: np.abs( ( u - mid ) / ( 1 + ( v - 2.42 ) * 0.5 ) - i * 0.172 ) < 0.08 )
+			C.paint( t, mid - 0.09, mid + 0.09, 2.5, 2.8, 0.17, lambda u, v: np.hypot( ( u - mid ) / 0.08, ( v - 2.66 ) / 0.13 ) < 1 )
+		C.paint( g[ 'bluestone' ], 0, W, 0, 0.42, 0.06 )
+		C.paint( t, 0, W, 2.94, 3.2, 0.08 )
+		C.paint( t, 0, W, 3.08, 3.2, 0.18 )
+		return
+	if col == 'entrance':
+		portone( 0.95, 2.65, 1.84, 0.8, r, t, g[ 'nut' ], False )
+		# (Its fanlight and the leaves' upper halves are glazed behind iron; a half column and its bracket either side.)
+		for a, b in ( ( 1.06, 1.68 ), ( 1.92, 2.54 ) ):
+			C.paint( g[ 'panedark' ], a, b, 0.92, 1.66, - 0.3 )
+			for i in range( 1, 5 ):
+				x = a + ( b - a ) * i / 5
+				C.paint( g[ 'iron' ], x - 0.01, x + 0.01, 0.92, 1.66, - 0.28 )
+			C.paint( g[ 'iron' ], a, b, 1.26, 1.3, - 0.28 )
+		for x in ( 0.4, 3.2 ):
+			C.paint( t, x - 0.17, x + 0.17, 0, 0.5, 0.16 )
+			C.paint( t, x - 0.13, x + 0.13, 0.5, 2.5, lambda u, v, x = x: 0.05 + 0.13 * np.sqrt( np.maximum( 1 - ( ( u - x ) / 0.13 ) ** 2, 0 ) ) )
+			C.paint( t, x - 0.18, x + 0.18, 2.46, 2.66, lambda u, v: 0.16 + 0.05 * np.sin( ( v - 2.46 ) * 40 ) )
+		C.paint( t, 0.14, 3.46, 2.66, 2.92, 0.16 )
+		C.paint( t, 0, W, 2.94, 3.2, 0.2 )
+		C.paint( t, 0, W, 3.08, 3.2, 0.3 )
+		return
+	if col == 'top':
+		o = [ ( a + 0.04, b - 0.04, 0.42, 1.74 ) for a, b in two ]
+		hole_wall( s, o )
+		for q in o:
+			boxed( q )
+			surround( *q, t, 0.11, 0.05, 0.09, 0.1 )
+		C.paint( t, 0, W, 0, 0.1, 0.07 )
+		C.paint( t, 0, W, 2.0, 2.1, 0.09 )
+		# The frieze, a wreath between every two brackets, and the cornice they carry.
+		for i in range( 6 ):
+			x = ( i + 0.5 ) * W / 6
+			C.paint( t, x - 0.12, x + 0.12, 2.2, 2.62, 0.055, lambda u, v, x = x: np.abs( np.hypot( u - x, ( v - 2.41 ) * 0.8 ) - 0.1 ) < 0.03 )
+			C.paint( t, x + 0.2, x + 0.4, 2.12, 2.74, lambda u, v: 0.06 + 0.48 * np.clip( ( v - 2.12 ) / 0.54, 0, 1 ) ** 1.7 )
+		C.paint( t, 0, W, 2.62, 2.74, 0.12 )
+		C.paint( t, 0, W, 2.74, 2.9, 0.56 )
+		C.paint( t, 0, W, 2.88, 3.06, 0.66 )
+		C.paint( t, 0, W, 3.04, 3.2, 0.74 )
+		return
+	if col == 'noble':
+		o = [ ( a, b, 0.42, 2.24 ) for a, b in two ]
+		hole_wall( s, o )
+		# (Flat strips between the bays, a leafy head to each.)
+		for x in ( 0.0, 1.8, 3.6 ):
+			C.paint( t, x - 0.13, x + 0.13, 0.1, 2.72, 0.05 )
+			C.paint( t, x - 0.17, x + 0.17, 2.72, 2.98, lambda u, v: 0.08 + 0.04 * np.abs( np.sin( u * 34 ) ) * np.clip( ( v - 2.72 ) * 5, 0, 1 ) )
+		for i, q in enumerate( o ):
+			boxed( q )
+			surround( *q, t, 0.1, 0.05, 0, 0 )
+			hood( q[ 0 ] - 0.1, q[ 1 ] + 0.1, 2.44, t, 'round' if i else 'gable', 0.26 )
+			C.paint( t, q[ 0 ] - 0.2, q[ 1 ] + 0.2, 0.34, 0.42, 0.17 )
+			garland( q[ 0 ] - 0.1, q[ 1 ] + 0.1, 0.1, 0.33, t, 0.05 )
+		C.paint( t, 0, W, 0, 0.08, 0.1 )
+		C.paint( t, 0, W, 3.04, 3.2, 0.09 )
+		return
+	upper = col == 'upper'
+	o = [ ( a, b, 0.5, 2.3 ) for a, b in two ]
+	hole_wall( s, o )
+	for q in o:
+		mid = ( q[ 0 ] + q[ 1 ] ) / 2
+		boxed( q )
+		surround( *q, t, 0.12, 0.055, 0.09 if not upper else 0, 0 )
+		if upper:
+			garland( q[ 0 ], q[ 1 ], 2.42, 2.62, t, 0.05 )
+			hood( q[ 0 ] - 0.08, q[ 1 ] + 0.08, 2.66, t, 'flat', 0.2 )
+			C.paint( t, q[ 0 ] - 0.18, q[ 1 ] + 0.18, 0.4, 0.5, 0.15 )
+			for a in ( q[ 0 ] - 0.12, q[ 1 ] ):
+				C.paint( t, a, a + 0.12, 0.2, 0.4, 0.1 )
+		else:
+			# (Ears at its corners, a keystone, a ledge.)
+			for a in ( q[ 0 ] - 0.2, q[ 1 ] + 0.02 ):
+				C.paint( t, a, a + 0.18, 2.16, 2.44, 0.055 )
+			C.paint( t, mid - 0.12, mid + 0.12, 2.26, 2.64, 0.12, lambda u, v: np.abs( u - mid ) < 0.06 + ( v - 2.26 ) * 0.14 )
+			C.paint( t, q[ 0 ] - 0.22, q[ 1 ] + 0.22, 2.56, 2.66, 0.13 )
+	C.paint( t, 0, W, 0, 0.08, 0.06 )
+
+
+def sgraffito( kind, z0, z1, holes, y = 0.004 ):
+
+	"""Plaster cut in two layers: diamonds with a flower in each, the ground a little darker."""
+	C.paint( kind, 0, W, z0, z1, y, lambda u, v: np.all( [ ( u < q[ 0 ] ) | ( u > q[ 1 ] ) | ( v > q[ 3 ] ) for q in holes ], axis = 0 ) & ( ( np.abs( np.abs( ( u / 0.45 ) % 1 - 0.5 ) + np.abs( ( v / 0.533 ) % 1 - 0.5 ) - 0.42 ) < 0.035 ) | ( np.hypot( ( ( u / 0.45 ) % 1 - 0.5 ) * 0.45, ( ( v / 0.533 ) % 1 - 0.5 ) * 0.533 ) < 0.06 + 0.025 * np.cos( np.arctan2( ( v / 0.533 ) % 1 - 0.5, ( u / 0.45 ) % 1 - 0.5 ) * 6 ) ) ) )
+
+
+def shell( x, z, wide, tall, kind, out ):
+
+	"""A fan of carved leaves, a boss at its foot."""
+	fan = lambda u, v: np.arctan2( ( v - z ) / tall, ( u - x ) / wide )
+	C.paint( kind, x - wide, x + wide, z, z + tall, lambda u, v: out * ( 0.55 + 0.45 * np.abs( np.sin( fan( u, v ) * 6.5 ) ) ), lambda u, v: ( np.hypot( ( u - x ) / wide, ( v - z ) / tall ) < 0.86 + 0.14 * np.abs( np.sin( fan( u, v ) * 6.5 ) ) ) & ( np.abs( np.sin( fan( u, v ) * 6.5 ) ) > 0.22 ) )
+	C.paint( kind, x - 0.08, x + 0.08, z - 0.02, z + 0.1, out + 0.03, lambda u, v: np.hypot( u - x, v - z - 0.03 ) < 0.07 )
+
+
+def tall_doors( q, down = 0.0, kind = None ):
+
+	"""A balcony's glazed doors, a slatted blind let down `down` of the way over them."""
+	z0, z1 = q[ 2 ], q[ 3 ]
+	frame( *q, kind or g[ 'gdoor' ], g[ 'pane' ], 0.24, 0.06, 2, ( z0 + ( z1 - z0 ) * 0.78, ) )
+	for a, b in ( ( q[ 0 ], ( q[ 0 ] + q[ 1 ] ) / 2 ), ( ( q[ 0 ] + q[ 1 ] ) / 2, q[ 1 ] ) ):
+		C.paint( kind or g[ 'gdoor' ], a + 0.05, b - 0.05, z0 + 0.04, z0 + 0.46, - 0.19 )
+	if down:
+		z = z1 - ( z1 - z0 ) * down
+		C.paint( g[ 'shutter' ], q[ 0 ] + 0.02, q[ 1 ] - 0.02, z, z1, - 0.1 )
+		C.paint( g[ 'shutterframe' ], q[ 0 ] + 0.02, q[ 1 ] - 0.02, z - 0.05, z, - 0.08 )
+	C.paint( g[ 'shutterframe' ], q[ 0 ], q[ 1 ], z1 - 0.12, z1, - 0.05 )
+
+
+def eixample( col, rng ):
+
+	"""Barcelona's grid of the 1880s to 1910s, and the same years in Madrid and Valencia: tall doors onto a balcony at every bay,
+	stone carved round them, patterns cut in the plaster between, blinds of green slats, a stone ground floor, a balustrade on the roof."""
+	euro_kinds()
+	k( 'pstucco', '#efe9dd', pattern = 'render', tint = 1 )
+	k( 'pattern2', '#f3eee2', tint = 0.8 )
+	k( 'cut', '#ded3bd', pattern = 'ashlar', tint = 0.35 )
+	k( 'carved', '#e6dcc8', pattern = 'render', tint = 0.3 )
+	s, t, c = g[ 'pstucco' ], g[ 'carved' ], g[ 'cut' ]
+	two = ( ( 0.52, 1.28 ), ( 2.32, 3.08 ) )
+	if col == 'ground':
+		# (A shop in each of two stone openings, under one lintel; small windows over them.)
+		o = [ ( 0.28, 1.6, 0, 2.62 ), ( 2.0, 3.32, 0, 2.62 ) ]
+		hole_wall( c, o, depth = 0.4 )
+		for i, q in enumerate( o ):
+			C.paint( g[ 'aflat' ], q[ 0 ], q[ 1 ], 2.12, 2.62, - 0.14 )
+			C.paint( g[ 'brass' ], q[ 0 ], q[ 1 ], 2.1, 2.13, - 0.12 )
+			mid = ( q[ 0 ] + q[ 1 ] ) / 2
+			if i:
+				frame( q[ 0 ], q[ 1 ], 0.42, 2.1, g[ 'adoor' ], g[ 'shopglass' ], 0.22, 0.05 )
+				C.paint( g[ 'adoor' ], q[ 0 ], q[ 1 ], 0, 0.42, - 0.2 )
+			else:
+				frame( q[ 0 ], mid - 0.02, 0.42, 2.1, g[ 'adoor' ], g[ 'shopglass' ], 0.22, 0.05 )
+				C.paint( g[ 'adoor' ], q[ 0 ], mid - 0.02, 0, 0.42, - 0.2 )
+				frame( mid + 0.02, q[ 1 ], 0, 2.1, g[ 'adoor' ], g[ 'shopglass' ], 0.38, 0.07, 1, () )
+				C.paint( g[ 'brass' ], mid + 0.12, mid + 0.16, 0.85, 1.3, - 0.3 )
+			C.paint( t, mid - 0.13, mid + 0.13, 2.6, 2.94, 0.1, lambda u, v: np.abs( u - mid ) < 0.08 + ( v - 2.6 ) * 0.14 )
+		C.paint( t, 0, W, 2.94, 3.08, 0.12 )
+		C.paint( t, 0, W, 3.06, 3.2, 0.2 )
+		return
+	if col == 'entrance':
+		portone( 0.98, 2.62, 2.0, 0.6, c, t, g[ 'nut' ], False )
+		# (Iron scrolls over glass in the doors.)
+		for a, b in ( ( 1.06, 1.72 ), ( 1.88, 2.54 ) ):
+			C.paint( g[ 'panedark' ], a, b, 0.7, 1.84, - 0.3 )
+			mid = ( a + b ) / 2
+			C.paint( g[ 'iron' ], a, b, 0.7, 1.84, - 0.27, lambda u, v: ( np.abs( np.hypot( u - mid, ( v - 1.27 ) * 0.62 ) - 0.22 ) < 0.016 ) | ( np.abs( np.hypot( np.abs( u - mid ) - 0.2, np.abs( v - 1.27 ) - 0.4 ) - 0.09 ) < 0.014 ) | ( np.abs( u - mid ) < 0.012 ) )
+		C.paint( t, 0, W, 2.94, 3.08, 0.12 )
+		C.paint( t, 0, W, 3.06, 3.2, 0.2 )
+		return
+	if col == 'top':
+		o = [ ( a + 0.03, b - 0.03, 0.06, 1.78 ) for a, b in two ]
+		hole_wall( s, o, depth = 0.32 )
+		sgraffito( g[ 'pattern2' ], 0.05, 1.9, o )
+		for i, q in enumerate( o ):
+			C.paint( t, q[ 0 ] - 0.16, q[ 1 ] + 0.16, 0, 1.96, 0.05, lambda u, v, q = q: ( u < q[ 0 ] ) | ( u > q[ 1 ] ) | ( v > q[ 3 ] ) )
+			tall_doors( q, 0.5 if i else 0.2 )
+		C.paint( t, 0, W, 2.04, 2.14, 0.1 )
+		brackets( 0, W, 2.14, 2.34, 0.3, t, 0.3, 0.1 )
+		C.paint( t, 0, W, 2.34, 2.46, 0.38 )
+		C.paint( t, 0, W, 2.44, 2.54, 0.46 )
+		# Over the cornice the roof terrace's balustrade.
+		C.paint( t, 0, W, 2.54, 3.2, 0.1 )
+		balusters( 0.2, 1.6, 2.58, 3.16, 0.14, t, 0.175 )
+		balusters( 2.0, 3.4, 2.58, 3.16, 0.14, t, 0.175 )
+		for x in ( 0, 1.8, 3.6 ):
+			C.paint( t, x - 0.2, x + 0.2, 2.54, 3.2, 0.24 )
+		return
+	noble = col == 'noble'
+	o = [ ( a, b, 0.06, 2.36 ) for a, b in two ]
+	hole_wall( s, o, depth = 0.32 )
+	if not noble:
+		sgraffito( g[ 'pattern2' ], 0.1, 3.1, o )
+	else:
+		C.paint( c, 0, W, 0, H, 0.002, lambda u, v: np.all( [ ( u < q[ 0 ] ) | ( u > q[ 1 ] ) | ( v > q[ 3 ] ) for q in o ], axis = 0 ) )
+	for i, q in enumerate( o ):
+		mid = ( q[ 0 ] + q[ 1 ] ) / 2
+		C.paint( t, q[ 0 ] - 0.17, q[ 1 ] + 0.17, 0, 2.54, 0.055, lambda u, v, q = q: ( u < q[ 0 ] ) | ( u > q[ 1 ] ) | ( v > q[ 3 ] ) )
+		tall_doors( q, ( ( 0.12, 0.45 ), ( 0.6, 0.15 ), ( 0, 0.3 ) )[ ( 'upper', 'upper2', 'noble' ).index( col ) ][ i ] )
+		if noble:
+			hood( q[ 0 ] - 0.12, q[ 1 ] + 0.12, 2.66, t, 'round', 0.24 )
+			# (Carved leaves in its round top.)
+			shell( mid, 2.44, 0.3, 0.2, t, 0.12 )
+		else:
+			C.paint( t, q[ 0 ] - 0.24, q[ 1 ] + 0.24, 2.54, 2.86, 0.07, lambda u, v: v - 2.54 < 0.3 * np.sqrt( np.maximum( 1 - ( ( u - mid ) / 0.62 ) ** 2, 0 ) ) )
+			shell( mid, 2.57, 0.42, 0.24, t, 0.13 )
+	C.paint( t, 0, W, 3.12, 3.2, 0.05 )
+
+
+def gracht( col, rng ):
+
+	"""A canal house of Amsterdam (Delft, Bruges, Copenhagen's and Hamburg's old quays): dark brick laid fine, tall white windows filling most
+	of the wall, sandstone at their heads, a door up a flight of steps. Two bays to a tile, each used by itself: a house is three of them wide or two."""
+	euro_kinds()
+	k( 'fijn', '#e9e4dc', pattern = 'brick', tint = 1 )
+	k( 'gaugeline', '#d9cfc0', tint = 0.8 )
+	s, t, w = g[ 'fijn' ], g[ 'zandsteen' ], g[ 'lijst' ]
+	two = ( ( 0.33, 1.47 ), ( 2.13, 3.27 ) )
+
+	def window( q, down, across = 3, low = None ):
+		# (Its frame flush with the brick, as they were built there.)
+		i = ( q[ 0 ] + 0.09, q[ 1 ] - 0.09, q[ 2 ] + 0.1, q[ 3 ] - 0.09 )
+		C.paint( w, q[ 0 ], q[ 1 ], q[ 2 ], q[ 3 ], 0.02, lambda u, v: ( u < i[ 0 ] ) | ( u > i[ 1 ] ) | ( v < i[ 2 ] ) | ( v > i[ 3 ] ) )
+		mid = low or ( i[ 2 ] + i[ 3 ] ) / 2
+		for a, b, y in ( ( i[ 2 ], mid - 0.03, - 0.09 ), ( mid + 0.03, i[ 3 ], - 0.05 ) ):
+			C.paint( g[ 'pane' ], i[ 0 ] + 0.04, i[ 1 ] - 0.04, a + 0.04, b - 0.04, y )
+			C.paint( w, i[ 0 ], i[ 1 ], a, b, y + 0.03, lambda u, v, a = a, b = b: ( u < i[ 0 ] + 0.04 ) | ( u > i[ 1 ] - 0.04 ) | ( v < a + 0.04 ) | ( v > b - 0.04 ) )
+			for n in range( 1, across ):
+				x = i[ 0 ] + ( i[ 1 ] - i[ 0 ] ) * n / across
+				C.paint( w, x - 0.013, x + 0.013, a, b, y + 0.02 )
+			for n in range( 1, down ):
+				z = a + ( b - a ) * n / down
+				C.paint( w, i[ 0 ], i[ 1 ], z - 0.013, z + 0.013, y + 0.02 )
+		C.paint( w, i[ 0 ], i[ 1 ], mid - 0.035, mid + 0.035, - 0.03 )
+		C.paint( g[ 'bluestone' ], q[ 0 ] - 0.06, q[ 1 ] + 0.06, q[ 2 ] - 0.09, q[ 2 ], 0.07 )
+
+	def head( q, blocks = True ):
+		mid = ( q[ 0 ] + q[ 1 ] ) / 2
+		gauged( q[ 0 ] - 0.02, q[ 1 ] + 0.02, q[ 3 ], s, 0.24 )
+		if blocks:
+			for x in ( q[ 0 ] + 0.06, mid, q[ 1 ] - 0.06 ):
+				C.paint( t, x - 0.1, x + 0.1, q[ 3 ] + 0.01, q[ 3 ] + 0.25, 0.03 if x != mid else 0.06 )
+
+	if col in ( 'ground', 'entrance' ):
+		q = ( 2.13, 3.27, 1.02, 2.92 )
+		low = ( 2.23, 3.17, 0.14, 0.6 )
+		# (Left the way in, its door up on the steps; right a window of the raised floor, a cellar's under it. `entrance`: the door with no steps.)
+		up = 0.78 if col == 'ground' else 0.12
+		door = ( 0.34, 1.46, up, 2.96 )
+		hole_wall( s, [ door, q, low ], depth = 0.3 )
+		C.paint( g[ 'bluestone' ], 0, W, 0, 0.72, 0.05, lambda u, v: ( ( u < low[ 0 ] ) | ( u > low[ 1 ] ) | ( v < low[ 2 ] ) | ( v > low[ 3 ] ) ) & ( ( u < door[ 0 ] ) | ( u > door[ 1 ] ) | ( v < up ) ) )
+		C.paint( g[ 'bluestone' ], 0, W, 0.7, 0.78, 0.08, lambda u, v: ( u < door[ 0 ] ) | ( u > door[ 1 ] ) | ( v < up ) )
+		window( q, 3 )
+		head( q )
+		frame( *low, w, g[ 'panedark' ], 0.12, 0.05, 2 )
+		grated( low[ 0 ], low[ 1 ], low[ 2 ], low[ 3 ], 0.12 )
+		# The door: a white frame of two flat columns and a cornice, a light over it with a lantern's bars.
+		a, b = door[ 0 ], door[ 1 ]
+		C.paint( w, a - 0.12, a + 0.1, up, 2.96, 0.07 )
+		C.paint( w, b - 0.1, b + 0.12, up, 2.96, 0.07 )
+		C.paint( w, a - 0.18, b + 0.18, 2.9, 3.02, 0.14 )
+		C.paint( w, a - 0.24, b + 0.24, 3.0, 3.1, 0.22 )
+		C.paint( g[ 'panedark' ], a + 0.1, b - 0.1, 2.42, 2.9, - 0.12 )
+		C.paint( w, a + 0.1, b - 0.1, 2.34, 2.44, 0.02 )
+		mid = ( a + b ) / 2
+		C.paint( w, a + 0.1, b - 0.1, 2.44, 2.9, - 0.1, lambda u, v: ( np.abs( np.hypot( ( u - mid ) / 0.2, ( v - 2.67 ) / 0.2 ) - 1 ) < 0.08 ) | ( np.abs( np.abs( u - mid ) * 0.5 - np.abs( v - 2.67 ) ) < 0.012 ) )
+		panelled( a + 0.1, b - 0.1, up, 2.34, - 0.16, g[ 'gdoor' ], 1, ( 0.3, 0.62 ) )
+		C.paint( g[ 'white' ], b + 0.17, b + 0.31, 1.86, 1.98, 0.03 )
+		return
+	if col == 'noble':
+		# The gable's own piece: a loading door in the middle, its shutters, the hoist's beam over it.
+		q = ( 1.32, 2.28, 0.5, 2.3 )
+		hole_wall( s, [ q ], depth = 0.2 )
+		window( q, 2, 2, 1.5 )
+		head( q )
+		for a in ( 0.78, 2.32 ):
+			C.paint( g[ 'gdoor' ], a, a + 0.5, 0.52, 2.28, 0.05 )
+			for z in ( 0.8, 1.9 ):
+				C.paint( g[ 'iron' ], a, a + 0.5, z, z + 0.05, 0.07 )
+		for x in ( 0.36, 3.24 ):
+			C.paint( t, x - 0.16, x + 0.16, 1.2, 1.62, 0.06, lambda u, v, x = x: np.hypot( ( u - x ) / 0.15, ( v - 1.41 ) / 0.2 ) < 1 )
+		return
+	if col == 'top':
+		# (Low windows under a heavy white cornice on scrolled brackets.)
+		o = [ ( a + 0.05, b - 0.05, 0.5, 1.72 ) for a, b in two ]
+		hole_wall( s, o, depth = 0.2 )
+		for q in o:
+			window( q, 2 )
+			head( q, False )
+		C.paint( w, 0, W, 2.1, 2.2, 0.08 )
+		C.paint( w, 0, W, 2.2, 2.72, 0.04 )
+		for i in range( 4 ):
+			x = ( i + 0.5 ) * W / 4
+			C.paint( w, x - 0.09, x + 0.09, 2.18, 2.74, lambda u, v: 0.06 + 0.34 * np.clip( ( v - 2.18 ) / 0.5, 0, 1 ) ** 1.6 )
+		C.paint( w, 0, W, 2.72, 2.88, 0.42 )
+		C.paint( w, 0, W, 2.86, 3.04, 0.52 )
+		C.paint( w, 0, W, 3.02, 3.2, 0.58 )
+		return
+	o = [ ( a, b, 0.42, 2.72 if col == 'upper' else 2.5 ) for a, b in two ]
+	hole_wall( s, o, depth = 0.2 )
+	for q in o:
+		if col == 'upper':
+			window( q, 3 )
+		else:
+			# (Later glass: two big panes and a light over them.)
+			window( q, 1, 2, q[ 2 ] + 1.45 )
+		head( q )
+	if col == 'upper':
+		C.paint( t, 0, W, 0.02, 0.12, 0.045 )
+
+
+
 def point_tower( col, rng ):
 
 	"""Vancouver's slim condo towers: white concrete, pale sea-green glass between its columns, a balcony with a glass rail."""
@@ -3030,6 +3370,7 @@ NEW = {
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
 	'syd_terrace': syd_terrace,
 	'roma': roma, 'roma_grand': roma_grand, 'roma_trim': roma_trim,
+	'wien': wien, 'eixample': eixample, 'gracht': gracht,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -3046,7 +3387,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
-for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace', 'roma', 'roma_grand', 'roma_trim' ):
+for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace', 'roma', 'roma_grand', 'roma_trim', 'wien', 'eixample', 'gracht' ):
 	COLUMNS[ style ] += [ 'top', 'noble' ]
 COLUMNS[ 'ldn_mansion' ] += [ 'top', 'bay' ]
 COLUMNS[ 'ldn_brick' ] += [ 'top', 'noble' ]

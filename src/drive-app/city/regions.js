@@ -13,7 +13,7 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
-//   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch ] },
+//   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch, not only on houses? ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   sheds             what small outbuildings are, in place of boarded ones
@@ -147,9 +147,9 @@ export const REGIONS = {
 	},
 	// Provincial France north of the sun, Brussels, Luxembourg.
 	france: {
-		offices: GLASS, towers: [ 'slabs', 'tower_white', 'slabs', 'concrete_office' ], mid: [ 'slabs', 'haussmann', 'stucco_apartments', 'tower_white', 'ornate' ], low: [ 'shuttered', 'haussmann', 'shuttered', 'ornate', 'stucco_apartments' ], shop: [ 'shuttered', 'haussmann' ],
+		offices: GLASS, towers: [ 'slabs', 'tower_white', 'slabs', 'concrete_office' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'slabs', 'stucco_apartments', 'tower_white' ], low: [ 'shuttered', 'haussmann', 'haussmann', 'shuttered', 'haussmann', 'stucco_apartments' ], shop: [ 'shuttered', 'haussmann' ],
 		house: [ 'shuttered', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'haussmann' ], glass: GLASS, paint: { '*': [ ...CREAMS, ...PASTELS ], haussmann: LIMESTONE, terrace: RED_BRICK, slabs: [ '#e2ddd2', '#d5d0c5', '#e6d6bd' ] },
-		accents: [ '#8ba3a8', '#5c7a86', '#e9e7e1', '#6d3b34', '#6f7f6a', '#7a8f93', '#7b5a42', '#a9b3ad' ], roof: { house: [ 10, 'gabled', 0.85, [ ...SLATE, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.8, [ ...SLATE, ...CLAY_DARK, ...SLATE ] ], mid: [ 4, 'mansard', 1, [ 'slate', 'zinc' ] ] }, typical: 11, rows: true, slates: true,
+		accents: [ '#8ba3a8', '#5c7a86', '#e9e7e1', '#6d3b34', '#6f7f6a', '#7a8f93', '#7b5a42', '#a9b3ad' ], roof: { house: [ 10, 'gabled', 0.85, [ ...SLATE, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.8, [ ...SLATE, ...CLAY_DARK, ...SLATE ] ], mid: [ 4, 'mansard', 1, [ 'slate', 'zinc' ] ] }, typical: 11, rows: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ],
 	},
 	// London: white stucco out west, yellow brick terraces with black railings, rows of Victorian houses with bays, red mansion flats, Portland stone in the
 	// middle. Its fronts are built out from the wall (fronts-london.js); each part's own mix is in scripts/london/hoods.mjs.
@@ -174,36 +174,54 @@ export const REGIONS = {
 	},
 	// The Low Countries, Denmark and the north of Germany: brick, big white windows, steep tiled roofs.
 	northsea: {
-		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'balcony_tower', 'deco' ], mid: [ 'deco', 'brick_brown', 'slabs', 'glass_banded', 'loft' ], low: [ 'terrace', 'georgian', 'brick_brown', 'georgian', 'ornate' ], shop: [ 'terrace', 'georgian', 'ornate', 'shopfront' ],
-		house: [ 'terrace', 'terrace', 'terrace', 'house_stucco' ], brick: [ 'terrace', 'georgian' ], stone: [ 'ornate' ], glass: GLASS, paint: { terrace: [ ...RED_BRICK, ...BROWN_BRICK, '#5e4a44' ], georgian: [ ...RED_BRICK, ...BROWN_BRICK, '#efeae0', '#5a4b47' ], deco: [ ...RED_BRICK, ...BROWN_BRICK ], ornate: [ ...PASTELS, ...CREAMS ], '*': CREAMS },
-		accents: [ '#1f4a38', '#1d1e20', '#24405f', '#7c2a26', '#e6e3da', '#3a5a4a', '#5a4030', '#54626a' ], roof: { house: [ 10, 'gabled', 1, [ ...CLAY, ...CLAY_DARK, ...SLATE ] ], low: [ 8, 'skirt', 1, [ ...CLAY, ...SLATE ] ] }, typical: 11, rows: true, chimneys: 0.6, slates: true,
+		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'balcony_tower', 'deco' ], mid: [ 'deco', 'brick_brown', 'slabs', 'glass_banded', 'loft', 'wien' ], low: [ 'gracht', 'gracht', 'gracht', 'terrace', 'gracht', 'gracht', 'wien' ], shop: [ 'gracht', 'gracht', 'wien', 'terrace' ],
+		house: [ 'terrace', 'terrace', 'terrace', 'house_stucco' ], brick: [ 'gracht', 'terrace' ], stone: [ 'wien' ], glass: GLASS, paint: { terrace: [ ...RED_BRICK, ...BROWN_BRICK, '#5e4a44' ], gracht: [ '#6e4a3c', '#7a5040', '#5b423a', '#8a5a48', '#4f3f3a', '#94604c', '#6a5048', '#3f3a38', '#a06a52', '#e4ddcc', '#7d6050' ], deco: [ ...RED_BRICK, ...BROWN_BRICK ], wien: [ ...CREAMS, '#d9d2c2', '#cfc6b4', '#e6d9c0', '#b9836a' ], '*': CREAMS },
+		accents: [ '#1f4a38', '#1d1e20', '#24405f', '#7c2a26', '#e6e3da', '#3a5a4a', '#5a4030', '#54626a' ], roof: { house: [ 10, 'gabled', 1, [ ...CLAY, ...CLAY_DARK, ...SLATE ] ], low: [ 8, 'skirt', 1, [ ...CLAY, ...SLATE ] ] }, typical: 12, rows: true, gables: { gracht: [ 7, 1.2, true ] }, also: [ 'roma_trim', 'ldn_trim' ], fronts: [ 'gracht', 'wien' ], chimneys: 0.6, slates: true,
 	},
 	// Germany, Austria, Bohemia, Poland, Hungary: ornamented plaster fronts, red tile, panel-built flats.
 	central: {
-		offices: GLASS, towers: [ 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'ornate', 'ornate', 'slabs', 'stucco_apartments', 'glass_banded', 'ornate' ], low: [ 'ornate', 'ornate', 'ornate', 'stucco_apartments', 'shuttered' ], shop: [ 'ornate', 'ornate', 'shopfront' ],
-		house: [ 'house_stucco', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'ornate' ], glass: GLASS, paint: { ornate: [ ...PASTELS, ...CREAMS, '#d9b98a', '#c8d2c0', '#e0b8a0' ], '*': [ ...CREAMS, ...PASTELS ], terrace: RED_BRICK, slabs: [ '#dcd8cd', '#e3cfae', '#cfd6d2', '#e0c0a4', '#d5d3cb' ] },
-		accents: [ '#5a4030', '#2f4a3a', '#3a3f44', '#6d3a2e', '#7a7468', '#2f4458', '#8a7a62', '#4a3630' ], roof: { house: [ 10, 'gabled', 0.95, [ ...CLAY, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.95, [ ...CLAY, ...CLAY_DARK ] ], mid: [ 6, 'skirt', 0.9, [ ...CLAY, ...CLAY_DARK ] ] }, typical: 13,
+		offices: GLASS, towers: [ 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'wien', 'wien', 'wien', 'slabs', 'wien', 'stucco_apartments', 'glass_banded', 'wien' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments', 'wien', 'shuttered', 'wien' ], shop: [ 'wien', 'wien', 'shopfront' ],
+		house: [ 'house_stucco', 'house_stucco', 'shuttered' ], brick: [ 'terrace' ], stone: [ 'wien' ], glass: GLASS, paint: { wien: [ '#e9d5a4', '#e3c98f', '#ece2cc', '#d9cdb4', '#cfd4c2', '#e6c6ae', '#dcdad0', '#e8dcc0', '#c9bda6', '#d8b79a', '#efe8d8', '#c8cfcf', '#d9b27a' ], '*': [ ...CREAMS, ...PASTELS ], terrace: RED_BRICK, slabs: [ '#dcd8cd', '#e3cfae', '#cfd6d2', '#e0c0a4', '#d5d3cb' ] },
+		accents: [ '#5a4030', '#2f4a3a', '#3a3f44', '#6d3a2e', '#7a7468', '#2f4458', '#8a7a62', '#4a3630' ], roof: { house: [ 10, 'gabled', 0.95, [ ...CLAY, ...CLAY_DARK, ...CLAY ] ], low: [ 9, 'skirt', 0.95, [ ...CLAY, ...CLAY_DARK ] ], mid: [ 6, 'skirt', 0.9, [ ...CLAY, ...CLAY_DARK ] ] }, typical: 16, eaves: 0.7, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	alps: {
 		offices: GLASS, towers: [ 'slabs', 'tower_white' ], mid: [ 'stucco_apartments', 'chalet', 'ornate' ], low: [ 'chalet', 'chalet', 'shuttered', 'chalet', 'ornate' ], shop: [ 'chalet', 'ornate' ], house: [ 'chalet', 'chalet', 'chalet', 'house_stucco' ], brick: [ 'ornate' ], stone: [ 'ornate' ], glass: GLASS,
 		paint: { '*': [ '#f2eee4', '#efe7d8', '#ece4d2' ] }, accents: [ '#6e2a24', '#2f5a42', '#5a4030', '#e6e0d2', '#7a3a2a', '#3f6b57', '#4a3a2e', '#8a5a3a' ], roof: { house: [ 10, 'gabled', 0.5, [ '#6b5a4e', '#59524c', '#7a5444', '#5f6266' ] ], low: [ 10, 'gabled', 0.5, [ '#6b5a4e', '#59524c', '#7a5444', '#5f6266' ] ], mid: [ 6, 'skirt', 0.6, SLATE ] }, typical: 10, eaves: 1.1,
 	},
 	nordic: {
-		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'ornate', 'stucco_apartments', 'slabs', 'glass_banded' ], low: [ 'ornate', 'ornate', 'stucco_apartments', 'house_timber' ], shop: [ 'ornate', 'house_timber', 'shopfront' ], house: [ 'house_timber' ], brick: [ 'terrace' ], stone: [ 'ornate' ], glass: GLASS,
-		paint: { house_timber: [ '#9c3b30', '#a8443a', '#e9c987', '#f1efe8', '#c9d2d4', '#8b3a30', '#dfb873', '#7f9488', '#eceae2' ], ornate: [ '#e6b98a', '#e9cfa0', '#dba88a', '#efe0c2', '#e3c08f', '#d9d6c8' ], '*': CREAMS, terrace: RED_BRICK },
-		accents: DOORS, roof: { house: [ 10, 'gabled', 0.85, [ ...CLAY_DARK, ...SLATE, '#3f4347' ] ], low: [ 9, 'skirt', 0.7, [ ...SLATE, ...CLAY_DARK, '#4f7a6c' ] ], mid: [ 6, 'skirt', 0.6, [ ...SLATE, '#4f7a6c' ] ] }, typical: 12, chimneys: 0.6,
+		offices: GLASS, towers: [ 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'wien', 'wien', 'stucco_apartments', 'slabs', 'glass_banded' ], low: [ 'wien', 'wien', 'wien', 'stucco_apartments', 'house_timber' ], shop: [ 'wien', 'house_timber', 'shopfront' ], house: [ 'house_timber' ], brick: [ 'terrace' ], stone: [ 'wien' ], glass: GLASS,
+		paint: { house_timber: [ '#9c3b30', '#a8443a', '#e9c987', '#f1efe8', '#c9d2d4', '#8b3a30', '#dfb873', '#7f9488', '#eceae2' ], wien: [ '#e6b98a', '#e9cfa0', '#dba88a', '#efe0c2', '#e3c08f', '#d9d6c8' ], '*': CREAMS, terrace: RED_BRICK },
+		accents: DOORS, roof: { house: [ 10, 'gabled', 0.85, [ ...CLAY_DARK, ...SLATE, '#3f4347' ] ], low: [ 9, 'skirt', 0.7, [ ...SLATE, ...CLAY_DARK, '#4f7a6c' ] ], mid: [ 6, 'skirt', 0.6, [ ...SLATE, '#4f7a6c' ] ] }, typical: 12, chimneys: 0.6, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	// Russia and its neighbours, the Baltics, the Balkans inland.
 	east: {
-		offices: GLASS, towers: [ 'slabs', 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'slabs', 'slabs', 'slabs', 'ornate' ], low: [ 'ornate', 'slabs', 'ornate', 'slabs', 'stucco_apartments' ], shop: [ 'ornate', 'shopfront' ], house: [ 'house_stucco', 'house_timber', 'house_brick', 'house_stucco' ], brick: [ 'brick_red', 'masonry_cream' ], stone: [ 'ornate' ], glass: GLASS,
-		paint: { ornate: [ '#e9c98a', '#e6d9b8', '#d9b9a0', '#cfd9c4', '#efe6cf', '#c9d5da' ], slabs: [ '#d5d1c7', '#c9c5bb', '#e0d6c0', '#cfd6da', '#d9c5ac', '#bfc3c1' ], '*': [ ...CREAMS, ...PASTELS ] }, accents: [ '#6f8f9a', '#a86a4a', '#5a7a5f', '#c9b27a', '#5a4a42', '#8a9a9f', '#7a3a32', '#d9d5ca' ],
-		roof: { house: [ 10, 'gabled', 0.75, [ ...TIN, ...CLAY_DARK ] ], low: [ 5, 'skirt', 0.45, [ ...TIN, '#5f7a6a' ] ] }, typical: 14,
+		offices: GLASS, towers: [ 'slabs', 'slabs', 'slabs', 'glass_fins', 'tower_white' ], mid: [ 'slabs', 'slabs', 'wien', 'slabs' ], low: [ 'wien', 'slabs', 'wien', 'slabs', 'wien', 'stucco_apartments' ], shop: [ 'wien', 'shopfront' ], house: [ 'house_stucco', 'house_timber', 'house_brick', 'house_stucco' ], brick: [ 'brick_red', 'masonry_cream' ], stone: [ 'wien' ], glass: GLASS,
+		paint: { wien: [ '#e9c98a', '#e6d9b8', '#d9b9a0', '#cfd9c4', '#efe6cf', '#c9d5da' ], slabs: [ '#d5d1c7', '#c9c5bb', '#e0d6c0', '#cfd6da', '#d9c5ac', '#bfc3c1' ], '*': [ ...CREAMS, ...PASTELS ] }, accents: [ '#6f8f9a', '#a86a4a', '#5a7a5f', '#c9b27a', '#5a4a42', '#8a9a9f', '#7a3a32', '#d9d5ca' ],
+		roof: { house: [ 10, 'gabled', 0.75, [ ...TIN, ...CLAY_DARK ] ], low: [ 5, 'skirt', 0.45, [ ...TIN, '#5f7a6a' ] ] }, typical: 14, also: [ 'roma_trim' ], fronts: [ 'wien' ],
 	},
 	// The Mediterranean from Lisbon to Dubrovnik, the south of France: ochres and pinks, shutters, clay tiles.
 	med: {
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'shuttered', 'tower_white', 'shuttered', 'stucco_apartments', 'shuttered', 'haussmann' ], low: [ 'shuttered', 'shuttered', 'shuttered', 'stucco_apartments', 'shuttered' ],
 		shop: [ 'shuttered', 'shuttered', 'shopfront' ], house: [ 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'shuttered' ], glass: GLASS, paint: { shuttered: OCHRES, stucco_apartments: OCHRES, haussmann: [ '#ecdcb8', '#e6cfa2', '#f0e6d0', '#e9c9a8' ], tower_white: [ '#f0ebe0', '#efe0c6', '#e9d2b4' ], '*': OCHRES }, accents: SHUTTERS,
 		roof: { house: [ 10, 'hipped', 0.42, [ ...CLAY_OLD, ...CLAY ] ], low: [ 9, 'skirt', 0.42, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 5, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ] }, typical: 12, terraces: true, inTown: true,
+	},
+	// Spain, and Barcelona above all: an iron balcony at every tall door, patterns cut in the plaster, flat roofs lived on. (fronts-europe.js)
+	iberia: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'eixample', 'eixample', 'eixample', 'eixample', 'tower_white', 'eixample', 'stucco_apartments' ], low: [ 'eixample', 'eixample', 'eixample', 'shuttered', 'eixample', 'stucco_apartments' ],
+		shop: [ 'eixample', 'eixample', 'shuttered' ], house: [ 'shuttered', 'shuttered', 'pale' ], brick: [ 'brick_red' ], stone: [ 'eixample' ], glass: GLASS, paint: { eixample: [ '#e6cfa6', '#dcc096', '#e9dabd', '#d9b48c', '#e3bfa0', '#cfc2a8', '#d6c7a6', '#c9b08c', '#e8d6c4', '#cdbf9f', '#d8a98a', '#c4c4ae', '#ece2cc' ], shuttered: OCHRES, tower_white: [ '#efe6d6', '#e3cdb0', '#d9b99a', '#e9dcc6' ], stucco_apartments: [ '#e6cfae', '#d9b491', '#eee3cf', '#cf9f7e' ], brick_red: [ '#b06a4e', '#a4603f' ], slabs: [ '#e0cfb4', '#d3b99a', '#e6ddcc' ], '*': OCHRES },
+		accents: [ '#3f5a48', '#5b4436', '#4c6b5a', '#6f5a42', '#2f4a44', '#7a5a42', '#55684f', '#3a3f3c' ], roof: { house: [ 10, 'hipped', 0.42, [ ...CLAY_OLD, ...CLAY ] ], low: [ 2, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ] }, typical: 17, terraces: true, inTown: true, fronts: [ 'eixample' ],
+	},
+	// Italy: Rome's fronts in each town's own ochres and creams.
+	italy: {
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'stucco_apartments', 'roma_grand' ], low: [ 'roma', 'roma_grand', 'roma', 'roma', 'stucco_apartments', 'roma' ],
+		shop: [ 'roma', 'roma', 'roma_grand' ], house: [ 'roma' ], brick: [ 'brick_red' ], stone: [ 'roma_grand' ], glass: GLASS, paint: { roma: [ '#e2b981', '#e9d0a2', '#dba873', '#eadcc0', '#d79a78', '#e6c79a', '#efe4cc', '#cf9068', '#e3c4ac' ], roma_grand: [ '#e6d6b8', '#dcc6a0', '#e9e0cc', '#d6b48c', '#e0cbb0', '#cfb592', '#e8d2ae' ], tower_white: [ '#f0ebe0', '#efe0c6', '#e9d2b4' ], '*': OCHRES }, accents: [ '#4f6a52', '#5f6f5e', '#6b5a47', '#3f5a48', '#7b6c57', '#5b4a3a', '#6d7b70', '#4c5f6a' ],
+		roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY_OLD, ...CLAY ] ], low: [ 9, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 7, 'skirt', 0.38, [ ...CLAY_OLD, ...CLAY ] ] }, eaves: 0.8, typical: 14, terraces: true, inTown: true, also: [ 'roma_trim' ], fronts: [ 'roma', 'roma_grand' ],
+	},
+	// Nice, Monaco, Cannes and Marseille: belle époque palaces in cream and pink, shutters, white blocks of flats stacked up the hill.
+	riviera: {
+		offices: [ 'glass_fins', 'tower_white', 'concrete_office' ], towers: [ 'tower_white', 'balcony_tower', 'tower_white', 'balcony_bands', 'slabs' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'haussmann', 'tower_white' ], low: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments', 'roma', 'haussmann' ],
+		shop: [ 'roma', 'roma_grand' ], house: [ 'roma', 'roma', 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'roma_grand' ], glass: GLASS, paint: { roma: [ '#e8c48a', '#dd9f78', '#eccf9e', '#e6b79a', '#f0dfbd', '#e9c3ab', '#d98f6c', '#f1e4cb' ], roma_grand: [ '#f0e6cf', '#ecd9b8', '#f1dccb', '#e9c9a8', '#f3ece0', '#e6cfae', '#efd0b8' ], haussmann: [ '#ecdcb8', '#f0e6d0', '#e9d8c0' ], tower_white: [ '#f3efe6', '#f0e6d4', '#eadbc4', '#f1e0cc' ], '*': OCHRES }, accents: [ '#6f8f86', '#4c7a86', '#8ba3a0', '#5f7f6a', '#93a58a', '#7a8f93', '#a8744a', '#5c7a86' ],
+		roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY, ...CLAY_OLD ] ], low: [ 7, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 4, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ] }, eaves: 0.6, typical: 15, terraces: true, inTown: true, also: [ 'roma_trim', 'paris_trim' ], fronts: [ 'roma', 'roma_grand', 'haussmann' ],
 	},
 	// Rome: ochre houses with louvred shutters in the old middle, the capital's tall palazzi of the 1880s round it, under clay tiles on deep wooden eaves.
 	// Its fronts are built out from the wall (fronts-rome.js); each part's own mix is in scripts/rome/hoods.mjs.
@@ -342,11 +360,13 @@ const BOXES = [
 	[ 'nordic', [ 55.2, 72, 4, 31.4 ] ],
 	[ 'france', [ 48.1, 50.75, 2.6, 6.4 ] ],
 	[ 'northsea', [ 50.72, 53.7, 2.5, 7.3 ] ], [ 'northsea', [ 52.1, 55.1, 6.5, 11 ] ],
-	[ 'med', [ 41.2, 44.3, 2.4, 9.7 ] ],
+	[ 'riviera', [ 43.05, 43.95, 5.2, 7.62 ] ],
+	[ 'med', [ 42.36, 44.3, 2.4, 7.5 ] ],
 	[ 'alps', [ 45.75, 47.75, 6.1, 13.6 ] ], [ 'alps', [ 44.2, 45.8, 5.9, 7.1 ] ],
+	[ 'italy', [ 44.15, 45.76, 7.05, 9 ] ],
 	[ 'france', [ 43.3, 51.2, - 5.2, 7.7 ] ],
-	[ 'med', [ 35.9, 43.9, - 9.6, 4.5 ] ], [ 'med', [ 27.5, 33.2, - 18.3, - 13.4 ] ],
-	[ 'med', [ 37.9, 46.7, 6.6, 14 ] ], [ 'med', [ 36.5, 42.2, 11.8, 18.7 ] ], [ 'med', [ 42.2, 45.6, 13.4, 17.4 ] ], [ 'med', [ 41.8, 43.4, 16.5, 18.9 ] ],
+	[ 'med', [ 36.9, 42.2, - 9.6, - 6.9 ] ], [ 'iberia', [ 35.9, 43.9, - 9.6, 4.5 ] ], [ 'med', [ 27.5, 33.2, - 18.3, - 13.4 ] ],
+	[ 'med', [ 41.2, 43.1, 8.4, 9.65 ] ], [ 'italy', [ 37.9, 46.7, 6.6, 13.5 ] ], [ 'italy', [ 37.9, 43.4, 13.4, 14 ] ], [ 'italy', [ 36.5, 42.2, 11.8, 18.7 ] ], [ 'med', [ 43.4, 46.7, 13.4, 14 ] ], [ 'med', [ 42.2, 45.6, 13.4, 17.4 ] ], [ 'med', [ 41.8, 43.4, 16.5, 18.9 ] ],
 	[ 'aegean', [ 34.7, 41.2, 19.3, 26.6 ] ], [ 'aegean', [ 35.8, 38.2, 26.4, 28.3 ] ], [ 'aegean', [ 34.5, 35.75, 32.2, 34.7 ] ], [ 'aegean', [ 35.75, 36.15, 14.1, 14.65 ] ],
 	[ 'turkey', [ 35.9, 42.2, 26, 44.8 ] ],
 	[ 'central', [ 45.4, 55, 5.8, 24.2 ] ],
@@ -441,7 +461,8 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
-	if ( house && r.gables?.[ style ] && ( h >>> 11 ) % 10 < r.gables[ style ][ 0 ] ) pitched = [ 'gabled', r.gables[ style ][ 1 ], pick( ASPHALT, h >>> 7 ) ];
+	const gable = r.gables?.[ style ];
+	if ( gable && ( house || gable[ 2 ] && use !== 'tall' && area < 340 ) && ( h >>> 11 ) % 10 < gable[ 0 ] ) pitched = [ 'gabled', gable[ 1 ], pick( gable[ 2 ] ? r.roof.house[ 3 ] : ASPHALT, h >>> 7 ) ];
 	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
@@ -520,5 +541,5 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|riviera)$/;
 export const european = region => EUROPE.test( region ?? '' );
