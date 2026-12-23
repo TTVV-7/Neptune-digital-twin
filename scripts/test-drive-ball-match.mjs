@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BALL, CAR, depth, goalIn, hit, kickoff, newCar, stepBall, stepCar, vec } from '../src/drive-app/ball-arena.js';
-import { MATCH, RIVAL, SPOTS, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, rivalInput, rivalTop, stepRival, tickMatch } from '../src/drive-app/ball-match.js';
+import { ASSIST, MATCH, RIVAL, SPOTS, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, rivalInput, rivalTop, stepRival, tickMatch } from '../src/drive-app/ball-match.js';
 
 const STEP = 1 / 120;
 
@@ -118,6 +118,36 @@ describe( 'the rival', () => {
 		match.rival = 4;
 		assert.ok( rivalTop( match ) < level && rivalTop( match ) >= CAR.top * RIVAL.least );
 		assert.equal( rivalInput( newRival(), kickoff().ball, match ).boost, false );
+	} );
+
+	test( 'it is faster after each match you win in a row, and boosts on a long straight run', () => {
+		const first = newMatch();
+		const third = newMatch( 2 );
+		assert.equal( first.streak, 0 );
+		assert.ok( rivalTop( third ) > rivalTop( first ) );
+		assert.ok( rivalTop( newMatch( 50 ) ) <= CAR.top * RIVAL.most );
+		assert.equal( rivalInput( newRival(), kickoff().ball, first ).boost, false );
+		assert.equal( rivalInput( newRival(), kickoff().ball, third ).boost, true );
+	} );
+
+	test( 'your aim is helped toward the goal ahead, never past it nor from a hit the other way', () => {
+		const shot = ( heading, options ) => {
+			const { ball, car } = kickoff( 6 );
+			Object.assign( car, newCar( [ - Math.sin( heading ) * 3, - Math.cos( heading ) * 3, 0 ], heading ) );
+			ball.p = [ 0, 0, BALL.radius ];
+			car.v = vec.scale( car.f, 30 );
+			assert.ok( hit( ball, car, options ).speed > 10 );
+			return Math.atan2( ball.v[ 0 ], ball.v[ 1 ] );
+		};
+		const help = { assist: ASSIST, end: 1 };
+		const plain = shot( 0.6 );
+		const helped = shot( 0.6, help );
+		assert.ok( helped > 0 && helped < plain * 0.6, `${ plain } helped to ${ helped }` );
+		// (Too far round, or back toward your own goal: as it was hit.)
+		assert.equal( shot( 1.4, help ), shot( 1.4 ) );
+		assert.equal( shot( Math.PI, help ), shot( Math.PI ) );
+		// Free play: either goal.
+		assert.ok( Math.abs( shot( Math.PI - 0.6, { assist: ASSIST } ) ) > Math.abs( shot( Math.PI - 0.6 ) ) );
 	} );
 
 	test( 'two cars meeting are pushed apart and share their speed', () => {

@@ -1,5 +1,5 @@
 import { send } from './api.js';
-import { PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, producerOf, stockOf } from './base-rules.js';
+import { PRODUCERS, baseItem, clockAfter, dayOf, firstClock, harvest, haulMs, logDone, logItem, producerOf, stockOf } from './base-rules.js';
 import { addBaseCoins, ownedItems, refreshCoins, takeCoins, testing } from './coins.js';
 
 // The page's side of your Moon base (base-rules.js, worker/drive/base.js; docs/world-drive.md "Your
@@ -180,10 +180,10 @@ function testState() {
 
 		const producer = producerOf( id, owned );
 		if ( ! producer ) continue;
-		// A test start: the store half full, so there's something to try at once.
+		// (Its first store full, as the Worker has it.)
 		if ( ! kept[ id ] ) {
 
-			kept[ id ] = { clock: now - producer.hold / 2 / producer.rate * 3600000 };
+			kept[ id ] = { clock: firstClock( producer, now ) };
 			dirty = true;
 
 		}

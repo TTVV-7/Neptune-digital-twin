@@ -2,8 +2,10 @@ import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sph
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
+import { hornAudio } from './horns.js';
+import { engineSoundOn } from './engine-sound.js';
 import { loadArt, partOf } from './rides/art.js';
-import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, openPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
+import { bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, shownPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
 export const COLONY_TRUCK = {
@@ -45,9 +47,10 @@ const FAR = 3200;
 const BEAM_NEAR = 8000;
 // Build all ore within ROCKS_NEAR m of HQ.
 const ROCKS_NEAR = 2700;
-// Unloading: in the HQ's ring, slower than SLOW m/s; again once REARM m further off. The button
+// Unloading: in the HQ's ring, slower than SLOW m/s (driven through, not stopped in: 14 until
+// 2026-12-23); again once REARM m further off. The button
 // shows within OFFER m more.
-const SLOW = 14;
+const SLOW = 55;
 const REARM = 20;
 const OFFER = 40;
 // Smashing: a rock this close (m, past its edge and the car's half-length) along the way the car's
@@ -86,6 +89,9 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	let pile = null, lastPivot = null, bed = null;
 	let last = null;
 	let refusedAt = 0;
+	// Rocks smashed one after another, and when the last one was (performance.now()).
+	let chain = 0;
+	let smashedAt = - Infinity;
 	// Whether the truck has building materials on (put on at the lander, for the sites: colony-rules.js).
 	let materials = false;
 
@@ -541,7 +547,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		// The plan (2026-12-19): the lie of the land at each named place that's come into the light
 		// (a crater's rim, a ridge), its name over it, and a ring with its building's sign on each
 		// plot that's open to build.
-		const open = openPlots( colony );
+		const open = shownPlots( colony );
 		const seen = DISTRICTS.filter( one => reached( colony, one ) && PLOTS.some( plot => plot.d === one.id && litAt( colony, plot.x, plot.y ) ) );
 		// A flag on each far place there is to go and find.
 		for ( const one of farShown( colony ) ) {
@@ -802,7 +808,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			const radius = rock.size / 2;
 			if ( across > radius + 1.7 || ahead < - radius || ahead - radius - CAR_HALF > Math.abs( speed ) * LOOK + 0.6 ) continue;
 			if ( gone( rock.id ) ) continue;
-			if ( onSmash( rock ) ) burst( rock, ue, un, Math.abs( speed ) );
+			if ( onSmash( rock ) ) {
+
+				// (One after another without a stop: each a note up.)
+				chain = performance.now() - smashedAt < 5000 ? chain + 1 : 0;
+				smashedAt = performance.now();
+				burst( rock, ue, un, Math.abs( speed ) );
+				crunch( Math.abs( speed ), chain );
+
+			}
 			else if ( performance.now() - refusedAt > 4000 ) {
 
 				refusedAt = performance.now();
@@ -1010,6 +1024,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		colliders,
 		offer: () => world === COLONY.world ? offered : null,
 		unloadNow,
+		// How many in a row a rock smashed now makes (1: the first).
+		nextChain: () => performance.now() - smashedAt < 5000 ? chain + 2 : 1,
 		// Whether building materials are on the truck (for the sites).
 		carrying: () => materials,
 		// Rebuilt now (a build or take-down shown at once, not at the next look).
@@ -1543,6 +1559,52 @@ function landform( one, ground ) {
 	mesh.name = 'land-' + one.id;
 	mesh.renderOrder = - 1;
 	return mesh;
+
+}
+
+// A rock breaking: a thump, a crackle of stone, and a bright note, higher the more rocks have been
+// smashed one after another (`chain`). Quiet with the engine sound off.
+let gravel = null;
+function crunch( speed, chain ) {
+
+	if ( ! engineSoundOn() ) return;
+	const audio = hornAudio();
+	if ( ! audio ) return;
+	if ( audio.state === 'suspended' ) audio.resume();
+	const at = audio.currentTime;
+	const power = Math.min( 1, speed / 45 );
+	const ring = ( type, from, to, loud, long ) => {
+
+		const osc = audio.createOscillator(), gain = audio.createGain();
+		osc.type = type;
+		osc.frequency.setValueAtTime( from, at );
+		osc.frequency.exponentialRampToValueAtTime( to, at + long );
+		gain.gain.setValueAtTime( loud, at );
+		gain.gain.exponentialRampToValueAtTime( 0.001, at + long );
+		osc.connect( gain ).connect( audio.destination );
+		osc.start( at );
+		osc.stop( at + long );
+
+	};
+	ring( 'sine', 150, 42, 0.25 + 0.25 * power, 0.28 );
+	const note = 523 * 2 ** ( [ 0, 2, 4, 7, 9, 12, 14, 16 ][ Math.min( 7, chain ) ] / 12 );
+	ring( 'triangle', note, note, 0.12, 0.3 );
+	if ( gravel?.sampleRate !== audio.sampleRate ) {
+
+		gravel = audio.createBuffer( 1, Math.round( audio.sampleRate * 0.4 ), audio.sampleRate );
+		const data = gravel.getChannelData( 0 );
+		// (Grains, thinning out: stones falling, not a hiss.)
+		for ( let i = 0; i < data.length; i ++ ) data[ i ] = Math.random() < 0.25 * ( 1 - i / data.length ) ? Math.random() * 2 - 1 : ( data[ i - 1 ] ?? 0 ) * 0.6;
+
+	}
+	const source = audio.createBufferSource(), gain = audio.createGain(), low = audio.createBiquadFilter();
+	source.buffer = gravel;
+	low.type = 'lowpass';
+	low.frequency.value = 1800 + power * 1800;
+	gain.gain.setValueAtTime( 0.2 + 0.25 * power, at );
+	gain.gain.exponentialRampToValueAtTime( 0.001, at + 0.4 );
+	source.connect( low ).connect( gain ).connect( audio.destination );
+	source.start( at );
 
 }
 

@@ -61,6 +61,32 @@
 	pointer-events: none;
 }
 
+/* The way to it: an arrow turning in the chip. */
+.base-ready i {
+	display: inline-block;
+	width: 0;
+	height: 0;
+	margin-right: 10px;
+	border: 6px solid transparent;
+	border-top: 0;
+	border-bottom: 14px solid #5dff7a;
+	vertical-align: -1px;
+}
+
+/* The next build: a tap opens the coin shop. Brighter once it can be bought. */
+.base-next {
+	border-color: rgba( 255, 210, 63, 0.55 );
+	color: #ffeeb8;
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.base-next.can {
+	border-color: #ffd23f;
+	background: #ffd23f;
+	color: #241a02;
+}
+
 /* On a phone: no key to show; the button a little bigger to hit. */
 body.touch .base-collect kbd {
 	display: none;

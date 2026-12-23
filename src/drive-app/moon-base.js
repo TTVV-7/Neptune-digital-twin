@@ -1,4 +1,4 @@
-import { AdditiveBlending, Box3, CircleGeometry, ConeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
+import { AdditiveBlending, Box3, CircleGeometry, ConeGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from 'three';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { CRATERS, HOME, MK_OF, baseItem, isDrill, levelOf, mkName, mkOf, timeText } from './base-rules.js';
@@ -14,7 +14,8 @@ import { loadArt, partOf } from './rides/art.js';
 // they're never taken for a Discovery's gold or cyan beacon, finds.js). Each producer has a meter over
 // it (what it's made, and how long till it's full) and a green ring on the ground round where it's
 // collected: bright and pulsing once there's something in it, faint while empty. Driving into the
-// ring, slowly, collects it (onReach), and pop() throws coins up out of it with a chime:
+// ring collects it (onReach), and pop() bursts coins out of it that fly into the car, each a tick
+// higher than the one before, with a chime at the end:
 // a harvest, or a tank of ice, which rides on the car's roof (setCarrying) until it's driven into
 // the garage's yard and sold (onReach( 'sell' )).
 //
@@ -23,14 +24,16 @@ import { loadArt, partOf } from './rides/art.js';
 // raycasts, as the garage's walls are); nothing on top of anything is, so it's never the ground.
 
 const RAD = Math.PI / 180;
+const _to = new Vector3();
 const MOON_RADIUS = WORLDS.moon.radius;
 // Built within NEAR m of the car, let go past FAR; a drill's beam is seen from BEAM_NEAR.
 const NEAR = 3000;
 const FAR = 4000;
 const BEAM_NEAR = 9000;
 // Reaching a building: within its `reach` m, slower than SLOW m/s, not in the air; again once the
-// car has been REARM m further off.
-const SLOW = 14;
+// car has been REARM m further off. (14 until 2026-12-23: it had to be braked for, and a run round
+// the base was all stopping and starting; now it's driven straight through.)
+const SLOW = 55;
 const REARM = 20;
 // The Collect button (offer()): shown within a building's reach + OFFER m, and a "ready" hint for
 // the nearest ready one within HINT m (Tom, 2026-12-12: "no clear way to collect coins").
@@ -41,6 +44,12 @@ const SELL = 26;
 // The base's own colour (its rings, beams and signs): a green no Discovery uses.
 const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
+// A collection's coins: they burst out for BURST s, then fly into the car one after another, GAP s
+// apart (FLIGHT s each), from the building if it's within FROM m (else from the car itself).
+const BURST = 0.4;
+const GAP = 0.055;
+const FLIGHT = 0.42;
+const FROM = 90;
 // A drill's sign is hidden within SIGN_NEAR m (its meter says it all there).
 const SIGN_NEAR = 70;
 
@@ -129,6 +138,8 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 	// What the Collect button offers now (offer()), and the base's last state from the Worker.
 	let offered = null;
 	let latest = null;
+	// How far (m) the car is from the garage, or null (not driving on the Moon).
+	let away = null;
 
 	function setWorld( id ) {
 
@@ -153,6 +164,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( world !== HOME.world || ! car ) {
 
 			offered = null;
+			away = null;
 			return;
 
 		}
@@ -218,7 +230,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			if ( one && ! one.carrying && one.stock >= 1 && armed.get( key ) !== false && d < HINT && ( ! best || d < best.d ) ) {
 
 				const have = Math.floor( one.stock );
-				best = { id: key, d, near: d < spot.reach + OFFER, icon: item.icon, name: item.name, tanks: isDrill( key ) ? have : 0, coins: isDrill( key ) ? 0 : have };
+				best = { at: spot, id: key, d, near: d < spot.reach + OFFER, icon: item.icon, name: item.name, tanks: isDrill( key ) ? have : 0, coins: isDrill( key ) ? 0 : have };
 
 			}
 
@@ -226,7 +238,8 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 			if ( spot.reach && baseItem( key )?.makes ) {
 
 				if ( d > spot.reach + REARM ) armed.set( key, true );
-				else if ( armed.get( key ) !== false && d < spot.reach && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 3 ) {
+				// (Driven through with nothing ready: nothing said. One kept waiting in is collected once it is.)
+				else if ( ( ! one || one.carrying || one.stock >= 1 ) && armed.get( key ) !== false && d < spot.reach && Math.abs( speed ) < SLOW && ( car.above ?? 0 ) < 3 ) {
 
 					armed.set( key, false );
 					onReach( key );
@@ -261,8 +274,17 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		}
 
 		// A tank on the car: selling at the garage comes first.
-		if ( carrying.length && armed.get( 'sell' ) !== false ) best = { id: 'sell', d: home, near: home < SELL + OFFER, icon: '🧊', name: 'Sell your ice', tanks: carrying.length, coins: 0 };
+		if ( carrying.length && armed.get( 'sell' ) !== false ) best = { at: HOME, id: 'sell', d: home, near: home < SELL + OFFER, icon: '🧊', name: 'Sell your ice', tanks: carrying.length, coins: 0 };
+		// (The way to it, degrees from north, for the chip's arrow.)
+		if ( best ) {
+
+			const [ e, n ] = offsetOf( best.at );
+			const [ x, y ] = offsetOf( car );
+			best.bearing = Math.atan2( e - x, n - y ) / RAD;
+
+		}
 		offered = best;
+		away = distance( car, HOME, MOON_RADIUS );
 		keepTank();
 
 	}
@@ -406,27 +428,34 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 	// A collection, shown: `text` (such as "+12 🪙") rising out of building `id` ('sell': the
 	// garage's yard) with a burst of coins, and a chime.
+	// With the car there the coins fly into it.
 	function pop( id, text, { coins = 12 } = {} ) {
 
-		chime();
 		const body = bodyOf( world );
 		const spot = id === 'sell' ? { ...HOME } : spotOf( id );
+		const car = carObject();
+		if ( world !== HOME.world || ! body || ! spot || ! car || ! coins ) chime();
 		if ( world !== HOME.world || ! body || ! spot ) return;
 		const model = new Group();
 		model.name = 'moon-base-pop';
-		// Over the car, where the camera is looking (else over the building).
-		const car = carObject();
+		// From the building, if it's near; else over the car, where the camera is looking.
 		let from = ( built.get( id )?.meter?.sprite.position.y ?? 6 ) + 3;
+		placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+		body.group.add( model );
 		if ( car ) {
 
-			body.group.updateWorldMatrix( true, false );
-			model.position.copy( body.group.worldToLocal( car.getWorldPosition( new Vector3() ) ) );
-			model.quaternion.copy( body.group.getWorldQuaternion( new Quaternion() ).invert().multiply( car.getWorldQuaternion( new Quaternion() ) ) );
-			from = 3.5;
+			model.updateWorldMatrix( true, false );
+			const gap = model.worldToLocal( car.getWorldPosition( new Vector3() ) );
+			if ( id === 'sell' || gap.length() > FROM ) {
 
-		} else placeOn( body, model, spot.lat, spot.lon, 0, 0 );
+				model.position.copy( body.group.worldToLocal( car.getWorldPosition( new Vector3() ) ) );
+				from = 3.5;
+
+			}
+
+		}
 		const words = makeLabel( text, { colour: '#ffd23f', size: 96, plain: true } );
-		words.scale.set( car ? 6 : 10, car ? 1.5 : 2.5, 1 );
+		words.scale.set( 10, 2.5, 1 );
 		words.position.y = from;
 		// (With the car there, main.js's pop on the screen says it.)
 		words.visible = ! car;
@@ -436,38 +465,68 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		for ( let n = 0; n < coins; n ++ ) {
 
 			const one = new Sprite( new SpriteMaterial( { map: coin, depthWrite: false, transparent: true } ) );
-			one.scale.setScalar( car ? 0.45 : 1.4 );
+			one.scale.setScalar( 1.3 );
 			one.position.set( 0, from - 2, 0 );
-			const a = Math.random() * Math.PI * 2, out = car ? 0.5 + Math.random() * 1.5 : 3 + Math.random() * 5;
-			one.userData.v = new Vector3( Math.cos( a ) * out, ( car ? 5 : 9 ) + Math.random() * 5, Math.sin( a ) * out );
+			const a = Math.random() * Math.PI * 2, out = 3 + Math.random() * 6;
+			one.userData.v = new Vector3( Math.cos( a ) * out, 8 + Math.random() * 6, Math.sin( a ) * out );
+			// (When it sets off for the car, and where from.)
+			one.userData.go = car ? BURST + n * GAP : Infinity;
 			model.add( one );
 			flying.push( one );
 
 		}
 
-		body.group.add( model );
-		pops.push( { model, words, flying, coin, age: 0, from } );
+		pops.push( { model, words, flying, coin, age: 0, from, home: 0, last: car ? BURST + coins * GAP + FLIGHT + 0.2 : 2.4 } );
 
 	}
 
 	function movePops( dt ) {
 
+		const car = pops.length ? carObject() : null;
 		for ( const one of [ ...pops ] ) {
 
 			one.age += dt;
-			const left = 1 - one.age / 2.4;
+			const left = 1 - one.age / one.last;
 			one.words.position.y = one.from + one.age * 1.5;
 			one.words.material.opacity = Math.min( 1, left * 2.5 );
+			let into = null;
+			if ( car && one.age > BURST ) {
+
+				one.model.updateWorldMatrix( true, false );
+				into = one.model.worldToLocal( car.getWorldPosition( _to ) );
+				into.y += 1;
+
+			}
 			for ( const coin of one.flying ) {
 
-				coin.userData.v.y -= 9 * dt;
-				coin.position.addScaledVector( coin.userData.v, dt );
-				coin.material.opacity = Math.min( 1, left * 2.5 );
+				const { v, go } = coin.userData;
+				if ( ! coin.visible ) continue;
+				if ( ! into || one.age < go ) {
+
+					v.y -= 9 * dt;
+					// (Hanging where it is till it's its turn, not down through the ground.)
+					if ( go < Infinity && one.age > BURST ) v.multiplyScalar( Math.exp( - dt * 6 ) );
+					coin.position.addScaledVector( v, dt );
+					if ( go === Infinity ) coin.material.opacity = Math.min( 1, left * 2.5 );
+					continue;
+
+				}
+				const k = Math.min( 1, ( one.age - go ) / FLIGHT );
+				coin.userData.start ??= coin.position.clone();
+				coin.position.lerpVectors( coin.userData.start, into, k * k );
+				coin.scale.setScalar( 1.3 - 0.8 * k );
+				if ( k < 1 ) continue;
+				coin.visible = false;
+				one.home ++;
+				if ( one.home < one.flying.length ) tick( one.home );
+				else chime();
 
 			}
 
 			if ( left <= 0 ) {
 
+				// (Slow frames, or the car gone: the chime all the same.)
+				if ( one.home && one.home < one.flying.length ) chime();
 				dispose( one.model );
 				one.coin.dispose();
 				pops.splice( pops.indexOf( one ), 1 );
@@ -524,6 +583,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		// What's ready to collect nearest the car: { id, d (m), near (the button's), icon, name, coins,
 		// tanks }, or null; off the Moon or not driving, null.
 		offer: () => world === HOME.world ? offered : null,
+		away: () => world === HOME.world ? away : null,
 		collectNow,
 		pop,
 		colliders,
@@ -647,6 +707,29 @@ function coinTexture() {
 	const texture = new CanvasTexture( canvas );
 	texture.colorSpace = SRGBColorSpace;
 	return texture;
+
+}
+
+// One coin into the car: a short bright tick, each a step up a scale from the one before.
+const STEPS = [ 0, 2, 4, 7, 9 ];
+let ticked = 0;
+function tick( n ) {
+
+	if ( ! engineSoundOn() ) return;
+	const audio = hornAudio();
+	if ( ! audio ) return;
+	if ( audio.state === 'suspended' ) audio.resume();
+	// (Several in one slow frame: one tick.)
+	if ( audio.currentTime - ticked < 0.03 && audio.currentTime >= ticked ) return;
+	ticked = audio.currentTime;
+	const osc = audio.createOscillator(), gain = audio.createGain();
+	osc.type = 'triangle';
+	osc.frequency.value = 660 * 2 ** ( ( STEPS[ n % 5 ] + 12 * Math.min( 2, Math.floor( n / 5 ) ) ) / 12 );
+	gain.gain.setValueAtTime( 0.11, ticked );
+	gain.gain.exponentialRampToValueAtTime( 0.001, ticked + 0.12 );
+	osc.connect( gain ).connect( audio.destination );
+	osc.start( ticked );
+	osc.stop( ticked + 0.13 );
 
 }
 
