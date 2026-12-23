@@ -56,6 +56,11 @@ export const ICONS = [
 	'casa-loma', 'gooderham-building', 'ocad', 'old-city-hall', 'ontario-legislature', 'princes-gates', 'roy-thomson-hall', 'royal-ontario-museum', 'royal-york', 'st-james-cathedral', 'st-lawrence-market', 'toronto-arena', 'toronto-city-hall', 'toronto-stadium', 'union-station',
 	'angel-independencia', 'bandera-zocalo', 'basilica-guadalupe', 'bellas-artes', 'caballito', 'castillo-chapultepec', 'catedral-mexico', 'diana-cazadora', 'estela-de-luz', 'monumento-revolucion', 'museo-soumaya', 'palacio-nacional', 'palacio-postal', 'torre-latinoamericana', 'torre-mayor', 'torre-reforma', 'torre-reforma-510',
 	'aguas-corrientes', 'bombonera', 'cabildo', 'caminito', 'casa-rosada', 'catedral-buenos-aires', 'congreso', 'facultad-derecho', 'floralis-generica', 'kavanagh', 'obelisco', 'palacio-barolo', 'palacio-libertad', 'planetario', 'puente-de-la-mujer', 'teatro-colon', 'torre-monumental',
+	// Dubai's (scripts/blender/dubai.py).
+	'ain-dubai', 'atlantis', 'burj-al-arab', 'burj-khalifa', 'cayan-tower', 'difc-gate', 'dubai-frame', 'dubai-opera', 'emirates-towers', 'jumeirah-mosque', 'marriott-marquis', 'museum-of-the-future', 'one-zaabeel',
+	'bank-of-china', 'ifc2', 'icc', 'central-plaza', 'hk-convention-centre', 'the-center', 'jardine-house', 'hopewell-centre', 'lippo-centre', 'hsbc-building', 'old-supreme-court', 'hk-wheel', 'tst-clock-tower', 'hk-cultural-centre', 'hk-space-museum', 'peak-tower',
+	'marina-bay-sands', 'artscience-museum', 'merlion', 'esplanade', 'singapore-flyer', 'supertree-grove', 'flower-dome', 'cloud-forest', 'fullerton-hotel', 'sg-national-gallery', 'raffles-hotel', 'sultan-mosque', 'buddha-tooth-temple', 'st-andrews-cathedral', 'old-hill-street',
+	'lotte-world-tower', 'n-seoul-tower', '63-building', 'trade-tower', 'gwanghwamun', 'geunjeongjeon', 'sungnyemun', 'heunginjimun', 'ddp', 'seoul-library', 'seoul-city-hall', 'old-seoul-station', 'blue-house', 'jongno-tower', 'myeongdong-cathedral', 'national-assembly', 'king-sejong', 'admiral-yi',
 ];
 const loading = {};
 
