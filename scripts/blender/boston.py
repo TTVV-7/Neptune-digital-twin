@@ -639,6 +639,7 @@ def fenway_park():
     green, dark = mat("fen_green", 0x2F5E48, 0.75), mat("fen_dark", 0x24483A, 0.8)
     grass, stripe, dirt = mat("fen_grass", 0x5C8E3C, 0.98), mat("fen_grass2", 0x6A9C46, 0.98), mat("fen_dirt", 0xA8673F, 0.98)
     red, white, steel = mat("fen_red", 0xA93A34, 0.8), mat("fen_white", 0xE9E6DC, 0.7), mat("fen_steel", 0x8A9490, 0.5, 0.4)
+    navy = mat("fen_navy", 0x27375C, 0.8)
     # Its outline (from the map), and the field inside it, home plate towards ( -44, -42 ).
     out = [(-42, 102), (-60, 102), (-88, 76), (-88, -45), (-82, -45), (-66, -110), (66, -110), (70, -107), (88, -77), (75, -41), (71, -23), (75, -21), (48, 53), (45, 51), (33, 83), (20, 110), (-39, 110)]
     field = [(-38, 69), (8, 70), (39, 46), (42, 45), (66, -21), (31, -34), (22, -49), (19, -55), (5, -62), (-18, -67), (-25, -67), (-36, -58), (-46, -38), (-50, -22), (-45, -3), (-46, 15), (-52, 34), (-52, 51), (-49, 59)]
@@ -677,7 +678,23 @@ def fenway_park():
         deep = (d0 + d1) / 2
         high = min(13.5, 2.5 + deep * 0.34)
         top = high + 1.5
-        openings(k, brick, pane, F, -h, h, 0, min(top, 8), max(1, round(2 * h / 4.4)), 1, (0.4, 0.4), 0.4)
+        front = p[0] < -87 and q[0] < -87
+        if front:
+            # Jersey Street: round-headed gates with green doors, and banners down the piers between them.
+            n = max(1, round(2 * h / 4.6))
+            w = 2 * h / n
+            arched(k, (brick, trim, green, roof), F, -h, h, 0, 8, n, 4.2, 1.35, 0.25, 0.5, (0.35, 0.12))
+            k.box(trim, (2 * h, 0.35, 0.25), (0, 7.5, 0.1), F)
+            for j in range(n):
+                c = -h + (j + 0.5) * w
+                k.box(dark, (0.12, 4.2, 0.1), (c, 0.2, -0.42), F)
+                k.box(dark, (2.7, 0.14, 0.1), (c, 4.1, -0.42), F)
+            if i % 2:
+                k.pipe(steel, [F(-h, 12.6, 0.1), F(-h, 12.6, 1.5)], 0.05, 4)
+                k.box(red if i % 4 == 1 else navy, (0.07, 4.6, 1.2), (-h, 7.9, 0.85), F)
+                k.box(white, (0.09, 0.5, 0.8), (-h, 11.3, 0.85), F)
+        else:
+            openings(k, brick, pane, F, -h, h, 0, min(top, 8), max(1, round(2 * h / 4.4)), 1, (0.4, 0.4), 0.4)
         if top > 8:
             openings(k, brick, pane, F, -h, h, 8, top, max(1, round(2 * h / 4.4)), 1, (0.55, 0.5), 0.4)
         k.cornice(trim, F, -h, h, [(0, top - 0.6), (0.4, top - 0.2), (0.4, top + 0.4), (-0.3, top + 0.4)], False)
@@ -703,12 +720,48 @@ def fenway_park():
     a, b = (71, -23), (42, 47)
     F, h = wall(a, b, (-8, 0))
     k.box(green, (2 * h, 11.3, 1.2), (0, 0, -1), F)
+    # (Its back, over Lansdowne Street: brick below, the frame that holds it, a walkway, and banners between the posts.)
+    k.box(brick, (2 * h, 4.2, 0.5), (0, 0, -0.2), F)
+    k.box(trim, (2 * h, 0.3, 0.7), (0, 4.2, -0.2), F)
+    n = round(2 * h / 5.2)
+    for i in range(n + 1):
+        s = -h + 2 * h * i / n
+        k.box(green, (0.45, 13.6, 0.45), (s, 0, 0.35), F)
+        k.pipe(green, [F(s, 10.4, 0.4), F(s, 12.6, 2.2)], 0.14, 4)
+        if i < n:
+            c = s + h / n
+            k.box((red, navy)[i % 2], (1.5, 5.2, 0.08), (c, 5.2, 0.5), F)
+            k.box(white, (0.9, 0.5, 0.05), (c, 9.2, 0.56), F)
+            k.box(dark, (3.2, 2.6, 0.06), (c, 0.5, 0.08), F)
+            k.pipe(green, [F(s, 10.6, 0.3), F(s + 2 * h / n, 12.8, 0.3)], 0.1, 4)
+    for y in (4.9, 10.6, 12.8):
+        k.box(green, (2 * h, 0.3, 0.3), (0, y, 0.35), F)
+    k.box(green, (2 * h, 0.2, 2.2), (0, 12.6, 1.2), F)
+    for y in (13.3, 13.9):
+        k.pipe(green, [F(-h, y, 2.2), F(h, y, 2.2)], 0.06, 4)
     k.box(dark, (30, 4, 0.1), (-8, 0.8, -1.66), F)
     for i in range(12):
         for j in range(2):
             k.box(white, (1.2, 1.1, 0.08), (-20 + i * 2.2, 1.4 + j * 1.7, -1.72), F)
     for i in range(3):
         k.box(red, (2 * h * 0.9, 0.5, 1), (0, 11.3 + i * 0.9, 0.2 + i), F)
+    # The middle of the brick front: a gable with its year, the gate's sign, and flags.
+    F = facing(-88, 40, -1, 0)
+    k.box(brick, (17, 2.6, 0.6), (0, 14.4, -0.1), F)
+    k.box(trim, (17.8, 0.4, 1), (0, 17, -0.1), F)
+    k.box(trim, (9, 1.7, 0.12), (0, 14.9, 0.24), F)
+    words(k, green, F, "BALLPARK 1912", 0, 15.3, 0.9, 0.44, 0.06, 0.34)
+    for e in (-1, 1):
+        k.pipe(steel, [F(e * 7, 9.2, 0.1), F(e * 7, 12.4, 3.4)], 0.07, 4)
+        k.poly(navy if e < 0 else red, F(e * 7, 12.3, 3.3), F(e * 7, 10.9, 1.9), F(e * 7 + 0.3, 8.7, 1.8), F(e * 7 + 0.3, 9.9, 3.1))
+    for z in (62, 10):
+        G = facing(-88, z, -1, 0)
+        k.box(green, (0.35, 3.5, 2.9), (0, 5.0, 1.7), G)
+        k.box(white, (0.42, 3.1, 2.5), (0, 5.2, 1.7), G)
+        for e in (-1, 1):
+            H = facing(-89.7, z + e * 0.24, 0, e)
+            words(k, red, H, "GATE", 0, 7.2, 0.6, 0.36, 0.05, 0.02)
+            words(k, red, H, "A", 0, 5.5, 1.3, 0.8, 0.1, 0.02)
     towers = [(-80, -60), (-70, 60), (-40, 100), (20, 104), (50, 40), (76, -40), (40, -106), (-40, -106)]
     for x, z in towers:
         k.pipe(steel, [(x, 0, z), (x, 33, z)], 0.5, 6)

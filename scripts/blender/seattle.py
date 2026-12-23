@@ -300,7 +300,16 @@ def great_wheel():
         k.box(pane, (2.1, 1.0, 1.6), (p[0], p[1] - 0.15, p[2]))
         k.box(cabin, (2.2, 0.3, 1.7), (p[0], p[1] + 0.85, p[2]))
     k.pipe(white, [(-3.4, y, 0), (3.4, y, 0)], 1.5, 12)
-    k.box(wood, (22, 1.2, 34), (0, 0.2, 0))
+    # The end of its pier: planks on piles, a rail round the three sides over the water.
+    k.box(wood, (46, 1.0, 62), (0, 0.4, 0))
+    k.box(mat("whl_beam", 0x54473A, 0.95), (45, 0.8, 61), (0, -0.4, 0))
+    for i in range(6):
+        for j in range(8):
+            k.pipe(mat("whl_beam", 0x54473A, 0.95), [(-21 + i * 8.4, -9, -29 + j * 8.3), (-21 + i * 8.4, 0, -29 + j * 8.3)], 0.3, 5, caps=False)
+    for y0 in (2.0, 2.45):
+        k.pipe(white, [(-22.6, y0, -30.6), (22.6, y0, -30.6), (22.6, y0, 30.6), (-22.6, y0, 30.6)], 0.05, 4)
+    for x, z in [(22.6, -30 + i * 5) for i in range(13)] + [(-20 + i * 5, e * 30.6) for i in range(9) for e in (-1, 1)]:
+        k.pipe(white, [(x, 1.4, z), (x, 2.5, z)], 0.06, 4)
     k.box(white, (9, 3, 16), (0, 1.4, 0))
     return k.node("seattle-great-wheel", 4.0, 0.7, 8, ground=False, broad=True)
 

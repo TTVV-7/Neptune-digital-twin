@@ -35,7 +35,7 @@ export const AMERICAN_PLACES = [
 	{ id: 'old-south-church', lat: 42.350202, lon: - 71.078032, far: 130, reach: 34, heading: 158.5, size: [ 34, 62 ], clear: [ - 17, - 31, 17, 31 ], stand: [ 80, - 45 ], open: 16 },
 	{ id: 'bunker-hill-monument', lat: 42.376354, lon: - 71.06077, far: 190, reach: 20, heading: 196.25, size: [ 30, 30 ], clear: [ - 16, - 10, 14, 10 ], summit: true, stand: [ 132, - 88 ], open: 16 },
 	{ id: 'mit-great-dome', lat: 42.359695, lon: - 71.092021, far: 170, reach: 64, heading: 156, size: [ 56, 126 ], clear: [ - 28, - 64, 28, 64 ], most: 6000, stand: [ 130, 20 ], open: 16 },
-	{ id: 'fenway-park', lat: 42.346588, lon: - 71.09727, far: 190, reach: 120, heading: 340, size: [ 180, 224 ], clear: [ - 90, - 112, 90, 112 ], stand: [ 79, - 5 ], open: 16 },
+	{ id: 'fenway-park', lat: 42.346588, lon: - 71.09727, far: 190, reach: 120, heading: 340, size: [ 180, 224 ], clear: [ - 90, - 112, 90, 112 ], stand: [ - 95, 86, - 87, 20 ], open: 16 },
 	{ id: 'zakim-bridge', lat: 42.368759, lon: - 71.063253, far: 300, reach: 40, heading: 320.1, size: [ 360, 50 ], stand: [ - 160, 10 ], open: 16 },
 	// Seattle.
 	{ id: 'columbia-center', lat: 47.604539, lon: - 122.330724, far: 350, reach: 46, heading: 236.75, size: [ 74, 76 ], clear: [ - 38, - 38, 38, 38 ], most: 6000, stand: [ 421, - 529 ], open: 16 },
@@ -44,7 +44,7 @@ export const AMERICAN_PLACES = [
 	{ id: 'seattle-central-library', lat: 47.606681, lon: - 122.332667, far: 150, reach: 46, heading: 56.5, size: [ 75, 74 ], clear: [ - 38, - 38, 38, 38 ], stand: [ 62, - 10 ], open: 16 },
 	{ id: 'museum-of-pop-culture', lat: 47.621502, lon: - 122.348267, far: 130, reach: 60, heading: 93.75, size: [ 71, 112 ], clear: [ - 36, - 56, 36, 56 ], stand: [ 75, 20 ], open: 16 },
 	{ id: 'pacific-science-center', lat: 47.619423, lon: - 122.351386, far: 160, reach: 100, heading: 90, size: [ 170, 136 ], clear: [ - 86, - 68, 86, 68 ], stand: [ - 16, - 90 ], open: 16 },
-	{ id: 'seattle-great-wheel', lat: 47.606110, lon: - 122.342500, far: 200, reach: 30, heading: 238.5, size: [ 24, 54 ], stand: [ 60, 0 ], open: 16 },
+	{ id: 'seattle-great-wheel', lat: 47.606110, lon: - 122.342500, far: 200, reach: 30, heading: 238.5, size: [ 24, 54 ], summit: 0.2, stand: [ 60, 0 ], open: 16 },
 	{ id: 'rainier-tower', lat: 47.608816, lon: - 122.334351, far: 230, reach: 30, heading: 57, size: [ 44, 47 ], clear: [ - 23, - 24, 23, 24 ], stand: [ 150, 40 ], open: 16 },
 	{ id: 'glass-spheres', lat: 47.615649, lon: - 122.339456, far: 120, reach: 40, heading: 14, size: [ 72, 50 ], clear: [ - 36, - 26, 36, 26 ], stand: [ 73, 64 ], open: 16 },
 	{ id: 'seattle-football-stadium', lat: 47.595131, lon: - 122.331637, far: 280, reach: 140, heading: 0, size: [ 257, 228 ], clear: [ - 128, - 114, 128, 114 ], stand: [ 200, 0 ], open: 16 },
@@ -64,12 +64,12 @@ export const AMERICAN_PLACES = [
 	{ id: 'armstrong-arch', lat: 29.960998, lon: - 90.068248, far: 70, reach: 12, heading: 127, size: [ 6, 46 ], stand: [ 62, 1 ], open: 16 },
 	{ id: 'pontalba-upper', lat: 29.956869, lon: - 90.063536, far: 130, reach: 62, heading: 35.5, size: [ 52, 118 ], clear: [ - 26, - 60, 27, 60 ], as: 'pontalba-building', stand: [ 44, - 10 ], open: 16 },
 	{ id: 'pontalba-lower', lat: 29.958130, lon: - 90.062400, far: 130, reach: 62, heading: 218, size: [ 52, 118 ], clear: [ - 26, - 60, 27, 60 ], as: 'pontalba-building', stand: [ 44, 10 ], open: 16 },
-	{ id: 'french-market-cafe', lat: 29.957817, lon: - 90.061569, far: 100, reach: 50, heading: 306.25, size: [ 22, 100 ], clear: [ - 12, - 55, 12, 55 ], stand: [ 30, - 20 ], open: 16 },
+	{ id: 'french-market-cafe', lat: 29.957817, lon: - 90.061569, far: 100, reach: 50, heading: 306.25, size: [ 22, 100 ], clear: [ - 12, - 55, 12, 55 ], stand: [ 40, - 10 ], open: 16 },
 	{ id: 'plaza-tower', lat: 29.946367, lon: - 90.076177, far: 250, reach: 52, heading: 35.5, size: [ 86, 84 ], clear: [ - 43, - 43, 43, 43 ], stand: [ 140, 40 ], open: 16 },
 	{ id: 'charity-hospital', lat: 29.955176, lon: - 90.078089, far: 220, reach: 86, heading: 117.25, size: [ 148, 109 ], clear: [ - 74, - 55, 74, 55 ], stand: [ 40, - 120 ], open: 16 },
 	{ id: 'gallier-hall', lat: 29.948589, lon: - 90.071350, far: 120, reach: 36, heading: 103.5, size: [ 61, 30 ], clear: [ - 31, - 16, 31, 16 ], stand: [ 70, 13 ], open: 16 },
 	{ id: 'custom-house-new-orleans', lat: 29.952083, lon: - 90.066237, far: 150, reach: 66, heading: 218, size: [ 97, 105 ], clear: [ - 49, - 53, 49, 53 ], stand: [ 80, 30 ], open: 16 },
-	{ id: 'crescent-city-connection', lat: 29.937752, lon: - 90.057285, far: 900, reach: 60, heading: 90, size: [ 850, 40 ], deck: [ 400, 45 ], stand: [ - 440, - 4 ], open: 16 },
-	{ id: 'crescent-city-connection-wide', lat: 29.938865, lon: - 90.057285, far: 900, reach: 60, heading: 89.4, size: [ 850, 52 ], deck: [ 400, 45 ], stand: [ - 440, - 2 ], open: 16 },
+	{ id: 'crescent-city-connection', lat: 29.937752, lon: - 90.057285, far: 900, reach: 60, heading: 90, size: [ 850, 40 ], deck: [ 400, 45 ], stand: [ - 382, - 340, 0, - 60 ], open: 16 },
+	{ id: 'crescent-city-connection-wide', lat: 29.938865, lon: - 90.057285, far: 900, reach: 60, heading: 89.4, size: [ 850, 52 ], deck: [ 400, 45 ], stand: [ - 382, - 216, 0, 64 ], open: 16 },
 ];
 export const AMERICAN_ICONS = AMERICAN_PLACES.map( ( { id, as = id } ) => as ).filter( ( id, i, all ) => all.indexOf( id ) === i && id !== 'space-needle' );
