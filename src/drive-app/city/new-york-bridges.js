@@ -31,7 +31,7 @@ function measured( bridge, at ) {
 
 	};
 	const [ t0, t1 ] = bridge.towers;
-	return { group, place, road, length, t0, t1, top: bridge.tower_top, first, last, name: bridge.own, piers: [ t0, ...( entry.piers ?? [] ).map( d => t0 + d ), t1 ], heading: Math.PI + Math.atan2( uy, ux ),
+	return { group, place, road, length, t0, t1, top: bridge.tower_top, first, last, fall: bridge.fall ?? [], name: bridge.own, piers: [ t0, ...( entry.piers ?? [] ).map( d => t0 + d ), t1 ], heading: Math.PI + Math.atan2( uy, ux ),
 		ground: ( d, s ) => Math.max( 0, at( ...spot( d, s ) ) ), here: d => d >= first && d < last, parts: new Parts( place ), ropes: [], thin: [],
 		// The panels of a truss that are in this square: from, to and which.
 		panels: function* ( size, from = 0, to = length ) {
@@ -146,32 +146,48 @@ function tracks( b, s, high, from, to ) {
 
 const STONE = new MeshStandardMaterial( { name: 'granite', color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0 } );
 
-// The block of masonry a cable's end is held in, the road going over it: from `a` to `c` along, with tall blind arches down its sides.
-function anchorage( b, a, c, half, hex, { over = 1.4, arches = 3 } = {} ) {
+// The block of masonry a cable's end is held in, `long` m of it off the bridge's near end ( 0 ) or its far one ( 1 ), with tall blind
+// arches down its sides. The road goes over it on its way down into town, so its top slopes as that does; and where a walk goes
+// down between the roads, steeper than they do, there's a slot for it.
+function anchorage( b, end, long, half, hex, { over = 1.4, arches = 3 } = {} ) {
 
-	if ( ! b.here( Math.min( Math.max( ( a + c ) / 2, 0 ), b.length - 0.1 ) ) ) return null;
+	const from = end ? b.length : 0, a = end ? from : - long, c = end ? from + long : 0;
+	if ( ! b.here( end ? b.length - 0.1 : 0 ) ) return;
 	const stone = new Parts( b.place ), shade = mix( hex, 0x3b3a38, 0.35 ), foot = Math.min( ...[ a, ( a + c ) / 2, c ].flatMap( d => [ - half, 0, half ].map( s => b.ground( d, s ) ) ) ) - 1.5;
-	const head = Math.min( b.road( a ), b.road( c ) ) - over;
-	stone.box( a, c, foot, head - 1.6, - half, half, hex, { under: false } );
-	stone.box( a - 0.5, c + 0.5, head - 1.6, head - 0.7, - half - 0.5, half + 0.5, hex );
-	stone.box( a - 0.2, c + 0.2, head - 0.7, head, - half - 0.2, half + 0.2, hex );
+	const [ fall, dip = 0, off = 0 ] = b.fall[ end ] ?? [ 0.06 ], high = b.road( from ) - over;
+	const top = d => high - Math.abs( d - from ) * fall, low = d => Math.min( top( d ), high + 0.2 - Math.abs( d - from ) * dip );
+	const slot = dip > fall + 0.02 ? [ off - 1.7, off + 1.7 ] : null, bands = slot ? [ [ - half, slot[ 0 ] ], [ slot[ 1 ], half ] ] : [ [ - half, half ] ];
+	const level = ( y, s0, s1 ) => stone.quad( [ a, y( a ), s0 ], [ c, y( c ), s0 ], [ c, y( c ), s1 ], [ a, y( a ), s1 ], [ 0, 1, 0 ], hex );
+	const wall = ( under, y, s, out ) => stone.quad( [ a, under( a ), s ], [ c, under( c ), s ], [ c, y( c ), s ], [ a, y( a ), s ], [ 0, 0, out ], hex );
+	const face = ( y, s0, s1 ) => { for ( const [ d, out ] of [ [ a, - 1 ], [ c, 1 ] ] ) stone.quad( [ d, foot, s0 ], [ d, foot, s1 ], [ d, y( d ), s1 ], [ d, y( d ), s0 ], [ out, 0, 0 ], hex ); };
+	for ( const [ s0, s1 ] of bands ) { level( top, s0, s1 ); face( top, s0, s1 ); }
+	if ( slot ) { level( low, ...slot ); face( low, ...slot ); wall( low, top, slot[ 0 ], 1 ); wall( low, top, slot[ 1 ], - 1 ); }
+	for ( const side of [ - 1, 1 ] ) {
+
+		wall( () => foot, top, side * half, side );
+		// Its cornice, down the side and round the ends.
+		stone.beam( [ a, top( a ) - 1.15, side * half ], [ c, top( c ) - 1.15, side * half ], 2, 0.9, hex );
+		stone.beam( [ a, top( a ) - 0.35, side * half ], [ c, top( c ) - 0.35, side * half ], 0.5, 0.7, hex );
+
+	}
+
+	for ( const d of [ a, c ] ) bands.forEach( ( [ s0, s1 ] ) => stone.box( d - 0.6, d + 0.6, top( d ) - 1.6, top( d ) - 0.7, s0 === - half ? s0 - 1 : s0, s1 === half ? s1 + 1 : s1, hex ) );
 	stone.box( a - 0.6, c + 0.6, foot, foot + 4, - half - 0.6, half + 0.6, hex, { under: false } );
 	// The piers between its arches stand out from it.
-	const n = arches + 1, long = ( c - a ) / ( arches + 0.5 );
+	const n = arches + 1, bay = ( c - a ) / ( arches + 0.5 );
 	for ( const side of [ - 1, 1 ] ) for ( let i = 0; i < n; i ++ ) {
 
-		const d = a + ( c - a ) * i / arches, s = side * half;
-		stone.box( Math.max( a - 0.4, d - long * 0.16 ), Math.min( c + 0.4, d + long * 0.16 ), foot, head - 1.6, Math.min( s, s + side * 0.9 ), Math.max( s, s + side * 0.9 ), hex, { under: false } );
+		const d = a + ( c - a ) * i / arches, s = side * half, d0 = Math.max( a - 0.4, d - bay * 0.16 ), d1 = Math.min( c + 0.4, d + bay * 0.16 );
+		stone.box( d0, d1, foot, Math.min( top( d0 ), top( d1 ) ) - 1.4, Math.min( s, s + side * 0.9 ), Math.max( s, s + side * 0.9 ), hex, { under: false } );
 		if ( i === arches ) continue;
-		const mid = d + ( c - a ) / arches / 2, wide = ( c - a ) / arches - long * 0.32, spring = head - 3.2 - wide / 2;
+		const mid = d + ( c - a ) / arches / 2, wide = ( c - a ) / arches - bay * 0.32, spring = Math.min( top( mid - wide / 2 ), top( mid + wide / 2 ) ) - 3.2 - wide / 2, to = x => top( x ) - 1.4;
 		let last = null;
-		for ( let k = 0; k <= 10; k ++ ) { const t = Math.PI * k / 10, p = [ mid - Math.cos( t ) * wide / 2, spring + Math.sin( t ) * wide / 2 ]; if ( last ) stone.quad( [ last[ 0 ], last[ 1 ], s + side * 0.9 ], [ p[ 0 ], p[ 1 ], s + side * 0.9 ], [ p[ 0 ], head - 1.6, s + side * 0.9 ], [ last[ 0 ], head - 1.6, s + side * 0.9 ], [ 0, 0, side ], hex ); last = p; }
+		for ( let k = 0; k <= 10; k ++ ) { const t = Math.PI * k / 10, p = [ mid - Math.cos( t ) * wide / 2, spring + Math.sin( t ) * wide / 2 ]; if ( last ) stone.quad( [ last[ 0 ], last[ 1 ], s + side * 0.9 ], [ p[ 0 ], p[ 1 ], s + side * 0.9 ], [ p[ 0 ], to( p[ 0 ] ), s + side * 0.9 ], [ last[ 0 ], to( last[ 0 ] ), s + side * 0.9 ], [ 0, 0, side ], hex ); last = p; }
 		stone.quad( [ mid - wide / 2, foot, s + side * 0.03 ], [ mid + wide / 2, foot, s + side * 0.03 ], [ mid + wide / 2, spring + wide * 0.42, s + side * 0.03 ], [ mid - wide / 2, spring + wide * 0.42, s + side * 0.03 ], [ 0, 0, side ], shade );
 
 	}
 
-	b.group.add( ...stone.meshes( lay( STONE ), `${ b.name }-anchorage` ) );
-	return head;
+	b.group.add( ...stone.meshes( lay( STONE ), `${ b.name }-anchorage${ end }` ) );
 
 }
 
@@ -245,8 +261,7 @@ function brooklyn( b, models ) {
 	b.group.add( railing( b.place, road, lines.filter( line => line.length > 1 ), 1.15, barred( bars, 0x7d7263 ), 'brooklyn-railing' ) );
 	lamps( b, walk, [ - 1, 1 ].map( side => d => side * ( outer( d ) + 0.1 ) ), 27.5 );
 	// Its ends: a block of granite each, the road on its back.
-	anchorage( b, - 42, 0, 17.2, GRANITE );
-	anchorage( b, b.length, b.length + 42, 17.2, GRANITE );
+	for ( const end of [ 0, 1 ] ) anchorage( b, end, 42, 17.2, GRANITE );
 	finish( b, { rope: 0xa7a294 } );
 
 }
@@ -345,8 +360,7 @@ function manhattan( b ) {
 	}
 
 	// Its ends: the great granite blocks, with a tall arch through each for the street beneath.
-	anchorage( b, - 58, 0, 18.6, 0xb9b1a2, { arches: 3 } );
-	anchorage( b, b.length, b.length + 58, 18.6, 0xb9b1a2, { arches: 3 } );
+	for ( const end of [ 0, 1 ] ) anchorage( b, end, 58, 18.6, 0xb9b1a2 );
 	finish( b, { rope: 0x8397a4 } );
 
 }
@@ -474,8 +488,7 @@ function williamsburg( b ) {
 
 	}
 
-	anchorage( b, - 36, 0, 18.4, 0xb3a892, { arches: 2 } );
-	anchorage( b, b.length, b.length + 36, 18.4, 0xb3a892, { arches: 2 } );
+	for ( const end of [ 0, 1 ] ) anchorage( b, end, 36, 18.4, 0xb3a892, { arches: 2 } );
 	finish( b );
 
 }

@@ -124,6 +124,40 @@ for ( const [ own, { b, list } ] of wholes ) {
 
 }
 
+test( 'the blocks their cables are held in stay under the roads that go down over them, and the walk between those', () => {
+
+	const at = ( v, i ) => [ - v.getX( i ), v.getZ( i ), v.getY( i ) ];
+	for ( const [ own, long, fall ] of [ [ 'brooklyn', 42, [ [ 0.084, 0.162, 0.3 ], [ 0.056, 0.161, - 0.6 ] ] ], [ 'manhattan', 58, [ [ 0.053 ], [ 0.06 ] ] ], [ 'williamsburg', 36, [ [ 0.03 ], [ 0.03 ] ] ] ] ) {
+
+		const b = laid( own ), found = [];
+		newYorkBridge( { ...record( b ), fall }, {}, { at: () => 2 } ).traverse( o => { if ( o.isMesh && /anchorage/.test( o.name ) ) found.push( o ); } );
+		const seen = [ 0, 0 ];
+		for ( const o of found ) {
+
+			const p = o.geometry.attributes.position, index = o.geometry.index, n = ( index ?? p ).count;
+			for ( let k = 0; k < n; k += 3 ) {
+
+				const [ q, r, s ] = [ 0, 1, 2 ].map( c => at( p, index ? index.getX( k + c ) : k + c ) );
+				for ( let i = 0; i <= 24; i ++ ) for ( let j = 0; j <= 24 - i; j ++ ) {
+
+					const [ x, y, h ] = [ 0, 1, 2 ].map( c => q[ c ] + ( r[ c ] - q[ c ] ) * i / 24 + ( s[ c ] - q[ c ] ) * j / 24 ), [ d, across ] = b.spot( x, y ), end = d < b.long / 2 ? 0 : 1, out = end ? d - b.long : - d;
+					assert.ok( out > - 1 && out < long + 1 );
+					const [ steep, dip, off ] = fall[ end ], road = b.ends[ end ] - out * steep;
+					if ( Math.abs( across ) < b.half - 1 ) { assert.ok( h < road - 0.9, `${ own }: ${ ( h - road ).toFixed( 1 ) } m by the road ${ out.toFixed() } m off its end` ); seen[ end ] = Math.max( seen[ end ], h ); }
+					if ( dip && Math.abs( across - off ) < 1.4 ) assert.ok( h < b.ends[ end ] - out * dip - 0.8, `${ own }: in the walk ${ out.toFixed() } m off its end` );
+
+				}
+
+			}
+
+		}
+
+		assert.ok( seen.every( ( h, end ) => h > b.ends[ end ] - 2 ), `${ own }: ${ seen }` );
+
+	}
+
+} );
+
 test( 'a deck whose height is known keeps it, and the ramp beside it comes up to it', () => {
 
 	const pin = ( x ) => 30 + x * 0.01, way = ( line, more ) => ( { line, deck: true, level: 1, path: false, rail: false, width: 9, rise: 0, ...more } );

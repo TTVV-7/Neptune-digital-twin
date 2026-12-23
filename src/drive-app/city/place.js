@@ -2152,6 +2152,29 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// How steeply the roads go down off one of them, over the block its cables are held in, m for each m: the steepest of them. And a
+	// walk's between them, and how far that is from the middle, where there is one: the top of that block is under them all.
+	function fallOff( b, end ) {
+
+		let fall = null, dip = null, off = 0;
+		for ( const [ line, , cls, deck ] of roads ) {
+
+			if ( ! deck ) continue;
+			for ( let i = 0; i < deck.length; i ++ ) {
+
+				const [ d, s ] = b.spot( line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10 ), out = end ? d - b.long : - d;
+				if ( out < 8 || out > b.foot[ end ] + 8 || Math.abs( s ) > b.half ) continue;
+				const steep = Math.max( 0, ( b.ends[ end ] - deck[ i ] / 10 ) / out );
+				if ( cls === 'path' && Math.abs( s ) < 3 ) { dip = Math.max( dip ?? 0, steep ); off = s; } else if ( steep < 0.14 ) fall = Math.max( fall ?? 0, steep );
+
+			}
+
+		}
+
+		return [ + ( fall ?? 0.06 ).toFixed( 3 ), ...dip === null ? [] : [ + dip.toFixed( 3 ), + off.toFixed( 1 ) ] ];
+
+	}
+
 	// The hung bridges with a file of their own (TOWERS' `own`), from where their towers are, however much of one is in this square. Its
 	// streets, which come in pieces narrowed by the towers' legs and at heights of their own, are put level across and even in width
 	// from one side span's end to the other's, and a pick on it starts there.
@@ -2202,7 +2225,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const deck = [];
 			for ( let d = 0; d <= long + 10; d += 10 ) deck.push( [ d, + level( d ).toFixed( 2 ) ] );
 			suspended.push( { id: `bridge-${ suspended.length }`, name: [ ...deckNames.values() ].filter( n => n && test.test( n ) ).sort( ( a, b ) => a.length - b.length )[ 0 ] ?? '', code: true, own, side, lead, part: [ from, to ].map( Math.round ), wide: b.half,
-				line: [ ...place( 0, 0 ), ...place( long, 0 ) ].map( v => + v.toFixed( 1 ) ), length: Math.round( long ), towers: [ t0, t1 ].map( Math.round ), tower_top: b.top, deck } );
+				line: [ ...place( 0, 0 ), ...place( long, 0 ) ].map( v => + v.toFixed( 1 ) ), length: Math.round( long ), ...b.lanes && { fall: [ 0, 1 ].map( end => fallOff( b, end ) ) }, towers: [ t0, t1 ].map( Math.round ), tower_top: b.top, deck } );
 			// (What the map has standing on it, or for its ends: the bridge has its own.)
 			for ( const building of buildings ) {
 
