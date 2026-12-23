@@ -10,6 +10,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, test } from 'node:test';
 import vm from 'node:vm';
+import { createLoadingBests } from '../src/drive-app/city/loading-bests.js';
 import { LOADING_GAMES, loadingGame, runOk } from '../src/drive-app/loading-games.js';
 import { mergePlayers } from '../worker/drive/accounts.js';
 import { GAP, loadingBoard, postLoadingBest } from '../worker/drive/loading-bests.js';
@@ -246,5 +247,42 @@ describe( 'the Worker: /api/loading-best', () => {
 		assert.deepEqual( [ games.stack.me.score, games.odd.me.score, games.park.me.score, games.stack.total ], [ 18, 15, 4, 1 ] );
 
 	} );
+
+} );
+
+test( 'the page: told to wait, it waits, however many games end meanwhile; one that came in as others went up goes too', async t => {
+
+	t.mock.timers.enable( { apis: [ 'setTimeout', 'Date' ] } );
+	const settle = async () => { for ( let i = 0; i < 30; i ++ ) await new Promise( done => setImmediate( done ) ); };
+	const { fetch } = globalThis;
+	t.after( () => { globalThis.fetch = fetch; } );
+	const posted = [];
+	let busy = true, meanwhile = null;
+	globalThis.fetch = async ( address, options = {} ) => {
+
+		if ( options.method !== 'POST' ) return Response.json( { games: {} } );
+		const { game, score } = JSON.parse( options.body );
+		posted.push( [ game, score ] );
+		if ( busy ) return Response.json( { error: 'Too many scores', retryAfter: 5 }, { status: 429, headers: { 'Retry-After': '5' } } );
+		meanwhile?.();
+		meanwhile = null;
+		return Response.json( { game, best: score, rank: 1, total: 1, isNewBest: true } );
+
+	};
+	const load = { box: null, active: true, boards() {}, runs: [] };
+	createLoadingBests( { board: { player: { id: 'p', secret: 's' }, tell() {}, offer() {} }, visit: () => 'visit', load } );
+	const ended = ( game, score ) => load.told( { run: { game, score, seconds: 20 }, over: { game, score } } );
+	ended( 'stack', 5 );
+	await settle();
+	for ( const score of [ 6, 7, 8 ] ) { ended( 'stack', score ); await settle(); }
+	assert.deepEqual( posted, [ [ 'stack', 5 ] ] );
+	busy = false;
+	meanwhile = () => ended( 'park', 4 );
+	t.mock.timers.tick( 5000 );
+	await settle();
+	assert.deepEqual( posted.slice( 1 ), [ [ 'stack', 8 ] ] );
+	t.mock.timers.tick( 5500 );
+	await settle();
+	assert.deepEqual( posted.slice( 2 ), [ [ 'park', 4 ] ] );
 
 } );

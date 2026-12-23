@@ -59,7 +59,7 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 	for ( const [ index, [ line, width, kind, heights, walks, ramp, bored ] ] of city.roads.entries() ) {
 
 		// (A ramp up to a bridge stands on its own walls: build.js's. A tunnel: tunnels.js's.)
-		// (2: one with a model of its own.)
+		// (2: one with a model, or a shape, of its own.)
 		if ( ! heights || line.length < 4 || ramp || bored || walks === 2 ) continue;
 		// Its line, the length along it to each point, its deck's height there.
 		const pts = [], along = [ 0 ];

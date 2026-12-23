@@ -15,7 +15,7 @@ import { site } from './site-files.mjs';
 const avenue = [ [ 0, - 2000, 0, 2000 ], 14, 'major' ];
 const plaza = laid => [ laid, 40, - 300, 220, - 300, 220, 300, 40, 300 ];
 const city = laid => ( { size: [ 400, 400 ], roads: [ avenue ], lanes: {}, street: { plazas: [ plaza( laid ) ] } } );
-const area = sheet => { const p = sheet.position.list, up = sheet.normal.list; let sum = 0; for ( let i = 0, k = 0; i < sheet.position.length; i += 9, k += 12 ) if ( up[ k + 1 ] > 100 ) sum += Math.abs( ( p[ i + 3 ] - p[ i ] ) * ( p[ i + 8 ] - p[ i + 2 ] ) - ( p[ i + 6 ] - p[ i ] ) * ( p[ i + 5 ] - p[ i + 2 ] ) ) / 2; return sum; };
+const area = sheet => { const p = sheet.position.list, q = sheet.index.list; let sum = 0; for ( let t = 0; t < sheet.index.length; t += 3 ) { const [ a, b, c ] = [ q[ t ] * 3, q[ t + 1 ] * 3, q[ t + 2 ] * 3 ]; if ( ! sheet.side.list[ q[ t ] ] ) sum += Math.abs( ( p[ b ] - p[ a ] ) * ( p[ c + 2 ] - p[ a + 2 ] ) - ( p[ c ] - p[ a ] ) * ( p[ b + 2 ] - p[ a + 2 ] ) ) / 2; } return sum; };
 
 test( 'it\'s paved from the sidewalk\'s edge out, and not over the street', () => {
 
@@ -91,5 +91,27 @@ test( 'New York\'s are where they are', async () => {
 	// Father Duffy Square, under the red steps.
 	const inside = ( [ y, x ], ring ) => { let hit = false; for ( let i = 0, j = ring.length - 1; i < ring.length; j = i ++ ) if ( ( ring[ i ][ 0 ] > y ) !== ( ring[ j ][ 0 ] > y ) && x < ( ring[ j ][ 1 ] - ring[ i ][ 1 ] ) * ( y - ring[ i ][ 0 ] ) / ( ring[ j ][ 0 ] - ring[ i ][ 0 ] ) + ring[ i ][ 1 ] ) hit = ! hit; return hit; };
 	assert.ok( plazas.some( ring => inside( [ 40.7588, - 73.9852 ], ring ) ) );
+
+} );
+
+test( 'corners that meet are one point, lit by what\'s round it, and a kerb\'s face keeps its edge', () => {
+
+	const sheet = new Sheet( [ [ 'uv', 2 ] ] ), N = 20, at = ( x, y ) => [ x, x * 0.1, y, x, y ];
+	for ( let x = 0; x < N; x ++ ) for ( let y = 0; y < N; y ++ ) sheet.fan( [ at( x, y ), at( x + 1, y ), at( x + 1, y + 1 ), at( x, y + 1 ) ] );
+	assert.equal( sheet.position.length / 3, ( N + 1 ) ** 2 );
+	// (The face down from its edge: points of its own there.)
+	for ( let y = 0; y < N; y ++ ) sheet.fan( [ at( 0, y ), at( 0, y + 1 ), [ 0, - 1, y + 1, 0, y + 1 ], [ 0, - 1, y, 0, y ] ], [ - 1, 0 ] );
+	assert.equal( sheet.position.length / 3, ( N + 1 ) ** 2 + ( N + 1 ) * 2 );
+	// Nothing alike in place but not in the rest is joined.
+	sheet.tri( [ 5, 0.5, 5, 90, 90 ], at( 6, 5 ), at( 6, 6 ) );
+	assert.equal( sheet.position.length / 3, ( N + 1 ) ** 2 + ( N + 1 ) * 2 + 1 );
+	const { attributes, index } = sheet.mesh( null, 'x' ).geometry;
+	assert.equal( index.count, ( N * N * 2 + N * 2 + 1 ) * 3 );
+	for ( let i = 0; i < attributes.normal.count; i ++ ) {
+
+		const flat = i < ( N + 1 ) ** 2 || i === attributes.normal.count - 1;
+		assert.ok( flat ? attributes.normal.getY( i ) > 0.98 : attributes.normal.getX( i ) < - 0.99, `point ${ i }` );
+
+	}
 
 } );
