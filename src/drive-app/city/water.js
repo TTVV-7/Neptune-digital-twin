@@ -412,7 +412,7 @@ export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt 
 		let widest = 0;
 		for ( let i = 0; i < out.length; i += 7 ) if ( out[ i ] > widest ) widest = out[ i ];
 		const [ lat, lon ] = city.data.origin ?? [ 49, 0 ];
-		[ 'waterDeep', 'waterShallow', 'waterBed' ].forEach( ( key, i ) => shared[ key ].value.setHex( waterLook( lat, lon, widest < 160 )[ i ] ) );
+		[ 'waterDeep', 'waterShallow', 'waterBed' ].forEach( ( key, i ) => shared[ key ].value.setHex( ( city.data.water ?? waterLook( lat, lon, widest < 160 ) )[ i ] ) );
 
 	}
 

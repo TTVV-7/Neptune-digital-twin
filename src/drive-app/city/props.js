@@ -38,7 +38,7 @@ const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress', 'ginkgo', 'zelkova', 'bonsai', 'royal', 'coconut', 'banyan', 'ashoka' ];
+const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress', 'ginkgo', 'zelkova', 'bonsai', 'royal', 'coconut', 'banyan', 'ashoka', 'juniper' ];
 // More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
 // (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
 // broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
@@ -62,6 +62,8 @@ const VARIANTS = {
 	coconut: { from: 'palm', wide: 1, tall: 0.75 },
 	banyan: { from: 'maple', wide: 1.9, tall: 1.2, leaves: [ 0.06, 0.14, 0.035 ], bark: [ 0.2, 0.17, 0.14 ] },
 	ashoka: { from: 'cedar', wide: 0.3, tall: 0.5, leaves: [ 0.06, 0.13, 0.03 ] },
+	// Dry country's (wonders.js).
+	juniper: { from: 'maple', wide: 0.5, tall: 0.36, leaves: [ 0.06, 0.09, 0.045 ], bark: [ 0.16, 0.12, 0.09 ] },
 };
 // The cone-shaped ones (their sizes are a fir's).
 const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
@@ -178,7 +180,7 @@ export async function loadTrees( cityFile ) {
 
 // Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
-const TALL = { ...Object.fromEntries( TREE ), linden: 9.8, plane: 9.8, palm: PALM_HEIGHT, jacaranda: 9 };
+const TALL = { ...Object.fromEntries( TREE ), linden: 9.8, plane: 9.8, palm: PALM_HEIGHT, jacaranda: 9, juniper: 3.6 };
 for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.from ] * v.tall;
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
@@ -203,12 +205,13 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const placed = {};
 	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
 	// (Nor in the clear strip mown beside a highway, so cars that leave it don't meet a trunk.)
+	const views = [ ...city.landmarks ?? [], ...city.views ?? [] ];
 	const WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
 		// (Nor anything on a landmark's own ground.)
 		if ( inYard( city.landmarks, east, north ) ) return;
-		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( city.landmarks, east, north ) || verge( east, north ) ) ) return;
+		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( views, east, north ) || verge( east, north ) ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
 		if ( ! spot ) return;
@@ -347,11 +350,22 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
-		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+		// (`look.fill`: a city whose trees are mapped in some streets only has them made up in the others.)
+		const cells = new Map(), cellOf = ( e, n ) => Math.floor( e / 30 ) * 8192 + Math.floor( n / 30 );
+		if ( look.fill ) each( props.tree, ( e, n ) => cells.set( cellOf( e, n ), ( cells.get( cellOf( e, n ) ) ?? 0 ) + 1 ) );
+		const wooded = line => {
+
+			let seen = 0, asked = 0;
+			for ( let i = 0; i + 3 < line.length; i += 2 ) for ( let k = 0, steps = Math.max( 1, Math.round( Math.hypot( line[ i + 2 ] - line[ i ], line[ i + 3 ] - line[ i + 1 ] ) / 300 ) ); k < steps; k ++, asked ++ ) seen += cells.has( cellOf( ( line[ i ] + ( line[ i + 2 ] - line[ i ] ) * k / steps ) / 10, ( line[ i + 1 ] + ( line[ i + 3 ] - line[ i + 1 ] ) * k / steps ) / 10 ) ) ? 1 : 0;
+			return seen > asked * 0.4;
+
+		};
+		if ( ! streetTrees && ! city.trees && look.gap && ( look.fill || mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
 			if ( ! own && hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
+			if ( look.fill && wooded( line ) ) return;
 			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
@@ -381,8 +395,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	yield;
 	const lampOf = ( e, n ) => character ? lampFor( character.lampAt( e, n ), e, n ) : 'lamp';
 	each( props.lamp, kerb( ( e, n ) => put( lampOf( e, n ), e, n, toward( e, n ) ) ) );
-	streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( lampOf( e, n ), e, n, heading ); }, character );
-	highwayLamps( city, props, ( e, n, heading ) => { if ( ! roadsNear( e, n, 0.3 ) ) put( 'lamp_cobra', e, n, heading, 1.5 ); } );
+	if ( ! city.calm ) streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( lampOf( e, n ), e, n, heading ); }, character );
+	if ( ! city.calm ) highwayLamps( city, props, ( e, n, heading ) => { if ( ! roadsNear( e, n, 0.3 ) ) put( 'lamp_cobra', e, n, heading, 1.5 ); } );
 	const lamps = [];
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
@@ -750,6 +764,10 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 		snow: { rock: 2200 },
 		crop: {},
 	};
+	// (A wonder's own country, wonders.js: how thickly each grows there, nothing on its cliffs, and its stones' colour.)
+	for ( const [ kind, own ] of Object.entries( look.wild ?? {} ) ) WILD[ kind ] = { ...WILD[ kind ], ...own };
+	const heights = look.cliffs ? city.ground.heights : null, bush = look.bush ?? 'shrub';
+	const cliff = ( r, c ) => heights && Math.hypot( heights[ r * columns + Math.min( columns - 1, c + 1 ) ] - heights[ r * columns + Math.max( 0, c - 1 ) ], heights[ Math.min( rows - 1, r + 1 ) * columns + c ] - heights[ Math.max( 0, r - 1 ) * columns + c ] ) > look.cliffs * 2 * spacing;
 	const wild = names.map( name => WILD[ name ] ?? null );
 	// No more of each than the computer draws well: thinned evenly over the whole place, so a big
 	// forest is a sparser one, not one that stops half way down.
@@ -765,6 +783,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 		const w = wild[ kinds[ r * columns + c ] ];
 		if ( w ) {
 
+			if ( cliff( r, c ) ) continue;
 			const some = ( what, fn ) => {
 
 				if ( ! w[ what ] ) return;
@@ -787,7 +806,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 				count ++;
 
 			} );
-			some( 'shrub', ( e, n ) => put( 'shrub', e, n, random() * 6.28, 0.7 + random() * 0.8, true ) );
+			some( 'shrub', ( e, n ) => put( bush, e, n, random() * 6.28, 0.7 + random() * 0.8, true ) );
 			some( 'grass', ( e, n ) => put( 'grass', e, n, random() * 6.28, 0.7 + random() * 0.7, false ) );
 			some( 'rock', ( e, n ) => put( 'rock', e, n, random() * 6.28, 0.35 + random() ** 2.2 * 2.6, true ) );
 			continue;

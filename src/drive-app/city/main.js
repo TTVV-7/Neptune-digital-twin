@@ -1,4 +1,4 @@
-import { BasicShadowMap, Box3, Color, Fog, Group, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { BasicShadowMap, Box3, Color, Fog, Frustum, Group, Matrix4, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -95,6 +95,10 @@ import { turnThings } from './turning.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { closing, hazeSun, heightHaze } from './haze.js';
+import { buildWonder, loadWonder } from './wonder-land.js';
+import { buildSights } from './wonder-sights.js';
+import { buildWoods } from './wonder-woods.js';
+import { bestStart, heightIn, opened, wonderOf } from './wonders.js';
 import { softShadows } from './soft-shadows.js';
 import { updateWind } from './wind.js';
 import { buildGrass } from './grass.js';
@@ -337,8 +341,19 @@ const view = {
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
 let skyline = null, farLand = null, skylineOff = false;
+// A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
+let wonder = null;
+const viewCone = new Frustum(), viewWay = new Matrix4();
+const CLEAR = 46000;
+function clearAir( on ) {
+
+	if ( on ) closing.set( 0, CLEAR / DRAW_RANGE ** 2 ); else closing.set( 1, 1 );
+	const far = on ? 70000 : 30000;
+	if ( camera.far !== far ) { camera.far = far; camera.updateProjectionMatrix(); }
+
+}
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
-const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
+const grounds = () => city ? [ city.colliders, ...outskirts ? outskirts.colliders() : [], ...wonder?.sights ? [ wonder.sights.solid ] : [] ] : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -572,7 +587,7 @@ function animals( dt, here, tide ) {
 	if ( ! wildlife ) {
 
 		const [ lat, lon ] = city.data.origin;
-		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry }, land: landOf( city, () => outskirts ), small: touch, ready: mesh => arrivals.ready( mesh, breath ).catch( () => {} ), onSpot( name, found, of ) {
+		wildlife = startWildlife( { place: { lat, lon, raised: city.data.raised, dry: city.data.dry, farms: ! city.data.wonder }, land: landOf( city, () => outskirts ), small: touch, ready: mesh => arrivals.ready( mesh, breath ).catch( () => {} ), onSpot( name, found, of ) {
 
 			const said = `Spotted: ${ name } · ${ found } of ${ of }`;
 			if ( driver.active ) driver.payTricks( [ { name: said, points: 150 } ], { boost: false } );
@@ -877,6 +892,9 @@ function placeSpec() {
 	const query = new URLSearchParams( location.search );
 	const at = query.get( 'place' )?.split( ',' ).map( Number );
 	if ( ! at || at.length !== 2 || ! at.every( Number.isFinite ) || Math.abs( at[ 0 ] ) > 85 ) return null;
+	// (A famous sight in the country: from where it's best seen. Not on the way back to a spot left before.)
+	const best = ! query.get( 'at' ) && bestStart( at );
+	if ( best ) at.splice( 0, 2, ...best );
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
 	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
@@ -960,7 +978,7 @@ async function openCity( id, { hold = false } = {} ) {
 		};
 
 		// (What the background couldn't shape is shaped here.)
-		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); return null; } ) ?? null;
+		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); if ( touch ) stopMaking(); return null; } ) ?? null;
 		let data, from = 'listed', shopsComing = null, shapes = null;
 		if ( spec.place ) {
 
@@ -977,7 +995,7 @@ async function openCity( id, { hold = false } = {} ) {
 				made = await make().catch( err => {
 
 					// (The map's servers or the line had a bad moment: all of it once more, before saying it won't open.)
-					if ( err.noWorker || ! navigator.onLine ) throw err;
+					if ( err.noWorker || err.message === 'stopped' || ! navigator.onLine ) throw err;
 					console.warn( 'City Drive: the map again', err.message );
 					waiting.heard();
 					return make();
@@ -1021,7 +1039,11 @@ async function openCity( id, { hold = false } = {} ) {
 		outskirts = null;
 		skyline?.dispose();
 		skyline = farLand = null;
-		closing.set( 1, 1 );
+		wonder?.dispose();
+		wonder = null;
+		clearAir( false );
+		// (Its country out to the horizon, asked for now, set round it below.)
+		const country = data.wonder && params.get( 'far' ) !== '0' ? loadWonder( wonderOf( data.wonder ), { small: touch } ).catch( err => { console.warn( 'City Drive: no country round it', err ); return null; } ) : null;
 		wildlife?.dispose();
 		wildlife = null;
 		if ( city ) {
@@ -1249,7 +1271,26 @@ async function openCity( id, { hold = false } = {} ) {
 		drawnBeyond( false );
 		hillsFor = built;
 		// (A built place's come when they come: nobody waits for them. ?far=0 for none.)
-		if ( spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
+		const land = await country;
+		if ( land ) {
+
+			const H = data.size[ 0 ] / 2;
+			wonder = buildWonder( land, { city: data, toward: facadeSun, anisotropy: touch ? 2 : 8, range: () => DRAW_RANGE,
+				squares: () => [ { dx: 0, dy: 0, half: H }, ...( outskirts?.shown ?? [] ).map( s => ( { dx: s.dx, dy: s.dy, half: outskirts.side / 2 } ) ) ] } );
+			wonder.shadeNow();
+			built.group.add( wonder.group );
+			const { near, wonder: which, more } = land;
+			const sphinx = which.id === 'giza' ? await fetch( '/cities/wonders/giza-sphinx.gz' ).then( res => res.arrayBuffer() ).then( opened ).catch( () => null ) : null;
+			wonder.sights = buildSights( which, { offset: wonder.offset, heightAt: ( e, n ) => heightIn( near, e, n ), data: { ...more, sphinx } } );
+			built.group.add( wonder.sights.group );
+			wonder.sights.group.updateMatrixWorld( true );
+			if ( which.woods && ! touch ) built.group.add( buildWoods( which, land, wonder ) );
+			useFastRaycast( wonder.sights.solid );
+			clearAir( true );
+			drawnBeyond( true );
+
+		}
+		if ( ! land && spec.place && params.get( 'far' ) !== '0' ) placeFar( data, { decode: elevationPicture, spacing: touch ? 300 : 200 } ).then( far => {
 
 			if ( ! far || hillsFor !== built ) return;
 			built.group.add( buildFar( far, { haze: AIR, // (Wet winters bring it lower on the rain coast.)
@@ -1282,6 +1323,9 @@ async function openCity( id, { hold = false } = {} ) {
 			const [ kinds, streetTrees, woods ] = await Promise.all( [ loadProps(), asked?.trees ?? null, asked && trees ? realTrees( data.region, data ) : null ] );
 			if ( woods ) data.woods = woods;
 			outskirtProps = kinds;
+			// (Stones of the country's own rock: wonders.js.)
+			const stone = lookOf( spec ).stone;
+			if ( stone ) kinds.rock?.[ 0 ].material.color.setHex( stone );
 			// (Nothing tall under a railway up on its structure: elevated.js.)
 			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
 			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), low: kerbside( data ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
@@ -1482,7 +1526,7 @@ async function openCity( id, { hold = false } = {} ) {
 				// ready (skyline-files.js). ?skyline=0 leaves them out; ?skyline=1 has them anywhere on a computer, from
 				// the map's own building tiles, megabytes a player isn't asked to load.
 				const [ lat0, lon0 ] = data.origin, asked = new URLSearchParams( location.search ).get( 'skyline' );
-				const farBlocks = asked === '0' || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
+				const farBlocks = asked === '0' || data.wonder || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
 				if ( farBlocks || asked === '1' && ! touch ) {
 
 					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
@@ -1507,7 +1551,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) + ( wonder ? ' · Ground colours: contains modified Copernicus Sentinel data 2025-2026' : '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -1912,13 +1956,14 @@ const drawTo = ( near, far ) => {
 	DRAW_RANGE = far;
 	fogBase.near = scene.fog.near = near;
 	fogBase.far = scene.fog.far = far;
+	if ( wonder ) clearAir( true );
 
 };
 // The far city's plain blocks (skyline.js), with the haze that lets them be seen.
 function showSkyline( on ) {
 
 	skylineOff = ! on;
-	if ( ! skyline ) return;
+	if ( ! skyline || wonder ) return;
 	skyline.off = skylineOff;
 	if ( on ) closing.set( 0.68, skyline.reach / DRAW_RANGE );
 	else closing.set( 1, 1 );
@@ -2241,6 +2286,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
+	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
