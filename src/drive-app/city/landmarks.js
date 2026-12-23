@@ -51,6 +51,11 @@ export const ICONS = [
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
+	// Rio's, Toronto's, Mexico City's and Buenos Aires's (scripts/blender/rio.py, toronto.py, mexico.py, buenos-aires.py).
+	'arcos-da-lapa', 'biblioteca-nacional', 'candelaria', 'catedral-rio', 'central-do-brasil', 'copacabana-palace', 'ilha-fiscal', 'mac-niteroi', 'maracana', 'museu-do-amanha', 'petrobras', 'posto', 'rio-star', 'sambadromo', 'sambadromo-praca', 'sambadromo-setor', 'sugarloaf-cable', 'theatro-municipal',
+	'casa-loma', 'gooderham-building', 'ocad', 'old-city-hall', 'ontario-legislature', 'princes-gates', 'roy-thomson-hall', 'royal-ontario-museum', 'royal-york', 'st-james-cathedral', 'st-lawrence-market', 'toronto-arena', 'toronto-city-hall', 'toronto-stadium', 'union-station',
+	'angel-independencia', 'bandera-zocalo', 'basilica-guadalupe', 'bellas-artes', 'caballito', 'castillo-chapultepec', 'catedral-mexico', 'diana-cazadora', 'estela-de-luz', 'monumento-revolucion', 'museo-soumaya', 'palacio-nacional', 'palacio-postal', 'torre-latinoamericana', 'torre-mayor', 'torre-reforma', 'torre-reforma-510',
+	'aguas-corrientes', 'bombonera', 'cabildo', 'caminito', 'casa-rosada', 'catedral-buenos-aires', 'congreso', 'facultad-derecho', 'floralis-generica', 'kavanagh', 'obelisco', 'palacio-barolo', 'palacio-libertad', 'planetario', 'puente-de-la-mujer', 'teatro-colon', 'torre-monumental',
 	// Dubai's (scripts/blender/dubai.py).
 	'ain-dubai', 'atlantis', 'burj-al-arab', 'burj-khalifa', 'cayan-tower', 'difc-gate', 'dubai-frame', 'dubai-opera', 'emirates-towers', 'jumeirah-mosque', 'marriott-marquis', 'museum-of-the-future', 'one-zaabeel',
 	'bank-of-china', 'ifc2', 'icc', 'central-plaza', 'hk-convention-centre', 'the-center', 'jardine-house', 'hopewell-centre', 'lippo-centre', 'hsbc-building', 'old-supreme-court', 'hk-wheel', 'tst-clock-tower', 'hk-cultural-centre', 'hk-space-museum', 'peak-tower',
