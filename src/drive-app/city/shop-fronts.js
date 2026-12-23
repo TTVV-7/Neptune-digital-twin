@@ -97,6 +97,8 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 		// (Small old buildings in a city's middle count as houses by their shape: a house among six
 		// shops and more is one with a shop under it.)
 		if ( f.house && ( f.area < 25 || shopsNear( f.p[ 0 ].x, f.p[ 0 ].y, 45 ).length < 6 ) ) return;
+		// (A whole city's: one with no shop near gets none, so its walls needn't be looked at.)
+		if ( shops && reach === Infinity && ! shopsNear( f.p[ 0 ].x, f.p[ 0 ].y, 55 + Math.max( ...f.p.map( q => q.distanceTo( f.p[ 0 ] ) ) ) ).length ) return;
 		for ( let j = 0; j < f.p.length; j ++ ) {
 
 			const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ];
