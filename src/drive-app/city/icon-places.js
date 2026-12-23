@@ -98,6 +98,7 @@ export const ICON_PLACES = [
 	{ id: 'musee-dorsay', lat: 48.859947, lon: 2.3265, far: 170, reach: 95, heading: 24.5, size: [ 80, 190 ], clear: [ - 40, - 95, 40, 95 ], stand: [ 51, - 120, 38, 10 ], open: 10, flat: true },
 	{ id: 'saint-sulpice', lat: 48.851006, lon: 2.334886, far: 150, reach: 62, heading: 83.5, size: [ 124, 60 ], clear: [ - 62, - 30, 62, 30 ], stand: [ - 161, - 51 ], open: 10, flat: true },
 	{ id: 'palais-de-chaillot', lat: 48.86236, lon: 2.288145, far: 220, reach: 190, heading: 133.4, size: [ 135, 440 ], clear: [ - 26, - 110, 30, 110 ], stand: [ - 85, - 8, 0, 0 ], open: 16, summit: true },
+	{ id: 'luxembourg', lat: 48.848558, lon: 2.337109, far: 200, reach: 80, heading: 2, size: [ 152, 120 ], clear: [ - 77, - 62, 77, 61 ], stand: [ - 165, - 30, - 60, 14 ], open: 26, flat: true },
 	{ id: 'institut-de-france', lat: 48.857264, lon: 2.336992, far: 150, reach: 100, heading: 19.2, size: [ 175, 180 ], clear: [ - 20, 21, - 14, 33 ], stand: [ 62, 80, 5, 0 ], open: 12, summit: true },
 	{ id: 'pont-alexandre-iii', lat: 48.863699, lon: 2.313552, far: 200, reach: 30, heading: 4.5, size: [ 156, 54 ], clear: [ - 78, - 30, 70, 30 ], stand: [ - 108, 4, 0, 4 ], deck: [ 74, 9.8, 20, 8.2, 7.8 ] },
 	// Tokyo (models: scripts/blender/tokyo.py).
@@ -328,6 +329,9 @@ export const ICON_PLACES = [
 	{ id: 'plaza-de-espana', lat: 37.377286, lon: - 5.98636, far: 260, reach: 172, heading: 64.5, size: [ 210, 344 ], clear: [ - 122, - 175, 94, 175 ], stand: [ - 183, 0 ], flat: true, yard: [ - 175, - 140, 40, 140 ], most: 30000, open: 18 },
 	{ id: 'seville-cathedral', lat: 37.385917, lon: - 5.993149, far: 170, reach: 82, heading: 85, size: [ 138, 163 ], clear: [ - 70, - 84, 73, 83 ], stand: [ 60, 173, - 30, 0 ], most: 30000 },
 	{ id: 'torre-del-oro', lat: 37.382404, lon: - 5.996313, far: 130, reach: 9, heading: 60, size: [ 16, 16 ], stand: [ 87, 60 ], open: 12 },
+	{ id: 'castello-sforzesco', lat: 45.470326, lon: 9.179613, far: 300, reach: 110, heading: 137.1, size: [ 206, 224 ], clear: [ - 102, - 112, 103, 112 ], stand: [ 190, 6, 90, 6 ], flat: true, open: 30 },
+	{ id: 'setas', lat: 37.39312, lon: - 5.991727, far: 200, reach: 45, heading: 82, size: [ 86, 106 ], clear: [ - 47, - 77, 40, 30 ], stand: [ 85, 71.5, 0, - 20 ], flat: true, open: 24 },
+	{ id: 'belem-tower', lat: 38.6916, lon: - 9.215908, far: 220, reach: 18, heading: 9.3, size: [ 42, 26 ], clear: [ - 22, - 15, 23, 12 ], stand: [ 61, 112, 0, 0 ], open: 16 },
 	{ id: 'pisa-cathedral', lat: 43.723287, lon: 10.395709, far: 150, reach: 51, heading: 91, size: [ 102, 73 ], clear: [ - 53, - 39, 51, 39 ], stand: [ - 90, 4 ], open: 14 },
 	{ id: 'pisa-baptistery', lat: 43.723267, lon: 10.394197, far: 120, reach: 21, heading: 91, size: [ 41, 41 ], stand: [ 148, 86 ], open: 14 },
 	{ id: 'st-basils', lat: 55.752519, lon: 37.62308, far: 220, reach: 26, heading: 55.5, size: [ 48, 48 ], clear: [ - 27, - 26, 27, 27 ], stand: [ - 54, - 197 ], open: 20 },

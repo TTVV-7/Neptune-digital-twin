@@ -41,7 +41,7 @@ export const ICONS = [
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
-	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
+	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'luxembourg', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
 	// Mumbai's and Delhi's (scripts/blender/india.py).
@@ -60,7 +60,7 @@ export const ICONS = [
 	'rialto', 'salute', 'ecole-militaire', 'palacio-real',
 	'cologne-cathedral', 'frauenkirche', 'munich-rathaus', 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis', 'brussels-town-hall', 'brussels-cathedral', 'guild-houses', 'marmorkirken',
 	'copenhagen-city-hall', 'rosenborg', 'christiansborg', 'stockholm-city-hall', 'stockholm-palace', 'scott-monument', 'balmoral', 'st-giles', 'edinburgh-castle', 'st-marys-krakow', 'cloth-hall', 'krakow-tower', 'wawel',
-	'palace-of-culture', 'warsaw-castle', 'sigismund-column', 'clerigos', 'dom-luis-bridge', 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'pisa-cathedral', 'pisa-baptistery', 'st-basils', 'spasskaya-tower', 'gum', 'christ-the-saviour', 'historical-museum', 'kremlin-wall',
+	'palace-of-culture', 'warsaw-castle', 'sigismund-column', 'clerigos', 'dom-luis-bridge', 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'setas', 'belem-tower', 'castello-sforzesco', 'pisa-cathedral', 'pisa-baptistery', 'st-basils', 'spasskaya-tower', 'gum', 'christ-the-saviour', 'historical-museum', 'kremlin-wall',
 	'st-isaacs', 'saviour-on-blood', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul', 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge',
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
 	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera', 'wien-rathaus', 'matthias-church', 'fishermans-bastion',
