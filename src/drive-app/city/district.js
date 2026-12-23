@@ -261,7 +261,7 @@ function makeBuildingTest( footprints ) {
 		f.box = [ x0, y0, x1, y1 ];
 		for ( let x = Math.floor( x0 / 40 ); x <= Math.floor( x1 / 40 ); x ++ ) for ( let y = Math.floor( y0 / 40 ); y <= Math.floor( y1 / 40 ); y ++ ) {
 
-			const key = `${ x },${ y }`;
+			const key = x * 65536 + y;
 			if ( ! grid.has( key ) ) grid.set( key, [] );
 			grid.get( key ).push( f );
 
@@ -271,13 +271,12 @@ function makeBuildingTest( footprints ) {
 
 	return ( x, y, but = null, margin = 0 ) => {
 
-		const list = grid.get( `${ Math.floor( x / 40 ) },${ Math.floor( y / 40 ) }` );
+		const list = grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) );
 		if ( ! list ) return false;
 		for ( const f of list ) {
 
-			if ( f === but ) continue;
-			const [ x0, y0, x1, y1 ] = f.box;
-			if ( x < x0 - margin || x > x1 + margin || y < y0 - margin || y > y1 + margin ) continue;
+			const { box } = f;
+			if ( x < box[ 0 ] - margin || x > box[ 2 ] + margin || y < box[ 1 ] - margin || y > box[ 3 ] + margin || f === but ) continue;
 			if ( margin || inside( f.p, x, y ) ) return true;
 
 		}
@@ -292,15 +291,16 @@ function makeBuildingTest( footprints ) {
  * @param extras make-extras.py's file
  * @param at the ground's height at (east, north)
  * @param footprints build.js's footprints (`house` ones get a yard)
- * @param shopBy (east, north) => true right before a shop, crooked place.js's (flowerbeds.js)
+ * @param crooked place.js's (flowerbeds.js)
  * @param skip (east, north) => true where nothing should be put (the hand-made block)
  * @param roadsNear (east, north) => true on or by a road (build.js's roadGrid)
  * @param nearestRoad build.js's roadIndex
+ * @param shop (east, north) => true right before a shop (shops.js's `before`)
  */
 export const buildDistrict = ( ...args ) => whole( districtParts( ...args ) );
 
 // The same, a part at a time (slices.js).
-export function* districtParts( extras, at, footprints, { crooked = null, shopBy = null, skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad } = {} ) {
+export function* districtParts( extras, at, footprints, { crooked = null, skip = null, roadsNear = () => false, nearestRoad = () => null, nearestStreet = nearestRoad, shop = null } = {} ) {
 
 	const colliders = new Group();
 	colliders.name = 'district';
@@ -576,7 +576,7 @@ export function* districtParts( extras, at, footprints, { crooked = null, shopBy
 
 		if ( ++ turn % 8 === 0 ) yield;
 		if ( f.laid ) paving.push( ...f.laid );
-		for ( const [ x, y, foot, heading, thick, tall, length ] of f.hedges ?? [] ) if ( ! shopBy?.( x, y ) && ! roadsNear( x, y ) && ! built( x, y, null, 0.2 ) ) panel( 'hedge', x, foot - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15, length, pick( FENCE_STYLES.hedge.colours, f.index, 19 ) );
+		for ( const [ x, y, foot, heading, thick, tall, length ] of f.hedges ?? [] ) if ( ! shop?.( x, y ) && ! roadsNear( x, y ) && ! built( x, y, null, 0.2 ) ) panel( 'hedge', x, foot - 0.15, y, heading + Math.PI / 2, thick, tall + 0.15, length, pick( FENCE_STYLES.hedge.colours, f.index, 19 ) );
 		if ( ! f.house || f.area < 45 || f.area > 420 ) continue;
 		const c = f.p.reduce( ( m, v ) => m.add( v ), new Vector2() ).divideScalar( f.p.length );
 		if ( skip?.( c.x, c.y ) ) continue;
@@ -634,10 +634,12 @@ export function* districtParts( extras, at, footprints, { crooked = null, shopBy
 		const stoop = 0.3 + hash( id, 2 ) * 0.45;
 		const trim = pick( [ 0xe9e6dc, 0xd9d4c6, 0x8a6b4a, 0xb9b6ad ], id, 3 );
 		const [ sx, sy ] = spot( front + 0.6, door );
-		if ( plainFront ) box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
+		// (None before a shop on its ground floor.)
+		const trade = !! shop?.( sx, sy );
+		if ( ! trade && plainFront ) box.add( sx, g - 0.3, sy, heading, 0, 1.7, stoop + 0.3, 1.2, trim );
 		const [ tx, ty ] = spot( front + 1.4, door );
-		if ( plainFront && depth > 2 ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
-		if ( plainFront && hash( id, 4 ) < 0.38 && depth > 2.4 ) {
+		if ( depth > 2 && ! trade && plainFront ) box.add( tx, at( tx, ty ) - 0.3, ty, heading, 0, 1.3, stoop * 0.5 + 0.3, 0.5, trim );
+		if ( hash( id, 4 ) < 0.38 && depth > 2.4 && ! trade && plainFront ) {
 
 			const wide = 2.6 + hash( id, 5 ) * Math.min( 3, half );
 			const [ px, py ] = spot( front + 0.8, door );
