@@ -19,7 +19,23 @@ const STONE = {
 	cast: [ 3, 60, 0.1, 0.02, 0.2 ],
 	hc_concrete: [ 3.6, 3.2, 0.14, 0.03, 0.14 ],
 	pier: [ 1.5, 60, 0.12, 0.02, 0.24 ],
+	ashlar: [ 0.62, 1.5, 0.12, 0.045, 0.22 ],
+	brickwork: [ 0.085, 0.24, 0.3, 0.14, 0.24 ],
+	weathered: [ 9, 90, 0, 0, 0.24 ],
+	tiles: [ 0.34, 0.24, 0.2, 0.12, 0.26 ],
 };
+// The European ones' materials are named by building and part ("hs_stone"): what each part's made of.
+const PARTS = [
+	[ /^(stone\d?|pale|wall|base|front|old|quoin|inner)$/, 'ashlar' ],
+	[ /^(brick\d?)$/, 'brickwork' ],
+	[ /^(trim|shade|carved|white|cream|relief|frieze|rose|plaster|wash\d?|buff|sand|pink|lead|slate|roof|copper|louvre|mansard|rock)$/, 'weathered' ],
+	[ /^(tile\d?)$/, 'tiles' ],
+	[ /^marble$/, 'marble' ],
+	[ /^granite$/, 'granite' ],
+];
+const made = name => name in STONE ? name : PARTS.find( ( [ part ] ) => part.test( name.replace( /^[a-z]+_/, '' ) ) )?.[ 1 ];
+// (Their windows: the sky in old glass, uneven, not a black hole.)
+const isPane = ( { name, metalness } ) => /^[a-z]+_(pane|dark)$/.test( name ) && metalness >= 0.2;
 
 const VERTEX = `
 varying vec3 vStonePlace;
@@ -57,9 +73,35 @@ const LAID = `
 }
 `;
 
+const PANE = `
+{
+	vec3 face = abs( vStoneFace );
+	vec2 at = vec2( face.x > face.z ? vStonePlace.z : vStonePlace.x, vStonePlace.y );
+	float sheen = stoneNoise( at * vec2( 0.55, 0.3 ) + 5.0 ) * 0.65 + stoneNoise( at * vec2( 1.9, 0.8 ) ) * 0.35;
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.165, 0.2 ), 0.6 ) * ( 0.55 + 1.1 * sheen );
+}
+`;
+
 export function lay( material ) {
 
-	const look = STONE[ material.name ];
+	if ( isPane( material ) && ! material.userData.laid ) {
+
+		material.userData.laid = true;
+		material.roughness = 0.14;
+		material.onBeforeCompile = shader => {
+
+			shader.uniforms.stoneBlock = { value: [ 1, 1 ] };
+			shader.uniforms.stoneLook = { value: [ 0, 0, 0 ] };
+			shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
+			shader.fragmentShader = FRAGMENT + shader.fragmentShader.replace( '#include <color_fragment>', `#include <color_fragment>\n${ PANE }` );
+
+		};
+		material.customProgramCacheKey = () => 'landmark-pane';
+		return material;
+
+	}
+
+	const look = STONE[ made( material.name ) ];
 	if ( ! look || material.userData.laid ) return material;
 	material.userData.laid = true;
 	material.onBeforeCompile = shader => {

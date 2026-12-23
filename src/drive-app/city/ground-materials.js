@@ -407,8 +407,8 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 		if ( laidCount > 0 || laidCity > 0.5 ) {
 			// (A street laid with its own brick or stone, or a whole city: laid-streets.js.)
 			float laid = laidCount > 0 ? laidAt( at ) : 0.0;
-			if ( laid < 0.5 ) { laid = laidCity; laidFrame = vec2( along, out_ ); }
-			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
+			if ( abs( laid ) < 0.5 ) { laid = laidCity; laidFrame = vec2( along, out_ ); }
+			if ( abs( laid ) > 0.5 ) { c = gLit( laidLook( abs( laid ), at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
 		}
 		c *= 0.80 + 0.32 * stain;
 		// Old gum and drips, and cracks from slab to slab.
@@ -532,6 +532,11 @@ varying vec3 vSlope;`,
 			float own = gHash( cell );
 			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
+			if ( laidCount > 0 && abs( up.y ) >= 0.4 ) {
+				// (A square laid as the streets round it are: laid-streets.js.)
+				float laid = laidAt( at );
+				if ( laid > 2.5 ) slab = laidSquare( laid, at, px ) * mix( 1.0, tile.r * 2.0, 0.7 );
+			}
 			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
 			if ( laidCity > 0.5 ) { laidFrame = bay + vec2( 0.0, 2000.4 ); slab = laidLook( laidCity, at, px ) * 2.0 * tile.r * ( 0.84 + 0.13 * n2 + 0.12 * n3 ); }
 			// A quay's wall: courses of cut stone, green and dark near the water.

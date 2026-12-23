@@ -9,6 +9,7 @@
 import { planTokyo } from './tokyo-plan.js';
 import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
+import { planRome } from './rome-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
 import { planAmericas } from './americas-plan.js';
@@ -27,7 +28,7 @@ export const KERBS = {
 	nyc: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
-	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 	// (miami-plan.js's.)
@@ -48,6 +49,8 @@ export const KERBS = {
 	dubai: { beside: 'asia', plan: planAsia, corner: [ [ 'dxbstop', 0.12, 12, 1.6, 2.6, 3.4 ] ], along: [ [ [ 'dxbtrough' ], 0.22, 0.8, 1.5, 2.6, 8 ], [ [ 'parasol1', 'parasol2', 'parasol3' ], 0.08, 2.4, 1.5, 4.2, 8 ], [ [ 'vespas1' ], 0.05, 1.05, 1.4, 2, 5, 12 ] ] },
 	// (london-plan.js's. plates: the streets' names, on the walls at so many of the corners.)
 	london: { beside: 'london', plan: planLondon, flags: true, subway: [ 'tubestairs', 'tubestone', 0.3, 'tube' ], bins: 0.62, phones: 0.2, post: 0.2, maps: 0.2, fingers: 0.1, plates: 0.7, posts: 0.3, out: 0.16, stops: 0.42, hire: 0.1, bikes: 0.2, benches: 0.14 },
+	// (rome-plan.js's.)
+	rome: { beside: 'rome', plan: planRome, subway: [ 'dervaux', 'dervaux', 0, 'metro' ], bins: 0.6, papers: 0.3, posts: 0.26, scooters: 0.5, benches: 0.12, plates: 0.8 },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
