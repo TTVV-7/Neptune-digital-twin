@@ -2456,6 +2456,120 @@ def ldn_trim( col, rng ):
 		C.paint( t, a, a + 0.27, 0, 0.3, 0.08 )
 
 
+def syd_kinds():
+
+	ldn_kinds()
+	# (Sydney's own: the cement render its terraces' ornaments are cast in, painted; timber doors and louvres in the building's second colour.)
+	k( 'cast', '#f7f5f0', pattern = 'render', tint = 0.55 )
+	k( 'casting', '#fbfaf6', tint = 0.25 )
+
+
+def dressed( x0, x1, z0, z1, kind, rise = 0.3 ):
+
+	"""An opening with a round head: the wall's corners back over it, a moulding round it, a keystone."""
+	arch( g[ 'render' ], x0, x1, z1 - rise, z1 )
+	mid, half = ( x0 + x1 ) / 2, ( x1 - x0 ) / 2
+	ring = lambda u, v, r: ( ( u - mid ) / ( half + r ) ) ** 2 + ( np.maximum( v - z1 + rise, 0 ) / ( rise + r ) ) ** 2
+	C.paint( kind, x0 - 0.12, x1 + 0.12, z0, z1 + 0.12, 0.05, lambda u, v: ( ring( u, v, 0.11 ) < 1 ) & ( ring( u, v, 0 ) > 1 ) )
+	C.paint( kind, x0 - 0.15, x1 + 0.15, z1 - rise - 0.05, z1 + 0.16, 0.09, lambda u, v: ( ring( u, v, 0.15 ) < 1 ) & ( ring( u, v, 0.1 ) > 1 ) )
+	C.paint( kind, mid - 0.09, mid + 0.09, z1 - 0.03, z1 + 0.2, 0.12, lambda u, v: np.abs( u - mid ) < 0.045 + ( v - z1 + 0.03 ) * 0.18 )
+	for a in ( x0 - 0.15, x1 - 0.01 ):
+		C.paint( kind, a, a + 0.16, z1 - rise - 0.1, z1 - rise, 0.1 )
+
+
+def sill( q, kind ):
+
+	block( q[ 0 ] - 0.16, q[ 1 ] + 0.16, q[ 2 ] - 0.1, q[ 2 ], - 0.12, 0, kind, 'drip' )
+
+
+def syd_terrace( col, rng ):
+
+	"""A terrace house of Paddington, Glebe or Surry Hills: cement render painted, a door under a fanlight beside a tall window, glazed
+	doors with louvres out onto the balcony, round heads with mouldings; and the parapet that hides the roof (`noble`): brackets,
+	a row of rings, and over it the shell and scrolls of the middle. The balcony with its iron lace is fronts-sydney.js's."""
+	syd_kinds()
+	s, t, j = g[ 'render' ], g[ 'cast' ], g[ 'joinery' ]
+	if col in ( 'ground', 'entrance' ):
+		door = col == 'entrance'
+		o = [ ( 0.42, 1.36, 0, 2.72 ), ( 1.98, 3.14, 0.42, 2.72 ) ] if door else [ ( 0.46, 1.42, 0.42, 2.72 ), ( 2.18, 3.14, 0.42, 2.72 ) ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			if door and not i:
+				C.paint( j, q[ 0 ], q[ 1 ], 0, 2.72, - 0.2 )
+				panelled( 0.5, 1.28, 0.04, 2.06, - 0.17, g[ 'adoor' ], 2, ( 0.42, ), 0 )
+				C.paint( g[ 'brass' ], 1.18, 1.23, 0.98, 1.05, - 0.1 )
+				C.paint( g[ 'panedark' ], 0.5, 1.28, 2.16, 2.66, - 0.19, lambda u, v: ( ( u - 0.89 ) / 0.39 ) ** 2 + ( np.maximum( v - 2.36, 0 ) / 0.3 ) ** 2 < 1 )
+				C.paint( j, 0.88, 0.9, 2.16, 2.66, - 0.17 )
+				C.paint( j, q[ 0 ], q[ 1 ], 2.06, 2.16, - 0.12 )
+			else:
+				frame( *q, j, g[ 'pane' ], 0.16, 0.055, 2 if door else 1 )
+				C.paint( j, q[ 0 ], q[ 1 ], 1.5, 1.57, - 0.08 )
+				sill( q, t )
+			dressed( *q, t, 0.34 )
+		for a, b in ( ( 0, 0.26 ), ( 1.52, W ) ) if door else ( ( 0, W ), ):
+			C.paint( g[ 'plinth' ], a, b, 0, 0.26, 0.02 )
+		C.paint( t, 0, W, 2.98, 3.08, 0.05 )
+		return
+	if col == 'noble':
+		# The parapet, from the eaves up: 1.3 m of it, and what stands on its middle over that.
+		C.paint( s, 0, W, 0, H, 0.0 )
+		C.paint( t, 0, W, 0, 0.1, 0.1 )
+		C.paint( t, 0, W, 0.08, 0.2, 0.2 )
+		brackets( 0, W, - 0.02, 0.1, 0.16, t, 0.36, 0.1 )
+		n = 9
+		for i in range( n ):
+			x = ( i + 0.5 ) * W / n
+			C.paint( g[ 'dark' ], x - 0.17, x + 0.17, 0.32, 0.9, - 0.12, lambda u, v: np.hypot( u - x, v - 0.6 ) < 0.15 )
+			C.paint( s, x - 0.17, x + 0.17, 0.42, 0.78, - 0.02, lambda u, v: np.hypot( u - x, v - 0.6 ) > 0.15 )
+			C.paint( t, x - 0.2, x + 0.2, 0.36, 0.84, 0.04, lambda u, v: np.abs( np.hypot( u - x, v - 0.6 ) - 0.17 ) < 0.035 )
+			C.paint( t, x - 0.06, x + 0.06, 0.54, 0.66, - 0.06, lambda u, v: np.hypot( u - x, v - 0.6 ) < 0.05 )
+			C.paint( t, x + 0.12, x + 0.28, 0.3, 0.9, 0.02, lambda u, v: np.abs( u - x - 0.2 ) < 0.03 )
+		C.paint( t, 0, W, 0.24, 0.34, 0.05 )
+		C.paint( t, 0, W, 0.92, 1.04, 0.08 )
+		C.paint( t, 0, W, 1.02, 1.16, 0.18 )
+		C.paint( t, 0, W, 1.14, 1.3, 0.24 )
+		# (The shell under a round head, for fronts-sydney.js to cut out: 1.3 m and up, a tile's middle.)
+		mid, foot = 1.8, 1.42
+		C.paint( t, 0.7, 2.9, 1.3, 1.42, 0.12 )
+		fan = lambda u, v: np.hypot( ( u - mid ) / 0.62, ( v - foot ) / 0.74 )
+		C.paint( t, 0.9, 2.7, 1.42, 2.4, 0.1, lambda u, v: ( fan( u, v ) < 1.16 ) & ( fan( u, v ) > 0.98 ) )
+		C.paint( t, 0.9, 2.7, 1.42, 2.4, lambda u, v: - 0.02 + 0.07 * np.abs( np.cos( np.arctan2( ( v - foot ) / 0.74, ( u - mid ) / 0.62 ) * 5.5 ) ), lambda u, v: ( fan( u, v ) < 0.98 ) & ( fan( u, v ) > 0.12 ) )
+		C.paint( t, mid - 0.14, mid + 0.14, 1.42, 1.6, 0.12, lambda u, v: np.hypot( ( u - mid ) / 0.14, ( v - foot ) / 0.16 ) < 1 )
+		for side in ( - 1, 1 ):
+			x = mid + side * 0.86
+			C.paint( t, x - 0.24, x + 0.24, 1.42, 1.9, 0.08, lambda u, v: ( np.hypot( u - x, v - 1.56 ) * 9 - np.arctan2( v - 1.56, ( u - x ) * side ) / 2 / math.pi ) % 1 < 0.62 )
+		return
+	if col == 'upper':
+		o = [ ( 0.62, 1.36, 0.04, 2.56 ), ( 2.24, 2.98, 0.04, 2.56 ) ]
+		hole_wall( s, o )
+		for q in o:
+			C.paint( j, q[ 0 ], q[ 1 ], q[ 2 ], q[ 3 ], - 0.16 )
+			for a in ( q[ 0 ] + 0.05, ( q[ 0 ] + q[ 1 ] ) / 2 + 0.01 ):
+				C.paint( g[ 'pane' ], a + 0.03, a + 0.28, 0.62, 2.0, - 0.15 )
+				C.paint( j, a + 0.03, a + 0.28, 1.28, 1.31, - 0.13 )
+				C.paint( j, a + 0.04, a + 0.27, 0.14, 0.5, - 0.13 )
+			C.paint( g[ 'pane' ], q[ 0 ] + 0.07, q[ 1 ] - 0.07, 2.14, 2.5, - 0.15 )
+			C.paint( j, q[ 0 ], q[ 1 ], 2.05, 2.13, - 0.1 )
+			dressed( *q, t, 0.3 )
+			shutters( q[ 0 ] - 0.08, q[ 1 ] + 0.08, 0.06, 2.24, 0.38, 0.06 )
+		C.paint( t, 0, W, 3.06, 3.2, 0.06 )
+		return
+	low, up = ( 0.62, 2.3 ) if col == 'upper2' else ( 0.6, 2.06 )
+	o = [ ( 0.52, 1.34, low, up ), ( 2.26, 3.08, low, up ) ]
+	hole_wall( s, o )
+	for q in o:
+		sash( *q, j, 0.14, 0.055 )
+		dressed( *q, t, 0.2 )
+		sill( q, t )
+		for a in ( q[ 0 ] - 0.1, q[ 1 ] - 0.02 ):
+			C.paint( t, a, a + 0.12, q[ 2 ] - 0.24, q[ 2 ] - 0.1, 0.08 )
+	if col == 'top':
+		C.paint( t, 0, W, 2.5, 2.58, 0.05 )
+		C.paint( t, 0, W, 2.96, 3.06, 0.06 )
+	else:
+		C.paint( t, 0, W, 0, 0.08, 0.06 )
+
+
 def point_tower( col, rng ):
 
 	"""Vancouver's slim condo towers: white concrete, pale sea-green glass between its columns, a balcony with a glass rail."""
@@ -2523,6 +2637,7 @@ NEW = {
 	'point_tower': point_tower, 'balcony_bands': balcony_bands,
 	'ldn_stucco': ldn_stucco, 'portland': portland, 'ldn_mansion': ldn_mansion, 'ldn_trim': ldn_trim,
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
+	'syd_terrace': syd_terrace,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -2539,7 +2654,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
-for style in ( 'ldn_stucco', 'portland', 'ldn_trim' ):
+for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace' ):
 	COLUMNS[ style ] += [ 'top', 'noble' ]
 COLUMNS[ 'ldn_mansion' ] += [ 'top', 'bay' ]
 COLUMNS[ 'ldn_brick' ] += [ 'top', 'noble' ]

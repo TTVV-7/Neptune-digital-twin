@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { chance, frontTools } from './front-tools.js';
 import { BARS, RAIL, strip } from './ironwork.js';
 import { PLAIN } from './walls.js';
 
@@ -13,7 +14,6 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const GROUND = 0, UPPER = 1, UPPER2 = 2, WAY_IN = 3, TOP = 4, NOBLE = 5, FLAT_BAY = 5;
 const SHOP = 0, PUB = 1, CHAIN = 2, BAY = 3, DORMER = 4;
 const WHITE = new Color( 1, 1, 1 ), STONE = new Color( '#ded7c8' ), PAVED = new Color( '#a8a297' ), IRON = new Color( '#141618' ), SLATE = new Color( '#565b61' ), POT = new Color( '#b0694a' ), DARK = new Color( '#4c4843' ), PIPE = new Color( '#1c1e20' );
-const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43758.5453 ) % 1 + 1 ) % 1;
 
 // part: metres of front to one picture; per: how many parts to a house, and with what chance it's that rather than one.
 const KINDS = {
@@ -30,41 +30,12 @@ export const LONDON_DORMERS = { trim: 'ldn_trim', column: DORMER, part: 4.6, sto
 // ctx and street: fronts.js's raiseFront; and ctx.inside( e, n ): whether a spot is over the building, ctx.deep: how far through it is (m).
 export function raiseLondon( ctx, a, b, street ) {
 
-	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof, turns = [ null, null ], inside = () => true, deep = 9 } = ctx, kind = KINDS[ name ];
-	const L = a.distanceTo( b ), ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, nx = uy, ny = - ux;
-	const spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
-	const high = ( u, o = 0 ) => at( a.x + ux * u + nx * o, a.y + uy * u + ny * o );
-	const own = kit.base( name ), dressing = kit.base( 'ldn_trim' ), shade = new Color();
-	const tile = ( n, column, base = own, whose = seed ) => [ base + 256 * Math.max( 1, Math.min( 250, n ) ), whose % 997, column ];
+	const { walls, plain, iron, kit, name, tint, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
+	const { L, ux, uy, nx, ny, spot, high, tile, face, cells, block, joined, grow, room, shops, stand, railings: fence, stack: chimneys, column } = frontTools( ctx, a, b, street );
+	const dressing = kit.base( 'ldn_trim' ), shade = new Color(), laid = [], hedges = [];
 	const stone = new Color().copy( name === 'ldn_stucco' || name === 'portland' ? tint : STONE ).lerp( WHITE, 0.3 );
-	const face = ( u0, o0, u1, o1, y0, y1, cells, wears, colour = tint ) => walls.slab( spot( u0, o0, y0 ), spot( u1, o1, y0 ), spot( u1, o1, y1 ), spot( u0, o0, y1 ), colour, cells, wears );
-	const cells = ( k, v0 = 0, v1 = 1, s = 0, t = 1 ) => [ [ k + s, v0 ], [ k + t, v0 ], [ k + t, v1 ], [ k + s, v1 ] ];
-	// A block standing on the wall: `sides` says which of it is drawn (f front, b back, l, r ends, t top, u underneath).
-	const block = ( u0, u1, o0, o1, y0, y1, colour, sides = 'flrt' ) => {
-
-		if ( sides.includes( 'f' ) ) plain.slab( spot( u0, o1, y0 ), spot( u1, o1, y0 ), spot( u1, o1, y1 ), spot( u0, o1, y1 ), colour );
-		if ( sides.includes( 'b' ) ) plain.slab( spot( u1, o0, y0 ), spot( u0, o0, y0 ), spot( u0, o0, y1 ), spot( u1, o0, y1 ), colour );
-		if ( sides.includes( 'l' ) ) plain.slab( spot( u0, o0, y0 ), spot( u0, o1, y0 ), spot( u0, o1, y1 ), spot( u0, o0, y1 ), colour );
-		if ( sides.includes( 'r' ) ) plain.slab( spot( u1, o1, y0 ), spot( u1, o0, y0 ), spot( u1, o0, y1 ), spot( u1, o1, y1 ), colour );
-		if ( sides.includes( 't' ) ) plain.slab( spot( u0, o1, y1 ), spot( u1, o1, y1 ), spot( u1, o0, y1 ), spot( u0, o0, y1 ), colour );
-		if ( sides.includes( 'u' ) ) plain.slab( spot( u0, o0, y0 ), spot( u1, o0, y0 ), spot( u1, o1, y0 ), spot( u0, o1, y0 ), colour );
-
-	};
-	const joined = turns.map( turn => turn !== null && Math.abs( turn ) < 1.9 ), grow = ( end, out ) => joined[ end ] ? out * Math.tan( turns[ end ] / 2 ) : 0;
-	const room = street.room, shops = street.shop && storey > 2.4, laid = [], hedges = [];
-
-	// How the ground lies under a stretch of the front: where its ground floor starts, where the floor over that does, and how many floors there are.
-	const stand = ( u0, u1 ) => {
-
-		const g0 = high( u0 ), g1 = high( u1 );
-		let g = Math.max( g0, g1, high( ( u0 + u1 ) / 2 ) ) - 0.06;
-		const under = Math.min( floors - 1, Math.max( 0, Math.floor( ( g - foot ) / storey + 0.65 ) ) ), first = foot + ( under + 1 ) * storey, left = floors - under;
-		g = Math.min( g, first - storey * 0.5 );
-		shade.copy( tint ).lerp( DARK, 0.55 );
-		plain.slab( spot( u0, 0, Math.min( g0, g1 ) - 1.5 ), spot( u1, 0, Math.min( g0, g1 ) - 1.5 ), spot( u1, 0, g ), spot( u0, 0, g ), shade );
-		return { g, first, left, low: Math.min( g0, g1 ) };
-
-	};
+	const railings = ( gaps, line ) => fence( gaps, line, { posts: ! kind.portico } );
+	const stack = u => chimneys( u, name === 'ldn_stucco' || name === 'portland' ? POT : tint );
 	// A shop under it: every one or two parts another's, a pub now and then.
 	const shopFront = ( k, left ) => {
 
@@ -188,7 +159,7 @@ export function raiseLondon( ctx, a, b, street ) {
 
 			const x = u + side * ( half - 0.2 ), o = out - 0.24, r = 0.19;
 			for ( const [ d, from, to ] of TOUCH ? [] : [ [ 0.08, floor, floor + 0.2 ], [ 0.08, beam - 0.16, beam ] ] ) block( x - r - d, x + r + d, o - r - d, o + r + d, from, to, stone, 'flrbt' );
-			column( x, o, r, floor, beam );
+			column( x, o, r, floor, beam, stone );
 			// (Half of one against the wall behind it.)
 			block( x - r, x + r, 0, 0.1, floor, beam, stone, 'flr' );
 
@@ -196,49 +167,6 @@ export function raiseLondon( ctx, a, b, street ) {
 
 	}
 	function W() { return kind.part; }
-
-	function column( x, o, r, y0, y1 ) {
-
-		const N = TOUCH ? 6 : 8, p = i => [ x + Math.cos( i / N * 6.2832 ), o + Math.sin( i / N * 6.2832 ) ];
-		for ( let i = 0; i < N; i ++ ) {
-
-			const [ c, d ] = p( i ), [ e, f ] = p( i + 1 ), q = ( u, v, y, k = 1 ) => spot( x + ( u - x ) * r * k, o + ( v - o ) * r * k, y );
-			// (A little narrower at the top.)
-			plain.slab( q( e, f, y0 ), q( c, d, y0 ), q( c, d, y1, 0.86 ), q( e, f, y1, 0.86 ), stone );
-
-		}
-
-	}
-
-	// Black railings along the front, `line` out from it, on a stone kerb, with a way through to each door.
-	function railings( gaps, line ) {
-
-		const tall = 1.12, open = gaps.sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
-		let u0 = joined[ 0 ] ? - grow( 0, line ) : 0.05;
-		for ( const [ from, to ] of [ ...open, [ joined[ 1 ] ? L + grow( 1, line ) : L - 0.05, null ] ] ) {
-
-			if ( from - u0 > 0.4 ) {
-
-				const parts = Math.max( 1, Math.round( ( from - u0 ) / 4 ) );
-				for ( let i = 0; i < parts; i ++ ) {
-
-					const p = u0 + ( from - u0 ) * i / parts, q = u0 + ( from - u0 ) * ( i + 1 ) / parts, y0 = high( p, line ) + 0.16, y1 = high( q, line ) + 0.16;
-					plain.slab( spot( p, line + 0.1, y0 - 0.5 ), spot( q, line + 0.1, y1 - 0.5 ), spot( q, line + 0.1, y1 ), spot( p, line + 0.1, y0 ), STONE );
-					plain.slab( spot( p, line + 0.1, y0 ), spot( q, line + 0.1, y1 ), spot( q, line - 0.1, y1 ), spot( p, line - 0.1, y0 ), STONE );
-					strip( iron, spot( p, line, y0 ), spot( q, line, y1 ), tall, Math.max( 1, Math.round( ( q - p ) / 0.5 ) ) * 0.5, BARS, IRON );
-					// (Behind them the area, down in shadow.)
-					plain.slab( spot( p, line - 0.1, y0 - 0.12 ), spot( q, line - 0.1, y1 - 0.12 ), spot( q, 0, y1 - 0.12 ), spot( p, 0, y0 - 0.12 ), DARK );
-
-				}
-
-			}
-			if ( to === null ) break;
-			for ( const u of [ from, to ] ) if ( ! kind.portico ) strip( iron, spot( u, line, high( u, line ) + 0.14 ), spot( u, 0, high( u ) + 0.14 ), tall, Math.max( 0.5, Math.round( line / 0.5 ) * 0.5 ), BARS, IRON );
-			u0 = to;
-
-		}
-
-	}
 
 	// Mansion flats: a shallow bay from the first floor to the roof, a gable over it.
 	function mansionBay( k, mid, W, first, left ) {
@@ -397,25 +325,6 @@ export function raiseLondon( ctx, a, b, street ) {
 
 		}
 		wall( from, L );
-
-	}
-
-	// A chimney stack on the wall between two houses, its pots in a row across the roof.
-	function stack( u ) {
-
-		const long = Math.min( 1.5, deep * 0.16 ), back = - Math.min( deep * 0.3, 3.4 ), c = [ a.x + ux * u + nx * back, a.y + uy * u + ny * back ];
-		if ( deep < 5 || ! inside( ...c ) || ! inside( c[ 0 ] - nx * long, c[ 1 ] - ny * long ) ) return;
-		const y0 = eave - 0.2, y1 = eave + ( roof ? roof.height * 0.95 : 0.9 ) + 1.05, brick = shade.copy( name === 'ldn_stucco' || name === 'portland' ? POT : tint ).multiplyScalar( 0.86 );
-		block( u - 0.3, u + 0.3, back - long, back + long, y0, y1, brick, 'fblr' );
-		block( u - 0.37, u + 0.37, back - long - 0.07, back + long + 0.07, y1, y1 + 0.16, brick, 'fblrt' );
-		if ( TOUCH ) return;
-		const pots = Math.max( 2, Math.round( long * 2 / 0.55 ) );
-		for ( let i = 0; i < pots; i ++ ) {
-
-			const o = back - long + ( i + 0.5 ) * 2 * long / pots;
-			block( u - 0.11, u + 0.11, o - 0.11, o + 0.11, y1 + 0.16, y1 + 0.16 + ( 0.42 + 0.22 * chance( index + i, 3 ) ), POT, 'fblrt' );
-
-		}
 
 	}
 
