@@ -95,14 +95,14 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	// --- each bridge's own shape: from the ground at its ends, up by its length ---------------
-	const H = Float64Array.from( G ), away = new Float64Array( N ).fill( Infinity );
+	const H = Float64Array.from( G ), away = new Float64Array( N ).fill( Infinity ), stands = Float64Array.from( G );	// stands: how high the end nearest along it is
 	const heap = new Heap();
 	for ( let n = 0; n < N; n ++ ) if ( tied[ n ] ) { away[ n ] = 0; heap.push( 0, n ); }
 	for ( let top; ( top = heap.pop() ); ) {
 
 		const [ d, n ] = top;
 		if ( d > away[ n ] ) continue;
-		for ( const [ m, e ] of links[ n ] ) if ( e.deck && d + e.long < away[ m ] ) { away[ m ] = d + e.long; heap.push( away[ m ], m ); }
+		for ( const [ m, e ] of links[ n ] ) if ( e.deck && d + e.long < away[ m ] ) { away[ m ] = d + e.long; stands[ m ] = stands[ n ]; heap.push( away[ m ], m ); }
 
 	}
 
@@ -167,7 +167,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	} );
 	// (No higher than it can have climbed since it left the ground: one beside a bridge's foot may be
 	// on its own way somewhere else.)
-	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, G[ n ] + away[ n ] * FOOT_GRADE * 0.8 ) ); };
+	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, Math.max( G[ n ], stands[ n ] ) + away[ n ] * FOOT_GRADE * 0.8 ) ); };
 
 	// --- what passes over what ----------------------------------------------------------------
 	const segments = new Map(), S = 24, crossings = [];
