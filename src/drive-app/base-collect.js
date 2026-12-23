@@ -9,8 +9,9 @@ import './base-collect.css';
 
 // root: where the button goes (the drive's own UI, hidden off the drive); offer(), collectNow(): the
 // Moon base's; heading(): the way the car faces (degrees from north); next(): the next build
-// ({ item, need }, base-rules.js's nextBuild) or null; onNext(): its tap.
-export function createBaseCollect( { root, offer, collectNow, heading = () => 0, next = () => null, onNext = () => {} } ) {
+// ({ item, need }, base-rules.js's nextBuild) or null; onNext(): its tap. plan(): the plan the car's by
+// (moon-base.js's: { item, near, can }) or null; onBuild( item ): build it, the button's (gold) press.
+export function createBaseCollect( { root, offer, collectNow, heading = () => 0, next = () => null, onNext = () => {}, plan = () => null, onBuild = () => {} } ) {
 
 	const button = document.createElement( 'button' );
 	button.type = 'button';
@@ -40,10 +41,19 @@ export function createBaseCollect( { root, offer, collectNow, heading = () => 0,
 	let wait = 0;
 	button.addEventListener( 'click', () => {
 
-		collectNow();
+		press();
 		button.blur();
 
 	} );
+
+	// What the button's for now: collecting, or building on the plan the car's on.
+	let building = null;
+	function press() {
+
+		if ( building ) onBuild( building );
+		else collectNow();
+
+	}
 
 	function what( one ) {
 
@@ -56,9 +66,13 @@ export function createBaseCollect( { root, offer, collectNow, heading = () => 0,
 		// Every frame.
 		update() {
 
-			const one = offer();
+			const on = plan();
+			let one = offer();
+			// (On a plan with the coins for it, and nothing to collect right here: the button builds.)
+			building = on?.near && on.can && ! one?.near ? on.item : null;
+			if ( building ) one = null;
 			// (Looked up now and then, not every frame.)
-			if ( one ) {
+			if ( one || building ) {
 
 				build.hidden = true;
 				wait = 0;
@@ -75,11 +89,18 @@ export function createBaseCollect( { root, offer, collectNow, heading = () => 0,
 
 			}
 			if ( one && ! one.near ) arrow.style.transform = `rotate( ${ Math.round( one.bearing - heading() ) }deg )`;
-			const key = one ? `${ one.near }|${ what( one ) }|${ one.near ? '' : Math.round( one.d / 10 ) }` : '';
+			const key = building ? `build|${ building.id }` : one ? `${ one.near }|${ what( one ) }|${ one.near ? '' : Math.round( one.d / 10 ) }` : '';
 			if ( key === shown ) return;
 			shown = key;
-			button.hidden = ! one?.near;
+			button.hidden = ! one?.near && ! building;
+			button.classList.toggle( 'builds', !! building );
 			hint.hidden = ! one || one.near;
+			if ( building ) {
+
+				button.innerHTML = `<span>🔨 Build ${ building.icon } 🪙 ${ building.price.toLocaleString( 'en' ) }</span><kbd>Enter</kbd>`;
+				button.setAttribute( 'aria-label', `Build ${ building.name } for ${ building.price } coins` );
+
+			}
 			if ( ! one ) return;
 			if ( one.near ) {
 
@@ -99,7 +120,7 @@ export function createBaseCollect( { root, offer, collectNow, heading = () => 0,
 		key( event ) {
 
 			if ( event.code !== 'Enter' || button.hidden ) return false;
-			collectNow();
+			press();
 			return true;
 
 		},

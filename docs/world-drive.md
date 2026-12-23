@@ -2438,7 +2438,9 @@ visit. It needs no Google tiles and no Maps key, so it's the real Moon under `np
   is from the south-west, 20° up, so every crater rim and rock has its light and its shade. On the
   globe from space it's over the viewer's left shoulder (the side in view lit, a Moon nearly full),
   and low across the ground from the left coming down to it, as light from straight ahead would
-  show none of its craters.
+  show none of its craters. **By your Moon base it isn't where it really is** (since 2026-12-23): it
+  hangs low over the garage, 6.4° across, with NASA's picture on it, and climbs back to its true
+  place and size between 600 m and 1.9 km away (`placeInSky`'s `low`).
 - **No water**: `water.none` (`water.js`) says everywhere is surely dry, the Driver is given no
   water at all and nothing looks for [the open sea](#out-from-a-coast); the grey dust, flat and even
   on a mare's floor, would otherwise look like water to it. **Boost pads**, switched on, go down by
@@ -7441,6 +7443,31 @@ No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins
 - **Play stats**: metric `base`: `harvest`, `pickup`, `sell`, `cap`, `log_claim` (a base log goal claimed); `coins: buy_base`.
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
+
+### The Moon base's look (since 2026-12-23)
+
+Tom: "you could do a lot better with those 3 minigames. Even just the graphics." The buildings stood on
+bare grey plain with no shadow. Where they stand, what they cost and what they earn is unchanged.
+
+- **The ground** (`base-ground.js`): paving, painted lines, wheel tracks and pools of lamp light, in two
+  pictures seen from above, drawn when the base changes, read by the Moon's own ground shader
+  (`body.js`, `look.base`). The buildings' long shadows come from one depth picture, drawn when the base
+  changes (the Moon's sun stands still), so they cost only the look-up a frame.
+- **What's on it** (`base-layout.js` decides, `base-life.js` draws): lamps, a radio mast, a parked
+  rover, crates, tanks and floodlights from the first day; people who walk, wave and step out of the
+  car's way; robots carrying crates. More as the base grows. Props are made in Sculta
+  (`scripts/sculta/moon/`, joined by `scripts/sculta-props.mjs`), the people and the greenhouse in
+  Blender (`scripts/blender/moon-base.py`).
+- **Phones** get a smaller shadow and light picture. Measured in the cloud's software renderer at phone
+  size: about 16% more time a frame than before, and 44 MB more pictures.
+
+### Building by driving onto the plan (since 2026-12-23)
+
+The cheapest building that's open and stands by itself shows where it will be as a glowing plan
+(`base-plan.js`), blue, or gold once there are coins for it. Drive onto it and the Collect button
+turns into **Build** (Enter, or a tap); it buys by the coin shop's own way (`coinShop.buyNow`), puts the
+car back outside the ring facing it (`moonBase.stepBack`), and the building comes up out of the dust
+(`rise`). One bought in the shop comes up too. Play stat: `base: build_here`.
 
 ### Mk upgrades and the base log (since 2026-12-17)
 
