@@ -160,20 +160,25 @@ vec3 waterBounce( vec3 look, vec3 n, float rough ) {
 float waterBlur( float rough ) { return clamp( sqrt( 1.414 * sqrt( rough ) ), 0.08, 1.0 ); }
 `;
 
-function material( { pond = false, pool = false } = {} ) {
+function material( { pond = false, pool = false, flood = null } = {} ) {
 
 	textures();
 	const made = new MeshStandardMaterial( { color: 0xffffff, roughness: 0.2, metalness: 0, side: pond || pool ? DoubleSide : FrontSide } );
 	// How much of the mirrored sky the finishing pass may put the city in place of (it sets this while it runs).
 	const mirrored = made.userData.mirrored = { value: 0 };
-	made.defines = { ...made.defines, ...( TOUCH ? { WATER_PLAIN: 1 } : {} ), ...( pond || pool ? { WATER_POND: 1 } : {} ), ...( pool ? { WATER_POOL: 1 } : {} ) };
+	made.defines = { ...made.defines, ...( TOUCH ? { WATER_PLAIN: 1 } : {} ), ...( pond || pool ? { WATER_POND: 1 } : {} ), ...( pool ? { WATER_POOL: 1 } : {} ), ...( flood ? { WATER_FLOOD: 1 } : {} ) };
 	made.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, shared, { waterMirrored: mirrored } );
+		Object.assign( shader.uniforms, shared, { waterMirrored: mirrored }, flood );
 		shader.vertexShader = 'varying vec3 vWater;\n' + shader.vertexShader.replace( '#include <project_vertex>', '#include <project_vertex>\n\tvWater = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' );
+		// (A flood's surface: a picture of its heights, a texel a corner, flood.js.)
+		if ( flood ) shader.vertexShader = 'uniform highp sampler2D floodMap;\nuniform float floodMix;\nuniform int floodSide;\nvarying vec2 vFlood;\n' + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\n\tvec4 flooded = texelFetch( floodMap, ivec2( gl_VertexID % floodSide, gl_VertexID / floodSide ), 0 );\n\ttransformed.y = mix( flooded.x, flooded.y, floodMix );\n\tvFlood = flooded.zw;' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', /* glsl */`#include <common>
 varying vec3 vWater;
+#ifdef WATER_FLOOD
+varying vec2 vFlood;
+#endif
 uniform sampler2D waterShore;
 uniform vec3 waterDeep;
 uniform vec3 waterShallow;
@@ -216,6 +221,15 @@ ${ WAVES }` )
 		vec2 tile = abs( fract( waterP / 0.3 + waves.xy * 0.6 ) - 0.5 );
 		diffuseColor.rgb = vec3( 0.10, 0.44, 0.52 ) * ( 0.85 + 0.55 * smoothstep( 0.55, 0.95, web ) ) * ( 1.0 - 0.12 * smoothstep( 0.44, 0.48, max( tile.x, tile.y ) ) / ( 1.0 + waterFar * 0.06 ) );
 		waterN = normalize( vec3( - waves.x * 0.6, 1.0, - waves.y * 0.6 ) );
+	#endif
+	#ifdef WATER_FLOOD
+		// Over land it's brown with what it's picked up, paler where it's thin, with dirty foam at its edge and where it runs.
+		float overLand = smoothstep( - 3.0, 0.2, vFlood.x ), floodDeep = max( vWater.y - vFlood.x, 0.0 );
+		vec3 silt = mix( vec3( 0.23, 0.185, 0.125 ), vec3( 0.085, 0.078, 0.055 ), smoothstep( 0.0, 3.5, floodDeep ) ) * ( 0.88 + 0.3 * web );
+		diffuseColor.rgb = mix( diffuseColor.rgb, silt, overLand );
+		float floodFoam = clamp( 0.75 * ( 1.0 - smoothstep( 0.02, 0.3, floodDeep ) ) + 0.55 * smoothstep( 0.5, 2.2, vFlood.y ), 0.0, 0.85 );
+		waterFoam = mix( waterFoam, smoothstep( 1.0 - floodFoam, 1.35 - floodFoam, web ) * 0.55 / ( 1.0 + waterFar * 0.004 ), overLand );
+		inland = 0.0;
 	#endif
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.82, 0.86, 0.87 ), waterFoam * 0.85 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, waterGround, inland );
@@ -269,7 +283,7 @@ ${ WAVES }` )
 
 	};
 
-	made.customProgramCacheKey = () => `city-water4${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }`;
+	made.customProgramCacheKey = () => `city-water4${ TOUCH ? '-plain' : '' }${ pond ? '-pond' : '' }${ pool ? '-pool' : '' }${ flood ? '-flood' : '' }`;
 	return made;
 
 }
@@ -295,6 +309,17 @@ export function buildSea() {
 	return sea;
 
 }
+
+// A flood's water (flood.js's: `uniforms` say where it lies): the sea's own where there's sea, brown over the land.
+let floodPaint = null, floodTop = null;
+export function floodMaterial( uniforms ) {
+
+	return floodPaint = material( { flood: uniforms } );
+
+}
+
+// How high the flood lies round the camera, for what's mirrored in it, or null when there's none.
+export function floodLies( y ) { floodTop = y; }
 
 let pondPaint = null;
 // The ponds' and small lakes' water (shore.js's shapes), where the map has any.
@@ -398,6 +423,7 @@ export function seaMoves( camera, tide, city, outskirts = null, wind = null, dt 
 	sea.updateMatrixWorld();
 	// (The finishing pass turns this on again, each frame it's run.)
 	sea.material.userData.mirrored.value = 0;
+	if ( floodPaint ) floodPaint.userData.mirrored.value = 0;
 	const blowing = Math.min( 1, 0.16 + ( wind ? Math.hypot( wind.east, wind.north ) / 15 : 0 ) );
 	shared.waterAt.value.w += ( blowing - shared.waterAt.value.w ) * Math.min( 1, dt * 0.5 );
 	const ground = city.data?.ground;
@@ -586,9 +612,11 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 		update( first = false ) {
 
 			const sky = scene.environment;
-			if ( wait -- <= 0 ) { wait = 12; ahead = waterAhead( camera ); }
-			pass.enabled = ! this.off && ( ahead || first ) && !! sky?.image?.height && camera.position.y > ( sea?.position.y ?? 0 ) + 0.05;
-			if ( sea ) sea.material.userData.mirrored.value = pass.enabled ? 1 : 0;
+			if ( wait -- <= 0 ) { wait = 12; ahead = floodTop !== null || waterAhead( camera ); }
+			pass.enabled = ! this.off && ( ahead || first ) && !! sky?.image?.height && camera.position.y > ( floodTop ?? sea?.position.y ?? 0 ) + 0.05;
+			// (One height of water can be mirrored in: the flood's, while there's one.)
+			if ( sea ) sea.material.userData.mirrored.value = pass.enabled && floodTop === null ? 1 : 0;
+			if ( floodPaint ) floodPaint.userData.mirrored.value = pass.enabled && floodTop !== null ? 1 : 0;
 			if ( ! pass.enabled ) return;
 			if ( sky.image.height !== tall ) {
 
@@ -604,7 +632,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, const in float depth
 
 			camera.updateMatrixWorld();
 			uniforms.get( 'waterSkyMap' ).value = sky;
-			uniforms.get( 'waterEye' ).value.set( camera.position.x, camera.position.y, camera.position.z, sea?.position.y ?? 0 );
+			uniforms.get( 'waterEye' ).value.set( camera.position.x, camera.position.y, camera.position.z, floodTop ?? sea?.position.y ?? 0 );
 			uniforms.get( 'waterView' ).value.copy( camera.matrixWorldInverse );
 			uniforms.get( 'waterLens' ).value.copy( camera.projectionMatrix );
 			uniforms.get( 'waterRays' ).value.multiplyMatrices( camera.matrixWorld, camera.projectionMatrixInverse );

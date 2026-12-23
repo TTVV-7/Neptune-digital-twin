@@ -78,7 +78,8 @@ import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
 import { iconsIn, inYard } from './icon-places.js';
-import { drawnBeyond, seaMoves } from './water.js';
+import { drawnBeyond, floodLies, seaMoves } from './water.js';
+import { createFlood, wading } from './flood.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
@@ -337,8 +338,10 @@ const view = {
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
 let skyline = null, farLand = null, skylineOff = false;
+// (A made-up flood, flood.js: further down.)
+let flood = null;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
-const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
+const grounds = () => city ? [ city.colliders, ...( outskirts ? outskirts.colliders() : [] ), ...( flood?.on ? [ flood.floor ] : [] ) ] : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
 // (The pickup's paint alone is 96 MB at full size, on a phone.)
 if ( touch ) models.loader.register( phoneModels );
@@ -720,6 +723,8 @@ function feelGround() {
 driver.gripOf = () => {
 
 	const wet = weather.surface();
+	// (Wading, the tyres hardly bite.)
+	if ( flooding.depth > 0.25 && ! float.on ) return { grip: 0.45, oversteer: 0.6 };
 	if ( ! underTyres ) return wet;
 	return wet ? { grip: wet.grip * underTyres.grip, oversteer: Math.max( wet.oversteer, underTyres.oversteer ) } : underTyres;
 
@@ -755,6 +760,80 @@ window.addEventListener( 'keydown', e => {
 
 } );
 showWeather();
+
+// A made-up flood (flood.js): the water raised a few metres from the chip beside the weather's (or Y), running up the
+// real streets. ?flood=3 opens with it on. It says it's made up for as long as it's there.
+const flooding = { depth: 0, deep: false, tide: 0, said: '', asked: Number( params.get( 'flood' ) ) || 0 };
+{
+
+	const tests = new WeakMap(), inBuilding = of => tests.get( of ) ?? tests.set( of, buildingTest( of ) ).get( of );
+	flood = createFlood( { scene, small: touch,
+		squares: () => city?.data?.ground ? [ { ground: city.data.ground, key: 'own' }, ...( outskirts?.ready ?? [] ).filter( tile => tile.ground ).map( ( { ground, dx, dy } ) => ( { ground, dx, dy, key: `${ dx },${ dy }` } ) ) ] : [],
+		built( east, north ) {
+
+			const out = outskirts?.under( east, north );
+			return out ? inBuilding( out.tile.footprints )( out.east, out.north ) : inBuilding( city.footprints )( east, north );
+
+		},
+		ready: mesh => arrivals.ready( mesh, breath ) } );
+
+}
+
+function showFlood() {
+
+	$( 'flood' ).replaceChildren( Object.assign( document.createElement( 'span' ), { textContent: 'Flood' } ), flood.target ? `+${ flood.target } m` : 'Off' );
+	$( 'flood' ).setAttribute( 'aria-pressed', String( flood.target > 0 ) );
+
+}
+
+function nextFlood() {
+
+	flood.next();
+	if ( flood.target ) stats.once( 'city', 'flood' );
+	showFlood();
+
+}
+
+$( 'flood' ).addEventListener( 'click', e => {
+
+	nextFlood();
+	if ( ! e.detail ) sayChip( 'flood' );
+	e.currentTarget.blur();
+
+} );
+window.addEventListener( 'keydown', e => {
+
+	if ( e.code === 'KeyY' && ! e.repeat && game.here() && ! e.metaKey && ! e.ctrlKey ) nextFlood(), sayChip( 'flood' );
+
+} );
+showFlood();
+
+function floods( dt, tide, here ) {
+
+	if ( ! city?.data?.ground ) return;
+	if ( flooding.asked && here ) { flood.raise( flooding.asked ); flooding.asked = 0; showFlood(); }
+	const at = here ?? driver;
+	flood.update( dt, { east: at.east, north: at.north, heightAt: city.heightAt, tide, hidden: !! below.state.eye || uncover.on } );
+	const depth = flooding.depth = flood.on && ! below.state.zone ? flood.depthAt( at.east, at.north ) : 0;
+	// (Mirrored in at the height it lies at round here.)
+	floodLies( flood.on ? flood.surfaceAt( at.east, at.north ) ?? ( flood.inland ? null : flood.sea ) : null );
+	// Wading takes the speed off a car on its wheels; the streets empty while the water's deep.
+	if ( driver.active && driver.grounded && ! float.on && ! driver.aircraft?.on && driver.y - city.heightAt( driver.east, driver.north ) < depth + 0.5 ) driver.speed *= wading( depth, dt );
+	flooding.deep = depth > ( flooding.deep ? 0.25 : 0.5 );
+	if ( city.traffic ) city.traffic.drowned = flooding.deep;
+	if ( city.walkers ) city.walkers.drowned = flooding.deep;
+	// What's said of it, a line at a time and only as it changes.
+	const card = $( 'flood-card' );
+	card.hidden = ! flood.on || ! here;
+	if ( card.hidden ) return;
+	const over = flood.level.toFixed( 1 ), where = flood.inland ? 'the lowest ground' : 'the usual sea';
+	const now = `${ flood.target ? flood.rising ? 'Rising' : 'Water' : 'Draining' }: ${ over } m over ${ where }`, by = depth > 0.05 ? `${ depth.toFixed( 1 ) } m deep here` : 'Dry here';
+	if ( flooding.said === now + by ) return;
+	flooding.said = now + by;
+	card.querySelector( 'b' ).textContent = now;
+	card.querySelector( 'span' ).textContent = by;
+
+}
 
 // What a crash leaves (damage.js): marks on the walls, and the car's own damage, shown top right.
 const damage = startDamage();
@@ -1017,6 +1096,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		flood.reset();
+		showFlood();
 		outskirts?.dispose();
 		outskirts = null;
 		skyline?.dispose();
@@ -2033,7 +2114,9 @@ function afloat( dt ) {
 	const boat = float.boat;
 	if ( ! boat ) return;
 	// (The water's own level is 0: a bridge's deck, the shore and the air are all above it.)
-	const wet = ! below.state.zone && driver.grounded && driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1;
+	// (Or, flooded, as high as the flood is: deep enough, and not up on a bridge over it.)
+	const flooded = flooding.depth > ( float.on ? 0.65 : 0.85 ) && driver.y < city.heightAt( driver.east, driver.north ) + flooding.depth + 0.6;
+	const wet = ! below.state.zone && driver.grounded && ( flooded || driver.y < ( float.on ? 0.6 : 0.3 ) && city.heightAt( driver.east, driver.north ) < 1 );
 	float.time = wet === float.on ? 0 : float.time + dt;
 	if ( float.time > 0.25 ) {
 
@@ -2231,7 +2314,8 @@ renderer.setAnimationLoop( time => {
 
 	}
 
-	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, tide ) );
+	guard( 'flood', () => floods( dt, tide, game.here() ) );
+	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
@@ -2263,7 +2347,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
 	guard( 'traffic', () => city?.traffic?.update( camera.position, dt, driver, city.walkers, city.trains, game.walking ? here : null ) );
 	guard( 'signals', () => city?.signals?.update( camera.position, dt, city.traffic?.clock ?? 0 ) );
-	guard( 'animals', () => animals( dt, here, tide ) );
+	guard( 'animals', () => animals( dt, here, flood.sea ) );
 	// (Well down a tunnel, only what may be seen at its end.)
 	const range = below.state.eye?.roofed && below.state.eye.out > 60 ? Math.min( DRAW_RANGE, below.state.eye.out + 200 ) : DRAW_RANGE;
 	guard( 'tiles', () => city?.tiles?.update( camera.position, uncover.range || range ) );
@@ -2327,7 +2411,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

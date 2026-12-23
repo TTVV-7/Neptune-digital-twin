@@ -188,7 +188,8 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 			if ( ! cars.length ) return;
 			clock += dt;
 			crash.update( dt );
-			if ( ! wanted ) {
+			// (drowned: main.js's, while the streets are deep under a flood.)
+			if ( ! wanted || this.drowned ) {
 
 				// (Still ticking: the signals, the walkers and the streetcars go by its clock.)
 				drivers.rest( Math.min( dt, 0.1 ) );
