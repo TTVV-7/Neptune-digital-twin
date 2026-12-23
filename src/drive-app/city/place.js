@@ -2414,7 +2414,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( was !== LAND && was !== GREEN ) continue;
 			const x = - half + c * spacing, y = half - r * spacing;
 			if ( wood[ i ] ) kinds[ i ] = FOREST;
-			else if ( was === LAND && cover[ i ] && clear( x, y ) >= CELL ) kinds[ i ] = cover[ i ];
+			// (Nor is the square a landmark stands in bare earth, whatever it looks like from space.)
+			else if ( was === LAND && cover[ i ] && clear( x, y ) >= CELL && ! icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 70 ) ) kinds[ i ] = cover[ i ];
 			if ( r > 0 && c > 0 && r < rows - 1 && c < columns - 1 && ( kinds[ i ] !== LAND || clear( x, y ) >= CELL ) ) {
 
 				const slope = Math.hypot( heights[ i + 1 ] - heights[ i - 1 ], heights[ i + columns ] - heights[ i - columns ] ) / ( 2 * spacing );

@@ -14,6 +14,8 @@ export default [
 	{ name: 'Connaught Place', ring: [ [ 28.6362, 77.2192 ], [ 28.6354, 77.2219 ], [ 28.6331, 77.2231 ], [ 28.6306, 77.2222 ], [ 28.6294, 77.2196 ], [ 28.6303, 77.2168 ], [ 28.6326, 77.2155 ], [ 28.6352, 77.2165 ] ], look: { shops: true, homes: false, typical: 10.5, mid: [ 'cp_white' ], low: [ 'cp_white' ], shop: [ 'cp_white' ], house: [ 'cp_white' ], paint: { cp_white: WHITE } } },
 	{ name: 'Barakhamba Road and Janpath', ring: [ [ 28.6385, 77.2130 ], [ 28.6370, 77.2330 ], [ 28.6240, 77.2360 ], [ 28.6230, 77.2150 ] ], look: { homes: false, typical: 24, mid: [ 'concrete_office', 'glass_banded', 'concrete_office' ], low: [ 'concrete_office', 'cp_white', 'india_flats' ] } },
 	// Shahjahanabad: a shop to every door, stone balconies over them.
+	// (What's in front of the Red Fort's gate and behind it: ticket halls and old barracks, all low.)
+	{ name: 'The Red Fort', ring: [ [ 28.6615, 77.2372 ], [ 28.6615, 77.2445 ], [ 28.6525, 77.2445 ], [ 28.6525, 77.2372 ] ], look: { homes: false, shops: false, typical: 4.6, mid: [ 'haveli' ], low: [ 'haveli' ], shop: [ 'haveli' ], house: [ 'haveli' ], paint: { haveli: [ '#c98d6e', '#e2c9a4', '#b8755a' ] } } },
 	{ name: 'Chandni Chowk', ring: [ [ 28.6640, 77.2150 ], [ 28.6640, 77.2370 ], [ 28.6530, 77.2380 ], [ 28.6530, 77.2130 ] ], look: { ...old, typical: 12 } },
 	{ name: 'Jama Masjid, Chawri Bazar and Daryaganj', ring: [ [ 28.6530, 77.2130 ], [ 28.6530, 77.2430 ], [ 28.6390, 77.2430 ], [ 28.6410, 77.2200 ] ], look: { ...old, typical: 11.5 } },
 	{ name: 'Paharganj and Sadar Bazar', ring: [ [ 28.6640, 77.2000 ], [ 28.6640, 77.2150 ], [ 28.6410, 77.2190 ], [ 28.6385, 77.2060 ] ], look: { shops: true, homes: false, typical: 12.5 } },

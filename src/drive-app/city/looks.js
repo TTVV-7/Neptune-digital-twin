@@ -153,7 +153,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		street: [ [ 'oak', 0.3 ], [ 'olive', 0.26 ], [ 'ashoka', 0.24 ], [ 'banyan', 0.12 ], [ 'maple', 0.08 ] ],
 		park: [ [ 'oak', 0.3 ], [ 'olive', 0.22 ], [ 'banyan', 0.18 ], [ 'ashoka', 0.2 ], [ 'palm', 0.1 ] ],
 		forest: [ [ 'olive', 0.4 ], [ 'oak', 0.35 ], [ 'maple', 0.25 ] ],
-		each: { park: 340, forest: 130, shrub: 60 }, forests: [], gap: 15, bare: 0.55, small: 0.68, under: 0.25,
+		each: { park: 340, forest: 130, shrub: 60 }, forests: [], gap: 15, bare: 0.4, small: 0.68, under: 0.25,
 		avenues: [
 			// (Kartavya Path's jamuns, the roads round Raisina and the India Gate's circle; Chandni Chowk with next to none.)
 			{ line: [ 28.6143, 77.2045, 28.6129, 77.2295 ], reach: 95, street: [ [ 'oak', 0.75 ], [ 'banyan', 0.25 ] ] },
