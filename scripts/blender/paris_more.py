@@ -775,48 +775,93 @@ def musee_dorsay():
     k.cornice(trim, F, -27.8, 70, [(0, H - 0.8), (0.5, H - 0.5), (1.3, H), (1.3, H + 0.5), (0.1, H + 0.6)], False)
     k.box(stone, (97.6, 2.6, 1.2), (21.1, H + 0.2, -0.5), F)
     k.cornice(trim, F, -27.8, 70, [(0.1, H + 2.5), (0.5, H + 2.8), (0.5, H + 3.1), (-0.8, H + 3.1)], False)
-    # Two pavilions, a clock seven metres wide high in each, cities in stone on their roofs.
+    # Over each pier a carved shield, a figure leaning on each side of it.
+    for i in range(1, 7):
+        z = -27.6 + i * 97.4 / 7
+        k.box(trim, (5.6, 1.0, 1.6), (z, H + 3.0, -0.3), F)
+        k.box(trim, (4.6, 0.5, 1.3), (z, H + 4.0, -0.3), F)
+        oval = lambda r, d: [F(z + r * 0.8 * math.cos(TAU * j / 12), H + 6.2 + r * math.sin(TAU * j / 12), d) for j in range(12)]  # noqa: E731,B023
+        k.grid(trim, [oval(1.7, -0.7), oval(1.7, 0.2), oval(1.35, 0.25), oval(1.2, 0.05)], True, 30)
+        k.poly(stone, *oval(1.2, 0.06))
+        k.poly(trim, *reversed(oval(1.7, -0.7)))
+        k.turned(trim, [(0.75, H + 7.7), (0.95, H + 8.3), (0.3, H + 8.7), (0.2, H + 9.0)], 6, F(z, 0, -0.25), angle=60)
+        for e in (-1, 1):
+            k.pipe(trim, [F(z + e * 2.7, H + 4.4, 0.1), F(z + e * 1.9, H + 5.1, 0.1), F(z + e * 1.75, H + 6.6, -0.2)], [0.42, 0.55, 0.4], 6)
+            k.pipe(trim, [F(z + e * 1.7, H + 6.5, 0), F(z + e * 1.0, H + 7.6, 0.1)], 0.2, 5)
+            k.ball(trim, 0.4, F(z + e * 1.85, H + 7.2, -0.15), segs=7, rings=5)
+
+    # Two pavilions, measured from a photo: one tall arch below, the station's clock over it in a round hood that
+    # breaks into a steep roof, stone and lead along its corners, an obelisk on top.
     for c in (-39.0, 81.0):
         w, P = 11.4, facing(X + 1.6, c, 1, 0)
-        block(k, stone, X - 20, X + 0.3, c - w + 0.1, c + w - 0.1, 20)
-        for i in range(3):
-            s = (i - 1) * 7.0
-            k.arch(stone, P, s - 3.8, s + 3.8, 0, 15.4, s, 2.35, 9.0, 1.2, 1.2, 12, (0.45, 0.3), pane)
-            for q in (-1.2, 0, 1.2):
-                k.box(iron, (0.14, 9.6, 0.16), (s + q, 1.2, -1.05), P)
-            for y in (4.6, 8.4):
-                k.box(iron, (4.6, 0.3, 0.2), (s, y, -1.05), P)
-        for s in (-10.6, -3.5, 3.5, 10.6):
-            k.column(trim, P, s, 0.9, 1.2, 15.2, 0.62, 10)
-            k.box(trim, (1.7, 1.3, 1.9), (s, 0, 0.7), P)
+        block(k, stone, X - 20, X + 0.3, c - w + 0.1, c + w - 0.1, 27.4)
+        k.arch(stone, P, -w, w, 0, 17.6, 0, 3.3, 11.0, 0, 1.25, 16, (0.9, 0.5), stone)
         for e in (-1, 1):
-            S = facing(X - 9, c + e * w, 0, e)
-            storeys(k, m, S, 10.5, 3, [(0, 15.4, "arch")], 0.8, 0.3)
-        k.cornice(trim, P, -w - 0.2, w + 0.2, [(0, 15.2), (0.9, 15.5), (1.8, 16.1), (1.8, 16.8), (0.1, 17.0)])
-        k.box(stone, (2 * w - 0.6, 12.4, 5), (0, 16.8, -2.6), P)
-        y = 22.4
-        k.grid(trim, [disc(P, q, d, 0, y, 32) for q, d in ((4.5, 0), (4.5, 0.6), (4.0, 0.75), (3.55, 0.6), (3.5, 0.15))], True, 30)
-        k.poly(face, *disc(P, 3.52, 0.18, 0, y, 32))
+            k.poly(stone, *[P(e * w, y, d) for y, d in ((0, 0), (17.6, 0), (17.6, -1.5), (0, -1.5))])
+        G = off(P, -1.15)
+        light(k, trim, G, 0, 0.4, 7.4, 1.5, 0.3, pane, trim, 0.4)
+        k.box(trim, (4.8, 0.5, 1.0), (0, 8.3, 0.4), G)
+        rail(k, trim, G, -2.2, 2.2, 8.8, 1.0, 0.8, 0.5)
+        bowed(k, pane, trim, G, 0, 9.0, 13.6, 1.7, 0.36, False)
+        for q in (-0.85, 0, 0.85):
+            k.box(iron, (0.12, 4.2, 0.1), (q, 9.0, 0.12), G)
+        k.box(iron, (3.2, 0.14, 0.1), (0, 11.4, 0.12), G)
+        k.turned(trim, [(1.0, 14.4), (1.35, 15.4), (1.1, 16.6), (0.3, 17.4)], 7, P(0, 0, 0.1), angle=60)
+        for q in (5.6, 10.3):
+            for e in (-1, 1):
+                k.box(trim, (1.7, 17.0, 0.9), (e * q, 0, 0.1), P)
+                k.box(trim, (2.1, 1.2, 1.3), (e * q, 0, 0.1), P)
+                k.box(trim, (2.0, 0.9, 1.2), (e * q, 15.8, 0.1), P)
+        k.cornice(trim, P, -w - 0.2, w + 0.2, [(0, 17.0), (0.7, 17.3), (0.7, 18.0), (1.5, 18.7), (1.5, 19.3), (0.1, 19.6)])
+        k.poly(stone, P(-w, 19.4, 0), P(w, 19.4, 0), P(w, 27.6, 0), P(-w, 27.6, 0))
+        for e in (-1, 1):
+            k.poly(stone, *[P(e * w, y, d) for y, d in ((19.4, 0), (27.6, 0), (27.6, -1.5), (19.4, -1.5))])
+            k.box(trim, (2.2, 7.4, 0.8), (e * 9.9, 19.6, 0.1), P)
+            for y in (20.6, 22.4, 24.2):
+                k.box(stone, (2.4, 0.3, 1.0), (e * 9.9, y, 0.1), P)
+            k.cornice(trim, P, *sorted((e * 6.4, e * (w + 0.2))), [(0, 26.6), (0.6, 26.9), (1.3, 27.5), (1.3, 28.1), (0, 28.3)])
+        y = 24.6
+        # (The hood: a deep half ring on two legs.)
+        ring = lambda r, d: [P(-r, 19.6, d)] + [P(-r * math.cos(math.pi * i / 18), y + r * math.sin(math.pi * i / 18), d) for i in range(19)] + [P(r, 19.6, d)]  # noqa: E731,B023
+        k.grid(trim, [ring(4.7, 0.2), ring(4.7, 1.4), ring(5.2, 1.7), ring(6.0, 1.7), ring(6.5, 1.3), ring(6.5, -7.0)], angle=35)
+        k.poly(stone, *[P(4.75 * math.cos(math.tau * i / 28), y + 4.75 * math.sin(math.tau * i / 28), 0.2) for i in range(28)])
+        k.grid(trim, [disc(P, q, d, 0, y, 32) for q, d in ((4.3, 0.2), (4.3, 0.7), (3.9, 0.9), (3.55, 0.7), (3.5, 0.3))], True, 30)
+        k.poly(face, *disc(P, 3.52, 0.32, 0, y, 32))
+        k.grid(iron, [disc(P, q, d, 0, y, 24) for q, d in ((2.3, 0.33), (2.3, 0.4), (2.2, 0.4), (2.2, 0.33))], True, 30)
         for i in range(12):
             a = TAU * i / 12
             u, v = math.cos(a), math.sin(a)
-            k.add(ink, [P(u * r - v * t, y + v * r + u * t, 0.24) for r, t in ((2.55, -0.13), (3.2, -0.17), (3.2, 0.17), (2.55, 0.13))], [(0, 1, 2, 3)])
-        for a, l, t in ((math.radians(120), 1.9, 0.16), (math.radians(38), 2.9, 0.1)):
+            k.add(ink, [P(u * r - v * t, y + v * r + u * t, 0.4) for r, t in ((2.55, -0.13), (3.2, -0.19), (3.2, 0.19), (2.55, 0.13))], [(0, 1, 2, 3)])
+            k.add(ink, [P(u * r - v * t, y + v * r + u * t, 0.37) for r, t in ((0.3, -0.03), (2.3, -0.03), (2.3, 0.03), (0.3, 0.03))], [(0, 1, 2, 3)])
+        for a, l, t in ((math.radians(120), 1.9, 0.18), (math.radians(38), 2.9, 0.12)):
             u, v = math.cos(a), math.sin(a)
-            k.add(ink, [P(u * r - v * q, y + v * r + u * q, 0.3) for r, q in ((-0.5, -t), (l, -t * 0.4), (l, t * 0.4), (-0.5, t))], [(0, 1, 2, 3)])
+            k.add(ink, [P(u * r - v * q, y + v * r + u * q, 0.46) for r, q in ((-0.5, -t), (l, -t * 0.4), (l, t * 0.4), (-0.5, t))], [(0, 1, 2, 3)])
         for e in (-1, 1):
-            # (Its scrolls, and a paired column each side.)
-            k.pipe(trim, [P(e * 4.6, 18.2, 0.3), P(e * 5.6, 19.4, 0.3), P(e * 5.1, 22, 0.3), P(e * 4.4, 25.2, 0.3)], [0.7, 0.55, 0.45, 0.35], 6)
-            for s in (7.4, 9.8):
-                k.column(trim, P, e * s, 0.5, 17.2, 27.4, 0.5, 8)
-            statue(k, trim, P(e * 8.6, 30.2, 0.4), 4.6, 0.0)
-            k.box(trim, (3.4, 1.0, 2.6), (e * 8.6, 29.3, 0.2), P)
-        k.cornice(trim, P, -w - 0.2, w + 0.2, [(0, 27.4), (0.6, 27.8), (1.4, 28.4), (1.4, 29.1), (0, 29.3)])
-        arc = [(math.cos(math.pi * i / 10) * 5.2, 29.2 + math.sin(math.pi * i / 10) * 3.4) for i in range(11)]
-        k.poly(trim, *[P(s, y, 0.4) for s, y in arc])
-        k.grid(trim, [[P(s, y, d) for s, y in arc] for d in (0.4, 0.9, 0.9, -2.0)], angle=30)
-        statue(k, trim, P(0, 32.5, 0), 4.8, 0.0)
-        hipped(k, slate, X - 19.5, X - 1.5, c - w + 0.6, c + w - 0.6, 29.2, 37, lead)
+            k.pipe(trim, [P(e * 0.9, 20.2, 0.8), P(e * 2.6, 20.0, 0.8), P(e * 4.0, 20.7, 0.7)], [0.6, 0.5, 0.36], 6)
+        k.turned(trim, [(0.5, 19.7), (1.1, 20.2), (0.9, 21.0), (0.2, 21.4)], 7, P(0, 0, 0.6), angle=60)
+        # (Its roof: slate in two slopes, lead rolled over the hips, small round windows, the obelisk.)
+        x0, x1, z0, z1 = X - 20, X + 0.8, c - w + 0.4, c + w - 0.4
+        corners = lambda t: [(x0 + t, z0 + t), (x1 - t, z0 + t), (x1 - t, z1 - t), (x0 + t, z1 - t)]  # noqa: E731,B023
+        steps = [(0.0, 27.6), (1.3, 31.2), (2.4, 34.0), (3.2, 36.0)]
+        k.grid(slate, [[(a, y_, b) for a, b in corners(t)] for t, y_ in steps], True, 20)
+        for i in range(4):
+            k.pipe(lead, [(*corners(t)[i][:1], y_, corners(t)[i][1]) for t, y_ in steps], 0.62, 5)
+        a0, a1, b0, b1 = x0 + 3.0, x1 - 3.0, z0 + 3.0, z1 - 3.0
+        block(k, lead, a0, a1, b0, b1, 37.2, 35.9)
+        block(k, lead, a0 + 1.2, a1 - 1.2, b0 + 1.2, b1 - 1.2, 38.0, 37.2)
+        for i in range(5):
+            for q in (b0, b1):
+                k.ball(lead, 0.42, (mix(a0, a1, i / 4), 37.3, q), segs=6, rings=4)
+            k.ball(lead, 0.42, (a1, 37.3, mix(b0, b1, i / 4)), segs=6, rings=4)
+        ox = x1 - 6.4
+        k.box(trim, (4.0, 1.4, 5.0), (ox, 38.0, c))
+        k.box(trim, (2.6, 1.6, 3.2), (ox, 39.4, c))
+        k.box(trim, (2.0, 5.6, 2.2), (ox, 41.0, c), None, 0.36)
+        k.ball(trim, 0.62, (ox, 47.0, c), segs=8, rings=6)
+        for F2, half in ((facing(x1 - 0.9, c, 1, 0), 7.6), (facing((x0 + x1) / 2, z0 + 0.9, 0, -1), 6.4), (facing((x0 + x1) / 2, z1 - 0.9, 0, 1), 6.4)):
+            for q in (-half, half) if F2(0, 0)[0] > x1 - 2 else (-half, 0, half):
+                k.grid(lead, [disc(F2, r, d, q, 30.6, 10) for r, d in ((0.85, -1.0), (0.85, 0.5), (0.55, 0.5), (0.55, 0.2))], True, 30)
+                k.poly(pane, *disc(F2, 0.56, 0.22, q, 30.6, 10))
     # The hall behind: one long vault, glass along its crown, and the slate roofs either side.
     r, y0 = 24.0, 17.0
     arc = lambda a: (-2 - math.cos(a) * r, y0 + math.sin(a) * 16.5)  # noqa: E731
@@ -831,27 +876,101 @@ def musee_dorsay():
     for z in (zs[0], zs[-1]):
         k.poly(glass, *[(*arc(math.pi * j / 14), z) for j in range(15)])
     k.poly(lead, (22, 15.2, -27), (X, 18, -27), (X, 18, 70), (22, 15.2, 70))
-    # The street behind and the hotel at the west end: five floors, a curved slate roof with round windows.
-    for x0, x1, z0, z1, n, faces in ((-38.4, -26, -79, 93, 30, ((-1, 0), (0, 1))), (-27, 10, -93.8, -78, 7, ((0, -1), (1, 0), (-1, 0))), (10, 37, -79.2, -50.4, 5, ((0, -1), (1, 0)))):
-        block(k, stone, x0 + 0.05, x1 - 0.05, z0 + 0.05, z1 - 0.05, 19.4)
-        for F, half, side in sides(x0, x1, z0, z1):
-            if side in faces:
-                b = max(2, round(half / 2.9))
-                storeys(k, m, F, half, b, [(0, 6.6, "arch"), (6.6, 13.2, "tall"), (13.2, 19.4, "small")], 0.55)
-                rail(k, trim, F, -half, half, 19.6, 1.2, 0.35, 0.9)
-                for i in range(b // 2):
-                    s = -half + (i + 0.5) * 2 * half / (b // 2)
-                    k.poly(pane, *disc(off(F, -1.2), 0.9, 0, s, 22.4, 12))
-                    k.grid(lead, [disc(off(F, -1.2), q, d, s, 22.4, 12) for q, d in ((1.35, -1.2), (1.35, 0.15), (0.9, 0.15), (0.9, 0))], True, 30)
-        hipped(k, slate, x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, 19.5, 25.6, lead, False, 0.55)
-    # (The way in: a long glass canopy on iron brackets at the west end.)
-    W = facing(-8, -93.8, 0, -1)
-    k.box(glass, (34, 0.16, 6), (0, 6.2, 3), W)
-    k.box(iron, (34.4, 0.5, 0.2), (0, 6.0, 6), W)
-    for i in range(9):
-        s = -17 + 34 * i / 8
-        k.pipe(iron, [W(s, 6.1, 6), W(s, 6.1, 0.2)], 0.1, 4)
-        k.pipe(iron, [W(s, 8.8, 0.2), W(s, 6.3, 5.6)], 0.08, 4)
+    # The street behind and the hotel round the west end, its floors measured from a photo: plain below, a balcony,
+    # tall windows, a frieze of corbels with a rail over it, an attic, a slate roof full of dormers.
+    def hotel(F, half, n, way="tall"):
+        bay = 2 * half / n
+        k.poly(stone, F(-half, 0), F(half, 0), F(half, 20.6), F(-half, 20.6))
+        k.poly(stone, F(-half, 20.6, -0.8), F(half, 20.6, -0.8), F(half, 26.0, -0.8), F(-half, 26.0, -0.8))
+        for y in (2.6, 5.0, 7.4, 11.2, 13.4, 15.6):
+            k.box(trim, (2 * half, 0.12, 0.1), (0, y, 0.02), F)
+        for i in range(n):
+            q = -half + (i + 0.5) * bay
+            if way == "arches":
+                bowed(k, pane, trim, F, q, 10.2, 16.6, 1.25, 0.42)
+                k.turned(trim, [(0.3, 16.6), (0.62, 17.2), (0.2, 17.8)], 6, F(q, 0, 0.2), angle=60)
+                k.box(trim, (bay - 3.0, 0.7, 0.5), (q + bay / 2, 14.6, 0.1), F) if i < n - 1 else None
+            elif way != "none":
+                for y0, y1, r in ((1.4, 4.2, 0.75), (5.7, 7.8, 0.75), (15.2, 17.2, 0.65)):
+                    light(k, trim, F, q, y0, y1, r, 0.18, pane, trim, 0.26)
+                window(k, trim, pane, F, q, 9.7, 0.95, 3.9, 0)
+                k.turned(trim, [(0.3, 13.9), (0.55, 14.3), (0.2, 14.8)], 6, F(q, 0, 0.3), angle=60)
+                k.box(trim, (bay * 0.86, 0.35, 1.3), (q, 9.0, 0.6), F)
+                rail(k, iron, F, q - bay * 0.42, q + bay * 0.42, 9.3, 1.0, 1.15, 0.6)
+                for e in (-1, 1):
+                    k.box(trim, (0.4, 0.9, 1.0), (q + e * bay * 0.3, 8.1, 0.45), F)
+            light(k, trim, F, q, 18.4, 19.9, 0.6, 0.12, pane, trim, 0.16)
+            light(k, trim, off(F, -0.8), q, 22.3, 24.4, 0.62, 0.14, pane, trim, 0.2)
+            # (A dormer: a round-headed window in a lead frame.)
+            D_ = off(F, -1.1)
+            k.box(lead, (1.7, 1.9, 2.2), (q, 26.4, -1.1), D_)
+            bowed(k, pane, trim, D_, q, 26.6, 28.4, 0.5, 0.2, False)
+            k.pipe(lead, [D_(q - 0.95 * math.cos(math.pi * j / 6), 28.0 + 0.95 * math.sin(math.pi * j / 6), -0.2) for j in range(7)], 0.24, 4)
+        for i in range(2 * n + 1):
+            k.box(trim, (0.5, 1.7, 0.8), (-half + i * bay / 2, 18.4, 0.3), F)
+        k.cornice(trim, F, -half, half, [(0, 17.5), (0.35, 17.7), (0.35, 18.1), (0, 18.2)])
+        k.cornice(trim, F, -half - 0.3, half + 0.3, [(0, 19.9), (0.8, 20.2), (1.1, 20.4), (1.1, 20.8), (-0.8, 20.9)])
+        rail(k, iron, F, -half, half, 20.8, 0.9, 0.9, 0.7)
+        k.cornice(trim, off(F, -0.8), -half, half, [(0, 25.3), (0.4, 25.5), (0.8, 25.9), (0.8, 26.2), (0, 26.3)])
+
+    for x0, x1, z0, z1 in ((-38.4, -26, -68, 93), (10, 37, -79.2, -50.4), (-38.4, 10, -79.2, -66.5)):
+        block(k, stone, x0 + 0.9, x1 - 0.9, z0 + 0.9, z1 - 0.9, 26)
+        hipped(k, slate, x0 + 0.9, x1 - 0.9, z0 + 0.9, z1 - 0.9, 26.1, 29.6, lead, False, 0.4)
+    hotel(facing(37, -64.8, 1, 0), 14.4, 5)
+    hotel(facing(29.5, -79.2, 0, -1), 7.5, 3)
+    hotel(facing(-8.5, -79.2, 0, -1), 18.5, 9, "arches")
+    B2 = facing(-38.4, 7, -1, 0)
+    storeys(k, m, B2, 86.2, 28, [(0, 9.0, "arch"), (9.0, 17.6, "tall"), (17.6, 25.6, "small")], 0.6)
+    k.poly(stone, *[facing(-32.2, 93, 0, 1)(a, y) for a, y in ((-6.2, 0), (6.2, 0), (6.2, 26), (-6.2, 26))])
+    # Two domed corners on the west front, a little open temple on each.
+    for x in (16.0, -32.6):
+        h, G = 5.7, facing(x, -79.9, 0, -1)
+        block(k, stone, x - h, x + h, -79.8, -68, 26)
+        k.poly(stone, G(-h, 0), G(h, 0), G(h, 26), G(-h, 26))
+        for y in (2.6, 5.0, 7.4, 11.2, 13.4, 15.6, 17.6):
+            k.box(trim, (2 * h + 0.1, 0.12, 0.1), (0, y, 0.02), G)
+        for q in (-1.6, 1.6):
+            light(k, trim, G, q, 1.6, 7.4, 0.8, 0.18, pane, trim, 0.26)
+            light(k, trim, G, q * 0.62, 9.8, 13.4, 0.8, 0.18, pane, trim, 0.24)
+            light(k, trim, G, q, 22.3, 24.4, 0.7, 0.14, pane, trim, 0.2)
+        bowed(k, pane, trim, G, 0, 13.9, 17.0, 2.0, 0.5, False)
+        for q in (-0.7, 0.7):
+            k.box(trim, (0.2, 2.8, 0.2), (q, 13.9, 0.1), G)
+        k.box(trim, (6.4, 0.4, 1.4), (0, 9.0, 0.6), G)
+        rail(k, iron, G, -3.1, 3.1, 9.4, 1.0, 1.2, 0.6)
+        k.cornice(trim, G, -h - 0.2, h + 0.2, [(0, 19.6), (0.8, 20.1), (1.3, 20.5), (1.3, 21.0), (0, 21.2)])
+        k.pipe(trim, [G(-4.6 * math.cos(math.pi * j / 10), 20.8 + 2.2 * math.sin(math.pi * j / 10), 0.7) for j in range(11)], 0.5, 5)
+        k.turned(trim, [(0.8, 19.6), (1.5, 20.6), (1.4, 22.2), (0.5, 23.2)], 8, G(0, 0, 0.5), angle=60)
+        k.cornice(trim, G, -h - 0.2, h + 0.2, [(0, 25.2), (0.5, 25.5), (1.0, 26.0), (1.0, 26.4), (0, 26.5)])
+        z = -74.2
+        curve = [(h * (0.24 + 0.78 * math.cos(math.pi / 2 * i / 7) ** 0.8), 26.4 + 6.6 * math.sin(math.pi / 2 * i / 7)) for i in range(8)]
+        k.grid(slate, [[(x + a * r, y, z + b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r, y in curve], True, 25)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                k.pipe(lead, [(x + a * r, y, z + b * r) for r, y in curve], 0.36, 4)
+        for ax, az in SIDES:
+            K = facing(x + ax * h * 0.86, z + az * h * 0.86, ax, az)
+            k.box(lead, (1.9, 2.4, 1.6), (0, 27.6, -0.6), K)
+            bowed(k, pane, trim, off(K, 0.2), 0, 27.9, 30.0, 0.55, 0.22, False)
+            k.pipe(trim, [K(-1.05 * math.cos(math.pi * j / 6), 29.6 + 1.05 * math.sin(math.pi * j / 6), 0.1) for j in range(7)], 0.24, 4)
+        k.box(lead, (3.8, 0.8, 3.8), (x, 32.8, z))
+        for i in range(8):
+            J = around(TAU * (i + 0.5) / 8, 1.35, 0, x, z)
+            k.column(trim, J, 0, 0, 33.6, 37.2, 0.2, 6)
+        k.turned(lead, [(1.6, 37.0), (1.8, 37.4), (1.7, 37.8), (1.45, 38.8), (0.8, 39.7), (0.25, 40.0), (0.3, 40.5), (0.04, 41.2)], 12, (x, 0, z))
+    # (The way in: a broad canopy of glass and iron out over the square, on thin columns.)
+    W = facing(-8.5, -79.2, 0, -1)
+    k.box(glass, (37, 0.16, 14.2), (0, 8.0, 7.4), W, 0.02)
+    for i in range(11):
+        q = -18.4 + 36.8 * i / 10
+        k.box(iron, (0.16, 0.5, 14.4), (q, 7.6, 7.3), W)
+        k.column(iron, W, q, 14.2, 0, 7.6, 0.16, 6)
+        k.box(iron, (0.1, 6.0, 0.1), (q, 0, 9.6), W)
+    k.box(iron, (37.4, 0.9, 0.2), (0, 7.4, 14.6), W)
+    k.box(iron, (37.4, 0.3, 0.2), (0, 8.4, 14.6), W)
+    for q in (-18.6, 18.6):
+        k.box(iron, (0.2, 0.9, 14.4), (q, 7.4, 7.4), W)
+    k.poly(pane, *[W(q, y, 9.5) for q, y in ((-18.4, 0), (18.4, 0), (18.4, 6.4), (-18.4, 6.4))])
     return k.node("musee-dorsay", 6.0, 0.52, 10, broad=True)
 
 
