@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Mesh, MeshLambertMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
+import { LAID, laidUniforms } from './laid-streets.js';
 
 // Painted crossings: white stripes across a street wherever OpenStreetMap maps a pedestrian crossing
 // on it (scripts/make-crossings.py, <city>.crossings.json), as wide as the street, at its lift (as
@@ -224,11 +225,13 @@ function walkMaterial( texture ) {
 	const material = new MeshLambertMaterial( { map: texture, side: 2 } );
 	material.onBeforeCompile = shader => {
 
+		Object.assign( shader.uniforms, laidUniforms );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', '#include <common>\nvarying vec2 vWalk;' )
 			.replace( '#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWalk = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
+${ LAID }
 varying vec2 vWalk;
 float walkHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float walkNoise( vec2 p ) {
@@ -253,6 +256,9 @@ if ( walkTile > 0.86 ) {
 	slab = texture2D( map, vMapUv * size );
 	slab.rgb = mix( slab.rgb, slab.rgb * ( walkTile2 < 0.5 ? vec3( 1.05, 1.01, 0.94 ) : vec3( 0.93, 0.95, 0.98 ) ), 0.8 );
 }
+// (A street laid with its own brick or stone: laid-streets.js.)
+float walkLaid = laidCount > 0 ? laidAt( vWalk ) : 0.0;
+if ( walkLaid > 0.5 ) slab.rgb = 1.7 * laidLook( walkLaid, vWalk, min( length( dFdx( vWalk ) ), length( dFdy( vWalk ) ) ) );
 slab.rgb *= 0.9 + 0.12 * walkNoise( vWalk / 1.7 ) - 0.08 * smoothstep( 0.6, 0.9, walkNoise( vWalk / 6.0 + 3.1 ) );
 // Cracks wandering across some stretches, the odd slab replaced (paler, newer concrete), and dark
 // spots of old gum.

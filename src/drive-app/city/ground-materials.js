@@ -1,5 +1,6 @@
 import { DataArrayTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, RGBAFormat, UnsignedByteType } from 'three';
 import { fetchAgain } from '../fetch-again.js';
+import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 import { flatGround } from './styles.js';
 
@@ -122,12 +123,12 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
 
-		Object.assign( shader.uniforms, uniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() }, flatGround } );
+		Object.assign( shader.uniforms, uniforms, laidUniforms, street ? litUniforms : {}, { groundTiles: { value: groundTiles() }, flatGround } );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>\nvarying vec3 vGroundAt;\n${ attributes }` )
 			.replace( '#include <begin_vertex>', `#include <begin_vertex>\nvGroundAt = ( modelMatrix * vec4( position, 1.0 ) ).xyz;\n${ vertex }` );
 		shader.fragmentShader = shader.fragmentShader
-			.replace( '#include <common>', `#include <common>\n${ GLSL }\n${ street ? LIT_PARS : '' }${ pars }` )
+			.replace( '#include <common>', `#include <common>\n${ GLSL }\n${ LAID }\n${ street ? LIT_PARS : '' }${ pars }` )
 			.replace( '#include <color_fragment>', /* glsl */`#include <color_fragment>
 	vec2 bump = vec2( 0.0 );
 	float shine = 1.0;
@@ -203,6 +204,9 @@ export const roadMaterial = () => dressed( 'road', {}, {
 		c *= 1.0 + 0.04 * wheel - 0.15 * oil;
 		shine = 1.0 - 0.04 * wheel - 0.10 * smoothstep( 0.55, 0.8, tile.r ) - 0.12 * oil;
 		bump *= 1.0 - 0.45 * wheel;
+		// (Brick in the road too, where the street's laid with it: laid-streets.js.)
+		float laid = laidCount > 0 ? laidAt( at ) : 0.0;
+		if ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
 		// Dust and grit where no wheel goes: the kerbs' edge.
 		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
 		if ( street > 0.02 ) {
@@ -281,6 +285,7 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 		c = gLit( c, tile, 0.9, 1.0 );
 		bump = tile.gb - 0.5;
 		shine = ${ surface === 2 ? '0.95 - 0.25 * smoothstep( 0.4, 0.6, tile.r )' : '1.0' };
+		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
 		diffuseColor.rgb *= c;
 		${ WET }`,
 } );
@@ -397,6 +402,11 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 			vec3 yellow = vec3( 0.50, 0.33, 0.055 ) * ( 0.62 + 0.28 * stain + 0.35 * raised ) * ( 1.0 - 0.6 * gBand( cut - 0.5, 0.02, px ) );
 			c = mix( c, yellow, guide );
 		}` }
+		if ( laidCount > 0 ) {
+			// (A street laid with its own brick or stone: laid-streets.js.)
+			float laid = laidAt( at );
+			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
+		}
 		c *= 0.80 + 0.32 * stain;
 		// Old gum and drips, and cracks from slab to slab.
 		#ifndef GROUND_SMALL

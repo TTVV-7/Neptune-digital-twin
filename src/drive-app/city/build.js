@@ -1888,6 +1888,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// A place somewhere in the world (regions.js) has its buildings' styles picked for it already; the
 	// listed cities' (make-city's styles) are varied here, with the kit's others.
 	const part = REGIONS[ city.region ] ?? null;
+	// (A whole city's thousands of low roofs go without the parapet's inner side, seen only from the air: tens of MB.)
+	const rims = city.buildings.length < 20000;
 	const kit = currentKit();
 	// (What's in front of an old house's door: how far the street is, and whether it's a big one. front-walls.js.)
 	const inFront = FRONTS[ city.region ] ? frontRoom( city.roads ) : null;
@@ -2183,7 +2185,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// (Its cornice's colour, and how far that stands out: cornices.js.)
 			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } );
-			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name );
+			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 );
 
 		}
 
@@ -2364,8 +2366,6 @@ function porch( plain, roofs, a, b, ccw, ground, first, rgb ) {
 const flat2 = ( ring, by ) => pullIn( ring.map( v => [ v.x, v.y ] ), by );
 const TRIM = new Color();
 
-// A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
-// hand's breadth thick, so from the air a roof has a rim.
 function trimOf( colour, tint, accents, index, name ) {
 
 	colour.copy( tint );
@@ -2374,9 +2374,11 @@ function trimOf( colour, tint, accents, index, name ) {
 
 }
 
-function flatTop( plain, p, eave, out, tint, accents, index, name ) {
+// A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
+// hand's breadth thick, so from the air a roof has a rim.
+function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) {
 
-	const n = p.length, O = out ? flat2( p, - out ) : null, I = flat2( p, 0.32 );
+	const n = p.length, O = out ? flat2( p, - out ) : null, I = rim ? flat2( p, 0.32 ) : null;
 	const top = eave + PARAPET;
 	// (Tenements' cornices are painted tin.)
 	trimOf( TRIM, tint, accents, index, name );

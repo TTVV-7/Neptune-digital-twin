@@ -57,10 +57,10 @@ const inRing = ( p, x, y ) => {
  * @param shops the records, the surest first, or null where the map couldn't be asked
  * @param footprints build.js's
  * @param street( e, n ) whether a spot's on a street; built( e, n ) in a building; main( e, n ) on a big street
- * @param near where the drive starts, [ e, n ]; most: how many fronts at most, the nearest
+ * @param near where the drive starts, [ e, n ]; reach: how far from there (m); most: how many fronts at most, the nearest
  * @returns [ { f, j (its wall), t0, t1 (m along it), name, kind, room, n, real } ]
  */
-export function streetFronts( shops, footprints, { street, main, built, region = 'any', near = [ 0, 0 ], most = 900 } ) {
+export function streetFronts( shops, footprints, { street, main, built, region = 'any', near = [ 0, 0 ], reach = 900, most = 900 } ) {
 
 	const CELL = 50;
 	const spread = list => {
@@ -90,7 +90,6 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 	// The walls that look onto a street, with their bays.
 	const walls = [];
 	const byBuilding = new Map();
-	const reach = 900;
 	footprints.forEach( ( f, i ) => {
 
 		if ( f.raised || f.parkade || f.wet || f.top - f.foot < 3.6 ) return;
@@ -100,6 +99,8 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 		// (Small old buildings in a city's middle count as houses by their shape: a house among six
 		// shops and more is one with a shop under it.)
 		if ( f.house && ( f.area < 25 || shopsNear( f.p[ 0 ].x, f.p[ 0 ].y, 45 ).length < 6 ) ) return;
+		// (A whole city's: one with no shop near gets none, so its walls needn't be looked at.)
+		if ( shops && reach === Infinity && ! shopsNear( f.p[ 0 ].x, f.p[ 0 ].y, 55 + Math.max( ...f.p.map( q => q.distanceTo( f.p[ 0 ] ) ) ) ).length ) return;
 		for ( let j = 0; j < f.p.length; j ++ ) {
 
 			const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ];
