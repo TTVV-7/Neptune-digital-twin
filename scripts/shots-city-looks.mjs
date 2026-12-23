@@ -8,6 +8,7 @@
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
+// TALLY=1 also says there what they go to: [ draw calls, triangles ] by group, the shadows' apart (over two frames).
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -110,6 +111,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
 
 	}, { start: spot.start, ride: process.env.RIDE, weather: process.env.WEATHER } );
+	if ( process.env.TALLY ) await page.evaluate( () => { window.__tally = true; } );
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
@@ -178,8 +180,21 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 			const { memory, render } = renderer.info;
 			const auto = renderer.info.autoReset;
 			renderer.info.autoReset = false; renderer.info.reset();
+			const tally = {}, draw = renderer.renderBufferDirect;
+			if ( window.__tally ) renderer.renderBufferDirect = ( ...args ) => {
+
+				const [ from, , , , object ] = args, calls = render.calls, triangles = render.triangles;
+				draw( ...args );
+				let top = object;
+				const names = [];
+				for ( ; top; top = top.parent ) if ( top.name ) names.unshift( top.name );
+				const key = `${ from.isOrthographicCamera && from !== camera ? 'shadow' : 'view' } ${ names.slice( 0, 3 ).join( '/' ) || object.type }`, one = tally[ key ] ??= [ 0, 0 ];
+				one[ 0 ] += render.calls - calls; one[ 1 ] += render.triangles - triangles;
+
+			};
 			await new Promise( done => requestAnimationFrame( () => requestAnimationFrame( done ) ) );
-			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2 };
+			renderer.renderBufferDirect = draw;
+			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2, ...window.__tally && { tally: Object.fromEntries( Object.entries( tally ).sort( ( a, b ) => b[ 1 ][ 1 ] - a[ 1 ][ 1 ] ).slice( 0, 40 ) ) } };
 			renderer.info.autoReset = auto;
 			return one;
 
