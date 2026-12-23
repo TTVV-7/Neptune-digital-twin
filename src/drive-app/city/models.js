@@ -417,6 +417,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	}
 
+	// (Bins as big as a car stand down the back lanes of America and Australia; elsewhere a street that narrow is just a street.)
+	const [ south = 0, east = - 100 ] = city?.origin ?? [], alleys = east < - 50 || south < - 25 && east > 110;
 	// The road works' digging: trenches, their shoring and spoil.
 	const digs = new Solid();
 	for ( const [ id, road ] of roads.entries() ) {
@@ -569,7 +571,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			if ( lane && side > 0 ) {
 
 				// A back lane: bins against the fences.
-				for ( let d = 12; d < total - 12; d += 19 ) {
+				for ( let d = 12; alleys && d < total - 12; d += 19 ) {
 
 					if ( hash( id * 17 + d, 3 ) > 0.3 ) continue;
 					const spot = along( d, ( hash( id, d ) < 0.5 ? 1 : - 1 ) * ( width / 2 + 0.9 ) );
