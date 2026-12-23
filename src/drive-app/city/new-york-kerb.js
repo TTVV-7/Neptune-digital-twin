@@ -12,6 +12,7 @@ import { cables } from './wires.js';
 import './london-kit.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
+import { japanese } from './regions.js';
 import { lightOf } from './roadnet.js';
 import { NOW, kerbside } from './signals.js';
 import { whole } from './slices.js';
@@ -31,10 +32,10 @@ const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailb
 const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
-export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : city?.region === 'tokyo' ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
+export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : japanese( city?.region ) ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
 	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
 /** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
-export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : city?.region === 'tokyo' ? { lamps: left ? LAMPS.map( ( [ x, ...rest ] ) => [ { red: - x.red, amber: - x.amber, green: - x.green }, ...rest ] ) : LAMPS }
+export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : japanese( city?.region ) ? { lamps: left ? LAMPS.map( ( [ x, ...rest ] ) => [ { red: - x.red, amber: - x.amber, green: - x.green }, ...rest ] ) : LAMPS }
 	: kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a

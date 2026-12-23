@@ -16,7 +16,7 @@ import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf } from './street-section.js';
 import { cutLedges, offsetOf, viewsOf, wonderAt, wonderHeights, wonderStart } from './wonders.js';
-import { indian, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { indian, japanese, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
@@ -753,7 +753,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
 			// (But not in the middle of Tokyo, where it's a kiosk, a station's way in or a small shop.)
 			const local = fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null;
-			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( region === 'tokyo' && local?.homes === false ) ) made = 'shed';
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( japanese( region ) && local?.homes === false ) ) made = 'shed';
 			const look = lookOf( region, { record, local, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }

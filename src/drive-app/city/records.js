@@ -9,14 +9,14 @@
 //   style     and its roof, times 64: 0 as its part of the world has it, 1 flat, 2 gabled, 3 hipped
 //   colour    of `colours`
 //   floor     its floors' height, dm (0 not known)
-// Where a city says what each building's for and how high it is, not what it looks like (Tokyo), its words have `uses` in
+// Where a city says what each building's for and how high it is, not what it looks like (Japan's), its words have `uses` in
 // place of styles, and it's seven bytes a building: its use for its style, and its height in dm for its colour and a seventh.
-const WHERE = { nyc: 'new-york', boroughs: 'new-york', tokyo: 'tokyo' };
-const TILES = { 'new-york': () => import( './looks/new-york-records.js' ), tokyo: () => import( './looks/tokyo-records.js' ) };
+const WHERE = { nyc: 'new-york', boroughs: 'new-york', tokyo: 'tokyo', osaka: 'osaka', kyoto: 'kyoto' };
+const TILES = { 'new-york': () => import( './looks/new-york-records.js' ), tokyo: () => import( './looks/tokyo-records.js' ), osaka: () => import( './looks/osaka-records.js' ), kyoto: () => import( './looks/kyoto-records.js' ) };
 // (As the city asks: whose they are, which ones, and that they've been worked on.)
 const NEW_YORK = ' · New York\'s records: NYC Open Data (OTI Building Footprints, City Planning PLUTO 26v3, LPC Individual Landmark and Historic District Building Database), Dec 2026, reworked for the game';
-const TOKYO = ' · Tokyo\'s building heights, floors and uses: 3D City Model (Project PLATEAU) of Tokyo\'s 23 wards, 2025, Ministry of Land, Infrastructure, Transport and Tourism of Japan (www.mlit.go.jp/plateau), reworked for the game';
-export const RECORDS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK, tokyo: TOKYO };
+const plateau = ( name, of ) => ` · ${ name }'s building heights, floors and uses: 3D City Model (Project PLATEAU) of ${ of }, 2025, Ministry of Land, Infrastructure, Transport and Tourism of Japan (www.mlit.go.jp/plateau), reworked for the game`;
+export const RECORDS_CREDIT = { nyc: NEW_YORK, boroughs: NEW_YORK, tokyo: plateau( 'Tokyo', 'Tokyo\'s 23 wards' ), osaka: plateau( 'Osaka', 'Osaka' ), kyoto: plateau( 'Kyoto', 'Kyoto' ) };
 const Z = 14, NONE = 63;
 
 // records: [ { x, y (0 to 1), style, colour, roof, floor (m), height (m, 0 as mapped), ring } ], or with `use` for a style and a colour

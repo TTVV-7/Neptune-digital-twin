@@ -4,6 +4,7 @@ import { fireEscape } from './ironwork.js';
 import { LONDON, raiseLondon } from './fronts-london.js';
 import { raiseHaussmann } from './fronts-paris.js';
 import { raiseTokyo, TOKYO } from './fronts-tokyo.js';
+import { raiseMachiya } from './fronts-kyoto.js';
 import { MIAMI, raiseMiami } from './fronts-miami.js';
 import { INDIA, raiseIndia } from './fronts-india.js';
 import { ASIA, raiseAsia } from './fronts-asia.js';
@@ -34,7 +35,7 @@ const KINDS = {
 	marina: { depth: 0.6, slant: 0.75, bays: 0.72, both: 0.1, garage: 0.97, tiles: 0.6, high: 0.7, crown: 0.16, trim: null },
 	sf_flats: { depth: 0.8, slant: 0.85, bays: 0.8, garage: 0.5, frieze: [ 0.5, 1 ], high: 0.85, crown: 0.7, trim: CREAM },
 };
-export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || ASIA.has( name );
+export const hasFront = name => name in KINDS || name === 'haussmann' || name === 'machiya' || TOKYO.has( name ) || MIAMI.has( name ) || INDIA.has( name ) || LONDON.has( name ) || ASIA.has( name );
 
 // ctx: { walls, plain, iron (ironwork.js's), kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
@@ -43,6 +44,7 @@ export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.h
 export function raiseFront( ctx, a, b, street ) {
 
 	if ( ctx.name === 'haussmann' ) return raiseHaussmann( ctx, a, b, street );
+	if ( ctx.name === 'machiya' ) return raiseMachiya( ctx, a, b, street );
 	if ( TOKYO.has( ctx.name ) ) return raiseTokyo( ctx, a, b, street );
 	// (Mumbai has Miami's thirties fronts too, along Marine Drive, without its neon.)
 	if ( MIAMI.has( ctx.name ) ) return raiseMiami( ctx.sheet === 'miami-signs' ? ctx : { ...ctx, signs: null }, a, b, street );

@@ -11,7 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
-import { asian, european, indian } from './regions.js';
+import { asian, european, indian, japanese } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -600,7 +600,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
 					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
 					// (Tokyo's and India's kerbs have their own things: no meters, no hot dogs, no tables.)
-					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) || asian( city?.region ) && thing !== 'planter' ) continue;
+					if ( ! kinds[ thing ] || japanese( city?.region ) && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) || asian( city?.region ) && thing !== 'planter' ) continue;
 					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
 					if ( ! stood ) continue;
 					if ( kinds[ thing ].width > 1 ) keepStand( [ ...stood, heading, kinds[ thing ].width, kinds[ thing ].length ] );

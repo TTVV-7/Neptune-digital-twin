@@ -6,6 +6,7 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planKyoto } from './kyoto-plan.js';
 import { planTokyo } from './tokyo-plan.js';
 import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
@@ -29,6 +30,9 @@ export const KERBS = {
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
 	// (tokyo-plan.js's.)
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
+	osaka: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.94, walls: 0.55, banners: 0.18, cycles: 0.28, stops: 0.3, mirrors: 0.26 },
+	// (Kyoto keeps its adverts off its poles, and its best streets' wires under the ground: kyoto-plan.js.)
+	kyoto: { beside: 'jp', plan: planKyoto, subway: [ 'chika', 'chika', 0, null ], poles: 0.85, walls: 0.75, banners: 0.05, cycles: 0.2, adverts: false, stops: 0.3, mirrors: 0.26 },
 	// (miami-plan.js's.)
 	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
 	// (india-plan.js's: its two cities, and the country's own towns.)

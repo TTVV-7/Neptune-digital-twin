@@ -1,0 +1,14 @@
+[
+{"id":"94fb11d4-cf24-4820-83e0-13c18d20e7fb","name":"髙島屋","at":[35.00308,135.768327],"style":"concrete_office","wall":"#d8cfc0"},
+{"id":"fd395591-4d07-4a6d-9493-ea87120ec489","name":"Daimaru","at":[35.004289,135.762047],"style":"concrete_office","wall":"#cfc3ae"},
+{"id":"3a4a1ae2-288b-45ae-ab89-abc2fae169df","name":"ヨドバシカメラ","at":[34.988235,135.758945],"style":"concrete_office","wall":"#b9ae9f"},
+{"id":"f30fef31-c31e-4252-80af-85c619128322","name":"イオンモールKYOTO","at":[34.982737,135.755855],"style":"concrete_office","wall":"#a99a88"},
+{"id":"6188ac95-6b43-4fa5-b936-4e01d874cedb","name":"イオンモールKYOTO","at":[34.982715,135.754597],"style":"concrete_office","wall":"#a99a88"},
+{"id":"cdc9b5ee-67ec-4f27-b034-40ed5cf38ddb","name":"京都市勧業館 みやこめっせ","at":[35.012841,135.780963],"style":"concrete_office","wall":"#9c948a"},
+{"id":"92ee8cc3-2b2d-4c15-8320-0a839d909c4b","name":"ロームシアター京都","at":[35.014303,135.780824],"style":"concrete_office","wall":"#d3cdc0"},
+{"id":"e5c42092-7159-47bd-8d00-ae38da38247f","name":"京都市美術館","at":[35.012854,135.783577],"style":"civic","wall":"#b0835f"},
+{"id":"c9ed6410-c880-4fb0-8bd1-9fa397f6a0c8","name":"京都中央郵便局","at":[34.986648,135.756771],"style":"concrete_office","wall":"#c9b79c"},
+{"id":"a877b329-227a-4dd7-969d-305758aa257d","name":"京都ホテルオークラ","at":[35.011688,135.769483],"style":"concrete_office","wall":"#d3c6b2"},
+{"id":"7549781e-c63d-490e-a18f-ab22c04eda24","name":"京都市役所分庁舎","at":[35.012553,135.767827],"style":"concrete_office","wall":"#c2a988"},
+{"id":"063edd5a-73d0-4ae4-b45a-a0aad989d074","name":"南座","at":[35.003483,135.772407],"style":"machiya","wall":"#e2d4b4"}
+]
