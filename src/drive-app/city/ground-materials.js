@@ -170,7 +170,7 @@ const WET = /* glsl */`
 // The streets' asphalt. uv: m across from the middle and m along, over 6; road: a lane's width / 8,
 // how far the lanes reach either side of the middle / 24, the street's own number, and how near a
 // junction (1: in it, where streets lie over one another and so must look alike).
-export const roadMaterial = () => dressed( 'road', {}, {
+export const roadMaterial = ( options = {} ) => dressed( 'road', options, {
 	street: true,
 	attributes: 'attribute vec4 road;\nvarying vec4 vRoad;\nvarying vec2 vRoadAt;',
 	vertex: 'vRoad = road;\nvRoadAt = uv * 6.0;',

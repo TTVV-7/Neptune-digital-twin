@@ -4,7 +4,7 @@ import { paintedMaterial } from './bushes.js';
 import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
 import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
-import { hasKerb } from './new-york-plan.js';
+import { hasThings } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -189,9 +189,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	};
 
-	// (New York's have their own: new-york-kerb.js.)
-	const york = hasKerb( city );
-	if ( ! york ) each( city.props?.stop, ( e, n, i ) => {
+	// (A city with things of its own at the kerb has its own bins and boxes too: new-york-kerb.js.)
+	const things = hasThings( city );
+	if ( ! things ) each( city.props?.stop, ( e, n, i ) => {
 
 		const bin = kerbside( e, n, 0.8, 3.2, 16 );
 		if ( bin ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
@@ -203,7 +203,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		}
 
 	} );
-	if ( ! york ) each( city.props?.lamp, ( e, n, i ) => {
+	if ( ! things ) each( city.props?.lamp, ( e, n, i ) => {
 
 		const roll = hash( i, 11 );
 		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
@@ -220,7 +220,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		else put( 'cabinet', other[ 0 ], other[ 1 ], away, CABINETS[ i % CABINETS.length ] );
 
 	} );
-	if ( ! fronts && ! york ) for ( const junction of net?.junctions ?? [] ) {
+	if ( ! fronts && ! things ) for ( const junction of net?.junctions ?? [] ) {
 
 		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ), net.hand );
 		if ( spot ) put( NAME_SIGNS.us, ...spot );

@@ -350,8 +350,8 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 		// { ground( e, n ), east, north (what the traffic's kept round), player: { active, east, north,
 		// heading (deg), speed, front, rear, width }, people( edge, end ) whether anyone's on the
 		// crossing at a stretch's start (0) or end (1), folk: [ { e, n } ] by the road,
-		// rails: createRails()'s }
-		update( dt, { ground: at, east, north, player = null, people = null, folk = null, rails = null } ) {
+		// rails: createRails()'s, standing: the buses in at their stops (models.js) }
+		update( dt, { ground: at, east, north, player = null, people = null, folk = null, rails = null, standing = [] } ) {
 
 			clock += dt;
 			ground = at;
@@ -369,6 +369,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 			}
 
 			if ( folk ) for ( const { e, n } of folk ) obstacles.push( { e, n, r: 0.5, still: false } );
+			for ( const bus of standing ) if ( Math.abs( bus.e - east ) < reach && Math.abs( bus.n - north ) < reach ) round( obstacles, bus.e, bus.n, bus.heading, bus.length, bus.width, { still: true } );
 			// (Streetcars, and the level crossings shut for a train: `bar`.)
 			if ( rails ) for ( const list of [ rails.near, rails.bars ] ) for ( const { e, n, r, bar } of list ) obstacles.push( { e, n, r, bar, still: false } );
 

@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bush, paintedMaterial } from './bushes.js';
 import { footprintBox, insideRing } from './build.js';
 import { Copies } from './district.js';
-import { REGIONS } from './regions.js';
+import { european, REGIONS } from './regions.js';
 
 // What's on the flat roofs, in 3D: air conditioners singly and in rows, big air handlers, vents and
 // skylights on most; on some a roof garden (planters, planted beds, a deck with a table and a
@@ -204,7 +204,7 @@ export function buildRooftops( footprints ) {
 
 		} else {
 
-			if ( theme > 0.95 && tall > 9 && tall < 50 && somewhere( 'tank', 1.3, 1.3, 5 ) ) count.tanks ++;
+			if ( theme > 0.95 && ! european( footprints.region ) && tall > 9 && tall < 50 && somewhere( 'tank', 1.3, 1.3, 5 ) ) count.tanks ++;
 			for ( let i = 0; i < plant; i ++ ) {
 
 				const pick = roll();

@@ -2395,10 +2395,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	} else if ( KERBS[ region ]?.subway ) {
 
 		// (A city with things of its own at the kerb, but no list of them: what the map has. paris-plan.js.)
-		const names = [], found = { subway: [], fountains: [] };
+		const names = [], found = { subway: [], fountains: [], post: [], hire: [], bins: [] };
 		for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) {
 
-			const list = type === 1 && inFrame( ...at ) ? { subway_station: found.subway, drinking_water: found.fountains }[ p.class ] : null;
+			const list = type === 1 && inFrame( ...at ) ? { subway_station: found.subway, drinking_water: found.fountains, post_box: found.post, bicycle_rental: found.hire, waste_basket: found.bins }[ p.class ] : null;
 			if ( ! list ) continue;
 			list.push( Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ) );
 			if ( list === found.subway ) names.push( nameOf( p ) );

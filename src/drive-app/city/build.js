@@ -387,11 +387,13 @@ export function groundHeight( ground, east, north ) {
 // can be given theirs on the page.
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
-	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
+	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
+// (4: red asphalt, as the Mall's.)
+MATERIALS[ 'laid-4' ] = () => roadMaterial( { color: new Color().setRGB( 3.1, 1.12, 0.92 ) } );
 for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( k );
 // (Where people walk: the sidewalks, and any plazas.)
 function walksOf( city, onWalk ) {
@@ -732,7 +734,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 	const roads = close ? new RoadBuilder() : new Builder( { uv: true } );
 	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
-	const laid = [ roads, ...[ 1, 2, 3 ].map( () => close ? new RoadBuilder() : new Builder( { uv: true } ) ) ];
+	const laid = [ roads, ...[ 1, 2, 3, 4 ].map( () => close ? new RoadBuilder() : new Builder( { uv: true } ) ) ];
+	// The streets that are red, by name (regions.js).
+	const { of: named, streets: saidOf } = city.street?.names ?? {}, reds = close && named && REGIONS[ city.region ]?.red, isRed = road => !! reds && reds.test( saidOf?.[ ( named[ road ] ?? 0 ) - 1 ] ?? '' );
 	const mapped = city.lanes ?? {};
 	// (Their uv: how much of a town each is in: paved there, trodden grit outside it.)
 	const paths = new Builder( { uv: true } ), { columns: townWide, rows: townDeep, spacing: townStep, west: townWest, north: townNorth } = city.ground ?? {};
@@ -813,6 +817,25 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				if ( Math.hypot( x - ax - dx * t, y - ay - dy * t ) < half + 0.2 ) return true;
 
 			}
+
+		}
+
+		return false;
+
+	};
+
+	// Whether the kerb of a street is no kerb there, but in another's road that runs along beside it: a wide one mapped as two
+	// (x, y the kerb's; mx, my the street's own middle).
+	const besideAnother = ( x, y, mx, my, ux, uy, number ) => {
+
+		const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 );
+		for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const [ ax, ay, bx, by, half, other, onDeck ] of stretches.get( ( cx + i + 4096 ) * 8192 + cy + j + 4096 ) ?? [] ) {
+
+			if ( other === number || onDeck ) continue;
+			const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
+			if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) <= 0.9 ) continue;
+			const along = ( ( x - ax ) * dx + ( y - ay ) * dy ) / long, off = ( px, py ) => Math.abs( ( px - ax ) * dy - ( py - ay ) * dx ) / long;
+			if ( along > - 0.5 && along < long + 0.5 && off( x, y ) < half + 0.1 && off( mx, my ) > 1.5 ) return true;
 
 		}
 
@@ -1043,7 +1066,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		} );
 		let travelled = 0;
-		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
+		const target = kind === 'path' ? paths : isRed( roadNumber - 1 ) ? laid[ 4 ] : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
 		const lanes = driven?.length ? [ driven.reduce( ( sum, strip ) => sum + strip.wide, 0 ) / driven.length, Math.max( ...driven.map( strip => Math.max( - strip.x0, strip.x1 ) ) ) ] : total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
 		const wear = [ Math.min( 1, lanes[ 0 ] / 8 ), Math.min( 1, lanes[ 1 ] / 24 ), ( roadNumber * 0.381966 ) % 1 ];
@@ -1201,7 +1224,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( let k = 0, from = 0; k <= pieces; k ++ ) {
 
 						const mid = at( k + 0.5 );
-						if ( k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, 0 ) ) continue;
+						if ( k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, 0 )
+							&& ! besideAnother( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, a.x + dir.x * mid, a.y + dir.y * mid, dir.x, dir.y, roadNumber ) ) continue;
 						if ( k > from ) {
 
 							const p0 = a.clone().addScaledVector( dir, at( from ) ).addScaledVector( normal, off ), p1 = a.clone().addScaledVector( dir, at( k ) ).addScaledVector( normal, off ), y0 = surface( 0.5 - off / width, at( from ) / length ), y1 = surface( 0.5 - off / width, at( k ) / length );
@@ -1416,7 +1440,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
-		for ( const kind of [ 1, 2, 3 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
+		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
 		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );

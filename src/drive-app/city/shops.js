@@ -93,9 +93,10 @@ function roomFor( kind, name, n ) {
 	if ( ROOMS.includes( kind ) ) return kind;
 	if ( kind === 'bank' || kind === 'other' ) return 'office';
 	if ( /market|grocer|produce|food|7-eleven|convenience|deli|tea\b/i.test( name ) ) return 'grocery';
-	if ( /book|toy|gift|art|flor|flower|music|photo|bike|home|game|phone|mobile|jewel/i.test( name ) ) return 'goods';
+	if ( /flor|flower|photo|phone|mobile|comput|gallery/i.test( name ) ) return 'office';
+	if ( /book|toy|gift|art|music|bike|home|game|jewel/i.test( name ) ) return 'goods';
 	if ( /salon|hair|nail|beauty|spa|barber/i.test( name ) ) return 'health';
-	return hash( n * 5 + 2 ) < 0.55 ? 'fashion' : 'goods';
+	return hash( n * 5 + 2 ) < 0.7 ? 'fashion' : 'goods';
 
 }
 

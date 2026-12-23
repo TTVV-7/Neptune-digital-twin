@@ -18,6 +18,7 @@
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
+//   red               names of the streets whose asphalt is red
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
@@ -160,6 +161,7 @@ export const REGIONS = {
 			slabs: [ '#cdc8be', '#b9907a', '#d5d2ca', '#a98c72' ], concrete_office: [ '#d3cdc1', '#c4beb2', '#dcd8ce' ], granite: [ '#b7ab9a', '#a8938a', '#c9bfae', '#8f8a86' ] },
 		accents: [ '#16181b', '#1d2f4d', '#6f1d21', '#1f4234', '#16181b', '#3c4a52', '#b88a2e', '#5b2f4a', '#24505e', '#dcd8cc' ], roof: { house: [ 10, 'gabled', 0.78, [ ...SLATE, ...SLATE, ...SLATE, ...CLAY_DARK ] ], low: [ 4, 'mansard', 1, [ 'slate' ] ], mid: [ 5, 'mansard', 1, [ 'slate' ] ] },
 		typical: 11, rows: true, inTown: true, slates: true, fronts: [ 'ldn_stucco', 'ldn_brick', 'ldn_mansion', 'ldn_villa', 'portland' ], works: [ 'loft' ], sheds: [ 'ldn_brick' ],
+		red: /^(the mall|constitution hill|spur road)$/i,
 		shopStreets: /(high (street|road)|broadway|upper street|king's road|kings road|portobello|oxford street|regent street|piccadilly|strand|charing cross|shaftesbury|tottenham court|bond street|carnaby|brick lane|kingsland|sloane street|fulham road|marylebone|baker street|edgware|old compton|long acre|neal street|knightsbridge|camden|essex road|wardour|dean street|frith|greek street|haymarket|borough|bethnal green road|commercial street|westbourne grove|queensway|lavender hill|northcote|exmouth|lamb's conduit|cheapside|fleet street) /i,
 	},
 	// Britain and Ireland: brick terraces, slate and clay roofs, chimneys.
@@ -488,3 +490,7 @@ export function pullIn( ring, by ) {
 	return left * sign > 0 ? out : null;
 
 }
+
+// Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|aegean)$/;
+export const european = region => EUROPE.test( region ?? '' );

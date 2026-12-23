@@ -1,9 +1,10 @@
 import { hash } from './new-york-plan.js';
 
-// Where London's own street things go (london-kit.js is what they look like, new-york-kerb.js stands them there): a striped
-// post with an amber globe at each end of every zebra crossing; litter bins, telephone and post boxes, maps and finger posts
-// by the corners of its wide streets; bus stops' flags along them; benches, bicycles to hire; iron bollards and the houses'
-// bins along the narrow ones; and each street's name on the walls at its corners.
+// Where London's own street things go (london-kit.js is what they look like, new-york-kerb.js stands them there). Where the
+// map has them: the bus stops' flags, the post boxes, the bicycles to hire and the litter bins, and a striped post with an
+// amber globe at each end of every zebra crossing. Made up, by where such things are found: telephone boxes, maps and finger
+// posts by the corners of its wide streets; benches; iron bollards and the houses' bins along the narrow ones; and each
+// street's name on the walls at its corners.
 // (The Underground's stairs are new-york-plan.js's own rule for a subway's, by the stations on the map.)
 
 const RUN = 6.4;	// A run of four bollards (london-kit.js).
@@ -16,7 +17,7 @@ export const partOf = ( lat, lon ) => { let part = '', most = 0.03; for ( const 
 /**
  * @param at new-york-plan.js's own: { city, net, corners, rules, put, stand, clear, taken, roomFrom, road, built, small, named( road ) }
  */
-export function* planLondon( { city, net, corners, rules, put, stand, clear, taken, roomFrom, road, built, small, named } ) {
+export function* planLondon( { city, net, corners, rules, lists, listed, put, stand, clear, taken, roomFrom, road, built, small, named } ) {
 
 	// The zebras' posts, a step in from the kerb.
 	for ( const [ x, y, turn, width, , style ] of net.crossings ?? [] ) {
@@ -33,6 +34,14 @@ export function* planLondon( { city, net, corners, rules, put, stand, clear, tak
 
 	}
 
+	// (A flag's read from along the street.)
+	listed( city.props?.stop, 'busflag', () => 'busflag', 0.45, null, Math.PI / 2 );
+	yield;
+	listed( lists.post, 'postbox', () => 'postbox', 0.45 );
+	listed( lists.hire, 'hire', i => ( hash( i, 3 ) < 0.35 ? 'hirebikes3' : 'hirebikes5' ), 2.1 );
+	listed( lists.bins, 'litter', () => 'litter', 0.4 );
+	// (Made up as well where the map has next to none.)
+	const few = list => ( list?.length ?? 0 ) < 6;
 	yield;
 	const [ lat, lon ] = city.origin, part = ( e, n ) => partOf( lat + n / 111320, lon + e / ( 111320 * Math.cos( lat * Math.PI / 180 ) ) ), plates = new Set();
 	let turn = 0;
@@ -40,7 +49,7 @@ export function* planLondon( { city, net, corners, rules, put, stand, clear, tak
 
 		if ( ++ turn % 24 === 0 ) yield;
 		const main = one.edge.width >= two.edge.width ? one : two, cross = main === one ? two : one, avenue = main.edge.width >= 9.5, r = k => hash( corner.seed, k ), at = { ...corner, sides: [ one, two ], junction };
-		if ( r( 2 ) < rules.bins * ( avenue ? 1 : 0.4 ) ) stand( 'litter', at, main, [ 4.6, 5.8, 7.2 ], 0.7, 0.4, { room: 1.5 } );
+		if ( few( lists.bins ) && r( 2 ) < rules.bins * ( avenue ? 1 : 0.4 ) ) stand( 'litter', at, main, [ 4.6, 5.8, 7.2 ], 0.7, 0.4, { room: 1.5 } );
 		// The names, on the wall by the corner: one for each street, on one corner of the crossing or two.
 		for ( const [ i, side ] of [ one, two ].entries() ) {
 
@@ -68,7 +77,7 @@ export function* planLondon( { city, net, corners, rules, put, stand, clear, tak
 
 		if ( ! avenue ) continue;
 		if ( r( 11 ) < rules.phones ) stand( r( 12 ) < 0.42 ? 'redboxes' : 'redbox', at, r( 14 ) < 0.6 ? main : cross, [ 8, 10, 12.5, 15 ], 1.05, 1.2, { room: 2.6 } );
-		else if ( r( 13 ) < rules.post ) stand( 'postbox', at, main, [ 6.5, 8, 10 ], 0.75, 0.45, { room: 1.7 } );
+		else if ( few( lists.post ) && r( 13 ) < rules.post ) stand( 'postbox', at, main, [ 6.5, 8, 10 ], 0.75, 0.45, { room: 1.7 } );
 		if ( r( 15 ) < rules.maps ) stand( 'mapslab', at, cross, [ 5.5, 7, 9 ], 0.8, 0.5, { room: 2, turn: Math.PI / 2 } );
 		else if ( r( 16 ) < rules.fingers ) stand( 'fingerpost', at, main, [ 3.6, 4.6, 6 ], 0.8, 0.35, { room: 1.7, turn: r( 17 ) * 6 } );
 
@@ -124,14 +133,14 @@ export function* planLondon( { city, net, corners, rules, put, stand, clear, tak
 			}
 
 			// A stop for the buses, on a block long enough for one.
-			if ( edge.length > 75 && hash( seed, side + 61 ) < rules.stops ) {
+			if ( few( city.props?.stop ) && edge.length > 75 && hash( seed, side + 61 ) < rules.stops ) {
 
 				const [ x, y, heading, out ] = spot( first + 14 + hash( seed, side + 62 ) * Math.max( 0, last - first - 34 ), side, 0.65 );
 				if ( free( x, y, out, 0.45, 1.6 ) ) put( 'busflag', x, y, heading + Math.PI / 2, 0.5 );
 
 			}
 
-			if ( edge.length > 60 && hash( seed, side + 51 ) < rules.hire ) {
+			if ( few( lists.hire ) && edge.length > 60 && hash( seed, side + 51 ) < rules.hire ) {
 
 				const [ x, y, heading, out ] = spot( first + 9 + hash( seed, side + 52 ) * Math.max( 0, last - first - 20 ), side, 1.25 );
 				if ( free( x, y, out, 1.2, 2.4 ) && taken.free( x, y, 2 ) ) put( hash( seed, side + 53 ) < 0.5 ? 'hirebikes3' : 'hirebikes5', x, y, heading, 2.1 );
