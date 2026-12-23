@@ -1550,7 +1550,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
-		if ( cycling.length ) { const over = onWalk && field ? overWalks( field, at, onWalk ) : ( e, n, y ) => y; for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, over( - x, z, y, paint === 'white' ? 0.035 : 0.02 ), z ] ) ); }
+		if ( cycling.length ) { const over = onWalk && field ? overWalks( field, at, onWalk ) : ( e, n, y ) => y; for ( const [ paint, corners ] of cycling ) lines[ paint ].quad( ...corners.map( ( [ x, y, z ] ) => [ x, over( - x, z, y, paint === 'white' ? 0.065 : 0.05 ), z ] ) ); }
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
