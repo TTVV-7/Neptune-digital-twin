@@ -262,7 +262,7 @@ export const REGIONS = {
 	// Sydney: golden sandstone and glass in the middle, rows of terrace houses with iron-lace balconies round it
 	// (fronts-sydney.js), brick flats, and brick bungalows under red tiles past those.
 	sydney: {
-		even: 40, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'eggcrate', 'glass_fins' ], towers: [ 'balcony_tower', 'tower_rails', 'slabs', 'balcony_bands', 'balcony_tower' ], mid: [ 'concrete_office', 'balcony_tower', 'loft', 'tower_rails', 'glass_banded', 'brick_brown' ],
+		even: 120, lows: 0.2, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'eggcrate', 'glass_fins' ], towers: [ 'balcony_tower', 'tower_rails', 'slabs', 'balcony_bands', 'balcony_tower' ], mid: [ 'concrete_office', 'balcony_tower', 'loft', 'tower_rails', 'glass_banded', 'brick_brown' ],
 		low: [ 'syd_terrace', 'brick_brown', 'syd_terrace', 'brick_red', 'stucco_apartments', 'masonry_cream' ], shop: [ 'syd_terrace', 'syd_terrace', 'masonry_cream' ], house: [ 'house_brick', 'house_brick', 'house_stucco', 'syd_terrace', 'house_brick' ], brick: [ 'brick_red', 'brick_brown' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
 		also: [ 'portland', 'ldn_trim', 'loft', 'granite', 'glass_dark', 'deco', 'piers_glass', 'castle' ],
 		paint: { syd_terrace: [ '#efe6d0', '#e9dcc0', '#f2ede0', '#d9cbb0', '#c9b99a', '#e3d3b8', '#b9c3bd', '#d5b89a', '#8f9ba0', '#f0e2c4', '#b98d76', '#a5b0a4', '#e6d9d0', '#f3efe6' ], portland: [ '#dcb985', '#d6ad75', '#cfa36c', '#e2c394', '#c99b66' ], house_brick: [ '#a4573f', '#96503c', '#8a4a3a', '#9a6a4e', '#7c4335', '#a35f4a' ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ],

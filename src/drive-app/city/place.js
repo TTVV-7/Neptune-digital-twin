@@ -1501,7 +1501,28 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
-	if ( part_?.even ) heights.set( evened( heights, { columns, rows, reach: Math.round( part_.even / spacing ), wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE } ) );
+	if ( part_?.even ) {
+
+		const wet = i => kinds[ i ] === SEA || kinds[ i ] === LAKE, reach = Math.round( part_.even / spacing );
+		// (`lows`: with a margin of the ground round the square, so that it's as even at the edge, where the next square's is too.)
+		if ( ! part_.lows ) heights.set( evened( heights, { columns, rows, reach, wet } ) );
+		else {
+
+			const pad = reach + 3, across = columns + 2 * pad, down = rows + 2 * pad, around = new Float32Array( across * down );
+			const inner = i => { const c = i % across - pad, r = Math.floor( i / across ) - pad; return c >= 0 && r >= 0 && c < columns && r < rows ? r * columns + c : - 1; };
+			for ( let i = 0; i < around.length; i ++ ) {
+
+				const k = inner( i ), h = k >= 0 ? heights[ k ] : elevation.at( ...unproject( - half + ( i % across - pad ) * spacing, half - ( Math.floor( i / across ) - pad ) * spacing ) );
+				around[ i ] = Number.isFinite( h ) ? h : 0;
+
+			}
+
+			const level = evened( around, { columns: across, rows: down, reach, low: part_.lows, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
+			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) heights[ r * columns + c ] = level[ ( r + pad ) * across + c + pad ];
+
+		}
+
+	}
 	const before = heights.slice();
 	if ( shift ) {
 
@@ -2537,8 +2558,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 // The ground's heights without the pits of a city's basements and building sites, and the bumps its roofs leave, that the
 // elevation has among level streets: each spot the middle one of those round it, `reach` spots each way (which leaves a
-// slope as it was). At the square's edge it's as it came, as the next square has it. ( wet: spot => whether it's water. )
-export function evened( heights, { columns, rows, reach, wet = () => false } ) {
+// slope as it was); `low` is how far up them from the lowest, under a half where towers fill most of the ground. At the square's edge it's as it came, as the next square has it. ( wet: spot => whether it's water. )
+export function evened( heights, { columns, rows, reach, low = 0.5, wet = () => false } ) {
 
 	const out = heights.slice(), list = new Float32Array( ( reach + 1 ) ** 2 ), mix = reach + 3;
 	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
@@ -2550,7 +2571,7 @@ export function evened( heights, { columns, rows, reach, wet = () => false } ) {
 		let n = 0;
 		for ( let y = - far; y <= far; y += 2 ) for ( let x = - far; x <= far; x += 2 ) { const k = i + y * columns + x; if ( ! wet( k ) ) list[ n ++ ] = heights[ k ]; }
 		if ( ! n ) continue;
-		const sorted = list.subarray( 0, n ).sort(), middle = ( sorted[ ( n - 1 ) >> 1 ] + sorted[ n >> 1 ] ) / 2;
+		const sorted = list.subarray( 0, n ).sort(), middle = ( sorted[ Math.floor( ( n - 1 ) * low ) ] + sorted[ Math.ceil( ( n - 1 ) * low ) ] ) / 2;
 		out[ i ] += ( middle - out[ i ] ) * Math.min( 1, Math.min( r, c, rows - 1 - r, columns - 1 - c ) / mix );
 
 	}
