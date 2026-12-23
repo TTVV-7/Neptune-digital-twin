@@ -1103,7 +1103,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			ballSize: BALL.radius,
 			car: inside && car ? toGroup( ( again?.car ?? car ).p, _x ) : null,
 			cars: [ inside && car ? shadeOf( again?.car ?? car ) : null, inside && rival ? shadeOf( again?.rival ?? rival ) : null ],
-			match: match ? { you: match.you, rival: match.rival, clock: clockOf( match ) } : { you: goals, rival: null, clock: '' },
+			match: match ? { you: match.you, rival: match.rival, clock: clockOf( match ) } : { you: goals, rival: null, clock: '', kick: Math.round( tally.longest ) },
 			tense: Math.max( last, Math.min( 0.5, close * 1.6 ) ),
 		} );
 		// (Where it lands: worked out ten times a second, not every frame.)

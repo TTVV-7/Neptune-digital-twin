@@ -182,10 +182,10 @@ const ICE = COMMON + /* glsl */ `
 		float cut = fine.r * ( 1.0 - smoothstep( 40.0, 120.0, far ) );
 		float frost = wide.g * 0.6 + fine.g * 0.4;
 		float h = half_( at.z );
-		float toEnd = smoothstep( 2.0, 80.0, abs( at.z ) );
+		float toEnd = smoothstep( 44.0, 92.0, abs( at.z ) );
 		// The ice over its paint: pale blue in the middle, each end washed in its colour.
 		vec3 base = mix( vec3( 0.36, 0.56, 0.69 ), vec3( 0.60, 0.76, 0.84 ), smoothstep( 0.25, 0.8, frost ) );
-		base = mix( base, mix( vec3( 0.95, 0.40, 0.08 ), vec3( 0.05, 0.56, 0.54 ), h ), toEnd * 0.68 );
+		base = mix( base, mix( vec3( 0.95, 0.40, 0.08 ), vec3( 0.05, 0.56, 0.54 ), h ), toEnd * mix( 0.88, 0.74, h ) );
 		vec3 glow = vec3( 0.0 );
 		vec3 mine = team( at.z );
 		float flat_ = 1.0 - smoothstep( 0.0, 1.5, at.y );
@@ -549,6 +549,8 @@ export function createBallHall( { surfaces, below, phone = false } ) {
 	const crowdVertex = VERTEX.replace( 'varying vec2 vUv;', 'varying vec2 vUv;\nattribute vec2 kind;\nvarying vec2 kind_;' ).replace( 'vUv = uv;', 'vUv = uv;\nkind_ = kind;' );
 	const crowdLook = look( CROWD, { side: DoubleSide }, {}, crowdVertex );
 	const people = newStrip();
+	// (The gangway between the glass and the first row: seen from a car up on the glass.)
+	strip( people, round( 0 ), round( ROW.from ), ROW.foot - ROW.up, ROW.foot - ROW.up, 0, [ 0, 0 ] );
 	for ( let i = 0; i < ROWS; i ++ ) {
 
 		const y = ROW.foot + i * ROW.up;
@@ -661,9 +663,9 @@ export function createBallHall( { surfaces, below, phone = false } ) {
 
 	}
 	let shown = '';
-	function score( { you, rival, clock, big = null } ) {
+	function score( { you, rival, clock, kick = 0, big = null } ) {
 
-		const key = `${ you }|${ rival }|${ clock }|${ big ?? '' }`;
+		const key = `${ you }|${ rival }|${ clock }|${ kick }|${ big ?? '' }`;
 		if ( key === shown ) return;
 		shown = key;
 		const g = screen.getContext( '2d' );
@@ -681,13 +683,13 @@ export function createBallHall( { surfaces, below, phone = false } ) {
 
 		} else {
 
-			for ( const [ x, colour, name, n ] of [ [ 0, '#2fe6c8', 'YOU', you ], [ 704, '#ffa63d', rival == null ? 'BEST' : 'RIVAL', rival ?? '–' ] ] ) {
+			for ( const [ x, colour, name, n ] of [ [ 0, '#2fe6c8', 'YOU', you ], [ 704, '#ffa63d', rival == null ? 'BEST KICK' : 'RIVAL', rival ?? `${ kick }m` ] ] ) {
 
 				g.fillStyle = colour;
 				g.fillRect( x, 0, 320, 320 );
 				g.fillStyle = '#05121a';
 				g.font = '800 50px system-ui, sans-serif';
-				g.fillText( name, x + 160, 46 );
+				g.fillText( name, x + 160, 46, 290 );
 				g.font = '900 230px system-ui, sans-serif';
 				g.fillText( String( n ), x + 160, 196, 300 );
 
@@ -714,7 +716,7 @@ export function createBallHall( { surfaces, below, phone = false } ) {
 	return {
 		group,
 		// Every frame. ball, car: where they are (group's frame) or null; ballSize; match: for the
-		// screens ({ you, rival, clock }).
+		// screens ({ you, rival, clock }; no rival: kick, the longest).
 		// cars: both, { at, way, up (Vector3s), half (m long) } or null, for their shade.
 		update( dt, { ball, ballSize, car, cars = [], match, tense = 0 } ) {
 
