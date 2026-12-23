@@ -144,7 +144,7 @@ export const SMASH = {
 	'ny-hachi': [ 'Flower pots', 30, 0.7, 0.01 ],
 	'ny-chari': [ 'Parked bicycles', 40, 0.9, 0.03 ],
 	'ny-charib': [ 'Parked bicycles', 40, 0.8, 0.03 ],
-	'ny-chika': [ 'Subway entrance', 100, 0.9, 0.1 ],
+	'ny-chika': [ 'Subway entrance', 100, 0.9, 0.1 ], 'ny-chikaen': [ 'Subway entrance', 100, 0.9, 0.1 ],
 	// Miami's (miami-kit.js).
 	'ny-parasol': [ 'Café table', 40, 1, 0.02 ],
 	'ny-racks': [ 'Newspaper boxes', 40, 0.9, 0.03 ],
