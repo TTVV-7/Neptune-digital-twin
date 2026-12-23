@@ -2592,6 +2592,344 @@ def syd_terrace( col, rng ):
 		C.paint( t, 0, W, 0, 0.08, 0.06 )
 
 
+def worn():
+
+	"""Old lime plaster: washed out in patches by the rain, darker where it stays damp."""
+	tone, out = painted( 'stucco', strong = 0.8, relief = 0.014 )
+	broad, fine = noise( 2, 71, 5 ), noise( 7, 73, 5 )
+	patch = np.clip( ( broad - 0.56 ) * 9, 0, 1 ) * np.clip( ( fine - 0.42 ) * 6, 0, 1 )
+	return tone * ( 0.86 + 0.26 * broad + 0.1 * ( fine - 0.5 ) + 0.1 * patch )[ ..., None ], out - 0.004 * patch
+
+
+PATTERNS[ 'worn' ] = worn
+
+
+def rome_kinds():
+
+	ldn_kinds()
+	# (Travertine for whatever is stone, grey tufa at the foot of a wall, wooden doors in the building's second colour or brown.)
+	k( 'oldwall', '#f4f1ea', pattern = 'worn', tint = 1 )
+	k( 'trav', '#e4dac6', pattern = 'render', tint = 0.12 )
+	k( 'travblock', '#ded3be', pattern = 'rustic', tint = 0.15 )
+	k( 'tufa', '#a39a8c', pattern = 'render' )
+	k( 'oak', '#5a3d28', pattern = 'grain' )
+	k( 'pinewood', '#8a6a48', pattern = 'grain' )
+	k( 'casement', '#e6e0d2' )
+
+
+def persiane( x0, x1, z0, z1, how = 'open' ):
+
+	"""Louvred shutters: folded back against the wall, both pulled to, one of the two pulled to, or their lower halves pushed out."""
+	mid, wide = ( x0 + x1 ) / 2, ( x1 - x0 ) / 2
+	leaf = lambda a, out: (
+		C.paint( g[ 'shutterframe' ], a, a + wide, z0, z1, out ),
+		[ C.paint( g[ 'shutter' ], a + 0.05, a + wide - 0.05, c, d, out + 0.004 ) for c, d in ( ( z0 + 0.07, z0 + ( z1 - z0 ) * 0.36 ), ( z0 + ( z1 - z0 ) * 0.36 + 0.06, z0 + ( z1 - z0 ) * 0.68 ), ( z0 + ( z1 - z0 ) * 0.68 + 0.06, z1 - 0.07 ) ) ] )
+	if how in ( 'open', 'half' ):
+		leaf( x0 - wide - 0.03, 0.085 )
+	if how == 'open':
+		leaf( x1 + 0.03, 0.085 )
+	if how in ( 'shut', 'half', 'flap' ):
+		leaf( mid, - 0.05 )
+	if how in ( 'shut', 'flap' ):
+		leaf( x0, - 0.05 )
+	if how == 'flap':
+		z = z0 + ( z1 - z0 ) * 0.36
+		C.paint( g[ 'shutter' ], x0 + 0.04, x1 - 0.04, z0 + 0.05, z, lambda u, v: 0.04 + ( z - v ) / ( z - z0 ) * 0.3 )
+	# (Its iron hooks.)
+	for a in ( x0 - 0.05, x1 + 0.02 ):
+		for z in ( z0 + 0.2, z1 - 0.26 ):
+			C.paint( g[ 'iron' ], a, a + 0.03, z, z + 0.06, 0.1 )
+
+
+def casements( q, bars = 2 ):
+
+	frame( *q, g[ 'casement' ], g[ 'pane' ], 0.2, 0.05, 2, tuple( q[ 2 ] + ( q[ 3 ] - q[ 2 ] ) * ( i + 1 ) / ( bars + 1 ) for i in range( bars ) ) )
+
+
+def grated( x0, x1, z0, z1, step = 0.15 ):
+
+	"""The iron bars over a ground floor's window, a ring where they cross."""
+	n, m = max( 2, round( ( x1 - x0 ) / step ) ), max( 2, round( ( z1 - z0 ) / step / 1.6 ) )
+	for i in range( n + 1 ):
+		x = x0 + ( x1 - x0 ) * i / n
+		C.paint( g[ 'iron' ], x - 0.013, x + 0.013, z0, z1, 0.06 )
+	for j in range( m + 1 ):
+		z = z0 + ( z1 - z0 ) * j / m
+		C.paint( g[ 'iron' ], x0, x1, z - 0.013, z + 0.013, 0.065 )
+
+
+def portone( x0, x1, spring, rise, wall_, stone, door, blocks = True, back = 0.34 ):
+
+	"""A palazzo's great door: a round arch of blocks long and short, wooden leaves with bosses, a fanlight in iron."""
+	mid, half, top = ( x0 + x1 ) / 2, ( x1 - x0 ) / 2, spring + rise
+	hole_wall( wall_, [ ( x0, x1, 0, top ) ], depth = 0.5 )
+	arch( wall_, x0, x1, spring, top )
+	C.paint( door, x0, x1, 0, top, - back )
+	w = half / 2
+	for i in range( 4 ):
+		for c, d in ( ( 0.12, 0.62 ), ( 0.72, 1.32 ), ( 1.42, spring - 0.1 ) ):
+			a = x0 + i * w + 0.06
+			C.paint( door, a, a + w - 0.12, c, d, - back - 0.05 )
+			C.paint( door, a + 0.06, a + w - 0.18, c + 0.06, d - 0.06, - back + 0.01 )
+	C.paint( g[ 'dark' ], mid - 0.012, mid + 0.012, 0, spring, - back + 0.03 )
+	for x in ( mid - 0.14, mid + 0.14 ):
+		C.paint( g[ 'brass' ], x - 0.05, x + 0.05, 1.02, 1.14, - back + 0.08, lambda u, v, x = x: np.hypot( u - x, v - 1.08 ) < 0.045 )
+	C.paint( stone, x0, x1, spring - 0.06, spring + 0.06, - back + 0.12 )
+	C.paint( g[ 'panedark' ], x0, x1, spring + 0.06, top, - back + 0.01 )
+	for i in range( 1, 8 ):
+		a = math.pi * i / 8
+		C.paint( g[ 'iron' ], x0, x1, spring + 0.06, top, - back + 0.05, lambda u, v, a = a: np.abs( ( u - mid ) / half * math.sin( a ) - ( v - spring ) / rise * math.cos( a ) ) < 0.03 )
+	C.paint( g[ 'iron' ], x0, x1, spring + 0.06, top, - back + 0.05, lambda u, v: np.abs( np.hypot( ( u - mid ) / half, ( v - spring ) / rise ) - 0.5 ) < 0.035 )
+	# The arch's stones, alternately long and short, and its keystone.
+	n = round( spring / 0.34 )
+	for i in range( n ):
+		z0, z1, wide = i * spring / n, ( i + 1 ) * spring / n, 0.34 if i % 2 == 0 or not blocks else 0.22
+		for a, b in ( ( x0 - wide, x0 ), ( x1, x1 + wide ) ):
+			C.paint( stone, a, b, z0 + 0.012, z1 - 0.012, 0.07 )
+	stones = 11
+	def ring( u, v ):
+		return np.hypot( ( u - mid ) / half, ( v - spring ) / rise )
+	for i in range( stones ):
+		wide = 1.42 if i % 2 == 0 else 1.28
+		a0, a1 = math.pi * i / stones, math.pi * ( i + 1 ) / stones
+		C.paint( stone, x0 - 0.6, x1 + 0.6, spring, top + 0.6, 0.07, lambda u, v, a0 = a0, a1 = a1, wide = wide: ( ring( u, v ) > 1 ) & ( ring( u, v ) < wide ) & ( np.arctan2( ( v - spring ) / rise, ( u - mid ) / half ) > a0 + 0.012 ) & ( np.arctan2( ( v - spring ) / rise, ( u - mid ) / half ) < a1 - 0.012 ) )
+	C.paint( stone, mid - 0.16, mid + 0.16, top - 0.04, top + 0.3, 0.16, lambda u, v: np.abs( u - mid ) < 0.09 + ( v - top + 0.04 ) * 0.2 )
+
+
+def roma( col, rng ):
+
+	"""A house or a small palazzo of Rome's old middle: ochre plaster gone soft with age, travertine round every window, green-grey
+	louvred shutters, a great arched door, little windows up under the eaves."""
+	rome_kinds()
+	s, t = g[ 'oldwall' ], g[ 'trav' ]
+	two = ( ( 0.52, 1.28 ), ( 2.32, 3.08 ) )
+	if col == 'ground':
+		o = [ ( a + 0.02, b - 0.02, 1.0, 2.3 ) for a, b in two ]
+		hole_wall( s, o )
+		for q in o:
+			casements( q, 1 )
+			surround( *q, t, 0.13, 0.05, 0.09, 0.12 )
+			grated( q[ 0 ] - 0.02, q[ 1 ] + 0.02, q[ 2 ], q[ 3 ] )
+		C.paint( g[ 'tufa' ], 0, W, 0, 0.62, 0.05 )
+		C.paint( t, 0, W, 0.6, 0.7, 0.08 )
+		C.paint( t, 0, W, 3.0, 3.2, 0.08 )
+		C.paint( t, 0, W, 3.1, 3.2, 0.12 )
+		return
+	if col == 'entrance':
+		portone( 0.98, 2.62, 1.86, 0.78, s, t, g[ 'oak' ] )
+		for a, b in ( ( 0, 0.64 ), ( 2.96, W ) ):
+			C.paint( g[ 'tufa' ], a, b, 0, 0.62, 0.05 )
+			C.paint( t, a, b, 0.6, 0.7, 0.08 )
+		# (A number on its little marble plate, two lamps.)
+		C.paint( g[ 'white' ], 3.1, 3.28, 1.86, 2.0, 0.03 )
+		for x in ( 0.46, 3.14 ):
+			C.paint( g[ 'iron' ], x - 0.02, x + 0.02, 2.3, 2.5, 0.2 )
+			C.paint( k( 'lampglass', '#f3e6c4' ), x - 0.08, x + 0.08, 2.1, 2.34, 0.2 )
+			C.paint( g[ 'iron' ], x - 0.1, x + 0.1, 2.33, 2.4, 0.22 )
+		C.paint( t, 0, W, 3.0, 3.2, 0.08 )
+		C.paint( t, 0, W, 3.1, 3.2, 0.12 )
+		return
+	if col == 'top':
+		o = [ ( a + 0.05, b - 0.05, 0.62, 1.66 ) for a, b in two ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			casements( q, 1 )
+			surround( *q, t, 0.1, 0.04, 0, 0.09 )
+			persiane( *q, 'open' if i else 'half' )
+		C.paint( t, 0, W, 2.3, 2.38, 0.06 )
+		# The cornice under the eaves: a row of small brackets.
+		brackets( 0, W, 2.62, 2.9, 0.26, t, 0.3, 0.12 )
+		C.paint( t, 0, W, 2.52, 2.62, 0.08 )
+		C.paint( t, 0, W, 2.88, 3.04, 0.32 )
+		C.paint( t, 0, W, 3.02, 3.2, 0.42 )
+		return
+	if col == 'noble':
+		o = [ ( a, b, 0.4, 2.24 ) for a, b in two ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			casements( q, 2 )
+			surround( *q, t, 0.15, 0.06, 0, 0 )
+			hood( q[ 0 ] - 0.12, q[ 1 ] + 0.12, 2.5, t, 'round' if i else 'gable', 0.22 )
+			C.paint( t, q[ 0 ] - 0.24, q[ 1 ] + 0.24, 0.28, 0.4, 0.16 )
+			for a in ( q[ 0 ] - 0.14, q[ 1 ] ):
+				C.paint( t, a, a + 0.14, 0.06, 0.28, 0.1 )
+		C.paint( t, 0, W, 0, 0.07, 0.07 )
+		return
+	upper = col == 'upper'
+	o = [ ( a, b, 0.5, 2.24 ) for a, b in two ]
+	hole_wall( s, o )
+	for i, q in enumerate( o ):
+		casements( q, 2 )
+		surround( *q, t, 0.11, 0.045, 0.1 if upper else 0, 0.1 )
+		persiane( *q, ( 'open', 'half' )[ i ] if upper else ( 'flap', 'open' )[ i ] )
+	if upper:
+		C.paint( t, 0, W, 0, 0.1, 0.06 )
+	else:
+		# (A drainpipe, and a line somebody's hung out.)
+		C.paint( k( 'copper', '#7d6a52' ), 1.76, 1.84, 0, H, lambda u, v: 0.04 + np.sqrt( np.maximum( 0.0016 - ( u - 1.8 ) ** 2, 0 ) ) )
+
+
+def roma_grand( col, rng ):
+
+	"""The capital's streets of the 1880s (Prati, Via Nazionale, the Esquilino): five tall floors, a rusticated ground floor of arches,
+	a window with a pediment and a balustrade to every bay, a cornice like a palace's."""
+	rome_kinds()
+	s, t, r = g[ 'render' ], g[ 'trav' ], g[ 'travblock' ]
+	two = ( ( 0.5, 1.3 ), ( 2.3, 3.1 ) )
+	if col == 'entrance':
+		portone( 0.92, 2.68, 1.9, 0.84, r, t, g[ 'oak' ], False )
+		C.paint( t, 0, W, 2.98, 3.2, 0.1 )
+		C.paint( t, 0, W, 3.08, 3.2, 0.18 )
+		return
+	if col == 'ground':
+		hole_wall( r, [ ( 0.62, 2.98, 0, 2.78 ) ], depth = 0.5 )
+		arch( r, 0.62, 2.98, 1.78, 2.78 )
+		frame( 0.62, 2.98, 0.42, 2.78, g[ 'oak' ], g[ 'shopglass' ], 0.32, 0.07, 3, ( 1.84, ) )
+		C.paint( t, 0.62, 2.98, 0, 0.42, - 0.12 )
+		ring = lambda u, v: np.hypot( ( u - 1.8 ) / 1.18, ( v - 1.78 ) / 1.0 )
+		C.paint( t, 0.4, 3.2, 1.78, 3.0, 0.08, lambda u, v: ( ring( u, v ) > 1 ) & ( ring( u, v ) < 1.12 ) )
+		C.paint( t, 1.64, 1.96, 2.7, 3.02, 0.16, lambda u, v: np.abs( u - 1.8 ) < 0.09 + ( v - 2.7 ) * 0.2 )
+		C.paint( t, 0, W, 2.98, 3.2, 0.1 )
+		C.paint( t, 0, W, 3.08, 3.2, 0.18 )
+		return
+	if col == 'top':
+		o = [ ( a + 0.04, b - 0.04, 0.5, 1.72 ) for a, b in two ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			casements( q, 1 )
+			surround( *q, t, 0.11, 0.05, 0, 0.1 )
+			persiane( *q, 'half' if i else 'open' )
+		C.paint( t, 0, W, 0, 0.12, 0.08 )
+		C.paint( t, 0, W, 2.04, 2.14, 0.08 )
+		# A frieze with roses in it between the brackets of the great cornice.
+		for i in range( 6 ):
+			x = ( i + 0.5 ) * W / 6
+			C.paint( t, x - 0.1, x + 0.1, 2.28, 2.48, 0.07, lambda u, v, x = x: np.hypot( u - x, v - 2.38 ) < 0.08 + 0.02 * np.cos( np.arctan2( v - 2.38, u - x ) * 6 ) )
+			C.paint( t, x + 0.2, x + 0.4, 2.2, 2.78, lambda u, v: 0.06 + 0.5 * np.clip( ( v - 2.2 ) / 0.5, 0, 1 ) ** 1.8 )
+		C.paint( t, 0, W, 2.6, 2.78, 0.12 )
+		C.paint( t, 0, W, 2.78, 2.94, 0.6 )
+		C.paint( t, 0, W, 2.92, 3.08, 0.7 )
+		C.paint( t, 0, W, 3.06, 3.2, 0.78 )
+		return
+	if col == 'noble':
+		o = [ ( a, b, 0.24, 2.2 ) for a, b in two ]
+		hole_wall( s, o )
+		for i, q in enumerate( o ):
+			casements( q, 2 )
+			surround( *q, t, 0.1, 0.05, 0, 0 )
+			for a in ( q[ 0 ] - 0.26, q[ 1 ] + 0.12 ):
+				# (A half column either side.)
+				C.paint( t, a, a + 0.14, 0.24, 2.3, lambda u, v, a = a: 0.06 + 0.1 * np.sqrt( np.maximum( 1 - ( ( u - a - 0.07 ) / 0.07 ) ** 2, 0 ) ) )
+				C.paint( t, a - 0.03, a + 0.17, 2.26, 2.4, 0.2 )
+			hood( q[ 0 ] - 0.18, q[ 1 ] + 0.18, 2.4, t, 'gable', 0.28 )
+			C.paint( t, q[ 0 ] - 0.3, q[ 1 ] + 0.3, 0, 0.1, 0.34 )
+			balusters( q[ 0 ] - 0.28, q[ 1 ] + 0.28, 0.1, 0.78, 0.3, t )
+		return
+	o = [ ( a, b, 0.48, 2.3 ) for a, b in two ]
+	hole_wall( s, o )
+	for i, q in enumerate( o ):
+		casements( q, 2 )
+		surround( *q, t, 0.13, 0.055, 0, 0.11 )
+		if col == 'upper':
+			hood( q[ 0 ] - 0.08, q[ 1 ] + 0.08, 2.62, t, 'flat', 0.2 )
+		else:
+			mid = ( q[ 0 ] + q[ 1 ] ) / 2
+			C.paint( t, mid - 0.13, mid + 0.13, 2.28, 2.62, 0.13, lambda u, v: np.abs( u - mid ) < 0.07 + ( v - 2.28 ) * 0.16 )
+			C.paint( t, q[ 0 ] - 0.2, q[ 1 ] + 0.2, 2.56, 2.66, 0.14 )
+		persiane( *q, ( 'open', 'open' )[ i ] if col == 'upper' else ( 'half', 'flap' )[ i ] )
+	C.paint( t, 0, W, 0, 0.09, 0.07 )
+	C.paint( t, 0, W, 0.09, 0.14, 0.04 )
+
+
+def roma_trim( col, rng ):
+
+	"""Not a wall: what Rome's fronts are dressed with (fronts-rome.js). A shop in a travertine frame, a bar with folding wooden doors under
+	two arches, a workshop with its shutters thrown back, a palazzo's carriage door, the underside of the eaves, and a sheet of
+	small things: a shutter, a street shrine, a flower box."""
+	rome_kinds()
+	s, t = g[ 'oldwall' ], g[ 'trav' ]
+	if col == 'ground':
+		hole_wall( s, [ ( 0.48, 3.12, 0, 2.52 ) ], depth = 0.5 )
+		C.paint( t, 0.2, 0.48, 0, 2.52, 0.08 )
+		C.paint( t, 3.12, 3.4, 0, 2.52, 0.08 )
+		C.paint( t, 0.2, 3.4, 2.52, 2.82, 0.08 )
+		C.paint( t, 0.14, 3.46, 2.82, 2.96, 0.17 )
+		C.paint( g[ 'aflat' ], 0.48, 3.12, 2.1, 2.52, - 0.1 )
+		C.paint( g[ 'brass' ], 0.48, 3.12, 2.1, 2.13, - 0.08 )
+		for a, b in ( ( 0.48, 1.3 ), ( 2.3, 3.12 ) ):
+			frame( a, b, 0.44, 2.1, g[ 'adoor' ], g[ 'shopglass' ], 0.2, 0.05 )
+			C.paint( t, a, b, 0, 0.44, - 0.12 )
+		C.paint( g[ 'dark' ], 1.3, 2.3, 0, 2.1, - 0.46 )
+		frame( 1.34, 2.26, 0, 2.1, g[ 'adoor' ], g[ 'shopglass' ], 0.42, 0.07, 1, () )
+		C.paint( g[ 'brass' ], 1.46, 1.5, 0.85, 1.3, - 0.32 )
+		C.paint( t, 1.3, 2.3, 0, 0.08, - 0.02 )
+	elif col == 'upper':
+		o = [ ( 0.34, 1.62 ), ( 1.98, 3.26 ) ]
+		hole_wall( s, [ ( a, b, 0, 2.6 ) for a, b in o ], depth = 0.5 )
+		for a, b in o:
+			mid, half = ( a + b ) / 2, ( b - a ) / 2
+			arch( s, a, b, 1.96, 2.6 )
+			ring = lambda u, v: np.hypot( ( u - mid ) / half, np.maximum( v - 1.96, 0 ) / 0.64 )
+			C.paint( t, a - 0.18, b + 0.18, 0, 2.86, 0.07, lambda u, v: ( ring( u, v ) > 1 ) & ( ring( u, v ) < 1.26 ) )
+			C.paint( t, mid - 0.1, mid + 0.1, 2.56, 2.86, 0.14, lambda u, v: np.abs( u - mid ) < 0.06 + ( v - 2.56 ) * 0.14 )
+			C.paint( g[ 'dark' ], a, b, 0, 2.6, - 0.44 )
+			for i in range( 4 ):
+				x = a + i * ( b - a ) / 4
+				frame( x, x + ( b - a ) / 4, 0 if i in ( 1, 2 ) else 0.5, 1.96, g[ 'oak' ], g[ 'shopglass' ], 0.3 if i in ( 0, 3 ) else 0.36, 0.05 )
+				if i in ( 0, 3 ):
+					C.paint( g[ 'oak' ], x, x + ( b - a ) / 4, 0, 0.5, - 0.26 )
+			C.paint( g[ 'oak' ], a, b, 1.92, 2.02, - 0.2 )
+			frame( a, b, 2.02, 2.6, g[ 'oak' ], g[ 'panedark' ], 0.3, 0.05, 4 )
+			C.paint( t, a, b, 0, 0.07, 0.02 )
+		for a, b in ( ( 0, 0.16 ), ( 1.8, 1.8 ), ( 3.44, W ) ):
+			C.paint( g[ 'tufa' ], a, b, 0, 0.5, 0.04 )
+	elif col == 'upper2':
+		hole_wall( s, [ ( 1.02, 2.58, 0, 2.5 ) ], depth = 0.5 )
+		C.paint( t, 0.84, 1.02, 0, 2.5, 0.07 )
+		C.paint( t, 2.58, 2.76, 0, 2.5, 0.07 )
+		C.paint( t, 0.84, 2.76, 2.5, 2.74, 0.07 )
+		C.paint( g[ 'dark' ], 1.02, 2.58, 0, 2.5, - 0.46 )
+		frame( 1.02, 2.58, 0, 2.5, g[ 'casement' ], g[ 'shopglass' ], 0.4, 0.06, 2, ( 2.0, ) )
+		# The shutters that close it, thrown back on the wall: planks, with an iron strap.
+		for a in ( 0.06, 2.78 ):
+			C.paint( k( 'planks', '#e4e4e4', pattern = 'upright', accent = 1 ), a, a + 0.76, 0.04, 2.46, 0.11 )
+			for z in ( 0.4, 1.96 ):
+				C.paint( g[ 'iron' ], a, a + 0.7, z, z + 0.06, 0.13 )
+		C.paint( t, 1.02, 2.58, 0, 0.08, 0.02 )
+	elif col == 'entrance':
+		portone( 0.74, 2.86, 1.72, 1.02, s, t, g[ 'oak' ] )
+		C.paint( t, 0.1, 3.5, 3.04, 3.2, 0.14 )
+	elif col == 'top':
+		# (From the wall, at the tile's foot, out to the gutter at half its height: boards and the rafters under them. Over that a flower box's leaves.)
+		C.paint( g[ 'pinewood' ], 0, W, 0, 1.6, - 0.14 )
+		for i in range( 1, 16 ):
+			C.paint( g[ 'dark' ], 0, W, i * 0.1 - 0.004, i * 0.1 + 0.004, - 0.139 )
+		for i in range( 9 ):
+			x = ( i + 0.5 ) * W / 9
+			C.paint( g[ 'oak' ], x - 0.07, x + 0.07, 0, 1.6, 0 )
+		C.paint( g[ 'oak' ], 0, W, 1.48, 1.6, 0.02 )
+		C.paint( k( 'leaf', '#4c6a34', pattern = 'grain' ), 0, W, 1.6, H, lambda u, v: 0.22 * noise( 14, 81, 3 )[ C.span( 0, W, 1.6, H ) ] )
+		C.paint( k( 'leaf2', '#6b8a45', pattern = 'grain' ), 0, W, 1.6, H, lambda u, v: 0.3 * noise( 17, 83, 3 )[ C.span( 0, W, 1.6, H ) ] - 0.055 )
+		blossom = noise( 26, 87, 2 )[ C.span( 0, W, 1.6, H ) ]
+		C.paint( k( 'geranium', '#b8323a' ), 0, W, 2.2, H, 0.2, lambda u, v: noise( 26, 87, 2 )[ C.span( 0, W, 2.2, H ) ] > 0.68 )
+	else:
+		wall( s )
+		# A shutter filling the first quarter.
+		C.paint( g[ 'shutterframe' ], 0, 0.9, 0, H, 0.1 )
+		for c, d in ( ( 0.14, 1.12 ), ( 1.24, 2.1 ), ( 2.22, 3.06 ) ):
+			C.paint( g[ 'shutter' ], 0.1, 0.8, c, d, 0.104 )
+		# The street shrine: a painting of a mother and child under glass, in a frame with a little roof and rays.
+		C.paint( g[ 'white' ], 1.3, 2.5, 0.5, 2.7, 0.06, lambda u, v: ( ( u - 1.9 ) / 0.58 ) ** 2 + ( ( v - 1.6 ) / 1.05 ) ** 2 < 1 + 0.1 * np.cos( np.arctan2( v - 1.6, u - 1.9 ) * 24 ) )
+		C.paint( g[ 'gilt' ], 1.4, 2.4, 0.7, 2.5, 0.12, lambda u, v: ( ( u - 1.9 ) / 0.42 ) ** 2 + ( ( v - 1.6 ) / 0.74 ) ** 2 < 1 )
+		C.paint( k( 'icon', '#3d4a66' ), 1.5, 2.3, 0.9, 2.3, 0.125, lambda u, v: ( ( u - 1.9 ) / 0.34 ) ** 2 + ( ( v - 1.6 ) / 0.64 ) ** 2 < 1 )
+		C.paint( k( 'robe', '#26407a' ), 1.6, 2.2, 0.98, 1.9, 0.13, lambda u, v: np.abs( u - 1.9 ) < 0.24 - ( v - 1.0 ) * 0.14 )
+		C.paint( k( 'skin', '#d9ab86' ), 1.8, 2.0, 1.78, 2.02, 0.135, lambda u, v: np.hypot( ( u - 1.9 ) / 0.075, ( v - 1.9 ) / 0.1 ) < 1 )
+		C.paint( k( 'skin', '#d9ab86' ), 1.94, 2.1, 1.44, 1.64, 0.135, lambda u, v: np.hypot( u - 2.02, v - 1.54 ) < 0.07 )
+		C.paint( t, 1.2, 2.6, 2.72, 2.84, 0.4 )
+		C.paint( t, 1.4, 2.4, 0.4, 0.5, 0.2 )
+		C.paint( g[ 'trav' ], 2.75, W, 0, H, 0.02 )
+
+
 def point_tower( col, rng ):
 
 	"""Vancouver's slim condo towers: white concrete, pale sea-green glass between its columns, a balcony with a glass rail."""
@@ -2691,6 +3029,7 @@ NEW = {
 	'ldn_stucco': ldn_stucco, 'portland': portland, 'ldn_mansion': ldn_mansion, 'ldn_trim': ldn_trim,
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
 	'syd_terrace': syd_terrace,
+	'roma': roma, 'roma_grand': roma_grand, 'roma_trim': roma_trim,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -2707,7 +3046,7 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
-for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace' ):
+for style in ( 'ldn_stucco', 'portland', 'ldn_trim', 'syd_terrace', 'roma', 'roma_grand', 'roma_trim' ):
 	COLUMNS[ style ] += [ 'top', 'noble' ]
 COLUMNS[ 'ldn_mansion' ] += [ 'top', 'bay' ]
 COLUMNS[ 'ldn_brick' ] += [ 'top', 'noble' ]

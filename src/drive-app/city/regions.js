@@ -205,6 +205,18 @@ export const REGIONS = {
 		shop: [ 'shuttered', 'shuttered', 'shopfront' ], house: [ 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'shuttered' ], glass: GLASS, paint: { shuttered: OCHRES, stucco_apartments: OCHRES, haussmann: [ '#ecdcb8', '#e6cfa2', '#f0e6d0', '#e9c9a8' ], tower_white: [ '#f0ebe0', '#efe0c6', '#e9d2b4' ], '*': OCHRES }, accents: SHUTTERS,
 		roof: { house: [ 10, 'hipped', 0.42, [ ...CLAY_OLD, ...CLAY ] ], low: [ 9, 'skirt', 0.42, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 5, 'skirt', 0.4, [ ...CLAY_OLD, ...CLAY ] ] }, typical: 12, terraces: true, inTown: true,
 	},
+	// Rome: ochre houses with louvred shutters in the old middle, the capital's tall palazzi of the 1880s round it, under clay tiles on deep wooden eaves.
+	// Its fronts are built out from the wall (fronts-rome.js); each part's own mix is in scripts/rome/hoods.mjs.
+	rome: {
+		bank: 9, even: 60, clearance: 8, short: true, offices: [ 'concrete_office', 'glass_banded', 'tower_white' ], towers: [ 'tower_white', 'slabs', 'tower_white' ], mid: [ 'roma_grand', 'roma_grand', 'roma_grand', 'roma_grand', 'stucco_apartments' ],
+		low: [ 'roma', 'roma_grand', 'roma', 'stucco_apartments', 'roma' ], shop: [ 'roma', 'roma_grand' ], house: [ 'roma' ], brick: [ 'brick_red' ], stone: [ 'portland', 'roma_grand' ], glass: [ 'glass_banded', 'glass_fins' ],
+		also: [ 'roma_trim', 'portland', 'shuttered', 'castle', 'deco' ], paint: {
+			roma: [ '#dba765', '#d39b5a', '#cf8c5e', '#e2b97f', '#c9805c', '#e7cb9c', '#d8a585', '#c8794f', '#ead6b4', '#dcae7c', '#b96f50', '#e0a96f' ], roma_grand: [ '#ddb47e', '#d9a682', '#e3c89f', '#cf9a72', '#e7d4b6', '#dac1a2', '#c98d68', '#ead9c2', '#d3a56e' ],
+			portland: [ '#e9dfcb', '#e3d8c2', '#efe7d6' ], tower_white: [ '#efe3cc', '#e6cfae', '#e9dcc8', '#dcc09c' ], stucco_apartments: [ '#e6c69a', '#ddb088', '#e9d7b8', '#d6a47a', '#ecdfc8' ], brick_red: [ '#b9795a', '#a96a4e' ], concrete_office: [ '#dccfb8', '#d2c6b2' ], slabs: [ '#e2d2b6', '#d9c3a2' ], '*': OCHRES },
+		accents: [ '#5f6f5e', '#6b5a47', '#4d5f50', '#7b6c57', '#828879', '#584635', '#3f5547', '#6d7b70' ], roof: { house: [ 10, 'hipped', 0.36, [ ...CLAY_OLD, ...CLAY ] ], low: [ 8, 'skirt', 0.36, [ ...CLAY_OLD, ...CLAY ] ], mid: [ 6, 'skirt', 0.36, [ ...CLAY_OLD, ...CLAY ] ] }, eaves: 0.8,
+		typical: 18, palaces: 1.15, terraces: true, inTown: true, fronts: [ 'roma', 'roma_grand' ], works: [ 'roma', 'stucco_apartments' ], sheds: [ 'roma' ],
+		shopStreets: /(via del corso|condotti|borgognona|frattina|via nazionale|cola di rienzo|tritone|babuino|ottaviano|giubbonari|campo de|governo vecchio|coronari|via cavour|candia|lungaretta|vittorio veneto|torre argentina|pellegrino|via dei serpenti|del boschetto|urbana|due macelli|sistina|della croce|ripetta|scrofa|panisperna|leccosa|cestari|gesu|plebiscito|vittorio emanuele|arenula|trastevere|della scala|del moro|san francesco a ripa|marmorata|appia nuova|merulana|principe amedeo|giolitti|marsala|san marco|crescenzio|borgo pio|conciliazione|pastini|seminario|orfani|rotonda|navona|farnese|giulia|monserrato|cappellari|baullari|cancelleria|sant.eustachio)/i,
+	},
 	// Greece, Cyprus, Malta: white flats with balconies.
 	aegean: {
 		offices: [ 'glass_fins', 'concrete_office' ], towers: [ 'tower_white', 'slabs' ], mid: [ 'tower_white', 'stucco_apartments', 'pale' ], low: [ 'stucco_apartments', 'tower_white', 'pale', 'stucco_apartments' ], shop: [ 'pale', 'stucco_apartments' ], house: [ 'pale', 'pale', 'shuttered' ], brick: [ 'shuttered' ], stone: [ 'pale' ], glass: GLASS,
@@ -304,6 +316,7 @@ const CITIES = [
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
 	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
+	[ 'rome', [ [ 41.8975, 12.482, 9 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
@@ -507,5 +520,5 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|aegean)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean)$/;
 export const european = region => EUROPE.test( region ?? '' );

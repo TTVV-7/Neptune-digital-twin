@@ -123,6 +123,21 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x86945a, green: 0x74994c, forest: 0x5a6440, scrub: 0x6f7446, meadow: 0x8a8a50, dry: 0.3 },
 	};
+	// Rome: planes along the Tiber and the avenues, umbrella pines over the ruins and in its parks, cypresses, orange trees and oleanders in the squares.
+	if ( regionAt( lat, lon ) === 'rome' ) return {
+		name: 'Rome',
+		street: [ [ 'plane', 0.5 ], [ 'umbrella', 0.18 ], [ 'olive', 0.14 ], [ 'linden', 0.1 ], [ 'cypress', 0.04 ], [ 'palm', 0.04 ] ],
+		park: [ [ 'umbrella', 0.46 ], [ 'cypress', 0.16 ], [ 'oak', 0.14 ], [ 'olive', 0.1 ], [ 'plane', 0.1 ], [ 'palm', 0.04 ] ],
+		forest: [ [ 'umbrella', 0.4 ], [ 'oak', 0.36 ], [ 'cypress', 0.12 ], [ 'olive', 0.12 ] ],
+		each: { park: 260, forest: 130, shrub: 45 }, forests: [], gap: 16, bare: 0.34, under: 0.18,
+		avenues: [
+			// (The Lungotevere's planes lean out over the river on both banks; pines line the road through the forums and round the Circus Maximus.)
+			{ line: [ 41.9120, 12.4735, 41.9055, 12.4750, 41.9020, 12.4700, 41.9010, 12.4650, 41.8960, 12.4650, 41.8920, 12.4735, 41.8885, 12.4775, 41.8820, 12.4760 ], reach: 85, street: [ [ 'plane', 1 ] ] },
+			{ line: [ 41.8955, 12.4830, 41.8905, 12.4910, 41.8840, 12.4900, 41.8780, 12.4940 ], reach: 60, street: [ [ 'umbrella', 1 ] ] },
+			{ line: [ 41.8880, 12.4815, 41.8840, 12.4890 ], reach: 120, street: [ [ 'umbrella', 0.8 ], [ 'cypress', 0.2 ] ] },
+		],
+		ground: { yard: 0x8a8a52, green: 0x7f9448, forest: 0x5c6238, scrub: 0x77753f, meadow: 0x918a4c, dry: 0.45 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {

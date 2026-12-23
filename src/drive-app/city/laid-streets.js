@@ -1,12 +1,12 @@
 import { Vector2, Vector4 } from 'three';
 
 // Streets laid with something of their own in a city whose streets are known (street-character.js's `laid`):
-// Gastown's red brick, Granville Street's grey stone. Each is a line and how far either side of it; the
+// Gastown's red brick, Granville Street's grey stone, the old middle of Rome's black cobbles. Each is a line and how far either side of it; the
 // sidewalks' and roads' shaders (ground-materials.js, streets.js) ask what's laid at a spot and draw that in
 // place of their concrete or asphalt. The same shader everywhere: where there are none, one look at a number.
 
 const MOST = 20;
-const KINDS = { brick: 1, stone: 2 };
+const KINDS = { brick: 1, stone: 2, sett: 3 };
 export const laidUniforms = {
 	laidCount: { value: 0 },
 	laidWays: { value: Array.from( { length: MOST }, () => new Vector4() ) },
@@ -29,7 +29,7 @@ export function setLaid( own ) {
 
 }
 
-// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone. laidLook( kind, p, px ): its colour (px a pixel's size there, m); laidRoad(): that in the road.
+// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone, 3 setts. laidLook( kind, p, px ): its colour (px a pixel's size there, m); laidRoad(): that in the road.
 export const LAID = /* glsl */`
 uniform int laidCount;
 uniform vec4 laidWays[ ${ MOST } ];
@@ -57,6 +57,17 @@ vec3 laidLook( float kind, vec2 p, float px ) {
 		c = mix( c, vec3( 0.268, 0.110, 0.073 ), far );
 		c *= 1.0 - 0.45 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.005, px ) * ( 1.0 - 0.6 * far );
 		return c * ( 0.90 + 0.2 * laidHash( floor( p / 2.6 ) ) );
+	}
+	if ( kind > 2.5 ) {
+		// Setts of black lava, 12 cm square and laid slantwise, sand in the joints, no two set quite alike.
+		vec2 size = vec2( 0.12 ), b = mat2( 0.7071, - 0.7071, 0.7071, 0.7071 ) * p / size;
+		float own = laidHash( floor( b ) );
+		vec3 c = mix( vec3( 0.070, 0.072, 0.080 ), vec3( 0.170, 0.168, 0.168 ), own * own );
+		c = mix( c, vec3( 0.118, 0.116, 0.114 ), far );
+		vec2 in_ = fract( b ) - 0.5 + ( vec2( laidHash( floor( b ) + 7.0 ), own ) - 0.5 ) * 0.08;
+		c = mix( c, vec3( 0.205, 0.188, 0.160 ), 0.8 * laidJoint( in_ * size, size, 0.009, px ) * ( 1.0 - 0.7 * far ) );
+		c *= 1.0 + 0.25 * ( 1.0 - far ) * ( 0.25 - dot( in_, in_ ) * 2.0 );
+		return c * ( 0.88 + 0.24 * laidHash( floor( p / 3.1 ) ) );
 	}
 	// Stone, 60 by 30 cm in greys, a dark course every 4.8 m.
 	vec2 size = vec2( 0.6, 0.3 ), b = p / size;

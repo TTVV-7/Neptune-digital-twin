@@ -2738,7 +2738,7 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 	const slate = roof[ 2 ] === 'slate', high = steep ? eave + height : eave + Math.min( height, by * ( roof[ 4 ] || 0.45 ) );
 	const rgb = steep ? new Color().copy( slate ? SLATE : ZINC ) : new Color( roof[ 2 ] );
 	const tile = steep ? ROOFING.metal : roofingOf( rgb, TIN.includes( roof[ 2 ] ), part.slates );
-	const out = steep ? CORNICES[ name ] ?? 0.3 : 0.5, O = flat2( p, - out );
+	const out = steep ? CORNICES[ name ] ?? 0.3 : part.eaves ?? 0.5, O = flat2( p, - out );
 	const top = q => [ - q[ 0 ], high, q[ 1 ] ];
 	const start = kit.base( 'mansard' ) + 256;
 	for ( let i = 0; i < n; i ++ ) {

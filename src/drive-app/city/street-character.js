@@ -68,6 +68,28 @@ export const CHARACTER = {
 			{ in: [ - 33.8690, 151.2000, - 33.8580, 151.2030 ], canopies: 0.4, solid: 0.2 },
 		],
 	},
+	// Rome: iron lanterns and black cobbles in the old middle, plain steel posts and asphalt round it.
+	rome: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 41.8850, 12.4660, 41.9125, 12.4870 ], lamp: 'lamp_paris' },	// the old middle, both sides of the Corso, and Trastevere
+			{ in: [ 41.8990, 12.4500, 41.9065, 12.4660 ], lamp: 'lamp_paris' },	// the Borgo and St Peter's
+			{ in: [ 41.8900, 12.4870, 41.9000, 12.4960 ], lamp: 'lamp_paris' },	// Monti
+		],
+		along: [
+			{ line: [ 41.9022, 12.4590, 41.9023, 12.4655 ], reach: 40, lamp: 'lamp_paris_grand' },	// the Via della Conciliazione
+			{ line: [ 41.8955, 12.4835, 41.8908, 12.4912 ], reach: 40, lamp: 'lamp_paris_grand' },	// the Via dei Fori Imperiali
+		],
+		laid: [
+			[ 'sett', 520, 41.9075, 12.4785, 41.8965, 12.4755 ],	// the Tridente down to the Campo de' Fiori
+			[ 'sett', 300, 41.8965, 12.4755, 41.8925, 12.4785 ],	// the Ghetto and the Capitol's foot
+			[ 'sett', 270, 41.8915, 12.4690, 41.8865, 12.4735 ],	// Trastevere
+			[ 'sett', 190, 41.9022, 12.4560, 41.9028, 12.4650 ],	// St Peter's Square and the Borgo
+			[ 'sett', 250, 41.8965, 12.4905, 41.8935, 12.4925 ],	// Monti
+			[ 'sett', 60, 41.8955, 12.4835, 41.8908, 12.4912, 41.8893, 12.4925 ],	// the Via dei Fori Imperiali, and round the Colosseum
+			[ 'sett', 16, 41.8965, 12.4870, 41.9020, 12.4960 ],	// the Via Nazionale
+		],
+	},
 	vancouver: {
 		canopies: 0.35, solid: 0.35, fill: true,
 		trolley: () => import( './looks/vancouver-trolley.js' ),

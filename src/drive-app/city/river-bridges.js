@@ -6,7 +6,7 @@
 //
 // Plain JS, positions in metres (east, north), so it's tested in node (scripts/test-city-river-bridges.mjs).
 
-const PORTLAND = 0xd9d5c8, GREY = 0xb3aea2, PARIS = 0xd3c6a8;
+const PORTLAND = 0xd9d5c8, GREY = 0xb3aea2, PARIS = 0xd3c6a8, TRAVERTINE = 0xdacdb2, BRICK = 0xb98a68;
 
 // What some well-known ones are: how many arches, what they're made of ( iron: the colour of their ribs and parapet ), the stone of their piers.
 const KNOWN = [
@@ -20,6 +20,12 @@ const KNOWN = [
 	[ /battersea bridge/i, { arches: 5, iron: 0x3f6650, stone: GREY } ],
 	[ /putney bridge/i, { arches: 5, stone: PORTLAND } ],
 	[ /alexandre/i, { arches: 1, iron: 0x9aa49c, stone: PARIS } ],
+	// (Rome's. Its angels: so many a side, on the parapets of the bridge to the castle.)
+	[ /ponte sant.angelo/i, { arches: 5, stone: TRAVERTINE, angels: 5 } ],
+	[ /ponte (vittorio|umberto|principe|giuseppe mazzini|margherita|regina|duca|sublicio)/i, { arches: 3, stone: TRAVERTINE } ],
+	[ /ponte cavour/i, { arches: 5, stone: TRAVERTINE } ],
+	[ /ponte (garibaldi|palatino)/i, { arches: 4, iron: 0x6d7a74, stone: TRAVERTINE } ],
+	[ /ponte (sisto|cestio|fabricio|milvio)/i, { arches: 3, stone: 0xcbb28f, ring: BRICK } ],
 	[ /pont (de )?bir|pont de grenelle|pont mirabeau/i, { arches: 3, iron: 0x7d9480, stone: PARIS } ],
 ];
 
@@ -138,12 +144,12 @@ export function riverPiers( span ) {
 
 	}
 
-	return { known, many, pier, bay, lamps };
+	return { known, many, pier, bay, lamps: known.angels ? [] : lamps };
 
 }
 
 // What the bridges of each part of the world are built of, but for those known by name.
-const STONES = { paris: PARIS };
+const STONES = { paris: PARIS, rome: TRAVERTINE };
 
 /** Draws one: piers, arches, footways, parapets. ( solid: district.js's Solid. ) */
 export function riverWorks( span, solid, region ) {
@@ -179,7 +185,7 @@ export function riverWorks( span, solid, region ) {
 				// The wall over the arch, and the arch's own ring standing out a little from it.
 				solid.quad( P( a, ya, z ), P( b, yb, z ), P( b, tb, z ), P( a, ta, z ), out, face, 0.94 );
 				const deep = 0.75, p = z + side * 0.16;
-				solid.quad( P( a, ya, p ), P( b, yb, p ), P( b, yb + deep, p ), P( a, ya + deep, p ), out, iron ?? masonry, iron ? 1.12 : 1.05 );
+				solid.quad( P( a, ya, p ), P( b, yb, p ), P( b, yb + deep, p ), P( a, ya + deep, p ), out, iron ?? known.ring ?? masonry, iron ? 1.12 : 1.05 );
 				solid.quad( P( a, ya + deep, z ), P( b, yb + deep, z ), P( b, yb + deep, p ), P( a, ya + deep, p ), [ 0, 1, 0 ], iron ?? masonry );
 				solid.quad( P( a, ya, z ), P( b, yb, z ), P( b, yb, p ), P( a, ya, p ), [ 0, - 1, 0 ], iron ?? masonry, 0.7 );
 
@@ -208,6 +214,38 @@ export function riverWorks( span, solid, region ) {
 
 			box( m - pier * 0.3, m + pier * 0.3, high, top - 0.2, side < 0 ? z - 0.5 : z, side < 0 ? z : z + 0.5, masonry );
 			box( m - 0.7, m + 0.7, top - 0.2, top + 1.5, side < 0 ? z - 0.45 : z - 0.35, side < 0 ? z + 0.35 : z + 0.45, masonry, 1.03 );
+
+		}
+
+	}
+
+	// Angels on the parapets, looking across at each other: a plinth, a gown to the ground, two wings held up behind.
+	if ( known.angels ) for ( let i = 0; i < known.angels; i ++ ) for ( const side of [ - 1, 1 ] ) angel( from + long * ( i + 0.5 ) / known.angels, side < 0 ? z0 : z1, side );
+
+	function angel( s, z, side ) {
+
+		const foot = deck( s ) + 0.4, y = foot + 2.35, round = ( y0, y1, r0, r1, ds = 0, dz = 0, n = 8 ) => {
+
+			for ( let k = 0; k < n; k ++ ) {
+
+				const a = k / n * Math.PI * 2, b = ( k + 1 ) / n * Math.PI * 2, m = ( a + b ) / 2, at = ( w, r, h ) => P( s + ds + Math.cos( w ) * r, h, z + dz + Math.sin( w ) * r );
+				solid.quad( at( a, r0, y0 ), at( b, r0, y0 ), at( b, r1, y1 ), at( a, r1, y1 ), N( Math.cos( m ), ( r0 - r1 ) / ( y1 - y0 ), Math.sin( m ) ), 0xeae4d6, 0.93 + 0.07 * Math.cos( m * 3 ) );
+
+			}
+
+		};
+		box( s - 0.72, s + 0.72, foot - 0.3, foot + 0.3, z - 0.72, z + 0.72, masonry );
+		box( s - 0.58, s + 0.58, foot + 0.3, foot + 2.1, z - 0.58, z + 0.58, 0xe3dac6 );
+		box( s - 0.7, s + 0.7, foot + 2.1, foot + 2.35, z - 0.7, z + 0.7, masonry, 1.05 );
+		round( y, y + 0.7, 0.48, 0.34 ); round( y + 0.7, y + 1.35, 0.34, 0.25 ); round( y + 1.35, y + 1.85, 0.25, 0.3 ); round( y + 1.85, y + 2.02, 0.3, 0.09 );
+		round( y + 2.02, y + 2.2, 0.09, 0.155, 0, - side * 0.03 ); round( y + 2.2, y + 2.42, 0.155, 0.03, 0, - side * 0.03 );
+		for ( const w of [ - 1, 1 ] ) {
+
+			// (A wing: up and out from the shoulder, then the long feathers down behind. Seen from both sides.)
+			const back = z + side * 0.24, wing = [ [ 0.1, 1.75 ], [ 0.62, 2.55 ], [ 0.86, 2.2 ], [ 0.62, 0.75 ] ].map( ( [ a, h ], k ) => [ s + w * a, y + h, back + side * ( k === 1 || k === 2 ? 0.22 : 0.08 ) ] );
+			for ( const f of [ 1, - 1 ] ) solid.quad( ...wing.map( ( [ a, h, c ] ) => P( a, h, c + f * 0.03 ) ), N( 0, 0.1, f ), 0xf0ebe0, f * side < 0 ? 1 : 0.94 );
+			// An arm, held before it.
+			solid.quad( P( s + w * 0.27, y + 1.72, z - side * 0.05 ), P( s + w * 0.2, y + 1.55, z - side * 0.2 ), P( s + w * 0.05, y + 1.5, z - side * 0.45 ), P( s + w * 0.05, y + 1.62, z - side * 0.45 ), N( w, 0.5, - side ), 0xe6dfd0 );
 
 		}
 

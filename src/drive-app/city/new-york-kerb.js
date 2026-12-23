@@ -5,6 +5,7 @@ import { kerbPaint } from './new-york-paint.js';
 import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
 import { POST_LAMPS } from './paris-kit.js';
 import './london-kit.js';
+import './rome-kit.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { lightOf } from './roadnet.js';
@@ -22,8 +23,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far (m) the big things show, the small ones, and the finer shapes. Squares of so many metres at a time.
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
-const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout)/;
-const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|redbox|tubest|belisha|hirebikes)/;
+const ROUND = /^(nasone|motorini|edicola|kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout)/;
+const BIG = /^(edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|redbox|tubest|belisha|hirebikes)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
 export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
