@@ -1283,6 +1283,9 @@ class AreaFlatteningPlugin extends TileFlatteningPlugin {
 		const scene = tile.engineData.scene;
 		if ( ! positionsMap.has( tile ) ) {
 
+			// Our city model's squares (city-map/) are big, and most have nothing over them: no copy of those.
+			if ( tiles.isCityMap && ! this._reached( scene ) ) return;
+
 			const geomMap = new Map();
 			positionsMap.set( tile, geomMap );
 			scene.traverse( c => {
@@ -1348,6 +1351,30 @@ class AreaFlatteningPlugin extends TileFlatteningPlugin {
 		} );
 
 		tiles.dispatchEvent( { type: 'needs-render' } );
+
+	}
+
+	// Whether any shape is over a tile, by their spheres, as above.
+	_reached( scene ) {
+
+		if ( ! this.shapes.size ) return false;
+		scene.updateMatrixWorld( true );
+		let reached = false;
+		scene.traverse( ( { geometry, matrixWorld } ) => {
+
+			if ( ! geometry || reached ) return;
+			if ( geometry.boundingSphere === null ) geometry.computeBoundingSphere();
+			_sphere.copy( geometry.boundingSphere ).applyMatrix4( _matrix.copy( matrixWorld ).premultiply( this.tiles.group.matrixWorldInverse ) );
+			for ( const { sphere, direction } of this.shapes.values() ) {
+
+				_vec.subVectors( _sphere.center, sphere.center );
+				_vec.addScaledVector( direction, - direction.dot( _vec ) );
+				if ( _vec.lengthSq() <= ( _sphere.radius + sphere.radius ) ** 2 ) return void ( reached = true );
+
+			}
+
+		} );
+		return reached;
 
 	}
 

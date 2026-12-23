@@ -22,6 +22,7 @@ import { KERBS } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
+import { asItIs } from './as-it-lies.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
@@ -436,7 +437,8 @@ export async function release( fetcher ) {
 // how far the first one's ground was moved down ({ columns, rows, spacing, half, values, dx, dy }:
 // its grid, and where its middle is from this one's, m), so the heights meet at the join.
 // `region`: which part of the world its buildings are like (regions.js); null, as the first cities' are.
-export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite } ) {
+// `asItLies`: the ground keeps its own slopes, for work that's measured on it.
+export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', decodeElevation, progress = () => {}, fetcher = fetch, cos = null, shift = null, region = PLAIN ? null : regionAt( lat, lon ), mapped = null, looks = null, site = readSite, asItLies = false } ) {
 
 	const began = Date.now();
 	const cos0 = cos ?? Math.cos( lat * Math.PI / 180 );
@@ -1573,6 +1575,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( kinds[ i ] === LAKE && heights[ i ] < 1.2 ) kinds[ i ] = SEA;
 
 		}
+
+	} else if ( asItLies ) {
+
+		asItIs( heights, kinds, columns, { SEA, LAKE } );
 
 	} else {
 

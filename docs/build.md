@@ -223,12 +223,19 @@ aren't held to `BUILD_FREE_DAILY`. Keep `src/build-plans.js`'s `LIMITS.supporter
 - Left out of Build: the Neptune project's own models (`public/models`, `MODELS` in config.js), the
   race pieces, and the key prompt.
 
+## The city model, and Google's as an option
+
+Every site on the map opens on our own 3D model of the place ([city-map.md](city-map.md)), made from open
+maps as City Drive's are. It needs no key, no sign-in and none of the month's 3D map views. **Google 3D**, beside the
+site's name, opens Google's photo map in its place for that page, and takes a view. In Vancouver and Surrey the
+cities' real pipes are under it.
+
 ## Our own Vancouver and Surrey
 
 **Vancouver is on trial:** its map opens only for a page whose address says `?map=own` (`trial` in
 `src/vancouver/frame.js`); without it a Vancouver site opens as it did before. Surrey's is on for everyone.
 
-Inside Vancouver or Surrey the editor opens on our own 3D model, with Google's a button away: buried
+Inside Surrey the editor also has our lidar model, a button away (**Surrey lidar**): buried
 utilities, street classes and the cities' pavement standards are in it, and in Surrey the rules by
 class of street. [vancouver.md](vancouver.md) and [surrey.md](surrey.md) have all of it.
 

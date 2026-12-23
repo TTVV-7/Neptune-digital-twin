@@ -34,7 +34,7 @@ import { middleOf, sectionOf } from './street-section.js';
 // All instanced, a mesh per square, shown only near, and the ones
 // right by the camera as their close-up models. None of it is solid.
 
-const URL = 'cities/kit/street.glb';
+const URL = '/cities/kit/street.glb';
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CARS_TO = TOUCH ? 60 : 130;
 const NEAR = TOUCH ? 170 : 300;
