@@ -891,7 +891,7 @@ an Earth challenge's start), then keeps it for the rest of the page: about a qua
 drop in, and those on the other worlds needn't pay either. The built site holds no key: the page
 gets a free visit as it loads (after a Cloudflare Turnstile check: the leaderboard, stats and
 driving with others go by it), and at that first Earth drive the Worker hands the key out after
-another check: one free drive a day, or 30 with the Supporter Pass (and under a day's cap for
+another check: one free try a player, ever, then the Supporter Pass (and under a day's cap for
 everyone). City Drive, our own cities built from open map data, is free with no limit and is the
 Earth's main button. The other worlds are never limited (their ground is our own, so it costs nothing to stream).
 Teleporting moves the loaded world rather than loading a new one, so it costs nothing extra. Place search goes through the
@@ -946,6 +946,40 @@ That writes `drive/public/cities/vancouver.json` (4.4 MB, 1.5 MB compressed: 29,
 that covers its box; outside southern BC and Alberta, `--dem` takes another elevation GeoTIFF's
 file or URL (USGS 3DEP in the US, Copernicus GLO-30 anywhere), or leave it out for flat ground.
 `npm run test:city-drive-ui` drives it in a browser.
+
+**Vancouver as it really looks**: what each building's walls are, their colour, its height, its roof and the famous ones'
+own shapes come from online photos (Wikimedia Commons; looked at and measured, never used as textures),
+the City of Vancouver's open records (when it was built, its zoning, its heritage register) and the
+government's laser survey from the air. `scripts/vancouver/` has it, on the photo tools of
+`scripts/new-york/`: `hoods.mjs` says what 23 neighbourhoods are like, `kinds.mjs` what a kind of
+building looks like, `looks/` single buildings, `shapes/` the 39 with a shape of their own, and `facts.py`
+writes what the records and the laser say of 213,000 buildings to
+`drive/public/cities/records/vancouver/`, a file to a square of the map, asked for as a place needs it.
+After changing any of it:
+
+```bash
+CITY_LOOKS=vancouver node scripts/make-looks.mjs   # looks/vancouver.js, for a place built in the browser
+CITY_LOOKS=vancouver node scripts/vancouver/listed.mjs   # the listed city's buildings, about 25 s
+npm run test:city-vancouver
+```
+
+So `make-city.py` above gives the listed city its streets and ground, and `listed.mjs` then its buildings:
+run it again after `make-city.py`.
+(And `node scripts/make-under.mjs vancouver` after either: what's underground is worked out from the same file.)
+
+**The North Shore** goes by the same tools. Its houses' ages come from the District of North Vancouver's open
+records (`scripts/vancouver/shore.py`; Lonsdale and West Vancouver give out none, so theirs are told by size and
+roof), and its trees are the real ones: every fir, cedar and maple the laser survey saw, 515,000 of them,
+found by `trees.py`, packed by `trees.mjs` into `drive/public/cities/trees/vancouver/` and planted by
+`real-trees.js`. Inside its ring no other tree is made up. `trees.mjs` also says what the laser takes for
+trees and isn't: the port's cranes and trains, the two bridges, and what stands on a roof.
+
+What makes a real city's *streets* its own is `street-character.js`, a switch to each by the city's region:
+canopies of glass or steel over the shops (`canopies.js`), lamp posts by quarter (`lamp-posts.js`),
+trolleybus wires (`trolley-wires.js`; `scripts/vancouver/trolley.mjs` writes the lines), brick and stone
+streets (`laid-streets.js`), and a listed city's shopping streets filled with shops side by side. A city
+that isn't in it has the plain streets every place has. For another city, add an entry beside Vancouver's;
+for a new lamp post, its parts under a name in `lamp-posts.js`'s KIT. `npm run test:city-streets-own` checks it.
 
 What's under the ground is there to drive too, wherever the map has it: road tunnels with the ramps
 down to them, ways under a street on foot, the subway's tunnels (its trains stop at each platform, and
@@ -1161,8 +1195,8 @@ handling its own way and each with moving parts of its own; every look in the Ga
 once (paint, finishes from satin to chrome and colour-shift, decals, rims, a neon underglow in eight
 colours and a rainbow, horns, seventeen more boost styles, flame colours and trails, some of which
 levels unlock over time), +50% XP, a ⭐ on the leaderboard and 30 Earth drives a day, even past the
-day's cap for everyone (everyone else gets one a day, then City Drive, the Moon, Mars, Vesta and
-Ceres, which are free). It's offered where it matters most, once the day's free drive of the real Earth is had ("Get the Supporter
+day's cap for everyone (everyone else gets one free try, then City Drive, the Moon, Mars, Vesta and
+Ceres, which are free). It's offered where it matters most, once the free try of the real Earth is had ("Get the Supporter
 Pass"), and bought with a Stripe Payment Link (from any country) after signing in, so it's yours
 in any browser; Stripe's signed webhook records it. Signing in is with
 Google or with a **username and password** (PBKDF2-SHA-256 at the Workers runtime's most, 100,000

@@ -3,7 +3,7 @@
 .base-collect {
 	position: fixed;
 	left: 50%;
-	bottom: calc( 110px + env( safe-area-inset-bottom, 0px ) );
+	bottom: calc( 34px + env( safe-area-inset-bottom, 0px ) );
 	z-index: 6;
 	display: flex;
 	align-items: center;
@@ -34,6 +34,19 @@
 	background: #2bbd5e;
 }
 
+/* On a building's plan with the coins for it: the same button, gold, builds it. */
+.base-collect.builds {
+	border-color: #fff0b8;
+	background: #ffc83d;
+	color: #2a1c00;
+	animation-name: base-build-pulse;
+}
+
+.base-collect.builds:hover,
+.base-collect.builds:focus-visible {
+	background: #ffd65f;
+}
+
 .base-collect[hidden],
 .base-ready[hidden] {
 	display: none;
@@ -44,10 +57,15 @@
 	100% { box-shadow: 0 0 0 0 rgba( 93, 255, 122, 0 ), 0 8px 26px rgba( 0, 0, 0, 0.45 ); }
 }
 
+@keyframes base-build-pulse {
+	70% { box-shadow: 0 0 0 16px rgba( 255, 200, 61, 0 ), 0 8px 26px rgba( 0, 0, 0, 0.45 ); }
+	100% { box-shadow: 0 0 0 0 rgba( 255, 200, 61, 0 ), 0 8px 26px rgba( 0, 0, 0, 0.45 ); }
+}
+
 .base-ready {
 	position: fixed;
 	left: 50%;
-	bottom: calc( 118px + env( safe-area-inset-bottom, 0px ) );
+	bottom: calc( 42px + env( safe-area-inset-bottom, 0px ) );
 	z-index: 5;
 	max-width: calc( 100% - 220px );
 	padding: 8px 14px;
@@ -59,6 +77,32 @@
 	text-align: center;
 	transform: translateX( -50% );
 	pointer-events: none;
+}
+
+/* The way to it: an arrow turning in the chip (notched, so which end's its point is plain however
+   it's turned). */
+.base-ready i {
+	display: inline-block;
+	width: 14px;
+	height: 18px;
+	margin-right: 10px;
+	background: #5dff7a;
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+	vertical-align: -4px;
+}
+
+/* The next build: a tap opens the coin shop. Brighter once it can be bought. */
+.base-next {
+	border-color: rgba( 255, 210, 63, 0.55 );
+	color: #ffeeb8;
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.base-next.can {
+	border-color: #ffd23f;
+	background: #ffd23f;
+	color: #241a02;
 }
 
 /* On a phone: no key to show; the button a little bigger to hit. */

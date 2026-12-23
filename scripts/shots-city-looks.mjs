@@ -1,12 +1,18 @@
 // Pictures of City Drive from fixed spots, for before and after a change to how it looks:
 //   node scripts/shots-city-looks.mjs <out folder> [spot,spot...]
+// (A spot of your own: name@latitude:longitude.)
 // Each spot is a place (or the listed city) with a few cameras in it; the map's tiles are kept in
 // CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
+// (left, right: what's along one side of the street, from 32 m off the other: only when asked for.)
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
+// SCALE=2 for a sharper picture, to show (slow).
+// PLACE=<lat>,<lon> with the spot `place` for anywhere else.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
+// PROBE='<JavaScript>' prints what that gives in the page, before the pictures (window.cityDrive is the game).
+// TALLY=1 also says there what they go to: [ draw calls, triangles ] by group, the shadows' apart (over two frames).
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -27,6 +33,9 @@ const SPOTS = {
 	gastown: { query: 'city=vancouver', start: 'Gastown' },
 	robson: { query: 'city=vancouver', start: 'Robson' },
 	park: { query: 'city=vancouver', start: 'Stanley' },
+	lionsgatestart: { query: 'city=vancouver', start: 'Lions Gate' },
+	shipyards: { query: 'city=vancouver', start: 'Shipyards' },
+	ambleside: { query: 'city=vancouver', start: 'Ambleside' },
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	empirestate: { query: 'place=40.74844,-73.98566&name=Empire%20State' },
 	flatiron: { query: 'place=40.74200,-73.98930&name=Flatiron' },
@@ -40,6 +49,17 @@ const SPOTS = {
 	ternes: { query: 'place=48.87830,2.29470&name=Avenue%20des%20Ternes' },
 	market: { query: 'place=35.66160,139.69850&name=Center%20Gai' },
 	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
+	unionsquare: { query: 'place=37.78700,-122.40750&name=Union%20Square' },
+	chinatown: { query: 'place=37.79410,-122.40660&name=Chinatown' },
+	paintedladies: { query: 'place=37.77625,-122.43280&name=Alamo%20Square' },
+	northbeach: { query: 'place=37.80000,-122.41000&name=North%20Beach' },
+	lombard: { query: 'place=37.80210,-122.41850&name=Lombard%20Street' },
+	embarcadero: { query: 'place=37.79500,-122.39450&name=Ferry%20Building' },
+	haight: { query: 'place=37.76990,-122.44680&name=Haight%20Ashbury' },
+	castro: { query: 'place=37.76180,-122.43500&name=Castro' },
+	mission: { query: 'place=37.75990,-122.42150&name=Mission' },
+	marina: { query: 'place=37.80100,-122.44000&name=Marina' },
+	sunset: { query: 'place=37.75500,-122.48500&name=Sunset' },
 	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
@@ -51,6 +71,7 @@ const SPOTS = {
 	alps: { query: 'place=46.02070,7.74910&name=Zermatt' },
 	vancouver: { query: 'place=49.28270,-123.12070&name=Vancouver' },
 	falsecreek: { query: 'place=49.27300,-123.12300&name=False%20Creek' },
+	place: { query: `place=${ process.env.PLACE }&name=Here` },
 	palms: { query: 'place=34.07300,-118.40500&name=Beverly%20Hills' },
 };
 
@@ -64,13 +85,13 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 const numbers = existsSync( join( out, 'numbers.json' ) ) ? JSON.parse( readFileSync( join( out, 'numbers.json' ) ) ) : {};
 const views = process.env.VIEWS?.split( ',' );
 
-for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
+for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
-	const spot = SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
-	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
+	const own = /^(\w+)@([-.\d]+):([-.\d]+)$/.exec( given ), name = own?.[ 1 ] ?? given, spot = own ? { query: `place=${ own[ 2 ] },${ own[ 3 ] }&name=${ name }` } : SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
+	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 }, deviceScaleFactor: Number( process.env.SCALE ) || 1 } );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );
-	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: no|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );
+	page.on( 'console', m => { if ( m.type() === 'error' || /City Drive: (no|shops)|shader|Shader/.test( m.text() ) ) if ( ! /about:blank/.test( m.text() ) ) console.log( name, m.type(), m.text().slice( 0, 600 ) ); } );
 	await page.route( u => ! u.href.startsWith( `http://localhost:${ PORT }` ), async route => {
 
 		const request = route.request(), url = request.url();
@@ -109,10 +130,12 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
 
 	}, { start: spot.start, ride: process.env.RIDE, weather: process.env.WEATHER } );
+	if ( process.env.TALLY ) await page.evaluate( () => { window.__tally = true; } );
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
-	const cameras = await page.evaluate( () => {
+	if ( process.env.PROBE ) console.log( name, 'probe', JSON.stringify( await page.evaluate( process.env.PROBE ) ) );
+	const cameras = await page.evaluate( views => {
 
 		const { driver, city } = window.cityDrive;
 		// Low over the water, 45 m or so off the shore nearest the start, looking back at it (`water`), and along it (`shore`).
@@ -143,9 +166,9 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
 		if ( window.__poses ) return window.__poses;
-		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews() };
+		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews(), ...views && { left: [ ...on( 0, 32 ), 5, h - 90, 0, 60 ], right: [ ...on( 0, - 32 ), 5, h + 90, 0, 60 ] } };
 
-	} );
+	}, views );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {
 
 		if ( views && ! views.includes( view ) ) continue;
@@ -174,11 +197,26 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 			// (Enough frames for what's near the camera to be swapped in.)
 			let frames = 0;
 			await new Promise( done => { const start = renderer.info.render.frame; const tick = () => ( ++ frames, renderer.info.render.frame >= start + 14 && frames >= 6 ? done() : requestAnimationFrame( tick ) ); tick(); } );
+			// (And for the shopfronts to be drawn, a few a frame in the game: a frame takes long here.)
+			for ( let i = 0, had = - 1; i < 3000 && d.city.shops?.drawn; i ++ ) { d.city.shops.update( camera.position ); if ( i % 100 === 99 ) { const now = d.city.shops.drawn.far + d.city.shops.drawn.near; if ( now === had ) break; had = now; } }
 			const { memory, render } = renderer.info;
 			const auto = renderer.info.autoReset;
 			renderer.info.autoReset = false; renderer.info.reset();
+			const tally = {}, draw = renderer.renderBufferDirect;
+			if ( window.__tally ) renderer.renderBufferDirect = ( ...args ) => {
+
+				const [ from, , , , object ] = args, calls = render.calls, triangles = render.triangles;
+				draw( ...args );
+				let top = object;
+				const names = [];
+				for ( ; top; top = top.parent ) if ( top.name ) names.unshift( top.name );
+				const key = `${ from.isOrthographicCamera && from !== camera ? 'shadow' : 'view' } ${ names.slice( 0, 3 ).join( '/' ) || object.type }`, one = tally[ key ] ??= [ 0, 0 ];
+				one[ 0 ] += render.calls - calls; one[ 1 ] += render.triangles - triangles;
+
+			};
 			await new Promise( done => requestAnimationFrame( () => requestAnimationFrame( done ) ) );
-			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2 };
+			renderer.renderBufferDirect = draw;
+			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2, ...window.__tally && { tally: Object.fromEntries( Object.entries( tally ).sort( ( a, b ) => b[ 1 ][ 1 ] - a[ 1 ][ 1 ] ).slice( 0, 40 ) ) } };
 			renderer.info.autoReset = auto;
 			return one;
 

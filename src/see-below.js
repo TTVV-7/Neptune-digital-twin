@@ -134,7 +134,12 @@ export function setUpSeeBelow( { tiles = null, getGround, models, controls, laye
 	tiles?.addEventListener( 'tile-visibility-change', ( { scene: tile, visible } ) => visible && groundMaterials( tile, on ) );
 	tiles?.addEventListener( 'dispose-model', ( { scene: tile } ) => tile?.traverse( object => {
 
-		for ( const material of [ object.material ].flat() ) if ( material ) changed.delete( material );
+		for ( const material of [ object.material ].flat() ) {
+
+			// (Our own map's materials are its other tiles' too: vancouver/own-map.js.)
+			if ( material && ! material.userData.shared ) changed.delete( material );
+
+		}
 
 	} ) );
 

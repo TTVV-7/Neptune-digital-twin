@@ -126,5 +126,10 @@ export async function shapeCity( shape ) {
 
 }
 
-// A square beside the first: { city, made }.
-export const makeBeside = ( beside, core ) => main.ask( { beside, core } );
+// The plain blocks of a square far off (skyline.js): { blocks, bytes }.
+export const askBlocks = blocks => main.ask( { blocks } );
+
+// How many squares beside the first may be made at once.
+export const BESIDE = TWO ? 2 : 1;
+// A square beside the first: { city, made }, by whichever worker's free.
+export const makeBeside = ( beside, core ) => ( TWO && main.busy && ! helper.busy ? helper : main ).ask( { beside, core } );

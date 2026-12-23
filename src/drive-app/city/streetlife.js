@@ -1,11 +1,18 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, MeshLambertMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedMaterial } from './bushes.js';
+import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
 import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
+import { hasThings } from './new-york-plan.js';
 import { paint } from './models.js';
+import { planPlazas, plazaKit } from './plazas.js';
+import { indian } from './regions.js';
 import { box, bush, drum, part } from './rooftops.js';
+import { characterOf } from './street-character.js';
 import { furnish, streetKit } from './street-things.js';
+import { buildTrolleyWires } from './trolley-wires.js';
+import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
 // - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
@@ -14,7 +21,9 @@ import { furnish, streetKit } from './street-things.js';
 // - outside the shops: sandwich boards, and tables and chairs outside the cafés and restaurants;
 // - buskers: a player with an open case and an amp, and a few people stopped to listen;
 // - in the parks: picnic tables, flower beds, benches and bins, shrubs, people, and playgrounds
-//   (swings, a slide, a sandbox).
+//   (swings, a slide, a sandbox);
+// - in the cities with streets of their own kind (street-character.js): the canopies over the shops
+//   (canopies.js) and the trolleybus wires (trolley-wires.js).
 // All small models made here (the people and picnic tables are the street models), instanced a
 // square at a time and drawn only near. Where each goes is worked out from the city itself.
 
@@ -100,6 +109,9 @@ function makeKit() {
 
 }
 
+// How far round some of its things what comes after keeps off (m); 0.6 round the rest.
+const ROOMY = { bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
  * @param models loadModels()'s (the people, the picnic table), or null
@@ -107,28 +119,33 @@ function makeKit() {
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
  * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
  * @param shops make-shops.py's list
- * @param fronts a built place's shopfronts (shops.js): what stands before them and along the kerb is
+ * @param fronts the shopfronts (shops.js) of a built place, or of a city whose shopping streets are filled: what stands before them and along the kerb is
  *   street-things.js's, in place of the patios and boards here
+ * @param canopies buildShops()'s: where they are
  * @param net roadnet.js's streets (their stop signs)
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
 	const material = paintedMaterial();
-	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit() } : { ...kit(), ...kerbKit() };
+	// (New York's shops have goods of their own to set out.)
+	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit(), ...( fronts.fronts[ 0 ].type ? goodsKit() : null ) } : { ...kit(), ...kerbKit() };
+	if ( city.street?.plazas?.length ) Object.assign( parts, plazaKit() );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
 	// (What's hit and knocked over: smash.js.)
 	for ( const name in copies ) copies[ name ].smash = name;
-	const count = {}, spots = [];
+	const count = {}, spots = [], stood = [];
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 
 		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) ) return false;
 		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
 		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		// (What's put down after it keeps off it: new-york-kerb.js.)
+		if ( ! /^walker|^picnic/.test( name ) ) stood.push( [ e, n, ROOMY[ name ] ?? 0.6 ] );
 		return true;
 
 	};
@@ -156,12 +173,12 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 		if ( rule !== 'stop' || edge.width < 6 ) continue;
 		const ux = Math.sin( heading ), uy = Math.cos( heading ), back = edge.trim[ way ? 0 : 1 ] + 0.4;
-		// (On its right, short of the junction, facing it. Beside the road, never on it: further back
+		// (On the side they drive on, short of the junction, facing it. Beside the road, never on it: further back
 		// and out where the corner's another street's.)
 		let spot = null;
 		for ( let t = 0; t < 5 && ! spot; t ++ ) {
 
-			const far = back + t * 1.5, out = edge.width / 2 + 0.7 + t * 0.4;
+			const far = back + t * 1.5, out = ( edge.width / 2 + 0.7 + t * 0.4 ) * ( net.hand ?? 1 );
 			const e = node.e - ux * far + uy * out, n = node.n - uy * far - ux * out;
 			if ( far < edge.length + 4 && ! built( e, n ) && ! roadsNear( e, n, 0.3 ) ) spot = [ e, n ];
 
@@ -178,7 +195,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	};
 
-	each( city.props?.stop, ( e, n, i ) => {
+	// (A city with things of its own at the kerb has its own bins and boxes too: new-york-kerb.js.)
+	const things = hasThings( city );
+	if ( ! things ) each( city.props?.stop, ( e, n, i ) => {
 
 		const bin = kerbside( e, n, 0.8, 3.2, 16 );
 		if ( bin ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
@@ -190,7 +209,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		}
 
 	} );
-	each( city.props?.lamp, ( e, n, i ) => {
+	if ( ! things ) each( city.props?.lamp, ( e, n, i ) => {
 
 		const roll = hash( i, 11 );
 		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
@@ -207,9 +226,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		else put( 'cabinet', other[ 0 ], other[ 1 ], away, CABINETS[ i % CABINETS.length ] );
 
 	} );
-	if ( ! fronts ) for ( const junction of net?.junctions ?? [] ) {
+	if ( ! fronts && ! things ) for ( const junction of net?.junctions ?? [] ) {
 
-		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ) );
+		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ), net.hand );
 		if ( spot ) put( NAME_SIGNS.us, ...spot );
 
 	}
@@ -218,10 +237,13 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
 
 		if ( skip?.( e, n ) ) return false;
-		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );
+
+	// --- the squares made out of street ------------------------------------------------------
+	for ( const [ i, [ name, e, n, heading, hex, size ] ] of planPlazas( city, { built, roadsNear } ).things.entries() ) put( name, e, n, heading, name === 'sitter' ? COATS[ i % COATS.length ] : hex, size );
 
 	// --- outside the shops; buskers ----------------------------------------------------------
 	for ( const [ i, shop ] of ( fronts ? [] : shops ).entries() ) {
@@ -307,8 +329,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 			// (Things gather by the park's edges and paths: more within reach of a street.)
 			const edge = nearestRoad( e, n, 60 ) ? 1 : 0.35;
 			const roll = hash( id, 3 ) / edge, turn = hash( id, 4 ) * Math.PI * 2;
-			if ( roll < 0.1 ) put( 'picnic', e, n, turn );
-			else if ( roll < 0.2 ) put( 'flowerbed', e, n, turn );
+			if ( roll < 0.1 ) put( indian( city.region ) ? 'bench' : 'picnic', e, n, turn );
+			else if ( roll < 0.2 && ! indian( city.region ) ) put( 'flowerbed', e, n, turn );
 			else if ( roll < 0.32 ) {
 
 				put( 'bench', e, n, turn );
@@ -338,11 +360,19 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
+	const own = characterOf( city );
+	if ( own ) {
+
+		count.canopies = buildCanopies( canopies, group, squares, { hangs: ( e, n ) => roadsNear( e, n, 0 ) || built( e, n ) || !! skip?.( e, n ) } );
+		Object.assign( count, buildTrolleyWires( own.trolley, city.roads, at, group, squares, { clear: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! roadsNear( e, n, 0.2 ) } ) );
+
+	}
+
 	return {
-		group, count, spots,
+		group, count, spots, stood,
 		update( camera ) {
 
-			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < LIFE_TO + cell.half;
+			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;
 
 		},
 	};

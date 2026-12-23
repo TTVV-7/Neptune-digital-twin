@@ -16,7 +16,7 @@
 
 import { MAX_POINTS } from './polygon.js';
 import { BOX_LENGTHS, FT, MAX_SPREAD, PANEL, boxRun, boxStack } from './box-run.js';
-import { CELL, ENGINEERED_DEPTH, RAIL_LINE, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
+import { CELL, ENGINEERED_DEPTH, RAIL_LINE, SAFE_DEPTH, SLOPE_REACH, SOILS, STEEPEST, SYSTEMS, WALER_DEPTH, cutProfile, normaliseExcavation, insideSide, profileDepth, ratio, runAt, slopeOf } from './excavation-design.js';
 import { HIGH_SPREADER, PIPE_LENGTHS, SHEETING, SPREADER_AT, SPREADER_RADIUS, WALER_ROOM, pipeNeed, wallRoom } from './shoring-sizes.js';
 
 // --- the tool's defaults ---------------------------------------------------------------------------
@@ -566,6 +566,21 @@ export function trenchSurfaceAt( geom, u, v, cap = Infinity ) {
 
 	const { depth, s } = cutAt( geom, u, v, cap );
 	return depth === - Infinity ? Infinity : groundAlong( geom, s ) - depth;
+
+}
+
+// How far inside the top of the trench's sides (u, v) is, where the ground is at `ground`
+// (excavation-design.js insideAt).
+export function trenchInside( geom, u, v, ground ) {
+
+	const { s, d, past } = geom.square ? nearestSquare( geom.path, u, v, geom.square, geom.width / 2 ) : nearestOnPath( geom.path, u, v );
+	const full = geom.depthAt( s );
+	const profile = geom.profileAt( full );
+	const lift = ground - groundAlong( geom, s );
+	const run = profile.profile === 'vertical' ? 0 : runAt( profile, full );
+	const side = insideSide( profile, geom.width / 2 + run - d, lift );
+	const along = past > 0 ? - past : Math.min( s, geom.path.length - s );
+	return Math.min( side, insideSide( profile, run + along, lift ) );
 
 }
 

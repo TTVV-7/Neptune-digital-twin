@@ -5,7 +5,7 @@
 #
 #   ~/bl/bin/python scripts/blender/city-leaves.py <out folder> [name,name...]
 #
-# Writes <out>/<name>.png (512 square, clear round the leaves) and <out>/bark-<name>.png (128 by 2048,
+# Writes <out>/<name>.png (512 square, clear round the leaves; a frond 1024, the middle quarter of it used) and <out>/bark-<name>.png (128 by 2048,
 # repeating up and down). All made here: no pictures from anywhere else.
 import math, os, random, sys
 import bpy
@@ -228,6 +228,28 @@ def fan( rng, colour ):
 			prev = row
 	return m
 
+# A feather palm's frond, up the middle of the picture: a rib, and leaflets off both sides of it, longest in the
+# middle; `loose`: hanging untidily (a coconut's), not combed (a royal palm's, its leaflets standing off the rib every way).
+def frond( rng, colour, loose ):
+	m = Mesh()
+	rib = lambda t: Vector( ( 0.004 * math.sin( t * 5 ), - 0.495 + 0.985 * t, 0 ) )
+	for i in range( 24 ): m.stick( rib( i / 24 ), rib( ( i + 1 ) / 24 ), 0.0062 * ( 1.05 - i / 24 ), 0.0062 * ( 1.05 - ( i + 1 ) / 24 ), ( 0.42, 0.43, 0.17, 1 ) )
+	n = 96
+	for i in range( n ):
+		t = 0.1 + 0.89 * i / n
+		for s in ( - 1, 1 ):
+			for k in range( 1 if loose else 2 ):
+				l = 0.125 * min( 1, ( t - 0.02 ) * 5 ) * ( 1 - 0.75 * max( 0, t - 0.55 ) / 0.45 ) * ( 0.86 + rng.random() * 0.2 )
+				a = ( 0.85 if loose else 0.95 ) - 0.45 * t + rng.gauss( 0, 0.1 if loose else 0.13 )
+				d = Vector( ( s * math.sin( a ), math.cos( a ), ( - 0.25 if loose else ( 0.45 if k else - 0.35 ) ) + rng.gauss( 0, 0.12 ) ) )
+				p = rib( t ); c = vary( rng, colour, 0.22 ); prev = None; side = Vector( ( d.y, - d.x, 0 ) ).normalized()
+				for u, w in ( ( 0, 0.0022 ), ( 0.3, 0.0046 ), ( 0.7, 0.0036 ), ( 1, 0.0004 ) ):
+					q = p + d * l * 1.12 * u - Vector( ( 0, 0.02 * u * u if loose else 0, 0 ) ); q.x = max( - 0.123, min( 0.123, q.x ) ); q.y = min( 0.497, q.y )
+					row = [ q - side * w, q + side * w ]
+					if prev: m.add( prev + row, [ ( 0, 1, 3, 2 ) ], c )
+					prev = row
+	return m
+
 def grass( rng ):
 	m = Mesh()
 	for i in range( 150 ):
@@ -256,6 +278,8 @@ KINDS = {
 	'palm': lambda r: fan( r, ( 0.21, 0.32, 0.1 ) ),
 	'olive': lambda r: spray( r, 'lance', ( 0.21, 0.29, 0.14 ), 0.13, 380, tip=( 0.33, 0.4, 0.24 ) ),
 	'grass': lambda r: grass( r ),
+	'royal': lambda r: frond( r, ( 0.13, 0.26, 0.07 ), False ),
+	'coconut': lambda r: frond( r, ( 0.23, 0.34, 0.08 ), True ),
 }
 
 def render( name, mesh ):
@@ -280,7 +304,7 @@ def render( name, mesh ):
 	sun = bpy.data.objects.new( 'sun', bpy.data.lights.new( 'sun', 'SUN' ) ); sun.data.energy = 1.5; sun.data.angle = 0.3; sun.rotation_euler = ( - 0.75, 0.25, 0 ); scene.collection.objects.link( sun )
 	cam = bpy.data.objects.new( 'cam', bpy.data.cameras.new( 'cam' ) ); cam.data.type = 'ORTHO'; cam.data.ortho_scale = 1.0; cam.location = ( 0, 0, 3 ); scene.collection.objects.link( cam ); scene.camera = cam
 	scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 40; scene.cycles.use_denoising = False; scene.cycles.max_bounces = 4
-	scene.render.film_transparent = True; scene.render.resolution_x = scene.render.resolution_y = SIZE; scene.render.resolution_percentage = 100
+	scene.render.film_transparent = True; scene.render.resolution_x = scene.render.resolution_y = SIZE * ( 2 if name in ( 'royal', 'coconut' ) else 1 ); scene.render.resolution_percentage = 100
 	scene.view_settings.view_transform = 'Standard'
 	scene.render.image_settings.file_format = 'PNG'; scene.render.image_settings.color_mode = 'RGBA'
 	scene.render.filepath = os.path.join( OUT, name + '.png' )
@@ -322,6 +346,9 @@ def bark():
 	# Palm: rings up it, grey-brown, frayed.
 	y = ( np.arange( H )[ :, None ] / H * 40 + noise( rng, W, H, 5, 40 ) * 0.35 ) % 1
 	save( 'palm', 0.35 + 0.45 * y + ( fine - 0.5 ) * 0.4 - 0.3 * ( y < 0.1 ), ( 0.2, 0.165, 0.13 ), ( 0.56, 0.5, 0.42 ) )
+
+	# A royal palm's: pale and smooth as concrete, faint rings, a stain here and there.
+	save( 'smooth', 0.62 + 0.16 * noise( rng, W, H, 3, 60 ) + ( fine - 0.5 ) * 0.14 - 0.12 * ( ( np.arange( H )[ :, None ] / H * 26 ) % 1 < 0.05 ) - 0.2 * np.clip( noise( rng, W, H, 4, 34 ) - 0.7, 0, 1 ) * 3, ( 0.3, 0.29, 0.26 ), ( 0.8, 0.79, 0.74 ) )
 
 for i, ( name, make ) in enumerate( KINDS.items() ):
 	if ONLY and name not in ONLY: continue

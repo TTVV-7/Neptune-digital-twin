@@ -2,9 +2,13 @@
 // (walkers.js): stretches of street between junctions, their lanes where build.js paints them, the
 // ways round each junction, and who has to stop there: lights where OpenStreetMap has traffic
 // signals, stop signs where a street meets a bigger one (or every way, where they're alike).
-// Positions are metres east and north; a street is driven on the right.
+// Positions are metres east and north; a street is driven on the right,
+// or on the left where they do that (driving-side.js).
 
+import { drivesOn } from './driving-side.js';
+import { layout } from './highways.js';
 import { parkingSides, PARKED_IN } from './kerbside.js';
+import { middleOf, sectionOf } from './street-section.js';
 
 // Junction points this near each other along a street are one junction (a divided street's two, or
 // two with no room for a car to stop between).
@@ -124,17 +128,17 @@ const reversed = ( { p, y } ) => {
  */
 export function buildNet( city, crossings = [] ) {
 
-	const mapped = city.lanes ?? {};
+	const mapped = city.lanes ?? {}, hand = drivesOn( city.origin );
 
 	// --- which streets -------------------------------------------------------------------
 	const used = [], arms = new Map();
-	city.roads.forEach( ( [ line, width, kind, heights, , ramp, tunnel ], id ) => {
+	city.roads.forEach( ( [ line, width, kind, heights, , ramp, tunnel, highway = 0 ], id ) => {
 
 		if ( kind === 'path' || line.length < 4 ) return;
 		const [ , ahead = 0, back = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ?? [];
 		const oneway = !! ( flags & 16 );
 		if ( width < 6 && ! ( oneway && width >= 3.4 && ( kind === 'major' || city.graded ) ) ) return;
-		used.push( { line, width, kind, heights: heights || null, id, oneway, ahead, back, ramp, tunnel } );
+		used.push( { line, width, kind, heights: heights || null, id, oneway, ahead, back, ramp, tunnel, highway, section: sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) } );
 		for ( let k = 0; k < line.length; k += 2 ) {
 
 			const key = `${ line[ k ] },${ line[ k + 1 ] }`;
@@ -160,8 +164,19 @@ export function buildNet( city, crossings = [] ) {
 
 	};
 
-	// How far right of the middle each lane's own middle runs, from the innermost out, going each way.
-	const lanesOf = ( { id, width, kind, oneway, ahead, back } ) => {
+	// How far to the side they drive on each lane's own middle runs from the street's, from the innermost out,
+	// going each way.
+	const lanesOf = ( { id, width, kind, oneway, ahead, back, section, highway } ) => {
+
+		if ( highway ) { const { lanes, back } = layout( width, oneway ); return [ lanes, back ]; }
+
+		// (As the city's own records have them: street-section.js.)
+		if ( section ) {
+
+			const ways = [ 1, - 1 ].map( way => section.filter( strip => strip.kind === 'lane' && strip.way === way ).map( strip => way * middleOf( strip ) ).sort( ( a, b ) => a - b ) );
+			if ( ways[ 0 ].length && ( oneway || ways[ 1 ].length ) ) return hand > 0 ? ways : ways.map( lanes => lanes.map( x => - x ).reverse() );
+
+		}
 
 		const total = ahead + back;
 		if ( oneway ) {
@@ -188,7 +203,7 @@ export function buildNet( city, crossings = [] ) {
 
 		// One each way, in the room the cars parked at its kerbs leave.
 		const parks = parkingSides( id, width, kind ), taken = PARKED_IN * 2 + 0.1;
-		const left = - width / 2 + ( parks.includes( - 1 ) ? taken : 0.3 ), right = width / 2 - ( parks.includes( 1 ) ? taken : 0.3 );
+		const left = - width / 2 + ( parks.includes( - hand ) ? taken : 0.3 ), right = width / 2 - ( parks.includes( hand ) ? taken : 0.3 );
 		const middle = ( left + right ) / 2, out = Math.min( 1.9, Math.max( 1.2, ( right - left ) / 4 ) );
 		return [ [ middle + out ], [ out - middle ] ];
 
@@ -208,7 +223,7 @@ export function buildNet( city, crossings = [] ) {
 			const a = nodeAt( `${ line[ start ] },${ line[ start + 1 ] }` ), b = nodeAt( key );
 			start = k;
 			if ( middle.length < 0.5 || a === b ) continue;
-			const edge = { id: edges.length, road: road.id, middle, back: null, length: middle.length, width, kind, oneway: road.oneway, bridge: !! heights, tunnel: !! road.tunnel, a, b, lanes, trim: [ 0, 0 ], ways: [ null, null ], stops: [ [], [] ] };
+			const edge = { id: edges.length, road: road.id, middle, back: null, length: middle.length, width, kind, highway: road.highway, oneway: road.oneway, bridge: !! heights, tunnel: !! road.tunnel, a, b, lanes, trim: [ 0, 0 ], ways: [ null, null ], stops: [ [], [] ] };
 			edges.push( edge );
 			// (An arm: the stretch, and which way along it leads away from the node.)
 			a.arms.push( { edge, way: 0 } );
@@ -320,6 +335,9 @@ export function buildNet( city, crossings = [] ) {
 
 		}
 
+		// Slip roads run into a highway, and out of it, without stopping.
+		if ( approaches.every( a => a.edge.highway ) ) { for ( const approach of approaches ) approach.rule = 'go'; continue; }
+
 		// The lesser street stops; where they're all alike, every way does at about half.
 		const least = Math.min( ...approaches.map( a => a.edge.width ) );
 		const [ node ] = junction.nodes, all = widest.edge.width - least < 0.5;
@@ -409,7 +427,7 @@ export function buildNet( city, crossings = [] ) {
 		edge.back = reversed( edge.middle );
 		// (A stretch that goes nowhere: only to be driven into for want of any other.)
 		edge.dead = [ edge.b, edge.a ].map( node => node.arms.length < 2 );
-		edge.limit = edge.kind === 'major' ? ( edge.width >= 14 ? 14 : 12.5 ) : edge.width >= 9 ? 11 : 8.8;
+		edge.limit = edge.highway ? ( edge.highway === 1 ? 23 : 15 ) : edge.kind === 'major' ? ( edge.width >= 14 ? 14 : 12.5 ) : edge.width >= 9 ? 11 : 8.8;
 
 	}
 
@@ -419,7 +437,7 @@ export function buildNet( city, crossings = [] ) {
 
 		const spot = nearest( stops[ i ] / 10, stops[ i + 1 ] / 10, 18, edge => ! edge.bridge && edge.width >= 7 );
 		if ( ! spot ) continue;
-		const way = spot.off >= 0 || spot.edge.oneway ? 0 : 1;
+		const way = spot.off * hand >= 0 || spot.edge.oneway ? 0 : 1;
 		const d = way ? spot.edge.length - spot.d : spot.d;
 		if ( d > spot.edge.trim[ way ] + 14 && d < spot.edge.length - spot.edge.trim[ 1 - way ] - 4 ) spot.edge.stops[ way ].push( d );
 
@@ -433,7 +451,7 @@ export function buildNet( city, crossings = [] ) {
 		const key = edge.id * 16 + way * 8 + lane;
 		let piece = lanes.get( key );
 		if ( piece ) return piece;
-		const line = beside( way ? edge.back : edge.middle, edge.lanes[ way ][ lane ], edge.trim[ way ], edge.trim[ 1 - way ] );
+		const line = beside( way ? edge.back : edge.middle, edge.lanes[ way ][ lane ] * hand, edge.trim[ way ], edge.trim[ 1 - way ] );
 		piece = { key: `l${ key }`, track: line, length: line.length, edge, way, lane, turn: null, cars: [], limit: edge.limit, slow: bends( line ), lift: edge.kind === 'major' ? 0.24 : 0.18 };
 		lanes.set( key, piece );
 		return piece;
@@ -489,8 +507,8 @@ export function buildNet( city, crossings = [] ) {
 
 	};
 
-	// Where a lane can lead: [ lane piece, turn (rad), weight ] each. The innermost lane goes left or
-	// on, the outermost right or on.
+	// Where a lane can lead: [ lane piece, turn (rad), weight ] each. The innermost lane turns across the
+	// other way's traffic or goes on, the outermost turns the near way or goes on.
 	const onward = piece => {
 
 		if ( piece.onward ) return piece.onward;
@@ -504,8 +522,8 @@ export function buildNet( city, crossings = [] ) {
 			const angle = between( heading, headingFrom( arm.edge, arm.way ) );
 			if ( Math.abs( angle ) > 2.6 ) continue;
 			const straight = node.arms.length === 2 || Math.abs( angle ) < 0.6;
-			const fits = straight || count === 1 || ( angle > 0 ? lane === count - 1 : lane === 0 );
-			const to = straight ? Math.min( into - 1, Math.round( lane * ( into > 1 && count > 1 ? ( into - 1 ) / ( count - 1 ) : into > 1 ? into - 1 : 0 ) ) ) : angle > 0 ? into - 1 : 0;
+			const fits = straight || count === 1 || ( angle * hand > 0 ? lane === count - 1 : lane === 0 );
+			const to = straight ? Math.min( into - 1, Math.round( lane * ( into > 1 && count > 1 ? ( into - 1 ) / ( count - 1 ) : into > 1 ? into - 1 : 0 ) ) ) : angle * hand > 0 ? into - 1 : 0;
 			ways.push( { to: laneOf( arm.edge, arm.way, to ), angle, weight: ( straight ? 3 : 1 ) * arm.edge.width / 8 * ( fits ? 1 : 0.0001 ) * ( arm.edge.dead[ arm.way ] ? 0.0005 : 1 ) } );
 
 		}
@@ -543,7 +561,7 @@ export function buildNet( city, crossings = [] ) {
 
 	};
 
-	// Where the signals stand: beyond the junction on the right of each way in, facing it.
+	// Where the signals stand: beyond the junction on the side they drive on, facing each way in.
 	// { e, n, ue, un (the way its traffic goes), out (the street's half width), approach }.
 	const posts = [];
 	for ( const junction of junctions ) if ( junction.control === 'signal' ) for ( const approach of junction.approaches ) {
@@ -553,7 +571,7 @@ export function buildNet( city, crossings = [] ) {
 
 	}
 
-	return { nodes: list, edges, junctions, posts, near, nearest, laneOf, turnOf, onward, clash, headingFrom, lone: signals };
+	return { hand, nodes: list, edges, junctions, posts, near, nearest, laneOf, turnOf, onward, clash, headingFrom, lone: signals, crossings };
 
 }
 

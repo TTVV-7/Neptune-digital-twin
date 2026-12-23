@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { drivesOn } from './driving-side.js';
 import { Numbers, taken } from './lists.js';
+import { middleOf, sectionOf } from './street-section.js';
 
 // Sidewalks for a place built from the open map (place.js), which has only its streets' middle lines and
 // widths: kerbs a hand high with a gutter, rounded at the corners, cut open wherever another street comes
@@ -18,11 +20,12 @@ export const WALK = 2.5;
 const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
-const LIFTS = { minor: 0.18, major: 0.21 };
+// (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
+export const LIFTS = { minor: 0.18, major: 0.21, slip: 0.195 };
 const BIN = 16, REACH = 10;
 
 // How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
-// yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m).
+// yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m); studs: crossed as Britain's are.
 export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 
 	const americas = lon < - 30 && lon > - 172;
@@ -30,6 +33,8 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 	if ( lat > 23 && lat < 46 && lon > 124 && lon < 147 ) return { laid: 2, yellow: lon < 129, bar: 0.45, gap: 0.45, long: 4 };
 	if ( lat > - 12 && lat < 54 && lon > 73 && lon < 150 ) return { laid: 2, yellow: lat > 18 && lon > 97, bar: 0.45, gap: 0.6, long: 4 };
 	if ( lat < - 10 && lon > 110 ) return { laid: 0, yellow: false, bar: 0.6, gap: 0.6, long: 3 };
+	// (Britain and Ireland: yellow lines at the kerbs, two rows of studs across at the lights, zebras with zigzags where there are none.)
+	if ( lat > 49 && drivesOn( [ lat, lon ] ) < 0 ) return { laid: 1, yellow: false, bar: 0.6, gap: 0.6, long: 3.6, studs: true };
 	return { laid: 1, yellow: false, bar: 0.5, gap: 0.5, long: 3.6 };
 
 }
@@ -77,7 +82,7 @@ export function streetField( roads, at ) {
 		}
 
 	};
-	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , , highway ], road ) => {
 
 		if ( kind === 'path' ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
@@ -86,7 +91,7 @@ export function streetField( roads, at ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
 			if ( long < 0.05 ) continue;
-			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! ( kind === 'major' && width >= 13 ), lift: LIFTS[ kind ] ?? LIFTS.minor };
+			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! highway && ! ( kind === 'major' && width >= 13 ), highway, lift: highway === 2 ? LIFTS.slip : LIFTS[ kind ] ?? LIFTS.minor };
 			run += long;
 			segments.push( s );
 			bin( s );
@@ -180,18 +185,23 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125 };
+const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+
+// What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
+const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
 
 /**
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
- * and sample( list, e, n ) between them.
+ * { paving } how much of a town's open ground there is paved, and sample( list, e, n ) between them.
+ * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  */
-export function builtUp( ground, buildings, landmarks = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, roads = [] ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
 	let cover = new Float32Array( n );
 	const big = new Uint8Array( n );
-	for ( const [ ring, base, top ] of buildings ?? [] ) {
+	for ( const [ ring, base, top, , style ] of buildings ?? [] ) {
 
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, area = 0;
 		for ( let i = 0; i + 1 < ring.length; i += 2 ) {
@@ -210,6 +220,12 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 		const share = area / spacing / spacing / Math.max( 1, ( c1 - c0 + 1 ) * ( r1 - r0 + 1 ) );
 		const tall = ( top - base ) / 10 >= 11 || area >= 700;
 		for ( let y = r0; y <= r1; y ++ ) for ( let x = c0; x <= c1; x ++ ) cover[ y * columns + x ] += share;
+		if ( gardens ) {
+
+			const of = HOUSE.test( gardens[ style ] ) ? homes : FLATS.test( gardens[ style ] ) ? flats : null;
+			for ( let y = r0; y <= r1; y ++ ) for ( let x = c0; x <= c1; x ++ ) { whole[ y * columns + x ] += share; if ( of ) of[ y * columns + x ] += share; }
+
+		}
 		if ( tall ) for ( let y = Math.max( 0, r0 - 1 ); y <= Math.min( rows - 1, r1 + 1 ); y ++ ) for ( let x = Math.max( 0, c0 - 1 ); x <= Math.min( columns - 1, c1 + 1 ); x ++ ) big[ y * columns + x ] = 1;
 
 	}
@@ -265,7 +281,39 @@ export function builtUp( ground, buildings, landmarks = [] ) {
 
 	}
 
-	return { town, lived, ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads ), ...samplerOf( ground ) };
+	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
+	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
+	return { town, lived, paving: verges( paving, ground, roads ), ...samplerOf( ground ) };
+
+}
+
+// Beside a highway it's grass, however built up the place it runs through: how much of the ground's paved, with its verges left out.
+function verges( paving, { columns, rows, spacing, west, north }, roads ) {
+
+	let out = null;
+	for ( const [ line, width, , , , , bored, highway ] of roads ) {
+
+		if ( ! highway || bored ) continue;
+		out ??= paving.slice();
+		const near = width / 2 + 9, far = near + 14;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ k + 2 ] / 10 - ax, dy = line[ k + 3 ] / 10 - ay, l2 = dx * dx + dy * dy || 1;
+			const c0 = Math.max( 0, Math.floor( ( Math.min( ax, ax + dx ) - far - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( ax, ax + dx ) + far - west ) / spacing ) );
+			const r0 = Math.max( 0, Math.floor( ( north - Math.max( ay, ay + dy ) - far ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - Math.min( ay, ay + dy ) + far ) / spacing ) );
+			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
+				if ( d < far ) out[ i ] = Math.min( out[ i ], paving[ i ] * Math.max( 0, ( d - near ) / 14 ) );
+
+			}
+
+		}
+
+	}
+
+	return out ?? paving;
 
 }
 
@@ -316,7 +364,7 @@ export function groundLook( ground, names, roads, built ) {
 
 		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
 		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
-		const open = name === 'land' ? 1 - built.town[ i ] : 1;
+		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
@@ -356,17 +404,18 @@ export function groundLook( ground, names, roads, built ) {
  * The painted crossings of a built place: where the map has a crosswalk's own line over a street, else on
  * the arms of the junctions with lights, and of a town's others: [ e, n (dm), heading (tenths of a degree),
  * width (dm), 0, style, road, m along it ], as the traffic and the walkers take them (roadnet.js).
+ * Style: 1 at lights, 0 at none; where they're Britain's (`studs`), 2 a zebra and 3 nothing painted, only the give way line.
  * clearOf( road, k ): how far short of the junction at that point of its line the street's paint stops,
  * [ before it, after it ] (0: as it was).
  */
 export function planCrossings( city, field, built ) {
 
-	const { roads } = city, crossings = [], clears = new Map(), arrows = [];
+	const { roads } = city, crossings = [], clears = new Map(), arrows = [], hand = drivesOn( city.origin ), { studs = false } = regionOf( city.origin );
 	const signals = city.props?.signal ?? [], lit = new Set();
 	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
 	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
 	const taken = new Map();
-	const add = ( road, d, busy ) => {
+	const add = ( road, d, busy, style = null ) => {
 
 		const [ line, width ] = roads[ road ], run = lines[ road ], list = taken.get( road ) ?? [];
 		if ( list.some( o => Math.abs( o - d ) < 9 ) ) return false;
@@ -376,7 +425,7 @@ export function planCrossings( city, field, built ) {
 		const h = Math.atan2( line[ k * 2 + 2 ] - line[ k * 2 ], line[ k * 2 + 3 ] - line[ k * 2 + 1 ] );
 		list.push( d );
 		taken.set( road, list );
-		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, busy ? 1 : 0, road, d ] );
+		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, style ?? ( busy ? 1 : 0 ), road, d ] );
 		return true;
 
 	};
@@ -390,7 +439,7 @@ export function planCrossings( city, field, built ) {
 		for ( const s of new Set( [ ...field.listAt( ax, ay ), ...field.listAt( ( ax + bx ) / 2, ( ay + by ) / 2 ), ...field.listAt( bx, by ) ] ) ) {
 
 			const cross = s.ux * vy - s.uy * vx;
-			if ( Math.abs( cross ) < 0.7 || s.half < 2.9 || s.deck ) continue;
+			if ( Math.abs( cross ) < 0.7 || s.half < 2.9 || s.deck || s.highway === 1 ) continue;
 			// Where the two lines meet.
 			const wx = ax - s.ax, wy = ay - s.ay, t = ( wx * vy - wy * vx ) / cross, u = ( wx * s.uy - wy * s.ux ) / cross;
 			if ( t < 0 || t > s.long || u < - 1 || u > long + 1 ) continue;
@@ -398,7 +447,8 @@ export function planCrossings( city, field, built ) {
 			if ( field.others( s, x, y )[ 0 ] < 1.2 ) continue;
 			let d = 0;
 			for ( let i = 0; i < lines[ s.road ].length - 1; i ++ ) { const l = roads[ s.road ][ 0 ]; if ( Math.abs( l[ i * 2 ] / 10 - s.ax ) < 0.01 && Math.abs( l[ i * 2 + 1 ] / 10 - s.ay ) < 0.01 ) d = lines[ s.road ][ i ] + t; }
-			add( s.road, d, lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) );
+			const lights = lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` );
+			add( s.road, d, lights, studs && ! lights ? 2 : null );
 
 		}
 
@@ -415,6 +465,7 @@ export function planCrossings( city, field, built ) {
 			node.arms += k === 0 || k === line.length - 2 ? 1 : 2;
 			node.wide = Math.max( node.wide, width );
 			node.on.push( [ road, k / 2 ] );
+			if ( ! roads[ road ][ 7 ] ) node.street = true;
 			nodes.set( key, node );
 
 		}
@@ -422,13 +473,15 @@ export function planCrossings( city, field, built ) {
 	} );
 	for ( const node of nodes.values() ) {
 
-		if ( node.arms < 3 || node.on.length < 2 ) continue;
+		// (Where slip roads leave a highway nobody walks across.)
+		if ( node.arms < 3 || node.on.length < 2 || ! node.street ) continue;
 		const signal = lit.has( `${ Math.floor( node.x / 22 ) },${ Math.floor( node.y / 22 ) }` );
 		const town = built.sample( built.town, node.x, node.y );
 		if ( ! signal && ! ( town > 0.4 && node.wide >= 8 ) ) continue;
 		for ( const [ road, k ] of node.on ) for ( const way of [ - 1, 1 ] ) {
 
 			const run = lines[ road ], [ line, width, kind ] = roads[ road ], total = run[ run.length - 1 ], from = run[ k ];
+			if ( roads[ road ][ 7 ] === 1 ) continue;
 			if ( way < 0 ? k === 0 : k === run.length - 1 ) continue;
 			// (Out along it to where the other streets' corners have ended.)
 			let d = 0, clear = false;
@@ -449,17 +502,26 @@ export function planCrossings( city, field, built ) {
 			const mine = ( taken.get( road ) ?? [] ).filter( o => ( o - from ) * way > 2 && ( o - from ) * way < middle + 9 );
 			// (A street too short past the junction to stop on has none.)
 			let c = mine.length ? Math.max( ...mine.map( o => Math.abs( o - from ) ) ) : 0;
-			if ( ! c && from + way * ( middle + 5 ) > 0 && from + way * ( middle + 5 ) < total && add( road, from + way * middle, signal && width >= 9 ) ) c = middle;
+			if ( ! c && from + way * ( middle + 5 ) > 0 && from + way * ( middle + 5 ) < total && add( road, from + way * middle, signal && width >= 9, studs ? signal ? 1 : 3 : null ) ) c = middle;
 			if ( ! c ) continue;
 			const id = `${ road },${ k }`, sides = clears.get( id ) ?? [ 0, 0 ];
 			sides[ way < 0 ? 0 : 1 ] = c + 3.1;
 			clears.set( id, sides );
 			// Turn arrows in the lanes of a wide street coming up to lights.
-			const oneway = ( ( city.lanes ?? {} )[ line.slice( 0, 4 ).join() ]?.[ 3 ] ?? 0 ) & 16;
+			const said = ( city.lanes ?? {} )[ line.slice( 0, 4 ).join() ], oneway = ( said?.[ 3 ] ?? 0 ) & 16, section = sectionOf( said );
+			if ( section ) {
+
+				// (`way` leads away from the junction: the lanes that come up to it go the other way.)
+				const up = section.filter( strip => strip.kind === 'lane' && strip.way === - way ).map( middleOf ).sort( ( a, b ) => way * ( b - a ) );
+				if ( signal && up.length > 1 && c + 20 < ( way < 0 ? from : total - from ) ) arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, offs: up.map( x => - x ), lanes: up.map( ( _, i ) => i === 0 ? up.length > 2 ? 'l' : 'lt' : i === up.length - 1 ? 'tr' : 't' ) } );
+				continue;
+
+			}
+
 			if ( signal && width >= 13 && ! oneway && c + 20 < ( way < 0 ? from : total - from ) ) {
 
 				const lanes = width >= 21 ? 3 : 2;
-				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 3 ? [ 'l', 't', 'tr' ] : [ 'lt', 'tr' ] } );
+				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 2 ? [ 'lt', 'tr' ] : hand > 0 ? [ 'l', 't', 'tr' ] : [ 'lt', 't', 'r' ] } );
 
 			}
 
@@ -468,12 +530,12 @@ export function planCrossings( city, field, built ) {
 	}
 
 	crossings.painted = true;
-	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows };
+	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows, litAt: ( x, y ) => lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) };
 
 }
 
 // Grows a geometry with the attributes named ([ name, size ]), a corner at a time.
-class Sheet {
+export class Sheet {
 
 	constructor( extra ) {
 
@@ -536,7 +598,7 @@ class Sheet {
 }
 
 // The part of a ring whose value ( v ) is over 0, cut straight across where it passes it; `cut` takes the cut's ends.
-function keep( ring, value, cut = null ) {
+export function keep( ring, value, cut = null ) {
 
 	const out = [], count = ring.length;
 	let first = null;
@@ -906,7 +968,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 }
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
-const pavedBy = built => ( s, x, y ) => s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
+// (Never a highway's: gravel and grass, whatever's built beside it.)
+const pavedBy = built => ( s, x, y ) => ! s.highway && s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
 export function pavementTest( roads, at, ground, { town, lived } ) {

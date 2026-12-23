@@ -1,0 +1,4 @@
+# A low light along the paving's edge.
+foot = cyl(0.17, 0.1, segs=12, z0=0) | add(cyl(0.09, 0.34, segs=10, z0=0.05)) | mat("dark", color=(0.10, 0.11, 0.13), metallic=0.3, roughness=0.6)
+glow = cyl(0.12, 0.13, segs=12, at=(0, 0, 0.44)) | mat("lampblue", color=(0.6, 0.9, 1), emissive=(0.35, 0.8, 1), emissive_strength=5.0)
+cap = cone(0.16, 0.08, 0.07, segs=12) | align_z0(0.505) | mat("shell", color=(0.80, 0.82, 0.85), metallic=0.15, roughness=0.45)

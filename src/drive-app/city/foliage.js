@@ -37,6 +37,9 @@ const REACH = { value: FAR };
 // What a kind of tree that's planted (props.js's, looks.js's) can be, with their shares.
 const SORTS = {
 	maple: [ [ 'maple', 0.42 ], [ 'linden', 0.36 ], [ 'plane', 0.22 ] ],
+	// (And how much of its own height, where it stands in for a kind of another.)
+	zelkova: [ [ 'linden', 0.6, 1.12 ], [ 'maple', 0.4, 1.12 ] ],
+	bonsai: [ [ 'umbrella', 1, 0.45 ] ],
 };
 
 let loading = null;
@@ -340,11 +343,11 @@ export class Planting {
 
 		// (The same tree the same sort, size and colour each time, by where it stands.)
 		const a = part( Math.sin( x * 12.9898 + z * 78.233 ) * 43758.5453 ), b = part( Math.sin( x * 39.346 + z * 11.135 ) * 24634.6345 );
-		let name = kind;
-		if ( SORTS[ kind ] ) { let r = b; for ( const [ sort, share ] of SORTS[ kind ] ) { name = sort; if ( ( r -= share ) < 0 ) break; } }
+		let name = kind, as = 1;
+		if ( SORTS[ kind ] ) { let r = b; for ( const [ sort, share, high = 1 ] of SORTS[ kind ] ) { name = sort; as = high; if ( ( r -= share ) < 0 ) break; } }
 		// No two quite the same green: each a little lighter or darker, warmer or cooler.
 		const light = 0.78 + a * 0.44, warm = ( part( b * 7.3 ) - 0.5 ) * 0.24;
-		this.list.push( { name, x, y, z, turn, scale, tint: [ light * ( 1 + warm ), light, light * ( 1 - warm ) ], hidden: false, near: 0, mid: 0, nearTo: 0, midTo: 0 } );
+		this.list.push( { name, x, y, z, turn, scale: scale * as, tint: [ light * ( 1 + warm ), light, light * ( 1 - warm ) ], hidden: false, near: 0, mid: 0, nearTo: 0, midTo: 0 } );
 		return this.list.length - 1;
 
 	}

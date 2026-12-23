@@ -6,10 +6,11 @@
 // joins; those far behind are let go.
 import { Group, Vector3 } from 'three';
 import { useFastRaycast } from '../../raycast.js';
+import { arriving } from './haze.js';
 import { addLandmarks, buildOutskirt, roadGrid } from './build.js';
 import { furnishSquare, plantSquare, rideIn } from './dress.js';
 import { buildPlace } from './place.js';
-import { makeBeside } from './square-maker.js';
+import { BESIDE, makeBeside } from './square-maker.js';
 import { slowly } from './slices.js';
 import { raiseParts } from './square-shapes.js';
 import { tileCity } from './tiles.js';
@@ -21,6 +22,12 @@ const KEEP = 350;
 // and iPhone Safari kills a page somewhere past 1 GB, the first square, the rides and pictures included.
 // Over it the furthest go first, and nothing new that far off is asked for until there's room.
 const ROOM = { small: 170, large: 520 };
+// How near the reach is behind the ride, of what it is ahead.
+const BEHIND = 0.5;
+// A square's a building's worth of shapes each (bytes), to reckon one by before any's been made.
+const A_BUILDING = 26000;
+// How long (s) a square takes to come out of the haze, and how long it's kept back for its trees (ms) unless it's near.
+const FADE = 1.6, FOR_TREES = 3500;
 // Never let go for room (m): what's this near is what you see and drive on.
 const NEAR = 250;
 // How near a square the ride has to be (m) for its close-up things to be set out, and how much further
@@ -28,7 +35,7 @@ const NEAR = 250;
 const FURNISH = { small: 200, large: 350 }, UNFURNISH = 250;
 
 // The near things looked through each frame, in turn.
-const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops' ], [ 'gardens', 'rooftops' ] ];
+const NEAR_THINGS = [ [ 'yards', 'models' ], [ 'streetlife', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts' ] ];
 
 // The bytes a group's shapes hold, each array counted once.
 export function weightOf( group ) {
@@ -48,24 +55,44 @@ export function weightOf( group ) {
 
 }
 
-// Which squares to let go of ({ far, bytes } each), and how far out to ask for new ones from now on
-// (`limit`, kept from call to call): everything past `reach` + KEEP, then the furthest while they're over `room`.
-export function letGo( squares, reach, room, limit = Infinity ) {
+// Which squares to let go of ({ away, far, bytes } each: how far off it is, and `far`, the same with what's
+// behind counted as further): everything past `reach` + KEEP, then the furthest while they're over `room`.
+export function letGo( squares, reach, room ) {
 
-	const gone = squares.filter( s => s.far > reach + KEEP );
-	const kept = squares.filter( s => s.far <= reach + KEEP ).sort( ( a, b ) => b.far - a.far );
+	const gone = squares.filter( s => s.away > reach + KEEP );
+	const kept = squares.filter( s => s.away <= reach + KEEP ).sort( ( a, b ) => b.far - a.far );
 	let bytes = kept.reduce( ( sum, s ) => sum + s.bytes, 0 );
-	if ( bytes < room * 0.6 ) limit = Infinity;
-	while ( bytes > room && kept.length && kept[ 0 ].far > NEAR ) {
+	while ( bytes > room && kept.length && kept[ 0 ].away > NEAR ) {
 
 		const furthest = kept.shift();
 		bytes -= furthest.bytes;
-		limit = Math.min( limit, Math.max( NEAR, furthest.far * 0.7 ) );
 		gone.push( furthest );
 
 	}
 
-	return { gone, limit };
+	return gone;
+
+}
+
+// Whether there's room for one more square ({ away, far, bytes }, its bytes as reckoned beforehand): as things are, or
+// once those well further off are let go of. (Made all the same, it was let go of the moment it was done.)
+export function hasRoom( next, squares, room ) {
+
+	if ( next.away <= NEAR ) return true;
+	const staying = squares.filter( s => s.far < next.far * 1.25 || s.away <= NEAR );
+	return staying.reduce( ( sum, s ) => sum + s.bytes, next.bytes ) <= room;
+
+}
+
+// How far a spot (e east, n north of the ride) counts as being: what's behind counts as further, so what's
+// asked for and kept is mostly what's ahead. `sides`: how much nearer the reach is behind than ahead (0 to 1).
+export function farAs( away, e, n, heading, sides ) {
+
+	const long = Math.hypot( e, n );
+	if ( away <= NEAR || long < 1 ) return away;
+	const h = heading * Math.PI / 180, ahead = ( e * Math.sin( h ) + n * Math.cos( h ) ) / long;
+	const t = Math.min( 1, Math.max( 0, ( ahead + 0.3 ) / 0.9 ) );
+	return away / ( sides + ( 1 - sides ) * t * t * ( 3 - 2 * t ) );
 
 }
 
@@ -76,18 +103,21 @@ export function letGo( squares, reach, room, limit = Infinity ) {
 // last ones null till they've loaded), or nothing; arrivals: arrivals.js's, which brings each square into view a
 // little at a time (all at once without it); prepare( group, shops ): a last
 // change to a square's materials, before their shaders are made.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null } ) {
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onColumn = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
-	// The squares' side: about 2 km (1.2 on a phone, so less is held that's out of sight), a whole share
-	// of the first one's (so they fit round it), on its grid.
-	let k = Math.max( 1, Math.round( H / ( small ? 600 : 1000 ) ) );
+	// The squares' side: about 1.3 km (so each is soon made, and less is held that's out of sight), a whole
+	// share of the first one's (so they fit round it), on its grid.
+	let k = Math.max( 1, Math.round( H / ( small ? 600 : 700 ) ) );
 	while ( k > 1 && ( H / k ) % data.ground.spacing > 1e-6 ) k --;
 	const S = 2 * H / k;
 	const g = data.ground;
 	const shift = { columns: g.columns, rows: g.rows, spacing: g.spacing, half: H, values: g.moved };
 	const tiles = new Map(); // 'i,j' -> { i, j, dx, dy, state: 'making' | 'ready' | 'failed', ... }
-	let ready = [], colliders = [], busy = false, dressing = false, gone = false, last = - Infinity, limit = Infinity;
+	let ready = [], colliders = [], making = 0, dressing = false, gone = false, last = - Infinity, coming = null;
+	// What each square made so far came to (bytes), and what the first would be if it were one of them.
+	const known = new Map(), guess = Math.min( 6e7, ( data.buildings?.length ?? 1000 ) * A_BUILDING * S * S / ( 4 * H * H ) );
+	const reckon = key => known.get( key ) ?? ( known.size ? [ ...known.values() ].reduce( ( a, b ) => a + b, 0 ) / known.size : guess );
 	const room = ( small ? ROOM.small : ROOM.large ) * ( tight ? 0.5 : 1 ) * 1048576;
 	const local = new Vector3(), camera0 = new Vector3();
 
@@ -138,7 +168,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 	async function make( tile ) {
 
-		busy = true;
+		making ++;
 		const began = performance.now();
 		try {
 
@@ -157,7 +187,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 				if ( shadows ) { o.receiveShadow = true; o.castShadow = ! flat.has( o.name ); }
 
 			} );
-			// (Not seen till it's ready to be, below.)
+			// (Not seen till it's ready to be: reveal().)
 			group.visible = false;
 			scene.add( group );
 			group.updateMatrixWorld( true );
@@ -170,21 +200,25 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			await arrivals?.ready( group, still( tile ) );
 			if ( gone || tile.dropped ) { scene.remove( group ); group.traverse( o => o.geometry?.dispose() ); return; }
 			// (Driven on from here: what's planted comes up along the streets a moment later.)
-			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length } } );
+			Object.assign( tile, { state: 'ready', group, roads: city.roads, roadsNear, footprints: built.footprints, bytes: weightOf( group ), colliders: built.colliders, heightAt: built.heightAt, under: built.under, ground: city.ground, counts: { buildings: city.buildings.length, roads: city.roads.length }, since: performance.now() } );
+			known.set( tile.key, tile.bytes );
 			list();
 			const kit = dress?.();
+			tile.planting = !! kit?.kinds;
 			if ( kit?.kinds ) try {
 
-				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.town };
+				const square = { city, footprints: built.footprints, at: built.heightAt, onWalk: built.onWalk, crossings: built.crossings, under: built.under, roadsNear, town: built.paving };
 				const planted = await plantSquare( square, { ...kit, look, shadows, parent: holder( group, 'planted' ), pause: still( tile ) } );
 				if ( ! planted ) return;
 				Object.assign( tile, { square, planted, props: planted.props, bytes: weightOf( group ) } );
+				known.set( tile.key, tile.bytes );
+				tile.planting = false;
 				tile.lit = kit.lights?.join( { lamps: planted.lamps, at: built.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 				if ( tile.lit?.heads ) { group.add( tile.lit.heads ); tile.lit.heads.updateWorldMatrix( false, false ); }
 				Object.assign( tile.counts, { planted: planted.props.count, took: planted.took } );
 				await arrivals?.unveil( group.getObjectByName( 'planted' ), still( tile ) );
 
-			} catch ( err ) { console.warn( 'City Drive: nothing planted', err?.message ?? err ); }
+			} catch ( err ) { console.warn( 'City Drive: nothing planted', err?.message ?? err ); } finally { tile.planting = false; }
 
 			console.info( 'City Drive: next area', JSON.stringify( { at: [ tile.i, tile.j ], side: S, fetched: Math.round( fetched ), all: Math.round( performance.now() - began ), ...tile.counts } ) );
 
@@ -195,7 +229,25 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			tile.failed = performance.now();
 			console.warn( 'City Drive: no next area', tile.i, tile.j, err?.message ?? err );
 
-		} finally { busy = false; }
+		} finally { making --; }
+
+	}
+
+	// A square let into view, out of the haze (haze.js), once its trees are there to be seen with it: sooner
+	// where the ride's nearly at it. One at a time.
+	function reveal( tile, off, now, dt ) {
+
+		if ( ! tile.shown && ! coming && ( ! tile.planting || off < NEAR * 1.6 || now - tile.since > FOR_TREES ) ) {
+
+			tile.shown = 0.001;
+			coming = tile;
+
+		}
+
+		if ( coming !== tile ) return;
+		tile.shown = Math.min( 1, tile.shown + Math.min( dt, 0.1 ) / ( off < NEAR ? 0.4 : FADE ) );
+		arriving.set( - tile.dx, tile.dy, S / 2, tile.shown );
+		if ( tile.shown === 1 ) coming = null;
 
 	}
 
@@ -208,9 +260,11 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		const hung = holder( tile.group, 'near things' );
 		try {
 
-			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
+			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, walk: shared.sidewalks, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
 			if ( ! made ) return;
 			tile.near = made;
+			// (What a car runs into: the steps up to the doors.)
+			if ( made.fronts?.solid ) { tile.colliders.add( made.fronts.solid ); made.fronts.solid.updateWorldMatrix( true, false ); useFastRaycast( made.fronts.solid ); }
 			tile.shopLit = kit.lights?.join( { shops: made.shops?.lights ?? [], at: tile.heightAt, dx: tile.dx, dy: tile.dy } ) ?? null;
 			tile.dressed = { bytes: weightOf( made.group ) + ( made.lawn?.bytes ?? 0 ) + ( made.shops?.bytes ?? 0 ), took: made.took };
 			tile.bytes += tile.dressed.bytes;
@@ -228,6 +282,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 		if ( ! tile.near ) return;
 		tile.shopLit?.leave();
+		tile.near.fronts?.solid?.removeFromParent();
+		tile.near.fronts?.solid?.traverse( o => o.geometry?.dispose() );
 		tile.near.dispose();
 		tile.hung.removeFromParent();
 		tile.bytes -= tile.dressed.bytes;
@@ -247,6 +303,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		planted.props.update( eye, ride, dt, e, n );
 		planted.smash.update( ride, dt, e, n );
 		planted.signals?.update( local, dt, clock );
+		if ( planted.elevated ) { planted.elevated.update( local ); onColumn?.( away( tile, east, north ) < 20 && ! ride.aircraft?.on ? planted.elevated.hold( ride ) : 0 ); }
 		// (The small things a part each frame, in turn, as main.js's showNear().)
 		const jumped = ! tile.eye || tile.eye.distanceToSquared( local ) > 20 * 20 || tile.knocked !== planted.smash.version;
 		( tile.eye ??= new Vector3() ).copy( local );
@@ -266,6 +323,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	function drop( key, tile ) {
 
 		tile.dropped = true;
+		if ( coming === tile ) { coming = null; arriving.w = 1; }
 		tiles.delete( key );
 		if ( ! tile.group ) return;
 		unfurnish( tile );
@@ -280,6 +338,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 	return {
 		side: S,
 		get ready() { return ready; },
+		// Those in view, or coming into it.
+		get shown() { return ready.filter( tile => tile.shown ); },
 		// What the car's rays may hit past the first square.
 		colliders: () => colliders,
 		// The square under a spot, if it's built: its ground, and the spot in its own metres.
@@ -308,8 +368,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			return found.tile.roadsNear( found.east, found.north, reach );
 
 		},
-		// Each frame: asks for the squares the ride is coming to (the nearest to where it's heading
-		// first, one at a time), lets go of those left far behind, and hides what's out of sight.
+		// Each frame: asks for the squares the ride is coming to (the nearest first, what's ahead
+		// before what's behind, one or two at a time), lets go of those left far behind, and hides what's out of sight.
 		update( { east, north, heading = 0, speed = 0, flying = false, driving = true, camera, range = 2200, driver = null, dt = 0, from = { east, north }, clock = 0, reachFar = 0 } ) {
 
 			camera0.copy( camera.position );
@@ -317,7 +377,8 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			for ( const tile of ready ) {
 
 				local.set( camera.position.x + tile.dx, camera.position.y, camera.position.z - tile.dy );
-				tile.group.visible = away( tile, - camera.position.x, camera.position.z ) < range + 200;
+				reveal( tile, away( tile, east, north ), performance.now(), dt );
+				tile.group.visible = !! tile.shown && away( tile, - camera.position.x, camera.position.z ) < range + 200;
 				if ( ! tile.group.visible ) continue;
 				tile.cull.update( local, range );
 				if ( driver ) tend( tile, { ...from, dt, clock, driver, reachFar } );
@@ -327,14 +388,15 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 			const now = performance.now();
 			if ( ! driving || now - last < 300 ) return;
 			last = now;
-			const reach = Math.min( flying ? ( small ? 1800 : 2600 ) : Math.max( small ? 1000 : 1300, Math.abs( speed ) * 25 ), 2600 );
+			// (Past where the haze closes, so a square's there before it could be seen.)
+			const reach = Math.min( flying ? ( small ? 1800 : 2600 ) : Math.max( small ? 1000 : 1300, range + 150, Math.abs( speed ) * 25 ), 2600 );
+			const sides = flying ? 1 : BEHIND, farOf = ( tile, off ) => farAs( off, tile.dx - east, tile.dy - north, heading, sides );
 			const squares = [];
-			for ( const [ key, tile ] of tiles ) if ( tile.state !== 'making' ) squares.push( { key, tile, far: away( tile, east, north ), bytes: tile.bytes ?? 0 } );
-			const cut = letGo( squares, reach, room, limit );
-			limit = cut.limit;
-			for ( const { key, tile } of cut.gone ) drop( key, tile );
+			for ( const [ key, tile ] of tiles ) if ( tile.state !== 'making' ) { const off = away( tile, east, north ); squares.push( { key, tile, away: off, far: farOf( tile, off ), bytes: tile.bytes ?? 0 } ); }
+			const cut = letGo( squares, reach, room );
+			for ( const { key, tile } of cut ) drop( key, tile );
 			// (So the frame's other parts, the car's rays among them, stop holding what's gone.)
-			if ( cut.gone.length ) list();
+			if ( cut.length ) list();
 			// The close-up things: put away behind, and set out in the nearest square that hasn't any.
 			// (Not flown over at speed: they'd be behind before they're out.)
 			const out = small ? FURNISH.small : FURNISH.large;
@@ -346,23 +408,24 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			}
 
-			if ( busy ) return;
-			const h = heading * Math.PI / 180, ae = east + Math.sin( h ) * reach * 0.5, an = north + Math.cos( h ) * reach * 0.5;
+			if ( making >= BESIDE ) return;
 			const [ i0, j0 ] = indexOf( east, north ), span = Math.ceil( reach / S ) + 1;
-			let best = null, bestD = Infinity;
+			let best = null, bestD = Infinity, next = null;
 			for ( let i = i0 - span; i <= i0 + span; i ++ ) for ( let j = j0 - span; j <= j0 + span; j ++ ) {
 
 				if ( inCore( i, j ) ) continue;
 				const key = `${ i },${ j }`, was = tiles.get( key );
 				if ( was && ! ( was.state === 'failed' && now - was.failed > 20000 ) ) continue;
 				const [ dx, dy ] = centre( i, j ), tile = { i, j, dx, dy, key };
-				if ( away( tile, east, north ) > Math.min( reach, limit ) ) continue;
-				const d = Math.hypot( dx - ae, dy - an );
-				if ( d < bestD ) { bestD = d; best = tile; }
+				const off = away( tile, east, north ), far = farOf( tile, off );
+				if ( far > reach ) continue;
+				// (Of two as far off, the one more nearly ahead.)
+				const d = far + Math.hypot( dx - east, dy - north ) * 0.05;
+				if ( d < bestD ) { bestD = d; best = tile; next = { away: off, far, bytes: reckon( key ) }; }
 
 			}
 
-			if ( ! best ) return;
+			if ( ! best || ! hasRoom( next, [ ...squares.filter( s => ! s.tile.dropped ), ...[ ...tiles.values() ].filter( tile => tile.state === 'making' ).map( tile => ( { away: 0, far: 0, bytes: reckon( tile.key ) } ) ) ], room ) ) return;
 			best.state = 'making';
 			tiles.set( best.key, best );
 			make( best );

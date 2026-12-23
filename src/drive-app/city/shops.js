@@ -1,11 +1,16 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, TextureLoader, Vector2 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Group, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, SRGBColorSpace, Vector2 } from 'three';
 import { NIGHT } from './lighting.js';
 import { taken } from './lists.js';
 import { roadGrid } from './build.js';
+import { planCanopies } from './canopies.js';
 import { buildingTest } from './district.js';
 import { sendParts } from './part-send.js';
 import { hash, regionOf, streetFronts } from './shop-fronts.js';
+import { blank, ready, roomPictures } from './shop-rooms.js';
 import { SIGN_PLACES } from './signs.js';
+import { characterOf } from './street-character.js';
+import { FRONT_RULES } from './york-fronts.js';
+import { buildYorkShops, yorkShops } from './york-shops.js';
 
 // Shopfronts at street level: each named shop, cafe, restaurant or bar (a listed city's from
 // OpenStreetMap: scripts/make-shops.py, <city>.shops.json, on the wall nearest to it; a built place's
@@ -88,9 +93,10 @@ function roomFor( kind, name, n ) {
 	if ( ROOMS.includes( kind ) ) return kind;
 	if ( kind === 'bank' || kind === 'other' ) return 'office';
 	if ( /market|grocer|produce|food|7-eleven|convenience|deli|tea\b/i.test( name ) ) return 'grocery';
-	if ( /book|toy|gift|art|flor|flower|music|photo|bike|home|game|phone|mobile|jewel/i.test( name ) ) return 'goods';
+	if ( /flor|flower|photo|phone|mobile|comput|gallery/i.test( name ) ) return 'office';
+	if ( /book|toy|gift|art|music|bike|home|game|jewel/i.test( name ) ) return 'goods';
 	if ( /salon|hair|nail|beauty|spa|barber/i.test( name ) ) return 'health';
-	return hash( n * 5 + 2 ) < 0.55 ? 'fashion' : 'goods';
+	return hash( n * 5 + 2 ) < 0.7 ? 'fashion' : 'goods';
 
 }
 
@@ -149,7 +155,8 @@ function placeShops( shops, footprints ) {
 		for ( const i of grid.get( key( q.x, q.y ) ) ?? [] ) {
 
 			const f = footprints[ i ];
-			if ( f.top - f.foot < 3.6 ) continue;
+			// (Not one that only starts higher up, over what stands on the street.)
+			if ( f.top - f.foot < 3.6 || f.low - f.foot > 2 ) continue;
 			let inside = false;
 			for ( let j = 0, k = f.p.length - 1; j < f.p.length; k = j ++ ) {
 
@@ -197,6 +204,15 @@ function placeShops( shops, footprints ) {
 
 	} );
 	return fronts;
+
+}
+
+// Which way a front looks and the height of its sidewalk: { out, right, g }.
+function faceOf( { f, j, t0, t1 }, at ) {
+
+	const a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ], long = a.distanceTo( b ), dx = ( b.x - a.x ) / long, dy = ( b.y - a.y ) / long;
+	const out = f.ccw ? [ dy, - dx ] : [ - dy, dx ];
+	return { out, right: [ - out[ 1 ], out[ 0 ] ], g: Math.max( f.foot, ...[ t0, t1, ( t0 + t1 ) / 2 ].map( t => at( a.x + dx * t, a.y + dy * t ) ) ) };
 
 }
 
@@ -253,27 +269,6 @@ class Quads {
 }
 
 const CORNERS = [ [ 0, 0 ], [ 1, 0 ], [ 1, 1 ], [ 0, 1 ] ];
-
-let rooms = null;
-function roomPictures() {
-
-	if ( rooms ) return rooms;
-	rooms = { value: null };
-	new TextureLoader().load( `/cities/kit/shop-rooms${ SMALL ? '-small' : '' }.webp`, texture => {
-
-		texture.colorSpace = SRGBColorSpace;
-		texture.minFilter = LinearMipmapLinearFilter;
-		texture.anisotropy = 1;
-		rooms.value = texture;
-		ready.value = 1;
-
-	} );
-	return rooms;
-
-}
-
-const ready = { value: 0 };
-const blank = new CanvasTexture( typeof document === 'undefined' ? null : Object.assign( document.createElement( 'canvas' ), { width: 4, height: 4 } ) );
 
 // The windows. `shop`: the front's width, a number of its own, its room (and 16 more with its
 // shutter down), and where its door's middle is; its colour is the frames'.
@@ -534,17 +529,21 @@ function drawPicture( c, room, x, y, s, light ) {
  * @param footprints, at build.js's
  * @param place a built place's record (its roads, its middle, where the drive starts); a listed
  *   city's shops go on the walls nearest to them instead
+ * @param city either's record, for what its streets are like (street-character.js)
  * @param small a phone: the names on the nearer shops only, at half the size
  * Afterwards `shops.fronts` says where each front is, for the tables outside (streetlife.js).
+ * New York's are its own (york-shops.js), with all the same to say of them.
  */
-export function buildShops( shops, footprints, at, { place = null, small = SMALL } = {} ) {
+export function buildShops( shops, footprints, at, { place = null, city = place, small = SMALL } = {} ) {
+
+	if ( FRONT_RULES[ place?.region ] ) return buildYorkShops( shops, footprints, at, { place, small } );
 
 	const reach = small ? 130 : 220;
 
 	const group = new Group();
 	group.name = 'shops';
 	const off = new URLSearchParams( location.search ).get( 'shops' ) === '0';
-	const region = place ? regionOf( place.origin ) : 'us';
+	const region = place ? regionOf( place.origin ) : 'us', own = characterOf( city );
 	let fronts = [];
 	if ( place && ! off ) {
 
@@ -554,9 +553,25 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 			street: roadGrid( { roads } ), main: roadGrid( { roads: roads.filter( road => road[ 2 ] === 'major' ) } ),
 		} );
 
+	} else if ( ! off && own?.fill ) {
+
+		// (The listed city's shopping streets with shops side by side: its own where they're mapped, plain ones
+		// between them.)
+		const roads = city.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 5.5 );
+		const all = streetFronts( shops.map( ( [ e, n, name, kind, room ], i ) => [ e, n, name, kind, room ?? roomFor( kind, name, i ) ] ), footprints, {
+			region, reach: Infinity, most: Infinity, built: buildingTest( footprints ),
+			street: roadGrid( { roads } ), main: roadGrid( { roads: roads.filter( road => road[ 2 ] === 'major' ) } ),
+		} );
+		// (Every real one, and as many of the plain ones as there's room for, those nearest where a drive starts.)
+		const starts = ( city.starts ?? [] ).map( start => start.at ), off_ = ( { f } ) => Math.min( ...starts.map( ( [ e, n ] ) => Math.hypot( f.p[ 0 ].x - e, f.p[ 0 ].y - n ) ) );
+		const real = all.filter( front => front.real ), plain = all.filter( front => ! front.real ).map( front => [ off_( front ), front ] ).sort( ( p, q ) => p[ 0 ] - q[ 0 ] );
+		fronts = [ ...real, ...plain.slice( 0, Math.max( 0, ( small ? 3400 : 5600 ) - real.length ) ).map( ( [ , front ] ) => front ) ];
+
 	} else if ( ! off ) fronts = placeShops( shops ?? [], footprints );
 	// (No tall signs where the big screens hang: signs.js.)
 	const screens = ! place ? [] : SIGN_PLACES.map( s => [ ( s.lon - place.origin[ 1 ] ) * 111195 * ( place.cos ?? Math.cos( place.origin[ 0 ] * Math.PI / 180 ) ), ( s.lat - place.origin[ 0 ] ) * 111195, s.reach + 10 ] );
+	// Canopies over the sidewalk, in a city that has them: a shop under one has no awning.
+	const canopies = own?.canopies ? planCanopies( fronts.map( front => Object.assign( front, faceOf( front, at ) ) ), own ) : [];
 	const glass = new Quads(), boards = new Quads(), awnings = new Quads(), wood = new Quads();
 	const colour = new Color();
 	const rgb = ( hex, by = 1 ) => colour.set( hex ).multiplyScalar( by ).toArray();
@@ -636,7 +651,7 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 		} else wood.box( side, 0, width, 0, 0.1, SHOP_H, SHOP_H + 0.05, joinery, 'ftb' );
 		// An awning over most shops' windows (not banks' or pharmacies').
 		const cloths = AWNINGS[ room ], eats = room === 'cafe' || room === 'food';
-		if ( cloths && ! shut && hash( n * 13 + 5 ) < ( east ? 0.22 : region === 'fr' && eats ? 0.92 : eats ? 0.7 : 0.45 ) ) {
+		if ( cloths && ! shut && ! front.canopy && hash( n * 13 + 5 ) < ( east ? 0.22 : region === 'fr' && eats ? 0.92 : eats ? 0.7 : 0.45 ) ) {
 
 			const cloth = region === 'fr' && eats ? [ '#8e1f22', '#1f5138', '#8e1f22', '#23365c' ][ Math.floor( r( 7 ) * 4 ) ] : cloths[ Math.floor( hash( n * 3 + 2 ) * cloths.length ) ];
 			const c = rgb( cloth ), dark = rgb( cloth, 0.8 );
@@ -677,12 +692,12 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 
 		} else if ( room === 'health' && kind === 'health' || r( 13 ) < ( region === 'us' ? 0.3 : region === 'uk' ? 0.5 : 0.36 ) ) {
 
-			const chemist = kind === 'health', size = chemist ? 0.72 : 0.62, y0 = 3.72, o0 = 0.22, light = chemist || r( 14 ) < 0.6;
+			const chemist = kind === 'health', size = chemist ? 0.72 : 0.62, y0 = front.canopy ? 2.84 : 3.72, o0 = 0.22, light = chemist || r( 14 ) < 0.6;
 			const tint = chemist ? [ 0.1, 0.62, 0.3 ] : light ? rgb( lightness( style.board ) > 90 ? style.board : style.ink ) : rgb( lightness( style.ink ) > 90 ? style.ink : '#f3ead7' );
 			for ( const way of [ - 1, 1 ] ) {
 
 				const s = end + way * 0.035, o1 = o0 + size, c = way < 0 ? [ P( s, o0, y0 ), P( s, o1, y0 ), P( s, o1, y0 + size ), P( s, o0, y0 + size ) ] : [ P( s, o1, y0 ), P( s, o0, y0 ), P( s, o0, y0 + size ), P( s, o1, y0 + size ) ];
-				boards.quad( c, side.right.map( v => v * way ), hung( room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
+				boards.quad( c, side.right.map( v => v * way ), hung( room === 'office' && kind === 'shop' ? 'goods' : room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
 
 			}
 			const iron = rgb( '#1c1d1f' );
@@ -899,18 +914,26 @@ export function buildShops( shops, footprints, at, { place = null, small = SMALL
 	}
 
 	// Whether a spot's right before a shop (no flower bed goes there).
-	const cells = new Map();
-	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) { const k = `${ Math.round( ( e + x * o ) / 5 ) },${ Math.round( ( n + y * o ) / 5 ) }`; cells.set( k, true ); }
-	const before = ( e, n ) => { for ( let x = - 1; x <= 1; x ++ ) for ( let y = - 1; y <= 1; y ++ ) if ( cells.has( `${ Math.round( e / 5 ) + x },${ Math.round( n / 5 ) + y }` ) ) return true; return false; };
+	// (Asked of thousands of spots in one go: each cell in reach is marked beforehand.)
+	const cells = new Set(), cell = ( e, n ) => Math.round( e / 5 ) * 65536 + Math.round( n / 5 );
+	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) cells.add( cell( e + x * o, n + y * o ) + i * 65536 + j );
+	const before = ( e, n ) => cells.has( cell( e, n ) );
 	const list = fronts.map( ( { at: spot, out, right, t0, t1, room, kind, door, real, shut } ) => ( { at: spot, out, right, width: t1 - t0, room, kind, door, real, shut } ) );
-	if ( place ) console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length } ) );
+	if ( place || own ) console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length, canopies: canopies.length } ) );
 	return {
 		// (The signs' picture and the fronts' shapes, let go of: the pictures inside are every shop's.)
 		bytes: canvas.width * canvas.height * 4 * 2.3,
 		dispose() { names.dispose(); group.traverse( o => o.geometry?.dispose() ); },
-		group, update, count: fronts.length, fronts: list, region, before,
+		group, update, count: fronts.length, fronts: list, canopies, region, before,
 		// Where each one's light falls: the sidewalk a metre and a half before it.
 		lights: list.map( ( { at: [ e, n ], out: [ x, y ], width } ) => [ e + x * 1.5, n + y * 1.5, width ] ),
 	};
+
+}
+
+// The same a part at a time, for a square set out under a drive (slices.js): New York's, with thousands to place.
+export function* shopParts( shops, footprints, at, options ) {
+
+	return FRONT_RULES[ options.place?.region ] ? yield* yorkShops( shops, footprints, at, { ...options, bits: true } ) : buildShops( shops, footprints, at, options );
 
 }

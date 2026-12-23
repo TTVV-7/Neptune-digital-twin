@@ -2438,7 +2438,9 @@ visit. It needs no Google tiles and no Maps key, so it's the real Moon under `np
   is from the south-west, 20° up, so every crater rim and rock has its light and its shade. On the
   globe from space it's over the viewer's left shoulder (the side in view lit, a Moon nearly full),
   and low across the ground from the left coming down to it, as light from straight ahead would
-  show none of its craters.
+  show none of its craters. **By your Moon base it isn't where it really is** (since 2026-12-23): it
+  hangs low over the garage, 6.4° across, with NASA's picture on it, and climbs back to its true
+  place and size between 600 m and 1.9 km away (`placeInSky`'s `low`).
 - **No water**: `water.none` (`water.js`) says everywhere is surely dry, the Driver is given no
   water at all and nothing looks for [the open sea](#out-from-a-coast); the grey dust, flat and even
   on a mare's floor, would otherwise look like water to it. **Boost pads**, switched on, go down by
@@ -6681,7 +6683,7 @@ and times on every device, and driving and the leaderboard never need it.
 | `DAY_PASS_PAYMENT_LINK_ID` | `vars` | Its `plink_...` id, `plink_1UdfbbCEvam6zTiEHMlUr66T`: how a checkout is known to be a day pass. Without it the day pass isn't offered |
 | `DAY_PASS_PRICE` | `vars` | Its price as the page shows it: `CA$0.99` |
 | `SUPPORTER_MANAGE_LINK` | `vars` or dashboard text, optional | Stripe's customer portal login link, `https://billing.stripe.com/p/login/...`: where subscribers cancel or change their card |
-| `EARTH_TRY_ONCE` | `vars`, unset | Goes over `EARTH_ONCE` (src/drive-app/earth-free.js), for tests. `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. `off`: `PER_VISITOR_DAILY` free drives every day, as before |
+| `EARTH_TRY_ONCE` | `vars`, empty | Goes over `EARTH_ONCE` (src/drive-app/earth-free.js), for tests. `on`: a free player has [one try of the real Earth for good](#one-free-try-of-the-real-earth-since-2026-12-21), then the pass. `off`: `PER_VISITOR_DAILY` free drives every day, as before |
 | `PER_VISITOR_DAILY_SUPPORTER` | `vars` | A supporter's Earth drives a day, a day pass's too (30) |
 | `STRIPE_WEBHOOK_SECRET` | secret | The webhook endpoint's signing secret, `whsec_...`: the live endpoint's while the link is live |
 | `SUPPORTER_EMAILS` | secret, optional | Comma-separated: people who have the pass without paying (you, testers) |
@@ -7402,7 +7404,7 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
 **Collecting** (Tom, 2026-12-12: no clear way to collect): driving into a ready building's green ring
-still collects it (now under 14 m/s), and near one (its reach + 45 m) a big green **Collect** button
+still collects it (at up to 55 m/s since 2026-12-23: driven straight through; 14 before), and near one (its reach + 45 m) a big green **Collect** button
 shows (tap, click or Enter; `base-collect.js`, `moonBase.offer()` / `collectNow()`); further off, a chip
 names the nearest ready one and how far.
 
@@ -7442,6 +7444,31 @@ No Supporter Pass multiplier. Coins earned = XP / 5 + what the base paid (`coins
 - **Testing**: `?coins=N` on localhost runs the base in the browser alone (clocks start half full).
   `npm run test:drive-base` checks the rules and the Worker over SQLite.
 
+### The Moon base's look (since 2026-12-23)
+
+Tom: "you could do a lot better with those 3 minigames. Even just the graphics." The buildings stood on
+bare grey plain with no shadow. Where they stand, what they cost and what they earn is unchanged.
+
+- **The ground** (`base-ground.js`): paving, painted lines, wheel tracks and pools of lamp light, in two
+  pictures seen from above, drawn when the base changes, read by the Moon's own ground shader
+  (`body.js`, `look.base`). The buildings' long shadows come from one depth picture, drawn when the base
+  changes (the Moon's sun stands still), so they cost only the look-up a frame.
+- **What's on it** (`base-layout.js` decides, `base-life.js` draws): lamps, a radio mast, a parked
+  rover, crates, tanks and floodlights from the first day; people who walk, wave and step out of the
+  car's way; robots carrying crates. More as the base grows. Props are made in Sculta
+  (`scripts/sculta/moon/`, joined by `scripts/sculta-props.mjs`), the people and the greenhouse in
+  Blender (`scripts/blender/moon-base.py`).
+- **Phones** get a smaller shadow and light picture. Measured in the cloud's software renderer at phone
+  size: about 16% more time a frame than before, and 44 MB more pictures.
+
+### Building by driving onto the plan (since 2026-12-23)
+
+The cheapest building that's open and stands by itself shows where it will be as a glowing plan
+(`base-plan.js`), blue, or gold once there are coins for it. Drive onto it and the Collect button
+turns into **Build** (Enter, or a tap); it buys by the coin shop's own way (`coinShop.buyNow`), puts the
+car back outside the ring facing it (`moonBase.stepBack`), and the building comes up out of the dust
+(`rise`). One bought in the shop comes up too. Play stat: `base: build_here`.
+
 ### Mk upgrades and the base log (since 2026-12-17)
 
 Tom (2026-12-17): "we can make the base have more progression too". Kept apart from the Mars colony
@@ -7466,6 +7493,17 @@ for (`base-rules.js`):
   (paid once; counted in the balance like the base's other coins). No migration. Shown with Claim
   buttons in the base panel (Account & settings) and the shop; a toast says when a goal's met after
   a collection.
+
+**A brush-over for how it plays** (Tom, 2026-12-23: "spice them up, make them good"):
+
+- What's collected bursts up and flies into the car, a note a coin, rising; nothing's said on driving
+  through a ring with nothing ready. With everything ready collected, a toast adds the run up.
+- The "ready" chip has an arrow turning toward the building (`offer().bearing`). With nothing ready,
+  a **Next** button by the base names what the coins buy next, or how many more are needed
+  (`nextBuild`, base-rules.js), and opens the coin shop (stats `base` `next`).
+- The first greenhouse and the first East crater drill (`STARTERS`) come with their store full, once
+  (`firstClock`: a building never collected from), so a new base has a first harvest at once, not
+  hours later. The Worker works it out, as it does every collection.
 
 ## Your Mars colony (since 2026-12-17)
 
@@ -7513,11 +7551,21 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   `mars-weather-rules.js`'s real-season storms at the colony.
 - **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
   away, worked out in 5-minute steps up to 48 hours.
-- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
-  (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
+- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 22 km/h
+  (6 m/s; 12 until 2026-12-23, when a truck slowed down against one was stuck) or more smashes it
+  (chunks fly in Mars's gravity, the car loses 7% of its speed) and its 8 to
   17 ore goes on the truck (100 at most; a heap of ore rides on the roof). Slower, or with a full truck,
   rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
   Enter). A hauled rock grows back after 30 minutes.
+- **A brush-over for how it plays** (Tom, 2026-12-23; "way too complicated" before): a new colony
+  is shown only the buildings the guide has asked for so far, on the map and along the bottom
+  (`shownPlots`), till its store goal or level 2; and no locked ones while the guide's going (only
+  what's shown: the rules still take any open plot). A goal done pays by itself, a moment later, and
+  the next is named (`claimDone` in main.js; it was a tap on Collect). While driving, an arrow, what
+  it is and how far (`driveTo`: home with a good load or with something to build, a site, an
+  event, else the nearest rocks ahead). Rocks crunch, with a note that rises the more are smashed
+  in a row (`chain`), a kick of the view and a buzz on a phone; the lander's ring unloads at up to
+  55 m/s.
 - **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",
   like a city builder): 🏗️ Build (P) near the colony pauses the drive and lifts the camera over the
   real colony. Drag to move, right-drag (or Shift-drag) to turn, wheel to zoom toward the pointer;
@@ -7777,17 +7825,17 @@ never more than one, however much you fly about:
 
 ### One free try of the real Earth (since 2026-12-21)
 
-**Off for now (Tom's pick, 2026-12-22): everyone has one free real Earth drive a day again**, those who
-had their try too, until City Drive's fixes are in, as playtime fell with the one try. City Drive is
-still the main button. The switch is `EARTH_ONCE` in `src/drive-app/earth-free.js`: the Worker, the
-game's words and the site's pages (whose text is written for the one try; `DAILY_WORDS` there swaps it)
-all follow it, so set it to `true` and deploy to go back. The rest of this section is how it is with it on.
+The switch is `EARTH_ONCE` in `src/drive-app/earth-free.js`, `true` now: the Worker, the game's words and
+the site's pages (written for the one try; `DAILY_WORDS` there swaps them for a drive a day) all follow
+it. It was `false`, a free drive every day, for part of 2026-12-22, as playtime fell with the one try;
+Tom went back to cut what Google's map costs. Drives in that time weren't noted, so whoever had only
+those still has their try.
 
 Tom's pick: City Drive is free for everyone with no limit and is the Earth's main button; the real
 Earth (Google's 3D tiles, which cost money a drive) is one free drive a player, ever, then the
 Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 
-- **The Worker** (`worker/drive/earth-try.js`): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
+- **The Worker** (`worker/drive/earth-try.js`, on with `EARTH_ONCE`): the try is remembered by a cookie, `__Host-wd_earth_try` (400 days, the same
   value for everyone, so it identifies no one), and by the account if signed in (`earth_tries`,
   migration 0037). Never by address. An Earth drive asked for with either is a 429 with reason
   `tried`; the two caps above still hold for the first one, so clearing cookies gives at most one a
@@ -7855,6 +7903,37 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 - Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
 - Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
 
+### The loading games (since 2026-12-20; all-time boards 2026-12-23)
+
+While a city is put together, City Drive shows a small game, a different one each load, with **Next
+game** to go on to another: Keep it up, Tower stack, Balloon pop, Traffic lights, Quick tap, Park it and
+Odd one out. Each has an all-time board (Tom, Dec 23: "it logs your best score and it shows people's
+all-time bests").
+
+- **The games** are `drive/public/city-warmup.js`, a plain script run in a worker, or on a computer's
+  Chromium in a frame of its own (`city-warmup.html`), so they stay smooth while the page is busy. A tap
+  heard late is judged by where the thing was when the finger came down, and a countdown stands still
+  while the page can't be heard from. A run ends on a miss; the difficulty goes by the run, so every run
+  starts from the same place. `?game=<id>` picks one (`?warmup=1` shows it to automation).
+- **The rules** both sides share are `src/drive-app/loading-games.js`: names, what a score counts, and
+  the most a second anyone could get. To add a game: an entry there, in `GAMES` of `city-warmup.js` and
+  in `MODES` of `city/index.html`, in the same order (the test checks).
+- **The page's side** is `src/drive-app/city/loading-bests.js`: a run that beats this player's best is
+  posted under their nickname, the same player (and account) as the rest of the game. With no nickname,
+  the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
+  or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
+  the game, and are under **Loading games** in City Drive's Leaderboard.
+- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
+  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
+  meanwhile (`cityLoad.holding`).
+- **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
+  `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
+  its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
+  `DELETE FROM loading_bests WHERE player_id = 'PLAYER_ID' AND game = 'stack';` (`loading_runs` has
+  every best of the last 35 days).
+- **Tested** by `npm run test:loading-games` (each game played by a script, and the Worker) and
+  `npm run test:loading-games-ui` (a real browser and Worker, a few minutes).
+
 ### Making a city look like itself (since 2026-12-22)
 
 There are two of each listed city: the one in `drive/public/cities/` (`/city/?city=vancouver`) and the one
@@ -7874,6 +7953,35 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   elevation pictures (a few hundred KB, after the city has opened). It stands aside wherever a finer square
   is drawn. `?far=0` turns it off.
 - **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
+- **Buildings read from photos** (New York; `scripts/new-york/`, `real-looks.js`): photos on Wikimedia Commons are
+  lined up with the open map, and what each building in them is made of, its colour, its shape and its
+  neighbourhood's ways are written down, by where it stands. They're only looked at and measured: none goes
+  into the game. `node scripts/make-looks.mjs` makes `src/drive-app/city/looks/new-york.js` from what's
+  written. Test: `npm run test:city-real-looks`.
+- **Every other building there** goes by the city's own records (`records.js`): when it was built, what kind of
+  building it is, its floors and, in the landmark districts, what its front is made of say what its walls, colour and
+  roof most likely are (`scripts/new-york/kinds.mjs`; the tall ones' odds are how the ones in the photos came
+  out). The records also mend heights the open map has far too low, and give buildings it hasn't got.
+  `node scripts/new-york/records.mjs fetch` gets them from NYC Open Data (never the owners' names, which are in
+  there too), and `node scripts/new-york/records.mjs` makes `drive/public/cities/records/new-york/`: a file to a map tile (zoom
+  14), some 18 KB, fetched while the map is, by the page and its workers. Without them a place is built as
+  anywhere else. The city lets anyone use them and asks to be named (`RECORDS_CREDIT`). Manhattan is the region
+  `nyc`; the rest of the five boroughs is `boroughs`. Another city's records: an entry in `WHERE` and `TILES`.
+  Test: `npm run test:city-records`.
+- **Its streets** go by the city's own lists too (`street-records.js`): how wide each is, its lanes, bus and bike lanes,
+  street trees, hydrants, shelters, scaffolding, subway entrances and car-free plazas. `node scripts/new-york/streets.mjs
+  fetch` gets them and `node scripts/new-york/streets.mjs` makes `drive/public/cities/streets/new-york/` (46 KB a tile at
+  most). `street-section.js` says what runs along a street, `plazas.js` sets the plazas out. Named in the game as
+  `STREETS_CREDIT`. Tests: `npm run test:city-streets`, `test:city-plazas`.
+- **Its street level**, each part with a table that says which cities have it (a city with no line keeps its own look):
+  the fronts (`front-walls.js` `FRONTS`, put together by `street-fronts.js` from `stoops.js`, `fire-escapes.js`,
+  `cornices.js` and `front-canopies.js`), the shops (`york-fronts.js` `FRONT_RULES`, `york-shops.js`) and the things on the
+  sidewalk (`new-york-plan.js` `KERBS`, `new-york-kerb.js`, `new-york-kit.js`). `?fronts=0`, `?shops=0` and `?kerb=0` turn
+  them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
+- **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
+  cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
+- **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
+  and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
 ### Places ready ahead of time (since 2026-12-22)
 
@@ -8978,6 +9086,14 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   BOOST is always there. Gravity is 18.5 m/s² for the car and the ball
   (a fall from the ceiling 2.5 s, like that field's in proportion; 13 until Dec 19). Stepped 120 times a second
   with the ball, so nothing's missed on a slow frame.
+- **How a hit feels, and a fairer rival** (Tom, 2026-12-23: "they just don't feel very good"):
+  a hit has a sound of its own, deeper and longer the harder it is, with sparks, a ring and a kick
+  of the view (`ball-fx.js`); a fast ball leaves a trail, and one in the air has a ring on the floor
+  where it'll come down (`landing`). Your hits are drawn a little toward the goal when they're nearly
+  on line (`ASSIST`: within 1.05 rad, 0.6 of the way), and a goal's blast throws the cars back
+  (`blast`). "On target!" and "SAVE!" flash for a shot and a stop, and a goal's speed is on its banner.
+  The first rival is easier (a simulated new player won 33% of first matches, now 58%) and gets
+  quicker with each match won in a row (`harder`), back to the start on a loss.
 - **The camera inside** (`stepCamera` in `ball-arena.js`, put in the world by `placeCamera`): always
   the right way up, whatever the car's on (Tom, Dec 19, of the first one, whose up followed the
   car's onto the walls: "it's ball oriented, but it doesn't flip the camera. Like, camera stays in
@@ -11564,7 +11680,7 @@ place by that name it goes straight there. `/city/` itself stays out of search (
 nothing to read), and has a card and words of its own for links people share.
 
 **What's free** has to be said the same way everywhere: City Drive and the free worlds are free and
-unlimited; the real 3D Earth is one free drive a day, or 30 with the Supporter Pass (written as one free try; earth-free.js swaps the words); the pass worlds come with the
+unlimited; the real 3D Earth is one free try and then the Supporter Pass; the pass worlds come with the
 pass. The test fails a page that mentions Google's photorealistic map without saying so.
 
 **Telling Bing** (`scripts/indexnow.mjs`, in `npm run deploy:drive`): before a deploy it compares the

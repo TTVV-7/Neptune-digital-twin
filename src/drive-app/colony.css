@@ -308,6 +308,66 @@ dialog#colony-panel .close {
 	font-size: 11px;
 }
 
+/* Something the guide wants can be built now. */
+.colony-hud .plan.ready {
+	animation: colony-plan-ready 1.3s ease-out infinite;
+}
+
+@keyframes colony-plan-ready {
+	0% { box-shadow: 0 0 0 0 rgba( 93, 255, 122, 0.75 ); }
+	80%, 100% { box-shadow: 0 0 0 14px rgba( 93, 255, 122, 0 ); }
+}
+
+@media ( prefers-reduced-motion: reduce ) {
+	.colony-hud .plan.ready { animation: none; }
+}
+
+/* Where to drive next: an arrow turning toward it, what it is and how far. */
+.colony-way {
+	position: fixed;
+	left: 50%;
+	top: calc( 106px + env( safe-area-inset-top, 0px ) );
+	z-index: 5;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	max-width: calc( 100% - 32px );
+	padding: 7px 14px;
+	border-radius: 999px;
+	background: rgba( 30, 12, 4, 0.78 );
+	color: #ffe2cc;
+	font: 700 14px/1.2 var( --font, system-ui, sans-serif );
+	white-space: nowrap;
+	transform: translateX( -50% );
+	pointer-events: none;
+}
+
+.colony-way[hidden],
+.colony-way i[hidden] {
+	display: none;
+}
+
+.colony-way i {
+	flex: none;
+	width: 15px;
+	height: 19px;
+	background: #ff8a3d;
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+}
+
+/* A phone held upright: both under the speed card (style.css's .dhud-cluster), which hid them. */
+@media ( orientation: portrait ) and ( max-width: 760px ) {
+
+	body.touch .colony-hud {
+		top: calc( 222px + env( safe-area-inset-top, 0px ) );
+	}
+
+	body.touch .colony-way {
+		top: calc( 264px + env( safe-area-inset-top, 0px ) );
+	}
+
+}
+
 body.touch .colony-hud .plan kbd {
 	display: none;
 }

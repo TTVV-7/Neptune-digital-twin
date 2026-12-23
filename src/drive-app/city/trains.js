@@ -5,6 +5,7 @@ import { box, drum } from './rooftops.js';
 import { paint } from './models.js';
 import { railcars } from './railcars.js';
 import { createRails } from './rails.js';
+import { HERITAGE, RUN, streetcar, streetcarsOf } from './streetcars.js';
 
 // The city's trains and streetcars: rails.js runs them, and this draws them, with the rails laid in
 // the street for the streetcars (district.js lays the railways' tracks) and the signs at the level
@@ -22,9 +23,10 @@ const LIVERIES = [ 0xb3202c, 0x1f5f9f, 0x2f7f4f, 0xe0a41c, 0x5a2f7f, 0xd8dcdc, 0
  * @param at the ground's height at (east, north)
  * @param rails, trams the city's tracks ([ east, north, ... ] in dm)
  * @param freight whether its trains are freight trains (else passenger ones)
+ * @param city its record, for the streetcars it's known by (streetcars.js)
  * @param built whether a spot's in a building; skip whether it's another's to draw (Gastown's block)
  */
-export function buildTrains( models, net, at, { rails = [], trams = [], freight = true, built = () => false, skip = null } = {} ) {
+export function buildTrains( models, net, at, { rails = [], trams = [], freight = true, city = null, built = () => false, skip = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'trains';
@@ -52,10 +54,12 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		tram: set( [ [ 'tramend' ], [ 'trammiddle' ], [ 'tramend', true ] ] ),
 		rail: goods ? set( [ [ 'locomotive' ], ...Array.from( { length: TOUCH ? 5 : 8 }, ( _, i ) => [ i % 5 < 3 || ! kinds.centerbeam ? 'gondola' : 'centerbeam' ] ) ] ) : set( [ [ 'trainend' ], [ 'trainmiddle' ], [ 'trainmiddle' ], [ 'trainend', true ] ] ),
 	};
+	const own = trams.length ? streetcarsOf( city ) : null;
+	if ( own ) for ( const name in RUN ) { kinds[ name ] = streetcar( name ); sets[ name ] = [ { name, length: kinds[ name ].length } ]; }
 	let seed = 4711;
 	const random = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
-	const run = createRails( net, { rails, trams, sets, blocked: ( e, n ) => built( e, n ) || !! skip?.( e, n ), random } );
-	const livery = LIVERIES[ Math.floor( random() * LIVERIES.length ) ];
+	const run = createRails( net, { rails, trams, sets, own: own && { ...own, run: RUN }, blocked: ( e, n ) => built( e, n ) || !! skip?.( e, n ), random } );
+	const livery = own?.livery ?? LIVERIES[ Math.floor( random() * LIVERIES.length ) ];
 
 	const { material } = paint( { value: new Vector3( 0, 0, 0 ) } ), meshes = {};
 	for ( const train of run.trains ) for ( const { name } of train.cars ) meshes[ name ] = ( meshes[ name ] ?? 0 ) + 1;
@@ -89,19 +93,21 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 		};
 
-		for ( const { way } of lines ) {
+		for ( const { way, make } of lines ) {
 
-			// (As high as the street is there, which is level from side to side.)
+			// As high as the street is there: its edges come up to the ground beside them where that's
+			// higher (build.js), and it's flat from one edge to the other.
 			const top = p => {
 
-				const spot = net.nearest( p.e, p.n, 14 ), here = at( p.e, p.n );
-				if ( ! spot || Math.abs( spot.off ) > spot.edge.width / 2 + 0.5 ) return here;
+				const spot = net.nearest( p.e, p.n, 14 ), here = at( p.e, p.n ), half = spot?.edge.width / 2;
+				if ( ! spot || Math.abs( spot.off ) > half + 0.5 ) return here;
 				along( spot.edge.middle, spot.d, c );
-				return Math.max( here, at( c.e, c.n ) ) + ( spot.edge.kind === 'major' ? 0.045 : 0 );
+				const middle = at( c.e, c.n ), left = Math.max( middle, at( c.e - c.un * half, c.n + c.ue * half ) ), right = Math.max( middle, at( c.e + c.un * half, c.n - c.ue * half ) );
+				return left + ( right - left ) * ( 0.5 + spot.off / half / 2 ) + ( spot.edge.kind === 'major' ? 0.045 : 0 ) + 0.02;
 
 			};
 
-			const steps = Math.ceil( way.length / 5 );
+			const steps = Math.ceil( way.length / 3 );
 			for ( let i = 0; i < steps; i ++ ) {
 
 				along( way, way.length * i / steps, a );
@@ -109,10 +115,13 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 				if ( skip?.( a.e, a.n ) ) continue;
 				a.y0 = top( a );
 				b.y0 = top( b );
-				for ( const side of [ - 0.72, 0.72 ] ) {
+				// (A cable car's slot, between its rails.)
+				if ( RUN[ make ]?.slot ) { strip( 0, 0.075, 0.224, 0x2b2d2f ); strip( 0, 0.018, 0.235, 0x020202 ); }
+				const half = ( RUN[ make ]?.gauge ?? 1.44 ) / 2;
+				for ( const side of [ - half, half ] ) {
 
-					strip( side, 0.09, 0.225, 0x1c1d1f );
-					strip( side, 0.04, 0.235, 0x767c80 );
+					strip( side, 0.07, 0.225, 0x060607 );
+					strip( side, 0.034, 0.235, 0x34383b );
 
 				}
 
@@ -131,7 +140,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 	}
 
-	// The level crossings' signs: a white cross and two red lamps, on the right of each way over.
+	// The level crossings' signs: a white cross and two red lamps, on the side they drive on, each way over.
 	const signs = [];
 	for ( const line of run.lines ) if ( line.kind === 'rail' ) for ( const crossing of line.crossings ) {
 
@@ -142,7 +151,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		const slant = Math.min( 3, Math.abs( q.ue * p.ue + q.un * p.un ) / Math.max( 0.3, Math.abs( q.ue * p.un - q.un * p.ue ) ) );
 		for ( const way of [ 1, - 1 ] ) {
 
-			const back = 4.2 + slant * edge.width / 2, out = edge.width / 2 + 0.8;
+			const back = 4.2 + slant * edge.width / 2, out = ( edge.width / 2 + 0.8 ) * ( net.hand ?? 1 );
 			const e = q.e - q.ue * way * back + q.un * way * out, n = q.n - q.un * way * back - q.ue * way * out;
 			if ( ! built( e, n ) ) signs.push( { crossing, e, n, heading: Math.atan2( q.ue * way, q.un * way ) } );
 
@@ -201,7 +210,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 					const y = ( yf + yb ) / 2 + TOP[ train.kind ], i = mesh.count ++;
 					q.setFromEuler( euler.set( car.turned ? pitch : - pitch, - car.heading + ( car.turned ? Math.PI : 0 ), 0 ) );
 					mesh.setMatrixAt( i, m.compose( v.set( - car.e, y, car.n ), q, one ) );
-					mesh.setColorAt( i, colour.setHex( train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
+					mesh.setColorAt( i, colour.setHex( train.make === 'pcc' ? HERITAGE[ train.id % HERITAGE.length ] : train.make === 'cable' ? 0xffffff : train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
 					if ( player && Math.abs( player.y - y ) < 5 ) bump( player, car );
 
 				}

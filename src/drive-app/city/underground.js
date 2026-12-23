@@ -10,11 +10,13 @@
 
 export const HIGH = { road: 5.4, path: 2.9, rail: 5, stair: 3.1, hall: 5.8 };	// m from the floor to the roof
 export const SLAB = 0.5;	// the least ground over a roof
-const GRADES = { road: [ 0.07, 0.1, 0.14 ], path: [ 0.12, 0.2 ], rail: [ 0.05, 0.09, 0.13 ] };
+const GRADES = { road: [ 0.07, 0.1, 0.14 ], path: [ 0.12, 0.2 ], rail: [ 0.1 ] };
+const GENTLE = 0.05, NEAR = 300, FAR = 700;	// a railway's own grade, but this near (m) to where it comes up; and how far off a mouth matters to one
 const APPROACH = { road: 150, path: 40, rail: 160 };	// how far back from a mouth its ramp may begin
 const RAIL_DEPTH = { 1: 9.6, 2: 15.9, 3: 22.2, 4: 28.5 };	// by the map's level under the ground (a station's fits between two)
 const STEP = 5;
-export const PLATFORM = 0.95, TRACK = 1.75;	// a platform's height, and how near a track's middle it comes
+export const PLATFORM = 0.95, TRACK = 1.95;	// a platform's height, and how near a track's middle it comes
+const APART = 6.3;	// from one track's bed down to one's that goes under it: a station's height, and a slab
 const HALL = 44, SIDE = 4.4;	// half a station's length, and each platform's width
 export const STAIR = 5;
 
@@ -36,34 +38,183 @@ function dense( line, step ) {
 
 }
 
-// The nearest first (a binary heap of [ cost, node ]).
+// The nearest first: a binary heap of nodes by cost, in two plain arrays (a big city's subway is
+// 70,000 nodes, gone over many times).
 class Heap {
 
-	constructor() { this.a = []; }
-	get size() { return this.a.length; }
-	push( v ) {
+	constructor() { this.cost = new Float64Array( 1024 ); this.node = new Int32Array( 1024 ); this.size = 0; }
+	push( c, n ) {
 
-		const a = this.a;
-		let i = a.push( v ) - 1;
-		while ( i ) { const p = i - 1 >> 1; if ( a[ p ][ 0 ] <= v[ 0 ] ) break; a[ i ] = a[ p ]; i = p; }
-		a[ i ] = v;
+		if ( this.size === this.node.length ) { const { cost, node } = this; this.cost = new Float64Array( node.length * 2 ); this.cost.set( cost ); this.node = new Int32Array( node.length * 2 ); this.node.set( node ); }
+		const { cost, node } = this;
+		let i = this.size ++;
+		while ( i ) { const p = i - 1 >> 1; if ( cost[ p ] <= c ) break; cost[ i ] = cost[ p ]; node[ i ] = node[ p ]; i = p; }
+		cost[ i ] = c; node[ i ] = n;
 
 	}
+	// (The nearest node; what it cost is `last`.)
 	pop() {
 
-		const a = this.a, top = a[ 0 ], v = a.pop();
-		if ( ! a.length ) return top;
+		const { cost, node } = this, top = node[ 0 ], size = -- this.size, c = cost[ size ], n = node[ size ];
+		this.last = cost[ 0 ];
 		let i = 0;
-		for ( ;; ) { let c = i * 2 + 1; if ( c >= a.length ) break; if ( c + 1 < a.length && a[ c + 1 ][ 0 ] < a[ c ][ 0 ] ) c ++; if ( a[ c ][ 0 ] >= v[ 0 ] ) break; a[ i ] = a[ c ]; i = c; }
-		a[ i ] = v;
+		for ( ;; ) { let k = i * 2 + 1; if ( k >= size ) break; if ( k + 1 < size && cost[ k + 1 ] < cost[ k ] ) k ++; if ( cost[ k ] >= c ) break; cost[ i ] = cost[ k ]; node[ i ] = node[ k ]; i = k; }
+		cost[ i ] = c; node[ i ] = n;
 		return top;
 
 	}
 
 }
 
+// Where tracks come within each other's way ( chains: each a tunnel's nodes, of the net planUnderground
+// lays ): side by side they share a floor, and where one passes over another, as the map's levels say,
+// it's by a station's height. Any in between would leave one's floor and walls across the other. Where
+// there's no length to climb between the two (a branch just off the line it leaves) they share a floor.
+// Road tunnels and footways ( half: their half width by id ) only share: two carriageways, or a slip road and
+// the road it leaves, whose walls would be in each other.
+function crossings( { chains, X, Y, want, links, stations, level, half = null } ) {
+
+	const cells = new Map(), zones = new Map(), GIVE = 0.06, R = half ? 16 : 15;
+	const stop = ( x, y ) => stations.some( s => Math.abs( s.x - x ) < 65 && Math.abs( s.y - y ) < 65 );
+	chains.forEach( ( { nodes }, c ) => nodes.forEach( ( n, i ) => {
+
+		const a = nodes[ Math.max( 0, i - 1 ) ], b = nodes[ Math.min( nodes.length - 1, i + 1 ) ], l = Math.hypot( X[ b ] - X[ a ], Y[ b ] - Y[ a ] ) || 1, k = cellOf( X[ n ], Y[ n ] );
+		if ( ! cells.has( k ) ) cells.set( k, [] );
+		cells.get( k ).push( { c, n, ux: ( X[ b ] - X[ a ] ) / l, uy: ( Y[ b ] - Y[ a ] ) / l, reach: half ? half( chains[ c ].id ) + 0.3 : stop( X[ n ], Y[ n ] ) ? 8.6 : 4.9 } );
+
+	} ) );
+	for ( const list of cells.values() ) for ( const p of list ) {
+
+		const x = X[ p.n ], y = Y[ p.n ], nearest = new Map();
+		for ( let i = Math.floor( ( x - R ) / C ); i <= Math.floor( ( x + R ) / C ); i ++ ) for ( let j = Math.floor( ( y - R ) / C ); j <= Math.floor( ( y + R ) / C ); j ++ ) for ( const q of cells.get( cellOf( i * C + 1, j * C + 1 ) ) ?? [] ) {
+
+			if ( q.c === p.c ) continue;
+			const dx = X[ q.n ] - x, dy = Y[ q.n ] - y, ahead = Math.abs( dx * p.ux + dy * p.uy ), across = Math.abs( dx * p.uy - dy * p.ux ), along = Math.abs( p.ux * q.ux + p.uy * q.uy );
+			let reach = half ? p.reach + q.reach : Math.max( p.reach, q.reach );
+			// (A station's tracks, right across its platforms.)
+			if ( ! half && along > 0.94 && reach > 8 && across > reach && across < 14.5 && ahead < STEP * 1.2 && level( chains[ p.c ].id ) === level( chains[ q.c ].id ) ) reach = across;
+			if ( along > 0.94 ? across > reach || ahead > STEP * 1.2 : Math.hypot( dx, dy ) > reach + 2.2 ) continue;
+			const key = Math.min( p.c, q.c ) * 65536 + Math.max( p.c, q.c );
+			let zone = zones.get( key );
+			if ( ! zone ) zones.set( key, zone = { a: Math.min( p.c, q.c ), b: Math.max( p.c, q.c ), over: [], level: [], along: 0, across: Infinity, n: 0, met: false } );
+			zone.along += along; zone.n ++;
+			zone.across = Math.min( zone.across, across );
+			if ( p.n === q.n ) { zone.met = true; continue; }
+			if ( along > 0.94 ? ahead < STEP * 0.6 : p.c < q.c ) zone.over.push( p.c < q.c ? [ p.n, q.n ] : [ q.n, p.n ] );
+			const was = nearest.get( key );
+			if ( ! was || ahead < was[ 2 ] ) nearest.set( key, [ p.n, q.n, ahead, zone ] );
+
+		}
+
+		for ( const [ n, m, ahead, zone ] of nearest.values() ) zone.level.push( [ n, m, ahead * GIVE ] );
+
+	}
+
+	for ( const [ key, zone ] of zones ) {
+
+		if ( half ) { zone.apart = 0; if ( ! zone.met && zone.along / zone.n < 0.88 ) zones.delete( key ); continue; }
+		const a = level( chains[ zone.a ].id ), b = level( chains[ zone.b ].id );
+		zone.apart = a === b || zone.met || zone.along / zone.n > 0.94 && zone.across > 2.8 ? 0 : a < b ? 1 : - 1;
+
+	}
+
+	const down = new Map(), up = new Map(), put = ( map, n, v ) => { const list = map.get( n ); if ( list ) list.push( v ); else map.set( n, [ v ] ); };
+	const tie = ( n, m, d, zone ) => { put( down, n, [ m, d, zone ] ); put( up, m, [ n, d, zone ] ); };
+	const bind = zone => {
+
+		if ( zone.apart ) for ( const [ n, m ] of zone.over ) { if ( zone.apart > 0 ) tie( n, m, - APART, zone ); else tie( m, n, - APART, zone ); }
+		else for ( const [ n, m, d ] of zone.level ) { tie( n, m, d, zone ); tie( m, n, d, zone ); }
+
+	};
+	for ( const zone of zones.values() ) bind( zone );
+
+	if ( half ) return { down, up };
+
+	// First the plain ones: two that meet again too near by to have climbed from one to the other.
+	const size = want.length, best = new Float64Array( size ).fill( Infinity ), heap = new Heap();
+	const climb = ( a, b ) => {
+
+		const got = [ a ];
+		let cost = Infinity;
+		best[ a ] = 0; heap.push( 0, a );
+		while ( heap.size ) {
+
+			const n = heap.pop(), c = heap.last;
+			if ( n === b ) { cost = c; break; }
+			if ( c > best[ n ] ) continue;
+			const go = ( m, d ) => { if ( d < APART && d < best[ m ] ) { if ( best[ m ] === Infinity ) got.push( m ); best[ m ] = d; heap.push( d, m ); } };
+			for ( const [ m, l ] of links[ n ] ) go( m, c + l * GENTLE );
+			for ( const [ m, d ] of down.get( n ) ?? [] ) if ( d >= 0 ) go( m, c + d );
+
+		}
+
+		heap.size = 0;
+		for ( const n of got ) best[ n ] = Infinity;
+		return cost;
+
+	};
+
+	for ( let pass = 0, more = true; more && pass < 3; pass ++ ) {
+
+		more = false;
+		for ( const zone of zones.values() ) {
+
+			if ( ! zone.apart || ! zone.over.length ) continue;
+			const { over } = zone;
+			if ( ! [ ...new Set( [ 0, over.length >> 1, over.length - 1 ] ) ].some( i => climb( ...over[ i ] ) < APART ) ) continue;
+			zone.apart = 0; bind( zone );
+			more = true;
+
+		}
+
+	}
+
+	// Every track let down as far as the ones over it ask. Where that goes round in a ring (each would
+	// have to be under the next) it never ends: the shortest crossing in the ring shares a floor instead.
+	const low = Float64Array.from( want ), from = new Int32Array( size ).fill( - 1 ), by = new Array( size ).fill( null ), waiting = new Uint8Array( size ), times = new Uint16Array( size ), seen = new Int32Array( size );
+	let walk = 0;
+	const ask = m => { if ( ! waiting[ m ] ) { waiting[ m ] = 1; heap.push( low[ m ], m ); } };
+	for ( let n = 0; n < size; n ++ ) ask( n );
+	while ( heap.size ) {
+
+		const n = heap.pop();
+		waiting[ n ] = 0;
+		for ( const [ m, l ] of links[ n ] ) { const h = low[ n ] + l * GENTLE; if ( h < low[ m ] - 1e-6 ) { low[ m ] = h; from[ m ] = n; by[ m ] = null; ask( m ); } }
+		for ( const [ m, d, zone ] of down.get( n ) ?? [] ) {
+
+			const h = low[ n ] + d;
+			if ( zone.apart && d >= 0 || ! zone.apart && d < 0 || h >= low[ m ] - 1e-6 ) continue;
+			low[ m ] = h; from[ m ] = n; by[ m ] = zone;
+			ask( m );
+			// (Is what holds this one down held down by it? Asked early: a ring goes on sinking, and
+			// all that hangs on it with it, until it's found.)
+			if ( ! zone.apart || ++ times[ m ] < 2 ) continue;
+			walk ++;
+			let k = m;
+			while ( k >= 0 && seen[ k ] !== walk ) { seen[ k ] = walk; k = from[ k ]; }
+			if ( k < 0 ) continue;
+			// (k is in a ring.)
+			let least = null, q = k;
+			do { if ( by[ q ]?.apart && ! ( by[ q ].over.length >= least?.over.length ) ) least = by[ q ]; q = from[ q ]; } while ( q !== k );
+			if ( ! least ) continue;
+			least.apart = 0;
+			for ( let o = 0; o < size; o ++ ) if ( by[ o ] === least ) { from[ o ] = - 1; by[ o ] = null; }
+			bind( least );
+			for ( const [ o, r ] of least.level ) { ask( o ); ask( r ); }
+			ask( n );
+			break;
+
+		}
+
+	}
+
+	for ( const map of [ down, up ] ) for ( const [ n, list ] of map ) map.set( n, list.filter( ( [ , d, zone ] ) => zone.apart || d >= 0 ) );
+	return { down, up };
+
+}
+
 // Whether a spot's on a street or in a building.
-function finder( streets, buildings ) {
+export function finder( streets, buildings ) {
 
 	const near = new Map(), rings = new Map();
 	const put = ( map, k, v ) => { const list = map.get( k ); if ( ! list ) map.set( k, [ v ] ); else if ( list[ list.length - 1 ] !== v ) list.push( v ); };
@@ -129,12 +280,13 @@ function finder( streets, buildings ) {
  * @param stations [ { x, y, name } ]
  * @param buildings [ [ ring in dm, ... ] ]
  * @param ground ( x, y ) => m; wet ( x, y ) => is it water
+ * @param square ( x, y ) => is it a great building's own square, where no way down to a station may open
  * @param inside ( x, y ) => is that in the area the map was read for (a tunnel that leaves it just goes on)
  * @returns { tunnels: [ per tunnel: { line, y, capped: [ start, end ] } or null (no room for it) ],
  *   ramps: [ { street, line, y } ] the stretches of street that go down to one,
  *   halls: [ { line, y, half, tracks: [ offsets ], name } ], stairs: [ { line, y, name } ], count }
  */
-export function planUnderground( { tunnels, streets = [], stations = [], buildings = [], ground, wet = () => false, inside = () => true } ) {
+export function planUnderground( { tunnels, streets = [], stations = [], buildings = [], ground, wet = () => false, inside = () => true, square = () => false } ) {
 
 	// The least ground within `reach` m: a roof has to be under all of it.
 	const lowest = ( x, y, reach ) => Math.min( ground( x, y ), ground( x + reach, y ), ground( x - reach, y ), ground( x, y + reach ), ground( x, y - reach ) );
@@ -236,6 +388,11 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 
 	}
 
+	// Where the road tunnels and the footways have been put: what's worked out after them keeps clear.
+	const laid = new Map();
+	const lay = ( { line, y }, half, high ) => line.forEach( ( [ x, h ], i ) => { const k = cellOf( x, h ); if ( ! laid.has( k ) ) laid.set( k, [] ); laid.get( k ).push( { x, y: h, h: y[ i ], half, high } ); } );
+	const laidBy = ( x, y, half ) => { const found = []; for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const p of laid.get( cellOf( x + i * C, y + j * C ) ) ?? [] ) if ( Math.hypot( p.x - x, p.y - y ) < half + p.half + STEP / 2 ) found.push( p ); return found; };
+
 	for ( const kind of [ 'road', 'path', 'rail' ] ) {
 
 		// --- the tunnels as one net: a node every STEP m, joined where the map joins them ----------
@@ -258,49 +415,68 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 		tunnels.forEach( ( t, id ) => {
 
 			if ( t.kind !== kind || t.line.length < 2 ) return;
+			// (A footway along inside a road tunnel is that tunnel's own walkway.)
+			if ( kind === 'path' && laid.size ) { const all = dense( t.line, STEP ); if ( all.filter( ( [ x, y ] ) => laidBy( x, y, 0 ).some( p => p.half > 2.2 ) ).length > all.length * 0.6 ) { count.within = ( count.within ?? 0 ) + 1; return; } }
 			const own = new Set( t.line ), nodes = [];
 			for ( const p of dense( t.line, STEP ) ) { const n = node( ...p, own.has( p ), p === t.line[ 0 ] || p === t.line[ t.line.length - 1 ] ); if ( nodes[ nodes.length - 1 ] !== n ) nodes.push( n ); }
 			if ( nodes.length < 2 ) return;
 			for ( let i = 1; i < nodes.length; i ++ ) link( nodes[ i - 1 ], nodes[ i ] );
 			for ( const n of nodes ) { tunnel[ n ] = true; t.under = kind === 'rail' ? RAIL_DEPTH[ Math.min( 4, Math.max( 1, t.level ?? 1 ) ) ] : HIGH[ kind ] + SLAB + 0.45; want[ n ] = Math.min( want[ n ], lowest( X[ n ], Y[ n ], t.half ?? 2 ) - t.under - ( kind !== 'rail' && find.built( X[ n ], Y[ n ] ) ? 1.3 : 0 ) ); }
+			// (A railway under the road tunnels and the footways it crosses.)
+			if ( kind === 'rail' && laid.size ) for ( const n of nodes ) for ( const p of laidBy( X[ n ], Y[ n ], 2.4 ) ) want[ n ] = Math.min( want[ n ], p.h - HIGH.rail - SLAB );
 			// (Lower under a building, whose walls go a way down into the ground.)
 			chains.push( { id, nodes } );
 
 		} );
 		if ( ! chains.length ) continue;
 
+		// --- which tracks share a floor, and which goes under which ---------------------------------
+		// ( tied.down: by node n, [ m, d ]: m is no higher than d over n; tied.up: the same the other way. )
+		const tied = crossings( { chains, X, Y, want, links, stations, level: id => tunnels[ id ].level || 1, half: kind === 'rail' ? null : id => tunnels[ id ].half ?? 2 } );
+
 		// --- each run of them ---------------------------------------------------------------------
 		const run = new Int32Array( X.length ).fill( - 1 ), runs = [];
-		for ( let n = 0; n < X.length; n ++ ) {
+		const gather = ( from, tied ) => { for ( const n of from ) {
 
 			if ( run[ n ] >= 0 ) continue;
 			const list = [ n ];
 			run[ n ] = runs.length;
-			for ( let i = 0; i < list.length; i ++ ) for ( const [ m ] of links[ list[ i ] ] ) if ( run[ m ] < 0 ) { run[ m ] = runs.length; list.push( m ); }
-			runs.push( { nodes: list, mouths: [], chains: [] } );
+			for ( let i = 0; i < list.length; i ++ ) {
 
-		}
-
-		for ( const c of chains ) runs[ run[ c.nodes[ 0 ] ] ].chains.push( c );
-
-		// How far every node is from ( from: [ [ node, cost ] ] ), over the net.
-		const spread = ( from, cost = 1 ) => {
-
-			const best = new Map(), heap = new Heap();
-			for ( const [ n, c ] of from ) if ( c < ( best.get( n ) ?? Infinity ) ) { best.set( n, c ); heap.push( [ c, n ] ); }
-			while ( heap.size ) {
-
-				const [ c, n ] = heap.pop();
-				if ( c > best.get( n ) ) continue;
-				for ( const [ m, l ] of links[ n ] ) { const d = c + l * cost; if ( d < ( best.get( m ) ?? Infinity ) ) { best.set( m, d ); heap.push( [ d, m ] ); } }
+				for ( const [ m ] of links[ list[ i ] ] ) if ( run[ m ] < 0 ) { run[ m ] = runs.length; list.push( m ); }
+				if ( tied ) for ( const by of [ tied.down, tied.up ] ) for ( const [ m ] of by.get( list[ i ] ) ?? [] ) if ( run[ m ] < 0 ) { run[ m ] = runs.length; list.push( m ); }
 
 			}
 
-			return best;
+			runs.push( { nodes: list, chains: [], tied } );
+
+		} };
+		gather( X.map( ( _, n ) => n ), tied );
+
+		for ( const c of chains ) runs[ run[ c.nodes[ 0 ] ] ].chains.push( c );
+
+		// How far every node is from ( from: [ [ node, cost ] ] ), over the net: into `best` ( Infinity
+		// where it isn't reached ), and the nodes it got to.
+		const heap = new Heap();
+		const spread = ( from, { cost = 1, ties = null, steep = null, most = Infinity } = {} ) => {
+
+			const best = new Float64Array( X.length ).fill( Infinity ), got = [];
+			const put = ( n, d ) => { if ( best[ n ] === Infinity ) got.push( n ); best[ n ] = d; heap.push( d, n ); };
+			for ( const [ n, c ] of from ) if ( c < best[ n ] ) put( n, c );
+			while ( heap.size ) {
+
+				const n = heap.pop(), c = heap.last;
+				if ( c > best[ n ] ) continue;
+				for ( const [ m, l ] of links[ n ] ) { const d = c + l * ( steep && ! ( steep[ n ] && steep[ m ] ) ? GENTLE : cost ); if ( d < best[ m ] && d <= most ) put( m, d ); }
+				if ( ties ) for ( const [ m, by ] of ties.get( n ) ?? [] ) { const d = c + by; if ( d < best[ m ] - 1e-6 ) put( m, d ); }
+
+			}
+
+			return { best, got };
 
 		};
 
-		for ( const { nodes, chains: mine } of runs ) {
+		for ( const { nodes, chains: mine, tied } of runs ) {
 
 			// Its mouths: ends no other piece of it meets, with what leads up to each.
 			const mouths = [];
@@ -330,73 +506,65 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 			const solve = grade => {
 
 				const open = mouths.filter( m => m.open );
-				// (The same whatever the grade is, so found once.)
-				const reach = open.map( m => m.reach ??= spread( [ [ m.n, 0 ] ] ) );
-				const y = new Map(), goal = [];
+				// (The same whatever the grade is, so found once: what each mouth is near, how far.)
+				for ( const m of open ) m.reach ??= ( ( { best, got } ) => got.map( n => [ n, best[ n ] ] ) )( spread( [ [ m.n, 0 ] ], { most: kind === 'rail' ? FAR : Infinity } ) );
+				// Every node's nearest two mouths.
+				const size = X.length, one = new Int32Array( size ).fill( - 1 ), two = new Int32Array( size ).fill( - 1 ), a = new Float64Array( size ).fill( Infinity ), b = new Float64Array( size ).fill( Infinity ), least = new Float64Array( size ).fill( - Infinity );
+				open.forEach( ( m, i ) => { for ( const [ n, d ] of m.reach ) if ( d < a[ n ] ) { b[ n ] = a[ n ]; two[ n ] = one[ n ]; a[ n ] = d; one[ n ] = i; } else if ( d < b[ n ] ) { b[ n ] = d; two[ n ] = i; } } );
+				// (Where the hill rises steeply over a mouth it needs no ramp: its first metres are
+				// under too little of it, and then under plenty.)
+				for ( const m of open ) {
+
+					m.hill = m.reach.some( ( [ n, d ] ) => d > 12 && d < 36 && tunnel[ n ] && G[ n ] >= G[ m.n ] + tooHigh );
+					if ( m.hill ) for ( const [ n, d ] of m.reach ) if ( d < 30 ) least[ n ] = Math.max( least[ n ], G[ m.n ] );
+
+				}
+
+				const goal = [];
 				for ( const n of nodes ) {
 
 					// Straight through a hill, from mouth to mouth.
-					let line = Infinity;
-					if ( open.length > 1 ) {
-
-						let a = Infinity, b = Infinity, ga = 0, gb = 0;
-						reach.forEach( ( r, i ) => { const d = r.get( n ) ?? Infinity, g = G[ open[ i ].n ]; if ( d < a ) { b = a; gb = ga; a = d; ga = g; } else if ( d < b ) { b = d; gb = g; } } );
-						if ( b < Infinity ) line = a + b > 0 ? ( ga * b + gb * a ) / ( a + b ) : ga;
-
-					}
-
-					goal.push( [ n, Math.min( want[ n ], line ) ] );
+					const line = two[ n ] < 0 ? Infinity : a[ n ] + b[ n ] > 0 ? ( G[ open[ one[ n ] ].n ] * b[ n ] + G[ open[ two[ n ] ].n ] * a[ n ] ) / ( a[ n ] + b[ n ] ) : G[ open[ one[ n ] ].n ];
+					goal.push( [ n, Math.max( least[ n ], Math.min( want[ n ], line ) ) ] );
 
 				}
 
-				// (Where the hill rises steeply over a mouth it needs no ramp: its first metres are
-				// under too little of it, and then under plenty.)
-				open.forEach( ( m, i ) => {
-
-					let hill = false;
-					for ( const n of nodes ) { const d = reach[ i ].get( n ); if ( d > 12 && d < 36 && G[ n ] >= G[ m.n ] + tooHigh ) hill = true; }
-					m.hill = hill;
-					if ( hill ) for ( const g of goal ) if ( ( reach[ i ].get( g[ 0 ] ) ?? Infinity ) < 30 ) g[ 1 ] = Math.max( g[ 1 ], G[ m.n ] );
-
-				} );
 				for ( const m of open ) for ( const n of m.ramp ) goal.push( [ n, G[ n ] ] );
-				const low = spread( goal, grade );
+				const steep = kind === 'rail' ? Uint8Array.from( a, d => d < NEAR ? 1 : 0 ) : null;
+				const { best: low, got: all } = spread( goal, { cost: grade, ties: tied?.down, steep } );
 				// Never lower than it can climb back from to where the street has to be on the ground.
-				const held = [];
-				for ( const m of open ) { const end = m.ramp.length ? m.ramp[ m.ramp.length - 1 ] : m.n; held.push( [ end, - G[ end ] ] ); }
-				const high = held.length ? spread( held, grade ) : new Map();
-				for ( const [ n, v ] of low ) y.set( n, Math.max( v, high.has( n ) ? - high.get( n ) : - Infinity ) );
-				// Eased where the grade changes.
-				const fixed = new Set( held.map( h => h[ 0 ] ) );
-				const all = [ ...y.keys() ], place = new Map( all.map( ( n, i ) => [ n, i ] ) );
-				const beside = all.map( n => { const l = []; if ( ! fixed.has( n ) ) for ( const [ m ] of links[ n ] ) if ( place.has( m ) ) l.push( place.get( m ) ); return l; } );
-				let level = Float64Array.from( y.values() ), next = new Float64Array( all.length );
+				const fixed = new Uint8Array( size ), held = open.map( m => { const end = m.ramp.length ? m.ramp[ m.ramp.length - 1 ] : m.n; fixed[ end ] = 1; return [ end, - G[ end ] ]; } );
+				const high = held.length ? spread( held, { cost: grade, ties: tied?.up, steep } ).best : null;
+				let y = new Float64Array( size ), next = new Float64Array( size );
+				for ( const n of all ) y[ n ] = next[ n ] = high ? Math.max( low[ n ], - high[ n ] ) : low[ n ];
+				// Eased where the grade changes; tracks side by side together, so they stay level.
+				const level = tied && all.map( n => ( tied.down.get( n ) ?? [] ).filter( ( [ , d ] ) => d >= 0 ).map( ( [ m ] ) => m ) );
 				for ( let pass = 0; pass < 5; pass ++ ) {
 
-					for ( let i = 0; i < all.length; i ++ ) {
+					for ( const n of all ) {
 
-						const l = beside[ i ];
+						const l = links[ n ];
 						let s = 0;
-						for ( const m of l ) s += level[ m ];
-						next[ i ] = l.length < 2 ? level[ i ] : level[ i ] * 0.5 + 0.5 * s / l.length;
+						for ( let i = 0; i < l.length; i ++ ) s += y[ l[ i ][ 0 ] ];
+						next[ n ] = l.length < 2 || fixed[ n ] ? y[ n ] : y[ n ] * 0.5 + 0.5 * s / l.length;
 
 					}
 
-					[ level, next ] = [ next, level ];
+					[ y, next ] = [ next, y ];
+					if ( ! level ) continue;
+					all.forEach( ( n, i ) => { let s = y[ n ]; for ( const m of level[ i ] ) s += y[ m ]; next[ n ] = s / ( level[ i ].length + 1 ); } );
+					[ y, next ] = [ next, y ];
 
 				}
-
-				all.forEach( ( n, i ) => y.set( n, level[ i ] ) );
 
 				// What's wrong with it: an open cut across somebody else's street.
 				const bad = new Set();
 				let roofed = 0;
-				const nearest = n => { let best = 0, d = Infinity; reach.forEach( ( r, i ) => { const v = r.get( n ) ?? Infinity; if ( v < d ) { d = v; best = i; } } ); return open[ best ]; };
 				for ( const n of nodes ) {
 
-					if ( G[ n ] - y.get( n ) >= tooHigh ) { roofed ++; continue; }
-					if ( G[ n ] - y.get( n ) < 0.6 || ! open.length ) continue;
-					if ( find.street( X[ n ], Y[ n ], skip ).edge < 1.5 ) bad.add( nearest( n ) );
+					if ( G[ n ] - y[ n ] >= tooHigh ) { roofed ++; continue; }
+					if ( G[ n ] - y[ n ] < 0.6 || ! open.length ) continue;
+					if ( find.street( X[ n ], Y[ n ], skip ).edge < 1.5 ) bad.add( open[ Math.max( 0, one[ n ] ) ] );
 
 				}
 
@@ -420,6 +588,17 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 			}
 
 			// (Nor one nobody can get into, or a stub of a railway.)
+			// (Together there's no room for them: each road by itself, then, whatever its neighbour does.)
+			if ( kind !== 'rail' && tied && mine.length > 1 && ( made.bad.size || made.roofed * STEP < 10 || ! made.open.length ) ) {
+
+				for ( const m of mouths ) if ( m.ramp.length ) links[ m.n ].pop();
+				for ( const n of nodes ) run[ n ] = - 1;
+				gather( nodes, null );
+				for ( const c of mine ) runs[ run[ c.nodes[ 0 ] ] ].chains.push( c );
+				continue;
+
+			}
+
 			if ( made.bad.size || made.roofed * STEP < 10 || kind !== 'rail' && ! made.open.length || kind === 'rail' && nodes.length * STEP < 80 ) { count.shallow ++; continue; }
 			count[ kind ] ++;
 			count.mouths += made.open.length;
@@ -427,7 +606,8 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 			for ( const { id, nodes: list } of mine ) {
 
 				const capped = [ list[ 0 ], list[ list.length - 1 ] ].map( n => links[ n ].length === 1 && ! ends.has( n ) && inside( X[ n ], Y[ n ] ) || links[ n ].length > 1 && ! ends.has( n ) && mouths.some( m => m.n === n && ! m.open ) );
-				out[ id ] = { line: list.map( n => [ X[ n ], Y[ n ] ] ), y: list.map( n => y.get( n ) ), capped };
+				out[ id ] = { line: list.map( n => [ X[ n ], Y[ n ] ] ), y: list.map( n => y[ n ] ), capped };
+				if ( kind !== 'rail' ) lay( out[ id ], tunnels[ id ].half ?? 2, HIGH[ kind ] );
 
 			}
 
@@ -435,16 +615,16 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 
 				// The ramp, street by street, as far back as it's below the ground.
 				let far = - 1;
-				m.ramp.forEach( ( n, i ) => { if ( G[ n ] - y.get( n ) > 0.1 ) far = i; } );
+				m.ramp.forEach( ( n, i ) => { if ( G[ n ] - y[ n ] > 0.1 ) far = i; } );
 				if ( far < 0 ) continue;
 				far = Math.min( far + 1, m.ramp.length - 1 );
 				let piece = null, before = m.n;
 				for ( let i = 0; i <= far; i ++ ) {
 
 					const n = m.ramp[ i ], street = m.lead.points[ i ].street;
-					if ( piece?.street !== street ) ramps.push( piece = { street, kind, line: [ [ X[ before ], Y[ before ] ] ], y: [ y.get( before ) ] } );
+					if ( piece?.street !== street ) ramps.push( piece = { street, kind, line: [ [ X[ before ], Y[ before ] ] ], y: [ y[ before ] ] } );
 					piece.line.push( [ X[ n ], Y[ n ] ] );
-					piece.y.push( Math.min( y.get( n ), G[ n ] ) );
+					piece.y.push( Math.min( y[ n ], G[ n ] ) );
 					before = n;
 
 				}
@@ -499,6 +679,8 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 				let next = null, gap = STEP * 0.75;
 				for ( const q of railsBy( tx, ty, STEP ) ) { const g = Math.hypot( q.x - tx, q.y - ty ); if ( g < gap && Math.abs( q.h - p.h ) < 1.2 ) { gap = g; next = q; } }
 				if ( ! next || next === p ) break;
+				// (Not on past where another track goes through it: across it, or at another height.)
+				if ( railsBy( next.x + nx * centre, next.y + ny * centre, half + 1.9 ).some( q => { const v = q.h - next.h, along = Math.abs( q.ux * next.ux + q.uy * next.uy ); return v > - HIGH.rail && v < HIGH.hall && ( along < 0.9 || Math.abs( v ) > 0.35 ) && Math.abs( ( q.x - next.x ) * next.ux + ( q.y - next.y ) * next.uy ) < STEP; } ) ) break;
 				dir = ( next.ux * p.ux * dir + next.uy * p.uy * dir ) < 0 ? - 1 : 1;
 				// (The normal as at the middle, whichever way this piece was drawn.)
 				const s = next.ux * mid.ux + next.uy * mid.uy < 0 ? - 1 : 1;
@@ -517,14 +699,34 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 		if ( ! ok ) continue;
 		const hall = { x: mid.x, y: mid.y, h: mid.h, ux: mid.ux, uy: mid.uy, line, ys, half, centre, tracks: tracks.map( v => + ( v - centre ).toFixed( 2 ) ), name };
 		halls.push( hall );
+
+	}
+
+	// (Once they're all placed: a way down keeps clear of every other station, and of the other ways down.)
+	const taken = new Map();
+	const take = ( line, ys, half, high, of ) => line.forEach( ( [ x, y ], i ) => { const k = cellOf( x, y ); if ( ! taken.has( k ) ) taken.set( k, [] ); taken.get( k ).push( { x, y, h: ys[ i ], half, high, of } ); } );
+	for ( const hall of halls ) take( hall.line, hall.ys, hall.half, HIGH.hall, hall );
+	for ( const hall of halls ) {
+
 		const stair = wayDown( hall );
-		if ( stair ) { stairs.push( { ...stair, name } ); hall.stair = true; }
+		if ( ! stair ) continue;
+		stairs.push( { ...stair, name: hall.name } ); hall.stair = true;
+		take( stair.line, stair.y, STAIR / 2 + 0.4, HIGH.stair, stair );
 
 	}
 
 	// A way down to a station from the street: a straight ramp from a platform up to somewhere with
 	// room for its opening: no building, no street, a street near enough to come in from.
-	function wayDown( { x, y, h, ux, uy, half, centre } ) {
+	function wayDown( hall ) {
+
+		const { x, y, h, ux, uy, half, centre } = hall;
+		const reach = STAIR / 2 + 0.6, over = ( v, p ) => v < p.h + p.high + 0.5 && v + HIGH.stair + 0.5 > p.h;
+		const inWay = ( px, py, v ) => {
+
+			for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const p of taken.get( cellOf( px + i * C, py + j * C ) ) ?? [] ) if ( p.of !== hall && Math.hypot( p.x - px, p.y - py ) < reach + p.half && over( v, p ) ) return true;
+			return laidBy( px, py, reach ).some( p => over( v, p ) );
+
+		};
 
 		const nx = - uy, ny = ux, top = h + PLATFORM, cx = x + nx * centre, cy = y + ny * centre;
 		let best = null;
@@ -541,12 +743,13 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 				if ( far >= 160 || best && far + Math.abs( turn ) * 0.12 + Math.abs( s ) * 0.2 >= best.cost ) continue;
 				const end = ground( sx + dx * far, sy + dy * far );
 				let good = true, near = 14;
-				for ( let d = flat + 4; d <= far + 9 && good; d += 1.5 ) {
+				for ( let d = flat + 4; d <= far + 9 && good; d += 2 ) {
 
 					const px = sx + dx * d, py = sy + dy * d, g = ground( px, py ), v = d < far ? top + ( d - flat ) * slope : end, deep = g - v;
 					if ( ! inside( px, py ) || wet( px, py ) ) { good = false; break; }
 					if ( deep < HIGH.stair + SLAB + 0.3 ) {
 
+						if ( square( px, py ) ) { good = false; break; }
 						// Its opening, a metre clear each side of its walls (and something to drive in from).
 						for ( const o of [ - STAIR / 2 - 0.8, 0, STAIR / 2 + 0.8 ] ) { const qx = px - dy * o, qy = py + dx * o; if ( find.built( qx, qy ) || d < far + 5 && find.street( qx, qy ).edge < 0.4 ) { good = false; break; } if ( Math.abs( ground( qx, qy ) - g ) > 1.2 ) { good = false; break; } }
 						if ( d > far - 4 ) near = Math.min( near, find.street( px, py ).edge );
@@ -555,7 +758,7 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 
 						// (Not through a building's own cellars and car park, nor another tunnel.)
 						if ( deep < 4.4 && find.built( px, py ) ) good = false;
-						if ( d > flat + 9 && railsBy( px, py, 5.5 ).some( r => v < r.h + HIGH.rail + 0.6 && v + HIGH.stair + 0.6 > r.h ) ) good = false;
+						if ( railsBy( px, py, 5.5 ).some( r => ( d > flat + 9 || Math.abs( r.h - h ) > 1.2 ) && v < r.h + HIGH.rail + 0.6 && v + HIGH.stair + 0.6 > r.h ) || inWay( px, py, v ) ) good = false;
 
 					}
 

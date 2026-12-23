@@ -68,8 +68,6 @@ function makeKerbKit() {
 			...[ 0, 1 ].flatMap( row => Array.from( { length: 8 }, ( _, i ) => box( 0.22, 0.29, 0.02, [ ...POSTERS, PALE, 0x9fc4d8 ][ ( i * 3 + row * 2 ) % 8 ], - 0.98 + i * 0.28, 1.22 + row * 0.42, - 0.58 ) ) ),
 			...Array.from( { length: 6 }, ( _, i ) => box( 0.3, 0.06 + i % 3 * 0.04, 0.32, i % 2 ? 0xe6e4dc : 0xd2d0c8, - 0.92 + i * 0.37, 0.94, 0.3 ) ),
 			...Array.from( { length: 6 }, ( _, i ) => box( 0.26, 0.34, 0.012, [ ...POSTERS ][ ( i * 5 + 2 ) % 6 ], - 0.92 + i * 0.37, 0.46, 0.505 ) ) ] ),
-		// New York's: an orange and white chimney over a leak in the steam main.
-		steamstack: mergeGeometries( [ rounded( 0.42, 0.08, 0x3a3c3e, 0, 16 ), ...[ 0, 1, 2, 3, 4, 5 ].map( i => rounded( 0.27, 0.42, i % 2 ? 0xf2f0ea : 0xe8641e, 0.08 + i * 0.42, 16 ) ), rounded( 0.25, 0.015, 0x18191a, 2.6, 16 ) ] ),
 	};
 
 }
@@ -82,15 +80,15 @@ export const CABINETS = [ 0x77806f, 0x8f9491, 0x5f6f62, 0xa8a69a ];
  * The corner each junction's name sign stands at: [ east, north, heading ], or null where there's no room.
  * @param clear( e, n ) whether a sign could stand there
  */
-export function nameSpot( junction, clear ) {
+export function nameSpot( junction, clear, hand = 1 ) {
 
 	// (Its ways in alone may be two: one-way streets.)
 	const { approaches } = junction;
 	if ( ! approaches.some( a => a.edge.width >= 7 ) ) return null;
 	for ( const { edge, node, way, heading } of approaches ) {
 
-		// On an approach's left, back from the corner (its right's the stop sign's or the light's).
-		const ux = Math.sin( heading ), uy = Math.cos( heading ), out = - ( edge.width / 2 + 0.6 );
+		// On an approach's far side, back from the corner (the side they drive on is the stop sign's or the light's).
+		const ux = Math.sin( heading ), uy = Math.cos( heading ), out = - ( edge.width / 2 + 0.6 ) * hand;
 		for ( const back of [ 2, 3.4, 0.8 ] ) {
 
 			const far = edge.trim[ way ? 0 : 1 ] + back;

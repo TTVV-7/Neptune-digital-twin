@@ -1,0 +1,7 @@
+# A lamp post by the path: front (+y) is the way its head hangs. Metres, z up.
+foot = cyl(0.34, 0.16, segs=16, z0=0) | bevel(top_rim, 0.04) | add(cyl(0.2, 0.5, segs=12, z0=0.1)) | mat("dark", color=(0.10, 0.11, 0.13), metallic=0.3, roughness=0.6)
+pole = cone(0.095, 0.065, 5.0, segs=12) | align_z0(0.3) | add(tube([(0, 0, 5.25), (0, 0.18, 5.62), (0, 0.7, 5.82), (0, 1.5, 5.86)], r=0.06)) | mat("shell", color=(0.80, 0.82, 0.85), metallic=0.15, roughness=0.45)
+head = box(0.42, 1.0, 0.13, at=(0, 1.75, 5.87)) | bevel(sharp, 0.04, segs=2) | mat("shell", color=(0.80, 0.82, 0.85), metallic=0.15, roughness=0.45)
+panel = box(0.5, 0.32, 0.04) | rot(-25, 0, 0) | move(0, -0.14, 4.75) | mat("cell", color=(0.02, 0.05, 0.16), metallic=0.4, roughness=0.2)
+band = cyl(0.115, 0.24, segs=12, at=(0, 0, 1.5)) | mat("orange", color=(0.85, 0.25, 0.03), roughness=0.5)
+glow = box(0.32, 0.86, 0.03, at=(0, 1.75, 5.795)) | mat("lamp", color=(1, 0.86, 0.62), emissive=(1, 0.78, 0.48), emissive_strength=6.0)

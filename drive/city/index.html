@@ -173,6 +173,11 @@
 			#warmup .enter { position: absolute; left: 50%; bottom: calc( 84px + env( safe-area-inset-bottom ) ); translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 			#warmup .enter button { padding: 14px 34px; font: 700 18px system-ui, sans-serif; color: #071018; background: #ffd60a; border: 0; border-radius: 12px; cursor: pointer; box-shadow: 0 6px 24px rgba( 0, 0, 0, 0.45 ); animation: warmup-pop 0.35s ease-out; }
 			#warmup .enter span { font-size: 12px; color: #fff; text-shadow: 0 1px 4px #000, 0 0 10px #000; }
+			#warmup .loading-name { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: min( 340px, calc( 100vw - 32px ) ); box-sizing: border-box; margin-top: 6px; padding: 10px 12px; border-radius: 12px; background: rgba( 11, 19, 34, 0.94 ); }
+			#warmup .loading-name p { flex: 1 0 100%; margin: 0; text-align: center; font: 600 13px system-ui, sans-serif; color: #fff; }
+			#warmup .loading-name .status:empty { display: none; }
+			#warmup .loading-name input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid rgba( 255, 255, 255, 0.25 ); border-radius: 10px; background: rgba( 255, 255, 255, 0.1 ); font: 16px system-ui, sans-serif; color: #fff; }
+			#warmup .loading-name button { padding: 10px 16px; border-radius: 10px; font-size: 15px; box-shadow: none; animation: none; }
 			@keyframes warmup-pop { from { scale: 0.6; opacity: 0; } to { scale: 1; opacity: 1; } }
 			/* The credits: a small chip at the bottom, opened into a card by a click and closed again (main.js). */
 			#credit { position: fixed; left: 0; right: 0; bottom: 5px; margin: 0 auto; width: fit-content; max-width: min( 94vw, 560px ); z-index: 6; font: 11px system-ui, sans-serif; }
@@ -555,7 +560,9 @@
 				<button type="button" data-world="earth" aria-pressed="false">Earth</button>
 				<button type="button" data-world="moon" aria-pressed="false">Moon</button>
 				<button type="button" data-world="mars" aria-pressed="false">Mars</button>
+				<button type="button" data-world="games" aria-pressed="false">Loading games</button>
 			</div>
+			<div class="worlds games" role="group" aria-label="Which game" hidden></div>
 			<label class="here" hidden><input type="checkbox" /> <span>Only <span class="here-name"></span></span></label>
 			<p class="status" role="status"></p>
 			<ol class="rows"></ol>
@@ -708,7 +715,7 @@
 		</div>
 		<div id="credit"></div>
 		<script>
-			// The keep-it-up game played while a city is built (public/city-warmup.js, in a worker where
+			// The games played while a city is built (public/city-warmup.js, in a worker where
 			// the browser can, so it stays smooth while this page is busy; and on a computer's Chromium
 			// in a sandboxed frame, public/city-warmup.html, which gets a process of its own there: a
 			// tap is then felt at once, where this page would hear of it only once it's free). main.js
@@ -721,17 +728,30 @@
 				const off = wanted === '0' || ( navigator.webdriver && wanted !== '1' && wanted !== 'frame' );
 				// (Only Chromium says what it is this way; ?warmup=frame and ?warmup=page pick one.)
 				const framed = wanted === 'frame' || ( wanted !== 'page' && !! navigator.userAgentData && ! navigator.userAgentData.mobile );
-				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null;
+				let overlay = null, send = null, onKey = null, onSize = null, onHeard = null, beat = 0;
+				// The boards last sent, the run being played ({ score, at }: its last thing done right) and
+				// what's waiting for it to be over (finish, below).
+				let boards = null, run = null, finished = null, heardAt = 0;
 				const leave = () => {
 
 					if ( ! overlay ) return;
+					clearInterval( beat );
 					send( { stop: true } );
 					removeEventListener( 'keydown', onKey ); removeEventListener( 'resize', onSize ); removeEventListener( 'message', onHeard );
-					overlay.remove(); overlay = null; send = null;
+					overlay.remove(); overlay = null; send = null; run = null;
+					window.cityLoad.holding = false;
+					finished?.(); finished = null;
+					window.cityLoad.left?.();
 
 				};
 				window.cityLoad = {
 					get active() { return !! overlay; },
+					// The Enter box, once it's there. The all-time boards' side of it (city/loading-bests.js) sets
+					// told (what the game says), readied and left; runs are those from before it's here.
+					get box() { return overlay?.querySelector( '.enter' ) ?? null; },
+					told: null, readied: null, left: null, runs: [],
+					// While a run's being finished before the drive starts (main.js's frames wait).
+					holding: false,
 					start( city ) {
 
 						if ( off ) return false;
@@ -740,20 +760,29 @@
 						overlay.id = 'warmup';
 						const canvas = document.createElement( 'canvas' );
 						document.body.append( overlay );
-						// A different game each load, in turn (?game=keepup, balloons or targets picks one).
-						const MODES = [ 'keepup', 'balloons', 'targets' ];
+						// A different game each load, in turn (?game=<id> picks one; loading-games.js's).
+						const MODES = [ 'keepup', 'stack', 'balloons', 'lights', 'targets', 'park', 'odd' ];
 						let turn = 0;
 						try { turn = Number( localStorage.getItem( 'city-warmup-turn' ) ) || 0; localStorage.setItem( 'city-warmup-turn', turn + 1 ); } catch ( e ) { /* private mode */ }
 						const asked = new URLSearchParams( location.search ).get( 'game' );
 						const mode = MODES.includes( asked ) ? asked : MODES[ turn % MODES.length ];
-						const bestKey = mode === 'keepup' ? 'city-warmup-best' : 'city-warmup-best-' + mode;
-						let bestSoFar = 0;
-						try { bestSoFar = Number( localStorage.getItem( bestKey ) ) || 0; } catch ( e ) { /* private mode */ }
+						const bestKey = mode => mode === 'keepup' ? 'city-warmup-best' : 'city-warmup-best-' + mode;
+						const bests = {};
+						try { for ( const id of MODES ) bests[ id ] = Number( localStorage.getItem( bestKey( id ) ) ) || 0; } catch ( e ) { /* private mode */ }
 						// (How far down the notch or the status bar comes, for the bar along the top: this overlay's own
 						// padding, as a worker can't ask the page's styles.)
 						const top = () => parseFloat( getComputedStyle( overlay ).paddingTop ) || 0;
-						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), top: top(), best: bestSoFar, city, mode };
-						const heard = message => { if ( message.best ) try { localStorage.setItem( bestKey, message.best ); } catch ( e ) { /* private mode */ } };
+						const options = { width: innerWidth, height: innerHeight, ratio: Math.min( 2, devicePixelRatio || 1 ), top: top(), bests, city, mode };
+						const heard = message => {
+
+							if ( message.best && MODES.includes( message.game ) ) try { localStorage.setItem( bestKey( message.game ), message.best ); } catch ( e ) { /* private mode */ }
+							heardAt = performance.now();
+							if ( message.alive ) run = { score: message.alive.score, at: performance.now() };
+							if ( message.over ) { run = null; if ( finished ) setTimeout( () => { if ( ! overlay?.querySelector( 'form' ) ) leave(); }, 1600 ); }
+							const { cityLoad } = window;
+							if ( cityLoad.told ) cityLoad.told( message ); else if ( message.run ) cityLoad.runs.push( message.run );
+
+						};
 						let worker = null, frame = null;
 						if ( framed ) {
 
@@ -762,7 +791,7 @@
 							frame.setAttribute( 'sandbox', 'allow-scripts' );
 							frame.title = 'A game to play while the city loads';
 							frame.src = '/city-warmup.html';
-							const queue = [ { start: { best: options.best, city, mode } } ];
+							const queue = [ { start: { bests, city, mode } } ];
 							let loaded = false;
 							const post = message => frame.contentWindow?.postMessage( { cityWarmup: message }, '*' );
 							send = message => { if ( message.tap || message.size ) return; if ( loaded ) post( message ); else queue.push( message ); };
@@ -788,6 +817,8 @@
 								worker.onmessage = e => heard( e.data );
 								worker.postMessage( { canvas: off, ...options }, [ off ] );
 								send = message => worker.postMessage( message );
+								// (So it knows when this page is too busy for a tap to get through.)
+								beat = setInterval( () => send?.( { beat: true } ), 150 );
 
 							}
 
@@ -804,6 +835,7 @@
 								if ( message.tap ) game.tap( message.tap[ 0 ], message.tap[ 1 ], message.at );
 								if ( message.progress !== undefined ) game.progress( message.progress, message.label );
 								if ( message.ready ) game.ready();
+								if ( message.boards ) game.boards( message.boards );
 								if ( message.stop ) game.stop();
 
 							};
@@ -815,21 +847,42 @@
 						}
 						overlay.addEventListener( 'pointerdown', e => {
 
-							if ( e.target.closest( 'button' ) ) return;
+							if ( e.target.closest( 'button, form' ) ) return;
 							e.preventDefault();
+							if ( overlay.contains( document.activeElement ) ) document.activeElement.blur();
 							const late = performance.now() - e.timeStamp;
 							send?.( { tap: [ e.clientX, e.clientY ], at: performance.timeOrigin + performance.now() - ( late > 0 && late < 3000 ? late : 0 ) } );
 
 						} );
 						onSize = () => send?.( { size: [ innerWidth, innerHeight, Math.min( 2, devicePixelRatio || 1 ), top() ] } );
 						addEventListener( 'resize', onSize );
-						onKey = e => { if ( e.key === 'Enter' && overlay?.querySelector( '.enter' ) ) leave(); };
+						onKey = e => { if ( e.key === 'Enter' && ! e.target.closest?.( 'form' ) && overlay?.querySelector( '.enter' ) ) leave(); };
 						addEventListener( 'keydown', onKey );
+						if ( boards ) send( { boards } );
 						return true;
 
 					},
+					// The all-time boards, for the game to draw.
+					boards( next ) { boards = next; send?.( { boards } ); },
+					// Leaves, once a run that's going well is over (or Enter's pressed, or it's gone quiet). With a
+					// name being asked for it, it waits for that or Enter.
+					finish() {
+
+						if ( ! overlay || ! run || run.score < 3 || performance.now() - run.at > 5000 ) return void leave();
+						this.holding = true;
+						this.ready( 'or finish your run first' );
+						const quiet = setInterval( () => {
+
+							if ( ! overlay ) return clearInterval( quiet );
+							const form = overlay.querySelector( 'form' );
+							if ( ! form?.contains( document.activeElement ) && performance.now() - heardAt > ( form ? 30000 : 12000 ) ) leave();
+
+						}, 1000 );
+						return new Promise( resolve => { finished = resolve; } );
+
+					},
 					progress( value, label ) { send?.( { progress: value, label } ); },
-					ready() {
+					ready( words = 'or keep playing as long as you like' ) {
 
 						if ( ! overlay || overlay.querySelector( '.enter' ) ) return;
 						send( { ready: true } );
@@ -839,9 +892,10 @@
 						button.type = 'button'; button.id = 'enter'; button.textContent = 'Enter the city';
 						button.addEventListener( 'click', leave );
 						const note = document.createElement( 'span' );
-						note.textContent = 'or keep playing as long as you like';
+						note.textContent = words;
 						box.append( button, note );
 						overlay.append( box );
+						this.readied?.();
 
 					},
 					leave,

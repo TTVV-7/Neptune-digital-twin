@@ -11,19 +11,25 @@ import { BALL, CAR, LINE, newCar, stepCar, vec } from './ball-arena.js';
 export const MATCH = { length: 180, ready: 3, again: 1.5, over: 7, win: 3000 };
 
 // The rival: `pace` of the car's top speed (it never boosts), a little more for every goal it's
-// behind and less for every goal ahead (`give`), between `least` and `most`: a new player can win,
+// behind and less for every goal ahead (`give`), and `harder` for every match in a row you've won
+// (since 2026-12-23: a first match a new player wins about half the time, then a better rival), between `least` and `most`: a new player can win,
 // and a good one is pushed. `back`: how far from the ball it starts (m); `stuck` s hardly moving
 // and it's put back on its spot.
-export const RIVAL = { pace: 0.74, give: 0.07, least: 0.55, most: 0.98, back: 40, stuck: 3, reach: 2.1, bounce: 0.35 };
+export const RIVAL = { pace: 0.7, give: 0.1, harder: 0.07, least: 0.55, most: 0.98, back: 40, stuck: 3, reach: 2.1, bounce: 0.35 };
+
+// Your aim, helped a little (ball-arena.js's hit; since 2026-12-23): a new player's hits went
+// anywhere but the goal, and a match ended with one goal each. The rival has no help.
+export const ASSIST = { within: 1.05, pull: 0.6 };
 
 // Where the two cars start: you behind the ball facing ahead (+y), the rival beyond it facing you.
 export const SPOTS = { you: [ 0, - RIVAL.back, 0 ], rival: [ 0, RIVAL.back, 0 ] };
 
 // A match: its `phase` ('ready': counting down `t` s, the cars held; 'play'; 'over': the result up
 // for `t` s), the clock `left` (s), the score, and `extra` (level at time: the next goal wins).
-export function newMatch() {
+// `streak`: the matches in a row you've won before this one.
+export function newMatch( streak = 0 ) {
 
-	return { phase: 'ready', t: MATCH.ready, left: MATCH.length, you: 0, rival: 0, extra: false, winner: null };
+	return { streak, phase: 'ready', t: MATCH.ready, left: MATCH.length, you: 0, rival: 0, extra: false, winner: null };
 
 }
 
@@ -108,14 +114,15 @@ export function newRival() {
 
 }
 
-// How fast the rival lets itself go (m/s), by the score.
-export const rivalTop = match => CAR.top * Math.max( RIVAL.least, Math.min( RIVAL.most, RIVAL.pace + RIVAL.give * ( match.you - match.rival ) ) );
+// How fast the rival lets itself go (m/s), by the score and by how many matches in a row you've won.
+export const rivalTop = match => CAR.top * Math.max( RIVAL.least, Math.min( RIVAL.most, RIVAL.pace + RIVAL.harder * ( match.streak ?? 0 ) + RIVAL.give * ( match.you - match.rival ) ) );
 
 const flat = v => [ v[ 0 ], v[ 1 ], 0 ];
 
 // What the rival presses this moment (stepCar's input): it gets round behind the ball, on the
 // line from the goal it's after (the one behind you) through the ball, and drives through it; a
-// ball in the air over it, it jumps at.
+// ball in the air over it, it jumps at. Once you've beaten it (match.streak), it boosts too, on a
+// straight run at a ball that's far off.
 export function rivalInput( rival, ball, match ) {
 
 	const goal = [ 0, - LINE - 6, 0 ];
@@ -147,7 +154,7 @@ export function rivalInput( rival, ball, match ) {
 		steer: Math.max( - 1, Math.min( 1, angle * 1.8 ) ),
 		slide: Math.abs( angle ) > 1.3 && speed > 14,
 		jump: rival.grounded && near < 9 && ball.p[ 2 ] - BALL.radius > 2.2 && ball.p[ 2 ] < 12 && behind > 0,
-		boost: false,
+		boost: match.streak > 0 && Math.abs( angle ) < 0.25 && near > 30,
 	};
 
 }
