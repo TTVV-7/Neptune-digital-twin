@@ -59,7 +59,7 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass', 'works' ];
 	const right = ( name, look ) => {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops' ].includes( k ) );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops', 'busy' ].includes( k ) );
 		if ( odd.length || other.length ) bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` );
 		return ! odd.length && ! other.length;
 

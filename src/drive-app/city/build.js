@@ -2167,7 +2167,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		// Its walls on a street, built out from the wall (fronts.js).
 		const mine = footprints[ footprints.length - 1 ];
 		const fronts = streets && ! raised && ! parkade && ! store && ! onWater && ! onWorks && hasFront( name ) ? new Map() : null;
-		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ] } );
+		if ( fronts ) for ( let k = 0; k < streets.length; k += 3 ) fronts.set( turned ? ( 2 * p.length - 2 - streets[ k ] ) % p.length : streets[ k ], { room: streets[ k + 1 ] / 10, shop: !! streets[ k + 2 ], busy: streets[ k + 2 ] === 2 } );
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];

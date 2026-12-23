@@ -127,7 +127,7 @@ export function buildSignals( signals ) {
 				const light = approach ? lightOf( approach.junction, approach.group, clock ) : 'green';
 				for ( const [ along, out, tall, size ] of lamps ) {
 
-					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, tall[ light ], out ).scale( scale.setScalar( size ) ) );
+					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along[ light ] ?? along, tall[ light ], out ).scale( scale.setScalar( size ) ) );
 					mesh.setMatrixAt( count, m );
 					mesh.setColorAt( count ++, colour.setHex( GLOW[ light ] ) );
 

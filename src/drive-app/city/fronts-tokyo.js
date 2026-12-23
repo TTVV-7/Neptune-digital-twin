@@ -108,12 +108,14 @@ export function raiseTokyo( ctx, a, b, street ) {
 	function hung() {
 
 		const room = Math.min( 1.05, street.room + 1.1 ), pick = ( k, of ) => Math.floor( chance( index + k * 17, 12 ) * of );
-		if ( room > 0.6 && chance( index, 10 ) < ( street.shop ? 0.78 : 0.14 ) ) {
+		if ( room > 0.6 && chance( index, 10 ) < ( street.busy ? 0.92 : street.shop ? 0.72 : 0.14 ) ) {
 
-			const right = chance( index, 11 ) < 0.5, wide = room - 0.16, most = Math.min( up, TOUCH ? 4 : 8 ), tall = Math.min( storey * 0.94, wide * 3 );
-			for ( const end of L > 16 && ! TOUCH ? [ right, ! right ] : [ right ] ) for ( let f = 0; f < most; f ++ ) {
+			// (Where it's all signs some go up as one, two or three floors to a word and wider.)
+			const right = chance( index, 11 ) < 0.5, whole = street.busy && up > 3 && chance( index, 16 ) < 0.45, step = whole ? Math.min( 3, Math.floor( up / 2 ) ) : 1;
+			const wide = whole ? Math.min( 1.7, room + 0.5 ) : room - 0.16, most = Math.min( up, TOUCH ? 4 : 8 ), tall = Math.min( storey * ( step - 0.06 ), wide * 3 );
+			for ( const end of L > ( street.busy ? 11 : 16 ) && ! TOUCH ? [ right, ! right ] : [ right ] ) for ( let f = 0; f + step <= most; f += step ) {
 
-				if ( chance( index + f, 13 + end ) < 0.12 ) continue;
+				if ( chance( index + f, 13 + end ) < ( street.busy ? 0.05 : 0.12 ) ) continue;
 				const u = end ? L - 0.4 : 0.4, y = highest + f * storey + 0.12, d = 0.11, [ u0, v0, u1, v1 ] = blade( pick( f + ( end ? 40 : 0 ), BLADES ) );
 				const face = [ [ u0, v0 ], [ u1, v0 ], [ u1, v1 ], [ u0, v1 ] ];
 				signs.quad( spot( u - d, 0.16, y ), spot( u - d, 0.16 + wide, y ), spot( u - d, 0.16 + wide, y + tall ), spot( u - d, 0.16, y + tall ), face, LIT );
@@ -125,11 +127,22 @@ export function raiseTokyo( ctx, a, b, street ) {
 
 		}
 		if ( flats ) return;
-		for ( let f = 0; f < Math.min( up, 3 ); f ++ ) for ( let k = 0; k < n; k ++ ) {
+		// A board on the roof, on legs, over the busiest streets.
+		if ( street.busy && up > 2 && L > 7 && chance( index, 17 ) < 0.3 ) lay( L / 2, eave + 1.3, Math.min( L * 0.9, 13 ), 0.05, pick( 200, BOARDS ), true );
+		for ( let f = 0; f < Math.min( up, street.busy ? 5 : 3 ); f ++ ) for ( let k = 0; k < n; k ++ ) {
 
-			if ( chance( index + k * 5 + f * 31, 15 ) > ( street.shop ? f ? 0.2 : 0.42 : 0.05 ) ) continue;
-			const wide = Math.min( W * 0.86, 3.6 ), tall = wide / 4, mid = ( k + 0.5 ) * W, y = tops[ k ] + f * storey - tall * 0.42, o = 0.14, [ u0, v0, u1, v1 ] = board( pick( k + f * 9 + 90, BOARDS ) );
+			if ( chance( index + k * 5 + f * 31, 15 ) > ( street.busy ? f ? 0.3 : 0.7 : street.shop ? f ? 0.2 : 0.42 : 0.05 ) ) continue;
+			const wide = Math.min( W * 0.86, 3.6 ), tall = wide / 4;
+			lay( ( k + 0.5 ) * W, tops[ k ] + f * storey - tall * 0.42, wide, 0.14, pick( k + f * 9 + 90, BOARDS ) );
+
+		}
+
+		function lay( mid, y, wide, o, which, back = false ) {
+
+			const tall = wide / 4, [ u0, v0, u1, v1 ] = board( which );
 			signs.quad( spot( mid - wide / 2, o, y ), spot( mid + wide / 2, o, y ), spot( mid + wide / 2, o, y + tall ), spot( mid - wide / 2, o, y + tall ), [ [ u0, v0 ], [ u1, v0 ], [ u1, v1 ], [ u0, v1 ] ], LIT );
+			if ( back ) signs.quad( spot( mid + wide / 2, o - 0.4, y ), spot( mid - wide / 2, o - 0.4, y ), spot( mid - wide / 2, o - 0.4, y + tall ), spot( mid + wide / 2, o - 0.4, y + tall ), BOX, CASE );
+			if ( back ) for ( const s of [ - 0.36, - 0.12, 0.12, 0.36 ] ) strip( iron, spot( mid + wide * s - 0.08, o - 0.2, y - 1.4 ), spot( mid + wide * s + 0.08, o - 0.2, y - 1.4 ), 1.5, 0.16, BARS, DARK );
 			signs.quad( spot( mid - wide / 2, 0, y ), spot( mid - wide / 2, o, y ), spot( mid - wide / 2, o, y + tall ), spot( mid - wide / 2, 0, y + tall ), BOX, CASE );
 			signs.quad( spot( mid + wide / 2, o, y ), spot( mid + wide / 2, 0, y ), spot( mid + wide / 2, 0, y + tall ), spot( mid + wide / 2, o, y + tall ), BOX, CASE );
 

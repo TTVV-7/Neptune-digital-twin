@@ -4,6 +4,8 @@ import { BAY, CORNER, DEPTHS, SIGNAL, WELL, KIT, shapeOf } from './new-york-kit.
 import { kerbPaint } from './new-york-paint.js';
 import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
 import { POST_LAMPS } from './paris-kit.js';
+import { BUNDLES, HANGS, LAMPS } from './tokyo-kit.js';
+import { cables } from './wires.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { lightOf } from './roadnet.js';
@@ -21,14 +23,15 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far (m) the big things show, the small ones, and the finer shapes. Squares of so many metres at a time.
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
-const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs)/;
-const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse)/;
+const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi)/;
+const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
-export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
+export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : city?.region === 'tokyo' ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
 	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
 /** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
-export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
+export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : city?.region === 'tokyo' ? { lamps: left ? LAMPS.map( ( [ x, ...rest ] ) => [ { red: - x.red, amber: - x.amber, green: - x.green }, ...rest ] ) : LAMPS }
+	: kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a
 // square paved a kerb's height up, or on the road.
@@ -209,6 +212,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	}
 
 	if ( plan.chimneys?.length ) extras.push( { mesh: steam( plan.chimneys.map( thing => [ - thing.e, floor( thing.e, thing.n ) + 3, thing.n ] ) ), reach: FAR } );
+	if ( plan.spans?.length ) extras.push( ...cables( plan.spans, HANGS, TOUCH ? [] : BUNDLES, floor ).map( mesh => ( { mesh, reach: FAR } ) ) );
 	for ( const { mesh } of extras ) group.add( mesh );
 
 	const last = { x: Infinity, z: Infinity, at: 0 }, list = [ ...cells.values() ];

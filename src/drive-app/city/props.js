@@ -36,7 +36,7 @@ const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress' ];
+const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress', 'ginkgo', 'zelkova', 'bonsai' ];
 // More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
 // (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
 // broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
@@ -51,6 +51,10 @@ const VARIANTS = {
 	olive: { from: 'maple', wide: 0.72, tall: 0.61, leaves: [ 0.13, 0.17, 0.09 ] },
 	umbrella: { from: 'maple', wide: 1.3, tall: 1.33, leaves: [ 0.05, 0.1, 0.04 ], bark: [ 0.16, 0.08, 0.05 ] },
 	cypress: { from: 'cedar', wide: 0.3, tall: 0.54, leaves: [ 0.03, 0.07, 0.03 ] },
+	// Tokyo's: ginkgos, cut slim and tall; zelkovas, high and spreading; the pines of its gardens, low and flat.
+	ginkgo: { from: 'maple', wide: 0.5, tall: 1.02, leaves: [ 0.17, 0.25, 0.04 ], bark: [ 0.2, 0.18, 0.15 ] },
+	zelkova: { from: 'maple', wide: 0.95, tall: 1.12, leaves: [ 0.09, 0.17, 0.045 ], bark: [ 0.24, 0.21, 0.18 ] },
+	bonsai: { from: 'maple', wide: 0.85, tall: 0.6, leaves: [ 0.035, 0.085, 0.035 ], bark: [ 0.13, 0.07, 0.045 ] },
 };
 // The cone-shaped ones (their sizes are a fir's).
 const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
@@ -185,7 +189,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
-	const STANDS = { maple: 0.5, linden: 0.5, plane: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
+	const STANDS = { maple: 0.5, linden: 0.5, plane: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, ginkgo: 0.5, zelkova: 0.5, bonsai: 0.6, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// (A city's own lamp posts: street-character.js.)
 	const character = characterOf( city );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].

@@ -6,6 +6,7 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planTokyo } from './tokyo-plan.js';
 import { planParis } from './paris-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
@@ -22,6 +23,8 @@ export const KERBS = {
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	// (tokyo-plan.js's.)
+	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
@@ -344,7 +347,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 					if ( ! stands ) continue;
 					const [ x, y, heading, side ] = stands;
 					put( steel ? second : first, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
-					if ( name ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
+					if ( name && sign ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
 					wells.push( { e: x, n: y, heading } );
 					for ( let k = - 2; k <= 2; k ++ ) taken.add( x + side.way[ 0 ] * k * 1.4, y + side.way[ 1 ] * k * 1.4, 1.15 );
 					made ++;
@@ -407,7 +410,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
-	if ( rules.plan ) yield* rules.plan( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } );
+	const more = rules.plan ? yield* rules.plan( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } ) : null;
 	const signed = new Map();
 	for ( const corner of corners ) {
 
@@ -515,6 +518,6 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	}
 
-	return { things, wells, chimneys, corners: corners.length };
+	return { things, wells, chimneys, corners: corners.length, ...more };
 
 }

@@ -7,7 +7,7 @@ const PALE = [ '#ebe8e2', '#dedbd5', '#e2ddd0', '#d2cfc8', '#c9cbca', '#f0eee9' 
 const LIVELY = [ '#ebe8e2', '#dedbd5', '#c9cbca', '#7d6a5e', '#e8d9b8', '#a9745c', '#6e7377', '#f0eee9', '#d8c3a5', '#4c4f54', '#c7a99a' ];
 const TIMBER = [ '#5b4636', '#6e5743', '#d9cfbd', '#ece6da', '#4a3a2e', '#b8a892', '#8a7a66' ];
 const flats = { mid: [ 'japan_flats', 'japan_flats', 'japan_flats', 'tokyo_office' ], low: [ 'japan_flats', 'japan_flats', 'japan_flats', 'tokyo_office' ] };
-const lit = { shops: true, mid: [ 'tokyo_office', 'tokyo_office', 'tokyo_office', 'concrete_office' ], low: [ 'tokyo_office' ], shop: [ 'tokyo_office' ], brick: [ 'tokyo_office' ], stone: [ 'tokyo_office' ], homes: false, paint: { tokyo_office: LIVELY } };
+const lit = { shops: true, busy: true, mid: [ 'tokyo_office', 'tokyo_office', 'tokyo_office', 'concrete_office' ], low: [ 'tokyo_office' ], shop: [ 'tokyo_office' ], brick: [ 'tokyo_office' ], stone: [ 'tokyo_office' ], homes: false, paint: { tokyo_office: LIVELY } };
 
 export default [
 	// Where the signs are thickest.

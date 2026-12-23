@@ -30,7 +30,7 @@ export function signsMaterial() {
 		shader.uniforms.signDark = NIGHT;
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nuniform float signDark;' )
-			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ( 0.16 + signDark * 1.15 );' );
+			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ( 0.3 + signDark * 1.05 );' );
 
 	};
 	material.customProgramCacheKey = () => 'tokyo-signs';

@@ -95,6 +95,21 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		each: { park: 230, forest: 110 }, forests: [], gap: 10, bare: 0.3, under: 0.2,
 		ground: { yard: 0x7f9a55, green: 0x6f9f4c, dry: 0.15 },
 	};
+	// Tokyo: slim ginkgos and zelkovas along the avenues, cut hard and small; most of the back streets have no room for one. Cherries, camphors and pines in the parks.
+	if ( regionAt( lat, lon ) === 'tokyo' ) return {
+		name: 'Tokyo',
+		street: [ [ 'ginkgo', 0.55 ], [ 'zelkova', 0.27 ], [ 'cherry', 0.08 ], [ 'olive', 0.1 ] ],
+		park: [ [ 'zelkova', 0.3 ], [ 'oak', 0.22 ], [ 'cherry', 0.17 ], [ 'bonsai', 0.14 ], [ 'ginkgo', 0.1 ], [ 'maple', 0.07 ] ],
+		forest: [ [ 'oak', 0.45 ], [ 'zelkova', 0.25 ], [ 'maple', 0.12 ], [ 'cedar', 0.08 ], [ 'cherry', 0.1 ] ],
+		each: { park: 220, forest: 110 }, forests: [], gap: 11, bare: 0.72, small: 0.66, under: 0.3,
+		avenues: [
+			// (Omotesando's zelkovas; the ginkgos before the picture gallery; the pines round the palace's moat and its square.)
+			{ line: [ 35.6697, 139.7027, 35.6647, 139.7125 ], reach: 24, street: [ [ 'zelkova', 1 ] ] },
+			{ line: [ 35.6722, 139.7178, 35.6757, 139.7180 ], reach: 26, street: [ [ 'ginkgo', 1 ] ] },
+			{ line: [ 35.6858, 139.7610, 35.6780, 139.7592 ], reach: 60, street: [ [ 'bonsai', 0.8 ], [ 'zelkova', 0.2 ] ] },
+		],
+		ground: { yard: 0x8f927a, green: 0x6f9a4c, dry: 0.12 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {

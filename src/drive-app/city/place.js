@@ -965,7 +965,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( floor > 0 || top < 35 || ! part_.fronts.includes( styles[ style ] ) ) continue;
 			let twice = 0;
 			for ( let i = 0; i < ring.length; i += 2 ) { const j = ( i + 2 ) % ring.length; twice += ring[ i ] * ring[ j + 1 ] - ring[ j ] * ring[ i + 1 ]; }
-			const turn = Math.sign( twice || 1 ), fronts = [], shops = hoodAt?.( ring[ 0 ] / 10, ring[ 1 ] / 10 )?.shops;	// (Some parts of a city have them on every street.)
+			const turn = Math.sign( twice || 1 ), fronts = [], hood = hoodAt?.( ring[ 0 ] / 10, ring[ 1 ] / 10 ), shops = hood?.shops;	// (Some parts of a city have them on every street.)
 			for ( let i = 0; i < ring.length; i += 2 ) {
 
 				const j = ( i + 2 ) % ring.length, ax = ring[ i ] / 10, ay = ring[ i + 1 ] / 10, ex = ring[ j ] / 10 - ax, ey = ring[ j + 1 ] / 10 - ay, l = Math.hypot( ex, ey );
@@ -983,7 +983,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				}
 
 				if ( ! found_ || best > 14 || hidden( x + nx * 0.4, y + ny * 0.4, found_[ 0 ], found_[ 1 ] ) ) continue;
-				fronts.push( i / 2, Math.round( best * 10 ), found_[ 2 ][ 5 ] || shops ? 1 : 0 );
+				fronts.push( i / 2, Math.round( best * 10 ), hood?.busy ? 2 : found_[ 2 ][ 5 ] || shops ? 1 : 0 );
 
 			}
 
@@ -1465,7 +1465,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' ) ) paint( ring, SAND );
 	// (An island is a hole in its river: Notre-Dame's stands in the Seine's, not under it.)
-	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) { paint( ring, LAKE, kinds, holes ); outlines.push( ring, ...holes ); }
+	// (A pool on a square is centimetres deep, not a pit with walls: a city says how small, m², it leaves them out from.)
+	const shallow = ring => !! part_?.pools && Math.abs( ring.reduce( ( sum, [ x, y ], i ) => { const [ a, b ] = ring[ ( i + 1 ) % ring.length ]; return sum + x * b - a * y; }, 0 ) ) / 2 < part_.pools;
+	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) if ( ! shallow( ring ) ) { paint( ring, LAKE, kinds, holes ); outlines.push( ring, ...holes ); }
 	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype === 'ocean' ) ) { paint( ring, SEA, kinds, holes ); outlines.push( ring, ...holes ); }
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'forest' ) ) paint( ring, 1, wood );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
