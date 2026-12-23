@@ -113,25 +113,26 @@ const FLAT = [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ] ];
 
 // The dormers along one wall of a mansard: over each window below, a stone-faced window with a lead roof standing out of the slope.
 // foot: the slope's; by, high: how far in and up it goes.
-export function dormers( { walls, plain, kit, seed, index, face: stone }, a, b, foot, by, high ) {
+// kind: another city's ( { trim, column: its picture, part, stone, lead: their colours } ).
+export function dormers( { walls, plain, kit, seed, index, face: stone }, a, b, foot, by, high, { trim = 'paris_trim', column = DORMER, part = PART, stone: own = null, lead = LEAD } = {} ) {
 
-	const L = a.distanceTo( b ), n = Math.max( 1, Math.round( L / PART ) ), W = L / n;
+	const L = a.distanceTo( b ), n = Math.max( 1, Math.round( L / part ) ), W = L / n;
 	if ( W < 2.4 || high < 2.2 ) return;
 	const ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, nx = uy, ny = - ux, spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
-	const wears = [ kit.base( 'paris_trim' ) + 256 * 6, seed % 997, DORMER ], colour = new Color().copy( stone ).lerp( WHITE, 0.4 );
+	const wears = [ kit.base( trim ) + 256 * 6, seed % 997, column ], colour = own ? new Color( own ) : new Color().copy( stone ).lerp( WHITE, 0.4 );
 	const half = 0.62, y0 = foot + 0.12, y1 = foot + Math.min( 2.35, high - 0.35 ), front = - 0.1, slope = y => - by * ( y - foot ) / high;
-	const round = chance( index, 8 ) < 0.4;
+	const grey = new Color( lead ), round = chance( index, 8 ) < 0.4;
 	for ( let k = 0; k < n; k ++ ) for ( const f of W < 3.4 ? [ 0.5 ] : [ 0.25, 0.75 ] ) {
 
 		const u = ( k + f ) * W, l = u - half, r = u + half, rise = round ? 0.34 : 0.12;
 		walls.slab( spot( l, front, y0 ), spot( r, front, y0 ), spot( r, front, y1 ), spot( l, front, y1 ), colour, [ [ k, 0 ], [ k + 1, 0 ], [ k + 1, 0.88 ], [ k, 0.88 ] ], wears );
 		// Its cheeks, back to the slope.
-		plain.tri( spot( l, slope( y0 ), y0 ), spot( l, front, y1 ), spot( l, slope( y1 ), y1 ), FLAT, PLAIN, LEAD );
-		plain.tri( spot( r, front, y1 ), spot( r, slope( y0 ), y0 ), spot( r, slope( y1 ), y1 ), FLAT, PLAIN, LEAD );
+		plain.tri( spot( l, slope( y0 ), y0 ), spot( l, front, y1 ), spot( l, slope( y1 ), y1 ), FLAT, PLAIN, grey );
+		plain.tri( spot( r, front, y1 ), spot( r, slope( y0 ), y0 ), spot( r, slope( y1 ), y1 ), FLAT, PLAIN, grey );
 		// Its roof: up to a ridge from either side, out a little over the front.
 		const o = front + 0.16, back = slope( y1 + rise ) - 0.05;
-		plain.slab( spot( l - 0.12, o, y1 ), spot( u, o, y1 + rise ), spot( u, back, y1 + rise ), spot( l - 0.12, back, y1 ), LEAD );
-		plain.slab( spot( u, o, y1 + rise ), spot( r + 0.12, o, y1 ), spot( r + 0.12, back, y1 ), spot( u, back, y1 + rise ), LEAD );
+		plain.slab( spot( l - 0.12, o, y1 ), spot( u, o, y1 + rise ), spot( u, back, y1 + rise ), spot( l - 0.12, back, y1 ), grey );
+		plain.slab( spot( u, o, y1 + rise ), spot( r + 0.12, o, y1 ), spot( r + 0.12, back, y1 ), spot( u, back, y1 + rise ), grey );
 		plain.tri( spot( l - 0.12, o - 0.02, y1 - 0.02 ), spot( r + 0.12, o - 0.02, y1 - 0.02 ), spot( u, o - 0.02, y1 + rise ), FLAT, PLAIN, colour );
 
 	}
