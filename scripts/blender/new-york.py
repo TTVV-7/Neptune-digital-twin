@@ -18,7 +18,7 @@ from ballparks import citi_field, yankee_stadium  # noqa: E402
 from bronzes import GROUND, bronze, gilt, horse, jet, limbs, person, plume, pool, put, rider, ring, spray, water  # noqa: E402
 from new_york_more import grand_army_arch, grants_tomb, guggenheim, intrepid, lincoln_center, low_library, natural_history, saint_john  # noqa: E402
 from new_york_rides import belvedere, carousel_house, flight_center, tram_station, tram_station_uptown  # noqa: E402
-from new_york_fair import pavilion_towers, state_pavilion  # noqa: E402
+from new_york_fair import pavilion_towers, state_pavilion, tennis_stadium  # noqa: E402
 from new_york_sites import brooklyn_arena, brooklyn_museum, little_island, oculus, red_lighthouse, the_shed, vessel, world_trade_memorial  # noqa: E402
 from paris import SIDES, disc, facing, rail  # noqa: E402
 from vancouver import block, glass, oblong, wall  # noqa: E402
@@ -643,7 +643,7 @@ def plates(k, m, land, at, r, cell=7.5):
 
 
 BUILD = {f.__name__.replace("_", "-"): f for f in (brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
-                                                             tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers)}
+                                                             tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]

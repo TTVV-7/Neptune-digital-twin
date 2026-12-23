@@ -173,3 +173,108 @@ def pavilion_towers():
         for a0, a1 in ((2.0, 3.1), (4.1, 5.2)):
             k.pipe(cream, [(x + math.cos(a) * r, y, z + math.sin(a) * r) for a, r in ((a0, 1.9), (a0, 3.1), (mix(a0, a1, 0.33), 3.25), (mix(a0, a1, 0.67), 3.25), (a1, 3.1), (a1, 1.9))], 0.1, 4, caps=False)
     return k.node("pavilion-towers", 8, 0.6)
+
+
+def eight(d, half=78.8, cut=39.5):
+    """The tennis stadium's eight corners, `d` m in from its roof's edge."""
+    h, c = half - d, cut - 0.4142 * d
+    return [(h, c), (c, h), (-c, h), (-h, c), (-h, -c), (-c, -h), (c, -h), (h, -c)]
+
+
+def tennis_stadium():
+    """The largest of the tennis stadiums across the park: an eight-sided bowl on a brick storey, under a white roof on trees of steel."""
+    k = Kit()
+    brick, pale, steel, soffit, fabric, seam, seats, step, glass, dark = mat("ts_brick", 0x8C4A36, 0.95), mat("ts_pale", 0xBDB8AC, 0.9), mat("ts_steel", 0xD5D8D8, 0.5), mat("ts_soffit", 0xB9BCBC, 0.85), mat("ts_fabric", 0xF2F2EE, 0.7), mat("ts_seam", 0xD3D6D5, 0.7), mat("ts_seats", 0x27497C, 0.8), mat("ts_step", 0x8A9098, 0.9), mat("ts_glass", 0x2A3A48, 0.2), mat("ts_dark", 0x33373B, 0.9)
+    green, blue, line = mat("ts_green", 0x4B7A55, 0.9), mat("ts_blue", 0x2C5C9A, 0.9), mat("ts_line", 0xF4F4F0, 0.8)
+    row = lambda d, y: [(x, g + y, z) for x, z in eight(d)]  # noqa: E731
+    # The storey at the foot of it, in brick with a pale base and top, a wide window or a way in between each two piers.
+    k.grid(brick, [row(13, -1), row(13, 8.4)], True, 20)
+    k.grid(pale, [row(12.8, -1), row(12.8, 0.9), row(13, 0.9)], True, 20)
+    k.grid(pale, [row(13, 7.6), row(12.3, 7.7), row(12.3, 8.9), row(17, 8.9)], True, 20)
+    ring = eight(13)
+    for i in range(8):
+        (ax, az), (bx, bz) = ring[i], ring[(i + 1) % 8]
+        l = math.dist((ax, az), (bx, bz))
+        tx, tz = (bx - ax) / l, (bz - az) / l
+        F = lambda s, y, d: (ax + tx * s + tz * d, g + y, az + tz * s - tx * d)  # noqa: E731
+        out = 1 if tz * ax - tx * az > 0 else -1
+        n = round(l / 7.6)
+        for j in range(n):
+            s = l * (j + 0.5) / n
+            k.box(glass, (4.6, 5.2, 0.3), (s, 1.1, 0.03 * out), F)
+            k.box(pale, (5.2, 0.4, 0.5), (s, 6.3, 0.1 * out), F)
+            for m in (-1.15, 1.15):
+                k.box(steel, (0.14, 5.2, 0.4), (s + m, 1.1, 0.06 * out), F)
+        # The upper tier's sloping back, on raking beams, and the rail along the top of it.
+        n = round(l / 6.5)
+        for j in range(n + 1):
+            u = j / n
+            p = [(mix(a[0], b[0], u), y, mix(a[1], b[1], u)) for d, y in ((17.5, 8.8), (6.6, 28.2)) for a, b in ((eight(d)[i], eight(d)[(i + 1) % 8]),)]
+            k.pipe(steel, [(x, g + y, z) for x, y, z in p], 0.42, 4)
+            q = [(mix(a[0], b[0], u), y, mix(a[1], b[1], u)) for d, y in ((10.5, 8.9), (10.5, 21.2)) for a, b in ((eight(d)[i], eight(d)[(i + 1) % 8]),)]
+            k.pipe(steel, [(x, g + y, z) for x, y, z in q], 0.3, 5)
+        for d, y in ((13.6, 15.4), (9.9, 22.0)):
+            a, b = eight(d)[i], eight(d)[(i + 1) % 8]
+            k.pipe(steel, [(a[0], g + y, a[1]), (b[0], g + y, b[1])], 0.26, 5)
+    k.grid(soffit, [row(17, 8.8), row(7, 28.6)], True, 20)
+    k.grid(steel, [row(7, 28.4), row(6.3, 28.4), row(6.3, 30.6), row(6.9, 30.6)], True, 20)
+    k.grid(dark, [row(16.4, 8.9), row(16.4, 15), row(13, 15.6)], True, 20)
+    # Inside: two tiers of blue seats, steps between, with a band of boxes between them, down to the court.
+    down = []
+    for a, b, n in (((7, 29.6), (33, 15.2), 9), ((37, 10.2), (59, 1.6), 8)):
+        P = [(mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)) for j in range(n + 1)]
+        for p, q in zip(P, P[1:]):
+            down += [(seats, p, (q[0] - 0.25, p[1])), (step, (q[0] - 0.25, p[1]), q)]
+        if n == 9:
+            down += [(pale, b, (33, 13.6)), (glass, (33, 13.6), (34, 11.0)), (pale, (34, 11.0), (37, 10.2))]
+    foot = [(23.5, 8), (17, 13.5), (-17, 13.5), (-23.5, 8), (-23.5, -8), (-17, -13.5), (17, -13.5), (23.5, -8)]
+    def tier(d):
+        """The same eight corners, drawn in to the court's own shape towards the foot."""
+        t = max(0, (d - 37) / 22)
+        return [(mix(x, a, t), mix(z, b, t)) for (x, z), (a, b) in zip(eight(d), foot)]
+    for m, p, q in down:
+        k.grid(m, [[(x, g + y, z) for x, z in tier(d)][::-1] for d, y in (p, q)], True, 20)
+    k.grid(blue, [[(x, g + y, z) for x, z in foot][::-1] for y in (1.7, 0.1)], True, 20)
+    k.poly(green, *[(x, g + 0.14, z) for x, z in foot][::-1])
+    k.box(blue, (23.8, 0.06, 11), (0, g + 0.14, 0))
+    for w, l, x, z in ((23.8, 0.1, 0, 5.45), (23.8, 0.1, 0, -5.45), (23.8, 0.07, 0, 4.1), (23.8, 0.07, 0, -4.1), (0.1, 11, 11.85, 0), (0.1, 11, -11.85, 0), (0.07, 8.2, 6.4, 0), (0.07, 8.2, -6.4, 0), (12.8, 0.07, 0, 0)):
+        k.box(line, (w, 0.03, l), (x, g + 0.19, z))
+    k.box(dark, (0.05, 0.95, 12.8), (0, g + 0.15, 0))
+    k.box(line, (0.08, 0.08, 12.8), (0, g + 1.05, 0))
+    # The roof: white cloth over steel, up from the edge to a great square opening, its two lids drawn back over it.
+    hole = [(38, 33), (33, 38), (-33, 38), (-38, 33), (-38, -33), (-33, -38), (33, -38), (38, -33)]
+    lip, rise = 33.4, 45.6
+    edge = eight(0)
+    k.grid(fabric, [[(x, g + lip + 1.5, z) for x, z in edge], [(x, g + rise, z) for x, z in hole]], True, 20)
+    k.grid(fabric, [[(x, g + rise - 0.9, z) for x, z in hole], [(x, g + lip + 0.6, z) for x, z in edge]], True, 20)
+    k.grid(steel, [[(x, g + lip + y, z) for x, z in eight(d)] for d, y in ((0, 0.5), (-0.5, 0.5), (-0.5, 1.7), (0, 1.7))], True, 20)
+    k.grid(steel, [[(x * s, g + rise + y, z * s) for x, z in hole] for s, y in ((1.02, 0), (1.02, 1.6), (0.97, 1.6), (0.97, -3.6), (1.02, -3.6), (1.02, -0.8))], True, 20)
+    for i in range(8):
+        (ax, az), (bx, bz), (cx, cz), (dx, dz) = edge[i], edge[(i + 1) % 8], hole[i], hole[(i + 1) % 8]
+        n = 7 if i % 2 else 5
+        for j in range(n):
+            u = j / n
+            p, q = (mix(ax, bx, u), g + lip + 1.6, mix(az, bz, u)), (mix(cx, dx, u), g + rise + 0.1, mix(cz, dz, u))
+            k.pipe(seam, [p, q], 0.22, 4, caps=False)
+            k.pipe(steel, [(p[0], p[1] - 1.4, p[2]), (q[0], q[1] - 4.0, q[2])], 0.2, 4, caps=False)
+        # Its legs, one at each corner and one along each side, each branching to the roof's edge.
+        l = math.dist((ax, az), (bx, bz))
+        tx, tz = (bx - ax) / l, (bz - az) / l
+        inset, nxt = eight(2.2), eight(2.2)
+        for u in (0, 0.5):
+            x, z = mix(inset[i][0], nxt[(i + 1) % 8][0], u), mix(inset[i][1], nxt[(i + 1) % 8][1], u)
+            k.pipe(steel, [(x, g - 1, z), (x, g + 19, z)], 0.75, 10)
+            k.box(pale, (2.6, 1.6, 2.6), (x, g - 0.6, z))
+            back = edge[i - 1]
+            bl = math.dist(back, (ax, az))
+            ways = [(tx, tz), ((back[0] - ax) / bl, (back[1] - az) / bl)] if u == 0 else [(tx, tz), (-tx, -tz)]
+            for vx, vz in ways:
+                for reach in (5.5, 13.5):
+                    k.pipe(steel, [(x, g + 18.6, z), (x + vx * reach, g + lip + 0.8, z + vz * reach)], 0.4, 7, 0.26)
+            r = math.hypot(x, z)
+            k.pipe(steel, [(x, g + 18.6, z), (x - x / r * 12, g + lip + 2.6, z - z / r * 12)], 0.4, 7, 0.26)
+    for s in (-1, 1):
+        k.grid(fabric, [[(s * x, g + y, z) for x, y in ((40, rise + 1.9), (40, rise + 3.6), (62, rise + 1.6), (62, rise - 0.6))] for z in (-38, 38)], True, 20, True)
+        for z in (-38.6, 38.6):
+            k.pipe(steel, [(s * 36, g + rise + 1.2, z), (s * 68, g + rise - 1.6, z)], 0.5, 5)
+    return k.node("tennis-stadium", 8, 0.6)
