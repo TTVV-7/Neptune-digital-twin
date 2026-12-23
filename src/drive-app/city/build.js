@@ -6,6 +6,8 @@ import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
+import { deckGrid, deckJoints, outline } from './deck-joints.js';
+import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
@@ -915,6 +917,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	};
 
 	let roadNumber = 0;
+	// How the bridges' pieces fit together (deck-joints.js), and the corners of those that meet at each joint.
+	const jointOf = deckJoints( city.roads ), others = deckGrid( city.roads ), ending = new Map();
 	for ( const [ line, width, kind, heights, deckWalks, ramp, bored ] of city.roads ) {
 
 		roadNumber ++;
@@ -939,8 +943,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const p = heights ? points( line ) : drape( points( line ) );
 		if ( p.length < 2 ) continue;
 		const lift = region && ! heights && kind === 'major' ? 0.21 : LIFT[ kind ] ?? LIFT.minor;
-		// (A ramp's never under the ground it comes down to.)
-		const level = heights ? heights.map( ( y, i ) => ramp ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
+		// (Neither a ramp nor a bridge is ever under the ground it comes down to: a quay is higher than the river's level.)
+		const level = heights ? heights.map( ( y, i ) => ramp || ! bored ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
 		// clear of the ground, which would be a step to drive into): over the first metres from an
 		// end its clearance shrinks to nothing, further for a deck that ends high. (Where decks.js
@@ -968,15 +972,17 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const h = i => level[ i ] + lift;
 		const half = width / 2;
 		// Each point's sideways offset: the average of its two segments' normals, lengthened at a bend.
+		// (At an end that runs on into the next piece of a bridge, that one's too.)
+		const joined = [ jointOf( roadNumber - 1, 0 ), jointOf( roadNumber - 1, 1 ) ];
 		const sides = p.map( ( v, i ) => {
 
-			const a = p[ Math.max( 0, i - 1 ) ], b = p[ Math.min( p.length - 1, i + 1 ) ];
-			const prev = i > 0 ? v.clone().sub( a ).normalize() : null;
-			const next = i < p.length - 1 ? b.clone().sub( v ).normalize() : null;
+			const a = p[ Math.max( 0, i - 1 ) ], b = p[ Math.min( p.length - 1, i + 1 ) ], end = i === 0 ? joined[ 0 ] : i === p.length - 1 ? joined[ 1 ] : null;
+			const prev = i > 0 ? v.clone().sub( a ).normalize() : end?.next ? new Vector2( - end.next[ 0 ], - end.next[ 1 ] ) : null;
+			const next = i < p.length - 1 ? b.clone().sub( v ).normalize() : end?.next ? new Vector2( ...end.next ) : null;
 			const dir = ( prev && next ? prev.add( next ) : prev ?? next ).normalize();
 			const normal = new Vector2( - dir.y, dir.x );
 			const bend = prev && next ? Math.max( 0.5, normal.dot( new Vector2( - next.y, next.x ) ) ) : 1;
-			return normal.multiplyScalar( half / bend );
+			return normal.multiplyScalar( ( end?.half ?? half ) / bend );
 
 		} );
 		// What the map says of this street: its surface, lanes each way, paint and turn lanes.
@@ -1061,6 +1067,14 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// every 10 m); a footpath, and a city's streets, follow the ground at each edge.
 			const edge = ( q, i ) => heights ? ( ramp ? Math.max( h( i ), at( q.x, q.y ) + lift ) : h( i ) ) : graded && kind !== 'path' ? Math.max( h( i ), at( q.x, q.y ) + lift ) : Math.max( at( q.x, q.y ), level[ i ] - 0.6 ) + crown[ i ] + lift;
 			const corners = [ [ - la.x, edge( la, i ), la.y ], [ - ra.x, edge( ra, i ), ra.y ], [ - rb.x, edge( rb, i + 1 ), rb.y ], [ - lb.x, edge( lb, i + 1 ), lb.y ] ];
+			// (What it ends in at a joint: any gap left between the pieces there is filled in, below.)
+			for ( const [ end, from ] of [ [ i === 0 && joined[ 0 ], 0 ], [ i === p.length - 2 && joined[ 1 ], 2 ] ] ) if ( end ) {
+
+				if ( ! ending.has( end.key ) ) ending.set( end.key, [] );
+				ending.get( end.key ).push( { at: corners.slice( from, from + 2 ), path: kind === 'path', deck: !! heights, high: heights ? clear[ from ? i + 1 : i ] > 0.35 : false } );
+
+			}
+
 			const tile = 6;
 			if ( target.road ) {
 
@@ -1138,8 +1152,22 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				}
 				// Railings.
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
-				decks.quad( c0, c3, up( c3, 0.9 ), up( c0, 0.9 ) );
-				decks.quad( c1, c2, up( c2, 0.9 ), up( c1, 0.9 ) );
+				// (None across another deck at the same height: two carriageways side by side, or a slip road
+				// joining. A footway beside the road keeps the road's own railing between them.)
+				for ( const [ from, to ] of [ [ c0, c3 ], [ c1, c2 ] ] ) {
+
+					const pieces = Math.max( 1, Math.ceil( length / 2 ) ), mix = t => from.map( ( v, k ) => v + ( to[ k ] - v ) * t );
+					let start = 0;
+					for ( let k = 0; k <= pieces; k ++ ) {
+
+						const m = mix( ( k + 0.5 ) / pieces );
+						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path' } ) ) continue;
+						if ( k > start ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
+						start = k + 1;
+
+					}
+
+				}
 
 			}
 
@@ -1298,6 +1326,25 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			along += length;
 
 		}
+
+	}
+
+	// The joints' gaps: at a bend or a fork the pieces' ends leave a wedge open, down to the water.
+	for ( const ends of ending.values() ) for ( const path of [ false, true ] ) {
+
+		const list = ends.filter( e => e.path === path );
+		if ( list.length < 2 || ! list.some( e => e.deck ) ) continue;
+		const heights = list.flatMap( e => e.at.map( c => c[ 1 ] ) );
+		if ( Math.max( ...heights ) - Math.min( ...heights ) > 0.8 ) continue;
+		// (A hair under the pieces themselves, which lie over most of it.)
+		const ring = outline( list.flatMap( e => e.at ) ).map( ( [ x, y, z ] ) => [ x, y - 0.02, z ] );
+		if ( ring.length < 3 ) continue;
+		let area = 0;
+		for ( let i = 1; i + 1 < ring.length; i ++ ) area += Math.abs( ( ring[ i ][ 0 ] - ring[ 0 ][ 0 ] ) * ( ring[ i + 1 ][ 2 ] - ring[ 0 ][ 2 ] ) - ( ring[ i + 1 ][ 0 ] - ring[ 0 ][ 0 ] ) * ( ring[ i ][ 2 ] - ring[ 0 ][ 2 ] ) ) / 2;
+		if ( area < 0.02 ) continue;
+		if ( path || ! roads.fill ) for ( let i = 1; i + 1 < ring.length; i ++ ) ( path ? paths : roads ).tri( ring[ 0 ], ring[ i + 1 ], ring[ i ] );
+		else roads.fill( ring );
+		if ( list.some( e => e.high ) ) for ( let i = 1; i + 1 < ring.length; i ++ ) decks.tri( ...[ ring[ 0 ], ring[ i ], ring[ i + 1 ] ].map( ( [ x, y, z ] ) => [ x, y - 1, z ] ) );
 
 	}
 
@@ -1546,7 +1593,20 @@ class Walls {
 	}
 
 	// A wall quad from a (bottom) to b (bottom) up to the tops, in bays and floors.
+	// (`ways`: the decks that run through the building it's part of, left open: deck-gates.js.)
 	quad( a, b, y0, y1, ya, yb, cells, facade, tint ) {
+
+		const open = this.ways && ya === null && yb === null ? wallOpenings( [ - a[ 0 ], a[ 1 ] ], [ - b[ 0 ], b[ 1 ] ], this.ways ).filter( ( [ , , low, high ] ) => low < y1 && high > y0 ) : null;
+		if ( open?.length ) {
+
+			const ways = this.ways, mix = ( p, q, t ) => [ p[ 0 ] + ( q[ 0 ] - p[ 0 ] ) * t, p[ 1 ] + ( q[ 1 ] - p[ 1 ] ) * t ];
+			const cell = ( u, y ) => mix( mix( cells[ 0 ], cells[ 1 ], u ), mix( cells[ 3 ], cells[ 2 ], u ), ( y - y0 ) / ( y1 - y0 ) );
+			this.ways = null;
+			for ( const [ t0, t1, low, high ] of wallAround( y0, y1, open ) ) this.quad( mix( a, b, t0 ), mix( a, b, t1 ), low, high, null, null, [ cell( t0, low ), cell( t1, low ), cell( t1, high ), cell( t0, high ) ], facade, tint );
+			this.ways = ways;
+			return;
+
+		}
 
 		const [ ax, az ] = a, [ bx, bz ] = b;
 		const p = [ [ ax, y0, az ], [ bx, ya ?? y0, bz ], [ bx, yb ?? y1, bz ], [ ax, y1, az ] ];
@@ -1950,6 +2010,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	}
 
 	// The passages that might cross a building's walls.
+	const gatesOf = deckGates( city.roads, at );
 	const waysOf = p => {
 
 		let ways = null, x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
@@ -1986,7 +2047,13 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const { ground, under } = grade( index, p );
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
-		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
+		const base = raised ? ground + dm( base10 ) : foot - 1.5;
+		let top = ground + dm( top10 );
+		// A bridge's deck that runs through it.
+		const gate = own?.t ? null : gatesOf( p, base, top, styles[ made ] === 'plain' );
+		if ( gate?.top !== undefined ) { top = Math.min( top, gate.top ); if ( top < ( raised ? base : foot ) + 2 ) continue; }
+		walls.ways = plain.ways = gate?.ways ?? null;
+		if ( gate?.ways ) for ( const [ a, b, c, d ] of gateLining( p, gate.ways ) ) plain.slab( ...[ a, b, c, d ].map( ( [ x, y, h ] ) => [ - x, h, y ] ), edge.set( colour ).multiplyScalar( 0.82 ) );
 		tint.set( ! real && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		let name = part || styles[ made ] === 'plain' ? styles[ made ] : variantOf( styles[ made ], index, dm( top10 ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
@@ -2257,7 +2324,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		}
 
-		if ( base10 > 0 ) roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], base, roofTint.setRGB( 0.5, 0.5, 0.5 ), 0 );
+		if ( base10 > 0 && ! gate?.ways ) roofs.flatRoof( [ p.flatMap( v => [ v.x * 10, v.y * 10 ] ) ], base, roofTint.setRGB( 0.5, 0.5, 0.5 ), 0 );
 
 	}
 

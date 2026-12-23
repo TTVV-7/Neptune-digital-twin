@@ -5,9 +5,11 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { drawn, faults, walled } from './bridge-holes.mjs';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
+import { deckGates, gateLining, wallAround, wallOpenings } from '../src/drive-app/city/deck-gates.js';
 import { ICON_PLACES, iconsIn, partOf } from '../src/drive-app/city/icon-places.js';
-import { heightOf, leftOver } from '../src/drive-app/city/place.js';
+import { fits, heightOf, leftOver, strays } from '../src/drive-app/city/place.js';
 
 const flat = { ground: () => 5 };
 const way = ( line, more = {} ) => ( { line, deck: false, level: 0, path: false, rail: false, width: 10, rise: 0, ...more } );
@@ -110,5 +112,92 @@ test( 'Vancouver\'s landmarks stand in the listed city, each with its model', ()
 		assert.ok( list.includes( `'${ icon.id }'` ), `${ icon.id } is fetched` );
 
 	}
+
+} );
+
+
+// A city of a flat 1 km square, 5 m up, with those roads and buildings.
+const town = ( roads, buildings = [], styles = [ 'plain', 'brick' ] ) => ( {
+	id: 'test', name: 'Test', origin: [ 0, 0 ], size: [ 1000, 1000 ], styles, buildings, roads, lanes: [], crosswalks: [], rails: [], landmarks: [], props: {}, named_roads: {}, bridges: [],
+	ground: { columns: 21, rows: 21, spacing: 50, west: - 500, north: 500, kinds_names: [ 'land' ], heights: Array( 441 ).fill( 5 ), kinds: Array( 441 ).fill( 0 ) },
+} );
+const square = ( x0, y0, x1, y1 ) => [ x0, y0, x0, y1, x1, y1, x1, y0 ].map( v => v * 10 );
+const deck = ( line, width = 12, high = 20 ) => [ line.map( v => v * 10 ), width, 'major', Array( line.length / 2 ).fill( high * 10 ) ];
+
+test( 'a bridge keeps its width past its own towers, and a lane between houses still narrows', () => {
+
+	assert.equal( fits( { mapped: 14, wide: 14, free: 3, path: false, bridge: true } ), 14 );
+	assert.ok( fits( { mapped: 14, wide: 14, free: 4, path: false, bridge: false } ) < 14 );
+
+} );
+
+test( 'a bridge drawn in pieces has no gap where it bends', () => {
+
+	const city = town( [ deck( [ - 200, 0, 0, 0 ] ), deck( [ 0, 0, 180, 90 ] ) ] );
+	const on = drawn( city );
+	// All across the bend, out to just inside its outer edge.
+	for ( const [ x, y ] of [ [ 0, 0 ], [ 1, - 5.4 ], [ 0.3, - 5.4 ], [ 2, - 5 ], [ - 1, 5 ] ] ) assert.ok( on( x, y, 20 ), `a hole at ${ x }, ${ y }` );
+	assert.deepEqual( faults( city, on ).open, [] );
+
+} );
+
+test( 'a walkway beside a bridge is as high as its road', () => {
+
+	const { heights } = deckHeights( [
+		way( [ [ - 700, 0 ], [ - 400, 0 ] ] ), bridge( [ [ - 400, 0 ], [ 400, 0 ] ] ), way( [ [ 400, 0 ], [ 700, 0 ] ] ),
+		bridge( [ [ - 400, 9 ], [ 400, 9 ] ], { path: true, width: 3 } ),
+		way( [ [ 0, - 200 ], [ 0, 200 ] ] ),
+	], flat );
+	assert.ok( Math.abs( heightAt( heights[ 1 ], 0, 0 ) - heightAt( heights[ 3 ], 0, 9 ) ) < 1, `${ heightAt( heights[ 1 ], 0, 0 ) } and ${ heightAt( heights[ 3 ], 0, 9 ) }` );
+
+} );
+
+test( 'a bridge\'s tower stands over its lanes and not in them', () => {
+
+	// A stone tower 60 m high right across two carriageways, as the map holds Brooklyn's.
+	const tower = [ square( - 5, - 20, 5, 20 ), 0, 600, '#a08a6a', 0 ];
+	const city = town( [ deck( [ - 200, - 8, 200, - 8 ] ), deck( [ - 200, 8, 200, 8 ] ) ], [ tower ] );
+	const { wall, edge } = walled( city );
+	assert.deepEqual( [ wall, edge ], [ [], [] ] );
+	// It's still there over them, and between them.
+	assert.equal( walled( town( [ deck( [ - 200, - 8, 200, - 8 ], 12, 50 ) ], [ tower ] ) ).wall.length, 0 );
+	const gates = deckGates( city.roads, () => 5 ), ring = [ [ - 5, - 20 ], [ - 5, 20 ], [ 5, 20 ], [ 5, - 20 ] ].map( ( [ x, y ] ) => ( { x, y } ) );
+	const { ways } = gates( ring, 3.5, 65, true );
+	assert.equal( ways.length, 2 );
+	const left = wallAround( 3.5, 65, wallOpenings( [ - 5, - 20 ], [ - 5, 20 ], ways ) );
+	const stands = ( y, h ) => left.some( ( [ t0, t1, b, t ] ) => ( y + 20 ) / 40 > t0 && ( y + 20 ) / 40 < t1 && h > b && h < t );
+	assert.ok( ! stands( 8, 22 ) && ! stands( - 8, 30 ) && ! stands( 13, 22 ) );
+	assert.ok( stands( 0, 22 ) && stands( 18, 22 ) && stands( 8, 60 ) && stands( 8, 10 ) );
+	assert.equal( gateLining( ring, ways ).length, 6 );
+
+} );
+
+test( 'a low building under a viaduct is kept under it, and a car park\'s ramp opens nothing', () => {
+
+	const gates = deckGates( [ deck( [ - 200, 0, 200, 0 ] ) ], () => 5 ), ring = [ [ - 5, - 20 ], [ - 5, 20 ], [ 5, 20 ], [ 5, - 20 ] ].map( ( [ x, y ] ) => ( { x, y } ) );
+	const { top } = gates( ring, 3.5, 22 );
+	assert.ok( top < 19 && top > 17 );
+	assert.equal( gates( ring, 3.5, 15 ), null );
+	assert.equal( gates( ring, 30, 60 ), null );
+	assert.equal( deckGates( [ deck( [ - 200, 0, 0, 0 ] ) ], () => 5 )( ring, 3.5, 60 ), null );
+	// A street on the ground never cut a building.
+	assert.equal( deckGates( [ deck( [ - 200, 0, 200, 0 ], 12, 5 ) ], () => 5 )( ring, 3.5, 60 ), null );
+
+} );
+
+test( 'a footway up in the air that nothing leads to is left out', () => {
+
+	const walk = ( line, high = 200 ) => [ line.map( v => v * 10 ), 2.5, 'path', Array( line.length / 2 ).fill( high ) ];
+	const climb = [ walk( [ 0, 0, 0, 50 ] ), walk( [ 0, 50, 30, 50 ] ) ], joined = [ walk( [ 100, 0, 100, 50 ] ), walk( [ 100, 50, 130, 50 ] ) ], out = walk( [ 400, 0, 499, 0 ] ), between = walk( [ - 200, 200, - 200, 230 ] );
+	assert.deepEqual( strays( [ ...climb, ...joined, out, between, deck( [ - 300, 20, 499, 20 ] ), [ [ 1300, 500, 2000, 500 ], 8, 'minor' ] ], 500 ), climb );
+
+} );
+
+test( 'a bridge\'s pylons stand on a block no higher than where they start', () => {
+
+	const box = ( x0, y0, x1, y1 ) => [ [ x0, y0 ], [ x1, y0 ], [ x1, y1 ], [ x0, y1 ] ];
+	const rest = p => leftOver( box( 0, 0, 60, 27 ), { height: 89, ...p }, [ [ box( 0, 0, 10, 27 ), { height: 89, min_height: 59 } ], [ box( 50, 0, 60, 27 ), { height: 89, min_height: 59 } ] ] ).p.height;
+	assert.equal( rest( { '@name': 'Sydney Harbour Bridge - North Pylons' } ), 59 );
+	assert.equal( rest( {} ), 89 );
 
 } );

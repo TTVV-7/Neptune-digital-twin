@@ -1,4 +1,5 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
+import { deckGrid } from './deck-joints.js';
 import { Solid } from './district.js';
 import { whole } from './slices.js';
 
@@ -32,6 +33,7 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 	group.name = 'bridgeworks';
 	const solid = new Solid();
 	const count = { piers: 0, arch: 0, truss: 0, foot: 0, abutments: 0, lamps: 0 }, spots = [], lamps = [];
+	const others = deckGrid( city.roads );
 	const own = ( city.bridges ?? [] ).map( b => b.line ).filter( Boolean );
 	const nearOwn = ( e, n ) => own.some( ( [ x0, y0, x1, y1 ] ) => {
 
@@ -132,7 +134,7 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 					for ( const shift of [ 0, 5, - 5, 9, - 9 ] ) {
 
 						w = where( s + shift );
-						if ( ! under( w.e, w.n, 1.5 ) && ! built( w.e, w.n ) ) break;
+						if ( ! under( w.e, w.n, 1.5 ) && ! built( w.e, w.n ) && ! others.below( w.e, w.n, w.y, index ) ) break;
 						w = null;
 
 					}
@@ -246,6 +248,8 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 				for ( let s = st.s0 + 12; s < st.s1 - 8; s += 34, n ++ ) {
 
 					const w = where( s ), sgn = n % 2 ? 1 : - 1, [ e, nn ] = side( w, sgn * ( half + 0.1 ) ), [ ae, an ] = side( w, sgn * ( half - 1.9 ) );
+					// (Not in the lanes of the carriageway beside it.)
+					if ( others.on( e, nn, w.y, index ) ) continue;
 					solid.box( e, nn, w.y + 0.9, w.y + 9, w.dir, 0.09, 0.09, RAIL );
 					beam( [ e, w.y + 9, nn ], [ ae, w.y + 9.3, an ], 0.1, 0.1, RAIL );
 					solid.box( ae, an, w.y + 9.15, w.y + 9.3, w.dir, 0.35, 0.18, 0xe9e6d8 );
