@@ -154,6 +154,7 @@
     "test:ready-spots": "node --test scripts/test-ready-spots.mjs",
     "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
+    "bridges:check": "node scripts/bridge-holes.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",

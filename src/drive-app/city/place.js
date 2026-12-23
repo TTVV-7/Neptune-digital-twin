@@ -3,6 +3,7 @@ import { ICON_PLACES, partOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
+import { deckGrid } from './deck-joints.js';
 import { inStreet } from './rails.js';
 import { letUnder, planUnderground, underRecord } from './underground.js';
 import { LOOKS_CREDIT, matchLooks, realLooks, spotter } from './real-looks.js';
@@ -169,6 +170,52 @@ function clipRing( ring, x0, y0, x1, y1 ) {
 
 }
 
+// The footways up in the air that nothing leads to: the climb over the arch of Sydney's bridge, a catwalk
+// under a deck. Drawn, they lay across the lanes. (One that runs out of the square may join something there; and
+// one that keeps clear of every bridge's lanes is a walkway between two buildings.)
+export function strays( roads, half ) {
+
+	const walks = roads.filter( ( [ line, , kind, heights ] ) => kind === 'path' && heights && line.length > 3 ), of = new Map(), up = new Map();
+	if ( ! walks.length ) return [];
+	const root = k => { while ( up.get( k ) !== k ) { up.set( k, up.get( up.get( k ) ) ); k = up.get( k ); } return k; };
+	const points = function* ( [ line ] ) { for ( let i = 0; i < line.length; i += 2 ) yield `${ line[ i ] },${ line[ i + 1 ] }`; };
+	for ( const walk of walks ) {
+
+		up.set( walk, walk );
+		for ( const key of points( walk ) ) if ( of.has( key ) ) up.set( root( walk ), root( of.get( key ) ) ); else of.set( key, walk );
+
+	}
+
+	const led = new Set();
+	for ( const road of roads ) if ( ! up.has( road ) ) for ( const key of points( road ) ) if ( of.has( key ) ) led.add( root( of.get( key ) ) );
+	const edge = half * 10 - 20;
+	for ( const walk of walks ) if ( walk[ 0 ].some( v => Math.abs( v ) > edge ) ) led.add( root( walk ) );
+	const decks = deckGrid( roads ), across = new Set();
+	for ( const walk of walks ) if ( ! led.has( root( walk ) ) && ! across.has( root( walk ) ) ) {
+
+		const [ line, , , heights ] = walk;
+		for ( let i = 0; i + 3 < line.length; i += 2 ) for ( const t of [ 0, 0.25, 0.5, 0.75, 1 ] ) if ( decks.among( ( line[ i ] + ( line[ i + 2 ] - line[ i ] ) * t ) / 10, ( line[ i + 1 ] + ( line[ i + 3 ] - line[ i + 1 ] ) * t ) / 10, ( heights[ i / 2 ] + ( heights[ i / 2 + 1 ] - heights[ i / 2 ] ) * t ) / 10 ) ) across.add( root( walk ) );
+
+	}
+
+	return walks.filter( walk => across.has( root( walk ) ) );
+
+}
+
+// How wide a piece of street is drawn (m): as the map has its kind (`mapped`) or the city measured it (`wide`),
+// or what the nearest wall, `free` m from its middle, leaves. A bridge keeps its width all the way over: its
+// towers are buildings on the map, and squeezed between them the Golden Gate's roadway was 3 m of 14, open to
+// the water either side.
+export function fits( { mapped, wide = mapped, free, path = false, bridge = false } ) {
+
+	if ( bridge ) return mapped;
+	if ( path ) return Math.max( 1.4, Math.min( mapped, 2 * ( free - 0.2 ) ) );
+	if ( wide >= 6 && wide / 2 + 2.7 > free ) return 2 * ( free - 2.7 ) >= 6 ? Math.floor( 2 * ( free - 2.7 ) * 2 ) / 2 : Math.max( 3, Math.min( 5.5, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
+	if ( mapped < 6 ) return Math.max( 3, Math.min( mapped, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
+	return wide;
+
+}
+
 // A line cut to a box: its pieces inside.
 function clipLine( line, x0, y0, x1, y1 ) {
 
@@ -226,6 +273,9 @@ export function heightOf( p ) {
 
 }
 
+// Whether a building, or a part of one, is a bridge's tower or pier.
+const ofBridge = p => /^bridge/.test( p.class ?? '' ) || /\b(pylon|anchorage)s?\b/i.test( p[ '@name' ] ?? '' );
+
 // A building mapped as parts is drawn as its parts, but mappers often draw only some of it that way: a
 // tower's lift room, or two towers and not the three floors they stand on. What to draw of the
 // whole outline then ({ ring, p, under: whether parts stand up out of it }), or null where its
@@ -256,6 +306,9 @@ export function leftOver( ring, p, parts ) {
 	const said = heightOf( p );
 	let top = said;
 	if ( said === null ? tops.length : share < 0.7 && said > 20 && said >= highest * 0.8 ) top = Math.min( 14, ...tops );
+	// (A bridge's pylons rise off one block, as Sydney's do: it's as high as where they start.)
+	const starts = parts.map( ( [ , q ] ) => base( q ) );
+	if ( top !== null && ofBridge( p ) && Math.min( ...starts ) > 4 ) top = Math.min( top, ...starts );
 	const rest = { ...p, height: top ?? undefined, num_floors: undefined };
 	if ( top !== null && top < highest ) delete rest.roof_shape;
 	// (A hand's width inside its outline: a part's wall along the same line isn't fought over.)
@@ -1105,6 +1158,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	};
 
+	throughTowers();
 	for ( const [ type, line, p, flags ] of segments ) {
 
 		if ( type === 2 && p.subtype === 'rail' ) {
@@ -1151,11 +1205,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const survey = path || bridge || ! SURVEYED.has( kind ) ? null : surveyOf( piece );
 			let wide = mapped;
 			if ( survey ) { wide = Math.round( Math.min( 34, Math.max( 6, survey.line.width ) ) * 2 ) / 2; if ( Math.abs( wide - last ) < 1.1 ) wide = last; last = wide; }
-			const free = room( piece );
-			width = wide;
-			if ( path ) width = Math.max( 1.4, Math.min( mapped, 2 * ( free - 0.2 ) ) );
-			else if ( wide >= 6 && wide / 2 + 2.7 > free ) width = 2 * ( free - 2.7 ) >= 6 ? Math.floor( 2 * ( free - 2.7 ) * 2 ) / 2 : Math.max( 3, Math.min( 5.5, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
-			else if ( mapped < 6 ) width = Math.max( 3, Math.min( mapped, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
+			width = fits( { mapped, wide, free: room( piece ), path, bridge } );
 
 			let length = 0;
 			for ( let i = 1; i < piece.length; i ++ ) length += Math.hypot( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] );
@@ -1476,6 +1526,35 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// The map calls the few metres of road under a bridge tower's arch (Tower Bridge's, the Queensboro's, one
+	// at the end of the Charles Bridge) a tunnel, and a tunnel is dug under the ground: it left a gap in the
+	// deck there, over the river. One no longer than that which meets a bridge is part of it where a bridge
+	// goes on at its other end, and the street up to it where none does.
+	function throughTowers() {
+
+		const kindOf = ( [ type, , p, flags ] ) => type !== 2 || p.subtype !== 'road' ? null : ( flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5 ) ? 'tunnel' : ( flags ? flags.bridge : share( p.road_flags, 'is_bridge' ) > 0.3 ) ? 'bridge' : null;
+		const keyOf = ( x, y ) => Math.round( x / 2 ) * 1048576 + Math.round( y / 2 ), ends = new Set(), met = ( [ x, y ] ) => { for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) if ( ends.has( ( Math.round( x / 2 ) + i ) * 1048576 + Math.round( y / 2 ) + j ) ) return true; return false; };
+		const short = [];
+		for ( const s of segments ) {
+
+			const kind = kindOf( s ), line = s[ 1 ];
+			if ( kind === 'bridge' ) for ( const [ x, y ] of [ line[ 0 ], line[ line.length - 1 ] ] ) ends.add( keyOf( x, y ) );
+			if ( kind !== 'tunnel' || ( levelOf( s[ 2 ], s[ 3 ]?.mid ?? 0.5 ) ?? 0 ) < 0 ) continue;
+			let length = 0;
+			for ( let i = 1; i < line.length; i ++ ) length += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
+			if ( length <= 40 ) short.push( s );
+
+		}
+
+		for ( const s of short ) {
+
+			const line = s[ 1 ], at = [ line[ 0 ], line[ line.length - 1 ] ].filter( met ).length;
+			if ( at ) s[ 3 ] = { tunnel: false, bridge: at === 2, mid: s[ 3 ]?.mid ?? 0.5 };
+
+		}
+
+	}
+
 	// A bridge that runs on past the map tiles over this square: the next ones along it too, so its
 	// height is worked out from the whole of it, here as in the square next door.
 	async function followBridges() {
@@ -1712,7 +1791,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		for ( const [ entry, { ring, area, top, p } ] of records ) {
 
 			const parent = parents.get( p.building_id ), use = p.class || parent?.class || '';
-			const bridge = /^bridge/.test( use ) || /\b(pylon|anchorage)\b/i.test( `${ p[ '@name' ] ?? '' } ${ parent?.[ '@name' ] ?? '' }` );
+			const bridge = ofBridge( p ) || !! parent && ofBridge( { class: p.class || parent.class, '@name': parent[ '@name' ] } );
 			// (Otherwise only what the map gives no use at all, on a hung bridge's own deck.)
 			if ( ! bridge && ( use || p.subtype || parent?.subtype || area > 1200 || ! suspended.length ) ) continue;
 			const [ x, y ] = middle( ring ), gx = Math.floor( x / C ), gy = Math.floor( y / C );
@@ -1949,6 +2028,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const entrances = [];
 	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && p.class === 'parking_entrance' && inFrame( ...at ) ) entrances.push( [ Math.round( at[ 0 ] * 10 ), Math.round( at[ 1 ] * 10 ), 0 ] );
 	const start = openStart( startSpots, buildings ) ?? { at: [ 0, 0 ], heading: 0 };
+	strays( roads, half ).forEach( road => gone.add( road ) );
 	const standing = gone.size ? roads.filter( road => ! gone.has( road ) ) : roads;
 	// The streets' names, each once, and which of them each road has: one more than its place in the list, 0 for none.
 	if ( kept && street.names ) {
