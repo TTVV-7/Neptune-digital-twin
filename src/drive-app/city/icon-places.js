@@ -93,10 +93,10 @@ export const ICON_PLACES = [
 	// Mumbai and Delhi (models: scripts/blender/india.py).
 	{ id: 'gateway-of-india', lat: 18.921963, lon: 72.83456, reach: 26, heading: 322, size: [ 28, 52 ], clear: [ - 14, - 26, 14, 26 ], stand: [ 82, - 57 ], open: 14, flat: true },
 	{ id: 'taj-mahal-palace', lat: 18.921907, lon: 72.833086, reach: 79, heading: 23, size: [ 158, 78 ], clear: [ - 78, - 39, 78, 39 ], stand: [ 0, 95, - 35, 25 ], open: 14 },
-	{ id: 'csmt', lat: 18.939956, lon: 72.836319, reach: 60, heading: 263, size: [ 100, 120 ], clear: [ - 60, - 58, 40, 58 ], stand: [ 105, - 10, 20, 0 ], open: 14 },
+	{ id: 'csmt', lat: 18.939956, lon: 72.836319, reach: 60, heading: 263, size: [ 100, 120 ], clear: [ - 60, - 58, 40, 58 ], stand: [ 62, - 136, 12, 8 ], open: 14 },
 	{ id: 'bmc-building', lat: 18.940598, lon: 72.834306, far: 110, reach: 48, heading: 148, size: [ 90, 96 ], clear: [ - 50, - 46, 36, 46 ], stand: [ 110, 8 ] },
 	{ id: 'rajabai-tower', lat: 18.929661, lon: 72.830037, far: 95, reach: 24, heading: 270, size: [ 40, 48 ], clear: [ - 34, - 17, 7, 32 ], stand: [ 37, - 95, 0, 0 ] },
-	{ id: 'csmvs-museum', lat: 18.926879, lon: 72.832658, reach: 40, heading: 39, size: [ 48, 80 ], clear: [ - 22, - 40, 24, 40 ], stand: [ 91, - 8 ], open: 14 },
+	{ id: 'csmvs-museum', lat: 18.926879, lon: 72.832658, reach: 40, heading: 39, size: [ 48, 80 ], clear: [ - 22, - 40, 24, 40 ], stand: [ 62, 103, 6, 0 ], open: 14 },
 	{ id: 'antilia', lat: 18.968091, lon: 72.809582, far: 110, reach: 30, heading: 29, size: [ 60, 56 ], clear: [ - 30, - 28, 30, 28 ], stand: [ - 100, 48 ] },
 	{ id: 'haji-ali', lat: 18.982749, lon: 72.808878, far: 300, reach: 43, heading: 0, size: [ 86, 64 ], clear: [ - 44, - 33, 44, 33 ] },
 	{ id: 'india-gate', lat: 28.612932, lon: 77.229491, reach: 17, heading: 271, size: [ 19, 34 ], clear: [ - 12, - 17, 12, 17 ], stand: [ 150, 5 ], open: 16, flat: true },

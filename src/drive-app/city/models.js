@@ -11,7 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
-import { european } from './regions.js';
+import { european, indian } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -49,11 +49,13 @@ export const parkedAs = ( e, n, region ) => {
 
 	const roll = hash( e * 1.7, n ), cabs = CABS[ region ] ?? 0.012;
 	if ( european( region ) ) return region === 'london' && roll < cabs ? 'blackcab' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
+	// (India's: autos waiting along the kerb, and Mumbai's taxis.)
+	if ( indian( region ) ) return roll < 0.17 ? 'auto' : roll < ( region === 'mumbai' ? 0.3 : 0.2 ) ? 'kaalipeeli' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
 
 };
 // The buses standing at their stops, where a city has buses of its own: one stop in so many has one in.
-const BUSES = { london: [ 'doubledecker', 0.3 ] };
+const BUSES = { london: [ 'doubledecker', 0.3 ], mumbai: [ 'doubledecker', 0.2 ] };
 
 // Within this of the camera (m) a model is its close-up one (kit/street-near.glb: far more of its
 // shape, in its own materials and pictures), on a computer; a phone keeps the plain ones.

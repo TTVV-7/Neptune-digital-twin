@@ -131,6 +131,46 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x86a052, green: 0x6fa54a, dry: 0.12 },
 	};
+	// Mumbai: rain trees and banyans over the older streets, coconut palms along the sea, ashokas by the gates; dusty ground.
+	if ( regionAt( lat, lon ) === 'mumbai' ) return {
+		name: 'Mumbai',
+		street: [ [ 'oak', 0.3 ], [ 'banyan', 0.2 ], [ 'ashoka', 0.2 ], [ 'coconut', 0.24 ], [ 'olive', 0.06 ] ],
+		park: [ [ 'banyan', 0.24 ], [ 'oak', 0.26 ], [ 'coconut', 0.24 ], [ 'royal', 0.12 ], [ 'ashoka', 0.14 ] ],
+		forest: [ [ 'oak', 0.3 ], [ 'banyan', 0.2 ], [ 'coconut', 0.25 ], [ 'maple', 0.25 ] ],
+		each: { park: 300, forest: 120, shrub: 60 }, forests: [], gap: 16, bare: 0.62, small: 0.66, under: 0.25,
+		avenues: [
+			// (Marine Drive and Chowpatty: palms along the sea. The Oval: royal palms. D N Road: hardly a tree before its arcades.)
+			{ line: [ 18.9270, 72.8222, 18.9340, 72.8232, 18.9430, 72.8234, 18.9510, 72.8195, 18.9548, 72.8140 ], reach: 34, street: [ [ 'coconut', 0.85 ], [ 'royal', 0.15 ] ] },
+			{ line: [ 18.9345, 72.8296, 18.9262, 72.8283 ], reach: 60, street: [ [ 'royal', 0.8 ], [ 'oak', 0.2 ] ] },
+			{ line: [ 18.9400, 72.8352, 18.9328, 72.8333, 18.9250, 72.8318 ], reach: 26, street: [ [ 'coconut', 0.6 ], [ 'ashoka', 0.4 ] ] },
+			{ line: [ 19.0330, 72.8190, 19.0560, 72.8220, 19.1000, 72.8260 ], reach: 60, street: [ [ 'coconut', 0.8 ], [ 'oak', 0.2 ] ] },
+		],
+		ground: { yard: 0x9c9270, green: 0x86a052, dry: 0.4 },
+	};
+	// Delhi: neems and jamuns in rows along New Delhi's avenues, ashokas by the gates, a pipal here and there; none in the old city's lanes. Its earth is pale and its grass half dry.
+	if ( regionAt( lat, lon ) === 'delhi' ) return {
+		name: 'Delhi',
+		street: [ [ 'oak', 0.3 ], [ 'olive', 0.26 ], [ 'ashoka', 0.24 ], [ 'banyan', 0.12 ], [ 'maple', 0.08 ] ],
+		park: [ [ 'oak', 0.3 ], [ 'olive', 0.22 ], [ 'banyan', 0.18 ], [ 'ashoka', 0.2 ], [ 'palm', 0.1 ] ],
+		forest: [ [ 'olive', 0.4 ], [ 'oak', 0.35 ], [ 'maple', 0.25 ] ],
+		each: { park: 340, forest: 130, shrub: 60 }, forests: [], gap: 15, bare: 0.55, small: 0.68, under: 0.25,
+		avenues: [
+			// (Kartavya Path's jamuns, the roads round Raisina and the India Gate's circle; Chandni Chowk with next to none.)
+			{ line: [ 28.6143, 77.2045, 28.6129, 77.2295 ], reach: 95, street: [ [ 'oak', 0.75 ], [ 'banyan', 0.25 ] ] },
+			{ line: [ 28.6562, 77.2410, 28.6562, 77.2230 ], reach: 40, street: [ [ 'ashoka', 0.8 ], [ 'olive', 0.2 ] ] },
+			{ line: [ 28.6350, 77.2150, 28.6350, 77.2240 ], reach: 330, street: [ [ 'ashoka', 0.5 ], [ 'oak', 0.5 ] ] },
+		],
+		ground: { yard: 0xa89a74, green: 0x8fa058, dry: 0.55 },
+	};
+	// The rest of India's towns, from the Himalaya's foot to the south: figs, ashokas and neems, coconuts where it's wet.
+	if ( regionAt( lat, lon ) === 'india' && ! high ) return {
+		name: 'India',
+		street: [ [ 'oak', 0.3 ], [ 'ashoka', 0.22 ], [ 'banyan', 0.16 ], [ 'olive', 0.12 ], [ 'coconut', lat < 20 ? 0.2 : 0.04 ], [ 'maple', lat < 20 ? 0 : 0.16 ] ],
+		park: [ [ 'banyan', 0.22 ], [ 'oak', lat < 20 ? 0.25 : 0.4 ], [ 'ashoka', 0.2 ], [ 'coconut', lat < 20 ? 0.23 : 0.03 ], [ 'olive', lat < 20 ? 0.1 : 0.15 ] ],
+		forest: [ [ 'oak', 0.35 ], [ 'banyan', 0.2 ], [ 'maple', 0.3 ], [ 'olive', 0.15 ] ],
+		each: { park: 300, forest: 120 }, forests: [], gap: 16, bare: 0.55, small: 0.7, under: 0.25,
+		ground: { yard: 0xa39872, green: 0x88a054, dry: 0.45 },
+	};
 	// London: planes above all, limes and maples, a cherry here and there; no conifers to speak of. Great planes line the Embankment and the Mall.
 	if ( regionAt( lat, lon ) === 'london' ) return {
 		name: 'London',

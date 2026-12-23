@@ -12,7 +12,7 @@ const TAU = Math.PI * 2;
 // Flat places in the picture, for a colour: [ part, x, y ].
 const SKIN = {
 	paint: [ PAINT, 1290, 805 ], black: [ PLAIN, 300, 1400 ], white: [ PLAIN, 1330, 1800 ], orange: [ PLAIN, 1240, 1420 ], silver: [ PLAIN, 600, 1660 ],
-	glass: [ GLASS, 300, 1400 ],
+	glass: [ GLASS, 300, 1400 ], yellow: [ PLAIN, 12, 1728 ],
 };
 // Pieces of it, by their left, top, right and bottom as they're to be seen (its words are stored upside down).
 const PIECE = {
@@ -22,7 +22,8 @@ const PIECE = {
 // The wheels in it: [ the middle, as far out as the tyre's black ].
 const WHEEL = { cab: [ 1691, 2460, 80 ], bus: [ 1947, 2460, 80 ] };
 
-class Shape {
+// (And fleet-indian.js's.)
+export class Shape {
 
 	constructor() { this.list = []; this.wheels = []; }
 
@@ -150,9 +151,9 @@ class Shape {
 
 }
 
-const mix = ( a, b, t ) => a + ( b - a ) * t;
+export const mix = ( a, b, t ) => a + ( b - a ) * t;
 // Between a table's rows (its first number falling), all their other numbers.
-const between = ( table, z ) => {
+export const between = ( table, z ) => {
 
 	let i = 0;
 	while ( i + 2 < table.length && z < table[ i + 1 ][ 0 ] ) i ++;
@@ -163,8 +164,8 @@ const between = ( table, z ) => {
 
 // A ring level with the ground: an oblong with its corners rounded, from the middle of its front round
 // by its left. Its squares' names: 'front', 'corner', 'side', 'tail' and 'back', for what's what.
-const ringNames = ( bend, along ) => [ 'front', ...Array( bend ).fill( 'corner' ), ...Array( along.length + 1 ).fill( 'side' ), ...Array( bend ).fill( 'tail' ), 'back' ];
-const ring = ( y, w, front, back, rf, rb, bend, along ) => {
+export const ringNames = ( bend, along ) => [ 'front', ...Array( bend ).fill( 'corner' ), ...Array( along.length + 1 ).fill( 'side' ), ...Array( bend ).fill( 'tail' ), 'back' ];
+export const ring = ( y, w, front, back, rf, rb, bend, along ) => {
 
 	const half = [ [ 0, front ] ];
 	for ( let i = 0; i <= bend; i ++ ) { const a = i / bend * Math.PI / 2; half.push( [ w - rf + Math.sin( a ) * rf, front - rf + Math.cos( a ) * rf ] ); }
@@ -175,7 +176,7 @@ const ring = ( y, w, front, back, rf, rb, bend, along ) => {
 
 };
 
-const both = names => [ ...names, ...[ ...names ].reverse() ];
+export const both = names => [ ...names, ...[ ...names ].reverse() ];
 
 // --- the black cab ---------------------------------------------------------------------------------
 // Upright and rounded: a tall roof, wings below its bonnet, round lamps, the lit sign over the windscreen.

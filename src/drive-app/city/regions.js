@@ -542,4 +542,6 @@ export function pullIn( ring, by ) {
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
 const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|aegean)$/;
+/** One of India's: the country's own look, or one of its cities'. */
+export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
 export const european = region => EUROPE.test( region ?? '' );

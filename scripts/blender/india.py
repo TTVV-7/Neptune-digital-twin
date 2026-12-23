@@ -213,9 +213,9 @@ def taj_palace():
     m, trim, tile, pane, dark = stone("tajgrey", 0xB9AFA0), stone("tajwhite", 0xE6DDCB), stone("tajred", 0xA6503A, 0.8), glass(0x4C5B62), shadow()
     floors = [(0, 5.2), (5.2, 9.6), (9.6, 13.8), (13.8, 17.8), (17.8, 21.6)]
     # (The harbour is along +z: heading 23, the front to the south-east.)
-    wing(k, m, trim, pane, tile, -77, 7, 14, 36, floors, 3.6, 5.5)
-    wing(k, m, trim, pane, tile, -77, -56, -38, 14, floors, 3.6, 5.5, (1, 2, 3))
-    wing(k, m, trim, pane, tile, -14, 7, -10, 14, floors, 3.6, 5.5, (0, 3))
+    wing(k, m, trim, pane, tile, -77, 7, 14, 36, floors, 5.2, 5.5)
+    wing(k, m, trim, pane, tile, -77, -56, -38, 14, floors, 5.2, 5.5, (1, 2, 3))
+    wing(k, m, trim, pane, tile, -14, 7, -10, 14, floors, 5.2, 5.5, (0, 3))
     for x in (-66, -52, -42, -28, -18, -4):
         # Bays with their balconies, each under its own little gable.
         k.box(trim, (3.8, 15.6, 1.8), (x, 5.2, 36.6))
@@ -236,8 +236,8 @@ def taj_palace():
     for x, z in ((-74.5, 34), (4.5, 34), (-74.5, -35), (-59, -35)):
         k.turned(m, [(4.0, 0), (4.0, 22.6), (4.5, 23), (4.5, 23.8), (3.8, 24)], 12, (x, 0, z))
         for y in (1.5, 6.3, 10.6, 14.6, 18.6):
-            for i in range(12):
-                t = TAU * (i + 0.5) / 12
+            for i in range(8):
+                t = TAU * (i + 0.5) / 8
                 G = facing(x + math.cos(t) * 3.9, z + math.sin(t) * 3.9, math.cos(t), math.sin(t))
                 k.poly(pane, *[G(s, q, 0.06) for s, q in pointed(0, 0.55, y, y + 1.8, 0.6)])
         dome(k, tile, (x, 23.8, z), 3.9, 5.2, 1.05, 0.08, 14, trim, 2.6)
@@ -247,7 +247,7 @@ def taj_palace():
         x0, x1, z0, z1 = 40, 70, -30, 30
         G = facing(55 + ax * 15, az * 30, ax, az)
         h = 30 if ax else 15
-        n = 14 if ax else 7
+        n = 11 if ax else 6
         k.facade(stone("tajtower", 0xDCD3C2), pane, G, -h, h, 9, top, n, 18, (0.12, 0.17), 0.7)
         niches(k, trim, dark, G, -h, h, 0, 9, n, 0.7, 1.5, 0)
         niches(k, trim, None, G, -h, h, top, top + 5, n, 0.72, 1.0, 0.1)

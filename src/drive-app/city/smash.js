@@ -150,6 +150,14 @@ export const SMASH = {
 	'ny-racks': [ 'Newspaper boxes', 40, 0.9, 0.03 ],
 	'ny-vespas': [ 'Parked scooters', 60, 1.2, 0.05 ],
 	'ny-valet': [ 'Valet stand', 60, 0.6, 0.03 ],
+	// India's (india-kit.js).
+	'ny-thela': [ 'Fruit barrow', 50, 1.05, 0.02 ],
+	'ny-chai': [ 'Tea stall', 60, 1, 0.04 ],
+	'ny-paan': [ 'Paan shop', 80, 0.8, 0.07 ],
+	'ny-bikerow': [ 'Parked motorcycles', 60, 1.1, 0.06 ],
+	'ny-kerbblocks': [ 'Kerb blocks', 40, 1.2, 0.07 ],
+	'ny-barricade': [ 'Barrier', 30, 0.85, 0.02 ],
+	'ny-matka': [ 'Water pots', 40, 0.6, 0.02 ],
 	// London's (london-kit.js).
 	'ny-redbox': [ 'Telephone box', 90, 0.55, 0.08 ],
 	'ny-redboxes': [ 'Telephone boxes', 140, 1.1, 0.12 ],
