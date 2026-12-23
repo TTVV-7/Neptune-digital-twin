@@ -335,3 +335,10 @@ body.touch #drive-ui .ball-help {
 @media ( orientation: portrait ) and ( max-width: 600px ) {
 	body.touch #drive-ui .ball-goal.count { top: 57%; }
 }
+
+/* A goal's replay (hud.replaying): REPLAY small and up out of the way. */
+#drive-ui .ball-goal.replay b { font-size: 30px; letter-spacing: 0.14em; }
+
+#drive-ui .ball-goal.replay { top: 24%; animation: none; }
+
+body.touch #drive-ui .ball-goal.replay { top: 40%; }

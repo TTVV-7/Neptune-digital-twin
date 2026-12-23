@@ -9041,10 +9041,33 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   rounded box for the hall, unioned with a rounded box for each goal), so the car, the ball and the
   camera all use the same surface and its normal (`inward`). It's level (Tom: "it should be flat"):
   its floor is put at the highest ground under it (`put` samples 17 × 21 heights), on a concrete
-  foundation down to the lowest. Its look: a dark floor with our own markings (halves tinted teal
-  ahead and amber behind, a halfway line, a middle circle, a box before each goal, a fine grid),
-  dark steel ramps, a lit band round the top of the ramps in each half's colour, and faint glass
-  walls and ceiling on a frame of lines.
+  foundation down to the lowest. Its look is "The ball hall's look" below.
+- **The ball hall's look** (since 2026-12-23; Tom: "you could do a lot better with those 3
+  minigames. Even just the graphics"; it was a near-black floor in an empty grey box): a floodlit
+  ice stadium, our own design. `ball-hall.js` draws it over the arena's own surfaces and decides
+  nothing about play. The ice is one shader: frost and skate cuts from one 512 px picture made in the
+  page, markings worked out (crisp however near), each half washed in its colour, and what it mirrors
+  worked out too (`lit`: where a ray off it meets the hall, and what's lit there: lamps, boards, the
+  goal's mouth, the ball), so there's no reflection pass. The cars' and the ball's shade are in it as
+  well (`shadeAt`), so they lie right on the bends and walls. Behind the glass are 15 rows of stands
+  (every other one of the upper rows' people left out on a phone), each person a cell of the crowd's
+  shader; they jump for a goal at their end, and half rise when the ball's near one or in the last ten
+  seconds (`cheer`, `tense`). Words run round on the boards at the foot of the glass, screens over the
+  goals show the score and clock, lamps hang on trusses under a glass roof with the stars over it, and
+  the glass lights up in a honeycomb where the ball or your car is close to it. Where the hall and a
+  goal's box meet, each cuts the other pixel by pixel (`inHall`, `inGoals`), so the join is clean. The
+  hall is 33 m wider all round than the arena (`HALL.out`), and so are its collider and Exit arena's
+  spot. `ball-gear.js` has the rest: the ball brighter, its seams lit in the colour of whoever touched
+  it last; the rival's car (the cyber muscle in amber, `scripts/pack-ceres-rival.mjs`: 29,000 of its
+  103,000 triangles, and its glass made plain, since real see-through glass has the whole view drawn
+  twice); the pads, all in three draws; and ice shaved up by sliding tyres. The tyres leave cuts in the
+  ice rather than tracks in Ceres's dust (`driver.arena.surface`). In a phone-size view it costs about
+  what the old hall did (5 % more time a frame in the test browser).
+- **Your goals are seen again** (`ball-replay.js`, 2026-12-23): 1.3 s after a goal of yours, the last
+  3 s before it at 0.8 speed from beside that goal, then the kickoff; a jump pressed in it skips it.
+  Not for the rival's goals, nor for a visitor asking for less motion. **The crowd's heard**
+  (`crowdSound` in `ball-fx.js`): a murmur that swells to a roar, at the ride's sound volume and off
+  with it.
 - **In and out** by buttons, never doors (Tom: "there should just be a button to exit"): the chip's
   **Exit arena** (or G) puts the car down outside beside a long side, facing away
   (`driver.moveBy`); outside on Ceres the chip shows how far the arena is and **Enter arena**, which

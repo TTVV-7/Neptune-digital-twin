@@ -1,11 +1,15 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, OctahedronGeometry, RingGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Points, PointsMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, SphereGeometry, TubeGeometry, Vector3 } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, DoubleSide, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Points, PointsMaterial, Quaternion, SphereGeometry, TubeGeometry, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
 import { ARENA, BALL, CAR, GOAL, LINE, blast, clearOf, depth, flipped, goalIn, headedFor, hit, inward, kickoff, landing, newCamera, newCar, newPads, stepBall, stepCamera, stepCar, stepPads, vec } from './ball-arena.js';
-import { createBallFx, hitSound, wallSound } from './ball-fx.js';
+import { createBallFx, crowdSound, hitSound, wallSound } from './ball-fx.js';
+import { createShavings, dressBall, dressPads, dressRival } from './ball-gear.js';
+import { HALL, TEAMS, createBallHall } from './ball-hall.js';
 import { ASSIST, MATCH, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, stepRival, tickMatch } from './ball-match.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
+import { REPLAY, createReplay } from './ball-replay.js';
+import { engineSoundOn, engineVolume } from './engine-sound.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
 
@@ -29,13 +33,14 @@ import { WORLDS } from './worlds.js';
 // (kept in this browser). Leaving the arena ends the match; coming in starts one.
 
 export const BALL_FILE = 'rides/ceres-ball.glb';
+const RIVAL_FILE = 'rides/ceres-rival.glb';
 const KEY = 'world-drive.ball-longest';
 const CAM_KEY = 'world-drive.ball-cam';
 const RIVAL_KEY = 'world-drive.ball-rival';
 // Where the car starts: this far behind the ball, facing it.
 const KICKOFF_BACK = 40;
 // Put down outside by Exit arena: this far out from a long side, facing away.
-const OUT = 24;
+const OUT = Math.ceil( HALL.out ) + 8;
 // How fast (1/s) the car's model turns after the car (a landing's snap onto its wheels eased).
 const POSE_EASE = 24;
 const _v = new Vector3();
@@ -47,31 +52,25 @@ const _x = new Vector3();
 const _y = new Vector3();
 const _z = new Vector3();
 
-let loading = null;
-function loadBall() {
+const loading = new Map();
+function loadModel( file ) {
 
-	loading ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder )
-		.loadAsync( new URL( `/${ BALL_FILE }`, document.baseURI ).href )
+	if ( ! loading.has( file ) ) loading.set( file, new GLTFLoader().setMeshoptDecoder( MeshoptDecoder )
+		.loadAsync( new URL( `/${ file }`, document.baseURI ).href )
 		.then( gltf => {
 
-			gltf.scene.traverse( o => {
-
-				if ( ! o.isMesh ) return;
-				o.castShadow = true;
-				// (Not something a car's rays stand on.)
-				o.raycast = () => {};
-
-			} );
+			// (Not something a car's rays stand on.)
+			gltf.scene.traverse( o => { o.raycast = () => {}; } );
 			return gltf.scene;
 
 		} )
 		.catch( error => {
 
-			loading = null;
+			loading.delete( file );
 			throw error;
 
-		} );
-	return loading;
+		} ) );
+	return loading.get( file );
 
 }
 
@@ -197,6 +196,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// The Driver hands the car to these while it's inside (see updateArena in drive.js).
 	const hooks = {
 		on: false,
+		// (Its ice: the tyres leave cuts, not tracks in Ceres's dust.)
+		surface: { trackLife: 25, skid: true },
 		keys: [ 'KeyB', 'KeyQ', 'KeyE', 'KeyX' ],
 		drive,
 		camera: placeCamera,
@@ -211,6 +212,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		},
 	};
+	// The light in the ball's seams: white at the kickoff, then whoever's touched it last's.
+	const glow = GLOW.clone();
+	const glowTo = GLOW.clone();
+	let shavings = null;
+	// Your goal, seen again before the kickoff (ball-replay.js): what's kept of the play, and the
+	// frame of it showing (null: the play itself).
+	const replay = createReplay();
+	let again = null;
+	let skipped = false;
+	let crowd = null;
 	driver.arena = hooks;
 	driver.focusOn = false;
 
@@ -252,9 +263,10 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		match = newMatch( streak );
 		rival = newRival();
 		scored = null;
+		endReplay();
 		ball = kickoff( KICKOFF_BACK ).ball;
 		tally.kick = null;
-		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
+		if ( drawn ) drawn.group.visible = true;
 		car = startCar();
 		pads = newPads();
 		counted = null;
@@ -344,6 +356,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		if ( id === world ) return;
 		remove();
+		crowd?.stop();
+		crowd = null;
 		world = id;
 		fresh = true;
 
@@ -377,7 +391,13 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// Every frame: car { lat, lon, above } while driving on the world (else null).
 	function update( dt, carAt, { paused = false } = {} ) {
 
-		if ( paused ) return;
+		if ( paused ) {
+
+			crowd?.stop();
+			crowd = null;
+			return;
+
+		}
 		dt = Math.min( dt, 0.1 );
 		if ( world !== BALL_WORLD || ! carAt || busy() ) {
 
@@ -412,14 +432,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			hud.goalDone();
 
 		}
-		if ( scored && tally.time - scored.at > GOAL.reset ) restart();
+		if ( scored && tally.time - scored.at > ( scored.again ? replay.until : GOAL.reset ) ) restart();
+		seeAgain();
+		hear();
 		burst?.step( dt );
 		draw( dt );
 		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals, streak, fx: fx?.state ?? null, rival: rivalOn, match: match && { you: match.you, rival: match.rival, clock: clockOf( match ) } } );
 		else {
 
 			const { x, y } = arenaOf( carAt.lat, carAt.lon );
-			const away = Math.max( 0, Math.hypot( Math.max( 0, Math.abs( x ) - ARENA.width / 2 ), Math.max( 0, Math.abs( y ) - ARENA.length / 2 ) ) );
+			const away = Math.max( 0, Math.hypot( Math.max( 0, Math.abs( x ) - ARENA.width / 2 - HALL.out ), Math.max( 0, Math.abs( y ) - ARENA.length / 2 - HALL.out ) ) );
 			hud.show( { inside, away, goals } );
 
 		}
@@ -477,8 +499,17 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( best ) touched( best, bestBefore );
 		if ( car.boosting && ! boosted ) driver.jolt?.( 1.6, 0 );
 		boosted = car.boosting;
+		if ( ! scored && ! held ) replay.keep( tally.time, { ball, car, rival } );
 		afterStep( !! best && best.speed >= 1 );
-		return poseOf( car, dt );
+		// (Skipped with a jump pressed afresh in it.)
+		if ( ! input.jump ) skipped = false;
+		else if ( again && ! skipped ) {
+
+			restart();
+			return poseOf( car );
+
+		} else skipped = true;
+		return poseOf( again?.car ?? car, dt );
 
 	}
 
@@ -526,6 +557,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		if ( tally.time - ( struck.at?.[ mine ] ?? - 1 ) < 0.09 ) return;
 		( struck.at ??= {} )[ mine ] = tally.time;
+		glowTo.setHex( GOAL_COLOURS[ mine ? 0 : 1 ] ).multiplyScalar( 2.4 );
 		fx?.hit( toGroup( met.at, new Vector3() ), met.speed, GOAL_COLOURS[ mine ? 0 : 1 ] );
 		play( on => hitSound( on, met.speed, mine ) );
 		if ( ! mine ) return;
@@ -565,7 +597,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			_q.premultiply( parent.getWorldQuaternion( _qp ).invert() );
 
 		}
-		return { position, quaternion: _q.clone(), speed: vec.dot( it.v, it.f ), vy: it.v[ 2 ], grounded: it.grounded, boosting: it.boosting, tank: ( it.tank ?? CAR.tank ) / CAR.tank };
+		return { position, quaternion: _q.clone(), speed: vec.dot( it.v, it.f ), vy: it.v[ 2 ], grounded: it.grounded, boosting: it.boosting, scrub: 0.18 + 0.82 * scrubOf( it ), tank: ( it.tank ?? CAR.tank ) / CAR.tank };
 
 	}
 
@@ -574,7 +606,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function placeCamera( dt, camera ) {
 
 		if ( ! car || ! built ) return;
-		const { eye, look, up: camUp } = stepCamera( view, car, cam && ball && ! scored ? ball.p : null, Math.min( dt, 0.1 ) );
+		const { eye, look, up: camUp } = again ? besideGoal( dt ) : stepCamera( view, car, cam && ball && ! scored ? ball.p : null, Math.min( dt, 0.1 ) );
 		const { group } = built;
 		group.updateMatrixWorld();
 		const parent = camera.parent;
@@ -586,6 +618,19 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const at = group.localToWorld( toGroup( look, _v ) );
 		if ( parent ) parent.worldToLocal( at );
 		camera.lookAt( at );
+
+	}
+
+	// The replay's camera: up in a corner by the goal it went in, on the side the ball came from,
+	// turning after the ball.
+	const beside = { look: null };
+	function besideGoal( dt ) {
+
+		const { end } = scored;
+		const at = again.ball.p;
+		beside.side ??= replay.at( REPLAY.after + 0.01 )?.ball.p[ 0 ] < 0 ? - 1 : 1;
+		beside.look = beside.look ? vec.add( beside.look, vec.scale( vec.sub( at, beside.look ), 1 - Math.exp( - dt * 7 ) ) ) : [ ...at ];
+		return { eye: [ beside.side * ( GOAL.width / 2 + 12 ), end * ( LINE - 44 ), 9 ], look: beside.look, up: [ 0, 0, 1 ] };
 
 	}
 
@@ -631,6 +676,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function leave() {
 
 		if ( ! inside || ! car ) return;
+		if ( scored ) restart();
 		inside = false;
 		hooks.on = false;
 		arenaButtons( false );
@@ -721,7 +767,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// GOAL.reset s it's back to the kickoff.
 	function goal( end ) {
 
-		scored = { end, at: tally.time };
+		scored = { end, at: tally.time, again: false };
 		// (In a match, the goal behind you is the rival's: nothing for it.)
 		const by = match ? matchGoal( match, end ).by : 'you';
 		if ( by === 'you' ) goals ++;
@@ -730,7 +776,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const pace = Math.round( vec.length( ball.v ) * 3.6 );
 		burst?.remove();
 		burst = ballBurst( built.group, toGroup( ball.p, new Vector3() ), ball.p[ 2 ], colour );
-		if ( drawn ) drawn.group.visible = drawn.shadow.visible = false;
+		if ( drawn ) drawn.group.visible = false;
 		goalSound( end );
 		fx?.clear();
 		// (The cars near it are thrown back.)
@@ -744,11 +790,75 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			stats?.add?.( 'ball', 'goal' );
 
 		}
+		built.hall.cheer( end > 0 ? 0 : 1, 1, by === 'you' ? 'GOAL!' : 'RIVAL SCORES' );
 		if ( match ) hud.banner( by === 'you' ? 'GOAL!' : 'RIVAL SCORES', `You ${ match.you } – ${ match.rival } Rival${ by === 'you' ? ` · ${ pace } km/h · ${ paid }` : '' }`, colour );
 		else hud.banner( 'GOAL!', `${ goals === 1 ? '1 goal' : `${ goals } goals` } · ${ pace } km/h · ${ paid }`, colour );
 		bannerOff = tally.time + 2.4;
 		counted = null;
+		// (Before the ball's stopped: it's seen going in again.)
+		scored.again = by === 'you' && inside && !! driver.motion && replay.worth;
 		ball.v = [ 0, 0, 0 ];
+
+	}
+
+	// The goal seen again: which frame of it, and the ball in once more at its end.
+	function seeAgain() {
+
+		if ( ! scored?.again ) {
+
+			again = null;
+			return;
+
+		}
+		const was = again;
+		again = replay.at( tally.time - scored.at );
+		if ( ! again ) return;
+		if ( ! was ) {
+
+			hud.banner( 'REPLAY', document.body.classList.contains( 'touch' ) ? 'JUMP to skip' : 'Space to skip', 0xffffff );
+			hud.replaying( true );
+			bannerOff = null;
+			shown = null;
+			fx?.clear();
+			if ( drawn ) drawn.group.visible = true;
+
+		}
+		if ( again.done && ! was?.done ) {
+
+			burst?.remove();
+			burst = ballBurst( built.group, toGroup( again.ball.p, new Vector3() ), again.ball.p[ 2 ], GOAL_COLOURS[ scored.end > 0 ? 0 : 1 ] );
+			built.hall.cheer( scored.end > 0 ? 0 : 1, 1 );
+			if ( drawn ) drawn.group.visible = false;
+
+		}
+
+	}
+
+	function endReplay() {
+
+		again = null;
+		Object.assign( beside, { look: null, side: null } );
+		hud.replaying( false );
+		replay.clear();
+
+	}
+
+	// The crowd, heard while the car's in (as loud as the ride's sounds are set, and off with them).
+	function hear() {
+
+		if ( ! inside || ! engineSoundOn() ) {
+
+			crowd?.stop();
+			crowd = null;
+			return;
+
+		}
+		play( on => {
+
+			crowd ??= crowdSound( on );
+			crowd.heard( built.hall.loud, engineVolume() );
+
+		} );
 
 	}
 
@@ -757,7 +867,9 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function restart() {
 
 		scored = null;
+		endReplay();
 		ball = kickoff( KICKOFF_BACK ).ball;
+		glowTo.copy( GLOW );
 		pads = newPads();
 		fx?.clear();
 		if ( inside ) {
@@ -765,7 +877,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			car = startCar();
 
 		}
-		if ( drawn ) drawn.group.visible = drawn.shadow.visible = true;
+		if ( drawn ) drawn.group.visible = true;
 		if ( ! match ) {
 
 			hud.flash( 'Kickoff!' );
@@ -809,8 +921,9 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const middle = { lat, lon, heading };
 		let high = - Infinity;
 		let low = Infinity;
-		const reach = ARENA.length / 2 + GOAL.deep;
-		for ( let x = - ARENA.width / 2; x <= ARENA.width / 2 + 0.1; x += ARENA.width / 16 ) {
+		const reach = ARENA.length / 2 + HALL.out;
+		const wide = ARENA.width / 2 + HALL.out;
+		for ( let x = - wide; x <= wide + 0.1; x += wide / 9 ) {
 
 			for ( let y = - reach; y <= reach + 0.1; y += reach / 10 ) {
 
@@ -839,42 +952,48 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function build() {
 
 		removeBuilt();
-		const group = arenaShape( arena.floor - arena.low + 4 );
+		const hall = arenaShape( arena.floor - arena.low + 4 );
+		const { group } = hall;
 		group.name = 'ball-arena';
 		const lift = arena.floor - ( body.heightAt( arena.lat, arena.lon ) ?? arena.floor );
 		placeOn( body, group, arena.lat, arena.lon, arena.heading, lift );
 		body.group.add( group );
 		// Outside, the car meets a box round all of it (its foundation too).
 		const below = arena.floor - arena.low + 4;
-		const shell = new Mesh( new BoxGeometry( ARENA.width, ARENA.height + below, ARENA.length + GOAL.deep * 2 ), hiddenLook );
+		const shell = new Mesh( new BoxGeometry( ARENA.width + HALL.out * 2, ARENA.height + below, ARENA.length + HALL.out * 2 ), hiddenLook );
 		shell.position.y = ( ARENA.height - below ) / 2;
 		const walls = new Group();
 		walls.add( shell );
 		placeOn( body, walls, arena.lat, arena.lon, arena.heading, lift );
 		colliders.add( walls );
 		body.group.add( colliders );
-		built = { group, walls };
+		built = { group, walls, hall };
 		buildBall();
 		fx = createBallFx( group );
-		padsDrawn = padShapes();
-		for ( const pad of padsDrawn ) group.add( pad.group );
+		padsDrawn = dressPads();
+		group.add( padsDrawn.group );
 		rivalDrawn = rivalShape();
-		group.add( rivalDrawn.group, rivalDrawn.shadow );
+		group.add( rivalDrawn.group );
+		shavings = createShavings( sparkPicture() );
+		group.add( shavings.points );
 
 	}
 
 	function removeBuilt() {
 
 		if ( ! built ) return;
+		built.hall.dispose();
 		for ( const object of [ built.group, built.walls ] ) {
 
 			object.removeFromParent();
 			object.traverse( child => {
 
 				child.geometry?.dispose();
+				if ( child.isInstancedMesh ) child.dispose();
 				if ( child.material && ! child.material.userData.shared ) {
 
 					child.material.map?.dispose();
+					child.material.alphaMap?.dispose();
 					child.material.dispose();
 
 				}
@@ -887,6 +1006,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		drawn = null;
 		fx = null;
 		padsDrawn = null;
+		shavings = null;
 		rivalDrawn = null;
 
 	}
@@ -901,71 +1021,91 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		stand.raycast = () => {};
 		spinner.add( stand );
 		group.add( spinner );
-		const shadow = new Mesh( new CircleGeometry( BALL.radius * 0.95, 32 ).rotateX( - Math.PI / 2 ), new MeshBasicMaterial( { map: blobPicture(), transparent: true, depthWrite: false, color: 0x000000 } ) );
-		shadow.name = 'ceres-ball-shadow';
-		shadow.raycast = () => {};
-		built.group.add( group, shadow );
-		drawn = { group, spinner, stand, shadow };
-		loadBall().then( model => {
+		built.group.add( group );
+		drawn = { group, spinner, stand };
+		loadModel( BALL_FILE ).then( scene => {
 
 			if ( drawn?.group !== group ) return;
 			stand.geometry.dispose();
 			stand.material.dispose();
 			spinner.remove( stand );
-			spinner.add( model.clone() );
+			const model = scene.clone();
+			dressBall( model, glow );
+			spinner.add( model );
 
 		} ).catch( () => {} );
 
 	}
 
+	// How hard a car's tyres cut across the ice (0..1): how fast it goes sideways, on its wheels.
+	function scrubOf( it ) {
+
+		if ( ! it.grounded ) return 0;
+		const across = Math.abs( vec.dot( it.v, vec.cross( it.f, it.u ) ) );
+		return Math.min( 1, Math.max( 0, across - 1.5 ) / 9 );
+
+	}
+
+	// The ice they throw up doing it.
+	function shave( it, dt ) {
+
+		const scrub = scrubOf( it );
+		if ( scrub > 0.12 ) shavings?.throwUp( toGroup( vec.sub( it.p, vec.scale( it.f, 1.4 ) ), new Vector3() ), toGroup( it.v, _v ), scrub, dt );
+
+	}
+
+	// A car as the ice's shade of it wants it.
+	const shadeOf = it => ( { at: toGroup( it.p, new Vector3() ), way: toGroup( it.f, new Vector3() ), up: toGroup( it.u, new Vector3() ), half: it.size ? it.size.half + it.size.radius : 2.6 } );
+
 	// The rival's car where it is, turned as it is (its model eased after it, as yours is).
 	function drawRival( dt ) {
 
 		if ( ! rivalDrawn ) return;
-		const { group, shadow } = rivalDrawn;
-		group.visible = shadow.visible = inside && !! rival;
+		const { group } = rivalDrawn;
+		group.visible = inside && !! rival;
 		if ( ! group.visible ) {
 
 			rivalDrawn.turned = false;
 			return;
 
 		}
-		const right = vec.cross( rival.f, rival.u );
-		_m.makeBasis( toGroup( right, _x ), toGroup( rival.u, _y ), toGroup( vec.scale( rival.f, - 1 ), _z ) );
+		const it = again?.rival ?? rival;
+		const right = vec.cross( it.f, it.u );
+		_m.makeBasis( toGroup( right, _x ), toGroup( it.u, _y ), toGroup( vec.scale( it.f, - 1 ), _z ) );
 		_q.setFromRotationMatrix( _m );
 		if ( rivalDrawn.turned ) group.quaternion.slerp( _q, 1 - Math.exp( - dt * POSE_EASE ) );
 		else group.quaternion.copy( _q );
 		rivalDrawn.turned = true;
-		toGroup( vec.add( rival.p, clearOf( rival.p, rival.f, rival.u ) ), group.position );
-		shadow.position.set( rival.p[ 0 ], 0.07, - rival.p[ 1 ] );
-		shadow.material.opacity = 0.55 / ( 1 + Math.max( 0, rival.p[ 2 ] ) * 0.12 );
-
-	}
-
-	// The pads: lit while they're there, dim while they're away; a big one's orb turning over it.
-	function drawPads( dt ) {
-
-		if ( ! padsDrawn ) return;
-		padsDrawn.forEach( ( shape, i ) => {
-
-			const there = ! ( pads[ i ].wait > 0 );
-			shape.look.opacity = there ? 0.95 : 0.14;
-			if ( ! shape.orb ) return;
-			shape.orb.visible = there;
-			shape.orb.rotation.y += dt * 1.6;
-			shape.orb.position.y = 2.3 + Math.sin( tally.time * 2.2 + i ) * 0.25;
-
-		} );
+		toGroup( vec.add( it.p, clearOf( it.p, it.f, it.u ) ), group.position );
+		const pace = vec.dot( it.v, it.f );
+		for ( const wheel of rivalDrawn.wheels ) wheel.spin.rotation.x -= pace / wheel.radius * dt;
+		shave( it, dt );
 
 	}
 
 	function draw( dt ) {
 
 		drawRival( dt );
-		drawPads( dt );
+		padsDrawn?.step( i => ! ( pads[ i ].wait > 0 ), tally.time, dt );
+		if ( inside && car ) shave( again?.car ?? car, dt );
+		shavings?.step( dt );
+		glow.lerp( glowTo, 1 - Math.exp( - dt * 8 ) );
 		if ( ! drawn || ! ball ) return;
-		const { group, spinner, shadow } = drawn;
-		toGroup( ball.p, group.position );
+		const { group, spinner } = drawn;
+		// (In a replay, the ball as it was.)
+		const it = again?.ball ?? ball;
+		toGroup( it.p, group.position );
+		// (The crowd's up on its feet for the last ten seconds, and when the ball's near a goal.)
+		const last = match?.phase === 'play' && match.left < 10 ? 0.5 : 0;
+		const close = ball && ! scored ? Math.max( 0, Math.abs( ball.p[ 1 ] ) - LINE * 0.72 ) / LINE : 0;
+		built.hall.update( dt, {
+			ball: ball && ( ! scored || ( again && ! again.done ) ) && drawn ? drawn.group.position : null,
+			ballSize: BALL.radius,
+			car: inside && car ? toGroup( ( again?.car ?? car ).p, _x ) : null,
+			cars: [ inside && car ? shadeOf( again?.car ?? car ) : null, inside && rival ? shadeOf( again?.rival ?? rival ) : null ],
+			match: match ? { you: match.you, rival: match.rival, clock: clockOf( match ) } : { you: goals, rival: null, clock: '' },
+			tense: Math.max( last, Math.min( 0.5, close * 1.6 ) ),
+		} );
 		// (Where it lands: worked out ten times a second, not every frame.)
 		if ( ! inside || scored ) fall = null;
 		else if ( tally.time - fallAt > 0.1 || tally.time < fallAt ) {
@@ -974,13 +1114,13 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			fall = landing( ball );
 
 		} else if ( fall ) fall.wait = Math.max( 0, fall.wait - dt );
-		fx?.step( dt, inside && ! scored ? { at: group.position, speed: vec.length( ball.v ) } : null, fall && { x: fall.x, z: - fall.y, wait: fall.wait }, driver.camera );
+		fx?.step( dt, inside && ( ! scored || ( again && ! again.done ) ) ? { at: group.position, speed: vec.length( it.v ) } : null, fall && { x: fall.x, z: - fall.y, wait: fall.wait }, driver.camera );
 		// Rolling on whatever it's against (the floor, a wall, the ceiling): turned about the axis
 		// across its way there; off everything, spinning on as it was.
-		if ( depth( ball.p ) < BALL.radius + 0.3 ) {
+		if ( depth( it.p ) < BALL.radius + 0.3 ) {
 
-			const n = inward( ball.p );
-			const along = vec.sub( ball.v, vec.scale( n, vec.dot( ball.v, n ) ) );
+			const n = inward( it.p );
+			const along = vec.sub( it.v, vec.scale( n, vec.dot( it.v, n ) ) );
 			const speed = vec.length( along );
 			if ( speed > 0.01 ) {
 
@@ -991,11 +1131,6 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		}
 		if ( spin.rate > 0 ) spinner.quaternion.premultiply( _q.setFromAxisAngle( spin.axis, spin.rate * dt ) );
-		// Its shadow on the floor under it.
-		const up = Math.max( 0, ball.p[ 2 ] - BALL.radius );
-		shadow.position.set( ball.p[ 0 ], 0.06, - ball.p[ 1 ] );
-		shadow.scale.setScalar( 1 + up * 0.03 );
-		shadow.material.opacity = 0.5 / ( 1 + up * 0.1 );
 
 	}
 
@@ -1009,6 +1144,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 		}
 		scored = null;
+		endReplay();
 		goals = 0;
 		match = null;
 		rival = null;
@@ -1040,7 +1176,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 			if ( ! arena || world !== BALL_WORLD ) return false;
 			const { x, y } = arenaOf( lat, lon );
-			return Math.abs( x ) < ARENA.width / 2 + 10 && Math.abs( y ) < ARENA.length / 2 + GOAL.deep + 10;
+			return Math.abs( x ) < ARENA.width / 2 + HALL.out + 5 && Math.abs( y ) < ARENA.length / 2 + HALL.out + 5;
 
 		},
 		// A drop-in somewhere new: the arena's put ahead of the car there.
@@ -1055,7 +1191,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			return {
 				ball: ball && { p: [ ...ball.p ], v: [ ...ball.v ] }, car: car && { p: [ ...car.p ], v: [ ...car.v ], u: [ ...car.u ], f: [ ...car.f ], grounded: car.grounded },
 				arena: arena && { ...arena }, inside, built: !! built?.group.parent, model: !! drawn && ! drawn.stand.parent,
-				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored },
+				touches: tally.touches, longest: tally.longest, cam, goals, scored: scored && { ...scored }, replaying: !! again,
 				// (How far in from the arena's surface the car is: never below 0.)
 				carDepth: car ? depth( car.p ) : null,
 				pads: pads.map( pad => ( { x: pad.x, y: pad.y, big: pad.big, wait: pad.wait } ) ), helpUp: hud.helpUp,
@@ -1099,17 +1235,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 // --- the arena's look ---
 
 const hiddenLook = new MeshBasicMaterial( { visible: false } );
-const floorLook = new MeshStandardMaterial( { color: 0xffffff, roughness: 0.55, metalness: 0.1 } );
-const rampLook = new MeshStandardMaterial( { color: 0x2b3a4e, roughness: 0.4, metalness: 0.35, side: DoubleSide } );
-// (Tinted enough that the walls read as walls to drive up, with Ceres still seen through them.)
-const glassLook = new MeshStandardMaterial( { color: 0x2a4866, roughness: 0.25, metalness: 0.25, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false } );
-// The ceiling: solid panels, lit a little from within, so a car driving on it is on something
-// (the sun's above it: from below it would be black).
-const roofLook = new MeshStandardMaterial( { color: 0x5d6f86, emissive: 0x26364c, roughness: 0.5, metalness: 0.2, side: DoubleSide } );
-const lineLook = new LineBasicMaterial( { color: 0xd9e9f2, transparent: true, opacity: 0.5 } );
-const footLook = new MeshStandardMaterial( { color: 0xa9a49b, roughness: 0.85, metalness: 0.05, emissive: 0x2a2826 } );
-const stripeLooks = [ 0x2fe6c8, 0xffa63d ].map( color => new MeshBasicMaterial( { color, side: DoubleSide } ) );
-for ( const look of [ hiddenLook, floorLook, rampLook, glassLook, roofLook, lineLook, footLook, ...stripeLooks ] ) look.userData.shared = true;
+hiddenLook.userData.shared = true;
 
 // A rounded box's surface (its middle `mid`, half its size `half`, its bends `r` round), in the
 // arena's frame, about `step` m between its points: a box's, each point pulled onto the bends.
@@ -1132,8 +1258,7 @@ function roundedBox( mid, half, r, step ) {
 }
 
 // Its triangles sorted into the floor (flat, the bottom), the ramps (the bends up from it), and the
-// walls and ceiling; those inside the rest of the arena (where the hall and a goal's box meet)
-// left out.
+// walls and ceiling. (Where the hall and a goal's box meet, ball-hall.js cuts them, pixel by pixel.)
 function sortTriangles( geometry, ramps, walls, floor = null, roof = walls ) {
 
 	const at = geometry.attributes.position;
@@ -1141,7 +1266,6 @@ function sortTriangles( geometry, ramps, walls, floor = null, roof = walls ) {
 
 		const tri = [ 0, 1, 2 ].map( k => [ at.getX( i + k ), at.getY( i + k ), at.getZ( i + k ) ] );
 		const c = tri.reduce( ( s, p ) => vec.add( s, vec.scale( p, 1 / 3 ) ), [ 0, 0, 0 ] );
-		if ( depth( c ) > 0.25 ) continue;
 		const list = floor && Math.max( ...tri.map( p => p[ 2 ] ) ) < 0.01 ? floor : c[ 2 ] < ARENA.curve + 0.5 ? ramps : c[ 2 ] > ARENA.height - 0.5 ? roof : walls;
 		for ( const p of tri ) list.push( ...p );
 
@@ -1149,279 +1273,33 @@ function sortTriangles( geometry, ramps, walls, floor = null, roof = walls ) {
 
 }
 
-const meshOf = ( list, look ) => {
-
-	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new Float32BufferAttribute( list, 3 ) );
-	geometry.computeVertexNormals();
-	// (The arena's frame to the group's: x, z, -y.)
-	geometry.rotateX( - Math.PI / 2 );
-	const mesh = new Mesh( geometry, look );
-	mesh.raycast = () => {};
-	return mesh;
-
-};
-
-// The arena, in its group's frame (y up, its floor's middle at 0, ahead -z): its floor (with our
-// markings), the ramps up from it, glass walls and ceiling on a frame of lines, the goals, and its
-// foundation `below` m deep.
+// The arena, in its group's frame (y up, its floor's middle at 0, ahead -z), `below` m deep in the
+// ground: its own surfaces, as ball-arena.js has them, dressed by ball-hall.js.
 function arenaShape( below ) {
 
-	const group = new Group();
 	const { width: W, length: L, height: H, curve: r } = ARENA;
-	const ramps = [];
+	const bends = [];
 	const walls = [];
-	const floor = [];
-	const roof = [];
-	sortTriangles( roundedBox( [ 0, 0, H / 2 ], [ W / 2, L / 2, H / 2 ], r, 3.5 ), ramps, walls, floor, roof );
-	for ( const end of [ 1, - 1 ] ) {
+	const goals = [];
+	sortTriangles( roundedBox( [ 0, 0, H / 2 ], [ W / 2, L / 2, H / 2 ], r, 3.5 ), bends, walls, [] );
+	for ( const end of [ 1, - 1 ] ) sortTriangles( roundedBox( [ 0, end * ( LINE + ( GOAL.deep - GOAL.over ) / 2 ), GOAL.high / 2 ], [ GOAL.width / 2, ( GOAL.deep + GOAL.over ) / 2, GOAL.high / 2 ], GOAL.curve, 1.5 ), goals, goals, [] );
+	// (The arena's frame to the group's: x, z, -y.)
+	const turned = list => {
 
-		const goalRamps = [];
-		const goalWalls = [];
-		// (Not its floor: the floor's pad is drawn flat below.)
-		sortTriangles( roundedBox( [ 0, end * ( LINE + ( GOAL.deep - GOAL.over ) / 2 ), GOAL.high / 2 ], [ GOAL.width / 2, ( GOAL.deep + GOAL.over ) / 2, GOAL.high / 2 ], GOAL.curve, 1.5 ), goalRamps, goalWalls, [] );
-		const look = goalLooks[ end > 0 ? 0 : 1 ];
-		group.add( meshOf( [ ...goalRamps, ...goalWalls ], look ) );
-
-	}
-	group.add( meshOf( ramps, rampLook ), meshOf( walls, glassLook ), meshOf( roof, roofLook ) );
-	// The floor: one flat sheet with its markings (the flat part only: the ramps start at the bends).
-	const sheet = new Mesh( new PlaneGeometry( W - 2 * r, L - 2 * r ).rotateX( - Math.PI / 2 ), floorLook.clone() );
-	sheet.material.map = floorPicture( W - 2 * r, L - 2 * r );
-	sheet.material.userData.shared = false;
-	sheet.raycast = () => {};
-	sheet.receiveShadow = true;
-	group.add( sheet );
-	// (And the goals' floors, flat to their backs.)
-	for ( const end of [ 1, - 1 ] ) {
-
-		const pad = new Mesh( new PlaneGeometry( GOAL.width - 2 * GOAL.curve, GOAL.deep + r ).rotateX( - Math.PI / 2 ), floorLook );
-		pad.position.set( 0, 0.01, - end * ( LINE - r + ( GOAL.deep + r ) / 2 ) );
-		pad.raycast = () => {};
-		group.add( pad );
-
-	}
-	// Lines round it: where the floor meets the ramps, where the ramps meet the walls (lit in each
-	// half's colour), and where the walls meet the ceiling; and up the walls every 24 m.
-	const lines = [];
-	const ring = ( z, inset, cut ) => {
-
-		const a = W / 2 - inset;
-		const b = L / 2 - inset;
-		const c = Math.max( 0.01, r - inset );
-		const points = [];
-		for ( const [ cx, cy, start ] of [ [ a - c, b - c, 0 ], [ - a + c, b - c, Math.PI / 2 ], [ - a + c, - b + c, Math.PI ], [ a - c, - b + c, Math.PI * 1.5 ] ] ) {
-
-			for ( let i = 0; i <= 8; i ++ ) {
-
-				const t = start + i / 8 * Math.PI / 2;
-				points.push( [ cx + Math.cos( t ) * c, cy + Math.sin( t ) * c, z ] );
-
-			}
-
-		}
-		points.push( points[ 0 ] );
-		for ( let i = 0; i + 1 < points.length; i ++ ) {
-
-			const [ p, q ] = [ points[ i ], points[ i + 1 ] ];
-			// (Not across a goal's mouth.)
-			if ( cut && Math.abs( p[ 1 ] ) > L / 2 - r && Math.abs( q[ 1 ] ) > L / 2 - r && Math.min( Math.abs( p[ 0 ] ), Math.abs( q[ 0 ] ) ) < GOAL.width / 2 + 1 ) continue;
-			lines.push( ...p, ...q );
-
-		}
+		const out = new Float32Array( list.length );
+		for ( let i = 0; i < list.length; i += 3 ) out.set( [ list[ i ], list[ i + 2 ], - list[ i + 1 ] ], i );
+		return out;
 
 	};
-	ring( H - r, 0, false );
-	ring( H - 0.05, r, false );
-	for ( let x = - W / 2 + r + 12; x < W / 2 - r; x += 24 ) for ( const y of [ L / 2, - L / 2 ] ) lines.push( x, y, Math.abs( x ) < GOAL.width / 2 + 1 ? GOAL.high + GOAL.curve : r, x, y, H - r );
-	for ( let y = - L / 2 + r + 12; y < L / 2 - r; y += 24 ) for ( const x of [ W / 2, - W / 2 ] ) lines.push( x, y, r, x, y, H - r );
-	// And a grid on the ceiling, 24 m.
-	for ( let x = - W / 2 + r + 12; x < W / 2 - r; x += 24 ) lines.push( x, - L / 2 + r, H - 0.05, x, L / 2 - r, H - 0.05 );
-	for ( let y = - L / 2 + r + 12; y < L / 2 - r; y += 24 ) lines.push( - W / 2 + r, y, H - 0.05, W / 2 - r, y, H - 0.05 );
-	const frame = new LineSegments( new BufferGeometry().setAttribute( 'position', new Float32BufferAttribute( lines, 3 ) ).rotateX( - Math.PI / 2 ), lineLook );
-	frame.raycast = () => {};
-	group.add( frame );
-	// The lit bands round the top of the ramps: the half ahead teal, the half behind amber.
-	for ( const [ k, sign ] of [ [ 0, 1 ], [ 1, - 1 ] ] ) {
-
-		const band = [];
-		const a = W / 2 - 0.15;
-		const b = L / 2 - 0.15;
-		const z0 = r - 0.6;
-		const z1 = r + 0.6;
-		const quad = ( p, q ) => band.push( ...p, z0, ...q, z0, ...q, z1, ...p, z0, ...q, z1, ...p, z1 );
-		// Down its long sides from the middle, and along its end beside the goal.
-		quad( [ a, 0 ], [ a, sign * ( b - r ) ] );
-		quad( [ - a, sign * ( b - r ) ], [ - a, 0 ] );
-		for ( const side of [ 1, - 1 ] ) quad( [ side * ( GOAL.width / 2 + 1 ), sign * b ], [ side * ( a - r ), sign * b ] );
-		group.add( meshOf( band, stripeLooks[ k ] ) );
-
-	}
-	// The goals' posts, bar and nets.
-	for ( const end of [ 1, - 1 ] ) {
-
-		const goal = goalShape( GOAL_COLOURS[ end > 0 ? 0 : 1 ] );
-		goal.position.set( 0, 0, - end * LINE );
-		if ( end < 0 ) goal.rotation.y = Math.PI;
-		goal.traverse( o => { o.raycast = () => {}; } );
-		group.add( goal );
-
-	}
-	// The foundation under it, down into the ground.
-	const foot = new Mesh( new BoxGeometry( W + 2, below, L + GOAL.deep * 2 + 2 ), footLook );
-	foot.position.y = - below / 2 - 0.02;
-	foot.raycast = () => {};
-	foot.receiveShadow = true;
-	group.add( foot );
-	return group;
-
-}
-
-// The floor's picture: a dark field, its halves tinted in their goals' colours, a fine grid, and our
-// own markings (its edge, the halfway line, the middle circle, a box before each goal), white.
-function floorPicture( w, l ) {
-
-	const canvas = document.createElement( 'canvas' );
-	const k = 4;
-	canvas.width = Math.round( w * k );
-	canvas.height = Math.round( l * k );
-	const g = canvas.getContext( '2d' );
-	const [ cw, ch ] = [ canvas.width, canvas.height ];
-	// (y ahead is up the picture: PlaneGeometry turned flat has its top toward -z, ahead.)
-	const ahead = g.createLinearGradient( 0, 0, 0, ch );
-	ahead.addColorStop( 0, '#123b3c' );
-	ahead.addColorStop( 0.5, '#1a2230' );
-	ahead.addColorStop( 1, '#3c2a16' );
-	g.fillStyle = ahead;
-	g.fillRect( 0, 0, cw, ch );
-	g.strokeStyle = 'rgba( 255, 255, 255, 0.05 )';
-	g.lineWidth = 2;
-	for ( let x = 0; x <= cw; x += 8 * k ) {
-
-		g.beginPath();
-		g.moveTo( x, 0 );
-		g.lineTo( x, ch );
-		g.stroke();
-
-	}
-	for ( let y = 0; y <= ch; y += 8 * k ) {
-
-		g.beginPath();
-		g.moveTo( 0, y );
-		g.lineTo( cw, y );
-		g.stroke();
-
-	}
-	g.strokeStyle = 'rgba( 240, 248, 255, 0.85 )';
-	g.lineWidth = 0.6 * k;
-	g.strokeRect( 2 * k, 2 * k, cw - 4 * k, ch - 4 * k );
-	g.beginPath();
-	g.moveTo( 2 * k, ch / 2 );
-	g.lineTo( cw - 2 * k, ch / 2 );
-	g.stroke();
-	g.beginPath();
-	g.arc( cw / 2, ch / 2, 22 * k, 0, Math.PI * 2 );
-	g.stroke();
-	g.fillStyle = 'rgba( 240, 248, 255, 0.85 )';
-	g.beginPath();
-	g.arc( cw / 2, ch / 2, 1.6 * k, 0, Math.PI * 2 );
-	g.fill();
-	// The boxes before the goals, and the kickoff spots.
-	const box = ( GOAL.width + 30 ) * k;
-	for ( const [ y, colour ] of [ [ 0, '#2fe6c8' ], [ ch, '#ffa63d' ] ] ) {
-
-		g.strokeStyle = colour;
-		g.lineWidth = 0.8 * k;
-		const down = y === 0 ? 1 : - 1;
-		g.strokeRect( ( cw - box ) / 2, y === 0 ? 0 : ch - 26 * k, box, 26 * k );
-		g.beginPath();
-		g.arc( cw / 2, y + down * 26 * k, 14 * k, down > 0 ? 0 : Math.PI, down > 0 ? Math.PI : Math.PI * 2 );
-		g.stroke();
-
-	}
-	for ( const y of [ - 40, 40 ] ) {
-
-		g.beginPath();
-		g.arc( cw / 2, ch / 2 - y * k, 1.2 * k, 0, Math.PI * 2 );
-		g.fill();
-
-	}
-	const map = new CanvasTexture( canvas );
-	map.colorSpace = SRGBColorSpace;
-	map.anisotropy = 8;
-	map.wrapS = map.wrapT = RepeatWrapping;
-	return map;
+	return createBallHall( { surfaces: { bends: turned( bends ), walls: turned( walls ), goals: turned( goals ) }, below, phone: document.body.classList.contains( 'touch' ) } );
 
 }
 
 // The goals' colours: the one ahead (where the car faced on dropping in) teal, the one behind amber.
-const GOAL_COLOURS = [ 0x2fe6c8, 0xffa63d ];
-const netLook = new LineBasicMaterial( { color: 0xe8f1f5, transparent: true, opacity: 0.4 } );
-netLook.userData.shared = true;
-const goalLamps = GOAL_COLOURS.map( color => Object.assign( new MeshBasicMaterial( { color } ), { userData: { shared: true } } ) );
-// (Its box's walls and roof: faint glass in its colour.)
-const goalLooks = GOAL_COLOURS.map( color => Object.assign( new MeshStandardMaterial( { color, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.18, side: DoubleSide, depthWrite: false } ), { userData: { shared: true } } ) );
-const steelLook = Object.assign( new MeshStandardMaterial( { color: 0xc8d2d8, roughness: 0.35, metalness: 0.8 } ), { userData: { shared: true } } );
-
-// A goal, in its own frame (its line along x at z 0, its floor at y 0, its box out to -z): steel
-// posts and bar lit in its colour, a frame round its box and nets on its sides, back and roof.
-function goalShape( colour ) {
-
-	const { width: w, high: h, deep: d } = GOAL;
-	const k = colour === GOAL_COLOURS[ 0 ] ? 0 : 1;
-	const group = new Group();
-	const beam = ( sx, sy, sz, x, y, z, look = steelLook ) => {
-
-		const m = new Mesh( new BoxGeometry( sx, sy, sz ), look );
-		m.position.set( x, y, z );
-		group.add( m );
-
-	};
-	// The mouth: posts (into the ground a little, for the slope) and the bar, lit on their inside.
-	for ( const side of [ - 1, 1 ] ) {
-
-		beam( 1, h + 3, 1, side * ( w / 2 + 0.5 ), h / 2 - 1.5, 0 );
-		beam( 0.25, h - 0.5, 0.6, side * ( w / 2 - 0.1 ), h / 2 - 0.25, 0, goalLamps[ k ] );
-		// The box's frame: a back post and a top rail.
-		beam( 0.6, h + 3, 0.6, side * w / 2, h / 2 - 1.5, - d );
-		beam( 0.5, 0.5, d, side * w / 2, h, - d / 2 );
-
-	}
-	beam( w + 2, 1, 1, 0, h + 0.5, 0 );
-	beam( w - 0.5, 0.25, 0.6, 0, h - 0.1, 0, goalLamps[ k ] );
-	beam( w, 0.5, 0.5, 0, h, - d );
-	// Nets: lines 1.5 m apart, faint, over a faint tint of its colour.
-	const lines = [];
-	const net = ( a, b, c, n1, n2 ) => {
-
-		// From corner a, along b (n1 cells) and c (n2 cells).
-		for ( let i = 0; i <= n1; i ++ ) {
-
-			const p = a.clone().addScaledVector( b, i / n1 );
-			lines.push( p.x, p.y, p.z, p.x + c.x, p.y + c.y, p.z + c.z );
-
-		}
-		for ( let j = 0; j <= n2; j ++ ) {
-
-			const p = a.clone().addScaledVector( c, j / n2 );
-			lines.push( p.x, p.y, p.z, p.x + b.x, p.y + b.y, p.z + b.z );
-
-		}
-
-	};
-	const cells = length => Math.max( 1, Math.round( length / 1.5 ) );
-	for ( const side of [ - 1, 1 ] ) net( new Vector3( side * w / 2, 0, 0 ), new Vector3( 0, 0, - d ), new Vector3( 0, h, 0 ), cells( d ), cells( h ) );
-	net( new Vector3( - w / 2, 0, - d ), new Vector3( w, 0, 0 ), new Vector3( 0, h, 0 ), cells( w ), cells( h ) );
-	net( new Vector3( - w / 2, h, 0 ), new Vector3( w, 0, 0 ), new Vector3( 0, 0, - d ), cells( w ), cells( d ) );
-	const netGeometry = new BufferGeometry();
-	netGeometry.setAttribute( 'position', new Float32BufferAttribute( lines, 3 ) );
-	group.add( new LineSegments( netGeometry, netLook ) );
-	return group;
-
-}
-
-// A goal's burst where the ball went in: a flash, a ring of light racing out along the ground, a
-// shell of light swelling and fading, and sparks thrown out and falling. Our own: { step( dt ),
+const GOAL_COLOURS = TEAMS;
+const GLOW = new Color( 0xcfeaff ).multiplyScalar( 1.6 );
+// A goal's burst where the ball went in: a flash, a ring of light racing out along the ground,
+// and sparks thrown out and falling. Our own: { step( dt ),
 // remove() }; it removes itself when it's done.
 // At `position` in `parent` (y up), `up` m over the floor.
 function ballBurst( parent, position, up, colour ) {
@@ -1430,31 +1308,34 @@ function ballBurst( parent, position, up, colour ) {
 	group.name = 'ball-goal-burst';
 	group.position.copy( position );
 	parent.add( group );
-	const shellLook = new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.6, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } );
-	const shell = new Mesh( new SphereGeometry( 1, 32, 16 ), shellLook );
 	const flashLook = new MeshBasicMaterial( { color: 0xffffff, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false } );
 	const flash = new Mesh( new SphereGeometry( 1, 24, 12 ), flashLook );
 	const ringLook = new MeshBasicMaterial( { color: colour, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false, side: DoubleSide } );
-	const ring = new Mesh( new TubeGeometry( new CatmullRomCurve3( Array.from( { length: 48 }, ( _, i ) => new Vector3( Math.cos( i / 48 * Math.PI * 2 ), 0, Math.sin( i / 48 * Math.PI * 2 ) ) ), true ), 96, 0.03, 4, true ), ringLook );
+	const ring = new Mesh( new TubeGeometry( new CatmullRomCurve3( Array.from( { length: 48 }, ( _, i ) => new Vector3( Math.cos( i / 48 * Math.PI * 2 ), 0, Math.sin( i / 48 * Math.PI * 2 ) ) ), true ), 96, 0.007, 4, true ), ringLook );
 	ring.position.y = - up + 0.4;
-	const SPARKS = 220;
+	const SPARKS = 420;
 	const where = new Float32Array( SPARKS * 3 );
 	const speed = [];
+	// (A shower of its colour, white and gold.)
+	const tint = new Float32Array( SPARKS * 3 );
+	const team = new Color( colour ).toArray();
 	for ( let i = 0; i < SPARKS; i ++ ) {
 
 		// Out every way, mostly up and outward.
 		const a = Math.random() * Math.PI * 2;
 		const rise = 0.15 + Math.random() * 0.85;
-		const v = 18 + Math.random() * 30;
+		const v = 14 + Math.random() * 34;
+		tint.set( [ [ 1, 1, 1 ], [ 1, 0.8, 0.25 ], team, team ][ i % 4 ], i * 3 );
 		speed.push( Math.cos( a ) * Math.sqrt( 1 - rise * rise ) * v, rise * v, Math.sin( a ) * Math.sqrt( 1 - rise * rise ) * v );
 
 	}
 	const sparkGeometry = new BufferGeometry();
 	sparkGeometry.setAttribute( 'position', new BufferAttribute( where, 3 ) );
-	const sparkLook = new PointsMaterial( { color: colour, map: sparkPicture(), size: 1.4, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false } );
+	sparkGeometry.setAttribute( 'color', new BufferAttribute( tint, 3 ) );
+	const sparkLook = new PointsMaterial( { vertexColors: true, map: sparkPicture(), size: 1.1, transparent: true, opacity: 1, blending: AdditiveBlending, depthWrite: false } );
 	const sparks = new Points( sparkGeometry, sparkLook );
 	sparks.frustumCulled = false;
-	group.add( shell, flash, ring, sparks );
+	group.add( flash, ring, sparks );
 	group.traverse( o => { o.raycast = () => {}; } );
 	let t = 0;
 	const LAST = 2.6;
@@ -1462,9 +1343,6 @@ function ballBurst( parent, position, up, colour ) {
 
 		t += dt;
 		const k = Math.min( 1, t / LAST );
-		const ease = 1 - ( 1 - Math.min( 1, t / 1.1 ) ) ** 3;
-		shell.scale.setScalar( 3 + ease * 34 );
-		shellLook.opacity = 0.55 * ( 1 - Math.min( 1, t / 1.1 ) );
 		flash.scale.setScalar( 3 + Math.min( 1, t / 0.25 ) * 6 );
 		flashLook.opacity = Math.max( 0, 1 - t / 0.35 );
 		ring.scale.setScalar( 2 + ( 1 - ( 1 - Math.min( 1, t / 1.6 ) ) ** 2 ) * 70 );
@@ -1510,71 +1388,29 @@ function sparkPicture() {
 
 // A jump's pop, made here (no file): a short knock dropping in pitch, the second one (and a
 // dodge's) higher and with a click on it, so the two are heard apart. Our own.
-// The rival's car, made here from plain shapes (our own: a low amber wedge with a dark cabin, a
-// lit strip across its nose and a wing), its wheels on its origin, its nose to -Z; and its shadow.
+// The rival's car (ball-gear.js's dressRival), once it's here: a plain amber wedge till then. Its
+// wheels on its origin, its nose to -Z.
 function rivalShape() {
 
 	const group = new Group();
 	group.name = 'ball-rival';
-	const hull = new MeshStandardMaterial( { color: 0xff9a2e, roughness: 0.35, metalness: 0.45 } );
-	const dark = new MeshStandardMaterial( { color: 0x10161f, roughness: 0.25, metalness: 0.6 } );
-	const lit = new MeshBasicMaterial( { color: 0xffe2a8 } );
-	const red = new MeshBasicMaterial( { color: 0xff4630 } );
-	const part = ( geometry, look, x, y, z ) => {
+	const stand = new Mesh( new BoxGeometry( 2.3, 1, 5 ).translate( 0, 0.8, 0 ), new MeshStandardMaterial( { color: 0xff8410, roughness: 0.35, metalness: 0.45 } ) );
+	stand.raycast = () => {};
+	group.add( stand );
+	group.visible = false;
+	const shape = { group, wheels: [], turned: false, spun: 0 };
+	loadModel( RIVAL_FILE ).then( scene => {
 
-		const mesh = new Mesh( geometry, look );
-		mesh.position.set( x, y, z );
-		mesh.raycast = () => {};
-		group.add( mesh );
-		return mesh;
+		if ( ! group.parent ) return;
+		const { model, wheels } = dressRival( scene );
+		stand.geometry.dispose();
+		stand.material.dispose();
+		group.remove( stand );
+		group.add( model );
+		shape.wheels = wheels;
 
-	};
-	part( new BoxGeometry( 2.3, 0.6, 5.2 ), hull, 0, 0.75, 0 );
-	// (Its nose, sloped down.)
-	part( new BoxGeometry( 2.1, 0.5, 1.6 ), hull, 0, 1.05, - 1.3 ).rotation.x = 0.32;
-	part( new BoxGeometry( 1.8, 0.6, 2.2 ), dark, 0, 1.3, 0.35 );
-	part( new BoxGeometry( 2.0, 0.14, 0.12 ), lit, 0, 0.82, - 2.62 );
-	part( new BoxGeometry( 2.0, 0.14, 0.12 ), red, 0, 0.9, 2.62 );
-	part( new BoxGeometry( 2.5, 0.08, 0.6 ), dark, 0, 1.62, 2.25 );
-	for ( const x of [ - 0.9, 0.9 ] ) part( new BoxGeometry( 0.1, 0.5, 0.3 ), dark, x, 1.35, 2.25 );
-	const wheel = new CylinderGeometry( 0.58, 0.58, 0.45, 18 ).rotateZ( Math.PI / 2 );
-	for ( const x of [ - 1.2, 1.2 ] ) for ( const z of [ - 1.65, 1.65 ] ) part( wheel, dark, x, 0.58, z );
-	const shadow = new Mesh( new PlaneGeometry( 4.4, 7 ).rotateX( - Math.PI / 2 ), new MeshBasicMaterial( { map: blobPicture(), transparent: true, depthWrite: false, color: 0x000000 } ) );
-	shadow.name = 'ball-rival-shadow';
-	shadow.raycast = () => {};
-	group.visible = shadow.visible = false;
-	return { group, shadow, turned: false };
-
-}
-
-// The boost pads as they're drawn (ball-arena.js's PADS, in its order): a lit disc flat on the
-// floor with a ring round it; a big one wider, with an orb over it. Each { group, look (the
-// disc's and ring's: its opacity is its state), orb }. Our own look.
-function padShapes() {
-
-	return newPads().map( pad => {
-
-		const group = new Group();
-		group.name = pad.big ? 'ball-pad-big' : 'ball-pad';
-		group.position.set( pad.x, 0.09, - pad.y );
-		const r = pad.big ? 3.2 : 1.5;
-		const look = new MeshBasicMaterial( { color: pad.big ? 0xffb52e : 0xffd86a, transparent: true, opacity: 0.95, depthWrite: false } );
-		const disc = new Mesh( new CircleGeometry( r * 0.62, 24 ).rotateX( - Math.PI / 2 ), look );
-		const ring = new Mesh( new RingGeometry( r * 0.82, r, 32 ).rotateX( - Math.PI / 2 ), look );
-		disc.raycast = ring.raycast = () => {};
-		group.add( disc, ring );
-		let orb = null;
-		if ( pad.big ) {
-
-			orb = new Mesh( new OctahedronGeometry( 1.25, 1 ), new MeshStandardMaterial( { color: 0xffc24a, emissive: 0xff8a1e, emissiveIntensity: 1.4, roughness: 0.3, metalness: 0.2, flatShading: true } ) );
-			orb.position.y = 2.3;
-			orb.raycast = () => {};
-			group.add( orb );
-
-		}
-		return { group, look, orb };
-
-	} );
+	} ).catch( () => {} );
+	return shape;
 
 }
 
@@ -1807,6 +1643,14 @@ function makeHud( root, on ) {
 			banner.classList.remove( 'on' );
 			void banner.offsetWidth;
 			banner.classList.add( 'on' );
+
+		},
+		// A goal seen again: its words up at the top, small.
+		replaying( on ) {
+
+			banner.classList.toggle( 'replay', on );
+			if ( on ) return;
+			banner.hidden = true;
 
 		},
 		// (Taken down by the game's clock, as the burst is: on a slow frame both last as long.)
