@@ -21,10 +21,10 @@ test( 'a building\'s box is its own size and way round, and no bigger than its g
 
 // A tile at [ 0, 0 ]: each building [ x, y, size ( tile units ), properties ].
 const E = 4096, X = 8192, Y = 8191, of = { lat0: 0, lon0: 0, cos: 1, heightOf: p => p.height };
-const layer = list => ( { length: list.length, feature: i => {
+const layer = list => ( { length: list.length, extent: E, feature: i => {
 
 	const [ x, y, d, properties ] = list[ i ];
-	return { type: 3, extent: E, properties, loadGeometry: () => [ closed( [ [ x, y ], [ x + d, y ], [ x + d, y + d ], [ x, y + d ] ].map( ( [ x, y ] ) => ( { x, y } ) ) ) ] };
+	return { type: 3, properties, loadGeometry: () => [ closed( [ [ x, y ], [ x + d, y ], [ x + d, y + d ], [ x, y + d ] ].map( ( [ x, y ] ) => ( { x, y } ) ) ) ] };
 
 } } );
 const M = 2 * Math.PI * 6371008.8 / 2 ** 14 / E;
@@ -48,7 +48,7 @@ test( 'only what shows from far off is a block, once each', () => {
 
 test( 'a square\'s blocks are those in it, and a tile is read once for all its squares', async () => {
 
-	const layers = { building: layer( [ [ 100, 4000, 40, { height: 60 } ], [ 1500, 4000, 40, { height: 60 } ] ] ) };
+	const layers = { building: layer( [ [ 100, 3800, 40, { height: 60 } ], [ 1200, 3800, 40, { height: 60 } ] ] ) };
 	let read = 0;
 	const kept = new Map(), tileOf = async ( z, x, y ) => { read ++; return x === X && y === Y ? { layers, bytes: 5 } : null; };
 	const one = await blocksIn( { ...of, dx: 300, dy: 300, side: 500 }, tileOf, kept );

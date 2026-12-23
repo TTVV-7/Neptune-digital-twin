@@ -8,6 +8,8 @@ import { HIGH, SLAB, letUnder, planUnderground, underRecord } from '../src/drive
 import { buildTunnels, cutOpenings, openingTest } from '../src/drive-app/city/tunnels.js';
 import { metroLines, runMetro } from '../src/drive-app/city/metro.js';
 import { buildParkades, fitParkade } from '../src/drive-app/city/parkade.js';
+import { lookUnder } from '../src/drive-app/city/below.js';
+import { withoutStrips } from '../src/drive-app/city/place.js';
 
 const steepest = ( line, y ) => { let most = 0; for ( let i = 1; i < y.length; i ++ ) most = Math.max( most, Math.abs( y[ i ] - y[ i - 1 ] ) / Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) ); return most; };
 
@@ -151,6 +153,24 @@ test( 'a car park has two levels, with a floor all the way down', () => {
 
 } );
 
+test( 'taking a car park\'s ramp fast, up in the air, the ground is looked for under its roof', () => {
+
+	const f = { p: [ [ 0, 0 ], [ 60, 0 ], [ 60, 70 ], [ 0, 70 ] ].map( p => new Vector2( ...p ) ), top: 30, foot: 0 };
+	const way = { qx: 30, qy: 0, ux: 1, uy: 0, ox: 0, oy: - 1, half: 3, f };
+	const { zone } = buildParkades( [ { ...way, y: 10, hall: fitParkade( way ) } ] );
+	const from = ( n, y, ahead = 2 ) => lookUnder( zone, 30, n + ahead, y + 4, { east: 30, north: n, y } );
+	// (The floor falls 1 m in 5. Half a metre off it, 14 m in and in the hall: the street's at 10 m.)
+	for ( const [ n, floor ] of [ [ 14, 7.2 ], [ 18, 6.7 ], [ 30, 6.7 ] ] ) for ( const up of [ 0, 0.5, 1 ] ) {
+
+		const y = floor + up, look = from( n, y );
+		assert.ok( look < 10 && look > y, `${ n } m in and ${ up } m up it looks from ${ look }` );
+
+	}
+	assert.equal( from( - 5, 10 ), 14, 'outside, from as high as ever' );
+	assert.equal( from( 30, 10 ), 14, 'and on the street over the hall' );
+
+} );
+
 test( 'the streets are looked up without the tunnels, and one lookup is made for them all', async () => {
 
 	const { roadGrid } = await import( '../src/drive-app/city/build.js' );
@@ -163,5 +183,73 @@ test( 'the streets are looked up without the tunnels, and one lookup is made for
 	globalThis.Float32Array = class extends made { constructor( ...given ) { super( ...given ); lists ++; } };
 	try { roadGrid( city ); roadGrid( city ); } finally { globalThis.Float32Array = made; }
 	assert.equal( lists, 0 );
+
+} );
+
+// Two tracks over each other's lines, at a right angle, no station near.
+test( 'a deeper track that crosses another goes under it, a tunnel and a floor apart', () => {
+
+	const tunnels = [ { line: [ [ - 450, 0 ], [ 450, 0 ] ], kind: 'rail', level: 1, metro: true }, { line: [ [ 0, - 450 ], [ 0, 450 ] ], kind: 'rail', level: 2, metro: true } ];
+	const plan = planUnderground( { tunnels, streets: [], stations: [], ground: () => 30, inside: ( x, y ) => Math.abs( x ) < 449 && Math.abs( y ) < 449 } );
+	const at = ( { line, y } ) => y[ line.map( p => Math.hypot( ...p ) ).reduce( ( best, d, i, all ) => d < all[ best ] ? i : best, 0 ) ];
+	assert.ok( Math.abs( at( plan.tunnels[ 0 ] ) - at( plan.tunnels[ 1 ] ) ) >= HIGH.rail + 0.3, `${ at( plan.tunnels[ 0 ] ) } and ${ at( plan.tunnels[ 1 ] ) }` );
+	for ( const { line, y } of plan.tunnels ) { assert.ok( Math.max( ...y ) < 30 - HIGH.rail, 'both under the street' ); assert.ok( steepest( line, y ) <= 0.105 ); }
+
+} );
+
+test( "Vancouver's own: no two tracks cut through each other", () => {
+
+	const under = JSON.parse( readFileSync( new URL( '../drive/public/cities/vancouver.under.json', import.meta.url ) ) ), cells = new Map(), key = ( x, y ) => `${ Math.floor( x / 6 ) },${ Math.floor( y / 6 ) }`;
+	const spots = under.tracks.flatMap( ( [ line, y ], id ) => y.map( ( h, i ) => ( { id, x: line[ i * 2 ] / 10, y: line[ i * 2 + 1 ] / 10, h: h / 10 } ) ) );
+	for ( const p of spots ) { const k = key( p.x, p.y ); if ( ! cells.has( k ) ) cells.set( k, [] ); cells.get( k ).push( p ); }
+	let through = 0;
+	for ( const p of spots ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const q of cells.get( key( p.x + i * 6, p.y + j * 6 ) ) ?? [] ) if ( q.id > p.id && Math.hypot( p.x - q.x, p.y - q.y ) < 2 && Math.abs( p.h - q.h ) > 0.6 && Math.abs( p.h - q.h ) < HIGH.rail ) through ++;
+	assert.ok( through < 6, `${ through } spots where one's half in the other` );
+
+} );
+
+test( 'a train on your track backs off before you, and hurries on ahead of you', () => {
+
+	const points = Array.from( { length: 101 }, ( _, i ) => [ i * 10, 0, 5 ] ), line = { points, along: points.map( p => p[ 0 ] ), long: 1000, stops: [] };
+	const run = runMetro( [ line ], [ 20, 20 ] ), [ train ] = run.trains;
+	const ride = { east: 600, north: 0, y: 5, speed: - 14 };
+	train.front = 560;
+	for ( let i = 0; i < 600; i ++ ) { ride.east -= 14 / 30; run.update( 1 / 30, ride ); assert.ok( train.front < 5 || ride.east - train.front > 5, `never run into (${ ride.east - train.front } m)` ); }
+	train.front = 300; train.speed = 0;
+	Object.assign( ride, { east: 230, speed: 20 } );
+	for ( let i = 0; i < 600; i ++ ) { ride.east += 20 / 30; run.update( 1 / 30, ride ); if ( train.front - run.whole > 0 && train.front > ride.east ) assert.ok( train.front - run.whole - ride.east > 5, `kept ahead of (${ train.front - run.whole - ride.east } m)` ); }
+
+} );
+
+test( 'a strip of nonsense in the heights is no ground, a deep valley is', () => {
+
+	const land = withoutStrips( ( x, y ) => y === 10 ? - 320 : y === 11 ? - 160 : 4 );
+	assert.equal( land( 5, 10 ), null );
+	assert.equal( land( 5, 11 ), null );
+	assert.equal( land( 5, 9 ), 4 );
+	assert.equal( withoutStrips( ( x, y ) => - 300 - Math.abs( y ) )( 0, 0 ), - 300 );
+
+} );
+
+test( "a roof that hangs down into a tunnel is cut out of it, and one over it isn't", () => {
+
+	const roof = h => { const g = new BufferGeometry(); g.setAttribute( 'position', new BufferAttribute( new Float32Array( [ 0, h, 0, - 20, h, 0, - 20, h, 20 ] ), 3 ) ); g.setIndex( [ 0, 1, 2 ] ); return g; };
+	const { openings } = buildTunnels( cityOf( flatCity() ), () => 20 ), inside = openings.insides;
+	assert.ok( inside.length > 4 );
+	const [ { floor, top } ] = inside;
+	assert.ok( cutOpenings( roof( ( floor + top ) / 2 ), inside, { over: - 0.5, above: 0, all: true } ) > 0 );
+	assert.equal( cutOpenings( roof( top + 1 ), inside, { over: - 0.5, above: 0, all: true } ), 0 );
+
+} );
+
+test( 'a subway under a car park keeps its floor', async () => {
+
+	const { passesHitFilters } = await import( '../src/walk.js' );
+	const f = { p: [ [ 0, 0 ], [ 60, 0 ], [ 60, 70 ], [ 0, 70 ] ].map( p => new Vector2( ...p ) ), top: 30, foot: 0 }, way = { qx: 30, qy: 0, ux: 1, uy: 0, ox: 0, oy: - 1, half: 3, f }, hall = fitParkade( way );
+	const built = buildParkades( [ { ...way, y: 10, hall } ] );
+	assert.equal( built.spots.length, 1 );
+	const hit = name => ( { object: { name, userData: {} }, point: new Vector3( - 30, 9.5, 5 ) } );	// (in its ramp)
+	assert.equal( passesHitFilters( hit( 'tunnel-lining' ) ), true );
+	assert.equal( passesHitFilters( hit( 'land' ) ), false );
 
 } );
