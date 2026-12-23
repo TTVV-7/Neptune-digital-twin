@@ -93,9 +93,10 @@ function roomFor( kind, name, n ) {
 	if ( ROOMS.includes( kind ) ) return kind;
 	if ( kind === 'bank' || kind === 'other' ) return 'office';
 	if ( /market|grocer|produce|food|7-eleven|convenience|deli|tea\b/i.test( name ) ) return 'grocery';
-	if ( /book|toy|gift|art|flor|flower|music|photo|bike|home|game|phone|mobile|jewel/i.test( name ) ) return 'goods';
+	if ( /flor|flower|photo|phone|mobile|comput|gallery/i.test( name ) ) return 'office';
+	if ( /book|toy|gift|art|music|bike|home|game|jewel/i.test( name ) ) return 'goods';
 	if ( /salon|hair|nail|beauty|spa|barber/i.test( name ) ) return 'health';
-	return hash( n * 5 + 2 ) < 0.55 ? 'fashion' : 'goods';
+	return hash( n * 5 + 2 ) < 0.7 ? 'fashion' : 'goods';
 
 }
 
@@ -696,7 +697,7 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 			for ( const way of [ - 1, 1 ] ) {
 
 				const s = end + way * 0.035, o1 = o0 + size, c = way < 0 ? [ P( s, o0, y0 ), P( s, o1, y0 ), P( s, o1, y0 + size ), P( s, o0, y0 + size ) ] : [ P( s, o1, y0 ), P( s, o0, y0 ), P( s, o0, y0 + size ), P( s, o1, y0 + size ) ];
-				boards.quad( c, side.right.map( v => v * way ), hung( room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
+				boards.quad( c, side.right.map( v => v * way ), hung( room === 'office' && kind === 'shop' ? 'goods' : room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
 
 			}
 			const iron = rgb( '#1c1d1f' );

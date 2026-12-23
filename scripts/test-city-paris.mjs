@@ -52,8 +52,8 @@ test( 'a drive to see one begins where its best-known view is, facing it', () =>
 		const east = tx * Math.sin( a ) + tz * Math.cos( a ), north = tx * Math.cos( a ) - tz * Math.sin( a );
 		const toward = Math.atan2( east - e, north - n ) * 180 / Math.PI;
 		assert.ok( Math.abs( ( way - toward + 540 ) % 360 - 180 ) < 1, `${ id } looks ${ way }, it's at ${ toward }` );
-		// (Far enough off to see all of it: a small gate from nearer than a palace.)
-		assert.ok( Math.hypot( e, n ) >= Math.min( 60, Math.max( ...size ?? [ 60 ] ) * 2 ), id );
+		// (Far enough off to see all of it: a small gate from nearer than a palace, a hotel in a row from down its own street.)
+		assert.ok( Math.hypot( e, n ) >= Math.min( 40, Math.max( ...size ?? [ 60 ] ) * 2 ), id );
 
 	}
 

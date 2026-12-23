@@ -563,7 +563,7 @@ const hoop = m => {
 
 };
 
-const bike = ( m, z, hex, lean = 0 ) => {
+export const bike = ( m, z, hex, lean = 0 ) => {
 
 	const tyre = 0x1b1c1e, p = ( x, y ) => [ x, y, z + y * lean ];
 	for ( const x of [ - 0.52, 0.52 ] ) {

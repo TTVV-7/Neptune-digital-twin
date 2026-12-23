@@ -15,6 +15,7 @@ import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
+import { ownStops } from './new-york-plan.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -428,7 +429,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// along the street.)
 	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
-	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
+	if ( ! ownStops( city ) ) each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	yield;
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.

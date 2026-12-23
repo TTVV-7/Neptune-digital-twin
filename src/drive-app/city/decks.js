@@ -18,7 +18,7 @@ const STEP = 8;	// a point at least every so many metres
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water } ]
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water, most: how high any there is over it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
  * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
@@ -113,17 +113,17 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		const part = [ s ];
 		seen[ s ] = 1;
 		for ( let i = 0; i < part.length; i ++ ) for ( const [ m, e ] of links[ part[ i ] ] ) if ( e.deck && ! seen[ m ] ) { seen[ m ] = 1; part.push( m ); }
-		let far = 0, water = 0, known = 0, foot = true;
+		let far = 0, water = 0, known = 0, most = 45, foot = true;
 		for ( const n of part ) {
 
 			if ( away[ n ] < Infinity ) far = Math.max( far, away[ n ] );
 			if ( wet( X[ n ], Y[ n ] ) ) water ++;
-			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; }
+			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); most = Math.min( most, e.way.most ?? 45 ); if ( ! e.way.path ) foot = false; }
 
 		}
 
 		const level = between( part, tied, links, G );
-		const long = far * 2, cap = known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
+		const long = far * 2, cap = known || Math.min( water > 3 ? foot ? 6 : most : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
 		for ( const n of part ) {
 

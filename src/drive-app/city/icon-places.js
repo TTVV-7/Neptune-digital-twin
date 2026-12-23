@@ -8,13 +8,17 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
-// as: another's model, for one of several alike. flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
+// as: another's model, for one of several alike.
+// deck: [ how far either way from its middle (m) it carries the road, how high over the water ], for a bridge: the road there is level,
+// and everything beside it is the model's (place.js's layAcross).
+// flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
 	{ id: 'arc-de-triomphe', lat: 48.87378, lon: 2.29504, reach: 28, heading: 116 },
 	{ id: 'statue-of-liberty', lat: 40.68925, lon: - 74.04450, reach: 48, heading: 135 },
-	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10 },
+	// (Seen whole from the far bank, or from Westminster Bridge, driving east: the start.)
+	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10, size: [ 135, 90 ], clear: [ - 70, - 24, 70, 25 ], stand: [ - 309, - 236, - 130, - 40 ] },
 	{ id: 'space-needle', lat: 47.62051, lon: - 122.34928, reach: 26, heading: 0 },
 	{ id: 'cn-tower', lat: 43.64256, lon: - 79.38706, reach: 34, heading: 0 },
 	{ id: 'colosseum', lat: 41.89021, lon: 12.49223, reach: 98, heading: 70 },
@@ -75,7 +79,7 @@ export const ICON_PLACES = [
 	{ id: 'cocoon-tower', lat: 35.691594, lon: 139.696941, far: 240, reach: 26, heading: 0, size: [ 48, 48 ], clear: [ - 16, - 16, 16, 16 ] },
 	{ id: 'docomo-yoyogi', lat: 35.684397, lon: 139.703118, far: 280, reach: 26, heading: 168.5, size: [ 42, 36 ], clear: [ - 14, - 14, 14, 14 ] },
 	{ id: 'shibuya-109', lat: 35.65959, lon: 139.698716, far: 90, reach: 32, heading: 72.4, size: [ 58, 48 ], clear: [ - 18, - 20, 30, 18 ] },
-	{ id: 'wako', lat: 35.671645, lon: 139.765023, far: 70, reach: 22, heading: 131.4, size: [ 34, 30 ], clear: [ - 12, - 12, 14, 12 ], stand: [ 50, - 4 ], open: 14 },
+	{ id: 'wako', lat: 35.671645, lon: 139.765023, far: 70, reach: 22, heading: 131.4, size: [ 34, 30 ], clear: [ - 12, - 12, 14, 12 ], stand: [ 33, 82, 6, 0 ], open: 14 },
 	{ id: 'kabukiza', lat: 35.669632, lon: 139.767979, far: 90, reach: 56, heading: 135.3, size: [ 84, 82 ], clear: [ - 34, - 42, 36, 30 ] },
 	{ id: 'diet', lat: 35.675892, lon: 139.744859, far: 190, reach: 110, heading: 77.3, size: [ 92, 208 ], clear: [ - 46, - 100, 46, 100 ], stand: [ 230, 0 ], open: 24 },
 	{ id: 'budokan', lat: 35.693358, lon: 139.749869, far: 150, reach: 56, heading: 0, size: [ 108, 108 ], clear: [ - 40, - 40, 40, 40 ], flat: true },
@@ -122,14 +126,50 @@ export const ICON_PLACES = [
 	{ id: 'lifeguard-tower-14', as: 'lifeguard-tower', lat: 25.812896, lon: - 80.121374, reach: 5, heading: 100, size: [ 7, 6 ] },
 	{ id: 'lifeguard-tower-15', as: 'lifeguard-tower', lat: 25.815615, lon: - 80.12116, reach: 5, heading: 100, size: [ 7, 6 ] },
 	{ id: 'lifeguard-tower-16', as: 'lifeguard-tower', lat: 25.819937, lon: - 80.1208, reach: 5, heading: 100, size: [ 7, 6 ] },
+	// London (models: scripts/blender/london.py).
+	{ id: 'big-ben', lat: 51.500703, lon: - 0.124572, far: 190, reach: 14, heading: 7, size: [ 15, 15 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 36, 190 ], flat: true },
+	{ id: 'parliament', lat: 51.499399, lon: - 0.124567, far: 200, reach: 140, heading: 9, size: [ 276, 140 ], clear: [ - 142, - 92, 138, 56 ], stand: [ 190.5, 205, 100, 0 ], flat: true },
+	{ id: 'st-pauls', lat: 51.51378, lon: - 0.09843, far: 190, reach: 80, heading: 266, size: [ 164, 80 ], clear: [ - 82, - 44, 82, 44 ], stand: [ 210, 39 ], flat: true },
+	{ id: 'buckingham-palace', lat: 51.500889, lon: - 0.142515, far: 260, reach: 80, heading: 56, size: [ 150, 122 ], clear: [ - 60, - 76, 78, 48 ], stand: [ 300, - 13, 70, - 15 ], open: 14, flat: true },
+	{ id: 'victoria-memorial', lat: 51.501838, lon: - 0.140587, far: 120, reach: 18, heading: 54, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], stand: [ 120, 0 ] },
+	{ id: 'westminster-abbey', lat: 51.499403, lon: - 0.127389, far: 170, reach: 80, heading: 276, size: [ 166, 92 ], clear: [ - 95, - 56, 82, 42 ], stand: [ 170, 12 ], flat: true },
+	{ id: 'nelsons-column', lat: 51.507757, lon: - 0.127926, far: 130, reach: 14, heading: 164, size: [ 24, 24 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 120, 4 ] },
+	{ id: 'national-gallery', lat: 51.50895, lon: - 0.128557, far: 150, reach: 70, heading: 164, size: [ 92, 142 ], clear: [ - 40, - 66, 50, 66 ], stand: [ 150, - 20, 46, - 7 ] },
+	{ id: 'st-martins', lat: 51.508831, lon: - 0.126679, far: 90, reach: 27, heading: 270, size: [ 50, 26 ], clear: [ - 24, - 11, 24, 11 ] },
+	{ id: 'royal-exchange', lat: 51.513623, lon: - 0.087196, far: 110, reach: 45, heading: 259, size: [ 84, 54 ], clear: [ - 30, - 20, 30, 20 ], stand: [ 105, - 6 ] },
+	{ id: 'gherkin', lat: 51.514476, lon: - 0.080333, far: 220, reach: 28, heading: 0, size: [ 57, 57 ], clear: [ - 14, - 14, 14, 14 ] },
+	{ id: 'shard', lat: 51.504389, lon: - 0.086347, far: 330, reach: 44, heading: 40, size: [ 62, 88 ], clear: [ - 32, - 45, 32, 45 ], stand: [ 330, - 368, 160, - 262 ] },
+	{ id: 'walkie-talkie', lat: 51.511252, lon: - 0.083541, far: 230, reach: 38, heading: 4, size: [ 73, 60 ], clear: [ - 37, - 31, 37, 31 ] },
+	{ id: 'cheesegrater', lat: 51.51388, lon: - 0.082293, far: 260, reach: 32, heading: 0, size: [ 58, 49 ], clear: [ - 30, - 25, 30, 25 ] },
+	{ id: 'bt-tower', lat: 51.521443, lon: - 0.138806, far: 220, reach: 14, heading: 0, size: [ 26, 22 ], clear: [ - 6, - 6, 6, 6 ] },
+	{ id: 'albert-hall', lat: 51.501012, lon: - 0.177408, far: 130, reach: 52, heading: 352, size: [ 101, 92 ], clear: [ - 52, - 47, 52, 47 ], stand: [ 105, 30 ], flat: true },
+	{ id: 'battersea', lat: 51.481813, lon: - 0.144563, far: 260, reach: 90, heading: 13, size: [ 164, 114 ], clear: [ - 90, - 60, 90, 60 ] },
+	{ id: 'white-tower', lat: 51.508083, lon: - 0.076053, far: 150, reach: 24, heading: 6, size: [ 40, 38 ], clear: [ - 22, - 21, 22, 21 ] },
+	{ id: 'marble-arch', lat: 51.513185, lon: - 0.158905, far: 80, reach: 12, heading: 347, size: [ 10, 18 ], clear: [ - 7, - 10, 7, 10 ] },
+	{ id: 'tower-bridge', lat: 51.505516, lon: - 0.075366, far: 190, reach: 32, heading: 22.8, size: [ 286, 58 ], clear: [ - 146, - 26, 146, 23 ], stand: [ - 187, - 3, 0, - 3 ], deck: [ 143, 9 ] },
+	{ id: 'eros', lat: 51.50985, lon: - 0.13455, far: 70, reach: 8, heading: 240, size: [ 15, 15 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 68, 1 ] },
+	{ id: 'monument', lat: 51.510143, lon: - 0.08595, far: 80, reach: 8, heading: 22.5, size: [ 9, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 66, - 6 ] },
+	{ id: 'wellington-arch', lat: 51.502535, lon: - 0.150818, far: 120, reach: 14, heading: 181.5, size: [ 21, 17 ], clear: [ - 11, - 9, 11, 9 ], stand: [ 9, - 118 ] },
+	{ id: 'horse-guards', lat: 51.504801, lon: - 0.127052, far: 160, reach: 52, heading: 78, size: [ 50, 94 ], clear: [ - 26, - 48, 26, 48 ], stand: [ - 154, 30, - 18, 0 ], flat: true },
+	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 66, - 106, 50, - 20 ] },
+	{ id: 'st-pancras', lat: 51.530062, lon: - 0.125607, far: 130, reach: 75, heading: 63, size: [ 150, 120 ], clear: [ - 78, - 60, 77, 60 ], stand: [ 125, 58.5, 20, 35 ] },
+	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
 ];
+
+// ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.
+export function ownAxes( icon, dx, dy ) {
+
+	const a = icon.heading * Math.PI / 180;
+	return [ dx * Math.sin( a ) + dy * Math.cos( a ), dx * Math.cos( a ) - dy * Math.sin( a ) ];
+
+}
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
 export function partOf( icon, dx, dy, area = 0 ) {
 
 	if ( area > icon.most ) return false;
 	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
-	const a = icon.heading * Math.PI / 180, x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+	const [ x, z ] = ownAxes( icon, dx, dy );
 	const [ x0, z0, x1, z1 ] = icon.clear;
 	return x > x0 && x < x1 && z > z0 && z < z1;
 
@@ -177,7 +217,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.deck ? { deck: true } : {} ) } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;

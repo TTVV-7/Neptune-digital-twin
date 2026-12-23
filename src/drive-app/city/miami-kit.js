@@ -70,20 +70,20 @@ const racks = far => made( m => {
 // A scooter side on ( along z ), leaning on its stand: two small wheels, a step-through body, a seat, a shield, bars.
 function scooter( m, x, hex, far ) {
 
-	const wheel = z => m.pipe( [ x - 0.05, 0.22, z ], [ x + 0.05, 0.22, z ], 0.22, 0x1c1d1f, far ? 6 : 12 );
+	const wheel = z => m.pipe( [ x - 0.05, 0.22, z ], [ x + 0.05, 0.22, z ], 0.22, 0x1c1d1f, far ? 6 : 9 );
 	wheel( 0.62 ); wheel( - 0.58 );
-	if ( ! far ) for ( const z of [ 0.62, - 0.58 ] ) for ( const s of [ - 1, 1 ] ) m.pipe( [ x + s * 0.052, 0.22, z ], [ x + s * 0.056, 0.22, z ], 0.12, STEEL, 8 );
+	if ( ! far ) for ( const z of [ 0.62, - 0.58 ] ) for ( const s of [ - 1, 1 ] ) m.pipe( [ x + s * 0.052, 0.22, z ], [ x + s * 0.056, 0.22, z ], 0.12, STEEL, 6 );
 	if ( far ) { m.box( x, 0.52, - 0.42, 0.34, 0.46, 0.72, hex, 'xXYzZ' ); m.box( x, 0.62, 0.42, 0.36, 0.66, 0.1, hex, 'xXYzZ' ); m.box( x, 0.3, 0.12, 0.3, 0.08, 0.56, hex, 'xXYzZ' ); m.box( x, 0.8, - 0.36, 0.28, 0.1, 0.62, DARK, 'xXYzZ' ); return; }
-	m.lump( [ x, 0.48, - 0.5 ], [ 0.2, 0.27, 0.42 ], hex, { sides: 10, rows: 7 } );
+	m.lump( [ x, 0.48, - 0.5 ], [ 0.2, 0.27, 0.42 ], hex, { sides: 8, rows: 6 } );
 	m.box( x, 0.3, 0.1, 0.3, 0.07, 0.62, hex, 'xXYyzZ' );
 	m.quad( [ x - 0.2, 0.3, 0.4 ], [ x + 0.2, 0.3, 0.4 ], [ x + 0.17, 0.92, 0.5 ], [ x - 0.17, 0.92, 0.5 ], hex );
 	m.quad( [ x + 0.2, 0.3, 0.34 ], [ x - 0.2, 0.3, 0.34 ], [ x - 0.17, 0.92, 0.44 ], [ x + 0.17, 0.92, 0.44 ], WHITE );
-	m.lump( [ x, 0.42, 0.62 ], [ 0.1, 0.1, 0.27 ], hex, { sides: 8, rows: 5 } );
-	m.lump( [ x, 0.8, - 0.36 ], [ 0.15, 0.07, 0.36 ], 0x3a2d26, { sides: 8, rows: 5 } );
+	m.lump( [ x, 0.42, 0.62 ], [ 0.1, 0.1, 0.27 ], hex, { sides: 7, rows: 4 } );
+	m.lump( [ x, 0.8, - 0.36 ], [ 0.15, 0.07, 0.36 ], 0x3a2d26, { sides: 7, rows: 4 } );
 	m.pipe( [ x, 0.86, 0.46 ], [ x, 1.02, 0.4 ], 0.05, hex, 6 );
 	m.pipe( [ x - 0.31, 1.0, 0.36 ], [ x + 0.31, 1.0, 0.36 ], 0.018, DARK, 5 );
-	m.lump( [ x, 1.0, 0.46 ], [ 0.09, 0.08, 0.06 ], WHITE, { sides: 8, rows: 5 } );
-	for ( const s of [ - 1, 1 ] ) { m.pipe( [ x + s * 0.24, 1.0, 0.36 ], [ x + s * 0.3, 1.2, 0.34 ], 0.008, STEEL, 3 ); m.lump( [ x + s * 0.3, 1.23, 0.34 ], [ 0.055, 0.045, 0.015 ], STEEL, { sides: 6, rows: 4 } ); }
+	m.lump( [ x, 1.0, 0.46 ], [ 0.09, 0.08, 0.06 ], WHITE, { sides: 6, rows: 4 } );
+	for ( const s of [ - 1, 1 ] ) { m.pipe( [ x + s * 0.24, 1.0, 0.36 ], [ x + s * 0.3, 1.2, 0.34 ], 0.008, STEEL, 3 ); m.lump( [ x + s * 0.3, 1.23, 0.34 ], [ 0.055, 0.045, 0.015 ], STEEL, { sides: 5, rows: 3 } ); }
 
 }
 

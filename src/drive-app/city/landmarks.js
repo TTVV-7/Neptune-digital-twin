@@ -5,6 +5,7 @@ import {
 	DoubleSide,
 	Group,
 	Mesh,
+	MeshLambertMaterial,
 	MeshStandardMaterial,
 	TubeGeometry,
 	Vector3,
@@ -12,8 +13,10 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dress } from './icon-art.js';
+import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
+import { riverWorks } from './river-bridges.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -37,6 +40,9 @@ export const ICONS = [
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
 	// Miami's (scripts/blender/miami.py).
 	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
+	// London's (scripts/blender/london.py and london_more.py).
+	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
+	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 ];
 const loading = {};
 
@@ -74,8 +80,8 @@ export function buildLandmarks( city, models, { at } ) {
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
-		// (One on a summit stands on the summit, its own footing going down the slope.)
-		const y = landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		// (One on a summit stands on the summit, its own footing going down the slope; a bridge, over the water itself, 0.)
+		const y = landmark.deck ? 0 : landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
 		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
 		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
@@ -85,6 +91,17 @@ export function buildLandmarks( city, models, { at } ) {
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : suspensionBridge( bridge, models, at ) );
+	// (A river city's: arches between piers, river-bridges.js. One mesh.)
+	if ( city.spans?.length ) {
+
+		const solid = new Solid();
+		for ( const span of city.spans ) riverWorks( span, solid, city.region );
+		const mesh = solid.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'river-bridges' );
+		mesh.castShadow = mesh.receiveShadow = true;
+		group.add( mesh );
+
+	}
+
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)
 	group.updateMatrixWorld( true );

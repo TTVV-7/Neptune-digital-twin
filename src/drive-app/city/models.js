@@ -10,8 +10,10 @@ import { Flats } from './features.js';
 const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
-import { fleetPaint, loadFleet } from './fleet.js';
+import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
+import { european } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
+import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -40,13 +42,18 @@ const FAR = TOUCH ? 600 : 1100;
 // What's parked: mostly everyday cars.
 const PARKED = [ 'sedan', 'hatchback', 'suv', 'compact', 'wagon', 'sedan', 'minivan', 'pickup', 'hatchback', 'coupe', 'suv', 'compact', 'sedan', 'offroad', 'wagon', 'hatchback', 'minivan', 'pickup', 'sedan', 'compact', 'suv', 'coupe', 'hatchback', 'sport' ];
 // (How many of them are cabs, where they're a good part of what's on the street.)
-const CABS = { nyc: 0.2, boroughs: 0.03 };
-const parkedAs = ( e, n, cabs = 0.012 ) => {
+const CABS = { nyc: 0.2, boroughs: 0.03, london: 0.1 };
+// (Smaller ones in Europe, and nothing out of America: its yellow cabs, its post vans, its pickups.)
+const PARKED_EUROPE = [ 'hatchback', 'compact', 'sedan', 'hatchback', 'wagon', 'suv', 'hatchback', 'compact', 'minivan', 'sedan', 'compact', 'hatchback', 'coupe', 'suv', 'wagon', 'hatchback', 'compact', 'sedan', 'hatchback', 'suv' ];
+export const parkedAs = ( e, n, region ) => {
 
-	const roll = hash( e * 1.7, n );
+	const roll = hash( e * 1.7, n ), cabs = CABS[ region ] ?? 0.012;
+	if ( european( region ) ) return region === 'london' && roll < cabs ? 'blackcab' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
 
 };
+// The buses standing at their stops, where a city has buses of its own: one stop in so many has one in.
+const BUSES = { london: [ 'doubledecker', 0.3 ] };
 
 // Within this of the camera (m) a model is its close-up one (kit/street-near.glb: far more of its
 // shape, in its own materials and pictures), on a computer; a phone keeps the plain ones.
@@ -270,13 +277,13 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
  */
 export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
-	const { kinds } = models;
-	const parkedAt = ( e, n ) => parkedAs( e, n, CABS[ city?.region ] );
+	const { kinds } = models, hand = drivesOn( city?.origin );
+	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region );
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
 	const { material, depth } = paint( close );
-	const fleet = models.fleet?.kinds ?? {};
+	const fleet = fleetFor( models.fleet?.kinds ?? {}, models.fleet ? city?.region : null );
 	const carPaint = models.fleet ? fleetPaint( models.fleet.map, close ) : null;
 	const built = buildingTest( footprints );
 	// The long things stood along the kerbs, by 16 m squares: a sign or a parked bike isn't put in one (streetlife.js).
@@ -362,8 +369,54 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	// swap for models near.
 	const kerbCars = new Copies( carGeometry(), new MeshLambertMaterial( { vertexColors: true } ), 60 );
 	const curbCells = new Map();
+	// (`own`: the kind it is, if it isn't one of the everyday ones.)
+	const atCurb = ( x, y, way, pitch, size, hex, own = null ) => {
+
+		const far = own ? [ fleet[ own ].width / 1.8, fleet[ own ].height / 1.5, fleet[ own ].length / 4.6 ] : [ size, size, size ], up = at( x, y ) + 0.05;
+		kerbCars.add( x, up, y, way, pitch, ...far, hex );
+		const key = `${ Math.floor( x / 60 ) },${ Math.floor( y / 60 ) }`;
+		if ( ! curbCells.has( key ) ) curbCells.set( key, [] );
+		curbCells.get( key ).push( [ x, up, y, way, hex, size, pitch, own ] );
+		parkedCount ++;
+
+	};
+
 	const walkLift = ( x, y ) => ( onWalk?.( x, y ) ? 0.36 : 0 );
 	let parkedCount = 0, roadworks = 0;
+	// The buses in at their stops: { e, n, heading, length, width }, each with its door by the stop's sign, out of the way of the
+	// crossings. (Where the traffic has to get past them: drivers.js.)
+	const buses = [], [ busKind, busesIn ] = BUSES[ city?.region ] ?? [];
+	if ( fleet[ busKind ] ) for ( let i = 0; i + 1 < ( stops?.length ?? 0 ); i += 2 ) {
+
+		if ( hash( stops[ i ], stops[ i + 1 ] ) > busesIn ) continue;
+		const x = stops[ i ] / 10, y = stops[ i + 1 ] / 10, { length, width: wide, hex } = fleet[ busKind ];
+		let best = null, least = 12;
+		for ( const [ id, p ] of lines.entries() ) {
+
+			const [ , width, kind, decks ] = roads[ id ];
+			if ( kind === 'path' || decks || width < 8.5 ) continue;
+			for ( let k = 0; k + 1 < p.length; k ++ ) {
+
+				const dx = p[ k + 1 ].x - p[ k ].x, dy = p[ k + 1 ].y - p[ k ].y, long = Math.hypot( dx, dy );
+				if ( long < 0.5 ) continue;
+				const t = Math.min( long, Math.max( 0, ( ( x - p[ k ].x ) * dx + ( y - p[ k ].y ) * dy ) / long ) ), ux = dx / long, uy = dy / long, e = p[ k ].x + ux * t, n = p[ k ].y + uy * t;
+				const far = Math.hypot( x - e, y - n ) - width / 2;
+				if ( far < least ) least = far, best = { id, width, e, n, ux, uy, side: Math.sign( ( x - e ) * uy - ( y - n ) * ux ) || 1 };
+
+			}
+
+		}
+
+		if ( ! best ) continue;
+		// (On the side they drive on it goes the way the line does; on the other, back along it.)
+		const { id, width, side } = best, way = side * hand > 0 ? 1 : - 1, out = side * ( width / 2 - wide / 2 - 0.22 ), back = - way * ( length / 2 - 1.3 );
+		const spot = ( d, o ) => [ best.e + best.ux * d + best.uy * o, best.n + best.uy * d - best.ux * o ], [ e, n ] = spot( back, out ), heading = Math.atan2( best.ux * way, best.uy * way );
+		if ( skip?.( e, n ) || [ - 5, 0, 5 ].some( d => crossing( ...spot( back + d, out ), id, width / 2 + 6 ) || ! roadsNear( ...spot( back + d, out ) ) ) || buses.some( bus => Math.hypot( bus.e - e, bus.n - n ) < 14 ) ) continue;
+		buses.push( { e, n, heading, length, width: wide } );
+		atCurb( e, n, heading, Math.atan2( at( ...spot( back + way * 3, out ) ) - at( ...spot( back - way * 3, out ) ), 6 ), 1, hex, busKind );
+
+	}
+
 	// The road works' digging: trenches, their shoring and spoil.
 	const digs = new Solid();
 	for ( const [ id, road ] of roads.entries() ) {
@@ -502,15 +555,12 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					const [ x, y, heading ] = spot;
 					const ahead = along( Math.min( total, d + 2 ), out ) ?? spot;
 					const slope = Math.atan2( at( ahead[ 0 ], ahead[ 1 ] ) - at( x, y ), 2 );
-					// (On the right of the road, facing along it; on a one-way street, on both sides.)
-					const on = strip ? strip.way > 0 : side > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
+					// (On the side they drive on, facing along it.)
+					const on = strip ? strip.way > 0 : side * hand > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
 					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
-					kerbCars.add( x, at( x, y ) + 0.05, y, way, pitch, size, size, size, hex );
-					const key = `${ Math.floor( x / 60 ) },${ Math.floor( y / 60 ) }`;
-					if ( ! curbCells.has( key ) ) curbCells.set( key, [] );
-					curbCells.get( key ).push( [ x, at( x, y ) + 0.05, y, way, hex, size, pitch ] );
-					parkedCount ++;
+					if ( buses.some( bus => Math.hypot( bus.e - x, bus.n - y ) < 9.5 ) ) continue;
+					atCurb( x, y, way, pitch, size, hex );
 
 				}
 
@@ -710,13 +760,13 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 		const lists = {}, where = [];
 		if ( ! carPaint ) return null;
-		for ( const [ e, y, n, heading, paint, size, pitch = 0 ] of square.list ) {
+		for ( const [ e, y, n, heading, paint, size, pitch = 0, own = null ] of square.list ) {
 
-			const name = parkedAt( e, n ), kind = fleet[ name ], hex = kind.painted ? paint : 0xffffff;
+			const name = own ?? parkedAt( e, n ), kind = fleet[ name ], hex = kind.hex ?? ( kind.painted ? paint : 0xffffff );
 			used.add( name );
 			lists[ name ] ??= new Copies( kind.geometry, carPaint.material );
 			// (A van's a tight fit in a stall: a little smaller.)
-			const fit = fitting( kind, size );
+			const fit = own ? size : fitting( kind, size );
 			where.push( [ name, lists[ name ].count ] );
 			lists[ name ].add( 0, y, 0, heading, pitch, fit, fit, fit, hex );
 			lists[ name ].spots ??= [];
@@ -789,13 +839,13 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		if ( ! mesh?.isInstancedMesh || mesh.count !== square.list.length ) continue;
 		square.gone = [];
 		const probe = new Matrix4();
-		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0 ], i ) => {
+		square.list.forEach( ( [ e, y, n, heading, hex, size, pitch = 0, own = null ], i ) => {
 
 			mesh.getMatrixAt( i, probe );
 			if ( Math.abs( probe.elements[ 12 ] + e ) > 0.5 || Math.abs( probe.elements[ 14 ] - n ) > 0.5 ) return;
 			const state = square.gone[ i ] = { down: false, plain: null, model: null };
 			smash.add( {
-				e, n, y, name: 'car', heading, long: 1.4,
+				e, n, y, name: 'car', heading, long: own ? fleet[ own ].length / 2 - 0.9 : 1.4,
 				hide( gone ) {
 
 					state.down = gone;
@@ -805,10 +855,10 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 				},
 				make() {
 
-					const kit = fleet[ parkedAt( e, n ) ];
-					const fit = kit ? fitting( kit, size ) : size;
+					const kit = fleet[ own ?? parkedAt( e, n ) ];
+					const fit = kit && ! own ? fitting( kit, size ) : size;
 					const matrix = new Matrix4().compose( new Vector3( - e, y, n ), new Quaternion().setFromEuler( new Euler( - pitch, - heading, 0, 'YXZ' ) ), new Vector3( fit, fit, fit ) );
-					return { geometry: kit?.geometry ?? plainCar, material: null, own: kit ? fleetPaint( models.fleet.map, null, kit.painted ? hex : 0xffffff ).material : null, hex, matrix };
+					return { geometry: kit?.geometry ?? plainCar, material: null, own: kit ? fleetPaint( models.fleet.map, null, kit.hex ?? ( kit.painted ? hex : 0xffffff ) ).material : null, hex, matrix };
 
 				},
 			} );
@@ -907,6 +957,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			for ( const mesh of square.models ?? [] ) { mesh.removeFromParent(); mesh.dispose(); }
 
 		},
+		buses,
 		count: { parked: parkedCount, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },
 		update( camera ) {
 
