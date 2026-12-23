@@ -4,7 +4,9 @@ import { test } from 'node:test';
 import { besideHighway, highwayGrid, highwayProfiles, highwayWidth, layout } from '../src/drive-app/city/highways.js';
 import { CLEAR, deckHeights } from '../src/drive-app/city/decks.js';
 import { fits } from '../src/drive-app/city/place.js';
+import { readFileSync } from 'node:fs';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
+import { streetField } from '../src/drive-app/city/pavement.js';
 
 const dm = line => line.flatMap( p => p.map( v => Math.round( v * 10 ) ) );
 const way = ( line, more = {} ) => ( { line, deck: false, level: 0, path: false, rail: false, width: 11, rise: 0, ...more } );
@@ -108,5 +110,34 @@ test( 'the traffic keeps to the painted lanes, and never stops where a slip road
 	assert.deepEqual( net.edges[ 0 ].lanes[ 0 ], layout( 11 ).lanes );
 	assert.equal( net.edges[ 2 ].lanes[ 0 ].length, 1 );
 	assert.ok( net.junctions.length && net.junctions.every( j => j.approaches.every( a => a.rule === 'go' ) ) );
+
+} );
+
+test( 'the narrow strip between a slip road and a street is one piece, with no step halfway', () => {
+
+	// Edges 4 m apart; the slip road 0.4 m higher.
+	const roads = [ [ dm( [ [ 0, 0 ], [ 200, 0 ] ] ), 8, 'minor', null, null, 0, 0 ], [ dm( [ [ 0, 11.5 ], [ 200, 11.5 ] ] ), 7, 'major', null, null, 0, 0, 2 ] ];
+	const field = streetField( roads, ( x, y ) => 10 + Math.max( 0, Math.min( 1, ( y - 4 ) / 4 ) ) * 0.4 );
+	const heights = Array.from( { length: 9 }, ( _, i ) => field.strip( 100, 4 + i / 2 )?.h );
+	assert.ok( heights.every( Number.isFinite ) );
+	for ( let i = 1; i < heights.length; i ++ ) assert.ok( Math.abs( heights[ i ] - heights[ i - 1 ] ) < 0.12, `a step of ${ heights[ i ] - heights[ i - 1 ] }` );
+	assert.equal( field.strip( 100, - 6 ), null, 'nothing beside it on the other side' );
+	assert.equal( streetField( [ roads[ 0 ], [ ...roads[ 1 ].slice( 0, 7 ) ] ], () => 10 ).strip( 100, 6 ), null, 'nor between two streets' );
+
+} );
+
+test( 'the ready-made cities know their highways: marked, one way, in whole lanes', () => {
+
+	for ( const [ id, km ] of [ [ 'vancouver', 14 ], [ 'losangeles', 7 ] ] ) {
+
+		const read = name => JSON.parse( readFileSync( new URL( `../drive/public/cities/${ id }.${ name }`, import.meta.url ) ) ), city = read( 'json' ), lanes = read( 'lanes.json' );
+		const highways = city.roads.filter( road => road[ 7 ] === 1 ), slips = city.roads.filter( road => road[ 7 ] === 2 );
+		const long = ( [ line ] ) => { let sum = 0; for ( let k = 2; k < line.length; k += 2 ) sum += Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ); return sum / 10000; };
+		assert.ok( highways.reduce( ( sum, road ) => sum + long( road ), 0 ) > km && slips.length > 20, id );
+		assert.ok( highways.every( road => lanes[ road[ 0 ].slice( 0, 4 ).join() ]?.[ 3 ] & 16 ), `${ id }: each carriageway one way` );
+		for ( const road of highways ) { const { lanes: each } = layout( road[ 1 ], true ); assert.ok( each.length >= 1 && ( road[ 1 ] - 3.5 ) / each.length > 3.3, `${ road[ 1 ] } m` ); }
+		assert.equal( city.ground.highways, 1, 'the ground levelled under them' );
+
+	}
 
 } );
