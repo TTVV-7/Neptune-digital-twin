@@ -446,6 +446,21 @@ def brooklyn_arena():
         for j in range(0, n, 4):
             idx = [(j + q) % n for q in range(5)] if j + 4 <= n else [q % n for q in range(j, n + 1)]
             k.grid(grass[(j // 4) % 2], [[A[q] for q in idx], [B[q] for q in idx]], angle=60)
+    # The way down to the subway on the square: a wedge of steel and glass under a slope of the same grass, open to the arena.
+    foot = rounded([(127, 44.5), (122.5, 43.5), (121.8, 40), (124.4, 26.4), (127.5, 23.8), (133.5, 24), (136.5, 26.4), (142, 35), (148, 40.5), (146, 44)], 2)
+    slope = lambda x, up=0.0: mix(g + 6.0, g + 0.7, clamp((x - 121.8) / 26, 0, 1)) + up  # noqa: E731
+    lip = [(x + a * 0.5, z + b * 0.5) for (x, z), (a, b) in zip(foot, outward(foot))]
+    k.poly(grass[0], *[(x, slope(x, 0.35), z) for x, z in lip])
+    k.grid(rust[1], [[(x, slope(x, up), z) for x, z in lip] for up in (-0.25, 0.35)], True, 40)
+    k.poly(under, *[(x, slope(x, -0.25), z) for x, z in reversed(lip)])
+    k.grid(glass, [[(x, g - 0.4, z) for x, z in foot], [(x, slope(x, -0.2), z) for x, z in foot]], True, 40)
+    for i in range(0, len(foot), 2):
+        x, z = foot[i]
+        k.pipe(frame, [(x, g, z), (x, slope(x, -0.2), z)], 0.1, 4, caps=False)
+    # A bed of the same along the square, in a low wall to sit on.
+    bed = rounded([(118, -2.5), (134, 7.5), (136, 11), (133, 11.5), (117, 1.5)], 2)
+    k.grid(frame, [[(x, y, z) for x, z in bed] for y in (g - 0.4, g + 0.55)], True, 40)
+    k.poly(grass[1], *[(x, g + 0.55, z) for x, z in bed])
     return k.node("brooklyn-arena", 8.0, 0.5, 12, True, True)
 
 
@@ -453,7 +468,7 @@ def brooklyn_museum():
     # The Brooklyn Museum on Eastern Parkway: a long limestone front in tall pilasters with a statue over each, the portico and
     # its carved pediment in the middle, the shallow dome behind, and the half-round of glass steps at its foot.
     k = Kit()
-    stone, trim, dark, roof = mat("bm_stone", 0xCDC2AC, 0.9), mat("bm_trim", 0xD9D0BC, 0.86), mat("bm_glass", 0x272C33, 0.25, 0.25), mat("bm_roof", 0xA59C8A, 0.92)
+    stone, trim, dark, roof = mat("bm_stone", 0xDBCFB6, 0.9), mat("bm_trim", 0xE6DCC6, 0.86), mat("bm_glass", 0x272C33, 0.25, 0.25), mat("bm_roof", 0xA59C8A, 0.92)
     clear_, steel, step = mat("bm_clear", 0xA3C2BA, 0.12, 0.15), mat("bm_steel", 0xC9CFD0, 0.4, 0.35), mat("bm_step", 0xBDB7A9, 0.92)
     b, o, e, t = g + 5.2, g + 18.4, g + 20.9, g + 25.0      # (The tops of the basement, the pilasters, the frieze and the attic.)
 
@@ -578,3 +593,62 @@ def brooklyn_museum():
         for a in (bit[0], bit[-1]):
             k.poly(step, *[at(q, h, a) for q, h in ((38.0, g - 0.4), (38.0, g + 0.36), (39.3, g + 0.36), (39.3, g + 0.72), (40.6, g + 0.72), (40.6, g + 1.08), (43.0, g + 1.08), (43.0, g - 0.4))])
     return k.node("brooklyn-museum", 6.0, 0.5, 12, True, True)
+
+
+def red_lighthouse():
+    # The little red lighthouse under the George Washington Bridge: twelve metres of red iron on a drum of stone, a railed
+    # gallery round its lantern, and an iron fence at its foot.
+    k = Kit()
+    red, dark, white = mat("rl_red", 0xC2262E, 0.45, 0.1), mat("rl_seam", 0x93191F, 0.6), mat("rl_white", 0xDADDDD, 0.4, 0.2)
+    stone, iron, glass, lamp = mat("rl_stone", 0xA79C88, 0.95), mat("rl_iron", 0x23262A, 0.55, 0.4), mat("rl_glass", 0xAFC6CF, 0.1, 0.2), mat("rl_lamp", 0xFFF1C4, 0.4, emit=0xFFE9A8, strength=1.2)
+    b = g + 1.1
+    k.turned(stone, [(4.5, g - 2.5), (4.5, g + 0.5), (4.35, g + 0.6), (4.2, b), (0.01, b)], 28, (0, 0, 0), angle=20)
+    at = lambda y: mix(2.45, 1.72, (y - b) / 8.6)  # noqa: E731
+    k.turned(red, [(2.6, b), (2.6, b + 0.25), (at(b + 0.3), b + 0.3), (at(b + 8.6), b + 8.6)], 36, (0, 0, 0), angle=20)
+    for y in (2.1, 4.3, 6.5):
+        k.turned(dark, [(at(b + y) + 0.005, b + y), (at(b + y) + 0.035, b + y + 0.02), (at(b + y) + 0.03, b + y + 0.08), (at(b + y) - 0.005, b + y + 0.1)], 36, (0, 0, 0), angle=20)
+    # The gallery on its brackets, and the white rail round it.
+    k.turned(red, [(1.7, b + 8.2), (1.78, b + 8.5), (2.35, b + 9.0), (2.42, b + 9.05), (2.42, b + 9.22), (1.2, b + 9.25)], 36, (0, 0, 0), angle=20)
+    for i in range(16):
+        a = TAU * i / 16
+        c, s = math.cos(a), math.sin(a)
+        k.pipe(dark, [(c * 1.7, b + 7.9, s * 1.7), (c * 1.84, b + 8.45, s * 1.84), (c * 2.3, b + 8.96, s * 2.3)], 0.06, 4)
+        k.pipe(white, [(c * 2.34, b + 9.2, s * 2.34), (c * 2.34, b + 10.25, s * 2.34)], 0.03, 4, caps=False)
+    for y in (9.5, 9.75, 10.0, 10.25):
+        k.pipe(white, [(math.cos(TAU * i / 32) * 2.34, b + y, math.sin(TAU * i / 32) * 2.34) for i in range(33)], 0.03, 4, caps=False)
+    # The lantern: a low red wall, eight panes, the lamp inside, a dark cap with a ball on it.
+    k.turned(white, [(1.22, b + 9.2), (1.22, b + 9.7), (1.28, b + 9.72), (1.28, b + 9.8), (1.1, b + 9.82)], 16, (0, 0, 0), angle=20)
+    k.turned(lamp, [(0.01, b + 9.8), (0.3, b + 9.9), (0.34, b + 10.4), (0.2, b + 10.8), (0.01, b + 10.85)], 12, (0, 0, 0))
+    k.turned(glass, [(0.62, b + 9.8), (0.62, b + 11.0)], 8, (0, 0, 0), angle=10)
+    for i in range(8):
+        a = TAU * i / 8
+        c, s = math.cos(a) * 1.18, math.sin(a) * 1.18
+        k.pipe(white, [(c, b + 9.8, s), (c, b + 11.1, s)], 0.05, 4, caps=False)
+    k.turned(iron, [(1.0, b + 11.05), (1.42, b + 11.05), (1.4, b + 11.18), (0.75, b + 11.75), (0.22, b + 12.0), (0.18, b + 12.15)], 16, (0, 0, 0), angle=30)
+    k.ball(iron, 0.24, (0, b + 12.35, 0), (1, 1, 1), 10, 7)
+    k.pipe(iron, [(0, b + 12.5, 0), (0, b + 13.1, 0)], 0.025, 4)
+    # Its door toward the path, and a round window with a hood over it on each side, higher up.
+    for ax, az, y, w, h in ((-0.75, 0.66, b + 0.3, 1.0, 2.0),):
+        n = math.hypot(ax, az)
+        F = facing(ax / n * (at(y + 1) - 0.02), az / n * (at(y + 1) - 0.02), ax / n, az / n)
+        k.box(dark, (w + 0.3, h + 0.2, 0.16), (0, y, 0.02), F)
+        k.box(red, (w, h, 0.2), (0, y, 0.04), F)
+    for q, y in ((0.75, 5.3), (0.25, 5.3), (0.0, 3.4), (0.5, 5.3)):
+        a = TAU * q + 0.72
+        c, s = math.cos(a), math.sin(a)
+        r = at(b + y)
+        F = facing(c * r, s * r, c, s)
+        k.box(red, (0.86, 1.05, 0.16), (0, b + y - 0.55, 0), F)
+        k.box(dark, (1.1, 0.12, 0.3), (0, b + y + 0.5, 0.04), F)
+        k.box(dark, (1.0, 0.1, 0.24), (0, b + y - 0.62, 0.02), F)
+        ring = [tuple(F(math.cos(TAU * j / 14) * 0.26, b + y - 0.02 + math.sin(TAU * j / 14) * 0.26, 0.1)) for j in range(15)]
+        k.pipe(dark, ring, 0.05, 5, caps=False)
+        k.poly(iron, *ring[:-1])
+    # The fence.
+    for i in range(48):
+        a = TAU * (i + 0.5) / 48
+        c, s = math.cos(a) * 3.9, math.sin(a) * 3.9
+        k.pipe(iron, [(c, b, s), (c, b + 2.1, s)], 0.028 if i % 6 else 0.05, 4, caps=False)
+    for y in (0.35, 1.8):
+        k.pipe(iron, [(math.cos(TAU * i / 48) * 3.9, b + y, math.sin(TAU * i / 48) * 3.9) for i in range(49)], 0.035, 4, caps=False)
+    return k.node("red-lighthouse", 5.0, 0.5, 12, True, True)
