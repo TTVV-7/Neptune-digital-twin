@@ -1,10 +1,11 @@
 import './leaderboard.css';
-import { createPlayer, getBoard, postScore, renamePlayer } from './api.js';
+import { createPlayer, getBoard, getLoadingBoard, postScore, renamePlayer } from './api.js';
 import { goldName } from './gold-name.js';
 import { LEVEL_MAX, levelLine } from './levels.js';
 import { storage } from './places.js';
 import { WORLDS, isWorld } from './worlds.js';
 import { CITY_BOARD } from './city-board.js';
+import { LOADING_GAMES, loadingGame } from './loading-games.js';
 
 // The leaderboard (docs/world-drive.md): each player's best stunt score today, this week and all
 // time, kept by the Worker (worker/drive/scores.js). There's no sign-up: the first time you post,
@@ -74,6 +75,13 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// The world whose board is shown ('earth', 'moon'...), 'city' (City Drive's), or '' for all of the worlds; kept as picked
 	// while the page is open.
 	let world = firstWorld;
+	// City Drive's loading games have a button among the worlds, and a row to pick the game from.
+	const gameRow = $( '.games' );
+	const note = $( '.note' ), noted = note?.textContent;
+	let game = LOADING_GAMES[ 0 ].id;
+	const onGames = () => !! gameRow && world === 'games' && ! onlyHere;
+	// What the card's asking a name for, if not a run (offer, below): its heading.
+	let offered = '';
 	let renaming = false;
 	let loads = 0;
 
@@ -252,6 +260,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	// kind: 'ask', 'posted' or 'ended'.
 	function showCard( kind, heading, message ) {
 
+		if ( kind !== 'posted' ) offered = '';
 		card.dataset.kind = kind;
 		card.querySelector( '.title' ).textContent = heading;
 		card.querySelector( '.message' ).textContent = message;
@@ -296,7 +305,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		if ( await pickName( input.value, text => cardStatus.textContent = text ) ) {
 
 			input.blur();
-			showCard( 'posted', title( pending() ?? { score: todayBest() } ), `Driving as ${ player.name }. Posting your score...` );
+			showCard( 'posted', offered || title( pending() ?? { score: todayBest() } ), `Driving as ${ player.name }. Posting your score...` );
 
 		}
 
@@ -415,7 +424,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 		renaming = false;
 		const place = getPlace();
-		here.hidden = ! place;
+		here.hidden = ! place || onGames();
 		if ( ! place ) onlyHere = false;
 		here.querySelector( 'input' ).checked = onlyHere;
 		// A place is on one world already.
@@ -432,9 +441,19 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		for ( const tab of tabs ) tab.setAttribute( 'aria-selected', String( tab.dataset.period === period ) );
 		for ( const button of worldButtons ) button.setAttribute( 'aria-pressed', String( button.dataset.world === world ) );
 		worlds.hidden = onlyHere;
+		if ( gameRow ) {
+
+			gameRow.hidden = ! onGames();
+			$( '.tabs' ).hidden = onGames();
+			here.hidden = onGames() || ! getPlace();
+			if ( note ) note.textContent = onGames() ? 'Each player\'s best ever at the games that come up while a city loads.' : noted;
+			for ( const button of gameRow.children ) button.setAttribute( 'aria-pressed', String( button.dataset.game === game ) );
+
+		}
+
 		say( 'Loading...' );
 		list.setAttribute( 'aria-busy', 'true' );
-		const answer = worker ? await getBoard( { period, place: onlyHere ? getPlace() : null, world: onlyHere ? null : world || null, id: player?.id } ) : { ok: false, status: 0 };
+		const answer = worker ? onGames() ? await getLoadingBoard( game, player?.id ) : await getBoard( { period, place: onlyHere ? getPlace() : null, world: onlyHere ? null : world || null, id: player?.id } ) : { ok: false, status: 0 };
 		if ( asking !== loads ) return;
 		list.removeAttribute( 'aria-busy' );
 		if ( ! answer.ok ) {
@@ -452,7 +471,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		mine.hidden = ! total;
 		if ( me && me.rank > rows.length ) mine.textContent = `You're #${ me.rank } of ${ total }, with ${ points( me.score ) }`;
 		else if ( me ) mine.textContent = `You're #${ me.rank } of ${ total }`;
-		else mine.textContent = `${ total } driver${ total === 1 ? '' : 's' } on this board`;
+		else mine.textContent = `${ total } ${ onGames() ? 'player' : 'driver' }${ total === 1 ? '' : 's' } on this board`;
 
 	}
 
@@ -460,6 +479,7 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 	function empty() {
 
 		if ( onlyHere ) return 'No scores here yet. Be the first!';
+		if ( onGames() ) return `No one's on ${ loadingGame( game ).name }'s board yet. It comes up while a city loads.`;
 		if ( ! world ) return 'No scores yet. Be the first!';
 		const when = { today: ' today', week: ' this week', all: '' }[ period ];
 		return `No one's posted on ${ boardName( world ) }${ when } yet. Be the first.`;
@@ -478,12 +498,12 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		const li = document.createElement( 'li' );
 		li.classList.toggle( 'me', own );
 		const vehicle = vehicles.find( v => v.id === row.vehicle )?.name;
-		const when = period === 'today' ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
+		const when = period === 'today' && ! onGames() ? '' : new Date( `${ row.date }T12:00:00Z` ).toLocaleDateString( 'en-CA', { month: 'short', day: 'numeric', timeZone: 'UTC' } );
 		// The world the record was set on (the Worker's, from its place), so its place needn't say it
 		// again: "Tycho crater (Moon)" shows as "Tycho crater".
 		const on = boardName( row.world );
 		const place = on && typeof row.place === 'string' && row.place.endsWith( ` (${ on })` ) ? row.place.slice( 0, - ` (${ on })`.length ) : row.place;
-		const what = [ row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
+		const what = [ onGames() ? loadingGame( game ).unit : row.tricks, place, vehicle, when ].filter( Boolean ).join( ' · ' );
 		const who = Object.assign( document.createElement( 'span' ), { className: 'who' } );
 		// A Supporter Pass holder's in gold (gold-name.js; supporter.js).
 		const name = goldName( row.name, row.supporter === true, { said: true } );
@@ -539,6 +559,20 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 
 	}
 
+	if ( gameRow ) for ( const { id, name } of LOADING_GAMES ) {
+
+		const button = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: name } );
+		button.dataset.game = id;
+		button.addEventListener( 'click', () => {
+
+			game = id;
+			load();
+
+		} );
+		gameRow.append( button );
+
+	}
+
 	here.querySelector( 'input' ).addEventListener( 'change', e => {
 
 		onlyHere = e.target.checked;
@@ -586,6 +620,21 @@ export function setUpLeaderboard( { dialog, card, vehicles, worker, getPlace, on
 		get isOpen() {
 
 			return dialog.open;
+
+		},
+		// The card, for something else than a run's score (city/loading-bests.js): what came of it, or a
+		// name asked for (onName tells when there's one).
+		tell( heading, message ) {
+
+			if ( card.hidden || card.dataset.kind === 'posted' ) showCard( 'posted', heading, message );
+
+		},
+		offer( heading, message ) {
+
+			if ( ! worker || ! visit || player || ! card.hidden ) return;
+			showCard( 'offer', heading, message );
+			offered = heading;
+			cardButtons.hidden = false;
 
 		},
 		// A new player, or a new name for this one, as the panel's form picks it (true if it worked;

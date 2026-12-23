@@ -155,6 +155,8 @@
     "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
+    "test:loading-games": "node --test scripts/test-loading-games.mjs",
+    "test:loading-games-ui": "node --test scripts/test-loading-games-ui.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
     "test:city-workshop": "node --test scripts/test-city-workshop.mjs",
