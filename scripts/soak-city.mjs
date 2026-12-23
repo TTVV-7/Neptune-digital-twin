@@ -34,6 +34,8 @@ const SPOTS = {
 	tokyo: 'place=35.65950,139.70050&name=Shibuya&go=1',
 	suburb: 'place=41.78550,-88.14700&name=Naperville&go=1',
 };
+// (A spot of your own: name@latitude:longitude.)
+for ( const spot of ( process.argv[ 2 ] ?? '' ).split( ',' ) ) if ( spot.includes( '@' ) ) SPOTS[ spot ] = `place=${ spot.split( '@' )[ 1 ].replace( ':', ',' ) }&name=${ spot.split( '@' )[ 0 ] }&go=1`;
 const names = ( process.argv[ 2 ] ?? Object.keys( SPOTS ).join() ).split( ',' ), seconds = Number( process.argv[ 3 ] ) || 120;
 mkdirSync( CACHE, { recursive: true } );
 const vite = spawn( process.execPath, [ join( REPO, 'node_modules/vite/bin/vite.js' ), '--config', 'vite.drive.config.js', '--port', String( PORT ), '--strictPort' ], { cwd: REPO, stdio: [ 'ignore', 'pipe', 'inherit' ], env: { ...process.env, TEST_VITE_CACHE: join( REPO, 'node_modules', `.vite-soak-${ PORT }` ) } } );
