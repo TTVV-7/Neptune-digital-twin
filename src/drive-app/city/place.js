@@ -396,6 +396,11 @@ export async function steadily( ask, { again = () => {}, tries = TRIES, patience
 	}
 
 }
+// The map's layers a place is made from, and how far past its square (m) their shapes still count for anything.
+const LAYERS = new Set( [ 'building', 'building_part', 'segment', 'infrastructure', 'land', 'land_cover', 'land_use', 'water' ] );
+const PAST = { building: 10, building_part: 400, land: 100, land_use: 100 };
+const STATION = /^(subway_station|railway_station|railway_halt)$/;
+
 // A map tile's layers.
 export const layersOf = data => new VectorTile( new Pbf( new Uint8Array( data ) ) ).layers;
 const reopen = ( version, theme ) => archives.delete( `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles` );
@@ -498,6 +503,20 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	} catch { /* the usual size */ }
 
+	// What of a map tile is kept: only what's looked at below. (A tile reaches far past the square, and a city's
+	// trees, benches and houses out there, kept while it was built, took a phone's page to its limit.)
+	const near = ( [ x, y ], by ) => Math.abs( x ) <= half + by && Math.abs( y ) <= half + by;
+	const reaches = ( ring, by ) => {
+
+		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
+		for ( const [ x, y ] of ring ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); }
+		return x0 <= half + by && x1 >= - half - by && y0 <= half + by && y1 >= - half - by;
+
+	};
+	// (All the water, for its shores; a building past the edge only for its parts, and the parts of one that crosses it.)
+	const wanted = ( layer, ring, p ) => PAST[ layer ] === undefined || !! p.has_parts || reaches( ring, PAST[ layer ] );
+	// (Stations out there too: where a line in a tunnel goes.)
+	const wantedSpot = ( layer, at, p ) => layer === 'land' ? p.class === 'tree' && near( at, 1 ) : layer !== 'infrastructure' || near( at, 1 ) || STATION.test( p.class ?? '' );
 	// Each theme's layers, a tile at a time: features as [ kind of shape, rings or lines in m, properties ],
 	// polygons cut to their own tile so the halves of one that crosses a tile's edge meet without overlap.
 	async function read( theme, most, only = null ) {
@@ -506,14 +525,16 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const z = Math.min( header.maxZoom, most );
 		const layers = {};
 		let bytes = 0;
-		await Promise.all( ( only ?? tilesOver( z ) ).map( async ( [ , x, y ] ) => {
+		// (Put together in the tiles' own order, not the one they came in: the same place each time.)
+		const each = await Promise.all( ( only ?? tilesOver( z ) ).map( async ( [ , x, y ] ) => {
 
-			const tile = await tileOf( theme, z, x, y );
-			if ( ! tile?.data ) return;
+			const tile = await tileOf( theme, z, x, y ), layers = {};
+			if ( ! tile?.data ) return layers;
 			bytes += tile.data.byteLength;
 			const vt = new VectorTile( new Pbf( new Uint8Array( tile.data ) ) );
 			for ( const layer in vt.layers ) {
 
+				if ( ! LAYERS.has( layer ) ) continue;
 				const L = vt.layers[ layer ], E = L.extent;
 				const toMetres = p => project( latOf( y + p.y / E, z ), lonOf( x + p.x / E, z ) );
 				const [ bx0, by1 ] = project( latOf( y, z ), lonOf( x, z ) ), [ bx1, by0 ] = project( latOf( y + 1, z ), lonOf( x + 1, z ) );
@@ -533,19 +554,22 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 							if ( ring.length < 3 ) continue;
 							const hole = area2( ring ) > 0, cut = clipRing( ring, bx0, by0, bx1, by1 );
 							if ( hole ) { if ( last && cut.length >= 3 ) ( last[ 3 ] ??= [] ).push( cut ); continue; }
-							last = cut.length >= 3 ? [ 3, cut, f.properties ] : null;
+							last = cut.length >= 3 && wanted( layer, cut, f.properties ) ? [ 3, cut, f.properties ] : null;
 							if ( last ) into.push( last );
 
 						}
 
 					} else if ( f.type === 2 ) for ( const line of shapes ) for ( const piece of clipLine( line, bx0, by0, bx1, by1 ) ) into.push( [ 2, piece, f.properties ] );
-					else for ( const [ p ] of shapes ) if ( p[ 0 ] >= bx0 && p[ 0 ] < bx1 && p[ 1 ] >= by0 && p[ 1 ] < by1 ) into.push( [ 1, p, f.properties ] );
+					else for ( const [ p ] of shapes ) if ( p[ 0 ] >= bx0 && p[ 0 ] < bx1 && p[ 1 ] >= by0 && p[ 1 ] < by1 && wantedSpot( layer, p, f.properties ) ) into.push( [ 1, p, f.properties ] );
 
 				}
 
 			}
 
+			return layers;
+
 		} ) );
+		for ( const own of each ) for ( const layer in own ) { const into = layers[ layer ] ??= []; for ( const feature of own[ layer ] ) into.push( feature ); }
 		return { layers, bytes };
 
 	}
@@ -554,6 +578,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const t0 = Date.now();
 	const [ built, ways, base, elevation, photographed, recorded, kept, woods ] = await Promise.all( [ read( 'buildings', 14 ), read( 'transportation', 14 ), read( 'base', 13 ), readElevation(), region ? realLooks( region, { south, north, west, east }, looks, site ) : null, region ? cityRecords( region, tilesOver( 14 ), site ) : null, region ? cityStreets( region, tilesOver( 14 ), site ) : null, region ? realTrees( region, { origin: [ lat, lon ], cos: cos0, size: [ 2 * half, 2 * half ] }, site ) : null ] );
 	const fetched = Date.now() - t0;
+	// (The tiles themselves have been read.)
+	tiles.clear();
 	progress( 0.5, 'Raising the buildings' );
 	const inFrame = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
 	// The city's own records of the buildings here (records.js): which is whose, the height of one the map measured before
@@ -722,8 +748,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			// (What nobody keeps a record of, in a city that keeps them: a wing at the back of a row, as the row is; or a yard's shed.)
 			const wall = party[ i ], record = onRecord.get( whose ) ?? ( wall && ofRow.get( root( i ) ) || null );
-			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 ) made = 'shed';
-			const look = lookOf( region, { record, local: fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
+			// (But not in the middle of Tokyo, where it's a kiosk, a station's way in or a small shop.)
+			const local = fact?.look ?? known?.hoodAt( ring[ 0 ][ 0 ], ring[ 0 ][ 1 ] ) ?? null;
+			if ( recorded?.length && ! record && ! part && area < 60 && top < 6 && ! ( region === 'tokyo' && local?.homes === false ) ) made = 'shed';
+			const look = lookOf( region, { record, local, made, kind, subtype, material, top, area, h, row: found[ root( i ) ].h, colour: hex( p.facade_color ), seen: known?.colourOf( whose ) ?? null, joined: !! wall } );
 			// (The parts of a palace there, its corner tower too, are all of one stone, and none a tower block.)
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }
 			// (Tall, thin and on its own, in Paris: a monument's pillar, the Alexandre III bridge's, not a house one room wide.)
@@ -1417,7 +1445,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	// The stations of the trains (underground.js).
 	const stations = [];
-	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && /^(subway_station|railway_station|railway_halt)$/.test( p.class ?? '' ) ) stations.push( { x: at[ 0 ], y: at[ 1 ], name: nameOf( p ) } );
+	for ( const [ type, at, p ] of base.layers.infrastructure ?? [] ) if ( type === 1 && STATION.test( p.class ?? '' ) ) stations.push( { x: at[ 0 ], y: at[ 1 ], name: nameOf( p ) } );
 	// (All a listed city wants of this: scripts/make-under.mjs.)
 	if ( mapped ) return mapped( { tunnels, stations, streets: net, read: read14 } );
 	// (A track along in a street is a streetcar's, whatever it's called.)

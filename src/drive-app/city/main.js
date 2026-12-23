@@ -961,7 +961,7 @@ async function openCity( id, { hold = false } = {} ) {
 		};
 
 		// (What the background couldn't shape is shaped here.)
-		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); return null; } ) ?? null;
+		const orHere = shapes => shapes?.catch( err => { console.warn( 'City Drive: shaping it on the page', err?.message ?? err ); if ( touch ) stopMaking(); return null; } ) ?? null;
 		let data, from = 'listed', shopsComing = null, shapes = null;
 		if ( spec.place ) {
 
@@ -978,7 +978,7 @@ async function openCity( id, { hold = false } = {} ) {
 				made = await make().catch( err => {
 
 					// (The map's servers or the line had a bad moment: all of it once more, before saying it won't open.)
-					if ( err.noWorker || ! navigator.onLine ) throw err;
+					if ( err.noWorker || err.message === 'stopped' || ! navigator.onLine ) throw err;
 					console.warn( 'City Drive: the map again', err.message );
 					waiting.heard();
 					return make();
