@@ -234,7 +234,7 @@ export const ICON_PLACES = [
 	{ id: 'sg-national-gallery', lat: 1.29023, lon: 103.85147, far: 260, reach: 120, heading: 29.5, size: [ 222, 76 ], clear: [ - 105, - 32, 105, 34 ], flat: true, stand: [ 105, - 32 ], open: 15 },
 	{ id: 'raffles-hotel', lat: 1.294965, lon: 103.854248, far: 200, reach: 64, heading: 34.5, size: [ 46, 126 ], clear: [ - 18, - 55, 18, 55 ], flat: true, stand: [ - 6, 88 ], open: 15 },
 	{ id: 'sultan-mosque', lat: 1.302235, lon: 103.858982, far: 190, reach: 34, heading: 24.5, size: [ 56, 62 ], clear: [ - 26, - 31, 26, 31 ], flat: true, stand: [ - 194, - 81 ], open: 15 },
-	{ id: 'buddha-tooth-temple', lat: 1.281486, lon: 103.844235, far: 180, reach: 44, heading: 28.5, size: [ 34, 80 ], clear: [ - 15, - 37, 15, 37 ], flat: true, stand: [ - 62, - 26 ], open: 15 },
+	{ id: 'buddha-tooth-temple', lat: 1.281486, lon: 103.844235, far: 180, reach: 44, heading: 28.5, size: [ 34, 80 ], clear: [ - 15, - 37, 15, 37 ], flat: true, stand: [ - 113, - 25 ], open: 15 },
 	{ id: 'st-andrews-cathedral', lat: 1.292322, lon: 103.852223, far: 230, reach: 42, heading: 35, size: [ 76, 64 ], clear: [ - 38, - 28, 34, 28 ], flat: true, stand: [ - 123, - 75 ], open: 15 },
 	{ id: 'old-hill-street', lat: 1.290779, lon: 103.848033, far: 220, reach: 62, heading: 28, size: [ 104, 100 ], clear: [ - 48, - 46, 48, 46 ], flat: true, stand: [ 58, 67 ], open: 15 },
 	// Seoul: scripts/blender/seoul.py.

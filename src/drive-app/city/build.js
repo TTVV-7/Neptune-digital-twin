@@ -8,7 +8,7 @@ import { signsMaterial as indiaSigns } from './india-signs.js';
 import { ASIA_SIGNS } from './asia-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
-import { pullIn, REGIONS, TIN } from './regions.js';
+import { asian, pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { deckGrid, deckJoints, outline } from './deck-joints.js';
@@ -2259,8 +2259,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
 		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
-		// (India's stores are in buildings like the rest.)
-		const store = ! real && ! part?.dusty && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		// (India's stores are in buildings like the rest, and Asian cities' malls are glass and stone.)
+		const store = ! real && ! part?.dusty && ! asian( city.region ) && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
 		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
