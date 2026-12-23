@@ -1,10 +1,12 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, Vector2 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
+import { AIR_COLOUR, CLOSED } from './haze.js';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
 // Vancouver, the North Shore mountains, snow on top in winter). Coloured by height and steepness,
-// and hazed by its own distance rather than the scene's fog, which would hide it entirely. Not
-// solid: nothing reaches it.
+// and hazed by its own distance rather than the scene's fog, which would hide it entirely: but for the
+// low land, which goes into the haze as the city's far streets do, or they'd end in a pale strip with
+// dark land behind it. Not solid: nothing reaches it.
 
 export async function loadFar( cityFile ) {
 
@@ -125,7 +127,7 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 const FOREST = new Color( 0x2c3d30 ), ROCK = new Color( 0x6b6a66 ), SNOW = new Color( 0xf2f4f7 ), SHORE = new Color( 0x56664f ), TOWN = new Color( 0x7d807b );
 
 // The most squares it can stand aside for at once.
-const SQUARES = 40;
+const SQUARES = 48;
 
 // squares: the finer ones standing over it just now, for each frame ({ side, range, list: [ { dx, dy } ] }, metres
 // east and north): it isn't drawn where they are, as near as they're drawn, or null.
@@ -179,7 +181,9 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, 
 	geometry.setIndex( index );
 	geometry.computeVertexNormals();
 	geometry.computeBoundingSphere();
-	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 0.95, metalness: 0, fog: false } );
+	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 0.95, metalness: 0 } );
+	// (?haze=0 has none of haze.js's own parts.)
+	const airy = ShaderChunk.fog_pars_fragment.includes( 'hazeSun' );
 	const aside = { count: { value: 0 }, at: { value: Array.from( { length: SQUARES }, () => new Vector2() ) }, size: { value: new Vector2() } };
 	material.onBeforeCompile = shader => {
 
@@ -217,13 +221,18 @@ if ( distance( vFarPos.xz, cameraPosition.xz ) < asideSize.y ) for ( int i = 0; 
 {
 	// Aerial haze: thin close by, the far ranges a pale blue-grey silhouette.
 	float dist = length( vViewPosition );
-	float haze = 1.0 - exp( - dist / 26000.0 );
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, hazeColour, clamp( haze * 0.9 + 0.05, 0.0, 0.92 ) );
+	float haze = clamp( ( 1.0 - exp( - dist / 26000.0 ) ) * 0.9 + 0.05, 0.0, 0.92 );
+	${ airy ? AIR_COLOUR : 'vec3 air = hazeColour;' }
+	// Low land is lost in the same haze as the streets are, by the same distance; the hills stand out of it.
+	// (From high up one looks down through it.)
+	float low = max( exp( - max( 0.0, vFarPos.y - 25.0 ) / 80.0 ), 1.0 - smoothstep( 0.004, 0.02, ( vFarPos.y - cameraPosition.y ) / max( dist, 1.0 ) ) ) * exp( - max( 0.0, cameraPosition.y - 80.0 ) / 500.0 );
+	haze = max( haze, 0.985 * low * ${ airy ? CLOSED( 'dist' ) : 'smoothstep( fogNear, fogFar, dist )' } );
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, air, haze );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => 'cityfar2';
+	material.customProgramCacheKey = () => `cityfar3${ airy }`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'far';
 	mesh.raycast = () => {};

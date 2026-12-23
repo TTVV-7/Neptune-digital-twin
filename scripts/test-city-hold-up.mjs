@@ -8,7 +8,7 @@ import { BufferAttribute } from 'three';
 import { carryOn } from '../src/drive-app/city/graphics-lost.js';
 import { createGuard, keepSpot, lastSpot, watchWait } from '../src/drive-app/city/hold-up.js';
 import { fetchAgain } from '../src/drive-app/fetch-again.js';
-import { letGo } from '../src/drive-app/city/outskirts.js';
+import { farAs, hasRoom, letGo } from '../src/drive-app/city/outskirts.js';
 import { steadily } from '../src/drive-app/city/place.js';
 import { pack } from '../src/drive-app/city/tiles.js';
 import { CITY_PROBLEMS } from '../src/drive-app/stats-protocol.js';
@@ -94,15 +94,38 @@ test( 'a map tile that fails or hangs is asked for again, and given up on in the
 
 test( 'squares behind are let go, and over the room the furthest first, never what\'s near', () => {
 
-	const at = ( far, bytes = 10 ) => ( { far, bytes } );
-	assert.deepEqual( letGo( [ at( 0 ), at( 1200 ), at( 1500 ) ], 1000, 100 ).gone.map( s => s.far ), [ 1500 ] );
-	const full = letGo( [ at( 0, 60 ), at( 900, 50 ), at( 400, 30 ) ], 1000, 100 );
-	assert.deepEqual( full.gone.map( s => s.far ), [ 900 ] );
-	// (And not asked for again at once.)
-	assert.ok( full.limit < 900 );
-	assert.equal( letGo( [ at( 0, 90 ) ], 1000, 100, full.limit ).limit, full.limit );
-	assert.equal( letGo( [ at( 0, 20 ) ], 1000, 100, full.limit ).limit, Infinity );
-	assert.deepEqual( letGo( [ at( 0, 90 ), at( 200, 90 ) ], 1000, 100 ).gone, [] );
+	const at = ( far, bytes = 10 ) => ( { away: far, far, bytes } ), fars = squares => squares.map( s => s.far );
+	assert.deepEqual( fars( letGo( [ at( 0 ), at( 1200 ), at( 1500 ) ], 1000, 100 ) ), [ 1500 ] );
+	assert.deepEqual( fars( letGo( [ at( 0, 60 ), at( 900, 50 ), at( 400, 30 ) ], 1000, 100 ) ), [ 900 ] );
+	assert.deepEqual( letGo( [ at( 0, 90 ), at( 200, 90 ) ], 1000, 100 ), [] );
+
+} );
+
+test( 'a square there\'s no room for isn\'t made, only to be let go of', () => {
+
+	const at = ( far, bytes ) => ( { away: far, far, bytes } );
+	const held = [ at( 0, 40 ), at( 300, 40 ) ];
+	assert.equal( hasRoom( at( 900, 40 ), held, 100 ), false );
+	assert.equal( hasRoom( at( 900, 15 ), held, 100 ), true );
+	// (One well further off makes way, and what's at hand is made whatever it takes.)
+	assert.equal( hasRoom( at( 300, 40 ), [ at( 0, 40 ), at( 900, 40 ) ], 100 ), true );
+	assert.equal( hasRoom( at( 100, 40 ), held, 100 ), true );
+	// Whatever's asked for is still there once it's made.
+	for ( const far of [ 300, 600, 900 ] ) for ( const bytes of [ 10, 30, 50 ] ) {
+
+		const all = [ at( 0, 40 ), at( 500, 30 ), at( 800, 20 ) ], next = at( far, bytes );
+		if ( hasRoom( next, all, 100 ) ) assert.ok( ! letGo( [ ...all, next ], 1000, 100 ).includes( next ), `${ far } ${ bytes }` );
+
+	}
+
+} );
+
+test( 'what\'s behind counts as further off than what\'s ahead, but not what\'s near', () => {
+
+	assert.equal( farAs( 1000, 0, 1500, 0, 0.5 ), 1000 );
+	assert.equal( farAs( 1000, 0, - 1500, 0, 0.5 ), 2000 );
+	assert.equal( farAs( 1000, 1500, 0, 90, 0.5 ), 1000 );
+	assert.equal( farAs( 200, 0, - 900, 0, 0.5 ), 200 );
 
 } );
 

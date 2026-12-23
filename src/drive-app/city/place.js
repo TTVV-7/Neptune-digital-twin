@@ -326,6 +326,8 @@ export async function steadily( ask, { again = () => {}, tries = TRIES, patience
 	}
 
 }
+// A map tile's layers.
+export const layersOf = data => new VectorTile( new Pbf( new Uint8Array( data ) ) ).layers;
 const reopen = ( version, theme ) => archives.delete( `${ BUCKET }/tiles/${ version }/${ theme }.pmtiles` );
 
 // The newest release of Overture's tiles (they keep a few months of them).
