@@ -149,12 +149,14 @@ for ( const [ name, of ] of [ [ 'computer', () => desk ], [ 'phone', () => phone
 
 			const { flood, driver, city } = window.cityDrive;
 			flood.raise( 0 );
-			for ( let i = 0; i < 400 && flood.on; i ++ ) { flood.sim.soak( 0.3 ); await new Promise( done => setTimeout( done, 60 ) ); }
+			// (Down at once: the page's own frames are few and far between here.)
+			flood.sim.level = 0.3;
+			for ( let i = 0; i < 600 && flood.on; i ++ ) { flood.sim.soak( 0.3 ); await new Promise( done => setTimeout( done, 100 ) ); }
 			await new Promise( done => setTimeout( done, 1500 ) );
-			return { on: flood.on, up: driver.y - city.heightAt( driver.east, driver.north ), drowned: city.traffic.drowned, failed: [ ...window.cityDrive.guard.failed ] };
+			return { on: flood.on, level: flood.sim.level, deepest: flood.sim.deepest, up: driver.y - city.heightAt( driver.east, driver.north ), drowned: city.traffic.drowned, failed: [ ...window.cityDrive.guard.failed ] };
 
 		} );
-		assert.equal( got.on, false );
+		assert.equal( got.on, false, JSON.stringify( got ) );
 		assert.ok( got.up < 0.6, `back on the street: ${ JSON.stringify( got ) }` );
 		assert.equal( got.drowned, false );
 		assert.deepEqual( got.failed, [] );

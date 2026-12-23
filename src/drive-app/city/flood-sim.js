@@ -29,7 +29,7 @@ export function createFloodSim( side ) {
 	const overX = new Float32Array( n ).fill( Infinity ), overY = new Float32Array( n ).fill( Infinity );
 	let openX = new Float32Array( n ).fill( 1 ), openY = new Float32Array( n ).fill( 1 ), runX = new Float32Array( n ), runY = new Float32Array( n );
 	const share = new Float32Array( n );
-	const sim = { side, level: 0, base: 0, inland: false, wet: 0, deepest: 0, ground, low, sea, known, get depth() { return depth; }, get lie() { return lie; }, wide };
+	const sim = { side, level: 0, base: 0, inland: false, wet: 0, deepest: 0, left: 0, ground, low, sea, known, get depth() { return depth; }, get lie() { return lie; }, wide };
 
 	// The heights of a piece of ground put in: `heights` and `seas` by rows from the north, `columns` a row, its
 	// north-west one at ( c0, r0 ) of the window's heights (r counted from the south).
@@ -188,7 +188,7 @@ export function createFloodSim( side ) {
 
 		}
 
-		let some = 0, deepest = 0;
+		let some = 0, deepest = 0, left = 0;
 		for ( let i = 0; i < n; i ++ ) {
 
 			if ( sea[ i ] ) continue;
@@ -196,11 +196,14 @@ export function createFloodSim( side ) {
 			if ( ! ( d > 0 ) ) { depth[ i ] = 0; continue; }
 			if ( d > THIN ) some ++;
 			if ( d > deepest ) deepest = d;
+			// (Under the sea's own level the tide keeps it wet, flood or none.)
+			if ( d > left && ground[ i ] + d > top + 0.25 ) left = d;
 
 		}
 
 		sim.wet = some;
 		sim.deepest = deepest;
+		sim.left = left;
 
 	};
 

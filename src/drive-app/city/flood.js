@@ -237,7 +237,7 @@ export function createFlood( { scene, small = false, squares, built, ready = asy
 			else uniforms.floodMix.value = since / EVERY;
 			mesh.visible = ! hidden;
 			// Gone, but for what the tide wets by itself: back to the sea's own water.
-			if ( ! target && sim.level <= Math.max( 0, tide ) + 0.02 && sim.deepest < 0.25 ) { on = false; mesh.visible = false; }
+			if ( ! target && sim.level <= Math.max( 0, tide ) + 0.02 && sim.left < 0.25 ) { on = false; mesh.visible = false; }
 
 		},
 		// On at once, `seconds` of the sea's own time in (pictures and tests).
