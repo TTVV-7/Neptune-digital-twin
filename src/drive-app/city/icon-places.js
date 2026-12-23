@@ -70,6 +70,19 @@ export const ICON_PLACES = [
 	{ id: 'buckingham-palace', lat: 51.500889, lon: - 0.142515, far: 260, reach: 80, heading: 56, size: [ 150, 122 ], clear: [ - 60, - 76, 78, 48 ], stand: [ 300, - 13, 70, - 15 ], open: 14, flat: true },
 	{ id: 'victoria-memorial', lat: 51.501838, lon: - 0.140587, far: 120, reach: 18, heading: 54, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], stand: [ 120, 0 ] },
 	{ id: 'westminster-abbey', lat: 51.499403, lon: - 0.127389, far: 170, reach: 80, heading: 276, size: [ 166, 92 ], clear: [ - 95, - 56, 82, 42 ], stand: [ 170, 12 ], flat: true },
+	{ id: 'nelsons-column', lat: 51.507757, lon: - 0.127926, far: 130, reach: 14, heading: 164, size: [ 24, 24 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 120, 4 ] },
+	{ id: 'national-gallery', lat: 51.50895, lon: - 0.128557, far: 150, reach: 70, heading: 164, size: [ 92, 142 ], clear: [ - 40, - 66, 50, 66 ], stand: [ 150, - 20, 46, - 7 ] },
+	{ id: 'st-martins', lat: 51.508831, lon: - 0.126679, far: 90, reach: 27, heading: 270, size: [ 50, 26 ], clear: [ - 24, - 11, 24, 11 ] },
+	{ id: 'royal-exchange', lat: 51.513623, lon: - 0.087196, far: 110, reach: 45, heading: 259, size: [ 84, 54 ], clear: [ - 30, - 20, 30, 20 ], stand: [ 105, - 6 ] },
+	{ id: 'gherkin', lat: 51.514476, lon: - 0.080333, far: 220, reach: 28, heading: 0, size: [ 57, 57 ], clear: [ - 14, - 14, 14, 14 ] },
+	{ id: 'shard', lat: 51.504389, lon: - 0.086347, far: 330, reach: 44, heading: 40, size: [ 62, 88 ], clear: [ - 32, - 45, 32, 45 ] },
+	{ id: 'walkie-talkie', lat: 51.511252, lon: - 0.083541, far: 230, reach: 38, heading: 4, size: [ 73, 60 ], clear: [ - 37, - 31, 37, 31 ] },
+	{ id: 'cheesegrater', lat: 51.51388, lon: - 0.082293, far: 260, reach: 32, heading: 0, size: [ 58, 49 ], clear: [ - 30, - 25, 30, 25 ] },
+	{ id: 'bt-tower', lat: 51.521443, lon: - 0.138806, far: 220, reach: 14, heading: 0, size: [ 26, 22 ], clear: [ - 6, - 6, 6, 6 ] },
+	{ id: 'albert-hall', lat: 51.501012, lon: - 0.177408, far: 130, reach: 52, heading: 352, size: [ 101, 92 ], clear: [ - 52, - 47, 52, 47 ], stand: [ 105, 30 ], flat: true },
+	{ id: 'battersea', lat: 51.481813, lon: - 0.144563, far: 260, reach: 90, heading: 13, size: [ 164, 114 ], clear: [ - 90, - 60, 90, 60 ] },
+	{ id: 'white-tower', lat: 51.508083, lon: - 0.076053, far: 150, reach: 24, heading: 6, size: [ 40, 38 ], clear: [ - 22, - 21, 22, 21 ] },
+	{ id: 'marble-arch', lat: 51.513185, lon: - 0.158905, far: 80, reach: 12, heading: 347, size: [ 10, 18 ], clear: [ - 7, - 10, 7, 10 ] },
 ];
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
