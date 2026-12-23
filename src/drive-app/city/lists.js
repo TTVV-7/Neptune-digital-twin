@@ -49,9 +49,15 @@ export class Numbers {
 	taken() {
 
 		const array = this.list.slice( 0, this.length );
+		this.empty();
+		return array;
+
+	}
+
+	empty() {
+
 		this.list = new this.Kind( 3072 );
 		this.length = 0;
-		return array;
 
 	}
 

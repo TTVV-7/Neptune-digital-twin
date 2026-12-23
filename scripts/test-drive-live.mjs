@@ -64,7 +64,7 @@ import { CLIENT_ID, makeKey, makeToken, serveKeys, startWorker } from './worker-
 import {
 	BUDGET_SPENT, BURST, CLOSE, WORLD_OFF, DOT_SPREAD, FLAGS, FLUSH_MS, HELLO_MS, HONK_GAP, IDLE_MS, KEEPALIVE_MS, MAX_HELLO, MAX_MESSAGE, MOON_CELL_DEG, MOON_RADIUS,
 	NEARBY_SHARDS, ONLINE_AREAS, PARTY_MAX, PING, PONG, PROTOCOL, PROTOCOL_WORLDS, ROOM_DOTS, SEND_HZ, STILL_HZ, VIEW_RANGE,
-	boundsOf, cellOf, checkDot, checkPlace, checkState, dotsOf, fromMoonFrame, makePartyCode, packState, parseRoom, shardOf, toEcef, toGeodetic, toMoonFrame,
+	boundsOf, cellOf, checkDot, checkPlace, checkState, checkVehicle, dotsOf, fromMoonFrame, makePartyCode, packState, parseRoom, shardOf, toEcef, toGeodetic, toMoonFrame,
 	CELL_DEGS, KNOWN_WORLDS, LIVE_WORLD_IDS, PAGE_PROTOCOLS, PLACE_HEIGHTS, PROTOCOL_ALL, PROTOCOL_DEIMOS, PROTOCOL_ENCELADUS, PROTOCOL_MERCURY, PROTOCOL_PHOBOS, PROTOCOL_PLUTO, PROTOCOL_VENUS, SHARE_SPENT, STATE_RADII,
 	fromFrame, knows, placeWorld, toBodyFrame, toFrame, versionOf, worldOfRoom,
 } from '../src/drive-app/live-protocol.js';
@@ -74,6 +74,8 @@ import { MOON_RADIUS as MOON_SPHERE } from '../src/drive-app/moon-height.js';
 import { makeVisit } from '../worker/drive/visits.js';
 import { partyMark } from '../worker/drive/achievements.js';
 import { RIDE_FEATS } from '../src/drive-app/achievement-rules.js';
+import { DEFAULT_RIDE } from '../src/drive-app/catalog.js';
+import { ORE_TRUCK } from '../src/drive-app/colony-rules.js';
 
 const WebSocket = createRequire( import.meta.url )( 'ws' );
 const PORT = Number( process.env.TEST_DRIVE_LIVE_PORT ) || 8950;
@@ -4752,6 +4754,22 @@ describe( 'The page\'s side (src/drive-app/live.js), here on stand-ins for the b
 	}
 
 	const states = ws => ws.said().filter( t => t === 's' ).length;
+
+	test( 'a ride the rooms don\'t know (the colony\'s ore truck) is told as the default ride, never one the room shuts the visit out for', () => {
+
+		const live = page();
+		live.setRide( ORE_TRUCK.id, {} );
+		live.setPlace( PAD );
+		sockets.at( - 1 ).open();
+		const sent = () => sockets.at( - 1 ).sent.filter( message => typeof message === 'string' ).map( message => JSON.parse( message ) );
+		assert.equal( sent().find( message => message.t === 'hello' ).vehicle, DEFAULT_RIDE );
+		welcome( sockets.at( - 1 ) );
+		live.setRide( 'go-kart', {} );
+		live.setRide( ORE_TRUCK.id, {} );
+		for ( const message of sent().filter( message => 'vehicle' in message ) ) assert.equal( checkVehicle( message.vehicle ), message.vehicle );
+		live.setNearby( false );
+
+	} );
 
 	test( 'turned away at the door while the Worker says it\'s on: /api/config asked the first time only, and after 8 in a row it stops', async () => {
 
