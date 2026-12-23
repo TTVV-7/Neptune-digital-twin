@@ -40,7 +40,7 @@ import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
-import { startBelow } from './below.js';
+import { lookUnder, startBelow } from './below.js';
 import { openingTest } from './tunnels.js';
 import { buildPassages, passageTest } from './passages.js';
 import { letUnder } from './underground.js';
@@ -406,6 +406,7 @@ const zoneAt = ( east, north, height ) => {
 
 };
 const below = startBelow( { find: zoneAt } );
+driver.lookFrom = ( east, north, from, here ) => lookUnder( zoneAt, east, north, from, here );
 
 const state = { vehicle: null, entry: null, start: null };
 
@@ -660,7 +661,7 @@ function light( dt ) {
 
 	chase.light( moving, night );
 	moving.end();
-	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ) } );
+	below.light( { lights, scene, base: weather.base, night: daytime.state.night, glare: undergrounds().flatMap( u => u.under?.glare ?? [] ), ride: driver.active ? driver : null } );
 
 }
 
@@ -1325,7 +1326,7 @@ async function openCity( id, { hold = false } = {} ) {
 				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk, skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
-				built.models?.addCars( built.parking.parkades.carCells );
+				if ( built.models ) built.parking.parkades.cars( built.models.addCars, built.models.dropCars );
 				// (The ground, the walls, modelled buildings among them, and the shopfronts open where the
 				// car parks' ramps go down through them.)
 				{
@@ -1333,7 +1334,7 @@ async function openCity( id, { hold = false } = {} ) {
 					const materials = new Set();
 					built.colliders.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) && ( o.name === 'land' || o.name === 'buildings' || o.geometry.attributes.above ) ) materials.add( o.material ); } );
 					built.shops?.group.traverse( o => { if ( o.isMesh && ! Array.isArray( o.material ) ) materials.add( o.material ); } );
-					if ( built.parking.parkades.cuts.length ) for ( const material of materials ) holed( material );
+					if ( built.parking.count.parkades ) for ( const material of materials ) holed( material );
 
 				}
 				// The squares, courtyards and the rest of what the map has (features.js).
@@ -1391,7 +1392,7 @@ async function openCity( id, { hold = false } = {} ) {
 		// The landmarks (Blender's models), solid like the buildings.
 		try {
 
-			built.colliders.add( buildLandmarks( data, await loadLandmarks( data ), { at: built.heightAt } ) );
+			built.colliders.add( built.marks = buildLandmarks( data, await loadLandmarks( data ), { at: built.heightAt } ) );
 			useFastRaycast( built.colliders );
 
 		} catch ( err ) {
@@ -2075,7 +2076,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
-	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds() ) );
+	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
 	guard( 'sights', () => { if ( sights.on ) sights.look( dt ); } );
@@ -2151,7 +2152,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
-	guard( 'car park doors', () => { if ( city?.parking ) openNear( city.parking.parkades.cuts, camera.position.x, camera.position.z ); } );
+	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {
 
