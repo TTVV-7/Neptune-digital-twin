@@ -22,6 +22,7 @@ import { KERBS } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
+import { peaked } from './peaks.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
@@ -606,7 +607,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const h = hash( String( p.id ?? `${ cx.toFixed( 1 ) },${ cy.toFixed( 1 ) }` ) );
 		// (Where the map has no height: what's usual there for a building in town, and for one as big as a palace: `palaces`.)
 		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? ( hoodAt?.( cx, cy )?.typical ?? part_.typical ) * ( part_.broad && area > 260 ? part_.broad : 1 ) * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
-		let top = heightOf( p ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
+		// (`houses`: how tall a city's own houses are, where they're not the two floors usual elsewhere.)
+		let top = heightOf( p ) ?? ( part_?.houses && area > 60 && /^(house|terrace|semidetached_house|detached|residential)$/.test( kind ) ? part_.houses * ( 0.85 + ( h >>> 9 ) % 7 * 0.05 ) : null ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		// (One the size of a kiosk, whatever it's called: a ticket booth or a carousel, not flats one room wide.)
 		if ( ! part && area < 30 && heightOf( p ) === null ) top = Math.min( top, 4 );
 		// (Heights a computer guessed from above, which come with many decimals, make a city of terraces a storey or two too low: `short`.)
@@ -1553,7 +1555,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			}
 
 			const level = evened( around, { columns: across, rows: down, reach, low: part_.lows, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
-			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) heights[ r * columns + c ] = level[ ( r + pad ) * across + c + pad ];
+			// (`hills`: from the first height to the second, m above the sea, the ground's left more and more as it came: real hills beside a flat city.)
+			const [ from, to ] = part_.hills ?? [ Infinity, Infinity ];
+			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+				const i = r * columns + c, v = level[ ( r + pad ) * across + c + pad ], hill = v <= from ? 0 : Math.min( 1, ( v - from ) / ( to - from ) );
+				heights[ i ] = v + ( heights[ i ] - v ) * hill;
+
+			}
+
 
 		}
 
@@ -2728,7 +2738,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				const x0 = Math.floor( fx ), y0 = Math.floor( fy ), ax = fx - x0, ay = fy - y0;
 				const a = sample( x0, y0 ), b = sample( x0 + 1, y0 ), c = sample( x0, y0 + 1 ), d = sample( x0 + 1, y0 + 1 );
 				const fallback = a ?? b ?? c ?? d ?? 1;
-				return ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay;
+				return peaked( la, lo, ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay );
 
 			},
 		};

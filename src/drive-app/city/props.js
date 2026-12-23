@@ -347,11 +347,22 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
-		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+		// (`look.fill`: a city whose trees are mapped in some streets only has them made up in the others.)
+		const cells = new Map(), cellOf = ( e, n ) => Math.floor( e / 30 ) * 8192 + Math.floor( n / 30 );
+		if ( look.fill ) each( props.tree, ( e, n ) => cells.set( cellOf( e, n ), ( cells.get( cellOf( e, n ) ) ?? 0 ) + 1 ) );
+		const wooded = line => {
+
+			let seen = 0, asked = 0;
+			for ( let i = 0; i + 3 < line.length; i += 2 ) for ( let k = 0, steps = Math.max( 1, Math.round( Math.hypot( line[ i + 2 ] - line[ i ], line[ i + 3 ] - line[ i + 1 ] ) / 300 ) ); k < steps; k ++, asked ++ ) seen += cells.has( cellOf( ( line[ i ] + ( line[ i + 2 ] - line[ i ] ) * k / steps ) / 10, ( line[ i + 1 ] + ( line[ i + 3 ] - line[ i + 1 ] ) * k / steps ) / 10 ) ) ? 1 : 0;
+			return seen > asked * 0.4;
+
+		};
+		if ( ! streetTrees && ! city.trees && look.gap && ( look.fill || mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
 			if ( ! own && hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
+			if ( look.fill && wooded( line ) ) return;
 			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );

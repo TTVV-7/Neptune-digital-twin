@@ -29,6 +29,8 @@ export const READY_SPOTS = [
 	{ id: 'miami', lat: 25.77467, lon: - 80.19307 },
 	{ id: 'hollywood', lat: 34.10142, lon: - 118.32604 },
 	{ id: 'toronto', lat: 43.65326, lon: - 79.38318 },
+	{ id: 'mexico-city', lat: 19.43290, lon: - 99.13540 },
+	{ id: 'buenos-aires', lat: - 34.60480, lon: - 58.38160 },
 	// (The galaxy view's Vancouver card: city-cards.js.)
 	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];
