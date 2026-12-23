@@ -46,8 +46,8 @@ const GREEN = 0x5dff7a;
 const GREEN_CSS = '#5dff7a';
 // A collection's coins: they burst out for BURST s, then fly into the car one after another, GAP s
 // apart (FLIGHT s each), from the building if it's within FROM m (else from the car itself).
-const BURST = 0.4;
-const GAP = 0.055;
+const BURST = 0.25;
+const GAP = 0.04;
 const FLIGHT = 0.42;
 const FROM = 90;
 // A drill's sign is hidden within SIGN_NEAR m (its meter says it all there).
@@ -466,9 +466,10 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 
 			const one = new Sprite( new SpriteMaterial( { map: coin, depthWrite: false, transparent: true } ) );
 			one.scale.setScalar( 1.3 );
-			one.position.set( 0, from - 2, 0 );
+			// (Low enough to be seen from the car driving up: a big building's meter is over the screen.)
+			one.position.set( 0, car ? Math.min( from - 2, 5 ) : from - 2, 0 );
 			const a = Math.random() * Math.PI * 2, out = 3 + Math.random() * 6;
-			one.userData.v = new Vector3( Math.cos( a ) * out, 8 + Math.random() * 6, Math.sin( a ) * out );
+			one.userData.v = new Vector3( Math.cos( a ) * out, ( car ? 4 : 8 ) + Math.random() * 6, Math.sin( a ) * out );
 			// (When it sets off for the car, and where from.)
 			one.userData.go = car ? BURST + n * GAP : Infinity;
 			model.add( one );

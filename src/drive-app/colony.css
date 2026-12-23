@@ -348,11 +348,11 @@ dialog#colony-panel .close {
 }
 
 .colony-way i {
-	width: 0;
-	height: 0;
-	border: 7px solid transparent;
-	border-top: 0;
-	border-bottom: 16px solid #ff8a3d;
+	flex: none;
+	width: 15px;
+	height: 19px;
+	background: #ff8a3d;
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
 }
 
 /* A phone held upright: both under the speed card (style.css's .dhud-cluster), which hid them. */

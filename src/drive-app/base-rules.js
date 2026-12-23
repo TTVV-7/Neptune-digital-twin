@@ -88,15 +88,13 @@ export function mkOf( of, owned ) {
 }
 
 // The build to go for next with `owned` and `coins`: { item, need (coins short, 0: it can be bought
-// now) }, or null (everything's built). The dearest that can be bought now, else the cheapest that's
-// open; a producer first of all.
+// now) }, or null (everything's built). The cheapest that's open; a producer first of all.
 export function nextBuild( owned, coins ) {
 
 	const open = BASE.filter( item => ! owned.has( item.id ) && baseReady( owned, item.id ) );
 	if ( ! open.length ) return null;
 	const first = ! PRODUCERS.some( id => owned.has( id ) );
-	const can = open.filter( item => item.price <= coins && ( ! first || item.makes ) );
-	const item = can.length ? can.reduce( ( a, b ) => b.price > a.price ? b : a ) : open.filter( one => ! first || one.makes ).reduce( ( a, b ) => b.price < a.price ? b : a );
+	const item = open.filter( one => ! first || one.makes ).reduce( ( a, b ) => b.price < a.price ? b : a );
 	return { item, need: Math.max( 0, item.price - coins ) };
 
 }

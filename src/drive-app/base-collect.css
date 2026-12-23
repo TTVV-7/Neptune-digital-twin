@@ -61,16 +61,16 @@
 	pointer-events: none;
 }
 
-/* The way to it: an arrow turning in the chip. */
+/* The way to it: an arrow turning in the chip (notched, so which end's its point is plain however
+   it's turned). */
 .base-ready i {
 	display: inline-block;
-	width: 0;
-	height: 0;
+	width: 14px;
+	height: 18px;
 	margin-right: 10px;
-	border: 6px solid transparent;
-	border-top: 0;
-	border-bottom: 14px solid #5dff7a;
-	vertical-align: -1px;
+	background: #5dff7a;
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+	vertical-align: -4px;
 }
 
 /* The next build: a tap opens the coin shop. Brighter once it can be bought. */

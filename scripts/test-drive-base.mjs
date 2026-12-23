@@ -233,8 +233,8 @@ describe( 'Moon base', () => {
 	test( 'the next build: something that makes coins first, then the best that can be bought', () => {
 
 		assert.deepEqual( [ nextBuild( new Set(), 90 ).item.id, nextBuild( new Set(), 90 ).need ], [ 'base-greenhouse', 160 ] );
-		assert.equal( nextBuild( new Set(), 450 ).item.id, 'base-drill-near' );
-		assert.deepEqual( [ nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).item.id, nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).need ], [ 'base-solar', 0 ] );
+		assert.equal( nextBuild( new Set(), 450 ).item.id, 'base-greenhouse' );
+		assert.deepEqual( [ nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).item.id, nextBuild( new Set( [ 'base-greenhouse' ] ), 420 ).need ], [ 'base-drill-near', 0 ] );
 		assert.equal( nextBuild( new Set( [ 'base-greenhouse' ] ), 100 ).need, 200 );
 		assert.equal( nextBuild( new Set( BASE.map( item => item.id ) ), 1e6 ), null );
 

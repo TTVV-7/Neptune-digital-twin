@@ -1288,6 +1288,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			stats.add( 'base', 'next' );
 			coinShop.open();
+			document.querySelector( '#coin-shop .base-part' )?.scrollIntoView();
 
 		},
 	} );
