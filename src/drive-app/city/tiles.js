@@ -21,8 +21,9 @@ const LET_GO = 250;
 
 // skip: names of meshes to leave whole. shared: names of meshes whose points something still
 // changes by their place in the whole (shops.js's signs): their squares share them, as they are.
+// drop: each whole mesh's numbers let go as soon as it's cut (nothing else is to look at them: square-shapes.js).
 // purse: how much may be sent to the graphics card this frame (arrivals.js); no limit without one.
-export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop signs' ] ), purse = null } = {} ) {
+export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop signs' ] ), purse = null, drop = false } = {} ) {
 
 	const found = [], cutAlready = [];
 	root.traverse( o => {
@@ -64,6 +65,7 @@ export function tileCity( root, { skip = new Set(), shared = new Set( [ 'shop si
 		mesh.removeFromParent();
 		// (Whole, it's only been in the page: nothing of it is on the graphics card.)
 		if ( own ) mesh.geometry.dispose();
+		if ( own && drop ) { mesh.geometry.attributes = {}; mesh.geometry.index = null; }
 		settle( group );
 
 	}

@@ -14,7 +14,7 @@ export function packSquare( built ) {
 	const buffers = new Set();
 	// (The painted lines and the roofs too, not only what's driven on, let open over a tunnel's ramps.)
 	openUp( built.group, built.under.openings );
-	tileCity( built.group );
+	tileCity( built.group, { drop: true } );
 	const shape = mesh => {
 
 		const { attributes, index, boundingBox: b, boundingSphere: s } = mesh.geometry;
