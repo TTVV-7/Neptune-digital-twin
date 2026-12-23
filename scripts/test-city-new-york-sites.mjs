@@ -1,16 +1,16 @@
 // New York's ballparks, museums, squares and the rest of scripts/blender/new_york_more.py and new_york_sites.py, without a browser:
 // their files, where they stand, the ground they let open and the trees on their squares.
 import assert from 'node:assert/strict';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { ICON_PLACES, inPit, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, inPit, isleHeight, ownAxes, partOf, standOf } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse' ];
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
 
@@ -71,5 +71,17 @@ test( 'its trees are of a kind there is, and keep off the pools', () => {
 	}
 
 	assert.deepEqual( ownAxes( { heading: 0 }, 3, 4 ).map( Math.round ), [ 4, 3 ] );
+
+} );
+
+test( 'Little Island stands out of the river the same in the game as in its model', () => {
+
+	const { isle, stand } = placeOf( 'little-island' ), source = readFileSync( new URL( './blender/new_york_sites.py', import.meta.url ), 'utf8' );
+	const numbers = line => ( line.match( /-?\d+(\.\d+)?/g ) ?? [] ).map( Number );
+	assert.deepEqual( numbers( source.match( /^ISLE = (.*)$/m )[ 1 ] ), isle.ring );
+	assert.deepEqual( numbers( source.match( /^ISLE_HIGH, ISLE_HILLS = (.*)$/m )[ 1 ] ), [ isle.high, ...isle.hills.flat() ] );
+	assert.ok( isleHeight( isle, 0, 0 ) >= isle.high && isleHeight( isle, - 22, - 70 ) > 15 );
+	assert.equal( isleHeight( isle, 80, 60 ), null );
+	assert.equal( isleHeight( isle, stand[ 0 ], stand[ 1 ] ), null );
 
 } );

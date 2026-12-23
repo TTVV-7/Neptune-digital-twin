@@ -13,6 +13,9 @@
 // and everything beside it is the model's (place.js's layAcross).
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
 // pits: boxes [ x0, z0, x1, z1, how deep (m) ] of ground let open for what its model has below the street.
+// isle: { ring: [ x, z ... ], high, hills: [ [ x, z, how far round, how much higher (m) ] ] }: ground of its own standing `high` m out of the water,
+// for an island the open map has only as a pier (isleHeight below; scripts/blender/ has the same sum).
+// ride: [ kind, seed ] of a fairground ride (fair.js) turning in the middle of it.
 // grove: [ kind, how tall (m), x0, z0, x1, z1, how far apart (m) ] of trees in rows on its square (only where the city lists its street trees).
 // flat: the ground in its `yard`, or its `clear` (or this box, if it's one), is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
@@ -62,6 +65,16 @@ export const ICON_PLACES = [
 	{ id: 'brooklyn-arena', lat: 40.6826, lon: - 73.9754, far: 170, reach: 110, heading: 299, size: [ 206, 164 ], clear: [ [ - 25, - 15, 25, 30 ], [ - 45, - 72, - 25, - 55 ], [ 124, 28, 144, 44 ] ], stand: [ 165, 20, 60, 10 ], open: 20, flat: [ - 90, - 60, 100, 70 ] },
 	{ id: 'brooklyn-museum', lat: 40.671242, lon: - 73.963744, far: 170, reach: 95, heading: 15.1, size: [ 126, 166 ], clear: [ - 50, - 15, 0, 30 ], stand: [ 88, - 14, 0, 3 ], open: 22, flat: [ - 60, - 70, 44, 75 ] },
 	{ id: 'red-lighthouse', lat: 40.850255, lon: - 73.946961, far: 60, reach: 6, heading: 0, size: [ 9, 9 ], summit: true, stand: [ - 46, 34 ], open: 9 },
+	{ id: 'little-island', lat: 40.742, lon: - 74.0104, far: 120, reach: 85, heading: 0, size: [ 140, 140 ], clear: [ - 50, - 60, 45, 40 ], summit: true, stand: [ - 75, 92 ],
+		isle: { ring: [ 66.6, - 36.8, 61.2, - 26, 57.6, - 22.4, 53.1, - 10.6, 48.6, - 7, 45, 3.9, 39.5, 8.4, 36.8, 19.2, 32.3, 22.8, 31.4, 28.3, 19.6, 48.1, 11.5, 42.7, 1.6, 39.1, - 2.9, 34.6, - 13.8, 30.1, - 18.3, 26.4, - 37.3, 18.3, - 49, 9.3, - 66.2, 1.1, - 35.5, - 54, - 30.1, - 59.4, - 27.4, - 69.4, - 22.8, - 73.9, - 19.2, - 83.8, - 0.2, - 73.9, 4.3, - 69.4, 16, - 66.7, 19.6, - 62.1, 25.1, - 62.1, 40.4, - 54 ],
+			high: 4.4, hills: [ [ - 22, - 76, 50, 14 ], [ 62, - 34, 44, 7.5 ], [ - 58, 2, 42, 8 ] ] },
+		grove: [ [ 'maple', 6, - 60, - 78, 62, 40, 11 ], [ 'birch', 6, - 53, - 72, 60, 40, 17 ], [ 'cherry', 4.5, - 57, - 66, 60, 40, 19 ] ] },
+	// (The tram's two stations, their mouths to the river: cableways.js ends its cables in them.)
+	{ id: 'tram-station', lat: 40.757312, lon: - 73.9541, far: 110, reach: 20, heading: 296.1, size: [ 40, 30 ], clear: [ - 12, - 10, 12, 10 ], stand: [ 66, 40, 0, 0 ], open: 12 },
+	{ id: 'tram-station-uptown', lat: 40.761212, lon: - 73.964221, far: 110, reach: 20, heading: 116.7, size: [ 36, 30 ], clear: [ - 12, - 10, 12, 10 ], stand: [ 62, 24, 0, 0 ], open: 12 },
+	{ id: 'carousel-house', lat: 40.704433, lon: - 73.992384, far: 70, reach: 20, heading: 270, size: [ 44, 40 ], clear: [ - 10, - 10, 10, 10 ], stand: [ - 8, 62, 0, 0 ], open: 12, ride: [ 'carousel', 2 ] },
+	{ id: 'flight-center', lat: 40.645755, lon: - 73.777746, far: 200, reach: 120, heading: 265, size: [ 150, 215 ], clear: [ - 62, - 92, 15, 96 ], stand: [ 92, - 34, 0, 5 ], open: 30, flat: [ - 80, - 100, 48, 110 ] },
+	{ id: 'belvedere', lat: 40.779327, lon: - 73.968887, far: 90, reach: 36, heading: 29, size: [ 64, 64 ], clear: [ - 8, - 34, 20, 9 ], summit: true, stand: [ 100, 22, 0, - 8 ], open: 22 },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, summit: true },
 	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
 	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },
@@ -293,6 +306,25 @@ export function inView( landmarks, east, north ) {
 
 	}
 	return false;
+
+}
+
+// An island's ground ends a few metres in from its edge ( `isle` ): the model has what's over the water beside it.
+export function isleGround( { ring }, inside = 5 ) {
+
+	const n = ring.length / 2, at = i => [ ring[ ( i + n ) % n * 2 ], ring[ ( i + n ) % n * 2 + 1 ] ], all = [ ...Array( n ).keys() ];
+	const way = Math.sign( all.reduce( ( sum, i ) => sum + at( i - 1 )[ 0 ] * at( i )[ 1 ] - at( i )[ 0 ] * at( i - 1 )[ 1 ], 0 ) ) * inside;
+	return all.map( i => { const [ a, b ] = at( i - 1 ), [ c, d ] = at( i + 1 ), long = Math.hypot( c - a, d - b ) || 1, [ x, z ] = at( i ); return [ x - ( d - b ) / long * way, z + ( c - a ) / long * way ]; } );
+
+}
+
+// How high over the water an island's ground is ( `isle` ) at a spot in its own axes, or null off it.
+export function isleHeight( { ring, high, hills = [] }, x, z ) {
+
+	let is = false;
+	for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ( ring[ i + 1 ] > z ) !== ( ring[ j + 1 ] > z ) && x < ( ring[ j ] - ring[ i ] ) * ( z - ring[ i + 1 ] ) / ( ring[ j + 1 ] - ring[ i + 1 ] ) + ring[ i ] ) is = ! is;
+	if ( ! is ) return null;
+	return hills.reduce( ( h, [ u, v, round, more ] ) => { const d = Math.hypot( x - u, z - v ) / round; return d < 1 ? h + more * ( 0.5 + 0.5 * Math.cos( Math.PI * d ) ) : h; }, high );
 
 }
 

@@ -7995,9 +7995,14 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
   `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there. The ballparks, museums,
   cathedral, arena and squares in `new_york_more.py` and `new_york_sites.py` can also have `flat` (a box of ground made level),
-  `pits` (boxes of ground let open, as over a tunnel's ramp: the 9/11 Memorial's two pools, whose water is the model's) and `grove`
-  (rows of trees). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
+  `pits` (boxes of ground let open, as over a tunnel's ramp: the 9/11 Memorial's two pools, whose water is the model's), `grove`
+  (rows of trees) and `isle` (hilly ground out in the water, where the open map has only a pier: Little Island on its concrete
+  tulips), and `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
   `npm run test:city-new-york-sites`.
+- **Cable cars, gondolas and chairlifts** (`cableways.js`, `cable-cars.js`), anywhere in the world the open map has one whose middle
+  is in the square: towers where it has them (or spaced along the line), tall enough to clear the ground, with cabins on the move
+  (`turning.js`'s `runs`). `KNOWN` has the heights and paint of ones that are known, as the Roosevelt Island tram's, whose two
+  stations are landmarks. Test: `npm run test:city-cableways`.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 

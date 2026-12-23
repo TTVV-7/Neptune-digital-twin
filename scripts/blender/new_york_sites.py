@@ -457,10 +457,6 @@ def brooklyn_arena():
     for i in range(0, len(foot), 2):
         x, z = foot[i]
         k.pipe(frame, [(x, g, z), (x, slope(x, -0.2), z)], 0.1, 4, caps=False)
-    # A bed of the same along the square, in a low wall to sit on.
-    bed = rounded([(118, -2.5), (134, 7.5), (136, 11), (133, 11.5), (117, 1.5)], 2)
-    k.grid(frame, [[(x, y, z) for x, z in bed] for y in (g - 0.4, g + 0.55)], True, 40)
-    k.poly(grass[1], *[(x, g + 0.55, z) for x, z in bed])
     return k.node("brooklyn-arena", 8.0, 0.5, 12, True, True)
 
 
@@ -652,3 +648,90 @@ def red_lighthouse():
     for y in (0.35, 1.8):
         k.pipe(iron, [(math.cos(TAU * i / 48) * 3.9, b + y, math.sin(TAU * i / 48) * 3.9) for i in range(49)], 0.035, 4, caps=False)
     return k.node("red-lighthouse", 5.0, 0.5, 12, True, True)
+
+
+# Little Island's edge, m north and east of its middle, and its hills (icon-places.js's `isle` has the same).
+ISLE = [(66.6, -36.8), (61.2, -26), (57.6, -22.4), (53.1, -10.6), (48.6, -7), (45, 3.9), (39.5, 8.4), (36.8, 19.2), (32.3, 22.8), (31.4, 28.3), (19.6, 48.1), (11.5, 42.7), (1.6, 39.1), (-2.9, 34.6), (-13.8, 30.1), (-18.3, 26.4), (-37.3, 18.3), (-49, 9.3), (-66.2, 1.1), (-35.5, -54), (-30.1, -59.4), (-27.4, -69.4), (-22.8, -73.9), (-19.2, -83.8), (-0.2, -73.9), (4.3, -69.4), (16, -66.7), (19.6, -62.1), (25.1, -62.1), (40.4, -54)]
+ISLE_HIGH, ISLE_HILLS = 4.4, [(-22, -76, 50, 14), (62, -34, 44, 7.5), (-58, 2, 42, 8)]
+
+
+def little_island():
+    # Little Island: a park on a hundred and more tulips of pale concrete standing in the Hudson, tall at three of its corners.
+    k = Kit()
+    shell = [mat(f"li_shell_{i}", c, 0.85) for i, c in enumerate((0xC4C0B6, 0xB6B2A8, 0xCFCBC2))]
+    dim, soil, wood, rust, lawn = mat("li_dim", 0x35352F, 0.95), mat("li_soil", 0x4C4636, 0.95), mat("li_wood", 0x4B4238, 0.95), mat("li_rust", 0x5C3F2C, 0.85), mat("li_lawn", 0x5E7F3E, 0.95)
+    leaf = [mat(f"li_leaf_{i}", c, 0.95) for i, c in enumerate((0x5E7336, 0x74853F, 0x4B6231, 0x8A7D45))]
+    rnd = random.Random(55)
+    hill = lambda x, z: sum(m * (0.5 + 0.5 * math.cos(math.pi * math.hypot(x - u, z - v) / r)) for u, v, r, m in ISLE_HILLS if math.hypot(x - u, z - v) < r)  # noqa: E731
+    low = g - ISLE_HIGH
+    edge = evenly(ISLE, 5.0)
+    out = outward(edge)
+    # (Its two bridges come in here.)
+    gate = lambda x, z: math.hypot(x - 38, z - 13) < 5.5 or math.hypot(x + 38, z - 19) < 5.5  # noqa: E731
+
+    def tulip(x, z, wide, m):
+        """One of them: a stem out of the water, opening to a squarish cup whose lip stands a little over the ground in it."""
+        cols, turn = 12, rnd.random() * TAU
+        top = lambda a: g + hill(x + math.cos(a) * wide * 0.7, z + math.sin(a) * wide * 0.7) + 0.8 + 0.22 * math.cos(2 * a + x)  # noqa: E731
+        square = lambda a: (abs(math.cos(a - turn)) ** 3.4 + abs(math.sin(a - turn)) ** 3.4) ** (-1 / 3.4)  # noqa: E731
+        flare = min(5.2, (g + hill(x, z) - low) * 0.8 + 1.0)
+        rows = []
+        for t in (-1.0, 0.0, 0.18, 0.36, 0.54, 0.7, 0.84, 0.94, 1.0):
+            row = []
+            for i in range(cols):
+                a = TAU * i / cols
+                r = 0.5 if t <= 0 else mix(0.5, wide * mix(1, square(a), 0.8), 1 - (1 - t ** 1.7) ** 0.62)
+                row.append((x + math.cos(a) * r, low - 2.0 if t < 0 else mix(top(a) - flare, top(a), t), z + math.sin(a) * r))
+            rows.append(row)
+        k.grid(m, rows, True, 50)
+        lip = [(x + (p[0] - x) * 0.88, p[1], z + (p[2] - z) * 0.88) for p in rows[-1]]
+        k.grid(m, [rows[-1], lip, [(p[0], p[1] - 0.5, p[2]) for p in lip]], True, 20)
+        k.poly(soil, *[(p[0], p[1] - 0.45, p[2]) for p in reversed(lip)])
+        for _ in range(3):
+            a, r, c = rnd.random() * TAU, wide * (0.45 + rnd.random() * 0.4), 0.55 + rnd.random() * 0.75
+            k.ball(rnd.choice(leaf), c, (x + math.cos(a) * r, top(a) - 0.2 + c * 0.2, z + math.sin(a) * r), (1.25, 0.8 + rnd.random() * 0.5, 1.25), 7, 5)
+
+    for (x, z), (a, b) in zip(edge, out):
+        if not gate(x, z):
+            tulip(x + a * 0.5, z + b * 0.5, 2.75 + rnd.random() * 0.45, shell[int(rnd.random() * 3)])
+    # A second rank between them, a step in and lower, and the dark under the ground behind.
+    mid = [((x + p) / 2 - (a + c) * 0.9, (z + q) / 2 - (b + d) * 0.9) for (x, z), (p, q), (a, b), (c, d) in zip(edge, edge[1:] + edge[:1], out, out[1:] + out[:1])]
+    for x, z in mid:
+        h = g + hill(x, z)
+        k.turned(shell[1], [(0.42, low - 2), (0.42, h - 4.6), (0.7, h - 3.2), (1.5, h - 1.8), (2.3, h - 0.7)], 8, (x, 0, z), angle=50)
+    at = lambda d: [(x + a * d, z + b * d) for (x, z), (a, b) in zip(edge, out)]  # noqa: E731
+    k.grid(dim, [[(x, y(x, z), z) for x, z in at(-3.4)] for y in (lambda x, z: low - 1, lambda x, z: g + hill(x, z) - 0.6)], True, 60)
+    # The lawn along the edge, over where the game's own ground falls away to the river.
+    k.grid(lawn, [[(x, g + hill(x, z) + up, z) for x, z in at(d)] for d, up in ((-1.9, 0.07), (-4.5, 0.07), (-7.5, 0.07), (-10.5, 0.07), (-13, -0.25))], True, 60)
+    for d, n, big in ((-3.6, 1, 0.9), (-6.5, 2, 1.0), (-9.5, 3, 0.8)):
+        for (x, z), (u, v) in list(zip(at(d), at(d - 1)))[::n]:
+            if hill(x, z) < 0.6 or gate(x, z) or rnd.random() < 0.35:
+                continue
+            c = big * (0.6 + rnd.random() * 0.7)
+            k.ball(rnd.choice(leaf), c, (x + rnd.random(), g + hill(x, z) + c * 0.35, z + rnd.random()), (1.2, 0.85, 1.2), 7, 5)
+    # Small trees, on the hills most.
+    for (x, z) in at(-7)[::2] + at(-11)[1::3]:
+        if math.hypot(x - 38, z - 13) < 11 or math.hypot(x + 38, z - 19) < 11 or rnd.random() < (0.15 if hill(x, z) > 1.5 else 0.6):
+            continue
+        h, t, m = g + hill(x, z), 2.0 + rnd.random() * 1.4, rnd.choice(leaf[:3])
+        k.pipe(wood, [(x, h - 0.2, z), (x + rnd.random() * 0.4, h + t, z)], 0.12, 5)
+        for _ in range(4):
+            a, r, c = rnd.random() * TAU, rnd.random() * 0.9, 0.9 + rnd.random() * 0.7
+            k.ball(m, c, (x + math.cos(a) * r, h + t + rnd.random() * 1.5, z + math.sin(a) * r), (1.1, 0.85, 1.1), 7, 5)
+    # A fence along the overlooks.
+    rail = [(x - a * 2.9, z - b * 2.9) for (x, z), (a, b) in zip(edge, out)]
+    for p, q in zip(rail, rail[1:] + rail[:1]):
+        if hill(*p) < 1.6 or hill(*q) < 1.6:
+            continue
+        for h in (0.55, 1.15):
+            k.pipe(rust, [(p[0], g + hill(*p) + h, p[1]), (q[0], g + hill(*q) + h, q[1])], 0.05, 4, caps=False)
+        for t in (0, 0.33, 0.66):
+            x, z = mix(p[0], q[0], t), mix(p[1], q[1], t)
+            k.pipe(rust, [(x, g + hill(x, z) - 0.3, z), (x, g + hill(x, z) + 1.2, z)], 0.05, 4)
+    # What's left of the old pier: posts standing in the water south and west of it.
+    for _ in range(150):
+        x, z = round((-74 + rnd.random() * 62) / 3.2) * 3.2 + rnd.random() * 0.5, round((-104 + rnd.random() * 74) / 3.2) * 3.2 + rnd.random() * 0.5
+        if min(math.dist((x, z), p) for p in edge) < 6 or x + 0.65 * z > -60:
+            continue
+        k.pipe(wood, [(x, low - 1.5, z), (x + rnd.random() * 0.2, low + 0.5 + rnd.random() * 1.3, z)], 0.16, 5)
+    return k.node("little-island", 8.0, 0.5, 12, True, True)
