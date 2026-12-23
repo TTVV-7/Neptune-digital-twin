@@ -125,7 +125,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
-	const cameras = await page.evaluate( () => {
+	const cameras = await page.evaluate( views => {
 
 		const { driver, city } = window.cityDrive;
 		// Low over the water, 45 m or so off the shore nearest the start, looking back at it (`water`), and along it (`shore`).
@@ -158,7 +158,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		if ( window.__poses ) return window.__poses;
 		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews(), ...views && { left: [ ...on( 0, 32 ), 5, h - 90, 0, 60 ], right: [ ...on( 0, - 32 ), 5, h + 90, 0, 60 ] } };
 
-	} );
+	}, views );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {
 
 		if ( views && ! views.includes( view ) ) continue;
