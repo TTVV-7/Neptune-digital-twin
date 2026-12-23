@@ -77,7 +77,7 @@ import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
-import { iconsIn } from './icon-places.js';
+import { iconsIn, inYard } from './icon-places.js';
 import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
@@ -91,6 +91,7 @@ import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
 import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
+import { turnThings } from './turning.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { closing, hazeSun, heightHaze } from './haze.js';
@@ -1164,6 +1165,8 @@ async function openCity( id, { hold = false } = {} ) {
 			block = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
 			// (Nothing stands over a ramp down to a tunnel either.)
 			skip = built.under.openings.length ? ( e, n ) => !! block?.( e, n ) || onCut( e, n, 1 ) : block;
+			// (Nor on the ground that's a landmark's own.)
+			if ( data.landmarks?.some( l => l.yard ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
@@ -2128,6 +2131,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
+	guard( 'rides', () => turnThings( dt, scene ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
