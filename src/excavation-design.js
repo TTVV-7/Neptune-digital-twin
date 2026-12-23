@@ -1169,6 +1169,32 @@ export function profileDepth( side, e, cap ) {
 
 }
 
+// How far inside the top edge of the cut (u, v) is, its sign changing right on that edge, where the
+// ground is `lift` above the rim: what a map cut along the edge itself is cut by (terrain.js rims).
+// Not a distance: it only climbs evenly across the edge. For a slope, the depth below the ground.
+export function insideAt( geom, u, v, lift ) {
+
+	const { sides, points } = geom;
+	if ( ! geom.polygon ) return Math.min( ...sides.map( side => insideSide( side, side.top - side.sign * ( side.axis ? u : v ), lift ) ) );
+	if ( ! geom.mixed ) return insideSide( geom.profile, polygonDistance( points, u, v ) + geom.offset, lift );
+	const { edges } = geom;
+	const inside = insidePolygon( points, u, v );
+	const d = new Float64Array( edges.length );
+	const wing = edgeDistances( edges, points, u, v, d, inside ? 1 : - 1 );
+	if ( inside ) return Math.min( ...edges.map( ( edge, i ) => insideSide( edge, d[ i ], lift ) ) );
+	let k = 0;
+	for ( let i = 1; i < edges.length; i ++ ) if ( d[ i ] > d[ k ] ) k = i;
+	return Math.min( insideSide( edges[ k ], d[ k ], lift ), 2 * wing );
+
+}
+
+// One side's part of that, e m in from its top; a trench's too.
+export function insideSide( side, e, lift ) {
+
+	return side.profile === 'slope' ? e / side.slope + lift : 2 * e;
+
+}
+
 // A staircase of risers `rise` high, the top one on the edge, each `benchWidth` further in, each
 // eased across the grid like a vertical side: the same volume as sharp steps.
 function benchDepth( side, e ) {

@@ -60,6 +60,9 @@ import { setUpSectionLines } from './section-lines.js';
 import { setUpIfcExport } from './ifc-export-button.js';
 import { blankFog, createBlankGround, setUpNorthArrow } from './blank-ground.js';
 import { setUpOriginHeight } from './origin-height.js';
+import { MAP, OWN_COVERS, OWN_MAP, asMapped, inUse, setUpMapChoice, takePose } from './map-choice.js';
+import { OwnMap } from './vancouver/own-map.js';
+import { setUpUtilities } from './vancouver/utilities.js';
 
 // Console errors and recent clicks and keys, kept from the start for Report bug (bug-report.js).
 startErrorLog();
@@ -84,6 +87,8 @@ async function boot() {
 		const config = await loadConfig();
 		// A blank site (blank-site.js) has no map at all: no key was asked for, and nothing to say about it.
 		if ( SITE.blank ) return start( null, 'World Drive Build', null );
+		// Our own Vancouver or Surrey (map-choice.js): no key was asked for that either.
+		if ( MAP === 'own' ) return start( null, 'World Drive Build', null );
 		start( config?.mapsKey ?? null, 'World Drive Build', noMapReason( config ? config.mapsReason : 'unreachable', config?.plan, config?.premium?.billing?.hidden === true ) );
 		return;
 
@@ -179,7 +184,8 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	addLights( scene );
 
 	// The ground is either Google's photorealistic tiles or a flat stand-in, or for World Drive
-	// Build's blank site its own plain ground with a metre grid (blank-ground.js).
+	// Build's blank site its own plain ground with a metre grid (blank-ground.js), or in Vancouver and
+	// Surrey our own model of the city (vancouver/own-map.js), which does as Google's tiles do.
 	let tiles = null;
 	let ground;
 	if ( apiKey ) {
@@ -231,6 +237,21 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		blankFog( scene );
 		document.body.classList.add( 'blank-site' );
 
+	} else if ( OWN_COVERS ) {
+
+		// Google's was asked for and couldn't be had: say why, on ours rather than flat ground.
+		if ( MAP === 'google' ) showBanner( `${ noKeySaying.replace( / You can still lay out on flat ground.*$| Until then, lay out on flat ground\.$/, '' ) } Meanwhile, this is our own map of ${ OWN_MAP.name }.`, 15000 );
+		inUse.own = true;
+		document.body.classList.add( 'own-map' );
+		tiles = new OwnMap( { site: SITE, camera, renderer, scene, onError: ( { tile, error } ) => {
+
+			console.warn( `Our ${ OWN_MAP.name } map:`, tile?.key ?? 'index', error );
+			if ( tile && tiles.visibleTiles.size ) return;
+			showBanner( `Our map of ${ OWN_MAP.name } isn't loading (${ error?.message ?? 'unknown error' }). Check your connection and reload.` );
+
+		} } );
+		ground = tiles.group;
+
 	} else {
 
 		ground = createPlaceholderGround();
@@ -255,6 +276,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	} );
 	controls.setPose( enuToLocal( START.east, START.north, START.up ), START.heading, START.pitch );
 	controls.setMode( START.mode );
+	// The other map just turned on: looking from where you were on the last.
+	const pose = OWN_COVERS ? takePose() : null;
+	if ( pose ) controls.setPose( new Vector3( ...pose.position ), pose.heading, pose.pitch );
 	// Before race mode and the sidebar, so that Esc closing the help reaches it first.
 	const { toggleHelp } = setUpOverlays( controls );
 
@@ -412,7 +436,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		} ) );
 		datumSetting = started[ FEATURES.indexOf( setUpEarthworks ) ]?.datum ?? null;
 		// World Drive Build on the map: level 0 on the ground at the site point (origin-height.js).
-		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
+		originHeight = BUILD_APP ? setUpOriginHeight( { site: SITE, tiles: inUse.own ? null : tiles, layout, models, showBanner: ( message, ms ) => showBanner( message, ms ), toast, flushSaves: () => started[ FEATURES.indexOf( setUpCloud ) ]?.flushSave?.() } ) : null;
 		getDatumEl = () => datumSetting?.el ?? null;
 		// A new datum: the panels that show levels as EL (an underlay's) shown again.
 		datumSetting?.onChange( () => {
@@ -449,6 +473,9 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 		underground = setUpUnderground( features );
 		// See below ground (I): the ground see-through, what's under it outlined (map or blank site).
 		seeBelow = setUpSeeBelow( features );
+		// What's buried under our own cities.
+		const utilities = setUpUtilities( { ...features, getSeeBelow: () => seeBelow, terrain: started[ FEATURES.indexOf( setUpEarthworks ) ]?.terrain, isBusy: () => driver.active || !! sidebar.getTool?.() } );
+		if ( window.twin ) window.twin.utilities = utilities;
 		// Existing structures joined into one solid (Join in the edit bar).
 		joins = setUpJoins( features );
 		// VERIFY ON SITE tags kept small and apart.
@@ -491,7 +518,13 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 	// Walking as a construction worker: third person behind him, or first person (C).
 	const player = setUpPlayer( { scene, camera, controls, driver, getColliders: () => [ ...grounds, models.group ], toast } );
 	// World Drive Build: the project's site, and a search to move it.
-	if ( BUILD_APP ) setUpSitePicker( SITE, { toast } );
+	if ( BUILD_APP ) {
+
+		setUpSitePicker( SITE, { toast } );
+		setUpMapChoice( { toast, getPose: () => ( { position: camera.position.toArray(), heading: yawToHeading( controls.yaw ), pitch: controls.pitch * 180 / Math.PI } ) } );
+
+	}
+
 	// And links to its terms, privacy policy and the rest, in the library and the help.
 	if ( BUILD_APP ) setUpLegalLinks();
 	// Report bug (top, by the site): a picture of the view, the editor's state and its recent errors.
@@ -514,7 +547,7 @@ function start( apiKey, keySource, noKeySaying = 'Running without Google tiles: 
 
 		};
 		const round = n => Math.round( n * 100 ) / 100;
-		part( 'site', () => ( { name: SITE.name, lat: SITE.lat, lon: SITE.lon, blank: SITE.blank ?? null, height: SITE.height ?? null, map: !! tiles } ) );
+		part( 'site', () => ( { name: SITE.name, lat: SITE.lat, lon: SITE.lon, blank: SITE.blank ?? null, height: SITE.height ?? null, map: tiles ? inUse.own ? 'own' : 'google' : null } ) );
 		part( 'view', () => {
 
 			const { east, north, up } = localToEnu( camera.position.clone() );
@@ -650,6 +683,7 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 
 	const { lat, lon } = localToLatLon( camera.position );
 	const { east, north } = localToEnu( camera.position );
+	const groundIs = inUse.own ? 'the map\'s ground' : 'Google\'s ground';
 	// Walking or flying (not driving, nor in plan view).
 	const moving = ! driver.active && ! controls.plan;
 	const mode = driver.active ? 'DRIVING' : controls.plan ? controls.plan.describe() : controls.mode === 'walk' ? 'WALKING' : 'FLYING';
@@ -663,12 +697,12 @@ function updateStatus( camera, controls, tiles, driver, driving, layers, undergr
 		controls.plan ? ( controls.plan.on ? 'north up' : controls.plan.section === null ? 'section: all of it' : `section ± ${ controls.plan.section } m` ) : `heading ${ yawToHeading( controls.yaw ).toFixed( 0 ) }°`,
 	];
 	if ( driving ) lines.push( driving.describe() );
-	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : 'BEFORE: the site as Google captured it (B for after)' );
+	if ( layers?.before ) lines.push( SITE.blank ? 'BEFORE: the blank ground, before your changes (B for after)' : `BEFORE: ${ asMapped() } (B for after)` );
 	else if ( layers && ! [ 'before', 'after' ].includes( layers.view ) ) lines.push( `PHASE: ${ layers.phases.phases.find( phase => phase.id === layers.view )?.name ?? '' }, only what's in it (B for the next)` );
-	if ( underground?.on ) lines.push( 'UNDERGROUND: Google\'s ground cut away over your models (U)' );
-	else if ( underground?.active ) lines.push( 'Under the ground in your model: Google\'s ground cut away over it' );
-	if ( underground?.mapHidden ) lines.push( 'Google 3D map hidden (Show panel)' );
-	if ( tiles && tiles.loadProgress < 1 ) lines.push( `loading tiles ${ Math.round( tiles.loadProgress * 100 ) }%` );
+	if ( underground?.on ) lines.push( `UNDERGROUND: ${ groundIs } cut away over your models (U)` );
+	else if ( underground?.active ) lines.push( `Under the ground in your model: ${ groundIs } cut away over it` );
+	if ( underground?.mapHidden ) lines.push( `${ inUse.own ? `${ OWN_MAP.name } map` : 'Google 3D map' } hidden (Show panel)` );
+	if ( tiles && tiles.loadProgress < 1 ) lines.push( `loading ${ inUse.own ? 'the map' : 'tiles' } ${ Math.round( tiles.loadProgress * 100 ) }%` );
 
 	const status = $( 'status' );
 	status.hidden = false;
@@ -683,6 +717,12 @@ function updateAttribution( tiles, models, mapEdited ) {
 	const el = $( 'attribution' );
 	el.hidden = ! tiles || tiles.visibleTiles.size === 0;
 	if ( el.hidden ) return;
+	if ( inUse.own ) {
+
+		if ( ! el.dataset.own ) creditOwnMap( el );
+		return;
+
+	}
 
 	$( 'attribution-credits' ).textContent = tiles.getAttributions()
 		.filter( a => a.type === 'string' && a.value )
@@ -693,6 +733,18 @@ function updateAttribution( tiles, models, mapEdited ) {
 	hybrid.textContent = mapEdited
 		? '3D terminal: Google Maps, with areas you flattened or dug edited in this app. Models you add are your own data, not Google\'s.'
 		: '3D terminal: Google Maps. Models you add are your own data, not Google\'s.';
+
+}
+
+// Our own map's sources, as their licences ask, in place of Google's logo and credits.
+function creditOwnMap( el ) {
+
+	el.dataset.own = '1';
+	el.querySelector( 'img' ).remove();
+	$( 'attribution-credits' ).replaceChildren( ...OWN_MAP.credits.flatMap( ( { text, href }, k ) => [ k ? ' · ' : '', Object.assign( document.createElement( 'a' ), { href, textContent: text, target: '_blank', rel: 'noopener' } ) ] ) );
+	const note = $( 'attribution-hybrid' );
+	note.hidden = false;
+	note.textContent = 'Our own model, made from open data: check anything that matters on site.';
 
 }
 
