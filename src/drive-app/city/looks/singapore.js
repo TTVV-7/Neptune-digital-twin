@@ -2,6 +2,7 @@
 export default {
 	styles: ["glass_fins","concrete_office","glass_blue","glass_banded"],
 	hoods: [
+		{"ring":[1.2966,103.8542,1.2956,103.8558,1.2936,103.8545,1.2946,103.8529],"look":{"shops":false,"homes":false,"typical":10.5,"broad":1,"low":["sg_shophouse"],"shop":["sg_shophouse"],"brick":["sg_shophouse"],"roof":{"low":[9,"hipped",0.5,["#a65f45","#9b5a42","#b36b4e","#8f5240","#a97459"]]},"paint":{"sg_shophouse":["#f8f5ee","#f5f1e8"]}}},
 		{"ring":[1.2872,103.842,1.286,103.8475,1.2795,103.848,1.2775,103.843,1.28,103.8395],"look":{"shops":true,"homes":false,"typical":10.5,"broad":1,"low":["sg_shophouse"],"shop":["sg_shophouse"],"brick":["sg_shophouse"],"roof":{"low":[9,"hipped",0.5,["#a65f45","#9b5a42","#b36b4e","#8f5240","#a97459"]]},"busy":true}},
 		{"ring":[1.28,103.8395,1.2775,103.844,1.275,103.843,1.2745,103.839],"look":{"shops":true,"homes":false,"typical":10.5,"broad":1,"low":["sg_shophouse"],"shop":["sg_shophouse"],"brick":["sg_shophouse"],"roof":{"low":[9,"hipped",0.5,["#a65f45","#9b5a42","#b36b4e","#8f5240","#a97459"]]},"offices":["glass_fins","glass_blue","glass_banded","glass_blue"]}},
 		{"ring":[1.313,103.848,1.313,103.859,1.304,103.857,1.304,103.848],"look":{"shops":true,"homes":false,"typical":10.5,"broad":1,"low":["sg_shophouse"],"shop":["sg_shophouse"],"brick":["sg_shophouse"],"roof":{"low":[9,"hipped",0.5,["#a65f45","#9b5a42","#b36b4e","#8f5240","#a97459"]]},"busy":true,"paint":{"sg_shophouse":["#f4d98f","#a9cdd0","#e8a08e","#cfe0a8","#f2b46a","#e6a9c0","#9fc4e0","#f1e6cc","#d9b8dc"]}}},
