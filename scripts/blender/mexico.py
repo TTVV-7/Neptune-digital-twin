@@ -733,7 +733,27 @@ def estela():
     return k.node("estela-de-luz", 4.0, 0.6, 8)
 
 
-BUILD = {"bellas-artes": bellas_artes, "torre-latinoamericana": latino, "catedral-mexico": catedral, "palacio-nacional": palacio_nacional, "palacio-postal": palacio_postal, "angel-independencia": angel, "monumento-revolucion": revolucion, "museo-soumaya": soumaya,
+def bandera():
+    # The flag in the middle of the Zócalo: 14 by 25 m on a pole of 50, filling and folding in the wind.
+    k = Kit()
+    white, stone = tone("bandera_pole", 0xE4E4DF, 0.45), tone("bandera_base", 0xA9A49A, 0.9)
+    for r, y in ((4.4, 0), (3.4, 0.3), (2.4, 0.6)):
+        k.turned(stone, [(r, y), (r, y + 0.3), (0, y + 0.3)], 32)
+    for y, r in ((0.9, 0.55), (18, 0.45), (35, 0.33)):
+        k.pipe(white, [(0, y, 0), (0, min(52, y + 17.2), 0)], r, 10)
+    n, w, t, top = 30, 25.0, 14.0, 51.2
+    at = lambda i: (0.4 + w * 0.94 * i / n, 1.5 * math.sin(i * 0.62) * min(1, i / 8))
+    for i in range(n):
+        m = tone("flag_%06x" % FLAG[i * 3 // n], FLAG[i * 3 // n], 0.85)
+        (x, z), (X, Z) = at(i), at(i + 1)
+        drop = lambda q: 1.6 * (q / n) ** 2
+        a, b = top - drop(i), top - drop(i + 1)
+        k.poly(m, (x, a - t, z), (X, b - t, Z), (X, b, Z), (x, a, z))
+        k.poly(m, (x, a, z - 0.04), (X, b, Z - 0.04), (X, b - t, Z - 0.04), (x, a - t, z - 0.04))
+    return k.node("bandera-zocalo", 4.0, 0.6, 8)
+
+
+BUILD = {"bandera-zocalo": bandera, "bellas-artes": bellas_artes, "torre-latinoamericana": latino, "catedral-mexico": catedral, "palacio-nacional": palacio_nacional, "palacio-postal": palacio_postal, "angel-independencia": angel, "monumento-revolucion": revolucion, "museo-soumaya": soumaya,
          "castillo-chapultepec": chapultepec, "torre-mayor": torre_mayor, "torre-reforma": torre_reforma, "torre-reforma-510": torre_510, "basilica-guadalupe": basilica, "caballito": caballito, "diana-cazadora": diana, "estela-de-luz": estela}
 
 if __name__ == "__main__":

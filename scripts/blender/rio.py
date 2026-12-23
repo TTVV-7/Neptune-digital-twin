@@ -614,7 +614,64 @@ def posto():
     return k.node("posto", 3.0, 0.5, 16)
 
 
-BUILD = {"theatro-municipal": theatro_municipal, "arcos-da-lapa": arcos_da_lapa, "museu-do-amanha": museu_do_amanha, "catedral-rio": catedral_rio, "candelaria": candelaria, "maracana": maracana, "copacabana-palace": copacabana_palace,
+def tribune(k, x0, x1, e, near, far, top, boxes=True):
+    # One side's stand: stepped rows up and away from the avenue on slanting concrete ribs, boxes with awnings under them.
+    raw, pale, dark, rail, awning = tone("sm_raw", 0xC9C4B8, 0.9), tone("sm_white", 0xEFEDE6, 0.8), tone("sm_dark", 0x4B4A47), tone("sm_rail", 0x9FA5A6, 0.5), tone("sm_awning", 0x2F6FB0, 0.8)
+    rows, foot = 15, 3.6 if boxes else 1.2
+    deep, rise = (far - near) / rows, (top - foot) / rows
+    P = lambda x, y, z: (x, y, e * z)
+    def quad(m, *pts):
+        k.poly(m, *(pts if e > 0 else pts[::-1]))
+    for i in range(rows):
+        z, y = near + i * deep, foot + (i + 1) * rise
+        quad(raw if i % 2 else pale, P(x0, y, z), P(x0, y, z + deep), P(x1, y, z + deep), P(x1, y, z))
+        quad(raw, P(x0, y - rise, z), P(x0, y, z), P(x1, y, z), P(x1, y - rise, z))
+    # Under and behind: the slab's belly and its back edge.
+    quad(raw, P(x0, foot - 0.7, near), P(x1, foot - 0.7, near), P(x1, top - 0.9, far), P(x0, top - 0.9, far))
+    quad(pale, P(x0, top - 0.9, far), P(x1, top - 0.9, far), P(x1, top + 1.1, far), P(x0, top + 1.1, far))
+    quad(pale, P(x0, top + 1.1, far - 0.25), P(x0, top + 1.1, far), P(x1, top + 1.1, far), P(x1, top + 1.1, far - 0.25))
+    quad(pale, P(x0, top, far - 0.25), P(x0, top + 1.1, far - 0.25), P(x1, top + 1.1, far - 0.25), P(x1, top, far - 0.25))
+    for x in (x0, x1):
+        side = [P(x, foot - 0.7, near), P(x, foot + 0.4, near), P(x, top + 0.5, far), P(x, top - 0.9, far)]
+        k.poly(pale, *side)
+        k.poly(pale, *side[::-1])
+    n = max(2, round((x1 - x0) / 7.5))
+    for i in range(n + 1):
+        x = x0 + 0.4 + (x1 - x0 - 0.8) * i / n
+        for z, y in ((near + (far - near) * 0.42, foot + (top - foot) * 0.42 - 0.8), (far - 1.4, top - 1.6)):
+            k.box(raw, (0.55, y, 0.9), (x, 0, e * z))
+        k.pipe(rail, [P(x, foot, near), P(x, foot + 1.0, near)], 0.04, 4)
+    k.pipe(rail, [P(x0, foot + 1.0, near), P(x1, foot + 1.0, near)], 0.05, 4)
+    # Stairs up through the rows, and what's shut in under the seats.
+    for i in range(1, max(2, n // 2)):
+        x = x0 + (x1 - x0) * i / max(2, n // 2)
+        quad(dark, P(x - 0.6, foot + rise + 0.03, near), P(x - 0.6, top + 0.03 , far - deep), P(x + 0.6, top + 0.03, far - deep), P(x + 0.6, foot + rise + 0.03, near))
+    k.box(dark, (x1 - x0 - 1, foot - 0.7, 0.3), ((x0 + x1) / 2, 0, e * (near + 5)))
+    if boxes:
+        for i in range(n):
+            a, b = x0 + (x1 - x0) * i / n, x0 + (x1 - x0) * (i + 1) / n
+            k.box(pale, (0.2, 2.9, 4.6), (a + 0.1, 0, e * (near + 2.6)))
+            k.box(pale, (b - a, 1.0, 0.18), ((a + b) / 2, 0, e * (near + 0.2)))
+            quad(awning if i % 2 else pale, P(a, 2.2, near - 1.3), P(a, 2.9, near), P(b, 2.9, near), P(b, 2.2, near - 1.3))
+
+
+def setor():
+    # Sixty metres of the avenue's stands, both sides.
+    k = Kit()
+    for e in (-1, 1):
+        tribune(k, -28.5, 28.5, e, 19, 38, 17)
+    return k.node("sambadromo-setor", 4.0, 0.5, 12)
+
+
+def praca():
+    # The stands set further back round the square where the parade ends.
+    k = Kit()
+    for e in (-1, 1):
+        tribune(k, -58, 58, e, 45, 71, 15, False)
+    return k.node("sambadromo-praca", 4.0, 0.5, 12)
+
+
+BUILD = {"sambadromo-setor": setor, "sambadromo-praca": praca, "theatro-municipal": theatro_municipal, "arcos-da-lapa": arcos_da_lapa, "museu-do-amanha": museu_do_amanha, "catedral-rio": catedral_rio, "candelaria": candelaria, "maracana": maracana, "copacabana-palace": copacabana_palace,
          "central-do-brasil": central_do_brasil, "petrobras": petrobras, "biblioteca-nacional": biblioteca_nacional, "sambadromo": sambadromo, "rio-star": rio_star, "mac-niteroi": mac_niteroi, "ilha-fiscal": ilha_fiscal, "sugarloaf-cable": sugarloaf_cable, "posto": posto}
 
 if __name__ == "__main__":

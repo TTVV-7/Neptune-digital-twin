@@ -216,9 +216,9 @@ export function streetField( roads, at ) {
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
 const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45,
-	'arcos-da-lapa': 95, 'catedral-rio': 105, 'candelaria': 60, 'theatro-municipal': 70, 'museu-do-amanha': 275, 'maracana': 190, 'central-do-brasil': 90, 'mac-niteroi': 40,
+	'arcos-da-lapa': 95, 'catedral-rio': 105, 'candelaria': 60, 'sambadromo': 60, 'sambadromo-praca': 90, 'sambadromo-setor': 50, 'sambadromo-setor-2': 50, 'sambadromo-setor-3': 50, 'sambadromo-setor-4': 50, 'sambadromo-setor-5': 50, 'sambadromo-setor-6': 50, 'sambadromo-setor-7': 50, 'sambadromo-setor-8': 50, 'theatro-municipal': 70, 'museu-do-amanha': 275, 'maracana': 190, 'central-do-brasil': 90, 'mac-niteroi': 40,
 	'toronto-city-hall': 120, 'union-station': 90, 'toronto-stadium': 140, 'toronto-arena': 90, 'princes-gates': 70,
-	'catedral-mexico': 95, 'palacio-nacional': 150, 'bellas-artes': 100, 'monumento-revolucion': 115, 'angel-independencia': 32, 'basilica-guadalupe': 190, 'museo-soumaya': 65, 'estela-de-luz': 45, 'caballito': 30,
+	'catedral-mexico': 310, 'palacio-nacional': 290, 'bellas-artes': 100, 'monumento-revolucion': 115, 'angel-independencia': 32, 'basilica-guadalupe': 190, 'museo-soumaya': 65, 'estela-de-luz': 45, 'caballito': 30,
 	'obelisco': 42, 'casa-rosada': 75, 'cabildo': 45, 'catedral-buenos-aires': 50, 'bombonera': 95, 'caminito': 45 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
