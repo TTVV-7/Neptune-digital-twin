@@ -195,7 +195,7 @@ export const ICON_PLACES = [
 	{ id: 'burj-al-arab', lat: 25.141398, lon: 55.185212, far: 420, reach: 60, heading: 128, size: [ 110, 100 ], clear: [ - 48, - 45, 48, 45 ], flat: true, stand: [ 307, - 379 ], open: 15 },
 	{ id: 'emirates-towers', lat: 25.217651, lon: 55.282974, far: 460, reach: 90, heading: 90, size: [ 180, 80 ], clear: [ - 85, - 54, 85, 52 ], flat: true, stand: [ 178, - 420 ], open: 15 },
 	{ id: 'dubai-frame', lat: 25.235472, lon: 55.300374, far: 260, reach: 50, heading: 21.5, size: [ 22, 96 ], clear: [ - 10, - 46, 10, 46 ], flat: true, stand: [ - 410, - 185 ], open: 15 },
-	{ id: 'museum-of-the-future', lat: 25.219081, lon: 55.2818, far: 190, reach: 70, heading: 39.5, size: [ 140, 60 ], clear: [ - 50, - 24, 50, 24 ], flat: true, stand: [ 269, 50 ], open: 15 },
+	{ id: 'museum-of-the-future', lat: 25.219081, lon: 55.2818, far: 190, reach: 70, heading: 39.5, size: [ 140, 60 ], clear: [ - 50, - 24, 50, 24 ], flat: true, stand: [ - 41, - 276 ], open: 15 },
 	{ id: 'cayan-tower', lat: 25.086845, lon: 55.145171, far: 420, reach: 30, heading: 39.5, size: [ 46, 44 ], clear: [ - 18, - 18, 18, 18 ], stand: [ - 353, 81 ], open: 15 },
 	{ id: 'atlantis', lat: 25.130453, lon: 55.117028, far: 330, reach: 150, heading: 38.5, size: [ 270, 126 ], clear: [ - 130, - 60, 130, 60 ], flat: true, stand: [ - 344, 54 ], open: 15 },
 	{ id: 'ain-dubai', lat: 25.080052, lon: 55.123792, far: 420, reach: 130, heading: 78.5, size: [ 90, 260 ], clear: [ - 45, - 125, 45, 125 ], flat: true, stand: [ 487, 736 ], open: 15 },
@@ -238,7 +238,7 @@ export const ICON_PLACES = [
 	{ id: 'st-andrews-cathedral', lat: 1.292322, lon: 103.852223, far: 230, reach: 42, heading: 35, size: [ 76, 64 ], clear: [ - 38, - 28, 34, 28 ], flat: true, stand: [ - 123, - 75 ], open: 15 },
 	{ id: 'old-hill-street', lat: 1.290779, lon: 103.848033, far: 220, reach: 62, heading: 28, size: [ 104, 100 ], clear: [ - 48, - 46, 48, 46 ], flat: true, stand: [ 58, 67 ], open: 15 },
 	// Seoul: scripts/blender/seoul.py.
-	{ id: 'lotte-world-tower', lat: 37.512545, lon: 127.10266, far: 700, reach: 60, heading: 68.5, size: [ 76, 76 ], clear: [ - 36, - 36, 36, 36 ], flat: true, stand: [ - 713, - 205 ], open: 15 },
+	{ id: 'lotte-world-tower', lat: 37.512545, lon: 127.10266, far: 700, reach: 60, heading: 68.5, size: [ 76, 76 ], clear: [ - 36, - 36, 36, 36 ], flat: true, stand: [ 499, 28 ], open: 15 },
 	{ id: 'n-seoul-tower', lat: 37.551274, lon: 126.98819, far: 500, reach: 40, heading: 74.5, size: [ 70, 64 ], clear: [ - 31, - 28, 31, 28 ], flat: true, stand: [ 443, - 369 ], open: 15 },
 	{ id: '63-building', lat: 37.519848, lon: 126.940248, far: 420, reach: 40, heading: 51.5, size: [ 66, 46 ], clear: [ - 30, - 20, 30, 20 ], flat: true, stand: [ - 18, - 382 ], open: 15 },
 	{ id: 'trade-tower', lat: 37.510327, lon: 127.061021, far: 420, reach: 42, heading: 67, size: [ 70, 52 ], clear: [ - 30, - 21, 30, 21 ], flat: true, stand: [ 443, 34 ], open: 15 },
