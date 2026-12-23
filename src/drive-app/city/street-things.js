@@ -88,7 +88,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 
 	// The fronts by 40 m squares.
 	const near = new Map();
-	const cell = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
+	const cell = ( e, n ) => Math.floor( e / 40 ) * 1e5 + Math.floor( n / 40 );
 	for ( const f of fronts.fronts ) { const k = cell( ...f.at ); near.set( k, ( near.get( k ) ?? 0 ) + 1 ); }
 	const shops = ( e, n ) => { let sum = 0; for ( const dx of [ - 25, 0, 25 ] ) for ( const dy of [ - 25, 0, 25 ] ) sum += near.get( cell( e + dx, n + dy ) ) ?? 0; return sum; };
 	const corners = new Map();
@@ -121,10 +121,11 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 				const away = Math.atan2( uy * side, - ux * side ), way = Math.atan2( ux, uy );
 				let roll = hash( seed );
 				const busy = shops( e, n );
-				if ( corner( e, n, width / 2 + 9 ) ) continue;
+				// (Asked of every few metres of a city's streets: the quick question first.)
+				if ( busy < 3 && ( region !== 'us' || roll >= 0.04 ) || corner( e, n, width / 2 + 9 ) ) continue;
 				if ( busy < 3 ) {
 
-					if ( region === 'us' && ! york && roll < 0.04 ) set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
+					if ( ! york ) set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
 					continue;
 
 				}
