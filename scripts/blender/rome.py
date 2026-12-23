@@ -780,8 +780,9 @@ def trevi_fountain():
 
 
 # ---------------------------------------------------------------------- triumphal arches
-def triumphal(name, wide, deep, tall, middle, sides, attic, colour, words, figures, free=True):
-    """One big arch, or one between two lesser ones: middle, sides ( half its width, how high its head springs )."""
+def triumphal(name, wide, deep, tall, middle, sides, attic, colour, words, figures, free=True, more=None, shaft=None):
+    """One big arch, or one between two lesser ones: middle, sides ( half its width, how high its head springs );
+    shaft: its columns' own colour; more( kit ): what else stands on it."""
     k = Kit()
     stone, trim = mat("stone", colour, 0.9), mat("carved", PALE, 0.86)
     inside, ink = mat("ar_inside", 0xB9A98C, 0.95), mat("ar_ink", 0x5A5044, 0.85)
@@ -814,7 +815,7 @@ def triumphal(name, wide, deep, tall, middle, sides, attic, colour, words, figur
         for e in (-1, 1):
             for q in feet:
                 k.box(trim, (1.75, attic * 0.24, 1.0 + d), (e * q, 0, d / 2), F)
-                giant(k, trim, F, e * q, d, attic * 0.24, attic, 0.5 if tall > 18 else 0.42, 12)
+                giant(k, mat("ar_shaft", shaft, 0.6) if shaft else trim, F, e * q, d, attic * 0.24, attic, 0.5 if tall > 18 else 0.42, 12)
                 k.box(trim, (1.6, attic * 0.15, 0.9 + d), (e * q, attic, d / 2), F)
                 if figures:
                     k.box(trim, (1.35, 0.7, 1.2), (e * q, attic * 1.17, d * 0.7), F)
@@ -836,6 +837,8 @@ def triumphal(name, wide, deep, tall, middle, sides, attic, colour, words, figur
         k.poly(stone, S(-hx, 0), S(hx, 0), S(hx, tall), S(-hx, tall))
         k.cornice(trim, S, -hx - 0.9, hx + 0.9, [(0, attic), (0.2, attic + 0.1), (0.2, attic * 1.1), (0.7, attic * 1.14), (0.7, attic * 1.17), (0.05, attic * 1.19)], False)
         k.cornice(trim, S, -hx - 0.4, hx + 0.4, [(0, tall - 1.0), (0.45, tall - 0.6), (0.45, tall - 0.1), (0, tall)], False)
+    if more:
+        more(k)
     return k.node(name, 3.0, 0.5, 10)
 
 

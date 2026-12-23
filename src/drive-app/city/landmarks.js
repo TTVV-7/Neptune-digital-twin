@@ -36,6 +36,7 @@ const ICONS = [
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
+	'arc-du-carrousel', 'centre-pompidou', 'hotel-de-ville', 'institut-de-france', 'moulin-rouge', 'musee-dorsay', 'palais-de-chaillot', 'pont-alexandre-iii', 'saint-sulpice', 'sainte-chapelle', 'tour-montparnasse', 'tour-saint-jacques',
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
