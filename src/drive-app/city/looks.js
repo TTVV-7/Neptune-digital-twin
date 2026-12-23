@@ -10,7 +10,7 @@ import { wonderAt, wonderLook } from './wonders.js';
 // where the parks are woods; gap: metres between the street trees made up where the map has
 // none; bare: how many of the streets have none at all (0.22 otherwise); small: how big a street's trees
 // are beside the models' own size; avenues: streets with trees of their own ([ latitude, longitude, ... ] along the
-// middle, metres to each side, a [ kind, share ] list), planted from end to end; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
+// middle, metres to each side, a [ kind, share ] list), planted from end to end; lined: how wide a street has to be (m) to have its rows even where the map has trees, but none on it; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
 export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
@@ -284,14 +284,44 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
 	};
+	// Sydney: planes in the city's streets, big figs in its parks, paperbarks, gums and jacarandas down the rows of terraces, palms by the harbour; gum woods with scrub under them.
+	if ( regionAt( lat, lon ) === 'sydney' ) return {
+		name: 'Sydney',
+		street: [ [ 'plane', 0.42 ], [ 'maple', 0.2 ], [ 'olive', 0.2 ], [ 'jacaranda', 0.12 ], [ 'palm', 0.06 ] ],
+		park: [ [ 'oak', 0.42 ], [ 'plane', 0.16 ], [ 'olive', 0.16 ], [ 'palm', 0.14 ], [ 'jacaranda', 0.08 ], [ 'umbrella', 0.04 ] ],
+		forest: [ [ 'olive', 0.45 ], [ 'oak', 0.4 ], [ 'maple', 0.15 ] ],
+		each: { park: 260, forest: 120, shrub: 55 }, forests: [], gap: 14, bare: 0.36, under: 0.25,
+		avenues: [
+			// (Hyde Park's great avenue of figs; Macquarie Street and Circular Quay's palms; planes the length of George and Elizabeth Streets.)
+			{ line: [ - 33.8696, 151.2115, - 33.8756, 151.2108 ], reach: 26, street: [ [ 'oak', 1 ] ] },
+			{ line: [ - 33.8586, 151.2137, - 33.8698, 151.2124 ], reach: 22, street: [ [ 'palm', 0.5 ], [ 'plane', 0.5 ] ] },
+			{ line: [ - 33.8608, 151.2085, - 33.8835, 151.2045 ], reach: 24, street: [ [ 'plane', 1 ] ] },
+		],
+		ground: { yard: 0x86945a, green: 0x74994c, forest: 0x5a6440, scrub: 0x6f7446, meadow: 0x8a8a50, dry: 0.3 },
+	};
+	// Rome: planes along the Tiber and the avenues, umbrella pines over the ruins and in its parks, cypresses, orange trees and oleanders in the squares.
+	if ( regionAt( lat, lon ) === 'rome' ) return {
+		name: 'Rome',
+		street: [ [ 'plane', 0.5 ], [ 'umbrella', 0.18 ], [ 'olive', 0.14 ], [ 'linden', 0.1 ], [ 'cypress', 0.04 ], [ 'palm', 0.04 ] ],
+		park: [ [ 'umbrella', 0.46 ], [ 'cypress', 0.16 ], [ 'oak', 0.14 ], [ 'olive', 0.1 ], [ 'plane', 0.1 ], [ 'palm', 0.04 ] ],
+		forest: [ [ 'umbrella', 0.4 ], [ 'oak', 0.36 ], [ 'cypress', 0.12 ], [ 'olive', 0.12 ] ],
+		each: { park: 260, forest: 130, shrub: 45 }, forests: [], gap: 16, bare: 0.34, under: 0.18,
+		avenues: [
+			// (The Lungotevere's planes lean out over the river on both banks; pines line the road through the forums and round the Circus Maximus.)
+			{ line: [ 41.9120, 12.4735, 41.9055, 12.4750, 41.9020, 12.4700, 41.9010, 12.4650, 41.8960, 12.4650, 41.8920, 12.4735, 41.8885, 12.4775, 41.8820, 12.4760 ], reach: 85, street: [ [ 'plane', 1 ] ] },
+			{ line: [ 41.8955, 12.4830, 41.8905, 12.4910, 41.8840, 12.4900, 41.8780, 12.4940 ], reach: 60, street: [ [ 'umbrella', 1 ] ] },
+			{ line: [ 41.8880, 12.4815, 41.8840, 12.4890 ], reach: 120, street: [ [ 'umbrella', 0.8 ], [ 'cypress', 0.2 ] ] },
+		],
+		ground: { yard: 0x8a8a52, green: 0x7f9448, forest: 0x5c6238, scrub: 0x77753f, meadow: 0x918a4c, dry: 0.45 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {
 		name: 'Dry-summer coast',
-		street: olives ? [ [ 'maple', 0.6 ], [ 'umbrella', 0.12 ], [ 'cypress', 0.08 ], [ 'olive', 0.08 ], [ 'palm', 0.12 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
+		street: olives ? [ [ 'plane', 0.62 ], [ 'umbrella', 0.1 ], [ 'cypress', 0.05 ], [ 'olive', 0.09 ], [ 'palm', 0.14 ] ] : [ [ 'maple', 0.72 ], [ 'palm', 0.15 ], [ 'cedar', 0.13 ] ],
 		park: olives ? [ [ 'maple', 0.28 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.14 ], [ 'oak', 0.08 ], [ 'palm', 0.08 ] ] : [ [ 'maple', 0.5 ], [ 'oak', 0.2 ], [ 'cedar', 0.14 ], [ 'palm', 0.12 ], [ 'pine', 0.04 ] ],
 		forest: olives ? [ [ 'oak', 0.4 ], [ 'umbrella', 0.24 ], [ 'olive', 0.18 ], [ 'cypress', 0.08 ], [ 'pine', 0.1 ] ] : [ [ 'oak', 0.55 ], [ 'maple', 0.2 ], [ 'pine', 0.12 ], [ 'cedar', 0.13 ] ],
-		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62,
+		each: { park: 420, forest: 320, shrub: 40 }, forests: [], gap: 18, under: 0.2, short: 0.62, ...( olives ? { gap: 14, lined: 9 } : {} ),
 		ground: { yard: 0x8a8150, green: 0x7f7b47, forest: 0x565c36, scrub: 0x77703f, meadow: 0x94804c, dry: 0.7 },
 	};
 	if ( far > 56 || high ) return {
@@ -303,7 +333,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	if ( far > 35 ) return {
 		name: 'Temperate',
 		// (Europe's towns plant planes and limes.)
-		...( lon > - 11 && lon < 32 ? { street: [ [ 'plane', 0.34 ], [ 'linden', 0.36 ], [ 'maple', 0.24 ], [ 'cherry', 0.06 ] ], park: [ [ 'linden', 0.26 ], [ 'maple', 0.3 ], [ 'oak', 0.2 ], [ 'plane', 0.1 ], [ 'birch', 0.08 ], [ 'cherry', 0.03 ], [ 'fir', 0.03 ] ] }
+		...( lon > - 11 && lon < 32 ? { street: [ [ 'plane', 0.34 ], [ 'linden', 0.36 ], [ 'maple', 0.24 ], [ 'cherry', 0.06 ] ], park: [ [ 'linden', 0.26 ], [ 'maple', 0.3 ], [ 'oak', 0.2 ], [ 'plane', 0.1 ], [ 'birch', 0.08 ], [ 'cherry', 0.03 ], [ 'fir', 0.03 ] ], lined: 11 }
 			: { street: [ [ 'maple', 0.85 ], [ 'cherry', 0.15 ] ], park: [ [ 'maple', 0.55 ], [ 'oak', 0.15 ], [ 'birch', 0.1 ], [ 'cherry', 0.1 ], [ 'fir', 0.1 ] ] } ),
 		forest: raised > 900 ? [ [ 'fir', 0.35 ], [ 'spruce', 0.2 ], [ 'pine', 0.1 ], [ 'maple', 0.2 ], [ 'birch', 0.1 ], [ 'cedar', 0.05 ] ]
 			: [ [ 'maple', 0.35 ], [ 'oak', 0.25 ], [ 'birch', 0.12 ], [ 'aspen', 0.06 ], [ 'fir', 0.12 ], [ 'pine', 0.08 ], [ 'cherry', 0.02 ] ],

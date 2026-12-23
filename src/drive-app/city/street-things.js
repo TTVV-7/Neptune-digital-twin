@@ -2,6 +2,7 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
 import { CABINETS, NAME_SIGNS, bladesFit, nameSpot } from './kerb-kit.js';
+import { carless } from './regions.js';
 import { KERBS, hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -47,6 +48,13 @@ function makeStreetKit() {
 		bistro: mergeGeometries( [ drum( 0.31, 0.02, 0xb08a3c, 0, 0.715, 0.12, 12 ), drum( 0.295, 0.025, 0xece8df, 0, 0.725, 0.12, 12 ), drum( 0.03, 0.72, IRON, 0, 0, 0.12, 6 ), drum( 0.19, 0.03, IRON, 0, 0, 0.12, 8 ), drum( 0.03, 0.08, 0xfaf8f2, 0.1, 0.75, 0.15, 6 ), drum( 0.025, 0.12, 0xb8463a, - 0.09, 0.75, 0.05, 6 ), ...[ - 0.52, 0.52 ].flatMap( x => [
 			...[ 0, 1, 2 ].map( i => box( 0.42, 0.035, 0.125, i % 2 ? 0xa8322a : 0xf0e6cc, x, 0.45, - 0.125 + i * 0.125 ) ), ...[ 0, 1, 2, 3 ].map( i => part( new BoxGeometry( 0.4 - i * 0.035, 0.105, 0.03 ), i % 2 ? 0xa8322a : 0xf0e6cc, x, 0.56 + i * 0.105, - 0.2 - i * 0.012, - 0.1 ) ),
 			...[ [ - 0.18, - 0.17 ], [ 0.18, - 0.17 ], [ - 0.18, 0.17 ], [ 0.18, 0.17 ] ].map( ( [ a, b ] ) => box( 0.032, 0.45, 0.032, 0xa8743c, x + a, 0, b ) ), ...[ - 0.2, 0.2 ].map( a => box( 0.03, 0.5, 0.03, 0xa8743c, x + a * 0.96, 0.45, - 0.21 ) ) ] ) ] ),
+		// Rome's: a square table under a white cloth with a checked one laid cornerwise over it, a carafe, two rush-seated chairs.
+		trattoria: mergeGeometries( [ box( 0.68, 0.26, 0.68, 0xf6f2e8, 0, 0.5, 0.12 ), box( 0.05, 0.5, 0.05, 0x4a3524, 0, 0, 0.12 ), box( 0.4, 0.03, 0.4, 0x4a3524, 0, 0, 0.12 ), ...[ 0, 1, 2, 3 ].flatMap( i => [ 0, 1, 2, 3 ].map( j => box( 0.165, 0.008, 0.165, ( i + j ) % 2 ? 0xb8302a : 0xf6f2e8, - 0.2475 + i * 0.165, 0.76, - 0.1275 + j * 0.165 ) ) ),
+			drum( 0.045, 0.2, 0x7a1f2a, - 0.06, 0.765, 0.1, 6 ), drum( 0.03, 0.1, 0xe6eef0, 0.16, 0.765, 0.2, 6 ), drum( 0.03, 0.1, 0xe6eef0, - 0.2, 0.765, 0.02, 6 ),
+			...[ - 0.62, 0.62 ].flatMap( x => [ box( 0.4, 0.04, 0.4, 0xd2b071, x, 0.44, 0.12 ), ...[ 0, 1 ].map( i => box( 0.03, 0.1, 0.36, 0x5a3d26, x + Math.sign( x ) * 0.19, 0.6 + i * 0.2, 0.12 ) ), ...[ [ - 0.17, - 0.05 ], [ 0.17, - 0.05 ], [ - 0.17, 0.29 ], [ 0.17, 0.29 ] ].map( ( [ a, b ] ) => box( 0.035, a * Math.sign( x ) > 0 ? 0.92 : 0.45, 0.035, 0x5a3d26, x + a, 0, b ) ) ] ) ] ),
+		// The big square parasol over two of them, cream canvas on a wooden pole in a heavy foot.
+		parasol: mergeGeometries( [ drum( 0.035, 2.75, 0x7a5533, 0, 0, 0, 6 ), box( 0.5, 0.09, 0.5, 0x8d8a83, 0, 0, 0 ), part( new ConeGeometry( 2.05, 0.62, 4, 1, true ).rotateY( Math.PI / 4 ), WHITE, 0, 2.62, 0 ), part( new ConeGeometry( 2.03, 0.6, 4, 1, true ).rotateY( Math.PI / 4 ).scale( 1, - 1, 1 ).rotateX( Math.PI ), 0xd8d0bd, 0, 2.6, 0 ),
+			...[ 0, 1, 2, 3 ].map( i => { const a = i * Math.PI / 2; return part( new BoxGeometry( 2.9, 0.2, 0.02 ).translate( 0, 0, 1.45 ).rotateY( a ), 0xf3ede0, 0, 2.23, 0 ); } ) ] ),
 		stall: mergeGeometries( [ box( 1.62, 0.32, 0.5, 0x6a4a32, 0, 0, - 0.14 ), box( 1.62, 0.62, 0.1, 0x6a4a32, 0, 0, - 0.38 ), ...[ 0, 1, 2 ].flatMap( i => [ ...crate( - 0.54 + i * 0.54, 0.42, 0.2, i * 3 + 1 ), ...crate( - 0.54 + i * 0.54, 0.7, - 0.2, i * 5 + 2 ) ] ) ] ),
 		doortub: mergeGeometries( [ part( new CylinderGeometry( 0.24, 0.18, 0.46, 10 ), 0x3a3d40, 0, 0.23, 0 ), bush( 0.3, 0x3f7a35, 0, 0.72, 0 ), bush( 0.24, 0x4f8f3f, 0.04, 1.02, 0.02 ) ] ),
 	};
@@ -63,8 +71,12 @@ const KERB = {
 	york: { planterbox: 0.03, cabinet: 0.015, mapboard: 0.012 },
 	// (And Paris's: paris-plan.js.)
 	paris: { letterbox: 0.03, planterbox: 0.03, paypost: 0.03, cabinet: 0.02, mapboard: 0.012 },
+	// (And Rome's: rome-plan.js.)
+	rome: { letterbox: 0.03, planterbox: 0.07, paypost: 0.03, cabinet: 0.02, recycle: 0.02 },
 	// (And London's: london-plan.js.)
 	london: { planterbox: 0.03, paypost: 0.03, cabinet: 0.03, recycle: 0.015 },
+	// (Where there are no cars: Venice.)
+	carless: { bin: 0.06, planterbox: 0.05, bench: 0.06, mapboard: 0.015 },
 	// (India's: india-plan.js's own stand among these.)
 	india: { bin: 0.04, letterbox: 0.012, bench: 0.03, cabinet: 0.05 },
 	// (Hong Kong's, Singapore's and Dubai's: asia-plan.js's own stand among these.)
@@ -90,7 +102,7 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 	if ( city.calm ) return;
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
-	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rules = york ? KERB.york : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
+	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rome = city.region === 'rome', rules = york ? KERB.york : carless( city.region ) ? KERB.carless : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
 	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
 	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );
@@ -196,16 +208,19 @@ export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, 
 		let deep = 0;
 		while ( deep < 6 && ! road( ...spot( width / 2, deep + 0.5 ), 0.2 ) && ! built( ...spot( width / 2, deep + 0.5 ) ) ) deep += 0.5;
 		if ( front.type && setGoods( front, i, deep, ( name, along, o ) => set( name, ...spot( along, o ), street ) ) ) continue;
-		if ( ( room === 'cafe' || room === 'food' ) && deep > ( paris ? 1.6 : 2.2 ) && ( paris ? roll < 0.92 : europe ? roll < 0.75 : roll < 0.14 ) ) {
+		if ( ( room === 'cafe' || room === 'food' ) && deep > ( paris || rome ? 1.6 : 2.2 ) && ( paris || rome ? roll < 0.92 : europe ? roll < 0.75 : roll < 0.14 ) ) {
 
 			const rows = deep > 4.4 && roll < ( paris ? 0.75 : 0.35 ) ? 2 : 1, first = deep > 2.2 ? 0.72 : 0.5, cloth = coats[ Math.floor( hash( i ) * coats.length ) ];
 			for ( let row = 0; row < rows; row ++ ) for ( let along = 0.95; along < width - 0.8; along += 1.72 ) {
 
 				if ( Math.abs( along - door ) < 1.5 ) continue;
-				if ( ! set( paris ? 'bistro' : 'terrace', ...spot( along, first + row * 1.25 ), street ) ) continue;
+				if ( ! set( paris ? 'bistro' : rome ? 'trattoria' : 'terrace', ...spot( along, first + row * 1.25 ), street ) ) continue;
 				for ( const s of [ - 0.5, 0.5 ] ) if ( hash( i * 31 + along * 10 + s * 4 + row * 3 ) < 0.32 ) set( 'sitter', ...spot( along - s, first + row * 1.25 ), street, cloth );
 
 			}
+
+			// (Rome's tables are out in the sun: a parasol over each pair, where the sidewalk's deep enough.)
+			if ( rome && deep > 2.6 ) for ( let along = 1.8; along < width - 1; along += 3.44 ) set( 'parasol', ...spot( along, Math.min( first + 0.7, deep - 1.5 ) ), street, hash( i, 7 ) < 0.7 ? 0xf6efdf : [ 0x8a2f2a, 0x2f5a44, 0xd9a24e ][ Math.floor( hash( i, 8 ) * 3 ) ] );
 
 		} else if ( room === 'grocery' && deep > 2 && roll < 0.7 ) {
 

@@ -17,6 +17,7 @@ import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
 import { ownStops } from './new-york-plan.js';
+import { european } from './regions.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -51,7 +52,8 @@ const VARIANTS = {
 	spruce: { from: 'fir', wide: 0.72, tall: 0.9, leaves: [ 0.02, 0.055, 0.035 ] },
 	// Round the Mediterranean and other dry-summer coasts: olives, stone pines, Italian cypresses.
 	olive: { from: 'maple', wide: 0.72, tall: 0.61, leaves: [ 0.13, 0.17, 0.09 ] },
-	umbrella: { from: 'maple', wide: 1.3, tall: 1.33, leaves: [ 0.05, 0.1, 0.04 ], bark: [ 0.16, 0.08, 0.05 ] },
+	// (An umbrella pine: a bare trunk most of the way, the crown pressed out flat and wide at its top. `tall` over the maple's 9.8 m.)
+	umbrella: { from: 'maple', wide: 1, tall: 1.55, leaves: [ 0.045, 0.095, 0.035 ], bark: [ 0.17, 0.09, 0.055 ], shape: parasol },
 	cypress: { from: 'cedar', wide: 0.3, tall: 0.54, leaves: [ 0.03, 0.07, 0.03 ] },
 	// Tokyo's: ginkgos, cut slim and tall; zelkovas, high and spreading; the pines of its gardens, low and flat.
 	ginkgo: { from: 'maple', wide: 0.5, tall: 1.02, leaves: [ 0.17, 0.25, 0.04 ], bark: [ 0.2, 0.18, 0.15 ] },
@@ -65,6 +67,25 @@ const VARIANTS = {
 	// Dry country's (wonders.js).
 	juniper: { from: 'maple', wide: 0.5, tall: 0.36, leaves: [ 0.06, 0.09, 0.045 ], bark: [ 0.16, 0.12, 0.09 ] },
 };
+// The maple's shape turned into an umbrella pine's: its trunk drawn out to 10 m and more, its crown pressed into a wide, flat-bottomed dome on top.
+function parasol( geometry ) {
+
+	const p = geometry.attributes.position, leaves = p.count > 200;
+	for ( let i = 0; i < p.count; i ++ ) {
+
+		const x = p.getX( i ), y = p.getY( i ), z = p.getZ( i );
+		if ( leaves ) {
+
+			const t = Math.min( 1, Math.max( 0, ( y - 2.6 ) / 7.2 ) ), was = 3.7 * Math.sqrt( Math.max( 0.16, 1 - ( ( t - 0.45 ) / 0.6 ) ** 2 ) ), k = 5.5 * Math.sqrt( 1 - 0.86 * t * t ) / was;
+			p.setXYZ( i, x * k, 11.2 + 4 * t, z * k );
+
+		} else p.setXYZ( i, x * ( y > 2.2 ? 1.5 : 1 ), y > 2.2 ? 10.2 + ( y - 2.2 ) * 1.05 : y * 10.2 / 2.2, z * ( y > 2.2 ? 1.5 : 1 ) );
+
+	}
+
+	return geometry;
+
+}
 // The cone-shaped ones (their sizes are a fir's).
 const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
 
@@ -128,7 +149,7 @@ export function loadProps() {
 				const own = colour ? material.clone() : material;
 				// (A fir's second, lighter green stays lighter.)
 				if ( colour ) own.color.setRGB( ...colour ).multiplyScalar( leafy && /2$/.test( material.name ) ? 1.25 : 1 );
-				return { geometry: geometry.clone().scale( v.wide, v.tall, v.wide ), material: own };
+				return { geometry: v.shape ? v.shape( geometry.clone() ) : geometry.clone().scale( v.wide, v.tall, v.wide ), material: own };
 
 			} );
 
@@ -350,11 +371,17 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
-		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+		const bareMap = mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60;
+		// Where the map has trees enough but not on every street, a street known for them ( `avenues` ), and in towns that line
+		// their wide streets with them ( `lined`, how wide, m ) each of those, still gets its rows wherever none of the map's own stands near.
+		const own_ = new Set(), cellOf = ( e, n ) => Math.floor( e / 9 ) * 8192 + Math.floor( n / 9 );
+		if ( ! bareMap ) each( props.tree, ( e, n ) => own_.add( cellOf( e, n ) ) );
+		const stands = ( e, n ) => { for ( let i = - 9; i < 10; i += 9 ) for ( let k = - 9; k < 10; k += 9 ) if ( own_.has( cellOf( e + i, n + k ) ) ) return true; return false; };
+		if ( ! streetTrees && ! city.trees && look.gap ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			const mid = ( line.length >> 2 ) * 2, own = avenue( line[ mid ] / 10, line[ mid + 1 ] / 10 );
-			if ( ! own && hash < ( look.bare ?? 0.22 ) ) return;	// a street with none
+			if ( ! own && ( bareMap ? hash < ( look.bare ?? 0.22 ) : ! ( width >= look.lined ) ) ) return;	// a street with none
 			const kind = pickKind( own ?? look.street, ( hash * 7.31 ) % 1 );
 			const gap = look.gap * ( kind === 'palm' ? 0.85 : 1 ), off = width / 2 + 0.95;
 			let left = gap * ( 0.3 + random() * 0.6 );
@@ -367,7 +394,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				for ( ; left < length; left += gap * ( 0.85 + random() * 0.3 ) ) for ( const side of [ - 1, 1 ] ) {
 
 					const e = ax + ux * left + uy * side * off, n = ay + uy * left - ux * side * off;
-					if ( onWalk && ! onWalk( e, n ) || known( e, n ) ) continue;
+					if ( onWalk && ! onWalk( e, n ) || known( e, n ) || own_.size && stands( e, n ) ) continue;
 					put( kind, e, n, random() * 6.28, onStreet( kind ) );
 
 				}
@@ -436,7 +463,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// (A bench along its street, its back to the traffic; a stop's sign across it, to be read from
 	// along the street.)
 	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
-	each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	// (Europe's hydrants are mostly under a lid in the road, and none is the American kind.)
+	if ( ! european( city.region ) ) each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	if ( ! ownStops( city ) ) each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	yield;

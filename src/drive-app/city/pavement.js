@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
 	'bund-dome': 110, 'bund-customs-house': 90, 'oriental-pearl': 110, 'shanghai-museum': 90, 'jingan-temple': 60, 'xujiahui-cathedral': 80, 'exhibition-centre': 150, 'yu-garden-bazaar': 90,
 	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
 	'meridian-gate': 170, 'hall-of-supreme-harmony': 190, 'gate-of-divine-might': 110, 'hall-of-prayer': 110, 'beijing-drum-tower': 60, 'beijing-bell-tower': 60, 'birds-nest': 240, 'water-cube': 150, 'beijing-railway-station': 170, 'cctv-headquarters': 120, 'beijing-egg': 60,
@@ -312,10 +312,10 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
 
 	// (And the stone round the landmarks that stand in the middle of a square: the Arc de Triomphe's island.)
-	for ( const { id, at: [ e, y ] } of landmarks ) if ( PAVED_ROUND[ id ] ) for ( let i = 0; i < n; i ++ ) {
+	for ( const { id, at: [ e, y ], heading = 0 } of landmarks ) if ( PAVED_ROUND[ id ] ) {
 
-		const far = Math.hypot( west + ( i % columns ) * spacing - e, north - Math.floor( i / columns ) * spacing - y );
-		if ( far < PAVED_ROUND[ id ] ) town[ i ] = lived[ i ] = 1;
+		const [ reach, x = 0, z = 0 ] = [ PAVED_ROUND[ id ] ].flat(), a = heading * Math.PI / 180, e0 = e + x * Math.sin( a ) + z * Math.cos( a ), n0 = y + x * Math.cos( a ) - z * Math.sin( a );
+		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = 1;
 
 	}
 
@@ -415,6 +415,30 @@ export function groundLook( ground, names, roads, built ) {
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
+
+	}
+
+	// Along a river's walls (shore.js) a town is paved to the edge: there's nothing built on the water to say it's one.
+	if ( ground.walled ) {
+
+		const sea = names.indexOf( 'sea' ), land = names.indexOf( 'land' );
+		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+			const i = r * columns + c;
+			if ( kinds[ i ] !== sea && kinds[ i ] !== land ) continue;
+			const far = kinds[ i ] === sea ? 1 : 3;
+			let shore = false, town = 0;
+			for ( let y = Math.max( 0, r - far ); y <= Math.min( rows - 1, r + far ); y ++ ) for ( let x = Math.max( 0, c - far ); x <= Math.min( columns - 1, c + far ); x ++ ) {
+
+				const k = y * columns + x;
+				if ( kinds[ k ] === sea ) shore = true; else if ( kinds[ k ] === land ) town = Math.max( town, built.paving[ k ] );
+
+			}
+
+			if ( ! shore || ! town ) continue;
+			for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = kinds[ i ] === sea ? 0 : splat[ i * 4 + k ] * Math.min( 1, Math.max( 0, 1 - town * 2.5 ) );
+
+		}
 
 	}
 
@@ -741,7 +765,7 @@ export function keep( ring, value, cut = null ) {
 /**
  * The sidewalks, kerbs, gutters and verges.
  * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
- * @param fill( ring ) takes the bits of asphalt a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ]
+ * @param fill( ring, street ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the stretch nearest: { road, ux, uy }
  * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
  */
 export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
@@ -1043,9 +1067,9 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const ring = [ spot( 0, 0, e0 ), spot( 1, 0, e1 ), spot( 1, 1, e2 ), spot( 0, 1, e3 ) ];
 		const walked = paved( s, mx, my ) || field.listAt( mx, my ).some( o => field.edgeOf( o, mx, my ) < WALK && paved( o, mx, my ) );
 		const foot = ( x, y ) => field.height( s, x, y );
-		// The asphalt the streets' own strips leave out.
+		// The roadway the streets' own strips leave out.
 		const road = keep( ring, p => - p[ 2 ] );
-		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ) );
+		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
 		if ( ! walked ) {
 
 			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );

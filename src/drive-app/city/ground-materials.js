@@ -208,7 +208,7 @@ export const roadMaterial = ( options = {} ) => dressed( 'road', options, {
 		bump *= 1.0 - 0.45 * wheel;
 		// (Brick in the road too, where the street's laid with it: laid-streets.js.)
 		float laid = laidCount > 0 ? laidAt( at ) : 0.0;
-		if ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
+		if ( laid > 0.5 && abs( laid - 2.0 ) > 0.5 ) { c = laidRoad( laid, at, px ) * ( 1.0 - 0.1 * oil ); bump *= 0.5; street = 0.0; }
 		// Dust and grit where no wheel goes: the kerbs' edge.
 		c = mix( c, vec3( 0.17, 0.155, 0.13 ) * ( 0.8 + 0.4 * tile.r ), 0.4 * street * smoothstep( lanes, lanes + 1.0, abs( across ) ) * gNoise( at * 0.6 ) );
 		if ( street > 0.02 ) {
@@ -287,7 +287,7 @@ export const laidMaterial = surface => dressed( `laid-${ surface }`, {}, {
 		c = gLit( c, tile, 0.9, 1.0 );
 		bump = tile.gb - 0.5;
 		shine = ${ surface === 2 ? '0.95 - 0.25 * smoothstep( 0.4, 0.6, tile.r )' : '1.0' };
-		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laid > 0.5 && laid < 1.5 ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
+		${ surface === 2 ? 'float laid = laidCount > 0 ? laidAt( at ) : 0.0;\n\t\tif ( laid > 0.5 && abs( laid - 2.0 ) > 0.5 ) { c = laidRoad( laid, at, px ); bump *= 0.5; }' : '' }
 		diffuseColor.rgb *= c;
 		${ WET }`,
 } );
@@ -407,7 +407,7 @@ export const walkMaterial = ( style = 0 ) => dressed( `walk-${ style }`, {}, {
 		if ( laidCount > 0 ) {
 			// (A street laid with its own brick or stone: laid-streets.js.)
 			float laid = laidAt( at );
-			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
+			if ( abs( laid ) > 0.5 ) { c = gLit( laidLook( abs( laid ), at, px ), tile, 1.0, 1.0 ); bump *= 0.6; }
 		}
 		c *= 0.80 + 0.32 * stain;
 		// Old gum and drips, and cracks from slab to slab.
@@ -531,6 +531,11 @@ varying vec3 vSlope;`,
 			float own = gHash( cell );
 			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
+			if ( laidCount > 0 && abs( up.y ) >= 0.4 ) {
+				// (A square laid as the streets round it are: laid-streets.js.)
+				float laid = laidAt( at );
+				if ( laid > 2.5 ) slab = laidSquare( laid, at, px ) * mix( 1.0, tile.r * 2.0, 0.7 );
+			}
 			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
 			// A quay's wall: courses of cut stone, green and dark near the water.
 			if ( abs( up.y ) < 0.4 ) {

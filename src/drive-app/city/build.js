@@ -12,6 +12,7 @@ import { NIGHT } from './lighting.js';
 import { asian, pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
+import { SMALL_THINGS } from './front-tools.js';
 import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
@@ -393,7 +394,7 @@ export function groundHeight( ground, east, north ) {
 // can be given theirs on the page.
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
-	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
+	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-stone': () => plainOf( 0xc4b9a2 ), 'deck-walk': () => plainOf( 0xa9a59a ),
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns,
 };
 MATERIALS.plaza = plazaMaterial;
@@ -744,6 +745,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// The streets that are red, by name (regions.js).
 	const { of: named, streets: saidOf } = city.street?.names ?? {}, reds = close && named && REGIONS[ city.region ]?.red, isRed = road => !! reds && reds.test( saidOf?.[ ( named[ road ] ?? 0 ) - 1 ] ?? '' );
 	const mapped = city.lanes ?? {};
+	// (What a street's laid with, by its number: for the bits at its corners.)
+	const surfaces = new Map(), surfaceBy = road => { if ( ! surfaces.has( road ) ) surfaces.set( road, isRed( road ) ? laid[ 4 ] : laid[ mapped[ city.roads[ road ]?.[ 0 ].slice( 0, 4 ).join() ]?.[ 0 ] ?? 0 ] ?? roads ); return surfaces.get( road ); };
 	// (Their uv: how much of a town each is in: paved there, trodden grit outside it.)
 	const paths = new Builder( { uv: true } ), { columns: townWide, rows: townDeep, spacing: townStep, west: townWest, north: townNorth } = city.ground ?? {};
 	const townAt = ( x, y ) => close?.built.town?.[ Math.max( 0, Math.min( townDeep - 1, Math.round( ( townNorth - y ) / townStep ) ) ) * townWide + Math.max( 0, Math.min( townWide - 1, Math.round( ( x - townWest ) / townStep ) ) ) ] ?? 0;
@@ -1025,14 +1028,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const k = end * 2;
 			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > ( graded ? 1 : 9 ) ) continue;
 			const reach = Math.max( 10, clear[ end ] * 8 );
-			const step = end ? - 1 : 1;
+			const step = end ? - 1 : 1, over = clear[ end ];
 			let along = 0;
 			for ( let i = end; i >= 0 && i < p.length && along < reach; i += step ) {
 
 				if ( i !== end ) along += p[ i ].distanceTo( p[ i - step ] );
 				if ( along >= reach ) break;
 				const t = along / reach;
-				clear[ i ] = Math.min( clear[ i ], Math.max( clear[ i ], 0 ) * t * t * ( 3 - 2 * t ) );
+				// (One worked out from the ground gives up only what it's over by at its end: over a canal it would dip to the water.)
+				clear[ i ] = graded ? Math.max( 0, clear[ i ] - over * ( 1 - t * t * ( 3 - 2 * t ) ) ) : Math.min( clear[ i ], Math.max( clear[ i ], 0 ) * t * t * ( 3 - 2 * t ) );
 				level[ i ] = at( p[ i ].x, p[ i ].y ) + clear[ i ];
 
 			}
@@ -1231,7 +1235,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				// Railings.
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
 				// (None across another deck at the same height: two carriageways side by side, or a slip road
-				// joining. A footway beside the road keeps the road's own railing between them.)
+				// joining, a hand's breadth between them or none. A footway beside the road keeps the road's own railing between them.)
 				for ( const [ from, to ] of [ [ c0, c3 ], [ c1, c2 ] ] ) {
 
 					const pieces = Math.max( 1, Math.ceil( length / 2 ) ), mix = t => from.map( ( v, k ) => v + ( to[ k ] - v ) * t );
@@ -1239,7 +1243,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( let k = 0; k <= pieces; k ++ ) {
 
 						const m = mix( ( k + 0.5 ) / pieces );
-						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path' } ) ) continue;
+						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) && ! others.across( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1 ) ) continue;
+						// (A scrap of one, alone between two openings, is left out.)
+						if ( k > start && start && k < pieces && ( k - start ) * length / pieces < 4 ) { start = k + 1; continue; }
 						if ( k > start && kind === 'path' ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
 						else if ( k > start ) {
 
@@ -1518,7 +1524,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );
@@ -1529,7 +1535,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
-		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
+		add( colliders, decks.mesh( materialOf( region?.bank ? 'deck-stone' : 'deck' ) ), 'bridges' );	// (Stone in a city of quays.)
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
 		for ( const colour of [ 'red', 'green' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );
@@ -1605,15 +1611,18 @@ class RoadBuilder extends Builder {
 
 	}
 
-	// A bit of asphalt between streets: a flat ring of [ x, y, z, east, north ], alike all over.
-	fill( ring ) {
+	// A bit of asphalt between streets: a flat ring of [ x, y, z, east, north ], alike all over; or of stone, laid
+	// the way a street { ux, uy } is.
+	fill( ring, along = null ) {
+
+		const uv = p => along ? [ ( p[ 3 ] * along.uy - p[ 4 ] * along.ux ) / 6, ( p[ 3 ] * along.ux + p[ 4 ] * along.uy ) / 6 ] : [ 0, 0 ];
 
 		this.flush();
 		for ( let i = 1; i + 1 < ring.length; i ++ ) {
 
 			let [ a, b, c ] = [ ring[ 0 ], ring[ i ], ring[ i + 1 ] ];
 			if ( ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] ) < 0 ) [ b, c ] = [ c, b ];
-			this.tri( a, b, c, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ] );
+			this.tri( a, b, c, [ uv( a ), uv( b ), uv( c ) ] );
 			for ( let k = 0; k < 3; k ++ ) this.wear( 0.4, 0.2, 0.5, 1 );
 
 		}
@@ -2380,10 +2389,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// (How the line of the street turns at each end, where the next wall's on it too.)
 				const along = Math.atan2( b.y - a.y, b.x - a.x ), turnTo = ( j, way ) => { if ( ! fronts.has( j ) ) return null; const c = p[ j ], d = p[ ( j + 1 ) % p.length ], t = ( Math.atan2( d.y - c.y, d.x - c.x ) - along ) * way; return Math.atan2( Math.sin( t ), Math.cos( t ) ); };
 				const turns = [ turnTo( ( i + p.length - 1 ) % p.length, - 1 ), turnTo( ( i + 1 ) % p.length, 1 ) ];
-				const yard = raiseFront( { walls, plain, iron, signs, sheet: part?.sheet, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const pots = [], yard = raiseFront( { pots, walls, plain, iron, signs, sheet: part?.sheet, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: FLUSH.has( name ) ? 0.02 : part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
-				if ( yard.pots?.length ) ( mine.pots ??= [] ).push( ...yard.pots );
+				if ( pots.length ) ( mine.pots ??= [] ).push( ...pots );
 				continue;
 
 			}
@@ -2481,7 +2490,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// (Its cornice's colour, and how far that stands out: cornices.js.)
 			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part, fronts } );
-			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 || name === 'castle' );
+			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 || name === 'castle', fronts?.size && ( TOUCH || Math.hypot( p[ 0 ].x, p[ 0 ].y ) > SMALL_THINGS ) ? fronts : null );
 
 		}
 
@@ -2492,7 +2501,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		} else if ( roof && box ) {
 
-			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, home: ! part || HOMES.has( name ), chimneys: part?.chimneys } );
+			pitchedRoof( roofs, walls, box, roof[ 0 ], eave, roofHeight, roofTint, [ first0 + 256, seed % 997, HOMES.has( name ) ? 2 : 1 ], tint, storey, foot, { turn: roof[ 3 ] ?? 0, over: FLUSH.has( name ) ? 0.02 : part?.eaves ?? 0.35, tin: TIN.includes( roof[ 2 ] ), slates: part?.slates, home: ! part || HOMES.has( name ), chimneys: part?.chimneys } );
 
 		} else {
 
@@ -2526,6 +2535,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	return footprints;
 
 }
+
+// (Styles whose roofs stop behind a gable of brick, with nothing hanging over the wall.)
+const FLUSH = new Set( [ 'gracht' ] );
 
 // A pitched roof over a footprint's box (overhanging a little), its gable ends walled in the
 // building's facade (column `facade[2]`: a plain bit of wall).
@@ -2674,8 +2686,9 @@ function trimOf( colour, tint, accents, index, name ) {
 }
 
 // A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
-// hand's breadth thick, so from the air a roof has a rim.
-function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) {
+// hand's breadth thick, so from the air a roof has a rim. `streets`: its walls on a street, where only those have a cornice
+// (the walls between two houses and the ones on a court do without, on a phone and a way off: a third of old Barcelona's walls).
+function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true, streets = null ) {
 
 	const n = p.length, O = out ? flat2( p, - out ) : null, I = rim ? flat2( p, 0.32 ) : null;
 	const top = eave + PARAPET;
@@ -2684,7 +2697,7 @@ function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) 
 	for ( let i = 0; i < n; i ++ ) {
 
 		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ];
-		if ( O ) {
+		if ( O && ( ! streets || streets.has( i ) ) ) {
 
 			const low = eave - 0.28, mid = eave - 0.02, high = eave + 0.32;
 			plain.slab( [ - a.x, low, a.y ], [ - b.x, low, b.y ], [ - O[ j ][ 0 ], mid, O[ j ][ 1 ] ], [ - O[ i ][ 0 ], mid, O[ i ][ 1 ] ], TRIM );
@@ -2696,7 +2709,8 @@ function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) 
 		plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, tint );
 		if ( ! I ) continue;
 		plain.slab( [ - a.x, top, a.y ], [ - b.x, top, b.y ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], tint );
-		plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
+		// (A phone does without its inner face: from the roof you see the back of the outer one. That's a tenth of a city's walls.)
+		if ( ! TOUCH ) plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
 		if ( name === 'castle' ) battlements( plain, a, b, top, tint );
 
 	}
@@ -2746,7 +2760,7 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 	const slate = roof[ 2 ] === 'slate', high = steep ? eave + height : eave + Math.min( height, by * ( roof[ 4 ] || 0.45 ) );
 	const rgb = steep ? new Color().copy( slate ? SLATE : ZINC ) : new Color( roof[ 2 ] );
 	const tile = steep ? ROOFING.metal : roofingOf( rgb, TIN.includes( roof[ 2 ] ), part.slates );
-	const out = steep ? CORNICES[ name ] ?? 0.3 : 0.5, O = flat2( p, - out );
+	const out = steep ? CORNICES[ name ] ?? 0.3 : part.eaves ?? 0.5, O = flat2( p, - out );
 	const top = q => [ - q[ 0 ], high, q[ 1 ] ];
 	const start = kit.base( 'mansard' ) + 256;
 	for ( let i = 0; i < n; i ++ ) {
