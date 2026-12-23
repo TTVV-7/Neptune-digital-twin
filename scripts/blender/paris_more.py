@@ -1213,10 +1213,10 @@ def pont_alexandre():
     copper, walk = mat("pa_copper", 0x6E8F7C, 0.6, 0.3), mat("pa_walk", 0xB9B4A8, 0.94)
     globe = mat("pa_globe", 0xF6EFD8, 0.3, 0, 0xFFE9B8, 0.9)
     R, W = 74.0, 20.0
-    at = level(R, 12.0, 10.3, 10.2)
+    at = level(R, 9.8, 8.2, 7.8)
     xs = run(-R, R, 5)
     A = 56.5
-    foot, crown = 3.2, at(0) - 1.35
+    foot, crown = 2.2, at(0) - 1.35
     low = lambda x: foot + (crown - foot) * (1 - (x / A) ** 2)  # noqa: E731
     ax = run(-A, A, 4.75)
     # The arch: seven ribs, uprights from them to the road, wind bars across.
@@ -1282,7 +1282,7 @@ def pont_alexandre():
     for e in (-1, 1):
         k.box(stone, (R - A + 0.4, at(R) - 0.6 + 3, 2 * W + 1.0), (e * (A + (R - A) / 2), -3, 0))
         F = facing(e * (A - 0.25), 0, -e, 0)
-        for y in (2.4, 5.0, 7.6):
+        for y in (1.6, 3.6, 5.6):
             ledge(k, trim, F, -W - 0.5, W + 0.5, y, 0.22, 0, 0.12)
         for x, q in (((57.5, -25.5), (63.0, 23.5)) if e > 0 else ((-74.0, -24.5), (-69.0, 24.0))):
             z, y0 = math.copysign(1, q), at(R) - 0.3

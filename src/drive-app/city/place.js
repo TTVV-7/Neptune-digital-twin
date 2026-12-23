@@ -12,7 +12,7 @@ import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
 import { sectionFor, surfaceOf } from './street-section.js';
-import { lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
+import { european, lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regions.js';
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
@@ -705,8 +705,16 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		} );
 		const hex = c => /^#[0-9a-f]{6}$/i.test( c ?? '' ) ? calmed( c.toLowerCase() ) : null;
-		// (A French roof mapped as blue is slate or zinc.)
-		const roofHex = c => { const own = hex( c ); if ( ! own || ! /^(paris|france)$/.test( region ) ) return own; const [ r, g, b ] = [ 1, 3, 5 ].map( i => parseInt( own.slice( i, i + 2 ), 16 ) ); return b > g + 20 && b > r + 20 ? '#59626c' : own; };
+		// (A French roof mapped as blue is slate or zinc; one mapped as green, anywhere in Europe, is old copper.)
+		const roofHex = c => {
+
+			const own = hex( c );
+			if ( ! own || ! european( region ) ) return own;
+			const [ r, g, b ] = [ 1, 3, 5 ].map( i => parseInt( own.slice( i, i + 2 ), 16 ) );
+			if ( g > r + 24 && g > b + 14 ) return '#86a898';
+			return /^(paris|france)$/.test( region ) && b > g + 20 && b > r + 20 ? '#59626c' : own;
+
+		};
 		const ofRow = new Map();
 		if ( onRecord.size ) found.forEach( ( { p }, i ) => { const record = party[ i ] && onRecord.get( p.building_id ?? p.id ); if ( record?.style && ! ofRow.has( root( i ) ) ) ofRow.set( root( i ), { ...record, roof: 1 } ); } );
 		found.forEach( ( { ring, area, kind, subtype, material, top, floor, h, made, part, p, fact }, i ) => {
@@ -728,6 +736,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( region === 'paris' && part && top < 60 && /^(tower_white|slabs|concrete_office|haussmann|shuttered)$/.test( look.style ) ) { look.style = 'haussmann'; look.colour = hex( p.facade_color ) ?? [ '#e8dcc3', '#e3d5b9', '#e6dac6' ][ hash( String( p.building_id ?? '' ) ) % 3 ]; }
 			// (Tall, thin and on its own, in Paris: a monument's pillar, the Alexandre III bridge's, not a house one room wide.)
 			if ( region === 'paris' && ! part && ! wall && area < 80 && top - floor > 13 ) { look.style = 'plain'; look.colour = '#d8ccb2'; look.pitched = null; }
+			// (And in any old town of Europe's: a church's tower or a gate's, not a block of flats.)
+			else if ( european( region ) && region !== 'london' && ( ! wall || top - floor > 32 ) && area < 170 && top - floor > 20 && top - floor > 2.2 * Math.sqrt( area ) && /^(glass|tower|slabs|balcony|concrete|ribbon|mies)/.test( look.style ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cbbd9d', '#bbae92', '#d4c8ad' ][ hash( String( whose ) ) % 3 ]; look.pitched = null; }
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			// (Its glass, and its floors as many as it has.)
@@ -844,7 +854,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const [ , short, box ] = bounds( ring );
 			// (A whole block's goes round its edge, as below.)
 			const tent = shape === 'hipped' && short > 55, high = Math.min( Number.isFinite( p.roof_height ) ? p.roof_height : short * 0.3, ( top - floor ) * ( part ? 1 : 0.55 ), tent ? 7 : Infinity );
-			if ( shape === 'dome' || area >= 0.72 * box ) roof = [ tent ? 'skirt' : shape, Math.round( high * 10 ), mine[ 8 ] ?? hex( p.roof_color ) ?? ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ], 0, 0.7 ];
+			if ( shape === 'dome' || area >= 0.72 * box ) roof = [ tent ? 'skirt' : shape, Math.round( high * 10 ), mine[ 8 ] ?? roofHex( p.roof_color ) ?? ROOF_TINTS[ ( h >>> 8 ) % ROOF_TINTS.length ], 0, 0.7 ];
 
 		}
 
@@ -1708,10 +1718,12 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	// The ground under a great building (icon-places.js's `flat`) made level, as it was for it: all of it at the height of
-	// its middle, eased back to the lie of the land over 30 m.
+	// its middle, eased back to the lie of the land over 30 m. A number: so are the squares that many metres round it, at the height
+	// of their lower parts (the height map takes a cathedral's roof for a hill, and slopes the square up to it).
 	function level( icon ) {
 
-		const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 60, under = [];
+		const out = icon.flat === true ? 10 : icon.flat;
+		const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 50 + out, under = [];
 		const c0 = Math.max( 0, Math.floor( ( icon.e - wide + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( icon.e + wide + half ) / spacing ) );
 		const r0 = Math.max( 0, Math.floor( ( half - icon.n - wide ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - icon.n + wide ) / spacing ) );
 		const all = [];
@@ -1721,14 +1733,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( kinds[ i ] === SEA ) continue;
 			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
 			const off = Math.hypot( Math.max( x0 - x, 0, x - x1 ), Math.max( z0 - z, 0, z - z1 ) );
-			if ( off === 0 ) under.push( heights[ i ] );
-			if ( off < 40 ) all.push( [ i, off ] );
+			if ( out > 10 ? off < out : off === 0 ) under.push( heights[ i ] );
+			if ( off < out + 30 ) all.push( [ i, off ] );
 
 		}
 
 		if ( ! under.length ) return;
-		const y = under.sort( ( p, q ) => p - q )[ under.length >> 1 ];
-		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - 10 ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+		const y = under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ];
+		for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
 
 	}
 

@@ -16,11 +16,11 @@ from paris import SIDES, facing  # noqa: E402
 from vancouver import glass  # noqa: E402
 
 
-def level(reach, high, a, b):
+def level(reach, high, a, b, bow=2):
     """The road's height along the bridge."""
     def at(x):
         t = min(1, max(0, (x + reach) / (2 * reach)))
-        return a + (b - a) * t + (high - (a + b) / 2) * 4 * t * (1 - t)
+        return a + (b - a) * t + (high - (a + b) / 2) * (1 - abs(2 * t - 1) ** bow)
     return at
 
 

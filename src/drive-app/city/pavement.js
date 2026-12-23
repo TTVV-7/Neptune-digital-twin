@@ -648,7 +648,7 @@ export function keep( ring, value, cut = null ) {
 /**
  * The sidewalks, kerbs, gutters and verges.
  * @param land build.js's ground's own look: colour, splat, lay, as its points have them (for the verges)
- * @param fill( ring, road ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the street nearest
+ * @param fill( ring, street ) takes the bits of roadway a street's own strip leaves out (corners, dead ends): [ x, y, z, e, n ], and the stretch nearest: { road, ux, uy }
  * @return { walks, verges, test( e, n ): whether a spot's on a sidewalk }
  */
 export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
@@ -950,7 +950,7 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		const foot = ( x, y ) => field.height( s, x, y );
 		// The roadway the streets' own strips leave out.
 		const road = keep( ring, p => - p[ 2 ] );
-		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s.road );
+		if ( road.length > 2 && road.some( p => ! inStrip( p[ 0 ], p[ 1 ] ) ) ) fill( road.map( ( [ x, y ] ) => [ - x, foot( x, y ) - 0.006, y, x, y ] ), s );
 		if ( ! walked ) {
 
 			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );

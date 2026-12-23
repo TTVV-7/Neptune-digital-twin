@@ -59,7 +59,7 @@ const median = list => [ ...list ].sort( ( a, b ) => a - b )[ list.length >> 1 ]
 /**
  * @param pieces the decks: [ { points: [ [ e, n ], ... ], heights (m), width, path, name } ]
  * @param wet ( e, n ) => whether there's water there
- * @returns [ { name, at: [ e, n ], dir: [ ue, un ], from, to (m along, bank to bank), left, right (its road's edges, m to the right of the line), ends: [ height, height ], roads: [ piece ], paths: [ piece ] } ]
+ * @returns [ { name, at: [ e, n ], dir: [ ue, un ], from, to (m along, bank to bank), left, right (its road's edges, m to the right of the line), ends: [ height, height ], bend: [ m to the right ] if it isn't straight, roads: [ piece ], paths: [ piece ] } ]
  */
 export function riverSpans( pieces, wet ) {
 
@@ -135,8 +135,8 @@ export function riverSpans( pieces, wet ) {
 		} ) );
 		const ends = [ height( from ), height( to ) ], usual = Math.max( ...inside.flatMap( g => pieces[ g.k ].heights ).filter( Number.isFinite ) );
 		for ( const i of [ 0, 1 ] ) if ( ! Number.isFinite( ends[ i ] ) ) ends[ i ] = Number.isFinite( ends[ 1 - i ] ) ? ends[ 1 - i ] : usual;
-		const named = group.map( g => pieces[ g.k ].name ).filter( Boolean );
-		found.push( { name: named.find( n => /bridge|pont|br[uü]cke|ponte|puente|brug|most|híd/i.test( n ) ) ?? named[ 0 ] ?? '', at, dir, from, to, left, right, ends, roads: group.map( g => g.k ),
+		const named = group.map( g => pieces[ g.k ].name ).filter( Boolean ), bend = bendOf( inside.map( g => ( { line: g.own, half: pieces[ g.k ].width / 2 } ) ), from, to );
+		found.push( { ...bend, name: named.find( n => /bridge|pont|br[uü]cke|ponte|puente|brug|most|híd/i.test( n ) ) ?? named[ 0 ] ?? '', at, dir, from, to, left: bend?.left ?? left, right: bend?.right ?? right, ends, roads: group.map( g => g.k ),
 			paths: paths.filter( g => g.own.some( q => q[ 0 ] > from && q[ 0 ] < to ) && g.own.every( q => q[ 1 ] > left - 8 && q[ 1 ] < right + 8 ) ).map( g => g.k ) } );
 
 	}
@@ -144,6 +144,43 @@ export function riverSpans( pieces, wet ) {
 	return found;
 
 }
+
+// A bridge that isn't straight (Prague's Charles Bridge sways 7 m on its way over): how far its road's middle is off the line, at even
+// steps from bank to bank, and its edges from there. Nothing for one that's as good as straight, or whose road isn't the same width all along.
+function bendOf( parts, from, to ) {
+
+	const steps = Math.max( 4, Math.round( ( to - from ) / 14 ) ), mids = [], wide = [];
+	for ( let i = 0; i <= steps; i ++ ) {
+
+		const s = from + ( to - from ) * i / steps;
+		let lo = Infinity, hi = - Infinity;
+		for ( const { line, half } of parts ) for ( let k = 1; k < line.length; k ++ ) {
+
+			const [ a, za ] = line[ k - 1 ], [ b, zb ] = line[ k ];
+			if ( ( s - a ) * ( s - b ) > 0 || a === b ) continue;
+			const z = za + ( zb - za ) * ( s - a ) / ( b - a );
+			lo = Math.min( lo, z - half ); hi = Math.max( hi, z + half );
+
+		}
+		mids.push( hi < lo ? null : ( lo + hi ) / 2 );
+		if ( hi >= lo ) wide.push( hi - lo );
+
+	}
+	if ( wide.length < steps - 1 || Math.max( ...wide ) - Math.min( ...wide ) > 1.5 ) return null;
+	for ( let i = 0; i <= steps; i ++ ) mids[ i ] ??= mids[ i - 1 ] ?? mids[ i + 1 ] ?? null;
+	if ( mids.includes( null ) || Math.max( ...mids ) - Math.min( ...mids ) < 1.2 ) return null;
+	const half = Math.max( ...wide ) / 2;
+	return { bend: mids.map( z => + z.toFixed( 2 ) ), left: - half, right: half };
+
+}
+
+const bent = ( { bend, from, to }, s ) => {
+
+	if ( ! bend ) return 0;
+	const t = Math.min( 1, Math.max( 0, ( s - from ) / ( to - from ) ) ) * ( bend.length - 1 ), i = Math.min( bend.length - 2, Math.floor( t ) );
+	return bend[ i ] + ( bend[ i + 1 ] - bend[ i ] ) * ( t - i );
+
+};
 
 // How high one's road runs at s m along it: from bank to bank with no dip between, a little higher in the middle.
 export function spanHeight( { from, to, ends, hump = 0 }, s ) {
@@ -161,7 +198,7 @@ export function riverPiers( span, region = null ) {
 	const pier = many > 1 ? Math.min( 4.4, Math.max( long < 40 ? 1 : 1.6, long / many * 0.11 ) ) : 0, bay = ( long + pier ) / many - pier, lamps = [];
 	for ( let i = 1; i < many; i ++ ) for ( const side of [ - 1, 1 ] ) {
 
-		const s = from + i * ( bay + pier ) - pier / 2, z = side < 0 ? span.left - side_ : span.right + side_;
+		const s = from + i * ( bay + pier ) - pier / 2, z = bent( span, s ) + ( side < 0 ? span.left - side_ : span.right + side_ );
 		lamps.push( [ at[ 0 ] + dir[ 0 ] * s + dir[ 1 ] * z, at[ 1 ] + dir[ 1 ] * s - dir[ 0 ] * z, spanHeight( span, s ) + 1.5 ] );
 
 	}
@@ -175,7 +212,7 @@ export function riverWorks( span, solid, region ) {
 
 	const { at, dir, from, to, open = [] } = span, long = to - from, { known, many, pier, bay } = riverPiers( span, region );
 	const z0 = span.left - ( span.footway ?? FOOTWAY ), z1 = span.right + ( span.footway ?? FOOTWAY ), masonry = known.stone ?? PORTLAND, iron = known.iron ?? null, cope = known.cope ?? masonry, thick = known.thick ?? ( known.plain ? 1.5 : 1.25 );
-	const P = ( s, y, z ) => [ - ( at[ 0 ] + dir[ 0 ] * s + dir[ 1 ] * z ), y, at[ 1 ] + dir[ 1 ] * s - dir[ 0 ] * z ];
+	const P = ( s, y, off ) => { const z = off + bent( span, s ); return [ - ( at[ 0 ] + dir[ 0 ] * s + dir[ 1 ] * z ), y, at[ 1 ] + dir[ 1 ] * s - dir[ 0 ] * z ]; };
 	// (A direction in its own axes, in the scene's.)
 	const N = ( s, y, z ) => [ - ( dir[ 0 ] * s + dir[ 1 ] * z ), y, dir[ 1 ] * s - dir[ 0 ] * z ];
 	const deck = s => spanHeight( span, s );

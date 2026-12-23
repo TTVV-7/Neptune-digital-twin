@@ -328,7 +328,7 @@ def hagia_sophia():
 def blue_mosque():
     # -z is its courtyard, +z the way it prays... (the map's own axes: +z looks south-east.)
     k = Kit()
-    stone, trim, lead = mat("bm_stone", 0xB9B6AC, 0.93), mat("bm_trim", 0xCFCBBF, 0.9), mat("bm_lead", 0x7C8C98, 0.58, 0.22)
+    stone, trim, lead = mat("bm_stone", 0xB9B6AC, 0.93), mat("bm_trim", 0xCFCBBF, 0.9), mat("bm_lead", 0x97938B, 0.72, 0.08)
     dark, gold = mat("bm_dark", 0x2C3238, 0.45, 0.2), mat("bm_gold", 0xDDB140, 0.32, 0.5)
     cx, cz = 0.5, 26.4
 
@@ -942,6 +942,17 @@ def rua_augusta_arch():
 
 
 # ------------------------------------------------------------------------ Berlin: the Reichstag and the cathedral
+def arched(k, trim, pane, F, s, y0, y1, w, t=0.28, d=0.0):
+    """A tall round-headed window on a wall: its glass, a moulding round it with a keystone, a sill, bars."""
+    k.poly(pane, F(s - w, y0, d + 0.05), F(s + w, y0, d + 0.05), *[F(s + w * math.cos(math.pi * i / 8), y1 - w + w * math.sin(math.pi * i / 8), d + 0.05) for i in range(9)])
+    q = w + t / 2
+    k.pipe(trim, [F(s - q, y0, d + 0.1), F(s - q, y1 - w, d + 0.1)] + [F(s - q * math.cos(math.pi * i / 8), y1 - w + q * math.sin(math.pi * i / 8), d + 0.1) for i in range(1, 8)] + [F(s + q, y1 - w, d + 0.1), F(s + q, y0, d + 0.1)], t, 4, caps=False)
+    k.box(trim, (2 * w + 3 * t, t * 1.2, 0.5), (s, y0 - t * 1.2, d + 0.2), F)
+    k.box(trim, (t * 1.6, t * 3, 0.5), (s, y1 - t * 0.4, d + 0.2), F)
+    k.box(trim, (0.1, y1 - y0 - 0.1, 0.08), (s, y0, d + 0.08), F)
+    k.box(trim, (2 * w, 0.12, 0.08), (s, y1 - w * 1.05, d + 0.08), F)
+
+
 def reichstag():
     # -z is its west front, on the Platz der Republik.
     k = Kit()
@@ -954,9 +965,9 @@ def reichstag():
         bay = 2 * half / n
         for i in range(n):
             s = s0 - half + (i + 0.5) * bay
-            for a, b in ((1.4, 4.2), (6.8, 11.4)):
-                window(k, trim, pane, F, s, a, bay * 0.2, b - a, 0 if a < 5 else 1, 0.02, 0.3)
-            window(k, trim, pane, F, s, 14.0, bay * 0.2, 4.6, 0, 0.02, 0.3)
+            window(k, trim, pane, F, s, 1.6, bay * 0.16, 2.2, 0, 0.02, 0.24)
+            arched(k, trim, pane, F, s, 6.9, 13.1, bay * 0.225)
+            window(k, trim, pane, F, s, 15.2, bay * 0.17, 3.6, 0, 0.02, 0.3)
         for i in range(n + 1):
             s = s0 - half + i * bay
             if giants:
@@ -1015,6 +1026,20 @@ def reichstag():
     temple_front(k, stone, trim, facing(0, -56.6, 0, -1), 15.2, 22.8, 6.2, 5, 1.0)
     for e in (-1, 1):
         k.poly(roof, (e * 16, 22.9, -57), (0, 29.6, -57), (0, 29.6, -30), (e * 16, 22.9, -30))
+    # A turret at each end of the pediment, a stone crown on it.
+    for e in (-1, 1):
+        x, z = e * 17.6, -53.4
+        k.box(stone, (4.4, 23.6, 5.0), (x, 0, z))
+        k.box(stone, (4.0, 7.4, 4.0), (x, 23.4, z))
+        for ax, az in SIDES:
+            G = facing(x + ax * 2.0, z + az * 2.0, ax, az)
+            k.cornice(trim, G, -2.4, 2.4, [(0, 24.2), (0.4, 24.5), (0.4, 25.0), (0, 25.1)])
+            k.cornice(trim, G, -2.7, 2.7, [(0, 30.0), (0.7, 30.5), (0.7, 31.1), (0, 31.2)])
+            for q in (-1.5, 1.5):
+                flat(k, trim, G, q, 25.0, 30.0, 0.7, 0.3)
+            k.poly(dark, *[G(q, y, 0.05) for q, y in ((-0.7, 25.6), (0.7, 25.6), (0.7, 28.4), (0, 29.2), (-0.7, 28.4))])
+            k.ball(trim, 0.55, (x + ax * 1.9 + az * 1.9, 31.8, z + az * 1.9 - ax * 1.9), segs=6, rings=5)
+        k.turned(trim, [(1.9, 31.0), (1.5, 32.0), (1.7, 33.0), (2.1, 33.6), (1.9, 34.0), (1.1, 34.9), (0.4, 35.6), (0.5, 36.1), (0.05, 36.6)], 12, (x, 0, z), angle=40)
     # The glass dome: ribs and rings, two ramps winding up it, the cone of mirrors inside.
     r, y0, h = 19.6, 25.2, 23.0
     k.box(stone, (42, 2.6, 42), (0, 23.4, 0))
@@ -1402,7 +1427,8 @@ def columbus_monument():
 def milan_duomo():
     # -z is its front, west; +z its altar's end.
     k = Kit()
-    marble, trim, dark, roof, gold = mat("ml_marble", 0xDDD3C8, 0.9), mat("ml_trim", 0xEAE2D8, 0.86), mat("ml_dark", 0x2F3136, 0.35, 0.2), mat("ml_roof", 0xCFC8BF, 0.9), mat("ml_gold", 0xE8BC40, 0.25, 0.6)
+    marble, trim, dark, roof, gold = mat("ml_marble", 0xE2D8CE, 0.9), mat("ml_trim", 0xF0E9E0, 0.86), mat("ml_dark", 0x2C3338, 0.3, 0.3), mat("ml_roof", 0xCFC8BF, 0.9), mat("ml_gold", 0xE8BC40, 0.25, 0.6)
+    leaf, bronze = mat("ml_leaf", 0x2E3A34, 0.6, 0.3), mat("ml_bronze", 0x4A5A4E, 0.5, 0.4)
     tops = []
 
     def needle(x, z, y, tall, w=0.9):
@@ -1486,39 +1512,106 @@ def milan_duomo():
             pt = F(e * half, 0, 0.8)
             needle(pt[0], pt[2], 39, 13, 1.4)
         k.poly(roof, F(-half, 38, 0), F(half, 38, 0), (4 if F(half, 0)[0] > 0 else -4, 45, 58), (-4 if F(-half, 0)[0] < 0 else 4, 45, 58))
-    # The front: a broad gable stepping up to the middle, six great piers with spires, five doors.
+    # The front, as a photo has it: a broad gable stepping up to the middle between six great piers, each with two spires;
+    # ribs up every bit of wall; five doors under round pediments, a window over each, three traceried ones above those.
     F = facing(0, -76, 0, -1)
-    k.poly(marble, F(-33, 0), F(33, 0), F(33, 27), F(21, 35), F(11, 45.4), F(0, 52), F(-11, 45.4), F(-21, 35), F(-33, 27))
-    k.poly(marble, F(-33, 0, -4), F(33, 0, -4), F(33, 27, -4), F(21, 35, -4), F(11, 45.4, -4), F(0, 52, -4), F(-11, 45.4, -4), F(-21, 35, -4), F(-33, 27, -4))
     edge = [(-33, 27), (-21, 35), (-11, 45.4), (0, 52), (11, 45.4), (21, 35), (33, 27)]
-    for a, b in zip(edge, edge[1:]):
-        k.add(roof, [F(a[0], a[1], 0), F(b[0], b[1], 0), F(b[0], b[1], -4), F(a[0], a[1], -4)], [(0, 1, 2, 3)], 20)
-        for j in range(6):
-            t = (j + 0.5) / 6
-            s, y = mix(a[0], b[0], t), mix(a[1], b[1], t)
-            gable(k, trim, F, s, y - 0.4, abs(b[0] - a[0]) / 12, 2.6, 0.3)
-            spike(k, trim, F, mix(a[0], b[0], j / 6), mix(a[1], b[1], j / 6) - 0.2, 0, 0.5, 4)
+    k.poly(marble, F(-33, 0), F(33, 0), *[F(q, y) for q, y in reversed(edge)])
+    k.poly(marble, F(-33, 0, -4), F(33, 0, -4), *[F(q, y, -4) for q, y in reversed(edge)])
+    high = lambda q: next(mix(ya, yb, (q - sa) / (sb - sa)) for (sa, ya), (sb, yb) in zip(edge, edge[1:]) if sa <= q <= sb)  # noqa: E731
+    doors = ((0, 2.7, 10.4), (-16.2, 1.8, 7.6), (16.2, 1.8, 7.6), (-27.4, 1.6, 6.8), (27.4, 1.6, 6.8))
+    big = ((0, 30.5, 43.5, 3.1), (-16.2, 22.5, 31.5, 1.7), (16.2, 22.5, 31.5, 1.7))
+
+    def pointed(s, y0, y1, w, n):
+        """A traceried window laid on the wall: dark glass, its lights, a wheel in its head, three mouldings round it."""
+        spring = y1 - w * 1.5
+        arch = lambda q, up=0.0: [(s + e * (w + q) * math.cos(math.pi / 2 * i / 6) ** 0.8, spring + (w * 1.5 + up) * math.sin(math.pi / 2 * i / 6)) for e, i in [(-1, i) for i in range(6)] + [(1, 6 - i) for i in range(7)]]  # noqa: E731
+        k.poly(dark, F(s + w, y0, 0.08), *[F(q, y, 0.08) for q, y in reversed(arch(0))], F(s - w, y0, 0.08))
+        for q, up, t, d in ((0.2, 0.3, 0.3, 0.28), (0.75, 0.9, 0.26, 0.5)):
+            k.pipe(trim, [F(s - w - q, y0 - 0.4, d)] + [F(a_, b_, d) for a_, b_ in arch(q, up)] + [F(s + w + q, y0 - 0.4, d)], t, 4, caps=False)
+        for i in range(1, n):
+            q = s - w + 2 * w * i / n
+            k.box(trim, (0.2, spring - y0, 0.22), (q, y0, 0.2), F)
+        for i in range(n):
+            q = s - w + 2 * w * (i + 0.5) / n
+            k.pipe(trim, [F(q + g * w / n, spring - 0.1 + v, 0.24) for g, v in ((-1, 0), (0, w / n * 1.5), (1, 0))], 0.11, 3, caps=False)
+        for g, v, o in ((0, 0.62, 0.36), (-0.42, 0.22, 0.2), (0.42, 0.22, 0.2)):
+            k.pipe(trim, [F(s + g * w + math.cos(TAU * i / 10) * w * o, spring + v * w + math.sin(TAU * i / 10) * w * o, 0.24) for i in range(11)], 0.12, 4, caps=False)
+        k.box(trim, (2 * w + 3.0, 0.7, 1.2), (s, y0 - 1.0, 0.5), F)
+        gable(k, trim, F, s, y1 + 0.6, w * 0.7, w * 1.1, 0.5)
+
+    for s, w, y in doors:
+        # (A door: two bronze leaves, a pilaster each side, a carved stone over it, a round pediment.)
+        k.box(trim, (2 * w + 3.0, 0.9, 1.7), (s, 0, 0.6), F)
+        k.poly(leaf, F(s - w, 0.5, 0.5), F(s + w, 0.5, 0.5), F(s + w, y, 0.5), F(s - w, y, 0.5))
+        for e in (-1, 1):
+            for j in range(4):
+                k.box(bronze, (w * 0.72, (y - 1.6) / 4 - 0.25, 0.14), (s + e * w * 0.48, 0.9 + j * (y - 1.2) / 4, 0.55), F)
+            k.box(trim, (0.9, y - 0.6, 1.4), (s + e * (w + 0.75), 0.6, 0.7), F)
+            k.box(trim, (1.3, 0.8, 1.8), (s + e * (w + 0.75), y, 0.8), F)
+        k.box(trim, (2 * w, 0.5, 0.9), (s, y, 0.45), F)
+        q, base = w + 1.6, y + 0.8
+        arc = [(s + q * math.cos(math.pi * i / 10), base + q * 0.62 * math.sin(math.pi * i / 10)) for i in range(11)]
+        k.poly(marble, *[F(a_, b_, 0.7) for a_, b_ in arc])
+        k.pipe(trim, [F(a_, b_, 1.2) for a_, b_ in arc], 0.42, 4)
+        k.box(trim, (2 * q + 0.8, 0.5, 1.9), (s, base - 0.4, 0.8), F)
+        for e in (-0.42, 0, 0.42):
+            person(k, trim, F(s + e * q, base, 1.0), (2.6 if e == 0 else 1.9) * q / 4.3, 8)
+        # The window over it.
+        y2 = base + q * 0.62 + 2.6
+        k.box(trim, (2 * w + 1.7, 0.6, 1.4), (s, y2 - 0.9, 0.5), F)
+        window(k, trim, dark, F, s, y2, w * 0.72, w * 2.2 if s else 6.0, 1 if s else 2, 0.05, 0.55)
+        for e in (-1, 1):
+            k.box(trim, (0.5, w * 2.2 if s else 6.0, 0.7), (s + e * (w * 0.72 + 1.0), y2, 0.35), F)
+    for s, y0, y1, w in big:
+        pointed(s, y0, y1, w, 4 if s == 0 else 3)
+    # (Ribs up the wall wherever there's no window, a small pointed head to each pair, a band across every few metres.)
+    q = -31.4
+    while q < 31.5:
+        top = high(q) - 1.4
+        lo = 1.0
+        for s, w, y in doors:
+            if abs(q - s) < w + 2.0:
+                lo = max(lo, y + (w + 1.6) * 0.62 + 2.6 + (w * 2.2 if s else 6.0) + (2.6 if s else 3.4))
+        spans = [[lo, top]]
+        for s, y0, y1, w in big:
+            if abs(q - s) < w + 1.2:
+                spans = [[lo, y0 - 1.2], [y1 + (1.6 if abs(q - s) > w * 0.6 else 3.6), top]]
+        if min(abs(q - g) for g in (-33, -21.6, -11, 11, 21.6, 33)) > 1.9:
+            for a_, b_ in spans:
+                if b_ - a_ > 1.4:
+                    upright(k, trim, F, q, a_, b_, 0.22, 0, 0.32)
+                    gable(k, trim, F, q + 0.5, b_ - 0.2, 0.5, 1.1, 0.3)
+        q += 1.02
+    for (sa, ya), (sb, yb) in zip(edge, edge[1:]):
+        k.add(roof, [F(sa, ya, 0), F(sb, yb, 0), F(sb, yb, -4), F(sa, ya, -4)], [(0, 1, 2, 3)], 20)
+        k.pipe(trim, [F(sa, ya, 0.4), F(sb, yb, 0.4)], 0.42, 4)
+        for j in range(7):
+            t = (j + 0.5) / 7
+            s, y = mix(sa, sb, t), mix(ya, yb, t)
+            gable(k, trim, F, s, y - 0.2, abs(sb - sa) / 15, 2.7, 0.3)
+            spike(k, trim, F, mix(sa, sb, j / 7), mix(ya, yb, j / 7) - 0.2, 0, 0.42, 4.6)
     for i, (s, y) in enumerate(((-33, 28), (-21.6, 35), (-11, 45), (11, 45), (21.6, 35), (33, 28))):
-        upright(k, marble, F, s, 0, y + 1.4, 3.6 if i in (0, 5) else 3.0, 0, 2.6)
-        for q in (-0.9, 0, 0.9):
-            upright(k, trim, F, s + q, 5, y, 0.26, 2.6, 2.9)
-        for h in (6.5, 14.5, 22, 30):
-            if h < y - 4:
-                person(k, trim, F(s, h, 3.3), 2.9, 6)
-                k.box(trim, (2.2, 0.5, 1.2), (s, h - 0.5, 3.0), F)
-                k.box(trim, (1.6, 1.8, 1.2), (s, h + 3.2, 3.0), F, 0.1)
-        p = F(s, 0, 1.2)
-        needle(p[0], p[2], y + 1.2, 16, 1.9)
-    for s, w, y in ((0, 2.9, 9), (-16.2, 2.0, 7), (16.2, 2.0, 7), (-27.4, 1.7, 6), (27.4, 1.7, 6)):
-        k.box(trim, (2 * w + 2.2, y + 1.6, 1.0), (s, 0, 0.4), F)
-        k.poly(dark, F(s - w, 0.4, 0.95), F(s + w, 0.4, 0.95), F(s + w, y, 0.95), F(s - w, y, 0.95))
-        gable(k, trim, F, s, y + 1.6, w + 1.4, 2.2, 1.1)
-        k.poly(dark, F(s - w * 0.8, y + 5, 0.1), F(s + w * 0.8, y + 5, 0.1), F(s + w * 0.8, y + 10, 0.1), F(s - w * 0.8, y + 10, 0.1))
-        k.box(trim, (2 * w + 0.8, 0.6, 0.8), (s, y + 10, 0.3), F)
-        gable(k, trim, F, s, y + 10.6, w + 0.4, 1.6, 0.7)
-    lancet(k, trim, trim, dark, facing(0, -76.3, 0, -1), 0, 24, 41, 3.2, 9, 0.8, 3)
-    for s in (-16.2, 16.2):
-        lancet(k, trim, trim, dark, facing(s, -76.3, 0, -1), 0, 20, 31, 1.6, 6, 0.8, 2)
+        wide = 4.4 if i in (0, 5) else 3.4
+        upright(k, marble, F, s, 0, y + 1.4, wide, 0, 2.6)
+        # (Its foot: a plinth, a relief with figures, a moulding.)
+        k.box(trim, (wide + 0.7, 1.1, 3.4), (s, 0, 1.5), F)
+        k.box(marble, (wide + 0.3, 5.0, 3.1), (s, 1.1, 1.4), F)
+        k.box(trim, (wide + 0.8, 0.6, 3.5), (s, 6.1, 1.5), F)
+        for e in (-1, 1):
+            person(k, trim, F(s + e * wide * 0.27, 1.8, 3.1), 3.4, 8)
+        for j in range(4):
+            upright(k, trim, F, s + (j - 1.5) * wide * 0.3, 6.6, y + 1.0, 0.24, 2.6, 2.95)
+        for h in (8.6, 15.4, 22.2, 29.0, 35.8):
+            if h < y - 5:
+                person(k, trim, F(s, h, 3.2), 3.0, 8 if h < 20 else 6)
+                k.box(trim, (wide * 0.62, 0.5, 1.3), (s, h - 0.5, 3.0), F)
+                k.box(trim, (wide * 0.42, 2.0, 1.2), (s, h + 3.3, 3.0), F, 0.1)
+                for e in (-1, 1):
+                    gable(k, trim, F, s + e * wide * 0.36, h + 4.0, wide * 0.13, 1.5, 2.95)
+        for j, e in enumerate((-1, 1)):
+            p = F(s + e * wide * 0.27, 0, 1.2)
+            needle(p[0], p[2], y + 1.2, 15.5 if j else 14, 1.4)
     for i in range(7):
         k.box(trim, (72 - i * 0.8, 0.2, 7 - i * 0.8), (0, i * 0.2, 2.6 - i * 0.4), F)
     # The crossing: an eight-sided lantern, four stair spires, the tall one with the golden Madonna.

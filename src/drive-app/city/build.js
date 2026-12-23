@@ -1237,7 +1237,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( let k = 0; k <= pieces; k ++ ) {
 
 						const m = mix( ( k + 0.5 ) / pieces );
-						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) ) continue;
+						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) && ! others.across( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1 ) ) continue;
+						// (A scrap of one, alone between two openings, is left out.)
+						if ( k > start && start && k < pieces && ( k - start ) * length / pieces < 4 ) { start = k + 1; continue; }
 						if ( k > start && kind === 'path' ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
 						else if ( k > start ) {
 
@@ -1516,7 +1518,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, road ) => surfaceBy( road ).fill( ring ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );
@@ -1603,15 +1605,18 @@ class RoadBuilder extends Builder {
 
 	}
 
-	// A bit of asphalt between streets: a flat ring of [ x, y, z, east, north ], alike all over.
-	fill( ring ) {
+	// A bit of asphalt between streets: a flat ring of [ x, y, z, east, north ], alike all over; or of stone, laid
+	// the way a street { ux, uy } is.
+	fill( ring, along = null ) {
+
+		const uv = p => along ? [ ( p[ 3 ] * along.uy - p[ 4 ] * along.ux ) / 6, ( p[ 3 ] * along.ux + p[ 4 ] * along.uy ) / 6 ] : [ 0, 0 ];
 
 		this.flush();
 		for ( let i = 1; i + 1 < ring.length; i ++ ) {
 
 			let [ a, b, c ] = [ ring[ 0 ], ring[ i ], ring[ i + 1 ] ];
 			if ( ( b[ 2 ] - a[ 2 ] ) * ( c[ 0 ] - a[ 0 ] ) - ( b[ 0 ] - a[ 0 ] ) * ( c[ 2 ] - a[ 2 ] ) < 0 ) [ b, c ] = [ c, b ];
-			this.tri( a, b, c, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0 ] ] );
+			this.tri( a, b, c, [ uv( a ), uv( b ), uv( c ) ] );
 			for ( let k = 0; k < 3; k ++ ) this.wear( 0.4, 0.2, 0.5, 1 );
 
 		}

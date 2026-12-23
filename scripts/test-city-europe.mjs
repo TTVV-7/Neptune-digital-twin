@@ -25,9 +25,9 @@ const CITIES = {
 	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera' ] ],
 	Berlin: [ 52.5170, 13.3889, 'berlin', [ 'berlin-tv-tower', 'berliner-dom', 'brandenburg-gate', 'oberbaum-bridge', 'reichstag', 'siegessaeule' ] ],
 	Florence: [ 43.7698, 11.2556, 'florence', [ 'florence-duomo', 'giottos-campanile', 'ponte-vecchio' ] ],
-	Venice: [ 45.4343, 12.3388, 'venice', [ 'doges-palace', 'san-marco' ] ],
+	Venice: [ 45.4343, 12.3388, 'venice', [ 'doges-palace', 'rialto', 'salute', 'san-marco' ] ],
 	Barcelona: [ 41.3870, 2.1701, 'iberia', [ 'arc-de-triomf', 'casa-batllo', 'casa-mila', 'columbus-monument', 'sagrada-familia', 'torre-glories' ] ],
-	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'puerta-de-alcala' ] ],
+	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'palacio-real', 'puerta-de-alcala' ] ],
 	Lisbon: [ 38.7101, - 9.1366, 'med', [ 'rua-augusta-arch', 'santa-justa-lift' ] ],
 	Milan: [ 45.4642, 9.1900, 'milan', [ 'milan-duomo' ] ],
 	Monaco: [ 43.7396, 7.4272, 'riviera', [ 'monte-carlo-casino' ] ],
@@ -62,10 +62,10 @@ test( 'a famous bridge\'s road goes from the height of one bank to the other\'s,
 	const level = deckLevel( [ 100, 9, 12, 5, 7 ] );
 	assert.deepEqual( [ level( - 100 ), level( 0 ), level( 100 ), level( - 150 ), level( 150 ) ], [ 5, 9, 7, 5, 7 ] );
 	assert.deepEqual( [ - 80, 0, 80 ].map( deckLevel( [ 80, 11 ] ) ), [ 11, 11, 11 ], 'level, where no ends are given' );
-	for ( const { id, deck } of ICON_PLACES ) if ( deck?.[ 3 ] !== undefined ) {
+	for ( const { id, deck, way } of ICON_PLACES ) if ( deck?.[ 3 ] !== undefined ) {
 
 		const at = deckLevel( deck );
-		for ( let s = - deck[ 0 ]; s < deck[ 0 ]; s ++ ) assert.ok( Math.abs( at( s + 1 ) - at( s ) ) < 0.16, `${ id } is too steep at ${ s } m` );
+		for ( let s = - deck[ 0 ]; s < deck[ 0 ]; s ++ ) assert.ok( Math.abs( at( s + 1 ) - at( s ) ) < ( way ? 0.3 : 0.16 ), `${ id } is too steep at ${ s } m` );  // (`way`: a bridge of steps.)
 		assert.ok( deck[ 1 ] >= Math.max( deck[ 3 ], deck[ 4 ] ) - 0.01, id );
 
 	}
