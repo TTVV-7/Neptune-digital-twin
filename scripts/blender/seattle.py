@@ -440,6 +440,17 @@ def football_stadium():
     k.box(steel, (36, 60, 5), (0, 0, -3), F)
     k.box(mat("sfs_screen", 0x1F3F6A, 0.3, 0, 0x2F6AB0, 0.7), (28, 16, 0.3), (0, 38, -0.4), F)
     k.box(pane, (30, 8, 0.3), (0, 26, -0.4), F)
+    # Its back, to the plaza and downtown: a frame of steel with its floors showing, and a tall lit sign.
+    G = facing(101.6, 0, 1, 0)
+    for i in range(7):
+        k.box(con, (0.9, 60, 0.9), (-17.5 + i * 35 / 6, 0, 0.3), G)
+    for y in range(6, 61, 6):
+        k.box(con, (36.6, 0.7, 0.9), (0, y - 0.7, 0.3), G)
+    for i in range(6):
+        for y in range(6, 54, 6):
+            if i not in (2, 3) or y < 18:
+                k.box(pane, (4.6, 4.2, 0.2), (-14.6 + i * 35 / 6, y + 0.6, 0.1), G)
+    k.box(mat("sfs_screen", 0x1F3F6A, 0.3, 0, 0x2F6AB0, 0.7), (10.4, 34, 0.6), (0, 21, 0.9), G)
     return k.node("seattle-football-stadium", 6.0, 0.55, 8, broad=True)
 
 
