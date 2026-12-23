@@ -47,6 +47,9 @@ export const ICON_PLACES = [
 	{ id: 'bethesda-fountain', lat: 40.774314, lon: - 73.970835, far: 90, reach: 16, heading: 209, size: [ 30, 30 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 17, - 17, 17, 17 ], flat: true },
 	{ id: 'unisphere', lat: 40.746395, lon: - 73.845077, far: 200, reach: 48, heading: 0, size: [ 94, 94 ], clear: [ - 20, - 20, 20, 20 ], yard: [ - 48, - 48, 48, 48 ], stand: [ 20, - 108 ], open: 22, flat: true },
 	// (The two ballparks: x is north, z east. A car can go in through the outfield.)
+	// (The World's Fair's state pavilion, south of it: the great tent, and its three towers.)
+	{ id: 'state-pavilion', lat: 40.743519, lon: - 73.844348, far: 150, reach: 60, heading: 157.2, size: [ 106, 82 ], clear: [ - 54, - 42, 54, 42 ], yard: [ - 56, - 44, 56, 44 ], stand: [ 126, - 50, - 10, 8 ], open: 30, flat: true },
+	{ id: 'pavilion-towers', lat: 40.743952, lon: - 73.844922, far: 150, reach: 16, heading: 0, size: [ 32, 32 ], clear: [ - 16, - 16, 16, 16 ], yard: [ - 17, - 17, 17, 17 ], stand: [ 165, - 62, 0, 0 ], open: 20, flat: true },
 	{ id: 'yankee-stadium', lat: 40.8296, lon: - 73.9262, far: 200, reach: 150, heading: 0, size: [ 262, 270 ], clear: [ - 60, - 80, 60, 40 ], yard: [ - 118, - 128, 112, 66 ], stand: [ - 165, - 90, - 30, - 60 ], flat: true },
 	{ id: 'citi-field', lat: 40.7571, lon: - 73.8458, far: 200, reach: 160, heading: 0, size: [ 290, 270 ], clear: [ - 150, - 130, 90, 125 ], yard: [ - 150, - 120, 100, 110 ], stand: [ - 208, - 72, - 140, - 34 ], open: 24, flat: true },
 	{ id: 'guggenheim', lat: 40.782991, lon: - 73.958888, far: 120, reach: 40, heading: 299, size: [ 42, 66 ], clear: [ - 20, - 20, 10, 20 ], yard: [ - 29, - 27, 15, 37 ], stand: [ 36, 62, - 2, 0 ], open: 14, flat: true },
