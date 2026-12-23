@@ -13,6 +13,7 @@
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
 //   typical           height (m) where the map has none, for a building that isn't a house
+//   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
 
@@ -71,7 +72,7 @@ export const REGIONS = {
 		paint: { deco: [ ...LIMESTONE, ...TAN_BRICK, ...RED_BRICK, ...BROWN_BRICK ], loft: [ ...LIMESTONE, ...RED_BRICK, '#c2a78a' ], tenement: [ ...RED_BRICK, ...RED_BRICK, ...BROWN_BRICK ], house_brick: [ ...RED_BRICK, ...BROWN_BRICK, ...TAN_BRICK ] },
 		accents: [ '#1f3a34', '#1d1e20', '#6e2a26', '#2a3a52', '#e2dfd6', '#54606a', '#4a3a2e', '#7a7468' ], roof: { house: [ 6, 'gabled', 0.7, ASPHALT ] }, typical: 11, setback: true, tanks: 0.1, rows: true,
 	},
-	// Vancouver, Victoria and Seattle: slim towers of pale concrete, white balconies and green-grey glass,
+	// Seattle, Victoria and the towns up the Fraser: slim towers of pale concrete, white balconies and green-grey glass,
 	// brick warehouses, wooden houses in soft colours.
 	northwest: {
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded', 'glass_blue', 'tower_white', 'glass_banded', 'metal_panel', 'concrete_office' ], towers: [ 'balcony_tower', 'tower_white', 'balcony_tower', 'tower_rails', 'concrete_office', 'tower_white', 'balcony_tower', 'glass_green', 'tower_rails' ],
@@ -81,6 +82,21 @@ export const REGIONS = {
 			house_siding: [ '#eeece4', '#cfd8d8', '#9fb0b8', '#7d8f86', '#c9c09a', '#4f6070', '#b9a58a', '#e6dcc4', '#8a6f5a', '#6d8494', '#a8b59f' ], stucco_apartments: [ '#efe9dc', '#e2dccf', '#d9d3c6', '#f2efe8', '#cdbfa8', '#c4cbcb', '#e8d9bf' ] },
 		panes: [ '#a9c2c2', '#b3c6cc', '#9fb9b4', '#a3b7c4', '#b9c5c6', '#8fa9ab' ],	// (Glass: pale sea green, grey and sky.)
 		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.35, porches: 0.45,
+	},
+	// Vancouver and the towns round it (scripts/vancouver/ has its neighbourhoods, its real buildings and what each of the rest is):
+	// slim towers of pale concrete and sea-green glass over low blocks, white balconies, wooden houses in soft colours, brick by the port.
+	vancouver: {
+		offices: [ 'glass_banded', 'concrete_office', 'glass_fins', 'glass_banded', 'ribbon', 'eggcrate', 'concrete_office', 'metal_panel' ], towers: [ 'point_tower', 'tower_rails', 'point_tower', 'tower_white', 'point_tower', 'balcony_tower', 'point_tower' ],
+		mid: [ 'point_tower', 'stucco_apartments', 'balcony_bands', 'lowrise_wood', 'point_tower', 'tower_rails' ], low: [ 'stucco_apartments', 'lowrise_wood', 'shopfront', 'stucco_apartments', 'lowrise_wood', 'concrete_office' ],
+		shop: [ 'shopfront', 'brick_brown', 'shopfront', 'shopfront' ], house: [ 'house_siding', 'house_stucco', 'house_special', 'house_siding', 'house_stucco' ], brick: [ 'brick_red', 'brick_brown', 'loft' ], stone: [ 'heritage_stone' ], glass: [ 'point_tower', 'tower_rails', 'point_tower', 'glass_banded', 'glass_fins', 'point_tower', 'balcony_tower' ],
+		also: [ 'eggcrate', 'mies', 'house_shingle', 'balcony_bands' ],
+		paint: { point_tower: [ '#f4f3ef', '#ecebe6', '#e6e7e5', '#f1ebdf', '#dfe2e0', '#ece4d6', '#f6f5f2' ], balcony_bands: [ '#f0ece3', '#e6e1d5', '#ebebe6', '#dcd5c6', '#f3f1ec' ], balcony_tower: [ '#f0f0ed', '#e6e8e6', '#dcdfdd', '#eee8dc' ], tower_white: [ '#f1eee6', '#e8e4da', '#dedacf', '#ece3d3', '#d9d7d0' ], tower_rails: [ '#eef0ee', '#e2e5e3', '#d6dada', '#c9cecf' ], concrete_office: [ '#d3cfc6', '#c2beb4', '#ddd8cd', '#b1ada3', '#a89f92' ],
+			ribbon: [ '#dcd7cb', '#cbc6ba', '#e3dfd6', '#b8b3a8' ], loft: [ ...RED_BRICK, ...BROWN_BRICK, '#c9a98a', '#d8cbb2' ], eggcrate: [ '#cdc8bd', '#bdb8ac', '#dad6cc' ], mies: [ '#2b2d2f', '#3b3630', '#1f2326' ], heritage_stone: [ '#cfc3ab', '#d9cfba', '#b9ad97' ],
+			house_siding: [ '#eeece4', '#cfd8d8', '#9fb0b8', '#7d8f86', '#c9c09a', '#4f6070', '#b9a58a', '#e6dcc4', '#8a6f5a', '#6d8494', '#a8b59f' ], house_stucco: [ '#ece5d6', '#e2d9c8', '#d8d2c6', '#efeae0', '#dccfc0', '#cfc9bd', '#e6d6c6' ], house_special: [ '#eae4d6', '#ded6c5', '#e9e6df', '#d6cdbb', '#cfd2cf' ], house_shingle: [ '#8a7159', '#7a6350', '#96806a', '#6b6f68', '#5f6a63' ],
+			stucco_apartments: [ '#e6dfd0', '#d9d1c1', '#cfc7b8', '#ebe6dc', '#c7b8a0', '#bfc5c4', '#dfceb4' ], lowrise_wood: [ '#cfc9bd', '#b7b1a4', '#8f9893', '#a4543f', '#d8d4ca', '#6f7a80', '#c0a98a' ], shopfront: [ '#d8d2c6', '#c7c0b2', '#b9a994', '#e2ddd2', '#a79a88', '#8f9492' ] },
+		panes: [ '#b4cfcf', '#bdd0d6', '#aecbc3', '#b3c6d2', '#c6d3d5', '#a2bdbf' ],
+		sheen: { point_tower: [ 'aqua', 'mint', 'sky', 'aqua', 'clear', 'ice', 'teal' ], balcony_tower: [ 'aqua', 'sky', 'mint', 'clear' ], tower_rails: [ 'aqua', 'sky', 'clear', 'mint', 'ice', 'steel' ], glass_banded: [ 'sky', 'aqua', 'blue', 'deep', 'silver', 'steel' ], glass_fins: [ 'sky', 'silver', 'blue', 'aqua', 'deep' ] },
+		accents: [ '#1f3a34', '#24364d', '#6e2a26', '#e9e7e0', '#2b2c2e', '#4c6b5a', '#6a4a35', '#707a80' ], roof: { house: [ 9, 'gabled', 0.6, ASPHALT ] }, garages: 0.1, porches: 0.45,
 	},
 	// The rest of the United States and Canada: siding and brick houses with shingle roofs, garages and porches.
 	us: {
@@ -236,6 +252,7 @@ const CITIES = [
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
+	[ 'vancouver', [ [ 49.27, - 123.08, 24 ] ] ],
 	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
 ];
 
@@ -314,17 +331,17 @@ const SHOP_KINDS = new Set( [ 'retail', 'supermarket', 'kiosk' ] );
 const FIXED = new Set( [ 'shed', 'industrial', 'civic' ] );
 const pick = ( list, h ) => list[ h % list.length ];
 
-// One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null }.
+// One building's look: { style, colour, house, pitched: [ shape, pitch, colour ] or null, sheen: its glass's name }.
 //   made: what place.js's own rules call it (sheds, works and civic buildings stay as they say);
 //   h: its number; row: the number it shares with the houses it's joined to.
-//   local: what its neighbourhood does otherwise (real-looks.js).
+//   local: what its neighbourhood does otherwise, or its own kind (real-looks.js; `homes`: whether it's a house, where that's known).
 //   record: the city's own word on it (records.js): its style, colour and roof.
 export function lookOf( region, { made, kind, subtype, material, top, area, h, row = h, colour = null, joined = false, local = null, seen = null, record = null } ) {
 
 	const r = local ? localRules( region, local ) : REGIONS[ region ];
 	const share = r.rows ? row : h;
 	const small = ( ! kind || kind === 'residential' ) && top <= 11 && area < 260;
-	const house = HOUSE_KINDS.has( kind ) || ( small && ! ( r.inTown && joined ) );
+	const house = r.homes ?? ( HOUSE_KINDS.has( kind ) || ( small && ! ( r.inTown && joined ) ) );
 	// (`seen`: its walls' colour in a photo. Of what it could be, the kind that comes nearest that colour.)
 	const likely = ( list, n ) => ! seen ? pick( list, n ) : [ ...new Set( list ) ].map( ( name, i ) => [ apart( seen, r.paint[ name ] ?? r.paint[ '*' ] ) + ( ( n >>> i % 7 ) % 8 ) * 0.01, name ] ).sort( ( a, b ) => a[ 0 ] - b[ 0 ] )[ 0 ][ 1 ];
 	let style, use;
@@ -340,7 +357,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
 	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
-	else if ( FIXED.has( made ) ) return { style: made, colour: null, house: false, pitched: null };
+	else if ( FIXED.has( made ) && r.homes === undefined ) return { style: made, colour: null, house: false, pitched: null };
 	else if ( top >= 40 ) style = likely( WORKS.has( kind ) || subtype === 'commercial' ? r.offices : r.towers, h >>> 3 );
 	else if ( top >= 22 ) style = likely( r.mid, h >>> 3 );
 	else if ( SHOP_KINDS.has( kind ) || ( subtype === 'commercial' && top <= 16 ) ) style = likely( r.shop, h >>> 3 );
@@ -351,7 +368,8 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const roof = r.roof[ use ];
 	let pitched = null;
 	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
-	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched };
+	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
+	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };
 
 }
 
