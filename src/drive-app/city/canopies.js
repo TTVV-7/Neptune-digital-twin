@@ -15,7 +15,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const CELL = 200;
 // Seen from this far (m).
 const TO = TOUCH ? 150 : 330;
-// Over the signs (shops.js's board is 3.0 to 3.56 m up): its back edge's height, how far out it reaches, how much it rises outward.
+// Over the signs (shops.js's board is 3.0 to 3.56 m up): its back edge's height, how far out it reaches (a city's own: street-character.js's `deep`), how much it rises outward.
 const HIGH = 3.72, DEEP = 1.9, RISE = 0.11;
 const STEELS = [ 0x2a2d30, 0x2a2d30, 0x2a2d30, 0x585e62, 0xc9cccb, 0x7f868a, 0x2d463b, 0x4b2425 ];
 
@@ -23,7 +23,7 @@ const STEELS = [ 0x2a2d30, 0x2a2d30, 0x2a2d30, 0x585e62, 0xc9cccb, 0x7f868a, 0x2
  * Which walls have one, marked on their shops (`front.canopy`).
  * @param fronts shops.js's: { f, j (the building and which wall), t0, t1 (m along it), out, right, at, g, room, tall }
  * @param own street-character.js's
- * @returns [ { e, n (its left end at the wall), right, out, long, y, solid, hex } ]
+ * @returns [ { e, n (its left end at the wall), right, out, long, y, solid, hex, reach (how far out, m) } ]
  */
 export function planCanopies( fronts, own ) {
 
@@ -69,7 +69,7 @@ export function planCanopies( fronts, own ) {
 			if ( t1 - t0 < 2.8 ) continue;
 			const { right, out } = span.fronts[ 0 ], from = right[ 0 ] * dx + right[ 1 ] * dy > 0 ? t0 : t1;
 			for ( const front of span.fronts ) front.canopy = true;
-			runs.push( { e: a.x + dx * from, n: a.y + dy * from, right, out, long: t1 - t0, y: span.g + HIGH, solid: plain, hex } );
+			runs.push( { e: a.x + dx * from, n: a.y + dy * from, right, out, long: t1 - t0, y: span.g + HIGH, solid: plain, hex, reach: own.deep ?? DEEP } );
 
 		}
 
@@ -116,12 +116,12 @@ export function buildCanopies( runs, group, squares, { hangs = () => false } = {
 	const shapes = kit(), painted = paintedMaterial();
 	const copies = { steel: new Copies( shapes.steel, painted, CELL ), glass: new Copies( shapes.glass, paneMaterial(), CELL ), solid: new Copies( shapes.solid, painted, CELL ), rod: new Copies( shapes.rod, painted, CELL ) };
 	let bays = 0;
-	for ( const { e, n, right, out, long, y, solid, hex } of runs ) {
+	for ( const { e, n, right, out, long, y, solid, hex, reach = DEEP } of runs ) {
 
 		const heading = Math.atan2( out[ 0 ], out[ 1 ] ), count = Math.max( 2, Math.round( long / 1.55 ) ), wide = long / count;
 		// (Shorter where the kerb or the next building's close, and none where there's no room.)
 		const clear = deep => ! [ 0.05, 0.5, 0.95 ].some( t => hangs( e + right[ 0 ] * long * t + out[ 0 ] * deep, n + right[ 1 ] * long * t + out[ 1 ] * deep ) );
-		const deep = clear( DEEP + 0.25 ) ? 1 : clear( DEEP * 0.72 + 0.25 ) ? 0.72 : 0;
+		const deep = ( [ reach, Math.min( reach, DEEP ), DEEP * 0.72 ].find( far => clear( far + 0.25 ) ) ?? 0 ) / DEEP;
 		if ( ! deep ) continue;
 		for ( let k = 0; k < count; k ++ ) {
 
