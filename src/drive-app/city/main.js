@@ -1162,7 +1162,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( params.get( 'fronts' ) !== '0' ) try {
 
 			const began = performance.now();
-			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip } ), { pause: async () => { await breathe(); return true; } } );
+			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip, walk: built.colliders.getObjectByName( 'sidewalks' )?.material ?? null } ), { pause: async () => { await breathe(); return true; } } );
 			if ( built.fronts ) {
 
 				built.group.add( built.fronts.group );
@@ -1253,14 +1253,16 @@ async function openCity( id, { hold = false } = {} ) {
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
-			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
+			// (The ground paved before New York's houses is as high as the sidewalk it carries on from.)
+			const walked = walkTest( walkData ), onWalk = built.fronts ? ( e, n ) => !! walked?.( e, n ) || built.fronts.paved( e, n ) : walked;
+			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
@@ -1276,7 +1278,7 @@ async function openCity( id, { hold = false } = {} ) {
 				// (No car park shutter across a street that runs through the building.)
 				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk, skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
 				built.models?.addCars( built.parking.parkades.carCells );

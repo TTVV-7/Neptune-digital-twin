@@ -119,9 +119,9 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 
 /**
  * The rest, by the ride (see the top). `planted` is plantSquare()'s.
- * @param models loadModels()'s, crowd loadCrowd()'s; small a phone; grass the first square's (grass.js), or null
+ * @param models loadModels()'s, crowd loadCrowd()'s; small a phone; grass the first square's (grass.js), or null; walk what the sidewalks are made of
  */
-export async function furnishSquare( square, planted, { models, crowd, look, small = false, shadows = false, pause, parent, grass = null, dx = 0, dy = 0 } ) {
+export async function furnishSquare( square, planted, { models, crowd, look, small = false, shadows = false, pause, parent, grass = null, walk = null, dx = 0, dy = 0 } ) {
 
 	const { city, footprints, at, town } = square, { work, smash, yards } = planted, took = {}, step = stopwatch( took );
 	const group = new Group();
@@ -131,18 +131,20 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	const cars = yards.carCells.map( ( { cell, x, z, half, list } ) => ( { cell, x, z, half, list } ) );
 	const put = ( name, part, shade = false ) => { made[ name ] = part; settle( part.group, group, shade ); };
 	const { built, onWalk, roadsNear, nearestRoad, nearestStreet, skip, net } = work;
+	// (On the sidewalk, or as high: what's paved before New York's houses.)
+	const raised = ( e, n ) => !! onWalk?.( e, n ) || !! made.fronts?.paved( e, n );
 	parent.add( group );
 	const steps = [
 		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, dx, dy } ) ) ],
 		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
-		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip } ) ) ],
 		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
 		[ 'fronts', function* () {
 
-			const fronts = yield* frontParts( city, footprints, at, { shops: made.shops?.fronts, skip } );
+			const fronts = yield* frontParts( city, footprints, at, { shops: made.shops?.fronts, skip, walk } );
 			if ( fronts ) put( 'fronts', fronts );
 
 		} ],
+		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, net, skip } ) ) ],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
 
@@ -151,7 +153,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
-		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { onWalk: raised, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {

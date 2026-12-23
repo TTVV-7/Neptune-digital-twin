@@ -218,7 +218,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
 
 		if ( skip?.( e, n ) ) return false;
-		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );

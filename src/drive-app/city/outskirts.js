@@ -208,7 +208,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		const hung = holder( tile.group, 'near things' );
 		try {
 
-			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
+			const made = await furnishSquare( tile.square, tile.planted, { ...kit, look, small, shadows, walk: shared.sidewalks, parent: hung, dx: tile.dx, dy: tile.dy, pause: still( tile ) } );
 			if ( ! made ) return;
 			tile.near = made;
 			// (What a car runs into: the steps up to the doors.)
@@ -231,7 +231,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		if ( ! tile.near ) return;
 		tile.shopLit?.leave();
 		tile.near.fronts?.solid?.removeFromParent();
-		tile.near.fronts?.solid?.geometry.dispose();
+		tile.near.fronts?.solid?.traverse( o => o.geometry?.dispose() );
 		tile.near.dispose();
 		tile.hung.removeFromParent();
 		tile.bytes -= tile.dressed.bytes;
