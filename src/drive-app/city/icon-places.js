@@ -77,7 +77,7 @@ export const ICON_PLACES = [
 	{ id: 'national-gallery', lat: 51.50895, lon: - 0.128557, far: 150, reach: 70, heading: 164, size: [ 92, 142 ], clear: [ - 40, - 66, 50, 66 ], stand: [ 150, - 20, 46, - 7 ] },
 	{ id: 'st-martins', lat: 51.508831, lon: - 0.126679, far: 90, reach: 27, heading: 270, size: [ 50, 26 ], clear: [ - 24, - 11, 24, 11 ], stand: [ 160, - 52 ] },
 	{ id: 'royal-exchange', lat: 51.513623, lon: - 0.087196, far: 110, reach: 45, heading: 259, size: [ 84, 54 ], clear: [ - 30, - 20, 30, 20 ], stand: [ 105, - 6 ] },
-	{ id: 'gherkin', lat: 51.514476, lon: - 0.080333, far: 220, reach: 28, heading: 0, size: [ 57, 57 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 248, - 344 ] },
+	{ id: 'gherkin', lat: 51.514476, lon: - 0.080333, far: 220, reach: 28, heading: 0, size: [ 57, 57 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 589, 84 ] },
 	{ id: 'shard', lat: 51.504389, lon: - 0.086347, far: 330, reach: 44, heading: 40, size: [ 62, 88 ], clear: [ - 32, - 45, 32, 45 ], stand: [ 330, - 368, 160, - 262 ] },
 	{ id: 'walkie-talkie', lat: 51.511252, lon: - 0.083541, far: 230, reach: 38, heading: 4, size: [ 73, 60 ], clear: [ - 37, - 31, 37, 31 ], stand: [ 8, - 461 ] },
 	{ id: 'cheesegrater', lat: 51.51388, lon: - 0.082293, far: 260, reach: 32, heading: 0, size: [ 58, 49 ], clear: [ - 30, - 25, 30, 25 ], stand: [ - 59, - 337 ] },

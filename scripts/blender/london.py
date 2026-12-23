@@ -1749,12 +1749,23 @@ def marble_arch():
     return k.node("marble-arch", 4.0, 0.5, 14)
 
 
+def sash(k, m, F, s, y0, spring, half, d, uprights=(0,), levels=(), w=0.09):
+    # The bars of a round-headed window, from its sill to the arch over it: d is how far back its glass is.
+    top = lambda x: spring + math.sqrt(max(0, half * half - x * x))
+    for u in uprights:
+        k.box(m, (w, top(u * half) - y0, w), (s + u * half, y0, d + w / 2), F)
+    for y in levels:
+        reach = half if y <= spring else math.sqrt(max(0, half * half - (y - spring) ** 2))
+        k.box(m, (2 * reach, w * 1.4, w * 1.2), (s, y, d + w / 2), F)
+
+
 def royal_exchange():
     # +x is the west front, eight columns under a carved pediment, facing the Bank; the plan widens behind it.
     k = Kit()
     stone, trim = mat("stone", 0xD6D0C1, 0.9), mat("carved", 0xE2DDD0, 0.88)
     pane, lead = glass(0x384149), mat("rx_lead", 0x7C868B, 0.65, 0.15)
     gold, door = mat("rx_gold", 0xD8A93C, 0.32, 0.75), mat("rx_door", 0x3A2A20, 0.8)
+    front = mat("rx_front", 0x1F3A30, 0.55)
     T = 17.4
     plan = [(31, -19), (31, 19), (10, 23), (-33, 27), (-41, 19), (-41, -19), (-36, -26), (-8, -24)]
     for i, p in enumerate(plan):
@@ -1767,6 +1778,12 @@ def royal_exchange():
             a = -h + j * g
             k.arch(stone, F, a, a + g, 0, 7.6, a + g / 2, g * 0.3, 4.6, 0, 0.6, 8, (0.35, 0.2), pane)
             k.arch(stone, F, a, a + g, 7.6, T, a + g / 2, g * 0.24, 13.0, 9.4, 0.45, 8, (0.35, 0.2), pane)
+            # (Shops under the arches: a painted front with a fanlight over it; sashes above.)
+            c, w = a + g / 2, g * 0.3
+            sash(k, front, F, c, 0.7, 4.6, w, -0.6, (-0.5, 0.5), (3.3, 4.6), 0.12)
+            k.box(front, (2 * w, 0.75, 0.16), (c, 0, -0.52), F)
+            k.box(front, (2 * w, 0.42, 0.2), (c, 3.0, -0.5), F)
+            sash(k, trim, F, c, 9.4, 13.0, g * 0.24, -0.45, (0,), (11.2, 13.0), 0.1)
         for j in range(n + 1):
             upright(k, trim, F, -h + j * g, 0.6, T - 2.2, 1.0, 0, 0.45)
         k.cornice(trim, F, -h - 0.3, h + 0.3, [(0.4, T - 2.4), (0.5, T - 1.2), (1.3, T - 0.5), (1.3, T + 0.1), (0, T + 0.4)], False)
