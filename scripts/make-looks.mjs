@@ -102,8 +102,9 @@ function shapeOf( { id, at, heading = 0, own = false, over = [], pieces } ) {
 		}
 
 		const out = [ flat( ring ), Math.round( y[ 0 ] * 10 ), Math.round( y[ 1 ] * 10 ), wall.toLowerCase(), finish ? 'metal_panel' : style, glassOf( glass ), Math.round( floor * 10 ), Math.round( bay * 10 ), finish ? FINISH[ finish ] : 0 ];
-		if ( top || p.hang ) out.push( top ? flat( top ) : 0 );
-		if ( p.hang ) out.push( 1 );
+		if ( top || p.hang || p.road ) out.push( top ? flat( top ) : 0 );
+		if ( p.hang || p.road ) out.push( p.hang ? 1 : 0 );
+		if ( p.road ) out.push( 1 );
 		return out;
 
 	} ) };
