@@ -7980,6 +7980,19 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
+- **Its four big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
+  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg and the
+  Queensboro, each in every square that has some of it. Test: `npm run test:city-new-york-bridges`.
+- **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
+  mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
+  its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:
+  `npm run test:city-fair`.
+- **Park Avenue's viaduct** (`viaducts.js`, `viaduct-parts.js`): level round Grand Central, and three steel arches and a café
+  over 42nd Street. A shape's piece with `road: true` (`scripts/new-york/shape.mjs`) is one a street runs over the top of. Test:
+  `npm run test:city-viaduct`.
+- **Landmarks with ground of their own**: `scripts/blender/new-york.py` makes the Met's front, Columbus Circle, the Charging Bull,
+  the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
+  `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 

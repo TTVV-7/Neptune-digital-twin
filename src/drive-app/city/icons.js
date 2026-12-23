@@ -20,6 +20,7 @@ import {
 	Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { parachuteJump, wonderWheel } from './coney-island.js';
 
 // The landmarks of icon-places.js, drawn in code (most have a Blender model too, scripts/blender/icons.py,
 // which landmarks.js puts up in their place unless it won't load): simple, solid shapes in the city's low-poly way,
@@ -441,9 +442,13 @@ const BUILDERS = {
 
 };
 
+// The ones with a file of their own.
+const APART = { 'wonder-wheel': wonderWheel, 'parachute-jump': parachuteJump };
+
 // The landmark's group, or null for one this file doesn't know.
 export function buildIcon( id ) {
 
+	if ( APART[ id ] ) return APART[ id ]();
 	const build = BUILDERS[ id ];
 	if ( ! build ) return null;
 	const kit = new Kit();
@@ -452,4 +457,4 @@ export function buildIcon( id ) {
 
 }
 
-export const ICON_IDS = Object.keys( BUILDERS );
+export const ICON_IDS = [ ...Object.keys( BUILDERS ), ...Object.keys( APART ) ];

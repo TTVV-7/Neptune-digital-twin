@@ -4,7 +4,8 @@ import { box, round, loft } from '../shape.mjs';
 // round-topped windows as tall as a house between pairs of columns, the clock and its statues over the middle,
 // and behind them the long green copper roof of the concourse.
 const lime = '#cbbfa8', stone = { finish: 'stone', wall: lime }, pale = { finish: 'stone', wall: '#d2c7b2' }, copper = { finish: 'ribs', wall: '#92b5a4' };
-const front = - 47;	// (The south front stands back from the street's edge: the driveway goes round it.)
+const front = - 33.5;	// (The south front stands back from the street's edge: Park Avenue goes round it, on the terrace over the shops.)
+const terrace = 7.3;
 const glass = { style: 'glass_fins', wall: '#59625c', glass: 'smoke', floor: 3.6, bay: 1.5 };
 
 // A round-topped panel on the front, `half` half its width, standing `out` in front of the wall.
@@ -18,7 +19,7 @@ const arch = ( z, half, from, top, out, n, look ) => {
 export default {
 	id: 'grand-central', at: [ 40.752648, - 73.977274 ], heading: 28.8, pieces: [
 		// Shops and ways in at the street, with the driveway on top.
-		{ ring: [ [ - 51.4, - 3 ], [ - 51, - 57.4 ], [ - 48.8, - 61.1 ], [ - 39.8, - 61.5 ], [ 52.3, - 59 ], [ 51.5, 59.6 ], [ - 52.2, 59.3 ] ], y: [ 0, 6.4 ], style: 'loft', wall: '#c4bba9', glass: 'smoke', floor: 6.4, bay: 5.2 },
+		{ ring: [ [ - 51.4, - 3 ], [ - 51, - 57.4 ], [ - 48.8, - 61.1 ], [ - 39.8, - 61.5 ], [ 52.3, - 59 ], [ 51.5, 59.6 ], [ - 52.2, 59.3 ] ], y: [ 0, terrace ], style: 'loft', wall: '#c4bba9', glass: 'smoke', floor: terrace, bay: 5.2, road: true },
 		{ ring: box( front, - 46, 51, 46 ), y: [ 6.4, 28.8 ], style: 'civic', wall: lime, glass: 'smoke', floor: 5.6, bay: 5.1 },
 		// (A cornice all round.)
 		{ ring: box( front - 0.9, - 46.9, 51.6, 46.9 ), y: [ 28.8, 30 ], ...pale },
@@ -42,7 +43,7 @@ export default {
 		...loft( [ [ 1, 33 ], [ 2.2, 34.1 ], [ 2.2, 36.1 ], [ 1, 37.2 ] ].map( ( [ w, y ] ) => [ box( front - 3.4, - w, front - 1, w ), y ] ), { finish: 'glow', wall: '#a59a78' } ),
 		...loft( [ [ box( front - 2.2, - 2.4, front, 2.4 ), 38.2 ], [ box( front - 1.8, - 1.3, front - 0.4, 1.3 ), 40.6 ], [ box( front - 1.7, - 1, front - 0.5, 1 ), 43.4 ], [ box( front - 1.4, - 0.4, front - 0.8, 0.4 ), 44.6 ] ], pale ),
 		// The roofs, low and hipped: over the waiting room, and longer and higher over the concourse.
-		{ ring: box( front + 6, - 38, - 14, 38 ), y: [ 33.5, 38 ], top: box( - 30, - 26, - 25, 26 ), ...copper },
+		{ ring: box( front + 6, - 38, - 14, 38 ), y: [ 33.5, 38 ], top: box( - 23, - 26, - 18.5, 26 ), ...copper },
 		{ ring: box( - 14, - 42, 40, 42 ), y: [ 33.5, 37 ], style: 'civic', wall: lime, glass: 'smoke', floor: 3.6, bay: 5.1 },
 		{ ring: box( - 15, - 43, 41, 43 ), y: [ 37, 45.8 ], top: box( 11, - 24, 15, 24 ), ...copper },
 	],

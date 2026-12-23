@@ -233,9 +233,28 @@ export function claimGoal( player, goal ) {
 
 }
 
+// Unloads the haul: { ok, took, ore, credited, reason }. One at a time: asked again before the
+// answer (the button twice, Enter held), the Worker would say those rocks had grown back, and what
+// it had left on the truck would go with them.
+let unloading = false;
 export async function unload( player ) {
 
-	if ( ! haul.length ) return { ok: false, reason: 'empty' };
+	if ( ! haul.length || unloading ) return { ok: false, reason: 'empty' };
+	unloading = true;
+	try {
+
+		return await unloadHaul( player );
+
+	} finally {
+
+		unloading = false;
+
+	}
+
+}
+
+async function unloadHaul( player ) {
+
 	const rocks = [ ...haul ];
 	const smashedAt = rocks.map( id => impacts.get( id ) );
 	const result = await act( player, '/api/colony/unload', { rocks, smashedAt }, colony => unloadHere( colony, rocks, nowMs(), smashedAt ) );
