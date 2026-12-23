@@ -14,7 +14,8 @@ import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
-import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, LIFTS } from './pavement.js';
+import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
 	BufferAttribute,
@@ -426,7 +427,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.roads ), field: streetField( city.roads, at ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -470,7 +471,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.roads ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
@@ -749,7 +750,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// Where streets meet: a point three or more arms of them leave from, and the widest of them
 	// there. A street's lines stop short of it, behind a stop line.
 	const meets = new Map();
-	for ( const [ line, width, kind, heights ] of city.roads ) {
+	for ( const [ line, width, kind, heights, , , , highway ] of city.roads ) {
 
 		if ( kind === 'path' || width < 6 || heights ) continue;
 		for ( let k = 0; k < line.length; k += 2 ) {
@@ -759,6 +760,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			meet.arms += k === 0 || k === line.length - 2 ? 1 : 2;
 			meet.width = Math.max( meet.width, width );
 			meet.ways ++;
+			// (Where only highways and their slip roads meet nothing stops.)
+			if ( ! highway ) meet.street = true;
 			meets.set( key, meet );
 
 		}
@@ -791,9 +794,21 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		}
 
 	} );
+	// The highways by where they are, each at its own surface's height (highways.js).
+	const highways = highwayGrid( city.roads, ( road, k, t, x, y ) => { const heights = city.roads[ road ][ 3 ]; return heights ? Math.max( dm( heights[ k ] + ( heights[ k + 1 ] - heights[ k ] ) * t ), at( x, y ) ) : at( x, y ); } );
+	// Whether a highway's own line there, on road `number`, is lost in another's lanes: 0 no, 1 that's a slip road leaving or joining
+	// it (its edge line's broken there), 2 the line isn't there at all.
+	const merged = ( x, y, up, number, highway ) => {
+
+		let most = 0;
+		for ( const o of highways.at( x, y, number - 1 ) ) if ( Math.abs( o.off ) < o.half - 0.15 && Math.abs( o.up - up ) < 1 ) most = Math.max( most, highway === HIGHWAY && o.kind === SLIP ? 1 : 2 );
+		return most;
+
+	};
 	// Whether (x, y) on street `number`, running (ux, uy) there, is within another street that crosses it.
 	const crossed = ( x, y, ux, uy, number, deck ) => {
 
+		const highway = city.roads[ number - 1 ][ 7 ];
 		const cx = Math.floor( x / 16 ), cy = Math.floor( y / 16 );
 		for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) {
 
@@ -801,7 +816,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			if ( ! list ) continue;
 			for ( const [ ax, ay, bx, by, half, other, onDeck ] of list ) {
 
-				if ( other === number || onDeck !== deck ) continue;
+				if ( other === number || onDeck !== deck || highway && city.roads[ other - 1 ][ 7 ] ) continue;
 				const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
 				if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) > 0.9 ) continue;
 				const t = Math.min( 1, Math.max( 0, ( ( x - ax ) * dx + ( y - ay ) * dy ) / ( long * long ) ) );
@@ -819,9 +834,20 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// (0 for an unbroken line). Yellow between the two directions (two unbroken lines on a main
 	// street or one of three lanes and more, dashes on the rest), white dashes between lanes going
 	// the same way; a one-way street has no yellow; a side street with no lanes mapped has no paint.
-	const paintOf = ( [ line, width, kind ] ) => {
+	const paintOf = ( [ line, width, kind, , , , , highway ] ) => {
 
 		const specs = [];
+		// (A highway's edges and lanes, m left of its middle: yellow at the left where two ways are parted by yellow.)
+		if ( highway && width >= 6 ) {
+
+			const { edges, dashes, middle } = layout( width, !! ( ( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ]?.[ 3 ] ?? 0 ) & 16 ) );
+			specs.push( { paint: middle ? 'white' : between, off: - edges[ 0 ], on: 0, edge: true, j0: null, j1: null }, { paint: 'white', off: - edges[ 1 ], on: 0, edge: true, j0: null, j1: null } );
+			for ( const off of dashes ) specs.push( { paint: 'white', off: - off, on: 3, gap: 9, j0: null, j1: null } );
+			if ( middle ) for ( const off of [ 0.13, - 0.13 ] ) specs.push( { paint: between, off, on: 0, j0: null, j1: null } );
+			return specs;
+
+		}
+
 		if ( kind === 'path' || width < 7 ) return specs;
 		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
 		if ( flags & 1 ) return specs;
@@ -919,7 +945,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	let roadNumber = 0;
 	// How the bridges' pieces fit together (deck-joints.js), and the corners of those that meet at each joint.
 	const jointOf = deckJoints( city.roads ), others = deckGrid( city.roads ), ending = new Map();
-	for ( const [ line, width, kind, heights, deckWalks, ramp, bored ] of city.roads ) {
+	const barriers = [], rails = [];	// (Along the highways: highways.js.)
+	for ( const [ line, width, kind, heights, deckWalks, ramp, bored, highway ] of city.roads ) {
 
 		roadNumber ++;
 		// (A tunnel's own road is laid with its walls: tunnels.js.)
@@ -929,7 +956,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( kind !== 'path' && width >= 7 && ! heights ) for ( let k = 0; k < line.length; k += 2 ) {
 
 			const meet = meets.get( `${ line[ k ] },${ line[ k + 1 ] }` );
-			if ( meet && meet.ways > 1 && meet.arms >= 3 ) {
+			if ( meet && meet.street && meet.ways > 1 && meet.arms >= 3 ) {
 
 				// (Behind its crossing, where it has one there.)
 				const [ before, after ] = plan?.clearOf( roadNumber - 1, k / 2 ) ?? [ 0, 0 ], clear = meet.width / 2 + 1.2;
@@ -942,7 +969,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		// Bridges at their decks' heights; the rest every DRAPE m along, over the ground there.
 		const p = heights ? points( line ) : drape( points( line ) );
 		if ( p.length < 2 ) continue;
-		const lift = region && ! heights && kind === 'major' ? 0.21 : LIFT[ kind ] ?? LIFT.minor;
+		const lift = highway === SLIP ? LIFTS.slip : region && ! heights && kind === 'major' ? LIFTS.major : LIFT[ kind ] ?? LIFT.minor;
 		// (Neither a ramp nor a bridge is ever under the ground it comes down to: a quay is higher than the river's level.)
 		const level = heights ? heights.map( ( y, i ) => ramp || ! bored ? Math.max( dm( y ), at( p[ i ].x, p[ i ].y ) ) : dm( y ) ) : p.map( v => at( v.x, v.y ) );
 		// A bridge comes down onto the street at each end (its deck is kept half a metre and more
@@ -997,7 +1024,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		// Turn arrows: a row some way back from the end its lanes drive to.
 		let reach = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
-		const specs = paintOf( [ line, width, kind ] );
+		const specs = paintOf( [ line, width, kind, null, null, 0, 0, highway ] );
 		if ( specs.length && reach > 12 ) for ( const start of [ true, false ] ) joint( specs, roadNumber - 1, start, line );
 		const ease = Math.min( TAPER, reach / 2 );
 		// How far left of the middle a line runs, d m along the street.
@@ -1028,6 +1055,14 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			return rise > 0.03 ? rise : 0;
 
 		} );
+		if ( highway ) {
+
+			const beside = besideHighway( { points: p.map( ( v, i ) => [ v.x, v.y, level[ i ] ] ), half, kind: highway, road: roadNumber - 1 }, { grid: highways, ground: at, street: asphaltNear, decked: i => !! heights && ! ramp && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 } );
+			barriers.push( ...beside.barriers );
+			if ( ! ramp ) rails.push( ...beside.rails );
+
+		}
+
 		let travelled = 0;
 		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
@@ -1051,7 +1086,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			return Math.min( 1, Math.max( 0, 1.2 - least / 4 ) );
 
 		} ) : null;
-		const walk = ! region && kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
+		const walk = ! region && ! highway && kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
 		for ( let i = 0; i < p.length - 1; i ++ ) {
@@ -1162,7 +1197,21 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 						const m = mix( ( k + 0.5 ) / pieces );
 						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path' } ) ) continue;
-						if ( k > start ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
+						if ( k > start && kind === 'path' ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
+						else if ( k > start ) {
+
+							// (A concrete parapet, outside the deck's edge and hung over its side.)
+							const t0 = start / pieces, t1 = k / pieces, sign = from === c0 ? 0.28 / half : - 0.28 / half;
+							const out = t => { const m = mix( t ), sx = sides[ i ].x + ( sides[ i + 1 ].x - sides[ i ].x ) * t, sy = sides[ i ].y + ( sides[ i + 1 ].y - sides[ i ].y ) * t; return [ m[ 0 ] - sx * sign, m[ 1 ], m[ 2 ] + sy * sign ]; };
+							const p0 = mix( t0 ), p1 = mix( t1 ), o0 = out( t0 ), o1 = out( t1 ), TOP = 0.86, HANG = - 0.45;
+							decks.quad( p0, p1, up( p1, TOP ), up( p0, TOP ) );
+							decks.quad( up( p0, TOP ), up( p1, TOP ), up( o1, TOP ), up( o0, TOP ) );
+							decks.quad( up( o0, HANG ), up( o1, HANG ), up( o1, TOP ), up( o0, TOP ) );
+							decks.quad( up( p0, HANG ), up( p1, HANG ), up( o1, HANG ), up( o0, HANG ) );
+							if ( start ) decks.quad( up( p0, HANG ), up( o0, HANG ), up( o0, TOP ), up( p0, TOP ) );
+							if ( k < pieces ) decks.quad( up( p1, HANG ), up( o1, HANG ), up( o1, TOP ), up( p1, TOP ) );
+
+						}
 						start = k + 1;
 
 					}
@@ -1174,7 +1223,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// The street's paint: a yellow line down the middle (two, unbroken, on a main street; dashes
 			// on a lesser one) and white dashes between the lanes of the wide ones. Each on the
 			// street's own surface there (its two triangles), a little proud of it.
-			if ( kind !== 'path' && width >= 7 && length > 0.5 && ! bare ) {
+			if ( kind !== 'path' && width >= ( highway ? 6 : 7 ) && length > 0.5 && ! bare ) {
 
 				const dir = b.clone().sub( a ).normalize();
 				const normal = new Vector2( - dir.y, dir.x );
@@ -1192,8 +1241,14 @@ function buildRoads( city, colliders, group, at, close = null ) {
 						const off0 = offAt( spec, travelled + from ), off1 = offAt( spec, travelled + to ), off = ( off0 + off1 ) / 2;
 						if ( crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ) ) continue;
 						const p0 = a.clone().addScaledVector( dir, from ).addScaledVector( normal, off0 ), p1 = a.clone().addScaledVector( dir, to ).addScaledVector( normal, off1 );
+						if ( highway ) {
+
+							const lost = merged( ( p0.x + p1.x ) / 2, ( p0.y + p1.y ) / 2, level[ i ] + ( level[ i + 1 ] - level[ i ] ) * mid / length, roadNumber, highway );
+							if ( lost === 2 && ( spec.edge || highway === SLIP ) || lost === 1 && spec.edge && ( along + mid ) % 4 > 1.6 ) continue;
+
+						}
 						const y0 = surface( 0.5 - off0 / width, from / length ), y1 = surface( 0.5 - off1 / width, to / length );
-						const wx = normal.x * 0.07, wy = normal.y * 0.07;
+						const thick = highway ? 0.1 : 0.07, wx = normal.x * thick, wy = normal.y * thick;	// (Wider on a highway, as they are, to be read at speed.)
 						paint.quad( [ - ( p0.x + wx ), y0, p0.y + wy ], [ - ( p0.x - wx ), y0, p0.y - wy ], [ - ( p1.x - wx ), y1, p1.y - wy ], [ - ( p1.x + wx ), y1, p1.y + wy ] );
 
 					}
@@ -1274,6 +1329,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 					}
 
+					// (Up a slip road every lane comes to the street.)
+					if ( highway && oneway ) { if ( before >= 0 && before < length ) bar( before, kerb - 0.4, 1.3 - kerb ); continue; }
+
 					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
 					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
 
@@ -1282,7 +1340,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				for ( const spec of specs ) {
 
 					if ( ! spec.on ) { stripe( spec, 0, length ); continue; }
-					const period = spec.on + 6;
+					const period = spec.on + ( spec.gap ?? 6 );
 					for ( let s = ( period - ( along % period ) ) % period - spec.on; s < length; s += period ) {
 
 						const s0 = Math.max( 0, s ), s1 = Math.min( length, s + spec.on );
@@ -1328,6 +1386,28 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		}
 
 	}
+
+	// A concrete barrier's shape, foot to top: [ half its width, how far up it ]; and a steel rail on its posts.
+	const across = ( run, i ) => { const [ ax, ay ] = run[ Math.max( 0, i - 1 ) ], [ bx, by ] = run[ Math.min( run.length - 1, i + 1 ) ], long = Math.hypot( bx - ax, by - ay ) || 1; return [ - ( by - ay ) / long, ( bx - ax ) / long ]; };
+	for ( const run of barriers ) {
+
+		const SHAPE = [ [ 0.32, 0.86 ], [ 0.29, 0.76 ], [ 0.13, 0.5 ], [ 0.09, 0 ] ];	// (m below its top)
+		const ring = run.map( ( [ x, y, foot, top ], i ) => { const [ nx, ny ] = across( run, i ), side = s => SHAPE.map( ( [ w, down ], k ) => [ - ( x + nx * w * s ), k ? top - down : foot, y + ny * w * s ] ); return [ ...side( - 1 ), ...side( 1 ).reverse() ]; } );
+		for ( let i = 1; i < ring.length; i ++ ) for ( let k = 1; k < ring[ i ].length; k ++ ) decks.quad( ring[ i - 1 ][ k - 1 ], ring[ i - 1 ][ k ], ring[ i ][ k ], ring[ i ][ k - 1 ] );
+		for ( const end of [ ring[ 0 ], ring[ ring.length - 1 ] ] ) for ( let k = 0; k < 3; k ++ ) decks.quad( end[ k ], end[ k + 1 ], end[ 6 - k ], end[ 7 - k ] );
+
+	}
+
+	for ( const run of rails ) run.forEach( ( [ x, y, foot, top ], i ) => {
+
+		const [ nx, ny ] = across( run, i ), post = 0.05, at_ = ( dx, h ) => [ - ( x + nx * dx ), h, y + ny * dx ], ux = ny, uy = - nx;
+		decks.quad( [ - ( x - ux * post ), foot, y - uy * post ], [ - ( x + ux * post ), foot, y + uy * post ], [ - ( x + ux * post ), top, y + uy * post ], [ - ( x - ux * post ), top, y - uy * post ] );
+		if ( ! i ) return;
+		// (Folded along its length, so it takes the light as a rail does.)
+		const [ px, py, , ptop ] = run[ i - 1 ], [ mx, my ] = across( run, i - 1 ), was = ( dx, h ) => [ - ( px + mx * dx ), h, py + my * dx ];
+		for ( const [ d0, h0, d1, h1 ] of [ [ 0.02, 0, 0.09, 0.08 ], [ 0.09, 0.08, 0.02, 0.16 ], [ 0.02, 0.16, 0.09, 0.24 ], [ 0.09, 0.24, 0.02, 0.32 ] ] ) decks.quad( was( d0, ptop - h0 ), at_( d0, top - h0 ), at_( d1, top - h1 ), was( d1, ptop - h1 ) );
+
+	} );
 
 	// The joints' gaps: at a bend or a fork the pieces' ends leave a wedge open, down to the water.
 	for ( const ends of ending.values() ) for ( const path of [ false, true ] ) {

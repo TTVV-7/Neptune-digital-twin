@@ -39,7 +39,7 @@ export function createStrollers( net, count, reach, blocked = () => false, rando
 	// Whether there's a sidewalk to walk along on one side (1 right, -1 left) of a stretch.
 	const walkable = ( edge, side ) => {
 
-		if ( edge.width < 6 || edge.bridge || edge.tunnel || edge.length < 8 ) return false;
+		if ( edge.width < 6 || edge.highway || edge.bridge || edge.tunnel || edge.length < 8 ) return false;
 		const key = edge.id * 2 + ( side > 0 ? 1 : 0 );
 		let ok = walks.get( key );
 		if ( ok === undefined ) {
