@@ -140,10 +140,11 @@ export const CHARACTER = {
 		along: [ { line: [ 38.7065, - 9.1365, 38.7150, - 9.1400, 38.7255, - 9.1500 ], reach: 50, lamp: 'lamp_paris_grand' } ],
 		laid: [ [ 'wave', 62, 38.7145, - 9.1397, 38.7134, - 9.1392 ], [ 'calcada', 620, 38.7140, - 9.1430, 38.7110, - 9.1310 ], [ 'calcada walks', 5000, 38.7250, - 9.1500, 38.7000, - 9.1900 ], [ 'calcada', 700, 41.1450, - 8.6130, 41.1420, - 8.6110 ] ],
 	},
-	italy: {
-		areas: [ { in: [ 45.4580, 9.1750, 45.4760, 9.2000 ], lamp: 'lamp_paris_grand' } ],	// Milan inside its ring
-		laid: [ [ 'flag', 330, 45.4655, 9.1890, 45.4640, 9.1910 ], [ 'flag', 500, 45.4400, 10.9930, 45.4420, 10.9980 ] ],	// round Milan's cathedral, Verona
+	milan: {
+		areas: [ { in: [ 45.4580, 9.1750, 45.4760, 9.2000 ], lamp: 'lamp_paris_grand' } ],	// inside its ring
+		laid: [ [ 'flag', 330, 45.4655, 9.1890, 45.4640, 9.1910 ] ],	// round the cathedral
 	},
+	italy: { laid: [ [ 'flag', 500, 45.4400, 10.9930, 45.4420, 10.9980 ] ] },	// Verona
 	riviera: {
 		lamp: 'lamp_three',
 		areas: [ { in: [ 43.6930, 7.2720, 43.6990, 7.2790 ], lamp: 'lamp_paris' }, { in: [ 43.7290, 7.4180, 43.7325, 7.4260 ], lamp: 'lamp_paris' } ],	// Nice's old town, Monaco's rock

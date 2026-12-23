@@ -613,6 +613,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const fact = known?.factOf( p.building_id ?? p.id ) ?? null;
 		if ( fact?.h && ! part ) top = fact.h;
 		else if ( ! part && heightOf( p ) === null ) top = known?.lookOf( p.id )?.[ 9 ] || top;
+		// (In the close round a temple or a mosque they're low: icon-places.js's `low`.)
+		const near = ! part && ! fact?.h && heightOf( p ) === null && landmarks.find( icon => icon.low && Math.hypot( cx - icon.e, cy - icon.n ) < icon.low[ 0 ] );
+		if ( near ) top = Math.min( top, near.low[ 1 ] );
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
 		const material = { brick: 'brick', glass: 'glass', stone: 'stone', metal: 'metal', wood: 'wood', concrete: '' }[ p.facade_material ] ?? '';

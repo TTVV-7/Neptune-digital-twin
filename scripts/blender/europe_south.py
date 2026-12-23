@@ -421,6 +421,9 @@ def parthenon():
         o = 1.4 - i * 0.7
         k.box(worn, (2 * (X + o), 0.55, 2 * (Z + o)), (0, i * 0.52, 0))
     k.box(worn, (76, 0.9, 38), (0, -0.88, 0))
+    # (What it stands on where the rock falls away, to the south most of all: courses of big rough blocks.)
+    for i in range(8):
+        k.box(worn if i % 2 else marble, (75.4 + 0.25 * (i % 3), 1.18, 37.4 + 0.25 * (i % 3)), (0, -2.1 - i * 1.2, 0))
     y0, y1 = 1.6, 12.0
 
     def doric(m, x, z, top=1.0, r=0.95):

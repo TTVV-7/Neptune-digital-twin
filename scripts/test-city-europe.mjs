@@ -29,7 +29,7 @@ const CITIES = {
 	Barcelona: [ 41.3870, 2.1701, 'iberia', [ 'arc-de-triomf', 'casa-batllo', 'casa-mila', 'columbus-monument', 'sagrada-familia', 'torre-glories' ] ],
 	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'puerta-de-alcala' ] ],
 	Lisbon: [ 38.7101, - 9.1366, 'med', [ 'rua-augusta-arch', 'santa-justa-lift' ] ],
-	Milan: [ 45.4642, 9.1900, 'italy', [ 'milan-duomo' ] ],
+	Milan: [ 45.4642, 9.1900, 'milan', [ 'milan-duomo' ] ],
 	Monaco: [ 43.7396, 7.4272, 'riviera', [ 'monte-carlo-casino' ] ],
 	Istanbul: [ 41.0082, 28.9784, null, [ 'blue-mosque', 'galata-tower', 'hagia-sophia' ] ],
 	Athens: [ 37.9755, 23.7348, 'aegean', [ 'parthenon' ] ],

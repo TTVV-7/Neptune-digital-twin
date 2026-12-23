@@ -8,6 +8,7 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
+// low: [ within so many metres of it, a building whose height isn't mapped is no higher than this ]: the close round a temple or a mosque.
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
 // if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
 // and everything beside it is the model's (place.js's layAcross).
@@ -68,9 +69,9 @@ export const ICON_PLACES = [
 	{ id: 'madeleine', lat: 48.87005, lon: 2.32455, far: 150, reach: 66, heading: 206, size: [ 130, 46 ], clear: [ - 62, - 20, 72, 28 ], flat: true },
 	{ id: 'grand-palais', lat: 48.86612, lon: 2.31252, far: 190, reach: 115, heading: 94.5, size: [ 160, 226 ], clear: [ - 140, - 110, 60, 110 ], stand: [ 96, 165, 52, 10 ], flat: true },
 	// (And scripts/blender/paris_more.py.)
-	{ id: 'centre-pompidou', lat: 48.860536, lon: 2.352412, far: 150, reach: 86, heading: 19.5, size: [ 170, 66 ], clear: [ - 85, - 31, 85, 33 ], stand: [ 36, - 89, - 8, - 4 ], open: 10, flat: true },
+	{ id: 'centre-pompidou', lat: 48.860536, lon: 2.352412, far: 150, reach: 86, heading: 19.5, size: [ 170, 66 ], clear: [ - 85, - 31, 85, 33 ], stand: [ 78, - 90, 0, - 30 ], open: 22, flat: true },
 	{ id: 'moulin-rouge', lat: 48.884092, lon: 2.332280, far: 70, reach: 40, heading: 198.4, size: [ 180, 90 ], clear: [ - 57, - 2, - 47, 10 ], stand: [ 58, - 28, 4, - 2 ], open: 10 },
-	{ id: 'sainte-chapelle', lat: 48.855385, lon: 2.345028, far: 110, reach: 24, heading: 30, size: [ 20, 46 ], clear: [ - 10, - 22, 10, 22 ], stand: [ - 3, 170 ], open: 10 },
+	{ id: 'sainte-chapelle', lat: 48.855385, lon: 2.345028, far: 110, reach: 24, heading: 30, size: [ 20, 46 ], clear: [ - 10, - 22, 10, 22 ], stand: [ 33, 97, 0, 0 ], open: 10 },
 	{ id: 'tour-saint-jacques', lat: 48.857999, lon: 2.348914, far: 110, reach: 9, heading: 22, size: [ 16, 16 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 136, 8 ], open: 10 },
 	{ id: 'tour-montparnasse', lat: 48.842113, lon: 2.321979, far: 330, reach: 33, heading: 39, size: [ 62, 39 ], clear: [ - 31, - 20, 31, 20 ], stand: [ 513, - 49 ] },
 	{ id: 'arc-du-carrousel', lat: 48.861747, lon: 2.332906, far: 70, reach: 11, heading: 296, size: [ 9, 22 ], clear: [ - 5, - 11, 5, 11 ], stand: [ 65, - 14 ], open: 10 },
@@ -146,17 +147,17 @@ export const ICON_PLACES = [
 	{ id: 'stephansdom', lat: 48.208463, lon: 16.373191, reach: 55, heading: 35.5, size: [ 72, 110 ], clear: [ - 38, - 56, 38, 56 ], stand: [ - 124, - 101, - 10, - 20 ] },
 	{ id: 'karlskirche', lat: 48.198276, lon: 16.371884, reach: 34, heading: 63, size: [ 67, 64 ], clear: [ - 32, - 32, 32, 32 ], stand: [ 5, - 169 ], open: 14 },
 	{ id: 'westerkerk', lat: 52.374563, lon: 4.883912, reach: 30, heading: 3, size: [ 44, 61 ], clear: [ - 23, - 32, 16, 31 ], stand: [ - 107, 185 ] },
-	{ id: 'rijksmuseum', lat: 52.359865, lon: 4.885065, reach: 69, heading: 39.5, size: [ 121, 138 ], clear: [ - 30, - 40, 30, 40 ], stand: [ 167, - 24 ] },
+	{ id: 'rijksmuseum', lat: 52.359865, lon: 4.885065, reach: 69, heading: 39.5, size: [ 121, 138 ], clear: [ - 60, - 68, 60, 69 ], stand: [ 167, - 24 ] },
 	// Prague (europe_more.py).
 	{ id: 'tyn-church', lat: 50.087698, lon: 14.422747, reach: 30, heading: 72, size: [ 61, 41 ], clear: [ - 28, - 17, 30, 17 ], stand: [ - 172, 42 ] },
 	{ id: 'prague-clock', lat: 50.087046, lon: 14.420669, reach: 6, heading: 65.5, size: [ 12, 11 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 121, - 112, 0, 0 ], open: 8 },
 	{ id: 'charles-bridge-tower', lat: 50.086159, lon: 14.413601, reach: 7, heading: 16, size: [ 14, 12 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 164, - 39 ], open: 12 },
 	// Budapest, Istanbul and Athens (europe_south.py, europe_more.py).
-	{ id: 'budapest-parliament', lat: 47.507071, lon: 19.045922, reach: 133, heading: 6.5, size: [ 266, 119 ], clear: [ - 130, - 56, 130, 56 ], stand: [ - 137, 173, 0, 40 ], open: 14 },
+	{ id: 'budapest-parliament', lat: 47.507071, lon: 19.045922, reach: 133, heading: 6.5, size: [ 266, 119 ], clear: [ - 130, - 60, 130, 56 ], stand: [ - 137, 173, 0, 40 ], open: 14 },
 	{ id: 'galata-tower', lat: 41.025635, lon: 28.974213, reach: 9, heading: 0, size: [ 18, 18 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 123, 117 ] },
-	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 110, 90 ], clear: [ - 58, - 46, 57, 48 ], stand: [ - 56, 98, 0, 0 ], open: 12 },
+	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 110, 90 ], clear: [ - 58, - 46, 57, 48 ], low: [ 150, 6 ], stand: [ - 64, 170, 0, 0 ], open: 16 },
 	{ id: 'blue-mosque', lat: 41.005409, lon: 28.976655, reach: 58, heading: 44, size: [ 66, 115 ], clear: [ - 38, - 62, 36, 60 ], stand: [ - 3, 149 ] },
-	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], stand: [ - 70, - 37, - 6, 0 ], open: 12 },
+	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], low: [ 260, 5 ], stand: [ - 70, - 37, - 6, 0 ], open: 12 },
 	// Italy, Spain and Portugal (europe_south.py).
 	{ id: 'florence-duomo', lat: 43.773123, lon: 11.256576, reach: 78, heading: 1.5, size: [ 97, 156 ], clear: [ - 46, - 74, 46, 76 ], stand: [ - 46, - 203 ] },
 	{ id: 'giottos-campanile', lat: 43.772851, lon: 11.255697, reach: 8, heading: 2, size: [ 16, 16 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 19, - 199 ] },
@@ -168,7 +169,7 @@ export const ICON_PLACES = [
 	// More of them (europe_west.py).
 	{ id: 'san-marco', lat: 45.434573, lon: 12.339884, reach: 46, heading: 73, size: [ 92, 64 ], clear: [ - 46, - 27, 30, 33 ], stand: [ - 150, 0 ] },
 	{ id: 'doges-palace', lat: 45.434211, lon: 12.340244, reach: 74, heading: 76.5, size: [ 79, 148 ], clear: [ - 40, - 74, 41, 74 ], stand: [ - 67, - 5, - 34, 36 ] },
-	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 30, - 79 ], open: 24 },
+	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 36, - 122, - 6, - 30 ], open: 24 },
 	{ id: 'st-stephens-basilica', lat: 47.500814, lon: 19.054025, reach: 46, heading: 81, size: [ 90, 62 ], clear: [ - 45, - 32, 46, 32 ], stand: [ - 189, - 2 ] },
 	{ id: 'vienna-opera', lat: 48.203248, lon: 16.369108, reach: 61, heading: 18.5, size: [ 122, 100 ], clear: [ - 61, - 50, 61, 50 ], stand: [ - 95, 62 ] },
 	{ id: 'riesenrad', lat: 48.216682, lon: 16.395865, reach: 36, heading: 12.5, size: [ 74, 30 ], clear: [ - 34, - 16, 40, 20 ], stand: [ 77, - 155 ], open: 20 },
@@ -185,7 +186,7 @@ export const ICON_PLACES = [
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
 	// (Seen from the next one down the river, Santa Trinita.)
 	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 46, - 135, 0, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
-	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 4 ], deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
+	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 12 ], open: 18, deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
 	{ id: 'magere-brug', lat: 52.363582, lon: 4.902357, far: 90, reach: 16, heading: 72.8, size: [ 78, 8 ], clear: [ - 38, - 5, 38, 5 ], stand: [ - 68, 0 ], open: 10, deck: [ 38, 4.2, 6, 1.8, 1.8 ], way: 4.8 },
 ];
 

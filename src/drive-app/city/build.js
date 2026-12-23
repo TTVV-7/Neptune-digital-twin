@@ -1227,7 +1227,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				// Railings.
 				const up = ( c, by ) => [ c[ 0 ], c[ 1 ] + by, c[ 2 ] ];
 				// (None across another deck at the same height: two carriageways side by side, or a slip road
-				// joining. A footway beside the road keeps the road's own railing between them.)
+				// joining, a hand's breadth between them or none. A footway beside the road keeps the road's own railing between them.)
 				for ( const [ from, to ] of [ [ c0, c3 ], [ c1, c2 ] ] ) {
 
 					const pieces = Math.max( 1, Math.ceil( length / 2 ) ), mix = t => from.map( ( v, k ) => v + ( to[ k ] - v ) * t );
@@ -1235,7 +1235,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( let k = 0; k <= pieces; k ++ ) {
 
 						const m = mix( ( k + 0.5 ) / pieces );
-						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path' } ) ) continue;
+						if ( k < pieces && ! others.on( - m[ 0 ], m[ 2 ], m[ 1 ] - lift, roadNumber - 1, { path: kind === 'path', inset: kind === 'path' ? 0.25 : - 0.35 } ) ) continue;
 						if ( k > start && kind === 'path' ) { const p0 = mix( start / pieces ), p1 = mix( k / pieces ); decks.quad( p0, p1, up( p1, 0.9 ), up( p0, 0.9 ) ); }
 						else if ( k > start ) {
 

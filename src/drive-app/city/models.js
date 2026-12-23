@@ -279,6 +279,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 	const { kinds } = models, hand = drivesOn( city?.origin );
 	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
+	// (Where a drive begins: no car stands parked there.)
+	const begins = ( city?.starts ?? [] ).map( start => start.at ).filter( Array.isArray );
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
@@ -561,7 +563,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					const on = strip ? strip.way > 0 : side * hand > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
 					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
-					if ( buses.some( bus => Math.hypot( bus.e - x, bus.n - y ) < 9.5 ) ) continue;
+					if ( buses.some( bus => Math.hypot( bus.e - x, bus.n - y ) < 9.5 ) || begins.some( spot => Math.hypot( spot[ 0 ] - x, spot[ 1 ] - y ) < 9.5 ) ) continue;
 					atCurb( x, y, way, pitch, size, hex );
 
 				}

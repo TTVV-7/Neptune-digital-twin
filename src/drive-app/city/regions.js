@@ -320,6 +320,7 @@ for ( const [ name, like, own ] of [
 	[ 'vienna', 'central', { bank: 5, even: 60, clearance: 8 } ],
 	[ 'berlin', 'central', { bank: 3, even: 60, clearance: 6 } ],
 	[ 'florence', 'italy', { bank: 7, even: 60, clearance: 9.5 } ],
+	[ 'milan', 'italy', { even: 60 } ],
 	[ 'venice', 'italy', { canals: true, bank: 1, even: 60, clearance: 4.5, hump: 0.8, footway: 0.5, carless: true } ],
 ] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
 
@@ -354,6 +355,7 @@ const CITIES = [
 	[ 'vienna', [ [ 48.21, 16.37, 8 ] ] ],
 	[ 'berlin', [ [ 52.517, 13.38, 11 ] ] ],
 	[ 'florence', [ [ 43.771, 11.254, 4 ] ] ],
+	[ 'milan', [ [ 45.466, 9.187, 8 ] ] ],
 	[ 'venice', [ [ 45.437, 12.333, 3.5 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
