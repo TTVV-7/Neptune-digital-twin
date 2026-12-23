@@ -145,7 +145,7 @@ export class CityMap extends EventDispatcher {
 		const progress = ( share, label ) => this.say( share * 0.45, label );
 		let map, shapes;
 		const make = () => { const making = makePlace( place, progress, lookOf ); shapes = making.shapes; return making.map; };
-		map = await make().catch( error => { if ( error.noWorker ) throw error; return make(); } ).catch( error => {
+		map = await make().catch( error => { if ( error.noWorker || error.message === 'stopped' ) throw error; return make(); } ).catch( error => {
 
 			if ( ! error.noWorker ) throw error;
 			shapes = null;
@@ -158,7 +158,7 @@ export class CityMap extends EventDispatcher {
 		openCityKit( city );
 		if ( GROUND ) await loadGround();
 		this.say( 0.5, 'Raising the buildings' );
-		const made = await Promise.resolve( shapes ).catch( error => { console.warn( 'City map: shaping it on the page', error?.message ?? error ); return null; } );
+		const made = await Promise.resolve( shapes ).catch( error => { console.warn( 'City map: shaping it on the page', error?.message ?? error ); if ( this.lite ) stopMaking(); return null; } );
 		const pause = async () => { await breath(); return true; };
 		const built = made ? await slowly( raiseParts( city, made, { look, sea: true } ), { pause } ) : buildCity( city, { look } );
 		this.built = built;

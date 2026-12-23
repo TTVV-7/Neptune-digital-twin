@@ -710,9 +710,19 @@ test( 'the dashboard signed in: the plan with its views, and projects that open 
 	await page.waitForFunction( () => window.twin?.models?.entries.some( e => e.library === 'traffic-cone' ), null, { timeout: 30000 } );
 	assert.equal( await page.evaluate( () => window.twin.SITE.lat ), 43.6426 );
 	assert.equal( await page.evaluate( () => document.querySelector( '.site-picker .site-home' ).getAttribute( 'href' ) ), '/build/' );
-	await page.goto( `${ server.base }/build/` );
-	await page.waitForSelector( 'body[data-loaded]' );
-	assert.equal( await page.evaluate( () => document.querySelector( '.meter-value' ).textContent ), '1 / 15', 'opening the editor took a view' );
+	// On our city model it takes none of the plan's map views; on Google's map, one.
+	const views = async () => {
+
+		await page.goto( `${ server.base }/build/` );
+		await page.waitForSelector( 'body[data-loaded]' );
+		return page.evaluate( () => document.querySelector( '.meter-value' ).textContent );
+
+	};
+	const editor = page.url();
+	assert.equal( await views(), '0 / 15', 'our own city takes no view' );
+	await page.goto( `${ editor }${ editor.includes( '?' ) ? '&' : '?' }map=google` );
+	await page.waitForFunction( () => window.twin?.models?.entries.some( e => e.library === 'traffic-cone' ), null, { timeout: 30000 } );
+	assert.equal( await views(), '1 / 15', 'Google\'s map took one' );
 
 } );
 

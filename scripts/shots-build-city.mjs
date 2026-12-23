@@ -2,12 +2,14 @@
 //   node scripts/shots-build-city.mjs <out folder> <lat,lon> [name] [scene file]
 // The view from the start, from the street and from above. A scene file (an ES module) default-exports
 // async ( page, shoot, settle ) => { ... } to take others. EXTRA=map=own for the address, SCALE=2, PORT.
+// BUILT=1 for the finished site in dist-drive instead of the source.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const { chromium } = createRequire( import.meta.url )( 'playwright' );
@@ -16,9 +18,27 @@ const CACHE = process.env.CITY_TILE_CACHE ?? join( homedir(), '.cache', 'city-ti
 const [ , , out, at, name = 'build', scene ] = process.argv;
 mkdirSync( out, { recursive: true } );
 mkdirSync( CACHE, { recursive: true } );
-const vite = spawn( process.execPath, [ join( REPO, 'node_modules/vite/bin/vite.js' ), '--mode', 'worlddrive', '--port', String( PORT ), '--strictPort' ], { cwd: REPO, stdio: [ 'ignore', 'pipe', 'inherit' ] } );
-process.on( 'exit', () => vite.kill() );
-await new Promise( ( done, fail ) => { vite.stdout.on( 'data', d => String( d ).includes( String( PORT ) ) && done() ); vite.on( 'exit', () => fail( new Error( 'no dev server' ) ) ); } );
+const BUILT = !! process.env.BUILT;
+if ( BUILT ) {
+
+	const site = join( REPO, 'dist-drive' ), TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', wasm: 'application/wasm', glb: 'model/gltf-binary' };
+	await new Promise( up => createServer( ( req, res ) => {
+
+		let file = join( site, decodeURIComponent( new URL( req.url, 'http://localhost' ).pathname ) );
+		if ( file.startsWith( site ) && existsSync( file ) && statSync( file ).isDirectory() ) file = join( file, 'index.html' );
+		if ( ! file.startsWith( site ) || ! existsSync( file ) ) return res.writeHead( 404 ).end();
+		res.writeHead( 200, { 'Content-Type': TYPES[ extname( file ).slice( 1 ) ] ?? 'application/octet-stream' } ).end( readFileSync( file ) );
+
+	} ).listen( PORT, up ) );
+
+} else {
+
+	const vite = spawn( process.execPath, [ join( REPO, 'node_modules/vite/bin/vite.js' ), '--mode', 'worlddrive', '--port', String( PORT ), '--strictPort' ], { cwd: REPO, stdio: [ 'ignore', 'pipe', 'inherit' ] } );
+	process.on( 'exit', () => vite.kill() );
+	await new Promise( ( done, fail ) => { vite.stdout.on( 'data', d => String( d ).includes( String( PORT ) ) && done() ); vite.on( 'exit', () => fail( new Error( 'no dev server' ) ) ); } );
+
+}
+
 const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader' ] } );
 const page = await ( await browser.newContext( { viewport: { width: Number( process.env.W ) || 1280, height: Number( process.env.H ) || 720 }, deviceScaleFactor: Number( process.env.SCALE ) || 1 } ) ).newPage();
 page.setDefaultTimeout( 600000 );
@@ -62,7 +82,7 @@ const look = ( ...pose ) => page.evaluate( ( [ east, north, up, heading, pitch ]
 	controls.setPose( camera.position.clone().set( - east, up, north ), heading, pitch );
 
 }, pose );
-await page.goto( `http://localhost:${ PORT }/?at=${ at }&place=${ name }${ process.env.EXTRA ? `&${ process.env.EXTRA }` : '' }`, { timeout: 120000 } );
+await page.goto( `http://localhost:${ PORT }${ BUILT ? '/build/app' : '' }/?at=${ at }&place=${ name }${ process.env.EXTRA ? `&${ process.env.EXTRA }` : '' }`, { timeout: 120000 } );
 await page.waitForFunction( () => window.twin?.tiles?.root, null, { polling: 500 } );
 said( 'ground' );
 await page.evaluate( () => { if ( window.twin.tiles.loadProgress < 1 ) window.twin.tiles.group.visible = false; } );
