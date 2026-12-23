@@ -45,6 +45,15 @@ const DOORS = [ '#1f3a5a', '#7c1f24', '#1d1e20', '#2f5641', '#c9a23a', '#5a6f7a'
 const SHOPS = [ '#23272b', '#5a2a26', '#25443a', '#24364d', '#6b5a48', '#8b8f91', '#3a3532', '#7d3b2c' ];
 const SIGNS = [ '#c93a34', '#2f63a8', '#e0b13a', '#efeeea', '#2f8a5b', '#d9702e', '#444a50', '#e8e4da' ];
 
+// India's, the same in every city of it.
+const INDIAN = {
+	paint: {
+		india_flats: [ '#efd9a8', '#e9bf98', '#d9e0c8', '#e6b39a', '#c9d9dc', '#f0e6d0', '#e8cbb8', '#e3cb8f', '#d8cbb8', '#c4d4c4', '#f2ede2', '#d9c4a8' ], rough_brick: [ '#a35a42', '#b56a4c' ], haveli: [ '#d9b08c', '#e6cfa8', '#c98d6e', '#ead9bc', '#d6c3a4', '#cfa58a' ],
+		bombay_stone: [ '#c9b48c', '#b8a582', '#d6c6a4', '#a99a80', '#cdb794', '#b59a78' ], cp_white: [ '#f3f0e8', '#efeadf', '#f6f4ee' ], '*': [ '#efd9a8', '#e9bf98', '#d9e0c8', '#c9d9dc', '#f0e6d0', '#e8c5b8', '#d8cbb8', '#b9cfc0' ],
+	},
+	accents: [ '#2f7a8a', '#a8433a', '#d99a3a', '#3f7a55', '#5a3a62', '#e6dfd0', '#7a4a32', '#345a8a' ], roof: {}, typical: 10, dusty: true, signs: true, inTown: true, sheet: 'india-signs', also: [ 'india_trim', 'haveli' ], fronts: [ 'india_flats', 'haveli' ],
+};
+
 export const REGIONS = {
 	// Manhattan, Brooklyn and downtowns of the same age: masonry with cornices and setbacks, some glass.
 	nyc: {
@@ -226,8 +235,20 @@ export const REGIONS = {
 	},
 	// India and its neighbours: painted concrete flats, balconies, flat roofs lived on.
 	india: {
-		offices: [ 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'slabs', 'tower_white', 'slabs', 'pale' ], mid: [ 'pale', 'slabs', 'pale', 'stucco_apartments' ], low: [ 'pale', 'pale', 'stucco_apartments', 'rough_brick' ], shop: [ 'pale', 'pale', 'shophouse' ], house: [ 'pale', 'pale', 'rough_brick' ], brick: [ 'rough_brick' ], stone: [ 'pale', 'heritage_stone' ], glass: GLASS,
-		paint: { '*': [ '#efd9a8', '#e9bf98', '#d9e0c8', '#e6a98a', '#c9d9dc', '#f0e6d0', '#e8c5b8', '#e3c06f', '#d8cbb8', '#b9cfc0' ], rough_brick: [ '#a35a42', '#b56a4c' ] }, accents: [ '#2f7a8a', '#a8433a', '#d99a3a', '#3f7a55', '#5a3a62', '#e6dfd0', '#7a4a32', '#345a8a' ], roof: {}, typical: 10, dusty: true, signs: true, inTown: true,
+		offices: [ 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'india_flats', 'slabs', 'india_flats', 'tower_white' ], mid: [ 'india_flats', 'india_flats', 'slabs', 'stucco_apartments' ], low: [ 'india_flats', 'india_flats', 'india_flats', 'rough_brick' ], shop: [ 'india_flats' ], house: [ 'india_flats', 'india_flats', 'rough_brick' ], brick: [ 'rough_brick' ], stone: [ 'haveli', 'heritage_stone' ], glass: GLASS,
+		...INDIAN,
+	},
+	// Mumbai's island: the English city's stone arcades, a mile and more of thirties flats along Marine Drive, old lanes of shops under
+	// flats, and towers standing in all of it. What stands where: scripts/mumbai/hoods.mjs.
+	mumbai: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'tower_white', 'slabs', 'glass_fins', 'india_flats' ], mid: [ 'india_flats', 'india_flats', 'tower_white', 'slabs' ], low: [ 'india_flats' ], shop: [ 'india_flats' ], house: [ 'india_flats', 'india_flats', 'rough_brick' ], brick: [ 'rough_brick' ], stone: [ 'bombay_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		...INDIAN, typical: 14, even: 60, also: [ 'india_trim', 'bombay_stone', 'south_beach', 'miami_trim' ], fronts: [ 'india_flats', 'bombay_stone', 'south_beach' ],
+	},
+	// Delhi: the old walled city's stone balconies and shops, Connaught Place's white colonnades, the wide green streets south of it, and
+	// flats of four floors for miles round. What stands where: scripts/delhi/hoods.mjs.
+	delhi: {
+		offices: [ 'glass_blue', 'glass_banded', 'concrete_office', 'concrete_office' ], towers: [ 'concrete_office', 'slabs', 'glass_banded', 'india_flats' ], mid: [ 'india_flats', 'concrete_office', 'india_flats' ], low: [ 'india_flats' ], shop: [ 'india_flats' ], house: [ 'india_flats' ], brick: [ 'rough_brick' ], stone: [ 'haveli' ], glass: [ 'glass_blue', 'glass_banded' ],
+		...INDIAN, typical: 11, even: 60, also: [ 'india_trim', 'haveli', 'cp_white' ], fronts: [ 'india_flats', 'haveli', 'cp_white' ],
 	},
 	// Thailand to the Philippines, Singapore, Indonesia: shophouses, slab flats, tiled and tin roofs.
 	tropics: {
@@ -319,6 +340,9 @@ const CITIES = [
 	[ 'tokyo', [ [ 35.685, 139.745, 14 ] ] ],
 	// (Miami and Miami Beach, out to Coral Gables, Key Biscayne and Hialeah.)
 	[ 'miami', [ [ 25.785, - 80.205, 15 ] ] ],
+	// (Mumbai's island, up to Bandra and the airport; Delhi inside its ring roads, and out to Akshardham and the Qutub Minar.)
+	[ 'mumbai', [ [ 18.98, 72.835, 14 ] ] ],
+	[ 'delhi', [ [ 28.615, 77.22, 15 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between

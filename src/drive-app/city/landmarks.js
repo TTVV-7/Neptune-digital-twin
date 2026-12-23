@@ -38,6 +38,9 @@ export const ICONS = [
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
+	// Mumbai's and Delhi's (scripts/blender/india.py).
+	'akshardham', 'antilia', 'bmc-building', 'csmt', 'csmvs-museum', 'gateway-of-india', 'haji-ali', 'humayuns-tomb', 'india-gate', 'jama-masjid', 'lotus-temple', 'north-block',
+	'parliament-house', 'qutub-minar', 'rajabai-tower', 'rashtrapati-bhavan', 'red-fort', 'south-block', 'taj-mahal-palace',
 	// Miami's (scripts/blender/miami.py).
 	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
 	// London's (scripts/blender/london.py and london_more.py).

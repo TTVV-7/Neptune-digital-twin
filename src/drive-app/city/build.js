@@ -4,6 +4,7 @@ import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
 import { signsMaterial as miamiSigns } from './miami-signs.js';
+import { signsMaterial as indiaSigns } from './india-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
@@ -390,7 +391,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
@@ -2296,7 +2297,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// (How the line of the street turns at each end, where the next wall's on it too.)
 				const along = Math.atan2( b.y - a.y, b.x - a.x ), turnTo = ( j, way ) => { if ( ! fronts.has( j ) ) return null; const c = p[ j ], d = p[ ( j + 1 ) % p.length ], t = ( Math.atan2( d.y - c.y, d.x - c.x ) - along ) * way; return Math.atan2( Math.sin( t ), Math.cos( t ) ); };
 				const turns = [ turnTo( ( i + p.length - 1 ) % p.length, - 1 ), turnTo( ( i + 1 ) % p.length, 1 ) ];
-				const yard = raiseFront( { walls, plain, iron, signs, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const yard = raiseFront( { walls, plain, iron, signs, sheet: part?.sheet, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
 				continue;
