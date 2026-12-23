@@ -21,7 +21,7 @@ give( 'metal', 8, [ 'Parked truck' ] );
 give( 'metal', 5, [ 'Car', 'Parked car' ] );
 give( 'metal', 3, [ 'Forklift', 'Dumpster', 'Billboard', 'Bus shelter', 'Motorbike' ] );
 give( 'metal', 2, [ 'Street lamp', 'Traffic light', 'Lamp', 'Flagpole', 'Gas pump', 'Price sign', 'Power box', 'Drinks machine', 'Bus stop', 'Swing set', 'Slide', 'Phone box', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Metro entrance', 'Drinking fountain', 'Subway entrance', 'Parked bicycles' ] );
-give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack', 'Café chair', 'Ice chest', 'Iron fence', 'Trash cans', 'Canopy', 'Litter basket', 'Parked bike', 'Litter bin', 'Wheelie bins', 'Corner mirror' ] );
+give( 'metal', 1, [ 'Bin', 'News box', 'Post box', 'Mail box', 'Hydrant', 'Stop sign', 'Parking meter', 'Bike rack', 'Bike share dock', 'Scooters', 'Railing', 'Railings', 'Patio rail', 'Street sign', 'Steam stack', 'Café chair', 'Ice chest', 'Iron fence', 'Trash cans', 'Canopy', 'Litter basket', 'Parked bike', 'Litter bin', 'Wheelie bins', 'Corner mirror', 'Newspaper boxes', 'Parked scooters' ] );
 give( 'stone', 6, [ 'Through a building' ] );
 give( 'stone', 4, [ 'Wall smashed' ] );
 give( 'stone', 2, [ 'Stone bench' ] );

@@ -8,7 +8,7 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
-// flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
+// as: another's model, for one of several alike. flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
@@ -75,7 +75,7 @@ export const ICON_PLACES = [
 	{ id: 'cocoon-tower', lat: 35.691594, lon: 139.696941, far: 240, reach: 26, heading: 0, size: [ 48, 48 ], clear: [ - 16, - 16, 16, 16 ] },
 	{ id: 'docomo-yoyogi', lat: 35.684397, lon: 139.703118, far: 280, reach: 26, heading: 168.5, size: [ 42, 36 ], clear: [ - 14, - 14, 14, 14 ] },
 	{ id: 'shibuya-109', lat: 35.65959, lon: 139.698716, far: 90, reach: 32, heading: 72.4, size: [ 58, 48 ], clear: [ - 18, - 20, 30, 18 ] },
-	{ id: 'wako', lat: 35.671645, lon: 139.765023, far: 70, reach: 22, heading: 131.4, size: [ 34, 30 ], clear: [ - 12, - 12, 14, 12 ] },
+	{ id: 'wako', lat: 35.671645, lon: 139.765023, far: 70, reach: 22, heading: 131.4, size: [ 34, 30 ], clear: [ - 12, - 12, 14, 12 ], stand: [ 50, - 4 ], open: 14 },
 	{ id: 'kabukiza', lat: 35.669632, lon: 139.767979, far: 90, reach: 56, heading: 135.3, size: [ 84, 82 ], clear: [ - 34, - 42, 36, 30 ] },
 	{ id: 'diet', lat: 35.675892, lon: 139.744859, far: 190, reach: 110, heading: 77.3, size: [ 92, 208 ], clear: [ - 46, - 100, 46, 100 ], stand: [ 230, 0 ], open: 24 },
 	{ id: 'budokan', lat: 35.693358, lon: 139.749869, far: 150, reach: 56, heading: 0, size: [ 108, 108 ], clear: [ - 40, - 40, 40, 40 ], flat: true },
@@ -86,6 +86,42 @@ export const ICON_PLACES = [
 	{ id: 'super-dry-hall', lat: 35.709834, lon: 139.800321, far: 150, reach: 22, heading: 34.9, size: [ 40, 26 ], clear: [ - 10, - 8, 10, 8 ] },
 	{ id: 'fuji-tv', lat: 35.626767, lon: 139.774408, far: 280, reach: 125, heading: 56.5, size: [ 216, 66 ], clear: [ - 126, - 34, 106, 30 ] },
 	{ id: 'big-sight', lat: 35.629785, lon: 139.794071, far: 170, reach: 68, heading: 0, size: [ 130, 130 ], clear: [ - 44, - 44, 44, 44 ], flat: true },
+	// Miami (models: scripts/blender/miami.py).
+	{ id: 'colony-hotel', lat: 25.77747, lon: - 80.131593, reach: 24, heading: 101, size: [ 46, 14 ], clear: [ - 14, - 5, 16, 5 ], stand: [ 31, - 34, 17, 0 ], open: 6 },
+	{ id: 'breakwater-hotel', lat: 25.779962, lon: - 80.131053, reach: 24, heading: 101, size: [ 46, 26 ], clear: [ - 14, - 9, 16, 9 ], stand: [ 31, - 36, 17, 0 ], open: 6 },
+	{ id: 'villa-casuarina', lat: 25.782009, lon: - 80.130632, reach: 24, heading: 101, size: [ 42, 26 ], clear: [ - 15, - 11, 17, 11 ], stand: [ 33, - 38, 14, 0 ], open: 6 },
+	{ id: 'carlyle-hotel', lat: 25.783775, lon: - 80.130278, reach: 26, heading: 97, size: [ 48, 24 ], clear: [ - 14, - 10, 16, 10 ], stand: [ 31, 50, 17, 0 ], open: 6 },
+	{ id: 'fontainebleau', lat: 25.817987, lon: - 80.12205, reach: 120, heading: 98, size: [ 150, 180 ], clear: [ - 80, - 112, 84, 76 ], stand: [ - 107, - 100, - 45, 0 ], open: 14, flat: true },
+	{ id: 'freedom-tower', lat: 25.780292, lon: - 80.189713, far: 150, reach: 34, heading: 88, size: [ 54, 36 ], clear: [ - 26, - 17, 27, 17 ], stand: [ 29, - 84, 15, 0 ], open: 14 },
+	{ id: 'miami-tower', lat: 25.77227, lon: - 80.191526, far: 280, reach: 34, heading: 87, size: [ 56, 56 ], clear: [ - 24, - 24, 24, 24 ] },
+	{ id: 'kaseya-center', lat: 25.781362, lon: - 80.187945, reach: 80, heading: 58, size: [ 150, 140 ], clear: [ - 60, - 56, 60, 56 ], stand: [ - 150, - 90 ], open: 14, flat: true },
+	{ id: 'one-thousand-museum', lat: 25.784225, lon: - 80.190147, far: 300, reach: 38, heading: 87, size: [ 64, 50 ], clear: [ - 28, - 22, 28, 22 ] },
+	{ id: 'miami-courthouse', lat: 25.774586, lon: - 80.195136, far: 200, reach: 38, heading: 179, size: [ 60, 54 ], clear: [ - 22, - 22, 22, 22 ], stand: [ 54, - 100, 0, 0 ] },
+	{ id: 'perez-museum', lat: 25.786026, lon: - 80.186261, far: 130, reach: 60, heading: 65, size: [ 114, 72 ], clear: [ - 200, - 46, 60, 46 ], flat: true },
+	{ id: 'bayside-wheel', lat: 25.77807, lon: - 80.1839, reach: 26, heading: 60, size: [ 22, 30 ], clear: [ - 12, - 20, 12, 20 ], stand: [ - 60, 55 ], open: 14, flat: true },
+	{ id: 'lincoln-road-garage', lat: 25.790809, lon: - 80.140819, reach: 34, heading: 0, size: [ 46, 52 ], clear: [ - 20, - 22, 20, 22 ], stand: [ - 38, - 56, 0, 0 ], open: 8 },
+	{ id: 'loandepot-park', lat: 25.778064, lon: - 80.219789, reach: 130, heading: 0, size: [ 200, 240 ], clear: [ - 90, - 100, 90, 100 ], stand: [ 20, 165 ], open: 16, flat: true },
+	{ id: 'vizcaya', lat: 25.744378, lon: - 80.210489, reach: 34, heading: 143, size: [ 44, 52 ], clear: [ - 22, - 24, 22, 24 ], stand: [ 46, - 14, 8, 0 ], open: 14, flat: true },
+	{ id: 'biltmore-hotel', lat: 25.740705, lon: - 80.278531, reach: 85, heading: 0, size: [ 70, 156 ], clear: [ - 44, - 60, 40, 74 ], stand: [ 120, - 29, 0, 0 ], open: 16 },
+	{ id: 'cruise-ship', lat: 25.778783, lon: - 80.173796, reach: 0, heading: 115.5, size: [ 300, 38 ], clear: [ - 150, - 12, 150, 12 ] },
+	{ id: 'cruise-ship-2', as: 'cruise-ship', lat: 25.77623, lon: - 80.16791, reach: 0, heading: 115.5, size: [ 300, 38 ], clear: [ - 150, - 12, 150, 12 ] },
+	// (The lifeguards' huts along the beach.)
+	{ id: 'lifeguard-tower', lat: 25.783829, lon: - 80.127878, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-2', as: 'lifeguard-tower', lat: 25.776098, lon: - 80.129321, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-3', as: 'lifeguard-tower', lat: 25.777975, lon: - 80.128741, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-4', as: 'lifeguard-tower', lat: 25.780151, lon: - 80.128328, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-5', as: 'lifeguard-tower', lat: 25.782252, lon: - 80.128092, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-6', as: 'lifeguard-tower', lat: 25.785604, lon: - 80.127561, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-7', as: 'lifeguard-tower', lat: 25.787686, lon: - 80.127363, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-8', as: 'lifeguard-tower', lat: 25.790754, lon: - 80.12676, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-9', as: 'lifeguard-tower', lat: 25.792392, lon: - 80.126532, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-10', as: 'lifeguard-tower', lat: 25.795814, lon: - 80.125892, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-11', as: 'lifeguard-tower', lat: 25.799488, lon: - 80.125102, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-12', as: 'lifeguard-tower', lat: 25.802322, lon: - 80.124619, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-13', as: 'lifeguard-tower', lat: 25.80538, lon: - 80.122623, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-14', as: 'lifeguard-tower', lat: 25.812896, lon: - 80.121374, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-15', as: 'lifeguard-tower', lat: 25.815615, lon: - 80.12116, reach: 5, heading: 100, size: [ 7, 6 ] },
+	{ id: 'lifeguard-tower-16', as: 'lifeguard-tower', lat: 25.819937, lon: - 80.1208, reach: 5, heading: 100, size: [ 7, 6 ] },
 ];
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
@@ -141,7 +177,7 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
 			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;

@@ -21,7 +21,7 @@ from vancouver import block, glass, middle, oblong, scaled, wall  # noqa: E402
 # Letters as strokes on a square one wide and one high.
 GLYPHS = {
     "A": [[(0, 0), (0.5, 1), (1, 0)], [(0.2, 0.36), (0.8, 0.36)]], "B": [[(0, 0), (0, 1), (0.75, 0.95), (0.85, 0.75), (0.7, 0.53), (0, 0.52)], [(0.7, 0.53), (1, 0.28), (0.8, 0.02), (0, 0)]],
-    "C": [[(1, 0.85), (0.7, 1), (0.25, 0.95), (0, 0.5), (0.25, 0.05), (0.7, 0), (1, 0.15)]], "E": [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, 0.52), (0.8, 0.52)]], "I": [[(0.5, 0), (0.5, 1)]],
+    "C": [[(1, 0.85), (0.7, 1), (0.25, 0.95), (0, 0.5), (0.25, 0.05), (0.7, 0), (1, 0.15)]], "E": [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, 0.52), (0.8, 0.52)]], "H": [[(0, 0), (0, 1)], [(1, 0), (1, 1)], [(0, 0.52), (1, 0.52)]], "I": [[(0.5, 0), (0.5, 1)]],
     "K": [[(0, 0), (0, 1)], [(1, 1), (0, 0.42)], [(0.3, 0.6), (1, 0)]], "L": [[(0, 1), (0, 0), (0.95, 0)]], "M": [[(0, 0), (0, 1), (0.5, 0.35), (1, 1), (1, 0)]], "N": [[(0, 0), (0, 1), (1, 0), (1, 1)]],
     "O": [[(0.5, 1), (0.1, 0.8), (0, 0.5), (0.1, 0.2), (0.5, 0), (0.9, 0.2), (1, 0.5), (0.9, 0.8), (0.5, 1)]], "R": [[(0, 0), (0, 1), (0.8, 0.95), (0.95, 0.74), (0.8, 0.5), (0, 0.48)], [(0.5, 0.48), (1, 0)]],
     "S": [[(0.95, 0.85), (0.5, 1), (0.08, 0.8), (0.3, 0.55), (0.75, 0.45), (0.95, 0.2), (0.5, 0), (0.05, 0.15)]], "T": [[(0, 1), (1, 1)], [(0.5, 1), (0.5, 0)]], "W": [[(0, 1), (0.25, 0), (0.5, 0.65), (0.75, 0), (1, 1)]],
@@ -118,7 +118,7 @@ def colony():
     k.box(blue, (2.1, top + 3.6, 0.9), (0, 0, 0.3), F)
     k.box(blue, (1.2, top + 4.6, 0.5), (0, 0, 0.3), F)
     k.box(trim, (5.6, 1.9, 0.5), (0, top - 0.9, 0.6), F)
-    write(k, tube, F, "COLONY", 0, 9.6, 1.12, 0.84, 0.085, True, 1.22)
+    write(k, tube, F, "HOTEL", 0, 8.7, 1.05, 0.84, 0.085, True, 1.24)
     write(k, tube, F, "COLONY", 0, top + 0.05, 1.05, 0.92, 0.075, False, 0.98)
     for s in (-1.0, 1.0):
         k.pipe(tube, [F(s, 4.6, 0.78), F(s, top + 3.4, 0.78)], 0.05, 4)
@@ -187,24 +187,30 @@ def breakwater():
     return k.node("breakwater-hotel", 5.0, 0.45, 14)
 
 
-def clay(k, m, pts4, ridge, y0, y1, over=0.6, rib=0.55):
-    """A hipped roof of clay barrels over an oblong ( x0, x1, z0, z1 ), its ridge along x for `ridge` m."""
+def clay(k, m, pts4, y0, y1, over=0.6, rib=0.6):
+    """A hipped roof of clay barrels over an oblong ( x0, x1, z0, z1 ), its ridge along the longer way, every barrel running straight up its slope."""
     x0, x1, z0, z1 = pts4
-    x0, x1, z0, z1 = x0 - over, x1 + over, z0 - over, z1 + over
-    cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, ridge / 2
-    for sgn in (-1, 1):
-        n = max(4, round((x1 - x0) / rib))
-        rows = []
-        for t in (0, 0.5, 1):
-            rows.append([(mix(mix(x0, x1, i / n), mix(cx - r, cx + r, i / n), t), mix(y0, y1, t) + (0.09 if i % 2 else 0), mix(cz + sgn * (z1 - z0) / 2, cz, t)) for i in range(n + 1)])
-        k.grid(m, rows, False, 60)
-        n = max(4, round((z1 - z0) / rib))
-        rows = []
-        for t in (0, 0.5, 1):
-            rows.append([(mix(cx + sgn * (x1 - x0) / 2, cx + sgn * r, t), mix(y0, y1, t) + (0.09 if i % 2 else 0), mix(mix(z0, z1, i / n), cz, t)) for i in range(n + 1)])
-        k.grid(m, rows, False, 60)
-    k.box(m, (x1 - x0, 0.22, z1 - z0), (cx, y0 - 0.24, cz))
+    cx, cz, a, b = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2 + over, (z1 - z0) / 2 + over
+    turned = b > a
+    if turned:
+        a, b = b, a
 
+    def at(s, y, d):
+        return (cx + d, y, cz + s) if turned else (cx + s, y, cz + d)
+    for long, half, far in ((True, a, b), (False, b, a)):
+        n = max(4, 2 * round(half / rib))
+        for sgn in (-1, 1):
+            low, high = [], []
+            for i in range(n + 1):
+                s = mix(-half, half, i / n)
+                t = min(1, (half - abs(s)) / b)
+                bump = 0.1 if i % 2 else 0
+                for row, q in ((low, 0), (high, t)):
+                    d = sgn * (far - b * q)
+                    row.append(at(s, mix(y0, y1, q) + bump, d) if long else at(d, mix(y0, y1, q) + bump, s))
+            k.grid(m, [low, high], False, 50)
+    for s, d, w, e in ((0, 0, 2 * a, 2 * b),):
+        k.box(m, (e, 0.22, w) if turned else (w, 0.22, e), (cx, y0 - 0.24, cz))
 
 def villa_casuarina():
     # The mansion on Ocean Drive: coral stone and cream stucco round a court, clay tiles, a great gate with gilded iron.
@@ -214,7 +220,7 @@ def villa_casuarina():
     for x0, x1, z0, z1, h in ((4.5, 16, -12, 9.5, 10.4), (-16, 4.5, -12, -4.5, 9.2), (-16, -9, -4.5, 12, 9.2)):
         block(k, cream, pane, oblong(x0, x1, z0, z1), 0.9, h, 3.1, 3.2, (0.27, 0.2), 0.3, None, 0)
         block(k, coral, None, oblong(x0 - 0.12, x1 + 0.12, z0 - 0.12, z1 + 0.12), 0, 0.9, lip=0)
-        clay(k, tile, (x0, x1, z0, z1), max(1.0, abs(x1 - x0) - abs(z1 - z0)) if x1 - x0 > z1 - z0 else 0.6, h + 0.2, h + 2.4)
+        clay(k, tile, (x0, x1, z0, z1), h + 0.2, h + 2.4)
     k.box(coral, (13.5, 0.4, 14), (-2.2, 0, 2.5))
     # The observatory's little round tower, over the court.
     k.turned(cream, [(2.4, 9), (2.4, 14.2), (2.7, 14.4), (2.7, 14.7)], 16, (-12.5, 0, -8))
@@ -469,7 +475,17 @@ def perez_museum():
     # The stairs down to the water, the width of the front.
     for i in range(12):
         k.box(conc, (0.5, 3.0 - i * 0.25, 44), (a + 0.25 + i * 0.5, 0, 0))
-    return k.node("perez-museum", 10.0, 0.42, 10)
+    # The science museum beside it: a car park under a deck, two long white blocks, the planetarium's ball and the great cone of the aquarium between them.
+    white, lit = plaster("frost", 0xE9EAE7), mat("mi_ball", 0xD9DDDD, 0.45, 0.2)
+    k.box(conc, (50, 3.4, 56), (-82, 0, 9))
+    block(k, white, pane, oblong(-205, -113, 14, 39), 0, 17, 7, 5.6, (0.1, 0.5), 0.6, None, 0.8)
+    block(k, white, pane, oblong(-196, -113, -34, -10), 0, 21, 7, 7, (0.1, 0.6), 0.6, None, 0.8)
+    block(k, conc, pane, oblong(-205, -113, -10, 14), 0, 7, 6, 7, (0.06, 0.12), 0.8, None, 0.4)
+    k.turned(white, [(6, 6), (7.5, 9), (15.5, 22), (15.5, 23.5), (14.2, 23.5), (13.6, 22.2), (0.1, 22.2)], 32, (-150, 0, 2))
+    k.ball(lit, 13.5, (-222, 14.5, -8), (1, 1, 1), 28, 18)
+    k.turned(conc, [(12, 0), (12, 6.5), (9, 8)], 24, (-222, 0, -8))
+    block(k, conc, pane, [(-205, 14), (-205, 41), (-223, 43), (-248, 24), (-240, 8)], 0, 6, 6, 6, (0.06, 0.12), 0.6, None, 0.4)
+    return k.node("perez-museum", 10.0, 0.42, 9)
 
 
 def bayside_wheel():
@@ -712,8 +728,8 @@ def vizcaya():
             x, z = sx * 15, sz * 18.4
             block(k, stucco, pane, oblong(x - 5.2, x + 5.2, z - 5.2, z + 5.2), 0.6, 17.4, 3.4, 5.6, (0.3, 0.26), 0.4, None, 0)
             k.band(coral, oblong(x - 5.2, x + 5.2, z - 5.2, z + 5.2), [(0, 11.6), (0.3, 11.8), (0.3, 12.2), (0, 12.4)])
-            clay(k, tile, (x - 5.2, x + 5.2, z - 5.2, z + 5.2), 0.3, 17.6, 20.8, 0.9)
-    clay(k, tile, (-17, 16, -13, 13), 9, 12.8, 16.2, 0.7)
+            clay(k, tile, (x - 5.2, x + 5.2, z - 5.2, z + 5.2), 17.6, 20.8, 0.9)
+    clay(k, tile, (-17, 16, -13, 13), 12.8, 16.2, 0.7)
     # The bay front's five arches.
     F = facing(16.2, 0, 1, 0)
     for i in range(5):
@@ -736,14 +752,9 @@ def biltmore():
     k = Kit()
     stucco, trim, tile, pane, dark = plaster("bil", 0xE9C9A0), plaster("biltrim", 0xF3E3C6), mat("mi_clay", 0xB4664A, 0.85), glass(0x4A5358), mat("mi_dark", 0x332E28, 0.9)
     for x0, x1, z0, z1, h in ((-10, 10, -62, -14, 30), (-10, 10, 14, 62, 30), (-12, 12, -14, 14, 42), (-34, 34, -78, -60, 20), (-34, 34, 60, 78, 20)):
-        block(k, stucco, pane, oblong(x0, x1, z0, z1), 0, h, 3.8, 3.9, (0.28, 0.24), 0.4, None, 0)
+        block(k, stucco, pane, oblong(x0, x1, z0, z1), 0, h, 5.0, 5.0, (0.3, 0.26), 0.35, None, 0)
         k.band(trim, oblong(x0, x1, z0, z1), [(0, h - 1), (0.5, h - 0.5), (0.5, h + 0.1), (0, h + 0.1)])
-        if x1 - x0 > z1 - z0:
-            clay(k, tile, (x0, x1, z0, z1), x1 - x0 - 18, h + 0.3, h + 5, 0.8, 0.9)
-        else:
-            m = k.mark()
-            clay(k, tile, (z0, z1, x0, x1), z1 - z0 - 16, h + 0.3, h + 5, 0.8, 0.9)
-            k.bent(m, lambda x, y, z: (z, y, x))
+        clay(k, tile, (x0, x1, z0, z1), h + 0.3, h + 5, 0.8, 1.0)
     y = 42
     for r, h in ((8.4, 26), (6.2, 11)):
         block(k, stucco, pane, oblong(-r, r, -r, r), y, y + h, 3.4, 4.3, (0.3, 0.28), 0.4, trim, 1.2)

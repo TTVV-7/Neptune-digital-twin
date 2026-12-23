@@ -8,6 +8,7 @@
 
 import { planTokyo } from './tokyo-plan.js';
 import { planParis } from './paris-plan.js';
+import { planMiami } from './miami-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75 };
@@ -25,6 +26,8 @@ export const KERBS = {
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
 	// (tokyo-plan.js's.)
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
+	// (miami-plan.js's.)
+	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */

@@ -35,6 +35,8 @@ const ICONS = [
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
 	// Tokyo's (scripts/blender/tokyo.py).
 	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
+	// Miami's (scripts/blender/miami.py).
+	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
 ];
 const loading = {};
 
@@ -43,7 +45,7 @@ export async function loadLandmarks( city ) {
 	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
 	const landmarks = city?.landmarks ?? [];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
-	for ( const { id, code } of landmarks ) if ( code && ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	for ( const id of new Set( landmarks.filter( l => l.code ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
 		console.warn( 'City Drive: no', url, err );
@@ -65,8 +67,8 @@ export function buildLandmarks( city, models, { at } ) {
 	for ( const landmark of city.landmarks ?? [] ) {
 
 		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
-		const model = models[ landmark.code ? landmark.id : landmark.id.replace( /-/g, '_' ) ];
-		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.id ) : null );
+		const model = models[ landmark.code ? landmark.as ?? landmark.id : landmark.id.replace( /-/g, '_' ) ];
+		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
 		if ( ! copy ) continue;
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;

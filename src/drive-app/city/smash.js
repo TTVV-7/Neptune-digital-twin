@@ -145,6 +145,11 @@ export const SMASH = {
 	'ny-chari': [ 'Parked bicycles', 40, 0.9, 0.03 ],
 	'ny-charib': [ 'Parked bicycles', 40, 0.8, 0.03 ],
 	'ny-chika': [ 'Subway entrance', 100, 0.9, 0.1 ],
+	// Miami's (miami-kit.js).
+	'ny-parasol': [ 'Café table', 40, 1, 0.02 ],
+	'ny-racks': [ 'Newspaper boxes', 40, 0.9, 0.03 ],
+	'ny-vespas': [ 'Parked scooters', 60, 1.2, 0.05 ],
+	'ny-valet': [ 'Valet stand', 60, 0.6, 0.03 ],
 	shelter: [ 'Bus shelter', 70, 1.4, 0.08 ],
 	car: [ 'Parked car', 100, 1, 0.4 ],
 	truck: [ 'Parked truck', 200, 1.3, 0.65 ],
