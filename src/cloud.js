@@ -5,6 +5,7 @@ import { button, createLayoutsDialog, el } from './cloud-dialog.js';
 import { createPremium } from './premium.js';
 import { agreeNote, BUILD_APP } from './product.js';
 import { blankOf, slopeParam } from './blank-site.js';
+import { MAP } from './map-choice.js';
 
 // Your account, when the site runs on its Cloudflare Worker (worker/index.js): sign in with
 // Google, save layouts to your account, open them on another computer, and share a read-only
@@ -65,7 +66,8 @@ async function fetchConfig() {
 	const view = new URL( window.location.href ).searchParams.get( 'view' );
 	if ( view ) url.searchParams.set( 'view', view );
 	// World Drive Build's blank site (blank-site.js) has no map: no 3D map view is taken for it.
-	if ( SITE.blank ) url.searchParams.set( 'blank', '1' );
+	// Nor for our own Vancouver (map-choice.js), which isn't Google's.
+	if ( SITE.blank || MAP === 'own' ) url.searchParams.set( 'blank', '1' );
 	try {
 
 		// Give a share link longer: without the server it can't be opened at all. World Drive Build

@@ -13,7 +13,8 @@ const _copy = new Mesh();
 // Walking, collisions and snapping cast several rays a frame. Without help each ray tests every
 // triangle of every tile or model it passes near (hundreds of thousands on Google tiles). This
 // gives each mesh a bounding volume hierarchy the first time a ray reaches it, so only the
-// meshes the player actually walks near pay the cost of building one.
+// meshes the player actually walks near pay the cost of building one. Building one shuffles the
+// geometry's triangles, unless its mesh's userData.keepOrder says something is looked up by their order.
 export function useFastRaycast( root ) {
 
 	root.traverse( object => {
@@ -150,7 +151,7 @@ function lazyBvhRaycast( raycaster, intersects ) {
 
 		}
 
-		computeBoundsTree.call( geometry );
+		computeBoundsTree.call( geometry, { indirect: !! this.userData.keepOrder } );
 		geometry.userData.bvhVersion = position.version;
 
 	}
