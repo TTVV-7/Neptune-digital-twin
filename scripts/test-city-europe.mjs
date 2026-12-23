@@ -14,6 +14,7 @@ const { buildCity } = await import( '../src/drive-app/city/build.js' );
 const { deckLevel, ICON_PLACES } = await import( '../src/drive-app/city/icon-places.js' );
 const { TOPS } = await import( '../src/drive-app/city/lamp-posts.js' );
 const { KINDS, kindOf } = await import( '../src/drive-app/city/laid-streets.js' );
+const { builtUp } = await import( '../src/drive-app/city/pavement.js' );
 const { carless, regionAt, REGIONS, regionStyles } = await import( '../src/drive-app/city/regions.js' );
 const { CHARACTER, characterOf } = await import( '../src/drive-app/city/street-character.js' );
 
@@ -145,5 +146,18 @@ test( 'Vienna\'s, Barcelona\'s and Amsterdam\'s fronts are built out from the wa
 		assert.ok( points( homes ) < 40000, `${ style }: ${ points( homes ) } points` );
 
 	}
+
+} );
+
+test( 'a palace\'s parade ground is paved, and the garden behind it isn\'t', () => {
+
+	const n = 41, ground = { columns: n, rows: n, spacing: 10, west: - 200, north: 200, heights: new Float32Array( n * n ) };
+	const town = ( id, heading ) => { const made = builtUp( ground, [], [ { id, at: [ 0, 0 ], heading } ] ).town; return ( e, north ) => made[ Math.round( ( 200 - north ) / 10 ) * n + Math.round( ( e + 200 ) / 10 ) ]; };
+	const madrid = town( 'palacio-real', 90 ), turned = town( 'palacio-real', 0 );
+	assert.ok( madrid( - 80, 0 ) === 1 && madrid( - 80, 50 ) === 1 && ! madrid( 80, 0 ), 'west of it, facing east' );
+	assert.ok( turned( 0, - 80 ) === 1 && ! turned( 0, 80 ), 'south of it, facing north' );
+	// (Most are paved all round.)
+	const paris = town( 'arc-de-triomphe', 30 );
+	assert.ok( [ [ 70, 0 ], [ - 70, 0 ], [ 0, 70 ], [ 0, - 70 ] ].every( q => paris( ...q ) === 1 ) );
 
 } );

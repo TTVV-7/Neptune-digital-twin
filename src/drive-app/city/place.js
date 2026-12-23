@@ -1,6 +1,6 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
-import { ICON_PLACES, deckLevel, ownAxes, partOf, standOf, viewOf } from './icon-places.js';
+import { ICON_PLACES, deckLevel, ownAxes, partOf, standOf, throughArch, viewOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -738,6 +738,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( region === 'paris' && ! part && ! wall && area < 80 && top - floor > 13 ) { look.style = 'plain'; look.colour = '#d8ccb2'; look.pitched = null; }
 			// (And in any old town of Europe's: a church's tower or a gate's, not a block of flats.)
 			else if ( european( region ) && region !== 'london' && ( ! wall || top - floor > 32 ) && area < 170 && top - floor > 20 && top - floor > 2.2 * Math.sqrt( area ) && /^(glass|tower|slabs|balcony|concrete|ribbon|mies)/.test( look.style ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cbbd9d', '#bbae92', '#d4c8ad' ][ hash( String( whose ) ) % 3 ]; look.pitched = null; }
+			// (Little and by itself beside one of its great buildings: a lodge or a ticket office of the same stone, not a cottage.)
+			else if ( european( region ) && look.house && ! part && ! wall && area < 200 && top < 8.5 && landmarks.some( icon => Math.hypot( ring[ 0 ][ 0 ] - icon.e, ring[ 0 ][ 1 ] - icon.n ) < 90 + Math.max( ...icon.size ?? [ 60 ] ) / 2 ) ) { look.style = 'plain'; look.colour = hex( p.facade_color ) ?? [ '#cfc4a8', '#c4bca8', '#d6cdb6' ][ h % 3 ]; look.pitched = [ 'hipped', 0.42, '#6a6f73' ]; look.house = false; top = floor + Math.min( top - floor, 4.4 ); }
 			const tints = TINTS[ look.style ];
 			const fill = look.colour ?? hex( p.facade_color ) ?? ( tints ? tints[ h % tints.length ] : ( top > 40 ? TALL : LOW )[ h % ( top > 40 ? TALL : LOW ).length ] );
 			// (Its glass, and its floors as many as it has.)
@@ -1327,7 +1329,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( aloft && ! raised ) endings.push( line[ 0 ], line[ line.length - 1 ] );
 			if ( flags ? flags.tunnel : share( own, 'is_tunnel' ) > 0.3 ) { tunnels.push( { line, kind: 'rail', level: - ( levelOf( p, flags?.mid ?? 0.5 ) ?? - 1 ), name: nameOf( p ), metro: kind === 'subway' || kind === 'light_rail' } ); continue; }
 			if ( raised ) { if ( aloft && ( kind === 'subway' || kind === 'light_rail' ) ) above.push( { line, level: levelOf( p, flags?.mid ?? 0.5 ) ?? 2 } ); continue; }
-			net.push( { line, deck: false, level: 0, path: false, rail: true, width: 3 } );
+			net.push( { line, deck: false, level: 0, path: false, rail: true, tram: kind === 'tram', width: 3 } );
 			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) ( kind === 'tram' ? trams : rails ).push( dm( piece ) );
 			continue;
 
@@ -1344,7 +1346,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// A tunnel (most of it flagged so): through the hill, straight from portal to portal.
 		// (A footway through a landmark's own arch is a tunnel to the map too: the Arc du Carrousel's three were
 		// dug under it, with ramps down to them.)
-		const tunnel = ( flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5 ) && ! ( path && icons.some( icon => icon.clear && line.every( q => { const [ x, z ] = ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ), [ x0, z0, x1, z1 ] = icon.clear; return x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3; } ) ) );
+		const tunnel = ( flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5 ) && ! ( path && icons.some( icon => throughArch( icon, line.map( q => [ q[ 0 ] - icon.e, q[ 1 ] - icon.n ] ) ) ) );
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;

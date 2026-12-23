@@ -201,3 +201,13 @@ test( 'a bridge\'s pylons stand on a block no higher than where they start', () 
 	assert.equal( rest( {} ), 89 );
 
 } );
+
+test( 'a tram\'s rails that wander off the bridge they run on aren\'t a railway under it', () => {
+
+	const streets = [ way( [ [ - 200, 0 ], [ - 40, 0 ] ] ), bridge( [ [ - 40, 0 ], [ 40, 0 ] ] ), way( [ [ 40, 0 ], [ 200, 0 ] ] ) ];
+	const over = rails => { const { heights } = deckHeights( [ ...streets, way( rails[ 0 ], { rail: true, width: 3, ...rails[ 1 ] } ) ], flat ); return Math.max( ...heights[ 1 ]?.y ?? [ 5 ] ) - 5; };
+	assert.ok( over( [ [ [ - 60, 3 ], [ 60, - 3 ] ], { tram: true } ] ) < 2.5, 'along it' );
+	assert.ok( over( [ [ [ 0, - 60 ], [ 0, 60 ] ], { tram: true } ] ) > 5, 'a tram that does go under' );
+	assert.ok( over( [ [ [ - 60, 3 ], [ 60, - 3 ] ], {} ] ) > 5, 'a railway, however long it takes to' );
+
+} );

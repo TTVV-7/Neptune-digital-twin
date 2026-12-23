@@ -20,7 +20,7 @@ const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to 
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water, most: how high any there is over it } ]
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, tram: rails in a street, width, rise: its known height over the water, most: how high any there is over it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
  * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
@@ -210,6 +210,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			if ( Math.abs( det ) < 1e-6 ) continue;
 			const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
 			if ( t < 0 || t > 1 || s < 0 || s > 1 ) continue;
+			// (A tram's rails that wander over the edge of the bridge they run on, or off its end, aren't a railway under it.)
+			if ( q.c.way.tram && ! p.c.way.rail && Math.abs( det ) < 0.5 * Math.hypot( ux, uy ) * Math.hypot( vx, vy ) ) continue;
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
 			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };

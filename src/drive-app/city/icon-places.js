@@ -301,6 +301,15 @@ export function partOf( icon, dx, dy, area = 0 ) {
 
 }
 
+// Whether a line ([ [ east, north ] from the landmark, ... ]) lies all within the landmark's own place: under its arch.
+export function throughArch( icon, line ) {
+
+	if ( ! icon.clear ) return false;
+	const [ x0, z0, x1, z1 ] = icon.clear;
+	return line.every( q => { const [ x, z ] = ownAxes( icon, ...q ); return x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3; } );
+
+}
+
 // Where a drive to see a landmark at ( e, n ) begins, if it says: what openStart (under-roof.js) wants of a spot, the best of them.
 export function standOf( icon, e, n ) {
 
