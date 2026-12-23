@@ -13,15 +13,15 @@ const made = fn => { const m = new Making(); fn( m ); return m; };
 const bistro = ( cloth, far ) => made( m => {
 
 	umbrella( m, 0, 0, 1.2, 2.2, cloth, cloth, far );
-	m.turned( 0, 0, [ [ 0, 0.24 ], [ 0.04, 0.22 ], [ 0.05, 0.03 ] ], IRON, far ? 5 : 8, { cap: false } );
-	m.turned( 0, 0, [ [ 0.71, 0.38 ], [ 0.74, 0.38 ] ], IRON, far ? 6 : 12 );
+	m.turned( 0, 0, [ [ 0, 0.24 ], [ 0.04, 0.22 ], [ 0.05, 0.03 ] ], IRON, far ? 5 : 6, { cap: false } );
+	m.turned( 0, 0, [ [ 0.71, 0.38 ], [ 0.74, 0.38 ] ], IRON, far ? 6 : 10 );
 	if ( far ) { for ( const x of [ - 0.72, 0.72 ] ) m.box( x, 0.45, 0, 0.4, 0.06, 0.4, IRON, 'xXYzZ' ); return; }
 	for ( const a of [ 0.3, 0.3 + Math.PI ] ) chair( m, Math.cos( a ) * 0.74, - Math.sin( a ) * 0.74, a - Math.PI / 2, IRON );
-	for ( const [ x, z ] of [ [ 0.14, 0.1 ], [ - 0.15, - 0.06 ] ] ) { m.turned( x, z, [ [ 0.74, 0.07 ], [ 0.75, 0.075 ] ], 0xf1efe8, 8 ); m.turned( x, z, [ [ 0.75, 0.03 ], [ 0.82, 0.042 ] ], 0xf1efe8, 8 ); }
+	for ( const [ x, z ] of [ [ 0.14, 0.1 ], [ - 0.15, - 0.06 ] ] ) { m.turned( x, z, [ [ 0.74, 0.07 ], [ 0.75, 0.075 ] ], 0xf1efe8, 5 ); m.turned( x, z, [ [ 0.75, 0.03 ], [ 0.82, 0.042 ] ], 0xf1efe8, 5 ); }
 
 } );
 
-// Bikes to hire: four docks, a bike in three of them, and the post with the map. (Along x; the front wheels toward the road.)
+// Bikes to hire: four docks, a bike in two of them, and the post with the map. (Along x; the front wheels toward the road.)
 const dockbikes = ( hex, far ) => made( m => {
 
 	m.box( 0, 0.04, 0.62, 3.5, 0.08, 0.5, STEEL, 'xXYzZ' );
@@ -30,7 +30,7 @@ const dockbikes = ( hex, far ) => made( m => {
 		const x = ( i - 1.2 ) * 0.76;
 		m.box( x, 0.46, 0.66, 0.2, 0.76, 0.16, 0xd9dcdd, 'xXYzZ' );
 		if ( ! far ) m.box( x, 0.74, 0.572, 0.12, 0.1, 0.012, hex, 'z' );
-		if ( i === 2 ) continue;
+		if ( i % 2 ) continue;
 		const one = new Making();
 		if ( far ) { one.box( 0, 0.5, 0, 0.8, 0.42, 0.05, hex, 'yYzZ' ); for ( const s of [ - 0.52, 0.52 ] ) one.box( s, 0.33, 0, 0.5, 0.6, 0.03, 0x1b1c1e, 'zZ' ); }
 		else { bike( one, 0, hex, 0 ); one.box( - 0.55, 0.72, 0, 0.44, 0.03, 0.12, hex, 'xXYyzZ' ); one.box( 0.6, 0.84, 0, 0.24, 0.2, 0.28, 0x2b2e31, 'xXyzZ' ); }
