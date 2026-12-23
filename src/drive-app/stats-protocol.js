@@ -72,8 +72,8 @@ export const leftDrove = seconds => LEFT_DROVE.find( ( [ under ] ) => seconds < 
 // failing in the script (once a visit); and what it was doing as its page went out of sight.
 export const CITY_PROBLEMS = [ 'place_failed', 'ride_failed', 'graphics_lost', 'page_killed', 'script_failed', 'load_stuck' ];
 // Why a place didn't open (whyFailed): no connection, the map's servers too slow, a file that wouldn't come or
-// was answered with an error, or something in the page itself.
-export const CITY_WHY = [ 'offline', 'slow', 'connection', 'server', 'page' ];
+// was answered with an error, no memory left for it, another place asked for meanwhile, or something else in the page itself.
+export const CITY_WHY = [ 'offline', 'slow', 'connection', 'server', 'memory', 'stopped', 'page' ];
 export function whyFailed( err, online = true ) {
 
 	const said = String( err?.message ?? err );
@@ -81,6 +81,8 @@ export function whyFailed( err, online = true ) {
 	if ( /took too long|timed? ?out/i.test( said ) ) return 'slow';
 	if ( /answered \d|elevation \d|bad response code|status/i.test( said ) ) return 'server';
 	if ( /failed to fetch|load failed|networkerror|network|connection|dynamically imported|importing a module/i.test( said ) ) return 'connection';
+	if ( /memory|allocat|array length|array size|maximum size|length too large/i.test( said ) ) return 'memory';
+	if ( said === 'stopped' ) return 'stopped';
 	return 'page';
 
 }
