@@ -4,7 +4,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
 import { britishKinds } from './fleet-british.js';
 import { indianKinds } from './fleet-indian.js';
-import { indian } from './regions.js';
+import { eastern, indian } from './regions.js';
+import { easternKinds } from './fleet-east.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -77,6 +78,7 @@ export function fleetFor( kinds, region ) {
 	if ( ! kinds ) return kinds;
 	if ( region === 'london' ) return { ...kinds, ...( british ??= britishKinds() ) };
 	if ( indian( region ) ) return { ...kinds, ...indianKinds( region ), ...( region === 'mumbai' ? { doubledecker: ( british ??= britishKinds() ).doubledecker } : {} ) };
+	if ( eastern( region ) ) return { ...kinds, ...easternKinds( kinds, region ) };
 	return kinds;
 
 }

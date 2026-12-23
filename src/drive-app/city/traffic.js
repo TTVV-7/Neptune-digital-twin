@@ -1,6 +1,7 @@
 import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { fleetFor, fleetPaint } from './fleet.js';
-import { european, indian } from './regions.js';
+import { eastern, european, indian } from './regions.js';
+import { EAST_TRAFFIC } from './fleet-east.js';
 import { PAINTS } from './extras.js';
 import { createDrivers } from './drivers.js';
 import { createCrashFx } from '../crash-fx.js';
@@ -68,7 +69,7 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 	const group = new Group();
 	group.name = 'traffic';
 	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
-	const names = ( region === 'london' ? LONDON : indian( region ) ? INDIA[ region ] ?? INDIA.delhi : european( region ) ? EUROPE : FLEET ).filter( name => kinds[ name ] );
+	const names = ( region === 'london' ? LONDON : indian( region ) ? INDIA[ region ] ?? INDIA.delhi : eastern( region ) ? EAST_TRAFFIC[ region ] : european( region ) ? EUROPE : FLEET ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
 		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];
