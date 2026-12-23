@@ -186,6 +186,8 @@ function cut( mesh, own ) {
 	group.quaternion.copy( mesh.quaternion );
 	group.scale.copy( mesh.scale );
 	const box = new Box3(), p = new Vector3();
+	// (Which of a square's own points each of an indexed mesh's is, + 1.)
+	const mine = own && order ? new Uint32Array( position.count ) : null;
 	for ( const [ n, list ] of lists.entries() ) {
 
 		box.makeEmpty();
@@ -205,7 +207,7 @@ function cut( mesh, own ) {
 			box.max.set( x1, y1, z1 );
 
 		} else for ( const i of list ) box.expandByPoint( p.fromBufferAttribute( position, i ) );
-		const part = own ? pack( geometry.attributes, list ) : share( geometry.attributes, list );
+		const part = own ? pack( geometry.attributes, list, mine ) : share( geometry.attributes, list );
 		lists[ n ] = null;
 		part.boundingBox = box.clone();
 		part.boundingSphere = box.getBoundingSphere( new Sphere() );
@@ -251,7 +253,14 @@ const SMALL = {
 	],
 	cell: [ { Type: Uint16Array, times: 65535, normalized: true, fits: v => v >= 0 && v <= 1 } ],
 };
-export function pack( attributes, list ) {
+// And what the open ground's say (ground-materials.js): its colour (with the 1 it's as see-through as, a point
+// having to start on a whole word), how much of it is grass and the rest, and which way the street by it runs.
+const GROUND = {
+	color: { Type: Uint8Array, most: 255 },
+	splat: { Type: Uint8Array, most: 255 },
+	lay: { Type: Int16Array, most: 32767 },
+};
+export function pack( attributes, list, mine = null ) {
 
 	const names = Object.keys( attributes ).map( name => ( { name, from: attributes[ name ], size: attributes[ name ].itemSize } ) );
 	const plain = names.every( ( { from } ) => ! from.isInterleavedBufferAttribute );
@@ -275,8 +284,8 @@ export function pack( attributes, list ) {
 	for ( let i = 0; i < list.length; i ++ ) {
 
 		const b = list[ i ];
-		let at = - 1;
-		for ( let back = count - 1, last = Math.max( 0, count - RECENT ); back >= last; back -- ) {
+		let at = mine ? mine[ b ] - 1 : - 1;
+		if ( at < 0 ) for ( let back = count - 1, last = Math.max( 0, count - RECENT ); back >= last; back -- ) {
 
 			const a = kept[ back ];
 			if ( a !== b ) {
@@ -294,9 +303,13 @@ export function pack( attributes, list ) {
 		}
 
 		if ( at < 0 ) kept[ at = count ++ ] = b;
+		if ( mine ) mine[ b ] = at + 1;
 		index[ i ] = at;
 
 	}
+
+	// (Clean for the next square's.)
+	if ( mine ) for ( let i = 0; i < list.length; i ++ ) mine[ list[ i ] ] = 0;
 
 	const part = new BufferGeometry();
 	for ( const { name, from, size } of names ) {
@@ -308,6 +321,16 @@ export function pack( attributes, list ) {
 			const to = new Int8Array( count * 4 );
 			for ( let i = 0, { array } = from; i < count; i ++ ) for ( let k = 0, at = kept[ i ] * 3; k < 3; k ++ ) to[ i * 4 + k ] = Math.round( ( plain ? array[ at + k ] : from.getComponent( kept[ i ], k ) ) * 127 );
 
+			part.setAttribute( name, new BufferAttribute( to, 4, true ) );
+			continue;
+
+		}
+
+		const ground = attributes.splat && from.array instanceof Float32Array ? GROUND[ name ] : null;
+		if ( ground ) {
+
+			const to = new ground.Type( count * 4 ).fill( name === 'color' ? ground.most : 0 );
+			for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < size; k ++ ) to[ i * 4 + k ] = Math.round( Math.max( - 1, Math.min( 1, from.array[ kept[ i ] * size + k ] ) ) * ground.most );
 			part.setAttribute( name, new BufferAttribute( to, 4, true ) );
 			continue;
 
