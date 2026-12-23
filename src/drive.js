@@ -503,6 +503,7 @@ export class Driver {
 		this.motion = true;
 		this.effects = effects;
 		this.raycaster = new Raycaster();
+		this.lookFrom = null;
 		this.keys = new Set();
 		// When each key last went down (by this.clock, the time driven), for the keys that count in
 		// the air (see airKey), and a Space press that may yet be a hop (see release).
@@ -4274,10 +4275,12 @@ export class Driver {
 
 	}
 
-	// The ground's height under ( east, north ), looked for down from `from` (m up).
+	// The ground's height under ( east, north ), looked for down from `from` (m up). An app with
+	// places under the ground says how high to look from there (lookFrom, City Drive's below.js): from
+	// over a low roof the street on top of it would be found, and the ride put up there.
 	groundAt( east, north, from = this.y + 4 ) {
 
-		enuToLocal( east, north, from, _origin );
+		enuToLocal( east, north, this.lookFrom ? this.lookFrom( east, north, from, this ) : from, _origin );
 		const hit = this.cast( _origin, DOWN, REACH_DOWN / this.gravity );
 		return hit ? hit.point.y : null;
 

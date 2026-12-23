@@ -8,6 +8,7 @@ import { HIGH, SLAB, letUnder, planUnderground, underRecord } from '../src/drive
 import { buildTunnels, cutOpenings, openingTest } from '../src/drive-app/city/tunnels.js';
 import { metroLines, runMetro } from '../src/drive-app/city/metro.js';
 import { buildParkades, fitParkade } from '../src/drive-app/city/parkade.js';
+import { lookUnder } from '../src/drive-app/city/below.js';
 import { withoutStrips } from '../src/drive-app/city/place.js';
 
 const steepest = ( line, y ) => { let most = 0; for ( let i = 1; i < y.length; i ++ ) most = Math.max( most, Math.abs( y[ i ] - y[ i - 1 ] ) / Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) ); return most; };
@@ -149,6 +150,24 @@ test( 'a car park has two levels, with a floor all the way down', () => {
 	drive( [ 30, spot.well[ 0 ][ 1 ] ], spot.well[ 0 ] );
 	drive( spot.well[ 0 ], spot.well[ 1 ] );
 	assert.ok( Math.abs( h - spot.levels[ 1 ] ) < 0.05, 'down on the second level' );
+
+} );
+
+test( 'taking a car park\'s ramp fast, up in the air, the ground is looked for under its roof', () => {
+
+	const f = { p: [ [ 0, 0 ], [ 60, 0 ], [ 60, 70 ], [ 0, 70 ] ].map( p => new Vector2( ...p ) ), top: 30, foot: 0 };
+	const way = { qx: 30, qy: 0, ux: 1, uy: 0, ox: 0, oy: - 1, half: 3, f };
+	const { zone } = buildParkades( [ { ...way, y: 10, hall: fitParkade( way ) } ] );
+	const from = ( n, y, ahead = 2 ) => lookUnder( zone, 30, n + ahead, y + 4, { east: 30, north: n, y } );
+	// (The floor falls 1 m in 5. Half a metre off it, 14 m in and in the hall: the street's at 10 m.)
+	for ( const [ n, floor ] of [ [ 14, 7.2 ], [ 18, 6.7 ], [ 30, 6.7 ] ] ) for ( const up of [ 0, 0.5, 1 ] ) {
+
+		const y = floor + up, look = from( n, y );
+		assert.ok( look < 10 && look > y, `${ n } m in and ${ up } m up it looks from ${ look }` );
+
+	}
+	assert.equal( from( - 5, 10 ), 14, 'outside, from as high as ever' );
+	assert.equal( from( 30, 10 ), 14, 'and on the street over the hall' );
 
 } );
 

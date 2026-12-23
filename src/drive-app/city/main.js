@@ -34,7 +34,7 @@ import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
 import { blocks } from '../../walk.js';
 import { buildBridges } from './bridges.js';
-import { startBelow } from './below.js';
+import { lookUnder, startBelow } from './below.js';
 import { openingTest } from './tunnels.js';
 import { buildPassages, passageTest } from './passages.js';
 import { letUnder } from './underground.js';
@@ -397,6 +397,7 @@ const zoneAt = ( east, north, height ) => {
 
 };
 const below = startBelow( { find: zoneAt } );
+driver.lookFrom = ( east, north, from, here ) => lookUnder( zoneAt, east, north, from, here );
 
 const state = { vehicle: null, entry: null, start: null };
 

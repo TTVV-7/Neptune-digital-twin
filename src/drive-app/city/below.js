@@ -9,6 +9,19 @@ import { tunnelLight } from './tunnels.js';
 
 const smooth = ( a, b, v ) => { const t = MathUtils.clamp( ( v - a ) / ( b - a ), 0, 1 ); return t * t * ( 3 - 2 * t ); };
 
+/**
+ * How high to look down from for the ground at ( east, north ), for a ride at `here`: never from
+ * over the roof it's under. (Off the top of a car park's ramp at speed it leaves the ground, and
+ * looking from 4 m over it found the street over the ramp: it came up through it.)
+ */
+export function lookUnder( find, east, north, from, here ) {
+
+	const roof = ( e, n ) => { const zone = find( e, n, here.y + 0.1 ); return zone?.roofed && here.y < zone.ceiling ? zone.ceiling - 0.05 : Infinity; };
+	const near = Math.hypot( east - here.east, north - here.north ) < 8;
+	return near ? Math.min( from, roof( here.east, here.north ), roof( east, north ) ) : from;
+
+}
+
 // find( east, north, height ) => tunnels.js's zone there, in whichever square that is
 export function startBelow( { find } ) {
 
