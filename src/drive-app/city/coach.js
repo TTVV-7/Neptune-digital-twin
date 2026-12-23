@@ -394,6 +394,7 @@ export const KEYS = [
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],
 		[ '{K}', '{Look}', null, 'how the city is drawn' ],
+		[ '{J}', '{Below}', null, 'the pipes under the street (Vancouver, Surrey)' ],
 		[ '{?}', null, null, 'this list' ],
 		[ '{Esc}', '{Menu}', '{Menu}', 'menu' ],
 	] ],
@@ -407,7 +408,7 @@ const PAD_NAMES = {
 };
 // On a phone, walking, the horn, the weather and the time can be in a drawer behind a "..." button,
 // and the rest be icons: said so where they are.
-const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time', Look: '#look' };
+const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time', Look: '#look', Below: '#below' };
 function named( text, input ) {
 
 	if ( input === 'keys' ) return text;

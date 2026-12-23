@@ -109,6 +109,8 @@ import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
 import { createUncover } from './uncover.js';
+import { createPipes } from './pipes.js';
+import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
 import { createSights } from './sights.js';
 
@@ -1423,6 +1425,7 @@ async function openCity( id, { hold = false } = {} ) {
 		stats.add( 'city_from', from );
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
 		uncover.opened();
+		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
 		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
@@ -1471,7 +1474,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -2073,6 +2076,8 @@ you.onRides( refreshRides );
 // Uncover the Earth (uncover.js): the streets you've driven stay lit, on the road, on the small map and
 // in the city from above (U).
 const uncover = createUncover( { renderer, scene, camera, driver, hud, game, small: touch, city: () => city, outskirts: () => outskirts, whereIs, afloat: () => float.on, resume: () => resume(), stats } );
+// The real pipes under the street, where a city's published them (pipes.js): J, or the Below chip.
+const pipes = createPipes( { renderer, scene, camera, driver, game, hud, small: touch, city: () => city, whereIs, spotOf, busy: () => uncover.on || sights.on || !! below.state.eye?.roofed, stats } );
 // The Workshop (workshop.js): what's smashed builds a bull bar, a bulldozer blade, a ram that goes
 // through buildings, and ramps.
 const workshop = createWorkshop( {
@@ -2101,7 +2106,7 @@ renderer.setAnimationLoop( time => {
 	// A run of the loading game being finished before the cover's lifted: it all waits.
 	if ( window.cityLoad?.holding ) return;
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
-	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
+	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on || pipes.on );
 	const dt = Math.min( raw, 0.1 );
 	const { east, north } = driver;
 	guard( 'steering stick', () => steerStick.update() );
@@ -2194,6 +2199,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'boat', () => afloat( dt ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
+	guard( 'pipes', () => { if ( city ) pipes.update( dt ); } );
 	guard( 'sights', () => sights.update( dt ) );
 	guard( 'edge', () => holdAtEdge() );
 	const here = game.here();
@@ -2258,6 +2264,7 @@ renderer.setAnimationLoop( time => {
 	if ( ! quality.drawing ) return;
 	guard( 'shade', () => shade.update( camera, city, outskirts ) );
 	if ( uncover.on ) guard( 'uncover', () => uncover.draw( daytime.state.night ) );
+	else if ( pipes.drawing && ! guard.failed.has( 'pipes picture' ) && guard( 'pipes picture', () => { pipes.draw(); return true; } ) === true ) { /* drawn */ }
 	else if ( styles.on && ! guard.failed.has( 'style' ) && guard( 'style', () => { styles.render(); return true; } ) === true ) { /* drawn */ }
 	else if ( look && guard( 'finishing', () => { look.render( game.screenFx ); return true; } ) !== true ) {
 
@@ -2284,7 +2291,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 
