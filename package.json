@@ -174,6 +174,7 @@
     "test:loading-games-ui": "node --test scripts/test-loading-games-ui.mjs",
     "test:city-skyline": "node --test scripts/test-city-skyline.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",
+    "test:city-wonders": "node --test scripts/test-city-wonders.mjs",
     "test:city-first-ui": "node --test scripts/test-city-first-ui.mjs",
     "test:city-workshop": "node --test scripts/test-city-workshop.mjs",
     "test:city-workshop-ui": "node --test scripts/test-city-workshop-ui.mjs",

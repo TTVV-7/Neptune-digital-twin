@@ -588,7 +588,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 				// A main street's sidewalk: now and then a bike rack, planters, a meter,
 				// a food cart, a parklet's tables. (Not where the city's own lists say what stands where.)
-				if ( ! city?.street ) for ( let d = 10; d < total - 10; d += 7 ) {
+				if ( ! city?.street && ! city?.calm ) for ( let d = 10; d < total - 10; d += 7 ) {
 
 					const n = id * 53 + Math.round( d / 7 ) * 11 + side * 3;
 					const roll = hash( n, 1 );
