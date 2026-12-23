@@ -65,7 +65,7 @@ export const REGIONS = {
 		offices: [ 'glass_fins', 'ribbon', 'granite', 'mies', 'loft', 'deco', 'glass_blue', 'piers_glass', 'ribbon' ], towers: [ 'balcony_tower', 'glass_fins', 'concrete_office', 'glass_blue', 'deco', 'ribbon', 'balcony_tower' ],
 		mid: [ 'sf_flats', 'loft', 'sf_flats', 'deco', 'ribbon', 'sf_flats' ], low: [ 'edwardian', 'sf_flats', 'edwardian', 'victorian', 'sf_flats', 'edwardian' ], shop: [ 'edwardian', 'sf_flats', 'loft', 'marina' ],
 		house: [ 'victorian', 'edwardian', 'victorian', 'marina', 'edwardian' ], brick: [ 'loft', 'sf_flats' ], stone: [ 'loft', 'deco' ], glass: [ 'glass_fins', 'glass_blue', 'mies' ],
-		also: [ 'sf_trim' ], without: [ 'metal_panel' ],
+		also: [ 'sf_trim', 'house_stucco' ], without: [ 'metal_panel' ],
 		paint: { victorian: [ '#a9bcc4', '#d8c48f', '#b5c4a8', '#e6d5b4', '#8ea3b4', '#c9a08c', '#e9e2d0', '#94a89a', '#d6b1a2', '#7f93a6', '#cfc7ae', '#b98f7a', '#dcd8cc', '#a7a0b4', '#e2c49c', '#6f8f94', '#c6b48e', '#8c9c84' ],
 			edwardian: [ '#e4d9be', '#c9c0a8', '#d9c9a4', '#b9c0b4', '#e9e3d4', '#aeb8bb', '#d2b795', '#bfae94', '#ddd6c8', '#9fa9a4', '#cbb8a6', '#e6d2ac', '#a8a08e', '#c7cdc9', '#d8bfa8' ],
 			marina: [ '#efe4cc', '#e9d6b2', '#f1ead9', '#e2c8a8', '#dfd5c2', '#e8c9b2', '#d5d9cb', '#cfdad9', '#f0dfb8', '#d9b9a0', '#e6e0d2', '#c9d2c0', '#ecd0a4', '#d8cfd2', '#f3efe4' ],

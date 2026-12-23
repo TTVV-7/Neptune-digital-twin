@@ -152,7 +152,7 @@ function morris( far = false, first = 0 ) {
 			for ( let i = 0; i < sides; i ++ ) {
 
 				const rim = k => { const a = k / sides * Math.PI * 2; return [ Math.sin( a ), Math.cos( a ) ]; }, [ s0, c0 ] = rim( i ), [ s1, c1 ] = rim( i + 1 ), k = i % each;
-				const [ px, py, w, h ] = [ ( ( Math.floor( i / each ) * 3 + first ) % 8 ) * 128, 256, 128, 224 ], u = f => ( px + 2 + ( w - 4 ) * f ) / 1024;
+				const [ px, py, w, h ] = [ ( ( Math.floor( i / each ) * 3 + first ) % 8 ) * 128, 736, 128, 224 ], u = f => ( px + 2 + ( w - 4 ) * f ) / 1024;
 				m.quad( [ s0 * r, 0.6, c0 * r ], [ s1 * r, 0.6, c1 * r ], [ s1 * r, 2.95, c1 * r ], [ s0 * r, 2.95, c0 * r ], 0xffffff, { uv: [ u( k / each ), 1 - ( py + h - 2 ) / 1024, u( ( k + 1 ) / each ), 1 - ( py + 2 ) / 1024 ], ink: 0 }, [ [ s0, 0, c0 ], [ s1, 0, c1 ], [ s1, 0, c1 ], [ s0, 0, c0 ] ] );
 
 			}
@@ -174,11 +174,19 @@ function presse( far = false ) {
 
 		const w = 2.9, d = 1.7, h = 2.35;
 		m.box( 0, 0.09, 0, w + 0.1, 0.18, d + 0.1, 0x55575a, 'xXYzZ' );
-		m.box( 0, h / 2 + 0.1, - d / 2 + 0.05, w, h, 0.1, DEEP, 'xXzZ', { z: 'poster3' } );
-		for ( const s of [ - 1, 1 ] ) m.box( s * ( w / 2 - 0.05 ), h / 2 + 0.1, - 0.05, 0.1, h, d - 0.1, DEEP, 'xXzZ', s < 0 ? { x: 'poster6' } : { X: 'poster1' } );
+		m.box( 0, h / 2 + 0.1, - d / 2 + 0.05, w, h, 0.1, DEEP, 'xXzZ' );
+		for ( const s of [ - 1, 1 ] ) m.box( s * ( w / 2 - 0.05 ), h / 2 + 0.1, - 0.05, 0.1, h, d - 0.1, DEEP, 'xXzZ' );
+		// (A poster on each end, two on its back, lit.)
+		m.lit( 0.3, () => {
+
+			for ( const [ s, picture ] of [ [ - 1, 'affiche6' ], [ 1, 'affiche1' ] ] ) { const x = s * ( w / 2 + 0.012 ), z = 0.56 * s; m.quad( [ x, 0.42, z - 0.05 ], [ x, 0.42, - z - 0.05 ], [ x, 2.3, - z - 0.05 ], [ x, 2.3, z - 0.05 ], 0xffffff, picture ); }
+			for ( const [ x, picture ] of [ [ 0.7, 'affiche3' ], [ - 0.7, 'affiche0' ] ] ) m.quad( [ x + 0.55, 0.42, - d / 2 - 0.012 ], [ x - 0.55, 0.42, - d / 2 - 0.012 ], [ x - 0.55, 2.3, - d / 2 - 0.012 ], [ x + 0.55, 2.3, - d / 2 - 0.012 ], 0xffffff, picture );
+
+		} );
 		// Inside: rows of covers at the back, a counter with the day's papers.
 		m.lit( 0.35, () => m.quad( [ - w / 2 + 0.1, 0.95, - d / 2 + 0.12 ], [ w / 2 - 0.1, 0.95, - d / 2 + 0.12 ], [ w / 2 - 0.1, 2.3, - d / 2 + 0.12 ], [ - w / 2 + 0.1, 2.3, - d / 2 + 0.12 ], 0xffffff, 'magazines' ) );
-		m.box( 0, 0.55, d / 2 - 0.4, w - 0.2, 0.9, 0.62, IRON, 'xXYZ', { Z: 'magazines' } );
+		m.box( 0, 0.55, d / 2 - 0.4, w - 0.2, 0.9, 0.62, IRON, 'xXY' );
+		m.quad( [ - w / 2 + 0.1, 0.1, d / 2 - 0.09 ], [ w / 2 - 0.1, 0.1, d / 2 - 0.09 ], [ w / 2 - 0.1, 1, d / 2 - 0.09 ], [ - w / 2 + 0.1, 1, d / 2 - 0.09 ], 0xd8d8d8, 'magazines' );
 		// The roof over it, its lit band, the scallops hanging from its edge.
 		m.box( 0, h + 0.2, 0.18, w + 0.5, 0.22, d + 0.75, DEEP, 'xXyYzZ' );
 		if ( ! far ) for ( const [ from, to, n ] of [ [ [ - w / 2 - 0.25, d / 2 + 0.55 ], [ w / 2 + 0.25, d / 2 + 0.55 ], 14 ], [ [ - w / 2 - 0.25, - d / 2 - 0.19 ], [ - w / 2 - 0.25, d / 2 + 0.55 ], 9 ], [ [ w / 2 + 0.25, d / 2 + 0.55 ], [ w / 2 + 0.25, - d / 2 - 0.19 ], 9 ] ] ) for ( let i = 0; i < n; i ++ ) {
@@ -250,6 +258,57 @@ const bacs = ( far = false ) => made( m => {
 	}
 
 } );
+
+/* The traffic lights: a slim dark post at the kerb where the traffic stops, a small head high on it, a smaller one again at the height of
+   a driver's eyes (whoever's first at the line can't see the other), and the crossing's man on its side. As props.js has its own: +x over the road, facing -z. */
+
+const FEU = 0x2b2f2f, HOOD = 0x16191a, UPPER = [ 2.94, 0.26 ], LOWER = [ 1.42, 0.135 ];
+const heights = ( [ y, step ] ) => ( { red: y + step, amber: y, green: y - step } );
+/** Where its lamps are, for signals.js. */
+export const POST_LAMPS = [ [ 0.02, - 0.292, heights( UPPER ), 0.82 ], [ 0.02, - 0.168, heights( LOWER ), 0.4 ] ];
+
+function feu() {
+
+	return made( m => {
+
+		m.turned( 0, 0, [ [ - 0.3, 0.085 ], [ 0.5, 0.085 ], [ 0.56, 0.056 ], [ 3.42, 0.052 ], [ 3.48, 0.02 ] ], FEU, 7 );
+		const lens = ( x, y, z, r, hex ) => {
+
+			const at = k => [ x - Math.sin( k ) * r, y + Math.cos( k ) * r ];
+			for ( let j = 0; j < 8; j ++ ) {
+
+				const [ a, b ] = [ at( j / 8 * 6.2832 ), at( ( j + 1 ) / 8 * 6.2832 ) ];
+				m.quad( [ x, y, z ], [ x, y, z ], [ a[ 0 ], a[ 1 ], z ], [ b[ 0 ], b[ 1 ], z ], hex );
+				// (The visor over it, seen from in front, above and below.)
+				if ( r > 0.08 && ( j < 2 || j > 5 ) ) {
+
+					m.quad( [ b[ 0 ], b[ 1 ], z ], [ a[ 0 ], a[ 1 ], z ], [ a[ 0 ], a[ 1 ], z - 0.16 ], [ b[ 0 ], b[ 1 ], z - 0.16 ], HOOD );
+					m.quad( [ a[ 0 ], a[ 1 ], z ], [ b[ 0 ], b[ 1 ], z ], [ b[ 0 ], b[ 1 ], z - 0.16 ], [ a[ 0 ], a[ 1 ], z - 0.16 ], HOOD );
+
+				}
+
+			}
+
+		};
+
+		for ( const [ [ y, step ], w, d, z, r ] of [ [ UPPER, 0.28, 0.17, - 0.19, 0.105 ], [ LOWER, 0.15, 0.1, - 0.105, 0.05 ] ] ) {
+
+			m.box( 0.02, y, z, w, step * 3.06, d, HOOD, 'xXyYzZ' );
+			for ( const [ i, hex ] of [ 0x4a0f0a, 0x4a3006, 0x07381c ].entries() ) lens( 0.02, y + step * ( 1 - i ), z - d / 2 - 0.004, r, hex );
+
+		}
+
+		for ( const y of [ 2.62, 3.26 ] ) m.box( 0.01, y, - 0.08, 0.05, 0.04, 0.1, FEU, 'xXyY' );
+		// The crossing's two lamps, looking across the street, and the button for it.
+		m.box( 0.17, 2.35, 0.02, 0.18, 0.5, 0.24, HOOD, 'xXyYzZ' );
+		for ( const [ y, hex ] of [ [ 2.46, 0x55150f ], [ 2.24, 0x0c4a24 ] ] ) m.quad( [ 0.264, y - 0.08, 0.1 ], [ 0.264, y - 0.08, - 0.06 ], [ 0.264, y + 0.08, - 0.06 ], [ 0.264, y + 0.08, 0.1 ], hex );
+		m.box( 0, 1.05, 0.08, 0.1, 0.17, 0.07, 0xc9a63a, 'xXyYZ' );
+
+	} );
+
+}
+
+KIT.feu = feu;
 
 const both = ( name, make ) => { KIT[ name ] = () => make( false ); KIT[ `${ name }-far` ] = () => make( true ); };
 for ( const [ name, make ] of Object.entries( { guimard, dervaux, wallace, presse, poubelle, potelets, bacs } ) ) both( name, make );

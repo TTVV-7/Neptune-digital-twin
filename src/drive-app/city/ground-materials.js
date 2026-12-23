@@ -538,12 +538,16 @@ varying vec3 vSlope;`,
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
 } );
 
-// Paths: fine grit, trodden.
+// Paths: fine grit, trodden; in a town (uv.x), asphalt and pale slabs' grey.
 export const pathMaterial = () => dressed( 'path', {}, {
+	attributes: 'varying float vInTown;',
+	vertex: 'vInTown = uv.x;',
+	pars: 'varying float vInTown;',
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.15, 5.0 );
 		vec3 c = mix( vec3( 0.27, 0.235, 0.18 ), vec3( 0.33, 0.30, 0.245 ), gNoise( at * 0.17 ) ) * ( 0.84 + 0.3 * gNoise( at * 0.9 ) );
-		c = gLit( c, tile, 0.9, 1.0 );
+		c = mix( c, vec3( 0.265, 0.26, 0.248 ) * ( 0.88 + 0.2 * gNoise( at * 0.6 ) ), smoothstep( 0.3, 0.75, vInTown ) );
+		c = gLit( c, tile, 0.9, 1.0 - vInTown );
 		bump = tile.gb - 0.5;
 		diffuseColor.rgb *= c;`,
 } );

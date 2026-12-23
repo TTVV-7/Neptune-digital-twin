@@ -3,9 +3,16 @@
 // Corners are [ latitude, longitude ]. CITY_LOOKS=san-francisco node scripts/make-looks.mjs puts these in the game's file.
 
 const LIME = [ '#ddd2bd', '#d3c7b0', '#e4dbc9', '#cbbfa9', '#d9cdb9' ], RED = [ '#a4573f', '#96503c', '#b0644a', '#8e4d3b' ], BUFF = [ '#c9b79c', '#c4a885', '#d6c4a4', '#b99a74' ];
+const TILE = [ '#a4553c', '#97503a', '#b0614a', '#8d4a36', '#a85c44' ];
 const PASTEL = [ '#efe4cc', '#f1ead9', '#e9d6b2', '#e8c9b2', '#d5dfd6', '#cfdadf', '#f3e2b4', '#e6d2d0', '#dfe4cf', '#f3efe4', '#ecd0a4', '#c9d8dc' ];
 
 export default [
+	// The old army post by the bridge, and the one across the water: white stucco and brick, two and three floors, under red clay roofs.
+	...[ [ 'Presidio', [ [ 37.8118, - 122.4790 ], [ 37.8065, - 122.4482 ], [ 37.7960, - 122.4472 ], [ 37.7886, - 122.4470 ], [ 37.7878, - 122.4850 ], [ 37.7990, - 122.4800 ] ] ], [ 'Fort Baker', [ [ 37.8480, - 122.4900 ], [ 37.8480, - 122.4700 ], [ 37.8240, - 122.4700 ], [ 37.8240, - 122.4900 ] ] ] ].map( ( [ name, ring ] ) => ( { name, ring, look: {
+		mid: [ 'house_stucco' ], low: [ 'house_stucco' ], shop: [ 'house_stucco' ], house: [ 'house_stucco' ], brick: [ 'house_stucco' ], stone: [ 'house_stucco' ], works: [ 'house_stucco' ], typical: 7,
+		paint: { house_stucco: [ '#f3eee2', '#ede5d6', '#f6f2e9', '#e9dfcb', '#f3eee2', '#a9614a', '#efe8da' ] },
+		roof: { house: [ 10, 'hipped', 0.5, TILE ], low: [ 9, 'hipped', 0.42, TILE ], mid: [ 6, 'skirt', 0.42, TILE ] },
+	} } ) ),
 	// Alamo Square's row: the Seven Sisters on Steiner Street, each with its steep front gable.
 	{ name: 'Painted Ladies', ring: [ [ 37.77652, - 122.43295 ], [ 37.77652, - 122.43255 ], [ 37.77602, - 122.43245 ], [ 37.77602, - 122.43285 ] ], look: { house: [ 'victorian' ], low: [ 'victorian' ], shop: [ 'victorian' ], gables: { victorian: [ 10, 1.15 ] } } },
 	{ name: 'Chinatown', ring: [ [ 37.7985, - 122.4098 ], [ 37.7982, - 122.4048 ], [ 37.7905, - 122.4032 ], [ 37.7900, - 122.4082 ] ], look: { shops: true, mid: [ 'sf_flats' ], low: [ 'sf_flats', 'sf_flats', 'edwardian', 'sf_flats' ], shop: [ 'sf_flats' ], house: [ 'sf_flats', 'edwardian' ], brick: [ 'sf_flats' ],

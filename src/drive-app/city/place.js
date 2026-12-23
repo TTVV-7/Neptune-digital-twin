@@ -43,7 +43,10 @@ const PAINT = [ [ /golden gate/i, 0xc0362c ], [ /lions gate/i, 0x4f7f62 ], [ /ts
 const RISES = [ [ /golden gate/i, 67 ], [ /lions gate/i, 61 ], [ /ironworkers/i, 48 ], [ /granville (street )?bridge/i, 29 ], [ /burrard (street )?bridge/i, 29 ], [ /verrazz/i, 69 ], [ /george washington bridge/i, 65 ], [ /sydney harbour bridge/i, 52 ], [ /brooklyn bridge/i, 41 ], [ /manhattan bridge/i, 41 ], [ /tower bridge/i, 9 ] ];
 export const riseOf = name => RISES.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0;
 // Hung bridges whose towers' places, height over the water and model we know.
-const TOWERS = [ { test: /lions gate/i, at: [ [ 49.313249, - 123.140577 ], [ 49.316898, - 123.137222 ] ], top: 111, model: 'lions_gate_tower' } ];
+const TOWERS = [ { test: /lions gate/i, at: [ [ 49.313249, - 123.140577 ], [ 49.316898, - 123.137222 ] ], top: 111, model: 'lions_gate_tower' },
+	// (`own`: drawn by a file of its own, golden-gate.js, from what's here, in every square that has some of it: its side spans `side` m
+	// long, its road `high` m up at the middle and `ends` where those stop, and `lead` m more of it before the first.)
+	{ test: /golden gate/i, at: [ [ 37.814013, - 122.477892 ], [ 37.825503, - 122.479235 ] ], top: 227, own: 'golden-gate', side: 343, high: 72, ends: [ 67, 50 ], lead: 100 } ];
 const colourOf = name => PAINT.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] ?? 0x8f9a9e;
 
 // How high the snow starts (m above the sea) at a latitude, today: the year-round snow line (about
@@ -1523,7 +1526,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	counts.graded = grade();
 	raiseBridges();
 	counts.bridges = deckBridges();
-	const notHere = pylons();
+	const spare = ownBridges(), notHere = pylons();
+	for ( const b of spare ) notHere.add( b );
 	const under = goUnder();
 
 	// Streets cut level across, as they're built: the ground within a street's width and sidewalks
@@ -1857,6 +1861,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		for ( const [ entry, { p } ] of records ) if ( whole.has( p.building_id ) ) gone.add( entry );
 		suspended.forEach( ( bridge, i ) => {
 
+			if ( bridge.own ) return;
 			const ds = spots[ i ].map( s => s[ 0 ] ).sort( ( a, b ) => a - b ), l = bridge.length;
 			if ( ds.length < 2 || ds[ ds.length - 1 ] - ds[ 0 ] < l * 0.25 ) return;
 			// Its middle line is the one through them (hang()'s, end to end, can be a carriageway off), its
@@ -1903,6 +1908,81 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			bridge.tower_top = Math.round( Math.max( ...spots[ i ].map( s => s[ 1 ] ) ) );
 
 		} );
+		return gone;
+
+	}
+
+	// The hung bridges with a file of their own (TOWERS' `own`), from where their towers are, however much of one is in this square. Its
+	// streets, which come in pieces narrowed by the towers' legs and at heights of their own, are put level across and even in width
+	// from one side span's end to the other's, and a pick on it starts there.
+	function ownBridges() {
+
+		const gone = [];
+		for ( const { test, own, at: feet, top, side, high, ends, lead } of TOWERS ) {
+
+			if ( ! own ) continue;
+			const [ [ px, py ], [ qx, qy ] ] = feet.map( ( [ la, lo ] ) => project( la, lo ) ), apart = Math.hypot( qx - px, qy - py ), ux = ( qx - px ) / apart, uy = ( qy - py ) / apart;
+			const t0 = side + lead, t1 = t0 + apart, long = t1 + side, ax = px - ux * t0, ay = py - uy * t0, mid = ( t0 + t1 ) / 2;
+			// How much of it is in the square.
+			let from = 0, to = long;
+			for ( const [ a, u ] of [ [ ax, ux ], [ ay, uy ] ] ) { const m = ( - half - a ) / ( u || 1e-9 ), n = ( half - a ) / ( u || 1e-9 ); from = Math.max( from, Math.min( m, n ) ); to = Math.min( to, Math.max( m, n ) ); }
+			if ( to - from < 10 ) continue;
+			const level = d => d <= lead ? ends[ 0 ] : d >= long ? ends[ 1 ] : d < mid ? high - ( high - ends[ 0 ] ) * ( ( mid - d ) / ( mid - lead ) ) ** 2 : high - ( high - ends[ 1 ] ) * ( ( d - mid ) / ( long - mid ) ) ** 2;
+			const spot = ( x, y ) => [ ( x - ax ) * ux + ( y - ay ) * uy, - ( x - ax ) * uy + ( y - ay ) * ux ];
+			let on = 0;
+			// (Its own pieces, and the ramps up to them.)
+			for ( const road of roads ) {
+
+				const [ line, , cls, deck ] = road;
+				if ( ! deck ) continue;
+				const at = deck.map( ( _, i ) => spot( line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10 ) );
+				// (Not what passes under it, nor what's off its ends: what goes along it, or is at its height.)
+				if ( ! at.every( ( [ d, across ] ) => Math.abs( across ) < 16 && d > lead - 130 && d < long + 130 ) && at.some( ( [ d, across ], i ) => Math.abs( across ) > 24 || d < - 300 || d > long + 300 || Math.abs( deck[ i ] / 10 - level( d ) ) > 14 ) ) continue;
+				road[ 1 ] = cls === 'path' ? 3 : 9.2;
+				if ( ! at.some( ( [ d ] ) => d > lead - 110 && d < long + 110 ) ) continue;
+				on ++;
+				// (Level on it, and down or up to where the road off either end comes to it.)
+				road[ 3 ] = deck.map( ( h, i ) => {
+
+					const [ d ] = at[ i ], t = Math.max( 0, 1 - Math.max( lead - d, d - long, 0 ) / 105 );
+					return Math.round( h + ( level( d ) * 10 - h ) * t * t * ( 3 - 2 * t ) );
+
+				} );
+				// (Its sides and railings are the bridge's own: build.js.)
+				if ( at.every( ( [ d ] ) => d > lead - 2 && d < long + 2 ) ) road[ 4 ] = 2;
+
+			}
+
+			if ( ! on ) continue;
+			// The ground kept clear below it, as it's cut away there: the heights come smoothed, and a hill beside it would stand over its paths.
+			for ( let i = 0; i < heights.length; i ++ ) {
+
+				if ( kinds[ i ] === SEA ) continue;
+				const [ d, across ] = spot( i % columns * spacing - half, half - Math.floor( i / columns ) * spacing );
+				if ( d < lead || d > long || Math.abs( across ) > 60 ) continue;
+				heights[ i ] = Math.max( 0.4, Math.min( heights[ i ], level( d ) - 7 * Math.min( 1, Math.min( d - lead, long - d ) / 25 ) + Math.max( 0, Math.abs( across ) - 17 ) * 1.1 ) );
+
+			}
+
+			const deck = [];
+			for ( let d = 0; d <= long + 10; d += 10 ) deck.push( [ d, + level( d ).toFixed( 2 ) ] );
+			suspended.push( { id: `bridge-${ suspended.length }`, name: [ ...deckNames.values() ].filter( n => n && test.test( n ) ).sort( ( a, b ) => a.length - b.length )[ 0 ] ?? '', code: true, own, side, lead, part: [ from, to ].map( Math.round ), wide: 13.7,
+				line: [ ax, ay, ax + ux * long, ay + uy * long ].map( v => + v.toFixed( 1 ) ), length: Math.round( long ), towers: [ t0, t1 ].map( Math.round ), tower_top: top, deck } );
+			// (What the map has standing on it, or for its ends: the bridge has its own.)
+			for ( const b of buildings ) {
+
+				let near = false, far = 0;
+				for ( let i = 0; i < b[ 0 ].length; i += 2 ) { const [ d, across ] = spot( b[ 0 ][ i ] / 10, b[ 0 ][ i + 1 ] / 10 ); near ||= Math.abs( across ) < 20 && d > lead - 12 && d < long + 115; far = Math.max( far, Math.abs( across ) ); }
+				if ( near && far < 30 ) gone.push( b );
+
+			}
+
+			// The way into town, far enough back to see the first tower whole.
+			const [ here, off ] = spot( 0, 0 ), d = Math.min( long - 40, to - 20, t1 + 270 );
+			if ( Math.abs( off ) < 60 && here > lead && here < long ) startSpots.push( { d: - 1, at: [ ax + ux * d - uy * 4.5, ay + uy * d + ux * 4.5 ].map( v => + v.toFixed( 1 ) ), heading: Math.round( Math.atan2( - ux, - uy ) * 180 / Math.PI ) } );
+
+		}
+
 		return gone;
 
 	}
@@ -1963,6 +2043,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		const name = mains.map( k => deckNames.get( decked[ k ] ) ).find( n => n && /bridge|br[uü]cke|pont|puente|ponte|brug|bro\b|most/i.test( n ) ) ?? '';
 		const known = TOWERS.find( t => t.test.test( name ) );
+		if ( known?.own ) return;
 		// (One with a long approach over land, the Lions Gate, only where it's known to be hung.)
 		if ( ! known && ( wet0 < 0 || wet1 - wet0 < 0.5 * far ) ) return;
 		let towers = [ wet0 + ( wet1 - wet0 ) / 6, wet1 - ( wet1 - wet0 ) / 6 ].map( Math.round );

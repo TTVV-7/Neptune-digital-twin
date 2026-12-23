@@ -1,13 +1,13 @@
 import { BatchedMesh, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshLambertMaterial, PlaneGeometry, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3 } from 'three';
 import { NIGHT } from './lighting.js';
-import { BAY, CORNER, DEPTHS, WELL, KIT, shapeOf } from './new-york-kit.js';
+import { BAY, CORNER, DEPTHS, SIGNAL, WELL, KIT, shapeOf } from './new-york-kit.js';
 import { kerbPaint } from './new-york-paint.js';
 import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
-import './paris-kit.js';
+import { POST_LAMPS } from './paris-kit.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { lightOf } from './roadnet.js';
-import { NOW } from './signals.js';
+import { NOW, kerbside } from './signals.js';
 import { whole } from './slices.js';
 import { smashing } from './smash.js';
 
@@ -24,8 +24,11 @@ const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85,
 const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs)/;
 const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse)/;
 
-/** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. ({} elsewhere.) */
-export const kerbKinds = city => ( hasKerb( city ) ? Object.fromEntries( [ 'signal', 'signalleft', 'hydrant' ].map( name => [ name, [ { geometry: shapeOf( name ), material: kerbPaint() } ] ] ) ) : {} );
+/** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
+export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
+	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
+/** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
+export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a
 // square paved a kerb's height up, or on the road.

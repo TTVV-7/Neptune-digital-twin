@@ -33,7 +33,8 @@ export function raiseHaussmann( ctx, a, b, street ) {
 	const n = Math.max( 1, Math.round( L / PART ) ), W = L / n, tight = W < 3;
 	const door = n === 1 ? - 1 : Math.min( n - 1, Math.floor( n * ( 0.25 + 0.5 * chance( index, 1 ) ) ) );
 	const grand = n > 3 && chance( index, 2 ) < 0.7, shops = street.shop || chance( index, 3 ) < 0.72;
-	let lowest = Infinity;
+	// (Up a hill the ground floor steps up with the street, a part at a time.)
+	const tops = [];
 	for ( let k = 0; k < n; k ++ ) {
 
 		const u0 = k * W, u1 = u0 + W, mid = ( u0 + u1 ) / 2;
@@ -41,7 +42,7 @@ export function raiseHaussmann( ctx, a, b, street ) {
 		let g = Math.max( g0, g1, at( a.x + ux * mid, a.y + uy * mid ) ) - 0.06;
 		const under = Math.min( floors - 1, Math.max( 0, Math.floor( ( g - foot ) / storey + 0.65 ) ) ), first = foot + ( under + 1 ) * storey, left = floors - under;
 		g = Math.min( g, first - storey * 0.5 );
-		lowest = Math.min( lowest, first );
+		tops.push( first );
 		// Its ground floor: one shop to every two or three parts, each its own colour.
 		const shop = Math.floor( ( k + seed ) / ( 2 + seed % 2 ) ), whose = seed + shop * 131;
 		const what = k === door ? tile( left, grand ? CARRIAGE : WAY_IN, grand ? dressing : own ) : shops && ! tight ? tile( left, chance( index + shop, 4 ) < 0.3 ? CAFE : SHOP, dressing, whose ) : tile( left, WINDOW, own );
@@ -63,21 +64,21 @@ export function raiseHaussmann( ctx, a, b, street ) {
 
 	}
 
-	// The moulding over the ground floor, and the balconies (as many floors up as the lowest part of the street has it).
+	// The moulding over the ground floor, and the balconies (as many floors up as the highest part of the street has it).
 	if ( TOUCH || L < 1.2 ) return { laid: [], hedges: [] };
-	const floorsUp = Math.round( ( eave - lowest ) / storey ) + 1;
-	band( lowest - 0.24, 0.16, 0.24 );
-	if ( floorsUp > 4 ) balcony( lowest + storey, true );
+	const highest = Math.max( ...tops ), floorsUp = Math.round( ( eave - highest ) / storey ) + 1;
+	for ( let k = 0, from = 0; k < n; k ++ ) if ( tops[ k + 1 ] !== tops[ k ] ) { band( tops[ k ] - 0.24, 0.16, 0.24, from * W, ( k + 1 ) * W ); from = k + 1; }
+	if ( floorsUp > 4 ) balcony( highest + storey, true );
 	if ( floorsUp > 3 ) balcony( eave - storey, false );
 	return { laid: [], hedges: [] };
 
-	// A ledge right along the wall.
-	function band( y, out, high ) {
+	// A ledge along the wall.
+	function band( y, out, high, s, t ) {
 
-		const e0 = grow( 0, out ), e1 = grow( 1, out );
-		plain.slab( spot( 0, 0.01, y - 0.1 ), spot( L, 0.01, y - 0.1 ), spot( L + e1, out, y ), spot( - e0, out, y ), trim );
-		plain.slab( spot( - e0, out, y ), spot( L + e1, out, y ), spot( L + e1, out, y + high ), spot( - e0, out, y + high ), trim );
-		plain.slab( spot( - e0, out, y + high ), spot( L + e1, out, y + high ), spot( L, 0, y + high + 0.04 ), spot( 0, 0, y + high + 0.04 ), trim );
+		const e0 = s > 0 ? 0 : grow( 0, out ), e1 = t < L - 0.01 ? 0 : grow( 1, out );
+		plain.slab( spot( s, 0.01, y - 0.1 ), spot( t, 0.01, y - 0.1 ), spot( t + e1, out, y ), spot( s - e0, out, y ), trim );
+		plain.slab( spot( s - e0, out, y ), spot( t + e1, out, y ), spot( t + e1, out, y + high ), spot( s - e0, out, y + high ), trim );
+		plain.slab( spot( s - e0, out, y + high ), spot( t + e1, out, y + high ), spot( t, 0, y + high + 0.04 ), spot( s, 0, y + high + 0.04 ), trim );
 
 	}
 

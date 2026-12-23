@@ -12,6 +12,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dress } from './icon-art.js';
+import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
@@ -77,7 +78,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 	}
 
-	for ( const bridge of city.bridges ?? [] ) group.add( suspensionBridge( bridge, models, at ) );
+	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : suspensionBridge( bridge, models, at ) );
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)
 	group.updateMatrixWorld( true );

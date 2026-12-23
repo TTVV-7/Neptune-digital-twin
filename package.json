@@ -151,6 +151,7 @@
     "test:city-traffic": "node --test scripts/test-city-traffic.mjs",
     "test:ready-spots": "node --test scripts/test-ready-spots.mjs",
     "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
+    "test:city-golden-gate": "node --test scripts/test-city-golden-gate.mjs",
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
     "test:city-goals": "node --test scripts/test-city-goals.mjs",

@@ -12,8 +12,7 @@ import { isLamp, lampFor, lampParts, TOPS } from './lamp-posts.js';
 import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
-import { kerbKinds } from './new-york-kerb.js';
-import { SIGNAL } from './new-york-kit.js';
+import { kerbKinds, lampsOf } from './new-york-kerb.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -178,7 +177,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	const group = new Group();
 	group.name = 'props';
-	// (New York's traffic lights and hydrants are its own.)
+	// (New York's traffic lights and hydrants are its own, and Europe's lights.)
 	const own = kerbKinds( city );
 	kinds = { ...kinds, ...own };
 	const random = seeded( 1234 );
@@ -354,7 +353,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 		const kind = left ? 'signalleft' : 'signal', before = placed[ kind ]?.length ?? 0;
 		put( kind, e, n, heading );
-		if ( ( placed[ kind ]?.length ?? 0 ) > before ) signals.push( { spot: placed[ kind ][ before ], approach, left, ...own.signal && { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } } );
+		if ( ( placed[ kind ]?.length ?? 0 ) > before ) signals.push( { spot: placed[ kind ][ before ], approach, left, ...lampsOf( city, left ) } );
 
 	};
 

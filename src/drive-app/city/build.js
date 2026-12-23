@@ -52,6 +52,8 @@ import { Numbers, taken } from './lists.js';
 
 // Over the ground (m): the ground is drawn as flat triangles between its grid's points, and the
 // streets follow it more finely, so they sit a little clear of it.
+// (A footpath's uv on a bridge: build's townAt().)
+const PAVED_WALK = [ [ 1, 0 ], [ 1, 0 ], [ 1, 0 ], [ 1, 0 ] ];
 const LIFT = { path: 0.12, walk: 0.15, minor: 0.18, major: 0.24 };
 // How far sidewalks reach past a street's edge (m).
 const SIDEWALK = 2.5;
@@ -712,7 +714,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// Streets OpenStreetMap maps as concrete, pavers or gravel (scripts/make-lanes.py), each its own mesh.
 	const laid = [ roads, ...[ 1, 2, 3 ].map( () => close ? new RoadBuilder() : new Builder( { uv: true } ) ) ];
 	const mapped = city.lanes ?? {};
-	const paths = new Builder();
+	// (Their uv: how much of a town each is in: paved there, trodden grit outside it.)
+	const paths = new Builder( { uv: true } ), { columns: townWide, rows: townDeep, spacing: townStep, west: townWest, north: townNorth } = city.ground ?? {};
+	const townAt = ( x, y ) => close?.built.town?.[ Math.max( 0, Math.min( townDeep - 1, Math.round( ( townNorth - y ) / townStep ) ) ) * townWide + Math.max( 0, Math.min( townWide - 1, Math.round( ( x - townWest ) / townStep ) ) ) ] ?? 0;
 	// Sidewalks: a pale strip 2.5 m wider each side under streets (not alleys, paths or bridges),
 	// just under the lowest street so every street crossing one shows on top.
 	const walks = new Builder();
@@ -1054,17 +1058,18 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				// (Not over a street: a footway's line runs on across it.)
 				const pieces = Math.max( 1, Math.ceil( length / 1.3 ) ), [ p0, p1, p2, p3 ] = corners, mix = ( q, r, t ) => q.map( ( v, k ) => v + ( r[ k ] - v ) * t );
+				const ta = townAt( a.x, a.y ), tb = townAt( b.x, b.y ), within = [ [ ta, 0 ], [ ta, 0 ], [ tb, 0 ], [ tb, 0 ] ];
 				let from = 0;
 				for ( let k = 0; k <= pieces; k ++ ) {
 
 					const t = ( k + 0.5 ) / pieces, open = k < pieces && ( field.near( a.x + ( b.x - a.x ) * t, a.y + ( b.y - a.y ) * t )?.edge ?? 9 ) > 0;
 					if ( open ) continue;
-					if ( k > from ) target.quad( mix( p0, p3, from / pieces ), mix( p1, p2, from / pieces ), mix( p1, p2, k / pieces ), mix( p0, p3, k / pieces ), null );
+					if ( k > from ) target.quad( mix( p0, p3, from / pieces ), mix( p1, p2, from / pieces ), mix( p1, p2, k / pieces ), mix( p0, p3, k / pieces ), within );
 					from = k + 1;
 
 				}
 
-			} else target.quad( ...corners, target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
+			} else target.quad( ...corners, kind === 'path' ? PAVED_WALK : target.uv ? [ [ 0, along / tile ], [ width / tile, along / tile ], [ width / tile, ( along + length ) / tile ], [ 0, ( along + length ) / tile ] ] : null );
 			if ( walk ) {
 
 				// A strip down each side, from just under the asphalt's edge out to the ground there:
@@ -1080,7 +1085,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				if ( ! onStreet( r0, r1, corners[ 1 ], corners[ 2 ] ) ) walks.quad( under( corners[ 1 ] ), [ - r0.x, out( r0, i ), r0.y ], [ - r1.x, out( r1, i + 1 ), r1.y ], under( corners[ 2 ] ) );
 
 			}
-			if ( heights && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
+			// (2: a bridge with a file of its own, place.js's trueUp, has its own deck, walks and railings.)
+			if ( heights && deckWalks !== 2 && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
 
 				// The deck's sides and underside, a metre deep (not where it's come down to the street).
 				const down = c => [ c[ 0 ], c[ 1 ] - 1, c[ 2 ] ];
