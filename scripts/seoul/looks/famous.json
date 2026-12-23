@@ -1,0 +1,52 @@
+[
+{
+"id": "seoul-0",
+"name": "Parc1",
+"at": [
+37.526677,
+126.927223
+],
+"style": "glass_banded",
+"wall": "#a63a34"
+},
+{
+"id": "seoul-1",
+"name": "Three IFC",
+"at": [
+37.525013,
+126.925829
+],
+"style": "glass_blue",
+"wall": "#b4c4ca"
+},
+{
+"id": "seoul-2",
+"name": "Tower Palace G",
+"at": [
+37.487085,
+127.052847
+],
+"style": "glass_fins",
+"wall": "#9fb0b8"
+},
+{
+"id": "seoul-3",
+"name": "GFC",
+"at": [
+37.50001,
+127.036543
+],
+"style": "glass_banded",
+"wall": "#b9a98e"
+},
+{
+"id": "seoul-4",
+"name": "Samsung Seocho",
+"at": [
+37.496565,
+127.026901
+],
+"style": "glass_blue",
+"wall": "#aebfc8"
+}
+]

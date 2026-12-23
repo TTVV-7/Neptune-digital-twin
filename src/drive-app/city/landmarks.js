@@ -51,6 +51,11 @@ export const ICONS = [
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
+	// Dubai's (scripts/blender/dubai.py).
+	'ain-dubai', 'atlantis', 'burj-al-arab', 'burj-khalifa', 'cayan-tower', 'difc-gate', 'dubai-frame', 'dubai-opera', 'emirates-towers', 'jumeirah-mosque', 'marriott-marquis', 'museum-of-the-future', 'one-zaabeel',
+	'bank-of-china', 'ifc2', 'icc', 'central-plaza', 'hk-convention-centre', 'the-center', 'jardine-house', 'hopewell-centre', 'lippo-centre', 'hsbc-building', 'old-supreme-court', 'hk-wheel', 'tst-clock-tower', 'hk-cultural-centre', 'hk-space-museum', 'peak-tower',
+	'marina-bay-sands', 'artscience-museum', 'merlion', 'esplanade', 'singapore-flyer', 'supertree-grove', 'flower-dome', 'cloud-forest', 'fullerton-hotel', 'sg-national-gallery', 'raffles-hotel', 'sultan-mosque', 'buddha-tooth-temple', 'st-andrews-cathedral', 'old-hill-street',
+	'lotte-world-tower', 'n-seoul-tower', '63-building', 'trade-tower', 'gwanghwamun', 'geunjeongjeon', 'sungnyemun', 'heunginjimun', 'ddp', 'seoul-library', 'seoul-city-hall', 'old-seoul-station', 'blue-house', 'jongno-tower', 'myeongdong-cathedral', 'national-assembly', 'king-sejong', 'admiral-yi',
 	// Shanghai's (scripts/blender/shanghai.py).
 	'shanghai-tower', 'swfc', 'jin-mao', 'oriental-pearl', 'bund-dome', 'bund-customs-house', 'bund-green-pyramid', 'yu-garden-bazaar', 'jingan-temple', 'longhua-pagoda', 'xujiahui-cathedral', 'shanghai-museum', 'tomorrow-square', 'great-world', 'exhibition-centre',
 	// Beijing's (scripts/blender/beijing.py).

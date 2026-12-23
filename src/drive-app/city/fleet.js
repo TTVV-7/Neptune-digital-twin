@@ -4,8 +4,9 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
 import { britishKinds } from './fleet-british.js';
 import { indianKinds } from './fleet-indian.js';
-import { eastern, indian } from './regions.js';
+import { asianKinds } from './fleet-asia.js';
 import { easternKinds } from './fleet-east.js';
+import { asian, eastern, indian } from './regions.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -71,7 +72,8 @@ export function loadFleet() {
 }
 
 // The kinds there are in a place: London's with its own cab and bus (made the first time they're asked for), India's with its
-// auto-rickshaws and taxis (and Mumbai's double-deckers, red as London's).
+// auto-rickshaws and taxis (and Mumbai's double-deckers, red as London's);
+// and four cities of Asia's with their own (fleet-asia.js).
 let british = null;
 export function fleetFor( kinds, region ) {
 
@@ -79,7 +81,7 @@ export function fleetFor( kinds, region ) {
 	if ( region === 'london' ) return { ...kinds, ...( british ??= britishKinds() ) };
 	if ( indian( region ) ) return { ...kinds, ...indianKinds( region ), ...( region === 'mumbai' ? { doubledecker: ( british ??= britishKinds() ).doubledecker } : {} ) };
 	if ( eastern( region ) ) return { ...kinds, ...easternKinds( kinds, region ) };
-	return kinds;
+	return asian( region ) ? { ...kinds, ...asianKinds( kinds, region ) } : kinds;
 
 }
 

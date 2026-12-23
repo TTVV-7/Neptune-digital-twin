@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45,
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
 	'bund-dome': 110, 'bund-customs-house': 90, 'oriental-pearl': 110, 'shanghai-museum': 90, 'jingan-temple': 60, 'xujiahui-cathedral': 80, 'exhibition-centre': 150, 'yu-garden-bazaar': 90,
 	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
 	'meridian-gate': 170, 'hall-of-supreme-harmony': 190, 'gate-of-divine-might': 110, 'hall-of-prayer': 110, 'beijing-drum-tower': 60, 'beijing-bell-tower': 60, 'birds-nest': 240, 'water-cube': 150, 'beijing-railway-station': 170, 'cctv-headquarters': 120, 'beijing-egg': 60,
@@ -231,9 +231,11 @@ const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_b
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [], calm = false ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	// (Out in the country no street has a sidewalk, whatever stands by it.)
+	if ( calm ) { const none = new Float32Array( n ); return { town: none, lived: none, paving: none, ...samplerOf( ground ) }; }
 	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
 	let cover = new Float32Array( n );
 	const big = new Uint8Array( n );

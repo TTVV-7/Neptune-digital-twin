@@ -67,6 +67,8 @@ const KERB = {
 	london: { planterbox: 0.03, paypost: 0.03, cabinet: 0.03, recycle: 0.015 },
 	// (India's: india-plan.js's own stand among these.)
 	india: { bin: 0.04, letterbox: 0.012, bench: 0.03, cabinet: 0.05 },
+	// (Hong Kong's, Singapore's and Dubai's: asia-plan.js's own stand among these.)
+	asia: { planterbox: 0.05, bench: 0.05, cabinet: 0.04, mapboard: 0.02, bin: 0.03 },
 	// (Shanghai's and Beijing's, Bangkok's, Cairo's: east-plan.js's own stand among these.)
 	china: { bin: 0.07, bench: 0.04, planterbox: 0.05, letterbox: 0.006, cabinet: 0.05, mapboard: 0.02 },
 	bangkok: { bin: 0.03, planterbox: 0.1, letterbox: 0.01, bench: 0.02, cabinet: 0.06 },
@@ -85,6 +87,7 @@ const TINT = { pillarbox: 0xc2201f, letterbox: 0xe8b818, firehydrant: 0xc0322a }
 // ( sign( kind, spot, stand ): puts a corner's name sign down with stand(), if there's a name for it; without one, it's only put down. )
 export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, spot, stand ) => stand() } ) {
 
+	if ( city.calm ) return;
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
 	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rules = york ? KERB.york : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
