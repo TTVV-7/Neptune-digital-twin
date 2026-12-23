@@ -6,20 +6,30 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planParis } from './paris-plan.js';
+
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75 };
 const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6 };
 
-/** What each part of the world that has them has, and how much of what's made up (1: as many as there are places for); twin: how wide a one-way street has lights both sides. A city not here has none of it. */
+/**
+ * What each part of the world that has them has, and how much of what's made up (1: as many as there are places for); twin: how wide a one-way
+ * street has lights both sides; subway: the two kinds of stairs, how many are the second, and its sign. A city not here has none of it.
+ * whole: these are all it has at the kerb. Otherwise they stand among the plain ones (`beside`: which of those, street-things.js's KERB).
+ */
 export const KERBS = {
-	nyc: { sheds: true, subway: true, baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
-	boroughs: { sheds: true, subway: true, baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
+	nyc: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
+	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
+	// (paris-plan.js's.)
+	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
 };
 
-/** Whether this part of the world has them (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
-export const hasKerb = city => !! KERBS[ city?.region ];
+/** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
+export const hasKerb = city => !! KERBS[ city?.region ]?.whole;
+/** Whether it has any of them. */
+export const hasThings = city => !! KERBS[ city?.region ];
 
-export const hash = ( a, b = 0 ) => { const v = Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453; return v - Math.floor( v ); };
+export function hash( a, b = 0 ) { const v = Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453; return v - Math.floor( v ); }
 const TAU = Math.PI * 2;
 
 // The street names as New York's signs have them: 'West 46th Street' → 'W 46 St'.
@@ -302,14 +312,14 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 	// --- the subway's stairs -----------------------------------------------------------------------
 	if ( rules.subway ) {
 
-		const { long, wide } = sizes.WELL, ends = ( city.under?.stairs ?? [] ).map( ( { line } ) => [ line.at( - 2 ) / 10, line.at( - 1 ) / 10 ] );
+		const { long, wide } = sizes.WELL, [ first, second, share, sign ] = rules.subway, ends = ( city.under?.stairs ?? [] ).map( ( { line } ) => [ line.at( - 2 ) / 10, line.at( - 1 ) / 10 ] );
 		each( lists.subway, ( e, n, i ) => {
 
-			const name = signName( lists.names?.subway?.[ i ], 28 );
+			const said = lists.names?.subway?.[ i ], name = rules.whole ? signName( said, 28 ) : ( said ?? '' ).slice( 0, 28 );
 			// The crossing nearest its middle, and the next if there's no room there.
 			const near = [ ...new Set( corners.filter( c => Math.hypot( c.e - e, c.n - n ) < 170 ).map( c => c.junction ) ) ].filter( j => j.nodes.reduce( ( sum, node ) => sum + node.arms.length, 0 ) >= 4 || j.control === 'signal' )
 				.sort( ( a, b ) => Math.hypot( a.e - e, a.n - n ) - Math.hypot( b.e - e, b.n - n ) ).slice( 0, 3 );
-			const most = 3 + Math.floor( hash( i, 5 ) * 2.4 ), steel = hash( Math.round( e ), Math.round( n ) ) < 0.22;
+			const most = 3 + Math.floor( hash( i, 5 ) * 2.4 ), steel = hash( Math.round( e ), Math.round( n ) ) < share;
 			let made = 0;
 			for ( const junction of near ) {
 
@@ -333,8 +343,8 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 					if ( ! stands ) continue;
 					const [ x, y, heading, side ] = stands;
-					put( steel ? 'steel' : 'iron', x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
-					put( `station:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
+					put( steel ? second : first, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
+					if ( name ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
 					wells.push( { e: x, n: y, heading } );
 					for ( let k = - 2; k <= 2; k ++ ) taken.add( x + side.way[ 0 ] * k * 1.4, y + side.way[ 1 ] * k * 1.4, 1.15 );
 					made ++;
@@ -397,6 +407,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
+	if ( rules.plan ) yield* rules.plan( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } );
 	const signed = new Map();
 	for ( const corner of corners ) {
 
