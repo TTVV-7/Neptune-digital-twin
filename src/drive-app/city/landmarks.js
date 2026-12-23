@@ -33,6 +33,8 @@ const ICONS = [
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
+	// London's (scripts/blender/london.py; the London Eye is drawn in icons.js).
+	'big-ben', 'buckingham-palace', 'parliament', 'st-pauls', 'victoria-memorial', 'westminster-abbey',
 ];
 const loading = {};
 

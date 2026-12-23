@@ -152,7 +152,7 @@ export const REGIONS = {
 	// London: white stucco out west, yellow brick terraces with black railings, rows of Victorian houses with bays, red mansion flats, Portland stone in the
 	// middle. Its fronts are built out from the wall (fronts-london.js); each part's own mix is in scripts/london/hoods.mjs.
 	london: {
-		bank: 4.6, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'glass_fins' ], towers: [ 'slabs', 'balcony_tower', 'slabs', 'tower_rails', 'concrete_office' ], mid: [ 'ldn_mansion', 'concrete_office', 'loft', 'slabs', 'ldn_mansion' ],
+		bank: 4.6, clearance: 8.5, short: true, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'glass_fins' ], towers: [ 'slabs', 'balcony_tower', 'slabs', 'tower_rails', 'concrete_office' ], mid: [ 'ldn_mansion', 'concrete_office', 'loft', 'slabs', 'ldn_mansion' ],
 		low: [ 'ldn_villa', 'ldn_brick', 'ldn_villa', 'ldn_mansion', 'ldn_villa' ], shop: [ 'ldn_brick', 'ldn_villa', 'ldn_brick' ], house: [ 'ldn_villa', 'ldn_villa', 'ldn_villa', 'ldn_villa', 'house_stucco' ], brick: [ 'ldn_brick', 'ldn_villa' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
 		also: [ 'ldn_trim', 'ldn_stucco', 'portland', 'granite', 'glass_dark', 'house_brick' ], without: [ 'metal_panel' ],
 		paint: { ldn_stucco: [ '#f4f0e6', '#f1ecdf', '#f6f3ea', '#ede7d8', '#f3eee2' ], ldn_brick: [ '#c0a273', '#b3956a', '#a98c66', '#c8ab7d', '#9f8763', '#b89a72', '#8a6a50', '#a4503a' ], ldn_villa: [ '#b3956a', '#a4503a', '#c0a273', '#97462f', '#a98c66', '#b05c43', '#b89a72', '#8f5a48' ],

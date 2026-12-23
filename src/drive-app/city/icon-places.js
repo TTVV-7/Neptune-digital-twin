@@ -63,6 +63,13 @@ export const ICON_PLACES = [
 	{ id: 'invalides-dome', lat: 48.85504, lon: 2.31255, far: 190, reach: 40, heading: 184.5, size: [ 66, 56 ], clear: [ - 26, - 27, 36, 28 ], stand: [ 330, - 28 ], open: 16, flat: true },
 	{ id: 'madeleine', lat: 48.87005, lon: 2.32455, far: 150, reach: 66, heading: 206, size: [ 130, 46 ], clear: [ - 62, - 20, 72, 28 ], flat: true },
 	{ id: 'grand-palais', lat: 48.86612, lon: 2.31252, far: 190, reach: 115, heading: 94.5, size: [ 160, 226 ], clear: [ - 140, - 110, 60, 110 ], stand: [ 96, 165, 52, 10 ], flat: true },
+	// London (models: scripts/blender/london.py).
+	{ id: 'big-ben', lat: 51.500703, lon: - 0.124572, far: 190, reach: 14, heading: 7, size: [ 15, 15 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 36, 190 ], flat: true },
+	{ id: 'parliament', lat: 51.499399, lon: - 0.124567, far: 200, reach: 140, heading: 9, size: [ 276, 140 ], clear: [ - 142, - 92, 138, 56 ], stand: [ 190, 270, 0, 30 ], flat: true },
+	{ id: 'st-pauls', lat: 51.51378, lon: - 0.09843, far: 190, reach: 80, heading: 266, size: [ 164, 80 ], clear: [ - 82, - 44, 82, 44 ], stand: [ 210, 39 ], flat: true },
+	{ id: 'buckingham-palace', lat: 51.500889, lon: - 0.142515, far: 260, reach: 80, heading: 56, size: [ 150, 122 ], clear: [ - 60, - 76, 78, 48 ], stand: [ 300, - 13, 70, - 15 ], open: 14, flat: true },
+	{ id: 'victoria-memorial', lat: 51.501838, lon: - 0.140587, far: 120, reach: 18, heading: 54, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], stand: [ 120, 0 ] },
+	{ id: 'westminster-abbey', lat: 51.499403, lon: - 0.127389, far: 170, reach: 80, heading: 276, size: [ 166, 92 ], clear: [ - 95, - 56, 82, 42 ], stand: [ 170, 12 ], flat: true },
 ];
 
 // Whether a building whose middle is ( dx, dy ) m east and north of a landmark, of so much ground (m2), is part of it.
