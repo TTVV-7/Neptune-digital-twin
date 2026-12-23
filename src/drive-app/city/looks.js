@@ -227,6 +227,20 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x9c9468, green: 0x7f9a50, dry: 0.4 },
 	};
+	// São Paulo: tipuanas arched over the streets of the Jardins, pink and yellow ipês and sibipirunas, palms round the old middle.
+	if ( regionAt( lat, lon ) === 'saopaulo' ) return {
+		name: 'São Paulo',
+		street: [ [ 'oak', 0.4 ], [ 'maple', 0.24 ], [ 'jacaranda', 0.16 ], [ 'royal', 0.08 ], [ 'banyan', 0.07 ], [ 'cherry', 0.05 ] ],
+		park: [ [ 'oak', 0.3 ], [ 'maple', 0.2 ], [ 'royal', 0.12 ], [ 'banyan', 0.16 ], [ 'jacaranda', 0.12 ], [ 'pine', 0.1 ] ],
+		forest: [ [ 'oak', 0.42 ], [ 'maple', 0.28 ], [ 'banyan', 0.2 ], [ 'royal', 0.1 ] ],
+		each: { park: 220, forest: 90 }, forests: [], gap: 13, fill: true, bare: 0.36, small: 0.76, under: 0.35,
+		avenues: [
+			// (The Jardins and Higienópolis under a roof of leaves; the old middle, with few; the palms of the Vale do Anhangabaú.)
+			{ line: [ - 23.5600, - 46.6680, - 23.5780, - 46.6690 ], reach: 900, street: [ [ 'oak', 0.55 ], [ 'maple', 0.25 ], [ 'jacaranda', 0.2 ] ] },
+			{ line: [ - 23.5440, - 46.6385, - 23.5490, - 46.6385 ], reach: 70, street: [ [ 'royal', 0.7 ], [ 'jacaranda', 0.3 ] ] },
+		],
+		ground: { yard: 0x84965a, green: 0x629246, dry: 0.12 },
+	};
 	// Buenos Aires: planes meeting over the streets, jacarandas and tipas along the avenues, silk floss trees and palms in Palermo's parks.
 	if ( regionAt( lat, lon ) === 'buenosaires' ) return {
 		name: 'Buenos Aires',

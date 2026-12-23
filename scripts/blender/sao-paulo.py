@@ -758,6 +758,72 @@ def oca():
     return k.node("oca", 8.0, 0.6, 12)
 
 
+def ponte_estaiada():
+    # The cable-stayed bridge over the Pinheiros, 2008: one tower like an X, 138 m, two curving roads crossing between its legs one over the other, and 144 yellow stays.
+    k = Kit()
+    conc, pale, yellow, dark = tone("pe_conc", 0xCFCBC0), tone("pe_pale", 0xDEDACF), tone("pe_yellow", 0xF2C21E, 0.5), tone("shade", 0x3A3D40)
+    H, C, B, T = 138.0, 84.0, 37.0, 21.0
+    leg = lambda y: B * (1 - y / C) if y < C else T * (y - C) / (H - C)  # noqa: E731
+    wide = lambda y: mix(9.0, 5.6, min(1, y / C))  # noqa: E731
+    box = [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)]
+    for e in (-1, 1):
+        ys = [-3, 12, 30, 50, 68, C - 5, C + 5, 100, 120, H]
+        for a, b in zip(ys, ys[1:]):
+            if a == C - 5:
+                continue
+            v = []
+            for y in (a, b):
+                z, w, d = e * (leg(y) if y < C else leg(y)), wide(y) / 2, mix(3.0, 1.9, min(1, max(0, y) / H))
+                v += [(-w, y, z - d), (w, y, z - d), (w, y, z + d), (-w, y, z + d)]
+            k.add(conc, v, box, 20)
+        # (Shutter lines round each lift.)
+        for i in range(1, 16):
+            y = i * 8.4
+            if abs(y - C) < 7:
+                continue
+            z, w, d = e * leg(y), wide(y) + 0.12, mix(3.0, 1.9, y / H) * 2 + 0.12
+            k.box(pale, (w, 0.22, d), (0, y, z))
+        k.box(pale, (6.4, 1.2, 4.6), (0, H, e * leg(H)))
+        k.box(conc, (15, 2.2, 12), (0, -1.4, e * B))
+    # Where they cross, and the beam between their tops' feet.
+    k.box(conc, (6.6, 12, 9.2), (0, C - 6, 0))
+    k.box(conc, (5.6, 1.8, 2 * leg(8.0)), (0, 6.6, 0))
+    for e in (-1, 1):
+        n, f = 5.2, leg(14.6)
+        k.box(conc, (4.6, 1.6, f - n), (0, 13.6, e * (f + n) / 2))
+    # The two roads (as the game lays them: along, to the right, over the ground), and the stays from their edges to the arms.
+    low = [(116.9, -26.9, 8.2), (93, -26.2, 8.5), (74.1, -24.4, 8.7), (56.3, -19.9, 8.9), (38.4, -15.3, 9.1), (20.5, -10.9, 9.3), (1.3, -1.9, 9.6), (-13.6, 7.7, 9.8), (-28.5, 17.3, 10), (-41.3, 27.5, 10.2), (-54.1, 37.7, 10.4), (-65.3, 49.2, 10.6), (-82, 66.1, 10.8), (-95.4, 84.5, 11.1)]
+    high = [(123.5, 30.1, 6), (112.1, 29.8, 6.1), (94.8, 29.2, 7.3), (78.7, 26.2, 8.7), (62.6, 23.2, 10.1), (46.9, 18.4, 11.5), (31.3, 13.6, 12.9), (15.6, 8.8, 14.3), (1.4, 1.2, 15.4), (-12.7, -6.4, 14.4), (-26.7, -13.9, 13.1), (-40.1, -23.5, 11.7), (-53.6, -33, 10.3), (-66.9, -45.6, 8.7), (-80.2, -58.3, 7.2), (-90.3, -69.2, 6), (-100.4, -80, 6)]
+
+    def along(way, far, sign):
+        # The spot `far` from the tower on that road, on that side of it, and which way the road runs there.
+        pts = [p for p in way if p[0] * sign > 3]
+        pts = sorted(pts, key=lambda p: abs(p[0]))
+        gone, last = 0.0, (0, 0, way[6][2] if way is low else 15.4)
+        for p in pts:
+            d = math.hypot(p[0] - last[0], p[1] - last[1])
+            if gone + d >= far:
+                t = (far - gone) / d
+                ux, uz = (p[0] - last[0]) / d, (p[1] - last[1]) / d
+                return mix(last[0], p[0], t), mix(last[1], p[1], t), mix(last[2], p[2], t), ux, uz
+            gone, last = gone + d, p
+        return None
+    for way in (low, high):
+        for sign in (-1, 1):
+            side = 1 if along(way, 90, sign)[1] > 0 else -1
+            for i in range(18):
+                at = along(way, 17 + i * 5.6, sign)
+                if not at:
+                    continue
+                x, z, h, ux, uz = at
+                y = 97 + i * 2.1 + (1.0 if way is high else 0)
+                for e in (-1, 1):
+                    foot = (x - uz * 4.7 * e, h + 0.75, z + ux * 4.7 * e)
+                    k.pipe(yellow, [foot, (sign * wide(y) * 0.45, y, side * leg(y) + e * 0.8)], 0.11, 3, caps=False)
+                    k.box(dark, (0.5, 0.9, 0.5), (foot[0], h - 0.1, foot[2]))
+    return k.node("ponte-estaiada", 6.0, 0.45, 10)
+
+
 def obelisco_ibirapuera():
     # The obelisk of 1955 to those who fell in 1932: 72 m of pale marble over their crypt.
     k = Kit()
@@ -901,19 +967,6 @@ def torii_liberdade():
     return k.node("torii-liberdade", 4.0, 0.6, 12)
 
 
-def lanterna_liberdade():
-    # Liberdade's street lamps: a red post, an arm each side, three white lanterns on each.
-    k = Kit()
-    red, paper = tone("to_red", 0xC9281E, 0.5), mat("lantern", 0xFBF6E6, 0.5)
-    k.pipe(red, [(0, 0, 0), (0, 6.2, 0)], [0.13, 0.1], 8)
-    k.turned(red, [(0.28, 0), (0.28, 0.35), (0.16, 0.6)], 10)
-    k.pipe(red, [(0, 5.3, -1.3), (0, 5.9, -0.7), (0, 6.1, 0), (0, 5.9, 0.7), (0, 5.3, 1.3)], 0.07, 6)
-    for z, y in ((-1.25, 4.75), (0, 5.4), (1.25, 4.75)):
-        k.ball(paper, 0.4, (0.0 if z else 0.45, y, z), (1, 1.15, 1), 12, 8)
-        k.turned(red, [(0.16, 0.42), (0.16, 0.5), (0.02, 0.5)], 8, (0.0 if z else 0.45, y, z))
-    return k.node("lanterna-liberdade", 2.0, 0.6, 10)
-
-
 def pinacoteca():
     # The state's gallery, 1900: the old arts school that was never plastered, bare brick to its cornices. x toward Avenida Tiradentes.
     k = Kit()
@@ -946,7 +999,7 @@ BUILD = {
     "masp": masp, "copan": copan, "catedral-da-se": catedral_da_se, "estacao-da-luz": estacao_da_luz, "theatro-municipal-sp": theatro_municipal_sp,
     "altino-arantes": altino_arantes, "martinelli": martinelli, "mercado-municipal-sp": mercado_municipal, "edificio-italia": edificio_italia,
     "museu-paulista": museu_paulista, "auditorio-ibirapuera": auditorio_ibirapuera, "oca": oca, "obelisco-ibirapuera": obelisco_ibirapuera,
-    "monumento-bandeiras": monumento_bandeiras, "hotel-unique": hotel_unique, "torii-liberdade": torii_liberdade, "lanterna-liberdade": lanterna_liberdade,
+    "ponte-estaiada": ponte_estaiada, "monumento-bandeiras": monumento_bandeiras, "hotel-unique": hotel_unique, "torii-liberdade": torii_liberdade,
     "pinacoteca": pinacoteca,
 }
 

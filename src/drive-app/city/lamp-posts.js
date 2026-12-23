@@ -18,6 +18,7 @@ import { box, drum, part } from './rooftops.js';
 //   lamp_paris    a dark green iron column with a four-sided lantern on top (most of Paris)
 //   lamp_paris_grand  a taller one with three lanterns on scrolled arms (its avenues, squares and quays)
 //   lamp_london   a black column with a ladder rest and a four-sided glass lantern (most of London's middle)
+//   lamp_suzuran  a red post with three round white lanterns hung from its arms (Liberdade, São Paulo)
 //   lamp_dolphin  a big opal globe on an iron column with two fish wound round its foot (the Thames embankments)
 // To add one: its parts in KIT, and in TOPS how high its light is if that's over the post itself.
 // Each stands on y = 0, +x the way to the road (props.js's lamps). Drawn as the rest of the street's
@@ -169,6 +170,16 @@ const KIT = {
 		];
 
 	},
+	lamp_suzuran: () => {
+
+		const RED = 0xc4281e, PAPER = 0xfbf6e6;
+		return [
+			drum( 0.24, 0.3, RED, 0, 0, 0, 8 ), taper( 0.13, 0.08, 5.9, RED, 0.3, 8 ), ring( 0.12, 0.03, RED, 1.1 ),
+			pipe( 0.055, RED, [ [ 0, 5.15, - 1.1 ], [ 0, 5.85, - 0.85 ], [ 0, 6.15, 0 ], [ 0, 5.85, 0.85 ], [ 0, 5.15, 1.1 ] ], 14 ), pipe( 0.05, RED, [ [ 0, 6.0 ], [ 0.45, 6.1 ], [ 0.62, 5.7 ] ], 8 ),
+			...[ [ 0, 4.72, - 1.1 ], [ 0, 4.72, 1.1 ], [ 0.62, 5.28, 0 ] ].flatMap( ( [ x, y, z ] ) => [ part( new SphereGeometry( 0.36, 12, 8 ).scale( 1, 1.12, 1 ), PAPER, x, y, z ), drum( 0.13, 0.08, RED, x, y + 0.37, z, 8 ), drum( 0.12, 0.07, RED, x, y - 0.45, z, 8 ) ] ),
+		];
+
+	},
 	lamp_crook: () => [
 		drum( 0.25, 0.14, IRON, 0, 0, 0, 8 ), taper( 0.21, 0.13, 0.95, IRON, 0.12, 8 ), ring( 0.14, 0.035, IRON, 1.08 ), taper( 0.08, 0.055, 5.1, IRON, 1.05, 8 ), ring( 0.08, 0.025, IRON, 4.3 ),
 		// Up and over and back under itself, a scroll in the bend.
@@ -179,7 +190,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_suzuran: 4.8 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

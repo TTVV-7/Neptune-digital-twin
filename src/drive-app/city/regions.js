@@ -352,6 +352,15 @@ export const REGIONS = {
 		paint: { seoul_villa: [ '#9a5540', '#a8634c', '#8a4c3c', '#b27a5e', '#c9b7a0', '#d8cdbb', '#7e4a3c', '#a35f4a', '#b9a48c', '#e0d9cc' ], seoul_flats: [ '#f0eee8', '#e9e4da', '#e4e8ea', '#eee6d8', '#dfe0dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#a9745c', '#ebe8e2', '#93979a', '#ab9f90', '#e2ddd0', '#7d6a5e' ], house_japan: [ '#ece4d4', '#e2d8c4', '#d6c8ae', '#f0eae0' ], '*': [ '#d8d5ce', '#c9c6bf', '#e2ded6' ] },
 		accents: SIGNS, roof: { house: [ 2, 'hipped', 0.45, [ ...SLATE, '#3f6f5a', '#7a4438' ] ] }, storey: 6.6, typical: 11, broad: 1.5, even: 90, lows: 0.3, signs: true, inTown: true, sheet: 'seoul-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'tokyo_trim', 'house_japan' ], fronts: [ 'seoul_villa', 'tokyo_office' ],
 	},
+	// São Paulo: a forest of cream and grey flats, glass along Paulista and Faria Lima, sooty offices round the old middle, painted houses under clay tiles between.
+	saopaulo: {
+		offices: [ 'glass_banded', 'concrete_office', 'glass_fins', 'glass_blue' ], towers: [ 'latin_flats', 'latin_flats', 'tower_rails', 'latin_flats' ], mid: [ 'latin_flats' ], low: [ 'pale', 'casona', 'latin_flats' ], shop: [ 'casona', 'pale' ], house: [ 'pale', 'casona', 'house_stucco', 'pale' ],
+		brick: [ 'loft' ], stone: [ 'heritage_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { latin_flats: [ '#efeae0', '#e2dbcd', '#d6cbb8', '#cbbda6', '#e9dcc4', '#c4a98c', '#d9d9d4', '#b98a70' ], casona: [ '#e6cf9a', '#d9a272', '#c9806a', '#efe4cc', '#b9c4b4', '#a9b8c4', '#e2bfa6' ], pale: [ '#efe8d8', '#e2d2b0', '#d9b48e', '#c9cfc8', '#e6c98a', '#cf9a7c', '#f2eee4', '#b9c9b0' ], rough_brick: [ '#b5694a', '#a85c42', '#c07a58', '#9f5a44' ],
+			tower_rails: [ '#eeeae0', '#d9d4c8', '#cfc2ae' ], concrete_office: [ '#c9c2b4', '#b8b2a6', '#d6cfc0', '#a9a49a' ], industrial: [ '#d9d3c6', '#cfcac0', '#c9b49a' ], '*': [ '#e8dcc4', '#dcc8a4', '#d5cfc2', '#e6c9a8', '#f0eadc' ] },
+		accents: [ '#2f5a7a', '#8a3a2a', '#2f6a4a', '#c98a2e', '#3a3a3c', '#e6dfd0', '#5a4030', '#7a3a5a' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD, ...CLAY_DARK ] ], low: [ 2, 'skirt', 0.4, CLAY ] }, typical: 7.5, storey: 7, clearance: 6, even: 130, lows: 0.25, smooth: 12, pools: 900, rows: true, ownPaint: true, inTown: true,
+		signs: true, sheet: 'saopaulo-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick', 'glass_dark' ], fronts: [ 'latin_flats', 'casona' ],
+	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
 		offices: [ 'glass_fins', 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'stucco_apartments', 'tower_white', 'slabs', 'concrete_office' ], low: [ 'shuttered', 'pale', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'pale', 'shopfront' ],
@@ -393,6 +402,7 @@ const CITIES = [
 	[ 'rio', [ [ - 22.945, - 43.215, 16 ], [ - 23.0, - 43.36, 9 ] ] ],
 	[ 'mexico', [ [ 19.4, - 99.17, 17 ] ] ],
 	[ 'buenosaires', [ [ - 34.603, - 58.43, 12 ] ] ],
+	[ 'saopaulo', [ [ - 23.565, - 46.655, 13 ] ] ],
 	[ 'brickcity', [ [ 41.885, - 87.64, 9 ], [ 42.353, - 71.075, 8 ], [ 39.95, - 75.165, 9 ], [ 38.905, - 77.035, 8 ], [ 39.29, - 76.612, 7 ], [ 40.44, - 79.99, 5 ], [ 38.63, - 90.2, 6 ], [ 39.105, - 84.51, 5 ], [ 43.655, - 79.385, 7 ], [ 45.51, - 73.57, 9 ], [ 46.813, - 71.21, 5 ],
 		[ 42.332, - 83.047, 4 ], [ 43.04, - 87.91, 4 ], [ 42.886, - 78.875, 5 ], [ 41.823, - 71.413, 4 ], [ 40.73, - 74.05, 6 ], [ 41.5, - 81.69, 4 ], [ 37.54, - 77.44, 4 ], [ 44.98, - 93.27, 3 ] ] ],
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],

@@ -99,6 +99,19 @@ export const CHARACTER = {
 			[ 'setts', 9, 19.34960, - 99.17000, 19.34930, - 99.16200 ],
 		],
 	},
+	// São Paulo: black and white stones underfoot in the old middle, Liberdade's red posts and white lanterns, globes round the cathedral, setts in the lane of painted walls.
+	saopaulo: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ - 23.5640, - 46.6380, - 23.5535, - 46.6310 ], lamp: 'lamp_suzuran' },
+			{ in: [ - 23.5535, - 46.6400, - 23.5420, - 46.6310 ], lamp: 'lamp_globes' },
+		],
+		laid: [
+			[ 'calcada', 260, - 23.5505, - 46.6345, - 23.5450, - 46.6365 ],
+			[ 'calcada', 150, - 23.5455, - 46.6425, - 23.5435, - 46.6410 ],
+			[ 'setts', 7, - 23.55650, - 46.68640, - 23.55500, - 46.68600 ],
+		],
+	},
 	// Buenos Aires: the old lanterns along Avenida de Mayo and in San Telmo and La Boca, and granite setts in their streets.
 	buenosaires: {
 		paving: 'tiles',

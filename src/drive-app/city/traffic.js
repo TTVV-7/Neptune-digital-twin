@@ -43,7 +43,7 @@ const INDIA = {
 // (Rio's, Mexico City's and Buenos Aires's: small cars, buses and their own taxis. Toronto's: America's, with its orange ones.)
 const LATIN = [ 'hatchback', 'hired', 'compact', 'citybus', 'sedan', 'hatchback', 'suv', 'hired', 'compact', 'hatchback', 'citybus', 'sedan', 'hired', 'wagon', 'hatchback', 'compact', 'garbage', 'hired', 'pickup', 'hatchback' ];
 const TORONTO = [ 'sedan', 'suv', 'hired', 'hatchback', 'compact', 'pickup', 'suv', 'citybus', 'minivan', 'sedan', 'hired', 'hatchback', 'suv', 'wagon', 'compact', 'garbage', 'sedan', 'hired', 'suv', 'citybus' ];
-const OWN = { rio: LATIN, mexico: LATIN, buenosaires: LATIN, toronto: TORONTO };
+const OWN = { rio: LATIN, mexico: LATIN, buenosaires: LATIN, toronto: TORONTO, saopaulo: LATIN };
 // (Hong Kong's: red taxis and tall buses. Singapore's, Seoul's and Dubai's: their own taxis among the cars, two decks on Singapore's buses.)
 const ASIA = {
 	hongkong: [ 'sedan', 'taxi', 'doubledecker', 'hatchback', 'taxi', 'minivan', 'citybus', 'taxi', 'suv', 'doubledecker', 'postvan', 'taxi', 'sedan', 'compact', 'taxi', 'doubledecker', 'hatchback', 'minivan', 'taxi', 'sedan' ],

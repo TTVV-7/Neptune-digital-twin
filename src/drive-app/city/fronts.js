@@ -48,7 +48,7 @@ export function raiseFront( ctx, a, b, street ) {
 	// (Mumbai has Miami's thirties fronts too, along Marine Drive, without its neon.)
 	if ( MIAMI.has( ctx.name ) ) return raiseMiami( ctx.sheet === 'miami-signs' ? ctx : { ...ctx, signs: null }, a, b, street );
 	if ( INDIA.has( ctx.name ) ) return raiseIndia( ctx, a, b, street );
-	if ( AMERICAS.has( ctx.name ) ) return raiseAmericas( /^(rio|toronto|mexico|buenosaires)-signs$/.test( ctx.sheet ) ? ctx : { ...ctx, signs: null }, a, b, street );
+	if ( AMERICAS.has( ctx.name ) ) return raiseAmericas( /^(rio|toronto|mexico|buenosaires|saopaulo)-signs$/.test( ctx.sheet ) ? ctx : { ...ctx, signs: null }, a, b, street );
 	if ( LONDON.has( ctx.name ) ) return raiseLondon( ctx, a, b, street );
 	if ( ASIA.has( ctx.name ) ) return raiseAsia( ctx, a, b, street );
 	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof } = ctx, kind = KINDS[ name ];
