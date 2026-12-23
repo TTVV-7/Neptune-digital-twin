@@ -50,7 +50,7 @@ export function lastSpot( { storage, href, now = Date.now() } ) {
 	} catch { /* private mode */ }
 
 	const same = !! kept && now - kept.at < FRESH && kept.href === href, waiting = kept?.here?.waiting;
-	return { here: same && Number.isFinite( kept.here?.lat ) ? kept.here : null, waiting: same && waiting || null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills };
+	return { here: same && Number.isFinite( kept.here?.lat ) ? kept.here : null, waiting: same && waiting || null, killed: !! kept && ! kept.hidden && now - kept.at < FRESH, kills, opening: !! waiting };
 
 }
 

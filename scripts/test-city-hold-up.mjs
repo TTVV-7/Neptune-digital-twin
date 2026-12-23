@@ -11,7 +11,8 @@ import { fetchAgain } from '../src/drive-app/fetch-again.js';
 import { farAs, hasRoom, letGo } from '../src/drive-app/city/outskirts.js';
 import { steadily } from '../src/drive-app/city/place.js';
 import { pack } from '../src/drive-app/city/tiles.js';
-import { CITY_PROBLEMS } from '../src/drive-app/stats-protocol.js';
+import { REGIONS } from '../src/drive-app/city/regions.js';
+import { CITY_PROBLEMS, METRICS, whyFailed } from '../src/drive-app/stats-protocol.js';
 
 const quietly = run => { const { error } = console; console.error = () => {}; try { return run(); } finally { console.error = error; } };
 const store = () => { const kept = new Map(); return { kept, getItem: k => kept.get( k ) ?? null, setItem: ( k, v ) => kept.set( k, String( v ) ), removeItem: k => kept.delete( k ) }; };
@@ -45,19 +46,19 @@ function tab( { hidden = false, here = HERE } = {} ) {
 test( 'a page killed mid-drive comes back to its spot, and is counted; one left the usual way isn\'t', () => {
 
 	const { storage } = tab();
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1 } );
-	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1 } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: true, kills: 1, opening: false } );
+	assert.deepEqual( lastSpot( { storage, href: HREF, now: 6000 } ), { here: null, waiting: null, killed: false, kills: 1, opening: false } );
 	const left = tab();
 	left.page.dispatchEvent( new Event( 'pagehide' ) );
-	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: left.storage, href: HREF, now: 5000 } ), { here: null, waiting: null, killed: false, kills: 0, opening: false } );
 	// Let go of while another app was open: back to the spot, but no crash. Another place asked for: that one.
-	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: tab( { hidden: true } ).storage, href: HREF, now: 5000 } ), { here: HERE, waiting: null, killed: false, kills: 0, opening: false } );
 	assert.equal( lastSpot( { storage: tab().storage, href: 'https://worlddrive.app/city/', now: 5000 } ).here, null );
 	assert.equal( lastSpot( { storage: tab().storage, href: HREF, now: 1e9 } ).here, null );
 	// Closed while it was still opening: which city it was, and no spot to go back to.
-	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1 } );
+	assert.deepEqual( lastSpot( { storage: tab( { here: { waiting: 'vancouver' } } ).storage, href: HREF, now: 5000 } ), { here: null, waiting: 'vancouver', killed: true, kills: 1, opening: true } );
 	// No storage at all (private mode).
-	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0 } );
+	assert.deepEqual( lastSpot( { storage: null, href: HREF } ), { here: null, waiting: null, killed: false, kills: 0, opening: false } );
 	for ( const key of [ 'page_killed', 'script_failed', 'load_stuck' ] ) assert.ok( CITY_PROBLEMS.includes( key ), key );
 
 } );
@@ -187,5 +188,23 @@ test( 'a file that never answers is asked for again, and given up on in the end'
 	assert.equal( asked, 3 );
 	asked = 0;
 	assert.equal( await fetchAgain( '/a', { patience: 5, fetcher: ( url, options ) => asked ? 'here' : silent( url, options ) } ), 'here' );
+
+} );
+
+test( 'why a place didn\'t open, and where in the world something went wrong, are counted no nearer than that', () => {
+
+	assert.equal( whyFailed( new Error( 'the map took too long' ) ), 'slow' );
+	assert.equal( whyFailed( new TypeError( 'Load failed' ) ), 'connection' );
+	assert.equal( whyFailed( new TypeError( 'Failed to fetch' ) ), 'connection' );
+	assert.equal( whyFailed( new TypeError( 'Failed to fetch' ), false ), 'offline' );
+	assert.equal( whyFailed( new Error( 'the city answered 404' ) ), 'server' );
+	assert.equal( whyFailed( new Error( 'Bad response code: 503' ) ), 'server' );
+	assert.equal( whyFailed( new TypeError( 'x is not a function' ) ), 'page' );
+	const { city_problem_on: on, city_problem_in: within, city_in: part } = METRICS;
+	assert.equal( on.key( 'phone page_killed' ), 'phone page_killed' );
+	assert.equal( on.key( 'phone' ), null );
+	for ( const region of Object.keys( REGIONS ) ) { assert.equal( part.key( region ), region ); assert.equal( within.key( `page_killed ${ region }` ), `page_killed ${ region }` ); }
+	for ( const bad of [ 'page_killed', 'page_killed 49.28,-123.12', 'other vancouver', 'page_killed vancouver 5', null ] ) assert.equal( within.key( bad ), null, String( bad ) );
+	assert.equal( part.key( '49.28' ), null );
 
 } );

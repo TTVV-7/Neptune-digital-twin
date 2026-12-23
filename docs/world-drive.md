@@ -7980,6 +7980,19 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
+- **Its four big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
+  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg and the
+  Queensboro, each in every square that has some of it. Test: `npm run test:city-new-york-bridges`.
+- **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
+  mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
+  its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:
+  `npm run test:city-fair`.
+- **Park Avenue's viaduct** (`viaducts.js`, `viaduct-parts.js`): level round Grand Central, and three steel arches and a café
+  over 42nd Street. A shape's piece with `road: true` (`scripts/new-york/shape.mjs`) is one a street runs over the top of. Test:
+  `npm run test:city-viaduct`.
+- **Landmarks with ground of their own**: `scripts/blender/new-york.py` makes the Met's front, Columbus Circle, the Charging Bull,
+  the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
+  `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
@@ -8315,7 +8328,9 @@ share), a day, as `metric:key`:
 | `city` | `open`, `driving`, `play`, `drove_1m`, `drove_10m`, `drove_30m`, `offer`, `offer_open`, `goal`, `board`, `you`, `globe`, `uncover`, `sights`, `sight_go`, `sight`, `workshop`, `fitting`, `ramp`, `drove_30s`, `drove_3m`, `first_hit`, `through`, `loan`, `again`, `both_...` | City Drive opened from the pin card and driven, each once a visit, and seconds driven (`play`), since 2026-12-21. Since 2026-12-23 once a visit means over every place it drives at (each a page: `src/drive-app/visit-counted.js`), `again` is driving begun at each place after the first, and `both_dropin`, `both_driving`, `both_drove_1m`, `both_drove_10m` and `both_drove_30m` are the visits that got to that step of the `funnel` in the game too. Goals done (`goal`), and its leaderboard, account sheet and way back to the globe opened, and the city looked at from above (`uncover`), the sights opened (`sights`), one set off for or jumped to (`sight_go`) and one reached for the first time (`sight`), since 2026-12-22. The Workshop opened (`workshop`), and a fitting or a ramp built there, since 2026-12-22. Its first minutes, each once a visit: 30 seconds and 3 minutes driven, the first thing hit (`first_hit`), a building driven through (`through`), and the ram lent (`loan`). `offer`: City Drive offered where the real 3D Earth had no ground (main.js's `noGround`), `offer_open` taken. Its start of driving also sends the drop-in's cell to [where people drop in](#where-people-drop-in) |
 | `city_load` | a device and a drop-in bucket, such as `phone 10-20 s` | City Drive: from opening its page to its loading cover lifted, once a page, left out if the tab was hidden meanwhile (since 2026-12-22) |
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
-| `city_problem` | `place_failed`, `ride_failed`, `graphics_lost` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away |
+| `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
+| `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
+| `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |

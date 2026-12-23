@@ -1,6 +1,7 @@
 import { HttpError, isObject, json, readJson } from '../http.js';
 import { DRIVE_CARS, LIBRARY_VEHICLES, PASS_RIDES, WORKS_RIDES } from '../../src/drive-app/catalog.js';
 import { TRICK, isCityTrick } from '../../src/drive-app/city-board.js';
+import { ORE_TRUCK } from '../../src/drive-app/colony-rules.js';
 import { checkRide } from './achievements.js';
 import { BOARD_CACHE, PERIODS, boardKey, dateOf, forgetBoards } from './boards.js';
 import { BOARD_WORLDS, CITY, cleanPlace, placeKey, worldOfPlace } from './names.js';
@@ -64,7 +65,7 @@ export const SCORE_GAP = 10 * 1000;
 const SCORES_DAILY = 1500;
 // A UTC day (ms): DriveLimits' days end at its midnights.
 const DAY = 24 * 60 * 60 * 1000;
-export const VEHICLES = new Set( [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDES, ...DRIVE_CARS, ...PASS_RIDES ] );
+export const VEHICLES = new Set( [ 'go-kart', ...LIBRARY_VEHICLES, ...WORKS_RIDES, ...DRIVE_CARS, ...PASS_RIDES, ORE_TRUCK.id ] );
 // The car's tricks a run may name (city-board.js, which the page's City Drive shares).
 export { TRICK };
 const MAX_TRICKS = 120;

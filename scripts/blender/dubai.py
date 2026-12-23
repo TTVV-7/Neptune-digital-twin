@@ -262,7 +262,7 @@ def museum_of_the_future():
     # flowing script ( strokes only, no words ).
     k = Kit()
     steel = mat("mf_steel", 0xC4CBD0, 0.22, 0.75)
-    ink = mat("mf_ink", 0x1F2C36, 0.2, 0.3, 0xCFE6F2, 0.12)
+    ink = mat("mf_ink", 0x0C1218, 0.35, 0.0, 0xCFE6F2, 0.04)
     turf = mat("mf_turf", 0x6E9A4A, 1.0)
     stone = mat("mf_stone", 0xDAD6CC, 0.9)
     pane = glass(0x5A7683)
@@ -286,26 +286,34 @@ def museum_of_the_future():
     n, m = 72, 28
     k.grid(steel, [[skin(TAU * i / n, TAU * j / m) for j in range(m)] for i in range(n + 1)], True, 60)
     rnd = random.Random(7)
-    # Strokes: sweeps along the ring with hooks, bowls and dots, on both faces and over its back.
-    for band in range(9):
-        v0 = (0.5, 1.05, 1.6, 2.15, -0.5, -1.05, -1.6, -2.15, 0.0)[band]
-        u = rnd.random()
-        while u < TAU + 0.2:
-            long = 0.25 + rnd.random() * 0.4
-            rise = (rnd.random() - 0.5) * 0.22
-            pts = []
-            bowl = rnd.choice((0.16, -0.12, 0.2))
-            for i in range(17):
-                t = i / 16
-                pts.append((u + long * t, v0 + rise * math.sin(t * math.pi) + bowl * math.sin(ease(t) * math.pi) ** 2 + (0.34 * ease((t - 0.75) / 0.25) if rise > 0 else 0)))
-            stroke(k, ink, skin, pts, 1.0)
-            if rnd.random() < 0.7:
-                t = u + long * (0.3 + 0.4 * rnd.random())
-                stroke(k, ink, skin, [(t, v0 - 0.02), (t + 0.012, v0 + 0.16), (t + 0.004, v0 + 0.32)], 1.0)
-            if rnd.random() < 0.8:
-                t = u + long * rnd.random()
-                stroke(k, ink, skin, [(t, v0 - 0.24), (t + 0.03, v0 - 0.24)], 1.6)
-            u += long + 0.07 + rnd.random() * 0.08
+    # Strokes: rows of a pen's letters round it ( bowls, loops with tails, teeth, tall uprights, diamonds for dots ), close
+    # together on every side of it. ( Letters' shapes only: they spell nothing. )
+    arc = lambda x, y, r, a0, a1, q=1.0, n=9: [(x + math.cos(math.radians(mix(a0, a1, i / n))) * r, y + math.sin(math.radians(mix(a0, a1, i / n))) * r * q) for i in range(n + 1)]  # noqa: E731
+    letters = (
+        (6.6, [arc(3.2, 2.6, 2.9, 170, 385, 0.95)], [(3.1, 3.6)]),
+        (3.0, [[(2.3, 7.4), (1.7, 5.6), (1.4, 3.0), (1.7, 0.4)]], []),
+        (6.2, [arc(3.6, 4.0, 1.25, -60, 270, 1.0, 8) + [(4.9, 3.2), (4.4, 1.0), (2.4, -0.7), (0.0, -0.9)]], [(1.0, 5.0)]),
+        (9.0, [[(0, 3.4), (0.5, 1.9), (1.5, 1.8), (2.0, 3.1), (2.5, 1.9), (3.4, 1.8), (3.9, 3.2)] + arc(6.2, 2.0, 2.3, 170, 380, 1.0, 8)], [(1.6, 5.2), (2.9, 5.2), (2.25, 6.4)]),
+        (8.0, [[(0.6, 5.4), (2.2, 6.3), (4.2, 5.6), (6.6, 5.7), (3.6, 4.6), (1.3, 2.6), (1.5, 0.2), (3.8, -1.2), (7.2, -0.6)]], [(4.3, 2.0)]),
+        (5.6, [[(4.8, 7.6), (4.3, 5.0), (4.0, 2.4), (2.8, 0.9), (0.9, 1.0), (0.0, 2.3)]], [(1.6, 4.0)]),
+        (7.2, [[(0, 1.5), (1.8, 1.0), (3.4, 1.2), (4.6, 2.3)] + arc(5.4, 3.2, 1.3, 230, -80, 1.0, 8) + [(6.6, 1.2), (7.2, 0.9)]], [(1.8, 3.4), (3.1, 3.4)]),
+    )
+    for row in range(10):
+        v0, u = TAU * row / 10, rnd.random() * 0.1
+        while u < TAU - 0.1:
+            wide, lines, dots = rnd.choice(letters)
+            big, lift = 0.94 + rnd.random() * 0.3, (rnd.random() - 0.5) * 1.6
+            # ( A metre along it is more of a turn round the hole than round the outside. )
+            along = max(20.0, 36 + 9 * math.cos(v0))
+            put = lambda x, y: (u + x * big / along, v0 + (y * big - 3.2 + lift) / 14)  # noqa: E731
+            for line in lines:
+                stroke(k, ink, skin, [put(*q) for q in line], 0.95)
+            for x, y in dots:
+                k.poly(ink, *[skin(*put(x + a, y + b), 0.16) for a, b in ((0, -0.95), (0.72, 0), (0, 0.95), (-0.72, 0))])
+            if rnd.random() < 0.6:
+                x = rnd.random() * wide
+                stroke(k, ink, skin, [put(x, 7.2), (put(x + 0.9, 7.9)), put(x + 1.9, 7.3)], 0.6)
+            u += (wide * big + 0.7) / along
     # The hill, terraced lawns up to the ring's foot, and the hall in it.
     rows = []
     for t, y in ((1.0, 0), (0.97, 2.2), (0.86, 6.5), (0.72, 11), (0.55, 14.5), (0.35, 16.5), (0.0, 17)):
@@ -352,31 +360,51 @@ def cayan_tower():
 
 
 def atlantis():
-    # The hotel at the head of the Palm: two great coral-coloured wings stepping up to a pair of towers, and between those
-    # towers a pointed arch thirteen storeys high with a bridge of rooms over it. ( +x along it, +z the garden side. )
+    # The hotel at the head of the Palm: two great pink wings stepping down from a pair of square towers, a small lantern
+    # with a dark little cap on each, and between those towers a keyhole arch thirteen storeys high with a bridge of rooms
+    # over it. ( +x along it, +z the garden side. )
     k = Kit()
-    wall = mat("at_wall", 0xE2AE8A, 0.85)
-    pale = mat("at_pale", 0xF0D3B4, 0.85)
-    pane = glass(0x5F7F88)
-    roof = mat("at_roof", 0x5E8C8F, 0.6, 0.2)
-    gold = mat("at_gold", 0xD8B04A, 0.35, 0.6)
+    wall = mat("at_wall", 0xD9A78E, 0.85)
+    pale = mat("at_pale", 0xE6BFA8, 0.85)
+    pane = glass(0x4F6E7C)
+    roof = mat("at_roof", 0x6F8F90, 0.6, 0.2)
+    cap = mat("at_cap", 0x35504E, 0.6, 0.2)
+    gold = pale
+
+    def tower(x, z, half, top, lantern):
+        """A square tower: narrow windows up its middle, and on top a lantern in two steps with a cap and a spike."""
+        plan = ccw(oblong(x - half, x + half, z - half, z + half))
+        k.box(pale, (2 * half, top, 2 * half), (x, 0, z))
+        for ax, az in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            F = Frame((x + ax * half, 0, z + az * half), (-az, ax), (ax, az))
+            k.facade(pale, pane, F, -half * 0.45, half * 0.45, 4, top - 4, int((top - 8) / 3.7), 2, (0.2, 0.24), 0.4)
+        y = top
+        for r, h in ((1.12, 1.2), (0.78, lantern * 0.42), (0.95, 0.9), (0.5, lantern * 0.3), (0.64, 0.7)):
+            k.box(pale if h > 1.2 else wall, (2 * half * r, h, 2 * half * r), (x, y, z))
+            if h > 1.2:
+                for ax, az in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    k.box(pane, (half * r * (0.9 if az else 0.08) , h * 0.6, half * r * (0.9 if ax else 0.08)), (x + ax * half * r, y + h * 0.18, z + az * half * r))
+            y += h
+        for ox in (-1, 1):
+            for oz in (-1, 1):
+                k.turned(cap, [(0.5, top + 1.2), (0.7, top + 2.4), (0.0, top + 4.6)], 6, (x + ox * half * 0.95, 0, z + oz * half * 0.95))
+        k.turned(cap, [(half * 0.62, y), (half * 0.42, y + 1.6), (half * 0.12, y + 3.0), (half * 0.16, y + 4), (0, y + 7)], 8, (x, 0, z))
+
     for s in (-1, 1):
-        # A wing: a long slab, slightly bent back, lower at its end, with a fork at the tip.
-        for x0, x1, top, z0, z1 in ((22, 40, 82, -13, 15), (40, 62, 68, -12, 13), (62, 88, 58, -10, 13), (88, 110, 46, -11, 15)):
-            banded(k, wall, pane, ccw(oblong(min(s * x0, s * x1), max(s * x0, s * x1), z0, z1)), 0, top, 3.7, 0.42, 0.35, roof, 25, 1.2)
-            fins(k, pale, ccw(oblong(min(s * x0, s * x1), max(s * x0, s * x1), z0, z1)), 0, top, 5.6, 1.3, 0.7)
+        for x0, x1, top, z0, z1 in ((31, 63, 66, -11, 13), (70, 103, 47, -9, 13)):
+            plan = ccw(oblong(min(s * x0, s * x1), max(s * x0, s * x1), z0, z1))
+            banded(k, wall, pane, plan, 0, top, 3.7, 0.42, 0.35, roof, 25, 1.2)
+            fins(k, pale, plan, 0, top, 5.6, 1.3, 0.7)
         for sz in (-1, 1):
             c = (s * 118, sz * 34 - 3)
             plan = [(c[0] + x, c[1] + z) for x, z in turned_plan(oblong(-11, 11, -30, 30), sz * s * -0.5)]
             banded(k, wall, pane, ccw(plan), 0, 34, 3.7, 0.42, 0.35, roof, 25, 1.2)
             fins(k, pale, ccw(plan), 0, 34, 5.6, 1.3, 0.7)
-        # The tower beside the arch: four corner turrets with pointed caps.
-        for ox in (22, 40):
-            for z in (-13, 15):
-                k.turned(pale, [(3.4, 0), (3.4, 84), (4.1, 85), (4.1, 87)], 10, (s * ox, 0, z))
-                k.turned(roof, [(4.2, 87), (3.6, 91), (1.9, 96), (0.5, 101), (0.0, 104)], 10, (s * ox, 0, z), angle=60)
-                k.pipe(gold, [(s * ox, 103, z), (s * ox, 108, z)], 0.3, 5, 0.08)
-        k.turned(roof, [(10, 82), (9, 90), (5.5, 98), (1.5, 104), (0, 106)], 16, (s * 31, 0, 1), angle=60)
+            tower(s * 27, 1 + sz * 8, 5.4, 85, 13)
+            tower(s * 67, 2 + sz * 8.5, 4.2, 70, 10)
+        tower(s * 107, 2, 5.0, 47, 9)
+        k.box(wall, (8, 84, 18), (s * 27, 0, 1))
+        k.box(wall, (7, 69, 17), (s * 67, 0, 2))
     # The arch: its opening pointed, the rooms over it.
     n = 12
     for z, d in ((-11, -1), (13, 1)):
@@ -384,17 +412,18 @@ def atlantis():
         head = []
         for i in range(n + 1):
             t = i / n * 2 - 1
-            head.append((16.5 * t, 30 + 26 * (1 - abs(t) ** 1.7) ** 0.8))
+            head.append((16.5 * t, 34 + 26 * (1 - abs(t) ** 1.45) ** 0.86))
         k.grid(pale, [[F(s, y, 0) for s, y in head], [F(s, 60, 0) for s, y in head]], False, 20)
-        k.grid(gold, [[F(s * q, 30 + (y - 30) * q, 0.4) for s, y in head] for q in (1.0, 1.08)], False, 60)
+        k.grid(gold, [[F(s * q, 34 + (y - 34) * q, 0.4) for s, y in head] for q in (1.0, 1.08)], False, 60)
         for sx in (-1, 1):
             k.poly(pale, F(sx * 16.5, 0, 0), F(sx * 22, 0, 0), F(sx * 22, 60, 0), F(sx * 16.5, 60, 0), F(sx * 16.5, 30, 0))
         k.facade(wall, pane, F, -22, 22, 60, 78, 9, 5, (0.16, 0.24), 0.5)
-    ring = [(16.5, 0)] + [(16.5 * (1 - 2 * i / n), 30 + 26 * (1 - abs(1 - 2 * i / n) ** 1.7) ** 0.8) for i in range(n + 1)] + [(-16.5, 0)]
+    ring = [(16.5, 0)] + [(16.5 * (1 - 2 * i / n), 34 + 26 * (1 - abs(1 - 2 * i / n) ** 1.45) ** 0.86) for i in range(n + 1)] + [(-16.5, 0)]
     k.grid(wall, [[(s, y, z) for s, y in ring] for z in (-11, 13)], False, 40)
     k.poly(roof, (-22, 78, -11), (22, 78, -11), (22, 78, 13), (-22, 78, 13))
-    k.turned(roof, [(8, 78), (7.5, 84), (4.5, 90), (1.2, 95), (0, 97)], 16, (0, 0, 1), angle=60)
-    k.pipe(gold, [(0, 96, 1), (0, 103, 1)], 0.35, 5, 0.08)
+    k.box(pale, (46, 1.2, 26), (0, 78, 1))
+    k.turned(pale, [(6.5, 79), (6.5, 82), (7.2, 82.4), (7.2, 83)], 16, (0, 0, 1))
+    k.turned(cap, [(6.8, 83), (5, 85.4), (1.6, 87), (1.4, 89), (0, 93)], 16, (0, 0, 1), angle=60)
     banded(k, pale, pane, ccw(oblong(-34, 34, 13, 40)), 0, 13, 4.3, 0.4, 0.3, roof, 25, 1.2)
     dome(k, roof, 11, (0, 13, 27), 0.9, 20, 0.08)
     return k.node("atlantis", 10.0, 0.5, 9)
