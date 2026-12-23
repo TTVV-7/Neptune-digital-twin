@@ -2406,8 +2406,6 @@ function porch( plain, roofs, a, b, ccw, ground, first, rgb ) {
 const flat2 = ( ring, by ) => pullIn( ring.map( v => [ v.x, v.y ] ), by );
 const TRIM = new Color();
 
-// A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
-// hand's breadth thick, so from the air a roof has a rim.
 function trimOf( colour, tint, accents, index, name ) {
 
 	colour.copy( tint );
@@ -2416,6 +2414,8 @@ function trimOf( colour, tint, accents, index, name ) {
 
 }
 
+// A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
+// hand's breadth thick, so from the air a roof has a rim.
 function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) {
 
 	const n = p.length, O = out ? flat2( p, - out ) : null, I = rim ? flat2( p, 0.32 ) : null;

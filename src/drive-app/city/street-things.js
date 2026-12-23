@@ -122,10 +122,10 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 				let roll = hash( seed );
 				const busy = shops( e, n );
 				// (Asked of every few metres of a city's streets: the quick question first.)
-				if ( busy < 3 && ( region !== 'us' || roll >= 0.04 ) || corner( e, n, width / 2 + 9 ) ) continue;
+				if ( busy < 3 && ( region !== 'us' || york || roll >= 0.04 ) || corner( e, n, width / 2 + 9 ) ) continue;
 				if ( busy < 3 ) {
 
-					if ( ! york ) set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
+					set( 'firehydrant', e, n, away + Math.PI, TINT.firehydrant );
 					continue;
 
 				}
