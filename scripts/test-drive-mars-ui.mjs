@@ -91,7 +91,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );
@@ -526,7 +527,7 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 
 	} );
 
-	test( 'on a phone the thirteen worlds fit in four rows (four, four, four and one) of the worlds the Worlds button opens', async () => {
+	test( 'on a phone the thirteen worlds are in one row to swipe along, of the worlds the Worlds button opens', async () => {
 
 		const page = await newPage( { viewport: { width: 360, height: 740 }, touch: true } );
 		try {
@@ -540,10 +541,11 @@ describe( 'World Drive\'s Mars, by a link and from the keyboard', () => {
 				return { left: box.left, right: box.right, top: box.top, width: box.width, height: box.height, fits: b.scrollWidth <= b.clientWidth && name.scrollWidth <= name.clientWidth };
 
 			} ) );
-			// Each at least 44 px each way, its name whole; four in a row, four under them, four more, then one.
+			// Each at least 44 px each way, its name whole; one row, left to right, the first of them in view
+			// and the rest swiped to.
 			assert.equal( boxes.length, 13 );
-			assert.ok( boxes.every( box => box.left >= 0 && box.right <= 360 && box.fits && box.width >= 44 && box.height >= 44 ), JSON.stringify( boxes ) );
-			assert.ok( boxes.slice( 0, 4 ).every( box => Math.abs( box.top - boxes[ 0 ].top ) < 1 ) && boxes.slice( 4, 8 ).every( box => Math.abs( box.top - boxes[ 4 ].top ) < 1 ) && boxes.slice( 8, 12 ).every( box => Math.abs( box.top - boxes[ 8 ].top ) < 1 ) && boxes[ 4 ].top >= boxes[ 0 ].top + 44 && boxes[ 8 ].top >= boxes[ 4 ].top + 44 && boxes[ 12 ].top >= boxes[ 8 ].top + 44, JSON.stringify( boxes ) );
+			assert.ok( boxes.every( box => box.fits && box.width >= 44 && box.height >= 44 && Math.abs( box.top - boxes[ 0 ].top ) < 1 ), JSON.stringify( boxes ) );
+			assert.ok( boxes.every( ( box, i ) => i === 0 || box.left >= boxes[ i - 1 ].right ) && boxes[ 0 ].left >= 0 && boxes[ 3 ].right <= 360, JSON.stringify( boxes ) );
 			await pickWorld( page, 'mars', { tap: true } );
 			await page.waitForFunction( () => window.drive.world === 'mars', null, { timeout: 90000 } );
 			await flown( page );

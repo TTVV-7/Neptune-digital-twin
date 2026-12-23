@@ -92,7 +92,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );
@@ -261,7 +262,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		const radial = pointOn( 'vesta', here.car.lat, here.car.lon, 1 ).map( ( v, i ) => v - pointOn( 'vesta', here.car.lat, here.car.lon, 0 )[ i ] );
 		assert.ok( angle( here.car.up, radial ) > 1, 'not the sphere\'s up' );
 		assert.deepEqual( { world: here.world, place: here.place, name: here.name, water: here.water, none: here.none, stars: here.stars, recentres: here.recentres, grounds: here.grounds }, {
-			world: 'vesta', place: 'vesta', name: 'Go-kart', water: null, none: true, stars: true, recentres: 0, grounds: [ 'vesta-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ],
+			world: 'vesta', place: 'vesta', name: 'Go-kart', water: null, none: true, stars: true, recentres: 0, grounds: [ 'vesta-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-arena-colliders' ],
 		} );
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );
 		assert.equal( await page.locator( '#vesta-credit' ).isVisible(), true );
@@ -405,7 +406,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 		assert.ok( Math.abs( here.gravity - 0.284 / 9.81 ) < 1e-6, JSON.stringify( here ) );
 		assert.ok( Math.abs( here.above ) < 0.3, JSON.stringify( here ) );
 		assert.ok( offLevel( 'ceres', here.car ) < 0.05, `${ offLevel( 'ceres', here.car ) }° off the level` );
-		assert.deepEqual( { world: here.world, stars: here.stars, lat: here.origin.lat, lon: here.origin.lon, recentring: here.recentring, grounds: here.grounds }, { world: 'ceres', stars: true, lat: OCCATOR.lat, lon: OCCATOR.lon, recentring: WORLDS.ceres.recentre, grounds: [ 'ceres-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ] } );
+		assert.deepEqual( { world: here.world, stars: here.stars, lat: here.origin.lat, lon: here.origin.lon, recentring: here.recentring, grounds: here.grounds }, { world: 'ceres', stars: true, lat: OCCATOR.lat, lon: OCCATOR.lon, recentring: WORLDS.ceres.recentre, grounds: [ 'ceres-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-arena-colliders' ] } );
 		assert.equal( await page.locator( '#ceres-credit' ).isVisible(), true );
 		await shot( page, 'ceres-1-driving' );
 
@@ -440,7 +441,7 @@ describe( 'World Drive on Vesta and Ceres', () => {
 
 describe( 'World Drive\'s eight worlds on a phone and from the keyboard', () => {
 
-	test( 'on a phone the thirteen worlds fit in four rows of the orrery (four, four, four and one); Vesta tapped', async () => {
+	test( 'on a phone the thirteen worlds are in one row of the orrery to swipe along; Vesta tapped', async () => {
 
 		const page = await newPage( { viewport: { width: 360, height: 740 }, touch: true } );
 		try {
@@ -455,8 +456,8 @@ describe( 'World Drive\'s eight worlds on a phone and from the keyboard', () => 
 
 			} ) );
 			assert.equal( boxes.length, 13 );
-			assert.ok( boxes.every( box => box.left >= 0 && box.right <= 360 && box.width >= 44 && box.height >= 44 && box.fits ), JSON.stringify( boxes ) );
-			assert.ok( boxes.slice( 0, 4 ).every( box => Math.abs( box.top - boxes[ 0 ].top ) < 1 ) && boxes.slice( 4, 8 ).every( box => Math.abs( box.top - boxes[ 4 ].top ) < 1 ) && boxes.slice( 8, 12 ).every( box => Math.abs( box.top - boxes[ 8 ].top ) < 1 ) && boxes[ 4 ].top >= boxes[ 0 ].top + 44 && boxes[ 8 ].top >= boxes[ 4 ].top + 44 && boxes[ 12 ].top >= boxes[ 8 ].top + 44, JSON.stringify( boxes ) );
+			assert.ok( boxes.every( box => box.width >= 44 && box.height >= 44 && box.fits && Math.abs( box.top - boxes[ 0 ].top ) < 1 ), JSON.stringify( boxes ) );
+			assert.ok( boxes.every( ( box, i ) => i === 0 || box.left >= boxes[ i - 1 ].right ) && boxes[ 0 ].left >= 0 && boxes[ 3 ].right <= 360, JSON.stringify( boxes ) );
 			assert.equal( await page.evaluate( () => document.documentElement.scrollWidth <= innerWidth ), true, 'no sideways scroll' );
 			await pickWorld( page, 'vesta', { tap: true } );
 			await page.waitForFunction( () => window.drive.world === 'vesta', null, { timeout: 90000 } );
