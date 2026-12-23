@@ -61,6 +61,32 @@
 	pointer-events: none;
 }
 
+/* The way to it: an arrow turning in the chip (notched, so which end's its point is plain however
+   it's turned). */
+.base-ready i {
+	display: inline-block;
+	width: 14px;
+	height: 18px;
+	margin-right: 10px;
+	background: #5dff7a;
+	clip-path: polygon( 50% 0, 100% 100%, 50% 74%, 0 100% );
+	vertical-align: -4px;
+}
+
+/* The next build: a tap opens the coin shop. Brighter once it can be bought. */
+.base-next {
+	border-color: rgba( 255, 210, 63, 0.55 );
+	color: #ffeeb8;
+	pointer-events: auto;
+	cursor: pointer;
+}
+
+.base-next.can {
+	border-color: #ffd23f;
+	background: #ffd23f;
+	color: #241a02;
+}
+
 /* On a phone: no key to show; the button a little bigger to hit. */
 body.touch .base-collect kbd {
 	display: none;

@@ -59,7 +59,9 @@ try {
 		await tap( page, '#colony-view .cv-info:not([hidden]) button.plot-build', step + '-built' );
 		await page.waitForTimeout( 2500 );
 		console.log( 'goal', await page.locator( '#colony-view .cv-goal' ).innerText().catch( () => '' ) );
-		await tap( page, '#colony-view .cv-goal button', step + '-claimed' );
+		// (Its pay comes by itself.)
+		await page.waitForFunction( id => JSON.parse( localStorage.getItem( 'world-drive.colony-test' ) ).goals?.includes( id ), step, { timeout: 60000 } );
+		await shot( page, step + '-claimed' );
 	}
 	await tap( page, '#colony-view .cv-goal button', 'haul-goal-button' );
 	await page.waitForFunction( () => window.drive.mode === 'driving', null, { timeout: 120000 } ).catch( () => console.log( 'never drove' ) );
