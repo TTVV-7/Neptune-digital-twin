@@ -41,12 +41,13 @@ const TILES = {
 	japan_flats: 'guvet', japan_office: 'guvet', slabs: 'guve', pale: 'guvet', shophouse: 'guvet', house_brick: 'guver', house_japan: 'guve', house_timber: 'guve', chalet: 'guve',
 	glass_fins: 'guve', rough_brick: 'guve',
 	mies: 'guve', piers_glass: 'guve', ribbon: 'guve', white_brick: 'guve', granite: 'guve', brownstone: 'guvetn', cast_iron: 'guvet', prewar: 'guvet', gothic: 'guvet', eggcrate: 'guve', rockefeller: 'guvet', theatre: 'guvet',
+	point_tower: 'guve', balcony_bands: 'guve',
 };
 // Metres of wall to a bay, and to a floor, where a style's aren't the usual.
 export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
-	mies: 3, piers_glass: 2.9, ribbon: 5.4, white_brick: 5.2, granite: 3, brownstone: 5.6, cast_iron: 3.8, prewar: 5.2, gothic: 4, eggcrate: 2.9, rockefeller: 4.4, theatre: 6 };
+	mies: 3, piers_glass: 2.9, ribbon: 5.4, white_brick: 5.2, granite: 3, brownstone: 5.6, cast_iron: 3.8, prewar: 5.2, gothic: 4, eggcrate: 2.9, rockefeller: 4.4, theatre: 6, balcony_bands: 4.2 };
 export const FLOORS = { haussmann: 3.35, ornate: 3.5, deco: 3.5, loft: 3.9, glass_fins: 3.9, glass_blue: 3.6, glass_dark: 3.6, glass_banded: 3.6, glass_teal: 3.4, concrete_office: 3.5, metal_panel: 3.6, terrace: 2.9, japan_flats: 3, house_brick: 2.9, house_siding: 2.9, house_stucco: 2.9, house_japan: 2.8, house_timber: 2.8, chalet: 2.8,
-	mies: 3.8, piers_glass: 3.9, ribbon: 3.7, white_brick: 2.85, granite: 3.9, brownstone: 3.5, cast_iron: 4.1, prewar: 3.1, gothic: 3.8, eggcrate: 3.5, rockefeller: 3.6, theatre: 4.5 };
+	mies: 3.8, piers_glass: 3.9, ribbon: 3.7, white_brick: 2.85, granite: 3.9, brownstone: 3.5, cast_iron: 4.1, prewar: 3.1, gothic: 3.8, eggcrate: 3.5, rockefeller: 3.6, theatre: 4.5, point_tower: 2.9, balcony_bands: 2.8 };
 // Styles whose top floor has a cornice under the parapet, built out from the wall (build.js): how far (m).
 export const CORNICES = { haussmann: 0.55, ornate: 0.55, tenement: 0.6, deco: 0.3, loft: 0.8, brick_red: 0.4, brick_brown: 0.4, civic: 0.45, masonry_cream: 0.45, heritage_stone: 0.5, georgian: 0.25, shuttered: 0.45, brownstone: 0.5, cast_iron: 0.8, prewar: 0.5, gothic: 0.4, theatre: 0.6 };
 export const SHEER = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails', 'glass_fins', 'mies' ] );
@@ -456,8 +457,8 @@ if ( vPane > 0.5 ) {
 	vec3 own[ ${ GLASS_LIST.length } ] = vec3[]( ${ GLASS_LIST.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
 	diffuseColor.rgb = mix( diffuseColor.rgb, own[ int( min( vPane - 0.5, ${ GLASS_LIST.length - 0.5 } ) ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.8 );
 }
-${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes).
-{
+${ kit.panes ? `// Paler glass where a city's towers have it, each building's its own (regions.js's panes), unless it has a real building's.
+if ( vPane < 0.5 ) {
 	vec3 panes[ ${ kit.panes.length } ] = vec3[]( ${ kit.panes.map( hex => new Color( hex ) ).map( c => `vec3( ${ [ c.r, c.g, c.b ].map( v => v.toFixed( 4 ) ).join( ', ' ) } )` ).join( ', ' ) } );
 	diffuseColor.rgb = mix( diffuseColor.rgb, panes[ int( kitHash( vec2( building, 9.1 ) ) * ${ kit.panes.length - 0.01 } ) ] * ( 0.6 + 0.4 * kitShade ), mirror * 0.62 );
 }` : '' }

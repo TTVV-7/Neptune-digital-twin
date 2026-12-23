@@ -143,6 +143,8 @@
     "test:city-plazas": "node --test scripts/test-city-plazas.mjs",
     "test:city-elevated": "node --test scripts/test-city-elevated.mjs",
     "test:city-new-york-kerb": "node --test scripts/test-city-new-york-kerb.mjs",
+    "test:city-vancouver": "node --test scripts/test-city-vancouver.mjs",
+    "test:city-streets-own": "node --test scripts/test-city-streets-own.mjs",
     "test:city-underground": "node --test scripts/test-city-underground.mjs",
     "test:city-hold-up": "node --test scripts/test-city-hold-up.mjs",
     "test:city-dress": "node --test scripts/test-city-dress.mjs",

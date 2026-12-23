@@ -947,6 +947,32 @@ that covers its box; outside southern BC and Alberta, `--dem` takes another elev
 file or URL (USGS 3DEP in the US, Copernicus GLO-30 anywhere), or leave it out for flat ground.
 `npm run test:city-drive-ui` drives it in a browser.
 
+**Vancouver as it really looks**: what each building's walls are, their colour, its height, its roof and the famous ones'
+own shapes come from online photos (Wikimedia Commons; looked at and measured, never used as textures),
+the City of Vancouver's open records (when it was built, its zoning, its heritage register) and the
+government's laser survey from the air. `scripts/vancouver/` has it, on the photo tools of
+`scripts/new-york/`: `hoods.mjs` says what 23 neighbourhoods are like, `kinds.mjs` what a kind of
+building looks like, `looks/` single buildings, `shapes/` the 28 with a shape of their own, and `facts.py`
+writes what the records and the laser say of 213,000 buildings to
+`drive/public/cities/records/vancouver/`, a file to a square of the map, asked for as a place needs it.
+After changing any of it:
+
+```bash
+CITY_LOOKS=vancouver node scripts/make-looks.mjs   # looks/vancouver.js, for a place built in the browser
+CITY_LOOKS=vancouver node scripts/vancouver/listed.mjs   # the listed city's buildings, about 25 s
+npm run test:city-vancouver
+```
+
+So `make-city.py` above gives the listed city its streets and ground, and `listed.mjs` then its buildings:
+run it again after `make-city.py`.
+
+What makes a real city's *streets* its own is `street-character.js`, a switch to each by the city's region:
+canopies of glass or steel over the shops (`canopies.js`), lamp posts by quarter (`lamp-posts.js`),
+trolleybus wires (`trolley-wires.js`; `scripts/vancouver/trolley.mjs` writes the lines), brick and stone
+streets (`laid-streets.js`), and a listed city's shopping streets filled with shops side by side. A city
+that isn't in it has the plain streets every place has. For another city, add an entry beside Vancouver's;
+for a new lamp post, its parts under a name in `lamp-posts.js`'s KIT. `npm run test:city-streets-own` checks it.
+
 What's under the ground is there to drive too, wherever the map has it: road tunnels with the ramps
 down to them, ways under a street on foot, the subway's tunnels (its trains stop at each platform, and
 short of you if you're on their track), its stations, each with a way down from the street, and
