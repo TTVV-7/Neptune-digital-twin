@@ -272,15 +272,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 			const to = wanted( c ), short = to - heightOf( c );
 			if ( short < 0.1 ) continue;
-<<<<<<< HEAD
-			H[ c.n0 ] = Math.max( H[ c.n0 ], to );
-			H[ c.n1 ] = Math.max( H[ c.n1 ], to );
-			lifted ++;
-=======
-			const to = beneath( c ) + c.room;
 			// (A known one is as high as it is.)
 			for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
->>>>>>> origin/claude/kind-ride-ovicsk
 
 		}
 
