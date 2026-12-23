@@ -14,7 +14,8 @@ import { readSite } from './records.js';
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ), tokyo: () => import( './looks/tokyo.js' ), miami: () => import( './looks/miami.js' ), london: () => import( './looks/london.js' ), mumbai: () => import( './looks/mumbai.js' ), delhi: () => import( './looks/delhi.js' ),
-	washington: () => import( './looks/washington.js' ), boston: () => import( './looks/boston.js' ), seattle: () => import( './looks/seattle.js' ), neworleans: () => import( './looks/new-orleans.js' ) };
+	washington: () => import( './looks/washington.js' ), boston: () => import( './looks/boston.js' ), seattle: () => import( './looks/seattle.js' ), neworleans: () => import( './looks/new-orleans.js' ),
+	dubai: () => import( './looks/dubai.js' ), hongkong: () => import( './looks/hong-kong.js' ), singapore: () => import( './looks/singapore.js' ), seoul: () => import( './looks/seoul.js' ) };
 
 // Where the city's own records and lidar say what each building is (scripts/vancouver/facts.py): a site file to each of
 // the map's squares, `rows` by `columns` degrees, asked for as a place needs it (the looks' own `squares` says which there

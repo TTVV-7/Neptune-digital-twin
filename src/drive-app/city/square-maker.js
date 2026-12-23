@@ -96,6 +96,26 @@ const afresh = () => { if ( main.busy || helper.busy ) stopMaking(); };
 // A city's buildings, by the second worker (by the first, if that one fails), which is let go of after.
 const wallsOf = shape => helper.ask( { shape: { ...shape, only: 'walls' } } ).finally( () => helper.stop() ).catch( err => { if ( err.noWorker ) throw err; return main.ask( { shape: { ...shape, only: 'walls' } } ); } );
 
+// On a phone, one thing at a time, and each by a worker of its own: the map read, the ground and streets shaped, then
+// the buildings. A worker let go gives back all it took at once, where one kept on held the leavings of all three
+// (over 500 MB, for a city of 100), and a phone's browser closed the page before the place was open.
+let turn = 0;
+async function halfByHalf( shape ) {
+
+	const mine = ++ turn, halves = [];
+	for ( const only of [ 'ground', 'walls' ] ) {
+
+		halves.push( await main.ask( { shape: { ...shape, only } } ) );
+		// (Another place asked for meanwhile: the worker's that one's.)
+		if ( mine !== turn ) throw new Error( 'stopped' );
+		main.stop();
+
+	}
+
+	return joined( ...halves );
+
+}
+
 /**
  * A place, its map and its shapes: { map, shapes }, promises of place.js's answer and of what raiseSquare takes.
  * @param place { lat, lon, name }; lookFor( city ) => its look (looks.js)
@@ -105,6 +125,16 @@ export function makePlace( place, progress, lookFor ) {
 	afresh();
 	let hear, refuse;
 	const map = new Promise( ( resolve, reject ) => { hear = resolve; refuse = reject; } );
+	if ( TOUCH ) {
+
+		const mine = ++ turn;
+		main.ask( { open: { ...place, only: 'map' } }, { progress, city( made ) { if ( mine === turn ) main.stop(); hear( made ); } } ).catch( refuse );
+		const shapes = map.then( ( { city } ) => { if ( mine !== turn ) throw new Error( 'stopped' ); return halfByHalf( { city, look: lookFor( city ) } ); } );
+		shapes.catch( () => {} );
+		return { map, shapes };
+
+	}
+
 	const first = main.ask( { open: { ...place, only: TWO ? 'ground' : null } }, { progress, city: hear } );
 	first.catch( refuse );
 	const shapes = TWO ? Promise.all( [ first, map.then( ( { city } ) => wallsOf( { city, look: lookFor( city ) } ) ) ] ).then( halves => joined( ...halves ) ) : first.then( ( { made } ) => made );
@@ -121,6 +151,7 @@ export function makePlace( place, progress, lookFor ) {
 export async function shapeCity( shape ) {
 
 	afresh();
+	if ( TOUCH ) return halfByHalf( shape );
 	if ( ! TWO ) return ( await main.ask( { shape } ) ).made;
 	return joined( ...await Promise.all( [ main.ask( { shape: { ...shape, only: 'ground' } } ), wallsOf( shape ) ] ) );
 

@@ -1,5 +1,6 @@
 import { regionAt } from './regions.js';
 import { AMERICAN_LOOKS } from './looks-america.js';
+import { wonderAt, wonderLook } from './wonders.js';
 
 // How a city's region looks: what the generator plants and paints where the map doesn't say. One
 // entry per region, picked by a city's `look` in cities.js; add a region here, not an `if` in the
@@ -49,7 +50,17 @@ export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'p
 // more conifers the higher; a place of mostly bare ground a desert town; the dry subtropics as Los Angeles; the tropics broadleaves and palms.
 export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 
-	const far = Math.abs( lat );
+	const far = Math.abs( lat ), wonder = wonderAt( lat, lon );
+	if ( wonder ) return wonderLook( wonder );
+	// Dubai: date palms in rows down the big roads and round every hotel, neem and ficus in the back streets, lawns kept green in the sand.
+	if ( regionAt( lat, lon ) === 'dubai' ) return {
+		name: 'Dubai',
+		street: [ [ 'palm', 0.52 ], [ 'royal', 0.12 ], [ 'olive', 0.22 ], [ 'maple', 0.14 ] ],
+		park: [ [ 'palm', 0.5 ], [ 'olive', 0.25 ], [ 'umbrella', 0.15 ], [ 'maple', 0.1 ] ],
+		forest: [ [ 'palm', 0.45 ], [ 'olive', 0.4 ], [ 'umbrella', 0.15 ] ],
+		each: { park: 260, forest: 220, shrub: 90 }, forests: [], gap: 12, bare: 0.45, small: 0.7, under: 0.15,
+		ground: { yard: 0xc9b48c, green: 0x6f9a48, dry: 0.75 },
+	};
 	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
 	// latitude. Few trees, and yards of dust and dry grass, not lawn.
 	if ( dry > 0.45 ) return {
@@ -113,6 +124,44 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 			{ line: [ 35.6858, 139.7610, 35.6780, 139.7592 ], reach: 60, street: [ [ 'bonsai', 0.8 ], [ 'zelkova', 0.2 ] ] },
 		],
 		ground: { yard: 0x8f927a, green: 0x6f9a4c, dry: 0.12 },
+	};
+	// Hong Kong: banyans on the old walls and in the parks, camphors and flame trees along the wider roads, hardly a tree in the old streets; thick green hills.
+	if ( regionAt( lat, lon ) === 'hongkong' ) return {
+		name: 'Hong Kong',
+		street: [ [ 'oak', 0.4 ], [ 'banyan', 0.18 ], [ 'olive', 0.2 ], [ 'royal', 0.12 ], [ 'umbrella', 0.1 ] ],
+		park: [ [ 'banyan', 0.28 ], [ 'oak', 0.34 ], [ 'royal', 0.14 ], [ 'umbrella', 0.14 ], [ 'maple', 0.1 ] ],
+		forest: [ [ 'oak', 0.6 ], [ 'maple', 0.2 ], [ 'banyan', 0.08 ], [ 'pine', 0.12 ] ],
+		each: { park: 200, forest: 80 }, forests: [], gap: 13, bare: 0.7, small: 0.68, under: 0.4,
+		ground: { yard: 0x7d8a62, green: 0x5f9446, forest: 0x3f5a30, dry: 0.05 },
+	};
+	// Singapore: rain trees meeting over the big roads, palms between, everything green down to the verge.
+	if ( regionAt( lat, lon ) === 'singapore' ) return {
+		name: 'Singapore',
+		street: [ [ 'umbrella', 0.42 ], [ 'oak', 0.26 ], [ 'royal', 0.12 ], [ 'coconut', 0.08 ], [ 'banyan', 0.12 ] ],
+		park: [ [ 'umbrella', 0.34 ], [ 'oak', 0.22 ], [ 'banyan', 0.16 ], [ 'coconut', 0.16 ], [ 'royal', 0.12 ] ],
+		forest: [ [ 'oak', 0.55 ], [ 'banyan', 0.15 ], [ 'umbrella', 0.15 ], [ 'maple', 0.15 ] ],
+		each: { park: 170, forest: 85, shrub: 40 }, forests: [], gap: 10, bare: 0.18, under: 0.4,
+		avenues: [
+			// (Orchard Road and the East Coast Parkway: rain trees. Round Marina Bay: palms.)
+			{ line: [ 1.3065, 103.8285, 1.3005, 103.8420, 1.2990, 103.8480 ], reach: 28, street: [ [ 'umbrella', 0.8 ], [ 'banyan', 0.2 ] ] },
+			{ line: [ 1.2890, 103.8560, 1.2820, 103.8545, 1.2805, 103.8590, 1.2860, 103.8610 ], reach: 40, street: [ [ 'royal', 0.6 ], [ 'coconut', 0.4 ] ] },
+		],
+		ground: { yard: 0x7f9f52, green: 0x63a044, forest: 0x3c5c2c, dry: 0 },
+	};
+	// Seoul: ginkgos and planes in rows down the avenues, zelkovas and cherries in the newer parts, crooked red pines round the palaces and on the hills.
+	if ( regionAt( lat, lon ) === 'seoul' ) return {
+		name: 'Seoul',
+		street: [ [ 'ginkgo', 0.44 ], [ 'plane', 0.2 ], [ 'zelkova', 0.22 ], [ 'cherry', 0.14 ] ],
+		park: [ [ 'bonsai', 0.3 ], [ 'zelkova', 0.24 ], [ 'maple', 0.16 ], [ 'cherry', 0.14 ], [ 'ginkgo', 0.1 ], [ 'oak', 0.06 ] ],
+		forest: [ [ 'oak', 0.5 ], [ 'pine', 0.24 ], [ 'maple', 0.16 ], [ 'cherry', 0.1 ] ],
+		each: { park: 220, forest: 100 }, forests: [], gap: 11, bare: 0.5, small: 0.74, under: 0.3,
+		avenues: [
+			// (Sejong-daero and round Gwanghwamun: ginkgos. Yunjung-ro behind the National Assembly: cherries. Seokchon Lake: cherries.)
+			{ line: [ 37.5760, 126.9769, 37.5665, 126.9772 ], reach: 60, street: [ [ 'ginkgo', 0.8 ], [ 'bonsai', 0.2 ] ] },
+			{ line: [ 37.5335, 126.9130, 37.5350, 126.9170, 37.5310, 126.9230 ], reach: 40, street: [ [ 'cherry', 1 ] ] },
+			{ line: [ 37.5110, 127.0980, 37.5075, 127.1010, 37.5100, 127.1060 ], reach: 45, street: [ [ 'cherry', 0.9 ], [ 'zelkova', 0.1 ] ] },
+		],
+		ground: { yard: 0x8f9574, green: 0x6f9a4c, dry: 0.12 },
 	};
 	// Miami: royal palms down its avenues and coconut palms along the sea, figs and live oaks between; banyans in Coconut Grove and Coral Gables.
 	if ( regionAt( lat, lon ) === 'miami' ) return {
