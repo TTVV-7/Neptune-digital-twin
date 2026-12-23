@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 
 const PIECE = 330;		// how much of a bridge is in one mesh (m)
+const FULL = 58000 * 3;		// numbers in a mesh's list of points, at most
 
 // On a clear day a thing as big as this shows through the haze that ends the streets (its far tower is a mile off); in fog it's gone like the rest.
 export const SEEN_FAR = /* glsl */`
@@ -14,36 +15,54 @@ export const SEEN_FAR = /* glsl */`
 	#include <fog_fragment>
 #endif`;
 
-// What's drawn, in the bridge's own measures ( along it, up, to its left ), in one mesh per PIECE along.
+// What's drawn, in the bridge's own measures ( along it, up, to its left ), in one mesh per PIECE along; or, given `cell`, in one per
+// square of the city that many metres across (a fairground: fair.js).
 export class Parts {
 
-	constructor( place ) {
+	constructor( place, cell = 0 ) {
 
 		this.place = place;
+		this.cell = cell;
 		this.pieces = new Map();
+
+	}
+
+	// The same meshes, drawn into by measures of something's own: `at( spot )` where that is in these.
+	within( at ) {
+
+		return Object.assign( new Parts( spot => this.place( at( spot ) ), this.cell ), { pieces: this.pieces } );
 
 	}
 
 	quad( a, b, c, d, out, hex ) {
 
-		const key = Math.floor( ( a[ 0 ] + b[ 0 ] + c[ 0 ] + d[ 0 ] ) / 4 / PIECE );
+		const p = this.place( a ), q = this.place( b ), r = this.place( c ), s = this.place( d );
+		const key = this.cell ? Math.floor( ( p.x + r.x ) / 2 / this.cell ) * 4096 + Math.floor( ( p.z + r.z ) / 2 / this.cell ) : Math.floor( ( a[ 0 ] + b[ 0 ] + c[ 0 ] + d[ 0 ] ) / 4 / PIECE );
 		let piece = this.pieces.get( key );
-		if ( ! piece ) this.pieces.set( key, piece = { position: [], normal: [], color: [] } );
-		const [ p, q, r, s ] = [ a, b, c, d ].map( this.place );
-		const n = q.clone().sub( p ).cross( s.clone().sub( p ) );
-		if ( n.lengthSq() < 1e-9 ) n.copy( r ).sub( q ).cross( s.clone().sub( q ) );
-		n.normalize();
-		const [ zero, tip ] = [ this.place( a ), this.place( [ a[ 0 ] + out[ 0 ], a[ 1 ] + out[ 1 ], a[ 2 ] + out[ 2 ] ] ) ];
-		const round = n.dot( tip.sub( zero ) ) < 0;
-		if ( round ) n.negate();
-		const colour = tint( hex );
-		for ( const v of round ? [ p, r, q, p, s, r ] : [ p, q, r, p, r, s ] ) {
+		// (A full one is put by, and another begun: no mesh too big to send at once.)
+		if ( piece?.size > FULL ) { this.pieces.set( `${ key } ${ this.pieces.size }`, piece ); piece = null; }
+		if ( ! piece ) this.pieces.set( key, piece = { room: 0, size: 0 } );
+		if ( piece.size + 18 > piece.room ) grow( piece );
+		const tip = this.place( [ a[ 0 ] + out[ 0 ], a[ 1 ] + out[ 1 ], a[ 2 ] + out[ 2 ] ] );
+		let ux = q.x - p.x, uy = q.y - p.y, uz = q.z - p.z, vx = s.x - p.x, vy = s.y - p.y, vz = s.z - p.z;
+		let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot( nx, ny, nz );
+		// (One with two corners in the same spot: by its other side.)
+		if ( l < 3e-5 ) { ux = r.x - q.x; uy = r.y - q.y; uz = r.z - q.z; vx = s.x - q.x; vy = s.y - q.y; vz = s.z - q.z; nx = uy * vz - uz * vy; ny = uz * vx - ux * vz; nz = ux * vy - uy * vx; l = Math.hypot( nx, ny, nz ) || 1; }
+		const round = nx * ( tip.x - p.x ) + ny * ( tip.y - p.y ) + nz * ( tip.z - p.z ) < 0;
+		if ( round ) l = - l;
+		nx /= l; ny /= l; nz /= l;
+		const { position, normal, color } = piece, [ red, green, blue ] = tint( hex ), corners = round ? [ p, r, q, p, s, r ] : [ p, q, r, p, r, s ];
+		let i = piece.size;
+		for ( const v of corners ) {
 
-			piece.position.push( v.x, v.y, v.z );
-			piece.normal.push( n.x, n.y, n.z );
-			piece.color.push( ...colour );
+			position[ i ] = v.x; position[ i + 1 ] = v.y; position[ i + 2 ] = v.z;
+			normal[ i ] = nx; normal[ i + 1 ] = ny; normal[ i + 2 ] = nz;
+			color[ i ] = red; color[ i + 1 ] = green; color[ i + 2 ] = blue;
+			i += 3;
 
 		}
+
+		piece.size = i;
 
 	}
 
@@ -121,17 +140,33 @@ export class Parts {
 
 	meshes( material, name ) {
 
-		return [ ...this.pieces.values() ].map( ( { position, normal, color } ) => {
+		return [ ...this.pieces.values() ].map( ( { size, position, normal, color } ) => {
 
 			const geometry = new BufferGeometry();
-			geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
-			geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( normal ), 3 ) );
-			geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( color ), 3 ) );
+			geometry.setAttribute( 'position', new BufferAttribute( position.slice( 0, size ), 3 ) );
+			// (The way each faces and its colour in four bytes: there can be sixty thousand points in one.)
+			geometry.setAttribute( 'normal', new BufferAttribute( bytes( normal, size, Int8Array, 127 ), 4, true ) );
+			geometry.setAttribute( 'color', new BufferAttribute( bytes( color, size, Uint8Array, 255 ), 4, true ) );
 			return Object.assign( new Mesh( geometry, material ), { name } );
 
 		} );
 
 	}
+
+}
+
+function bytes( list, size, Kind, most ) {
+
+	const out = new Kind( size / 3 * 4 );
+	for ( let i = 0, j = 0; i < size; i += 3, j += 4 ) { out[ j ] = Math.round( list[ i ] * most ); out[ j + 1 ] = Math.round( list[ i + 1 ] * most ); out[ j + 2 ] = Math.round( list[ i + 2 ] * most ); out[ j + 3 ] = most; }
+	return out;
+
+}
+
+function grow( piece ) {
+
+	piece.room = Math.max( 9000, piece.room * 2 );
+	for ( const list of [ 'position', 'normal', 'color' ] ) { const more = new Float32Array( piece.room ); if ( piece[ list ] ) more.set( piece[ list ] ); piece[ list ] = more; }
 
 }
 

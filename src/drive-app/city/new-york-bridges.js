@@ -209,7 +209,7 @@ function brooklyn( b, models ) {
 	cables( b, cable, sides, 0.24, 0xb0a792 );
 	for ( const s of sides ) {
 
-		for ( let i = 1; i < b.length / 4.6; i ++ ) { const d = i * 4.6, y = cable( d ); if ( b.here( d ) && near( d ) > 7.5 && y > road( d ) + 2 ) b.thin.push( [ [ d, road( d ) + 0.2, s ], [ d, y, s ] ] ); }
+		for ( let i = 1; i < b.length / 4.6; i ++ ) { const d = i * 4.6, y = cable( d ); if ( b.here( d ) && near( d ) > ( Math.abs( s ) < 5 ? 14.5 : 7.5 ) && y > road( d ) + 2 ) b.thin.push( [ [ d, road( d ) + 0.2, s ], [ d, y, s ] ] ); }
 		for ( const t of [ t0, t1 ] ) for ( const way of [ - 1, 1 ] ) for ( let i = 1; i <= 15; i ++ ) {
 
 			const d = t + way * ( 9 + i * 7.6 );
@@ -487,7 +487,7 @@ function williamsburgTower( b, d ) {
 	const foot = Math.min( 0, ...[ - 12, 12 ].map( s => b.ground( d, s ) ) ) - 5, base = Math.max( 6, Math.max( ...[ - 12, 12 ].map( s => b.ground( d, s ) ) ) + 2.5 );
 	for ( const s of [ - 15, 15 ] ) { parts.box( d - 13, d + 13, foot, base - 1, s - 8.5, s + 8.5, 0xa8a090 ); parts.box( d - 12.2, d + 12.2, base - 1, base, s - 7.7, s + 7.7, 0xb4ab9a ); }
 	// (Half its length along the bridge, and how far out its leg's middle is, by height.)
-	const long = h => h < y ? 5 + 6 * ( ( y - h ) / ( y - base ) ) : 5 - 2.4 * ( h - y ) / ( top - y ), out = h => h < y - 6 ? 19.6 : 19.6 - 7.6 * Math.max( 0, ( h - y + 6 ) / ( top - y + 6 ) ), W = 2;
+	const long = h => h < y ? 5 + 6 * ( ( y - h ) / ( y - base ) ) : 5 - 2.4 * ( h - y ) / ( top - y ), out = h => 20.7 - 8.7 * Math.max( 0, ( h - y - 6 ) / ( top - y - 6 ) ), W = 2;
 	const levels = [ base, base + ( y - base ) * 0.36, base + ( y - base ) * 0.72, y + 1, y + 13, y + 25, y + 37, y + 48, top - 1 ];
 	for ( const side of [ - 1, 1 ] ) {
 

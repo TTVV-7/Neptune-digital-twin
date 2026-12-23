@@ -426,7 +426,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard ), field: streetField( city.roads, at ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -470,7 +470,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
@@ -499,7 +499,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.bridges?.length || city.fair ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 

@@ -1,5 +1,6 @@
 import { deckHeights, dense } from './decks.js';
 import { OWN_BRIDGES, layBridge, layWay } from './own-bridges.js';
+import { joinTracks } from './coasters.js';
 import { ICON_PLACES, partOf, standOf, viewOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
@@ -95,6 +96,9 @@ const SHEDS = new Set( [ 'garage', 'garages', 'shed', 'carport', 'hut', 'kiosk',
 const INDUSTRY = new Set( [ 'industrial', 'warehouse', 'hangar', 'manufacture', 'boathouse', 'parking', 'transportation' ] );
 const CIVIC = new Set( [ 'church', 'school', 'civic', 'university', 'college', 'hospital', 'public', 'government', 'train_station', 'museum', 'cathedral', 'chapel', 'fire_station', 'library' ] );
 const ROOF_SHAPES = { gabled: 'gabled', hipped: 'hipped', half_hipped: 'hipped', pyramidal: 'pyramidal', saltbox: 'gabled', gambrel: 'gabled', mansard: 'hipped', skillion: 'skillion', dome: 'dome', onion: 'dome', round: 'dome' };
+// Paths by name that are far wider than a path, and where their middle is from the line the map has (m east, north): Coney Island's boardwalk.
+// (Its boards: street-character.js. Lamps and benches stand along it.)
+const BOARDWALKS = [ { name: /riegelmann|coney island board/i, wide: 19, shift: [ 0, - 3.5 ] } ];
 const GREEN_USE = new Set( [ 'park', 'recreation', 'golf', 'cemetery', 'horticulture', 'agriculture' ] );
 const GREEN_LAND = new Set( [ 'forest', 'grass', 'shrub', 'wetland', 'crater' ] );
 
@@ -1120,6 +1124,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	}
 
 	// The squares it's made out of street (plazas.js), and whether a line runs on one: what the map has as a street there is walked, not driven.
+	const walks = [];		// (Boardwalks: { line, wide, shift }.)
 	const plazas = ( kept?.plazas ?? [] ).map( ring => ring.map( ( [ la, lo ] ) => project( la, lo ) ) ).filter( ring => ring.some( ( [ x, y ] ) => Math.abs( x ) < half && Math.abs( y ) < half ) );
 	const onPlaza = line => { let on = 0, all = 0; for ( let i = 1; i < line.length; i ++ ) for ( const t of [ 0.2, 0.5, 0.8 ] ) { const long = Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ), x = line[ i - 1 ][ 0 ] + ( line[ i ][ 0 ] - line[ i - 1 ][ 0 ] ) * t, y = line[ i - 1 ][ 1 ] + ( line[ i ][ 1 ] - line[ i - 1 ][ 1 ] ) * t; all += long; if ( plazas.some( ring => inside( ring, x, y ) ) ) on += long; } return on > all * 0.4; };
 
@@ -1306,6 +1311,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 2 || p.subtype !== 'road' ) continue;
 		const kind = p.class ?? 'unknown';
+		const boards = region === 'boroughs' && PATHS[ kind ] ? BOARDWALKS.find( b => b.name.test( nameOf( p ) ?? '' ) ) : null;
 		const own = onOurs.get( line ), path = PATHS[ kind ] ?? ( own?.path ? 3 : undefined );
 		let width = path ?? ROADS[ kind ];
 		if ( ! width ) continue;
@@ -1314,7 +1320,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
-		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
+		const bridge = ! boards && ( flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3 );
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
 		if ( p.subclass === 'crosswalk' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) crosswalks.push( dm( piece ) );
@@ -1335,7 +1341,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const survey = path || bridge || ! SURVEYED.has( kind ) ? null : surveyOf( piece );
 			let wide = mapped;
 			if ( survey ) { wide = Math.round( Math.min( 34, Math.max( 6, survey.line.width ) ) * 2 ) / 2; if ( Math.abs( wide - last ) < 1.1 ) wide = last; last = wide; }
-			width = own?.wide ?? fits( { mapped, wide, free: room( piece ), path, bridge } );
+			width = own?.wide ?? boards?.wide ?? fits( { mapped, wide, free: room( piece ), path, bridge } );
+			if ( boards ) { piece.forEach( ( q, i ) => { piece[ i ] = [ q[ 0 ] + boards.shift[ 0 ], q[ 1 ] + boards.shift[ 1 ] ]; } ); walks.push( { line: piece, wide: boards.wide, shift: boards.shift } ); }
 
 			let length = 0;
 			for ( let i = 1; i < piece.length; i ++ ) length += Math.hypot( piece[ i ][ 0 ] - piece[ i - 1 ][ 0 ], piece[ i ][ 1 ] - piece[ i - 1 ][ 1 ] );
@@ -1466,10 +1473,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (The waters' own outlines, for where exactly the shore runs: shore.js.)
 	const outlines = [];
 	const polygons = ( layer, test ) => ( base.layers[ layer ] ?? [] ).filter( ( [ type, , p ] ) => type === 3 && test( p ) );
-	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) paint( ring, GREEN );
+	for ( const [ , ring ] of polygons( 'land_use', p => GREEN_USE.has( p.subtype ) && p.class !== 'beach_resort' || p.class === 'grass' || p.class === 'meadow' || p.class === 'garden' ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => GREEN_LAND.has( p.subtype ) ) ) paint( ring, GREEN );
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'sand' ) ) paint( ring, SAND );
-	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' ) ) paint( ring, SAND );
+	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'beach' || p.class === 'beach_resort' ) ) paint( ring, SAND );
 	// (An island is a hole in its river: Notre-Dame's stands in the Seine's, not under it.)
 	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) { paint( ring, LAKE, kinds, holes ); outlines.push( ring, ...holes ); }
 	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype === 'ocean' ) ) { paint( ring, SEA, kinds, holes ); outlines.push( ring, ...holes ); }
@@ -2312,6 +2319,21 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	// (A lamp every 34 m along a boardwalk, one side then the other, and benches down both.)
+	for ( const { line, wide } of walks ) for ( let i = 1, along = 0; i < line.length; i ++ ) {
+
+		const [ a, b ] = [ line[ i - 1 ], line[ i ] ], length = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1, ux = ( b[ 0 ] - a[ 0 ] ) / length, uy = ( b[ 1 ] - a[ 1 ] ) / length;
+		for ( ; along < length; along += 8.5 ) {
+
+			const k = Math.round( ( a[ 0 ] + ux * along ) / 8.5 ), side = k % 2 ? 1 : - 1, off = side * ( wide / 2 - 1.1 );
+			if ( k % 5 !== 0 ) put( k % 4 === 1 ? 'lamp' : 'bench', [ a[ 0 ] + ux * along - uy * off, a[ 1 ] + uy * along + ux * off ] );
+
+		}
+
+		along -= length;
+
+	}
+
 	// Every street tree, where the city lists them (props.js: four numbers a tree, its kind one of TREES), and what the city says stands on its sidewalks
 	// (new-york-kerb.js: [ e, n ... ] in dm, by kind; `sheds` are spots in the buildings with scaffolding up).
 	let trees, street;
@@ -2363,14 +2385,39 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	}
 
+	const fair = fairground(), hard = paving();
 	const city = {
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, under, passages, entrances, ...kept && { trees, street }, ...woods && { woods },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, under, passages, entrances, ...kept && { trees, street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
+
+	// The fairgrounds here and their roller coasters (fair.js draws them): each track whole, in the square that holds its middle. Not one indoors.
+	function fairground() {
+
+		const rings = polygons( 'land_use', p => p.class === 'theme_park' ).map( ( [ , ring ] ) => clipRing( ring, - half, - half, half, half ) ).filter( ring => ring.length > 2 ).map( dm );
+		const pieces = ( base.layers.infrastructure ?? [] ).filter( ( [ type, , p ] ) => type === 2 && p.class === 'roller_coaster' ).map( ( [ , line, p ] ) => ( { name: nameOf( p ) ?? '', line } ) );
+		const indoors = pieces.length ? buildings.map( ( [ ring ] ) => { const out = []; for ( let i = 0; i + 1 < ring.length; i += 2 ) out.push( [ ring[ i ] / 10, ring[ i + 1 ] / 10 ] ); return out; } ) : [];
+		const coasters = joinTracks( pieces ).filter( ( { line } ) => {
+
+			const [ x, y ] = line.reduce( ( sum, q ) => [ sum[ 0 ] + q[ 0 ] / line.length, sum[ 1 ] + q[ 1 ] / line.length ], [ 0, 0 ] );
+			return x >= - half && x < half && y >= - half && y < half && ! ( line.filter( q => indoors.some( ring => inside( ring, ...q ) ) ).length > line.length * 0.5 );
+
+		} ).map( ( { name, closed, line } ) => [ name, closed ? 1 : 0, dm( line ) ] );
+		return rings.length || coasters.length ? { rings, coasters } : null;
+
+	}
+
+	// Open ground that's paved, however few buildings stand on it: a fairground's, New York's round its shops and works, and along a boardwalk's land side.
+	function paving() {
+
+		const beside = walks.map( ( { line, wide, shift } ) => { const l = Math.hypot( ...shift ) || 1, off = k => line.map( ( [ x, y ] ) => [ x - shift[ 0 ] / l * k, y - shift[ 1 ] / l * k ] ); return [ ...off( wide / 2 - 1 ), ...off( wide / 2 + 42 ).reverse() ]; } );
+		return beside.map( dm ).concat( polygons( 'land_use', p => p.class === 'theme_park' || /^(nyc|boroughs)$/.test( region ) && /^(commercial|retail|industrial)$/.test( p.class ) ).map( ( [ , ring ] ) => clipRing( ring, - half, - half, half, half ) ).filter( ring => ring.length > 2 ).map( dm ) );
+
+	}
 
 	// The raised railways in the square, and their platforms (elevated.js).
 	function aloftRecord() {

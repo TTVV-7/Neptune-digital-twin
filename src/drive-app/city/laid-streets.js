@@ -1,12 +1,12 @@
 import { Vector2, Vector4 } from 'three';
 
 // Streets laid with something of their own in a city whose streets are known (street-character.js's `laid`):
-// Gastown's red brick, Granville Street's grey stone. Each is a line and how far either side of it; the
-// sidewalks' and roads' shaders (ground-materials.js, streets.js) ask what's laid at a spot and draw that in
+// Gastown's red brick, Granville Street's grey stone, Coney Island's boardwalk. Each is a line and how far either side of it; the
+// sidewalks', paths' and roads' shaders (ground-materials.js, streets.js) ask what's laid at a spot and draw that in
 // place of their concrete or asphalt. The same shader everywhere: where there are none, one look at a number.
 
 const MOST = 20;
-const KINDS = { brick: 1, stone: 2 };
+const KINDS = { brick: 1, stone: 2, boards: 3 };
 export const laidUniforms = {
 	laidCount: { value: 0 },
 	laidWays: { value: Array.from( { length: MOST }, () => new Vector4() ) },
@@ -29,7 +29,7 @@ export function setLaid( own ) {
 
 }
 
-// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone. laidLook( kind, p, px ): its colour (px a pixel's size there, m); laidRoad(): that in the road.
+// laidAt( p ): 0 nothing of its own, 1 brick, 2 stone, 3 boards. laidLook( kind, p, px ): its colour (px a pixel's size there, m); laidRoad(): that in the road.
 export const LAID = /* glsl */`
 uniform int laidCount;
 uniform vec4 laidWays[ ${ MOST } ];
@@ -57,6 +57,17 @@ vec3 laidLook( float kind, vec2 p, float px ) {
 		c = mix( c, vec3( 0.268, 0.110, 0.073 ), far );
 		c *= 1.0 - 0.45 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.005, px ) * ( 1.0 - 0.6 * far );
 		return c * ( 0.90 + 0.2 * laidHash( floor( p / 2.6 ) ) );
+	}
+	if ( kind > 2.5 ) {
+		// Boards 14 cm wide, laid slantwise in bays 4.6 m across, the slant turned about from one bay to the next, a plain board between.
+		vec2 q = vec2( p.x * 0.991 - p.y * 0.134, p.x * 0.134 + p.y * 0.991 );
+		float bay = q.y / 4.6, in_ = fract( bay ), turned = mod( floor( bay ), 2.0 ) * 2.0 - 1.0;
+		float edge = step( min( in_, 1.0 - in_ ) * 4.6, 0.16 ), across = edge > 0.5 ? q.y : ( q.x + turned * q.y ) * 0.7071, run = edge > 0.5 ? q.x : ( q.y - turned * q.x ) * 0.7071;
+		float board = floor( across / 0.14 ), own = laidHash( vec2( board, floor( run / 3.6 + laidHash( vec2( board, 7.0 ) ) ) + bay * 0.0 ) );
+		vec3 c = mix( vec3( 0.235, 0.190, 0.145 ), vec3( 0.375, 0.318, 0.250 ), own );
+		c = mix( c, vec3( 0.300, 0.250, 0.193 ), far );
+		c *= 1.0 - 0.62 * clamp( ( 0.006 - 0.14 * abs( fract( across / 0.14 + 0.5 ) - 0.5 ) ) / max( px, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 0.012 / max( px, 0.002 ) );
+		return c * ( 0.88 + 0.24 * laidHash( floor( q / 5.3 ) ) );
 	}
 	// Stone, 60 by 30 cm in greys, a dark course every 4.8 m.
 	vec2 size = vec2( 0.6, 0.3 ), b = p / size;

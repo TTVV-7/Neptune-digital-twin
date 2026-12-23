@@ -21,6 +21,9 @@ export const ICON_PLACES = [
 	{ id: 'leaning-tower', lat: 43.72299, lon: 10.39659, reach: 11, heading: 180 },
 	{ id: 'gateway-arch', lat: 38.62470, lon: - 90.18478, reach: 20, heading: 110 },
 	{ id: 'red-steps', lat: 40.75897, lon: - 73.98513, reach: 6, heading: 209 },
+	// Coney Island (coney-island.js).
+	{ id: 'wonder-wheel', lat: 40.574158, lon: - 73.979124, far: 110, reach: 24, heading: 187, size: [ 14, 43 ], clear: [ - 7, - 7, 7, 7 ], flat: true },
+	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, summit: true },
 	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
 	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },

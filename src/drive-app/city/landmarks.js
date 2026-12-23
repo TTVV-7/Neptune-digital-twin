@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { buildFair } from './fair.js';
 import { dress } from './icon-art.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
@@ -83,6 +84,7 @@ export function buildLandmarks( city, models, { at } ) {
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
+	if ( city.fair ) group.add( buildFair( city, { at } ) );
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)
 	group.updateMatrixWorld( true );
