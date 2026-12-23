@@ -9,11 +9,12 @@ import { RIBBON, WIDE, lowScreens, ribbonPicture, widePicture } from './york-scr
 
 // lat, lon: the middle; reach: how far round it (m) walls carry screens; share: how many of the walls;
 // full: every wall from over the shops up to that height (m), over a square's paving as well as a street;
+// words: whose adverts, where they aren't in English;
 // low: wide screens, ribbons of words and signs standing out, from the shopfronts' tops to the big ones.
 export const SIGN_PLACES = [
 	{ id: 'times-square', lat: 40.7580, lon: - 73.98555, reach: 300, share: 1, full: 72, low: true },
-	{ id: 'shibuya', lat: 35.6595, lon: 139.7005, reach: 130, share: 0.7 },
-	{ id: 'dotonbori', lat: 34.66873, lon: 135.50135, reach: 120, share: 0.6 },
+	{ id: 'shibuya', lat: 35.6595, lon: 139.7005, reach: 130, share: 0.7, words: 'japan' },
+	{ id: 'dotonbori', lat: 34.66873, lon: 135.50135, reach: 120, share: 0.6, words: 'japan' },
 	{ id: 'piccadilly', lat: 51.51, lon: - 0.1347, reach: 55, share: 0.6 },
 ];
 
@@ -36,10 +37,29 @@ const ADVERTS = [
 	[ 'ARCADE', 'ONE MORE GO', '#031d44', '#04395e', '#04e762', 'stick' ],
 	[ 'DAILY GRIND', 'COFFEE, PROPERLY', '#f1e3d3', '#d6a77a', '#3b1f0e', 'cup' ],
 ];
+// Japan's, in the same places on the picture: a line where it says something else, its thing drawn too.
+const IN_JAPANESE = [
+	[ 'WORLD DRIVE', '地球まるごとドライブ' ], [ 'ドリフト', 'タイヤの香り' ], [ 'ブースト', '聞こえるエネルギー' ], [ 'ピザの王様', '朝まで営業' ],
+	[ '今夜開演', '夜八時から' ], [ '月面ツアー', 'きっぷ発売中' ], [ 'シュワッ!', '冷たいレモン' ], [ '深夜営業', 'バーガーとシェイク' ],
+	[ '大感謝祭', '全館セール' ], [ 'ラーメン横丁', '替え玉無料', 'ramen' ], [ '新しい靴', '歩きたくなる一足' ],
+	[ 'ジャズ喫茶', '毎晩ライブ' ], [ '火星へ行こう', 'まもなく搭乗' ], [ 'ホテル', '眺めのいい部屋' ], [ 'ゲームセンター', 'もう一回だけ' ], [ '珈琲', 'ていねいに一杯' ],
+];
 const TILES = 4;
 
 // What's on an advert, drawn about ( 0, 0 ) in a box from -1 to 1: ink, the front colour; paper, the back.
 const PICTURES = {
+	ramen( c ) {
+
+		c.strokeStyle = 'rgba( 255, 255, 255, 0.55 )'; c.lineWidth = 0.06; c.lineCap = 'round';
+		for ( const x of [ - 0.35, 0, 0.35 ] ) { c.beginPath(); c.moveTo( x, - 0.5 ); c.bezierCurveTo( x + 0.16, - 0.66, x - 0.16, - 0.8, x, - 0.98 ); c.stroke(); }
+		c.fillStyle = '#f2b84b'; c.beginPath(); c.ellipse( 0, - 0.1, 0.9, 0.26, 0, 0, 7 ); c.fill();
+		c.strokeStyle = '#ffe9a8'; c.lineWidth = 0.05;
+		for ( let k = 0; k < 5; k ++ ) { c.beginPath(); c.ellipse( - 0.2 + k * 0.05, - 0.08, 0.5 - k * 0.09, 0.13 - k * 0.02, 0, 0, 7 ); c.stroke(); }
+		disc( c, 0.42, - 0.12, 0.17, '#ffffff' ); disc( c, 0.42, - 0.12, 0.09, '#ff9f1c' ); disc( c, 0.08, - 0.2, 0.12, '#ffffff' ); disc( c, 0.08, - 0.2, 0.05, '#ff5d8f' );
+		c.fillStyle = '#c1121f'; c.beginPath(); c.moveTo( - 0.95, - 0.08 ); c.quadraticCurveTo( 0, 0.36, 0.95, - 0.08 ); c.quadraticCurveTo( 0.8, 0.72, 0.36, 0.8 ); c.lineTo( - 0.36, 0.8 ); c.quadraticCurveTo( - 0.8, 0.72, - 0.95, - 0.08 ); c.fill();
+		c.strokeStyle = '#3b1f0e'; c.lineWidth = 0.07; c.beginPath(); c.moveTo( 0.3, - 0.2 ); c.lineTo( 1.05, - 0.85 ); c.moveTo( 0.42, - 0.14 ); c.lineTo( 1.14, - 0.7 ); c.stroke();
+
+	},
 	car( c, ink, paper ) {
 
 		c.fillStyle = ink;
@@ -179,13 +199,14 @@ function round( c, x, y, w, h, r ) { c.beginPath(); c.roundRect( x, y, w, h, r )
 
 // The adverts, 4 by 4 on one picture. What matters on each is within its middle 60%: a wide or a tall
 // screen shows no more of it than that.
-function advertPicture( size ) {
+function advertPicture( size, own = null ) {
 
 	const canvas = document.createElement( 'canvas' );
 	canvas.width = canvas.height = size;
 	const c = canvas.getContext( '2d' ), t = size / TILES;
-	ADVERTS.forEach( ( [ words, small, top, bottom, front, thing ], i ) => {
+	ADVERTS.forEach( ( [ words_, small_, top, bottom, front, thing_ ], i ) => {
 
+		const [ words, small, thing = thing_ ] = own?.[ i ] ?? [ words_, small_ ];
 		c.save();
 		c.translate( i % TILES * t, Math.floor( i / TILES ) * t );
 		c.beginPath(); c.rect( 0, 0, t, t ); c.clip();
@@ -239,13 +260,14 @@ function advertPicture( size ) {
 export function screensIn( data, { footprints, built, road, shops = null } ) {
 
 	const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
-	const half = data.size[ 0 ] / 2, screens = Object.defineProperties( [], { ribbons: { value: [] }, fins: { value: [] } } );
+	const half = data.size[ 0 ] / 2, screens = Object.defineProperties( [], { ribbons: { value: [] }, fins: { value: [] }, words: { value: null, writable: true } } );
 	const fronts = new Map();
 	for ( const front of shops?.fronts ?? [] ) if ( front.f ) { if ( fronts.has( front.f ) ) fronts.get( front.f ).push( front ); else fronts.set( front.f, [ front ] ); }
 	for ( const place of SIGN_PLACES ) {
 
 		const e = ( place.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( place.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( Math.abs( e ) > half || Math.abs( n ) > half ) continue;
+		screens.words ??= place.words;
 		for ( const f of footprints ) screens.push( ...f.finish === FINISH.glow ? litPanel( f, e, n, place, footprints ) : f.finish || f.leans ? [] : screensOn( f, e, n, place, built, road, fronts.get( f ), screens ) );
 		if ( place.low ) { apart( [ screens.filter( s => ! s.wideOne ) ], TILES * TILES, 3, 5 ); apart( [ screens.filter( s => s.wideOne ), screens.fins ], WIDE.across * WIDE.down, 2, 3 ); }
 
@@ -280,7 +302,7 @@ export function buildSigns( data, { small = false, ...city } ) {
 
 	};
 	const { ribbons, fins } = screens, big = screens.filter( s => ! s.wideOne ), wide = screens.filter( s => s.wideOne );
-	const sets = show( advertPicture( small ? 1024 : 2048 ), 3, which => quads( big.filter( ( _, i ) => i % 3 === which ), 0.45 ) );
+	const sets = show( advertPicture( small ? 1024 : 2048, screens.words === 'japan' ? IN_JAPANESE : null ), 3, which => quads( big.filter( ( _, i ) => i % 3 === which ), 0.45 ) );
 	const wides = ! wide.length ? [] : show( widePicture( small ? 512 : 1024 ), 2, which => quads( [ ...wide.filter( ( _, i ) => i % 2 === which ), ...finFaces( fins.filter( ( _, i ) => i % 2 === which ) ) ], 0.45, WIDE ) );
 	const words = ! ribbons.length ? [] : show( ribbonPicture(), 1, () => quads( ribbons, 0.45, RIBBON ) );
 	const frames = new Mesh( boxes( [ ...screens, ...ribbons ], fins ), new MeshStandardMaterial( { color: 0x17181b, roughness: 0.7 } ) );

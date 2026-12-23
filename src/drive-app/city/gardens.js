@@ -164,12 +164,13 @@ export function buildGardens( extras, at, footprints, { built = () => false, roa
 
 	// --- round the buildings ------------------------------------------------------------------
 	const KINDS = [ 'hedge', 'shrubs', 'flowers', 'shrubs', 'grasses', 'flowers' ];
-	for ( const f of footprints ?? [] ) {
+	// (`dusty`: India's streets, bare ground and paving up to the walls.)
+	for ( const f of dusty ? [] : footprints ?? [] ) {
 
 		if ( f.house || f.wet || f.parkade || f.area < 140 || f.p.length < 3 ) continue;
 		const seed = f.index ?? 0;
-		if ( hash( seed, 11 ) < ( dusty ? 0.88 : 0.22 ) ) continue;
-		const kind = dusty ? 'shrubs' : KINDS[ Math.floor( hash( seed, 12 ) * KINDS.length ) ];
+		if ( hash( seed, 11 ) < 0.22 ) continue;
+		const kind = KINDS[ Math.floor( hash( seed, 12 ) * KINDS.length ) ];
 		const tone = kind === 'flowers' ? BLOOMS[ Math.floor( hash( seed, 13 ) * BLOOMS.length ) ] : 0xffffff;
 		let any = false;
 		f.p.forEach( ( a, i ) => {
