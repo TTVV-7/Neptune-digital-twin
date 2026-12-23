@@ -2304,7 +2304,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
 		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright;
-		// `laid`, `hedges`: what's before its built-out fronts (fronts.js); `style`, `storey`: its walls' style and its floors' height, for the shopfronts.)
+		// `laid`, `hedges`: what's before its built-out fronts (fronts.js), `pots`: the rows of chimney pots on their stacks, for rooftops.js; `style`, `storey`: its walls' style and its floors' height, for the shopfronts.)
 		footprints.push( { p, foot, style: name, storey, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
@@ -2374,9 +2374,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				// (How the line of the street turns at each end, where the next wall's on it too.)
 				const along = Math.atan2( b.y - a.y, b.x - a.x ), turnTo = ( j, way ) => { if ( ! fronts.has( j ) ) return null; const c = p[ j ], d = p[ ( j + 1 ) % p.length ], t = ( Math.atan2( d.y - c.y, d.x - c.x ) - along ) * way; return Math.atan2( Math.sin( t ), Math.cos( t ) ); };
 				const turns = [ turnTo( ( i + p.length - 1 ) % p.length, - 1 ), turnTo( ( i + 1 ) % p.length, 1 ) ];
-				const yard = raiseFront( { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: FLUSH.has( name ) ? 0.02 : part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
+				const pots = [], yard = raiseFront( { pots, walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, turns, facade: facadeOf, inside: ( e, n ) => insideRing( p, e, n ), deep: box ? box.halfWidth * 2 : 9, roof: roof ? { gable: end, height: roofHeight, over: FLUSH.has( name ) ? 0.02 : part.eaves ?? 0.35, past: Math.max( 0, Math.min( 1, past ) ) } : null }, a, b, fronts.get( i ) );
 				( mine.laid ??= [] ).push( ...yard.laid );
 				( mine.hedges ??= [] ).push( ...yard.hedges );
+				if ( pots.length ) ( mine.pots ??= [] ).push( ...pots );
 				continue;
 
 			}

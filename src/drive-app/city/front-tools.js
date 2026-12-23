@@ -6,13 +6,13 @@ import { BARS, strip } from './ironwork.js';
 // sloping ground; and what more than one city has: iron railings on a stone kerb, round columns, chimney stacks.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const KERBSTONE = new Color( '#ded7c8' ), IRON = new Color( '#141618' ), POT = new Color( '#b0694a' ), DARK = new Color( '#4c4843' );
+const KERBSTONE = new Color( '#ded7c8' ), IRON = new Color( '#141618' ), DARK = new Color( '#4c4843' );
 export const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43758.5453 ) % 1 + 1 ) % 1;
 
 /** ctx, a, b, street: fronts.js's raiseFront; and ctx.inside( e, n ): whether a spot is over the building, ctx.deep: how far through it is (m). */
 export function frontTools( ctx, a, b, street ) {
 
-	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, index, roof, turns = [ null, null ], inside = () => true, deep = 9 } = ctx;
+	const { walls, plain, iron, kit, name, tint, at, foot, floors, storey, eave, seed, roof, turns = [ null, null ], inside = () => true, deep = 9 } = ctx;
 	const L = a.distanceTo( b ), ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, nx = uy, ny = - ux;
 	const spot = ( u, out, y ) => [ - ( a.x + ux * u + nx * out ), y, a.y + uy * u + ny * out ];
 	const high = ( u, o = 0 ) => at( a.x + ux * u + nx * o, a.y + uy * u + ny * o );
@@ -100,16 +100,9 @@ export function frontTools( ctx, a, b, street ) {
 		const long = Math.min( 1.5, deep * 0.16 ), back = - Math.min( deep * 0.3, 3.4 ), c = [ a.x + ux * u + nx * back, a.y + uy * u + ny * back ];
 		if ( deep < 5 || ! inside( ...c ) || ! inside( c[ 0 ] - nx * long, c[ 1 ] - ny * long ) ) return;
 		const y0 = eave - 0.2, y1 = eave + ( roof ? roof.height * 0.95 : 0.9 ) + 1.05, brick = shade.copy( colour ).multiplyScalar( 0.86 );
-		block( u - 0.3, u + 0.3, back - long, back + long, y0, y1, brick, 'fblr' );
-		block( u - 0.37, u + 0.37, back - long - 0.07, back + long + 0.07, y1, y1 + 0.16, brick, 'fblrt' );
-		if ( TOUCH ) return;
-		const pots = Math.max( 2, Math.round( long * 2 / 0.55 ) );
-		for ( let i = 0; i < pots; i ++ ) {
-
-			const o = back - long + ( i + 0.5 ) * 2 * long / pots;
-			block( u - 0.11, u + 0.11, o - 0.11, o + 0.11, y1 + 0.16, y1 + 0.16 + ( 0.42 + 0.22 * chance( index + i, 3 ) ), POT, 'fblrt' );
-
-		}
+		block( u - 0.32, u + 0.32, back - long, back + long, y0, y1, brick, 'fblrt' );
+		// (Its cap and pots are a small model of rooftops.js's, one to a stack.)
+		if ( ! TOUCH ) ctx.pots?.push( [ ...c, y1, Math.atan2( nx, ny ), long * 2 ] );
 
 	}
 

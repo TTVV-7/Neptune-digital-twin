@@ -112,7 +112,7 @@ export function raiseLondon( ctx, a, b, street ) {
 			if ( TOUCH || roll > 0.8 || t - s < 2.4 ) return;
 			const rail = ( p, q ) => {
 
-				block( p, q, 0, out, y - 0.12, y, stone, 'flrtu' );
+				block( p, q, 0, out, y - 0.12, y, stone, 'ftu' );
 				const long = Math.max( 1, Math.round( ( q - p ) / 0.5 ) ) * 0.5, o = out - 0.05;
 				strip( iron, spot( p + 0.03, o, y ), spot( q - 0.03, o, y ), 0.95, long, roll < 0.5 ? RAIL : BARS, IRON );
 				for ( const u of [ p + 0.03, q - 0.03 ] ) strip( iron, spot( u, 0, y ), spot( u, o, y ), 0.95, 0.5, roll < 0.5 ? RAIL : BARS, IRON );
