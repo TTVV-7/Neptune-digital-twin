@@ -50,7 +50,7 @@ test( 'only its own roads are moved, and only those the arches carry lose their 
 	const before = structuredClone( roads ), cafe = [ ring( [ 26, - 4.8 ], [ 86, 4.8 ] ), 0, 40 ], shop = [ ring( [ 33, 18 ], [ 82, 50 ] ), 0, 150 ];
 	const { gone, shut, drawn } = raiseViaduct( v, roads, [ cafe, shop ] );
 	assert.deepEqual( gone, [ cafe ] );
-	// (The post office's ramp, down through the terrace.)
+	// (The post office's ramp, down through the terrace; not a street through the arches.)
 	assert.deepEqual( shut, [ roads[ 4 ] ] );
 	assert.deepEqual( roads.map( r => r[ 4 ] ?? 0 ), [ 2, 2, 0, 0, 0, 0, 0, 0 ] );
 	for ( const i of [ 4, 5, 6, 7 ] ) assert.deepEqual( roads[ i ], before[ i ] );

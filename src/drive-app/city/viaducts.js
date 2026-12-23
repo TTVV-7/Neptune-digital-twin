@@ -11,9 +11,9 @@ export const VIADUCTS = [ {
 	id: 'park-avenue', line: [ 40.7513349, - 73.9782517, 40.7521946, - 73.9776202 ],
 	level: [ [ 16.6, 5.4 ], [ 99.4, 7.7 ], [ 150, 8.5 ], [ 200, 7.8 ] ],
 	up: [ - 36, 13 ], down: [ 238, 353 ], wide: 62, narrow: 109,
-	// The post office's own ramp off its east side, down through the terrace to Depew Place: private, and half under the road the
-	// map has beside it. Not in the city.
-	shut: { side: - 1, from: 135, to: 220 },
+	// Between here and there, the private drives off it aren't in the city: the post office's ramp down through the terrace to
+	// Depew Place, half under the road the map has beside it, and those into the tower's garage, which end in a wall.
+	shut: [ 116, 240 ],
 	// Where it's arched ([ from, to, the rise of its arch ]), and which of those are shut in, with the café there; its last stone.
 	arches: [ [ 11.2, 22, 0.5 ], [ 25.4, 52.8, 3 ], [ 56.6, 84.4, 3 ], [ 87.4, 110.6, 3 ] ], cafe: [ 1, 2 ], end: 115.6,
 } ];
@@ -66,7 +66,7 @@ export function raiseViaduct( v, roads, buildings ) {
 			road[ 3 ] = deck.map( ( h, i ) => at[ i ][ 0 ] < entry.up[ 0 ] ? h : Math.round( v.height( ...at[ i ] ) * 10 ) );
 			if ( at.every( ( [ d, s ] ) => d < entry.narrow + 2 && Math.abs( s ) < 3 ) ) road[ 4 ] = 2;
 
-		} else if ( entry.shut && at.every( ( [ d, s ] ) => d > entry.shut.from - 2 && d < entry.shut.to + 2 && s * entry.shut.side > 48 && s * entry.shut.side < entry.wide ) ) shut.push( road );
+		} else if ( kind === 'minor' && at.every( ( [ d, s ] ) => d > entry.shut[ 0 ] && d < entry.shut[ 1 ] && Math.abs( s ) < entry.wide ) ) shut.push( road );
 
 	}
 
