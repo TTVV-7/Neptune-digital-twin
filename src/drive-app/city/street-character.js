@@ -40,7 +40,7 @@ export const CHARACTER = {
 			{ in: [ 49.3345, - 123.1050, 49.3395, - 123.0975 ], lamp: 'lamp_dome_red', canopies: 0.3, solid: 0.8 },
 			{ in: [ 49.3262, - 122.9570, 49.3305, - 122.9455 ], lamp: 'lamp_dome', canopies: 0.25, solid: 0.8 },
 			// The Village at Park Royal.
-			{ in: [ 49.3238, - 123.1372, 49.3262, - 123.1290 ], lamp: 'lamp_lantern', canopies: 0.7, solid: 0.8 },
+			{ in: [ 49.3243, - 123.1450, 49.3263, - 123.1405 ], lamp: 'lamp_lantern', canopies: 0.7, solid: 0.8 },
 			// Ambleside and Dundarave, along Marine Drive in West Vancouver.
 			{ in: [ 49.3250, - 123.1640, 49.3295, - 123.1470 ], lamp: 'lamp_banner', canopies: 0.45 },
 			{ in: [ 49.3325, - 123.1880, 49.3365, - 123.1790 ], lamp: 'lamp_acorn', canopies: 0.35, solid: 0.6 },

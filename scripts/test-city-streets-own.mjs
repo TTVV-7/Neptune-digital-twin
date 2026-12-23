@@ -52,6 +52,8 @@ test( 'each quarter has its own', () => {
 
 	assert.equal( own.lampAt( ...spot( 49.2842, - 123.1080 ) ), 'lamp_globes' );
 	assert.equal( own.lampAt( ...spot( 49.2805, - 123.1000 ) ), 'lamp_dragon' );
+	// (The North Shore's villages, each at a shop of its own.)
+	for ( const [ lat, lon, lamp ] of [ [ 49.3372, - 123.1015, 'lamp_dome_red' ], [ 49.3283, - 122.9500, 'lamp_dome' ], [ 49.32525, - 123.14298, 'lamp_lantern' ], [ 49.32803, - 123.1547, 'lamp_banner' ], [ 49.33450, - 123.1850, 'lamp_acorn' ], [ 49.3205, - 123.0725, 'lamp_banner' ] ] ) assert.equal( own.lampAt( ...spot( lat, lon ) ), lamp, `${ lat },${ lon }` );
 	assert.equal( own.lampAt( ...spot( 49.2830, - 123.1207 ) ), 'lamp_banner' );
 	assert.equal( own.lampAt( ...spot( 49.2400, - 123.1000 ) ), 'lamp' );
 	assert.equal( characterOf( { region: 'paris', origin: [ 48.85, 2.35 ] } ), null );
