@@ -438,19 +438,19 @@ def saint_john():
         rail(k, trim, F, s - 4.6, s + 4.6, g + 41, 1.4, 0.2, 1.2)
     # The towers: the north one stops at the parapet, the south one (on the right) goes up another stage.
     for e, top in ((1, g + 43), (-1, g + 60)):
-        z, half = zc + e * 21.8, 8.0
+        z, half = zc + e * 24.3, 5.6
         cx = X - half
         for ax, az in ((1, 0), (0, 1), (0, -1), (-1, 0)):
             G = facing(cx + ax * half, z + az * half, ax, az)
             if ax != 1:
                 k.poly(stone, G(-half, -1.5), G(half, -1.5), G(half, g + 23), G(-half, g + 23))
             y = g + 23
-            for s in (-3.4, 3.4):
-                lancet(G, s, 1.6, y, g + 32.5, g + 42, min(0, s * half / 3.4), max(0, s * half / 3.4), g + 25.6, 1.0)
+            for s in (-2.45, 2.45):
+                lancet(G, s, 1.25, y, g + 33.5, g + 42, min(0, s * half / 2.45), max(0, s * half / 2.45), g + 25.6, 1.0)
             k.box(trim, (2 * half + 0.8, 0.8, 0.8), (0, g + 41.6, 0.2), G)
             if e < 0:
-                for s in (-3.4, 3.4):
-                    lancet(G, s, 1.7, g + 42, g + 52, g + 60, min(0, s * half / 3.4), max(0, s * half / 3.4), g + 44, 1.2)
+                for s in (-2.45, 2.45):
+                    lancet(G, s, 1.35, g + 42, g + 53, g + 60, min(0, s * half / 2.45), max(0, s * half / 2.45), g + 44, 1.2)
             for s in (-half, half):
                 if ax != 1:
                     k.box(stone, (2.0, top + 1.5, 1.8), (s * 0.94, -1.5, 0.3), G, 0.92)
@@ -458,8 +458,9 @@ def saint_john():
                     k.box(stone, (1.9, top - g - 39, 1.6), (s * 0.94, g + 40, 0.3), G, 0.92)
             # (Its top left raw: blocks standing where the next course would go.)
             for i in range(5):
-                k.box(rough, (1.5, 1.2 + (i * 7 + int(e + 1) * 3) % 5 * 0.5, 1.2), (-half + 1.4 + i * 3.3, top, -0.7), G)
+                k.box(rough, (1.3, 1.2 + (i * 7 + int(e + 1) * 3) % 5 * 0.5, 1.2), (-half + 0.8 + i * 2.4, top, -0.7), G)
         k.poly(lead, *[(x, top - 0.6, q) for x, q in oblong(cx - half, cx + half, z - half, z + half)])
+    walls(k, stone, RECT(74, 85, zc - 18.9, zc + 18.9), -1.5, g + 40.6, lead)
     # The nave: aisles, tall windows between buttresses, flyers up to the main wall, a steep roof.
     x0, x1, n = 14.0, 76.0, 8
     pitch = (x1 - x0) / n
@@ -743,7 +744,8 @@ def natural_history():
     for x, z, r, top, cone in ((-104, 85, 7.0, g + 36, 13), (86, 80, 8.0, g + 38, 14.5), (15.5, 88, 6.4, g + 33, 13), (-28.5, 88, 6.4, g + 33, 13)):
         turret(x, z, r, top, cone)
     F = facing(-6.5, 90, 0, 1)
-    k.box(brown, (33, H + 4 + 1.5, 26), (-6.5, -1.5, 76.5))
+    k.box(brown, (33, H + 4 + 1.5, 25), (-6.5, -1.5, 75.5))
+    k.box(brown, (31.2, H + 4 - g - 25.5, 2.2), (0, g + 25.5, -1.1), F)
     k.facade(brown, dark, F, -15.5, 15.5, g + 14.4, g + 25.5, 7, 2, (0.24, 0.18), 0.5)
     for i in range(7):                          # (The arcade at the head of the stairs.)
         s = mix(-15.5, 15.5, (i + 0.5) / 7)
@@ -785,6 +787,8 @@ def natural_history():
             k.box(trim, (1.9, 12.6, 0.9), (mix(-h + 0.9, h - 0.9, i / bays), g + 6.5, -0.2), G)
         k.box(pale, (2 * h, 3.0, 1.4), (0, g + 19.0, -0.2), G)
         k.cornice(trim, G, -h, h, [(0.5, g + 21.6), (1.3, g + 22.3), (1.4, g + 22.9), (0.3, g + 23.1), (0.3, P + 0.6), (-0.6, P + 0.6), (-0.6, P)])
+    k.facade(pale, dark, facing(74, -92.7, 0, -1), -15.4, 15.4, g + 1.5, g + 21.5, 7, 4, (0.3, 0.22), 0.5)
+    k.box(trim, (31.5, 3.2, 1.2), (74, g + 21.5, -92.4))
     zm, T = -14.5, g + 30.5
     walls(k, pale, RECT(70, 95, zm - 29, zm + 29), -1.5, g + 25.2, roof)
     M = facing(103, zm, 1, 0)
@@ -848,7 +852,7 @@ def natural_history():
     walls(k, brick, RECT(18, 60, -54, -44), -1.5, g + 27, roof)
 
     # Behind: the older wings and courts, plain brick; the north-west block.
-    for x0, x1, z0, z1, h in ((-47, 19, -92, -50, 7.4), (-60, 60, -46, -12, 23), (-75, 58, 24, 62, 25), (-20, 20, -12, 24, 21), (-101, -76, 0, 63, 24)):
+    for x0, x1, z0, z1, h in ((-47, 19, -91.5, -50, 7.4), (-60, 60, -46, -12, 23), (-75, 58, 24, 62, 25), (-20, 20, -12, 24, 21), (-99.5, -76, 0, 63, 24)):
         walls(k, brick, RECT(x0, x1, z0, z1), -1.5, g + h, roof)
     W = facing(-101, 31, -1, 0)
     k.facade(brown, dark, W, -31, 40, g + 2.0, g + 22.5, 14, 4, (0.28, 0.22), 0.4)
@@ -861,7 +865,7 @@ def natural_history():
         z = mix(-50, 1, u)
         out = 86 + 7.0 * math.sin(u * 7.4 + 0.6) * (0.5 + 0.5 * v) + 4.0 * math.sin(u * 12.6 + v * 2.2 + 1.0) - 3.5 * v
         return (-out, mix(-1.5, g + 25.5, v), z)
-    nu, nv = 44, 14
+    nu, nv = 84, 26
     holes = [(0.16, 0.55, 0.085, 0.24), (0.36, 0.34, 0.12, 0.27), (0.36, 0.8, 0.075, 0.11), (0.62, 0.62, 0.11, 0.25), (0.86, 0.42, 0.07, 0.24), (0.84, 0.82, 0.05, 0.09)]
     rows = []
     glazed = []
@@ -923,8 +927,14 @@ def intrepid():
     k.grid(grey, [hull(*s) for s in stations], angle=40)
     for s in (stations[0], stations[-1]):
         k.poly(grey, *hull(*s))
-    k.grid(red, [[(p[0], y, p[2] * 1.004) for y, p in ((g - 0.4, h[1]), (g + 0.9, h[1]))] for h in (hull(*s) for s in stations)], angle=40)
+    k.grid(red, [[(p[0], y, p[2] * 1.004) for y, p in ((g - 0.4, h[3]), (g + 0.9, h[3]))] for h in (hull(*s) for s in stations)], angle=40)
     k.grid(red, [[(p[0], y, p[2] * 1.004) for y, p in ((g - 0.4, h[-4]), (g + 0.9, h[-4]))] for h in (hull(*s) for s in stations)], angle=40)
+    for e in (-1, 1):                           # (Its anchors, and rows of ports along the hull.)
+        k.box(dark, (0.5, 3.0, 0.5), (124.2, g + 7.6, e * 6.9), None, 0.9)
+        k.box(dark, (2.2, 0.6, 0.6), (124.0, g + 7.2, e * 6.7))
+        S = facing(-10, e * 14.2, 0, e)
+        for i in range(34):
+            k.box(dark, (0.7, 0.7, 0.3), (mix(-92, 58, i / 33) * (1 if e < 0 else -1), g + 9.8, -0.1), S)
     # The hangar's sides, set back under the deck, with its big roller doors; the gallery hung along the deck's edge.
     walls(k, light, RECT(-124, 122, -13.6, 13.6), g + 12.4, D - 0.9)
     for e in (-1, 1):
@@ -978,7 +988,6 @@ def intrepid():
     k.box(light, (0.3, 0.3, 11), (15, D + 19, 13.8))
     k.pipe(light, [(15, D + 27, 13.8), (15, D + 34, 13.8)], [0.2, 0.06], 5)
     k.turned(dark, [(0.1, D + 13.2), (1.6, D + 13.6), (2.0, D + 14.6), (1.9, D + 14.6), (0.1, D + 13.8)], 12, (24, 0, 13.8))
-    k.box(line, (0.1, 4.2, 3.0), (34.05, D + 1.6, 13.8))
     # The two twin guns fore and aft of it.
     for x in (40, -10):
         k.box(grey, (4.6, 2.6, 4.0), (x, D, 14.4), None, 0.9)

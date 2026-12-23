@@ -510,10 +510,11 @@ export function* tunnelParts( city, at = () => 0 ) {
 	group.name = 'tunnels';
 	cover.name = 'tunnel-roofs';
 	const tubes = tubesOf( city, at );
-	const none = { group, cover, glare: [], count: 0, tubes, openings: [], zone: () => null };
+	const pits = pitsOf( city, at );
+	const none = { group, cover, glare: [], count: 0, tubes, openings: pits, zone: () => null };
 	if ( ! tubes.length ) return none;
 	depths( tubes );
-	const find = lookup( tubes ), street = onStreets( city ), openings = [], signs = new Signs();
+	const find = lookup( tubes ), street = onStreets( city ), openings = [ ...pits ], signs = new Signs();
 	// (And where there's a tunnel under a roof, for what of the buildings hangs into it: build.js's openUp.)
 	openings.insides = [];
 	// (Chunks of the insides, so what's out of view or far off isn't drawn.)
@@ -1003,6 +1004,20 @@ function zoneOf( find ) {
 }
 
 // --- the ground let open -----------------------------------------------------------------------
+
+// Where a landmark goes down into the ground (icon-places.js's `pits`), let open as a ramp's way down is.
+function pitsOf( city, at ) {
+
+	return ( city.landmarks ?? [] ).flatMap( ( { pits, at: [ e, n ], heading } ) => ( pits ?? [] ).map( ( [ x0, z0, x1, z1, deep ] ) => {
+
+		const a = heading * Math.PI / 180, sin = Math.sin( a ), cos = Math.cos( a );
+		const ring = [ [ x0, z0 ], [ x1, z0 ], [ x1, z1 ], [ x0, z1 ] ].map( ( [ x, z ] ) => [ e + x * sin + z * cos, n + x * cos - z * sin ] );
+		const heights = ring.map( ( [ x, y ] ) => at( x, y ) );
+		return { ring, floor: Math.min( ...heights ) - deep, top: Math.max( ...heights ), deep };
+
+	} ) );
+
+}
 
 /**
  * What's cut out of the ground for the ramps (buildTunnels' openings), as a test of a spot: whether
