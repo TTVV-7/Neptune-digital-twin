@@ -31,7 +31,8 @@ def main():
 		streets.append( ls.buffer( width / 2, cap_style = 'flat', join_style = 'mitre', mitre_limit = 2 ) )
 		# Round ends fill the junctions, so the pavement's cut there is the streets' meeting shape.
 		streets.append( ls.buffer( width / 2, quad_segs = 3 ) )
-		if not bridge and width >= 6:
+		# (None beside a highway or its slip roads: patch-highways.mjs marks them.)
+		if not bridge and width >= 6 and not ( len( road ) > 7 and road[ 7 ] ):
 			walks.append( ls.buffer( width / 2 + SIDEWALK, quad_segs = 3 ) )
 	print( len( walks ), 'walks', len( streets ), 'street pieces', flush = True )
 	roadway = unary_union( streets )

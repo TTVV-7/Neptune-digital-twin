@@ -48,8 +48,8 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 			assert.equal( regionAt( place.lat, place.lon ), regionAt( lat, lon ), id );
 			assert.ok( Math.hypot( place.lat - lat, ( place.lon - lon ) * Math.cos( lat * Math.PI / 180 ) ) * 111195 < 6000, `${ id } isn't in ${ city }` );
 			assert.ok( existsSync( file ) && statSync( file ).size < 700_000, file );
-			// (Not to start inside it.)
-			if ( place.stand && place.clear && ! place.deck ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
+			// (Not to start inside it: but for the palace round three sides of its own parade ground.)
+			if ( place.stand && place.clear && ! place.deck && id !== 'palacio-real' ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
 
 		}
 

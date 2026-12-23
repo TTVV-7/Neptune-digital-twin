@@ -77,6 +77,8 @@ const KERB = {
 	london: { planterbox: 0.03, paypost: 0.03, cabinet: 0.03, recycle: 0.015 },
 	// (Where there are no cars: Venice.)
 	carless: { bin: 0.06, planterbox: 0.05, bench: 0.06, mapboard: 0.015 },
+	// (India's: india-plan.js's own stand among these.)
+	india: { bin: 0.04, letterbox: 0.012, bench: 0.03, cabinet: 0.05 },
 	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07, bikehoops: 0.05, newsstand: 0.012, cabinet: 0.03, paypost: 0.03, mapboard: 0.015 },
 };
 // How deep a sidewalk the big ones need (m from the kerb to a wall), and how far in from it they stand.

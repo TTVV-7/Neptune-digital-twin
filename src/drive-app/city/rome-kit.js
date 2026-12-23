@@ -43,15 +43,15 @@ function scooter( hex, { box = false, screen = false, far = false } = {} ) {
 
 		for ( const z of [ - 0.62, 0.66 ] ) {
 
-			m.pipe( P( - 0.055, 0.23, z ), P( 0.055, 0.23, z ), 0.23, RUBBER, 12 );
+			m.pipe( P( - 0.055, 0.23, z ), P( 0.055, 0.23, z ), 0.23, RUBBER, 10 );
 			// (The tyre's side, and the hub on it.)
-			for ( const s of [ - 1, 1 ] ) for ( const [ off, r, n, dye ] of [ [ 0.055, 0.228, 12, RUBBER ], [ 0.062, 0.125, 7, STEEL ] ] ) { const c = P( s * off, 0.23, z ), at = i => P( s * off, 0.23 + Math.cos( i / n * 6.2832 ) * r, z + Math.sin( i / n * 6.2832 ) * r * s ); for ( let i = 0; i < n; i ++ ) m.quad( c, c, at( i + 1 ), at( i ), dye ); }
+			for ( const s of [ - 1, 1 ] ) for ( const [ off, r, n, dye ] of [ [ 0.055, 0.228, 10, RUBBER ], [ 0.062, 0.125, 6, STEEL ] ] ) { const at = i => P( s * off, 0.23 + Math.cos( i / n * 6.2832 ) * r, z + Math.sin( i / n * 6.2832 ) * r * s ); for ( let i = 0; i < n / 2 - 1; i ++ ) m.quad( at( n - i ), at( n - i - 1 ), at( i + 1 ), at( i ), dye ); }
 
 		}
 
 		// The body over the back wheel, the seat along it, the lamp behind.
-		m.lump( P( 0, 0.58, - 0.5 ), [ 0.19, 0.24, 0.5 ], hex, { sides: 10, rows: 6 } );
-		m.lump( P( 0, 0.84, - 0.34 ), [ 0.155, 0.075, 0.5 ], SEAT, { sides: 8, rows: 4 } );
+		m.lump( P( 0, 0.58, - 0.5 ), [ 0.19, 0.24, 0.5 ], hex, { sides: 8, rows: 5 } );
+		m.lump( P( 0, 0.84, - 0.34 ), [ 0.155, 0.075, 0.5 ], SEAT, { sides: 7, rows: 3 } );
 		m.box( 0, 0.66, - 0.985, 0.18, 0.09, 0.03, 0xa81c1c, 'xXyYz' );
 		m.box( 0, 0.44, - 1.0, 0.17, 0.12, 0.012, 0xe8e6de, 'z' );
 		m.pipe( P( 0.17, 0.3, - 0.75 ), P( 0.17, 0.34, - 0.3 ), 0.05, 0x4a4c4e, 6 );
@@ -66,13 +66,13 @@ function scooter( hex, { box = false, screen = false, far = false } = {} ) {
 
 		}
 
-		m.lump( P( 0, 0.43, 0.66 ), [ 0.085, 0.1, 0.24 ], hex, { sides: 8, rows: 4 } );
-		m.pipe( P( 0, 0.25, 0.64 ), P( 0, 0.98, 0.44 ), 0.03, STEEL, 5 );
+		m.lump( P( 0, 0.43, 0.66 ), [ 0.085, 0.1, 0.24 ], hex, { sides: 6, rows: 3 } );
+		m.pipe( P( 0, 0.25, 0.64 ), P( 0, 0.98, 0.44 ), 0.03, STEEL, 4 );
 		// The bars, the lamp between them, the two mirrors.
-		m.lump( P( 0, 1.03, 0.44 ), [ 0.13, 0.085, 0.11 ], hex, { sides: 8, rows: 5 } );
-		m.lump( P( 0, 1.03, 0.52 ), [ 0.065, 0.055, 0.045 ], 0xeef0ea, { sides: 8, rows: 4 } );
-		m.pipe( P( - 0.33, 1.05, 0.34 ), P( 0.33, 1.05, 0.34 ), 0.02, DARK, 5 );
-		for ( const s of [ - 1, 1 ] ) { m.pipe( P( s * 0.2, 1.05, 0.36 ), P( s * 0.3, 1.24, 0.34 ), 0.009, DARK, 3 ); m.lump( P( s * 0.32, 1.28, 0.335 ), [ 0.055, 0.045, 0.014 ], DARK, { sides: 7, rows: 4 } ); m.pipe( P( s * 0.12, 0.28, - 0.02 ), P( s * 0.2, 0.02, - 0.06 ), 0.014, STEEL, 3 ); }
+		m.lump( P( 0, 1.03, 0.44 ), [ 0.13, 0.085, 0.11 ], hex, { sides: 7, rows: 4 } );
+		m.lump( P( 0, 1.03, 0.52 ), [ 0.065, 0.055, 0.045 ], 0xeef0ea, { sides: 7, rows: 3 } );
+		m.pipe( P( - 0.33, 1.05, 0.34 ), P( 0.33, 1.05, 0.34 ), 0.02, DARK, 4 );
+		for ( const s of [ - 1, 1 ] ) { m.pipe( P( s * 0.2, 1.05, 0.36 ), P( s * 0.3, 1.24, 0.34 ), 0.009, DARK, 3 ); m.lump( P( s * 0.32, 1.28, 0.335 ), [ 0.055, 0.045, 0.014 ], DARK, { sides: 5, rows: 3 } ); m.pipe( P( s * 0.12, 0.28, - 0.02 ), P( s * 0.2, 0.02, - 0.06 ), 0.014, STEEL, 3 ); }
 		if ( screen ) for ( const s of [ 0, 1 ] ) { const z = 0.53 + s * 0.004, q = [ P( - 0.2, 1.06, z ), P( 0.2, 1.06, z ), P( 0.17, 1.5, z - 0.12 ), P( - 0.17, 1.5, z - 0.12 ) ]; if ( s ) m.quad( ...q, 0xb9c8cc ); else m.quad( q[ 1 ], q[ 0 ], q[ 3 ], q[ 2 ], 0xaebcc0 ); }
 		if ( box ) m.box( 0, 1.0, - 0.92, 0.4, 0.3, 0.38, 0x202224, 'xXyYzZ' );
 

@@ -46,6 +46,12 @@ const TILES = {
 	victorian: 'guverb', edwardian: 'guverb', marina: 'guverb', sf_flats: 'guvetb', sf_trim: 'xxxxx',
 	// (Paris's, for fronts-paris.js the same way.)
 	paris_trim: 'xxxxx',
+	// (Tokyo's, for fronts-tokyo.js.)
+	tokyo_office: 'guvet', tokyo_trim: 'xxxxx',
+	// (Miami's, for fronts-miami.js.)
+	south_beach: 'guvet', miami_condo: 'guve', miami_trim: 'xxxxx',
+	// (India's, for fronts-india.js.)
+	india_flats: 'guvet', bombay_stone: 'guvet', cp_white: 'guvet', haveli: 'guvet', india_trim: 'xxxxx',
 	// (London's, for fronts-london.js.)
 	ldn_stucco: 'guvetn', ldn_brick: 'guvetn', portland: 'guvetn', ldn_mansion: 'guvetb', ldn_villa: 'guvet', ldn_trim: 'xxxxxx',
 	// (Sydney's, for fronts-sydney.js: p the parapet.)
@@ -58,10 +64,10 @@ const TILES = {
 	castle: 'guve',
 };
 // Metres of wall to a bay, and to a floor, where a style's aren't the usual.
-export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
-	mies: 3, piers_glass: 2.9, ribbon: 5.4, white_brick: 5.2, granite: 3, brownstone: 5.6, cast_iron: 3.8, prewar: 5.2, gothic: 4, eggcrate: 2.9, rockefeller: 4.4, theatre: 6, victorian: 3.8, edwardian: 3.8, marina: 3.8, sf_flats: 3.9, balcony_bands: 4.2, ldn_stucco: 4.7, ldn_brick: 4.6, portland: 4.8, ldn_mansion: 4.5, ldn_villa: 2.7, syd_terrace: 4.9, castle: 4.2, roma: 4.8, roma_grand: 5, wien: 4.7, eixample: 4.9, gracht: 3.7 };
-export const FLOORS = { haussmann: 3.35, ornate: 3.5, deco: 3.5, loft: 3.9, glass_fins: 3.9, glass_blue: 3.6, glass_dark: 3.6, glass_banded: 3.6, glass_teal: 3.4, concrete_office: 3.5, metal_panel: 3.6, terrace: 2.9, japan_flats: 3, house_brick: 2.9, house_siding: 2.9, house_stucco: 2.9, house_japan: 2.8, house_timber: 2.8, chalet: 2.8,
-	mies: 3.8, piers_glass: 3.9, ribbon: 3.7, white_brick: 2.85, granite: 3.9, brownstone: 3.5, cast_iron: 4.1, prewar: 3.1, gothic: 3.8, eggcrate: 3.5, rockefeller: 3.6, theatre: 4.5, victorian: 3.15, edwardian: 3.1, marina: 2.9, sf_flats: 3.05, point_tower: 2.9, balcony_bands: 2.8, ldn_stucco: 3.5, ldn_brick: 3.2, portland: 3.8, ldn_mansion: 3.2, ldn_villa: 3, syd_terrace: 3.4, castle: 3.7, roma: 3.6, roma_grand: 4.1, wien: 3.9, eixample: 3.7, gracht: 3.3 };
+export const BAYS = { india_flats: 3.5, bombay_stone: 4, cp_white: 4, haveli: 3.4, haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
+	mies: 3, piers_glass: 2.9, ribbon: 5.4, white_brick: 5.2, granite: 3, brownstone: 5.6, cast_iron: 3.8, prewar: 5.2, gothic: 4, eggcrate: 2.9, rockefeller: 4.4, theatre: 6, victorian: 3.8, edwardian: 3.8, marina: 3.8, sf_flats: 3.9, balcony_bands: 4.2, tokyo_office: 4.4, south_beach: 4.2, miami_condo: 4.4, ldn_stucco: 4.7, ldn_brick: 4.6, portland: 4.8, ldn_mansion: 4.5, ldn_villa: 2.7, syd_terrace: 4.9, castle: 4.2, roma: 4.8, roma_grand: 5, wien: 4.7, eixample: 4.9, gracht: 3.7 };
+export const FLOORS = { india_flats: 3, bombay_stone: 4.2, cp_white: 4.2, haveli: 3.4, haussmann: 3.35, ornate: 3.5, deco: 3.5, loft: 3.9, glass_fins: 3.9, glass_blue: 3.6, glass_dark: 3.6, glass_banded: 3.6, glass_teal: 3.4, concrete_office: 3.5, metal_panel: 3.6, terrace: 2.9, japan_flats: 3, house_brick: 2.9, house_siding: 2.9, house_stucco: 2.9, house_japan: 2.8, house_timber: 2.8, chalet: 2.8,
+	mies: 3.8, piers_glass: 3.9, ribbon: 3.7, white_brick: 2.85, granite: 3.9, brownstone: 3.5, cast_iron: 4.1, prewar: 3.1, gothic: 3.8, eggcrate: 3.5, rockefeller: 3.6, theatre: 4.5, victorian: 3.15, edwardian: 3.1, marina: 2.9, sf_flats: 3.05, point_tower: 2.9, balcony_bands: 2.8, tokyo_office: 3.4, south_beach: 3.3, miami_condo: 3.05, ldn_stucco: 3.5, ldn_brick: 3.2, portland: 3.8, ldn_mansion: 3.2, ldn_villa: 3, syd_terrace: 3.4, castle: 3.7, roma: 3.6, roma_grand: 4.1, wien: 3.9, eixample: 3.7, gracht: 3.3 };
 // Styles whose top floor has a cornice under the parapet, built out from the wall (build.js): how far (m).
 export const CORNICES = { haussmann: 0.55, ornate: 0.55, tenement: 0.6, deco: 0.3, loft: 0.8, brick_red: 0.4, brick_brown: 0.4, civic: 0.45, masonry_cream: 0.45, heritage_stone: 0.5, georgian: 0.25, shuttered: 0.45, brownstone: 0.5, cast_iron: 0.8, prewar: 0.5, gothic: 0.4, theatre: 0.6, ldn_stucco: 0.5, ldn_brick: 0.12, portland: 0.7, ldn_mansion: 0.4, ldn_villa: 0.28, roma: 0.5, roma_grand: 0.8, wien: 0.62, eixample: 0.3, gracht: 0.5 };
 export const SHEER = new Set( [ 'glass_teal', 'glass_blue', 'glass_dark', 'balcony_tower', 'glass_green', 'glass_banded', 'tower_rails', 'glass_fins', 'mies' ] );

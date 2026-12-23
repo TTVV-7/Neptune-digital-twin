@@ -45,14 +45,15 @@ test( 'a drive to see one begins where its best-known view is, facing it', () =>
 	// Due east of one that faces east, looking back at it: west.
 	assert.deepEqual( standOf( { heading: 90, stand: [ 100, 0 ] }, 10, 20 ), { d: - 1, at: [ 110, 20 ], heading: - 90 } );
 	assert.equal( standOf( { heading: 90 }, 0, 0 ), null );
-	for ( const { id, heading, stand } of ICON_PLACES.filter( i => i.stand ) ) {
+	for ( const { id, heading, stand, size } of ICON_PLACES.filter( i => i.stand ) ) {
 
 		const { at: [ e, n ], heading: way } = standOf( { heading, stand }, 0, 0 );
 		const [ , , tx = 0, tz = 0 ] = stand, a = heading * Math.PI / 180;
 		const east = tx * Math.sin( a ) + tz * Math.cos( a ), north = tx * Math.cos( a ) - tz * Math.sin( a );
 		const toward = Math.atan2( east - e, north - n ) * 180 / Math.PI;
 		assert.ok( Math.abs( ( way - toward + 540 ) % 360 - 180 ) < 1, `${ id } looks ${ way }, it's at ${ toward }` );
-		assert.ok( Math.hypot( e, n ) > 40, id );
+		// (Far enough off to see all of it: a small gate from nearer than a palace, a hotel in a row from down its own street.)
+		assert.ok( Math.hypot( e, n ) >= Math.min( 40, Math.max( ...size ?? [ 60 ] ) * 2 ), id );
 
 	}
 

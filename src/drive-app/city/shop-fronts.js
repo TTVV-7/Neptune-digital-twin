@@ -4,6 +4,8 @@
 // plain names (BAKERY, TAILOR), in the language of the country as near as a rough box round it says.
 // A street of houses gets none: a shop's kept off a house unless it stands among other shops.
 
+import { INDIA } from './fronts-india.js';
+
 export function hash( n ) {
 
 	n = Math.imul( n ^ ( n >>> 16 ), 0x45d9f3b );
@@ -15,6 +17,7 @@ export function hash( n ) {
 // Which part of the world, for the look of its streets: rough boxes, the first that holds the spot.
 const REGIONS = [
 	[ 'jp', 30, 46, 129.2, 146 ], [ 'kr', 33, 38.7, 125, 129.2 ], [ 'cn', 21.8, 25.5, 119.5, 122.2 ], [ 'cn', 18, 42, 98, 123 ],
+	[ 'in', 7.5, 31, 69.5, 89 ],
 	[ 'uk', 49.8, 61, - 11, 1.8 ], [ 'it', 36.5, 45.6, 6.9, 18.6 ], [ 'de', 47.2, 55, 7.6, 17 ], [ 'fr', 42.3, 51.2, - 5, 8.2 ], [ 'es', 35.9, 43.8, - 9.6, 3.4 ],
 	[ 'us', 15, 72, - 170, - 52 ], [ 'uk', - 48, - 9, 112, 179 ], [ 'eu', 35, 71, - 11, 32 ],
 ];
@@ -34,6 +37,7 @@ const MADE_UP = {
 	jp: [ [ '喫茶', 'cafe', 'cafe' ], [ 'パン工房', 'cafe', 'cafe' ], [ 'ラーメン', 'food', 'food' ], [ '定食屋', 'food', 'food' ], [ '寿司', 'food', 'food' ], [ '薬局', 'health', 'health' ], [ '青果店', 'shop', 'grocery' ], [ '書店', 'shop', 'goods' ], [ '生花店', 'shop', 'office' ], [ '文具', 'shop', 'goods' ], [ '洋服店', 'shop', 'fashion' ], [ '靴', 'shop', 'fashion' ], [ '居酒屋', 'bar', 'bar' ], [ '美容室', 'shop', 'health' ] ],
 	cn: [ [ '茶餐厅', 'food', 'food' ], [ '面馆', 'food', 'food' ], [ '咖啡', 'cafe', 'cafe' ], [ '药房', 'health', 'health' ], [ '水果店', 'shop', 'grocery' ], [ '书店', 'shop', 'goods' ], [ '花店', 'shop', 'office' ], [ '服装', 'shop', 'fashion' ], [ '鞋店', 'shop', 'fashion' ], [ '理发店', 'shop', 'health' ] ],
 	kr: [ [ '커피', 'cafe', 'cafe' ], [ '빵집', 'cafe', 'cafe' ], [ '국수', 'food', 'food' ], [ '식당', 'food', 'food' ], [ '약국', 'health', 'health' ], [ '과일', 'shop', 'grocery' ], [ '서점', 'shop', 'goods' ], [ '꽃집', 'shop', 'office' ], [ '옷가게', 'shop', 'fashion' ], [ '미용실', 'shop', 'health' ] ],
+	in: [ [ 'Sweets & Namkeen', 'cafe', 'cafe' ], [ 'Chai Point', 'cafe', 'cafe' ], [ 'Bhojanalaya', 'food', 'food' ], [ 'Pure Veg', 'food', 'food' ], [ 'Medical Store', 'health', 'health' ], [ 'Kirana Store', 'shop', 'grocery' ], [ 'Provision Store', 'shop', 'grocery' ], [ 'Saree House', 'shop', 'fashion' ], [ 'Tailors', 'shop', 'fashion' ], [ 'Jewellers', 'shop', 'goods' ], [ 'Book Depot', 'shop', 'goods' ], [ 'Mobile Repair', 'shop', 'office' ], [ 'Opticals', 'shop', 'health' ] ],
 	// (Words read most places.)
 	any: [ [ 'Café', 'cafe', 'cafe' ], [ 'Bar', 'bar', 'bar' ], [ 'Pizza', 'food', 'food' ], [ 'Restaurant', 'food', 'food' ], [ 'Market', 'shop', 'grocery' ], [ 'Fashion', 'shop', 'fashion' ], [ 'Moda', 'shop', 'fashion' ], [ 'Studio', 'shop', 'health' ], [ 'Galerie', 'shop', 'office' ], [ 'Foto', 'shop', 'office' ] ],
 };
@@ -180,6 +184,8 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 			let { shop } = bay;
 			if ( ! shop ) {
 
+				// (India's walls have their own shops, built out: fronts-india.js.)
+				if ( INDIA.has( f.style ) ) return;
 				// (On a wall of its own with no shop mapped, runs of bays, not one here and one there.)
 				if ( hash( w * 31 + Math.floor( k / 3 ) ) > share || hash( n ) > 0.9 ) return;
 				const [ name, kind, room ] = words[ Math.floor( hash( n + 5 ) * words.length ) ];

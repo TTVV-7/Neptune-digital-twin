@@ -77,7 +77,7 @@ const row = ( list, gap ) => {
 async function kerb( names ) {
 
 	const { shapeOf } = await import( '/src/drive-app/city/new-york-kit.js' ), { kerbPaint } = await import( '/src/drive-app/city/new-york-paint.js' );
-	for ( const more of [ 'paris', 'london', 'rome' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
+	for ( const more of [ 'paris', 'london', 'rome', 'tokyo', 'miami', 'india' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
 	const paint = kerbPaint();
 	return row( names.map( name => new THREE.Mesh( shapeOf( name.replaceAll( '~', ':' ) ), paint ) ), 0.6 );
 
@@ -85,7 +85,7 @@ async function kerb( names ) {
 
 async function fleet( names ) {
 
-	const { fleetFor, fleetPaint, loadFleet } = await import( '/src/drive-app/city/fleet.js' ), { kinds, map } = await loadFleet(), all = fleetFor( kinds, 'london' );
+	const { fleetFor, fleetPaint, loadFleet } = await import( '/src/drive-app/city/fleet.js' ), { kinds, map } = await loadFleet(), all = { ...fleetFor( kinds, new URLSearchParams( location.search ).get( 'in' ) ?? 'delhi' ), ...fleetFor( kinds, 'london' ) };
 	return row( names.map( name => { const kind = all[ name.replace( '-thin', '' ) ]; return new THREE.Mesh( name.endsWith( '-thin' ) ? kind.geometry : kind.close, fleetPaint( map, null, kind.hex ?? 0x7a8794 ).material ); } ), 1.2 );
 
 }

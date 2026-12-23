@@ -1,6 +1,6 @@
 import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
 import { fleetFor, fleetPaint } from './fleet.js';
-import { carless, european } from './regions.js';
+import { carless, european, indian } from './regions.js';
 import { PAINTS } from './extras.js';
 import { createDrivers } from './drivers.js';
 import { createCrashFx } from '../crash-fx.js';
@@ -35,6 +35,11 @@ const EUROPE = [
 	'hatchback', 'coupe', 'suv', 'compact', 'sedan', 'hatchback', 'wagon', 'garbage', 'compact', 'hatchback',
 ];
 const LONDON = [ 'hatchback', 'blackcab', 'sedan', 'doubledecker', 'compact', 'suv', 'blackcab', 'hatchback', 'wagon', 'doubledecker', 'compact', 'sedan', 'minivan', 'hatchback', 'blackcab', 'suv', 'doubledecker', 'hatchback', 'coupe', 'compact' ];
+// (India's: autos above all, small cars, and in Mumbai its taxis and its red buses.)
+const INDIA = {
+	mumbai: [ 'hatchback', 'auto', 'kaalipeeli', 'compact', 'auto', 'sedan', 'kaalipeeli', 'suv', 'auto', 'hatchback', 'doubledecker', 'kaalipeeli', 'compact', 'auto', 'sedan', 'citybus', 'kaalipeeli', 'hatchback', 'auto', 'suv' ],
+	delhi: [ 'hatchback', 'auto', 'sedan', 'compact', 'auto', 'suv', 'hatchback', 'auto', 'citybus', 'compact', 'auto', 'sedan', 'kaalipeeli', 'hatchback', 'auto', 'suv', 'compact', 'auto', 'hatchback', 'minivan' ],
+};
 // (Midtown's: every third one a cab.)
 const CABS = { nyc: 3 };
 // Whether there's any: the menu's switch (#traffic), off until a player turns it on, and kept.
@@ -63,7 +68,7 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 	const group = new Group();
 	group.name = 'traffic';
 	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
-	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : european( region ) ? EUROPE : FLEET ).filter( name => kinds[ name ] );
+	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : indian( region ) ? INDIA[ region ] ?? INDIA.delhi : european( region ) ? EUROPE : FLEET ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
 		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];

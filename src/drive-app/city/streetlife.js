@@ -7,6 +7,7 @@ import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
 import { hasThings } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
+import { indian } from './regions.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { characterOf } from './street-character.js';
 import { furnish, streetKit } from './street-things.js';
@@ -328,8 +329,8 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 			// (Things gather by the park's edges and paths: more within reach of a street.)
 			const edge = nearestRoad( e, n, 60 ) ? 1 : 0.35;
 			const roll = hash( id, 3 ) / edge, turn = hash( id, 4 ) * Math.PI * 2;
-			if ( roll < 0.1 ) put( 'picnic', e, n, turn );
-			else if ( roll < 0.2 ) put( 'flowerbed', e, n, turn );
+			if ( roll < 0.1 ) put( indian( city.region ) ? 'bench' : 'picnic', e, n, turn );
+			else if ( roll < 0.2 && ! indian( city.region ) ) put( 'flowerbed', e, n, turn );
 			else if ( roll < 0.32 ) {
 
 				put( 'bench', e, n, turn );

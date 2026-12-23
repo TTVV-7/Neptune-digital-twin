@@ -704,7 +704,7 @@ export const WORDED = { station: ( steel, name ) => stationSign( name, { steel: 
 /** One of them as a geometry (made as it's first asked for, and kept): a kit's name, or one with words on it: 'blade:7 Av'. */
 export function shapeOf( name ) {
 
-	const right = { signalleft: 'signal', feuleft: 'feu' }[ name ];
+	const right = { signalleft: 'signal', feuleft: 'feu', shingoleft: 'shingo' }[ name ];
 	if ( right && ! shapes.has( name ) ) shapes.set( name, mirrored( shapeOf( right ) ) );
 	if ( ! shapes.has( name ) ) { const [ sort, ...words ] = name.split( ':' ); shapes.set( name, ( WORDED[ sort ] && words.length ? WORDED[ sort ]( ...words ) : KIT[ name ]() ).done() ); }
 	return shapes.get( name );

@@ -160,7 +160,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 	async function purchase( item, pressed ) {
 
-		if ( buying ) return;
+		if ( buying ) return false;
 		const have = coins();
 		const state = { coins: have, owned: ownedItems(), drives: drivesWaiting() };
 		const can = canBuy( state, item.id );
@@ -168,7 +168,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 			count( 'poor' );
 			say( `${ item.name } is 🪙 ${ coinText( item.price ) }: you have 🪙 ${ coinText( have ) }. Keep driving!` );
-			return;
+			return false;
 
 		}
 
@@ -218,6 +218,7 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 		}
 
 		render();
+		return result.ok ? true : result.reason;
 
 	}
 
@@ -387,6 +388,15 @@ export function createCoinShop( { coins, player, level = () => 1, onPets = () =>
 
 	return {
 		open,
+		// Buys an item without the shop open (the Moon base's Build button, on the plan of it):
+		// { ok, words (what the shop would say) }.
+		async buyNow( item ) {
+
+			if ( ! dialog ) build();
+			const done = await purchase( item );
+			return { ok: done === true, words: note.textContent };
+
+		},
 		close: () => dialog?.open && dialog.close(),
 		get isOpen() {
 

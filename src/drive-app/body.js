@@ -7,6 +7,7 @@ import {
 	CustomBlending,
 	DataTexture,
 	EquirectangularReflectionMapping,
+	Euler,
 	FrontSide,
 	Group,
 	LinearFilter,
@@ -14,7 +15,9 @@ import {
 	MathUtils,
 	Matrix4,
 	Mesh,
+	NoColorSpace,
 	OneMinusSrcAlphaFactor,
+	Quaternion,
 	RGBAFormat,
 	RepeatWrapping,
 	ShaderMaterial,
@@ -29,6 +32,7 @@ import {
 } from 'three';
 import { Ellipsoid } from '3d-tiles-renderer';
 import { sunShadowGlsl, sunShadowUniforms } from '../drive-sun-shadow.js';
+import { BASE_GROUND_GLSL, baseGroundUniforms } from './base-ground.js';
 import { useFastRaycast } from '../raycast.js';
 import { createGround, noise } from './body-height.js';
 import { groundTile, GROUND_TEXELS, marsTile } from './moon-ground.js';
@@ -98,7 +102,9 @@ const SUN_SHOWN = 1.5;
 export const LOOKS = {
 	moon: {
 		horizon: 150,
-		shade: { sun: 2.2, ambient: [ 0.035, 0.035, 0.035 ], lommel: 0.15 },
+		// (The light from all round a little blue: the Earth's, full and bright over the near side.)
+		shade: { sun: 2.9, ambient: [ 0.034, 0.042, 0.06 ], lommel: 0.15 },
+		base: true,
 		haze: null,
 		sky: null,
 		sun: [ - 0.7, - 0.62, 0.34 ],
@@ -334,6 +340,14 @@ const PATCH_LEVELS = 4;
 // 1.9° across as it really is, drawn at 2.5°, as big as it looks to someone standing there (a body
 // low in the sky looks bigger than it is, as the Moon does from the Earth).
 const EARTH_ACROSS = 2.5 * MathUtils.DEG2RAD;
+// By your Moon base it's a picture's Earth (Tom, 2026-12-23): big and low over the garage as you arrive,
+// where a photograph would have it, not nearly overhead where nobody driving ever saw it. It goes back
+// up to its true place and size as you drive off (placeInSky's low). East, north, up.
+const EARTH_LOW = new Vector3( 0.15, 0.965, 0.18 ).normalize();
+const EARTH_LOW_ACROSS = 6.4 * MathUtils.DEG2RAD;
+// Its poles on the Moon's north overhead; standing up, tipped a little, low.
+const EARTH_TURN = new Quaternion().setFromEuler( new Euler( Math.PI / 2, 0, 0 ) );
+const EARTH_LOW_TURN = new Quaternion().setFromEuler( new Euler( 0.2, 2.6, - 0.35 ) );
 // Phobos in Mars's sky: 0.21° across overhead (22 km across, 6,000 km up), drawn at 0.32°; it's
 // where PHOBOS_AT says in the scene (as the sun is, fixed), lit by the same sun, and only where it
 // can be seen at all (it orbits over Mars's equator so low that from past 69° of latitude it's
@@ -379,6 +393,7 @@ const _cam = new Vector3();
 const _inverse = new Matrix4();
 const _a = new Vector3();
 const _sun = new Vector3();
+const _low = new Vector3();
 const _corner = new Vector3();
 const _stormColour = new Color();
 const _stormTo = new Color();
@@ -760,7 +775,8 @@ export function createBody( id ) {
 		// looks from the ground: the Earth over the Moon's near side (along its frame's X, 0° N 0° E);
 		// Phobos where PHOBOS_AT says in the scene (as the sun is, fixed), unless the place driven
 		// (`lat`, degrees) is too far north or south to see it.
-		placeInSky( camera, distance, lat = 0 ) {
+		// low: 0 for where it is, to 1 for the Moon's Earth low over your base.
+		placeInSky( camera, distance, lat = 0, low = 0 ) {
 
 			if ( ! inSky ) return;
 			const overhead = OVERHEAD[ look.inSky ];
@@ -768,7 +784,24 @@ export function createBody( id ) {
 
 				group.updateMatrixWorld();
 				_sun.set( 1, 0, 0 ).transformDirection( group.matrixWorld );
-				inSky.scale.setScalar( distance * ( overhead ? Math.sin( overhead.across / 2 ) : Math.tan( EARTH_ACROSS / 2 ) ) );
+				let across = EARTH_ACROSS;
+				if ( ! overhead ) {
+
+					if ( low > 0 ) {
+
+						// (The scene's frame: [ - east, up, north ].)
+						_low.set( - EARTH_LOW.x, EARTH_LOW.z, EARTH_LOW.y );
+						_sun.lerp( _low, low ).normalize();
+						across = MathUtils.lerp( EARTH_ACROSS, EARTH_LOW_ACROSS, low );
+						inSky.userData.dress?.();
+
+					}
+
+					inSky.quaternion.slerpQuaternions( EARTH_TURN, EARTH_LOW_TURN, low );
+
+				}
+
+				inSky.scale.setScalar( distance * ( overhead ? Math.sin( overhead.across / 2 ) : Math.tan( across / 2 ) ) );
 				// (Mars turns its own face to Phobos as it goes round, near enough: its frame's; Pluto and
 				// Charon keep theirs to each other.)
 				if ( overhead ) inSky.quaternion.setFromRotationMatrix( group.matrixWorld );
@@ -1226,8 +1259,10 @@ function makeMaterial( look, world ) {
 			lensLow: { value: 0 },
 			lensHigh: { value: 1 },
 			lensStep: { value: 1000 },
-			// The vehicle's shadow from the sun (drive-sun-shadow.js).
+			// The vehicle's shadow from the sun (drive-sun-shadow.js), and the Moon base's paving, lamp
+			// light and shadows (base-ground.js; the Moon's alone).
 			...sunShadowUniforms,
+			...look.base ? baseGroundUniforms : {},
 		},
 		vertexShader: /* glsl */ `
 			attribute vec3 worldDir;
@@ -1284,6 +1319,7 @@ function makeMaterial( look, world ) {
 			#include <common>
 			#include <logdepthbuf_pars_fragment>
 			${ sunShadowGlsl() }
+			${ look.base ? BASE_GROUND_GLSL : '' }
 
 			vec4 triplanar4( vec3 p, vec3 w ) {
 				return texture2D( grit, p.yz ) * w.x + texture2D( grit, p.zx ) * w.y + texture2D( grit, p.xy ) * w.z;
@@ -1342,8 +1378,16 @@ function makeMaterial( look, world ) {
 				vec3 w = pow( abs( normalize( vMoonNormal ) ), vec3( 4.0 ) );
 				w /= w.x + w.y + w.z;
 				float near = 1.0 - smoothstep( gritScale.z * 0.25, gritScale.z, distance );
+				// (The coarse grit's read once, for the base's paving and the ground's own grain.)
+				vec4 c = near > 0.0 ? triplanar4( vGrit * gritScale.y, w ) : vec4( 0.5 );
+				vec3 lamps = vec3( 0.0 );
+				float bare = 1.0;
+				${ look.base ? `if ( bgOn.x > 0.0 ) {
+					float paved;
+					baseGround( vWorld, mix( 0.5, c.r, near ), albedo, paved, lamps );
+					bare = 1.0 - paved * 0.85;
+				}` : '' }
 				if ( near > 0.0 ) {
-					vec4 c = triplanar4( vGrit * gritScale.y, w );
 					float coarse = c.r;
 					vec3 fineAt = vGrit * gritScale.x + coarse * gritWarp.x;
 					vec4 g = triplanar4( fineAt, w );
@@ -1366,6 +1410,8 @@ function makeMaterial( look, world ) {
 						coarseDepth = mix( 0.36, mix( mix( 0.75, 0.6, kind.x ), 1.0, kind.y ), variety );
 						albedo *= mix( 1.0, 1.0 + 0.1 * kind.z, near * variety );
 					}
+					fineDepth *= bare;
+					coarseDepth *= bare;
 					albedo *= mix( 1.0, ( 1.0 - fineDepth * 0.5 + fineDepth * fine ) * ( 1.0 - coarseDepth * 0.5 + coarseDepth * coarseShade ), near );
 					// Small bumps where the grit's texels are each under about a pixel (three.js's
 					// perturbNormalArb): the ground's normal tipped by how its height changes across the screen.
@@ -1373,7 +1419,7 @@ function makeMaterial( look, world ) {
 					float coarseKeep = smoothstep( 0.35, 0.9, 1.0 / ( length( fwidth( vGrit * gritScale.y ) ) * gritWarp.z + 1e-4 ) );
 					fineKeep = 1.0 - fineKeep;
 					coarseKeep = 1.0 - coarseKeep;
-					float h = ( 0.4 * g.r * fineKeep + coarse * coarseKeep ) * gritWarp.y * near;
+					float h = ( 0.4 * g.r * fineKeep + coarse * coarseKeep ) * gritWarp.y * near * bare;
 					vec3 dpx = dFdx( vWorld );
 					vec3 dpy = dFdy( vWorld );
 					vec3 r1 = cross( dpy, n );
@@ -1388,6 +1434,7 @@ function makeMaterial( look, world ) {
 				float dust = 2.0 * mu0 / ( mu0 + mu + 1e-3 );
 				// (Where the vehicle hides the sun, only the light from all round.)
 				vec3 light = mix( mu0, min( dust, 1.6 ), lommel ) * sunLight * ( 1.0 - ssShadow( vWorld ) * ssInfo.x ) + ambient;
+				${ look.base ? 'light = mix( light, ambient, baseShade( vWorld ) ) + lamps;' : '' }
 				vec3 colour = albedo * light;
 				if ( hazeHalf > 0.0 ) colour = mix( colour, haze.rgb, ( 1.0 - exp2( - distance / hazeHalf ) ) * haze.w );
 				gl_FragColor = vec4( colour, 1.0 );
@@ -1518,7 +1565,7 @@ function makeEarth() {
 	const texture = new CanvasTexture( canvas );
 	texture.colorSpace = SRGBColorSpace;
 	const material = new ShaderMaterial( {
-		uniforms: { map: { value: texture }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0x8fc4ff ) } },
+		uniforms: { map: { value: texture }, clouds: { value: null }, cloudy: { value: 0 }, sun: { value: new Vector3( 1, 0, 0 ) }, glow: { value: new Color( 0x8fc4ff ) } },
 		vertexShader: /* glsl */ `
 			varying vec2 vUv;
 			varying vec3 vNormal;
@@ -1536,6 +1583,8 @@ function makeEarth() {
 		`,
 		fragmentShader: /* glsl */ `
 			uniform sampler2D map;
+			uniform sampler2D clouds;
+			uniform float cloudy;
 			uniform vec3 sun;
 			uniform vec3 glow;
 			varying vec2 vUv;
@@ -1548,7 +1597,9 @@ function makeEarth() {
 				vec3 n = normalize( vNormal );
 				float day = smoothstep( - 0.08, 0.2, dot( n, sun ) );
 				float rim = pow( 1.0 - max( dot( n, normalize( vView ) ), 0.0 ), 3.0 );
-				vec3 colour = texture2D( map, vUv ).rgb * ( 0.03 + 1.4 * day ) + glow * rim * day * 0.8;
+				vec3 face = texture2D( map, vUv ).rgb;
+				if ( cloudy > 0.0 ) face = mix( face * 1.25, vec3( 0.92 ), texture2D( clouds, vUv ).r * 0.9 );
+				vec3 colour = face * ( 0.03 + 1.4 * day ) + glow * rim * day * 0.8;
 				gl_FragColor = vec4( colour, 1.0 );
 				#include <tonemapping_fragment>
 				#include <colorspace_fragment>
@@ -1561,6 +1612,21 @@ function makeEarth() {
 	mesh.rotation.x = Math.PI / 2;
 	mesh.renderOrder = - 1;
 	mesh.name = 'earth-in-the-sky';
+	// Seen big (low over your Moon base): NASA's picture of it and its clouds (the galaxy view's), once.
+	mesh.userData.dress = () => {
+
+		mesh.userData.dress = null;
+		const own = ( file, colorSpace ) => loadPicture( `/orrery/${ file }.webp`, { colorSpace } );
+		Promise.all( [ own( 'earth', SRGBColorSpace ), own( 'earth-clouds', NoColorSpace ) ] ).then( ( [ map, clouds ] ) => {
+
+			material.uniforms.map.value.dispose();
+			material.uniforms.map.value = map;
+			material.uniforms.clouds.value = clouds;
+			material.uniforms.cloudy.value = 1;
+
+		}, () => {} );
+
+	};
 	mesh.raycast = () => {};
 	mesh.frustumCulled = false;
 	return mesh;

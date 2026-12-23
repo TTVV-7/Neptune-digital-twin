@@ -404,7 +404,7 @@ def palacio_real():
             k.box(base, (2 * half, 0.1, 0.12), (0, y, 0.52), F)
         k.cornice(trim, F, -half, half, [(0.5, B - 0.7), (1.0, B - 0.4), (1.0, B + 0.15), (0, B + 0.25)])
         k.cornice(trim, F, -half - 0.5, half + 0.5, [(0, C), (0.5, C + 0.2), (0.5, C + 1.0), (1.6, C + 1.8), (1.6, C + 2.3), (0, C + 2.5)])
-        rail(k, trim, F, -half, half, T, 1.8, 0.4, 1.7 if doors else 2.6 if fine else 3.6)
+        rail(k, trim, F, -half, half, T, 1.8, 0.4, 2.1 if doors else 3.6 if fine else 5.2)
         for i in range(n):
             s = -half + (i + 0.5) * bay
             shut = i % 3 != 1
@@ -413,7 +413,6 @@ def palacio_real():
                     k.box(trim if d < 0.5 or y0 < 5 else base, (2 * w + 0.6, y1 - y0 + 0.6, 0.14), (s, y0 - 0.3, d + 0.02), F)
                     k.poly(blind if shut and B < y0 < B + 2 else pane, *[F(s + a * w, y, d + 0.12) for a, y in ((-1, y0), (1, y0), (1, y1), (-1, y1))])
                 k.box(trim, (2.9, 0.4, 0.6), (s, B + 6.4, 0.3), F)
-                k.box(door, (2.8, 1.0, 0.12), (s, B + 0.7, 0.8), F)
                 continue
             if not (doors and (abs(s) < 11 or 25 < abs(s) < 30)):
                 light(k, trim, off(F, 0.5), s, 2.7, 6.3, 1.0, 0.16, blind if i % 4 == 2 else pane, trim, 0.3)
@@ -438,7 +437,7 @@ def palacio_real():
         for i in range(n + 1):
             s = -half + i * bay
             if i in (0, n) or any(abs(s) < g for g in grand) or doors and i in (1, 2, n - 2, n - 1):
-                giant(k, trim, F, s + (0.7 if not i else -0.7 if i == n else 0), 0.45, B + 0.2, C + 0.1, 0.78, 10 if doors else 8)
+                giant(k, trim, F, s + (0.7 if not i else -0.7 if i == n else 0), 0.45, B + 0.2, C + 0.1, 0.78, 10 if doors else 7)
             elif fine:
                 flat(k, trim, F, s, B + 0.2, C, 1.3, 0.36)
             else:
@@ -446,7 +445,7 @@ def palacio_real():
                 k.box(trim, (1.7, 0.9, 0.6), (s, C - 0.9, 0), F)
             if i % (1 if doors else 2 if fine else 4) == 0 and not (doors and abs(s) < 11):
                 k.box(trim, (1.2, 2.1, 1.0), (s, T, 0.4), F)
-                k.turned(trim, [(0.42, T + 2.1), (0.2, T + 2.4), (0.62, T + 3.3), (0.6, T + 3.8), (0.24, T + 4.4), (0.42, T + 4.8), (0.02, T + 5.4)], 7 if fine else 5, F(s, 0, 0.4), angle=50)
+                k.turned(trim, [(0.42, T + 2.1), (0.2, T + 2.4), (0.62, T + 3.3), (0.6, T + 3.8), (0.24, T + 4.4), (0.42, T + 4.8), (0.02, T + 5.4)], 6 if fine else 4, F(s, 0, 0.4), angle=50)
 
     # The main block, x 4..131, z -64..64, its court open to the sky.
     x0, x1, z0, z1 = 4.0, 131.0, -64.0, 64.0

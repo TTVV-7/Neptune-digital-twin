@@ -1,0 +1,7 @@
+# A cargo crate, 1.5 m: a ribbed shell, corner blocks, a stripe and a lit latch.
+_s = 1.5
+body = box(_s, _s, 1.2, z0=0.08) | bevel(sharp, 0.06, segs=2) | mat("shell", color=(0.80, 0.82, 0.85), metallic=0.15, roughness=0.45)
+corners = [box(0.24, 0.24, 1.32, at=((2*(i%2)-1)*0.66, (2*floor(i/2)-1)*0.66, 0.68)) | bevel(sharp, 0.03) for i in range(4)] | mat("dark", color=(0.10, 0.11, 0.13), metallic=0.3, roughness=0.6)
+ribs = [box(1.56, 0.06, 0.9, at=(0, 0, 0.68)) | move(0, -0.3 + 0.3*k, 0) for k in range(3)] | add([box(0.06, 1.56, 0.9, at=(-0.3 + 0.3*k, 0, 0.68)) for k in range(3)]) | mat("panel", color=(0.62, 0.65, 0.70), metallic=0.15, roughness=0.55)
+stripe = box(1.53, 1.53, 0.16, at=(0, 0, 1.02)) | mat("orange", color=(0.85, 0.25, 0.03), roughness=0.5)
+glow = [box(0.2, 0.03, 0.07, at=(0, (2*i-1)*0.79, 0.72)) for i in range(2)] | mat("lampblue", color=(0.6, 0.9, 1), emissive=(0.35, 0.8, 1), emissive_strength=5.0)
