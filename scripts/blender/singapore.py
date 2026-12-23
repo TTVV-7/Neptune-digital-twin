@@ -301,12 +301,12 @@ def supertrees():
         k.turned(core, [(r * 0.75, 0), (r * 0.62, h * 0.66)], 10, (x, 0, z))
         skin = [(r * 1.45, 0), (r * 1.08, h * 0.12), (r * 0.92, h * 0.35), (r * 0.95, h * 0.52), (r * 1.15, h * 0.62)]
         k.turned(leafs[n % 2], skin, 14, (x, 0, z))
-        for i in range(52 if h > 35 else 34):
+        for i in range(38 if h > 35 else 24):
             a, t = rnd.uniform(0, TAU), rnd.uniform(0.02, 0.6)
             q = table([(y / h, w) for w, y in skin], t)[0]
             tuft(k, rnd.choice(leafs), (x + math.cos(a) * q, t * h, z + math.sin(a) * q), rnd.uniform(0.6, 1.15), rnd, 0.9)
         # Its branches: fans of rods, forking twice on the way out.
-        m = 18
+        m = 16
         prof = [(r * 0.98, h * 0.5), (r * 1.25, h * 0.68), (r * 2.0, h * 0.83), (r * 3.1, h * 0.94), (r * 4.1, h * 1.0)]
         for i in range(m):
             a = TAU * i / m
@@ -421,13 +421,13 @@ def fullerton():
     for F, h in walls(plan):
         if h < 3:
             continue
-        classical(k, stone, dark, dark, F, h, 1.4, 2, 4.3, 4.2, 10.6, None, trim)
+        classical(k, stone, dark, dark, F, h, 1.4, 2, 4.3, 5.4, 10.6, None, trim)
         big = h > 9
-        classical(k, stone, dark, dark, F, h, 10.8, 4, 3.9, 4.2, 28.0, (10.8, 26.6, 0.85, 1.3) if big else None, trim)
+        classical(k, stone, dark, dark, F, h, 10.8, 4, 3.9, 5.4, 28.0, (10.8, 26.6, 0.85, 1.3) if big else None, trim)
         if big:
             k.box(trim, (2 * h, 0.9, 2.6), (0, 10.0, 1.1), F)
             k.box(trim, (2 * h, 1.5, 2.8), (0, 26.6, 1.0), F)
-        classical(k, stone, dark, dark, F, h, 28.4, 1, 4.0, 4.2, 33.6, None, trim)
+        classical(k, stone, dark, dark, F, h, 28.4, 1, 4.0, 5.4, 33.6, None, trim)
         k.box(trim, (2 * h, 1.0, 0.5), (0, 33.6, -0.2), F)
     prism(k, stone, [(x * 0.72, z * 0.72) for x, z in plan], 33, 37, trim)
     return k.node("fullerton-hotel", 7.0, 0.48, 10)
@@ -449,8 +449,8 @@ def national_gallery():
     for (x, z, ax, az, half) in ((0, 30, 0, 1, 65), (0, -30, 0, -1, 65), (65, 0, 1, 0, 30), (-65, 0, -1, 0, 30)):
         F = Frame((cx + x, 0, cz + z), (-az, ax), (ax, az))
         front = az == 1
-        classical(k, stone, dark, dark, F, half, 1.0, 1, 4.6, 5.0, 6.2, None, trim)
-        classical(k, stone, dark, dark, F, half, 6.4, 3, 4.2, 5.0, 21.4, (6.4, 18.8, 0.75, 1.2) if front else None, trim)
+        classical(k, stone, dark, dark, F, half, 1.0, 1, 4.6, 5.4, 6.2, None, trim)
+        classical(k, stone, dark, dark, F, half, 6.4, 3, 4.2, 5.4, 21.4, (6.4, 18.8, 0.75, 1.2) if front else None, trim)
         if front:
             k.box(trim, (2 * half * 0.8, 1.0, 4), (0, 5.4, 1.6), F)
             k.box(trim, (2 * half, 1.6, 3.0), (0, 18.8, 1.0), F)
@@ -618,12 +618,23 @@ def tooth_relic():
     white = mat("tr_white", 0xEBDFC6, 0.85)
     dark = mat("tr_dark", 0x3A2A24, 0.7)
     tile = mat("tr_tile", 0x5A5450, 0.7)
+    green = mat("tr_green", 0x2F6A54, 0.6)
     gold = mat("tr_gold", 0xC99A3C, 0.4, 0.5)
     stone = mat("tr_stone", 0xC2BAAB, 0.9)
     k.box(stone, (33, 1.4, 79), (0, 0, 0))
     y = 1.4
     for a, b, tall, over in ((13.5, 36, 6.6, 3.0), (12.6, 34.5, 5.4, 2.6), (11.6, 32.5, 5.2, 2.6)):
         hall(k, red, white, dark, a, b, y, y + tall, 7, 17, r=0.42)
+        # Between its posts: green lattice windows in red frames, over a white rail.
+        for F, h, n in ((Frame((a, 0, 0), (0, 1), (1, 0)), b, 16), (Frame((-a, 0, 0), (0, -1), (-1, 0)), b, 16), (Frame((0, 0, b), (-1, 0), (0, 1)), a, 6), (Frame((0, 0, -b), (1, 0), (0, -1)), a, 6)):
+            for i in range(n):
+                s, w = mix(-h, h, (i + 0.5) / n), 2 * h / n
+                if i % 3 != 1:
+                    k.box(red, (w * 0.62, tall * 0.44, 0.16), (s, y + tall * 0.3, 0.06), F)
+                    k.box(green, (w * 0.5, tall * 0.37, 0.1), (s, y + tall * 0.335, 0.14), F)
+                    k.box(red, (0.12, tall * 0.37, 0.08), (s, y + tall * 0.335, 0.2), F)
+                k.box(red, (w * 0.86, 0.14, 0.14), (s, y + tall * 0.2, 0.5), F)
+                k.box(white, (w * 0.86, tall * 0.13, 0.08), (s, y + 0.1, 0.5), F)
         brackets(k, red, white, a, b, y + tall, step=3.2, out=1.0, high=1.0)
         skirt(k, tile, red, a + over, b + over, a - 0.8, b - 0.8, y + tall + 0.8, y + tall + 2.7, lift=0.8, rib=1.6)
         y += tall + 1.7
