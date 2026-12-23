@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { chance, frontTools } from './front-tools.js';
+import { chance, frontTools, SMALL_THINGS } from './front-tools.js';
 import { balcony, BARS, RAIL, strip } from './ironwork.js';
 import { PLAIN } from './walls.js';
 
@@ -39,7 +39,7 @@ export function raiseEurope( ctx, a, b, street ) {
 	const some = shops ? 1 : name === 'eixample' ? 0.75 : chance( index, 5 ) < 0.4 ? 0.4 : 0;
 	// A bay standing out over the street, over the door or a part from either end: from the first floor up to the last but one.
 	const bay = bayAt(), deep = Math.min( name === 'wien' ? 0.85 : 0.95, room + 1.2 );
-	const steps = [], balconies = [];
+	const steps = [], balconies = [], near = ! TOUCH && Math.hypot( a.x, a.y ) < SMALL_THINGS;
 	for ( let k = 0; k < n; k ++ ) {
 
 		const u0 = k * W, u1 = u0 + W, { g, first, left } = stand( u0, u1 ), up = w => w === left ? eave : first + ( w - 1 ) * storey;
@@ -63,7 +63,7 @@ export function raiseEurope( ctx, a, b, street ) {
 			if ( k === bay && ! top && deep > 0.4 ) { oriel( k, w, y0, y1, wears, box, left ); continue; }
 			face( u0, 0, u1, 0, y0, y1, box, wears );
 			if ( TOUCH || w > 5 ) continue;
-			if ( name === 'wien' ) { if ( w < 4 ) windows( k, w, column, y0, y1 - y0 ); } else balconies.push( [ k, w, y0, top ] );
+			if ( name === 'wien' ) { if ( near && w < 4 ) windows( k, w, column, y0, y1 - y0 ); } else if ( near || w < 3 ) balconies.push( [ k, w, y0, top ] );
 
 		}
 
@@ -133,7 +133,7 @@ export function raiseEurope( ctx, a, b, street ) {
 
 		}
 		const bars = Math.max( 3, Math.round( ( u1 - u0 ) / 0.75 ) );
-		for ( let i = 0; i <= bars; i ++ ) { const u = u0 + ( u1 - u0 ) * i / bars; block( u - 0.045, u + 0.045, deep, deep + 0.05, sill, head, LIJST, 'flr' ); }
+		for ( let i = 0; i <= bars; i ++ ) { const u = u0 + ( u1 - u0 ) * i / bars; block( u - 0.045, u + 0.045, deep, deep + 0.05, sill, head, LIJST, TOUCH ? 'f' : 'flr' ); }
 		block( u0, u1, deep, deep + 0.05, sill + ( head - sill ) * 0.7, sill + ( head - sill ) * 0.7 + 0.08, LIJST, 'ftu' );
 		block( u0 - 0.03, u1 + 0.03, 0, deep + 0.1, sill - 0.1, sill, stone, 'flrtu' );
 
@@ -149,7 +149,7 @@ export function raiseEurope( ctx, a, b, street ) {
 			if ( head ) {
 
 				const y0 = y + tall * head;
-				block( l - 0.22, r + 0.22, 0, 0.3, y0, y0 + 0.11, stone, 'flrtu' );
+				block( l - 0.22, r + 0.22, 0, 0.3, y0, y0 + 0.11, stone, w === 1 ? 'flru' : 'fu' );
 				if ( column === NOBLE && ! i ) {
 
 					const m = ( l + r ) / 2, t = y0 + 0.5;
@@ -160,7 +160,7 @@ export function raiseEurope( ctx, a, b, street ) {
 				}
 
 			}
-			if ( sill ) block( l - 0.18, r + 0.18, 0, 0.18, y + tall * sill - 0.1, y + tall * sill, stone, 'flrtu' );
+			if ( sill && w < 3 ) block( l - 0.18, r + 0.18, 0, 0.18, y + tall * sill - 0.1, y + tall * sill, stone, w === 1 ? 'flru' : 'fu' );
 			void roll;
 
 		} );
@@ -187,7 +187,7 @@ export function raiseEurope( ctx, a, b, street ) {
 		plain.slab( spot( s, 0.01, y - 0.1 ), spot( t, 0.01, y - 0.1 ), spot( t + e1, out, y ), spot( s - e0, out, y ), stone );
 		plain.slab( spot( s - e0, out, y ), spot( t + e1, out, y ), spot( t + e1, out, y + tall ), spot( s - e0, out, y + tall ), stone );
 		plain.slab( spot( s - e0, out, y + tall ), spot( t + e1, out, y + tall ), spot( t, 0, y + tall + 0.03 ), spot( s, 0, y + tall + 0.03 ), stone );
-		for ( const [ end, u ] of [ [ 0, s ], [ 1, t ] ] ) if ( ! joined[ end ] && ( end ? t > L - 0.01 : s <= 0 ) ) block( u, u, 0, out, y, y + tall, stone, end ? 'r' : 'l' );
+		if ( ! TOUCH ) for ( const [ end, u ] of [ [ 0, s ], [ 1, t ] ] ) if ( ! joined[ end ] && ( end ? t > L - 0.01 : s <= 0 ) ) block( u, u, 0, out, y, y + tall, stone, end ? 'r' : 'l' );
 
 	}
 
@@ -198,7 +198,7 @@ export function raiseEurope( ctx, a, b, street ) {
 		for ( const [ l, r, far ] of stretch ) {
 
 			const out = Math.min( far, room + 1.3 ), thick = 0.13, o = out - 0.04;
-			block( l, r, 0, out, y - thick + 0.03, y + 0.03, stone, w < 3 ? 'flrtu' : 'fu' );
+			block( l, r, 0, out, y - thick + 0.03, y + 0.03, stone, w < 3 ? 'flru' : 'fu' );
 			strip( iron, spot( l + 0.03, o, y + 0.03 ), spot( r - 0.03, o, y + 0.03 ), 1, Math.max( 1, Math.round( ( r - l ) / 0.5 ) ) * 0.5, seed % 3 ? BARS : RAIL, IRON );
 			for ( const u of [ l + 0.03, r - 0.03 ] ) strip( iron, spot( u, 0, y + 0.03 ), spot( u, o, y + 0.03 ), 1, 0.5, seed % 3 ? BARS : RAIL, IRON );
 

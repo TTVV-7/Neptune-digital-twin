@@ -7,6 +7,9 @@ import { BARS, strip } from './ironwork.js';
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const KERBSTONE = new Color( '#ded7c8' ), IRON = new Color( '#141618' ), DARK = new Color( '#4c4843' );
+// How far (m) from where a drive starts the small things on a front are built out from it (a window's own head and sill, Barcelona's small
+// balconies): past that its picture has them. A whole city of them is 100 MB of a computer's memory.
+export const SMALL_THINGS = 750;
 export const chance = ( index, k ) => ( ( Math.sin( index * 12.9898 + k * 78.233 ) * 43758.5453 ) % 1 + 1 ) % 1;
 
 /** ctx, a, b, street: fronts.js's raiseFront; and ctx.inside( e, n ): whether a spot is over the building, ctx.deep: how far through it is (m). */

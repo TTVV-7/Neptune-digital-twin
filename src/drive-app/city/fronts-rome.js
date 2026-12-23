@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { chance, frontTools } from './front-tools.js';
+import { chance, frontTools, SMALL_THINGS } from './front-tools.js';
 import { balcony, BARS, RAIL } from './ironwork.js';
 
 // Rome's street fronts built out from the wall, as fronts-paris.js does Paris's: a palazzo's ground floor of shops in travertine
@@ -35,7 +35,7 @@ export function raiseRome( ctx, a, b, street ) {
 	const noble = chance( index, 2 ) < kind.noble, grand = n > 3 && ( noble || chance( index, 3 ) < 0.4 ), airy = ! TOUCH && chance( index, 4 ) < 0.6;
 	// (Down a side street a workshop or a bar here and there, or none.)
 	const some = shops ? 1 : chance( index, 5 ) < 0.45 ? 0.4 : 0;
-	const steps = [];
+	const steps = [], near = ! TOUCH && Math.hypot( a.x, a.y ) < SMALL_THINGS;
 	for ( let k = 0; k < n; k ++ ) {
 
 		const u0 = k * W, u1 = u0 + W, { g, first, left } = stand( u0, u1 ), up = w => w === left ? eave : first + ( w - 1 ) * storey;
@@ -57,7 +57,7 @@ export function raiseRome( ctx, a, b, street ) {
 
 			const column = w === left - 1 && left > 2 ? TOP : w === 1 ? noble && left > 2 ? NOBLE : UPPER : name === 'roma_grand' && w === 2 ? UPPER : UPPER2;
 			face( u0, 0, u1, 0, up( w ), up( w + 1 ), flip ? cells( k, 0, 1, 1, 0 ) : cells( k ), tile( left - w + 1, column ) );
-			if ( ! TOUCH && w < 4 && W > 3.6 ) windows( k, w, column, up( w ), up( w + 1 ) - up( w ) );
+			if ( near && w < 4 && W > 3.6 ) windows( k, w, column, up( w ), up( w + 1 ) - up( w ) );
 
 		}
 
@@ -66,15 +66,15 @@ export function raiseRome( ctx, a, b, street ) {
 	if ( ! tight || L > 2 ) dress();
 	return { laid: [], hedges: [] };
 
-	// What stands out round one floor's two windows: a stone head and sill, a shutter ajar, a box of flowers.
+	// What stands out round one floor's two windows: a stone head and sill as far up as they're seen from the street (not their tops, over everybody's eyes), a shutter ajar, a box of flowers.
 	function windows( k, w, column, y, tall ) {
 
 		const at = f => ( k + ( flip ? 1 - f : f ) ) * W, across = ( p, q ) => { const l = at( p ), r = at( q ); return l < r ? [ l, r ] : [ r, l ]; };
 		WINDOWS.forEach( ( [ from, to ], i ) => {
 
 			const roll = index * 7 + k * 31 + w * 5 + i, head = kind.head[ column ], sill = kind.sill[ column ];
-			if ( head && w < 3 ) { const [ l, r ] = across( from - 0.05, to + 0.05 ); block( l, r, 0, 0.27, y + tall * head, y + tall * ( head + 0.034 ), stone, 'flrtu' ); }
-			if ( sill && column !== NOBLE ) { const [ l, r ] = across( from - 0.03, to + 0.03 ); block( l, r, 0, 0.17, y + tall * ( sill - 0.026 ), y + tall * sill, stone, w === 1 ? 'flrtu' : 'flru' ); }
+			if ( head && w < 3 ) { const [ l, r ] = across( from - 0.05, to + 0.05 ); block( l, r, 0, 0.27, y + tall * head, y + tall * ( head + 0.034 ), stone, w === 1 ? 'flru' : 'fu' ); }
+			if ( sill && column !== NOBLE && w < 3 ) { const [ l, r ] = across( from - 0.03, to + 0.03 ); block( l, r, 0, 0.17, y + tall * ( sill - 0.026 ), y + tall * sill, stone, w === 1 ? 'flru' : 'fu' ); }
 			if ( column === NOBLE || column === TOP ) return;
 			if ( chance( roll, 11 ) < 0.13 ) {
 

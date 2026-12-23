@@ -10,6 +10,7 @@ import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
+import { SMALL_THINGS } from './front-tools.js';
 import { deckGrid, deckJoints, outline } from './deck-joints.js';
 import { deckGates, gateLining, wallAround, wallOpenings } from './deck-gates.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
@@ -2487,7 +2488,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// (Its cornice's colour, and how far that stands out: cornices.js.)
 			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part, fronts } );
-			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 || name === 'castle' );
+			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 || name === 'castle', fronts?.size && ( TOUCH || Math.hypot( p[ 0 ].x, p[ 0 ].y ) > SMALL_THINGS ) ? fronts : null );
 
 		}
 
@@ -2683,8 +2684,9 @@ function trimOf( colour, tint, accents, index, name ) {
 }
 
 // A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
-// hand's breadth thick, so from the air a roof has a rim.
-function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) {
+// hand's breadth thick, so from the air a roof has a rim. `streets`: its walls on a street, where only those have a cornice
+// (the walls between two houses and the ones on a court do without, on a phone and a way off: a third of old Barcelona's walls).
+function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true, streets = null ) {
 
 	const n = p.length, O = out ? flat2( p, - out ) : null, I = rim ? flat2( p, 0.32 ) : null;
 	const top = eave + PARAPET;
@@ -2693,7 +2695,7 @@ function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) 
 	for ( let i = 0; i < n; i ++ ) {
 
 		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ];
-		if ( O ) {
+		if ( O && ( ! streets || streets.has( i ) ) ) {
 
 			const low = eave - 0.28, mid = eave - 0.02, high = eave + 0.32;
 			plain.slab( [ - a.x, low, a.y ], [ - b.x, low, b.y ], [ - O[ j ][ 0 ], mid, O[ j ][ 1 ] ], [ - O[ i ][ 0 ], mid, O[ i ][ 1 ] ], TRIM );
@@ -2705,7 +2707,8 @@ function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) 
 		plain.quad( [ - a.x, a.y ], [ - b.x, b.y ], eave, top, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 1 ], [ 0, 1 ] ], PLAIN, tint );
 		if ( ! I ) continue;
 		plain.slab( [ - a.x, top, a.y ], [ - b.x, top, b.y ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], tint );
-		plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
+		// (A phone does without its inner face: from the roof you see the back of the outer one. That's a tenth of a city's walls.)
+		if ( ! TOUCH ) plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
 		if ( name === 'castle' ) battlements( plain, a, b, top, tint );
 
 	}

@@ -22,7 +22,7 @@ const PAINTS = [ '#f1ede2', '#e4d9c2', '#d9c7a4', '#c9b8a0', '#b9c2ba', '#d8b9a0
 const IRONS = [ '#f4f2ec', '#f4f2ec', '#1b1d1f', '#f1ead8', '#22352b', '#1b1d1f', '#e9e6dc', '#5a2326' ].map( hex => new Color( hex ) );
 const ROOFS = TIN.map( hex => new Color( hex ) );
 // The shell and scrolls on a parapet: across the tile ( 0 to 1 ) and how high they stand there ( m of the 1.0 over it ).
-const SHELL = [ [ 0.2, 0 ], [ 0.2, 0.55 ], [ 0.275, 0.55 ], [ 0.31, 0.68 ], [ 0.38, 0.92 ], [ 0.5, 1.02 ], [ 0.62, 0.92 ], [ 0.69, 0.68 ], [ 0.725, 0.55 ], [ 0.8, 0.55 ], [ 0.8, 0 ] ];
+const SHELL = TOUCH ? [ [ 0.2, 0 ], [ 0.2, 0.55 ], [ 0.3, 0.62 ], [ 0.39, 0.95 ], [ 0.61, 0.95 ], [ 0.7, 0.62 ], [ 0.8, 0.55 ], [ 0.8, 0 ] ] : [ [ 0.2, 0 ], [ 0.2, 0.55 ], [ 0.275, 0.55 ], [ 0.31, 0.68 ], [ 0.38, 0.92 ], [ 0.5, 1.02 ], [ 0.62, 0.92 ], [ 0.69, 0.68 ], [ 0.725, 0.55 ], [ 0.8, 0.55 ], [ 0.8, 0 ] ];
 
 // ctx and street: fronts.js's raiseFront.
 export function raiseSydney( ctx, a, b, street ) {
@@ -131,7 +131,7 @@ export function raiseSydney( ctx, a, b, street ) {
 
 			const [ f0, h0 ] = SHELL[ i ], [ f1, h1 ] = SHELL[ i + 1 ];
 			walls.slab( spot( u( f0 ), o, y1 ), spot( u( f1 ), o, y1 ), spot( u( f1 ), o, y1 + h1 ), spot( u( f0 ), o, y1 + h0 ), paint, [ [ k + f0, v( 0 ) ], [ k + f1, v( 0 ) ], [ k + f1, v( h1 ) ], [ k + f0, v( h0 ) ] ], wears );
-			plain.slab( spot( u( f1 ), - 0.12, y1 ), spot( u( f0 ), - 0.12, y1 ), spot( u( f0 ), - 0.12, y1 + h0 ), spot( u( f1 ), - 0.12, y1 + h1 ), paint );
+			if ( ! TOUCH ) plain.slab( spot( u( f1 ), - 0.12, y1 ), spot( u( f0 ), - 0.12, y1 ), spot( u( f0 ), - 0.12, y1 + h0 ), spot( u( f1 ), - 0.12, y1 + h1 ), paint );
 			plain.slab( spot( u( f0 ), o, y1 + h0 ), spot( u( f1 ), o, y1 + h1 ), spot( u( f1 ), - 0.12, y1 + h1 ), spot( u( f0 ), - 0.12, y1 + h0 ), stone );
 
 		}
