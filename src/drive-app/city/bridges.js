@@ -1,6 +1,7 @@
 import { Group, MeshLambertMaterial, Vector2 } from 'three';
 import { deckGrid } from './deck-joints.js';
 import { Solid } from './district.js';
+import { riverPiers } from './river-bridges.js';
 import { whole } from './slices.js';
 
 // What holds the bridges and overpasses up (build.js draws only their decks), a kind per bridge
@@ -55,10 +56,11 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 
 	};
 
-	for ( const [ index, [ line, width, kind, heights, , ramp, bored ] ] of city.roads.entries() ) {
+	for ( const [ index, [ line, width, kind, heights, walks, ramp, bored ] ] of city.roads.entries() ) {
 
 		// (A ramp up to a bridge stands on its own walls: build.js's. A tunnel: tunnels.js's.)
-		if ( ! heights || line.length < 4 || ramp || bored ) continue;
+		// (2: one with a model of its own.)
+		if ( ! heights || line.length < 4 || ramp || bored || walks === 2 ) continue;
 		// Its line, the length along it to each point, its deck's height there.
 		const pts = [], along = [ 0 ];
 		for ( let i = 0; i < line.length; i += 2 ) pts.push( new Vector2( line[ i ] / 10, line[ i + 1 ] / 10 ) );
@@ -261,6 +263,33 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 			}
 
 		}
+
+	}
+
+	// A river city's own (river-bridges.js, drawn with the landmarks): an iron lamp over each end of each pier.
+	for ( const span of city.spans ?? [] ) {
+
+		yield;
+		const dir = new Vector2( ...span.dir ), iron = 0x22282a, glow = 0xf4ecd2;
+		for ( const [ e, n, y ] of riverPiers( span ).lamps ) {
+
+			solid.box( e, n, y, y + 0.5, dir, 0.26, 0.26, iron );
+			solid.shell( e, n, y + 0.5, y + 3.6, 0.09, 0.06, iron, 6 );
+			solid.box( e, n, y + 3.55, y + 3.65, dir, 0.75, 0.05, iron );
+			for ( const d of [ - 0.72, 0, 0.72 ] ) {
+
+				const up = y + ( d ? 3.65 : 3.95 );
+				solid.shell( e + dir.x * d, n + dir.y * d, up, up + 0.42, 0.11, 0.2, glow, 6 );
+				solid.shell( e + dir.x * d, n + dir.y * d, up + 0.42, up + 0.62, 0.23, 0.02, iron, 6 );
+
+			}
+
+			lamps.push( { e, n, y: y + 3 } );
+			count.lamps ++;
+
+		}
+
+		count.river = ( count.river ?? 0 ) + 1;
 
 	}
 

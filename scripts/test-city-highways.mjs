@@ -89,6 +89,19 @@ test( 'one barrier between two carriageways, and a rail only where the ground fa
 
 } );
 
+test( 'where they drive on the left the barrier is still between the two, not outside them', () => {
+
+	// (The same two, each going the other way.)
+	const back = pair.map( ( [ line, ...rest ] ) => [ [ line[ 2 ], line[ 3 ], line[ 0 ], line[ 1 ] ], ...rest ] ), grid = highwayGrid( back, () => 10 );
+	const made = hand => back.map( ( [ line, width ], road ) => besideHighway( { points: [ 0, 2 ].map( k => [ line[ k ] / 10, line[ k + 1 ] / 10, 10 ] ), half: width / 2, kind: 1, road }, { grid, hand, ground: ( x, y ) => ( y < - 14 && x > 100 && x < 200 ? 5 : 9.8 ), street: () => false } ) );
+	const left = made( - 1 ), runs = left.flatMap( m => m.barriers );
+	assert.equal( runs.length, 1 );
+	for ( const [ , y ] of runs[ 0 ] ) assert.ok( Math.abs( y ) < 0.1, 'halfway between' );
+	assert.equal( left.flatMap( m => m.rails ).length, 1 );
+	assert.equal( made( 1 ).flatMap( m => m.barriers ).length, 0 );
+
+} );
+
 test( 'the traffic keeps to the painted lanes, and never stops where a slip road joins', () => {
 
 	const slip = [ dm( [ [ 150, - 8 ], [ 200, - 14 ], [ 260, - 40 ] ] ), 7, 'major', null, null, 0, 0, 2 ];

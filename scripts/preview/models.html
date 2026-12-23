@@ -63,7 +63,35 @@ if ( params.has( 'env' ) ) {
 }
 
 // ?what=/some/file.glb shows a packed model as it is (scripts/pack-models.mjs before/afters).
-const model = what.endsWith( '.glb' ) ? await glb( what ) : await BUILDS[ what ]();
+// ?what=kerb/redbox,postbox~… shows City Drive's street things in a row (new-york-kit.js's names, ~ for :),
+// ?what=fleet/blackcab,doubledecker its cars, both as they're drawn close up (-far or -thin for the plain ones).
+const row = ( list, gap ) => {
+
+	const group = new THREE.Group();
+	let x = 0;
+	for ( const mesh of list ) { mesh.geometry.computeBoundingBox(); const { min, max } = mesh.geometry.boundingBox; mesh.position.x = x - min.x; x += max.x - min.x + gap; group.add( mesh ); }
+	return group;
+
+};
+
+async function kerb( names ) {
+
+	const { shapeOf } = await import( '/src/drive-app/city/new-york-kit.js' ), { kerbPaint } = await import( '/src/drive-app/city/new-york-paint.js' );
+	for ( const more of [ 'paris', 'london' ] ) await import( `/src/drive-app/city/${ more }-kit.js` );
+	const paint = kerbPaint();
+	return row( names.map( name => new THREE.Mesh( shapeOf( name.replaceAll( '~', ':' ) ), paint ) ), 0.6 );
+
+}
+
+async function fleet( names ) {
+
+	const { fleetFor, fleetPaint, loadFleet } = await import( '/src/drive-app/city/fleet.js' ), { kinds, map } = await loadFleet(), all = fleetFor( kinds, 'london' );
+	return row( names.map( name => { const kind = all[ name.replace( '-thin', '' ) ]; return new THREE.Mesh( name.endsWith( '-thin' ) ? kind.geometry : kind.close, fleetPaint( map, null, kind.hex ?? 0x7a8794 ).material ); } ), 1.2 );
+
+}
+
+const [ , set, listed ] = what.match( /^(kerb|fleet)\/(.*)$/ ) ?? [];
+const model = set ? await { kerb, fleet }[ set ]( decodeURIComponent( listed ).split( ',' ) ) : what.endsWith( '.glb' ) ? await glb( what ) : await BUILDS[ what ]();
 model.traverse( o => { if ( o.isMesh ) { o.castShadow = true; o.receiveShadow = true; } } );
 scene.add( model );
 model.updateMatrixWorld( true );
