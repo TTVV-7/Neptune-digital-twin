@@ -96,6 +96,7 @@ export function raiseAngeleno( ctx, a, b, street ) {
 	// The shops: each with its own front and its own colour of band.
 	function boards( [ at ] ) {
 
+		if ( street.quiet ) return;	// (Dear shops, as along Rodeo Drive, go without the boulevards' signs.)
 		let from = 0;
 		for ( let k = 1; k <= n; k ++ ) {
 
@@ -135,7 +136,7 @@ export function raiseAngeleno( ctx, a, b, street ) {
 			else for ( let j = 0; j < 2; j ++ ) block( 0, L, 0, 0.06, eave - 0.2 - j * 0.24, eave - 0.08 - j * 0.24, paint, false );
 			// A wall painted from end to end, where the neighbourhood does.
 			// A poster on the roof, on legs.
-			if ( w.signs && L > 9 && eave - w.ground < 11 && r( 9 ) < ( street.busy ? 0.42 : 0.1 ) ) {
+			if ( w.signs && ! street.quiet && L > 9 && eave - w.ground < 11 && r( 9 ) < ( street.busy ? 0.42 : 0.1 ) ) {
 
 				const s = Math.min( 6, L * 0.5 ), u = L * ( 0.3 + r( 10 ) * 0.4 ), y = eave + 1.5, o = - 1.1;
 				for ( const t of [ - 0.35, 0.35 ] ) block( u + s * t - 0.09, u + s * t + 0.09, o - 0.5, o - 0.3, eave, y + s * 0.6, IRON, false );
@@ -145,7 +146,7 @@ export function raiseAngeleno( ctx, a, b, street ) {
 
 			}
 
-		} else if ( up > 4 && L > 10 && shops && r( 12 ) < 0.3 ) w.blade( L * 0.5, first + storey, 7, 0.3, [ 7, 10, 13 ][ Math.floor( r( 13 ) * 3 ) ] );
+		} else if ( up > 4 && L > 10 && shops && ! street.quiet && r( 12 ) < 0.3 ) w.blade( L * 0.5, first + storey, 7, 0.3, [ 7, 10, 13 ][ Math.floor( r( 13 ) * 3 ) ] );
 		return w.yard( [ [ 0, L ] ], false );
 
 	}
