@@ -2392,7 +2392,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 			// (Its cornice's colour, and how far that stands out: cornices.js.)
 			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part, fronts } );
-			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 );
+			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name, rims || top - foot > 25 || name === 'castle' );
 
 		}
 
@@ -2607,6 +2607,31 @@ function flatTop( plain, p, eave, out, tint, accents, index, name, rim = true ) 
 		if ( ! I ) continue;
 		plain.slab( [ - a.x, top, a.y ], [ - b.x, top, b.y ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], tint );
 		plain.slab( [ - I[ i ][ 0 ], top, I[ i ][ 1 ] ], [ - I[ j ][ 0 ], top, I[ j ][ 1 ] ], [ - I[ j ][ 0 ], eave, I[ j ][ 1 ] ], [ - I[ i ][ 0 ], eave, I[ i ][ 1 ] ], tint );
+		if ( name === 'castle' ) battlements( plain, a, b, top, tint );
+
+	}
+
+}
+
+// The teeth along the top of a castle's wall, from `a` to `b` (its outside on the right).
+const TOOTH = 1.5, NOTCH = 0.85, TOOTH_HIGH = 0.95, TOOTH_THICK = 0.5;
+function battlements( plain, a, b, y, tint ) {
+
+	const L = a.distanceTo( b ), n = Math.round( ( L + NOTCH ) / ( TOOTH + NOTCH ) );
+	if ( n < 1 || L < 1.2 ) return;
+	const ux = ( b.x - a.x ) / L, uy = ( b.y - a.y ) / L, gap = n > 1 ? ( L - n * Math.min( TOOTH, L ) ) / ( n - 1 ) : 0, wide = n > 1 ? TOOTH : L;
+	const spot = ( u, out, h ) => [ - ( a.x + ux * u + uy * out ), h, a.y + uy * u - ux * out ];
+	for ( let k = 0; k < n; k ++ ) {
+
+		const u0 = k * ( wide + gap ), u1 = u0 + wide, c = [ [ u0, 0 ], [ u1, 0 ], [ u1, - TOOTH_THICK ], [ u0, - TOOTH_THICK ] ];
+		for ( let i = 0; i < 4; i ++ ) {
+
+			const p = c[ i ], q = c[ ( i + 1 ) % 4 ];
+			plain.slab( spot( p[ 0 ], p[ 1 ], y ), spot( q[ 0 ], q[ 1 ], y ), spot( q[ 0 ], q[ 1 ], y + TOOTH_HIGH ), spot( p[ 0 ], p[ 1 ], y + TOOTH_HIGH ), tint );
+
+		}
+
+		plain.slab( ...c.map( ( [ u, out ] ) => spot( u, out, y + TOOTH_HIGH ) ), tint );
 
 	}
 

@@ -213,8 +213,30 @@ def concrete():
 	return tone * ( 1 - 0.2 * joint )[ ..., None ], out - 0.01 * joint
 
 
+def rubble():
+
+	"""Rough stones of every width in uneven courses, pale mortar between: castle walls."""
+	tone, _ = painted( 'stone', strong = 1.0 )
+	rng, shift = np.random.default_rng( 77 ), 0.07 * ( noise( 9, 41 ) - 0.5 )
+	# (Courses from 0.2 to 0.36 m that come to a floor's height, and stones from 0.22 to 0.7 m along each.)
+	highs = rng.uniform( 0.2, 0.36, 12 )
+	tops = np.cumsum( highs / highs.sum() * H )
+	z, x = ( ZU + shift ) % H, ( XU + 0.06 * ( noise( 11, 43 ) - 0.5 ) ) % W
+	row = np.minimum( np.searchsorted( tops, z ), 11 )
+	light, edge = np.ones_like( z ), np.minimum( tops[ row ] - z, z - np.concatenate( ( [ 0 ], tops ) )[ row ] )
+	for r in range( 12 ):
+		wide = rng.uniform( 0.22, 0.7, 8 )
+		ends, off, here = np.cumsum( wide / wide.sum() * W ), rng.uniform( 0, W ), row == r
+		u = ( x + off ) % W
+		i = np.minimum( np.searchsorted( ends, u ), 7 )
+		light = np.where( here, rng.uniform( 0.78, 1.16, 8 )[ i ], light )
+		edge = np.where( here, np.minimum( edge, np.minimum( ends[ i ] - u, u - np.concatenate( ( [ 0 ], ends ) )[ i ] ) ), edge )
+	joint = np.clip( 1.4 - edge / 0.02, 0, 1 )
+	return ( light * ( 1 - joint ) + 1.06 * joint )[ ..., None ] * tone * 0.95, 0.02 * noise( 40, 47 ) - 0.03 * joint
+
+
 PATTERNS = {
-	'brick': bricks, 'ashlar': ashlar, 'bigstone': lambda: ashlar( 1.2, 0.64, 0.01, 0.09 ), 'rustic': rustic, 'tiles': small_tiles,
+	'rubble': rubble, 'brick': bricks, 'ashlar': ashlar, 'bigstone': lambda: ashlar( 1.2, 0.64, 0.01, 0.09 ), 'rustic': rustic, 'tiles': small_tiles,
 	'boards': boards, 'upright': upright, 'slates': slates, 'zinc': zinc, 'louvres': louvres, 'render': render_, 'concrete': concrete,
 	'grain': lambda: ( 1 + 0.2 * ( noise( 30, 11 ) - 0.5 ), 0 * X ),
 }
@@ -2512,8 +2534,39 @@ def balcony_bands( col, rng ):
 	C.paint( c, - 0.1, 0.1, 0, H, - 0.1 )
 
 
+def castle( col, rng ):
+
+	"""A castle's curtain walls and towers, the Tower of London's kind: rough stone, hardly a window."""
+	t, dressed = k( 'trubble', '#efeae0', pattern = 'rubble', tint = 1 ), k( 'tquoin', '#f8f4ea', pattern = 'render', tint = 0.8 )
+	deep = lambda x0, x1, z0, z1: C.paint( g[ 'panedark' ], x0, x1, z0, z1, - 0.42 )
+	if col == 'entrance':
+		hole_wall( t, [ ( 0.9, 2.7, 0, 2.5 ) ] )
+		C.paint( t, 0.9, 2.7, 1.3, 2.5, 0, lambda u, v: np.abs( u - 1.8 ) > 0.9 * np.sqrt( np.clip( 1 - ( ( v - 1.3 ) / 1.2 ) ** 1.6, 0, 1 ) ) )
+		C.paint( dressed, 0.68, 2.92, 0, 2.75, 0.04, lambda u, v: ( np.abs( u - 1.8 ) > np.where( v < 1.3, 0.9, 0.9 * np.sqrt( np.clip( 1 - ( np.maximum( v - 1.3, 0 ) / 1.2 ) ** 1.6, 0, 1 ) ) ) ) & ( np.abs( u - 1.8 ) < np.where( v < 1.3, 1.12, 1.12 * np.sqrt( np.clip( 1 - ( np.maximum( v - 1.3, 0 ) / 1.45 ) ** 1.6, 0, 1 ) ) ) ) )
+		C.paint( g[ 'timber' ], 0.9, 2.7, 0, 2.5, - 0.4 )
+		for z in ( 0.45, 1.25, 1.95 ):
+			C.paint( g[ 'iron' ], 0.95, 2.65, z, z + 0.07, - 0.37 )
+	elif col == 'upper':
+		# (An arrow loop, or a pair of small lancets, in dressed stone.)
+		hole_wall( t, [ ( 1.74, 1.86, 0.95, 2.25 ) ] )
+		block( 1.52, 2.08, 0.8, 2.4, - 0.02, 0.2, dressed )
+		deep( 1.735, 1.865, 0.95, 2.25 )
+		C.h[ C.span( 1.735, 1.865, 0.95, 2.25 ) ] = - 0.42
+		C.paint( dressed, 1.5, 2.1, 2.36, 2.46, 0.06 )
+		s = C.span( 1.735, 1.865, 0.95, 2.25 )
+		C.colour[ s ] = np.array( g[ 'panedark' ].colour, np.float32 )
+		C.mask[ s ] = ( 0.4, 0, 0 )
+	else:
+		C.paint( t, 0, W, 0, H, 0 )
+	if col == 'upper2':
+		# (The holes its scaffolding was held in by.)
+		for x in ( 0.6, 2.4 ):
+			s = C.span( x, x + 0.16, 1.7, 1.86 )
+			C.h[ s ], C.colour[ s ] = - 0.2, C.colour[ s ] * 0.35
+
+
 NEW = {
-	'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
+	'castle': castle, 'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
 	'georgian': lambda col, rng: terrace( col, rng, True ), 'tenement': tenement, 'deco': deco, 'loft': loft, 'japan_flats': japan_flats,
 	'japan_office': japan_office, 'slabs': slabs, 'pale': pale, 'shophouse': shophouse, 'house_brick': house_brick, 'house_japan': house_japan,
 	'house_timber': house_timber, 'chalet': chalet, 'glass_fins': glass_fins, 'rough_brick': rough_brick,
