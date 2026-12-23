@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const GLASS = 0x1a2329, DARK = 0x24272a, ROOF = 0xb9bec1, STEEL = 0x8f969b, PAINT = 0xffffff, TRIM = 0xe9ebe8, DOOR = 0x3a4349;
 
-const coloured = ( geometry, hex ) => {
+export const coloured = ( geometry, hex ) => {
 
 	const g = geometry.index ? geometry.toNonIndexed() : geometry, count = g.attributes.position.count, c = new Color( hex );
 	const color = new Uint8Array( count * 3 );
@@ -21,14 +21,14 @@ const coloured = ( geometry, hex ) => {
 
 };
 
-const box = ( w, h, l, hex, x, y, z ) => coloured( new BoxGeometry( w, h, l ).translate( x, y + h / 2, z ), hex );
+export const box = ( w, h, l, hex, x, y, z ) => coloured( new BoxGeometry( w, h, l ).translate( x, y + h / 2, z ), hex );
 
 /**
  * One car's body.
  * @param noseFront, noseBack how long its nose is at each end (m), 0 for an end joined to the next car
  * @param doors where its doors are, along it (m), each side
  */
-function body( { length, width, height, floor, belt, sill, noseFront = 0, noseBack = 0, doors = [], pane = 1.7 } ) {
+export function body( { length, width, height, floor, belt, sill, noseFront = 0, noseBack = 0, doors = [], pane = 1.7, trim = TRIM, roof = ROOF } ) {
 
 	const half = length / 2, w = width / 2;
 	// The outline, from the bottom of one side over the roof: [ out, up ], and what's between each
@@ -77,7 +77,7 @@ function body( { length, width, height, floor, belt, sill, noseFront = 0, noseBa
 		for ( let k = 0; k < zones.length; k ++ ) {
 
 			const zone = zones[ k ];
-			const hex = zone === 'skirt' ? DARK : zone === 'roof' ? ROOF : zone === 'eaves' ? TRIM : zone === 'windows' ? ( what === 'pillar' ? DARK : GLASS ) : zone === 'stripe' ? ( what === 'door' ? DOOR : TRIM ) : what === 'door' ? DOOR : PAINT;
+			const hex = zone === 'skirt' ? DARK : zone === 'roof' ? roof : zone === 'eaves' ? trim : zone === 'windows' ? ( what === 'pillar' ? DARK : GLASS ) : zone === 'stripe' ? ( what === 'door' ? DOOR : trim ) : what === 'door' ? DOOR : PAINT;
 			face( [ a[ k ], a[ k + 1 ], b[ k + 1 ], b[ k ] ], hex );
 
 		}
@@ -91,7 +91,7 @@ function body( { length, width, height, floor, belt, sill, noseFront = 0, noseBa
 		for ( let k = 0; k < rows - 1; k ++ ) {
 
 			const l = outline.length - 1 - k, corners = [ r[ k ], r[ k + 1 ], r[ l - 1 ], r[ l ] ];
-			face( front ? corners : corners.reverse(), ! nosed ? DARK : k === 0 ? DARK : k < 2 ? PAINT : k === 2 ? TRIM : k === 3 ? GLASS : TRIM );
+			face( front ? corners : corners.reverse(), ! nosed ? DARK : k === 0 ? DARK : k < 2 ? PAINT : k === 2 ? trim : k === 3 ? GLASS : trim );
 
 		}
 
@@ -105,7 +105,7 @@ function body( { length, width, height, floor, belt, sill, noseFront = 0, noseBa
 
 }
 
-const bogie = ( z, gauge, hex = DARK ) => [
+export const bogie = ( z, gauge, hex = DARK ) => [
 	box( gauge + 0.35, 0.34, 2.3, hex, 0, 0.32, z ),
 	...[ - 0.85, 0.85 ].flatMap( dz => [ - 1, 1 ].map( s => coloured( new CylinderGeometry( 0.36, 0.36, 0.12, 12 ).rotateZ( Math.PI / 2 ).translate( s * gauge / 2, 0.36, z + dz ), STEEL ) ) ),
 ];

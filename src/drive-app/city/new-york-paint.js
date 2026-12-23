@@ -21,6 +21,8 @@ export const PICTURES = {
 	ply: [ 512, 480, 256, 128 ], under: [ 512, 608, 128, 64 ], paper: [ 640, 608, 64, 64 ], bills: [ 768, 480, 256, 128 ],
 	walk: [ 704, 608, 64, 64 ], hand: [ 768, 608, 64, 64 ], mesh: [ 832, 608, 64, 64 ], granite: [ 896, 608, 64, 64 ], card: [ 960, 608, 64, 64 ],
 	soot: [ 0, 672, 256, 64 ],
+	// (The posters again, in French, for Paris.)
+	...Object.fromEntries( [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( i => [ `affiche${ i }`, [ i * 128, 736, 128, 224 ] ] ) ),
 };
 
 // Letters' widths as parts of their height, where there's no canvas to measure with (node).
@@ -92,6 +94,7 @@ const POSTERS = [
 	[ '#dfeaf2', '#16324a', '#4a90c2', [ 'DRINK', 'WATER' ], 'glass' ],
 	[ '#6a2c91', '#ffffff', '#f7c5ff', [ 'DANCE', 'ALL WEEK' ], 'record' ],
 ];
+const AFFICHES = [ [ 'CE SOIR', 'AU THÉÂTRE' ], [ 'LISEZ', 'UN LIVRE' ], [ 'OUVERT', 'LA NUIT' ], [ 'SUR', 'LA SEINE' ], [ 'PLANTEZ', 'UN ARBRE' ], [ 'SOUPE', 'CHAUDE' ], [ 'BUVEZ', 'DE L’EAU' ], [ 'DANSE', 'TOUT L’ÉTÉ' ] ];
 
 function draw( c, name, w, h ) {
 
@@ -100,9 +103,9 @@ function draw( c, name, w, h ) {
 	const shape = ( colour, ...at ) => { c.fillStyle = colour; c.beginPath(); at.forEach( ( [ x, y ], i ) => c[ i ? 'lineTo' : 'moveTo' ]( x, y ) ); c.fill(); };
 	const roll = dice( name.length * 7919 + name.charCodeAt( name.length - 1 ) * 104729 );
 	fill( '#fff' );
-	if ( name.startsWith( 'poster' ) ) {
+	if ( /^(poster|affiche)/.test( name ) ) {
 
-		const [ paper, ink, second, lines, picture ] = POSTERS[ + name[ 6 ] ];
+		const which = + name.at( - 1 ), [ paper, ink, second, words, picture ] = POSTERS[ which ], lines = name[ 0 ] === 'a' ? AFFICHES[ which ] : words;
 		const wash = c.createLinearGradient( 0, 0, 0, h );
 		wash.addColorStop( 0, paper ); wash.addColorStop( 1, second === '#ffffff' ? '#f08a24' : paper );
 		fill( wash );

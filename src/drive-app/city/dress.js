@@ -17,13 +17,13 @@ import { buildingTest, districtParts } from './district.js';
 import { elevatedParts, planElevated } from './elevated.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
-import { KERBS, hasKerb } from './new-york-plan.js';
+import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
 import { shopParts } from './shops.js';
-import { buildSignals, loneSignals, signalSpots } from './signals.js';
+import { buildSignals, kerbside, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
 import { frontParts } from './street-fronts.js';
@@ -98,7 +98,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	smashWith( null, () => { smash = startSmash( flung, at, onHit ); } );
 	const listed = work => smashWith( smash, work );
 	if ( ! await pause() ) return null;
-	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
+	const yards = await slow( 'yards', districtParts( NONE, at, footprints, { crooked: city.crooked, skip: work.skip, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet } ), listed );
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
@@ -106,7 +106,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const aloft = city.el ? planElevated( city.el, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
 		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, low: kerbside( city ), twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
@@ -155,7 +155,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		} ],
 		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, canopies: made.shops?.canopies, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
 		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
-		...hasKerb( city ) ? [ [ 'kerb', function* () {
+		...hasThings( city ) ? [ [ 'kerb', function* () {
 
 			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts } );
 			if ( kerb ) put( 'kerb', kerb );

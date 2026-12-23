@@ -54,7 +54,7 @@ test( 'each quarter has its own', () => {
 	assert.equal( own.lampAt( ...spot( 49.2805, - 123.1000 ) ), 'lamp_dragon' );
 	assert.equal( own.lampAt( ...spot( 49.2830, - 123.1207 ) ), 'lamp_banner' );
 	assert.equal( own.lampAt( ...spot( 49.2400, - 123.1000 ) ), 'lamp' );
-	assert.equal( characterOf( { region: 'paris', origin: [ 48.85, 2.35 ] } ), null );
+	assert.equal( characterOf( { region: 'jp', origin: [ 35.68, 139.76 ] } ), null );
 	assert.equal( characterOf( {} ), null );
 
 } );

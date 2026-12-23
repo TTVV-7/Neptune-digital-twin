@@ -698,12 +698,15 @@ function mirrored( shape ) {
 
 }
 
-const shapes = new Map(), named = { station: ( steel, name ) => stationSign( name, { steel: steel === '1' } ), blade, arm: armSign };
+const shapes = new Map();
+/** Those with words on them, by the first part of their name: another city's kit adds its own (paris-kit.js). */
+export const WORDED = { station: ( steel, name ) => stationSign( name, { steel: steel === '1' } ), blade, arm: armSign };
 /** One of them as a geometry (made as it's first asked for, and kept): a kit's name, or one with words on it: 'blade:7 Av'. */
 export function shapeOf( name ) {
 
-	if ( name === 'signalleft' && ! shapes.has( name ) ) shapes.set( name, mirrored( shapeOf( 'signal' ) ) );
-	if ( ! shapes.has( name ) ) { const [ sort, ...words ] = name.split( ':' ); shapes.set( name, ( named[ sort ] && words.length ? named[ sort ]( ...words ) : KIT[ name ]() ).done() ); }
+	const right = { signalleft: 'signal', feuleft: 'feu' }[ name ];
+	if ( right && ! shapes.has( name ) ) shapes.set( name, mirrored( shapeOf( right ) ) );
+	if ( ! shapes.has( name ) ) { const [ sort, ...words ] = name.split( ':' ); shapes.set( name, ( WORDED[ sort ] && words.length ? WORDED[ sort ]( ...words ) : KIT[ name ]() ).done() ); }
 	return shapes.get( name );
 
 }
