@@ -913,9 +913,10 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 	}
 
 	// Whether a spot's right before a shop (no flower bed goes there).
-	const cells = new Map();
-	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) { const k = `${ Math.round( ( e + x * o ) / 5 ) },${ Math.round( ( n + y * o ) / 5 ) }`; cells.set( k, true ); }
-	const before = ( e, n ) => { for ( let x = - 1; x <= 1; x ++ ) for ( let y = - 1; y <= 1; y ++ ) if ( cells.has( `${ Math.round( e / 5 ) + x },${ Math.round( n / 5 ) + y }` ) ) return true; return false; };
+	// (Asked of thousands of spots in one go: each cell in reach is marked beforehand.)
+	const cells = new Set(), cell = ( e, n ) => Math.round( e / 5 ) * 65536 + Math.round( n / 5 );
+	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) cells.add( cell( e + x * o, n + y * o ) + i * 65536 + j );
+	const before = ( e, n ) => cells.has( cell( e, n ) );
 	const list = fronts.map( ( { at: spot, out, right, t0, t1, room, kind, door, real, shut } ) => ( { at: spot, out, right, width: t1 - t0, room, kind, door, real, shut } ) );
 	if ( place || own ) console.info( 'City Drive: shops', JSON.stringify( { region, asked: shops?.length ?? null, fronts: fronts.length, real: fronts.filter( front => front.real ).length, canopies: canopies.length } ) );
 	return {

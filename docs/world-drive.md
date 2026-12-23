@@ -7876,6 +7876,37 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
 - Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
 - Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
 
+### The loading games (since 2026-12-20; all-time boards 2026-12-23)
+
+While a city is put together, City Drive shows a small game, a different one each load, with **Next
+game** to go on to another: Keep it up, Tower stack, Balloon pop, Traffic lights, Quick tap, Park it and
+Odd one out. Each has an all-time board (Tom, Dec 23: "it logs your best score and it shows people's
+all-time bests").
+
+- **The games** are `drive/public/city-warmup.js`, a plain script run in a worker, or on a computer's
+  Chromium in a frame of its own (`city-warmup.html`), so they stay smooth while the page is busy. A tap
+  heard late is judged by where the thing was when the finger came down, and a countdown stands still
+  while the page can't be heard from. A run ends on a miss; the difficulty goes by the run, so every run
+  starts from the same place. `?game=<id>` picks one (`?warmup=1` shows it to automation).
+- **The rules** both sides share are `src/drive-app/loading-games.js`: names, what a score counts, and
+  the most a second anyone could get. To add a game: an entry there, in `GAMES` of `city-warmup.js` and
+  in `MODES` of `city/index.html`, in the same order (the test checks).
+- **The page's side** is `src/drive-app/city/loading-bests.js`: a run that beats this player's best is
+  posted under their nickname, the same player (and account) as the rest of the game. With no nickname,
+  the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
+  or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
+  the game, and are under **Loading games** in City Drive's Leaderboard.
+- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
+  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
+  meanwhile (`cityLoad.holding`).
+- **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
+  `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
+  its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
+  `DELETE FROM loading_bests WHERE player_id = 'PLAYER_ID' AND game = 'stack';` (`loading_runs` has
+  every best of the last 35 days).
+- **Tested** by `npm run test:loading-games` (each game played by a script, and the Worker) and
+  `npm run test:loading-games-ui` (a real browser and Worker, a few minutes).
+
 ### Making a city look like itself (since 2026-12-22)
 
 There are two of each listed city: the one in `drive/public/cities/` (`/city/?city=vancouver`) and the one

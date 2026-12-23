@@ -530,6 +530,19 @@ varying vec3 vSlope;`,
 			vec3 slab = vec3( 0.285, 0.278, 0.262 ) * ( 0.93 + 0.09 * own ) * 2.0 * tile.r;
 			slab *= 1.0 - 0.6 * max( gBand( in_.x, 0.006, px ), gBand( in_.y, 0.006, px ) );
 			slab *= 0.84 + 0.13 * n2 + 0.12 * n3;
+			// A quay's wall: courses of cut stone, green and dark near the water.
+			if ( abs( up.y ) < 0.4 ) {
+				float y = vGroundAt.y, wpx = max( length( rise ), px * 0.5 );
+				float row = floor( y / 0.42 ), along = dot( at, normalize( vec2( - up.z, up.x ) + 0.0001 ) ) / 1.1 + gHash( vec2( row, 7.0 ) );
+				vec2 joint = vec2( abs( fract( along ) - 0.5 ) * 1.1 - 0.55, abs( fract( y / 0.42 ) - 0.5 ) * 0.42 - 0.21 );
+				float block = gHash( vec2( floor( along ), row ) );
+				slab = mix( tint, vec3( 0.36, 0.335, 0.285 ), 0.6 ) * ( 0.80 + 0.22 * block ) * ( 0.80 + 0.40 * gNoise( vec2( along * 5.0, y * 5.0 ) ) );
+				slab *= 1.0 - 0.45 * max( gBand( joint.x, 0.014, wpx ), gBand( joint.y, 0.014, wpx ) );
+				// (Rain's streaks from the top, and the tide mark.)
+				slab *= 0.86 + 0.22 * gNoise( vec2( along * 1.7, y * 0.35 ) );
+				slab = mix( slab, vec3( 0.055, 0.062, 0.036 ), 0.8 * smoothstep( 1.0, 0.25, y + 0.5 * n3 ) );
+				tile.gb = vec2( 0.5 );
+			}
 			float s = max( ragPaved + tile.r * 0.1 - best + 0.15, 0.0 );
 			c += slab * s; lean += ( tile.gb - 0.5 ) * 0.8 * s; total += s;
 		}
@@ -538,12 +551,16 @@ varying vec3 vSlope;`,
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
 } );
 
-// Paths: fine grit, trodden.
+// Paths: fine grit, trodden; in a town (uv.x), asphalt and pale slabs' grey.
 export const pathMaterial = () => dressed( 'path', {}, {
+	attributes: 'varying float vInTown;',
+	vertex: 'vInTown = uv.x;',
+	pars: 'varying float vInTown;',
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.15, 5.0 );
 		vec3 c = mix( vec3( 0.27, 0.235, 0.18 ), vec3( 0.33, 0.30, 0.245 ), gNoise( at * 0.17 ) ) * ( 0.84 + 0.3 * gNoise( at * 0.9 ) );
-		c = gLit( c, tile, 0.9, 1.0 );
+		c = mix( c, vec3( 0.265, 0.26, 0.248 ) * ( 0.88 + 0.2 * gNoise( at * 0.6 ) ), smoothstep( 0.3, 0.75, vInTown ) );
+		c = gLit( c, tile, 0.9, 1.0 - vInTown );
 		bump = tile.gb - 0.5;
 		diffuseColor.rgb *= c;`,
 } );

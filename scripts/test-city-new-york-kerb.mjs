@@ -6,12 +6,12 @@ import { test } from 'node:test';
 import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
 import { openUp, roadGrid } from '../src/drive-app/city/build.js';
 import { buildingTest } from '../src/drive-app/city/district.js';
-import { buildKerb, kerbKinds } from '../src/drive-app/city/new-york-kerb.js';
+import { buildKerb, kerbKinds, lampsOf } from '../src/drive-app/city/new-york-kerb.js';
 import { BAY, CORNER, DEPTHS, KIT, SIGNAL, WELL, shapeOf } from '../src/drive-app/city/new-york-kit.js';
 import { KERBS, cornersOf, hasKerb, planKerb, signName, streetNames } from '../src/drive-app/city/new-york-plan.js';
 import { streetField } from '../src/drive-app/city/pavement.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
-import { signalSpots } from '../src/drive-app/city/signals.js';
+import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
@@ -165,14 +165,37 @@ test( 'none of it anywhere else, and none where the lists are missing', () => {
 	const plan = whole( planKerb( city, { net, field, road, built, rings: [], sizes: { BAY, DEPTHS, CORNER, WELL } } ) );
 	assert.ok( plan.things.length && plan.things.every( t => ! /shed|iron|steel|kiosk|stop|stand\d|rack|citybench/.test( t.kind ) ) );
 	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
-	assert.deepEqual( Object.keys( KERBS ), [ 'nyc', 'boroughs' ] );
+	assert.deepEqual( Object.keys( KERBS ).filter( region => KERBS[ region ].whole ), [ 'nyc', 'boroughs' ] );
+
+} );
+
+test( 'Paris has its own, among the plain ones', () => {
+
+	const { city, net, footprints, field, road, built } = planned( 'paris' );
+	assert.equal( hasKerb( city ), false );
+	assert.deepEqual( kerbKinds( city ), {} );
+	city.street = { subway: city.street.subway, fountains: dm( [ 9, 45 ], [ 40, 20 ] ), names: { subway: [ 'Châtelet – Les Halles' ] } };
+	const { things, wells } = whole( planKerb( city, { net, field, road, built, stood: [ [ ...out( 9, 45 ), 0.7 ] ], sizes: { BAY, DEPTHS, CORNER, WELL }, rings: [] } ) ), count = {};
+	for ( const { kind, e, n } of things ) {
+
+		const name = sort( kind );
+		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		assert.ok( ! road( e, n, 0 ) && ! built( e, n, null, 0 ), `${ kind } on a road or in a wall` );
+		assert.ok( shapeOf( kind ), kind );
+
+	}
+
+	assert.ok( ( count.guimard ?? 0 ) + ( count.dervaux ?? 0 ) === wells.length && wells.length > 1 && count.metro === wells.length, JSON.stringify( count ) );
+	for ( const name of [ 'potelets', 'poubelle', 'davioud' ] ) assert.ok( count[ name ] > 3, `${ name }: ${ JSON.stringify( count ) }` );
+	assert.ok( ! things.some( t => /shed|iron|steel|signal|walk|hand|basket|bags/.test( t.kind ) ) );
+	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
 
 } );
 
 test( 'its shapes are sound and light', () => {
 
 	let all = 0;
-	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av' ] ) {
+	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av', 'metro:0:Châtelet', 'metro:1:Opéra' ] ) {
 
 		const { position, normal, color, pic } = shapeOf( name ).attributes, triangles = position.count / 3;
 		all += triangles;
@@ -185,7 +208,7 @@ test( 'its shapes are sound and light', () => {
 
 	}
 
-	assert.ok( all < 22000, `${ all } triangles in all` );
+	assert.ok( all < 30000, `${ all } triangles in all` );
 	// (The lamps signals.js lights are where the model's are: in front of its heads, on its arm.)
 	const box = shapeOf( 'signal' ); box.computeBoundingBox();
 	for ( const along of SIGNAL.heads ) assert.ok( along < box.boundingBox.max.x && along > 2 );
@@ -207,6 +230,29 @@ test( 'an avenue has lights both sides, their arms over it and their lamps where
 		for ( const along of SIGNAL.heads ) { const at = new Vector3( left ? - along : along, 5, SIGNAL.front ).applyMatrix4( m ); assert.ok( road( - at.x, at.z, 0 ), 'over the street' ); }
 
 	}
+
+} );
+
+test( 'Europe has its lights on low posts at the kerb, where the traffic stops', () => {
+
+	const paris = { region: 'paris', origin: [ 48.86, 2.34 ] };
+	assert.deepEqual( [ paris, { origin: [ 41.39, 2.17 ] }, { origin: [ 49.28, - 123.12 ] }, { origin: [ 35.66, 139.7 ] }, {} ].map( kerbside ), [ true, true, false, false, false ] );
+	assert.deepEqual( Object.keys( kerbKinds( paris ) ), [ 'signal', 'signalleft' ] );
+	const shape = kerbKinds( paris ).signal[ 0 ].geometry; shape.computeBoundingBox();
+	const { min, max } = shape.boundingBox;
+	assert.ok( max.y < 3.7 && max.x < 0.4 && min.x > - 0.4, 'a post, no arm' );
+	// (Its lamps, as signals.js lights them, just in front of its heads: two of them, one at a driver's eyes.)
+	const { lamps } = lampsOf( paris, false );
+	assert.equal( lamps.length, 2 );
+	for ( const [ x, out, tall ] of lamps ) assert.ok( Math.abs( x ) < 0.1 && out < 0 && tall.red > tall.amber && tall.amber > tall.green && tall.red < max.y && tall.green > 1 );
+	const { net, road, built } = planned( 'nyc' );
+	for ( const junction of net.junctions ) junction.control = 'signal';
+	const posts = net.junctions.flatMap( junction => junction.approaches.map( approach => ( { e: approach.node.e, n: approach.node.n, ue: Math.sin( approach.heading ), un: Math.cos( approach.heading ), half: approach.edge.width / 2, cross: 8, back: 10, approach } ) ) );
+	const spots = signalSpots( { posts }, { roadsNear: road, built, low: true } );
+	assert.ok( spots.length > 20 );
+	let before = 0;
+	for ( const { e, n, approach } of spots ) { const { node, heading } = approach; before += ( e - node.e ) * Math.sin( heading ) + ( n - node.n ) * Math.cos( heading ) < 0; assert.ok( ! road( e, n, 0 ) ); }
+	assert.ok( before > spots.length * 0.9, `${ before } of ${ spots.length } before the junction` );
 
 } );
 

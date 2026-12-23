@@ -70,6 +70,9 @@ const icon = id => async () => {
 
 };
 
+// A streetcar a city's known by (city/streetcars.js), in one of its colours.
+const streetcar = ( name, colour = 0xffffff ) => async () => new Group().add( new Mesh( ( await import( '/src/drive-app/city/streetcars.js' ) ).streetcar( name ).geometry, new MeshStandardMaterial( { vertexColors: true, color: colour, roughness: 0.7 } ) ) );
+
 const pets = ( level, wear, art = false ) => async () => {
 
 	const { petsArt } = await import( '/src/drive-app/pets.js' );
@@ -146,6 +149,7 @@ const codeRocket = () => {
 };
 
 export const BUILDS = {
+	'cable-car': streetcar( 'cable' ), 'pcc': streetcar( 'pcc', 0x2f6b45 ),
 	'rocket-code': codeRocket,
 	'art-rocket': async () => {
 
@@ -241,5 +245,5 @@ export const BUILDS = {
 	'ship-work': ship( 'work' ),
 	'art-ship-work': ship( 'work', true ),
 	...Object.fromEntries( [ 'lions_gate_tower', 'harbour_centre', 'canada_place', 'science_world', 'bc_place' ].map( name => [ `landmark-${ name }`, landmark( name ) ] ) ),
-	...Object.fromEntries( [ ...ICON_IDS, 'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house' ].map( id => [ `icon-${ id }`, icon( id ) ] ) ),
+	...Object.fromEntries( [ ...ICON_IDS, 'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house', 'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid', 'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column' ].map( id => [ `icon-${ id }`, icon( id ) ] ) ),
 };

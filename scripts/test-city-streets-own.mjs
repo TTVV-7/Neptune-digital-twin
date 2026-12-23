@@ -35,7 +35,7 @@ test( 'every city named is a region, and every lamp named is one there is', () =
 
 test( 'a lamp post stands on the ground, no taller than a real one, its light where it says', () => {
 
-	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook' ] ) {
+	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook', 'lamp_dome', 'lamp_dome_red', 'lamp_lantern' ] ) {
 
 		const { geometry } = lampParts( name )[ 0 ];
 		geometry.computeBoundingBox();
@@ -52,9 +52,11 @@ test( 'each quarter has its own', () => {
 
 	assert.equal( own.lampAt( ...spot( 49.2842, - 123.1080 ) ), 'lamp_globes' );
 	assert.equal( own.lampAt( ...spot( 49.2805, - 123.1000 ) ), 'lamp_dragon' );
+	// (The North Shore's villages, each at a shop of its own.)
+	for ( const [ lat, lon, lamp ] of [ [ 49.3372, - 123.1015, 'lamp_dome_red' ], [ 49.3283, - 122.9500, 'lamp_dome' ], [ 49.32525, - 123.14298, 'lamp_lantern' ], [ 49.32803, - 123.1547, 'lamp_banner' ], [ 49.33450, - 123.1850, 'lamp_acorn' ], [ 49.3205, - 123.0725, 'lamp_banner' ] ] ) assert.equal( own.lampAt( ...spot( lat, lon ) ), lamp, `${ lat },${ lon }` );
 	assert.equal( own.lampAt( ...spot( 49.2830, - 123.1207 ) ), 'lamp_banner' );
 	assert.equal( own.lampAt( ...spot( 49.2400, - 123.1000 ) ), 'lamp' );
-	assert.equal( characterOf( { region: 'paris', origin: [ 48.85, 2.35 ] } ), null );
+	assert.equal( characterOf( { region: 'jp', origin: [ 35.68, 139.76 ] } ), null );
 	assert.equal( characterOf( {} ), null );
 
 } );

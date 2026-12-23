@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).
@@ -56,10 +56,10 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	const hoods = [];
 	// (A list it hands on: New York's kinds.mjs is records.mjs's own, and hands on none.)
 	const own = async file => ( existsSync( join( folder, file ) ) ? ( await import( pathToFileURL( join( folder, file ) ).href ) ).default : null ) ?? [];
-	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass' ];
+	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass', 'works' ];
 	const right = ( name, look ) => {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen' ].includes( k ) );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops' ].includes( k ) );
 		if ( odd.length || other.length ) bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` );
 		return ! odd.length && ! other.length;
 
@@ -94,7 +94,7 @@ function shapeOf( { id, at, heading = 0, own = false, over = [], pieces } ) {
 		if ( glass && ! glassOf( glass ) ) throw new Error( `${ name }: glass ${ glass }` );
 		if ( finish ? ! FINISH[ finish ] : ! STYLES.includes( style ) ) throw new Error( `${ name }: no ${ finish ? `finish ${ finish }` : `style ${ style }` }` );
 		// (A piece off the ground stands on what's under its middle: with nothing there it would be drawn down to the street.)
-		if ( y[ 0 ] > 0 && ! own ) {
+		if ( y[ 0 ] > 0 && ! own && ! p.hang ) {
 
 			const x = ring.reduce( ( s, q ) => s + q[ 0 ], 0 ) / ring.length, z = ring.reduce( ( s, q ) => s + q[ 1 ], 0 ) / ring.length;
 			if ( ! ground.some( g => inside( g.ring, x, z ) ) ) throw new Error( `${ name }: nothing on the ground under its middle (${ x.toFixed( 1 ) }, ${ z.toFixed( 1 ) })` );
@@ -102,7 +102,8 @@ function shapeOf( { id, at, heading = 0, own = false, over = [], pieces } ) {
 		}
 
 		const out = [ flat( ring ), Math.round( y[ 0 ] * 10 ), Math.round( y[ 1 ] * 10 ), wall.toLowerCase(), finish ? 'metal_panel' : style, glassOf( glass ), Math.round( floor * 10 ), Math.round( bay * 10 ), finish ? FINISH[ finish ] : 0 ];
-		if ( top ) out.push( flat( top ) );
+		if ( top || p.hang ) out.push( top ? flat( top ) : 0 );
+		if ( p.hang ) out.push( 1 );
 		return out;
 
 	} ) };
