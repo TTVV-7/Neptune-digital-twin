@@ -224,15 +224,16 @@ if ( distance( vFarPos.xz, cameraPosition.xz ) < asideSize.y ) for ( int i = 0; 
 	float haze = clamp( ( 1.0 - exp( - dist / 26000.0 ) ) * 0.9 + 0.05, 0.0, 0.92 );
 	${ airy ? AIR_COLOUR : 'vec3 air = hazeColour;' }
 	// Low land is lost in the same haze as the streets are, by the same distance; the hills stand out of it.
-	// (From high up one looks down through it.)
-	float low = max( exp( - max( 0.0, vFarPos.y - 25.0 ) / 80.0 ), 1.0 - smoothstep( 0.004, 0.02, ( vFarPos.y - cameraPosition.y ) / max( dist, 1.0 ) ) ) * exp( - max( 0.0, cameraPosition.y - 80.0 ) / 500.0 );
+	// (From high up one looks down through it, past where the last streets are lost in it.)
+	float low = max( exp( - max( 0.0, vFarPos.y - 25.0 ) / 80.0 ), 1.0 - smoothstep( 0.004, 0.02, ( vFarPos.y - cameraPosition.y ) / max( dist, 1.0 ) ) )
+		* mix( 1.0, exp( - max( 0.0, cameraPosition.y - 80.0 ) / 500.0 ), smoothstep( 1.5, 4.0, dist / fogFar ) );
 	haze = max( haze, 0.985 * low * ${ airy ? CLOSED( 'dist' ) : 'smoothstep( fogNear, fogFar, dist )' } );
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, air, haze );
 }` );
 
 	};
 
-	material.customProgramCacheKey = () => `cityfar3${ airy }`;
+	material.customProgramCacheKey = () => `cityfar4${ airy }`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'far';
 	mesh.raycast = () => {};
