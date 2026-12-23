@@ -7686,6 +7686,25 @@ sheet. The browser's Back comes back to the galaxy view.
 - Counted as `city_card` (which city), and `city` `open` as any way into City Drive.
 - Tests: `npm run test:drive-city-cards`.
 
+## City Drive's wonders (since 2026-12-23)
+
+Five famous natural and ancient places made to look like themselves: the Grand Canyon, Niagara Falls,
+Yosemite Valley, the Pyramids of Giza and Machu Picchu. The list is `src/drive-app/city/wonders.js`: where
+each is, where its drives start (a pick within 1.5 km of a start begins there), its trees, and what's left out.
+
+- **The land** is each place's real heights and ground colours, 83 km across and finer in the middle,
+  made once into `drive/public/cities/wonders/<id>-*` (`-small` for phones). Heights are the open elevation
+  tiles the rest of City Drive uses; colours are measured from Copernicus Sentinel-2 satellite passes (open
+  licence, credited on the page) and only tint our own drawn ground. No photo is used as a texture.
+- **Drawn** by `wonder-land.js` out to the horizon, coloured by `wonder-ground.js`, which the driven squares
+  use too, so there's no seam. `wonder-sights.js` has the falling water and mist, `wonder-models.js` the
+  pyramids, the Sphinx, Machu Picchu's houses and terraces, `wonder-woods.js` the far forests (computers only).
+- **Redo or add one**: `scripts/wonders/places.json`, then `python3 scripts/wonders/bake.py <id>` (about a
+  minute and a half; `--more <id>` for the outlines alone). `mend.py` puts right what the free height map gets
+  wrong (Niagara's river levels, the pyramids' melted tops). A new one also needs a line in `ready-spots.js`
+  and `node scripts/make-skylines.mjs <id>`.
+- Tests: `npm run test:city-wonders`.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive

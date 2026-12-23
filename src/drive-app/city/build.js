@@ -16,7 +16,7 @@ import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
+import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
@@ -391,7 +391,7 @@ export function groundHeight( ground, east, north ) {
 // can be given theirs on the page.
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
-	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
+	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns,
 };
 MATERIALS.plaza = plazaMaterial;
@@ -435,7 +435,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -479,7 +479,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null, city.hard, city.roads, city.calm ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
