@@ -18,7 +18,8 @@ const STEP = 8;	// a point at least every so many metres
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water } ]
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water,
+ *   pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
  * @param open ( x, y ) => whether the map goes on past there unseen (a bridge cut off there isn't at its end)
@@ -33,7 +34,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const reach = Math.ceil( NEAR / C );
 	for ( const w of ways ) if ( w.deck ) for ( const [ x, y ] of dense( w.line, C / 2 ) ) for ( let i = - reach; i <= reach; i ++ ) for ( let j = - reach; j <= reach; j ++ ) by.add( square( x + i * C, y + j * C ) );
 
-	const X = [], Y = [], G = [], deckAt = [], groundAt = [], links = [], chains = [];
+	const X = [], Y = [], G = [], held = new Map(), deckAt = [], groundAt = [], links = [], chains = [];
 	const cells = new Map();
 	// (Joined where the map has the same point: the tiles round to a few centimetres. Never where two
 	// ways of different levels only happen to have a point over each other: ways are split where a
@@ -71,6 +72,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		for ( let i = 0; i < nodes.length; i ++ ) {
 
 			( w.deck ? deckAt : groundAt )[ nodes[ i ] ] = true;
+			if ( w.pin ) held.set( nodes[ i ], w.pin( X[ nodes[ i ] ], Y[ nodes[ i ] ] ) );
 			if ( ! i ) continue;
 			const a = nodes[ i - 1 ], b = nodes[ i ], edge = { long: Math.hypot( X[ a ] - X[ b ], Y[ a ] - Y[ b ] ), grade: w.path ? FOOT_GRADE : GRADE, deck: w.deck, way: w };
 			links[ a ].push( [ b, edge ] );
@@ -86,6 +88,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	for ( let n = 0; n < N; n ++ ) {
 
 		if ( ! deckAt[ n ] ) continue;
+		if ( held.has( n ) ) { tied[ n ] = 1; continue; }
 		const own = links[ n ].filter( ( [ , e ] ) => e.deck ).length;
 		// (One way that joins a bridge part way along, not marked a bridge itself, climbs to it; where a
 		// street runs across from one side to the other, the bridges either side come down to it.)
@@ -95,7 +98,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	// --- each bridge's own shape: from the ground at its ends, up by its length ---------------
-	const H = Float64Array.from( G ), away = new Float64Array( N ).fill( Infinity ), stands = Float64Array.from( G );	// stands: how high the end nearest along it is
+	const rests = Float64Array.from( G, ( g, n ) => held.get( n ) ?? g );	// (Where it ends: on the ground, or on a bridge whose heights are known.)
+	const H = rests.slice(), away = new Float64Array( N ).fill( Infinity ), stands = rests.slice();	// stands: how high the end nearest along it is
 	const heap = new Heap();
 	for ( let n = 0; n < N; n ++ ) if ( tied[ n ] ) { away[ n ] = 0; heap.push( 0, n ); }
 	for ( let top; ( top = heap.pop() ); ) {
@@ -114,19 +118,22 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		seen[ s ] = 1;
 		for ( let i = 0; i < part.length; i ++ ) for ( const [ m, e ] of links[ part[ i ] ] ) if ( e.deck && ! seen[ m ] ) { seen[ m ] = 1; part.push( m ); }
 		let far = 0, water = 0, known = 0, foot = true;
+		const led = part.some( n => held.has( n ) );	// (To or from a known one: straight up to it or down from it.)
 		for ( const n of part ) {
 
+			if ( held.has( n ) ) continue;
 			if ( away[ n ] < Infinity ) far = Math.max( far, away[ n ] );
 			if ( wet( X[ n ], Y[ n ] ) ) water ++;
 			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; }
 
 		}
 
-		const level = between( part, tied, links, G );
-		const long = far * 2, cap = known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
+		const level = between( part, tied, links, rests );
+		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
 		for ( const n of part ) {
 
+			if ( held.has( n ) ) continue;
 			const d = Math.min( away[ n ], far ), t = cap > 0 ? Math.min( 1, d * grade / cap ) : 1;
 			// (Easing off toward its top, as a road does over a crest.)
 			const up = cap * ( t < 0.7 ? t : 0.7 + 0.3 * Math.sin( ( t - 0.7 ) / 0.3 * Math.PI / 2 ) );
@@ -240,7 +247,7 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 			const h = - top[ 0 ], n = top[ 1 ];
 			if ( h < H[ n ] ) continue;
-			for ( const [ m, e ] of links[ n ] ) if ( h - e.long * e.grade > H[ m ] + 0.02 ) { H[ m ] = h - e.long * e.grade; heap.push( - H[ m ], m ); }
+			for ( const [ m, e ] of links[ n ] ) if ( ! held.has( m ) && h - e.long * e.grade > H[ m ] + 0.02 ) { H[ m ] = h - e.long * e.grade; heap.push( - H[ m ], m ); }
 
 		}
 
@@ -256,9 +263,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			const short = beneath( c ) + c.room - heightOf( c );
 			if ( short < 0.1 ) continue;
 			const to = beneath( c ) + c.room;
-			H[ c.n0 ] = Math.max( H[ c.n0 ], to );
-			H[ c.n1 ] = Math.max( H[ c.n1 ], to );
-			lifted ++;
+			// (A known one is as high as it is.)
+			for ( const n of [ c.n0, c.n1 ] ) if ( ! held.has( n ) && H[ n ] < to ) { H[ n ] = to; lifted ++; }
 
 		}
 

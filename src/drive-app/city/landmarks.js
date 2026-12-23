@@ -14,6 +14,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { dress } from './icon-art.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
+import { newYorkBridge } from './new-york-bridges.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -42,6 +43,7 @@ export async function loadLandmarks( city ) {
 	const landmarks = city?.landmarks ?? [];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
 	for ( const { id, code } of landmarks ) if ( code && ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	if ( city?.bridges?.some( b => b.own === 'brooklyn' && b.towers.some( t => t >= b.part[ 0 ] && t < b.part[ 1 ] ) ) ) urls.push( '/cities/kit/icons/brooklyn-tower.glb' );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
 		console.warn( 'City Drive: no', url, err );
@@ -80,7 +82,7 @@ export function buildLandmarks( city, models, { at } ) {
 
 	}
 
-	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : suspensionBridge( bridge, models, at ) );
+	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)
 	group.updateMatrixWorld( true );
