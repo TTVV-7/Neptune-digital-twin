@@ -315,6 +315,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			near.walkers.group.visible = away( tile, - camera0.x, camera0.z ) < 60;
 			if ( near.walkers.group.visible ) near.walkers.update( local, dt, ride, { clock } );
+			if ( near.cyclists && ( near.cyclists.group.visible = near.walkers.group.visible ) ) near.cyclists.update( local, dt, ride, clock );
 
 		}
 

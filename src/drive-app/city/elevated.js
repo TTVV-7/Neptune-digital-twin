@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Group, MeshLambertMaterial } from 'three';
 import { Copies, Solid } from './district.js';
 import { whole } from './slices.js';
+import { GUIDEWAYS, guidewayParts } from './guideway.js';
 
 // The railways that run over the streets on a steel structure, as New York's El and Chicago's L do: place.js
 // brings where their tracks run, their platforms and how many storeys up (city.el), and this works out the
@@ -24,6 +25,8 @@ const RISE = 1.05;	// a platform over its rails
 const STYLES = {
 	newyork: { steel: 0x64796f, dark: 0x4a5a52, roof: 0x3c5245, wall: 0xc9c6b4, train: 0xc4cacd, cars: 6 },
 	chicago: { steel: 0x8c8674, dark: 0x6a6557, roof: 0x5c4a3c, wall: 0xc4b99a, train: 0xc9ced1, cars: 4 },
+	// (On concrete, or brick arches: guideway.js.)
+	...GUIDEWAYS,
 };
 
 // ( u: the way along; right of it is ( u.n, - u.e ) )
@@ -216,13 +219,14 @@ export const elevatedRails = plan => ( {
 	tracks: plan.tracks.map( ( { points } ) => [ points.flatMap( p => [ p.e * 10, p.n * 10 ] ), points.map( p => p.h * 10 ) ] ),
 	halls: plan.platforms.map( ( { strip } ) => { const p = strip[ strip.length >> 1 ]; return { line: [ p.e * 10, p.n * 10 ], y: [ p.h * 10 ] }; } ),
 } );
-export const elevatedTrains = plan => { const { train, cars } = STYLES[ plan.style ] ?? STYLES.newyork; return { liveries: [ train ], form: [ [ 'subwayend', false ], ...Array.from( { length: cars - 2 }, () => [ 'subwaycar', false ] ), [ 'subwayend', true ] ], lit: 0.25, name: 'elevated-train' }; };
+export const elevatedTrains = plan => { const { train, trains = [ train ], cars } = STYLES[ plan.style ] ?? STYLES.newyork; return { liveries: trains, form: [ [ 'subwayend', false ], ...Array.from( { length: cars - 2 }, () => [ 'subwaycar', false ] ), [ 'subwayend', true ] ], lit: 0.25, name: 'elevated-train' }; };
 
 // One length of deck: ties, rails, a guard timber and the third rail's cover. Its rails' tops on y = 0, along z.
-let panel = null;
-function deckPanel() {
+// (On a guideway's own floor there are only the rails, on their pads.)
+const panels = {};
+function deckPanel( slab = false ) {
 
-	if ( panel ) return panel;
+	if ( panels[ slab ] ) return panels[ slab ];
 	const position = [], normal = [], color = [], c = new Color();
 	const box = ( x0, x1, y0, y1, z0, z1, hex, ends ) => {
 
@@ -235,11 +239,12 @@ function deckPanel() {
 
 	};
 
-	for ( let k = 0; k < 4; k ++ ) box( - 1.35, 1.35, - 0.38, - 0.16, - 1.01 + k * 0.6, - 0.79 + k * 0.6, k % 2 ? 0x63574a : 0x574c41, true );
+	if ( slab ) for ( const x of [ - 0.92, 0.51 ] ) box( x, x + 0.41, - 0.3, - 0.16, - PANEL / 2, PANEL / 2, 0xa9a69c, false );
+	else for ( let k = 0; k < 4; k ++ ) box( - 1.35, 1.35, - 0.38, - 0.16, - 1.01 + k * 0.6, - 0.79 + k * 0.6, k % 2 ? 0x63574a : 0x574c41, true );
 	for ( const x of [ - 0.75, 0.68 ] ) box( x, x + 0.07, - 0.16, 0, - PANEL / 2, PANEL / 2, 0x7d7468, false );
-	box( 1.12, 1.27, - 0.16, - 0.02, - PANEL / 2, PANEL / 2, 0x6a5d4d, false );
-	box( - 1.34, - 1.12, - 0.02, 0.06, - PANEL / 2, PANEL / 2, 0x9c8a62, false );
-	panel = new BufferGeometry();
+	if ( ! slab ) box( 1.12, 1.27, - 0.16, - 0.02, - PANEL / 2, PANEL / 2, 0x6a5d4d, false );
+	if ( ! slab ) box( - 1.34, - 1.12, - 0.02, 0.06, - PANEL / 2, PANEL / 2, 0x9c8a62, false );
+	const panel = panels[ slab ] = new BufferGeometry();
 	panel.setAttribute( 'position', new BufferAttribute( new Float32Array( position ), 3 ) );
 	panel.setAttribute( 'normal', new BufferAttribute( new Float32Array( normal ), 3 ) );
 	panel.setAttribute( 'color', new BufferAttribute( new Uint8Array( color ), 3, true ) );
@@ -310,7 +315,8 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 
 	};
 
-	for ( const run of plan.runs ) {
+	if ( style.guideway ) yield* guidewayParts( plan, style, EDGE, { solid: () => solid, move: at120, sheet, floor, ground, side, up, latOf, platformBy, posts, count, built, roadsNear, nearestRoad } );
+	else for ( const run of plan.runs ) {
 
 		for ( const [ k, b ] of run.entries() ) {
 
@@ -557,7 +563,7 @@ export function* elevatedParts( plan, at, { built = () => false, roadsNear = () 
 	}
 
 	// The decks.
-	const decks = new Copies( deckPanel(), new MeshLambertMaterial( { vertexColors: true } ), 120 );
+	const decks = new Copies( deckPanel( !! style.guideway ), new MeshLambertMaterial( { vertexColors: true } ), 120 );
 	for ( const { points, long } of plan.tracks ) {
 
 		const many = Math.max( 1, Math.round( long / PANEL ) ), each = long / many;

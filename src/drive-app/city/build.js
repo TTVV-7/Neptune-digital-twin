@@ -19,6 +19,7 @@ import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
+import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
 import { drivesOn } from './driving-side.js';
 import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, LIFTS } from './pavement.js';
@@ -393,7 +394,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => look?.wonder ? wonderMaterial() : landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...ASIA_SIGNS,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...ASIA_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
@@ -750,7 +751,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// just under the lowest street so every street crossing one shows on top.
 	const walks = new Builder();
 	const decks = new Builder();
-	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder() };
+	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
+	const marked = { ...lanePaint( city.origin ), hand };
 	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
 	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
@@ -1058,7 +1060,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const [ surfaceKind = 0, forward = 0, backward = 0, flags = 0, turnsAhead = '', turnsBack = '' ] = ( kind !== 'path' && mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) || [];
 		const bare = flags & 1, quiet = flags & 2, oneway = flags & 16;
 		// (What runs along it, where the city's own records say: street-section.js.)
-		const section = kind === 'path' ? null : sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ), driven = section?.filter( strip => strip.kind === 'lane' || strip.kind === 'bus' );
+		const cycles = kind === 'path' && close && ( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ]?.[ 3 ] ?? 0 ) & 32, laying = [];
+		const section = cycles ? cycleway( width ) : kind === 'path' ? null : sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ), driven = section?.filter( strip => strip.kind === 'lane' || strip.kind === 'bus' );
 		const total = forward + backward;
 		// Its lanes' width, and where the two directions part (m left of the middle).
 		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
@@ -1265,7 +1268,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			// The street's paint: a yellow line down the middle (two, unbroken, on a main street; dashes
 			// on a lesser one) and white dashes between the lanes of the wide ones. Each on the
 			// street's own surface there (its two triangles), a little proud of it.
-			if ( kind !== 'path' && width >= ( highway ? 6 : region?.studs ? 5 : 7 ) && length > 0.5 && ! bare ) {
+			if ( ( cycles || kind !== 'path' && width >= ( highway ? 6 : region?.studs ? 5 : 7 ) ) && length > 0.5 && ! bare ) {
 
 				const dir = b.clone().sub( a ).normalize();
 				const normal = new Vector2( - dir.y, dir.x );
@@ -1394,7 +1397,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				};
 
-				for ( const strip of section ?? [] ) if ( strip.kind === 'bus' ) fill( strip, 'red' ); else if ( strip.kind === 'bike' ) fill( strip, 'green' );
+				for ( const strip of section ?? [] ) if ( strip.kind === 'bus' ) fill( strip, marked.bus ); else if ( strip.kind === 'bike' ) fill( strip, cycles ? marked.path : marked.bike, cycles ? 0.02 : 0.12 );
+				if ( section && close ) laying.push( {
+					from: travelled, length,
+					open: ( off, s ) => ! near.some( j => s > j.s - j.before && s < j.s + j.after ) && ! crossed( a.x + dir.x * s + normal.x * off, a.y + dir.y * s + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 ),
+					spot: ( off, s, up = 0 ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off ); return [ - v.x, surface( 0.5 - off / width, s / length ) + 0.004 + up, v.y ]; },
+				} );
+
 				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
 				if ( width >= ( region ? region.studs ? 5 : 7 : 9 ) ) for ( const j of near ) {
 
@@ -1467,6 +1476,9 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 		}
 
+		// (A bicycle or BUS in its lanes, and the posts beside a bike lane.)
+		if ( laying.length ) layMarks( laying, section, marked, ( ...corners ) => lines.white.quad( ...corners ) );
+
 	}
 
 	// A concrete barrier's shape, foot to top: [ half its width, how far up it ]; and a steel rail on its posts.
@@ -1531,7 +1543,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
-		for ( const colour of [ 'red', 'green' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );
+		for ( const colour of [ 'red', 'green', 'blue', 'brick', 'tar' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );
 		return { onWalk, crossings: plan?.crossings ?? null };
 
 	}

@@ -34,6 +34,7 @@ import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
 import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
+import { buildCyclists } from './cyclists.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
 const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
@@ -172,6 +173,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'cyclists', () => { if ( crowd ) put( 'cyclists', buildCyclists( city, net, at, { built } ) ); } ],
 		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
@@ -184,6 +186,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		group.removeFromParent();
 		made.shops?.dispose();
 		made.walkers?.dispose();
+		made.cyclists?.dispose();
 		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
 		group.traverse( o => o.isInstancedMesh || o.isBatchedMesh ? o.dispose() : o.geometry?.dispose() );
 
