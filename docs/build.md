@@ -225,6 +225,9 @@ aren't held to `BUILD_FREE_DAILY`. Keep `src/build-plans.js`'s `LIMITS.supporter
 
 ## Our own Vancouver and Surrey
 
+**Vancouver is on trial:** its map opens only for a page whose address says `?map=own` (`trial` in
+`src/vancouver/frame.js`); without it a Vancouver site opens as it did before. Surrey's is on for everyone.
+
 Inside Vancouver or Surrey the editor opens on our own 3D model, with Google's a button away: buried
 utilities, street classes and the cities' pavement standards are in it, and in Surrey the rules by
 class of street. [vancouver.md](vancouver.md) and [surrey.md](surrey.md) have all of it.

@@ -1,5 +1,8 @@
 # World Drive Build's own Vancouver
 
+**On trial:** for now it opens only for a page whose address says `?map=own`. Drop `trial` from
+Vancouver in `src/vancouver/frame.js` to turn it on for everyone.
+
 Inside Vancouver, World Drive Build opens on **our own 3D model** rather than Google's photo map:
 the ground, buildings, trees, streets, bridges and what's buried, for Vancouver, Burnaby, New
 Westminster and the North Shore as far as the map goes (`BOUNDS` in `scripts/vancouver/frame.py`).

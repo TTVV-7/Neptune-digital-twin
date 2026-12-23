@@ -12,13 +12,20 @@ import { mapAt } from './vancouver/frame.js';
 const KEY = 'world-drive-build.map';
 const POSE_KEY = 'world-drive-build.map-pose';
 
-// Which of our own maps has this page's site (vancouver/frame.js's MAPS), and whether one does.
-export const OWN_MAP = BUILD_APP ? mapAt( SITE ) : null;
+// Which of our own maps has this page's site (vancouver/frame.js's MAPS), and whether one does. One on
+// trial is there only for a page whose address asks for it.
+export const OWN_MAP = BUILD_APP ? offered( mapAt( SITE ) ) : null;
 export const OWN_COVERS = OWN_MAP !== null;
 // 'own' or 'google': what this page is to open on.
 export const MAP = OWN_COVERS ? chosen() : 'google';
 // What it did open on, once main.js has: ours, too, if Google's was wanted and couldn't be had.
 export const inUse = { own: false };
+
+function offered( map ) {
+
+	return map?.trial && new URL( window.location.href ).searchParams.get( 'map' ) !== 'own' ? null : map;
+
+}
 
 function chosen() {
 

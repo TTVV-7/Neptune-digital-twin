@@ -13,6 +13,8 @@ const LIDAR = { text: 'Lidar: Natural Resources Canada', href: 'https://open.can
 const OPEN_MAP = { text: '© OpenStreetMap contributors', href: 'https://www.openstreetmap.org/copyright' };
 export const MAPS = {
 	vancouver: {
+		// Still being worked on: only a page whose address says ?map=own opens on it. Drop this to turn it on.
+		trial: true,
 		name: 'Vancouver', base: '/vancouver/', lat0: 49.26, lon0: - 123.1, bounds: [ 49.195, - 123.28, 49.345, - 122.89 ],
 		without: [ 'stormforced', 'service' ],
 		credits: [

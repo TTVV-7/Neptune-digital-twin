@@ -9,6 +9,7 @@ import {
 	LineSegments,
 	LinearFilter,
 	LinearMipmapLinearFilter,
+	Matrix4,
 	Mesh,
 	MeshLambertMaterial,
 	NearestFilter,
@@ -66,6 +67,8 @@ export class OwnMap extends EventDispatcher {
 		this.group = new Group();
 		this.map = map;
 		this.group.name = `our own ${ map.name }`;
+		// (As 3d-tiles-renderer's group has: flatten.js presses the ground through it.)
+		this.group.matrixWorldInverse = new Matrix4();
 		this.root = null;
 		this.visibleTiles = new Set();
 		this.activeTiles = new Set();
@@ -109,6 +112,7 @@ export class OwnMap extends EventDispatcher {
 		// (+X west, +Z north: geo.js.)
 		this.group.position.set( this.site.x, - level, - this.site.y );
 		this.group.updateMatrixWorld( true );
+		this.group.matrixWorldInverse.copy( this.group.matrixWorld ).invert();
 		this.root = { own: true };
 		this.dispatchEvent( { type: 'load-root-tileset' } );
 		this.loadFar();
