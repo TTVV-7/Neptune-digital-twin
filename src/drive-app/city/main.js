@@ -36,6 +36,7 @@ import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
+import { indian } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
 import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
@@ -313,7 +314,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let skyline = null, farLand = null;
+let skyline = null, farLand = null, skylineOff = false;
 let outskirts = null, outskirtProps = null, outskirtModels = null, outskirtCrowd = null, hillsFor = null;
 const grounds = () => city ? ( outskirts ? [ city.colliders, ...outskirts.colliders() ] : [ city.colliders ] ) : [];
 const models = new ModelManager( { getGround: grounds, renderer } );
@@ -1329,7 +1330,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
@@ -1444,13 +1445,17 @@ async function openCity( id, { hold = false } = {} ) {
 				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
-				// Plain blocks for the buildings past where the real ones are drawn: on trial, only with ?skyline=1.
-				if ( new URLSearchParams( location.search ).get( 'skyline' ) === '1' ) {
+				// Plain blocks for the buildings past where the real ones are drawn, near the places with a file of them
+				// ready (skyline-files.js). ?skyline=0 leaves them out; ?skyline=1 has them anywhere on a computer, from
+				// the map's own building tiles, megabytes a player isn't asked to load.
+				const [ lat0, lon0 ] = data.origin, asked = new URLSearchParams( location.search ).get( 'skyline' );
+				const farBlocks = asked === '0' || lastPage.kills ? null : readySkyline( { lat0, lon0, small: touch } );
+				if ( farBlocks || asked === '1' && ! touch ) {
 
-					const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
+					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
-						// (From its ready file. Anywhere else, a computer reads the map's own building tiles, megabytes a phone isn't asked to.)
-						ask: readySkyline( { lat0, lon0, small: touch } ) ?? ( touch ? async () => ( { blocks: new Float32Array( 0 ), bytes: 0 } ) : square => askBlocks( { ...square, lat0, lon0, cos } ) ),
+						ready: them => arrivals.ready( them, async () => true, { shadersOnly: true } ),
+						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ),
 						ground( east, north ) {
 
 							if ( ! farLand ) return null;
@@ -1459,7 +1464,7 @@ async function openCity( id, { hold = false } = {} ) {
 							return own ?? Math.max( 0, heights[ Math.max( 0, Math.min( rows - 1, Math.round( ( top - north ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( east - west ) / spacing ) ) ) ] );
 
 						} } );
-					closing.set( 0.68, skyline.reach / DRAW_RANGE );
+					showSkyline( ! skylineOff );
 
 				}
 
@@ -1875,6 +1880,17 @@ const drawTo = ( near, far ) => {
 	fogBase.far = scene.fog.far = far;
 
 };
+// The far city's plain blocks (skyline.js), with the haze that lets them be seen.
+function showSkyline( on ) {
+
+	skylineOff = ! on;
+	if ( ! skyline ) return;
+	skyline.off = skylineOff;
+	if ( on ) closing.set( 0.68, skyline.reach / DRAW_RANGE );
+	else closing.set( 1, 1 );
+
+}
+
 const showGrass = on => { if ( city?.grass ) city.grass.mesh.visible = on; };
 const COMPUTER_STEPS = [
 	{ name: 'pixels', down: () => resize( 1.25 ) },
@@ -1898,6 +1914,7 @@ const COMPUTER_STEPS = [
 		lights.sun.shadow.intensity = 0;
 
 	} },
+	{ name: 'skyline', down: () => showSkyline( false ) },
 	{ name: 'range', down: () => drawTo( 450, Math.min( DRAW_RANGE, 1200 ) ) },
 	// The towers' long shade (shade.js), last: it's cheap, and does the most for the look.
 	{ name: 'shade', down: () => shade.lighter() },
@@ -1906,6 +1923,7 @@ const PHONE_STEPS = [
 	{ name: 'sharp', down: () => resize( 1.5 ), up: () => resize( 2 ) },
 	{ name: 'pixels', down: () => resize( 1.25 ), up: () => resize( 1.5 ) },
 	{ name: 'grass', down: () => showGrass( false ), up: () => showGrass( true ) },
+	{ name: 'skyline', down: () => showSkyline( false ), up: () => showSkyline( true ) },
 	{ name: 'range', down: () => drawTo( 300, 750 ), up: () => drawTo( 450, 1100 ) },
 	{ name: 'plain', down: () => resize( 1 ), up: () => resize( 1.25 ) },
 ];
@@ -2185,7 +2203,7 @@ renderer.setAnimationLoop( time => {
 	const here = game.here();
 	guard( 'arrivals', () => arrivals.tick( view.opening || !! window.cityLoad?.active ) );
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
-	guard( 'skyline', () => { if ( ! skyline ) return; closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
+	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
 	guard( 'metro', () => {

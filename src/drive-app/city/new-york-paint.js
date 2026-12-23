@@ -21,6 +21,9 @@ export const PICTURES = {
 	ply: [ 512, 480, 256, 128 ], under: [ 512, 608, 128, 64 ], paper: [ 640, 608, 64, 64 ], bills: [ 768, 480, 256, 128 ],
 	walk: [ 704, 608, 64, 64 ], hand: [ 768, 608, 64, 64 ], mesh: [ 832, 608, 64, 64 ], granite: [ 896, 608, 64, 64 ], card: [ 960, 608, 64, 64 ],
 	soot: [ 0, 672, 256, 64 ],
+	// (Tokyo's, tokyo-kit.js: the tall ones lie on their side, their top to the left.)
+	...Object.fromEntries( [ 0, 1, 2, 3 ].map( i => [ `nobori${ i }`, [ 256 + i * 192, 672, 192, 64 ] ] ) ), nobori4: [ 640, 960, 192, 64 ],
+	tomare: [ 0, 960, 64, 64 ], denchu0: [ 64, 960, 160, 64 ], denchu1: [ 224, 960, 160, 64 ], chika: [ 384, 960, 256, 64 ],
 	// (The posters again, in French, for Paris.)
 	...Object.fromEntries( [ 0, 1, 2, 3, 4, 5, 6, 7 ].map( i => [ `affiche${ i }`, [ i * 128, 736, 128, 224 ] ] ) ),
 };
@@ -96,6 +99,13 @@ const POSTERS = [
 ];
 const AFFICHES = [ [ 'CE SOIR', 'AU THÉÂTRE' ], [ 'LISEZ', 'UN LIVRE' ], [ 'OUVERT', 'LA NUIT' ], [ 'SUR', 'LA SEINE' ], [ 'PLANTEZ', 'UN ARBRE' ], [ 'SOUPE', 'CHAUDE' ], [ 'BUVEZ', 'DE L’EAU' ], [ 'DANSE', 'TOUT L’ÉTÉ' ] ];
 
+const MINCHO = '"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", "Noto Sans JP", Meiryo, sans-serif';
+// Tokyo's banners and the adverts on its poles: [ ground, ink, edge, words ].
+const SIDEWAYS = {
+	nobori0: [ '#d3231f', '#ffffff', '#f7d23a', 'ラーメン' ], nobori1: [ '#f4c81c', '#c3221f', '#c3221f', '大売出し' ], nobori2: [ '#1f4f9c', '#ffffff', '#ffffff', '営業中' ], nobori3: [ '#f6f3ea', '#1d1d1b', '#d3231f', '手打そば' ],
+	nobori4: [ '#2f7d4b', '#ffffff', '#f7d23a', 'お弁当' ], denchu0: [ '#ffffff', '#1c5aa8', '#1c5aa8', '歯科医院' ], denchu1: [ '#1d7a4c', '#ffffff', '#ffffff', '質この先' ],
+};
+
 function draw( c, name, w, h ) {
 
 	const fill = ( colour, x = 0, y = 0, a = w, b = h ) => { c.fillStyle = colour; c.fillRect( x, y, a, b ); };
@@ -120,6 +130,27 @@ function draw( c, name, w, h ) {
 		if ( picture === 'record' ) { disc( '#141414', m, y, 44 ); disc( '#2c2c2c', m, y, 34 ); disc( '#141414', m, y, 28 ); disc( second, m, y, 14 ); disc( '#141414', m, y, 3 ); }
 		c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
 		lines.forEach( ( line, i ) => { c.font = `800 ${ Math.min( 34, 190 / line.length ) }px Arial, "Liberation Sans", sans-serif`; c.fillText( line, m, h * 0.74 + i * 30 - ( lines.length - 2 ) * 12 ); } );
+
+	} else if ( /^(nobori|denchu)/.test( name ) ) {
+
+		// A word down it, a letter under another: the picture's top is its left.
+		const [ ground, ink, edge, words ] = SIDEWAYS[ name ], step = w / ( words.length + 0.5 );
+		fill( ground ); fill( edge, 0, 0, w, 5 ); fill( edge, 0, h - 5, w, 5 ); fill( edge, 0, 0, 7, h ); fill( edge, w - 7, 0, 7, h );
+		c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 ${ Math.min( 50, Math.floor( step * 1.04 ) ) }px ${ MINCHO }`;
+		[ ...words ].forEach( ( ch, i ) => { c.save(); c.translate( step * ( i + 0.75 ), h / 2 ); c.rotate( - Math.PI / 2 ); c.fillText( ch === 'ー' ? '｜' : ch, 0, 1 ); c.restore(); } );
+
+	} else if ( name === 'tomare' ) {
+
+		fill( '#c3221f' );
+		c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 13px ${ MINCHO }`; c.fillText( '止まれ', w / 2, h * 0.25 );
+		c.font = '700 8px Arial, "Liberation Sans", sans-serif'; c.fillText( 'STOP', w / 2, h * 0.43 );
+
+	} else if ( name === 'chika' ) {
+
+		fill( '#1b4fa0' ); fill( '#ffffff', 0, h - 7, w, 3 );
+		c.fillStyle = '#fff'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `900 34px ${ MINCHO }`; c.fillText( '地下鉄', 14, h * 0.46 );
+		c.font = '700 22px Arial, "Liberation Sans", sans-serif'; c.fillText( 'Subway', 122, h * 0.48 );
+		fill( '#f2c21a', 206, 12, 38, 38 ); c.fillStyle = '#1d1d1b'; c.textAlign = 'center'; c.fillText( 'A3', 225, h * 0.5 );
 
 	} else if ( name === 'magazines' || name === 'snacks' ) {
 

@@ -1,4 +1,4 @@
-import { Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
+import { Box3, CanvasTexture, CircleGeometry, Color, ConeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SphereGeometry, SRGBColorSpace, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { box, cylinder } from './hardware.js';
@@ -212,6 +212,12 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 		setWorld,
 		update,
 		colliders,
+		// Its model now, or null (moon-base.js: for its shadow).
+		get model() {
+
+			return built?.model ?? null;
+
+		},
 		// Built now (the tests).
 		get built() {
 
@@ -226,6 +232,51 @@ export function createHomeGarage( { bodyOf, owned = () => new Set(), name = () =
 
 		},
 	};
+
+}
+
+// The shed's inside as its lamps light it: whatever's in it (walls, floor, bench) glows warm, brightest
+// by the roof, so the open door reads as a lit room from across the yard. (The Moon's sun and its
+// shadow light everything else: by those alone it was a black hole.) A sum in the shader, by where the
+// point is in the shed, so it costs no light.
+function lampLit( model ) {
+
+	const shedView = { value: new Matrix4() };
+	const inverse = new Matrix4();
+	const lit = new Map();
+	model.traverse( child => {
+
+		if ( ! child.isMesh || ! child.material.isMeshStandardMaterial ) return;
+		if ( ! lit.has( child.material ) ) {
+
+			const material = child.material.clone();
+			lit.set( child.material, material );
+			material.onBeforeCompile = shader => {
+
+				shader.uniforms.shedView = shedView;
+				shader.fragmentShader = shader.fragmentShader
+					.replace( '#include <common>', '#include <common>\nuniform mat4 shedView;' )
+					.replace( '#include <opaque_fragment>', `
+						vec3 inShed = ( shedView * vec4( - vViewPosition, 1.0 ) ).xyz;
+						vec3 shedEdge = smoothstep( vec3( 0.02 ), vec3( 0.12 ), vec3( ${ ( W / 2 - T ).toFixed( 2 ) } + 0.14, ${ H.toFixed( 2 ) } + 0.02, ${ ( D / 2 - T ).toFixed( 2 ) } + 0.14 ) - abs( inShed ) );
+						float byLamp = mix( 0.42, 1.25, clamp( inShed.y / ${ H.toFixed( 2 ) }, 0.0, 1.0 ) );
+						outgoingLight += ( diffuseColor.rgb * 2.4 + 0.16 ) * vec3( 1.0, 0.72, 0.42 ) * byLamp * shedEdge.x * shedEdge.y * shedEdge.z;
+						#include <opaque_fragment>
+					` );
+
+			};
+			material.customProgramCacheKey = () => 'lamplitshed';
+
+		}
+
+		child.material = lit.get( child.material );
+		child.onBeforeRender = ( renderer, scene, camera ) => {
+
+			shedView.value.multiplyMatrices( inverse.copy( model.matrixWorld ).invert(), camera.matrixWorld );
+
+		};
+
+	} );
 
 }
 
@@ -307,6 +358,7 @@ export function makeGarage( has, nickname = '', shell = null, art = null ) {
 	// A light inside, so the inside isn't black on the Moon's night side.
 	const lamp = new MeshBasicMaterial( { color: 0xfff4d6 } );
 	if ( ! shell && ! art ) model.add( box( W * 0.6, 0.1, 0.6, lamp, 0, H - 0.08, 0 ) );
+	if ( ! shell ) lampLit( model );
 
 	if ( has.has( 'decor-sign' ) ) {
 

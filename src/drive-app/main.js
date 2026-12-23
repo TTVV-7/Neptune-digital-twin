@@ -1243,6 +1243,10 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		// The gold statue's ride: the one being driven.
 		car: () => state.entry && state.vehicle ? { id: state.vehicle.id, model: state.entry.pivot } : null,
 		onReach: id => reachBase( id ),
+		coins: () => coinsNow() ?? 0,
+		// (For the long shadows its buildings throw, base-ground.js.)
+		sun: () => bodies[ HOME.world ]?.material.uniforms.sun.value ?? null,
+		renderer, garage: () => homeGarage?.model ?? null, phone: phoneScreen,
 	} );
 	moonBase.setWorld( offEarth() ? world : null );
 	// The planet courses (arenas.js, arena-rules.js; docs/world-drive.md "Planet courses"): drift and
@@ -1289,6 +1293,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 			stats.add( 'base', 'next' );
 			coinShop.open();
 			document.querySelector( '#coin-shop .base-part' )?.scrollIntoView();
+
+		},
+		plan: () => state.mode === 'driving' ? moonBase.plan() : null,
+		// Built where its plan stands: bought as in the coin shop, and up it comes (moon-base.js's rise).
+		onBuild: async item => {
+
+			stats.add( 'base', 'build_here' );
+			const here = carOnWorld();
+			const back = here && moonBase.stepBack( here );
+			const { ok, words } = await coinShop.buyNow( item );
+			// (Put back from under it, facing it.)
+			if ( ok && back && state.mode === 'driving' ) {
+
+				driver.speed = 0;
+				driver.moveBy( back.de, back.dn, back.heading );
+
+			}
+
+			if ( ok ) coinPop( `${ item.icon } ${ item.name }!` );
+			if ( words ) screens.toast( words, 5000 );
 
 		},
 	} );
@@ -5697,7 +5721,9 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		lights.sun.position.copy( bodySun ).multiplyScalar( 1000 );
 		if ( ! here.inSky ) return;
 		here.inSky.visible = state.mode !== 'globe' && ! here.inSky.userData.stormHidden;
-		if ( here.inSky.visible ) here.placeInSky( camera, camera.far * 0.6, state.place?.lat ?? 0 );
+		// (By your Moon base the Earth's low over it, and climbs back to its place as you drive off.)
+		const off = moonBase?.away() ?? null;
+		if ( here.inSky.visible ) here.placeInSky( camera, camera.far * 0.6, state.place?.lat ?? 0, off == null ? 0 : 1 - MathUtils.smoothstep( off, 600, 1900 ) );
 
 	}
 
