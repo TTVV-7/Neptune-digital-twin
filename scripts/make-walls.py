@@ -1195,28 +1195,70 @@ def granite( col, rng ):
 
 def brownstone( col, rng ):
 
-	"""A rowhouse a bay wide: brown stone, three tall windows with heavy hoods, a stoop up to the door, a cornice on brackets."""
-	# (Every house has its stoop, so that's the usual ground floor.)
+	"""A rowhouse a bay wide: brown stone, three tall windows with heavy hoods, a cornice on brackets. Its door is a floor up."""
+	# (The steps up to it are real ones: src/drive-app/city/stoops.js. So the ground floor's tile is half as tall again as
+	# the others, 5 m: the garden floor's low barred windows, then the parlour's. BROWN_SILL there is the 1.06 here.)
 	stone, trim = k( 'tbrown', '#efe9e2', pattern = 'render', tint = 1 ), k( 'tbrowntrim', '#ffffff', pattern = 'render', tint = 0.95 )
+	base = k( 'tbrownbase', '#e2dcd4', pattern = 'ashlar', tint = 1 )
 	xs = [ ( 0.36, 0.98 ), ( 1.49, 2.11 ), ( 2.62, 3.24 ) ]
 	if col in ( 'ground', 'entrance' ):
-		o = [ ( a, b, 0.7, 2.5 ) for a, b in xs ]
-		if col == 'ground':
-			o[ 2 ] = ( 2.5, 3.3, 0.55, 2.75 )
-		hole_wall( k( 'tbrownbase', '#e2dcd4', pattern = 'bigstone', tint = 1 ), o )
-		for q in o[ : 2 if col == 'ground' else 3 ]:
-			frame( *q, g[ 'dark' ], g[ 'pane' ], 0.2, 0.06, 1, ( 1.6, ) )
-			rail( q[ 0 ], q[ 1 ], q[ 2 ], q[ 2 ] + 1.5, 0.02, 0.12 )
-		if col == 'ground':
-			C.paint( g[ 'adoor' ], 2.5, 3.3, 0.55, 2.75, - 0.2 )
-			C.paint( g[ 'shopglass' ], 2.62, 2.86, 1.2, 2.3, - 0.19 )
-			C.paint( g[ 'shopglass' ], 2.94, 3.18, 1.2, 2.3, - 0.19 )
-			C.paint( g[ 'shopglass' ], 2.55, 3.25, 2.42, 2.7, - 0.19 )
-			surround( 2.5, 3.3, 0.55, 2.75, trim, 0.14, 0.1, 0.2, 0 )
-			for i in range( 5 ):
-				C.paint( trim, 2.38, 3.42, 0, 0.55 - i * 0.11, 0.3 + i * 0.28 )
-			for x in ( 2.38, 3.42 ):
-				C.paint( g[ 'iron' ], x - 0.02, x + 0.02, 0, 1.4, 1.3 )
+		door = col == 'ground'
+		low = [ ( a, b, 0.22, 0.76 ) for a, b in xs[ : 2 if door else 3 ] ]
+		high = [ ( a, b, 1.26, 2.62 ) for a, b in xs[ : 2 if door else 3 ] ]
+		way = ( 2.5, 3.3, 1.06, 2.74 )
+		hole_wall( stone, low + high + ( [ way ] if door else [] ) )
+		# The garden floor's stone, round its windows.
+		edges = [ 0 ] + [ v for q in low for v in ( q[ 0 ], q[ 1 ] ) ] + [ W ]
+		for a, b in zip( edges[ 0::2 ], edges[ 1::2 ] ):
+			C.paint( base, a, b, 0, 0.98, 0.05 )
+		for q in low:
+			C.paint( base, q[ 0 ], q[ 1 ], 0, 0.22, 0.05 )
+			C.paint( base, q[ 0 ], q[ 1 ], 0.76, 0.98, 0.05 )
+			frame( *q, g[ 'dark' ], g[ 'pane' ], 0.12, 0.05, 2 )
+			rail( q[ 0 ] + 0.03, q[ 1 ] - 0.03, 0.22, 0.76, 0.04, 0.085 )
+			block( q[ 0 ] - 0.06, q[ 1 ] + 0.06, 0.16, 0.22, - 0.1, 0, trim, 'drip' )
+		C.paint( trim, 0, W, 0.96, 1.06, 0.13 )
+		for q in high:
+			frame( *q, g[ 'dark' ], g[ 'pane' ], 0.18, 0.055, 1, ( 1.94, ) )
+			surround( *q, trim, 0.1, 0.06, 0.11, 0.08 )
+			for x in ( q[ 0 ] - 0.13, q[ 1 ] + 0.03 ):
+				C.paint( trim, x, x + 0.1, q[ 3 ] - 0.1, q[ 3 ] + 0.14, 0.14 )
+		if door:
+			# Two leaves with a pane in each, a light over them, and a hood on brackets.
+			frame( 2.5, 3.3, 2.4, 2.74, g[ 'adoor' ], g[ 'pane' ], 0.2, 0.05, 1 )
+			for a, b in ( ( 2.5, 2.895 ), ( 2.905, 3.3 ) ):
+				C.paint( g[ 'adoor' ], a, b, 1.06, 2.4, - 0.2 )
+				C.paint( g[ 'adoor' ], a + 0.07, b - 0.07, 1.16, 1.46, - 0.17 )
+				C.paint( g[ 'dark' ], a + 0.07, b - 0.07, 1.56, 2.3, - 0.19 )
+				C.paint( g[ 'pane' ], a + 0.1, b - 0.1, 1.59, 2.27, - 0.185 )
+			C.paint( g[ 'steel' ], 2.86, 2.885, 1.66, 1.76, - 0.13 )
+			for a, b in ( ( 2.33, 2.5 ), ( 3.3, 3.47 ) ):
+				C.paint( trim, a, b, 1.06, 2.76, 0.1 )
+				C.paint( trim, a - 0.02, b + 0.02, 1.06, 1.24, 0.13 )
+				C.paint( trim, a + 0.02, b - 0.02, 2.56, 2.84, 0.24 )
+			C.paint( trim, 2.33, 3.47, 2.74, 2.86, 0.12 )
+			C.paint( trim, 2.26, 3.54, 2.84, 2.92, 0.3 )
+			C.paint( trim, 2.23, 3.57, 2.92, 2.98, 0.36 )
+		C.paint( trim, 0, W, 3.06, 3.17, 0.1 )
+		return
+	if col == 'noble':
+		# One whose steps were taken away: the door at the sidewalk.
+		o = [ ( a, b, 0.78, 2.42 ) for a, b in xs[ : 2 ] ]
+		hole_wall( stone, o + [ ( 2.5, 3.3, 0, 2.5 ) ] )
+		C.paint( base, 0, 2.38, 0, 0.62, 0.05 )
+		C.paint( base, 3.42, W, 0, 0.62, 0.05 )
+		C.paint( trim, 0, 2.38, 0.6, 0.68, 0.09 )
+		C.paint( trim, 3.42, W, 0.6, 0.68, 0.09 )
+		for q in o:
+			frame( *q, g[ 'dark' ], g[ 'pane' ], 0.18, 0.055, 1, ( 1.6, ) )
+			surround( *q, trim, 0.1, 0.05, 0.1, 0.08 )
+			rail( q[ 0 ] + 0.02, q[ 1 ] - 0.02, 0.8, 2.4, 0.03, 0.1 )
+		C.paint( g[ 'adoor' ], 2.5, 3.3, 0, 2.05, - 0.2 )
+		C.paint( g[ 'dark' ], 2.62, 3.18, 0.9, 1.9, - 0.19 )
+		C.paint( g[ 'pane' ], 2.65, 3.15, 0.93, 1.87, - 0.185 )
+		C.paint( g[ 'adoor' ], 2.62, 3.18, 0.16, 0.7, - 0.17 )
+		frame( 2.5, 3.3, 2.05, 2.5, g[ 'adoor' ], g[ 'pane' ], 0.2, 0.05, 1 )
+		surround( 2.5, 3.3, 0, 2.5, trim, 0.13, 0.1, 0.16, 0 )
 		C.paint( trim, 0, W, 2.98, 3.14, 0.1 )
 		return
 	o = [ ( a, b, 0.62, 2.62 ) for a, b in xs ]
@@ -1433,7 +1475,8 @@ COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
 for style in ( 'haussmann', 'shuttered', 'ornate', 'terrace', 'georgian', 'tenement', 'deco', 'loft', 'japan_flats', 'pale', 'shophouse', 'japan_office',
 	'brick_red', 'brick_brown', 'civic', 'masonry_cream', 'heritage_stone', 'brownstone', 'cast_iron', 'prewar', 'gothic', 'rockefeller', 'theatre' ):
 	COLUMNS[ style ].append( 'top' )
-for style in ( 'haussmann', 'shuttered', 'ornate', 'georgian', 'tenement', 'deco' ):
+# (A brownstone's is its ground floor with the door at the sidewalk, not a balcony.)
+for style in ( 'haussmann', 'shuttered', 'ornate', 'georgian', 'tenement', 'deco', 'brownstone' ):
 	COLUMNS[ style ].append( 'noble' )
 for style in ( 'house_brick', 'house_siding', 'house_stucco' ):
 	COLUMNS[ style ].append( 'garage' )

@@ -2,6 +2,7 @@ import { NIGHT } from './lighting.js';
 import { SURFACE_GLSL } from './surface.js';
 import { REGIONS, regionAt, regionStyles } from './regions.js';
 import { GLASSES } from './walls-names.js';
+import { ESCAPES_TO } from './front-walls.js';
 import {
 	CanvasTexture, Color, DataArrayTexture, DefaultLoadingManager, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial,
 	NoColorSpace, RepeatWrapping, SRGBColorSpace, Vector3,
@@ -39,7 +40,7 @@ const TILES = {
 	haussmann: 'guvetn', mansard: 'guve', shuttered: 'guvetn', ornate: 'guvetn', terrace: 'guvet', georgian: 'guvetn', tenement: 'guvetn', deco: 'guvetn', loft: 'guvet',
 	japan_flats: 'guvet', japan_office: 'guvet', slabs: 'guve', pale: 'guvet', shophouse: 'guvet', house_brick: 'guver', house_japan: 'guve', house_timber: 'guve', chalet: 'guve',
 	glass_fins: 'guve', rough_brick: 'guve',
-	mies: 'guve', piers_glass: 'guve', ribbon: 'guve', white_brick: 'guve', granite: 'guve', brownstone: 'guvet', cast_iron: 'guvet', prewar: 'guvet', gothic: 'guvet', eggcrate: 'guve', rockefeller: 'guvet', theatre: 'guvet',
+	mies: 'guve', piers_glass: 'guve', ribbon: 'guve', white_brick: 'guve', granite: 'guve', brownstone: 'guvetn', cast_iron: 'guvet', prewar: 'guvet', gothic: 'guvet', eggcrate: 'guve', rockefeller: 'guvet', theatre: 'guvet',
 };
 // Metres of wall to a bay, and to a floor, where a style's aren't the usual.
 export const BAYS = { haussmann: 4.9, shuttered: 5, ornate: 4.6, terrace: 5, georgian: 4.8, tenement: 4.2, deco: 4.4, loft: 5.6, japan_flats: 5.4, japan_office: 5, slabs: 5, pale: 5, shophouse: 4.8, chalet: 5, house_timber: 3.9, house_brick: 4.1, house_japan: 3.6,
@@ -55,14 +56,15 @@ const GLASS_LIST = Object.values( GLASSES );
 export const PLAIN = [ 0, 0, 9 ];
 
 // What a wall's third number says (the first is its style's first layer, plus 256 for each floor):
-// a tile to show everywhere (0 up), 6 a big store, 7 a parkade, 9 plain; or, below 0, how its floors are laid out.
+// a tile to show everywhere (0 up), 6 a big store, 7 a parkade, 9 plain; or, below 0, how its floors are laid out
+// (and front-walls.js's ESCAPE_BAY, a bay with a real fire escape down it when it's near).
 export function layoutOf( style, floors ) {
 
 	const tiles = TILES[ style ] ?? '';
 	if ( HOMES.has( style ) ) return style === 'shed' ? - 1 : - 7;
 	if ( floors < 3 || tiles[ 4 ] !== 't' ) return - 1;
 	if ( tiles[ 5 ] !== 'n' ) return - 2;
-	return { haussmann: - 5, tenement: - 4, deco: - 6 }[ style ] ?? - 3;
+	return { haussmann: - 5, tenement: - 4, deco: - 6, brownstone: - 2 }[ style ] ?? - 3;
 
 }
 
@@ -309,9 +311,11 @@ float layer = style, other = - 1.0;
 float ground = 0.0;
 if ( layout_ >= 0.0 ) layer += layout_;
 else {
-	bool homely = layout_ < - 6.5;
+	bool escape = layout_ < - 7.5, homely = layout_ < - 6.5 && ! escape;
 	float topped = layout_ < - 1.5 && ! homely ? 1.0 : 0.0;
-	if ( floorIndex < 0.5 && ! homely ) { layer += kitHash( vec2( bay, building ) ) < 0.2 ? 3.0 : 0.0; ground = 1.0; }
+	// (Its painted fire escape only past where fire-escapes.js's real one ends.)
+	if ( escape ) layer += floorIndex > floors - 1.5 ? 4.0 : kitDist > ${ ESCAPES_TO.toFixed( 1 ) } ? 5.0 : 1.0;
+	else if ( floorIndex < 0.5 && ! homely ) { layer += kitHash( vec2( bay, building ) ) < 0.2 ? 3.0 : 0.0; ground = 1.0; }
 	else if ( topped > 0.5 && floorIndex > floors - 1.5 ) layer += 4.0;
 	else if ( ( layout_ < - 2.5 && ! homely ) && (
 		( layout_ > - 3.5 && floorIndex < 1.5 ) || ( layout_ < - 4.5 && layout_ > - 5.5 && floorIndex > 1.5 && floorIndex < 2.5 )

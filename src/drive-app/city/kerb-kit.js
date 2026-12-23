@@ -68,8 +68,6 @@ function makeKerbKit() {
 			...[ 0, 1 ].flatMap( row => Array.from( { length: 8 }, ( _, i ) => box( 0.22, 0.29, 0.02, [ ...POSTERS, PALE, 0x9fc4d8 ][ ( i * 3 + row * 2 ) % 8 ], - 0.98 + i * 0.28, 1.22 + row * 0.42, - 0.58 ) ) ),
 			...Array.from( { length: 6 }, ( _, i ) => box( 0.3, 0.06 + i % 3 * 0.04, 0.32, i % 2 ? 0xe6e4dc : 0xd2d0c8, - 0.92 + i * 0.37, 0.94, 0.3 ) ),
 			...Array.from( { length: 6 }, ( _, i ) => box( 0.26, 0.34, 0.012, [ ...POSTERS ][ ( i * 5 + 2 ) % 6 ], - 0.92 + i * 0.37, 0.46, 0.505 ) ) ] ),
-		// New York's: an orange and white chimney over a leak in the steam main.
-		steamstack: mergeGeometries( [ rounded( 0.42, 0.08, 0x3a3c3e, 0, 16 ), ...[ 0, 1, 2, 3, 4, 5 ].map( i => rounded( 0.27, 0.42, i % 2 ? 0xf2f0ea : 0xe8641e, 0.08 + i * 0.42, 16 ) ), rounded( 0.25, 0.015, 0x18191a, 2.6, 16 ) ] ),
 	};
 
 }

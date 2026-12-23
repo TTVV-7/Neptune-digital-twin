@@ -1,14 +1,17 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace } from 'three';
 import { FINISH } from './walls-names.js';
+import { RIBBON, WIDE, lowScreens, ribbonPicture, widePicture } from './york-screens.js';
 
 // The big lit screens of the few squares known for them (Times Square, where more people drop in than
 // anywhere else): hung on the mapped buildings' own walls that face a street, with made-up adverts
-// drawn here (nobody's brand), changing every few seconds. Four draw calls in all.
+// drawn here (nobody's brand), changing every few seconds. Four draw calls in all, and three more where
+// the street's lowest floors are a wall of light too ( `low`: york-screens.js's ).
 
 // lat, lon: the middle; reach: how far round it (m) walls carry screens; share: how many of the walls;
-// full: every wall from over the shops up to that height (m), over a square's paving as well as a street.
+// full: every wall from over the shops up to that height (m), over a square's paving as well as a street;
+// low: wide screens, ribbons of words and signs standing out, from the shopfronts' tops to the big ones.
 export const SIGN_PLACES = [
-	{ id: 'times-square', lat: 40.7580, lon: - 73.98555, reach: 300, share: 1, full: 72 },
+	{ id: 'times-square', lat: 40.7580, lon: - 73.98555, reach: 300, share: 1, full: 72, low: true },
 	{ id: 'shibuya', lat: 35.6595, lon: 139.7005, reach: 130, share: 0.7 },
 	{ id: 'dotonbori', lat: 34.66873, lon: 135.50135, reach: 120, share: 0.6 },
 	{ id: 'piccadilly', lat: 51.51, lon: - 0.1347, reach: 55, share: 0.6 },
@@ -232,15 +235,19 @@ function advertPicture( size ) {
 
 // Where the screens hang in a city record: none where it's not one of the places. footprints: build.js's (each
 // building's ring and heights); built( east, north ): in a building; road( east, north, margin ): on a street.
-export function screensIn( data, { footprints, built, road } ) {
+// `shops`: buildShops()'s, whose fronts' tops the lowest start from. The list's `ribbons` and `fins` are york-screens.js's.
+export function screensIn( data, { footprints, built, road, shops = null } ) {
 
 	const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
-	const half = data.size[ 0 ] / 2, screens = [];
+	const half = data.size[ 0 ] / 2, screens = Object.defineProperties( [], { ribbons: { value: [] }, fins: { value: [] } } );
+	const fronts = new Map();
+	for ( const front of shops?.fronts ?? [] ) if ( front.f ) { if ( fronts.has( front.f ) ) fronts.get( front.f ).push( front ); else fronts.set( front.f, [ front ] ); }
 	for ( const place of SIGN_PLACES ) {
 
 		const e = ( place.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( place.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( Math.abs( e ) > half || Math.abs( n ) > half ) continue;
-		for ( const f of footprints ) screens.push( ...f.finish === FINISH.glow ? litPanel( f, e, n, place, footprints ) : f.finish || f.leans ? [] : screensOn( f, e, n, place, built, road ) );
+		for ( const f of footprints ) screens.push( ...f.finish === FINISH.glow ? litPanel( f, e, n, place, footprints ) : f.finish || f.leans ? [] : screensOn( f, e, n, place, built, road, fronts.get( f ), screens ) );
+		if ( place.low ) { apart( [ screens.filter( s => ! s.wideOne ) ], TILES * TILES, 3, 5 ); apart( [ screens.filter( s => s.wideOne ), screens.fins ], WIDE.across * WIDE.down, 2, 3 ); }
 
 	}
 
@@ -253,28 +260,35 @@ export function buildSigns( data, { small = false, ...city } ) {
 
 	const screens = screensIn( data, city );
 	if ( ! screens.length ) return null;
-	const picture = advertPicture( small ? 1024 : 2048 );
 	const group = new Group();
 	group.name = 'signs';
-	const sets = [ 0, 1, 2 ].map( which => {
+	// Lit by themselves, day and night; a little over white, so they glow after dark. (One picture on the
+	// graphics card, however many show it: each has only its own place on it.)
+	const show = ( picture, sets, shape, name = 'signs' ) => {
 
-		const map = new CanvasTexture( picture );
-		map.colorSpace = SRGBColorSpace;
-		map.wrapS = map.wrapT = RepeatWrapping;
-		map.anisotropy = 4;
-		// (Lit by themselves, day and night; a little over white, so they glow after dark.)
-		const mesh = new Mesh( quads( screens.filter( ( _, i ) => i % 3 === which ), 0.45, true ), new MeshBasicMaterial( { map, color: 0xffffff } ) );
-		mesh.name = 'signs';
-		group.add( mesh );
-		return map;
+		const first = Object.assign( new CanvasTexture( picture ), { colorSpace: SRGBColorSpace, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 4 } );
+		return Array.from( { length: sets }, ( _, which ) => {
 
-	} );
-	const frames = new Mesh( boxes( screens ), new MeshStandardMaterial( { color: 0x17181b, roughness: 0.7 } ) );
+			const map = which ? first.clone() : first, mesh = new Mesh( shape( which ), new MeshBasicMaterial( { map } ) );
+			mesh.material.color.setScalar( 1.12 );
+			map.needsUpdate = true;
+			mesh.name = name;
+			group.add( mesh );
+			return map;
+
+		} );
+
+	};
+	const { ribbons, fins } = screens, big = screens.filter( s => ! s.wideOne ), wide = screens.filter( s => s.wideOne );
+	const sets = show( advertPicture( small ? 1024 : 2048 ), 3, which => quads( big.filter( ( _, i ) => i % 3 === which ), 0.45 ) );
+	const wides = ! wide.length ? [] : show( widePicture( small ? 512 : 1024 ), 2, which => quads( [ ...wide.filter( ( _, i ) => i % 2 === which ), ...finFaces( fins.filter( ( _, i ) => i % 2 === which ) ) ], 0.45, WIDE ) );
+	const words = ! ribbons.length ? [] : show( ribbonPicture(), 1, () => quads( ribbons, 0.45, RIBBON ) );
+	const frames = new Mesh( boxes( [ ...screens, ...ribbons ], fins ), new MeshStandardMaterial( { color: 0x17181b, roughness: 0.7 } ) );
 	frames.name = 'sign-frames';
 	group.add( frames );
 	return {
 		group, count: screens.length,
-		// Each set steps on to its next advert in turn.
+		// Each set steps on to its next advert in turn; the wide ones drift a little as they show, and the words run along.
 		update( seconds ) {
 
 			sets.forEach( ( map, i ) => {
@@ -283,6 +297,13 @@ export function buildSigns( data, { small = false, ...city } ) {
 				map.offset.set( step % TILES / TILES, - Math.floor( step / TILES ) % TILES / TILES );
 
 			} );
+			wides.forEach( ( map, i ) => {
+
+				const at = ( seconds + i * 3.1 ) / 6, step = Math.floor( at ) + i * 3, drift = ( at % 1 - 0.5 ) * 0.07;
+				map.offset.set( ( step % WIDE.across + drift ) / WIDE.across, - Math.floor( step / WIDE.across ) % WIDE.down / WIDE.down );
+
+			} );
+			if ( words.length ) words[ 0 ].offset.x = seconds * 0.075 % 1;
 
 		},
 	};
@@ -290,29 +311,64 @@ export function buildSigns( data, { small = false, ...city } ) {
 }
 
 // The screens on one building's walls: { x, y (its middle, m), ux, uy (along), nx, ny (out), wide, low, high, tile }.
-function screensOn( f, e, n, place, built, road ) {
+// (`fronts`: the shops along its foot; `also` is given what hangs lower: york-screens.js.)
+function screensOn( f, e, n, place, built, road, fronts = [], also = null ) {
 
 	// (A tower's upper part has its own from where it begins; the street's have shops under them.)
-	const out = [], ring = f.p, ground = f.foot ?? 0, base = f.low ?? ground, tall = f.top, first = base > ground ? base + 1.4 : base + 5.5;
+	const out = [], ring = f.p, ground = f.foot ?? 0, base = f.low ?? ground, tall = f.top, above = base > ground ? base + 1.4 : base + 5.5;
 	if ( ! ( tall - base > 7 ) || Math.hypot( ring[ 0 ].x - e, ring[ 0 ].y - n ) > place.reach + 60 ) return out;
-	for ( let i = 0; i < ring.length; i ++ ) {
+	const looks = ring.map( ( a, i ) => {
 
-		const a = ring[ i ], b = ring[ ( i + 1 ) % ring.length ], long = Math.hypot( b.x - a.x, b.y - a.y );
+		const b = ring[ ( i + 1 ) % ring.length ], long = Math.hypot( b.x - a.x, b.y - a.y );
 		const mx = ( a.x + b.x ) / 2, my = ( a.y + b.y ) / 2;
-		if ( long < 7 || Math.hypot( mx - e, my - n ) > place.reach ) continue;
+		if ( long < 7 || Math.hypot( mx - e, my - n ) > place.reach ) return null;
 		const ux = ( b.x - a.x ) / long, uy = ( b.y - a.y ) / long;
 		// Which side's outside, and whether it looks onto a street and not another wall.
 		let nx = uy, ny = - ux;
 		if ( built( mx + nx * 0.7, my + ny * 0.7 ) ) { nx = - nx; ny = - ny; }
-		if ( [ 0.7, 5, 9 ].some( d => built( mx + nx * d, my + ny * d ) ) || ! ( place.full ? [ 6, 12, 18, 26, 34 ] : [ 6, 12, 18 ] ).some( d => road( mx + nx * d, my + ny * d, 0.5 ) ) ) continue;
+		const street = ( place.full ? [ 6, 12, 18, 26, 34 ] : [ 6, 12, 18 ] ).find( d => road( mx + nx * d, my + ny * d, 0.5 ) );
+		if ( [ 0.7, 5, 9 ].some( d => built( mx + nx * d, my + ny * d ) ) || ! street ) return null;
 		// (A wall's own number: the same screens there every time.)
 		const seed = Math.abs( Math.round( mx * 7.3 ) * 31 + Math.round( my * 5.1 ) * 17 );
-		if ( seed % 100 >= place.share * 100 ) continue;
+		return seed % 100 >= place.share * 100 ? null : { a, long, ux, uy, nx, ny, seed, mx, my };
+
+	} );
+	for ( const [ i, wall ] of looks.entries() ) {
+
+		if ( ! wall ) continue;
+		const { ux, uy, nx, ny, seed } = wall;
+		let { a, long } = wall, first = above, most = place.full ? 6 : 3;
+		if ( place.low && also && base <= ground + 0.5 ) {
+
+			// ( Its shops' tops, where it has them; a side street has less of it than the avenues and the square. )
+			let from = 0, theatre = false;
+			for ( const { at: [ x, y ], out: o, top, type } of fronts ) if ( o[ 0 ] * nx + o[ 1 ] * ny > 0.9 && Math.abs( ( x - a.x ) * nx + ( y - a.y ) * ny ) < 1.5 && ( x - a.x ) * ux + ( y - a.y ) * uy > 0 && ( x - a.x ) * ux + ( y - a.y ) * uy < long ) { from = Math.max( from, top ); theatre ||= type === 'theatre'; }
+			// ( Round a corner that turns outward, the next wall's start where this one's end. )
+			const joins = [ looks.at( i - 1 ), looks[ ( i + 1 ) % ring.length ] ].map( ( next, end ) => !! next && ( end ? 1 : - 1 ) * ( next.nx * ux + next.ny * uy ) > 0.3 );
+			// ( Down a side street they come round the corner from the avenue and stop: the theatres' lights take
+			// over from there, with a painted board here and there. )
+			const side = Math.abs( ny ) > 0.8;
+			if ( side ) {
+
+				const [ start, end ] = [ looks.at( i - 1 ), looks[ ( i + 1 ) % ring.length ] ].map( ( next, k ) => joins[ k ] && Math.abs( next.ny ) < 0.8 );
+				if ( ! start && ! end ) { if ( seed % 3 ) continue; first = ground + Math.max( from, 5 ) + 3; most = 1; }
+				else if ( long > ROUND + 6 && start !== end ) { if ( end ) a = { x: a.x + ux * ( long - ROUND ), y: a.y + uy * ( long - ROUND ) }; long = ROUND; joins[ end ? 0 : 1 ] = false; }
+
+			}
+			if ( most > 1 ) {
+
+				const low = lowScreens( { ...wall, a, long, foot: ground, tall, from: from || 5, ends: joins, quiet: theatre || side } );
+				if ( ! theatre ) { out.push( ...low.screens ); also.ribbons.push( ...low.ribbons ); first = ground + low.next + 0.4; }
+				also.fins.push( ...low.fins );
+
+			}
+
+		}
 		const across = Math.max( 1, Math.round( long / ( place.full ? 26 : 22 ) ) ), room = long / across;
 		for ( let k = 0; k < across; k ++ ) {
 
 			let low = first;
-			for ( let level = 0; level < ( place.full ? 6 : 3 ); level ++ ) {
+			for ( let level = 0; level < most; level ++ ) {
 
 				const pick = ( seed + k * 13 + level * 29 ) % 97;
 				const wide = Math.min( room - 1.2, place.full ? 26 : 20 ), high = Math.min( wide * [ 0.6, 1, 0.8, 1.35 ][ pick % 4 ], place.full ? 30 : 24, tall - low - 1 );
@@ -330,6 +386,27 @@ function screensOn( f, e, n, place, built, road ) {
 	}
 
 	return out;
+
+}
+
+// How far round a corner they go, down a side street (m).
+const ROUND = 32;
+
+// Gives each its advert, so that no two alike hang near one another: `kinds` pictures in `sets` meshes, which
+// take a list's in turn, each set `ahead` further on than the last (buildSigns).
+function apart( lists, kinds, sets, ahead ) {
+
+	const hung = [];
+	for ( const list of lists ) for ( const [ i, s ] of list.entries() ) {
+
+		const nearest = new Array( kinds ).fill( Infinity );
+		for ( const { x, y, low, kind } of hung ) { const d = ( x - s.x ) ** 2 + ( y - s.y ) ** 2 + ( low - s.low ) ** 2 * 2; if ( d < nearest[ kind ] ) nearest[ kind ] = d; }
+		let kind = s.tile % kinds;
+		for ( let k = 1; k < kinds; k ++ ) { const at = ( s.tile + k ) % kinds; if ( nearest[ at ] > nearest[ kind ] ) kind = at; }
+		hung.push( { x: s.x, y: s.y, low: s.low, kind } );
+		s.tile = ( ( kind - i % sets * ahead ) % kinds + kinds ) % kinds;
+
+	}
 
 }
 
@@ -363,8 +440,21 @@ function holds( ring, { x, y } ) {
 
 }
 
-// A flat panel for each screen, `off` m out from its wall, each showing its own tile of the picture.
-function quads( screens, off ) {
+// The two sides of each sign standing out from a wall: a wide advert each, turned on its end.
+function finFaces( fins ) {
+
+	return fins.flatMap( ( { x, y, ux, uy, nx, ny, low, high, reach, tile } ) => [ - 1, 1 ].map( side => ( {
+		x: x + nx * ( 0.7 + reach / 2 ) + ux * side * ( FIN - 0.45 ), y: y + ny * ( 0.7 + reach / 2 ) + uy * side * ( FIN - 0.45 ),
+		ux: nx, uy: ny, nx: ux * side, ny: uy * side, wide: reach, low, high, tile, onEnd: true,
+	} ) ) );
+
+}
+// Half how thick one is (m).
+const FIN = 0.24;
+
+// A flat panel for each screen, `off` m out from its wall, each showing its own tile of the picture:
+// `grid`: its tiles across and down, or a ribbon's rows, which run on along it.
+function quads( screens, off, grid = { across: TILES, down: TILES } ) {
 
 	const position = [], uv = [], normal = [];
 	for ( const s of screens ) {
@@ -374,16 +464,23 @@ function quads( screens, off ) {
 		const x = s.x + s.nx * off, y = s.y + s.ny * off, top = s.low + s.high;
 		const L = [ x - hx, y - hy ], R = [ x + hx, y + hy ];
 		const corners = [ [ L, s.low ], [ R, s.low ], [ R, top ], [ L, s.low ], [ R, top ], [ L, top ] ];
-		const u0 = s.tile % TILES / TILES, v0 = 1 - ( Math.floor( s.tile / TILES ) + 1 ) / TILES;
-		// (The advert's cut to the screen's shape, not stretched much.)
-		const shape = s.wide / s.high, cu = Math.min( 1, Math.max( 0.8, shape ) ), cv = Math.min( 1, Math.max( 0.62, 1 / shape ) );
 		const us = [ 0, 1, 1, 0, 1, 0 ], vs = [ 0, 0, 1, 0, 1, 1 ];
+		// (The advert's cut to the screen's shape, not stretched much.)
+		const across = grid.across ?? 1, down = grid.down ?? grid.rows, wide = down / across, shape = ( s.onEnd ? s.high / s.wide : s.wide / s.high ) / wide;
+		const cu = Math.min( 1, Math.max( grid === WIDE ? 0.55 : 0.8, shape ) ), cv = Math.min( 1, Math.max( 0.62, 1 / shape ) ), kept = grid === WIDE ? 0.91 : 0.98;
+		const u0 = s.tile % across / across, v0 = 1 - ( Math.floor( s.tile / across ) % down + 1 ) / down;
 		corners.forEach( ( [ p, h ], i ) => {
 
 			// (East is -x and north is z, as for the whole city.)
 			position.push( - p[ 0 ], h, p[ 1 ] );
 			normal.push( - s.nx, 0, s.ny );
-			uv.push( u0 + ( 0.5 + ( us[ i ] - 0.5 ) * cu * 0.98 ) / TILES, v0 + ( 0.5 + ( vs[ i ] - 0.5 ) * cv * 0.98 ) / TILES );
+			if ( grid.rows ) uv.push( us[ i ] * s.wide / s.high / grid.shape + s.x * 0.013, 1 - ( s.row + 0.98 - vs[ i ] * 0.96 ) / grid.rows );
+			else {
+
+				const [ u, v ] = s.onEnd ? [ vs[ i ], 1 - us[ i ] ] : [ us[ i ], vs[ i ] ];
+				uv.push( u0 + ( 0.5 + ( u - 0.5 ) * cu * kept ) / across, v0 + ( 0.5 + ( v - 0.5 ) * cv * 0.98 ) / down );
+
+			}
 
 		} );
 
@@ -398,7 +495,7 @@ function quads( screens, off ) {
 }
 
 // The dark box each screen's face stands on: its four edges (the face covers the front, the wall the back).
-function boxes( screens ) {
+function boxes( screens, fins = [] ) {
 
 	const position = [], normal = [];
 	const face = ( a, b, c, d, n ) => { for ( const p of [ a, b, c, a, c, d ] ) { position.push( ...p ); normal.push( ...n ); } };
@@ -412,6 +509,25 @@ function boxes( screens ) {
 		face( at( - w, o, lo ), at( - w, 0, lo ), at( w, 0, lo ), at( w, o, lo ), [ 0, - 1, 0 ] );
 		face( at( w, o, lo ), at( w, 0, lo ), at( w, 0, hi ), at( w, o, hi ), [ - ax, 0, ay ] );
 		face( at( - w, 0, lo ), at( - w, o, lo ), at( - w, o, hi ), at( - w, 0, hi ), [ ax, 0, - ay ] );
+
+	}
+
+	// ( Those standing out from it: a box round, the faces on its two sides, and two arms back to the wall. )
+	for ( const s of fins ) {
+
+		const at = ( along, out, h ) => [ - ( s.x + s.ux * along + s.nx * out ), h, s.y + s.uy * along + s.ny * out ];
+		const box = ( t, o0, o1, lo, hi ) => {
+
+			const flip = s.ux * s.ny - s.uy * s.nx < 0 ? 1 : - 1, w = t * flip;
+			face( at( - w, o1, lo ), at( w, o1, lo ), at( w, o1, hi ), at( - w, o1, hi ), [ - s.nx, 0, s.ny ] );
+			face( at( w, o1, lo ), at( w, o0, lo ), at( w, o0, hi ), at( w, o1, hi ), [ - s.ux * flip, 0, s.uy * flip ] );
+			face( at( - w, o0, lo ), at( - w, o1, lo ), at( - w, o1, hi ), at( - w, o0, hi ), [ s.ux * flip, 0, - s.uy * flip ] );
+			face( at( - w, o0, hi ), at( - w, o1, hi ), at( w, o1, hi ), at( w, o0, hi ), [ 0, 1, 0 ] );
+			face( at( - w, o1, lo ), at( - w, o0, lo ), at( w, o0, lo ), at( w, o1, lo ), [ 0, - 1, 0 ] );
+
+		};
+		box( FIN - 0.03, 0.55, 0.85 + s.reach, s.low - 0.15, s.low + s.high + 0.15 );
+		for ( const h of [ s.low + s.high * 0.15, s.low + s.high * 0.85 ] ) box( 0.07, 0, 0.6, h, h + 0.14 );
 
 	}
 

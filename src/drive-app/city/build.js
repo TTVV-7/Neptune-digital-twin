@@ -2,12 +2,15 @@ import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
+import { FRONTS, frontPlan } from './front-walls.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, shoreline } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, walkMaterial } from './ground-materials.js';
-import { buildPavement, builtUp, groundLook, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
+import { linesOf, sectionOf } from './street-section.js';
+import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
+import { layPlazas, plazaTest } from './plazas.js';
 import {
 	BufferAttribute,
 	BufferGeometry,
@@ -366,10 +369,19 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( true ), 'paint-white': () => paintMaterial( false ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial,
 };
+MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 for ( const k of [ 0, 1, 2 ] ) MATERIALS[ `walk-${ k }` ] = () => walkMaterial( k );
+// (Where people walk: the sidewalks, and any plazas.)
+function walksOf( city, onWalk ) {
+
+	const onPlaza = plazaTest( city );
+	return onPlaza ? ( e, n ) => onWalk( e, n ) || onPlaza( e, n ) : onWalk;
+
+}
+
 export function materialOf( part, look = null ) {
 
 	const material = MATERIALS[ part ]( look );
@@ -398,7 +410,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// The sea at sea level, out to the horizon (water.js).
 	if ( ! bare ) colliders.add( buildSea() );
 
-	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND && only !== 'walls' ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
 	if ( only !== 'walls' ) colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	const { onWalk = null, crossings = null } = ( only !== 'walls' && buildRoads( city, colliders, group, at, close ) ) || {};
@@ -418,7 +430,7 @@ export function buildCity( city, { trees = true, exclude, extras = null, look = 
 	// (The trees and street things come with the kit's models: buildProps in props.js.)
 	if ( trees === 'cones' ) group.add( buildTrees( city, at ) );
 
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, paving: close?.built.paving ?? null, lived: close?.built.lived ?? null, dressed: currentKit().ready };
 
 }
 
@@ -441,7 +453,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 	group.add( colliders );
 	const ground = city.ground;
 	const at = ( east, north ) => Math.max( groundHeight( ground, east, north ), SHORE );
-	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks ), field: streetField( city.roads, at ) } : null;
+	const close = GROUND ? { built: builtUp( ground, city.buildings, city.landmarks, REGIONS[ city.region ]?.gardens ? city.styles : null ), field: streetField( city.roads, at ) } : null;
 	colliders.add( buildGround( ground, city, look, close ) );
 	if ( ! bare ) addPonds( ground, group );
 	await pause();
@@ -464,7 +476,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 	// Its famous landmarks and long suspension bridges.
 	if ( ! bare ) await addLandmarks( city, colliders, at );
-	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, lived: close?.built.lived ?? null };
+	return { group, colliders, heightAt: at, footprints, onWalk, crossings, under: tunnels, town: close?.built.town ?? null, paving: close?.built.paving ?? null, lived: close?.built.lived ?? null };
 
 }
 
@@ -477,7 +489,7 @@ export async function addLandmarks( city, colliders, at ) {
 /**
  * The rest of a square whose ground, streets and buildings were shaped in the background: what the page needs
  * of it to drive on and to plant it, its tunnels and its ponds, a part at a time (slices.js). As buildCity's and buildOutskirt's answers.
- * @param made { footprints, crossings, walked, town, lived }: square-shapes.js's
+ * @param made { footprints, crossings, walked, town, paving, lived }: square-shapes.js's
  */
 export function* finishSquare( city, made, { sea = false } = {} ) {
 
@@ -493,7 +505,7 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 	const tunnels = yield* tunnelParts( city, ( east, north ) => groundHeight( ground, east, north ) );
 	colliders.add( tunnels.group );
 	group.add( tunnels.cover );
-	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? pavementTest( city.roads, at, ground, made ) : null, crossings: made.crossings, under: tunnels, town: made.town, lived: made.lived, dressed: currentKit().ready };
+	return { group, colliders, heightAt: at, footprints: made.footprints, onWalk: made.walked ? walksOf( city, pavementTest( city.roads, at, ground, made ) ) : null, crossings: made.crossings, under: tunnels, town: made.town, paving: made.paving ?? made.town, lived: made.lived, dressed: currentKit().ready };
 
 }
 
@@ -502,11 +514,11 @@ export function openUp( root, openings ) {
 
 	if ( openings.length ) root.traverse( o => {
 
-		// (Each mesh once: whatever's added later is gone over then.)
-		if ( ! o.isMesh || o.isInstancedMesh || o.userData.opened || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
+		// (Each mesh once: whatever's added later is gone over then; and what's `clear` of them keeps off them itself.)
+		if ( ! o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.userData.opened || o.userData.clear || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
 		o.userData.opened = true;
 		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
-		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|deck-walks|curbs|gutters)$/.test( o.name ) } );
+		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|plazas|deck-walks|curbs|gutters)$/.test( o.name ) } );
 
 	} );
 
@@ -701,7 +713,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// just under the lowest street so every street crossing one shows on top.
 	const walks = new Builder();
 	const decks = new Builder();
-	const lines = { yellow: new Builder(), white: new Builder() };
+	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder() };
 	// Bridges' points: an end only one of them has is where the bridge meets the street. (All their
 	// points, not only their ends: a slip road leaves a bridge part way along it.)
 	const joins = new Map();
@@ -790,6 +802,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( kind === 'path' || width < 7 ) return specs;
 		const [ , forward = 0, backward = 0, flags = 0 ] = mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] || [];
 		if ( flags & 1 ) return specs;
+		const section = sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] );
+		if ( section ) return linesOf( section, between ).map( spec => ( { ...spec, j0: null, j1: null } ) );
 		const total = forward + backward;
 		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
 		if ( total ) {
@@ -947,6 +961,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		// What the map says of this street: its surface, lanes each way, paint and turn lanes.
 		const [ surfaceKind = 0, forward = 0, backward = 0, flags = 0, turnsAhead = '', turnsBack = '' ] = ( kind !== 'path' && mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ) || [];
 		const bare = flags & 1, quiet = flags & 2, oneway = flags & 16;
+		// (What runs along it, where the city's own records say: street-section.js.)
+		const section = kind === 'path' ? null : sectionOf( mapped[ `${ line[ 0 ] },${ line[ 1 ] },${ line[ 2 ] },${ line[ 3 ] }` ] ), driven = section?.filter( strip => strip.kind === 'lane' || strip.kind === 'bus' );
 		const total = forward + backward;
 		// Its lanes' width, and where the two directions part (m left of the middle).
 		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
@@ -988,7 +1004,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		let travelled = 0;
 		const target = kind === 'path' ? paths : laid[ surfaceKind ] ?? roads;
 		// For its asphalt's wear: its lanes (each's width, and how far they reach from its middle).
-		const lanes = total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
+		const lanes = driven?.length ? [ driven.reduce( ( sum, strip ) => sum + strip.wide, 0 ) / driven.length, Math.max( ...driven.map( strip => Math.max( - strip.x0, strip.x1 ) ) ) ] : total ? [ each, each * total / 2 ] : width >= 13 && ! oneway ? [ ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / ( width >= 21 ? 3 : 2 ), width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ] : [ ( width - 0.8 ) / ( width >= 6.5 ? 2 : 1 ), width / 2 - 0.4 ];
 		const wear = [ Math.min( 1, lanes[ 0 ] / 8 ), Math.min( 1, lanes[ 1 ] / 24 ), ( roadNumber * 0.381966 ) % 1 ];
 		// (How near a junction each point is.)
 		const meeting = close && target.road ? p.map( ( v, i ) => {
@@ -1167,12 +1183,46 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				};
 
+				// A bus lane's red and a kept bike lane's green, as far as the crossings.
+				const fill = ( strip, paint, edge = 0.12 ) => {
+
+					const pieces = Math.max( 1, Math.ceil( length / 2.5 ) ), l = - strip.x0 - edge, r = - strip.x1 + edge;
+					let from = 0;
+					for ( let k = 0; k <= pieces; k ++ ) {
+
+						const mid = length * ( k + 0.5 ) / pieces, off = ( l + r ) / 2;
+						const open = k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, heights ? 1 : 0 );
+						if ( open && k - from < 3 ) continue;
+						if ( k > from ) {
+
+							const q = ( o, s ) => { const v = a.clone().addScaledVector( dir, s ).addScaledVector( normal, o ); return [ - v.x, surface( 0.5 - o / width, s / length ) - 0.012, v.y ]; };
+							const s0 = length * from / pieces, s1 = length * k / pieces;
+							lines[ paint ].quad( q( l, s0 ), q( r, s0 ), q( r, s1 ), q( l, s1 ) );
+
+						}
+
+						from = open ? k : k + 1;
+
+					}
+
+				};
+
+				for ( const strip of section ?? [] ) if ( strip.kind === 'bus' ) fill( strip, 'red' ); else if ( strip.kind === 'bike' ) fill( strip, 'green' );
 				const kerb = width / 2 - ( width >= 13 && kind !== 'major' ? 2.3 : 0.3 );
 				if ( width >= ( region ? 7 : 9 ) ) for ( const j of near ) {
 
 					if ( ! j.bar || region && j.before === j.after && width < 9 ) continue;
 
 					const before = j.s - j.before + 0.3, after = j.s + j.after - 0.3;
+					if ( driven ) {
+
+						const ahead = driven.filter( strip => strip.way > 0 ), back = driven.filter( strip => strip.way < 0 );
+						if ( ahead.length && before >= 0 && before < length ) bar( before, - ahead[ 0 ].x0 - 0.2, - ahead.at( - 1 ).x1 + 0.1 );
+						if ( back.length && after >= 0 && after < length ) bar( after, - back[ 0 ].x0 - 0.1, - back.at( - 1 ).x1 + 0.2 );
+						continue;
+
+					}
+
 					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
 					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
 
@@ -1202,7 +1252,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					for ( const [ i, letters ] of arrow.lanes.entries() ) {
 
 						if ( ! letters ) continue;
-						const off = from - arrow.sign * wide * ( i + 0.5 );
+						const off = arrow.offs ? arrow.offs[ i ] : from - arrow.sign * wide * ( i + 0.5 );
 						const origin = a.clone().addScaledVector( dir, s ).addScaledVector( normal, off );
 						// A point x m to the lane's right and y m on along it, on the street's surface.
 						const q = ( [ x, y ] ) => {
@@ -1238,7 +1288,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
-			onWalk = made.test;
+			onWalk = walksOf( city, made.test );
+			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'plazas' );
 
 		} else add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'sidewalks' );
 		if ( region && walks.position.length ) add( colliders, walks.mesh( materialOf( 'deck-walk' ) ), 'deck-walks' );
@@ -1248,6 +1299,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
+		for ( const colour of [ 'red', 'green' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );
 		return { onWalk, crossings: plan?.crossings ?? null };
 
 	}
@@ -1834,6 +1886,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	// listed cities' (make-city's styles) are varied here, with the kit's others.
 	const part = REGIONS[ city.region ] ?? null;
 	const kit = currentKit();
+	// (What's in front of an old house's door: how far the street is, and whether it's a big one. front-walls.js.)
+	const inFront = FRONTS[ city.region ] ? frontRoom( city.roads ) : null;
 	const flats = part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
@@ -1868,12 +1922,28 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	}
 
+	// The passages that might cross a building's walls.
+	const waysOf = p => {
+
+		let ways = null, x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
+		for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
+		for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
+
+			for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
+
+		}
+
+		return ways;
+
+	};
+
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
-	// windows (walls.js's FINISH).)
+	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other.)
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
+		const real = own && ! own.r;
 		let roof = roofOf;
 		const p = own?.t ? points( ring ) : inset( points( ring ), 0.02 + ( seed % 7 ) * 0.025 );
 		if ( p.length < 3 ) continue;
@@ -1890,7 +1960,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const raised = base10 > 0 && under;
 		const foot = raised ? ground : Math.min( ...p.map( v => at( v.x, v.y ) ) );
 		const base = raised ? ground + dm( base10 ) : foot - 1.5, top = ground + dm( top10 );
-		tint.set( ! own && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
+		tint.set( ! real && WALL_SWAPS[ styles[ made ] ]?.from.has( colour ) ? pick( WALL_SWAPS[ styles[ made ] ].to, index ) : colour ).lerp( WHITE, 0.03 );
 		let name = part || styles[ made ] === 'plain' ? styles[ made ] : variantOf( styles[ made ], index, dm( top10 ) );
 		// A multi-storey car park (OpenStreetMap's, extras.js), or a building out over the water.
 		let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity, mx = 0, my = 0, area = 0;
@@ -1908,10 +1978,10 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( area < 2500 && tanks.some( t => Math.hypot( t.x - mx, t.y - my ) < t.r * 0.7 && area < t.r * t.r * 6 ) ) continue;
 		const here = q => q.x > x0 && q.x < x1 && q.y > y0 && q.y < y1 && insideRing( p, q.x, q.y );
 
-		const parkade = ! own && ! raised && top - foot > 5 && parkades.some( here );
-		const onWorks = ! own && ! raised && top - foot < 30 && !! works?.( mx, my );
-		const store = ! own && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
-		const onWater = ! own && ! raised && base10 === 0 && !! wet?.( mx, my );
+		const parkade = ! real && ! raised && top - foot > 5 && parkades.some( here );
+		const onWorks = ! real && ! raised && top - foot < 30 && !! works?.( mx, my );
+		const store = ! real && ! parkade && ! raised && ! onWorks && top - foot < 26 && ( stores.some( here ) || ( area > 6000 && top - foot < 16 && styles[ made ] !== 'civic' ) );
+		const onWater = ! real && ! raised && base10 === 0 && !! wet?.( mx, my );
 		// Cars park on some big stores' roofs.
 		const carRoof = store && area > 2200 && rand( index, 5 ) < 0.45;
 		if ( parkade ) tint.copy( CONCRETE );
@@ -1939,19 +2009,27 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const eave = top - roofHeight;
 		const floors = Math.max( 1, Math.round( ( eave - foot ) / ( own?.f ? dm( own.f ) : part && FLOORS[ name ] || FLOOR ) ) );
 		const storey = ( eave - foot ) / floors;
-		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, floors ), first0 = kit.base( name );
+		// Its old street front, if it has one (front-walls.js): where the door is and how high up, and the fire escape's bay.
+		const ways = through.size ? waysOf( p ) : null;
+		const plan = inFront && ! raised && ! parkade && ! store && ! onWater && ! onWorks && ! ways && ! own?.t && ! own?.m && ! ringed ? frontPlan( { region: city.region, name, p, front, foot, eave, storey, bayOf: own?.b ? dm( own.b ) : BAYS[ name ] ?? BAY, at }, inFront ) : null;
+		// (Where the ground floor stands, how high it is, and the floors over it.)
+		const split = plan?.split ?? { base: foot, first: storey, up: storey, floors };
+		const layout = parkade ? 7 : store ? 6 : house && ! part ? - 1 : layoutOf( name, split.floors ), first0 = kit.base( name );
 		// (Its style's first layer, and how many floors these walls have: walls.js.)
 		const pane = 32 * ( own?.g ?? 0 );
 		const facadeOf = ( n, column = layout ) => [ first0 + 256 * Math.max( 1, Math.min( 250, n ) ), seed % 997, column + pane ];
-		const facade = facadeOf( floors );
+		const facade = facadeOf( split.floors );
 		const bayOf = own?.b ? dm( own.b ) : parkade || store ? BAY : part ? BAYS[ name ] ?? BAY : BAY;
+		// (Whether it's of a sort that stands on paved ground: street-fronts.js.)
+		const lot = !! ( inFront && ! raised && ! onWater && ! onWorks && FRONTS[ city.region ].paved.includes( name ) );
 		// Each wall's bays run left to right as seen from outside, or the kit's tiles (shop signs' lettering) read mirrored.
 		let twice = 0;
 		for ( let i = 0; i < p.length; i ++ ) twice += p[ i ].x * p[ ( i + 1 ) % p.length ].y - p[ ( i + 1 ) % p.length ].x * p[ i ].y;
 		const ccw = twice > 0;
 		// (`roofY`: a flat roof's height, for rooftops.js to stand things on; `units`: what's already there; `low`: where a
-		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright.)
-		footprints.push( { p, foot, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
+		// raised part begins; `finish`, `leans`: a real building's piece with no windows, or with walls that aren't upright;
+		// `style`, `storey`: its walls' style and its floors' height, for the shopfronts.)
+		footprints.push( { p, foot, style: name, storey, low: raised ? base : foot, finish: own?.m ?? 0, leans: !! own?.t, ccw, top, index, raised: !! raised, wet: onWater, parkade, house: house && ! onWater && ! onWorks && ! raised, area, front: plan ? { style: name, hue: tint.getHex(), trim: 0, ...split, door: plan.door, escape: plan.escape, entrance: plan.entrance } : null, lot, roofY: ! roof && ! house && ! parkade && ! carRoof && ! raised ? eave + 0.15 : null, carRoof, eave, units: [] } );
 		// A real building's piece whose walls lean, or that has no windows (a crown, a spire, a dome).
 		if ( own?.t || own?.m ) {
 
@@ -1988,20 +2066,6 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 		}
 
-		// The passages that might cross this building's walls.
-		let ways = null;
-		if ( through.size ) {
-
-			let x0 = Infinity, y0 = Infinity, x1 = - Infinity, y1 = - Infinity;
-			for ( const v of p ) { x0 = Math.min( x0, v.x ); y0 = Math.min( y0, v.y ); x1 = Math.max( x1, v.x ); y1 = Math.max( y1, v.y ); }
-			for ( let x = Math.floor( x0 / 50 ); x <= Math.floor( x1 / 50 ); x ++ ) for ( let y = Math.floor( y0 / 50 ); y <= Math.floor( y1 / 50 ); y ++ ) {
-
-				for ( const seg of through.get( `${ x },${ y }` ) ?? [] ) ( ways ??= new Set() ).add( seg );
-
-			}
-
-		}
-
 		for ( let i = 0; i < p.length; i ++ ) {
 
 			const a = p[ i ], b = p[ ( i + 1 ) % p.length ];
@@ -2024,6 +2088,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 			const bays = Math.max( 1, Math.round( length / ( house && ! part ? BAY * 1.15 : bayOf ) ) );
 			const face = house && part && i === front ? frontOf( name, bays, seed, part ) : null;
+			const planned = plan?.walls.get( i ) ?? null;
 			const offset = ( seed * 7 + i * 3 ) % 5;
 			const cells = ( u0, u1, v0, v1 ) => ccw ? [ [ offset + u0, v0 ], [ offset + u1, v0 ], [ offset + u1, v1 ], [ offset + u0, v1 ] ] : [ [ offset + bays - u0, v0 ], [ offset + bays - u1, v0 ], [ offset + bays - u1, v1 ], [ offset + bays - u0, v1 ] ];
 			if ( raised ) {
@@ -2040,9 +2105,28 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 				const ga = at( a.x, a.y ), gb = at( b.x, b.y );
 				const pieces = face ? bays : Math.abs( ga - gb ) > 0.4 ? Math.ceil( bays / 2 ) : 1;
 				const cuts = [];
-				for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
+				if ( ! planned ) for ( let s = 0; s <= pieces; s ++ ) cuts.push( Math.round( s * bays / pieces ) );
 				for ( const [ t0, t1 ] of openings ) cuts.push( t0 * bays, t1 * bays );
 				if ( openings.length ) cuts.sort( ( x, y ) => x - y );
+				for ( const { s0, s1, u0, u1, ground, upper } of planned ?? [] ) {
+
+					// (A bay or two at a time on a slope, as below; a house with steps up to its door stands level.)
+					const parts = plan.door || Math.abs( ga - gb ) < 0.4 ? 1 : Math.ceil( ( u1 - u0 ) / 2 );
+					for ( let s = 0; s < parts; s ++ ) {
+
+						const v0 = u0 + Math.round( ( u1 - u0 ) * s / parts ), v1 = s + 1 === parts ? u1 : u0 + Math.round( ( u1 - u0 ) * ( s + 1 ) / parts );
+						const pa = a.clone().lerp( b, ( s0 + ( s1 - s0 ) * ( v0 - u0 ) / ( u1 - u0 ) ) / length ), pb = a.clone().lerp( b, ( s0 + ( s1 - s0 ) * ( v1 - u0 ) / ( u1 - u0 ) ) / length );
+						const g0 = at( pa.x, pa.y ), g1 = at( pb.x, pb.y ), first = split.base + split.first;
+						const g = plan.door ? split.base + ( split.lift ?? 0 ) : Math.min( Math.max( g0, g1, at( ( pa.x + pb.x ) / 2, ( pa.y + pb.y ) / 2 ) ) - 0.06, first - split.first * 0.5 );
+						const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
+						walls.quad( A, B, g, first, null, null, cells( v0, v1, 0, 1 ), facadeOf( split.floors, ground ?? undefined ), tint );
+						walls.quad( A, B, first, eave, null, null, cells( v0, v1, 1, split.floors ), facadeOf( split.floors, upper ?? undefined ), tint );
+						edge.copy( tint ).lerp( FOUNDATION, split.lift ? 0.15 : 0.75 );
+						plain.quad( A, B, Math.min( g0, g1 ) - 1.5, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
+
+					}
+
+				}
 				for ( let s = 0; s + 1 < cuts.length; s ++ ) {
 
 					const u0 = cuts[ s ], u1 = cuts[ s + 1 ];
@@ -2054,9 +2138,9 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					const low = Math.min( g0, g1 ) - 1.5;
 					// Its ground floor's foot: the higher end's ground (so none of it is underground).
 					let g = Math.max( g0, g1, at( ( pa.x + pb.x ) / 2, ( pa.y + pb.y ) / 2 ) ) - 0.06;
-					const under = Math.min( floors - 1, Math.max( 0, Math.floor( ( g - foot ) / storey + 0.65 ) ) );
-					const first = foot + ( under + 1 ) * storey;
-					g = Math.min( g, first - storey * 0.5 );
+					const under = Math.min( split.floors - 1, Math.max( 0, Math.floor( ( g - split.base ) / split.up + 0.65 ) ) );
+					const first = split.base + split.first + under * split.up;
+					g = Math.min( g, first - split.first * 0.5 );
 					const A = [ - pa.x, pa.y ], B = [ - pb.x, pb.y ];
 					if ( open ) {
 
@@ -2067,11 +2151,11 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 					} else {
 
 						const own = face && ! openings.length ? face[ s ] : null;
-						walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), own === null ? facadeOf( floors - under ) : facadeOf( floors - under, own ), tint );
+						walls.quad( A, B, g, first, null, null, cells( u0, u1, 0, 1 ), own === null ? facadeOf( split.floors - under, plan?.ground ?? undefined ) : facadeOf( split.floors - under, own ), tint );
 						if ( own === 3 && ! TOUCH && ! roof?.[ 3 ] && rand( index, 31 ) < ( part.porches ?? 0 ) ) porch( plain, roofs, pa, pb, ccw, Math.min( g0, g1 ), first, roof ? roofTint.set( roof[ 2 ] ) : tint );
 
 					}
-					if ( under + 1 < floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, floors - under ), facadeOf( floors - under ), tint );
+					if ( under + 1 < split.floors ) walls.quad( A, B, first, eave, null, null, cells( u0, u1, 1, split.floors - under ), facadeOf( split.floors - under ), tint );
 					if ( open ) continue;
 					edge.copy( tint ).lerp( FOUNDATION, 0.75 );
 					plain.quad( A, B, low, g, null, null, [ [ 0, 0 ], [ 0, 0 ], [ 0, 0.5 ], [ 0, 0.5 ] ], PLAIN, edge );
@@ -2093,6 +2177,8 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		if ( part && ! carRoof && ( ! house || ringed ) ) {
 
 			edge.copy( tint ).multiplyScalar( SHEER.has( name ) ? 0.55 : 0.95 );
+			// (Its cornice's colour, and how far that stands out: cornices.js.)
+			if ( plan ) Object.assign( footprints[ footprints.length - 1 ].front, { trim: trimOf( TRIM, edge, part.accents, index, name ).getHex(), cornice: ! roof && floors > 2 && top - foot > 8 && base10 === 0 ? CORNICES[ name ] ?? 0 : 0 } );
 			if ( ringed ) ringedRoof( walls, plain, roofs, p, roof, eave, roofHeight, { name, tint, edge, seed, index, kit, floors, bayOf, ccw, part } );
 			else flatTop( plain, p, eave, floors > 2 && top - foot > 8 && base10 === 0 | raised ? CORNICES[ name ] ?? 0 : 0, edge, part.accents, index, name );
 
@@ -2277,13 +2363,20 @@ const TRIM = new Color();
 
 // A flat roof's edge: a cornice standing out from the wall where the style has one, and a parapet a
 // hand's breadth thick, so from the air a roof has a rim.
+function trimOf( colour, tint, accents, index, name ) {
+
+	colour.copy( tint );
+	if ( name === 'tenement' ) colour.set( accents[ index % accents.length ] ).lerp( tint, 0.25 );
+	return colour;
+
+}
+
 function flatTop( plain, p, eave, out, tint, accents, index, name ) {
 
 	const n = p.length, O = out ? flat2( p, - out ) : null, I = flat2( p, 0.32 );
 	const top = eave + PARAPET;
-	TRIM.copy( tint );
 	// (Tenements' cornices are painted tin.)
-	if ( name === 'tenement' ) TRIM.set( accents[ index % accents.length ] ).lerp( tint, 0.25 );
+	trimOf( TRIM, tint, accents, index, name );
 	for ( let i = 0; i < n; i ++ ) {
 
 		const j = ( i + 1 ) % n, a = p[ i ], b = p[ j ];
@@ -2643,6 +2736,22 @@ export function roadIndex( city ) {
 		}
 
 		return best < 0 ? null : [ list[ best ], list[ best + 1 ], list[ best + 2 ], list[ best + 3 ], list[ best + 4 ] ];
+
+	};
+
+}
+
+// What's in front of a spot on a wall (front-walls.js): how far off the edge of the nearest street is, and
+// whether that's a big one, with shops along it. Null where there's no street within 24 m.
+function frontRoom( roads ) {
+
+	const streets = roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5 && ! road[ 3 ] );
+	const nearest = roadIndex( { roads: streets } ), big = roadIndex( { roads: streets.filter( road => road[ 2 ] === 'major' ) } );
+	const edge = ( road, e, n ) => road ? Math.hypot( road[ 0 ] - e, road[ 1 ] - n ) - road[ 2 ] / 2 : Infinity;
+	return ( e, n ) => {
+
+		const gap = edge( nearest( e, n, 24, true ), e, n );
+		return gap < 24 ? { gap, big: edge( big( e, n, 24, true ), e, n ) < gap + 1.5 } : null;
 
 	};
 

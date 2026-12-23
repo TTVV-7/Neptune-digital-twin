@@ -48,7 +48,7 @@ export function createArrivals( { renderer, scene, camera, into = () => null, sm
 			if ( ! o.isMesh && ! o.isPoints && ! o.isLine && ! o.isSprite ) return;
 			for ( const material of [ o.material ].flat() ) {
 
-				const key = [ material.uuid, !! o.isInstancedMesh, !! o.instanceColor, o.receiveShadow, ...Object.keys( o.geometry?.attributes ?? {} ) ].join();
+				const key = [ material.uuid, !! o.isInstancedMesh, !! o.isBatchedMesh, !! o.instanceColor, o.receiveShadow, ...Object.keys( o.geometry?.attributes ?? {} ) ].join();
 				if ( ! found.has( key ) ) found.set( key, o );
 
 			}
@@ -74,7 +74,7 @@ export function createArrivals( { renderer, scene, camera, into = () => null, sm
 
 				const side = material.shadowSide ?? SHADOW_SIDE[ material.side ], special = o.customDepthMaterial;
 				const cut = material.alphaToCoverage ? 0.5 : material.alphaTest, { map = null, alphaMap = null } = material;
-				const key = [ special?.uuid, side, map?.channel, alphaMap?.channel, cut > 0, !! o.isInstancedMesh, !! o.instanceColor, !! o.isSkinnedMesh, Object.keys( o.geometry?.morphAttributes ?? {} ).length, ...Object.keys( o.geometry?.attributes ?? {} ) ].join();
+				const key = [ special?.uuid, side, map?.channel, alphaMap?.channel, cut > 0, !! o.isInstancedMesh, !! o.isBatchedMesh, !! o.instanceColor, !! o.isSkinnedMesh, Object.keys( o.geometry?.morphAttributes ?? {} ).length, ...Object.keys( o.geometry?.attributes ?? {} ) ].join();
 				if ( casting.has( key ) ) continue;
 				// (three.js gives a mesh's own shadow material the same picture and cut too.)
 				const depth = Object.assign( special ?? new MeshDepthMaterial(), { side, map, alphaMap, alphaTest: cut } );

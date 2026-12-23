@@ -7,8 +7,11 @@ import { packed } from './packed.js';
 import { LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
+import { TREES } from './street-records.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
+import { kerbKinds } from './new-york-kerb.js';
+import { SIGNAL } from './new-york-kit.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -30,7 +33,7 @@ const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress' ];
+const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress' ];
 // More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
 // (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
 // broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
@@ -161,7 +164,7 @@ export async function loadTrees( cityFile ) {
 
 // Each kind of tree model's own height (m) at scale 1, to grow it to the tree's real height.
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
-const TALL = { ...Object.fromEntries( TREE ), palm: PALM_HEIGHT, jacaranda: 9 };
+const TALL = { ...Object.fromEntries( TREE ), linden: 9.8, plane: 9.8, palm: PALM_HEIGHT, jacaranda: 9 };
 for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.from ] * v.tall;
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
@@ -173,10 +176,13 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	const group = new Group();
 	group.name = 'props';
+	// (New York's traffic lights and hydrants are its own.)
+	const own = kerbKinds( city );
+	kinds = { ...kinds, ...own };
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
-	const STANDS = { maple: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
+	const STANDS = { maple: 0.5, linden: 0.5, plane: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
 	// (No tree on a sports pitch: `clear`.)
@@ -270,11 +276,23 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 	if ( trees ) {
 
-		if ( streetTrees ) {
+		if ( city.trees ) {
+
+			// The real street trees of a built place whose city lists them (street-records.js): where each stands, of its own kind, as tall as it is.
+			for ( let i = 0; i + 3 < city.trees.length; i += 4 ) {
+
+				if ( i % 160 === 156 ) yield;
+				const kind = TREES[ city.trees[ i + 2 ] ], drawn = kinds.foliage || kinds[ kind ] ? kind : 'maple';
+				kerb( ( e, n ) => put( drawn, ...boulevard( e, n ), random() * 6.28, city.trees[ i + 3 ] / 10 * ( 0.92 + random() * 0.16 ) / TALL[ drawn ] ) )( city.trees[ i ] / 4, city.trees[ i + 1 ] / 4 );
+
+			}
+
+		} else if ( streetTrees ) {
 
 			// The real street trees: each where it stands, its kind and height.
 			for ( let i = 0; i + 3 < streetTrees.length; i += 4 ) {
 
+				if ( i % 160 === 156 ) yield;
 				const [ kind, tall ] = TREE[ streetTrees[ i + 2 ] ] ?? TREE[ 0 ];
 				// (A conifer on a street is kept under 20 m: the tallest of the real ones, 30 m and more,
 				// dwarf the street's buildings as the models' wide crowns draw them.)
@@ -290,7 +308,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
-		if ( ! streetTrees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
+		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
 
 			const hash = ( ( index + 1 ) * 2654435761 >>> 0 ) / 4294967296;
 			if ( hash < 0.22 ) return;	// a street with none
@@ -327,15 +345,15 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
 	const signals = [];
-	const signal = ( e, n, heading, approach = null ) => {
+	const signal = ( e, n, heading, approach = null, left = false ) => {
 
-		const before = placed.signal?.length ?? 0;
-		put( 'signal', e, n, heading );
-		if ( ( placed.signal?.length ?? 0 ) > before ) signals.push( { spot: placed.signal[ before ], approach } );
+		const kind = left ? 'signalleft' : 'signal', before = placed[ kind ]?.length ?? 0;
+		put( kind, e, n, heading );
+		if ( ( placed[ kind ]?.length ?? 0 ) > before ) signals.push( { spot: placed[ kind ][ before ], approach, left, ...own.signal && { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } } );
 
 	};
 
-	for ( const { e, n, heading, approach } of spots ?? [] ) signal( e, n, heading, approach );
+	for ( const { e, n, heading, approach, left } of spots ?? [] ) signal( e, n, heading, approach, left );
 	yield;
 	each( spots ? lone : props.signal, kerb( ( e, n ) => signal( e, n, toward( e, n ) ) ) );
 	// A bench, hydrant or bus stop goes by the street it's on (not a path or a lane behind it): its
@@ -373,7 +391,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// (A bench along its street, its back to the traffic; a stop's sign across it, to be read from
 	// along the street.)
 	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
-	each( props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
+	each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	yield;
@@ -474,7 +492,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 			}
 
-			if ( kind === 'signal' ) for ( const signal of signals ) {
+			if ( kind === 'signal' || kind === 'signalleft' ) for ( const signal of signals ) {
 
 				const i = list.indexOf( signal.spot );
 				if ( i < 0 ) continue;
@@ -492,7 +510,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 				if ( WOOD.has( kind ) ) impacts.add( e, n, kind, meshes, i, kinds[ kind ], ( TALL[ kind ] ?? 9 ) * list[ i ][ 3 ] );
 				else if ( ! park && ( street || nearestRoad( e, n, 16 ) ) ) {
 
-					const thing = impacts.add( e, n, kind, meshes, i, kinds[ kind ] );
+					const thing = impacts.add( e, n, kind === 'signalleft' ? 'signal' : kind, meshes, i, kinds[ kind ] );
 					if ( kind === 'lamp' ) lamps.push( Object.assign( thing, { heading: list[ i ][ 2 ] } ) );
 
 				}

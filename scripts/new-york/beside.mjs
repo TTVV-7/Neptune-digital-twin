@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { FROM, keepFetches, metres, place } from './common.mjs';
 import { compileLooks } from '../make-looks.mjs';
+import { site } from '../site-files.mjs';
 
 const words = process.argv.slice( 2 ), options = {}, files = [];
 for ( let i = 0; i < words.length; i ++ ) if ( words[ i ] === '--alone' || words[ i ] === '--plain' ) options[ words[ i ].slice( 2 ) ] = true; else if ( words[ i ].startsWith( '--' ) ) options[ words[ i ].slice( 2 ) ] = Number( words[ ++ i ] ); else files.push( words[ i ] );
@@ -16,7 +17,7 @@ keepFetches();
 const { buildPlace } = await import( '../../src/drive-app/city/place.js' );
 const elevation = async url => { const { data, info } = await sharp( Buffer.from( await ( await fetch( url ) ).arrayBuffer() ) ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } ); return { width: info.width, height: info.height, data, bytes: 0 }; };
 const h = pose.heading * rad, eye = place( FROM, pose.eye ), middle = place( FROM, [ pose.eye[ 0 ] + Math.sin( h ) * ahead, pose.eye[ 1 ] + Math.cos( h ) * ahead ] );
-const { city } = await buildPlace( { lat: middle[ 0 ], lon: middle[ 1 ], half, name: 'studio', decodeElevation: elevation, looks: await compileLooks(), ...options.plain && { region: 'nyc', looks: { styles: [], hoods: [], looks: [], colours: [], shapes: [] } } } );
+const { city } = await buildPlace( { lat: middle[ 0 ], lon: middle[ 1 ], half, name: 'studio', decodeElevation: elevation, site, looks: await compileLooks(), ...options.plain && { region: 'nyc', looks: { styles: [], hoods: [], looks: [], colours: [], shapes: [] } } } );
 const [ x, y ] = metres( middle, eye ), distance = Math.hypot( x, y );
 const record = { buildings: city.buildings, styles: city.styles, region: city.region, origin: city.origin }, fov = 2 * Math.atan( Math.tan( pose.fov * rad / 2 ) * high / wide ) / rad;
 const shot = { size: [ wide, high ], sun, view: { from: ( pose.heading + 180 ) % 360, distance, up: pose.eye[ 2 ] - 12, at: [ 0, 0 ], look: pose.eye[ 2 ] - 12 + distance * Math.tan( pose.pitch * rad ), fov, reach: Math.min( 1200, half ) } };

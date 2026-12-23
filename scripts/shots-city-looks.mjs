@@ -1,5 +1,6 @@
 // Pictures of City Drive from fixed spots, for before and after a change to how it looks:
 //   node scripts/shots-city-looks.mjs <out folder> [spot,spot...]
+// (A spot of your own: name@latitude:longitude.)
 // Each spot is a place (or the listed city) with a few cameras in it; the map's tiles are kept in
 // CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
@@ -7,6 +8,7 @@
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
+// TALLY=1 also says there what they go to: [ draw calls, triangles ] by group, the shadows' apart (over two frames).
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -64,9 +66,9 @@ const browser = await chromium.launch( { args: [ '--use-gl=angle', '--use-angle=
 const numbers = existsSync( join( out, 'numbers.json' ) ) ? JSON.parse( readFileSync( join( out, 'numbers.json' ) ) ) : {};
 const views = process.env.VIEWS?.split( ',' );
 
-for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
+for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
-	const spot = SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
+	const own = /^(\w+)@([-.\d]+):([-.\d]+)$/.exec( given ), name = own?.[ 1 ] ?? given, spot = own ? { query: `place=${ own[ 2 ] },${ own[ 3 ] }&name=${ name }` } : SPOTS[ name ] ?? ( () => { throw new Error( `no spot ${ name }` ); } )();
 	const context = await browser.newContext( PHONE ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.5, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 720 } } );
 	const page = await context.newPage();
 	page.on( 'pageerror', e => console.log( name, 'PAGE ERROR', String( e ) ) );
@@ -109,6 +111,7 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 		document.head.append( Object.assign( document.createElement( 'style' ), { textContent: '#hud, #menu, #credit, #side, #map, #chart, #weather, #time, #damage, #wanted, body > *:not( #app ) { visibility: hidden !important } #app, #app * { visibility: visible !important }' } ) );
 
 	}, { start: spot.start, ride: process.env.RIDE, weather: process.env.WEATHER } );
+	if ( process.env.TALLY ) await page.evaluate( () => { window.__tally = true; } );
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
@@ -174,11 +177,26 @@ for ( const name of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 			// (Enough frames for what's near the camera to be swapped in.)
 			let frames = 0;
 			await new Promise( done => { const start = renderer.info.render.frame; const tick = () => ( ++ frames, renderer.info.render.frame >= start + 14 && frames >= 6 ? done() : requestAnimationFrame( tick ) ); tick(); } );
+			// (And for the shopfronts to be drawn, a few a frame in the game: a frame takes long here.)
+			for ( let i = 0, had = - 1; i < 3000 && d.city.shops?.drawn; i ++ ) { d.city.shops.update( camera.position ); if ( i % 100 === 99 ) { const now = d.city.shops.drawn.far + d.city.shops.drawn.near; if ( now === had ) break; had = now; } }
 			const { memory, render } = renderer.info;
 			const auto = renderer.info.autoReset;
 			renderer.info.autoReset = false; renderer.info.reset();
+			const tally = {}, draw = renderer.renderBufferDirect;
+			if ( window.__tally ) renderer.renderBufferDirect = ( ...args ) => {
+
+				const [ from, , , , object ] = args, calls = render.calls, triangles = render.triangles;
+				draw( ...args );
+				let top = object;
+				const names = [];
+				for ( ; top; top = top.parent ) if ( top.name ) names.unshift( top.name );
+				const key = `${ from.isOrthographicCamera && from !== camera ? 'shadow' : 'view' } ${ names.slice( 0, 3 ).join( '/' ) || object.type }`, one = tally[ key ] ??= [ 0, 0 ];
+				one[ 0 ] += render.calls - calls; one[ 1 ] += render.triangles - triangles;
+
+			};
 			await new Promise( done => requestAnimationFrame( () => requestAnimationFrame( done ) ) );
-			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2 };
+			renderer.renderBufferDirect = draw;
+			const one = { calls: render.calls, triangles: render.triangles, textures: memory.textures, geometries: memory.geometries, frames: 2, ...window.__tally && { tally: Object.fromEntries( Object.entries( tally ).sort( ( a, b ) => b[ 1 ][ 1 ] - a[ 1 ][ 1 ] ).slice( 0, 40 ) ) } };
 			renderer.info.autoReset = auto;
 			return one;
 

@@ -11,7 +11,9 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetPaint, loadFleet } from './fleet.js';
+import { hasKerb } from './new-york-plan.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
+import { middleOf, sectionOf } from './street-section.js';
 
 // The construction library's models about the city (scripts/make-city-models.mjs packs sixty of
 // World Drive Build's into kit/street.glb, each thinned to one mesh with its colours on its points,
@@ -37,10 +39,12 @@ const NEAR = TOUCH ? 170 : 300;
 const FAR = TOUCH ? 600 : 1100;
 // What's parked: mostly everyday cars.
 const PARKED = [ 'sedan', 'hatchback', 'suv', 'compact', 'wagon', 'sedan', 'minivan', 'pickup', 'hatchback', 'coupe', 'suv', 'compact', 'sedan', 'offroad', 'wagon', 'hatchback', 'minivan', 'pickup', 'sedan', 'compact', 'suv', 'coupe', 'hatchback', 'sport' ];
-const parkedAt = ( e, n ) => {
+// (How many of them are cabs, where they're a good part of what's on the street.)
+const CABS = { nyc: 0.2, boroughs: 0.03 };
+const parkedAs = ( e, n, cabs = 0.012 ) => {
 
 	const roll = hash( e * 1.7, n );
-	return roll < 0.012 ? 'taxi' : roll < 0.024 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
+	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
 
 };
 
@@ -264,9 +268,10 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
  * @param dx, dy how far east and north the places given are of the scene's own (dress.js's squares)
  * @param packed whether cars fill the kerbs of streets with buildings right along them (a built place)
  */
-export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, dx = 0, dy = 0 } = {} ) {
+export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models;
+	const parkedAt = ( e, n ) => parkedAs( e, n, CABS[ city?.region ] );
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
@@ -367,7 +372,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		if ( kind === 'path' || decks ) continue;
 		const p = lines[ id ];
 		const lane = kind === 'minor' && width <= 5.5, street = kind === 'minor' && width >= 7 && width <= 15, main = width >= 10 && width <= 18;
-		if ( ! lane && ! street && ! main ) continue;
+		const kerbs = sectionOf( city?.lanes?.[ road[ 0 ].slice( 0, 4 ).join() ] )?.filter( strip => strip.kind === 'park' ) ?? null;
+		if ( ! lane && ! street && ! main && ! kerbs?.length ) continue;
 		let total = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) total += p[ i ].distanceTo( p[ i + 1 ] );
 		if ( total < 30 ) continue;
@@ -472,16 +478,18 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		const parks = parkingSides( id, width, kind );
 		for ( const side of [ - 1, 1 ] ) {
 
-			if ( street && parks.includes( side ) ) {
+			// (Where the city says what runs along it, in the strips kept for them: street-section.js.)
+			const strip = kerbs?.find( one => Math.sign( middleOf( one ) ) === side ), out = strip ? middleOf( strip ) : side * ( width / 2 - PARKED_IN );
+			if ( kerbs ? strip : street && parks.includes( side ) ) {
 
 				// A few cars parked along a residential street, in ones and twos with long gaps, tight to
 				// the kerb: the lanes are for driving.
 				for ( let d = 14; d < total - 14; d += 6.3 ) {
 
 					const n = id * 131 + Math.round( d / 6.3 ) * 7 + side;
-					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 && ! packed || hash( n, 1 ) > ( packed ? 0.62 : 0.25 ) ) continue;
+					if ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 && ! packed || hash( n, 1 ) > ( packed ? kind === 'minor' ? 0.62 : 0.45 : 0.25 ) ) continue;
 					if ( works && side === works.side && d > works.from - 7 && d < works.from + works.length + 7 ) continue;
-					const spot = along( d, side * ( width / 2 - PARKED_IN ) );
+					const spot = along( d, out );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || crossing( spot[ 0 ], spot[ 1 ], id, width / 2 + 7 ) ) continue;
 					if ( packed && ( hash( Math.floor( d / 44 ) + id, side + 2 ) < 0.45 || hash( n, 1 ) > 0.25 ) ) {
 
@@ -492,10 +500,10 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					}
 
 					const [ x, y, heading ] = spot;
-					const ahead = along( Math.min( total, d + 2 ), side * ( width / 2 - PARKED_IN ) ) ?? spot;
+					const ahead = along( Math.min( total, d + 2 ), out ) ?? spot;
 					const slope = Math.atan2( at( ahead[ 0 ], ahead[ 1 ] ) - at( x, y ), 2 );
-					// (On the right of the road, facing along it.)
-					const way = side > 0 ? heading : heading + Math.PI, pitch = side > 0 ? slope : - slope;
+					// (On the right of the road, facing along it; on a one-way street, on both sides.)
+					const on = strip ? strip.way > 0 : side > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
 					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
 					kerbCars.add( x, at( x, y ) + 0.05, y, way, pitch, size, size, size, hex );
@@ -525,8 +533,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 			if ( main ) {
 
 				// A main street's sidewalk: now and then a bike rack, planters, a meter,
-				// a food cart, a parklet's tables.
-				for ( let d = 10; d < total - 10; d += 7 ) {
+				// a food cart, a parklet's tables. (Not where the city's own lists say what stands where.)
+				if ( ! city?.street ) for ( let d = 10; d < total - 10; d += 7 ) {
 
 					const n = id * 53 + Math.round( d / 7 ) * 11 + side * 3;
 					const roll = hash( n, 1 );
@@ -563,7 +571,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 		const side = Math.sign( ( x - rx ) * uy - ( y - ry ) * ux ) || 1;
 		const heading = Math.atan2( ux, uy );
 		const place = ( out, back ) => [ rx + uy * side * out + ux * back, ry - ux * side * out + uy * back ];
-		if ( hash( i, 1 ) < 0.6 ) {
+		// (New York's are its own, where the city lists them: new-york-kerb.js.)
+		if ( ! hasKerb( city ) && hash( i, 1 ) < 0.6 ) {
 
 			const [ sx, sy ] = place( width / 2 + 2.6, 4 );
 			if ( ! built( sx, sy, null, 1 ) && ! roadsNear( sx, sy ) ) put( 'shelter', sx, sy, heading + ( side > 0 ? - 1 : 1 ) * Math.PI / 2, 0xffffff, 1, walkLift( sx, sy ) );

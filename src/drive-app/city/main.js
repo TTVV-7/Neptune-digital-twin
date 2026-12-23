@@ -21,12 +21,18 @@ import { buildHarbour } from './harbour.js';
 import { buildTraffic, switchTraffic, trafficOn } from './traffic.js';
 import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
+import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
+import { planPlazas } from './plazas.js';
+import { kerbParts } from './new-york-kerb.js';
+import { KERBS } from './new-york-plan.js';
+import { slowly } from './slices.js';
 import { buildWalkers, loadCrowd } from './walkers.js';
 import { landOf, startWildlife, wildCredits } from './wildlife.js';
 import { buildNet } from './roadnet.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
+import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
 import { buildParking, roofWays } from './parking.js';
@@ -160,7 +166,7 @@ nightLights();
 longShade();
 const shade = startShade( { renderer, toward: facadeSun, near: () => nearShadows ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
+const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -749,8 +755,11 @@ function hurtCar( by ) {
 
 }
 
+// Into a steel column of a raised railway (elevated.js), so fast (m/s).
+function struckColumn( into ) { if ( into > HARD ) hurtCar( ( into - HARD ) / 85 ); }
+
 let thrownBack = null;
-const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades' ] );
+const PLAIN_WALLS = new Set( [ 'tunnels', 'landmarks', 'bridgeworks', 'parkades', 'front steps' ] );
 driver.onWall = ( into, wall ) => {
 
 	if ( into < HARD || ! city ) return;
@@ -976,6 +985,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 			city.smash?.dispose();
 			city.props?.dispose();
+			city.kerb?.dispose();
 			city.grass?.dispose();
 			city.lights?.dispose();
 			chase.reset();
@@ -1142,7 +1152,7 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.extras.group );
 			await breathe();
 			// The port's containers, cranes and silos, the railway, and the houses' front yards.
-			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ) } );
+			built.district = buildDistrict( extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 1 ] > 5.5 ) } ), shop: built.shops?.before } );
 			built.colliders.add( built.district.colliders );
 			built.group.add( built.district.group );
 			await breathe();
@@ -1153,6 +1163,26 @@ async function openCity( id, { hold = false } = {} ) {
 			built.group.add( built.rooftops.group );
 			built.harbour = buildHarbour( extras, built.heightAt, built.footprints, { skip, nearestRoad: roadIndex( data ), built: buildingTest( built.footprints ), size: data.size } );
 			built.group.add( built.harbour.group );
+
+		}
+
+		// The steps, fire escapes, cornices and canopies of New York's old street fronts (street-fronts.js); ?fronts=0 for none.
+		if ( params.get( 'fronts' ) !== '0' ) try {
+
+			const began = performance.now();
+			let walk = null;
+			built.colliders.traverse( o => { if ( o.isMesh && o.name === 'sidewalks' ) walk ??= o.material; } );
+			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip, walk } ), { pause: async () => { await breathe(); return true; } } );
+			if ( built.fronts ) {
+
+				built.group.add( built.fronts.group );
+				console.info( 'City Drive: old street fronts', JSON.stringify( { ...built.fronts.count, ms: Math.round( performance.now() - began ) } ) );
+
+			}
+
+		} catch ( err ) {
+
+			console.warn( 'City Drive: no steps or fire escapes', err );
 
 		}
 
@@ -1181,7 +1211,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( shadows ) built.group.traverse( o => {
 
 			if ( o.isMesh ) o.receiveShadow = true;
-			if ( o.isMesh && ! FLAT.has( o.name ) ) o.castShadow = true;
+			if ( o.isMesh && ! FLAT.has( o.name ) && ! o.userData.flat ) o.castShadow = true;
 
 		} );
 		// Cut into squares, so only what's in view and near is drawn.
@@ -1189,6 +1219,8 @@ async function openCity( id, { hold = false } = {} ) {
 		openUp( built.group, built.under.openings );
 		built.tiles = tileCity( built.group, { skip: new Set( [ 'far', 'water' ] ), purse: arrivals.purse } );
 		useFastRaycast( built.colliders );
+		// (After the cut, or it'd be cut and shown: it's only there to run into.)
+		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -1196,7 +1228,9 @@ async function openCity( id, { hold = false } = {} ) {
 
 			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
 			outskirtProps = kinds;
-			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ) } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
+			// (Nothing tall under a railway up on its structure: elevated.js.)
+			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
+			const props = buildProps( data, kinds, { at: built.heightAt, roadsNear: roadGrid( data ), nearestRoad: roadIndex( data ), nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), onWalk: walkTest( walkData ), trees, streetTrees, clear: claimed, cut: ( e, n ) => onCut( e, n, 0.6 ) || !! built.aloft?.over( e, n ), spots: signalSpots( net, { roadsNear, built: buildingTest( built.footprints ), twin: KERBS[ data.region ]?.twin } ), lone: loneSignals( net ), look: lookOf( spec ), yards: built.district?.yardTrees } );
 			built.group.add( props.group );
 			built.signals = buildSignals( props.signals );
 			if ( built.signals ) built.group.add( built.signals.mesh );
@@ -1205,7 +1239,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// Grass on the lawns, parks and meadows round the camera (grass.js); ?grass=0 for none.
 			if ( params.get( 'grass' ) !== '0' ) try {
 
-				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.town, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
+				built.grass = buildGrass( data, { look: lookOf( spec ), town: built.paving, lots: extras.lots, paving: [ ...built.district?.paving ?? [], ...built.fronts?.paving ?? [], ...( extras.pitches ?? [] ).map( ( [ e, n, long, wide, turn ] ) => [ e / 10, n / 10, turn / 100, wide * 2, long * 2 ] ) ] } );
 				if ( built.grass ) built.group.add( built.grass.mesh );
 				if ( built.grass && quality.has( 'grass' ) ) built.grass.mesh.visible = false;
 
@@ -1228,19 +1262,44 @@ async function openCity( id, { hold = false } = {} ) {
 		try {
 
 			const models = outskirtModels = await loadModels( { place: !! spec.place } );
-			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place } );
+			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place, city: data } );
 			built.group.add( built.models.group );
-			built.traffic = buildTraffic( models.fleet, net, built.heightAt );
-			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
+			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region } );
+			// (The ground paved before New York's houses is as high as the sidewalk it carries on from.)
+			const walked = walkTest( walkData ), onWalk = walked && built.fronts ? ( e, n ) => walked( e, n ) || built.fronts.paved( e, n ) : walked;
+			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
 			built.group.add( built.trains.group );
 			built.metro = buildMetro( data.under );
 			if ( built.metro ) built.group.add( built.metro.group );
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
+			// The railways over the streets, and the trains on them.
+			if ( built.aloft ) {
+
+				built.elevated = buildElevated( built.aloft, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( data ) } );
+				built.group.add( built.elevated.group );
+				built.elevatedTrains = buildMetro( elevatedRails( built.aloft ), elevatedTrains( built.aloft ) );
+				if ( built.elevatedTrains ) built.group.add( built.elevatedTrains.group );
+				console.info( 'City Drive: elevated', JSON.stringify( built.elevated.count ) );
+				await breathe();
+
+			}
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
+			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
+			if ( params.get( 'kerb' ) !== '0' ) try {
+
+				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, posts: built.elevated?.posts } ), { pause: async () => { await breathe(); return true; } } );
+				if ( built.kerb ) built.group.add( built.kerb.group );
+
+			} catch ( err ) {
+
+				console.warn( 'City Drive: nothing on the sidewalks', err );
+
+			}
+
 			// Gardens: the mapped ones, and beds along the foot of the bigger buildings' walls.
 			{
 
@@ -1248,13 +1307,13 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)
 				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk, skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
 				built.models?.addCars( built.parking.parkades.carCells );
@@ -1338,7 +1397,7 @@ async function openCity( id, { hold = false } = {} ) {
 		await Promise.race( [ built.dressed, new Promise( done => setTimeout( done, 12000 ) ) ] );
 
 		// The lit screens of the squares known for them.
-		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch } );
+		built.signs = buildSigns( data, { footprints: built.footprints, built: buildingTest( built.footprints ), road: roadsNear, small: touch, shops: built.shops } );
 		if ( built.signs ) built.group.add( built.signs.group );
 
 		stats.add( 'city_from', from );
@@ -1350,7 +1409,7 @@ async function openCity( id, { hold = false } = {} ) {
 		{
 
 			const ground = [];
-			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'land' ].includes( o.name ) && ground.push( o ) );
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
 			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
@@ -1360,7 +1419,7 @@ async function openCity( id, { hold = false } = {} ) {
 				for ( const mesh of ground ) if ( ! Array.isArray( mesh.material ) ) shared[ mesh.name ] ??= mesh.material;
 				const inner = built.heightAt;
 				city.heightAt = ( east, north ) => outskirts?.heightAt( east, north ) ?? inner( east, north );
-				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
+				outskirts = createOutskirts( { data, scene, look: lookOf( spec ), shared, shadows, flat: FLAT, arrivals, prepare: ( walls, shops ) => workshop.prepare( walls, shops ), onColumn: struckColumn, small: touch, tight: lastPage.kills > 0, decodeElevation: elevationPicture,
 					// (The streets' trees, lamps and yards, and near by the parked cars, shops and the rest, as in the first square: dress.js.)
 					dress: () => outskirtProps && city?.props ? { kinds: outskirtProps, trees, wild: { thin: city.props.thin, most: { tree: touch ? 5000 : 14000, shrub: 5000, grass: 4000, rock: 2000 } }, models: outskirtModels, crowd: outskirtCrowd, grass: city.grass, lights: city.lights, onHit: scoreHit } : null } );
 
@@ -1938,7 +1997,7 @@ function countDriving( dt ) {
 // The small things shown only near the camera (yards, parked cars, benches, roof fans...): tens of
 // thousands of little squares of them in a big city, so a part of them is looked through each frame,
 // in turn, and all of them at once when the camera's jumped (or something's been knocked about).
-const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops' ], [ 'gardens', 'rooftops' ], [ 'streams' ] ];
+const NEAR_THINGS = [ [ 'extras', 'district', 'models' ], [ 'streetlife', 'features', 'shops', 'kerb' ], [ 'gardens', 'rooftops', 'fronts' ], [ 'streams', 'elevated' ] ];
 const nearLast = { of: null, turn: 0, at: new Vector3(), knocked: 0 };
 function showNear() {
 
@@ -2091,6 +2150,14 @@ renderer.setAnimationLoop( time => {
 		// (A train going by is felt as well as heard.)
 		city.metro.update( camera.position, dt, { below: !! ( below.state.eye || below.state.zone ), ride: here && ! game.walking ? driver : null } );
 		driver.rumble = city.metro.state.near * 0.7;
+
+	} );
+	guard( 'elevated', () => {
+
+		if ( ! city?.elevated ) return;
+		if ( here && ! game.walking && ! driver.aircraft?.on ) struckColumn( city.elevated.hold( driver ) );
+		city.elevatedTrains?.update( camera.position, dt, { below: ! below.state.eye } );
+		driver.rumble = Math.max( city.metro?.state.near ?? 0, city.elevatedTrains?.state.near ?? 0 ) * 0.7;
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
