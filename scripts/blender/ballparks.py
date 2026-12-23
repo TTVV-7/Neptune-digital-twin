@@ -390,7 +390,7 @@ def citi_field():
                 bay(F, mix(-h, h, j / n), mix(-h, h, (j + 1) / n), high, front(p, q))
         k.cornice(stone, F, -h - 0.1, h + 0.1, [(0, high - 1.4), (0.35, high - 1.2), (0.35, high - 0.5), (0.95, high - 0.2), (1.05, high + 0.25), (0.1, high + 0.45), (-0.5, high + 0.45), (-0.5, high - 0.9)], False)
     top = [(x, H + 3.4, z) for x, z in tip]
-    k.poly(floor, *top, (-128, H + 3.4, -20), (-120, H + 3.4, -72))
+    k.poly(floor, *top, (-120, H + 3.4, -72), (-128, H + 3.4, -20))
     k.poly(brick, (tip[-1][0], H - 0.6, tip[-1][1]), (tip[-1][0], H + 4.4, tip[-1][1]), (-120, H + 4.4, -72), (-120, H - 0.6, -72))
     k.poly(brick, (tip[0][0], H - 0.6, tip[0][1]), (tip[0][0], H + 4.4, tip[0][1]), (-128, H + 4.4, -20), (-128, H - 0.6, -20))
     k.poly(brick, (-120, H - 0.6, -72), (-120, H + 4.4, -72), (-128, H + 4.4, -20), (-128, H - 0.6, -20))

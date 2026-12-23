@@ -36,7 +36,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'charging-bull', 'columbus-circle', 'george-washington', 'pulitzer-fountain', 'rockefeller-rink', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain',
+	'atlas', 'bethesda-fountain', 'charging-bull', 'citi-field', 'columbus-circle', 'george-washington', 'grand-army-arch', 'guggenheim', 'lincoln-center', 'pulitzer-fountain', 'rockefeller-rink', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).

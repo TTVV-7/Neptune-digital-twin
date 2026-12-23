@@ -4,7 +4,7 @@
 // draws it. heading: degrees from north that its front (the model's +x) faces. summit: it stands on
 // the ground at its middle, not on the lowest round it. clear: [ x0, z0, x1, z1 ], in place of `reach`,
 // the box ( m along its heading, m to the right of that ) in which a mapped building's middle makes it
-// part of the landmark: for one among others in a city's middle. most: the largest (m2) that can be. size: how long and wide it is. far: how
+// part of the landmark: for one among others in a city's middle (or a list of such boxes: one with a `yard`). most: the largest (m2) that can be. size: how long and wide it is. far: how
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
@@ -41,6 +41,12 @@ export const ICON_PLACES = [
 	{ id: 'washington-square-fountain', lat: 40.73082, lon: - 73.997447, far: 90, reach: 14, heading: 29, size: [ 25, 25 ], clear: [ - 8, - 8, 8, 8 ], yard: [ - 14, - 14, 14, 14 ], flat: true },
 	{ id: 'bethesda-fountain', lat: 40.774314, lon: - 73.970835, far: 90, reach: 16, heading: 209, size: [ 30, 30 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 17, - 17, 17, 17 ], flat: true },
 	{ id: 'unisphere', lat: 40.746395, lon: - 73.845077, far: 200, reach: 48, heading: 0, size: [ 94, 94 ], clear: [ - 20, - 20, 20, 20 ], yard: [ - 48, - 48, 48, 48 ], stand: [ 20, - 108 ], open: 22, flat: true },
+	// (The two ballparks: x is north, z east. A car can go in through the outfield.)
+	{ id: 'yankee-stadium', lat: 40.8296, lon: - 73.9262, far: 200, reach: 150, heading: 0, size: [ 262, 270 ], clear: [ - 60, - 80, 60, 40 ], yard: [ - 118, - 128, 112, 66 ], stand: [ - 165, - 90, - 30, - 60 ], flat: true },
+	{ id: 'citi-field', lat: 40.7571, lon: - 73.8458, far: 200, reach: 160, heading: 0, size: [ 290, 270 ], clear: [ - 150, - 130, 90, 125 ], yard: [ - 150, - 120, 100, 110 ], stand: [ - 208, - 72, - 140, - 34 ], open: 24, flat: true },
+	{ id: 'guggenheim', lat: 40.782991, lon: - 73.958888, far: 120, reach: 40, heading: 299, size: [ 42, 66 ], clear: [ - 20, - 20, 10, 20 ], yard: [ - 29, - 27, 15, 37 ], stand: [ 30, - 57, - 2, - 3 ], open: 14, flat: true },
+	{ id: 'lincoln-center', lat: 40.7725, lon: - 73.9835, far: 160, reach: 110, heading: 119, size: [ 230, 212 ], clear: [ [ - 130, - 6, - 90, 40 ], [ 0, 55, 40, 100 ], [ 0, - 75, 40, - 30 ] ], yard: [ - 38, - 11, 60, 40 ], stand: [ 100, 14, - 38, 14 ], open: 26, flat: true },
+	{ id: 'grand-army-arch', lat: 40.672989, lon: - 73.969902, far: 80, reach: 16, heading: 170.5, size: [ 10, 26 ], clear: [ - 6, - 13, 6, 13 ], yard: [ - 12, - 16, 12, 16 ], stand: [ 93, 7 ], open: 16, flat: true },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, summit: true },
 	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
 	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },
@@ -206,8 +212,7 @@ export function partOf( icon, dx, dy, area = 0 ) {
 	if ( area > icon.most ) return false;
 	if ( ! icon.clear ) return dx * dx + dy * dy < icon.reach ** 2;
 	const [ x, z ] = ownAxes( icon, dx, dy );
-	const [ x0, z0, x1, z1 ] = icon.clear;
-	return x > x0 && x < x1 && z > z0 && z < z1;
+	return ( Array.isArray( icon.clear[ 0 ] ) ? icon.clear : [ icon.clear ] ).some( ( [ x0, z0, x1, z1 ] ) => x > x0 && x < x1 && z > z0 && z < z1 );
 
 }
 
