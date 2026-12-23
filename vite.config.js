@@ -1,3 +1,6 @@
+import { createReadStream, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 
 // Variable names accepted for the Google Maps key, matched case-insensitively, so a key
@@ -42,9 +45,33 @@ export default defineConfig( ( { command, mode } ) => {
 		// three.js alone is ~600 kB, so the default 500 kB warning is just noise here.
 		build: { chunkSizeWarningLimit: 1500 },
 		server,
+		plugins: mode === 'worlddrive' && command === 'serve' ? [ serveCities() ] : [],
 		define: {
 			'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify( googleKey ),
 		},
 	};
 
 } );
+
+// World Drive Build's own cities (docs/vancouver.md) are in drive/public/, which World Drive's
+// build publishes at the site's root: the dev server for the editor alone serves them from there.
+function serveCities() {
+
+	return {
+		name: 'own-cities',
+		configureServer( server ) {
+
+			for ( const city of [ 'vancouver', 'surrey' ] ) server.middlewares.use( `/${ city }/`, ( req, res, next ) => {
+
+				const name = ( req.url ?? '' ).split( '?' )[ 0 ].replace( /^\//, '' );
+				const file = join( fileURLToPath( new URL( `./drive/public/${ city }/`, import.meta.url ) ), name );
+				if ( ! /^[\w.-]+$/.test( name ) || ! existsSync( file ) ) return next();
+				res.setHeader( 'Content-Type', name.endsWith( '.json' ) ? 'application/json' : 'application/octet-stream' );
+				createReadStream( file ).pipe( res );
+
+			} );
+
+		},
+	};
+
+}
