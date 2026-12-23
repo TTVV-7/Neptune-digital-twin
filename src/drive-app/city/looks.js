@@ -51,7 +51,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 	const far = Math.abs( lat );
 	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
 	// latitude. Few trees, and yards of dust and dry grass, not lawn.
-	if ( dry > 0.45 ) return {
+	if ( dry > 0.45 && ! [ 'vegas', 'losangeles' ].includes( regionAt( lat, lon ) ) ) return {
 		name: 'Desert',
 		street: far < 37 ? [ [ 'palm', 0.35 ], [ 'maple', 0.65 ] ] : [ [ 'maple', 1 ] ], park: [ [ 'maple', 0.8 ], [ 'palm', far < 37 ? 0.2 : 0 ], [ 'cedar', far < 37 ? 0 : 0.2 ] ],
 		forest: [ [ 'maple', 0.4 ], [ 'pine', 0.3 ], [ 'cedar', 0.3 ] ],
@@ -150,7 +150,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		name: 'Los Angeles',
 		street: [ [ 'palm', 0.44 ], [ 'jacaranda', 0.13 ], [ 'oak', 0.22 ], [ 'olive', 0.13 ], [ 'maple', 0.08 ] ],
 		park: [ [ 'palm', 0.24 ], [ 'oak', 0.3 ], [ 'umbrella', 0.16 ], [ 'jacaranda', 0.14 ], [ 'olive', 0.16 ] ],
-		forest: [ [ 'oak', 0.5 ], [ 'olive', 0.28 ], [ 'umbrella', 0.12 ], [ 'palm', 0.1 ] ],
+		forest: [ [ 'oak', 0.5 ], [ 'olive', 0.28 ], [ 'umbrella', 0.12 ], [ 'palm', 0.1 ] ], brush: [ [ 'oak', 0.55 ], [ 'olive', 0.45 ] ],
 		each: { park: 380, forest: 260, shrub: 45 }, forests: [], gap: 16, bare: 0.38, small: 0.74, under: 0.2, short: 0.7,
 		sand: { kind: 'palm', each: 3400 },
 		avenues: [

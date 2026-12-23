@@ -448,11 +448,9 @@ def caesars_octavius():
 def curved(name, plan, tall, tone, pane_tone, cap):
     k = Kit()
     bar, pane, pale, top = mat("lv_wynnbar", 0xE8D9BE, 0.6), mat("lv_bronze", pane_tone, 0.2, 0.45), stucco("wynnpale", 0xE9DCC4), mat("lv_wynntop", tone, 0.3, 0.6)
-    curtain(k, bar, pane, plan, 0, tall, 3.75, 3.6, 0.13, 0.12, 0, 0, top, 1.4)
+    # (A line to every other floor, and a broad one: finer ones break up into dashes from the street.)
+    curtain(k, bar, pane, plan, 0, tall, 7.5, 3.6, 0.2, 0.12, 0, 0, top, 1.4)
     for F, h in sides(plan):
-        c = max(1, round(2 * h / 3.6))
-        for i in range(c + 1):
-            upright(k, top, F, mix(-h, h, i / c), 0, tall, 0.12, 0.14)
         strip(k, pale, F, -h, h, 0, 12, 0.6)
         strip(k, top, F, -h, h, tall - cap, tall - cap + 1.0, 0.5)
     k.box(top, (12, 5, 60), (0, tall + 0.4, 0))

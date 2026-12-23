@@ -314,7 +314,7 @@ export const REGIONS = {
 			chi_school: [ '#e2dac8', '#d6cab2', '#ece5d6', '#c9b392' ], deco: [ '#7fb0a4', '#e6dfd0', '#d3c7b0', '#c9b392', '#dfe0d6' ], house_stucco: [ '#f3ead6', '#ecdfc6', '#f6f2ea', '#e6d3b4', '#dcc9b3', '#e9e4da', '#d9c1a0', '#c9d3cf' ], house_siding: [ '#eeeae0', '#b9c4c0', '#8fa09a', '#d8caa9', '#a4b0ae', '#6f7f7a', '#c9b08c' ],
 			stucco_apartments: [ '#efe4cc', '#e5cfae', '#f3efe6', '#d9c9b4', '#dbe0da' ], '*': [ '#f0e9da', '#e6d8c0', '#dcd6ca' ] },
 		accents: [ '#2f5a5c', '#7a3a28', '#1f2a38', '#e9e4d8', '#3c5a44', '#c98a3a', '#2b2b2d', '#5a3a28' ], roof: { house: [ 8, 'hipped', 0.38, [ '#b06a4c', '#a86048', '#c07a58', '#7a6f64', '#6a635b', '#8a7a68', '#756d66' ] ], low: [ 2, 'skirt', 0.4, [ '#b06a4c', '#c07a58', '#a86048' ] ] }, garages: 0.7, typical: 6,
-		signs: true, sheet: 'losangeles-signs', works: [ 'industrial', 'la_strip' ],
+		signs: true, sheet: 'losangeles-signs', works: [ 'industrial', 'la_strip' ], hills: 0.16,
 	},
 	// Las Vegas: the Strip's great gold and white hotels, casinos under a hundred thousand bulbs, motels, and beige stucco and tiles to the
 	// foot of the hills. What stands where: scripts/las-vegas/hoods.mjs.
