@@ -48,7 +48,8 @@ async function open( options, query, stored = {} ) {
 const shot = async ( page, name ) => { if ( SHOTS ) await page.screenshot( { path: join( SHOTS, `${ name }.png` ), timeout: 120000 } ); };
 const api = async query => ( await fetch( `${ worker.base }/api/loading-best${ query }` ) ).json();
 // The game, in its frame.
-const gameOf = async page => { await page.waitForFunction( () => document.querySelector( '#warmup iframe' ), null, { timeout: 120000 } ); const frame = await ( await page.$( '#warmup iframe' ) ).contentFrame(); await frame.waitForFunction( () => window.game ); return frame; };
+// (window.game is the canvas of that id until the game itself is there, so its look() is what to wait for.)
+const gameOf = async page => { await page.waitForFunction( () => document.querySelector( '#warmup iframe' ), null, { timeout: 120000 } ); const frame = await ( await page.$( '#warmup iframe' ) ).contentFrame(); await frame.waitForFunction( () => window.game?.look ); return frame; };
 // Floors dropped on the tower, when the block's over it, till there are this many.
 const build = ( frame, floors ) => frame.evaluate( floors => new Promise( done => {
 
