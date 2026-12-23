@@ -541,6 +541,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// (Where the map has no height: what's usual there for a building in town, and for one as big as a palace: `palaces`.)
 		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? part_.typical * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
 		let top = heightOf( p ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
+		// (One the size of a kiosk, whatever it's called: a ticket booth or a carousel, not flats one room wide.)
+		if ( ! part && area < 30 && heightOf( p ) === null ) top = Math.min( top, 4 );
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
 		const fact = known?.factOf( p.building_id ?? p.id ) ?? null;
 		if ( fact?.h && ! part ) top = fact.h;
