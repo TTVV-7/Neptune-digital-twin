@@ -5,6 +5,7 @@ import {
 	versionOf, worldOfRoom,
 } from './live-protocol.js';
 import { getConfig } from './api.js';
+import { DEFAULT_RIDE } from './catalog.js';
 import { LEVEL_MAX, TITLES } from './levels.js';
 import { storage } from './places.js';
 
@@ -942,10 +943,11 @@ export function createLive( {
 
 		},
 
-		// The ride (its id) and look (paint.js's) now driven.
+		// The ride (its id) and look (paint.js's) now driven. One the rooms don't know (the colony's
+		// ore truck) is told as the default ride: a room shuts out a page that names any other.
 		setRide( vehicle, look ) {
 
-			ride = { vehicle, look };
+			ride = { vehicle: checkVehicle( vehicle ) ?? DEFAULT_RIDE, look };
 			tell();
 
 		},
