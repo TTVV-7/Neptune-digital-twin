@@ -40,8 +40,8 @@ for ( const line of readFileSync( join( process.argv[ 2 ], 'trees.jsonl' ), 'utf
 	if ( onBuilding( lat, lon, height > 14 ? 3 : 0.1 ) ) { left[ 1 ] ++; continue; }
 	const r = roll( lat, lon, 1 );
 	// (Over 24 m here nearly everything is a conifer, however its crown reads at a metre a dot.)
-	const town = height < 15 && TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d );
-	const conifer = town ? false : height > 26 ? true : height > 24 ? r < 0.94 : height > 15 ? cone > 0.22 || r < 0.45 : cone > 0.45 || r < 0.12, s = roll( lat, lon, 2 );
+	const town = height < 20 && TOWN.some( ( [ a, b, c, d ] ) => lat > a && lat < c && lon > b && lon < d );
+	const conifer = town ? height > 15 && cone > 0.6 : height > 26 ? true : height > 24 ? r < 0.94 : height > 15 ? cone > 0.22 || r < 0.45 : cone > 0.45 || r < 0.12, s = roll( lat, lon, 2 );
 	const kind = conifer ? s < 0.5 ? 'fir' : s < 0.88 ? 'cedar' : 'spruce' : height < 8 && s < 0.35 ? 'cherry' : s < 0.72 ? 'maple' : s < 0.86 ? 'oak' : 'birch';
 	const x = ( lon + 180 ) / 360 * 2 ** Z, y = ( 1 - Math.asinh( Math.tan( lat * Math.PI / 180 ) ) / Math.PI ) / 2 * 2 ** Z, key = `${ Math.floor( x ) }-${ Math.floor( y ) }`;
 	if ( ! tiles.has( key ) ) tiles.set( key, [] );
