@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import sharp from 'sharp';
 import { buildings, find, inside, keepFetches, metres, cornersOf, spotOf } from './common.mjs';
 import { compileLooks } from '../make-looks.mjs';
+import { site } from '../site-files.mjs';
 
 const words = process.argv.slice( 2 ), options = { photo: [] }, names = [];
 for ( let i = 0; i < words.length; i ++ ) if ( words[ i ] === '--night' ) options.night = true; else if ( words[ i ] === '--photo' ) options.photo.push( words[ ++ i ] ); else if ( words[ i ].startsWith( '--' ) ) options[ words[ i ].slice( 2 ) ] = words[ ++ i ]; else names.push( words[ i ] );
@@ -27,7 +28,7 @@ for ( const [ k, name ] of names.entries() ) {
 	if ( ! b ) { console.log( `no building ${ name }` ); continue; }
 	const at = spotOf( b ), ring = cornersOf( b ).map( q => metres( at, q ) ), around = Number( options.around ?? 0 );
 	const wide = Math.max( ...ring.map( q => Math.hypot( ...q ) ) );
-	const { city } = await buildPlace( { lat: at[ 0 ], lon: at[ 1 ], half: Math.ceil( wide + around + 60 ), name: 'studio', decodeElevation: elevation, looks } );
+	const { city } = await buildPlace( { lat: at[ 0 ], lon: at[ 1 ], half: Math.ceil( wide + around + 60 ), name: 'studio', decodeElevation: elevation, site, looks } );
 	// (Its own pieces: its shape's, those whose middle is over it, or all within `around` of it.)
 	const first = looks.shapes.flatMap( s => { const [ x, y ] = metres( at, s.at ); return inside( ring, x, y ) || Math.hypot( x, y ) < 3 ? s.pieces.map( ( [ [ e, n ] ] ) => [ x + e / 10, y + n / 10 ] ) : []; } );
 	const mine = city.buildings.filter( ( [ flat ] ) => { let x = 0, y = 0; for ( let i = 0; i < flat.length; i += 2 ) { x += flat[ i ] / 5 / flat.length; y += flat[ i + 1 ] / 5 / flat.length; } return inside( ring, x, y ) || first.some( ( [ e, n ] ) => Math.hypot( flat[ 0 ] / 10 - e, flat[ 1 ] / 10 - n ) < 0.3 ) || ( around ? Math.hypot( x, y ) < wide + around : Math.hypot( x, y ) < 3 ); } );

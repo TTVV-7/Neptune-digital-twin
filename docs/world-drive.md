@@ -7874,6 +7874,35 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   elevation pictures (a few hundred KB, after the city has opened). It stands aside wherever a finer square
   is drawn. `?far=0` turns it off.
 - **`panes`** in `regions.js`: the colours of a region's glass, where its towers are paler than most.
+- **Buildings read from photos** (New York; `scripts/new-york/`, `real-looks.js`): photos on Wikimedia Commons are
+  lined up with the open map, and what each building in them is made of, its colour, its shape and its
+  neighbourhood's ways are written down, by where it stands. They're only looked at and measured: none goes
+  into the game. `node scripts/make-looks.mjs` makes `src/drive-app/city/looks/new-york.js` from what's
+  written. Test: `npm run test:city-real-looks`.
+- **Every other building there** goes by the city's own records (`records.js`): when it was built, what kind of
+  building it is, its floors and, in the landmark districts, what its front is made of say what its walls, colour and
+  roof most likely are (`scripts/new-york/kinds.mjs`; the tall ones' odds are how the ones in the photos came
+  out). The records also mend heights the open map has far too low, and give buildings it hasn't got.
+  `node scripts/new-york/records.mjs fetch` gets them from NYC Open Data (never the owners' names, which are in
+  there too), and `node scripts/new-york/records.mjs` makes `drive/public/cities/records/new-york/`: a file to a map tile (zoom
+  14), some 18 KB, fetched while the map is, by the page and its workers. Without them a place is built as
+  anywhere else. The city lets anyone use them and asks to be named (`RECORDS_CREDIT`). Manhattan is the region
+  `nyc`; the rest of the five boroughs is `boroughs`. Another city's records: an entry in `WHERE` and `TILES`.
+  Test: `npm run test:city-records`.
+- **Its streets** go by the city's own lists too (`street-records.js`): how wide each is, its lanes, bus and bike lanes,
+  street trees, hydrants, shelters, scaffolding, subway entrances and car-free plazas. `node scripts/new-york/streets.mjs
+  fetch` gets them and `node scripts/new-york/streets.mjs` makes `drive/public/cities/streets/new-york/` (46 KB a tile at
+  most). `street-section.js` says what runs along a street, `plazas.js` sets the plazas out. Named in the game as
+  `STREETS_CREDIT`. Tests: `npm run test:city-streets`, `test:city-plazas`.
+- **Its street level**, each part with a table that says which cities have it (a city with no line keeps its own look):
+  the fronts (`front-walls.js` `FRONTS`, put together by `street-fronts.js` from `stoops.js`, `fire-escapes.js`,
+  `cornices.js` and `front-canopies.js`), the shops (`york-fronts.js` `FRONT_RULES`, `york-shops.js`) and the things on the
+  sidewalk (`new-york-plan.js` `KERBS`, `new-york-kerb.js`, `new-york-kit.js`). `?fronts=0`, `?shops=0` and `?kerb=0` turn
+  them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
+- **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
+  cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
+- **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
+  and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
 ### Places ready ahead of time (since 2026-12-22)
 

@@ -14,18 +14,23 @@ import { Group } from 'three';
 import { bridgeParts } from './bridges.js';
 import { roadGrid, roadIndex } from './build.js';
 import { buildingTest, districtParts } from './district.js';
+import { elevatedParts, planElevated } from './elevated.js';
 import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
+import { KERBS, hasKerb } from './new-york-plan.js';
+import { kerbParts } from './new-york-kerb.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
-import { buildShops } from './shops.js';
+import { shopParts } from './shops.js';
 import { buildSignals, loneSignals, signalSpots } from './signals.js';
 import { slowly } from './slices.js';
 import { smashWith, startSmash } from './smash.js';
+import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { walkTest } from './streets.js';
 import { openingTest } from './tunnels.js';
+import { planPlazas } from './plazas.js';
 import { buildWalkers } from './walkers.js';
 
 // The lists make-extras.py makes for a listed city, which a built place hasn't got.
@@ -47,7 +52,7 @@ export function rideIn( driver, dx, dy ) {
 // What's drawn of it that never moves: no matrices to walk every frame (set once, from the square's own).
 function settle( group, parent, shadows ) {
 
-	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) o.receiveShadow = o.castShadow = true; } );
+	if ( shadows ) group.traverse( o => { if ( o.isMesh && ! o.isInstancedMesh ) { o.receiveShadow = true; o.castShadow = ! o.userData.flat; } } );
 	parent.add( group );
 	group.traverse( o => o.updateWorldMatrix( false, false ) );
 
@@ -97,9 +102,11 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( ! yards ) return null;
 	settle( yards.group, parent, false );
 	if ( ! await pause() ) return null;
+	// (Nothing tall under a railway up on its structure.)
+	const aloft = city.el ? planElevated( city.el, at ) : null;
 	const props = await slow( 'props', propsParts( city, kinds, {
-		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ),
-		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
+		at, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad, nearestStreet: work.nearestStreet, onWalk: work.onWalk, trees, cut: ( e, n ) => work.cut( e, n, 0.6 ) || !! aloft?.over( e, n ),
+		spots: signalSpots( work.net, { roadsNear: work.roadsNear, built: work.built, twin: KERBS[ city.region ]?.twin } ), lone: loneSignals( work.net ), look, wild, yards: yards.yardTrees,
 	} ), listed );
 	if ( ! props ) return null;
 	const signals = buildSignals( props.signals );
@@ -109,8 +116,11 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	const bridges = await slow( 'bridges', bridgeParts( city, at, { under: roadGrid( { ...city, roads: city.roads.filter( road => ! road[ 3 ] && road[ 2 ] !== 'path' ) } ), built: work.built } ) );
 	if ( ! bridges ) return null;
 	settle( bridges.group, parent, shadows );
+	const elevated = aloft && await slow( 'elevated', elevatedParts( aloft, at, { built: work.built, roadsNear: work.roadsNear, nearestRoad: work.nearestRoad } ) );
+	if ( aloft && ! elevated ) return null;
+	if ( elevated ) settle( elevated.group, parent, shadows );
 	return {
-		work, smash, yards, props, signals, took, lamps: [ ...props.lamps, ...bridges.lamps ],
+		work, smash, yards, props, signals, elevated, took, lamps: [ ...props.lamps, ...bridges.lamps ],
 		dispose() { smash.dispose(); props.dispose(); },
 	};
 
@@ -118,9 +128,9 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 
 /**
  * The rest, by the ride (see the top). `planted` is plantSquare()'s.
- * @param models loadModels()'s, crowd loadCrowd()'s; small a phone; grass the first square's (grass.js), or null
+ * @param models loadModels()'s, crowd loadCrowd()'s; small a phone; grass the first square's (grass.js), or null; walk what the sidewalks are made of
  */
-export async function furnishSquare( square, planted, { models, crowd, look, small = false, shadows = false, pause, parent, grass = null, dx = 0, dy = 0 } ) {
+export async function furnishSquare( square, planted, { models, crowd, look, small = false, shadows = false, pause, parent, grass = null, walk = null, dx = 0, dy = 0 } ) {
 
 	const { city, footprints, at, town } = square, { work, smash, yards } = planted, took = {}, step = stopwatch( took );
 	const group = new Group();
@@ -130,21 +140,37 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 	const cars = yards.carCells.map( ( { cell, x, z, half, list } ) => ( { cell, x, z, half, list } ) );
 	const put = ( name, part, shade = false ) => { made[ name ] = part; settle( part.group, group, shade ); };
 	const { built, onWalk, roadsNear, nearestRoad, nearestStreet, skip, net } = work;
+	// (On the sidewalk, or as high: what's paved before New York's houses.)
+	const raised = onWalk && ( ( e, n ) => onWalk( e, n ) || !! made.fronts?.paved( e, n ) );
 	parent.add( group );
 	const steps = [
-		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, dx, dy } ) ) ],
-		[ 'shops', () => put( 'shops', buildShops( null, footprints, at, { place: city, small } ), shadows ) ],
-		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk, built, shops: [], fronts: made.shops, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
+		[ 'models', () => put( 'models', buildModels( models, NONE, at, footprints, { skip, roadsNear, nearestRoad, onWalk, postsBy: planted.props?.postsBy, roads: city.roads, stops: city.props?.stop, carCells: cars, lanes: [], packed: true, city, dx, dy } ) ) ],
+		[ 'shops', function* () { put( 'shops', yield* shopParts( null, footprints, at, { place: city, small } ), shadows ); } ],
+		// (Steps, fire escapes and the rest of old street fronts, in New York: a part at a time, it's a good deal.)
+		[ 'fronts', function* () {
+
+			const fronts = yield* frontParts( city, footprints, at, { shops: made.shops?.fronts, skip, walk } );
+			if ( fronts ) put( 'fronts', fronts );
+
+		} ],
+		[ 'streetlife', () => put( 'streetlife', buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear, onWalk: raised, built, shops: [], fronts: made.shops, net, skip: ( e, n ) => skip?.( e, n ) || made.models?.stands( e, n ) } ) ) ],
+		// (Sheds, stairs down to the subway and the rest, in New York: a part at a time, it's a good deal.)
+		...hasKerb( city ) ? [ [ 'kerb', function* () {
+
+			const kerb = yield* kerbParts( city, at, { footprints, net, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || !! made.fronts?.before( e, n ) || !! made.models?.stands( e, n ), signals: planted.props.signals, lamps: planted.props.lamps, posts: planted.elevated?.posts } );
+			if ( kerb ) put( 'kerb', kerb );
+
+		} ] ] : [],
 		[ 'rooftops', () => put( 'rooftops', buildRooftops( footprints ) ) ],
 		[ 'gardens', () => {
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
 			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) } ) );
+			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
-		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { onWalk: onWalk ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
-		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: yards.paving, dx, dy } ) ?? null; } ],
+		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],
+		[ 'grass', () => { made.lawn = grass?.plot( city, { look, town, paving: [ ...yards.paving ?? [], ...made.fronts?.paving ?? [] ], dx, dy } ) ?? null; } ],
 	];
 	made.dispose = () => {
 
@@ -157,15 +183,21 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 		made.shops?.dispose();
 		made.walkers?.dispose();
 		// (Shapes set out many times over are the kits' own, shared: only their lists of places go.)
-		group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );
+		group.traverse( o => o.isInstancedMesh || o.isBatchedMesh ? o.dispose() : o.geometry?.dispose() );
 
 	};
 	for ( const [ name, build ] of steps ) {
 
-		// (One that fails is left out, and the rest go on.)
-		smash.kept = things;
-		try { step( name, () => smashWith( smash, build ) ); } catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); } finally { smash.kept = null; }
-		if ( ! await pause() ) { made.dispose(); return null; }
+		// (One that fails is left out, and the rest go on. One that's a generator is worked out a few milliseconds at a time.)
+		const run = work => { smash.kept = things; try { return step( name, () => smashWith( smash, work ) ); } finally { smash.kept = null; } };
+		let here = true;
+		try {
+
+			const parts = run( build );
+			if ( parts?.next ) here = await slowly( parts, { run, pause } ) !== null;
+
+		} catch ( err ) { console.warn( 'City Drive: no', name, 'in the next area', err?.message ?? err ); }
+		if ( ! here || ! await pause() ) { made.dispose(); return null; }
 
 	}
 

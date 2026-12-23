@@ -3,9 +3,12 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { paintedMaterial } from './bushes.js';
 import { Copies } from './district.js';
 import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
+import { hasKerb } from './new-york-plan.js';
 import { paint } from './models.js';
+import { planPlazas, plazaKit } from './plazas.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { furnish, streetKit } from './street-things.js';
+import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
 // - stop signs where a lesser street meets a bigger one (not where there are traffic lights);
@@ -116,7 +119,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	const group = new Group();
 	group.name = 'streetlife';
 	const material = paintedMaterial();
-	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit() } : { ...kit(), ...kerbKit() };
+	// (New York's shops have goods of their own to set out.)
+	const parts = fronts?.count ? { ...kit(), ...kerbKit(), ...streetKit(), ...( fronts.fronts[ 0 ].type ? goodsKit() : null ) } : { ...kit(), ...kerbKit() };
+	if ( city.street?.plazas?.length ) Object.assign( parts, plazaKit() );
 	const copies = Object.fromEntries( Object.keys( parts ).map( name => [ name, new Copies( parts[ name ], material, fronts ? CELL * 2 : CELL ) ] ) );
 	const kinds = models?.kinds ?? {};
 	const folk = kinds.walker1 ? paint( { value: new Vector3( 0, 0, 0 ) } ).material : null;
@@ -178,7 +183,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	};
 
-	each( city.props?.stop, ( e, n, i ) => {
+	// (New York's have their own: new-york-kerb.js.)
+	const york = hasKerb( city );
+	if ( ! york ) each( city.props?.stop, ( e, n, i ) => {
 
 		const bin = kerbside( e, n, 0.8, 3.2, 16 );
 		if ( bin ) put( 'bin', bin[ 0 ], bin[ 1 ], bin[ 3 ] + Math.PI );
@@ -190,7 +197,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		}
 
 	} );
-	each( city.props?.lamp, ( e, n, i ) => {
+	if ( ! york ) each( city.props?.lamp, ( e, n, i ) => {
 
 		const roll = hash( i, 11 );
 		const spot = roll < 0.5 ? kerbside( e, n, 0.8, 1.4, 14 ) : null;
@@ -207,7 +214,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 		else put( 'cabinet', other[ 0 ], other[ 1 ], away, CABINETS[ i % CABINETS.length ] );
 
 	} );
-	if ( ! fronts ) for ( const junction of net?.junctions ?? [] ) {
+	if ( ! fronts && ! york ) for ( const junction of net?.junctions ?? [] ) {
 
 		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ) );
 		if ( spot ) put( NAME_SIGNS.us, ...spot );
@@ -218,10 +225,13 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
 
 		if ( skip?.( e, n ) ) return false;
-		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );
+
+	// --- the squares made out of street ------------------------------------------------------
+	for ( const [ i, [ name, e, n, heading, hex, size ] ] of planPlazas( city, { built, roadsNear } ).things.entries() ) put( name, e, n, heading, name === 'sitter' ? COATS[ i % COATS.length ] : hex, size );
 
 	// --- outside the shops; buskers ----------------------------------------------------------
 	for ( const [ i, shop ] of ( fronts ? [] : shops ).entries() ) {

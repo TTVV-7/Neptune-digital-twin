@@ -10,7 +10,7 @@
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
 //   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
-const FILES = { nyc: () => import( './looks/new-york.js' ) };
+const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK };
 
 const inside = ( ring, x, y ) => {
 
@@ -47,11 +47,10 @@ export async function realLooks( region, { south, north, west, east }, given = n
 
 }
 
-// Which look, shape and neighbourhood each mapped building has. outlines: [ [ ring, id ] ] of every
-// building's whole outline; project: ( lat, lon ) => [ east, north ].
-export function matchLooks( real, outlines, project ) {
+// Which of the mapped buildings stand on a spot: ( x, y ) => ids. outlines: [ [ ring, id ] ].
+export function spotter( outlines ) {
 
-	const C = 50, cells = new Map(), looks = new Map(), colours = new Map(), shapes = new Map();
+	const C = 50, cells = new Map();
 	outlines.forEach( ( [ ring ], i ) => {
 
 		let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity;
@@ -65,7 +64,15 @@ export function matchLooks( real, outlines, project ) {
 		}
 
 	} );
-	const at = ( x, y ) => ( cells.get( Math.floor( x / C ) * 65536 + Math.floor( y / C ) ) ?? [] ).filter( i => inside( outlines[ i ][ 0 ], x, y ) ).map( i => outlines[ i ][ 1 ] );
+	return ( x, y ) => ( cells.get( Math.floor( x / C ) * 65536 + Math.floor( y / C ) ) ?? [] ).filter( i => inside( outlines[ i ][ 0 ], x, y ) ).map( i => outlines[ i ][ 1 ] );
+
+}
+
+// Which look, shape and neighbourhood each mapped building has. at: every building's whole outline, in a
+// spotter; project: ( lat, lon ) => [ east, north ].
+export function matchLooks( real, at, project ) {
+
+	const looks = new Map(), colours = new Map(), shapes = new Map();
 	for ( const look of real.looks ) for ( const id of at( ...project( look[ 0 ], look[ 1 ] ) ) ) if ( ! looks.has( id ) ) looks.set( id, look );
 	for ( const [ lat, lon, colour ] of real.colours ) for ( const id of at( ...project( lat, lon ) ) ) colours.set( id, colour );
 	const placed = real.shapes.map( shape => {

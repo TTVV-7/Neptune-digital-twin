@@ -10,29 +10,36 @@ const REACH = TOUCH ? 170 : 300;
 // The model's heads (scripts/blender/city-props.py's signal, its front turned to -z): m along its
 // arm, and the red, amber and green lamps' heights and front.
 const HEADS = [ 4, 6.6 ], TALL = { red: 5.65, amber: 5.31, green: 4.97 }, FRONT = - 0.21;
+// The traffic's clock as it was last heard: for whoever else goes by the lights (new-york-kerb.js).
+export const NOW = { clock: 0 };
 const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
 
 /**
- * Where the signals stand: [ { e, n, heading (props.js's), approach } ].
+ * Where the signals stand: [ { e, n, heading (props.js's), approach, left (on the street's left, its arm the other way) } ].
  * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
+ * @param twin how wide (m) a one-way street has to be to have another on its left, as New York's avenues do
  */
-export function signalSpots( net, { roadsNear, built = () => false } ) {
+export function signalSpots( net, { roadsNear, built = () => false, twin = Infinity } ) {
 
 	const spots = [];
 	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
 
 		// Beyond the junction, on the right; or at the stop line, where there's no room there.
-		let spot = null;
-		for ( const [ on, out ] of [ [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
+		for ( const side of approach.edge.oneway && half * 2 >= twin ? [ 1, - 1 ] : [ 1 ] ) {
 
-			const x = e + ue * on + un * out, y = n + un * on - ue * out;
-			if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) ) continue;
-			spot = { e: x, n: y, heading: Math.atan2( ue, - un ), approach };
-			break;
+			let spot = null;
+			for ( const [ on, out ] of [ [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
+
+				const x = e + ue * on + un * out * side, y = n + un * on - ue * out * side;
+				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) ) continue;
+				spot = { e: x, n: y, heading: Math.atan2( ue, - un ), approach, ...side < 0 && { left: true } };
+				break;
+
+			}
+
+			if ( spot && ! spots.some( o => Math.hypot( o.e - spot.e, o.n - spot.n ) < 1.5 && Math.cos( o.heading - spot.heading ) > 0.8 ) ) spots.push( spot );
 
 		}
-
-		if ( spot && ! spots.some( o => Math.hypot( o.e - spot.e, o.n - spot.n ) < 1.5 && Math.cos( o.heading - spot.heading ) > 0.8 ) ) spots.push( spot );
 
 	}
 
@@ -60,7 +67,7 @@ export function loneSignals( net ) {
 }
 
 /**
- * @param signals props.js's: [ { matrix, mesh, i, approach (null: always green) } ]
+ * @param signals props.js's: [ { matrix, mesh, i, approach (null: always green), heads and front (where its lamps are, if not the model's own) } ]
  */
 export function buildSignals( signals ) {
 
@@ -99,11 +106,12 @@ export function buildSignals( signals ) {
 		// (Five times a second is plenty: `clock` the traffic's.)
 		update( camera, dt, clock ) {
 
+			NOW.clock = clock;
 			if ( ( left -= dt ) > 0 ) return;
 			left = 0.2;
 			const most = mesh.instanceMatrix.count;
 			let count = 0;
-			for ( const { matrix, mesh: post, i, approach } of signals ) {
+			for ( const { matrix, mesh: post, i, approach, heads = HEADS, front = FRONT } of signals ) {
 
 				const x = matrix.elements[ 12 ], z = matrix.elements[ 14 ];
 				if ( Math.abs( x - camera.x ) > REACH || Math.abs( z - camera.z ) > REACH || count + 2 > most ) continue;
@@ -111,9 +119,9 @@ export function buildSignals( signals ) {
 				const now = post.instanceMatrix.array;
 				if ( ! now[ i * 16 ] && ! now[ i * 16 + 2 ] ) continue;
 				const light = approach ? lightOf( approach.junction, approach.group, clock ) : 'green';
-				for ( const along of HEADS ) {
+				for ( const along of heads ) {
 
-					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, TALL[ light ], FRONT ) );
+					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, TALL[ light ], front ) );
 					mesh.setMatrixAt( count, m );
 					mesh.setColorAt( count ++, colour.setHex( GLOW[ light ] ) );
 
