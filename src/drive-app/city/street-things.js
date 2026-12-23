@@ -166,7 +166,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 	// Name signs on posts, where the country has them.
 	if ( NAME_SIGNS[ region ] && ! york ) for ( const junction of net?.junctions ?? [] ) {
 
-		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && ! built( e, n ) );
+		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && ! built( e, n ), net.hand );
 		if ( spot ) set( NAME_SIGNS[ region ], ...spot );
 
 	}

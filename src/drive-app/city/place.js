@@ -13,6 +13,7 @@ import { lookOf, pullIn, REGIONS, regionAt, setbacks, elevatedAt } from './regio
 import { frontStyles } from './front-walls.js';
 import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
+import { drivesOn } from './driving-side.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
 
@@ -1994,7 +1995,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// from one side span's end to the other's, and a pick on it starts there.
 	function ownBridges() {
 
-		const gone = [];
+		const gone = [], hand = drivesOn( [ lat, lon ] );
 		for ( const { test, own, at: feet, top, side, high, ends, lead } of TOWERS ) {
 
 			if ( ! own ) continue;
@@ -2056,7 +2057,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			// The way into town, far enough back to see the first tower whole.
 			const [ here, off ] = spot( 0, 0 ), d = Math.min( long - 40, to - 20, t1 + 270 );
-			if ( Math.abs( off ) < 60 && here > lead && here < long ) startSpots.push( { d: - 1, at: [ ax + ux * d - uy * 4.5, ay + uy * d + ux * 4.5 ].map( v => + v.toFixed( 1 ) ), heading: Math.round( Math.atan2( - ux, - uy ) * 180 / Math.PI ) } );
+			if ( Math.abs( off ) < 60 && here > lead && here < long ) startSpots.push( { d: - 1, at: [ ax + ux * d - uy * 4.5 * hand, ay + uy * d + ux * 4.5 * hand ].map( v => + v.toFixed( 1 ) ), heading: Math.round( Math.atan2( - ux, - uy ) * 180 / Math.PI ) } );
 
 		}
 

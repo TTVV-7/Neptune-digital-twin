@@ -12,6 +12,7 @@ import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
+import { drivesOn } from './driving-side.js';
 import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField } from './pavement.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
@@ -713,6 +714,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const region = close && city.graded ? regionOf( city.origin ) : null;
 	const plan = region ? planCrossings( city, field, close.built ) : null;
 	const between = region && ! region.yellow ? 'white' : 'yellow';
+	// (1 where they drive on the right, -1 on the left.)
+	const hand = drivesOn( city.origin );
 
 	// (Streets in a place built from the open map lie level across: place.js graded the ground to them.)
 	const graded = !! city.graded;
@@ -826,7 +829,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const add = ( paint, off, on = 0 ) => specs.push( { paint, off, on, j0: null, j1: null } );
 		if ( total ) {
 
-			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = each * ( forward - backward ) / 2;
+			const each = Math.min( 3.6, ( width - 0.8 ) / total ), parting = hand * each * ( forward - backward ) / 2;
 			if ( forward && backward ) {
 
 				if ( between === 'white' ) add( 'white', parting, 3 );
@@ -834,8 +837,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 			}
 
-			for ( let k = 1; k < forward; k ++ ) add( 'white', parting - each * k, 3 );
-			for ( let k = 1; k < backward; k ++ ) add( 'white', parting + each * k, 3 );
+			for ( let k = 1; k < forward; k ++ ) add( 'white', parting - hand * each * k, 3 );
+			for ( let k = 1; k < backward; k ++ ) add( 'white', parting + hand * each * k, 3 );
 
 		} else if ( flags & 2 ) {
 
@@ -984,7 +987,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const total = forward + backward;
 		// Its lanes' width, and where the two directions part (m left of the middle).
 		const each = total ? Math.min( 3.6, ( width - 0.8 ) / total ) : 0;
-		const parting = each * ( forward - backward ) / 2;
+		const parting = hand * each * ( forward - backward ) / 2;
 		// Turn arrows: a row some way back from the end its lanes drive to.
 		let reach = 0;
 		for ( let i = 0; i < p.length - 1; i ++ ) reach += p[ i ].distanceTo( p[ i + 1 ] );
@@ -1183,7 +1186,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				// (None across a crossing away from any junction.)
 				for ( const d of plan?.on( roadNumber - 1 ) ?? [] ) if ( d - travelled > - 4 && d - travelled < length + 4 ) near.push( { s: d - travelled, before: 3, after: 3 } );
 
-				// A stop line across the lanes coming up to each junction (they drive on the right).
+				// A stop line across the lanes coming up to each junction.
 				const bar = ( s, off0, off1 ) => {
 
 					const pieces = Math.max( 1, Math.ceil( Math.abs( off1 - off0 ) / 2 ) );
@@ -1243,8 +1246,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 					}
 
-					if ( before >= 0 && before < length ) bar( before, - 0.3, - kerb );
-					if ( after >= 0 && after < length ) bar( after, 0.3, kerb );
+					if ( before >= 0 && before < length ) bar( before, - 0.3 * hand, - kerb * hand );
+					if ( after >= 0 && after < length ) bar( after, 0.3 * hand, kerb * hand );
 
 				}
 
@@ -1268,7 +1271,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 					if ( s < 0 || s >= length ) continue;
 					const count = arrow.lanes.length;
 					const wide = arrow.wide || each || Math.min( 3.6, ( width - 0.8 ) / ( ( oneway ? 1 : 2 ) * count ) );
-					const from = total ? parting : oneway ? wide * count / 2 : 0;
+					// (They're told from left to right: from the middle out, or from the kerb in where they drive on the left.)
+					const from = total && hand > 0 ? parting : oneway ? wide * count / 2 : hand > 0 ? 0 : ( total ? parting : 0 ) + arrow.sign * wide * count;
 					for ( const [ i, letters ] of arrow.lanes.entries() ) {
 
 						if ( ! letters ) continue;

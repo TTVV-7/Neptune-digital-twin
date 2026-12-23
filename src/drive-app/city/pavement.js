@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { drivesOn } from './driving-side.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -376,7 +377,7 @@ export function groundLook( ground, names, roads, built ) {
  */
 export function planCrossings( city, field, built ) {
 
-	const { roads } = city, crossings = [], clears = new Map(), arrows = [];
+	const { roads } = city, crossings = [], clears = new Map(), arrows = [], hand = drivesOn( city.origin );
 	const signals = city.props?.signal ?? [], lit = new Set();
 	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
 	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
@@ -483,7 +484,7 @@ export function planCrossings( city, field, built ) {
 			if ( signal && width >= 13 && ! oneway && c + 20 < ( way < 0 ? from : total - from ) ) {
 
 				const lanes = width >= 21 ? 3 : 2;
-				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 3 ? [ 'l', 't', 'tr' ] : [ 'lt', 'tr' ] } );
+				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 2 ? [ 'lt', 'tr' ] : hand > 0 ? [ 'l', 't', 'tr' ] : [ 'lt', 't', 'r' ] } );
 
 			}
 

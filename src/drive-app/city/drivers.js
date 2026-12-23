@@ -27,6 +27,8 @@ const wrap = a => {
  */
 export function createDrivers( net, kinds, reach, random = Math.random ) {
 
+	// (Which side they drive on: 1 the right, -1 the left.)
+	const { hand = 1 } = net;
 	const cars = kinds.map( ( kind, id ) => ( {
 		...kind, id, on: false, route: [], trail: [], piece: null, d: 0, speed: 0, accel: 0, e: 0, n: 0, y: 0, heading: 0, pitch: 0,
 		pace: 0.88 + random() * 0.24, brake: false, signal: 0, roll: 0, steer: 0, shift: 0, shiftTo: 0, wait: 0, stood: 0, stuck: 0, since: 0,
@@ -130,7 +132,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 	// Whether it may go on into its junction now. `d`: how far it is from the line (m).
 	const mayGo = ( car, d, player, people ) => {
 
-		const { junction, rule, group } = car.approach, left = car.path.turn < - 0.6;
+		const { junction, rule, group } = car.approach, left = car.path.turn * hand < - 0.6;
 		if ( rule === 'signal' ) {
 
 			const light = lightOf( junction, group, clock );
@@ -190,7 +192,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 
 	// Who goes first: on through a green light or along the bigger street, over one turning left
 	// across it, over one at a stop sign.
-	const rank = car => ( car.approach.rule === 'stop' ? 0 : 2 ) + ( car.path.turn < - 0.6 ? 0 : 1 ) * ( car.approach.rule === 'free' ? 0 : 1 );
+	const rank = car => ( car.approach.rule === 'stop' ? 0 : 2 ) + ( car.path.turn * hand < - 0.6 ? 0 : 1 ) * ( car.approach.rule === 'free' ? 0 : 1 );
 
 	// Its axles' spots along its way: `d` from its middle.
 	const spotAt = ( car, d, out ) => {
@@ -502,7 +504,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 		car.stood = ahead?.o.still && v < 0.6 ? car.stood + dt : ahead ? car.stood : 0;
 		if ( car.stood > 2.5 && ! car.shiftTo && car.piece.edge && ! car.inside ) {
 
-			const out = - ( ahead.o.r + car.width / 2 + 1.7 );
+			const out = - hand * ( ahead.o.r + car.width / 2 + 1.7 );
 			if ( ! blocked( car, ahead.d + 8, out, true ) && clearBeside( car, out ) ) car.shiftTo = out;
 
 		} else if ( car.shiftTo && ! blocked( car, 9, 0, true ) && ! behind( car ) ) car.shiftTo = 0;
@@ -536,7 +538,7 @@ export function createDrivers( net, kinds, reach, random = Math.random ) {
 
 		}
 
-		if ( car.shiftTo ) car.signal = - 1;
+		if ( car.shiftTo ) car.signal = - hand;
 
 		// On its way.
 		const step = car.speed * dt;

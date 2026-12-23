@@ -7,6 +7,7 @@ import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
+import { drivesOn } from './driving-side.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -393,7 +394,7 @@ driver.streetWay = ( east, north, heading ) => {
 driver.backOnRoad = ( east, north, heading ) => {
 
 	const at = streetsAt( east, north );
-	return at ? backOnStreet( at.lines, at.east, at.north, heading, !! below.state.zone && below.state.zone.kind !== 'parkade' ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
+	return at ? backOnStreet( at.lines, at.east, at.north, heading, !! below.state.zone && below.state.zone.kind !== 'parkade', undefined, drivesOn( city.data.origin ) ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
 
 };
 

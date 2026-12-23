@@ -12,6 +12,7 @@ import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetPaint, loadFleet } from './fleet.js';
 import { hasKerb } from './new-york-plan.js';
+import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -270,7 +271,7 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
  */
 export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
-	const { kinds } = models;
+	const { kinds } = models, hand = drivesOn( city?.origin );
 	const parkedAt = ( e, n ) => parkedAs( e, n, CABS[ city?.region ] );
 	const group = new Group();
 	group.name = 'models';
@@ -502,8 +503,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					const [ x, y, heading ] = spot;
 					const ahead = along( Math.min( total, d + 2 ), out ) ?? spot;
 					const slope = Math.atan2( at( ahead[ 0 ], ahead[ 1 ] ) - at( x, y ), 2 );
-					// (On the right of the road, facing along it; on a one-way street, on both sides.)
-					const on = strip ? strip.way > 0 : side > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
+					// (On the side they drive on, facing along it.)
+					const on = strip ? strip.way > 0 : side * hand > 0, way = on ? heading : heading + Math.PI, pitch = on ? slope : - slope;
 					const size = 0.97 + hash( n, 5 ) * 0.06;
 					const hex = PAINTS[ Math.floor( hash( n, 4 ) * PAINTS.length ) ];
 					kerbCars.add( x, at( x, y ) + 0.05, y, way, pitch, size, size, size, hex );

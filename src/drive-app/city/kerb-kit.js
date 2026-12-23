@@ -80,15 +80,15 @@ export const CABINETS = [ 0x77806f, 0x8f9491, 0x5f6f62, 0xa8a69a ];
  * The corner each junction's name sign stands at: [ east, north, heading ], or null where there's no room.
  * @param clear( e, n ) whether a sign could stand there
  */
-export function nameSpot( junction, clear ) {
+export function nameSpot( junction, clear, hand = 1 ) {
 
 	// (Its ways in alone may be two: one-way streets.)
 	const { approaches } = junction;
 	if ( ! approaches.some( a => a.edge.width >= 7 ) ) return null;
 	for ( const { edge, node, way, heading } of approaches ) {
 
-		// On an approach's left, back from the corner (its right's the stop sign's or the light's).
-		const ux = Math.sin( heading ), uy = Math.cos( heading ), out = - ( edge.width / 2 + 0.6 );
+		// On an approach's far side, back from the corner (the side they drive on is the stop sign's or the light's).
+		const ux = Math.sin( heading ), uy = Math.cos( heading ), out = - ( edge.width / 2 + 0.6 ) * hand;
 		for ( const back of [ 2, 3.4, 0.8 ] ) {
 
 			const far = edge.trim[ way ? 0 : 1 ] + back;

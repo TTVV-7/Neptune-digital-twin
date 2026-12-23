@@ -167,12 +167,12 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 		if ( rule !== 'stop' || edge.width < 6 ) continue;
 		const ux = Math.sin( heading ), uy = Math.cos( heading ), back = edge.trim[ way ? 0 : 1 ] + 0.4;
-		// (On its right, short of the junction, facing it. Beside the road, never on it: further back
+		// (On the side they drive on, short of the junction, facing it. Beside the road, never on it: further back
 		// and out where the corner's another street's.)
 		let spot = null;
 		for ( let t = 0; t < 5 && ! spot; t ++ ) {
 
-			const far = back + t * 1.5, out = edge.width / 2 + 0.7 + t * 0.4;
+			const far = back + t * 1.5, out = ( edge.width / 2 + 0.7 + t * 0.4 ) * ( net.hand ?? 1 );
 			const e = node.e - ux * far + uy * out, n = node.n - uy * far - ux * out;
 			if ( far < edge.length + 4 && ! built( e, n ) && ! roadsNear( e, n, 0.3 ) ) spot = [ e, n ];
 
@@ -222,7 +222,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	} );
 	if ( ! fronts && ! york ) for ( const junction of net?.junctions ?? [] ) {
 
-		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ) );
+		const spot = nameSpot( junction, ( e, n ) => ! built( e, n ) && ! roadsNear( e, n, 0.3 ), net.hand );
 		if ( spot ) put( NAME_SIGNS.us, ...spot );
 
 	}
