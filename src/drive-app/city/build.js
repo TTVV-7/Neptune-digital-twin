@@ -388,7 +388,7 @@ export function groundHeight( ground, east, north ) {
 // can be given theirs on the page.
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
-	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
+	land: look => landMaterial( look?.ground?.dry ), road: () => roadMaterial(), path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-stone': () => plainOf( 0xc4b9a2 ), 'deck-walk': () => plainOf( 0xa9a59a ),
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial,
 };
 MATERIALS.plaza = plazaMaterial;
@@ -1525,7 +1525,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		add( colliders, roads.mesh( materialOf( 'road' ) ), 'roads' );
 		for ( const kind of [ 1, 2, 3, 4 ] ) if ( laid[ kind ].flush(), laid[ kind ].position.length ) add( colliders, laid[ kind ].mesh( materialOf( `laid-${ kind }` ) ), 'roads' );
 		add( colliders, paths.mesh( materialOf( 'path' ) ), 'paths' );
-		add( colliders, decks.mesh( materialOf( 'deck' ) ), 'bridges' );
+		add( colliders, decks.mesh( materialOf( region?.bank ? 'deck-stone' : 'deck' ) ), 'bridges' );	// (Stone in a city of quays.)
 		add( group, lines.yellow.mesh( materialOf( 'paint-yellow' ) ), 'lines' );
 		add( group, lines.white.mesh( materialOf( 'paint-white' ) ), 'lines' );
 		for ( const colour of [ 'red', 'green' ] ) if ( lines[ colour ].position.length ) add( group, lines[ colour ].mesh( materialOf( `paint-${ colour }` ) ), 'lines' );

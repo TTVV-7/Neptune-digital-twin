@@ -80,7 +80,7 @@ export const ICON_PLACES = [
 	{ id: 'saint-sulpice', lat: 48.851006, lon: 2.334886, far: 150, reach: 62, heading: 83.5, size: [ 124, 60 ], clear: [ - 62, - 30, 62, 30 ], stand: [ - 161, - 51 ], open: 10, flat: true },
 	{ id: 'palais-de-chaillot', lat: 48.86236, lon: 2.288145, far: 220, reach: 190, heading: 133.4, size: [ 135, 440 ], clear: [ - 26, - 110, 30, 110 ], stand: [ - 85, - 8, 0, 0 ], open: 16, summit: true },
 	{ id: 'institut-de-france', lat: 48.857264, lon: 2.336992, far: 150, reach: 100, heading: 19.2, size: [ 175, 180 ], clear: [ - 20, 21, - 14, 33 ], stand: [ 62, 80, 5, 0 ], open: 12, summit: true },
-	{ id: 'pont-alexandre-iii', lat: 48.863699, lon: 2.313552, far: 200, reach: 30, heading: 4.5, size: [ 142, 32 ], clear: [ - 66, - 14, 66, 14 ], stand: [ - 104, 3, 0, 3 ], deck: [ 62, 12, 12.4, 10.55, 10.55 ] },
+	{ id: 'pont-alexandre-iii', lat: 48.863699, lon: 2.313552, far: 200, reach: 30, heading: 4.5, size: [ 156, 54 ], clear: [ - 78, - 30, 70, 30 ], stand: [ - 108, 4, 0, 4 ], deck: [ 74, 12, 20, 10.3, 10.2 ] },
 	// London (models: scripts/blender/london.py).
 	{ id: 'big-ben', lat: 51.500703, lon: - 0.124572, far: 190, reach: 14, heading: 7, size: [ 15, 15 ], clear: [ - 9, - 9, 9, 9 ], stand: [ 36, 190 ], flat: true },
 	{ id: 'parliament', lat: 51.499399, lon: - 0.124567, far: 200, reach: 140, heading: 9, size: [ 276, 140 ], clear: [ - 142, - 92, 138, 56 ], stand: [ 190.5, 205, 100, 0 ], flat: true },
@@ -151,7 +151,7 @@ export const ICON_PLACES = [
 	// Prague (europe_more.py).
 	{ id: 'tyn-church', lat: 50.087698, lon: 14.422747, reach: 30, heading: 72, size: [ 61, 41 ], clear: [ - 28, - 17, 30, 17 ], stand: [ - 172, 42 ] },
 	{ id: 'prague-clock', lat: 50.087046, lon: 14.420669, reach: 6, heading: 65.5, size: [ 12, 11 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 121, - 112, 0, 0 ], open: 8 },
-	{ id: 'charles-bridge-tower', lat: 50.086159, lon: 14.413601, reach: 7, heading: 16, size: [ 14, 12 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 164, - 39 ], open: 12 },
+	{ id: 'charles-bridge-tower', lat: 50.086159, lon: 14.413601, reach: 7, heading: 16, size: [ 14, 12 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 5, - 110, 0, 0 ], open: 12 },
 	// Budapest, Istanbul and Athens (europe_south.py, europe_more.py).
 	{ id: 'budapest-parliament', lat: 47.507071, lon: 19.045922, reach: 133, heading: 6.5, size: [ 266, 119 ], clear: [ - 130, - 60, 130, 56 ], stand: [ - 137, 173, 0, 40 ], open: 14 },
 	{ id: 'galata-tower', lat: 41.025635, lon: 28.974213, reach: 9, heading: 0, size: [ 18, 18 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 123, 117 ] },
@@ -164,7 +164,7 @@ export const ICON_PLACES = [
 	{ id: 'florence-baptistery', lat: 43.773148, lon: 11.255032, reach: 18, heading: 0, size: [ 36, 36 ], clear: [ - 16, - 16, 16, 16 ], stand: [ 64, 33 ] },
 	{ id: 'san-marco-campanile', lat: 45.434039, lon: 12.339045, reach: 7, heading: 70.5, size: [ 13, 14 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 145, 92 ] },
 	{ id: 'milan-duomo', lat: 45.464186, lon: 9.191612, reach: 78, heading: 0.5, size: [ 90, 157 ], clear: [ - 46, - 80, 46, 80 ], stand: [ - 64, - 258 ] },
-	{ id: 'puerta-de-alcala', lat: 40.419985, lon: - 3.688727, reach: 22, heading: 80, size: [ 13, 44 ], clear: [ - 7, - 22, 7, 22 ], stand: [ - 49, - 35, 0, 0 ], open: 14 },
+	{ id: 'puerta-de-alcala', lat: 40.419985, lon: - 3.688727, reach: 22, heading: 80, size: [ 13, 44 ], clear: [ - 7, - 22, 7, 22 ], stand: [ - 70, - 3, 0, 0 ], open: 18 },
 	{ id: 'rua-augusta-arch', lat: 38.708434, lon: - 9.136814, reach: 10, heading: 72.5, size: [ 21, 17 ], clear: [ - 9, - 8, 9, 8 ], stand: [ 0, 74 ] },
 	// More of them (europe_west.py).
 	{ id: 'san-marco', lat: 45.434573, lon: 12.339884, reach: 46, heading: 73, size: [ 92, 64 ], clear: [ - 46, - 27, 30, 33 ], stand: [ - 150, 0 ] },

@@ -598,7 +598,8 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( ! spot ) continue;
 					const [ x, y, heading ] = spot;
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
-					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
+					// (Europe's streets have no meters, hot dog carts or transformers in green boxes: bicycles, planters and scooters.)
+					const thing = european( city?.region ) ? roll < 0.4 ? 'bikerack' : roll < 0.45 ? 'planter' : roll < 0.46 ? 'bikeshare' : roll < 0.47 ? 'scooters' : null : roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
 					if ( ! kinds[ thing ] ) continue;
 					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
 					if ( ! stood ) continue;

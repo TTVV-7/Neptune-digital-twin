@@ -139,7 +139,7 @@ export const REGIONS = {
 	},
 	// Paris inside its boulevards: cream stone, tall windows, iron balconies, mansards of zinc and slate.
 	paris: {
-		bank: 4.8, even: 50, zinc: true,
+		bank: 4.8, even: 50, zinc: true, wide: [ [ /^pont alexandre/i, 20 ], [ /^avenue des champs/i, 24 ], [ /^avenue winston.churchill/i, 20 ] ],
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
 		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ], tower_white: [ '#ddd6c8', '#d3ccbe', '#e4ded1' ], concrete_office: [ '#d8d1c3', '#cbc5b9' ] },
@@ -563,7 +563,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 export const european = region => EUROPE.test( region ?? '' );

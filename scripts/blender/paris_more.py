@@ -1211,16 +1211,16 @@ def pont_alexandre():
     gold, bronze = mat("pa_gold", 0xE4B23A, 0.3, 0.6), mat("pa_bronze", 0x5B5138, 0.5, 0.45)
     copper, walk = mat("pa_copper", 0x6E8F7C, 0.6, 0.3), mat("pa_walk", 0xB9B4A8, 0.94)
     globe = mat("pa_globe", 0xF6EFD8, 0.3, 0, 0xFFE9B8, 0.9)
-    R, W = 62.0, 12.4
-    at = level(R, 12.0, 10.55, 10.55)
+    R, W = 74.0, 20.0
+    at = level(R, 12.0, 10.3, 10.2)
     xs = run(-R, R, 5)
-    A = 57.0
+    A = 56.5
     foot, crown = 3.2, at(0) - 1.35
     low = lambda x: foot + (crown - foot) * (1 - (x / A) ** 2)  # noqa: E731
     ax = run(-A, A, 4.75)
     # The arch: seven ribs, uprights from them to the road, wind bars across.
-    for z in (-W + 0.5, -8, -4, 0, 4, 8, W - 0.5):
-        edge = abs(z) > 10
+    for z in (-W + 0.5, -13, -6.5, 0, 6.5, 13, W - 0.5):
+        edge = abs(z) > 15
         m = steel if edge else dark
         for a, b in ((-0.28, 0.0), (0.28, 0.0)):
             k.grid(m, [[(x, low(x) + y, z + a) for x in ax] for y in (0, 0.95)], angle=20)
@@ -1233,20 +1233,20 @@ def pont_alexandre():
         x = mix(-A, A, i / 12)
         k.box(dark, (0.3, 0.3, 2 * W - 1), (x, low(x) + 0.3, 0))
     # The road's bed, the footways, the long fascia with its garlands of river plants, the parapet.
-    ribbon(k, dark, xs, -6.3, 6.3, lambda x: at(x) - 0.26, 0.5)
+    ribbon(k, dark, xs, -10.4, 10.4, lambda x: at(x) - 0.26, 0.5)
     for e in (-1, 1):
-        ribbon(k, walk, xs, e * 6.1, e * W, lambda x: at(x) + 0.2, 0.5, dark)
-        k.grid(trim, [[(x, at(x) + 0.21, e * q) for x in xs] for q in (6.0, 6.35)], angle=20)
+        ribbon(k, walk, xs, e * 10.2, e * W, lambda x: at(x) + 0.2, 0.5, dark)
+        k.grid(trim, [[(x, at(x) + 0.21, e * q) for x in xs] for q in (10.1, 10.45)], angle=20)
         for y0, y1, d in ((-1.0, -0.72, 0.42), (-0.72, 0.02, 0.16), (0.02, 0.32, 0.5)):
             k.grid(steel, [[(x, at(x) + y, e * (W + q)) for x in xs] for y, q in ((y0, 0), (y0, d), (y1, d), (y1, 0))], angle=20)
-        n = 30
+        n = 36
         for i in range(n):
             a, b = mix(-R + 3, R - 3, i / n), mix(-R + 3, R - 3, (i + 1) / n)
             pts = [(mix(a, b, j / 6), at(mix(a, b, j / 6)) - 0.2 - 1.05 * math.sin(math.pi * j / 6), e * (W + 0.5)) for j in range(7)]
             k.pipe(copper, pts, [0.09, 0.16, 0.22, 0.25, 0.22, 0.16, 0.09], 5)
             k.ball(gold, 0.27, (a, at(a) - 0.3, e * (W + 0.5)), segs=7, rings=5)
         F = Frame((0, 0, e * (W - 0.1)), (1, 0), (0, e))
-        n = 76
+        n = 90
         for y0, y1, h in ((0.2, 0.5, 0.36), (1.12, 1.32, 0.42)):
             k.grid(steel, [[(x, at(x) + y, e * (W - 0.1) + q) for x in xs] for y, q in ((y0, -h / 2), (y1, -h / 2), (y1, h / 2), (y0, h / 2))], angle=20)
         for i in range(n):
@@ -1254,7 +1254,7 @@ def pont_alexandre():
             k.turned(steel, [(0.1, 0.5), (0.17, 0.68), (0.08, 0.95), (0.13, 1.12)], 5, F(x, at(x), 0), angle=60)
         # Bronze lamps: three arms and a tall middle, all glass globes; at the ends, cherubs dance round them.
         for i in range(7):
-            x = mix(-50, 50, i / 6)
+            x = mix(-52, 52, i / 6)
             y, z = at(x) + 0.3, e * (W - 0.1)
             big = i in (0, 6)
             k.box(steel, (1.0, 1.2, 0.8), (x, y - 0.1, z))
@@ -1277,14 +1277,15 @@ def pont_alexandre():
             k.pipe(copper, [M(g * 3.4, at(0) - 1.7, 0.3), M(g * 2.7, at(0) - 1.0, 0.5), M(g * 2.0, at(0) - 0.3, 0.6), M(g * 1.6, at(0) + 0.5, 0.6)], [0.16, 0.36, 0.42, 0.3], 8)
             k.ball(copper, 0.27, M(g * 1.5, at(0) + 0.95, 0.65), segs=8, rings=6)
             k.pipe(copper, [M(g * 1.7, at(0) + 0.4, 0.7), M(g * 1.2, at(0) + 0.1, 0.8), M(g * 0.8, at(0) + 0.3, 0.7)], 0.11, 5)
-    # The abutments, then the four pillars.
+    # The abutments, then the four pillars, a little askew as the river is.
     for e in (-1, 1):
-        k.box(stone, (R - A + 5.5, at(R) - 0.7 + 3, 2 * W + 1.0), (e * (A + (R - A + 5.5) / 2 - 0.4), -3, 0))
-        F = facing(e * (A - 0.45), 0, -e, 0)
+        k.box(stone, (R - A + 0.4, at(R) - 0.6 + 3, 2 * W + 1.0), (e * (A + (R - A) / 2), -3, 0))
+        F = facing(e * (A - 0.25), 0, -e, 0)
         for y in (2.4, 5.0, 7.6):
             ledge(k, trim, F, -W - 0.5, W + 0.5, y, 0.22, 0, 0.12)
-        for z in (-1, 1):
-            x, q, y0 = e * (R + 5.2), z * 12.2, at(R) - 0.4
+        for x, q in (((57.5, -25.5), (63.0, 23.5)) if e > 0 else ((-74.0, -24.5), (-69.0, 24.0))):
+            z, y0 = math.copysign(1, q), at(R) - 0.3
+            k.box(stone, (6.4, 8.0, 6.4), (x, y0 - 9.4, q))
             k.box(trim, (6.4, 0.9, 6.4), (x, y0 - 1.5, q))
             k.box(trim, (6.0, 1.4, 6.0), (x, y0 - 0.7, q))
             k.box(stone, (5.2, 2.6, 5.2), (x, y0 + 0.7, q))
@@ -1303,10 +1304,21 @@ def pont_alexandre():
             # (Fame, holding back a winged horse that rears toward the river's bank.)
             turn = 0.0 if e > 0 else math.pi
             horse(k, gold, (x - math.cos(turn) * 0.3, y0 + 15.2, q), 3.9, turn, False, 0.34)
+            c = math.cos(turn)
             for g in (-1, 1):
-                w0 = (x - math.cos(turn) * 0.1, y0 + 17.6, q + g * 0.4)
-                k.add(gold, [w0, (x - math.cos(turn) * 0.9, y0 + 20.4, q + g * 1.6), (x - math.cos(turn) * 2.0, y0 + 19.6, q + g * 1.9), (x - math.cos(turn) * 1.2, y0 + 17.3, q + g * 0.5)], [(0, 1, 2, 3)], 60)
-                k.add(gold, [(p[0], p[1], p[2] + 0.05) for p in (w0, (x - math.cos(turn) * 0.9, y0 + 20.4, q + g * 1.6), (x - math.cos(turn) * 2.0, y0 + 19.6, q + g * 1.9), (x - math.cos(turn) * 1.2, y0 + 17.3, q + g * 0.5))], [(3, 2, 1, 0)], 60)
+                # (Its wings: six long feathers fanned out from the shoulder, up and back.)
+                for j in range(6):
+                    lift = mix(1.25, 0.15, j / 5)
+                    long = mix(3.5, 2.0, j / 5)
+                    root = (x + c * (0.25 - j * 0.16), y0 + 17.75 - j * 0.09, q + g * 0.42)
+                    dx, dy, dz = -c * math.cos(lift), math.sin(lift), g * 0.42
+                    tip = (root[0] + dx * long, root[1] + dy * long, root[2] + dz * long)
+                    mid = tuple(mix(u, v, 0.62) for u, v in zip(root, tip))
+                    wide = 0.34
+                    sx, sy = c * dy * wide, math.cos(lift) * wide
+                    ring = [root, (mid[0] + sx, mid[1] + sy, mid[2]), tip, (mid[0] - sx, mid[1] - sy, mid[2])]
+                    k.add(gold, ring, [(0, 1, 2, 3)], 60)
+                    k.add(gold, [(u, v, w + g * 0.05) for u, v, w in ring], [(3, 2, 1, 0)], 60)
             statue(k, gold, (x + math.cos(turn) * 0.7, y0 + 15.2, q - z * 1.1), 3.3, turn)
             k.pipe(gold, [(x + math.cos(turn) * 0.8, y0 + 17.8, q - z * 1.3), (x + math.cos(turn) * 1.1, y0 + 19.6, q - z * 1.5)], [0.07, 0.16], 5)
             # A seated figure of France at the foot, a stone lion led by a child on the bank's side.
