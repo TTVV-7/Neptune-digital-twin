@@ -11,7 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
-import { european, indian } from './regions.js';
+import { asian, european, indian } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -51,11 +51,13 @@ export const parkedAs = ( e, n, region ) => {
 	if ( european( region ) ) return region === 'london' && roll < cabs ? 'blackcab' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	// (India's: autos waiting along the kerb, and Mumbai's taxis.)
 	if ( indian( region ) ) return roll < 0.17 ? 'auto' : roll < ( region === 'mumbai' ? 0.3 : 0.2 ) ? 'kaalipeeli' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
+	// (Hong Kong's, Singapore's, Seoul's and Dubai's: no American vans, a taxi of their own now and then.)
+	if ( asian( region ) ) return roll < ( region === 'hongkong' ? 0.06 : 0.03 ) ? 'taxi' : region === 'dubai' ? PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ] : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
 
 };
 // The buses standing at their stops, where a city has buses of its own: one stop in so many has one in.
-const BUSES = { london: [ 'doubledecker', 0.3 ], mumbai: [ 'doubledecker', 0.2 ] };
+const BUSES = { london: [ 'doubledecker', 0.3 ], mumbai: [ 'doubledecker', 0.2 ], hongkong: [ 'doubledecker', 0.3 ], singapore: [ 'doubledecker', 0.2 ] };
 
 // Within this of the camera (m) a model is its close-up one (kit/street-near.glb: far more of its
 // shape, in its own materials and pictures), on a computer; a phone keeps the plain ones.
@@ -576,7 +578,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( hash( id * 17 + d, 3 ) > 0.3 ) continue;
 					const spot = along( d, ( hash( id, d ) < 0.5 ? 1 : - 1 ) * ( width / 2 + 0.9 ) );
 					if ( ! spot || skip?.( spot[ 0 ], spot[ 1 ] ) || built( spot[ 0 ], spot[ 1 ], null, 0.3 ) || crossing( spot[ 0 ], spot[ 1 ], id, 7 ) ) continue;
-					if ( ! indian( city?.region ) ) put( 'dumpster', spot[ 0 ], spot[ 1 ], spot[ 2 ] + Math.PI / 2 + ( hash( id, d + 1 ) - 0.5 ) * 0.3 );
+					if ( ! indian( city?.region ) && ! asian( city?.region ) ) put( 'dumpster', spot[ 0 ], spot[ 1 ], spot[ 2 ] + Math.PI / 2 + ( hash( id, d + 1 ) - 0.5 ) * 0.3 );
 
 				}
 
@@ -598,7 +600,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 					if ( skip?.( x, y ) || built( x, y, null, 0.5 ) || roadsNear( x, y ) && crossing( x, y, id, out + 2 ) ) continue;
 					const thing = roll < 0.37 ? 'meter' : roll < 0.42 ? 'bikerack' : roll < 0.46 ? 'planter' : roll < 0.475 ? 'cart' : roll < 0.485 ? 'bikeshare' : roll < 0.491 ? 'picnic' : roll < 0.496 ? 'scooters' : 'transformer';
 					// (Tokyo's and India's kerbs have their own things: no meters, no hot dogs, no tables.)
-					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) ) continue;
+					if ( ! kinds[ thing ] || city?.region === 'tokyo' && /^(meter|cart|picnic|scooters)$/.test( thing ) || indian( city?.region ) || asian( city?.region ) && thing !== 'planter' ) continue;
 					const stood = kerbStand( kinds[ thing ], out => along( d, side * ( width / 2 + out ) ), ( e, n ) => roadsNear( e, n, 0.1 ) || built( e, n ), postsBy );
 					if ( ! stood ) continue;
 					if ( kinds[ thing ].width > 1 ) keepStand( [ ...stood, heading, kinds[ thing ].width, kinds[ thing ].length ] );

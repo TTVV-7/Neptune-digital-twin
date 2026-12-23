@@ -22,6 +22,7 @@ import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { shoreFromRings } from './shore-line.js';
+import { flatLand } from './flats.js';
 import { openStart } from './under-roof.js';
 import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
@@ -635,7 +636,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const kind = p.class ?? '';
 		const h = hash( String( p.id ?? `${ cx.toFixed( 1 ) },${ cy.toFixed( 1 ) }` ) );
 		// (Where the map has no height: what's usual there for a building in town, and for one as big as a palace: `palaces`.)
-		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? ( hoodAt?.( cx, cy )?.typical ?? part_.typical ) * ( part_.broad && area > 260 ? part_.broad : 1 ) * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
+		const usual = part_?.typical && ! TYPICAL[ kind ] && area > 45 && ( area > 260 || part_.inTown ) ? ( hoodAt?.( cx, cy )?.typical ?? part_.typical ) * ( area > 260 ? hoodAt?.( cx, cy )?.broad ?? part_.broad ?? 1 : 1 ) * ( part_.palaces && area > 2500 ? part_.palaces : 0.75 + ( h >>> 9 ) % 11 * 0.05 ) : null;
 		let top = heightOf( p ) ?? TYPICAL[ kind ] ?? usual ?? ( area < 60 ? 4 : area < 260 ? 7 : 10 );
 		// (One the size of a kiosk, whatever it's called: a ticket booth or a carousel, not flats one room wide.)
 		if ( ! part && area < 30 && heightOf( p ) === null ) top = Math.min( top, 4 );
@@ -1996,7 +1997,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		// (Between a river's walls the map often has a bridge end a step out from the bank: it stands as high as the bank does.)
 		const steps = [ 12, 24, 34 ].flatMap( d => [ ...Array( 12 ).keys() ].map( k => [ Math.cos( k * Math.PI / 6 ) * d, Math.sin( k * Math.PI / 6 ) * d ] ) );
 		const banked = ( x, y ) => { if ( wet( x, y ) ) for ( const [ dx, dy ] of steps ) if ( ! wet( x + dx, y + dy ) ) return lie( x + dx * 1.2, y + dy * 1.2 ); return lie( x, y ); };
-		const made = deckHeights( net, { ground: part_?.bank ? banked : lie, wet, open: ( x, y ) => [ [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].some( ( [ dx, dy ] ) => ! read14( x + dx, y + dy ) ) } );
+		const made = deckHeights( net, { ground: part_?.bank ? banked : lie, wet, storey: part_?.storey, open: ( x, y ) => [ [ 3, 0 ], [ - 3, 0 ], [ 0, 3 ], [ 0, - 3 ] ].some( ( [ dx, dy ] ) => ! read14( x + dx, y + dy ) ) } );
 		made.heights.forEach( ( whole, id ) => { net[ id ].raised = whole; } );
 		counts.crossings = made.crossings;
 		counts.tight = made.tight;
@@ -2772,7 +2773,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		};
 
-		const sample = withoutStrips( pixel );
+		const sample = withoutStrips( pixel ), flat = flatLand( region );
 
 		return {
 			bytes,
@@ -2784,7 +2785,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				const x0 = Math.floor( fx ), y0 = Math.floor( fy ), ax = fx - x0, ay = fy - y0;
 				const a = sample( x0, y0 ), b = sample( x0 + 1, y0 ), c = sample( x0, y0 + 1 ), d = sample( x0 + 1, y0 + 1 );
 				const fallback = a ?? b ?? c ?? d ?? 1;
-				return ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay;
+				const h = ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay;
+				return flat ? flat( la, lo, h ) : h;
 
 			},
 		};

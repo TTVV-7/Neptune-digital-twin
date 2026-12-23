@@ -12,7 +12,7 @@
 //   accents           doors, shutters, shopfronts, signs: one to a building
 //   roof              { house, low, mid }: [ how many of ten are pitched, shape, pitch, colours, tiled? ]
 //   rows              houses sharing a wall look alike (a terrace), their ridges along the street
-//   typical           height (m) where the map has none, for a building that isn't a house
+//   typical           height (m) where the map has none, for a building that isn't a house; broad: how many times that for one over 260 m2 on the ground
 //   fronts            the styles whose street fronts are built out from the wall (fronts.js, fronts-paris.js); gables: { style: [ how many of ten, pitch ] },
 //                     gable end to the street; shopStreets: names of the streets with shops under the flats
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
@@ -290,6 +290,30 @@ export const REGIONS = {
 		accents: [ '#2f7f8c', '#e9e7e0', '#d9759a', '#3a5a78', '#e58a5a', '#4fb3ad', '#f4f1ea', '#7a4a38' ], roof: { house: [ 9, 'hipped', 0.36, [ '#e9e6de', '#d9d4c8', '#c98a68', '#b9704f', '#f0eee8', '#cbbfae', '#a86a4c' ] ], low: [ 1, 'skirt', 0.4, CLAY ] }, garages: 0.7, typical: 5.5,
 		signs: true, sheet: 'miami-signs', without: [ 'metal_panel' ], also: [ 'miami_trim' ], fronts: [ 'south_beach', 'miami_condo', 'industrial' ],
 	},
+	// Dubai: towers of glass and white balconies along one road, sand-coloured flats over shops in Deira and Bur Dubai, white villas behind their walls.
+	dubai: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'glass_dark' ], towers: [ 'miami_condo', 'glass_blue', 'miami_condo', 'glass_fins', 'dxb_flats' ], mid: [ 'dxb_flats', 'dxb_flats', 'miami_condo', 'dxb_flats' ], low: [ 'dxb_flats', 'dxb_flats', 'pale' ], shop: [ 'dxb_flats', 'pale' ], house: [ 'pale' ], brick: [ 'dxb_flats' ], stone: [ 'pale' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { pale: [ '#f1ebdf', '#e8dcc6', '#f5f2ea', '#e2d2b6', '#ece3d3', '#d9c6a6', '#f3eee4' ], dxb_flats: [ '#e6d6ba', '#efe6d4', '#dcc7a4', '#f1ede4', '#d9c3a8', '#e9dcc8', '#e4c9ae', '#d6d2c8', '#f0e2c6', '#cfb797' ], miami_condo: [ '#ece4d4', '#f2eee6', '#e3d6bf', '#dfe2e2', '#d8c8ae', '#f4f1ea' ], '*': [ '#e8dcc6', '#efe6d4', '#dccbb0' ] },
+		accents: [ '#2f6f7a', '#7a4a32', '#4a5a62', '#a8864a', '#5a5a58', '#e0d6c0', '#6b3a2a', '#8a9a90' ], roof: {}, clearance: 9, storey: 6.6, typical: 7.5, even: 90, lows: 0.35, dusty: true, inTown: true, signs: true, sheet: 'dubai-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'miami_trim' ], fronts: [ 'dxb_flats', 'miami_condo' ],
+	},
+	// Hong Kong: old blocks of flats shoulder to shoulder over the shops, every window with its cage and its air conditioner, and thin towers of tiny flats by the dozen behind them.
+	hongkong: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'glass_dark', 'concrete_office' ], towers: [ 'hk_estate', 'hk_estate', 'hk_estate', 'hk_flats' ], mid: [ 'hk_flats', 'hk_flats', 'hk_flats', 'hk_estate' ], low: [ 'hk_flats', 'hk_flats', 'concrete_office' ], shop: [ 'hk_flats' ], house: [ 'pale', 'hk_flats' ], brick: [ 'hk_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { hk_flats: [ '#d8d0be', '#c9c3b6', '#dcc6b0', '#bfc6c0', '#e2dccb', '#c7b8a4', '#b9b4aa', '#d5b8a6', '#cfd3cd', '#a9a59b', '#e0d3b4', '#b7c3c6' ], hk_estate: [ '#e6ddcc', '#dcc3b2', '#d3dad6', '#e9e3d6', '#c9d3da', '#e3cfa8', '#d8b3a4', '#cfd6c6', '#efeae0' ], pale: [ '#ece6da', '#ddd2bf', '#e3cdb4' ], '*': [ '#d6d2c8', '#c8c4ba', '#e0dbd0' ] },
+		accents: SIGNS, roof: {}, storey: 6.6, typical: 26, broad: 1.9, even: 90, lows: 0.25, signs: true, inTown: true, sheet: 'hk-signs', without: [ 'metal_panel' ], also: [ 'asia_trim' ], fronts: [ 'hk_flats' ],
+	},
+	// Singapore: painted shophouses with a covered way along their fronts, long white housing blocks on stilts in gardens, glass towers by the bay.
+	singapore: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'sg_hdb', 'sg_hdb', 'balcony_tower', 'glass_fins' ], mid: [ 'sg_hdb', 'sg_hdb', 'sg_hdb', 'concrete_office' ], low: [ 'pale', 'concrete_office', 'pale' ], shop: [ 'sg_shophouse', 'concrete_office' ], house: [ 'pale', 'house_stucco' ], brick: [ 'sg_shophouse' ], stone: [ 'pale' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { sg_shophouse: [ '#f1e6cc', '#a9cdd0', '#e8b3a6', '#cfe0c0', '#f4d98f', '#f3efe6', '#b7cfe0', '#e6c79a', '#e9dfe6', '#9fc4b4', '#f0d2c4', '#f6f2ea' ], sg_hdb: [ '#f0eee8', '#ece6da', '#e6ddd0', '#eef0ee', '#e9e2d0', '#e3e8ea' ], '*': [ '#f1ede4', '#e6dfd0', '#ece4d2', '#dfe4e0' ] },
+		accents: [ '#2f7a7a', '#a83a34', '#3f8a5a', '#d99a35', '#345a8a', '#e9e4d6', '#7a4a32', '#8a5a80' ], roof: { house: [ 10, 'hipped', 0.5, [ ...CLAY, ...CLAY_DARK, '#6a5a50' ] ], low: [ 3, 'hipped', 0.4, [ ...CLAY, '#8a8f90' ] ] }, storey: 6.6, typical: 9, broad: 2.4, signs: true, ownPaint: true, inTown: true, sheet: 'sg-signs', without: [ 'metal_panel' ], also: [ 'asia_trim' ], fronts: [ 'sg_shophouse' ],
+	},
+	// Seoul: narrow shop buildings hung with signs on every floor, red brick houses of four flats up the lanes, and rank on rank of white slabs with their numbers painted on.
+	seoul: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office', 'glass_dark' ], towers: [ 'seoul_flats', 'seoul_flats', 'seoul_flats', 'glass_fins' ], mid: [ 'seoul_flats', 'seoul_flats', 'tokyo_office', 'concrete_office' ], low: [ 'seoul_villa', 'seoul_villa', 'seoul_villa', 'tokyo_office' ], shop: [ 'tokyo_office', 'tokyo_office', 'seoul_villa' ], house: [ 'seoul_villa' ], brick: [ 'seoul_villa' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { seoul_villa: [ '#9a5540', '#a8634c', '#8a4c3c', '#b27a5e', '#c9b7a0', '#d8cdbb', '#7e4a3c', '#a35f4a', '#b9a48c', '#e0d9cc' ], seoul_flats: [ '#f0eee8', '#e9e4da', '#e4e8ea', '#eee6d8', '#dfe0dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#a9745c', '#ebe8e2', '#93979a', '#ab9f90', '#e2ddd0', '#7d6a5e' ], house_japan: [ '#ece4d4', '#e2d8c4', '#d6c8ae', '#f0eae0' ], '*': [ '#d8d5ce', '#c9c6bf', '#e2ded6' ] },
+		accents: SIGNS, roof: { house: [ 2, 'hipped', 0.45, [ ...SLATE, '#3f6f5a', '#7a4438' ] ] }, storey: 6.6, typical: 11, broad: 1.5, even: 90, lows: 0.3, signs: true, inTown: true, sheet: 'seoul-signs', without: [ 'metal_panel' ], also: [ 'asia_trim', 'tokyo_trim', 'house_japan' ], fronts: [ 'seoul_villa', 'tokyo_office' ],
+	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
 		offices: [ 'glass_fins', 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'stucco_apartments', 'tower_white', 'slabs', 'concrete_office' ], low: [ 'shuttered', 'pale', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'pale', 'shopfront' ],
@@ -332,6 +356,11 @@ const CITIES = [
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
+	// (Hong Kong: the island's north side and Kowloon. Singapore, but for its north shore. Seoul inside its ring road. Dubai from the Creek to the Marina.)
+	[ 'hongkong', [ [ 22.31, 114.17, 11 ] ] ],
+	[ 'singapore', [ [ 1.3, 103.83, 14 ], [ 1.345, 103.93, 9 ], [ 1.34, 103.73, 9 ] ] ],
+	[ 'seoul', [ [ 37.545, 126.99, 16 ] ] ],
+	[ 'dubai', [ [ 25.22, 55.3, 13 ], [ 25.11, 55.17, 12 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
 	[ 'vancouver', [ [ 49.27, - 123.08, 24 ] ] ],
@@ -550,4 +579,6 @@ export function pullIn( ring, by ) {
 const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|aegean)$/;
 /** One of India's: the country's own look, or one of its cities'. */
 export const indian = region => region === 'india' || region === 'mumbai' || region === 'delhi';
+/** Hong Kong, Singapore, Seoul and Dubai: kerbs, taxis and signs of their own (asia-kit.js, fleet-asia.js, asia-signs.js). */
+export const asian = region => region === 'hongkong' || region === 'singapore' || region === 'seoul' || region === 'dubai';
 export const european = region => EUROPE.test( region ?? '' );
