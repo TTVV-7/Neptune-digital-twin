@@ -69,6 +69,7 @@ import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
 import { createSkyline } from './skyline.js';
+import { readySkyline } from './skyline-files.js';
 import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
@@ -1444,7 +1445,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 					const [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
-						ask: square => askBlocks( { ...square, lat0, lon0, cos, small: touch } ),
+						// (From its ready file. Anywhere else, a computer reads the map's own building tiles, megabytes a phone isn't asked to.)
+						ask: readySkyline( { lat0, lon0, small: touch } ) ?? ( touch ? async () => ( { blocks: new Float32Array( 0 ), bytes: 0 } ) : square => askBlocks( { ...square, lat0, lon0, cos } ) ),
 						ground( east, north ) {
 
 							if ( ! farLand ) return null;
