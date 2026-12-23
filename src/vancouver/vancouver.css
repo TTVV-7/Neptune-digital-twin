@@ -1,0 +1,262 @@
+/* The map's choice and the Utilities button beside the site's name, and what the button opens. */
+
+.site-picker .map-choice {
+	display: flex;
+	border: 1px solid rgba( 255, 255, 255, 0.18 );
+	border-radius: 999px;
+	background: var( --panel );
+	overflow: hidden;
+}
+
+.site-picker .map-choice button,
+.site-picker .utilities-toggle {
+	padding: 6px 12px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 13px;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.site-picker .utilities-toggle {
+	border: 1px solid rgba( 255, 255, 255, 0.18 );
+	border-radius: 999px;
+	background: var( --panel );
+}
+
+.site-picker .map-choice button:hover,
+.site-picker .utilities-toggle:hover {
+	background: rgba( 255, 255, 255, 0.12 );
+}
+
+.site-picker .map-choice button[aria-pressed='true'],
+.site-picker .utilities-toggle[aria-pressed='true'] {
+	background: #ffb02e;
+	color: #14181c;
+	font-weight: 600;
+}
+
+.site-picker .map-choice button:focus-visible,
+.site-picker .utilities-toggle:focus-visible,
+#utilities button:focus-visible {
+	outline: 2px solid #ffd60a;
+	outline-offset: -2px;
+}
+
+#utilities {
+	position: fixed;
+	top: 60px;
+	left: 12px;
+	z-index: 21;
+	box-sizing: border-box;
+	width: 250px;
+	max-height: calc( 100vh - 200px );
+	overflow: auto;
+	padding: 10px 12px;
+	border: 1px solid rgba( 255, 255, 255, 0.12 );
+	border-radius: 10px;
+	background: rgba( 14, 20, 27, 0.88 );
+	font-size: 13px;
+}
+
+#utilities[hidden] {
+	display: none;
+}
+
+#utilities header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+#utilities h2,
+#utilities h3 {
+	margin: 0;
+	font-size: 14px;
+}
+
+#utilities .close {
+	padding: 0 6px;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: 18px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+#utilities label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 0;
+	cursor: pointer;
+}
+
+#utilities .swatches {
+	display: flex;
+	gap: 3px;
+	margin-left: auto;
+}
+
+#utilities .swatches i {
+	width: 12px;
+	height: 5px;
+	border-radius: 2px;
+}
+
+#utilities .utility-below {
+	width: 100%;
+	margin: 8px 0;
+	padding: 6px;
+	border: 1px solid rgba( 255, 255, 255, 0.2 );
+	border-radius: 6px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+#utilities .utility-below:hover {
+	background: rgba( 255, 255, 255, 0.1 );
+}
+
+#utilities .utility-info {
+	padding: 6px 0;
+	border-top: 1px solid rgba( 255, 255, 255, 0.12 );
+}
+
+#utilities dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 2px 10px;
+	margin: 6px 0 0;
+}
+
+#utilities dt {
+	color: var( --muted );
+}
+
+#utilities dd {
+	margin: 0;
+	text-align: right;
+}
+
+#utilities em {
+	color: #ffb02e;
+	font-style: normal;
+	font-size: 11px;
+}
+
+#utilities .note {
+	margin: 0;
+	color: var( --muted );
+	font-size: 11px;
+	line-height: 1.4;
+}
+
+#attribution a {
+	color: inherit;
+	pointer-events: auto;
+}
+
+@media ( max-width: 700px ) {
+
+	#utilities {
+		top: auto;
+		bottom: 70px;
+		max-height: 45vh;
+	}
+
+}
+
+#utilities .class-key {
+	margin: 0 0 4px 22px;
+	padding: 0;
+	list-style: none;
+	font-size: 12px;
+	columns: 2;
+}
+
+#utilities .class-key[hidden] {
+	display: none;
+}
+
+#utilities .class-key li {
+	break-inside: avoid;
+}
+
+#utilities .class-key i {
+	display: inline-block;
+	width: 12px;
+	height: 5px;
+	margin-right: 6px;
+	border-radius: 2px;
+	vertical-align: middle;
+}
+
+#utilities h4 {
+	margin: 8px 0 3px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+/* A street's layers, each as tall as it's thick. */
+#utilities .layers {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	font-size: 12px;
+}
+
+#utilities .layers li {
+	box-sizing: border-box;
+	min-height: calc( 17px + var( --mm ) * 0.09px );
+	padding: 1px 6px;
+	border-bottom: 1px solid rgba( 0, 0, 0, 0.45 );
+}
+
+#utilities .layers .asphalt { background: #34363a; }
+#utilities .layers .base { background: #77746c; }
+#utilities .layers .subbase { background: #5e5140; }
+#utilities .note a { color: inherit; }
+
+#utilities .rules {
+	margin: 4px 0;
+	font-size: 12px;
+	line-height: 1.4;
+}
+
+#utilities .rules summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+#utilities .rules summary:focus-visible {
+	outline: 2px solid #ffd60a;
+}
+
+#utilities .rules ul {
+	margin: 4px 0 6px;
+	padding-left: 16px;
+}
+
+#utilities .rules li {
+	margin-bottom: 4px;
+}
+
+#utilities .rules a {
+	color: var( --muted );
+	font-size: 11px;
+}
+
+/* Beside the Library, not under it. */
+@media ( min-width: 701px ) {
+
+	body.library-open #utilities {
+		left: 312px;
+	}
+
+}

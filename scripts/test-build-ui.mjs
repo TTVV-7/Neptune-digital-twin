@@ -312,9 +312,67 @@ const lockedCards = () => page.evaluate( () => ( {
 	open: [ ...document.querySelectorAll( '#library .card[data-item]:not(.locked)' ) ].map( c => c.dataset.item ),
 } ) );
 
-test( 'signed out: no key prompt, flat ground and why, the example site, and the free library open', async () => {
+// What the drive build's public folder holds of our own maps isn't copied for the tests: from the repository.
+const mapFiles = city => page.route( `**/${ city }/**`, route => route.fulfill( { path: join( ROOT, 'drive/public', city, new URL( route.request().url() ).pathname.split( '/' ).pop() ) } ) );
+const ownMapShown = () => page.waitForFunction( () => window.twin.tiles?.isOwnMap && window.twin.tiles.visibleTiles.size > 0, null, { timeout: 60000 } );
+const DOWNTOWN = 'at=49.2820,-123.1171&place=Downtown+Vancouver';
+const SURREY = 'at=49.184473,-122.843254&place=Whalley+Boulevard';
 
-	await open();
+test( 'signed out on our own Surrey: in 3D, no key, no sign-in, and Google\'s map a click away', async () => {
+
+	await mapFiles( 'surrey' );
+	await open( `/build/app/?${ SURREY }` );
+	await ownMapShown();
+	const state = await page.evaluate( () => ( {
+		prompt: document.getElementById( 'key-prompt' ).hidden,
+		pressed: [ ...document.querySelectorAll( '.map-choice button' ) ].map( b => [ b.dataset.map, b.getAttribute( 'aria-pressed' ) ] ),
+		utilities: !! document.querySelector( '.utilities-toggle' ),
+	} ) );
+	assert.equal( state.prompt, true, 'no key prompt' );
+	assert.deepEqual( state.pressed, [ [ 'own', 'true' ], [ 'google', 'false' ] ] );
+	assert.ok( state.utilities );
+	await shot( 'build-own-surrey' );
+
+	// A flatten area on it: pressed into the ground, and the page still drawing.
+	const errors = [];
+	const heard = error => errors.push( error.message );
+	page.on( 'pageerror', heard );
+	await page.evaluate( async () => {
+
+		const { models, flattening, ground } = window.twin;
+		await models.load( { kind: 'flatten-zone', name: 'F', east: 30, north: 0, up: flattening.originalHeight( - 30, 0, ground ) - 0.4, params: { width: 8, length: 8 } } );
+
+	} );
+	const drawn = await page.evaluate( () => window.twin.renderer.info.render.frame );
+	await page.waitForFunction( from => window.twin.renderer.info.render.frame > from + 5, drawn, { timeout: 30000 } );
+	page.off( 'pageerror', heard );
+	assert.deepEqual( errors, [] );
+
+	// Google's wanted, but not to be had signed out: ours in its place, and why.
+	await open( `/build/app/?${ SURREY }&map=google` );
+	assert.match( await page.textContent( '#banner' ), /Sign in.*our own map of Surrey/s );
+	assert.equal( await page.evaluate( () => window.twin.tiles?.isOwnMap ), true );
+	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.map' ) );
+	await page.unroute( '**/surrey/**' );
+
+} );
+
+test( 'our own Vancouver is on trial: there only for an address that says ?map=own', async () => {
+
+	await mapFiles( 'vancouver' );
+	await open( `/build/app/?${ DOWNTOWN }` );
+	assert.equal( await page.evaluate( () => !! window.twin.tiles?.isOwnMap || !! document.querySelector( '.map-choice' ) ), false );
+	await open( `/build/app/?${ DOWNTOWN }&map=own` );
+	await ownMapShown();
+	await shot( 'build-own-vancouver' );
+	await page.evaluate( () => localStorage.removeItem( 'world-drive-build.map' ) );
+	await page.unroute( '**/vancouver/**' );
+
+} );
+
+test( 'signed out anywhere else: no key prompt, flat ground and why, and the free library open', async () => {
+
+	await open( '/build/app/?at=43.65,-79.38&place=Somewhere+Else' );
 	const state = await page.evaluate( () => ( {
 		prompt: document.getElementById( 'key-prompt' ).hidden,
 		tiles: !! window.twin.tiles,
@@ -326,7 +384,7 @@ test( 'signed out: no key prompt, flat ground and why, the example site, and the
 	assert.equal( state.prompt, true, 'no key prompt' );
 	assert.equal( state.tiles, false );
 	assert.match( state.banner, /Sign in/ );
-	assert.equal( state.site, 'North Vancouver waterfront (example)' );
+	assert.equal( state.site, 'Somewhere Else' );
 	assert.match( state.title, /World Drive Build/ );
 	assert.equal( state.models, 0, 'none of the Neptune project\'s models' );
 
@@ -916,7 +974,7 @@ test( 'below ground on a map site: Google\'s tiles (a stand-in tileset) see-thro
 	await routeFakeGoogleTiles( page, { lat, lon } );
 	try {
 
-		await open( `/build/app/?at=${ lat },${ lon }&place=Stand-in` );
+		await open( `/build/app/?at=${ lat },${ lon }&place=Stand-in&map=google` );
 		// Placed straight away, as a project opens, before the map is in (its ground isn't there to
 		// read yet): an existing foundation below grade by level with a datum, and a footing.
 		await page.evaluate( async () => {
