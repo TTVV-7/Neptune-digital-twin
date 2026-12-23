@@ -74,7 +74,7 @@ export function raiseRome( ctx, a, b, street ) {
 
 			const roll = index * 7 + k * 31 + w * 5 + i, head = kind.head[ column ], sill = kind.sill[ column ];
 			if ( head && w < 3 ) { const [ l, r ] = across( from - 0.05, to + 0.05 ); block( l, r, 0, 0.27, y + tall * head, y + tall * ( head + 0.034 ), stone, 'flrtu' ); }
-			if ( sill && column !== NOBLE ) { const [ l, r ] = across( from - 0.03, to + 0.03 ); block( l, r, 0, 0.17, y + tall * ( sill - 0.026 ), y + tall * sill, stone, 'ftu' ); }
+			if ( sill && column !== NOBLE ) { const [ l, r ] = across( from - 0.03, to + 0.03 ); block( l, r, 0, 0.17, y + tall * ( sill - 0.026 ), y + tall * sill, stone, w === 1 ? 'flrtu' : 'flru' ); }
 			if ( column === NOBLE || column === TOP ) return;
 			if ( chance( roll, 11 ) < 0.13 ) {
 
