@@ -19,7 +19,8 @@ export const WALK = 2.5;
 const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
-const LIFTS = { minor: 0.18, major: 0.21 };
+// (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
+export const LIFTS = { minor: 0.18, major: 0.21, slip: 0.195 };
 const BIN = 16, REACH = 10;
 
 // How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
@@ -78,7 +79,7 @@ export function streetField( roads, at ) {
 		}
 
 	};
-	roads.forEach( ( [ line, width, kind, heights ], road ) => {
+	roads.forEach( ( [ line, width, kind, heights, , , , highway ], road ) => {
 
 		if ( kind === 'path' ) return;
 		if ( heights ) { deck( line, width, heights, road ); return; }
@@ -87,7 +88,7 @@ export function streetField( roads, at ) {
 
 			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, bx = line[ k + 2 ] / 10, by = line[ k + 3 ] / 10, long = Math.hypot( bx - ax, by - ay );
 			if ( long < 0.05 ) continue;
-			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! ( kind === 'major' && width >= 13 ), lift: LIFTS[ kind ] ?? LIFTS.minor };
+			const s = { ax, ay, ux: ( bx - ax ) / long, uy: ( by - ay ) / long, long, half: width / 2, road, run, kind, walks: width >= 6 && ! highway && ! ( kind === 'major' && width >= 13 ), highway, lift: highway === 2 ? LIFTS.slip : LIFTS[ kind ] ?? LIFTS.minor };
 			run += long;
 			segments.push( s );
 			bin( s );
@@ -192,7 +193,7 @@ const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_b
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [] ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
 	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
@@ -287,10 +288,39 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 
 	}
 
-	if ( ! gardens ) return { town, lived, paving: town, ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads ), ...samplerOf( ground ) };
 	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
 	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
-	return { town, lived, paving, ...samplerOf( ground ) };
+	return { town, lived, paving: verges( paving, ground, roads ), ...samplerOf( ground ) };
+
+}
+
+// Beside a highway it's grass, however built up the place it runs through: how much of the ground's paved, with its verges left out.
+function verges( paving, { columns, rows, spacing, west, north }, roads ) {
+
+	let out = null;
+	for ( const [ line, width, , , , , bored, highway ] of roads ) {
+
+		if ( ! highway || bored ) continue;
+		out ??= paving.slice();
+		const near = width / 2 + 9, far = near + 14;
+		for ( let k = 0; k + 3 < line.length; k += 2 ) {
+
+			const ax = line[ k ] / 10, ay = line[ k + 1 ] / 10, dx = line[ k + 2 ] / 10 - ax, dy = line[ k + 3 ] / 10 - ay, l2 = dx * dx + dy * dy || 1;
+			const c0 = Math.max( 0, Math.floor( ( Math.min( ax, ax + dx ) - far - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( ax, ax + dx ) + far - west ) / spacing ) );
+			const r0 = Math.max( 0, Math.floor( ( north - Math.max( ay, ay + dy ) - far ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - Math.min( ay, ay + dy ) + far ) / spacing ) );
+			for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+				const x = west + c * spacing - ax, y = north - r * spacing - ay, t = Math.min( 1, Math.max( 0, ( x * dx + y * dy ) / l2 ) ), d = Math.hypot( x - dx * t, y - dy * t ), i = r * columns + c;
+				if ( d < far ) out[ i ] = Math.min( out[ i ], paving[ i ] * Math.max( 0, ( d - near ) / 14 ) );
+
+			}
+
+		}
+
+	}
+
+	return out ?? paving;
 
 }
 
@@ -415,7 +445,7 @@ export function planCrossings( city, field, built ) {
 		for ( const s of new Set( [ ...field.listAt( ax, ay ), ...field.listAt( ( ax + bx ) / 2, ( ay + by ) / 2 ), ...field.listAt( bx, by ) ] ) ) {
 
 			const cross = s.ux * vy - s.uy * vx;
-			if ( Math.abs( cross ) < 0.7 || s.half < 2.9 || s.deck ) continue;
+			if ( Math.abs( cross ) < 0.7 || s.half < 2.9 || s.deck || s.highway === 1 ) continue;
 			// Where the two lines meet.
 			const wx = ax - s.ax, wy = ay - s.ay, t = ( wx * vy - wy * vx ) / cross, u = ( wx * s.uy - wy * s.ux ) / cross;
 			if ( t < 0 || t > s.long || u < - 1 || u > long + 1 ) continue;
@@ -440,6 +470,7 @@ export function planCrossings( city, field, built ) {
 			node.arms += k === 0 || k === line.length - 2 ? 1 : 2;
 			node.wide = Math.max( node.wide, width );
 			node.on.push( [ road, k / 2 ] );
+			if ( ! roads[ road ][ 7 ] ) node.street = true;
 			nodes.set( key, node );
 
 		}
@@ -447,13 +478,15 @@ export function planCrossings( city, field, built ) {
 	} );
 	for ( const node of nodes.values() ) {
 
-		if ( node.arms < 3 || node.on.length < 2 ) continue;
+		// (Where slip roads leave a highway nobody walks across.)
+		if ( node.arms < 3 || node.on.length < 2 || ! node.street ) continue;
 		const signal = lit.has( `${ Math.floor( node.x / 22 ) },${ Math.floor( node.y / 22 ) }` );
 		const town = built.sample( built.town, node.x, node.y );
 		if ( ! signal && ! ( town > 0.4 && node.wide >= 8 ) ) continue;
 		for ( const [ road, k ] of node.on ) for ( const way of [ - 1, 1 ] ) {
 
 			const run = lines[ road ], [ line, width, kind ] = roads[ road ], total = run[ run.length - 1 ], from = run[ k ];
+			if ( roads[ road ][ 7 ] === 1 ) continue;
 			if ( way < 0 ? k === 0 : k === run.length - 1 ) continue;
 			// (Out along it to where the other streets' corners have ended.)
 			let d = 0, clear = false;
@@ -940,7 +973,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 }
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
-const pavedBy = built => ( s, x, y ) => s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
+// (Never a highway's: gravel and grass, whatever's built beside it.)
+const pavedBy = built => ( s, x, y ) => ! s.highway && s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
 export function pavementTest( roads, at, ground, { town, lived } ) {

@@ -1,4 +1,4 @@
-import { deckHeights, dense } from './decks.js';
+import { CLEAR, deckHeights, dense } from './decks.js';
 import { OWN_BRIDGES, layBridge, layWay } from './own-bridges.js';
 import { VIADUCTS, layViaduct, raiseViaduct } from './viaducts.js';
 import { joinTracks } from './coasters.js';
@@ -20,6 +20,7 @@ import { GLASSES } from './walls-names.js';
 import { KERBS } from './new-york-plan.js';
 import { shoreFromRings } from './shore-line.js';
 import { openStart } from './under-roof.js';
+import { HIGHWAY, LINKS, SLIP, highwayProfiles, highwayWidth } from './highways.js';
 
 // A place built where it's asked for, in the browser, from open map tiles: what scripts/make-city.py
 // makes ahead of time for a listed city (the same record: buildings, roads, the ground and what each
@@ -216,9 +217,11 @@ export function strays( roads, half ) {
 // or what the nearest wall, `free` m from its middle, leaves. A bridge keeps its width all the way over: its
 // towers are buildings on the map, and squeezed between them the Golden Gate's roadway was 3 m of 14, open to
 // the water either side.
-export function fits( { mapped, wide = mapped, free, path = false, bridge = false } ) {
+export function fits( { mapped, wide = mapped, free, path = false, bridge = false, highway = 0 } ) {
 
 	if ( bridge ) return mapped;
+	// (A highway has no sidewalks to leave room for, and never narrows to a lane.)
+	if ( highway ) return Math.max( 6, Math.min( mapped, Math.floor( 2 * ( free - 0.4 ) * 2 ) / 2 ) );
 	if ( path ) return Math.max( 1.4, Math.min( mapped, 2 * ( free - 0.2 ) ) );
 	if ( wide >= 6 && wide / 2 + 2.7 > free ) return 2 * ( free - 2.7 ) >= 6 ? Math.floor( 2 * ( free - 2.7 ) * 2 ) / 2 : Math.max( 3, Math.min( 5.5, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
 	if ( mapped < 6 ) return Math.max( 3, Math.min( mapped, Math.floor( 2 * ( free - 0.3 ) * 2 ) / 2 ) );
@@ -1314,8 +1317,10 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const kind = p.class ?? 'unknown';
 		const boards = region === 'boroughs' && PATHS[ kind ] ? BOARDWALKS.find( b => b.name.test( nameOf( p ) ?? '' ) ) : null;
 		const own = onOurs.get( line ), path = PATHS[ kind ] ?? ( own?.path ? 3 : undefined );
-		let width = path ?? ROADS[ kind ];
+		const link = ! path && /is_link/.test( p.road_flags ?? '' ) && LINKS[ kind ], highway = kind !== 'motorway' ? 0 : link ? SLIP : HIGHWAY;
+		let width = path ?? ( ROADS[ kind ] && ( link || ( highway ? highwayWidth( lat, lon ) : ROADS[ kind ] ) ) );
 		if ( ! width ) continue;
+		if ( link && ! onlyOneWay( p ) ) width += 2;
 		// (Just off one of those: a step nearer the bridge's own width.)
 		const by = byOurs.get( line );
 		if ( by ) width = Math.round( ( by.wide + ( width - by.wide ) * by.t ) * 10 ) / 10;
@@ -1345,7 +1350,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const survey = path || bridge || ! SURVEYED.has( kind ) ? null : surveyOf( piece );
 			let wide = mapped;
 			if ( survey ) { wide = Math.round( Math.min( 34, Math.max( 6, survey.line.width ) ) * 2 ) / 2; if ( Math.abs( wide - last ) < 1.1 ) wide = last; last = wide; }
-			width = own?.wide ?? boards?.wide ?? fits( { mapped, wide, free: room( piece ), path, bridge } );
+			width = own?.wide ?? boards?.wide ?? fits( { mapped, wide, free: room( piece ), path, bridge, highway } );
 			if ( boards ) { piece.forEach( ( q, i ) => { piece[ i ] = [ q[ 0 ] + boards.shift[ 0 ], q[ 1 ] + boards.shift[ 1 ] ]; } ); walks.push( { line: piece, wide: boards.wide, shift: boards.shift } ); }
 
 			let length = 0;
@@ -1358,7 +1363,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			pieceOf[ roads.length ] = way;
 			if ( part_?.shopStreets?.test( `${ nameOf( p ) } ` ) ) shopRoads.add( roads.length );
 			if ( winds( p, piece ) ) { width = part_.crooked.width; crooked.push( dm( piece ) ); }
-			roads.push( [ dm( piece ), width, cls ] );
+			roads.push( highway ? [ dm( piece ), width, cls, null, null, 0, 0, highway ] : [ dm( piece ), width, cls ] );
 			if ( own ) ownRoads.set( roads[ roads.length - 1 ], own );
 			// (Its name, for the signs at New York's corners: new-york-kerb.js.)
 			if ( kept && ! path && kind !== 'service' ) { const said = nameOf( p ); if ( said ) streetNames.set( roads[ roads.length - 1 ], said ); }
@@ -1705,14 +1710,18 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		};
 		const skip = new Set( decked );
+		const profiles = profileHighways( ground, skip );
 		roads.forEach( ( [ line, width, cls ], index ) => {
 
 			if ( cls === 'path' || skip.has( index ) ) return;
-			const flat = width / 2 + 3, reach = flat + 8;
+			const flat = width / 2 + 3, reach = flat + 8, profile = profiles.get( index );
+			let along = 0, last = 0;
 			for ( let k = 0; k + 3 < line.length; k += 2 ) {
 
 				const x0 = line[ k ] / 10, y0 = line[ k + 1 ] / 10, x1 = line[ k + 2 ] / 10, y1 = line[ k + 3 ] / 10;
 				const ex = x1 - x0, ey = y1 - y0, l2 = ex * ex + ey * ey || 1;
+				along += last;
+				last = Math.sqrt( ex * ex + ey * ey );
 				const c0 = Math.max( 0, Math.floor( ( Math.min( x0, x1 ) - reach + half ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( Math.max( x0, x1 ) + reach + half ) / spacing ) );
 				const r0 = Math.max( 0, Math.floor( ( half - Math.max( y0, y1 ) - reach ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( half - Math.min( y0, y1 ) + reach ) / spacing ) );
 				for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
@@ -1723,7 +1732,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 					const t = Math.max( 0, Math.min( 1, ( ( x - x0 ) * ex + ( y - y0 ) * ey ) / l2 ) );
 					const d = Math.hypot( x - x0 - ex * t, y - y0 - ey * t );
 					if ( d > reach || d >= near[ i ] ) continue;
-					near[ i ] = d; wide[ i ] = flat; target[ i ] = ground( x0 + ex * t, y0 + ey * t );
+					near[ i ] = d; wide[ i ] = flat; target[ i ] = profile ? profile( along + last * t ) : ground( x0 + ex * t, y0 + ey * t );
 
 				}
 
@@ -1741,6 +1750,46 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		return count;
+
+	}
+
+	// How high the highways on the ground run (highways.js), by their place in the list.
+	function profileHighways( ground, skip ) {
+
+		const ways = [], cells = new Map(), S = 40;
+		roads.forEach( ( road, id ) => {
+
+			if ( ! road[ 7 ] || skip.has( id ) ) return;
+			const line = [];
+			for ( let i = 0; i < road[ 0 ].length; i += 2 ) line.push( [ road[ 0 ][ i ] / 10, road[ 0 ][ i + 1 ] / 10 ] );
+			ways.push( { id, line } );
+			if ( road[ 7 ] === HIGHWAY ) for ( let i = 1; i < line.length; i ++ ) for ( const p of dense( [ line[ i - 1 ], line[ i ] ], S / 2 ) ) { const key = Math.floor( p[ 0 ] / S ) * 65536 + Math.floor( p[ 1 ] / S ); if ( ! cells.has( key ) ) cells.set( key, new Set() ); cells.get( key ).add( [ line[ i - 1 ], line[ i ] ] ); }
+
+		} );
+		if ( ! ways.length ) return new Map();
+		// Where a street passes over one: how far short of room it is, by the ground at its ends.
+		const over = [];
+		for ( const { line, deck, path, rail } of net ) if ( deck && ! path && ! rail ) {
+
+			const ends = Math.min( ground( ...line[ 0 ] ), ground( ...line[ line.length - 1 ] ) );
+			let long = 0;
+			for ( let i = 1; i < line.length; i ++ ) long += Math.hypot( line[ i ][ 0 ] - line[ i - 1 ][ 0 ], line[ i ][ 1 ] - line[ i - 1 ][ 1 ] );
+			if ( long > 160 ) continue;
+			const spots = dense( line, 8 );
+			for ( let i = 1; i < spots.length; i ++ ) for ( const [ c, d ] of cells.get( Math.floor( spots[ i ][ 0 ] / S ) * 65536 + Math.floor( spots[ i ][ 1 ] / S ) ) ?? [] ) {
+
+				const [ a, b ] = [ spots[ i - 1 ], spots[ i ] ], ux = b[ 0 ] - a[ 0 ], uy = b[ 1 ] - a[ 1 ], vx = d[ 0 ] - c[ 0 ], vy = d[ 1 ] - c[ 1 ], det = ux * vy - uy * vx;
+				if ( Math.abs( det ) < 1e-6 ) continue;
+				const t = ( ( c[ 0 ] - a[ 0 ] ) * vy - ( c[ 1 ] - a[ 1 ] ) * vx ) / det, s = ( ( c[ 0 ] - a[ 0 ] ) * uy - ( c[ 1 ] - a[ 1 ] ) * ux ) / det;
+				if ( t < 0 || t > 1 || s < 0 || s > 1 ) continue;
+				const x = a[ 0 ] + ux * t, y = a[ 1 ] + uy * t, h = ground( x, y ), short = Math.min( 2.6, CLEAR + 0.6 - ( ends - h ), h - 1.5 );
+				if ( short > 0.2 ) over.push( { x, y, short } );
+
+			}
+
+		}
+
+		return highwayProfiles( ways, ground, over );
 
 	}
 
