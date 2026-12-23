@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).

@@ -2058,6 +2058,90 @@ def balcony_bands( col, rng ):
 	C.paint( c, - 0.1, 0.1, 0, H, - 0.1 )
 
 
+def tokyo_office( col, rng ):
+
+	"""A narrow building in the middle of Tokyo, a business to a floor: a band of sliding windows between tiled spandrels,
+	the next floor's papered over with film. (Its signs are real ones, fronts-tokyo.js.)"""
+	skin = g[ 'ttiles' ]
+	if col in ( 'ground', 'entrance' ):
+		japan_flats( col, rng )
+		return
+	z0, z1 = ( 0.9, 2.62 ) if col != 'upper2' else ( 0.75, 2.7 )
+	hole_wall( skin, [ ( 0.22, 3.38, z0, z1 ) ] )
+	if col == 'upper2':
+		frame( 0.22, 3.38, z0, z1, g[ 'steel' ], g[ 'pane' ], 0.12, 0.05, 3 )
+		# (Film on the glass: a pale band, its lettering too small to read.)
+		C.paint( g[ 'white' ], 0.3, 3.3, z0 + 0.12, z0 + 0.72, - 0.09 )
+		for i in range( 3 ):
+			C.paint( g[ 'aflat' ], 0.42 + i * 1.02, 1.1 + i * 1.02, z0 + 0.3, z0 + 0.52, - 0.088 )
+	else:
+		frame( 0.22, 3.38, z0, z1, g[ 'steel' ], g[ 'pane' ], 0.12, 0.045, 4 )
+		C.paint( g[ 'steel' ], 0.22, 3.38, 2.2, 2.24, - 0.07 )
+	C.paint( g[ 'steel' ], 0.16, 3.44, z0 - 0.06, z0, 0.04 )
+	C.paint( g[ 'steel' ], 0, W, 0.02, 0.05, 0.004 )
+	if col == 'top':
+		C.paint( skin, 0, W, 2.84, H, 0.07 )
+		C.paint( g[ 'steel' ], 0, W, 3.12, H, 0.11 )
+
+
+def tokyo_trim( col, rng ):
+
+	"""Not a wall: what Tokyo's street fronts are dressed with (fronts-tokyo.js). A small shop with its board, the sliding
+	doors behind a balcony, a shutter that's down, a block of flats' way in, a wide window of a business upstairs."""
+	skin, steel = g[ 'ttiles' ], g[ 'steel' ]
+	if col == 'ground':
+		hole_wall( skin, [ ( 0.12, 3.48, 0, 3.0 ) ], depth = 0.5 )
+		C.paint( g[ 'aflat' ], 0.12, 3.48, 2.4, 3.02, 0.12 )
+		C.paint( g[ 'white' ], 0.5, 3.1, 2.54, 2.88, 0.13 )
+		frame( 0.12, 3.48, 0, 2.38, steel, g[ 'shopglass' ], 0.2, 0.05, 4, ( 1.98, ) )
+		# Cloths over the door, a menu, crates.
+		for i in range( 4 ):
+			C.paint( g[ 'aflat' ], 1.86 + i * 0.36, 2.19 + i * 0.36, 1.62, 2.12, - 0.06 )
+		C.paint( g[ 'white' ], 0.3, 0.82, 0.95, 1.7, - 0.15 )
+		for i in range( 5 ):
+			C.paint( g[ 'dark' ], 0.36, 0.76, 1.06 + i * 0.12, 1.09 + i * 0.12, - 0.148 )
+		C.paint( g[ 'dark' ], 0.12, 3.48, 0, 0.1, - 0.02 )
+		return
+	if col == 'upper':
+		hole_wall( skin, [ ( 0.35, 3.05, 0.08, 2.22 ) ] )
+		frame( 0.35, 1.68, 0.08, 2.22, steel, g[ 'pane' ], 0.1, 0.055, 2 )
+		frame( 1.72, 3.05, 0.08, 2.22, steel, g[ 'pane' ], 0.1, 0.055, 2 )
+		C.paint( skin, 1.66, 1.74, 0.08, 2.22, - 0.02 )
+		C.paint( steel, 0.3, 3.1, 2.22, 2.27, 0.03 )
+		# (A clothes pole's brackets, a round vent, a pipe down.)
+		for x in ( 0.7, 2.7 ):
+			C.paint( steel, x - 0.02, x + 0.02, 2.4, 2.62, 0.12 )
+		C.paint( steel, 3.2, 3.36, 2.3, 2.46, 0.06, lambda u, v: np.hypot( u - 3.28, v - 2.38 ) < 0.08 )
+		cyl( 3.42, 0, H, - 0.04, 0.04, g[ 'white' ] )
+		return
+	if col == 'upper2':
+		hole_wall( skin, [ ( 0.2, 3.4, 0, 2.75 ) ], depth = 0.4 )
+		C.paint( g[ 'acwhite' ], 0.2, 3.4, 0, 2.5, - 0.2 )
+		for i in range( 24 ):
+			C.paint( steel, 0.24, 3.36, 0.1 + i * 0.1, 0.13 + i * 0.1, - 0.19 )
+		C.paint( steel, 0.2, 3.4, 0, 0.09, - 0.15 )
+		C.paint( g[ 'aflat' ], 0.2, 3.4, 2.5, 3.0, 0.04 )
+		C.paint( steel, 0.2, 0.26, 0, 2.5, - 0.1 )
+		C.paint( steel, 3.34, 3.4, 0, 2.5, - 0.1 )
+		return
+	if col == 'entrance':
+		hole_wall( skin, [ ( 0.3, 3.3, 0, 2.6 ) ], depth = 0.9 )
+		C.paint( g[ 'stonewhite' ], 0.3, 3.3, 0, 2.6, - 0.7 )
+		frame( 0.55, 1.95, 0, 2.3, steel, g[ 'shopglass' ], 0.64, 0.06, 2 )
+		C.paint( steel, 2.15, 3.15, 0.8, 1.75, - 0.55 )
+		for i in range( 5 ):
+			for j in range( 3 ):
+				C.paint( g[ 'dark' ], 2.19 + j * 0.32, 2.47 + j * 0.32, 0.86 + i * 0.175, 0.88 + i * 0.175, - 0.54 )
+				C.paint( g[ 'white' ], 2.19 + j * 0.32, 2.3 + j * 0.32, 0.93 + i * 0.175, 0.965 + i * 0.175, - 0.54 )
+		C.paint( g[ 'white' ], 0, W, 2.62, 2.84, 0.5 )
+		C.paint( steel, 1.0, 2.4, 2.9, 3.06, 0.05 )
+		return
+	hole_wall( skin, [ ( 0.1, 3.5, 0.55, 2.75 ) ] )
+	frame( 0.1, 3.5, 0.55, 2.75, g[ 'dark_trim' ], g[ 'shopglass' ], 0.1, 0.05, 3, ( 2.25, ) )
+	C.paint( g[ 'aflat' ], 0.2, 3.4, 0.62, 1.1, - 0.07 )
+	C.paint( steel, 0, W, 0.02, 0.05, 0.004 )
+
+
 NEW = {
 	'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
 	'georgian': lambda col, rng: terrace( col, rng, True ), 'tenement': tenement, 'deco': deco, 'loft': loft, 'japan_flats': japan_flats,
@@ -2066,7 +2150,7 @@ NEW = {
 	'mies': mies, 'piers_glass': piers_glass, 'ribbon': ribbon, 'white_brick': white_brick, 'granite': granite, 'brownstone': brownstone,
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
 	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
-	'point_tower': point_tower, 'balcony_bands': balcony_bands,
+	'point_tower': point_tower, 'balcony_bands': balcony_bands, 'tokyo_office': tokyo_office, 'tokyo_trim': tokyo_trim,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -2083,6 +2167,8 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
+for style in ( 'tokyo_office', 'tokyo_trim' ):
+	COLUMNS[ style ].append( 'top' )
 
 
 def old( style, col, rng ):

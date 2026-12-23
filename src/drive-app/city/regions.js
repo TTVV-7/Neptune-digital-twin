@@ -233,6 +233,14 @@ export const REGIONS = {
 		shop: [ 'japan_office', 'japan_office', 'japan_flats' ], house: [ 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: GLASS, paint: { japan_flats: [ '#e6e1d6', '#cdbfa8', '#a8715a', '#d8d6d0', '#b7a48e', '#8f8a84', '#efece4', '#9a8272' ], japan_office: [ '#dcd9d2', '#c7c9c8', '#b9b0a2', '#e9e6df', '#8d9194', '#a99c8c' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
 		accents: SIGNS, roof: { house: [ 9, 'hipped', 0.55, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 12, signs: true, inTown: true,
 	},
+	// Tokyo inside about 14 km: flats with a balcony to every floor, narrow buildings with a business and a lit sign to each, small tiled
+	// houses behind them. What stands where is in scripts/tokyo/hoods.mjs. (`broad`: how much higher a big building of no known height is.)
+	tokyo: {
+		offices: [ 'glass_fins', 'glass_banded', 'concrete_office', 'glass_blue', 'tokyo_office' ], towers: [ 'japan_flats', 'japan_flats', 'glass_fins', 'japan_flats' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office', 'japan_flats' ], low: [ 'japan_flats', 'japan_flats', 'tokyo_office', 'japan_flats' ],
+		shop: [ 'tokyo_office', 'tokyo_office', 'japan_flats' ], house: [ 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_banded', 'glass_blue' ],
+		paint: { japan_flats: [ '#e8e3d9', '#d9cdb8', '#a9745c', '#dcdad4', '#bfae98', '#928c86', '#f0ede5', '#9c8574', '#e3d6c3', '#c7c4be', '#8a5a48', '#efe9dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#bdb4a7', '#ebe8e2', '#93979a', '#ab9f90', '#7d6a5e', '#e2ddd0', '#6e7377', '#d2cfc8' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580', '#f0ede6', '#6f665e' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
+		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 7.6, broad: 1.55, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
+	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
 		offices: [ 'glass_fins', 'glass_blue', 'concrete_office', 'glass_banded' ], towers: [ 'tower_white', 'slabs', 'tower_white', 'balcony_tower' ], mid: [ 'stucco_apartments', 'tower_white', 'slabs', 'concrete_office' ], low: [ 'shuttered', 'pale', 'stucco_apartments', 'shuttered', 'pale' ], shop: [ 'shuttered', 'pale', 'shopfront' ],
@@ -278,6 +286,8 @@ const CITIES = [
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
 	[ 'vancouver', [ [ 49.27, - 123.08, 24 ] ] ],
 	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
+	// (Tokyo's middle, out to Setagaya, Ikebukuro and the bay.)
+	[ 'tokyo', [ [ 35.685, 139.745, 14 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between

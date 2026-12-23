@@ -1,0 +1,1143 @@
+[
+{
+"id": "6e11eeb2-a08e-4c44-ba76-2fc888de2c22",
+"name": "麻布台ヒルズ森JPタワー",
+"at": [
+35.660848,
+139.74066
+],
+"style": "glass_fins",
+"wall": "#c9d2d6",
+"glass": "sky"
+},
+{
+"id": "bc806f24-a7f5-4693-9f6c-647e93ae0828",
+"name": "麻布台ヒルズレジデンスB",
+"at": [
+35.662585,
+139.739018
+],
+"style": "glass_fins",
+"wall": "#d5dadb",
+"glass": "silver"
+},
+{
+"id": "419403cc-59b4-4084-b4e8-95775dea454d",
+"name": "麻布台ヒルズレジデンスA",
+"at": [
+35.662194,
+139.740285
+],
+"style": "glass_fins",
+"wall": "#d5dadb",
+"glass": "silver"
+},
+{
+"id": "dae61324-738c-417e-abe6-7447dfce37f5",
+"name": "虎ノ門ヒルズ ステーションタワー",
+"at": [
+35.667501,
+139.746944
+],
+"style": "glass_fins",
+"wall": "#aeb9bf",
+"glass": "steel"
+},
+{
+"id": "885ce013-6d3c-4911-8941-a57f5c3829c2",
+"name": "虎ノ門ヒルズ森タワー",
+"at": [
+35.666806,
+139.749192
+],
+"style": "glass_blue",
+"wall": "#b9c6cd",
+"glass": "sky"
+},
+{
+"id": "83c18178-3452-4399-993a-00cc54a2e198",
+"name": "虎ノ門ヒルズビジネスタワー",
+"at": [
+35.667796,
+139.749927
+],
+"style": "glass_fins",
+"wall": "#b4bfc5",
+"glass": "sky"
+},
+{
+"id": "1bbaff7c-e4c4-47a7-87b3-6ee405515f06",
+"name": "虎ノ門ヒルズ レジデンシャルタワー",
+"at": [
+35.666024,
+139.748525
+],
+"style": "glass_banded",
+"wall": "#c9cdcc",
+"glass": "smoke"
+},
+{
+"id": "4230381e-8277-46f6-97d0-cd69ed722fa5",
+"name": "ミッドタウンタワー",
+"at": [
+35.666117,
+139.731281
+],
+"style": "piers_glass",
+"wall": "#b8b5ae",
+"glass": "smoke"
+},
+{
+"id": "a3600356-f69f-4883-b4b2-b0d32e2179ae",
+"name": "六本木ヒルズ森タワー",
+"at": [
+35.660455,
+139.72928
+],
+"style": "glass_banded",
+"wall": "#aebbc1",
+"glass": "silver"
+},
+{
+"id": "7e10cb37-62e7-4b41-98f8-c76a8db75b7e",
+"name": "六本木グランドタワー",
+"at": [
+35.664732,
+139.737718
+],
+"style": "glass_fins",
+"wall": "#a4b4be",
+"glass": "blue"
+},
+{
+"id": "170cc656-9ae6-4491-9713-af271614827b",
+"name": "アークヒルズ仙石山森タワー",
+"at": [
+35.663537,
+139.741807
+],
+"style": "glass_banded",
+"wall": "#cfcdc6",
+"glass": "smoke"
+},
+{
+"id": "86786c45-2ddc-42d8-8cec-7fb39b87eecf",
+"name": "渋谷スクランブルスクエア",
+"at": [
+35.658367,
+139.702222
+],
+"style": "glass_fins",
+"wall": "#d3dadd",
+"glass": "silver"
+},
+{
+"id": "551928b2-9f7e-47ac-99d9-0fb0b3ddd185",
+"name": "渋谷ヒカリエ",
+"at": [
+35.659117,
+139.703762
+],
+"style": "glass_fins",
+"wall": "#c3cdd2",
+"glass": "sky"
+},
+{
+"id": "4387e8da-2cc8-4103-8060-17113a41ef3e",
+"name": "セルリアンタワー",
+"at": [
+35.656326,
+139.69933
+],
+"style": "glass_banded",
+"wall": "#cfd0cc",
+"glass": "smoke"
+},
+{
+"id": "5b99ccd3-2247-4436-85ba-488740e37c8f",
+"name": "Shibuya Sakura Stage SHIBUYA Tower",
+"at": [
+35.657024,
+139.701814
+],
+"style": "glass_fins",
+"wall": "#b1bcc2",
+"glass": "steel"
+},
+{
+"id": "2e915016-c0d7-4e10-ba99-9ea61ef2e463",
+"name": "渋谷ストリーム",
+"at": [
+35.657189,
+139.703152
+],
+"style": "glass_fins",
+"wall": "#c1c9cc",
+"glass": "silver"
+},
+{
+"id": "742181bc-430a-41fe-9ad6-0ef7e0c33868",
+"name": "Shibuya Sakura Stage SAKURA Tower",
+"at": [
+35.655692,
+139.70253
+],
+"style": "glass_fins",
+"wall": "#b1bcc2",
+"glass": "steel"
+},
+{
+"id": "5c827224-c462-4aaf-93db-23dd9e6ab1ba",
+"name": "東急歌舞伎町タワー",
+"at": [
+35.69588,
+139.70064
+],
+"style": "glass_fins",
+"wall": "#cfe0ea",
+"glass": "ice"
+},
+{
+"id": "52ea20d1-aaa5-4be2-85df-f7d59f32b63d",
+"name": "新宿東宝ビル",
+"at": [
+35.695351,
+139.702017
+],
+"style": "concrete_office",
+"wall": "#8f8a84",
+"glass": "smoke"
+},
+{
+"id": "8834586c-4f6a-441e-844c-abab3909cc33",
+"name": "東京オペラシティ",
+"at": [
+35.682891,
+139.686895
+],
+"style": "piers_glass",
+"wall": "#a59f94",
+"glass": "smoke"
+},
+{
+"id": "1ece8f95-24c8-4927-a75d-ab75dfec10ee",
+"name": "東京オペラシティ",
+"at": [
+35.682976,
+139.686794
+],
+"style": "piers_glass",
+"wall": "#a59f94",
+"glass": "smoke"
+},
+{
+"id": "b5ea3550-3c5a-4201-b3a3-32a984ed57d9",
+"name": "新宿パークタワー",
+"at": [
+35.685157,
+139.690983
+],
+"style": "piers_glass",
+"wall": "#cbbfa8",
+"glass": "smoke"
+},
+{
+"id": "85525b63-cd8c-415a-9245-966080a8d36d",
+"name": "新宿パークタワー",
+"at": [
+35.685472,
+139.690763
+],
+"style": "piers_glass",
+"wall": "#cbbfa8",
+"glass": "smoke"
+},
+{
+"id": "230a1265-15ca-4a14-9791-69a7a4d58304",
+"name": "新宿パークタワー",
+"at": [
+35.685807,
+139.690538
+],
+"style": "piers_glass",
+"wall": "#cbbfa8",
+"glass": "smoke"
+},
+{
+"id": "ac879f01-209c-464f-acb7-0c31b25cc482",
+"name": "新宿センタービル",
+"at": [
+35.691712,
+139.695468
+],
+"style": "piers_glass",
+"wall": "#7a5a48",
+"glass": "bronze"
+},
+{
+"id": "19410512-1899-483b-9468-2784d5d04c64",
+"name": "新宿三井ビル",
+"at": [
+35.691906,
+139.6939
+],
+"style": "glass_fins",
+"wall": "#23272b",
+"glass": "black"
+},
+{
+"id": "1be3cf2d-9c24-4627-b7b8-e75899110b35",
+"name": "新宿野村ビル",
+"at": [
+35.692993,
+139.695379
+],
+"style": "piers_glass",
+"wall": "#8a8178",
+"glass": "smoke"
+},
+{
+"id": "fe05dbfa-97a9-4780-b8c4-56b75249b037",
+"name": "新宿住友ビルディング",
+"at": [
+35.691294,
+139.692631
+],
+"style": "glass_fins",
+"wall": "#b9bcbb",
+"glass": "grey"
+},
+{
+"id": "8181b2a3-c423-4829-96a3-bb4297a20793",
+"name": "損保ジャパン本社ビル",
+"at": [
+35.692688,
+139.696125
+],
+"style": "piers_glass",
+"wall": "#3a3a3c",
+"glass": "black"
+},
+{
+"id": "5aedc9a3-a651-476b-be69-e9ddad07cfd1",
+"name": "エステック情報ビル",
+"at": [
+35.69032,
+139.6959
+],
+"style": "piers_glass",
+"wall": "#b9a994",
+"glass": "smoke"
+},
+{
+"id": "ae38106c-f771-485d-88d9-5d0a740ced55",
+"name": "工学院大学新宿キャンパス",
+"at": [
+35.690619,
+139.695428
+],
+"style": "piers_glass",
+"wall": "#c9c4ba",
+"glass": "smoke"
+},
+{
+"id": "4e9a4b13-24f8-4b6e-b2f0-b33b457865a9",
+"name": "京王プラザホテル",
+"at": [
+35.689951,
+139.69437
+],
+"style": "concrete_office",
+"wall": "#ddd8cd"
+},
+{
+"id": "ba24940b-8199-4b08-96da-366d50dbe141",
+"name": "NSビル",
+"at": [
+35.688087,
+139.693451
+],
+"style": "concrete_office",
+"wall": "#e4e0d6"
+},
+{
+"id": "d1e7eebb-5bec-4efa-b606-64d686f36fdf",
+"name": "新宿モノリスビル",
+"at": [
+35.688631,
+139.694636
+],
+"style": "glass_fins",
+"wall": "#8fa0ab",
+"glass": "steel"
+},
+{
+"id": "6548023c-e1e8-4a29-9023-d86b59e46a92",
+"name": "新宿第一生命ビル",
+"at": [
+35.691615,
+139.691051
+],
+"style": "concrete_office",
+"wall": "#c9b9a0"
+},
+{
+"id": "b4123fd6-d9a5-4d2c-8c76-080814cd9eed",
+"name": "Hilton Tokyo",
+"at": [
+35.692677,
+139.69102
+],
+"style": "concrete_office",
+"wall": "#e2ddd2"
+},
+{
+"id": "bfaf1b05-514d-4f95-9972-dd487b509545",
+"name": "新宿アイランドタワー",
+"at": [
+35.693151,
+139.69314
+],
+"style": "piers_glass",
+"wall": "#b7b1a6",
+"glass": "smoke"
+},
+{
+"id": "8cc2e406-8d93-4bb9-a918-06949295c468",
+"name": "新宿オークタワー",
+"at": [
+35.693917,
+139.690562
+],
+"style": "piers_glass",
+"wall": "#a9a49a",
+"glass": "smoke"
+},
+{
+"id": "0dcef87f-a52d-4741-afd6-babc816e35ed",
+"name": "セントラルパークタワー・ラ・トゥール新宿",
+"at": [
+35.692231,
+139.688594
+],
+"style": "concrete_office",
+"wall": "#bba78d"
+},
+{
+"id": "06327388-677f-45d8-a51c-8f4bba1b463c",
+"name": "KDDIビル",
+"at": [
+35.68794,
+139.694835
+],
+"style": "concrete_office",
+"wall": "#c3b7a4"
+},
+{
+"id": "8a92057d-7b00-4703-82af-4465a68e3ace",
+"name": "ザ・パークハウス 西新宿タワー60",
+"at": [
+35.693812,
+139.686628
+],
+"style": "japan_flats",
+"wall": "#d9d5cc"
+},
+{
+"id": "c2c9cb1f-5bc4-48db-9931-6695e584b918",
+"name": "JR新宿ミライナタワー",
+"at": [
+35.68878,
+139.701904
+],
+"style": "glass_fins",
+"wall": "#a9bac4",
+"glass": "blue"
+},
+{
+"id": "8a2ac9f1-5209-48b1-87d7-ff2c90183128",
+"name": "小田急サザンタワー",
+"at": [
+35.686425,
+139.70044
+],
+"style": "concrete_office",
+"wall": "#e6e2d8"
+},
+{
+"id": "e570deef-8006-43dc-8a20-8bcb468d46b7",
+"name": "JR東日本本社ビル",
+"at": [
+35.687303,
+139.700078
+],
+"style": "piers_glass",
+"wall": "#c2c3c0",
+"glass": "smoke"
+},
+{
+"id": "43592e2d-54a6-4815-b8f0-0c676b600913",
+"name": "新宿マインズタワー",
+"at": [
+35.686602,
+139.698933
+],
+"style": "piers_glass",
+"wall": "#bfae98",
+"glass": "smoke"
+},
+{
+"id": "d2e53340-a033-484f-9b88-61ff5ff45c7b",
+"name": "グラントウキョウサウスタワー",
+"at": [
+35.678639,
+139.767376
+],
+"style": "glass_fins",
+"wall": "#b9cad4",
+"glass": "sky"
+},
+{
+"id": "d2854aca-544a-40ce-9e71-8909734ca2db",
+"name": "グラントウキョウノースタワー",
+"at": [
+35.68156,
+139.768993
+],
+"style": "glass_fins",
+"wall": "#b9cad4",
+"glass": "sky"
+},
+{
+"id": "dd0b0e22-58ae-45a3-8532-4ec07bc5b557",
+"name": "JPタワー",
+"at": [
+35.67975,
+139.764791
+],
+"style": "piers_glass",
+"wall": "#d9dcdc",
+"glass": "sky"
+},
+{
+"id": "f8a0bca8-5708-49b9-a835-70f1ca16dfe4",
+"name": "新丸の内ビルディング",
+"at": [
+35.682581,
+139.764304
+],
+"style": "piers_glass",
+"wall": "#b5aa9a",
+"glass": "smoke"
+},
+{
+"id": "34f323f7-acf6-4fe6-9802-e8ffe2b83065",
+"name": "丸の内パークビルディング",
+"at": [
+35.679003,
+139.763075
+],
+"style": "piers_glass",
+"wall": "#c4bbab",
+"glass": "smoke"
+},
+{
+"id": "f9b81c6c-d261-40d8-bdac-b5ab0e62fb35",
+"name": "丸の内トラストタワー本館",
+"at": [
+35.682454,
+139.769292
+],
+"style": "glass_fins",
+"wall": "#c3ccd0",
+"glass": "silver"
+},
+{
+"id": "b939cc8e-7b97-4179-bbbc-9fca8d421d42",
+"name": "サピアタワー",
+"at": [
+35.683715,
+139.768585
+],
+"style": "glass_fins",
+"wall": "#b5c3cb",
+"glass": "sky"
+},
+{
+"id": "cc4df3f1-43a4-4007-a36d-88c7761da579",
+"name": "パシフィックセンチュリープレイス丸の内",
+"at": [
+35.67798,
+139.766937
+],
+"style": "glass_fins",
+"wall": "#9fb4c2",
+"glass": "blue"
+},
+{
+"id": "3ff8b887-f8ff-43ed-b19a-f2f31d21da7c",
+"name": "大手町タワー",
+"at": [
+35.685514,
+139.765434
+],
+"style": "glass_fins",
+"wall": "#8d9aa2",
+"glass": "steel"
+},
+{
+"id": "352a2579-f9f4-4d7e-9118-e5febfce01bf",
+"name": "丸の内二重橋ビル",
+"at": [
+35.677769,
+139.761462
+],
+"style": "piers_glass",
+"wall": "#c9c2b4",
+"glass": "smoke"
+},
+{
+"id": "a6aed00d-e1aa-4759-9b2a-9eb4716c1b8b",
+"name": "丸の内永楽ビルディング",
+"at": [
+35.684346,
+139.764909
+],
+"style": "glass_fins",
+"wall": "#a8b6bd",
+"glass": "steel"
+},
+{
+"id": "61217ea8-7013-456c-b8bc-470e93d041d2",
+"name": "みずほ丸の内タワー",
+"at": [
+35.683816,
+139.763635
+],
+"style": "piers_glass",
+"wall": "#a8a196",
+"glass": "smoke"
+},
+{
+"id": "c6e00ab0-89cf-423d-8d97-363af31b9210",
+"name": "明治安田生命ビル",
+"at": [
+35.679118,
+139.762065
+],
+"style": "glass_fins",
+"wall": "#aebcc4",
+"glass": "sky"
+},
+{
+"id": "24e39487-ffe3-4f56-93c8-556ddcbf0cf1",
+"name": "パレスビル",
+"at": [
+35.684806,
+139.761413
+],
+"style": "glass_fins",
+"wall": "#b4bcbe",
+"glass": "silver"
+},
+{
+"id": "cb5e7518-0c03-4020-8cb1-b8d6656c4bf2",
+"name": "日本生命保険相互会社",
+"at": [
+35.683121,
+139.765768
+],
+"style": "piers_glass",
+"wall": "#cfcabf",
+"glass": "smoke"
+},
+{
+"id": "8ee77821-f7f1-46e3-b0f4-2e48f27273c5",
+"name": "三井住友銀行東館",
+"at": [
+35.684679,
+139.763556
+],
+"style": "piers_glass",
+"wall": "#bcb7ac",
+"glass": "smoke"
+},
+{
+"id": "fd12087c-0cd1-4dc4-b53a-f03079a4b281",
+"name": "Otemachi One タワー",
+"at": [
+35.687663,
+139.76325
+],
+"style": "piers_glass",
+"wall": "#a7a59f",
+"glass": "smoke"
+},
+{
+"id": "c776d51c-4ec5-4adb-986a-5bfa9cfbf901",
+"name": "Mitsui & Co.",
+"at": [
+35.687796,
+139.762451
+],
+"style": "piers_glass",
+"wall": "#a7a59f",
+"glass": "smoke"
+},
+{
+"id": "b46800d9-930b-4b9d-b691-4f35a6845cf7",
+"name": "Tokiwabashi Tower",
+"at": [
+35.684224,
+139.770618
+],
+"style": "glass_fins",
+"wall": "#a9b7be",
+"glass": "steel"
+},
+{
+"id": "64cca831-2ad4-491e-ae7d-ca759b841718",
+"name": "JAビル",
+"at": [
+35.688671,
+139.762799
+],
+"style": "piers_glass",
+"wall": "#c7c3b9",
+"glass": "smoke"
+},
+{
+"id": "d13ac220-c585-460c-8bc5-77dbce8c9386",
+"name": "グランキューブ",
+"at": [
+35.688435,
+139.764779
+],
+"style": "piers_glass",
+"wall": "#b8afa2",
+"glass": "smoke"
+},
+{
+"id": "43bf533c-acfa-475b-b476-cd375ba63719",
+"name": "大手町プレイスウエストタワー",
+"at": [
+35.686844,
+139.76718
+],
+"style": "glass_fins",
+"wall": "#a3b2ba",
+"glass": "steel"
+},
+{
+"id": "176555ee-148d-4ea6-be39-d11ddaae8574",
+"name": "大手町プレイスイーストタワー",
+"at": [
+35.687109,
+139.768079
+],
+"style": "glass_fins",
+"wall": "#a3b2ba",
+"glass": "steel"
+},
+{
+"id": "8666cc3e-9fa5-4e04-b886-7b3dfc6cc175",
+"name": "大手町パークビルディング",
+"at": [
+35.686714,
+139.762546
+],
+"style": "piers_glass",
+"wall": "#beb9ae",
+"glass": "smoke"
+},
+{
+"id": "7984f043-c204-4d32-8ad9-cf49fa17d2bb",
+"name": "東京日本橋タワー",
+"at": [
+35.681858,
+139.774321
+],
+"style": "glass_fins",
+"wall": "#a8b8c0",
+"glass": "sky"
+},
+{
+"id": "389d613b-5b16-4aff-b21e-f2adf30ea5fc",
+"name": "日本橋高島屋三井ビルディング・日本橋髙島屋S.C.新館",
+"at": [
+35.681317,
+139.773824
+],
+"style": "piers_glass",
+"wall": "#c5bfb2",
+"glass": "smoke"
+},
+{
+"id": "1c6ebebc-1e7d-4b7f-8da6-ecf6ae41aa87",
+"name": "TODA BUILDING",
+"at": [
+35.678275,
+139.771693
+],
+"style": "piers_glass",
+"wall": "#9d9a94",
+"glass": "smoke"
+},
+{
+"id": "0c7b828f-1b43-4263-ae08-f684c014b211",
+"name": "ミュージアムタワー京橋",
+"at": [
+35.678746,
+139.772029
+],
+"style": "piers_glass",
+"wall": "#a7a6a2",
+"glass": "smoke"
+},
+{
+"id": "e987cd17-3922-4774-8ca0-22170a569953",
+"name": "日本橋室町三井タワー [COREDO室町テラス]",
+"at": [
+35.68791,
+139.772463
+],
+"style": "piers_glass",
+"wall": "#b9ae9d",
+"glass": "smoke"
+},
+{
+"id": "404065ae-4a77-487c-8df0-88fcee9df955",
+"name": "日本橋一丁目三井ビルディング",
+"at": [
+35.68256,
+139.774631
+],
+"style": "glass_fins",
+"wall": "#b2c0c6",
+"glass": "sky"
+},
+{
+"id": "b70563ff-4095-46a0-8800-948119a06b5c",
+"name": "日比谷三井タワー",
+"at": [
+35.673613,
+139.759176
+],
+"style": "glass_fins",
+"wall": "#a7b4ba",
+"glass": "steel"
+},
+{
+"id": "3936ea8d-2a28-4e71-b10e-c40514c347c3",
+"name": "電通本社ビル",
+"at": [
+35.664343,
+139.762334
+],
+"style": "glass_fins",
+"wall": "#c4d1d6",
+"glass": "silver"
+},
+{
+"id": "3a89f7fd-4b7b-4769-86e4-d674bd6d4ffa",
+"name": "汐留シティセンター",
+"at": [
+35.665369,
+139.761
+],
+"style": "glass_fins",
+"wall": "#93b0bd",
+"glass": "aqua"
+},
+{
+"id": "5f4ad746-865a-432c-8e18-d1c35e9e9d43",
+"name": "日本テレビタワー",
+"at": [
+35.664368,
+139.759877
+],
+"style": "glass_fins",
+"wall": "#aab4b8",
+"glass": "steel"
+},
+{
+"id": "03c83194-2ece-4e8c-9804-f5c73fbfcbaa",
+"name": "汐留タワー",
+"at": [
+35.66425,
+139.76054
+],
+"style": "piers_glass",
+"wall": "#a8685a",
+"glass": "smoke"
+},
+{
+"id": "e3fddc01-f633-4e95-a05e-bc90ac8e7ccb",
+"name": "山王パークタワー",
+"at": [
+35.673109,
+139.740692
+],
+"style": "piers_glass",
+"wall": "#c2b6a2",
+"glass": "smoke"
+},
+{
+"id": "ccf803c3-6662-4ad3-9f9c-b3625234b268",
+"name": "東京ガーデンテラス紀尾井町紀尾井タワー",
+"at": [
+35.679574,
+139.736959
+],
+"style": "glass_fins",
+"wall": "#aab9c1",
+"glass": "steel"
+},
+{
+"id": "da669315-3ee5-4d9a-ba12-a5e16530f344",
+"name": "赤坂Kタワー",
+"at": [
+35.677661,
+139.734914
+],
+"style": "glass_fins",
+"wall": "#9aa6ac",
+"glass": "steel"
+},
+{
+"id": "99539d9a-f5e3-4eaa-9fa4-92bdd4a0e573",
+"name": "赤坂インターシティAIR",
+"at": [
+35.669889,
+139.742626
+],
+"style": "glass_fins",
+"wall": "#a9bbc3",
+"glass": "sky"
+},
+{
+"id": "b5711eeb-b36d-417c-8aa4-3e8cf9d3dfd5",
+"name": "霞が関ビルディング",
+"at": [
+35.671252,
+139.747136
+],
+"style": "concrete_office",
+"wall": "#cfcfca"
+},
+{
+"id": "f5a82948-3186-43b0-abfe-90c7fb20f891",
+"name": "中央合同庁舎第7号館西館",
+"at": [
+35.671773,
+139.748014
+],
+"style": "glass_fins",
+"wall": "#a9b2b5",
+"glass": "steel"
+},
+{
+"id": "a5b9f5d1-62d5-4dd0-8339-61e90328ae49",
+"name": "ホテルニューオータニ ガーデンタワー",
+"at": [
+35.679765,
+139.735005
+],
+"style": "concrete_office",
+"wall": "#e3dfd4"
+},
+{
+"id": "8be351c4-9901-4da9-89c1-9a0a2655eafc",
+"name": "Toranomon Towers",
+"at": [
+35.66579,
+139.743927
+],
+"style": "glass_banded",
+"wall": "#d7d8d4",
+"glass": "smoke"
+},
+{
+"id": "7f4169a2-faca-4bff-81c1-80977df7e3e1",
+"name": "聖路加タワー",
+"at": [
+35.666988,
+139.77864
+],
+"style": "piers_glass",
+"wall": "#b8a48e",
+"glass": "smoke"
+},
+{
+"id": "01328f05-1b71-42d8-8a64-e53e84ed93fe",
+"name": "世界貿易センタービルディング南館",
+"at": [
+35.654746,
+139.756264
+],
+"style": "glass_fins",
+"wall": "#a5b2b8",
+"glass": "steel"
+},
+{
+"id": "70f115f6-661f-4d98-964c-c316ab6f6389",
+"name": "東芝本社",
+"at": [
+35.65167,
+139.757782
+],
+"style": "piers_glass",
+"wall": "#a9aaa7",
+"glass": "smoke"
+},
+{
+"id": "e364711c-a958-4fb7-8b43-f3c4444fe427",
+"name": "秋葉原ダイビル",
+"at": [
+35.699205,
+139.772125
+],
+"style": "glass_fins",
+"wall": "#8fa2ad",
+"glass": "steel"
+},
+{
+"id": "1bd5e01a-e75b-400c-b07e-4566b7b62294",
+"name": "住友不動産秋葉原ファーストビル",
+"at": [
+35.699005,
+139.769366
+],
+"style": "glass_fins",
+"wall": "#a7b7c0",
+"glass": "sky"
+},
+{
+"id": "85c6b996-90bc-4941-91d6-b07f74793fc9",
+"name": "Tokyo Times Tower",
+"at": [
+35.701454,
+139.772572
+],
+"style": "japan_flats",
+"wall": "#c7c4be"
+},
+{
+"id": "191122cc-a139-40d5-a92c-6b642c0666e3",
+"name": "サンシャインシティ",
+"at": [
+35.729201,
+139.719225
+],
+"style": "concrete_office",
+"wall": "#d8d2c4"
+},
+{
+"id": "d3b2eeb5-0691-4d6c-9c56-f5ef071e2560",
+"name": "HarezaTower",
+"at": [
+35.732413,
+139.715505
+],
+"style": "glass_fins",
+"wall": "#a7b4ba",
+"glass": "steel"
+},
+{
+"id": "7339df54-ae16-4321-97ee-58d7e34877e5",
+"name": "アウルタワー",
+"at": [
+35.727507,
+139.719727
+],
+"style": "japan_flats",
+"wall": "#cdbfae"
+},
+{
+"id": "f75b1a8e-6b05-45e5-a526-48f1aa2d629f",
+"name": "東京ドームホテル",
+"at": [
+35.703645,
+139.753461
+],
+"style": "piers_glass",
+"wall": "#c2cdd2",
+"glass": "sky"
+},
+{
+"id": "b9e063c1-e09e-4af9-a33e-7d27df8f09ac",
+"name": "文京シビックセンター",
+"at": [
+35.708033,
+139.752232
+],
+"style": "concrete_office",
+"wall": "#c9c1b3"
+},
+{
+"id": "56c2e864-951b-4f0e-9568-cd68c15f0c74",
+"name": "明治大学リバティタワー",
+"at": [
+35.697487,
+139.761514
+],
+"style": "piers_glass",
+"wall": "#b9a78f",
+"glass": "smoke"
+},
+{
+"id": "56541f5d-6925-471a-b4f7-6670a941642e",
+"name": "The Okura Prestige Tower",
+"at": [
+35.666853,
+139.74431
+],
+"style": "glass_fins",
+"wall": "#c9cfd0",
+"glass": "silver"
+},
+{
+"id": "b5b0b495-c707-41c2-aee8-20515f136cf2",
+"name": "東京ポートシティー竹芝オフィスタワー",
+"at": [
+35.654989,
+139.760925
+],
+"style": "glass_fins",
+"wall": "#a9b9c1",
+"glass": "steel"
+},
+{
+"id": "ab4ba77d-7f93-4315-b216-7b238d0bef8f",
+"name": "住友不動産東京三田ガーデンタワー",
+"at": [
+35.645115,
+139.743065
+],
+"style": "glass_fins",
+"wall": "#9fb0b9",
+"glass": "steel"
+},
+{
+"id": "00e077cd-d928-4b94-b5b9-452e8b7c34b5",
+"name": "FCGビル",
+"at": [
+35.626767,
+139.774408
+],
+"style": "piers_glass",
+"wall": "#c9cccb",
+"glass": "silver"
+},
+{
+"id": "San-ai Dream Center",
+"name": "San-ai Dream Center",
+"at": [
+35.671175,
+139.764644
+],
+"style": "glass_fins",
+"wall": "#c9d4d8",
+"glass": "silver"
+}
+]
