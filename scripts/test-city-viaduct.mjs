@@ -48,13 +48,13 @@ test( 'only its own roads are moved, and only those the arches carry lose their 
 	const roads = [ road( v, - 50, 0, 0, 0 ), road( v, 0, 109, 0, 0 ), road( v, 109, 124, 0, 20 ), road( v, 124, 300, 54, 54 ), road( v, 135, 220, - 53, - 56, 'minor', 5 ),
 		road( v, 99, 99, - 60, 60 ).slice( 0, 3 ), road( v, 40, 40, - 300, 300 ), road( v, 0, 109, 0, 0, 'path', 3 ) ];
 	const before = structuredClone( roads ), cafe = [ ring( [ 26, - 4.8 ], [ 86, 4.8 ] ), 0, 40 ], shop = [ ring( [ 33, 18 ], [ 82, 50 ] ), 0, 150 ];
-	const { gone, drawn } = raiseViaduct( v, roads, [ cafe, shop ] );
+	const { gone, shut, drawn } = raiseViaduct( v, roads, [ cafe, shop ] );
 	assert.deepEqual( gone, [ cafe ] );
+	// (The post office's ramp, down through the terrace.)
+	assert.deepEqual( shut, [ roads[ 4 ] ] );
 	assert.deepEqual( roads.map( r => r[ 4 ] ?? 0 ), [ 2, 2, 0, 0, 0, 0, 0, 0 ] );
-	for ( const i of [ 5, 6, 7 ] ) assert.deepEqual( roads[ i ], before[ i ] );
+	for ( const i of [ 4, 5, 6, 7 ] ) assert.deepEqual( roads[ i ], before[ i ] );
 	assert.ok( roads[ 2 ][ 3 ].every( h => h === Math.round( v.level * 10 ) ) );
-	assert.ok( Math.abs( roads[ 4 ][ 3 ][ 0 ] / 10 - v.level ) < 0.15 );
-	assert.ok( Math.abs( roads[ 4 ][ 3 ].at( - 1 ) / 10 - 10.3 ) < 0.1 );
 	assert.deepEqual( JSON.parse( JSON.stringify( drawn ) ), drawn );
 	assert.deepEqual( raiseViaduct( v, [ road( v, 40, 40, - 300, 300 ) ], [ cafe ] ).gone, [] );
 

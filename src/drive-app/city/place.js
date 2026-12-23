@@ -1290,7 +1290,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	throughTowers();
 	// The bridges near here that are drawn in shapes of their own, and the ways the map has on those laid where they have them.
-	const ours = OWN_BRIDGES.map( entry => layBridge( entry, project ) ).filter( b => { const [ from, to ] = b.within( half + 400 ); return to > from; } ), onOurs = new Map();
+	const ours = OWN_BRIDGES.map( entry => layBridge( entry, project ) ).filter( b => { const [ from, to ] = b.within( half + 400 ); return to > from; } ), onOurs = new Map(), byOurs = new Map();
 	for ( const b of ours ) if ( b.lanes ) takeOver( b );
 	for ( const [ type, line, p, flags ] of segments ) {
 
@@ -1316,6 +1316,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const own = onOurs.get( line ), path = PATHS[ kind ] ?? ( own?.path ? 3 : undefined );
 		let width = path ?? ROADS[ kind ];
 		if ( ! width ) continue;
+		// (Just off one of those: a step nearer the bridge's own width.)
+		const by = byOurs.get( line );
+		if ( by ) width = Math.round( ( by.wide + ( width - by.wide ) * by.t ) * 10 ) / 10;
 		if ( /is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
 		// A tunnel (most of it flagged so): through the hill, straight from portal to portal.
 		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
@@ -1779,10 +1782,11 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			const [ type, line, p, flags ] = s, named = type === 2 && p.subtype === 'road' && b.test.test( nameOf( p ) );
 			const laid = named ? layWay( b, line, { path: !! PATHS[ p.class ] || p.class === 'pedestrian', bike: p.class === 'cycleway', level: levelOf( p, flags?.mid ?? 0.5 ) ?? 0 } ) : null;
 			if ( ! laid ) { segments.push( s ); continue; }
-			for ( const { line: part, on } of laid ) {
+			for ( const { line: part, on, by } of laid ) {
 
 				segments.push( [ 2, part, p, on ? { mid: 0.5, ...flags, tunnel: false, bridge: true } : flags ] );
 				if ( on ) onOurs.set( part, on );
+				if ( by ) byOurs.set( part, by );
 
 			}
 
@@ -2139,8 +2143,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const ground = ( x, y ) => heights[ Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) ) ];
 		return VIADUCTS.map( entry => layViaduct( entry, project, half, ground ) ).filter( Boolean ).flatMap( v => {
 
-			const { gone, drawn } = raiseViaduct( v, roads, buildings );
-			for ( const building of gone ) notHere.add( building );
+			const { gone: under, shut, drawn } = raiseViaduct( v, roads, buildings );
+			for ( const building of under ) notHere.add( building );
+			for ( const road of shut ) gone.add( road );
 			return drawn ? [ drawn ] : [];
 
 		} );

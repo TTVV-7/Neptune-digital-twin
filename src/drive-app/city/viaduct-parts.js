@@ -4,7 +4,7 @@
 import { Group, Vector3 } from 'three';
 import { Parts, bars, barred, railing, steelPaint, words } from './bridge-parts.js';
 
-const GRANITE = [ 0xaaa192, 0xa1988a, 0xb2a99a, 0x9c9485 ], CAP = 0xb9b0a1, STEEL = 0x56685c, SHADE = 0x47574d, DARK = 0x2c4438, GLASS = 0xc9c39a, GLOW = 0xe2d5a2, WHITE = 0xf3efe2, IRON = 0x33443b;
+const GRANITE = [ 0xaaa192, 0xa49b8c, 0xafa697, 0xa0978a ], CAP = 0xb9b0a1, STEEL = 0x64776a, SHADE = 0x51645a, DARK = 0x2c4438, GLASS = 0xc9c39a, GLOW = 0xe2d5a2, WHITE = 0xf3efe2, IRON = 0x33443b;
 // Half its width: the asphalt, the stone and steel under it, and the walk's edge over those.
 const ROAD = 6, FACE = 6.25, EDGE = 7.05;
 
@@ -40,10 +40,11 @@ export function viaduct( v, { at, half } ) {
 	const across = ( d, out, top, wide = FACE ) => {
 
 		const foot = Math.min( ground( d, - wide ), ground( d, wide ) ) - 0.5, rows = Math.max( 1, Math.round( ( top - foot ) / 0.72 ) );
-		for ( let i = 0; i < 7; i ++ ) for ( let k = 0; k < rows; k ++ ) {
+		for ( let i = 0; i < 9; i ++ ) for ( let k = 0; k < rows; k ++ ) {
 
-			const s0 = - wide + 2 * wide * i / 7, s1 = - wide + 2 * wide * ( i + 1 ) / 7, y0 = foot + ( top - foot ) * k / rows, y1 = foot + ( top - foot ) * ( k + 1 ) / rows;
-			p.quad( [ d, y0, s0 ], [ d, y0, s1 ], [ d, y1, s1 ], [ d, y1, s0 ], [ out, 0, 0 ], GRANITE[ ( i * 3 + k * 7 ) % 4 ] );
+			// (Its joints step over those of the course below.)
+			const cut = j => Math.max( - wide, Math.min( wide, - wide + 2 * wide * ( j - k % 2 / 2 ) / 8 ) ), s0 = cut( i ), s1 = cut( i + 1 ), y0 = foot + ( top - foot ) * k / rows, y1 = foot + ( top - foot ) * ( k + 1 ) / rows;
+			p.quad( [ d, y0, s0 ], [ d, y0, s1 ], [ d, y1, s1 ], [ d, y1, s0 ], [ out, 0, 0 ], GRANITE[ ( i * 7 + k * 5 + ( i + k ) % 3 ) % 4 ] );
 
 		}
 

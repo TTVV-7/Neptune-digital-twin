@@ -77,21 +77,24 @@ export function layBridge( entry, project ) {
  * where that bridge has it.
  * @param line [ [ x, y ], ... ]
  * @param way { path, bike, level }
- * @returns [ { line, on: { wide, rise( x, y ): its height } or null } ], or null if it isn't on the bridge at all
+ * @returns [ { line, on: { wide, rise( x, y ): its height } or null, by } ], or null if it isn't on the bridge at all. `by`, on the
+ * road just off it: { wide, t }, on its way from the bridge's width ( t 0 ) to its own ( 1 ), a step narrower every few metres
  */
+const TAPER = 6, STEP = 5;
 export function layWay( b, line, way ) {
 
 	const at = line.map( p => b.spot( ...p ) );
 	if ( b.lost && at.every( ( [ d, s ] ) => b.lost( way, d, s ) ) ) return [];
 	// Its points closer together, one of them at each end of the bridge.
-	const fine = [];
+	const fine = [], ends = [ 0, b.long ];
+	if ( ! way.path ) for ( let k = 1; k <= TAPER; k ++ ) ends.push( - k * STEP, b.long + k * STEP );
 	for ( let i = 0; i < line.length; i ++ ) {
 
 		if ( i ) {
 
 			const [ d0, s0 ] = at[ i - 1 ], [ d1, s1 ] = at[ i ], n = Math.ceil( Math.abs( d1 - d0 ) / 6 ), cuts = [];
 			for ( let k = 1; k < n; k ++ ) cuts.push( k / n );
-			for ( const end of [ 0, b.long ] ) if ( ( d0 - end ) * ( d1 - end ) < 0 ) cuts.push( ( end - d0 ) / ( d1 - d0 ) );
+			for ( const end of ends ) if ( ( d0 - end ) * ( d1 - end ) < 0 ) cuts.push( ( end - d0 ) / ( d1 - d0 ) );
 			for ( const t of cuts.sort( ( p, q ) => p - q ) ) fine.push( [ d0 + ( d1 - d0 ) * t, s0 + ( s1 - s0 ) * t, null ] );
 
 		}
@@ -103,19 +106,21 @@ export function layWay( b, line, way ) {
 	if ( ! fine.some( ( [ d, s ] ) => d > 1 && d < b.long - 1 && Math.abs( s ) < b.half + 14 ) ) return null;
 	const pieces = [];
 	let piece = null;
-	const on = d => d > 1e-6 && d < b.long - 1e-6;
+	// (-1 on it; off it, how many steps from it.)
+	const on = d => d > 1e-6 && d < b.long - 1e-6 ? - 1 : way.path ? TAPER : Math.min( TAPER, Math.floor( Math.max( - d, d - b.long ) / STEP ) );
 	for ( let i = 1; i < fine.length; i ++ ) {
 
-		const over = on( ( fine[ i - 1 ][ 0 ] + fine[ i ][ 0 ] ) / 2 );
-		if ( ! piece || piece.over !== over ) pieces.push( piece = { over, points: [ fine[ i - 1 ] ] } );
+		const step = on( ( fine[ i - 1 ][ 0 ] + fine[ i ][ 0 ] ) / 2 );
+		if ( ! piece || piece.step !== step ) pieces.push( piece = { step, points: [ fine[ i - 1 ] ] } );
 		piece.points.push( fine[ i ] );
 
 	}
 
-	return pieces.flatMap( ( { over, points } ) => {
+	return pieces.flatMap( ( { step, points } ) => {
 
-		if ( ! over ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null } ];
+		if ( step >= TAPER ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null } ];
 		const side = points.reduce( ( sum, p ) => sum + p[ 1 ], 0 ) / points.length;
+		if ( step >= 0 ) return [ { line: points.map( ( [ d, s, p ] ) => p ?? b.place( d, s ) ), on: null, by: { wide: b.wide( { ...way, side }, 0 ), t: ( step + 0.5 ) / TAPER } } ];
 		let across = 0;
 		const laid = points.map( ( [ d, s ] ) => {
 
