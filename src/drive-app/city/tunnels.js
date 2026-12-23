@@ -855,8 +855,8 @@ function tracksThrough( tube, find ) {
 	runs[ mid ] = follow( tracks, mid );
 	for ( let i = mid + 1; i < n; i ++ ) runs[ i ] = follow( runs[ i - 1 ], i );
 	for ( let i = mid - 1; i >= 0; i -- ) runs[ i ] = follow( runs[ i + 1 ], i );
-	// (Two that have come together there are one to a platform, as wide as both.)
-	return runs.map( ( run, i ) => { const near = v => all[ i ].filter( o => Math.abs( o - v ) < 1.6 ); return { lo: run.map( v => Math.min( v, ...near( v ) ) ), hi: run.map( v => Math.max( v, ...near( v ) ) ) }; } );
+	// (Two with no room for a platform between them are one to it, as wide as both.)
+	return runs.map( ( run, i ) => { const near = v => all[ i ].filter( o => Math.abs( o - v ) < TRACK * 2 ); return { lo: run.map( v => Math.min( v, ...near( v ) ) ), hi: run.map( v => Math.max( v, ...near( v ) ) ) }; } );
 
 }
 
