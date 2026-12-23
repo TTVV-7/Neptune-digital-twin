@@ -88,7 +88,8 @@ describe( 'the games', () => {
 			const gap = () => { const { stack, park } = it.look(); return id === 'stack' ? Math.abs( stack.block.x - stack.floors.at( - 1 ).x ) : Math.abs( park.x - park.bay.x ); };
 			for ( let i = 0; i < 1200 && gap() > 6; i ++ ) it.run( 1 / 60 );
 			const at = it.clock;
-			it.run( 0.8 );
+			// The bay is anywhere across the screen, so the car may be on its way back past it after any set time.
+			for ( let i = 0; i < 48 && gap() <= 60; i ++ ) it.run( 1 / 60 );
 			assert.ok( gap() > 60, id );
 			it.game.tap( 5, 200, at );
 			assert.equal( it.look().streak, 1, id );
