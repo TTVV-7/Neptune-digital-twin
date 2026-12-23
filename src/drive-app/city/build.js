@@ -835,7 +835,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const dx = bx - ax, dy = by - ay, long = Math.hypot( dx, dy );
 			if ( long < 0.1 || Math.abs( ( dx * ux + dy * uy ) / long ) <= 0.9 ) continue;
 			const along = ( ( x - ax ) * dx + ( y - ay ) * dy ) / long, off = ( px, py ) => Math.abs( ( px - ax ) * dy - ( py - ay ) * dx ) / long;
-			if ( along > - 0.5 && along < long + 0.5 && off( x, y ) < half + 0.1 && off( mx, my ) > 1.5 ) return true;
+			// (Or with only a line of cobbles between the two.)
+			if ( along > - 0.5 && along < long + 0.5 && off( x, y ) < half + 1.8 && off( mx, my ) > 1.5 ) return true;
 
 		}
 
@@ -1217,14 +1218,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 				const normal = new Vector2( - dir.y, dir.x );
 				const [ yl0, yr0, yr1, yl1 ] = corners.map( c => c[ 1 ] );
 				const surface = ( u, t ) => ( u >= t ? yl0 + u * ( yr0 - yl0 ) + t * ( yr1 - yr0 ) : yl0 + t * ( yl1 - yl0 ) + u * ( yr1 - yl1 ) ) + 0.035;
-				// A line at the kerb: whole pieces of it, between what it stops for.
+				// A line at the kerb: whole pieces of it, between what it stops for. (`none`: there's road past it there, not a kerb: a corner cut round, another road's mouth.)
+				const none = ( x, y, side ) => ( field?.near( x + normal.x * side * 0.75, y + normal.y * side * 0.75 )?.edge ?? 1 ) < 0.12;
 				const kerbLine = ( { paint, off }, s0, s1 ) => {
 
 					const pieces = Math.max( 1, Math.ceil( ( s1 - s0 ) / 1.5 ) ), at = k => s0 + ( s1 - s0 ) * k / pieces, wx = normal.x * 0.05, wy = normal.y * 0.05;
 					for ( let k = 0, from = 0; k <= pieces; k ++ ) {
 
 						const mid = at( k + 0.5 );
-						if ( k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, 0 )
+						if ( k < pieces && ! near.some( j => mid > j.s - j.before && mid < j.s + j.after ) && ! none( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, Math.sign( off ) ) && ! crossed( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, dir.x, dir.y, roadNumber, 0 )
 							&& ! besideAnother( a.x + dir.x * mid + normal.x * off, a.y + dir.y * mid + normal.y * off, a.x + dir.x * mid, a.y + dir.y * mid, dir.x, dir.y, roadNumber ) ) continue;
 						if ( k > from ) {
 

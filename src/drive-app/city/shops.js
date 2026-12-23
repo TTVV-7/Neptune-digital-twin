@@ -697,7 +697,7 @@ export function buildShops( shops, footprints, at, { place = null, city = place,
 			for ( const way of [ - 1, 1 ] ) {
 
 				const s = end + way * 0.035, o1 = o0 + size, c = way < 0 ? [ P( s, o0, y0 ), P( s, o1, y0 ), P( s, o1, y0 + size ), P( s, o0, y0 + size ) ] : [ P( s, o1, y0 ), P( s, o0, y0 ), P( s, o0, y0 + size ), P( s, o1, y0 + size ) ];
-				boards.quad( c, side.right.map( v => v * way ), hung( room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
+				boards.quad( c, side.right.map( v => v * way ), hung( room === 'office' && kind === 'shop' ? 'goods' : room, chemist ? false : light ), chemist ? [ 0.25, 1, 0.5 ] : tint, [ chemist ? 1 : 0, 0, 0, 0 ] );
 
 			}
 			const iron = rgb( '#1c1d1f' );

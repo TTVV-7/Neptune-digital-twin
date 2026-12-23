@@ -213,12 +213,12 @@ const hirebikes = ( many, far = false ) => made( m => {
 	for ( let i = 0; i < 5; i ++ ) {
 
 		const x = ( i - 2 ) * 0.78;
-		m.box( x, 0.42, 0.72, 0.16, 0.84, 0.2, 0x3b4147, far ? 'xXYz' : 'xXYzZ' );
+		m.box( x, 0.42, 0.72, 0.16, 0.84, 0.2, 0x3b4147, 'xXYz' );
 		if ( ! far ) m.box( x, 0.76, 0.615, 0.1, 0.08, 0.012, 0x39b36a, 'z' );
 		if ( many === 3 && ( i === 1 || i === 4 ) ) continue;
 		const one = new Making();
 		if ( far ) { one.box( 0, 0.5, 0, 0.8, 0.42, 0.05, 0xb81f26, 'yYzZ' ); for ( const s of [ - 0.52, 0.52 ] ) one.box( s, 0.33, 0, 0.5, 0.6, 0.03, 0x1b1c1e, 'zZ' ); }
-		else { bike( one, 0, 0xc4242b, 0 ); one.box( 0.62, 0.86, 0, 0.26, 0.2, 0.3, 0x2b2e31, 'xXyzZ' ); one.box( - 0.55, 0.72, 0, 0.42, 0.03, 0.12, 0xc4242b, 'xXyYzZ' ); }
+		else { bike( one, 0, 0xc4242b, 0 ); one.box( 0.62, 0.86, 0, 0.26, 0.2, 0.3, 0x2b2e31, 'xXzZ' ); one.box( - 0.55, 0.72, 0, 0.42, 0.03, 0.12, 0xc4242b, 'xYzZ' ); }
 		m.place( one, x, 0, 0, - Math.PI / 2 );
 
 	}

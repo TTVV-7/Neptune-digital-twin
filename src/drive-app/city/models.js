@@ -45,7 +45,7 @@ const PARKED = [ 'sedan', 'hatchback', 'suv', 'compact', 'wagon', 'sedan', 'mini
 const CABS = { nyc: 0.2, boroughs: 0.03, london: 0.1 };
 // (Smaller ones in Europe, and nothing out of America: its yellow cabs, its post vans, its pickups.)
 const PARKED_EUROPE = [ 'hatchback', 'compact', 'sedan', 'hatchback', 'wagon', 'suv', 'hatchback', 'compact', 'minivan', 'sedan', 'compact', 'hatchback', 'coupe', 'suv', 'wagon', 'hatchback', 'compact', 'sedan', 'hatchback', 'suv' ];
-const parkedAs = ( e, n, region ) => {
+export const parkedAs = ( e, n, region ) => {
 
 	const roll = hash( e * 1.7, n ), cabs = CABS[ region ] ?? 0.012;
 	if ( european( region ) ) return region === 'london' && roll < cabs ? 'blackcab' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];

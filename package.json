@@ -155,6 +155,8 @@
     "test:city-landmarks": "node --test scripts/test-city-landmarks.mjs",
     "test:city-golden-gate": "node --test scripts/test-city-golden-gate.mjs",
     "test:city-paris": "node --test scripts/test-city-paris.mjs",
+    "test:city-london": "node --test scripts/test-city-london.mjs",
+    "test:city-river-bridges": "node --test scripts/test-city-river-bridges.mjs",
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "bridges:check": "node scripts/bridge-holes.mjs",
     "test:city-far": "node --test scripts/test-city-far.mjs",
