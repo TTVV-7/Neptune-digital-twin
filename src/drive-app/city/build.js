@@ -641,7 +641,7 @@ function buildGround( ground, city = null, look = null, close = null ) {
 	if ( close ) {
 
 		// (What it's made of close up: ground-materials.js.)
-		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built ) };
+		close.land = { colour, ...groundLook( ground, names, city?.roads ?? [], close.built, look?.ground?.gravel ) };
 		close.material = materialOf( 'land', look );
 		// (The shore's own points, shore.js, after the grid's, look as the nearest of the grid's do.)
 		const { splat, lay } = close.land, own = columns * rows, extra = shore.position.length / 3;

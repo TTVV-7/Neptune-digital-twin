@@ -9,7 +9,7 @@ import { regionAt } from './regions.js';
 // where the parks are woods; gap: metres between the street trees made up where the map has
 // none; bare: how many of the streets have none at all (0.22 otherwise); small: how big a street's trees
 // are beside the models' own size; avenues: streets with trees of their own ([ latitude, longitude, ... ] along the
-// middle, metres to each side, a [ kind, share ] list), planted from end to end; ground: its own colours for a yard's lawn and a park (build.js's otherwise).
+// middle, metres to each side, a [ kind, share ] list), planted from end to end; ground: its own colours for a yard's lawn and a park (gravel: true, its yards are bare gravel) (build.js's otherwise).
 export const LOOKS = {
 	'pacific-northwest': {
 		name: 'Pacific Northwest',
@@ -178,7 +178,7 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 			{ line: [ 36.0800, - 115.1728, 36.1290, - 115.1660, 36.1500, - 115.1535 ], reach: 60, street: [ [ 'palm', 0.6 ], [ 'coconut', 0.4 ] ] },
 			{ line: [ 36.1712, - 115.1465, 36.1660, - 115.1360 ], reach: 24, street: [ [ 'palm', 1 ] ] },
 		],
-		ground: { yard: 0xb39f7c, green: 0x86a050, forest: 0xa0906c, scrub: 0xa8956f, meadow: 0xb09c76, dry: 1 },
+		ground: { yard: 0xb39f7c, green: 0x86a050, forest: 0xa0906c, scrub: 0xa8956f, meadow: 0xb09c76, dry: 1, gravel: true },
 	};
 	// Mumbai: rain trees and banyans over the older streets, coconut palms along the sea, ashokas by the gates; dusty ground.
 	if ( regionAt( lat, lon ) === 'mumbai' ) return {
