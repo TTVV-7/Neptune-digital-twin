@@ -4,6 +4,7 @@
 // Each spot is a place (or the listed city) with a few cameras in it; the map's tiles are kept in
 // CITY_TILE_CACHE (default ~/.cache/city-tiles) so the same spot is the same every time.
 // PORT (default 5301), PHONE=1 for a phone's screen and quality, QUERY=extra=1&url=switches,
+// (left, right: what's along one side of the street, from 32 m off the other: only when asked for.)
 // HALF=1100 for a bigger square (default 480 m each way: quick), VIEWS=street,above to take only some cameras, REPO=<folder> to serve another checkout.
 // POSES='{"side":[east,north,up,heading,down,fov]}' for cameras of your own.
 // SCALE=2 for a sharper picture, to show (slow).
@@ -47,6 +48,17 @@ const SPOTS = {
 	ternes: { query: 'place=48.87830,2.29470&name=Avenue%20des%20Ternes' },
 	market: { query: 'place=35.66160,139.69850&name=Center%20Gai' },
 	shibuya: { query: 'place=35.65950,139.70050&name=Shibuya' },
+	unionsquare: { query: 'place=37.78700,-122.40750&name=Union%20Square' },
+	chinatown: { query: 'place=37.79410,-122.40660&name=Chinatown' },
+	paintedladies: { query: 'place=37.77625,-122.43280&name=Alamo%20Square' },
+	northbeach: { query: 'place=37.80000,-122.41000&name=North%20Beach' },
+	lombard: { query: 'place=37.80210,-122.41850&name=Lombard%20Street' },
+	embarcadero: { query: 'place=37.79500,-122.39450&name=Ferry%20Building' },
+	haight: { query: 'place=37.76990,-122.44680&name=Haight%20Ashbury' },
+	castro: { query: 'place=37.76180,-122.43500&name=Castro' },
+	mission: { query: 'place=37.75990,-122.42150&name=Mission' },
+	marina: { query: 'place=37.80100,-122.44000&name=Marina' },
+	sunset: { query: 'place=37.75500,-122.48500&name=Sunset' },
 	monaco: { query: 'place=43.73470,7.42060&name=Monaco' },
 	suburb: { query: 'place=39.96120,-82.99880&name=Columbus' },
 	houses: { query: 'place=41.78550,-88.14700&name=Naperville' },
@@ -121,7 +133,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
-	const cameras = await page.evaluate( () => {
+	const cameras = await page.evaluate( views => {
 
 		const { driver, city } = window.cityDrive;
 		// Low over the water, 45 m or so off the shore nearest the start, looking back at it (`water`), and along it (`shore`).
@@ -152,9 +164,9 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 
 		const on = ( ahead, side ) => { const r = h * Math.PI / 180; return [ e + Math.sin( r ) * ahead + Math.cos( r ) * side, n + Math.cos( r ) * ahead - Math.sin( r ) * side ]; };
 		if ( window.__poses ) return window.__poses;
-		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews() };
+		return { chase: null, street: [ ...on( - 12, 0 ), 1.7, h, 0, 60 ], kerb: [ ...on( 4, 7 ), 1.6, h - 35, 0, 60 ], back: [ ...on( 10, 0 ), 5, h + 180, 4, 60 ], above: [ ...on( - 160, 0 ), 95, h, 22, 55 ], high: [ ...on( - 700, 0 ), 420, h, 24, 55 ], ...water(), ...shopViews(), ...views && { left: [ ...on( 0, 32 ), 5, h - 90, 0, 60 ], right: [ ...on( 0, - 32 ), 5, h + 90, 0, 60 ] } };
 
-	} );
+	}, views );
 	for ( const [ view, pose ] of Object.entries( cameras ) ) {
 
 		if ( views && ! views.includes( view ) ) continue;

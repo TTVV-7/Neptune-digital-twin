@@ -12,6 +12,11 @@ import { box, drum, part } from './rooftops.js';
 //   lamp_crook    an old black iron one with a curl at the top, the lamp hung from it (New York's bishop's crook)
 //   lamp_dome     a black post, a dome hung from its arm and a banner (Deep Cove); lamp_dome_red a lower red one (Edgemont Village)
 //   lamp_lantern  a blue-green post with an amber lantern on top (the Village at Park Royal)
+//   lamp_gold     San Francisco's Path of Gold: a tall bronze post with three golden globes (Market Street)
+//   lamp_pride    the steel one with a rainbow flag (Castro)
+//   lamp_tricolore  a green, white and red band round a steel post (North Beach)
+//   lamp_paris    a dark green iron column with a four-sided lantern on top (most of Paris)
+//   lamp_paris_grand  a taller one with three lanterns on scrolled arms (its avenues, squares and quays)
 // To add one: its parts in KIT, and in TOPS how high its light is if that's over the post itself.
 // Each stands on y = 0, +x the way to the road (props.js's lamps). Drawn as the rest of the street's
 // painted things are; made once.
@@ -44,6 +49,18 @@ const domed = ( hex, h, cloth, mark ) => () => [
 	pipe( 0.04, hex, [ [ 0, h - 0.75 ], [ 0.2, h - 0.2 ], [ 0.7, h + 0.06 ], [ 1.2, h - 0.08 ], [ 1.3, h - 0.3 ] ], 12 ), pipe( 0.022, hex, [ [ 0, h - 1.3 ], [ 0.34, h - 0.9 ], [ 0.6, h - 0.04 ] ], 8, 5 ),
 	part( new CylinderGeometry( 0.07, 0.34, 0.3, 12 ), hex, 1.3, h - 0.45, 0 ), part( new SphereGeometry( 0.28, 12, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2 ).scale( 1, 0.55, 1 ), MILK, 1.3, h - 0.6, 0 ),
 	...cloth ? banner( - 1, h - 3.4, cloth, mark ) : [], ...basket( cloth ? 0.55 : - 0.55, 2.9, 0xd8447a ),
+];
+
+// Paris's: a fluted column on a leafy foot, dark green, and a lantern of four panes under a little crown.
+const VERT = 0x1c3029;
+const column = ( high, wide = 1 ) => [
+	drum( 0.24 * wide, 0.16, VERT, 0, 0, 0, 8 ), taper( 0.2 * wide, 0.12 * wide, 0.62, VERT, 0.14, 8 ), ring( 0.15 * wide, 0.04, VERT, 0.3 ), ring( 0.125 * wide, 0.035, VERT, 0.8 ), taper( 0.075 * wide, 0.052 * wide, high - 0.78, VERT, 0.78, 8 ),
+	ring( 0.08 * wide, 0.025, VERT, 1.5 ), ring( 0.075 * wide, 0.028, VERT, high - 0.1 ), box( 0.05, 0.05, 0.62 * wide, VERT, 0, high - 0.42, 0 ),
+];
+const lantern = ( x, y, z, k = 1 ) => [
+	part( new CylinderGeometry( 0.07 * k, 0.035 * k, 0.16 * k, 6 ), VERT, x, y - 0.06 * k, z ), part( new CylinderGeometry( 0.27 * k, 0.15 * k, 0.5 * k, 4, 1, true ).rotateY( Math.PI / 4 ), MILK, x, y + 0.27 * k, z ),
+	...[ [ 1, 1 ], [ 1, - 1 ], [ - 1, 1 ], [ - 1, - 1 ] ].map( ( [ a, b ] ) => pipe( 0.014 * k, VERT, [ [ x + a * 0.108 * k, y + 0.02 * k, z + b * 0.108 * k ], [ x + a * 0.194 * k, y + 0.52 * k, z + b * 0.194 * k ] ], 1, 4 ) ),
+	part( new CylinderGeometry( 0.08 * k, 0.31 * k, 0.17 * k, 4 ).rotateY( Math.PI / 4 ), VERT, x, y + 0.6 * k, z ), part( new CylinderGeometry( 0.085 * k, 0.07 * k, 0.1 * k, 6 ), VERT, x, y + 0.73 * k, z ), ball( 0.045 * k, VERT, x, y + 0.82 * k, z, 1 ),
 ];
 
 const KIT = {
@@ -104,6 +121,27 @@ const KIT = {
 		];
 
 	},
+	lamp_gold: () => {
+
+		const BRONZE = 0x35505a, GOLD = 0xc99a3c, GLOW = 0xf6c667;
+		return [
+			drum( 0.42, 0.22, BRONZE, 0, 0, 0, 8 ), taper( 0.34, 0.2, 1.25, BRONZE, 0.2, 8 ), ring( 0.27, 0.06, GOLD, 0.52 ), ring( 0.21, 0.05, GOLD, 1.45 ), taper( 0.14, 0.1, 6.0, BRONZE, 1.4, 10 ), ring( 0.14, 0.045, GOLD, 4.2 ), ring( 0.12, 0.05, GOLD, 7.3 ),
+			taper( 0.1, 0.06, 0.85, BRONZE, 7.35, 8 ), pipe( 0.055, BRONZE, [ [ 0, 7.25, - 0.05 ], [ 0, 7.12, - 0.4 ], [ 0, 7.3, - 0.72 ], [ 0, 7.62, - 0.78 ] ], 8 ), pipe( 0.055, BRONZE, [ [ 0, 7.25, 0.05 ], [ 0, 7.12, 0.4 ], [ 0, 7.3, 0.72 ], [ 0, 7.62, 0.78 ] ], 8 ),
+			// (Each a tulip of glass, wider at the shoulder, with a gold cup and tip.)
+			...[ [ 0, 8.25 ], [ - 0.78, 7.68 ], [ 0.78, 7.68 ] ].flatMap( ( [ z, y ] ) => [ part( new CylinderGeometry( 0.17, 0.07, 0.12, 10 ), GOLD, 0, y, z ), part( new SphereGeometry( 0.27, 10, 8 ).scale( 1, 1.28, 1 ), GLOW, 0, y + 0.36, z ), ball( 0.06, GOLD, 0, y + 0.74, z, 1 ) ] ),
+		];
+
+	},
+	lamp_pride: () => [
+		...KIT.lamp_cobra(), box( 0.03, 0.03, 1.15, IRON, 0, 5.62, 0.62 ), box( 0.03, 0.03, 1.15, IRON, 0, 4.04, 0.62 ),
+		...[ 0xd92b2b, 0xf08a24, 0xf5d93a, 0x2f8f46, 0x2a52a8, 0x74308f ].map( ( hex, i ) => box( 0.018, 0.255, 1.02, hex, 0, 5.35 - i * 0.255, 0.66 ) ),
+	],
+	lamp_tricolore: () => [ ...KIT.lamp_cobra(), ...[ 0x1f7a45, 0xf1efe8, 0xc22f2f ].map( ( hex, i ) => drum( 0.15, 0.42, hex, 0, 2.96 - i * 0.42, 0, 10 ) ) ],
+	lamp_paris: () => [ ...column( 3.25 ), ...lantern( 0, 3.42, 0 ) ],
+	lamp_paris_grand: () => [
+		...column( 4.6, 1.25 ), ...lantern( 0, 5.3, 0, 1.1 ), taper( 0.05, 0.04, 0.55, VERT, 4.75, 8 ),
+		...[ - 1, 1 ].flatMap( s => [ pipe( 0.036, VERT, [ [ 0, 4.3, 0 ], [ 0, 4.12, s * 0.34 ], [ 0, 4.3, s * 0.68 ], [ 0, 4.58, s * 0.74 ] ], 10, 6 ), pipe( 0.02, VERT, [ [ 0, 4.66, s * 0.05 ], [ 0, 4.62, s * 0.32 ], [ 0, 4.42, s * 0.4 ], [ 0, 4.36, s * 0.26 ] ], 8, 5 ), ...lantern( 0, 4.62, s * 0.74 ) ] ),
+	],
 	lamp_crook: () => [
 		drum( 0.25, 0.14, IRON, 0, 0, 0, 8 ), taper( 0.21, 0.13, 0.95, IRON, 0.12, 8 ), ring( 0.14, 0.035, IRON, 1.08 ), taper( 0.08, 0.055, 5.1, IRON, 1.05, 8 ), ring( 0.08, 0.025, IRON, 4.3 ),
 		// Up and over and back under itself, a scroll in the bend.
@@ -114,7 +152,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

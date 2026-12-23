@@ -1,9 +1,11 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, InstancedMesh, Matrix4, MeshBasicMaterial, Vector3 } from 'three';
+import { regionOf } from './pavement.js';
 import { lightOf } from './roadnet.js';
 
 // The traffic lights' lit lamps: props.js stands the signals (this says where: one across the
-// junction from each way in, over its lanes, facing the traffic that stops for it), and here the one
-// lamp that's on glows on each of its heads, by the same clock the traffic goes by (roadnet.js).
+// junction from each way in, over its lanes, facing the traffic that stops for it; in Europe at the
+// line it stops at), and here the one lamp that's on glows on each of its heads, by the same clock
+// the traffic goes by (roadnet.js).
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const REACH = TOUCH ? 170 : 300;
@@ -12,14 +14,17 @@ const REACH = TOUCH ? 170 : 300;
 const HEADS = [ 4, 6.6 ], TALL = { red: 5.65, amber: 5.31, green: 4.97 }, FRONT = - 0.21;
 // The traffic's clock as it was last heard: for whoever else goes by the lights (new-york-kerb.js).
 export const NOW = { clock: 0 };
+/** Whether a city's signals are low posts at the line where the traffic stops (Europe's), not arms over the road beyond the junction. */
+export const kerbside = city => !! city?.origin && regionOf( city.origin ).laid === 1;
 const GLOW = { red: 0xff2a14, amber: 0xffa000, green: 0x1dff7a };
 
 /**
  * Where the signals stand: [ { e, n, heading (props.js's), approach, left (on the street's left, its arm the other way) } ].
  * @param roadsNear whether a road comes within a margin of a spot; built whether it's in a building
  * @param twin how wide (m) a one-way street has to be to have another on its left, as New York's avenues do
+ * @param low whether they're kerbside( city )
  */
-export function signalSpots( net, { roadsNear, built = () => false, twin = Infinity } ) {
+export function signalSpots( net, { roadsNear, built = () => false, low = false, twin = low ? 8.5 : Infinity } ) {
 
 	const spots = [];
 	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
@@ -28,7 +33,7 @@ export function signalSpots( net, { roadsNear, built = () => false, twin = Infin
 		for ( const side of approach.edge.oneway && half * 2 >= twin ? [ 1, - 1 ] : [ 1 ] ) {
 
 			let spot = null;
-			for ( const [ on, out ] of [ [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
+			for ( const [ on, out ] of [ ...low ? [ [ - back + 0.4, half + 0.62 ], [ - back - 0.8, half + 0.7 ], [ - back - 2, half + 0.8 ], [ - back - 3.6, half + 0.9 ] ] : [], [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
 
 				const x = e + ue * on + un * out * side, y = n + un * on - ue * out * side;
 				if ( on > 34 || roadsNear( x, y, 0.3 ) || built( x, y ) ) continue;
@@ -67,7 +72,8 @@ export function loneSignals( net ) {
 }
 
 /**
- * @param signals props.js's: [ { matrix, mesh, i, approach (null: always green), heads and front (where its lamps are, if not the model's own) } ]
+ * @param signals props.js's: [ { matrix, mesh, i, approach (null: always green), heads and front (where its lamps are, if not the model's own),
+ *   lamps (or each head by itself: [ x, front, { red, amber, green } heights, size ]) } ]
  */
 export function buildSignals( signals ) {
 
@@ -99,7 +105,7 @@ export function buildSignals( signals ) {
 	mesh.frustumCulled = false;
 	mesh.count = 0;
 	mesh.setColorAt( 0, new Color() );
-	const m = new Matrix4(), local = new Matrix4(), colour = new Color();
+	const m = new Matrix4(), local = new Matrix4(), scale = new Vector3(), colour = new Color();
 	let left = 0;
 	return {
 		mesh, signals,
@@ -111,7 +117,7 @@ export function buildSignals( signals ) {
 			left = 0.2;
 			const most = mesh.instanceMatrix.count;
 			let count = 0;
-			for ( const { matrix, mesh: post, i, approach, heads = HEADS, front = FRONT } of signals ) {
+			for ( const { matrix, mesh: post, i, approach, heads = HEADS, front = FRONT, lamps = heads.map( x => [ x, front, TALL, 1 ] ) } of signals ) {
 
 				const x = matrix.elements[ 12 ], z = matrix.elements[ 14 ];
 				if ( Math.abs( x - camera.x ) > REACH || Math.abs( z - camera.z ) > REACH || count + 2 > most ) continue;
@@ -119,9 +125,9 @@ export function buildSignals( signals ) {
 				const now = post.instanceMatrix.array;
 				if ( ! now[ i * 16 ] && ! now[ i * 16 + 2 ] ) continue;
 				const light = approach ? lightOf( approach.junction, approach.group, clock ) : 'green';
-				for ( const along of heads ) {
+				for ( const [ along, out, tall, size ] of lamps ) {
 
-					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, TALL[ light ], front ) );
+					m.multiplyMatrices( matrix, local.makeRotationY( Math.PI ).setPosition( along, tall[ light ], out ).scale( scale.setScalar( size ) ) );
 					mesh.setMatrixAt( count, m );
 					mesh.setColorAt( count ++, colour.setHex( GLOW[ light ] ) );
 
