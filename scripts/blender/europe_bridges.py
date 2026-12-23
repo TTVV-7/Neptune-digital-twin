@@ -609,6 +609,24 @@ def oberbaum_bridge():
             k.add(brick, [H(-2.3, top + 2.3, 0.02), H(2.3, top + 2.3, 0.02), H(0, top + 5.6, 0.02)], [(0, 1, 2)], 20)
             k.poly(shadow, *[H(s * 1.1, at(gx) + 0.3 + t * 4.2, 0.06) for s, t in ((-1, 0), (1, 0), (1, 0.7), (0, 1), (-1, 0.7))])
             k.box(pale, (0.5, 1.6, 0.1), (0, top - 0.5, 0.05), H)
+        # (Its end, which every drive over from that bank begins with: a stepped gable, white blind lancets, a tall gateway.)
+        E, half, y0 = facing(gx + e * 2.2, c, e, 0), (ZB - ZA) / 2 + 0.8, at(gx)
+        for i in range(5):
+            w = half * (1 - i * 0.19)
+            k.box(brick, (2 * w, 1.25, 0.7), (0, top + 1.2 + i * 1.2, -0.1), E)
+            for q in (-1, 1):
+                k.box(pale, (half * 0.24, 0.18, 0.9), (q * (w - half * 0.095), top + 2.42 + i * 1.2, -0.1), E)
+        for s0, w, y, h in ((0, 1.7, y0 + 0.2, 5.4), (-2.95, 0.55, y0 + 2.4, 2.6), (2.95, 0.55, y0 + 2.4, 2.6), (0, 0.62, top + 1.4, 3.4), (-1.75, 0.5, top + 1.2, 2.2), (1.75, 0.5, top + 1.2, 2.2)):
+            shape = [(-1, 0), (1, 0), (1, 0.62), (0.72, 0.82), (0, 1), (-0.72, 0.82), (-1, 0.62)]
+            k.poly(pale, *[E(s0 + q * (w + 0.2), y + t * (h + 0.25) - (0.0 if t else 0.12), 0.3 if y > top else 0.07) for q, t in shape])
+            k.poly(shadow if w > 1 else pale if y < top else shadow, *[E(s0 + q * w, y + t * h, 0.34 if y > top else 0.11) for q, t in shape])
+        for y in (y0 + 6.3, top + 1.1):
+            k.box(pale, (2 * half + 0.2, 0.28, 0.5), (0, y, 0), E)
+        for i in range(11):
+            k.box(dark, (0.36, 0.5, 0.3), (mix(-half, half, (i + 0.5) / 11), y0 + 5.7, 0.1), E)
+        for q in (-1, 1):
+            k.turned(brick, [(0.62, y0), (0.62, top + 3.0), (0.78, top + 3.4), (0.78, top + 4.0), (0.6, top + 4.0)], 10, E(q * half, 0, 0), angle=25)
+            k.turned(tile, [(0.8, top + 4.0), (0.05, top + 6.6)], 10, E(q * half, 0, 0), angle=40)
         k.box(stone, (3.4, at(e * R) + 2.8, Z1 - Z0), (e * (R + 1.0), -3, (Z0 + Z1) / 2))
     return k.node("oberbaum-bridge", 5.0, 0.5, 10, broad=True)
 

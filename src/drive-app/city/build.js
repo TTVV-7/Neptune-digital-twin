@@ -739,6 +739,8 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	// The streets that are red, by name (regions.js).
 	const { of: named, streets: saidOf } = city.street?.names ?? {}, reds = close && named && REGIONS[ city.region ]?.red, isRed = road => !! reds && reds.test( saidOf?.[ ( named[ road ] ?? 0 ) - 1 ] ?? '' );
 	const mapped = city.lanes ?? {};
+	// (What a street's laid with, by its number: for the bits at its corners.)
+	const surfaces = new Map(), surfaceBy = road => { if ( ! surfaces.has( road ) ) surfaces.set( road, isRed( road ) ? laid[ 4 ] : laid[ mapped[ city.roads[ road ]?.[ 0 ].slice( 0, 4 ).join() ]?.[ 0 ] ?? 0 ] ?? roads ); return surfaces.get( road ); };
 	// (Their uv: how much of a town each is in: paved there, trodden grit outside it.)
 	const paths = new Builder( { uv: true } ), { columns: townWide, rows: townDeep, spacing: townStep, west: townWest, north: townNorth } = city.ground ?? {};
 	const townAt = ( x, y ) => close?.built.town?.[ Math.max( 0, Math.min( townDeep - 1, Math.round( ( townNorth - y ) / townStep ) ) ) * townWide + Math.max( 0, Math.min( townWide - 1, Math.round( ( x - townWest ) / townStep ) ) ) ] ?? 0;
@@ -1514,7 +1516,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ring => roads.fill( ring ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, road ) => surfaceBy( road ).fill( ring ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );

@@ -723,8 +723,9 @@ def hotel_de_ville():
     for x, z0 in ((-64.3, -34), (64.3, -34), (-64.3, 33), (64.3, 33)):
         x0, x1, a, b = x - 7, x + 7, z0 - 7, z0 + 7
         block(k, stone, x0 + 0.05, x1 - 0.05, a + 0.05, b - 0.05, 24)
-        for F, half, _ in sides(x0, x1, a, b):
-            storeys(k, m, F, half, 3, [(0, H1, "arch"), (H1, H2, "tall"), (H2, 24, "small")], 0.7)
+        for F, half, (ax, az) in sides(x0, x1, a, b):
+            within = ax * x < 0 or az * z0 < 0  # (Behind the wings, up to their roofs.)
+            storeys(k, m, F, half, 3, [(0, H1, "blank"), (H1, H2, "blank"), (H2, 24, "small")] if within else [(0, H1, "arch"), (H1, H2, "tall"), (H2, 24, "small")], 0 if within else 0.7)
             rail(k, trim, F, -half, half, 24.2, 1.3, 0.35, 1.9)
             dormers(k, m, F, 4, 1, 24.2, 5.0, 3.6, -0.7)
             for s in (-half, half):

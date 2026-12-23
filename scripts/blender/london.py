@@ -281,7 +281,7 @@ def parliament():
                 top = [(-q * math.cos(math.pi * j / 12), 11.4 + q * 1.35 * math.sin(math.pi * j / 12)) for j in range(13)]
                 k.pipe(trim, [F(-q, 0, 0.3)] + [F(s, y, 0.3) for s, y in top] + [F(q, 0, 0.3)], 0.16, 4, caps=False)
             for i in range(9):
-                statue(k, trim, F(mix(-6.2, 6.2, i / 8), 19.4, 0.5), 2.6)
+                statue(k, trim, F(mix(-6.2, 6.2, i / 8), 19.4, 0.5), 2.6, triangles=130)
         else:
             k.poly(stone, F(-h, 0), F(h, 0), F(h, 24), F(-h, 24))
         k.box(trim, (2 * h, 0.6, 0.9), (0, 23.4, 0.3), F)
@@ -910,7 +910,7 @@ def westminster_abbey():
         ledge(k, trim, F, -4.4, 4.4, y, 0.24, -0.9, -0.55)
     k.poly(stone, F(-5.6, 33.4), F(5.6, 33.4), F(0, 43.4))
     for i in range(10):
-        statue(k, trim, F(mix(-4.8, 4.8, i / 9), 10.6, 0.5), 1.9)
+        statue(k, trim, F(mix(-4.8, 4.8, i / 9), 10.6, 0.5), 1.9, triangles=150)
     k.box(trim, (11.2, 0.5, 1.3), (0, 10.1, 0.4), F)
     for side in (-1, 1):
         cx, cz, h = X - 5.4, zc + side * 10.4, 5.1

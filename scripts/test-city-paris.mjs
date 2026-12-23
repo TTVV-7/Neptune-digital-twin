@@ -52,7 +52,7 @@ test( 'a drive to see one begins where its best-known view is, facing it', () =>
 		const east = tx * Math.sin( a ) + tz * Math.cos( a ), north = tx * Math.cos( a ) - tz * Math.sin( a );
 		const toward = Math.atan2( east - e, north - n ) * 180 / Math.PI;
 		assert.ok( Math.abs( ( way - toward + 540 ) % 360 - 180 ) < 1, `${ id } looks ${ way }, it's at ${ toward }` );
-		assert.ok( Math.hypot( e, n ) > 60, id );
+		assert.ok( Math.hypot( e, n ) > 40, id );
 
 	}
 

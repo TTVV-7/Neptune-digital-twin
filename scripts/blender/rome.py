@@ -11,8 +11,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 import bpy  # noqa: E402
+import sculpt  # noqa: E402
 from lib import export, mat, reset  # noqa: E402
-from mason import TAU, Frame, Kit, around, mix  # noqa: E402
+from mason import TAU, Frame, Kit, around, ease, mix  # noqa: E402
 from paris import SIDES, disc, facing, rail, statue, temple_front  # noqa: E402
 from vancouver import glass, wall  # noqa: E402
 
@@ -33,29 +34,20 @@ def letters(k, m, F, text, s, y, tall, d=0.05, wide=None):
     bpy.data.objects.remove(o)
 
 
-def person(k, m, at, tall, sides=6):
-    """A statue on a skyline, a few faces of it."""
-    r = tall * 0.15
-    k.turned(m, [(r, 0), (r * 0.85, tall * 0.45), (r * 1.15, tall * 0.76), (r * 0.4, tall * 0.84), (r * 0.55, tall * 0.93), (0.02, tall)], sides, at, (0.8, 1), angle=70)
+def person(k, m, at, tall, sides=6, turn=None, pose=None):
+    """A statue on a skyline, cut in few faces (more of them the bigger its `sides`)."""
+    sculpt.someone(k, m, at, tall, turn, pose, 90 if sides < 5 else 130 if sides < 7 else 180 if sides < 9 else 300)
 
 
-def horse(k, m, at, long, turn=0.0, rider=False, rear=0.0):
+def horse(k, m, at, long, turn=None, rider=False, rear=0.0, triangles=420):
     """A horse in bronze, looking along its turn: long from nose to tail (m)."""
-    c, s = math.cos(turn), math.sin(turn)
-    u = long / 2.6
-    P = lambda a, b, e=0.0: (at[0] + (a * c - e * s) * u, at[1] + (b + rear * (a + 0.6)) * u, at[2] + (a * s + e * c) * u)  # noqa: E731
-    k.pipe(m, [P(-0.75, 1.35), P(-0.5, 1.42), P(0.0, 1.36), P(0.5, 1.45), P(0.72, 1.5)], [0.24 * u, 0.34 * u, 0.32 * u, 0.33 * u, 0.2 * u], 8)
-    k.pipe(m, [P(0.6, 1.5), P(0.9, 1.95), P(1.0, 2.25)], [0.27 * u, 0.18 * u, 0.13 * u], 7)
-    k.pipe(m, [P(0.94, 2.28), P(1.18, 2.12), P(1.4, 1.95)], [0.13 * u, 0.12 * u, 0.07 * u], 6)
-    k.pipe(m, [P(-0.8, 1.5), P(-1.02, 1.2), P(-1.05, 0.7)], [0.08 * u, 0.1 * u, 0.04 * u], 5)
-    for a, e, lift in ((0.55, 0.17, 0.45), (0.5, -0.17, 0.0), (-0.6, 0.18, 0.0), (-0.55, -0.18, 0.12)):
-        k.pipe(m, [P(a, 1.3, e), P(a + 0.12 + lift * 0.5, 0.72 + lift * 0.5, e), P(a + lift * 0.4, lift, e)], [0.14 * u, 0.075 * u, 0.06 * u], 5)
+    pose = "rear" if rear > 0.25 else "walk"
+    sculpt.steed(k, m, at, long, turn, pose, triangles, at[2] < 0)
     if rider:
-        k.pipe(m, [P(-0.05, 1.6), P(-0.05, 2.2), P(-0.02, 2.5)], [0.2 * u, 0.23 * u, 0.1 * u], 7)
-        k.ball(m, 0.15 * u, P(0, 2.68), (1, 1.2, 1), 7, 5)
-        for e in (-1, 1):
-            k.pipe(m, [P(-0.02, 1.65, e * 0.15), P(0.25, 1.3, e * 0.36), P(0.15, 0.85, e * 0.36)], [0.13 * u, 0.1 * u, 0.06 * u], 5)
-            k.pipe(m, [P(-0.05, 2.35, e * 0.2), P(0.1, 2.0, e * 0.34), P(0.4, 1.95, e * 0.16)], 0.07 * u, 5)
+        way, tall = sculpt.facing_of(at, turn), long * 0.74
+        back = (-0.10, 0.66) if pose == "rear" else (-0.02, 0.60)
+        seat = (at[0] + math.cos(way) * back[0] * long, at[1] + back[1] * long - 0.47 * tall, at[2] + math.sin(way) * back[0] * long)
+        sculpt.someone(k, m, seat, tall, way, "ride", 360, False)
 
 
 def giant(k, m, F, s, d, y0, y1, r, sides=14, half=False):
@@ -728,10 +720,10 @@ def trevi_fountain():
             k.box(stone, (2.1, 4.6, 2.4), (e * q, 0, 0.9), M)
         # Abundance and Health, each in a niche, and a panel over each.
         k.poly(dark, *[M(e * 6.05 + q, y, 0.04) for q, y in [(-0.85, 6.0), (0.85, 6.0)] + [(0.85 * math.cos(math.pi * j / 6), 10.6 + 0.85 * math.sin(math.pi * j / 6)) for j in range(7)]])
-        person(k, trim, M(e * 6.05, 6.0, 0.25), 4.9, 9)
+        sculpt.someone(k, trim, M(e * 6.05, 6.0, 0.25), 4.9, None, "bless" if e > 0 else "robe", 620, e > 0)
         k.relief(trim, M, e * 6.05 - 1.1, e * 6.05 + 1.1, 13.2, 16.6, 10, 10, lambda q, y: 0.3 * abs(math.sin(q * 3 + y * 2)))
-        person(k, trim, M(e * 4.4, 21.9, 0.8), 3.4, 8)
-        person(k, trim, M(e * 7.7, 21.9, 0.8), 3.4, 8)
+        for q, pose in ((4.4, "robe"), (7.7, "bless")):
+            sculpt.someone(k, trim, M(e * q, 21.9, 0.8), 3.4, None, pose, 320, e < 0)
     k.cornice(trim, M, -8.9, 8.9, [(0, 19.2), (1.8, 19.3), (1.8, 20.6), (2.7, 21.4), (2.7, 21.9), (0.2, 22.2)], True)
     k.poly(stone, M(-8.6, 21.9), M(8.6, 21.9), M(8.6, 27.0), M(-8.6, 27.0))
     k.box(trim, (7.4, 4.0, 0.3), (0, 22.4, 0.1), M)
@@ -741,41 +733,62 @@ def trevi_fountain():
     k.turned(trim, [(1.9, 0), (2.3, 1.4), (1.7, 3.0), (1.2, 3.6), (1.3, 4.6), (0.3, 5.3)], 14, M(0, 27.4, -0.3), (0.35, 1))
     for e in (-1, 1):
         k.pipe(trim, [M(e * 1.6, 27.6, 0), M(e * 3.0, 29.4, 0), M(e * 2.6, 31.0, 0)], [0.7, 0.55, 0.2], 6)
-    # Oceanus on his shell, two sea horses and the tritons that lead them, on a tumble of rock.
+    # Oceanus on his shell, two winged sea horses and the tritons that lead them, on a tumble of rock.
     rnd = random.Random(8)
-    deep, n, r = 9.0, 40, 9
-    rows = []
-    for j in range(r + 1):
-        v = j / r
-        row = []
-        for i in range(n + 1):
-            q = mix(-22.5, 22.5, i / n)
-            reach = deep * (1.0 - 0.55 * (abs(q) / 22.5) ** 1.6) * (0.86 + 0.14 * math.sin(q * 1.7))
-            high = 4.9 * (1 - v) ** 0.8 * (0.75 + 0.25 * math.cos(q * 0.13)) + (rnd.uniform(-0.45, 0.5) if 0 < j < r else 0)
-            row.append(F(q, 0.1 if j == r else high, 0.2 + reach * v + (2.0 if abs(q) < 8.6 else 0) * (1 - v * 0.4)))
-        rows.append(row)
-    k.grid(rock, rows, angle=12)
-    k.turned(trim, [(0.3, 0), (1.6, 0.4), (2.3, 1.3), (2.0, 1.2), (0.2, 0.5)], 14, M(0, 4.7, 2.0))
-    statue(k, trim, M(0, 5.9, 1.6), 5.8, 0.0)
-    k.add(trim, [M(-1.4, 8.4, 1.0), M(1.6, 10.4, 1.0), M(2.2, 7.0, 0.6), M(-0.6, 6.4, 0.6)], [(0, 1, 2, 3)], 40)
+
+    def ground(q, v):
+        """The rocks: how high and how far out, a share v of the way from the palace to the pool."""
+        reach = 9.0 * (1.0 - 0.55 * (abs(q) / 22.5) ** 1.6) * (0.88 + 0.12 * math.sin(q * 1.7))
+        step = v * 4 + 0.35 * math.sin(q * 1.13) + 0.25 * math.sin(q * 2.9 + v * 5)
+        shelf = (math.floor(step) + ease((step - math.floor(step)) * 1.7 - 0.5)) / 4
+        high = 4.9 * max(0.0, 1 - shelf) ** 0.85 * (0.75 + 0.25 * math.cos(q * 0.13)) + 0.35 * math.sin(q * 3.7 + v * 9) * math.sin(v * 11 + q) * (1 - v)
+        return (-0.4 if v > 0.99 else max(0.35, high)), 0.2 + reach * v + (2.0 if abs(q) < 8.6 else 0) * (1 - v * 0.4)
+
+    k.grid(rock, [[F(q, *ground(q, j / 14)) for q in [mix(-22.5, 22.5, i / 64) for i in range(65)]] for j in range(15)], angle=38)
+    for i in range(46):  # (And loose blocks lying on it.)
+        q = rnd.uniform(-21, 21)
+        if abs(q) < 5.4:
+            continue
+        y, d = ground(q, rnd.uniform(0.1, 0.95))
+        r = rnd.uniform(0.35, 0.95)
+        a, b = rnd.uniform(0, 3), rnd.uniform(0.6, 1.0)
+        k.turned(rock, [(r * 0.85, -r * 0.6), (r * 1.05, 0.0), (r * 0.9, r * 0.4), (r * 0.45, r * 0.62), (0.02, r * 0.6)], 7, F(q, y - r * 0.32, d), (1.35, b), turn=a, angle=30)
+    # (The shell is his chariot: ribs that open behind and under him.)
+    for i in range(15):
+        a = math.pi * i / 14
+        rows = [M(math.cos(a + o) * r * 1.15, 4.9 + 0.15 * r * r * (0.6 + 0.4 * math.sin(a)) + (0.16 if o == 0 else 0), 1.5 - math.sin(a + o) * r * 0.5 + 0.6) for o in (-0.11, 0, 0.11) for r in (0.3, 1.2, 2.1, 2.7)]
+        k.grid(trim, [rows[0:4], rows[4:8], rows[8:12]], angle=50)
+    k.turned(trim, [(0.5, 0), (1.7, 0.3), (2.0, 1.0), (1.3, 1.25), (0.05, 1.3)], 16, M(0, 4.7, 2.2), (0.8, 1))
+    sculpt.someone(k, trim, M(0, 5.95, 1.9), 5.9, 0.0, "god", 1700, False)
+    k.pipe(trim, [M(1.18, 9.6, 3.0), M(1.62, 10.7, 3.5)], [0.09, 0.07], 5)
     for e in (-1, 1):
-        at = M(e * 5.4, 2.6, 5.6)
-        horse(k, trim, at, 5.0, e * -0.5, False, 0.3)
-        k.pipe(trim, [M(e * 5.2, 3.6, 3.4), M(e * 4.0, 3.2, 2.2), M(e * 3.0, 4.2, 1.6)], [0.8, 0.5, 0.15], 6)
-        person(k, trim, M(e * 7.6, 2.4, 6.2), 3.9, 8)
-    # The water down three great steps, and the pool with its rim to sit on.
-    for q0, q1, y0, d0, y1, d1 in ((-2.6, 2.6, 4.4, 4.2, 3.1, 5.6), (-3.8, 3.8, 3.0, 5.8, 1.9, 7.6), (-5.2, 5.2, 1.8, 7.9, 0.75, 9.8)):
-        k.box(rock, (q1 - q0 + 0.8, 0.5, 2.2), ((q0 + q1) / 2, y0 - 0.55, d0 + 0.3), M)
-        k.grid(foam, [[M(mix(q0, q1, i / 12), y0 if v == 0 else mix(y0, y1, v), mix(d0, d1, v ** 0.6) + 0.12 * math.sin(i * 2.3)) for i in range(13)] for v in (0, 0.25, 0.6, 1)], angle=60)
+        # (The calm one on the right, the wild one on the left.)
+        sculpt.steed(k, trim, M(e * 4.9, 2.3 if e > 0 else 2.5, 5.0), 5.2, e * 0.55, "sea", 1100, e > 0)
+        at = M(e * 4.6, 2.8, 3.4)
+        k.pipe(trim, [at, M(e * 4.2, 3.0, 1.9), M(e * 3.2, 3.9, 1.5), M(e * 3.0, 4.9, 1.9)], [0.85, 0.6, 0.32, 0.12], 9)
+        k.add(trim, [M(e * 3.0, 4.7, 1.8), M(e * 2.3, 5.6, 1.9), M(e * 3.0, 5.2, 2.1), M(e * 3.7, 5.7, 1.9)], [(0, 1, 2), (0, 2, 3)], 60)
+        sculpt.someone(k, trim, M(e * 7.0, 2.4, 6.3), 3.9, e * 0.2 - 0.2, "stride", 760, e > 0)
+        k.pipe(trim, [M(e * 7.0, 2.7, 6.2), M(e * 7.6, 2.3, 5.4), M(e * 8.4, 2.6, 5.0)], [0.4, 0.34, 0.1], 7)
+    # The water down three great basins, each spilling over its round lip into the next, and the pool.
+    for w, deep, y, d, drop, on in ((2.7, 1.9, 4.45, 3.5, 1.4, 5.0), (4.0, 2.3, 3.05, 5.0, 1.25, 7.0), (5.5, 2.7, 1.8, 6.9, 1.1, 0)):
+        k.turned(rock, [(0.45, -1.1), (0.82, -0.62), (0.98, -0.2), (1.0, 0.0), (0.94, 0.05), (0.88, -0.08)], 34, M(0, y, d), (deep, w), angle=40)
+        k.poly(water, *[M(math.cos(TAU * i / 34) * w * 0.9, y - 0.05, d + math.sin(TAU * i / 34) * deep * 0.9) for i in range(34)])
+        rows = []
+        for v in (0, 0.12, 0.35, 0.65, 1):
+            out = 0.95 + 0.10 * v ** 0.5 + 0.02 * v
+            rows.append([M(math.cos(math.pi * (0.08 + 0.84 * i / 26)) * w * out, y + 0.09 - drop * v ** 1.5, d + math.sin(math.pi * (0.08 + 0.84 * i / 26)) * deep * out + 0.06 * math.sin(i * 2.3) * v) for i in range(27)])
+        k.grid(foam, rows, angle=60)
     for e in (-1, 1):
         for q in (10, 13.5, 17, 20):
-            k.pipe(foam, [F(e * q, 3.2 - q * 0.05, 4.6), F(e * q, 2.0, 6.4), F(e * q, 0.8, 7.2)], [0.12, 0.16, 0.28], 5)
+            # (Down over the rocks in thin sheets.)
+            wide = 0.75 if q < 15 else 0.5
+            k.grid(foam, [[F(e * q + o * wide * (0.6 + 0.5 * v), max(0.8, ground(e * q + o * wide, v)[0]) + 0.1 + 0.05 * math.sin(o * 9 + v * 20), ground(e * q + o * wide, v)[1] + 0.12) for o in (-1, -0.5, 0, 0.5, 1)] for v in [0.12 + 0.88 * t / 12 for t in range(13)]], angle=60)
     rim = [(X + 1, -22.6)] + [(X + 9 + 10.5 * math.sin(math.pi * i / 16) ** 0.7, -22.6 + 45.2 * i / 16) for i in range(17)] + [(X + 1, 22.6)]
     k.poly(water, *[(x, 0.75, z) for x, z in rim])
     for y, d0, d1, m in ((1.05, 0.0, 1.0, trim),):
         out = [(X + 9 + d1 + (10.5 + 0.0) * math.sin(math.pi * i / 16) ** 0.7, -22.6 * (1 + d1 / 24) + 45.2 * (1 + d1 / 24) * i / 16) for i in range(17)]
         ins = rim[1:-1]
-        k.grid(m, [[(x, 0.0, z) for x, z in out], [(x, y, z) for x, z in out], [(x, y, z) for x, z in ins], [(x, 0.5, z) for x, z in ins]], angle=30)
+        k.grid(m, [[(x, -0.7, z) for x, z in out], [(x, y, z) for x, z in out], [(x, y, z) for x, z in ins], [(x, 0.5, z) for x, z in ins]], angle=30)
     return k.node("trevi-fountain", 6.0, 0.48, 12)
 
 

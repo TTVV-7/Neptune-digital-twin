@@ -219,7 +219,7 @@ export const REGIONS = {
 	},
 	// Nice, Monaco, Cannes and Marseille: belle époque palaces in cream and pink, shutters, white blocks of flats stacked up the hill.
 	riviera: {
-		offices: [ 'glass_fins', 'tower_white', 'concrete_office' ], towers: [ 'tower_white', 'balcony_tower', 'tower_white', 'balcony_bands', 'slabs' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'haussmann', 'tower_white' ], low: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments', 'roma', 'haussmann' ],
+		even: 50, offices: [ 'glass_fins', 'tower_white', 'concrete_office' ], towers: [ 'tower_white', 'balcony_tower', 'tower_white', 'balcony_bands', 'slabs' ], mid: [ 'roma_grand', 'roma_grand', 'tower_white', 'roma_grand', 'haussmann', 'tower_white' ], low: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments', 'roma', 'haussmann' ],
 		shop: [ 'roma', 'roma_grand' ], house: [ 'roma', 'roma', 'shuttered' ], brick: [ 'brick_red' ], stone: [ 'haussmann', 'roma_grand' ], glass: GLASS, paint: { roma: [ '#e8c48a', '#dd9f78', '#eccf9e', '#e6b79a', '#f0dfbd', '#e9c3ab', '#d98f6c', '#f1e4cb' ], roma_grand: [ '#f0e6cf', '#ecd9b8', '#f1dccb', '#e9c9a8', '#f3ece0', '#e6cfae', '#efd0b8' ], haussmann: [ '#ecdcb8', '#f0e6d0', '#e9d8c0' ], tower_white: [ '#f3efe6', '#f0e6d4', '#eadbc4', '#f1e0cc' ], '*': OCHRES }, accents: [ '#6f8f86', '#4c7a86', '#8ba3a0', '#5f7f6a', '#93a58a', '#7a8f93', '#a8744a', '#5c7a86' ],
 		roof: { house: [ 10, 'hipped', 0.4, [ ...CLAY, ...CLAY_OLD ] ], low: [ 7, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ], mid: [ 4, 'skirt', 0.4, [ ...CLAY, ...CLAY_OLD ] ] }, eaves: 0.6, typical: 15, terraces: true, inTown: true, also: [ 'roma_trim', 'paris_trim' ], fronts: [ 'roma', 'roma_grand', 'haussmann' ],
 	},

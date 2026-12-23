@@ -37,7 +37,7 @@ def lead_dome(k, lead, stone, dark, gold, x, z, r, y0, y1, drum=0.0, windows=0, 
     k.turned(lead, curve, n, (x, 0, z), a0=a0, a1=a1)
     for i in range(seams):
         a = mix(a0, a1, (i + 0.5) / seams)
-        k.pipe(lead, [(x + math.cos(a) * q, y + 0.03, z + math.sin(a) * q) for q, y in curve[:-1:2]], r * 0.008 + 0.03, 3, caps=False)
+        k.pipe(lead, [(x + math.cos(a) * q * 1.001, y + 0.02, z + math.sin(a) * q * 1.001) for q, y in curve[:-1]], r * 0.007 + 0.03, 3, caps=False)
     if tip and half is None:
         t = max(0.9, r * 0.16)
         k.pipe(gold, [(x, y1 - 0.1, z), (x, y1 + t * 2.0, z)], t * 0.06, 4)
@@ -284,7 +284,9 @@ def hagia_sophia():
             for s in (0,):
                 light(k, dark, F, s, 11.5, 15.5, 1.0, 0.14, dark, pale, 0.2)
     # The square under the dome: a great blind arch full of windows to each side.
-    k.box(rose_, (39.6, 16.8, 45), (cx, 24.2, cz))
+    k.box(rose_, (26, 16.8, 42), (cx, 24.2, cz))
+    for e in (-1, 1):
+        k.box(rose_, (6.8, 16.8, 45), (cx + e * 16.4, 24.2, cz))
     for e in (-1, 1):
         F = facing(cx, cz + e * 22.6, 0, e)
         k.arch(rose_, F, -13, 13, 25, 42.2, 0, 10.8, 29.6, 25.4, 1.6, 20, (1.0, 0.4), pale)
@@ -309,7 +311,7 @@ def hagia_sophia():
     for i in range(3):
         holes(around((i - 1) * 0.63, 7.2 * math.cos(math.pi / 10), 0, 31, cz), 1.4, 1, 11, 18, 1.2)
     # Its neighbours in the yard: sultans' tombs and the library, domes in lead.
-    for x, z, r, h in ((21.7, 51, 5.4, 10), (7.6, 51, 4.6, 9), (-8.4, 51, 4.2, 8), (-21.5, 52, 6, 11), (9.2, -37.6, 5.2, 10), (-20.8, -35, 6, 11), (52, -16, 7, 11), (-3, -33.4, 4.4, 8), (38, -6, 6, 13)):
+    for x, z, r, h in ((27, 90.5, 8.6, 13), (6, 78.5, 9.4, 12), (-11.5, 97.5, 8.4, 13), (-21.5, 84.5, 3.6, 6.5), (-45, 98, 5.4, 8.5), (-21.5, 52, 6, 11), (9.2, -37.6, 5.2, 10), (-20.8, -35, 6, 11), (52, -16, 7, 11), (-3, -33.4, 4.4, 8), (38, -6, 6, 13)):
         k.turned(stone, [(r * 1.06, 0), (r * 1.06, h)], 8, (x, 0, z), turn=math.pi / 8, angle=20)
         for i in range(8):
             light(k, dark, around(TAU * i / 8, r * 1.06 * math.cos(math.pi / 8), 0, x, z), 0, h * 0.3, h * 0.66, r * 0.14, 0.1, dark, pale, 0.16)
@@ -317,8 +319,8 @@ def hagia_sophia():
     # The minarets: one in brick, one slim in stone, the two broad ones by Sinan.
     minaret(k, brick, stone, lead, gold, 37.4, 41.6, 22, 68, 2.3, [0.62], 12, 0.2)
     minaret(k, stone, pale, lead, gold, 46.6, -31, 20, 70, 2.0, [0.6], 14, 0.2)
-    for z in (-35.4, 51.4):
-        minaret(k, stone, pale, lead, gold, -43.6, z, 24, 70, 3.0, [0.58], 16, 0.2)
+    for z in (-30.8, 41.8):
+        minaret(k, stone, pale, lead, gold, -60.4, z, 24, 70, 3.0, [0.58], 16, 0.2)
     return k.node("hagia-sophia", 7.0, 0.5, 10)
 
 
