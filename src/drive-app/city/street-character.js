@@ -1,3 +1,5 @@
+import { AMERICAN_CHARACTER } from './character-america.js';
+
 // What makes a real city's streets its own, a switch to each: the glass canopies over its sidewalks
 // (canopies.js), the lamp posts of its quarters (lamp-posts.js), its trolleybus wires (trolley-wires.js) and
 // the brick and stone its streets are laid with (laid-streets.js). A city that isn't here, or a switch
@@ -14,6 +16,7 @@
 //
 // By `city.region` (regions.js): the same for a city in the list and one built on demand.
 export const CHARACTER = {
+	...AMERICAN_CHARACTER,
 	// New York: steel posts with an arm, and the old bishop's crooks downtown and in the Village.
 	nyc: { lamp: 'lamp_cobra', areas: [ { in: [ 40.7000, - 74.0190, 40.7255, - 73.9945 ], lamp: 'lamp_crook' }, { in: [ 40.7255, - 74.0085, 40.7365, - 73.9930 ], lamp: 'lamp_crook' } ] },
 	boroughs: { lamp: 'lamp_cobra' },

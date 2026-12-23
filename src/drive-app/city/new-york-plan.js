@@ -11,6 +11,7 @@ import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
+import { planAmerica } from './american-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -30,6 +31,11 @@ export const KERBS = {
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 	// (miami-plan.js's.)
 	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
+	// (american-plan.js's. cloths: which of american-kit.js's umbrellas; dock: which of its bikes.)
+	washington: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2, 3 ], racks: 0.24, bikes: 0.1, dock: 0 },
+	boston: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2 ], racks: 0.16, bikes: 0.1, dock: 1 },
+	seattle: { beside: 'us', plan: planAmerica, cafes: 0.2, cloths: [ 0, 0, 2 ], racks: 0.12 },
+	neworleans: { beside: 'us', plan: planAmerica, cafes: 0.18, cloths: [ 0, 2, 3 ], racks: 0.12, bikes: 0.05, dock: 1 },
 	// (india-plan.js's: its two cities, and the country's own towns.)
 	mumbai: { beside: 'india', plan: planIndia, stalls: 0.34, pots: 0.05, blocks: 0.3, barriers: 0.12, bikes: 0.22, barrows: 0.12 },
 	delhi: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.12, blocks: 0.34, barriers: 0.2, bikes: 0.2, barrows: 0.14 },

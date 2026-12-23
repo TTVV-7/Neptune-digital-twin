@@ -1,3 +1,5 @@
+import { AMERICAN_PLACES } from './icon-places-america.js';
+
 // The world's best-known landmarks that the open map can't draw (it has the Eiffel Tower as a stack
 // of solid floors), where they stand. A place built round one (place.js) leaves out the mapped
 // buildings within `reach` m of it and lists it in city.landmarks with `code: true`, and icons.js
@@ -174,6 +176,8 @@ export const ICON_PLACES = [
 	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 69, - 242 ] },
 	{ id: 'st-pancras', lat: 51.530062, lon: - 0.125607, far: 130, reach: 75, heading: 63, size: [ 150, 120 ], clear: [ - 78, - 60, 77, 60 ], stand: [ 125, 58.5, 20, 35 ] },
 	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
+	// Washington, Boston, Seattle and New Orleans.
+	...AMERICAN_PLACES,
 ];
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.

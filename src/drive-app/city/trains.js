@@ -55,7 +55,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		rail: goods ? set( [ [ 'locomotive' ], ...Array.from( { length: TOUCH ? 5 : 8 }, ( _, i ) => [ i % 5 < 3 || ! kinds.centerbeam ? 'gondola' : 'centerbeam' ] ) ] ) : set( [ [ 'trainend' ], [ 'trainmiddle' ], [ 'trainmiddle' ], [ 'trainend', true ] ] ),
 	};
 	const own = trams.length ? streetcarsOf( city ) : null;
-	if ( own ) for ( const name in RUN ) { kinds[ name ] = streetcar( name ); sets[ name ] = [ { name, length: kinds[ name ].length } ]; }
+	if ( own ) for ( const name of own.names ) { kinds[ name ] = streetcar( name ); sets[ name ] = [ { name, length: kinds[ name ].length } ]; }
 	let seed = 4711;
 	const random = () => ( ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296 );
 	const run = createRails( net, { rails, trams, sets, own: own && { ...own, run: RUN }, blocked: ( e, n ) => built( e, n ) || !! skip?.( e, n ), random } );
@@ -210,7 +210,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 					const y = ( yf + yb ) / 2 + TOP[ train.kind ], i = mesh.count ++;
 					q.setFromEuler( euler.set( car.turned ? pitch : - pitch, - car.heading + ( car.turned ? Math.PI : 0 ), 0 ) );
 					mesh.setMatrixAt( i, m.compose( v.set( - car.e, y, car.n ), q, one ) );
-					mesh.setColorAt( i, colour.setHex( train.make === 'pcc' ? HERITAGE[ train.id % HERITAGE.length ] : train.make === 'cable' ? 0xffffff : train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
+					mesh.setColorAt( i, colour.setHex( train.make === 'pcc' ? HERITAGE[ train.id % HERITAGE.length ] : train.make === 'cable' ? 0xffffff : RUN[ train.make ]?.hex ? RUN[ train.make ].hex : train.kind === 'tram' ? livery : LIVERIES[ ( train.id * 5 + 1 ) % LIVERIES.length ] ) );
 					if ( player && Math.abs( player.y - y ) < 5 ) bump( player, car );
 
 				}
