@@ -8,7 +8,7 @@ const { CHARACTER, characterOf, loadCharacter } = await import( '../src/drive-ap
 const { buildCanopies, planCanopies } = await import( '../src/drive-app/city/canopies.js' );
 const { isLamp, lampFor, lampParts, TOPS } = await import( '../src/drive-app/city/lamp-posts.js' );
 const { buildTrolleyWires } = await import( '../src/drive-app/city/trolley-wires.js' );
-const { laidUniforms, setLaid } = await import( '../src/drive-app/city/laid-streets.js' );
+const { kindOf, laidUniforms, setLaid } = await import( '../src/drive-app/city/laid-streets.js' );
 const { REGIONS } = await import( '../src/drive-app/city/regions.js' );
 
 const vancouver = { region: 'vancouver', origin: [ 49.2827, - 123.1207 ] };
@@ -142,7 +142,7 @@ test( 'brick where it is laid, and nothing left of it in the next city', () => {
 	assert.equal( laidUniforms.laidCount.value, 0 );
 	// A whole city's own (Rio's stones, Buenos Aires' tiles), and none in the next.
 	setLaid( { paving: 'mosaic' } );
-	assert.equal( laidUniforms.laidCity.value, 7 );
+	assert.equal( laidUniforms.laidCity.value, kindOf( 'mosaic' ) );
 	setLaid( null );
 	assert.equal( laidUniforms.laidCity.value, 0 );
 
