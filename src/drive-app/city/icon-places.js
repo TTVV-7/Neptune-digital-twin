@@ -88,7 +88,7 @@ export const ICON_PLACES = [
 	{ id: 'marble-arch', lat: 51.513185, lon: - 0.158905, far: 80, reach: 12, heading: 347, size: [ 10, 18 ], clear: [ - 7, - 10, 7, 10 ] },
 	{ id: 'tower-bridge', lat: 51.505516, lon: - 0.075366, far: 190, reach: 32, heading: 22.8, size: [ 286, 58 ], clear: [ - 146, - 26, 146, 23 ], stand: [ - 187, - 3, 0, - 3 ], deck: [ 143, 9 ] },
 	{ id: 'eros', lat: 51.50985, lon: - 0.13455, far: 70, reach: 8, heading: 240, size: [ 15, 15 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 68, 1 ] },
-	{ id: 'monument', lat: 51.510143, lon: - 0.08595, far: 80, reach: 8, heading: 22.5, size: [ 9, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 66, - 6 ] },
+	{ id: 'monument', lat: 51.510143, lon: - 0.08595, far: 80, reach: 8, heading: 22.5, size: [ 9, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 132, - 20 ] },
 	{ id: 'wellington-arch', lat: 51.502535, lon: - 0.150818, far: 120, reach: 14, heading: 181.5, size: [ 21, 17 ], clear: [ - 11, - 9, 11, 9 ], stand: [ 9, - 118 ] },
 	{ id: 'horse-guards', lat: 51.504801, lon: - 0.127052, far: 160, reach: 52, heading: 78, size: [ 50, 94 ], clear: [ - 26, - 48, 26, 48 ], stand: [ - 154, 30, - 18, 0 ], flat: true },
 	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 66, - 106, 50, - 20 ] },
