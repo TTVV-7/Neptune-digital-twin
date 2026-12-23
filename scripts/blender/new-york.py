@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from lib import export, mat, reset  # noqa: E402
 from mason import TAU, Frame, Kit, around, ease, mix  # noqa: E402
+from ballparks import citi_field, yankee_stadium  # noqa: E402
 from paris import SIDES, disc, facing, rail  # noqa: E402
 from vancouver import block, glass, oblong, wall  # noqa: E402
 
@@ -753,7 +754,7 @@ def plates(k, m, land, at, r, cell=7.5):
                 k.poly(m, *[at(lon, lat, r) for lon, lat in piece])
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, the_met, unisphere)}
+BUILD = {f.__name__.replace("_", "-"): f for f in (brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, the_met, unisphere, yankee_stadium, citi_field)}
 
 if __name__ == "__main__":
     out, *ids = sys.argv[1:]

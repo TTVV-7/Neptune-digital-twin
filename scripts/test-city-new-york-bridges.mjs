@@ -6,7 +6,7 @@ import { deckHeights } from '../src/drive-app/city/decks.js';
 import { newYorkBridge } from '../src/drive-app/city/new-york-bridges.js';
 import { OWN_BRIDGES, layBridge, layWay } from '../src/drive-app/city/own-bridges.js';
 
-const NAMES = [ 'brooklyn', 'manhattan', 'williamsburg', 'queensboro' ];
+const NAMES = [ 'brooklyn', 'manhattan', 'williamsburg', 'queensboro', 'george-washington', 'verrazzano' ];
 // Its towers' own middle at the middle of the map.
 const laid = own => {
 
@@ -103,26 +103,41 @@ for ( const [ own, { b, list } ] of wholes ) {
 
 	test( `${ own }: a road over it on the map is laid in its lane, and off it left where it was`, () => {
 
-		const line = [ b.place( - 120, 5 ), b.place( b.long / 2, 6.5 ), b.place( b.long + 120, 5 ) ], pieces = layWay( b, line, { path: false, bike: false, level: 1 } );
+		// (The George Washington's lower road goes into the rock off its near end: the next test.)
+		const level = own === 'george-washington' ? 2 : 1, line = [ b.place( - 120, 5 ), b.place( b.long / 2, 6.5 ), b.place( b.long + 120, 5 ) ], pieces = layWay( b, line, { path: false, bike: false, level } );
 		// (Off it as the map has them, but for the last 30 m, a step narrower every 5.)
 		assert.equal( pieces.length, 15 );
 		assert.equal( pieces[ 0 ].on, null );
 		assert.ok( ! pieces[ 0 ].by && ! pieces[ 14 ].by );
 		for ( const near of [ pieces.slice( 1, 7 ).reverse(), pieces.slice( 8, 14 ) ] ) near.forEach( ( { on, by }, i ) => { assert.equal( on, null ); assert.ok( Math.abs( by.t - ( i + 0.5 ) / 6 ) < 1e-9 && by.wide === pieces[ 7 ].on.wide ); } );
-		assert.equal( layWay( b, line, { path: true, bike: false, level: 1 } ).length, 3 );
+		assert.equal( layWay( b, line, { path: true, bike: false, level } ).length, 3 );
 		assert.deepEqual( pieces[ 0 ].line[ 0 ], line[ 0 ] );
 		const over = pieces[ 7 ];
 		assert.equal( over.on.bridge, own );
-		const [ side, up ] = b.lanes( { path: false, level: 1, side: 5.8 }, b.long / 2, b ), middle = over.line[ Math.floor( over.line.length / 2 ) ];
+		const [ side, up ] = b.lanes( { path: false, level, side: 5.8 }, b.long / 2, b ), middle = over.line[ Math.floor( over.line.length / 2 ) ];
 		assert.ok( Math.abs( b.spot( ...middle )[ 1 ] - side ) < 0.1 );
 		assert.ok( Math.abs( over.on.rise( ...middle ) - b.road( b.spot( ...middle )[ 0 ] ) - up ) < 0.1 );
 		// (Each piece begins where the one before it ends.)
 		for ( let i = 1; i < 15; i ++ ) assert.ok( Math.hypot( ...pieces[ i ].line[ 0 ].map( ( v, k ) => v - pieces[ i - 1 ].line.at( - 1 )[ k ] ) ) < 0.05 );
-		assert.equal( layWay( b, [ b.place( 200, 90 ), b.place( 400, 90 ) ], { path: false, level: 1 } ), null );
+		assert.equal( layWay( b, [ b.place( 200, 90 ), b.place( 400, 90 ) ], { path: false, level } ), null );
 
 	} );
 
 }
+
+test( 'the George Washington\'s lower road goes on into the rock, and comes up out of it', () => {
+
+	const b = laid( 'george-washington' ), pieces = layWay( b, [ b.place( - 600, 30 ), b.place( - 300, 20 ), b.place( 0, 9 ), b.place( 300, 6 ) ], { path: false, bike: false, name: 'George Washington Bridge Lower Level', level: 1 } );
+	const dug = pieces.filter( p => p.dug );
+	assert.equal( dug.length, 1 );
+	assert.ok( Math.abs( b.spot( ...dug[ 0 ].line[ 0 ] )[ 0 ] + 430 ) < 0.1 && Math.abs( b.spot( ...dug[ 0 ].line.at( - 1 ) )[ 0 ] ) < 0.1 );
+	const at = d => dug[ 0 ].dug( ...b.place( d, 9 ), 88 );
+	// (From the bridge's own lower floor, under the upper road till it's clear of that, no steeper than a road goes; level with the ground at its end.)
+	assert.ok( Math.abs( at( 0 ) - b.road( 0 ) - b.lanes( { level: 1, side: 6 }, 0, b )[ 1 ] ) < 0.1 && at( - 200 ) < 75 && Math.abs( at( - 430 ) - 88 ) < 0.1 );
+	for ( let d = 0; d > - 425; d -= 5 ) assert.ok( Math.abs( at( d ) - at( d - 5 ) ) / 5 < 0.1, `${ d }: ${ at( d ) } to ${ at( d - 5 ) }` );
+	assert.ok( ! layWay( b, [ b.place( - 600, 6 ), b.place( 300, 6 ) ], { path: false, bike: false, name: 'George Washington Bridge Upper Level', level: 1 } ).some( p => p.dug ) );
+
+} );
 
 test( 'the blocks their cables are held in stay under the roads that go down over them, and the walk between those', () => {
 
