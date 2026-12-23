@@ -55,8 +55,8 @@ export function* frontParts( city, footprints, at, { shops = [], skip = null, wa
 	yield;
 	for ( const rect of paving ) put( rect );
 	for ( const [ e, n, heading, half, out ] of canopies.before ) put( [ e + Math.sin( heading ) * out / 2, n + Math.cos( heading ) * out / 2, heading, half * 2, out, true ] );
-	// (Cut into squares already, for tiles.js; and only what's to cast a shadow does, for main.js.)
-	for ( const mesh of group.children ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow } );
+	// (Cut into squares already, for tiles.js; clear of any ramp down to a tunnel, for build.js's openUp; and only what's to cast a shadow does, for main.js.)
+	for ( const mesh of group.children ) Object.assign( mesh.userData, { square: true, flat: ! mesh.castShadow, clear: true } );
 	return {
 		group, cells, count, paving, yards, solid: colliderOf( solid, cells ),
 		paved( e, n ) { return this.before( e, n, 0, true ); },
@@ -105,10 +105,12 @@ export function streetWalls( f, gapOf, built ) {
 		const a = f.p[ i ], b = f.p[ ( i + 1 ) % n ], long = Math.hypot( b.x - a.x, b.y - a.y );
 		if ( long < 1.2 ) continue;
 		const ux = ( b.x - a.x ) / long, uy = ( b.y - a.y ) / long, ox = uy, oy = - ux, mx = ( a.x + b.x ) / 2, my = ( a.y + b.y ) / 2;
+		// (Most have the next house hard by: soonest seen.)
+		if ( built( mx + ox * 1.2, my + oy * 1.2, f, 0 ) ) continue;
 		const gap = gapOf( mx, my );
 		// (Facing it: nearer the street a step out from the wall than at it.)
 		if ( gap > 13 || gap < 0.5 || gapOf( mx + ox * 1.5, my + oy * 1.5 ) > gap - 1 ) continue;
-		if ( built( mx + ox * 1.2, my + oy * 1.2, f, 0 ) || built( mx + ox * Math.min( 3, gap ), my + oy * Math.min( 3, gap ), f, 0 ) ) continue;
+		if ( built( mx + ox * Math.min( 3, gap ), my + oy * Math.min( 3, gap ), f, 0 ) ) continue;
 		out.push( { i, a, b, long, ux, uy, ox, oy, gap } );
 
 	}
@@ -142,16 +144,30 @@ function* pavingParts( footprints, at, { wallsOf, gapOf, built, group, cells, sk
 
 			const spot = ( s, z ) => [ a.x + ux * s + ox * z, a.y + uy * s + oy * z ];
 			// How far out the sidewalk's inner edge is, at one place along it.
-			const edge = s => {
+			// (`from`: where it was a step back, so it's mostly there at once.)
+			const edge = ( s, from ) => {
 
 				if ( skip?.( ...spot( s, 1 ) ) ) return 0;
-				let z = 0.6, gap = gapOf( ...spot( s, z ) );
+				let z = from || 0.6, gap = gapOf( ...spot( s, z ) );
 				for ( let i = 0; i < 4 && gap < 12; i ++ ) { const more = gap - WALK + 0.2; z += more; if ( Math.abs( more ) < 0.06 || z < 0 ) break; gap = gapOf( ...spot( s, z ) ); }
 				return gap < 12 && z < 10 ? z : 0;
 
 			};
 			const line = [], step = ( s1 - s0 ) / Math.max( 1, Math.round( ( s1 - s0 ) / 2.6 ) );
-			for ( let s = s0; s < s1 + 0.01; s += step ) line.push( [ s, edge( s ) ] );
+			// (A long side along a straight street needs looking at at its ends and between, not every step.)
+			const z0 = edge( s0 ), z1 = edge( s1, z0 ), steps = Math.round( ( s1 - s0 ) / step ), zs = [ z0 ];
+			zs[ steps ] = z1;
+			const between = ( i, j ) => {
+
+				if ( j - i < 2 ) return;
+				const m = ( i + j ) >> 1, want = zs[ i ] + ( zs[ j ] - zs[ i ] ) * ( m - i ) / ( j - i ), z = zs[ m ] = edge( s0 + m * step, want );
+				if ( z && zs[ i ] && zs[ j ] && Math.abs( z - want ) < 0.05 && j - i < 9 ) { for ( let k = i + 1; k < j; k ++ ) zs[ k ] ??= k < m ? zs[ i ] + ( z - zs[ i ] ) * ( k - i ) / ( m - i ) : z + ( zs[ j ] - z ) * ( k - m ) / ( j - m ); return; }
+				between( i, m );
+				between( m, j );
+
+			};
+			between( 0, steps );
+			for ( let i = 0; i <= steps; i ++ ) line.push( [ s0 + i * step, zs[ i ] ] );
 			// (On past its ends while that's open ground, as far as it's deep.)
 			const ends = [ line[ 0 ], line[ line.length - 1 ] ];
 			for ( const way of [ - 1, 1 ] ) for ( let d = 0.7; d < 7; d += 0.9 ) {
@@ -266,6 +282,7 @@ function colliderOf( solid, cells ) {
 	group.visible = false;
 	for ( const { mesh } of cells ) if ( mesh.name === 'front paving' ) group.add( Object.assign( new Mesh( mesh.geometry ), { name: group.name } ) );
 	if ( solid.length ) group.add( stepBoxes( solid ) );
+	for ( const mesh of group.children ) mesh.userData.clear = true;
 	return group.children.length ? group : null;
 
 }

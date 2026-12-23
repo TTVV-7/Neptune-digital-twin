@@ -260,7 +260,7 @@ function makeBuildingTest( footprints ) {
 		f.box = [ x0, y0, x1, y1 ];
 		for ( let x = Math.floor( x0 / 40 ); x <= Math.floor( x1 / 40 ); x ++ ) for ( let y = Math.floor( y0 / 40 ); y <= Math.floor( y1 / 40 ); y ++ ) {
 
-			const key = `${ x },${ y }`;
+			const key = x * 65536 + y;
 			if ( ! grid.has( key ) ) grid.set( key, [] );
 			grid.get( key ).push( f );
 
@@ -270,13 +270,12 @@ function makeBuildingTest( footprints ) {
 
 	return ( x, y, but = null, margin = 0 ) => {
 
-		const list = grid.get( `${ Math.floor( x / 40 ) },${ Math.floor( y / 40 ) }` );
+		const list = grid.get( Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 ) );
 		if ( ! list ) return false;
 		for ( const f of list ) {
 
-			if ( f === but ) continue;
-			const [ x0, y0, x1, y1 ] = f.box;
-			if ( x < x0 - margin || x > x1 + margin || y < y0 - margin || y > y1 + margin ) continue;
+			const { box } = f;
+			if ( x < box[ 0 ] - margin || x > box[ 2 ] + margin || y < box[ 1 ] - margin || y > box[ 3 ] + margin || f === but ) continue;
 			if ( margin || inside( f.p, x, y ) ) return true;
 
 		}

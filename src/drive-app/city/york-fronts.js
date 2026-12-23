@@ -463,7 +463,9 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 	// Old painted adverts, high on the side wall of a building that stands over the one next door: the front at
 	// that end of it carries it. `painted`: { end (0 the wall's start, 1 its end), k (which), from, to (m, the scene's heights), deep (how far back it runs) }.
 	const boxes = footprints.map( f => { let x0 = Infinity, x1 = - Infinity, y0 = Infinity, y1 = - Infinity; for ( const { x, y } of f.p ) { x0 = Math.min( x0, x ); x1 = Math.max( x1, x ); y0 = Math.min( y0, y ); y1 = Math.max( y1, y ); } return [ x0, x1, y0, y1 ]; } );
-	const topAt = ( x, y ) => { let top = 0; for ( let i = 0; i < boxes.length; i ++ ) { const b = boxes[ i ]; if ( x > b[ 0 ] && x < b[ 1 ] && y > b[ 2 ] && y < b[ 3 ] && footprints[ i ].top > top && inRing( footprints[ i ].p, x, y ) ) top = footprints[ i ].top; } return top; };
+	const blocks = new Map(), block = ( x, y ) => Math.floor( x / 40 ) * 65536 + Math.floor( y / 40 );
+	for ( const [ i, [ x0, x1, y0, y1 ] ] of boxes.entries() ) for ( let x = Math.floor( x0 / 40 ); x <= Math.floor( x1 / 40 ); x ++ ) for ( let y = Math.floor( y0 / 40 ); y <= Math.floor( y1 / 40 ); y ++ ) { const key = x * 65536 + y, list = blocks.get( key ); if ( list ) list.push( i ); else blocks.set( key, [ i ] ); }
+	const topAt = ( x, y ) => { let top = 0; for ( const i of blocks.get( block( x, y ) ) ?? [] ) { const b = boxes[ i ]; if ( x > b[ 0 ] && x < b[ 1 ] && y > b[ 2 ] && y < b[ 3 ] && footprints[ i ].top > top && inRing( footprints[ i ].p, x, y ) ) top = footprints[ i ].top; } return top; };
 	let looked = 0;
 	for ( const wall of walls ) {
 

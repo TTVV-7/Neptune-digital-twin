@@ -42,7 +42,7 @@ class Pool {
 			const mesh = chunk.mesh = new Mesh( geometry, material );
 			mesh.name = name;
 			// ( Left whole by tiles.js, whose squares are made of what's there at the start. )
-			mesh.userData.square = true;
+			mesh.userData.square = mesh.userData.clear = true;
 			// ( Thin things against a wall, or tiny ones: no shadow of their own to draw. )
 			mesh.userData.flat = flat;
 			this.chunks.push( chunk );
@@ -398,7 +398,7 @@ export function* yorkShops( shops, footprints, at, { place, small = SMALL, bits 
 	}
 
 	// Whether a spot's right before a shop (no flower bed goes there).
-	const cells = new Set(), key = ( e, n ) => `${ Math.round( e / 5 ) },${ Math.round( n / 5 ) }`;
+	const cells = new Set(), key = ( e, n ) => Math.round( e / 5 ) * 65536 + Math.round( n / 5 );
 	for ( const { at: [ e, n ], out: [ x, y ] } of fronts ) for ( const o of [ 0, 3 ] ) cells.add( key( e + x * o, n + y * o ) );
 	const before = ( e, n ) => { for ( let x = - 5; x <= 5; x += 5 ) for ( let y = - 5; y <= 5; y += 5 ) if ( cells.has( key( e + x, n + y ) ) ) return true; return false; };
 	yield;
