@@ -1,7 +1,7 @@
 import { MathUtils, Matrix4, Raycaster, Vector2, Vector3 } from 'three';
 import './colony.css';
-import { cellMiddle, districtOf, openPlots, plotAt, offPlan, movable, farShown as farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, goalKinds, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
-import { claimGoal, exploreDistrict, replanColony, restartColony, meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
+import { cellMiddle, districtOf, shownPlots, plotAt, offPlan, movable, farShown as farOpen, siteAt, supplyPay, surveyCost, buildMs, eventAt, wishNow, PLOTS, EXPLORE_PAY, GOALS, goalNow, goalKinds, opens, RESOURCES, TECHS, digCost, ZONES, suggestedZones, canPaint, BIOMES, AID, HQ, KINDS, QUARRY, REFUND, aidFrom, stuck, affords, placeCost, upgradeCost, jobText, homesOf, nextShip, buildBlock, cellAt, costText, kindOf, levelOf, onHQ, placeAt, rangeOf, ratesOf } from './colony-rules.js';
+import { exploreDistrict, replanColony, restartColony, meetMartian, zoneCells, askAid, build, upgrade, colonyNow, loadNow, nowMs, onColonyChange, refreshColony, fill, remove, orderImport, sell } from './colony.js';
 import { plotInfo, growStep, cellPreview, showPreview, placeInfo, placeStatus, sourcesInfo, waitText, lockedAt, market, nextStep, ordersBoard, rateText, shown, sold_, why } from './colony-panel.js';
 import { growBoard, grown } from './colony-grow.js';
 import { fillIcon } from './art-icons.js';
@@ -840,7 +840,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const place = colony.places.find( one => one.x === x && one.y === y );
 		// The plan: a tap on an open plot shows what goes there and what it'll make.
-		const plot = ! place && openPlots( colony ).find( one => one.x === x && one.y === y );
+		const plot = ! place && shownPlots( colony ).find( one => one.x === x && one.y === y );
 		// A building site, or a far place's flag.
 		const site = siteAt( colony, x, y );
 		const far = ! place && ! plot && ! site && farOpen( colony ).find( one => Math.hypot( x - one.x, y - one.y ) <= 1.6 );
@@ -1013,7 +1013,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		aidButton.classList.toggle( 'ready', broke && aidFrom( colony ) <= nowMs() );
 		// (What's explained changes as the colony works: drawn again when its numbers do.)
 		const live = explaining ? sourcesInfo( colony, explaining ).map( node => node.textContent ).join( '|' ) : place ? placeStatus( colony, place ).join( '|' ) : '';
-		const shape = JSON.stringify( [ colony.sites, colony.explored, drawNews( colony ), openPlots( colony ).map( plot => plot.id + ( buildBlock( colony, plot.k, plot.x, plot.y ) ?? '' ) ), allChips, goal?.id, live, explaining, brush, colony.zones, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.friendship, colony.people, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
+		const shape = JSON.stringify( [ colony.sites, colony.explored, drawNews( colony ), shownPlots( colony ).map( plot => plot.id + ( buildBlock( colony, plot.k, plot.x, plot.y ) ?? '' ) ), allChips, goal?.id, live, explaining, brush, colony.zones, colony.places, picked, chosen, selling, levelOf( colony ).n, colony.friendship, colony.people, colony.techs, KINDS.map( kind => affords( colony, kind.cost ) ), place && affords( colony, upgradeCost( place.k, place.mk ?? 1 ) ?? {} ) ] );
 		root.querySelector( '.cv-sell' ).hidden = ! opens( colony, 'market' );
 		root.querySelector( '.cv-orders' ).hidden = ! opens( colony, 'orders' );
 		root.querySelector( '.cv-grow' ).hidden = ! opens( colony, 'grow' );
@@ -1030,8 +1030,8 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 	}
 
-	// The guide's goal now (colony-rules.js's GOALS): what, why, how, and a button to claim its pay
-	// once done (or to go and do it, for the driving ones).
+	// The guide's goal now (colony-rules.js's GOALS): what, why, how, and a button to go and do it.
+	// Once done its pay comes by itself (main.js's claimDone; it was a tap on Collect till 2026-12-23).
 	function drawGoal( colony, goal ) {
 
 		const box = root.querySelector( '.cv-goal' );
@@ -1045,33 +1045,11 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		const head = element( 'div', 'cv-goal-head' );
 		head.append( element( 'span', 'cv-goal-icon', goal.icon ), element( 'b', '', goal.text ), element( 'span', 'cv-goal-step', `${ step }/${ GOALS.length }` ) );
 		const kinds = goalKinds( colony );
-		const body = element( 'p', '', done ? `Done! ${ goal.why }` : kinds.length ? goal.why : `${ goal.why } ${ goal.how }` );
+		const body = element( 'p', '', done ? `Done! ${ costText( goal.pay ) } is yours.` : kinds.length ? goal.why : `${ goal.why } ${ goal.how }` );
 		box.replaceChildren( head, body );
 		box.classList.toggle( 'done', done );
-		if ( done ) {
-
-			const claim = element( 'button', 'primary', `Collect ${ costText( goal.pay ) }` );
-			claim.type = 'button';
-			claim.onclick = async () => {
-
-				if ( busy ) return;
-				busy = true;
-				const result = await claimGoal( player(), goal.id );
-				busy = false;
-				if ( result.ok ) {
-
-					count( 'goal' );
-					note( `${ goal.icon } ${ costText( result.pay ) } collected.` );
-
-				} else note( why( result.reason ) );
-				box.dataset.key = '';
-				drawn = '';
-				render();
-
-			};
-			box.append( claim );
-
-		} else if ( kinds.length ) {
+		if ( done ) return;
+		if ( kinds.length ) {
 
 			// One tap to the plot it goes on, its Build button under it.
 			const show = element( 'button', 'primary', '👉 Show me where' );
@@ -1299,7 +1277,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		// The projects (the plan, 2026-12-19): the open plots, one chip for each kind at each place,
 		// what can be built now first. A tap flies to the plot and opens its card.
 		const groups = new Map();
-		for ( const plot of openPlots( colony ) ) {
+		for ( const plot of shownPlots( colony ) ) {
 
 			const key = plot.k + ':' + plot.d;
 			if ( ! groups.has( key ) ) groups.set( key, { plot, n: 0, block: buildBlock( colony, plot.k, plot.x, plot.y ) } );
@@ -1309,7 +1287,10 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		// (What the guide's goal asks for comes first.)
 		const wanted = goalKinds( colony );
 		const order = one => ( wanted.includes( one.plot.k ) ? - 1e7 : 0 ) + ( one.block ? one.block === 'cost' ? 1 : 2 : 0 ) * 1e6 + ( kindOf( one.plot.k ).cost.cash ?? 0 );
-		projects = [ ...groups.values() ].sort( ( a, b ) => order( a ) - order( b ) ).slice( 0, 14 );
+		// (While the guide's going, not what's locked: fewer cards, each one that can be built.)
+		const guided = !! goalNow( colony );
+		const shownNow = [ ...groups.values() ].filter( one => ! guided || ! one.block || one.block === 'cost' || wanted.includes( one.plot.k ) );
+		projects = shownNow.sort( ( a, b ) => order( a ) - order( b ) ).slice( 0, 14 );
 		bar.replaceChildren( ...projects.map( ( { plot, n, block }, i ) => {
 
 			const kind = kindOf( plot.k );
@@ -1333,7 +1314,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 
 		const info = root.querySelector( '.cv-info' );
 		const place = chosen && ! chosen.hq && colony.places.find( one => one.x === chosen.x && one.y === chosen.y );
-		const plot = ! place && chosen?.plot ? openPlots( colony ).find( one => one.id === chosen.plot ) : null;
+		const plot = ! place && chosen?.plot ? shownPlots( colony ).find( one => one.id === chosen.plot ) : null;
 		if ( chosen?.plot && ! plot && ! place ) chosen = null;
 		// The driving jobs' cards: a site going up, a far place to find, what's happened on the plain.
 		const site = chosen?.site && siteAt( colony, chosen.x, chosen.y );

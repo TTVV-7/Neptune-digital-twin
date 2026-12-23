@@ -7402,7 +7402,7 @@ base_level`). Builds by level (Tom picked "Levels + Colony + Settlement" first, 
   gold lights and fireworks at Spaceport. Boulders are kept off every building (`onBase`).
 
 **Collecting** (Tom, 2026-12-12: no clear way to collect): driving into a ready building's green ring
-still collects it (now under 14 m/s), and near one (its reach + 45 m) a big green **Collect** button
+still collects it (at up to 55 m/s since 2026-12-23: driven straight through; 14 before), and near one (its reach + 45 m) a big green **Collect** button
 shows (tap, click or Enter; `base-collect.js`, `moonBase.offer()` / `collectNow()`); further off, a chip
 names the nearest ready one and how far.
 
@@ -7467,6 +7467,17 @@ for (`base-rules.js`):
   buttons in the base panel (Account & settings) and the shop; a toast says when a goal's met after
   a collection.
 
+**A brush-over for how it plays** (Tom, 2026-12-23: "spice them up, make them good"):
+
+- What's collected bursts up and flies into the car, a note a coin, rising; nothing's said on driving
+  through a ring with nothing ready. With everything ready collected, a toast adds the run up.
+- The "ready" chip has an arrow turning toward the building (`offer().bearing`). With nothing ready,
+  a **Next** button by the base names what the coins buy next, or how many more are needed
+  (`nextBuild`, base-rules.js), and opens the coin shop (stats `base` `next`).
+- The first greenhouse and the first East crater drill (`STARTERS`) come with their store full, once
+  (`firstClock`: a building never collected from), so a new base has a first harvest at once, not
+  hours later. The Worker works it out, as it does every collection.
+
 ## Your Mars colony (since 2026-12-17)
 
 Tom's ask (2026-12-17): a Mars Tycoon, "closer to a real tycoon" than the Moon base's buy-and-collect.
@@ -7513,11 +7524,21 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
   `mars-weather-rules.js`'s real-season storms at the colony.
 - **Stores** hold 120 each (+150 a depot); full, what makes it stops. The colony runs while you're
   away, worked out in 5-minute steps up to 48 hours.
-- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 43 km/h
-  (12 m/s) or more smashes it (chunks fly in Mars's gravity, the car loses some speed) and its 8 to
+- **Ore from the quarry**: 36 rocks 600 m south-east (an orange beam). Driving into one at 22 km/h
+  (6 m/s; 12 until 2026-12-23, when a truck slowed down against one was stuck) or more smashes it
+  (chunks fly in Mars's gravity, the car loses 7% of its speed) and its 8 to
   17 ore goes on the truck (100 at most; a heap of ore rides on the roof). Slower, or with a full truck,
   rocks are solid. Drive into the green ring round the lander (24 m) to unload (or press Unload /
   Enter). A hauled rock grows back after 30 minutes.
+- **A brush-over for how it plays** (Tom, 2026-12-23; "way too complicated" before): a new colony
+  is shown only the buildings the guide has asked for so far, on the map and along the bottom
+  (`shownPlots`), till its store goal or level 2; and no locked ones while the guide's going (only
+  what's shown: the rules still take any open plot). A goal done pays by itself, a moment later, and
+  the next is named (`claimDone` in main.js; it was a tap on Collect). While driving, an arrow, what
+  it is and how far (`driveTo`: home with a good load or with something to build, a site, an
+  event, else the nearest rocks ahead). Rocks crunch, with a note that rises the more are smashed
+  in a row (`chain`), a kick of the view and a buzz on a phone; the lander's ring unloads at up to
+  55 m/s.
 - **From above** (`colony-view.js`; Tom, 2026-12-17: "the top down view is kind of where it's at",
   like a city builder): 🏗️ Build (P) near the colony pauses the drive and lifts the camera over the
   real colony. Drag to move, right-drag (or Shift-drag) to turn, wheel to zoom toward the pointer;
@@ -7854,6 +7875,37 @@ Supporter Pass (or a bonus drive earned or bought with coins, one a day).
   the try (`world-drive.earth-tried` in localStorage) only picks the words; the Worker decides.
 - Earth challenges, flying courses and parties are on the real Earth, so they need the try or the pass.
 - Turned-away drives are still counted as `moon_visitor_cap` ("Over a cap, no Earth drive").
+
+### The loading games (since 2026-12-20; all-time boards 2026-12-23)
+
+While a city is put together, City Drive shows a small game, a different one each load, with **Next
+game** to go on to another: Keep it up, Tower stack, Balloon pop, Traffic lights, Quick tap, Park it and
+Odd one out. Each has an all-time board (Tom, Dec 23: "it logs your best score and it shows people's
+all-time bests").
+
+- **The games** are `drive/public/city-warmup.js`, a plain script run in a worker, or on a computer's
+  Chromium in a frame of its own (`city-warmup.html`), so they stay smooth while the page is busy. A tap
+  heard late is judged by where the thing was when the finger came down, and a countdown stands still
+  while the page can't be heard from. A run ends on a miss; the difficulty goes by the run, so every run
+  starts from the same place. `?game=<id>` picks one (`?warmup=1` shows it to automation).
+- **The rules** both sides share are `src/drive-app/loading-games.js`: names, what a score counts, and
+  the most a second anyone could get. To add a game: an entry there, in `GAMES` of `city-warmup.js` and
+  in `MODES` of `city/index.html`, in the same order (the test checks).
+- **The page's side** is `src/drive-app/city/loading-bests.js`: a run that beats this player's best is
+  posted under their nickname, the same player (and account) as the rest of the game. With no nickname,
+  the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
+  or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
+  the game, and are under **Loading games** in City Drive's Leaderboard.
+- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
+  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
+  meanwhile (`cityLoad.holding`).
+- **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
+  `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
+  its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
+  `DELETE FROM loading_bests WHERE player_id = 'PLAYER_ID' AND game = 'stack';` (`loading_runs` has
+  every best of the last 35 days).
+- **Tested** by `npm run test:loading-games` (each game played by a script, and the Worker) and
+  `npm run test:loading-games-ui` (a real browser and Worker, a few minutes).
 
 ### Making a city look like itself (since 2026-12-22)
 
@@ -9007,6 +9059,14 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   BOOST is always there. Gravity is 18.5 m/s² for the car and the ball
   (a fall from the ceiling 2.5 s, like that field's in proportion; 13 until Dec 19). Stepped 120 times a second
   with the ball, so nothing's missed on a slow frame.
+- **How a hit feels, and a fairer rival** (Tom, 2026-12-23: "they just don't feel very good"):
+  a hit has a sound of its own, deeper and longer the harder it is, with sparks, a ring and a kick
+  of the view (`ball-fx.js`); a fast ball leaves a trail, and one in the air has a ring on the floor
+  where it'll come down (`landing`). Your hits are drawn a little toward the goal when they're nearly
+  on line (`ASSIST`: within 1.05 rad, 0.6 of the way), and a goal's blast throws the cars back
+  (`blast`). "On target!" and "SAVE!" flash for a shot and a stop, and a goal's speed is on its banner.
+  The first rival is easier (a simulated new player won 33% of first matches, now 58%) and gets
+  quicker with each match won in a row (`harder`), back to the start on a loss.
 - **The camera inside** (`stepCamera` in `ball-arena.js`, put in the world by `placeCamera`): always
   the right way up, whatever the car's on (Tom, Dec 19, of the first one, whose up followed the
   car's onto the walls: "it's ball oriented, but it doesn't flip the camera. Like, camera stays in

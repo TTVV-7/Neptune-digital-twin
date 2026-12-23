@@ -308,7 +308,7 @@ export async function accountPlayer( context ) {
 // Player `from` folded into player `to` (the account's), then deleted, its nickname free again.
 // `to` keeps its name, title, Garage and anything both have one of (an achievement keeps the
 // earlier day it was earned; a best score on a board, the higher), and takes the rest of `from`'s:
-// discoveries, achievements, best scores, scores, challenge times and their ghosts, and visits. Its
+// discoveries, achievements, best scores (the loading games' too), scores, challenge times and their ghosts, and visits. Its
 // XP is the higher of the two, never the sum (each player's caps are its own: added up, players
 // made to be merged would pass them, as an account's players never add up, progress.js's xpOf);
 // the same for the achievements' counts (the rides tried: all of both), and its streak whichever's
@@ -338,6 +338,11 @@ export async function mergePlayers( db, from, to ) {
 			ON CONFLICT ( player_id, period, place_key ) DO UPDATE SET score = excluded.score, tricks = excluded.tricks, place = excluded.place,
 				vehicle = excluded.vehicle, air_time = excluded.air_time, created_at = excluded.created_at, legacy = excluded.legacy WHERE excluded.score > best_scores.score` ).bind( from, to ),
 		db.prepare( 'UPDATE scores SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
+		// (The loading games' bests, the same way: loading-bests.js.)
+		db.prepare( `INSERT INTO loading_bests ( game, player_id, score, seconds, created_at, posted_at )
+			SELECT game, ?2, score, seconds, created_at, posted_at FROM loading_bests WHERE player_id = ?1 AND true
+			ON CONFLICT ( game, player_id ) DO UPDATE SET score = excluded.score, seconds = excluded.seconds, created_at = excluded.created_at WHERE excluded.score > loading_bests.score` ).bind( from, to ),
+		db.prepare( 'UPDATE loading_runs SET player_id = ?2 WHERE player_id = ?1' ).bind( from, to ),
 		db.prepare( 'INSERT INTO discoveries ( player_id, place, created_at ) SELECT ?2, place, created_at FROM discoveries WHERE player_id = ?1 AND true ON CONFLICT DO NOTHING' ).bind( from, to ),
 		db.prepare( `INSERT INTO achievements ( player_id, achievement, earned_at ) SELECT ?2, achievement, earned_at FROM achievements WHERE player_id = ?1 AND true
 			ON CONFLICT ( player_id, achievement ) DO UPDATE SET earned_at = MIN( achievements.earned_at, excluded.earned_at )` ).bind( from, to ),

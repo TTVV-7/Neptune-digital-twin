@@ -523,6 +523,8 @@ export function stepBall( ball, dt ) {
 			const into = dot( ball.v, n );
 			if ( into < 0 ) {
 
+				// (How hard it met it, for its sound: ball-roll.js takes it and puts it back to 0.)
+				ball.knock = Math.max( ball.knock ?? 0, - into );
 				// Bounced off it (a gentle one only rolls on: no endless small hops).
 				const back = into < - 1.5 ? BALL.bounce : 0;
 				ball.v = sub( ball.v, scale( n, ( 1 + back ) * into ) );
@@ -551,6 +553,53 @@ export function goalIn( ball ) {
 
 }
 
+// Which goal the ball's going into by itself in the next `within` s (1 ahead, -1 behind), or 0:
+// a touch that sends it there is a shot, one that stops it a save.
+export function headedFor( ball, within = 2.2 ) {
+
+	const ghost = { p: [ ...ball.p ], v: [ ...ball.v ] };
+	for ( let t = 0; t < within; t += 0.05 ) {
+
+		stepBall( ghost, 0.05 );
+		const end = goalIn( ghost );
+		if ( end ) return end;
+
+	}
+	return 0;
+
+}
+
+// Where a ball in the air comes down: { x, y, wait (s) }, or null (it's on the floor, or hardly
+// off it).
+export function landing( ball ) {
+
+	if ( ball.p[ 2 ] < BALL.radius * 2 && ball.v[ 2 ] < 6 ) return null;
+	const ghost = { p: [ ...ball.p ], v: [ ...ball.v ] };
+	for ( let t = 0.05; t < 4; t += 0.05 ) {
+
+		stepBall( ghost, 0.05 );
+		if ( ghost.p[ 2 ] < BALL.radius + 0.4 ) return { x: ghost.p[ 0 ], y: ghost.p[ 1 ], wait: t };
+
+	}
+	return null;
+
+}
+
+// A goal's blast at `from`: a car within BLAST.reach m is thrown away from it and up, harder the
+// nearer it is.
+export const BLAST = { reach: 75, push: 34, lift: 15 };
+export function blast( car, from ) {
+
+	const off = sub( car.p, from );
+	off[ 2 ] = 0;
+	const k = 1 - length( off ) / BLAST.reach;
+	if ( k <= 0 ) return;
+	car.v = add( car.v, add( scale( unit( off, [ 0, - 1, 0 ] ), BLAST.push * k ), [ 0, 0, BLAST.lift * k ] ) );
+	car.p = add( car.p, scale( car.u, 0.4 ) );
+	Object.assign( car, { grounded: false, air: 0, jumps: 1, lift: 0 } );
+
+}
+
 // Whether p (on the floor, or anywhere) is in the arena: in the hall or a goal's box.
 export function inArena( p ) {
 
@@ -561,8 +610,11 @@ export function inArena( p ) {
 // --- the car meeting the ball ----------------------------------------------------------------
 
 // The car (its body: a capsule along its nose, CAR.middle up from its wheels) against the ball:
-// pushed clear, and sent off. Returns null, or { speed (m/s into the ball), carSlow }.
-export function hit( ball, car ) {
+// pushed clear, and sent off. Returns null, or { speed (m/s into the ball), carSlow, at (where they
+// met) }. `assist` (your car's only: ball-match.js's ASSIST) helps your aim: a hit already going
+// within `within` radians of a goal is turned `pull` of the way to it. `end`: the goal it helps
+// toward (1 ahead, -1 behind; 0: whichever it's going to).
+export function hit( ball, car, { assist = null, end = 0 } = {} ) {
 
 	// (Its size: the car's own, `size` { middle, half, radius }, or CAR's.)
 	const size = car.size ?? CAR;
@@ -576,7 +628,8 @@ export function hit( ball, car ) {
 	const m = unit( off, car.f );
 	ball.p = add( near, scale( m, reach + 0.01 ) );
 	const into = dot( sub( car.v, ball.v ), m );
-	if ( into <= 0 ) return { speed: 0, carSlow: 0 };
+	const at = add( near, scale( m, size.radius ) );
+	if ( into <= 0 ) return { speed: 0, carSlow: 0, at };
 	// The way it goes: the touch's line along what the car's on, turned toward the car's nose the
 	// squarer it's hit, and only HIT.rise as steeply up off it (the ball meets the car low on
 	// itself, so the line alone points well up: Tom, Dec 18, "should hit forward").
@@ -584,12 +637,23 @@ export function hit( ball, car ) {
 	const flat = sub( m, scale( car.u, up ) );
 	const facing = Math.max( 0, dot( unit( flat, car.f ), car.f ) );
 	const toward = forwardOf( car ) < - 0.5 ? scale( car.f, - 1 ) : car.f;
-	const ground = unit( add( scale( unit( flat, toward ), 1 - HIT.steer * facing ), scale( toward, HIT.steer * facing ) ), toward );
+	let ground = unit( add( scale( unit( flat, toward ), 1 - HIT.steer * facing ), scale( toward, HIT.steer * facing ) ), toward );
+	if ( assist && car.u[ 2 ] > 0.7 ) ground = aimed( ground, ball.p, assist, end );
 	const way = unit( add( scale( ground, Math.sqrt( Math.max( 0, 1 - up * up ) ) ), scale( car.u, up * ( car.grounded ? HIT.roll : HIT.rise ) ) ), ground );
 	ball.v = add( ball.v, scale( way, into * ( 1 + HIT.bounce ) + HIT.kick ) );
 	const carSlow = into * HIT.slow;
 	car.v = sub( car.v, scale( m, carSlow ) );
-	return { speed: into, carSlow };
+	return { speed: into, carSlow, at };
+
+}
+
+// A hit's way along the floor from `p`, helped toward the goal at `end` (see hit).
+function aimed( way, p, { within, pull }, end ) {
+
+	const side = end || Math.sign( way[ 1 ] );
+	const goal = unit( [ - p[ 0 ], side * LINE - p[ 1 ], 0 ], way );
+	if ( side * ( LINE * side - p[ 1 ] ) <= 0 || dot( way, goal ) < Math.cos( within ) ) return way;
+	return unit( add( scale( way, 1 - pull ), scale( goal, pull ) ), way );
 
 }
 

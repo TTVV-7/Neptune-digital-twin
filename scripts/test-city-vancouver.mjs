@@ -130,3 +130,43 @@ test( 'no building stands across a street', () => {
 	console.log( '     ', JSON.stringify( blocked ) );
 
 } );
+
+test( 'the North Shore: every tree a real one, none on a bridge or in the port', async () => {
+
+	const { realTrees, within } = await import( '../src/drive-app/city/real-trees.js' ), { TREES } = await import( '../src/drive-app/city/street-records.js' );
+	const at = ( lat, lon, half ) => realTrees( 'vancouver', { origin: [ lat, lon ], size: [ 2 * half, 2 * half ] }, site );
+	const edgemont = await at( 49.3372, - 123.1015, 480 );
+	assert.ok( edgemont.trees.length / 4 > 1500, `${ edgemont.trees.length / 4 } trees` );
+	assert.ok( within( edgemont.ring, 0, 0 ) );
+	let tall = 0;
+	for ( let i = 0; i < edgemont.trees.length; i += 4 ) {
+
+		const [ e, n, kind, height ] = edgemont.trees.slice( i, i + 4 );
+		assert.ok( Math.abs( e ) <= 1920 && Math.abs( n ) <= 1920 && TREES[ kind ] && height >= 40 && height <= 760, `${ e } ${ n } ${ kind } ${ height }` );
+		if ( height > 250 ) { tall ++; assert.match( TREES[ kind ], /fir|cedar|spruce|maple|oak|birch/ ); }
+
+	}
+
+	assert.ok( tall > 100, `${ tall } over 25 m` );
+	// The Ironworkers bridge's deck, and Neptune's berths: as high as trees to the lidar.
+	const bridge = await at( 49.2965, - 123.0262, 200 ), port = await at( 49.3052, - 123.0590, 90 );
+	assert.equal( ( bridge?.trees ?? [] ).filter( ( v, i, all ) => i % 4 === 0 && Math.abs( v ) < 100 && Math.abs( all[ i + 1 ] ) < 800 ).length, 0 );
+	assert.equal( port, null );
+	// None downtown (the city has its own list), and none at all when a file doesn't come: made-up ones are planted then.
+	assert.equal( await at( 49.283, - 123.12, 480 ), null );
+	assert.equal( await realTrees( 'vancouver', { origin: [ 49.3372, - 123.1015 ], size: [ 960, 960 ] }, async () => null ), null );
+	assert.equal( await realTrees( 'nyc', { origin: [ 40.75, - 73.98 ], size: [ 960, 960 ] }, site ), null );
+
+} );
+
+test( 'the North Shore: its houses by their age, and what hangs over a street stays up there', async () => {
+
+	const real = await realLooks( 'vancouver', { south: 49.333, north: 49.342, west: - 123.110, east: - 123.092 }, null, site ), names = {};
+	for ( const fact of real.facts ) if ( real.kinds[ fact[ 2 ] ]?.homes ) names[ fact[ 2 ] ] = ( names[ fact[ 2 ] ] ?? 0 ) + 1;
+	assert.ok( real.facts.length > 700, `${ real.facts.length } on record round Edgemont` );
+	assert.ok( Object.values( names ).filter( n => n > 30 ).length >= 3, JSON.stringify( names ) );
+	// A crane's arm, an awning, letters on a roof: their height counts from the ground at their shape's spot.
+	const hung = made.shapes.flatMap( ( { pieces } ) => pieces.filter( piece => piece[ 10 ] ) );
+	assert.ok( hung.length > 100 && hung.every( piece => piece[ 1 ] >= 0 && ( piece[ 9 ] === 0 || Array.isArray( piece[ 9 ] ) ) ), `${ hung.length }` );
+
+} );

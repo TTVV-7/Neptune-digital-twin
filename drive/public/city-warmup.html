@@ -4,7 +4,7 @@
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="robots" content="noindex">
-		<title>City Drive: keep it up</title>
+		<title>City Drive: games while it loads</title>
 		<style>
 			html, body { margin: 0; height: 100%; overflow: hidden; background: #070c16; touch-action: none; user-select: none; -webkit-user-select: none; }
 			canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -14,11 +14,11 @@
 		<canvas id="game"></canvas>
 		<script src="/city-warmup.js"></script>
 		<script>
-			// The keep-it-up game on a page of its own: City Drive (city/index.html) shows it in a
+			// The loading games on a page of its own: City Drive (city/index.html) shows it in a
 			// sandboxed frame where the browser gives such a frame its own process, so a tap is felt at
 			// once however busy the city's page is building. They talk by messages only: it's told
-			// { start: { best, city } }, { progress, label }, { ready } and { stop }, and says
-			// { loaded }, { best } and { enter } (Enter pressed in here).
+			// { start: { bests, city, mode } }, { progress, label }, { ready }, { boards } and { stop }, and says
+			// { loaded }, what the game says (city-warmup.js) and { enter } (Enter pressed in here).
 			( function () {
 
 				const canvas = document.getElementById( 'game' );
@@ -31,14 +31,16 @@
 					if ( ! message ) return;
 					if ( message.start && ! game ) {
 
-						game = window.createCityWarmup( canvas, tell );
-						game.start( { width: innerWidth, height: innerHeight, ratio: ratio(), best: message.start.best, city: message.start.city, mode: message.start.mode } );
+						// (window.game: for the tests.)
+						game = window.game = window.createCityWarmup( canvas, tell );
+						game.start( { width: innerWidth, height: innerHeight, ratio: ratio(), bests: message.start.bests, city: message.start.city, mode: message.start.mode } );
 
 					}
 
 					if ( ! game ) return;
 					if ( message.progress !== undefined ) game.progress( message.progress, message.label );
 					if ( message.ready ) game.ready();
+					if ( message.boards ) game.boards( message.boards );
 					if ( message.stop ) game.stop();
 
 				} );

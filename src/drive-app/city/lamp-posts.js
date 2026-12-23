@@ -10,6 +10,8 @@ import { box, drum, part } from './rooftops.js';
 //   lamp_acorn    a low green post with one glass acorn (the West End)
 //   lamp_cobra    a plain grey steel one, its arm out over the road (New York, and most of North America)
 //   lamp_crook    an old black iron one with a curl at the top, the lamp hung from it (New York's bishop's crook)
+//   lamp_dome     a black post, a dome hung from its arm and a banner (Deep Cove); lamp_dome_red a lower red one (Edgemont Village)
+//   lamp_lantern  a blue-green post with an amber lantern on top (the Village at Park Royal)
 //   lamp_gold     San Francisco's Path of Gold: a tall bronze post with three golden globes (Market Street)
 //   lamp_pride    the steel one with a rainbow flag (Castro)
 //   lamp_tricolore  a green, white and red band round a steel post (North Beach)
@@ -43,6 +45,14 @@ const tall = ( cloth, mark, flower ) => () => [
 	...banner( - 1, 4.55, cloth, mark ), ...banner( 1, 4.55, cloth, mark ), ...basket( - 0.62, 3.3, flower ), ...basket( 0.62, 3.3, flower ),
 ];
 
+// A post with a dome hung from its curved arm, h m up; cloth: its banner's colour, if it has one.
+const domed = ( hex, h, cloth, mark ) => () => [
+	drum( 0.22, 0.12, hex, 0, 0, 0, 8 ), taper( 0.18, 0.11, 0.7, hex, 0.1, 8 ), ring( 0.12, 0.03, hex, 0.84 ), taper( 0.085, 0.055, h - 0.8, hex, 0.8, 8 ), ball( 0.07, hex, 0, h + 0.04, 0, 1 ),
+	pipe( 0.04, hex, [ [ 0, h - 0.75 ], [ 0.2, h - 0.2 ], [ 0.7, h + 0.06 ], [ 1.2, h - 0.08 ], [ 1.3, h - 0.3 ] ], 12 ), pipe( 0.022, hex, [ [ 0, h - 1.3 ], [ 0.34, h - 0.9 ], [ 0.6, h - 0.04 ] ], 8, 5 ),
+	part( new CylinderGeometry( 0.07, 0.34, 0.3, 12 ), hex, 1.3, h - 0.45, 0 ), part( new SphereGeometry( 0.28, 12, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2 ).scale( 1, 0.55, 1 ), MILK, 1.3, h - 0.6, 0 ),
+	...cloth ? banner( - 1, h - 3.4, cloth, mark ) : [], ...basket( cloth ? 0.55 : - 0.55, 2.9, 0xd8447a ),
+];
+
 // Paris's: a fluted column on a leafy foot, dark green, and a lantern of four panes under a little crown.
 const VERT = 0x1c3029;
 const column = ( high, wide = 1 ) => [
@@ -56,6 +66,17 @@ const lantern = ( x, y, z, k = 1 ) => [
 ];
 
 const KIT = {
+	lamp_dome: domed( IRON, 7.6, 0x1f5f8a, 0xf2efe4 ),
+	lamp_dome_red: domed( 0x8a2a24, 6, 0x2f5a3a, 0xf0e2b8 ),
+	lamp_lantern: () => {
+
+		const TEAL = 0x2c5560, AMBER = 0xf3cf86;
+		return [
+			drum( 0.27, 0.14, TEAL, 0, 0, 0, 8 ), taper( 0.22, 0.12, 0.9, TEAL, 0.12, 8 ), ring( 0.13, 0.035, TEAL, 1.05 ), taper( 0.085, 0.06, 3.3, TEAL, 1.0, 8 ), ring( 0.09, 0.03, TEAL, 4.2 ),
+			part( new CylinderGeometry( 0.2, 0.08, 0.16, 8 ), TEAL, 0, 4.38, 0 ), part( new CylinderGeometry( 0.27, 0.17, 0.5, 8 ), AMBER, 0, 4.71, 0 ), part( new CylinderGeometry( 0.05, 0.31, 0.24, 8 ), TEAL, 0, 5.07, 0 ), ball( 0.055, TEAL, 0, 5.24, 0, 1 ),
+		];
+
+	},
 	lamp_banner: tall( 0x0f6f78, 0xf2efe4, 0xd8447a ),
 	lamp_banner_1: tall( 0xc8452e, 0xf6e3b4, 0xe66a9c ),
 	lamp_banner_2: tall( 0x24508c, 0xe9b93c, 0xb84ac0 ),
@@ -158,7 +179,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 
