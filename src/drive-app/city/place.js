@@ -400,6 +400,7 @@ export async function steadily( ask, { again = () => {}, tries = TRIES, patience
 const LAYERS = new Set( [ 'building', 'building_part', 'segment', 'infrastructure', 'land', 'land_cover', 'land_use', 'water' ] );
 const PAST = { building: 10, building_part: 400, land: 100, land_use: 100 };
 const STATION = /^(subway_station|railway_station|railway_halt)$/;
+const TOWER = 'pylon';	// (a cableway's)
 
 // A map tile's layers.
 export const layersOf = data => new VectorTile( new Pbf( new Uint8Array( data ) ) ).layers;
@@ -515,8 +516,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	};
 	// (All the water, for its shores; a building past the edge only for its parts, and the parts of one that crosses it.)
 	const wanted = ( layer, ring, p ) => PAST[ layer ] === undefined || !! p.has_parts || reaches( ring, PAST[ layer ] );
-	// (Stations out there too: where a line in a tunnel goes.)
-	const wantedSpot = ( layer, at, p ) => layer === 'land' ? p.class === 'tree' && near( at, 1 ) : layer !== 'infrastructure' || near( at, 1 ) || STATION.test( p.class ?? '' );
+	// (Stations out there too, where a line in a tunnel goes, and a cableway's towers: it's drawn whole.)
+	const wantedSpot = ( layer, at, p ) => layer === 'land' ? p.class === 'tree' && near( at, 1 ) : layer !== 'infrastructure' || near( at, 1 ) || p.class === TOWER || STATION.test( p.class ?? '' );
 	// Each theme's layers, a tile at a time: features as [ kind of shape, rings or lines in m, properties ],
 	// polygons cut to their own tile so the halves of one that crosses a tile's edge meet without overlap.
 	async function read( theme, most, only = null ) {
@@ -2760,7 +2761,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 		if ( under.size && under.size < 13 ) await elevation.add( [ ...under.values() ] );
 		const made = planCableways( lines.map( ( [ , line, p ] ) => ( { kind: p.class, name: nameOf( p ) ?? '', line } ) ),
-			infra.filter( ( [ type, , p ] ) => type === 1 && p.class === 'pylon' ).map( ( [ , at ] ) => at ), { lie: groundOf().lie, half } );
+			infra.filter( ( [ type, , p ] ) => type === 1 && p.class === TOWER ).map( ( [ , at ] ) => at ), { lie: groundOf().lie, half } );
 		return made.length ? made.map( lift => ( { ...lift, stops: lift.stops.map( stop => stop.map( v => Math.round( v * 10 ) / 10 ) ) } ) ) : null;
 
 	}
