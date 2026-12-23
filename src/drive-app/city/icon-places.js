@@ -11,7 +11,8 @@
 // as: another's model, for one of several alike.
 // deck: [ how far either way from its middle (m) it carries the road, how high over the water ], for a bridge: the road there is level,
 // and everything beside it is the model's (place.js's layAcross).
-// flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
+// yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// flat: the ground in its `yard`, or its `clear`, is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
 	{ id: 'eiffel-tower', lat: 48.85826, lon: 2.29451, reach: 72, heading: 46 },
@@ -25,6 +26,21 @@ export const ICON_PLACES = [
 	{ id: 'leaning-tower', lat: 43.72299, lon: 10.39659, reach: 11, heading: 180 },
 	{ id: 'gateway-arch', lat: 38.62470, lon: - 90.18478, reach: 20, heading: 110 },
 	{ id: 'red-steps', lat: 40.75897, lon: - 73.98513, reach: 6, heading: 209 },
+	// Coney Island (coney-island.js).
+	{ id: 'wonder-wheel', lat: 40.574158, lon: - 73.979124, far: 110, reach: 24, heading: 187, size: [ 14, 43 ], clear: [ - 7, - 7, 7, 7 ], flat: true },
+	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
+	// New York (models: scripts/blender/new-york.py).
+	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
+	{ id: 'columbus-circle', lat: 40.76807, lon: - 73.981901, far: 110, reach: 24, heading: 209, size: [ 46, 46 ], clear: [ - 8, - 8, 8, 8 ], yard: 30, flat: true },
+	{ id: 'rockefeller-rink', lat: 40.758653, lon: - 73.978451, far: 60, reach: 20, heading: 119, size: [ 30, 48 ], clear: [ 0, 0, 0, 0 ], yard: [ - 16, - 24, 14, 24 ], flat: true },
+	{ id: 'atlas', lat: 40.758944, lon: - 73.977181, far: 60, reach: 8, heading: 119, size: [ 7, 7 ], clear: [ 0, 0, 0, 0 ], yard: [ - 4, - 15, 15, 15 ] },
+	{ id: 'charging-bull', lat: 40.705563, lon: - 74.013444, far: 40, reach: 5, heading: 14, size: [ 4.9, 2.4 ], clear: [ 0, 0, 0, 0 ], yard: [ - 5, - 4, 5, 4 ] },
+	{ id: 'pulitzer-fountain', lat: 40.764088, lon: - 73.973576, far: 70, reach: 15, heading: 29, size: [ 25, 23 ], clear: [ - 6, - 6, 6, 6 ], yard: [ - 14, - 14, 14, 14 ] },
+	{ id: 'sherman-monument', lat: 40.764621, lon: - 73.973202, far: 70, reach: 8, heading: 209, size: [ 11, 8 ], clear: [ - 5, - 4, 5, 4 ], yard: [ - 8, - 5, 8, 5 ] },
+	{ id: 'george-washington', lat: 40.735172, lon: - 73.990698, far: 60, reach: 8, heading: 183, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], yard: [ - 8, - 8, 8, 8 ] },
+	{ id: 'washington-square-fountain', lat: 40.73082, lon: - 73.997447, far: 90, reach: 14, heading: 29, size: [ 25, 25 ], clear: [ - 8, - 8, 8, 8 ], yard: [ - 14, - 14, 14, 14 ], flat: true },
+	{ id: 'bethesda-fountain', lat: 40.774314, lon: - 73.970835, far: 90, reach: 16, heading: 209, size: [ 30, 30 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 17, - 17, 17, 17 ], flat: true },
+	{ id: 'unisphere', lat: 40.746395, lon: - 73.845077, far: 200, reach: 48, heading: 0, size: [ 94, 94 ], clear: [ - 20, - 20, 20, 20 ], yard: [ - 48, - 48, 48, 48 ], stand: [ 20, - 108 ], open: 22, flat: true },
 	{ id: 'christ-the-redeemer', lat: - 22.95192, lon: - 43.21049, reach: 14, heading: 90, summit: true },
 	// Vancouver (models: scripts/blender/vancouver.py, and city-landmarks.py's, `kit`).
 	{ id: 'bc-place', lat: 49.276701, lon: - 123.112005, reach: 100, heading: 51.2, size: [ 232, 193 ], clear: [ - 70, - 60, 70, 60 ], kit: true },
@@ -192,6 +208,32 @@ export function partOf( icon, dx, dy, area = 0 ) {
 	const [ x, z ] = ownAxes( icon, dx, dy );
 	const [ x0, z0, x1, z1 ] = icon.clear;
 	return x > x0 && x < x1 && z > z0 && z < z1;
+
+}
+
+// The corners (m east and north, flat) of a landmark's own paved ground.
+export function yardOf( icon, e, n ) {
+
+	const { yard } = icon;
+	if ( ! Array.isArray( yard ) ) return Array.from( { length: 24 }, ( _, i ) => [ e + Math.sin( i / 12 * Math.PI ) * yard, n + Math.cos( i / 12 * Math.PI ) * yard ] );
+	const a = icon.heading * Math.PI / 180, sin = Math.sin( a ), cos = Math.cos( a ), [ x0, z0, x1, z1 ] = yard;
+	return [ [ x0, z0 ], [ x0, z1 ], [ x1, z1 ], [ x1, z0 ] ].map( ( [ x, z ] ) => [ e + x * sin + z * cos, n + x * cos - z * sin ] );
+
+}
+
+// Whether a spot is in one of a city's landmarks' yards.
+export function inYard( landmarks, east, north ) {
+
+	for ( const { yard, at, heading } of landmarks ?? [] ) if ( yard ) {
+
+		const dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
+		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
+		if ( ! Array.isArray( yard ) ) { if ( Math.hypot( dx, dy ) < yard ) return true; continue; }
+		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+		if ( x > yard[ 0 ] && x < yard[ 2 ] && z > yard[ 1 ] && z < yard[ 3 ] ) return true;
+
+	}
+	return false;
 
 }
 

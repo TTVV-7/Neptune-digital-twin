@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -224,8 +224,9 @@ const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_b
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
  * { paving } how much of a town's open ground there is paved, and sample( list, e, n ) between them.
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
+ * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, roads = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [] ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
 	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
@@ -308,6 +309,15 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, road
 
 		const far = Math.hypot( west + ( i % columns ) * spacing - e, north - Math.floor( i / columns ) * spacing - y );
 		if ( far < PAVED_ROUND[ id ] ) town[ i ] = lived[ i ] = 1;
+
+	}
+
+	for ( const ring of hard ?? [] ) for ( let r = 0; r < rows; r ++ ) {
+
+		const y = ( north - r * spacing ) * 10, cuts = [];
+		for ( let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2 ) if ( ring[ i + 1 ] > y !== ring[ j + 1 ] > y ) cuts.push( ring[ j ] + ( y - ring[ j + 1 ] ) / ( ring[ i + 1 ] - ring[ j + 1 ] ) * ( ring[ i ] - ring[ j ] ) );
+		cuts.sort( ( a, b ) => a - b );
+		for ( let k = 0; k + 1 < cuts.length; k += 2 ) for ( let c = Math.max( 0, Math.ceil( ( cuts[ k ] / 10 - west ) / spacing ) ); c <= Math.min( columns - 1, Math.floor( ( cuts[ k + 1 ] / 10 - west ) / spacing ) ); c ++ ) town[ r * columns + c ] = lived[ r * columns + c ] = 1;
 
 	}
 

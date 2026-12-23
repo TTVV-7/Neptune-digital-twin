@@ -7,6 +7,7 @@
 //   { ring, y, top, finish, wall }   with none: finish stone, metal, ribs (sheet metal in seams, copper) or glow (lit up at night)
 // `top` is where the ring's corners are at the top (left out: straight up). As many corners as `ring`: two can be in one place.
 // `hang: true`: off the ground with nothing under it (an awning, a crane's arm): its heights count from the ground at the shape's spot.
+// `road: true`: a street runs over the top of it (Grand Central's terrace), and it's left whole under that.
 // `own: true` keeps the mapped building and adds these to it. `over: [ [ x, z ], ... ]`: spots in other mapped buildings this one takes the place of.
 
 export const box = ( x0, z0, x1, z1 ) => [ [ x0, z0 ], [ x1, z0 ], [ x1, z1 ], [ x0, z1 ] ];
