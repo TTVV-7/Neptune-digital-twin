@@ -11,6 +11,7 @@ import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
+import { planUsa } from './usa-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -30,6 +31,23 @@ export const KERBS = {
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 	// (miami-plan.js's.)
 	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
+	// (usa-plan.js's, which says what each line means.)
+	chicago: { beside: 'us', plan: planUsa, things: [
+		{ kinds: [ 'flowerbed0', 'flowerbed1', 'flowerbed2' ], share: 0.8, out: 1.35, r: 1.4, run: 4, step: 5.2, each: 34, wide: 9, room: 3, near: [ [ 41.8690, - 87.6262, 41.9010, - 87.6215 ], [ 41.8755, - 87.6295, 41.8900, - 87.6262 ] ] },
+		{ kinds: [ 'dockbikes0' ], share: 0.09, out: 1.5, r: 1.8, room: 2.6, wide: 8 }, { kinds: [ 'sunbins' ], share: 0.4, corner: 0.75, r: 0.8, room: 1.8 }, { kinds: [ 'racks' ], share: 0.22, corner: 0.6, r: 1.1 },
+		{ kinds: [ 'parasol0', 'parasol3', 'parasol1' ], share: 0.13, out: 0.4, r: 1.3, run: 4, step: 3.1, each: 30, front: true, room: 3.9 }, { kinds: [ 'valet' ], share: 0.05, out: 1.3, wide: 9, toward: true },
+	] },
+	losangeles: { beside: 'us', plan: planUsa, things: [
+		{ kinds: [ 'adbench0', 'adbench1', 'adbench2' ], share: 0.34, out: 1.5, r: 1.15, room: 2.2, wide: 10, toward: true }, { kinds: [ 'parkpole' ], share: 0.5, out: 0.45, r: 0.4, room: 1, each: 46, wide: 7, toward: true },
+		{ kinds: [ 'racks' ], share: 0.3, corner: 0.6, r: 1.1 }, { kinds: [ 'fruitcart' ], share: 0.12, out: 1.5, r: 1.2, room: 2.4, wide: 9, toward: true }, { kinds: [ 'kickscoots0', 'kickscoots1' ], share: 0.16, out: 0.95, r: 1.05, room: 1.9 },
+		{ kinds: [ 'parasol2', 'parasol3', 'parasol1' ], share: 0.14, out: 0.4, r: 1.3, run: 4, step: 3.1, each: 34, front: true, room: 3.9 }, { kinds: [ 'dockbikes1' ], share: 0.04, out: 1.5, r: 1.8, room: 2.6, wide: 8 }, { kinds: [ 'valet' ], share: 0.06, out: 1.3, wide: 9, toward: true },
+	] },
+	vegas: { beside: 'us', plan: planUsa, things: [
+		{ kinds: [ 'steelposts' ], share: 0.94, out: 0.5, r: 0.5, room: 1.4, run: 40, step: 7, wide: 9, near: [ [ 36.0850, - 115.1760, 36.1300, - 115.1660 ] ] },
+		{ kinds: [ 'palmpot' ], share: 0.5, out: 2, r: 0.8, room: 2, run: 5, step: 8, each: 60, wide: 9, near: [ [ 36.0850, - 115.1790, 36.1480, - 115.1560 ], [ 36.1660, - 115.1490, 36.1745, - 115.1340 ] ] },
+		{ kinds: [ 'cactusbed0', 'cactusbed1' ], share: 0.3, out: 1.6, r: 1.4, room: 2.6, each: 40, wide: 8 }, { kinds: [ 'racks' ], share: 0.34, corner: 0.6, r: 1.1 }, { kinds: [ 'valet' ], share: 0.08, out: 1.4, wide: 9, toward: true },
+		{ kinds: [ 'adbench1', 'adbench2' ], share: 0.12, out: 1.5, r: 1.15, room: 2.2, wide: 10, toward: true },
+	] },
 	// (india-plan.js's: its two cities, and the country's own towns.)
 	mumbai: { beside: 'india', plan: planIndia, stalls: 0.34, pots: 0.05, blocks: 0.3, barriers: 0.12, bikes: 0.22, barrows: 0.12 },
 	delhi: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.12, blocks: 0.34, barriers: 0.2, bikes: 0.2, barrows: 0.14 },

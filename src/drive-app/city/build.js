@@ -4,6 +4,7 @@ import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
 import { signsMaterial as miamiSigns } from './miami-signs.js';
+import { usaSigns } from './usa-signs.js';
 import { signsMaterial as indiaSigns } from './india-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
@@ -395,6 +396,7 @@ const MATERIALS = {
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns,
 };
 MATERIALS.plaza = plazaMaterial;
+for ( const name of [ 'chicago', 'losangeles', 'vegas' ] ) MATERIALS[ `${ name }-signs` ] = usaSigns( name );
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
 // (4: red asphalt, as the Mall's.)
 MATERIALS[ 'laid-4' ] = () => roadMaterial( { color: new Color().setRGB( 3.1, 1.12, 0.92 ) } );

@@ -43,6 +43,12 @@ export const ICONS = [
 	'parliament-house', 'qutub-minar', 'rajabai-tower', 'rashtrapati-bhavan', 'red-fort', 'south-block', 'taj-mahal-palace',
 	// Miami's (scripts/blender/miami.py).
 	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
+	// Chicago's (scripts/blender/chicago.py).
+	'adler-planetarium', 'aon-center', 'aqua-tower', 'art-institute', 'board-of-trade', 'buckingham-fountain', 'carbide-building', 'chicago-theatre', 'chicago-water-tower', 'cloud-gate', 'field-museum', 'hancock-tower', 'harold-washington-library', 'lake-point-tower', 'marina-city', 'merchandise-mart', 'navy-pier-wheel', 'pritzker-pavilion', 'shedd-aquarium', 'soldier-field', 'tribune-tower', 'two-prudential', 'wabash-tower', 'wacker-333', 'willis-tower', 'wrigley-building', 'wrigley-field',
+	// Las Vegas's (scripts/blender/las_vegas.py).
+	'bellagio-fountains', 'bellagio-hotel', 'black-stadium', 'bronze-lion', 'caesars-augustus', 'caesars-octavius', 'caesars-tower', 'campanile', 'encore-tower', 'excalibur-castle', 'light-canopy', 'light-sphere', 'luxor-pyramid', 'mandalay-bay', 'neon-cowboy', 'new-york-hotel', 'paris-balloon', 'paris-hotel', 'pink-dome', 'strat-tower', 'strip-wheel', 'vegas-eiffel', 'welcome-sign', 'wynn-tower',
+	// Los Angeles's (scripts/blender/los_angeles.py).
+	'beverly-hills-city-hall', 'big-donut', 'blue-whale', 'capitol-records', 'car-museum', 'century-tower', 'chinese-theatre', 'cinema-dome', 'disney-hall', 'eastern-columbia', 'griffith-observatory', 'hollywood-sign', 'la-ballpark', 'la-city-hall', 'la-coliseum', 'la-union-station', 'library-tower', 'light-pylons', 'mirror-hotel', 'movie-museum', 'pier-gate', 'pier-wheel', 'royce-hall', 'sail-tower', 'street-lights', 'the-broad', 'theme-building', 'venice-sign', 'watts-towers', 'wiltern',
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',

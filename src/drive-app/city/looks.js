@@ -131,6 +131,55 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x86a052, green: 0x6fa54a, dry: 0.12 },
 	};
+	// Chicago: honey locusts, maples and elms down its streets, limes round the squares, crab apples in flower in the parks; next to none under the raised railway.
+	if ( regionAt( lat, lon ) === 'chicago' ) return {
+		name: 'Chicago',
+		street: [ [ 'zelkova', 0.38 ], [ 'maple', 0.3 ], [ 'linden', 0.18 ], [ 'oak', 0.1 ], [ 'ginkgo', 0.04 ] ],
+		park: [ [ 'maple', 0.32 ], [ 'zelkova', 0.24 ], [ 'oak', 0.2 ], [ 'linden', 0.14 ], [ 'cherry', 0.06 ], [ 'spruce', 0.04 ] ],
+		forest: [ [ 'oak', 0.46 ], [ 'maple', 0.34 ], [ 'aspen', 0.12 ], [ 'birch', 0.08 ] ],
+		each: { park: 260, forest: 110 }, forests: [], gap: 13, bare: 0.32, small: 0.74, under: 0.2,
+		avenues: [
+			// (State Street and the streets of the Loop's middle: small ones. The boulevards of Logan Square: elms.)
+			{ line: [ 41.8755, - 87.6278, 41.8870, - 87.6279 ], reach: 22, street: [ [ 'zelkova', 0.7 ], [ 'ginkgo', 0.3 ] ] },
+			{ line: [ 41.9285, - 87.7070, 41.9285, - 87.6930, 41.9180, - 87.7020 ], reach: 45, street: [ [ 'zelkova', 0.8 ], [ 'oak', 0.2 ] ] },
+		],
+		ground: { yard: 0x7a9650, green: 0x66994a, dry: 0.12 },
+	};
+	// Los Angeles: fan palms far over the roofs, jacarandas in flower, figs clipped dark before the shops, olives; downtown and the strip malls have few.
+	if ( regionAt( lat, lon ) === 'losangeles' ) return {
+		name: 'Los Angeles',
+		street: [ [ 'palm', 0.44 ], [ 'jacaranda', 0.13 ], [ 'oak', 0.22 ], [ 'olive', 0.13 ], [ 'maple', 0.08 ] ],
+		park: [ [ 'palm', 0.24 ], [ 'oak', 0.3 ], [ 'umbrella', 0.16 ], [ 'jacaranda', 0.14 ], [ 'olive', 0.16 ] ],
+		forest: [ [ 'oak', 0.5 ], [ 'olive', 0.28 ], [ 'umbrella', 0.12 ], [ 'palm', 0.1 ] ],
+		each: { park: 380, forest: 260, shrub: 45 }, forests: [], gap: 16, bare: 0.38, small: 0.74, under: 0.2, short: 0.7,
+		sand: { kind: 'palm', each: 3400 },
+		avenues: [
+			// (Hollywood and Sunset Boulevards, Beverly Drive and Canon Drive, Ocean Avenue in Santa Monica, Venice's front, Wilshire: palms and little else.)
+			{ line: [ 34.1016, - 118.3560, 34.1016, - 118.3090 ], reach: 24, street: [ [ 'palm', 0.86 ], [ 'olive', 0.14 ] ] },
+			{ line: [ 34.0905, - 118.3920, 34.0903, - 118.3850, 34.0953, - 118.3680, 34.0980, - 118.3560, 34.0980, - 118.3090 ], reach: 24, street: [ [ 'palm', 0.8 ], [ 'oak', 0.2 ] ] },
+			{ line: [ 34.0660, - 118.3995, 34.0750, - 118.4060, 34.0830, - 118.4130 ], reach: 28, street: [ [ 'palm', 1 ] ] },
+			{ line: [ 34.0660, - 118.4010, 34.0725, - 118.4050 ], reach: 24, street: [ [ 'palm', 0.7 ], [ 'olive', 0.3 ] ] },
+			{ line: [ 34.0060, - 118.4900, 34.0270, - 118.5120 ], reach: 60, street: [ [ 'palm', 0.95 ], [ 'umbrella', 0.05 ] ] },
+			{ line: [ 33.9780, - 118.4660, 34.0060, - 118.4890 ], reach: 90, street: [ [ 'palm', 1 ] ] },
+			{ line: [ 34.0500, - 118.2600, 34.0580, - 118.2780, 34.0618, - 118.3000, 34.0622, - 118.3600, 34.0670, - 118.4000 ], reach: 26, street: [ [ 'palm', 0.8 ], [ 'jacaranda', 0.2 ] ] },
+			// (Broadway: small ones, so that its theatres' signs show.)
+			{ line: [ 34.0545, - 118.2445, 34.0380, - 118.2570 ], reach: 18, street: [ [ 'olive', 0.8 ], [ 'palm', 0.2 ] ] },
+		],
+		ground: { yard: 0x9aa062, green: 0x83a052, forest: 0x6a6a40, scrub: 0x85794a, meadow: 0xa08a58, dry: 0.75 },
+	};
+	// Las Vegas: date and fan palms down the Strip, small desert trees (mesquites, acacias: olives here) everywhere else, pines round the golf; yards of gravel.
+	if ( regionAt( lat, lon ) === 'vegas' ) return {
+		name: 'Las Vegas',
+		street: [ [ 'palm', 0.36 ], [ 'olive', 0.44 ], [ 'umbrella', 0.12 ], [ 'cypress', 0.08 ] ],
+		park: [ [ 'umbrella', 0.34 ], [ 'olive', 0.3 ], [ 'palm', 0.26 ], [ 'cypress', 0.1 ] ],
+		forest: [ [ 'olive', 0.7 ], [ 'umbrella', 0.3 ] ],
+		each: { park: 620, forest: 420, shrub: 60 }, forests: [], gap: 19, bare: 0.4, small: 0.7, under: 0.12, short: 0.7,
+		avenues: [
+			{ line: [ 36.0800, - 115.1728, 36.1290, - 115.1660, 36.1500, - 115.1535 ], reach: 60, street: [ [ 'palm', 0.6 ], [ 'coconut', 0.4 ] ] },
+			{ line: [ 36.1712, - 115.1465, 36.1660, - 115.1360 ], reach: 24, street: [ [ 'palm', 1 ] ] },
+		],
+		ground: { yard: 0xb39f7c, green: 0x86a050, forest: 0xa0906c, scrub: 0xa8956f, meadow: 0xb09c76, dry: 1 },
+	};
 	// Mumbai: rain trees and banyans over the older streets, coconut palms along the sea, ashokas by the gates; dusty ground.
 	if ( regionAt( lat, lon ) === 'mumbai' ) return {
 		name: 'Mumbai',
