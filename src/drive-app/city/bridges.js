@@ -271,7 +271,7 @@ export function* bridgeParts( city, at, { under = () => false, built = () => fal
 
 		yield;
 		const dir = new Vector2( ...span.dir ), iron = 0x22282a, glow = 0xf4ecd2;
-		for ( const [ e, n, y ] of riverPiers( span ).lamps ) {
+		for ( const [ e, n, y ] of riverPiers( span, city.region ).lamps ) {
 
 			solid.box( e, n, y, y + 0.5, dir, 0.26, 0.26, iron );
 			solid.shell( e, n, y + 0.5, y + 3.6, 0.09, 0.06, iron, 6 );

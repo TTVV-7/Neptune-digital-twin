@@ -2,6 +2,7 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
 import { CABINETS, NAME_SIGNS, nameSpot } from './kerb-kit.js';
+import { carless } from './regions.js';
 import { KERBS, hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -74,6 +75,8 @@ const KERB = {
 	rome: { letterbox: 0.03, planterbox: 0.07, paypost: 0.03, cabinet: 0.02, recycle: 0.02 },
 	// (And London's: london-plan.js.)
 	london: { planterbox: 0.03, paypost: 0.03, cabinet: 0.03, recycle: 0.015 },
+	// (Where there are no cars: Venice.)
+	carless: { bin: 0.06, planterbox: 0.05, bench: 0.06, mapboard: 0.015 },
 	any: { bin: 0.07, kerbpost: 0.1, letterbox: 0.015, planterbox: 0.08, bench: 0.07, bikehoops: 0.05, newsstand: 0.012, cabinet: 0.03, paypost: 0.03, mapboard: 0.015 },
 };
 // How deep a sidewalk the big ones need (m from the kerb to a wall), and how far in from it they stand.
@@ -89,7 +92,7 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
-	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rome = city.region === 'rome', rules = york ? KERB.york : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
+	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rome = city.region === 'rome', rules = york ? KERB.york : carless( city.region ) ? KERB.carless : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );
 	// (Australia and New Zealand go by Britain's rules, but for its phone boxes.)
 	const south = ( city.origin?.[ 0 ] ?? 0 ) < 0;
 	const streets = city.roads.filter( road => road[ 2 ] !== 'path' );

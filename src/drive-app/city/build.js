@@ -1020,14 +1020,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			const k = end * 2;
 			if ( joins.get( `${ line[ k ] },${ line[ k + 1 ] }` ) !== 1 || clear[ end ] <= 0 || clear[ end ] > ( graded ? 1 : 9 ) ) continue;
 			const reach = Math.max( 10, clear[ end ] * 8 );
-			const step = end ? - 1 : 1;
+			const step = end ? - 1 : 1, over = clear[ end ];
 			let along = 0;
 			for ( let i = end; i >= 0 && i < p.length && along < reach; i += step ) {
 
 				if ( i !== end ) along += p[ i ].distanceTo( p[ i - step ] );
 				if ( along >= reach ) break;
 				const t = along / reach;
-				clear[ i ] = Math.min( clear[ i ], Math.max( clear[ i ], 0 ) * t * t * ( 3 - 2 * t ) );
+				// (One worked out from the ground gives up only what it's over by at its end: over a canal it would dip to the water.)
+				clear[ i ] = graded ? Math.max( 0, clear[ i ] - over * ( 1 - t * t * ( 3 - 2 * t ) ) ) : Math.min( clear[ i ], Math.max( clear[ i ], 0 ) * t * t * ( 3 - 2 * t ) );
 				level[ i ] = at( p[ i ].x, p[ i ].y ) + clear[ i ];
 
 			}

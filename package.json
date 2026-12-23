@@ -158,6 +158,7 @@
     "test:city-london": "node --test scripts/test-city-london.mjs",
     "test:city-sydney": "node --test scripts/test-city-sydney.mjs",
     "test:city-rome": "node --test scripts/test-city-rome.mjs",
+    "test:city-europe": "node --test scripts/test-city-europe.mjs",
     "test:city-river-bridges": "node --test scripts/test-city-river-bridges.mjs",
     "test:city-bridges": "node --test scripts/test-city-bridges.mjs",
     "test:city-highways": "node --test scripts/test-city-highways.mjs",

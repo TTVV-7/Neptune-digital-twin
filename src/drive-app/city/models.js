@@ -11,7 +11,7 @@ const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
 import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
-import { european } from './regions.js';
+import { carless, european } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
 import { PARKED_IN, parkingSides } from './kerbside.js';
@@ -278,7 +278,7 @@ export function kerbStand( { width, length }, along, taken, postsBy = null ) {
 export function buildModels( models, extras, at, footprints, { skip = null, roadsNear = () => false, nearestRoad = () => null, onWalk = null, postsBy = null, roads = [], stops = null, carCells = [], lanes = [], packed = false, city = null, dx = 0, dy = 0 } = {} ) {
 
 	const { kinds } = models, hand = drivesOn( city?.origin );
-	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region );
+	const parkedAt = ( e, n ) => parkedAs( e, n, city?.region ), nobody = carless( city?.region );
 	const group = new Group();
 	group.name = 'models';
 	const close = { value: new Vector3( 0, 0, 0 ) };
@@ -535,7 +535,7 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 
 			// (Where the city says what runs along it, in the strips kept for them: street-section.js.)
 			const strip = kerbs?.find( one => Math.sign( middleOf( one ) ) === side ), out = strip ? middleOf( strip ) : side * ( width / 2 - PARKED_IN );
-			if ( kerbs ? strip : street && parks.includes( side ) ) {
+			if ( kerbs ? strip : street && parks.includes( side ) && ! nobody ) {
 
 				// A few cars parked along a residential street, in ones and twos with long gaps, tight to
 				// the kerb: the lanes are for driving.

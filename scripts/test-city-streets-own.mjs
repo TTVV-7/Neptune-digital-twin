@@ -35,7 +35,7 @@ test( 'every city named is a region, and every lamp named is one there is', () =
 
 test( 'a lamp post stands on the ground, no taller than a real one, its light where it says', () => {
 
-	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook', 'lamp_dome', 'lamp_dome_red', 'lamp_lantern' ] ) {
+	for ( const name of [ 'lamp_banner', 'lamp_globes', 'lamp_dragon', 'lamp_acorn', 'lamp_cobra', 'lamp_crook', 'lamp_dome', 'lamp_dome_red', 'lamp_lantern', 'lamp_crown', 'lamp_gracia', 'lamp_venice', 'lamp_berlin', 'lamp_three' ] ) {
 
 		const { geometry } = lampParts( name )[ 0 ];
 		geometry.computeBoundingBox();

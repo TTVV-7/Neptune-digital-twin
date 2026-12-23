@@ -8,8 +8,10 @@
 // far off (m) a drive to see it begins, where `reach` doesn't say (one much taller, or wider, than most).
 // stand: [ x, z ] or [ x, z, to x, to z ], m along its heading and to the right of that: where a drive to see it
 // begins, and the spot it faces (its middle, if not said), for one with a view of it that everybody knows.
-// deck: [ how far either way from its middle (m) it carries the road, how high over the water ], for a bridge: the road there is level,
+// deck: [ how far either way from its middle (m) it carries the road, how high over the water, how far to either side is its own (12 m
+// if not said), how high at the end behind it and the end before it (as high as in the middle) ], for a bridge: the road there runs so,
 // and everything beside it is the model's (place.js's layAcross).
+// way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // flat: the ground in its `clear` is made level. open: no trees within this many metres of the line between that spot and it.
 // Add one here and its builder in icons.js, or its model's file to landmarks.js's ICONS.
 export const ICON_PLACES = [
@@ -100,7 +102,7 @@ export const ICON_PLACES = [
 	{ id: 'sydney-town-hall', lat: - 33.873209, lon: 151.206177, far: 120, reach: 50, heading: 6.5, size: [ 58, 98 ], clear: [ - 29, - 49, 29, 49 ], stand: [ 32, 130 ] },
 	{ id: 'st-marys-cathedral', lat: - 33.871243, lon: 151.213406, far: 150, reach: 56, heading: 6.5, size: [ 110, 52 ], clear: [ - 55, - 27, 55, 27 ], stand: [ - 285, 120 ] },
 	// Rome's (scripts/blender/rome.py, but the Colosseum, which is icons.py's).
-	{ id: 'colosseum', lat: 41.890257, lon: 12.492357, reach: 98, heading: 113.8 },
+	{ id: 'colosseum', lat: 41.890257, lon: 12.492357, reach: 98, heading: 113.8, stand: [ - 134, 18 ] },
 	{ id: 'st-peters', lat: 41.90220, lon: 12.453714, reach: 105, heading: 90, size: [ 246, 164 ], clear: [ - 114, - 84, 112, 84 ], flat: true, stand: [ 390, - 7 ] },
 	{ id: 'st-peters-square', lat: 41.90224, lon: 12.457259, reach: 100, heading: 90, size: [ 176, 236 ], clear: [ - 92, - 122, 90, 122 ], most: 5200, flat: true, stand: [ 152, - 8 ] },
 	{ id: 'rome-pantheon', lat: 41.898629, lon: 12.476829, reach: 42, heading: 356, size: [ 88, 64 ], clear: [ - 40, - 32, 46, 32 ], stand: [ 91, - 13 ], open: 11 },
@@ -116,19 +118,19 @@ export const ICON_PLACES = [
 	{ id: 'lateran', lat: 41.885727, lon: 12.505623, reach: 70, heading: 77, size: [ 152, 118 ], clear: [ - 77, - 62, 77, 62 ], stand: [ 166, - 12 ] },
 	{ id: 'pyramid-of-cestius', lat: 41.876449, lon: 12.480853, reach: 17, heading: 24.5, size: [ 32, 32 ], clear: [ - 17, - 17, 17, 17 ], stand: [ - 134, 43 ] },
 	// Barcelona (models: scripts/blender/europe.py and europe_south.py).
-	{ id: 'sagrada-familia', lat: 41.403569, lon: 2.174342, reach: 54, heading: 45, size: [ 84, 108 ], clear: [ - 46, - 56, 44, 56 ], stand: [ 289, - 274 ] },
+	{ id: 'sagrada-familia', lat: 41.403569, lon: 2.174342, reach: 54, heading: 45, size: [ 84, 108 ], clear: [ - 46, - 56, 44, 56 ], stand: [ 190, - 173 ], open: 13 },
 	{ id: 'arc-de-triomf', lat: 41.39104, lon: 2.180646, reach: 14, heading: 45, size: [ 28, 13 ], clear: [ - 15, - 8, 15, 8 ], stand: [ 1, 78 ] },
 	{ id: 'torre-glories', lat: 41.403516, lon: 2.189521, reach: 20, heading: 0, size: [ 40, 40 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 309, 310 ] },
-	{ id: 'casa-batllo', lat: 41.39153, lon: 2.16475, reach: 26, heading: 45.5, size: [ 53, 15 ], clear: [ - 28, - 8, 28, 8 ], stand: [ 108, - 38 ] },
-	{ id: 'casa-mila', lat: 41.395375, lon: 2.161881, reach: 29, heading: 46.5, size: [ 58, 35 ], clear: [ - 31, - 19, 31, 19 ], stand: [ - 110, 32 ] },
+	{ id: 'casa-batllo', lat: 41.39153, lon: 2.16475, reach: 26, heading: 45.5, size: [ 53, 15 ], clear: [ - 28, - 8, 28, 8 ], stand: [ 74, - 6, 20, 0 ], open: 14 },
+	{ id: 'casa-mila', lat: 41.395375, lon: 2.161881, reach: 29, heading: 46.5, size: [ 58, 35 ], clear: [ - 31, - 19, 31, 19 ], stand: [ - 110, 32 ], open: 10 },
 	{ id: 'columbus-monument', lat: 41.375801, lon: 2.177774, reach: 14, heading: 18.5, size: [ 28, 28 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 115, - 133 ] },
 	// Berlin (europe.py, europe_south.py).
 	{ id: 'brandenburg-gate', lat: 52.516275, lon: 13.377703, reach: 17, heading: 83.5, size: [ 13, 34 ], clear: [ - 8, - 18, 8, 18 ], stand: [ 84, 14 ] },
-	{ id: 'berlin-tv-tower', lat: 52.520819, lon: 13.409423, reach: 17, heading: 0, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], most: 3000, stand: [ 299, - 460 ] },
-	{ id: 'reichstag', lat: 52.518595, lon: 13.376101, reach: 69, heading: 0, size: [ 138, 104 ], clear: [ - 60, - 45, 60, 45 ], stand: [ - 87, - 79 ] },
-	{ id: 'berliner-dom', lat: 52.519099, lon: 13.401084, reach: 44, heading: 60.5, size: [ 75, 88 ], clear: [ - 40, - 45, 40, 45 ], stand: [ - 239, - 70 ] },
+	{ id: 'berlin-tv-tower', lat: 52.520819, lon: 13.409423, reach: 17, heading: 0, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], most: 3000, stand: [ - 461, 79 ], open: 10 },
+	{ id: 'reichstag', lat: 52.518595, lon: 13.376101, reach: 69, heading: 0, size: [ 138, 104 ], clear: [ - 60, - 45, 60, 45 ], stand: [ - 152, 70 ], open: 12 },
+	{ id: 'berliner-dom', lat: 52.519099, lon: 13.401084, reach: 44, heading: 60.5, size: [ 75, 88 ], clear: [ - 40, - 45, 40, 45 ], stand: [ 91, - 215 ], open: 14 },
 	// Vienna and Amsterdam (europe_more.py).
-	{ id: 'stephansdom', lat: 48.208463, lon: 16.373191, reach: 55, heading: 35.5, size: [ 72, 110 ], clear: [ - 38, - 56, 38, 56 ], stand: [ - 118, - 66, - 10, - 14 ] },
+	{ id: 'stephansdom', lat: 48.208463, lon: 16.373191, reach: 55, heading: 35.5, size: [ 72, 110 ], clear: [ - 38, - 56, 38, 56 ], stand: [ - 124, - 101, - 10, - 20 ] },
 	{ id: 'karlskirche', lat: 48.198276, lon: 16.371884, reach: 34, heading: 63, size: [ 67, 64 ], clear: [ - 32, - 32, 32, 32 ], stand: [ 5, - 169 ], open: 14 },
 	{ id: 'westerkerk', lat: 52.374563, lon: 4.883912, reach: 30, heading: 3, size: [ 44, 61 ], clear: [ - 23, - 32, 16, 31 ], stand: [ - 107, 185 ] },
 	{ id: 'rijksmuseum', lat: 52.359865, lon: 4.885065, reach: 69, heading: 39.5, size: [ 121, 138 ], clear: [ - 30, - 40, 30, 40 ], stand: [ 167, - 24 ] },
@@ -153,18 +155,33 @@ export const ICON_PLACES = [
 	// More of them (europe_west.py).
 	{ id: 'san-marco', lat: 45.434573, lon: 12.339884, reach: 46, heading: 73, size: [ 92, 64 ], clear: [ - 46, - 27, 30, 33 ], stand: [ - 150, 0 ] },
 	{ id: 'doges-palace', lat: 45.434211, lon: 12.340244, reach: 74, heading: 76.5, size: [ 79, 148 ], clear: [ - 40, - 74, 41, 74 ], stand: [ - 67, - 5, - 34, 36 ] },
-	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 30, - 79 ] },
+	{ id: 'monte-carlo-casino', lat: 43.739236, lon: 7.428466, reach: 64, heading: 37, size: [ 128, 62 ], clear: [ - 66, - 32, 66, 32 ], stand: [ - 30, - 79 ], open: 24 },
 	{ id: 'st-stephens-basilica', lat: 47.500814, lon: 19.054025, reach: 46, heading: 81, size: [ 90, 62 ], clear: [ - 45, - 32, 46, 32 ], stand: [ - 189, - 2 ] },
 	{ id: 'vienna-opera', lat: 48.203248, lon: 16.369108, reach: 61, heading: 18.5, size: [ 122, 100 ], clear: [ - 61, - 50, 61, 50 ], stand: [ - 95, 62 ] },
-	{ id: 'riesenrad', lat: 48.216682, lon: 16.395865, reach: 36, heading: 12.5, size: [ 74, 30 ], clear: [ - 34, - 16, 40, 20 ], stand: [ - 34, - 270 ] },
-	{ id: 'metropolis-madrid', lat: 40.418826, lon: - 3.697487, reach: 22, heading: 66.5, size: [ 43, 30 ], clear: [ - 22, - 15, 22, 15 ], stand: [ 119, 36 ] },
+	{ id: 'riesenrad', lat: 48.216682, lon: 16.395865, reach: 36, heading: 12.5, size: [ 74, 30 ], clear: [ - 34, - 16, 40, 20 ], stand: [ 77, - 155 ], open: 20 },
+	{ id: 'metropolis-madrid', lat: 40.418826, lon: - 3.697487, reach: 22, heading: 66.5, size: [ 43, 30 ], clear: [ - 22, - 15, 22, 15 ], stand: [ 119, 36 ], open: 14 },
 	{ id: 'santa-justa-lift', lat: 38.712118, lon: - 9.139376, reach: 28, heading: 254, size: [ 56, 12 ], clear: [ - 9, - 6, 9, 6 ], stand: [ - 93, 2 ] },
 	{ id: 'dancing-house', lat: 50.075422, lon: 14.414168, reach: 19, heading: 89, size: [ 22, 38 ], clear: [ - 12, - 19, 12, 19 ], stand: [ 2, - 98 ] },
-	{ id: 'st-vitus', lat: 50.090848, lon: 14.400597, reach: 64, heading: 69.5, size: [ 128, 58 ], clear: [ - 64, - 31, 62, 29 ], stand: [ - 130, - 139 ] },
+	{ id: 'st-vitus', lat: 50.090848, lon: 14.400597, reach: 64, heading: 69.5, size: [ 128, 58 ], clear: [ - 64, - 31, 62, 29 ], stand: [ 201, - 336 ], open: 18 },
 	{ id: 'amsterdam-centraal', lat: 52.378837, lon: 4.901166, reach: 185, heading: 30, size: [ 184, 370 ], clear: [ - 93, - 190, 93, 180 ], stand: [ - 163, - 48 ], most: 45000 },
 	{ id: 'dam-palace', lat: 52.373145, lon: 4.891335, reach: 41, heading: 1.5, size: [ 82, 68 ], clear: [ - 41, - 35, 41, 35 ], stand: [ - 51, 139 ] },
 	{ id: 'siegessaeule', lat: 52.514543, lon: 13.350119, reach: 15, heading: 265, size: [ 30, 30 ], clear: [ - 16, - 16, 16, 16 ], stand: [ 232, - 6 ] },
+	// Its bridges (europe_bridges.py).
+	{ id: 'chain-bridge', lat: 47.498976, lon: 19.043668, far: 220, reach: 30, heading: 74.1, size: [ 372, 28 ], clear: [ - 186, - 13, 186, 13 ], stand: [ - 206, 2, 0, 2 ], deck: [ 180, 12.4, 14, 11.8, 9.9 ] },
+	{ id: 'liberty-bridge', lat: 47.485721, lon: 19.054901, far: 200, reach: 30, heading: 52.8, size: [ 306, 42 ], clear: [ - 154, - 20, 154, 20 ], stand: [ 186, - 4, 0, - 4 ], deck: [ 150, 14, 15, 11.6, 11.3 ] },
+	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
+	// (Seen from the next one down the river, Santa Trinita.)
+	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 46, - 135, 0, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
+	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 4 ], deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
+	{ id: 'magere-brug', lat: 52.363582, lon: 4.902357, far: 90, reach: 16, heading: 72.8, size: [ 78, 8 ], clear: [ - 38, - 5, 38, 5 ], stand: [ - 68, 0 ], open: 10, deck: [ 38, 4.2, 6, 1.8, 1.8 ], way: 4.8 },
 ];
+
+// How high a bridge's road runs over the water, s m along from its middle (`deck`): from one end's height to the other's, humped to its own in the middle.
+export function deckLevel( [ reach, high, , from = high, to = high ] ) {
+
+	return s => { const t = Math.min( 1, Math.max( 0, ( s + reach ) / ( 2 * reach ) ) ); return from + ( to - from ) * t + ( high - ( from + to ) / 2 ) * 4 * t * ( 1 - t ); };
+
+}
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.
 export function ownAxes( icon, dx, dy ) {

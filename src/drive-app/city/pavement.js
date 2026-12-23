@@ -371,6 +371,30 @@ export function groundLook( ground, names, roads, built ) {
 
 	}
 
+	// Along a river's walls (shore.js) a town is paved to the edge: there's nothing built on the water to say it's one.
+	if ( ground.walled ) {
+
+		const sea = names.indexOf( 'sea' ), land = names.indexOf( 'land' );
+		for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
+
+			const i = r * columns + c;
+			if ( kinds[ i ] !== sea && kinds[ i ] !== land ) continue;
+			const far = kinds[ i ] === sea ? 1 : 3;
+			let shore = false, town = 0;
+			for ( let y = Math.max( 0, r - far ); y <= Math.min( rows - 1, r + far ); y ++ ) for ( let x = Math.max( 0, c - far ); x <= Math.min( columns - 1, c + far ); x ++ ) {
+
+				const k = y * columns + x;
+				if ( kinds[ k ] === sea ) shore = true; else if ( kinds[ k ] === land ) town = Math.max( town, built.paving[ k ] );
+
+			}
+
+			if ( ! shore || ! town ) continue;
+			for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = kinds[ i ] === sea ? 0 : splat[ i * 4 + k ] * Math.min( 1, Math.max( 0, 1 - town * 2.5 ) );
+
+		}
+
+	}
+
 	// The way the nearest street runs, within 60 m.
 	for ( const [ line, width, kind, , , , bored ] of roads ) {
 

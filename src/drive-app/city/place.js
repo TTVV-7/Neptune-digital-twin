@@ -1,6 +1,6 @@
 import { CLEAR, deckHeights, dense } from './decks.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
-import { ICON_PLACES, ownAxes, partOf, standOf, viewOf } from './icon-places.js';
+import { ICON_PLACES, deckLevel, ownAxes, partOf, standOf, viewOf } from './icon-places.js';
 import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
@@ -36,6 +36,7 @@ const BUCKET = 'https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com
 const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 export const PLACE_CREDIT = 'Map data © OpenStreetMap contributors, Overture Maps Foundation (ODbL, CDLA) · Elevation: Mapzen Terrain Tiles (SRTM, NED and others)';
 const KINDS = [ 'land', 'sea', 'green', 'sand', 'lake', 'forest', 'scrub', 'meadow', 'crop', 'rock', 'snow', 'tundra', 'marsh', 'bare', 'frost' ];
+const FLOWS = /^(canal|river|water)$/;
 const LAND = 0, SEA = 1, GREEN = 2, SAND = 3, LAKE = 4, FOREST = 5, SCRUB = 6, MEADOW = 7, CROP = 8, ROCK = 9, SNOW = 10, TUNDRA = 11, MARSH = 12, BARE = 13, FROST = 14;
 // The open map's land cover (its `land_cover` layer, read from satellite pictures: what grows on
 // the ground where nobody has drawn a park or a wood), as the ground's kinds.
@@ -1321,7 +1322,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( type !== 2 || p.subtype !== 'road' ) continue;
 		const kind = p.class ?? 'unknown';
-		const path = PATHS[ kind ];
+		let path = PATHS[ kind ];
 		const link = ! path && /is_link/.test( p.road_flags ?? '' ) && LINKS[ kind ], highway = kind !== 'motorway' ? 0 : link ? SLIP : HIGHWAY;
 		let width = path ?? ( part_?.wide && ! link && ! onlyOneWay( p ) && part_.wide.find( ( [ name ] ) => name.test( nameOf( p ) ) )?.[ 1 ] || ROADS[ kind ] && ( link || ( highway ? highwayWidth( lat, lon ) : ROADS[ kind ] ) ) );
 		if ( ! width ) continue;
@@ -1334,7 +1335,22 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A footway along one of those, or high up between its towers: the model has it.)
-		if ( bridge && path && spans.some( icon => line.every( q => { const [ x, z ] = ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ); return Math.abs( x ) < icon.deck[ 0 ] && Math.abs( z ) < 12; } ) ) ) continue;
+		const off = ( icon, q ) => { const [ x, z ] = ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ); return Math.abs( x ) >= icon.deck[ 0 ] + ( icon.deck[ 3 ] ? 4 : 0 ) || Math.abs( z ) >= ( icon.deck[ 2 ] ?? 12 ); };
+		// (A bridge's arcade's a tunnel to the map too: Berlin's Oberbaum.)
+		const over = path && ( bridge || flags?.bridge );
+		const on = over ? spans.find( icon => ! line.some( q => off( icon, q ) ) ) : null;
+		// (Only what goes on past its ends, of a longer one.)
+		const part = over && ! on ? spans.find( icon => icon.deck[ 3 ] && densify( line, 5 ).filter( q => ! off( icon, q ) ).length > 3 ) : null;
+		if ( part ) {
+
+			let run = [];
+			for ( const q of [ ...densify( line, 5 ), null ] ) if ( q && off( part, q ) ) run.push( q ); else { if ( run.length > 1 ) segments.push( [ type, run, p, flags ] ); run = []; }
+			continue;
+
+		}
+
+		if ( on && ! on.way ) continue;
+		if ( on ) { path = undefined; width = on.way; }
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
 		if ( p.subclass === 'crosswalk' ) for ( const piece of clipLine( line, - half, - half, half, half ) ) crosswalks.push( dm( piece ) );
 		if ( p.subclass === 'sidewalk' || p.subclass === 'crosswalk' || p.subclass === 'cycle_crossing' ) continue;
@@ -1490,7 +1506,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// (An island is a hole in its river: Notre-Dame's stands in the Seine's, not under it.)
 	// (But a city river's smallest are its bridges' piers, which river-bridges.js builds.)
 	const islands = part_?.bank ? holes => holes.filter( hole => Math.abs( area2( hole ) ) > 700 ) : holes => holes;
-	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) { const land = islands( holes ); paint( ring, LAKE, kinds, land ); outlines.push( ring, ...land ); }
+	// (`canals`: a city at sea level, all whose canals are the sea's own water, however narrow.)
+	for ( const [ , ring, q, holes = [] ] of polygons( 'water', p => p.subtype !== 'ocean' && p.class !== 'swimming_pool' && p.class !== 'fountain' ) ) { const land = islands( holes ); paint( ring, part_?.canals && FLOWS.test( q.subtype ) ? SEA : LAKE, kinds, land ); outlines.push( ring, ...land ); }
 	for ( const [ , ring, , holes = [] ] of polygons( 'water', p => p.subtype === 'ocean' ) ) { const land = islands( holes ); paint( ring, SEA, kinds, land ); outlines.push( ring, ...land ); }
 	for ( const [ , ring ] of polygons( 'land', p => p.subtype === 'forest' ) ) paint( ring, 1, wood );
 	for ( const [ , ring ] of polygons( 'land_use', p => p.class === 'forest' ) ) paint( ring, 1, wood );
@@ -1658,6 +1675,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// for a real hill. (Not toward the square's edge, where the next one's water is out of sight: the two still meet.)
 	function embank( bank ) {
 
+		// (A city at sea level is flat: its streets are all as high as its walls.)
+		if ( part_.canals ) { for ( let i = 0; i < heights.length; i ++ ) if ( kinds[ i ] !== SEA ) heights[ i ] = bank; return; }
 		const n = heights.length, far = new Float32Array( n ).fill( 1e5 ), a = spacing, b = spacing * 1.414;
 		for ( let i = 0; i < n; i ++ ) if ( kinds[ i ] === SEA ) far[ i ] = 0;
 		const from = ( i, j, d ) => { if ( far[ j ] + d < far[ i ] ) far[ i ] = far[ j ] + d; };
@@ -1716,7 +1735,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// lays each street level across). Bridges, tunnels and footpaths are left as they are.
 	function grade() {
 
-		const before = heights.slice(), target = new Float32Array( heights.length ), near = new Float32Array( heights.length ).fill( Infinity ), wide = new Float32Array( heights.length );
+		// (Between a river's walls the water's bed is no part of the ground: a street along the quay doesn't lean down to it.)
+		const before = part_?.bank ? heights.map( ( h, i ) => kinds[ i ] === SEA ? part_.bank : h ) : heights.slice(), target = new Float32Array( heights.length ), near = new Float32Array( heights.length ).fill( Infinity ), wide = new Float32Array( heights.length );
 		const ground = ( x, y ) => {
 
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
@@ -1880,10 +1900,21 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const within = ( x, y ) => Math.abs( x ) <= half && Math.abs( y ) <= half;
 		const lie = ( x, y ) => {
 
+			// (Flat: embank().)
+			if ( part_?.canals ) return part_.bank;
 			if ( ! within( x, y ) ) return elevation.at( ...unproject( x, y ) ) - moved[ cell( x, y ) ];
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
-			const top = heights[ i ] + ( heights[ i + 1 ] - heights[ i ] ) * fc, low = heights[ i + columns ] + ( heights[ i + columns + 1 ] - heights[ i + columns ] ) * fc;
+			const four = [ i, i + 1, i + columns, i + columns + 1 ], high = four.map( k => heights[ k ] );
+			// (By a river's wall the ground goes on level to it, not down to the water's bed.)
+			if ( part_?.bank ) {
+
+				const dry = four.filter( k => kinds[ k ] !== SEA );
+				if ( dry.length && dry.length < 4 ) { const mean = dry.reduce( ( sum, k ) => sum + heights[ k ], 0 ) / dry.length; four.forEach( ( k, n ) => { if ( kinds[ k ] === SEA ) high[ n ] = mean; } ); }
+
+			}
+
+			const top = high[ 0 ] + ( high[ 1 ] - high[ 0 ] ) * fc, low = high[ 2 ] + ( high[ 3 ] - high[ 2 ] ) * fc;
 			return top + ( low - top ) * fr;
 
 		};
@@ -1996,6 +2027,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		const ground = ( x, y ) => {
 
+			if ( part_?.canals ) return part_.bank;
 			const c = Math.min( Math.max( ( x + half ) / spacing, 0 ), columns - 1.001 ), r = Math.min( Math.max( ( half - y ) / spacing, 0 ), rows - 1.001 );
 			const c0 = Math.floor( c ), r0 = Math.floor( r ), fc = c - c0, fr = r - r0, i = r0 * columns + c0;
 			const top = heights[ i ] + ( heights[ i + 1 ] - heights[ i ] ) * fc, low = heights[ i + columns ] + ( heights[ i + columns + 1 ] - heights[ i + columns ] ) * fc;
@@ -2187,7 +2219,26 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// A road's deck parted where it comes on to something that carries it and where it leaves that ( from and to, in m
 	// along: how far along a spot, in dm, is ): between them it runs at `level( m along )`, its sides and railings left to
 	// what carries it, and it's brought to its own height within 35 m of either end. => the pieces between, by index.
+	function lengthOf( line ) { let sum = 0; for ( let i = 2; i < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ); return sum; }
+
 	function partDeck( k, along, from, to, level ) {
+
+		// (A little bridge humps over its canal in more steps than the map has points for.)
+		if ( part_?.hump ) {
+
+			const [ line, , , deck ] = roads[ k ], more = [ line[ 0 ], line[ 1 ] ], high = [ deck[ 0 ] ];
+			for ( let i = 1; i < deck.length; i ++ ) {
+
+				const [ x0, y0, x1, y1 ] = line.slice( i * 2 - 2, i * 2 + 2 ), n = Math.max( 1, Math.min( 60, Math.ceil( Math.hypot( x1 - x0, y1 - y0 ) / 28 ) ) );
+				for ( let j = 1; j <= n; j ++ ) { more.push( Math.round( x0 + ( x1 - x0 ) * j / n ), Math.round( y0 + ( y1 - y0 ) * j / n ) ); high.push( Math.round( deck[ i - 1 ] + ( deck[ i ] - deck[ i - 1 ] ) * j / n ) ); }
+
+			}
+
+			const paint = lanes[ line.slice( 0, 4 ).join() ];
+			if ( paint ) lanes[ more.slice( 0, 4 ).join() ] = paint;
+			roads[ k ] = Object.assign( [ ...roads[ k ] ], { 0: more, 3: high } );
+
+		}
 
 		const road = roads[ k ], [ line, width, cls, deck ] = road, at = deck.map( ( _, i ) => along( line[ i * 2 ], line[ i * 2 + 1 ] ) );
 		const within = s => s >= from && s <= to, parts = [ { line: [], deck: [], on: within( at[ 0 ] ) } ], on = [];
@@ -2208,12 +2259,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			last.deck.push( Math.round( high + ( deck[ i ] - high ) * t ) );
 
 		} );
-		const paint = lanes[ line.slice( 0, 4 ).join() ], kept = parts.filter( part => part.line.length > 2 );
+		const paint = lanes[ line.slice( 0, 4 ).join() ], kept = parts.filter( part => part.line.length > 2 && ( part.on || lengthOf( part.line ) > 5 ) );
 		kept.forEach( ( part, i ) => {
 
 			const index = i ? roads.length : k;
 			if ( i && decked.includes( k ) ) { decked.push( index ); deckNames.set( index, deckNames.get( k ) ); }
-			roads[ index ] = [ part.line, width, cls, part.deck, ...( part.on ? [ 2 ] : road.slice( 4 ) ) ];
+			// (A few metres left over on the bank: the street there, with no railings of its own; a footway's not worth having.)
+			const short = ! part.on && lengthOf( part.line ) < 120;
+			roads[ index ] = [ part.line, width, cls, part.deck, ...( part.on || short ? [ 2 ] : road.slice( 4 ) ) ];
+			if ( short && cls === 'path' ) gone.add( roads[ index ] );
 			if ( paint ) lanes[ part.line.slice( 0, 4 ).join() ] = paint;
 			if ( part.on ) on.push( index );
 
@@ -2225,13 +2279,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// The road over a bridge that's a landmark with a model of its own (icon-places.js's `deck`).
 	function layAcross( icon ) {
 
-		const [ reach, high ] = icon.deck, own = ( x, y ) => ownAxes( icon, x / 10 - icon.e, y / 10 - icon.n );
+		const [ reach, , side = 12 ] = icon.deck, level = deckLevel( icon.deck ), own = ( x, y ) => ownAxes( icon, x / 10 - icon.e, y / 10 - icon.n );
 		for ( let k = 0, many = roads.length; k < many; k ++ ) {
 
 			const [ line, , cls, deck ] = roads[ k ];
 			if ( ! deck || cls === 'path' ) continue;
 			const at = deck.map( ( _, i ) => own( line[ i * 2 ], line[ i * 2 + 1 ] ) );
-			if ( at.every( ( [ x, z ] ) => Math.abs( z ) < 12 || Math.abs( x ) > reach ) && at.some( ( [ x, z ] ) => Math.abs( z ) < 12 && Math.abs( x ) < reach + 35 ) ) partDeck( k, ( x, y ) => own( x, y )[ 0 ], - reach, reach, () => high );
+			if ( at.every( ( [ x, z ] ) => Math.abs( z ) < side || Math.abs( x ) > reach ) && at.some( ( [ x, z ] ) => Math.abs( z ) < side && Math.abs( x ) < reach + 35 ) ) partDeck( k, ( x, y ) => own( x, y )[ 0 ], - reach, reach, level );
 
 		}
 
@@ -2242,13 +2296,15 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		const { wet } = groundOf(), list = decked.filter( k => roads[ k ][ 3 ] && roads[ k ][ 4 ] !== 2 );
 		const spans = riverSpans( list.map( k => { const [ line, width, cls, deck ] = roads[ k ]; return { points: deck.map( ( _, i ) => [ line[ i * 2 ] / 10, line[ i * 2 + 1 ] / 10 ] ), heights: deck.map( h => h / 10 ), width, path: cls === 'path', name: deckNames.get( k ) }; } ), wet );
-		return spans.map( ( { roads: over, paths, ...span } ) => {
+		return spans.map( ( { roads: over, paths, ...found } ) => {
+
+			const span = { ...found, ...part_.hump ? { hump: part_.hump } : {} };
 
 			const along = ( x, y ) => ( x / 10 - span.at[ 0 ] ) * span.dir[ 0 ] + ( y / 10 - span.at[ 1 ] ) * span.dir[ 1 ];
 			for ( const i of over ) partDeck( list[ i ], along, span.from, span.to, s => spanHeight( span, s ) );
 			// (Its footways are its own: what the map has of them stops at the banks.)
 			for ( const i of paths ) for ( const k of partDeck( list[ i ], along, span.from, span.to, s => spanHeight( span, s ) ) ) gone.add( roads[ k ] );
-			return { ...span, at: span.at.map( v => + v.toFixed( 2 ) ), dir: span.dir.map( v => + v.toFixed( 5 ) ), ...Object.fromEntries( [ 'from', 'to', 'left', 'right' ].map( key => [ key, + span[ key ].toFixed( 1 ) ] ) ), ends: span.ends.map( v => + v.toFixed( 2 ) ),
+			return { ...span, ...part_.footway ? { footway: part_.footway } : {}, at: span.at.map( v => + v.toFixed( 2 ) ), dir: span.dir.map( v => + v.toFixed( 5 ) ), ...Object.fromEntries( [ 'from', 'to', 'left', 'right' ].map( key => [ key, + span[ key ].toFixed( 1 ) ] ) ), ends: span.ends.map( v => + v.toFixed( 2 ) ),
 				// (Cut off by the square's edge there, not come to a bank.)
 				open: [ span.from, span.to ].map( s => Math.max( ...span.at.map( ( v, i ) => Math.abs( v + span.dir[ i ] * s ) ) ) > half - 2 ) };
 

@@ -43,7 +43,8 @@ const ICONS = [
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 	// Rome's (scripts/blender/rome.py).
 	'arch-of-constantine', 'arch-of-severus', 'arch-of-titus', 'castel-sant-angelo', 'lateran', 'marcus-aurelius-column', 'pyramid-of-cestius', 'rome-pantheon', 'santa-maria-maggiore', 'st-peters', 'st-peters-square', 'trajans-column', 'trevi-fountain', 'vittoriano',
-	// The rest of Europe's (scripts/blender/europe.py, europe_more.py, europe_south.py and europe_west.py).
+	// The rest of Europe's (scripts/blender/europe.py, europe_more.py, europe_south.py, europe_west.py and europe_bridges.py).
+	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
 	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera',
 	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
 ];

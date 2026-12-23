@@ -310,6 +310,19 @@ export const REGIONS = {
 	},
 };
 
+// Cities with a look of their own part of the world, and a river or canals between stone walls through the middle (`bank`, `even`, `clearance`: see London's).
+//   canals: at sea level, its canals the sea's own water; hump: how much higher (m) its little bridges are in the middle than at the banks; footway: how wide (m) the footways of its bridges are;
+//   carless: nobody drives there (but you).
+for ( const [ name, like, own ] of [
+	[ 'amsterdam', 'northsea', { canals: true, bank: 1.6, even: 60, clearance: 3.4, hump: 0.75, footway: 1.7 } ],
+	[ 'prague', 'central', { bank: 5, even: 60, clearance: 9 } ],
+	[ 'budapest', 'central', { bank: 6, even: 60, clearance: 13 } ],
+	[ 'vienna', 'central', { bank: 5, even: 60, clearance: 8 } ],
+	[ 'berlin', 'central', { bank: 3, even: 60, clearance: 6 } ],
+	[ 'florence', 'italy', { bank: 7, even: 60, clearance: 9.5 } ],
+	[ 'venice', 'italy', { canals: true, bank: 1, even: 60, clearance: 4.5, hump: 0.8, footway: 0.5, carless: true } ],
+] ) REGIONS[ name ] = { ...REGIONS[ like ], ...own };
+
 // Every style a part's buildings can come out as: what walls.js loads for it.
 export function regionStyles( name ) {
 
@@ -335,6 +348,13 @@ const CITIES = [
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
 	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
 	[ 'rome', [ [ 41.8975, 12.482, 9 ] ] ],
+	[ 'amsterdam', [ [ 52.37, 4.895, 8 ] ] ],
+	[ 'prague', [ [ 50.083, 14.425, 8 ] ] ],
+	[ 'budapest', [ [ 47.5, 19.05, 8 ] ] ],
+	[ 'vienna', [ [ 48.21, 16.37, 8 ] ] ],
+	[ 'berlin', [ [ 52.517, 13.38, 11 ] ] ],
+	[ 'florence', [ [ 43.771, 11.254, 4 ] ] ],
+	[ 'venice', [ [ 45.437, 12.333, 3.5 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],
@@ -541,5 +561,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|riviera)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice)$/;
+// Where nobody drives: no traffic, nothing parked, no meters or bollards.
+export const carless = region => !! REGIONS[ region ]?.carless;
 export const european = region => EUROPE.test( region ?? '' );
