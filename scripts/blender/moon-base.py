@@ -11,7 +11,7 @@ solar stand, the hauler's truck, the lander, the trade port's trolleys, the rock
 glows on a timer or flies (lamps, coils, the canister, the rocket's flame) stays the code's.
 
 Ids: greenhouse, helium, solar, drill, observatory, refinery, habitat, hauler, lander,
-mass-driver, dome-city, trade-port, launch.
+mass-driver, dome-city, trade-port, launch; life (the astronauts, base-life.js).
 """
 import math
 import os
@@ -19,7 +19,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from lib import apply_mods, bake_ao as _bake_ao, box, cylinder, export, g, lathe, mat, node, reset, tube
+from lib import apply_mods, bake_ao as _bake_ao, blob, box, cylinder, export, g, lathe, mat, node, reset, sphere, tube
 import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
@@ -270,95 +270,188 @@ def lit_at(i):
 
 
 def greenhouse():
+    # (Remade 2026-12-23: a real farm under glass. White ribs in big panes in place of a wire ball,
+    # tall crops in rows, planted towers and fruit trees lit from within, and the glow it makes.)
+    RIB = mat("rib", 0xf2f4f7, 0.38, 0.1, emit=0x7a4468, strength=0.35)
+    HULL = mat("hull", 0xdfe4ea, 0.42, 0.1)
+    TRIM = mat("trim", 0xff7a1f, 0.5, 0.1)
+    PANE = mat("pane", 0xd8f4ff, 0.04, 0.0, alpha=0.14)
+    SOIL = mat("soil", 0x4a2f1c, 1.0, emit=0x2a170c, strength=0.35)
+    LEAF = mat("leaf", 0x2f9a35, 0.7, emit=0x1c7a22, strength=1.0)
+    LEAF2 = mat("leaf2", 0x8fe04a, 0.7, emit=0x5fae24, strength=1.1)
+    LEAF3 = mat("leaf3", 0x1c6b3a, 0.75, emit=0x12552a, strength=0.9)
+    FLOWER = mat("flower", 0xffffff, 0.6, emit=0xfff0c8, strength=0.8)
+    FRUIT = mat("fruit", 0xff5a2a, 0.5, emit=0xff3a10, strength=0.8)
+    BARK = mat("bark", 0x6b4a30, 0.9, emit=0x2c1a0e, strength=0.4)
+    GROW = mat("growlight", 0xffb8ee, 0.4, emit=0xff6fdc, strength=5.0)
+    WARM = mat("warmlight", 0xffe2b0, 0.4, emit=0xffb85e, strength=4.0)
+    FLOOR = mat("deck", 0x8a8f96, 0.7, 0.1, emit=0x3a2c30, strength=0.5)
+
+    def frond(acc, at, length, lean, turn, material, w=0.16):
+        """A leaf: a folded blade out from `at`, bending over."""
+        x, y, z = at
+        dx, dz = math.cos(turn), math.sin(turn)
+        px, pz = -dz * w, dx * w
+        a = (x, y, z)
+        m = (x + dx * length * 0.55 * lean, y + length * 0.75, z + dz * length * 0.55 * lean)
+        t = (x + dx * length * lean, y + length * (1.0 - 0.45 * lean), z + dz * length * lean)
+        l = (m[0] + px, m[1] - 0.03, m[2] + pz)
+        r = (m[0] - px, m[1] - 0.03, m[2] - pz)
+        for tri in ((a, l, m), (a, m, r), (l, t, m), (m, t, r)):
+            acc.quad(tri, material)
+
+    def crop(acc, soft, x, y, z, kind):
+        if kind == 0:  # potatoes: a low bush in flower
+            for k in range(7):
+                frond(acc, (x, y, z), random.uniform(0.45, 0.7), random.uniform(0.5, 0.95), k / 7 * math.tau + random.random(), LEAF if k % 3 else LEAF2, 0.15)
+            if random.random() < 0.6:
+                soft.ico(0.06, (x + random.uniform(-0.1, 0.1), y + 0.58, z + random.uniform(-0.1, 0.1)), FLOWER)
+        elif kind == 1:  # corn: tall blades and a cob
+            h = random.uniform(1.25, 1.65)
+            acc.cyl(0.035, h, (x, y + h / 2, z), LEAF2, 5)
+            for k in range(6):
+                frond(acc, (x, y + h * (0.2 + 0.13 * k), z), 0.62, 0.9, k * 2.4, LEAF2 if k % 2 else LEAF, 0.07)
+            soft.ico(0.08, (x + 0.08, y + h * 0.6, z), FRUIT, (1, 2.2, 1))
+        else:  # lettuce
+            for ring_, n, le in ((0.9, 7, 0.36), (0.45, 5, 0.3)):
+                for k in range(n):
+                    frond(acc, (x, y, z), le, ring_, k / n * math.tau, LEAF2 if ring_ < 0.6 else LEAF, 0.13)
+
+    def half(o):
+        """Keeps the top half of a mesh (above its own middle)."""
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
+        bm.to_mesh(o.data)
+        return o
+
+    def along_z(o, at):
+        o.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
+        o.location = g(*at)
+        return o
+
     def dome(r, big):
         parts = []
-        # The footing: a sloped ring of concrete, a steel band, a floor.
-        parts.append(lathe([(r + 0.6, 0), (r + 0.75, 0), (r + 0.4, 0.8), (r - 0.1, 0.8)], CONCRETE, 64, "footing", axis="Y"))
-        parts.append(ring(r - 0.05, 0.3, 0.72, STEEL, 64, 0.35))
-        parts.append(cyl_y(r - 0.05, 0.1, (0, 0.76, 0), DARK, 48))
-        glass = hemisphere(r, (0, 0.8, 0), GLASS, 3 if not big else 3)
-        parts.append(wire(glass, 0.09 if not big else 0.12, STEEL))
+        base = 1.15
+        # The collar: a sloped skirt, a white wall with a lit strip in it, an orange line, a rail.
+        parts.append(lathe([(r + 0.95, 0), (r + 1.0, 0.18), (r + 0.55, 0.55), (r + 0.3, 0.55)], DARK, 64, "skirt", axis="Y"))
+        parts.append(lathe([(r + 0.32, 0.3), (r + 0.32, base), (r - 0.12, base + 0.1), (r - 0.12, 0.3)], HULL, 64, "collar", axis="Y"))
+        parts.append(ring(r + 0.3, 0.1, 0.92, TRIM, 64, 0.05))
+        parts.append(ring(r + 0.29, 0.12, 0.66, WARM, 64, 0.045))
+        parts.append(cyl_y(r - 0.05, 0.1, (0, 0.76, 0), FLOOR, 48))
+        glass = hemisphere(r, (0, base, 0), PANE, 2)
         parts.append(glass)
-        # Nodes where the struts meet, little bolts.
+        # The frame: a square rib along every pane's edge, a round hub at every corner.
         acc = Acc("beds")
-        round_ = Acc("leaves")
-        for v in glass.data.vertices:
-            round_.ico(0.11 if not big else 0.15, (v.co.x, v.co.z, -v.co.y), STEEL, sub=1)
-        # Raised beds of soil in rows, steel-sided, with plants in two shades.
-        soil = mat("soil", 0x5a3d26, 1.0)
-        leaf = mat("leaf", 0x3fae4a, 0.8)
-        leaf2 = mat("leaf2", 0x7fd65a, 0.8)
-        fruit = mat("fruit", 0xff6a3a, 0.6)
+        soft = Acc("leaves")
+        t = 0.13 if big else 0.1
+        verts = [Vector((v.co.x, v.co.z, -v.co.y)) for v in glass.data.vertices]
+        for e in glass.data.edges:
+            a, b = verts[e.vertices[0]], verts[e.vertices[1]]
+            if a.y < base + 0.05 and b.y < base + 0.05:
+                continue
+            parts.append(tube(tuple(a), tuple(b), t, RIB))
+        for v in verts:
+            if v.y > base + 0.05:
+                soft.ico(t * 2.1, tuple(v), RIB, sub=2)
+        # The beds: white troughs in rows with a walkway down the middle, a different crop each row.
         rows = 7 if big else 5
         for row in range(rows):
-            z = (row - (rows - 1) / 2) * 2
-            half = math.sqrt(max(0, (r - 1.2) ** 2 - z * z))
-            if half < 1:
+            z = (row - (rows - 1) / 2) * (r * 1.62 / rows)
+            reach = math.sqrt(max(0, (r - 0.9) ** 2 - z * z))
+            if reach < 1.6:
                 continue
-            acc.box((half * 2, 0.5, 1.15), (0, 1.05, z), STEEL)
-            acc.box((half * 2 - 0.1, 0.06, 1.0), (0, 1.32, z), soil)
-            x = -half + 0.5
-            k = 0
-            while x <= half - 0.5:
-                h = 0.35 + random.random() * 0.25
-                m = leaf if (k + row) % 2 else leaf2
-                for j in range(2):
-                    round_.ico(0.26 + random.random() * 0.1, (x + random.uniform(-0.15, 0.15), 1.4 + h * (0.4 + j * 0.35), z + random.uniform(-0.2, 0.2)), m, (1, 0.8, 1))
-                if (k * 3 + row) % 5 == 0:
-                    round_.ico(0.09, (x + 0.12, 1.55, z + 0.18), fruit)
-                x += 0.75
-                k += 1
-        # Grow lights: two crossing bars hung from the top.
-        lamp = mat("growlight", 0xffb3f0, 0.4, emit=0xff8ae6, strength=1.6)
-        top = 0.8 + r * 0.65
-        for rot in (0, math.pi / 2):
-            acc.box((r * 0.95, 0.12, 0.35), (0, top, 0), DARK, (0, rot, 0))
-            acc.box((r * 0.9, 0.04, 0.28), (0, top - 0.07, 0), lamp, (0, rot, 0))
-        for x in (-r * 0.4, r * 0.4):
-            acc.box((0.03, r * 0.3, 0.03), (x, top + r * 0.15, 0), STEEL)
-            acc.box((0.03, r * 0.3, 0.03), (0, top + r * 0.15, x), STEEL)
-        # Walkway down the middle.
-        acc.box((1.0, 0.08, r * 1.8), (0, 0.84, 0), PANEL, (0, math.pi / 2, 0))
+            for s in (-1, 1):
+                w = reach - 0.75
+                x = s * (0.75 + w / 2)
+                acc.box((w, 0.62, 1.05), (x, 1.05, z), HULL)
+                acc.box((w - 0.12, 0.05, 0.92), (x, 1.36, z), SOIL)
+                acc.box((w - 0.3, 0.05, 0.04), (x, 0.86, z - 0.54), GROW)
+                kind = (row + (s > 0)) % 3
+                step = (0.62, 0.42, 0.5)[kind]
+                n = max(1, int((w - 0.3) / step))
+                for k in range(n):
+                    px = x - w / 2 + 0.25 + (k + 0.5) * (w - 0.5) / n
+                    for dz in (-0.24, 0.24):
+                        crop(acc, soft, px + random.uniform(-0.05, 0.05), 1.38, z + dz, kind)
+        # A tree in the middle (two in the big dome), and planted towers: columns of leaf round a light.
+        def tree(x, z, h):
+            acc.cyl(0.13, h, (x, 0.8 + h / 2, z), BARK, 8, r2=0.08)
+            acc.cyl(0.75, 0.5, (x, 1.0, z), HULL, 20)
+            acc.cyl(0.66, 0.06, (x, 1.26, z), SOIL, 20)
+            for k in range(9):
+                a, q = k * 2.4, 0.55 + 0.5 * random.random()
+                soft.ico(0.62 + 0.25 * random.random(), (x + math.cos(a) * q, 0.8 + h + random.uniform(-0.35, 0.65), z + math.sin(a) * q), [LEAF, LEAF3, LEAF2][k % 3], (1, 0.8, 1), sub=2)
+            for k in range(11):
+                a, q = k * 1.9, 1.05
+                soft.ico(0.11, (x + math.cos(a) * q, 0.8 + h + random.uniform(-0.45, 0.4), z + math.sin(a) * q), FRUIT, sub=1)
+
+        for x, z, h in (((0, 0.2, 3.6), (0, 6.0, 2.6), (0, -5.4, 2.6)) if big else ((0, 0.2, 2.5),)):
+            tree(x, z, h)
+        for k in range(6 if big else 4):
+            a = (k + 0.5) / (6 if big else 4) * math.tau
+            q = r * 0.56
+            x, z, h = math.cos(a) * q, math.sin(a) * q, r * 0.44
+            acc.cyl(0.1, h, (x, 1.3 + h / 2, z), GROW, 8)
+            for ring_ in range(int(h / 0.42)):
+                y = 1.6 + ring_ * 0.42
+                acc.cyl(0.36, 0.09, (x, y, z), HULL, 14)
+                for j in range(8):
+                    frond(acc, (x + math.cos(j / 8 * math.tau) * 0.24, y, z + math.sin(j / 8 * math.tau) * 0.24), 0.36, 1.0, j / 8 * math.tau, [LEAF2, LEAF][(ring_ + j) % 2], 0.12)
+        # Grow lights: a ring hung under the top, and one lower and wider in the big dome.
+        for q, y in (((r * 0.34, base + r * 0.76), (r * 0.62, base + r * 0.52)) if big else ((r * 0.42, base + r * 0.7),)):
+            parts.append(torus(q, 0.09, (0, y, 0), GROW, major=48, minor=8))
+            parts.append(torus(q, 0.13, (0, y + 0.13, 0), HULL, major=48, minor=8))
+            for k in range(4):
+                a = k * math.pi / 2 + 0.4
+                x, z = math.cos(a) * q, math.sin(a) * q
+                parts.append(tube((x, y + 0.1, z), (x, base + math.sqrt(max(0, r * r - q * q)) - 0.05, z), 0.025, STEEL))
+        acc.box((1.3, 0.06, r * 1.86), (0, 0.84, 0), PANEL)
+        for s in (-1, 1):
+            acc.box((0.05, 0.05, r * 1.8), (s * 0.64, 0.88, 0), WARM)
         parts.append(acc.obj())
-        parts.append(round_.obj(smooth=True))
-        # The airlock out the front (-z): a ribbed half-tube, its hatch, a lamp each side.
-        z0 = -r - 1.2
-        lock = lathe([(0.001, -1.7), (1.5, -1.7), (1.5, 1.7), (0.001, 1.7)], PANEL, 24, "lock", axis="X")
-        lock.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
-        lock.location = g(0, 0.8, z0)
-        bm = bmesh.new()
-        bm.from_mesh(lock.data)
-        bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
-        bm.to_mesh(lock.data)
-        parts.append(lock)
-        for dz in (-1.5, -0.5, 0.5, 1.5):
-            r_ = lathe([(1.5, -0.12), (1.62, -0.12), (1.62, 0.12), (1.5, 0.12)], STEEL, 24, "rib", axis="X")
-            r_.data.transform(Matrix.Rotation(-math.pi / 2, 4, "Z"))
-            r_.location = g(0, 0.8, z0 + dz)
-            bm = bmesh.new()
-            bm.from_mesh(r_.data)
-            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
-            bm.to_mesh(r_.data)
-            parts.append(r_)
-        parts.append(box((2.3, 2.3, 0.25), (0, 1.45, -r - 2.85), STEEL, bevel=0.06))
-        parts.append(box((1.6, 1.9, 0.12), (0, 1.35, -r - 3.0), DARK, bevel=0.04))
-        parts.append(box((0.5, 0.18, 0.05), (0, 1.9, -r - 3.07), WINDOW))
-        for x in (-1.0, 1.0):
-            parts.append(box((0.22, 0.22, 0.1), (x, 2.45, -r - 3.0), GREEN, bevel=0.03))
+        parts.append(soft.obj(smooth=True))
+        # The airlock out the front (-z): a ribbed white tube, its end wall and hatch, lamps and a step.
+        z0 = -r - 1.35
+        parts.append(along_z(half(lathe([(1.55, -1.9), (1.62, -1.9), (1.62, 1.9), (1.55, 1.9)], HULL, 28, "lock", axis="X")), (0, 0.85, z0)))
+        for k, dz in enumerate((-1.75, -0.6, 0.6)):
+            parts.append(along_z(half(lathe([(1.6, -0.14), (1.78, -0.14), (1.78, 0.14), (1.6, 0.14)], TRIM if k == 0 else STEEL, 28, "rib", axis="X")), (0, 0.85, z0 + dz)))
+        for s in (-1, 1):
+            parts.append(box((0.35, 0.9, 3.8), (s * 1.5, 0.45, z0), HULL, bevel=0.06))
+        parts.append(box((3.2, 2.7, 0.22), (0, 1.35, z0 - 1.95), HULL, bevel=0.18, segs=3))
+        parts.append(box((1.5, 2.1, 0.1), (0, 1.2, z0 - 2.08), DARK, bevel=0.12, segs=3))
+        parts.append(box((1.2, 1.8, 0.06), (0, 1.2, z0 - 2.14), STEEL, bevel=0.1, segs=3))
+        parts.append(cyl_z(0.3, 0.06, (0, 1.65, z0 - 2.19), WARM, 24))
+        parts.append(torus(0.32, 0.05, (0, 1.65, z0 - 2.19), DARK, (0, 0, 0), 24, 6))
+        parts[-1].data.transform(Matrix.Translation(g(0, 1.65, z0 - 2.19)) @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Translation(-g(0, 1.65, z0 - 2.19)))
+        parts.append(box((1.7, 0.1, 0.16), (0, 2.5, z0 - 2.12), WARM, bevel=0.03))
+        for s in (-1, 1):
+            parts.append(box((0.1, 1.5, 0.06), (s * 1.05, 1.2, z0 - 2.09), GREEN, bevel=0.02))
+        parts.append(box((2.4, 0.18, 1.2), (0, 0.09, z0 - 2.7), DARK, bevel=0.04))
+        # Pipes and a pump box round the back.
+        parts.append(box((1.6, 1.3, 0.9), (r * 0.72, 0.65, r * 0.86), HULL, bevel=0.08))
+        parts.append(box((0.8, 0.08, 0.05), (r * 0.72, 0.95, r * 0.86 + 0.46), GREEN))
+        parts.append(bent_pipe((r * 0.72, 1.3, r * 0.86), (r * 0.6, 1.0, r * 0.7), STEEL))
         if big:
-            algae = mat("algae", 0x2fd27a, 0.2, emit=0x0f6a35, strength=1.0, alpha=0.85)
+            algae = mat("algae", 0x2fe08a, 0.2, emit=0x18c060, strength=1.3, alpha=0.9)
             for i in range(3):
                 x, z = r + 3.5, (i - 1) * 3.4
-                parts.append(cyl_y(1.0, 4.8, (x, 2.9, z), algae, 24))
-                parts.append(cyl_y(1.2, 4.9, (x, 2.9, z), GLASS, 24, cap=False))
-                parts.append(cyl_y(1.38, 0.5, (x, 0.25, z), STEEL, 24))
-                parts.append(cyl_y(1.38, 0.35, (x, 5.45, z), STEEL, 24))
-                parts.append(cyl_y(0.5, 0.35, (x, 5.75, z), DARK, 12))
+                parts.append(cyl_y(1.0, 4.6, (x, 2.95, z), algae, 28))
+                parts.append(cyl_y(1.2, 4.7, (x, 2.95, z), PANE, 28, cap=False))
+                parts.append(lathe([(1.7, 0), (1.7, 0.2), (1.42, 0.35), (1.42, 0.7), (0.9, 0.7)], HULL, 28, "foot", axis="Y"))
+                parts[-1].location = g(x, 0, z)
+                parts.append(lathe([(1.42, 5.2), (1.42, 5.55), (0.9, 5.95), (0.02, 6.05)], HULL, 28, "cap", axis="Y"))
+                parts[-1].location = g(x, 0, z)
+                parts.append(ring(1.4, 0.12, 5.28, TRIM, 28, 0.06))
+                parts[-1].location = g(x, 0, z)
                 for a in range(4):
                     ang = a * math.pi / 2 + 0.4
-                    parts.append(tube((x + math.cos(ang) * 1.22, 0.5, z + math.sin(ang) * 1.22), (x + math.cos(ang) * 1.22, 5.3, z + math.sin(ang) * 1.22), 0.05, STEEL))
-                parts.append(tube((x - 1.2, 0.9, z), (r - 0.3, 0.9, z * 0.9), 0.14, STEEL))
+                    parts.append(tube((x + math.cos(ang) * 1.27, 0.5, z + math.sin(ang) * 1.27), (x + math.cos(ang) * 1.27, 5.4, z + math.sin(ang) * 1.27), 0.06, RIB))
+                parts.append(tube((x - 1.2, 0.95, z), (r - 0.3, 0.95, z * 0.9), 0.16, STEEL))
         return node("greenhouse_big" if big else "greenhouse_small", parts, angle=40)
+
+    def bent_pipe(a, b, material):
+        return tube(a, b, 0.14, material)
 
     small = dome(7, False)
     small.location = g(60, 0, 0)
@@ -368,20 +461,61 @@ def greenhouse():
         a = Vector((x * 0.45, 1.4, z * 0.45))
         b = Vector((x * 0.7, 1.4, z * 0.7))
         d = b - a
-        tunnels.append(tube(tuple(a - d * 0.4), tuple(b + d * 0.25), 1.25, PANEL))
+        tunnels.append(tube(tuple(a - d * 0.4), tuple(b + d * 0.25), 1.25, HULL))
         for k in range(6):
             p = a - d * 0.3 + d * (k / 5) * 1.45
             n = d.normalized()
-            o = torus(1.32, 0.1, tuple(p), STEEL, (math.pi / 2, math.atan2(n.x, n.z), 0), 24, 6)
-            tunnels.append(o)
+            tunnels.append(torus(1.32, 0.1, tuple(p), TRIM if k in (0, 5) else STEEL, (math.pi / 2, math.atan2(n.x, n.z), 0), 24, 6))
         for k in (0.1, 0.9):
             p = a + d * k
             tunnels.append(box((2.4, 0.4, 1.0), (p.x, 0.2, p.z), CONCRETE, bevel=0.05, rot=(0, math.atan2(d.x, d.z), 0)))
     tun = node("greenhouse_tunnels", tunnels, angle=40)
     nodes = [small, big, tun]
-    bake_ao(nodes, samples=64, distance=1.2, ground_size=200)
+    bake_ao(nodes, samples=48, distance=1.0, ground_size=200)
     small.location = (0, 0, 0)
     return nodes
+
+
+def life():
+    """The people: an astronaut in parts the game swings (base-life.js), facing -z, feet at y = 0."""
+    SUIT = mat("suit", 0xf1f3f6, 0.72)
+    SOFT = mat("suitgrey", 0x9aa2ad, 0.8)
+    TRIM = mat("trim", 0xff7a1f, 0.55)
+    VISOR = mat("visor", 0xffb52e, 0.12, 0.9, emit=0x5a3000, strength=0.6)
+    BLACKR = mat("rubber", 0x24272d, 0.85)
+    LAMP = mat("lampblue", 0x9fe6ff, 0.4, emit=0x59ccff, strength=5.0)
+    b = []
+    b.append(blob("torso", [("capsule", (0, 1.12, 0), (0, 1.42, 0), 0.36), ("ball", (-0.17, 1.42, 0), 0.24), ("ball", (0.17, 1.42, 0), 0.24), ("ball", (0, 0.98, 0), 0.31)], SUIT, 0.045))
+    b[-1]["soft"] = True
+    b.append(sphere(0.235, (0, 1.76, -0.01), SUIT, name="helmet", segs=28, rings=18))
+    b.append(sphere(0.205, (0, 1.765, -0.062), VISOR, scale=(0.98, 0.8, 0.98), name="visor", segs=28, rings=16))
+    b.append(torus(0.2, 0.045, (0, 1.565, 0), SOFT, major=28, minor=8))
+    b.append(torus(0.27, 0.04, (0, 1.03, 0), SOFT, major=28, minor=8))
+    b.append(box((0.5, 0.66, 0.24), (0, 1.34, 0.33), SUIT, bevel=0.07, segs=3))
+    b.append(box((0.36, 0.1, 0.03), (0, 1.52, 0.455), TRIM, bevel=0.01))
+    b.append(box((0.1, 0.1, 0.03), (0.12, 1.3, 0.455), LAMP, bevel=0.01))
+    b.append(tube((-0.13, 1.66, 0.36), (-0.13, 1.66, 0.42), 0.05, SOFT))
+    b.append(box((0.3, 0.2, 0.09), (0, 1.27, -0.29), SOFT, bevel=0.03))
+    b.append(box((0.07, 0.05, 0.02), (-0.07, 1.3, -0.342), LAMP))
+    b.append(box((0.07, 0.05, 0.02), (0.05, 1.3, -0.342), TRIM))
+    for s in (-1, 1):
+        b.append(box((0.07, 0.06, 0.1), (s * 0.235, 1.83, -0.03), SOFT, bevel=0.015))
+        b.append(box((0.05, 0.045, 0.02), (s * 0.235, 1.83, -0.09), LAMP))
+    body = node("astro_body", b)
+    # An arm and a leg, hung from the shoulder and the hip (used on both sides).
+    arm = [blob("arm", [("capsule", (0, 1.44, 0), (0.05, 1.16, 0.0), 0.15), ("capsule", (0.05, 1.16, 0), (0.05, 0.92, -0.08), 0.135)], SUIT, 0.04)]
+    arm[0]["soft"] = True
+    arm.append(torus(0.098, 0.028, (0.05, 0.915, -0.075), TRIM, major=18, minor=6))
+    arm.append(sphere(0.092, (0.05, 0.83, -0.09), BLACKR, scale=(0.9, 1.15, 1.0), segs=14, rings=10))
+    arm = node("astro_arm", arm, pivot=(0, 1.44, 0))
+    leg = [blob("leg", [("capsule", (0, 0.92, 0), (0, 0.55, -0.02), 0.19), ("capsule", (0, 0.55, -0.02), (0, 0.24, 0), 0.16)], SUIT, 0.045)]
+    leg[0]["soft"] = True
+    leg.append(torus(0.13, 0.03, (0, 0.3, 0), TRIM, major=18, minor=6))
+    leg.append(torus(0.14, 0.022, (0, 0.56, -0.02), SOFT, major=18, minor=6))
+    leg.append(box((0.23, 0.2, 0.36), (0, 0.13, -0.04), SUIT, bevel=0.06, segs=3))
+    leg.append(box((0.25, 0.07, 0.39), (0, 0.035, -0.04), BLACKR, bevel=0.02))
+    leg = node("astro_leg", leg, pivot=(0, 0.92, 0))
+    return [body, arm, leg]
 
 
 def helium():
@@ -1216,7 +1350,7 @@ def launch():
 
 
 MAKERS = {
-    "greenhouse": greenhouse, "helium": helium, "solar": solar, "drill": drill, "observatory": observatory,
+    "life": life, "greenhouse": greenhouse, "helium": helium, "solar": solar, "drill": drill, "observatory": observatory,
     "refinery": refinery, "habitat": habitat, "hauler": hauler, "lander": lander, "mass-driver": mass_driver,
     "dome-city": dome_city, "trade-port": trade_port, "launch": launch,
 }
