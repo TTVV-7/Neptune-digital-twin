@@ -1,10 +1,14 @@
-import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, TorusGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { LatheGeometry, Vector2, AdditiveBlending, Box3, BoxGeometry, Color, Sphere, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, DoubleSide, EdgesGeometry, Group, IcosahedronGeometry, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { box, cylinder, strut } from './hardware.js';
 import { placeOn } from './world-hardware.js';
 import { hornAudio } from './horns.js';
 import { engineSoundOn } from './engine-sound.js';
 import { loadArt, partOf } from './rides/art.js';
+import { takeShadow } from './base-ground.js';
+import { createBaseLife } from './base-life.js';
+import { colonyGroundUniforms, colonyLayout, createColonyGround } from './colony-ground.js';
+import { PAD, baked, chisel, clearOf, createCargoShip, createDust, createShades, padSpot, propsFor, scatterStones, setSun } from './colony-life.js';
 import { ORE_TRUCK, bedsOf, timesOf, rockOf, visitorCount, martianNeed, ZONES, BIOMES, COLONY, GRID, HQ, QUARRY, ROCKS, SMASH, cellMiddle, kindOf, levelOf, offsetOf, placeAt, rangeOf, terraStage, DEPOSITS, LIGHT, BEACON_LIGHT, SCOUT_RANGE, litAt, goalKinds, foundDeposit, depositMiddle, DISTRICTS, PLOTS, districtOf, shownPlots, plotAt, storeOf, capOf, reached, farOpen, farShown, planned, eventAt, EXPLORE_RANGE, EVENT_RANGE, SUPPLY_RANGE } from './colony-rules.js';
 
 // A local ride only. The packed truck faces +X, the driver faces -Z.
@@ -67,8 +71,8 @@ const GRAVITY = 3.71;
 // onSmash( rock ): a rock driven into fast enough: true if it broke onto the truck; onUnload(): in
 // the HQ's ring with ore on; terra(): the terraforming meter for all of Mars (colony.js's terraNow),
 // which turns Mars's sky (body.terraform) and, far along, thaws pools and greens the plain by the
-// colony.
-export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onScout = () => {}, onLoad = () => {}, onSupply = () => {}, onExplore = () => {}, onEvent = () => {}, clock = () => Date.now(), onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0 } ) {
+// colony. sun(): the way to Mars's sun in the scene; renderer: the page's; phone: smaller pictures.
+export function createMarsColony( { bodyOf, colony = () => null, gone = () => false, load = () => 0, carObject = () => null, onDiscover = () => {}, onScout = () => {}, onLoad = () => {}, onSupply = () => {}, onExplore = () => {}, onEvent = () => {}, clock = () => Date.now(), onSmash = () => false, onUnload = () => {}, onRefused = () => {}, terra = () => 0, sun = () => null, renderer = null, phone = false } ) {
 
 	let world = null;
 	const built = new Map();
@@ -99,6 +103,26 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// view's camera; and the marks it puts on the grid (a cell's square, a building's ghost).
 	let anchor = null;
 	let mark = null;
+	// The materials given the colony's shadows (shaded).
+	const mine = new Map();
+	// The ground's pictures and the shadows on it (colony-ground.js), and the lamps and crates that stand
+	// about (the Moon base's: base-life.js). `drawn`: what they were last drawn for.
+	const floor = createColonyGround( { phone } );
+	const life = createBaseLife( { groundAt, phone, shaded } );
+	let drawn = '';
+	// The dust, the stones on the plain and the cargo ship (colony-life.js); `settled`: the colony's
+	// buildings have all been stood up once, so one that comes after is new.
+	const dust = createDust( typeof document === 'undefined' ? null : puffTexture(), phone ? 36 : 64 );
+	const ship = createCargoShip( { shaded, dust, onStill: () => floor.touch() } );
+	let filled = null;
+	let stones = null;
+	const stoneMaterial = shaded( new MeshStandardMaterial( { vertexColors: true, roughness: 0.96 } ) );
+	stoneMaterial.userData.shared = true;
+	let settled = false;
+	const rising = [];
+	// While the overhead view's open, how far off it is (m); null while driving.
+	let overhead = null;
+	const _way = new Vector3(), _turned = new Quaternion();
 
 	function makeAnchor( body ) {
 
@@ -170,6 +194,128 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
+	// A material that takes the colony's shadows: its own of an art's (the Moon base may have the first).
+	function shaded( material ) {
+
+		if ( ! material?.isMeshStandardMaterial ) return material;
+		if ( [ ...mine.values() ].includes( material ) ) return material;
+		if ( ! mine.has( material ) ) {
+
+			const own = material.clone();
+			own.userData = {};
+			takeShadow( own, colonyGroundUniforms );
+			mine.set( material, own );
+
+		}
+
+		return mine.get( material );
+
+	}
+
+	// A building's materials given the shadows, now and once its art is in; the shadows drawn again.
+	function shade( model ) {
+
+		const take = () => {
+
+			model.traverse( child => {
+
+				if ( ! child.isMesh || ! child.material?.isMeshStandardMaterial || child.userData.lit ) return;
+				child.userData.lit = true;
+				// (Art's materials are shared: a copy. One of the building's own is changed as it is.)
+				if ( child.userData.shared ) child.material = shaded( child.material );
+				else takeShadow( child.material, colonyGroundUniforms );
+
+			} );
+			floor.touch();
+
+		};
+		take();
+		model.userData.ready?.then( take );
+
+	}
+
+	// The ground by the colony: its pictures drawn again when it's changed, its shadows when the sun has.
+	function lookAfter( body, now, dt, t, near ) {
+
+		life.group.visible = near;
+		if ( ! near || ! now || ! traffic ) return floor.update( { near: false } );
+		const found = DEPOSITS.filter( one => foundDeposit( now, one ) );
+		const key = `${ traffic.layout }|${ found.map( one => one.id ) }`;
+		if ( key !== drawn ) {
+
+			drawn = key;
+			placeOn( body, floor.anchor, COLONY.lat, COLONY.lon, 0, 0 );
+			body.group.add( floor.anchor );
+			floor.anchor.add( life.group );
+			const places = now.places.map( one => ( { k: one.k, x: one.x, y: one.y, ...placeOf( { kind: one.k, x: one.x, y: one.y } ) } ) );
+			const pad = padSpot( places, traffic.roads );
+			const layout = colonyLayout( places, traffic.roads, pad && { ...pad, r: PAD } );
+			const cells = res => found.filter( one => one.res === res ).flatMap( one => one.cells );
+			floor.draw( { ...layout, ice: cells( 'ice' ), ore: cells( 'ore' ) } );
+			const ways = [ ...traffic.roads, ...layout.lane ? [ layout.lane ] : [] ];
+			life.set( { props: propsFor( places, clearOf( places, ways ), pad ), lamps: layout.lamps, walks: [], carts: [] }, floor.touch );
+			if ( stones ) dispose( stones );
+			const clear = clearOf( places, ways );
+			stones = scatterStones( stoneMaterial, ( e, n, gap ) => clear( e, n, gap ) && ! ( pad && Math.hypot( e - pad.east, n - pad.north ) < PAD + 6 ), groundAt, phone );
+			floor.anchor.add( stones, dust.group );
+			if ( pad ) {
+
+				ship.model.position.set( pad.east, groundAt( pad.east, pad.north ), - pad.north );
+				floor.anchor.add( ship.model );
+
+			} else ship.model.removeFromParent();
+
+		}
+
+		const way = sun();
+		floor.update( { near, sun: way, renderer: rising.length ? null : renderer, casters: () => [ ...[ ...built.entries() ].filter( ( [ key ] ) => key !== 'zone' ).map( ( [ , one ] ) => one.model ), ...life.casters, stones, ...ship.model.parent && ship.still ? [ ship.model ] : [] ].filter( Boolean ) } );
+		if ( way ) setSun( _way.copy( way ).applyQuaternion( floor.anchor.getWorldQuaternion( _turned ).invert() ) );
+		life.update( dt, t, null, 0 );
+		dust.update( dt );
+		// (Earth's orders go up on the ship.)
+		if ( filled !== null && ( now.orders ?? 0 ) > filled ) ship.call();
+		filled = now.orders ?? 0;
+		if ( ship.model.parent ) ship.update( dt, near );
+		rise( dt );
+
+	}
+
+	// The people and the rovers in their proper models, once those are in.
+	let models = null;
+	async function dressTraffic( which ) {
+
+		models ??= Promise.all( [ loadArt( 'base-life' ), loadArt( 'base-props' ) ] ).then( ( [ people, props ] ) => {
+
+			if ( ! people || ! props ) return null;
+			const arm = baked( people, 'astro_arm' ), body = baked( people, 'astro_body' );
+			const arms = [ - 1, 1 ].map( side => arm.clone().rotateZ( side * - 0.16 ).translate( side * 0.34, 1.44, 0 ) );
+			return { walker: mergeGeometries( [ body, ...arms ] ), leg: baked( people, 'astro_leg' ), rover: baked( props, 'rover', { scale: 0.85 } ) };
+
+		} );
+		const all = await models;
+		if ( ! all ) return void ( models = null );
+		if ( which.group.parent ) which.dressUp( all );
+
+	}
+
+	// A building just put up: it springs up out of a ring of dust, with a thump.
+	function rise( dt ) {
+
+		for ( const one of [ ...rising ] ) {
+
+			one.age += dt;
+			const k = Math.min( 1, one.age / 0.7 );
+			// (Over its height a little, and back.)
+			const high = k < 1 ? 1 + 2.2 * ( k - 1 ) ** 3 + 1.2 * ( k - 1 ) ** 2 : 1;
+			one.model.scale.set( 0.75 + 0.25 * Math.min( 1, k * 2 ), Math.max( 0.02, high ), 0.75 + 0.25 * Math.min( 1, k * 2 ) );
+			if ( k < 1 ) continue;
+			rising.splice( rising.indexOf( one ), 1 );
+			floor.touch();
+
+		}
+
+	}
+
 	function setWorld( id ) {
 
 		if ( id === world ) return;
@@ -184,6 +330,15 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		for ( const key of [ ...beams.keys() ] ) dropBeam( key );
 		dropGrid();
 		dropRocks();
+		life.clear();
+		if ( stones ) dispose( stones );
+		stones = null;
+		settled = false;
+		filled = null;
+		rising.length = 0;
+		floor.update( { near: false } );
+		floor.anchor.removeFromParent();
+		drawn = '';
 		if ( mark ) dispose( mark );
 		mark = null;
 		if ( anchor ) anchor.removeFromParent();
@@ -294,10 +449,12 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 					traffic = makeTraffic( now, groundAt );
 					traffic.layout = layout;
 					grid.add( traffic.group );
+					dressTraffic( traffic );
 
 				}
 				for ( const [ key, part ] of parts ) if ( ! built.has( key ) ) build( body, key, part );
 				for ( const key of [ ...built.keys() ] ) if ( ! parts.has( key ) ) drop( key );
+				settled = true;
 				stockPiles( now );
 
 			}
@@ -312,14 +469,22 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		} else if ( fromHQ > FAR ) {
 
 			for ( const key of [ ...built.keys() ] ) drop( key );
+			settled = false;
 			dropGrid();
 
 		}
 
+		overhead = car ? null : view?.aim ?? 150;
+		signs( here );
+		lookAfter( body, now, dt, t, fromHQ < 1600 );
+
 		// Animate what's built, by how well it's powered.
 		const share = now ? powerShare( now ) : 1;
 		for ( const one of built.values() ) one.animate?.( dt, t, share );
-		if ( look && now ) built.get( 'hq' )?.meter?.show( now, share );
+		const meter = built.get( 'hq' )?.meter;
+		// (The overhead view has its own bar of the stores.)
+		if ( meter ) meter.sprite.visible = overhead === null;
+		if ( look && now ) meter?.show( now, share );
 
 		// The beams.
 		beamNear( body, 'hq', fromHQ, { east: 0, north: 0 }, `${ levelOf( now ).icon } Your Mars colony`, GREEN, GREEN_CSS, 140 );
@@ -467,7 +632,16 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			made.model.add( made.pile );
 
 		}
+		shade( made.model );
 		built.set( key, made );
+		if ( settled && part.kind !== 'site' ) {
+
+			rising.push( { model: made.model, age: 0 } );
+			made.model.scale.set( 0.75, 0.02, 0.75 );
+			dust.ring( east, groundAt( east, north ), - north, { n: 16, size: 5, speed: 6, from: 5, life: 2.4, strong: 0.6 } );
+			crunch( 34, 4 );
+
+		}
 
 	}
 
@@ -522,25 +696,27 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		const half = rangeOf().size * GRID.cell / 2;
 		const colony = now ?? { places: [], land: 0 };
-		model.add( lightEdge( colony, ground ) );
+		const sign = ( object, kind, at = null ) => {
+
+			Object.assign( object.userData, { sign: kind, at, size: object.scale.clone() } );
+			return object;
+
+		};
+		model.add( sign( lightEdge( colony, ground ), 'over' ) );
 		const lines = cellLines( colony, ground );
 		lines.name = 'lines';
 		lines.visible = linesOn;
 		model.add( lines );
-		const found = DEPOSITS.filter( one => foundDeposit( colony, one ) );
-		const ice = found.filter( one => one.res === 'ice' ), ore = found.filter( one => one.res === 'ore' );
-		if ( ice.length ) model.add( groundPatches( ground, ice.flatMap( one => one.cells ), 'ice' ) );
-		if ( ore.length ) model.add( groundPatches( ground, ore.flatMap( one => one.cells ), 'ore' ) );
 		for ( const one of DEPOSITS ) {
 
 			if ( foundDeposit( colony, one ) ) continue;
 			const at = depositMiddle( one );
 			const mark = makeLabel( '?', one.res === 'ice' ? '#9fd8ff' : '#ff9d5c', 256 );
-			mark.scale.set( 7, 7, 1 );
+			mark.scale.set( 5, 5, 1 );
 			mark.position.set( at.east, ground( at.east, at.north ) + 6, - at.north );
 			mark.name = 'scout-' + one.id;
 			const pole = box( 0.25, 5, 0.25, new MeshBasicMaterial( { color: 0xd8c0a8 } ), at.east, ground( at.east, at.north ) + 2.5, - at.north );
-			model.add( mark, pole );
+			model.add( sign( mark, 'scout', at ), sign( pole, 'scout', at ) );
 
 		}
 
@@ -557,37 +733,36 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			flag.position.set( at.east, ground( at.east, at.north ), - at.north );
 			flag.name = 'far-' + one.id;
 			const name = makeLabel( `🚩 ${ one.name }`, '#d9b3ff' );
-			name.scale.set( 18, 4.5, 1 );
+			name.scale.multiplyScalar( 4.5 );
 			name.position.set( at.east, ground( at.east, at.north ) + 13, - at.north );
-			model.add( flag, name );
+			model.add( flag, sign( name, 'over' ) );
 
 		}
 		for ( const one of seen ) {
 
-			const form = landform( one, ground );
-			if ( form ) model.add( form );
 			if ( one.id === 'flat' ) continue;
 			const at = cellMiddle( one.x, one.y );
-			const name = makeLabel( `${ one.icon } ${ one.name }`, '#ffd9a8' );
-			name.scale.set( 18, 4.5, 1 );
+			const name = makeLabel( `${ one.icon } ${ one.name }`, '#ffd9a8', 1024, false );
+			name.scale.multiplyScalar( 4.5 );
 			name.position.set( at.east, ground( at.east, at.north ) + 12, - at.north );
 			name.name = 'district-' + one.id;
-			model.add( name );
+			model.add( sign( name, 'over' ) );
 
 		}
 		// (What the goal asks for stands out; the rest wait, faint.)
 		const wanted = goalKinds( colony );
 		const first = open.filter( plot => wanted.includes( plot.k ) ), rest = open.filter( plot => ! wanted.includes( plot.k ) );
 		if ( first.length ) model.add( plotRings( first, ground, 0x8dffb0, 0.95 ) );
-		if ( rest.length ) model.add( plotRings( rest, ground, 0xfff2c4, first.length ? 0.32 : 0.75 ) );
+		if ( rest.length ) model.add( sign( plotRings( rest, ground, 0xfff2c4, first.length ? 0.4 : 0.7 ), 'over' ) );
 		for ( const plot of open ) {
 
 			const at = cellMiddle( plot.x, plot.y );
-			const sign = makeLabel( kindOf( plot.k ).icon, '#fff2c4', 256 );
-			sign.scale.set( 5, 5, 1 );
-			sign.position.set( at.east, ground( at.east, at.north ) + 4.2, - at.north );
-			sign.name = 'plot-' + plot.id;
-			model.add( sign );
+			const wants = wanted.includes( plot.k );
+			const icon = makeLabel( kindOf( plot.k ).icon, wants ? '#8dffb0' : '#fff2c4', 256 );
+			icon.scale.setScalar( wants ? 5.4 : 4 );
+			icon.position.set( at.east, ground( at.east, at.north ) + ( wants ? 4.6 : 3 ), - at.north );
+			icon.name = 'plot-' + plot.id;
+			model.add( sign( icon, wants ? 'goal' : 'plot' ) );
 
 		}
 
@@ -623,6 +798,28 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 	}
 
+	// Which signs there are to read (Tom, 2026-12-19: too much on the screen). Driving: only where to
+	// build what the goal asks for, and a "?" that's near. From overhead: the places' names, and every
+	// plot's sign once you're close in, or placing.
+	function signs( here ) {
+
+		if ( ! grid ) return;
+		const near = overhead !== null && ( overhead < 125 || linesOn );
+		for ( const child of grid.children ) {
+
+			const { sign, at } = child.userData;
+			if ( ! sign ) continue;
+			if ( sign === 'over' ) child.visible = overhead !== null;
+			else if ( sign === 'plot' ) child.visible = near;
+			else if ( sign === 'scout' ) child.visible = overhead !== null || Math.hypot( at.east - here.east, at.north - here.north ) < 170;
+			// (About as big on the screen from any height.)
+			if ( child.isSprite && overhead !== null ) child.scale.copy( child.userData.size ).multiplyScalar( Math.min( 1.7, Math.max( 0.55, overhead / 130 ) ) );
+			else if ( child.isSprite ) child.scale.copy( child.userData.size );
+
+		}
+
+	}
+
 	// Batch the terrain patches by colour. Repainting leaves the roads and walkers intact.
 	function drawZones( zones ) {
 
@@ -646,23 +843,14 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 	// Ore rocks: one InstancedMesh, the gone ones scaled to nothing; their colliders boxes.
 	function makeRocks( body ) {
 
-		const geometry = new IcosahedronGeometry( 0.5, 1 );
-		const p = geometry.attributes.position;
-		for ( let i = 0; i < p.count; i ++ ) {
-
-			const v = new Vector3().fromBufferAttribute( p, i );
-			const k = 0.82 + 0.36 * Math.abs( Math.sin( v.x * 9.1 + v.y * 4.7 ) * Math.cos( v.z * 7.3 ) );
-			p.setXYZ( i, v.x * k, v.y * k * 0.96, v.z * k );
-
-		}
-
-		geometry.computeVertexNormals();
-		const material = new MeshStandardMaterial( { color: 0x7a4632, roughness: 0.9, metalness: 0.15, emissive: 0x3a1204, emissiveIntensity: 0.35 } );
-		const mesh = new InstancedMesh( geometry, material, ROCKS.length );
+		const mesh = new InstancedMesh( chisel( { ore: true } ), new MeshStandardMaterial( { vertexColors: true, roughness: 0.92 } ), ROCKS.length );
 		mesh.name = 'mars-colony-rocks';
-		const veins = new InstancedMesh( new SphereGeometry( 0.12, 6, 4 ), new MeshBasicMaterial( { color: 0xffb347 } ), ROCKS.length * 3 );
+		// The ore: gold crystals standing out of it.
+		const veins = new InstancedMesh( new IcosahedronGeometry( 0.13, 0 ).scale( 0.75, 1.5, 0.75 ), new MeshStandardMaterial( { color: 0xffb347, emissive: 0xff7a14, emissiveIntensity: 0.55, roughness: 0.3, metalness: 0.4, flatShading: true } ), ROCKS.length * 3 );
+		const shades = createShades( ROCKS.length );
 		const group = new Group();
-		group.add( mesh, veins, makeRing( body, QUARRY.radius, QUARRY, ORANGE ) );
+		group.add( mesh, veins );
+		anchor.add( shades.mesh );
 		const walls = new Group();
 		walls.name = 'mars-colony-rock-walls';
 		const hidden = new MeshBasicMaterial( { visible: false } );
@@ -686,7 +874,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		body.group.add( group );
 		colliders.add( walls );
 		if ( ! colliders.parent ) body.group.add( colliders );
-		rocks = { group, mesh, veins, walls, frames, shown: new Map(), models: new Map() };
+		rocks = { group, mesh, veins, shades, walls, frames, shown: new Map(), models: new Map() };
 		for ( const site of BIOMES ) {
 
 			const flag = new Group();
@@ -746,12 +934,21 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 				m.compose( frame.position, frame.quaternion, s );
 
 			}
-			m.multiply( new Matrix4().makeTranslation( 0, 0.35, 0 ) );
+			if ( up ) {
+
+				const { east, north } = rock, y = groundAt( east, north );
+				rocks.shades.put( i, east, y, - north, rock.size * 0.95, rock.size * 1.02, [ groundAt( east + 1, north ) - y, groundAt( east, north + 1 ) - y ] );
+
+			} else rocks.shades.hide( i );
+			// (Each its own shape: longer, or lower.)
+			m.multiply( new Matrix4().makeTranslation( 0, 0.33, 0 ) ).scale( v.set( 0.9 + 0.3 * ( i * 0.618 % 1 ), 0.85 + 0.25 * ( i * 0.382 % 1 ), 1.1 - 0.2 * ( i * 0.618 % 1 ) ) );
 			rocks.mesh.setMatrixAt( i, m );
 			for ( let k = 0; k < 3; k ++ ) {
 
 				const a = ( i * 3 + k ) * 2.4;
-				v.set( Math.cos( a ) * 0.42, 0.3 + 0.12 * k, Math.sin( a ) * 0.42 ).multiplyScalar( rock.size );
+				v.set( Math.cos( a ) * 0.36, 0.42 + 0.12 * k, Math.sin( a ) * 0.36 ).multiplyScalar( rock.size );
+				// (Leaning out of it.)
+				q.setFromAxisAngle( new Vector3( Math.sin( a ), 0, - Math.cos( a ) ), - 0.7 ).premultiply( frame.quaternion );
 				m.compose( v.applyQuaternion( frame.quaternion ).add( frame.position ), q, s.setScalar( up && ! parts ? rock.size * 0.9 : 0 ) );
 				rocks.veins.setMatrixAt( i * 3 + k, m );
 
@@ -773,6 +970,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			}
 			rocks.mesh.instanceMatrix.needsUpdate = true;
 			rocks.veins.instanceMatrix.needsUpdate = true;
+			rocks.shades.mesh.instanceMatrix.needsUpdate = true;
 			rocks.mesh.computeBoundingSphere();
 			rocks.veins.computeBoundingSphere();
 
@@ -784,6 +982,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		if ( ! rocks ) return;
 		dispose( rocks.group );
+		dispose( rocks.shades.mesh );
 		dispose( rocks.walls );
 		rocks = null;
 		if ( ! colliders.children.length ) colliders.removeFromParent();
@@ -840,14 +1039,24 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		model.name = 'mars-colony-chunks';
 		const spot = placeAt( rock.east, rock.north );
 		placeOn( body, model, spot.lat, spot.lon, 0, 0 );
-		const stone = new MeshStandardMaterial( { color: 0x7a4632, roughness: 0.9, transparent: true } );
-		const glint = new MeshStandardMaterial( { color: 0xffb347, emissive: 0xff7a1a, emissiveIntensity: 0.8, transparent: true } );
+		const stone = new MeshStandardMaterial( { vertexColors: true, roughness: 0.92, transparent: true } );
+		const glint = new MeshStandardMaterial( { color: 0xffb347, emissive: 0xff7a1a, emissiveIntensity: 0.8, transparent: true, flatShading: true } );
+		chip ??= chisel( { seed: 3, detail: 1, cuts: 8, ore: true } );
 		const pieces = [];
-		const n = 10 + Math.round( rock.size * 2 );
+		const n = 14 + Math.round( rock.size * 3 );
 		for ( let i = 0; i < n; i ++ ) {
 
 			const size = rock.size * ( 0.06 + Math.random() * 0.1 );
-			const piece = new Mesh( new IcosahedronGeometry( size, 0 ), i % 4 === 0 ? glint : stone );
+			const ore = i % 3 === 0;
+			const piece = new Mesh( ore ? new IcosahedronGeometry( size * 0.8, 0 ) : chip, ore ? glint : stone );
+			if ( ! ore ) {
+
+				// (One shape for all of them, so it's kept.)
+				piece.userData.shared = true;
+				piece.scale.set( size * 2.1, size * ( 1 + Math.random() ), size * 1.6 );
+
+			}
+			piece.userData.ore = ore;
 			piece.position.set( ( Math.random() - 0.5 ) * rock.size * 0.6, rock.size * 0.4, ( Math.random() - 0.5 ) * rock.size * 0.6 );
 			const push = speed * ( 0.2 + Math.random() * 0.3 );
 			const a = Math.random() * Math.PI * 2, out = 1.5 + Math.random() * 4;
@@ -861,13 +1070,14 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		// A puff of dust: soft round sprites, spreading and thinning.
 		const dust = new Group();
 		const puff = new SpriteMaterial( { map: puffTexture(), color: 0xd39a6a, transparent: true, opacity: 0.55, depthWrite: false } );
-		for ( let i = 0; i < 7; i ++ ) {
+		for ( let i = 0; i < 11; i ++ ) {
 
 			const one = new Sprite( puff );
-			const a = i / 7 * Math.PI * 2;
+			const a = i / 11 * Math.PI * 2;
 			one.position.set( Math.cos( a ) * rock.size * 0.4, rock.size * ( 0.3 + 0.1 * ( i % 3 ) ), Math.sin( a ) * rock.size * 0.4 );
-			one.scale.setScalar( rock.size * 1.2 );
-			one.userData.out = new Vector3( Math.cos( a ), 0.25, Math.sin( a ) );
+			one.scale.setScalar( rock.size * ( 0.9 + 0.7 * ( i * 0.618 % 1 ) ) );
+			// (Carried on a little the way the car was going.)
+			one.userData.out = new Vector3( Math.cos( a ) + ue * 0.8, 0.3 + 0.5 * ( i * 0.382 % 1 ), Math.sin( a ) - un * 0.8 );
 			dust.add( one );
 
 		}
@@ -883,9 +1093,22 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 		for ( const one of [ ...chunks ] ) {
 
 			one.age += dt;
+			const home = one.age > 0.55 ? carObject() : null;
 			for ( const piece of one.pieces ) {
 
 				const v = piece.userData.v;
+				// The ore flies to the car that broke it out, once it's been seen to scatter.
+				if ( piece.userData.ore && home && piece.visible ) {
+
+					one.model.worldToLocal( home.getWorldPosition( _home ) );
+					_home.y += 1.2;
+					const k = 1 - Math.exp( - dt * ( 3 + ( one.age - 0.55 ) * 16 ) );
+					piece.position.lerp( _home, k );
+					piece.rotation.x += dt * 12;
+					if ( piece.position.distanceTo( _home ) < 1.1 || one.age > 2 ) piece.visible = false;
+					continue;
+
+				}
 				if ( piece.position.y > 0.1 || v.y > 0 ) {
 
 					v.y -= GRAVITY * dt;
@@ -939,7 +1162,7 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			sign.material.sizeAttenuation = false;
 			sign.material.depthTest = false;
 			sign.renderOrder = 10;
-			sign.scale.set( 0.34, 0.085, 1 );
+			sign.scale.multiplyScalar( 0.05 );
 			sign.position.y = 50;
 			model.add( sign );
 			model.userData.sign = sign;
@@ -951,6 +1174,9 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 
 		} else if ( d > BEAM_NEAR * 1.2 && beams.has( key ) ) dropBeam( key );
 		const sign = beams.get( key )?.userData.sign;
+		// (A beam's for finding the place: up close it fades away.)
+		const light = beams.get( key )?.children[ 0 ];
+		if ( light ) light.material.opacity = 0.3 * Math.min( 1, Math.max( 0, ( d - Math.max( 12, hide * 0.4 ) ) / 90 ) );
 		if ( sign ) {
 
 			sign.visible = d > hide;
@@ -1048,6 +1274,8 @@ export function createMarsColony( { bodyOf, colony = () => null, gone = () => fa
 			if ( lines ) lines.visible = on;
 
 		},
+		// (For tests.)
+		ship,
 		get built() {
 
 			return [ ...built.keys() ];
@@ -1141,14 +1369,9 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		}
 
 	}
-	const VERGE = new Color( 0x3b2a22 ), ROAD = new Color( 0x7b5d4d ), LANE = new Color( 0x6a4e41 );
-	function pave( path, width ) {
-
-		if ( path.length < 2 ) return;
-		ribbon( path, width + 0.5, 0.02, VERGE );
-		ribbon( path, width, 0.06, width > 2 ? ROAD : LANE );
-
-	}
+	// (The roads are in the ground itself: colony-ground.js paints them.)
+	const roadsOut = [];
+	const pave = ( path, wide ) => roadsOut.push( { points: path.map( p => [ p.x, - p.z ] ), wide } );
 
 	// The roads (Tom, 2026-12-19: "the way the roads are laid out seems okay, but also very weak"):
 	// a wide trunk from the lander out to each named place that's been built on, and a lane from its
@@ -1212,13 +1435,13 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		return home.slice( fork - 1 ).reverse().concat( job.slice( fork ) );
 
 	} );
-	pave( highway, 2.6 );
+	pave( highway, true );
 	// (Each building's own stretch, the wider the more buildings it leads on to; lanes first, so the
 	// streets lie over their ends.)
 	const own = i => parent[ i ] < 0 ? paths[ i ] : paths[ i ].slice( paths[ parent[ i ] ].length - 1 );
 	for ( const wide of [ false, true ] ) doors.forEach( ( _, i ) => {
 
-		if ( ( flow[ i ] >= 3 ) === wide ) pave( own( i ), wide ? 2.1 : 1.2 );
+		if ( ( flow[ i ] >= 3 ) === wide ) pave( own( i ), wide );
 
 	} );
 	// The rail lines: from each station straight to the lander, two bright rails on a dark bed.
@@ -1233,10 +1456,18 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		ribbon( line, 0.8, 0.15, BED );
 
 	}
+	// (Something of it's always drawn, if out of sight: that's how it knows it's on the screen.)
+	if ( ! vertices.length ) {
+
+		vertices.push( 0, - 1, 0, 0, - 1, 0, 0, - 1, 0 );
+		colours.push( 0, 0, 0, 0, 0, 0, 0, 0, 0 );
+
+	}
 	const paving = new BufferGeometry();
 	paving.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
 	paving.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 3 ) );
 	const roads = new Mesh( paving, new MeshBasicMaterial( { vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: - 1, polygonOffsetUnits: - 1 } ) );
+	paving.boundingSphere = new Sphere( new Vector3(), limit * cell * 1.3 );
 	group.add( roads );
 
 	// Merge coloured parts once per model. All walkers share a second batch for swinging legs.
@@ -1272,6 +1503,23 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 	// (A little smaller than your hauler: Tom, 2026-12-19, "how big my car is compared to the other
 	// ones doesn't make any sense".)
 	].map( ( [ tint, ...size ] ) => [ tint, ...size.map( n => n * 1.6 ) ] ) );
+	// The same drawn finer, once it's loaded (createMarsColony): walkers and legs from base-life.glb,
+	// the rover from base-props.glb; and their shadows.
+	let hip = 0.68, shades = null;
+	function dressUp( { walker, leg, rover } ) {
+
+		for ( const [ mesh, geometry ] of [ [ people, walker ], [ legs, leg ], [ cars, rover ] ] ) {
+
+			if ( ! geometry ) continue;
+			mesh.geometry.dispose();
+			mesh.geometry = geometry.clone();
+
+		}
+		if ( leg ) hip = 0.92;
+		shades = createShades( 36 );
+		group.add( shades.mesh );
+
+	}
 	const pose = new Matrix4(), limb = new Matrix4(), swing = new Matrix4(), pos = new Vector3();
 	let time = 0, seen = true;
 	roads.onBeforeRender = () => seen = true;
@@ -1395,13 +1643,16 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 			for ( let k = 0; k < 2; k ++ ) {
 
 				const sign = k * 2 - 1;
-				limb.makeTranslation( sign * 0.16, 0.68, 0 ).multiply( swing.makeRotationX( stride * sign * 0.5 ) );
+				limb.makeTranslation( sign * 0.17, hip, 0 ).multiply( swing.makeRotationX( stride * sign * 0.5 ) );
 				legs.setMatrixAt( 2 * index + k, limb.premultiply( pose ) );
 
 			}
 
 		}
 		mesh.setMatrixAt( index, pose );
+		const { 12: x, 13: y, 14: z } = pose.elements;
+		if ( mesh === cars ) shades?.put( 30 + index, x, y - 0.2, z, 1.5, 2.1 );
+		else shades?.put( index, x, y - 0.24, z, 1.9, 0.62 );
 
 	}
 
@@ -1424,11 +1675,18 @@ export function makeTraffic( colony, ground, load = loadArt ) {
 		legs.count = people.count * 2;
 		cars.count = Math.min( 6, Math.floor( paths.length / 3 ) );
 		for ( let i = 0; i < cars.count; i ++ ) move( cars, i, highway, 6, ( i + 0.25 ) / cars.count );
+		if ( shades ) {
+
+			for ( let i = people.count; i < 30; i ++ ) shades.hide( i );
+			for ( let i = cars.count; i < 6; i ++ ) shades.hide( 30 + i );
+			shades.mesh.instanceMatrix.needsUpdate = true;
+
+		}
 		for ( const mesh of [ people, legs, cars ] ) if ( mesh.count ) mesh.instanceMatrix.needsUpdate = true;
 
 	}
 
-	return { group, update, visitors };
+	return { group, update, visitors, roads: roadsOut, dressUp };
 
 }
 
@@ -1491,80 +1749,12 @@ export function placeOf( part ) {
 
 }
 
-// The edge of the light (round the lander and each beacon, and any land bought before the redesign):
-// a soft dotted band on the ground, only where no other light covers it.
-// A named place's lie of the land (colony-rules.js's DISTRICTS), low enough to drive over: a crater's
-// rim all the way round, a basin's lower one, a ridge or a scarp along one side. Flat ground: none.
-function landform( one, ground ) {
-
-	// (How far round, how high, how wide inside and outside the crest, and how many steps round.)
-	const shape = { crater: [ 360, 1.5, 3.2, 7, 96 ], basin: [ 300, 0.9, 4, 7, 80 ], ridge: [ 130, 2.2, 4.5, 6, 40 ], scarp: [ 110, 1.8, 2.2, 7, 32 ] }[ one.land ];
-	if ( ! shape ) return null;
-	const [ arc, high, inside, outside, n ] = shape;
-	const at = cellMiddle( one.x, one.y );
-	const seed = ( one.x * 31 + one.y * 17 ) % 6.28;
-	// (A part ring stands on the side away from the lander, so it frames the place from outside.)
-	const lander = cellMiddle( HQ.x + HQ.w / 2 - 0.5, HQ.y + HQ.h / 2 - 0.5 );
-	const out = Math.atan2( at.east - lander.east, at.north - lander.north ) * 180 / Math.PI;
-	const start = arc < 360 ? out - arc / 2 : 0;
-	// Across the rim, from the floor inside to the plain outside: [how far from the crest, how high,
-	// how much it shows]. Steep inside, a long gentle apron outside, both fading into the ground.
-	const across = [ [ - 1, 0, 0 ], [ - 0.6, 0.3, 0.75 ], [ - 0.25, 0.85, 1 ], [ 0, 1, 1 ], [ 0.18, 0.8, 1 ], [ 0.5, 0.35, 0.8 ], [ 1, 0, 0 ] ];
-	const whole = arc === 360;
-	const positions = [], colours = [], index = [];
-	const crest = new Color( 0xa66a4c ), foot = new Color( 0x7a4631 ), shade = new Color( 0x5c3324 ), colour = new Color();
-	for ( let i = 0; i <= n; i ++ ) {
-
-		const t = i / n, wrap = whole ? t * Math.PI * 2 : t * 3;
-		const a = ( start + arc * t ) * Math.PI / 180;
-		// (A part ring tapers to nothing at its ends; a whole one closes on itself. Slow waves round
-		// it, never a zigzag.)
-		const taper = whole ? 1 : Math.sin( Math.PI * t ) ** 0.6;
-		const r = one.r * GRID.cell * ( 1 + 0.035 * Math.sin( wrap * 3 + seed ) + 0.02 * Math.sin( wrap * 7 + seed * 2 ) );
-		const h = high * taper * ( 0.82 + 0.18 * Math.sin( wrap * 5 + seed * 3 ) + 0.1 * Math.sin( wrap * 11 + seed ) );
-		for ( const [ d, up, show ] of across ) {
-
-			const far = r + d * ( d < 0 ? inside : outside );
-			const east = at.east + Math.sin( a ) * far, north = at.north + Math.cos( a ) * far;
-			positions.push( east, ground( east, north ) + up * h + 0.03, - north );
-			// (The inside wall in shadow, the crest catching the light.)
-			colour.copy( d < 0 ? shade : foot ).lerp( crest, up ** 1.5 );
-			colours.push( colour.r, colour.g, colour.b, show * ( whole ? 1 : Math.min( 1, taper * 1.6 ) ) );
-
-		}
-
-	}
-	const m = across.length;
-	for ( let i = 0; i < n; i ++ ) for ( let j = 0; j < m - 1; j ++ ) {
-
-		const p = i * m + j;
-		index.push( p, p + 1, p + m, p + m, p + 1, p + m + 1 );
-
-	}
-	// A crater's or a basin's floor: a little darker than the plain, deepest at the middle.
-	if ( arc >= 300 ) {
-
-		const middle = positions.length / 3;
-		positions.push( at.east, ground( at.east, at.north ) + 0.03, - at.north );
-		colours.push( shade.r, shade.g, shade.b, one.land === 'crater' ? 0.42 : 0.28 );
-		for ( let i = 0; i < n; i ++ ) index.push( middle, i * m, ( i + 1 ) * m );
-
-	}
-	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( positions ), 3 ) );
-	geometry.setAttribute( 'color', new BufferAttribute( new Float32Array( colours ), 4 ) );
-	geometry.setIndex( index );
-	geometry.computeVertexNormals();
-	const mesh = new Mesh( geometry, new MeshStandardMaterial( { vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: DoubleSide } ) );
-	mesh.name = 'land-' + one.id;
-	mesh.renderOrder = - 1;
-	return mesh;
-
-}
-
 // A rock breaking: a thump, a crackle of stone, and a bright note, higher the more rocks have been
 // smashed one after another (`chain`). Quiet with the engine sound off.
 let gravel = null;
+// A chip of a smashed rock (one shape for all), and where the car is, for the ore.
+let chip = null;
+const _home = new Vector3();
 function crunch( speed, chain ) {
 
 	if ( ! engineSoundOn() ) return;
@@ -1608,23 +1798,38 @@ function crunch( speed, chain ) {
 
 }
 
-// A ring on the ground round each plot open to build.
+// Four corners on the ground round each plot open to build.
 function plotRings( plots, ground, colour = 0xfff2c4, opacity = 0.75 ) {
 
-	const rings = plots.map( plot => {
+	const R = 5.7, L = 2.2, W = 0.4;
+	const vertices = [];
+	for ( const plot of plots ) {
 
 		const at = cellMiddle( plot.x, plot.y );
-		const ring = new RingGeometry( 5.3, 6, 28 ).rotateX( - Math.PI / 2 );
-		return ring.translate( at.east, ground( at.east, at.north ) + 0.4, - at.north );
+		const flat = ( e0, n0, e1, n1 ) => {
 
-	} );
-	const mesh = new Mesh( mergeGeometries( rings ), new MeshBasicMaterial( { color: colour, transparent: true, opacity, depthWrite: false, side: DoubleSide } ) );
+			for ( const [ e, n ] of [ [ e0, n0 ], [ e1, n0 ], [ e0, n1 ], [ e0, n1 ], [ e1, n0 ], [ e1, n1 ] ] ) vertices.push( at.east + e, ground( at.east + e, at.north + n ) + 0.3, - at.north - n );
+
+		};
+		for ( const e of [ - 1, 1 ] ) for ( const n of [ - 1, 1 ] ) {
+
+			flat( e * R, n * R, e * ( R - L ), n * ( R - W ) );
+			flat( e * R, n * ( R - W ), e * ( R - W ), n * ( R - L ) );
+
+		}
+
+	}
+	const geometry = new BufferGeometry();
+	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+	const mesh = new Mesh( geometry, new MeshBasicMaterial( { color: colour, transparent: true, opacity, depthWrite: false, side: DoubleSide } ) );
 	mesh.name = 'plots';
 	mesh.renderOrder = 1;
 	return mesh;
 
 }
 
+// The edge of the light (round the lander and each beacon, and any land bought before the redesign):
+// a thin dotted line on the ground, only where no other light covers it.
 function lightEdge( colony, ground ) {
 
 	const middle = ( x, y ) => cellMiddle( x, y );
@@ -1647,7 +1852,7 @@ function lightEdge( colony, ground ) {
 			const p0 = { east: one.east + Math.sin( a0 ) * one.r, north: one.north + Math.cos( a0 ) * one.r };
 			const p1 = { east: one.east + Math.sin( a1 ) * one.r, north: one.north + Math.cos( a1 ) * one.r };
 			if ( lit( p0.east, p0.north ) || lit( p1.east, p1.north ) ) continue;
-			const quad = [ [ p0, - 0.7 ], [ p1, - 0.7 ], [ p0, 0.7 ], [ p0, 0.7 ], [ p1, - 0.7 ], [ p1, 0.7 ] ];
+			const quad = [ [ p0, - 0.35 ], [ p1, - 0.35 ], [ p0, 0.35 ], [ p0, 0.35 ], [ p1, - 0.35 ], [ p1, 0.35 ] ];
 			for ( const [ p, d ] of quad ) {
 
 				const k = ( Math.hypot( p.east - one.east, p.north - one.north ) + d ) / one.r;
@@ -1661,7 +1866,7 @@ function lightEdge( colony, ground ) {
 	}
 	const geometry = new BufferGeometry();
 	geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
-	const mesh = new Mesh( geometry, new MeshBasicMaterial( { color: 0xfff2c4, transparent: true, opacity: 0.55, depthWrite: false, side: DoubleSide } ) );
+	const mesh = new Mesh( geometry, new MeshBasicMaterial( { color: 0xfff2c4, transparent: true, opacity: 0.45, depthWrite: false, side: DoubleSide } ) );
 	mesh.name = 'light-edge';
 	mesh.renderOrder = 1;
 	return mesh;
@@ -1688,119 +1893,6 @@ function cellLines( colony, ground ) {
 	const lines = new BufferGeometry();
 	lines.setAttribute( 'position', new BufferAttribute( new Float32Array( points ), 3 ) );
 	return new LineSegments( lines, new LineBasicMaterial( { color: 0xfff0dc, transparent: true, opacity: 0.28, depthWrite: false } ) );
-
-}
-
-// A deposit's ground, painted: frosty ice (pale blue, cracked) or an ore vein (rust-dark with
-// glinting nuggets), as overlapping rough discs over its cells so it reads as a natural patch.
-const patchMaps = {};
-function patchMap( kind ) {
-
-	if ( patchMaps[ kind ] ) return patchMaps[ kind ];
-	let seed = kind === 'ice' ? 37 : 91;
-	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
-	const canvas = document.createElement( 'canvas' );
-	canvas.width = canvas.height = 256;
-	const ctx = canvas.getContext( '2d' );
-	const wash = ctx.createRadialGradient( 128, 128, 10, 128, 128, 128 );
-	if ( kind === 'ice' ) {
-
-		wash.addColorStop( 0, '#f2fbff' );
-		wash.addColorStop( 0.6, '#b4d9ec' );
-		wash.addColorStop( 1, '#d9eef7' );
-
-	} else {
-
-		wash.addColorStop( 0, '#4a2418' );
-		wash.addColorStop( 0.6, '#5e2e1c' );
-		wash.addColorStop( 1, '#7a3f26' );
-
-	}
-	ctx.fillStyle = wash;
-	ctx.fillRect( 0, 0, 256, 256 );
-	function crack( x, y, angle, steps, width ) {
-
-		ctx.beginPath();
-		ctx.moveTo( x, y );
-		for ( let j = 0; j < steps; j ++ ) {
-
-			const a = angle + random() * 1.5 - 0.75;
-			x += Math.cos( a ) * 9;
-			y += Math.sin( a ) * 9;
-			ctx.lineTo( x, y );
-
-		}
-		ctx.strokeStyle = kind === 'ice' ? '#ffffffaa' : '#2a120a';
-		ctx.lineWidth = width + 2;
-		ctx.stroke();
-		ctx.strokeStyle = kind === 'ice' ? '#447491bc' : '#c8662e';
-		ctx.lineWidth = width;
-		ctx.stroke();
-		if ( width > 1 ) for ( const turn of [ - 0.8, 0.6 ] ) crack( x, y, angle + turn, 10, 0.9 );
-
-	}
-	for ( let i = 0; i < 5; i ++ ) crack( 112 + random() * 30, 128 + random() * 20, i * 1.25, 7 + i, 1.8 );
-	// Specks: frost, or nuggets of ore.
-	for ( let i = 0; i < 900; i ++ ) {
-
-		ctx.fillStyle = kind === 'ice' ? '#ffffffaa' : random() < 0.3 ? '#ffb347' : '#9b4b28';
-		const r = random() < 0.1 ? 3 : 1.2;
-		ctx.fillRect( random() * 256, random() * 256, r, r );
-
-	}
-	// A rough round edge, cut out (alphaTest).
-	const image = ctx.getImageData( 0, 0, 256, 256 );
-	for ( let y = 0; y < 256; y ++ ) for ( let x = 0; x < 256; x ++ ) {
-
-		const d = Math.hypot( x - 128, y - 128 ) / 128 + ( random() - 0.5 ) * 0.12 + 0.06 * Math.sin( Math.atan2( y - 128, x - 128 ) * 5 );
-		if ( d > 0.92 ) image.data[ ( y * 256 + x ) * 4 + 3 ] = 0;
-
-	}
-	ctx.putImageData( image, 0, 0 );
-	const map = new CanvasTexture( canvas );
-	map.colorSpace = SRGBColorSpace;
-	patchMaps[ kind ] = map;
-	return map;
-
-}
-
-function groundPatches( ground, cells, kind ) {
-
-	let seed = kind === 'ice' ? 11 : 29;
-	const random = () => ( seed = Math.imul( seed, 1664525 ) + 1013904223 >>> 0 ) / 4294967296;
-	const discs = [];
-	for ( const [ x, y ] of cells ) {
-
-		const { east: e0, north: n0 } = cellMiddle( x, y );
-		// Two rough discs a cell, a little apart, so a patch has no straight edge.
-		for ( let k = 0; k < 2; k ++ ) {
-
-			const east = e0 + ( random() - 0.5 ) * 6, north = n0 + ( random() - 0.5 ) * 6;
-			const size = GRID.cell * ( 1.05 + random() * 0.35 );
-			const lift = kind === 'ice' ? 0.12 : 0.08;
-			const { geometry } = drape( ( de, dn ) => ground( east + de, north + dn ) + lift + k * 0.02 + Math.max( 0, 1 - Math.hypot( de, dn ) / ( size / 2 ) ) * ( kind === 'ice' ? 0.25 : 0.12 ), size, 10 );
-			const pos = geometry.attributes.position, uv = [];
-			const turn = random() * Math.PI * 2;
-			for ( let i = 0; i < pos.count; i ++ ) {
-
-				const u = pos.getX( i ) / size, v = - pos.getZ( i ) / size;
-				uv.push( 0.5 + u * Math.cos( turn ) - v * Math.sin( turn ), 0.5 + u * Math.sin( turn ) + v * Math.cos( turn ) );
-				pos.setX( i, east + pos.getX( i ) );
-				pos.setZ( i, pos.getZ( i ) - north );
-
-			}
-			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uv ), 2 ) );
-			discs.push( geometry );
-
-		}
-
-	}
-	const material = kind === 'ice'
-		? new MeshStandardMaterial( { map: patchMap( kind ), alphaTest: 0.5, roughness: 0.26, emissive: 0x5689ba, emissiveIntensity: 0.22 } )
-		: new MeshStandardMaterial( { map: patchMap( kind ), alphaTest: 0.5, roughness: 0.8, metalness: 0.2, emissive: 0x3a1204, emissiveIntensity: 0.3 } );
-	const mesh = new Mesh( mergeGeometries( discs ), material );
-	mesh.name = kind === 'ice' ? 'ice' : 'ore-veins';
-	return mesh;
 
 }
 
@@ -1870,28 +1962,47 @@ function makeRing( body, reach, centre = { east: 0, north: 0 }, colour = GREEN )
 
 }
 
-function makeLabel( text, colour, wide = 1024 ) {
+// A sign to read, 1 m tall and as wide as its words ( wide 256: a round one with an icon ). box: on a
+// dark plate, or else just the words with a soft shadow round them.
+function makeLabel( text, colour, wide = 1024, box = true ) {
 
+	const round = wide < 512;
 	const canvas = document.createElement( 'canvas' );
-	canvas.width = wide;
-	canvas.height = 256;
 	const ctx = canvas.getContext( '2d' );
-	ctx.font = wide < 512 ? '900 150px system-ui, sans-serif' : '900 64px system-ui, sans-serif';
+	const font = round ? '900 140px system-ui, sans-serif' : '800 64px system-ui, sans-serif';
+	ctx.font = font;
+	const long = round ? 0 : Math.min( wide - 100, ctx.measureText( text ).width );
+	canvas.width = round ? wide : Math.ceil( long + 100 );
+	canvas.height = round ? 256 : 140;
+	const middle = canvas.width / 2, half = canvas.height / 2;
+	ctx.font = font;
 	ctx.textAlign = 'center';
 	ctx.textBaseline = 'middle';
-	ctx.fillStyle = 'rgba( 10, 14, 26, 0.85 )';
-	ctx.strokeStyle = colour;
-	ctx.lineWidth = 10;
-	ctx.beginPath();
-	if ( wide < 512 ) ctx.arc( wide / 2, 128, 112, 0, Math.PI * 2 );
-	else ctx.roundRect( 12, 48, wide - 24, 160, 40 );
-	ctx.fill();
-	ctx.stroke();
-	ctx.fillStyle = wide < 512 ? colour : '#fff';
-	ctx.fillText( text, wide / 2, wide < 512 ? 136 : 130, wide - 84 );
+	if ( box ) {
+
+		ctx.fillStyle = 'rgba( 38, 22, 16, 0.8 )';
+		ctx.strokeStyle = colour;
+		ctx.lineWidth = round ? 9 : 5;
+		ctx.beginPath();
+		if ( round ) ctx.arc( middle, half, 112, 0, Math.PI * 2 );
+		else ctx.roundRect( 8, 12, canvas.width - 16, canvas.height - 24, 54 );
+		ctx.fill();
+		ctx.stroke();
+
+	} else {
+
+		ctx.shadowColor = 'rgba( 30, 12, 4, 0.95 )';
+		ctx.shadowBlur = 16;
+
+	}
+	ctx.fillStyle = round ? colour : '#fff';
+	// (Twice: a stronger shadow.)
+	for ( let i = 0; i < ( box ? 1 : 3 ); i ++ ) ctx.fillText( text, middle, half + ( round ? 8 : 3 ), long || undefined );
 	const texture = new CanvasTexture( canvas );
 	texture.colorSpace = SRGBColorSpace;
-	return new Sprite( new SpriteMaterial( { map: texture, depthWrite: false, transparent: true } ) );
+	const sprite = new Sprite( new SpriteMaterial( { map: texture, depthWrite: false, transparent: true } ) );
+	sprite.scale.set( round ? 1 : canvas.width / canvas.height, 1, 1 );
+	return sprite;
 
 }
 
