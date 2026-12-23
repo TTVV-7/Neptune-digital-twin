@@ -529,11 +529,14 @@ export function* finishSquare( city, made, { sea = false } = {} ) {
 // The ground, and what lies on it, let open where a tunnel's ramps go down (tunnels.js).
 export function openUp( root, openings ) {
 
-	if ( openings.length ) root.traverse( o => {
+	if ( openings.length || openings.insides?.length ) root.traverse( o => {
 
 		// (Each mesh once: whatever's added later is gone over then; and what's `clear` of them keeps off them itself.)
 		if ( ! o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.userData.opened || o.userData.clear || /^(water|far|buildings|tunnel.*)$/.test( o.name ) ) return;
 		o.userData.opened = true;
+		// (A low building on a slope has its roof under the street up the hill, and in a tunnel's way there.)
+		if ( /^(roofs|parapets)$/.test( o.name ) && openings.insides ) cutOpenings( o.geometry, openings.insides, { over: - 0.5, above: 0, all: true } );
+		if ( ! openings.length ) return;
 		// (A ramp's own road lies just over its floor; the streets beside it, a good way over it.)
 		if ( o.geometry.groups.length < 2 ) cutOpenings( o.geometry, openings, { over: o.name === 'land' ? - 9 : /^(roads|paths|bridges|lines|crossings|deck-walks)$/.test( o.name ) ? 0.6 : - 1.5, above: o.name === 'land' ? 99 : 3, flat: ! /^(land|sidewalks|plazas|deck-walks|curbs|gutters)$/.test( o.name ) } );
 

@@ -894,9 +894,17 @@ export function buildModels( models, extras, at, footprints, { skip = null, road
 	return {
 		group, used, stands, parked: carCells,
 		// More parked cars to swap for models close up (parkade.js's, built after these).
-		addCars( more ) {
+		addCars( square ) {
 
-			carCells.push( ...more );
+			carCells.push( square );
+
+		},
+		// (And ones put away again, with the models that stood for them.)
+		dropCars( square ) {
+
+			const i = carCells.indexOf( square );
+			if ( i >= 0 ) carCells.splice( i, 1 );
+			for ( const mesh of square.models ?? [] ) { mesh.removeFromParent(); mesh.dispose(); }
 
 		},
 		count: { parked: parkedCount, sites, roadworks, lanes: lanes.length, models: Object.fromEntries( Object.entries( copies ).map( ( [ name, list ] ) => [ name, list.count ] ) ) },

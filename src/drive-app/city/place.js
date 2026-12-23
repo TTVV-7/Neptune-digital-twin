@@ -4,7 +4,7 @@ import { PMTiles } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { inStreet } from './rails.js';
-import { letUnder, planUnderground, underRecord } from './underground.js';
+import { finder, letUnder, planUnderground, underRecord } from './underground.js';
 import { LOOKS_CREDIT, matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
 import { STREETS_CREDIT, THINGS, TREES, cityStreets } from './street-records.js';
@@ -1117,7 +1117,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	};
 	const shopRoads = new Set();	// (Those with shops along them, by regions.js's shopStreets.)
-	const roads = [], gone = new Set(), decked = [], tunnels = [], deckNames = new Map(), suspended = [], streetNames = new Map();
+	const roads = [], gone = new Set(), decked = [], tunnels = [], passages = [], deckNames = new Map(), suspended = [], streetNames = new Map();
 	const nameOf = p => { try { return JSON.parse( p.names ?? '{}' ).primary ?? ''; } catch { return ''; } };
 	const startSpots = [];
 	// The landmark asked for, if it's one: the start looks at it. (Not Times Square's steps, in its middle.)
@@ -1774,6 +1774,22 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( UNDER ) return null;
 		const { lie, wet } = groundOf();
+		// (A short one that's nearly all inside buildings isn't under the ground: it's a street through
+		// them, as Park Avenue goes through the Helmsley Building. Left open and lined, passages.js.)
+		const { built: inBuilding } = finder( [], buildings );
+		for ( let i = tunnels.length - 1; i >= 0; i -- ) {
+
+			const { line, kind, width, cls } = tunnels[ i ];
+			if ( kind !== 'road' ) continue;
+			const spots = dense( line, 3 );
+			let length = 0;
+			for ( let k = 1; k < line.length; k ++ ) length += Math.hypot( line[ k ][ 0 ] - line[ k - 1 ][ 0 ], line[ k ][ 1 ] - line[ k - 1 ][ 1 ] );
+			if ( length > 160 || spots.filter( p => inBuilding( ...p ) ).length < spots.length * 0.7 ) continue;
+			tunnels.splice( i, 1 );
+			for ( const piece of clipLine( line, - half, - half, half, half ) ) if ( piece.length > 1 ) { passages.push( [ dm( piece ), width, 1 ] ); roads.push( [ dm( piece ), width, cls ] ); }
+
+		}
+
 		const plan = planUnderground( {
 			tunnels, stations, buildings, ground: lie, wet, inside: read14,
 			streets: net.map( way => ( { ...way, raised: way.raised ? ( x, y ) => { let d = Infinity, h = 0; way.raised.line.forEach( ( [ px, py ], i ) => { const v = Math.hypot( px - x, py - y ); if ( v < d ) { d = v; h = way.raised.y[ i ]; } } ); return h - lie( x, y ); } : null } ) ),
@@ -2243,7 +2259,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, shores: shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
-		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, under, entrances, ...kept && { trees, street },
+		graded: true, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( el ? { el } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, under, passages, entrances, ...kept && { trees, street },
 	};
 	progress( 0.9, 'Nearly there' );
 	return { city, took: { all: Date.now() - began, fetched }, counts: { ...counts, buildings: buildings.length, roads: roads.length, trees: props.tree.length / 2, bytes: built.bytes + ways.bytes + base.bytes + elevation.bytes, release: version } };
@@ -2306,7 +2322,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			} catch { /* flat there */ }
 
 		} ) );
-		const sample = ( px, py ) => {
+		const pixel = ( px, py ) => {
 
 			const tx = Math.floor( px / 256 ), ty = Math.floor( py / 256 );
 			const t = tiles.get( `${ tx },${ ty }` );
@@ -2317,6 +2333,8 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			return h < - 450 || h > 8900 ? null : h;
 
 		};
+
+		const sample = withoutStrips( pixel );
 
 		return {
 			bytes,
@@ -2334,6 +2352,28 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		};
 
 	}
+
+}
+
+// The elevation tiles' heights, given as ( px, py ) => m or null, without the rows a row of nonsense was
+// mixed into, hundreds of metres down (Lower Manhattan's subway was 300 m deep for one): a strip that
+// much under the ground both sides of it is no ground.
+export function withoutStrips( pixel ) {
+
+	return ( px, py ) => {
+
+		const h = pixel( px, py );
+		if ( h === null || h > - 30 ) return h;
+		for ( const [ dx, dy ] of [ [ 0, 4 ], [ 4, 0 ] ] ) {
+
+			const a = pixel( px - dx, py - dy ), b = pixel( px + dx, py + dy );
+			if ( ( a !== null || b !== null ) && h < Math.min( a ?? Infinity, b ?? Infinity ) - 25 ) return null;
+
+		}
+
+		return h;
+
+	};
 
 }
 
