@@ -5,7 +5,7 @@ import { box, drum, part } from './rooftops.js';
 // The bigger things of the kerb, and those a country's known by: street name signs at the corners,
 // parked bikes, pay stations, recycling bins, power cabinets and maps of the neighbourhood nearly
 // everywhere; a red phone box in Britain, a green poster column in France and Germany, a newsstand
-// in the big cities, a steam stack in New York. Nobody's brand and no real words on any of them.
+// in the big cities, a steam stack in New York. Nobody's brand and no real words on any of them but the streets' names.
 // Where each goes is street-things.js's (a built place) and streetlife.js's (the listed Vancouver).
 
 const DARK = 0x2b2e31, STEEL = 0xa9aeb2, GREEN = 0x24503a, RED = 0xb3161b, PALE = 0xf0eee6;
@@ -37,8 +37,9 @@ function makeKerbKit() {
 
 	// A row of a few pale marks for the words on a sign or a map: too small to read from a car anyway.
 	const words = ( list, y, z, h = 0.05, hex = PALE ) => list.map( ( [ x, w ] ) => box( w, h, 0.008, hex, x, y, z ) );
-	const blade = ( turn, hex ) => mergeGeometries( [ box( 0.92, 0.2, 0.025, hex, 0, 0, 0 ), ...[ 1, - 1 ].flatMap( s => words( [ [ - 0.2, 0.34 ], [ 0.17, 0.24 ] ], 0.065, s * 0.016, 0.075, 0xfafafa ) ) ] ).rotateY( turn );
-	const signpost = hex => mergeGeometries( [ drum( 0.032, 2.86, 0x9a9fa3, 0, 0, 0, 6 ), blade( 0, hex ).translate( 0, 2.84, 0 ), blade( Math.PI / 2, hex ).translate( 0, 3.06, 0 ), drum( 0.02, 0.44, 0x9a9fa3, 0, 2.84, 0, 5 ) ] );
+	// (The streets' names are laid over these: corner-names.js.)
+	const blade = ( turn, hex ) => box( 1.1, 0.24, 0.025, hex, 0, 0, 0 ).rotateY( turn );
+	const signpost = hex => mergeGeometries( [ drum( 0.032, 2.86, 0x9a9fa3, 0, 0, 0, 6 ), blade( 0, hex ).translate( 0, 2.84, 0 ), blade( Math.PI / 2, hex ).translate( 0, 3.1, 0 ), drum( 0.02, 0.52, 0x9a9fa3, 0, 2.84, 0, 5 ) ] );
 	const rounded = ( r, h, hex, y, sides = 14 ) => drum( r, h, hex, 0, y, 0, sides );
 	return {
 		// (Green in North America, blue elsewhere: a copy's own colour would tint the words and post too.)
@@ -74,10 +75,13 @@ function makeKerbKit() {
 
 // The name signs a part of the world has at its corners (Europe's and the far east's are on the walls).
 export const NAME_SIGNS = { us: 'nameblades', any: 'nameblue' };
+// Whether there's room for one's blades: no wall, nor what hangs on it, within reach of their ends.
+const ENDS = [ [ 0, 0 ], [ 0.95, 0 ], [ - 0.95, 0 ], [ 0, 0.95 ], [ 0, - 0.95 ], [ 0.67, 0.67 ], [ - 0.67, 0.67 ], [ 0.67, - 0.67 ], [ - 0.67, - 0.67 ] ];
+export const bladesFit = ( built, e, n ) => ! ENDS.some( ( [ x, y ] ) => built( e + x, n + y ) );
 export const CABINETS = [ 0x77806f, 0x8f9491, 0x5f6f62, 0xa8a69a ];
 
 /**
- * The corner each junction's name sign stands at: [ east, north, heading ], or null where there's no room.
+ * The corner each junction's name sign stands at: { at: [ east, north, heading ], approach (the way in it stands by) }, or null where there's no room.
  * @param clear( e, n ) whether a sign could stand there
  */
 export function nameSpot( junction, clear, hand = 1 ) {
@@ -85,15 +89,16 @@ export function nameSpot( junction, clear, hand = 1 ) {
 	// (Its ways in alone may be two: one-way streets.)
 	const { approaches } = junction;
 	if ( ! approaches.some( a => a.edge.width >= 7 ) ) return null;
-	for ( const { edge, node, way, heading } of approaches ) {
+	for ( const approach of approaches ) {
 
+		const { edge, node, way, heading } = approach;
 		// On an approach's far side, back from the corner (the side they drive on is the stop sign's or the light's).
 		const ux = Math.sin( heading ), uy = Math.cos( heading ), out = - ( edge.width / 2 + 0.6 ) * hand;
 		for ( const back of [ 2, 3.4, 0.8 ] ) {
 
 			const far = edge.trim[ way ? 0 : 1 ] + back;
 			const e = node.e - ux * far + uy * out, n = node.n - uy * far - ux * out;
-			if ( far < edge.length && clear( e, n ) ) return [ e, n, heading ];
+			if ( far < edge.length && clear( e, n ) ) return { at: [ e, n, heading ], approach };
 
 		}
 

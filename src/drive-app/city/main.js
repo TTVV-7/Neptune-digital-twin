@@ -969,7 +969,7 @@ async function openCity( id, { hold = false } = {} ) {
 			}
 
 		};
-		const sides = Object.fromEntries( [ 'infill', 'more', 'lanes', 'passages', 'features', 'wires', 'streams', 'under' ].map( name => [ name, side( name ) ] ) );
+		const sides = Object.fromEntries( [ 'infill', 'more', 'names', 'lanes', 'passages', 'features', 'wires', 'streams', 'under' ].map( name => [ name, side( name ) ] ) );
 		// (loadShops and the rest answer for a missing file themselves.)
 		const later = promise => ( promise.catch( () => {} ), promise );
 		const asked = spec.place ? null : {
@@ -1099,6 +1099,8 @@ async function openCity( id, { hold = false } = {} ) {
 		// What the map says of each street's surface, lanes and turn lanes (scripts/make-lanes.py).
 		// (Without them, streets as they were: asphalt, lines by their width.)
 		data.lanes = await sides.lanes ?? data.lanes;
+		// The streets' names, for the signs at the corners (scripts/make-street-names.py; a built place's come with it).
+		data.names = await sides.names ?? data.names;
 		// The streets that run through buildings and under roofs (scripts/make-passages.py): laid as
 		// streets, with the walls they cross left open (build.js) and the way inside lined (passages.js).
 		// What's under the city (scripts/make-under.mjs): its tunnels in place of the streets laid across
@@ -1110,7 +1112,7 @@ async function openCity( id, { hold = false } = {} ) {
 			passages = passages?.filter( ( _, i ) => ! below.instead.includes( i ) );
 			data.roads.push( ...below.roads );
 			data.lanes = Object.assign( data.lanes ?? {}, below.lanes );
-			data.under = letUnder( below, data.roads, extras?.rails ?? [], data.lanes );
+			data.under = letUnder( below, data.roads, extras?.rails ?? [], data.lanes, data.names );
 			data.starts = [ ...data.starts, ...below.starts ?? [] ];
 
 		}
@@ -1381,7 +1383,7 @@ async function openCity( id, { hold = false } = {} ) {
 				await breathe();
 
 			}
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, signals: built.props?.signals, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.

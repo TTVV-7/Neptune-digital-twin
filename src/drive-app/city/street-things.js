@@ -1,7 +1,7 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { roadGrid } from './build.js';
-import { CABINETS, NAME_SIGNS, nameSpot } from './kerb-kit.js';
+import { CABINETS, NAME_SIGNS, bladesFit, nameSpot } from './kerb-kit.js';
 import { KERBS, hasKerb } from './new-york-plan.js';
 import { hash } from './shop-fronts.js';
 import { box, bush, drum, part } from './rooftops.js';
@@ -78,7 +78,8 @@ const TINT = { pillarbox: 0xc2201f, letterbox: 0xe8b818, firehydrant: 0xc0322a }
  *   without its own test for roads); fronts: buildShops()'s; net: roadnet.js's streets
  * @param built( e, n ) whether a spot's in a building
  */
-export function furnish( { city, put, fronts, net, built, coats } ) {
+// ( sign( kind, spot, stand ): puts a corner's name sign down with stand(), if there's a name for it; without one, it's only put down. )
+export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, spot, stand ) => stand() } ) {
 
 	if ( city.calm ) return;
 	const { region } = fronts;
@@ -171,8 +172,8 @@ export function furnish( { city, put, fronts, net, built, coats } ) {
 	// Name signs on posts, where the country has them.
 	if ( NAME_SIGNS[ region ] && ! york ) for ( const junction of net?.junctions ?? [] ) {
 
-		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && ! built( e, n ), net.hand );
-		if ( spot ) set( NAME_SIGNS[ region ], ...spot );
+		const spot = nameSpot( junction, ( e, n ) => ! road( e, n, 0.3 ) && bladesFit( built, e, n ), net.hand );
+		if ( spot ) sign( NAME_SIGNS[ region ], spot, () => set( NAME_SIGNS[ region ], ...spot.at ) );
 
 	}
 
