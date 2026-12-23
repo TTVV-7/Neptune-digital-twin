@@ -38,7 +38,7 @@ export const hasFront = name => name in KINDS || name === 'haussmann' || TOKYO.h
 // ctx: { walls, plain, iron (ironwork.js's), kit, name, tint, at (the ground's height), foot, floors, storey, eave, seed, index, roof (a pitched one, or null) }
 // a, b: the wall's ends, its outside on the right going from a to b; street: { room (m from the wall to the back of the sidewalk), shop }.
 // Returns what's in front of it, for district.js: what it paved ( laid: [ east, north, heading, across, along ] each ) and
-// where its hedges go ( [ east, north, foot, heading, thick, tall, length ] ).
+// where its hedges go ( [ east, north, foot, heading, thick, tall, length ] ), and its rows of chimney pots ( [ east, north, foot, heading, length ] ).
 export function raiseFront( ctx, a, b, street ) {
 
 	if ( ctx.name === 'haussmann' ) return raiseHaussmann( ctx, a, b, street );

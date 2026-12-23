@@ -51,7 +51,7 @@ export function raiseLondon( ctx, a, b, street ) {
 
 	};
 	const joined = turns.map( turn => turn !== null && Math.abs( turn ) < 1.9 ), grow = ( end, out ) => joined[ end ] ? out * Math.tan( turns[ end ] / 2 ) : 0;
-	const room = street.room, shops = street.shop && storey > 2.4, laid = [], hedges = [];
+	const room = street.room, shops = street.shop && storey > 2.4, laid = [], hedges = [], pots = [];
 
 	// How the ground lies under a stretch of the front: where its ground floor starts, where the floor over that does, and how many floors there are.
 	const stand = ( u0, u1 ) => {
@@ -74,7 +74,7 @@ export function raiseLondon( ctx, a, b, street ) {
 	};
 
 	if ( name === 'ldn_villa' ) villas(); else terrace();
-	return { laid, hedges };
+	return { laid, hedges, pots };
 
 	function terrace() {
 
@@ -141,7 +141,7 @@ export function raiseLondon( ctx, a, b, street ) {
 			if ( TOUCH || roll > 0.8 || t - s < 2.4 ) return;
 			const rail = ( p, q ) => {
 
-				block( p, q, 0, out, y - 0.12, y, stone, 'flrtu' );
+				block( p, q, 0, out, y - 0.12, y, stone, 'ftu' );
 				const long = Math.max( 1, Math.round( ( q - p ) / 0.5 ) ) * 0.5, o = out - 0.05;
 				strip( iron, spot( p + 0.03, o, y ), spot( q - 0.03, o, y ), 0.95, long, roll < 0.5 ? RAIL : BARS, IRON );
 				for ( const u of [ p + 0.03, q - 0.03 ] ) strip( iron, spot( u, 0, y ), spot( u, o, y ), 0.95, 0.5, roll < 0.5 ? RAIL : BARS, IRON );
@@ -406,16 +406,8 @@ export function raiseLondon( ctx, a, b, street ) {
 		const long = Math.min( 1.5, deep * 0.16 ), back = - Math.min( deep * 0.3, 3.4 ), c = [ a.x + ux * u + nx * back, a.y + uy * u + ny * back ];
 		if ( deep < 5 || ! inside( ...c ) || ! inside( c[ 0 ] - nx * long, c[ 1 ] - ny * long ) ) return;
 		const y0 = eave - 0.2, y1 = eave + ( roof ? roof.height * 0.95 : 0.9 ) + 1.05, brick = shade.copy( name === 'ldn_stucco' || name === 'portland' ? POT : tint ).multiplyScalar( 0.86 );
-		block( u - 0.3, u + 0.3, back - long, back + long, y0, y1, brick, 'fblr' );
-		block( u - 0.37, u + 0.37, back - long - 0.07, back + long + 0.07, y1, y1 + 0.16, brick, 'fblrt' );
-		if ( TOUCH ) return;
-		const pots = Math.max( 2, Math.round( long * 2 / 0.55 ) );
-		for ( let i = 0; i < pots; i ++ ) {
-
-			const o = back - long + ( i + 0.5 ) * 2 * long / pots;
-			block( u - 0.11, u + 0.11, o - 0.11, o + 0.11, y1 + 0.16, y1 + 0.16 + ( 0.42 + 0.22 * chance( index + i, 3 ) ), POT, 'fblrt' );
-
-		}
+		block( u - 0.32, u + 0.32, back - long, back + long, y0, y1, brick, 'fblrt' );
+		if ( ! TOUCH ) pots.push( [ ...c, y1, Math.atan2( nx, ny ), long * 2 ] );
 
 	}
 

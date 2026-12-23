@@ -144,6 +144,14 @@ test( 'a wall\'s colour and facade are packed small, and read back the same', ()
 
 	}
 
+	// A plain piece (no picture, its cell a share of 1) goes smaller still.
+	const bare = pack( { position: packed.attributes.position, facade: new BufferAttribute( new Float32Array( [ 0, 0, 9, 0, 0, 9, 0, 0, 9 ] ), 3 ), cell: new BufferAttribute( new Float32Array( [ 0, 0, 0, 0.5, 1, 0.9 ] ), 2 ) }, new Uint32Array( [ 0, 1, 2 ] ) ).attributes;
+	assert.ok( bare.facade.array instanceof Uint8Array && bare.cell.array instanceof Uint16Array && bare.cell.itemSize === 2 );
+	assert.deepEqual( [ bare.facade.getX( 2 ), bare.facade.getY( 2 ), bare.facade.getZ( 2 ) ], [ 0, 0, 9 ] );
+	for ( const [ i, v ] of [ 0, 0, 0, 0.5, 1, 0.9 ].entries() ) assert.ok( Math.abs( bare.cell.getComponent( i >> 1, i % 2 ) - v ) < 1e-5 );
+	// (And one with a picture keeps its cell whole.)
+	assert.ok( pack( { position: packed.attributes.position, cell: new BufferAttribute( new Float32Array( [ 0, 0, 3.02, 1, 0, 1 ] ), 2 ) }, new Uint32Array( [ 0, 1, 2 ] ) ).attributes.cell.array instanceof Float32Array );
+
 	// Out of range, it's left as it was.
 	assert.ok( pack( { position: packed.attributes.position, facade: new BufferAttribute( new Float32Array( [ 0.5, 0, 0, 0, 0, 0, 0, 0, 0 ] ), 3 ) }, new Uint32Array( [ 0, 1, 2 ] ) ).attributes.facade.array instanceof Float32Array );
 
