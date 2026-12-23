@@ -1,4 +1,4 @@
-import { inView } from './icon-places.js';
+import { inView, inYard } from './icon-places.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
 import { besideRoads } from './build.js';
@@ -227,6 +227,8 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
+		// (Nor anything on a landmark's own ground.)
+		if ( inYard( city.landmarks, east, north ) ) return;
 		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( city.landmarks, east, north ) || verge( east, north ) ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );

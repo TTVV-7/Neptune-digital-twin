@@ -91,7 +91,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => /^\/(moon|mars|vesta|ceres|mercury|venus|phobos|pluto|charon|enceladus|deimos|bennu)\//.test( new URL( request.url() ).pathname ) && page.worlds.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );
@@ -254,7 +255,7 @@ describe( 'World Drive on Mercury', () => {
 		assert.deepEqual( { ...here, gravity: 0, above: 0 }, {
 			world: 'mercury', place: 'mercury', name: 'Go-kart', gravity: 0, water: null, none: true, dry: { level: null, dry: true }, sea: false,
 			above: 0, stars: true, sky: null, inSky: null, air: false, rules: 0.9, haze: 0, hazeHalf: 0, dust: 0xa59d92,
-			grounds: [ 'mercury-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders' ], body: true,
+			grounds: [ 'mercury-terrain', 'hardware-colliders', 'boulder-colliders', 'home-garage-colliders', 'moon-base-colliders', 'arena-colliders', 'ball-arena-colliders' ], body: true,
 		} );
 		// NASA's credit, not Google's.
 		assert.equal( await page.locator( '#attribution' ).isVisible(), false );

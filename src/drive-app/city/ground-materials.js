@@ -567,6 +567,11 @@ export const pathMaterial = () => dressed( 'path', {}, {
 		c = mix( c, vec3( 0.265, 0.26, 0.248 ) * ( 0.88 + 0.2 * gNoise( at * 0.6 ) ), smoothstep( 0.3, 0.75, vInTown ) );
 		c = gLit( c, tile, 0.9, 1.0 - vInTown );
 		bump = tile.gb - 0.5;
+		if ( laidCount > 0 ) {
+			// (One laid with boards or brick of its own: laid-streets.js.)
+			float laid = laidAt( at );
+			if ( laid > 0.5 ) { c = gLit( laidLook( laid, at, px ), tile, 0.5, 1.0 ); bump *= 0.4; }
+		}
 		diffuseColor.rgb *= c;`,
 } );
 

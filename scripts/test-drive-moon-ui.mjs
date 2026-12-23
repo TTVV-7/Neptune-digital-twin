@@ -92,7 +92,8 @@ async function newPage( { viewport = { width: 800, height: 500 }, touch = false 
 	page.on( 'request', request => new URL( request.url() ).pathname.startsWith( '/moon/' ) && page.moon.push( new URL( request.url() ).pathname ) );
 	await page.route( /^https?:\/\/(?!127\.0\.0\.1)/, route => {
 
-		page.outside.push( route.request().url() );
+		// (The Earth's made-up cars ask where its roads are, traffic.js.)
+		if ( ! route.request().url().startsWith( 'https://tiles.openfreemap.org/' ) ) page.outside.push( route.request().url() );
 		route.abort();
 
 	} );

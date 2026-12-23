@@ -36,7 +36,7 @@ import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
-import { indian } from './regions.js';
+import { indian, regionAt } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
 import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
@@ -77,7 +77,7 @@ import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
 import { makePlace, shapeCity, stopMaking, warmUp } from './square-maker.js';
 import { raiseSquare } from './square-shapes.js';
-import { iconsIn } from './icon-places.js';
+import { iconsIn, inYard } from './icon-places.js';
 import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
@@ -85,12 +85,13 @@ import { buildStunts } from './stunts.js';
 import { setLaid } from './laid-streets.js';
 import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
-import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
+import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove, whyFailed } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
 import { CITY_VISIT, readStored, startTabOf } from '../orrery-first.js';
 import { countedHere } from '../visit-counted.js';
 import { buildWires, planWires } from './wires.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
+import { turnThings } from './turning.js';
 import { CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
 import { closing, hazeSun, heightHaze } from './haze.js';
@@ -285,7 +286,7 @@ const stats = createStats( { visit: cityVisit(), later: true, inCity, startTest:
 		stats.add( 'city_left', 'back' );
 
 	} );
-	renderer.domElement.addEventListener( 'webglcontextlost', () => stats.once( 'city_problem', 'graphics_lost' ) );
+	renderer.domElement.addEventListener( 'webglcontextlost', () => wentWrong( 'graphics_lost', { once: true } ) );
 
 }
 
@@ -295,8 +296,28 @@ document.addEventListener( 'visibilitychange', () => { hiddenWhile ||= document.
 function countLoad() {
 
 	if ( hiddenWhile ) return;
-	const device = deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } );
-	stats.once( 'city_load', `${ device } ${ dropinBucket( performance.now() ) }` );
+	stats.once( 'city_load', `${ onWhat() } ${ dropinBucket( performance.now() ) }` );
+
+}
+
+function onWhat() { return deviceOf( { coarse: matchMedia( '(pointer: coarse)' ).matches, width: screen.width, height: screen.height } ); }
+
+// The part of the world the city's in, as the play stats have it: a rebuilt city, or a region of many countries.
+function partOf( spec ) {
+
+	const at = spec?.place ?? ( spec?.near ? { lat: spec.near[ 0 ], lon: spec.near[ 1 ] } : null );
+	return at ? regionAt( at.lat, at.lon ) : null;
+
+}
+
+// Something going wrong, for the play stats: what, on what kind of device, and in what part of the world.
+// (By the address: a page that was killed is heard of before the menu has its city.)
+function wentWrong( problem, { once = false } = {} ) {
+
+	const count = once ? stats.once : stats.add, part = partOf( placeSpec() ?? CITIES.find( c => c.id === ( new URLSearchParams( location.search ).get( 'city' ) ?? $( 'city' ).value ) ) );
+	count( 'city_problem', problem );
+	count( 'city_problem_on', `${ onWhat() } ${ problem }` );
+	if ( part ) count( 'city_problem_in', `${ problem } ${ part }` );
 
 }
 
@@ -447,7 +468,7 @@ const game = createMainGame( {
 // --- the menu ---------------------------------------------------------------------------
 
 // From here to the first picture: said, with a way on, if nothing's heard for too long (hold-up.js).
-const waiting = watchWait( { again: () => location.reload(), told: () => stats.add( 'city_problem', 'load_stuck' ) } );
+const waiting = watchWait( { again: () => location.reload(), told: () => wentWrong( 'load_stuck' ) } );
 const everyRide = await loadVehicles();
 waiting.stop();
 let vehicles = everyRide.filter( v => ! rideLocked( v ) );
@@ -952,9 +973,16 @@ async function openCity( id, { hold = false } = {} ) {
 			else {
 
 				if ( ! mapFirst ) shopsComing = placeShops( spec.place, { small: touch } );
-				const making = makePlace( place, progress, city => placeLook( place.lat, place.lon, city.raised, city.dry ) );
-				shapes = making.shapes;
-				made = await making.map.catch( err => {
+				const make = () => { const making = makePlace( place, progress, city => placeLook( place.lat, place.lon, city.raised, city.dry ) ); shapes = making.shapes; return making.map; };
+				made = await make().catch( err => {
+
+					// (The map's servers or the line had a bad moment: all of it once more, before saying it won't open.)
+					if ( err.noWorker || ! navigator.onLine ) throw err;
+					console.warn( 'City Drive: the map again', err.message );
+					waiting.heard();
+					return make();
+
+				} ).catch( err => {
 
 					if ( ! err.noWorker ) throw err;
 					shapes = null;
@@ -1164,6 +1192,8 @@ async function openCity( id, { hold = false } = {} ) {
 			block = box ? ( e, n ) => - e > box.min.x && - e < box.max.x && n > box.min.z && n < box.max.z : undefined;
 			// (Nothing stands over a ramp down to a tunnel either.)
 			skip = built.under.openings.length ? ( e, n ) => !! block?.( e, n ) || onCut( e, n, 1 ) : block;
+			// (Nor on the ground that's a landmark's own.)
+			if ( data.landmarks?.some( l => l.yard ) ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || inYard( data.landmarks, e, n ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
 			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
@@ -1423,6 +1453,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( built.signs ) built.group.add( built.signs.group );
 
 		stats.add( 'city_from', from );
+		if ( partOf( spec ) ) stats.add( 'city_in', partOf( spec ) );
 		city = { spec, data, ...built, glowing: hero?.glowing ?? [] };
 		uncover.opened();
 		pipes.opened();
@@ -1489,7 +1520,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 	} catch ( err ) {
 
-		stats.add( 'city_problem', 'place_failed' );
+		wentWrong( 'place_failed' );
+		stats.add( 'city_failed_why', whyFailed( err, navigator.onLine ) );
 		console.error( 'City Drive: could not open', spec.id, err?.stack ?? err );
 		$( 'blurb' ).textContent = `Couldn't load ${ spec.name }. Pick somewhere else, or try it again.`;
 		load?.leave?.();
@@ -1535,7 +1567,7 @@ async function drive( put = null ) {
 		const bring = ride => loadVehicle( models, ride, { east, north, heading: start.heading } );
 		state.entry = await bring( vehicle ).catch( () => bring( vehicle ) ).catch( err => {
 
-			stats.add( 'city_problem', 'ride_failed' );
+			wentWrong( 'ride_failed' );
 			console.error( 'City Drive: no ride', vehicle.id, err?.stack ?? err );
 			$( 'ride' ).value = ( vehicle = vehicles.find( v => v.id !== vehicle.id ) ?? vehicle ).id;
 			return bring( vehicle );
@@ -1967,7 +1999,8 @@ const spotNow = () => {
 keepSpot( { storage: tabStore, where: spotNow } );
 if ( lastPage.killed ) {
 
-	stats.once( 'city_problem', 'page_killed' );
+	wentWrong( 'page_killed', { once: true } );
+	stats.once( 'city_killed_while', lastPage.opening ? 'opening' : 'driving' );
 	console.warn( 'City Drive: the last page here was closed by the browser', lastPage.kills );
 
 }
@@ -2098,7 +2131,7 @@ you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?
 const timer = new Timer();
 const ahead = new Vector3();
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
-const guard = createGuard( () => stats.once( 'city_problem', 'script_failed' ) );
+const guard = createGuard( () => wentWrong( 'script_failed', { once: true } ) );
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
@@ -2128,6 +2161,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
+	guard( 'rides', () => turnThings( dt, scene ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );
@@ -2402,7 +2436,7 @@ if ( straightIn && city?.data?.id === 'place' ) {
 	window.cityLoad?.progress?.( 0.97, 'Starting the engine' );
 	view.opening = true;
 	waiting.start();
-	await drive().catch( () => stats.add( 'city_problem', 'ride_failed' ) );
+	await drive().catch( () => wentWrong( 'ride_failed' ) );
 	await readyShaders();
 	waiting.stop();
 	view.opening = false;

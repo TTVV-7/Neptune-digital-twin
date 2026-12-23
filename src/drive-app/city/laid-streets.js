@@ -2,7 +2,7 @@ import { Vector2, Vector4 } from 'three';
 
 // Streets laid with something of their own in a city whose streets are known (street-character.js's `laid`):
 // Gastown's red brick, Granville Street's grey stone, the old middle of Rome's black cobbles, Lisbon's black and white
-// mosaics, Amsterdam's clinkers. Each is a line and how far either side of it; the sidewalks', the roads' and the squares'
+// mosaics, Amsterdam's clinkers, Coney Island's boardwalk. Each is a line and how far either side of it; the sidewalks', the roads' and the squares'
 // shaders (ground-materials.js, streets.js) ask what's laid at a spot and draw that in place of their concrete or asphalt.
 // The same shader everywhere: where there are none, one look at a number.
 //
@@ -12,11 +12,12 @@ import { Vector2, Vector4 } from 'three';
 //   mozaika  Prague's: the same in greys           flag     big flagstones laid every way (Florence, Venice)
 //   masegni  St Mark's Square: flagstones between lines of white marble
 //   klinker  Amsterdam's brown bricks on edge      panot    Barcelona's grey tiles, a flower in each
+//   boards   a boardwalk (Coney Island)
 //
 // ' walks' after its name: its sidewalks only, the roads between asphalt.
 
 const MOST = 20;
-export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11 };
+export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12 };
 export const kindOf = name => { const [ kind, walks ] = name.split( ' ' ); return walks ? - KINDS[ kind ] : KINDS[ kind ]; };
 export const laidUniforms = {
 	laidCount: { value: 0 },
@@ -85,6 +86,17 @@ vec3 laidFlags( vec2 p, float px ) {
 vec3 laidLook( float kind, vec2 p, float px ) {
 	if ( kind > 3.5 ) {
 		float far = smoothstep( 0.03, 0.14, px );
+		if ( kind > 11.5 ) {
+			// Boards 14 cm wide, laid slantwise in bays 4.6 m across, the slant turned about from one bay to the next, a plain board between.
+			vec2 q = vec2( p.x * 0.991 - p.y * 0.134, p.x * 0.134 + p.y * 0.991 );
+			float bay = q.y / 4.6, in_ = fract( bay ), turned = mod( floor( bay ), 2.0 ) * 2.0 - 1.0;
+			float edge = step( min( in_, 1.0 - in_ ) * 4.6, 0.16 ), across = edge > 0.5 ? q.y : ( q.x + turned * q.y ) * 0.7071, run = edge > 0.5 ? q.x : ( q.y - turned * q.x ) * 0.7071;
+			float board = floor( across / 0.14 ), own = laidHash( vec2( board, floor( run / 3.6 + laidHash( vec2( board, 7.0 ) ) ) + bay * 0.0 ) );
+			vec3 c = mix( vec3( 0.235, 0.190, 0.145 ), vec3( 0.375, 0.318, 0.250 ), own );
+			c = mix( c, vec3( 0.300, 0.250, 0.193 ), far );
+			c *= 1.0 - 0.62 * clamp( ( 0.006 - 0.14 * abs( fract( across / 0.14 + 0.5 ) - 0.5 ) ) / max( px, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 0.012 / max( px, 0.002 ) );
+			return c * ( 0.88 + 0.24 * laidHash( floor( q / 5.3 ) ) );
+		}
 		if ( kind > 10.5 ) {
 			// Tiles 20 cm square, a flower of four petals pressed in each.
 			vec2 b = p / 0.2, q = abs( fract( b ) - 0.5 ) * 0.2;
@@ -162,6 +174,6 @@ vec3 laidLook( float kind, vec2 p, float px ) {
 vec3 laidRoad( float kind, vec2 p, float px ) {
 	vec2 at = p * 0.31 + 11.0, cell = floor( at ), in_ = smoothstep( 0.0, 1.0, at - cell );
 	float worn = mix( mix( laidHash( cell ), laidHash( cell + vec2( 1.0, 0.0 ) ), in_.x ), mix( laidHash( cell + vec2( 0.0, 1.0 ) ), laidHash( cell + 1.0 ), in_.x ), in_.y );
-	return laidLook( kind > 9.5 || ( kind > 4.5 && kind < 6.5 ) ? 4.0 : kind, p, px ) * 0.78 * ( 0.84 + 0.32 * worn );
+	return laidLook( ( kind > 9.5 && kind < 11.5 ) || ( kind > 4.5 && kind < 6.5 ) ? 4.0 : kind, p, px ) * 0.78 * ( 0.84 + 0.32 * worn );
 }
-vec3 laidSquare( float kind, vec2 p, float px ) { return laidLook( kind > 9.5 ? 4.0 : kind, p, px ); }`;
+vec3 laidSquare( float kind, vec2 p, float px ) { return laidLook( kind > 9.5 && kind < 11.5 ? 4.0 : kind, p, px ); }`;

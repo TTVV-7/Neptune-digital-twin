@@ -10,7 +10,7 @@ import { readSite } from './records.js';
 //   hoods    [ { ring: [ lat, lon, ... ], look } ]   `look` as a part of regions.js's, for what differs from its own
 //   looks    [ lat, lon, style, colour, glass, floor (dm), bay (dm), tiers, roof, high ]   the building that spot is in; `roof` the colour of its sloping roofs, `high` (m) where the map has no height for it
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
-//   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring, hangs ] ] } ]
+//   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring, hangs, a road on it ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ), tokyo: () => import( './looks/tokyo.js' ), miami: () => import( './looks/miami.js' ), london: () => import( './looks/london.js' ), sydney: () => import( './looks/sydney.js' ), rome: () => import( './looks/rome.js' ), mumbai: () => import( './looks/mumbai.js' ), delhi: () => import( './looks/delhi.js' ) };

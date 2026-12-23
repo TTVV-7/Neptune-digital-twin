@@ -17,7 +17,8 @@
 export const CHARACTER = {
 	// New York: steel posts with an arm, and the old bishop's crooks downtown and in the Village.
 	nyc: { lamp: 'lamp_cobra', areas: [ { in: [ 40.7000, - 74.0190, 40.7255, - 73.9945 ], lamp: 'lamp_crook' }, { in: [ 40.7255, - 74.0085, 40.7365, - 73.9930 ], lamp: 'lamp_crook' } ] },
-	boroughs: { lamp: 'lamp_cobra' },
+	// (Coney Island's boardwalk, the Riegelmann: boards from Sea Gate to Brighton Beach. As wide as place.js's BOARDWALKS has it.)
+	boroughs: { lamp: 'lamp_cobra', laid: [ [ 'boards', 11, 40.57535, - 73.95518, 40.57518, - 73.95898, 40.57505, - 73.96107, 40.57496, - 73.96283, 40.57486, - 73.96384, 40.57480, - 73.96464, 40.57477, - 73.96561, 40.57479, - 73.96682, 40.57485, - 73.96759, 40.57452, - 73.96906, 40.57431, - 73.97012, 40.57411, - 73.97128, 40.57388, - 73.97293, 40.57297, - 73.98138, 40.57251, - 73.98518, 40.57246, - 73.98734, 40.57171, - 73.99045, 40.57154, - 73.99242, 40.57140, - 73.99591, 40.57166, - 73.99895 ] ] },
 	// San Francisco: steel posts with an arm, but for its streets with lamps everyone knows; the trolleybuses' wires, and the old streetcars' along Market Street.
 	sanfrancisco: {
 		lamp: 'lamp_cobra', trolley: () => import( './looks/san-francisco-trolley.js' ),
