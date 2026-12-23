@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -226,9 +226,11 @@ const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_b
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [], calm = false ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	// (Out in the country no street has a sidewalk, whatever stands by it.)
+	if ( calm ) { const none = new Float32Array( n ); return { town: none, lived: none, paving: none, ...samplerOf( ground ) }; }
 	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
 	let cover = new Float32Array( n );
 	const big = new Uint8Array( n );

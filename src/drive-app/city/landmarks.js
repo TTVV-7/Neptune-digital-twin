@@ -61,6 +61,11 @@ export const ICONS = [
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
 	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera',
 	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
+	// Dubai's (scripts/blender/dubai.py).
+	'ain-dubai', 'atlantis', 'burj-al-arab', 'burj-khalifa', 'cayan-tower', 'difc-gate', 'dubai-frame', 'dubai-opera', 'emirates-towers', 'jumeirah-mosque', 'marriott-marquis', 'museum-of-the-future', 'one-zaabeel',
+	'bank-of-china', 'ifc2', 'icc', 'central-plaza', 'hk-convention-centre', 'the-center', 'jardine-house', 'hopewell-centre', 'lippo-centre', 'hsbc-building', 'old-supreme-court', 'hk-wheel', 'tst-clock-tower', 'hk-cultural-centre', 'hk-space-museum', 'peak-tower',
+	'marina-bay-sands', 'artscience-museum', 'merlion', 'esplanade', 'singapore-flyer', 'supertree-grove', 'flower-dome', 'cloud-forest', 'fullerton-hotel', 'sg-national-gallery', 'raffles-hotel', 'sultan-mosque', 'buddha-tooth-temple', 'st-andrews-cathedral', 'old-hill-street',
+	'lotte-world-tower', 'n-seoul-tower', '63-building', 'trade-tower', 'gwanghwamun', 'geunjeongjeon', 'sungnyemun', 'heunginjimun', 'ddp', 'seoul-library', 'seoul-city-hall', 'old-seoul-station', 'blue-house', 'jongno-tower', 'myeongdong-cathedral', 'national-assembly', 'king-sejong', 'admiral-yi',
 ];
 const loading = {};
 

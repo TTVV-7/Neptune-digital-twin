@@ -200,6 +200,10 @@ test( 'why a place didn\'t open, and where in the world something went wrong, ar
 	assert.equal( whyFailed( new Error( 'the city answered 404' ) ), 'server' );
 	assert.equal( whyFailed( new Error( 'Bad response code: 503' ) ), 'server' );
 	assert.equal( whyFailed( new TypeError( 'x is not a function' ) ), 'page' );
+	assert.equal( whyFailed( new RangeError( 'Out of memory' ) ), 'memory' );
+	assert.equal( whyFailed( new RangeError( 'Array buffer allocation failed' ) ), 'memory' );
+	assert.equal( whyFailed( new RangeError( 'Invalid array length' ) ), 'memory' );
+	assert.equal( whyFailed( new Error( 'stopped' ) ), 'stopped' );
 	const { city_problem_on: on, city_problem_in: within, city_in: part } = METRICS;
 	assert.equal( on.key( 'phone page_killed' ), 'phone page_killed' );
 	assert.equal( on.key( 'phone' ), null );
