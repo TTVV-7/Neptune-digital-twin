@@ -66,7 +66,7 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	yield;
 	const nearestRoad = roadIndex( city );
 	yield;
-	const nearestStreet = roadIndex( { roads: streets } );
+	const nearestStreet = roadIndex( { roads: streets.filter( road => ! road[ 7 ] ) } );
 	yield;
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,

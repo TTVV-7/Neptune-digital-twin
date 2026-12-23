@@ -191,10 +191,11 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
 	const placed = {};
 	// (No tree on a sports pitch: `clear`; nor in the way of a landmark's best view.)
-	const WOOD = new Set( WOODS );
+	// (Nor in the clear strip mown beside a highway, so cars that leave it don't meet a trunk.)
+	const WOOD = new Set( WOODS ), verge = deckTest( city.roads, road => road[ 7 ] && ! road[ 6 ] ? road[ 7 ] === 1 ? 7 : 4 : null );
 	const put = ( kind, east, north, heading, scale = 1, park = false ) => {
 
-		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( city.landmarks, east, north ) ) ) return;
+		if ( WOOD.has( kind ) && ( clear?.( east, north ) || inView( city.landmarks, east, north ) || verge( east, north ) ) ) return;
 		// (Nothing on a road: a trunk or a post still in one goes to its side, or is left out.)
 		const spot = beside( east, north, STANDS[ kind ] ?? 0.3, 4 );
 		if ( ! spot ) return;
@@ -330,7 +331,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 		// Where the map has few street trees (fewer than one to 60 m of street) and the city
 		// no list of its own, they're made up: along each side of most streets, every `look.gap` m, one
 		// kind to a street as a city plants them, on the sidewalk by the kerb.
-		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
+		const streets = ( city.roads ?? [] ).filter( road => road[ 2 ] !== 'path' && ! road[ 7 ] && road[ 1 ] >= 6 && road[ 1 ] <= 26 && ! ( Array.isArray( road[ 3 ] ) && road[ 3 ].length ) );
 		const run = line => { let sum = 0; for ( let i = 2; i + 1 < line.length; i += 2 ) sum += Math.hypot( line[ i ] - line[ i - 2 ], line[ i + 1 ] - line[ i - 1 ] ) / 10; return sum; };
 		const mapped = ( streetTrees?.length ?? 0 ) / 4 + ( props.tree?.length ?? 0 ) / 2;
 		if ( ! streetTrees && ! city.trees && look.gap && mapped < streets.reduce( ( sum, road ) => sum + run( road[ 0 ] ), 0 ) / 60 ) streets.forEach( ( [ line, width ], index ) => {
@@ -368,6 +369,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const lampOf = ( e, n ) => character ? lampFor( character.lampAt( e, n ), e, n ) : 'lamp';
 	each( props.lamp, kerb( ( e, n ) => put( lampOf( e, n ), e, n, toward( e, n ) ) ) );
 	streetLamps( city, props, ( e, n, heading ) => { if ( ! onWalk || onWalk( e, n ) ) put( lampOf( e, n ), e, n, heading ); }, character );
+	highwayLamps( city, props, ( e, n, heading ) => { if ( ! roadsNear( e, n, 0.3 ) ) put( 'lamp_cobra', e, n, heading, 1.5 ); } );
 	const lamps = [];
 	// The signals: at each way into a junction that has them (signals.js's `spots`), and the mapped ones
 	// anywhere else (`lone`).
@@ -598,13 +600,14 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 }
 
 // Whether a spot's on a bridge's deck, or within 2 m of its edge.
-function deckTest( roads = [] ) {
+function deckTest( roads = [], past = ( [ , , , deck ] ) => Array.isArray( deck ) && deck.length ? 2 : null ) {
 
 	const CELL = 50, cells = new Map();
-	for ( const [ line, width, , deck ] of roads ) {
+	for ( const road of roads ) {
 
-		if ( ! Array.isArray( deck ) || ! deck.length ) continue;
-		const reach = width / 2 + 2;
+		const [ line, width ] = road, room = past( road );
+		if ( room === null ) continue;
+		const reach = width / 2 + room;
 		for ( let i = 2; i + 1 < line.length; i += 2 ) {
 
 			const piece = [ line[ i - 2 ] / 10, line[ i - 1 ] / 10, line[ i ] / 10, line[ i + 1 ] / 10, reach ], [ ax, ay, bx, by ] = piece;
@@ -639,6 +642,7 @@ function streetLamps( city, props, put, own = null ) {
 		const [ line, width, kind, deck ] = road;
 		// (Not along lanes and paths, nor on a bridge, whose lamps are bridges.js's own.)
 		if ( kind === 'path' || width < 7 || ( Array.isArray( deck ) && deck.length ) ) continue;
+		if ( road[ 7 ] ) continue;
 		// (Closer in a quarter with low posts of its own, and down both sides.)
 		const middle = Math.floor( line.length / 4 ) * 2, dense = own && ! /^lamp(_cobra|_gold|_pride|_tricolore)?$/.test( own.lampAt( line[ middle ] / 10, line[ middle + 1 ] / 10 ) );
 		const gap = dense ? 14 : width > 11 ? 24 : 38, both = dense || width > 11;
@@ -655,6 +659,39 @@ function streetLamps( city, props, put, own = null ) {
 				// (The arm back over the road: from the kerb toward the line.)
 				if ( ! near.has( key( e, n ) ) ) put( e, n, Math.atan2( ux * side, - uy * side ) );
 				if ( both ) side = - side;
+
+			}
+
+			left -= length;
+
+		}
+
+	}
+
+}
+
+// Along a highway: tall ones, their arms out over the lanes from the outside of each carriageway, and fewer down a slip road.
+function highwayLamps( city, props, put ) {
+
+	const near = new Set(), key = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
+	for ( let i = 0; i < ( props.lamp?.length ?? 0 ); i += 2 ) near.add( key( props.lamp[ i ] / 10, props.lamp[ i + 1 ] / 10 ) );
+	for ( const [ line, width, , deck, , , bored, highway ] of city.roads ?? [] ) {
+
+		if ( ! highway || bored || deck?.length ) continue;
+		// (By where it is, not how far along the piece: the map cuts a highway into many.)
+		const gap = 46;
+		let left = highway === 1 ? ( ( line[ 0 ] + line[ 1 ] ) / 10 % gap + gap ) % gap * 0.5 + 6 : gap * 0.6;
+		for ( let i = 2; i + 1 < line.length; i += 2 ) {
+
+			const ax = line[ i - 2 ] / 10, ay = line[ i - 1 ] / 10, bx = line[ i ] / 10, by = line[ i + 1 ] / 10, length = Math.hypot( bx - ax, by - ay );
+			if ( length < 0.01 ) continue;
+			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length, off = width / 2 + 1.5;
+			for ( ; left < length; left += gap ) {
+
+				const e = ax + ux * left + uy * off, n = ay + uy * left - ux * off;
+				if ( near.has( key( e, n ) ) ) continue;
+				near.add( key( e, n ) );
+				put( e, n, Math.atan2( ux, - uy ) );
 
 			}
 
