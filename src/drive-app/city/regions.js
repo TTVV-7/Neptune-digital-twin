@@ -137,9 +137,10 @@ export const REGIONS = {
 	},
 	// Paris inside its boulevards: cream stone, tall windows, iron balconies, mansards of zinc and slate.
 	paris: {
-		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
+		bank: 4.8, zinc: true,
+		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
-		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ] },
+		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ], tower_white: [ '#ddd6c8', '#d3ccbe', '#e4ded1' ], concrete_office: [ '#d8d1c3', '#cbc5b9' ] },
 		accents: [ '#22382f', '#1f2c44', '#5a1f24', '#1d1f22', '#3a4a3f', '#73563a', '#2a4a5a', '#6d6a64' ], roof: { house: [ 8, 'mansard', 1, [ 'zinc', 'slate' ] ], low: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ], mid: [ 9, 'mansard', 1, [ 'zinc', 'zinc', 'slate' ] ] }, typical: 18, inTown: true, slates: true, also: [ 'paris_trim' ], fronts: [ 'haussmann' ], works: [ 'haussmann', 'haussmann', 'shuttered' ], sheds: [ 'shuttered' ],
 	},
 	// Provincial France north of the sun, Brussels, Luxembourg.

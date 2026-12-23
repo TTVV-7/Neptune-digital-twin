@@ -7,7 +7,7 @@ import { pullIn, REGIONS, TIN } from './regions.js';
 import { BAYS, CORNICES, currentKit, facadeMaterial, FLOORS, HOMES, layoutOf, openKit, PLAIN, ROOFING, roofMaterial, SHEER } from './walls.js';
 import { FRONTS, frontPlan } from './front-walls.js';
 import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
-import { pondSurfaces, shoreline } from './shore.js';
+import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial } from './ground-materials.js';
@@ -364,6 +364,15 @@ export function groundHeight( ground, east, north ) {
 	const i = r0 * columns + c0;
 	// On the same two triangles a grid square is drawn as (buildGround's a d b and b d e), so what's
 	// set on the ground sits exactly on it rather than on a smoother surface cutting through it.
+	const on = ( { [ i ]: a, [ i + 1 ]: b, [ i + columns ]: d, [ i + columns + 1 ]: e } ) => fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
+	if ( ground.walled ) {
+
+		// (Level to the river's wall, and straight down there: shore.js.)
+		const { kinds } = ground, sea = 1, wet = ( kinds[ i ] === sea ) + ( kinds[ i + 1 ] === sea ) + ( kinds[ i + columns ] === sea ) + ( kinds[ i + columns + 1 ] === sea );
+		if ( wet && wet < 4 ) return on( seaDistance( ground ) ) <= 0 ? on( toTheWall( ground ) ) : Math.min( on( heights ), - 0.7 );
+
+	}
+
 	const a = heights[ i ], b = heights[ i + 1 ], d = heights[ i + columns ], e = heights[ i + columns + 1 ];
 	return fc + fr <= 1 ? a + ( b - a ) * fc + ( d - a ) * fr : e + ( d - e ) * ( 1 - fc ) + ( b - e ) * ( 1 - fr );
 
@@ -1812,12 +1821,14 @@ function leaning( walls, p, T, y0, y1, { ccw, facade, tint, across, up, foot, of
 // Flat roofs' finishes (the gravel tile's tint): gravel, dark membrane, white membrane, tan ballast,
 // and now and then a planted roof or red-brown felt. Picked per building.
 // (Each its colour and roofMaterial's finish.)
-const { gravel: GRAVEL, membrane: FELT, terrace: PAVED, dust: DUST } = ROOFING;
+const { gravel: GRAVEL, membrane: FELT, terrace: PAVED, dust: DUST, metal: METAL } = ROOFING;
 const FLAT_ROOFS = [ [ 0.30, 0.29, 0.27, GRAVEL ], [ 0.36, 0.34, 0.31, GRAVEL ], [ 0.075, 0.08, 0.09, FELT ], [ 0.12, 0.125, 0.13, FELT ], [ 0.58, 0.58, 0.56, FELT ], [ 0.46, 0.46, 0.45, FELT ],
 	[ 0.35, 0.29, 0.21, GRAVEL ], [ 0.21, 0.21, 0.21, FELT ], [ 0.14, 0.21, 0.09, GRAVEL ], [ 0.19, 0.11, 0.09, FELT ] ];
 // Old American cities' (tar, silver paint, gravel), the south's walked-on ones, and dry places' bare concrete.
 const TAR_ROOFS = [ [ 0.07, 0.07, 0.075, FELT ], [ 0.10, 0.10, 0.10, FELT ], [ 0.50, 0.51, 0.51, FELT ], [ 0.40, 0.41, 0.41, FELT ], [ 0.17, 0.16, 0.15, GRAVEL ], [ 0.27, 0.25, 0.22, GRAVEL ], [ 0.14, 0.13, 0.125, FELT ], [ 0.60, 0.60, 0.58, FELT ], [ 0.17, 0.14, 0.12, FELT ] ];
 const TERRACE_ROOFS = [ [ 0.40, 0.19, 0.12, PAVED ], [ 0.44, 0.25, 0.17, PAVED ], [ 0.42, 0.39, 0.34, PAVED ], [ 0.30, 0.28, 0.25, FELT ], [ 0.52, 0.49, 0.43, PAVED ], [ 0.36, 0.33, 0.28, GRAVEL ] ];
+// Paris's: zinc, a little gravel and lead.
+const ZINC_ROOFS = [ [ 0.31, 0.33, 0.35, METAL ], [ 0.38, 0.40, 0.42, METAL ], [ 0.25, 0.27, 0.30, METAL ], [ 0.34, 0.36, 0.38, METAL ], [ 0.42, 0.41, 0.38, GRAVEL ], [ 0.33, 0.32, 0.30, GRAVEL ], [ 0.20, 0.205, 0.21, FELT ] ];
 const DUSTY_ROOFS = [ [ 0.47, 0.40, 0.29, DUST ], [ 0.42, 0.36, 0.27, PAVED ], [ 0.52, 0.45, 0.34, PAVED ], [ 0.36, 0.32, 0.26, DUST ], [ 0.56, 0.52, 0.45, DUST ] ];
 const ZINC = new Color( 0x868f95 ), SLATE = new Color( 0x5a626b );
 // Buildings standing over the water (boathouses, net lofts, wharf sheds): their looks and paint.
@@ -1900,7 +1911,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	const kit = currentKit();
 	// (What's in front of an old house's door: how far the street is, and whether it's a big one. front-walls.js.)
 	const inFront = FRONTS[ city.region ] ? frontRoom( city.roads ) : null;
-	const flats = part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
+	const flats = part?.zinc ? ZINC_ROOFS : part?.dusty ? DUSTY_ROOFS : part?.terraces ? TERRACE_ROOFS : part?.setback ? TAR_ROOFS : FLAT_ROOFS;
 	const walls = new Walls();
 	const roofs = new Roofs();
 	const plain = new Walls(), iron = new Builder( { uv: true, colour: true } );
