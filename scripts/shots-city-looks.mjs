@@ -11,6 +11,7 @@
 // PLACE=<lat>,<lon> with the spot `place` for anywhere else.
 // RIDE=<a ride's id> for one other than the go-kart (an unlocked one). WEATHER=storm (or rain, snow, fog) for that weather.
 // Also writes <out>/numbers.json: draw calls, triangles, textures and geometries for each picture.
+// PROBE='<JavaScript>' prints what that gives in the page, before the pictures (window.cityDrive is the game).
 // TALLY=1 also says there what they go to: [ draw calls, triangles ] by group, the shadows' apart (over two frames).
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -133,6 +134,7 @@ for ( const given of ( list ?? Object.keys( SPOTS ).join() ).split( ',' ) ) {
 	if ( process.env.POSES ) await page.evaluate( p => { window.__poses = p; }, JSON.parse( process.env.POSES ) );
 	console.log( name, 'built in', Math.round( ( Date.now() - began ) / 1000 ), 's' );
 	await page.waitForTimeout( 6000 );
+	if ( process.env.PROBE ) console.log( name, 'probe', JSON.stringify( await page.evaluate( process.env.PROBE ) ) );
 	const cameras = await page.evaluate( views => {
 
 		const { driver, city } = window.cityDrive;

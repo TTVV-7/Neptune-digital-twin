@@ -7,6 +7,7 @@ import { useFastRaycast } from '../../raycast.js';
 import { createDriveHud } from '../../drive-hud.js';
 import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
+import { drivesOn } from './driving-side.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -35,6 +36,7 @@ import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
 import { buildGardens } from './gardens.js';
+import { indian } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
 import { holed, openNear } from './parkade.js';
 import { GROUND, loadGround } from './ground-materials.js';
@@ -398,7 +400,7 @@ driver.streetWay = ( east, north, heading ) => {
 driver.backOnRoad = ( east, north, heading ) => {
 
 	const at = streetsAt( east, north );
-	return at ? backOnStreet( at.lines, at.east, at.north, heading, !! below.state.zone && below.state.zone.kind !== 'parkade' ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
+	return at ? backOnStreet( at.lines, at.east, at.north, heading, !! below.state.zone && below.state.zone.kind !== 'parkade', undefined, drivesOn( city.data.origin ) ).map( spot => ( { ...spot, east: spot.east + east - at.east, north: spot.north + north - at.north } ) ) : [];
 
 };
 
@@ -1282,7 +1284,7 @@ async function openCity( id, { hold = false } = {} ) {
 			const models = outskirtModels = await loadModels( { place: !! spec.place } );
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place, city: data } );
 			built.group.add( built.models.group );
-			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region } );
+			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region, standing: built.models.buses } );
 			// (The ground paved before New York's houses is as high as the sidewalk it carries on from.)
 			const walked = walkTest( walkData ), onWalk = walked && built.fronts ? ( e, n ) => walked( e, n ) || built.fronts.paved( e, n ) : walked;
 			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
@@ -1309,7 +1311,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
 			if ( params.get( 'kerb' ) !== '0' ) try {
 
-				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, posts: built.elevated?.posts } ), { pause: async () => { await breathe(); return true; } } );
+				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, posts: built.elevated?.posts, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
 				if ( built.kerb ) built.group.add( built.kerb.group );
 
 			} catch ( err ) {
@@ -1325,7 +1327,7 @@ async function openCity( id, { hold = false } = {} ) {
 				const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
 				// (No bed across a car park's way in.)
 				const ways = extras?.entrances ?? [];
-				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
+				built.gardens = buildGardens( extras, built.heightAt, built.footprints, { dusty: indian( data.region ), built: buildingTest( built.footprints ), roadsNear, onWalk: walkTest( walkData ), kindAt, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.shops.before( e, n ) || !! built.fronts?.before( e, n ) || ways.some( ( [ x, y ] ) => Math.abs( x - e * 10 ) < 90 && Math.abs( y - n * 10 ) < 90 ) } );
 				built.group.add( built.gardens.group );
 				await breathe();
 				// (No car park shutter across a street that runs through the building.)

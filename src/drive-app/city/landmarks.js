@@ -5,6 +5,7 @@ import {
 	DoubleSide,
 	Group,
 	Mesh,
+	MeshLambertMaterial,
 	MeshStandardMaterial,
 	TubeGeometry,
 	Vector3,
@@ -12,8 +13,10 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { dress } from './icon-art.js';
+import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
+import { riverWorks } from './river-bridges.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -25,7 +28,7 @@ import { buildIcon } from './icons.js';
 // scripts/blender/hi3d-prop.py), each file's nodes by name; the world's best known have a file each
 // (scripts/blender/icons.py), fetched only where they stand.
 const URLS = [ '/cities/kit/landmarks.glb', '/cities/kit/steam-clock.glb' ];
-const ICONS = [
+export const ICONS = [
 	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
@@ -33,6 +36,16 @@ const ICONS = [
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
 	'grand-palais', 'invalides-dome', 'july-column', 'louvre-pyramid', 'luxor-obelisk', 'madeleine', 'notre-dame', 'opera-garnier', 'paris-pantheon', 'sacre-coeur', 'vendome-column',
+	// Tokyo's (scripts/blender/tokyo.py).
+	'big-sight', 'budokan', 'cocoon-tower', 'diet', 'docomo-yoyogi', 'fuji-tv', 'hozomon', 'kabukiza', 'kaminarimon', 'kokugikan', 'sensoji', 'sensoji-pagoda', 'shibuya-109', 'super-dry-hall', 'tocho', 'tokyo-dome', 'tokyo-skytree', 'tokyo-station', 'tokyo-tower', 'wako', 'yoyogi-gym', 'zojoji-gate',
+	// Mumbai's and Delhi's (scripts/blender/india.py).
+	'akshardham', 'antilia', 'bmc-building', 'csmt', 'csmvs-museum', 'gateway-of-india', 'haji-ali', 'humayuns-tomb', 'india-gate', 'jama-masjid', 'lotus-temple', 'north-block',
+	'parliament-house', 'qutub-minar', 'rajabai-tower', 'rashtrapati-bhavan', 'red-fort', 'south-block', 'taj-mahal-palace',
+	// Miami's (scripts/blender/miami.py).
+	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
+	// London's (scripts/blender/london.py and london_more.py).
+	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
+	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
 ];
 const loading = {};
 
@@ -41,7 +54,7 @@ export async function loadLandmarks( city ) {
 	// (No city yet: Vancouver's own, asked for while its map is still on the way.)
 	const landmarks = city?.landmarks ?? [];
 	const urls = ! city || landmarks.some( l => ! l.code ) || city.bridges?.some( b => ! b.code ) ? [ ...URLS ] : [];
-	for ( const { id, code } of landmarks ) if ( code && ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
+	for ( const id of new Set( landmarks.filter( l => l.code ).map( l => l.as ?? l.id ) ) ) if ( ICONS.includes( id ) ) urls.push( `/cities/kit/icons/${ id }.glb` );
 	const lists = await Promise.all( urls.map( url => loading[ url ] ??= new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ).loadAsync( url ).then( gltf => gltf.scene.children.map( dress ), err => {
 
 		console.warn( 'City Drive: no', url, err );
@@ -63,15 +76,15 @@ export function buildLandmarks( city, models, { at } ) {
 	for ( const landmark of city.landmarks ?? [] ) {
 
 		// (A famous one in a place built from the open map: its own file, or drawn in code, icons.js.)
-		const model = models[ landmark.code ? landmark.id : landmark.id.replace( /-/g, '_' ) ];
-		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.id ) : null );
+		const model = models[ landmark.code ? landmark.as ?? landmark.id : landmark.id.replace( /-/g, '_' ) ];
+		const copy = model?.clone() ?? ( landmark.code ? buildIcon( landmark.as ?? landmark.id ) : null );
 		if ( ! copy ) continue;
 		const [ east, north ] = landmark.at;
 		const heading = landmark.heading * Math.PI / 180;
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
-		// (One on a summit stands on the summit, its own footing going down the slope.)
-		const y = landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		// (One on a summit stands on the summit, its own footing going down the slope; a bridge, over the water itself, 0.)
+		const y = landmark.deck ? 0 : landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
 		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
 		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
@@ -81,6 +94,17 @@ export function buildLandmarks( city, models, { at } ) {
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : suspensionBridge( bridge, models, at ) );
+	// (A river city's: arches between piers, river-bridges.js. One mesh.)
+	if ( city.spans?.length ) {
+
+		const solid = new Solid();
+		for ( const span of city.spans ) riverWorks( span, solid, city.region );
+		const mesh = solid.mesh( new MeshLambertMaterial( { vertexColors: true } ), 'river-bridges' );
+		mesh.castShadow = mesh.receiveShadow = true;
+		group.add( mesh );
+
+	}
+
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)
 	group.updateMatrixWorld( true );

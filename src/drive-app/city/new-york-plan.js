@@ -6,11 +6,15 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planTokyo } from './tokyo-plan.js';
+import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
+import { planMiami } from './miami-plan.js';
+import { planIndia } from './india-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
-const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75 };
-const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6 };
+const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
+const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6, hire: 2.4, postbox: 1.7 };
 
 /**
  * What each part of the world that has them has, and how much of what's made up (1: as many as there are places for); twin: how wide a one-way
@@ -22,11 +26,23 @@ export const KERBS = {
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	// (tokyo-plan.js's.)
+	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
+	// (miami-plan.js's.)
+	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
+	// (india-plan.js's: its two cities, and the country's own towns.)
+	mumbai: { beside: 'india', plan: planIndia, stalls: 0.34, pots: 0.05, blocks: 0.3, barriers: 0.12, bikes: 0.22, barrows: 0.12 },
+	delhi: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.12, blocks: 0.34, barriers: 0.2, bikes: 0.2, barrows: 0.14 },
+	india: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.1, blocks: 0.16, barriers: 0.06, bikes: 0.22, barrows: 0.14 },
+	// (london-plan.js's. plates: the streets' names, on the walls at so many of the corners.)
+	london: { beside: 'london', plan: planLondon, flags: true, subway: [ 'tubestairs', 'tubestone', 0.3, 'tube' ], bins: 0.62, phones: 0.2, post: 0.2, maps: 0.2, fingers: 0.1, plates: 0.7, posts: 0.3, out: 0.16, stops: 0.42, hire: 0.1, bikes: 0.2, benches: 0.14 },
 };
 
 /** Whether this part of the world has only these (and so not the plain ones other cities have: streetlife.js, street-things.js, models.js). */
 export const hasKerb = city => !! KERBS[ city?.region ]?.whole;
 /** Whether it has any of them. */
+// (Whether its bus stops are its own too, not the plain ones: props.js.)
+export const ownStops = city => !! KERBS[ city?.region ]?.flags;
 export const hasThings = city => !! KERBS[ city?.region ];
 
 export function hash( a, b = 0 ) { const v = Math.sin( a * 12.9898 + b * 78.233 ) * 43758.5453; return v - Math.floor( v ); }
@@ -38,6 +54,7 @@ const SHORT = [ [ /^avenue of the americas$/i, '6 Av' ], [ /^west /i, 'W ' ], [ 
 export const signName = ( name, most = 22 ) => SHORT.reduce( ( text, [ from, to ] ) => text.replace( from, to ), ( name ?? '' ).trim() ).slice( 0, most );
 /** A street's name as its signs have it, by its number in the city's roads ('' if it has none). */
 export const streetNames = city => { const names = city.street?.names, list = ( names?.streets ?? [] ).map( name => signName( name ) ); return road => list[ ( names?.of?.[ road ] ?? 0 ) - 1 ] ?? ''; };
+const wholeNames = city => { const names = city.street?.names; return road => names?.streets?.[ ( names.of?.[ road ] ?? 0 ) - 1 ] ?? ''; };
 
 // What's been stood where, so that nothing's put on anything else: circles, by 4 m squares.
 function takenList() {
@@ -151,11 +168,11 @@ const within = ( ring, x, y ) => {
  * @param sizes { BAY, DEPTHS, CORNER, WELL }: the kit's
  * @param rings the buildings that stand on the ground: [ [ [ e, n ] ... ] ... ], corners in either order
  * @param built( e, n, but, margin ) whether a spot's in a building; road( e, n, margin ) on a street or an alley (footpaths don't count: the city's sidewalks are mapped as those); skip( e, n ) kept clear (a ramp down)
- * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees)
+ * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees); shop( e, n ) whether a spot's right before a shop
  * @param lit the traffic lights: [ { e, n, approach } ]
  * @returns { things: [ { kind, e, n, heading, wide?, deep?, tint?, tilt?, up?, name? } ], wells: [ { e, n, heading } ], signs, chimneys }
  */
-export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false } ) {
+export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false, shop = null } ) {
 
 	const rules = KERBS[ city.region ];
 	const things = [], wells = [], lists = city.street ?? {};
@@ -344,7 +361,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 					if ( ! stands ) continue;
 					const [ x, y, heading, side ] = stands;
 					put( steel ? second : first, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
-					if ( name ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
+					if ( name && sign ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
 					wells.push( { e: x, n: y, heading } );
 					for ( let k = - 2; k <= 2; k ++ ) taken.add( x + side.way[ 0 ] * k * 1.4, y + side.way[ 1 ] * k * 1.4, 1.15 );
 					made ++;
@@ -361,7 +378,8 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	// --- what the city lists -------------------------------------------------------------------------
 	// Each goes to its own kerb: square to the street, its own way in from it.
-	const listed = ( list, name, pick, r, sizeOf = null ) => each( list, ( e, n, i ) => {
+	// (`turn`: how far round from facing the road it stands.)
+	const listed = ( list, name, pick, r, sizeOf = null, turn = 0 ) => each( list, ( e, n, i ) => {
 
 		const q = kerbAt( e, n );
 		if ( ! q || q.gap > 7 || q.gap < - 3 ) return;
@@ -374,7 +392,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 			const a = x + u[ 0 ] * k, b = y + u[ 1 ] * k, at = field.near( a, b );
 			if ( ! taken.free( a, b, r ) || ! clear( a, b, r ) || ! at || Math.abs( at.edge - off ) > 0.5 ) continue;
 			if ( sizeOf === 'tall' && ! sheds.free( a, b, r * 0.6 ) ) continue;
-			put( pick( i ), a, b, Math.atan2( q.to[ 0 ], q.to[ 1 ] ), r );
+			put( pick( i ), a, b, Math.atan2( q.to[ 0 ], q.to[ 1 ] ) + turn, r );
 			break;
 
 		}
@@ -407,7 +425,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
-	if ( rules.plan ) yield* rules.plan( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } );
+	const more = rules.plan ? yield* rules.plan( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, shop, named: wholeNames( city ) } ) : null;
 	const signed = new Map();
 	for ( const corner of corners ) {
 
@@ -515,6 +533,6 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	}
 
-	return { things, wells, chimneys, corners: corners.length };
+	return { things, wells, chimneys, corners: corners.length, ...more };
 
 }

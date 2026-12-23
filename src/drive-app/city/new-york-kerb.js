@@ -4,6 +4,11 @@ import { BAY, CORNER, DEPTHS, SIGNAL, WELL, KIT, shapeOf } from './new-york-kit.
 import { kerbPaint } from './new-york-paint.js';
 import { hasKerb, hasThings, planKerb, streetNames } from './new-york-plan.js';
 import { POST_LAMPS } from './paris-kit.js';
+import { BUNDLES, HANGS, LAMPS } from './tokyo-kit.js';
+import './miami-kit.js';
+import './india-kit.js';
+import { cables } from './wires.js';
+import './london-kit.js';
 import { streetField, WALK } from './pavement.js';
 import { plazaTest } from './plazas.js';
 import { lightOf } from './roadnet.js';
@@ -21,14 +26,15 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How far (m) the big things show, the small ones, and the finer shapes. Squares of so many metres at a time.
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
-const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs)/;
-const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse)/;
+const ROUND = /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi|parasol|racks|vespas|valet|thela|chai|paan|bikerow|kerbblocks|barricade|matka|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout)/;
+const BIG = /^(shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
-export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
+export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : city?.region === 'tokyo' ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )
 	.map( ( [ name, shape = name ] ) => [ name, [ { geometry: shapeOf( shape ), material: kerbPaint() } ] ] ) );
 /** Where those lights' lamps are, for signals.js ({}: where props.js's own have them). */
-export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
+export const lampsOf = ( city, left ) => hasKerb( city ) ? { heads: left ? SIGNAL.heads.map( x => - x ) : SIGNAL.heads, front: SIGNAL.front } : city?.region === 'tokyo' ? { lamps: left ? LAMPS.map( ( [ x, ...rest ] ) => [ { red: - x.red, amber: - x.amber, green: - x.green }, ...rest ] ) : LAMPS }
+	: kerbside( city ) ? { lamps: POST_LAMPS.map( ( [ x, ...rest ] ) => [ left ? - x : x, ...rest ] ) } : {};
 
 // How high the ground is where a thing stands: on the sidewalk's raised strip, down its back edge to the ground beyond, on a
 // square paved a kerb's height up, or on the road.
@@ -58,20 +64,21 @@ export const buildKerb = ( ...args ) => whole( kerbParts( ...args ) );
 /**
  * A place's, or a square's, a part at a time (slices.js). Null where there are none.
  * @param footprints build.js's; net roadnet.js's; signals props.js's; lamps its lamps; posts elevated.js's columns
+ * @param life [ [ e, n, radius ] ] what streetlife.js has put down already; shop( e, n ): whether a spot's right before a shop
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; skip( e, n ): kept clear
  */
-export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [] } ) {
+export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], shop = null } ) {
 
 	if ( ! hasThings( city ) || ! net ) return null;
 	// (Streets proper: the kerb of an alley isn't one to stand a kiosk at. Those keep their places in the list, left empty.)
 	const field = streetField( city.roads.map( road => ( road[ 1 ] >= 5.9 && road[ 2 ] !== 'path' ? road : [ [], 0, 'path' ] ) ), at );
 	yield;
-	const stood = [ ...signals.map( ( { matrix } ) => [ - matrix.elements[ 12 ], matrix.elements[ 14 ], 0.5 ] ), ...lamps.map( ( { e, n } ) => [ e, n, 0.4 ] ), ...posts.map( ( { e, n, r } ) => [ e, n, r + 0.3 ] ) ];
+	const stood = [ ...signals.map( ( { matrix } ) => [ - matrix.elements[ 12 ], matrix.elements[ 14 ], 0.5 ] ), ...lamps.map( ( { e, n } ) => [ e, n, 0.4 ] ), ...posts.map( ( { e, n, r } ) => [ e, n, r + 0.3 ] ), ...life ];
 	const spots = ( list, step, by, r ) => { for ( let i = 0; i + 1 < ( list?.length ?? 0 ); i += step ) stood.push( [ list[ i ] / by, list[ i + 1 ] / by, r ] ); };
 	spots( city.street?.hydrants, 2, 10, 0.7 ); spots( city.trees, 4, 4, 0.45 ); spots( city.props?.stop, 2, 10, 0.5 ); spots( city.props?.bench, 2, 10, 1 );
 	const rings = footprints.filter( f => ! f.raised ).map( f => f.p.map( v => [ v.x, v.y ] ) );
 	yield;
-	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH } );
+	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
 	const floor = floorOf( city, field, at ), names = streetNames( city );
 	yield;
 
@@ -117,6 +124,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	for ( const [ i, thing ] of things.entries() ) {
 
 		if ( i % 80 === 79 ) yield;
+		// (`fixed`: on a wall, not to be knocked off it.)
 		const { kind, e, n, heading = 0, wide = 1, deep = 1, tint = 1, up: high = 0 } = thing;
 		let { matrix } = thing;
 		if ( ! matrix ) {
@@ -149,7 +157,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 		if ( ! cell ) cells.set( key, cell = { x: - ( Math.floor( e / SQUARE ) + 0.5 ) * SQUARE, z: ( Math.floor( n / SQUARE ) + 0.5 ) * SQUARE, big: [], small: [], level: 0 } );
 		cell[ BIG.test( kind ) ? 'big' : 'small' ].push( i );
 		// (What hangs on another thing goes when that does.)
-		if ( smash && ! ( thing.with && thing.matrix ) ) {
+		if ( smash && ! thing.fixed && ! ( thing.with && thing.matrix ) ) {
 
 			const [ x = e, y = n, , half = 0 ] = thing.hit ?? [];
 			smash.add( {
@@ -209,6 +217,7 @@ export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, 
 	}
 
 	if ( plan.chimneys?.length ) extras.push( { mesh: steam( plan.chimneys.map( thing => [ - thing.e, floor( thing.e, thing.n ) + 3, thing.n ] ) ), reach: FAR } );
+	if ( plan.spans?.length ) extras.push( ...cables( plan.spans, HANGS, TOUCH ? [] : BUNDLES, floor ).map( mesh => ( { mesh, reach: FAR } ) ) );
 	for ( const { mesh } of extras ) group.add( mesh );
 
 	const last = { x: Infinity, z: Infinity, at: 0 }, list = [ ...cells.values() ];

@@ -140,7 +140,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 
 	}
 
-	// The level crossings' signs: a white cross and two red lamps, on the right of each way over.
+	// The level crossings' signs: a white cross and two red lamps, on the side they drive on, each way over.
 	const signs = [];
 	for ( const line of run.lines ) if ( line.kind === 'rail' ) for ( const crossing of line.crossings ) {
 
@@ -151,7 +151,7 @@ export function buildTrains( models, net, at, { rails = [], trams = [], freight 
 		const slant = Math.min( 3, Math.abs( q.ue * p.ue + q.un * p.un ) / Math.max( 0.3, Math.abs( q.ue * p.un - q.un * p.ue ) ) );
 		for ( const way of [ 1, - 1 ] ) {
 
-			const back = 4.2 + slant * edge.width / 2, out = edge.width / 2 + 0.8;
+			const back = 4.2 + slant * edge.width / 2, out = ( edge.width / 2 + 0.8 ) * ( net.hand ?? 1 );
 			const e = q.e - q.ue * way * back + q.un * way * out, n = q.n - q.un * way * back - q.ue * way * out;
 			if ( ! built( e, n ) ) signs.push( { crossing, e, n, heading: Math.atan2( q.ue * way, q.un * way ) } );
 

@@ -2,6 +2,9 @@ import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshLambertM
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { packed } from './packed.js';
+import { britishKinds } from './fleet-british.js';
+import { indianKinds } from './fleet-indian.js';
+import { indian } from './regions.js';
 
 // The city's cars, driving (traffic.js) and parked (models.js): ten kinds of car, a taxi, a police
 // car, vans, buses and trucks (scripts/make-city-traffic.mjs packs them), sharing one picture and
@@ -63,6 +66,18 @@ export function loadFleet() {
 
 	} );
 	return loading;
+
+}
+
+// The kinds there are in a place: London's with its own cab and bus (made the first time they're asked for), India's with its
+// auto-rickshaws and taxis (and Mumbai's double-deckers, red as London's).
+let british = null;
+export function fleetFor( kinds, region ) {
+
+	if ( ! kinds ) return kinds;
+	if ( region === 'london' ) return { ...kinds, ...( british ??= britishKinds() ) };
+	if ( indian( region ) ) return { ...kinds, ...indianKinds( region ), ...( region === 'mumbai' ? { doubledecker: ( british ??= britishKinds() ).doubledecker } : {} ) };
+	return kinds;
 
 }
 

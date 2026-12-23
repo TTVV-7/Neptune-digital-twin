@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', vancouver: 'vancouver', tokyo: 'tokyo', miami: 'miami', london: 'london', mumbai: 'mumbai', delhi: 'delhi' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).
@@ -59,7 +59,7 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 	const lists = [ 'offices', 'towers', 'mid', 'low', 'shop', 'house', 'brick', 'stone', 'glass', 'works' ];
 	const right = ( name, look ) => {
 
-		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops' ].includes( k ) );
+		const odd = [ ...lists.flatMap( k => look[ k ] ?? [] ), ...Object.keys( look.paint ?? {} ) ].filter( s => ! STYLES.includes( s ) ), other = Object.keys( look ).filter( k => ! [ ...lists, 'paint', 'homes', 'roof', 'typical', 'sheen', 'gables', 'shops', 'busy' ].includes( k ) );
 		if ( odd.length || other.length ) bad( name, `no ${ [ ...odd, ...other ].join( ', ' ) }` );
 		return ! odd.length && ! other.length;
 

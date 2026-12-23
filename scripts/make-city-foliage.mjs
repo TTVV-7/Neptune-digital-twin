@@ -26,10 +26,12 @@ const ROOT = resolve( import.meta.dirname, '..' );
 const LEAVES = resolve( process.argv[ 2 ] ?? '.' );
 const KIT = join( ROOT, 'drive/public/cities/kit' );
 
-// --- the picture of leaves: twelve squares of 512, and four strips of bark down the right side --------
+// --- the picture of leaves: twelve squares of 512, five strips of bark, and two palm fronds down the right side --------
 const CELLS = [ 'maple', 'linden', 'oak', 'birch', 'cherry', 'jacaranda', 'fir', 'pine', 'cedar', 'shrub', 'palm', 'olive' ];
-const BARKS = [ 'furrowed', 'birch', 'scaly', 'palm' ];
-const ATLAS = 2048, CELL = 512, STRIP = 128;
+const BARKS = [ 'furrowed', 'birch', 'scaly', 'palm', 'smooth' ];
+const ATLAS = 2048, CELL = 512, STRIP = 76;
+// Down the last 128 across, two feather palms' fronds, a half each.
+const FRONDS = [ 'royal', 'coconut' ], FROND = 128, FROND_AT = ATLAS - FROND;
 
 // The clear parts take the colour of the leaves next to them, so no edge or small copy goes dark.
 async function bled( file ) {
@@ -76,7 +78,13 @@ async function paintAtlas() {
 	const out = Buffer.alloc( ATLAS * ATLAS * 4 );
 	const lay = ( data, w, h, x0, y0 ) => { for ( let y = 0; y < h; y ++ ) Buffer.from( data.buffer, data.byteOffset + y * w * 4, w * 4 ).copy( out, ( ( y0 + y ) * ATLAS + x0 ) * 4 ); };
 	for ( const [ i, name ] of CELLS.entries() ) lay( await bled( join( LEAVES, name + '.png' ) ), CELL, CELL, i % 3 * CELL, Math.floor( i / 3 ) * CELL );
-	for ( const [ i, name ] of BARKS.entries() ) lay( ( await sharp( join( LEAVES, `bark-${ name }.png` ) ).ensureAlpha().raw().toBuffer() ), STRIP, ATLAS, CELL * 3 + i * STRIP, 0 );
+	for ( const [ i, name ] of BARKS.entries() ) lay( ( await sharp( join( LEAVES, `bark-${ name }.png` ) ).resize( STRIP, ATLAS, { fit: 'fill' } ).ensureAlpha().raw().toBuffer() ), STRIP, ATLAS, CELL * 3 + i * STRIP, 0 );
+	for ( const [ i, name ] of FRONDS.entries() ) {
+
+		const { data } = await sharp( join( LEAVES, name + '.png' ) ).extract( { left: 384, top: 0, width: 256, height: 1024 } ).resize( FROND, 1024, { fit: 'fill' } ).ensureAlpha().raw().toBuffer( { resolveWithObject: true } );
+		lay( bleed( data, FROND, 1024 ), FROND, 1024, FROND_AT, i * 1024 );
+
+	}
 	return out;
 
 }
@@ -163,6 +171,26 @@ class Shape {
 	}
 
 }
+
+// (Shape's too.) A frond: from `at` out along `a` (radians round), rising at `rise` and bent over by `bend` (radians, start to
+// tip), `long`, its two halves hanging `fold` off flat.
+Shape.prototype.frond = function ( { at, a, rise, bend, long, wide, fold, pieces, which, dark, tint } ) {
+
+	const v0 = FRONDS.indexOf( which ) * 1024, side = [ - Math.sin( a ), 0, Math.cos( a ) ], u = x => ( FROND_AT + FROND * ( 0.5 + 0.48 * x ) ) / ATLAS, rows = [];
+	let p = at, pitch = rise;
+	for ( let r = 0; r <= pieces; r ++ ) {
+
+		const t = r / pieces;
+		pitch = rise - bend * t;
+		const along = [ Math.cos( a ) * Math.cos( pitch ), Math.sin( pitch ), Math.sin( a ) * Math.cos( pitch ) ], up = [ - Math.cos( a ) * Math.sin( pitch ), Math.cos( pitch ), - Math.sin( a ) * Math.sin( pitch ) ];
+		const v = ( v0 + 1024 * ( 0.997 - 0.99 * t ) ) / ATLAS, d = dark( t ), shade = [ tint[ 0 ] * d, tint[ 1 ] * d, tint[ 2 ] * d, 1 ];
+		rows.push( [ - 1, 0, 1 ].map( x => this.vertex( add( add( p, side, x * wide / 2 * Math.cos( fold ) ), up, - Math.abs( x ) * wide / 2 * Math.sin( fold ) ), add( add( up, side, x * 0.5 ), [ Math.cos( a ), 0.4, Math.sin( a ) ], 0.35 ), [ u( x ), v ], shade ) ) );
+		p = add( p, along, long / pieces );
+
+	}
+	for ( let r = 0; r < pieces; r ++ ) for ( let k = 0; k < 2; k ++ ) { const a = rows[ r ][ k ], b = rows[ r ][ k + 1 ], c = rows[ r + 1 ][ k ], d = rows[ r + 1 ][ k + 1 ]; this.index.push( a, b, c, b, d, c ); }
+
+};
 
 // How much sky a spot sees through a crown of round lobes [ x, y, z, r ]: 1 outside it, little deep inside.
 const DIRS = Array.from( { length: 26 }, ( _, i ) => { const y = 1 - ( i + 0.5 ) / 26 * 1.55, r = Math.sqrt( 1 - y * y ), a = i * 2.39996; return [ Math.cos( a ) * r, y, Math.sin( a ) * r ]; } );
@@ -329,7 +357,7 @@ function column( o, near ) {
 
 		const t = ( i + 0.5 ) / n, a = i * 2.39996 + random() * 0.4, w = width( t ), y = 0.35 + ( H * 0.93 - 0.35 ) * t, d = [ Math.cos( a ), 0, Math.sin( a ) ];
 		const inner = i % 6 === 0;
-		shape.card( { at: [ d[ 0 ] * w * ( inner ? 0.3 : 0.72 ), y, d[ 2 ] * w * ( inner ? 0.3 : 0.72 ) ], tip: [ d[ 0 ] * 0.2, 1, d[ 2 ] * 0.2 ], face: add( d, [ random() - 0.5, 0, random() - 0.5 ], 0.9 ), wide: s * 0.8 * ( 0.45 + 0.55 * w / o.wide ), tall: s * 1.5, cell: 'cedar', flat: ! near, fold: 0.3,
+		shape.card( { at: [ d[ 0 ] * w * ( inner ? 0.3 : 0.72 ), y, d[ 2 ] * w * ( inner ? 0.3 : 0.72 ) ], tip: [ d[ 0 ] * 0.2, o.down ? - 1 : 1, d[ 2 ] * 0.2 ], face: add( d, [ random() - 0.5, 0, random() - 0.5 ], 0.9 ), wide: s * 0.8 * ( 0.45 + 0.55 * w / o.wide ), tall: s * 1.5, cell: o.cell ?? 'cedar', flat: ! near, fold: 0.3,
 			normalAt: q => [ q[ 0 ], 0.25 * o.wide, q[ 2 ] ], dark: q => clamp( 0.3 + 0.7 * Math.hypot( q[ 0 ], q[ 2 ] ) / Math.max( 0.2, w ), 0, 1 ) * ( 0.75 + 0.25 * t ), tint: tinted( random, o.tint, 0.1 ) } );
 
 	}
@@ -356,6 +384,44 @@ function palm( o, near ) {
 	const live = near ? 36 : 20, dead = near ? 16 : 7, size = near ? 1.5 : 1.75;
 	for ( let i = 0; i < live; i ++ ) { const y = 1 - ( i + 0.5 ) / live * 1.45; leaf( i * 2.39996, Math.asin( clamp( y, - 1, 1 ) ) * 0.95, 0.5 + random() * 0.75, size * ( 0.8 + random() * 0.4 ), tinted( random, [ 0.95, 1, 0.85 ] ), 0.62 + 0.38 * clamp( y + 0.6, 0, 1 ) ); }
 	for ( let i = 0; i < dead; i ++ ) leaf( i * 2.39996, - 1.15 - random() * 0.3, 0.25 + random() * 0.7, size * 0.95, tinted( random, [ 1.0, 0.62, 0.42 ], 0.25 ), 0.62 );
+	return shape;
+
+}
+
+// A feather palm: a coconut's leaning ringed trunk and loose drooping fronds with nuts under them, or a royal palm's pale
+// straight column, its smooth green shaft, and a full round head.
+function feather( o, near ) {
+
+	const random = seeded( o.seed ), shape = new Shape(), H = o.trunkTall;
+	const at = h => [ o.lean * Math.max( 0, h / H ) ** 1.7, h, o.lean * 0.3 * Math.sin( h / H * 2.6 ) ], n = near ? 8 : 4;
+	const girth = h => o.trunk * ( o.shaft ? 0.86 + 0.34 * Math.sin( clamp( h / H, 0, 1 ) * 2.7 ) : 0.8 + 0.2 * ( 1 - h / H ) ) + o.trunk * 0.9 * Math.exp( - Math.max( 0, h ) / 0.45 );
+	const bare = H - ( o.shaft ?? 0 );
+	shape.limb( Array.from( { length: n + 1 }, ( _, i ) => { const h = i ? bare * i / n : - 0.3; return [ ...at( h ), girth( h ) ]; } ), near ? 8 : 5, o.bark, p => clamp( 1.05 - 0.4 * ( p[ 1 ] / H ) ** 8, 0, 1 ), o.barkTint );
+	if ( o.shaft ) shape.limb( [ [ ...at( bare ), o.trunk * 0.72 ], [ ...at( bare + o.shaft * 0.3 ), o.trunk * 0.78 ], [ ...at( H + 0.25 ), o.trunk * 0.4 ] ], near ? 8 : 5, 'smooth', () => 0.85, [ 0.42, 0.62, 0.24 ] );
+	const hub = at( H ), count = near ? o.fronds : Math.round( o.fronds * 0.62 );
+	for ( let i = 0; i < count; i ++ ) {
+
+		// (The youngest stand up in the middle, the oldest hang.)
+		const t = ( i + 0.5 ) / count, rise = 1.35 - t * o.span + ( random() - 0.5 ) * 0.22, old = t > 0.88 && o.old;
+		const c = tinted( random, old ? [ 1, 0.8, 0.5 ] : o.tint, 0.16 );
+		shape.frond( { at: add( hub, [ 0, 0.2 * ( 1 - t ), 0 ] ), a: i * 2.39996 + random() * 0.4, rise, bend: o.bend * ( 0.75 + random() * 0.4 ) * ( 0.55 + 0.45 * Math.min( 1, t * 2 ) ), long: o.long * ( 0.82 + random() * 0.25 ) * ( t < 0.12 ? 0.75 : 1 ), wide: o.wide * ( near ? 1 : 1.3 ), fold: o.fold, pieces: near ? 5 : 3, which: o.which, dark: s => ( 0.5 + 0.5 * Math.min( 1, s * 2.4 ) ) * ( 1 - 0.3 * t ), tint: c } );
+
+	}
+	if ( o.nuts && near ) for ( let i = 0; i < 7; i ++ ) { const a = i * 0.9, r = 0.24, c = [ hub[ 0 ] + Math.cos( a ) * r, H - 0.28 - ( i % 3 ) * 0.12, hub[ 2 ] + Math.sin( a ) * r ]; shape.limb( [ [ c[ 0 ], c[ 1 ] - 0.15, c[ 2 ], 0.03 ], [ ...c, 0.12 ], [ c[ 0 ], c[ 1 ] + 0.15, c[ 2 ], 0.03 ] ], 5, 'palm', () => 0.75, [ 0.8, 0.9, 0.35 ] ); }
+	return shape;
+
+}
+
+// A banyan: a wide low crown on a trunk of many stems, and roots let down from its boughs.
+function banyan( o, near ) {
+
+	const shape = broadleaf( o, near ), random = seeded( o.seed + 1 );
+	for ( let i = 0; i < ( near ? 16 : 5 ); i ++ ) {
+
+		const close = i < ( near ? 7 : 2 ), a = i * 2.39996, r = close ? 0.45 + random() * 0.4 : 1.8 + random() * 3, h = close ? 3.2 : 4 + random() * 1.2, w = close ? 0.24 : 0.035 + random() * 0.07, x = Math.cos( a ) * r, z = Math.sin( a ) * r;
+		shape.limb( [ [ x * ( close ? 1.35 : 1 ), - 0.3, z * ( close ? 1.35 : 1 ), w * 1.3 ], [ x, h * 0.5, z, w ], [ x * 0.9, h, z * 0.9, w * 0.7 ] ], close && near ? 5 : 3, 'furrowed', () => 0.62, o.barkTint );
+
+	}
 	return shape;
 
 }
@@ -396,6 +462,12 @@ const KINDS = {
 	cypress: { make: column, tall: 13, seed: 101, wide: 1.05, cards: 170, leaf: 1.35, tint: [ 0.83, 0.93, 0.83 ] },
 	palm: { make: palm, tall: 14, seed: 103 },
 	shrub: { make: shrub, tall: 1, seed: 107, tint: [ 1.0, 1.0, 1.0 ] },
+	// Tokyo's, Miami's and India's street trees.
+	ginkgo: { make: broadleaf, tall: 10, seed: 113, cell: 'linden', bark: 'furrowed', barkTint: [ 0.92, 0.9, 0.86 ], trunk: 0.2, fork: 2.2, crown: [ 6.05, 1.95, 4.0 ], lobes: 13, lobe: 0.52, shape: y => 1.12 - 0.62 * Math.max( 0, y ), cards: 230, far: 95, leaf: 1.35, tint: [ 1.0, 1.0, 0.72 ] },
+	royal: { make: feather, tall: 15.4, seed: 127, trunkTall: 12.6, trunk: 0.27, shaft: 1.9, lean: 0.12, bark: 'smooth', fronds: 17, span: 2.05, bend: 1.25, long: 3.9, wide: 1.35, fold: 0.35, which: 'royal', tint: [ 0.96, 1, 0.9 ] },
+	coconut: { make: feather, tall: 10.5, seed: 131, trunkTall: 8.2, trunk: 0.16, lean: 1.3, bark: 'palm', fronds: 22, span: 2.35, bend: 1.5, long: 3.7, wide: 1.3, fold: 0.6, which: 'coconut', old: true, nuts: true, tint: [ 1, 1, 0.9 ] },
+	banyan: { make: banyan, tall: 11.76, seed: 137, cell: 'shrub', bark: 'furrowed', barkTint: [ 0.88, 0.84, 0.8 ], trunk: 0.62, fork: 2.6, crown: [ 7.0, 6.9, 4.4 ], lobes: 15, lobe: 0.38, shape: y => 1.12 - 0.3 * Math.max( 0, y ), cards: 330, far: 135, leaf: 2.3, thick: 0.6, tint: [ 0.9, 0.98, 0.86 ] },
+	ashoka: { make: column, tall: 11.95, seed: 139, wide: 1.15, cards: 170, leaf: 1.5, cell: 'olive', down: true, tint: [ 0.72, 0.95, 0.62 ] },
 };
 
 // --- into one file -----------------------------------------------------------------------------------

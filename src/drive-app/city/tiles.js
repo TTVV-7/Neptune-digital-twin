@@ -240,11 +240,16 @@ function share( attributes, list ) {
 // kept, and kept once if every one of its numbers is the same.
 const RECENT = 6;
 // What a wall's points say about it (build.js's Walls) in whole numbers: its colour in 255ths, and its
-// facade's three in 16 bits (the last can be below 0: walls.js turns it back). 12 bytes less a point,
-// and a dense square has millions. Only where every number fits.
+// facade's three in 16 bits (the last can be below 0: walls.js turns it back), or in 8 where it's a plain
+// piece with no picture (a ledge, a chimney), whose cell is a share from 0 to 1 too. 12 to 20 bytes less a point,
+// and a dense square has millions. The first of them that every number fits.
 const SMALL = {
-	tint: { Type: Uint8Array, times: 255, normalized: true, fits: v => v >= 0 && v <= 1 },
-	facade: { Type: Uint16Array, times: 1, normalized: false, fits: v => Number.isInteger( v ) && v > - 1000 && v < 64536 },
+	tint: [ { Type: Uint8Array, times: 255, normalized: true, fits: v => v >= 0 && v <= 1 } ],
+	facade: [
+		{ Type: Uint8Array, times: 1, normalized: false, fits: v => Number.isInteger( v ) && v >= 0 && v < 256 },
+		{ Type: Uint16Array, times: 1, normalized: false, fits: v => Number.isInteger( v ) && v > - 1000 && v < 64536 },
+	],
+	cell: [ { Type: Uint16Array, times: 65535, normalized: true, fits: v => v >= 0 && v <= 1 } ],
 };
 export function pack( attributes, list ) {
 
@@ -308,12 +313,14 @@ export function pack( attributes, list ) {
 
 		}
 
-		const less = size === 3 && from.array instanceof Float32Array ? SMALL[ name ] : null;
-		if ( less && kept.subarray( 0, count ).every( at => less.fits( from.array[ at * 3 ] ) && less.fits( from.array[ at * 3 + 1 ] ) && less.fits( from.array[ at * 3 + 2 ] ) ) ) {
+		const every = fits => { for ( let i = 0, { array } = from; i < count; i ++ ) for ( let k = 0, at = kept[ i ] * size; k < size; k ++ ) if ( ! fits( array[ at + k ] ) ) return false; return true; };
+		const less = size === ( name === 'cell' ? 2 : 3 ) && from.array instanceof Float32Array ? SMALL[ name ]?.find( ( { fits } ) => every( fits ) ) : null;
+		if ( less ) {
 
-			const to = new less.Type( count * 4 );
-			for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < 3; k ++ ) to[ i * 4 + k ] = Math.round( from.array[ kept[ i ] * 3 + k ] * less.times );
-			part.setAttribute( name, new BufferAttribute( to, 4, less.normalized ) );
+			// (Three go in four, to start on a whole word.)
+			const wide = size === 3 ? 4 : size, to = new less.Type( count * wide );
+			for ( let i = 0; i < count; i ++ ) for ( let k = 0; k < size; k ++ ) to[ i * wide + k ] = Math.round( from.array[ kept[ i ] * size + k ] * less.times );
+			part.setAttribute( name, new BufferAttribute( to, wide, less.normalized ) );
 			continue;
 
 		}

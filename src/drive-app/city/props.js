@@ -5,6 +5,7 @@ import { besideRoads } from './build.js';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { packed } from './packed.js';
+import { drivesOn } from './driving-side.js';
 import { avenueTest, LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
@@ -15,6 +16,7 @@ import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
+import { ownStops } from './new-york-plan.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -36,7 +38,7 @@ const NEAR = TOUCH ? 150 : 240;
 const FAR = TOUCH ? 800 : 1300;
 const STREET = TOUCH ? 220 : 360;
 // Every kind that's a tree (kept off pitches, shown far off, not a street thing).
-const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress' ];
+const WOODS = [ 'maple', 'linden', 'plane', 'cherry', 'fir', 'cedar', 'palm', 'jacaranda', 'birch', 'oak', 'aspen', 'pine', 'spruce', 'olive', 'umbrella', 'cypress', 'ginkgo', 'zelkova', 'bonsai', 'royal', 'coconut', 'banyan', 'ashoka' ];
 // More kinds of tree for the woods, made from the file's maple and fir: a model's shape stretched
 // (wide, tall) and its leaves and bark in their own colours. A birch slim with a white trunk, an oak
 // broad and low and darker, an aspen slim and gold-green, a pine an open, flat-topped fir in a
@@ -51,6 +53,15 @@ const VARIANTS = {
 	olive: { from: 'maple', wide: 0.72, tall: 0.61, leaves: [ 0.13, 0.17, 0.09 ] },
 	umbrella: { from: 'maple', wide: 1.3, tall: 1.33, leaves: [ 0.05, 0.1, 0.04 ], bark: [ 0.16, 0.08, 0.05 ] },
 	cypress: { from: 'cedar', wide: 0.3, tall: 0.54, leaves: [ 0.03, 0.07, 0.03 ] },
+	// Tokyo's: ginkgos, cut slim and tall; zelkovas, high and spreading; the pines of its gardens, low and flat.
+	ginkgo: { from: 'maple', wide: 0.5, tall: 1.02, leaves: [ 0.17, 0.25, 0.04 ], bark: [ 0.2, 0.18, 0.15 ] },
+	zelkova: { from: 'maple', wide: 0.95, tall: 1.12, leaves: [ 0.09, 0.17, 0.045 ], bark: [ 0.24, 0.21, 0.18 ] },
+	bonsai: { from: 'maple', wide: 0.85, tall: 0.6, leaves: [ 0.035, 0.085, 0.035 ], bark: [ 0.13, 0.07, 0.045 ] },
+	// Miami's and India's: royal palms and coconut palms, banyans, and the narrow weeping ashoka by the gate.
+	royal: { from: 'palm', wide: 1, tall: 1.1 },
+	coconut: { from: 'palm', wide: 1, tall: 0.75 },
+	banyan: { from: 'maple', wide: 1.9, tall: 1.2, leaves: [ 0.06, 0.14, 0.035 ], bark: [ 0.2, 0.17, 0.14 ] },
+	ashoka: { from: 'cedar', wide: 0.3, tall: 0.5, leaves: [ 0.06, 0.13, 0.03 ] },
 };
 // The cone-shaped ones (their sizes are a fir's).
 const CONES = new Set( [ 'fir', 'pine', 'spruce' ] );
@@ -185,7 +196,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	const random = seeded( 1234 );
 	const beside = besideRoads( roadsNear );
 	// How far from a road's edge each keeps its middle (m).
-	const STANDS = { maple: 0.5, linden: 0.5, plane: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
+	const STANDS = { maple: 0.5, linden: 0.5, plane: 0.5, cherry: 0.5, fir: 0.7, cedar: 0.7, palm: 0.4, jacaranda: 0.5, birch: 0.5, oak: 0.6, aspen: 0.5, pine: 0.7, spruce: 0.7, olive: 0.5, umbrella: 0.6, cypress: 0.5, ginkgo: 0.5, zelkova: 0.5, bonsai: 0.6, royal: 0.5, coconut: 0.5, banyan: 0.8, ashoka: 0.5, bench: 0.6, stop: 0.4, shrub: 0.5 };
 	// (A city's own lamp posts: street-character.js.)
 	const character = characterOf( city );
 	// What goes where: kind -> [ [ east, north, heading (rad), scale ], ... ].
@@ -421,7 +432,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// along the street.)
 	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
-	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
+	if ( ! ownStops( city ) ) each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	yield;
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
@@ -673,7 +684,7 @@ function streetLamps( city, props, put, own = null ) {
 // Along a highway: tall ones, their arms out over the lanes from the outside of each carriageway, and fewer down a slip road.
 function highwayLamps( city, props, put ) {
 
-	const near = new Set(), key = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
+	const hand = drivesOn( city.origin ), near = new Set(), key = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
 	for ( let i = 0; i < ( props.lamp?.length ?? 0 ); i += 2 ) near.add( key( props.lamp[ i ] / 10, props.lamp[ i + 1 ] / 10 ) );
 	for ( const [ line, width, , deck, , , bored, highway ] of city.roads ?? [] ) {
 
@@ -685,13 +696,13 @@ function highwayLamps( city, props, put ) {
 
 			const ax = line[ i - 2 ] / 10, ay = line[ i - 1 ] / 10, bx = line[ i ] / 10, by = line[ i + 1 ] / 10, length = Math.hypot( bx - ax, by - ay );
 			if ( length < 0.01 ) continue;
-			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length, off = width / 2 + 1.5;
+			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length, off = ( width / 2 + 1.5 ) * hand;
 			for ( ; left < length; left += gap ) {
 
 				const e = ax + ux * left + uy * off, n = ay + uy * left - ux * off;
 				if ( near.has( key( e, n ) ) ) continue;
 				near.add( key( e, n ) );
-				put( e, n, Math.atan2( ux, - uy ) );
+				put( e, n, Math.atan2( ux * hand, - uy * hand ) );
 
 			}
 
