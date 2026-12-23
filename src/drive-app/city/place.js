@@ -1545,7 +1545,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( ! part_.lows ) heights.set( evened( heights, { columns, rows, reach, wet } ) );
 		else {
 
-			const pad = reach + 3, across = columns + 2 * pad, down = rows + 2 * pad, around = new Float32Array( across * down );
+			const pad = reach + ( part_.smooth ?? 3 ), across = columns + 2 * pad, down = rows + 2 * pad, around = new Float32Array( across * down );
 			const inner = i => { const c = i % across - pad, r = Math.floor( i / across ) - pad; return c >= 0 && r >= 0 && c < columns && r < rows ? r * columns + c : - 1; };
 			for ( let i = 0; i < around.length; i ++ ) {
 
@@ -1554,7 +1554,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 			}
 
-			const level = evened( around, { columns: across, rows: down, reach, low: part_.lows, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
+			const level = evened( around, { columns: across, rows: down, reach, low: part_.lows, passes: part_.smooth, wet: i => { const k = inner( i ); return k >= 0 && wet( k ); } } );
 			// (`hills`: from the first height to the second, m above the sea, the ground's left more and more as it came: real hills beside a flat city.)
 			const [ from, to ] = part_.hills ?? [ Infinity, Infinity ];
 			for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) {
@@ -2753,7 +2753,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 // The ground's heights without the pits of a city's basements and building sites, and the bumps its roofs leave, that the
 // elevation has among level streets: each spot the middle one of those round it, `reach` spots each way (which leaves a
 // slope as it was); `low` is how far up them from the lowest, under a half where towers fill most of the ground. At the square's edge it's as it came, as the next square has it. ( wet: spot => whether it's water. )
-export function evened( heights, { columns, rows, reach, low = 0.5, wet = () => false } ) {
+export function evened( heights, { columns, rows, reach, low = 0.5, passes = 3, wet = () => false } ) {
 
 	const out = heights.slice(), list = new Float32Array( ( reach + 1 ) ** 2 ), mix = reach + 3;
 	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
@@ -2770,8 +2770,8 @@ export function evened( heights, { columns, rows, reach, low = 0.5, wet = () => 
 
 	}
 
-	// (And the steps between, smoothed.)
-	for ( let pass = 0; pass < 3; pass ++ ) {
+	// (And the steps between, smoothed: left in, the street shows through the islands and kerbs beside it.)
+	for ( let pass = 0; pass < passes; pass ++ ) {
 
 		const from = out.slice();
 		for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {

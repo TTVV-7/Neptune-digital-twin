@@ -19,7 +19,7 @@
 //   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
 //   red               names of the streets whose asphalt is red; wide: how wide some of its streets are that the map gives no more than their class ( [ name, m ] )
-//   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out
+//   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out (`smooth`: how many times what's left is smoothed after, 3 if not said)
 //   lows              and how far up from the lowest heights round a spot its own is taken from (0.5, the middle one, otherwise): low where towers stand close and the elevation has their roofs
 //   hills             [ from, to ]: m above the sea between which the ground's left more and more as it came, for hills beside a flat middle
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
@@ -298,7 +298,7 @@ export const REGIONS = {
 		brick: [ 'latin_flats' ], stone: [ 'heritage_stone' ], glass: [ 'glass_banded', 'glass_fins' ],
 		paint: { latin_flats: [ '#f4f1e8', '#efe7d6', '#e6e2da', '#f2e4cc', '#dfd6c6', '#e9d3bb', '#d6dcd8', '#f6f3ec' ], casona: [ '#e9c46f', '#d98f72', '#8fb8b4', '#f0e2c2', '#c96f5a', '#a9bf8e', '#e8b48c', '#8aa6c4', '#f2ede0' ], rough_brick: [ '#b5694a', '#a85c42', '#c07a58', '#9f5a44', '#b98a70' ],
 			tower_rails: [ '#eeeae0', '#e2ddd2', '#d9dcda' ], industrial: [ '#d9d3c6', '#cfcac0', '#e2d6c0' ], '*': [ '#f0e4c8', '#e8cda0', '#dcb89a', '#cfdad2', '#f3eee2', '#e3a98c' ] },
-		accents: [ '#2f6a8a', '#efece2', '#2f6f4f', '#8a3a2a', '#c98a2e', '#3a4a56', '#5a4030', '#e6dfd0' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD ] ], low: [ 3, 'skirt', 0.4, CLAY ] }, typical: 13, even: 130, lows: 0.25, hills: [ 20, 45 ], pools: 900, rows: true, ownPaint: true, inTown: true,
+		accents: [ '#2f6a8a', '#efece2', '#2f6f4f', '#8a3a2a', '#c98a2e', '#3a4a56', '#5a4030', '#e6dfd0' ], roof: { house: [ 8, 'hipped', 0.42, [ ...CLAY, ...CLAY_OLD ] ], low: [ 3, 'skirt', 0.4, CLAY ] }, typical: 13, even: 130, lows: 0.25, smooth: 12, hills: [ 20, 45 ], pools: 900, rows: true, ownPaint: true, inTown: true,
 		signs: true, sheet: 'rio-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick' ], fronts: [ 'latin_flats', 'casona' ],
 	},
 	// Toronto: glass flats with a balcony all round every floor downtown, red brick warehouses, and streets of tall brick houses, a bay under each gable.
@@ -307,7 +307,7 @@ export const REGIONS = {
 		house: [ 'bay_gable', 'bay_gable', 'house_brick' ], brick: [ 'brick_red', 'loft' ], stone: [ 'heritage_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_dark' ],
 		paint: { bay_gable: [ '#a4553d', '#94493a', '#b0654a', '#8a4538', '#a86a4c', '#c2a27a', '#9c5a46', '#b57a5c' ], house_brick: [ ...RED_BRICK, ...TAN_BRICK, ...BROWN_BRICK ], brick_red: [ '#a4573f', '#96503c', '#8a4a3a', '#b0644a', '#c2a27a' ], loft: [ '#9c5a44', '#8b5140', '#b07a5a', '#c9b08a', '#a4644a' ],
 			miami_condo: [ '#e6e8e8', '#dadedf', '#c9cfd2', '#eceae6', '#b9c0c4' ], slabs: [ '#cfc7b8', '#d9d2c4', '#bfb6a6', '#c9b49a' ], '*': [ '#d9cfbd', '#cbb99c', '#b98a6c', '#e2dccf' ] },
-		accents: [ '#2b3a33', '#5a2a26', '#1f2a38', '#e9e6de', '#3a3a3c', '#6b5a48', '#2f4a5a', '#7a2f2a' ], roof: { house: [ 10, 'gabled', 0.8, ASPHALT ] }, gables: { bay_gable: [ 10, 1 ] }, typical: 9.5, houses: 9.6, even: 80, lows: 0.25, rows: true, porches: 0.5, gardens: true, inTown: true, short: true,
+		accents: [ '#2b3a33', '#5a2a26', '#1f2a38', '#e9e6de', '#3a3a3c', '#6b5a48', '#2f4a5a', '#7a2f2a' ], roof: { house: [ 10, 'gabled', 0.8, ASPHALT ] }, gables: { bay_gable: [ 10, 1 ] }, typical: 9.5, houses: 9.6, even: 80, lows: 0.25, smooth: 12, rows: true, porches: 0.5, gardens: true, inTown: true, short: true,
 		signs: true, sheet: 'toronto-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'miami_trim' ], fronts: [ 'bay_gable', 'miami_condo' ],
 	},
 	// Mexico City: dark red volcanic stone round the great square, painted houses of the 1900s and flats of the thirties west of it, glass along Reforma, and plain painted blocks for miles.
@@ -316,7 +316,7 @@ export const REGIONS = {
 		brick: [ 'latin_flats' ], stone: [ 'casona' ], glass: [ 'glass_blue', 'glass_fins', 'glass_banded' ],
 		paint: { latin_flats: [ '#eae2d2', '#e3cdae', '#d9b596', '#f0e9dc', '#cdbfae', '#d98f72', '#e6d8b8', '#c9c9c2' ], casona: [ '#d98a5a', '#e2b04a', '#b5533c', '#efe0c0', '#5a86a8', '#c96f7a', '#9fb48a', '#f0e6d2', '#a84a3a' ], pale: [ '#e8d6b4', '#d98f6a', '#cf6f52', '#e9b95a', '#8fb0b8', '#f0e8d8', '#c98a9a', '#b9b6ac', '#9db58c' ],
 			rough_brick: [ '#9d8f84', '#a8745c', '#958a80' ], industrial: [ '#cfcac0', '#d9cfbd', '#bfc2c2' ], '*': [ '#e8d6b4', '#dfc19a', '#e9b98f', '#efe6d2' ] },
-		accents: [ '#2f4f7a', '#8a2f2a', '#2f6a4a', '#c98a2e', '#3a322c', '#e6dfd0', '#7a3a6a', '#5a5a58' ], roof: { house: [ 1, 'hipped', 0.35, CLAY ] }, typical: 8.5, even: 140, lows: 0.25, pools: 1200, rows: true, ownPaint: true, terraces: true, inTown: true,
+		accents: [ '#2f4f7a', '#8a2f2a', '#2f6a4a', '#c98a2e', '#3a322c', '#e6dfd0', '#7a3a6a', '#5a5a58' ], roof: { house: [ 1, 'hipped', 0.35, CLAY ] }, typical: 8.5, even: 140, lows: 0.25, smooth: 12, pools: 1200, rows: true, ownPaint: true, terraces: true, inTown: true,
 		signs: true, sheet: 'mexico-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'rough_brick' ], fronts: [ 'latin_flats', 'casona' ],
 	},
 	// Buenos Aires: Paris's stone fronts and slate roofs in the middle, flats with long balconies between plain party walls, low old houses in San Telmo and Palermo, and La Boca's painted tin.
@@ -325,7 +325,7 @@ export const REGIONS = {
 		brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_blue' ],
 		paint: { haussmann: [ '#d9cfba', '#cfc4ae', '#e2d9c6', '#c9bda6', '#ddd0b6' ], latin_flats: [ '#e9e3d6', '#d9d1c2', '#cbbfae', '#efeae0', '#c4b29c', '#dcd8d0', '#b9a48c' ], casona: [ '#e6dcc6', '#dcc8a4', '#e8d9b8', '#cfc6b4', '#d9b48e', '#c9d0c4', '#e2bfa6', '#efe8d8' ],
 			conventillo: [ '#e8b52a', '#2f73b8', '#d8432f', '#2f9a62', '#ef8a3a', '#54b8d0', '#e87aa0', '#f2ead8' ], brick_red: [ '#a8593f', '#9a4f3a', '#b56a4c' ], '*': [ '#ece2cc', '#dfd2b8', '#e6cfae', '#d5cfc2' ] },
-		accents: [ '#2f4a3f', '#3a3a3c', '#5a4030', '#1f3a4a', '#7a2f2a', '#e6dfd0', '#4a5a50', '#8a7a5a' ], roof: { mid: [ 3, 'mansard', 1, [ 'slate', 'zinc' ] ], house: [ 1, 'hipped', 0.4, [ ...CLAY, ...TIN ] ] }, typical: 12, even: 80, lows: 0.25, rows: true, ownPaint: true, terraces: true, inTown: true,
+		accents: [ '#2f4a3f', '#3a3a3c', '#5a4030', '#1f3a4a', '#7a2f2a', '#e6dfd0', '#4a5a50', '#8a7a5a' ], roof: { mid: [ 3, 'mansard', 1, [ 'slate', 'zinc' ] ], house: [ 1, 'hipped', 0.4, [ ...CLAY, ...TIN ] ] }, typical: 12, even: 80, lows: 0.25, smooth: 12, rows: true, ownPaint: true, terraces: true, inTown: true,
 		signs: true, sheet: 'buenosaires-signs', without: [ 'metal_panel' ], also: [ 'americas_trim', 'paris_trim', 'conventillo' ], fronts: [ 'latin_flats', 'casona', 'conventillo', 'haussmann' ],
 	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
