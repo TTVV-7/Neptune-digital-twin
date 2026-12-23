@@ -1,4 +1,5 @@
 import { regionAt } from './regions.js';
+import { wonderAt, wonderLook } from './wonders.js';
 
 // How a city's region looks: what the generator plants and paints where the map doesn't say. One
 // entry per region, picked by a city's `look` in cities.js; add a region here, not an `if` in the
@@ -48,7 +49,8 @@ export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'p
 // more conifers the higher; a place of mostly bare ground a desert town; the dry subtropics as Los Angeles; the tropics broadleaves and palms.
 export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 
-	const far = Math.abs( lat );
+	const far = Math.abs( lat ), wonder = wonderAt( lat, lon );
+	if ( wonder ) return wonderLook( wonder );
 	// Mostly bare ground round it (place.js, from the land cover): a desert town, whatever its
 	// latitude. Few trees, and yards of dust and dry grass, not lawn.
 	if ( dry > 0.45 ) return {

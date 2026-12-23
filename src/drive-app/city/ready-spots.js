@@ -29,6 +29,11 @@ export const READY_SPOTS = [
 	{ id: 'miami', lat: 25.77467, lon: - 80.19307 },
 	{ id: 'hollywood', lat: 34.10142, lon: - 118.32604 },
 	{ id: 'toronto', lat: 43.65326, lon: - 79.38318 },
+	// (The wonders' own first starts: wonders.js.)
+	{ id: 'niagara', lat: 43.0797, lon: - 79.0781 },
+	{ id: 'yosemite', lat: 37.74668, lon: - 119.58954 },
+	{ id: 'giza', lat: 29.9753, lon: 31.1388 },
+	{ id: 'machu-picchu', lat: - 13.1654, lon: - 72.54465 },
 	// (The galaxy view's Vancouver card: city-cards.js.)
 	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];
