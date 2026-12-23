@@ -603,6 +603,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const floor = Number.isFinite( p.min_height ) ? p.min_height : Number.isFinite( p.min_floor ) ? p.min_floor * FLOOR : 0;
 		const fact = known?.factOf( p.building_id ?? p.id ) ?? null;
 		if ( fact?.h && ! part ) top = fact.h;
+		else if ( ! part && heightOf( p ) === null ) top = known?.lookOf( p.id )?.[ 9 ] || top;
 		if ( top <= 0 || top <= floor + 0.5 ) return;
 		top = Math.min( top, 830 );
 		const material = { brick: 'brick', glass: 'glass', stone: 'stone', metal: 'metal', wood: 'wood', concrete: '' }[ p.facade_material ] ?? '';
@@ -820,7 +821,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 		if ( part && floor > 60 && area < 30 ) { entry( ring, floor, top, 0, { m: 10 } ); return; }
 		const own = { g: mine[ 4 ], f: mine[ 5 ], b: mine[ 6 ] };
-		const pieces = part || floor > 0 ? null : mine[ 7 ] && mine[ 7 ].map( ( [ by, to ], i, all ) => [ by ? pullIn( ring, by ) : ring, i ? all[ i - 1 ][ 1 ] * top : 0, to * top ] );
+		const pieces = part || floor > 0 || ! mine[ 7 ] ? null : mine[ 7 ].map( ( [ by, to ], i, all ) => [ by ? pullIn( ring, by ) : ring, i ? all[ i - 1 ][ 1 ] * top : 0, to * top ] );
 		if ( pieces?.every( piece => piece[ 0 ] ) ) { for ( const [ ring_, from, to ] of pieces ) entry( ring_, from, to, 0, own ); return; }
 		if ( stepped( fact, { ring, area, top, p, part, floor }, mine[ 3 ], styleIndex( photographed.styles[ mine[ 2 ] ] ), own ) ) return;
 		// (Its roof as it's mapped, if that's a sloped one.)

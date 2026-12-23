@@ -2,7 +2,7 @@
 // trolleybus wires, brick underfoot. Run: npm run test:city-streets-own
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Vector2 } from 'three';
+import { Box3, Group, Vector2 } from 'three';
 
 const { CHARACTER, characterOf, loadCharacter } = await import( '../src/drive-app/city/street-character.js' );
 const { buildCanopies, planCanopies } = await import( '../src/drive-app/city/canopies.js' );
@@ -94,6 +94,25 @@ test( 'canopies are left out where they would hang over a road', () => {
 	assert.equal( buildCanopies( runs, group, squares, { hangs: ( e, n ) => n < - 1.8 } ), 10 );
 	assert.equal( buildCanopies( runs, group, squares ), 10 );
 	assert.ok( squares.length && squares.every( cell => cell.range > 100 ) );
+
+} );
+
+test( 'a city can have deeper ones, as far as there is room for', () => {
+
+	const list = [];
+	for ( let i = 0; i < 40; i ++ ) list.push( ...planCanopies( fronts( wall( i * 47, 0 ) ), characterOf( { region: 'sydney', origin: [ - 33.8845, 151.2270 ] } ) ) );
+	assert.ok( list.length > 50 && list.every( run => run.reach === 2.9 && run.solid ), `${ list.length }` );
+	// (How far out each comes: the furthest its copies reach.)
+	const reach = hangs => {
+
+		const group = new Group(), bays = buildCanopies( [ { e: 0, n: 0, right: [ 1, 0 ], out: [ 0, - 1 ], long: 15, y: 3.7, solid: true, hex: 0, reach: 2.9 } ], group, [], { hangs } ), box = new Box3();
+		group.traverse( o => { if ( o.isInstancedMesh ) { o.computeBoundingBox(); box.union( o.boundingBox ); } else if ( o.isMesh ) box.expandByObject( o ); } );
+		return [ bays, box.max.z - box.min.z ];
+
+	};
+	const [ all, far ] = reach( () => false ), [ some, less ] = reach( ( e, n ) => n < - 2.4 ), [ none ] = reach( ( e, n ) => n < - 1 );
+	assert.ok( all === 10 && some === 10 && none === 0, `${ all }, ${ some }, ${ none }` );
+	assert.ok( far > 2.6 && far < 3.1 && less > 1.6 && less < 2.1, `${ far } m, ${ less } m by the kerb` );
 
 } );
 

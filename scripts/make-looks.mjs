@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { regionStyles } from '../src/drive-app/city/regions.js';
 import { FINISH, GLASSES } from '../src/drive-app/city/walls-names.js';
 
-const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', london: 'london', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
+const CITIES = { 'new-york': 'nyc', 'san-francisco': 'sanfrancisco', london: 'london', sydney: 'sydney', vancouver: 'vancouver' }, CITY = process.env.CITY_LOOKS ?? 'new-york';
 export const HERE = join( import.meta.dirname, CITY );
 const HEX = /^#[0-9a-f]{6}$/i;
 // The styles it loads (every place's are its region's).
@@ -36,8 +36,9 @@ export async function compileLooks( { folder = HERE, warn = console.warn } = {} 
 			if ( seen.has( r.id ) ) continue;
 			if ( r.id ) seen.add( r.id );
 			const entry = [ + r.at[ 0 ].toFixed( 6 ), + r.at[ 1 ].toFixed( 6 ), styleOf( r.style ), ( r.wall ?? '#d8d4cc' ).toLowerCase(), glassOf( r.glass ), Math.round( ( r.floor ?? 0 ) * 10 ), Math.round( ( r.bay ?? 0 ) * 10 ) ];
-			if ( r.tiers?.length > 1 || r.roof ) entry.push( r.tiers ?? 0 );
-			if ( r.roof ) entry.push( r.roof.toLowerCase() );
+			if ( r.tiers?.length > 1 || r.roof || r.high ) entry.push( r.tiers ?? 0 );
+			if ( r.roof || r.high ) entry.push( r.roof?.toLowerCase() ?? 0 );
+			if ( r.high ) entry.push( r.high );
 			looks.push( entry );
 
 		}

@@ -39,6 +39,8 @@ const ICONS = [
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
+	// Sydney's (scripts/blender/sydney.py).
+	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 ];
 const loading = {};
 

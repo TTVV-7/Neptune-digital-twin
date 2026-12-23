@@ -6,6 +6,7 @@
 //   lamp      the lamp post by name (lamp-posts.js); none: the plain one with an arm (props.glb's)
 //   canopies  how many of the walls with shops have a canopy over the sidewalk, 0 to 1
 //   solid     how many of those are plain steel ones, not glass
+//   deep      how far out they reach (m; 1.9 left out)
 //   fill      the listed city's shopping streets with shops side by side, as a built place's (shops.js)
 //   trolley   the streets with trolleybus wires over them: a file of lines of [ lat, lon, ... ]
 //   laid      streets laid with something of their own: [ kind (laid-streets.js), metres either side, lat, lon, ... ]
@@ -54,6 +55,17 @@ export const CHARACTER = {
 			{ line: [ 48.8637, 2.3135, 48.8600, 2.3270, 48.8585, 2.3420, 48.8545, 2.3530 ], reach: 30, lamp: 'lamp_paris_grand' },	// the quays
 			{ line: [ 48.8583, 2.2945, 48.8530, 2.3030 ], reach: 120, lamp: 'lamp_paris_grand' },	// the Champ de Mars
 			{ line: [ 48.8738, 2.2950, 48.8739, 2.2951 ], reach: 160, lamp: 'lamp_paris_grand' },	// the Etoile
+		],
+	},
+	// Sydney: nearly every row of shops has a deep awning over the footpath, held by rods from the wall.
+	sydney: {
+		canopies: 0.86, solid: 1, deep: 2.9,
+		areas: [
+			// The Rocks and Macquarie Street: old iron lanterns, few awnings.
+			{ in: [ - 33.8625, 151.2030, - 33.8545, 151.2108 ], lamp: 'lamp_paris', canopies: 0.35 },
+			{ in: [ - 33.8705, 151.2112, - 33.8585, 151.2150 ], lamp: 'lamp_acorn', canopies: 0.1 },
+			// Barangaroo's glass towers.
+			{ in: [ - 33.8690, 151.2000, - 33.8580, 151.2030 ], canopies: 0.4, solid: 0.2 },
 		],
 	},
 	vancouver: {
@@ -111,6 +123,7 @@ export function characterOf( city ) {
 		fill: !! own.fill, canopies: own.canopies !== undefined || !! own.areas?.some( area => area.canopies ),
 		lampAt: ( e, n ) => alongAt( e, n )?.lamp ?? areaAt( e, n ).lamp ?? own.lamp ?? 'lamp',
 		canopiesAt: ( e, n ) => { const area = areaAt( e, n ); return [ area.canopies ?? own.canopies ?? 0, area.solid ?? own.solid ?? 0 ]; },
+		deep: own.deep,
 		get trolley() { return ( lines.get( city.region ) ?? [] ).map( metres ); },
 		laid: ( own.laid ?? [] ).map( ( [ kind, wide, ...line ] ) => ( { kind, wide, line: metres( line ) } ) ),
 	};

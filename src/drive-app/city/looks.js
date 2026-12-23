@@ -108,6 +108,21 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x7f9a55, green: 0x6a9a48, dry: 0.1 },
 	};
+	// Sydney: planes in the city's streets, big figs in its parks, paperbarks, gums and jacarandas down the rows of terraces, palms by the harbour; gum woods with scrub under them.
+	if ( regionAt( lat, lon ) === 'sydney' ) return {
+		name: 'Sydney',
+		street: [ [ 'plane', 0.42 ], [ 'maple', 0.2 ], [ 'olive', 0.2 ], [ 'jacaranda', 0.12 ], [ 'palm', 0.06 ] ],
+		park: [ [ 'oak', 0.42 ], [ 'plane', 0.16 ], [ 'olive', 0.16 ], [ 'palm', 0.14 ], [ 'jacaranda', 0.08 ], [ 'umbrella', 0.04 ] ],
+		forest: [ [ 'olive', 0.45 ], [ 'oak', 0.4 ], [ 'maple', 0.15 ] ],
+		each: { park: 260, forest: 120, shrub: 55 }, forests: [], gap: 14, bare: 0.36, under: 0.25,
+		avenues: [
+			// (Hyde Park's great avenue of figs; Macquarie Street and Circular Quay's palms; planes the length of George and Elizabeth Streets.)
+			{ line: [ - 33.8696, 151.2115, - 33.8756, 151.2108 ], reach: 26, street: [ [ 'oak', 1 ] ] },
+			{ line: [ - 33.8586, 151.2137, - 33.8698, 151.2124 ], reach: 22, street: [ [ 'palm', 0.5 ], [ 'plane', 0.5 ] ] },
+			{ line: [ - 33.8608, 151.2085, - 33.8835, 151.2045 ], reach: 24, street: [ [ 'plane', 1 ] ] },
+		],
+		ground: { yard: 0x86945a, green: 0x74994c, forest: 0x5a6440, scrub: 0x6f7446, meadow: 0x8a8a50, dry: 0.3 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {

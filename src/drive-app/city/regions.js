@@ -259,6 +259,19 @@ export const REGIONS = {
 		offices: GLASS, towers: [ 'tower_white', 'balcony_tower', 'slabs', 'concrete_office' ], mid: [ 'tower_white', 'haussmann', 'stucco_apartments', 'ornate' ], low: [ 'ornate', 'shuttered', 'stucco_apartments', 'haussmann' ], shop: [ 'ornate', 'shuttered' ], house: [ 'shuttered', 'house_stucco', 'pale' ], brick: [ 'brick_red' ], stone: [ 'haussmann' ], glass: GLASS,
 		paint: { '*': [ ...CREAMS, ...PASTELS, '#e6dfd0' ] }, accents: SHUTTERS, roof: { house: [ 5, 'hipped', 0.45, [ ...CLAY, ...TIN ] ] }, typical: 9, terraces: true, inTown: true,
 	},
+	// Sydney: golden sandstone and glass in the middle, rows of terrace houses with iron-lace balconies round it
+	// (fronts-sydney.js), brick flats, and brick bungalows under red tiles past those.
+	sydney: {
+		even: 40, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'eggcrate', 'glass_fins' ], towers: [ 'balcony_tower', 'tower_rails', 'slabs', 'balcony_bands', 'balcony_tower' ], mid: [ 'concrete_office', 'balcony_tower', 'loft', 'tower_rails', 'glass_banded', 'brick_brown' ],
+		low: [ 'syd_terrace', 'brick_brown', 'syd_terrace', 'brick_red', 'stucco_apartments', 'masonry_cream' ], shop: [ 'syd_terrace', 'syd_terrace', 'masonry_cream' ], house: [ 'house_brick', 'house_brick', 'house_stucco', 'syd_terrace', 'house_brick' ], brick: [ 'brick_red', 'brick_brown' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		also: [ 'portland', 'ldn_trim', 'loft', 'granite', 'glass_dark', 'deco', 'piers_glass', 'castle' ],
+		paint: { syd_terrace: [ '#efe6d0', '#e9dcc0', '#f2ede0', '#d9cbb0', '#c9b99a', '#e3d3b8', '#b9c3bd', '#d5b89a', '#8f9ba0', '#f0e2c4', '#b98d76', '#a5b0a4', '#e6d9d0', '#f3efe6' ], portland: [ '#dcb985', '#d6ad75', '#cfa36c', '#e2c394', '#c99b66' ], house_brick: [ '#a4573f', '#96503c', '#8a4a3a', '#9a6a4e', '#7c4335', '#a35f4a' ], house_stucco: [ '#f0ece2', '#e2dccf', '#d5d3cc', '#e9dfca' ],
+			brick_red: [ '#9a4f3a', '#8a4636', '#a65a42', '#7f4234' ], brick_brown: [ '#8b5c46', '#7a5040', '#9a6c52', '#a5805f', '#6e4a3c' ], stucco_apartments: [ '#efe9dc', '#e2d9c6', '#d8d3c8', '#e9dcc0' ], masonry_cream: [ '#e9ddc4', '#dfcfae', '#efe7d6', '#d6bd92' ], loft: [ '#96503c', '#8b5c46', '#a4573f', '#c9a274' ],
+			concrete_office: [ '#d3cdc1', '#c4beb2', '#b9a994', '#dcd8ce' ], slabs: [ '#d5cdbd', '#b98a70', '#dcd8ce', '#c4b49c' ], granite: [ '#b7a38f', '#a88a7a', '#8f7a70', '#c9b9a4' ], deco: [ '#8b5c46', '#a65a42', '#c9a274', '#7a5040' ] },
+		accents: [ '#24352c', '#1f2a38', '#5a2a26', '#2b2c2e', '#6b2f34', '#3a4a56', '#e9e7e0', '#4a5f4a', '#7a5a3a' ], roof: { house: [ 10, 'hipped', 0.55, [ ...CLAY, ...CLAY, ...CLAY_DARK, '#5a5d60', '#6a4a40' ] ], low: [ 2, 'hipped', 0.5, CLAY ] },
+		typical: 8.5, rows: true, garages: 0.35, fronts: [ 'syd_terrace', 'portland' ], works: [ 'loft' ],
+		shopStreets: /(king street|oxford street|crown street|darling street|glebe point road|george street|pitt street|castlereagh street|macleay street|victoria street|bourke street|campbell parade|hall street|enmore road|norton street|military road|miller street|argyle street|harris street|cleveland street|bondi road|campbell street|dixon street|liverpool street|goulburn street|sussex street|bayswater road|darlinghurst road|redfern street|william street)/i,
+	},
 	// Australia, New Zealand, South Africa: brick and render under tile and painted tin.
 	austral: {
 		offices: GLASS, towers: [ 'glass_fins', 'tower_rails', 'balcony_tower', 'tower_white' ], mid: [ 'tower_rails', 'brick_brown', 'glass_banded', 'concrete_office', 'metal_panel' ], low: [ 'brick_brown', 'shopfront', 'masonry_cream', 'stucco_apartments', 'brick_red' ], shop: [ 'shopfront', 'masonry_cream', 'heritage_stone' ],
@@ -290,6 +303,7 @@ const CITIES = [
 	[ 'paris', [ [ 48.8605, 2.336, 7.2 ] ] ],
 	[ 'sanfrancisco', [ [ 37.76, - 122.44, 8.2 ] ] ],
 	[ 'london', [ [ 51.5, - 0.115, 17 ] ] ],
+	[ 'sydney', [ [ - 33.87, 151.2, 15 ] ] ],
 	[ 'central', [ [ 47.375, 8.54, 9 ], [ 46.205, 6.145, 7 ], [ 46.948, 7.447, 6 ], [ 47.56, 7.59, 7 ], [ 47.8, 13.045, 6 ], [ 47.265, 11.395, 4 ] ] ],
 	[ 'china', [ [ 22.32, 114.17, 28 ], [ 22.19, 113.55, 8 ] ] ],
 	[ 'france', [ [ 50.848, 4.355, 9 ] ] ],

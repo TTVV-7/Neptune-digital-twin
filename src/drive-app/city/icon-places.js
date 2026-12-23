@@ -94,6 +94,12 @@ export const ICON_PLACES = [
 	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 66, - 106, 50, - 20 ] },
 	{ id: 'st-pancras', lat: 51.530062, lon: - 0.125607, far: 130, reach: 75, heading: 63, size: [ 150, 120 ], clear: [ - 78, - 60, 77, 60 ], stand: [ 125, 58.5, 20, 35 ] },
 	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
+	// Sydney.
+	{ id: 'opera-house', lat: - 33.8571, lon: 151.2151, far: 330, reach: 100, heading: 0, size: [ 172, 136 ], clear: [ - 76, - 64, 90, 75 ], stand: [ - 7, - 456 ], open: 14, flat: true },
+	{ id: 'queen-victoria-building', lat: - 33.871771, lon: 151.206689, far: 150, reach: 95, heading: 87.5, size: [ 34, 190 ], clear: [ - 17, - 95, 17, 95 ], stand: [ 29, 117, 14, 40 ] },
+	{ id: 'sydney-tower', lat: - 33.870495, lon: 151.208937, far: 420, reach: 14, heading: 0, size: [ 32, 32 ], clear: [ - 13, - 13, 13, 13 ], most: 900, stand: [ - 178, 723 ] },
+	{ id: 'sydney-town-hall', lat: - 33.873209, lon: 151.206177, far: 120, reach: 50, heading: 6.5, size: [ 58, 98 ], clear: [ - 29, - 49, 29, 49 ], stand: [ 32, 130 ] },
+	{ id: 'st-marys-cathedral', lat: - 33.871243, lon: 151.213406, far: 150, reach: 56, heading: 6.5, size: [ 110, 52 ], clear: [ - 55, - 27, 55, 27 ], stand: [ - 285, 120 ] },
 ];
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.
