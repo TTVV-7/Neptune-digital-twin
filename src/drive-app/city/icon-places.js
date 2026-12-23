@@ -17,7 +17,7 @@ export const ICON_PLACES = [
 	{ id: 'arc-de-triomphe', lat: 48.87378, lon: 2.29504, reach: 28, heading: 116 },
 	{ id: 'statue-of-liberty', lat: 40.68925, lon: - 74.04450, reach: 48, heading: 135 },
 	// (Seen whole from the far bank, or from Westminster Bridge, driving east: the start.)
-	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10, size: [ 135, 90 ], clear: [ - 70, - 24, 70, 25 ], stand: [ - 303, - 236, - 120, - 40 ] },
+	{ id: 'london-eye', lat: 51.50330, lon: - 0.11953, reach: 66, heading: 10, size: [ 135, 90 ], clear: [ - 70, - 24, 70, 25 ], stand: [ - 309, - 236, - 130, - 40 ] },
 	{ id: 'space-needle', lat: 47.62051, lon: - 122.34928, reach: 26, heading: 0 },
 	{ id: 'cn-tower', lat: 43.64256, lon: - 79.38706, reach: 34, heading: 0 },
 	{ id: 'colosseum', lat: 41.89021, lon: 12.49223, reach: 98, heading: 70 },
@@ -91,7 +91,7 @@ export const ICON_PLACES = [
 	{ id: 'monument', lat: 51.510143, lon: - 0.08595, far: 80, reach: 8, heading: 22.5, size: [ 9, 9 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 66, - 6 ] },
 	{ id: 'wellington-arch', lat: 51.502535, lon: - 0.150818, far: 120, reach: 14, heading: 181.5, size: [ 21, 17 ], clear: [ - 11, - 9, 11, 9 ], stand: [ 9, - 118 ] },
 	{ id: 'horse-guards', lat: 51.504801, lon: - 0.127052, far: 160, reach: 52, heading: 78, size: [ 50, 94 ], clear: [ - 26, - 48, 26, 48 ], stand: [ - 154, 30, - 18, 0 ], flat: true },
-	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 110, 114, 56, 0 ] },
+	{ id: 'tate-modern', lat: 51.5074, lon: - 0.099398, far: 150, reach: 95, heading: 5, size: [ 124, 164 ], clear: [ - 63, - 83, 62, 83 ], stand: [ 66, - 106, 50, - 20 ] },
 	{ id: 'st-pancras', lat: 51.530062, lon: - 0.125607, far: 130, reach: 75, heading: 63, size: [ 150, 120 ], clear: [ - 78, - 60, 77, 60 ], stand: [ 125, 58.5, 20, 35 ] },
 	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
 ];
