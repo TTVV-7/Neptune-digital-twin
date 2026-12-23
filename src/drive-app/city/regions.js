@@ -312,6 +312,14 @@ const line = ( points, x ) => {
 const NEW_YORK = [ [ 40.49, - 74.26 ], [ 40.555, - 74.22 ], [ 40.6, - 74.205 ], [ 40.645, - 74.19 ], [ 40.645, - 74.1 ], [ 40.66, - 74.052 ], [ 40.7, - 74.03 ], [ 40.76, - 74.01 ], [ 40.83, - 73.963 ], [ 40.915, - 73.918 ], [ 40.904, - 73.845 ], [ 40.887, - 73.82 ], [ 40.882, - 73.78 ],
 	[ 40.8, - 73.76 ], [ 40.772, - 73.7 ], [ 40.74, - 73.699 ], [ 40.722, - 73.727 ], [ 40.65, - 73.723 ], [ 40.61, - 73.735 ], [ 40.585, - 73.735 ], [ 40.53, - 73.94 ], [ 40.56, - 74.03 ] ];
 
+// Where the city's railways run over its streets on a steel structure, and which kind (elevated.js's STYLES).
+export function elevatedAt( lat, lon ) {
+
+	const region = regionAt( lat, lon );
+	return region === 'nyc' || region === 'boroughs' ? 'newyork' : Math.abs( lat - 41.88 ) < 0.24 && Math.abs( lon + 87.72 ) < 0.24 ? 'chicago' : null;
+
+}
+
 // The part of the world a spot's in (a name in REGIONS).
 export function regionAt( lat, lon ) {
 

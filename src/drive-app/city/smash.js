@@ -24,6 +24,9 @@ export const SMASH = {
 	rail: [ 'Railing', 20, 0.8, 0.03 ],
 	terrace: [ 'Café table', 40, 0.8, 0.02 ],
 	stall: [ 'Fruit stall', 50, 0.9, 0.03 ],
+	fruitstand: [ 'Fruit stand', 60, 0.95, 0.03 ],
+	flowerstand: [ 'Flower stand', 50, 0.85, 0.02 ],
+	icebox: [ 'Ice chest', 60, 0.75, 0.07 ],
 	drinks: [ 'Drinks machine', 60, 0.6, 0.08 ],
 	doortub: [ 'Flower tub', 20, 0.35, 0.02 ],
 	board: [ 'Sign board', 15, 0.4, 0.01 ],
@@ -89,10 +92,37 @@ export const SMASH = {
 	boards: [ 'Fence', 20, 1.2, 0.03 ],
 	slats: [ 'Fence', 20, 1.2, 0.03 ],
 	railing: [ 'Railings', 30, 1.2, 0.04 ],
+	areafence: [ 'Iron fence', 20, 0.7, 0.03 ],
+	cans: [ 'Trash cans', 40, 0.9, 0.02 ],
+	canopypole: [ 'Canopy', 60, 1.1, 0.05 ],
 	billboard: [ 'Billboard', 80, 1, 0.06 ],
 	pole: [ 'Power pole', 60, 0.3, 0.1 ],
 	dumpster: [ 'Dumpster', 60, 1, 0.08 ],
 	forklift: [ 'Forklift', 80, 1.1, 0.1 ],
+	// New York's (new-york-kerb.js), by the sort.
+	'ny-shed': [ 'Sidewalk shed', 60, 1, 0.05 ],
+	'ny-shedcorner': [ 'Sidewalk shed', 60, 1.4, 0.06 ],
+	'ny-shedend': [ '', 0, 0.7, 0.01 ],
+	'ny-iron': [ 'Subway railing', 80, 0.9, 0.08 ],
+	'ny-steel': [ 'Subway railing', 80, 0.9, 0.08 ],
+	'ny-station': [ '', 0, 0.9, 0 ],
+	'ny-kiosk': [ 'Street kiosk', 70, 0.5, 0.05 ],
+	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],
+	'ny-stop': [ 'Bus shelter', 70, 1.4, 0.06 ],
+	'ny-hotdogs': [ 'Hot dog cart', 80, 1, 0.05 ],
+	'ny-sausages': [ 'Hot dog cart', 80, 1, 0.05 ],
+	'ny-halal': [ 'Food cart', 90, 1.3, 0.07 ],
+	'ny-basket': [ 'Litter basket', 25, 0.4, 0.01 ],
+	'ny-papers': [ 'News box', 40, 0.8, 0.03 ],
+	'ny-rack': [ 'Bike rack', 30, 0.5, 0.02 ],
+	'ny-rackbike': [ 'Parked bike', 35, 0.7, 0.02 ],
+	'ny-rackbikes': [ 'Parked bike', 40, 0.7, 0.03 ],
+	'ny-bagsA': [ 'Rubbish bags', 30, 1, 0.03 ],
+	'ny-bagsB': [ 'Rubbish bags', 30, 1, 0.03 ],
+	'ny-bagsC': [ 'Rubbish bags', 40, 1.3, 0.04 ],
+	'ny-citybench': [ 'Bench', 30, 0.8, 0.03 ],
+	'ny-bollard': [ 'Bollard', 20, 0.25, 0.04 ],
+	'ny-blade': [ '', 0, 0.3, 0 ],
 	shelter: [ 'Bus shelter', 70, 1.4, 0.08 ],
 	car: [ 'Parked car', 100, 1, 0.4 ],
 	truck: [ 'Parked truck', 200, 1.3, 0.65 ],
@@ -178,7 +208,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 	current = api;
 
 	// A thing to hit: { e, n, y, name } with either `source` and `i` (a Copies mesh's copy) or
-	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix };
+	// hide( gone ) and make() => { geometry, material?, own? (a material just for it), hex, matrix }, and maybe
+	// `sample` ({ geometry, material }, for samples());
 	// `heading` and `long` (m, half its length) for a long one.
 	function add( item ) {
 
@@ -252,7 +283,7 @@ export function startSmash( group, at, onScore = () => {} ) {
 	function samples() {
 
 		const found = new Map();
-		for ( const list of grid.values() ) for ( const { source } of list ) if ( source && ! found.has( source.geometry ) ) found.set( source.geometry, pieceOf( source.geometry, source.material, null, 0xffffff ) );
+		for ( const list of grid.values() ) for ( const { sample, source = sample } of list ) if ( source && ! found.has( source.geometry ) ) found.set( source.geometry, pieceOf( source.geometry, source.material, null, 0xffffff ) );
 		return [ ...found.values() ];
 
 	}

@@ -1,0 +1,273 @@
+// What stands on New York's sidewalks (src/drive-app/city/new-york-kerb.js, new-york-plan.js, new-york-kit.js):
+// where it all goes, what it's made of, and that it's New York's alone.
+// Run: npm run test:city-new-york-kerb
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Group, InstancedMesh, Matrix4, Vector3 } from 'three';
+import { openUp, roadGrid } from '../src/drive-app/city/build.js';
+import { buildingTest } from '../src/drive-app/city/district.js';
+import { buildKerb, kerbKinds } from '../src/drive-app/city/new-york-kerb.js';
+import { BAY, CORNER, DEPTHS, KIT, SIGNAL, WELL, shapeOf } from '../src/drive-app/city/new-york-kit.js';
+import { KERBS, cornersOf, hasKerb, planKerb, signName, streetNames } from '../src/drive-app/city/new-york-plan.js';
+import { streetField } from '../src/drive-app/city/pavement.js';
+import { buildNet } from '../src/drive-app/city/roadnet.js';
+import { signalSpots } from '../src/drive-app/city/signals.js';
+import { whole } from '../src/drive-app/city/slices.js';
+import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
+import { createStrollers } from '../src/drive-app/city/strollers.js';
+import { tileCity } from '../src/drive-app/city/tiles.js';
+
+// A few blocks of a town laid out as Manhattan is, turned 29 degrees: avenues 16 m wide 120 m apart, streets 9 m wide
+// 60 m apart, walls 4.5 m in from the kerbs. The city's lists as place.js writes them.
+const TURN = 29 * Math.PI / 180, out = ( x, y ) => [ x * Math.cos( TURN ) + y * Math.sin( TURN ), - x * Math.sin( TURN ) + y * Math.cos( TURN ) ];
+const dm = ( ...points ) => points.flatMap( p => out( ...p ).map( v => Math.round( v * 10 ) ) );
+const AVENUES = [ - 120, 0, 120 ], STREETS = [ - 120, - 60, 0, 60, 120 ], WALL = 4.5;
+function town( region = 'nyc' ) {
+
+	const roads = [], names = { streets: [ '6th Avenue', '7th Avenue', 'Broadway', 'West 44th Street', 'West 45th Street', 'West 46th Street', 'West 47th Street', 'West 48th Street' ], of: [], subway: [ '49th Street' ] };
+	const run = ( a, b, width, kind, name ) => { roads.push( [ dm( a, b ), width, kind ] ); names.of.push( name ); };
+	AVENUES.forEach( ( x, i ) => { for ( let y = - 180; y < 180; y += 60 ) run( [ x, y ], [ x, y + 60 ], 16, 'major', i + 1 ); } );
+	STREETS.forEach( ( y, i ) => { for ( let x = - 240; x < 240; x += 120 ) run( [ x, y ], [ x + 120, y ], 9, 'minor', i + 4 ); } );
+	// (A footpath along a sidewalk, as the map has them: nothing keeps off it.)
+	roads.push( [ dm( [ - 10, - 180 ], [ - 10, 180 ] ), 2, 'path' ] ); names.of.push( 0 );
+	const footprints = [];
+	for ( const x of [ - 180, - 60, 60, 180 ] ) for ( const y of [ - 150, - 90, - 30, 30, 90, 150 ] ) {
+
+		const w = 60 - 8 - WALL, h = 30 - 4.5 - WALL;
+		// (One block's two buildings, side by side.)
+		for ( const [ from, to ] of x === - 60 && y === - 30 ? [ [ - w, 10 ], [ 10, w ] ] : [ [ - w, w ] ] ) footprints.push( { p: [ [ from, - h ], [ to, - h ], [ to, h ], [ from, h ] ].map( ( [ a, b ] ) => { const [ e, n ] = out( x + a, y + b ); return { x: e, y: n }; } ), foot: 0, top: 30 } );
+
+	}
+
+	// (The avenues all run one way.)
+	const lanes = Object.fromEntries( roads.filter( road => road[ 1 ] === 16 ).map( ( [ line ] ) => [ line.slice( 0, 4 ).join(), [ 0, 0, 0, 16 ] ] ) );
+	return { city: { region, origin: [ 40.758, - 73.98 ], size: [ 420, 420 ], roads, lanes, props: { stop: dm( [ 9, 20 ] ), signal: [], lamp: [] }, trees: [], under: { stairs: [] }, street: {
+		sheds: dm( [ - 60, 30 ], [ 60, - 30 ], [ - 90, - 30 ] ), shelters: dm( [ 9.5, 35 ] ), links: dm( [ 9, 25 ], [ - 9.2, 75 ] ), stands: dm( [ 9, 95 ] ), racks: dm( [ 30, 5 ], [ 32, 5 ], [ 40, - 5.2 ] ),
+		hydrants: dm( [ 9, 45 ] ), benches: dm( [ - 9, 100 ] ), subway: dm( [ 6, 66 ] ), names, plazas: [],
+	} }, footprints };
+
+}
+
+function planned( region ) {
+
+	const { city, footprints } = town( region ), net = buildNet( city, [] ), at = () => 0;
+	const field = streetField( city.roads.map( r => r[ 2 ] === 'path' ? [ [], 0, 'path' ] : r ), at ), road = roadGrid( { roads: city.roads.filter( r => r[ 2 ] !== 'path' ) } ), built = buildingTest( footprints );
+	const stood = []; for ( let i = 0; i < 2; i += 2 ) stood.push( [ city.street.hydrants[ i ] / 10, city.street.hydrants[ i + 1 ] / 10, 0.7 ] );
+	return { city, footprints, net, field, road, built, stood, plan: whole( planKerb( city, { net, field, road, built, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, rings: footprints.map( f => f.p.map( v => [ v.x, v.y ] ) ) } ) ) };
+
+}
+
+const sort = kind => kind.replace( /:.*|\d.*$/, '' );
+// The four corners of what a thing covers, as it stands, a little in from its edges; and those of its middle line.
+function covers( { kind, e, n, heading, wide = 1, deep = 1 }, slack = 0.08 ) {
+
+	const shape = shapeOf( kind );
+	if ( ! shape.boundingBox ) shape.computeBoundingBox();
+	const { min, max } = shape.boundingBox, spots = [];
+	for ( const x of [ min.x * wide + slack, 0, max.x * wide - slack ] ) for ( const z of [ min.z * deep + slack, ( min.z + max.z ) / 2 * deep, max.z * deep - slack ] ) spots.push( [ e - Math.cos( heading ) * x + Math.sin( heading ) * z, n + Math.sin( heading ) * x + Math.cos( heading ) * z ] );
+	return spots;
+
+}
+
+test( 'everything stands on the sidewalk: not in the road, not through a wall', () => {
+
+	const { plan, road, built } = planned( 'nyc' ), count = {};
+	for ( const thing of plan.things ) {
+
+		const name = sort( thing.kind );
+		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		if ( thing.on === 'road' ) { assert.ok( road( thing.e, thing.n, 0 ), 'a chimney\'s in the street' ); continue; }
+		// (What hangs up high may lean out over the kerb, and a shed's parapet over the wall's foot.)
+		if ( /^(blade|station|post)$/.test( name ) ) { assert.ok( ! road( thing.e, thing.n, 0 ) && ! built( thing.e, thing.n ), name ); continue; }
+		for ( const [ e, n ] of covers( thing, name.startsWith( 'shed' ) ? 0.3 : 0.12 ) ) {
+
+			assert.ok( ! road( e, n, 0 ), `${ thing.kind } in the road at ${ e.toFixed( 1 ) }, ${ n.toFixed( 1 ) }` );
+			assert.ok( ! built( e, n ), `${ thing.kind } in a wall at ${ e.toFixed( 1 ) }, ${ n.toFixed( 1 ) }` );
+
+		}
+
+	}
+
+	for ( const name of [ 'shed', 'shedend', 'shedcorner', 'iron', 'station', 'stand', 'stop', 'kiosk', 'rack', 'basket', 'muni' ] ) assert.ok( name === 'rack' ? count.rack || count.rackbike || count.rackbikes : name === 'iron' ? count.iron || count.steel : count[ name ], `${ name }: ${ JSON.stringify( count ) }` );
+
+} );
+
+test( 'the city\'s own lists are gone by, and nothing\'s put on anything else', () => {
+
+	const { plan, stood } = planned( 'nyc' ), of = name => plan.things.filter( t => sort( t.kind ) === name );
+	assert.equal( of( 'stand' ).length, 1 );
+	assert.equal( of( 'stop' ).length, 1 );
+	assert.equal( of( 'kiosk' ).length, 2 );
+	assert.equal( of( 'citybench' ).length, 1 );
+	assert.equal( plan.things.filter( t => /^rack/.test( t.kind ) ).length, 3 );
+	const [ e, n ] = out( 9, 25 );
+	assert.ok( of( 'kiosk' ).some( t => Math.hypot( t.e - e, t.n - n ) < 4.5 ) );
+	const solid = plan.things.filter( t => t.r );
+	for ( const [ i, a ] of solid.entries() ) {
+
+		for ( const [ x, y, r ] of stood ) assert.ok( Math.hypot( a.e - x, a.n - y ) > r + a.r - 0.01, `${ a.kind } on a hydrant` );
+		for ( const b of solid.slice( i + 1 ) ) assert.ok( Math.hypot( a.e - b.e, a.n - b.n ) > a.r + b.r - 0.01, `${ a.kind } on ${ b.kind }` );
+
+	}
+
+} );
+
+test( 'a shed goes along every street its building has, whole round its corners, and closed off at its ends', () => {
+
+	const { plan } = planned( 'nyc' ), bays = plan.things.filter( t => /^shed\d/.test( t.kind ) ), corners = plan.things.filter( t => t.kind === 'shedcorner' );
+	// (Two of the buildings have a block each: four streets, four corners, no ends. The third's is the end of a row: three, two and two.)
+	assert.equal( corners.length, 10 );
+	assert.equal( plan.things.filter( t => t.kind.startsWith( 'shedend' ) ).length, 2 );
+	const long = bays.reduce( ( sum, t ) => sum + t.wide * BAY, 0 );
+	assert.ok( Math.abs( long - 2 * 2 * ( 95 + 42 ) - ( 57.5 * 2 + 42 ) ) < 2, `${ long } m of sheds` );
+
+} );
+
+test( 'subway stairs are at the corners by the station, with its name on, and open towards the crossing', () => {
+
+	const { plan } = planned( 'nyc' ), [ e, n ] = out( 0, 60 );
+	assert.ok( plan.wells.length >= 2 && plan.wells.length <= 6, `${ plan.wells.length } stairs` );
+	for ( const well of plan.wells ) {
+
+		const far = Math.hypot( well.e - e, well.n - n );
+		assert.ok( far < 100, `${ far } m off` );
+		assert.ok( plan.things.some( t => t.kind.startsWith( 'station:' ) && t.kind.endsWith( ':49 St' ) && t.e === well.e && t.n === well.n ) );
+
+	}
+
+} );
+
+test( 'names are as the signs have them, and each street keeps its own', () => {
+
+	for ( const [ long, short ] of [ [ 'West 46th Street', 'W 46 St' ], [ '7th Avenue', '7 Av' ], [ 'Avenue of the Americas', '6 Av' ], [ 'Saint Marks Place', 'St Marks Pl' ], [ 'Broadway', 'Broadway' ], [ '68th Street–Hunter College', '68 St-Hunter College' ], [ undefined, '' ] ] ) assert.equal( signName( long ), short );
+	const { city, net } = planned( 'nyc' ), names = streetNames( city );
+	for ( const junction of net.junctions ) for ( const { edge } of junction.approaches ) assert.equal( names( edge.road ).endsWith( 'St' ), edge.width < 12 );
+	assert.equal( streetNames( { street: {} } )( 3 ), '' );
+	const middle = net.junctions.find( j => Math.hypot( j.e, j.n ) < 2 );
+	assert.equal( cornersOf( middle ).length, 4 );
+
+} );
+
+test( 'none of it anywhere else, and none where the lists are missing', () => {
+
+	assert.equal( hasKerb( {} ), false );
+	for ( const region of [ 'us', 'uk', 'jp', 'vancouver' ] ) {
+
+		assert.equal( hasKerb( { region } ), false );
+		assert.deepEqual( kerbKinds( { region } ), {} );
+		const { city, net, footprints, road, built } = planned( region );
+		assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ) === null );
+
+	}
+
+	const { city, net, footprints, field, road, built } = planned( 'nyc' );
+	delete city.street;
+	const plan = whole( planKerb( city, { net, field, road, built, rings: [], sizes: { BAY, DEPTHS, CORNER, WELL } } ) );
+	assert.ok( plan.things.length && plan.things.every( t => ! /shed|iron|steel|kiosk|stop|stand\d|rack|citybench/.test( t.kind ) ) );
+	assert.ok( buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } ).group );
+	assert.deepEqual( Object.keys( KERBS ), [ 'nyc', 'boroughs' ] );
+
+} );
+
+test( 'its shapes are sound and light', () => {
+
+	let all = 0;
+	for ( const name of [ ...Object.keys( KIT ), 'signalleft', 'station:0:Times Sq-42 St', 'station:1:Times Sq-42 St', 'arm:W 46 St', 'blade:7 Av' ] ) {
+
+		const { position, normal, color, pic } = shapeOf( name ).attributes, triangles = position.count / 3;
+		all += triangles;
+		assert.ok( Number.isInteger( triangles ) && triangles > 0 && triangles < 1300, `${ name }: ${ triangles }` );
+		for ( const a of [ normal, color, pic ] ) assert.equal( a.count, position.count, name );
+		assert.ok( position.array.every( Number.isFinite ), name );
+		// (A point with no way up is a black square on the screen once the glow's gone over it.)
+		for ( let i = 0; i < normal.array.length; i += 4 ) assert.ok( Math.hypot( normal.array[ i ], normal.array[ i + 1 ], normal.array[ i + 2 ] ) > 60, `${ name }: a point with no way up` );
+		if ( KIT[ `${ name }-far` ] ) assert.ok( shapeOf( `${ name }-far` ).attributes.position.count < position.count, `${ name }-far is no plainer` );
+
+	}
+
+	assert.ok( all < 22000, `${ all } triangles in all` );
+	// (The lamps signals.js lights are where the model's are: in front of its heads, on its arm.)
+	const box = shapeOf( 'signal' ); box.computeBoundingBox();
+	for ( const along of SIGNAL.heads ) assert.ok( along < box.boundingBox.max.x && along > 2 );
+
+} );
+
+test( 'an avenue has lights both sides, their arms over it and their lamps where the shape has them', () => {
+
+	const { net, road, built } = planned( 'nyc' );
+	for ( const junction of net.junctions ) junction.control = 'signal';
+	const posts = net.junctions.flatMap( junction => junction.approaches.map( approach => ( { e: approach.node.e, n: approach.node.n, ue: Math.sin( approach.heading ), un: Math.cos( approach.heading ), half: approach.edge.width / 2, cross: junction.width / 2, back: 8, approach } ) ) );
+	const spots = signalSpots( { posts }, { roadsNear: road, built, twin: KERBS.nyc.twin } ), left = spots.filter( s => s.left );
+	assert.ok( left.length > 8 && left.every( s => s.approach.edge.width === 16 ), `${ left.length } on the left` );
+	assert.equal( signalSpots( { posts }, { roadsNear: road, built } ).filter( s => s.left ).length, 0 );
+	for ( const { e, n, heading, left } of spots ) {
+
+		const m = new Matrix4().makeRotationY( Math.PI + heading ).setPosition( - e, 0, n );
+		assert.ok( ! road( e, n, 0 ) );
+		for ( const along of SIGNAL.heads ) { const at = new Vector3( left ? - along : along, 5, SIGNAL.front ).applyMatrix4( m ); assert.ok( road( - at.x, at.z, 0 ), 'over the street' ); }
+
+	}
+
+} );
+
+test( 'people walk round what\'s in their way', () => {
+
+	const { city, net, footprints, road, built } = planned( 'nyc' ), kerb = buildKerb( city, () => 0, { footprints, net, built, roadsNear: road } );
+	const through = past => {
+
+		let seed = 11, times = 0;
+		const strollers = createStrollers( net, 120, 120, ( e, n ) => built( e, n ) || road( e, n ), () => ( seed = seed * 16807 % 2147483647 ) / 2147483647, 4, { past } );
+		const solid = kerb.plan.things.filter( t => /^(kiosk|stand|stop|iron|steel|halal|hotdogs|sausages)/.test( t.kind ) );
+		for ( let k = 0; k < 900; k ++ ) {
+
+			strollers.update( 1 / 15, { east: 0, north: 0 }, [], k / 15, null );
+			for ( const w of strollers.folk ) if ( w.on && w.mode === 'walk' ) for ( const t of solid ) {
+
+				const { min, max } = shapeOf( t.kind ).boundingBox ?? ( shapeOf( t.kind ).computeBoundingBox(), shapeOf( t.kind ).boundingBox ), de = w.e - t.e, dn = w.n - t.n;
+				const x = - Math.cos( t.heading ) * de + Math.sin( t.heading ) * dn, z = Math.sin( t.heading ) * de + Math.cos( t.heading ) * dn;
+				if ( x > min.x && x < max.x && z > min.z && z < max.z ) times ++;
+
+			}
+
+		}
+
+		return times;
+
+	};
+
+	const before = through( null ), after = through( kerb.past );
+	assert.ok( before > 200, `${ before } through things without it` );
+	assert.ok( after < before * 0.04, `${ after } of ${ before } still go through` );
+
+} );
+
+test( 'built, everything can be knocked over, shows only near, and the lights on the corners go by the traffic\'s', () => {
+
+	const { city, net, footprints, road, built } = planned( 'nyc' ), at = ( e, n ) => e * 0.01;
+	const group = new Group(), smash = startSmash( group, at );
+	const spots = signalSpots( net, { roadsNear: road, built, twin: KERBS.nyc.twin } ), mesh = new InstancedMesh( shapeOf( 'signal' ), null, Math.max( 1, spots.length ) );
+	const signals = spots.map( ( { e, n, heading, approach }, i ) => { const matrix = new Matrix4().makeRotationY( Math.PI + heading ).setPosition( - e, at( e, n ), n ); mesh.setMatrixAt( i, matrix ); return { matrix, mesh, i, approach }; } );
+	const added = []; smash.kept = added;
+	const kerb = buildKerb( city, at, { footprints, net, built, roadsNear: road, signals } );
+	smash.kept = null;
+	assert.ok( added.length > 100 );
+	for ( const item of added ) assert.ok( SMASH[ item.name ], item.name );
+	const batch = kerb.group.getObjectByName( 'new-york-kerb' ), seen = () => { let n = 0; for ( let i = 0; i < batch.instanceCount; i ++ ) if ( batch.getVisibleAt( i ) ) n ++; return n; };
+	kerb.update( new Vector3( 0, 2, 0 ) );
+	// (Once nothing of it was drawn: the city's big meshes are cut into squares, and this one was taken for one of them.)
+	assert.ok( batch.geometry.attributes.position.count > 20000 );
+	const whole = new Group(); whole.add( kerb.group ); tileCity( whole ); openUp( whole, [ { e: 0, n: 0 } ] );
+	assert.equal( batch.parent === kerb.group && kerb.group.getObjectByName( 'new-york-kerb' ) === batch && ! batch.userData.opened, true, 'left whole' );
+	const near = seen();
+	assert.ok( near > 100, `${ near } shown of ${ batch.instanceCount }` );
+	const one = added.find( item => item.name === 'ny-shed' && Math.hypot( item.e, item.n ) < 50 );
+	one.hide( true ); assert.equal( seen(), near - 1 );
+	one.hide( false ); assert.equal( seen(), near );
+	const piece = one.make();
+	assert.ok( piece.geometry.attributes.position && piece.matrix.isMatrix4 );
+	kerb.update( new Vector3( 5000, 2, 5000 ) );
+	assert.equal( seen(), 0 );
+	assert.equal( kerb.group.children.length <= 3, true, 'three draws at the most' );
+	kerb.dispose(); smash.dispose();
+
+} );

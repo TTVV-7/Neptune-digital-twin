@@ -94,6 +94,8 @@ export function streetFronts( shops, footprints, { street, main, built, region =
 	footprints.forEach( ( f, i ) => {
 
 		if ( f.raised || f.parkade || f.wet || f.top - f.foot < 3.6 ) return;
+		// (A row house with steps up to its door has a front yard there, not a shop: front-walls.js.)
+		if ( f.front?.door && f.front.door.kind !== 'none' ) return;
 		if ( Math.hypot( f.p[ 0 ].x - near[ 0 ], f.p[ 0 ].y - near[ 1 ] ) > reach + 100 ) return;
 		// (Small old buildings in a city's middle count as houses by their shape: a house among six
 		// shops and more is one with a shop under it.)

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { TREES, cityStreets, packStreets, unpackStreets } from '../src/drive-app/city/street-records.js';
-import { linesOf, middleOf, sectionFor, sectionOf } from '../src/drive-app/city/street-section.js';
+import { linesOf, middleOf, sectionFor, sectionOf, surfaceOf } from '../src/drive-app/city/street-section.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import tiles from '../src/drive-app/city/looks/new-york-streets.js';
@@ -86,6 +86,20 @@ test( 'elsewhere, or with no line to us, a place is built without them', async (
 	const [ x, [ y ] ] = Object.entries( tiles )[ 0 ];
 	assert.equal( await cityStreets( 'nyc', [ [ 14, + x, y ] ], async () => { throw new Error( 'offline' ); } ), null );
 	console.warn = warn;
+
+} );
+
+test( 'a street of stone is stone, and a dirt road dirt, where the map says', () => {
+
+	const said = ( ...rules ) => surfaceOf( { class: 'residential', road_surface: JSON.stringify( rules ) } );
+	assert.equal( said( { value: 'paving_stones' } ), 2 );
+	assert.equal( said( { value: 'paved', between: [ 0, 0.3 ] }, { value: 'paving_stones', between: [ 0.3, 1 ] } ), 2 );
+	assert.equal( said( { value: 'paving_stones', between: [ 0, 0.2 ] } ), 0 );
+	assert.equal( said( { value: 'gravel', between: [ 0, 0.4 ] }, { value: 'dirt', between: [ 0.4, 1 ] } ), 3 );
+	assert.equal( said( { value: 'paved' } ), 0 );
+	assert.equal( surfaceOf( {} ), 0 );
+	assert.equal( surfaceOf( { road_surface: 'not said' } ), 0 );
+	assert.equal( surfaceOf( { class: 'motorway', road_surface: '[{"value":"gravel"}]' } ), 0 );
 
 } );
 

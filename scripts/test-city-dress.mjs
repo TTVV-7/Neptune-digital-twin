@@ -15,6 +15,7 @@ const { SMASH } = await import( '../src/drive-app/city/smash.js' );
 const { furnish } = await import( '../src/drive-app/city/street-things.js' );
 const { buildNet } = await import( '../src/drive-app/city/roadnet.js' );
 const { roadGrid } = await import( '../src/drive-app/city/build.js' );
+const NONE = Object.fromEntries( [ 'lots', 'parkades', 'rooftops', 'piers', 'pier_lines', 'industrial', 'cranes', 'silos', 'rails', 'boxes', 'sites', 'helipads', 'airgates', 'pitches', 'gardens', 'playgrounds', 'entrances' ].map( key => [ key, [] ] ) );
 
 const thing = ( e, n, name = 'bin' ) => ( { e, n, y: 0, name, hide() {}, make: () => null } );
 
@@ -113,11 +114,68 @@ test( "a country's streets get its own things, off the road and out of the build
 	};
 
 	const us = town( 'us' ), york = town( 'us', { region: 'nyc' } ), uk = town( 'uk' ), south = town( 'uk', { origin: [ - 34, 151 ] } ), fr = town( 'fr' ), jp = town( 'jp' );
-	assert.ok( us.nameblades > 40 && us.newsstand && us.bikehoops && ! us.phonebox && ! us.adcolumn && ! us.steamstack, JSON.stringify( us ) );
-	assert.ok( york.steamstack, JSON.stringify( york ) );
+	assert.ok( us.nameblades > 40 && us.newsstand && us.bikehoops && ! us.phonebox && ! us.adcolumn, JSON.stringify( us ) );
+	// (New York's own things are new-york-kerb.js's: none of the plain ones twice.)
+	assert.ok( york.planterbox && ! york.nameblades && ! york.newsbox && ! york.bin && ! york.bikehoops && ! york.newsstand && ! york.usmail && ! york.firehydrant, JSON.stringify( york ) );
 	assert.ok( uk.phonebox && ! uk.nameblades && ! uk.newsstand, JSON.stringify( uk ) );
 	assert.ok( ! south.phonebox && south.bikehoops, JSON.stringify( south ) );
 	assert.ok( fr.adcolumn && fr.newsstand && ! fr.phonebox, JSON.stringify( fr ) );
 	assert.ok( jp.rail && jp.bikehoops && ! jp.phonebox && ! jp.newsstand, JSON.stringify( jp ) );
+
+} );
+
+test( "a bike share station stands along the kerb with all of it off the street, or not at all", async () => {
+
+	const { kerbStand, buildModels } = await import( '../src/drive-app/city/models.js' );
+	const { buildFeatures } = await import( '../src/drive-app/city/features.js' );
+	const { roadIndex } = await import( '../src/drive-app/city/build.js' );
+	const { BoxGeometry, Matrix4, Vector3 } = await import( 'three' );
+	// A street running north, 10 m wide, and a wall 4 m from its kerb (or only 2).
+	const station = { width: 9, length: 2.22 }, along = out => [ 5 + out, 50, 0 ];
+	assert.deepEqual( kerbStand( station, along, e => e < 5 || e > 9 ), [ 5 + 1.11 + 0.35, 50 ] );
+	assert.equal( kerbStand( station, along, e => e < 5 || e > 7 ), null );
+	// (A street across its end.)
+	assert.equal( kerbStand( station, along, ( e, n ) => e < 5 || n > 53 ), null );
+
+	// Set out for real, down long streets every which way: every corner of every one.
+	const at = () => 0, roads = [ 0, 0.4, 0.8, 1.6, 2.5 ].map( ( a, k ) => [ [ k * 6000, 0, k * 6000 + Math.sin( a ) * 5000, Math.cos( a ) * 5000 ].map( Math.round ), 12, 'major' ] );
+	const city = { roads }, road = roadGrid( city ), sizes = { bikeshare: [ 9, 2.22 ], bikerack: [ 3.8, 0.93 ], scooters: [ 3, 1.5 ], planter: [ 2.5, 1.26 ], picnic: [ 3.5, 1.6 ], cart: [ 2.15, 1.5 ], transformer: [ 1.7, 2.2 ], meter: [ 0.35, 0.17 ] };
+	const kinds = Object.fromEntries( Object.entries( sizes ).map( ( [ name, [ width, length ] ] ) => [ name, { geometry: new BoxGeometry( width, 1, length ), width, length, height: 1 } ] ) );
+	const seen = {}, m = new Matrix4(), v = new Vector3();
+	const check = ( group, names ) => group.traverse( o => {
+
+		const name = o.isInstancedMesh && names( o );
+		if ( ! name ) return;
+		o.geometry.computeBoundingBox();
+		const { min, max } = o.geometry.boundingBox;
+		for ( let i = 0; i < o.count; i ++ ) {
+
+			o.getMatrixAt( i, m );
+			for ( const x of [ min.x, 0, max.x ] ) for ( const z of [ min.z, 0, max.z ] ) { v.set( x, 0, z ).applyMatrix4( m ); assert.ok( ! road( - v.x, v.z, 0 ), `${ name } on the road at ${ - v.x }, ${ v.z }` ); }
+			seen[ name ] = ( seen[ name ] ?? 0 ) + 1;
+
+		}
+
+	} );
+	const made = buildModels( { kinds, credits: [] }, NONE, at, [], { roadsNear: road, nearestRoad: roadIndex( city ), roads } );
+	check( made.group, o => Object.keys( kinds ).find( name => kinds[ name ].geometry === o.geometry ) );
+	for ( const name of Object.keys( kinds ) ) assert.ok( seen[ name ], `no ${ name }: ${ JSON.stringify( seen ) }` );
+	// The mapped ones, at the very kerb.
+	const points = []; for ( let n = 60; n < 460; n += 20 ) points.push( Math.round( 6.4 * 10 ), n * 10 );
+	const mapped = buildFeatures( { points: { bikeshare: points, bikes: points } }, at, { built: () => false, walled: () => false, roadsNear: road, nearestRoad: roadIndex( city ), anyRoad: roadIndex( city ), kindAt: () => 'land' } );
+	let many = 0;
+	check( mapped.group, o => ( many += o.count, 'mapped' ) );
+	assert.equal( seen.mapped, 40, `${ many }` );
+
+} );
+
+test( 'a bike share station is not stood where a tree or a lamp post comes up through it', async () => {
+
+	const { kerbStand } = await import( '../src/drive-app/city/models.js' );
+	const along = out => [ out, 0, 0 ], NOTHING = () => false;
+	const by = posts => ( e, n, r ) => posts.filter( p => Math.hypot( p[ 0 ] - e, p[ 1 ] - n ) <= r );
+	assert.ok( kerbStand( { width: 9, length: 2.2 }, along, NOTHING, by( [] ) ) );
+	assert.equal( kerbStand( { width: 9, length: 2.2 }, along, NOTHING, by( [ [ 1.4, 3.3 ] ] ) ), null );
+	assert.ok( kerbStand( { width: 9, length: 2.2 }, along, NOTHING, by( [ [ 1.4, 6 ], [ 4, 0 ] ] ) ) );
 
 } );

@@ -59,7 +59,7 @@ export function metroLines( under ) {
 
 		}
 
-		if ( long > 220 || stops.length && long > 120 ) lines.push( { points, along, long, stops: stops.sort( ( a, b ) => a - b ) } );
+		if ( long > 220 || stops.length && long > 120 ) lines.push( { points, along, long, stops: stops.sort( ( a, b ) => a - b ).filter( ( d, i ) => ! i || d - stops[ i - 1 ] > 40 ) } );
 
 	}
 
@@ -123,12 +123,16 @@ export function runMetro( lines, lengths ) {
 
 }
 
-/** @param under the city's record of what's under it, or null */
-export function buildMetro( under ) {
+/**
+ * @param under the city's record of what's under it, or null
+ * @param liveries, form the trains' colours and cars; lit how strongly their windows shine; name their meshes'
+ *   (the trains up on the elevated lines are these too: elevated.js)
+ */
+export function buildMetro( under, { liveries = LIVERIES, form = FORM, lit = 1, name: called = 'tunnel-train' } = {} ) {
 
 	const lines = metroLines( under );
 	if ( ! lines.length ) return null;
-	const kinds = railcars(), group = new Group(), cars = FORM.map( ( [ name, turned ] ) => ( { name, turned, length: kinds[ name ].length } ) );
+	const kinds = railcars(), group = new Group(), cars = form.map( ( [ name, turned ] ) => ( { name, turned, length: kinds[ name ].length } ) );
 	group.name = 'metro';
 	const run = runMetro( lines, cars.map( c => c.length ) );
 	// (Its windows are lit from inside, and its lamps: known by their own colours.)
@@ -142,17 +146,19 @@ export function buildMetro( under ) {
 				vColor.rgb = mix( own, instanceColor.rgb, step( 0.97, min( own.r, min( own.g, own.b ) ) ) );
 			#endif
 			float pane = 1.0 - step( 0.0025, distance( own, vec3( 0.01176, 0.01569, 0.02353 ) ) ), lamp = step( 0.97, own.r ) * ( 1.0 - step( 0.1, abs( own.b - 0.7 ) ) );
-			vLit = vec3( 0.86, 0.82, 0.68 ) * pane + vec3( 3.0, 2.8, 2.3 ) * lamp;` );
+			vLit = vec3( 0.86, 0.82, 0.68 ) * pane * ${ lit.toFixed( 2 ) } + vec3( 3.0, 2.8, 2.3 ) * lamp;` );
 		shader.fragmentShader = shader.fragmentShader.replace( '#include <common>', '#include <common>\nvarying vec3 vLit;' ).replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vLit;' );
 
 	};
 
+	// (Told apart from the others' by how lit it is: the same function made it.)
+	material.customProgramCacheKey = () => `metro-${ lit }`;
 	const meshes = {};
 	for ( const { name } of cars ) if ( ! meshes[ name ] ) {
 
 		const mesh = meshes[ name ] = new InstancedMesh( kinds[ name ].geometry, material, run.trains.length * cars.filter( c => c.name === name ).length );
 		mesh.setColorAt( 0, new Color() );
-		mesh.name = 'tunnel-train';
+		mesh.name = called;
 		mesh.raycast = () => {};
 		mesh.frustumCulled = false;
 		mesh.count = 0;
@@ -190,7 +196,7 @@ export function buildMetro( under ) {
 						const heading = Math.atan2( a.e - b.e, a.n - b.n ), pitch = Math.atan2( a.h - b.h, length * 0.64 ), mesh = meshes[ name ], i = mesh.count ++;
 						q.setFromEuler( euler.set( turned ? pitch : - pitch, - heading + ( turned ? Math.PI : 0 ), 0 ) );
 						mesh.setMatrixAt( i, m.compose( v.set( - e, h, n ), q, one ) );
-						mesh.setColorAt( i, colour.setHex( LIVERIES[ train.id % LIVERIES.length ] ) );
+						mesh.setColorAt( i, colour.setHex( liveries[ train.id % liveries.length ] ) );
 						if ( ride && Math.abs( ride.y - h ) < 3 ) bump( ride, e, n, heading, length, train.speed );
 
 					}
