@@ -160,6 +160,17 @@ export const SMASH = {
 	'ny-kerbblocks': [ 'Kerb blocks', 40, 1.2, 0.07 ],
 	'ny-barricade': [ 'Barrier', 30, 0.85, 0.02 ],
 	'ny-matka': [ 'Water pots', 40, 0.6, 0.02 ],
+	// Rio's, Toronto's, Mexico City's and Buenos Aires's (americas-kit.js).
+	'ny-coco': [ 'Coconut cart', 60, 1, 0.03 ],
+	'ny-banca': [ 'Newsstand', 90, 1.4, 0.07 ],
+	'ny-diarios': [ 'Newsstand', 90, 1.4, 0.07 ],
+	'ny-laranja': [ 'Litter bin', 20, 0.3, 0.01 ],
+	'ny-fradinhos': [ 'Bollards', 25, 1.2, 0.05 ],
+	'ny-puesto': [ 'Taco stand', 80, 1.3, 0.04 ],
+	'ny-bolero': [ 'Shoeshine chair', 60, 0.7, 0.03 ],
+	'ny-bolardos': [ 'Bollards', 25, 1.2, 0.05 ],
+	'ny-flores': [ 'Flower stall', 80, 1.2, 0.05 ],
+	'ny-anilla': [ 'Bike stand', 40, 0.7, 0.03 ],
 	// Hong Kong's, Singapore's, Seoul's and Dubai's (asia-kit.js).
 	'ny-hkstall': [ 'Market stall', 60, 1.2, 0.03 ],
 	'ny-hkrail': [ 'Railing', 30, 1.2, 0.04 ],

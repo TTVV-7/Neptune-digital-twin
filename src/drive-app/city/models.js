@@ -10,7 +10,7 @@ import { Flats } from './features.js';
 const ROAD_WORKS = false;
 import { PAINTS, carGeometry } from './extras.js';
 import { smashing } from './smash.js';
-import { fleetFor, fleetPaint, loadFleet } from './fleet.js';
+import { fleetFor, fleetPaint, HIRED, loadFleet } from './fleet.js';
 import { asian, european, indian, japanese } from './regions.js';
 import { hasKerb } from './new-york-plan.js';
 import { drivesOn } from './driving-side.js';
@@ -51,6 +51,7 @@ export const parkedAs = ( e, n, region ) => {
 	if ( european( region ) ) return region === 'london' && roll < cabs ? 'blackcab' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	// (India's: autos waiting along the kerb, and Mumbai's taxis.)
 	if ( indian( region ) ) return roll < 0.17 ? 'auto' : roll < ( region === 'mumbai' ? 0.3 : 0.2 ) ? 'kaalipeeli' : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
+	if ( HIRED[ region ] ) return roll < 0.09 ? 'hired' : region === 'toronto' ? PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ] : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	// (Hong Kong's, Singapore's, Seoul's and Dubai's: no American vans, a taxi of their own now and then.)
 	if ( asian( region ) ) return roll < ( region === 'hongkong' ? 0.06 : 0.03 ) ? 'taxi' : region === 'dubai' ? PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ] : PARKED_EUROPE[ Math.floor( hash( e, n ) * PARKED_EUROPE.length ) ];
 	return roll < cabs ? 'taxi' : roll < cabs + 0.012 ? 'postvan' : PARKED[ Math.floor( hash( e, n ) * PARKED.length ) ];
