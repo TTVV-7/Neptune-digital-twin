@@ -259,6 +259,30 @@ export function hangers( ropes, { colour, thick = 0.11, name } ) {
 
 }
 
+// Letters five by seven, for a sign you can read from the beach.
+const LETTERS = { W: '10001100011000110101101011101110001', O: '01110100011000110001100011000101110', N: '10001110011010110101100111000110001', D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001', H: '10001100011000111111100011000110001', L: '10000100001000010000100001000011111', P: '11110100011000111110100001000010000', S: '01111100001000001110000010000111110', I: '01110001000010000100001000010001110', G: '01110100011000010111100011000101110', Q: '01110100011000110001101011001001101', U: '10001100011000110001100011000101110', A: '01110100011000111111100011000110001', ' ': '' };
+export function words( p, text, x, y, z, size, hex ) {
+
+	const wide = text.length * 6 - 1;
+	[ ...text ].forEach( ( letter, i ) => {
+
+		const dots = LETTERS[ letter ] ?? '';
+		for ( let row = 0; row < 7; row ++ ) for ( let k = 0; k < 5; k ++ ) {
+
+			if ( dots[ row * 5 + k ] !== '1' ) continue;
+			let to = k;
+			while ( to < 4 && dots[ row * 5 + to + 1 ] === '1' ) to ++;
+			// (Read from in front of it, at +x looking back: its left is at +z.)
+			const a = z + ( wide / 2 - i * 6 - k ) * size, b = z + ( wide / 2 - i * 6 - to - 1 ) * size, top = y - row * size;
+			p.box( x - 0.1, x + 0.1, top - size, top, Math.min( a, b ), Math.max( a, b ), hex );
+			k = to;
+
+		}
+
+	} );
+
+}
+
 // Two metres of railing as a picture: where there's steel, of 64 by 32 dots.
 export const bars = ( x, y ) => y > 28 || y < 3 || x % 64 < 4 || x % 4 === 0 || y > 22 && y < 24;
 export const rails = ( x, y ) => x < 5 || y > 26 || y > 16 && y < 21 || y > 6 && y < 11;

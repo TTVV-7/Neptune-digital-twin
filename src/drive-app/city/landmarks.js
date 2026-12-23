@@ -16,6 +16,7 @@ import { dress } from './icon-art.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
 import { newYorkBridge } from './new-york-bridges.js';
+import { viaduct } from './viaduct-parts.js';
 
 // A city's landmarks (scripts/blender/city-landmarks.py's models) where make-city.py found them
 // (city.landmarks: their footprint's middle and long side), in place of their plain footprints, and
@@ -31,6 +32,8 @@ const ICONS = [
 	'arc-de-triomphe', 'christ-the-redeemer', 'cn-tower', 'colosseum', 'leaning-tower', 'space-needle', 'statue-of-liberty',
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
+	// New York's (scripts/blender/new-york.py).
+	'atlas', 'bethesda-fountain', 'charging-bull', 'columbus-circle', 'george-washington', 'pulitzer-fountain', 'rockefeller-rink', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -84,6 +87,7 @@ export function buildLandmarks( city, models, { at } ) {
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
+	for ( const v of city.viaducts ?? [] ) group.add( viaduct( v, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.fair ) group.add( buildFair( city, { at } ) );
 	// (In place at once, not from the first frame drawn: a ride put down before it would be stood on
 	// the raw model, thousands of units tall over the middle of the map.)

@@ -499,7 +499,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length || city.fair ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.bridges?.length || city.viaducts || city.fair ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 
@@ -2029,7 +2029,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
-	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other; o: where its ground is, for a part with nothing under it.)
+	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other; o: where its ground is, for a part with nothing under it; d: a road runs over it, on top.)
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null, streets = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
@@ -2052,7 +2052,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 		const base = raised ? ground + dm( base10 ) : foot - 1.5;
 		let top = ground + dm( top10 );
 		// A bridge's deck that runs through it.
-		const gate = own?.t ? null : gatesOf( p, base, top, styles[ made ] === 'plain' );
+		const gate = own?.t || own?.d ? null : gatesOf( p, base, top, styles[ made ] === 'plain' );
 		if ( gate?.top !== undefined ) { top = Math.min( top, gate.top ); if ( top < ( raised ? base : foot ) + 2 ) continue; }
 		walls.ways = plain.ways = gate?.ways ?? null;
 		if ( gate?.ways ) for ( const [ a, b, c, d ] of gateLining( p, gate.ways ) ) plain.slab( ...[ a, b, c, d ].map( ( [ x, y, h ] ) => [ - x, h, y ] ), edge.set( colour ).multiplyScalar( 0.82 ) );

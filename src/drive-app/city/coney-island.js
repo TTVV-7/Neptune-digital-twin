@@ -2,37 +2,13 @@
 // cars, 16 of which slide along tracks inside it as it turns) and the Parachute Jump (1939: 262 feet). Each is built as icons.js's are,
 // facing +x, its middle at 0, on y = 0. Measures and colours are from photos (docs/world-drive.md).
 import { Group, InstancedMesh, Matrix4, Sphere, Vector3 } from 'three';
-import { Parts, steelPaint } from './bridge-parts.js';
+import { Parts, steelPaint, words } from './bridge-parts.js';
 import { round } from './fair.js';
 import { turns } from './turning.js';
 
 const TAU = Math.PI * 2, plain = ( [ x, y, z ] ) => new Vector3( x, y, z );
 
 const PALE = 0xdfe3da, GREEN = 0x7fa596, RED = 0xc8302a, BLUE = 0x2f62ae, WHITE = 0xf1efe8, CREAM = 0xf0e3b8, YELLOW = 0xf0bc2e, DARK = 0x33353a;
-
-// Letters five by seven, for a sign you can read from the beach.
-const LETTERS = { W: '10001100011000110101101011101110001', O: '01110100011000110001100011000101110', N: '10001110011010110101100111000110001', D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', R: '11110100011000111110101001001010001', H: '10001100011000111111100011000110001', L: '10000100001000010000100001000011111', ' ': '' };
-function words( p, text, x, y, z, size, hex ) {
-
-	const wide = text.length * 6 - 1;
-	[ ...text ].forEach( ( letter, i ) => {
-
-		const dots = LETTERS[ letter ] ?? '';
-		for ( let row = 0; row < 7; row ++ ) for ( let k = 0; k < 5; k ++ ) {
-
-			if ( dots[ row * 5 + k ] !== '1' ) continue;
-			let to = k;
-			while ( to < 4 && dots[ row * 5 + to + 1 ] === '1' ) to ++;
-			// (Read from in front of it, at +x looking back: its left is at +z.)
-			const a = z + ( wide / 2 - i * 6 - k ) * size, b = z + ( wide / 2 - i * 6 - to - 1 ) * size, top = y - row * size;
-			p.box( x - 0.1, x + 0.1, top - size, top, Math.min( a, b ), Math.max( a, b ), hex );
-			k = to;
-
-		}
-
-	} );
-
-}
 
 export function wonderWheel() {
 

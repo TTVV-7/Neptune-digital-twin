@@ -19,6 +19,7 @@ import { buildGardens } from './gardens.js';
 import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
+import { inYard } from './icon-places.js';
 import { propsParts } from './props.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
@@ -71,7 +72,7 @@ function* groundwork( { city, footprints, onWalk, crossings, under, roadsNear } 
 	return {
 		built, onWalk: walkTest( onWalk ), roadsNear, nearestRoad, nearestStreet,
 		// (Nothing stands over a ramp down to a tunnel.)
-		cut, skip: under?.openings?.length ? ( e, n ) => cut( e, n, 1 ) : null,
+		cut, skip: under?.openings?.length || city.landmarks?.some( l => l.yard ) ? ( e, n ) => !! under?.openings?.length && cut( e, n, 1 ) || inYard( city.landmarks, e, n ) : null,
 		net: buildNet( city, crossings ?? [] ),
 	};
 
