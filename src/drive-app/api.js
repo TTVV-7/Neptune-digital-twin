@@ -283,6 +283,30 @@ export function getArena( { course = null, id = null } = {} ) {
 
 }
 
+// --- the loading games' all-time boards (worker/drive/loading-bests.js) ---
+// As the leaderboard's: none of these throw.
+
+// A run: { id, secret, visit, game, score, seconds }. body { game, best, rank, total, isNewBest }.
+export function postLoadingBest( run ) {
+
+	return send( 'POST', '/api/loading-best', run );
+
+}
+
+// Every game's top five and, with a player's id, where they are: body { games: { [ id ]: { total, top, me } } }.
+export function getLoadingBoards( id = null ) {
+
+	return send( 'GET', `/api/loading-best${ id ? `?${ new URLSearchParams( { id } ) }` : '' }` );
+
+}
+
+// One game's board: body { game, total, rows, me }.
+export function getLoadingBoard( game, id = null ) {
+
+	return send( 'GET', `/api/loading-best?${ new URLSearchParams( { game, ...id ? { id } : {} } ) }` );
+
+}
+
 // --- levels (worker/drive/progress.js) ---
 // As the leaderboard's: none of these throw.
 

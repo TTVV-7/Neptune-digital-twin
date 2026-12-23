@@ -86,6 +86,16 @@ export const CHARACTER = {
 			{ in: [ 49.2770, - 123.1480, 49.2935, - 123.1262 ], lamp: 'lamp_acorn', canopies: 0.4 },
 			// North Vancouver's Lower Lonsdale.
 			{ in: [ 49.3085, - 123.0860, 49.3230, - 123.0690 ], lamp: 'lamp_banner', canopies: 0.5 },
+			// Central Lonsdale, up the hill to the highway: the same posts and their banners.
+			{ in: [ 49.3230, - 123.0765, 49.3345, - 123.0685 ], lamp: 'lamp_banner', canopies: 0.45, solid: 0.5 },
+			// The District's villages, by its own list of light poles: Edgemont's low red ones, Deep Cove's black ones.
+			{ in: [ 49.3345, - 123.1050, 49.3395, - 123.0975 ], lamp: 'lamp_dome_red', canopies: 0.3, solid: 0.8 },
+			{ in: [ 49.3262, - 122.9570, 49.3305, - 122.9455 ], lamp: 'lamp_dome', canopies: 0.25, solid: 0.8 },
+			// The Village at Park Royal.
+			{ in: [ 49.3243, - 123.1450, 49.3263, - 123.1405 ], lamp: 'lamp_lantern', canopies: 0.7, solid: 0.8 },
+			// Ambleside and Dundarave, along Marine Drive in West Vancouver.
+			{ in: [ 49.3250, - 123.1640, 49.3295, - 123.1470 ], lamp: 'lamp_banner', canopies: 0.45 },
+			{ in: [ 49.3325, - 123.1880, 49.3365, - 123.1790 ], lamp: 'lamp_acorn', canopies: 0.35, solid: 0.6 },
 		],
 		laid: [
 			// Water Street, Alexander and Carrall Streets, from Maple Tree Square: red brick; Granville Street's mall: grey stone.

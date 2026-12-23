@@ -1547,6 +1547,51 @@ describe( 'the redesign: light, deposits, scouting, stores by type, the guide', 
 
 	} );
 
+	test( 'a new colony is shown few buildings, and all of them once the guide is past its first steps', () => {
+
+		const kinds = c => [ ...new Set( R.shownPlots( c ).map( plot => plot.k ) ) ].sort();
+		const fresh = R.newColony( calm );
+		assert.deepEqual( kinds( fresh ), [ 'solar' ] );
+		assert.ok( new Set( R.openPlots( fresh ).map( plot => plot.k ) ).size > 5 );
+		assert.deepEqual( kinds( { ...fresh, goals: [ 'solar' ] } ), [ 'drill', 'solar' ] );
+		// Every goal's own building is among what's shown while it's asked for.
+		for ( let i = 0; i < R.GOALS.length; i ++ ) {
+
+			const c = { ...fresh, goals: R.GOALS.slice( 0, i ).map( goal => goal.id ) };
+			const open = new Set( R.openPlots( c ).map( plot => plot.k ) );
+			for ( const k of R.goalKinds( c ) ) if ( open.has( k ) ) assert.ok( kinds( c ).includes( k ), `${ R.GOALS[ i ].id }: ${ k }` );
+
+		}
+		// Past the store, or with the guide done, or at level 2: everything that's open.
+		for ( const c of [ { ...fresh, goals: R.GOALS.map( goal => goal.id ) }, { ...fresh, spent: 5e6, friendship: 99 } ] ) assert.deepEqual( R.shownPlots( c ), R.openPlots( c ) );
+
+	} );
+
+	test( 'where to drive next: rocks, home when loaded, and to what the guide asks for', () => {
+
+		const out = { east: 400, north: 300 };
+		const poor = { ...R.newColony( calm ), goals: [ 'solar', 'drill' ], stock: {} };
+		const rock = R.driveTo( poor, { at: out, now: calm } );
+		assert.equal( rock.icon, '🪨' );
+		// The nearest one standing: with it down, another.
+		const standing = R.ROCKS.filter( one => ! one.biome ).sort( ( a, b ) => Math.hypot( a.east - 400, a.north - 300 ) - Math.hypot( b.east - 400, b.north - 300 ) );
+		assert.deepEqual( [ rock.east, rock.north ], [ standing[ 0 ].east, standing[ 0 ].north ] );
+		const other = R.driveTo( poor, { at: out, now: calm, gone: id => id === standing[ 0 ].id } );
+		assert.deepEqual( [ other.east, other.north ], [ standing[ 1 ].east, standing[ 1 ].north ] );
+		// Facing away from it: one ahead instead.
+		const away = R.offsetOf( R.QUARRY_SPOT );
+		const ahead = R.driveTo( poor, { at: away, heading: R.QUARRY_SPOT.heading, now: calm } );
+		const turn = Math.atan2( ahead.east - away.east, ahead.north - away.north ) * 180 / Math.PI - R.QUARRY_SPOT.heading;
+		assert.ok( Math.abs( ( turn % 360 + 540 ) % 360 - 180 ) < 45, `the first rock from the quarry's drop-in is ahead (${ turn })` );
+		// A full truck goes home, whatever else there is.
+		const home = R.driveTo( poor, { at: out, load: R.TRUCK, now: calm } );
+		assert.deepEqual( [ home.east, home.north, /Unload/.test( home.text ) ], [ 0, 0, true ] );
+		// Something the guide asks for can be paid for: home to build it.
+		assert.equal( R.driveTo( R.newColony( calm ), { at: out, now: calm } ).build, 'solar' );
+		assert.equal( R.driveTo( null, { at: out } ), null );
+
+	} );
+
 	test( 'the guide: one goal at a time, paid when done and claimed, in order', () => {
 
 		let c = R.newColony( calm );

@@ -10,7 +10,7 @@ import { readSite } from './records.js';
 //   hoods    [ { ring: [ lat, lon, ... ], look } ]   `look` as a part of regions.js's, for what differs from its own
 //   looks    [ lat, lon, style, colour, glass, floor (dm), bay (dm), tiers, roof, high ]   the building that spot is in; `roof` the colour of its sloping roofs, `high` (m) where the map has no height for it
 //   colours  [ lat, lon, colour ]   a building of which only its walls' colour is known
-//   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring ] ] } ]
+//   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring, hangs ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
 const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ), london: () => import( './looks/london.js' ), sydney: () => import( './looks/sydney.js' ) };
@@ -23,7 +23,7 @@ const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK,
 // map's own) and its roof (1 flat, or 4 for a ridge along it, 8 across, 12 a hip, plus how high).
 const MAPS = { vancouver: { rows: 0.03, columns: 0.045, path: '/cities/records/vancouver/' } };
 // What those records ask to be said of them, wherever they're used.
-export const LOOKS_CREDIT = { vancouver: ' · Buildings: contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada' };
+export const LOOKS_CREDIT = { vancouver: ' · Buildings: contains information licensed under the Open Government Licence – Vancouver, the Open Government Licence – North Vancouver and the Open Government Licence – Canada' };
 const RISES = [ 0.8, 1.6, 2.7, 4 ], HALF = 180 / Math.PI / 6371008.8 / 2;
 
 // The facts in a box: [ lat, lon, kind, height (m, or 0), roof (0 not known, 1 flat, or [ turn, hipped, rise ]), steps ].
