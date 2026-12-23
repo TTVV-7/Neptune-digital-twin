@@ -531,7 +531,8 @@ export function setUpPlanView( { scene, camera, canvas, controls, driver, getGro
 	// --- panning by dragging ----------------------------------------------------------------
 
 	// A left press on empty ground, which the sidebar has no use for (sidebar.js): a pan, which is a
-	// click (letting go of what's selected) if it hardly moves.
+	// click (selecting the drawn outline it's inside of, or letting go of what's selected) if it
+	// hardly moves.
 	function hook() {
 
 		const sidebar = getSidebar?.();
@@ -616,7 +617,7 @@ export function setUpPlanView( { scene, camera, canvas, controls, driver, getGro
 		if ( ! pan || e.pointerId !== pan.pointerId ) return;
 		const click = pan.button === 0 && ! pan.moved;
 		endPan();
-		if ( click && e.type === 'pointerup' ) getSidebar?.()?.deselect();
+		if ( click && e.type === 'pointerup' ) getSidebar?.()?.clickGround( e.pointerType !== 'mouse' );
 
 	};
 	canvas.addEventListener( 'pointerup', release );

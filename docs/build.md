@@ -1083,6 +1083,13 @@ and the print sheets.
   in, a double-click on a dot takes it out (never below two), each one undo step; for an arc, circle,
   rectangle or closed polyline there's no path drawn between the dots (`resize.path(params)` false;
   `resize.fixed(params)` true for all but a polyline, `handles.js`).
+- **Picking them:** by their lines, and a closed one (a rectangle, a circle, a polygon) by a click
+  anywhere inside it too (`insideAt` in `src/markups.js`, `insideUnder` and `clickGround` in
+  `src/sidebar.js`). What stands or lies in it goes first, except a picture underlay bigger than
+  it; of one within another, the smaller. A drag inside one is still the ground's (a pan in plan
+  view, a box with Shift), unless it's selected already and the tool is Move, which drags it.
+  Push/Pull clicked inside one makes it a solid, as on its edge. A locked one is picked only by its
+  lines, so a boundary round the whole site can be locked out of the way.
 - **Snaps:** their lines are snapped to as an outline's (endpoints, midpoints, nearest, crossings;
   a closed polyline's last side too), an arc or circle as a curve, with a circle's or arc's centre
   and a rectangle's middle as spots (`markupSnapShapes`).
@@ -1099,7 +1106,7 @@ and the print sheets.
   params on a dimension, arrow or note. The answer says what was drawn ("a closed polyline of
   4 points, 32.0 m round, 60.0 m²"); `get_project` lists them with their `length`, `area`, `sides`
   or `radius`; `view_site` draws them.
-- **Tests:** `npm run test:drafting-ui` (each tool drawn by clicking, Backspace, Enter, the
+- **Tests:** `npm run test:outline-pick-ui` (clicks inside them), `npm run test:drafting-ui` (each tool drawn by clicking, Backspace, Enter, the
   double-click and closing on the first point, the area, weight, style, label and closed in the
   P panel each undone, a point put in and taken out of a polyline, a three points in a line arc
   refused, plan view and 3D, Esc, the print sheet's drawing, copy and paste, delete and undo, save

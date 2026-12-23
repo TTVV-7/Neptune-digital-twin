@@ -36,6 +36,7 @@ import { resolveItem } from './layout.js';
 import { toast } from './placement.js';
 import { BUILD_APP } from './product.js';
 import { canRaise, createRaising } from './raise.js';
+import { IMAGE_KIND, heightOf } from './image-underlay-design.js';
 import { formatFigure, formatLength, isImperial, lengthKey } from './units.js';
 
 const ROTATE_STEP = 15;
@@ -259,6 +260,11 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 	// Push/Pull pressed on something that isn't pushed itself (a drawn rectangle: solids.js makes it
 	// a solid to push up): fn( entry ) gives true when it took the press (setPushOutline).
 	let pushOutline = () => false;
+	// The closed outline a ray goes through the inside of (setInsidePick, markups.js): fn( ray ) gives
+	// { entry, point, area } or null. And the one the ground was last pressed in, for when that turns
+	// out to be a click (clickGround).
+	let insidePick = () => null;
+	let pressedInside = null;
 	const handles = createHandles( {
 		scene,
 		camera,
@@ -1660,7 +1666,8 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		const slop = e?.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
 		if ( Math.hypot( end.x - start.x, end.y - start.y ) < slop ) {
 
-			if ( ! add ) select( null );
+			if ( ! add ) clickGround( e?.pointerType === 'touch' );
+			else if ( pressedInside ) toggleSelected( pressedInside );
 			return;
 
 		}
@@ -1933,7 +1940,13 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 		}
 
 		finishDrag();
-		const hit = pick( e.clientX, e.clientY );
+		let hit = pick( e.clientX, e.clientY );
+		// Inside a drawn outline (a rectangle, say) with nothing on it there: a click selects it, but
+		// a drag is still the ground's (a pan, a box), unless it's selected already and the tool moves
+		// things: then it's dragged as by its edge.
+		const inside = insideUnder( hit );
+		pressedInside = inside?.entry ?? null;
+		if ( inside ) hit = selection.includes( inside.entry ) && ! [ 'select', 'push' ].includes( handles.tool ) && ! ( e.shiftKey || e.ctrlKey || e.metaKey || boxMode ) ? inside : null;
 		// Shift (or Ctrl/Cmd) and a click on something: added to what's selected, or taken out.
 		const adding = e.shiftKey || e.ctrlKey || e.metaKey;
 		if ( hit && adding ) {
@@ -2038,7 +2051,7 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 		if ( open ) {
 
-			select( null );
+			clickGround( ! mouse );
 			suppressClick = true;
 
 		}
@@ -2921,6 +2934,36 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 
 	}
 
+	// The drawn outline the last cast pointer ray (pick's) goes through the inside of, given what pick
+	// found there: whatever is on it goes first, but for a picture laid under it that's bigger.
+	function insideUnder( hit ) {
+
+		if ( hit && hit.entry.kind !== IMAGE_KIND ) return null;
+		const inside = insidePick( raycaster.ray );
+		if ( ! inside || ! hit ) return inside;
+		const { params, state } = hit.entry;
+		return inside.area < params.width * heightOf( params ) * state.scale ** 2 ? inside : null;
+
+	}
+
+	// A click on the ground: the outline it's inside of selected (made a solid, with Push/Pull, as a
+	// press on its edge does), or else nothing.
+	function clickGround( touch = false ) {
+
+		const entry = pressedInside;
+		pressedInside = null;
+		if ( ! entry || ! models.entries.includes( entry ) ) {
+
+			select( null );
+			return;
+
+		}
+
+		if ( entry !== selected || selection.length > 1 ) select( entry, touch );
+		if ( handles.tool === 'push' ) pushOutline( entry );
+
+	}
+
 	function castFromScreen( x, y, objects ) {
 
 		const rect = canvas.getBoundingClientRect();
@@ -3027,6 +3070,14 @@ export function createSidebar( { library, models, layout, scene, camera, canvas,
 			pushOutline = fn ?? ( () => false );
 
 		},
+		// What finds the drawn outline a click is inside of (markups.js): fn( ray ) -> { entry, point, area }.
+		setInsidePick: fn => {
+
+			insidePick = fn ?? ( () => null );
+
+		},
+		// A press on the ground that turned out to be a click (plan-view.js, where a drag pans).
+		clickGround: touch => clickGround( touch ),
 		// An item being dragged across the ground (the snap marker stays while it is).
 		get moving() {
 

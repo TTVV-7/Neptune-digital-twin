@@ -1,5 +1,5 @@
 import './markups.css';
-import { BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, Quaternion, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three';
+import { BoxGeometry, ConeGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Ray, Raycaster, ShapeUtils, SphereGeometry, Vector2, Vector3 } from 'three';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
@@ -126,6 +126,8 @@ const _up = new Vector3();
 const _quaternion = new Quaternion();
 const _parent = new Quaternion();
 const _ndc = new Vector2();
+const _ray = new Ray();
+const _inverse = new Matrix4();
 
 // --- the kind ------------------------------------------------------------------------------
 
@@ -1502,6 +1504,56 @@ export function setUpMarkups( { camera, canvas, models, sidebar, layout, getGrou
 		place();
 
 	} );
+
+	// --- a click inside a closed outline ------------------------------------------------------
+
+	// Content -> its inside as triangles ({ corners, faces }), or null for what has none (a line, an
+	// arc, a dimension...). A changed markup is built afresh, so this is too.
+	const insides = new WeakMap();
+	function insideOf( entry ) {
+
+		const content = entry.pivot.children[ 0 ];
+		if ( ! content?.userData.markup ) return null;
+		if ( ! insides.has( content ) ) {
+
+			const shape = draftedLines( entry.params ).find( s => s.closed );
+			const faces = shape ? ShapeUtils.triangulateShape( shape.points.map( p => new Vector2( p[ 0 ], p[ 1 ] ) ), [] ) : [];
+			insides.set( content, faces.length ? { corners: shape.points.map( p => toLocal( p ) ), faces } : null );
+
+		}
+
+		return insides.get( content );
+
+	}
+
+	// The closed outline (a rectangle, a circle, a polyline closed into a polygon) a ray goes through
+	// the inside of: { entry, point, area (m² on plan) }, or null. The smallest, where one is drawn
+	// within another. As outlines are drawn over everything, ground in front doesn't matter. Not a
+	// locked one, so a boundary round the whole site can be locked out of the way of clicks.
+	function insideAt( ray ) {
+
+		if ( ! models.buildMode ) return null;
+		let best = null;
+		for ( const entry of markups() ) {
+
+			if ( entry.placing || entry.locked || models.isLayerLocked( entry ) || models.isHidden( entry ) || ! visible( entry.pivot ) ) continue;
+			const inside = insideOf( entry );
+			if ( ! inside ) continue;
+			const area = measureDrafting( entry.params ).area * entry.state.scale ** 2;
+			if ( best && best.area <= area ) continue;
+			const content = entry.pivot.children[ 0 ];
+			content.updateWorldMatrix( true, false );
+			_ray.copy( ray ).applyMatrix4( _inverse.copy( content.matrixWorld ).invert() );
+			const hit = inside.faces.some( ( [ a, b, c ] ) => _ray.intersectTriangle( inside.corners[ a ], inside.corners[ b ], inside.corners[ c ], false, _v ) );
+			if ( hit ) best = { entry, point: content.localToWorld( _v.clone() ), area };
+
+		}
+
+		return best;
+
+	}
+
+	sidebar.setInsidePick?.( insideAt );
 
 	// --- changing the words afterwards -----------------------------------------------------
 
