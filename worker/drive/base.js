@@ -18,7 +18,7 @@
 // Each answers the base's state after it, with what it did (got: { coins, units }).
 
 import { HttpError, isObject, json, readJson } from '../http.js';
-import { LOG, PRODUCERS, baseItem, clockAfter, dayOf, harvest, haulMs, logDone, logItem, logRow, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
+import { LOG, PRODUCERS, baseItem, clockAfter, dayOf, firstClock, harvest, haulMs, logDone, logItem, logRow, producerOf, stockOf } from '../../src/drive-app/base-rules.js';
 import { authenticate, credentials, database } from './players.js';
 import { MINE, limitCoins, stateOf } from './coins.js';
 
@@ -127,7 +127,7 @@ export async function baseOf( db, id, now ) {
 		const producer = producerOf( building, owned );
 		if ( ! producer ) continue;
 		const row = last.get( building );
-		const clock = row ? row.at : bought.get( building );
+		const clock = row ? row.at : firstClock( producer, bought.get( building ) );
 		const carrying = row && producer.drill && row.sold_at == null ? { row: row.id, took: row.took } : null;
 		producers.push( { ...producer, clock, stock: stockOf( producer, clock, now ), last: row?.id ?? 0, carrying } );
 

@@ -2,8 +2,9 @@ import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasT
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import './ball-roll.css';
-import { ARENA, BALL, CAR, GOAL, LINE, clearOf, depth, flipped, goalIn, hit, inward, kickoff, newCamera, newCar, newPads, stepBall, stepCamera, stepCar, stepPads, vec } from './ball-arena.js';
-import { MATCH, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, stepRival, tickMatch } from './ball-match.js';
+import { ARENA, BALL, CAR, GOAL, LINE, blast, clearOf, depth, flipped, goalIn, headedFor, hit, inward, kickoff, landing, newCamera, newCar, newPads, stepBall, stepCamera, stepCar, stepPads, vec } from './ball-arena.js';
+import { createBallFx, hitSound, wallSound } from './ball-fx.js';
+import { ASSIST, MATCH, bump, clockOf, matchGoal, matchKickoff, newMatch, newRival, stepRival, tickMatch } from './ball-match.js';
 import { BALL_WORLD, TRICKS, hitTricks, kickStep, latLonOf, localOf, newTally } from './ball-rules.js';
 import { placeOn } from './world-hardware.js';
 import { WORLDS } from './worlds.js';
@@ -178,6 +179,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	let rivalOn = rivalSaved();
 	let bannerOff = null;
 	let counted = null;
+	// The matches won in a row (the rival's a little better after each); the hits' sparks, trail and
+	// landing ring (ball-fx.js), where the ball comes down as last worked out, and when; whether the
+	// car was boosting the frame before.
+	let streak = 0;
+	// When "SAVE!" or "On target!" was last said (the tally's clock).
+	let said = - Infinity;
+	let fx = null;
+	let fall = null;
+	let fallAt = - 1;
+	let boosted = false;
 	// The arena's walls the car hits outside it (main.js adds this to what the Driver raycasts).
 	const colliders = new Group();
 	colliders.name = 'ball-arena-colliders';
@@ -238,7 +249,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// A new match: the score at nil, the ball and both cars on their spots, the countdown on.
 	function startMatch() {
 
-		match = newMatch();
+		match = newMatch( streak );
 		rival = newRival();
 		scored = null;
 		ball = kickoff( KICKOFF_BACK ).ball;
@@ -279,7 +290,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 
 				counted = n;
 				bannerOff = null;
-				hud.banner( String( n ), match.you + match.rival ? 'Kickoff' : 'Score in the teal goal ahead', GOAL_COLOURS[ 0 ] );
+				hud.banner( String( n ), match.you + match.rival ? 'Kickoff' : streak ? `${ streak } in a row: the rival's faster now` : 'Score in the teal goal ahead', GOAL_COLOURS[ 0 ] );
 				beep( false );
 
 			}
@@ -307,7 +318,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	function result() {
 
 		const won = match.winner === 'you';
-		hud.banner( won ? 'YOU WIN!' : 'RIVAL WINS', `${ match.you } – ${ match.rival }${ won ? ` · +${ MATCH.win.toLocaleString( 'en' ) }` : '' } · rematch coming`, GOAL_COLOURS[ won ? 0 : 1 ] );
+		streak = won ? streak + 1 : 0;
+		hud.banner( won ? 'YOU WIN!' : 'RIVAL WINS', `${ match.you } – ${ match.rival }${ streak > 1 ? ` · ${ streak } in a row` : '' }${ won ? ` · +${ MATCH.win.toLocaleString( 'en' ) }` : '' } · rematch coming`, GOAL_COLOURS[ won ? 0 : 1 ] );
 		bannerOff = tally.time + MATCH.over - 0.4;
 		if ( won ) {
 
@@ -403,7 +415,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( scored && tally.time - scored.at > GOAL.reset ) restart();
 		burst?.step( dt );
 		draw( dt );
-		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals, rival: rivalOn, match: match && { you: match.you, rival: match.rival, clock: clockOf( match ) } } );
+		if ( inside ) hud.show( { inside, touches: tally.touches, longest: tally.longest, cam, goals, streak, fx: fx?.state ?? null, rival: rivalOn, match: match && { you: match.you, rival: match.rival, clock: clockOf( match ) } } );
 		else {
 
 			const { x, y } = arenaOf( carAt.lat, carAt.lon );
@@ -427,6 +439,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		const steps = Math.max( 1, Math.ceil( dt * 120 ) );
 		const h = dt / steps;
 		let best = null;
+		let bestBefore = null;
 		for ( let i = 0; i < steps; i ++ ) {
 
 			stepCar( car, held ? {} : input, h );
@@ -446,12 +459,24 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			if ( pad ) padSound( pad.big );
 			if ( scored ) continue;
 			stepBall( ball, h );
-			const met = hit( ball, car );
-			if ( met && met.speed > ( best?.speed ?? 0 ) ) best = met;
-			if ( rival ) hit( ball, rival );
+			const before = { p: ball.p, v: ball.v };
+			// (Your aim's helped a little; in free play toward either goal.)
+			const met = hit( ball, car, { assist: ASSIST, end: match ? 1 : 0 } );
+			if ( met && met.speed > ( best?.speed ?? 0 ) ) {
+
+				best = met;
+				bestBefore = before;
+
+			}
+			const theirs = rival && hit( ball, rival );
+			if ( theirs?.speed > 3 ) struck( theirs, false );
 
 		}
-		if ( best ) touched( best );
+		if ( ball.knock > 7 ) play( on => wallSound( on, ball.knock ) );
+		ball.knock = 0;
+		if ( best ) touched( best, bestBefore );
+		if ( car.boosting && ! boosted ) driver.jolt?.( 1.6, 0 );
+		boosted = car.boosting;
 		afterStep( !! best && best.speed >= 1 );
 		return poseOf( car, dt );
 
@@ -466,7 +491,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( kicked != null && kicked >= tally.longest && kicked > 20 ) {
 
 			save( tally.longest );
-			hud.flash( `Longest kick: ${ Math.round( kicked ) } m!` );
+			// (Not over a save's or a shot's word, said this moment.)
+			if ( tally.time - said > 1.5 ) hud.flash( `Longest kick: ${ Math.round( kicked ) } m!` );
 
 		}
 
@@ -475,13 +501,38 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 	// (The ball as ball-rules' tally wants it.)
 	const ballFlat = () => ( { x: ball.p[ 0 ], y: ball.p[ 1 ], z: ball.p[ 2 ], vx: ball.v[ 0 ], vy: ball.v[ 1 ], vz: ball.v[ 2 ], grounded: ball.grounded } );
 
-	function touched( met ) {
+	function touched( met, before ) {
 
+		if ( met.speed > 2 ) struck( met, true );
+		// A shot the ball will go in from by itself, or one stopped on its way into your own goal.
+		const goes = match && met.speed > 2 ? headedFor( ball ) : 0;
+		const word = ! match || met.speed <= 2 ? null : goes !== - 1 && headedFor( before ) === - 1 ? 'SAVE!' : goes === 1 && headedFor( before ) !== 1 ? 'On target!' : null;
+		if ( word ) {
+
+			hud.flash( word );
+			said = tally.time;
+
+		}
 		const tricks = hitTricks( tally, met, ! car.grounded, ball.p[ 2 ] - BALL.radius );
 		if ( ! tricks.length ) return;
 		driver.payTricks?.( tricks );
 		stats?.add?.( 'ball', tricks[ 0 ].name === 'Big kick' ? 'kick' : 'hit' );
-		if ( tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
+		if ( ! word && tricks[ 0 ].points > 100 ) hud.flash( `${ tricks[ 0 ].name }! +${ tricks[ 0 ].points }` );
+
+	}
+
+	// A car on the ball: heard, seen, and (yours) felt: the view kicked, a phone buzzed.
+	function struck( met, mine ) {
+
+		if ( tally.time - ( struck.at?.[ mine ] ?? - 1 ) < 0.09 ) return;
+		( struck.at ??= {} )[ mine ] = tally.time;
+		fx?.hit( toGroup( met.at, new Vector3() ), met.speed, GOAL_COLOURS[ mine ? 0 : 1 ] );
+		play( on => hitSound( on, met.speed, mine ) );
+		if ( ! mine ) return;
+		const power = Math.min( 1, met.speed / 45 );
+		if ( power < 0.12 ) return;
+		driver.jolt?.( - 1 - power * 3.5, 0 );
+		if ( driver.motion && document.body.classList.contains( 'touch' ) ) navigator.vibrate?.( Math.round( 12 + power * 38 ) );
 
 	}
 
@@ -676,10 +727,16 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( by === 'you' ) goals ++;
 		tally.kick = null;
 		const colour = end > 0 ? GOAL_COLOURS[ 0 ] : GOAL_COLOURS[ 1 ];
+		const pace = Math.round( vec.length( ball.v ) * 3.6 );
 		burst?.remove();
 		burst = ballBurst( built.group, toGroup( ball.p, new Vector3() ), ball.p[ 2 ], colour );
 		if ( drawn ) drawn.group.visible = drawn.shadow.visible = false;
 		goalSound( end );
+		fx?.clear();
+		// (The cars near it are thrown back.)
+		if ( inside && car ) blast( car, ball.p );
+		if ( rival ) blast( rival, ball.p );
+		if ( inside ) driver.jolt?.( 5, 0 );
 		const paid = `+${ GOAL.points.toLocaleString( 'en' ) }`;
 		if ( by === 'you' ) {
 
@@ -687,8 +744,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 			stats?.add?.( 'ball', 'goal' );
 
 		}
-		if ( match ) hud.banner( by === 'you' ? 'GOAL!' : 'RIVAL SCORES', `You ${ match.you } – ${ match.rival } Rival${ by === 'you' ? ` · ${ paid }` : '' }`, colour );
-		else hud.banner( 'GOAL!', `${ goals === 1 ? '1 goal' : `${ goals } goals` } · ${ paid }`, colour );
+		if ( match ) hud.banner( by === 'you' ? 'GOAL!' : 'RIVAL SCORES', `You ${ match.you } – ${ match.rival } Rival${ by === 'you' ? ` · ${ pace } km/h · ${ paid }` : '' }`, colour );
+		else hud.banner( 'GOAL!', `${ goals === 1 ? '1 goal' : `${ goals } goals` } · ${ pace } km/h · ${ paid }`, colour );
 		bannerOff = tally.time + 2.4;
 		counted = null;
 		ball.v = [ 0, 0, 0 ];
@@ -702,6 +759,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		scored = null;
 		ball = kickoff( KICKOFF_BACK ).ball;
 		pads = newPads();
+		fx?.clear();
 		if ( inside ) {
 
 			car = startCar();
@@ -797,6 +855,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		body.group.add( colliders );
 		built = { group, walls };
 		buildBall();
+		fx = createBallFx( group );
 		padsDrawn = padShapes();
 		for ( const pad of padsDrawn ) group.add( pad.group );
 		rivalDrawn = rivalShape();
@@ -826,6 +885,7 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		colliders.removeFromParent();
 		built = null;
 		drawn = null;
+		fx = null;
 		padsDrawn = null;
 		rivalDrawn = null;
 
@@ -906,6 +966,15 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 		if ( ! drawn || ! ball ) return;
 		const { group, spinner, shadow } = drawn;
 		toGroup( ball.p, group.position );
+		// (Where it lands: worked out ten times a second, not every frame.)
+		if ( ! inside || scored ) fall = null;
+		else if ( tally.time - fallAt > 0.1 || tally.time < fallAt ) {
+
+			fallAt = tally.time;
+			fall = landing( ball );
+
+		} else if ( fall ) fall.wait = Math.max( 0, fall.wait - dt );
+		fx?.step( dt, inside && ! scored ? { at: group.position, speed: vec.length( ball.v ) } : null, fall && { x: fall.x, z: - fall.y, wait: fall.wait }, driver.camera );
 		// Rolling on whatever it's against (the floor, a wall, the ceiling): turned about the axis
 		// across its way there; off everything, spinning on as it was.
 		if ( depth( ball.p ) < BALL.radius + 0.3 ) {
@@ -992,6 +1061,8 @@ export function createBallRoll( { bodyOf, driver, root, toast = () => {}, stats 
 				pads: pads.map( pad => ( { x: pad.x, y: pad.y, big: pad.big, wait: pad.wait } ) ), helpUp: hud.helpUp,
 				// The match (null: free play) and the rival's car.
 				match: match && { ...match, clock: clockOf( match ) }, rivalOn,
+				// The matches won in a row; whether the hits' sparks, the trail and the landing ring show.
+				streak, fx: fx?.state ?? null,
 				rival: rival && { p: [ ...rival.p ], v: [ ...rival.v ], shown: !! rivalDrawn?.group.visible },
 				tank: car ? car.tank : null, sliding: !! car?.sliding, jumps: car ? car.jumps : null, dodge: car?.dodge ? { ...car.dodge } : null,
 				shownUp: car ? flipped( car ).u : null,
@@ -1504,6 +1575,19 @@ function padShapes() {
 		return { group, look, orb };
 
 	} );
+
+}
+
+// Something heard: `sound( audio )`, with the page's one AudioContext (none: nothing).
+function play( sound ) {
+
+	try {
+
+		audio ??= new AudioContext();
+		if ( audio.state === 'suspended' ) audio.resume();
+		sound( audio );
+
+	} catch {}
 
 }
 

@@ -103,11 +103,11 @@ import { createColonyHud } from './colony-hud.js';
 import { watchHudIcons } from './hud-icons.js';
 import { createColonyView } from './colony-view.js';
 import { createColonyPanel, renderColonySummary, why as colonyWhy } from './colony-panel.js';
-import { discover, scoutDeposit, exploreDistrict, supplySite, claimEvent, nowMs as colonyClock, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
-import { kindOf, levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
+import { claimGoal as claimColonyGoal, discover, scoutDeposit, exploreDistrict, supplySite, claimEvent, nowMs as colonyClock, colonyNow, haulNow, loadNow, onColonyChange, refreshColony, rockGone, smashed, terraNow, truckNow, unload as unloadColony } from './colony.js';
+import { costText, driveTo, goalNow, kindOf, levelOf, yieldOf, COLONY, COLONY_SPOT, QUARRY, QUARRY_SPOT, metresFromHQ, offsetOf as colonyOffset } from './colony-rules.js';
 import { renderFindsGame, renderGaragePanel } from './garage-panel.js';
 import { baseNow, claimGoal, collect as collectBase, onBaseChange, refreshBase, sell as sellBase } from './base.js';
-import { CRATERS, LOG, baseItem, logDone, logItem, rankOf } from './base-rules.js';
+import { CRATERS, LOG, baseItem, logDone, logItem, nextBuild, rankOf } from './base-rules.js';
 import { coinWhy } from './coin-words.js';
 import { setUpScoring } from './scoring.js';
 import * as screens from './screens.js';
@@ -1279,7 +1279,19 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 	} );
 	ballRoll.setWorld( offEarth() ? world : null );
 	// Its Collect button and "ready" chip while driving there.
-	baseCollect = createBaseCollect( { root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow() } );
+	baseCollect = createBaseCollect( {
+		root: $( 'drive-ui' ), offer: () => moonBase.offer(), collectNow: () => moonBase.collectNow(),
+		heading: () => driver.heading ?? 0,
+		// (By the base only, not over a drive somewhere else on the Moon.)
+		next: () => state.mode === 'driving' && baseNow() && ( moonBase.away() ?? Infinity ) < 350 ? nextBuild( ownedItems(), coinsNow() ) : null,
+		onNext: () => {
+
+			stats.add( 'base', 'next' );
+			coinShop.open();
+			document.querySelector( '#coin-shop .base-part' )?.scrollIntoView();
+
+		},
+	} );
 	// Your Mars colony (mars-colony.js, colony.js, colony-panel.js; docs/world-drive.md "Your Mars
 	// colony"): your own grid of buildings by Jezero, the quarry's rocks to smash for ore, the truck's
 	// load, unloading at the lander, and the planner.
@@ -1379,9 +1391,13 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			if ( rock.level > levelOf( colonyNow() ).n || ! smashed( rock.id ) ) return false;
 			stats.add( 'colony', 'smash' );
-			// Breaking through a rock costs some speed.
-			driver.speed *= 0.82;
-			coinPop( `+${ cargoText( yieldOf( rock ) ) }` );
+			// Breaking through a rock costs a little speed (0.82 till 2026-12-23: a row of them stopped the
+			// truck dead), and kicks the view.
+			driver.speed *= 0.93;
+			driver.jolt?.( - 2.5, 0.12 );
+			if ( driver.motion && document.body.classList.contains( 'touch' ) ) navigator.vibrate?.( 30 );
+			const row = marsColony?.nextChain() ?? 1;
+			coinPop( `+${ cargoText( yieldOf( rock ) ) }${ row > 1 ? ` ×${ row }` : '' }` );
 			if ( haulNow().length === 1 ) screens.toast( `🚚 Cargo on the truck! Smash more (it holds ${ truckNow() }), then drive into the green ring round your lander to unload.`, 6000 );
 			return true;
 
@@ -1403,6 +1419,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		terra: () => terraNow(),
 	} );
 	marsColony.setWorld( offEarth() ? world : null );
+	let wayAt = 0, wayTo = null;
 	colonyHud = createColonyHud( {
 		root: $( 'drive-ui' ),
 		offer: () => marsColony.offer(),
@@ -1411,7 +1428,61 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		near: () => world === COLONY.world && state.mode === 'driving' && !! carOnWorld() && metresFromHQ( carOnWorld() ) < 250,
 		plan: () => openColonyView(),
 		truck: () => truckNow(),
+		next: () => {
+
+			const car = world === COLONY.world && state.mode === 'driving' && carOnWorld();
+			const colony = car && colonyNow();
+			if ( ! colony ) return null;
+			const at = colonyOffset( car );
+			// (Out for a drive somewhere else on Mars: nothing.)
+			if ( Math.hypot( at.east, at.north ) > 3000 ) return null;
+			// (Where to: looked at a few times a second. The arrow turns every frame.)
+			if ( performance.now() > wayAt ) {
+
+				wayAt = performance.now() + 300;
+				wayTo = driveTo( colony, { at, heading: driver.heading ?? 0, load: loadNow(), truck: truckNow(), gone: rockGone, materials: marsColony.carrying(), now: colonyClock() } );
+
+			}
+			const to = wayTo;
+			if ( ! to ) return null;
+			const de = to.east - at.east, dn = to.north - at.north;
+			return { ...to, d: Math.hypot( de, dn ), turn: Math.atan2( de, dn ) * MathUtils.RAD2DEG - ( driver.heading ?? 0 ) };
+
+		},
 	} );
+	// The guide's goal, once done: its pay comes by itself, said big, and the next one's named (on
+	// Collect it was one more tap, and driving, a done goal went unnoticed). Looked at now and then.
+	let claimAt = 0;
+	let claiming = false;
+	function claimDone() {
+
+		if ( claiming || performance.now() < claimAt ) return;
+		claimAt = performance.now() + 800;
+		if ( world !== COLONY.world || ! ( colonyView?.isOpen || state.mode === 'driving' ) ) return;
+		const colony = colonyNow();
+		const goal = colony && goalNow( colony );
+		if ( ! goal?.done( colony ) ) return;
+		claiming = true;
+		// (A moment to see what was just built first.)
+		setTimeout( async () => {
+
+			const result = await claimColonyGoal( board.player, goal.id ).catch( () => ( { ok: false } ) );
+			claiming = false;
+			if ( ! result.ok ) {
+
+				claimAt = performance.now() + 15000;
+				return;
+
+			}
+			stats.add( 'colony', 'goal' );
+			coinPop( `✅ +${ costText( result.pay ) }` );
+			const next = goalNow( colonyNow() );
+			if ( ! colonyView.isOpen ) screens.toast( `${ goal.icon } ${ goal.text }: done!${ next ? ` Next: ${ next.icon } ${ next.text }.` : ' That\'s the whole guide: the colony\'s yours.' }`, 7000 );
+
+		}, 900 );
+
+	}
+
 	colonyPanel = createColonyPanel( {
 		player: () => board.player,
 		go: where => goToColony( where ),
@@ -1594,6 +1665,26 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 	}
 
+	// A run round the Moon base: the stops made and the coins in one go, said once nothing's left that's
+	// ready (a while between two stops: a new run; Shackleton's drill, 1,700 km off, isn't on it).
+	const RUN_GAP = 4 * 60000;
+	let baseRun = null;
+	function ranBase( coins ) {
+
+		const now = Date.now();
+		if ( ! baseRun || now - baseRun.last > RUN_GAP ) baseRun = { from: now, stops: 0, coins: 0 };
+		baseRun.last = now;
+		baseRun.stops ++;
+		baseRun.coins += coins;
+		if ( baseRun.stops < 2 || ( baseNow()?.producers ?? [] ).some( one => one.id !== 'base-shackleton' && ( one.carrying || one.stock >= 1 ) ) ) return;
+		const { stops, from } = baseRun;
+		const total = baseRun.coins;
+		baseRun = null;
+		const seconds = Math.round( ( now - from ) / 1000 );
+		setTimeout( () => screens.toast( `✨ Everything collected! 🪙 ${ total } from ${ stops } stops in ${ Math.floor( seconds / 60 ) }:${ String( seconds % 60 ).padStart( 2, '0' ) }`, 6000 ), 1800 );
+
+	}
+
 	async function reachBase( id ) {
 
 		const player = board.player;
@@ -1606,6 +1697,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 					stats.add( 'base', 'sell' );
 					sayGoals();
+					ranBase( result.got.coins );
 					moonBase?.pop( 'sell', `+${ result.got.coins } 🪙`, { coins: 16 } );
 					coinPop( `+${ result.got.coins } 🪙` );
 					screens.toast( `🧊 Ice sold: 🪙 +${ result.got.coins }`, 4000 );
@@ -1639,7 +1731,8 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 
 			stats.add( 'base', 'harvest' );
 			sayGoals();
-			moonBase?.pop( id, `+${ result.got.coins } 🪙` );
+			ranBase( result.got.coins );
+			moonBase?.pop( id, `+${ result.got.coins } 🪙`, { coins: Math.max( 8, Math.min( 24, Math.round( result.got.coins / 3 ) ) ) } );
 			coinPop( `+${ result.got.coins } 🪙` );
 			screens.toast( `${ item.icon } ${ item.makes === 'potatoes' ? 'Harvested' : item.hauls ? 'Ice the robo-hauler brought home' : 'Helium-3 collected' }: 🪙 +${ result.got.coins }`, 4000 );
 
@@ -5297,6 +5390,7 @@ export async function start( { key, left = null, visit: token = null, earthVisit
 		colonyPin?.update();
 		marsColony?.update( dt, onWorld, driver.speed ?? 0, colonyView?.focus() );
 		colonyHud?.update();
+		claimDone();
 		// Just down at the colony by its drop-in: up into the overhead view (once settled).
 		if ( colonyViewNext && onWorld && world === COLONY.world && driver.grounded && Math.abs( driver.speed ) < 1 ) {
 

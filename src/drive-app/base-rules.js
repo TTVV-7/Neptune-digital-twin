@@ -87,6 +87,18 @@ export function mkOf( of, owned ) {
 
 }
 
+// The build to go for next with `owned` and `coins`: { item, need (coins short, 0: it can be bought
+// now) }, or null (everything's built). The cheapest that's open; a producer first of all.
+export function nextBuild( owned, coins ) {
+
+	const open = BASE.filter( item => ! owned.has( item.id ) && baseReady( owned, item.id ) );
+	if ( ! open.length ) return null;
+	const first = ! PRODUCERS.some( id => owned.has( id ) );
+	const item = open.filter( one => ! first || one.makes ).reduce( ( a, b ) => b.price < a.price ? b : a );
+	return { item, need: Math.max( 0, item.price - coins ) };
+
+}
+
 // What's for sale. Producers make something (`makes`); the rest make the base faster or upgrade one.
 // perHour: coins an hour (crops, helium) or tanks an hour (drills: `pays` coins a tank, sold at the
 // garage). needs: what has to be bought first.
@@ -226,6 +238,17 @@ export function producerOf( id, owned ) {
 export function stockOf( producer, clock, now ) {
 
 	return Math.min( producer.hold, Math.max( 0, ( now - clock ) / HOUR * producer.rate ) );
+
+}
+
+// A producer's clock before anything's been collected from it, bought at `bought` (ms). The two a
+// base starts with come with their first store full, once (since 2026-12-23: a new greenhouse stood
+// empty for hours, and a new drill had no ice to drive home, so there was nothing to do with the
+// first thing a player bought).
+export const STARTERS = [ 'base-greenhouse', 'base-drill-near' ];
+export function firstClock( producer, bought ) {
+
+	return STARTERS.includes( producer.id ) ? bought - producer.hold / producer.rate * HOUR : bought;
 
 }
 
