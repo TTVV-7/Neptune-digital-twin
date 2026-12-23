@@ -58,9 +58,13 @@ export const ICONS = [
 	'arch-of-constantine', 'arch-of-severus', 'arch-of-titus', 'castel-sant-angelo', 'lateran', 'marcus-aurelius-column', 'pyramid-of-cestius', 'rome-pantheon', 'santa-maria-maggiore', 'st-peters', 'st-peters-square', 'trajans-column', 'trevi-fountain', 'vittoriano',
 	// The rest of Europe's (scripts/blender/europe.py, europe_more.py, europe_south.py, europe_west.py, europe_bridges.py and europe_sights.py).
 	'rialto', 'salute', 'ecole-militaire', 'palacio-real',
+	'cologne-cathedral', 'frauenkirche', 'munich-rathaus', 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis', 'brussels-town-hall', 'brussels-cathedral', 'guild-houses', 'marmorkirken',
+	'copenhagen-city-hall', 'rosenborg', 'christiansborg', 'stockholm-city-hall', 'stockholm-palace', 'scott-monument', 'balmoral', 'st-giles', 'edinburgh-castle', 'st-marys-krakow', 'cloth-hall', 'krakow-tower', 'wawel',
+	'palace-of-culture', 'warsaw-castle', 'sigismund-column', 'clerigos', 'dom-luis-bridge', 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro', 'pisa-cathedral', 'pisa-baptistery', 'st-basils', 'spasskaya-tower', 'gum', 'christ-the-saviour', 'historical-museum', 'kremlin-wall',
+	'st-isaacs', 'saviour-on-blood', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul', 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge',
 	'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'magere-brug', 'oberbaum-bridge', 'ponte-vecchio',
-	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera',
-	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
+	'amsterdam-centraal', 'dam-palace', 'dancing-house', 'doges-palace', 'metropolis-madrid', 'monte-carlo-casino', 'riesenrad', 'san-marco', 'santa-justa-lift', 'siegessaeule', 'st-stephens-basilica', 'st-vitus', 'vienna-opera', 'wien-rathaus', 'matthias-church', 'fishermans-bastion',
+	'arc-de-triomf', 'berlin-tv-tower', 'berliner-dom', 'blue-mosque', 'brandenburg-gate', 'budapest-parliament', 'casa-batllo', 'casa-mila', 'charles-bridge-tower', 'columbus-monument', 'florence-baptistery', 'florence-duomo', 'galata-tower', 'giottos-campanile', 'hagia-sophia', 'karlskirche', 'milan-duomo', 'parthenon', 'prague-clock', 'puerta-de-alcala', 'cibeles', 'reichstag', 'rijksmuseum', 'rua-augusta-arch', 'sagrada-familia', 'san-marco-campanile', 'stephansdom', 'torre-glories', 'tyn-church', 'westerkerk',
 ];
 const loading = {};
 

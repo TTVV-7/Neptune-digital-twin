@@ -122,6 +122,33 @@ export const CHARACTER = {
 	// Florence and Venice: big flagstones from wall to wall.
 	florence: { lamp: 'lamp_paris', along: [ { line: [ 43.7695, 11.2555, 43.7730, 11.2560 ], reach: 60, lamp: 'lamp_paris_grand' } ], laid: [ [ 'flag', 640, 43.7740, 11.2560, 43.7670, 11.2510 ] ] },
 	venice: { lamp: 'lamp_venice', laid: [ [ 'masegni', 62, 45.4338, 12.3370, 45.4344, 12.3390 ], [ 'flag', 2600, 45.4400, 12.3200, 45.4320, 12.3500 ] ] },
+	cologne: {
+		lamp: 'lamp_three', areas: [ { in: [ 50.9340, 6.9530, 50.9420, 6.9640 ], lamp: 'lamp_paris' } ],	// the old town by the Rhine
+		laid: [ [ 'granite', 240, 50.9385, 6.9600, 50.9360, 6.9610 ], [ 'flag', 120, 50.9413, 6.9565, 50.9408, 6.9590 ], [ 'flag', 20, 50.9400, 6.9565, 50.9362, 6.9545 ] ],	// round the Alter Markt, the cathedral's square, the Hohe Strasse
+	},
+	munich: {
+		lamp: 'lamp_paris', areas: [ { in: [ 48.1330, 11.5650, 48.1430, 11.5830 ], lamp: 'lamp_paris_grand' } ],	// inside its old gates
+		laid: [ [ 'flag', 60, 48.1373, 11.5755, 48.1388, 11.5660 ], [ 'granite', 150, 48.1360, 11.5760, 48.1395, 11.5780 ] ],	// Marienplatz to the Karlstor
+	},
+	hamburg: { lamp: 'lamp_three', areas: [ { in: [ 53.5470, 9.9850, 53.5570, 10.0020 ], lamp: 'lamp_paris_grand' } ], laid: [ [ 'granite', 95, 53.5510, 9.9930, 53.5500, 9.9945 ], [ 'granite', 260, 53.5440, 9.9900, 53.5435, 10.0000 ] ] },	// the Rathausmarkt, the brick warehouses
+	brussels: { lamp: 'lamp_paris', along: [ { line: [ 50.8466, 4.3520, 50.8472, 4.3530 ], reach: 90, lamp: 'lamp_paris_grand' } ], laid: [ [ 'granite', 330, 50.8475, 4.3515, 50.8455, 4.3530 ], [ 'granite', 180, 50.8410, 4.3550, 50.8400, 4.3560 ] ] },	// round the Grand-Place, the Sablon
+	copenhagen: { lamp: 'lamp_three', areas: [ { in: [ 55.6760, 12.5700, 55.6890, 12.6000 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 110, 55.6840, 12.5930, 55.6842, 12.5935 ], [ 'flag', 26, 55.6765, 12.5695, 55.6790, 12.5790, 55.6800, 12.5850 ], [ 'granite', 45, 55.6796, 12.5890, 55.6800, 12.5925 ] ] },	// Amalienborg, Stroget, Nyhavn
+	stockholm: { lamp: 'lamp_paris', laid: [ [ 'granite', 330, 59.3265, 18.0700, 59.3235, 18.0715 ], [ 'flag', 22, 59.3290, 18.0665, 59.3345, 18.0630 ] ] },	// Gamla stan, the Drottninggatan
+	edinburgh: { lamp: 'lamp_paris', along: [ { line: [ 55.9487, - 3.1960, 55.9503, - 3.1870, 55.9527, - 3.1730 ], reach: 40, lamp: 'lamp_paris_grand' } ], laid: [ [ 'sett', 34, 55.9487, - 3.1960, 55.9503, - 3.1870, 55.9527, - 3.1730 ], [ 'sett', 120, 55.9476, - 3.1955, 55.9478, - 3.1925 ], [ 'sett', 120, 55.9560, - 3.2030, 55.9550, - 3.2060 ] ] },	// the Royal Mile, the Grassmarket, the New Town
+	dublin: { lamp: 'lamp_cobra', areas: [ { in: [ 53.3360, - 6.2700, 53.3530, - 6.2480 ], lamp: 'lamp_paris' } ], laid: [ [ 'sett', 130, 53.3455, - 6.2660, 53.3454, - 6.2620 ], [ 'sett', 90, 53.3445, - 6.2570, 53.3440, - 6.2590 ], [ 'flag', 20, 53.3435, - 6.2595, 53.3405, - 6.2610 ] ] },	// Temple Bar, Trinity's front square, Grafton Street
+	krakow: { lamp: 'lamp_paris', laid: [ [ 'flag', 130, 50.0617, 19.9373, 50.0616, 19.9376 ], [ 'granite', 330, 50.0640, 19.9390, 50.0575, 19.9375 ] ] },	// the great square, and round it
+	warsaw: { lamp: 'lamp_three', areas: [ { in: [ 52.2380, 21.0050, 52.2530, 21.0180 ], lamp: 'lamp_paris' } ], laid: [ [ 'granite', 260, 52.2497, 21.0122, 52.2475, 21.0140 ], [ 'flag', 30, 52.2470, 21.0135, 52.2400, 21.0170 ] ] },	// the old town, the Krakowskie Przedmiescie
+	porto: { lamp: 'lamp_paris', laid: [ [ 'granite', 620, 41.1460, - 8.6130, 41.1410, - 8.6130 ], [ 'calcada walks', 2600, 41.1500, - 8.6150, 41.1430, - 8.6150 ] ] },
+	seville: { lamp: 'lamp_paris', along: [ { line: [ 37.3905, - 5.9945, 37.3850, - 5.9935, 37.3815, - 5.9930 ], reach: 40, lamp: 'lamp_paris_grand' } ], laid: [ [ 'flag', 24, 37.3905, - 5.9945, 37.3850, - 5.9935, 37.3815, - 5.9930 ], [ 'granite', 230, 37.3870, - 5.9900, 37.3850, - 5.9890 ] ] },	// the Avenida de la Constitucion, Santa Cruz
+	pisa: { lamp: 'lamp_paris', laid: [ [ 'flag', 420, 43.7190, 10.4010, 43.7165, 10.4015 ] ] },
+	moscow: {
+		lamp: 'lamp_three', areas: [ { in: [ 55.7500, 37.6120, 55.7580, 37.6300 ], lamp: 'lamp_paris_grand' } ],	// round the Kremlin
+		laid: [ [ 'granite', 75, 55.7552, 37.6185, 55.7525, 37.6225 ], [ 'flag', 26, 55.7560, 37.6200, 55.7590, 37.6250 ] ],	// Red Square, the Nikolskaya
+	},
+	petersburg: {
+		lamp: 'lamp_paris', along: [ { line: [ 59.9365, 30.3130, 59.9355, 30.3260, 59.9325, 30.3480 ], reach: 40, lamp: 'lamp_paris_grand' }, { line: [ 59.9390, 30.3150, 59.9385, 30.3165 ], reach: 130, lamp: 'lamp_paris_grand' } ],	// the Nevsky, Palace Square
+		laid: [ [ 'granite', 150, 59.9392, 30.3150, 59.9388, 30.3165 ], [ 'flag walks', 2600, 59.9400, 30.3050, 59.9330, 30.3350 ] ],
+	},
 	// Spain's: Barcelona's grey tiles with a flower in each and the great lamps of the Passeig de Gracia, Madrid's granite.
 	iberia: {
 		areas: [

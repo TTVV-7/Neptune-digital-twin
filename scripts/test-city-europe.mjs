@@ -15,26 +15,42 @@ const { deckLevel, ICON_PLACES } = await import( '../src/drive-app/city/icon-pla
 const { TOPS } = await import( '../src/drive-app/city/lamp-posts.js' );
 const { KINDS, kindOf } = await import( '../src/drive-app/city/laid-streets.js' );
 const { narrowWaters, shoreFromRings, withNarrows } = await import( '../src/drive-app/city/shore-line.js' );
-const { builtUp } = await import( '../src/drive-app/city/pavement.js' );
+const { builtUp, planCrossings, streetField } = await import( '../src/drive-app/city/pavement.js' );
 const { carless, regionAt, REGIONS, regionStyles } = await import( '../src/drive-app/city/regions.js' );
+const { regionOf, tongueOf } = await import( '../src/drive-app/city/shop-fronts.js' );
 const { CHARACTER, characterOf } = await import( '../src/drive-app/city/street-character.js' );
 
 // Each city: its middle, its region, its landmarks.
 const CITIES = {
 	Amsterdam: [ 52.3702, 4.8952, 'amsterdam', [ 'amsterdam-centraal', 'dam-palace', 'magere-brug', 'rijksmuseum', 'westerkerk' ] ],
 	Prague: [ 50.0875, 14.4213, 'prague', [ 'charles-bridge-tower', 'dancing-house', 'prague-clock', 'st-vitus', 'tyn-church' ] ],
-	Budapest: [ 47.4979, 19.0402, 'budapest', [ 'budapest-parliament', 'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'st-stephens-basilica' ] ],
-	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera' ] ],
+	Budapest: [ 47.4979, 19.0402, 'budapest', [ 'budapest-parliament', 'chain-bridge', 'elisabeth-bridge', 'liberty-bridge', 'st-stephens-basilica', 'matthias-church', 'fishermans-bastion' ] ],
+	Vienna: [ 48.2084, 16.3725, 'vienna', [ 'karlskirche', 'riesenrad', 'stephansdom', 'vienna-opera', 'wien-rathaus' ] ],
 	Berlin: [ 52.5170, 13.3889, 'berlin', [ 'berlin-tv-tower', 'berliner-dom', 'brandenburg-gate', 'oberbaum-bridge', 'reichstag', 'siegessaeule' ] ],
 	Florence: [ 43.7698, 11.2556, 'florence', [ 'florence-duomo', 'giottos-campanile', 'ponte-vecchio' ] ],
 	Venice: [ 45.4343, 12.3388, 'venice', [ 'doges-palace', 'rialto', 'salute', 'san-marco' ] ],
 	Barcelona: [ 41.3870, 2.1701, 'iberia', [ 'arc-de-triomf', 'casa-batllo', 'casa-mila', 'columbus-monument', 'sagrada-familia', 'torre-glories' ] ],
-	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'palacio-real', 'puerta-de-alcala' ] ],
+	Madrid: [ 40.4168, - 3.7038, 'iberia', [ 'metropolis-madrid', 'palacio-real', 'puerta-de-alcala', 'cibeles' ] ],
 	Lisbon: [ 38.7101, - 9.1366, 'med', [ 'rua-augusta-arch', 'santa-justa-lift' ] ],
 	Milan: [ 45.4642, 9.1900, 'milan', [ 'milan-duomo' ] ],
 	Monaco: [ 43.7396, 7.4272, 'riviera', [ 'monte-carlo-casino' ] ],
 	Istanbul: [ 41.0082, 28.9784, null, [ 'blue-mosque', 'galata-tower', 'hagia-sophia' ] ],
 	Athens: [ 37.9755, 23.7348, 'aegean', [ 'parthenon' ] ],
+	Cologne: [ 50.9400, 6.9580, 'cologne', [ 'cologne-cathedral' ] ],
+	Munich: [ 48.1374, 11.5755, 'munich', [ 'frauenkirche', 'munich-rathaus' ] ],
+	Hamburg: [ 53.5503, 9.9930, 'hamburg', [ 'elbphilharmonie', 'hamburg-rathaus', 'st-michaelis' ] ],
+	Brussels: [ 50.8467, 4.3525, 'brussels', [ 'brussels-cathedral', 'brussels-town-hall', 'guild-houses' ] ],
+	Copenhagen: [ 55.6761, 12.5700, 'copenhagen', [ 'copenhagen-city-hall', 'rosenborg', 'marmorkirken', 'christiansborg' ] ],
+	Stockholm: [ 59.3251, 18.0711, 'stockholm', [ 'stockholm-city-hall', 'stockholm-palace' ] ],
+	Edinburgh: [ 55.9521, - 3.1900, 'edinburgh', [ 'balmoral', 'scott-monument', 'st-giles', 'edinburgh-castle' ] ],
+	Dublin: [ 53.3478, - 6.2597, 'dublin', [ 'custom-house', 'four-courts', 'dublin-spire', 'dublin-gpo', 'beckett-bridge' ] ],
+	Krakow: [ 50.0617, 19.9373, 'krakow', [ 'cloth-hall', 'krakow-tower', 'wawel', 'st-marys-krakow' ] ],
+	Warsaw: [ 52.2297, 21.0122, 'warsaw', [ 'palace-of-culture', 'warsaw-castle', 'sigismund-column' ] ],
+	Porto: [ 41.1455, - 8.6109, 'porto', [ 'clerigos', 'dom-luis-bridge' ] ],
+	Seville: [ 37.3858, - 5.9930, 'seville', [ 'plaza-de-espana', 'seville-cathedral', 'torre-del-oro' ] ],
+	Pisa: [ 43.7228, 10.3966, 'pisa', [ 'pisa-baptistery', 'pisa-cathedral' ] ],
+	Moscow: [ 55.7539, 37.6208, 'moscow', [ 'christ-the-saviour', 'gum', 'historical-museum', 'kremlin-wall', 'spasskaya-tower', 'st-basils' ] ],
+	Petersburg: [ 59.9386, 30.3141, 'petersburg', [ 'saviour-on-blood', 'st-isaacs', 'winter-palace', 'admiralty', 'kazan-cathedral', 'peter-and-paul' ] ],
 };
 
 test( 'every landmark has its model, light enough to load, in its own city', () => {
@@ -71,6 +87,8 @@ test( 'a famous bridge\'s road goes from the height of one bank to the other\'s,
 		assert.ok( deck[ 1 ] >= Math.max( deck[ 3 ], deck[ 4 ] ) - 0.01, id );
 
 	}
+	// (Porto's has a second road over the first, clear of it and past both its ends.)
+	for ( const { id, deck, upper } of ICON_PLACES ) if ( upper ) assert.ok( upper[ 2 ] > deck[ 1 ] + 6 && upper[ 0 ] < - deck[ 0 ] && upper[ 1 ] > deck[ 0 ], id );
 
 } );
 
@@ -184,5 +202,26 @@ test( 'a canal narrower than the ground\'s squares is water all the way along, a
 
 	// A wide one it leaves as it is.
 	assert.equal( narrowWaters( [ [ [ [ - 100, - 20 ], [ 100, - 20 ], [ 100, 20 ], [ - 100, 20 ] ], [] ] ], grid ).size, 0 );
+
+} );
+
+test( 'where two streets run together there\'s one crosswalk, not two through each other; two sides of an avenue have one each', () => {
+
+	const painted = beside => {
+
+		const roads = [ [ [ 0, - 800, 0, 800 ], 12, 'major' ], [ beside, 10, 'major' ] ], city = { origin: [ 40.4188, - 3.6975 ], roads, props: {}, crosswalks: [ [ - 150, 0, 300, 0 ] ] };
+		return planCrossings( city, streetField( roads, () => 0 ), { town: null, sample: () => 0 } ).crossings.filter( c => c[ 5 ] !== 3 ).length;
+
+	};
+	assert.equal( painted( [ 20, - 800, 40, 800 ] ), 1 );
+	assert.equal( painted( [ 170, - 800, 170, 800 ] ), 2 );
+
+} );
+
+test( 'a made-up shop\'s sign is in its own country\'s language', () => {
+
+	const tongues = { de: [ [ 50.94, 6.96 ], [ 48.2, 16.37 ], [ 52.5, 13.4 ], [ 48.14, 11.58 ] ], fr: [ [ 48.86, 2.35 ], [ 50.85, 4.35 ] ], it: [ [ 43.7, 10.4 ] ], es: [ [ 40.4, - 3.7 ], [ 37.38, - 5.99 ] ], pt: [ [ 38.71, - 9.14 ], [ 41.14, - 8.61 ] ], cz: [ [ 50.09, 14.41 ] ], hu: [ [ 47.5, 19.04 ] ], nl: [ [ 52.37, 4.89 ] ], da: [ [ 55.68, 12.57 ] ], sv: [ [ 59.33, 18.06 ] ], pl: [ [ 52.23, 21.01 ], [ 50.06, 19.94 ] ], ru: [ [ 55.75, 37.62 ], [ 59.94, 30.31 ] ], el: [ [ 37.97, 23.73 ] ], tr: [ [ 41.01, 28.98 ] ] };
+	for ( const [ tongue, spots ] of Object.entries( tongues ) ) for ( const spot of spots ) assert.equal( tongueOf( spot ) ?? regionOf( spot ), tongue, `${ tongue } at ${ spot }` );
+	assert.equal( tongueOf( [ 50.45, 30.52 ] ), null, 'Kyiv\'s are not in Russian' );
 
 } );

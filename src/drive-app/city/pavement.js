@@ -215,7 +215,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'custom-house': 95, 'elbphilharmonie': 80, 'st-basils': 95, 'stockholm-city-hall': 80, 'stockholm-palace': 120, 'winter-palace': [ 150, 60, 0 ] };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -478,7 +478,7 @@ export function planCrossings( city, field, built ) {
 	const signals = city.props?.signal ?? [], lit = new Set();
 	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
 	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
-	const taken = new Map();
+	const taken = new Map(), near = new Map();
 	const add = ( road, d, busy, style = null ) => {
 
 		const [ line, width ] = roads[ road ], run = lines[ road ], list = taken.get( road ) ?? [];
@@ -489,7 +489,18 @@ export function planCrossings( city, field, built ) {
 		const h = Math.atan2( line[ k * 2 + 2 ] - line[ k * 2 ], line[ k * 2 + 3 ] - line[ k * 2 + 1 ] );
 		list.push( d );
 		taken.set( road, list );
-		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, style ?? ( busy ? 1 : 0 ), road, d ] );
+		// (Two streets run together there, and the other's is painted already: one set of bars, not two through each other.)
+		const cell = `${ Math.floor( x / 160 ) },${ Math.floor( y / 160 ) }`, ux = Math.sin( h ), uy = Math.cos( h );
+		let twice = false;
+		for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) for ( const o of near.get( `${ Math.floor( x / 160 ) + dx },${ Math.floor( y / 160 ) + dy }` ) ?? [] ) {
+
+			const ex = ( o.x - x ) / 10, ey = ( o.y - y ) / 10;
+			if ( Math.abs( ux * o.ux + uy * o.uy ) > 0.8 && Math.abs( ex * ux + ey * uy ) < 4.5 && Math.abs( ex * uy - ey * ux ) < ( width + o.width ) * 0.3 ) twice = true;
+
+		}
+
+		if ( ! twice && style !== 3 ) { if ( ! near.has( cell ) ) near.set( cell, [] ); near.get( cell ).push( { x, y, ux, uy, width } ); }
+		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, twice ? 3 : style ?? ( busy ? 1 : 0 ), road, d ] );
 		return true;
 
 	};

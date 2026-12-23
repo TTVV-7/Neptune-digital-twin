@@ -38,6 +38,9 @@ const KNOWN = [
 	[ /ponte alle grazie/i, { arches: 4, stone: 0xb9ab94, plain: true } ],
 	[ /schlo[sß]+br[uü]cke/i, { arches: 3, stone: 0xb89f86, rail: 0x2c3a35, saints: 4, white: true } ],
 	[ /margit h[ií]d/i, { arches: 6, iron: 0xc9b56a, stone: 0xcfc4ac } ],
+	[ /hohenzollernbr/i, { arches: 3, iron: 0x5f7d6b, stone: 0xb7ab92 } ],
+	[ /o'connell bridge/i, { arches: 3, stone: 0xb0ab9e } ],
+	[ /(annunciation|anichkov|аничков|благовещенск)/i, { arches: 3, stone: 0x9a7f78, rail: 0x1c2422 } ],
 	[ /blauwbrug/i, { arches: 3, stone: 0xb7a98f, rail: 0x3f5f7a } ],
 	[ /pont (de )?bir|pont de grenelle|pont mirabeau/i, { arches: 3, iron: 0x7d9480, stone: PARIS } ],
 ];
@@ -48,6 +51,8 @@ const STYLES = {
 	paris: { stone: PARIS }, rome: { stone: TRAVERTINE }, prague: { stone: 0xb0a48c }, florence: { stone: PIETRA, wall: true }, vienna: { stone: 0xc6bba4, plain: true }, budapest: { stone: 0xcfc4ac }, berlin: { stone: 0xb39a80, rail: 0x2c3a35, bay: 17 },
 	// (Amsterdam's: brown brick with a ring of pale stone round the arch, an iron railing; Venice's: brick and white stone.)
 	amsterdam: { stone: 0x7a5446, ring: 0xcdbf9f, cope: 0xc3b799, rail: 0x1e2a27, floor: 0x7d5a4a, bay: 9, thick: 0.62 }, venice: { stone: 0xab7560, ring: MARBLE, cope: MARBLE, floor: 0x9d978b, bay: 16, thick: 0.6 },
+	hamburg: { stone: 0x8a4f3c, ring: 0xc2b59b, cope: 0xb7ab92, bay: 16 }, copenhagen: { stone: 0x9a938a, rail: 0x26332f, bay: 14 }, stockholm: { stone: 0xa0978b, rail: 0x2c3a35, bay: 17 }, dublin: { stone: 0xaaa598, bay: 15 }, munich: { stone: 0xbfb296 },
+	pisa: { stone: PIETRA, wall: true }, moscow: { stone: 0xa79d90, rail: 0x2c3230 }, petersburg: { stone: 0x9d8f86, rail: 0x1c2422, bay: 18 }, edinburgh: { stone: 0x8f836f }, porto: { stone: 0x9a9284 },
 };
 const known = ( name, region ) => ( { ...STYLES[ region ], ...KNOWN.find( ( [ test ] ) => test.test( name ) )?.[ 1 ] } );
 
