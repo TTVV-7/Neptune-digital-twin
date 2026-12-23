@@ -117,7 +117,7 @@ const count = {};
 for ( const b of [ ...kept, ...rest, ...more_, ...infill_ ] ) count[ styles[ b[ 4 ] ] ] = ( count[ styles[ b[ 4 ] ] ] ?? 0 ) + 1;
 console.log( `${ styles.length } styles: ${ Object.entries( count ).sort( ( a, b ) => b[ 1 ] - a[ 1 ] ).map( e => e.join( ' ' ) ).join( ', ' ) }` );
 const credit = LOOKS_CREDIT[ REGION ];
-const out = { ...city, region: REGION, credit: city.credit.includes( credit ) ? city.credit : city.credit + credit, styles, buildings: [ ...kept, ...rest ] };
+const out = { ...city, region: REGION, credit: city.credit.replace( / · Buildings: contains .*$/, '' ) + credit, styles, buildings: [ ...kept, ...rest ] };
 for ( const [ name, data ] of [ [ 'vancouver.json', out ], [ 'vancouver.more.json', more_ ], [ 'vancouver.infill.json', infill_ ] ] ) {
 
 	const text = JSON.stringify( data );

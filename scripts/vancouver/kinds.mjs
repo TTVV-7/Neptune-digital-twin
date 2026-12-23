@@ -52,4 +52,18 @@ export default [
 	{ name: 'works', look: { homes: false, ...all( [ 'industrial', 'concrete_office', 'shopfront', 'industrial', 'metal_panel' ] ), ...high( POINT ), roof: {}, paint: { industrial: [ '#b9bdbd', '#d0cdc4', '#8f9ba0', '#c9c1ae', '#a3aaa6' ], concrete_office: [ '#cfc9bd', '#bdb7ab', '#d9d5cc' ], shopfront: [ '#cbc4b6', '#b8b2a6' ] } } },
 	// Chinatown: narrow brick, recessed balconies, painted.
 	{ name: 'chinatown', look: { homes: false, ...all( [ 'brick_red', 'brick_brown', 'loft', 'shopfront' ] ), ...high( POINT ), roof: {}, paint: { brick_red: [ '#8e3f34', '#a04a3a', '#b0644a' ], brick_brown: [ '#a07a5a', '#8b6552', '#c4a27e' ], loft: [ '#c9a27e', '#b8765a', '#7f9a86', '#d8c08a' ], shopfront: [ '#c9b08a', '#b04a3a', '#d8cdb8', '#6f8f7f' ] } } },
+	// The North Shore's houses (shore.py), under tall firs: before 1962, low stucco and siding bungalows.
+	{ name: 'shore-bungalow', look: homes( [ 'house_siding', 'house_stucco', 'house_siding', 'house_stucco' ], [ 10, 'gabled', 0.4, [ ...BROWN, ...DARK, '#4d5a52' ] ], {
+		house_siding: [ '#dcd8cd', '#c9c2b2', '#8f9c98', '#a89a84', '#6e7a80', '#b7ad98', '#e6e3da', '#7f8b7c' ], house_stucco: [ '#e6e1d5', '#d3cec2', '#cfd2cb', '#e2d8c4' ] } ) },
+	// 1962 to 1985: long low cedar houses on the slope, stained brown and grey, wide eaves.
+	{ name: 'shore-cedar', look: homes( [ 'house_siding', 'house_shingle', 'house_siding', 'house_siding' ], [ 10, 'gabled', 0.3, [ '#5a5651', '#4a4d50', '#63564b', '#55504a' ] ], {
+		house_siding: [ '#7a6a58', '#8a7a66', '#6b5a48', '#5f6a63', '#8c5f48', '#7d7468', '#a08c70', '#59685f', '#6d6257' ], house_shingle: [ '#7a6350', '#6b5a48', '#8a7159', '#76685a' ] } ) },
+	// 1986 to 2008: big hipped houses in cream stucco, stone and shingle.
+	{ name: 'shore-big', look: homes( [ 'house_stucco', 'house_shingle', 'house_siding', 'house_stucco' ], [ 9, 'hipped', 0.55, [ '#4a4d50', '#5a5651', '#6a5a4c', '#55585a' ] ], {
+		house_stucco: [ '#e2d9c8', '#ddd2c0', '#e9e4d8', '#cfc6b6', '#d6cfc4' ], house_shingle: [ '#8a7a66', '#6f7470', '#7a6350', '#94866f' ], house_siding: [ '#b9b2a0', '#8f9a94', '#c9c2b0', '#77705f' ] } ) },
+	// Since: flat roofs, white and charcoal, wood and glass.
+	{ name: 'shore-modern', look: homes( [ 'house_stucco', 'house_siding', 'metal_panel', 'house_siding' ], [ 10, 'gabled', 0.5, [ '#3f4347', '#4a4d50', '#55585a' ] ], {
+		house_stucco: [ '#efeee9', '#e2e0da', '#c9c7c0', '#6f7275' ], house_siding: [ '#4a4f53', '#8a6a4e', '#3f4448', '#a5805e', '#6b7074', '#e6e4de' ], metal_panel: [ '#53585b', '#e4e2dc', '#7a5f48', '#3c4144' ] } ) },
+	// Rows of townhouses among the trees, 1965 to 2000: cedar and stucco.
+	{ name: 'shore-rows', look: { homes: false, ...all( [ 'house_siding', 'lowrise_wood', 'house_shingle', 'stucco_apartments' ] ), house: [ 'house_siding', 'house_shingle' ], roof: { low: [ 8, 'gabled', 0.4, [ '#5a5651', '#63564b', '#4a4d50' ] ], house: [ 8, 'gabled', 0.4, [ '#5a5651', '#63564b', '#4a4d50' ] ] }, paint: { house_siding: [ '#7a6a58', '#8a7a66', '#6e7a80', '#a89a84', '#8c5f48' ], house_shingle: [ '#7a6350', '#6b5a48' ], lowrise_wood: [ '#8a7560', '#a8917a', '#6f7f7a', '#b9a58a' ], stucco_apartments: [ '#dccdb8', '#d5cbb9', '#c9c2b4' ] } } },
 ];
