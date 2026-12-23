@@ -1,3 +1,4 @@
+import { hangPlates } from './name-plates.js';
 import { hash } from './new-york-plan.js';
 
 // Where London's own street things go (london-kit.js is what they look like, new-york-kerb.js stands them there). Where the
@@ -51,31 +52,7 @@ export function* planLondon( { city, net, corners, rules, lists, listed, put, st
 		const main = one.edge.width >= two.edge.width ? one : two, cross = main === one ? two : one, avenue = main.edge.width >= 9.5, r = k => hash( corner.seed, k ), at = { ...corner, sides: [ one, two ], junction };
 		if ( few( lists.bins ) && r( 2 ) < rules.bins * ( avenue ? 1 : 0.4 ) ) stand( 'litter', at, main, [ 4.6, 5.8, 7.2 ], 0.7, 0.4, { room: 1.5 } );
 		// The names, on the wall by the corner: one for each street, on one corner of the crossing or two.
-		for ( const [ i, side ] of [ one, two ].entries() ) {
-
-			const said = named( side.edge.road );
-			if ( ! said || r( 21 + i ) > rules.plates ) continue;
-			for ( const far of [ 3.2, 5, 7.5, 10 ] ) {
-
-				// (Straight in from the kerb to the first wall, if there's one near.)
-				const x = corner.e + side.way[ 0 ] * far, y = corner.n + side.way[ 1 ] * far;
-				let d = 0.6;
-				while ( d < 6 && ! built( x + side.out[ 0 ] * d, y + side.out[ 1 ] * d, null, 0 ) ) d += 0.2;
-				if ( d >= 6 || d < 1 ) continue;
-				for ( let k = 0; k < 6; k ++ ) if ( built( x + side.out[ 0 ] * ( d - 0.04 ), y + side.out[ 1 ] * ( d - 0.04 ), null, 0 ) ) d -= 0.04;
-				// (Square to it: the wall's as far a step along.)
-				if ( [ - 0.7, 0.7 ].some( s => built( x + side.way[ 0 ] * s + side.out[ 0 ] * ( d - 0.12 ), y + side.way[ 1 ] * s + side.out[ 1 ] * ( d - 0.12 ), null, 0 ) || ! built( x + side.way[ 0 ] * s + side.out[ 0 ] * ( d + 0.12 ), y + side.way[ 1 ] * s + side.out[ 1 ] * ( d + 0.12 ), null, 0 ) ) ) continue;
-				const e = x + side.out[ 0 ] * ( d - 0.22 ), n = y + side.out[ 1 ] * ( d - 0.22 ), key = `${ said } ${ Math.round( e / 14 ) },${ Math.round( n / 14 ) }`;
-				if ( plates.has( key ) ) break;
-				plates.add( key );
-				// (Over a shop's own sign and awning, where there's a shop.)
-				put( `plate:${ said }:${ part( e, n ) }`, e, n, Math.atan2( - side.out[ 0 ], - side.out[ 1 ] ), 0, { up: shop?.( e, n ) ? 4.7 : 2.75, fixed: true } );
-				break;
-
-			}
-
-		}
-
+		hangPlates( { corner, sides: [ one, two ], share: i => r( 21 + i ) > rules.plates, kind: 'plate', done: plates, part, named, built, put, shop } );
 		if ( ! avenue ) continue;
 		if ( r( 11 ) < rules.phones ) stand( r( 12 ) < 0.42 ? 'redboxes' : 'redbox', at, r( 14 ) < 0.6 ? main : cross, [ 8, 10, 12.5, 15 ], 1.05, 1.2, { room: 2.6 } );
 		else if ( few( lists.post ) && r( 13 ) < rules.post ) stand( 'postbox', at, main, [ 6.5, 8, 10 ], 0.75, 0.45, { room: 1.7 } );

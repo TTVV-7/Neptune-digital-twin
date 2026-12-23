@@ -6,7 +6,7 @@ import { existsSync, statSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { groundHeight } from '../src/drive-app/city/build.js';
-import { ICON_PLACES, iconsIn, inView, partOf, standOf, viewOf } from '../src/drive-app/city/icon-places.js';
+import { ICON_PLACES, iconsIn, inView, partOf, standOf, throughArch, viewOf } from '../src/drive-app/city/icon-places.js';
 import { shoreline, toTheWall } from '../src/drive-app/city/shore.js';
 
 const PARIS = [ 'notre-dame', 'sacre-coeur', 'opera-garnier', 'louvre-pyramid', 'vendome-column', 'luxor-obelisk', 'july-column', 'paris-pantheon', 'invalides-dome', 'madeleine', 'grand-palais' ];
@@ -102,5 +102,15 @@ test( 'the city is level to the river\'s wall, and the wall goes straight down',
 	const line = [];
 	for ( let i = 0; i < shore.position.length; i += 3 ) if ( Math.abs( - shore.position[ i ] + 24 ) < 0.2 ) line.push( shore.position[ i + 1 ] );
 	assert.ok( Math.abs( Math.max( ...line ) - 5 ) < 1e-4 && Math.min( ...line ) < - 2, `from ${ Math.max( ...line ) } to ${ Math.min( ...line ) }` );
+
+} );
+
+test( 'a path through an arch stays on the ground, and one that dives under a square goes down', () => {
+
+	const arch = ICON_PLACES.find( i => i.id === 'arc-du-carrousel' ), a = arch.heading * Math.PI / 180;
+	const own = ( x, z ) => [ x * Math.sin( a ) + z * Math.cos( a ), x * Math.cos( a ) - z * Math.sin( a ) ];
+	for ( const z of [ - 6, 0, 6 ] ) assert.ok( throughArch( arch, [ own( - 5, z ), own( 5, z ) ] ), `the arch at ${ z }` );
+	assert.ok( ! throughArch( arch, [ own( - 5, 0 ), own( 60, 0 ) ] ) );
+	assert.ok( ! throughArch( { id: 'one with no box of its own' }, [ [ 0, 0 ], [ 1, 1 ] ] ) );
 
 } );
