@@ -14,6 +14,7 @@ const { buildCity } = await import( '../src/drive-app/city/build.js' );
 const { deckLevel, ICON_PLACES } = await import( '../src/drive-app/city/icon-places.js' );
 const { TOPS } = await import( '../src/drive-app/city/lamp-posts.js' );
 const { KINDS, kindOf } = await import( '../src/drive-app/city/laid-streets.js' );
+const { narrowWaters, shoreFromRings, withNarrows } = await import( '../src/drive-app/city/shore-line.js' );
 const { builtUp } = await import( '../src/drive-app/city/pavement.js' );
 const { carless, regionAt, REGIONS, regionStyles } = await import( '../src/drive-app/city/regions.js' );
 const { CHARACTER, characterOf } = await import( '../src/drive-app/city/street-character.js' );
@@ -159,5 +160,29 @@ test( 'a palace\'s parade ground is paved, and the garden behind it isn\'t', () 
 	// (Most are paved all round.)
 	const paris = town( 'arc-de-triomphe', 30 );
 	assert.ok( [ [ 70, 0 ], [ - 70, 0 ], [ 0, 70 ], [ 0, - 70 ] ].every( q => paris( ...q ) === 1 ) );
+
+} );
+
+test( 'a canal narrower than the ground\'s squares is water all the way along, and leaves the street beside it dry', () => {
+
+	const grid = { columns: 41, rows: 41, spacing: 10, half: 200 };
+	for ( const turn of [ 0, 0.3, 0.785, 1.2 ] ) for ( const wide of [ 4, 7 ] ) {
+
+		// A straight one across the square, 5 m off the middle, and a street along its left bank.
+		const own = ( s, z ) => [ s * Math.cos( turn ) - z * Math.sin( turn ), s * Math.sin( turn ) + z * Math.cos( turn ) ], ring = [ own( - 150, 5 ), own( 150, 5 ), own( 150, 5 + wide ), own( - 150, 5 + wide ) ];
+		const street = [ [ own( - 150, 5 + wide + 1.7 ), own( 150, 5 + wide + 1.7 ) ], 3 ], narrows = narrowWaters( [ [ ring, [] ] ], grid, { streets: [ street ] } );
+		const depth = q => { const c = ( q[ 0 ] + 200 ) / 10, r = ( 200 - q[ 1 ] ) / 10, i = Math.floor( r ) * 41 + Math.floor( c ), at = k => narrows.get( k ) ?? - 10, fc = c % 1, fr = r % 1; return ( at( i ) * ( 1 - fc ) + at( i + 1 ) * fc ) * ( 1 - fr ) + ( at( i + 41 ) * ( 1 - fc ) + at( i + 42 ) * fc ) * fr; };
+		let broken = 0, wetted = 0;
+		for ( let s = - 140; s <= 140; s += 2 ) { if ( ! [ - 4, - 3, - 2, - 1, 0, 1, 2 ].some( z => depth( own( s, 5 + wide / 2 + z ) ) > 0 ) ) broken ++; if ( depth( own( s, 5 + wide + 1.7 ) ) > 0 ) wetted ++; }
+		assert.ok( broken <= 2, `${ wide } m wide at ${ turn }: broken ${ broken } times` );
+		assert.ok( wetted < 25, `${ wide } m wide at ${ turn }: the street's under water for ${ wetted * 2 } of 280 m` );
+		// Told the way the shore's told: each point's distance once, never nothing.
+		const list = withNarrows( shoreFromRings( [ ring ], grid ), narrows, i => narrows.get( i ) > 0, new Set( [ ...narrows ].filter( q => q[ 1 ] > 0 ).map( q => q[ 0 ] ) ) );
+		assert.ok( list.length % 2 === 0 && list.every( Number.isFinite ) && new Set( list.filter( ( _, i ) => i % 2 === 0 ) ).size === list.length / 2 );
+
+	}
+
+	// A wide one it leaves as it is.
+	assert.equal( narrowWaters( [ [ [ [ - 100, - 20 ], [ 100, - 20 ], [ 100, 20 ], [ - 100, 20 ] ], [] ] ], grid ).size, 0 );
 
 } );
