@@ -47,7 +47,7 @@ function maker() {
 
 				};
 				worker.onerror = event => none( event.message );
-				worker.postMessage( { page: { touch: TOUCH } } );
+				worker.postMessage( { page: { touch: TOUCH, noLand: /[?&]land=0/.test( globalThis.location?.search ?? '' ) } } );
 
 			} catch { dead = true; worker = null; }
 

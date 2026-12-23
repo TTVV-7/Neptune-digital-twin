@@ -1,3 +1,4 @@
+import { UNKNOWN, canopyTrees } from './land-cover.js';
 import { inView, inYard } from './icon-places.js';
 import { streetImpacts } from './impacts.js';
 import { smashing } from './smash.js';
@@ -180,6 +181,8 @@ export async function loadTrees( cityFile ) {
 const TREE = [ [ 'maple', 9.8 ], [ 'cherry', 7.7 ], [ 'cedar', 23.9 ], [ 'fir', 32.3 ] ];
 const TALL = { ...Object.fromEntries( TREE ), linden: 9.8, plane: 9.8, palm: PALM_HEIGHT, jacaranda: 9 };
 for ( const [ name, v ] of Object.entries( VARIANTS ) ) TALL[ name ] = TALL[ v.from ] * v.tall;
+// The highest (m) the kinds that never grow tall do, and the broadleaves whose models would be as wide as a house.
+const HIGHEST = { cherry: 9, olive: 8, jacaranda: 13, bonsai: 7, umbrella: 20, cypress: 20, palm: 20, coconut: 20, royal: 24, maple: 20, linden: 21, plane: 23, oak: 19, birch: 20, aspen: 20, zelkova: 22, ginkgo: 22, ashoka: 18, banyan: 20 };
 // A tree's scale by its kind where the map gives no height: a palm 9 to 20 m, the rest about their model's.
 const sized = ( kind, random ) => kind === 'palm' ? ( 9 + random() * 11 ) / PALM_HEIGHT : 0.75 + random() * 0.5;
 
@@ -751,18 +754,50 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 		crop: {},
 	};
 	const wild = names.map( name => WILD[ name ] ?? null );
+	// Where it's known how tall what grows there is (land-cover.js): trees where there are some and that tall, on any of these grounds and
+	// in the parks, and nowhere else. (A spot nobody's measured is planted as its kind is.)
+	const { canopy } = city.ground, stands = canopy && canopyTrees( city.ground, { forest: look.each.forest } );
+	// (Woods and scrub too low and thin to measure, an olive grove's or a young plantation's, have small ones.)
+	const LOW = { forest: { tall: 3.6, each: 220 }, scrub: { tall: 3.2, each: 520 } };
+	const treesAt = stands && ( i => stands( i ) ?? LOW[ names[ kinds[ i ] ] ] ?? null );
+	const measured = i => !! treesAt && canopy[ i ] !== UNKNOWN;
+	// (The country's trees are its look's own woods', not its parks'; the wide grass of the tropics has thorn trees, flat on top.)
+	const share = name => { let of = 0; for ( let i = 0; i < kinds.length; i += 5 ) if ( names[ kinds[ i ] ] === name ) of ++; return of * 5 / kinds.length; };
+	const savanna = !! treesAt && Math.abs( lat0 ) < 23.5 && share( 'meadow' ) + share( 'scrub' ) > 0.55;
+	const COUNTRY = savanna ? [ [ 'umbrella', 0.62 ], [ 'olive', 0.38 ] ] : look.forest, FROST = names.indexOf( 'frost' );
 	// No more of each than the computer draws well: thinned evenly over the whole place, so a big
 	// forest is a sparser one, not one that stops half way down.
 	const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 	const want = { tree: 0, shrub: 0, grass: 0, rock: 0 };
-	for ( let i = 0; i < kinds.length; i ++ ) { const w = wild[ kinds[ i ] ]; if ( w ) for ( const k in want ) if ( w[ k ] ) want[ k ] += spacing * spacing / w[ k ]; }
+	for ( let i = 0; i < kinds.length; i ++ ) { const w = wild[ kinds[ i ] ]; if ( w ) for ( const k in want ) if ( w[ k ] && ! ( k === 'tree' && measured( i ) ) ) want[ k ] += spacing * spacing / w[ k ]; if ( w && measured( i ) ) want.tree += spacing * spacing / ( treesAt( i )?.each ?? Infinity ); }
 	const most = given?.most ?? { tree: TOUCH ? 45000 : 110000, shrub: 50000, grass: 50000, rock: 14000 };
 	const thin = Object.fromEntries( Object.keys( want ).map( k => [ k, Math.min( given?.thin?.[ k ] ?? 1, most[ k ] / Math.max( 1, want[ k ] ) ) ] ) );
 	let count = 0;
 	for ( let r = 0; r < rows && count < 90000 + most.tree; r ++ ) for ( let c = 0; c < columns; c ++ ) {
 
 		const e0 = west + c * spacing, n0 = north - r * spacing;
-		const w = wild[ kinds[ r * columns + c ] ];
+		const i = r * columns + c, w = wild[ kinds[ i ] ];
+		if ( measured( i ) && ( w || kinds[ i ] === green && ! known( e0, n0 ) ) ) {
+
+			const stand = treesAt( i );
+			if ( stand ) for ( let each = spacing * spacing / stand.each * ( w ? thin.tree : 1 ); each > 0; each -- ) {
+
+				if ( each < 1 && random() > each ) break;
+				const e = e0 + ( random() - 0.5 ) * spacing, n = n0 + ( random() - 0.5 ) * spacing, tall = Math.min( 45, stand.tall * ( 0.75 + random() * 0.35 ) );
+				if ( roadsNear( e, n, Math.min( CLEAR.tree, 1 + tall * 0.2 ) ) ) continue;
+				const mix = w ? kinds[ i ] === FROST ? w.mix : COUNTRY : inForest( e0, n0 ) ? look.forest : look.park;
+				// (No cherry or olive grows as high as an old plane: another kind there, or no higher than its own do.)
+				let kind = pickKind( mix, random() );
+				for ( let k = 0; k < 3 && tall > ( HIGHEST[ kind ] ?? 45 ); k ++ ) kind = pickKind( mix, random() );
+				put( kind, e, n, random() * 6.28, Math.min( tall, HIGHEST[ kind ] ?? 45 ) / ( TALL[ kind ] ?? 9 ), w ? !! w.forest : false );
+				count ++;
+				// (Bushes at a hedge's foot, or under a park's trees.)
+				if ( ! w?.shrub && random() < look.under ) { const a = random() * 6.28, d = 1.4 + random() * 2; if ( ! roadsNear( e + Math.cos( a ) * d, n + Math.sin( a ) * d, CLEAR.shrub ) ) put( 'shrub', e + Math.cos( a ) * d, n + Math.sin( a ) * d, random() * 6.28, 0.7 + random() * 0.7, false ); }
+
+			}
+			if ( ! w ) continue;
+
+		}
 		if ( w ) {
 
 			const some = ( what, fn ) => {
@@ -778,7 +813,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 				}
 
 			};
-			some( 'tree', ( e, n ) => {
+			if ( ! measured( i ) ) some( 'tree', ( e, n ) => {
 
 				const kind = pickKind( w.mix, random() );
 				const scale = CONES.has( kind ) ? ( w.forest ? 0.55 + random() * 0.55 : 0.42 + random() * 0.25 ) : kind === 'cedar' ? 0.7 + random() * 0.5 : kind === 'palm' ? sized( kind, random ) : 0.8 + random() * 0.6;
@@ -806,7 +841,7 @@ function parkTrees( city, at, roadsNear, random, put, look, given = null, known 
 			continue;
 
 		}
-		if ( kinds[ r * columns + c ] !== green || known( e0, n0 ) ) continue;
+		if ( kinds[ i ] !== green || known( e0, n0 ) ) continue;
 		const forest = inForest( e0, n0 );
 		let each = spacing * spacing / ( forest ? look.each.forest : look.each.park );
 		for ( ; each > 0; each -- ) {

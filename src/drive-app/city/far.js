@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, MeshStandardMaterial, ShaderChunk, Vector2 } from 'three';
 import { AIR_COLOUR, CLOSED } from './haze.js';
+import * as SPACE from './land-cover.js';
 
 // The country round a city: the real mountains, hills and shores (scripts/make-far.py, the
 // Copernicus DEM every 150 m) out to 30 km, so the skyline past the streets is the real one (for
@@ -31,8 +32,9 @@ const ELEVATION = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 // The same for a place built from the open map (place.js), worked out in the page: a few small
 // pictures of heights (Terrarium tiles, 100 to 200 m a point, a few hundred KB in all) round its
 // square, moved down as the square's nearest edge was, as the squares next to it are (outskirts.js).
-// data: place.js's city; decode: a picture's address to { width, data }. Null where there are none.
-export async function placeFar( data, { decode, reach = 30000, spacing = 200 } = {} ) {
+// data: place.js's city; decode: a picture's address to { width, data }; space: whether what grows there is
+// wanted too (land-cover.js, 60 KB or so). Null where there are none.
+export async function placeFar( data, { decode, space = false, reach = 30000, spacing = 200 } = {} ) {
 
 	const { ground } = data, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	if ( ! ground.moved || Math.abs( lat0 ) > 80 ) return null;
@@ -46,6 +48,8 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 
 	}
 
+	const columns = Math.round( 2 * reach / spacing ) + 1, rows = columns;
+	const seen = space ? SPACE.landCover( { columns, rows, latAt: r => latAt( reach - r * spacing ), lonAt: c => ( lonAt( - reach + c * spacing ) + 540 ) % 360 - 180 }, { detail: 16, canopy: false } ).catch( () => null ) : null;
 	await Promise.all( asks );
 	if ( ! pictures.size ) return null;
 	const point = ( px, py ) => {
@@ -89,7 +93,7 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 
 	above.sort( ( a, b ) => a - b );
 	const bump = Math.min( 40, Math.max( 0, above[ Math.floor( above.length * 0.9 ) ] ?? 0 ) );
-	const columns = Math.round( 2 * reach / spacing ) + 1, rows = columns, raw = new Float32Array( columns * rows );
+	const raw = new Float32Array( columns * rows );
 	for ( let r = 0; r < rows; r ++ ) for ( let c = 0; c < columns; c ++ ) raw[ r * columns + c ] = real( latAt( reach - r * spacing ), lonAt( - reach + c * spacing ) );
 	// (Here and there a picture has a needle standing in it: no spot is far above the third highest round it.)
 	const given = raw.slice(), round = new Float32Array( 8 );
@@ -120,10 +124,12 @@ export async function placeFar( data, { decode, reach = 30000, spacing = 200 } =
 
 	// How much of a city this is (0 to 1): the flat land round a big one is more of it, not meadows.
 	const town = Math.min( 1, Math.max( 0, ( data.buildings?.length ?? 0 ) / ( 4 * half * half / 1e6 ) / 350 - 0.3 ) );
-	return { columns, rows, spacing, west: - reach, north: reach, heights, town };
+	return { columns, rows, spacing, west: - reach, north: reach, heights, town, cover: ( await seen )?.cover };
 
 }
 
+// What's seen from space there (land-cover.js), by its colour from afar; woods and what isn't known as before.
+const COVERED = { [ SPACE.SHRUBS ]: 0x6a6d47, [ SPACE.GRASS ]: 0x6f7f4c, [ SPACE.CROPS ]: 0x8f8a55, [ SPACE.BUILT ]: 0x7d807b, [ SPACE.EARTH ]: 0x938470, [ SPACE.ICE ]: 0xf2f4f7, [ SPACE.WET ]: 0x4f6f7c, [ SPACE.REEDS ]: 0x57704f, [ SPACE.MOSS ]: 0x74775a };
 const FOREST = new Color( 0x2c3d30 ), ROCK = new Color( 0x6b6a66 ), SNOW = new Color( 0xf2f4f7 ), SHORE = new Color( 0x56664f ), TOWN = new Color( 0x7d807b );
 
 // The most squares it can stand aside for at once.
@@ -138,7 +144,10 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, 
 	const forest = ground?.forest || dry ? FOREST.clone().lerp( new Color( ground.forest ?? ground.yard ), Math.min( 0.9, dry * 1.1 ) ) : FOREST;
 	const shore = dry ? SHORE.clone().lerp( new Color( ground.yard ), 0.8 ) : SHORE;
 
-	const { columns, rows, spacing, west, north, heights, town = 0 } = far;
+	const { columns, rows, spacing, west, north, heights, town = 0, cover = null } = far;
+	const covered = new Map( Object.entries( COVERED ).map( ( [ k, hex ] ) => [ Number( k ), new Color( hex ) ] ) );
+	if ( ground?.meadow ) covered.get( SPACE.GRASS ).lerp( new Color( ground.meadow ), 0.6 );
+	if ( ground?.scrub ) covered.get( SPACE.SHRUBS ).lerp( new Color( ground.scrub ), 0.6 );
 	const position = new Float32Array( columns * rows * 3 );
 	const colour = new Float32Array( columns * rows * 3 );
 	const c = new Color();
@@ -151,8 +160,9 @@ export function buildFar( far, { haze = new Color( 0xdde8ef ), snowLine = 1050, 
 			const y = heights[ i ];
 			position.set( [ - ( west + col * spacing ), y, north - row * spacing ], i * 3 );
 			const slope = Math.hypot( h( col + 1, row ) - h( col - 1, row ), h( col, row + 1 ) - h( col, row - 1 ) ) / ( 2 * spacing );
-			c.copy( y < 40 ? shore : forest ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
-			if ( town ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
+			const on = cover?.[ i ], seen = covered.get( on );
+			c.copy( seen ?? ( on === SPACE.TREES || on === SPACE.MANGROVE ? forest : y < 40 ? shore : forest ) ).lerp( ROCK, Math.min( 1, Math.max( 0, ( slope - 0.6 ) * 1.5 ) ) );
+			if ( town && ! on ) c.lerp( TOWN, town * 0.75 * Math.max( 0, 1 - slope * 6 ) * Math.min( 1, Math.max( 0, ( 220 - y ) / 80 ) ) * Math.min( 1, Math.max( 0, ( 16000 - Math.hypot( west + col * spacing, north - row * spacing ) ) / 6000 ) ) );
 			// Snow above the snow line, thinner on cliffs.
 			c.lerp( SNOW, Math.min( 1, Math.max( 0, ( y - snowLine ) / 220 ) ) * ( 1 - Math.min( 0.6, Math.max( 0, slope - 0.9 ) ) ) );
 			colour.set( [ c.r, c.g, c.b ], i * 3 );
@@ -212,8 +222,8 @@ if ( distance( vFarPos.xz, cameraPosition.xz ) < asideSize.y ) for ( int i = 0; 
 	if ( max( from.x, from.y ) < asideSize.x ) discard;
 }
 {
-	// Forest: where it's green, a canopy of crowns and clearings rather than a smooth colour.
-	float forest = smoothstep( 0.0, 0.02, diffuseColor.g - diffuseColor.r );
+	// Forest: where it's a dark green, a canopy of crowns and clearings rather than a smooth colour.
+	float forest = smoothstep( 0.0, 0.02, diffuseColor.g - diffuseColor.r ) * ( 1.0 - smoothstep( 0.1, 0.17, diffuseColor.g ) );
 	float crowns = farNoise( vFarPos.xz / 14.0 ) * 0.55 + farNoise( vFarPos.xz / 90.0 ) * 0.45;
 	diffuseColor.rgb *= mix( 0.72 + 0.56 * farNoise( vFarPos.xz / 38.0 ), 0.62 + 0.7 * crowns, forest );
 }` )
@@ -233,7 +243,7 @@ if ( distance( vFarPos.xz, cameraPosition.xz ) < asideSize.y ) for ( int i = 0; 
 
 	};
 
-	material.customProgramCacheKey = () => `cityfar4${ airy }`;
+	material.customProgramCacheKey = () => `cityfar5${ airy }`;
 	const mesh = new Mesh( geometry, material );
 	mesh.name = 'far';
 	mesh.raycast = () => {};

@@ -2,7 +2,7 @@
 // streets and buildings shaped (build.js) and cut into squares (tiles.js), so the page can carry on: the
 // loading game while the first place is made, the drive while the squares next to it are. Asked by
 // square-maker.js:
-//   { page }                                  what the page is ({ touch }), before anything else
+//   { page }                                  what the page is ({ touch, noLand }), before anything else
 //   { id, open: { lat, lon, name, only } }    the place to open (`only`: as buildCity's)
 //   { id, shape: { city, look, exclude, extras, only } }   one whose map is made already: as buildCity takes them
 //   { id, beside: { lat, lon, half, dx, dy }, core }   the square dx east, dy north of the first's middle; core: the first one's
@@ -51,8 +51,8 @@ async function answer( { id, open, shape, beside, core, blocks } ) {
 		// (Its buildings are drawn from the first square's styles.)
 		openCityKit( core.kit );
 		const { made, buffers } = packSquare( await buildOutskirt( city, { look: core.look, bare: true } ) );
-		const { heights, kinds, moved } = city.ground;
-		self.postMessage( { id, city, made }, [ ...buffers, heights.buffer, kinds.buffer, moved.buffer ] );
+		const { heights, kinds, moved, canopy } = city.ground;
+		self.postMessage( { id, city, made }, [ ...buffers, heights.buffer, kinds.buffer, moved.buffer, ...( canopy ? [ canopy.buffer ] : [] ) ] );
 		return;
 
 	}
@@ -79,6 +79,8 @@ self.onmessage = ( { data } ) => {
 
 		// (A worker can't tell that it's on a phone, which the builders go by as they load.)
 		Object.defineProperty( self.navigator, 'maxTouchPoints', { value: data.page.touch } );
+		// (Nor what its page's address switches off: ?land=0, place.js.)
+		self.noLand = data.page.noLand;
 		// { up } once it's all here (square-maker.js gives up on one that never says so).
 		parts = Promise.all( [ import( './place.js' ), import( './build.js' ), import( './square-shapes.js' ), import( './looks.js' ), import( './skyline.js' ) ] ).then( all => Object.assign( {}, ...all ) );
 		parts.then( () => self.postMessage( { up: true } ), err => self.postMessage( { up: false, error: String( err?.message ?? err ) } ) );
