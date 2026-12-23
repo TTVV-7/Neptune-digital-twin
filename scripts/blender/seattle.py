@@ -448,6 +448,7 @@ def ballpark():
     k = Kit()
     brick, steel, pane = mat("sbp_brick", 0x8F4F3E, 0.9), mat("sbp_steel", 0x2F5A58, 0.6, 0.3), glass(0x33404A)
     con, roof, truss = mat("sbp_conc", 0xBAB3A4, 0.92), mat("sbp_roof", 0xE2E5E4, 0.6, 0.1), mat("sbp_truss", 0xD6DADB, 0.5, 0.4)
+    shade = mat("sbp_shade", 0x23292C, 0.9)
     grass, dirt, seat, white = mat("sbp_grass", 0x4F8F3C, 0.98), mat("sbp_dirt", 0xA8673F, 0.98), mat("sbp_seat", 0x2F6A5E, 0.85), mat("sbp_white", 0xF0F0EA, 0.8)
     out = [(-64, -60), (-40, -72), (54, -72), (64, -50), (64, 62), (40, 72), (-46, 72), (-64, 50)]
     home = (-28, 28)
@@ -490,9 +491,23 @@ def ballpark():
         p, q, a, b = ring[i], ring[j], inner[i], inner[j]
         deep = (math.dist(p, a) + math.dist(q, b)) / 2
         top = 30 if deep > 22 else 13
-        openings(k, brick, pane, F, -h, h, 0, 9, max(1, round(2 * h / 5)), 1, (0.4, 0.34), 0.7)
+        m = max(1, round(2 * h / 6.4))
+        arched(k, (brick, con, pane, roof), F, -h, h, 0, 11, m, 6.4, 2.1, 0.3, 0.9, (0.4, 0.14))
+        k.box(con, (2 * h, 0.5, 0.5), (0, 10.6, 0.1), F)
         if top > 13:
-            openings(k, con, pane, F, -h, h, 9, top, max(1, round(2 * h / 5)), 3, (0.3, 0.3), 0.8)
+            # Over the brick the walkways are open to the street: dark behind, floors and rails, green posts standing out with braces between.
+            k.poly(shade, F(-h, 11, -2.4), F(h, 11, -2.4), F(h, top, -2.4), F(-h, top, -2.4))
+            for y in (11, 17.3, 23.6):
+                k.box(con, (2 * h + 0.2, 0.7, 2.6), (0, y - 0.1, -1.2), F)
+                k.box(steel, (2 * h, 0.12, 0.12), (0, y + 1.7, 0.1), F)
+                k.box(steel, (2 * h, 0.7, 0.05), (0, y + 0.7, 0.1), F)
+            for w in range(m):
+                s = -h + 2 * h * (w + 0.5) / m
+                k.box(steel, (0.6, top - 10.6, 0.7), (s, 10.6, 0.4), F)
+                k.pipe(steel, [F(s, 23.4, 0.5), F(s, top - 0.4, 2.6)], 0.2, 4)
+            if i % 2:
+                k.pipe(steel, [F(-h, 11.4, 0.2), F(h, 17.2, 0.2)], 0.16, 4)
+                k.pipe(steel, [F(h, 17.6, 0.2), F(-h, 23.4, 0.2)], 0.16, 4)
         k.cornice(steel, F, -h, h, [(0, top - 0.5), (0.7, top), (0.7, top + 0.7), (-0.5, top + 0.7)], False)
         rows = max(3, round(deep / 3.4))
         P = lambda f, o, t, y: (mix(f[0], o[0], t), y, mix(f[1], o[1], t))  # noqa: E731
@@ -502,6 +517,22 @@ def ballpark():
             k.poly(seat, P(a, p, u, y0), P(b, q, u, y0), P(b, q, u, y1), P(a, p, u, y1))
             k.poly(con, P(a, p, u, y1), P(b, q, u, y1), P(b, q, v, y1), P(a, p, v, y1))
         k.poly(steel, (a[0], 0.3, a[1]), (b[0], 0.3, b[1]), (b[0], 1.5, b[1]), (a[0], 1.5, a[1]))
+    # The gate on the corner behind the plate: a round brick house with tall arches, its name over them and a cone of green steel.
+    gx, gz = -54, -67
+    for i in range(16):
+        t0, t1 = TAU * i / 16, TAU * (i + 1) / 16
+        c = (t0 + t1) / 2
+        F = facing(gx + math.cos(c) * 13.7, gz + math.sin(c) * 13.7, math.cos(c), math.sin(c))
+        w = 14 * math.sin(math.pi / 16)
+        k.arch(brick, F, -w, w, 0, 19, 0, 1.75, 11.5, 0.3, 0.9, 8, (0.4, 0.16), pane)
+        k.box(con, (2 * w + 0.1, 0.7, 0.5), (0, 14.6, 0.15), F)
+        k.box(con, (2 * w + 0.3, 0.9, 0.9), (0, 18.6, 0.2), F)
+        k.box(steel, (0.5, 3.4, 0.5), (0, 19.4, -0.6), F)
+    drum(k, con, gx, gz, [(13.4, 19), (0.2, 19.2)], 16, 30)
+    k.turned(steel, [(15.6, 22.6), (15.6, 23.2), (9, 25.6), (0.1, 27.6)], 16, (gx, 0, gz), angle=30)
+    F = facing(gx - 0.46 * 15.8, gz - 0.89 * 15.8, -0.46, -0.89)
+    k.box(steel, (19, 3.6, 0.3), (0, 15.2, -0.3), F)
+    words(k, mat("sbp_word", 0xF4F1E6, 0.5, 0, 0xFFF3D0, 0.5), F, "BALLPARK", 0, 15.9, 2.2, 1.35, 0.15, 0.05)
     # The roof rolled back to the east (-z here is right of the heading, +z the railway): three spans on their legs.
     for w, (z0, z1, y) in enumerate(((58, 82, 52), (62, 88, 60), (68, 96, 55))):
         rows = [[(-72 + 144 * i / 16, y + 9 * math.sin(math.pi * i / 16), z) for i in range(17)] for z in (z0, z1)]
