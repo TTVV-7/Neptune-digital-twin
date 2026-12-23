@@ -4,12 +4,14 @@ import './colony.css';
 
 // Your Mars colony while driving there (mars-colony.js): the truck's load of ore ("🚚 24 / 60 ore")
 // once there's any, the 🏗️ Build button (P) near the colony, and near the lander with ore on, the
-// big green Unload button (base-collect.css's, Enter), as the Moon base's Collect is.
+// big green Unload button (base-collect.css's, Enter), as the Moon base's Collect is; and an arrow
+// to where to drive next, with how far it is (colony-rules.js's driveTo).
 
 // root: the drive's own UI; offer(): mars-colony.js's; unloadNow(); load(): ore on the truck;
 // near(): whether the car's by the colony (the Build button shows); plan(): open the planner;
-// truck(): how much ore the truck holds.
-export function createColonyHud( { root, offer, unloadNow, load, near, plan, truck: truckSize } ) {
+// truck(): how much ore the truck holds; next(): where to drive ({ icon, text, d (m), turn
+// (degrees, from the way the car faces), build }) or null.
+export function createColonyHud( { root, offer, unloadNow, load, near, plan, truck: truckSize, next = () => null } ) {
 
 	const bar = document.createElement( 'div' );
 	bar.className = 'colony-hud';
@@ -28,6 +30,15 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 
 	} );
 	bar.append( truck, build );
+	const way = document.createElement( 'div' );
+	way.className = 'colony-way';
+	way.hidden = true;
+	way.setAttribute( 'role', 'status' );
+	const arrow = document.createElement( 'i' );
+	arrow.setAttribute( 'aria-hidden', 'true' );
+	const words = document.createElement( 'span' );
+	way.append( arrow, words );
+	let said = '';
 	const button = document.createElement( 'button' );
 	button.type = 'button';
 	button.className = 'base-collect colony-unload';
@@ -38,7 +49,7 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 		button.blur();
 
 	} );
-	root.append( bar, button );
+	root.append( bar, way, button );
 	let shown = '';
 
 	return {
@@ -48,6 +59,20 @@ export function createColonyHud( { root, offer, unloadNow, load, near, plan, tru
 			const one = offer();
 			const by = near();
 			const most = truckSize();
+			// (Home already, by the Build button: it says to press it.)
+			const to = next();
+			const here = to?.build && by;
+			way.hidden = ! to || !! one?.near;
+			if ( ! way.hidden ) {
+
+				arrow.hidden = !! here;
+				arrow.style.transform = `rotate( ${ Math.round( to.turn ) }deg )`;
+				const far = to.d < 1000 ? `${ Math.round( to.d / 10 ) * 10 } m` : `${ ( to.d / 1000 ).toFixed( 1 ) } km`;
+				const line = here ? `${ to.icon } Tap Build above: ${ to.text.split( ': ' )[ 1 ] }` : `${ to.icon } ${ to.text } · ${ far }`;
+				if ( line !== said ) words.textContent = said = line;
+
+			}
+			build.classList.toggle( 'ready', !! here );
 			const key = `${ ore }|${ most }|${ by }|${ one?.near ?? '' }`;
 			if ( key === shown ) return;
 			shown = key;

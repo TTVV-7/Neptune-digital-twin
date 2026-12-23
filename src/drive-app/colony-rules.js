@@ -543,7 +543,7 @@ export const ORDER_LEVEL = 2;
 // broken by driving into it at SMASH m/s or more and giving its ore to the truck bed (TRUCK at most),
 // back REGROW after impact.
 export const QUARRY = { east: 520, north: - 340, radius: 110, rocks: 36 };
-export const SMASH = 12;
+export const SMASH = 6;
 export const TRUCK = 100;
 export const REGROW = 60 * 60 * 1000;
 // Allow 125 m/s for the 108 km/h truck (30 m/s, boost 60, rush 90) and network jitter.
@@ -2015,6 +2015,70 @@ const GOAL = new Map( GOALS.map( goal => [ goal.id, goal ] ) );
 // What each building goal asks for, so the page can point at it.
 const GOAL_KINDS = { solar: [ 'solar' ], drill: [ 'drill' ], smelter: [ 'smelter' ], beacon: [ 'beacon' ], store: [ 'tank', 'yard', 'rack' ], habitat: [ 'habitat' ], air: [ 'electrolyser' ], food: [ 'greenhouse' ] };
 export const goalKinds = colony => GOAL_KINDS[ goalNow( colony )?.id ] ?? [];
+// The plots the page shows (Tom, 2026-12-19 and 12-23: "way too complicated"): a new colony met
+// fifteen kinds of building at once, most of them locked. Till the guide's asked for its store, only
+// the kinds it's asked for so far (and any put up already) are shown; then, or from level 2, all that
+// are open. Only what's shown: the rules let any open plot be built on, as ever.
+export function shownPlots( colony ) {
+
+	const open = openPlots( colony );
+	const at = GOALS.indexOf( goalNow( colony ) );
+	const all = GOALS.findIndex( goal => goal.id === 'store' );
+	if ( at < 0 || at > all || levelOf( colony ).n > 1 ) return open;
+	const kinds = new Set( [ ...GOALS.slice( 0, at + 1 ).flatMap( goal => GOAL_KINDS[ goal.id ] ?? [] ), ...raised( colony ).map( place => place.k ) ] );
+	return open.filter( plot => kinds.has( plot.k ) );
+
+}
+
+// Where to drive next, for the arrow while driving: `at` { east, north } the car's, `load` on the
+// truck and `truck` what it holds, `gone( id )` whether a rock's down, `materials` whether building
+// materials are on; `heading` the way the car faces (degrees), so that of the rocks it's one ahead,
+// not one a little nearer behind. Returns { icon, text, east, north } or null (nothing out there to drive to).
+export function driveTo( colony, { at, load = 0, truck = TRUCK, heading = null, gone = () => false, materials = false, now = Date.now() } ) {
+
+	if ( ! colony ) return null;
+	const near = list => list.reduce( ( best, one ) => {
+
+		const d = Math.hypot( one.east - at.east, one.north - at.north );
+		return ! best || d < best.d ? { ...one, d } : best;
+
+	}, null );
+	const home = ( icon, text ) => ( { icon, text, east: 0, north: 0 } );
+	const goal = goalNow( colony )?.id;
+	// A good load goes home (the first one as soon as it's worth the drive).
+	if ( load >= truck - 8 || ( goal === 'haul' && load >= truck * 0.4 ) ) return home( '🛬', 'Unload at your lander' );
+	if ( colony.sites?.length ) {
+
+		if ( ! materials ) return home( '🚧', 'Load materials at your lander' );
+		const site = near( colony.sites.map( one => ( { ...cellMiddle( one.x, one.y ), k: one.k } ) ) );
+		return { icon: '🚧', text: `Deliver to the ${ kindOf( site.k ).name.toLowerCase() }`, east: site.east, north: site.north };
+
+	}
+	// What the guide asks to be built, once it can be paid for: home, to build it.
+	const kind = goalKinds( colony ).map( kindOf ).find( one => affords( colony, one.cost ) );
+	if ( kind ) return { ...home( '🏗️', `Go home and build: ${ kind.name.toLowerCase() }` ), build: kind.id };
+	if ( goal === 'scout' ) {
+
+		const one = near( DEPOSITS.filter( one => ! foundDeposit( colony, one ) ).map( depositMiddle ) );
+		if ( one ) return { icon: '❓', text: 'Something out there', east: one.east, north: one.north };
+
+	}
+	const event = eventAt( colony, now );
+	if ( event ) return { icon: event.icon, text: event.name, east: event.east, north: event.north };
+	const far = near( farShown( colony ).map( one => ( { ...cellMiddle( one.x, one.y ), name: one.name } ) ) );
+	if ( far && ! load ) return { icon: '🚩', text: far.name, east: far.east, north: far.north };
+	const cost = one => {
+
+		const e = one.east - at.east, n = one.north - at.north;
+		const turn = heading === null ? 0 : Math.abs( ( ( Math.atan2( e, n ) * 180 / Math.PI - heading ) % 360 + 540 ) % 360 - 180 );
+		return Math.hypot( e, n ) * ( 1 + turn / 90 );
+
+	};
+	const rock = ROCKS.filter( one => ! one.biome && ! gone( one.id ) ).reduce( ( best, one ) => ! best || cost( one ) < cost( best ) ? one : best, null );
+	return rock ? { icon: '🪨', text: 'Rocks to smash', east: rock.east, north: rock.north } : null;
+
+}
+
 // The goal to show now: the first not claimed, or null with all claimed.
 export function goalNow( colony ) {
 
