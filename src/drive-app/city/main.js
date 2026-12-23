@@ -59,6 +59,7 @@ import { cityTone } from './grade.js';
 import { buildCrossings, buildWalks, loadCrossings, loadWalks, walkTest } from './streets.js';
 import { buildCity, facadeSun, loadCity, openCityKit, roadGrid, roadIndex, waterTime, openUp } from './build.js';
 import { buildProps, loadProps, loadTrees } from './props.js';
+import { TREES_CREDIT, realTrees } from './real-trees.js';
 import { startSmash } from './smash.js';
 import { GLASS, HARD, SMASH, startDamage } from './damage.js';
 import { startWeather } from './weather.js';
@@ -1241,7 +1242,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
 		try {
 
-			const [ kinds, streetTrees ] = await Promise.all( [ loadProps(), asked?.trees ?? null ] );
+			// (A built place has its own real trees already: place.js.)
+			const [ kinds, streetTrees, woods ] = await Promise.all( [ loadProps(), asked?.trees ?? null, asked && trees ? realTrees( data.region, data ) : null ] );
+			if ( woods ) data.woods = woods;
 			outskirtProps = kinds;
 			// (Nothing tall under a railway up on its structure: elevated.js.)
 			built.aloft = data.el ? planElevated( data.el, built.heightAt ) : null;
@@ -1462,7 +1465,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
-		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
+		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( city.modelCredit ?? '' ) );
 		document.title = `${ spec.name } · City Drive · World Drive`;
 		const query = new URLSearchParams( location.search );
 		if ( ! spec.place ) query.set( 'city', spec.id );
@@ -2076,6 +2079,8 @@ renderer.setAnimationLoop( time => {
 
 	timer.update( time );
 	const raw = timer.getDelta();
+	// A run of the loading game being finished before the cover's lifted: it all waits.
+	if ( window.cityLoad?.holding ) return;
 	// (Not while the city's loading or a tab's been away: those aren't the graphics card's doing.)
 	quality.watch( raw, ! city || document.hidden || uncover.on || sights.on );
 	const dt = Math.min( raw, 0.1 );
@@ -2380,7 +2385,8 @@ if ( straightIn && city?.data?.id === 'place' ) {
 
 }
 
-if ( straightIn ) window.cityLoad?.leave?.();
+// (In the middle of a run of the loading game, the run's finished first; a tap goes in at once.)
+if ( straightIn ) await window.cityLoad?.finish?.();
 if ( city ) countLoad();
 readyRest();
 

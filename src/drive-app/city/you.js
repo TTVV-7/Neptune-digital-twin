@@ -11,6 +11,7 @@ import { CITY_VISIT, earthUrl, readStored, writeStored } from '../orrery-first.j
 import { storage } from '../places.js';
 import { onProChange } from '../pro.js';
 import { createProgress, onLevelChange } from '../progress.js';
+import { createLoadingBests } from './loading-bests.js';
 import { createGoals, KINDS, progressText } from './goals.js';
 import { createTargets, nearest, wantedBy } from './targets.js';
 
@@ -49,7 +50,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 	const $ = id => document.getElementById( id );
 	const pill = $( 'you' ), line = $( 'goal' ), gained = $( 'gained' ), sheet = $( 'you-sheet' );
 	let visit = null;
-	let board = null, progress = null, accounts = null, config = null;
+	let board = null, loading = null, progress = null, accounts = null, config = null;
 	let gainedTimer = 0;
 
 	// --- the level, coins and name -----------------------------------------------------------------
@@ -243,9 +244,11 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 				progress.report();
 
 			},
-			onName: render,
+			onName: () => { render(); loading?.changed(); },
 			onOpen: () => stats.add( 'city', 'board' ),
 		} );
+		// (With no Worker there's no board to be on.)
+		if ( worker ) loading = createLoadingBests( { board, visit: () => visit } );
 		progress = createProgress( {
 			worker, visit: () => visit, player: () => board.player,
 			onChange: render,
@@ -270,6 +273,7 @@ export function createYou( { scene, camera, driver, hud, chase, game, ride, city
 		if ( ! worker ) return;
 		visit = await askVisit();
 		board.setVisit( visit );
+		loading.changed();
 		if ( visit ) stats.setVisit( visit );
 		progress.refresh();
 		if ( storage( () => localStorage.getItem( SIGNED_IN ) ) ) ( window.requestIdleCallback ?? ( fn => setTimeout( fn, 3000 ) ) )( loadAccounts, { timeout: 20000 } );

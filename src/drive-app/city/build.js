@@ -1841,8 +1841,10 @@ function buildingGrades( city, at ) {
 	return ( index, p ) => {
 
 		if ( rings[ index ] ) return { ground: rings[ index ].ground, under: true };
-		let x = 0, y = 0;
-		for ( const v of p ) {
+		// (A real one's part with nothing under it, an awning or a crane's arm: from the ground at the building's own spot.)
+		const hung = city.buildings[ index ][ 7 ]?.o;
+		let x = hung ? dm( hung[ 0 ] ) : 0, y = hung ? dm( hung[ 1 ] ) : 0;
+		if ( ! hung ) for ( const v of p ) {
 
 			x += v.x / p.length;
 			y += v.y / p.length;
@@ -1855,7 +1857,7 @@ function buildingGrades( city, at ) {
 
 		}
 
-		return { ground: own( p ), under: false };
+		return hung ? { ground: at( x, y ), under: true } : { ground: own( p ), under: false };
 
 	};
 
@@ -2027,7 +2029,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 
 	// (`own`: what a real building has of its own, real-looks.js: g its glass (walls.js's GLASSES), f and b
 	// its floors' height and its bays' width (dm), t the ring its walls lean in or out to at the top, m a finish in place of
-	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other.)
+	// windows (walls.js's FINISH); r: the city's records say only how high its floors are, and the rest is as for any other; o: where its ground is, for a part with nothing under it.)
 	for ( const [ index, [ ring, base10, top10, colour, made = 0, roofOf = 0, facing = - 1, own = null, streets = null ] ] of city.buildings.entries() ) {
 
 		if ( exclude?.has( index ) ) continue;
