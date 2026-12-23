@@ -595,8 +595,6 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 
 }
 
-// Street lamps where the map has none (it has one street in ten's, if that): down both sides of a big
-// street by turns, down one side of a small one, every 34 to 40 m, their arms over the road.
 // Whether a spot's on a bridge's deck, or within 2 m of its edge.
 function deckTest( roads = [] ) {
 
@@ -627,6 +625,8 @@ function deckTest( roads = [] ) {
 
 }
 
+// Street lamps where the map has none (it has one street in ten's, if that): down both sides of a big
+// street by turns, down one side of a small one, every 34 to 40 m, their arms over the road.
 function streetLamps( city, props, put, own = null ) {
 
 	const CELL = 40, near = new Set();
