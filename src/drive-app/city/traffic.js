@@ -40,6 +40,10 @@ const INDIA = {
 	mumbai: [ 'hatchback', 'auto', 'kaalipeeli', 'compact', 'auto', 'sedan', 'kaalipeeli', 'suv', 'auto', 'hatchback', 'doubledecker', 'kaalipeeli', 'compact', 'auto', 'sedan', 'citybus', 'kaalipeeli', 'hatchback', 'auto', 'suv' ],
 	delhi: [ 'hatchback', 'auto', 'sedan', 'compact', 'auto', 'suv', 'hatchback', 'auto', 'citybus', 'compact', 'auto', 'sedan', 'kaalipeeli', 'hatchback', 'auto', 'suv', 'compact', 'auto', 'hatchback', 'minivan' ],
 };
+// (Rio's, Mexico City's and Buenos Aires's: small cars, buses and their own taxis. Toronto's: America's, with its orange ones.)
+const LATIN = [ 'hatchback', 'hired', 'compact', 'citybus', 'sedan', 'hatchback', 'suv', 'hired', 'compact', 'hatchback', 'citybus', 'sedan', 'hired', 'wagon', 'hatchback', 'compact', 'garbage', 'hired', 'pickup', 'hatchback' ];
+const TORONTO = [ 'sedan', 'suv', 'hired', 'hatchback', 'compact', 'pickup', 'suv', 'citybus', 'minivan', 'sedan', 'hired', 'hatchback', 'suv', 'wagon', 'compact', 'garbage', 'sedan', 'hired', 'suv', 'citybus' ];
+const OWN = { rio: LATIN, mexico: LATIN, buenosaires: LATIN, toronto: TORONTO };
 // (Hong Kong's: red taxis and tall buses. Singapore's, Seoul's and Dubai's: their own taxis among the cars, two decks on Singapore's buses.)
 const ASIA = {
 	hongkong: [ 'sedan', 'taxi', 'doubledecker', 'hatchback', 'taxi', 'minivan', 'citybus', 'taxi', 'suv', 'doubledecker', 'postvan', 'taxi', 'sedan', 'compact', 'taxi', 'doubledecker', 'hatchback', 'minivan', 'taxi', 'sedan' ],
@@ -47,10 +51,6 @@ const ASIA = {
 	seoul: [ 'sedan', 'suv', 'taxi', 'sedan', 'citybus', 'hatchback', 'minivan', 'taxi', 'suv', 'compact', 'sedan', 'citybus', 'taxi', 'postvan', 'suv', 'sedan', 'hatchback', 'taxi', 'coupe', 'minivan' ],
 	dubai: [ 'suv', 'offroad', 'taxi', 'sedan', 'suv', 'sport', 'taxi', 'suv', 'sedan', 'citybus', 'offroad', 'taxi', 'coupe', 'suv', 'pickup', 'sedan', 'taxi', 'minivan', 'suv', 'sport' ],
 };
-// (Rio's, Mexico City's and Buenos Aires's: small cars, buses and their own taxis. Toronto's: America's, with its orange ones.)
-const LATIN = [ 'hatchback', 'hired', 'compact', 'citybus', 'sedan', 'hatchback', 'suv', 'hired', 'compact', 'hatchback', 'citybus', 'sedan', 'hired', 'wagon', 'hatchback', 'compact', 'garbage', 'hired', 'pickup', 'hatchback' ];
-const TORONTO = [ 'sedan', 'suv', 'hired', 'hatchback', 'compact', 'pickup', 'suv', 'citybus', 'minivan', 'sedan', 'hired', 'hatchback', 'suv', 'wagon', 'compact', 'garbage', 'sedan', 'hired', 'suv', 'citybus' ];
-const OWN = { rio: LATIN, mexico: LATIN, buenosaires: LATIN, toronto: TORONTO };
 // (Midtown's: every third one a cab.)
 const CABS = { nyc: 3 };
 // Whether there's any: the menu's switch (#traffic), off until a player turns it on, and kept.
