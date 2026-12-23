@@ -191,9 +191,9 @@ export const ICON_PLACES = [
 	{ id: 'st-pancras', lat: 51.530062, lon: - 0.125607, far: 130, reach: 75, heading: 63, size: [ 150, 120 ], clear: [ - 78, - 60, 77, 60 ], stand: [ 125, 58.5, 20, 35 ] },
 	{ id: 'natural-history-museum', lat: 51.496469, lon: - 0.176688, far: 130, reach: 100, heading: 173, size: [ 120, 178 ], clear: [ - 62, - 88, 64, 88 ], stand: [ 103, 78, 63, - 13 ], flat: true },
 	// Chicago (models: scripts/blender/chicago.py).
-	{ id: 'willis-tower', lat: 41.878734, lon: - 87.635961, far: 420, reach: 74, heading: 89, size: [ 92, 119 ], clear: [ - 40, - 54, 40, 54 ], stand: [ - 39, 298 ] },
-	{ id: 'hancock-tower', lat: 41.898817, lon: - 87.623094, far: 380, reach: 51, heading: 89, size: [ 82, 52 ], clear: [ - 34, - 22, 34, 22 ], stand: [ - 269, 59 ] },
-	{ id: 'marina-city', lat: 41.888208, lon: - 87.628489, far: 240, reach: 24, heading: 9.5, size: [ 39, 39 ], clear: [ - 15, - 15, 15, 15 ], open: 12, open: 12, stand: [ - 168, 78 ] },
+	{ id: 'willis-tower', lat: 41.878734, lon: - 87.635961, far: 420, reach: 74, heading: 89, size: [ 92, 119 ], clear: [ - 40, - 54, 40, 54 ], stand: [ - 663, 465 ] },
+	{ id: 'hancock-tower', lat: 41.898817, lon: - 87.623094, far: 380, reach: 51, heading: 89, size: [ 82, 52 ], clear: [ - 34, - 22, 34, 22 ], stand: [ 566, 311 ] },
+	{ id: 'marina-city', lat: 41.888208, lon: - 87.628489, far: 240, reach: 24, heading: 9.5, size: [ 39, 39 ], clear: [ - 15, - 15, 15, 15 ], open: 12, stand: [ - 168, 78 ] },
 	{ id: 'marina-city-west', as: 'marina-city', lat: 41.887957, lon: - 87.62914, far: 240, reach: 24, heading: 9.5, size: [ 39, 39 ], clear: [ - 15, - 15, 15, 15 ] },
 	{ id: 'tribune-tower', lat: 41.890553, lon: - 87.623331, far: 240, reach: 56, heading: 88.5, size: [ 91, 67 ], clear: [ - 42, - 30, 42, 30 ], stand: [ - 249, 360 ] },
 	{ id: 'wrigley-building', lat: 41.889859, lon: - 87.624791, far: 240, reach: 50, heading: 88, size: [ 50, 81 ], clear: [ - 24, - 20, 24, 64 ], stand: [ 17, 450 ] },
@@ -206,12 +206,12 @@ export const ICON_PLACES = [
 	{ id: 'adler-planetarium', lat: 41.866361, lon: - 87.606802, far: 160, reach: 50, heading: 0, size: [ 60, 80 ], clear: [ - 30, - 30, 30, 48 ], stand: [ 14, - 72 ] },
 	{ id: 'soldier-field', lat: 41.862288, lon: - 87.616689, far: 260, reach: 133, heading: 86, size: [ 196, 214 ], clear: [ - 95, - 105, 95, 105 ], open: 14, stand: [ - 95, 282 ] },
 	{ id: 'chicago-theatre', lat: 41.885416, lon: - 87.627305, far: 110, reach: 43, heading: 0, size: [ 52, 69 ], clear: [ - 24, - 12, 24, 32 ], stand: [ 20, - 58, - 16, - 34 ] },
-	{ id: 'cloud-gate', lat: 41.882688, lon: - 87.623332, far: 90, reach: 16, heading: 0, size: [ 26, 18 ], clear: [ - 42, - 24, 42, 24 ], open: 16, open: 16, stand: [ 0, - 85 ] },
+	{ id: 'cloud-gate', lat: 41.882688, lon: - 87.623332, far: 90, reach: 16, heading: 0, size: [ 26, 18 ], clear: [ - 42, - 24, 42, 24 ], open: 16, stand: [ 63, - 99 ] },
 	{ id: 'pritzker-pavilion', lat: 41.883508, lon: - 87.621891, far: 190, reach: 93, heading: 89, size: [ 93, 150 ], clear: [ - 44, - 26, 44, 110 ], stand: [ 74, 186 ] },
 	{ id: 'chicago-water-tower', lat: 41.89717, lon: - 87.624437, far: 110, reach: 10, heading: 88.5, size: [ 15, 16 ], clear: [ - 10, - 10, 10, 10 ], stand: [ 4, 143 ] },
 	{ id: 'wrigley-field', lat: 41.94815, lon: - 87.655572, far: 190, reach: 118, heading: 89, size: [ 190, 186 ], clear: [ - 90, - 88, 90, 88 ], open: 14, stand: [ - 95, 78 ] },
-	{ id: 'aqua-tower', lat: 41.886325, lon: - 87.619906, far: 330, reach: 61, heading: 89, size: [ 98, 95 ], clear: [ - 44, - 42, 44, 42 ], stand: [ - 187, 213 ] },
-	{ id: 'wabash-tower', lat: 41.888874, lon: - 87.626458, far: 400, reach: 67, heading: 46.5, size: [ 108, 43 ], clear: [ - 48, - 20, 48, 20 ], stand: [ - 257, 292 ] },
+	{ id: 'aqua-tower', lat: 41.886325, lon: - 87.619906, far: 330, reach: 61, heading: 89, size: [ 98, 95 ], clear: [ - 44, - 42, 44, 42 ], stand: [ - 80, 838 ] },
+	{ id: 'wabash-tower', lat: 41.888874, lon: - 87.626458, far: 400, reach: 67, heading: 46.5, size: [ 108, 43 ], clear: [ - 48, - 20, 48, 20 ], stand: [ - 297, 32 ] },
 	{ id: 'carbide-building', lat: 41.884827, lon: - 87.624972, far: 240, reach: 29, heading: 89, size: [ 39, 46 ], clear: [ - 17, - 20, 17, 20 ], stand: [ 336, 436 ] },
 	{ id: 'aon-center', lat: 41.885282, lon: - 87.621549, far: 400, reach: 37, heading: 89, size: [ 59, 60 ], clear: [ - 26, - 26, 26, 26 ], stand: [ 59, 835 ] },
 	{ id: 'two-prudential', lat: 41.885419, lon: - 87.622721, far: 380, reach: 35, heading: 89, size: [ 41, 56 ], clear: [ - 18, - 25, 18, 25 ], stand: [ 521, 483 ] },
@@ -251,7 +251,7 @@ export const ICON_PLACES = [
 	{ id: 'capitol-records', lat: 34.103158, lon: - 118.326365, far: 170, reach: 39, heading: 270, size: [ 46, 64 ], clear: [ - 20, - 36, 20, 28 ], open: 12, stand: [ 162, 1 ] },
 	{ id: 'eastern-columbia', lat: 34.042745, lon: - 118.256208, far: 190, reach: 33, heading: 128, size: [ 40, 52 ], clear: [ - 19, - 24, 19, 24 ], stand: [ - 123, 32 ] },
 	{ id: 'wiltern', lat: 34.061276, lon: - 118.308509, far: 170, reach: 64, heading: 315, size: [ 90, 90 ], clear: [ - 42, - 42, 42, 42 ], open: 14, stand: [ - 66, 137 ] },
-	{ id: 'hollywood-sign', lat: 34.1341, lon: - 118.3215, far: 260, reach: 59, heading: 170, size: [ 20, 116 ], clear: [ - 4, - 4, 4, 4 ], summit: true, stand: [ 464, 635 ] },
+	{ id: 'hollywood-sign', lat: 34.1341, lon: - 118.3215, far: 260, reach: 59, heading: 170, size: [ 20, 116 ], clear: [ - 4, - 4, 4, 4 ], summit: true, stand: [ 463, 640 ], open: 14 },
 	{ id: 'watts-towers', lat: 33.93882, lon: - 118.24108, far: 90, reach: 27, heading: 90, size: [ 46, 30 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 94, - 20 ] },
 	{ id: 'theme-building', lat: 33.944137, lon: - 118.402478, far: 200, reach: 74, heading: 0, size: [ 104, 104 ], clear: [ - 40, - 40, 40, 40 ], stand: [ - 104, - 19 ] },
 	{ id: 'century-tower', lat: 34.058674, lon: - 118.413127, far: 330, reach: 64, heading: 50.5, size: [ 90, 90 ], clear: [ - 42, - 42, 42, 42 ], stand: [ - 36, 576 ] },
@@ -264,7 +264,7 @@ export const ICON_PLACES = [
 	{ id: 'mirror-hotel', lat: 34.052783, lon: - 118.255853, far: 280, reach: 68, heading: 38, size: [ 96, 96 ], clear: [ - 45, - 45, 45, 45 ], stand: [ 157, - 322 ] },
 	{ id: 'la-union-station', lat: 34.056075, lon: - 118.2358, far: 200, reach: 142, heading: 279.4, size: [ 210, 190 ], clear: [ - 70, - 66, 86, 86 ], stand: [ 133, 16 ] },
 	{ id: 'chinese-theatre', lat: 34.102085, lon: - 118.340952, far: 110, reach: 48, heading: 180, size: [ 82, 48 ], clear: [ - 34, - 24, 46, 24 ], open: 10, stand: [ 66, 0 ] },
-	{ id: 'cinema-dome', lat: 34.097625, lon: - 118.3281, far: 130, reach: 37, heading: 180, size: [ 60, 44 ], clear: [ - 22, - 22, 30, 22 ], stand: [ 56, 6 ] },
+	{ id: 'cinema-dome', lat: 34.097625, lon: - 118.3281, far: 130, reach: 37, heading: 180, size: [ 60, 44 ], clear: [ - 22, - 22, 30, 22 ], stand: [ - 41, - 33 ] },
 	{ id: 'la-ballpark', lat: 34.07334, lon: - 118.24028, far: 330, reach: 181, heading: 26, size: [ 250, 262 ], clear: [ - 90, - 128, 158, 130 ], flat: true, stand: [ 187, 241 ] },
 	{ id: 'la-coliseum', lat: 34.013926, lon: - 118.28729, far: 330, reach: 202, heading: 90, size: [ 330, 232 ], clear: [ - 226, - 128, 96, 106 ], flat: true, open: 20, stand: [ 175, 24 ] },
 	{ id: 'car-museum', lat: 34.062373, lon: - 118.361127, far: 150, reach: 58, heading: 8, size: [ 96, 64 ], clear: [ - 45, - 30, 45, 30 ], open: 12, stand: [ 98, - 42 ] },
@@ -348,7 +348,7 @@ export function inView( landmarks, east, north ) {
 
 		const [ e0, n0, e1, n1, wide ] = view, dx = e1 - e0, dy = n1 - n0, length = Math.hypot( dx, dy ) || 1;
 		const along = ( ( east - e0 ) * dx + ( north - n0 ) * dy ) / length;
-		if ( along > - 10 && along < length && Math.abs( ( east - e0 ) * dy - ( north - n0 ) * dx ) / length < wide ) return true;
+		if ( along > - 16 && along < length && Math.abs( ( east - e0 ) * dy - ( north - n0 ) * dx ) / length < wide ) return true;
 
 	}
 	return false;

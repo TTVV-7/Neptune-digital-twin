@@ -159,6 +159,8 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 			{ line: [ 34.0905, - 118.3920, 34.0903, - 118.3850, 34.0953, - 118.3680, 34.0980, - 118.3560, 34.0980, - 118.3090 ], reach: 24, street: [ [ 'palm', 0.8 ], [ 'oak', 0.2 ] ] },
 			{ line: [ 34.0660, - 118.3995, 34.0750, - 118.4060, 34.0830, - 118.4130 ], reach: 28, street: [ [ 'palm', 1 ] ] },
 			{ line: [ 34.0660, - 118.4010, 34.0725, - 118.4050 ], reach: 24, street: [ [ 'palm', 0.7 ], [ 'olive', 0.3 ] ] },
+			// (The narrow streets between them: palms and little ones, so that the shops show.)
+			{ line: [ 34.0665, - 118.4000, 34.0722, - 118.4060 ], reach: 300, street: [ [ 'palm', 0.72 ], [ 'olive', 0.28 ] ] },
 			{ line: [ 34.0060, - 118.4900, 34.0270, - 118.5120 ], reach: 60, street: [ [ 'palm', 0.95 ], [ 'umbrella', 0.05 ] ] },
 			{ line: [ 33.9780, - 118.4660, 34.0060, - 118.4890 ], reach: 90, street: [ [ 'palm', 1 ] ] },
 			{ line: [ 34.0500, - 118.2600, 34.0580, - 118.2780, 34.0618, - 118.3000, 34.0622, - 118.3600, 34.0670, - 118.4000 ], reach: 26, street: [ [ 'palm', 0.8 ], [ 'jacaranda', 0.2 ] ] },
