@@ -115,6 +115,41 @@ export const ICON_PLACES = [
 	{ id: 'santa-maria-maggiore', lat: 41.897613, lon: 12.498437, reach: 52, heading: 130.5, size: [ 106, 86 ], clear: [ - 55, - 45, 55, 45 ], stand: [ - 179, 15 ] },
 	{ id: 'lateran', lat: 41.885727, lon: 12.505623, reach: 70, heading: 77, size: [ 152, 118 ], clear: [ - 77, - 62, 77, 62 ], stand: [ 166, - 12 ] },
 	{ id: 'pyramid-of-cestius', lat: 41.876449, lon: 12.480853, reach: 17, heading: 24.5, size: [ 32, 32 ], clear: [ - 17, - 17, 17, 17 ], stand: [ - 134, 43 ] },
+	// Barcelona (models: scripts/blender/europe.py and europe_south.py).
+	{ id: 'sagrada-familia', lat: 41.403569, lon: 2.174342, reach: 54, heading: 45, size: [ 84, 108 ], clear: [ - 46, - 56, 44, 56 ], stand: [ 289, - 274 ] },
+	{ id: 'arc-de-triomf', lat: 41.39104, lon: 2.180646, reach: 14, heading: 45, size: [ 28, 13 ], clear: [ - 15, - 8, 15, 8 ], stand: [ 1, 78 ] },
+	{ id: 'torre-glories', lat: 41.403516, lon: 2.189521, reach: 20, heading: 0, size: [ 40, 40 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 309, 310 ] },
+	{ id: 'casa-batllo', lat: 41.39153, lon: 2.16475, reach: 26, heading: 45.5, size: [ 53, 15 ], clear: [ - 28, - 8, 28, 8 ], stand: [ 108, - 38 ] },
+	{ id: 'casa-mila', lat: 41.395375, lon: 2.161881, reach: 29, heading: 46.5, size: [ 58, 35 ], clear: [ - 31, - 19, 31, 19 ], stand: [ - 110, 32 ] },
+	{ id: 'columbus-monument', lat: 41.375801, lon: 2.177774, reach: 14, heading: 18.5, size: [ 28, 28 ], clear: [ - 14, - 14, 14, 14 ], stand: [ 115, - 133 ] },
+	// Berlin (europe.py, europe_south.py).
+	{ id: 'brandenburg-gate', lat: 52.516275, lon: 13.377703, reach: 17, heading: 83.5, size: [ 13, 34 ], clear: [ - 8, - 18, 8, 18 ], stand: [ 84, 14 ] },
+	{ id: 'berlin-tv-tower', lat: 52.520819, lon: 13.409423, reach: 17, heading: 0, size: [ 34, 34 ], clear: [ - 17, - 17, 17, 17 ], most: 3000, stand: [ 299, - 460 ] },
+	{ id: 'reichstag', lat: 52.518595, lon: 13.376101, reach: 69, heading: 0, size: [ 138, 104 ], clear: [ - 60, - 45, 60, 45 ], stand: [ - 87, - 79 ] },
+	{ id: 'berliner-dom', lat: 52.519099, lon: 13.401084, reach: 44, heading: 60.5, size: [ 75, 88 ], clear: [ - 40, - 45, 40, 45 ], stand: [ - 239, - 70 ] },
+	// Vienna and Amsterdam (europe_more.py).
+	{ id: 'stephansdom', lat: 48.208463, lon: 16.373191, reach: 55, heading: 35.5, size: [ 72, 110 ], clear: [ - 38, - 56, 38, 56 ], stand: [ - 118, - 66, - 10, - 14 ] },
+	{ id: 'karlskirche', lat: 48.198276, lon: 16.371884, reach: 34, heading: 63, size: [ 67, 64 ], clear: [ - 32, - 32, 32, 32 ], stand: [ 5, - 169 ], open: 14 },
+	{ id: 'westerkerk', lat: 52.374563, lon: 4.883912, reach: 30, heading: 3, size: [ 44, 61 ], clear: [ - 23, - 32, 16, 31 ], stand: [ - 107, 185 ] },
+	{ id: 'rijksmuseum', lat: 52.359865, lon: 4.885065, reach: 69, heading: 39.5, size: [ 121, 138 ], clear: [ - 30, - 40, 30, 40 ], stand: [ 167, - 24 ] },
+	// Prague (europe_more.py).
+	{ id: 'tyn-church', lat: 50.087698, lon: 14.422747, reach: 30, heading: 72, size: [ 61, 41 ], clear: [ - 28, - 17, 30, 17 ], stand: [ - 172, 42 ] },
+	{ id: 'prague-clock', lat: 50.087046, lon: 14.420669, reach: 6, heading: 65.5, size: [ 12, 11 ], clear: [ - 6, - 6, 6, 6 ], stand: [ - 57, 126 ] },
+	{ id: 'charles-bridge-tower', lat: 50.086159, lon: 14.413601, reach: 7, heading: 16, size: [ 14, 12 ], clear: [ - 6, - 6, 6, 6 ], stand: [ 179, - 40 ] },
+	// Budapest, Istanbul and Athens (europe_south.py, europe_more.py).
+	{ id: 'budapest-parliament', lat: 47.507071, lon: 19.045922, reach: 133, heading: 6.5, size: [ 266, 119 ], clear: [ - 130, - 56, 130, 56 ], stand: [ - 272, 44 ] },
+	{ id: 'galata-tower', lat: 41.025635, lon: 28.974213, reach: 9, heading: 0, size: [ 18, 18 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 123, 117 ] },
+	{ id: 'hagia-sophia', lat: 41.00856, lon: 28.98017, reach: 55, heading: 123, size: [ 110, 90 ], clear: [ - 58, - 46, 57, 48 ], stand: [ - 89, 181 ] },
+	{ id: 'blue-mosque', lat: 41.005409, lon: 28.976655, reach: 58, heading: 44, size: [ 66, 115 ], clear: [ - 38, - 62, 36, 60 ], stand: [ - 3, 149 ] },
+	{ id: 'parthenon', lat: 37.971503, lon: 23.726616, reach: 36, heading: 77, size: [ 73, 35 ], clear: [ - 38, - 19, 40, 19 ], stand: [ - 408, 61 ] },
+	// Italy, Spain and Portugal (europe_south.py).
+	{ id: 'florence-duomo', lat: 43.773123, lon: 11.256576, reach: 78, heading: 1.5, size: [ 97, 156 ], clear: [ - 46, - 74, 46, 76 ], stand: [ - 46, - 203 ] },
+	{ id: 'giottos-campanile', lat: 43.772851, lon: 11.255697, reach: 8, heading: 2, size: [ 16, 16 ], clear: [ - 8, - 8, 8, 8 ], stand: [ - 19, - 199 ] },
+	{ id: 'florence-baptistery', lat: 43.773148, lon: 11.255032, reach: 18, heading: 0, size: [ 36, 36 ], clear: [ - 16, - 16, 16, 16 ], stand: [ 64, 33 ] },
+	{ id: 'san-marco-campanile', lat: 45.434039, lon: 12.339045, reach: 7, heading: 70.5, size: [ 13, 14 ], clear: [ - 7, - 7, 7, 7 ], stand: [ - 145, 92 ] },
+	{ id: 'milan-duomo', lat: 45.464186, lon: 9.191612, reach: 78, heading: 0.5, size: [ 90, 157 ], clear: [ - 46, - 80, 46, 80 ], stand: [ - 64, - 258 ] },
+	{ id: 'puerta-de-alcala', lat: 40.419985, lon: - 3.688727, reach: 22, heading: 80, size: [ 13, 44 ], clear: [ - 7, - 22, 7, 22 ], stand: [ - 81, - 3 ] },
+	{ id: 'rua-augusta-arch', lat: 38.708434, lon: - 9.136814, reach: 10, heading: 72.5, size: [ 21, 17 ], clear: [ - 9, - 8, 9, 8 ], stand: [ 0, 74 ] },
 ];
 
 // ( dx, dy ) m east and north of a landmark's middle, as m along its heading and to the right of that.

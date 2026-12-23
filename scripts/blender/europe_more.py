@@ -366,7 +366,7 @@ def karlskirche():
 
 # ------------------------------------------------------------------------ Amsterdam: the Westerkerk and its tower
 def westerkerk():
-    # +z is south: the tower stands at the church's... -z end here is the map's; its middle is the church's.
+    # The tower stands at the west end, which is -z here; the church itself is 5 m left of the middle of the map's outline.
     k = Kit()
     brick, stone, slate = mat("wk_brick", 0x8A5A45, 0.94), mat("wk_stone", 0xD6CCB4, 0.88), mat("wk_slate", 0x4B5359, 0.75)
     pane, white, blue, gold, red = mat("wk_pane", 0x3B4A52, 0.25, 0.3), mat("wk_white", 0xEDEAE0, 0.7), mat("wk_blue", 0x3D5FA8, 0.45), mat("wk_gold", 0xE2B53E, 0.32, 0.45), mat("wk_red", 0xB03A34, 0.5)
@@ -418,8 +418,7 @@ def westerkerk():
     k.turned(white, [(1.2, 33), (1.2, 37), (1.5, 37.3)], 8, (x0, 0, 4))
     k.turned(slate, [(1.5, 37.3), (1.0, 38.6), (0.1, 41.5)], 8, (x0, 0, 4))
     # The tower, the city's tallest church tower: brick, then stone, then lead and wood, the emperor's crown on top.
-    c = (0, 0, -26.0)
-    cx, cz = 3.9 - 3.0, -26.0
+    cx, cz = -5.0, -25.6
     w = 5.4
     for ax, az in SIDES:
         F = facing(cx + ax * w, cz + az * w, ax, az)

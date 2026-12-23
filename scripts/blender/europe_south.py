@@ -724,7 +724,7 @@ def florence_baptistery():
             q = half * 0.29
             inlaid(k, green, white, F, s - q, s + q, 1.4, 9.4, 1, 2, 0.24)
             # (Round arches in green stone, a window with a gable in each.)
-            k.arch(green, F, s - q, s + q, 11.2, 19, s, q * 0.8, 15.4, 11.4, 0.02, 10, None, white, inside=False)
+            k.arch(green, around(a, R * math.cos(math.pi / 8) + 0.09, 0), s - q, s + q, 11.2, 19, s, q * 0.8, 15.4, 11.4, 0.05, 10, None, white, inside=False)
             light(k, dark, F, s, 12.4, 15.2, 0.62, 0.2, dark, trim, 0.26)
             gable(k, trim, F, s, 15.8, 1.1, 1.1 if j % 2 else 0.8, 0.24)
             inlaid(k, green, white, F, s - q, s + q, 20.6, 24.4, 2, 1, 0.24)
