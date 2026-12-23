@@ -140,5 +140,10 @@ test( 'brick where it is laid, and nothing left of it in the next city', () => {
 	assert.ok( Math.hypot( way.z + e, way.w - n ) < 1 );
 	setLaid( null );
 	assert.equal( laidUniforms.laidCount.value, 0 );
+	// A whole city's own (Rio's stones, Buenos Aires' tiles), and none in the next.
+	setLaid( { paving: 'mosaic' } );
+	assert.equal( laidUniforms.laidCity.value, 7 );
+	setLaid( null );
+	assert.equal( laidUniforms.laidCity.value, 0 );
 
 } );

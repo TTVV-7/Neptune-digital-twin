@@ -40,6 +40,10 @@ const INDIA = {
 	mumbai: [ 'hatchback', 'auto', 'kaalipeeli', 'compact', 'auto', 'sedan', 'kaalipeeli', 'suv', 'auto', 'hatchback', 'doubledecker', 'kaalipeeli', 'compact', 'auto', 'sedan', 'citybus', 'kaalipeeli', 'hatchback', 'auto', 'suv' ],
 	delhi: [ 'hatchback', 'auto', 'sedan', 'compact', 'auto', 'suv', 'hatchback', 'auto', 'citybus', 'compact', 'auto', 'sedan', 'kaalipeeli', 'hatchback', 'auto', 'suv', 'compact', 'auto', 'hatchback', 'minivan' ],
 };
+// (Rio's, Mexico City's and Buenos Aires's: small cars, buses and their own taxis. Toronto's: America's, with its orange ones.)
+const LATIN = [ 'hatchback', 'hired', 'compact', 'citybus', 'sedan', 'hatchback', 'suv', 'hired', 'compact', 'hatchback', 'citybus', 'sedan', 'hired', 'wagon', 'hatchback', 'compact', 'garbage', 'hired', 'pickup', 'hatchback' ];
+const TORONTO = [ 'sedan', 'suv', 'hired', 'hatchback', 'compact', 'pickup', 'suv', 'citybus', 'minivan', 'sedan', 'hired', 'hatchback', 'suv', 'wagon', 'compact', 'garbage', 'sedan', 'hired', 'suv', 'citybus' ];
+const OWN = { rio: LATIN, mexico: LATIN, buenosaires: LATIN, toronto: TORONTO };
 // (Hong Kong's: red taxis and tall buses. Singapore's, Seoul's and Dubai's: their own taxis among the cars, two decks on Singapore's buses.)
 const ASIA = {
 	hongkong: [ 'sedan', 'taxi', 'doubledecker', 'hatchback', 'taxi', 'minivan', 'citybus', 'taxi', 'suv', 'doubledecker', 'postvan', 'taxi', 'sedan', 'compact', 'taxi', 'doubledecker', 'hatchback', 'minivan', 'taxi', 'sedan' ],
@@ -75,7 +79,7 @@ export function buildTraffic( fleet, net, at, { region = null, standing = [] } =
 	const group = new Group();
 	group.name = 'traffic';
 	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
-	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : indian( region ) ? INDIA[ region ] ?? INDIA.delhi : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ).filter( name => kinds[ name ] );
+	const names = carless( region ) ? [] : ( region === 'london' ? LONDON : OWN[ region ] ?? ( indian( region ) ? INDIA[ region ] ?? INDIA.delhi : ASIA[ region ] ?? ( european( region ) ? EUROPE : FLEET ) ) ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
 		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];
