@@ -108,6 +108,9 @@ function makeKit() {
 
 }
 
+// How far round some of its things what comes after keeps off (m); 0.6 round the rest.
+const ROOMY = { bikehoops: 1.2, newsstand: 1.6, adcolumn: 1, phonebox: 0.9, recycle: 1.2, cabinet: 0.9, planterbox: 0.9, bench: 1.1, bikes: 1.2, terrace: 0.9, bistro: 0.9, cafe: 1.1, stall: 1.1 };
+
 /**
  * @param city the city's file (its roads, its props' bus stops, lamps and signals, its ground)
  * @param models loadModels()'s (the people, the picnic table), or null
@@ -134,12 +137,14 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	for ( const name of [ 'walker1', 'walker2', 'walker3', 'walker4', 'walker5', 'walker6', 'picnic' ] ) if ( kinds[ name ] ) copies[ name ] = new Copies( kinds[ name ].geometry, folk, CELL );
 	// (What's hit and knocked over: smash.js.)
 	for ( const name in copies ) copies[ name ].smash = name;
-	const count = {}, spots = [];
+	const count = {}, spots = [], stood = [];
 	const put = ( name, e, n, heading = 0, hex = 0xffffff, size = 1 ) => {
 
 		if ( ! copies[ name ] || skip?.( e, n ) || roadsNear( e, n, 0.25 ) ) return false;
 		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : 0 ), n, heading, 0, size, size, size, hex );
 		count[ name ] = ( count[ name ] ?? 0 ) + 1;
+		// (What's put down after it keeps off it: new-york-kerb.js.)
+		if ( ! /^walker|^picnic/.test( name ) ) stood.push( [ e, n, ROOMY[ name ] ?? 0.6 ] );
 		return true;
 
 	};
@@ -363,7 +368,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	}
 
 	return {
-		group, count, spots,
+		group, count, spots, stood,
 		update( camera ) {
 
 			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;

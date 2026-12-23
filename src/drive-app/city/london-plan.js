@@ -17,7 +17,7 @@ export const partOf = ( lat, lon ) => { let part = '', most = 0.03; for ( const 
 /**
  * @param at new-york-plan.js's own: { city, net, corners, rules, put, stand, clear, taken, roomFrom, road, built, small, named( road ) }
  */
-export function* planLondon( { city, net, corners, rules, lists, listed, put, stand, clear, taken, roomFrom, road, built, small, named } ) {
+export function* planLondon( { city, net, corners, rules, lists, listed, put, stand, clear, taken, roomFrom, road, built, small, named, shop } ) {
 
 	// The zebras' posts, a step in from the kerb.
 	for ( const [ x, y, turn, width, , style ] of net.crossings ?? [] ) {
@@ -68,7 +68,8 @@ export function* planLondon( { city, net, corners, rules, lists, listed, put, st
 				const e = x + side.out[ 0 ] * ( d - 0.22 ), n = y + side.out[ 1 ] * ( d - 0.22 ), key = `${ said } ${ Math.round( e / 14 ) },${ Math.round( n / 14 ) }`;
 				if ( plates.has( key ) ) break;
 				plates.add( key );
-				put( `plate:${ said }:${ part( e, n ) }`, e, n, Math.atan2( - side.out[ 0 ], - side.out[ 1 ] ), 0, { up: 2.75, fixed: true } );
+				// (Over a shop's own sign and awning, where there's a shop.)
+				put( `plate:${ said }:${ part( e, n ) }`, e, n, Math.atan2( - side.out[ 0 ], - side.out[ 1 ] ), 0, { up: shop?.( e, n ) ? 4.7 : 2.75, fixed: true } );
 				break;
 
 			}

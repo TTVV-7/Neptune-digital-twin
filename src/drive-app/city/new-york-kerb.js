@@ -59,20 +59,21 @@ export const buildKerb = ( ...args ) => whole( kerbParts( ...args ) );
 /**
  * A place's, or a square's, a part at a time (slices.js). Null where there are none.
  * @param footprints build.js's; net roadnet.js's; signals props.js's; lamps its lamps; posts elevated.js's columns
+ * @param life [ [ e, n, radius ] ] what streetlife.js has put down already; shop( e, n ): whether a spot's right before a shop
  * @param built district.js's buildingTest; roadsNear build.js's roadGrid; skip( e, n ): kept clear
  */
-export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [] } ) {
+export function* kerbParts( city, at, { footprints = [], net, built, roadsNear, skip = null, signals = [], lamps = [], posts = [], life = [], shop = null } ) {
 
 	if ( ! hasThings( city ) || ! net ) return null;
 	// (Streets proper: the kerb of an alley isn't one to stand a kiosk at. Those keep their places in the list, left empty.)
 	const field = streetField( city.roads.map( road => ( road[ 1 ] >= 5.9 && road[ 2 ] !== 'path' ? road : [ [], 0, 'path' ] ) ), at );
 	yield;
-	const stood = [ ...signals.map( ( { matrix } ) => [ - matrix.elements[ 12 ], matrix.elements[ 14 ], 0.5 ] ), ...lamps.map( ( { e, n } ) => [ e, n, 0.4 ] ), ...posts.map( ( { e, n, r } ) => [ e, n, r + 0.3 ] ) ];
+	const stood = [ ...signals.map( ( { matrix } ) => [ - matrix.elements[ 12 ], matrix.elements[ 14 ], 0.5 ] ), ...lamps.map( ( { e, n } ) => [ e, n, 0.4 ] ), ...posts.map( ( { e, n, r } ) => [ e, n, r + 0.3 ] ), ...life ];
 	const spots = ( list, step, by, r ) => { for ( let i = 0; i + 1 < ( list?.length ?? 0 ); i += step ) stood.push( [ list[ i ] / by, list[ i + 1 ] / by, r ] ); };
 	spots( city.street?.hydrants, 2, 10, 0.7 ); spots( city.trees, 4, 4, 0.45 ); spots( city.props?.stop, 2, 10, 0.5 ); spots( city.props?.bench, 2, 10, 1 );
 	const rings = footprints.filter( f => ! f.raised ).map( f => f.p.map( v => [ v.x, v.y ] ) );
 	yield;
-	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH } );
+	const plan = yield* planKerb( city, { net, field, rings, built, road: roadsNear, skip, stood, sizes: { BAY, DEPTHS, CORNER, WELL }, small: TOUCH, shop } );
 	const floor = floorOf( city, field, at ), names = streetNames( city );
 	yield;
 

@@ -17,12 +17,14 @@ import { buildKerb } from '../src/drive-app/city/new-york-kerb.js';
 import { BAY, CORNER, DEPTHS, KIT, WELL, shapeOf } from '../src/drive-app/city/new-york-kit.js';
 import { hasThings, ownStops, planKerb } from '../src/drive-app/city/new-york-plan.js';
 import { planCrossings, regionOf, streetField } from '../src/drive-app/city/pavement.js';
+import { evened } from '../src/drive-app/city/place.js';
 import { REGIONS, european, regionAt } from '../src/drive-app/city/regions.js';
 import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { whole } from '../src/drive-app/city/slices.js';
 
 const LONDON = [ 'london-eye', 'big-ben', 'parliament', 'st-pauls', 'buckingham-palace', 'victoria-memorial', 'westminster-abbey', 'nelsons-column', 'national-gallery', 'st-martins', 'royal-exchange',
-	'gherkin', 'shard', 'walkie-talkie', 'cheesegrater', 'bt-tower', 'albert-hall', 'battersea', 'white-tower', 'marble-arch', 'tower-bridge' ];
+	'gherkin', 'shard', 'walkie-talkie', 'cheesegrater', 'bt-tower', 'albert-hall', 'battersea', 'white-tower', 'marble-arch', 'tower-bridge',
+	'eros', 'monument', 'wellington-arch', 'horse-guards', 'tate-modern', 'st-pancras', 'natural-history-museum' ];
 const HERE = [ 51.5120, - 0.1300 ];
 
 test( 'each of London\'s landmarks has its model, light enough to load', () => {
@@ -195,5 +197,22 @@ test( 'no yellow cabs or American vans are parked in Europe', () => {
 	assert.ok( parked( 'nyc' ).taxi > 400 );
 	assert.ok( [ 'london', 'paris', 'nordic', 'aegean' ].every( european ) && ! [ 'nyc', 'japan', 'us', undefined ].some( european ) );
 	assert.ok( REGIONS.london.red.test( 'The Mall' ) && ! REGIONS.london.red.test( 'Pall Mall' ) );
+
+} );
+
+test( 'the ground is evened: a pit filled, a slope and the square\'s edge as they were', () => {
+
+	const columns = 41, rows = 31, slope = ( c, r ) => c * 0.3 - r * 0.2, at = ( c, r ) => r * columns + c;
+	const heights = Float32Array.from( { length: columns * rows }, ( _, i ) => slope( i % columns, Math.floor( i / columns ) ) );
+	for ( let r = 14; r < 17; r ++ ) for ( let c = 19; c < 22; c ++ ) heights[ at( c, r ) ] -= 8;
+	const out = evened( heights, { columns, rows, reach: 4 } );
+	assert.ok( Math.abs( out[ at( 20, 15 ) ] - slope( 20, 15 ) ) < 0.5, `the pit is ${ slope( 20, 15 ) - out[ at( 20, 15 ) ] } m deep` );
+	for ( const [ c, r ] of [ [ 9, 9 ], [ 30, 20 ], [ 32, 8 ] ] ) assert.ok( Math.abs( out[ at( c, r ) ] - slope( c, r ) ) < 0.05, `${ c }, ${ r }` );
+	for ( let c = 0; c < columns; c ++ ) assert.equal( out[ at( c, 0 ) ], heights[ at( c, 0 ) ] );
+	for ( let r = 0; r < rows; r ++ ) assert.equal( out[ at( columns - 1, r ) ], heights[ at( columns - 1, r ) ] );
+	// (Water stays where it is.)
+	const pond = i => i % columns > 25;
+	const wet = evened( heights, { columns, rows, reach: 4, wet: pond } );
+	for ( let i = 0; i < heights.length; i ++ ) if ( pond( i ) ) assert.equal( wet[ i ], heights[ i ] );
 
 } );

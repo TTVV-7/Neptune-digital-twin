@@ -157,11 +157,11 @@ const within = ( ring, x, y ) => {
  * @param sizes { BAY, DEPTHS, CORNER, WELL }: the kit's
  * @param rings the buildings that stand on the ground: [ [ [ e, n ] ... ] ... ], corners in either order
  * @param built( e, n, but, margin ) whether a spot's in a building; road( e, n, margin ) on a street or an alley (footpaths don't count: the city's sidewalks are mapped as those); skip( e, n ) kept clear (a ramp down)
- * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees)
+ * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees); shop( e, n ) whether a spot's right before a shop
  * @param lit the traffic lights: [ { e, n, approach } ]
  * @returns { things: [ { kind, e, n, heading, wide?, deep?, tint?, tilt?, up?, name? } ], wells: [ { e, n, heading } ], signs, chimneys }
  */
-export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false } ) {
+export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false, shop = null } ) {
 
 	const rules = KERBS[ city.region ];
 	const things = [], wells = [], lists = city.street ?? {};
@@ -414,7 +414,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
-	if ( rules.plan ) yield* rules.plan( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, named: wholeNames( city ) } );
+	if ( rules.plan ) yield* rules.plan( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, shop, named: wholeNames( city ) } );
 	const signed = new Map();
 	for ( const corner of corners ) {
 

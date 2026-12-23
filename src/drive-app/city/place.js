@@ -1307,7 +1307,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( type !== 2 || p.subtype !== 'road' ) continue;
 		const kind = p.class ?? 'unknown';
 		const path = PATHS[ kind ];
-		let width = path ?? ROADS[ kind ];
+		let width = path ?? ( part_?.wide && ! onlyOneWay( p ) && part_.wide.find( ( [ name ] ) => name.test( nameOf( p ) ) )?.[ 1 ] || ROADS[ kind ] );
 		if ( ! width ) continue;
 		if ( /is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
 		// A tunnel (most of it flagged so): through the hill, straight from portal to portal.
@@ -1491,6 +1491,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	// the ground is lowered to bring each big water there: by the level of the nearest one, spread
 	// smoothly between them (a river's fall along its valley goes with it; the hills beside keep
 	// their height above their water). A pond stays a painted patch.
+	if ( part_?.even ) heights.set( evened( heights, { columns, rows, reach: Math.round( part_.even / spacing ), wet: i => kinds[ i ] === SEA || kinds[ i ] === LAKE } ) );
 	const before = heights.slice();
 	if ( shift ) {
 
@@ -2521,6 +2522,43 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		};
 
 	}
+
+}
+
+// The ground's heights without the pits of a city's basements and building sites, and the bumps its roofs leave, that the
+// elevation has among level streets: each spot the middle one of those round it, `reach` spots each way (which leaves a
+// slope as it was). At the square's edge it's as it came, as the next square has it. ( wet: spot => whether it's water. )
+export function evened( heights, { columns, rows, reach, wet = () => false } ) {
+
+	const out = heights.slice(), list = new Float32Array( ( reach + 1 ) ** 2 ), mix = reach + 3;
+	for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
+
+		const i = r * columns + c;
+		if ( wet( i ) ) continue;
+		// (Every other one's enough. As far one way as the other, so that a slope's middle is its middle.)
+		const far = Math.min( reach, r, c, rows - 1 - r, columns - 1 - c );
+		let n = 0;
+		for ( let y = - far; y <= far; y += 2 ) for ( let x = - far; x <= far; x += 2 ) { const k = i + y * columns + x; if ( ! wet( k ) ) list[ n ++ ] = heights[ k ]; }
+		if ( ! n ) continue;
+		const sorted = list.subarray( 0, n ).sort(), middle = ( sorted[ ( n - 1 ) >> 1 ] + sorted[ n >> 1 ] ) / 2;
+		out[ i ] += ( middle - out[ i ] ) * Math.min( 1, Math.min( r, c, rows - 1 - r, columns - 1 - c ) / mix );
+
+	}
+
+	// (And the steps between, smoothed.)
+	for ( let pass = 0; pass < 3; pass ++ ) {
+
+		const from = out.slice();
+		for ( let r = 1; r < rows - 1; r ++ ) for ( let c = 1; c < columns - 1; c ++ ) {
+
+			const i = r * columns + c;
+			if ( ! wet( i ) && ! wet( i - 1 ) && ! wet( i + 1 ) && ! wet( i - columns ) && ! wet( i + columns ) ) out[ i ] = ( from[ i ] * 2 + from[ i - 1 ] + from[ i + 1 ] + from[ i - columns ] + from[ i + columns ] ) / 6;
+
+		}
+
+	}
+
+	return out;
 
 }
 

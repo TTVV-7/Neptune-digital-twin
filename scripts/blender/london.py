@@ -2174,6 +2174,9 @@ BUILD = {f.__name__.replace("_", "-"): f for f in (big_ben, parliament, st_pauls
                                                             albert_hall, battersea, white_tower, marble_arch, royal_exchange, tower_bridge, london_eye)}
 
 if __name__ == "__main__":
+    sys.modules["london"] = sys.modules["__main__"]
+    from london_more import MORE
+    BUILD.update(MORE)
     out, *ids = sys.argv[1:]
     for i in ids or BUILD:
         reset()

@@ -18,7 +18,8 @@
 //   works, wharf      what garages and warehouses are, and the sheds on its piers ( [ styles, colours ] )
 //   sheds             what small outbuildings are, in place of boarded ones
 //   crooked           a street that winds between flowerbeds (flowerbeds.js): its name, its box, how wide it is and how far they reach
-//   red               names of the streets whose asphalt is red
+//   red               names of the streets whose asphalt is red; wide: how wide some of its streets are that the map gives no more than their class ( [ name, m ] )
+//   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
 // Weights are lists with repeats: picked by the building's own number.
@@ -138,7 +139,7 @@ export const REGIONS = {
 	},
 	// Paris inside its boulevards: cream stone, tall windows, iron balconies, mansards of zinc and slate.
 	paris: {
-		bank: 4.8, zinc: true,
+		bank: 4.8, even: 50, zinc: true,
 		offices: [ 'glass_fins', 'concrete_office', 'glass_banded' ], towers: [ 'slabs', 'concrete_office', 'tower_white' ], mid: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'tower_white', 'haussmann' ],
 		low: [ 'haussmann', 'haussmann', 'haussmann', 'haussmann', 'shuttered', 'haussmann' ], shop: [ 'haussmann', 'haussmann', 'shuttered' ], house: [ 'haussmann', 'shuttered' ], brick: [ 'deco' ], stone: [ 'haussmann' ], glass: [ 'glass_fins', 'glass_banded' ],
 		paint: { haussmann: [ '#e8dcc3', '#e3d5b9', '#ece2ce', '#ddcfb3', '#e6dac6', '#efe6d4' ], shuttered: [ '#efe6d4', '#e6d9c0', '#ece5d8' ], deco: [ '#b8765a', '#c9a27e' ], slabs: [ '#dcd6ca', '#cfcac0' ], tower_white: [ '#ddd6c8', '#d3ccbe', '#e4ded1' ], concrete_office: [ '#d8d1c3', '#cbc5b9' ] },
@@ -153,7 +154,7 @@ export const REGIONS = {
 	// London: white stucco out west, yellow brick terraces with black railings, rows of Victorian houses with bays, red mansion flats, Portland stone in the
 	// middle. Its fronts are built out from the wall (fronts-london.js); each part's own mix is in scripts/london/hoods.mjs.
 	london: {
-		bank: 4.6, clearance: 8.5, short: true, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'glass_fins' ], towers: [ 'slabs', 'balcony_tower', 'slabs', 'tower_rails', 'concrete_office' ], mid: [ 'ldn_mansion', 'concrete_office', 'loft', 'slabs', 'ldn_mansion' ],
+		bank: 4.6, even: 50, clearance: 8.5, short: true, offices: [ 'glass_fins', 'glass_banded', 'glass_blue', 'concrete_office', 'glass_fins' ], towers: [ 'slabs', 'balcony_tower', 'slabs', 'tower_rails', 'concrete_office' ], mid: [ 'ldn_mansion', 'concrete_office', 'loft', 'slabs', 'ldn_mansion' ],
 		low: [ 'ldn_villa', 'ldn_brick', 'ldn_villa', 'ldn_mansion', 'ldn_villa' ], shop: [ 'ldn_brick', 'ldn_villa', 'ldn_brick' ], house: [ 'ldn_villa', 'ldn_villa', 'ldn_villa', 'ldn_villa', 'house_stucco' ], brick: [ 'ldn_brick', 'ldn_villa' ], stone: [ 'portland' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
 		also: [ 'ldn_trim', 'ldn_stucco', 'portland', 'granite', 'glass_dark', 'house_brick' ], without: [ 'metal_panel' ],
 		paint: { ldn_stucco: [ '#f4f0e6', '#f1ecdf', '#f6f3ea', '#ede7d8', '#f3eee2' ], ldn_brick: [ '#c0a273', '#b3956a', '#a98c66', '#c8ab7d', '#9f8763', '#b89a72', '#8a6a50', '#a4503a' ], ldn_villa: [ '#b3956a', '#a4503a', '#c0a273', '#97462f', '#a98c66', '#b05c43', '#b89a72', '#8f5a48' ],
@@ -161,7 +162,7 @@ export const REGIONS = {
 			slabs: [ '#cdc8be', '#b9907a', '#d5d2ca', '#a98c72' ], concrete_office: [ '#d3cdc1', '#c4beb2', '#dcd8ce' ], granite: [ '#b7ab9a', '#a8938a', '#c9bfae', '#8f8a86' ] },
 		accents: [ '#16181b', '#1d2f4d', '#6f1d21', '#1f4234', '#16181b', '#3c4a52', '#b88a2e', '#5b2f4a', '#24505e', '#dcd8cc' ], roof: { house: [ 10, 'gabled', 0.78, [ ...SLATE, ...SLATE, ...SLATE, ...CLAY_DARK ] ], low: [ 4, 'mansard', 1, [ 'slate' ] ], mid: [ 5, 'mansard', 1, [ 'slate' ] ] },
 		typical: 11, rows: true, inTown: true, slates: true, fronts: [ 'ldn_stucco', 'ldn_brick', 'ldn_mansion', 'ldn_villa', 'portland' ], works: [ 'loft' ], sheds: [ 'ldn_brick' ],
-		red: /^(the mall|constitution hill|spur road)$/i,
+		red: /^(the mall|constitution hill|spur road)$/i, wide: [ [ /^the mall$/i, 19 ], [ /^constitution hill$/i, 12 ] ],
 		shopStreets: /(high (street|road)|broadway|upper street|king's road|kings road|portobello|oxford street|regent street|piccadilly|strand|charing cross|shaftesbury|tottenham court|bond street|carnaby|brick lane|kingsland|sloane street|fulham road|marylebone|baker street|edgware|old compton|long acre|neal street|knightsbridge|camden|essex road|wardour|dean street|frith|greek street|haymarket|borough|bethnal green road|commercial street|westbourne grove|queensway|lavender hill|northcote|exmouth|lamb's conduit|cheapside|fleet street) /i,
 	},
 	// Britain and Ireland: brick terraces, slate and clay roofs, chimneys.
