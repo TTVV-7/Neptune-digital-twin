@@ -380,7 +380,7 @@ def maspero():
         l = math.dist(p, q)
         u = ((q[1] - p[1]) / l, -(q[0] - p[0]) / l)
         F = facing(c[0], c[1], u[0], u[1])
-        k.facade(m, pane, F, -l / 2, l / 2, 5, 42, 3, 10, (0.16, 0.24), 0.6)
+        k.facade(m, pane, F, -l / 2, l / 2, 5, 42, 2, 10, (0.16, 0.24), 0.6)
         k.poly(pane, F(-l / 2, 0, -1.5), F(l / 2, 0, -1.5), F(l / 2, 5, -1.5), F(-l / 2, 5, -1.5))
         k.box(trim, (1.0, 5, 1.0), (-l / 2, 0, -0.4), F)
         k.poly(m, F(-l / 2, 42), F(l / 2, 42), F(l / 2, 44), F(-l / 2, 44))
@@ -388,7 +388,7 @@ def maspero():
         F = facing(ax * far, mid if ax else 44, ax, az)
         k.facade(m, pane, F, -half, half, 0, 44, round(half / 2.2), 11, (0.2, 0.26), 0.5)
     k.poly(trim, *[(x, 43, z) for x, z in pts])
-    block(k, m, pane, oblong(-34, 34, 4, 24), 43, 118, 3.6, 3.7, (0.16, 0.26), 0.6)
+    block(k, m, pane, oblong(-34, 34, 4, 24), 43, 118, 4.8, 4.4, (0.16, 0.26), 0.6)
     block(k, trim, pane, oblong(-20, 20, 8, 20), 118, 126, 4, 4, (0.2, 0.3), 0.3)
     for y0, y1, a, b in ((126, 150, 2.4, 1.2), (150, 168, 1.2, 0.3)):
         for sx in (-1, 1):
@@ -454,8 +454,8 @@ def baron():
                 k.column(trim, F, s - w / 2 + 0.25, 0.3, y0, y1 - 0.6, 0.24, 6)
             for d, t, h1 in ((deep, 0.5, 0), (deep * 0.55, 0.5, 0.5), (deep * 0.2, 0.4, 1.0)):
                 k.box(trim, (2 * h + 2 * d, t, 2 * d + 0.3), (0, y1 - 0.4 + h1, 0), F)
-            for i in range(n * 2):
-                k.ball(trim, 0.32, F(mix(-h, h, (i + 0.5) / (n * 2)), y1 + 1.2, 0), (1, 1.7, 1), 6, 5)
+            for i in range(n + 2):
+                k.ball(trim, 0.4, F(mix(-h, h, (i + 0.5) / (n + 2)), y1 + 1.2, 0), (1, 1.7, 1), 5, 4)
 
     tier(0, 0, 14, 12, y, y + 6.4, 6)
     tier(0, 0, 12.4, 10.4, y + 6.8, y + 12, 6)
@@ -470,7 +470,7 @@ def baron():
     def sikhara(x, z, r, y0, h):
         """A temple's tower: ribs of little towers, closing in on a curve to a cushion and a vase."""
         rows = []
-        n = 13
+        n = 12 if r > 3 else 6
         for i in range(n):
             t = i / n
             q = r * (1 - t ** 1.9 * 0.72)

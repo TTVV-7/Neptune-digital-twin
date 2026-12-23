@@ -22,7 +22,7 @@ from vancouver import block, glass, oblong  # noqa: E402
 from india import solid  # noqa: E402
 from shanghai import loft, metal, stone, windows  # noqa: E402
 
-YELLOW, GREY, BLUE = 0xD69A28, 0x5E6462, 0x24406E
+YELLOW, GREY, BLUE = 0xBE7A2A, 0x5E6462, 0x24406E
 
 
 def paints(tile=YELLOW):
@@ -47,21 +47,21 @@ def hipgable(k, P, a, b, y, rise, at=(0, 0), rib=1.3, lift=0.9):
     gabled(k, P["tile"], P["wall"], P["red"], a * 0.6, b - a * 0.42, y + rise * 0.42, rise * 0.58, at, rib, 4, 0.8, P["gold"])
 
 
-def palace(k, P, a, b, y, h1, h2, rise, nx, nz, at=(0, 0), roof=hipgable, out=3.2, r=0.45, two=True, in_=3.0, step=3.0):
+def palace(k, P, a, b, y, h1, h2, rise, nx, nz, at=(0, 0), roof=hipgable, out=3.2, r=0.45, two=True, in_=3.0, step=3.0, rib=1.3):
     """A hall of red posts and latticed doors on y: brackets of green and blue under every eave, one roof or two."""
     hall(k, P["red"], P["white"], P["dark"], a, b, y, y + h1, nx, nz, at, r, (), P["red"])
     y += h1
     brackets(k, P["green"], P["red"], a, b, y, at, step, 1.2, 1.1)
     y += 1.1
     if two:
-        skirt(k, P["tile"], P["red"], a + out, b + out, a - in_ + 0.3, b - in_ + 0.3, y, y + 2.6, at, 0.8, 1.3, 4, 1.4, 0.45)
+        skirt(k, P["tile"], P["red"], a + out, b + out, a - in_ + 0.3, b - in_ + 0.3, y, y + 2.6, at, 0.8, rib, 4, 1.4, 0.45)
         y += 2.5
         a, b = a - in_, b - in_
         hall(k, P["red"], P["white"], P["dark"], a, b, y, y + h2, max(1, nx - 2), max(1, nz - 2), at, r * 0.9, (), P["red"], False)
         y += h2
         brackets(k, P["green"], P["red"], a, b, y, at, step, 1.4, 1.2)
         y += 1.2
-    roof(k, P, a + out + 0.4, b + out + 0.4, y, rise, at)
+    roof(k, P, a + out + 0.4, b + out + 0.4, y, rise, at, rib)
     return y + rise
 
 
@@ -147,12 +147,12 @@ def meridian_gate():
     for s in (-1, 1):
         base(k, m, t, 37, 12.5, 13.5, [], (17, s * 51.5), 1.0)
         for x in (-43, 43):
-            palace(k, P, 7.4, 7.4, 13.5, 4.4, 1.6, 6.4, 3, 3, (x, s * 52), hipgable, 2.4, 0.4, True, 2.2)
+            palace(k, P, 7.4, 7.4, 13.5, 4.4, 1.6, 6.4, 3, 3, (x, s * 52), hipgable, 2.4, 0.4, True, 2.2, 5, 2.4)
             k.turned(P["gold"], [(0.6, 0), (0.9, 0.6), (0.3, 1.4), (0.05, 2.2)], 8, (x, 32.6, s * 52))
         # The long galleries between the pavilions.
         hall(k, P["red"], P["white"], P["dark"], 33, 4.4, 13.5, 18, 12, 1, (0, s * 52), 0.3, (), P["red"])
-        skirt(k, P["tile"], P["red"], 34.5, 6.4, 34, 0.4, 18.2, 21.6, (0, s * 52), 0.2, 1.4, 4, 1.4, 0.4)
-    palace(k, P, 12.5, 29.5, 13.5, 6.2, 2.2, 9.2, 5, 9, (-40, 0), hipped)
+        skirt(k, P["tile"], P["red"], 34.5, 6.4, 34, 0.4, 18.2, 21.6, (0, s * 52), 0.2, 2.4, 3, 1.4, 0.4)
+    palace(k, P, 12.5, 29.5, 13.5, 6.2, 2.2, 9.2, 5, 9, (-40, 0), hipped, 3.2, 0.45, True, 3.0, 4, 1.8)
     return k.node("meridian-gate", 6.0, 0.45, 8)
 
 
@@ -551,9 +551,9 @@ def mausoleum():
 def egg():
     # 2007: half a great ellipsoid in a lake, titanium drawn apart like curtains from a wedge of glass. 212 by 143 m, 46.3 m high. +x is its long way ( east ).
     k = Kit()
-    ti, dark, pane, line = metal("titanium", 0xA9ADB0, 0.38, 0.65), metal("titanium_dark", 0x8D9296, 0.42, 0.6), glass(0x6F8A94), metal("egg_line", 0xCFD4D4)
+    ti, dark, pane, line = metal("titanium", 0xB9B3A6, 0.5, 0.3), metal("titanium_dark", 0x8E8A82, 0.5, 0.3), glass(0x6F8A94), metal("egg_line", 0xCFD4D4)
     A, B, H = 106, 71.5, 46.3
-    w = lambda p: 5 + 33 * abs(math.cos(p)) ** 1.35  # noqa: E731
+    w = lambda p: 3 + 58 * abs(math.cos(p)) ** 0.8  # noqa: E731
 
     def at(x, p, q=1.0):
         s = max(0.0, 1 - abs(x / A) ** 2.2) ** (1 / 2.2)
@@ -567,9 +567,7 @@ def egg():
             t = i / 26
             rows.append([at(sg * mix(w(math.pi * j / N), A, math.sin(t * math.pi / 2) ** 0.9), math.pi * j / N) for j in range(N + 1)])
         k.grid(ti, rows, False, 60)
-        for i in (4, 8, 12, 16, 20):
-            k.pipe(dark, [tuple(v * 1.0015 for v in p) for p in rows[i]], 0.28, 3, caps=False)
-        for j in range(2, N, 4):
+        for j in range(1, N):
             k.pipe(dark, [tuple(v * 1.0015 for v in rows[i][j]) for i in range(0, 27, 2)], 0.2, 3, caps=False)
         k.pipe(line, [at(sg * w(math.pi * j / N), math.pi * j / N, 1.004) for j in range(N + 1)], 0.9, 5)
     k.grid(pane, [[at(mix(-1, 1, i / 10) * w(math.pi * j / N), math.pi * j / N, 0.992) for j in range(N + 1)] for i in range(11)], False, 60)
@@ -712,8 +710,8 @@ def birds_nest():
         k.pipe(steel, pts, w, 4, caps=False)
 
     # Each main beam: tangent to the hole, out both ways to the rim, and down.
-    for i in range(48):
-        t = TAU * i / 48
+    for i in range(60):
+        t = TAU * i / 60
         x, z, dx, dz = oa * math.cos(t), ob * math.sin(t), -oa * math.sin(t), ob * math.cos(t)
         for sg in (-1, 1):
             lo, hi = 0.0, 6.0
@@ -773,7 +771,7 @@ def cells(rnd, w, h, n):
 def water_cube():
     # 2008: a box 177 m square and 31 high all of bubbles: pillows of clear blue film in a frame like foam.
     k = Kit()
-    film, frame = mat("cube_film", 0x8FC3DE, 0.16, 0.1), mat("cube_frame", 0xDDEBF2, 0.4, 0.2)
+    film, frame = mat("cube_film", 0x7C9FC9, 0.24, 0.1), mat("cube_frame", 0xA9C0DC, 0.4, 0.2)
     rnd = random.Random(5)
     a, H = 88.5, 31
 
@@ -790,8 +788,8 @@ def water_cube():
 
     for ax, az in SIDES:
         F = facing(ax * a, az * a, ax, az)
-        sheet(lambda s, y, d, F=F: F(s - a, y, d), 2 * a, H, 150, 1.3)
-    sheet(lambda x, z, d: (x - a, H + d, a - z), 2 * a, 2 * a, 330, 1.4)
+        sheet(lambda s, y, d, F=F: F(s - a, y, d), 2 * a, H, 92, 2.0)
+    sheet(lambda x, z, d: (x - a, H + d, a - z), 2 * a, 2 * a, 210, 1.8)
     return k.node("water-cube", 12.0, 0.5, 6)
 
 

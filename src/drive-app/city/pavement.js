@@ -215,7 +215,12 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
+const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45,
+	'oriental-pearl': 110, 'shanghai-museum': 90, 'jingan-temple': 60, 'xujiahui-cathedral': 80, 'exhibition-centre': 150, 'yu-garden-bazaar': 90,
+	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
+	'meridian-gate': 170, 'hall-of-supreme-harmony': 190, 'gate-of-divine-might': 110, 'hall-of-prayer': 110, 'beijing-drum-tower': 60, 'beijing-bell-tower': 60, 'birds-nest': 240, 'water-cube': 150, 'beijing-railway-station': 170, 'cctv-headquarters': 120, 'beijing-egg': 60,
+	'giant-swing': 70, 'wat-phra-kaew': 110, 'chakri-maha-prasat': 90, 'wat-arun': 70, 'loha-prasat': 70, 'marble-temple': 60, 'wat-suthat': 80, 'ananta-samakhom': 150, 'democracy-monument': 50, 'victory-monument': 60, 'golden-buddha-temple': 50,
+	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;

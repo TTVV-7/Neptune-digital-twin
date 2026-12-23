@@ -547,7 +547,7 @@ def traimit():
 def ananta():
     # 1915: an Italian palace of white marble with a copper dome in the middle and six small ones round it. +x the front ( south ).
     k = Kit()
-    m, trim, pane, green = stone("marble", 0xE3E0D6, 0.6), stone("ananta_trim", 0xD3CEC2, 0.7), glass(0x4A565C), mat("cn_copper", 0x4F8F7C, 0.6, 0.1)
+    m, trim, pane, green = stone("marble", 0xD9D2BE, 0.7), stone("ananta_trim", 0xCBC3AE, 0.75), glass(0x4A565C), mat("ananta_copper", 0x4C6152, 0.65, 0.1)
 
     def body(x0, x1, z0, z1, top, n=5.0):
         for ax, az in SIDES:
@@ -585,21 +585,24 @@ def ananta():
     for s in (-1, 1):
         body(-19, 19, s * 40 - 9, s * 40 + 9, 19)
     # ( The long way is z here: six small domes on the ends and the arms. )
-    dome(0, 0, 20.6, 11.4, 1.0, 8)
+    k.box(m, (22, 4, 22), (0, 20, 0))
+    dome(0, 0, 24, 8.8, 1.5, 9)
     for x, z in ((-16, 0), (17, 0)):
-        dome(x, z, 20, 5.2)
+        dome(x, z, 20, 4.4, 1.0, 1.6)
     for s in (-1, 1):
-        dome(0, s * 25, 19, 5.6)
-        dome(0, s * 41, 19, 5.2)
+        dome(0, s * 24, 19, 3.6, 1.0, 1.6)
+        dome(0, s * 41, 19, 5.4, 1.4, 1.8)
     F = facing(24, 0, 1, 0)
-    k.box(m, (20, 1.4, 9), (0, 0, 4.5), F)
-    for i in range(6):
-        k.column(trim, F, mix(-8.4, 8.4, i / 5), 8, 1.4, 14, 0.75, 10)
-    k.box(m, (19, 1.8, 9.4), (0, 14, 4.7), F)
-    k.poly(trim, F(-9.6, 15.8, 9.4), F(9.6, 15.8, 9.4), F(0, 19.8, 9.4))
-    k.grid(trim, [[F(-9.6, 15.8, d), F(0, 19.8, d), F(9.6, 15.8, d)] for d in (9.4, 0)], angle=10)
+    # The front: paired columns, and a round-headed gable over them.
+    k.box(m, (21, 1.4, 5), (0, 0, 2.5), F)
+    for i in (-9, -7.4, -3.4, 3.4, 7.4, 9):
+        k.column(trim, F, i, 3.6, 1.4, 16, 0.75, 10)
+    k.box(m, (21, 2.2, 5), (0, 16, 2.5), F)
+    fan = [(math.cos(math.pi * j / 14) * 8.6, 18.2 + math.sin(math.pi * j / 14) * 6.4) for j in range(15)]
+    k.poly(trim, *[F(x, y, 4.2) for x, y in fan])
+    k.grid(m, [[F(x * q, 18.2 + (y - 18.2) * q, d) for x, y in fan] for q, d in ((1, 4.2), (1, 5), (1.12, 5), (1.12, -10))], angle=30)
     for j in range(4):
-        k.box(m, (22 + j, 1.4 - j * 0.35, 0.6), (0, 0, 9.3 + j * 0.6), F)
+        k.box(m, (23 + j, 1.4 - j * 0.35, 0.6), (0, 0, 5 + j * 0.6), F)
     return k.node("ananta-samakhom", 6.0, 0.45, 8)
 
 
@@ -823,8 +826,8 @@ def baiyoke():
     k = Kit()
     m, pane, gold, trim = stone("baiyoke", 0xD8C9A8), glass(0x54616A), mat("baiyoke_gold", 0xB98A3A, 0.25, 0.5), stone("baiyoke_trim", 0xB59A6E)
     plan = lambda a, b, c: [(a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c), (-a + c, -b), (a - c, -b)]  # noqa: E731
-    block(k, m, pane, plan(44, 27, 4), 0, 62, 4.4, 4.4, (0.22, 0.26), 0.7)
-    block(k, m, pane, plan(26, 19, 6), 62, 222, 4.4, 4.4, (0.24, 0.28), 0.8, None, 0)
+    block(k, m, pane, plan(44, 27, 4), 0, 62, 5.2, 4.4, (0.22, 0.26), 0.7)
+    block(k, m, pane, plan(26, 19, 6), 62, 222, 5.4, 5, (0.24, 0.28), 0.8, None, 0)
     for s in (-1, 1):
         for x in (-15, -5, 5, 15):
             k.box(trim, (2.2, 160, 1.6), (x, 62, s * 19.2))
