@@ -56,6 +56,7 @@ import {
 	cutBounds,
 	cutVolume,
 	depthAt,
+	insideAt,
 	geometryAtStage,
 	loopsOut,
 	methodPatch,
@@ -1108,6 +1109,7 @@ export function pitDesign( entry, { order, progress, rimUnder, paramsOf = e => e
 			return g.rim - ( ramp === null ? depth : Math.min( depth, ramp ) );
 
 		},
+		inside: ( x, z, ground ) => insideAt( g.geom, ...toPit( g.frame, x, z ), ground - g.rim ),
 	};
 
 }

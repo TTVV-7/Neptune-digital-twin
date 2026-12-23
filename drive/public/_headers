@@ -26,6 +26,10 @@
 # again, and one back within the week shows them at once. (Not /library/library.json, which has to be
 # the one the page's code was built with. The other worlds' folders have their pages in too, which
 # aren't kept: only their two files are.)
+/vancouver/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
+/surrey/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /earth/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=604800
 /orrery/*

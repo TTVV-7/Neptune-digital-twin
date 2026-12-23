@@ -32,7 +32,7 @@ const RING = 52;
 // Dragging the cube turns the view this many degrees a pixel; a press that moves less than this
 // (px) is a click.
 // The panels and bars the cube keeps clear of (placeClear).
-const CLEAR_OF = '#views, #layers, #legend, #status, #library, .lil-gui.lil-root, .edit-bar';
+const CLEAR_OF = '#views, #layers, #legend, #status, .site-picker .site-bar:has( .map-choice ), #library, .lil-gui.lil-root, .edit-bar';
 // The buttons along the foot of the screen, which an elevation fitted round something keeps above.
 const FOOT_BUTTONS = '#plan-toggle, #below-toggle, #print-toggle, #snap-tools';
 const ORBIT_PER_PX = 0.45;

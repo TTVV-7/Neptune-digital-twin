@@ -117,6 +117,10 @@ const CLIP_BAND = 4 * CELL;
 // the same height would show through in patches. Raycasts ignore what is above it (covers).
 const HIDE_BELOW = 0.3;
 const COVER_TOLERANCE = 0.03;
+// Cut clean out of our own map (Terrain.clean): what a node in no cut counts as, how far inside
+// one (chunk.inside), and how far (m) the untouched ground drawn beside a cut is under the map's.
+const OUTSIDE = - 0.15;
+const TUCK = 0.05;
 // The mask's ceiling where nothing is kept above the earthworks (m, higher than anything stands).
 const NO_CEILING = 1e5;
 // The mask that says where the earthworks are covers at most this many nodes a side.
@@ -304,6 +308,9 @@ class Chunk {
 		this.pile = new Array( COUNT ).fill( null );
 		this.looseShown = new Float32Array( COUNT );
 		this.surface = new Float32Array( COUNT );
+		// How far inside the edge of a cut each node is (a design's inside()), changing sign on the
+		// edge itself: what our own map is cut along.
+		this.inside = new Float32Array( COUNT ).fill( - Infinity );
 		this.top = new Uint8Array( COUNT );
 		// Which way each cell is split into triangles (see updateMesh).
 		this.flip = new Uint8Array( CELLS * CELLS );
@@ -491,6 +498,9 @@ export class Terrain extends EventDispatcher {
 		// How far off a level area's floor the ground beside it is before a face is drawn (SIDE_MIN).
 		this.sideMin = SIDE_MIN;
 
+		// On our own map (vancouver/own-map.js) the ground is clean and nothing stands in it, so a pit is
+		// cut out of it right along its edge: no lip of earth round it, nor ground read from further off.
+		this.clean = !! tiles?.isOwnMap;
 		this.standIn = tiles ? null : takeOverStandIn( ground );
 		this.standInChanged = false;
 		// After each sample(), how coarse that ground was (see flatten.js originalHeight).
@@ -527,6 +537,7 @@ export class Terrain extends EventDispatcher {
 		this.faces.userData.noCollide = true;
 		this.group.add( this.faces );
 		this.facesDirty = false;
+		this.rims = []; // the clean cuts' edges as drawn (cleanEdges)
 		// Where the earthworks are drawn over Google's tiles, and their surface height there, for
 		// the tiles' shader (hideUnderEarthworks). Shared by every tile material.
 		this.mask = {
@@ -1228,6 +1239,7 @@ export class Terrain extends EventDispatcher {
 
 		chunk.pile.fill( null );
 		chunk.contrib.clear();
+		chunk.inside.fill( - Infinity );
 
 	}
 
@@ -1403,6 +1415,7 @@ export class Terrain extends EventDispatcher {
 
 			}
 
+			if ( this.clean ) chunk.inside[ k ] = Math.max( chunk.inside[ k ], design.inside( x, z, chunk.base[ k ] ) );
 			const final = design.heightFinal ? design.heightFinal( x, z ) : h;
 			if ( final < cutFinal[ k ] ) cutFinal[ k ] = final;
 
@@ -1420,6 +1433,7 @@ export class Terrain extends EventDispatcher {
 
 			surface[ k ] += dug[ k ];
 			cutFinal[ k ] += dug[ k ];
+			if ( dug[ k ] < 0 ) chunk.inside[ k ] = Math.max( chunk.inside[ k ], - dug[ k ] );
 
 		}
 
@@ -2372,11 +2386,65 @@ export class Terrain extends EventDispatcher {
 	// pits, which reaches into neighbouring chunks.
 	shownNodes( chunk, changed ) {
 
+		if ( this.isClean( chunk ) ) return changed;
 		const shown = dilate( changed );
 		const cuts = this.padded( chunk, APRON, ( c, k ) => c.surface[ k ] < c.base[ k ] - DISTURBED ? 1 : 0, 0 );
 		const apron = crop( filterGrid( cuts, NODES + 2 * APRON, APRON, Math.max ), APRON );
 		for ( let k = 0; k < COUNT; k ++ ) if ( apron[ k ] ) shown[ k ] = 1;
 		return shown;
+
+	}
+
+	// Whether a chunk is cut out of our own map right along its earthworks' edges: any but those a
+	// flatten area shapes, whose edges are made as on Google's (edgeLips, sideClip).
+	isClean( chunk ) {
+
+		return this.clean && ! chunk.graded.some( v => v ) && ! chunk.levelled.some( v => v !== Infinity );
+
+	}
+
+	// How far inside a clean cut's edge a node is, as dug so far (no further than it's deep).
+	insideNode( chunk, k ) {
+
+		const inside = chunk.inside[ k ] === - Infinity ? OUTSIDE : chunk.inside[ k ];
+		return MathUtils.clamp( Math.min( inside, chunk.base[ k ] - chunk.surface[ k ] - 0.001 ), - 5, 5 );
+
+	}
+
+	// Where clean cuts' edges run: [ { a, b } ], each end { x, z, top, floor } the ground there and
+	// the cut's own surface under it, a cell's worth at a time.
+	cleanEdges() {
+
+		const edges = [];
+		if ( ! this.clean ) return edges;
+		for ( const chunk of this.chunks.values() ) {
+
+			if ( ! chunk.ready || ! chunk.shown?.some( v => v ) || ! this.isClean( chunk ) ) continue;
+			const drawn = chunk.drawn ?? chunk.surface;
+			for ( let lj = 0; lj < CELLS; lj ++ ) for ( let li = 0; li < CELLS; li ++ ) {
+
+				const k = lj * NODES + li;
+				const ring = [ k, k + 1, k + NODES + 1, k + NODES ];
+				if ( ! ring.some( c => chunk.shown[ c ] ) ) continue;
+				const f = ring.map( c => this.insideNode( chunk, c ) );
+				const ends = [];
+				for ( let n = 0; n < 4; n ++ ) {
+
+					const m = ( n + 1 ) % 4;
+					if ( f[ n ] > 0 === f[ m ] > 0 ) continue;
+					const s = f[ n ] / ( f[ n ] - f[ m ] );
+					const at = values => MathUtils.lerp( values[ ring[ n ] ], values[ ring[ m ] ], s );
+					ends.push( { x: MathUtils.lerp( chunk.x( ring[ n ] ), chunk.x( ring[ m ] ), s ), z: MathUtils.lerp( chunk.z( ring[ n ] ), chunk.z( ring[ m ] ), s ), top: at( chunk.base ), floor: at( drawn ) } );
+
+				}
+
+				for ( let n = 0; n + 1 < ends.length; n += 2 ) edges.push( { a: ends[ n ], b: ends[ n + 1 ] } );
+
+			}
+
+		}
+
+		return edges;
 
 	}
 
@@ -2394,6 +2462,13 @@ export class Terrain extends EventDispatcher {
 	lipHeights( chunk, changed, shown ) {
 
 		const drawn = chunk.surface.slice();
+		if ( this.isClean( chunk ) ) {
+
+			for ( let k = 0; k < COUNT; k ++ ) if ( ! changed[ k ] ) drawn[ k ] -= TUCK;
+			return drawn;
+
+		}
+
 		this.zoneLips( chunk, changed, shown, drawn );
 		this.edgeLips( chunk, changed, shown, drawn );
 		const rims = [];
@@ -2647,6 +2722,18 @@ export class Terrain extends EventDispatcher {
 
 		}
 
+		// And down the edges of what's cut clean out of our own map.
+		this.rims = this.untouched ? [] : this.cleanEdges();
+		for ( const { a, b } of this.rims ) {
+
+			positions.push( a.x, a.floor, a.z, b.x, b.floor, b.z, b.x, b.top, b.z, a.x, a.floor, a.z, b.x, b.top, b.z, a.x, a.top, a.z );
+			const colour = this.palette[ CUT ];
+			for ( let n = 0; n < 6; n ++ ) colours.push( colour.r, colour.g, colour.b );
+			const da = Math.max( 0, a.top - a.floor ), db = Math.max( 0, b.top - b.floor );
+			strata.push( 1, da, 1, db, 1, 0, 1, da, 1, 0, 1, 0 );
+
+		}
+
 		const mesh = this.faces;
 		mesh.geometry.dispose();
 		const geometry = new BufferGeometry();
@@ -2828,6 +2915,7 @@ export class Terrain extends EventDispatcher {
 		data.fill( 0 );
 		for ( const chunk of chunks ) {
 
+			const clean = this.isClean( chunk );
 			for ( let k = 0; k < COUNT; k ++ ) {
 
 				const a = chunk.i0 + k % NODES - i0;
@@ -2836,6 +2924,7 @@ export class Terrain extends EventDispatcher {
 				const t = ( b * w + a ) * 4;
 				data[ t ] = ( chunk.drawn ?? chunk.surface )[ k ];
 				if ( chunk.shown[ k ] && ! chunk.standing[ k ] ) data[ t + 1 ] = 1;
+				if ( clean ) data[ t + 1 ] = 0.5 + this.insideNode( chunk, k );
 				// Finite, as it's mixed between nodes in the shader.
 				data[ t + 2 ] = Math.min( chunk.ceiling[ k ], NO_CEILING );
 				// Where the drawn earth is cut away along a flatten area's outline (sideClip), so is the mask.
@@ -2860,7 +2949,13 @@ export class Terrain extends EventDispatcher {
 		const j = Math.round( point.z / CELL );
 		const chunk = this.owner( i, j );
 		const n = ( j - chunk?.j0 ) * NODES + i - chunk?.i0;
-		if ( ! chunk?.shown?.[ n ] || chunk.standing[ n ] ) return false;
+		if ( ! chunk?.shown || chunk.standing[ n ] ) return false;
+		if ( this.isClean( chunk ) ) {
+
+			if ( this.between( point.x, point.z, ( c, k ) => this.insideNode( c, k ), OUTSIDE ) <= 0 ) return false;
+
+		} else if ( ! chunk.shown[ n ] ) return false;
+
 		// Past the mask's MAX_MASK nodes (earthworks over a kilometre apart) Google's mesh isn't
 		// hidden, so it isn't passed through either: what's seen is what's clicked and stood on.
 		const { twinCutOn, twinCutOrigin: { value: origin }, twinCutSize: { value: size } } = this.mask;
@@ -2875,12 +2970,19 @@ export class Terrain extends EventDispatcher {
 	// chunk.clip (sideClip) at (x, z), bilinear between the four nodes round it, as the mask is.
 	clipAt( x, z ) {
 
+		return this.between( x, z, ( chunk, k ) => chunk.clip[ k ], CLIP_OPEN );
+
+	}
+
+	// value( chunk, node ) at (x, z), between the four nodes round it; `none` where there's no chunk.
+	between( x, z, value, none ) {
+
 		const gx = x / CELL, gz = z / CELL;
 		const i = Math.floor( gx ), j = Math.floor( gz );
 		const at = ( a, b ) => {
 
 			const chunk = this.owner( a, b );
-			return chunk ? chunk.clip[ ( b - chunk.j0 ) * NODES + a - chunk.i0 ] : CLIP_OPEN;
+			return chunk ? value( chunk, ( b - chunk.j0 ) * NODES + a - chunk.i0 ) : none;
 
 		};
 		const fx = gx - i, fz = gz - j;
