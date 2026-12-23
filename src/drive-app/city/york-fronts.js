@@ -322,7 +322,9 @@ export function* yorkFronts( shops, footprints, { region, street, main, built, o
 		if ( wall.part === 'square' || wall.part === 'fifth' ) wall.share = big || along > 1 || wall.deep > 14 ? 1 : 0.6;
 		else if ( wall.part === 'soho' ) wall.share = big || along > 1 || ! shops ? 1 : 0.7;
 		else if ( ! shops ) wall.share = ! big || wall.quiet || ! joined ? 0 : region === 'nyc' ? 1 : wall.deep < 9 ? 0.85 : 0;
-		else if ( big ) wall.share = wall.quiet ? ( along > 4 ? 0.6 : 0 ) : along > 2 ? 1 : along > 0.9 ? 0.85 : joined && ( along || region === 'nyc' ) ? 0.55 : 0;
+		// ( Manhattan's avenues have no blank walls down at the street, whether or not the map knows their shops. )
+		else if ( big && region === 'nyc' && ! wall.quiet ) wall.share = along > 0.9 || joined ? 1 : 0.6;
+		else if ( big ) wall.share = wall.quiet ? ( along > 4 ? 0.6 : 0 ) : along > 2 ? 1 : along > 0.9 ? 0.85 : joined && along ? 0.55 : 0;
 		else wall.share = along > 5 ? 1 : along > 3.5 ? 0.8 : along > 2.2 ? 0.45 : along > 1.6 ? 0.2 : 0;
 
 	}
