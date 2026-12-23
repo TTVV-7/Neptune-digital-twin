@@ -129,7 +129,8 @@ export function createRails( net, { rails = [], trams = [], sets, own = null, bl
 	const cell = ( e, n ) => `${ Math.floor( e / 3 ) },${ Math.floor( n / 3 ) }`;
 	const lengthOf = cars => cars.reduce( ( sum, car ) => sum + car.length, 0 );
 	// A streetcar's lines come in pairs. Where the other way's track is on the right they drive on the
-	// left there, and the traffic here drives on the right: they run the other way along it.
+	// left there, and the traffic here drives on the right: they run the other way along it (or, where it
+	// drives on the left, where the other way's track is on the left).
 	let left = 0, right = 0;
 	if ( trams.length ) {
 
@@ -147,7 +148,7 @@ export function createRails( net, { rails = [], trams = [], sets, own = null, bl
 
 	}
 
-	const flip = right > left * 1.5;
+	const flip = ( net.hand ?? 1 ) > 0 ? right > left * 1.5 : left > right * 1.5;
 	for ( const kind of [ 'rail', 'tram' ] ) {
 
 		const source = kind === 'rail' ? rails : flip ? trams.map( line => { const out = []; for ( let i = line.length - 2; i >= 0; i -= 2 ) out.push( line[ i ], line[ i + 1 ] ); return out; } ) : trams;

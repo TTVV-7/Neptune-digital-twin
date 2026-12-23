@@ -15,7 +15,6 @@ import {
 	Quaternion,
 	Shape,
 	SphereGeometry,
-	TorusGeometry,
 	TubeGeometry,
 	Vector2,
 	Vector3,
@@ -283,35 +282,6 @@ const BUILDERS = {
 		// The tablet against her left side.
 		kit.add( 'copper', new BoxGeometry( 1.6, 7, 4.2 ), new Matrix4().makeRotationX( - 0.25 ).setPosition( 2.2, base + 20, - 5 ) );
 		kit.rods( 'copper', [ [ v( 0, base + 26, - 3.9 ), v( 2.4, base + 19, - 5.2 ) ] ], 0.9 );
-
-	},
-
-	// A wheel 120 m across on a hub 70 m up, 32 capsules round its rim, held from one side by an
-	// A-frame leaning back over the bank.
-	'london-eye'( kit ) {
-
-		const hub = 70, R = 60;
-		kit.add( 'white', new TorusGeometry( R, 1.3, 6, 96 ) , new Matrix4().makeTranslation( 0, hub, 0 ) );
-		kit.add( 'white', new TorusGeometry( R - 5, 0.7, 5, 96 ), new Matrix4().makeTranslation( 0, hub, 0 ) );
-		const spokes = [];
-		for ( let k = 0; k < 64; k ++ ) {
-
-			const a = Math.PI * 2 * k / 64;
-			spokes.push( [ v( 0, hub, k % 2 ? 2.5 : - 2.5 ), v( Math.cos( a ) * R, hub + Math.sin( a ) * R, 0 ) ] );
-
-		}
-
-		kit.rods( 'white', spokes, 0.18 );
-		for ( let k = 0; k < 32; k ++ ) {
-
-			const a = Math.PI * 2 * k / 32, x = Math.cos( a ) * ( R + 1 ), y = hub + Math.sin( a ) * ( R + 1 );
-			kit.add( 'glass', new SphereGeometry( 2.6, 10, 6 ), new Matrix4().makeScale( 1.4, 1, 1 ).setPosition( x, y, 0 ) );
-
-		}
-
-		kit.add( 'white', new CylinderGeometry( 3, 3, 10, 12 ), new Matrix4().makeRotationX( Math.PI / 2 ).setPosition( 0, hub, 3 ) );
-		kit.rods( 'white', [ [ v( - 25, 0, 45 ), v( 0, hub, 6 ) ], [ v( 25, 0, 45 ), v( 0, hub, 6 ) ], [ v( - 16, 25, 29 ), v( 16, 25, 29 ) ] ], 1.6 );
-		kit.box( 'concrete', 60, 1.5, 8, 0, 0, 45 );
 
 	},
 

@@ -20,7 +20,7 @@ const MOST = 0.5, CREST = 1.5;	// m that rounding the overpasses off may add to 
 const NEAR = 170;	// how far from a bridge its streets are looked at (a ramp is never longer)
 
 /**
- * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water,
+ * @param ways [ { line: [ [ x, y ], ... ], deck: is it a bridge, level, path: a footway, rail, width, rise: its known height over the water, most: how high any there is over it,
  *   pin: ( x, y ) => its height there, for a bridge whose every height is known (own-bridges.js): what joins it comes to it } ]
  * @param ground ( x, y ) => the ground's height, 0 on water
  * @param wet ( x, y ) => whether that's sea
@@ -120,20 +120,20 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 		const part = [ s ];
 		seen[ s ] = 1;
 		for ( let i = 0; i < part.length; i ++ ) for ( const [ m, e ] of links[ part[ i ] ] ) if ( e.deck && ! seen[ m ] ) { seen[ m ] = 1; part.push( m ); }
-		let far = 0, water = 0, known = 0, foot = true;
+		let far = 0, water = 0, known = 0, most = 45, foot = true;
 		const led = part.some( n => held.has( n ) );	// (To or from a known one: straight up to it or down from it.)
 		for ( const n of part ) {
 
 			if ( held.has( n ) ) continue;
 			if ( away[ n ] < Infinity ) far = Math.max( far, away[ n ] );
 			if ( wet( X[ n ], Y[ n ] ) ) water ++;
-			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); if ( ! e.way.path ) foot = false; }
+			for ( const [ , e ] of links[ n ] ) if ( e.deck ) { known = Math.max( known, e.way.rise ?? 0 ); most = Math.min( most, e.way.most ?? 45 ); if ( ! e.way.path ) foot = false; }
 
 		}
 
 		if ( ! foot && ! known && ! led && water <= 3 && far > 0 && far * 2 < OVERPASS ) plain.push( part ); else for ( const n of part ) fixed[ n ] = 1;
 		const level = between( part, tied, links, rests );
-		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : 45 : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
+		const long = far * 2, cap = led ? 0 : known || Math.min( water > 3 ? foot ? 6 : most : 7, long * ( long > 600 ? 0.034 : 0.045 ) );
 		const grade = Math.max( 0.045, Math.min( GRADE, far ? cap / far * 1.25 : GRADE ) );
 		for ( const n of part ) {
 

@@ -37,6 +37,7 @@ export const CITY_HITS = new Set( [
 	'Fruit stand', 'Flower stand', 'Ice chest',
 	'Sidewalk shed', 'Subway railing', 'Street kiosk', 'Hot dog cart', 'Litter basket', 'Parked bike', 'Rubbish bags',
 	'Metro entrance', 'Drinking fountain', 'Litter bin', 'Wheelie bins',
+	'Telephone box', 'Telephone boxes', 'Underground entrance', 'Crossing post', 'Bollards', 'Signpost', 'Street map', 'Hire bikes',
 ] );
 const HIT = /^(?:(\d{1,3}) × )?(.+?)(?: ★{1,3})?$/;
 const MOST = 5, LONG = 120;

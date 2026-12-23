@@ -94,9 +94,9 @@ export function streetWay( lines, east, north, heading, within, under = false ) 
 
 }
 
-// Where R could put the car: on the streets round it, nearest first, on the right-hand side, facing
-// the way along nearest to how it faced ([ { east, north, heading } ]).
-export function backOnStreet( lines, east, north, heading, under = false, reach = 160 ) {
+// Where R could put the car: on the streets round it, nearest first, on the side they drive on
+// there (`hand`: 1 the right, -1 the left), facing the way along nearest to how it faced ([ { east, north, heading } ]).
+export function backOnStreet( lines, east, north, heading, under = false, reach = 160, hand = 1 ) {
 
 	// (Well past the nearest few: a long ride may not fit in the lane right beside it.)
 	return lines.around( east, north, reach, under ).slice( 0, 24 ).map( street => {
@@ -104,7 +104,7 @@ export function backOnStreet( lines, east, north, heading, under = false, reach 
 		const way = heading + alongside( heading, street.heading );
 		const rad = way * Math.PI / 180;
 		// (A lane's width over from the middle; a narrow lane, down the middle.)
-		const over = street.width >= 6 ? Math.min( street.width / 4, 3 ) : 0;
+		const over = street.width >= 6 ? hand * Math.min( street.width / 4, 3 ) : 0;
 		return { east: street.east + Math.cos( rad ) * over, north: street.north - Math.sin( rad ) * over, heading: ( way % 360 + 360 ) % 360 };
 
 	} );

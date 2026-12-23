@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { drivesOn } from './driving-side.js';
 import { Numbers, taken } from './lists.js';
 import { middleOf, sectionOf } from './street-section.js';
 
@@ -24,7 +25,7 @@ export const LIFTS = { minor: 0.18, major: 0.21, slip: 0.195 };
 const BIN = 16, REACH = 10;
 
 // How each part of the world lays its sidewalks and paints its streets: laid (ground-materials.js's walk styles),
-// yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m).
+// yellow (the line between two directions), crossing (bars, or bars between two lines), bar and gap (m); studs: crossed as Britain's are.
 export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 
 	const americas = lon < - 30 && lon > - 172;
@@ -32,6 +33,8 @@ export function regionOf( [ lat, lon ] = [ 49, - 123 ] ) {
 	if ( lat > 23 && lat < 46 && lon > 124 && lon < 147 ) return { laid: 2, yellow: lon < 129, bar: 0.45, gap: 0.45, long: 4 };
 	if ( lat > - 12 && lat < 54 && lon > 73 && lon < 150 ) return { laid: 2, yellow: lat > 18 && lon > 97, bar: 0.45, gap: 0.6, long: 4 };
 	if ( lat < - 10 && lon > 110 ) return { laid: 0, yellow: false, bar: 0.6, gap: 0.6, long: 3 };
+	// (Britain and Ireland: yellow lines at the kerbs, two rows of studs across at the lights, zebras with zigzags where there are none.)
+	if ( lat > 49 && drivesOn( [ lat, lon ] ) < 0 ) return { laid: 1, yellow: false, bar: 0.6, gap: 0.6, long: 3.6, studs: true };
 	return { laid: 1, yellow: false, bar: 0.5, gap: 0.5, long: 3.6 };
 
 }
@@ -411,17 +414,18 @@ export function groundLook( ground, names, roads, built ) {
  * The painted crossings of a built place: where the map has a crosswalk's own line over a street, else on
  * the arms of the junctions with lights, and of a town's others: [ e, n (dm), heading (tenths of a degree),
  * width (dm), 0, style, road, m along it ], as the traffic and the walkers take them (roadnet.js).
+ * Style: 1 at lights, 0 at none; where they're Britain's (`studs`), 2 a zebra and 3 nothing painted, only the give way line.
  * clearOf( road, k ): how far short of the junction at that point of its line the street's paint stops,
  * [ before it, after it ] (0: as it was).
  */
 export function planCrossings( city, field, built ) {
 
-	const { roads } = city, crossings = [], clears = new Map(), arrows = [];
+	const { roads } = city, crossings = [], clears = new Map(), arrows = [], hand = drivesOn( city.origin ), { studs = false } = regionOf( city.origin );
 	const signals = city.props?.signal ?? [], lit = new Set();
 	for ( let i = 0; i + 1 < signals.length; i += 2 ) for ( const dx of [ - 1, 0, 1 ] ) for ( const dy of [ - 1, 0, 1 ] ) lit.add( `${ Math.floor( signals[ i ] / 220 ) + dx },${ Math.floor( signals[ i + 1 ] / 220 ) + dy }` );
 	const lines = roads.map( ( [ line ] ) => { const run = [ 0 ]; for ( let k = 2; k < line.length; k += 2 ) run.push( run[ run.length - 1 ] + Math.hypot( line[ k ] - line[ k - 2 ], line[ k + 1 ] - line[ k - 1 ] ) / 10 ); return run; } );
 	const taken = new Map();
-	const add = ( road, d, busy ) => {
+	const add = ( road, d, busy, style = null ) => {
 
 		const [ line, width ] = roads[ road ], run = lines[ road ], list = taken.get( road ) ?? [];
 		if ( list.some( o => Math.abs( o - d ) < 9 ) ) return false;
@@ -431,7 +435,7 @@ export function planCrossings( city, field, built ) {
 		const h = Math.atan2( line[ k * 2 + 2 ] - line[ k * 2 ], line[ k * 2 + 3 ] - line[ k * 2 + 1 ] );
 		list.push( d );
 		taken.set( road, list );
-		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, busy ? 1 : 0, road, d ] );
+		crossings.push( [ Math.round( x ), Math.round( y ), Math.round( h * 1800 / Math.PI ), Math.round( width * 10 ), 0, style ?? ( busy ? 1 : 0 ), road, d ] );
 		return true;
 
 	};
@@ -453,7 +457,8 @@ export function planCrossings( city, field, built ) {
 			if ( field.others( s, x, y )[ 0 ] < 1.2 ) continue;
 			let d = 0;
 			for ( let i = 0; i < lines[ s.road ].length - 1; i ++ ) { const l = roads[ s.road ][ 0 ]; if ( Math.abs( l[ i * 2 ] / 10 - s.ax ) < 0.01 && Math.abs( l[ i * 2 + 1 ] / 10 - s.ay ) < 0.01 ) d = lines[ s.road ][ i ] + t; }
-			add( s.road, d, lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) );
+			const lights = lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` );
+			add( s.road, d, lights, studs && ! lights ? 2 : null );
 
 		}
 
@@ -507,7 +512,7 @@ export function planCrossings( city, field, built ) {
 			const mine = ( taken.get( road ) ?? [] ).filter( o => ( o - from ) * way > 2 && ( o - from ) * way < middle + 9 );
 			// (A street too short past the junction to stop on has none.)
 			let c = mine.length ? Math.max( ...mine.map( o => Math.abs( o - from ) ) ) : 0;
-			if ( ! c && from + way * ( middle + 5 ) > 0 && from + way * ( middle + 5 ) < total && add( road, from + way * middle, signal && width >= 9 ) ) c = middle;
+			if ( ! c && from + way * ( middle + 5 ) > 0 && from + way * ( middle + 5 ) < total && add( road, from + way * middle, signal && width >= 9, studs ? signal ? 1 : 3 : null ) ) c = middle;
 			if ( ! c ) continue;
 			const id = `${ road },${ k }`, sides = clears.get( id ) ?? [ 0, 0 ];
 			sides[ way < 0 ? 0 : 1 ] = c + 3.1;
@@ -526,7 +531,7 @@ export function planCrossings( city, field, built ) {
 			if ( signal && width >= 13 && ! oneway && c + 20 < ( way < 0 ? from : total - from ) ) {
 
 				const lanes = width >= 21 ? 3 : 2;
-				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 3 ? [ 'l', 't', 'tr' ] : [ 'lt', 'tr' ] } );
+				arrows.push( { road, at: from + way * ( c + 12 ), sign: - way, wide: ( width / 2 - ( kind !== 'major' ? 2.3 : 0.4 ) ) / lanes, lanes: lanes === 2 ? [ 'lt', 'tr' ] : hand > 0 ? [ 'l', 't', 'tr' ] : [ 'lt', 't', 'r' ] } );
 
 			}
 
@@ -535,7 +540,7 @@ export function planCrossings( city, field, built ) {
 	}
 
 	crossings.painted = true;
-	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows };
+	return { crossings, clearOf: ( road, k ) => clears.get( `${ road },${ k }` ) ?? [ 0, 0 ], on: road => taken.get( road ) ?? [], arrows, litAt: ( x, y ) => lit.has( `${ Math.floor( x / 22 ) },${ Math.floor( y / 22 ) }` ) };
 
 }
 

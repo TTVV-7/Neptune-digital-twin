@@ -5,6 +5,7 @@ import { besideRoads } from './build.js';
 import { Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshLambertMaterial, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { packed } from './packed.js';
+import { drivesOn } from './driving-side.js';
 import { avenueTest, LOOKS, pickKind } from './looks.js';
 import { PALM_HEIGHT, palmParts } from './palms.js';
 import { loadFoliage, Planting } from './foliage.js';
@@ -15,6 +16,7 @@ import { characterOf } from './street-character.js';
 import { swaying } from './wind.js';
 import { whole } from './slices.js';
 import { kerbKinds, lampsOf } from './new-york-kerb.js';
+import { ownStops } from './new-york-plan.js';
 
 // The city's trees and street things (scripts/blender/city-props.py's models): street trees,
 // lamps, traffic signals, benches, hydrants and bus stops where OpenStreetMap has them, and trees
@@ -423,7 +425,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 	// along the street.)
 	each( props.bench, kerb( ( e, n ) => put( 'bench', e, n, facing( e, n ) + Math.PI / 2 ) ) );
 	each( city.street?.hydrants?.length ? city.street.hydrants : props.hydrant, atKerb( 0.75, ( e, n ) => put( 'hydrant', e, n, facing( e, n ) + Math.PI / 2 ) ) );
-	each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
+	if ( ! ownStops( city ) ) each( props.stop, atKerb( 0.9, ( e, n ) => put( 'stop', e, n, facing( e, n ) ) ) );
 
 	yield;
 	// Into squares, each with an instanced mesh per kind (and per far kind) and material.
@@ -675,7 +677,7 @@ function streetLamps( city, props, put, own = null ) {
 // Along a highway: tall ones, their arms out over the lanes from the outside of each carriageway, and fewer down a slip road.
 function highwayLamps( city, props, put ) {
 
-	const near = new Set(), key = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
+	const hand = drivesOn( city.origin ), near = new Set(), key = ( e, n ) => `${ Math.floor( e / 40 ) },${ Math.floor( n / 40 ) }`;
 	for ( let i = 0; i < ( props.lamp?.length ?? 0 ); i += 2 ) near.add( key( props.lamp[ i ] / 10, props.lamp[ i + 1 ] / 10 ) );
 	for ( const [ line, width, , deck, , , bored, highway ] of city.roads ?? [] ) {
 
@@ -687,13 +689,13 @@ function highwayLamps( city, props, put ) {
 
 			const ax = line[ i - 2 ] / 10, ay = line[ i - 1 ] / 10, bx = line[ i ] / 10, by = line[ i + 1 ] / 10, length = Math.hypot( bx - ax, by - ay );
 			if ( length < 0.01 ) continue;
-			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length, off = width / 2 + 1.5;
+			const ux = ( bx - ax ) / length, uy = ( by - ay ) / length, off = ( width / 2 + 1.5 ) * hand;
 			for ( ; left < length; left += gap ) {
 
 				const e = ax + ux * left + uy * off, n = ay + uy * left - ux * off;
 				if ( near.has( key( e, n ) ) ) continue;
 				near.add( key( e, n ) );
-				put( e, n, Math.atan2( ux, - uy ) );
+				put( e, n, Math.atan2( ux * hand, - uy * hand ) );
 
 			}
 

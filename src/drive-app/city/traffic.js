@@ -1,5 +1,6 @@
 import { Color, Euler, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import { fleetPaint } from './fleet.js';
+import { fleetFor, fleetPaint } from './fleet.js';
+import { european } from './regions.js';
 import { PAINTS } from './extras.js';
 import { createDrivers } from './drivers.js';
 import { createCrashFx } from '../crash-fx.js';
@@ -28,6 +29,12 @@ const FLEET = [
 	'taxi', 'hatchback', 'sedan', 'offroad', 'garbage', 'minivan', 'compact', 'suv', 'citybus', 'sedan',
 	'sport', 'hatchback', 'pickup', 'wagon', 'schoolbus', 'sedan', 'coupe', 'suv', 'ambulance', 'firetruck',
 ];
+// (Europe's: smaller, and none of America's own. London's: its black cabs and its red buses, one in six of each.)
+const EUROPE = [
+	'hatchback', 'sedan', 'compact', 'citybus', 'suv', 'wagon', 'hatchback', 'compact', 'sedan', 'minivan',
+	'hatchback', 'coupe', 'suv', 'compact', 'sedan', 'hatchback', 'wagon', 'garbage', 'compact', 'hatchback',
+];
+const LONDON = [ 'hatchback', 'blackcab', 'sedan', 'doubledecker', 'compact', 'suv', 'blackcab', 'hatchback', 'wagon', 'doubledecker', 'compact', 'sedan', 'minivan', 'hatchback', 'blackcab', 'suv', 'doubledecker', 'hatchback', 'coupe', 'compact' ];
 // (Midtown's: every third one a cab.)
 const CABS = { nyc: 3 };
 // Whether there's any: the menu's switch (#traffic), off until a player turns it on, and kept.
@@ -42,24 +49,25 @@ export function switchTraffic( yes ) {
 
 }
 
-const BIG = new Set( [ 'citybus', 'garbage', 'schoolbus', 'ambulance', 'firetruck' ] );
+const BIG = new Set( [ 'doubledecker', 'citybus', 'garbage', 'schoolbus', 'ambulance', 'firetruck' ] );
 
 /**
  * @param fleet loadFleet()'s, or null
  * @param net roadnet.js's streets
  * @param at the ground's height at (east, north)
  * @param region the place's (regions.js): what's driven there
+ * @param standing what stands in the road that isn't traffic's own: the buses in at their stops (models.js)
  */
-export function buildTraffic( fleet, net, at, { region = null } = {} ) {
+export function buildTraffic( fleet, net, at, { region = null, standing = [] } = {} ) {
 
 	const group = new Group();
 	group.name = 'traffic';
-	const kinds = fleet?.kinds ?? {};
-	const names = FLEET.filter( name => kinds[ name ] );
+	const kinds = fleetFor( fleet?.kinds, region ) ?? {};
+	const names = ( region === 'london' ? LONDON : european( region ) ? EUROPE : FLEET ).filter( name => kinds[ name ] );
 	const list = names.length && net.edges.length ? Array.from( { length: COUNT }, ( _, i ) => {
 
-		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted } = kinds[ name ];
-		return { name, length, width, radius, hex: painted ? PAINTS[ ( i * 7 + 3 ) % PAINTS.length ] : 0xffffff, big: BIG.has( name ), bus: name === 'citybus' };
+		const name = kinds.taxi && i % CABS[ region ] === 1 ? 'taxi' : names[ i * 7 % names.length ], { length, width, radius, painted, hex } = kinds[ name ];
+		return { name, length, width, radius, hex: hex ?? ( painted ? PAINTS[ ( i * 7 + 3 ) % PAINTS.length ] : 0xffffff ), big: BIG.has( name ), bus: name === 'citybus' || name === 'doubledecker' };
 
 	} ) : [];
 	let seed = 12345;
@@ -185,7 +193,7 @@ export function buildTraffic( fleet, net, at, { region = null } = {} ) {
 			}
 
 			const east = - camera.x, north = camera.z, player = driver && Number.isFinite( driver.east + driver.north ) ? driver : null;
-			drivers.update( Math.min( dt, 0.1 ), { ground: at, east, north, player, people: walkers?.crossing, folk: afoot ? [ ...walkers?.near ?? [], { e: afoot.east, n: afoot.north } ] : walkers?.near, rails: trains?.rails } );
+			drivers.update( Math.min( dt, 0.1 ), { standing, ground: at, east, north, player, people: walkers?.crossing, folk: afoot ? [ ...walkers?.near ?? [], { e: afoot.east, n: afoot.north } ] : walkers?.near, rails: trains?.rails } );
 			for ( const name in meshes ) for ( const mesh of meshes[ name ] ) if ( mesh ) mesh.count = 0;
 			for ( const car of cars ) {
 

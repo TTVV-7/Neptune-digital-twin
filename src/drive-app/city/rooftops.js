@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { bush, paintedMaterial } from './bushes.js';
 import { footprintBox, insideRing } from './build.js';
 import { Copies } from './district.js';
-import { REGIONS } from './regions.js';
+import { european, REGIONS } from './regions.js';
 
 // What's on the flat roofs, in 3D: air conditioners singly and in rows, big air handlers, vents and
 // skylights on most; on some a roof garden (planters, planted beds, a deck with a table and a
@@ -19,6 +19,9 @@ const CELL = 120;
 const TANKS_TO = TOUCH ? 250 : 700;
 const SHADES = [ 0xd9483b, 0x2f6f9f, 0xe8e4d8, 0xe0a030, 0x3a7a55, 0xf0f0ea ];
 const HIVES = [ 0xf4f1e6, 0xf2dc8a, 0xbcd7e8, 0xf4f1e6, 0xcfe3c0, 0xf0c9b0 ];
+
+// How far apart chimney pots stand (m).
+const POT = 0.55;
 
 const rand = ( i, k ) => ( Math.sin( i * 12.9898 + k * 78.233 ) * 43758.5453 % 1 + 1 ) % 1;
 
@@ -104,6 +107,13 @@ function makeKit() {
 			box( 0.5, 0.5, 0.5, 0x6d6f72, - 1.2, 0.12, - 1.7 ), bush( 0.36, 0x3f7a35, - 1.2, 0.85, - 1.7 ),
 		] ),
 		shade: part( new ConeGeometry( 1.45, 0.5, 8 ), 0xffffff, 0, 2.45, 0 ),
+		// The top of a chimney stack, by how many pots are along it: its cap, and the pots of clay, no two in a row the same height.
+		...Object.fromEntries( [ 2, 3, 4, 5 ].map( n => [ `pots${ n }`, mergeGeometries( [ box( 0.8, 0.16, n * POT + 0.14, 0x8a7a68, 0, 0, 0 ), ...Array.from( { length: n }, ( _, i ) => {
+
+			const z = ( i + 0.5 - n / 2 ) * POT, tall = [ 0.6, 0.44, 0.52, 0.64, 0.46 ][ i ];
+			return [ drum( 0.115, tall, 0xb0694a, 0, 0.16, z, 6 ), drum( 0.145, 0.08, 0x9c5a3e, 0, tall + 0.06, z, 6 ) ];
+
+		} ).flat() ] ) ] ) ),
 	};
 
 }
@@ -124,6 +134,7 @@ export function buildRooftops( footprints ) {
 	const tanks = REGIONS[ footprints.region ]?.tanks ?? 0;
 	for ( const f of footprints ) {
 
+		for ( const [ e, n, y, heading, long ] of f.pots ?? [] ) { const many = Math.max( 2, Math.min( 5, Math.round( long / POT ) ) ); copies[ `pots${ many }` ].add( e, y, n, heading, 0, 1, 1, long / ( many * POT ), 0xffffff ); }
 		if ( f.roofY == null || f.area < 70 || f.p.length < 4 ) continue;
 		const frame = footprintBox( f.p );
 		if ( ! frame || frame.halfWidth < 3.2 ) continue;
@@ -204,7 +215,7 @@ export function buildRooftops( footprints ) {
 
 		} else {
 
-			if ( theme > 0.95 && tall > 9 && tall < 50 && somewhere( 'tank', 1.3, 1.3, 5 ) ) count.tanks ++;
+			if ( theme > 0.95 && ! european( footprints.region ) && tall > 9 && tall < 50 && somewhere( 'tank', 1.3, 1.3, 5 ) ) count.tanks ++;
 			for ( let i = 0; i < plant; i ++ ) {
 
 				const pick = roll();

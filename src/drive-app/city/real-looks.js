@@ -13,7 +13,7 @@ import { readSite } from './records.js';
 //   shapes   [ { at: [ lat, lon ], reach, own, pieces: [ [ ring, floor10, top10, colour, style, glass, floor, bay, finish, top ring, hangs, a road on it ] ] } ]
 //            rings in dm east and north of `at`; `own`: 1 where the mapped building stays and these are added to it
 //   kinds    [ look ]   what a kind of building looks like, by the numbers in MAPS' files, and `squares`, which of those there are
-const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ) };
+const NEW_YORK = () => import( './looks/new-york.js' ), FILES = { nyc: NEW_YORK, boroughs: NEW_YORK, vancouver: () => import( './looks/vancouver.js' ), sanfrancisco: () => import( './looks/san-francisco.js' ), london: () => import( './looks/london.js' ) };
 
 // Where the city's own records and lidar say what each building is (scripts/vancouver/facts.py): a site file to each of
 // the map's squares, `rows` by `columns` degrees, asked for as a place needs it (the looks' own `squares` says which there

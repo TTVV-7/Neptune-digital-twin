@@ -52,9 +52,9 @@ const WOODS = [ 'forest', 'meadow', 'scrub', 'tundra' ], OPEN = [ 'meadow', 'scr
 /**
  * What lives at a place: { sea, lake, land, sky }, each a list of { id, share, on } (on: the kinds of
  * ground it keeps to; a sea or lake one's in the water). Rough ranges, not a survey.
- * @param raised how high the place lies (m); dry: how much of it is bare ground (0 to 1)
+ * @param raised how high the place lies (m); dry: how much of it is bare ground (0 to 1); river: its water's a river, with no whales in it
  */
-export function livesAt( lat, lon, { raised = 0, dry = 0 } = {} ) {
+export function livesAt( lat, lon, { raised = 0, dry = 0, river = false } = {} ) {
 
 	const far = Math.abs( lat ), north = lat > 0;
 	const america = lon > - 170 && lon < - 30;
@@ -65,7 +65,7 @@ export function livesAt( lat, lon, { raised = 0, dry = 0 } = {} ) {
 
 	// (Warm water: coral fish and turtles. Whales pass everywhere but the closed seas.)
 	const shoals = far < 27 ? list( [ 'clownfish', 2 ], [ 'tang', 2 ], [ 'herring', 1 ], [ 'tuna', 1 ] ) : far < 40 || mediterranean ? list( [ 'herring', 3 ], [ 'tuna', 1.5 ] ) : list( [ 'herring', 1 ] );
-	const pods = mediterranean ? list( [ 'dolphin', 4 ], [ 'turtle', 1 ] )
+	const pods = river ? [] : mediterranean ? list( [ 'dolphin', 4 ], [ 'turtle', 1 ] )
 		: far < 27 ? list( [ 'dolphin', 3 ], [ 'turtle', 3 ], [ 'shark', 2 ], [ 'humpback', 1 ] )
 			: far < 38 ? list( [ 'dolphin', 3 ], [ 'shark', 1.5 ], [ 'humpback', 1.5 ], [ 'turtle', 0.7 ], america && [ 'seal', 1 ] )
 				: far < 47 ? list( [ 'dolphin', 2.5 ], [ 'seal', 2 ], [ 'humpback', 1.5 ], [ 'shark', 0.7 ], [ 'orca', 0.8 ] )
@@ -82,7 +82,7 @@ export function livesAt( lat, lon, { raised = 0, dry = 0 } = {} ) {
 				far > 28 && far < 68 && [ 'hare', 1.2, [ ...park, 'scrub', 'crop' ] ],
 			);
 	const sky = list( [ 'gull', 3, [ 'sea' ] ], ! desert && far < 62 && [ 'pigeon', 3, [ 'land' ] ], geese && [ 'goose', 2, [ 'lake', 'green', 'sea' ] ], geese && [ 'goosefly', 0.6, null ] );
-	return { sea: { shoals, pods }, lake: { shoals: list( [ 'perch', 1 ] ), pods: [] }, land, sky };
+	return { sea: { shoals: river ? list( [ 'perch', 1 ] ) : shoals, pods }, lake: { shoals: list( [ 'perch', 1 ] ), pods: [] }, land, sky };
 
 }
 

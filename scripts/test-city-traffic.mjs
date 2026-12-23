@@ -5,13 +5,16 @@ import { along, buildNet, lightOf } from '../src/drive-app/city/roadnet.js';
 import { createDrivers } from '../src/drive-app/city/drivers.js';
 import { createRails, joinTracks } from '../src/drive-app/city/rails.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
+import { drivesOn } from '../src/drive-app/city/driving-side.js';
 
 // City Drive's traffic and people by themselves, without drawing: they keep to the lights, keep off
 // each other, keep moving, and no one's ever run over.
 
 const read = file => JSON.parse( readFileSync( new URL( `../drive/public/cities/${ file }`, import.meta.url ) ) );
 const nets = {};
-const netOf = name => nets[ name ] ??= buildNet( { ...read( `${ name }.json` ), lanes: read( `${ name }.lanes.json` ) }, read( `${ name }.crossings.json` ) );
+// ( 'vancouver@london': the one's streets, driven as they do in the other. )
+const PLACES = { london: [ 51.5, - 0.12 ] };
+const netOf = name => nets[ name ] ??= ( ( [ file, as ] ) => buildNet( { ...read( `${ file }.json` ), lanes: read( `${ file }.lanes.json` ), ...as && { origin: PLACES[ as ] } }, read( `${ file }.crossings.json` ) ) )( name.split( '@' ) );
 const kinds = Array.from( { length: 100 }, ( _, i ) => ( i % 20 ? { name: 'car', length: 4.6, width: 1.85, radius: 0.33 } : { name: 'bus', length: 12, width: 2.6, radius: 0.5, big: true, bus: true } ) );
 const STEP = 1 / 30;
 
@@ -76,7 +79,7 @@ function run( name, east, north, seconds, playing = null ) {
 
 }
 
-for ( const [ name, city, east, north ] of [ [ 'Robson Street', 'vancouver', - 1818, - 1996 ], [ 'Gastown', 'vancouver', - 817, - 2022 ], [ 'Los Angeles', 'losangeles', 0, 0 ] ] ) test( `${ name }: the traffic keeps the rules and keeps moving`, () => {
+for ( const [ name, city, east, north ] of [ [ 'Robson Street', 'vancouver', - 1818, - 1996 ], [ 'Gastown', 'vancouver', - 817, - 2022 ], [ 'Los Angeles', 'losangeles', 0, 0 ], [ 'Robson Street, driven on the left', 'vancouver@london', - 1818, - 1996 ] ] ) test( `${ name }: the traffic keeps the rules and keeps moving`, () => {
 
 	const { reds, passes, moving, samples, touches, crossed, people, walking } = run( city, east, north, 150 );
 	console.log( name, { reds, passes, moving: ( moving / samples ).toFixed( 2 ), touches: touches.size, crossed, people: ( people / ( 140 * 2 ) ).toFixed( 0 ), walking: ( walking / people ).toFixed( 2 ) } );
@@ -86,6 +89,32 @@ for ( const [ name, city, east, north ] of [ [ 'Robson Street', 'vancouver', - 1
 	assert.ok( touches.size <= 6, `${ touches.size } pairs of cars touched` );
 	assert.ok( crossed > 10, `${ crossed } people crossed a street` );
 	assert.ok( walking / people > 0.6, 'most people are walking' );
+
+} );
+
+test( 'they drive on the left where they do', () => {
+
+	for ( const [ side, places ] of [ [ - 1, { London: [ 51.5, - 0.12 ], Dover: [ 51.13, 1.31 ], Dublin: [ 53.35, - 6.26 ], Sydney: [ - 33.87, 151.21 ], Tokyo: [ 35.68, 139.76 ], Fukuoka: [ 33.59, 130.4 ], 'Hong Kong': [ 22.28, 114.16 ], Mumbai: [ 19.07, 72.88 ], Bangkok: [ 13.75, 100.5 ], Singapore: [ 1.29, 103.85 ], Jakarta: [ - 6.2, 106.85 ], 'Cape Town': [ - 33.92, 18.42 ], Nairobi: [ - 1.29, 36.82 ], Auckland: [ - 36.85, 174.76 ], Kingston: [ 18, - 76.79 ] } ], [ 1, { Calais: [ 50.95, 1.86 ], Paris: [ 48.85, 2.35 ], Seoul: [ 37.57, 126.98 ], Busan: [ 35.18, 129.08 ], Shanghai: [ 31.23, 121.47 ], Shenzhen: [ 22.54, 114.06 ], Hanoi: [ 21.03, 105.85 ], Manila: [ 14.6, 120.98 ], Dubai: [ 25.2, 55.27 ], Cairo: [ 30.04, 31.24 ], Luanda: [ - 8.84, 13.23 ], Miami: [ 25.76, - 80.19 ], Honolulu: [ 21.3, - 157.86 ], 'New York': [ 40.75, - 73.98 ], Vancouver: [ 49.28, - 123.12 ] } ] ] ) for ( const name in places ) assert.equal( drivesOn( places[ name ] ), side, name );
+	assert.equal( drivesOn( undefined ), 1 );
+	// Every lane of a two-way street is on that side of its middle, and its signals with it.
+	for ( const [ name, hand ] of [ [ 'vancouver', 1 ], [ 'vancouver@london', - 1 ] ] ) {
+
+		const net = netOf( name ), at = {}, mid = {};
+		let lanes = 0, wrong = 0;
+		for ( const edge of net.edges ) if ( ! edge.oneway && edge.length > 40 && edge.lanes[ 0 ].length === 1 && edge.lanes[ 1 ].length === 1 && edge.width > 9.5 ) for ( const way of [ 0, 1 ] ) {
+
+			const { track } = net.laneOf( edge, way, 0 );
+			along( track, track.length / 2, at );
+			let near = Infinity, off = 0;
+			for ( let d = 0; d <= edge.length; d += 0.5 ) { along( edge.middle, d, mid ); const gap = Math.hypot( at.e - mid.e, at.n - mid.n ); if ( gap < near ) near = gap, off = ( at.e - mid.e ) * at.un - ( at.n - mid.n ) * at.ue; }
+			lanes ++;
+			if ( off * hand < 0.5 ) wrong ++;
+
+		}
+		assert.ok( lanes > 100, `${ lanes } lanes` );
+		assert.equal( wrong, 0, `${ name }: ${ wrong } of ${ lanes } lanes on the wrong side` );
+
+	}
 
 } );
 

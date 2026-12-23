@@ -10,7 +10,7 @@ const RUN = 6.2;	// A run of four posts (paris-kit.js).
 /**
  * @param at new-york-plan.js's own: { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, half, skip, small }
  */
-export function* planParis( { net, corners, rules, lists, put, stand, clear, taken, kerbAt, roomFrom, road, small } ) {
+export function* planParis( { net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, small } ) {
 
 	const { fountains = [] } = lists;
 	for ( let i = 0; i + 1 < fountains.length; i += 2 ) {
