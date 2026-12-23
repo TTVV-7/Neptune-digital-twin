@@ -11,6 +11,7 @@ import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
+import { planAmericas } from './americas-plan.js';
 import { planAsia } from './asia-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
@@ -35,6 +36,11 @@ export const KERBS = {
 	mumbai: { beside: 'india', plan: planIndia, stalls: 0.34, pots: 0.05, blocks: 0.3, barriers: 0.12, bikes: 0.22, barrows: 0.12 },
 	delhi: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.12, blocks: 0.34, barriers: 0.2, bikes: 0.2, barrows: 0.14 },
 	india: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.1, blocks: 0.16, barriers: 0.06, bikes: 0.22, barrows: 0.14 },
+	// (americas-plan.js's.)
+	rio: { beside: 'us', plan: planAmericas, corner: [ [ 'banca', 0.13, 1.75, 1.5, 3.6 ], [ 'coco', 0.09, 1.1, 1.2, 2.8 ] ], turning: [ [ 'fradinhos', 0.42, 1.3, 0.35, 1 ] ], kerb: [ [ 'laranja', 0.09, 0.45, 0.6, 1.4 ], [ 'fradinhos', 0.08, 1.4, 0.35, 1.2 ], [ 'coco', 0.012, 1.2, 1.2, 3 ] ], cafes: 0.09, cloths: [ 2, 3 ] },
+	toronto: { beside: 'us', plan: planAmericas, corner: [ [ 'hotdogs', 0.05, 1.3, 1.3, 3.6 ], [ 'racks', 0.2, 1.1, 0.6, 2.2 ] ], turning: [], kerb: [ [ 'anilla0', 0.13, 0.95, 0.6, 1.6 ], [ 'anilla1', 0.08, 0.95, 0.6, 1.6 ] ], cafes: 0.05, cloths: [ 3 ] },
+	mexico: { beside: 'us', plan: planAmericas, corner: [ [ 'puesto0', 0.09, 1.6, 1.45, 3.2 ], [ 'puesto1', 0.07, 1.6, 1.45, 3.2 ], [ 'puesto2', 0.06, 1.6, 1.45, 3.2 ], [ 'bolero', 0.06, 0.9, 1.1, 2.6 ], [ 'banca', 0.05, 1.75, 1.5, 3.6 ] ], turning: [ [ 'bolardos', 0.3, 1.3, 0.35, 1 ] ], kerb: [ [ 'puesto0', 0.012, 1.6, 1.45, 3.2 ], [ 'puesto1', 0.012, 1.6, 1.45, 3.2 ], [ 'bolero', 0.01, 0.9, 1.1, 2.6 ] ], cafes: 0.08, cloths: [ 3, 2 ] },
+	buenosaires: { beside: 'us', plan: planAmericas, corner: [ [ 'diarios', 0.17, 1.75, 1.5, 3.4 ], [ 'flores', 0.08, 1.4, 1.35, 3 ] ], turning: [ [ 'bolardos', 0.08, 1.3, 0.35, 1 ] ], kerb: [ [ 'postbox', 0.02, 0.4, 0.6, 1.6 ] ], cafes: 0.1, cloths: [ 3, 1 ] },
 	// (asia-plan.js's.)
 	hongkong: { beside: 'asia', plan: planAsia, subway: [ 'chikaen', 'chikaen', 0, null ], rails: 0.8, corner: [ [ 'hkbin', 0.5, 4, 0.75, 0.4, 1.6 ] ], along: [ [ [ 'hkstall0', 'hkstall1', 'hkstall2' ], 0.22, 0.95, 1.4, 2.6, 5, 11 ] ] },
 	singapore: { beside: 'asia', plan: planAsia, subway: [ 'chikaen', 'chikaen', 0, null ], corner: [ [ 'sgbin', 0.4, 4, 0.75, 0.4, 1.8 ] ], along: [ [ [ 'sgtrough' ], 0.3, 0.75, 1.5, 2.4, 8 ], [ [ 'kopi0', 'kopi1', 'kopi2' ], 0.14, 1.1, 1.1, 2.4, 5, 12 ] ] },
