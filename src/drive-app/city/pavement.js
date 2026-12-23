@@ -185,7 +185,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'blue-mosque': 80 };
+const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ] };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
@@ -274,10 +274,10 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, road
 	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
 
 	// (And the stone round the landmarks that stand in the middle of a square: the Arc de Triomphe's island.)
-	for ( const { id, at: [ e, y ] } of landmarks ) if ( PAVED_ROUND[ id ] ) for ( let i = 0; i < n; i ++ ) {
+	for ( const { id, at: [ e, y ], heading = 0 } of landmarks ) if ( PAVED_ROUND[ id ] ) {
 
-		const far = Math.hypot( west + ( i % columns ) * spacing - e, north - Math.floor( i / columns ) * spacing - y );
-		if ( far < PAVED_ROUND[ id ] ) town[ i ] = lived[ i ] = 1;
+		const [ reach, x = 0, z = 0 ] = [ PAVED_ROUND[ id ] ].flat(), a = heading * Math.PI / 180, e0 = e + x * Math.sin( a ) + z * Math.cos( a ), n0 = y + x * Math.cos( a ) - z * Math.sin( a );
+		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = 1;
 
 	}
 

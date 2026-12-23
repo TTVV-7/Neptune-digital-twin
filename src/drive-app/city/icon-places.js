@@ -186,10 +186,10 @@ export const ICON_PLACES = [
 	{ id: 'elisabeth-bridge', lat: 47.490889, lon: 19.049176, far: 200, reach: 30, heading: 62.8, size: [ 384, 36 ], clear: [ - 146, - 14, 146, 14 ], stand: [ 192, - 4, 0, - 4 ], deck: [ 144, 14.6, 15, 12, 13 ] },
 	// (Seen from the next one down the river, Santa Trinita.)
 	{ id: 'rialto', lat: 45.438059, lon: 12.335941, far: 140, reach: 24, heading: 130.7, size: [ 50, 24 ], clear: [ - 25, - 12.5, 25, 12.5 ], stand: [ - 25, 62, 0, 4 ], open: 12, deck: [ 24, 7.2, 11.2, 1.7, 1.7, 1.25 ], way: 6 },
-	{ id: 'salute', lat: 45.4306, lon: 12.3347, far: 220, reach: 34, heading: 0, size: [ 74, 48 ], clear: [ - 42, - 22, 34, 26 ], stand: [ 172, 236, 0, 0 ], open: 14 },
+	{ id: 'salute', lat: 45.4306, lon: 12.3347, far: 220, reach: 34, heading: 0, size: [ 74, 48 ], clear: [ - 42, - 22, 34, 26 ], stand: [ 92, 88, 0, 0 ], low: [ 140, 9 ], open: 14 },
 	{ id: 'ecole-militaire', lat: 48.852576, lon: 2.30337, far: 170, reach: 52, heading: 45, size: [ 102, 28 ], clear: [ - 50, - 13, 50, 118 ], stand: [ 22, - 119, 0, - 8 ], open: 14, flat: true },
 	{ id: 'palacio-real', lat: 40.417834, lon: - 3.714304, far: 260, reach: 150, heading: 4.5, size: [ 268, 166 ], clear: [ - 138, - 83, 138, 83 ], stand: [ - 104, 14, 4, 0 ], flat: true },
-	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 47.5, - 128, 0, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
+	{ id: 'ponte-vecchio', lat: 43.768049, lon: 11.253169, far: 160, reach: 30, heading: 27.9, size: [ 96, 28 ], clear: [ - 47, - 13, 47, 13 ], stand: [ 41.5, - 128, 0, - 6 ], open: 14, deck: [ 47, 8.9, 13, 7.8, 7.3 ] },
 	{ id: 'oberbaum-bridge', lat: 52.501749, lon: 13.445630, far: 130, reach: 30, heading: 38, size: [ 154, 42 ], clear: [ - 76, - 14, 76, 21 ], stand: [ - 118, 4, 0, 12 ], open: 18, deck: [ 75, 5.6, 20, 3.6, 3.6 ] },
 	{ id: 'magere-brug', lat: 52.363582, lon: 4.902357, far: 90, reach: 16, heading: 72.8, size: [ 78, 8 ], clear: [ - 38, - 5, 38, 5 ], stand: [ - 68, 0 ], open: 10, deck: [ 38, 4.2, 6, 1.8, 1.8 ], way: 4.8 },
 ];

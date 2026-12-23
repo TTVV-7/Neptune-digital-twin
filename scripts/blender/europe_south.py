@@ -76,6 +76,20 @@ def inlaid(k, frame, inner, F, s0, s1, y0, y1, nu, nv, w=0.22, d=0.03, core=None
                 k.poly(core, F((a + b) / 2, c + 4 * m, d * 3), F(b - 4 * m, (c + e) / 2, d * 3), F((a + b) / 2, e - 4 * m, d * 3), F(a + 4 * m, (c + e) / 2, d * 3))
 
 
+def lion(k, m, x, y, z, q=1.0, way=1):
+    """A bronze lion lying on its plinth, its head up, its paws before it; it looks along z."""
+    at = lambda a, b, c: (x + a * q, y + b * q, z + way * c * q)  # noqa: E731
+    k.pipe(m, [at(0, 0.62, -2.0), at(0, 0.78, -1.5), at(0, 0.74, -0.4), at(0, 0.95, 0.6), at(0, 1.3, 1.1)], [q * r for r in (0.42, 0.62, 0.56, 0.68, 0.6)], 9)
+    k.ball(m, 0.78 * q, at(0, 1.55, 1.05), segs=9, rings=7)
+    k.ball(m, 0.46 * q, at(0, 1.72, 1.6), segs=8, rings=6)
+    k.box(m, (0.44 * q, 0.34 * q, 0.5 * q), at(0, 1.4, 1.95))
+    for e in (-1, 1):
+        k.pipe(m, [at(e * 0.42, 0.62, 0.9), at(e * 0.46, 0.24, 1.2), at(e * 0.44, 0.2, 2.4)], [q * 0.3, q * 0.24, q * 0.22], 6)
+        k.pipe(m, [at(e * 0.45, 0.7, -1.5), at(e * 0.72, 0.62, -0.9), at(e * 0.7, 0.2, -1.0), at(e * 0.7, 0.18, -0.2)], [q * 0.42, q * 0.4, q * 0.26, q * 0.2], 6)
+        k.ball(m, 0.15 * q, at(e * 0.36, 2.15, 1.3), segs=5, rings=4)
+    k.pipe(m, [at(0, 0.5, -2.2), at(0.5, 0.2, -2.5), at(0.95, 0.14, -1.9), at(1.0, 0.14, -1.1)], q * 0.1, 5)
+
+
 # ------------------------------------------------------------------------ Budapest: the Parliament
 def budapest_parliament():
     # Its long front to the Danube looks along -z; its steps and lions are on +z, on Kossuth square.
@@ -91,6 +105,22 @@ def budapest_parliament():
             for i in range(n):
                 s = s0 - half + (i + 0.5) * 2 * half / n
                 light(k, pane, F, s, 1.4, 4.4, half / n * 0.42, 0.14, pane, trim, 0.18)
+
+    def arcade(F, half, n, y1=22, up=((14.0, 19.6),), y0=3.2, spring=8.4, crown=12.6, pins=3.4):
+        """The river's side: an open gallery of round arches, its windows deep behind, the Gothic rows above it."""
+        bay = 2 * half / n
+        k.poly(stone, F(-half, 0), F(half, 0), F(half, y0), F(-half, y0))
+        for i in range(n):
+            s = -half + (i + 0.5) * bay
+            k.arch(stone, F, s - bay / 2, s + bay / 2, y0, crown, s, bay * 0.37, spring, None, 1.5, 8, (0.32, 0.2), pane)
+            k.box(trim, (0.16, spring + bay * 0.36 - y0, 0.16), (s, y0, -1.35), F)
+            k.box(trim, (bay * 0.74, 0.2, 0.18), (s, spring - 0.1, -1.35), F)
+            for e in (-1, 1):
+                k.box(trim, (bay * 0.13, 0.5, 0.4), (s + e * bay * 0.435, spring - 0.4, 0.1), F)
+        rail(k, trim, F, -half, half, y0, 1.1, 0.1, bay)
+        ledge(k, trim, F, -half, half, y0 - 0.1, 0.4, 0, 0.4)
+        ledge(k, trim, F, -half, half, crown - 0.1, 0.4, 0, 0.35)
+        perp(k, m, F, half, crown, y1, n, list(up), 0.34, 1, 0.45, 0.6, pins, 1.2)
 
     def small(x, z, w, y0, y1, tall, lights=True):
         """One of its many square turrets."""
@@ -112,22 +142,24 @@ def budapest_parliament():
     # The long bar on the river, its two ends, the arms toward the square.
     F = facing(0, -48, 0, -1)
     for e in (-1, 1):
-        front(facing(e * 88.6, -48, 0, -1), 14.4, 6)
-        front(facing(e * 38, -48, 0, -1), 9.6, 4)
-        front(facing(e * 61, -49.2, 0, -1), 13.2, 5, 24)
+        arcade(facing(e * 88.6, -48, 0, -1), 14.4, 6)
+        arcade(facing(e * 38, -48, 0, -1), 9.6, 4)
+        arcade(facing(e * 61, -49.2, 0, -1), 13.2, 5, 24)
         front(facing(e * 118, -55, 0, -1), 15, 6)
         front(facing(e * 133, -42, e, 0), 13, 5)
         front(facing(e * 127, -2, e, 0), 12, 5)
         front(facing(e * 115, 10.5, 0, 1), 12, 5)
         front(facing(e * 79, 1, 0, 1), 24, 9)
         front(facing(e * 47, 8, 0, 1), 8, 3)
-        k.box(stone, (30, 21.6, 26.5), (e * 118, 0, -41.6))
-        k.box(stone, (23.6, 21.6, 28), (e * 115, 0, -4))
-        k.box(stone, (50, 21.6, 48), (e * 79, 0, -23.6))
-        k.box(stone, (40, 21.6, 55), (e * 35, 0, -20))
-        k.box(stone, (6.4, 26, 26), (e * 130, 0, -22))
+        # (Each body stands well behind its fronts: their windows are sunk half a metre, the river's gallery one and a half.)
+        front(facing(e * 131, -21.5, e, 0), 7.5, 3, 24)
+        k.box(stone, (28.6, 21.6, 25.4), (e * 117.5, 0, -41.1))
+        k.box(stone, (22.6, 21.6, 27.3), (e * 114.5, 0, -4.4))
+        k.box(stone, (50, 21.6, 46), (e * 79, 0, -23.2))
+        k.box(stone, (40, 21.6, 53), (e * 35, 0, -19.7))
+        k.box(stone, (5, 23.6, 17), (e * 127.5, 0, -21.5))
         # Its roofs.
-        for x0, x1, z0, z1, y0, y1, hip, way in ((104, 132, -54.4, -31, 22.4, 34, 8, "x"), (104, 126, -14, 10, 22.4, 34, 8, "x"), (112, 133, -30, -14, 22.4, 33, 0, "x"), (76, 104, -47.6, -30, 22.4, 32, 0, "x"), (76, 104, -14, 0.6, 22.4, 30, 0, "x"), (17, 47, -47.6, -30, 22.4, 32, 0, "x"), (12, 47, -28, -15, 24, 37, 0, "x"), (30, 56, -7, 7.6, 22.4, 31, 0, "x"), (76, 104, -30, -14, 21.8, 28, 0, "x")):
+        for x0, x1, z0, z1, y0, y1, hip, way in ((104, 132, -54.4, -31, 22.4, 34, 8, "x"), (104, 126, -14, 10, 22.4, 34, 8, "x"), (112, 131.4, -30, -13, 24.2, 33, 0, "x"), (76, 104, -47.6, -30, 22.4, 32, 0, "x"), (76, 104, -14, 0.6, 22.4, 30, 0, "x"), (17, 47, -47.6, -30, 22.4, 32, 0, "x"), (12, 47, -28, -15, 24, 37, 0, "x"), (30, 56, -7, 7.6, 22.4, 31, 0, "x"), (76, 104, -30, -14, 21.8, 28, 0, "x")):
             a, b = (x0, x1) if e > 0 else (-x1, -x0)
             slated(k, tile, a, b, z0, z1, y0, y1, hip, way)
         for x, z in ((123.6, -51.6), (105.8, -51.6), (105.6, 7.6), (124, 7.6)):
@@ -139,7 +171,7 @@ def budapest_parliament():
         for ax, az in SIDES:
             G = facing(x + ax * 13.6, -21.5 + az * 13.6, ax, az)
             perp(k, m, G, 13.6, 21, 34, 6, [(24, 32)], 0.34, 1, 0.45, 0.6, 3.0, 1.2)
-        k.box(stone, (26.6, 12.6, 26.6), (x, 21.2, -21.5))
+        k.box(stone, (25.2, 12.6, 25.2), (x, 21.2, -21.5))
         k.box(tile, (26.4, 14, 26.4), (x, 34, -21.5), None, 0.3)
         k.box(tile, (8.4, 1.0, 8.4), (x, 48, -21.5))
         for ax, az in SIDES:
@@ -175,13 +207,20 @@ def budapest_parliament():
         front(facing(x, 54, 0, 1), 3.8, 2, 24)
         for a in (-1, 1):
             front(facing(x + a * 3.8, 30, a, 0), 23.8, 9, 24, s0=0)
-        k.box(stone, (7, 23.6, 48), (x, 0, 29.6))
+        k.box(stone, (5.6, 23.6, 46.8), (x, 0, 29.3))
         slated(k, tile, x - 3.8, x + 3.8, 6, 54, 24.4, 33, 4, "z")
         front(facing(e * 22.6, 34, 0, 1), 8.6, 3)
-        k.box(stone, (18, 21.6, 30), (e * 22.6, 0, 18.8))
+        k.box(stone, (18, 21.6, 29), (e * 22.6, 0, 18.2))
         k.poly(tile, (e * 14, 22, 4), (e * 32, 22, 4), (e * 32, 22, 34), (e * 14, 22, 34))
-    front(facing(0, -52.4, 0, -1), 17, 7, 25, 4)
-    k.box(stone, (33.6, 24.6, 14), (0, 0, -45.2))
+    # (The middle on the river: its great windows are the hall's, seven round arches on the floor above.)
+    F = facing(0, -52.4, 0, -1)
+    k.poly(stone, F(-17, 0), F(17, 0), F(17, 10.2), F(-17, 10.2))
+    for i in range(7):
+        s = -17 + (i + 0.5) * 34 / 7
+        light(k, pane, F, s, 1.6, 3.8, 0.8, 0.14, pane, trim, 0.18)
+        light(k, pane, F, s, 5.4, 8.8, 1.0, 0.14, pane, trim, 0.22)
+    arcade(facing(0, -52.4, 0, -1), 17, 7, 25.4, ((20.6, 24.0),), 10.4, 15.2, 19.2, 4)
+    k.box(stone, (33.6, 24.6, 12), (0, 0, -44.4))
     slated(k, tile, -17, 17, -52, -34, 25.4, 34, 0, "x")
     # The great door on the square: three arches between two square towers, steps, two lions.
     F = facing(0, 58.8, 0, 1)
@@ -190,7 +229,8 @@ def budapest_parliament():
         light(k, pane, F, s, 14, 22, 1.4, 0.2, pane, trim, 0.3)
         gable(k, trim, F, s, 24.2, 2.2, 5.2, 0.4)
     k.poly(stone, F(-7, 12), F(7, 12), F(7, 25), F(-7, 25))
-    k.box(stone, (28, 25, 14), (0, 0, 51.6))
+    k.box(stone, (28, 25, 11.6), (0, 0, 50.4))
+    k.box(stone, (15, 13, 2.6), (0, 12, 57.4))
     slated(k, tile, -14, 14, 45, 58.6, 25, 36, 3, "x")
     slated(k, tile, -8.4, 8.4, 4, 46, 27, 37, 0, "z")
     k.box(stone, (16.8, 27, 44), (0, 0, 24))
@@ -206,8 +246,7 @@ def budapest_parliament():
         for a in (-1, 1):
             spike(k, trim, facing(x + a * 3, 58.8, 0, 1), 0, 30, 0, 0.9, 6)
         k.box(stone, (3, 2.2, 5), (e * 11.5, 0, 66))
-        k.pipe(dark, [(e * 11.5, 3.0, 64.4), (e * 11.5, 3.2, 66.4), (e * 11.5, 3.9, 67.6)], [0.6, 0.8, 0.8], 7)
-        k.ball(dark, 0.75, (e * 11.5, 4.7, 68), segs=8, rings=6)
+        lion(k, dark, e * 11.5, 2.2, 66, 1.0)
     for i in range(12):
         k.box(trim, (17, 0.2, 7 - i * 0.55), (0, i * 0.2, 62.2 - i * 0.27))
     # The dome: sixteen sides, a flying buttress and a pinnacle to each, tall gables, ribs, a lantern and its star.
@@ -380,8 +419,9 @@ def blue_mosque():
             k.turned(stone, [(4.6, 18), (4.6, 22.6)], 12, (x, 0, z), angle=30)
             lead_dome(k, lead, stone, dark, gold, x, z, 4.4, 22.4, 28.6, 1.6, 10, None, 18, True, 8)
     # The courtyard: an arcade of small domes round it, a gate in the middle of each side, the fountain.
-    for x0, x1, z0, z1 in ((-33, -25, -57, -2), (25, 33, -57, -2), (-25, 25, -57, -49)):
-        k.box(stone, (x1 - x0, 10.4, z1 - z0), ((x0 + x1) / 2, 0, (z0 + z1) / 2))
+    # (Each side's wall stops well short of its arcade: the arches are open, dark behind.)
+    for x0, x1, z0, z1, a0, a1, b0, b1 in ((-33, -25, -57, -2, -33, -26.2, -57, -2), (25, 33, -57, -2, 26.2, 33, -57, -2), (-25, 25, -57, -49, -26.2, 26.2, -57, -50.2)):
+        k.box(stone, (a1 - a0, 10.4, b1 - b0), ((a0 + a1) / 2, 0, (b0 + b1) / 2))
         k.poly(lead, (x0, 10.5, z0), (x1, 10.5, z0), (x1, 10.5, z1), (x0, 10.5, z1))
     for F, half in ((facing(-33, -29.5, -1, 0), 27.5), (facing(33, -29.5, 1, 0), 27.5), (facing(0, -57, 0, -1), 33)):
         holes(F, half - 1.5, 13, 2.4, 5, 0.8)
@@ -398,7 +438,8 @@ def blue_mosque():
     for i in range(9):
         lead_dome(k, lead, stone, dark, gold, -22.4 + i * 5.6, -53, 2.4, 10.4, 13.2, 0.7, 0, None, 14, False)
         lead_dome(k, lead, stone, dark, gold, -22.4 + i * 5.6, -4.4, 2.6, 14, 17, 0.7, 0, None, 14, False)
-    k.box(stone, (56, 14.2, 4.6), (0, 0, -3.4))
+    k.box(stone, (56, 14.2, 3.6), (0, 0, -2.9))
+    k.box(stone, (56, 4.6, 1.3), (0, 9.6, -5.3))
     for F, tall in ((facing(0, -58.2, 0, -1), 16.5), (facing(-34, -29.5, -1, 0), 13), (facing(34, -29.5, 1, 0), 13), (facing(0, -6.2, 0, -1), 17)):
         k.arch(trim, F, -4, 4, 0, tall, 0, 1.9, tall * 0.42, 0, 1.4, 10, (0.5, 0.2), dark, rise=1.5)
         k.box(trim, (8, tall, 3), (0, 0, -3), F)
@@ -1087,7 +1128,21 @@ def berliner_dom():
     F = facing(-32, -1, -1, 0)
     k.poly(stone, F(-29, 0), F(29, 0), F(29, 26), F(-29, 26))
     k.arch(trim, facing(-35.4, -1, -1, 0), -8.6, 8.6, 0, 30, 0, 5.4, 16.6, 0, 3.6, 18, (1.2, 0.5), dark)
-    k.box(stone, (5, 30, 17.2), (-33, 0, -1))
+    # (Its block, open where the arch is; at the back of it a mosaic on gold over a bronze door between columns.)
+    k.box(stone, (4.7, 7.6, 17.0), (-32.75, 22.4, -1))
+    for e in (-1, 1):
+        k.box(stone, (4.7, 22.6, 2.5), (-32.75, 0, -1 + e * 7.25))
+    G = facing(-32.0, -1, -1, 0)
+    mosaic, robe, door = mat("bd_mosaic", 0xC9A04A, 0.5, 0.2), mat("bd_robe", 0x4A5F86, 0.7), mat("bd_door", 0x5B4A38, 0.55, 0.3)
+    k.poly(mosaic, *[G(5.2 * math.cos(math.pi * i / 16), 16.2 + 5.2 * math.sin(math.pi * i / 16), 0.1) for i in range(17)])
+    for s, y, w, h, m in ((0, 16.6, 1.0, 3.9, trim), (-1.9, 16.5, 0.8, 2.6, robe), (1.9, 16.5, 0.8, 2.6, robe), (-3.4, 16.4, 0.7, 1.7, trim), (3.4, 16.4, 0.7, 1.7, trim)):
+        k.poly(m, G(s - w, y, 0.16), G(s + w, y, 0.16), G(s + w * 0.6, y + h * 0.78, 0.16), G(s - w * 0.6, y + h * 0.78, 0.16))
+        k.poly(m, *[G(s + w * 0.42 * math.cos(TAU * i / 8), y + h * 0.9 + w * 0.42 * math.sin(TAU * i / 8), 0.18) for i in range(8)])
+    k.box(trim, (10.8, 1.2, 0.8), (0, 15.0, 0.4), G)
+    k.box(trim, (6.4, 11.4, 0.4), (0, 2.8, 0.2), G)
+    k.poly(door, G(-2.2, 2.8, 0.44), G(2.2, 2.8, 0.44), G(2.2, 11.6, 0.44), G(-2.2, 11.6, 0.44))
+    k.box(trim, (0.16, 8.8, 0.1), (0, 2.8, 0.46), G)
+    gable(k, trim, G, 0, 12.6, 3.4, 1.6, 0.7)
     for e in (-1, 1):
         for s in (6.9, ):
             giant(k, trim, facing(-35.4, -1, -1, 0), e * s, 0.9, 7.4, 20.4, 0.8, 14)
@@ -1102,7 +1157,11 @@ def berliner_dom():
     G = facing(-35.4, -1, -1, 0)
     k.cornice(trim, G, -9, 9, [(0, 28.8), (0.6, 29.2), (1.2, 30), (1.2, 30.6), (0, 30.7)])
     k.box(stone, (12, 5, 4), (0, 30.4, -2.4), G)
-    k.relief(trim, facing(-35.2, -1, -1, 0), -5, 5, 31, 35, 20, 8, lambda u, v: 0.2 + 0.4 * abs(math.sin(u * 1.5) * math.cos(v)))
+    k.box(trim, (10.4, 3.4, 0.3), (0, 31.2, -0.5), G)
+    k.box(stone, (9.4, 2.6, 0.1), (0, 31.6, -0.32), G)
+    k.cornice(trim, facing(-34.8, -1, -1, 0), -6, 6, [(0, 34.6), (0.5, 34.9), (0.5, 35.5), (0, 35.6)])
+    for e in (-1, 1):
+        statue(k, copper, G(e * 4.6, 35.4, -2.2), 3.6, math.pi)
     statue(k, copper, G(0, 35.4, -2.2), 5.0, math.pi)
     for i in range(12):
         k.box(trim, (36 - i * 0.3, 0.24, 9 - i * 0.7), (0, i * 0.24, 4.6 - i * 0.35), facing(-32, -1, -1, 0))

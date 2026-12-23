@@ -386,49 +386,67 @@ def ecole_militaire():
 # --------------------------------------------------------------------------- Madrid: the royal palace
 def palacio_real():
     # x is north, z east. A great square block round a court, two wings reaching south round the parade ground
-    # with its low arcades; grey granite below, white stone above with giant columns, a balustrade of urns.
+    # with its low arcades; grey granite, its columns, window surrounds and balustrade in white stone. The south
+    # front is measured from a photo: seventeen bays, a porch of columns under the balcony, the clock over it.
     k = Kit()
-    white, trim, base = mat("pr_stone", 0xDEDACD, 0.9), mat("pr_trim", 0xEDEADF, 0.86), mat("pr_granite", 0xA9A69E, 0.94)
-    pane, roof, door = mat("pr_pane", 0x3E4A50, 0.2, 0.3), mat("pr_slate", 0x6E7478, 0.75), mat("pr_door", 0x54483A, 0.8)
-    blue, gold = mat("pr_face", 0xEDE9DC, 0.6), mat("pr_gold", 0xD8AE4A, 0.35, 0.5)
-    B, C, T = 9.0, 26.6, 29.0
+    white, trim, base = mat("pr_stone", 0xC6C1B5, 0.92), mat("pr_trim", 0xEDEADF, 0.86), mat("pr_granite", 0xACA8A0, 0.94)
+    pane, roof, door = mat("pr_pane", 0x3E4A50, 0.2, 0.3), mat("pr_slate", 0x6E7478, 0.75), mat("pr_door", 0x3A3C3C, 0.7)
+    blue, gold, blind = mat("pr_face", 0xEDE9DC, 0.6), mat("pr_gold", 0xD8AE4A, 0.35, 0.5), mat("pr_blind", 0xE9E7E0, 0.75)
+    red, yellow = mat("pr_red", 0xB5262B, 0.8), mat("pr_yellow", 0xF0BC2E, 0.8)
+    B, C, T = 11.0, 26.6, 30.6
 
     def front(F, half, n, grand=(), fine=True, doors=False):
         # (fine: seen from where people drive; the others have the same windows with less round them.)
         bay = 2 * half / n
         k.poly(base, F(-half, 0, 0.5), F(half, 0, 0.5), F(half, B, 0.5), F(-half, B, 0.5))
         k.poly(white, F(-half, B), F(half, B), F(half, T), F(-half, T))
-        for y in (2.2, 4.4, 6.6):
+        for y in (1.6, 4.0, 7.2, 9.0) if doors else (4.0, 7.2):
             k.box(base, (2 * half, 0.1, 0.12), (0, y, 0.52), F)
-        k.cornice(trim, F, -half, half, [(0.5, B - 0.6), (0.95, B - 0.35), (0.95, B + 0.1), (0, B + 0.2)])
-        k.cornice(trim, F, -half - 0.5, half + 0.5, [(0, C), (0.5, C + 0.2), (0.5, C + 1.0), (1.5, C + 1.7), (1.5, C + 2.2), (0, C + 2.4)])
-        rail(k, trim, F, -half, half, T, 1.6, 0.5, 2.3 if fine else 3.4)
+        k.cornice(trim, F, -half, half, [(0.5, B - 0.7), (1.0, B - 0.4), (1.0, B + 0.15), (0, B + 0.25)])
+        k.cornice(trim, F, -half - 0.5, half + 0.5, [(0, C), (0.5, C + 0.2), (0.5, C + 1.0), (1.6, C + 1.8), (1.6, C + 2.3), (0, C + 2.5)])
+        rail(k, trim, F, -half, half, T, 1.8, 0.4, 1.7 if doors else 2.6 if fine else 3.6)
         for i in range(n):
             s = -half + (i + 0.5) * bay
+            shut = i % 3 != 1
             if not fine:
-                for y0, y1, w, d in ((1.0, 2.6, 0.7, 0.53), (4.9, 7.5, 0.85, 0.53), (B + 1.2, B + 5.8, 0.95, 0.04), (B + 8.3, B + 9.9, 0.75, 0.04), (B + 12.4, B + 15.4, 0.85, 0.04)):
-                    k.box(trim if d < 0.5 else base, (2 * w + 0.6, y1 - y0 + 0.6, 0.14), (s, y0 - 0.3, d + 0.02), F)
-                    k.poly(pane, *[F(s + a * w, y, d + 0.12) for a, y in ((-1, y0), (1, y0), (1, y1), (-1, y1))])
+                for y0, y1, w, d in ((2.7, 6.3, 0.95, 0.53), (8.3, 9.6, 0.75, 0.53), (B + 1.2, B + 5.8, 1.0, 0.04), (B + 8.3, B + 9.7, 0.8, 0.04), (B + 12.3, B + 14.7, 0.85, 0.04)):
+                    k.box(trim if d < 0.5 or y0 < 5 else base, (2 * w + 0.6, y1 - y0 + 0.6, 0.14), (s, y0 - 0.3, d + 0.02), F)
+                    k.poly(blind if shut and B < y0 < B + 2 else pane, *[F(s + a * w, y, d + 0.12) for a, y in ((-1, y0), (1, y0), (1, y1), (-1, y1))])
                 k.box(trim, (2.9, 0.4, 0.6), (s, B + 6.4, 0.3), F)
                 k.box(door, (2.8, 1.0, 0.12), (s, B + 0.7, 0.8), F)
                 continue
-            for y0, y1, w, d, m in ((1.0, 2.6, 0.7, 0.5, base), (4.9, 7.5, 0.85, 0.5, base), (B + 8.3, B + 9.9, 0.75, 0.0, trim)):
-                if doors and y0 < 5 and abs(s) < 13:
-                    continue
-                k.box(m, (2 * w + 0.6, y1 - y0 + 0.6, 0.2), (s, y0 - 0.3, d + 0.1), F)
-                k.poly(pane, *[F(s + a * w, y, d + 0.22) for a, y in ((-1, y0), (1, y0), (1, y1), (-1, y1))])
-            window(k, trim, pane, F, s, B + 1.2, 0.95, 4.6, 1 + i % 2)
+            if not (doors and (abs(s) < 11 or 25 < abs(s) < 30)):
+                light(k, trim, off(F, 0.5), s, 2.7, 6.3, 1.0, 0.16, blind if i % 4 == 2 else pane, trim, 0.3)
+                for y in (3.9, 5.1) if doors else (4.5,):
+                    k.box(trim, (2.0, 0.1, 0.1), (s, y, 0.6), F)
+                k.box(trim, (0.12, 3.6, 0.1), (s, 2.7, 0.6), F)
+                k.box(base, (2.4, 1.9, 0.2), (s, 8.0, 0.56), F)
+                k.poly(pane, *[F(s + a * 0.8, y, 0.68) for a, y in ((-1, 8.3), (1, 8.3), (1, 9.6), (-1, 9.6))])
+            window(k, trim, blind if shut else pane, F, s, B + 1.2, 1.05, 4.6, 1 + i % 2)
             k.box(trim, (3.0, 0.3, 1.0), (s, B + 0.6, 0.5), F)
-            rail(k, door, F, s - 1.4, s + 1.4, B + 0.9, 1.0, 0.95, 0.9)
-            light(k, trim, F, s, B + 12.4, B + 15.4, 0.85, 0.14, pane, trim, 0.24)
+            if not doors:
+                k.box(door, (2.8, 1.0, 0.1), (s, B + 0.9, 0.95), F)
+            elif abs(s) > 11:
+                rail(k, door, F, s - 1.4, s + 1.4, B + 0.9, 1.0, 0.95, 0.7)
+            # (A sunk panel over each, then the small windows under the cornice.)
+            k.box(trim, (2.7, 1.9, 0.12), (s, B + 8.2, 0.02), F)
+            k.poly(white, *[F(s + a * 1.1, y, 0.1) for a, y in ((-1, B + 8.45), (1, B + 8.45), (1, B + 9.85), (-1, B + 9.85))])
+            light(k, trim, F, s, B + 12.3, B + 14.7, 0.9, 0.16, pane, trim, 0.26)
+            if doors:
+                k.box(trim, (1.0, 0.5, 0.16), (s, B + 11.5, 0.06), F)
+                k.box(trim, (0.1, 2.4, 0.08), (s, B + 12.3, 0.1), F)
         for i in range(n + 1):
             s = -half + i * bay
-            if i in (0, n) or any(abs(s) < g for g in grand):
-                giant(k, trim, F, s + (0.7 if not i else -0.7 if i == n else 0), 0.45, B + 0.2, C + 0.1, 0.72, 9)
+            if i in (0, n) or any(abs(s) < g for g in grand) or doors and i in (1, 2, n - 2, n - 1):
+                giant(k, trim, F, s + (0.7 if not i else -0.7 if i == n else 0), 0.45, B + 0.2, C + 0.1, 0.78, 10 if doors else 8)
+            elif fine:
+                flat(k, trim, F, s, B + 0.2, C, 1.3, 0.36)
             else:
-                flat(k, trim, F, s, B + 0.2, C, 1.0, 0.36)
-            if i % (2 if fine else 3) == 0:
-                k.turned(trim, [(0.32, T + 1.6), (0.2, T + 1.9), (0.5, T + 2.7), (0.36, T + 3.1), (0.02, T + 3.9)], 6 if fine else 5, F(s, 0, 0.5), angle=50)
+                k.box(trim, (1.3, C - B - 0.2, 0.36), (s, B + 0.2, 0), F)
+                k.box(trim, (1.7, 0.9, 0.6), (s, C - 0.9, 0), F)
+            if i % (1 if doors else 2 if fine else 4) == 0 and not (doors and abs(s) < 11):
+                k.box(trim, (1.2, 2.1, 1.0), (s, T, 0.4), F)
+                k.turned(trim, [(0.42, T + 2.1), (0.2, T + 2.4), (0.62, T + 3.3), (0.6, T + 3.8), (0.24, T + 4.4), (0.42, T + 4.8), (0.02, T + 5.4)], 7 if fine else 5, F(s, 0, 0.4), angle=50)
 
     # The main block, x 4..131, z -64..64, its court open to the sky.
     x0, x1, z0, z1 = 4.0, 131.0, -64.0, 64.0
@@ -444,15 +462,15 @@ def palacio_real():
                 k.box(trim, (3.4, y1 - y0 + 0.5, 0.12), (q, y0 - 0.2, 0.06), F)
                 k.poly(pane, *[F(q + a * 1.35, y, 0.14) for a, y in ((-1, y0), (1, y0), (1, y1), (-1, y1))])
     mx, hx = (x0 + x1) / 2, (x1 - x0) / 2
-    front(facing(x0, 0, -1, 0), 58.0, 19, (13.0,), True, True)
-    front(facing(x1, 0, 1, 0), 63.0, 21, (13.0,), False)
+    front(facing(x0, 0, -1, 0), 58.0, 17, (11.0,), True, True)
+    front(facing(x1, 0, 1, 0), 63.0, 19, (11.0,), False)
     for e in (-1, 1):
-        front(facing(mx, e * z1, 0, e), hx, 21, (13.0,), e > 0)
+        front(facing(mx, e * z1, 0, e), hx, 19, (11.0,), e > 0)
         # A wing reaching south, its three walls.
         w0, w1 = 58.0, 82.0
-        front(facing(-24.5, e * w1, 0, e), 28.5, 9, (), e > 0)
-        front(facing(-53.0, e * (w0 + w1) / 2, -1, 0), 12.0, 4)
-        front(facing(-24.5, e * w0, 0, -e), 28.5, 9)
+        front(facing(-24.5, e * w1, 0, e), 28.5, 8, (), e > 0)
+        front(facing(-53.0, e * (w0 + w1) / 2, -1, 0), 12.0, 3)
+        front(facing(-24.5, e * w0, 0, -e), 28.5, 8)
         front(facing(x0, e * (z1 + w1) / 2, 1, 0), 9.5, 3, (), False)
         top(k, roof, -53.0, x0, *sorted((e * w0, e * w1)), T + 0.2)
         # The parade ground's arcade, two arches deep.
@@ -477,28 +495,80 @@ def palacio_real():
                 k.pipe(door, [(-133.0, 0.4, q - 2.2 + j * 0.63), (-133.0, 4.3, q - 2.2 + j * 0.63)], 0.05, 3)
             for y in (0.5, 3.7):
                 k.box(door, (0.1, 0.1, 4.8), (-133.0, y, q))
-    # Over the south front's middle: the clock between two bells, kings in stone on the balustrade.
+    # The south front's middle: a porch of four great columns carrying a balcony, three glass doors behind it.
     F = facing(x0, 0, -1, 0)
-    k.box(trim, (13.0, 4.8, 2.0), (0, T, -0.6), F)
-    k.cornice(trim, off(F, 0.4), -6.7, 6.7, [(0, T + 4.2), (0.5, T + 4.5), (0.5, T + 5.0), (0, T + 5.1)])
-    k.poly(blue, *disc(off(F, 0.45), 1.5, 0.08, 0, T + 2.5, 22))
-    k.grid(gold, [disc(off(F, 0.45), q, d, 0, T + 2.5, 22) for q, d in ((1.5, 0.06), (1.5, 0.3), (1.85, 0.3), (1.9, 0))], True, 30)
-    k.pipe(door, [F(0, T + 2.5, 0.65), F(0.8, T + 3.2, 0.65)], 0.08, 4)
-    k.pipe(door, [F(0, T + 2.5, 0.65), F(-0.2, T + 3.7, 0.65)], 0.06, 4)
-    k.box(trim, (4.6, 3.4, 1.8), (0, T + 5.0, -0.6), F)
-    k.poly(pane, *[F(q, T + 5.4 + y, 0.32) for q, y in ((-1.2, 0), (1.2, 0), (1.2, 1.6), (0, 2.6), (-1.2, 1.6))])
-    k.pipe(door, [F(0, T + 8.4, -0.6), F(0, T + 14, -0.6)], [0.12, 0.05], 5)
-    for s in (-38, -26, 26, 38):
-        statue(k, trim, F(s, T + 1.6, 0.5), 3.4, triangles=240)
-    for i in (-2, -1, 0, 1, 2):
-        bowed(k, door, base, off(F, 0.5), i * 116 / 19, 0.2, 7.4, 1.5, 0.35, False)
+    G = off(F, 0.5)
+    for q in (-6.82, 0, 6.82):
+        bowed(k, pane, base, G, q, 0.2, 9.4, 2.2, 0.4, False)
+        for i in range(1, 6):
+            t = math.pi * i / 6
+            k.pipe(trim, [G(q, 7.2, 0.12), G(q + 2.1 * math.cos(t), 7.2 + 2.1 * math.sin(t), 0.12)], 0.05, 3)
+        k.box(trim, (4.4, 0.3, 0.16), (q, 7.0, 0.62), F)
+        for w in (-1.1, 0, 1.1):
+            k.box(trim, (0.14, 6.8, 0.12), (q + w, 0.2, 0.62), F)
+    for q in (-10.23, -3.41, 3.41, 10.23):
+        k.box(base, (2.4, 1.3, 2.4), (q, 0, 3.0), F)
+        giant(k, base, F, q, 3.0, 1.3, 10.1, 0.92, 12)
+        flat(k, base, G, q, 0, 10.1, 1.6, 0.3)
+    k.box(trim, (23.4, 1.2, 4.0), (0, 10.1, 2.2), F)
+    rail(k, trim, F, -11.6, 11.6, 11.3, 1.1, 4.0, 0.6)
+    for e in (-1, 1):
+        k.box(trim, (0.28, 1.1, 3.2), (e * 11.5, 11.3, 2.5), F)
+        # Two more great doors in the ground floor, a fanlight over each; a king of old at each corner's foot.
+        bowed(k, door if e < 0 else blind, base, G, e * 27.3, 0.2, 9.2, 2.0, 0.4, False)
+        k.poly(pane, *[G(e * 27.3 + 1.7 * math.cos(math.pi * i / 8), 7.3 + 1.6 * math.sin(math.pi * i / 8), 0.09) for i in range(9)])
+        k.box(trim, (4.0, 0.3, 0.16), (e * 27.3, 6.9, 0.62), F)
+        for q in (-0.95, 0.95):
+            k.box(trim, (1.5, 5.8, 0.08), (e * 27.3 + q, 0.6, 0.56), F) if e > 0 else None
+        k.box(trim, (2.2, 1.6, 1.8), (e * 51.2, B + 0.2, 1.5), F)
+        statue(k, trim, F(e * 51.2, B + 1.8, 1.7), 3.2, triangles=240)
+    # Over it the clock's own storey, its panels, figures and urns, the bells in an iron crown, two flagpoles.
+    top_ = T + 8.4
+    k.box(trim, (23.0, top_ - T, 4.0), (0, T, -1.2), F)
+    k.cornice(trim, off(F, 0.8), -11.6, 11.6, [(0, top_ - 1.2), (0.3, top_ - 1.0), (0.8, top_ - 0.4), (0.8, top_), (0, top_ + 0.1)])
+    k.cornice(trim, off(F, 0.8), -11.6, 11.6, [(0, T - 0.1), (0.5, T), (0.5, T + 0.9), (0, T + 1.2)])
+    for e in (-1, 1):
+        k.box(white, (3.8, 5.0, 0.12), (e * 7.1, T + 1.7, 0.8), F)
+        for i in range(5):
+            t = math.radians(8 + i * 18)
+            k.pipe(trim, [F(e * 8.8, T + 2.0, 0.95), F(e * (8.8 - 3.2 * math.cos(t)), T + 2.0 + 4.2 * math.sin(t), 0.95)], 0.16, 3)
+        for q in (3.9, 10.3):
+            k.box(trim, (1.5, 1.2, 1.2), (e * q, T + 1.0, 1.3), F)
+            person(k, trim, F(e * q, T + 2.2, 1.5), 3.6, 8)
+            k.box(trim, (1.1, 1.5, 1.1), (e * q, top_ + 0.1, 0.2), F)
+            k.turned(trim, [(0.36, top_ + 1.6), (0.2, top_ + 1.9), (0.6, top_ + 2.7), (0.3, top_ + 3.4), (0.4, top_ + 3.7), (0.02, top_ + 4.2)], 7, F(e * q, 0, 0.2), angle=50)
+        rail(k, trim, F, *sorted((e * 4.4, e * 11.4)), top_ + 0.1, 1.3, 0.3, 0.7)
+        k.pipe(trim, [F(e * 10.3, top_, -1.6), F(e * 10.3, top_ + 13.0, -1.6)], [0.14, 0.07], 6)
+        # (The scrolls either side of the dial.)
+        k.pipe(trim, [F(e * (2.2 + 0.7 * math.sin(i * 0.9)), T + 1.6 + i * 1.05, 1.0) for i in range(6)], [0.5, 0.42, 0.36, 0.42, 0.5, 0.36], 6)
+    G = off(F, 0.9)
+    k.poly(blue, *disc(G, 1.75, 0.1, 0, T + 3.9, 26))
+    k.grid(trim, [disc(G, q, d, 0, T + 3.9, 26) for q, d in ((1.75, 0.08), (1.75, 0.4), (2.3, 0.45), (2.45, 0.0))], True, 30)
+    for i in range(12):
+        t = TAU * i / 12
+        k.box(gold, (0.12, 0.12, 0.05), (1.45 * math.cos(t), T + 3.84 + 1.45 * math.sin(t), 0.14), G)
+    k.pipe(door, [G(0, T + 3.9, 0.18), G(0.9, T + 4.7, 0.18)], 0.07, 4)
+    k.pipe(door, [G(0, T + 3.9, 0.18), G(-0.25, T + 5.3, 0.18)], 0.05, 4)
+    # (The arms over it, breaking through the balustrade.)
+    k.box(trim, (4.6, 2.2, 1.6), (0, top_, 0.2), F)
+    k.turned(trim, [(1.3, top_ + 0.6), (1.7, top_ + 1.6), (1.6, top_ + 2.6), (1.1, top_ + 3.3)], 8, F(0, 0, 0.1), angle=60)
+    k.pipe(trim, [F(2.4 * math.cos(math.pi * i / 8), top_ + 1.6 + 2.5 * math.sin(math.pi * i / 8), 0.9) for i in range(9)], 0.45, 6)
+    k.turned(trim, [(1.5, top_ + 3.6), (0.9, top_ + 4.4), (0.9, top_ + 4.7), (0.05, top_ + 4.9)], 8, F(0, 0, 0.3), angle=50)
+    for i in range(6):
+        H = around(TAU * i / 6, 0, 0, *(F(0, 0, 0.0)[j] for j in (0, 2)))
+        k.pipe(door, [H(0, top_ + 4.6, 1.5), H(0, top_ + 6.6, 1.5), H(0, top_ + 8.2, 0.9), H(0, top_ + 9.0, 0.15), H(0, top_ + 11.2, 0.05)], 0.08, 4)
+    k.turned(door, [(0.8, top_ + 5.2), (0.62, top_ + 5.8), (0.45, top_ + 6.4), (0.05, top_ + 6.6)], 9, F(0, 0, 0.0), angle=40)
+    k.pipe(door, [F(1.5 * math.cos(TAU * i / 12), top_ + 6.6, 1.5 * math.sin(TAU * i / 12)) for i in range(13)], 0.06, 3)
+    for y0, y1, m in ((8.0, 8.7, red), (8.7, 10.1, yellow), (10.1, 10.8, red)):
+        k.grid(m, [[F(10.3 + q * 0.62, top_ + y + 1.9 - q * 0.16, -1.6 + 0.24 * math.sin(q * 1.3)) for q in range(6)] for y in (y0, y1)], angle=80)
+        k.grid(m, [[F(10.3 + q * 0.62, top_ + y + 1.9 - q * 0.16, -1.62 + 0.24 * math.sin(q * 1.3)) for q in range(6)] for y in (y1, y0)], angle=80)
     # The chapel's dome, behind the north front.
     cupola(k, white, trim, roof, pane, (119.0, 0.0), 8.2, T, 6.0, 7.0, 4.0, 8, 8, 24)
     # Statues of kings along the east front's skyline.
     for e in (1,):
         F = facing(mx, e * z1, 0, e)
         for i in range(10):
-            person(k, trim, F(-hx + 6 + i * 12.7, T + 1.6, 0.5), 3.2, 8)
+            person(k, trim, F(-hx + 6 + i * 12.7, T + 1.6, 0.5), 3.2, 6)
     return k.node("palacio-real", 6.0, 0.52, 8, broad=True)
 
 

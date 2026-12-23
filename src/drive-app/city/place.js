@@ -1342,7 +1342,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		if ( link && ! onlyOneWay( p ) ) width += 2;
 		if ( /is_under_construction|is_indoor/.test( p.road_flags ?? '' ) ) continue;
 		// A tunnel (most of it flagged so): through the hill, straight from portal to portal.
-		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
+		// (A footway through a landmark's own arch is a tunnel to the map too: the Arc du Carrousel's three were
+		// dug under it, with ramps down to them.)
+		const tunnel = ( flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5 ) && ! ( path && icons.some( icon => icon.clear && line.every( q => { const [ x, z ] = ownAxes( icon, q[ 0 ] - icon.e, q[ 1 ] - icon.n ), [ x0, z0, x1, z1 ] = icon.clear; return x > x0 - 3 && x < x1 + 3 && z > z0 - 3 && z < z1 + 3; } ) ) );
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;

@@ -1036,24 +1036,43 @@ def amsterdam_centraal():
                 bowed(k, pane, None, F, -half + (i + 0.5) * bay, 8, y1 - 1.6, bay * 0.26)
             ledge(k, stone, F, -half, half, 6.8, 0.6, 0, 0.3)
             return
+        rows = [(1.0, 3.3), (4.3, 8.0), (9.5, 13.1)] if floors > 2 else [(1.0, 4.6), (6.2, 9.2)]
+        if y1 > 18:
+            rows.append((15.2, 18.6))
+        # (Two tall windows to a bay in every row, stone round each, and bands of it right along the brick.)
         for i in range(n):
             s = -half + (i + 0.5) * bay
-            bowed(k, pane, stone, F, s, 1.2, 5.6, bay * 0.3, 0.3)
-            y, h = 8.0, (y1 - 9.0) / max(1, floors - 1)
-            for f in range(floors - 1):
+            for y0, y2 in rows:
                 for e in (-1, 1):
-                    bowed(k, pane, None, F, s + e * bay * 0.2, y + f * h, y + f * h + h * 0.68, bay * 0.13)
-                k.pipe(stone, [F(s - bay * 0.36, y + f * h + h * 0.52, 0.1), F(s - bay * 0.2, y + f * h + h * 0.76, 0.1), F(s, y + f * h + h * 0.58, 0.1), F(s + bay * 0.2, y + f * h + h * 0.76, 0.1), F(s + bay * 0.36, y + f * h + h * 0.52, 0.1)], 0.2, 4, caps=False)
-                k.box(blue if (i + f) % 3 else gold, (bay * 0.62, 0.5, 0.1), (s, y + f * h - 0.95, 0.06), F)
+                    q, w = s + e * bay * 0.19, bay * 0.12
+                    k.box(stone, (2 * w + 0.5, y2 - y0 + 0.7, 0.14), (q, y0 - 0.3, 0.06), F)
+                    k.poly(pane, *[F(q + u * w, y, 0.2) for u, y in ((-1, y0), (1, y0), (1, y2), (-1, y2))])
+                    k.box(stone, (2 * w, 0.14, 0.1), (q, mix(y0, y2, 0.62), 0.22), F)
+            if floors > 2:
+                k.box(blue if i % 3 else gold, (bay * 0.2, 0.7, 0.1), (s, 8.45, 0.08), F)
         for i in range(n + 1):
             k.box(brick, (0.9, y1, 0.5), (-half + i * bay, 0, 0.2), F)
-            for y in (1.0, 5.4, y1 * 0.62):
-                k.box(stone, (0.96, 0.32, 0.56), (-half + i * bay, y, 0.2), F)
-        for y in (6.6, y1 - 1.0):
-            k.cornice(stone, F, -half, half, [(0, y), (0.5, y + 0.3), (0.5, y + 0.8), (0, y + 0.9)], False)
-        for y in (3.4, 7.8, 12.4):
+            for y in (1.0, 5.4, 9.6, 12.6):
+                if y < y1 - 1.5:
+                    k.box(stone, (0.98, 0.36, 0.56), (-half + i * bay, y, 0.2), F)
+        for y in (3.8 if floors > 2 else 5.2, y1 - 1.0):
+            k.cornice(stone, F, -half, half, [(0, y - 0.3), (0.5, y), (0.5, y + 0.4), (0, y + 0.5)], False)
+        for y in (2.2, 5.6, 7.0, 9.2, 10.8, 12.0):
             if y < y1 - 1.5:
-                ledge(k, stone, F, -half, half, y, 0.24, 0, 0.07)
+                ledge(k, stone, F, -half, half, y, 0.2, 0, 0.05)
+
+    def stepped(F, s, y, w, tall):
+        """A Dutch gable standing over the eaves: brick, stone along its slopes, a window, a spike."""
+        k.poly(brick, F(s - w, y - 1.0, 0.3), F(s + w, y - 1.0, 0.3), F(s + w, y + 1.4, 0.3), F(s + w * 0.3, y + tall, 0.3), F(s - w * 0.3, y + tall, 0.3), F(s - w, y + 1.4, 0.3))
+        for e in (-1, 1):
+            k.pipe(stone, [F(s + e * w, y - 1.0, 0.2), F(s + e * w, y + 1.4, 0.2), F(s + e * w * 0.3, y + tall, 0.2), F(s, y + tall, 0.2)], 0.3, 4)
+            k.box(stone, (0.8, 1.5, 0.8), (s + e * w, y + 1.0, 0.1), F)
+            k.box(stone, (0.5, 1.3, 0.5), (s + e * w * 0.3, y + tall, 0.1), F)
+        for q in (-0.75, 0.75):
+            light(k, pane, off(F, 0.3), s + q, y + 0.3, y + 2.5, 0.5, 0.12, pane, stone, 0.2)
+        k.box(stone, (0.9, 1.2, 0.8), (s, y + tall, 0.1), F)
+        k.pipe(stone, [F(s, y + tall + 1.0, 0.1), F(s, y + tall + 3.2, 0.1)], [0.4, 0.06], 5)
+        k.add(slate, [F(s - w, y + 1.4, 0.1), F(s + w, y + 1.4, 0.1), F(s, y + tall, 0.1), F(s - w, y + 1.4, -5), F(s + w, y + 1.4, -5), F(s, y + tall, -7)], [(0, 2, 5, 3), (1, 4, 5, 2)], 20)
 
     def dormers(F, half, n, y, back):
         for i in range(n):
@@ -1071,7 +1090,10 @@ def amsterdam_centraal():
         side(facing(x0, cz, -1, 0), half, n, h, 2 if low else 3)
         block(k, brick, x0 + 0.1, -61, z0, z1, h)
         slated(k, slate, x0 - 0.4, -60.6, z0, z1, h, h + 6.6, 0, "z")
-        dormers(facing(x0, cz, -1, 0), half, n // 2, h, 0)
+        D = facing(x0, cz, -1, 0)
+        dormers(D, half, n // 2, h, 0)
+        for i in range(0 if low else 3):
+            stepped(D, -half + (i + 0.5) * 2 * half / 3 + (2 if cz < C else -2), h, 3.2, 5.6)
         side(facing(-61, cz, 1, 0), half, n, h, 2, True)
     for z in (55, -120, 170, -184):
         w = 6.4
@@ -1085,64 +1107,153 @@ def amsterdam_centraal():
             k.pipe(stone, [F(e * w, h, 0.1), F(e * w * 0.62, h + 2.6, 0.1), F(e * w * 0.55, h + 4.8, 0.1), F(0, h + 8, 0.1)], 0.26, 4)
         bowed(k, pane, stone, F, 0, h + 0.6, h + 4, 1.1, 0.26)
         slated(k, slate, -82.4, -60.5, z - w, z + w, h, h + 7.6, 0, "x")
-    # The middle: a front like a town gate between two square towers, a clock on one and a wind dial on the other.
+    # The middle, measured from a photo: five bays between two square towers, the middle three taller, with great
+    # arched windows, a frieze of towns' arms, the country's own in a gable, a steep roof with iron along its top.
     F = facing(-86, C, -1, 0)
-    block(k, brick, -86, -61, C - 13, C + 13, 23)
-    k.poly(brick, F(-13, 0), F(13, 0), F(13, 23), F(-13, 23))
-    for i in range(3):
-        s = (i - 1) * 7.6
-        k.arch(stone, F, s - 3.4, s + 3.4, 0, 7.8, s, 2.3, 4.6, 0, 1.0, 10, (0.5, 0.3), dark)
-        for e in (-1, 0, 1):
-            bowed(k, pane, stone, F, s + e * 1.9, 10, 15.4, 0.72, 0.24, False)
-        k.arch(stone, off(F, 0.16), s - 3.2, s + 3.2, 16.4, 21.4, s, 2.5, 18.0, 16.9, 0.16, 10, (0.4, 0.3), None)
-        k.poly(gold, F(s - 2.5, 16.9, 0.08), F(s + 2.5, 16.9, 0.08), *[F(s + 2.5 * math.cos(math.pi * j / 10), 18 + 2.5 * math.sin(math.pi * j / 10), 0.08) for j in range(11)])
-        mosaic(k, F, s, 17.0, 3.0, 0.14)
-    k.cornice(stone, F, -13.4, 13.4, [(0, 8.2), (0.5, 8.6), (0.5, 9.3), (0, 9.4)])
-    k.cornice(stone, F, -13.4, 13.4, [(0, 21.8), (0.7, 22.3), (1.2, 23), (1.2, 23.6), (0, 23.7)])
-    slated(k, slate, -86, -61, C - 13, C + 13, 23.6, 31.5, 5, "z")
-    k.poly(brick, F(-7, 23.4, 0.1), F(7, 23.4, 0.1), F(4.6, 27, 0.1), F(3.4, 30, 0.1), F(0, 33.4, 0.1), F(-3.4, 30, 0.1), F(-4.6, 27, 0.1))
-    k.poly(brick, F(-7, 23.4, -1.4), F(7, 23.4, -1.4), F(4.6, 27, -1.4), F(3.4, 30, -1.4), F(0, 33.4, -1.4), F(-3.4, 30, -1.4), F(-4.6, 27, -1.4))
+    cream, red, white = mat("ac_cream", 0xD9CBA0, 0.88), mat("ac_red", 0xA8322A, 0.7), mat("ac_white", 0xE6E2D6, 0.8)
+    H, S, W = 21.6, 18.9, 15.4
+    block(k, brick, -85.6, -61, C - W, C + W, S)
+    block(k, brick, -85.6, -61, C - 9.6, C + 9.6, H)
     for e in (-1, 1):
-        k.pipe(stone, [F(e * 7, 23.5, -0.6), F(e * 4.6, 27, -0.6), F(e * 3.4, 30, -0.6), F(0, 33.5, -0.6)], 0.75, 5)
-    k.poly(gold, *disc(F, 2.5, 0.2, 0, 27, 20))
-    k.poly(blue, F(-1.3, 28.5, 0.3), F(-1.3, 26.6, 0.3), F(0, 25.2, 0.3), F(1.3, 26.6, 0.3), F(1.3, 28.5, 0.3))
-    k.box(gold, (0.36, 2.6, 0.1), (0, 25.6, 0.36), F)
-    k.box(gold, (2.2, 0.36, 0.1), (0, 27.3, 0.36), F)
-    person(k, stone, F(0, 33.6, -0.6), 2.4)
+        k.poly(brick, *[F(s, y) for s, y in ((e * 9.6, 0), (e * W, 0), (e * W, S), (e * 9.6, S))][::e])
+    k.poly(brick, F(-9.6, 0, 0.35), F(9.6, 0, 0.35), F(9.6, H, 0.35), F(-9.6, H, 0.35))
     for e in (-1, 1):
-        x, z = -86.4, C + e * 17.4
-        w = 4.0
-        k.box(brick, (2 * w, 32, 2 * w), (x, 0, z))
+        k.poly(brick, F(e * 9.6, 0, 0.35), F(e * 9.6, H, 0.35), F(e * 9.6, H, -0.4), F(e * 9.6, 0, -0.4))
+        for q in (9.6, 3.2):
+            k.box(brick, (1.0, H, 0.3), (e * q, 0, 0.42), F)
+            for y in range(16):
+                if y % 2:
+                    k.box(stone, (1.1, 0.5, 0.36), (e * q, 3.6 + y * 0.98, 0.43), F)
+            k.poly(cream, *disc(F, 0.62, 0.62, e * q, 9.4, 10))
+        k.box(white, (0.7, 3.4, 0.7), (e * 9.6, H, 0.3), F)
+        k.pipe(white, [F(e * 9.6, H + 3.4, 0.3), F(e * 9.6, H + 5.4, 0.3)], [0.34, 0.05], 5)
+    for i, s in enumerate((-12.75, -6.4, 0, 6.4, 12.75)):
+        G, mid = off(F, 0.0 if abs(s) > 9 else 0.35), abs(s) < 9
+        k.box(stone, (3.5, 5.6, 0.16), (s, 3.7, 0.06), G)
+        k.poly(dark, *[G(s + a * 1.35, y, 0.21) for a, y in ((-1, 4.0), (1, 4.0), (1, 8.5), (-1, 8.5))])
+        k.poly(cream, *[G(s + 1.75 * math.cos(math.pi * j / 6), 9.1 + 0.55 * math.sin(math.pi * j / 6), 0.16) for j in range(7)])
+        for q in (-0.45, 0.45):
+            k.box(stone, (0.12, 4.5, 0.1), (s + q, 4.0, 0.23), G)
+        k.box(stone, (2.7, 0.14, 0.1), (s, 6.9, 0.23), G)
+        # (Upstairs: three lights in each, under a carved round head in the middle three.)
+        top_ = 16.4 if mid else 14.6
+        k.box(stone, (3.5, top_ - 10.3, 0.16), (s, 10.5, 0.06), G)
+        for q in (-0.92, 0, 0.92):
+            k.poly(pane, *[G(s + q + a * 0.38, y, 0.21) for a, y in ((-1, 10.8), (1, 10.8), (1, top_ - 0.4), (0.5, top_ - 0.05), (-0.5, top_ - 0.05), (-1, top_ - 0.4))])
+            k.box(stone, (0.8, 0.12, 0.1), (s + q, 13.0, 0.23), G)
+        if mid:
+            k.poly(cream, G(s - 1.75, 16.4, 0.16), G(s + 1.75, 16.4, 0.16), *[G(s + 1.75 * math.cos(math.pi * j / 10), 17.0 + 1.75 * math.sin(math.pi * j / 10), 0.16) for j in range(11)])
+            k.pipe(stone, [G(s + 1.85 * math.cos(math.pi * j / 10), 17.0 + 1.85 * math.sin(math.pi * j / 10), 0.2) for j in range(11)], 0.2, 4)
+            for a, b, r in ((0, 17.4, 0.55), (-0.9, 17.0, 0.36), (0.9, 17.0, 0.36), (-0.5, 18.2, 0.26), (0.5, 18.2, 0.26)):
+                k.ball(stone, r, G(s + a, b, 0.1), segs=6, rings=4)
+        else:
+            k.poly(cream, *[G(s + 1.75 * math.cos(math.pi * j / 6), 14.8 + 0.5 * math.sin(math.pi * j / 6), 0.16) for j in range(7)])
+    for half, d in ((W, 0.0), (9.6, 0.35)):
+        for y in (3.4, 5.9, 7.6, 10.1, 12.3, 14.1, 16.2):
+            ledge(k, stone, F, -half, half, y, 0.55 if y == 10.1 else 0.22, d, d + (0.3 if y == 10.1 else 0.05))
+    # The friezes of painted arms, the cornices over them.
+    for s0, s1, y, d in ((-9.6, 9.6, 19.5, 0.35), (-W, -9.6, 16.9, 0.0), (9.6, W, 16.9, 0.0)):
+        G = off(F, d)
+        n = round((s1 - s0) / 1.2)
+        k.box(cream, (s1 - s0, 1.9, 0.2), ((s0 + s1) / 2, y, 0.05), G)
+        for i in range(n):
+            q = mix(s0, s1, (i + 0.5) / n)
+            k.poly((red, blue, gold, white)[i * 7 % 4], *[G(q + a, y + b, 0.18) for a, b in ((-0.36, 1.5), (-0.36, 0.75), (0, 0.3), (0.36, 0.75), (0.36, 1.5))])
+            k.box(stone, (0.16, 1.9, 0.12), (mix(s0, s1, i / n), y, 0.18), G)
+        k.cornice(stone, G, s0, s1, [(0, y + 1.8), (0.6, y + 2.1), (0.6, y + 2.5), (0, y + 2.6)])
+    rail(k, iron, off(F, 0.35), -9.6, 9.6, H + 0.3, 1.1, 0.0, 0.4)
+    slated(k, slate, -85.6, -61, C - W, C + W, S + 0.4, S + 2.9, 0, "z")
+    for (z0, z1, y0), (z2, z3, y1) in (((C - 8.4, C + 8.4, H + 0.2), (C - 4.3, C + 4.3, 29.2)),):
+        P, Q = [(-85.0, y0, z0), (-85.0, y0, z1), (-62, y0, z1), (-62, y0, z0)], [(-81.0, y1, z2), (-81.0, y1, z3), (-66, y1, z3), (-66, y1, z2)]
+        k.add(slate, P + Q, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], 20)
+        rail(k, iron, facing(-81.0, C, -1, 0), z2 - C, z3 - C, y1, 1.0, 0, 0.35)
+        for e in (-1, 1):
+            k.pipe(white, [P[0 if e < 0 else 1], Q[0 if e < 0 else 1]], 0.16, 4)
+            k.pipe(white, [Q[0 if e < 0 else 1], (-81.0, y1 + 2.6, C + e * 4.3)], [0.12, 0.05], 4)
+    for s, y, d in ((-4.0, 26.2, -2.9), (4.0, 26.2, -2.9), (-5.7, 23.6, -1.4), (5.7, 23.6, -1.4)):
+        k.box(red, (0.9, 1.0, 1.2), (s, y, d), F)
+        k.box(slate, (1.3, 1.1, 1.6), (s, y + 1.0, d), F, 0.7)
+    # (The gable with the arms, a little stone turret on it.)
+    G = off(F, 0.5)
+    k.poly(brick, G(-3.5, H - 0.1), G(3.5, H - 0.1), G(3.5, 25.4), G(1.1, 28.4), G(1.1, 30.4), G(-1.1, 30.4), G(-1.1, 28.4), G(-3.5, 25.4))
+    k.box(brick, (7.0, 3.9, 2.4), (0, H - 0.1, -0.9), F)
+    k.add(slate, [F(-3.5, 25.4, 0.3), F(3.5, 25.4, 0.3), F(0, 29.0, 0.3), F(-3.5, 25.4, -6), F(3.5, 25.4, -6), F(0, 29.0, -7)], [(0, 2, 5, 3), (1, 4, 5, 2)], 20)
+    k.box(brick, (2.2, 2.6, 2.0), (0, 27.8, -0.52), F)
+    for e in (-1, 1):
+        k.pipe(stone, [G(e * 3.5, H, 0), G(e * 3.5, 25.4, 0), G(e * 1.1, 28.4, 0), G(e * 1.1, 30.4, 0)], 0.24, 4)
+        for y in (22.0, 23.0, 24.0):
+            k.box(stone, (0.7, 0.45, 0.3), (e * 3.2, y, 0.02), G)
+    k.box(cream, (4.7, 3.0, 0.2), (0, 21.9, 0.05), G)
+    k.poly(cream, *[G(2.35 * math.cos(math.pi * j / 8), 24.8 + 1.5 * math.sin(math.pi * j / 8), 0.15) for j in range(9)])
+    k.poly(gold, *[G(a, b, 0.24) for a, b in ((-0.8, 24.4), (-0.8, 23.2), (0, 22.2), (0.8, 23.2), (0.8, 24.4))])
+    k.box(gold, (1.5, 0.7, 0.14), (0, 24.9, 0.22), G)
+    for e in (-1, 1):
+        k.pipe(gold, [G(e * 1.2, 22.3, 0.2), G(e * 1.7, 23.2, 0.22), G(e * 1.2, 23.9, 0.22), G(e * 1.5, 24.5, 0.2)], [0.3, 0.36, 0.26, 0.2], 5)
+    k.turned(white, [(1.35, 30.4), (1.0, 31.2), (0.55, 31.4), (0.5, 33.0), (0.7, 33.2), (0.05, 34.6)], 8, F(0, 0, -0.4), angle=30)
+    k.pipe(iron, [F(0, 34.4, -0.4), F(0, 36.6, -0.4)], 0.07, 4)
+    # The new hall's glass front along the foot of it, under a thin grey roof.
+    k.box(iron, (2 * W, 0.7, 3.2), (0, 3.3, 1.6), F)
+    k.box(pane, (2 * W - 1, 3.3, 0.2), (0, 0, 2.6), F)
+    for i in range(16):
+        k.box(iron, (0.12, 3.3, 0.3), (-W + 0.5 + i * (2 * W - 1) / 15, 0, 2.7), F)
+    for e in (-1, 1):
+        x, z = -86.4, C + e * 19.0
+        w = 3.75
+        k.box(brick, (2 * w, 25.4, 2 * w), (x, 0, z))
         for ax, az in SIDES:
             G = facing(x + ax * w, z + az * w, ax, az)
-            for q in (-w + 0.6, w - 0.6):
-                for y in range(9):
-                    k.box(stone, (1.24, 0.5, 0.3), (q, 1 + y * 3.5, 0.05), G)
-            bowed(k, pane, stone, G, 0, 2, 6.4, 1.2, 0.26)
-            for y in (9.6, 14.6):
-                bowed(k, pane, stone, G, 0, y, y + 3.8, 0.9, 0.24)
-            # (The dial: hours on one tower, the wind on the other.)
-            k.box(stone, (6.2, 6.2, 0.3), (0, 20.4, 0.1), G)
-            k.poly(blue, *disc(G, 2.7, 0.3, 0, 23.5, 24))
-            k.grid(gold, [disc(G, q, d, 0, 23.5, 24) for q, d in ((2.95, 0.26), (2.95, 0.5), (2.6, 0.5), (2.6, 0.34))], True, 30)
+            for q in (-w + 0.5, w - 0.5):
+                for y in range(21):
+                    if y % 2:
+                        k.box(stone, (1.0, 0.62, 0.24), (q, 1 + y * 1.05, 0.04), G)
+            # A carved panel at its foot: medallions, leaves, animals, in cream stone.
+            k.box(cream, (5.2, 7.0, 0.16), (0, 3.2, 0.04), G)
+            for a in (-1.65, 0, 1.65):
+                for y in (4.3, 9.1):
+                    k.grid(stone, [[G(a + r * math.cos(TAU * j / 9), y + r * math.sin(TAU * j / 9), d) for j in range(10)] for r, d in ((0.72, 0.12), (0.62, 0.26), (0.5, 0.14))], angle=40)
+                    k.ball(stone, 0.3, G(a, y, 0.1), segs=5, rings=4)
+                k.pipe(stone, [G(a - 0.6, 5.6, 0.16), G(a + 0.4, 6.3, 0.2), G(a - 0.3, 7.1, 0.2), G(a + 0.6, 7.9, 0.16)], 0.16, 3)
+            # Three blind arches, a window in the middle one.
+            for a in (-1.7, 0, 1.7):
+                k.poly(cream, *[G(a + 0.78 * math.cos(math.pi * j / 7), 15.0 + 0.95 * math.sin(math.pi * j / 7), 0.1) for j in range(8)])
+                k.pipe(stone, [G(a - 0.85, 10.9, 0.1), G(a - 0.85, 15.0, 0.1)] + [G(a - 0.85 * math.cos(math.pi * j / 6), 15.0 + 1.05 * math.sin(math.pi * j / 6), 0.1) for j in range(1, 6)] + [G(a + 0.85, 15.0, 0.1), G(a + 0.85, 10.9, 0.1)], 0.12, 3, caps=False)
+            light(k, pane, G, 0, 10.9, 14.8, 0.7, 0.14, pane, stone, 0.14)
+            k.box(stone, (0.1, 3.9, 0.1), (0, 10.9, 0.1), G)
+            for i in range(7):
+                k.box(stone, (0.34, 2.0, 0.14), (-2.1 + i * 0.7, 16.6, 0.04), G)
+            # (The dial: the hours on one tower, the wind on the other.)
+            k.box(cream, (5.0, 4.2, 0.24), (0, 18.9, 0.04), G)
+            k.poly(gold, *disc(G, 1.85, 0.22, 0, 21.0, 24))
+            k.poly(white, *disc(G, 1.6, 0.26, 0, 21.0, 24))
+            k.poly(red, *disc(G, 0.95, 0.3, 0, 21.0, 18))
+            k.poly(gold, *disc(G, 0.55, 0.33, 0, 21.0, 12))
             for i in range(12 if e > 0 else 8):
                 a = TAU * i / (12 if e > 0 else 8)
-                k.box(gold, (0.2, 0.55, 0.08), (math.cos(a) * 2.1, 23.24 + math.sin(a) * 2.1, 0.36), G)
-            k.pipe(gold, [G(-0.4, 22.7, 0.46), G(0.8, 25.2, 0.46)], 0.12, 4)
+                k.box(dark, (0.16, 0.34, 0.05), (math.cos(a) * 1.3, 20.83 + math.sin(a) * 1.3, 0.28), G)
+            k.pipe(dark, [G(-0.3, 20.4, 0.4), G(0.7, 22.1, 0.4)], 0.08, 4)
             if e > 0:
-                k.pipe(gold, [G(0, 23.5, 0.46), G(-1.2, 23.9, 0.46)], 0.14, 4)
-            for y in (7.8, 19.0, 27.4):
-                k.cornice(stone, G, -w - 0.2, w + 0.2, [(0, y), (0.5, y + 0.3), (0.5, y + 0.8), (0, y + 0.9)])
-            for s in (-1.6, 0, 1.6):
-                bowed(k, dark, stone, G, s, 28.8, 31.2, 0.5, 0.18, False)
-            k.cornice(stone, G, -w - 0.3, w + 0.3, [(0, 31.4), (0.8, 32), (0.8, 32.6), (0, 32.7)])
-            rail(k, stone, G, -w, w, 32.6, 1.2, 0.3, 0.7)
-        k.box(slate, (2 * w - 0.6, 6.5, 2 * w - 0.6), (x, 32.6, z), None, 0.12)
+                k.pipe(dark, [G(0, 21.0, 0.4), G(-0.9, 21.3, 0.4)], 0.1, 4)
+            for y in (3.0, 10.3, 16.2, 18.6):
+                k.cornice(stone, G, -w - 0.1, w + 0.1, [(0, y), (0.35, y + 0.2), (0.35, y + 0.45), (0, y + 0.55)])
+            k.box(cream, (2 * w, 2.2, 0.16), (0, 23.2, 0.04), G)
+            for i in range(6):
+                bowed(k, brick, stone, off(G, 0.12), -2.75 + i * 1.1, 23.4, 24.8, 0.32, 0.12, False)
+            k.cornice(stone, G, -w - 0.2, w + 0.2, [(0, 25.1), (0.6, 25.5), (0.6, 26.0), (0, 26.1)])
+            # A steep roof in two slopes, a red dormer in each.
+            for y, d, t in ((27.2, -0.75, 1.0), (31.0, -1.9, 0.7)):
+                k.box(red, (t, t * 1.15, t * 1.2), (0, y, d), G)
+                k.box(slate, (t * 1.5, t * 1.3, t * 1.7), (0, y + t * 1.15, d), G, 0.6)
+                k.pipe(white, [G(0, y + t * 2.3, d), G(0, y + t * 3.3, d)], 0.06, 3)
+            rail(k, white, facing(x + ax * 1.45, z + az * 1.45, ax, az), -1.45, 1.45, 33.4, 1.0, 0, 0.36)
+        for (r0, y0), (r1, y1) in (((3.75, 26.0), (2.2, 30.4)), ((2.2, 30.4), (1.5, 33.4))):
+            k.add(slate, [(x + a * r, y, z + b * r) for r, y in ((r0, y0), (r1, y1)) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], 20)
+            for a in (-1, 1):
+                for b in (-1, 1):
+                    k.pipe(white, [(x + a * r0, y0, z + b * r0), (x + a * r1, y1, z + b * r1)], 0.13, 4)
         for a in (-1, 1):
             for b in (-1, 1):
-                k.turned(slate, [(0.7, 32.6), (0.7, 34.6), (0.9, 34.8), (0.05, 37.4)], 8, (x + a * 3.6, 0, z + b * 3.6), angle=20)
-        k.pipe(gold, [(x, 39, z), (x, 42, z)], 0.09, 4)
-        k.ball(gold, 0.34, (x, 41.4, z), segs=8, rings=5)
+                k.pipe(white, [(x + a * 1.5, 33.4, z + b * 1.5), (x + a * 1.5, 35.8, z + b * 1.5)], [0.12, 0.04], 4)
+        k.turned(cream, [(0.6, 33.4), (0.5, 36.4), (0.85, 36.8), (0.75, 37.0), (0.72, 38.2), (0.85, 38.4), (0.3, 39.4), (0.4, 39.8), (0.05, 41.0)], 8, (x, 0, z), angle=30)
     # The sheds: three arched roofs of glass over the tracks, and the new one over the buses.
     for x0, x1, z0, z1, h in ((-60.5, -15.5, -105, 116, 24), (-15.5, 3, -122, 106, 12), (3, 41, -140, 106, 21), (42, 90, -152, 70, 17)):
         cx, r = (x0 + x1) / 2, (x1 - x0) / 2
