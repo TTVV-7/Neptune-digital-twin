@@ -280,12 +280,13 @@ export function finder( streets, buildings ) {
  * @param stations [ { x, y, name } ]
  * @param buildings [ [ ring in dm, ... ] ]
  * @param ground ( x, y ) => m; wet ( x, y ) => is it water
+ * @param square ( x, y ) => is it a great building's own square, where no way down to a station may open
  * @param inside ( x, y ) => is that in the area the map was read for (a tunnel that leaves it just goes on)
  * @returns { tunnels: [ per tunnel: { line, y, capped: [ start, end ] } or null (no room for it) ],
  *   ramps: [ { street, line, y } ] the stretches of street that go down to one,
  *   halls: [ { line, y, half, tracks: [ offsets ], name } ], stairs: [ { line, y, name } ], count }
  */
-export function planUnderground( { tunnels, streets = [], stations = [], buildings = [], ground, wet = () => false, inside = () => true } ) {
+export function planUnderground( { tunnels, streets = [], stations = [], buildings = [], ground, wet = () => false, inside = () => true, square = () => false } ) {
 
 	// The least ground within `reach` m: a roof has to be under all of it.
 	const lowest = ( x, y, reach ) => Math.min( ground( x, y ), ground( x + reach, y ), ground( x - reach, y ), ground( x, y + reach ), ground( x, y - reach ) );
@@ -748,6 +749,7 @@ export function planUnderground( { tunnels, streets = [], stations = [], buildin
 					if ( ! inside( px, py ) || wet( px, py ) ) { good = false; break; }
 					if ( deep < HIGH.stair + SLAB + 0.3 ) {
 
+						if ( square( px, py ) ) { good = false; break; }
 						// Its opening, a metre clear each side of its walls (and something to drive in from).
 						for ( const o of [ - STAIR / 2 - 0.8, 0, STAIR / 2 + 0.8 ] ) { const qx = px - dy * o, qy = py + dx * o; if ( find.built( qx, qy ) || d < far + 5 && find.street( qx, qy ).edge < 0.4 ) { good = false; break; } if ( Math.abs( ground( qx, qy ) - g ) > 1.2 ) { good = false; break; } }
 						if ( d > far - 4 ) near = Math.min( near, find.street( px, py ).edge );

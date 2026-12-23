@@ -20,6 +20,7 @@ import { buildModels } from './models.js';
 import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
 import { propsParts } from './props.js';
+import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
 import { buildRooftops } from './rooftops.js';
 import { shopParts } from './shops.js';
@@ -166,7 +167,7 @@ export async function furnishSquare( square, planted, { models, crowd, look, sma
 
 			const { columns, rows, spacing, west, north, kinds, kinds_names: names } = city.ground;
 			const kindAt = ( e, n ) => names[ kinds[ Math.min( rows - 1, Math.max( 0, Math.round( ( north - n ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( e - west ) / spacing ) ) ) ] ];
-			put( 'gardens', buildGardens( NONE, at, footprints, { built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
+			put( 'gardens', buildGardens( NONE, at, footprints, { dusty: indian( city.region ), built, roadsNear, onWalk, kindAt, skip: ( e, n ) => skip?.( e, n ) || made.shops.before( e, n ) || !! made.fronts?.before( e, n ) } ) );
 
 		} ],
 		[ 'walkers', () => { if ( crowd ) put( 'walkers', buildWalkers( crowd, net, at, { region: city.region, past: made.kerb?.past, stands: planPlazas( city, { built, roadsNear } ).stands, onWalk: raised ?? undefined, built, roadsNear: roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' ) } ) } ) ); } ],

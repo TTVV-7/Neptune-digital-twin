@@ -185,7 +185,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95 };
+const PAVED_ROUND = { 'gateway-of-india': 95, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
 const HOUSE = /^(house_|terrace|brownstone)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;

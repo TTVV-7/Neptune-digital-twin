@@ -6,8 +6,11 @@
 //
 // A heading is the way a thing's front (its +z: new-york-kit.js) looks, clockwise from north, in radians.
 
+import { planTokyo } from './tokyo-plan.js';
 import { planLondon } from './london-plan.js';
 import { planParis } from './paris-plan.js';
+import { planMiami } from './miami-plan.js';
+import { planIndia } from './india-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -23,6 +26,14 @@ export const KERBS = {
 	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42 },
+	// (tokyo-plan.js's.)
+	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
+	// (miami-plan.js's.)
+	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
+	// (india-plan.js's: its two cities, and the country's own towns.)
+	mumbai: { beside: 'india', plan: planIndia, stalls: 0.34, pots: 0.05, blocks: 0.3, barriers: 0.12, bikes: 0.22, barrows: 0.12 },
+	delhi: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.12, blocks: 0.34, barriers: 0.2, bikes: 0.2, barrows: 0.14 },
+	india: { beside: 'india', plan: planIndia, stalls: 0.3, pots: 0.1, blocks: 0.16, barriers: 0.06, bikes: 0.22, barrows: 0.14 },
 	// (london-plan.js's. plates: the streets' names, on the walls at so many of the corners.)
 	london: { beside: 'london', plan: planLondon, flags: true, subway: [ 'tubestairs', 'tubestone', 0.3, 'tube' ], bins: 0.62, phones: 0.2, post: 0.2, maps: 0.2, fingers: 0.1, plates: 0.7, posts: 0.3, out: 0.16, stops: 0.42, hire: 0.1, bikes: 0.2, benches: 0.14 },
 };
@@ -350,7 +361,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 					if ( ! stands ) continue;
 					const [ x, y, heading, side ] = stands;
 					put( steel ? second : first, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
-					if ( name ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
+					if ( name && sign ) put( `${ sign }:${ steel ? 1 : 0 }:${ name }`, x, y, heading, 0, { tilt: true, hit: [ x, y, 1, long / 2 ], along: true } );
 					wells.push( { e: x, n: y, heading } );
 					for ( let k = - 2; k <= 2; k ++ ) taken.add( x + side.way[ 0 ] * k * 1.4, y + side.way[ 1 ] * k * 1.4, 1.15 );
 					made ++;
@@ -414,7 +425,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	};
 
-	if ( rules.plan ) yield* rules.plan( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, shop, named: wholeNames( city ) } );
+	const more = rules.plan ? yield* rules.plan( { city, net, corners, rules, lists, listed, put, stand, clear, taken, kerbAt, roomFrom, road, built, small, shop, named: wholeNames( city ) } ) : null;
 	const signed = new Map();
 	for ( const corner of corners ) {
 
@@ -522,6 +533,6 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	}
 
-	return { things, wells, chimneys, corners: corners.length };
+	return { things, wells, chimneys, corners: corners.length, ...more };
 
 }

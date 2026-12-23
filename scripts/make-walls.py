@@ -2534,6 +2534,485 @@ def balcony_bands( col, rng ):
 	C.paint( c, - 0.1, 0.1, 0, H, - 0.1 )
 
 
+def tokyo_office( col, rng ):
+
+	"""A narrow building in the middle of Tokyo, a business to a floor: a band of sliding windows between tiled spandrels,
+	the next floor's papered over with film. (Its signs are real ones, fronts-tokyo.js.)"""
+	skin = g[ 'ttiles' ]
+	if col in ( 'ground', 'entrance' ):
+		japan_flats( col, rng )
+		return
+	z0, z1 = ( 0.9, 2.62 ) if col != 'upper2' else ( 0.75, 2.7 )
+	hole_wall( skin, [ ( 0.22, 3.38, z0, z1 ) ] )
+	if col == 'upper2':
+		frame( 0.22, 3.38, z0, z1, g[ 'steel' ], g[ 'pane' ], 0.12, 0.05, 3 )
+		# (Film on the glass: a pale band, its lettering too small to read.)
+		C.paint( g[ 'white' ], 0.3, 3.3, z0 + 0.12, z0 + 0.72, - 0.09 )
+		for i in range( 3 ):
+			C.paint( g[ 'aflat' ], 0.42 + i * 1.02, 1.1 + i * 1.02, z0 + 0.3, z0 + 0.52, - 0.088 )
+	else:
+		frame( 0.22, 3.38, z0, z1, g[ 'steel' ], g[ 'pane' ], 0.12, 0.045, 4 )
+		C.paint( g[ 'steel' ], 0.22, 3.38, 2.2, 2.24, - 0.07 )
+	C.paint( g[ 'steel' ], 0.16, 3.44, z0 - 0.06, z0, 0.04 )
+	C.paint( g[ 'steel' ], 0, W, 0.02, 0.05, 0.004 )
+	if col == 'top':
+		C.paint( skin, 0, W, 2.84, H, 0.07 )
+		C.paint( g[ 'steel' ], 0, W, 3.12, H, 0.11 )
+
+
+def tokyo_trim( col, rng ):
+
+	"""Not a wall: what Tokyo's street fronts are dressed with (fronts-tokyo.js). A small shop with its board, the sliding
+	doors behind a balcony, a shutter that's down, a block of flats' way in, a wide window of a business upstairs."""
+	skin, steel = g[ 'ttiles' ], g[ 'steel' ]
+	if col == 'ground':
+		hole_wall( skin, [ ( 0.12, 3.48, 0, 3.0 ) ], depth = 0.5 )
+		C.paint( g[ 'aflat' ], 0.12, 3.48, 2.4, 3.02, 0.12 )
+		C.paint( g[ 'white' ], 0.5, 3.1, 2.54, 2.88, 0.13 )
+		frame( 0.12, 3.48, 0, 2.38, steel, g[ 'shopglass' ], 0.2, 0.05, 4, ( 1.98, ) )
+		# Cloths over the door, a menu, crates.
+		for i in range( 4 ):
+			C.paint( g[ 'aflat' ], 1.86 + i * 0.36, 2.19 + i * 0.36, 1.62, 2.12, - 0.06 )
+		C.paint( g[ 'white' ], 0.3, 0.82, 0.95, 1.7, - 0.15 )
+		for i in range( 5 ):
+			C.paint( g[ 'dark' ], 0.36, 0.76, 1.06 + i * 0.12, 1.09 + i * 0.12, - 0.148 )
+		C.paint( g[ 'dark' ], 0.12, 3.48, 0, 0.1, - 0.02 )
+		return
+	if col == 'upper':
+		hole_wall( skin, [ ( 0.35, 3.05, 0.08, 2.22 ) ] )
+		frame( 0.35, 1.68, 0.08, 2.22, steel, g[ 'pane' ], 0.1, 0.055, 2 )
+		frame( 1.72, 3.05, 0.08, 2.22, steel, g[ 'pane' ], 0.1, 0.055, 2 )
+		C.paint( skin, 1.66, 1.74, 0.08, 2.22, - 0.02 )
+		C.paint( steel, 0.3, 3.1, 2.22, 2.27, 0.03 )
+		# (A clothes pole's brackets, a round vent, a pipe down.)
+		for x in ( 0.7, 2.7 ):
+			C.paint( steel, x - 0.02, x + 0.02, 2.4, 2.62, 0.12 )
+		C.paint( steel, 3.2, 3.36, 2.3, 2.46, 0.06, lambda u, v: np.hypot( u - 3.28, v - 2.38 ) < 0.08 )
+		cyl( 3.42, 0, H, - 0.04, 0.04, g[ 'white' ] )
+		return
+	if col == 'upper2':
+		hole_wall( skin, [ ( 0.2, 3.4, 0, 2.75 ) ], depth = 0.4 )
+		C.paint( g[ 'acwhite' ], 0.2, 3.4, 0, 2.5, - 0.2 )
+		for i in range( 24 ):
+			C.paint( steel, 0.24, 3.36, 0.1 + i * 0.1, 0.13 + i * 0.1, - 0.19 )
+		C.paint( steel, 0.2, 3.4, 0, 0.09, - 0.15 )
+		C.paint( g[ 'aflat' ], 0.2, 3.4, 2.5, 3.0, 0.04 )
+		C.paint( steel, 0.2, 0.26, 0, 2.5, - 0.1 )
+		C.paint( steel, 3.34, 3.4, 0, 2.5, - 0.1 )
+		return
+	if col == 'entrance':
+		hole_wall( skin, [ ( 0.3, 3.3, 0, 2.6 ) ], depth = 0.9 )
+		C.paint( g[ 'stonewhite' ], 0.3, 3.3, 0, 2.6, - 0.7 )
+		frame( 0.55, 1.95, 0, 2.3, steel, g[ 'shopglass' ], 0.64, 0.06, 2 )
+		C.paint( steel, 2.15, 3.15, 0.8, 1.75, - 0.55 )
+		for i in range( 5 ):
+			for j in range( 3 ):
+				C.paint( g[ 'dark' ], 2.19 + j * 0.32, 2.47 + j * 0.32, 0.86 + i * 0.175, 0.88 + i * 0.175, - 0.54 )
+				C.paint( g[ 'white' ], 2.19 + j * 0.32, 2.3 + j * 0.32, 0.93 + i * 0.175, 0.965 + i * 0.175, - 0.54 )
+		C.paint( g[ 'white' ], 0, W, 2.62, 2.84, 0.5 )
+		C.paint( steel, 1.0, 2.4, 2.9, 3.06, 0.05 )
+		return
+	hole_wall( skin, [ ( 0.1, 3.5, 0.55, 2.75 ) ] )
+	frame( 0.1, 3.5, 0.55, 2.75, g[ 'dark_trim' ], g[ 'shopglass' ], 0.1, 0.05, 3, ( 2.25, ) )
+	C.paint( g[ 'aflat' ], 0.2, 3.4, 0.62, 1.1, - 0.07 )
+	C.paint( steel, 0, W, 0.02, 0.05, 0.004 )
+
+
+def south_beach( col, rng ):
+
+	"""Miami Beach's hotels of the thirties: smooth painted stucco, wide steel casements with bars across, a ledge over them
+	to shade them (an "eyebrow"), three stripes. (Its street fronts are built out by fronts-miami.js.)"""
+	c, white = g[ 'render' ], g[ 'whiteframe' ]
+	if col in ( 'ground', 'entrance' ):
+		o = ( 0.5, 3.1, 0 if col == 'entrance' else 0.55, 2.55 )
+		hole_wall( c, [ o ] )
+		frame( *o, white, g[ 'shopglass' ], 0.22, 0.06, 4 if col == 'entrance' else 3, ( 0.75, 1.35, 1.95 ) if col != 'entrance' else ( 2.1, ) )
+		C.paint( white, 0.2, 3.4, 2.68, 2.84, 0.75 )
+		if col == 'entrance':
+			for x in ( 0.36, 3.24 ):
+				C.paint( g[ 'aflat' ], x - 0.12, x + 0.12, 0, 2.68, 0.1 )
+		C.paint( g[ 'aflat' ], 0, W, 0, 0.32, 0.05 )
+		return
+	if col == 'upper2':
+		# A round window between three flutes, on some bays.
+		hole_wall( c, [ ( 0.45, 1.35, 0.95, 2.45 ) ] )
+		frame( 0.45, 1.35, 0.95, 2.45, white, g[ 'pane' ], 0.14, 0.05, 1, ( 1.32, 1.7, 2.08 ) )
+		mid, at, r = 2.55, 1.72, 0.44
+		s = C.span( mid - r, mid + r, at - r, at + r )
+		C.paint( g[ 'pane' ], mid - r, mid + r, at - r, at + r, 0.02, lambda u, v: np.hypot( u - mid, v - at ) < r )
+		C.paint( white, mid - r - 0.12, mid + r + 0.12, at - r - 0.12, at + r + 0.12, 0.08, lambda u, v: np.abs( np.hypot( u - mid, v - at ) - r - 0.03 ) < 0.075 )
+		C.paint( white, mid - 0.025, mid + 0.025, at - r, at + r, 0.05 )
+		C.paint( white, mid - r, mid + r, at - 0.025, at + 0.025, 0.05 )
+		C.paint( white, 0.3, 1.5, 2.55, 2.68, 0.5 )
+	else:
+		o = ( 0.5, 3.1, 0.9, 2.42 )
+		hole_wall( c, [ o ] )
+		frame( *o, white, g[ 'pane' ], 0.14, 0.05, 3, ( 1.28, 1.66, 2.04 ) )
+		block( 0.42, 3.18, 0.84, 0.91, - 0.08, 0, white, 'drip' )
+		C.paint( white, 0, W, 2.54, 2.67, 0.55 )
+	for i in range( 3 ):
+		C.paint( g[ 'aflat' ], 0, W, 0.14 + i * 0.15, 0.21 + i * 0.15, 0.03 )
+	if col == 'top':
+		C.paint( c, 0, W, 2.86, H, 0.06 )
+		C.paint( white, 0, W, 3.08, H, 0.14 )
+
+
+def miami_condo( col, rng ):
+
+	"""The towers along the bay and the beach: a white balcony right across every floor, a rail of clear glass, glass from
+	floor to ceiling in its shade. Below, the garage floors behind their screens."""
+	c = k( 'tpaint', '#f6f5f1', pattern = 'render', tint = 1 )
+	pane, clear = k( 'baypane', '#46626c', glass = 1 ), k( 'bayrail', '#a9c9cf', glass = 0.5 )
+	if col == 'ground':
+		C.paint( c, 0, W, 0, H, 0 )
+		s = C.span( 0.15, 3.45, 0.5, 2.85 )
+		C.h[ s ] = - 0.5
+		C.paint( g[ 'dark' ], 0.15, 3.45, 0.5, 2.85, - 0.45 )
+		for i in range( 12 ):
+			C.paint( c, 0.2 + i * 0.275, 0.32 + i * 0.275, 0.5, 2.85, 0.02 )
+		return
+	if col == 'entrance':
+		hole_wall( c, [ ( 0.2, 3.4, 0, 2.9 ) ], depth = 0.6 )
+		frame( 0.2, 3.4, 0, 2.9, g[ 'steel' ], g[ 'shopglass' ], 0.4, 0.06, 4, ( 2.3, ) )
+		C.paint( c, 0, W, 2.72, 2.94, 1.5 )
+		return
+	C.paint( g[ 'render' ], 0, W, 0, H, - 1.3 )
+	C.paint( pane, 0.1, 3.5, 0.14, 2.86, - 1.28 )
+	for x in ( 0.1, 0.95, 1.8, 2.65, 3.44 ):
+		C.paint( g[ 'whiteframe' ], x, x + 0.055, 0.14, 2.86, - 1.23 )
+	C.paint( c, 0, W, 2.9, H, 0.06 )
+	C.paint( c, 0, W, 0, 0.12, 0.06 )
+	C.paint( clear, 0, W, 0.14, 1.14, 0.0 )
+	C.paint( g[ 'steel' ], 0, W, 1.14, 1.19, 0.03 )
+	for x in ( 0.02, 1.2, 2.4 ):
+		C.paint( g[ 'steel' ], x, x + 0.03, 0.12, 1.16, 0.025 )
+	if col == 'upper2':
+		C.paint( c, - 0.12, 0.12, 0, H, 0.05 )
+		C.paint( c, 3.48, 3.72, 0, H, 0.05 )
+
+
+def miami_trim( col, rng ):
+
+	"""Not a wall: what Miami's street fronts are dressed with (fronts-miami.js). A hotel's bar open to its terrace, a shop
+	with a striped blind, a warehouse's roller door, a hotel's lit lobby, a screen of pierced blocks."""
+	c, white = g[ 'render' ], g[ 'whiteframe' ]
+	if col == 'ground':
+		hole_wall( c, [ ( 0.12, 3.48, 0, 2.75 ) ], depth = 0.6 )
+		frame( 0.12, 3.48, 0, 2.75, white, g[ 'shopglass' ], 0.3, 0.06, 4, ( 2.1, ) )
+		for i in range( 4 ):
+			C.paint( g[ 'aflat' ], 0.3 + i * 0.84, 0.32 + i * 0.84 + 0.3, 0.12, 1.0, - 0.2 )
+		C.paint( white, 0, W, 2.85, 3.0, 0.06 )
+		return
+	if col == 'upper':
+		hole_wall( c, [ ( 0.2, 3.4, 0, 2.7 ) ] )
+		C.paint( g[ 'dark_trim' ], 0.2, 3.4, 0, 0.35, - 0.06 )
+		frame( 0.2, 3.4, 0.35, 2.7, white, g[ 'shopglass' ], 0.2, 0.06, 3, ( 2.2, ) )
+		for i in range( 11 ):
+			awning( 0.08 + i * 0.313, 0.08 + ( i + 1 ) * 0.313, 2.2, 2.72, 0.9, g[ 'aflat' ] if i % 2 else g[ 'white' ] )
+		return
+	if col == 'upper2':
+		hole_wall( c, [ ( 0.25, 3.35, 0, 2.9 ) ], depth = 0.35 )
+		for i in range( 19 ):
+			C.paint( g[ 'steel' ], 0.25, 3.35, i * 0.152, i * 0.152 + 0.14, lambda u, v, z = i * 0.152: - 0.2 + 0.03 * np.sin( ( v - z ) / 0.14 * 3.14 ) )
+		C.paint( g[ 'dark_trim' ], 0.2, 0.28, 0, 2.95, 0.03 )
+		C.paint( g[ 'dark_trim' ], 3.32, 3.4, 0, 2.95, 0.03 )
+		return
+	if col == 'entrance':
+		lamp = k( 'lobby', '#ffd9a0' )
+		hole_wall( c, [ ( 0.3, 3.3, 0, 2.85 ) ], depth = 0.9 )
+		frame( 0.3, 3.3, 0, 2.85, white, g[ 'shopglass' ], 0.5, 0.07, 4, ( 2.25, ) )
+		for x in ( 0.75, 2.75 ):
+			C.paint( lamp, x, x + 0.1, 1.2, 1.9, - 0.1 )
+		for i in range( 3 ):
+			C.paint( g[ 'aflat' ], 0, W, 2.92 + i * 0.09, 2.96 + i * 0.09, 0.05 )
+		return
+	C.paint( g[ 'dark' ], 0, W, 0, H, - 0.4 )
+	n = 9
+	step = W / n
+	for i in range( - 1, n + 1 ):
+		for j in range( 9 ):
+			x, z = ( i + 0.5 ) * step, ( j + 0.5 ) * H / 8
+			C.paint( c, x - step / 2, x + step / 2, z - 0.2, z + 0.2, 0.0, lambda u, v, x = x, z = z: ( np.abs( u - x ) > 0.165 ) | ( np.abs( v - z ) > 0.165 ) | ( np.abs( np.hypot( u - x, v - z ) - 0.13 ) < 0.025 ) )
+
+
+# India's (fronts-india.js builds their street fronts out).
+
+def chajja( x0, x1, z, out = 0.5, kind = None ):
+
+	"""The concrete slab over a window that keeps the sun and the rain off it."""
+	block( x0, x1, z, z + 0.08, - out, 0, kind or g[ 'render' ], 'drip' )
+
+
+def grille( x0, x1, z0, z1, out = 0.02, kind = None, step = 0.125, rings = False ):
+
+	"""Painted iron bars over a window, as nearly every one has."""
+	kind = kind or g[ 'aflat' ]
+	n = max( 3, round( ( x1 - x0 ) / step ) )
+	for i in range( n + 1 ):
+		x = x0 + ( x1 - x0 ) * i / n
+		C.paint( kind, x - 0.011, x + 0.011, z0, z1, out )
+	for z in ( z0, z0 + ( z1 - z0 ) * 0.33, z0 + ( z1 - z0 ) * 0.67, z1 ):
+		C.paint( kind, x0, x1, z - 0.015, z + 0.015, out + 0.01 )
+	if rings:
+		step = ( x1 - x0 ) / n
+		for i in range( 0, n, 2 ):
+			x, z = x0 + ( i + 1 ) * step, ( z0 + z1 ) / 2
+			C.paint( kind, x - step, x + step, z - step, z + step, out + 0.01, lambda u, v, x = x, z = z: np.abs( np.hypot( u - x, v - z ) - step * 0.8 ) < 0.016 )
+
+
+def pointed( kind, x0, x1, z0, z1, h = 0.0, cusps = 0 ):
+
+	"""The wall over a pointed head, or one of scallops: a rectangle less what's open."""
+	mid, r = ( x0 + x1 ) / 2, ( x1 - x0 ) / 2
+	def shut( u, v ):
+		t = np.clip( np.abs( u - mid ) / r, 0, 1 )
+		head = np.sqrt( np.maximum( 1 - t ** 1.7, 0 ) ) * ( 1 - 0.12 * t ) + 0.04 * ( 1 - t )
+		if cusps:
+			head = head - 0.13 * np.abs( np.cos( np.arcsin( t ) * cusps ) ) + 0.02
+		return ( v - z0 ) / ( z1 - z0 ) > head
+	C.paint( kind, x0, x1, z0, z1, h, shut )
+
+
+def india_flats( col, rng ):
+
+	"""What most of an Indian city is: painted concrete, sliding windows behind iron bars, a slab over each against the
+	monsoon, balconies closed in with more bars, washing on them."""
+	c, band = g[ 'render' ], k( 'iband', '#e9e5dc', pattern = 'render', tint = 0.55 )
+	if col == 'ground':
+		shop( c, col, g[ 'aflat' ] )
+		return
+	if col == 'entrance':
+		hole_wall( c, [ ( 0.9, 2.7, 0, 2.5 ) ], depth = 0.5 )
+		C.paint( g[ 'dark' ], 0.9, 2.7, 0, 2.5, - 0.45 )
+		grille( 0.9, 2.7, 0.02, 2.48, - 0.12, g[ 'iron' ], 0.11 )
+		chajja( 0.6, 3.0, 2.68, 0.7 )
+		return
+	if col in ( 'upper', 'top' ):
+		hole_wall( c, [ ( 0.45, 2.15, 0.95, 2.3 ), ( 2.72, 3.22, 1.5, 2.3 ) ] )
+		frame( 0.45, 2.15, 0.95, 2.3, g[ 'steel' ], g[ 'pane' ], 0.14, 0.045, 3 )
+		C.paint( g[ 'pane' ], 2.72, 3.22, 1.5, 2.3, - 0.12 )
+		for i in range( 6 ):
+			C.paint( g[ 'whiteframe' ], 2.72, 3.22, 1.53 + i * 0.13, 1.6 + i * 0.13, - 0.06 )
+		# (Its cage stands out a little, for plants and pans.)
+		C.paint( c, 0.36, 2.24, 0.86, 0.95, 0.3 )
+		grille( 0.4, 2.2, 0.95, 2.3, 0.26, None, 0.13, rings = col == 'upper' )
+		chajja( 0.25, 2.4, 2.42 )
+		chajja( 2.6, 3.34, 2.42, 0.4 )
+		ac( 2.62, 0.52 )
+		for x in ( 3.42, ):
+			C.paint( g[ 'whiteframe' ], x, x + 0.09, 0, H, 0.1 )
+	else:
+		C.paint( g[ 'render' ], 0, W, 0, H, 0 )
+		s = C.span( 0.2, 3.4, 0.2, 2.75 )
+		C.h[ s ] = - 0.9
+		C.paint( band, 0.2, 3.4, 0.2, 2.75, - 0.88 )
+		frame( 0.6, 1.5, 0.2, 2.35, g[ 'aflat' ], g[ 'pane' ], 0.84, 0.07, 1, ( 1.2, ) )
+		frame( 1.9, 3.0, 1.0, 2.35, g[ 'aflat' ], g[ 'pane' ], 0.84, 0.06, 2 )
+		# Washing.
+		for i, ( x, w, z, colour ) in enumerate( ( ( 0.35, 0.5, 1.35, '#c9463f' ), ( 0.95, 0.42, 1.5, '#f2efe6' ), ( 1.5, 0.62, 1.2, '#e0a83a' ), ( 2.25, 0.36, 1.55, '#3f77b0' ), ( 2.75, 0.5, 1.32, '#d8759a' ) ) ):
+			C.paint( k( f'cloth{ i }', colour ), x, x + w, z, 2.35, lambda u, v: - 0.32 + 0.03 * np.sin( u * 26 ) )
+		C.paint( c, 0, W, 0.1, 0.95, 0.04 )
+		C.paint( band, 0, W, 0.9, 0.99, 0.09 )
+		grille( 0.2, 3.4, 0.99, 2.75, 0.0, None, 0.15 )
+	C.paint( band, 0, W, 2.92, 3.16, 0.07 )
+	if col == 'top':
+		C.paint( c, 0, W, 2.75, H, 0.09 )
+		C.paint( band, 0, W, 3.08, H, 0.2 )
+
+
+def bombay_stone( col, rng ):
+
+	"""Bombay's Fort: grey-buff stone of the 1870s with pale trim, pointed arches in pairs, an arcade over the sidewalk."""
+	c, trim = k( 'bstone', '#efe9dc', pattern = 'ashlar', tint = 1 ), k( 'btrim', '#e6d9bd', pattern = 'render', tint = 0.35 )
+	red = k( 'bred', '#b4654a', pattern = 'render', tint = 0.2 )
+	C.paint( c, 0, W, 0, H, 0 )
+	if col in ( 'ground', 'entrance' ):
+		s = C.span( 0.42, 3.18, 0, 2.75 )
+		C.h[ s ] = - 1.6
+		C.paint( g[ 'stonewhite' ], 0.42, 3.18, 0, 2.75, - 1.55 )
+		frame( 0.75, 2.85, 0 if col == 'entrance' else 0.4, 2.3, g[ 'aflat' ], g[ 'shopglass' ], 1.5, 0.08, 2 if col == 'entrance' else 3, ( 1.75, ) )
+		C.paint( c, 0.42, 3.18, 1.7, 2.8, 0, lambda u, v: np.zeros_like( u, bool ) )
+		pointed( c, 0.42, 3.18, 1.55, 2.75 )
+		pointed( trim, 0.26, 3.34, 1.5, 2.95, 0.05 )
+		pointed( c, 0.12, 3.48, 1.45, 3.12, 0.0 )
+		for x in ( 0.42, 3.18 ):
+			cyl( x, 0.3, 1.45, 0, 0.13, trim )
+			C.paint( trim, x - 0.2, x + 0.2, 1.42, 1.6, 0.2 )
+			C.paint( trim, x - 0.18, x + 0.18, 0, 0.3, 0.18 )
+		C.paint( trim, 0, W, 3.06, H, 0.14 )
+		return
+	for x0 in ( 0.5, 1.9 ):
+		x1 = x0 + 1.2
+		C.h[ C.span( x0, x1, 0.62, 2.6 ) ] = - 0.4
+		frame( x0, x1, 0.62, 2.6, g[ 'aflat' ], g[ 'pane' ], 0.36, 0.07, 2, ( 1.75, ) )
+		pointed( c, x0, x1, 1.85, 2.6 )
+		pointed( red if col == 'upper2' else trim, x0 - 0.13, x1 + 0.13, 1.8, 2.76, 0.05 )
+		pointed( c, x0 - 0.26, x1 + 0.26, 1.75, 2.93, 0.0 )
+		C.paint( trim, x0 - 0.16, x1 + 0.16, 0.5, 0.62, 0.16 )
+	for x in ( 0.42, 1.8, 3.18 ):
+		cyl( x, 0.72, 1.72, - 0.04, 0.075, trim )
+		C.paint( trim, x - 0.13, x + 0.13, 1.7, 1.84, 0.13 )
+	if col == 'upper2':
+		C.paint( trim, 0.3, 3.3, 0.18, 0.3, 0.7 )
+		balusters( 0.3, 3.3, 0.3, 0.95, 0.62, trim )
+		C.paint( trim, 0.3, 3.3, 0.95, 1.04, 0.68 )
+	C.paint( trim, 0, W, 3.0, 3.14, 0.12 )
+	C.paint( red, 0, W, 2.95, 3.0, 0.02 )
+	if col == 'top':
+		cornice( 2.86, H, 0.5, trim, 3, 0.4 )
+
+
+def cp_white( col, rng ):
+
+	"""Connaught Place: white plaster, a colonnade as deep as a room along the sidewalk, plain tall windows between
+	columns over it."""
+	c = k( 'cpwhite', '#f6f4ee', pattern = 'render', tint = 0.8 )
+	C.paint( c, 0, W, 0, H, 0 )
+	if col in ( 'ground', 'entrance' ):
+		C.h[ C.span( 0.5, 3.1, 0, 2.9 ) ] = - 2.2
+		C.paint( g[ 'stonewhite' ], 0.5, 3.1, 0, 2.9, - 2.15 )
+		frame( 0.62, 2.98, 0, 2.2, g[ 'dark_trim' ], g[ 'shopglass' ], 2.05, 0.07, 3, ( 1.9, ) )
+		C.paint( g[ 'aflat' ], 0.6, 3.0, 2.25, 2.7, - 1.95 )
+		for x in ( 0.27, 3.33 ):
+			cyl( x, 0.22, 2.72, - 0.05, 0.25, c )
+			C.paint( c, x - 0.3, x + 0.3, 0, 0.22, 0.3 )
+			C.paint( c, x - 0.31, x + 0.31, 2.72, 2.88, 0.32 )
+		C.paint( c, 0, W, 2.88, H, 0.24 )
+		return
+	C.h[ C.span( 0.55, 3.05, 0.35, 2.7 ) ] = - 0.6
+	C.paint( c, 0.55, 3.05, 0.35, 2.7, - 0.5 )
+	for x0 in ( 0.75, 1.95 ):
+		C.h[ C.span( x0, x0 + 0.9, 0.55 if col == 'upper2' else 0.9, 2.35 ) ] = - 0.7
+	for x0 in ( 0.75, 1.95 ):
+		frame( x0, x0 + 0.9, 0.55 if col == 'upper2' else 0.9, 2.35, g[ 'whiteframe' ], g[ 'pane' ], 0.62, 0.06, 2, ( 1.9, ) )
+	for x in ( 0.27, 3.33 ):
+		cyl( x, 0.3, 2.6, - 0.02, 0.2, c )
+		C.paint( c, x - 0.26, x + 0.26, 2.6, 2.74, 0.26 )
+		C.paint( c, x - 0.25, x + 0.25, 0.16, 0.3, 0.25 )
+	if col == 'upper2':
+		balusters( 0.55, 3.05, 0.3, 0.85, 0.05, c )
+		C.paint( c, 0.5, 3.1, 0.85, 0.95, 0.1 )
+	else:
+		ac( 0.75, 0.36 )
+	C.paint( c, 0, W, 2.76, 2.95, 0.22 )
+	if col == 'top':
+		cornice( 2.8, H, 0.5, c, 3 )
+
+
+def haveli( col, rng ):
+
+	"""Old Delhi's: thin brick and old plaster, scalloped arches with painted shutters, a stone balcony on carved brackets."""
+	k( 'brass', '#b08a3c' )
+	c, trim = k( 'hplaster', '#efe4d0', pattern = 'render', tint = 1 ), k( 'hstone', '#c98a6a', pattern = 'render', tint = 0.45 )
+	if col == 'ground':
+		shop( c, col, g[ 'aflat' ] )
+		return
+	C.paint( g[ 'tbrick' ] if col == 'upper2' else c, 0, W, 0, H, 0 )
+	if col == 'entrance':
+		C.h[ C.span( 0.75, 2.85, 0, 2.7 ) ] = - 0.45
+		panelled( 0.75, 2.85, 0, 2.7, - 0.42, g[ 'adoor' ], 4, ( 0.35, 0.65 ) )
+		pointed( c, 0.75, 2.85, 1.7, 2.7, 0.0, 5 )
+		surround( 0.75, 2.85, 0, 2.8, trim, 0.2, 0.08, 0.1, 0 )
+		return
+	n = 3 if col == 'upper2' else 2
+	wide = 0.82 if n == 3 else 0.98
+	for i in range( n ):
+		x0 = W * ( i + 0.5 ) / n - wide / 2
+		x1 = x0 + wide
+		C.h[ C.span( x0, x1, 0.4, 2.45 ) ] = - 0.3
+		C.paint( g[ 'dark' ], x0, x1, 0.4, 2.45, - 0.28 )
+		if ( i + ( col == 'top' ) ) % 2:
+			frame( x0, x1, 0.4, 2.45, g[ 'aflat' ], g[ 'pane' ], 0.24, 0.07, 2, ( 1.2, 1.75 ) )
+		else:
+			for a in ( x0, ( x0 + x1 ) / 2 ):
+				C.paint( g[ 'shutterframe' ], a, a + wide / 2 - 0.015, 0.4, 2.45, - 0.2 )
+				C.paint( g[ 'shutter' ], a + 0.05, a + wide / 2 - 0.065, 0.48, 1.4, - 0.215 )
+				C.paint( g[ 'shutter' ], a + 0.05, a + wide / 2 - 0.065, 1.48, 2.4, - 0.215 )
+		pointed( trim, x0, x1, 1.85, 2.45, 0.02, 4 )
+		C.paint( trim, x0 - 0.09, x0, 0.4, 2.5, 0.05 )
+		C.paint( trim, x1, x1 + 0.09, 0.4, 2.5, 0.05 )
+		C.paint( trim, x0 - 0.09, x1 + 0.09, 2.45, 2.56, 0.06 )
+	if col == 'upper2':
+		brackets( 0, W, 0.0, 0.26, 0.6, trim, 0.45, 0.1 )
+		C.paint( trim, 0, W, 0.24, 0.36, 0.75 )
+		# (A screen of cut stone along it.)
+		C.paint( trim, 0, W, 0.36, 1.05, 0.68, lambda u, v: ( np.abs( ( u / 0.225 ) % 1 - 0.5 ) + np.abs( ( ( v - 0.36 ) / 0.23 ) % 1 - 0.5 ) > 0.33 ) )
+		C.paint( trim, 0, W, 1.03, 1.12, 0.74 )
+	chajja( 0, W, 2.72, 0.55, trim )
+	if col == 'top':
+		C.paint( c, 0, W, 2.95, H, 0.1 )
+		C.paint( trim, 0, W, 3.1, H, 0.2 )
+
+
+def india_trim( col, rng ):
+
+	"""Not a wall: what India's street fronts are dressed with (fronts-india.js). A shop open to the street with its shelves full, a
+	roller shutter pulled down, a cloth shop, a gate of folding iron, a wall of a closed balcony's bars."""
+	c = g[ 'render' ]
+	if col in ( 'ground', 'upper2' ):
+		hole_wall( c, [ ( 0.1, 3.5, 0, 2.75 ) ], depth = 1.2 )
+		C.paint( k( 'inshop', '#c9b68e' ), 0.1, 3.5, 0, 2.75, - 1.15 )
+		if col == 'ground':
+			hues = ( '#d23a2e', '#f0b323', '#2f6fb0', '#3f9a52', '#f2ede0', '#e2762b', '#8a3f8a', '#e7d23c' )
+			for r in range( 6 ):
+				z = 0.95 + r * 0.29
+				C.paint( k( 'shelf', '#7a5a3a' ), 0.15, 3.45, z - 0.03, z, - 0.7 )
+				x = 0.18
+				while x < 3.35:
+					w = 0.07 + rng.random() * 0.13
+					hue = rng.randrange( len( hues ) )
+					C.paint( k( f'pack{ hue }', hues[ hue ] ), x, min( 3.42, x + w * 0.92 ), z, z + 0.15 + rng.random() * 0.09, - 0.75 )
+					x += w
+			# Sacks and jars on its counter, strings of packets hung over it.
+			C.paint( k( 'counter', '#8a6a48' ), 0.1, 2.5, 0, 0.88, - 0.15 )
+			for i in range( 6 ):
+				C.paint( k( f'pack{ ( i * 3 + 1 ) % 8 }', hues[ ( i * 3 + 1 ) % 8 ] ), 0.2 + i * 0.38, 0.48 + i * 0.38, 0.88, 1.16, - 0.2 )
+			for i in range( 9 ):
+				x = 0.22 + i * 0.4
+				for j in range( 4 ):
+					C.paint( k( f'pack{ ( i + j // 4 ) % 8 }', hues[ ( i + j // 4 ) % 8 ] ), x, x + 0.13, 2.68 - ( j + 1 ) * 0.17, 2.68 - j * 0.17 - 0.03, - 0.08 )
+		else:
+			hues = ( '#c2185b', '#f0b323', '#1f7a5a', '#6a2f9a', '#e2562b', '#2f6fb0', '#e8d9c0', '#a3161c', '#e57f9a', '#3fa0a0' )
+			for r in range( 7 ):
+				for i in range( 11 ):
+					hue = rng.randrange( len( hues ) )
+					C.paint( k( f'silk{ hue }', hues[ hue ] ), 0.16 + i * 0.3, 0.44 + i * 0.3, 0.72 + r * 0.29, 0.97 + r * 0.29, - 0.85 )
+			C.paint( k( 'mattress', '#f2efe8' ), 0.1, 3.5, 0, 0.42, - 0.2 )
+			for i in range( 7 ):
+				hue = ( i * 3 ) % len( hues )
+				C.paint( k( f'silk{ hue }', hues[ hue ] ), 0.2 + i * 0.47, 0.5 + i * 0.47, 1.0, 2.7, lambda u, v: - 0.12 + 0.03 * np.sin( u * 34 ) )
+		return
+	if col == 'upper':
+		hole_wall( c, [ ( 0.15, 3.45, 0, 2.7 ) ], depth = 0.2 )
+		for i in range( 26 ):
+			C.paint( g[ 'aflat' ], 0.15, 3.45, i * 0.104, i * 0.104 + 0.096, lambda u, v, z = i * 0.104: - 0.12 + 0.025 * np.sin( ( v - z ) / 0.096 * 3.14 ) )
+		C.paint( g[ 'steel' ], 0.15, 3.45, 0, 0.1, - 0.06 )
+		for x in ( 0.5, 3.0 ):
+			C.paint( g[ 'steel' ], x, x + 0.14, 0.1, 0.24, - 0.05 )
+		C.paint( g[ 'steel' ], 0.1, 3.5, 2.7, 2.98, 0.2 )
+		return
+	if col == 'entrance':
+		hole_wall( c, [ ( 0.5, 3.1, 0, 2.6 ) ], depth = 0.8 )
+		C.paint( k( 'stairs', '#8f8676' ), 0.5, 3.1, 0, 2.6, - 0.78 )
+		for i in range( 9 ):
+			C.paint( k( 'step', '#b5ab98' ), 1.0, 2.6, i * 0.17, i * 0.17 + 0.12, - 0.76 )
+		# (Folding bars that cross.)
+		n = 13
+		for i in range( n + 1 ):
+			x = 0.5 + 2.6 * i / n
+			C.paint( g[ 'aflat' ], x - 0.012, x + 0.012, 0, 2.6, - 0.05 )
+		C.paint( g[ 'aflat' ], 0.5, 3.1, 0, 2.6, - 0.045, lambda u, v: ( np.abs( ( ( u - 0.5 ) / 0.2 + v / 0.4 ) % 1 - 0.5 ) > 0.462 ) | ( np.abs( ( ( u - 0.5 ) / 0.2 - v / 0.4 ) % 1 - 0.5 ) > 0.462 ) )
+		chajja( 0.3, 3.3, 2.75, 0.6 )
+		return
+	C.paint( g[ 'dark' ], 0, W, 0, H, - 0.8 )
+	C.paint( k( 'inshop', '#c9b68e' ), 0, W, 0.9, H, - 0.75 )
+	for i, ( x, w, z ) in enumerate( ( ( 0.2, 0.5, 1.5 ), ( 0.8, 0.44, 1.3 ), ( 1.4, 0.6, 1.6 ), ( 2.2, 0.42, 1.4 ), ( 2.75, 0.55, 1.2 ) ) ):
+		C.paint( k( f'silk{ i * 2 }', ( '#c2185b', '#1f7a5a', '#e2562b', '#e8d9c0', '#e57f9a' )[ i ] ), x, x + w, z, 2.75, lambda u, v: - 0.3 + 0.03 * np.sin( u * 26 ) )
+	C.paint( c, 0, W, 0, 0.95, 0 )
+	grille( 0.0, W, 0.95, 3.1, 0.02, None, 0.12 )
+	C.paint( c, 0, W, 3.0, H, 0.03 )
+
+
 def castle( col, rng ):
 
 	"""A castle's curtain walls and towers, the Tower of London's kind: rough stone, hardly a window."""
@@ -2573,9 +3052,11 @@ NEW = {
 	'mies': mies, 'piers_glass': piers_glass, 'ribbon': ribbon, 'white_brick': white_brick, 'granite': granite, 'brownstone': brownstone,
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
 	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
-	'point_tower': point_tower, 'balcony_bands': balcony_bands,
+	'point_tower': point_tower, 'balcony_bands': balcony_bands, 'tokyo_office': tokyo_office, 'tokyo_trim': tokyo_trim,
+	'south_beach': south_beach, 'miami_condo': miami_condo, 'miami_trim': miami_trim,
 	'ldn_stucco': ldn_stucco, 'portland': portland, 'ldn_mansion': ldn_mansion, 'ldn_trim': ldn_trim,
 	'ldn_brick': ldn_brick, 'ldn_villa': ldn_villa,
+	'india_flats': india_flats, 'bombay_stone': bombay_stone, 'cp_white': cp_white, 'haveli': haveli, 'india_trim': india_trim,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }
@@ -2592,11 +3073,15 @@ for style in ( 'victorian', 'edwardian', 'marina' ):
 COLUMNS[ 'sf_flats' ] += [ 'top', 'bay' ]
 COLUMNS[ 'sf_trim' ].append( 'top' )
 COLUMNS[ 'paris_trim' ].append( 'top' )
+for style in ( 'tokyo_office', 'tokyo_trim', 'south_beach', 'miami_trim' ):
+	COLUMNS[ style ].append( 'top' )
 for style in ( 'ldn_stucco', 'portland', 'ldn_trim' ):
 	COLUMNS[ style ] += [ 'top', 'noble' ]
 COLUMNS[ 'ldn_mansion' ] += [ 'top', 'bay' ]
 COLUMNS[ 'ldn_brick' ] += [ 'top', 'noble' ]
 COLUMNS[ 'ldn_villa' ].append( 'top' )
+for style in ( 'india_flats', 'bombay_stone', 'cp_white', 'haveli', 'india_trim' ):
+	COLUMNS[ style ].append( 'top' )
 
 
 def old( style, col, rng ):

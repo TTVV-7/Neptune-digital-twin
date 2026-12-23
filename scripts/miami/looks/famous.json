@@ -1,0 +1,1383 @@
+[
+{
+"id": "71b2a2ef-33e8-4034-91a9-88246ae66869",
+"name": "Panorama Tower",
+"at": [
+25.763042,
+-80.190362
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "58a3425b-4494-41b1-8468-0b0587fc3959",
+"name": "Aston Martin Residences",
+"at": [
+25.770669,
+-80.188364
+],
+"style": "glass_fins",
+"wall": "#c3d2d8",
+"glass": "aqua"
+},
+{
+"id": "80ee9ff0-39a6-4403-952e-21a01be37e64",
+"name": "Southeast Financial Center",
+"at": [
+25.772174,
+-80.187714
+],
+"style": "concrete_office",
+"wall": "#e9e6df"
+},
+{
+"id": "b8e8104e-aad2-4dd9-87b8-5a2d17337352",
+"name": "830 Brickell",
+"at": [
+25.765981,
+-80.192459
+],
+"style": "glass_fins",
+"wall": "#b9cad2",
+"glass": "sky"
+},
+{
+"id": "2251f6b2-7301-4155-ae35-9ea5400e3f70",
+"name": "Marquis Miami",
+"at": [
+25.785198,
+-80.190143
+],
+"style": "miami_condo",
+"wall": "#eceae4"
+},
+{
+"id": "1aac431d-1bc7-453e-9684-06a9833401f0",
+"name": "Bezel",
+"at": [
+25.780761,
+-80.190905
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "1ff0ce2d-419a-4b89-8124-b73089f988e9",
+"name": "900 Biscayne Bay",
+"at": [
+25.783391,
+-80.19016
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "c3e0994a-1c15-476b-b72c-47fd4b16e87b",
+"name": "Wells Fargo Center",
+"at": [
+25.771294,
+-80.1895
+],
+"style": "glass_blue",
+"wall": "#c8d3d6",
+"glass": "teal"
+},
+{
+"id": "54bc7294-eb17-4de8-9c31-098ea69557dd",
+"name": "Echo Brickell",
+"at": [
+25.758122,
+-80.192388
+],
+"style": "miami_condo",
+"wall": "#e4e6e6"
+},
+{
+"id": "1a4c7b6e-5fb8-4292-b325-627937e578d4",
+"name": "Mint",
+"at": [
+25.769584,
+-80.195238
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "9778c02d-f531-4365-ba92-c81da54d0ef1",
+"name": "One Brickell Square",
+"at": [
+25.765652,
+-80.190288
+],
+"style": "glass_banded",
+"wall": "#d9dcdc",
+"glass": "blue"
+},
+{
+"id": "ac2b6c51-198e-4845-a586-c1a4cf783b34",
+"name": "Plaza on Brickell Tower I",
+"at": [
+25.765023,
+-80.190168
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "f875a9e2-6c50-41cc-8011-afe0d9291416",
+"name": "Citadel HQ",
+"at": [
+25.761192,
+-80.18929
+],
+"style": "concrete_office",
+"wall": "#efece4"
+},
+{
+"id": "b414cae5-661b-48b4-8c60-f01f462d2a2d",
+"name": "MarinaBlue",
+"at": [
+25.782403,
+-80.190111
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "b74a4973-e326-424b-9c3f-ed3c0cf0d927",
+"name": "Infinity at Brickell",
+"at": [
+25.761078,
+-80.194353
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "c51ee2a1-ae79-40a3-b15e-271518a092d9",
+"name": "Epic Residences & Hotel",
+"at": [
+25.770489,
+-80.189473
+],
+"style": "miami_condo",
+"wall": "#eef0f0"
+},
+{
+"id": "1fd22281-fe73-4e7b-93bb-fd23aebabe40",
+"name": "Icon Brickell North Tower",
+"at": [
+25.769034,
+-80.188584
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "388d61e8-d8ff-4698-9f76-4fb788579279",
+"name": "Icon Brickell South Tower",
+"at": [
+25.768277,
+-80.188604
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "5ae4356c-b48a-456c-9c5c-4e5593b94e43",
+"name": "Ten Museum Park",
+"at": [
+25.7846,
+-80.190162
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "4432edbb-98de-4a42-b085-ae53db665b13",
+"name": "50 Biscayne",
+"at": [
+25.774809,
+-80.188253
+],
+"style": "miami_condo",
+"wall": "#f0eee8"
+},
+{
+"id": "a0620361-c970-49fd-b52d-c50d083fde29",
+"name": "Paramount Bay",
+"at": [
+25.796763,
+-80.187728
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "88de640f-0488-475b-9c9b-210d18279554",
+"name": "Biscayne Beach",
+"at": [
+25.804997,
+-80.185787
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "53116ada-08bd-43f2-a8df-70a952d71668",
+"name": "Muze at Met",
+"at": [
+25.771348,
+-80.188495
+],
+"style": "miami_condo",
+"wall": "#e8e6e0"
+},
+{
+"id": "da3366f3-4fde-4843-a92d-05930d14a3b5",
+"name": "Jade Residences at Brickell Bay",
+"at": [
+25.760307,
+-80.189539
+],
+"style": "miami_condo",
+"wall": "#e9ecec"
+},
+{
+"id": "d29ff839-d63c-4e6a-9f25-e57a845ad4c4",
+"name": "Brickell House",
+"at": [
+25.760342,
+-80.190361
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "6eb89b10-6176-47df-b0c2-62526f48d120",
+"name": "Brickell World Plaza",
+"at": [
+25.767504,
+-80.191003
+],
+"style": "glass_fins",
+"wall": "#b4c4cc",
+"glass": "deep"
+},
+{
+"id": "a55ee907-2788-48e1-a8d1-7815c5d08712",
+"name": "Santa Maria",
+"at": [
+25.755438,
+-80.194955
+],
+"style": "miami_condo",
+"wall": "#f1e4d2"
+},
+{
+"id": "7c4eef9f-5d5d-47eb-a3e4-fbe34612365f",
+"name": "1450 Brickell",
+"at": [
+25.758659,
+-80.193136
+],
+"style": "glass_fins",
+"wall": "#b9c8d2",
+"glass": "blue"
+},
+{
+"id": "38948a8e-07c5-4273-856b-ab9621ce353e",
+"name": "Espirito Santo Plaza",
+"at": [
+25.760683,
+-80.191683
+],
+"style": "glass_blue",
+"wall": "#a9bcc6",
+"glass": "teal"
+},
+{
+"id": "59dbc720-3695-4e6a-8a8e-241f9e9764c9",
+"name": "Portofino Tower",
+"at": [
+25.767718,
+-80.134966
+],
+"style": "miami_condo",
+"wall": "#efc9a4"
+},
+{
+"id": "584dff29-d20c-4c79-bb33-db7a8fb6bbe4",
+"name": "Met 1",
+"at": [
+25.771349,
+-80.18772
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "b5fbe86c-3562-4e4c-ba1a-73169260e0b0",
+"name": "701 Brickell Avenue",
+"at": [
+25.767077,
+-80.189701
+],
+"style": "concrete_office",
+"wall": "#d9cdb8"
+},
+{
+"id": "75fa486f-95c3-4914-ac47-a2fb262f4af4",
+"name": "One Biscayne Tower",
+"at": [
+25.7739,
+-80.187999
+],
+"style": "concrete_office",
+"wall": "#e6e0d2"
+},
+{
+"id": "e402a53e-dab4-488f-b019-933bc77fbeeb",
+"name": "Continuum on South Beach I",
+"at": [
+25.76684,
+-80.13287
+],
+"style": "miami_condo",
+"wall": "#f6e9d2"
+},
+{
+"id": "141ff175-dc8c-43c0-8e7a-1a4412cc1c79",
+"name": "Citigroup Center",
+"at": [
+25.772242,
+-80.186788
+],
+"style": "glass_banded",
+"wall": "#c9b8a4",
+"glass": "bronze"
+},
+{
+"id": "a8afcc30-2bc2-4bf7-8b27-0e66d8a30d47",
+"name": "JW Marriott Miami",
+"at": [
+25.760537,
+-80.190986
+],
+"style": "concrete_office",
+"wall": "#e6dfd0"
+},
+{
+"id": "675adf4c-837a-403b-bb24-47758c5856b4",
+"name": "Asia",
+"at": [
+25.769256,
+-80.185786
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "90e81236-33b2-4c89-b983-6bf40013e926",
+"name": "Plaza on Brickell Tower II",
+"at": [
+25.764622,
+-80.190738
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "7e429d8b-8d3e-4721-bf41-6b9db81d09eb",
+"name": "Melody Tower",
+"at": [
+25.788561,
+-80.190063
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "8a93669c-7d61-41cd-91a8-c13401234d06",
+"name": "W Miami",
+"at": [
+25.76874,
+-80.189596
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "2dc9badc-8265-430c-a97d-4309919e7b00",
+"name": "One Miami",
+"at": [
+25.771666,
+-80.185914
+],
+"style": "miami_condo",
+"wall": "#f3ecdc"
+},
+{
+"id": "d652f264-dae0-4fd5-afed-d32c1cda2f2c",
+"name": "Sabadell Financial Center",
+"at": [
+25.762279,
+-80.190138
+],
+"style": "concrete_office",
+"wall": "#d9d0c0"
+},
+{
+"id": "60db07bc-f262-4010-aac5-2356c0ae0f22",
+"name": "Centro Lofts",
+"at": [
+25.773594,
+-80.190624
+],
+"style": "miami_condo",
+"wall": "#e4e6e6"
+},
+{
+"id": "c6635806-4c18-4aae-91ae-015ad57e9aac",
+"name": "ICON at South Beach",
+"at": [
+25.773891,
+-80.141156
+],
+"style": "miami_condo",
+"wall": "#f6f0e4"
+},
+{
+"id": "baeb29f3-77bd-4f4a-be5a-6efe285718cb",
+"name": "Murano Grande at Portofino",
+"at": [
+25.772803,
+-80.140441
+],
+"style": "miami_condo",
+"wall": "#f2e2c8"
+},
+{
+"id": "eaa0983d-ce48-4a76-8688-4af0b53e183f",
+"name": "Wind",
+"at": [
+25.770537,
+-80.194151
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "d53f66ff-25b8-4eed-b41d-2c21df024739",
+"name": "Bristol Tower",
+"at": [
+25.752113,
+-80.199394
+],
+"style": "miami_condo",
+"wall": "#f3e8d6"
+},
+{
+"id": "ef68438e-f60a-4c95-835b-dd8c7bb91ded",
+"name": "Green Diamond Condominium",
+"at": [
+25.822444,
+-80.121565
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "cf70c991-eece-4a18-be5a-894117529863",
+"name": "Blue Diamond Condominium",
+"at": [
+25.823265,
+-80.12141
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "e1cead12-db11-4ffe-9101-fcd3a1e5b865",
+"name": "Carbonell Condominium",
+"at": [
+25.76924,
+-80.186917
+],
+"style": "miami_condo",
+"wall": "#f3ecdc"
+},
+{
+"id": "3f03dda0-5b0f-42bd-80c4-3962854384ef",
+"name": "Grovenor House",
+"at": [
+25.732224,
+-80.234966
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "0348d85c-a60a-45c6-8aa1-c2b5fd127ce3",
+"name": "Brickell Bay Office Tower",
+"at": [
+25.763678,
+-80.189409
+],
+"style": "concrete_office",
+"wall": "#e6e0d2"
+},
+{
+"id": "73b1143e-2e48-472a-8621-339c8626f904",
+"name": "Blue on the Bay",
+"at": [
+25.811106,
+-80.186709
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "36ad15e0-b7fb-4e3a-92a2-472d76f5d79b",
+"name": "Museum Tower",
+"at": [
+25.77365,
+-80.197094
+],
+"style": "concrete_office",
+"wall": "#e2dccd"
+},
+{
+"id": "09acdf5b-69f6-4e96-9ffe-a72d30de2520",
+"name": "1221 Brickell",
+"at": [
+25.761228,
+-80.191097
+],
+"style": "glass_blue",
+"wall": "#a9b6bd",
+"glass": "smoke"
+},
+{
+"id": "32ae68cf-6909-40a1-ae71-d6cd854ba8fe",
+"name": "Met 3",
+"at": [
+25.772168,
+-80.189519
+],
+"style": "glass_fins",
+"wall": "#b9c8ce",
+"glass": "steel"
+},
+{
+"id": "dfba9a17-4d1a-4a69-a918-fb0ca2bf684f",
+"name": "Villa Regina",
+"at": [
+25.756213,
+-80.193561
+],
+"style": "miami_condo",
+"wall": "#f0c06a"
+},
+{
+"id": "b5f0d1f8-154b-41e0-be8a-bc95d8921853",
+"name": "DUA Miami, Autograph Collection",
+"at": [
+25.761118,
+-80.193832
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "880c9a41-5c0d-458b-9128-2d9794acaf72",
+"name": "The Ritz-Carlton Coconut Grove, Miami",
+"at": [
+25.730317,
+-80.238105
+],
+"style": "miami_condo",
+"wall": "#f3ecdc"
+},
+{
+"id": "b4ab45e1-0854-4b1a-a14d-d41ccf8fef3e",
+"name": "Federal Detention Center Miami",
+"at": [
+25.778502,
+-80.193182
+],
+"style": "concrete_office",
+"wall": "#d9d0c0"
+},
+{
+"id": "0f63374b-a81e-4089-9938-31bff64608c5",
+"name": "Loews Miami Beach Hotel",
+"at": [
+25.789415,
+-80.129298
+],
+"style": "south_beach",
+"wall": "#f3dcc2"
+},
+{
+"id": "e17d8c4d-feff-40fc-9465-bd9e3251e1ee",
+"name": "Alfred DuPont Building",
+"at": [
+25.774541,
+-80.190644
+],
+"style": "concrete_office",
+"wall": "#e6dcc8"
+},
+{
+"id": "76b5ee89-7529-4a0b-b871-46f60bab840b",
+"name": "Bayfront Plaza",
+"at": [
+25.773063,
+-80.188251
+],
+"style": "concrete_office",
+"wall": "#e0dcd2"
+},
+{
+"id": "a02b3212-ca74-4610-b740-8bc9444e522a",
+"name": "Wilkie D. Ferguson Jr. U.S. Courthouse",
+"at": [
+25.777992,
+-80.194707
+],
+"style": "glass_banded",
+"wall": "#d3dade",
+"glass": "aqua"
+},
+{
+"id": "ec9c33cf-f9e4-4575-ae91-7f150c1c8546",
+"name": "The Congress Building",
+"at": [
+25.775567,
+-80.190081
+],
+"style": "concrete_office",
+"wall": "#efe9da"
+},
+{
+"id": "f553e3a8-30a4-412d-b67b-c517d44a0d34",
+"name": "Club Atlantis Condominium",
+"at": [
+25.801724,
+-80.125729
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "ce629f97-9ba6-4fc5-8266-aaee205170ab",
+"name": "The Atlantis",
+"at": [
+25.75294,
+-80.198574
+],
+"style": "miami_condo",
+"wall": "#f6f4ee"
+},
+{
+"id": "93dc2184-7a23-407d-ac7c-54ac0246b0a7",
+"name": "Faena Hotel",
+"at": [
+25.807375,
+-80.123379
+],
+"style": "south_beach",
+"wall": "#f7f0e0"
+},
+{
+"id": "73dce7e2-7d13-4ad9-8e01-49d46414d06a",
+"name": "Cadillac Hotel & Beach Club",
+"at": [
+25.812027,
+-80.122821
+],
+"style": "south_beach",
+"wall": "#f7f4ec"
+},
+{
+"id": "06c61e7e-81cf-4214-8657-0bf807e7d94e",
+"name": "Shelborne South Beach",
+"at": [
+25.794162,
+-80.128882
+],
+"style": "south_beach",
+"wall": "#f8f6f1"
+},
+{
+"id": "331747be-df88-422d-8b61-6ef463f87423",
+"name": "Waldorf Astoria Miami Beach",
+"at": [
+25.797559,
+-80.127444
+],
+"style": "miami_condo",
+"wall": "#f3e9d6"
+},
+{
+"id": "142f903d-9e42-4767-a888-c75da797c9a8",
+"name": "Eden Roc Resort Miami Beach",
+"at": [
+25.819487,
+-80.121788
+],
+"style": "miami_condo",
+"wall": "#f8f6f0"
+},
+{
+"id": "6d7b3c14-3033-4fe8-b0bb-3eac9957a91c",
+"name": "NAP of the Americas",
+"at": [
+25.782378,
+-80.193076
+],
+"style": "concrete_office",
+"wall": "#c9c4b8"
+},
+{
+"id": "8c853fc4-d740-4aa8-bd12-45155c8b4665",
+"name": "The Colony Hotel",
+"at": [
+25.77747,
+-80.131593
+],
+"style": "south_beach",
+"wall": "#8fb7d3"
+},
+{
+"id": "dbedd132-b283-4ac2-abb4-12d08f89be9d",
+"name": "Park Central Hotel",
+"at": [
+25.776373,
+-80.131831
+],
+"style": "south_beach",
+"wall": "#d9e6ee"
+},
+{
+"id": "e98be094-875a-48a2-8387-1050877febf1",
+"name": "Hotel Breakwater South Beach",
+"at": [
+25.779974,
+-80.131051
+],
+"style": "south_beach",
+"wall": "#f5efdc"
+},
+{
+"id": "c4b6ba71-c310-4c5c-87d8-6310ad7d6c57",
+"name": "Clevelander South Beach Hotel and Bar",
+"at": [
+25.78078,
+-80.130924
+],
+"style": "south_beach",
+"wall": "#f8f8f4"
+},
+{
+"id": "df3322de-3a9f-486c-886e-0592e04c6354",
+"name": "The Carlyle",
+"at": [
+25.783789,
+-80.130287
+],
+"style": "south_beach",
+"wall": "#f4ead0"
+},
+{
+"id": "965c573c-8c45-4d89-9408-d1f8544d17b9",
+"name": "Avalon Hotel",
+"at": [
+25.77696,
+-80.131703
+],
+"style": "south_beach",
+"wall": "#f6ecc4"
+},
+{
+"id": "e9c4a394-a211-47cd-b35f-8118c8cbcfc4",
+"name": "Delano South Beach",
+"at": [
+25.792121,
+-80.129167
+],
+"style": "south_beach",
+"wall": "#fbfaf6"
+},
+{
+"id": "0c3fa33f-aba6-4dab-ae5e-55395dd505e5",
+"name": "The Raleigh",
+"at": [
+25.793719,
+-80.128985
+],
+"style": "south_beach",
+"wall": "#f7ecd2"
+},
+{
+"id": "91463b6c-7fad-49a6-b0c7-e9502172f76f",
+"name": "500 Brickell East Tower",
+"at": [
+25.768292,
+-80.190657
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "2a2781d4-fa8d-4eed-b0e0-17e5241def0b",
+"name": "500 Brickell West Tower",
+"at": [
+25.768447,
+-80.191381
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "ba03531d-cf22-4420-b59a-7776d3011a1d",
+"name": "Brickell on the River North Tower",
+"at": [
+25.769645,
+-80.191965
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "23034a39-ce04-408d-b05e-510f5b51df00",
+"name": "Brickell on the River South Tower",
+"at": [
+25.769056,
+-80.19182
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "95376af3-32b5-4c18-98f1-9942c156a82c",
+"name": "Axis at Brickell Village Tower 2",
+"at": [
+25.762736,
+-80.194728
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "7bf0fdf4-7cb7-4423-b2fd-d0571761acaa",
+"name": "Axis at Brickell Village Tower 1",
+"at": [
+25.763229,
+-80.194433
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "13325c8b-7b8c-434b-9472-13992e478900",
+"name": "The Club at Brickell Bay",
+"at": [
+25.761728,
+-80.19039
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "1446565d-daf9-4aca-8faa-4c2d34289a9b",
+"name": "Three Tequesta Point",
+"at": [
+25.769349,
+-80.183714
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "b5757fc9-0a86-48c5-9a4b-30c183e2e461",
+"name": "Two Tequesta Point",
+"at": [
+25.768685,
+-80.183156
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "c7c8a199-a14e-4cbc-a54b-aa77acc629db",
+"name": "One Tequesta Point",
+"at": [
+25.769274,
+-80.184828
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "ccdcee40-08c8-4b5e-9089-73dff91d57d0",
+"name": "Continuum at South Beach II",
+"at": [
+25.767881,
+-80.132822
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "d76fca9c-5499-472e-b08c-b6c4e850d070",
+"name": "The Palace",
+"at": [
+25.756641,
+-80.19249
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "85c536c8-27b3-40d7-8deb-8cd32cec11a6",
+"name": "The Mark",
+"at": [
+25.761994,
+-80.189188
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "82e29d1a-1da3-41bd-85db-6fdfe3c6409e",
+"name": "Skyline on Brickell",
+"at": [
+25.752561,
+-80.198994
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "483d6705-5207-4123-b64e-24940ea4bb5d",
+"name": "Flow Miami",
+"at": [
+25.780783,
+-80.192503
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "0369e00e-08f6-4a20-9c1a-684d64e8aa4c",
+"name": "Ivy",
+"at": [
+25.770326,
+-80.195204
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "87a26ce7-55d5-4ed3-9bf1-58d17e5b5d5d",
+"name": "Quantum on the Bay",
+"at": [
+25.794399,
+-80.187105
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "29cae5ac-49d8-4272-8136-445f9ba3289f",
+"name": "The Loft 2",
+"at": [
+25.775977,
+-80.18995
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "56cc9ec1-6068-4d40-b33f-19e029b9bc76",
+"name": "JW Marriott",
+"at": [
+25.762521,
+-80.191321
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "4202133a-7514-45d2-a0ee-e00fb912abf2",
+"name": "1050 Brickell Avenue",
+"at": [
+25.763544,
+-80.192399
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "c7e29a6c-7bb7-4ce7-ad14-6345fdf6fbc2",
+"name": "1060 Brickell Avenue",
+"at": [
+25.763135,
+-80.191897
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "927f22fd-d52b-42b9-aba6-976d0d50ee27",
+"name": "One Broadway",
+"at": [
+25.759209,
+-80.193593
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "cbbc9fad-eb0a-4bc6-84aa-5db7e26ba9a4",
+"name": "The Guild Downtown X Miami",
+"at": [
+25.777614,
+-80.189617
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "dc63aa18-48a1-4c88-8e27-dc75e81af913",
+"name": "100 Biscayne",
+"at": [
+25.775563,
+-80.188132
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "0e630dc3-f972-4491-bc92-923f8902a50b",
+"name": "The Yacht Club",
+"at": [
+25.76278,
+-80.189105
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "01fa1c61-57e3-46dc-b6c8-b8572b70e752",
+"name": "Emerald at Brickell",
+"at": [
+25.75963,
+-80.190199
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "dd3aedf2-e00e-4806-b817-41b18be0ef58",
+"name": "Saint Louis",
+"at": [
+25.765281,
+-80.1841
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "5fcf8c19-cc8f-4ef5-8b6a-4e999b86f1d4",
+"name": "South Pointe Tower",
+"at": [
+25.767251,
+-80.13414
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "10b30e22-9041-4bf3-be5a-e7b99b17b594",
+"name": "Brickell Bay Club",
+"at": [
+25.750884,
+-80.199887
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "c0a015ba-6417-4aae-9236-fa112d4d4e46",
+"name": "The Hamilton",
+"at": [
+25.809149,
+-80.186273
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "33bb815f-1535-4099-8b58-c73696788c05",
+"name": "Courvoisier Courts",
+"at": [
+25.76777,
+-80.186421
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "ecab9272-5fbd-42d5-9f56-42813020f39c",
+"name": "The Metropolitan",
+"at": [
+25.750498,
+-80.202129
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "4657d05c-ffac-465a-a2ec-b239edc38f04",
+"name": "Apogee South Beach",
+"at": [
+25.767925,
+-80.136335
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "60ba8a08-e04c-41fd-bee2-eeface8e854a",
+"name": "TowerHouse Condominium",
+"at": [
+25.834543,
+-80.121341
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "6c892de7-2a51-46cd-9a36-53b22e30d28f",
+"name": "The Imperial",
+"at": [
+25.755948,
+-80.194252
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "95f15613-a4d5-42aa-a907-5c840d8fdcd3",
+"name": "Charter Club On Biscayne Bay",
+"at": [
+25.810153,
+-80.186236
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "d5835fb5-7349-45ff-9875-c49a8240baa3",
+"name": "Fiftysixsixty Condominium",
+"at": [
+25.837487,
+-80.121438
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "aec9b92e-1a0c-4d41-b877-abff2d00115f",
+"name": "Brickell Key I",
+"at": [
+25.767065,
+-80.18415
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "2c9ce8a7-2c34-4c00-8cc0-b9647c2bf9e0",
+"name": "MEi Condominium",
+"at": [
+25.840847,
+-80.120518
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "103e4120-e2ba-4b76-a6cb-2fb956b0d862",
+"name": "L Excellence",
+"at": [
+25.838668,
+-80.120461
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "a983c710-7cba-4085-9695-0ca5e2401fe8",
+"name": "The Grandview Condominiums",
+"at": [
+25.841591,
+-80.121776
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "02f181a6-8004-4aeb-b7a3-70bddb91efc1",
+"name": "Isola",
+"at": [
+25.766077,
+-80.184182
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "3fe4c074-73a3-49e6-9d91-fe02d419b6b9",
+"name": "Le Trianon Condominium Association",
+"at": [
+25.843908,
+-80.120079
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "4d4ff669-e342-4967-a313-51a548fc7f90",
+"name": "Bel Aire On the Ocean Condominium",
+"at": [
+25.848307,
+-80.119739
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "60aaf075-b7d9-4f14-ae46-1c929b2d0621",
+"name": "Oceanside Plaza Condominium",
+"at": [
+25.835462,
+-80.120111
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "78b4af6d-4956-4917-bfc2-ac4169dd6b51",
+"name": "Pavilion Apartments",
+"at": [
+25.836824,
+-80.120265
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "bb36b98e-0645-4769-a59f-a4c98cbd88d7",
+"name": "Castle Beach Club",
+"at": [
+25.834332,
+-80.120165
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "61b93fe6-4f14-4360-81ff-b5ab5f33ca46",
+"name": "Maison Grande Condominium",
+"at": [
+25.843209,
+-80.12024
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "cb8d3e94-a848-4e48-9f96-f80d71f03d82",
+"name": "5700 Seacoast Condominium",
+"at": [
+25.838286,
+-80.121461
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "3aa2996f-f4d9-4487-8f1d-356e9d238d8d",
+"name": "Arlen Beach Condominium",
+"at": [
+25.837935,
+-80.120278
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "25042ec5-dceb-4f44-b53e-4beb302eabbc",
+"name": "Corinthian Condominium",
+"at": [
+25.840079,
+-80.1205
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "8c1e7adc-c475-4155-9aad-bfdefb4f248b",
+"name": "Ocean Front Plaza",
+"at": [
+25.802656,
+-80.125349
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "ddcd72c8-a579-4da3-93b8-f2e6410f6290",
+"name": "Belle Plaza",
+"at": [
+25.790247,
+-80.146414
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "f45a07dd-d82d-4512-b850-886457360c04",
+"name": "Three Grove Island Drive",
+"at": [
+25.736183,
+-80.217951
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "b6c61ba5-4c0f-4197-b415-0e6ee51041cf",
+"name": "One Grove Island Drive",
+"at": [
+25.734695,
+-80.219563
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+},
+{
+"id": "b54e690d-a94e-4739-af37-f86f8f0b8c3a",
+"name": "Two Grove Island Drive",
+"at": [
+25.735467,
+-80.218749
+],
+"style": "miami_condo",
+"wall": "#f6f5f1"
+}
+]

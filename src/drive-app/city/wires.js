@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, WireframeGeometry } from 'three';
+import { BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, WireframeGeometry } from 'three';
 
 // The overhead wires: along the street poles where OpenStreetMap has the line (power=minor_line),
 // between the poles it has no line for (each to its nearest neighbours, as a back lane's run), and
@@ -190,5 +190,59 @@ export function buildWires( plan, at ) {
 	}
 
 	return { group, count: { spans: plan.spans.length, wires, towers: plan.towers.length / 2 } };
+
+}
+
+/**
+ * Wires for poles that are planned as the place is built (tokyo-plan.js): thin ones as lines, and thick bundles as flat bands seen from every side.
+ * @param spans [ e, n, the pole's heading, e, n, heading ] each; hangs [ m along a pole's arm, m up ]; bundles the same and how thick
+ * @returns the meshes
+ */
+export function cables( spans, hangs, bundles, at ) {
+
+	const thin = [], thick = [], index = [];
+	for ( const [ i, [ ae, an, aTurn, be, bn, bTurn ] ] of spans.entries() ) {
+
+		const long = Math.hypot( be - ae, bn - an ), flip = Math.cos( aTurn - bTurn ) < 0 ? - 1 : 1, ay = at( ae, an ), by = at( be, bn );
+		const along = ( x, h, sag ) => {
+
+			const e0 = ae + Math.cos( aTurn ) * x, n0 = an - Math.sin( aTurn ) * x, e1 = be + Math.cos( bTurn ) * x * flip, n1 = bn - Math.sin( bTurn ) * x * flip;
+			return t => [ - ( e0 + ( e1 - e0 ) * t ), ay + h + ( by - ay ) * t - sag * 4 * t * ( 1 - t ), n0 + ( n1 - n0 ) * t ];
+
+		};
+
+		for ( const [ x, h ] of hangs ) { const p = along( x, h, long * 0.02 ); for ( let k = 0; k < 4; k ++ ) thin.push( ...p( k / 4 ), ...p( ( k + 1 ) / 4 ) ); }
+		const across = [ ( bn - an ) / ( long || 1 ), ( be - ae ) / ( long || 1 ) ];
+		for ( const [ j, [ x, h, wide ] ] of bundles.entries() ) {
+
+			const p = along( x, h, long * ( 0.022 + ( ( i * 7 + j * 3 ) % 5 ) * 0.004 ) ), r = wide / 2;
+			// (Two bands through one another, one upright and one flat.)
+			for ( const [ dx, dy, dz ] of [ [ 0, r, 0 ], [ across[ 0 ] * r, 0, across[ 1 ] * r ] ] ) for ( let k = 0; k <= 5; k ++ ) {
+
+				const [ a, b, c ] = p( k / 5 ), n = thick.length / 3;
+				thick.push( a - dx, b - dy, c - dz, a + dx, b + dy, c + dz );
+				if ( k < 5 ) index.push( n, n + 1, n + 3, n, n + 3, n + 2 );
+
+			}
+
+		}
+
+	}
+
+	const made = ( list, mesh, name, faces = null ) => {
+
+		mesh.geometry.setAttribute( 'position', new Float32BufferAttribute( list, 3 ) );
+		if ( faces ) mesh.geometry.setIndex( faces );
+		mesh.geometry.computeBoundingSphere();
+		mesh.name = name;
+		mesh.boundingSphere = mesh.geometry.boundingSphere;
+		return mesh;
+
+	};
+
+	return [
+		made( thin, new LineSegments( new BufferGeometry(), new LineBasicMaterial( { color: 0x14171b, transparent: true, opacity: 0.85 } ) ), 'street wires' ),
+		...thick.length ? [ made( thick, new Mesh( new BufferGeometry(), new MeshBasicMaterial( { color: 0x15181b, side: DoubleSide } ) ), 'street cables', index ) ] : [],
+	];
 
 }
