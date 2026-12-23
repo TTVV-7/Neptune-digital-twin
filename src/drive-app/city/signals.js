@@ -29,8 +29,8 @@ export function signalSpots( net, { roadsNear, built = () => false, low = false,
 	const spots = [];
 	for ( const { e, n, ue, un, half, cross, back, approach } of net.posts ) {
 
-		// Beyond the junction, on the right; or at the stop line, where there's no room there.
-		for ( const side of approach.edge.oneway && half * 2 >= twin ? [ 1, - 1 ] : [ 1 ] ) {
+		// Beyond the junction, on the side they drive on; or at the stop line, where there's no room there.
+		for ( const side of approach.edge.oneway && half * 2 >= twin ? [ 1, - 1 ] : [ net.hand ?? 1 ] ) {
 
 			let spot = null;
 			for ( const [ on, out ] of [ ...low ? [ [ - back + 0.4, half + 0.62 ], [ - back - 0.8, half + 0.7 ], [ - back - 2, half + 0.8 ], [ - back - 3.6, half + 0.9 ] ] : [], [ cross + 1.6, half + 1.1 ], [ cross + 2.8, half + 1.1 ], [ cross + 1.6, half + 2.2 ], [ cross + 4, half + 2.4 ], [ - back + 0.6, half + 1.1 ], [ - back - 1, half + 1.3 ], [ - back - 3, half + 1.6 ] ] ) {
