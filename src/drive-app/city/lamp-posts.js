@@ -1,0 +1,117 @@
+import { CatmullRomCurve3, CylinderGeometry, IcosahedronGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { bush, paintedMaterial } from './bushes.js';
+import { box, drum, part } from './rooftops.js';
+
+// Lamp posts of their own for the cities that have them, by name (street-character.js says where):
+//   lamp_banner   a tall dark post with an arm over the road, banners and baskets of flowers (downtown Vancouver)
+//   lamp_globes   a low iron post with five milky globes (Gastown)
+//   lamp_dragon   a red post with gold bands, two lanterns and a dragon on top (Chinatown)
+//   lamp_acorn    a low green post with one glass acorn (the West End)
+//   lamp_cobra    a plain grey steel one, its arm out over the road (New York, and most of North America)
+//   lamp_crook    an old black iron one with a curl at the top, the lamp hung from it (New York's bishop's crook)
+// To add one: its parts in KIT, and in TOPS how high its light is if that's over the post itself.
+// Each stands on y = 0, +x the way to the road (props.js's lamps). Drawn as the rest of the street's
+// painted things are; made once.
+
+// A bent pipe through [ x, y ] (or [ x, y, z ]) points.
+const pipe = ( r, hex, points, pieces = 10, sides = 6 ) => part( new TubeGeometry( new CatmullRomCurve3( points.map( ( [ x, y, z = 0 ] ) => new Vector3( x, y, z ) ) ), pieces, r, sides ), hex, 0, 0, 0 );
+const taper = ( r0, r1, h, hex, y, sides = 10 ) => part( new CylinderGeometry( r1, r0, h, sides ), hex, 0, y + h / 2, 0 );
+const ball = ( r, hex, x, y, z = 0, detail = 2 ) => part( new IcosahedronGeometry( r, detail ), hex, x, y, z );
+const ring = ( r, thick, hex, y ) => part( new TorusGeometry( r, thick, 5, 12 ).rotateX( Math.PI / 2 ), hex, 0, y, 0 );
+const MILK = 0xf7f1e2, IRON = 0x1d2422;
+
+// A basket of flowers hung at the post, and a banner on two arms.
+const basket = ( x, y, flower ) => [
+	bush( 0.3, 0x4c8a3a, x, y - 0.04, 0 ), bush( 0.24, flower, x + 0.08, y + 0.14, 0.1 ), bush( 0.22, flower, x - 0.1, y + 0.12, - 0.1 ), bush( 0.2, 0x5f9c45, x, y - 0.26, 0.04 ),
+	box( Math.abs( x ), 0.035, 0.035, IRON, x / 2, y + 0.42, 0 ), box( 0.02, 0.34, 0.02, IRON, x, y + 0.1, 0 ),
+];
+const banner = ( side, y, cloth, mark ) => [
+	box( 0.8, 0.03, 0.03, IRON, side * 0.46, y + 1.72, 0 ), box( 0.8, 0.03, 0.03, IRON, side * 0.46, y - 0.04, 0 ),
+	box( 0.62, 1.68, 0.018, cloth, side * 0.5, y, 0 ), box( 0.62, 0.34, 0.024, mark, side * 0.5, y + 0.12, 0 ), box( 0.2, 0.62, 0.026, mark, side * 0.5, y + 0.8, 0 ),
+];
+const tall = ( cloth, mark, flower ) => () => [
+	drum( 0.24, 0.12, IRON, 0, 0, 0, 10 ), taper( 0.2, 0.15, 0.85, IRON, 0.1 ), ring( 0.16, 0.035, IRON, 0.98 ), taper( 0.105, 0.07, 6.9, IRON, 0.95 ),
+	pipe( 0.05, IRON, [ [ 0, 7.75 ], [ 0.25, 8.2 ], [ 0.95, 8.42 ], [ 1.85, 8.42 ] ] ), box( 0.8, 0.13, 0.3, IRON, 2.12, 8.33, 0 ), box( 0.6, 0.03, 0.22, MILK, 2.14, 8.31, 0 ),
+	...banner( - 1, 4.55, cloth, mark ), ...banner( 1, 4.55, cloth, mark ), ...basket( - 0.62, 3.3, flower ), ...basket( 0.62, 3.3, flower ),
+];
+
+const KIT = {
+	lamp_banner: tall( 0x0f6f78, 0xf2efe4, 0xd8447a ),
+	lamp_banner_1: tall( 0xc8452e, 0xf6e3b4, 0xe66a9c ),
+	lamp_banner_2: tall( 0x24508c, 0xe9b93c, 0xb84ac0 ),
+	lamp_globes: () => [
+		drum( 0.26, 0.1, IRON, 0, 0, 0, 8 ), taper( 0.22, 0.13, 0.55, IRON, 0.1, 8 ), ring( 0.13, 0.03, IRON, 0.68 ), taper( 0.075, 0.055, 2.45, IRON, 0.65, 8 ), ring( 0.08, 0.025, IRON, 1.5 ), ring( 0.09, 0.03, IRON, 3.02 ),
+		...[ [ 1, 0 ], [ - 1, 0 ], [ 0, 1 ], [ 0, - 1 ] ].flatMap( ( [ x, z ] ) => [
+			pipe( 0.026, IRON, [ [ x * 0.04, 2.8, z * 0.04 ], [ x * 0.26, 2.74, z * 0.26 ], [ x * 0.44, 2.86, z * 0.44 ], [ x * 0.45, 3.0, z * 0.45 ] ], 6, 5 ),
+			part( new CylinderGeometry( 0.1, 0.05, 0.08, 8 ), IRON, x * 0.45, 3.02, z * 0.45 ), ball( 0.185, MILK, x * 0.45, 3.22, z * 0.45 ),
+		] ),
+		taper( 0.05, 0.05, 0.42, IRON, 3.05, 6 ), part( new CylinderGeometry( 0.12, 0.05, 0.09, 8 ), IRON, 0, 3.5, 0 ), ball( 0.225, MILK, 0, 3.75, 0 ), ball( 0.045, IRON, 0, 4.0, 0, 1 ),
+	],
+	lamp_dragon: () => {
+
+		const RED = 0xb0201e, GOLD = 0xe0a32c;
+		return [
+			drum( 0.25, 0.14, GOLD, 0, 0, 0, 8 ), taper( 0.2, 0.15, 0.75, RED, 0.12, 8 ), ring( 0.16, 0.035, GOLD, 0.9 ), taper( 0.1, 0.075, 4.1, RED, 0.85, 8 ), ring( 0.1, 0.03, GOLD, 2.2 ), ring( 0.09, 0.03, GOLD, 3.7 ),
+			// The crossbar, turned up at its ends as a temple's roof is, a lantern under each.
+			pipe( 0.045, RED, [ [ - 0.95, 4.72 ], [ - 0.6, 4.5 ], [ 0, 4.46 ], [ 0.6, 4.5 ], [ 0.95, 4.72 ] ], 12 ), ball( 0.06, GOLD, - 0.97, 4.75, 0, 1 ), ball( 0.06, GOLD, 0.97, 4.75, 0, 1 ),
+			...[ - 0.68, 0.68 ].flatMap( x => [
+				box( 0.02, 0.16, 0.02, GOLD, x, 4.36, 0 ), part( new CylinderGeometry( 0.06, 0.24, 0.1, 6 ), GOLD, x, 4.32, 0 ), part( new SphereGeometry( 0.2, 8, 6 ).scale( 1, 1.15, 1 ), MILK, x, 4.08, 0 ),
+				part( new CylinderGeometry( 0.13, 0.08, 0.07, 6 ), GOLD, x, 3.83, 0 ), box( 0.03, 0.2, 0.03, RED, x, 3.6, 0 ),
+			] ),
+			// The dragon: a gold coil round the top of the post, its head over the road.
+			pipe( 0.07, GOLD, [ [ 0.12, 4.5, 0.02 ], [ 0, 4.62, 0.17 ], [ - 0.17, 4.75, 0 ], [ 0, 4.88, - 0.17 ], [ 0.17, 5.0, 0 ], [ 0, 5.12, 0.15 ], [ - 0.13, 5.26, 0 ], [ 0.04, 5.44, 0 ], [ 0.3, 5.46, 0 ] ], 24, 6 ),
+			part( new IcosahedronGeometry( 0.13, 0 ).scale( 1.5, 0.8, 0.9 ), GOLD, 0.4, 5.45, 0 ), box( 0.03, 0.16, 0.03, GOLD, 0.3, 5.52, 0.07 ), box( 0.03, 0.16, 0.03, GOLD, 0.3, 5.52, - 0.07 ),
+		];
+
+	},
+	lamp_acorn: () => {
+
+		const GREEN = 0x1f3a30;
+		return [
+			drum( 0.22, 0.1, GREEN, 0, 0, 0, 8 ), taper( 0.18, 0.11, 0.6, GREEN, 0.1, 8 ), ring( 0.11, 0.03, GREEN, 0.74 ), taper( 0.07, 0.05, 2.75, GREEN, 0.7, 8 ), ring( 0.08, 0.025, GREEN, 3.35 ),
+			part( new CylinderGeometry( 0.17, 0.07, 0.16, 8 ), GREEN, 0, 3.52, 0 ), part( new SphereGeometry( 0.24, 10, 8 ).scale( 1, 1.25, 1 ), MILK, 0, 3.86, 0 ), part( new CylinderGeometry( 0.03, 0.2, 0.15, 8 ), GREEN, 0, 4.16, 0 ), ball( 0.05, GREEN, 0, 4.27, 0, 1 ),
+		];
+
+	},
+	lamp_cobra: () => {
+
+		const STEEL = 0x8f9598;
+		return [
+			drum( 0.2, 0.32, STEEL, 0, 0, 0, 8 ), taper( 0.125, 0.075, 8.0, STEEL, 0.1, 8 ), pipe( 0.04, STEEL, [ [ 0, 7.7 ], [ 0.35, 8.15 ], [ 1.0, 8.36 ], [ 1.75, 8.42 ] ], 8 ),
+			part( new SphereGeometry( 0.2, 8, 6 ).scale( 2.1, 0.5, 0.85 ), STEEL, 2.1, 8.4, 0 ), part( new SphereGeometry( 0.14, 8, 5 ).scale( 1.5, 0.6, 0.9 ), MILK, 2.2, 8.31, 0 ),
+		];
+
+	},
+	lamp_crook: () => [
+		drum( 0.25, 0.14, IRON, 0, 0, 0, 8 ), taper( 0.21, 0.13, 0.95, IRON, 0.12, 8 ), ring( 0.14, 0.035, IRON, 1.08 ), taper( 0.08, 0.055, 5.1, IRON, 1.05, 8 ), ring( 0.08, 0.025, IRON, 4.3 ),
+		// Up and over and back under itself, a scroll in the bend.
+		pipe( 0.042, IRON, [ [ 0, 6.0 ], [ 0.04, 6.6 ], [ 0.34, 7.08 ], [ 0.86, 7.16 ], [ 1.24, 6.84 ], [ 1.26, 6.46 ] ], 16 ),
+		pipe( 0.022, IRON, [ [ 0.03, 5.9 ], [ 0.42, 6.12 ], [ 0.66, 6.5 ], [ 0.5, 6.82 ], [ 0.27, 6.66 ], [ 0.36, 6.44 ] ], 14, 5 ),
+		part( new CylinderGeometry( 0.06, 0.26, 0.24, 10 ), IRON, 1.26, 6.36, 0 ), part( new SphereGeometry( 0.22, 10, 7 ).scale( 1, 1.1, 1 ), MILK, 1.26, 6.12, 0 ),
+	],
+};
+
+// Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1 };
+// Ones there are a few of, by turns.
+const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
+
+export const isLamp = kind => kind.startsWith( 'lamp' );
+// The one of a name for a spot: a street's stretch of 160 m or so has the same banners.
+export function lampFor( name, e, n ) {
+
+	const turns = BY_TURNS[ name ];
+	return turns ? turns[ Math.abs( Math.floor( e / 160 ) * 7 + Math.floor( n / 160 ) * 3 ) % turns.length ] : name;
+
+}
+
+// [ { geometry, material } ] for a name, as props.glb's own are (props.js), or null.
+const made = new Map();
+export function lampParts( name ) {
+
+	if ( ! KIT[ name ] ) return null;
+	if ( ! made.has( name ) ) made.set( name, [ { geometry: mergeGeometries( KIT[ name ]() ), material: paintedMaterial() } ] );
+	return made.get( name );
+
+}

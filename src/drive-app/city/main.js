@@ -13,7 +13,7 @@ import { createGamepad } from './gamepad.js';
 import { createCoach, createKeysCard } from './coach.js';
 import { phoneModels } from '../phone-models.js';
 import { loadVehicle, loadVehicles, plainGlass, rideLocked, specOf } from '../vehicles.js';
-import { loadHero } from './hero.js';
+import { loadHero, replacedBy } from './hero.js';
 import { weatherHero } from './surface.js';
 import { buildDistrict, buildingTest } from './district.js';
 import { roomFor } from './under-roof.js';
@@ -76,6 +76,8 @@ import { drawnBeyond, seaMoves } from './water.js';
 import { carShadows } from './car-shadows.js';
 import { startShine } from './ride-shine.js';
 import { buildStunts } from './stunts.js';
+import { setLaid } from './laid-streets.js';
+import { characterOf, loadCharacter } from './street-character.js';
 import { createStats } from '../stats.js';
 import { CITY_DROVE, LEFT_IDLE, deviceOf, dropinBucket, droveSteps, leftDrove } from '../stats-protocol.js';
 import { DEFAULT_RIDE } from '../catalog.js';
@@ -1007,6 +1009,9 @@ async function openCity( id, { hold = false } = {} ) {
 		// ?trees=0 leaves the parks' trees out (a slow computer, and the tests).
 		const trees = new URLSearchParams( location.search ).get( 'trees' ) !== '0';
 		await stage( 0.12, 'Reading the streets' );
+		// What its streets have of their own: canopies, lamp posts, trolley wires, brick (street-character.js).
+		const characterComing = loadCharacter( data.region );
+		setLaid( characterOf( data ) );
 		const hero = await loadHero( data, shadows );
 		// Car parks, parkades and piers (OpenStreetMap's), where the city has them.
 		// (A place built on the spot has none of these yet: empty lists, so what reads them finds nothing.)
@@ -1089,7 +1094,7 @@ async function openCity( id, { hold = false } = {} ) {
 
 		await stage( 0.3, 'Raising the buildings' );
 		if ( GROUND ) await loadGround();
-		const exclude = icons?.replaced.size ? new Set( [ ...hero?.exclude ?? [], ...icons.replaced ] ) : hero?.exclude;
+		const exclude = hero || icons?.replaced.size ? new Set( [ ...hero ? replacedBy( data.buildings ) : [], ...icons?.replaced ?? [] ] ) : undefined;
 		// (A listed city's a lot to hold twice over: not on a phone.)
 		if ( ! spec.place && ! touch ) shapes = orHere( shapeCity( { city: data, look: lookOf( spec ), exclude, extras } ) );
 		const shaped = await shapes;
@@ -1110,7 +1115,8 @@ async function openCity( id, { hold = false } = {} ) {
 		// Shopfronts with their real names, from OpenStreetMap (not part of what you crash into).
 		await stage( 0.5, 'Opening the shops' );
 		const shopList = await ( asked?.shops ?? data.shops ?? within( shopsComing, 2500 ) );
-		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, small: touch } );
+		await characterComing;
+		built.shops = buildShops( shopList, built.footprints, built.heightAt, { place: spec.place ? data : null, city: data, small: touch } );
 		built.group.add( built.shops.group );
 		// Sidewalks a curb above the road, cut round the junctions, in place of the flat strips (not
 		// where the Gastown block has its own).
@@ -1170,7 +1176,7 @@ async function openCity( id, { hold = false } = {} ) {
 		if ( params.get( 'fronts' ) !== '0' ) try {
 
 			const began = performance.now();
-			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip } ), { pause: async () => { await breathe(); return true; } } );
+			built.fronts = await slowly( frontParts( data, built.footprints, built.heightAt, { shops: built.shops.fronts, skip, walk: built.colliders.getObjectByName( 'sidewalks' )?.material ?? null } ), { pause: async () => { await breathe(); return true; } } );
 			if ( built.fronts ) {
 
 				built.group.add( built.fronts.group );
@@ -1263,7 +1269,9 @@ async function openCity( id, { hold = false } = {} ) {
 			built.models = buildModels( models, extras, built.heightAt, built.footprints, { skip, roadsNear, nearestRoad: roadIndex( data ), onWalk: walkTest( walkData ), postsBy: built.props?.postsBy, roads: data.roads, stops: data.props?.stop, carCells: [ ...built.extras.carCells, ...built.district.carCells ], lanes: built.district.lanes, packed: !! spec.place, city: data } );
 			built.group.add( built.models.group );
 			built.traffic = buildTraffic( models.fleet, net, built.heightAt, { region: data.region } );
-			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: walkTest( walkData ) ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
+			// (The ground paved before New York's houses is as high as the sidewalk it carries on from.)
+			const walked = walkTest( walkData ), onWalk = walked && built.fronts ? ( e, n ) => walked( e, n ) || built.fronts.paved( e, n ) : walked;
+			built.walkers = buildWalkers( outskirtCrowd = await loadCrowd(), net, built.heightAt, { region: data.region, past: ( e, n ) => built.kerb?.past?.( e, n ) ?? 0, stands: planPlazas( data, { built: buildingTest( built.footprints ), roadsNear } ).stands, onWalk: onWalk ?? undefined, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ) } );
 			built.group.add( built.walkers.group );
 			// Trains on the railways, streetcars where a built place has them.
 			built.trains = buildTrains( models, net, built.heightAt, { city: data, rails: extras.rails, trams: data.trams, freight: ! spec.place || spec.place.lon < - 30, built: buildingTest( built.footprints ), skip: block } );
@@ -1281,7 +1289,7 @@ async function openCity( id, { hold = false } = {} ) {
 				await breathe();
 
 			}
-			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk: walkTest( walkData ), built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place ? built.shops : null, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
+			built.streetlife = buildStreetLife( data, models, built.heightAt, { nearestStreet: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && road[ 1 ] > 5.5 ) } ), nearestRoad: roadIndex( data ), roadsNear, onWalk, built: buildingTest( built.footprints ), shops: shopList ?? [], fronts: spec.place || characterOf( data )?.fill ? built.shops : null, canopies: built.shops.canopies, net, skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || built.models?.stands( e, n ) } );
 			built.group.add( built.streetlife.group );
 			await breathe();
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
@@ -1309,7 +1317,7 @@ async function openCity( id, { hold = false } = {} ) {
 				// (No car park shutter across a street that runs through the building.)
 				const onPassage = passageTest( data.passages );
 				// The ways into the car parks, and the ramps up to the roofs with cars on them.
-				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk: walkTest( walkData ), skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
+				built.parking = buildParking( extras, built.heightAt, built.footprints, { built: buildingTest( built.footprints ), roadsNear, nearestRoad: roadIndex( { roads: data.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] ) } ), onWalk, skip: ( e, n ) => skip?.( e, n ) || onPassage( e, n, 4 ), near: data.starts[ 0 ]?.at ?? [ 0, 0 ], below: built.under.zone } );
 				built.group.add( built.parking.group );
 				built.colliders.add( built.parking.colliders );
 				built.models?.addCars( built.parking.parkades.carCells );

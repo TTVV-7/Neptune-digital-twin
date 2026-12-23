@@ -1,139 +1,150 @@
-import { Box3, Mesh, Vector3 } from 'three';
-import { FrontCopies, frontMaterial, knockable, Shape } from './front-kit.js';
-import { chance, WALK_UP } from './front-walls.js';
+import { BoxGeometry, MeshLambertMaterial, MeshStandardMaterial } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { paintedMaterial } from './bushes.js';
+import { Copies } from './district.js';
+import { box, part } from './rooftops.js';
+import { hash } from './shop-fronts.js';
 
-// The long cloth canopies from the doors of big old apartment houses to the kerb, on brass poles, with the house's
-// number on the front and nothing else. Which houses have one is front-walls.js's.
+// Canopies over the sidewalk in front of the shops, for the cities whose streets have them
+// (street-character.js's `canopies`: a rainy city's, glass on steel arms hung from the wall by rods; some
+// plain steel ones with lamps under them). Which walls have one is settled as the shops are set out
+// (shops.js: a shop under one has no awning of its own, and its hanging sign is under it); they're drawn
+// as many copies of a bay about a metre and a half wide, with the rest of the street's small things.
 
 const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
-const CANOPIES_TO = TOUCH ? 90 : 200;
-
-// As built, LONG metres out from the wall; y 0 is the sidewalk.
-const LONG = 5, HALF = 1.05, EAVES = 2.42, CROWN = 0.5, VALANCE = 0.3;
-let kit = null;
-function shape() {
-
-	if ( kit ) return kit;
-	const s = new Shape(), CLOTH = 0xffffff;
-	const arch = TOUCH ? 4 : 7, at = i => { const t = i / arch * Math.PI; return [ - Math.cos( t ) * HALF, EAVES + Math.sin( t ) * CROWN ]; };
-	for ( let i = 0; i < arch; i ++ ) {
-
-		const [ x0, y0 ] = at( i ), [ x1, y1 ] = at( i + 1 );
-		s.face( [ [ x0, y0, 0 ], [ x0, y0, LONG ], [ x1, y1, LONG ], [ x1, y1, 0 ] ], [ CLOTH, CLOTH ] );
-		// (The front end, closed.)
-		s.face( [ [ x0, EAVES, LONG ], [ x1, EAVES, LONG ], [ x1, y1, LONG ], [ x0, y0, LONG ] ], CLOTH );
-
-	}
-	// The valance hanging along its sides and across its front, its foot cut in scallops.
-	const scallops = ( a, b, many ) => {
-
-		for ( let i = 0; i < many; i ++ ) {
-
-			const p = t => [ a[ 0 ] + ( b[ 0 ] - a[ 0 ] ) * t, a[ 1 ] + ( b[ 1 ] - a[ 1 ] ) * t ], [ x0, z0 ] = p( i / many ), [ xm, zm ] = p( ( i + 0.5 ) / many ), [ x1, z1 ] = p( ( i + 1 ) / many );
-			s.face( [ [ x0, EAVES - VALANCE * 0.78, z0 ], [ xm, EAVES - VALANCE, zm ], [ x1, EAVES - VALANCE * 0.78, z1 ], [ x1, EAVES, z1 ], [ x0, EAVES, z0 ] ], CLOTH );
-
-		}
-
-	};
-	for ( const k of [ - 1, 1 ] ) scallops( [ k * HALF, 0 ], [ k * HALF, LONG ], TOUCH ? 3 : 14 );
-	scallops( [ - HALF, LONG ], [ HALF, LONG ], TOUCH ? 2 : 6 );
-	// Its brass poles at the kerb, and the rails they carry.
-	const BRASS = 0xb08d4c, UNDER = 0x4a4438, z = LONG - 0.12;
-	s.own = true;
-	for ( const k of [ - 1, 1 ] ) {
-
-		s.turned( k * ( HALF - 0.04 ), z, TOUCH ? [ [ 0.03, 0 ], [ 0.03, EAVES ] ] : [ [ 0.075, 0 ], [ 0.07, 0.07 ], [ 0.03, 0.12 ], [ 0.03, EAVES ] ], BRASS, { sides: TOUCH ? 4 : 6 } );
-		s.angle( [ k * ( HALF - 0.04 ), EAVES - 0.02, 0 ], [ k * ( HALF - 0.04 ), EAVES - 0.02, z ], 0.04, 0.04, UNDER );
-
-	}
-	for ( const at of TOUCH ? [ z ] : [ z, z - 1.55, z - 3.1 ] ) s.angle( [ - HALF + 0.04, EAVES - 0.02, at ], [ HALF - 0.04, EAVES - 0.02, at ], 0.04, 0.04, UNDER );
-	return kit = s.geometry();
-
-}
-
-// Dark green, burgundy, navy and black, a few brown or grey.
-const CLOTHS = [ 0x1d3d2c, 0x1d3d2c, 0x4f1822, 0x4f1822, 0x1b2745, 0x1b2745, 0x1a1a1c, 0x3a2b22, 0x3f4347 ];
-
-// The digits, as strokes on a grid 2 wide and 4 high: lines through points.
-const DIGITS = [
-	[ [ 0.5, 0, 0, 0.7, 0, 3.3, 0.5, 4, 1.5, 4, 2, 3.3, 2, 0.7, 1.5, 0, 0.5, 0 ] ],
-	[ [ 0.3, 3.3, 1.1, 4, 1.1, 0 ], [ 0.4, 0, 1.8, 0 ] ],
-	[ [ 0, 3.2, 0.5, 4, 1.5, 4, 2, 3.2, 2, 2.6, 0, 0, 2, 0 ] ],
-	[ [ 0, 3.5, 0.6, 4, 1.5, 4, 2, 3.3, 1.9, 2.6, 1.3, 2.15, 0.7, 2.15 ], [ 1.3, 2.15, 2, 1.6, 2, 0.7, 1.5, 0, 0.6, 0, 0, 0.6 ] ],
-	[ [ 1.5, 0, 1.5, 4, 0, 1.3, 2, 1.3 ] ],
-	[ [ 1.9, 4, 0.3, 4, 0.1, 2.2, 1, 2.5, 1.7, 2.2, 2, 1.3, 1.7, 0.4, 1, 0, 0, 0.4 ] ],
-	[ [ 1.8, 3.6, 1.1, 4, 0.4, 3.5, 0, 2, 0, 0.8, 0.5, 0, 1.5, 0, 2, 0.8, 1.9, 1.8, 1.2, 2.3, 0.1, 1.7 ] ],
-	[ [ 0, 4, 2, 4, 0.7, 0 ] ],
-	[ [ 1, 2.2, 0.2, 2.9, 0.4, 3.8, 1, 4, 1.6, 3.8, 1.8, 2.9, 1, 2.2, 0, 1.2, 0.3, 0.2, 1, 0, 1.7, 0.2, 2, 1.2, 1, 2.2 ] ],
-	[ [ 1.9, 2.3, 0.8, 1.7, 0.1, 2.2, 0, 3.2, 0.5, 4, 1.5, 4, 2, 3.2, 2, 2, 1.6, 0.5, 0.9, 0, 0.2, 0.4 ] ],
-];
-
-// A number written on a shape: its middle's bottom ( x, y, z ), how high, along `across` (a direction, level).
-export function writeNumber( s, text, at, high, across, out, hex ) {
-
-	const k = high / 4, step = 2.9 * k, w = k * 0.32, x0 = - ( text.length * step - 0.9 * k ) / 2;
-	const spot = ( u, v ) => [ at[ 0 ] + across[ 0 ] * u + out[ 0 ] * 0.015, at[ 1 ] + v, at[ 2 ] + across[ 1 ] * u + out[ 1 ] * 0.015 ];
-	[ ...text ].forEach( ( digit, i ) => {
-
-		for ( const line of DIGITS[ digit ] ) for ( let j = 0; j + 3 < line.length; j += 2 ) {
-
-			const u0 = x0 + i * step + line[ j ] * k, v0 = line[ j + 1 ] * k, u1 = x0 + i * step + line[ j + 2 ] * k, v1 = line[ j + 3 ] * k, l = Math.hypot( u1 - u0, v1 - v0 ), du = ( u1 - u0 ) / l * w * 0.7, dv = ( v1 - v0 ) / l * w * 0.7, nu = - ( v1 - v0 ) / l * w, nv = ( u1 - u0 ) / l * w;
-			s.face( [ spot( u0 - du - nu, v0 - dv - nv ), spot( u1 + du - nu, v1 + dv - nv ), spot( u1 + du + nu, v1 + dv + nv ), spot( u0 - du + nu, v0 - dv + nv ) ], hex );
-
-		}
-
-	} );
-
-}
+const CELL = 200;
+// Seen from this far (m).
+const TO = TOUCH ? 150 : 330;
+// Over the signs (shops.js's board is 3.0 to 3.56 m up): its back edge's height, how far out it reaches, how much it rises outward.
+const HIGH = 3.72, DEEP = 1.9, RISE = 0.11;
+const STEELS = [ 0x2a2d30, 0x2a2d30, 0x2a2d30, 0x585e62, 0xc9cccb, 0x7f868a, 0x2d463b, 0x4b2425 ];
 
 /**
- * The canopies of a square's apartment houses, a part at a time (slices.js).
- * @param opts road( e, n, margin ) whether a street's there, built( e, n, but, margin ) a building, taken( e, n ) something else (a shop's front)
+ * Which walls have one, marked on their shops (`front.canopy`).
+ * @param fronts shops.js's: { f, j (the building and which wall), t0, t1 (m along it), out, right, at, g, room, tall }
+ * @param own street-character.js's
+ * @returns [ { e, n (its left end at the wall), right, out, long, y, solid, hex } ]
  */
-export function* canopyParts( footprints, at, { road, built, taken = () => false, group, cells } ) {
+export function planCanopies( fronts, own ) {
 
-	const copies = new FrontCopies( shape() ), numbers = new Shape(), before = [], written = [];
-	let count = 0;
-	for ( const f of footprints ) {
+	if ( ! own?.canopies ) return [];
+	const walls = new Map(), numbers = new Map(), runs = [];
+	for ( const front of fronts ) {
 
-		const door = f.front?.entrance;
-		if ( ! door?.canopy ) continue;
-		yield;
-		const { e, n, heading } = door, ox = Math.sin( heading ), oy = Math.cos( heading ), rx = - oy, ry = ox;
-		// Out to the kerb.
-		let out = 0;
-		for ( let d = 1; d < 9.5; d += 0.25 ) { if ( road( e + ox * d, n + oy * d, 0 ) ) { out = d; break; } if ( built( e + ox * d, n + oy * d, f, 0 ) ) break; }
-		if ( out < 2.6 || taken( e + ox * 0.6, n + oy * 0.6 ) ) continue;
-		const long = Math.min( 7.5, out - 0.45 ), y = Math.max( at( e + ox * 0.5, n + oy * 0.5 ), at( e + ox * long, n + oy * long ) ) + WALK_UP;
-		const luck = i => chance( e, n, 80 + i ), hex = CLOTHS[ Math.floor( luck( 1 ) * CLOTHS.length ) ], wide = 0.92 + 0.22 * luck( 2 );
-		copies.add( e, y, n, heading, 0, wide, 1, long / LONG, hex );
-		// Its number: made up, the same every visit; on its front, and small on the valance either side.
-		const text = String( Math.floor( luck( 4 ) < 0.7 ? 100 + luck( 5 ) * 880 : 10 + luck( 5 ) * 88 ) );
-		// (In the scene's own frame: x is west.)
-		const s = numbers, first = s.position.length, spot = ( x, z ) => [ - ( e + rx * x + ox * z ), n + ry * x + oy * z ], front = spot( 0, long );
-		writeNumber( s, text, [ front[ 0 ], y + EAVES + 0.07, front[ 1 ] ], 0.27, [ - rx, ry ], [ - ox, oy ], 0xe9e2cc );
-		if ( ! TOUCH ) for ( const k of [ - 1, 1 ] ) { const side = spot( k * HALF * wide, long - 0.55 ); writeNumber( s, text, [ side[ 0 ], y + EAVES - VALANCE * 0.74, side[ 1 ] ], 0.17, k > 0 ? [ ox, - oy ] : [ - ox, oy ], [ - rx * k, ry * k ], 0xe9e2cc ); }
-		written.push( { e, n, first, last: s.position.length, at: spot( 0, long - 0.12 ), hex } );
-		before.push( [ e, n, heading, HALF * wide + 0.3, long ] );
-		count ++;
+		if ( ! numbers.has( front.f ) ) numbers.set( front.f, numbers.size );
+		const key = `${ numbers.get( front.f ) }:${ front.j }`;
+		if ( ! walls.has( key ) ) walls.set( key, [] );
+		walls.get( key ).push( front );
 
 	}
 
-	if ( ! count ) return { count, before };
-	yield* copies.building( group, cells, ! TOUCH, CANOPIES_TO );
-	// (The numbers all in one: they're few.)
-	const mesh = new Mesh( numbers.geometry(), frontMaterial() ), box = new Box3().setFromBufferAttribute( mesh.geometry.attributes.position ), middle = box.getCenter( new Vector3() );
-	mesh.visible = false;
-	mesh.receiveShadow = true;
-	cells.push( { mesh, range: TOUCH ? 40 : 80, half: Math.max( box.max.x - box.min.x, box.max.z - box.min.z ) / 2, x: middle.x, z: middle.z } );
-	group.add( mesh );
-	// Hit a pole and the whole of it goes, number and all.
-	for ( const [ i, one ] of written.entries() ) {
+	for ( const list of walls.values() ) {
 
-		const spots = mesh.geometry.attributes.position, was = spots.array.slice( one.first, one.last );
-		knockable( { cell: copies.cell, i, name: 'canopypole', geometry: kit, e: - one.at[ 0 ], n: one.at[ 1 ], hex: one.hex, also( gone ) { if ( gone ) spots.array.fill( 0, one.first, one.last ); else spots.array.set( was, one.first ); spots.needsUpdate = true; } } );
+		const { f, j } = list[ 0 ], a = f.p[ j ], b = f.p[ ( j + 1 ) % f.p.length ];
+		const [ share, solid ] = own.canopiesAt( a.x, a.y );
+		// (The same for the building's every wall, by where it stands: not by its number, which changes.)
+		const roll = Math.round( f.p[ 0 ].x * 3 ) * 31 + Math.round( f.p[ 0 ].y * 3 ) * 17;
+		if ( f.house || list[ 0 ].tall < 4.6 || hash( roll ) > share ) continue;
+		const plain = hash( roll + 1 ) < solid, hex = STEELS[ Math.floor( hash( roll + 2 ) * STEELS.length ) ];
+		const long = a.distanceTo( b ), dx = ( b.x - a.x ) / long, dy = ( b.y - a.y ) / long;
+		list.sort( ( p, q ) => p.t0 - q.t0 );
+		const spans = [];
+		for ( const front of list ) {
+
+			const last = spans.at( - 1 );
+			// (A step in it every 16 m or so, and where the street's too steep for one.)
+			if ( last && front.t0 - last.t1 < 2.6 && front.t1 - last.t0 < 17 && Math.abs( front.g - last.g ) < 0.35 ) {
+
+				last.t1 = front.t1;
+				last.g = Math.max( last.g, front.g );
+				last.fronts.push( front );
+
+			} else spans.push( { t0: front.t0, t1: front.t1, g: front.g, fronts: [ front ] } );
+
+		}
+
+		for ( const span of spans ) {
+
+			const t0 = Math.max( 0.05, span.t0 - 0.3 ), t1 = Math.min( long - 0.05, span.t1 + 0.3 );
+			if ( t1 - t0 < 2.8 ) continue;
+			const { right, out } = span.fronts[ 0 ], from = right[ 0 ] * dx + right[ 1 ] * dy > 0 ? t0 : t1;
+			for ( const front of span.fronts ) front.canopy = true;
+			runs.push( { e: a.x + dx * from, n: a.y + dy * from, right, out, long: t1 - t0, y: span.g + HIGH, solid: plain, hex } );
+
+		}
 
 	}
-	return { count, before };
+
+	return runs;
+
+}
+
+// One bay, 1 m wide (made as wide as it needs), its back at z = 0 on the wall, +z out over the sidewalk.
+let kitMade = null;
+function kit() {
+
+	if ( kitMade ) return kitMade;
+	const W = 0xffffff, rod = z => part( new BoxGeometry( 0.022, Math.hypot( z, 1.05 ), 0.022 ).rotateX( Math.atan2( z, 1.05 ) * - 1 ), W, 0, 0, 0 );
+	const arm = x => [
+		box( 0.05, 0.15, DEEP, W, x, - 0.13, DEEP / 2 ), box( 0.12, 0.34, 0.03, W, x, - 0.2, 0.015 ),
+		rod( 1.35 ).translate( x, 0.55, 0.675 ), box( 0.12, 0.16, 0.03, W, x, 0.98, 0.015 ),
+	];
+	kitMade = {
+		// (An arm at each end: next bay's is the same one again.)
+		steel: mergeGeometries( [ ...arm( - 0.5 ), ...arm( 0.5 ), box( 1, 0.13, 0.05, W, 0, - 0.1, DEEP ), box( 1, 0.1, 0.05, W, 0, - 0.1, 0.03 ), box( 1, 0.05, 0.04, W, 0, - 0.03, 0.66 ), box( 1, 0.05, 0.04, W, 0, - 0.03, 1.28 ) ] ),
+		glass: new BoxGeometry( 0.985, 0.014, DEEP + 0.06 ).translate( 0, 0.04, DEEP / 2 + 0.04 ),
+		solid: mergeGeometries( [ box( 1.002, 0.24, DEEP - 0.1, W, 0, - 0.12, DEEP / 2 - 0.05 ), box( 1.002, 0.3, 0.05, W, 0, - 0.15, DEEP - 0.08 ), box( 0.16, 0.02, 0.16, 0xfff6e0, 0, - 0.135, DEEP * 0.55 ), box( 0.7, 0.012, 1.4, 0xb9bcbc, 0, - 0.128, DEEP / 2 - 0.05 ) ] ),
+		rod: mergeGeometries( [ rod( 1.35 ).translate( 0, 0.62, 0.675 ), box( 0.12, 0.16, 0.03, W, 0, 1.05, 0.015 ) ] ),
+	};
+	return kitMade;
+
+}
+
+let pane = null;
+const paneMaterial = () => pane ??= Object.assign( TOUCH ? new MeshLambertMaterial( { color: 0xcfe0d8, transparent: true, opacity: 0.42, depthWrite: false } )
+	: new MeshStandardMaterial( { color: 0xb9d3c8, roughness: 0.12, metalness: 0, transparent: true, opacity: 0.36, depthWrite: false } ), { name: 'canopy glass' } );
+
+/**
+ * @param runs planCanopies()'s
+ * @param group what they go in; squares streetlife.js's list of meshes to show when near
+ * @param hangs( e, n ) whether a spot's one a canopy can't be over (a road, another building)
+ * @returns how many bays
+ */
+export function buildCanopies( runs, group, squares, { hangs = () => false } = {} ) {
+
+	if ( ! runs?.length ) return 0;
+	const shapes = kit(), painted = paintedMaterial();
+	const copies = { steel: new Copies( shapes.steel, painted, CELL ), glass: new Copies( shapes.glass, paneMaterial(), CELL ), solid: new Copies( shapes.solid, painted, CELL ), rod: new Copies( shapes.rod, painted, CELL ) };
+	let bays = 0;
+	for ( const { e, n, right, out, long, y, solid, hex } of runs ) {
+
+		const heading = Math.atan2( out[ 0 ], out[ 1 ] ), count = Math.max( 2, Math.round( long / 1.55 ) ), wide = long / count;
+		// (Shorter where the kerb or the next building's close, and none where there's no room.)
+		const clear = deep => ! [ 0.05, 0.5, 0.95 ].some( t => hangs( e + right[ 0 ] * long * t + out[ 0 ] * deep, n + right[ 1 ] * long * t + out[ 1 ] * deep ) );
+		const deep = clear( DEEP + 0.25 ) ? 1 : clear( DEEP * 0.72 + 0.25 ) ? 0.72 : 0;
+		if ( ! deep ) continue;
+		for ( let k = 0; k < count; k ++ ) {
+
+			const s = ( k + 0.5 ) * wide, be = e + right[ 0 ] * s, bn = n + right[ 1 ] * s;
+			if ( solid ) {
+
+				copies.solid.add( be, y, bn, heading, 0, wide, 1, deep, hex );
+				if ( k % 2 === 0 ) copies.rod.add( be, y, bn, heading, 0, 1, 1, deep, hex );
+
+			} else {
+
+				copies.steel.add( be, y, bn, heading, RISE, wide, 1, deep, hex );
+				copies.glass.add( be, y, bn, heading, RISE, wide, 1, deep, 0xffffff );
+
+			}
+
+			bays ++;
+
+		}
+
+	}
+
+	for ( const [ name, list ] of Object.entries( copies ) ) if ( list.count ) list.build( group, squares, name === 'steel' || name === 'solid', TO );
+	return bays;
 
 }

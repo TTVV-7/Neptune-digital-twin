@@ -2002,6 +2002,62 @@ def paris_trim( col, rng ):
 	C.paint( trim, 0, W, 3.06, 3.2, 0.12 )
 
 
+def point_tower( col, rng ):
+
+	"""Vancouver's slim condo towers: white concrete, pale sea-green glass between its columns, a balcony with a glass rail."""
+	c = k( 'tpaint', '#f6f5f1', pattern = 'render', tint = 1 )
+	pane = k( 'seapane', '#4f6f70', glass = 1 )
+	if col in ( 'ground', 'entrance' ):
+		hole_wall( c, [ ( 0.5, 3.4, 0 if col == 'entrance' else 0.3, 2.65 ) ] )
+		frame( 0.5, 3.4, 0 if col == 'entrance' else 0.3, 2.65, g[ 'steel' ], g[ 'shopglass' ], 0.3, 0.06, 3, ( 2.1, ) )
+		if col == 'entrance':
+			C.paint( g[ 'steel' ], 0.4, 3.5, 2.5, 2.66, 1.1 )
+		return
+	if col == 'upper':
+		hole_wall( c, [ ( 0.95, 3.5, 0.42, 2.86 ) ] )
+		frame( 0.95, 3.5, 0.42, 2.86, g[ 'whiteframe' ], pane, 0.1, 0.055, 3, ( 1.0, ) )
+		C.paint( c, 0, W, 2.94, H, 0.07 )
+		return
+	# The balcony: white behind, a glass door, the slab's white edge, a rail of clear glass.
+	hole_wall( c, [ ( 0.3, 3.3, 0.16, 2.92 ) ] )
+	C.paint( g[ 'render' ], 0.3, 3.3, 0.16, 2.92, - 0.7 )
+	C.paint( pane, 0.95, 3.05, 0.16, 2.5, - 0.68 )
+	for x in ( 0.95, 1.62, 2.32, 3.0 ):
+		C.paint( g[ 'whiteframe' ], x, x + 0.06, 0.16, 2.5, - 0.64 )
+	C.paint( c, 0, W, 2.94, H, 0.07 )
+	C.paint( c, 0, W, 0, 0.16, 0.07 )
+	C.paint( k( 'glassrail', '#b9cfcb', glass = 0.45 ), 0.3, 3.3, 0.16, 1.16, 0.0 )
+	C.paint( g[ 'steel' ], 0.28, 3.32, 1.16, 1.21, 0.03 )
+	for x in ( 0.3, 1.28, 2.28, 3.26 ):
+		C.paint( g[ 'steel' ], x, x + 0.035, 0.16, 1.2, 0.03 )
+
+
+def balcony_bands( col, rng ):
+
+	"""The West End's flats of the sixties: bands of white balcony right across, windows in their shade behind."""
+	c = k( 'tpaint', '#f6f5f1', pattern = 'render', tint = 1 )
+	if col in ( 'ground', 'entrance' ):
+		hole_wall( c, [ ( 0.4, 3.2, 0 if col == 'entrance' else 0.7, 2.5 ) ] )
+		frame( 0.4, 3.2, 0 if col == 'entrance' else 0.7, 2.5, g[ 'steel' ], g[ 'shopglass' ], 0.25, 0.06, 3 )
+		if col == 'entrance':
+			C.paint( c, 0.3, 3.3, 2.52, 2.8, 1.4 )
+		return
+	if col == 'upper2':
+		hole_wall( c, [ ( 0.5, 3.1, 0.95, 2.5 ) ] )
+		frame( 0.5, 3.1, 0.95, 2.5, g[ 'steel' ], g[ 'pane' ], 0.12, 0.05, 3 )
+		C.paint( c, 0, W, 2.95, H, 0.05 )
+		return
+	C.paint( g[ 'render' ], 0, W, 0, H, - 1.0 )
+	C.paint( g[ 'pane' ], 0.35, 2.75, 0.1, 2.5, - 0.98 )
+	for x in ( 0.35, 1.15, 1.95, 2.7 ):
+		C.paint( g[ 'steel' ], x, x + 0.05, 0.1, 2.5, - 0.94 )
+	C.paint( c, 0, W, 2.95, H, 0.05 )
+	C.paint( c, 0, W, 0, 1.08, 0.05 )
+	C.paint( g[ 'steel' ], 0, W, 1.14, 1.18, 0.05 )
+	C.paint( k( 'joint', '#8a867f', tint = 0.6 ), - 0.01, 0.01, 0, 1.08, 0.052 )
+	C.paint( c, - 0.1, 0.1, 0, H, - 0.1 )
+
+
 NEW = {
 	'haussmann': haussmann, 'mansard': mansard, 'shuttered': shuttered, 'ornate': ornate, 'terrace': terrace,
 	'georgian': lambda col, rng: terrace( col, rng, True ), 'tenement': tenement, 'deco': deco, 'loft': loft, 'japan_flats': japan_flats,
@@ -2010,6 +2066,7 @@ NEW = {
 	'mies': mies, 'piers_glass': piers_glass, 'ribbon': ribbon, 'white_brick': white_brick, 'granite': granite, 'brownstone': brownstone,
 	'cast_iron': cast_iron, 'prewar': prewar, 'gothic': gothic, 'eggcrate': eggcrate, 'rockefeller': rockefeller, 'theatre': theatre,
 	'victorian': victorian, 'edwardian': edwardian, 'marina': marina, 'sf_flats': sf_flats, 'sf_trim': sf_trim, 'paris_trim': paris_trim,
+	'point_tower': point_tower, 'balcony_bands': balcony_bands,
 }
 FOUR = [ 'ground', 'upper', 'upper2', 'entrance' ]
 COLUMNS = { style: list( FOUR ) for style in [ *ck.STYLES, *NEW ] }

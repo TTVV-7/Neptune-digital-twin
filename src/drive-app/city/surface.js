@@ -1,4 +1,5 @@
 import { BufferAttribute, DoubleSide } from 'three';
+import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 
 // City Drive's surfaces up close: weathering on walls (grime at the foot, rain streaks, faded
@@ -131,9 +132,11 @@ function patchHeroMaterial( material, glass ) {
 
 	}
 
+	// (Its road and its sidewalks: laid with what the street round them is, laid-streets.js.)
+	const laid = { Clinker: 'laidRoad', Flags: 'laidLook' }[ material.name ];
 	material.onBeforeCompile = shader => {
 
-		if ( ! glass ) Object.assign( shader.uniforms, litUniforms );
+		if ( ! glass ) Object.assign( shader.uniforms, litUniforms, laid ? laidUniforms : {} );
 		shader.vertexShader = shader.vertexShader
 			.replace( '#include <common>', `#include <common>
 attribute float above;
@@ -149,7 +152,7 @@ vWorldNormal = normalize( mat3( modelMatrix ) * objectNormal );` );
 varying float vAbove;
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-${ glass ? '' : LIT_PARS }${ SURFACE_GLSL }` )
+${ glass ? '' : LIT_PARS }${ laid ? LAID : '' }${ SURFACE_GLSL }` )
 			.replace( '#include <map_fragment>', glass ? `#include <map_fragment>
 vec3 roomLight;
 {
@@ -163,9 +166,12 @@ vec3 roomLight;
 	diffuseColor.rgb *= 0.15;
 }` : `#include <map_fragment>
 diffuseColor.rgb = applyWear( diffuseColor.rgb, vWorldPos, normalize( vWorldNormal ), vAbove, 0.0 );
+${ laid ? 'float laidPx = min( length( dFdx( vWorldPos.xz ) ), length( dFdy( vWorldPos.xz ) ) );' : '' }
 // (The block's own street, gold once it's driven.)
-if ( vAbove < 0.6 && vWorldNormal.y > 0.9 ) {
+if ( vAbove < 0.6 && ${ laid ? 'abs( vWorldNormal.y )' : 'vWorldNormal.y' } > 0.9 ) {
 	vec2 at = vWorldPos.xz;
+	${ laid ? `float kind = laidCount > 0 ? laidAt( at ) : 0.0;
+	if ( kind > 0.5 ) diffuseColor.rgb = ${ laid }( kind, at, laidPx );` : '' }
 	${ LIT_COLOUR }
 }` )
 			.replace( '#include <emissivemap_fragment>', glass ? `#include <emissivemap_fragment>
@@ -177,7 +183,7 @@ if ( vAbove < 0.6 && vWorldNormal.y > 0.9 ) {
 
 	};
 
-	material.customProgramCacheKey = () => `hero-${ glass ? 'glass' : 'wall' }`;
+	material.customProgramCacheKey = () => `hero-${ glass ? 'glass' : laid ?? 'wall' }`;
 	material.needsUpdate = true;
 
 }

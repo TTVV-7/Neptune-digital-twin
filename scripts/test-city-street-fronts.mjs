@@ -1,5 +1,5 @@
 // What stands out from New York's old street fronts (src/drive-app/city/street-fronts.js: stoops.js, fire-escapes.js,
-// cornices.js, canopies.js; laid out by front-walls.js): on the sidewalk's side of the kerb, on the right wall and in line with
+// cornices.js, front-canopies.js; laid out by front-walls.js): on the sidewalk's side of the kerb, on the right wall and in line with
 // the door and windows drawn there, clear of the houses beside, and nowhere but in the parts of the world that ask for it.
 // Run: npm run test:city-street-fronts
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { registerHooks } from 'node:module';
 registerHooks( { resolve: ( specifier, context, next ) => /\?(url|worker)$|\.(glb|webp|png|jpg|css)$/.test( specifier ) ? { url: 'data:text/javascript,export default ""', shortCircuit: true } : next( specifier, context ) } );
 const ctx = new Proxy( {}, { get: ( t, k ) => k in t ? t[ k ] : /ImageData$/.test( String( k ) ) ? ( ...at ) => ( { data: new Uint8ClampedArray( at.at( - 2 ) * at.at( - 1 ) * 4 ) } ) : k === 'measureText' ? () => ( { width: 10 } ) : /Gradient$/.test( String( k ) ) ? () => ( { addColorStop() {} } ) : () => {}, set: ( t, k, v ) => ( t[ k ] = v, true ) } );
 globalThis.document = { createElement: () => ( { getContext: () => ctx, style: {} } ), createElementNS: () => ( { addEventListener() {}, removeEventListener() {}, style: {} } ) };
-const { Matrix4, Vector3 } = await import( 'three' );
+const { Matrix4, Raycaster, Vector3 } = await import( 'three' );
 const { buildCity, roadGrid } = await import( '../src/drive-app/city/build.js' );
 const { buildingTest } = await import( '../src/drive-app/city/district.js' );
 const { whole } = await import( '../src/drive-app/city/slices.js' );
@@ -18,6 +18,7 @@ const { DOORS, ESCAPE_BAY, WALK_UP } = await import( '../src/drive-app/city/fron
 const { furnishSquare } = await import( '../src/drive-app/city/dress.js' );
 const { startSmash } = await import( '../src/drive-app/city/smash.js' );
 const { Group } = await import( 'three' );
+const { useFastRaycast } = await import( '../src/raycast.js' );
 
 // Three streets running east, each with a row either side of it: brownstones, walk-ups, and big apartment houses. The front walls
 // are 6 m back from the brownstones' kerb, 4 m from the others'. In dm; the ground falls 1 m in 50 toward the east.
@@ -199,6 +200,27 @@ test( 'the ground before the houses is paved, and grass and flower beds keep off
 	const f = doors[ 10 ], { e, n, heading } = f.front.door;
 	assert.ok( fronts.before( e + Math.sin( heading ), n + Math.cos( heading ) ) );
 	assert.ok( ! fronts.before( e - Math.sin( heading ) * 3, n - Math.cos( heading ) * 3 ) );
+
+} );
+
+test( 'the paving is there to stand on: a car, and what is set out on it', () => {
+
+	useFastRaycast( fronts.solid );
+	const ray = new Raycaster( new Vector3(), new Vector3( 0, - 1, 0 ) ), top = ( e, n ) => { ray.ray.origin.set( - e, 200, n ); return ray.intersectObject( fronts.solid, true )[ 0 ]?.point.y - built.heightAt( e, n ); };
+	let steps = 0;
+	for ( const f of doors.slice( 0, 60 ) ) {
+
+		const { e, n, heading } = f.front.door, x = Math.sin( heading ), y = Math.cos( heading ), on = [ e + x * 0.6, n + y * 0.6 ];
+		assert.ok( fronts.paved( ...on ) );
+		if ( top( ...on ) > 0.6 ) steps ++;
+		// (Beside the door, clear of its steps.)
+		const beside = [ on[ 0 ] + y * 2.2, on[ 1 ] - x * 2.2 ];
+		if ( fronts.paved( ...beside ) ) assert.ok( Math.abs( top( ...beside ) - 0.342 ) < 0.03, `${ top( ...beside ) } up` );
+		// (Nor out in the street.)
+		assert.ok( ! fronts.paved( e + x * 9, n + y * 9 ) );
+
+	}
+	assert.ok( steps > 10 );
 
 } );
 

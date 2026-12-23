@@ -1,13 +1,16 @@
 import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, MeshLambertMaterial, Vector3 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { paintedMaterial } from './bushes.js';
+import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
 import { CABINETS, NAME_SIGNS, kerbKit, nameSpot } from './kerb-kit.js';
 import { hasKerb } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { box, bush, drum, part } from './rooftops.js';
+import { characterOf } from './street-character.js';
 import { furnish, streetKit } from './street-things.js';
+import { buildTrolleyWires } from './trolley-wires.js';
 import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
@@ -17,7 +20,9 @@ import { goodsKit } from './york-goods.js';
 // - outside the shops: sandwich boards, and tables and chairs outside the cafés and restaurants;
 // - buskers: a player with an open case and an amp, and a few people stopped to listen;
 // - in the parks: picnic tables, flower beds, benches and bins, shrubs, people, and playgrounds
-//   (swings, a slide, a sandbox).
+//   (swings, a slide, a sandbox);
+// - in the cities with streets of their own kind (street-character.js): the canopies over the shops
+//   (canopies.js) and the trolleybus wires (trolley-wires.js).
 // All small models made here (the people and picnic tables are the street models), instanced a
 // square at a time and drawn only near. Where each goes is worked out from the city itself.
 
@@ -110,11 +115,12 @@ function makeKit() {
  * @param nearestStreet, nearestRoad build.js's roadIndex()s; roadsNear its roadGrid()
  * @param onWalk whether a spot's on a raised sidewalk; built whether it's in a building
  * @param shops make-shops.py's list
- * @param fronts a built place's shopfronts (shops.js): what stands before them and along the kerb is
+ * @param fronts the shopfronts (shops.js) of a built place, or of a city whose shopping streets are filled: what stands before them and along the kerb is
  *   street-things.js's, in place of the patios and boards here
+ * @param canopies buildShops()'s: where they are
  * @param net roadnet.js's streets (their stop signs)
  */
-export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null } = {} ) {
+export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad, roadsNear = () => false, onWalk = null, built = () => false, shops = [], skip = null, net = null, fronts = null, canopies = null } = {} ) {
 
 	const group = new Group();
 	group.name = 'streetlife';
@@ -225,7 +231,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	if ( fronts?.count ) furnish( { city, fronts, net, built, coats: COATS, put: ( name, e, n, heading, hex, size, lift ) => {
 
 		if ( skip?.( e, n ) ) return false;
-		copies[ name ].add( e, at( e, n ) + lift, n, heading, 0, size, size, size, hex );
+		copies[ name ].add( e, at( e, n ) + ( onWalk?.( e, n ) ? WALK_TOP : lift ), n, heading, 0, size, size, size, hex );
 		return true;
 
 	} } );
@@ -348,11 +354,19 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
+	const own = characterOf( city );
+	if ( own ) {
+
+		count.canopies = buildCanopies( canopies, group, squares, { hangs: ( e, n ) => roadsNear( e, n, 0 ) || built( e, n ) || !! skip?.( e, n ) } );
+		Object.assign( count, buildTrolleyWires( own.trolley, city.roads, at, group, squares, { clear: ( e, n ) => ! built( e, n ) && ! skip?.( e, n ) && ! roadsNear( e, n, 0.2 ) } ) );
+
+	}
+
 	return {
 		group, count, spots,
 		update( camera ) {
 
-			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < LIFE_TO + cell.half;
+			for ( const cell of squares ) cell.mesh.visible = Math.hypot( cell.x - camera.x, cell.z - camera.z ) < ( cell.range ?? LIFE_TO ) + cell.half;
 
 		},
 	};

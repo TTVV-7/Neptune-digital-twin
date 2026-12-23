@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshDepthMaterial, MeshLambertMaterial, Quaternion, RGBADepthPacking, Vector3 } from 'three';
 import { smashing } from './smash.js';
 
-// What the things on old street fronts are made with (stoops.js, fire-escapes.js, cornices.js, canopies.js): a
+// What the things on old street fronts are made with (stoops.js, fire-escapes.js, cornices.js, front-canopies.js): a
 // way to put a small shape together out of slabs and bars, the one material they all share, and copies of
 // them that are plainer further off.
 
