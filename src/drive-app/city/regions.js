@@ -446,10 +446,12 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	if ( made === 'shed' && r.sheds && kind === 'kiosk' ) return { style: made, colour: '#24473a', house: false, pitched: null };
 	if ( made === 'shed' && r.sheds && ( area < 90 || ! r.works ) ) { const style = pick( r.sheds, h >>> 3 ); return { style, colour: pick( r.paint[ style ] ?? r.paint[ '*' ], h >>> 5 ), house: false, pitched: null }; }
 	if ( made === 'shed' && area < 90 ) return { style: made, colour: null, house: false, pitched: null };
-	// (Flats look like flats and offices don't, where it's known which it is. Over a shop there can be either.)
-	const lived = /flats|^house_/, fit = list => { if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
+	// (Flats look like flats and offices don't, where it's known which it is. Over a shop there can be either.
+	// Past three floors none is a wooden house drawn out, nor has a house's roof.)
+	const lived = /flats|^house_/, tall = !! used && top > 12, fit = list => { if ( tall && list.some( name => ! /^house_/.test( name ) ) ) list = list.filter( name => ! /^house_/.test( name ) ); if ( ! used || /^shop_/.test( used ) ) return list; const own = list.filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); return own.length ? own : ( /^(home|flats)$/.test( used ) ? REGIONS[ region ].mid : r.shop ).filter( name => lived.test( name ) === /^(home|flats)$/.test( used ) ); };
 	if ( house ) { style = likely( r.house, share >>> 3 ); use = 'house'; }
-	else if ( used === 'works' && top < 18 && area > 150 ) style = r.works ? pick( r.works, h >>> 3 ) : 'industrial';
+	// (Among offices and shops it's a station or a depot under one, not a tin shed.)
+	else if ( used === 'works' && r.homes !== false && top < 18 && area > 150 ) style = r.works ? pick( r.works, h >>> 3 ) : 'industrial';
 	else if ( material === 'brick' && top < 60 ) style = likely( r.brick, share >>> 3 );
 	else if ( material === 'stone' && top < 60 ) style = likely( r.stone, share >>> 3 );
 	else if ( material === 'glass' ) style = likely( r.glass, h >>> 3 );
@@ -465,7 +467,7 @@ export function lookOf( region, { made, kind, subtype, material, top, area, h, r
 	const own = r.ownPaint || ! r.rows ? h : ( row + ( h % 5 === 0 ? h : 0 ) );
 	const roof = r.roof[ use ];
 	let pitched = null;
-	if ( roof && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
+	if ( roof && ! ( tall && ! house ) && ( share >>> 11 ) % 10 < roof[ 0 ] && ! /^(glass|tower|balcony|metal)/.test( style ) ) pitched = [ roof[ 1 ], roof[ 2 ], pick( roof[ 3 ], ( r.ownPaint ? h : share ) >>> 7 ) ];
 	if ( house && r.gables?.[ style ] && ( h >>> 11 ) % 10 < r.gables[ style ][ 0 ] ) pitched = [ 'gabled', r.gables[ style ][ 1 ], pick( ASPHALT, h >>> 7 ) ];
 	const sheen = ! house && top >= 14 && r.sheen?.[ style ];
 	return { style, colour: seen ?? colour ?? ( paints ? pick( paints, own >>> 5 ) : null ), house, pitched, ...sheen && { sheen: pick( sheen, h >>> 9 ) } };

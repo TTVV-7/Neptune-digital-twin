@@ -149,7 +149,12 @@ test( 'in Tokyo flats look like flats, offices don\'t, and a house is one whatev
 
 	}
 
+	const old = { low: [ 'tokyo_office', 'house_japan', 'house_japan' ], roof: { low: [ 10, 'hipped', 0.55, [ '#4d5257' ] ] } }, four = { made: 'plain', kind: '', area: 90, h: 5, local: old, record: { use: 'shop_home' } };
+	assert.deepEqual( styles( 'shop_home', { top: 17 }, old ), [ 'tokyo_office' ], 'no wooden house of five floors' );
+	assert.equal( lookOf( 'tokyo', { ...four, top: 17 } ).pitched, null );
+	assert.ok( lookOf( 'tokyo', { ...four, top: 9 } ).pitched );
 	assert.deepEqual( styles( 'home', { top: 8, area: 80 }, lit ), [ 'house_japan' ] );
 	assert.deepEqual( styles( 'works', { top: 9, area: 900 } ), [ 'industrial' ] );
+	assert.ok( ! styles( 'works', { top: 9, area: 900 }, { ...lit, homes: false } ).includes( 'industrial' ), 'a station in the middle of town is no tin shed' );
 
 } );
