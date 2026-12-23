@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, FrontSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, SRGBColorSpace, Vector3 } from 'three';
 import { Numbers } from './lists.js';
 import { whole } from './slices.js';
 import { HIGH, PLATFORM, SLAB, STAIR, TRACK } from './underground.js';
@@ -17,6 +17,8 @@ const PART = { road: 0, bed: 1, plain: 2, wall: 3, bore: 4, tile: 5, roof: 6, pl
 const KERB = 0.9;	// the walkway along each side of a road tunnel
 const THICK = 0.3;	// a cut's wall
 const RAIL_HALF = 2.35;
+// How the walls turn over into the roof: [ in from the wall, down from the roof ], as in a real one.
+const HAUNCH = { road: [ [ 0, 1.15 ], [ 0.4, 0.42 ], [ 1.25, 0 ] ], rail: [ [ 0, 1.7 ], [ 0.3, 0.75 ], [ 0.85, 0.2 ], [ 1.6, 0 ] ] };
 const LAMPS = { road: 12, path: 8, rail: 18, hall: 6, stair: 5 };
 const C = 16;
 const cellOf = ( x, y ) => ( Math.floor( x / C ) + 32768 ) * 65536 + Math.floor( y / C ) + 32768;
@@ -238,7 +240,8 @@ class Lining {
 }
 
 // ( day: how much daylight comes in at the mouths, 0 to 1; lamps: how bright its own are. )
-export const tunnelLight = { day: { value: 1 }, lamps: { value: 1 } };
+// car: where the ride's lamps are, aim: which way they shine, beam: how bright (0: out).
+export const tunnelLight = { day: { value: 1 }, lamps: { value: 1 }, car: { value: new Vector3() }, aim: { value: new Vector3( 0, 0, 1 ) }, beam: { value: 0 } };
 
 const linings = new Map();
 function liningMaterial( side = DoubleSide ) {
@@ -250,9 +253,12 @@ function liningMaterial( side = DoubleSide ) {
 
 		shader.uniforms.tunDay = tunnelLight.day;
 		shader.uniforms.tunLamps = tunnelLight.lamps;
+		shader.uniforms.tunCar = tunnelLight.car;
+		shader.uniforms.tunAim = tunnelLight.aim;
+		shader.uniforms.tunBeam = tunnelLight.beam;
 		shader.vertexShader = shader.vertexShader
-			.replace( '#include <common>', '#include <common>\nattribute vec3 tun;\nattribute vec2 part;\nvarying vec3 vTun;\nvarying vec2 vPart;\nvarying float vAway;' )
-			.replace( '#include <project_vertex>', '#include <project_vertex>\nvTun = tun;\nvPart = part;\nvAway = length( mvPosition.xyz );' );
+			.replace( '#include <common>', '#include <common>\nattribute vec3 tun;\nattribute vec2 part;\nvarying vec3 vTun;\nvarying vec2 vPart;\nvarying float vAway;\nvarying vec3 vSpot;' )
+			.replace( '#include <project_vertex>', '#include <project_vertex>\nvTun = tun;\nvPart = part;\nvAway = length( mvPosition.xyz );\nvSpot = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;' );
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', `#include <common>
 varying vec3 vTun;
@@ -260,6 +266,17 @@ varying vec2 vPart;
 varying float vAway;
 uniform float tunDay;
 uniform float tunLamps;
+varying vec3 vSpot;
+uniform vec3 tunCar;
+uniform vec3 tunAim;
+uniform float tunBeam;
+// The lamps as a shiny surface shows them: from a spot, a ray r off it up to the roof, \`rise\` m over
+// the spot, comes to it at ( along, across ); two rows of lamps there, \`row\` either side of the middle.
+// The further off, the more it's smeared.
+float tunShine( float along, float across, float row, float far2 ) {
+	float w = 0.3 + 0.05 * far2, l = 1.3 + 0.12 * far2, a = ( fract( along / 12.0 + 0.5 ) - 0.5 ) * 12.0, d = abs( across ) - row;
+	return exp( - d * d / ( w * w ) ) * min( 1.0, 0.3 / w + 0.15 ) * mix( exp( - a * a / ( l * l ) ), 0.3, clamp( far2 / 60.0, 0.0, 1.0 ) );
+}
 float tunHash( vec2 p ) { p = mod( p, 251.0 ); return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
 float tunNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -278,7 +295,9 @@ float tunAlong = vTun.x, tunSide = vTun.y, tunOwn = vPart.y;
 int tunPart = int( vPart.x + 0.5 );
 float grain = mix( tunNoise( vec2( tunAlong, tunSide ) * 23.0 ), 0.5, clamp( vAway / 30.0, 0.0, 1.0 ) ), stain = tunNoise( vec2( tunAlong * 0.35, tunSide * 0.8 ) );
 vec3 c = vec3( 0.5 );
-float every = 12.0, wash = 1.0, own = 0.0;
+float every = 12.0, wash = 1.0, own = 0.0, shine = 0.0, glint = 0.0;
+vec3 ray = vSpot - cameraPosition, eyeWay = ray / max( vAway, 0.01 );
+vec3 stepX = dFdx( vSpot ), stepY = dFdy( vSpot );
 if ( tunPart == ${ PART.road } ) {
 	// Asphalt, darker down the wheels' tracks; its lines: the edges, and down the middle.
 	float half1 = abs( tunOwn ), a = abs( tunSide );
@@ -291,6 +310,15 @@ if ( tunPart == ${ PART.road } ) {
 		if ( half1 >= 8.0 ) line = max( line, tunLine( ( a - 0.0 ) / 3.6 , 0.04 ) * step( 1.0, a ) * step( a, half1 - 1.5 ) * dash );
 	}
 	c = mix( c, paint, line * ( 0.65 + 0.3 * grain ) );
+	// Studs along both edges, that the headlights catch.
+	glint = step( abs( a - half1 + 0.62 ), 0.06 + 0.02 * step( 40.0, vAway ) ) * step( abs( fract( tunAlong / 6.0 ) - 0.5 ), 0.012 + vAway * 0.0002 );
+	// A polished road: the lamps overhead in it, long streaks toward you.
+	float ax = dFdx( tunAlong ), ay = dFdy( tunAlong ), sx = dFdx( tunSide ), sy = dFdy( tunSide ), turn = ax * sy - ay * sx;
+	if ( abs( turn ) > 1e-12 && ray.y < - 0.05 && vAway < 160.0 ) {
+		vec2 off = ray.xz * ( 5.0 / - ray.y ), wayA = normalize( ( stepX.xz * sy - stepY.xz * sx ) / turn ), wayS = normalize( ( stepY.xz * ax - stepX.xz * ay ) / turn );
+		float far2 = length( off );
+		shine = tunShine( tunAlong + dot( off, wayA ), tunSide + dot( off, wayS ), half1 > 3.0 ? half1 * 0.5 : 0.0, far2 ) * ( 0.05 + 0.75 * pow( 1.0 - abs( eyeWay.y ), 5.0 ) ) * ( 0.55 + 0.6 * stain ) * smoothstep( 160.0, 90.0, vAway );
+	}
 } else if ( tunPart == ${ PART.bed } ) {
 	// A railway's bed: concrete with its ties, dark with grease between the rails.
 	c = vec3( 0.2, 0.19, 0.175 ) * ( 0.75 + 0.5 * grain );
@@ -306,6 +334,22 @@ if ( tunPart == ${ PART.road } ) {
 	c = mix( c, vec3( 0.05, 0.18, 0.42 ), tunMark( tunSide, 3.06, 0.16 ) );
 	c *= 0.5 + 0.5 * smoothstep( 0.0, 1.3, tunSide + stain * 0.5 );
 	wash = 0.8 + 0.5 * smoothstep( 5.2, 1.0, tunSide );
+	// (Glazed: the lamps, faint, in the panels. tunOwn: the road's width.)
+	vec3 out1 = normalize( cross( stepX, stepY ) );
+	if ( dot( out1, eyeWay ) > 0.0 ) out1 = - out1;
+	vec3 off = reflect( eyeWay, out1 );
+	if ( panel > 0.5 && off.y > 0.02 && vAway < 90.0 ) {
+		float reach = ( 5.2 - tunSide ) / off.y, near = dot( off, out1 ) * reach, middle = abs( tunOwn ) * 0.5 + ${ KERB };
+		vec3 way = normalize( cross( out1, vec3( 0.0, 1.0, 0.0 ) ) );
+		float sense = sign( dot( stepX, way ) * dFdx( tunAlong ) + dot( stepY, way ) * dFdy( tunAlong ) );
+		shine = tunShine( tunAlong + dot( off, way ) * reach * sense, near - middle, abs( tunOwn ) > 6.0 ? abs( tunOwn ) * 0.25 : 0.0, reach ) * ( 0.06 + 0.6 * pow( 1.0 - abs( dot( eyeWay, out1 ) ), 4.0 ) ) * smoothstep( 90.0, 50.0, vAway );
+	}
+	// A way through to the next tunnel every 100 m: a green door in a lit frame.
+	if ( tunOwn > 0.0 ) {
+		float door = ( fract( tunAlong / 100.0 ) - 0.5 ) * 100.0, high2 = tunSide - 0.4;
+		float frame = step( abs( door ), 1.05 ) * step( high2, 2.45 ), leaf = step( abs( door ), 0.85 ) * step( high2, 2.2 );
+		if ( frame > 0.5 ) { c = mix( vec3( 0.1, 0.95, 0.45 ), vec3( 0.03, 0.24, 0.13 ) * ( 0.8 + 0.3 * stain ), leaf ); own = ( 1.0 - leaf ) * 0.7; c = mix( c, vec3( 0.6 ), leaf * step( abs( door - 0.6 ), 0.06 ) * step( abs( high2 - 1.0 ), 0.12 ) ); shine = 0.0; }
+	}
 } else if ( tunPart == ${ PART.bore } ) {
 	// A subway's bored rings, and the cables along them.
 	c = vec3( 0.27, 0.262, 0.245 ) * ( 0.72 + 0.42 * stain + 0.16 * grain );
@@ -313,6 +357,8 @@ if ( tunPart == ${ PART.road } ) {
 	c *= 1.0 - 0.75 * ( tunMark( tunSide, 1.9, 0.09 ) + tunMark( tunSide, 2.15, 0.07 ) + tunMark( tunSide, 2.35, 0.07 ) );
 	c *= 0.6 + 0.4 * smoothstep( 0.0, 1.0, tunSide );
 	every = 18.0; wash = 0.72;
+	// (tunOwn: the wall its lamps are on, or the one across from them: a bright patch round each.)
+	{ float a = ( fract( tunAlong / 18.0 + 0.5 ) - 0.5 ) * 18.0, u = tunSide - 3.0; wash += tunOwn > 0.5 ? 2.2 * exp( - ( a * a / 5.0 + u * u / 2.2 ) ) : 1.0 * exp( - ( a * a / 14.0 + u * u / 7.0 ) ); }
 } else if ( tunPart == ${ PART.tile } ) {
 	// Small white tiles, with a band of the line's colour.
 	c = vec3( 0.76, 0.765, 0.74 ) * ( 0.94 + 0.08 * tunHash( floor( vec2( tunAlong / 0.3 + floor( tunSide / 0.15 ) * 0.5, tunSide / 0.15 ) ) ) );
@@ -334,7 +380,7 @@ if ( tunPart == ${ PART.road } ) {
 	c = mix( c, vec3( 0.8, 0.52, 0.04 ), step( 0.25, tunSide ) * step( tunSide, 0.85 ) * ( 0.75 + 0.25 * step( 0.5, fract( tunAlong * 5.0 ) ) ) );
 	every = 6.0;
 } else if ( tunPart == ${ PART.lamp } ) {
-	c = tunOwn > 0.5 ? vec3( 1.0, 0.8, 0.5 ) : vec3( 1.0, 0.97, 0.9 );
+	c = tunOwn > 2.5 ? vec3( 1.0, 0.12, 0.06 ) : tunOwn > 1.5 ? vec3( 0.1, 1.0, 0.4 ) : tunOwn > 0.5 ? vec3( 1.0, 0.86, 0.62 ) : vec3( 1.0, 0.97, 0.9 );
 	own = 1.0;
 } else if ( tunPart == ${ PART.metal } ) {
 	c = vec3( 0.5, 0.51, 0.52 ) * ( 0.85 + 0.2 * stain ) * ( 0.7 + 0.3 * tunOwn );
@@ -348,7 +394,10 @@ if ( own < 0.5 ) {
 	float pool = mix( 0.5 + 0.5 * cos( 6.2831853 * tunAlong / every ), 0.5, clamp( far1 * 2.0, 0.0, 1.0 ) );
 	vec3 lampLight = ( every > 14.0 ? vec3( 0.74, 0.66, 0.52 ) * ( 0.32 + 0.6 * pool * pool ) : every > 7.0 ? vec3( 1.0, 0.9, 0.72 ) * ( 0.55 + 0.45 * pool ) : vec3( 0.98, 0.98, 0.94 ) * ( 0.82 + 0.22 * pool ) );
 	vec3 dayLight = vec3( 1.05, 1.1, 1.2 ) * tunDay * exp( - vTun.z / 13.0 );
-	c *= lampLight * tunLamps * wash + dayLight;
+	// The ride's own headlights: a warm patch on what's ahead of it.
+	vec3 toSpot = vSpot - tunCar;
+	float reach1 = length( toSpot ), beam = tunBeam * smoothstep( 0.72, 0.985, dot( toSpot / max( reach1, 0.01 ), tunAim ) ) * smoothstep( 0.6, 3.0, reach1 ) / ( 1.0 + reach1 * reach1 / 260.0 );
+	c = c * ( lampLight * tunLamps * wash * mix( 1.0, own + 1.0, own ) + dayLight + vec3( 1.25, 1.18, 1.0 ) * beam ) + shine * vec3( 1.0, 0.92, 0.76 ) * tunLamps + glint * vec3( 1.0, 0.75, 0.3 ) * ( 0.35 + 2.5 * beam );
 }
 c = mix( c, vec3( 0.085, 0.075, 0.06 ), 1.0 - exp( - vAway * vAway / 160000.0 ) );
 diffuseColor.rgb *= c;` );
@@ -417,6 +466,9 @@ class Signs {
 				pen.beginPath(); pen.moveTo( 90, y + 12 ); pen.lineTo( 116, y + 24 ); pen.lineTo( 90, y + 36 ); pen.fill();
 				pen.fillStyle = '#c62318'; pen.fillRect( 128, y, 128, H );
 				pen.fillStyle = '#fff'; pen.fillText( 'SOS', 192, y + H / 2 + 2 );
+				// (And a lane's green arrow, down, on black; plain black, its back.)
+				pen.fillStyle = '#07090a'; pen.fillRect( 256, y, 256, H );
+				pen.fillStyle = '#2cf07a'; pen.fillRect( 276, y + 7, 8, 18 ); pen.beginPath(); pen.moveTo( 264, y + 22 ); pen.lineTo( 296, y + 22 ); pen.lineTo( 280, y + 41 ); pen.fill();
 				return;
 
 			}
@@ -462,6 +514,8 @@ export function* tunnelParts( city, at = () => 0 ) {
 	if ( ! tubes.length ) return none;
 	depths( tubes );
 	const find = lookup( tubes ), street = onStreets( city ), openings = [], signs = new Signs();
+	// (And where there's a tunnel under a roof, for what of the buildings hangs into it: build.js's openUp.)
+	openings.insides = [];
 	// (Chunks of the insides, so what's out of view or far off isn't drawn.)
 	const chunks = new Map();
 	const chunk = p => {
@@ -490,13 +544,19 @@ export function* tunnelParts( city, at = () => 0 ) {
 
 		};
 		const tell = ( i, t, across ) => { const j = Math.min( n - 1, i + 1 ); return [ along[ i ] + ( along[ j ] - along[ i ] ) * t, across, out[ i ] + ( out[ j ] - out[ i ] ) * t ]; };
-		// A strip from ( off, up ) to ( off, up ) along part of a stretch.
-		const strip = ( into, i, t0, t1, o0, u0, o1, u1, v0, v1, part, extra ) => into.quad( spot( i, t0, o0, u0 ), spot( i, t1, o0, u0 ), spot( i, t1, o1, u1 ), spot( i, t0, o1, u1 ), tell( i, t0, v0 ), tell( i, t1, v0 ), tell( i, t1, v1 ), tell( i, t0, v1 ), part, extra );
+		// A strip from ( off, up ) to ( off, up ) along part of a stretch ( off: one number, or its two at the
+		// stretch's ends ).
+		const by = ( o, t ) => typeof o === 'number' ? o : o[ 0 ] + ( o[ 1 ] - o[ 0 ] ) * t;
+		const strip = ( into, i, t0, t1, o0, u0, o1, u1, v0, v1, part, extra ) => into.quad( spot( i, t0, by( o0, t0 ), u0 ), spot( i, t1, by( o0, t1 ), u0 ), spot( i, t1, by( o1, t1 ), u1 ), spot( i, t0, by( o1, t0 ), u1 ), tell( i, t0, v0 ), tell( i, t1, v0 ), tell( i, t1, v1 ), tell( i, t0, v1 ), part, extra );
 		const wallPart = kind === 'road' ? PART.wall : kind === 'rail' ? PART.bore : PART.tile;
 		const groundBy = ( i, t, off ) => { const p = spot( i, t, off, 0 ); return at( - p[ 0 ], p[ 2 ] ); };
 		// (The most ground there is over its floor along a stretch.)
 		const depthOf = i => Math.max( ...[ 0, 1 ].map( t => Math.max( groundBy( i, t, - half ), groundBy( i, t, 0 ), groundBy( i, t, half ) ) - points[ i + t ][ 2 ] ) );
-		const lanes = kind === 'road' ? ( oneWay( city, tube ) ? - 1 : 1 ) * tube.width / 2 : 0;
+		tube.oneway = kind === 'road' && oneWay( city, tube );
+		const lanes = kind === 'road' ? ( tube.oneway ? - 1 : 1 ) * tube.width / 2 : 0;
+
+		// (Where a station's tracks really run, point by point: a line bends, and its platforms' edges with it.)
+		if ( kind === 'hall' ) tube.runs = tracksThrough( tube, find );
 
 		for ( let i = 0; i < n - 1; i ++ ) {
 
@@ -538,7 +598,7 @@ export function* tunnelParts( city, at = () => 0 ) {
 				const flush = to => {
 
 					if ( ! run ) return;
-					const { t0, floor, ceiling } = run, wall = ( u0, u1 ) => { if ( over ) strip( solid, i, t0, to, s * half, u0, s * half, u1, u0, u1, wallPart, style ); else cutWall( t0, to, u0 ); };
+					const { t0, floor, ceiling } = run, wall = ( u0, u1 ) => { if ( over ) strip( solid, i, t0, to, s * half, u0, s * half, u1, u0, u1, wallPart, kind === 'road' ? s * tube.width : kind === 'rail' ? ( s > 0 ? 1 : 0 ) : style ); else cutWall( t0, to, u0 ); };
 					const cutWall = ( a, b, u0 ) => {
 
 						// (An open cut's: concrete up to the street and a parapet over it, seen from both sides.)
@@ -556,7 +616,19 @@ export function* tunnelParts( city, at = () => 0 ) {
 						cuts.quad( up( oa, ga - 0.6 ), up( ob, gb - 0.6 ), up( ob, tb ), up( oa, ta ), DARK, joint );
 
 					};
-					if ( floor === null ) wall( 0, high );
+					if ( floor === null ) {
+
+						wall( 0, high );
+						const turn = over && HAUNCH[ kind ];
+						// (From below only, as the roof: left to right as it's looked at.)
+						if ( turn ) for ( let k = 1; k < turn.length; k ++ ) {
+
+							const [ a, b ] = s > 0 ? [ turn[ k - 1 ], turn[ k ] ] : [ turn[ k ], turn[ k - 1 ] ];
+							strip( roof, i, t0, to, s * ( half - a[ 0 ] ), high - a[ 1 ], s * ( half - b[ 0 ] ), high - b[ 1 ], s * ( half - a[ 0 ] ), s * ( half - b[ 0 ] ), PART.roof, lamps );
+
+						}
+
+					}
 					else { if ( ceiling < high - 0.12 ) wall( ceiling, high ); if ( floor > 0.3 ) wall( 0, floor ); }
 					run = null;
 
@@ -581,14 +653,15 @@ export function* tunnelParts( city, at = () => 0 ) {
 			if ( over ) {
 
 				strip( roof, i, 0, 1, half, high, - half, high, half, - half, PART.roof, lamps );
-				const rows = kind === 'road' && tube.width > 6 ? [ - tube.width / 4, tube.width / 4 ] : kind === 'hall' ? [ - half + 1.6, half - 1.6 ] : kind === 'rail' ? [ half - 0.25 ] : [ 0 ];
+				if ( kind === 'road' || kind === 'path' ) openings.insides.push( { ring: [ [ 0, - half ], [ 1, - half ], [ 1, half ], [ 0, half ] ].map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } ), floor: Math.min( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ), top: Math.max( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ) + high } );
+				const rows = kind === 'road' && tube.width > 6 ? [ - tube.width / 4, tube.width / 4 ] : kind === 'hall' ? [ - half + 1.6, half - 1.6 ] : kind === 'rail' ? [ half - 0.12 ] : [ 0 ];
 				for ( let k = Math.ceil( along[ i ] / lamps - 1e-6 ); k * lamps < along[ i + 1 ]; k ++ ) {
 
 					const wide = kind === 'rail' ? 0.09 : 0.16, size = kind === 'rail' ? 0.4 : kind === 'road' ? 1.1 : kind === 'hall' ? 1.6 : 0.6;
 					const t = ( k * lamps - along[ i ] ) / long, t0 = Math.max( 0, t - size / long ), t1 = Math.min( 1, t + size / long );
 					for ( const o of rows ) {
 
-						if ( kind === 'rail' ) { strip( seen, i, t0, t1, o, 2.9, o, 3.1, 0, 1, PART.lamp, 1 ); continue; }
+						if ( kind === 'rail' ) { strip( seen, i, t0, t1, o, 2.88, o, 3.1, 0, 1, PART.lamp, 1 ); strip( seen, i, t0, t1, o, 3.1, half, 3.16, 0, 1, PART.metal, 0 ); continue; }
 						strip( seen, i, t0, t1, o - wide, high - 0.12, o + wide, high - 0.12, 0, 1, PART.lamp, kind === 'road' ? 1 : 0 );
 						for ( const e of [ - wide, wide ] ) strip( seen, i, t0, t1, o + e, high - 0.12, o + e, high, 0, 1, PART.metal, 0 );
 
@@ -602,8 +675,14 @@ export function* tunnelParts( city, at = () => 0 ) {
 				const deep = depthOf( i );
 				if ( deep > 0.12 ) {
 
-					const wide = half + ( deep > 0.4 ? THICK * 0.5 : 0 ), ring = [ [ 0, - wide ], [ 1, - wide ], [ 1, wide ], [ 0, wide ] ].map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } );
-					openings.push( { ring, floor: Math.min( points[ i ][ 2 ], points[ i + 1 ][ 2 ] ), top: points[ i ][ 2 ] + deep, deep } );
+					// (In steps, on a steep one: its own road lies on it, and is only left alone near its floor.)
+					const wide = half + ( deep > 0.4 ? THICK * 0.5 : 0 ), fall = points[ i + 1 ][ 2 ] - points[ i ][ 2 ], steps = Math.max( 1, Math.ceil( Math.abs( fall ) / 0.5 ) );
+					for ( let k = 0; k < steps; k ++ ) {
+
+					const ring = [ [ k, - wide ], [ k + 1, - wide ], [ k + 1, wide ], [ k, wide ] ].map( ( [ at, off ] ) => [ at / steps, off ] ).map( ( [ t, off ] ) => { const p = spot( i, t, off, 0 ); return [ - p[ 0 ], p[ 2 ] ]; } );
+					openings.push( { ring, floor: points[ i ][ 2 ] + Math.min( fall * k, fall * ( k + 1 ) ) / steps, top: points[ i ][ 2 ] + deep, deep } );
+
+					}
 
 				}
 
@@ -644,13 +723,22 @@ export function* tunnelParts( city, at = () => 0 ) {
 
 			const i = end ? n - 2 : 0, t = end, into = chunk( points[ i ] ).solid, k = end ? n - 1 : 0;
 			const face = ( o0, o1, u0, u1 ) => into.quad( spot( i, t, o0, u0 ), spot( i, t, o1, u0 ), spot( i, t, o1, u1 ), spot( i, t, o0, u1 ), [ o0, u0, out[ k ] ], [ o1, u0, out[ k ] ], [ o1, u1, out[ k ] ], [ o0, u1, out[ k ] ], kind === 'hall' ? PART.tile : PART.face, style );
-			if ( kind === 'hall' ) {
+			if ( kind === 'hall' || tube.capped[ end ] ) {
 
-				let from = - half;
-				for ( const track of tube.tracks ) { if ( track - RAIL_HALF > from + 0.02 ) face( from, track - RAIL_HALF, 0, high ); face( Math.max( from, track - RAIL_HALF ), track + RAIL_HALF, HIGH.rail, high ); from = track + RAIL_HALF; }
-				if ( from < half ) face( from, half, 0, high );
+				// (Never across another track: it goes on through, over it only.)
+				const q = points[ end ? n - 2 : 1 ], l = Math.hypot( points[ k ][ 0 ] - q[ 0 ], points[ k ][ 1 ] - q[ 1 ] ) || 1, ux = ( points[ k ][ 0 ] - q[ 0 ] ) / l * 0.15, uy = ( points[ k ][ 1 ] - q[ 1 ] ) / l * 0.15;
+				const bits = Math.ceil( half * 2 / 0.25 ), overAt = o => { const p = spot( k, 0, o, 0 ), to = find( - p[ 0 ] + ux, p[ 2 ] + uy, p[ 1 ] + 1.3, { not: tube, only: t => t.kind === 'rail' || t.kind === kind || kind !== 'hall' } ); return to ? Math.min( high, to.floor + to.tube.high - p[ 1 ] ) : 0; };
+				let from = - half, over = overAt( from + 0.1 );
+				for ( let b = 1; b <= bits; b ++ ) {
 
-			} else if ( tube.capped[ end ] ) face( - half, half, 0, high );
+					const o = - half + half * 2 * b / bits, next = b < bits ? overAt( o + half / bits ) : - 1;
+					if ( next >= 0 && next > 0 === over > 0 && Math.abs( next - over ) < 0.3 ) continue;
+					if ( over < high - 0.05 ) face( from, o, over, high );
+					from = o; over = next;
+
+				}
+
+			}
 			else if ( kind === 'stair' && ! end ) { /* (into the station) */ } else {
 
 				// Into a wider one: a face from its own wall out to the wider one's, each side.
@@ -742,12 +830,44 @@ function oneWay( city, { points: [ a, b ] } ) {
 
 }
 
+// How far off a station's middle each of its tracks is at each of its points: followed out from the
+// middle point, where they are as they were counted ( tube.tracks ).
+function tracksThrough( tube, find ) {
+
+	const { points, sides, half, tracks } = tube, n = points.length, runs = [], all = [], mid = n >> 1;
+	const at = i => {
+
+		const [ x, y, h ] = points[ i ], [ sx, sy ] = sides[ i ], found = [];
+		for ( let o = - half; o <= half; o += 0.5 ) {
+
+			const hit = find( x + sx * o, y + sy * o, h + 1, { only: t => t.kind === 'rail' } );
+			if ( ! hit ) continue;
+			const a = hit.tube.points[ hit.i ], b = hit.tube.points[ hit.i + 1 ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1;
+			const off = o - hit.off * ( - ( b[ 1 ] - a[ 1 ] ) / l * sx + ( b[ 0 ] - a[ 0 ] ) / l * sy );
+			if ( ! found.some( v => Math.abs( v - off ) < 0.4 ) ) found.push( off );
+
+		}
+
+		return all[ i ] = found;
+
+	};
+	const follow = ( was, i ) => { const found = at( i ); return was.map( v => found.reduce( ( best, o ) => Math.abs( o - v ) < Math.abs( best - v ) ? o : best, v + 1.6 ) ).map( ( o, j ) => Math.abs( o - was[ j ] ) < 1.5 ? o : was[ j ] ); };
+	runs[ mid ] = follow( tracks, mid );
+	for ( let i = mid + 1; i < n; i ++ ) runs[ i ] = follow( runs[ i - 1 ], i );
+	for ( let i = mid - 1; i >= 0; i -- ) runs[ i ] = follow( runs[ i + 1 ], i );
+	// (Two with no room for a platform between them are one to it, as wide as both.)
+	return runs.map( ( run, i ) => { const near = v => all[ i ].filter( o => Math.abs( o - v ) < TRACK * 2 ); return { lo: run.map( v => Math.min( v, ...near( v ) ) ), hi: run.map( v => Math.max( v, ...near( v ) ) ) }; } );
+
+}
+
 // A station's two platforms along stretch i of it: their tops, faces and, at both ends, a slope down
 // to the tracks (a car's way off them).
 const SLOPE = 7;
 function platforms( tube, i, strip, solid ) {
 
-	const { along, half, tracks } = tube, whole = along[ along.length - 1 ], long = along[ i + 1 ] - along[ i ];
+	const { along, half, runs } = tube, whole = along[ along.length - 1 ], long = along[ i + 1 ] - along[ i ], a0 = runs[ i ], a1 = runs[ i + 1 ], last = a0.lo.length - 1;
+	// (A track's edge j, `d` off its middle, at the stretch's two ends.)
+	const beside = ( j, d ) => [ a0, a1 ].map( run => ( d < 0 ? run.lo : run.hi )[ j ] + d );
 	const rise = d => PLATFORM * Math.max( 0, Math.min( 1, d / SLOPE, ( whole - d ) / SLOPE ) );
 	const cutsAt = [ 0, 1 ];
 	for ( const d of [ SLOPE, whole - SLOPE ] ) if ( d > along[ i ] + 0.05 && d < along[ i + 1 ] - 0.05 ) cutsAt.push( ( d - along[ i ] ) / long );
@@ -757,7 +877,8 @@ function platforms( tube, i, strip, solid ) {
 		const t0 = cutsAt[ k - 1 ], t1 = cutsAt[ k ], h0 = rise( along[ i ] + long * t0 ), h1 = rise( along[ i ] + long * t1 );
 		for ( const s of [ - 1, 1 ] ) {
 
-			const edge = s < 0 ? tracks[ 0 ] - TRACK : tracks[ tracks.length - 1 ] + TRACK, wide = half - Math.abs( edge );
+			const edge = beside( s < 0 ? 0 : last, s * TRACK ), wide = half - Math.max( ...edge.map( Math.abs ) );
+			if ( wide < 0.3 ) continue;
 			// (strip() lays a level strip: a slope's two ends are lifted here.)
 			strip( sloped( solid, h0, h1 ), i, t0, t1, edge, 0, s * half, 0, 0, wide, PART.platform, 0 );
 			strip( sloped( solid, h0, h1, true ), i, t0, t1, edge, - 0.02, edge, 0, 0, 0.9, PART.plain, 0 );
@@ -765,12 +886,12 @@ function platforms( tube, i, strip, solid ) {
 		}
 
 		// (And one between two tracks with room for it.)
-		for ( let j = 1; j < tracks.length; j ++ ) {
+		for ( let j = 1; j <= last; j ++ ) {
 
-			const a = tracks[ j - 1 ] + TRACK, b = tracks[ j ] - TRACK, middle = ( a + b ) / 2;
-			if ( b - a < 3 ) continue;
-			strip( sloped( solid, h0, h1 ), i, t0, t1, a, 0, middle, 0, 0, middle - a, PART.platform, 0 );
-			strip( sloped( solid, h0, h1 ), i, t0, t1, b, 0, middle, 0, 0, middle - a, PART.platform, 0 );
+			const a = beside( j - 1, TRACK ), b = beside( j, - TRACK ), middle = [ ( a[ 0 ] + b[ 0 ] ) / 2, ( a[ 1 ] + b[ 1 ] ) / 2 ], room = Math.min( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] );
+			if ( room < 3 ) continue;
+			strip( sloped( solid, h0, h1 ), i, t0, t1, a, 0, middle, 0, 0, room / 2, PART.platform, 0 );
+			strip( sloped( solid, h0, h1 ), i, t0, t1, b, 0, middle, 0, 0, room / 2, PART.platform, 0 );
 			for ( const edge of [ a, b ] ) strip( sloped( solid, h0, h1, true ), i, t0, t1, edge, - 0.02, edge, 0, 0, 0.9, PART.plain, 0 );
 
 		}
@@ -813,7 +934,41 @@ function fittings( tube, strip, spot, tell, chunk, signs, find ) {
 
 	}
 
+	if ( kind === 'rail' ) {
+
+		// (A signal every so often, green one way and red the other; and the rail that carries the current.)
+		for ( let d = 70; d < whole - 20; d += 170 ) {
+
+			const [ i, t ] = place( d );
+			if ( ! roofed[ i ] ) continue;
+			const p = spot( i, t, - half + 0.2, 2.4 );
+			if ( find( - p[ 0 ], p[ 2 ], p[ 1 ], { not: tube } ) ) continue;
+			const { seen } = chunk( points[ i ] ), len = 1 / ( along[ i + 1 ] - along[ i ] || 1 ), across = ( at, u0, u1, o0, o1, part, own ) => seen.quad( spot( i, at, o0, u0 ), spot( i, at, o1, u0 ), spot( i, at, o1, u1 ), spot( i, at, o0, u1 ), tell( i, at, 0 ), tell( i, at, 0 ), tell( i, at, 1 ), tell( i, at, 1 ), part, own );
+			for ( const w of [ - 0.1, 0.1 ] ) { across( t + w * len, 1.9, 2.8, - half + 0.02, - half + 0.36, PART.metal, - 1.6 ); across( t + w * 1.1 * len, w < 0 ? 2.42 : 2.06, w < 0 ? 2.64 : 2.28, - half + 0.08, - half + 0.3, PART.lamp, w < 0 ? 2 : 3 ); }
+
+		}
+
+		return;
+
+	}
+
 	if ( kind !== 'road' ) return;
+	// Over each lane, now and then, whether it's open: a green arrow down.
+	const oneway = tube.oneway, rows = tube.width > 6 ? [ - tube.width / 4, tube.width / 4 ] : [ 0 ];
+	for ( let d = 45; d < whole - 10; d += 120 ) {
+
+		const [ i, t ] = place( d );
+		if ( ! roofed[ i ] ) continue;
+		for ( const o of rows ) for ( const way of oneway ? [ 1 ] : rows.length > 1 ? [ o < 0 ? 1 : - 1 ] : [ 1, - 1 ] ) {
+
+			const w = 0.38 * way, y = high - 0.98, face = [ [ o + w, y ], [ o - w, y ], [ o - w, y + 0.76 ], [ o + w, y + 0.76 ] ].map( ( [ a, u ] ) => spot( i, t, a, u ) );
+			signs.quad( ...face, 0, 0.5, 0.594 );
+			signs.quad( face[ 1 ], face[ 0 ], face[ 3 ], face[ 2 ], 0, 0.62, 0.7 );
+
+		}
+
+	}
+
 	for ( let d = 25, k = 0; d < whole; d += 50, k ++ ) { board( d, k % 2 ? 1 : - 1, 2.1, 1.1, 0.41, 0, 0, 0.25 ); board( d + 3, k % 2 ? 1 : - 1, 1.4, 0.7, 0.26, 0, 0.25, 0.5 ); }
 	if ( whole < 220 ) return;
 	for ( let d = 60; d < whole - 40; d += 90 ) {
@@ -839,8 +994,9 @@ function zoneOf( find ) {
 
 		const hit = find( x, y, h );
 		if ( ! hit ) return null;
-		const { tube, i, t, floor, ceiling } = hit;
-		return { kind: tube.kind, name: tube.name, floor, ceiling, roofed: tube.roofed[ i ], out: tube.out[ i ] + ( tube.out[ i + 1 ] - tube.out[ i ] ) * t, half: tube.half };
+		const { tube, i, t, off, floor, ceiling } = hit, a = tube.points[ i ], b = tube.points[ i + 1 ], l = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ) || 1;
+		// ( off: m left of its middle; left: which way that is. )
+		return { kind: tube.kind, name: tube.name, floor, ceiling, off, left: [ - ( b[ 1 ] - a[ 1 ] ) / l, ( b[ 0 ] - a[ 0 ] ) / l ], roofed: tube.roofed[ i ], out: tube.out[ i ] + ( tube.out[ i + 1 ] - tube.out[ i ] ) * t, half: tube.half };
 
 	};
 
@@ -891,9 +1047,10 @@ function binned( openings, pad = 0 ) {
  * Cuts the openings out of a mesh that lies on the ground (the land, the sidewalks, a paved square),
  * exactly along their edges: every triangle over one is cut into the pieces outside it, whatever its
  * points carry worked out for the new corners.
+ * @param all only what has none of it higher than that
  * @param over how far over the opening's floor a triangle has to be to go (a ramp's own road stays)
  */
-export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat = false } = {} ) {
+export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat = false, all: whole = false } = {} ) {
 
 	const position = geometry.attributes.position;
 	if ( ! openings.length || ! position ) return 0;
@@ -920,7 +1077,7 @@ export function cutOpenings( geometry, openings, { over = - 5, above = 1.6, flat
 		ids[ 0 ] = i0; ids[ 1 ] = i1; ids[ 2 ] = i2; x[ 0 ] = xa; x[ 1 ] = xb; x[ 2 ] = xc; y[ 0 ] = ya; y[ 1 ] = yb; y[ 2 ] = yc;
 		near.clear();
 		for ( let cx = Math.floor( x0 / C ); cx <= Math.floor( x1 / C ); cx ++ ) for ( let cy = Math.floor( y0 / C ); cy <= Math.floor( y1 / C ); cy ++ ) for ( const o of cells.get( cellOf( cx * C + 1, cy * C + 1 ) ) ?? [] ) if ( o.box[ 0 ] < x1 && o.box[ 2 ] > x0 && o.box[ 1 ] < y1 && o.box[ 3 ] > y0 ) near.add( o );
-		const h = near.size ? ( position.getY( ids[ 0 ] ) + position.getY( ids[ 1 ] ) + position.getY( ids[ 2 ] ) ) / 3 : 0;
+		const ha = position.getY( ids[ 0 ] ), hb = position.getY( ids[ 1 ] ), hc = position.getY( ids[ 2 ] ), h = whole ? Math.max( ha, hb, hc ) : ( ha + hb + hc ) / 3;
 		if ( near.size && flat ) {
 
 			// (Only what lies on the ground: not a wall.)
