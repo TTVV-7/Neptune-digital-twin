@@ -28,7 +28,14 @@ export function plazaTest( city ) {
 
 	const plazas = ( city.street?.plazas ?? [] ).map( cornersOf ).map( ring => ( { ring, box: boxOf( ring ) } ) );
 	if ( ! plazas.length ) return null;
-	return ( e, n ) => plazas.some( ( { ring, box: [ x0, y0, x1, y1 ] } ) => e > x0 && e < x1 && n > y0 && n < y1 && within( ring, e, n ) );
+	const grid = new Map();
+	for ( const plaza of plazas ) for ( let x = Math.floor( plaza.box[ 0 ] / 50 ); x <= Math.floor( plaza.box[ 2 ] / 50 ); x ++ ) for ( let y = Math.floor( plaza.box[ 1 ] / 50 ); y <= Math.floor( plaza.box[ 3 ] / 50 ); y ++ ) {
+
+		const key = x * 65536 + y;
+		if ( grid.has( key ) ) grid.get( key ).push( plaza ); else grid.set( key, [ plaza ] );
+
+	}
+	return ( e, n ) => !! grid.get( Math.floor( e / 50 ) * 65536 + Math.floor( n / 50 ) )?.some( ( { ring, box: [ x0, y0, x1, y1 ] } ) => e > x0 && e < x1 && n > y0 && n < y1 && within( ring, e, n ) );
 
 }
 

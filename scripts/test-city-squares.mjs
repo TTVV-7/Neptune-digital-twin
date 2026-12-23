@@ -95,3 +95,13 @@ test( 'work in slices ends the same, breathes between, and stops when it\'s told
 	assert.equal( await slowly( parts(), { pause: async () => false } ), null );
 
 } );
+
+test( 'what the ground\'s made of has a name of its own, a square\'s paving too: other squares and the paving before the houses are given it by name', () => {
+
+	const parts = new Map(), city = { ...town(), graded: true, street: { plazas: [ [ 0, 80, 200, 250, 200, 250, 600, 80, 600 ] ] } };
+	buildCity( city, { bare: true } ).colliders.traverse( o => { const part = o.isMesh && ! Array.isArray( o.material ) && o.material.userData.part; if ( part ) parts.set( o.name, ( parts.get( o.name ) ?? new Set() ).add( part ) ); } );
+	assert.deepEqual( [ ...parts.get( 'plazas' ) ], [ 'plaza' ] );
+	assert.ok( ! parts.get( 'sidewalks' )?.has( 'plaza' ) );
+	assert.ok( [ ...parts.get( 'sidewalks' ) ].every( part => part.startsWith( 'walk-' ) ), [ ...parts.get( 'sidewalks' ) ].join() );
+
+} );

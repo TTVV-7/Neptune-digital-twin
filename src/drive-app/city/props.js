@@ -285,6 +285,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 			// The real street trees of a built place whose city lists them (street-records.js): where each stands, of its own kind, as tall as it is.
 			for ( let i = 0; i + 3 < city.trees.length; i += 4 ) {
 
+				if ( i % 160 === 156 ) yield;
 				const kind = TREES[ city.trees[ i + 2 ] ], drawn = kinds.foliage || kinds[ kind ] ? kind : 'maple';
 				kerb( ( e, n ) => put( drawn, ...boulevard( e, n ), random() * 6.28, city.trees[ i + 3 ] / 10 * ( 0.92 + random() * 0.16 ) / TALL[ drawn ] ) )( city.trees[ i ] / 4, city.trees[ i + 1 ] / 4 );
 
@@ -295,6 +296,7 @@ export function* propsParts( city, kinds, { at, roadsNear, nearestRoad, nearestS
 			// The real street trees: each where it stands, its kind and height.
 			for ( let i = 0; i + 3 < streetTrees.length; i += 4 ) {
 
+				if ( i % 160 === 156 ) yield;
 				const [ kind, tall ] = TREE[ streetTrees[ i + 2 ] ] ?? TREE[ 0 ];
 				// (A conifer on a street is kept under 20 m: the tallest of the real ones, 30 m and more,
 				// dwarf the street's buildings as the models' wide crowns draw them.)
