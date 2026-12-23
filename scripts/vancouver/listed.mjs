@@ -96,7 +96,7 @@ const ours = index( kept.filter( b => b[ 1 ] < 30 ) ), any = index( kept );
 // What's left of the city's own files, in its neighbourhood's look.
 const styles = made.styles.slice(), styleIndex = name => { let i = styles.indexOf( name ); if ( i < 0 ) i = styles.push( name ) - 1; return i; };
 const cos = Math.cos( lat * RAD ), project = ( la, lo ) => [ ( lo - lon ) * RAD * R * cos, ( la - lat ) * RAD * R ];
-const known = matchLooks( await realLooks( REGION, { south: lat - 0.05, north: lat + 0.05, west: lon - 0.08, east: lon + 0.08 }, looks, site ), [], project );
+const known = matchLooks( await realLooks( REGION, { south: lat - 0.05, north: lat + 0.05, west: lon - 0.08, east: lon + 0.08 }, looks, site ), () => [], project );
 const hash = ( x, y ) => { let h = Math.imul( Math.round( x ), 374761393 ) ^ Math.imul( Math.round( y ), 668265263 ); h = Math.imul( h ^ h >>> 13, 1274126177 ); return ( h ^ h >>> 16 ) >>> 0; };
 const old = city.styles;
 const dressed = ( [ ring, base, top, colour, style, roof, front = - 1, own ] ) => {

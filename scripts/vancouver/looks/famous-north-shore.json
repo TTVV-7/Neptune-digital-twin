@@ -26,5 +26,14 @@
 {"id": "north-local-1", "name": "White-framed glass tower on 13th Street", "at": [49.32029, -123.07514], "style": "tower_rails", "wall": "#eef0ec", "glass": "mint", "floor": 2.9, "bay": 3.2},
 {"id": "north-local-2", "name": "Its twin", "at": [49.32025, -123.07439], "style": "tower_rails", "wall": "#eef0ec", "glass": "mint", "floor": 2.9, "bay": 3.2},
 {"id": "north-seaspan", "name": "Seaspan's shipyard shed", "at": [49.30767, -123.07515], "style": "concrete_office", "wall": "#e4e2da", "glass": "clear", "floor": 27, "bay": 12},
-{"id": "west-kapilano-100", "name": "Kapilano 100", "at": [49.325346, -123.133589], "style": "mies", "wall": "#2b2c2e", "glass": "bronze", "floor": 3.7, "bay": 1.6}
+{"id": "west-kapilano-100", "name": "Kapilano 100", "at": [49.325346, -123.133589], "style": "mies", "wall": "#2b2c2e", "glass": "bronze", "floor": 3.7, "bay": 1.6},
+{"id": "west-park-royal-south", "name": "Park Royal South", "at": [49.325542, -123.137484], "style": "concrete_office", "wall": "#ddd6c8", "glass": "smoke", "floor": 6.2, "bay": 7},
+{"id": "west-park-royal-tower", "name": "Offices at Park Royal South", "at": [49.325232, -123.138294], "style": "ribbon", "wall": "#cfc8ba", "glass": "smoke", "floor": 3.6, "bay": 3.2},
+{"id": "west-park-royal-north", "name": "Park Royal North", "at": [49.328069, -123.137538], "style": "concrete_office", "wall": "#e3ddd0", "glass": "smoke", "floor": 6.0, "bay": 7},
+{"id": "west-park-royal-stores", "name": "Stores along Marine Drive at Park Royal", "at": [49.326617, -123.138709], "style": "shopfront", "wall": "#cbb79c", "glass": "smoke", "floor": 5.5, "bay": 6},
+{"id": "west-village-stone", "name": "The Village at Park Royal: stone shops", "at": [49.325835, -123.143283], "style": "brick_brown", "wall": "#8d6249", "glass": "smoke", "floor": 7.0, "bay": 6},
+{"id": "west-village-brick", "name": "The Village at Park Royal: brick shops", "at": [49.325254, -123.142978], "style": "brick_red", "wall": "#8a4438", "glass": "smoke", "floor": 5.6, "bay": 5},
+{"id": "west-village-boards", "name": "The Village at Park Royal: blue-roofed shops", "at": [49.325372, -123.143761], "style": "house_siding", "wall": "#8fa3ad", "glass": "smoke", "floor": 5.6, "bay": 5},
+{"id": "west-village-cream", "name": "The Village at Park Royal: cream shops", "at": [49.325867, -123.141899], "style": "stucco_apartments", "wall": "#d8c6a2", "glass": "smoke", "floor": 5.4, "bay": 5},
+{"id": "west-village-brick-2", "name": "The Village at Park Royal: brick shops by the crescent", "at": [49.325227, -123.14188], "style": "brick_red", "wall": "#93503f", "glass": "smoke", "floor": 6.8, "bay": 5}
 ]
