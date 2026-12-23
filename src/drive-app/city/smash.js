@@ -169,6 +169,17 @@ export const SMASH = {
 	'ny-pocha': [ 'Street-food tent', 80, 1.5, 0.04 ],
 	'ny-bunsik': [ 'Snack cart', 60, 1, 0.04 ],
 	'ny-dxbstop': [ 'Bus shelter', 70, 1.8, 0.1 ],
+	// Rio's, Toronto's, Mexico City's and Buenos Aires's (americas-kit.js).
+	'ny-coco': [ 'Coconut cart', 60, 1, 0.03 ],
+	'ny-banca': [ 'Newsstand', 90, 1.4, 0.07 ],
+	'ny-diarios': [ 'Newsstand', 90, 1.4, 0.07 ],
+	'ny-laranja': [ 'Litter bin', 20, 0.3, 0.01 ],
+	'ny-fradinhos': [ 'Bollards', 25, 1.2, 0.05 ],
+	'ny-puesto': [ 'Taco stand', 80, 1.3, 0.04 ],
+	'ny-bolero': [ 'Shoeshine chair', 60, 0.7, 0.03 ],
+	'ny-bolardos': [ 'Bollards', 25, 1.2, 0.05 ],
+	'ny-flores': [ 'Flower stall', 80, 1.2, 0.05 ],
+	'ny-anilla': [ 'Bike stand', 40, 0.7, 0.03 ],
 	// London's (london-kit.js).
 	'ny-redbox': [ 'Telephone box', 90, 0.55, 0.08 ],
 	'ny-redboxes': [ 'Telephone boxes', 140, 1.1, 0.12 ],
