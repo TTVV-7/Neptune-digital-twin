@@ -35,6 +35,7 @@ const SPOTS = {
 	lionsgatestart: { query: 'city=vancouver', start: 'Lions Gate' },
 	shipyards: { query: 'city=vancouver', start: 'Shipyards' },
 	ambleside: { query: 'city=vancouver', start: 'Ambleside' },
+	santamonica: { query: 'city=losangeles', start: 'Pier' },
 	timessquare: { query: 'place=40.75800,-73.98550&name=Times%20Square' },
 	empirestate: { query: 'place=40.74844,-73.98566&name=Empire%20State' },
 	flatiron: { query: 'place=40.74200,-73.98930&name=Flatiron' },

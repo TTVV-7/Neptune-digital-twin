@@ -177,7 +177,37 @@ export function streetField( roads, at ) {
 
 	};
 
-	return { segments, short, near, others, height, surface, edgeOf, listAt };
+	// Between a highway or slip road and what runs close beside it: { h: the height there, straight across from one's
+	// edge to the other's, so there's no step halfway; open: 0 where they all but touch, up to 1 where there's room for
+	// two banks down to the ground }. Null anywhere else.
+	const strip = ( x, y ) => {
+
+		const list = listAt( x, y ), off = [];
+		let a = null, b = null, highway = false;
+		for ( const o of list ) {
+
+			if ( o.deck ) continue;
+			const dx = x - o.ax, dy = y - o.ay, t = Math.min( o.long, Math.max( 0, dx * o.ux + dy * o.uy ) ), ox = dx - o.ux * t, oy = dy - o.uy * t;
+			const far = Math.sqrt( ox * ox + oy * oy ), e = far - o.half;
+			if ( e > WALK * 2 || far < 0.01 ) continue;
+			highway ||= !! o.highway;
+			const it = { s: o, e: Math.max( 0, e ), x: ox / far, y: oy / far };
+			off.push( it );
+			if ( ! a || it.e < a.e ) a = it;
+
+		}
+
+		if ( ! highway ) return null;
+		for ( const it of off ) if ( it.x * a.x + it.y * a.y < - 0.6 && ( ! b || it.e < b.e ) ) b = it;
+		if ( ! b || ! a.s.highway && ! b.s.highway ) return null;
+		const gap = a.e + b.e;
+		if ( gap >= WALK * 2 ) return null;
+		const ha = height( a.s, x, y ), hb = height( b.s, x, y );
+		return { h: gap < 0.01 ? Math.max( ha, hb ) : ( ha * b.e + hb * a.e ) / gap, open: Math.max( 0, ( gap - 2 ) / ( WALK * 2 - 2 ) ) };
+
+	};
+
+	return { segments, short, near, others, height, surface, edgeOf, listAt, strip };
 
 }
 
@@ -625,7 +655,7 @@ export function keep( ring, value, cut = null ) {
 export function buildPavement( { roads, size, crossings, field, built, land, at, walkMaterial, landMaterial, fill } ) {
 
 	const walks = new Sheet( [ [ 'uv', 2 ] ] ), verges = new Sheet( [ [ 'color', 3 ], [ 'splat', 4 ], [ 'lay', 3 ] ] );
-	const paved = pavedBy( built );
+	const paved = pavedBy( built, field ), highways = field.segments.some( s => s.highway );
 	const edge = size.map( v => v / 2 - 14 );
 
 	// The dips at crossings, by 16 m squares; and by street.
@@ -831,6 +861,8 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 			let clean = ! p.turn && c0 > ROUND + 0.4 && c1 > ROUND + 0.4 && b1 > 0.4 && ( b0 > 0.4 || b1 > WALK - 0.4 );
 			// (A dead end: its corners rounded by the grid.)
 			if ( end && inside && clean && b0 > 1 ) clean = false;
+			// (The narrow strip between a slip road and what runs beside it: the grid's, in one piece from edge to edge.)
+			if ( clean && highways && field.strip( kx, ky ) ) clean = false;
 			const now = { p, clean, walked: paved( s, kx, ky ) };
 			if ( last && ( ! last.clean || ! clean ) ) {
 
@@ -925,7 +957,13 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 		if ( ! walked ) {
 
 			const near = keep( ring, p => p[ 2 ] ), out = keep( near, p => WALK - p[ 2 ] );
-			if ( out.length > 2 ) verges.fan( out.map( ( [ x, y, e ] ) => { const t = Math.min( 1, Math.max( 0, ( e - 0.4 ) / ( WALK - 0.4 ) ) ); return verge( x, y, foot( x, y ) - 0.004 + ( at( x, y ) + 0.015 - foot( x, y ) ) * t, s, 0.95 * ( 1 - t ) ); } ) );
+			if ( out.length > 2 ) verges.fan( out.map( ( [ x, y, e ] ) => {
+
+				const between = highways ? field.strip( x, y ) : null, h = between ? between.h : foot( x, y );
+				const t = Math.min( 1, Math.max( 0, ( e - 0.4 ) / ( WALK - 0.4 ) ) ) * ( between ? between.open : 1 );
+				return verge( x, y, h - 0.004 + ( at( x, y ) + 0.015 - h ) * t, s, 0.95 * ( 1 - t ) );
+
+			} ) );
 			continue;
 
 		}
@@ -963,14 +1001,26 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 }
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
-// (Never a highway's: gravel and grass, whatever's built beside it.)
-const pavedBy = built => ( s, x, y ) => ! s.highway && s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 );
+// (Never a highway's: gravel and grass, whatever's built beside it. Nor on a street's side to a slip road running
+// along so near that there's no more than the sidewalk's width between them.)
+const pavedBy = ( built, field ) => {
+
+	const highways = field.segments.some( s => s.highway );
+	const between = ( s, x, y ) => highways && field.listAt( x, y ).some( o => o.highway && Math.abs( o.ux * s.ux + o.uy * s.uy ) > 0.8 && Math.max( 0, field.edgeOf( o, x, y ) ) + Math.max( 0, field.edgeOf( s, x, y ) ) < WALK + 1.6 );
+	return ( s, x, y ) => ! s.highway && s.half >= 2.95 && ( s.walks ? built.sample( built.lived, x, y ) > 0.5 : built.sample( built.town, x, y ) > 0.6 ) && ! between( s, x, y );
+
+};
 
 /** That test for a square shaped in the background (square-shapes.js), made when it's first asked. */
 export function pavementTest( roads, at, ground, { town, lived } ) {
 
 	let test = null;
-	return ( e, n ) => ( test ??= onPavement( streetField( roads, at ), pavedBy( { town, lived, ...samplerOf( ground ) } ) ) )( e, n );
+	return ( e, n ) => {
+
+		if ( ! test ) { const field = streetField( roads, at ); test = onPavement( field, pavedBy( { town, lived, ...samplerOf( ground ) }, field ) ); }
+		return test( e, n );
+
+	};
 
 }
 
