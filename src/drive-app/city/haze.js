@@ -18,6 +18,8 @@ arriving.clone = () => arriving;
 
 // How the haze closes: how much of what's at the fog's far distance is lost in it (1: all of it), and how many
 // times further off all of it is. With something standing past there (skyline.js), it's not all at once.
+// (0 for the first: clear air, as in a wonder's country (wonder-land.js). It thickens evenly with distance, a third of what's there
+// left at the fog's far distance times itself times the second: so the weather's fog still shuts it.)
 export const closing = new Vector2( 1, 1 );
 closing.clone = () => closing;
 
@@ -88,7 +90,7 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 #ifdef USE_FOG
 	#ifdef FOG_EXP2
 		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
-		float hazeReach = 1.0 / max( fogDensity, 1e-5 );
+		float hazeReach = 1.0 / max( fogDensity, 1e-5 ), fogFar = hazeReach;
 	#else
 		float fogFactor = ${ CLOSED( 'vFogDepth' ) };
 		float hazeReach = fogFar;
@@ -103,10 +105,10 @@ export function heightHaze( { sun, base = 0, falloff = 70, thickness = 0.75, war
 		float start = exp( - fromY );
 		float mean = abs( dy ) > 0.01 ? start * ( 1.0 - exp( - dy ) ) / dy : start;
 		float haze = 1.0 - exp( - ${ f( thickness ) } * dist / hazeReach * mean );
-		fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze );
+		fogFactor = closing.x > 0.0 ? 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - haze ) : 1.0 - exp( - dist / ( fogFar * fogFar * closing.y ) );
 		// Toward the sun the air glows warm (its light scattered forward); away from it, a little cooler.
 		${ AIR_COLOUR }
-		if ( arriving.w < 1.0 ) {
+		if ( arriving.w < 1.0 && closing.x > 0.0 ) {
 			vec2 within = abs( cameraPosition.xz + vFogRel.xz - arriving.xy );
 			if ( max( within.x, within.y ) < arriving.z ) {
 				vec3 before = mix( air * vec3( 0.5, 0.55, 0.47 ), air, smoothstep( - 0.01, 0.01, vFogRel.y / max( dist, 1e-3 ) ) );

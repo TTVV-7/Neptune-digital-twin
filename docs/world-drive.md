@@ -7686,6 +7686,25 @@ sheet. The browser's Back comes back to the galaxy view.
 - Counted as `city_card` (which city), and `city` `open` as any way into City Drive.
 - Tests: `npm run test:drive-city-cards`.
 
+## City Drive's wonders (since 2026-12-23)
+
+Five famous natural and ancient places made to look like themselves: the Grand Canyon, Niagara Falls,
+Yosemite Valley, the Pyramids of Giza and Machu Picchu. The list is `src/drive-app/city/wonders.js`: where
+each is, where its drives start (a pick within 1.5 km of a start begins there), its trees, and what's left out.
+
+- **The land** is each place's real heights and ground colours, 83 km across and finer in the middle,
+  made once into `drive/public/cities/wonders/<id>-*` (`-small` for phones). Heights are the open elevation
+  tiles the rest of City Drive uses; colours are measured from Copernicus Sentinel-2 satellite passes (open
+  licence, credited on the page) and only tint our own drawn ground. No photo is used as a texture.
+- **Drawn** by `wonder-land.js` out to the horizon, coloured by `wonder-ground.js`, which the driven squares
+  use too, so there's no seam. `wonder-sights.js` has the falling water and mist, `wonder-models.js` the
+  pyramids, the Sphinx, Machu Picchu's houses and terraces, `wonder-woods.js` the far forests (computers only).
+- **Redo or add one**: `scripts/wonders/places.json`, then `python3 scripts/wonders/bake.py <id>` (about a
+  minute and a half; `--more <id>` for the outlines alone). `mend.py` puts right what the free height map gets
+  wrong (Niagara's river levels, the pyramids' melted tops). A new one also needs a line in `ready-spots.js`
+  and `node scripts/make-skylines.mjs <id>`.
+- Tests: `npm run test:city-wonders`.
+
 ## Forgotten passwords
 
 A username's account whose owner forgets the password gets back in by email, by hand: World Drive
@@ -8340,7 +8359,7 @@ share), a day, as `metric:key`:
 | `city_from` | `ready`, `built`, `listed` | Where the city came from: a file made ahead ([Places ready ahead of time](#places-ready-ahead-of-time-since-2026-12-22)), the open map on the spot, or City Drive's own list |
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
-| `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
+| `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |
@@ -9066,10 +9085,33 @@ as below; the goals, ball model, sounds, points and ball cam were kept.
   rounded box for the hall, unioned with a rounded box for each goal), so the car, the ball and the
   camera all use the same surface and its normal (`inward`). It's level (Tom: "it should be flat"):
   its floor is put at the highest ground under it (`put` samples 17 × 21 heights), on a concrete
-  foundation down to the lowest. Its look: a dark floor with our own markings (halves tinted teal
-  ahead and amber behind, a halfway line, a middle circle, a box before each goal, a fine grid),
-  dark steel ramps, a lit band round the top of the ramps in each half's colour, and faint glass
-  walls and ceiling on a frame of lines.
+  foundation down to the lowest. Its look is "The ball hall's look" below.
+- **The ball hall's look** (since 2026-12-23; Tom: "you could do a lot better with those 3
+  minigames. Even just the graphics"; it was a near-black floor in an empty grey box): a floodlit
+  ice stadium, our own design. `ball-hall.js` draws it over the arena's own surfaces and decides
+  nothing about play. The ice is one shader: frost and skate cuts from one 512 px picture made in the
+  page, markings worked out (crisp however near), each half washed in its colour, and what it mirrors
+  worked out too (`lit`: where a ray off it meets the hall, and what's lit there: lamps, boards, the
+  goal's mouth, the ball), so there's no reflection pass. The cars' and the ball's shade are in it as
+  well (`shadeAt`), so they lie right on the bends and walls. Behind the glass are 15 rows of stands
+  (every other one of the upper rows' people left out on a phone), each person a cell of the crowd's
+  shader; they jump for a goal at their end, and half rise when the ball's near one or in the last ten
+  seconds (`cheer`, `tense`). Words run round on the boards at the foot of the glass, screens over the
+  goals show the score and clock, lamps hang on trusses under a glass roof with the stars over it, and
+  the glass lights up in a honeycomb where the ball or your car is close to it. Where the hall and a
+  goal's box meet, each cuts the other pixel by pixel (`inHall`, `inGoals`), so the join is clean. The
+  hall is 33 m wider all round than the arena (`HALL.out`), and so are its collider and Exit arena's
+  spot. `ball-gear.js` has the rest: the ball brighter, its seams lit in the colour of whoever touched
+  it last; the rival's car (the cyber muscle in amber, `scripts/pack-ceres-rival.mjs`: 29,000 of its
+  103,000 triangles, and its glass made plain, since real see-through glass has the whole view drawn
+  twice); the pads, all in three draws; and ice shaved up by sliding tyres. The tyres leave cuts in the
+  ice rather than tracks in Ceres's dust (`driver.arena.surface`). In a phone-size view it costs about
+  what the old hall did (5 % more time a frame in the test browser).
+- **Your goals are seen again** (`ball-replay.js`, 2026-12-23): 1.3 s after a goal of yours, the last
+  3 s before it at 0.8 speed from beside that goal, then the kickoff; a jump pressed in it skips it.
+  Not for the rival's goals, nor for a visitor asking for less motion. **The crowd's heard**
+  (`crowdSound` in `ball-fx.js`): a murmur that swells to a roar, at the ride's sound volume and off
+  with it.
 - **In and out** by buttons, never doors (Tom: "there should just be a button to exit"): the chip's
   **Exit arena** (or G) puts the car down outside beside a long side, facing away
   (`driver.moveBy`); outside on Ceres the chip shows how far the arena is and **Enter arena**, which

@@ -3,6 +3,7 @@ import { fetchAgain } from '../fetch-again.js';
 import { LAID, laidUniforms } from './laid-streets.js';
 import { LIT_COLOUR, LIT_GLOW, LIT_PARS, litUniforms } from './lit-road.js';
 import { flatGround } from './styles.js';
+import { WONDER, wonderLit, wonderUniforms } from './wonder-ground.js';
 
 // What the streets, sidewalks and open ground are made of, close up: asphalt's stones and the wear in
 // its wheel paths, sidewalks' slabs and kerbs, lawns, forest floors, rock and sand. All of them read one
@@ -118,7 +119,7 @@ float gBand( float off, float halfWide, float px ) {
 // Puts the ground's own code into a material: colour( ... ) sets diffuseColor.rgb, bump (the lean, world x
 // and z) and shine (what its roughness is multiplied by). street: one that keeps its gold once driven
 // (lit-road.js).
-function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {}, street = false } ) {
+function dressed( name, options, { attributes = '', vertex = '', pars = '', colour, uniforms = {}, street = false, after = null } ) {
 
 	const material = TOUCH ? new MeshLambertMaterial( { side: DoubleSide, ...options } ) : new MeshStandardMaterial( { side: DoubleSide, roughness: 0.95, metalness: 0, ...options } );
 	material.onBeforeCompile = shader => {
@@ -145,6 +146,7 @@ function dressed( name, options, { attributes = '', vertex = '', pars = '', colo
 	#ifndef GROUND_SMALL
 	normal = normalize( normal + ( viewMatrix * vec4( bump.x, 0.0, bump.y, 0.0 ) ).xyz );
 	#endif` );
+		after?.( shader );
 
 	};
 	material.customProgramCacheKey = () => `ground-${ name }`;
@@ -550,6 +552,50 @@ varying vec3 vSlope;`,
 		}
 		c /= max( total, 0.001 );
 		bump = lean / max( total, 0.001 );
+		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
+} );
+
+// The same in a wonder's country (wonders.js): coloured as that is, with stones, grit and what's fallen from the trees close to.
+export const wonderMaterial = () => dressed( 'land-wonder', { vertexColors: true }, {
+	uniforms: wonderUniforms,
+	after( shader ) {
+
+		wonderLit( shader );
+		shader.fragmentShader = shader.fragmentShader.replace( '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = wonderLean( normal, - vViewPosition, wonderRelief );' );
+
+	},
+	attributes: 'varying vec3 vSlope;', vertex: 'vSlope = normal;',
+	pars: `varying vec3 vSlope;
+vec2 wonderSees;
+float wonderRelief;
+${ WONDER }`,
+	colour: /* glsl */`
+		vec3 up = normalize( vSlope );
+		if ( up.y < 0.0 ) up = - up;
+		vec2 rise = vec2( dFdx( vGroundAt.y ), dFdy( vGroundAt.y ) );
+		float wet, wood;
+		vec3 c = wonderGround( at, vGroundAt.y, up, max( px, length( fwidth( vGroundAt ) ) * 0.4 ), wet, wood, wonderRelief );
+		wonderSees = wonderLight( wonderSpot( at ) );
+		float n2 = gNoise( at / 5.3 + 11.0 ), steep = smoothstep( 0.12, 0.3, 1.0 - up.y + ( n2 - 0.5 ) * 0.12 );
+		vec4 tile = wood > 0.5 ? G_TILE( at, 1.9, 3.0 ) : G_TILE( at, 1.15, 5.0 );
+		float k = 0.8;
+		if ( steep > 0.02 ) {
+			vec2 face = up.y > 0.62 ? at : abs( up.x ) > abs( up.z ) ? vec2( at.y, vGroundAt.y ) : vec2( at.x, vGroundAt.y );
+			vec2 fdx = up.y > 0.62 ? gdx : abs( up.x ) > abs( up.z ) ? vec2( gdx.y, rise.x ) : vec2( gdx.x, rise.x );
+			vec2 fdy = up.y > 0.62 ? gdy : abs( up.x ) > abs( up.z ) ? vec2( gdy.y, rise.y ) : vec2( gdy.x, rise.y );
+			vec4 stone = textureGrad( groundTiles, vec3( face / 5.3, 4.0 ), fdx / 5.3, fdy / 5.3 );
+			#ifndef GROUND_SMALL
+				vec4 broad = textureGrad( groundTiles, vec3( face.yx / 31.0 + 0.3, 4.0 ), fdx.yx / 31.0, fdy.yx / 31.0 );
+				stone.r += ( broad.r - 0.5 ) * 0.7;
+				stone.gb += ( broad.bg - 0.5 ) * 0.7;
+			#endif
+			tile = mix( tile, stone, steep );
+			k = mix( k, 0.45, steep );
+		}
+		tile = mix( tile, vec4( 0.5 ), wet );
+		c = gLit( c, tile, k, 0.15 );
+		bump = ( tile.gb - 0.5 ) * mix( 1.2, 0.8, steep );
+		shine = mix( 1.0, 0.25, wet );
 		diffuseColor.rgb = max( c, vec3( 0.004 ) ) * diffuse;`,
 } );
 

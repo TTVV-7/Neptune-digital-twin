@@ -546,6 +546,7 @@ export class Driver {
 		this.arena = null;
 		this.inArena = false;
 		this.arenaBoost = false;
+		this.arenaScrub = 0;
 		// Plane mode (plane.js), with the `plane` option.
 		this.aircraft = plane ? new PlaneMode( this ) : null;
 		this.canPlane = canPlane;
@@ -1641,6 +1642,8 @@ export class Driver {
 		_a.set( 0, 0, - 1 ).applyQuaternion( state.quaternion );
 		if ( Math.hypot( _a.x, _a.z ) > 0.2 ) this.heading = this.course = this.view = Math.atan2( - _a.x, _a.z ) * MathUtils.RAD2DEG;
 		this.arenaBoost = state.boosting;
+		// (How hard its tyres cut into the arena's ground, for its marks there.)
+		this.arenaScrub = state.scrub ?? 0;
 		// (Its boost tank's the arena's own, on the HUD's gauge.)
 		this.hud.setBoost?.( state.tank ?? null );
 		// (A trick's boost burst is the Driver's own: not here, nor carried out of the arena.)
@@ -1679,7 +1682,7 @@ export class Driver {
 		if ( this.firing ) this.cutBooster();
 		Object.assign( this, { boost: null, spaceTap: null, driftHop: false, pitch: 0, roll: 0, steer: 0, stuckTime: 0 } );
 		this.resetSurface();
-		this.liftTracks();
+		this.setUpTracks();
 
 	}
 
@@ -1688,6 +1691,8 @@ export class Driver {
 
 		this.inArena = false;
 		this.arenaBoost = false;
+		this.arenaScrub = 0;
+		this.setUpTracks();
 		this.hud.setBoost?.( this.booster ? this.gauge : null );
 		this.boost = null;
 		this.camera.up.set( 0, 1, 0 );
@@ -2000,7 +2005,8 @@ export class Driver {
 	// laid only while it slides (a drift, a spin, wheelspin), staying for good.
 	setUpTracks() {
 
-		const dust = this.surfaceOf?.() ?? null;
+		// (In the arena, its own ground's: the ball hall's ice.)
+		const dust = ( this.inArena ? this.arena.surface : null ) ?? this.surfaceOf?.() ?? null;
 		const frame = dust ? null : this.skidsOf?.() ?? null;
 		if ( frame !== null && this.skidFrame !== frame ) this.skidSurface = { trackLife: Infinity, skid: true };
 		this.skidFrame = frame;
@@ -2801,9 +2807,9 @@ export class Driver {
 		const soft = !! under?.soft;
 		const dusty = this.tracks && ! skids || under?.dust ? Math.max( this.sliding, this.drifting ? 1 : 0 ) : null;
 		// On the Earth's roads, how hard its tyres are scrubbing (0..1): a drift, a hit's spin, wheelspin.
-		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0, this.cityScrub() ) : 0;
+		const scrub = skids ? Math.max( this.drifting ? 1 : 0, Math.min( 1, Math.abs( this.spin ) / 2 ), this.wheelspin ?? 0, this.realistic ? this.overGrip ?? 0 : 0, this.cityScrub(), this.arenaScrub ) : 0;
 		// (Heard too: the tyres' squeal, World Drive's engine-sound.js.)
-		this.scrub = this.grounded && ! this.flying && ! this.air && ! this.floats && ! soft && ! under?.none ? scrub : 0;
+		this.scrub = this.grounded && ! this.inArena && ! this.flying && ! this.air && ! this.floats && ! soft && ! under?.none ? scrub : 0;
 		this.shadow?.update( this );
 		if ( this.tracks ) {
 

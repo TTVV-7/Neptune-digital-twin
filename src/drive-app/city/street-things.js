@@ -81,6 +81,7 @@ const TINT = { pillarbox: 0xc2201f, letterbox: 0xe8b818, firehydrant: 0xc0322a }
 // ( sign( kind, spot, stand ): puts a corner's name sign down with stand(), if there's a name for it; without one, it's only put down. )
 export function furnish( { city, put, fronts, net, built, coats, sign = ( kind, spot, stand ) => stand() } ) {
 
+	if ( city.calm ) return;
 	const { region } = fronts;
 	const europe = [ 'fr', 'it', 'es', 'de', 'eu' ].includes( region );
 	const york = hasKerb( city ), paris = KERBS[ city.region ]?.beside === 'paris', rules = york ? KERB.york : KERB[ KERBS[ city.region ]?.beside ] ?? KERB[ region ] ?? ( region === 'cn' || region === 'kr' ? KERB.jp : europe ? KERB.fr : KERB.any );

@@ -230,9 +230,11 @@ const HOUSE = /^(house_|terrace|brownstone|bay_gable)/, FLATS = /^(tenement|prew
  * gardens: the buildings' styles, where houses have gardens however close they stand; or null.
  * hard: rings (dm) of open ground that's paved whatever stands on it.
  */
-export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [] ) {
+export function builtUp( ground, buildings, landmarks = [], gardens = null, hard = [], roads = [], calm = false ) {
 
 	const { columns, rows, spacing, west, north } = ground, n = columns * rows;
+	// (Out in the country no street has a sidewalk, whatever stands by it.)
+	if ( calm ) { const none = new Float32Array( n ); return { town: none, lived: none, paving: none, ...samplerOf( ground ) }; }
 	const homes = gardens && new Float32Array( n ), flats = gardens && new Float32Array( n ), whole = gardens && new Float32Array( n );
 	let cover = new Float32Array( n );
 	const big = new Uint8Array( n );
