@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Mesh, MeshStandardMaterial, ShapeUtils, Vector2, Vector3 } from 'three';
+import { wonderOf } from './wonders.js';
 
 // What people built in the wonders' country (wonder-sights.js), shaped here from its measurements and the map's outlines:
 // Giza's pyramids, course by course, with the Sphinx and the tombs round them; Machu Picchu's houses and terraces.
@@ -266,6 +267,8 @@ function machuPicchu( { solid, group, at, heightAt, data } ) {
 	}
 	// The terraces: along each of the hill's contours a wall, uphill to its left, and level grass behind it.
 	const HIGH = 2.3, up = new Vector3( 0, 1, 0 );
+	// (None across a spot cut level for a car: it would stand on a wall, the camera behind another.)
+	const clear = wonderOf( 'machu-picchu' ).pads, apart = ( e, n, a, b ) => { const dx = b[ 0 ] - a[ 0 ], dy = b[ 1 ] - a[ 1 ], t = Math.min( 1, Math.max( 0, ( ( e - a[ 0 ] ) * dx + ( n - a[ 1 ] ) * dy ) / ( dx * dx + dy * dy || 1 ) ) ); return Math.hypot( a[ 0 ] + dx * t - e, a[ 1 ] + dy * t - n ); };
 	for ( const [ level, ...flat ] of data.terraces ?? [] ) {
 
 		const line = [];
@@ -274,6 +277,7 @@ function machuPicchu( { solid, group, at, heightAt, data } ) {
 		const y = level - data.level;
 		for ( let i = 0; i + 1 < line.length; i ++ ) {
 
+			if ( clear.some( ( [ e, n, reach ] ) => apart( e, n, line[ i ], line[ i + 1 ] ) < reach * 1.8 ) ) continue;
 			const own = hash( level, i ), c = tinted( GREY, 0.8 + 0.25 * own ), g = tinted( 0x71863e, 0.88 + 0.2 * hash( level, 3 ) );
 			const [ a, b ] = [ line[ i ], line[ i + 1 ] ], behind = ( p, o, d ) => [ p[ 0 ] + o[ 0 ] * d, p[ 1 ] + o[ 1 ] * d ];
 			const deep = p => { const [ q, o ] = p; for ( let d = 1.5; d < 9; d += 0.75 ) if ( heightAt( ...behind( q, o, d ) ) > y + HIGH ) return d + 0.6; return 5; };

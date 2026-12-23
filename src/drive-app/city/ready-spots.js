@@ -33,7 +33,7 @@ export const READY_SPOTS = [
 	{ id: 'niagara', lat: 43.0797, lon: - 79.0781 },
 	{ id: 'yosemite', lat: 37.74668, lon: - 119.58954 },
 	{ id: 'giza', lat: 29.9753, lon: 31.1388 },
-	{ id: 'machu-picchu', lat: - 13.1654, lon: - 72.54465 },
+	{ id: 'machu-picchu', lat: - 13.16534, lon: - 72.54465 },
 	// (The galaxy view's Vancouver card: city-cards.js.)
 	{ id: 'vancouver', lat: 49.2827, lon: - 123.1207 },
 ];

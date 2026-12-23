@@ -86,9 +86,9 @@ export const WONDERS = [
 			each: { park: 500, forest: 70, shrub: 60 }, forests: [], gap: 0, bare: 0.3, small: 0.8, under: 0.5, short: 0.75, stone: 0x9b978c,
 			ground: { yard: 0x6f8a3c, green: 0x6f8a3c, forest: 0x46582c, scrub: 0x687a3c, bare: 0x8a8468, rock: 0x8f8c82, dry: 0 },
 		},
-		starts: [ [ - 13.16540, - 72.54465, 347 ] ],
+		starts: [ [ - 13.16534, - 72.54465, 347 ] ],
 		views: [ [ 36, - 256, 0, 200, 60 ] ],
-		pads: [ [ 38, - 256, 16 ] ],
+		pads: [ [ 38, - 253, 19 ] ],
 		clears: [ [ - 190, - 205, 190, 190 ] ],
 	},
 ];
