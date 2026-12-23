@@ -2,6 +2,7 @@ import { hasFront, raiseFront } from './fronts.js';
 import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
+import { signsMaterial as miamiSigns } from './miami-signs.js';
 import { fetchAgain } from '../fetch-again.js';
 import { NIGHT } from './lighting.js';
 import { pullIn, REGIONS, TIN } from './regions.js';
@@ -386,7 +387,7 @@ export function groundHeight( ground, east, north ) {
 const plainOf = color => new MeshLambertMaterial( { color, side: DoubleSide } );
 const MATERIALS = {
 	land: look => landMaterial( look?.ground?.dry ), road: roadMaterial, path: pathMaterial, deck: () => plainOf( 0x9a9c9e ), 'deck-walk': () => plainOf( 0xa9a59a ),
-	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial,
+	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns,
 };
 MATERIALS.plaza = plazaMaterial;
 for ( const k of [ 1, 2, 3 ] ) MATERIALS[ `laid-${ k }` ] = () => laidMaterial( k );
@@ -2336,7 +2337,7 @@ function buildBuildings( city, colliders, at, exclude, { parkades = [], wet = nu
 	colliders.add( Object.assign( plain.mesh( facadeMat ), { name: 'parapets' } ) );
 	// (Railings and fire escapes: only looked at, never run into.)
 	if ( iron.position.length ) group.add( Object.assign( iron.mesh( materialOf( 'iron' ) ), { name: 'ironwork' } ) );
-	if ( signs.position.length ) group.add( Object.assign( signs.mesh( materialOf( 'tokyo-signs' ) ), { name: 'tokyo signs' } ) );
+	if ( signs.position.length ) { const sheet = part?.sheet ?? 'tokyo-signs'; group.add( Object.assign( signs.mesh( materialOf( sheet ) ), { name: sheet.replace( '-', ' ' ) } ) ); }
 	colliders.add( Object.assign( roofs.mesh( materialOf( 'roof' ) ), { name: 'roofs' } ) );
 	return footprints;
 

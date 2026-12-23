@@ -110,6 +110,25 @@ export function placeLook( lat, lon, raised = 0, dry = 0 ) {
 		],
 		ground: { yard: 0x8f927a, green: 0x6f9a4c, dry: 0.12 },
 	};
+	// Miami: royal palms down its avenues and coconut palms along the sea, figs and live oaks between; banyans in Coconut Grove and Coral Gables.
+	if ( regionAt( lat, lon ) === 'miami' ) return {
+		name: 'Miami',
+		street: [ [ 'royal', 0.34 ], [ 'coconut', 0.22 ], [ 'oak', 0.24 ], [ 'maple', 0.14 ], [ 'jacaranda', 0.06 ] ],
+		park: [ [ 'coconut', 0.4 ], [ 'royal', 0.2 ], [ 'oak', 0.2 ], [ 'banyan', 0.1 ], [ 'umbrella', 0.1 ] ],
+		forest: [ [ 'oak', 0.5 ], [ 'coconut', 0.2 ], [ 'banyan', 0.1 ], [ 'maple', 0.2 ] ],
+		each: { park: 260, forest: 110, shrub: 60 }, forests: [], gap: 13, bare: 0.25, under: 0.25,
+		avenues: [
+			// (Ocean Drive and Lummus Park: coconuts. Biscayne Boulevard, Brickell Avenue, Lincoln Road and Collins: royals.)
+			{ line: [ 25.7690, - 80.1322, 25.7865, - 80.1296 ], reach: 70, street: [ [ 'coconut', 0.85 ], [ 'royal', 0.15 ] ] },
+			{ line: [ 25.7735, - 80.1877, 25.7900, - 80.1880, 25.8160, - 80.1880 ], reach: 30, street: [ [ 'royal', 0.9 ], [ 'oak', 0.1 ] ] },
+			{ line: [ 25.7690, - 80.1893, 25.7600, - 80.1925, 25.7510, - 80.2030 ], reach: 26, street: [ [ 'royal', 0.6 ], [ 'oak', 0.3 ], [ 'banyan', 0.1 ] ] },
+			{ line: [ 25.7908, - 80.1420, 25.7908, - 80.1290 ], reach: 24, street: [ [ 'royal', 0.6 ], [ 'coconut', 0.4 ] ] },
+			{ line: [ 25.7690, - 80.1340, 25.7950, - 80.1290, 25.8300, - 80.1210 ], reach: 22, street: [ [ 'coconut', 0.6 ], [ 'royal', 0.4 ] ] },
+			{ line: [ 25.7500, - 80.2110, 25.7300, - 80.2370, 25.7160, - 80.2540 ], reach: 60, street: [ [ 'banyan', 0.5 ], [ 'oak', 0.3 ], [ 'royal', 0.2 ] ] },
+			{ line: [ 25.7490, - 80.2850, 25.7490, - 80.2550 ], reach: 30, street: [ [ 'banyan', 0.7 ], [ 'oak', 0.3 ] ] },
+		],
+		ground: { yard: 0x86a052, green: 0x6fa54a, dry: 0.12 },
+	};
 	// (Round the Mediterranean its own trees: planes along the streets, stone pines, cypresses, olives.)
 	const olives = lat > 30 && lon > - 10 && lon < 37;
 	if ( drySummer && ! high ) return {

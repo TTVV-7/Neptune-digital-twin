@@ -240,7 +240,17 @@ export const REGIONS = {
 		offices: [ 'glass_fins', 'glass_banded', 'concrete_office', 'glass_blue', 'tokyo_office' ], towers: [ 'japan_flats', 'japan_flats', 'glass_fins', 'japan_flats' ], mid: [ 'japan_flats', 'tokyo_office', 'japan_flats', 'concrete_office', 'japan_flats' ], low: [ 'japan_flats', 'japan_flats', 'tokyo_office', 'japan_flats' ],
 		shop: [ 'tokyo_office', 'tokyo_office', 'japan_flats' ], house: [ 'house_japan' ], brick: [ 'japan_flats' ], stone: [ 'concrete_office' ], glass: [ 'glass_fins', 'glass_banded', 'glass_blue' ],
 		paint: { japan_flats: [ '#e8e3d9', '#d9cdb8', '#a9745c', '#dcdad4', '#bfae98', '#928c86', '#f0ede5', '#9c8574', '#e3d6c3', '#c7c4be', '#8a5a48', '#efe9dc' ], tokyo_office: [ '#dedbd5', '#c9cbca', '#bdb4a7', '#ebe8e2', '#93979a', '#ab9f90', '#7d6a5e', '#e2ddd0', '#6e7377', '#d2cfc8' ], house_japan: [ '#ece6da', '#d9cfbd', '#c9c6be', '#b8a892', '#e3dccd', '#a39a8c', '#8a8580', '#f0ede6', '#6f665e' ], '*': [ '#d6d4cf', '#c8c6c1', '#e0ddd6' ] },
-		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 7.6, broad: 1.55, pools: 900, ramps: false, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
+		accents: SIGNS, roof: { house: [ 7, 'hipped', 0.5, [ '#5a6068', '#4d5257', '#6a6d70', '#55606c', '#7a5444', '#66686a' ] ] }, typical: 7.6, broad: 1.55, pools: 900, signs: true, inTown: true, without: [ 'metal_panel' ], also: [ 'tokyo_trim', 'piers_glass' ], fronts: [ 'japan_flats', 'tokyo_office' ],
+	},
+	// Miami, its beaches and its nearest suburbs: hotels of the thirties in ice-cream colours, white towers of balconies along the water,
+	// warehouses covered in murals, small stucco houses under white or clay tiles. What stands where: scripts/miami/hoods.mjs. (`sheet`: whose signs its fronts wear.)
+	miami: {
+		offices: [ 'glass_fins', 'glass_blue', 'glass_banded', 'concrete_office' ], towers: [ 'miami_condo', 'miami_condo', 'miami_condo', 'glass_fins' ], mid: [ 'miami_condo', 'stucco_apartments', 'south_beach', 'concrete_office' ],
+		low: [ 'stucco_apartments', 'south_beach', 'stucco_apartments' ], shop: [ 'south_beach', 'pale', 'shopfront' ], house: [ 'house_stucco' ], brick: [ 'stucco_apartments' ], stone: [ 'heritage_stone' ], glass: [ 'glass_fins', 'glass_blue', 'glass_banded' ],
+		paint: { south_beach: [ '#f6f0e2', '#f5d9cc', '#cfe6dc', '#f3e6b8', '#f8f4ec', '#f0c9b6', '#d3e2ea', '#f4efe6', '#e9d6e0', '#f7e2c4' ], miami_condo: [ '#f7f6f2', '#f2efe8', '#f7f6f2', '#ebe6db', '#e4e6e6' ], stucco_apartments: [ '#f3ead6', '#f0d8c2', '#dce8e0', '#f6f2ea', '#efe0b8', '#e8cdb9', '#d8e2e6' ],
+			house_stucco: [ '#f7f3ea', '#f1dfc2', '#f3cfb8', '#dcebe2', '#f4e7b4', '#efeae0', '#d5e4ea', '#ecc9b8', '#f8f6f1', '#e6dcc8' ], industrial: [ '#ecebe6', '#d9dcdc', '#e5d9c4', '#cfd6d6' ], '*': [ '#f4f0e6', '#ece4d4', '#f0dcc6' ] },
+		accents: [ '#2f7f8c', '#e9e7e0', '#d9759a', '#3a5a78', '#e58a5a', '#4fb3ad', '#f4f1ea', '#7a4a38' ], roof: { house: [ 9, 'hipped', 0.36, [ '#e9e6de', '#d9d4c8', '#c98a68', '#b9704f', '#f0eee8', '#cbbfae', '#a86a4c' ] ], low: [ 1, 'skirt', 0.4, CLAY ] }, garages: 0.7, typical: 5.5,
+		signs: true, sheet: 'miami-signs', without: [ 'metal_panel' ], also: [ 'miami_trim' ], fronts: [ 'south_beach', 'miami_condo', 'industrial' ],
 	},
 	// Mexico to Brazil and Peru, the Caribbean: painted plaster, clay tiles and flat roofs, bare brick.
 	latin: {
@@ -289,6 +299,8 @@ const CITIES = [
 	[ 'northwest', [ [ 49.2, - 123.0, 60 ], [ 47.6, - 122.3, 45 ], [ 48.43, - 123.37, 15 ] ] ],
 	// (Tokyo's middle, out to Setagaya, Ikebukuro and the bay.)
 	[ 'tokyo', [ [ 35.685, 139.745, 14 ] ] ],
+	// (Miami and Miami Beach, out to Coral Gables, Key Biscayne and Hialeah.)
+	[ 'miami', [ [ 25.785, - 80.205, 15 ] ] ],
 ];
 
 // Boxes of [ south, north, west, east ], the first that holds the spot; `under` a line drawn between

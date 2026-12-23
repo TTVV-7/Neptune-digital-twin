@@ -1148,8 +1148,7 @@
 139.765309
 ],
 "style": "concrete_office",
-"wall": "#8a7566",
-"height": 12
+"wall": "#8a7566"
 },
 {
 "id": "1ee8d52a-13af-4e20-8d44-cd2dc7d1f013",
@@ -1159,8 +1158,7 @@
 139.765377
 ],
 "style": "concrete_office",
-"wall": "#8a7566",
-"height": 12
+"wall": "#8a7566"
 },
 {
 "id": "c41f72f3-b873-486e-9de4-df04b3cfe94d",
@@ -1169,7 +1167,6 @@
 35.680659,
 139.764703
 ],
-"style": "glass_banded",
-"height": 5
+"style": "glass_banded"
 }
 ]

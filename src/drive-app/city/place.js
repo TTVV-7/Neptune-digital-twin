@@ -1310,8 +1310,6 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		const tunnel = flags ? flags.tunnel : share( p.road_flags, 'is_tunnel' ) > 0.5;
 		// A bridge (most of its length flagged so): on a deck at heights worked out once the ground's
 		// final, with points every 20 m so a long span can rise and fall.
-		// (Down to a garage under a building: where the ground's hardly over the sea, its ramp would be full of it.)
-		if ( tunnel && kind === 'service' && part_?.ramps === false ) continue;
 		const bridge = flags ? flags.bridge && ! flags.tunnel : share( p.road_flags, 'is_bridge' ) > 0.3;
 		if ( plazas.length && ( kind === 'pedestrian' || path ) && onPlaza( line ) ) continue;
 		// (A sidewalk or a crossing mapped as its own line: the street already brings its own.)
@@ -1876,7 +1874,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		}
 
 		const plan = planUnderground( {
-			tunnels, stations, buildings, ground: lie, wet, inside: read14,
+			tunnels, stations, buildings, ground: lie, wet, inside: read14, square: ( x, y ) => icons.some( icon => icon.flat && Math.hypot( x - icon.e, y - icon.n ) < icon.reach + 60 ),
 			streets: net.map( way => ( { ...way, raised: way.raised ? ( x, y ) => { let d = Infinity, h = 0; way.raised.line.forEach( ( [ px, py ], i ) => { const v = Math.hypot( px - x, py - y ); if ( v < d ) { d = v; h = way.raised.y[ i ]; } } ); return h - lie( x, y ); } : null } ) ),
 		} );
 		counts.under = plan.count;

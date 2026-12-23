@@ -15,25 +15,27 @@ const PALE = [ 6 / 16 + 0.004, 1 - 0.01 ];
 export const BOX = [ PALE, PALE, PALE, PALE ];
 
 let material = null;
-// (In the worker that shapes a square there's nothing to draw: only the material's name goes to the page.)
-export function signsMaterial() {
+export const signsMaterial = () => material ??= sheetMaterial( 'tokyo-signs', '0.3 + signDark * 1.05' );
 
-	if ( material ) return material;
-	material = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
-	if ( typeof document === 'undefined' ) return material;
-	const map = new TextureLoader().load( `/cities/kit/tokyo-signs${ TOUCH ? '-small' : '' }.webp` );
+// A material for a city's sheet of signs, /cities/kit/<name>.webp. `glow`: how much of its own colour it gives off, in GLSL.
+// (In the worker that shapes a square there's nothing to draw: only the material's name goes to the page.)
+export function sheetMaterial( name, glow ) {
+
+	const made = new MeshLambertMaterial( { vertexColors: true, side: DoubleSide } );
+	if ( typeof document === 'undefined' ) return made;
+	const map = new TextureLoader().load( `/cities/kit/${ name }${ TOUCH ? '-small' : '' }.webp` );
 	map.colorSpace = SRGBColorSpace;
 	map.anisotropy = TOUCH ? 2 : 8;
-	material.map = map;
-	material.onBeforeCompile = shader => {
+	made.map = map;
+	made.onBeforeCompile = shader => {
 
 		shader.uniforms.signDark = NIGHT;
 		shader.fragmentShader = shader.fragmentShader
 			.replace( '#include <common>', '#include <common>\nuniform float signDark;' )
-			.replace( '#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ( 0.3 + signDark * 1.05 );' );
+			.replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ( ${ glow } );` );
 
 	};
-	material.customProgramCacheKey = () => 'tokyo-signs';
-	return material;
+	made.customProgramCacheKey = () => name;
+	return made;
 
 }
