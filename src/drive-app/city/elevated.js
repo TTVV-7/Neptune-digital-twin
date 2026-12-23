@@ -16,6 +16,7 @@ import { GUIDEWAYS, guidewayParts, bricked } from './guideway.js';
 // The trains on them are metro.js's.
 
 const STEP = 5, BAY = 3;	// m between a track's points, and points to a bay
+const OVER = 6.6, CROSSED = 45, FALL = 0.06;	// the rails over a street they cross on their way down, how long a crossing may be (m), and how steeply they go on down
 const CLEAR = 7.4, STOREY = 4.8;	// the rails over the street (m), and each storey more
 const EDGE = 2.1;	// from an outer track's middle to the edge girder's
 const PANEL = 2.4;	// one length of deck
@@ -38,9 +39,10 @@ const alongOf = ( p, e, n ) => ( e - p.e ) * p.ue + ( n - p.n ) * p.un;
  * Where everything of it goes, without drawing it (tested in node).
  * @param el place.js's: { style, tracks: [ [ line (dm), storeys up, which ends come down (1 its start, 2 its end) ] ], halls: [ ring (dm) ] }
  * @param at the ground's height at (east, north)
+ * @param onStreet whether a spot's on a street at ground level (build.js's streetGrid): one that comes down stays clear of those it crosses
  * @returns { tracks: [ { points: [ { e, n, h, ue, un, s } ] } ], runs: [ [ section ] ], platforms, over( e, n, margin ) }
  */
-export function planElevated( el, at ) {
+export function planElevated( el, at, onStreet = null ) {
 
 	const tracks = ( el?.tracks ?? [] ).map( ( [ line, level, low ], id ) => {
 
@@ -102,6 +104,27 @@ export function planElevated( el, at ) {
 	}
 
 	for ( const p of ends ) if ( p.twins ) { const all = [ p, ...p.twins ], h = all.reduce( ( sum, q ) => sum + q.h, 0 ) / all.length; for ( const q of all ) q.h = h; }
+
+	// Coming down, they stay clear of the streets they cross (along the middle of one, they may land in it).
+	const held = [];
+	if ( onStreet && heads.length ) for ( const { points } of tracks ) for ( let k = 0, from = - 1; k <= points.length; k ++ ) {
+
+		const p = points[ k ], on = !! p && [ - 1.6, 1.6 ].some( lat => onStreet( ...side( p, lat ) ) );
+		if ( on && from < 0 ) from = k;
+		if ( on || from < 0 ) continue;
+		const cross = points.slice( Math.max( 0, from - 1 ), k + 1 );
+		from = - 1;
+		if ( cross.length * STEP > CROSSED ) continue;
+		for ( const q of cross ) if ( q.h < Math.max( q.g, 0 ) + OVER ) { q.h = Math.max( q.g, 0 ) + OVER; held.push( q ); }
+
+	}
+
+	for ( let k = 0; k < held.length; k ++ ) for ( const q of held[ k ].next ) {
+
+		const h = held[ k ].h - FALL * Math.hypot( q.e - held[ k ].e, q.n - held[ k ].n );
+		if ( q.h < h - 0.01 ) { q.h = h; held.push( q ); }
+
+	}
 
 	// The points by where they are.
 	const CELL = 24, grid = new Map(), cellOf = ( e, n ) => `${ Math.floor( e / CELL ) },${ Math.floor( n / CELL ) }`;

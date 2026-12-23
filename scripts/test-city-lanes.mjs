@@ -9,7 +9,7 @@ import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { createRiders, cyclewaysOf } from '../src/drive-app/city/riders.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from '../src/drive-app/city/elevated.js';
 import { guidewayAt, longEnough } from '../src/drive-app/city/guideway.js';
-import { roadGrid, roadIndex } from '../src/drive-app/city/build.js';
+import { roadGrid, streetGrid, roadIndex } from '../src/drive-app/city/build.js';
 import { metroLines } from '../src/drive-app/city/metro.js';
 
 const kinds = section => sectionOf( [ 0, 0, 0, 0, '', '', section ] ).map( strip => `${ strip.kind }${ strip.both ? '2' : '' }${ strip.way < 0 ? '-' : '' }` ).join( ' ' );
@@ -124,5 +124,19 @@ test( 'a viaduct: whole lines, not lone bridges; its piers out of the street; tr
 		assert.ok( elevatedTrains( plan ).liveries.length );
 
 	}
+
+} );
+
+test( 'a railway that comes down stays clear of the streets it crosses, and still lands past them', () => {
+
+	const el = { style: 'docklands', tracks: [ [ dm( 0, - 400, 0, 400 ), 2, 2 ] ], halls: [] }, roads = [ [ dm( - 300, 340, 300, 340 ), 14, 'major' ] ];
+	const [ low, clear ] = [ null, streetGrid( { roads } ) ].map( street => planElevated( el, () => 5, street ).tracks[ 0 ].points );
+	const over = points => Math.min( ...points.filter( p => Math.abs( p.n - 340 ) < 8 ).map( p => p.h - 5 ) );
+	assert.ok( over( low ) < 4, 'it came down on the street before' );
+	assert.ok( over( clear ) > 6.5, `${ over( clear ) } m over the street` );
+	assert.ok( clear.at( - 1 ).h < 5 + 4, 'it goes on down' );
+	// (Along the middle of a street, it may land in it.)
+	const along = planElevated( el, () => 5, streetGrid( { roads: [ [ dm( 0, - 400, 0, 400 ), 14, 'major' ] ] } ) ).tracks[ 0 ].points;
+	assert.ok( along.at( - 1 ).h < 5.6 );
 
 } );

@@ -3150,6 +3150,9 @@ export function roadGrid( city ) {
 
 }
 
+// The same, of its streets on the ground alone: no paths, bridges or tunnels.
+export const streetGrid = city => roadGrid( { roads: city.roads.filter( road => road[ 2 ] !== 'path' && ! road[ 3 ] && ! road[ 6 ] ) } );
+
 /**
  * Nothing stands on a road: a spot on one (within `margin` of its edge) goes to the nearest clear
  * ground within `reach` m, or nowhere (null). `roadsNear` is roadGrid()'s.
