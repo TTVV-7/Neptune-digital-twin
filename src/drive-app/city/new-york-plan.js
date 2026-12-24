@@ -12,6 +12,7 @@ import { planParis } from './paris-plan.js';
 import { planRome } from './rome-plan.js';
 import { planMiami } from './miami-plan.js';
 import { planIndia } from './india-plan.js';
+import { planAmerica } from './american-plan.js';
 import { planAmericas } from './americas-plan.js';
 import { planAsia } from './asia-plan.js';
 import { planEast } from './east-plan.js';
@@ -35,6 +36,11 @@ export const KERBS = {
 	tokyo: { beside: 'jp', plan: planTokyo, subway: [ 'chika', 'chika', 0, null ], poles: 0.9, walls: 0.8, banners: 0.13, cycles: 0.17, stops: 0.3, mirrors: 0.24 },
 	// (miami-plan.js's.)
 	miami: { beside: 'us', plan: planMiami, cafes: 0.3, racks: 0.3, scooters: 0.2, valets: 0.1 },
+	// (american-plan.js's. cloths: which of american-kit.js's umbrellas; dock: which of its bikes.)
+	washington: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2, 3 ], racks: 0.24, bikes: 0.1, dock: 0 },
+	boston: { beside: 'us', plan: planAmerica, cafes: 0.16, cloths: [ 0, 1, 2 ], racks: 0.16, bikes: 0.1, dock: 1 },
+	seattle: { beside: 'us', plan: planAmerica, cafes: 0.2, cloths: [ 0, 0, 2 ], racks: 0.12 },
+	neworleans: { beside: 'us', plan: planAmerica, cafes: 0.18, cloths: [ 0, 2, 3 ], racks: 0.12, bikes: 0.05, dock: 1 },
 	// (usa-plan.js's, which says what each line means.)
 	chicago: { beside: 'us', plan: planUsa, things: [
 		{ kinds: [ 'flowerbed0', 'flowerbed1', 'flowerbed2' ], share: 0.8, out: 1.35, r: 1.4, run: 4, step: 5.2, each: 34, wide: 9, room: 3, near: [ [ 41.8690, - 87.6262, 41.9010, - 87.6215 ], [ 41.8755, - 87.6295, 41.8900, - 87.6262 ] ] },

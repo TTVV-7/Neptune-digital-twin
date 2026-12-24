@@ -7644,6 +7644,30 @@ He picked the colony with smash mining, built in three stages; this is stage 1. 
 - **On a phone** (720 px wide or less) the view's bar is one row of seven buttons with the
   buildings in a strip above it, and a building's box sits above the bar.
 
+### The Mars colony's look (since 2026-12-23)
+
+Tom: "you could do a lot better with those 3 minigames. Even just the graphics". The colony was flat dark
+brown, its ice lay on it like cut paper, craters were glowing outlines, and nothing threw a shadow. Nothing
+here moves a building or changes a cost, a rule or a save.
+
+- **The ground** (`colony-ground.js`, read by `body.js`'s `look.colony`, Mars's alone): ochre dust for a
+  couple of kilometres round, and over the colony (`COLONY_AREA`) two pictures from above. `paint`: paving,
+  graded lanes and their ruts, painted lines. `land`: which way the ground's made to lean (craters, ridges,
+  swells; the ground you drive on stays as it was), the ice and the ore found so far. Drawn again when the
+  streets or the finds change. The machinery is `base-ground.js`'s, now made for either world.
+- **Shadows**: one depth picture of the buildings from the sun, as the Moon base's. Each world has its own
+  uniforms, and Mars takes copies of the shared art's materials (`shaded` in `mars-colony.js`), so the two
+  bases' shadows never mix. What moves has a soft shadow of its own (`createShades`).
+- **What stands about** (`colony-life.js`): lamps, crates and stones, kept off every plot, street and
+  building (`clearOf`); cut rocks with ore crystals; finer walkers and rovers (`dressUp`).
+- **The cargo ship** lands on its pad now and then (`padSpot`: the nearest clear ground), and comes or
+  goes when you fill one of Earth's orders. With no room for a pad there is none.
+- **Playing it**: a new building springs up in a ring of dust; a smashed rock's ore flies to the truck;
+  the beams fade up close. Fewer signs: place names only from overhead, a plot's icon only up close, while
+  placing, or when the goal asks for it (`signs`).
+- **Phones**: a smaller land and shadow picture, plainer stones. In the cloud's software drawing a frame
+  takes about 15 to 25% longer than before.
+
 ## Links to the mini games (since 2026-12-17)
 
 Short addresses that open a mini game straight away, for Reels, bios and posts (Tom, 2026-12-17:
@@ -7999,9 +8023,10 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
   them off, to compare. Tests: `npm run test:city-street-fronts`, `test:city-york`, `test:city-new-york-kerb`.
 - **Railways over the street** (`elevated.js`): wherever the open map has a subway line on a bridge over a street, in the
   cities `regions.js`'s `elevatedAt` names (New York, Chicago). Test: `npm run test:city-elevated`.
-- **Its four big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
-  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg and the
-  Queensboro, each in every square that has some of it. Test: `npm run test:city-new-york-bridges`.
+- **Its six big bridges** (`own-bridges.js` lays their roads, `new-york-bridges.js` draws them with `bridge-parts.js`): the
+  Brooklyn's stone towers, net of ropes and wooden walk, the Manhattan's blue steel and trains, the Williamsburg, the
+  Queensboro, and the George Washington and the Verrazzano with one road under another (`under`), each in every square that has
+  some of it. Tests: `npm run test:city-new-york-bridges`, `npm run bridges:check -- gwb verrazzano`.
 - **Fairgrounds** (`fair-plan.js`, `coasters.js`, `fair.js`): a theme park on the open map gets its roller coasters along their
   mapped tracks, and rides and stalls on its open ground; the big ones turn (`turning.js`) and stop cars. Coney Island also has
   its Wonder Wheel and Parachute Jump (`coney-island.js`), a boardwalk of real planks and a beach of sand. Test:
@@ -8021,7 +8046,20 @@ the browser builds from a pick on the globe (`src/drive-app/city/place.js`). A f
 - **`hills`** in `regions.js`: a city whose flat middle is made level (`even`), but whose hills are left as they are.
 - **Landmarks with ground of their own**: `scripts/blender/new-york.py` makes the Met's front, Columbus Circle, the Charging Bull,
   the Unisphere, the rink and Atlas at Rockefeller Center, and the fountains and statues in the parks. `yard` in
-  `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there.
+  `icon-places.js` is the paving that goes with one: no lawn, trees, ponds or street things are put there. The ballparks, museums,
+  cathedral, arena and squares in `new_york_more.py` and `new_york_sites.py` can also have `flat` (a box of ground made level),
+  `pits` (boxes of ground let open, as over a tunnel's ramp: the 9/11 Memorial's two pools, whose water is the model's), `grove`
+  (rows of trees) and `isle` (hilly ground out in the water, where the open map has only a pier: Little Island on its concrete
+  tulips), and `ride` (a fairground ride turning in the middle of it: Jane's Carousel in its glass house). A building's hand-made shape (`scripts/new-york/shapes/`) makes way where a model stands. Test:
+  `npm run test:city-new-york-sites`.
+- **Cable cars, gondolas and chairlifts** (`cableways.js`, `cable-cars.js`), anywhere in the world the open map has one whose middle
+  is in the square: towers where it has them (or spaced along the line), tall enough to clear the ground, with cabins on the move
+  (`turning.js`'s `runs`). `KNOWN` has the heights and paint of ones that are known, as the Roosevelt Island tram's, whose two
+  stations are landmarks. Test: `npm run test:city-cableways`.
+- **Ferries** (`ferries.js`, `ferry-boats.js`), anywhere in the world the open map has a ferry route over open water in the square: a
+  boat sails each one there and back, slowing into its landing, or out of sight past the edge. Known by the route's name: New York's
+  big orange ones, Vancouver's harbour ferry, Hong Kong's green and white ones; any other is a fast catamaran, or a small boat on a
+  narrow river. At most 12 boats (5 on a phone), one mesh each, not solid. Test: `npm run test:city-ferries`.
 - **`gardens`** in `regions.js`: behind its rows of houses, and round its estates of flats, are lawns
   and yards rather than paving, however closely they're built (`pavement.js`'s `builtUp`).
 
