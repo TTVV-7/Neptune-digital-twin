@@ -111,7 +111,7 @@ const found = page => page.waitForFunction( () => window.cityDrive.trips.plan, n
 test( 'typed: a place looked up, the way there and how long it is', async () => {
 
 	await press( desk, '#side [data-do="route"]' );
-	assert.equal( await desk.evaluate( () => document.getElementById( 'trip-from' ).placeholder ), 'Where you are' );
+	assert.equal( await desk.evaluate( () => document.getElementById( 'trip-from' ).placeholder ), 'Your location' );
 	const before = await desk.evaluate( () => window.cityDrive.driver.speed );
 	await desk.fill( '#trip-to', '' );
 	await desk.type( '#trip-to', 'stanley park' );
@@ -209,6 +209,50 @@ test( 'on a phone: both ends tapped on the map, all of it on the screen, and off
 
 } );
 
+test( 'from your location, said and one press away; too far to drive, a point to fly to or go straight to', async () => {
+
+	await press( desk, '#side [data-do="route"]' );
+	await desk.evaluate( far => { const { trips } = window.cityDrive; trips.show( true, far ); trips.pick( far ); }, FAR );
+	await desk.fill( '#trip-from', '49.28, -123.12' );
+	await desk.press( '#trip-from', 'Enter' );
+	await desk.waitForFunction( () => window.cityDrive.trips.ends.from );
+	await press( desk, '#trip .mine' );
+	assert.deepEqual( await desk.evaluate( () => [ window.cityDrive.trips.ends.from, document.getElementById( 'trip-from' ).value ] ), [ null, '' ] );
+	await found( desk );
+	assert.match( await text( desk, '#trip .sum' ), /^\d+ km in a straight line\. Too far to drive: fly or sail to the blue beam\.$/ );
+	assert.equal( await text( desk, '#trip .jump' ), 'Skip the trip and go there now' );
+	assert.equal( await desk.evaluate( () => document.querySelector( '#trip .begin' ).disabled ), false );
+	await shot( desk, 'desk-far' );
+	await desk.evaluate( () => window.cityDrive.trips.show( false ) );
+
+} );
+
+test( 'on the water: a point, its beam and which way it is, no road; there once it\'s flown over', async () => {
+
+	// (The middle of Burrard Inlet, north of Gastown, and a spot on the far side of it.)
+	for ( const page of [ desk, phone ] ) {
+
+		await page.evaluate( async () => { const { trips, driveAt, city } = window.cityDrive, start = city.data.starts.find( s => s.name === 'Gastown' ); trips.stop(); await driveAt( start.at[ 0 ], start.at[ 1 ] + 900, 0 ); } );
+		await page.waitForFunction( () => window.cityDrive.trips.afloat, null, { timeout: 60000 } );
+		await page.evaluate( () => { document.querySelector( '[data-do="route"]' ).click(); window.cityDrive.trips.pick( { lat: 49.3035, lon: - 123.095, name: null } ); } );
+		await found( page );
+		assert.match( await text( page, '#trip .sum' ), /in a straight line\. A blue beam marks it: sail or fly there\.$/ );
+		assert.equal( await text( page, '#trip .jump' ), null );
+		await shot( page, page === desk ? 'desk-point' : 'phone-point' );
+		await press( page, '#trip .begin' );
+		await page.waitForFunction( () => /Go to the blue beam/.test( document.getElementById( 'trip-way' ).textContent ) );
+		await page.waitForFunction( () => window.cityDrive.scene.getObjectByName( 'trip-beam' ).visible );
+		assert.deepEqual( await page.evaluate( () => { const { trips, scene } = window.cityDrive; return [ trips.trip.point, trips.trip.far, scene.getObjectByName( 'trip-trail' ).visible ]; } ), [ true, null, false ] );
+		await shot( page, page === desk ? 'desk-sailing' : 'phone-sailing' );
+		// Over it, as a plane.
+		await page.evaluate( () => { const { driver, trips } = window.cityDrive, { spot } = trips.trip; driver.aircraft?.toggle?.(); Object.defineProperty( driver, 'flying', { configurable: true, value: true } ); Object.assign( driver, { east: spot.east + 80, north: spot.north, y: 120 } ); } );
+		await page.waitForFunction( () => ! window.cityDrive.trips.on, null, { timeout: 10000 } );
+		await page.evaluate( () => { delete window.cityDrive.driver.flying; } );
+
+	}
+
+} );
+
 test( 'from somewhere far off: a new place, with where to in its address', async () => {
 
 	await press( desk, '#side [data-do="route"]' );
@@ -221,7 +265,7 @@ test( 'from somewhere far off: a new place, with where to in its address', async
 	await desk.press( '#trip-from', 'Enter' );
 	await desk.waitForFunction( () => /isn't answering|km/.test( document.querySelector( '#trip .sum' ).textContent ) );
 	net.up = true;
-	if ( await desk.evaluate( () => ! window.cityDrive.trips.plan ) ) { await desk.press( '#trip-from', 'Enter' ); await desk.evaluate( () => window.cityDrive.trips.pick( { lat: 49.26, lon: - 123.114, name: null } ) ); await found( desk ); }
+	if ( await desk.evaluate( () => window.cityDrive.trips.plan.point ) ) { await desk.press( '#trip-from', 'Enter' ); await desk.evaluate( () => window.cityDrive.trips.pick( { lat: 49.26, lon: - 123.114, name: null } ) ); await desk.waitForFunction( () => window.cityDrive.trips.plan && ! window.cityDrive.trips.plan.point, null, { timeout: 30000 } ); }
 	await press( desk, '#trip .begin' );
 	for ( let i = 0; i < 50 && ! to; i ++ ) await new Promise( done => setTimeout( done, 100 ) );
 	const query = new URL( to ).searchParams;

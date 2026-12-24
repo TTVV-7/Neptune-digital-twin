@@ -659,7 +659,7 @@
 			<form id="trip" hidden aria-label="Directions" autocomplete="off">
 				<header>Directions <button type="button" class="shut" aria-label="Close directions">✕</button></header>
 				<div class="ends">
-					<label><span>From</span><input id="trip-from" type="text" enterkeyhint="search" maxlength="120" placeholder="Where you are" /></label>
+					<label><span>From</span><input id="trip-from" type="text" enterkeyhint="search" maxlength="120" placeholder="Your location" /><button type="button" class="mine" title="Start from your location" aria-label="Start from your location"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></button></label>
 					<label><span>To</span><input id="trip-to" type="text" enterkeyhint="search" maxlength="120" placeholder="A place or an address" /></label>
 					<button type="button" class="swap" title="Swap the two" aria-label="Swap the two">⇅</button>
 				</div>
@@ -667,6 +667,7 @@
 				<div class="found" role="status"></div>
 				<p class="sum" role="status"></p>
 				<button type="button" class="begin" disabled>Start</button>
+				<button type="button" class="jump" hidden>Skip the trip and go there now</button>
 			</form>
 			<div id="worldmap" hidden></div>
 			<canvas id="bigchart" width="1024" height="1024"></canvas>
