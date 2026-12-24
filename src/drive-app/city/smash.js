@@ -114,6 +114,16 @@ export const SMASH = {
 	'ny-winterhut': [ 'Market stall', 90, 1.45, 0.05 ],
 	'ny-winterbooth': [ 'Market stall', 90, 1.45, 0.04 ],
 	'ny-winterfir': [ 'Christmas tree', 50, 0.5, 0.03 ],
+	// (Dyker Heights' front yards at Christmas, yuletide-kit.js.)
+	'ny-yulesnowman': [ 'Snowman', 60, 0.55, 0.02 ],
+	'ny-yulesoldier': [ 'Toy soldier', 60, 0.4, 0.03 ],
+	'ny-yuledeer': [ 'Reindeer', 50, 0.4, 0.02 ],
+	'ny-yulesleigh': [ "Santa's sleigh", 120, 1, 0.05 ],
+	'ny-yulesanta': [ 'Santa', 80, 0.45, 0.03 ],
+	'ny-yulecane': [ 'Candy cane', 25, 0.12, 0.01 ],
+	'ny-yulegifts': [ 'Presents', 40, 0.45, 0.02 ],
+	'ny-yuletree': [ 'Christmas tree', 50, 0.5, 0.03 ],
+	'ny-yulebush': [ 'Bush', 10, 0.45, 0.03 ],
 	// (The United Nations' flags, flags-kit.js.)
 	'ny-nationflag': [ 'Flagpole', 40, 0.12, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],

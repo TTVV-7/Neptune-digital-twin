@@ -15,6 +15,8 @@ import { buildNet } from '../src/drive-app/city/roadnet.js';
 import { kerbside, signalSpots } from '../src/drive-app/city/signals.js';
 import { whole } from '../src/drive-app/city/slices.js';
 import { MARKETS, RUNS, marketSpots, planMarkets, runSpots } from '../src/drive-app/city/season-plan.js';
+import { bulbsOf } from '../src/drive-app/city/yuletide.js';
+import { LIT, THEMES, YARD, litHouses, yardThings } from '../src/drive-app/city/yuletide-plan.js';
 import { SMASH, startSmash } from '../src/drive-app/city/smash.js';
 import { createStrollers } from '../src/drive-app/city/strollers.js';
 import { tileCity } from '../src/drive-app/city/tiles.js';
@@ -211,7 +213,7 @@ test( 'its shapes are sound and light', () => {
 	}
 
 	// (Every city's together, so it grows with each new one; a place draws only its own city's.)
-	assert.ok( all < 130000, `${ all } triangles in all` );
+	assert.ok( all < 138000, `${ all } triangles in all` );
 	// (The lamps signals.js lights are where the model's are: in front of its heads, on its arm.)
 	const box = shapeOf( 'signal' ); box.computeBoundingBox();
 	for ( const along of SIGNAL.heads ) assert.ok( along < box.boundingBox.max.x && along > 2 );
@@ -382,5 +384,49 @@ test( 'the United Nations\' flags stand in one long line, all year, every countr
 		assert.ok( near.triangles < 260 && far.triangles < 80, `${ names[ i ] } ${ near.triangles } ${ far.triangles }` );
 
 	}
+
+} );
+
+test( 'Dyker Heights has its houses lit at Christmas, and only then', () => {
+
+	// Two rows of houses along 84th Street, 8 m wide and 12 deep, a garage behind one, a shed, and a tower.
+	const origin = [ 40.6166, - 74.0149 ], across = 111194.93 * Math.cos( origin[ 0 ] * Math.PI / 180 ), [ [ la, lo ], [ lb, lp ] ] = LIT.streets[ 1 ];
+	const a = [ ( lo - origin[ 1 ] ) * across, ( la - origin[ 0 ] ) * 111194.93 ], b = [ ( lp - origin[ 1 ] ) * across, ( lb - origin[ 0 ] ) * 111194.93 ], long = Math.hypot( b[ 0 ] - a[ 0 ], b[ 1 ] - a[ 1 ] ), u = [ ( b[ 0 ] - a[ 0 ] ) / long, ( b[ 1 ] - a[ 1 ] ) / long ], v = [ - u[ 1 ], u[ 0 ] ];
+	const at = ( s, d ) => [ a[ 0 ] + u[ 0 ] * s + v[ 0 ] * d, a[ 1 ] + u[ 1 ] * s + v[ 1 ] * d ], house = ( s, side, top = 80, d0 = 17, d1 = 29, roof = [ 'gabled', 30 ] ) => [ [ [ s, d0 ], [ s + 8, d0 ], [ s + 8, d1 ], [ s, d1 ] ].flatMap( ( [ x, d ] ) => at( x, d * side ).map( q => Math.round( q * 10 ) ) ), 0, top, '#a4573f', 1, roof ];
+	const buildings = [];
+	for ( let s = 20; s < 430; s += 10 ) for ( const side of [ - 1, 1 ] ) buildings.push( house( s, side ) );
+	buildings.push( house( 220, 1, 260 ), house( 300, 1, 30, 36, 41, 0 ) );
+	const eve = new Date( 2026, 11, 24 ), city = { buildings, origin }, houses = litHouses( city, eve );
+	assert.equal( litHouses( city, new Date( 2026, 6, 4 ) ).length, 0 );
+	assert.equal( litHouses( { buildings, origin: [ 40.75, - 73.98 ] }, eve ).length, 0 );
+	assert.ok( houses.length > 45 && houses.length < 80, `${ houses.length } of 82` );
+	assert.ok( new Set( houses.map( h => h.theme ) ).size === THEMES.length );
+	const kinds = new Set();
+	for ( const house of houses ) {
+
+		const { out, gap, fronts, eave, e, n } = house;
+		assert.ok( Math.abs( gap - 17 ) < 0.2 && Math.abs( eave - 5 ) < 0.01 && fronts.length === 1 );
+		// (Its front looks at the street, and runs left to right for who looks at it.)
+		const [ ae, an, be, bn ] = fronts[ 0 ], mid = [ ( ae + be ) / 2, ( an + bn ) / 2 ];
+		assert.ok( ( mid[ 0 ] - e ) * out[ 0 ] + ( mid[ 1 ] - n ) * out[ 1 ] > 5 );
+		assert.ok( ( be - ae ) * - out[ 1 ] + ( bn - an ) * out[ 0 ] > 7, 'left to right' );
+		for ( const { kind, e: x, n: y, heading, r } of yardThings( house ) ) {
+
+			kinds.add( kind );
+			const d = ( x - mid[ 0 ] ) * out[ 0 ] + ( y - mid[ 1 ] ) * out[ 1 ], s = ( ( x - mid[ 0 ] ) * ( be - ae ) + ( y - mid[ 1 ] ) * ( bn - an ) ) / 8;
+			assert.ok( d - r >= 0 && d + r < gap - YARD + 0.6, `${ kind } ${ d }` );
+			assert.ok( Math.abs( s ) < 4.1, `${ kind } ${ s }` );
+			assert.ok( Math.sin( heading ) * out[ 0 ] + Math.cos( heading ) * out[ 1 ] > 0.7, `${ kind } looks at the street` );
+			assert.ok( KIT[ kind ] && KIT[ `${ kind }-far` ], kind );
+
+		}
+
+		let count = 0;
+		bulbsOf( house, ( x, y, up, hex, size ) => { count ++; assert.ok( Number.isFinite( x + y ) && up > 0.3 && up < eave + 0.6 && hex > 0 && size < 0.1 ); } );
+		assert.ok( count > 60 && count < 420, `${ count } bulbs` );
+
+	}
+
+	assert.ok( kinds.size > 12, [ ...kinds ].join( ' ' ) );
 
 } );

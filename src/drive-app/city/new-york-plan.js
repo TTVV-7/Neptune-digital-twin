@@ -19,6 +19,7 @@ import { planAsia } from './asia-plan.js';
 import { planEast } from './east-plan.js';
 import { planUsa } from './usa-plan.js';
 import { planMarkets } from './season-plan.js';
+import { litHouses, yardThings } from './yuletide-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
 const OUT = { kiosk: 0.95, stand: 1.6, stop: 1.5, rack: 0.75, citybench: 1.0, basket: 0.75, cart: 1.25, papers: 0.6, mailbox: 0.75, muni: 0.55, bags: 0.75, postbox: 0.75, busflag: 0.6, litter: 0.7, hire: 1.25 };
@@ -31,7 +32,7 @@ const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6, hire
  */
 export const KERBS = {
 	nyc: { whole: true, markets: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
-	boroughs: { whole: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
+	boroughs: { whole: true, yule: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
@@ -256,7 +257,20 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 	};
 
 	// --- the holiday markets, in the weeks there are any ---------------------------------------
-	if ( rules.markets && city.origin ) { planMarkets( { origin: city.origin, half }, { put, clear, taken } ); yield; }
+	if ( rules.markets && city.origin ) {
+
+		planMarkets( { origin: city.origin, half }, { put, clear, taken } );
+		yield;
+
+	}
+
+	// (And Dyker Heights' front yards at Christmas.)
+	if ( rules.yule && city.origin ) {
+
+		for ( const house of litHouses( city ) ) for ( const { kind, e, n, heading, r } of yardThings( house ) ) if ( clear( e, n, r ) && taken.free( e, n, r - 0.25 ) ) put( kind, e, n, heading, r );
+		yield;
+
+	}
 
 	// --- sidewalk sheds ------------------------------------------------------------------------
 	const cells = new Map();

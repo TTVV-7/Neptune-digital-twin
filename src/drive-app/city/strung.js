@@ -12,7 +12,7 @@ const CELL = 90, TO = TOUCH ? 150 : 300;
 const chance = ( a, b ) => { const v = Math.sin( a * 127.1 + b * 311.7 ) * 43758.5453; return v - Math.floor( v ); };
 
 // Its own colour by day, glowing after dark: `day` and `night` how much. (Lanterns let the sun through, too.)
-function glowing( day, night, more = {} ) {
+export function glowing( day, night, more = {} ) {
 
 	const material = new MeshStandardMaterial( { vertexColors: true, roughness: 0.75, ...more } );
 	material.onBeforeCompile = shader => {
@@ -27,7 +27,7 @@ function glowing( day, night, more = {} ) {
 
 }
 
-const painted = ( geometry, hex ) => {
+export const painted = ( geometry, hex ) => {
 
 	const own = geometry.index ? geometry.toNonIndexed() : geometry, { r, g, b } = new Color( hex ), n = own.attributes.position.count;
 	own.deleteAttribute( 'uv' );
