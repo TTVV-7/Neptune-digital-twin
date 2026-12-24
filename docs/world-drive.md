@@ -8007,9 +8007,11 @@ all-time bests").
   the run is kept in the browser (`world-drive.loading-runs`), a line by the Enter button asks for one,
   or a card does once the city's up (once a day at most), and it goes up then. The boards are drawn in
   the game, and are under **Loading games** in City Drive's Leaderboard.
-- **Going straight in** (`&go=1`) waits for a run of 3 or more that's under way (`cityLoad.finish`):
-  Enter goes in at once, and so does a run ending, or 12 s of nothing. Nothing of the drive runs
-  meanwhile (`cityLoad.holding`).
+- **Going straight in** (`&go=1`) lets anyone who's playing finish their game first (`cityLoad.finish`;
+  Tom, Dec 24): in all seven, from the first tap. The score's up for 1.6 s, then they're in; a tap that
+  starts another game has that one finished too. Enter goes in at once, and so does no one having played,
+  or 20 s with no tap. Nothing of the drive runs meanwhile (`cityLoad.holding`). The Enter button lets
+  taps through to the game for its first second. `npm run test:loading-games-finish` plays them all.
 - **The Worker**: `POST` and `GET /api/loading-best` (`worker/drive/loading-bests.js`, tables
   `loading_bests` and `loading_runs`, migration 0038). A score needs a visit's token, can't be more than
   its time allows, 5 s apart a game, `LOADING_PER_VISITOR_DAILY` (300) a day. To take a cheat's off:
@@ -8518,6 +8520,8 @@ share), a day, as `metric:key`:
 | `city_problem` | `place_failed`, `ride_failed`, `graphics_lost`, `page_killed`, `script_failed`, `load_stuck` | City Drive: the place not opening, the ride not loading, the browser taking the 3D graphics away, the browser closing the page (a phone out of memory; heard of as it opens again), a part of the frame failing in the script, and 40 seconds with nothing heard while opening |
 | `city_problem_on`, `city_problem_in`, `city_in` | `phone page_killed`; `page_killed vancouver`; `vancouver` | The same problems by device, and by the part of the world (`regionAt` in `src/drive-app/city/regions.js`: a rebuilt city, or a region of many countries; never nearer, and never with the device), and how many places were opened in each part, to go by (since 2026-12-23) |
 | `city_failed_why`, `city_killed_while` | `offline`, `slow`, `connection`, `server`, `memory`, `stopped`, `page`; `opening`, `driving` | Why a place didn't open (after two goes), and whether a page the browser closed was still opening its place (since 2026-12-23) |
+| `city_asked` | `phone`, `tablet`, `computer` | Places City Drive set off to open, by device, opened or not: what a device's `page_killed` is out of (since 2026-12-24) |
+| `city_lost_while`, `city_failed_part` | `away`, `opening`, `driving`; `traffic` | Whether the 3D graphics were lost with the page out of sight (or just back in it), opening its place, or driving; and which part of the frame failed in the script, by its name in `main.js` (since 2026-12-24) |
 | `city_left` | `loading`, `menu`, `driving`, `walking`, `idle`, `back` | What City Drive was doing as its page went out of sight, as `left` is for the game |
 | `city_left_drove` | as `left_drove` | How long City Drive had been driven by then, `back` left out (since 2026-12-22) |
 | `funnel` | `globe`, `pin`, `dropin`, `driving`, `drove_1m`, `drove_10m`, `drove_30m` | How far a visit gets, each step once a visit as it's reached: the globe shown, a place first pinned (a spot, a search result, a recent place, a link, a tap, an area of people driving), a drop-in first started, the first drive, and the visit's driving (not paused) passing 1, 10 and 30 minutes. A party's Join drops in without a pin, so a step can be more than the one before |

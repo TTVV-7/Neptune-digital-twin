@@ -1,7 +1,7 @@
-import { box, loft, round, shrink, stack } from '../shape.mjs';
+import { box, shrink } from '../shape.mjs';
 
 // One Times Square: a thin wedge of glass between Broadway and Seventh Avenue, its narrow end up the
-// square carrying one lit screen over another right to the top, a taller part behind, and the New Year's ball on its pole.
+// square carrying one lit screen over another right to the top, a taller part behind. (The New Year's ball on its pole, and the year in bulbs: new-year.js.)
 const wedge = [ [ - 7.7, - 10.5 ], [ 10.7, - 4.5 ], [ 33.1, 1.4 ], [ 31.1, 8 ], [ - 12.8, 8 ] ];
 const tower = [ [ - 7.1, - 9.4 ], [ 9.8, - 3.8 ], [ 7.6, 7.1 ], [ - 11.6, 7.2 ] ];
 const glass = { style: 'glass_fins', wall: '#aeb9c0', glass: 'sky', floor: 4.4, bay: 3 };
@@ -27,7 +27,6 @@ export default {
 		...screens( nose, - 1.7, 8.6, 1.35, [ [ 6, 15, '#d8463f' ], [ 16, 33, '#2f6fd0' ], [ 34, 51, '#e6e2d6' ], [ 52, 66, '#c43c86' ], [ 67, 83, '#27a3b4' ] ] ),
 		{ ring: brow( - 0.6, 11.7, - 2.4, 0.9 ), y: [ 80.4, 111.5 ], ...steel },
 		...screens( brow, - 0.2, 11.3, 1.25, [ [ 85, 97.5, '#e8a33a' ], [ 98.5, 110.6, '#3c57c9' ] ] ),
-		...stack( [ [ box( - 5, - 3, 3, 3.4 ), 113.5 ], [ round( - 1, 0, 0.45, 0.45, 6 ), 134 ] ], { finish: 'metal', wall: '#b9bec1' }, 110.6 ),
-		...loft( [ [ round( - 1, 0, 0.9, 0.9, 10 ), 127.6 ], [ round( - 1, 0, 1.9, 1.9, 10 ), 128.7 ], [ round( - 1, 0, 1.9, 1.9, 10 ), 130.3 ], [ round( - 1, 0, 0.9, 0.9, 10 ), 131.4 ] ], { finish: 'glow', wall: '#dfe9f5' } ),
+		{ ring: box( - 5, - 3, 3, 3.4 ), y: [ 110.6, 113.5 ], finish: 'metal', wall: '#b9bec1' },
 	],
 };

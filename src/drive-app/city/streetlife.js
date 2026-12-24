@@ -15,7 +15,9 @@ import { characterOf } from './street-character.js';
 import { regionOf } from './shop-fronts.js';
 import { smashing } from './smash.js';
 import { furnish, streetKit } from './street-things.js';
+import { buildStrung } from './strung.js';
 import { buildTrolleyWires } from './trolley-wires.js';
+import { buildYuletide } from './yuletide.js';
 import { goodsKit } from './york-goods.js';
 
 // The small things of the sidewalks and parks:
@@ -379,6 +381,7 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 	// (New York's lights have names of their own on them: new-york-kerb.js.)
 	const names = named ? buildCornerNames( city, { posts: corners, signals: [ 'us', 'qc' ].includes( regionOf( city.origin ) ) && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
+	Object.assign( count, buildStrung( city, at, group, squares, built ), buildYuletide( city, at, group, squares ) );
 	const own = characterOf( city );
 	if ( own ) {
 

@@ -3,14 +3,18 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
-import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, standOf, upNow } from '../src/drive-app/city/icon-places.js';
+import { Matrix4, PerspectiveCamera, Scene } from 'three';
+import { ICON_PLACES, inPit, inYard, isleHeight, ownAxes, partOf, squareLights, standOf, upNow } from '../src/drive-app/city/icon-places.js';
 import looks from '../src/drive-app/city/looks/new-york.js';
 import { ICONS } from '../src/drive-app/city/landmarks.js';
 import { TREES } from '../src/drive-app/city/street-records.js';
 import { buildTunnels, openingTest } from '../src/drive-app/city/tunnels.js';
+import { bulbsFor, dropAt, newYearsBall } from '../src/drive-app/city/new-year.js';
+import { skate, skatersOf } from '../src/drive-app/city/skaters.js';
+import { turnThings } from '../src/drive-app/city/turning.js';
 
 const IDS = [ 'yankee-stadium', 'citi-field', 'guggenheim', 'lincoln-center', 'grand-army-arch', 'saint-john', 'low-library', 'grants-tomb', 'natural-history', 'intrepid',
-	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
+	'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'chevron-house', 'chrysler', 'empire-state', 'plaza-hotel', 'helmsley', 'met-life-tower', 'post-office', 'carnegie-hall', 'firehouse', 'court-house', 'kosciuszko-bridge', 'st-bartholomews-church', 'bryant-fountain', 'bryant-rink', 'bryant-tree', 'wollman-rink', 'wollman-ice', 'maine-monument', 'municipal-building', 'woolworth', 'cloisters', 'haupt-conservatory', 'greenwood-gate', 'castle-clinton', 'channel-gardens', 'music-hall', 'music-hall-tree', 'custom-house-new-york', 'flatiron', 'fifth-avenue-clock', 'jefferson-market', 'grace-church', 'federal-hall', 'rockefeller-tree', 'grand-central', 'new-york-city-hall', 'ny-public-library', 'st-patricks', 'stock-exchange', 'trinity-church', 'washington-square-arch', 'brooklyn-borough-hall', 'long-island-gantries', 'high-bridge-tower', 'seaport-ships', 'prospect-park-boathouse', 'soldiers-sailors-monument', 'sugar-refinery', 'ellis-island', 'little-island', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'hell-gate' ];
 const M = 6371008.8 * Math.PI / 180, from = ( icon, [ lat, lon ] ) => [ ( lon - icon.lon ) * M * Math.cos( icon.lat * Math.PI / 180 ), ( lat - icon.lat ) * M ];
 const placeOf = id => ICON_PLACES.find( icon => icon.id === id );
 
@@ -102,5 +106,106 @@ test( 'no tree grows through the glasshouse', () => {
 	const spot = ( x, z ) => [ 40 + x * Math.sin( a ) + z * Math.cos( a ), - 25 + x * Math.cos( a ) - z * Math.sin( a ) ];
 	for ( const [ x, z ] of [ [ - 20, 0 ], [ 0, 0 ], [ 0, 63 ], [ 0, - 63 ], [ 10, 40 ] ] ) assert.ok( inYard( city, ...spot( x, z ) ), `${ x }, ${ z }` );
 	assert.ok( ! inYard( city, ...spot( 25, 0 ) ) && ! inYard( city, ...spot( 0, 85 ) ), 'nor is the garden round it bare' );
+
+} );
+
+test( 'each rink has floodlights over it, on the ice, that only show by their light', () => {
+
+	for ( const { id, heading, skaters, floods } of ICON_PLACES.filter( icon => icon.skaters ) ) {
+
+		assert.ok( floods?.length, id );
+		const [ lamp ] = squareLights( [ { id, at: [ 100, 200 ], heading } ], () => 7 ), a = heading * Math.PI / 180, e = lamp.e - 100, n = lamp.n - 200;
+		const x = e * Math.sin( a ) + n * Math.cos( a ), z = e * Math.cos( a ) - n * Math.sin( a );
+		assert.ok( Math.abs( x - skaters[ 0 ] ) < skaters[ 2 ] && Math.abs( z - skaters[ 1 ] ) < skaters[ 3 ], `${ id }: ${ x }, ${ z }` );
+		assert.ok( lamp.unseen && lamp.flood && lamp.y === 7 && lamp.top > 15 && lamp.strength > 0 && lamp.strength < 1 );
+
+	}
+	assert.deepEqual( squareLights( [ { id: 'plaza-hotel', at: [ 0, 0 ], heading: 0 } ], () => 0 ), [] );
+	assert.deepEqual( squareLights( undefined, () => 0 ), [] );
+
+} );
+
+test( 'whoever skates stays on the ice, all one way round, and looks where they go', () => {
+
+	const rinks = ICON_PLACES.filter( icon => icon.skaters );
+	assert.ok( rinks.length >= 3 );
+	for ( const { id, skaters: [ , , a, b, , count ] } of rinks ) {
+
+		let k = 0;
+		const folk = skatersOf( count, () => ( k = ( k * 137 + 71 ) % 1009 ) / 1009 ), now = {};
+		assert.equal( folk.length, count );
+		for ( const who of folk ) {
+
+			let round = 0;
+			skate( who, 0, a, b, now );
+			for ( let i = 0; i < 600; i ++ ) {
+
+				const before = { ...now };
+				skate( who, 1 / 30, a, b, now );
+				const dx = now.x - before.x, dz = now.z - before.z;
+				assert.ok( ( now.x / a ) ** 2 + ( now.z / b ) ** 2 <= 1, `${ id }: off the ice` );
+				assert.ok( Math.hypot( dx, dz ) <= who.speed / 30 * 1.4 + 1e-9, `${ id }: ${ Math.hypot( dx, dz ) * 30 } m/s of ${ who.speed }` );
+				if ( who.speed ) assert.ok( dx * before.dx + dz * before.dz > 0, 'goes the way it looks' );
+				round += before.x * now.z - before.z * now.x;
+
+			}
+
+			assert.ok( who.speed ? round > 0 : round === 0, 'the same way round as everyone' );
+
+		}
+
+	}
+
+} );
+
+test( 'the New Year\'s ball comes down in the last minute of each hour of the last day, and the year turns', () => {
+
+	const at = ( ...when ) => dropAt( new Date( ...when ) );
+	assert.deepEqual( at( 2026, 6, 4, 23, 59, 30 ), { high: 1, left: 0, party: 0, said: '2026' } );
+	assert.equal( at( 2026, 11, 25, 12, 0, 0 ).said, '2026' );
+	assert.equal( at( 2026, 11, 26, 0, 0, 0 ).said, '2027', 'the new year\'s figures are up for its last week' );
+	assert.deepEqual( at( 2026, 11, 31, 23, 58, 59 ), { high: 1, left: 0, party: 0, said: '2027' } );
+	assert.equal( at( 2026, 11, 31, 23, 59, 0 ).said, '60' );
+	assert.deepEqual( [ at( 2026, 11, 31, 23, 59, 30 ).high, at( 2026, 11, 31, 23, 59, 51 ).said ], [ 0.5, '9' ] );
+	const now = at( 2027, 0, 1, 0, 0, 0 );
+	assert.deepEqual( now, { high: 0, left: 0, party: 1, said: '2027' } );
+	assert.equal( at( 2027, 0, 1, 0, 9, 0 ).party, 1 );
+	assert.deepEqual( [ at( 2027, 0, 1, 0, 10, 30 ).high, at( 2027, 0, 1, 0, 10, 30 ).party ], [ 0.5, 0 ] );
+	assert.deepEqual( at( 2027, 0, 1, 0, 11, 0 ), { high: 1, left: 0, party: 0, said: '2027' } );
+	// (Midnight somewhere, but not a minute into the day itself: that was the 30th's.)
+	assert.equal( at( 2026, 11, 31, 18, 1, 0 ).party, 1 );
+	assert.equal( at( 2026, 11, 31, 0, 1, 0 ).party, 0 );
+	// Never a jump: a fifth of a second is never more than that of its way.
+	for ( let t = new Date( 2026, 11, 31, 22, 58 ).getTime(), was = 1; t < new Date( 2027, 0, 1, 0, 13 ).getTime(); t += 200 ) { const { high } = dropAt( new Date( t ) ); assert.ok( Math.abs( high - was ) < 0.0045, new Date( t ).toString() ); was = high; }
+
+	const read = said => { const lit = bulbsFor( said ); return [ 0, 1, 2, 3 ].map( i => lit.slice( i * 35, i * 35 + 35 ).join( '' ) ); }, figures = [ ...'0123456789' ].map( c => read( `${ c }${ c }${ c }${ c }` )[ 0 ] );
+	assert.equal( new Set( figures ).size, 10, 'ten figures, none like another' );
+	assert.deepEqual( read( '2027' ), [ 2, 0, 2, 7 ].map( i => figures[ i ] ) );
+	assert.deepEqual( read( '10' ).map( f => figures.indexOf( f ) ), [ - 1, 1, 0, - 1 ] );
+
+} );
+
+test( 'it hangs over the tower in Times Square, and its fireworks are made only when they\'re wanted', () => {
+
+	const icon = placeOf( 'times-square-ball' ), tower = looks.shapes.find( s => Math.hypot( ...from( icon, s.at ) ) < 2 );
+	assert.ok( icon.ball && tower );
+	let now = new Date( 2026, 11, 24 );
+	const scene = new Scene(), it = newYearsBall( { east: 10, north: 20, heading: icon.heading * Math.PI / 180, y: 15 }, { now: () => now } );
+	scene.add( it );
+	const ball = it.children.find( o => o.material?.customProgramCacheKey?.() === 'new-year-ball' );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ball.position.y > 130 && ! it.getObjectByName( 'fireworks' ) );
+	now = new Date( 2026, 11, 31, 23, 59, 59, 900 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ball.position.y > 118 && ball.position.y < 119.5 && ! it.getObjectByName( 'fireworks' ) );
+	now = new Date( 2027, 0, 1, 0, 0, 5 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( it.getObjectByName( 'fireworks' ).visible && it.getObjectByName( 'confetti' ).visible );
+	now = new Date( 2027, 0, 1, 0, 30 );
+	turnThings( 0.1, scene, new PerspectiveCamera() );
+	assert.ok( ! it.getObjectByName( 'fireworks' ).visible && ball.position.y > 130 );
+	// (The bulbs read the right way round for whoever looks down the square at them: from +x, the first figure's to +z.)
+	const bulbs = it.getObjectByName( 'bulbs' ), m = new Matrix4(), z = i => { bulbs.getMatrixAt( i, m ); return m.elements[ 14 ]; };
+	assert.ok( z( 0 ) > z( 105 ) && z( 140 ) < z( 245 ) );
 
 } );

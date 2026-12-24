@@ -23,7 +23,7 @@ import { KERBS, hasThings } from './new-york-plan.js';
 import { kerbParts } from './new-york-kerb.js';
 import { buildAirport } from './airport.js';
 import { airfieldTest } from './airfields.js';
-import { inYard } from './icon-places.js';
+import { inYard, squareLights } from './icon-places.js';
 import { propsParts } from './props.js';
 import { indian } from './regions.js';
 import { buildNet } from './roadnet.js';
@@ -136,7 +136,7 @@ export async function plantSquare( square, { kinds, look, wild, trees = true, sh
 	if ( airport ) settle( airport.group, parent, shadows );
 	if ( ! await pause() ) { airport?.dispose(); return null; }
 	return {
-		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [] ],
+		work, smash, yards, props, signals, elevated, overpasses, airport, took, lamps: [ ...props.lamps, ...bridges.lamps, ...airport?.lamps ?? [], ...squareLights( city.landmarks, at ) ],
 		dispose() { smash.dispose(); props.dispose(); airport?.dispose(); },
 	};
 

@@ -24,6 +24,12 @@ from new_york_wall_street import federal_hall, new_york_city_hall, stock_exchang
 from new_york_cathedral import st_patricks, trinity_church  # noqa: E402
 from new_york_midtown import grand_central, ny_public_library  # noqa: E402
 from new_york_corners import fifth_avenue_clock, flatiron, jefferson_market  # noqa: E402
+from new_york_uptown import plaza_hotel, st_bartholomews_church  # noqa: E402
+from new_york_civic import maine_monument, municipal_building, woolworth  # noqa: E402
+from new_york_winter import bryant_fountain, bryant_rink, bryant_tree, wollman_ice, wollman_rink  # noqa: E402
+from new_york_customs import custom_house_new_york  # noqa: E402
+from new_york_towers import chrysler, empire_state, helmsley  # noqa: E402
+from new_york_squares import carnegie_hall, court_house, firehouse, kosciuszko_bridge, met_life_tower, post_office  # noqa: E402
 from new_york_neon import music_hall, music_hall_tree  # noqa: E402
 from new_york_season import channel_gardens, rockefeller_tree  # noqa: E402
 from new_york_round import chevron_house, cloisters, ellis_island  # noqa: E402
@@ -340,7 +346,7 @@ def rockefeller_rink():
     # The rink at Rockefeller Center with gilded Prometheus over it, ringed with the flags of the world. +x is east, down the
     # Channel Gardens toward Fifth Avenue. (The real one lies a floor below the street: here it's level with it.)
     k = Kit()
-    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice", 0xDDE9EE, 0.12), gilt(), water(), spray()
+    stone, ice, gold, wet, foam = mat("granite", 0xA99F92, 0.85), mat("ny_ice_beam_w", 0xDDE9EE, 0.12), gilt(), water(), spray()
     glassy, pole, red = mat("ny_rail", 0x9FB9C0, 0.15, 0.2), mat("ny_pole", 0xD9D9D4, 0.35, 0.6), mat("granite_red", 0x8E5A4A, 0.7)
     g = GROUND
     w, l = 9.2, 18.4        # half its width east and west, half its length
@@ -653,8 +659,8 @@ def plates(k, m, land, at, r, cell=7.5):
                 k.poly(m, *[at(lon, lat, r) for lon, lat in piece])
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
-                                                             tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
+BUILD = {f.__name__.replace("_", "-"): f for f in (plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house_new_york, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
+                                                             met_life_tower, post_office, carnegie_hall, firehouse, court_house, kosciuszko_bridge, helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
                                                              brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument, ny_public_library, grand_central, st_patricks, trinity_church, stock_exchange, federal_hall, washington_square_arch, new_york_city_hall)}
 
 if __name__ == "__main__":

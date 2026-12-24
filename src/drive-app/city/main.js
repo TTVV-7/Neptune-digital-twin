@@ -1,4 +1,4 @@
-import { BasicShadowMap, Box3, Color, Fog, Frustum, Group, Matrix4, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector3, WebGLRenderer } from 'three';
+import { BasicShadowMap, Box3, Color, Fog, Frustum, Group, Matrix4, PCFShadowMap, PerspectiveCamera, Raycaster, Scene, Timer, Vector2, Vector3, WebGLRenderer } from 'three';
 import { skyEnvironment } from './sky.js';
 import { addLights } from '../../world.js';
 import { ModelManager } from '../../models.js';
@@ -88,7 +88,7 @@ import { raiseSquare } from './square-shapes.js';
 import { buildAirport } from './airport.js';
 import { airfieldTest } from './airfields.js';
 import { createAirfields } from './airfield-flight.js';
-import { iconsIn, inYard } from './icon-places.js';
+import { iconsIn, inYard, squareLights } from './icon-places.js';
 import { drawnBeyond, floodLies, seaMoves } from './water.js';
 import { createFlood, wading } from './flood.js';
 import { carShadows } from './car-shadows.js';
@@ -123,6 +123,7 @@ import { startChase } from './chase.js';
 import { createTouchUi, onTouch, tapWord } from './touch-ui.js';
 import { createQuality } from './quality.js';
 import { carryOn, watchGraphics } from './graphics-lost.js';
+import { createFloor, drawRatio, MOST_PIXELS } from './picture-size.js';
 import { couldNotOpen, createGuard, keepSpot, lastSpot, watchWait } from './hold-up.js';
 import { createYou } from './you.js';
 import { tyreGround } from './tyre-ground.js';
@@ -153,7 +154,10 @@ let DRAW_RANGE = touch ? 1100 : 2200;
 const renderer = new WebGLRenderer( { antialias: true } );
 // (Asking the graphics card if each shader is all right makes the page wait for it. Asked while developing.)
 renderer.debug.checkShaderErrors = !! import.meta.env?.DEV;
-renderer.setPixelRatio( Math.min( window.devicePixelRatio, 1.5 ) );
+const ratioOf = ratio => drawRatio( ratio, { device: window.devicePixelRatio, width: window.innerWidth, height: window.innerHeight, most: touch ? MOST_PIXELS : Infinity } );
+let drawnAt = 1.5;
+const sizeNow = new Vector2();
+renderer.setPixelRatio( ratioOf( drawnAt ) );
 renderer.setSize( window.innerWidth, window.innerHeight );
 renderer.toneMapping = cityTone();
 $( 'app' ).append( renderer.domElement );
@@ -304,7 +308,6 @@ const stats = createStats( { visit: cityVisit(), later: true, inCity, startTest:
 		stats.add( 'city_left', 'back' );
 
 	} );
-	renderer.domElement.addEventListener( 'webglcontextlost', () => wentWrong( 'graphics_lost', { once: true } ) );
 
 }
 
@@ -1030,6 +1033,7 @@ async function openCity( id, { hold = false } = {} ) {
 	const breathe = async () => { if ( ! document.hidden ) await new Promise( resolve => setTimeout( resolve, 0 ) ); };
 	const stage = async ( value, label ) => { waiting.heard(); load?.progress( value, label ); await breathe(); };
 	$( 'go' ).disabled = true;
+	stats.add( 'city_asked', onWhat() );
 	waiting.start();
 	view.opening = true;
 	view.drawn = 0;
@@ -1659,7 +1663,7 @@ async function openCity( id, { hold = false } = {} ) {
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
-		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [] ], shops: built.shops?.lights ?? [], at: built.heightAt } );
+		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [], ...squareLights( data.landmarks, built.heightAt ) ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
 		{
 
@@ -1818,6 +1822,9 @@ function resume() {
 	// (Back in the ride that's out there, whatever was looked at in the list.)
 	$( 'ride' ).value = state.vehicle.id;
 	workshop.takeOff();
+	// (Nor the boat it turns into on the water, hidden or not: the ride's measured as it starts, boat
+	// and all, and the camera would sit farther back each time. afloat() has it back the next frame.)
+	float.boat?.mesh.removeFromParent();
 	driver.start( state.entry, specOf( state.vehicle ) );
 
 }
@@ -2202,9 +2209,12 @@ const keptOnComputer = () => {
 	} catch { return 0; }
 
 };
+// (A picture that didn't fit in memory isn't tried again: picture-size.js.)
+const floor = touch ? createFloor( { store: { getItem: key => localStorage.getItem( key ), setItem: ( key, value ) => localStorage.setItem( key, value ) }, steps: PHONE_STEPS.length } ) : null;
+if ( lastPage.killed && ! lastPage.opening ) floor?.lower();
 const plainlyHigh = navigator.webdriver || params.get( 'quality' ) === 'high';
 const quality = createQuality( {
-	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
+	steps: touch ? PHONE_STEPS : COMPUTER_STEPS, up: touch, best: floor?.get() ?? 0, start: touch ? 1 : plainlyHigh ? 0 : keptOnComputer(), fewest: touch ? 50 : 45,
 	store: {
 		get() { try { return localStorage.getItem( QUALITY_KEPT ); } catch { return null; } },
 		set( level ) { try { localStorage.setItem( QUALITY_KEPT, touch ? level : JSON.stringify( { level, at: Date.now() } ) ); } catch { /* private mode */ } },
@@ -2238,15 +2248,26 @@ if ( lastPage.killed ) {
 watchGraphics( renderer.domElement, {
 	where: () => { const here = spotNow(); return here.waiting ? null : here; },
 	small: touch,
+	lost( away ) {
+
+		wentWrong( 'graphics_lost', { once: true } );
+		stats.once( 'city_lost_while', away ? 'away' : view.opening || window.cityLoad?.active || ! city ? 'opening' : 'driving' );
+		if ( ! away ) floor?.lower();
+
+	},
 	lighter: () => { if ( touch ) try { localStorage.setItem( QUALITY_KEPT, Math.min( PHONE_STEPS.length, Math.max( 3, quality.level + 1 ) ) ); } catch { /* private mode */ } },
 } );
 
 function resize( ratio ) {
 
-	if ( ratio ) renderer.setPixelRatio( Math.min( window.devicePixelRatio, ratio ) );
+	if ( ratio ) drawnAt = ratio;
+	// (The same again is left be: setting it would have the browser make a second picture beside the first.)
+	const now = ratioOf( drawnAt ), sized = renderer.getSize( sizeNow ).x === window.innerWidth && sizeNow.y === window.innerHeight;
+	if ( sized && renderer.getPixelRatio() === now ) return;
+	if ( renderer.getPixelRatio() !== now ) renderer.setPixelRatio( now );
 	camera.aspect = window.innerWidth / window.innerHeight;
 	camera.updateProjectionMatrix();
-	renderer.setSize( window.innerWidth, window.innerHeight );
+	if ( ! sized ) renderer.setSize( window.innerWidth, window.innerHeight );
 	look?.setSize( window.innerWidth, window.innerHeight );
 
 }
@@ -2364,7 +2385,7 @@ you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?
 const timer = new Timer();
 const ahead = new Vector3();
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
-const guard = createGuard( () => wentWrong( 'script_failed', { once: true } ) );
+const guard = createGuard( name => { wentWrong( 'script_failed', { once: true } ); stats.once( 'city_failed_part', name ); } );
 renderer.setAnimationLoop( time => {
 
 	timer.update( time );
@@ -2394,7 +2415,7 @@ renderer.setAnimationLoop( time => {
 
 	guard( 'workshop', () => workshop.update( camera, dt ) );
 	guard( 'models', () => models.update( dt ) );
-	guard( 'rides', () => turnThings( dt, scene ) );
+	guard( 'rides', () => turnThings( dt, scene, camera ) );
 	guard( 'below', () => below.update( dt, game.here(), camera, undergrounds(), city?.marks?.children ) );
 	guard( 'game', () => game.update( dt ) );
 	guard( 'uncover', () => { if ( uncover.on ) uncover.look( dt ); } );

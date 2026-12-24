@@ -3,20 +3,32 @@
 // same ride and drawn a little lighter. The page hears of it as the window's `city-context-lost`
 // event (the play stats count it).
 //
+// Lost while the page was out of sight, or as it's back, it opens again by itself (lost-3d.js), once.
+//
 // where(): { lat, lon, heading, east, north, place (a built place, not a listed city), city (its id),
-// ride }, or null with nothing being driven. lighter(): called before the page opens again.
+// ride }, or null with nothing being driven. lost( away ): told of it, away with nobody looking.
+// lighter(): called before the page opens again from the button.
 // small: carryOn's.
 
-export function watchGraphics( canvas, { where, lighter = () => {}, small = false } ) {
+import { startsAgain, JUST_BACK } from '../lost-3d.js';
+
+export function watchGraphics( canvas, { where, lost = () => {}, lighter = () => {}, small = false } ) {
+
+	let back = - Infinity;
+	document.addEventListener( 'visibilitychange', () => { if ( ! document.hidden ) back = Date.now(); } );
 
 	canvas.addEventListener( 'webglcontextlost', event => {
 
 		event.preventDefault();
 		console.warn( 'City Drive: the 3D graphics were lost' );
 		window.dispatchEvent( new CustomEvent( 'city-context-lost' ) );
+		const hidden = document.hidden;
+		lost( hidden || Date.now() - back <= JUST_BACK );
 		if ( document.getElementById( 'graphics-lost' ) ) return;
 		let href = location.href;
 		try { href = carryOn( new URL( location.href ), where(), { small } ); } catch { /* the page as it is */ }
+		const again = () => location.assign( href );
+		if ( startsAgain( { hidden, back } ) ) return hidden ? document.addEventListener( 'visibilitychange', again, { once: true } ) : again();
 		const box = document.createElement( 'div' );
 		box.id = 'graphics-lost';
 		box.setAttribute( 'role', 'alertdialog' );
@@ -29,7 +41,7 @@ export function watchGraphics( canvas, { where, lighter = () => {}, small = fals
 		why.style.cssText = 'margin:0 0 16px;color:#b9c6d2;';
 		const go = Object.assign( document.createElement( 'button' ), { type: 'button', textContent: 'Carry on' } );
 		go.style.cssText = 'width:100%;min-height:48px;border:0;border-radius:10px;background:#ffd60a;color:#071018;font:700 16px system-ui,sans-serif;cursor:pointer;';
-		go.addEventListener( 'click', () => { lighter(); location.assign( href ); } );
+		go.addEventListener( 'click', () => { lighter(); again(); } );
 		card.append( title, why, go );
 		box.append( card );
 		document.body.append( box );

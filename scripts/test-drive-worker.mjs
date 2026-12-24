@@ -4974,7 +4974,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	// A search as the Worker makes it: { status, json, text, maxAge, hit, cache }.
-	async function ask( q, { env = {}, cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
+	async function ask( q, { env = {}, more = '', cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
 
 		const was = globalThis.caches;
 		globalThis.caches = { default: cache };
@@ -4983,7 +4983,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 			const res = await searchModule.search( {
 				env: { SEARCH_UPSTREAM: `${ standBase }/search`, ...env },
-				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }` ),
+				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }${ more }` ),
 				request: new Request( 'https://worlddrive.app/api/search', { headers: { 'CF-Connecting-IP': ip } } ),
 				account,
 				ctx: { waitUntil: promise => waits.push( promise ) },
@@ -5004,6 +5004,21 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	const withGoogle = ( more = {} ) => ( { GOOGLE_GEOCODING_KEY: KEY, GEOCODING_UPSTREAM: `${ standBase }/geocode`, ...more } );
+
+	test( 'open=1 is OpenStreetMap only, with places near the spot given first', async () => {
+
+		google.length = osm.length = 0;
+		osmAnswer = () => [ OSM_HOUSE ];
+		const res = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle(), more: '&open=1&near=49.28,-123.12' } );
+		assert.equal( res.json.provider, 'osm' );
+		assert.equal( google.length, 0 );
+		assert.equal( osm[ 0 ].viewbox, '-123.60,49.65,-122.60,48.95' );
+		assert.match( [ ...res.cache.kept.keys() ][ 0 ], /via=osm&near=49\.3,-123\.1$/ );
+		await ask( '453 W 12th Ave, Vancouver', { more: '&open=1&near=nonsense' } );
+		assert.equal( osm[ 1 ].viewbox, undefined );
+		osmAnswer = () => [];
+
+	} );
 
 	test( 'addresses: a house number, a street written short, a postcode and a town told apart; the street written out; the second question', () => {
 
@@ -6021,7 +6036,7 @@ describe( 'Play stats\' counts', () => {
 			on_foot: [ 'out', 'jet', 'vault', 'ledge', 'wall', 'slide', 'fly', 'flip', 'roll' ],
 			arena: [ 'start:mars-drift', 'finish:mars-drift', 'start:moon-jump', 'finish:moon-jump', 'start:enceladus-ice', 'finish:enceladus-ice', 'go' ],
 			left: LEFT, left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ),
-			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
+			no_ground_why: [ 'nothing', 'deep' ], dropin_slow: [ 'earth', 'look', 'street', 'ride' ], city: [ 'both_dropin', 'both_driving', 'both_drove_1m', 'both_drove_10m', 'both_drove_30m', 'again', 'open', 'driving', 'play', 'drove_1m', 'drove_10m', 'drove_30m', 'offer', 'offer_open', 'goal', 'board', 'you', 'globe', 'uncover', 'pipes', 'sights', 'sight_go', 'sight', 'route', 'route_go', 'route_done', 'workshop', 'fitting', 'ramp', 'drove_30s', 'drove_3m', 'first_hit', 'through', 'loan' ], city_load: DEVICES.flatMap( device => [ 'under 5 s', '5-10 s', '10-20 s', '20-40 s', 'over 40 s' ].map( name => `${ device } ${ name }` ) ), city_from: [ 'ready', 'built', 'listed' ], city_problem: CITY_PROBLEMS, city_problem_on: DEVICES.flatMap( device => CITY_PROBLEMS.map( problem => `${ device } ${ problem }` ) ), city_problem_in: CITY_PROBLEMS.map( problem => `${ problem } sanfrancisco` ), city_in: [ 'vancouver' ], city_asked: DEVICES, city_failed_why: CITY_WHY, city_killed_while: [ 'opening', 'driving' ], city_lost_while: [ 'away', 'opening', 'driving' ], city_failed_part: [ 'traffic', 'car park doors', 'pipes picture' ], city_left: CITY_LEFT, city_left_drove: LEFT_DROVE.map( ( [ , name ] ) => name ), quick: [ 'surprise', 'featured', 'surprise_away', 'surprise_earth_out' ],
 			colony: [ 'smash', 'full', 'unload', 'open', 'view', 'view_quarry', 'remove', 'go_colony', 'go_quarry', 'panel_go', 'panel_plan', 'build_solar', 'build_drill', 'build_smelter', 'build_depot', 'build_digger', 'build_reactor' ],
 			game_link: GAMES.map( game => game.id ), game_bubble: GAMES.map( game => game.id ), city_card: CITY_CARDS.map( card => card.id ),
 			start_test: START_ARMS, start_test_earth: START_ARMS, start_test_play: START_ARMS, start_test_buy: START_ARMS,
