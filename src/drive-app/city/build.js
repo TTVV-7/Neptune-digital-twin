@@ -802,6 +802,15 @@ function buildRoads( city, colliders, group, at, close = null ) {
 	const decks = new Builder();
 	// (A footbridge's planks and railings, where the region has places of its own: timber out of town, steel in it.)
 	const foot = { timber: new Builder( { uv: true } ), steel: new Builder( { uv: true } ) };
+	// (The squares of 12 m with a raised road in them: a sidewalk on a road's own bridge isn't of timber, whatever is under it.)
+	const aloft = new Set(), squareAt = ( x, y ) => Math.floor( x / 12 ) * 65536 + Math.floor( y / 12 );
+	if ( close?.built.town ) for ( const [ flat, , kind, up ] of city.roads ) if ( up && kind !== 'path' ) for ( let i = 2; i < flat.length; i += 2 ) {
+
+		const x0 = flat[ i - 2 ] / 10, y0 = flat[ i - 1 ] / 10, dx = flat[ i ] / 10 - x0, dy = flat[ i + 1 ] / 10 - y0, n = Math.ceil( Math.hypot( dx, dy ) / 6 ) || 1;
+		for ( let k = 0; k <= n; k ++ ) aloft.add( squareAt( x0 + dx * k / n, y0 + dy * k / n ) );
+
+	}
+	const besideDeck = p => p.filter( ( { x, y } ) => [ - 12, 0, 12 ].some( dx => [ - 12, 0, 12 ].some( dy => aloft.has( squareAt( x + dx, y + dy ) ) ) ) ).length > p.length * 0.4;
 	const lines = { yellow: new Builder(), white: new Builder(), red: new Builder(), green: new Builder(), blue: new Builder(), brick: new Builder(), tar: new Builder() };
 	const marked = { ...lanePaint( city.origin ), hand };
 	// (A cycleway's, till the sidewalks are laid: it runs over them.)
@@ -1188,7 +1197,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		const walk = ! region && ! highway && kind !== 'path' && ! heights && width >= 6 ? ( half + SIDEWALK ) / half : 0;
 		// (Each street's wear starts somewhere of its own along the pattern.)
 		let along = ( roadNumber * 37.7 ) % 600;
-		const footed = kind === 'path' && !! heights && !! close?.built.town;
+		const footed = kind === 'path' && !! heights && !! close?.built.town, timber = footed && ! besideDeck( p );
 		for ( let i = 0; i < p.length - 1; i ++ ) {
 
 			const a = p[ i ], b = p[ i + 1 ];
@@ -1231,7 +1240,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 
 				}
 
-			} else if ( footed && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4 ) {
+			} else if ( timber && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4 ) {
 
 				const u0 = along / 2, u1 = ( along + length ) / 2;
 				foot.timber.quad( ...corners, [ [ u0, 0.01 ], [ u0, 0.49 ], [ u1, 0.49 ], [ u1, 0.01 ] ] );
@@ -1256,7 +1265,7 @@ function buildRoads( city, colliders, group, at, close = null ) {
 			if ( heights && deckWalks !== 2 && Math.max( clear[ i ], clear[ i + 1 ] ) > 0.35 ) {
 
 				// The deck's sides and underside, a metre deep (not where it's come down to the street); a footbridge's of timber less.
-				const wood = footed && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4, deep = wood ? 0.45 : footed ? 0.7 : 1;
+				const wood = timber && townAt( ( a.x + b.x ) / 2, ( a.y + b.y ) / 2 ) < 0.4, deep = wood ? 0.45 : footed ? 0.7 : 1;
 				const down = c => [ c[ 0 ], c[ 1 ] - deep, c[ 2 ] ];
 				let [ c0, c1, c2, c3 ] = corners;
 				if ( deckWalks ) {
