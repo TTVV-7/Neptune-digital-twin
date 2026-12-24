@@ -9,6 +9,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
 import { deckGrid } from './deck-joints.js';
 import { inStreet } from './rails.js';
+import { groundCredit, realGround } from './real-ground.js';
 import { finder, letUnder, planUnderground, underRecord } from './underground.js';
 import { LOOKS_CREDIT, matchLooks, realLooks, spotter } from './real-looks.js';
 import { RECORDS_CREDIT, cityRecords, readSite } from './records.js';
@@ -2840,7 +2841,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 
 	const fair = fairground(), hard = paving();
 	const city = {
-		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
+		id: 'place', name, credit: PLACE_CREDIT + ( recorded?.length ? RECORDS_CREDIT[ region ] ?? '' : '' ) + ( photographed?.facts?.length ? LOOKS_CREDIT[ region ] ?? '' : '' ) + ( kept ? STREETS_CREDIT[ region ] ?? '' : '' ) + ( woods ? TREES_CREDIT[ region ] ?? '' : '' ) + ( land ? SPACE.LAND_CREDIT : '' ) + groundCredit( region, lat, lon ), origin: [ lat, lon ], size: [ 2 * half, 2 * half ], raised: Math.round( raised ), dry: counts.dry ?? 0, cos: cos0,
 		starts: [ { name, at: start.at, heading: start.heading } ],
 		ground: { columns, rows, spacing, west: - half, north: half, kinds_names: KINDS, heights, kinds, moved, ...( land?.canopy ? { canopy: land.canopy } : {} ), shores: narrows ? withNarrows( shoreFromRings( outlines, { columns, rows, spacing, half } ), narrows, i => kinds[ i ] === SEA || kinds[ i ] === LAKE, dug ) : shoreFromRings( outlines, { columns, rows, spacing, half } ), ...part_?.bank ? { walled: true } : {} },
 		graded: true, ...wonder && { wonder: wonder.id, ...wonder.water && { water: wonder.water }, calm: !! wonder.calm, views: viewsOf( wonder, [ lat, lon ], cos0 ) }, region, styles, buildings: notHere.size ? buildings.filter( b => ! notHere.has( b ) ) : buildings, roads: standing, lanes, crosswalks, ...( names ? { names } : {} ), ...( el ? { el } : {} ), ...( lifted.length ? { viaducts: lifted } : {} ), rails: rails.filter( ( _, i ) => ! paved[ i ] ), trams, ...crooked.length && { crooked: { lines: crooked, width: part_.crooked.width, deep: part_.crooked.deep } }, landmarks: icons.map( icon => ( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), ...( icon.kit ? {} : { code: true } ), at: [ + icon.e.toFixed( 1 ), + icon.n.toFixed( 1 ) ], heading: icon.heading, summit: icon.summit, ...icon.yard && { yard: icon.yard }, ...icon.deck && { deck: true }, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], view: viewOf( icon, icon.e, icon.n ) ?? undefined } ) ), props, named_roads: {}, bridges: suspended, ...crossings.length && { spans: crossings }, under, passages, entrances, ...trees && { trees }, ...street && { street }, ...woods && { woods }, ...fair && { fair }, ...hard.length && { hard },
@@ -2951,11 +2952,14 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 		};
 
 		const sample = withoutStrips( pixel ), flat = flatLand( region );
+		// (A country's own lidar in their place, where the tiles are badly out: real-ground.js.)
+		const real = realGround( region, site );
+		await real.add( tilesOver( z ) );
 
 		return {
 			bytes,
 			// More tiles, for beyond the square.
-			add: list => Promise.all( list.map( async ( [ , x, y ] ) => { try { tiles.set( `${ x },${ y }`, await decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` ) ); } catch { /* flat there */ } } ) ),
+			add: list => Promise.all( [ real.add( list ), ...list.map( async ( [ , x, y ] ) => { try { tiles.set( `${ x },${ y }`, await decodeElevation( `${ ELEVATION }/${ z }/${ x }/${ y }.png` ) ); } catch { /* flat there */ } } ) ] ),
 			at( la, lo ) {
 
 				const fx = tileX( lo, z ) * 256 - 0.5, fy = tileY( la, z ) * 256 - 0.5;
@@ -2963,7 +2967,7 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 				const a = sample( x0, y0 ), b = sample( x0 + 1, y0 ), c = sample( x0, y0 + 1 ), d = sample( x0 + 1, y0 + 1 );
 				const fallback = a ?? b ?? c ?? d ?? 1;
 				const h = peaked( la, lo, ( ( a ?? fallback ) * ( 1 - ax ) + ( b ?? fallback ) * ax ) * ( 1 - ay ) + ( ( c ?? fallback ) * ( 1 - ax ) + ( d ?? fallback ) * ax ) * ay );
-				return flat ? flat( la, lo, h ) : h;
+				return real.at( la, lo, flat ? flat( la, lo, h ) : h );
 
 			},
 		};
