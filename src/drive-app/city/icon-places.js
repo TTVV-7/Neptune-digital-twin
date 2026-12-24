@@ -24,6 +24,9 @@ import { NORTHERN_PLACES } from './icon-places-north.js';
 // grit: [ [ x0, z0, x1, z1 ], ... ], gravel or dust there, whatever park the map has: a palace garden's walks, a bare hilltop (its lawns stay).
 // way: the footpath over such a bridge is a road this wide (m), since you'd want to drive it.
 // yard: the box (as `clear` is), or how far round it, of paved ground that's its own: no lawn, trees or street things there.
+// works: boxes (as `clear` is) of a port's or a works' own ground: paved, with no trees, street things, parked cars, containers or moored
+// boats, but with the railway's tracks as the map has them; `reach` says how far they go, for a place whose edge runs through it.
+// level: how high (m over the water) the ground in its `flat` box lies, where models side by side stand on it.
 // season: [ from, to ], the weeks it's up, each a month and a day (1125: November 25th), over New Year's when `to` is the earlier.
 // bare: a box of ground (or a list of them) left as it is, but with no trees, street things or shopfronts on it: under a model whose mapped outline isn't its own,
 // or that's the front of a mapped building.
@@ -218,6 +221,17 @@ export const ICON_PLACES = [
 	{ id: 'planetarium', lat: 49.276256, lon: - 123.144447, reach: 24, heading: 154.7, size: [ 44, 44 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'bloedel-conservatory', lat: 49.242065, lon: - 123.113768, reach: 23, heading: 0, size: [ 46, 46 ], clear: [ - 5, - 5, 5, 5 ] },
 	{ id: 'burrard-bridge', lat: 49.27552, lon: - 123.136816, reach: 0, heading: 63.7, size: [ 105, 40 ] },
+	// The Capilano Suspension Bridge: the open map's footpath over the canyon, wide enough here to drive.
+	{ id: 'capilano-bridge', lat: 49.342901, lon: - 123.115105, far: 300, reach: 80, heading: 107.4, size: [ 156, 8 ], clear: [ - 76, - 5, 76, 5 ], deck: [ 72, 44.4, 3.2, 49.2, 47.6, 2 ], way: 3.2, stand: [ 84, 0, 0, 0 ], open: 6 },
+	// The cement works on Granville Island, its six silos painted all round (patterns of our own; measured off lidar).
+	{ id: 'cement-silos', lat: 49.27137, lon: - 123.1328, far: 260, reach: 60, heading: 142, size: [ 92, 50 ], clear: [ - 46, - 13, 46, 39 ], yard: [ - 48, - 14, 46, 42 ], flat: [ - 46, - 1, 46, 40 ], stand: [ - 20, 62, 0, 0 ], open: 8 },
+	// Neptune Terminals on the North Shore (models: scripts/blender/neptune.py): the coal yard, the potash sheds, the berths, and the ships in at them.
+	{ id: 'neptune-coal', lat: 49.305580, lon: - 123.051169, far: 230, reach: 420, heading: 90, size: [ 560, 300 ], clear: [ [ - 330, - 22, - 230, 138 ], [ - 252, - 172, - 120, - 22 ], [ - 230, - 196, 373, 262 ], [ 373, - 112, 442, 17 ], [ 450, - 132, 542, - 44 ] ], works: [ [ - 500, 80, - 230, 280 ], [ - 330, - 20, - 230, 140 ], [ - 330, - 226, 210, - 170 ], [ - 252, - 196, 210, 330 ], [ 210, - 196, 382, 255 ], [ 382, - 132, 550, 17 ] ], flat: [ - 290, - 130, 170, 138 ], level: 4, stand: [ - 218, 10, - 100, - 4 ], open: 10 },
+	{ id: 'neptune-potash', lat: 49.305400, lon: - 123.048135, reach: 9, heading: 90, size: [ 330, 300 ], clear: [ 0, 0, 0, 0 ], flat: [ - 50, - 150, 155, 125 ], level: 4 },
+	{ id: 'neptune-berths', lat: 49.303377, lon: - 123.052548, reach: 9, heading: 90, size: [ 700, 260 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'bulk-carrier', lat: 49.304078, lon: - 123.055824, reach: 9, heading: 116, size: [ 228, 32 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'bulk-carrier-geared', lat: 49.303071, lon: - 123.052148, reach: 9, heading: 294, size: [ 198, 31 ], clear: [ 0, 0, 0, 0 ] },
+	{ id: 'bulk-carrier-east', as: 'bulk-carrier-geared', lat: 49.303493, lon: - 123.048355, reach: 9, heading: 56.1, size: [ 198, 31 ], clear: [ 0, 0, 0, 0 ] },
 	// San Francisco (models: scripts/blender/san-francisco.py).
 	{ id: 'transamerica-pyramid', lat: 37.795167, lon: - 122.402786, far: 330, reach: 34, heading: 261, size: [ 55, 55 ], clear: [ - 24, - 24, 24, 24 ] },
 	{ id: 'coit-tower', lat: 37.802373, lon: - 122.405833, reach: 14, heading: 166, size: [ 22, 22 ], clear: [ - 8, - 8, 8, 8 ], summit: true },
@@ -1263,12 +1277,19 @@ export function upNow( { season }, now = new Date() ) {
 }
 
 // Whether a spot is in one of a city's landmarks' yards (or where it's `bare`), or only whether it's `bare`.
+// ( `tracks`: whether a railway's kept off it, which it isn't in a port's `works`.)
 export const onBare = ( landmarks, east, north ) => inYard( landmarks, east, north, true );
-export function inYard( landmarks, east, north, bareOnly = false ) {
+export function inYard( landmarks, east, north, bareOnly = false, tracks = false ) {
 
-	for ( const { yard: paved, bare, at, heading } of landmarks ?? [] ) if ( bare || ! bareOnly && paved ) {
+	for ( const { yard: paved, bare, works, at, heading } of landmarks ?? [] ) if ( bare || ! bareOnly && ( paved || works ) ) {
 
 		const yard = bareOnly ? null : paved, dx = east - at[ 0 ], dy = north - at[ 1 ], a = heading * Math.PI / 180;
+		if ( works && ! bareOnly && ! tracks ) {
+
+			const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+			if ( works.some( box => x > box[ 0 ] && x < box[ 2 ] && z > box[ 1 ] && z < box[ 3 ] ) ) return true;
+
+		}
 		if ( Math.abs( dx ) > 200 || Math.abs( dy ) > 200 ) continue;
 		if ( yard && ! Array.isArray( yard ) && Math.hypot( dx, dy ) < yard ) return true;
 		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
@@ -1371,6 +1392,32 @@ export function isleHeight( { ring, high, hills = [] }, x, z ) {
 
 }
 
+// The ground in a landmark's `flat` box ( [ x0, z0, x1, z1, so much higher or lower ] ), brought to the height of its middle (or to its own `level`),
+// and eased back to the lie of the land over 30 m; `out`: that many metres round it too, at the height of their lower parts.
+export function evenGround( icon, { heights, columns, rows, spacing, west, north }, isSea, out = 10 ) {
+
+	const a = icon.heading * Math.PI / 180, [ x0, z0, x1, z1 ] = Array.isArray( icon.flat ) ? icon.flat : Array.isArray( icon.yard ) ? icon.yard : icon.yard ? [ - icon.yard, - icon.yard, icon.yard, icon.yard ] : icon.clear, wide = Math.hypot( x1 - x0, z1 - z0 ) + 50 + out, under = [];
+	const c0 = Math.max( 0, Math.floor( ( icon.e - wide - west ) / spacing ) ), c1 = Math.min( columns - 1, Math.ceil( ( icon.e + wide - west ) / spacing ) );
+	const r0 = Math.max( 0, Math.floor( ( north - icon.n - wide ) / spacing ) ), r1 = Math.min( rows - 1, Math.ceil( ( north - icon.n + wide ) / spacing ) );
+	const all = [];
+	for ( let r = r0; r <= r1; r ++ ) for ( let c = c0; c <= c1; c ++ ) {
+
+		const i = r * columns + c, dx = west + c * spacing - icon.e, dy = north - r * spacing - icon.n;
+		if ( isSea( i ) ) continue;
+		const x = dx * Math.sin( a ) + dy * Math.cos( a ), z = dx * Math.cos( a ) - dy * Math.sin( a );
+		const off = Math.hypot( Math.max( x0 - x, 0, x - x1 ), Math.max( z0 - z, 0, z - z1 ) );
+		if ( out > 10 ? off < out : off === 0 ) under.push( heights[ i ] );
+		if ( off < out + 30 ) all.push( [ i, off ] );
+
+	}
+
+	if ( ! under.length ) return null;
+	const y = icon.level ?? under.sort( ( p, q ) => p - q )[ under.length >> ( out > 10 ? 2 : 1 ) ] + ( icon.flat[ 4 ] ?? 0 );
+	for ( const [ i, off ] of all ) { const k = Math.max( 0, Math.min( 1, ( off - out ) / 30 ) ); heights[ i ] = y + ( heights[ i ] - y ) * k * k * ( 3 - 2 * k ); }
+	return y;
+
+}
+
 // The famous ones in a city from the list (cities.js) that its own file hasn't got: what to add to its
 // `landmarks`, and which of its buildings (by index) stand where they do. Changes nothing itself.
 export function iconsIn( city ) {
@@ -1381,10 +1428,11 @@ export function iconsIn( city ) {
 
 		const e = ( icon.lon - lon0 ) * Math.PI / 180 * 6371008.8 * cos, n = ( icon.lat - lat0 ) * Math.PI / 180 * 6371008.8;
 		if ( had.has( icon.id ) || icon.kit || ! upNow( icon ) || Math.abs( e ) > w / 2 - icon.reach || Math.abs( n ) > h / 2 - icon.reach ) continue;
-		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.deck ? { deck: true } : {} ) } );
+		landmarks.push( { id: icon.id, ...( icon.as ? { as: icon.as } : {} ), code: true, at: [ + e.toFixed( 1 ), + n.toFixed( 1 ) ], heading: icon.heading, size: icon.size ?? [ icon.reach * 2, icon.reach * 2 ], summit: icon.summit, ...( icon.deck ? { deck: true } : {} ), ...( icon.yard ? { yard: icon.yard } : {} ), ...( icon.bare ? { bare: icon.bare } : {} ), ...( icon.works ? { works: icon.works } : {} ), view: viewOf( icon, e, n ) ?? undefined } );
 		city.buildings.forEach( ( [ ring ], index ) => {
 
-			if ( Math.abs( ring[ 0 ] / 10 - e ) > 400 || Math.abs( ring[ 1 ] / 10 - n ) > 400 ) return;
+			const far = Math.max( 400, icon.reach + 100 );
+			if ( Math.abs( ring[ 0 ] / 10 - e ) > far || Math.abs( ring[ 1 ] / 10 - n ) > far ) return;
 			const [ x, y, area ] = middleOf( ring );
 			if ( partOf( icon, x - e, y - n, area ) ) replaced.add( index );
 

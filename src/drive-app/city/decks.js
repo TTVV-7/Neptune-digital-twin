@@ -157,7 +157,8 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	}
 
 	// A bridge's own sidewalks and bike lanes are often mapped as ways beside it that never touch it:
-	// they run at its height. [ the path's point, the roadway's stretch beside it, how far along that ]
+	// they run at its height (Granville Street's lies where two of its lanes were, 18 m from the middle of the rest: `rise`,
+	// a great bridge). [ the path's point, the roadway's stretch beside it, how far along that ]
 	const beside = [], roadway = new Map(), B = 20;
 	const near = ( n, visit ) => { const x = Math.floor( X[ n ] / B ), y = Math.floor( Y[ n ] / B ); for ( let i = - 1; i <= 1; i ++ ) for ( let j = - 1; j <= 1; j ++ ) for ( const o of roadway.get( ( x + i ) * 65536 + y + j ) ?? [] ) visit( o ); };
 	for ( const c of chains ) if ( c.way.deck && ! c.way.path ) for ( let i = 1; i < c.nodes.length; i ++ ) {
@@ -177,18 +178,44 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 
 			const ex = X[ b ] - X[ a ], ey = Y[ b ] - Y[ a ], l = Math.hypot( ex, ey ) || 1, t = Math.max( 0, Math.min( 1, ( ( X[ n ] - X[ a ] ) * ex + ( Y[ n ] - Y[ a ] ) * ey ) / l / l ) );
 			const d = Math.hypot( X[ a ] + ex * t - X[ n ], Y[ a ] + ey * t - Y[ n ] );
-			if ( way.level !== c.way.level || d > way.width / 2 + 5 || d >= least || Math.abs( px * ex + py * ey ) / l / long < 0.95 ) return;
+			if ( way.level !== c.way.level || d > way.width / 2 + ( way.rise ? 15 : 5 ) || d >= least || Math.abs( px * ex + py * ey ) / l / long < 0.95 ) return;
 			least = d; best = [ n, a, b, t ];
 
 		} );
 		if ( best ) beside.push( best );
 
 	} );
+	// (Round a corner of the bridge, where it's beside neither street, it goes from the one's height to the other's:
+	// Neptune Terminals' overpass had 13 m of its sidewalk up at the height it would have had by itself.)
+	const carried = new Set( beside.map( ( [ n ] ) => n ) ), corners = [];
+	for ( const c of chains ) if ( c.way.deck && c.way.path ) for ( let i = 1, last = carried.has( c.nodes[ 0 ] ) ? 0 : - 1; i < c.nodes.length; i ++ ) {
+
+		if ( ! carried.has( c.nodes[ i ] ) ) continue;
+		const run = c.nodes.slice( last, i + 1 );
+		if ( last >= 0 && i - last > 1 && run.slice( 1, - 1 ).every( n => ! tied[ n ] && links[ n ].length === 2 ) ) {
+
+			const along = run.map( ( n, k ) => k ? Math.hypot( X[ n ] - X[ run[ k - 1 ] ], Y[ n ] - Y[ run[ k - 1 ] ] ) : 0 );
+			for ( let k = 1; k < run.length; k ++ ) along[ k ] += along[ k - 1 ];
+			const long = along[ run.length - 1 ];
+			if ( long < 60 ) for ( let k = 1; k < run.length - 1; k ++ ) corners.push( [ run[ k ], run[ 0 ], run[ run.length - 1 ], along[ k ] / long ] );
+
+		}
+
+		last = i;
+
+	}
+
+	for ( const [ n ] of corners ) carried.add( n );
 	// (No higher than it can have climbed since it left the ground: one beside a bridge's foot may be
 	// on its own way somewhere else.)
 	// (Once the overpasses are rounded off, `last`: from as high as the ramp it starts on has been lifted.)
 	let last = false;
-	const alongside = () => { for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, Math.max( G[ n ], stands[ n ], last ? H[ root[ n ] ] : 0 ) + away[ n ] * FOOT_GRADE * 0.8 ) ); };
+	const alongside = () => {
+
+		for ( const [ n, a, b, t ] of beside ) H[ n ] = Math.max( G[ n ], Math.min( H[ a ] + ( H[ b ] - H[ a ] ) * t, Math.max( G[ n ], stands[ n ], last ? H[ root[ n ] ] : 0 ) + away[ n ] * FOOT_GRADE * 0.8 ) );
+		for ( const [ n, a, b, t ] of corners ) H[ n ] = Math.max( G[ n ], H[ a ] + ( H[ b ] - H[ a ] ) * t );
+
+	};
 
 	// --- what passes over what ----------------------------------------------------------------
 	const segments = new Map(), S = 24, crossings = [];
@@ -232,9 +259,17 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 			// (And what the map has crossing on a bridge there, bike lanes, footways and the road, crosses on it: each climbing over the next
 			// took O'Connell Bridge and half the middle of Dublin up 30 m.)
 			if ( quays && ( q.c.way.path || p.c.way.path && q.c.way.level === p.c.way.level ) && ( q.c.way.deck ? watery( a[ 0 ] + ux * t, a[ 1 ] + uy * t ) : q.c.way.level > p.c.way.level ) ) continue;
+			// (Nor does a bridge's own sidewalk climb over a street that joins it up there: it crosses on the deck.)
+			if ( q.c.way.deck && q.c.way.level === p.c.way.level && ! p.c.way.path !== ! q.c.way.path && ! p.c.way.rail && ! q.c.way.rail ) {
+
+				const walk = p.c.way.path ? p : q;
+				if ( carried.has( walk.c.nodes[ walk.i - 1 ] ) || carried.has( walk.c.nodes[ walk.i ] ) ) continue;
+
+			}
+
 			const n0 = p.c.nodes[ p.i - 1 ], n1 = p.c.nodes[ p.i ], m0 = q.c.nodes?.[ q.i - 1 ], m1 = q.c.nodes?.[ q.i ];
 			if ( m0 !== undefined && ( n0 === m0 || n0 === m1 || n1 === m0 || n1 === m1 ) ) continue;
-			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
+			const cross = { n0, n1, t, m0, m1, s, same: q.c.way.deck && q.c.way.level === p.c.way.level, walks: !! p.c.way.path && !! q.c.way.path, x: a[ 0 ] + ux * t, y: a[ 1 ] + uy * t, top: storey ? Math.max( G[ n0 ], G[ n1 ] ) + 2 + storey * Math.max( 1, p.c.way.level ) : Infinity, room: q.c.way.rail ? OVER_RAIL : q.c.way.path ? OVER_PATH : p.c.way.path ? 5.2 : CLEAR, foot: q.c.way.path };
 			crossings.push( cross );
 
 		}
@@ -244,7 +279,15 @@ export function deckHeights( ways, { ground, wet = () => false, open = () => fal
 	const heightOf = c => H[ c.n0 ] + ( H[ c.n1 ] - H[ c.n0 ] ) * c.t;
 	const beneath = c => c.m0 === undefined ? Math.max( 0, ground( c.x, c.y ) ) : H[ c.m0 ] + ( H[ c.m1 ] - H[ c.m0 ] ) * c.s;
 	const wanted = c => Math.min( beneath( c ) + c.room, c.top );
+	// (A cycle ramp that winds up round and round, each turn over the last: the map has it all on one level, and each turn
+	// climbing over the next, and back over the first, took the one at the Golden Ears Bridge up 75 m, its streets with it.
+	// It climbs by its own length.)
+	const wound = crossings.filter( c => c.same && c.walks );
+	for ( const c of wound ) c.coil = wound.filter( o => Math.hypot( o.x - c.x, o.y - c.y ) < 40 ).length > 2;
+	for ( const c of wound ) if ( c.coil ) c.room = - Infinity;
 	for ( const c of crossings ) {
+
+		if ( c.coil ) continue;
 
 		// (The map says neither is higher: the one that is already.)
 		if ( c.same && beneath( c ) > heightOf( c ) ) [ c.n0, c.n1, c.t, c.m0, c.m1, c.s ] = [ c.m0, c.m1, c.s, c.n0, c.n1, c.t ];

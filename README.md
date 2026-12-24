@@ -974,6 +974,15 @@ found by `trees.py`, packed by `trees.mjs` into `drive/public/cities/trees/vanco
 `real-trees.js`. Inside its ring no other tree is made up. `trees.mjs` also says what the laser takes for
 trees and isn't: the port's cranes and trains, the two bridges, and what stands on a roof.
 
+**The ground, the terminal and the big bridges.** The world's open elevation tiles have Vancouver's waterfront 3 to 6 m
+too high, so the ground from the North Shore to Coquitlam is the laser survey's own: `delta-ground.py` and `metro-ground.py`
+write `drive/public/cities/ground-heights/vancouver/`, which `real-ground.js` reads. Neptune Terminals stands at its
+true size (`scripts/blender/neptune.py`; a landmark's `works` in `icon-places.js` is a yard that keeps its railway, and
+`yard-cars.js` parks the coal cars), and `level-listed.mjs` levels the listed city's ground under it: run it again after
+`make-city.py`. The bridges held by cables straight from their towers (Port Mann, Alex Fraser, SkyBridge, Golden Ears)
+are in `stayed-spans.js`, with how high the survey has their roads every 50 m; `stayed-bridges.js` draws them.
+`npm run test:city-stayed-bridges` and `npm run test:city-yards` check both.
+
 What makes a real city's *streets* its own is `street-character.js`, a switch to each by the city's region:
 canopies of glass or steel over the shops (`canopies.js`), lamp posts by quarter (`lamp-posts.js`),
 trolleybus wires (`trolley-wires.js`; `scripts/vancouver/trolley.mjs` writes the lines), brick and stone

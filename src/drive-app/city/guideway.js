@@ -58,6 +58,13 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 
 	const { arches } = style;
 	let { steel, dark } = style;
+	// (Not where a bridge of its own carries it: stayed-bridges.js.)
+	const held = ( e, n ) => ( plan.carried ?? [] ).some( across => {
+
+		const [ ax, ay, bx, by ] = across.map( v => v / 10 ), long = Math.hypot( bx - ax, by - ay ), d = ( ( e - ax ) * ( bx - ax ) + ( n - ay ) * ( by - ay ) ) / long;
+		return d > - 2 && d < long + 2 && Math.abs( ( n - ay ) * ( bx - ax ) - ( e - ax ) * ( by - ay ) ) / long < 14;
+
+	} );
 	for ( const run of plan.runs ) for ( let k = 1; k < run.length; k ++ ) {
 
 		const a = run[ k - 1 ], b = run[ k ];
@@ -99,7 +106,7 @@ export function* guidewayParts( plan, style, EDGE, { solid, move, sheet, floor, 
 		}
 
 		floor( A( la + ia + 0.45, y1 ), A( ra - ia - 0.45, y1 ), B( rb - ib - 0.45, y1 ), B( lb + ib + 0.45, y1 ), steel, 0.72 );
-		if ( ! b.hung && k % SPAN === 0 ) pier( b, y1 );
+		if ( ! b.hung && k % SPAN === 0 && ! held( b.e, b.n ) ) pier( b, y1 );
 
 	}
 
