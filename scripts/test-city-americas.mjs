@@ -1,4 +1,4 @@
-// Rio de Janeiro, Toronto, Mexico City and Buenos Aires in City Drive: their landmarks' models and places (icon-places.js),
+// Rio de Janeiro, Toronto, Mexico City, Buenos Aires and São Paulo in City Drive: their landmarks' models and places (icon-places.js),
 // their house fronts (fronts-americas.js), their neighbourhoods, trees and signs, and their street things (americas-plan.js,
 // americas-kit.js).
 // node --test scripts/test-city-americas.mjs
@@ -29,6 +29,7 @@ const CITIES = {
 	toronto: { name: 'Toronto', middle: [ 43.655, - 79.385 ], least: 14, spots: [ [ 43.6680, - 79.4060 ], [ 43.6480, - 79.3800 ], [ 43.6900, - 79.3000 ] ], hood: [ 43.6670, - 79.3650, 'bay_gable' ] },
 	mexico: { name: 'Mexico City', middle: [ 19.425, - 99.165 ], least: 14, spots: [ [ 19.4326, - 99.1332 ], [ 19.3500, - 99.1620 ], [ 19.4848, - 99.1178 ] ], hood: [ 19.4320, - 99.1350, 'casona' ] },
 	buenosaires: { name: 'Buenos Aires', middle: [ - 34.6, - 58.395 ], least: 14, spots: [ [ - 34.6037, - 58.3816 ], [ - 34.6394, - 58.3628 ], [ - 34.5850, - 58.4300 ] ], hood: [ - 34.6394, - 58.3630, 'conventillo' ] },
+	saopaulo: { name: 'São Paulo', middle: [ - 23.56, - 46.65 ], least: 18, spots: [ [ - 23.5505, - 46.6333 ], [ - 23.5614, - 46.6559 ], [ - 23.6100, - 46.6980 ] ], hood: [ - 23.5480, - 46.6370, 'casona' ] },
 };
 const near = ( [ lat, lon ] ) => ICON_PLACES.filter( i => Math.abs( i.lat - lat ) < 0.15 && Math.abs( i.lon - lon ) < 0.15 );
 const file = path => fileURLToPath( new URL( `../drive/public/cities/kit/${ path }`, import.meta.url ) );
@@ -113,7 +114,7 @@ test( 'the board knows what the new street things are called', () => {
 
 test( 'the places round them keep the looks they had', () => {
 
-	assert.equal( regionAt( - 23.5505, - 46.6333 ), 'latin' );
+	assert.equal( regionAt( - 23.5505, - 46.6333 ), 'saopaulo' );
 	assert.equal( regionAt( 20.6597, - 103.3496 ), 'latin' );
 	assert.equal( regionAt( - 34.9011, - 56.1645 ), 'plata' );
 	assert.equal( regionAt( 45.51, - 73.57 ), 'brickcity' );
