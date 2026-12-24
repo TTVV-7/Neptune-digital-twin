@@ -16,6 +16,7 @@ const STONE = {
 	fortstone: [ 0.7, 1.5, 0.28, 0.1, 0.24 ],
 	cloister: [ 0.44, 0.95, 0.2, 0.11, 0.2 ],
 	rampart: [ 0.5, 0.85, 0.3, 0.16, 0.26 ],
+	rubble: [ 0.31, 0.56, 0.34, 0.18, 0.28 ],
 	pantile: [ 0.42, 0.24, 0.24, 0.17, 0.16 ],
 	soapstone: [ 0.55, 0.8, 0.03, 0.025, 0.14 ],
 	copper: [ 3.2, 4.2, 0.04, 0.02, 0.24 ],
@@ -30,6 +31,7 @@ const STONE = {
 // The European ones' materials are named by building and part ("hs_stone"): what each part's made of.
 const PARTS = [
 	[ /^(stone\d?|pale|wall|base|front|old|quoin|inner)$/, 'ashlar' ],
+	[ /^(rubble\d?)$/, 'rubble' ],
 	[ /^(brick\d?)$/, 'brickwork' ],
 	[ /^(trim|shade|carved|white|cream|relief|frieze|rose|plaster|wash\d?|buff|sand|pink|lead|slate|roof|copper|louvre|mansard|rock)$/, 'weathered' ],
 	[ /^(tile\d?)$/, 'tiles' ],

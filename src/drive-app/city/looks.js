@@ -1,4 +1,4 @@
-import { regionAt } from './regions.js';
+import { REGIONS, regionAt } from './regions.js';
 import { AMERICAN_LOOKS } from './looks-america.js';
 import { wonderAt, wonderLook } from './wonders.js';
 
@@ -49,6 +49,14 @@ export const lookOf = spec => spec?.lookMade ?? LOOKS[ spec?.look ] ?? LOOKS[ 'p
 // north and the high mountains conifers with a few birches; the middle latitudes a mixed wood,
 // more conifers the higher; a place of mostly bare ground a desert town; the dry subtropics as Los Angeles; the tropics broadleaves and palms.
 export function placeLook( lat, lon, raised = 0, dry = 0 ) {
+
+	// (A region's beaches in their own colour, where they aren't golden: regions.js's `sand`.)
+	const look = lookThere( lat, lon, raised, dry ), sand = REGIONS[ regionAt( lat, lon ) ]?.sand;
+	return sand ? { ...look, ground: { ...look.ground, sand } } : look;
+
+}
+
+function lookThere( lat, lon, raised, dry ) {
 
 	const far = Math.abs( lat ), wonder = wonderAt( lat, lon );
 	if ( wonder ) return wonderLook( wonder );

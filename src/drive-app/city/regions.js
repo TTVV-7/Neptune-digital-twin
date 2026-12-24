@@ -21,6 +21,7 @@
 //   red               names of the streets whose asphalt is red; wide: how wide some of its streets are that the map gives no more than their class ( [ name, m ] )
 //   bank, even        a river city's ground: how high (m) it stands over the river, behind walls; how far round (m) its ups and downs are evened out (`smooth`: how many times what's left is smoothed after, 3 if not said)
 //   lows              and how far up from the lowest heights round a spot its own is taken from (0.5, the middle one, otherwise): low where towers stand close and the elevation has their roofs
+//   strand, sand      with `bank`: its beaches run down to the water from there; its beaches' colour, where they aren't golden
 //   hills             [ from, to ]: m above the sea between which the ground's left more and more as it came, for hills beside a flat middle
 //   sheen             by style, the names of its tall buildings' glass (walls-names.js's GLASSES)
 //   also, without     styles only its real buildings and neighbourhoods have; common ones it hasn't got
@@ -629,6 +630,13 @@ for ( const [ name, like, own ] of [
 	[ 'bologna', 'italy', { even: 60, typical: 16, fronts: [ 'roma', 'roma_grand', 'portici' ], also: [ 'roma_trim', 'ldn_trim' ], low: [ 'portici', 'portici', 'roma', 'portici', 'brick_red', 'portici', 'portici' ], mid: [ 'portici', 'portici', 'roma_grand', 'portici', 'portici', 'brick_red' ], shop: [ 'portici', 'portici', 'portici', 'portici', 'roma' ], stone: [ 'portici', 'roma_grand' ], accents: [ '#5a4638', '#4f6048', '#6b5040', '#59694f', '#7a4f3a', '#48584a' ],
 		paint: { ...REGIONS.italy.paint, portici: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma_grand: [ '#cc7a52', '#d99463', '#c4644a', '#e0b27e', '#d5a27a', '#b9583f' ], stucco_apartments: [ '#dca873', '#cf8a62', '#e3c39a', '#c97a58' ], brick_red: [ '#a65b41', '#b0664a', '#9c5440' ] } } ],
 	// Siena: brick from top to bottom, tall and close together, plaster the colour of its own earth between, green shutters, low tile roofs.
+	// Mostar: houses of grey rubble and white or faded rose and ochre plaster, low roofs of stone slabs in the old town and red tiles above it, the river far down between its banks.
+	[ 'mostar', 'med', { inTown: true, bank: 13, strand: true, sand: 0xb9b3a4, even: 40, lows: 0.4, clearance: 6, typical: 9, houses: 7.5, low: [ 'shuttered', 'roma', 'shuttered', 'pale', 'stucco_apartments' ], mid: [ 'stucco_apartments', 'shuttered', 'slabs' ], shop: [ 'roma', 'shuttered' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#4f3f32', '#5a4636', '#6b4a3a', '#46584a', '#4a5a66' ],
+		roof: { ...REGIONS.med.roof, low: [ 9, 'skirt', 1.0, [ '#9a948a', '#a49d92', '#8e897f', '#a5604a', '#b06a50', '#989287' ] ] },
+		paint: { ...REGIONS.med.paint, shuttered: [ '#e4ded0', '#d9d0bd', '#efeadf', '#cfc5b0', '#d8b79c' ], roma: [ '#c9c0ae', '#bdb4a2', '#d5ccb9', '#c4a58c' ], pale: [ '#ece7db', '#e2dbcb' ], stucco_apartments: [ '#e6dfcf', '#d8cbb2', '#dcc3a4' ] } } ],
+	// Carcassonne: small houses of rough golden stone and lime plaster, faded shutters in grey blue and green, wide low roofs of hollow tiles.
+	[ 'carcassonne', 'med', { inTown: true, even: 60, lows: 0.5, typical: 8, houses: 7, low: [ 'shuttered', 'roma', 'shuttered', 'shuttered', 'stucco_apartments' ], mid: [ 'shuttered', 'stucco_apartments', 'roma' ], shop: [ 'shuttered', 'roma' ], house: [ 'shuttered' ], also: [ 'roma_trim' ], accents: [ '#7d8f98', '#8c9a8a', '#6b5a48', '#94a0a0', '#5f7480', '#7a4a3c' ],
+		paint: { ...REGIONS.med.paint, shuttered: [ '#cdb68e', '#d8c49e', '#c4ab82', '#dccdb0', '#bfa680', '#d3bd97' ], roma: [ '#d6c096', '#ccb287', '#e0cfa9' ], stucco_apartments: [ '#dfd0b0', '#e6dac0', '#d3bf98' ] } } ],
 	[ 'siena', 'italy', { even: 60, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], mid: [ 'roma_grand', 'roma', 'roma_grand' ], brick: [ 'roma', 'roma_grand' ], shop: [ 'roma', 'roma_grand' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#b9795a', '#b06a4c', '#cfa577', '#bd8060', '#d3ae7e', '#a9674a', '#c48a68' ], roma_grand: [ '#b67656', '#c99a72', '#ab6c4e', '#cda67c' ], stucco_apartments: [ '#d2a878', '#c08a62' ], brick_red: [ '#a4674a', '#ab6f50', '#98593f', '#b07a5a' ] } } ],
 	// Turin: straight streets of tall plain palaces in cream, grey rose and a mild ochre, grey-green shutters and iron balconies, quay walls along the Po.
@@ -757,6 +765,8 @@ const CITIES = [
 	[ 'gdansk', [ [ 54.3520, 18.6500, 7 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
+	[ 'carcassonne', [ [ 43.2085, 2.358, 4 ] ] ],
+	[ 'mostar', [ [ 43.341, 17.812, 5 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
 	[ 'lucerne', [ [ 47.052, 8.308, 5 ] ] ],
 	[ 'naples', [ [ 40.85, 14.26, 11 ] ] ],
@@ -1010,7 +1020,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */

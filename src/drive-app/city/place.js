@@ -1931,6 +1931,9 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 			if ( over > 0 ) heights[ i ] -= over * ( 1 - ease( 8, 22, over ) ) * ease( 0, 250, edge );
 			heights[ i ] = Math.max( heights[ i ], bank );
 
+			// (`strand`: its beaches run down to the water from there, as Mostar's under the Old Bridge.)
+			if ( part_.strand && kinds[ i ] === SAND ) heights[ i ] = Math.min( heights[ i ], 1.4 + 0.33 * Math.max( 0, far[ i ] - spacing ) );
+
 		}
 
 	}
