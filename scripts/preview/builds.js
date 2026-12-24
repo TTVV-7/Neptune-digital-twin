@@ -189,6 +189,7 @@ export const BUILDS = {
 	'delivery-moped': car( 'delivery-moped' ),
 	'e-scooter': car( 'e-scooter' ),
 	'trail-scooter': car( 'trail-scooter' ),
+	'electric-dirt-bike': car( 'electric-dirt-bike' ),
 	'apollo-11': () => HW.apollo11Site(),
 	'art-apollo-11': async () => { await loadArt( 'apollo-lm' ); const g = HW.apollo11Site(); await new Promise( r => setTimeout( r, 50 ) ); return g; },
 	'lunokhod': hw( HW.lunokhod ),

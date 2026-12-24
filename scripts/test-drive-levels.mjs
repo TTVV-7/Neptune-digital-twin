@@ -311,8 +311,8 @@ describe( 'Levels: the curve and the unlock track', () => {
 
 		}
 
-		// Free: the kart, the pickup, the muscle car.
-		for ( const id of [ 'go-kart', 'pickup-truck', 'muscle-car' ] ) {
+		// Free: the kart, the pickup, the muscle car, the electric dirt bike.
+		for ( const id of [ 'go-kart', 'pickup-truck', 'muscle-car', 'electric-dirt-bike' ] ) {
 
 			assert.equal( rideUnlock( { id } ), null, id );
 			assert.equal( rideLocked( { id } ), false, id );

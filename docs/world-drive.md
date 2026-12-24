@@ -43,7 +43,7 @@ address, and the construction app is unchanged by it.
    `/?at=48.86,2.2945&name=Eiffel%20Tower` for anywhere), and so does a tap on one of the places
    listed at the foot of the panel (each a link to its page, which a middle-click or "open in new
    tab" still opens: a plain tap stays in the game, as leaving it would end the visit).
-3. **Your ride**: the pickup to start with, or the go-kart or the muscle car; six more [cars](#world-drives-cars) as
+3. **Your ride**: the pickup to start with, or the go-kart, the muscle car or the electric dirt bike; six more [cars](#world-drives-cars) as
    your [level](#levels) climbs (a golf cart at level 5, a tuk-tuk at 8, an ice-cream van at 15, a
    lawn tractor at 22, a retro wedge at 30 and a formula racer at 40); or with the
    [Supporter Pass](#supporter-pass-content) those six at once, seven cars of its own (a neon racer, a
@@ -5978,8 +5978,8 @@ each (in their paint) and the badge until the pass is on.
 
 ### World Drive's cars
 
-Fourteen cars and six two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
-tuned in `src/drive-app/cars.js`. The muscle car is free; eight come with [levels](#the-unlock-track)
+Fourteen cars and seven two-wheelers from Sketchfab, each made ready to drive by `scripts/add-drive-car.mjs` (below) and
+tuned in `src/drive-app/cars.js`. The muscle car and the electric dirt bike are free; eight come with [levels](#the-unlock-track)
 (from the golf cart at 5 to the formula racer at 40, the scooter at 11 and the dirt bike at 18) or the pass, whichever is first; the rest only
 with the pass, locked like the rides above. In the picker they come after the free rides: the
 levels' cars in the order the levels bring them, then the pass's, each with its own picture. With
@@ -6082,6 +6082,7 @@ The muscle car, say, was `--id muscle-car --length 4.7 --front=+z --paint Materi
 | Delivery moped | `--id delivery-moped --length 1.8 --bike --credit "Made by sreeranj"` (its description asks for that mention) |
 | Scooter | `--id e-scooter --length 1.85 --bike --front=+z` |
 | Trail scooter | `--id trail-scooter --length 1.34 --bike --max-texture 512 --file trail-scooter-decimated.glb` (the Sketchfab file is 100,000 triangles of CAD pieces meshopt's simplifier can't thin: each mesh over 1,500 faces was cut to 0.3 by a Decimate modifier in Blender first and exported as a plain GLB) |
+| Electric dirt bike | `--id electric-dirt-bike --length 1.5 --bike --front=+x --max-texture 512 --simplify 0.55 --simplify-error 0.004 --file ebike.glb`, the file made from the Sketchfab one (a 470,000-triangle CAD model of a petrol bike) by `scripts/blender/electric-dirt-bike.py SOURCE.glb ebike.glb`: engine and exhaust out, battery, motor and cradle in, repainted, thinned. The importer writes CREDITS.md afresh: put back the lines it changed by hand (this one's, the trail scooter's, the cyber muscle's) |
 
 Look at a new car in the Garage and from its driver's seat (C) to check which way it faces: by its
 seat, steering wheel, lamps and exhaust. The dune buggy was first imported back to front, so it
@@ -6182,6 +6183,7 @@ Their pictures are framed on the middle of their box (`drive-car-thumbs.mjs`), s
 | Delivery moped | "Delivery Scooter" by manojkmpr ("made by sreeranj") | 1.8 m, 3,900 | 97 km/h | Small and slow, darting, a red box on its back |
 | Scooter | "Piggo Electric - Motorbike" by RayznGames | 1.85 m, 29,600 | 105 km/h | Electric (whine, no gears), nimble |
 | Trail scooter | "Kukirin G4" by Res1n (a real maker's scooter: no badge or name can be read on it, and the game calls it by a plain name, as `catalog.js` allows) | 1.34 m, 31,000 | 82 km/h | A stand-up off-road e-scooter (asked for by a player as a Kukirin, Dec 21), its rider standing on the deck: away hard and silently, darting about, hopping off bumps |
+| Electric dirt bike (free) | "KTM SX-F" by JJDYT (a real maker's bike: no badge or name on it, and the game calls it by a plain name), reworked in Blender | 1.5 m, 61,000 | 95 km/h | A child's electric motocross bike (asked for by a player as a KTM SX-E 5, Dec 24, "a smaller version of the dirt bike"), its rider drawn at 0.8 the size (`rider.size`): silent, all its pull at once, turning on a coin, thrown high |
 
 **Choosing them** (Sketchfab, 14 December 2026: downloadable, CC0 or CC BY). The best-liked
 motorbikes there are real ones (a Suzuki GSX-R, Harley-Davidson Seventy-Two, Yamaha YZ450F, a Puch
