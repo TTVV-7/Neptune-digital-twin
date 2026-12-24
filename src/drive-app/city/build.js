@@ -1,5 +1,6 @@
 import { hasFront, raiseFront } from './fronts.js';
 import { LONDON, LONDON_DORMERS } from './fronts-london.js';
+import { AMERICA, AMERICA_DORMERS } from './fronts-america.js';
 import { dormers } from './fronts-paris.js';
 import { ironMaterial } from './ironwork.js';
 import { signsMaterial } from './tokyo-signs.js';
@@ -513,7 +514,7 @@ export async function buildOutskirt( city, { look = null, pause = async () => {}
 
 export async function addLandmarks( city, colliders, at ) {
 
-	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.viaducts || city.fair ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
+	if ( city.landmarks?.length || city.bridges?.length || city.spans?.length || city.viaducts || city.fair || city.cableways ) colliders.add( buildLandmarks( city, await loadLandmarks( city ), { at } ) );
 
 }
 
@@ -2803,9 +2804,9 @@ function ringedRoof( walls, plain, roofs, p, roof, eave, height, o ) {
 			const bays = Math.max( 1, Math.round( length / bayOf ) ), offset = ( seed * 7 + i * 3 ) % 5;
 			const at = ccw ? [ offset, offset + bays ] : [ offset + bays, offset ];
 			// (On the street its dormers stand out of it: fronts-paris.js.)
-			const real = fronts?.has( i ) && ( name === 'haussmann' || LONDON.has( name ) ) && ! TOUCH && length > 2.4 && floors > 2;
+			const real = fronts?.has( i ) && ( name === 'haussmann' || LONDON.has( name ) || AMERICA.has( name ) ) && ! TOUCH && length > 2.4 && floors > 2;
 			walls.slab( A, B, top( I[ j ] ), top( I[ i ] ), WHITE, [ [ at[ 0 ], 0 ], [ at[ 1 ], 0 ], [ at[ 1 ], 1 ], [ at[ 0 ], 1 ] ], [ start, seed % 997, ( slate ? 0 : 2 ) + ( ! real && length > 3.2 && floors > 2 ? 0 : 1 ) ] );
-			if ( real ) dormers( { walls, plain, kit, seed, index, face: tint }, a, b, lip, by, high - lip, LONDON.has( name ) ? LONDON_DORMERS : undefined );
+			if ( real ) dormers( { walls, plain, kit, seed, index, face: tint }, a, b, lip, by, high - lip, LONDON.has( name ) ? LONDON_DORMERS : AMERICA.has( name ) ? AMERICA_DORMERS : undefined );
 
 		} else {
 
