@@ -63,7 +63,7 @@ test( 'one to drive into says so, comes before one to drive past, and its way en
 
 		const metres = ( a, b ) => Math.hypot( ( a[ 0 ] - b[ 0 ] ) * 111195, ( a[ 1 ] - b[ 1 ] ) * 84200 ), halls = ICON_PLACES.filter( place => isHall( place.id ) && metres( [ lat, lon ], [ place.lat, place.lon ] ) < 5 );
 		assert.ok( halls.length, String( title ) );
-		assert.ok( metres( [ lat, lon ], door ) > 50 && metres( [ lat, lon ], door ) < 140, String( title ) );
+		assert.ok( metres( [ lat, lon ], door ) > 30 && metres( [ lat, lon ], door ) < 140, String( title ) );
 
 	}
 

@@ -6,11 +6,13 @@ import { Group, PerspectiveCamera, Scene, Color, Vector3 } from 'three';
 import { hallLevel, halls, hallsLight, insideOf, isHall, openHall, updateHalls } from '../src/drive-app/city/halls.js';
 import { arenaGame } from '../src/drive-app/city/hall-arena.js';
 import { COURT, courtThings } from '../src/drive-app/city/court-kit.js';
+import { EXHIBITS, exhibits } from '../src/drive-app/city/museum-kit.js';
 import { commuters, hasCommuters } from '../src/drive-app/city/commuters.js';
 import { inSeaHole, seaHole } from '../src/drive-app/city/sea-hole.js';
+import { STAIRS } from '../src/drive-app/city/icon-art.js';
 import { ICON_PLACES, inYard, onBare } from '../src/drive-app/city/icon-places.js';
 
-const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall', ARENA = 'garden-hall';
+const HALL = 'grand-central-hall', WHITE = 'oculus-hall', TRAINS = 'moynihan-hall', BONES = 'dinosaur-hall', WHALE = 'whale-hall', ARENA = 'garden-hall', GREAT = 'met-hall', TEMPLE = 'dendur-hall';
 // The same numbers every time.
 const dice = ( seed = 7 ) => () => { seed = ( seed * 16807 ) % 2147483647; return seed / 2147483647; };
 
@@ -18,7 +20,7 @@ describe( 'Halls to drive into', () => {
 
 	it( 'has its model and its spot on the map', () => {
 
-		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE, ARENA ] ) {
+		for ( const id of [ HALL, WHITE, TRAINS, BONES, WHALE, ARENA, GREAT, TEMPLE ] ) {
 
 			assert.ok( isHall( id ) && hasCommuters( id ) );
 			assert.ok( ICON_PLACES.some( place => place.id === id ) );
@@ -49,6 +51,7 @@ describe( 'Halls to drive into', () => {
 		for ( const [ ids, ...ways ] of [
 			[ [ HALL ], [ [ - 51, 0 ], [ 0, 0 ], [ 3, - 14 ], [ 13.5, - 20 ], [ 13.5, - 60 ] ] ],
 			[ [ BONES, WHALE ], [ [ 102, - 14.5 ], [ 95, - 14.5 ], [ 91, - 7.5 ], [ 68, - 7.5 ], [ 62, - 14.5 ], [ 53, - 14.5 ], [ 48, - 7 ], [ 40, - 26 ], [ 40, - 54 ] ], [ [ 48, - 7 ], [ 20, - 4 ], [ 20, 15 ], [ 12, 32 ], [ - 6.5, 58 ], [ - 6.5, 100 ] ] ],
+			[ [ GREAT, TEMPLE ], [ [ 0.2, 0 ], [ - 53, 0 ] ], [ [ 0.2, 0 ], [ - 11.6, 6 ], [ - 11.6, 61 ] ], [ [ - 11.6, 0 ], [ - 11.6, - 106 ], [ - 40, - 106 ], [ - 44, - 127 ], [ - 40, - 147 ] ] ],
 			[ [ ARENA ], [ [ 0, - 75 ], [ 0, 0 ], [ 63, 0 ] ], [ [ - 63, 0 ], [ 0, 0 ], [ 8, 14 ] ] ],
 		] ) for ( const way of ways ) for ( let i = 0; i + 1 < way.length; i ++ ) for ( let t = 0; t <= 1; t += 0.02 ) {
 
@@ -292,6 +295,60 @@ describe( 'The people in the hall', () => {
 
 	} );
 
+	it( 'in the museum on Fifth Avenue, through its doors and round the water', () => {
+
+		const temple = ( x, z ) => x > - 82 && x < - 69.6 && Math.abs( z + 127 ) < 3.8, pool = ( x, z ) => x > - 79.4 && x < - 44 && z < - 108.2 && z > - 112.8 || x > - 52 && x < - 44 && z < - 113 && z > - 142.6;
+		for ( const [ id, count, seed ] of [ [ GREAT, 100, 23 ], [ TEMPLE, 90, 29 ] ] ) {
+
+			const { folk, step } = commuters( id, count, dice( seed ) ), off = new Map();
+			let looks = 0, up = 0, steep = 0;
+			for ( let t = 0; t < 300; t += 0.1 ) {
+
+				const before = folk.map( who => [ who.up, who.x, who.z ] );
+				step( 0.1 );
+				for ( const [ i, who ] of folk.entries() ) {
+
+					const { x, z, fixed } = who, [ was, wx, wz ] = before[ i ];
+					looks ++;
+					if ( who.up > 0.5 ) up ++;
+					if ( Math.hypot( x - wx, z - wz ) < 0.8 ) steep = Math.max( steep, Math.abs( who.up - was ) );
+					if ( fixed ) continue;
+					const indoors = [ GREAT, TEMPLE ].some( hall => insideOf( hall, x, 0.5, z ) >= 0 ) || x > - 0.5 && ( x > 7 || Math.abs( z ) < 4.3 ) || z < - 147;
+					const what = Math.hypot( x + 11.6, z ) < 2.4 ? 'the desk' : temple( x, z ) ? 'the temple' : pool( x, z ) ? 'the water' : ! indoors ? `a wall at ${ Math.round( x ) },${ Math.round( z ) }`
+						: x < - 24.4 && x > - 43.4 && Math.abs( Math.abs( z ) - 4.6 ) < 0.3 ? 'the side of the stairs' : Math.abs( x + 11.6 ) > 2.8 && Math.abs( x + 11.6 ) < 6 && ( Math.abs( z + 63 ) < 0.8 || Math.abs( Math.abs( z ) - 27 ) < 0.8 ) ? `a wall by a door at ${ Math.round( z ) }` : null;
+					if ( what ) off.set( what, ( off.get( what ) ?? 0 ) + 1 );
+
+				}
+
+			}
+
+			const bad = [ ...off.values() ].reduce( ( a, b ) => a + b, 0 );
+			assert.ok( bad / looks < 0.004, id + JSON.stringify( [ ...off, looks ] ) );
+			assert.ok( up / looks > 0.05 && up / looks < 0.6, `${ id }: ${ ( up / looks ).toFixed( 2 ) } up the stairs or the steps` );
+			assert.ok( steep < 0.45, `${ id }: one went ${ steep.toFixed( 2 ) } m up or down in a tenth of a second` );
+
+		}
+
+	} );
+
+	it( 'what stands about in it is on its own floors, and its ground is the street\'s', () => {
+
+		assert.deepEqual( exhibits( { landmarks: [] } ), [] );
+		const things = exhibits( { landmarks: [ { id: GREAT, at: [ 50, - 20 ], heading: 118.9 } ] } );
+		assert.equal( things.length, EXHIBITS.length );
+		EXHIBITS.forEach( ( [ kind, x, z, , , up = 0 ], i ) => {
+
+			assert.deepEqual( things[ i ].base, [ 50, - 20 ] );
+			assert.ok( Math.abs( things[ i ].up - 4 - up ) < 0.05 );
+			assert.ok( [ GREAT, TEMPLE ].some( id => insideOf( id, x, up + 0.5, z ) >= 0 ), `${ kind } at ${ x },${ z }` );
+			// (Up the stairs, or on the temple's own platform; and nothing in the water, or in the ways from room to room.)
+			assert.equal( up, x < - 43.4 && z > - 20 ? 7.2 : x > - 92 && x < - 53 && z < - 113 ? 1 : 0, kind );
+			assert.ok( ! [ 27, - 27, - 63, - 101 ].some( door => Math.abs( z - door ) < 1.4 ), kind );
+
+		} );
+
+	} );
+
 	it( 'at the arena, round the court and out of the way in', () => {
 
 		const { folk, step } = commuters( ARENA, 110, dice( 19 ) ), off = new Map();
@@ -390,6 +447,20 @@ describe( 'The people in the hall', () => {
 			assert.ok( ! hit, hit && `at ${ hit.x.toFixed( 1 ) },${ hit.z.toFixed( 1 ) }` );
 
 		}
+
+	} );
+
+} );
+
+describe( 'Steps a car drives up', () => {
+
+	const materials = id => { const glb = readFileSync( new URL( `../drive/public/cities/kit/icons/${ id }.glb`, import.meta.url ) ); return JSON.parse( glb.subarray( 20, 20 + glb.readUInt32LE( 12 ) ).toString() ).materials.map( m => m.name ); };
+
+	it( 'are the Metropolitan Museum\'s front steps and grand staircase, and no other model\'s', () => {
+
+		assert.deepEqual( materials( 'the-met' ).filter( n => STAIRS.test( n ) ), [ 'granite_tread' ] );
+		assert.deepEqual( materials( 'met-hall' ).filter( n => STAIRS.test( n ) ), [ 'me_tread_indoor' ] );
+		assert.ok( ! STAIRS.test( 'bl_tread' ), 'the Brooklyn library\'s are as they were' );
 
 	} );
 

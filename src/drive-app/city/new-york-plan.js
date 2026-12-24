@@ -20,6 +20,7 @@ import { planEast } from './east-plan.js';
 import { planUsa } from './usa-plan.js';
 import { planMarkets } from './season-plan.js';
 import { courtThings } from './court-kit.js';
+import { exhibits } from './museum-kit.js';
 import { litHouses, yardThings } from './yuletide-plan.js';
 
 // How far in from the kerb each stands (its middle), m; and how much sidewalk it needs, kerb to wall.
@@ -270,8 +271,8 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 	}
 
-	// (Round the court in the round arena: indoors, so nothing of the street's is asked.)
-	for ( const { kind, e, n, heading, r, up } of courtThings( city ) ) if ( Math.abs( e ) < half && Math.abs( n ) < half ) put( kind, e, n, heading, r, { up, on: 'road' } );
+	// (Round the court in the round arena, and in the museum on Fifth Avenue: indoors, so nothing of the street's is asked.)
+	for ( const { kind, e, n, heading, r, up, base } of [ ...courtThings( city ), ...exhibits( city ) ] ) if ( Math.abs( e ) < half && Math.abs( n ) < half ) put( kind, e, n, heading, r, { up, on: 'road', ...base && { base } } );
 
 	// (And Dyker Heights' front yards at Christmas.)
 	if ( rules.yule && city.origin ) {

@@ -159,7 +159,73 @@ const COURTSIDE = {
 	],
 	watch: { share: 0.3, up: 0, at: q => { const e = across( q ), r = own( q ); return { x: e * span( 10.4, 11.8, r * 7 % 1 ), z: ( r < 0.5 ? - 1 : 1 ) * span( 6.2, 13, r * 2 % 1 ), look: [ - e, r < 0.5 ? 0.3 : - 0.3 ] }; } },
 };
-const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS, 'garden-hall': COURTSIDE, 'dinosaur-hall': BONES, 'whale-hall': UNDER_WHALE };
+// The Metropolitan Museum's great hall ( scripts/blender/new_york_met.py ): up the front steps, round the desk and its flowers, up the grand
+// staircase, off to the Romans on one side and to Egypt on the other. Some sit about on the steps outside, some look down from the balconies.
+const DESK = - 11.6, gate = ( who, half, middle = DESK ) => { who.x = middle + Math.max( - half, Math.min( half, who.x - middle ) ); };
+const GALLERIES = {
+	count: 150, from: [ - 10, 5 ], reach: 85,
+	round: [ DESK, 0, 3.3 ],
+	rise: ( x, z ) => x > 7.4 ? - 4 * part( x, 7.4, 16.6 ) : x < - 24.4 && Math.abs( z ) < 4.7 ? 3.6 * ( part( x, - 24.4, - 33 ) + part( x, - 34.8, - 43.4 ) ) : x < - 43.4 ? 7.2 : 0,
+	// Through the doors and the ways between the rooms, not through the walls beside them; and between the stairs' own.
+	hold: who => {
+
+		const { x, z } = who, side = Math.sign( z ) || 1, off = Math.abs( z );
+		if ( x > - 2.6 && x < 7.4 || x < - 21.6 && x > - 43.6 && off < 9 ) who.z = side * Math.min( off, 3.9 );
+		else if ( off > 20.8 && off < 28.4 ) gate( who, 2.4 );
+		else if ( z > 28.4 ) gate( who, 3.7 );
+
+	},
+	ends: [
+		...[ - 1, 1 ].map( e => ( { share: 2.4, way: q => [ [ 24, e * span( 9, 32, q ) ], [ 17.6, e * span( 2, 13, q ) ], [ 7.8, e * span( 0.8, 3.6, q ) ], [ - 2.8, e * span( 0.8, 3.6, q ) ], [ - 6.4, e * span( 1, 5, q ) ] ] } ) ),
+		...[ - 1, 1 ].map( e => ( { share: 1.5, way: q => [ [ - 52, e * span( 5.6, 7.6, q ) ], [ - 45.6, e * span( 1, 3.6, q ) ], [ - 23.4, e * span( 1, 3.6, q ) ], [ - 19, e * span( 1.4, 5, q ) ] ] } ) ),
+		{ share: 2, way: q => { const x = DESK + across( q ) * span( 0.5, 2.2, own( q ) ); return [ [ x * 1.0 + across( q ), 60.4 ], [ x, 29 ], [ x, 20 ] ]; } },
+		{ share: 2.4, way: q => { const x = DESK + across( q ) * span( 0.5, 2.2, own( q ) ); return [ [ - 15.5, - 43 ], [ x, - 41 ], [ x, - 27 ], [ x, - 20 ] ]; } },
+	],
+	idle: 0.5,
+	stops: [
+		{ ring: 3.7, long: 40 }, { ring: 4.4, long: 40 },
+		...[ - 1, 1 ].map( e => ( { at: [ 12, e * 8.6 ], about: [ 3.6, 4.6 ], look: [ 1, e * 0.15 ], long: 90, by: [ [ - 2.8, e * 2.6 ], [ 7.8, e * 3 ] ] } ) ),
+		{ at: [ - 7.4, - 14.2 ], about: [ 1.2, 3 ], look: [ 1, 0 ], long: 45 }, { at: [ - 7.4, 14.2 ], about: [ 1.2, 3 ], look: [ 1, 0 ], long: 45 }, { at: [ - 14.6, 14 ], about: [ 2, 4 ], look: [ - 1, 0 ], long: 45 }, { at: [ - 14.6, - 14 ], about: [ 2, 4 ], look: [ - 1, 0 ], long: 45 },
+		...[ - 1, 1 ].map( e => ( { at: [ DESK + e * 1.9, 45 ], about: [ 0.7, 15 ], look: [ e, 0 ], long: 40, by: [ [ DESK + e, 20.4 ], [ DESK + e, 29 ] ] } ) ),
+		...[ - 1, 1 ].map( e => ( { at: [ - 50, e * 2.6 ], about: [ 1.6, 1.8 ], look: [ - 1, 0 ], long: 50, by: [ [ - 20.4, e * 2.4 ], [ - 45, e * 2.4 ] ] } ) ),
+	],
+	watch: { share: 0.16, at: q => { const e = across( q ), r = own( q ), t = r * 3 % 1; return r < 1 / 3 ? { x: DESK + span( - 4.9, 4.9, t ), z: e * 22, look: [ 0, - e ], up: 6.5 } : r < 2 / 3 ? { x: - 19.4, z: e * ( 14.2 + span( - 4.7, 4.7, t ) ), look: [ 1, 0 ], up: 6.5 } : { x: span( - 26.8, - 42, t ), z: e * 6.5, look: [ 0, - e ], up: 7.2 }; } },
+};
+// Its rooms of Egypt, and the temple by the water: in from the great hall, past the tomb and between the kings, and along the pool; some go up
+// the steps and round the temple, some come and go by the way out through the glass.
+const TEMPLE = [ [ - 47, - 104.6 ], [ - 78, - 104.6 ], [ - 86, - 107 ], [ - 86, - 114 ] ];
+const BY_WATER = {
+	count: 120, from: [ - 45, - 95 ], reach: 100,
+	round: [ DESK, - 82, 0 ],
+	rise: ( x, z ) => z < - 154 ? - 0.1 : x > - 92 && x < - 53 && z > - 143 && z < - 113 ? 1 : x >= - 53 && x < - 47.4 && Math.abs( z + 127 ) < 2.6 ? 1 - 1.4 * part( x, - 53, - 47.4 ) : x > - 92 && x < - 80 && z <= - 110 && z > - 143 ? part( z, - 110, - 113 ) : 0,
+	hold: who => {
+
+		const { x, z } = who;
+		if ( z > - 29 || z < - 61 && z > - 65 || z < - 99 && z > - 103 && x > - 19.5 ) gate( who, 2.5 );
+		else if ( x > - 37 && x < - 33 ) { if ( x > - 36 ? z > - 119 : z > - 111 ) who.z = Math.max( - 108.2, Math.min( - 104.4, z ) ); else who.x = - 37; }
+		else if ( z < - 145.6 && z > - 153 ) gate( who, 1.9, - 40 );
+		// ( Not into the water. )
+		else if ( x > - 79.6 && x < - 43.6 && z < - 107.4 && z > - 112.6 ) who.z = z > - 110 ? - 107.4 : - 113.6;
+		else if ( x > - 52.6 && x < - 43.4 && z < - 112.6 && z > - 143 ) who.x = - 43.4;
+
+	},
+	ends: [
+		{ share: 3, way: q => { const x = DESK + across( q ) * span( 0.5, 2.3, own( q ) ); return [ [ - 15.5, - 43.4 ], [ x, - 46 ], [ x, - 66 ], [ x, - 101 ], [ x - 1.6, - 105 ], [ - 33, - 106.3 + across( q ) * 1.4 ], [ - 38.4, - 106.3 + across( q ) * 1.2 ], [ - 44, span( - 103.4, - 106, q ) ] ]; } },
+		{ share: 1.6, way: q => [ [ - 40 + across( q ) * 14, - 166 ], [ - 40 + across( q ) * 2, - 154.6 ], [ - 40 + across( q ) * span( 0.5, 1.7, own( q ) ), - 144 ], [ span( - 42, - 38, q ), - 112 ], [ - 44, span( - 103.4, - 106, q ) ] ] },
+		{ share: 1.6, way: q => [ [ - 95.4, - 144 ], [ - 94.4, - 112 ], [ - 90, span( - 103, - 106, q ) ], [ - 60, span( - 103.2, - 106, q ) ] ] },
+	],
+	idle: 0.75,
+	stops: [
+		{ at: [ - 62, - 105 ], about: [ 13, 1.6 ], look: [ - 0.2, - 1 ], long: 80, by: [] }, { at: [ - 66, - 119.4 ], about: [ 5, 1.6 ], look: [ - 0.6, - 0.5 ], long: 70, by: [ ...TEMPLE, [ - 76, - 118.6 ] ] },
+		{ at: [ - 65.6, - 127 ], about: [ 1.6, 3.4 ], look: [ - 1, 0 ], long: 60, by: [ ...TEMPLE, [ - 76, - 118.6 ], [ - 66, - 119.4 ] ] }, { at: [ - 87, - 127 ], about: [ 2.4, 8 ], look: [ 1, 0.1 ], long: 40, by: TEMPLE },
+		...[ - 1, 1 ].map( e => ( { at: [ DESK + e * 2.6, - 53 ], about: [ 0.7, 7 ], look: [ e, 0 ], long: 45, by: [ [ DESK, - 104 ], [ DESK, - 64 ] ] } ) ),
+		...[ - 1, 1 ].map( e => ( { at: [ DESK + e * 3.2, - 84 ], about: [ 0.8, 8 ], look: [ e, 0 ], long: 50, by: [ [ DESK, - 104 ], [ DESK, - 98 ] ] } ) ),
+		{ at: [ - 20, - 114.6 ], about: [ 8, 1 ], look: [ 0, - 1 ], long: 45, by: [] },
+	],
+	watch: { share: 0.14, up: 0, at: q => ( { x: span( - 77, - 47, q ), z: - 106.9, look: [ - 0.25, - 1 ] } ) },
+};
+
+const CROWDS = { 'grand-central-hall': GRAND_CENTRAL, 'oculus-hall': OCULUS, 'moynihan-hall': TRAINS, 'garden-hall': COURTSIDE, 'dinosaur-hall': BONES, 'whale-hall': UNDER_WHALE, 'met-hall': GALLERIES, 'dendur-hall': BY_WATER };
 
 /** The people of a hall. step( dt, car ) moves them on; car: { x, z, dx, dz (the way it points), long, wide (half its size), speed } or null. For the tests too: no drawing. */
 export function commuters( id, count, dice = Math.random ) {
@@ -178,11 +244,12 @@ export function commuters( id, count, dice = Math.random ) {
 
 			const stop = stops[ Math.floor( dice() * stops.length ) ], a = dice() * Math.PI * 2, stay = 6 + dice() * stop.long;
 			// (A board behind the stairs: round them, there and back.)
-			const round = stop.at && Math.abs( stop.at[ 1 ] ) > 23 ? { x: stop.at[ 0 ], z: Math.sign( stop.at[ 1 ] ) * 21.8 } : null;
-			if ( round ) way.push( round );
+			// ( `by`: its own way there from the middle, and back. )
+			const round = stop.by?.map( ( [ x, z ] ) => ( { x, z } ) ) ?? ( stop.at && Math.abs( stop.at[ 1 ] ) > 23 ? [ { x: stop.at[ 0 ], z: Math.sign( stop.at[ 1 ] ) * 21.8 } ] : [] );
+			way.push( ...round );
 			way.push( stop.ring ? { x: cx + Math.cos( a ) * stop.ring, z: cz + Math.sin( a ) * stop.ring, stay, look: [ - Math.cos( a ), - Math.sin( a ) ] }
 				: { x: stop.at[ 0 ] + ( dice() * 2 - 1 ) * stop.about[ 0 ], z: stop.at[ 1 ] + ( dice() * 2 - 1 ) * stop.about[ 1 ], stay, look: stop.look } );
-			if ( round ) way.push( { ...round } );
+			way.push( ...round.map( q => ( { ...q } ) ).reverse() );
 
 		}
 
@@ -208,7 +275,7 @@ export function commuters( id, count, dice = Math.random ) {
 		return who;
 
 	};
-	const folk = Array.from( { length: count }, ( _, id ) => trip( { id, phase: dice(), stir: 1, up: 0, ...watch && dice() < watch.share && { fixed: watch.at( dice() ), up: watch.up } }, true ) );
+	const folk = Array.from( { length: count }, ( _, id ) => trip( { id, phase: dice(), stir: 1, up: 0, ...watch && dice() < watch.share && ( fixed => ( { fixed, up: fixed.up ?? watch.up } ) )( watch.at( dice() ) ) }, true ) );
 
 	return {
 		folk,

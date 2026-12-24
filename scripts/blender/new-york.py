@@ -32,6 +32,7 @@ from new_york_customs import custom_house_new_york  # noqa: E402
 from new_york_towers import chrysler, empire_state, helmsley  # noqa: E402
 from new_york_trainhall import moynihan_hall  # noqa: E402
 from new_york_arena import garden_hall  # noqa: E402
+from new_york_met import dendur_hall, met_hall  # noqa: E402
 from new_york_museum import dinosaur_hall, whale_hall  # noqa: E402
 from new_york_squares import carnegie_hall, court_house, firehouse, kosciuszko_bridge, met_life_tower, post_office  # noqa: E402
 from new_york_chapel import st_pauls_chapel  # noqa: E402
@@ -442,12 +443,15 @@ def the_met():
     mids, half, spring, top = (-14.2, 0, 14.2), 4.4, 15.4, 23.0
     edges = (-21.3, -7.1, 7.1, 21.3)
     for i, m in enumerate(mids):
-        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark)
+        # (The middle one's open under its window: one drives in there, to new_york_met.py's great hall.)
+        k.arch(stone, F, edges[i], edges[i + 1], sill, top, m, half, spring, sill, 1.7, 14, (0.7, 0.35), dark if m else None)
+        if not m:
+            k.poly(dark, *[F(x, y, -1.7) for x, y in [(-half, sill + 5.4)] + [(-half * math.cos(math.pi * j / 14), spring + half * math.sin(math.pi * j / 14)) for j in range(15)] + [(half, sill + 5.4)]])
         k.box(trim, (1.1, 1.7, 0.9), (m, spring + half - 0.3, 0.3), F, 1.15)
         G = Frame((-0.6, 0, 0), (0, 1), (1, 0))
         # Its bronze doors, the window over them, its bars.
         k.box(trim, (half * 2, 0.8, 0.5), (m, sill + 5.4, 0.1), G)
-        for e in (-1, 0, 1):
+        for e in (-1, 0, 1) if m else ():
             k.box(door, (2.1, 4.6, 0.2), (m + e * 2.7, sill, 0.05), G)
             for q in (-0.5, 0.5):
                 k.box(dark, (0.8, 3.2, 0.06), (m + e * 2.7 + q, sill + 0.9, 0.14), G)
@@ -566,10 +570,11 @@ def the_met():
 
     # The steps: a flight on three sides up to the doors, everyone's favourite seat in the city, with rails down them.
     n, rise, run = 23, (sill - g) / 23, 0.4
+    flight = mat("granite_tread", 0xB9B2A4, 0.88)               # (To drive up: icon-art.js.)
     for i in range(n):
         out, wide = 7.4 + run * (n - i), 15.5 + run * (n - i)
         y0 = low if i == 0 else g + rise * i - 0.02
-        k.box(step, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
+        k.box(flight, (out, g + rise * (i + 1) - y0, wide * 2), (out / 2, y0, 0))
     for z in (-10.4, -3.6, 3.6, 10.4):
         k.pipe(mat("ny_brass", 0xB08D4F, 0.3, 0.7), [(7.6, sill + 0.95, z), (7.4 + run * n, g + 0.95, z)], 0.04, 5)
         for q in range(7):
@@ -683,7 +688,7 @@ def plates(k, m, land, at, r, cell=7.5):
                 k.poly(m, *[at(lon, lat, r) for lon, lat in piece])
 
 
-BUILD = {f.__name__.replace("_", "-"): f for f in (grand_central_hall, oculus_hall, moynihan_hall, dinosaur_hall, whale_hall, garden_hall, bridge_bus_station, st_nicholas_shrine, new_museum, cleopatras_needle, kingsbridge_armory, newtown_creek_eggs, glass_cube, harlem_theater, plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house_new_york, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
+BUILD = {f.__name__.replace("_", "-"): f for f in (grand_central_hall, oculus_hall, moynihan_hall, dinosaur_hall, whale_hall, garden_hall, met_hall, dendur_hall, bridge_bus_station, st_nicholas_shrine, new_museum, cleopatras_needle, kingsbridge_armory, newtown_creek_eggs, glass_cube, harlem_theater, plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house_new_york, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
                                                              met_life_tower, post_office, carnegie_hall, firehouse, st_pauls_chapel, brooklyn_library, hall_of_science, bedford_corner, restaurant_corner, herald_square_store, herald_square_lights, bennett_clock, meadowlands_stadium, hoboken_terminal, liberty_terminal, riverside_church, cooper_union, whitehall_terminal, pier_17, smallpox_hospital, court_house, kosciuszko_bridge, helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
                                                              brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument, ny_public_library, grand_central, st_patricks, trinity_church, stock_exchange, federal_hall, washington_square_arch, new_york_city_hall)}
 

@@ -135,6 +135,15 @@ export const SMASH = {
 	'ny-ballrack': [ 'Rack of balls', 60, 0.7, 0.02 ],
 	'ny-basketball': [ 'Basketball', 10, 0.2, 0 ],
 	'ny-popcorn': [ 'Popcorn cart', 80, 0.7, 0.03 ],
+	// (In the museum's halls, museum-kit.js.)
+	'ny-museumdesk': [ 'Information desk', 150, 1.9, 0.08 ],
+	'ny-museumurn': [ 'Urn of flowers', 80, 0.6, 0.03 ],
+	'ny-museumrope': [ 'Velvet rope', 20, 0.7, 0 ],
+	'ny-museumjar': [ 'Priceless vase', 150, 0.35, 0.01 ],
+	'ny-museumarmor': [ 'Suit of armor', 120, 0.45, 0.02 ],
+	'ny-museumhippo': [ 'Blue hippo', 250, 0.7, 0.03 ],
+	'ny-museumbench': [ 'Bench', 30, 0.8, 0.03 ],
+	'ny-museumeasel': [ "Painter's easel", 60, 0.5, 0.01 ],
 	// (The United Nations' flags, flags-kit.js.)
 	'ny-nationflag': [ 'Flagpole', 40, 0.12, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],
@@ -573,7 +582,8 @@ export function startSmash( group, at, onScore = () => {} ) {
 				body.position.addScaledVector( velocity, dt );
 				const speed = spin.length();
 				if ( speed > 0.01 ) body.quaternion.premultiply( turn.setFromAxisAngle( axis.copy( spin ).divideScalar( speed ), speed * dt ) );
-				const floor = ( at( - body.position.x, body.position.z ) ?? item.y ) + piece.rest;
+				// (Indoors, on the floor it stood on.)
+				const floor = ( item.indoors ? item.y : at( - body.position.x, body.position.z ) ?? item.y ) + piece.rest;
 				if ( body.position.y < floor ) {
 
 					body.position.y = floor;

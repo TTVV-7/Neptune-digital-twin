@@ -5,6 +5,7 @@ import { OCULUS } from './hall-oculus.js';
 import { TRAINS } from './hall-trains.js';
 import { BONES, WHALE } from './hall-museum.js';
 import { ARENA, arenaGame, arenaPlay } from './hall-arena.js';
+import { DENDUR, GREAT } from './hall-met.js';
 import { towerLights } from './tower-lights.js';
 import { seaHole } from './sea-hole.js';
 
@@ -223,9 +224,9 @@ vec3 hallMirror( vec3 p, vec3 r ) {
 
 // What each is made of, by the last word but one of its material's name: how it takes the light.
 // 0 plain, 1 stone in courses, 2 polished floor, 3 metal, 4 a lamp, 5 a window, 6 a lit room behind glass, 7 the painted ceiling, 8 polished stone.
-// (18: words running along in dots, 17: a screen, 16: a ball court, 15: a row of people in their seats, 14: paint on a wall, in dabs. 13: a hide, or old bone. 12: a painted scene, lit. 11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
-const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11, scene: 12, hide: 13, paint: 14, crowd: 15, court: 16, screen: 17, ribbon: 18 };
-// tile: how big its floor's stones are, m. level: how high its floor is over its model's foot. under: half the length and width of one that's lower than the sea may be. lamps, warm: the light on what's in it that the scene's own light falls on, and how much of it. bright: how much of its light falls on what's lit by the scene's own.
+// (21: still water, 20: clear glass, 19: stone with figures cut in it, 18: words running along in dots, 17: a screen, 16: a ball court, 15: a row of people in their seats, 14: paint on a wall, in dabs. 13: a hide, or old bone. 12: a painted scene, lit. 11: a glass roof in deep square bars. 10: glass seen at a slant between ribs, tinted. 9: a rib that has the sky behind it: the sun on it is left out, its own edges would be all shade.)
+const KINDS = { stone: 1, floor: 2, marble: 8, brass: 3, gold: 3, bronze: 3, lamp: 4, pane: 5, room: 6, sky: 7, rib: 9, veil: 10, grille: 11, scene: 12, hide: 13, paint: 14, crowd: 15, court: 16, screen: 17, ribbon: 18, relief: 19, glaze: 20, pool: 21 };
+// tile: how big its floor's stones are, m. level: how high its floor is over its model's foot. under: half the length and width of one that's lower than the sea may be. lamps, warm: the light on what's in it that the scene's own light falls on, and how much of it. bright: how much of its light falls on what's lit by the scene's own. seen: where it's seen from, the middle ( x, z ) and how far, m, when it has more to show the street than doorways.
 const HALLS = {
 	'grand-central-hall': { sums: GRAND_CENTRAL, tile: 1.22, level: 0.86, lamps: new Color( 0xffdcae ), warm: 0.8 },
 	'oculus-hall': { sums: OCULUS, tile: 1.5, level: - 7.43, under: [ 43.4, 20 ], lamps: new Color( 0xfff3e2 ), warm: 0.6 },
@@ -233,6 +234,8 @@ const HALLS = {
 	'dinosaur-hall': { sums: BONES, tile: 1.1, level: 2.9, lamps: new Color( 0xffdfb4 ), warm: 0.75 },
 	'whale-hall': { sums: WHALE, tile: 1.6, level: 0.56, lamps: new Color( 0x9cc4ff ), warm: 0.75 },
 	'garden-hall': { sums: ARENA, tile: 1.2, level: 0.56, lamps: new Color( 0xfff4e4 ), warm: 0.75, bright: 3.4 },
+	'met-hall': { sums: GREAT, tile: 0.9, level: 4.5, lamps: new Color( 0xffe6c4 ), warm: 0.7 },
+	'dendur-hall': { sums: DENDUR, tile: 1.2, level: 4.5, lamps: new Color( 0xffecd2 ), warm: 0.55, seen: [ - 52, - 112, 330 ] },
 };
 
 const VERTEX = /* glsl */`
@@ -275,6 +278,7 @@ void main() {
 	vec3 to = vAt - vEye; float far = length( to ); vec3 look = to / far;
 	vec3 n = normalize( vFace ); if ( dot( n, look ) > 0.0 ) n = - n;
 	vec3 colour = paint, c;
+	float clear = 1.0;
 	float open = kind == 16.0 ? 1.0 : vOpen.g;
 	vec2 at = abs( n.y ) > 0.7 ? vAt.xz : vec2( abs( n.x ) > abs( n.z ) ? vAt.z : vAt.x, vAt.y );
 	vec2 fine = fwidth( at ) + 1e-4;
@@ -301,6 +305,17 @@ void main() {
 		c = who.rgb * hallLight( vAt, normalize( vec3( inward( vAt.xz ), 0.75 ).xzy ) ) + shine * 9.0;
 	}
 	#endif
+	#ifdef GLAZE
+	else if ( kind == 20.0 ) {
+		// Clear glass: what's behind it, and a little of what's before it.
+		float slant = dot( look, OUTWARD ); clear = 0.10 + 0.75 * pow( 1.0 - min( abs( slant ), 1.0 ), 4.0 );
+		if ( slant > 0.0 ) c = hallMirror( vAt - OUTWARD * 0.05, reflect( look, OUTWARD ) );
+		else { vec3 r = reflect( look, OUTWARD ); c = daySky() * mix( vec3( 0.12, 0.15, 0.09 ), vec3( 1.2 ), smoothstep( 0.05, 0.30, r.y + 0.12 * hallNoise( r.xz * 9.0 ) ) ) + daySun() * 3.0 * pow( max( dot( r, vSun ), 0.0 ), 400.0 ); clear += 0.14; }
+	}
+	#endif
+	#ifdef POOL
+	else if ( kind == 21.0 ) c = hallPool( vAt, look, paint );
+	#endif
 	#ifdef SCREEN
 	else if ( kind == 17.0 ) c = hallScreen( vAt, n );
 	else if ( kind == 18.0 ) c = hallRibbon( vAt );
@@ -324,6 +339,9 @@ void main() {
 			float own = hallChance( floor( q ) + 7.0 ), vein = hallNoise( vAt.xz * vec2( 2.3, 5.1 ) + own * 40.0 );
 			colour = mix( colour * vec3( 0.93, 0.95, 0.98 ), colour * vec3( 1.06, 0.99, 0.94 ), own ) * ( 0.9 + 0.12 * vein + 0.08 * hallNoise( vAt.xz * 0.23 ) ) * ( 1.0 - 0.2 * max( joint.x, joint.y ) );
 		}
+		#ifdef RELIEF
+		else if ( kind == 19.0 ) colour = hallCarved( vAt, n, colour, max( fine.x, fine.y ) );
+		#endif
 		#ifdef COURT
 		else if ( kind == 16.0 ) colour = hallCourt( vAt.xz, colour, max( fine.x, fine.y ) );
 		#endif
@@ -368,7 +386,7 @@ void main() {
 	#endif
 	// (One point that's no number, or as good as endless, and the glow round bright things spreads it over half the screen as a black square.)
 	if ( ! ( c.r + c.g + c.b < 200.0 ) ) c = paint;
-	gl_FragColor = vec4( clamp( c, 0.0, 16.0 ), 1.0 );
+	gl_FragColor = vec4( clamp( c, 0.0, 16.0 ), clear );
 	#include <tonemapping_fragment>
 	#include <colorspace_fragment>
 }
@@ -392,6 +410,7 @@ export function hallPaint( material, id ) {
 		name: material.name, side: DoubleSide, vertexColors: material.vertexColors, vertexShader: VERTEX, fragmentShader: `${ /barsOpen/.test( sums ) ? '#define GRILLE\n' : '' }${ PARS }${ sums }${ FRAGMENT }`,
 		uniforms: { cityDark: NIGHT, hallTime: clock, hazeSun: { value: glow }, hallRideAt: hallRide.at, hallRideWay: hallRide.way, hallHueA: HUES.a, hallHueB: HUES.b, hallPlay: arenaPlay, paint: { value: new Color( material.color ) }, kind: { value: KINDS[ word ] ?? 0 }, tile: { value: tile }, level: { value: level } },
 	} );
+	if ( word === 'glaze' ) { paint.transparent = true; paint.depthWrite = false; }
 	paint.userData.laid = true;
 	return paint;
 
@@ -404,6 +423,8 @@ const INSIDE = {
 	'moynihan-hall': { high: 17, rooms: [ [ - 58, 0.2, 58, 12.2 ], [ - 37.4, - 21, 38.4, 33.5 ] ], doors: [ [ - 58, 6.2 ], [ 58, 6.2 ] ] },
 	'dinosaur-hall': { high: 26, glazed: [ 22, - 90, 58, - 54.2 ], rooms: [ [ 61, - 26.5, 103, - 2.5 ], [ 56, - 19, 62, - 10 ], [ 10.8, - 33.4, 57.2, 4.4 ], [ 35.5, - 54.2, 44.5, - 29 ], [ 15.5, 0, 24.5, 16 ] ], doors: [ [ 103, - 14.5 ], [ 40, - 54.2 ] ] },
 	'garden-hall': { high: 31, rooms: [ [ - 51, - 57, 51, 57 ], [ - 63.4, - 4.6, 63.4, 4.6 ], [ - 14.2, - 75.4, 14.2, - 56 ] ], doors: [ [ 63.4, 0 ], [ - 63.4, 0 ], [ 0, - 75.4 ] ] },
+	'met-hall': { high: 22, rooms: [ [ - 23.4, - 26.6, 0.4, 26.6 ], [ - 54.2, - 9.2, - 23, 9.2 ], [ - 17.2, 26, - 6, 62.2 ] ], doors: [ [ 0.4, 0 ] ] },
+	'dendur-hall': { high: 17, rooms: [ [ - 16.8, - 62.4, - 6.4, - 26.4 ], [ - 19.2, - 102.2, - 4, - 61.8 ], [ - 36.2, - 118.2, - 4, - 101.6 ], [ - 97.2, - 147.6, - 35.8, - 100.8 ] ], doors: [ [ - 40, - 147.6 ] ] },
 	'whale-hall': { high: 17, rooms: [ [ - 34.6, 13.4, 28.6, 62.6 ], [ - 11.6, 60, - 1.4, 100.6 ], [ 15.5, 12, 24.5, 17 ] ], doors: [ [ - 6.5, 100.6 ] ] },
 };
 
@@ -462,8 +483,8 @@ export function updateHalls( dt, { scene, camera, ride = null } ) {
 		while ( root.parent ) root = root.parent;
 		if ( root !== scene ) { hall.age += dt; if ( hall.seen || hall.age > 120 ) standing.delete( hall ); continue; }
 		hall.seen = true;
-		const { level, under } = HALLS[ id ], eye = model.worldToLocal( here.copy( camera.position ) );
-		model.visible = Math.hypot( eye.x, eye.z ) < 190;
+		const { level, under, seen: [ sx, sz, far ] = [ 0, 0, 190 ] } = HALLS[ id ], eye = model.worldToLocal( here.copy( camera.position ) );
+		model.visible = Math.hypot( eye.x - sx, eye.z - sz ) < far;
 		if ( under && model.visible ) { const { x, z } = model.position, turn = model.rotation.y; seaHole.at.value.set( x, z, Math.cos( turn ), - Math.sin( turn ) ); seaHole.size.value.set( ...under ); }
 		const seen = share( insideOf( id, eye.x, eye.y - level, eye.z ) );
 		if ( seen > halls.eye ) { halls.eye = seen; halls.id = id; }
