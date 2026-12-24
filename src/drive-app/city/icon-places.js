@@ -98,6 +98,10 @@ export const ICON_PLACES = [
 	{ id: 'municipal-building', lat: 40.713033, lon: - 74.003589, far: 200, reach: 64, heading: 35.8, size: [ 122, 58 ], clear: [ 0, 0, 0, 0 ], bare: [ - 72, - 30, 54, - 12 ], stand: [ - 24, - 165, - 9, - 26 ], open: 16 },
 	// (Times Square's ball on its pole, new-year.js: drawn in code, on the roof of its tower's light shape.)
 	{ id: 'times-square-ball', lat: 40.756135, lon: - 73.986575, far: 500, reach: 12, heading: 14.4, size: [ 10, 14 ], clear: [ 0, 0, 0, 0 ], ball: true },
+	// (The clock tower on Madison Square: its top and its clocks on a light shape; and the post office's front, before its mapped building.)
+	{ id: 'met-life-tower', lat: 40.741268, lon: - 73.98736, far: 420, reach: 20, heading: 29, size: [ 28, 32 ], clear: [ 0, 0, 0, 0 ], bare: [ - 8, - 18, 8, - 12 ], stand: [ - 62, - 185, 0, - 10 ], open: 12 },
+	{ id: 'post-office', lat: 40.751292, lon: - 73.99532, far: 200, reach: 76, heading: 28.9, size: [ 118, 150 ], clear: [ 0, 0, 0, 0 ], yard: [ - 45.4, 58, 45.4, 75 ], bare: [ - 60, 56, 60, 78 ], stand: [ - 95, 88, 0, 72 ], open: 14 },
+	{ id: 'carnegie-hall', lat: 40.765041, lon: - 73.979914, far: 220, reach: 42, heading: 29.2, size: [ 72, 52 ], clear: [ 0, 0, 0, 0 ], bare: [ - 38, - 27, 36, 27 ], stand: [ 42, - 80, 18, - 12 ], open: 12 },
 	{ id: 'helmsley', lat: 40.754453, lon: - 73.97628, far: 300, reach: 56, heading: 29.6, size: [ 62, 106 ], clear: [ 0, 0, 0, 0 ], bare: [ 24, 0, 36, 49 ], stand: [ 170, 12, 28, 23 ], open: 14 },
 	{ id: 'chrysler', lat: 40.751577, lon: - 73.975402, far: 260, reach: 40, heading: 29.1, size: [ 63, 64 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9, - 33, 18, - 27 ], stand: [ - 300, - 40.5, 0, - 10 ], open: 12 },
 	{ id: 'empire-state', lat: 40.748443, lon: - 73.985657, far: 300, reach: 66, heading: 29.1, size: [ 60, 130 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9.5, 63, 9.5, 69 ], stand: [ 270, 80, 0, 20 ], open: 12 },

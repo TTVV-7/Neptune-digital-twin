@@ -29,6 +29,7 @@ from new_york_civic import maine_monument, municipal_building, woolworth  # noqa
 from new_york_winter import bryant_fountain, bryant_rink, bryant_tree, wollman_ice, wollman_rink  # noqa: E402
 from new_york_customs import custom_house  # noqa: E402
 from new_york_towers import chrysler, empire_state, helmsley  # noqa: E402
+from new_york_squares import carnegie_hall, met_life_tower, post_office  # noqa: E402
 from new_york_neon import music_hall, music_hall_tree  # noqa: E402
 from new_york_season import channel_gardens, rockefeller_tree  # noqa: E402
 from new_york_round import chevron_house, cloisters, ellis_island  # noqa: E402
@@ -659,7 +660,7 @@ def plates(k, m, land, at, r, cell=7.5):
 
 
 BUILD = {f.__name__.replace("_", "-"): f for f in (plaza_hotel, st_bartholomews_church, bryant_fountain, bryant_rink, bryant_tree, wollman_rink, wollman_ice, woolworth, municipal_building, maine_monument, custom_house, chrysler, empire_state, music_hall, music_hall_tree, channel_gardens, flatiron, fifth_avenue_clock, jefferson_market, brooklyn_tower, columbus_circle, washington_square_fountain, bethesda_fountain, pulitzer_fountain, sherman_monument, george_washington, charging_bull, atlas, rockefeller_rink, rockefeller_tree, the_met, unisphere, yankee_stadium, citi_field, guggenheim, lincoln_center, grand_army_arch, saint_john, low_library, grants_tomb, natural_history, intrepid, vessel, the_shed, oculus, world_trade_memorial, brooklyn_arena, brooklyn_museum, red_lighthouse, little_island,
-                                                             helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
+                                                             met_life_tower, post_office, carnegie_hall, helmsley, tram_station, tram_station_uptown, carousel_house, flight_center, belvedere, state_pavilion, pavilion_towers, tennis_stadium, hell_gate, chevron_house, ellis_island, cloisters, haupt_conservatory, sugar_refinery, greenwood_gate,
                                                              brooklyn_borough_hall, castle_clinton, grace_church, high_bridge_tower, long_island_gantries, prospect_park_boathouse, seaport_ships, soldiers_sailors_monument, ny_public_library, grand_central, st_patricks, trinity_church, stock_exchange, federal_hall, washington_square_arch, new_york_city_hall)}
 
 if __name__ == "__main__":
