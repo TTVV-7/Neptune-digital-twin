@@ -71,6 +71,8 @@ export const ICON_PLACES = [
 	{ id: 'george-washington', lat: 40.735172, lon: - 73.990698, far: 60, reach: 8, heading: 183, size: [ 12, 12 ], clear: [ - 5, - 5, 5, 5 ], yard: [ - 8, - 8, 8, 8 ] },
 	{ id: 'washington-square-fountain', lat: 40.73082, lon: - 73.997447, far: 90, reach: 14, heading: 29, size: [ 25, 25 ], clear: [ - 8, - 8, 8, 8 ], yard: [ - 14, - 14, 14, 14 ], flat: true },
 	{ id: 'bethesda-fountain', lat: 40.774314, lon: - 73.970835, far: 90, reach: 16, heading: 209, size: [ 30, 30 ], clear: [ - 10, - 10, 10, 10 ], yard: [ - 17, - 17, 17, 17 ], flat: true },
+	// (The science museum's hall of 1964 and its two real rockets, in the park with the Unisphere: x north, z east.)
+	{ id: 'hall-of-science', lat: 40.747531, lon: - 73.851963, far: 220, reach: 90, heading: 0, size: [ 150, 126 ], clear: [ - 86, - 28, 64, 75 ], most: 20000, foot: [ 44, - 36 ], yard: [ 19, - 51, 69, - 21 ], flat: [ 18, - 53, 70, - 19 ], stand: [ 81, 18, 44, - 34 ], open: 14, floods: [ [ 42, - 42, 0.45 ] ] },
 	{ id: 'unisphere', lat: 40.746395, lon: - 73.845077, far: 200, reach: 48, heading: 0, size: [ 94, 94 ], floods: [ [ 0, 0, 0.4 ] ], clear: [ - 20, - 20, 20, 20 ], yard: [ - 48, - 48, 48, 48 ], stand: [ 20, - 108 ], open: 22, flat: true },
 	// (The two ballparks: x is north, z east. A car can go in through the outfield.)
 	// (The World's Fair's state pavilion, south of it: the great tent, and its three towers.)
