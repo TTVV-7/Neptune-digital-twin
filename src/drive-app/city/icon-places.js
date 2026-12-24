@@ -88,7 +88,7 @@ export const ICON_PLACES = [
 	{ id: 'woolworth', lat: 40.712341, lon: - 74.008227, far: 220, reach: 44, heading: 31.4, size: [ 60, 60 ], clear: [ 0, 0, 0, 0 ], bare: [ - 18, 13.6, 30, 19 ], stand: [ 98, 31, 6, 15 ], open: 14 },
 	{ id: 'municipal-building', lat: 40.713033, lon: - 74.003589, far: 200, reach: 64, heading: 35.8, size: [ 122, 58 ], clear: [ 0, 0, 0, 0 ], bare: [ - 72, - 30, 54, - 12 ], stand: [ - 24, - 165, - 9, - 26 ], open: 16 },
 	{ id: 'chrysler', lat: 40.751577, lon: - 73.975402, far: 260, reach: 40, heading: 29.1, size: [ 63, 64 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9, - 33, 18, - 27 ], stand: [ - 300, - 40.5, 0, - 10 ], open: 12 },
-	{ id: 'empire-state', lat: 40.748443, lon: - 73.985657, far: 300, reach: 66, heading: 29.1, size: [ 60, 130 ], clear: [ 0, 0, 0, 0 ], bare: [ - 11, 63, 11, 69 ], stand: [ 270, 80, 0, 20 ], open: 12 },
+	{ id: 'empire-state', lat: 40.748443, lon: - 73.985657, far: 300, reach: 66, heading: 29.1, size: [ 60, 130 ], clear: [ 0, 0, 0, 0 ], bare: [ - 9.5, 63, 9.5, 69 ], stand: [ 270, 80, 0, 20 ], open: 12 },
 	{ id: 'music-hall', lat: 40.760054, lon: - 73.979836, far: 150, reach: 40, heading: 28.9, size: [ 66, 96 ], clear: [ 0, 0, 0, 0 ], bare: [ - 36, - 24.4, 32, 28 ], stand: [ - 62, - 36, - 26, - 18 ], open: 16 },
 	{ id: 'music-hall-tree', lat: 40.760054, lon: - 73.979836, far: 150, reach: 30, heading: 28.9, size: [ 6, 6 ], clear: [ 0, 0, 0, 0 ], season: [ 1115, 105 ] },
 	// Bowling Green's great customs house, the four continents sitting before it.
