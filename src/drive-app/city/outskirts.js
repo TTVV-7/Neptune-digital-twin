@@ -102,8 +102,8 @@ export function farAs( away, e, n, heading, sides ) {
 // dress(): what the squares are dressed with, asked for as each is ({ kinds, wild, trees, models, crowd, grass, lights, onHit }: dress.js's, the
 // last ones null till they've loaded), or nothing; arrivals: arrivals.js's, which brings each square into view a
 // little at a time (all at once without it); prepare( group, shops ): a last
-// change to a square's materials, before their shaders are made.
-export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onColumn = null } ) {
+// change to a square's materials, before their shaders are made; onDrop( tile ): one let go of.
+export function createOutskirts( { data, scene, look = null, shared = {}, shadows = false, flat = new Set(), small = false, tight = false, decodeElevation = null, dress = null, arrivals = null, prepare = null, onDrop = null, onColumn = null } ) {
 
 	const H = data.size[ 0 ] / 2, [ lat0, lon0 ] = data.origin, cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 	// The squares' side: about 1.3 km (so each is soon made, and less is held that's out of sight), a whole
@@ -317,6 +317,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 
 			near.walkers.group.visible = away( tile, - camera0.x, camera0.z ) < 60;
 			if ( near.walkers.group.visible ) near.walkers.update( local, dt, ride, { clock } );
+			if ( near.cyclists && ( near.cyclists.group.visible = near.walkers.group.visible ) ) near.cyclists.update( local, dt, ride, clock );
 
 		}
 
@@ -330,6 +331,7 @@ export function createOutskirts( { data, scene, look = null, shared = {}, shadow
 		if ( ! tile.group ) return;
 		unfurnish( tile );
 		tile.lit?.leave();
+		onDrop?.( tile );
 		scene.remove( tile.group );
 		// (The planted things' shapes are the kit's own, shared: only their lists of places go.)
 		tile.group.traverse( o => o.isInstancedMesh ? o.dispose() : o.geometry?.dispose() );

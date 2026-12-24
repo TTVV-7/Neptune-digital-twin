@@ -661,7 +661,7 @@ export const airfieldMaterial = over => dressed( 'airfield', { polygonOffset: tr
 } );
 
 // The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
-const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )' };
+const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )', blue: 'vec3( 0.05, 0.16, 0.36 )', brick: 'vec3( 0.30, 0.095, 0.065 )', tar: 'vec3( 0.085, 0.085, 0.09 )' };
 export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
 	colour: /* glsl */`
 		vec4 tile = G_TILE( at, 1.1, 0.0 );

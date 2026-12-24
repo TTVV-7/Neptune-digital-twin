@@ -26,7 +26,7 @@ let loading = null;
 // { kinds: [ geometry ], bones (the picture), map, credits }: each standing on y = 0, facing +z.
 export function loadCrowd() {
 
-	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) ).loadAsync( 'cities/kit/crowd.glb' ).then( gltf => {
+	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) ).loadAsync( '/cities/kit/crowd.glb' ).then( gltf => {
 
 		const { scene, animations } = gltf, meshes = [];
 		scene.traverse( node => { if ( node.isSkinnedMesh ) meshes.push( node ); } );

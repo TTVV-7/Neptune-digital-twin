@@ -11,7 +11,7 @@ const made = fn => { const m = new Making(); fn( m ); return m; };
 const TAU = Math.PI * 2;
 
 // An umbrella: a pole, eight panels of canvas in one colour or two, a short skirt round the edge.
-function umbrella( m, x, z, r, y, cloth, other, far ) {
+export function umbrella( m, x, z, r, y, cloth, other, far ) {
 
 	const sides = far ? 6 : 8, on = ( i, q, h ) => { const a = i / sides * TAU; return [ x + Math.sin( a ) * r * q, h, z + Math.cos( a ) * r * q ]; };
 	m.pipe( [ x, 0, z ], [ x, y + 0.62, z ], 0.028, WHITE, far ? 3 : 5 );
@@ -26,7 +26,7 @@ function umbrella( m, x, z, r, y, cloth, other, far ) {
 
 }
 
-const chair = ( m, x, z, way, hex ) => {
+export const chair = ( m, x, z, way, hex ) => {
 
 	const c = Math.cos( way ), s = Math.sin( way ), at = ( a, y, b ) => [ x + a * c + b * s, y, z - a * s + b * c ];
 	for ( const a of [ - 0.19, 0.19 ] ) for ( const b of [ - 0.19, 0.19 ] ) m.pipe( at( a, 0, b ), at( a, b < 0 ? 0.86 : 0.45, b * ( b < 0 && 1.15 || 1 ) ), 0.016, STEEL, 3 );
