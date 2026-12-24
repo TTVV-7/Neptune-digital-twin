@@ -24,6 +24,8 @@ export const FAMOUS_VIEWS = [
 	{ id: 'greenwich-village', names: [ 'greenwich village' ], round: [ [ 40.7336, - 74.0027 ], [ 40.732, - 73.9977 ] ], start: [ 40.731235, - 73.997104 ] },
 	{ id: 'long-island-city', names: [ 'long island city', 'hunters point' ], round: [ [ 40.7447, - 73.9485 ], [ 40.7415, - 73.9566 ] ], start: [ 40.744779, - 73.958755 ] },
 	{ id: 'bushwick', names: [ 'bushwick', 'bushwick murals' ], round: [ [ 40.6943, - 73.9187 ], [ 40.7072, - 73.9219 ] ], start: [ 40.708322, - 73.92108 ], toward: [ 40.70762, - 73.921799 ] },
+	{ id: 'hoboken', names: [ 'hoboken', 'hoboken terminal' ], round: [ [ 40.744, - 74.0324 ], [ 40.7349, - 74.0275 ] ], start: [ 40.7349, - 74.0275 ] },
+	{ id: 'east-rutherford', names: [ 'east rutherford', 'meadowlands', 'the meadowlands', 'meadowlands stadium', 'new york new jersey stadium' ], round: [ [ 40.834, - 74.0971 ], [ 40.8177, - 74.085 ], [ 40.8135, - 74.0744 ] ], start: [ 40.813528, - 74.074361 ] },
 	{ id: 'coney-island', names: [ 'coney island' ], round: [ [ 40.5755, - 73.9707 ], [ 40.5744, - 73.9786 ] ], start: [ 40.574158, - 73.979124 ] },
 ];
 // How near (m) to where a search puts it.
