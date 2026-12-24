@@ -394,6 +394,7 @@ export const KEYS = [
 		[ '{N}', '{Weather}', '{D-pad left}', 'weather' ],
 		[ '{L}', '{Time}', '{D-pad down}', 'time of day' ],
 		[ '{K}', '{Look}', null, 'how the city is drawn' ],
+		[ '{Y}', '{Flood}', null, 'raise the water: a made-up flood' ],
 		[ '{J}', '{Below}', null, 'the pipes under the street (Vancouver, Surrey)' ],
 		[ '{?}', null, null, 'this list' ],
 		[ '{Esc}', '{Menu}', '{Menu}', 'menu' ],
@@ -408,7 +409,7 @@ const PAD_NAMES = {
 };
 // On a phone, walking, the horn, the weather and the time can be in a drawer behind a "..." button,
 // and the rest be icons: said so where they are.
-const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time', Look: '#look', Below: '#below' };
+const IN_TRAY = { Walk: '[data-do="out"]', Horn: '[data-do="horn"]', Weather: '#weather', Time: '#time', Look: '#look', Flood: '#flood', Below: '#below' };
 function named( text, input ) {
 
 	if ( input === 'keys' ) return text;
@@ -607,7 +608,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 
 	// On a touch screen, the first place under the chips at the top that's clear of the buttons and
 	// readouts, whatever their layout: in the middle if there's room, else off to a side.
-	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
+	const TAKEN = '#chips button, #you, #side button, #map, #damage, #wanted, #flood-card, #steer-stick, .dhud-touch button, .dhud-cluster, .dhud-tricks b';
 	const MARGIN = 6;
 	function place() {
 

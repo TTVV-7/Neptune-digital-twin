@@ -86,7 +86,8 @@ export function recentreTiles( tiles, { lat, lon, height = 0 } ) {
 }
 
 // Stand-in ground and water used when there is no Google API key.
-export function createPlaceholderGround() {
+// sea: false for land all round the site, as where our city model couldn't be made (main.js).
+export function createPlaceholderGround( { sea = true } = {} ) {
 
 	const group = new Group();
 	group.name = 'placeholder-ground';
@@ -111,6 +112,15 @@ export function createPlaceholderGround() {
 	const grid = new GridHelper( 4000, 80, 0x444444, 0x666666 );
 	grid.position.y = 0.02;
 	grid.raycast = () => {};
+
+	if ( ! sea ) {
+
+		land.scale.y = 2;
+		land.position.set( 0, 0, 0 );
+		water.visible = false;
+		water.raycast = () => {};
+
+	}
 
 	group.add( land, water, grid );
 	return group;

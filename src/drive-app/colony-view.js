@@ -1471,7 +1471,7 @@ export function createColonyView( { camera, canvas, colony3d, player, onDrive = 
 		update,
 		key,
 		// The view's middle as { lat, lon } (mars-colony.js builds round it).
-		focus: () => open ? placeAt( view.east, view.north ) : null,
+		focus: () => open ? { ...placeAt( view.east, view.north ), aim: view.dist } : null,
 		get isOpen() {
 
 			return open;

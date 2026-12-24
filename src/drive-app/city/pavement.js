@@ -17,7 +17,8 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 // How wide sidewalks are (m), how high over the ground (streets lie 0.18 and 0.21 over it), how far out
 // the ground beside them takes to come down to itself, and the gutter's width.
 export const WALK = 2.5;
-const TOP = 0.33, VERGE = 1.7, GUTTER = 0.34;
+export const TOP = 0.33;
+const VERGE = 1.7, GUTTER = 0.34;
 // The grid's squares round junctions, and a corner's radius between two streets proper, and at an alley.
 const CELL = TOUCH ? 1.5 : 1, ROUND = 4.2, ROUND_ALLEY = 1.6;
 // (A slip road's lies just under the highway it leaves, so the two don't flicker where they're one.)
@@ -216,7 +217,7 @@ export function streetField( roads, at ) {
 }
 
 // How far (m) from its middle the ground's paved, by landmark (icon-places.js).
-const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
+const PAVED_ROUND = { 'yankee-stadium': 165, 'citi-field': 215, 'lincoln-center': 130, 'grand-army-arch': 40, 'low-library': 90, 'grants-tomb': 34, 'vessel': 80, 'oculus': 75, 'world-trade-memorial': 125, 'brooklyn-arena': 125, 'brooklyn-museum': 60, 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe': 85, 'colosseum': 125, 'luxor-obelisk': 175, 'louvre-pyramid': 120, 'vendome-column': 80, 'july-column': 90, 'notre-dame': 110, 'opera-garnier': 110, 'madeleine': 90, 'paris-pantheon': 95, 'st-peters-square': 165, 'trevi-fountain': 45, 'rome-pantheon': 95, 'palais-de-chaillot': 125, 'centre-pompidou': 100, 'hotel-de-ville': 130, 'institut-de-france': 90, 'musee-dorsay': 110, 'saint-sulpice': 90, 'milan-duomo': 130, 'hagia-sophia': 80, 'monte-carlo-casino': 115, 'amsterdam-centraal': [ 85, - 75, 0 ], 'blue-mosque': 80, 'palacio-real': [ 75, - 75, 0 ], 'gateway-of-india': 95, 'sensoji': 95, 'hozomon': 70, 'tokyo-station': 175, 'tokyo-dome': 120, 'big-sight': 120, 'fuji-tv': 130, 'yoyogi-gym': 110, 'zojoji-gate': 45, 'lotte-world-tower': 95, '63-building': 80, 'trade-tower': 95, 'gwanghwamun': 75, 'geunjeongjeon': 85, 'sungnyemun': 55, 'heunginjimun': 60, 'ddp': 165, 'seoul-library': 75, 'seoul-city-hall': 85, 'old-seoul-station': 105, 'jongno-tower': 60, 'myeongdong-cathedral': 60, 'national-assembly': 115, 'king-sejong': 45, 'admiral-yi': 45, 'seattle-great-wheel': 50, 'boston-city-hall': 180, 'faneuil-hall': 60, 'burj-khalifa': 110, 'dubai-frame': 70, 'museum-of-the-future': 85, 'dubai-opera': 100, 'difc-gate': 60, 'quincy-market': 105, 'washington-union-station': 100, 'jumeirah-mosque': 38, 'emirates-towers': 95, 'bank-of-china': 45, 'hsbc-building': 60, 'old-supreme-court': 60, 'hk-wheel': 45, 'tst-clock-tower': 60, 'hk-cultural-centre': 90, 'hk-space-museum': 45, 'peak-tower': 50, 'artscience-museum': 60, 'merlion': 30, 'singapore-flyer': 80, 'supertree-grove': 95, 'flower-dome': 80, 'cloud-forest': 70, 'fullerton-hotel': 75, 'raffles-hotel': 70, 'sultan-mosque': 42,
 	'arcos-da-lapa': 95, 'catedral-rio': 105, 'candelaria': 60, 'sambadromo': 60, 'sambadromo-praca': 90, 'sambadromo-setor': 50, 'sambadromo-setor-2': 50, 'sambadromo-setor-3': 50, 'sambadromo-setor-4': 50, 'sambadromo-setor-5': 50, 'sambadromo-setor-6': 50, 'sambadromo-setor-7': 50, 'sambadromo-setor-8': 50, 'theatro-municipal': 70, 'museu-do-amanha': 275, 'maracana': 190, 'central-do-brasil': 90, 'mac-niteroi': 40, 'toronto-city-hall': 120, 'union-station': 90, 'toronto-stadium': 140, 'toronto-arena': 90, 'princes-gates': 70, 'catedral-mexico': 310, 'palacio-nacional': 290, 'bellas-artes': 100, 'monumento-revolucion': 115, 'angel-independencia': 32, 'basilica-guadalupe': 190, 'museo-soumaya': 65, 'estela-de-luz': 45, 'caballito': 30, 'obelisco': 42, 'casa-rosada': 75, 'cabildo': 45, 'catedral-buenos-aires': 50, 'bombonera': 95, 'caminito': 45,
 	'bund-dome': 110, 'bund-customs-house': 90, 'oriental-pearl': 110, 'shanghai-museum': 90, 'jingan-temple': 60, 'xujiahui-cathedral': 80, 'exhibition-centre': 150, 'yu-garden-bazaar': 90,
 	'tiananmen': 190, 'peoples-heroes-monument': 230, 'mausoleum-of-mao-zedong': 130, 'great-hall-of-the-people': 150, 'national-museum-of-china': 150, 'zhengyangmen': 110, 'zhengyangmen-arrow-tower': 80,
@@ -225,7 +226,7 @@ const PAVED_ROUND = { 'wonder-wheel': 24, 'parachute-jump': 26, 'arc-de-triomphe
 	'egyptian-museum': 90, 'mogamma': 110, 'abdeen-palace': 170, 'ramses-station': 130, 'mosque-of-muhammad-ali': 110, 'mosque-of-al-nasir-muhammad': 70, 'mosque-of-sultan-hassan': 100, 'al-rifai-mosque': 80, 'al-hussein-mosque': 110, 'al-azhar-mosque': 90, 'al-hakim-mosque': 80, 'mosque-of-ibn-tulun': 90 };
 
 // What stands among gardens where a region has them (regions.js's `gardens`): houses, and blocks of flats set well apart.
-const HOUSE = /^(house_|terrace|brownstone|bay_gable)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
+const HOUSE = /^(house_|terrace|brownstone|dc_row|bos_row|decker|shotgun|bungalow|bay_gable)/, FLATS = /^(tenement|prewar|white_brick|eggcrate)$/;
 
 /**
  * How built up each of the ground's points is, by the buildings round it: { town, lived } from 0 to 1 each,
@@ -403,15 +404,18 @@ const MADE = {
 	crop: [ 0.6, 0.4, 0, 0, 0.7 ], forest: [ 0.18, 0.82, 0, 0, 1 ], rock: [ 0, 0, 1, 0, 1 ], sand: [ 0, 0, 0, 1, 0 ], bare: [ 0.05, 0.1, 0.1, 0.75, 1 ], snow: [ 0, 0, 0, 1, 1 ], frost: [ 0, 0, 0, 1, 1 ], sea: [ 0, 0, 0.2, 0.8, 0 ], lake: [ 0, 0, 0.2, 0.8, 0 ],
 };
 
+// The same where a region's open ground is bare gravel and not grass (`gravel` in its looks.js ground): yards, scrub and dry meadows.
+const GRAVEL = { land: [ 0, 0, 0, 1, 0 ], meadow: [ 0.1, 0, 0, 0.9, 1 ], scrub: [ 0.12, 0.08, 0, 0.8, 1 ], forest: [ 0.1, 0.3, 0, 0.6, 1 ] };
+
 /** Each of the ground's points' look, for ground-materials.js: { splat (4 a point), lay (3) }. */
-export function groundLook( ground, names, roads, built ) {
+export function groundLook( ground, names, roads, built, gravel = false ) {
 
 	const { columns, rows, spacing, west, north, kinds } = ground, n = columns * rows;
 	const splat = new Float32Array( n * 4 ), lay = new Float32Array( n * 3 ), least = new Float32Array( n ).fill( Infinity );
-	const made = names.map( name => MADE[ name ] ?? MADE.land );
+	const kindsMade = gravel ? { ...MADE, ...GRAVEL } : MADE, made = names.map( name => kindsMade[ name ] ?? kindsMade.land );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const m = made[ kinds[ i ] ] ?? MADE.land, name = names[ kinds[ i ] ];
+		const m = made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
 		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
 		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
@@ -1122,6 +1126,24 @@ export function buildPavement( { roads, size, crossings, field, built, land, at,
 	};
 
 }
+
+/**
+ * How high something laid over the ground lies where a sidewalk may run (a cycleway: build.js): on the sidewalk's top, and down the verge beyond it.
+ * @param onWalk whether a spot's on a sidewalk
+ * @returns ( e, n, y, over ) => y, or over m above the sidewalk
+ */
+export const overWalks = ( field, at, onWalk ) => ( e, n, y, over ) => {
+
+	const q = field.near( e, n );
+	if ( ! q || q.edge > WALK + VERGE ) return y;
+	const { edge, s } = q, t = Math.min( s.long, Math.max( 0, ( e - s.ax ) * s.ux + ( n - s.ay ) * s.uy ) );
+	// (Beyond it, whether there's one: just inside its edge.)
+	const dx = e - s.ax - s.ux * t, dy = n - s.ay - s.uy * t, far = Math.hypot( dx, dy ) || 1, back = Math.max( 0, edge - WALK + 0.1 ) / far;
+	if ( ! onWalk( e - dx * back, n - dy * back ) ) return y;
+	const ground = at( e, n ), top = Math.max( ground + TOP, field.height( s, e, n ) + 0.11 );
+	return Math.max( y, top + ( ground - top ) * Math.min( 1, Math.max( 0, ( edge - WALK ) / VERGE ) ) + over );
+
+};
 
 // Whether a stretch of street has a sidewalk at a spot. (A wide road has none, except right in a town.)
 // (Never a highway's: gravel and grass, whatever's built beside it. Nor on a street's side to a slip road running

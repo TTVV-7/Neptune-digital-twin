@@ -14,7 +14,9 @@ const read = file => JSON.parse( readFileSync( new URL( `../drive/public/cities/
 const nets = {};
 // ( 'vancouver@london': the one's streets, driven as they do in the other. )
 const PLACES = { london: [ 51.5, - 0.12 ] };
-const netOf = name => nets[ name ] ??= ( ( [ file, as ] ) => buildNet( { ...read( `${ file }.json` ), lanes: read( `${ file }.lanes.json` ), ...as && { origin: PLACES[ as ] } }, read( `${ file }.crossings.json` ) ) )( name.split( '@' ) );
+// (Moved to the other side of the world, a street's strips from kerb to kerb would be the wrong way round: left out.)
+const plain = lanes => Object.fromEntries( Object.entries( lanes ).map( ( [ key, own ] ) => [ key, own.slice( 0, 6 ) ] ) );
+const netOf = name => nets[ name ] ??= ( ( [ file, as ] ) => buildNet( { ...read( `${ file }.json` ), lanes: ( as ? plain : own => own )( read( `${ file }.lanes.json` ) ), ...as && { origin: PLACES[ as ] } }, read( `${ file }.crossings.json` ) ) )( name.split( '@' ) );
 const kinds = Array.from( { length: 100 }, ( _, i ) => ( i % 20 ? { name: 'car', length: 4.6, width: 1.85, radius: 0.33 } : { name: 'bus', length: 12, width: 2.6, radius: 0.5, big: true, bus: true } ) );
 const STEP = 1 / 30;
 
@@ -96,19 +98,25 @@ test( 'they drive on the left where they do', () => {
 
 	for ( const [ side, places ] of [ [ - 1, { London: [ 51.5, - 0.12 ], Dover: [ 51.13, 1.31 ], Dublin: [ 53.35, - 6.26 ], Sydney: [ - 33.87, 151.21 ], Tokyo: [ 35.68, 139.76 ], Fukuoka: [ 33.59, 130.4 ], 'Hong Kong': [ 22.28, 114.16 ], Mumbai: [ 19.07, 72.88 ], Bangkok: [ 13.75, 100.5 ], Singapore: [ 1.29, 103.85 ], Jakarta: [ - 6.2, 106.85 ], 'Cape Town': [ - 33.92, 18.42 ], Nairobi: [ - 1.29, 36.82 ], Auckland: [ - 36.85, 174.76 ], Kingston: [ 18, - 76.79 ] } ], [ 1, { Calais: [ 50.95, 1.86 ], Paris: [ 48.85, 2.35 ], Seoul: [ 37.57, 126.98 ], Busan: [ 35.18, 129.08 ], Shanghai: [ 31.23, 121.47 ], Shenzhen: [ 22.54, 114.06 ], Hanoi: [ 21.03, 105.85 ], Manila: [ 14.6, 120.98 ], Dubai: [ 25.2, 55.27 ], Cairo: [ 30.04, 31.24 ], Luanda: [ - 8.84, 13.23 ], Miami: [ 25.76, - 80.19 ], Honolulu: [ 21.3, - 157.86 ], 'New York': [ 40.75, - 73.98 ], Vancouver: [ 49.28, - 123.12 ] } ] ] ) for ( const name in places ) assert.equal( drivesOn( places[ name ] ), side, name );
 	assert.equal( drivesOn( undefined ), 1 );
-	// Every lane of a two-way street is on that side of its middle, and its signals with it.
+	// Every lane of a two-way street is on that side of its middle, and its signals with it. (Where a bike lane or a bus lane down one side
+	// moves both over, of the lane that comes the other way.)
 	for ( const [ name, hand ] of [ [ 'vancouver', 1 ], [ 'vancouver@london', - 1 ] ] ) {
 
 		const net = netOf( name ), at = {}, mid = {};
 		let lanes = 0, wrong = 0;
-		for ( const edge of net.edges ) if ( ! edge.oneway && edge.length > 40 && edge.lanes[ 0 ].length === 1 && edge.lanes[ 1 ].length === 1 && edge.width > 9.5 ) for ( const way of [ 0, 1 ] ) {
+		for ( const edge of net.edges ) if ( ! edge.oneway && edge.length > 40 && edge.lanes[ 0 ].length === 1 && edge.lanes[ 1 ].length === 1 && edge.width > 9.5 ) {
 
-			const { track } = net.laneOf( edge, way, 0 );
-			along( track, track.length / 2, at );
-			let near = Infinity, off = 0;
-			for ( let d = 0; d <= edge.length; d += 0.5 ) { along( edge.middle, d, mid ); const gap = Math.hypot( at.e - mid.e, at.n - mid.n ); if ( gap < near ) near = gap, off = ( at.e - mid.e ) * at.un - ( at.n - mid.n ) * at.ue; }
-			lanes ++;
-			if ( off * hand < 0.5 ) wrong ++;
+			const offs = [ 0, 1 ].map( way => {
+
+				const { track } = net.laneOf( edge, way, 0 );
+				along( track, track.length / 2, at );
+				let near = Infinity, off = 0;
+				for ( let d = 0; d <= edge.length; d += 0.5 ) { along( edge.middle, d, mid ); const gap = Math.hypot( at.e - mid.e, at.n - mid.n ); if ( gap < near ) near = gap, off = ( at.e - mid.e ) * at.un - ( at.n - mid.n ) * at.ue; }
+				return off * hand;
+
+			} );
+			lanes += 2;
+			if ( edge.section ) { if ( offs[ 0 ] + offs[ 1 ] < 2 ) wrong ++; } else wrong += offs.filter( off => off < 0.5 ).length;
 
 		}
 		assert.ok( lanes > 100, `${ lanes } lanes` );

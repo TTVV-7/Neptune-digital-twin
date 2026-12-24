@@ -12,8 +12,10 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { buildFair } from './fair.js';
+import { buildCableways } from './cable-cars.js';
+import { buildFair, buildRide } from './fair.js';
 import { dress } from './icon-art.js';
+import { AMERICAN_ICONS } from './icon-places-america.js';
 import { Solid } from './district.js';
 import { goldenGate } from './golden-gate.js';
 import { buildIcon } from './icons.js';
@@ -36,7 +38,7 @@ export const ICONS = [
 	// Vancouver's (scripts/blender/vancouver.py; five more are in landmarks.glb).
 	'bloedel-conservatory', 'burrard-bridge', 'convention-centre', 'dominion-building', 'marine-building', 'planetarium', 'public-library', 'rogers-arena', 'sun-tower', 'vancouver-city-hall', 'vancouver-house',
 	// New York's (scripts/blender/new-york.py).
-	'atlas', 'bethesda-fountain', 'charging-bull', 'columbus-circle', 'george-washington', 'pulitzer-fountain', 'rockefeller-rink', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain',
+	'atlas', 'bethesda-fountain', 'charging-bull', 'citi-field', 'columbus-circle', 'george-washington', 'grand-army-arch', 'grants-tomb', 'guggenheim', 'intrepid', 'vessel', 'the-shed', 'oculus', 'world-trade-memorial', 'brooklyn-arena', 'brooklyn-museum', 'red-lighthouse', 'tram-station', 'tram-station-uptown', 'carousel-house', 'flight-center', 'belvedere', 'state-pavilion', 'pavilion-towers', 'tennis-stadium', 'little-island', 'lincoln-center', 'low-library', 'natural-history', 'pulitzer-fountain', 'rockefeller-rink', 'saint-john', 'sherman-monument', 'the-met', 'unisphere', 'washington-square-fountain', 'yankee-stadium',
 	// San Francisco's (scripts/blender/san-francisco.py).
 	'coit-tower', 'dragon-gate', 'ferry-building', 'grace-cathedral', 'palace-of-fine-arts', 'saints-peter-and-paul', 'salesforce-tower', 'sentinel-building', 'sf-city-hall', 'sutro-tower', 'transamerica-pyramid',
 	// Paris's (scripts/blender/paris.py; the Eiffel Tower is drawn in icons.js).
@@ -49,9 +51,17 @@ export const ICONS = [
 	'parliament-house', 'qutub-minar', 'rajabai-tower', 'rashtrapati-bhavan', 'red-fort', 'south-block', 'taj-mahal-palace',
 	// Miami's (scripts/blender/miami.py).
 	'bayside-wheel', 'biltmore-hotel', 'breakwater-hotel', 'carlyle-hotel', 'colony-hotel', 'cruise-ship', 'fontainebleau', 'freedom-tower', 'kaseya-center', 'lifeguard-tower', 'lincoln-road-garage', 'loandepot-park', 'miami-courthouse', 'miami-tower', 'one-thousand-museum', 'perez-museum', 'villa-casuarina', 'vizcaya',
+	// Chicago's (scripts/blender/chicago.py).
+	'adler-planetarium', 'aon-center', 'aqua-tower', 'art-institute', 'board-of-trade', 'buckingham-fountain', 'carbide-building', 'chicago-theatre', 'chicago-water-tower', 'cloud-gate', 'field-museum', 'hancock-tower', 'harold-washington-library', 'lake-point-tower', 'marina-city', 'merchandise-mart', 'navy-pier-wheel', 'pritzker-pavilion', 'shedd-aquarium', 'soldier-field', 'tribune-tower', 'two-prudential', 'wabash-tower', 'wacker-333', 'willis-tower', 'wrigley-building', 'wrigley-field',
+	// Las Vegas's (scripts/blender/las_vegas.py).
+	'bellagio-fountains', 'bellagio-hotel', 'black-stadium', 'bronze-lion', 'caesars-augustus', 'caesars-octavius', 'caesars-tower', 'campanile', 'encore-tower', 'excalibur-castle', 'light-canopy', 'light-sphere', 'luxor-pyramid', 'mandalay-bay', 'neon-cowboy', 'new-york-hotel', 'paris-balloon', 'paris-hotel', 'pink-dome', 'strat-tower', 'strip-wheel', 'vegas-eiffel', 'welcome-sign', 'wynn-tower',
+	// Los Angeles's (scripts/blender/los_angeles.py).
+	'beverly-hills-city-hall', 'big-donut', 'blue-whale', 'capitol-records', 'car-museum', 'century-tower', 'chinese-theatre', 'cinema-dome', 'disney-hall', 'eastern-columbia', 'griffith-observatory', 'hollywood-sign', 'la-ballpark', 'la-city-hall', 'la-coliseum', 'la-union-station', 'library-tower', 'light-pylons', 'mirror-hotel', 'movie-museum', 'pier-gate', 'pier-wheel', 'royce-hall', 'sail-tower', 'street-lights', 'the-broad', 'theme-building', 'venice-sign', 'watts-towers', 'wiltern',
 	// London's (scripts/blender/london.py and london_more.py).
 	'eros', 'horse-guards', 'monument', 'natural-history-museum', 'st-pancras', 'tate-modern', 'wellington-arch',
 	'albert-hall', 'battersea', 'big-ben', 'bt-tower', 'buckingham-palace', 'cheesegrater', 'gherkin', 'london-eye', 'marble-arch', 'tower-bridge', 'national-gallery', 'nelsons-column', 'parliament', 'royal-exchange', 'shard', 'st-martins', 'st-pauls', 'victoria-memorial', 'walkie-talkie', 'westminster-abbey', 'white-tower',
+	// Washington's, Boston's, Seattle's and New Orleans's.
+	...AMERICAN_ICONS,
 	// Sydney's (scripts/blender/sydney.py).
 	'opera-house', 'queen-victoria-building', 'st-marys-cathedral', 'sydney-tower', 'sydney-town-hall',
 	// Rome's (scripts/blender/rome.py).
@@ -118,18 +128,21 @@ export function buildLandmarks( city, models, { at } ) {
 		// The ground under it: the lowest round its middle (as buildings stand), never below the sea.
 		const r = Math.min( landmark.size[ 1 ] / 2, 20 );
 		// (One on a summit stands on the summit, its own footing going down the slope; a bridge, over the water itself, 0.)
-		const y = landmark.deck ? 0 : landmark.summit ? at( east, north ) + 0.5 : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
+		const y = landmark.deck ? 0 : landmark.summit ? at( east, north ) + ( landmark.summit === true ? 0.5 : landmark.summit ) : Math.max( 0, Math.min( ...[ [ 0, 0 ], [ r, 0 ], [ - r, 0 ], [ 0, r ], [ 0, - r ] ].map( ( [ dx, dy ] ) => at( east + dx, north + dy ) ) ) );
 		// Buildings sink half a metre (for slopes); small things stand on the sidewalk.
 		copy.position.set( - east, y + ( landmark.size[ 0 ] < 5 ? 0.15 : - 0.5 ), north );
 		copy.rotation.y = turnToward( Math.sin( heading ), Math.cos( heading ) );
 		copy.name = landmark.id;
 		group.add( copy );
+		// (A carousel in its house: the fairs' own, turning, on the house's floor.)
+		if ( landmark.ride ) group.add( buildRide( { kind: landmark.ride[ 0 ], e: east, n: north, turn: Math.PI / 2 - heading, seed: landmark.ride[ 1 ] }, y + 0.15 ) );
 
 	}
 
 	for ( const bridge of city.bridges ?? [] ) group.add( bridge.own === 'golden-gate' ? goldenGate( bridge, { at } ) : bridge.own ? newYorkBridge( bridge, models, { at } ) : suspensionBridge( bridge, models, at ) );
 	for ( const v of city.viaducts ?? [] ) group.add( viaduct( v, { at, half: city.size[ 0 ] / 2 } ) );
 	if ( city.fair ) group.add( buildFair( city, { at } ) );
+	if ( city.cableways ) group.add( buildCableways( city.cableways ) );
 	// (A river city's: arches between piers, river-bridges.js. One mesh.)
 	if ( city.spans?.length ) {
 

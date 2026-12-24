@@ -1,3 +1,5 @@
+import { AMERICAN_CHARACTER } from './character-america.js';
+
 // What makes a real city's streets its own, a switch to each: the glass canopies over its sidewalks
 // (canopies.js), the lamp posts of its quarters (lamp-posts.js), its trolleybus wires (trolley-wires.js) and
 // the brick and stone its streets are laid with (laid-streets.js). A city that isn't here, or a switch
@@ -15,6 +17,7 @@
 //
 // By `city.region` (regions.js): the same for a city in the list and one built on demand.
 export const CHARACTER = {
+	...AMERICAN_CHARACTER,
 	// New York: steel posts with an arm, and the old bishop's crooks downtown and in the Village.
 	nyc: { lamp: 'lamp_cobra', areas: [ { in: [ 40.7000, - 74.0190, 40.7255, - 73.9945 ], lamp: 'lamp_crook' }, { in: [ 40.7255, - 74.0085, 40.7365, - 73.9930 ], lamp: 'lamp_crook' } ] },
 	// (Coney Island's boardwalk, the Riegelmann: boards from Sea Gate to Brighton Beach. As wide as place.js's BOARDWALKS has it.)
@@ -212,6 +215,25 @@ export const CHARACTER = {
 			[ 'setts', 9, - 34.58800, - 58.43060, - 34.58400, - 58.42600 ],
 		],
 	},
+	// Chicago: steel posts with an arm, and State Street's green ones with two lanterns through the Loop and up Michigan Avenue; low ones by the old shops.
+	chicago: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 41.8670, - 87.6400, 41.8890, - 87.6165 ], lamp: 'lamp_state' }, { in: [ 41.8890, - 87.6262, 41.9012, - 87.6225 ], lamp: 'lamp_state' },
+			{ in: [ 41.9008, - 87.6400, 41.9200, - 87.6240 ], lamp: 'lamp_acorn' }, { in: [ 41.9420, - 87.6620, 41.9545, - 87.6480 ], lamp: 'lamp_banner' }, { in: [ 41.8480, - 87.6360, 41.8560, - 87.6300 ], lamp: 'lamp_dragon' },
+		],
+	},
+	// Los Angeles: steel posts with an arm; white globes, two to a post, on Broadway, Wilshire and Hollywood Boulevard; low ones in Beverly Hills' and Westwood's villages.
+	losangeles: {
+		lamp: 'lamp_cobra',
+		areas: [
+			{ in: [ 34.0590, - 118.2450, 34.0700, - 118.2340 ], lamp: 'lamp_dragon' }, { in: [ 34.0350, - 118.2660, 34.0580, - 118.2380 ], lamp: 'lamp_twin' }, { in: [ 34.0990, - 118.3560, 34.1040, - 118.3080 ], lamp: 'lamp_twin' },
+			{ in: [ 34.0640, - 118.4110, 34.0745, - 118.3960 ], lamp: 'lamp_acorn' }, { in: [ 34.0580, - 118.4500, 34.0660, - 118.4400 ], lamp: 'lamp_acorn' }, { in: [ 34.0850, - 118.3930, 34.0985, - 118.3560 ], lamp: 'lamp_banner' }, { in: [ 34.0050, - 118.5050, 34.0220, - 118.4850 ], lamp: 'lamp_acorn' },
+		],
+		along: [ { line: [ 34.0500, - 118.2600, 34.0580, - 118.2780, 34.0618, - 118.3000, 34.0622, - 118.3600 ], reach: 26, lamp: 'lamp_twin' } ],
+	},
+	// Las Vegas: tall posts with banners down the Strip and Fremont Street, steel ones with an arm everywhere else.
+	vegas: { lamp: 'lamp_cobra', areas: [ { in: [ 36.0850, - 115.1790, 36.1500, - 115.1500 ], lamp: 'lamp_banner' }, { in: [ 36.1650, - 115.1500, 36.1745, - 115.1320 ], lamp: 'lamp_banner' } ] },
 	vancouver: {
 		canopies: 0.35, solid: 0.35, fill: true,
 		trolley: () => import( './looks/vancouver-trolley.js' ),

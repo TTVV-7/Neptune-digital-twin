@@ -26,7 +26,7 @@ let loading = null;
 // { kinds: [ geometry ], bones (the picture), map, credits }: each standing on y = 0, facing +z.
 export function loadCrowd() {
 
-	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) ).loadAsync( 'cities/kit/crowd.glb' ).then( gltf => {
+	loading ??= packed( new GLTFLoader().setMeshoptDecoder( MeshoptDecoder ) ).loadAsync( '/cities/kit/crowd.glb' ).then( gltf => {
 
 		const { scene, animations } = gltf, meshes = [];
 		scene.traverse( node => { if ( node.isSkinnedMesh ) meshes.push( node ); } );
@@ -220,6 +220,9 @@ export function buildWalkers( crowd, net, at, { onWalk = () => false, built = ()
 		group, folk, strollers, crossing: strollers.crossing, near: strollers.near, count: folk.length,
 		update( camera, dt, driver = null, traffic = null, trains = null ) {
 
+			// (drowned: main.js's, while the streets are deep under a flood.)
+			for ( const mesh of meshes ) mesh.visible = ! this.drowned;
+			if ( this.drowned ) return;
 			const east = - camera.x, north = camera.z;
 			asked -= dt;
 			if ( asked <= 0 ) busy = bustle( east, north ), asked = 2;

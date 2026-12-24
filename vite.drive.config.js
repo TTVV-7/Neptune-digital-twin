@@ -121,6 +121,18 @@ function publishFromLibrary() {
 		name: 'world-drive-library',
 		configureServer( server ) {
 
+			// (What the Worker passes on of the land from space, worker/drive/land.js, where no Worker's asked.)
+			const heads = new Map();
+			if ( ! process.env.DRIVE_API ) server.middlewares.use( '/api/land', async ( req, res ) => {
+
+				const { landAsk, landTile } = await import( './worker/drive/land.js' );
+				const ask = landAsk( new URL( req.url, 'http://localhost' ).searchParams );
+				const bytes = ask && await landTile( ask, { keep: async ( key, make ) => heads.get( key ) ?? ( heads.set( key, await make() ), heads.get( key ) ) } ).catch( () => null );
+				res.statusCode = bytes ? 200 : ask ? 204 : 400;
+				res.setHeader( 'Content-Type', 'application/octet-stream' );
+				res.end( bytes ? Buffer.from( bytes ) : undefined );
+
+			} );
 			const published = files();
 			server.middlewares.use( ( req, res, next ) => {
 

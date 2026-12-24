@@ -1,0 +1,14 @@
+[
+{"id":"1d4ad4c9-5b7c-498c-a7f2-8bc8f3f37aca","name":"Central Place Tower","at":[38.895573,-77.071166],"style":"glass_blue","wall":"#9fb4c4","glass":"blue"},
+{"id":"87b4b9e4-2d9f-4881-b460-93357fe74d23","name":"1812 N Moore","at":[38.896428,-77.071925],"style":"glass_blue","wall":"#93b0b8","glass":"teal"},
+{"id":"b62241af-7f17-4d01-a1fa-d320217a02ce","name":"1801 North Lynn Street","at":[38.896677,-77.070434],"style":"glass_blue","wall":"#8fa9bd","glass":"blue"},
+{"id":"280cea6c-ee20-4e43-a9af-f775a398da4a","name":"Waldorf Astoria Washington DC","at":[38.894094,-77.027579],"style":"granite","wall":"#d9cdb6","floor":4.4},
+{"id":"90741cb8-7e38-494d-84c5-b0bb9076562a","name":"Turnberry Tower","at":[38.896963,-77.072965],"style":"white_brick","wall":"#e4e0d6","glass":"blue"},
+{"id":"7997fdc2-c9e7-4c94-a040-5aa77dbe408d","name":"Rosslyn City Center","at":[38.895486,-77.071858],"style":"ribbon","wall":"#cfc6b4"},
+{"id":"b4febcb0-55d8-49ba-8555-ff08ebf7f4fe","name":"4040 Wilson Blvd","at":[38.87952,-77.108704],"style":"glass_fins","wall":"#a9b8c2","glass":"grey"},
+{"id":"4fa9631b-7b4b-4b77-83a7-2326dd46840c","name":"Healy Hall","at":[38.907309,-77.072733],"style":"granite","wall":"#8e8a86","floor":4.6},
+{"id":"d26989e4-81d6-4b3f-92c2-e3fe5df28d13","name":"38.894095,-77.069113","at":[38.894095,-77.069113],"style":"glass_fins","wall":"#c9d0d4","glass":"grey"},
+{"id":"e0bcc90f-0e99-43a6-8733-6c10c58921ad","name":"38.89457,-77.07023","at":[38.89457,-77.07023],"style":"glass_fins","wall":"#c9d0d4","glass":"grey"},
+{"id":"ab9cb7a6-894f-44c8-ac77-08e25b4d6a62","name":"Potomac Tower","at":[38.897321,-77.06913],"style":"glass_banded","wall":"#b7a894","glass":"bronze"},
+{"id":"0c12d26d-826e-4c95-96dd-c3c7d1e9305a","name":"38.901564,-77.023053","at":[38.901564,-77.023053],"style":"granite","wall":"#dcd3c0"}
+]
