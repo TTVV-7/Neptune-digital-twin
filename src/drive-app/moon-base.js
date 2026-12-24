@@ -432,7 +432,7 @@ export function createMoonBase( { bodyOf, owned = () => new Set(), base = () => 
 		if ( ! model ) return;
 		const take = () => {
 
-			model.traverse( child => [ child.material ].flat().forEach( takeShadow ) );
+			model.traverse( child => [ child.material ].flat().forEach( material => takeShadow( material ) ) );
 			ground.touch();
 
 		};
