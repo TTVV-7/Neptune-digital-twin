@@ -19,11 +19,12 @@ import { Vector3, Vector4 } from 'three';
 //   ochre    Sofia's glazed yellow bricks, laid slantwise
 //   damier   Nice's Place Massena: squares of white and dark grey stone along its line, setts in the streets through it
 //   campo    Siena's shell: brick in nine leaves between lines of pale stone, run together where its line begins; flagstones in the streets round it
+//   gravel   red gravel, a square and the paths over it, not the roads round it (Lyon's Place Bellecour)
 //
 // ' walks' after its name: its sidewalks only, the roads between asphalt.
 
 const MOST = 28;
-export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12, waves: 13, setts: 14, diamonds: 15, mosaic: 16, tiles: 17, campo: 18, damier: 19, ochre: 20 };
+export const KINDS = { brick: 1, stone: 2, sett: 3, granite: 4, calcada: 5, wave: 6, flag: 7, klinker: 8, masegni: 9, mozaika: 10, panot: 11, boards: 12, waves: 13, setts: 14, diamonds: 15, mosaic: 16, tiles: 17, campo: 18, damier: 19, ochre: 20, gravel: 21 };
 export const kindOf = name => { const [ kind, walks ] = name.split( ' ' ); return walks ? - KINDS[ kind ] : KINDS[ kind ]; };
 export const laidUniforms = {
 	laidCount: { value: 0 },
@@ -70,7 +71,7 @@ float laidAt( vec2 p ) {
 	return 0.0;
 }
 // Whether the road itself is laid with it, not the sidewalks alone.
-bool laidUnder( float kind ) { return kind > 0.5 && abs( kind - 2.0 ) > 0.5 && ( kind < 12.5 || abs( kind - 14.0 ) < 0.5 || kind > 17.5 ); }
+bool laidUnder( float kind ) { return kind > 0.5 && abs( kind - 2.0 ) > 0.5 && ( kind < 12.5 || abs( kind - 14.0 ) < 0.5 || ( kind > 17.5 && kind < 20.5 ) ); }
 float laidHash( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float laidJoint( vec2 in_, vec2 size, float wide, float px ) {
 	vec2 d = abs( in_ ) - size * 0.5 + wide;
@@ -144,6 +145,15 @@ vec3 laidAmericas( float kind, vec2 p, float px ) {
 	return c * ( 1.0 - 0.6 * laidJoint( ( fract( b ) - 0.5 ) * size, size, 0.009, px ) * ( 1.0 - 0.6 * far ) ) * ( 0.86 + 0.28 * laidHash( floor( p / 2.3 ) ) );
 }
 vec3 laidLook( float kind, vec2 p, float px ) {
+	if ( kind > 20.5 ) {
+		// Crushed red stone, a centimetre or so across, rolled flat: paler where it's trodden, darker where rain stands.
+		vec2 b = p / 0.014;
+		float own = laidHash( floor( b ) ), far = smoothstep( 0.006, 0.03, px );
+		vec3 c = mix( vec3( 0.270, 0.128, 0.080 ), vec3( 0.500, 0.285, 0.190 ), mix( own, 0.5, far ) );
+		vec2 at = p * 0.17, cell = floor( at ), in_ = smoothstep( 0.0, 1.0, at - cell );
+		float worn = mix( mix( laidHash( cell ), laidHash( cell + vec2( 1.0, 0.0 ) ), in_.x ), mix( laidHash( cell + vec2( 0.0, 1.0 ) ), laidHash( cell + 1.0 ), in_.x ), in_.y );
+		return mix( c, vec3( 0.420, 0.268, 0.192 ), 0.45 * worn ) * ( 0.88 + 0.24 * worn );
+	}
 	if ( kind > 19.5 ) {
 		// Yellow bricks 20 by 10 cm, slantwise, some gone grey, some patched in grey ones.
 		vec2 size = vec2( 0.2, 0.1 ), b = mat2( 0.7071, - 0.7071, 0.7071, 0.7071 ) * p / size;

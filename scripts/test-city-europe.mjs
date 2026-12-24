@@ -71,6 +71,10 @@ const CITIES = {
 	Nice: [ 43.6985, 7.2625, 'riviera', [ 'place-massena', 'negresco', 'st-nicholas-nice' ] ],
 	Granada: [ 37.1775, - 3.5915, 'granada', [ 'alcazaba', 'carlos-v', 'alhambra' ] ],
 	Strasbourg: [ 48.5815, 7.7490, 'strasbourg', [ 'strasbourg-cathedral', 'strasbourg-tower', 'ponts-couverts-2', 'ponts-couverts-3', 'ponts-couverts-4', 'barrage-vauban' ] ],
+	Colmar: [ 48.0765, 7.3580, 'colmar', [ 'st-martin-colmar', 'koifhus', 'maison-pfister' ] ],
+	Hallstatt: [ 47.5626, 13.6493, 'hallstatt', [ 'christuskirche-hallstatt', 'maria-am-berg', 'boathouses-hallstatt', 'trinity-hallstatt' ] ],
+	Lyon: [ 45.7620, 4.8290, 'lyon', [ 'fourviere', 'tour-metallique', 'saint-jean-lyon', 'palais-justice-lyon', 'hotel-de-ville-lyon', 'louis-xiv-lyon', 'bartholdi-lyon' ] ],
+	Marseille: [ 43.2950, 5.3720, 'marseille', [ 'notre-dame-de-la-garde', 'la-major', 'fort-saint-jean', 'palais-longchamp' ] ],
 	Sofia: [ 42.6955, 23.3295, 'sofia', [ 'alexander-nevsky', 'vazov-theatre' ] ],
 	Zagreb: [ 45.8125, 15.9750, 'zagreb', [ 'marko-zagreb', 'hnk-zagreb', 'zagreb-cathedral', 'marian-column-zagreb', 'art-pavilion-zagreb' ] ],
 	'Zürich': [ 47.3705, 8.5425, 'zurich', [ 'grossmunster', 'fraumunster', 'st-peter-zurich', 'opernhaus-zurich' ] ],
@@ -86,6 +90,15 @@ const CITIES = {
 	Bucharest: [ 44.4450, 26.0870, 'bucharest', [ 'parliament-bucharest', 'athenaeum', 'arcul-de-triumf' ] ],
 	Turin: [ 45.0720, 7.7200, 'turin', [ 'mole', 'palazzo-madama', 'gran-madre', 'superga' ] ],
 	Siena: [ 43.3182, 11.3306, 'siena', [ 'torre-del-mangia', 'duomo-siena' ] ],
+	Antwerp: [ 51.2200, 4.4020, 'antwerp', [ 'antwerp-cathedral', 'antwerp-town-hall', 'grote-markt-antwerp', 'brabo', 'het-steen' ] ],
+	Geneva: [ 46.2040, 6.1500, 'geneva', [ 'jet-deau', 'saint-pierre-geneva', 'brunswick-monument', 'phare-des-paquis', 'russian-church-geneva', 'grand-theatre-geneva' ] ],
+	Rotterdam: [ 51.9200, 4.4890, 'rotterdam', [ 'cube-houses', 'blaaktoren', 'markthal', 'witte-huis', 'laurenskerk' ] ],
+	'Rotterdam bridge': [ 51.9085, 4.4875, 'rotterdam', [ 'erasmus-bridge', 'de-rotterdam', 'hotel-new-york' ] ],
+	Euromast: [ 51.9054, 4.4666, 'rotterdam', [ 'euromast' ] ],
+	'De Hef': [ 51.9133, 4.4989, 'rotterdam', [ 'de-hef' ] ],
+	Positano: [ 40.6283, 14.4850, 'amalfi', [ 'positano-church', 'positano-chiesa-nuova', 'torre-trasita' ] ],
+	Amalfi: [ 40.6340, 14.6025, 'amalfi', [ 'amalfi-cathedral' ] ],
+	'Antwerp station': [ 51.2175, 4.4210, 'antwerp', [ 'antwerp-central', 'antwerp-train-shed' ] ],
 	Ghent: [ 51.0545, 3.7235, 'flanders', [ 'gravensteen', 'belfort-ghent', 'st-nicholas-ghent', 'st-bavo' ] ],
 	Riga: [ 56.9490, 24.1080, 'riga', [ 'blackheads', 'freedom-monument', 'nativity-riga', 'st-peters-riga', 'riga-dom' ] ],
 	Tallinn: [ 59.4375, 24.7450, 'tallinn', [ 'nevsky-tallinn', 'raekoda', 'oleviste', 'viru-gate', 'kiek-in-de-kok' ] ],
@@ -116,6 +129,9 @@ test( 'every landmark has its model, light enough to load, in its own city', () 
 			assert.equal( regionAt( place.lat, place.lon ), regionAt( lat, lon ), id );
 			assert.ok( Math.hypot( place.lat - lat, ( place.lon - lon ) * Math.cos( lat * Math.PI / 180 ) ) * 111195 < 6000, `${ id } isn't in ${ city }` );
 			assert.ok( existsSync( file ) && statSync( file ).size < ( WHOLE.has( id ) ? 1_100_000 : 700_000 ), file );
+			// (The game finds a model in its file by its name: one of another name is never drawn.)
+			const glb = readFileSync( file ), { nodes } = JSON.parse( glb.subarray( 20, 20 + glb.readUInt32LE( 12 ) ).toString() );
+			assert.ok( nodes.some( n => n.name === ( place.as ?? id ) ), `${ id }'s model has another name` );
 			// (Not to start inside it: but for a palace round three sides of its own parade ground, and one round its court.)
 			if ( place.stand && place.clear && ! place.deck && ! [ 'palacio-real', 'zwinger' ].includes( id ) ) assert.ok( place.stand[ 0 ] < place.clear[ 0 ] || place.stand[ 0 ] > place.clear[ 2 ] || place.stand[ 1 ] < place.clear[ 1 ] || place.stand[ 1 ] > place.clear[ 3 ], `${ id } starts inside` );
 
