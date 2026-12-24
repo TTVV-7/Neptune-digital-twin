@@ -19,7 +19,8 @@ export const WRONG_WAY = 6;
 const ALL_STREETS = 15000, ROUND_ENDS = 5000;
 // The bigger roads between, by how long the trip is (m), and the zoom that has them.
 const BETWEEN = [ [ 120000, 10 ], [ 700000, 8 ], [ Infinity, 6 ] ];
-export const FURTHEST = 4000000;
+// Further than this in a straight line (m) isn't worked out by road: it's a point to fly or sail to.
+export const FURTHEST = 50000;
 const FINE = 12;
 
 export function metresApart( a, b ) {

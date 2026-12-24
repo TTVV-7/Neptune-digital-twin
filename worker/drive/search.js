@@ -89,6 +89,9 @@ let placesRestUntil = 0;
 
 // GET /api/search?q=...: { results: [ { name, lat, lon, type, house } ], provider, streetOnly }.
 // house: the result is a building or a numbered address, not a street or a town; those come first.
+// open=1: OpenStreetMap's answers only, for a page that shows them on a map that isn't Google's (City
+// Drive's directions): Google Maps Platform's terms don't allow Google's there. near=lat,lon: places
+// round there come first (to a tenth of a degree, so the cache still serves a whole city).
 // streetOnly: the query has a house number but the best result isn't a house (the page says so).
 // SEARCH_UPSTREAM and GEOCODING_UPSTREAM are for the tests only, which stand in for Nominatim and
 // Google on this machine.
@@ -96,11 +99,13 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 	const q = cleanQuery( url.searchParams.get( 'q' ) );
 	if ( ! q ) throw new HttpError( 400, 'Type a place or an address' );
-	const key = geocodingKey( env );
-	const placesKey = placesKeyOf( env );
+	const open = url.searchParams.get( 'open' ) === '1';
+	const key = open ? null : geocodingKey( env );
+	const placesKey = open ? null : placesKeyOf( env );
+	const near = nearOf( url.searchParams.get( 'near' ) );
 
 	const cache = caches.default;
-	const cacheKey = new Request( `${ url.origin }/api/search?q=${ encodeURIComponent( q ) }&via=${ placesKey ? 'places' : key ? 'google' : 'osm' }` );
+	const cacheKey = new Request( `${ url.origin }/api/search?q=${ encodeURIComponent( q ) }&via=${ placesKey ? 'places' : key ? 'google' : 'osm' }${ near ? `&near=${ near.lat },${ near.lon }` : '' }` );
 	const cached = await cache.match( cacheKey );
 	if ( cached ) return marked( cached, 'hit' );
 
@@ -144,7 +149,7 @@ export async function search( { request, env, url, ctx, limits, now, account } )
 
 		try {
 
-			results = await fromNominatim( { env, q, limits } );
+			results = await fromNominatim( { env, q, limits, near } );
 
 		} catch ( err ) {
 
@@ -374,13 +379,21 @@ function fromGoogleResult( place ) {
 
 }
 
+// The spot asked for places round, or null.
+function nearOf( text ) {
+
+	const [ lat, lon ] = /^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/.test( text ?? '' ) ? text.split( ',' ).map( n => Math.round( n * 10 ) / 10 + 0 ) : [];
+	return onEarth( lat, lon ) ? { lat, lon } : null;
+
+}
+
 // Nominatim's answer for `q` (throws a 429 when its queue is full, a 502 when it doesn't answer),
 // asked again once with the street written out (retryOf) when the query has a house number and no
 // answer is a house.
-async function fromNominatim( { env, q, limits } ) {
+async function fromNominatim( { env, q, limits, near = null } ) {
 
 	await nominatimTurn( limits, true );
-	const places = await askNominatim( env, { q } );
+	const places = await askNominatim( env, { q, ...near && { viewbox: [ near.lon - 0.5, near.lat + 0.35, near.lon + 0.5, near.lat - 0.35 ].map( n => n.toFixed( 2 ) ).join( ',' ) } } );
 	if ( ! Array.isArray( places ) ) throw new HttpError( 502, 'Search isn\'t answering. Try again soon' );
 	const results = places.map( fromNominatimPlace ).filter( Boolean );
 	if ( ! hasHouseNumber( q ) || results.some( r => r.house ) ) return results;

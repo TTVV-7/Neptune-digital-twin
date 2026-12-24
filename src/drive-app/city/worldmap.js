@@ -17,7 +17,8 @@ const load = () => library ??= Promise.all( [ import( 'maplibre-gl' ), import( '
 //   show( { lat, lon, heading, area } )   centre on the ride; area: the built ground's corners, [ lon, lat ] each
 //   move( { lat, lon, heading } )         the ride's arrow
 //   clear()                               take the pin away
-//   trip( { from, to, line } | null )     a way between two spots ({ lat, lon } each, `line` of them), or none
+//   trip( { from, to, line, point } | null )  a way between two spots ({ lat, lon } each, `line` of them), or none;
+//                                         point: no road, so it's dotted
 export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 	const lib = await load();
@@ -35,7 +36,8 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 	map.addSource( 'built', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } );
 	map.addLayer( { id: 'built-edge', type: 'line', source: 'built', paint: { 'line-color': '#ff7a1a', 'line-width': 2.5, 'line-dasharray': [ 2, 1.5 ] } } );
 	map.addSource( 'trip', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } } );
-	for ( const [ id, colour, wide ] of [ [ 'trip-edge', '#0b2f6b', 9 ], [ 'trip-line', '#2f80ff', 5.5 ] ] ) map.addLayer( { id, type: 'line', source: 'trip', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': colour, 'line-width': wide } } );
+	for ( const [ id, colour, wide ] of [ [ 'trip-edge', '#0b2f6b', 9 ], [ 'trip-line', '#2f80ff', 5.5 ] ] ) map.addLayer( { id, type: 'line', source: 'trip', filter: [ '!', [ 'get', 'point' ] ], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': colour, 'line-width': wide } } );
+	map.addLayer( { id: 'trip-point', type: 'line', source: 'trip', filter: [ 'get', 'point' ], layout: { 'line-cap': 'round' }, paint: { 'line-color': '#2f80ff', 'line-width': 5, 'line-dasharray': [ 0.1, 2 ] } } );
 	const flags = { from: new lib.Marker( { color: '#2fa84f' } ), to: new lib.Marker( { color: '#2f80ff' } ) };
 	let fitted = null;
 	const arrow = document.createElement( 'div' );
@@ -103,7 +105,7 @@ export async function createWorldMap( { holder, onPick = () => {} } ) {
 
 			for ( const end in flags ) if ( way?.[ end ] ) flags[ end ].setLngLat( [ way[ end ].lon, way[ end ].lat ] ).addTo( map ); else flags[ end ].remove();
 			const line = way?.line?.map( ( { lat, lon } ) => [ lon, lat ] ) ?? null;
-			map.getSource( 'trip' ).setData( { type: 'FeatureCollection', features: line ? [ { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } ] : [] } );
+			map.getSource( 'trip' ).setData( { type: 'FeatureCollection', features: line ? [ { type: 'Feature', properties: { point: !! way.point }, geometry: { type: 'LineString', coordinates: line } } ] : [] } );
 			// (All of it in view, once for each: not pulled back from where it's been scrolled to.)
 			if ( ! line || way.line === fitted ) return;
 			fitted = way.line;

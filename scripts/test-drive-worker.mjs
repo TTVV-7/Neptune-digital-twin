@@ -4974,7 +4974,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	// A search as the Worker makes it: { status, json, text, maxAge, hit, cache }.
-	async function ask( q, { env = {}, cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
+	async function ask( q, { env = {}, more = '', cache = newCache(), now = NOON, slot = () => ( { wait: 0 } ), ip = '203.0.113.7', account } = {} ) {
 
 		const was = globalThis.caches;
 		globalThis.caches = { default: cache };
@@ -4983,7 +4983,7 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 
 			const res = await searchModule.search( {
 				env: { SEARCH_UPSTREAM: `${ standBase }/search`, ...env },
-				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }` ),
+				url: new URL( `https://worlddrive.app/api/search?q=${ encodeURIComponent( q ) }${ more }` ),
 				request: new Request( 'https://worlddrive.app/api/search', { headers: { 'CF-Connecting-IP': ip } } ),
 				account,
 				ctx: { waitUntil: promise => waits.push( promise ) },
@@ -5004,6 +5004,21 @@ describe( 'World Drive search by itself: Google\'s Geocoding, its cap, the brief
 	}
 
 	const withGoogle = ( more = {} ) => ( { GOOGLE_GEOCODING_KEY: KEY, GEOCODING_UPSTREAM: `${ standBase }/geocode`, ...more } );
+
+	test( 'open=1 is OpenStreetMap only, with places near the spot given first', async () => {
+
+		google.length = osm.length = 0;
+		osmAnswer = () => [ OSM_HOUSE ];
+		const res = await ask( '453 W 12th Ave, Vancouver', { env: withGoogle(), more: '&open=1&near=49.28,-123.12' } );
+		assert.equal( res.json.provider, 'osm' );
+		assert.equal( google.length, 0 );
+		assert.equal( osm[ 0 ].viewbox, '-123.60,49.65,-122.60,48.95' );
+		assert.match( [ ...res.cache.kept.keys() ][ 0 ], /via=osm&near=49\.3,-123\.1$/ );
+		await ask( '453 W 12th Ave, Vancouver', { more: '&open=1&near=nonsense' } );
+		assert.equal( osm[ 1 ].viewbox, undefined );
+		osmAnswer = () => [];
+
+	} );
 
 	test( 'addresses: a house number, a street written short, a postcode and a town told apart; the street written out; the second question', () => {
 
