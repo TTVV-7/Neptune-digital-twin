@@ -128,6 +128,13 @@ export const SMASH = {
 	'ny-yulegifts': [ 'Presents', 40, 0.45, 0.02 ],
 	'ny-yuletree': [ 'Christmas tree', 50, 0.5, 0.03 ],
 	'ny-yulebush': [ 'Bush', 10, 0.45, 0.03 ],
+	// (Round the court in the arena, court-kit.js.)
+	'ny-hoopstand': [ 'Basket', 250, 0.95, 0.06 ],
+	'ny-courtseats': [ 'Courtside seats', 40, 0.75, 0.015 ],
+	'ny-scoretable': [ "Scorers' table", 80, 1.05, 0.03 ],
+	'ny-ballrack': [ 'Rack of balls', 60, 0.7, 0.02 ],
+	'ny-basketball': [ 'Basketball', 10, 0.2, 0 ],
+	'ny-popcorn': [ 'Popcorn cart', 80, 0.7, 0.03 ],
 	// (The United Nations' flags, flags-kit.js.)
 	'ny-nationflag': [ 'Flagpole', 40, 0.12, 0.03 ],
 	'ny-stand': [ 'Newsstand', 90, 1.1, 0.07 ],

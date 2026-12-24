@@ -18,6 +18,7 @@ import './flags-kit.js';
 import './table-kit.js';
 import './tree-kit.js';
 import './yuletide-kit.js';
+import './court-kit.js';
 import { cables } from './wires.js';
 import './london-kit.js';
 import './rome-kit.js';
@@ -40,7 +41,7 @@ const TOUCH = typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0;
 const FAR = TOUCH ? 120 : 300, SMALL = TOUCH ? 62 : 160, FINE = TOUCH ? 26 : 85, SQUARE = 32;
 // What people walk round.
 const ROUND = /^(taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|nasone|motorini|edicola|kiosk|stand|stop|iron|steel|halal|hotdogs|sausages|papers|mailbox|basket|bags|rack|citybench|guimard|dervaux|wallace|morris|presse|poubelle|davioud|bacs|chari|chika|hei|hachi|parasol|racks|vespas|valet|thela|chai|paan|bikerow|kerbblocks|barricade|matka|redbox|postbox|tubest|litter|busflag|fingerpost|mapslab|hirebikes|parkbench|binsout|bistro|dockbikes|chalkboard|hkstall|hkbin|sgbin|kopi|sgtrough|dxbtrough|pocha|bunsik|dxbstop|coco|banca|diarios|laranja|puesto|bolero|flores|anilla|sharebikes|escooters|jianbing|hulan|denglong|mendun|noodlecart|fruitcart|spirithouse|breadracks|coffeechairs|canejuice|waterjars|kerbstripes|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|kickscoots|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|potbunga|sorbetes|ihawan|bukocart)/;
-const BIG = /^(taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|sorbetes|ihawan|bukocart)/;
+const BIG = /^(hoopstand|scoretable|courtseats|ballrack|popcorn|taverntable|tavernbrolly|yule[a-z]+|winterhut|winterbooth|winterfir|nationflag|edicola|shed|kiosk|stand|stop|iron|steel|station|halal|hotdogs|sausages|chimney|arm|guimard|dervaux|morris|presse|denchu|chika|hei|parasol|thela|chai|paan|bikerow|redbox|tubest|belisha|hirebikes|bistro|dockbikes|hkstall|pocha|bunsik|dxbstop|sgtrough|dxbtrough|coco|banca|diarios|puesto|flores|jianbing|noodlecart|fruitcart|spirithouse|saofai|canejuice|sharebikes|escooters|hulan|denglong|breadracks|flowerbed|dockbikes|sunbins|adbench|fruitcart|parkpole|steelposts|cactusbed|palmpot|plastik|mamak|bungarampai|duriancart|kakilima|onthel|sorbetes|ihawan|bukocart)/;
 
 /** props.js's shapes for a New York street, in place of its own: the lights on their long arm (signalleft's reaches the other way, from an avenue's left), the city's hydrant. A city of Europe's has its lights on low posts at the kerb. ({} elsewhere.) */
 export const kerbKinds = city => Object.fromEntries( ( hasKerb( city ) ? [ [ 'signal' ], [ 'signalleft' ], [ 'hydrant' ] ] : japanese( city?.region ) ? [ [ 'signal', 'shingo' ], [ 'signalleft', 'shingoleft' ] ] : kerbside( city ) ? [ [ 'signal', 'feu' ], [ 'signalleft', 'feuleft' ] ] : [] )

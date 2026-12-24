@@ -83,18 +83,38 @@ export function worth( { title, about } ) {
 // The name to show: without what sets it apart from its namesakes ("Flatiron Building (Manhattan)").
 export const shortName = title => title.replace( /\s*\([^)]*\)\s*$/, '' ).trim() || title;
 
+// The ones whose doors are open to a car (halls.js): what the article's called, whereabouts it says it is, and the spot in the
+// street before the door, for the way there to end at.
+export const DRIVE_IN = [
+	{ title: /^Grand Central Terminal$/, lat: 40.75265, lon: - 73.97727, door: [ 40.752175, - 73.977617 ] },
+	{ title: /^(?:Moynihan Train Hall|James A\. Farley Building)$/, lat: 40.75129, lon: - 73.99532, door: [ 40.7518, - 73.994865 ] },
+	{ title: /^(?:World Trade Center (?:station|Transportation Hub)|Westfield World Trade Center)/, lat: 40.71153, lon: - 74.01143, door: [ 40.71192, - 74.012112 ] },
+	{ title: /^American Museum of Natural History$/, lat: 40.78121, lon: - 73.97408, door: [ 40.780759, - 73.972646 ] },
+	{ title: /^Madison Square Garden$/, lat: 40.75052, lon: - 73.99347, door: [ 40.750859, - 73.994459 ] },
+];
+export const driveIn = ( { title, lat, lon } ) => DRIVE_IN.find( hall => hall.title.test( title ) && Math.abs( lat - hall.lat ) < 0.003 && Math.abs( lon - hall.lon ) < 0.004 ) ?? null;
+
+function doorOf( hall, spotOf ) {
+
+	if ( ! hall ) return null;
+	const [ lat, lon ] = hall.door, [ east, north ] = spotOf( lat, lon );
+	return { door: { lat, lon }, beside: { east, north } };
+
+}
+
 // The sights to offer round a spot, best first: { ...article, name, east, north, away }. spotOf( lat,
-// lon ) -> [ east, north ]; here: { east, north }.
+// lon ) -> [ east, north ]; here: { east, north }. One to drive into has its `door` ( lat, lon ) too, and where that is as `beside`.
 export function pick( found, spotOf, here, { most = MOST, reach = NEAR } = {} ) {
 
 	const ranked = [];
 	for ( const article of found ) {
 
-		const value = worth( article );
+		// (One to drive into is worth two to drive past.)
+		const hall = driveIn( article ), value = hall ? 2 : worth( article );
 		if ( ! value ) continue;
 		const [ east, north ] = spotOf( article.lat, article.lon ), away = Math.hypot( east - here.east, north - here.north );
 		if ( away > reach ) continue;
-		ranked.push( { ...article, name: shortName( article.title ), east, north, away, score: ( article.known + 1 ) * value / ( 1 + away / 2500 ) } );
+		ranked.push( { ...article, name: shortName( article.title ), east, north, away, score: ( article.known + 1 ) * value / ( 1 + away / 2500 ), ...doorOf( hall, spotOf ) } );
 
 	}
 

@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { along, aroundUrl, awayText, createStamps, createWays, factOf, factsUrl, heightOver, pick, placeName, readAround, readFacts, shortName, stretch, worth } from '../src/drive-app/city/sight-rules.js';
+import { ICON_PLACES } from '../src/drive-app/city/icon-places.js';
+import { isHall } from '../src/drive-app/city/halls.js';
+import { DRIVE_IN, along, aroundUrl, awayText, createStamps, createWays, driveIn, factOf, factsUrl, heightOver, pick, placeName, readAround, readFacts, shortName, stretch, worth } from '../src/drive-app/city/sight-rules.js';
 
 const page = ( pageid, title, description, langlinkscount, lat, lon ) => ( { pageid, title, description, langlinkscount, coordinates: [ { lat, lon, primary: true, globe: 'earth' } ] } );
 const R = 6371008.8, spotOf = ( lat, lon ) => [ ( lon + 73.985 ) * Math.PI / 180 * R * Math.cos( 40.758 * Math.PI / 180 ), ( lat - 40.758 ) * Math.PI / 180 * R ];
@@ -37,6 +39,33 @@ test( 'the best known first, apart from each other, within reach', () => {
 	assert.equal( placeName( found.slice( 0, 1 ) ), null );
 	assert.deepEqual( readAround( { error: {} } ), [] );
 	assert.deepEqual( readAround( null ), [] );
+
+} );
+
+test( 'one to drive into says so, comes before one to drive past, and its way ends at the door', () => {
+
+	const found = readAround( { query: { pages: [
+		page( 1, 'Pennsylvania Station (New York City)', 'Railroad station in New York City', 45, 40.7506, - 73.9936 ),
+		page( 2, 'Madison Square Garden', 'Multi-purpose arena in New York City', 60, 40.7505, - 73.9934 ),
+		page( 3, 'Empire State Building', 'Office skyscraper in Manhattan, New York', 80, 40.7484, - 73.9857 ),
+		// (One of the same name before it, long gone, on another corner.)
+		page( 4, 'Madison Square Garden (1890)', 'Former arena in New York City', 5, 40.7428, - 73.9858 ),
+	] } } );
+	const [ garden, tower, ...rest ] = pick( found, spotOf, { east: 0, north: 0 } );
+	assert.deepEqual( [ garden.name, tower.name, rest.length ], [ 'Madison Square Garden', 'Empire State Building', 0 ] );
+	assert.ok( ! tower.door && ! tower.beside );
+	const off = Math.hypot( garden.beside.east - garden.east, garden.beside.north - garden.north );
+	assert.ok( off > 60 && off < 130, `${ off } m from its middle to the street before its door` );
+	assert.deepEqual( spotOf( garden.door.lat, garden.door.lon ), [ garden.beside.east, garden.beside.north ] );
+	assert.equal( driveIn( { title: 'Madison Square Garden', lat: 40.7428, lon: - 73.9858 } ), null, 'by its name and where it is, both' );
+	// (Each is one of the halls on the map, and its door's in the street outside it.)
+	for ( const { title, lat, lon, door } of DRIVE_IN ) {
+
+		const metres = ( a, b ) => Math.hypot( ( a[ 0 ] - b[ 0 ] ) * 111195, ( a[ 1 ] - b[ 1 ] ) * 84200 ), halls = ICON_PLACES.filter( place => isHall( place.id ) && metres( [ lat, lon ], [ place.lat, place.lon ] ) < 5 );
+		assert.ok( halls.length, String( title ) );
+		assert.ok( metres( [ lat, lon ], door ) > 50 && metres( [ lat, lon ], door ) < 140, String( title ) );
+
+	}
 
 } );
 
