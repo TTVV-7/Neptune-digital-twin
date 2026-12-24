@@ -39,6 +39,12 @@ export const RUNS = [
 	{ id: 'united-nations', name: 'United Nations', every: 2.2, kind: 'nationflag', kinds: 50, heading: 128, r: 0.3, along: UN },
 ];
 
+// Streets with tables out down both sides of them, all year: `rows` so many metres either side of the middle, a car's width left between
+// them; `every` metres from one to the next, `gap` one place in so many left open for a door.
+export const TERRACES = [
+	{ id: 'stone-street', name: 'Stone Street', along: [ [ 40.704314, - 74.01037 ], [ 40.704355, - 74.010306 ], [ 40.704786, - 74.009742 ] ], every: 2.75, rows: [ 2.55, 4.4 ], gap: 6 },
+];
+
 const LOOKS = { 'x+': [ 1, 0 ], 'x-': [ - 1, 0 ], 'z+': [ 0, 1 ], 'z-': [ 0, - 1 ] };
 
 /** Every place a market's things would stand, by the map ( metres east and north of `origin` ): { kind, e, n, heading, r }. now: the day. */
@@ -87,8 +93,34 @@ export function runSpots( run, origin, reach, now ) {
 
 }
 
+/** The tables of a street within `reach` m of the origin, by the map: { kind, e, n, heading, r }. */
+export function terraceSpots( { along, every, rows, gap }, origin, reach ) {
+
+	const across = 111195 * Math.cos( origin[ 0 ] * Math.PI / 180 ), at = along.map( ( [ lat, lon ] ) => [ ( lon - origin[ 1 ] ) * across, ( lat - origin[ 0 ] ) * 111195 ] ), spots = [];
+	let left = every, k = 0;
+	for ( let i = 1; i < at.length; i ++ ) {
+
+		const [ [ e0, n0 ], [ e1, n1 ] ] = [ at[ i - 1 ], at[ i ] ], long = Math.hypot( e1 - e0, n1 - n0 ), u = ( e1 - e0 ) / long, v = ( n1 - n0 ) / long;
+		let d = left;
+		for ( ; d <= long - ( i === at.length - 1 ? every : 0 ); d += every, k ++ ) for ( const [ row, off ] of rows.flatMap( ( r, j ) => [ [ j * 2, r ], [ j * 2 + 1, - r ] ] ) ) {
+
+			if ( ( k + row * 2 ) % gap === gap - 1 ) continue;
+			const e = e0 + u * d + v * off, n = n0 + v * d - u * off, which = ( k * 5 + row * 3 ) % 7;
+			// (A kit thing's x is along the street when it's turned a quarter from the way that goes.)
+			if ( Math.abs( e ) < reach && Math.abs( n ) < reach ) spots.push( { kind: which < 3 ? `tavernbrolly${ row % 2 ? 1 : which % 2 * 2 }` : 'taverntable', e, n, heading: Math.atan2( u, v ) + Math.PI / 2, r: 0.9 } );
+
+		}
+
+		left = d - long;
+
+	}
+
+	return spots;
+
+}
+
 /** All those in a place, as new-york-plan.js's `put` takes them: only on clear ground, none on another thing. */
-export function planMarkets( { origin, half, now = new Date() }, { put, clear, taken } ) {
+export function planMarkets( { origin, half, now = new Date() }, { put, clear, taken, built = () => false } ) {
 
 	const near = MARKETS.filter( market => Math.hypot( ( market.at[ 0 ] - origin[ 0 ] ) * 111195, ( market.at[ 1 ] - origin[ 1 ] ) * 84200 ) < half * 1.5 + 150 );
 	let count = 0;
@@ -97,6 +129,15 @@ export function planMarkets( { origin, half, now = new Date() }, { put, clear, t
 		// (Side by side, the stalls of a row touch.)
 		if ( Math.abs( e ) > half - 3 || Math.abs( n ) > half - 3 || ! clear( e, n, r ) || ! taken.free( e, n, r - 0.25 ) ) continue;
 		put( kind, e, n, heading, r );
+		count ++;
+
+	}
+
+	// (The tables stand in the road, wherever there's no wall.)
+	for ( const { kind, e, n, heading, r } of TERRACES.flatMap( terrace => terraceSpots( terrace, origin, half - 3 ) ) ) {
+
+		if ( built( e, n, null, 0 ) || [ - 1.15, 1.15 ].some( x => [ - 0.75, 0.75 ].some( z => built( e + Math.sin( heading + Math.PI / 2 ) * x + Math.sin( heading ) * z, n + Math.cos( heading + Math.PI / 2 ) * x + Math.cos( heading ) * z, null, 0 ) ) ) ) continue;
+		put( kind, e, n, heading, r, { on: 'road' } );
 		count ++;
 
 	}

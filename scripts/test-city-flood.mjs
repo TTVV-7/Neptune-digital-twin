@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createFloodSim } from '../src/drive-app/city/flood-sim.js';
-import { realGround } from '../src/drive-app/city/real-ground.js';
+import { lumpsNear, realGround } from '../src/drive-app/city/real-ground.js';
 import { site } from './site-files.mjs';
 
 const SIDE = 40, WIDE = SIDE * 2 + 1;
@@ -97,5 +97,16 @@ test( 'Metro Vancouver\'s ground is its lidar\'s: Richmond about a metre and a h
 	const edge = await at( 49.25, - 122.7001, 9 );
 	assert.ok( Math.abs( edge - 9 ) < 0.3, `${ edge }` );
 	assert.equal( realGround( 'nyc', site ).at( 40.7, - 74, 3 ), 3 );
+
+} );
+
+test( 'a hill the elevation has over level streets is taken away, and the ground round it is left as it was', () => {
+
+	assert.equal( lumpsNear( 49.28, - 123.12 ), null );
+	const lump = lumpsNear( 40.7058, - 74.0145 );
+	assert.ok( lump( 40.7058, - 74.0151, 36 ) <= 3.4 );
+	assert.ok( lump( 40.7058, - 74.0145, 27 ) < 8 );
+	assert.equal( lump( 40.7058, - 74.0151, 2.6 ), 2.6 );
+	assert.equal( lump( 40.7075, - 74.0115, 9.5 ), 9.5 );
 
 } );

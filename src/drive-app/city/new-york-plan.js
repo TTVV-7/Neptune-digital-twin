@@ -28,11 +28,11 @@ const NEEDS = { kiosk: 2.6, stand: 4, stop: 3.2, cart: 3.6, citybench: 2.6, hire
 /**
  * What each part of the world that has them has, and how much of what's made up (1: as many as there are places for); twin: how wide a one-way
  * street has lights both sides; subway: the two kinds of stairs, how many are the second, and its sign. A city not here has none of it.
- * whole: these are all it has at the kerb. Otherwise they stand among the plain ones (`beside`: which of those, street-things.js's KERB).
+ * beds: its street trees grow out of oblongs of earth, and how many of those are planted. whole: these are all it has at the kerb. Otherwise they stand among the plain ones (`beside`: which of those, street-things.js's KERB).
  */
 export const KERBS = {
-	nyc: { whole: true, markets: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
-	boroughs: { whole: true, yule: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
+	nyc: { whole: true, beds: 0.36, markets: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.92, carts: 0.36, papers: 0.34, mailbox: 0.16, bags: 0.4, muni: 0.6, chimneys: 0.24, signs: true, twin: 12 },
+	boroughs: { whole: true, beds: 0.3, yule: true, sheds: true, subway: [ 'iron', 'steel', 0.22, 'station' ], baskets: 0.7, carts: 0.05, papers: 0.14, mailbox: 0.12, bags: 0.18, muni: 0.4, chimneys: 0, signs: true, twin: 13 },
 	// (paris-plan.js's.)
 	paris: { beside: 'paris', plan: planParis, subway: [ 'guimard', 'dervaux', 0.3, 'metro' ], bins: 0.85, columns: 0.3, papers: 0.24, posts: 0.62, out: 0.2, bikes: 0.22, benches: 0.42, plates: 0.7 },
 	// (tokyo-plan.js's.)
@@ -229,10 +229,11 @@ const within = ( ring, x, y ) => {
  * @param rings the buildings that stand on the ground: [ [ [ e, n ] ... ] ... ], corners in either order
  * @param built( e, n, but, margin ) whether a spot's in a building; road( e, n, margin ) on a street or an alley (footpaths don't count: the city's sidewalks are mapped as those); skip( e, n ) kept clear (a ramp down)
  * @param stood what the city has there already: [ [ e, n, r ] ... ] (lamps, signals, hydrants, trees); shop( e, n ) whether a spot's right before a shop
+ * @param trees where its street trees came to stand: [ [ e, n ] ... ]
  * @param lit the traffic lights: [ { e, n, approach } ]
  * @returns { things: [ { kind, e, n, heading, wide?, deep?, tint?, tilt?, up?, name? } ], wells: [ { e, n, heading } ], signs, chimneys }
  */
-export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], small = false, shop = null } ) {
+export function* planKerb( city, { net, field, sizes, rings, built, road, skip = null, stood = [], trees = [], small = false, shop = null } ) {
 
 	const rules = KERBS[ city.region ];
 	const things = [], wells = [], lists = city.street ?? {};
@@ -263,7 +264,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 	// --- the holiday markets, in the weeks there are any ---------------------------------------
 	if ( rules.markets && city.origin ) {
 
-		planMarkets( { origin: city.origin, half }, { put, clear, taken } );
+		planMarkets( { origin: city.origin, half }, { put, clear, taken, built } );
 		yield;
 
 	}
@@ -288,6 +289,8 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 		}
 
+		// (None over a landmark's own front, whatever's up there this year.)
+		const sight = ring => ( city.landmarks ?? [] ).some( ( { at } ) => at && [ [ 0, 0 ], [ 4, 0 ], [ - 4, 0 ], [ 0, 4 ], [ 0, - 4 ] ].some( ( [ x, y ] ) => within( ring, at[ 0 ] + x, at[ 1 ] + y ) ) );
 		const done = new Set();
 		let turn = 0;
 		for ( let i = 0; i + 1 < lists.sheds.length; i += 2 ) {
@@ -303,7 +306,7 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 
 			}
 
-			if ( ! best || done.has( best ) ) continue;
+			if ( ! best || done.has( best ) || sight( best ) ) continue;
 			done.add( best );
 			shed( best, i );
 
@@ -606,6 +609,22 @@ export function* planKerb( city, { net, field, sizes, rings, built, road, skip =
 			if ( clear( e, n ) && taken.free( e, n, 0.25 ) ) put( 'bollard', e, n, 0, 0.25 );
 
 		}
+
+	}
+
+	// The earth each street tree grows out of (tree-kit.js), along its kerb: shorter where something's in the way of it. A house that
+	// plants its own has its neighbours doing it too, so they go by the block; most fences are round what's planted.
+	if ( rules.beds ) for ( const [ i, [ e, n ] ] of trees.entries() ) {
+
+		if ( i % 60 === 59 ) yield;
+		const q = kerbAt( e, n );
+		if ( ! q || q.gap < 0.35 || q.gap > 1.7 || ! clear( e, n ) ) continue;
+		const [ x, y ] = q.to, room = far => [ - 1, 1 ].every( s => { const a = e - y * far * s, b = n + x * far * s; return ! road( a, b, 0.15 ) && ! built( a, b, null, 0 ) && ! skip?.( a, b ) && taken.free( a, b, 0.22 ); } );
+		const wide = room( 1.1 ) ? 1 : room( 0.75 ) ? 0.62 : 0;
+		if ( ! wide || built( e - x, n - y, null, 0 ) ) continue;
+		const seed = Math.round( e * 4 ) * 7919 + Math.round( n * 4 ), kept = rules.beds * ( 0.35 + 1.3 * hash( Math.floor( e / 70 ) * 613 + Math.floor( n / 70 ), 71 ) ), planted = hash( seed, 72 ) < kept, heading = Math.atan2( x, y );
+		put( planted ? `treebloom${ Math.floor( hash( seed, 73 ) * 3 ) }` : hash( seed, 74 ) < 0.45 ? 'treeblocks' : 'treebed', e, n, heading, 0, { wide, tilt: true, fixed: true, tint: 0.88 + hash( seed, 75 ) * 0.2 } );
+		if ( ! small && hash( seed, 76 ) < ( planted ? 0.8 : 0.14 ) ) put( `treefence${ Math.floor( hash( Math.floor( e / 70 ) * 211 + Math.floor( n / 70 ), 77 ) * 3 ) }`, e, n, heading, 0, { wide, tilt: true, hit: [ e, n, 0.5, 1.1 * wide ] } );
 
 	}
 

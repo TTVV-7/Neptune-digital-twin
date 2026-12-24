@@ -77,3 +77,29 @@ export function realGround( region, read = readSite ) {
 	return { add, at };
 
 }
+
+// Hills that aren't there: single spots where the tiles stand tens of metres over streets that are level (checked
+// against the city's own surveyed heights). `line` [ lat, lon, lat, lon ] along the middle of one, `reach` (m) each
+// side of it, `high` the ground's true height (m); past `reach` the ground may stand a little higher with each metre.
+const LUMPS = [
+	// The tunnel's mouth by the Battery, New York: a ridge 38 m high along Trinity Place's west side.
+	{ line: [ 40.70505, - 74.01525, 40.70715, - 74.01485 ], reach: 32, high: 3.4 },
+];
+export function lumpsNear( lat, lon ) {
+
+	const near = LUMPS.filter( l => Math.abs( l.line[ 0 ] - lat ) < 0.1 && Math.abs( l.line[ 1 ] - lon ) < 0.13 );
+	if ( ! near.length ) return null;
+	return ( la, lo, h ) => {
+
+		for ( const { line: [ a, b, c, d ], reach, high } of near ) {
+
+			const wide = 111195 * Math.cos( a * Math.PI / 180 ), x = ( lo - b ) * wide, y = ( la - a ) * 111195, dx = ( d - b ) * wide, dy = ( c - a ) * 111195;
+			const t = Math.max( 0, Math.min( 1, ( x * dx + y * dy ) / ( dx * dx + dy * dy ) ) );
+			h = Math.min( h, high + Math.max( 0, Math.hypot( x - t * dx, y - t * dy ) - reach ) * 0.15 );
+
+		}
+		return h;
+
+	};
+
+}

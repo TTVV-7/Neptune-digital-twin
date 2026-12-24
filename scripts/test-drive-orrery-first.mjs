@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { ARMS, EARTH_USED_UP, LAST_WORLD, ORRERY_FIRST, START_ARM, START_TAB, START_TEST, earthTarget, earthUrl, orreryFirstFor, plainLoad, readStored, startArm, startTestOf, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
+import { ARMS, EARTH_USED_UP, LAST_WORLD, ORRERY_FIRST, START_ARM, START_TAB, START_TEST, earthTarget, earthUrl, orreryFirstFor, plainLoad, readStored, startArm, startTabOf, startTestOf, usedUpToday, utcDay, writeStored } from '../src/drive-app/orrery-first.js';
 import { SPOTS } from '../src/drive-app/places.js';
 
 const BASE = 'https://worlddrive.app';
@@ -191,7 +191,7 @@ describe( 'what\'s kept in the browser', () => {
 
 } );
 
-describe( 'the start test: half of plain loads on the orrery, half on the Earth\'s globe', () => {
+describe( 'the start test (2026-12-17 to 2026-12-24), off: every plain load on the Earth\'s globe', () => {
 
 	const store = ( entries = {} ) => {
 
@@ -200,9 +200,9 @@ describe( 'the start test: half of plain loads on the orrery, half on the Earth\
 
 	};
 
-	test( 'it is on, with two halves', () => {
+	test( 'it is off, with its two halves still known (the admin page\'s past counts)', () => {
 
-		assert.equal( START_TEST, true );
+		assert.equal( START_TEST, false );
 		assert.deepEqual( ARMS, [ 'globe', 'galaxy' ] );
 
 	} );
@@ -219,16 +219,13 @@ describe( 'the start test: half of plain loads on the orrery, half on the Earth\
 
 	} );
 
-	test( 'only the galaxy half opens on the orrery, and only on a plain load', () => {
+	test( 'a browser that was in the galaxy half opens on the Earth\'s globe too', () => {
 
-		assert.equal( orreryFirstFor( '', { arm: 'galaxy' } ), true );
-		assert.equal( orreryFirstFor( '?ref=instagram', { arm: 'galaxy' } ), true );
-		assert.equal( orreryFirstFor( '', { arm: 'globe' } ), false );
-		assert.equal( orreryFirstFor( '?spot=golden-gate', { arm: 'galaxy' } ), false );
-		assert.equal( orreryFirstFor( '?worlds=0', { arm: 'galaxy' } ), false );
-		assert.equal( orreryFirstFor( '', { path: '/c/3', arm: 'galaxy' } ), false );
-		// (A dev server's test browser goes by its seam alone.)
-		assert.equal( orreryFirstFor( '', { dev: true, webdriver: true, arm: 'galaxy' } ), false );
+		for ( const search of [ '', '?ref=instagram', '?spot=golden-gate', '?worlds=0' ] ) {
+
+			for ( const arm of [ 'galaxy', 'globe', null ] ) assert.equal( orreryFirstFor( search, { arm } ), false, `${ search } ${ arm }` );
+
+		}
 
 	} );
 
@@ -242,24 +239,16 @@ describe( 'the start test: half of plain loads on the orrery, half on the Earth\
 
 	} );
 
-	test( 'startTestOf: a plain load is in the test and marks its tab; the galaxy half\'s Earth reload stays in it; a link isn\'t', () => {
+	test( 'nothing is counted for a half any more, on the game\'s page or City Drive\'s, whatever a browser or tab kept', () => {
 
-		const storage = store();
-		const tab = store();
-		assert.deepEqual( startTestOf( '?ref=instagram', { storage, tab, random: () => 0.9 } ), { arm: 'galaxy', first: true } );
-		assert.equal( tab.map.get( START_TAB ), 'galaxy' );
-		// Picking the Earth reloads at earthUrl's address, which says worlds=0.
-		const reload = earthUrl( {}, `${ BASE }/?ref=instagram` );
-		assert.match( reload, /worlds=0/ );
-		assert.deepEqual( startTestOf( reload.slice( 1 ), { storage, tab } ), { arm: 'galaxy', first: false } );
-		// A link opened in that tab later is outside the test, and clears the tab's mark.
-		assert.equal( startTestOf( '?spot=golden-gate', { storage, tab } ), null );
-		assert.equal( tab.map.has( START_TAB ), false );
-		assert.equal( startTestOf( '?worlds=0', { storage, tab } ), null );
-		// A returning browser keeps its half.
-		assert.deepEqual( startTestOf( '', { storage, tab: store(), random: () => 0 } ), { arm: 'galaxy', first: true } );
-		// Never a dev server test browser's.
-		assert.equal( startTestOf( '', { skip: true, storage: store(), tab: store() } ), null );
+		const storage = store( { [ START_ARM ]: 'galaxy' } );
+		const kept = () => store( { [ START_TAB ]: 'galaxy' } );
+		for ( const search of [ '', '?ref=instagram', '?worlds=0', '?spot=golden-gate' ] ) assert.equal( startTestOf( search, { storage, tab: kept() } ), null, search );
+		assert.equal( startTabOf( kept() ), null );
+		// A new browser isn't given a half.
+		const fresh = store();
+		assert.equal( startTestOf( '', { storage: fresh, tab: store() } ), null );
+		assert.equal( fresh.map.size, 0 );
 
 	} );
 

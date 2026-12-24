@@ -660,6 +660,38 @@ export const airfieldMaterial = over => dressed( 'airfield', { polygonOffset: tr
 		${ WET }`,
 } );
 
+// A car park (car-park-shapes.js). pave.x: what it's made of, as an airport's pavement: 0 asphalt, 1 concrete, 2 grass, 3 gravel.
+export const lotMaterial = () => dressed( 'lot', { polygonOffset: true, polygonOffsetFactor: - 0.5, polygonOffsetUnits: - 2 }, {
+	attributes: 'attribute vec4 pave;\nvarying float vMade;',
+	vertex: 'vMade = pave.x;',
+	pars: 'varying float vMade;',
+	colour: /* glsl */`
+		float made = floor( vMade + 0.5 ), broad = gNoise( at * 0.021 + 2.0 ), blot = gNoise( at * 0.31 + 5.0 ), fine = gNoise( at * 1.7 );
+		vec4 tile = G_TILE( at, 1.2, made < 0.5 ? 0.0 : made < 1.5 ? 1.0 : made < 2.5 ? 2.0 : 5.0 );
+		vec3 c;
+		bump = tile.gb - 0.5;
+		if ( made < 0.5 ) {
+			// Gone grey in the sun, here more than there; seams a paver's width apart; oil where cars stand.
+			c = mix( vec3( 0.088, 0.089, 0.092 ), vec3( 0.168, 0.166, 0.160 ), smoothstep( 0.2, 0.8, broad * 0.65 + blot * 0.35 ) ) * ( 0.70 + 0.6 * tile.r );
+			c *= 1.0 - 0.28 * gBand( ( fract( dot( at, vec2( 0.8, 0.6 ) ) / 5.5 ) - 0.5 ) * 5.5, 0.025, px ) * step( 0.4, broad );
+			c *= 1.0 - 0.30 * smoothstep( 0.62, 0.9, gNoise( at * 0.62 + 21.0 ) * 0.7 + fine * 0.3 );
+			// Cracks, and the tar run into them.
+			#ifndef GROUND_SMALL
+				c = mix( c, vec3( 0.032 ), 0.75 * gBand( gLine( at * 0.21 ) / 0.21, 0.035, px ) * step( 0.52, gNoise( at / 17.0 + 8.0 ) ) );
+			#endif
+		} else if ( made < 1.5 ) {
+			vec2 slab = at / 4.5, in_ = abs( fract( slab ) - 0.5 ) * 4.5;
+			c = vec3( 0.315, 0.308, 0.290 ) * ( 0.82 + 0.20 * broad + 0.10 * gHash( floor( slab ) ) ) * ( 0.88 + 0.2 * blot );
+			c = gLit( c, tile, 0.8, 0.8 );
+			c *= 1.0 - 0.5 * max( gBand( in_.x - 2.25, 0.02, px ), gBand( in_.y - 2.25, 0.02, px ) );
+			c *= 1.0 - 0.25 * smoothstep( 0.62, 0.9, gNoise( at * 0.62 + 21.0 ) * 0.7 + fine * 0.3 );
+			bump *= 0.7;
+		} else if ( made < 2.5 ) c = gLit( mix( vec3( 0.120, 0.165, 0.058 ), vec3( 0.215, 0.190, 0.100 ), smoothstep( 0.4, 0.8, blot * 0.5 + fine * 0.5 ) ), tile, 0.8, 1.0 );
+		else c = gLit( mix( vec3( 0.27, 0.245, 0.205 ), vec3( 0.37, 0.345, 0.30 ), blot * 0.6 + fine * 0.4 ), tile, 0.95, 1.0 );
+		diffuseColor.rgb *= max( c, vec3( 0.012 ) );
+		${ WET }`,
+} );
+
 // The street's paint, worn off the tops of the stones where the wheels go (and by its own patches).
 const PAINTS = { yellow: 'vec3( 0.58, 0.36, 0.035 )', white: 'vec3( 0.60, 0.60, 0.575 )', red: 'vec3( 0.31, 0.062, 0.045 )', green: 'vec3( 0.075, 0.24, 0.115 )', blue: 'vec3( 0.05, 0.16, 0.36 )', brick: 'vec3( 0.30, 0.095, 0.065 )', tar: 'vec3( 0.085, 0.085, 0.09 )' };
 export const paintMaterial = ( colour, over = 2 ) => dressed( `paint-${ colour }${ over === 2 ? '' : '-kept' }`, { polygonOffset: true, polygonOffsetFactor: - over, polygonOffsetUnits: - over }, {
