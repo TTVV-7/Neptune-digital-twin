@@ -103,7 +103,6 @@ class Kirk(Noris):
                 if gables:
                     w = min(1.9, h / n - 0.3)
                     y = rows[-1][1] - 0.4
-                    k.poly(self.Q, F(s - w, y, 0.3), F(s + w, y, 0.3), F(s, y + gables, 0.3)) if False else None
                     for e in (-1, 1):
                         self.bar(F, (s + e * w, y), (s, y + gables), 0.3, 0.42, self.Q)
                     self.pin(*F(s, 0, 0.2)[::2], y + gables - 0.4, 0.2, 2.6, 2)

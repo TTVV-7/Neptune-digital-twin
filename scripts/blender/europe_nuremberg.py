@@ -372,8 +372,6 @@ def kaiserburg():
         b.timbered(F, -h - 0.2, h + 0.2, [4.1, 7.2], n, "red", "cream", (0.95, 1.25), 0.95, ((0, 0), (0, n - 1)), "k", ("white", "red2"), 0.2)
         for j in range(n):
             b.opening(F, mix(-h, h, (j + 0.5) / n), 1.0, 0.95, 1.4, "ntr", 0, (1, 1)) if j != n // 2 else b.vault(F, mix(-h, h, (j + 0.5) / n), -0.4, 0.75, 1.7, 0, "ntr", 0.3, "red")
-        if nz:
-            b.framed(F, 0.01, 7.2, 7.3, (), "red", "cream") if False else None
         for j in range(3) if nx else ():
             b.shed(F, -4.6 + 4.6 * j, 8.9, 1.7, 1.3, 0.65, 2.0)
         for j in range(3) if nz else ():
@@ -409,7 +407,6 @@ def durer():
     F = facing(0, Z, 0, 1)
     for s, half, q in ((3.9, 0.95, "dark"), (0.6, 0.95, "brn"), (-3.4, 0.7, "pane")):
         b.vault(F, s, -0.5 if q != "pane" else 1.0, half, 1.7, 0, "ntr", 0.35, q)
-    k.turned(m["ntr2"], [(0.36, 0), (0.3, 0.08), (0, 0.1)], 12, (0, 0, 0)) if False else None
     F = facing(X, 0, 1, 0)
     for s, half, q in ((-3.6, 0.9, "pane"), (0.2, 0.9, "pane"), (3.8, 0.8, "brn")):
         b.vault(F, s, -0.5 if q == "brn" else 0.9, half, 1.8, 0, "ntr", 0.3, q)
@@ -503,7 +500,6 @@ def tiergarten():
     F = facing(4.6, (z0 + z1) / 2, 1, 0)
     h = (z1 - z0) / 2
     k.arch(m["ndark"], F, -h, h, -3.0, 7.6, 0.6, 3.1, 2.6, -3.0, 12.0, 14, None, m["dark"], False, m["nst2"])
-    b.vault(F, 0.6, -0.5, 3.12, 2.6, 0.04, "ntr", 0.85, "dark", 14) if False else None
     ring = lambda r, d: [F(0.6 - r * math.cos(math.pi * i / 16), 2.6 + r * math.sin(math.pi * i / 16), d) for i in range(17)]  # noqa: E731
     k.grid(m["ntr"], [ring(3.1, 0.02), ring(3.1, 0.3), ring(4.0, 0.24), ring(4.0, 0.0)], angle=25)
     for y in range(9):
@@ -774,7 +770,6 @@ def spital():
             for y in (6.3, 9.4):
                 b.opening(G, mix(-h, h, (i + 0.5) / n), y, 1.3, 1.6, "ntr", 0, (1, 1))
     b.saddle(-DEEP, 0, -H, H, EV, TOP, "ntile3", "z", 0.6, walls="nst3")
-    k.box(m["nst3"], (DEEP * 0.3, 1.0, 0.7), (-DEEP / 2, TOP - 0.4, -H)) if False else None
     slope = (DEEP / 2) / (TOP - EV)
     for r, n in enumerate((9, 9, 8, 7)):
         y = EV + 1.7 + r * 2.7
@@ -802,7 +797,151 @@ def spital():
     return b.node("heilig-geist-spital", 8.0)
 
 
-BUILD = {"sinwellturm": sinwell, "kaiserburg-nurnberg": kaiserburg, "duerer-haus": durer, "tiergaertnertor": tiergarten, "weinstadel": weinstadel, "heilig-geist-spital": spital}
+# ------------------------------------------------------------------------ the emperor's stables between the Five-Cornered Tower and Luginsland
+def stallung():
+    # heading 65.4: x along the ridge to the east, z to the town; 0 the stables' middle.
+    b = Noris()
+    k, m = b.k, b.m
+    rnd = random.Random(19)
+    x0, x1, z0, z1, eave, ridge = -25.4, 25.6, -10.2, 10.9, 10.6, 28.4
+    mid, half = (x0 + x1) / 2, (x1 - x0) / 2
+    for nz, z in ((1, z1), (-1, z0)):
+        F = facing(mid, z, 0, nz)
+        wall(k, m["nst3"], F, -half, half, -4.0, eave, 0, 4.2)
+        b.speckle(F, -half, half, 0.4, eave - 0.6, 190, 5 + nz, ("blk", "blk2", "npale", "ntr2", "blk3"), 0.58)
+        for i in range(16):
+            for row, y in enumerate((2.0, 5.1, 8.0)):
+                t = -half + 2.0 + i * (2 * half - 4.0) / 15
+                if nz > 0 and row == 0 and i in (7, 8):
+                    continue
+                b.opening(F, t, y, 0.95, 1.35 if row else 1.15, "ntr", 0, (1, 1))
+        k.cornice(m["ntr"], F, -half - 0.1, half + 0.1, [(0, eave - 0.55), (0.22, eave - 0.35), (0.3, eave - 0.05), (0, eave)])
+        k.box(m["ntr2"], (2 * half, 0.24, 0.12), (0, 4.35, 0.04), F)
+        if nz > 0:                                                                           # the great door, two plain shields over it
+            b.vault(F, 0, -0.4, 1.5, 2.2, 0.04, "npale", 0.5, "brn", 12)
+            for e in (-1, 1):
+                b.rect("npale", F, e * 1.1 - 0.75, e * 1.1 + 0.75, 4.75, 6.5, 0.06)
+                k.poly(m["gold" if e > 0 else "red2"], *[F(e * 1.1 + u, v, 0.09) for u, v in ((-0.5, 6.25), (0.5, 6.25), (0.5, 5.6), (0.0, 5.0), (-0.5, 5.6))])
+        else:                                                                                # buttresses to the moat
+            for t in (-14, -3.5, 7, 17.5):
+                k.box(m["nst2"], (1.5, 8.2, 1.7), (t, -4.0, 0.8), F, 0.8)
+    for nx, x in ((1, x1), (-1, x0)):
+        F = facing(x, (z0 + z1) / 2, nx, 0)
+        h = (z1 - z0) / 2
+        wall(k, m["nst3"], F, -h, h, -4.0, eave, 0, 4.2)
+        b.speckle(F, -h, h, 0.4, eave - 0.6, 70, 12 + nx, ("blk", "blk2", "npale", "ntr2", "blk3"), 0.58)
+        for i in range(5):
+            for y in (2.0, 5.1, 8.0):
+                b.opening(F, -h + 2.2 + i * (2 * h - 4.4) / 4, y, 0.95, 1.3, "ntr", 0, (1, 1))
+        for y, n in ((11.8, 5), (15.2, 4), (18.6, 3), (22.0, 1)):
+            for i in range(n):
+                b.opening(F, (i - (n - 1) / 2) * 3.0, y, 0.85, 1.2, "ntr", 0, (1, 1))
+    b.saddle(x0, x1, z0, z1, eave, ridge, "ntile2", "x", 0.55, walls="nst3")
+    slope = ((z1 - z0) / 2) / (ridge - eave)
+    for nz, z in ((1, z1), (-1, z0)):                                                         # six rows of long low dormers a side
+        F = facing(mid, z, 0, nz)
+        for row in range(6):
+            y = eave + 1.0 + row * 2.5
+            n = 11 if row % 2 else 10
+            for i in range(n):
+                t = -half + 3.0 + (i + (0 if row % 2 else 0.5)) * (2 * half - 6.0) / 10
+                b.shed(F, t, y, (y - eave) * slope - 0.02, 2.3 if row < 4 else 1.7, 0.62, 2.0, "ntile2")
+    # ---- Luginsland: a plain square tower, a turret at each corner of its steep roof
+    cx, cz, R = 31.1, 2.6, 5.0
+    top = 31.5
+    for nx, nz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        F = facing(cx + nx * R, cz + nz * R, nx, nz)
+        wall(k, m["nst"], F, -R, R, -4.0, top, 0, 3.4)
+        b.speckle(F, -R, R, 0.2, top - 1.0, 120, 40 + nx + 2 * nz, ("blk", "blk2", "ntr2", "npale", "nst2"), 0.6)
+        for e in (-1, 1):
+            for j in range(48):
+                w = 1.15 if j % 2 else 0.7
+                b.rect("npale" if (j * 5 + nz) % 3 else "blk", F, *sorted((e * R, e * (R - w))), 0.2 + j * 0.62, 0.77 + j * 0.62, 0.035)
+        for y, t in ((6.5, 0.4), (12.2, -0.4), (17.8, 0.3), (23.0, -0.2)):
+            b.opening(F, t, y, 0.6, 1.2, "ntr", 0, (0, 0), "dark")
+        for t in (-1.5, 1.5):
+            b.opening(F, t, 28.0, 0.8, 1.2, "ntr", 0, (1, 1))
+        for y in (9.8, 20.8):
+            k.box(m["ntr"], (2 * R + 0.3, 0.3, 0.3), (0, y, 0.05), F)
+        k.cornice(m["ntr"], F, -R - 0.2, R + 0.2, [(0, top - 0.7), (0.3, top - 0.35), (0.3, top), (0, top + 0.05)])
+    b.peak([(cx + R, cz - R), (cx + R, cz + R), (cx - R, cz + R), (cx - R, cz - R)], top, 45.0, "ntile", 0.35, 0.05)
+    b.vane(cx, 45.0, cz, 3.2, 0.5)
+    for ex in (-1, 1):
+        for ez in (-1, 1):
+            at = (cx + ex * (R - 0.15), 0.0, cz + ez * (R - 0.15))
+            k.turned(m["ntr2"], [(0.15, 27.0), (0.75, 28.0), (1.3, 28.9)], 8, at, turn=TAU / 16, angle=20)
+            k.turned(m["npale"], [(1.3, 28.9), (1.3, 32.9), (1.45, 33.0), (1.45, 33.25)], 8, at, turn=TAU / 16, angle=20)
+            k.turned(m["ntile"], [(1.75, 33.15), (0.9, 34.9), (0.05, 38.0)], 8, at, turn=TAU / 16, angle=20)
+            k.ball(m["ncop"], 0.18, (at[0], 38.1, at[2]), segs=6, rings=4)
+            for a in range(8):
+                q = TAU * a / 8 + TAU / 16 + TAU / 16
+                nx, nz = math.cos(q), math.sin(q)
+                if nx * ex + nz * ez > 0.1:
+                    b.rect("dark", facing(at[0] + nx * 1.21, at[2] + nz * 1.21, nx, nz), -0.2, 0.2, 30.7, 31.9, 0.03)
+    # ---- the Five-Cornered Tower, the castle's oldest: a great sloping foot, a frieze of arches, black blocks, a paler head
+    P = [(-25.1, -5.5), (-34.8, -14.1), (-24.7, -23.1), (-16.4, -14.3)]
+    cx, cz = sum(p[0] for p in P) / 4, sum(p[1] for p in P) / 4
+    big = lambda q: [(cx + (x - cx) * q, cz + (z - cz) * q) for x, z in P]  # noqa: E731
+    foot, head, crown = 14.6, 33.0, 36.4
+    k.grid(m["nst2"], [[(x, y, z) for x, z in big(q)] for q, y in ((1.36, -5.0), (1.27, 4.0), (1.2, 10.0), (1.17, foot - 1.4))], True, 20)
+    for i in range(4):
+        G, h = b.edge(big(1.2)[i], big(1.2)[(i + 1) % 4], (cx, cz))
+        n = 11                                                                                # the arches that carry the ledge
+        for j in range(n):
+            t = mix(-h, h, (j + 0.5) / n)
+            b.vault(G, t, foot - 1.9, 0.42, foot - 1.0, 0.0, "ntr2", 0.16, "ndark", 6)
+        k.cornice(m["ntr"], G, -h - 0.35, h + 0.35, [(0, foot - 0.6), (0.45, foot - 0.35), (0.45, foot + 0.05), (-1.3, foot + 0.9)])
+        F, h = b.edge(P[i], P[(i + 1) % 4], (cx, cz))
+        wall(k, m["ndark"], F, -h, h, foot - 0.4, head - 5.4, 0, 3.4)
+        wall(k, m["nst"], F, -h, h, head - 5.4, head, 0, 3.4)
+        b.speckle(F, -h, h, foot + 0.6, head - 5.6, 150, 80 + i, ("nst2", "blk2", "ntr2", "nst2", "blk3"), 0.7)
+        b.speckle(F, -h, h, head - 5.2, head - 0.3, 40, 90 + i, ("blk", "npale", "ntr2"), 0.55)
+        for e in (-1, 1):
+            for j in range(26):
+                w = 1.25 if j % 2 else 0.75
+                b.rect("ntr2" if j < 18 else "npale", F, *sorted((e * h, e * (h - w))), foot + 0.6 + j * 0.68, foot + 1.22 + j * 0.68, 0.04)
+        for y, t in ((18.4, 0.5), (22.6, -0.5), (29.4, -2.6), (29.4, 2.6)):
+            b.opening(F, t, y, 0.75, 1.4, "npale", 0, (0, 0) if y < 28 else (1, 1), "dark" if y < 28 else "pane")
+        # its wooden head, standing out on brackets, a row of small shutters round it
+        for j in range(9):
+            t = mix(-h, h, j / 8)
+            b.bar(F, (t, head - 1.4), (t, head), 0.2, 0.28, m["brn"], 0.1)
+        E = facing(F(0, 0, 0.5)[0], F(0, 0, 0.5)[2], F(0, 0, 1)[0] - F(0, 0, 0)[0], F(0, 0, 1)[2] - F(0, 0, 0)[2])
+        wall(k, m["brn2"], E, -h - 0.5, h + 0.5, head, crown, 0, 3)
+        k.box(m["brn"], (2 * h + 1.1, 0.3, 0.2), (0, head - 0.1, 0.02), E)
+        for j in range(7):
+            t = mix(-h + 0.9, h - 0.9, j / 6)
+            b.rect("brn", E, t - 0.62, t + 0.62, head + 1.0, head + 2.6, 0.03)
+            b.rect("dark", E, t - 0.48, t + 0.48, head + 1.15, head + 2.45, 0.05)
+        if i in (0, 3):                                                                      # a little closet on brackets
+            k.box(m["brn2"], (2.0, 2.6, 1.3), (-2.2, 25.6, 0.6), F)
+            b.rect("dark", F, -2.7, -1.7, 26.8, 27.6, 1.27)
+            k.poly(m["ntile3"], F(-3.4, 28.1, 1.5), F(-1.0, 28.1, 1.5), F(-1.0, 29.2, 0.0), F(-3.4, 29.2, 0.0))
+    b.peak(big(1.09), crown, 42.4, "ntile3", 0.7, 0.0)
+    k.pipe(m["white"], [(cx, 42.0, cz), (cx, 50.0, cz)], 0.09, 6)
+    k.ball(m["gold"], 0.2, (cx, 50.1, cz), segs=6, rings=4)
+    for i, c in enumerate(("red2", "white")):
+        rows = [[(cx + 0.1 + j * 0.62, 49.7 - i * 0.95 - r * 0.95, cz + 0.16 * math.sin(j * 1.35)) for j in range(6)] for r in (0, 1)]
+        k.grid(m["flag" if c == "red2" else "white"], rows, angle=60)
+        k.grid(m["flag" if c == "red2" else "white"], [[(x, y, z + 0.02) for x, y, z in reversed(r)] for r in rows], angle=60)
+    # ---- the round tower at its foot, half sunk in the bank
+    at = (-13.2, 0.0, -25.8)
+    k.turned(m["nst2"], [(6.0, -5.0), (5.6, 3.0), (5.4, 8.6), (5.75, 8.8), (5.75, 9.2)], 24, at, angle=30)
+    for _ in range(90):
+        y = 0.4 + 0.7 * rnd.randrange(0, 11)
+        b.patch(rnd.choice(("blk", "blk2", "ntr2", "npale")), (at[0], at[2]), rnd.uniform(0, TAU), rnd.uniform(0.35, 0.7), y + 0.05, y + 0.62, mix(5.72, 5.42, y / 8.6) + 0.05, 2)
+    for i in range(7):
+        q = TAU * (0.5 + i / 9.0)
+        G = facing(at[0] + math.cos(q) * 5.42, at[2] + math.sin(q) * 5.42, math.cos(q), math.sin(q))
+        b.opening(G, 0, 5.4, 1.0, 0.9, "ntr", 0.05, (0, 0), "dark")
+    k.turned(m["ntile3"], [(6.15, 9.05), (4.4, 10.8), (2.2, 13.4), (0.05, 16.0)], 24, at, angle=20)
+    F, h = b.edge((-9.0, -21.5), (-9.0, z0), (0, -16))
+    wall(k, m["nst3"], F, -h, h, -4.0, 7.4, 0, 4)
+    b.saddle(-14.5, -9.0, -21.8, z0 + 0.1, 7.4, 10.8, "ntile3", "z", 0.4)
+    return b.node("kaiserstallung-nurnberg", 9.0)
+
+
+BUILD = {"sinwellturm": sinwell, "kaiserburg-nurnberg": kaiserburg, "duerer-haus": durer, "tiergaertnertor": tiergarten, "weinstadel": weinstadel, "heilig-geist-spital": spital, "kaiserstallung-nurnberg": stallung}
 
 if __name__ == "__main__":
     out = sys.argv[1]

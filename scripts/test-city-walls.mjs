@@ -46,6 +46,23 @@ test( 'none where a landmark brings its own, on ground one clears, in a building
 
 } );
 
+test( 'the wall that holds up a moat\'s far bank is a parapet from the street, left out where a road goes over', () => {
+
+	for ( const told of [ { height: '1.10' }, { note: 'Futtermauer Graben' } ] ) {
+
+		const low = cityWalls( [ [ 2, line[ 1 ], tags( told ) ] ], { buildings: town, roads: [ road ] } );
+		assert.equal( low.length, 2 );
+		for ( const wall of low ) { assert.equal( wall.high, 1.1 ); assert.ok( wall.low ); assert.ok( wall.gate.every( g => g === 0 ) ); for ( let i = 0; i < wall.p.length; i += 2 ) assert.ok( Math.abs( wall.p[ i ] ) > 30 ); }
+		const solid = new Solid();
+		wallWorks( low[ 0 ], solid, () => 5, { roof: 0x7e4334 } );
+		assert.ok( solid.position.every( ( v, i ) => i % 3 !== 1 || v < 6.2 ), 'no teeth and no roof on it' );
+
+	}
+	const next = [ 2, [ [ 90, 0 ], [ 150, 0 ] ], tags() ], own = [ 2, [ [ 90, 30 ], [ 150, 30 ] ], tags() ];
+	assert.deepEqual( cityWalls( [ next, own, [ 2, line[ 1 ], tags( { note: 'Futtermauer Graben' } ) ] ] ).map( w => w.high ), [ 1.1, 7, 1.1 ], 'so is the stretch that carries on from it, and not the town\'s own wall' );
+
+} );
+
 test( 'an outline, either way round, and what it\'s made of', () => {
 
 	const ring = [ [ 0, 0 ], [ 60, 0 ], [ 60, 3 ], [ 0, 3 ] ];
