@@ -19,11 +19,11 @@ export const SOUTHEAST_PLACES = [
 	{ id: 'masjid-wilayah', lat: 3.171931, lon: 101.67085, far: 190, reach: 90, heading: 112.25, size: [ 195, 159 ], clear: [ - 98, - 80, 98, 80 ], flat: true, stand: [ 191, 81 ], open: 16 },
 	{ id: 'muzium-negara', lat: 3.13771, lon: 101.687382, far: 90, reach: 50, heading: 0, size: [ 32, 108 ], clear: [ - 22, - 80, 40, 55 ], flat: true, stand: [ - 101, - 40 ], open: 16 },
 	{ id: 'thean-hou-temple', lat: 3.121835, lon: 101.687646, far: 90, reach: 40, heading: 88.25, size: [ 55, 74 ], clear: [ - 29, - 38, 40, 38 ], flat: true, stand: [ 32, - 45 ], open: 16 },
-	{ id: 'istana-negara-kl', lat: 3.161447, lon: 101.663353, far: 220, reach: 150, heading: 113.5, size: [ 193, 359 ], clear: [ - 97, - 181, 97, 181 ], flat: true, stand: [ 188, 116 ], open: 16 },
+	{ id: 'istana-negara-kl', lat: 3.161447, lon: 101.663353, far: 220, reach: 150, heading: 113.5, size: [ 193, 359 ], clear: [ - 97, - 181, 97, 181 ], flat: true, stand: [ 103, 12 ], open: 16 },
 	{ id: 'parliament-house-kl', lat: 3.150004, lon: 101.679227, far: 170, reach: 70, heading: 62, size: [ 122, 142 ], clear: [ - 62, - 72, 62, 72 ], flat: true, stand: [ 157, 61 ], open: 16 },
 	// (street: a stretch of street that stays level with itself, but no footway's tunnel opens in it.)
 	{ id: 'petaling-street-canopy', lat: 3.143901, lon: 101.697696, far: 60, reach: 54, heading: 353.05, size: [ 102, 11 ], clear: [ - 53, - 2.5, 53, 2.5 ], stand: [ - 78, 1 ], street: true, open: 16 },
-	{ id: 'batu-caves-murugan', lat: 3.2373, lon: 101.684, far: 110, reach: 16, heading: 180, size: [ 126, 138 ], clear: [ - 116, - 62, 20, 74 ], stand: [ 50, 43, - 54, 6 ], open: 16 },
+	{ id: 'batu-caves-murugan', lat: 3.2373, lon: 101.684, far: 110, reach: 16, heading: 180, size: [ 126, 138 ], clear: [ - 116, - 62, 20, 74 ], flat: [ - 50, - 60, 120, 110 ], low: [ 200, 9 ], stand: [ 114, 76, 0, 10 ], open: 16 },
 	// Jakarta. (The Welcome statue with the whole of its roundabout's pool.)
 	{ id: 'monas', lat: - 6.175406, lon: 106.827168, far: 230, reach: 50, heading: 0, size: [ 93, 93 ], clear: [ - 50, - 50, 50, 50 ], yard: [ - 48, - 48, 48, 48 ], flat: true, stand: [ - 162, 138 ], open: 16 },
 	{ id: 'istiqlal-mosque', lat: - 6.170226, lon: 106.831152, far: 190, reach: 110, heading: 41.25, size: [ 178, 228 ], clear: [ - 90, - 115, 90, 115 ], flat: true, stand: [ 221, - 91 ], open: 16 },
@@ -61,6 +61,6 @@ export const SOUTHEAST_PLACES = [
 	{ id: 'mall-of-asia-globe', lat: 14.535246, lon: 120.984255, far: 80, reach: 17, heading: 270, size: [ 34, 34 ], clear: [ - 21, - 17, 17, 18 ], flat: true, stand: [ 59, - 22 ], open: 16 },
 	{ id: 'santo-tomas-main', lat: 14.610125, lon: 120.989214, far: 120, reach: 45, heading: 136.75, size: [ 74, 84 ], clear: [ - 38, - 43, 38, 43 ], flat: true, stand: [ 105, - 47 ], open: 16 },
 	{ id: 'san-sebastian-church', lat: 14.599685, lon: 120.988988, far: 80, reach: 32, heading: 205.25, size: [ 24, 64 ], clear: [ - 14, - 34, 14, 34 ], flat: true, stand: [ 39, - 69 ], open: 16 },
-	{ id: 'metropolitan-theater', lat: 14.593991, lon: 120.980478, far: 100, reach: 50, heading: 72, size: [ 107, 65 ], clear: [ - 55, - 34, 55, 34 ], flat: true, stand: [ - 38, - 91 ], open: 16 },
-	{ id: 'manila-chinatown-arch', lat: 14.596817, lon: 120.976703, far: 60, reach: 13, heading: 133, size: [ 6, 26 ], clear: [ - 4, - 12, 4, 12 ], stand: [ 54, 18 ], open: 16 },
+	{ id: 'metropolitan-theater', lat: 14.593991, lon: 120.980478, far: 100, reach: 50, heading: 72, size: [ 107, 65 ], clear: [ - 55, - 34, 55, 34 ], flat: true, stand: [ 95, - 79 ], open: 16 },
+	{ id: 'manila-chinatown-arch', lat: 14.596817, lon: 120.976703, far: 60, reach: 13, heading: 133, size: [ 6, 26 ], clear: [ - 4, - 12, 4, 12 ], stand: [ - 61, - 11 ], open: 16 },
 ];
