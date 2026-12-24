@@ -3,12 +3,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createQuality } from '../src/drive-app/city/quality.js';
+import { createFloor, drawRatio, MOST_PIXELS } from '../src/drive-app/city/picture-size.js';
 
-function phone( { drawn, bare = () => 1000 / 60, start = 1, up = true, saved = null } ) {
+function phone( { drawn, bare = () => 1000 / 60, start = 1, best = 0, up = true, saved = null } ) {
 
 	const on = [], kept = { value: saved };
 	const names = [ 'sharp', 'crisp', 'grass', 'plain' ];
-	const quality = createQuality( { steps: names.map( name => ( { name, down: () => on.push( name ), up: () => on.splice( on.indexOf( name ), 1 ) } ) ), start, up, fewest: up ? 50 : 45, store: { get: () => kept.value, set: v => { kept.value = v; } } } );
+	const quality = createQuality( { steps: names.map( name => ( { name, down: () => on.push( name ), up: () => on.splice( on.indexOf( name ), 1 ) } ) ), start, best, up, fewest: up ? 50 : 45, store: { get: () => kept.value, set: v => { kept.value = v; } } } );
 	let skipped = 0;
 	return { quality, on, kept, get skipped() { return skipped; }, run( seconds, busy = false ) {
 
@@ -126,5 +127,44 @@ test( 'a computer far too slow takes two steps at once', () => {
 	assert.equal( slow.quality.level, 4 );
 	little.run( 30 );
 	assert.equal( little.quality.level, 1 );
+
+} );
+
+test( 'a picture that didn\'t fit in memory isn\'t gone back up to, however smooth it is', () => {
+
+	const p = phone( { drawn: () => 16.7, best: 2, saved: 1 } );
+	assert.equal( p.quality.level, 2 );
+	p.run( 120 );
+	assert.equal( p.quality.level, 2 );
+	const held = phone( { drawn: () => 33.3, bare: () => 33.3, best: 2 } );
+	held.run( 300 );
+	assert.equal( held.quality.level, 2, 'nor in Low Power Mode' );
+
+} );
+
+test( 'out of memory again, two steps further down, for a week', () => {
+
+	const map = new Map(), store = { getItem: k => map.get( k ) ?? null, setItem: ( k, v ) => map.set( k, v ) };
+	let now = 1e12;
+	const floor = createFloor( { store, steps: 6, now: () => now } );
+	assert.equal( floor.get(), 0 );
+	assert.deepEqual( [ floor.lower(), floor.lower(), floor.lower(), floor.lower() ], [ 2, 4, 6, 6 ] );
+	assert.equal( floor.get(), 6 );
+	now += 8 * 86400000;
+	assert.equal( floor.get(), 0, 'a week on, from the top' );
+	const shut = createFloor( { store: { getItem() { throw new Error(); }, setItem() { throw new Error(); } }, steps: 6 } );
+	assert.equal( shut.get(), 0 );
+	assert.equal( shut.lower(), 2, 'nowhere kept' );
+
+} );
+
+test( 'a tablet\'s picture is held to a size, a phone\'s and a computer\'s left as they were', () => {
+
+	const at = ( width, height, device, ratio, most = MOST_PIXELS ) => drawRatio( ratio, { device, width, height, most } );
+	assert.equal( at( 430, 932, 3, 2 ), 2, 'the biggest iPhone' );
+	assert.equal( at( 834, 1194, 2, 1.5 ), 1.5, 'an 11 inch iPad as it starts' );
+	for ( const [ width, height ] of [ [ 834, 1194 ], [ 1024, 1366 ], [ 1366, 1024 ] ] ) assert.ok( width * height * at( width, height, 2, 2 ) ** 2 <= MOST_PIXELS + 1 );
+	assert.equal( at( 1920, 1080, 2, 1.5, Infinity ), 1.5, 'a computer' );
+	assert.equal( at( 1440, 900, 1, 1.5 ), 1 );
 
 } );
