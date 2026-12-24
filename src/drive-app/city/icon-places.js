@@ -74,6 +74,8 @@ export const ICON_PLACES = [
 	{ id: 'pavilion-towers', lat: 40.743952, lon: - 73.844922, far: 150, reach: 16, heading: 0, size: [ 32, 32 ], clear: [ - 16, - 16, 16, 16 ], yard: [ - 17, - 17, 17, 17 ], stand: [ 165, - 62, 0, 0 ], open: 20, flat: true },
 	{ id: 'tennis-stadium', lat: 40.749891, lon: - 73.847044, far: 200, reach: 100, heading: 156, size: [ 162, 162 ], clear: [ - 60, - 60, 60, 60 ], yard: [ - 88, - 88, 88, 88 ], stand: [ - 105, 123, 0, 0 ], open: 30, flat: true },
 	// (The railway's arch over Hell Gate: x along it, from Wards Island to Queens. Its tracks are rail-bridges.js's.)
+	// (Its roads are the map's own.)
+	{ id: 'kosciuszko-bridge', lat: 40.72829, lon: - 73.928206, far: 420, reach: 60, heading: 41.2, size: [ 290, 70 ], clear: [ 0, 0, 0, 0 ], stand: [ - 215, 16, 0, 8 ], open: 20 },
 	{ id: 'hell-gate', lat: 40.78255, lon: - 73.92199, far: 420, reach: 60, heading: 135.1, size: [ 356, 40 ], clear: [ - 178, - 19, 178, 19 ], stand: [ 135, - 299, - 20, 0 ], open: 30 },
 	// (The apartments with the curling steel bands beside the High Line: x is uptown, z toward 10th Avenue.)
 	{ id: 'chevron-house', lat: 40.750958, lon: - 74.00301, far: 90, reach: 40, heading: 28.75, size: [ 62, 56 ], clear: [ [ - 8, - 22, 23, 28 ], [ - 34, - 22, - 4, - 10 ] ], stand: [ 34, 78, 18, 6 ], open: 9 },

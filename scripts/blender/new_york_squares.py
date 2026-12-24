@@ -1,6 +1,7 @@
 """The clock tower on Madison Square (its top and its clocks, on a light shape of the floors under them: scripts/new-york/shapes) and the
 long-columned post office on Eighth Avenue (its front, before the mapped building), Carnegie Hall's two street fronts,
-the firehouse on Varick Street and the court house's temple on Foley Square, for City Drive: new-york.py makes them.
+the firehouse on Varick Street, the court house's temple on Foley Square, and the Kosciuszko Bridge's towers and cables, for City Drive: new-york.py makes
+them.
 Metres, y up, +x uptown, +z to the right of that; from photos anyone may look at.
 """
 import math
@@ -901,3 +902,62 @@ def court_house():
     for s in (-13.0, 13.0):
         flown(k, F(s, y(33.8), -4.0), 11.0, 4.2, 2.4, "stars" if s < 0 else "blue", (0.55, 0.83))
     return k.node("court-house", 8.0, 0.5, 12, broad=True)
+
+
+# ---------------------------------------------------------------- The Kosciuszko Bridge
+
+def kosciuszko_bridge():
+    # Two bridges side by side over Newtown Creek (2017 and 2019), from Brooklyn to Queens: each hangs from a pair of plain blades of concrete, 88 m
+    # high, their heads cut on a slant and nothing between them, by 56 cables. At night the blades change colour. The roads are the
+    # map's own (38 m up): this is what holds them. x along them to Queens, from the towers' feet; z to the right.
+    k = Kit()
+    con, cable, grey = mat("kb_conc", 0xCFCCC2, 0.88), mat("kb_cable", 0xE6E8E8, 0.5, 0.2), mat("kb_grey", 0xA9A79F, 0.9)
+    lit = {"a": mat("kb_blade_beam_a", 0xCFCCC2, 0.85), "b": mat("kb_blade_beam_b", 0xCFCCC2, 0.85)}
+    red, plate = mat("kb_red_beam_w", 0xD8261C, 0.4), mat("kb_plate", 0x6E7478, 0.5, 0.5)
+    U, S0, TOP = 92.0, 14.0, 88.0
+
+    def bend(points):
+        def at(x):
+            u = x + U
+            for (a, p), (b, q) in zip(points, points[1:]):
+                if u <= b:
+                    return mix(p, q, max(0.0, (u - a) / (b - a))) - S0
+            return points[-1][1] - S0
+        return at
+
+    # Where the map's three roads run (two on the bridge to Queens), and how high over the towers' feet.
+    ways = [bend([(-98, 30.6), (0, 31.1), (92, 31.5), (141, 31.0), (203, 26.8)]), bend([(-98, 16.6), (106, 16.5), (161, 14.7), (203, 11.2)]), bend([(-98, -3.1), (0, -3.9), (92, -4.6), (141, -5.2), (196, -6.9), (203, -7.5)])]
+    HALF = 7.2
+    spans = [("a", lambda x: ways[1](x) - HALF, lambda x: ways[0](x) + HALF, 33.0), ("b", lambda x: ways[2](x) - HALF, lambda x: ways[2](x) + HALF, 32.1)]
+    for hue, left, right, road in spans:
+        # The girders under its edges, the beams across between them.
+        stops = [-190 + 10 * i for i in range(30)]
+        for edge in (left, right):
+            k.grid(plate, [[(x, road - 0.75 + v, edge(x) + d) for x in stops] for v, d in ((0, -0.25), (0, 0.25), (-1.9, 0.25), (-1.9, -0.25), (0, -0.25))], angle=30)
+        for x in stops[1:-1]:
+            k.box(plate, (0.5, 1.5, right(x) - left(x)), (x, road - 2.5, (left(x) + right(x)) / 2))
+        for q, edge in ((-1, left), (1, right)):
+            z = edge(0) + q * 1.35
+            # A blade: wide the way the road runs, narrower as it goes up; its head slants up to the creek.
+            cuts = [(-1.0, 4.4, 1.3), (road - 4, 4.0, 1.2), (road + 1, 3.7, 1.08), (70.0, 2.75, 0.98), (TOP - 3.0, 2.45, 0.95)]
+            ring = lambda y_, a, b: [(-a, y_, z - b), (a, y_, z - b), (a, y_, z + b), (-a, y_, z + b)]  # noqa: E731
+            top = [(-2.4, TOP, z - 0.95), (2.4, TOP - 2.6, z - 0.95), (2.4, TOP - 2.6, z + 0.95), (-2.4, TOP, z + 0.95)]
+            rows = [ring(*c) for c in cuts]
+            k.grid(con, rows[:3], True, 20)
+            k.grid(lit[hue], rows[2:] + [top], True, 20)
+            k.poly(con, *top[::-1])
+            k.ball(red, 0.35, (-1.2, TOP + 0.1, z), (1, 1, 1), 6, 4)
+            k.box(grey, (12, 2.2, 5.5), (0, -1.2, z))
+            # Fourteen cables down to the road's edge each way, the farther the higher they start.
+            for i in range(14):
+                h = road + 19 + (TOP - 6 - road - 19) * (i / 13) ** 0.85
+                for far in (-(15 + i * 12.9), 11 + i * 7.1):
+                    side = -1 if far < 0 else 1
+                    k.pipe(cable, [(side * 2.3, h, z - q * 0.5), (far, road - 0.4, edge(far) + q * 0.35)], 0.13, 4, caps=False)
+                    k.box(plate, (0.9, 1.0, 0.35), (far, road - 0.7, edge(far) + q * 0.35))
+        # The last piers, where it lands.
+        for x in (-190, 100):
+            for edge in (left, right):
+                k.box(con, (2.4, road - 2.6 + 6, 2.6), (x, -6, edge(x) + (1.4 if edge is left else -1.4)))
+            k.box(con, (3.0, 2.0, right(x) - left(x)), (x, road - 4.4, (left(x) + right(x)) / 2))
+    return k.node("kosciuszko-bridge", 6.0, 0.5, 10, ground=False)
