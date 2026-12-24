@@ -380,6 +380,13 @@ export const KEYS = [
 		[ '{Z} {X}', null, null, 'loop' ],
 		[ '{Shift}', null, null, 'over a runway: down to land, let go for the last bit' ],
 	] ],
+	[ 'Submarine', [
+		[ '{P}', '{Dive}', '{D-pad up}', 'dive, from the boat (in Vancouver\'s harbour), and back up' ],
+		[ '{Space}', '{UP}', '{A}', 'rise' ],
+		[ '{Shift}', '{DOWN}', '{B}', 'go down' ],
+		[ '{W} {S}', '{GAS} {BRAKE}', '{RT} {LT}', 'ahead, astern' ],
+		[ '{A} {D}', '{Round stick}', '{Left stick}', 'steer' ],
+	] ],
 	[ 'On foot', [
 		[ '{G}', '{Walk}', '{Y}', 'get out, and back in' ],
 		[ '{W} {A} {S} {D}', '{Round stick}', '{Left stick}', 'walk' ],
@@ -567,7 +574,7 @@ export function createKeysCard( { keyOpens = () => true, handbrake = () => false
 
 // driver; card: createKeysCard's; walking(), police(): whether they're on; onRoad( east, north ).
 // update() each frame.
-export function createCoach( { driver, card, walking, police, onRoad } ) {
+export function createCoach( { driver, card, walking, police, onRoad, diving = () => false } ) {
 
 	const $ = id => document.getElementById( id );
 	const kept = storage( () => JSON.parse( localStorage.getItem( KEY ) ) );
@@ -644,7 +651,7 @@ export function createCoach( { driver, card, walking, police, onRoad } ) {
 		const now = performance.now();
 		const dt = Math.min( 0.5, ( now - last ) / 1000 );
 		last = now;
-		const s = sense( dt, { free: free(), walking: walking(), police: police(), onRoad } );
+		const s = sense( dt, { free: free() && ! diving(), walking: walking(), police: police(), onRoad } );
 		if ( card.open && ! s.driving && ! s.walking && $( 'menu' ).hidden ) card.toggle( false );
 		const hint = lessons.update( dt, s );
 		const input = inputNow();

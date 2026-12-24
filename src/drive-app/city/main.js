@@ -9,6 +9,8 @@ import { CITY_FEEL } from '../../drive-feel.js';
 import { createSteerStick } from './steer-stick.js';
 import { drivesOn } from './driving-side.js';
 import { createAfloat } from './afloat.js';
+import { createSubmarine } from './submarine.js';
+import { DIVES } from './sub-rules.js';
 import { backOnStreet, streetLines, streetWay } from './road-help.js';
 import { createMainGame } from './main-game.js';
 import { createGamepad } from './gamepad.js';
@@ -611,7 +613,7 @@ function animals( dt, here, tide ) {
 
 	}
 
-	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on && ! driver.aircraft?.on, night: daytime.state.night, height: renderer.domElement.height } );
+	wildlife.update( dt, { camera, here, driver, tide, afloat: float.on && ! driver.aircraft?.on, night: daytime.state.night, height: renderer.domElement.height, under: submarine.waters } );
 
 }
 
@@ -938,6 +940,7 @@ const chase = startChase( {
 // A hint at a time for somebody new (coach.js). (On the water it's a boat, and off the road is fine.)
 const coach = createCoach( {
 	driver, card: keysCard, walking: () => game.walking, police: () => chase.state.on,
+	diving: () => submarine.on,
 	onRoad: ( e, n ) => ! city || float.on || !! ( driver.airfield.at( e, n )?.paved || ( outskirts?.under( e, n ) ? outskirts.roadsNear( e, n, 4 ) : city.roadsNear?.( e, n, 4 ) ?? true ) ),
 } );
 $( 'police' ).checked = chase.on;
@@ -1668,6 +1671,8 @@ async function openCity( id, { hold = false } = {} ) {
 
 		}
 
+		// (On the water, where there's something under it.)
+		if ( DIVES[ data.id ] && ! data.starts.includes( DIVES[ data.id ].start ) ) data.starts = [ ...data.starts, DIVES[ data.id ].start ];
 		fill( $( 'start' ), data.starts.map( ( s, i ) => [ i, s.name ] ) );
 		$( 'blurb' ).textContent = spec.blurb;
 		showCredit( city.credit = data.credit.replace( '(c)', '©' ).replace( ' | ', ' · ' ) + ( city.farCredit ? ' · Mountains: Copernicus DEM, © DLR e.V. 2010-14, © Airbus DS 2014-18, EU/ESA' : '' ) + ( city.treeCredit && data.id === 'vancouver' ? ' · Street trees: City of Vancouver, Open Government Licence – Vancouver' : '' ) + ( data.woods && data.id !== 'place' ? TREES_CREDIT[ data.region ] ?? '' : '' ) + ( data.moreCredit ?? '' ) + ( data.origin && pipesUnder( ...data.origin ) ? ` · ${ PIPES_CREDIT }` : '' ) + ( city.modelCredit ?? '' ) + ( wonder ? ' · Ground colours: contains modified Copernicus Sentinel data 2025-2026' : '' ) );
@@ -1737,6 +1742,7 @@ async function drive( put = null ) {
 		game.leaveFoot();
 		// (The boat it turns into on the water is kept for the next ride.)
 		float.boat?.mesh.removeFromParent();
+		submarine.reset();
 		float.reset();
 		if ( state.entry ) models.remove( state.entry );
 		// (Its height is a ray down on all of this, which may not have been drawn yet.)
@@ -2208,7 +2214,7 @@ const float = Object.assign( createAfloat(), { boat: null, bob: 0 } );
 function afloat( dt ) {
 
 	const entry = state.entry;
-	if ( ! entry || ! driver.active || ! city?.harbour ) return;
+	if ( ! entry || ! driver.active || ! city?.harbour || submarine.on ) return;
 	float.boat ??= city.harbour.boat();
 	const boat = float.boat;
 	if ( ! boat ) return;
@@ -2240,6 +2246,10 @@ function afloat( dt ) {
 	boat.wake.scale.set( boat.beam * ( 1.6 + fast * 5 ), 1, boat.long * 0.6 + fast * 60 );
 
 }
+
+// Under the sea in it (submarine.js): P, or the Dive button, in the cities whose waters are ready for it.
+const submarine = createSubmarine( { scene, camera, driver, hud, sky, float, city: () => city, loader: models.loader, ready: them => arrivals.ready( them, breath ), small: touch, onDive: () => stats.once( 'city', 'dive' ) } );
+game.dive = () => submarine.toggle();
 
 let placed = false, still = 0;
 function countDriving( dt ) {
@@ -2401,7 +2411,7 @@ renderer.setAnimationLoop( time => {
 
 			// (The sea goes along with the camera, out to the horizon: its waves are drawn by where they are.)
 			guard( 'sea', () => seaMoves( camera, tide, city, outskirts, driver.wind, dt, sky ) );
-			city.sea.visible = ! below.state.eye;
+			city.sea.visible = ! below.state.eye && ! submarine.under;
 
 		}
 
@@ -2411,6 +2421,7 @@ renderer.setAnimationLoop( time => {
 	guard( 'harbour', () => city?.harbour?.update( camera.position, dt, flood.sea ) );
 	guard( 'ferries', () => city?.ferries?.update( dt, flood.sea ) );
 	guard( 'boat', () => afloat( dt ) );
+	guard( 'submarine', () => submarine.before( { tide: flood.sea } ) );
 	guard( 'map', () => showChart( dt ) );
 	guard( 'uncover', () => uncover.update( dt ) );
 	guard( 'pipes', () => { if ( city ) pipes.update( dt ); } );
@@ -2457,11 +2468,13 @@ renderer.setAnimationLoop( time => {
 	guard( 'late tiles', () => city?.lateTiles?.update( camera.position, uncover.range || range ) );
 	guard( 'weather', () => {
 
-		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed ) );
+		weather.shelter( !! ( below.state.eye?.roofed || below.state.zone?.roofed || submarine.under ) );
 		weather.update( dt );
 
 	} );
 	guard( 'light', () => light( dt ) );
+	// (After whatever sets the air's own haze: it's the water's while the camera's in it.)
+	guard( 'under water', () => submarine.after( dt, { day: 1 - daytime.state.night, toSun: facadeSun, tall: renderer.domElement.height, busy: uncover.on || sights.on || pipes.on } ) );
 	guard( 'shine', () => shine.update() );
 	guard( 'car shadows', () => underCars?.update( camera.position, city?.traffic?.cars, city?.models?.parked, outskirts?.parked ) );
 	sky.dome.position.copy( camera.position );
@@ -2514,7 +2527,7 @@ renderer.setAnimationLoop( time => {
 } );
 
 // For the tests, and poking around from the console.
-window.cityDrive = { guard, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
+window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, coach, you, chase, damage, uncover, pipes, sights, workshop, styles, weather, daytime, scene, camera, driver, models, renderer, get city() {
 
 	return city;
 

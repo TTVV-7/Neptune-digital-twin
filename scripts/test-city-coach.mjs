@@ -272,6 +272,6 @@ test( 'the words: short, and with none of another input\'s keys', () => {
 
 	assert.equal( hintText( 'go', 'pad' ), 'Hold {RT} to drive' );
 	assert.equal( hintText( 'stuck', 'keys', 'stuck' ), 'Stuck? {R} puts you back on the road' );
-	assert.deepEqual( KEYS.map( ( [ name ] ) => name ), [ 'Driving', 'In the air', 'Plane', 'On foot', 'Other' ] );
+	assert.deepEqual( KEYS.map( ( [ name ] ) => name ), [ 'Driving', 'In the air', 'Plane', 'Submarine', 'On foot', 'Other' ] );
 
 } );

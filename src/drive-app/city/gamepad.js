@@ -337,7 +337,8 @@ export function createGamepad( { driver, game, card = { open: false } } ) {
 		lb: () => tumbling() || flying() ? 'KeyQ' : game.honk?.(),
 		rb: () => tumbling() || flying() ? 'KeyE' : 'KeyB',
 		ls: () => game.honk?.(),
-		rs: () => driver.toggleCamera(), up: () => driver.toggleCamera(),
+		// (On the water, where it can dive, up on the D-pad does: the right stick's click is the camera too.)
+		rs: () => driver.toggleCamera(), up: () => { if ( ! game.dive?.() ) driver.toggleCamera(); },
 		...chips,
 	};
 	const FOOT = {
