@@ -395,7 +395,7 @@ body.touch #ranks .place {
 	color: #fff;
 }
 
-body.touch:has( :is( #gained, #pipes-card, #haul ):not( [hidden] ) ) #ranks {
+body.touch:has( :is( #gained, #pipes-card, #flood-card, #haul ):not( [hidden] ) ) #ranks {
 	visibility: hidden;
 }
 
