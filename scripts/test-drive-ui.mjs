@@ -269,7 +269,7 @@ describe( 'World Drive, desktop', () => {
 		const panel = page.locator( '#globe-ui .panel' );
 		assert.ok( await panel.isVisible() );
 		assert.match( await panel.locator( '.logo' ).textContent(), /World\s*Drive/ );
-		assert.equal( await panel.locator( '.spots button' ).count(), 12 );
+		assert.equal( await panel.locator( '.spots button' ).count(), SPOTS.length );
 		// Then the cars (the muscle car free, then levels' and the Supporter Pass's, locked), the
 		// construction rides, each locked until its achievement (test-drive-levels-ui.mjs), after what a
 		// new player can drive or earn by level, and the pass's rides (see test-drive-pro-ui.mjs).

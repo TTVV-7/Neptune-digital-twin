@@ -30,9 +30,10 @@ address, and the construction app is unchanged by it.
 2. **Pick a place**, any of these ways:
    - **Search** for a place or an address and press Enter (or **Go**). It only searches when you ask,
      never as you type. Typed coordinates (`46.57, 8.42`, or `46.57° N, 8.42° E`) need no search.
-   - **Start spots**: a dozen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
-     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka Pass, the
-     Grand Canyon, the Arc de Triomphe and the Las Vegas Strip).
+   - **Start spots**: sixteen places worth a drive (Neptune Terminals, the Sea-to-Sky Highway, the Lions
+     Gate, Golden Gate and Sydney Harbour bridges, Times Square, Monaco, Shibuya, the Furka and Stelvio
+     passes, Big Sur, the Nordschleife, Spa, the Grand Canyon, the Arc de Triomphe and the Las Vegas
+     Strip).
    - **Recent**: the last six places you drove (kept in this browser).
    - **Tap the globe** anywhere to drop a pin.
 
