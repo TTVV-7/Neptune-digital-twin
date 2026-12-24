@@ -133,7 +133,7 @@ function cut( polygon, of ) {
 }
 
 const shoreLine = p => p.s;
-const STONE = new Color( 0x9d968a ), WEED = new Color( 0x4b4a3a ), DEEP = new Color( 0x2e302a ), SAND = new Color( 0xd9c594 ), DAMP = new Color( 0x9c8559 ), ROCK = new Color( 0x7d776b ), SLICK = new Color( 0x45433a );
+const STONE = new Color( 0x9d968a ), WEED = new Color( 0x4b4a3a ), DEEP = new Color( 0x2e302a ), GOLDEN = new Color( 0xd9c594 ), GOLDEN_DAMP = new Color( 0x9c8559 ), ROCK = new Color( 0x7d776b ), SLICK = new Color( 0x45433a );
 const jitter = ( x, z, k ) => { const v = Math.sin( x * 12.9898 + z * 78.233 + k * 37.719 ) * 43758.5453; return v - Math.floor( v ); };
 
 /**
@@ -141,10 +141,12 @@ const jitter = ( x, z, k ) => { const v = Math.sin( x * 12.9898 + z * 78.233 + k
  * quay's wall, a beach running down into the water, or rocks.
  * @param mixed( r, c ) is called for buildGround's squares: true when it's done here.
  * @param tint( i ): a point's colour
+ * @param sand: its beaches' colour, where they aren't golden
  * What it returns has a 1 in `walls` for each point of a quay's wall (ground-materials.js lays it in courses of stone).
  */
-export function shoreline( ground, first, tint ) {
+export function shoreline( ground, first, tint, sand = null ) {
 
+	const SAND = sand === null ? GOLDEN : new Color( sand ), DAMP = sand === null ? GOLDEN_DAMP : new Color( sand ).multiplyScalar( 0.45 );
 	const { columns, rows, spacing, west, north, kinds, walled } = ground, heights = walled ? toTheWall( ground ) : ground.heights;
 	const names = ground.kinds_names ?? [ 'land', 'sea', 'green', 'sand', 'lake' ], sea = names.indexOf( 'sea' );
 	const s = seaDistance( ground ), position = [], colour = [], index = [], walls = [];
