@@ -47,10 +47,12 @@ export const ICON_PLACES = [
 	{ id: 'parachute-jump', lat: 40.572978, lon: - 73.984396, far: 170, reach: 12, heading: 7, size: [ 28, 28 ], clear: [ - 6, - 6, 6, 6 ] },
 	// New York (models: scripts/blender/new-york.py).
 	{ id: 'the-met', lat: 40.779104, lon: - 73.962662, far: 170, reach: 60, heading: 118.9, size: [ 30, 305 ], clear: [ 0, 0, 0, 0 ], yard: [ - 1, - 153, 23, 153 ], stand: [ 36, - 62, 0, 6 ], flat: true },
+	{ id: 'plaza-hotel', lat: 40.76446, lon: - 73.974415, far: 260, reach: 48, heading: 28.5, size: [ 66, 90 ], clear: [ 0, 0, 0, 0 ], bare: [ - 13, 35, 9, 44 ], stand: [ - 62, 111, 0, 30 ], open: 10 },
+	{ id: 'st-bartholomews-church', lat: 40.757257, lon: - 73.972968, far: 180, reach: 50, heading: 29.3, size: [ 62, 64 ], clear: [ - 18, - 30, 14, 12 ], stand: [ - 40, - 62, - 2, - 34 ], open: 8 },
 	{ id: 'bryant-fountain', lat: 40.753597, lon: - 73.983233, far: 110, reach: 60, heading: 29, size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ], yard: [ - 7, - 94, 13, - 76 ], flat: [ - 36, - 112, 40, 16 ], stand: [ 3, - 128, 3, - 84 ], open: 7, ride: [ 'carousel', 5, - 41.5, - 39, 0.46 ] },
 	{ id: 'bryant-rink', lat: 40.753597, lon: - 73.983233, far: 110, reach: 60, heading: 29, season: [ 1024, 301 ], size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ], yard: [ - 17, - 74, 29, 11 ], skaters: [ 2.5, - 32, 14.2, 25, 0.35, 44 ] },
 	{ id: 'bryant-tree', lat: 40.753597, lon: - 73.983233, far: 200, reach: 60, heading: 29, season: [ 1124, 106 ], size: [ 60, 40 ], clear: [ 0, 0, 0, 0 ] },
-	{ id: 'wollman-rink', lat: 40.7679, lon: - 73.97445, far: 130, reach: 60, heading: 29, size: [ 60, 60 ], clear: [ 10, - 52, 46, 33 ], yard: [ - 26, - 45, 46, 33 ], flat: 6, stand: [ - 60, 60, 0, 0 ], open: 14 },
+	{ id: 'wollman-rink', lat: 40.7679, lon: - 73.97445, far: 130, reach: 60, heading: 29, size: [ 60, 60 ], clear: [ 10, - 52, 46, 33 ], yard: [ - 26, - 45, 46, 33 ], flat: 6, stand: [ - 38, 40, 4, - 4 ], open: 14 },
 	{ id: 'wollman-ice', lat: 40.7679, lon: - 73.97445, far: 130, reach: 60, heading: 29, season: [ 1018, 322 ], size: [ 60, 60 ], clear: [ 0, 0, 0, 0 ], skaters: [ 3, - 6, 23.4, 32.4, 0.17, 60 ] },
 	{ id: 'maine-monument', lat: 40.768243, lon: - 73.980991, far: 60, reach: 12, heading: 255, size: [ 26, 20 ], clear: [ - 4, - 9, 11, 9 ], yard: 13, flat: true, stand: [ 44.6, - 25.7 ], open: 12 },
 	{ id: 'columbus-circle', lat: 40.76807, lon: - 73.981901, far: 110, reach: 24, heading: 209, size: [ 46, 46 ], clear: [ - 8, - 8, 8, 8 ], yard: 30, flat: true },

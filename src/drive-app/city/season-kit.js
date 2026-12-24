@@ -28,6 +28,8 @@ function goods( m, [ , , hues, how ], W, z0, z1, far ) {
 
 	const hue = k => hues[ ( k * 7 + 3 ) % hues.length ];
 	m.lit( 0.75, () => m.quad( [ - W / 2, 0.95, z0 ], [ W / 2, 0.95, z0 ], [ W / 2, 2.3, z0 ], [ - W / 2, 2.3, z0 ], WARM ) );
+	// (Its ends inside, as warm as its back.)
+	m.lit( 0.6, () => { for ( const s of [ - 1, 1 ] ) { const x = s * ( W / 2 + 0.02 ), p = s > 0 ? z0 : z1 - 0.35, q = s > 0 ? z1 - 0.35 : z0; m.quad( [ x, 0.95, p ], [ x, 0.95, q ], [ x, 2.3, q ], [ x, 2.3, p ], WARM ); } } );
 	const count = far ? 5 : 9;
 	m.lit( 0.35, () => {
 
@@ -46,6 +48,8 @@ function goods( m, [ , , hues, how ], W, z0, z1, far ) {
 
 		}
 
+		// (And hung on the walls at its ends, which is what's seen of it driving by.)
+		if ( ! far ) for ( const s of [ - 1, 1 ] ) for ( let i = 0; i < 9; i ++ ) m.box( s * ( W / 2 - 0.05 ), 1.24 + Math.floor( i / 3 ) * 0.38, z0 + 0.62 + ( i % 3 ) * 0.42, 0.08, how === 'cloth' ? 0.32 : 0.24, how === 'jars' ? 0.2 : 0.3, hue( i + ( s > 0 ? 4 : 0 ) ), s > 0 ? 'xYZ' : 'XYZ' );
 		if ( ! far ) for ( let i = 0; i < 8; i ++ ) m.box( ( ( i + 0.5 ) / 8 - 0.5 ) * ( W - 0.4 ), 1.07, z1 - 0.18, 0.2, 0.12 + ( i % 3 ) * 0.05, 0.2, hue( i * 3 + 1 ), 'xXYZ' );
 
 	} );
