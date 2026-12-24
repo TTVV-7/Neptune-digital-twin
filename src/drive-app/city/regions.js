@@ -618,8 +618,8 @@ for ( const [ name, like, own ] of [
 	[ 'verona', 'italy', { bank: 6.5, even: 60, clearance: 8, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'stucco_apartments', 'brick_red' ], mid: [ 'roma_grand', 'roma', 'roma_grand', 'stucco_apartments' ], accents: [ '#4f6a52', '#3f5a48', '#5f6f5e', '#4c5f50', '#6b5a47', '#6d7b70' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#e0b684', '#d9a07c', '#e9cda0', '#d28f6e', '#e6c7a8', '#dcb27a', '#efe0c4', '#d8a58c', '#e3c08e' ], roma_grand: [ '#e6d2b0', '#dfb794', '#ead9be', '#d9ad84', '#e3c7a6', '#efe4cd' ], brick_red: [ '#b5785a', '#a96a50', '#bd8464' ] } } ],
 	// Bologna, la rossa: brick and plaster in every red and orange there is under low tiled roofs, green and brown shutters; its canals run under the streets.
-	[ 'bologna', 'italy', { even: 60, typical: 16, low: [ 'roma', 'roma_grand', 'roma', 'brick_red', 'roma', 'stucco_apartments' ], mid: [ 'roma_grand', 'roma', 'roma_grand', 'brick_red' ], accents: [ '#5a4638', '#4f6048', '#6b5040', '#59694f', '#7a4f3a', '#48584a' ],
-		paint: { ...REGIONS.italy.paint, roma: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma_grand: [ '#cc7a52', '#d99463', '#c4644a', '#e0b27e', '#d5a27a', '#b9583f' ], stucco_apartments: [ '#dca873', '#cf8a62', '#e3c39a', '#c97a58' ], brick_red: [ '#a65b41', '#b0664a', '#9c5440' ] } } ],
+	[ 'bologna', 'italy', { even: 60, typical: 16, fronts: [ 'roma', 'roma_grand', 'portici' ], also: [ 'roma_trim', 'ldn_trim' ], low: [ 'portici', 'portici', 'roma', 'portici', 'brick_red', 'portici', 'roma_grand' ], mid: [ 'portici', 'roma_grand', 'portici', 'roma', 'brick_red' ], accents: [ '#5a4638', '#4f6048', '#6b5040', '#59694f', '#7a4f3a', '#48584a' ],
+		paint: { ...REGIONS.italy.paint, portici: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma: [ '#cf7f52', '#c96a48', '#dc9a5e', '#e2b071', '#bf5a42', '#d98e63', '#e6c08a', '#c87650', '#d6a27a' ], roma_grand: [ '#cc7a52', '#d99463', '#c4644a', '#e0b27e', '#d5a27a', '#b9583f' ], stucco_apartments: [ '#dca873', '#cf8a62', '#e3c39a', '#c97a58' ], brick_red: [ '#a65b41', '#b0664a', '#9c5440' ] } } ],
 	// Siena: brick from top to bottom, tall and close together, plaster the colour of its own earth between, green shutters, low tile roofs.
 	[ 'siena', 'italy', { even: 60, typical: 15, low: [ 'roma', 'roma_grand', 'roma', 'roma', 'roma_grand' ], mid: [ 'roma_grand', 'roma', 'roma_grand' ], brick: [ 'roma', 'roma_grand' ], shop: [ 'roma', 'roma_grand' ], accents: [ '#4f6048', '#5a4638', '#59694f', '#4c5f50', '#6b5040' ],
 		paint: { ...REGIONS.italy.paint, roma: [ '#b9795a', '#b06a4c', '#cfa577', '#bd8060', '#d3ae7e', '#a9674a', '#c48a68' ], roma_grand: [ '#b67656', '#c99a72', '#ab6c4e', '#cda67c' ], stucco_apartments: [ '#d2a878', '#c08a62' ], brick_red: [ '#a4674a', '#ab6f50', '#98593f', '#b07a5a' ] } } ],
@@ -632,6 +632,10 @@ for ( const [ name, like, own ] of [
 	// Bucharest: the plaster palaces of its Paris years in cream and grey, balconies and tin roofs, and the pale slabs of the boulevards after them.
 	[ 'bucharest', 'east', { square: 1600, even: 60, typical: 17, short: true, low: [ 'wien', 'haussmann', 'wien', 'stucco_apartments', 'wien' ], mid: [ 'slabs', 'wien', 'haussmann', 'slabs', 'stucco_apartments' ], shop: [ 'wien', 'haussmann', 'shopfront' ], stone: [ 'haussmann', 'wien' ],
 		paint: { ...REGIONS.east.paint, wien: [ '#e9dfc8', '#dccfb2', '#e3d3ae', '#d6cdbc', '#e8d6b8', '#d9c4a8', '#efe6d3' ], haussmann: [ '#e0d6c2', '#d8ccb4', '#e6dcc6', '#d3c8b6' ], stucco_apartments: [ '#e2d8c4', '#d9cbb0', '#d2ccc0', '#e6d2b0' ], slabs: [ '#d9d2c4', '#cfc8ba', '#dcd0b8', '#d2cec4' ] } } ],
+	// Bern: grey-green sandstone houses standing on arches over the sidewalk from one end of the old town to the other, brown tiles far out over the street.
+	[ 'bern', 'central', { bank: 3, even: 60, clearance: 6, typical: 17, houses: 10, eaves: 1.25, low: [ 'lauben', 'lauben', 'lauben', 'shuttered', 'lauben' ], mid: [ 'wien', 'stucco_apartments', 'shuttered', 'slabs', 'glass_banded' ], shop: [ 'lauben' ], stone: [ 'lauben', 'haussmann' ],
+		also: [ 'roma_trim', 'ldn_trim' ], fronts: [ 'wien', 'lauben' ], roof: { house: [ 10, 'gabled', 1.1, [ '#7f4d3c', '#74473a', '#8c5846', '#6a4438' ] ], low: [ 10, 'skirt', 1.15, [ '#7f4d3c', '#74473a', '#8c5846', '#6a4438', '#96604a' ] ], mid: [ 7, 'skirt', 0.9, [ '#74473a', '#7f4d3c', ...SLATE ] ] },
+		paint: { ...REGIONS.central.paint, lauben: [ '#b9b7a2', '#c3bfa8', '#b3b19c', '#cbc5ad', '#aeb0a0', '#c9c2b0', '#bdb79e' ], shuttered: [ '#d9d2bc', '#c9c4ae', '#e3dcc8', '#d5c8ac' ], wien: [ '#d3ccb6', '#c5c0aa', '#ddd2b8', '#cfc7b4' ] } } ],
 	// Zagreb: the lower town's plaster fronts of Austria's last years in butter yellow, cream, rose and pale green, low houses with tall tile roofs on the two hills.
 	[ 'zagreb', 'central', { even: 60, typical: 16, houses: 9, low: [ 'wien', 'shuttered', 'wien', 'stucco_apartments', 'wien' ], mid: [ 'wien', 'stucco_apartments', 'wien', 'slabs', 'glass_banded' ], shop: [ 'wien', 'shopfront', 'wien' ], stone: [ 'wien', 'haussmann' ],
 		roof: { house: [ 10, 'gabled', 1, [ '#a4553c', '#95492f', '#b0644a', '#8a4631' ] ], low: [ 10, 'skirt', 1, [ '#a4553c', '#95492f', '#b0644a', '#8a4631', '#9c5a44' ] ], mid: [ 7, 'skirt', 0.9, [ '#95492f', '#a4553c', '#8a4631', ...SLATE ] ] },
@@ -731,6 +735,7 @@ const CITIES = [
 	[ 'bucharest', [ [ 44.440, 26.095, 10 ] ] ],
 	[ 'sofia', [ [ 42.697, 23.325, 8 ] ] ],
 	[ 'zagreb', [ [ 45.810, 15.975, 9 ] ] ],
+	[ 'bern', [ [ 46.9480, 7.4470, 6 ] ] ],
 	[ 'turin', [ [ 45.070, 7.690, 9 ] ] ],
 	[ 'siena', [ [ 43.3185, 11.331, 4 ] ] ],
 	[ 'salzburg', [ [ 47.8, 13.045, 6 ] ] ],
@@ -986,7 +991,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|siena|turin|bucharest|sofia|zagreb|bern|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
