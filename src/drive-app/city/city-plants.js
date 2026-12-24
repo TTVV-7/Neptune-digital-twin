@@ -30,7 +30,7 @@ const PLACES = [
 	[ 'miami', 25.79, - 80.2, 40, { swap: { oak: 'liveoak', maple: [ [ 'ficus', 0.5 ], [ 'flame', 0.35 ], [ 'lapacho', 0.15 ] ], umbrella: 'flame' }, bushes: FLOWERY } ],
 	// (Glossy sea almonds by the beach, great figs, ipes in yellow and pink.)
 	[ 'rio', - 22.95, - 43.25, 35, { swap: { oak: [ [ 'fig', 0.4 ], [ 'ficus', 0.25 ], [ 'ipe', 0.15 ], [ 'flame', 0.2 ] ], maple: 'ficus', jacaranda: [ [ 'jacaranda', 0.5 ], [ 'lapacho', 0.5 ] ] }, bushes: FLOWERY } ],
-	[ 'sao paulo', - 23.56, - 46.65, 35, { street: [ [ 'ficus', 0.3 ], [ 'shower', 0.16 ], [ 'ipe', 0.14 ], [ 'lapacho', 0.16 ], [ 'jacaranda', 0.1 ], [ 'royal', 0.14 ] ], park: [ [ 'fig', 0.36 ], [ 'gum', 0.16 ], [ 'ipe', 0.12 ], [ 'lapacho', 0.14 ], [ 'royal', 0.12 ], [ 'jacaranda', 0.1 ] ], forest: [ [ 'fig', 0.4 ], [ 'ficus', 0.4 ], [ 'gum', 0.2 ] ], bushes: FLOWERY } ],
+	[ 'sao paulo', - 23.56, - 46.65, 35, { street: [ [ 'ficus', 0.3 ], [ 'shower', 0.16 ], [ 'ipe', 0.14 ], [ 'lapacho', 0.16 ], [ 'jacaranda', 0.1 ], [ 'royal', 0.14 ] ], park: [ [ 'fig', 0.36 ], [ 'gum', 0.16 ], [ 'ipe', 0.12 ], [ 'lapacho', 0.14 ], [ 'royal', 0.12 ], [ 'jacaranda', 0.1 ] ], forest: [ [ 'fig', 0.4 ], [ 'ficus', 0.4 ], [ 'gum', 0.2 ] ], bushes: FLOWERY, swap: { oak: 'raintree', maple: 'ficus', cherry: 'lapacho' } } ],
 	[ 'toronto', 43.66, - 79.39, 40, { bushes: [ [ 'shrub', 0.7 ], [ 'hydrangea', 0.3 ] ] } ],
 	// (Ash trees and clipped figs under the jacarandas, date palms down the old avenues, agaves and bougainvillea.)
 	[ 'mexico city', 19.4, - 99.17, 30, { swap: { olive: 'ficus', palm: 'date', oak: [ [ 'oak', 0.6 ], [ 'ficus', 0.4 ] ] }, bushes: [ [ 'shrub', 0.4 ], [ 'agave', 0.3 ], [ 'bougainvillea', 0.3 ] ] } ],
