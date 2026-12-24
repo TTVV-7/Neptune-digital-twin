@@ -355,7 +355,7 @@ export const ICON_PLACES = [
 	{ id: 'estela-de-luz', lat: 19.422941, lon: - 99.175853, reach: 16, heading: 63, size: [ 20, 30 ], clear: [ - 10, - 15, 10, 15 ], stand: [ 401, - 12, 0, 0 ], open: 13 },
 	// Cape Town (models: scripts/blender/cape-town.py).
 	{ id: 'city-hall-cape-town', lat: - 33.925396, lon: 18.42374, reach: 50, heading: 41.25, size: [ 55, 88 ], clear: [ - 28, - 44, 28, 44 ], stand: [ 134, 33 ], open: 16 },
-	{ id: 'castle-of-good-hope', lat: - 33.925835, lon: 18.427833, reach: 130, heading: 328, size: [ 232, 223 ], clear: [ - 116, - 112, 116, 112 ], flat: true, stand: [ 150, - 50, 70, - 20 ], open: 16 },
+	{ id: 'castle-of-good-hope', lat: - 33.925835, lon: 18.427833, reach: 130, heading: 328, size: [ 232, 223 ], clear: [ - 116, - 112, 116, 112 ], flat: true, stand: [ 138, - 41, 72, - 25 ], open: 16 },
 	{ id: 'clock-tower-cape-town', lat: - 33.906479, lon: 18.422162, reach: 9, heading: 331, size: [ 10, 10 ], clear: [ - 7, - 7, 7, 7 ], stand: [ 45, - 48 ], open: 16 },
 	{ id: 'zeitz-mocaa', lat: - 33.908412, lon: 18.423004, reach: 40, heading: 353, size: [ 37, 62 ], clear: [ - 18, - 31, 18, 31 ], stand: [ 74, 202 ], open: 16 },
 	{ id: 'green-point-lighthouse', lat: - 33.901424, lon: 18.399919, reach: 16, heading: 323.75, size: [ 21, 9 ], clear: [ - 10, - 4, 10, 4 ], stand: [ 63, - 9 ], open: 16 },
@@ -366,7 +366,7 @@ export const ICON_PLACES = [
 	{ id: 'groote-kerk', lat: - 33.924747, lon: 18.420944, reach: 30, heading: 39, size: [ 35, 45 ], clear: [ - 18, - 22, 18, 22 ], stand: [ - 42, 75 ], open: 16 },
 	{ id: 'civic-centre-cape-town', lat: - 33.921208, lon: 18.429671, reach: 95, heading: 40, size: [ 183, 28 ], clear: [ - 92, - 14, 92, 14 ], stand: [ 14, 249 ], open: 16 },
 	{ id: 'portside-tower', lat: - 33.916783, lon: 18.422142, reach: 55, heading: 42, size: [ 84, 73 ], clear: [ - 42, - 36, 42, 36 ], stand: [ 162, 400 ], open: 16 },
-	{ id: 'mount-nelson', lat: - 33.931782, lon: 18.411395, reach: 90, heading: 37.25, size: [ 65, 170 ], clear: [ - 32, - 85, 32, 85 ], stand: [ 75, - 25 ], open: 16 },
+	{ id: 'mount-nelson', lat: - 33.931782, lon: 18.411395, reach: 90, heading: 37.25, size: [ 65, 170 ], clear: [ - 32, - 85, 32, 85 ], stand: [ 72, - 34 ], open: 16 },
 	{ id: 'good-hope-centre', lat: - 33.926679, lon: 18.431438, reach: 85, heading: 4, size: [ 79, 144 ], clear: [ - 40, - 72, 40, 72 ], stand: [ 68, - 74 ], open: 16 },
 	{ id: 'table-mountain-station', lat: - 33.957384, lon: 18.402961, reach: 20, heading: 180, size: [ 29, 16 ], clear: [ - 15, - 9, 15, 9 ], stand: [ 70, 45, - 60, 0 ], open: 16 },
 	{ id: 'table-mountain-lower-station', lat: - 33.948388, lon: 18.40321, reach: 25, heading: 0, size: [ 24, 39 ], clear: [ - 12, - 20, 12, 20 ], stand: [ - 42, 104 ], open: 16 },

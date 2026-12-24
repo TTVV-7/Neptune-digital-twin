@@ -111,7 +111,7 @@ RAMPARTS = [(71, -35), (79, -2), (93, -6), (116, 23), (112, 29), (78, 37), (70, 
 def castle():
     # The Castle of Good Hope, 1679: a star of five bastions in dark stone, low yellow ranges round its courts, a bell over its gate.
     k = Kit()
-    rock = [tone("cg_rock%d" % i, c, 0.95) for i, c in enumerate((0x7D7264, 0x6F6558, 0x8B7F6E))]
+    rock = [tone("cg_rock%d" % i, c, 0.95) for i, c in enumerate((0x7D7264, 0x756B5D, 0x857968))]
     cap, turf, yard, lawn = tone("cg_cap", 0x9A8D78), tone("cg_turf", 0x7E8C54), tone("cg_yard", 0xB5A892), tone("cg_lawn", 0x6D9A48)
     wall, trim, green, roof = tone("cg_yellow", 0xE3B95A), tone("cg_trim", 0xF1DDA8), tone("cg_green", 0x2F5A40), tone("cg_roof", 0x8A7F72)
     pts = ccw(RAMPARTS)
@@ -121,11 +121,11 @@ def castle():
     n = len(pts)
     for i in range(n):
         a, b, c, d = foot[i], foot[(i + 1) % n], top[(i + 1) % n], top[i]
-        m = max(1, round(math.dist(a, b) / 9))
+        m = max(1, round(math.dist(a, b) / 5))
         for j in range(m):
-            for r in range(3):
+            for r in range(4):
                 q = lambda u, v, a=a, b=b, c=c, d=d: (mix(mix(a[0], b[0], u), mix(d[0], c[0], u), v), -0.4 + v * (H + 0.4), mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v))  # noqa: E731
-                k.poly(rock[rnd.randrange(3)], q(j / m, r / 3), q((j + 1) / m, r / 3), q((j + 1) / m, (r + 1) / 3), q(j / m, (r + 1) / 3))
+                k.poly(rock[rnd.randrange(3)], q(j / m, r / 4), q((j + 1) / m, r / 4), q((j + 1) / m, (r + 1) / 4), q(j / m, (r + 1) / 4))
     lip, back = out_of(pts, 0.25), out_of(pts, -1.0)
     k.grid(cap, [[(x, y, z) for x, z in r] for r, y in ((pts, H - 0.3), (lip, H - 0.3), (lip, H + 0.1), (pts, H + 0.1), (pts, H + 1.3), (back, H + 1.3), (back, H))], True, 20)
     # The walk behind the parapet: over the whole star, but for its courts.
@@ -194,7 +194,7 @@ def castle():
     k.box(trim, (9.2, 0.5, 3.6), (0, 6.4, 1.8), K)
     rail(k, green, K, -4.2, 4.2, 2.4, 1.0, 3.3, 0.6)
     # The gate: pale pillars and a pediment in the dark wall, a bell tower over it.
-    P = facing(71.5, -25, 0.971, -0.237)
+    P = facing(75.2, -25.9, 0.971, -0.237)
     k.box(wall, (13, 10.6, 9), (0, 0, -4.2), P)
     for e in (-1, 1):
         for q in (3.0, 4.6):
