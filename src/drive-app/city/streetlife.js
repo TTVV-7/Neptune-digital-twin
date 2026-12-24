@@ -4,15 +4,16 @@ import { paintedMaterial } from './bushes.js';
 import { buildCanopies } from './canopies.js';
 import { Copies } from './district.js';
 import { BLUE, GREEN, buildCornerNames } from './corner-names.js';
-import { crossingOf, nameWriter } from './corner-rules.js';
+import { crossingOf, nameWriter, namesOf } from './corner-rules.js';
 import { CABINETS, NAME_SIGNS, bladesFit, kerbKit, nameSpot } from './kerb-kit.js';
-import { hasKerb, hasThings } from './new-york-plan.js';
+import { hasKerb, hasThings, streetNames } from './new-york-plan.js';
 import { paint } from './models.js';
 import { planPlazas, plazaKit } from './plazas.js';
 import { asian, eastern, indian } from './regions.js';
 import { box, bush, drum, part } from './rooftops.js';
 import { characterOf } from './street-character.js';
 import { regionOf } from './shop-fronts.js';
+import { kerbside as lowLights } from './signals.js';
 import { smashing } from './smash.js';
 import { furnish, streetKit } from './street-things.js';
 import { buildTrolleyWires } from './trolley-wires.js';
@@ -376,8 +377,9 @@ export function buildStreetLife( city, models, at, { nearestStreet, nearestRoad,
 
 	const squares = [];
 	for ( const list of Object.values( copies ) ) list.build( group, squares, false, LIFE_TO );
-	// (New York's lights have names of their own on them: new-york-kerb.js.)
-	const names = named ? buildCornerNames( city, { posts: corners, signals: regionOf( city.origin ) === 'us' && ! hasKerb( city ) ? signals : [], isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
+	// (New York's are written its own way: 'W 46 St'. Green in North America, blue everywhere else.)
+	const york = hasKerb( city ), perch = york ? 'york' : city.region === 'tokyo' ? 'tokyo' : lowLights( city ) ? 'post' : 'arm';
+	const names = namesOf( city ) ? buildCornerNames( city, { posts: named ? corners : [], signals, perch, hex: regionOf( city.origin ) === 'us' ? GREEN : BLUE, ...york && { written: streetNames( city ) }, isDown: ( e, n ) => !! smash?.isDown( e, n ) } ) : null;
 	if ( names ) group.add( names.mesh ), count.names = names.count;
 	const own = characterOf( city );
 	if ( own ) {
