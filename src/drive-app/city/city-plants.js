@@ -83,6 +83,12 @@ function climate( lat, lon, { name } ) {
 
 	}
 
+	// (Arizona, New Mexico and Sonora, too green on the map to be taken for the desert they are.)
+	if ( ( name === 'Dry subtropics' || name === 'Dry-summer coast' ) && lat > 26 && lat < 36.6 && lon > - 116.5 && lon < - 104 ) return {
+		street: [ [ 'palm', 0.34 ], [ 'olive', 0.4 ], [ 'date', 0.1 ], [ 'myrtle', 0.16 ] ], park: [ [ 'olive', 0.5 ], [ 'palm', 0.24 ], [ 'oak', 0.14 ], [ 'cactus', 0.12 ] ], forest: [ [ 'pine', 0.5 ], [ 'olive', 0.5 ] ], sand: null,
+		bushes: [ [ 'agave', 0.4 ], [ 'shrub', 0.35 ], [ 'oleander', 0.25 ] ], brush: [ [ 'shrub', 0.4 ], [ 'sage', 0.35 ], [ 'agave', 0.25 ] ],
+		...( lat < 34.8 && lon > - 115 && lon < - 109.3 ? { wild: Object.fromEntries( [ [ 'meadow', 1500 ], [ 'scrub', 1300 ], [ 'bare', 3200 ] ].map( ( [ ground, tree ] ) => [ ground, { tree, mix: [ [ 'cactus', 0.66 ], [ 'olive', 0.34 ] ] } ] ) ) } : {} ),
+	};
 	if ( name === 'Dry subtropics' ) {
 
 		if ( west ) return { street: [ [ 'palm', 0.46 ], [ 'jacaranda', 0.18 ], [ 'ficus', 0.18 ], [ 'magnolia', 0.08 ], [ 'myrtle', 0.1 ] ], park: [ [ 'palm', 0.24 ], [ 'gum', 0.22 ], [ 'oak', 0.2 ], [ 'jacaranda', 0.16 ], [ 'fig', 0.18 ] ], forest: [ [ 'oak', 0.6 ], [ 'gum', 0.4 ] ], bushes: [ [ 'shrub', 0.35 ], [ 'bougainvillea', 0.3 ], [ 'agave', 0.15 ], [ 'oleander', 0.2 ] ], brush: [ [ 'shrub', 0.6 ], [ 'sage', 0.4 ] ] };
