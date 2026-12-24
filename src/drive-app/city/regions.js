@@ -680,6 +680,9 @@ for ( const [ name, like, own ] of [
 		paint: { '*': [ '#e3b04e', '#f1ede2', '#dca35f', '#e2b3a0', '#d5e2d2', '#efe2c0', '#c9d8dc', '#f3efe6', '#e0bd7a' ] }, accents: [ '#5a3a26', '#6b4128', '#2f5a42', '#4a3a2e', '#7a3a2a' ],
 		roof: { house: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], low: [ 12, 'gabled', 0.75, [ '#57504a', '#4b4540', '#66625e', '#5f5750', '#73777a' ] ], mid: [ 9, 'gabled', 0.7, [ '#57504a', '#4b4540', '#66625e' ] ] } } ],
 	// Lyon: tall plain houses of five and six floors in cream, ochre and rose, rows of high windows, low roofs of round red tiles; quays along two rivers.
+	// Marseille: cream and ochre fronts with louvred shutters, tall stone blocks of the 1860s along the two great streets, all under pale tiles; white rock behind. ( Its blocks round the Old Port were built again in honey stone after the war. )
+	[ 'marseille', 'riviera', { bank: 2, even: 55, lows: 0.5, clearance: 6, typical: 17, houses: 11, low: [ 'shuttered', 'stucco_apartments', 'shuttered', 'roma_grand', 'shuttered', 'haussmann' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'tower_white', 'roma_grand' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments', 'roma' ],
+		paint: { ...REGIONS.riviera.paint, shuttered: [ '#efe1c5', '#ecd3a4', '#e8c79a', '#f2e8d4', '#e6bd97', '#eedcc0', '#dfb18c', '#f0e2b8', '#e9cdb0' ], stucco_apartments: [ '#f1e6d1', '#eadbbd', '#e8cfa9', '#efe0c8', '#e4c4a4' ], roma_grand: [ '#ecdcbc', '#e6cba2', '#f0e5d0' ], haussmann: [ '#e8dabb', '#e2d1ac', '#ece2cc', '#dccaa4' ], tower_white: [ '#f2ece0', '#eaddc6', '#e4d3b5' ] } } ],
 	[ 'lyon', 'riviera', { bank: 5, even: 60, lows: 0.6, clearance: 5.5, typical: 18, houses: 14, terraces: false, low: [ 'shuttered', 'stucco_apartments', 'roma_grand', 'shuttered', 'haussmann', 'shuttered' ], mid: [ 'haussmann', 'shuttered', 'stucco_apartments', 'roma_grand', 'haussmann' ], shop: [ 'shuttered', 'stucco_apartments', 'haussmann' ], house: [ 'shuttered', 'stucco_apartments' ], brick: [ 'shuttered' ],
 		paint: { ...REGIONS.riviera.paint, shuttered: [ '#ecdcb9', '#e3bd8f', '#d99f7e', '#f0e4cb', '#e6c9a0', '#d8ab8c', '#e9d3ae', '#cf9674', '#efe0c4' ], stucco_apartments: [ '#efe3cb', '#e4cba4', '#ddb294', '#ead9b8', '#e8c79c' ], roma_grand: [ '#eadabb', '#e1bf95', '#d9a784', '#eee2ca' ], haussmann: [ '#e6dac2', '#ddcdaf', '#ebe1cd', '#d9c8a9' ] },
 		accents: [ '#8d9a94', '#a9aca3', '#6f7f7a', '#7b6a58', '#8a9aa3', '#a88a6c', '#5f6f6a' ] } ],
@@ -823,7 +826,7 @@ const CITIES = [
 	[ 'tallinn', [ [ 59.4375, 24.745, 5 ] ] ],
 	[ 'riga', [ [ 56.9500, 24.1100, 8 ] ] ],
 	[ 'strasbourg', [ [ 48.5820, 7.7480, 6 ] ] ],
-	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ],
+	[ 'colmar', [ [ 48.0765, 7.3580, 4 ] ] ], [ 'hallstatt', [ [ 47.5626, 13.6493, 4 ] ] ], [ 'lyon', [ [ 45.7600, 4.8350, 9 ] ] ], [ 'marseille', [ [ 43.2960, 5.3850, 9 ] ] ],
 	[ 'frankfurt', [ [ 50.1120, 8.6720, 8 ] ] ],
 	[ 'helsinki', [ [ 60.172, 24.94, 8 ] ] ],
 	[ 'oslo', [ [ 59.915, 10.745, 8 ] ] ],
@@ -1074,7 +1077,7 @@ export function pullIn( ring, by ) {
 }
 
 // Europe's own, whose cars and roofs aren't America's (models.js, traffic.js, rooftops.js).
-const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
+const EUROPE = /^(paris|france|london|britain|northsea|central|alps|nordic|east|med|rome|aegean|iberia|italy|milan|turkey|riviera|amsterdam|prague|budapest|vienna|berlin|florence|venice|cologne|munich|hamburg|brussels|copenhagen|stockholm|edinburgh|dublin|krakow|warsaw|porto|seville|pisa|verona|bologna|naples|dresden|tallinn|riga|strasbourg|colmar|hallstatt|lyon|marseille|siena|turin|bucharest|sofia|zagreb|bern|zurich|gdansk|york|bath|carcassonne|avignon|rothenburg|valletta|mostar|granada|frankfurt|helsinki|oslo|reykjavik|valencia|oxford|liverpool|salzburg|lucerne|flanders|dalmatia|cyclades|moscow|petersburg)$/;
 // Where nobody drives: no traffic, nothing parked, no meters or bollards.
 export const carless = region => !! REGIONS[ region ]?.carless;
 /** One of India's: the country's own look, or one of its cities'. */
