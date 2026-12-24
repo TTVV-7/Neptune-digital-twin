@@ -323,10 +323,11 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 	for ( let i = 0; i < n; i ++ ) { const more = ease( round[ i ], 0.3, 0.5 ); town[ i ] = Math.max( town[ i ], more ); lived[ i ] = Math.max( lived[ i ], ease( round[ i ], 0.1, 0.25 ) ); }
 
 	// (And the stone round the landmarks that stand in the middle of a square: the Arc de Triomphe's island.)
+	const stone = new Uint8Array( n );
 	for ( const { id, at: [ e, y ], heading = 0 } of landmarks ) if ( PAVED_ROUND[ id ] ) {
 
 		const [ reach, x = 0, z = 0 ] = [ PAVED_ROUND[ id ] ].flat(), a = heading * Math.PI / 180, e0 = e + x * Math.sin( a ) + z * Math.cos( a ), n0 = y + x * Math.cos( a ) - z * Math.sin( a );
-		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = 1;
+		for ( let i = 0; i < n; i ++ ) if ( Math.hypot( west + ( i % columns ) * spacing - e0, north - Math.floor( i / columns ) * spacing - n0 ) < reach ) town[ i ] = lived[ i ] = stone[ i ] = 1;
 
 	}
 
@@ -339,10 +340,10 @@ export function builtUp( ground, buildings, landmarks = [], gardens = null, hard
 
 	}
 
-	if ( ! gardens ) return { town, lived, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
+	if ( ! gardens ) return { town, lived, stone, paving: verges( town, ground, roads, landmarks ), ...samplerOf( ground ) };
 	// (Behind a row of houses, and round the flats of an estate, it's gardens and lawns; by shops, offices and works, paved.)
 	const [ near, by, all ] = [ homes, flats, whole ].map( list => average( list, 25 ) ), paving = town.map( ( v, i ) => all[ i ] > 0 ? v * ( 1 - ease( ( near[ i ] + by[ i ] * ( 1 - ease( cover[ i ], 0.24, 0.36 ) ) ) / all[ i ], 0.5, 0.8 ) ) : v );
-	return { town, lived, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
+	return { town, lived, stone, paving: verges( paving, ground, roads, landmarks ), ...samplerOf( ground ) };
 
 }
 
@@ -425,9 +426,9 @@ export function groundLook( ground, names, roads, built, gravel = false ) {
 	const kindsMade = gravel ? { ...MADE, ...GRAVEL } : MADE, made = names.map( name => kindsMade[ name ] ?? kindsMade.land );
 	for ( let i = 0; i < n; i ++ ) {
 
-		const m = made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
-		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on.)
-		const open = name === 'land' ? 1 - built.paving[ i ] : 1;
+		const m = names[ kinds[ i ] ] === 'bare' && built.stone?.[ i ] ? kindsMade.land : made[ kinds[ i ] ] ?? kindsMade.land, name = names[ kinds[ i ] ];
+		// (Paved: plain land in a town, the bits nobody's drawn a park or a garden on. And what a satellite took for bare earth in a landmark's square is its stone.)
+		const open = name === 'land' || name === 'bare' && built.stone?.[ i ] ? 1 - built.paving[ i ] : 1;
 		for ( let k = 0; k < 4; k ++ ) splat[ i * 4 + k ] = m[ k ] * open;
 		lay[ i * 3 ] = 1;
 		lay[ i * 3 + 2 ] = m[ 4 ];
