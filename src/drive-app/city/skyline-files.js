@@ -91,6 +91,18 @@ export function blocksWithin( blocks, { dx, dy, side }, east = 0, north = 0 ) {
 
 }
 
+// A file's blocks, read: { bytes, blocks }.
+export async function readBlocks( file, fetcher = fetchAgain ) {
+
+	const res = await fetcher( `/${ file }` );
+	if ( ! res.ok || /html/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) throw new Error( `no skyline file (${ res.status })` );
+	const packed = await res.arrayBuffer();
+	// (Some servers say it's gzip, and the browser has opened it already.)
+	const [ a, b ] = new Uint8Array( packed, 0, 2 ), shut = a === 0x1f && b === 0x8b;
+	return { bytes: packed.byteLength, blocks: unpackSkyline( shut ? await new Response( new Blob( [ packed ] ).stream().pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer() : packed ) };
+
+}
+
 /**
  * Where a drive at ( lat0, lon0 ) has its far blocks from: an ask( { dx, dy, side } ) => { blocks, bytes }, as
  * createSkyline takes, or null when there's no file near it.
@@ -101,16 +113,7 @@ export function readySkyline( { lat0, lon0, small }, { fetcher = fetchAgain, aga
 	if ( ! found || typeof DecompressionStream === 'undefined' ) return null;
 	// (Asked for once, at the first square. One that fails is asked for again, a while later.)
 	let file = null, failed = - Infinity;
-	const load = async () => {
-
-		const res = await fetcher( `/${ skylineFile( found.spot.id, small ) }` );
-		if ( ! res.ok || /html/.test( res.headers.get( 'Content-Type' ) ?? '' ) ) throw new Error( `no skyline file (${ res.status })` );
-		const packed = await res.arrayBuffer();
-		// (Some servers say it's gzip, and the browser has opened it already.)
-		const [ a, b ] = new Uint8Array( packed, 0, 2 ), shut = a === 0x1f && b === 0x8b;
-		return { bytes: packed.byteLength, blocks: unpackSkyline( shut ? await new Response( new Blob( [ packed ] ).stream().pipeThrough( new DecompressionStream( 'gzip' ) ) ).arrayBuffer() : packed ) };
-
-	};
+	const load = () => readBlocks( skylineFile( found.spot.id, small ), fetcher );
 
 	let counted = false;
 	return async square => {

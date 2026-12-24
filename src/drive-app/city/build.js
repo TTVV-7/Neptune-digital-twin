@@ -24,7 +24,7 @@ import { buildTunnels, cutOpenings, tunnelParts } from './tunnels.js';
 import { pondSurfaces, seaDistance, shoreline, toTheWall } from './shore.js';
 import { buildSea, pondMaterial, waterTime } from './water.js';
 import { buildLandmarks, loadLandmarks } from './landmarks.js';
-import { airfieldMaterial, GROUND, laidMaterial, landMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
+import { airfieldMaterial, GROUND, laidMaterial, landMaterial, lotMaterial, paintMaterial, pathMaterial, roadMaterial, plazaMaterial, walkMaterial, wonderMaterial } from './ground-materials.js';
 import { linesOf, sectionOf } from './street-section.js';
 import { cycleway, lanePaint, layMarks } from './lane-marks.js';
 import { parkingSides } from './kerbside.js';
@@ -32,6 +32,8 @@ import { drivesOn } from './driving-side.js';
 import { Sheet, buildPavement, builtUp, groundLook, keep, pavementTest, planCrossings, regionOf, streetField, overWalks, LIFTS } from './pavement.js';
 import { HIGHWAY, SLIP, besideHighway, highwayGrid, layout } from './highways.js';
 import { layAirfield } from './airfield-shapes.js';
+import { layLots } from './car-park-shapes.js';
+import { lotTest } from './car-parks.js';
 import { airfieldTest } from './airfields.js';
 import { layPlazas, plazaTest } from './plazas.js';
 import {
@@ -406,6 +408,7 @@ const MATERIALS = {
 	'paint-yellow': () => paintMaterial( 'yellow' ), 'paint-white': () => paintMaterial( 'white' ), 'paint-red': () => paintMaterial( 'red' ), 'paint-green': () => paintMaterial( 'green' ), 'paint-blue': () => paintMaterial( 'blue' ), 'paint-brick': () => paintMaterial( 'brick' ), 'paint-tar': () => paintMaterial( 'tar' ), facade: () => facadeMaterial( currentKit() ), roof: roofMaterial, iron: ironMaterial, 'tokyo-signs': signsMaterial, 'miami-signs': miamiSigns, 'india-signs': indiaSigns, ...AMERICAS_SIGNS, ...ASIA_SIGNS, 'china-signs': chinaSigns, 'thai-signs': thaiSigns, 'cairo-signs': cairoSigns, ...SOUTHEAST_SIGNS,
 };
 MATERIALS.plaza = plazaMaterial;
+MATERIALS.lot = lotMaterial;
 // (An airport's, each drawn over the one before: airfield-shapes.js.)
 Object.assign( MATERIALS, { 'air-apron': () => airfieldMaterial( 4 ), 'air-taxi': () => airfieldMaterial( 8 ), 'air-runway': () => airfieldMaterial( 12 ), 'air-white': () => paintMaterial( 'white', 16 ), 'air-yellow': () => paintMaterial( 'yellow', 14 ) } );
 for ( const name of [ 'chicago', 'losangeles', 'vegas' ] ) MATERIALS[ `${ name }-signs` ] = usaSigns( name );
@@ -1556,11 +1559,13 @@ function buildRoads( city, colliders, group, at, close = null ) {
 		if ( region ) {
 
 			paintCrossings( plan.crossings, region, field, lines.white );
-			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ) } );
+			const made = buildPavement( { roads: city.roads, size: city.size, crossings: plan.crossings, field, built: close.built, land: close.land, at, walkMaterial: materialOf( `walk-${ region.laid }` ), landMaterial: close.material, fill: ( ring, s ) => surfaceBy( s.road ).fill( ring, surfaceBy( s.road ) === roads || isRed( s.road ) ? null : s ), onLot: lotTest( city.lots ) } );
 			add( colliders, made.walks, 'sidewalks' );
 			add( colliders, made.verges, 'land' );
 			onWalk = walksOf( city, made.test );
 			if ( city.street?.plazas?.length ) add( colliders, layPlazas( city.street.plazas, { field, at, keep, sheet: new Sheet( [ [ 'uv', 2 ], [ 'laid', 1 ] ] ) } ).mesh( materialOf( 'plaza' ) ), 'plazas' );
+			// The car parks (car-parks.js), and their stalls' lines.
+			if ( city.lots?.length ) add( colliders, layLots( city.lots, city.bays, { ground: city.ground, at, sheet: new Sheet( [ [ 'pave', 4 ] ] ), white: ( ...corners ) => lines.white.quad( ...corners ) } ).mesh( materialOf( 'lot' ) ), 'lots' );
 			if ( city.airport ) {
 
 				const { apron, taxi, runway, white, yellow } = layAirfield( city.airport, { at, half: city.size[ 0 ] / 2 } );

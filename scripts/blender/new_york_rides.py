@@ -146,6 +146,18 @@ def carousel_house():
         k.pipe(white, [(c * r, y + h - 0.12, s * r), (c * 0.3, y + h + 0.36, s * 0.3)], 0.07, 5)
     for q in (0.36, 0.68):
         k.pipe(white, [(c * r * q, y + h - 0.1 + (1 - q) * 0.46, s * r * q) for c, s in ring + ring[:1]], 0.06, 5)
+    # The clear walls, folded shut, and the lamps in the ceiling that turn the whole box to a lantern after dark.
+    pane, lamp = mat("jc_pane", 0xCFE6EA, 0.08, 0.1, alpha=0.13), mat("jc_door_beam_w", 0xFFD9A0, 0.6)
+    for s in (-1, 1):
+        k.box(pane, (w * 2 - 0.4, h - 1.1, 0.04), (0, y + 0.1, s * (w - 0.15)))
+        for z0, z1 in ((-w + 0.2, w - 0.2),) if s < 0 else ((-w + 0.2, -1.8), (1.8, w - 0.2)):
+            k.box(pane, (0.04, h - 1.1, z1 - z0), (s * (w - 0.15), y + 0.1, (z0 + z1) / 2))
+    for i in range(24):
+        c, s = math.cos(TAU * (i + 0.5) / 24), math.sin(TAU * (i + 0.5) / 24)
+        k.box(lamp, (0.42, 0.06, 0.42), (c * 8.6, y + h - 1.01, s * 8.6))
+    for s in (-1, 1):
+        k.box(lamp, (w * 2 - 1.4, 0.05, 0.16), (0, y + h - 1.0, s * (w - 0.7)))
+        k.box(lamp, (0.16, 0.05, w * 2 - 1.4), (s * (w - 0.7), y + h - 1.0, 0))
     # Steps of long planks down to the boardwalk on the river's side, and benches.
     for i, (o, t) in enumerate(((0.4, 0.3), (1.3, 0.15))):
         for s in (-1, 1):

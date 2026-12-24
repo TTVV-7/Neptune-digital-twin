@@ -28,7 +28,7 @@ import { buildTrains } from './trains.js';
 import { buildMetro } from './metro.js';
 import { buildElevated, elevatedRails, elevatedTrains, planElevated } from './elevated.js';
 import { overParts, overTrains, planOver, trackTest } from './rail-bridge-parts.js';
-import { skyFolk, skyPlants } from './sky-parks.js';
+import { parkLamps, skyFolk, skyPlants } from './sky-parks.js';
 import { shellOf } from './guideway.js';
 import { planPlazas } from './plazas.js';
 import { kerbParts } from './new-york-kerb.js';
@@ -43,6 +43,7 @@ import { buildRooftops } from './rooftops.js';
 import { buildSports } from './sports.js';
 import { frontParts } from './street-fronts.js';
 import { buildStreetLife } from './streetlife.js';
+import { stairsUnder, stairWatch } from './stairs-plan.js';
 import { buildGardens } from './gardens.js';
 import { indian, regionAt } from './regions.js';
 import { buildParking, roofWays } from './parking.js';
@@ -79,7 +80,9 @@ import { askAhead, packed } from './packed.js';
 import { buildSigns } from './signs.js';
 import { createOutskirts } from './outskirts.js';
 import { createSkyline } from './skyline.js';
-import { readySkyline } from './skyline-files.js';
+import { readBlocks, readySkyline } from './skyline-files.js';
+import { createFarTowers, famousAt, farCityAt, towersFile } from './far-towers.js';
+import { famousView } from './famous-views.js';
 import { askBlocks } from './square-maker.js';
 import { compile, createArrivals } from './arrivals.js';
 import { sendPartsWith } from './part-send.js';
@@ -106,7 +109,7 @@ import { buildLandmarks, loadLandmarks } from './landmarks.js';
 import { turnThings } from './turning.js';
 import { AIRPORTS, CITIES } from './cities.js';
 import { lookOf, placeLook } from './looks.js';
-import { closing, hazeSun, heightHaze } from './haze.js';
+import { aloft, closing, hazeSun, heightHaze } from './haze.js';
 import { buildWonder, loadWonder } from './wonder-land.js';
 import { buildDrive } from './drive-build.js';
 import { buildSights } from './wonder-sights.js';
@@ -133,6 +136,7 @@ import { PIPES_CREDIT, covers as pipesUnder } from './pipes-data.js';
 import { createWorkshop } from './workshop.js';
 import { createSights } from './sights.js';
 import { createTrips } from './trips.js';
+import { lotTest } from './car-parks.js';
 
 // City Drive (/city/, drive/city/index.html): World Drive's cars in a whole city built from
 // OpenStreetMap (build.js, scripts/make-city.py) instead of Google's tiles: nothing to pay per
@@ -199,7 +203,7 @@ nightLights();
 longShade();
 const shade = startShade( { renderer, toward: facadeSun, near: () => nearShadows ? lights.sun.target.position : null, night: () => daytime.state.night, sunny: () => sky.dome.material.uniforms.sunShare.value } );
 // Meshes that cast: the buildings, their roofs, landmarks and street things; not the flat ground.
-const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'airfield', 'airfield lines', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
+const FLAT = new Set( [ 'land', 'ponds', 'roads', 'sidewalks', 'plazas', 'lots', 'airfield', 'airfield lines', 'water', 'far', 'crossings', 'lines', 'gutters', 'pitches', 'beds', 'aprons', 'paths', 'tunnel-lining', 'tunnel-roof', 'tunnel-signs', 'tunnel-glare' ] );
 if ( shadows ) {
 
 	renderer.shadowMap.enabled = lights.sun.castShadow = true;
@@ -357,7 +361,7 @@ const view = {
 	},
 };
 // Past a built place's square: the squares next to it, loaded as the ride nears them (outskirts.js).
-let skyline = null, farLand = null, skylineOff = false;
+let skyline = null, farLand = null, farTowers = null, skylineOff = false;
 // A wonder's country (wonder-land.js), and the clear air it's seen through: to the horizon, not the draw range.
 let wonder = null;
 const viewCone = new Frustum(), viewWay = new Matrix4();
@@ -998,8 +1002,22 @@ function placeSpec() {
 	// (A famous sight in the country: from where it's best seen. Not on the way back to a spot left before.)
 	const best = ! query.get( 'at' ) && bestStart( at );
 	if ( best ) at.splice( 0, 2, ...best );
+	// (A district asked for by name: on the street it's known for.)
+	const view = ! query.get( 'at' ) && ! best && famousView( query.get( 'name' ), at );
+	if ( view ) at.splice( 0, 2, ...view.at );
+	const facing = view ? view.heading : query.has( 'facing' ) ? Number( query.get( 'facing' ) ) : null;
+	// (The address says where it went, so that going on after a reload is the same place.)
+	if ( best || view ) {
+
+		const url = new URL( location.href );
+		url.searchParams.set( 'place', at.map( v => v.toFixed( 5 ) ).join() );
+		if ( view && facing !== null ) url.searchParams.set( 'facing', facing );
+		try { history.replaceState( history.state, '', url ); } catch { /* too often for some browsers */ }
+
+	}
+
 	const name = ( query.get( 'name' ) ?? '' ).slice( 0, 40 ) || `${ at[ 0 ].toFixed( 3 ) }, ${ at[ 1 ].toFixed( 3 ) }`;
-	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
+	return { id: 'place', name, blurb: 'Its real streets and buildings, from the open map.', file: 'about:blank#place.json', look: Math.abs( at[ 0 ] ) < 38 ? 'southern-california' : 'pacific-northwest', place: { lat: at[ 0 ], lon: at[ 1 ], ...( facing !== null && Number.isFinite( facing ) ? { facing } : {} ), ...( Number( query.get( 'half' ) ) >= 200 ? { half: Math.min( 3000, Number( query.get( 'half' ) ) ) } : {} ) } };
 
 }
 
@@ -1144,7 +1162,9 @@ async function openCity( id, { hold = false } = {} ) {
 		outskirts?.dispose();
 		outskirts = null;
 		skyline?.dispose();
-		skyline = farLand = null;
+		farTowers?.dispose();
+		skyline = farLand = farTowers = null;
+		aloft.set( 0, 0 );
 		wonder?.drive?.dispose();
 		wonder?.dispose();
 		wonder = null;
@@ -1316,8 +1336,9 @@ async function openCity( id, { hold = false } = {} ) {
 		}
 
 		const roadsNear = roadGrid( data );
-		// (Kept for checking from outside that nothing's been put on a street.)
-		built.roadsNear = roadsNear;
+		// (Kept for checking from outside that nothing's been put on a street. A car park's as good as one to drive on.)
+		const onLot = lotTest( data.lots );
+		built.roadsNear = onLot ? ( e, n, by ) => roadsNear( e, n, by ) || onLot( e, n ) : roadsNear;
 		let skip, block;
 		{
 
@@ -1330,7 +1351,9 @@ async function openCity( id, { hold = false } = {} ) {
 			if ( onField ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onField.on( e, n, 6 ); }
 			// (The ways up to the roofs cars park on come first: no cars where there's none.)
 			console.info( 'City Drive: roof car parks', JSON.stringify( roofWays( built.footprints, built.heightAt, { built: buildingTest( built.footprints ), roadsNear, skip } ) ) );
-			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip } );
+			built.extras = buildExtras( extras, built.heightAt, built.footprints, { skip, bays: data.bays, few: touch } );
+			// (Nor in a car park, from here on: no garden, table or bin among the stalls.)
+			if ( onLot ) { const other = skip; skip = ( e, n ) => !! other?.( e, n ) || onLot( e, n ); }
 			built.colliders.add( built.extras.colliders );
 			built.group.add( built.extras.group );
 			await breathe();
@@ -1427,6 +1450,7 @@ async function openCity( id, { hold = false } = {} ) {
 				squares: () => outskirts && { side: outskirts.side, range: DRAW_RANGE, list: outskirts.shown } } ) );
 			farLand = far;
 			drawnBeyond( true );
+			standTowers( built, data );
 
 		} ).catch( err => console.warn( 'City Drive: no hills beyond', err?.message ?? err ) );
 		built.farCredit = far?.credit;
@@ -1443,6 +1467,7 @@ async function openCity( id, { hold = false } = {} ) {
 		useFastRaycast( built.colliders );
 		// (After the cut, or it'd be cut and shown: it's only there to run into.)
 		if ( built.fronts?.solid ) { built.colliders.add( built.fronts.solid ); useFastRaycast( built.fronts.solid ); }
+		if ( built.streetlife?.solid ) { built.colliders.add( built.streetlife.solid ); useFastRaycast( built.streetlife.solid ); }
 		built.group.add( flung );
 		scene.add( built.group );
 		// Trees, lamps, signals and the rest (Blender's models), once they've loaded.
@@ -1535,7 +1560,7 @@ async function openCity( id, { hold = false } = {} ) {
 			// What's New York's own on its sidewalks (new-york-kerb.js), a part at a time; ?kerb=0 for none.
 			if ( params.get( 'kerb' ) !== '0' ) try {
 
-				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
+				built.kerb = await slowly( kerbParts( data, built.heightAt, { footprints: built.footprints, net, built: buildingTest( built.footprints ), roadsNear: roadGrid( { roads: data.roads.filter( road => road[ 2 ] !== 'path' ) } ), skip: ( e, n ) => skip?.( e, n ) || claimed( e, n ) || !! built.fronts?.before( e, n ) || !! built.models?.stands( e, n ), signals: built.props?.signals, lamps: built.props?.lamps, trees: built.props?.kerbTrees, posts: built.elevated || built.overpasses ? [ ...built.elevated?.posts ?? [], ...built.overpasses?.posts ?? [] ] : undefined, life: built.streetlife?.stood, shop: built.shops?.before } ), { pause: async () => { await breathe(); return true; } } );
 				if ( built.kerb ) built.group.add( built.kerb.group );
 
 			} catch ( err ) {
@@ -1663,12 +1688,12 @@ async function openCity( id, { hold = false } = {} ) {
 		uncover.opened();
 		pipes.opened();
 		// Its lamps and shopfronts, for after dark.
-		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [], ...squareLights( data.landmarks, built.heightAt ) ], shops: built.shops?.lights ?? [], at: built.heightAt } );
+		city.lights = cityLights( { lamps: [ ...built.props?.lamps ?? [], ...built.bridges?.lamps ?? [], ...hero?.lamps ?? [], ...built.airport?.lamps ?? [], ...squareLights( data.landmarks, built.heightAt ), ...parkLamps( data.skyparks, data.size[ 0 ] / 2 ) ], shops: built.shops?.lights ?? [], at: built.heightAt } );
 		if ( city.lights.heads ) built.group.add( city.lights.heads );
 		{
 
 			const ground = [];
-			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
+			built.group.traverse( o => o.isMesh && [ 'roads', 'sidewalks', 'plazas', 'lots', 'airfield', 'land' ].includes( o.name ) && ground.push( o ) );
 			weather.ground( ground );
 			// A built place carries on past its square: the next ones over load as the ride nears them.
 			if ( data.id === 'place' && data.ground.moved && new URLSearchParams( location.search ).get( 'outskirts' ) !== '0' && lastPage.kills < 3 ) {
@@ -1691,7 +1716,7 @@ async function openCity( id, { hold = false } = {} ) {
 					const cos = data.cos ?? Math.cos( lat0 * Math.PI / 180 );
 					skyline = createSkyline( { scene, half: data.size[ 0 ] / 2, side: outskirts.side, small: touch, shown: () => outskirts?.shown ?? [],
 						ready: them => arrivals.ready( them, async () => true, { shadersOnly: true } ),
-						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ),
+						ask: farBlocks ?? ( square => askBlocks( { ...square, lat0, lon0, cos } ) ), skip: famousAt( { lat0, lon0 } ),
 						ground( east, north ) {
 
 							if ( ! farLand ) return null;
@@ -2150,6 +2175,25 @@ const drawTo = ( near, far ) => {
 	if ( wonder ) clearAir( true );
 
 };
+// A big city's towers as they show from all round it (far-towers.js), once the land they stand on is known. ?skyline=0: none.
+function standTowers( built, data ) {
+
+	const [ lat0, lon0 ] = data.origin, of = farCityAt( lat0, lon0 );
+	if ( ! of || data.wonder || lastPage.kills || typeof DecompressionStream === 'undefined' || new URLSearchParams( location.search ).get( 'skyline' ) === '0' ) return;
+	readBlocks( towersFile( of.id ) ).then( async ( { blocks } ) => {
+
+		if ( hillsFor !== built || ! farLand ) return;
+		const { columns, rows, spacing, west, north: top, heights } = farLand;
+		const towers = createFarTowers( { city: of, blocks, lat0, lon0, small: touch, ground: ( east, north ) => Math.max( 0, heights[ Math.max( 0, Math.min( rows - 1, Math.round( ( top - north ) / spacing ) ) ) * columns + Math.max( 0, Math.min( columns - 1, Math.round( ( east - west ) / spacing ) ) ) ] ) } );
+		await arrivals.ready( { traverse: fn => towers.meshes.forEach( fn ) }, async () => true, { shadersOnly: true } ).catch( () => {} );
+		if ( hillsFor !== built ) return towers.dispose();
+		scene.add( ...towers.meshes );
+		farTowers = towers;
+
+	} ).catch( err => console.warn( 'City Drive: no far towers', err?.message ?? err ) );
+
+}
+
 // The far city's plain blocks (skyline.js), with the haze that lets them be seen.
 function showSkyline( on ) {
 
@@ -2384,6 +2428,17 @@ you.start().catch( err => console.warn( 'City Drive: no account', err?.message ?
 
 const timer = new Timer();
 const ahead = new Vector3();
+// The stair under the car, in the first square or one further out: stairs-plan.js finds it in each square's own list.
+const stairFinders = new WeakMap(), onStairs = stairWatch();
+const stairAt = ( east, north ) => {
+
+	const out = outskirts?.under( east, north ), flights = out ? out.tile.stairs : city?.data.stairs;
+	if ( ! flights?.length ) return null;
+	if ( ! stairFinders.has( flights ) ) stairFinders.set( flights, stairsUnder( flights ) );
+	const on = stairFinders.get( flights )( out?.east ?? east, out?.north ?? north );
+	return on && { ...on, flight: flights[ on.flight ] };
+
+};
 // (A part that fails is left out of its frame, and the rest go on: hold-up.js.)
 const guard = createGuard( name => { wentWrong( 'script_failed', { once: true } ); stats.once( 'city_failed_part', name ); } );
 renderer.setAnimationLoop( time => {
@@ -2500,8 +2555,19 @@ renderer.setAnimationLoop( time => {
 	guard( 'outskirts', () => outskirts?.update( { driving: !! here, east: ( here ?? driver ).east, north: ( here ?? driver ).north, heading: ( here ?? driver ).heading, speed: ( here ?? driver ).speed, flying: !! driver.aircraft?.on, camera, range: uncover.range || DRAW_RANGE, driver, dt, from: { east, north }, clock: city?.traffic?.clock ?? 0, reachFar: touch ? DRAW_RANGE * 0.73 : 0 } ) );
 	guard( 'wonder', () => { if ( wonder ) { camera.updateMatrixWorld(); wonder.drive?.update( camera ); wonder.update( camera, viewCone.setFromProjectionMatrix( viewWay.multiplyMatrices( camera.projectionMatrix, camera.matrixWorldInverse ) ) ); } } );
 	guard( 'skyline', () => { if ( ! skyline ) return; if ( ! skylineOff ) closing.y = skyline.reach / DRAW_RANGE; const at = here ?? driver; skyline.update( { east: at.east, north: at.north, heading: at.heading, camera, range: uncover.range || DRAW_RANGE } ); } );
+	guard( 'far towers', () => {
+
+		// (They can be here before the place is.)
+		if ( ! farTowers || ! city ) return;
+		const shown = ! skylineOff && ! uncover.range;
+		farTowers.update( { range: DRAW_RANGE, half: city.data.size[ 0 ] / 2, side: outskirts?.side, real: () => new Set( ( outskirts?.shown ?? [] ).filter( tile => tile.shown === 1 ).map( tile => `${ tile.i },${ tile.j }` ) ), blocks: key => !! skyline?.has( key ), shown } );
+		// (Not in the weather's fog, which brings the far distance in.)
+		aloft.x = shown ? 0.8 * Math.min( 1, Math.max( 0, ( scene.fog.far / DRAW_RANGE - 0.4 ) / 0.5 ) ) : 0;
+
+	} );
 	guard( 'car park doors', () => { if ( ! city?.parking ) return; const { parkades } = city.parking; parkades.update( - camera.position.x, camera.position.z ); openNear( parkades.cuts, camera.position.x, camera.position.z ); } );
 	guard( 'trains', () => city?.trains?.update( camera.position, dt, driver, city.traffic, city.walkers ) );
+	driver.rumble = 0;
 	guard( 'metro', () => {
 
 		if ( ! city?.metro ) return;
@@ -2524,6 +2590,15 @@ renderer.setAnimationLoop( time => {
 		if ( here && ! game.walking && ! driver.aircraft?.on ) struckColumn( city.overpasses.hold( driver ) );
 		city.overTrains?.update( camera.position, dt, { below: ! below.state.eye } );
 		driver.rumble = Math.max( driver.rumble, ( city.overTrains?.state.near ?? 0 ) * 0.7 );
+
+	} );
+	// Down a street's stairs: every step's felt, and the whole flight's a trick.
+	guard( 'stairs', () => {
+
+		const ridden = onStairs( here && ! game.walking && driver.grounded && ! driver.aircraft?.on ? stairAt( driver.east, driver.north ) : null, driver.speed );
+		Object.assign( driver.waveTilt ??= {}, { pitch: ridden.pitch, roll: ridden.roll } );
+		driver.rumble = Math.max( driver.rumble, ridden.rumble );
+		if ( ridden.down ) driver.payTricks( [ { name: 'All the way down the stairs', points: 150 } ] );
 
 	} );
 	guard( 'walkers', () => city?.walkers?.update( camera.position, dt, driver, city.traffic, city.trains ) );
@@ -2607,7 +2682,7 @@ window.cityDrive = { guard, submarine, flood, flooding, below, game, gamepad, co
 
 	return city;
 
-}, get skyline() { return skyline; }, get outskirts() {
+}, get skyline() { return skyline; }, get farTowers() { return farTowers; }, get outskirts() {
 
 	return outskirts;
 

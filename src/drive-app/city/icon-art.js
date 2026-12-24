@@ -31,6 +31,7 @@ const STONE = {
 	brickwork: [ 0.085, 0.24, 0.3, 0.14, 0.24 ],
 	weathered: [ 9, 90, 0, 0, 0.24 ],
 	tiles: [ 0.34, 0.24, 0.2, 0.12, 0.26 ],
+	mesh: [ 0.11, 0.2, 0.34, 0.03, 0.07 ],
 };
 // The European ones' materials are named by building and part ("hs_stone"): what each part's made of.
 const PARTS = [
@@ -41,6 +42,7 @@ const PARTS = [
 	[ /^(tile\d?)$/, 'tiles' ],
 	[ /^marble$/, 'marble' ],
 	[ /^granite$/, 'granite' ],
+	[ /^lattice$/, 'mesh' ],
 ];
 const made = name => name in STONE ? name : PARTS.find( ( [ part ] ) => part.test( name.replace( /^[a-z]+_/, '' ) ) )?.[ 1 ];
 // (Their windows: the sky in old glass, uneven, not a black hole.)
@@ -53,6 +55,9 @@ const isSpray = ( { name } ) => /^[a-z]+_(spray|foam|jet|mist|fall)$/.test( name
 const isWindow = ( { name, metalness } ) => /(^|_)[a-z]*(pane|dark|glass|glazing)\d*(_[0-9a-f]{6})?$/.test( name ) && metalness >= 0.2;
 // (Walls under floodlights of their own colour, "es_beam_a" to "_d" by the day of the year (tower-lights.js); "_w" are lamps, white.)
 const beamOf = ( { name } ) => /_beam_([a-dw])$/.exec( name )?.[ 1 ];
+// (Under floodlights that are the same colour every night: "eg_steel_flood_blue"; or thin stone with its lights behind it: "sn_dome_glow_gold".)
+const FLOODS = { blue: 0x4a50ff, gold: 0xffb14a };
+export const floodOf = ( { name } ) => FLOODS[ /_(?:flood|glow)_([a-z]+)$/.exec( name )?.[ 1 ] ];
 // (What nobody shines a lamp at: the ground, water, plants, and what gives its own light.)
 const unlit = ( { name, emissive, transparent, isMeshStandardMaterial } ) => ! isMeshStandardMaterial || transparent || emissive?.getHex() > 0
 	|| /(^|_)(water|pool|pond|lawn|grass|leaf|leaves|hedge|tree|needles|pave|paving|walk|floor|deck|road|lane|asphalt|line|earth|soil|sand|snow|rock|cliff|car|boat|hull)\d*(_[0-9a-f]{6})?$/.test( name );
@@ -114,7 +119,7 @@ if ( cityDark > 0.01 ) {
 	// (The stone's own joints and stains show in it, and what turns away round a column gets less.)
 	float stone = 0.35 + 0.95 * dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ), out_ = max( abs( vStoneFace.x ), abs( vStoneFace.z ) );
 	float lit = ( 0.18 + 0.72 * exp( - high / 21.0 ) ) * cones * stone * mix( 0.5, 1.0, smoothstep( 0.68, 0.98, out_ ) ) * ( 1.0 - smoothstep( 0.4, 0.9, vStoneFace.y ) );
-	totalEmissiveRadiance += beamColour * ( beamLamp > 0.0 ? beamLamp : lit ) * cityDark;
+	totalEmissiveRadiance += beamColour * ( beamLamp > 0.0 ? beamLamp : beamLamp < 0.0 ? - beamLamp * stone * stone : lit ) * cityDark;
 }
 `;
 // The lights on behind its windows: this room's and not that one's, warmer here than there; a glass tower's floor by floor.
@@ -154,7 +159,7 @@ const SPRAY = `
 
 // A lamp's light: a warm white, tinted by what it's painted (a red one on a bridge is red); what's lit from behind (doors, a
 // window's half moon) is a room with its lights on, not a lamp; and a rink's ice shines back the lights over it, softly.
-const INSIDE = /_(door|moon)_beam_w$/, ICE = /(^|_)ice_beam_w$/;
+const INSIDE = /_(door|moon)_beam_w$/, ICE = /(^|_)ice_beam_w$/, GLOW = /_glow_[a-z]+$/;
 export const lampColour = ( { color } ) => { const c = new Color( color ?? 0xffffff ), top = Math.max( c.r, c.g, c.b, 1e-3 ); return c.setRGB( Math.sqrt( c.r / top ), Math.sqrt( c.g / top ), Math.sqrt( c.b / top ) ).multiply( new Color( 0xffefcf ) ); };
 
 // What it's drawn with put into three.js's own shader: `day` once its colour's known, `night` with what glows.
@@ -165,7 +170,7 @@ function wear( material, key, { look = [ 1, 1, 0, 0, 0 ], day = '', night = '', 
 
 		Object.assign( shader.uniforms, { stoneBlock: { value: [ look[ 0 ], look[ 1 ] ] }, stoneLook: { value: [ look[ 2 ], look[ 3 ], look[ 4 ] ] }, cityDark: NIGHT, floodTop: { value: material.userData.top ?? 0 } } );
 		if ( water ) shader.uniforms.waterTime = waterTime;
-		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
+		if ( beam ) Object.assign( shader.uniforms, { beamColour: { value: beam === 'w' ? lampColour( material ) : new Color( towerLights()[ beam ] ?? beam ) }, beamLamp: { value: beam === 'w' || beam === 'd' ? ( ICE.test( material.name ) ? 0.2 : INSIDE.test( material.name ) ? 0.55 : 1.5 ) : GLOW.test( material.name ) ? - 0.62 : 0 }, floodTop: { value: material.userData.foot ?? 0 } } );
 		shader.vertexShader = VERTEX + shader.vertexShader.replace( '#include <begin_vertex>', '#include <begin_vertex>\nvStonePlace = position; vStoneFace = normal;' );
 		shader.fragmentShader = `${ water ? 'uniform float waterTime;\n' : '' }uniform float cityDark, floodTop;\n${ beam ? 'uniform vec3 beamColour; uniform float beamLamp;\n' : '' }${ FRAGMENT }` + shader.fragmentShader
 			.replace( '#include <color_fragment>', `#include <color_fragment>\n${ day }` ).replace( '#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${ night }` );
@@ -182,6 +187,8 @@ export function lay( material ) {
 	if ( isSpray( material ) ) return wear( Object.assign( material, { transparent: true, depthWrite: false } ), 'landmark-spray', { day: SPRAY, water: true } );
 	const beam = beamOf( material );
 	if ( beam ) return wear( material, 'landmark-beam', { look: STONE.weathered, day: LAID, night: BEAM, beam } );
+	const flood = floodOf( material );
+	if ( flood ) return wear( material, 'landmark-flood', { night: BEAM, beam: flood } );
 	if ( isPane( material ) ) return wear( Object.assign( material, { roughness: 0.14 } ), 'landmark-pane', { day: PANE, night: ROOMS } );
 	if ( isWindow( material ) ) return material.isMeshStandardMaterial && ! material.transparent ? wear( material, 'landmark-window', { night: ROOMS } ) : material;
 	const look = STONE[ made( material.name ) ], night = unlit( material ) ? '' : FLOOD;
