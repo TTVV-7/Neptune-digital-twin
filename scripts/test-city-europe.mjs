@@ -17,6 +17,7 @@ const { KINDS, kindOf } = await import( '../src/drive-app/city/laid-streets.js' 
 const { narrowWaters, shoreFromRings, withNarrows } = await import( '../src/drive-app/city/shore-line.js' );
 const { builtUp, planCrossings, streetField } = await import( '../src/drive-app/city/pavement.js' );
 const { carless, regionAt, REGIONS, regionStyles } = await import( '../src/drive-app/city/regions.js' );
+const { afloat, boatsAfloat } = await import( '../src/drive-app/city/river-boats.js' );
 const { regionOf, tongueOf } = await import( '../src/drive-app/city/shop-fronts.js' );
 const { CHARACTER, characterOf } = await import( '../src/drive-app/city/street-character.js' );
 
@@ -251,5 +252,20 @@ test( 'a made-up shop\'s sign is in its own country\'s language', () => {
 	const tongues = { de: [ [ 50.94, 6.96 ], [ 48.2, 16.37 ], [ 52.5, 13.4 ], [ 48.14, 11.58 ] ], fr: [ [ 48.86, 2.35 ], [ 50.85, 4.35 ] ], it: [ [ 43.7, 10.4 ] ], es: [ [ 40.4, - 3.7 ], [ 37.38, - 5.99 ] ], pt: [ [ 38.71, - 9.14 ], [ 41.14, - 8.61 ] ], cz: [ [ 50.09, 14.41 ] ], hu: [ [ 47.5, 19.04 ] ], nl: [ [ 52.37, 4.89 ] ], da: [ [ 55.68, 12.57 ] ], sv: [ [ 59.33, 18.06 ] ], pl: [ [ 52.23, 21.01 ], [ 50.06, 19.94 ] ], ru: [ [ 55.75, 37.62 ], [ 59.94, 30.31 ] ], el: [ [ 37.97, 23.73 ] ], tr: [ [ 41.01, 28.98 ] ] };
 	for ( const [ tongue, spots ] of Object.entries( tongues ) ) for ( const spot of spots ) assert.equal( tongueOf( spot ) ?? regionOf( spot ), tongue, `${ tongue } at ${ spot }` );
 	assert.equal( tongueOf( [ 50.45, 30.52 ] ), null, 'Kyiv\'s are not in Russian' );
+
+} );
+
+test( 'what the map has as a building lying in the river is a boat; what stands on a pier, or on the bank, is a building', () => {
+
+	const ring = ( x, y, long, wide ) => [ [ x - long / 2, y - wide / 2 ], [ x + long / 2, y - wide / 2 ], [ x + long / 2, y + wide / 2 ], [ x - long / 2, y + wide / 2 ] ];
+	const river = ring( 0, 0, 1000, 100 ), box = r => [ Math.abs( r[ 1 ][ 0 ] - r[ 0 ][ 0 ] ), Math.abs( r[ 2 ][ 1 ] - r[ 1 ][ 1 ] ) ];
+	const record = ( r, p = {} ) => [ { id: p[ '@name' ] ?? '' }, { ring: r, area: box( r )[ 0 ] * box( r )[ 1 ], p } ];
+	const hotel = record( ring( 0, 0, 80, 11 ) ), house = record( ring( 100, 47, 18, 4 ), { class: 'houseboat' } ), bank = record( ring( 200, 60, 80, 11 ) ), hall = record( ring( 300, 0, 60, 12 ) ), ship = record( ring( - 200, 0, 90, 12 ), { '@name': 'Rickmer Rickmers' } );
+	const { gone, come } = boatsAfloat( [ hotel, house, bank, hall, ship ], [ river ], { onWater: () => true, box, style: 0, piers: [ ring( 300, 0, 90, 40 ) ] } );
+	assert.deepEqual( gone, [ hotel[ 0 ], house[ 0 ], ship[ 0 ] ] );
+	assert.ok( come.every( ( [ flat, from, to, , , , , own ] ) => flat.length >= 8 && to > from && own.w ), 'each is whole, and its own colour down to the water' );
+	assert.equal( come.filter( piece => ! piece[ 1 ] ).length, 3, 'a hull each' );
+	assert.ok( Math.max( ...come.filter( piece => piece[ 0 ][ 0 ] < - 1000 ).map( piece => piece[ 2 ] ) ) > 400, 'a sailing ship has its masts' );
+	assert.equal( afloat( { area: 400, box: [ 21, 19 ] } ), false, 'a square thing in the water is no boat' );
 
 } );

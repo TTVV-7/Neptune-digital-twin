@@ -6,6 +6,7 @@ import { isCableway, planCableways } from './cableways.js';
 import { isFerry, planFerries } from './ferries.js';
 import { joinTracks } from './coasters.js';
 import { basinOf } from './basins.js';
+import { boatsAfloat } from './river-boats.js';
 import { riverSpans, spanHeight } from './river-bridges.js';
 import { PARK_BRIDGES, parkSpan, walkLine } from './park-bridges.js';
 import { ICON_PLACES, deckLevel, inPit, inYard, isleGround, isleHeight, ownAxes, partOf, standOf, throughArch, viewOf, yardOf } from './icon-places.js';
@@ -1885,6 +1886,13 @@ export async function buildPlace( { lat, lon, half: asked, name = 'Somewhere', d
 	const crossings = part_?.bank ? overRiver() : [], parkbridges = inThePark();
 	const notHere = pylons();
 	for ( const b of spare ) notHere.add( b );
+	// (What the map has as buildings, and are boats: river-boats.js.)
+	const cellAt = ( x, y ) => Math.min( rows - 1, Math.max( 0, Math.round( ( half - y ) / spacing ) ) ) * columns + Math.min( columns - 1, Math.max( 0, Math.round( ( x + half ) / spacing ) ) );
+	// (But for what stands on a pier: that's a building over the water.)
+	const piers = ( base.layers.infrastructure ?? [] ).filter( ( [ type, , p ] ) => type === 3 && p.class === 'pier' ).map( ( [ , rings ] ) => Array.isArray( rings[ 0 ]?.[ 0 ] ) ? rings[ 0 ] : rings );
+	const boats = boatsAfloat( records, outlines, { onWater: ( x, y ) => { const kind = kinds[ cellAt( x, y ) ]; return kind === SEA || kind === LAKE; }, piers, box: bounds, style: styleIndex( 'plain' ) } );
+	for ( const b of boats.gone ) notHere.add( b );
+	buildings.push( ...boats.come );
 	const lifted = viaducts(), skyparks = parksOver();
 	const under = goUnder();
 
