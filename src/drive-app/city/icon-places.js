@@ -455,6 +455,24 @@ export const ICON_PLACES = [
 	{ id: 'viru-gate', lat: 59.436585, lon: 24.7502703, far: 220, reach: 12, heading: 0, size: [ 36, 12 ], clear: [ - 23, - 6, 9, 5 ], flat: true, stand: [ 5, 62, - 1, 0 ], open: 14 },
 	// (With the Maiden's Tower up the wall from it.)
 	{ id: 'kiek-in-de-kok', lat: 59.434701, lon: 24.741267, far: 380, reach: 10, heading: 0, size: [ 70, 48 ], clear: [ - 10, - 10, 10, 10 ], also: [ [ 43, - 32, 61, - 15 ] ], stand: [ - 56, 63, 6, - 4 ], open: 12 },
+	// (Frankfurt: the town hall's three stepped gables with Justice's fountain before them, and the timbered houses across the square from it.)
+	{ id: 'romer', lat: 50.110464, lon: 8.681567, far: 320, reach: 32, heading: 112, size: [ 60, 65 ], clear: [ - 9, - 41, 16, 23 ], flat: [ - 10, - 42, 66, 42 ], yard: [ 34, - 20, 50, - 3 ], stand: [ 56, 8, 11, - 7 ], open: 30 },
+	{ id: 'ostzeile', lat: 50.1104607, lon: 8.6826576, far: 240, reach: 20, heading: 266, size: [ 10, 42 ], clear: [ - 5, - 25, 5, 16 ], flat: true, stand: [ 46, 0, 4, - 4 ], open: 30 },
+	{ id: 'nikolai-frankfurt', lat: 50.109978, lon: 8.682343, far: 260, reach: 14, heading: 77.5, size: [ 28, 20 ], clear: [ - 12, - 9, 15, 9 ], flat: true, stand: [ - 26, - 40, 0, - 4 ], open: 14 },
+	{ id: 'dom-frankfurt', lat: 50.110668, lon: 8.685351, far: 700, reach: 36, heading: 81.5, size: [ 78, 66 ], clear: [ - 40, - 34, 39, 33 ], flat: true, stand: [ - 120, 342, - 28, 0 ], open: 16 },
+	{ id: 'paulskirche', lat: 50.111193, lon: 8.680756, far: 280, reach: 24, heading: 167, size: [ 62, 40 ], clear: [ - 20, - 20, 28, 20 ], flat: true, stand: [ 40, - 50, 8, 0 ], open: 16 },
+	{ id: 'alte-oper', lat: 50.116035, lon: 8.671981, far: 420, reach: 46, heading: 200.3, size: [ 98, 52 ], clear: [ - 48, - 26, 50, 26 ], flat: true, stand: [ 105, 6, 46, 0 ], open: 40 },
+	{ id: 'eschenheimer-turm', lat: 50.116947, lon: 8.679693, far: 340, reach: 7, heading: 0, size: [ 18, 18 ], clear: [ - 8, - 8, 8, 8 ], flat: true, stand: [ 130, - 57, 0, 0 ], open: 14 },
+	// (The tower by the river, and the old customs hall and the palace on its right.)
+	{ id: 'rententurm', lat: 50.109421, lon: 8.682702, far: 360, reach: 28, heading: 165.3, size: [ 14, 56 ], clear: [ 5, - 24, 18, 31 ], flat: true, stand: [ 35, 60, 12, 12 ], open: 20 },
+	{ id: 'eiserner-steg', lat: 50.1080826, lon: 8.6821314, far: 320, reach: 87, heading: 167, size: [ 176, 8 ], clear: [ - 87, - 4, 87, 4 ], also: [ [ - 94, - 28, - 82, - 11 ] ], deck: [ 87, 8.4, 6, 5.6, 5.6 ], way: 5, stand: [ 92, - 58, - 20, 30 ], open: 24 },
+	{ id: 'commerzbank-tower', lat: 50.111178, lon: 8.674362, far: 1600, reach: 28, heading: 0, size: [ 62, 60 ], clear: [ - 28, - 28, 28, 28 ], flat: true, stand: [ 171, 450, 0, 0 ], open: 6 },
+	{ id: 'messeturm', lat: 50.112376, lon: 8.652718, far: 1600, reach: 20, heading: 35, size: [ 42, 42 ], clear: [ - 21, - 21, 21, 21 ], flat: true, stand: [ 56, - 450, 0, 0 ], open: 6 },
+	{ id: 'main-tower', lat: 50.112521, lon: 8.67219, far: 1400, reach: 20, heading: 0, size: [ 50, 40 ], clear: [ - 12, - 8, 4, 8 ], flat: true, stand: [ 93, - 416, 0, 0 ], open: 6 },
+	// (Monaco: the palace on its rock, the museum at the cliff's edge whose other face goes on down it, the cathedral between them.)
+	{ id: 'monaco-palace', lat: 43.73125, lon: 7.42055, far: 600, reach: 60, heading: 135, size: [ 104, 108 ], clear: [ - 90, - 36, 17, 76 ], flat: [ - 20, - 32, 64, 42 ], summit: 0.1, stand: [ 60, 8, 14, 2 ], open: 40 },
+	{ id: 'oceano-monaco', lat: 43.7307, lon: 7.4255, far: 600, reach: 40, heading: 322, size: [ 36, 104 ], clear: [ - 16, - 54, 18, 52 ], flat: [ - 3, - 53, 30, 52 ], summit: 0.1, stand: [ 26, - 46, 12, 0 ], open: 20 },
+	{ id: 'cathedral-monaco', lat: 43.730345, lon: 7.42267, far: 400, reach: 40, heading: 183.5, size: [ 78, 44 ], clear: [ - 40, - 23, 40, 21 ], flat: [ - 42, - 20, 72, 21 ], stand: [ 67, 5, 36, 0 ], open: 14 },
 	{ id: 'bruges-belfry', lat: 51.207967, lon: 3.225075, far: 320, reach: 45, heading: 324.75, size: [ 87, 44 ], clear: [ - 43, - 21, 43, 21 ], stand: [ 100, 8, 34, 0 ] },
 	// (The Historium beside the court, and its tower.)
 	{ id: 'bruges-court', lat: 51.208928, lon: 3.225257, far: 200, reach: 40, heading: 256.25, size: [ 42, 72 ], clear: [ - 20, - 20, 21, 21 ], also: [ [ - 13, 23, 20, 49 ] ], stand: [ 66, 14, 18, 18 ] },
