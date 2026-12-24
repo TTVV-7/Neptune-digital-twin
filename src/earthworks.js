@@ -144,6 +144,7 @@ export function setUpEarthworks( { scene, camera, renderer, canvas, controls, ti
 			} );
 
 		} );
+		tiles.setMask?.( terrain.mask );
 		tiles.forEachLoadedModel( hide );
 		tiles.addEventListener( 'load-model', ( { scene } ) => hide( scene ) );
 

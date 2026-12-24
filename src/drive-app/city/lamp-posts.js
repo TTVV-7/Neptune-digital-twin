@@ -65,6 +65,11 @@ const lantern = ( x, y, z, k = 1 ) => [
 	part( new CylinderGeometry( 0.08 * k, 0.31 * k, 0.17 * k, 4 ).rotateY( Math.PI / 4 ), VERT, x, y + 0.6 * k, z ), part( new CylinderGeometry( 0.085 * k, 0.07 * k, 0.1 * k, 6 ), VERT, x, y + 0.73 * k, z ), ball( 0.045 * k, VERT, x, y + 0.82 * k, z, 1 ),
 ];
 
+const twin = ( hex, high, head ) => [
+	drum( 0.36, 0.2, hex, 0, 0, 0, 8 ), taper( 0.28, 0.17, 1.0, hex, 0.18, 8 ), ring( 0.19, 0.045, hex, 1.2 ), taper( 0.12, 0.085, high - 1.2, hex, 1.15, 10 ), ring( 0.12, 0.035, hex, high * 0.62 ), ring( 0.11, 0.035, hex, high - 0.1 ), ball( 0.09, hex, 0, high + 0.06, 0, 1 ),
+	...[ - 1, 1 ].flatMap( s => [ pipe( 0.04, hex, [ [ 0, high - 0.55 ], [ s * 0.4, high - 0.3 ], [ s * 0.78, high - 0.34 ], [ s * 0.86, high - 0.06 ] ], 9, 6 ), pipe( 0.02, hex, [ [ s * 0.05, high - 1.0 ], [ s * 0.34, high - 0.86 ], [ s * 0.44, high - 0.6 ], [ s * 0.3, high - 0.5 ] ], 8, 5 ), ...head( s * 0.86, high, hex ) ] ),
+];
+
 const KIT = {
 	lamp_dome: domed( IRON, 7.6, 0x1f5f8a, 0xf2efe4 ),
 	lamp_dome_red: domed( 0x8a2a24, 6, 0x2f5a3a, 0xf0e2b8 ),
@@ -223,6 +228,12 @@ const KIT = {
 		];
 
 	},
+	// Two on arms from a tall fluted post, for the wide streets of an American downtown of the 1920s: green lanterns (Chicago), white globes (Los Angeles).
+	lamp_state: () => twin( 0x27463a, 6.6, ( x, y, hex ) => [
+		part( new CylinderGeometry( 0.13, 0.07, 0.12, 8 ), hex, x, y, 0 ), part( new CylinderGeometry( 0.27, 0.15, 0.56, 8, 1, true ), MILK, x, y + 0.34, 0 ), ring( 0.27, 0.025, hex, y + 0.62 ).translate( x, 0, 0 ),
+		part( new CylinderGeometry( 0.07, 0.31, 0.24, 8 ), hex, x, y + 0.74, 0 ), ball( 0.05, 0xc99a3c, x, y + 0.92, 0, 1 ),
+	] ),
+	lamp_twin: () => twin( 0x4a5a50, 5.4, ( x, y, hex ) => [ part( new CylinderGeometry( 0.14, 0.06, 0.12, 8 ), hex, x, y, 0 ), ball( 0.29, MILK, x, y + 0.32, 0, 2 ), ball( 0.05, hex, x, y + 0.64, 0, 1 ) ] ),
 	lamp_crook: () => [
 		drum( 0.25, 0.14, IRON, 0, 0, 0, 8 ), taper( 0.21, 0.13, 0.95, IRON, 0.12, 8 ), ring( 0.14, 0.035, IRON, 1.08 ), taper( 0.08, 0.055, 5.1, IRON, 1.05, 8 ), ring( 0.08, 0.025, IRON, 4.3 ),
 		// Up and over and back under itself, a scroll in the bend.
@@ -233,7 +244,7 @@ const KIT = {
 };
 
 // Where the light is (m up) for those whose light is over the post, not out along an arm 8.25 m up.
-export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_crown: 4.0, lamp_gracia: 6.6, lamp_venice: 3.8, lamp_berlin: 3.95, lamp_three: 4.4 };
+export const TOPS = { lamp_globes: 3.5, lamp_dragon: 4.1, lamp_acorn: 3.85, lamp_crook: 6.1, lamp_dome: 6.9, lamp_dome_red: 5.3, lamp_lantern: 4.7, lamp_gold: 8.1, lamp_paris: 3.7, lamp_paris_grand: 5.1, lamp_london: 4.6, lamp_dolphin: 3.6, lamp_crown: 4.0, lamp_gracia: 6.6, lamp_venice: 3.8, lamp_berlin: 3.95, lamp_three: 4.4, lamp_state: 6.9, lamp_twin: 5.7 };
 // Ones there are a few of, by turns.
 const BY_TURNS = { lamp_banner: [ 'lamp_banner', 'lamp_banner_1', 'lamp_banner_2' ] };
 

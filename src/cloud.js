@@ -66,8 +66,8 @@ async function fetchConfig() {
 	const view = new URL( window.location.href ).searchParams.get( 'view' );
 	if ( view ) url.searchParams.set( 'view', view );
 	// World Drive Build's blank site (blank-site.js) has no map: no 3D map view is taken for it.
-	// Nor for our own Vancouver (map-choice.js), which isn't Google's.
-	if ( SITE.blank || MAP === 'own' ) url.searchParams.set( 'blank', '1' );
+	// Nor for our own cities (map-choice.js), which aren't Google's.
+	if ( SITE.blank || MAP !== 'google' ) url.searchParams.set( 'blank', '1' );
 	try {
 
 		// Give a share link longer: without the server it can't be opened at all. World Drive Build
