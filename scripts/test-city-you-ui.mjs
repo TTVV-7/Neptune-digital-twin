@@ -23,7 +23,7 @@ const WORKER_PORT = Number( process.env.TEST_DRIVE_WORKER_PORT ) || 9231;
 const SHOTS = process.env.TEST_SCREENSHOTS;
 const SECRET = '1x0000000000000000000000000000000AA';
 
-let worker, vite, alone, browser, visit, desk, phone, none;
+let worker, vite, alone, browser, visit, desk, phone, none, asPutDown;
 const errors = [];
 
 async function open( options, port = PORT, visit = null ) {
@@ -68,6 +68,8 @@ async function shot( page, name ) {
 }
 
 const goal = page => page.evaluate( () => window.cityDrive.you.goals.goal );
+// What the ride's measured as (m): the camera sits as far back as that asks for.
+const rideSize = page => page.evaluate( () => Object.fromEntries( [ 'length', 'width', 'height', 'front', 'rear' ].map( side => [ side, Math.round( window.cityDrive.driver[ side ] * 100 ) / 100 ] ) ) );
 // Skips to a goal of this kind.
 const goalOf = ( page, id ) => page.waitForFunction( id => {
 
@@ -116,6 +118,7 @@ test( 'the menu has the leaderboard, the account and the globe, and the board is
 test( 'your level and coins show as you drive, and a goal comes up', async () => {
 
 	await go( desk );
+	asPutDown = await rideSize( desk );
 	await desk.waitForSelector( '#you:visible' );
 	assert.match( await desk.textContent( '#you' ), /Lv 1.*🪙 \d/ );
 	await desk.waitForSelector( '#goal:visible' );
@@ -189,8 +192,13 @@ test( 'the board shows while you drive, with who to pass, and a press opens the 
 	await desk.click( '#ranks' );
 	await desk.waitForSelector( '#leaderboard[open] .rows li:has-text( "City Tester" )' );
 	assert.equal( await desk.getAttribute( '#leaderboard [data-world="city"]', 'aria-pressed' ), 'true' );
-	await desk.click( '#leaderboard .close' );
+	// (A click beside it closes it.)
+	await desk.mouse.click( 8, 400 );
 	await desk.waitForFunction( () => window.cityDrive.driver.active );
+	await shot( desk, 'ranks-closed' );
+	// The ride's as big on the screen as it was, however many times the board's been open: measured
+	// again as it drives on, it once took in the hidden boat it turns into on water.
+	assert.deepEqual( await rideSize( desk ), asPutDown );
 
 } );
 
@@ -237,6 +245,15 @@ test( 'on a phone nothing lies over anything else, upright or on its side', asyn
 	}
 
 	await phone.setViewportSize( { width: 390, height: 664 } );
+	await phone.waitForTimeout( 300 );
+	const size = await rideSize( phone );
+	await phone.tap( '#ranks' );
+	await phone.waitForSelector( '#leaderboard[open]' );
+	await phone.touchscreen.tap( 195, 3 );
+	await phone.waitForFunction( () => window.cityDrive.driver.active );
+	await shot( phone, 'phone-closed' );
+	assert.deepEqual( await rideSize( phone ), size );
+	assert.deepEqual( await phone.evaluate( () => [ visualViewport.scale, innerWidth ] ), [ 1, 390 ] );
 	await phone.tap( '#you' );
 	await phone.waitForSelector( '#you-sheet[open]' );
 	await shot( phone, 'phone-sheet' );
